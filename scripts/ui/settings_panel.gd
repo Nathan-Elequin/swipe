@@ -1,5 +1,6 @@
 extends Control
-## Shared settings panel. Main page: 3 toggles + Sound Settings. Sound page: 5 volume sliders.
+## Shared settings panel. Main page: Sound Settings + Video Settings.
+## Video page: sparkles / invert scroll / reduce motion. Sound page: 5 volume sliders.
 ## Used by Esc pause and title Settings. Toggle labels use settings.*.on/off copy keys.
 
 signal closed
@@ -27,6 +28,7 @@ var _btn_sparkles: Button
 var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_sound: Button
+var _btn_video: Button
 var _sliders: Dictionary = {} ## which -> VolumeSlider
 var _btn_back: Button
 var _rows: VBoxContainer
@@ -55,6 +57,22 @@ func _build() -> void:
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rows)
 
+	_btn_sound = KIT.choice_tag("settings.sound", Vector2(128, 16))
+	_btn_sound.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_sound.size = Vector2(ROW_W, ROW_H)
+	_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
+	_btn_sound.pressed.connect(_on_sound)
+	_rows.add_child(_btn_sound)
+	_hook_hover(_btn_sound)
+
+	_btn_video = KIT.choice_tag("settings.video", Vector2(128, 16))
+	_btn_video.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_video.size = Vector2(ROW_W, ROW_H)
+	_btn_video.text = COPY.text("settings.video", "Video Settings")
+	_btn_video.pressed.connect(_on_video)
+	_rows.add_child(_btn_video)
+	_hook_hover(_btn_video)
+
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
 	_btn_sparkles.size = Vector2(ROW_W, ROW_H)
@@ -78,14 +96,6 @@ func _build() -> void:
 	_btn_reduce.pressed.connect(_on_reduce)
 	_rows.add_child(_btn_reduce)
 	_hook_hover(_btn_reduce)
-
-	_btn_sound = KIT.choice_tag("settings.sound", Vector2(128, 16))
-	_btn_sound.custom_minimum_size = Vector2(ROW_W, ROW_H)
-	_btn_sound.size = Vector2(ROW_W, ROW_H)
-	_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
-	_btn_sound.pressed.connect(_on_sound)
-	_rows.add_child(_btn_sound)
-	_hook_hover(_btn_sound)
 
 	for pair in [
 		["Master", "pause.master"],
@@ -128,8 +138,14 @@ func visible_row_count() -> int:
 	return n
 
 
+func is_subpage() -> bool:
+	return _page == "sound" or _page == "video"
+
+
 func show_page(p_page: String, emit_change: bool = true) -> void:
-	var next: String = "sound" if p_page == "sound" else "main"
+	var next: String = p_page
+	if next != "sound" and next != "video":
+		next = "main"
 	if _page == next:
 		_apply_page()
 		return
@@ -141,19 +157,23 @@ func show_page(p_page: String, emit_change: bool = true) -> void:
 
 func _apply_page() -> void:
 	var on_sound: bool = _page == "sound"
-	if _btn_sparkles:
-		_btn_sparkles.visible = not on_sound
-	if _btn_invert:
-		_btn_invert.visible = not on_sound
-	if _btn_reduce:
-		_btn_reduce.visible = not on_sound
+	var on_video: bool = _page == "video"
+	var on_main: bool = not on_sound and not on_video
 	if _btn_sound:
-		_btn_sound.visible = not on_sound
+		_btn_sound.visible = on_main
+	if _btn_video:
+		_btn_video.visible = on_main
+	if _btn_sparkles:
+		_btn_sparkles.visible = on_video
+	if _btn_invert:
+		_btn_invert.visible = on_video
+	if _btn_reduce:
+		_btn_reduce.visible = on_video
 	for sl in _sliders.values():
 		if sl is Control:
 			(sl as Control).visible = on_sound
 	if _btn_back:
-		_btn_back.visible = on_sound or show_back
+		_btn_back.visible = on_sound or on_video or show_back
 		_layout_back()
 
 
@@ -231,6 +251,8 @@ func apply_toggle_labels() -> void:
 		)
 	if _btn_sound:
 		_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
+	if _btn_video:
+		_btn_video.text = COPY.text("settings.video", "Video Settings")
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -294,10 +316,16 @@ func _on_sound() -> void:
 	show_page("sound")
 
 
+func _on_video() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	show_page("video")
+
+
 func _on_back() -> void:
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.resume")
-	if _page == "sound":
+	if _page == "sound" or _page == "video":
 		show_page("main")
 		return
 	back_pressed.emit()

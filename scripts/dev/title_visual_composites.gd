@@ -102,8 +102,7 @@ func _compose_settings(filename: String) -> bool:
 	_blit_scaled(img, "res://assets/dungeon/home/overlays/pause_board.png", 440, 60, 800, 720)
 	_fill_label(img, 720, 80, "pause.settings", Color("2a1c10"))
 	var labels := [
-		"Item sparkles: on", "Invert scroll: off", "Reduce motion: off",
-		"pause.master", "pause.music", "pause.ambience", "pause.sound", "pause.ui",
+		"settings.sound", "settings.video",
 	]
 	for i in labels.size():
 		_draw_box(img, 584, 148 + i * 72, 512, 64, Color("3a3220"), Color("c9a15a"), 2)

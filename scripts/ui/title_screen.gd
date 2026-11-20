@@ -175,8 +175,16 @@ func _apply_settings_plaque() -> void:
 	var plaque: Label = _settings_host.get_node_or_null("Plaque") as Label
 	if plaque == null:
 		return
-	var on_sound: bool = _settings_panel != null and _settings_panel.has_method("page") and str(_settings_panel.page()) == "sound"
-	plaque.text = COPY.text("settings.sound", "Sound Settings") if on_sound else COPY.text("pause.settings", "Settings")
+	var p := ""
+	if _settings_panel != null and _settings_panel.has_method("page"):
+		p = str(_settings_panel.page())
+	match p:
+		"sound":
+			plaque.text = COPY.text("settings.sound", "Sound Settings")
+		"video":
+			plaque.text = COPY.text("settings.video", "Video Settings")
+		_:
+			plaque.text = COPY.text("pause.settings", "Settings")
 
 
 func _build() -> void:
@@ -822,7 +830,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _settings_host and _settings_host.visible and event.is_action_pressed("ui_cancel"):
-		if _settings_panel != null and _settings_panel.has_method("page") and str(_settings_panel.page()) == "sound":
+		if _settings_panel != null and (
+			(_settings_panel.has_method("is_subpage") and bool(_settings_panel.is_subpage()))
+			or (_settings_panel.has_method("page") and str(_settings_panel.page()) != "main")
+		):
 			_settings_panel.show_page("main")
 		else:
 			close_settings()

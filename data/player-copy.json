@@ -8127,6 +8127,13 @@
 			"draft": true
 		},
 		{
+			"cat": "Settings",
+			"key": "settings.video",
+			"text": "Video Settings",
+			"where": "Settings: opens sparkles, invert scroll, reduce motion",
+			"draft": true
+		},
+		{
 			"cat": "Playtest",
 			"key": "playtest.tier.quick.biome",
 			"text": "Verdant Hollow",
