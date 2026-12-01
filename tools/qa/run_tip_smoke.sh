@@ -322,5 +322,15 @@ if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   exit "$SPI4_FX_POOL"
 fi
 
+# Guard: shipped scripts must not const-preload export-excluded paths (blank web build).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/export_exclude_preload_selftest.gd
+EXPORT_PRELOAD=$?
+set -e
+if [[ "$EXPORT_PRELOAD" -ne 0 ]]; then
+  echo "EXPORT_EXCLUDE_PRELOAD_SMOKE failed (exit $EXPORT_PRELOAD)" >&2
+  exit "$EXPORT_PRELOAD"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

@@ -136,7 +136,7 @@ const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
 const TITLE_TEASER := preload("res://scripts/title_teaser.gd")
-const CHEAT_CODES := preload("res://scripts/dev/cheat_codes.gd")
+const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const PLAYTEST_META_PATH := "user://playtest_meta.json"
 
 const LOG_KIND := {
