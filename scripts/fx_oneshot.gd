@@ -1,7 +1,15 @@
 extends RefCounted
-## Self-freeing one-shot AnimatedSprite2D FX. Prefer FxOneShot.play(...) over duplicating setup.
+## One-shot AnimatedSprite2D FX with a small recycle pool (SPI-4 PR2 / web lag).
+## Prefer FxOneShot.play(...) over duplicating setup.
+## Looping plays skip the pool (same as the old always-allocate path).
+## If the pool is empty, allocates a fresh node (safe fallback).
 
 const ANIM := &"fx"
+## Cap idle recycled sprites so a long fight cannot hold unbounded nodes.
+const POOL_MAX := 24
+
+static var _pool: Array = [] ## idle AnimatedSprite2D
+static var _frames_cache: Dictionary = {} ## key -> SpriteFrames
 
 
 static func play(
@@ -16,31 +24,29 @@ static func play(
 ) -> AnimatedSprite2D:
 	if parent == null or frames.is_empty():
 		return null
-	var sf := SpriteFrames.new()
-	sf.add_animation(ANIM)
-	sf.set_animation_loop(ANIM, loop)
-	sf.set_animation_speed(ANIM, maxf(1.0, fps))
-	var added := 0
-	for t in frames:
-		if t is Texture2D and t != null:
-			sf.add_frame(ANIM, t as Texture2D)
-			added += 1
-	if added < 1:
+	var sf: SpriteFrames = _sprite_frames_for(frames, loop, fps)
+	if sf == null:
 		return null
-	var spr := AnimatedSprite2D.new()
-	spr.name = "FxOneShot"
-	spr.centered = centered
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.z_index = z
-	spr.sprite_frames = sf
-	spr.scale = Vector2(draw_scale, draw_scale)
-	# Parent first so global_position is in the parent's space. Setting it before
-	# add_child treats the position as root-local, which offsets wheel-parented FX.
-	parent.add_child(spr)
+	## Looping FX (cabin loops, rare projectiles) keep the old allocate path —
+	## they never animation_finished, so they must not borrow from the pool.
+	var spr: AnimatedSprite2D
+	if loop:
+		spr = _alloc_fresh(false)
+	else:
+		spr = _acquire()
+	if spr == null:
+		spr = _alloc_fresh(true)
+	_configure(spr, sf, draw_scale, z, centered)
+	## Parent first so global_position is in the parent's space. Setting it before
+	## add_child treats the position as root-local, which offsets wheel-parented FX.
+	if spr.get_parent() != parent:
+		if spr.get_parent() != null:
+			spr.get_parent().remove_child(spr)
+		parent.add_child(spr)
 	spr.global_position = global_pos
+	spr.visible = true
+	spr.modulate = Color(1, 1, 1, 1)
 	spr.play(ANIM)
-	if not loop:
-		spr.animation_finished.connect(spr.queue_free, CONNECT_ONE_SHOT)
 	return spr
 
 
@@ -61,3 +67,129 @@ static func await_play(
 		return
 	if spr.is_playing():
 		await spr.animation_finished
+
+
+## Manual return (warm-up may stop a play early before animation_finished).
+static func release(spr: AnimatedSprite2D) -> void:
+	_release(spr)
+
+
+static func pool_idle_count() -> int:
+	_scrub_pool()
+	return _pool.size()
+
+
+static func frames_cache_size() -> int:
+	return _frames_cache.size()
+
+
+## Tests only — frees idle nodes and clears SpriteFrames cache.
+static func clear_pool_for_tests() -> void:
+	for raw in _pool:
+		if raw is AnimatedSprite2D and is_instance_valid(raw):
+			(raw as AnimatedSprite2D).free()
+	_pool.clear()
+	_frames_cache.clear()
+
+
+static func _acquire() -> AnimatedSprite2D:
+	_scrub_pool()
+	while not _pool.is_empty():
+		var raw = _pool.pop_back()
+		if raw is AnimatedSprite2D and is_instance_valid(raw):
+			return raw as AnimatedSprite2D
+	## Pool empty — allocate (fallback identical to pre-pool path).
+	return _alloc_fresh(true)
+
+
+static func _alloc_fresh(recycle_on_finish: bool) -> AnimatedSprite2D:
+	var spr := AnimatedSprite2D.new()
+	spr.name = "FxOneShot"
+	if recycle_on_finish:
+		## Closure captures this sprite; reused after release without reconnecting.
+		spr.animation_finished.connect(func() -> void:
+			_release(spr)
+		)
+	return spr
+
+
+static func _configure(
+	spr: AnimatedSprite2D,
+	sf: SpriteFrames,
+	draw_scale: float,
+	z: int,
+	centered: bool
+) -> void:
+	spr.name = "FxOneShot"
+	spr.centered = centered
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.z_index = z
+	spr.sprite_frames = sf
+	spr.scale = Vector2(draw_scale, draw_scale)
+	spr.flip_h = false
+	spr.flip_v = false
+	spr.rotation = 0.0
+	spr.modulate = Color(1, 1, 1, 1)
+	spr.visible = true
+
+
+static func _release(spr: AnimatedSprite2D) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	if spr.is_playing():
+		spr.stop()
+	spr.visible = false
+	spr.sprite_frames = null
+	var parent := spr.get_parent()
+	if parent != null:
+		parent.remove_child(spr)
+	_scrub_pool()
+	if _pool.size() >= POOL_MAX:
+		spr.queue_free()
+		return
+	## Avoid double-insert if finish + manual release race.
+	if _pool.has(spr):
+		return
+	_pool.append(spr)
+
+
+static func _scrub_pool() -> void:
+	var kept: Array = []
+	for raw in _pool:
+		if raw is AnimatedSprite2D and is_instance_valid(raw):
+			kept.append(raw)
+	_pool = kept
+
+
+static func _sprite_frames_for(frames: Array, loop: bool, fps: float) -> SpriteFrames:
+	var key := _frames_key(frames, loop, fps)
+	if _frames_cache.has(key):
+		var cached: Variant = _frames_cache[key]
+		if cached is SpriteFrames:
+			return cached as SpriteFrames
+	var sf := SpriteFrames.new()
+	sf.add_animation(ANIM)
+	sf.set_animation_loop(ANIM, loop)
+	sf.set_animation_speed(ANIM, maxf(1.0, fps))
+	var added := 0
+	for t in frames:
+		if t is Texture2D and t != null:
+			sf.add_frame(ANIM, t as Texture2D)
+			added += 1
+	if added < 1:
+		return null
+	_frames_cache[key] = sf
+	return sf
+
+
+static func _frames_key(frames: Array, loop: bool, fps: float) -> String:
+	var parts: PackedStringArray = []
+	for t in frames:
+		if t is Texture2D and t != null:
+			var tex := t as Texture2D
+			var path := tex.resource_path
+			if path != "":
+				parts.append(path)
+			else:
+				parts.append("id:%s" % str(tex.get_instance_id()))
+	return "%s|loop=%s|fps=%s" % ["|".join(parts), str(loop), str(fps)]

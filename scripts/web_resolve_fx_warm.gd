@@ -54,7 +54,8 @@ func _run() -> void:
 			await get_tree().process_frame
 		for spr_v in alive:
 			if spr_v is AnimatedSprite2D and is_instance_valid(spr_v):
-				(spr_v as AnimatedSprite2D).queue_free()
+				## SPI-4 PR2: return to FxOneShot pool instead of freeing.
+				FX_ONESHOT.release(spr_v as AnimatedSprite2D)
 		if get_tree() != null:
 			await get_tree().process_frame
 		else:

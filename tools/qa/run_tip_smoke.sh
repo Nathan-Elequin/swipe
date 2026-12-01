@@ -312,5 +312,15 @@ if [[ "$SPI8_CHEAT" -ne 0 ]]; then
   exit "$SPI8_CHEAT"
 fi
 
+# SPI-4 PR2: FxOneShot recycle pool (reuse after release, no host leaks).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/fx_oneshot_pool_selftest.gd
+SPI4_FX_POOL=$?
+set -e
+if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
+  echo "FX_ONESHOT_POOL_SMOKE failed (exit $SPI4_FX_POOL)" >&2
+  exit "$SPI4_FX_POOL"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
