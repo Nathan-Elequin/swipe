@@ -26,15 +26,20 @@ var campaign_map = null
 var main_ref = null
 var reduce_motion := false
 
-## Test spies (board_gates_selftest / biome_unlock_all_selftest).
+## Test spies (board_gates_selftest / biome_unlock_all_selftest / portal_end_reveal).
 var last_reveal_bucket: int = -1
 var last_reveal_entries: Array = []
+var last_reveal_ctx: Dictionary = {}
 var last_map_opts: Dictionary = {}
+var last_picker_opts: Dictionary = {}
 var last_splash_art: String = ""
 var last_splash_music: String = ""
 var last_nib_keys: Array = []
 var last_splash_nib_keys: Array = []
 var last_landed_hall: bool = false
+## Slice 5: portal always ends on the interactive start picker.
+var last_landed_picker: bool = false
+var last_focus_pool: String = ""
 ## Package E selftest: true only when a rumble shake tween/loop actually runs.
 var last_shake_created: bool = false
 var _busy := false
@@ -55,23 +60,32 @@ func set_campaign_map(m) -> void:
 
 ## Player pulled a READY lever on face_index.
 ## Same structure for every face: clunk → rumble → splash → hall → wake → map →
-## (bucket reveal when the next biome has a pool) → hall. Endless skips bucket reveal.
+## (bucket reveal when the next biome has a pool) → house start picker.
+## Endless skips bucket reveal. Slice 5: never hand off to shortcut / tutorial screen.
 func portal(face_index: int) -> void:
 	if _busy:
 		return
 	_busy = true
 	last_landed_hall = false
+	last_landed_picker = false
+	last_focus_pool = ""
+	last_reveal_ctx = {}
+	last_picker_opts = {}
 	last_splash_art = ""
 	last_splash_music = ""
 	last_nib_keys = []
 	last_reveal_bucket = -1
 	last_map_opts = {}
 	_hide_dev_and_tutorial_chrome()
+	var land_face := maxi(0, face_index)
+	var land_next := ""
+	var land_endless := false
 	var rules: Dictionary = _rules()
 	var state: Dictionary = _state()
 	var faces: Array = MODEL.faces(rules, _items())
 	if face_index < 0 or face_index >= faces.size():
-		_finish_portal(face_index, false)
+		## Always land home — never leave the player on a dead screen.
+		_land_portal_home(land_face, "", false, false)
 		return
 	var face: Dictionary = faces[face_index]
 	var pool_id := str(face.get("pool_id", ""))
@@ -88,6 +102,8 @@ func portal(face_index: int) -> void:
 	var is_endless: bool = bool(nxt.get("endless", false)) or next_id == "endless"
 	if is_endless:
 		next_id = "endless"
+	land_next = next_id
+	land_endless = is_endless
 	var next_name := str(nxt.get("name", SHELL.biome_name(rules, next_id)))
 	var prev_name := str(face.get("name", ""))
 	var vars := _token_vars(face, next_name, prev_name)
@@ -119,19 +135,20 @@ func portal(face_index: int) -> void:
 	if not is_endless:
 		await _fade(0.3, true)
 		var bucket_n: int = _bucket_for_next_biome(next_id, face_index)
+		var reveal_ctx: Dictionary = _build_portal_reveal_ctx(rules, state, next_id, next_name, vars)
 		await _play_bucket_reveal(
 			bucket_n,
-			_portal_keys(slug, ["reveal.1", "reveal.2"], ["nib.portal.reveal.1", "nib.portal.reveal.2"]),
-			vars
+			_portal_keys(
+				slug,
+				["reveal.1", "reveal.cabinet"],
+				["nib.portal.reveal.1", "nib.portal.reveal.cabinet"]
+			),
+			vars,
+			reveal_ctx
 		)
 	await _fade(0.3, false)
-	_restore_hall_control(face_index)
-	## If this face is also complete, hand off to 100% board ceremony.
-	if not is_endless and MODEL.is_complete(state, face) and not _board_complete_seen(pool_id):
-		_finish_portal(face_index, false)
-		await shortcut(face_index)
-		return
-	_finish_portal(face_index, true)
+	## Slice 5: always end on the house start picker (no shortcut / tutorial handoff).
+	_land_portal_home(face_index, land_next, land_endless, true)
 
 
 ## Face first reaches 100% (gild / chime; b5 → ending drawer).
@@ -485,8 +502,14 @@ func _await_map_dismiss(map) -> void:
 		await _wait(0.05)
 
 
-func _play_bucket_reveal(bucket_n: int, nib_keys: Array, vars: Dictionary) -> void:
+func _play_bucket_reveal(
+	bucket_n: int,
+	nib_keys: Array,
+	vars: Dictionary,
+	portal_ctx: Dictionary = {}
+) -> void:
 	last_reveal_bucket = bucket_n
+	last_reveal_ctx = portal_ctx.duplicate(true)
 	last_nib_keys = nib_keys.duplicate()
 	_hide_dev_and_tutorial_chrome()
 	## Reveal paints its own dark plate — wipe must be clear or player sees black forever.
@@ -508,7 +531,7 @@ func _play_bucket_reveal(bucket_n: int, nib_keys: Array, vars: Dictionary) -> vo
 			call_deferred("_nib_after_reveal_start", br, nib_keys, vars)
 			if reduce_motion or Engine.time_scale >= 4.0:
 				call_deferred("_auto_finish_bucket_reveal", br)
-			await br.play(bucket_n, entries)
+			await br.play(bucket_n, entries, portal_ctx)
 			if main_ref.get("_unlock_screen") != null:
 				main_ref.set("_unlock_screen", false)
 			_hide_dev_and_tutorial_chrome()
@@ -516,6 +539,92 @@ func _play_bucket_reveal(bucket_n: int, nib_keys: Array, vars: Dictionary) -> vo
 			return
 	## Headless / missing reveal: still record the call.
 	await _nib(nib_keys, vars)
+
+
+## Slice 5 portal reveal plate: biome name, live cabinet 0/5, grandfather reminder.
+func _build_portal_reveal_ctx(
+	rules: Dictionary,
+	state: Dictionary,
+	next_id: String,
+	next_name: String,
+	vars: Dictionary
+) -> Dictionary:
+	var quota := SHELL.quota_of(rules)
+	var count := SHELL.cabinet_count(state, next_id, _items(), rules)
+	var slug := _portal_slug(next_id)
+	var following: Dictionary = SHELL.next_after_pool(rules, next_id)
+	var next_next_name := str(following.get("name", ""))
+	var fill_vars := {
+		"hero": str(vars.get("hero", "Sprout")),
+		"biome": next_name,
+		"cabinet": next_name,
+		"prev": str(vars.get("prev", "")),
+		"next": next_next_name if next_next_name != "" else "the next place",
+		"quota": str(quota),
+		"count": str(count),
+	}
+	## Cinder Forge lever (opens Abyss): remind that Cinder's cabinet opens the Abyss.
+	var last_tip := SHELL.last_tip_biome_id(rules)
+	var reminder_key := "nib.portal.%s.reveal.cabinet" % slug
+	if next_id == last_tip or next_id == "b5":
+		fill_vars["cabinet"] = SHELL.biome_name(rules, "b4")
+		fill_vars["biome"] = SHELL.biome_name(rules, "b4")
+		fill_vars["next"] = next_name
+		reminder_key = "nib.portal.shadow.reveal.cabinet"
+	var reminder := COPY.fill(
+		reminder_key if COPY.has_key(reminder_key) else "nib.portal.reveal.cabinet",
+		fill_vars,
+		"Find {quota} unique things for {cabinet}. That opens the way to {next}."
+	)
+	return {
+		"biome_id": next_id,
+		"biome_name": next_name,
+		"count": count,
+		"quota": quota,
+		"progress": "%d/%d" % [count, quota],
+		"reminder": reminder,
+		"reminder_key": reminder_key,
+	}
+
+
+## Always land in the house with the start picker open (focused when known).
+func _land_portal_home(
+	face_index: int,
+	next_id: String,
+	_is_endless: bool,
+	emit_finished: bool
+) -> void:
+	_restore_hall_control(face_index)
+	_open_start_picker(next_id)
+	last_landed_picker = true
+	_busy = false
+	if emit_finished:
+		portal_finished.emit(face_index)
+
+
+## Interactive start picker: leave it open so the player can begin at the new biome.
+func _open_start_picker(focus_pool: String) -> void:
+	last_focus_pool = str(focus_pool)
+	if cabin != null and cabin.has_method("set_map_focus_pool"):
+		cabin.set_map_focus_pool(focus_pool)
+	var opts := {
+		"focus_pool": focus_pool,
+		"read_only": false,
+		"reduce_motion": reduce_motion,
+	}
+	last_picker_opts = opts.duplicate(true)
+	_hide_dev_and_tutorial_chrome()
+	_clear_opaque_wipes()
+	if campaign_map != null and campaign_map.has_method("show_map"):
+		campaign_map.show_map(_rules(), _state(), {}, opts)
+		return
+	var map = held_map
+	if map == null and cabin != null and cabin.get("held_map") != null:
+		map = cabin.held_map
+	if map != null and map.has_method("present"):
+		map.present(_rules(), _state(), {}, opts)
+		if map is CanvasItem:
+			(map as CanvasItem).visible = true
 
 
 func _auto_finish_bucket_reveal(br) -> void:

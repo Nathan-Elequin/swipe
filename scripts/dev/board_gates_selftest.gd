@@ -208,6 +208,10 @@ func _sequence_spy(rules: Dictionary) -> bool:
 	failed = _check(failed, "seq.portal.b2", SHELL.portal_opened(cabin_node._campaign_shell.state, "b2")) or failed
 	failed = _check(failed, "seq.reveal_bucket", seq.last_reveal_bucket == 2) or failed
 	failed = _check(failed, "seq.map_reveal_opt", str(seq.last_map_opts.get("reveal", "")) == "b2") or failed
+	## Slice 5: portal lands on start picker (no shortcut handoff).
+	failed = _check(failed, "seq.landed_picker", seq.last_landed_picker) or failed
+	failed = _check(failed, "seq.focus_pool_b2", seq.last_focus_pool == "b2") or failed
+	failed = _check(failed, "seq.reveal_progress", str(seq.last_reveal_ctx.get("progress", "")) == "0/5") or failed
 	Engine.time_scale = 1.0
 	host.queue_free()
 	return failed

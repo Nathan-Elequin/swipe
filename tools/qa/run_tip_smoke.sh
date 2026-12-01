@@ -222,5 +222,15 @@ if [[ "$MIG" -ne 0 ]]; then
   exit "$MIG"
 fi
 
+# Slice 5: portal end-beat (reveal cabinet ctx + always land start picker).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_end_reveal_selftest.gd
+PORTAL_END=$?
+set -e
+if [[ "$PORTAL_END" -ne 0 ]]; then
+  echo "PORTAL_END_REVEAL_SMOKE failed (exit $PORTAL_END)" >&2
+  exit "$PORTAL_END"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

@@ -257,6 +257,8 @@ var _trophy_board = null
 var _board_sequences = null
 var board_face: int = 0
 var board_viewed: Dictionary = {}
+## Session-only: pulse this stamp next time the start picker / held map opens.
+var _map_focus_pool: String = ""
 
 
 func _notification(what: int) -> void:
@@ -2735,6 +2737,17 @@ func focus_biome_case(pool_id: String) -> void:
 				return
 
 
+func set_map_focus_pool(pool_id: String) -> void:
+	_map_focus_pool = str(pool_id)
+
+
+## One-shot for main / campaign_map: pulse then clear.
+func consume_map_focus_pool() -> String:
+	var pool := _map_focus_pool
+	_map_focus_pool = ""
+	return pool
+
+
 ## Rebuild the Package B trophy board from live pool data (also after pool editor save).
 func rebuild_board() -> void:
 	var hall = _rooms.get("hall", null)
@@ -2848,7 +2861,8 @@ func _on_trophy_lever_pulled(face_index: int) -> void:
 	await _board_sequences.portal(face_index)
 	hide_cabin_dev_strip()
 	_release_cabin_tree_pause()
-	await _maybe_run_board_complete_sequences()
+	## Slice 5: portal ends on the start picker. Do not steal it with board-complete
+	## ceremony (that still runs after homecoming via _maybe_run_board_complete_sequences).
 	hide_cabin_dev_strip()
 
 
