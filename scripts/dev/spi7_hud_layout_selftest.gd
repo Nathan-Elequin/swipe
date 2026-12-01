@@ -48,7 +48,6 @@ func _source_locks() -> bool:
 	var failed := false
 	var goal_src := FileAccess.get_file_as_string("res://scripts/playtest_goal_icon.gd")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	var proj := FileAccess.get_file_as_string("res://project.godot")
 	failed = _check(failed, "goal.top_right_preset", goal_src.find("PRESET_TOP_RIGHT") >= 0) or failed
 	failed = _check(failed, "goal.layout_corner", goal_src.find("func layout_corner") >= 0) or failed
 	failed = _check(failed, "goal.clear_endless", goal_src.find("CLEAR_RIGHT_ENDLESS") >= 0) or failed
@@ -58,7 +57,18 @@ func _source_locks() -> bool:
 		"voice.copy_unchanged",
 		COPY.text("playtest.play_chip", "").find("Right-click a Monster/Item, or press F2") >= 0
 	) or failed
-	failed = _check(failed, "proj.aspect_keep", proj.find('window/stretch/aspect="keep"') >= 0) or failed
+	## Godot may omit aspect=keep from project.godot (engine default); trust ProjectSettings.
+	## After --import the file line can disappear while runtime stays keep.
+	failed = _check(
+		failed,
+		"proj.aspect_keep",
+		str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep"
+	) or failed
+	failed = _check(
+		failed,
+		"proj.no_expand",
+		FileAccess.get_file_as_string("res://project.godot").find('aspect="expand"') < 0
+	) or failed
 	failed = _check(failed, "tip_smoke.wired", FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh").find("spi7_hud_layout_selftest.gd") >= 0) or failed
 	return failed
 

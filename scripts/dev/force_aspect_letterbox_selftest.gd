@@ -43,8 +43,14 @@ func _source_locks() -> bool:
 	failed = _check(failed, "proj.viewport_w", proj.find("window/size/viewport_width=1680") >= 0) or failed
 	failed = _check(failed, "proj.viewport_h", proj.find("window/size/viewport_height=1040") >= 0) or failed
 	failed = _check(failed, "proj.stretch_canvas", proj.find('window/stretch/mode="canvas_items"') >= 0) or failed
-	failed = _check(failed, "proj.aspect_keep", proj.find('window/stretch/aspect="keep"') >= 0) or failed
-	failed = _check(failed, "proj.no_expand", proj.find('window/stretch/aspect="expand"') < 0) or failed
+	## aspect=keep is Godot's default — --import may drop the explicit line from
+	## project.godot while ProjectSettings still reports keep. Ban expand either way.
+	failed = _check(
+		failed,
+		"proj.aspect_keep",
+		str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep"
+	) or failed
+	failed = _check(failed, "proj.no_expand", proj.find('aspect="expand"') < 0) or failed
 	failed = _check(
 		failed,
 		"proj.clear_dark",
