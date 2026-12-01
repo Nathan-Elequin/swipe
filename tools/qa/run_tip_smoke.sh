@@ -182,5 +182,15 @@ if [[ "$ENDLESS_CLEAR" -ne 0 ]]; then
   exit "$ENDLESS_CLEAR"
 fi
 
+# SPI-5 empty-wheel draft/busy freeze guard (source locks; no main boot).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/empty_busy_freeze_guard_selftest.gd
+FREEZE_GUARD=$?
+set -e
+if [[ "$FREEZE_GUARD" -ne 0 ]]; then
+  echo "EMPTY_BUSY_FREEZE_GUARD_SMOKE failed (exit $FREEZE_GUARD)" >&2
+  exit "$FREEZE_GUARD"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

@@ -992,6 +992,11 @@ var challenge_draft_plan: Array = []
 var challenge_pick_i: int = 0
 var _challenge_force_spin: bool = false
 var _await_first_spin: bool = false
+## SPI-5: refuse stranded draft/busy with an empty adventure wheel (no Spin/Begin).
+const EMPTY_BUSY_WATCHDOG_SEC := 3.0
+var _challenge_setup_inflight: bool = false
+var _empty_busy_watch_t: float = 0.0
+var _empty_busy_recovering: bool = false
 var _challenge_pending_gain: Dictionary = {}
 var _challenge_loot_wait: bool = false
 var _loot_epoch: int = 0
@@ -3133,6 +3138,9 @@ func _reset_run() -> void:
 	challenge_pick_i = 0
 	_challenge_force_spin = false
 	_await_first_spin = false
+	_challenge_setup_inflight = false
+	_empty_busy_watch_t = 0.0
+	## Leave `_empty_busy_recovering` alone — abort-to-cabin owns that flag across reset.
 	_challenge_pending_gain = {}
 	_challenge_loot_wait = false
 	_challenge_pair.clear()
@@ -6405,11 +6413,22 @@ func _challenge_draft_card(it: Dictionary) -> Control:
 
 func _run_challenge_setup() -> void:
 	var seq: int = _mill_seq
+	_challenge_setup_inflight = true
 	draft_action = "busy"
 	phase = "draft"
 	_refresh()
 	await _challenge_seat_dungeon(dungeon_index > 1 and not _campaign_on)
 	if seq != _mill_seq:
+		_challenge_setup_inflight = false
+		_challenge_on_mill_seq_bail("run_challenge_setup")
+		return
+	## SPI-5: never leave draft/busy with an empty wheel after seating.
+	if not await _challenge_ensure_wheel_playable(seq):
+		_challenge_setup_inflight = false
+		return
+	if seq != _mill_seq:
+		_challenge_setup_inflight = false
+		_challenge_on_mill_seq_bail("run_challenge_setup_after_ensure")
 		return
 	if _campaign_on:
 		await _campaign_grant_starter_six()
@@ -6417,6 +6436,10 @@ func _run_challenge_setup() -> void:
 		## with ≤3 kept items + starter six stay ≤9, so this does not open a toss.
 		## Still required when other gains push the hand over CHALLENGE_HAND.
 		await _enforce_hand_cap()
+		if seq != _mill_seq:
+			_challenge_setup_inflight = false
+			_challenge_on_mill_seq_bail("campaign_grant")
+			return
 		if challenge_draft_ui:
 			challenge_draft_ui.hide_draft()
 		draft_action = "challenge_begin"
@@ -6424,6 +6447,7 @@ func _run_challenge_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		_challenge_setup_inflight = false
 		return
 	if _qa_busy():
 		_challenge_auto_opening_loot()
@@ -6434,8 +6458,10 @@ func _run_challenge_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		_challenge_setup_inflight = false
 		return
 	await _challenge_run_opening_drafts()
+	_challenge_setup_inflight = false
 
 
 func _campaign_grant_starter_six() -> void:
@@ -6920,16 +6946,19 @@ func _challenge_begin_play() -> void:
 		return
 	if challenge_draft_ui:
 		challenge_draft_ui.hide_draft()
+	## SPI-5: arm first Spin BEFORE any await. Callers often fire-and-forget this
+	## function; a hang in leech takeovers must not leave draft with no Spin.
 	draft_action = ""
-	_walker_busy = true
-	_refresh()
-	await _maybe_leech_takeovers()
-	_walker_busy = false
 	phase = "ready"
 	_await_first_spin = true
 	challenge_aim = -1
 	if wheel_view:
 		wheel_view.selected_index = -1
+	_walker_busy = true
+	_refresh()
+	_layout_play_field()
+	await _maybe_leech_takeovers()
+	_walker_busy = false
 	_sort_hotbar()
 	_log("on_draft", "enter")
 	if sfx:
@@ -6937,6 +6966,139 @@ func _challenge_begin_play() -> void:
 		sfx.play("door_open", -12.0)
 	_refresh()
 	_layout_play_field()
+
+
+## SPI-5 freeze guard helpers (empty-wheel draft/busy softlock).
+func _challenge_note_freeze_guard(reason: String) -> void:
+	var tag := "freeze_guard:%s" % reason
+	FRAME_METRICS.note_tag(tag)
+	print("[freeze_guard] ", reason, " phase=", phase, " draft_action=", draft_action, " monsters=", _monsters_left())
+
+
+func _challenge_is_empty_busy_stranded() -> bool:
+	if _empty_busy_recovering or _challenge_setup_inflight:
+		return false
+	if _cabin_up() or _splash_busy or _unlock_screen:
+		return false
+	if not adventure:
+		return false
+	if phase != "draft" or draft_action != "busy":
+		return false
+	return _monsters_left() <= 0
+
+
+func _challenge_on_mill_seq_bail(where: String) -> void:
+	## Stale setup lost the mill. Recover only if the *current* generation is stranded.
+	call_deferred("_challenge_recover_stranded_deferred", "mill_seq_bail:%s" % where)
+
+
+func _challenge_recover_stranded_deferred(reason: String) -> void:
+	_challenge_recover_stranded(reason)
+
+
+func _challenge_ensure_wheel_playable(seq: int) -> bool:
+	if seq != _mill_seq:
+		return false
+	if _monsters_left() > 0:
+		return true
+	if await _challenge_refill_empty_seats(seq):
+		return true
+	if seq != _mill_seq:
+		return false
+	await _challenge_abort_to_cabin("empty_after_seat")
+	return false
+
+
+func _challenge_refill_empty_seats(seq: int) -> bool:
+	if seq != _mill_seq:
+		return false
+	if _monsters_left() > 0:
+		return true
+	_challenge_note_freeze_guard("refill_empty_wheel")
+	if monster_pool.is_empty():
+		_fill_challenge_pools()
+	if _campaign_on and _campaign != null and _campaign_queue.is_empty():
+		## Emergency recompose when the queued deal was empty/exhausted.
+		var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		var mix_id := CAMPAIGN_SHELL.mix_biome_id(_campaign.rules, _campaign.state)
+		var rows: Array = CAMPAIGN_SHELL.rows_for_biome(
+			_campaign.rules, _campaign.state, _campaign_rows(false), biome
+		)
+		var used: Array = _campaign.state.get("seen_deadly", [])
+		if typeof(used) != TYPE_ARRAY:
+			used = []
+		var deal: Dictionary = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, used)
+		_campaign.state["seen_deadly"] = used
+		_campaign_queue = deal.get("ids", [])
+		_campaign.write()
+		for queued in _campaign_queue:
+			monster_pool.erase(str(queued))
+	for i in CHALLENGE_SEATS:
+		if seq != _mill_seq:
+			return false
+		if i >= wheel.size():
+			break
+		if str(wheel[i].get("kind", "")) == "monster":
+			continue
+		var mid: String = _campaign_take_queued()
+		if mid == "":
+			mid = _challenge_take_monster()
+		if mid == "":
+			break
+		await _seat_opener(i, mid, "starter")
+		if seq != _mill_seq:
+			return false
+		var seated: Dictionary = wheel[i]
+		if str(seated.get("kind", "")) != "monster":
+			continue
+		challenge_draft_plan.append({
+			"tier": _tier_of(seated),
+			"name": str(seated.get("name", "?")),
+			"id": str(seated.get("card_id", "")),
+		})
+		if i < adventure_seat_tiers.size():
+			adventure_seat_tiers[i] = _tier_of(seated)
+	_refresh()
+	_layout_play_field()
+	return _monsters_left() > 0
+
+
+func _challenge_abort_to_cabin(reason: String) -> void:
+	if _empty_busy_recovering:
+		return
+	_empty_busy_recovering = true
+	_challenge_note_freeze_guard("abort_home:%s" % reason)
+	_adventure_busy = false
+	_challenge_setup_inflight = false
+	if get_tree() != null:
+		get_tree().paused = false
+	_campaign_abort()
+	_reset_run()
+	phase = "title"
+	await _go_home("loss", [], [], false)
+	_empty_busy_recovering = false
+
+
+func _challenge_recover_stranded(reason: String) -> void:
+	if _empty_busy_recovering or not _challenge_is_empty_busy_stranded():
+		return
+	_empty_busy_recovering = true
+	_challenge_note_freeze_guard(reason)
+	var seq: int = _mill_seq
+	_challenge_setup_inflight = true
+	var ok: bool = await _challenge_refill_empty_seats(seq)
+	_challenge_setup_inflight = false
+	if seq != _mill_seq:
+		_empty_busy_recovering = false
+		return
+	if ok:
+		draft_action = "challenge_begin"
+		phase = "draft"
+		_challenge_begin_play()
+		_empty_busy_recovering = false
+		return
+	_empty_busy_recovering = false
+	await _challenge_abort_to_cabin(reason)
 
 
 func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false) -> void:
@@ -9152,6 +9314,14 @@ func _process(delta: float) -> void:
 			btn_spin.pivot_offset = btn_spin.size * 0.5
 		elif btn_spin != null:
 			btn_spin.modulate = Color.WHITE
+	## SPI-5: last-resort empty-wheel draft/busy watchdog (~3s).
+	if _challenge_is_empty_busy_stranded():
+		_empty_busy_watch_t += delta
+		if _empty_busy_watch_t >= EMPTY_BUSY_WATCHDOG_SEC:
+			_empty_busy_watch_t = 0.0
+			_challenge_recover_stranded("watchdog_3s")
+	else:
+		_empty_busy_watch_t = 0.0
 
 
 func _notification(what: int) -> void:
