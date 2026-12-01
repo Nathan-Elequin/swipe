@@ -13,6 +13,11 @@ const FORGE_A_BOSS_LIN := 0.5
 ## Applied on the Music bus under the user slider (0.8 = 20% quieter).
 const MUSIC_PRE_SLIDER_LIN := 0.8
 const AUDIO_LOG_CAP := 80
+## Godot 4.7 AudioStreamPlayer PlaybackType: Default=0, Stream=1, Sample=2.
+## GDScript in 4.7.2 does not always expose PLAYBACK_TYPE_* members; use the int.
+## Web defaults to Sample, which ignores OGG loop_offset (godot#100955) and is a
+## poor fit for long music beds / intro→loop / layered A+B+C seeks. Music only.
+const MUSIC_PLAYBACK_TYPE_STREAM := 1
 
 var music: AudioStreamPlayer
 var master_lin: float = 1.0
@@ -257,21 +262,25 @@ func _build_players() -> void:
 	_music_a.name = "MusicA"
 	_music_a.bus = "Music"
 	_music_a.process_mode = Node.PROCESS_MODE_ALWAYS
+	_force_music_stream_playback(_music_a)
 	add_child(_music_a)
 	_music_b = AudioStreamPlayer.new()
 	_music_b.name = "MusicB"
 	_music_b.bus = "Music"
 	_music_b.process_mode = Node.PROCESS_MODE_ALWAYS
+	_force_music_stream_playback(_music_b)
 	add_child(_music_b)
 	_forge_b = AudioStreamPlayer.new()
 	_forge_b.name = "MusicForgeB"
 	_forge_b.bus = "Music"
 	_forge_b.process_mode = Node.PROCESS_MODE_ALWAYS
+	_force_music_stream_playback(_forge_b)
 	add_child(_forge_b)
 	_forge_c = AudioStreamPlayer.new()
 	_forge_c.name = "MusicForgeC"
 	_forge_c.bus = "Music"
 	_forge_c.process_mode = Node.PROCESS_MODE_ALWAYS
+	_force_music_stream_playback(_forge_c)
 	add_child(_forge_c)
 	music = _music_a
 	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static"]:
@@ -280,6 +289,46 @@ func _build_players() -> void:
 		lp.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(lp)
 		_loop_players[cue_id] = lp
+
+
+## Force Stream playback on Music-bus players so web uses the same loop_offset /
+## seek path as desktop. Do not call for SFX / UI / Stings / Ambience pools.
+func _force_music_stream_playback(p: AudioStreamPlayer) -> void:
+	if p == null:
+		return
+	p.set_playback_type(MUSIC_PLAYBACK_TYPE_STREAM)
+
+
+## Snapshot for selftests: music players must be Stream; SFX pool stays Default.
+func music_playback_types() -> Dictionary:
+	var sfx0: int = -1
+	if not _pool.is_empty() and _pool[0] != null:
+		sfx0 = int(_pool[0].playback_type)
+	return {
+		"MusicA": int(_music_a.playback_type) if _music_a != null else -1,
+		"MusicB": int(_music_b.playback_type) if _music_b != null else -1,
+		"MusicForgeB": int(_forge_b.playback_type) if _forge_b != null else -1,
+		"MusicForgeC": int(_forge_c.playback_type) if _forge_c != null else -1,
+		"Sfx0": sfx0,
+	}
+
+
+## Bed loop flags after _load_beds (map + OGG). For web-loop selftests.
+func bed_loop_snapshot(bed_id: String) -> Dictionary:
+	if not _beds.has(bed_id):
+		return {}
+	var spec: Dictionary = _beds[bed_id]
+	var out: Dictionary = {
+		"loop": bool(spec.get("loop", false)),
+		"loop_offset": float(spec.get("loop_offset", 0.0)),
+		"file": str(spec.get("file", "")),
+	}
+	var stream: Variant = spec.get("stream", null)
+	if stream is AudioStreamOggVorbis:
+		var ogg := stream as AudioStreamOggVorbis
+		out["stream_loop"] = ogg.loop
+		out["stream_loop_offset"] = ogg.loop_offset
+	return out
 
 
 func _bind_legacy() -> void:
