@@ -212,5 +212,15 @@ if [[ "$SHORTCUT" -ne 0 ]]; then
   exit "$SHORTCUT"
 fi
 
+# Slice 4: shortcut save migration (union into map_pieces; drop fields).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/shortcut_save_migration_selftest.gd
+MIG=$?
+set -e
+if [[ "$MIG" -ne 0 ]]; then
+  echo "SHORTCUT_SAVE_MIGRATION_SMOKE failed (exit $MIG)" >&2
+  exit "$MIG"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

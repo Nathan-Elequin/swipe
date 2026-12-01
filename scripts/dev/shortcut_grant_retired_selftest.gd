@@ -16,50 +16,42 @@ func _run() -> void:
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 
-	## grant_shortcut / note_shortcut_launched never mutate shortcut_* arrays.
+	## grant_shortcut / note_shortcut_launched stay no-ops and never recreate fields.
 	var st: Dictionary = SHELL.fresh_state()
 	st["migrated_board_v1"] = true
-	st["shortcuts"] = ["b2"]
-	st["shortcut_fresh"] = ["b2"]
-	st["shortcut_badge_seen"] = []
+	st["migrated_board_v2"] = true
+	st["map_pieces"] = ["b2"]
 	SHELL.normalize_with_rules(rules, st)
-	var snap_s: Array = (st["shortcuts"] as Array).duplicate()
-	var snap_f: Array = (st["shortcut_fresh"] as Array).duplicate()
-	var snap_b: Array = (st["shortcut_badge_seen"] as Array).duplicate()
 	var g: Dictionary = SHELL.grant_shortcut(rules, st, "b3")
 	failed = _check(failed, "grant.retired.flag", bool(g.get("retired", false))) or failed
 	failed = _check(failed, "grant.no.first", not bool(g.get("first", false))) or failed
-	failed = _check(failed, "grant.no.mutate.shortcuts", snap_s == (st["shortcuts"] as Array)) or failed
-	failed = _check(failed, "grant.no.mutate.fresh", snap_f == (st["shortcut_fresh"] as Array)) or failed
-	failed = _check(failed, "grant.no.mutate.badge", snap_b == (st["shortcut_badge_seen"] as Array)) or failed
+	failed = _check(failed, "grant.no.recreate.shortcuts", not st.has("shortcuts")) or failed
+	failed = _check(failed, "grant.no.recreate.fresh", not st.has("shortcut_fresh")) or failed
+	failed = _check(failed, "grant.no.recreate.badge", not st.has("shortcut_badge_seen")) or failed
 	SHELL.note_shortcut_launched(st, "b2")
-	failed = _check(failed, "note.no.mutate.fresh", snap_f == (st["shortcut_fresh"] as Array)) or failed
-	failed = _check(failed, "note.no.mutate.badge", snap_b == (st["shortcut_badge_seen"] as Array)) or failed
-
-	## Leftover disk shortcuts[] do not make Crystal startable.
-	failed = _check(failed, "read.ignored.for.start", not SHELL.is_biome_startable(rules, st, 1)) or failed
-	failed = _check(failed, "field.still.present", (st["shortcuts"] as Array).has("b2")) or failed
+	failed = _check(failed, "note.no.recreate", not st.has("shortcut_fresh") and not st.has("shortcut_badge_seen")) or failed
+	## Slice 4: leftover shortcuts union into map_pieces (covered by migration selftest).
+	failed = _check(failed, "portal.start.via.map_pieces", SHELL.is_biome_startable(rules, st, 1)) or failed
 
 	## Lever portal still grants start (Slice 2 intact).
 	var portal: Dictionary = SHELL.fresh_state()
 	portal["migrated_board_v1"] = true
+	portal["migrated_board_v2"] = true
 	_fill(portal, "b1", 5)
 	SHELL.open_portal(rules, portal, "b1")
 	failed = _check(failed, "portal.still.starts", SHELL.can_start(rules, portal, 1)) or failed
 
-	## Migration must not append shortcuts (R4 retired).
+	## v1 migration must not append shortcuts (R4 retired); Slice 4 strips keys.
 	var mig: Dictionary = SHELL.fresh_state()
 	_fill(mig, "b1", 5)
 	_fill(mig, "b2", 5)
 	_fill(mig, "b3", 5)
 	mig["migrated_board_v1"] = false
+	mig["migrated_board_v2"] = false
 	mig["map_pieces"] = ["b2", "b3", "b4"]
-	mig["shortcuts"] = []
-	mig["shortcut_fresh"] = []
-	mig["shortcut_badge_seen"] = []
 	SHELL.normalize_with_rules(rules, mig)
-	failed = _check(failed, "migrate.no.shortcut.grant", (mig["shortcuts"] as Array).is_empty()) or failed
-	failed = _check(failed, "migrate.no.badge.grant", (mig["shortcut_badge_seen"] as Array).is_empty()) or failed
+	failed = _check(failed, "migrate.no.shortcut.key", not mig.has("shortcuts")) or failed
+	failed = _check(failed, "migrate.no.badge.key", not mig.has("shortcut_badge_seen")) or failed
 	failed = _check(failed, "migrate.portal.start.ok", SHELL.can_start(rules, mig, 2)) or failed
 
 	## Source locks: no live grant / badge / splash paths.

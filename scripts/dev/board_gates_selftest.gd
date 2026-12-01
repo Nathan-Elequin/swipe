@@ -58,20 +58,17 @@ func _init() -> void:
 	failed = _check(failed, "abyss.can_start.b5", SHELL.can_start(rules, abyss_start, 4)) or failed
 	failed = _check(failed, "abyss.no_portal.needed", not SHELL.biome_unlocked(rules, abyss_start, 4)) or failed
 
-	## Slice 3: grant_shortcut is a no-op; portal alone keeps Crystal startable.
+	## Slice 3/4: grant_shortcut is a no-op; portal alone keeps Crystal startable.
 	var full: Dictionary = SHELL.fresh_state()
 	_fill_stored(full, "b1", 14)
 	SHELL.open_portal(rules, full, "b1")
-	var before_shorts: Array = (full["shortcuts"] as Array).duplicate()
-	var before_fresh: Array = (full["shortcut_fresh"] as Array).duplicate()
-	var before_badge: Array = (full["shortcut_badge_seen"] as Array).duplicate()
 	var granted: Dictionary = SHELL.grant_shortcut(rules, full, "b2")
 	failed = _check(failed, "shortcut.retired", bool(granted.get("retired", false))) or failed
 	failed = _check(failed, "shortcut.no_first", not bool(granted.get("first", false))) or failed
-	failed = _check(failed, "shortcut.arrays.unchanged", before_shorts == (full["shortcuts"] as Array) and before_fresh == (full["shortcut_fresh"] as Array) and before_badge == (full["shortcut_badge_seen"] as Array)) or failed
+	failed = _check(failed, "shortcut.fields.stripped", not full.has("shortcuts") and not full.has("shortcut_fresh") and not full.has("shortcut_badge_seen")) or failed
 	failed = _check(failed, "shortcut.can_start.b2.via_portal", SHELL.can_start(rules, full, 1)) or failed
 	SHELL.note_shortcut_launched(full, "b2")
-	failed = _check(failed, "shortcut.note.noop", before_fresh == (full["shortcut_fresh"] as Array) and before_badge == (full["shortcut_badge_seen"] as Array)) or failed
+	failed = _check(failed, "shortcut.note.noop", not full.has("shortcut_fresh") and not full.has("shortcut_badge_seen")) or failed
 	failed = _check(failed, "shortcut.still_startable", SHELL.can_start(rules, full, 1)) or failed
 
 	## b5 lever → Endless
@@ -152,13 +149,14 @@ func _migrate_a(rules: Dictionary) -> bool:
 	return failed
 
 
-## (b) portals already stamped → Ashen startable via map_pieces; R4 no longer grants shortcuts
+## (b) portals already stamped → Ashen startable via map_pieces; shortcut fields stripped
 func _migrate_b(rules: Dictionary) -> bool:
 	var s: Dictionary = SHELL.fresh_state()
 	_fill_stored(s, "b1", 5)
 	_fill_stored(s, "b2", 5)
 	_fill_stored(s, "b3", 5)
 	s["migrated_board_v1"] = false
+	s["migrated_board_v2"] = false
 	s["map_pieces"] = ["b2", "b3", "b4"]
 	s["shortcuts"] = []
 	s["shortcut_fresh"] = []
@@ -167,9 +165,10 @@ func _migrate_b(rules: Dictionary) -> bool:
 	var failed := false
 	## Lever portals (map_pieces) make Ashen startable — not shortcuts[].
 	failed = _check(failed, "mig_b.can_start.b3", SHELL.can_start(rules, s, 2)) or failed
-	failed = _check(failed, "mig_b.no_shortcut_grant", (s["shortcuts"] as Array).is_empty()) or failed
-	failed = _check(failed, "mig_b.no_badge_grant", (s["shortcut_badge_seen"] as Array).is_empty()) or failed
-	failed = _check(failed, "mig_b.no_fresh", (s["shortcut_fresh"] as Array).is_empty()) or failed
+	failed = _check(failed, "mig_b.v2.flag", bool(s.get("migrated_board_v2", false))) or failed
+	failed = _check(failed, "mig_b.no_shortcut_key", not s.has("shortcuts")) or failed
+	failed = _check(failed, "mig_b.no_badge_key", not s.has("shortcut_badge_seen")) or failed
+	failed = _check(failed, "mig_b.no_fresh_key", not s.has("shortcut_fresh")) or failed
 	return failed
 
 
