@@ -2934,29 +2934,29 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.1",
-			"text": "I left something by the door for you.",
-			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 1"
+			"text": "Hey, I found something for you.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 1"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.2",
-			"text": "For the bottom. Not a gift — a light for the last stretch.",
-			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 2 (no deal explained)"
+			"text": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2 (arrow at mantel)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.3",
-			"text": "Carry it the whole way down. Do not spend it on a fight you can win another way.",
-			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 3"
+			"text": "I've already lit the lantern here for you.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 3 (already lit)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.4",
-			"text": "Take it from the pegs when you go, or leave it home. Your call.",
-			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 4"
+			"text": "It waits on the mantel. Start from Verdant Hollow — keep it lit the whole way down.",
+			"where": "SPI-14 PR2 mantel unlock — spare line (mantel, Verdant start)"
 		},
 		{
 			"cat": "Cabin",
@@ -2971,6 +2971,13 @@
 			"key": "cabin.tithe.peg.dim",
 			"text": "Grandpa's Lantern — leave it home",
 			"where": "Slice 9 pegboard hover when dim"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.tithe.mantel",
+			"text": "Grandpa's Lantern — already lit for your Verdant start",
+			"where": "SPI-14 PR2 mantel hover when lantern is on the shelf"
 		},
 		{
 			"cat": "Nib",

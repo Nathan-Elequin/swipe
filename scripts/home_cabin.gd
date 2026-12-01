@@ -192,8 +192,10 @@ var _by_bucket: Dictionary = {}
 var _campaign_rules: Dictionary = {}
 ## CampaignShell instance from main. Cabinet counts and shelved trophies read banked.
 var _campaign_shell = null
-## Slice 9: six-slot optional loadout pegboard (Tithe Lantern when owned).
+## Slice 9: six-slot optional loadout pegboard (hooks; lantern visual is mantel).
 var _tithe_pegboard = null
+## SPI-14 PR2: dedicated fireplace mantel for Grandpa's Lantern (always present).
+var _tithe_mantel = null
 var _tithe_ceremony_busy: bool = false
 var _bank_hold: Dictionary = {}
 ## Skip map-piece ceremony for this homecoming (Push interrupt under 5/5).
@@ -4531,8 +4533,10 @@ func _build_rooms() -> void:
 	main_room.add_child(_chair_hit)
 	## Package E: main vs hall Nib visibility from save flag.
 	NIB_HOST.apply_visibility(self)
-	## Slice 9: optional loadout pegboard (Tithe Lantern) by the door.
+	## Slice 9: optional loadout pegboard hooks by the door.
 	_ensure_tithe_pegboard()
+	## SPI-14 PR2: mantel spot always in the entryway (lantern when owned).
+	_ensure_tithe_mantel()
 
 
 func set_reduce_motion(on: bool) -> void:
@@ -5258,6 +5262,7 @@ func _refresh_rooms() -> void:
 			r.refresh_locks()
 	_refresh_gauge()
 	_refresh_tithe_pegboard()
+	_refresh_tithe_mantel()
 
 
 func _ensure_tithe_pegboard() -> void:
@@ -5279,6 +5284,32 @@ func _refresh_tithe_pegboard() -> void:
 		_tithe_pegboard.refresh()
 
 
+func _ensure_tithe_mantel() -> void:
+	if _tithe_mantel != null and is_instance_valid(_tithe_mantel):
+		_refresh_tithe_mantel()
+		return
+	var main_room = _rooms.get("main")
+	if main_room == null:
+		return
+	var mantel = preload("res://scripts/cabin/tithe_mantel.gd").new()
+	mantel.setup(self)
+	main_room.add_child(mantel)
+	_tithe_mantel = mantel
+	_refresh_tithe_mantel()
+
+
+func _refresh_tithe_mantel() -> void:
+	if _tithe_mantel != null and is_instance_valid(_tithe_mantel) and _tithe_mantel.has_method("refresh"):
+		_tithe_mantel.refresh()
+
+
+func _tithe_mantel_hit() -> Control:
+	_ensure_tithe_mantel()
+	if _tithe_mantel != null and is_instance_valid(_tithe_mantel) and _tithe_mantel.has_method("lantern_hit"):
+		return _tithe_mantel.lantern_hit()
+	return _tithe_mantel
+
+
 func _queue_tithe_ceremony_from_cabin() -> void:
 	if _campaign_shell == null:
 		return
@@ -5288,8 +5319,8 @@ func _queue_tithe_ceremony_from_cabin() -> void:
 		_campaign_shell.write()
 
 
-## Slice 9: one-time Grandfather letter when Abyss becomes startable (Cinder 5/5).
-## Skippable click-through; never a screen without an exit (cabin dialog Space/click).
+## Slice 9 / SPI-14 PR2: one-time Nib letter when Abyss becomes startable (Cinder 5/5).
+## Pan to entryway, point at mantel lantern, skippable click-through.
 func _maybe_play_tithe_ceremony() -> void:
 	if _tithe_ceremony_busy:
 		return
@@ -5300,34 +5331,63 @@ func _maybe_play_tithe_ceremony() -> void:
 	_queue_tithe_ceremony_from_cabin()
 	if not CampaignShell.tithe_ceremony_pending(_campaign_shell.state):
 		_refresh_tithe_pegboard()
+		_refresh_tithe_mantel()
 		return
 	_tithe_ceremony_busy = true
 	var session: int = _cabin_session
-	## Prefer the entryway so the lantern appears "by the door."
+	## Pan back to the cabin starting area (mantel lives in main).
 	if _current_room != "main" and is_room_unlocked("main"):
+		await pan_to("main")
+		if not _owns_cabin_session(session):
+			_tithe_ceremony_busy = false
+			return
+	elif _current_room != "main":
 		_snap_to("main")
-	var keys: Array = [
-		"nib.cabin.tithe.1",
-		"nib.cabin.tithe.2",
-		"nib.cabin.tithe.3",
-		"nib.cabin.tithe.4",
-	]
-	var fallbacks := {
-		"nib.cabin.tithe.1": "I left something by the door for you.",
-		"nib.cabin.tithe.2": "For the bottom. Not a gift — a light for the last stretch.",
-		"nib.cabin.tithe.3": "Carry it the whole way down. Do not spend it on a fight you can win another way.",
-		"nib.cabin.tithe.4": "Take it from the pegs when you go, or leave it home. Your call.",
-	}
-	_dialog.say(keys, [], {}, fallbacks)
-	await _dialog.finished
-	if not _owns_cabin_session(session):
-		_tithe_ceremony_busy = false
-		return
+	## Grant ownership before the talk so the mantel lantern is already lit/visible.
 	CampaignShell.complete_tithe_ceremony(_campaign_shell.state)
 	if _campaign_shell.has_method("write"):
 		_campaign_shell.write()
 	_ensure_tithe_pegboard()
+	_ensure_tithe_mantel()
 	_refresh_tithe_pegboard()
+	_refresh_tithe_mantel()
+	var fallbacks := {
+		"nib.cabin.tithe.1": "Hey, I found something for you.",
+		"nib.cabin.tithe.2": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+		"nib.cabin.tithe.3": "I've already lit the lantern here for you.",
+		"nib.cabin.tithe.4": "It waits on the mantel. Start from Verdant Hollow — keep it lit the whole way down.",
+	}
+	## Line 1: find something (no arrow yet).
+	_dialog.say(["nib.cabin.tithe.1"], [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_tithe_ceremony_busy = false
+		return
+	## Line 2: arrow at mantel lantern while Nib explains the mission.
+	var mantel_hit := _tithe_mantel_hit()
+	var main_room = _rooms.get("main")
+	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
+			and main_room.nib.sprite_frames.has_animation("point"):
+		main_room.nib.play("point")
+	if mantel_hit != null:
+		show_nib_pointer_at(mantel_hit)
+	_dialog.say(["nib.cabin.tithe.2"], [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_tithe_ceremony_busy = false
+		return
+	## Line 3: already lit / equipped — start from the beginning.
+	_dialog.say(["nib.cabin.tithe.3"], [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_tithe_ceremony_busy = false
+		return
+	clear_nib_pointer()
+	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
+			and main_room.nib.sprite_frames.has_animation("idle"):
+		main_room.nib.play("idle")
+	_refresh_tithe_pegboard()
+	_refresh_tithe_mantel()
 	_tithe_ceremony_busy = false
 
 
