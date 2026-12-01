@@ -312,6 +312,16 @@ if [[ "$FORCE_ASPECT" -ne 0 ]]; then
   exit "$FORCE_ASPECT"
 fi
 
+# Biome splash chrome title tint = map stamp wax color per biome.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/biome_hud_title_color_selftest.gd
+BIOME_TITLE=$?
+set -e
+if [[ "$BIOME_TITLE" -ne 0 ]]; then
+  echo "BIOME_HUD_TITLE_COLOR_SMOKE failed (exit $BIOME_TITLE)" >&2
+  exit "$BIOME_TITLE"
+fi
+
 # SPI-8: cabin 3-digit cheat codes → save flags + backup.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd
