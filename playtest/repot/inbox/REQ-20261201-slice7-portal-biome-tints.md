@@ -2,7 +2,7 @@
 id: REQ-20261201-slice7-portal-biome-tints
 status: open
 priority: high
-tip_sha: pending
+tip_sha: e78c6af3
 branch: cursor/portal-biome-tints-a83c
 created: 2026-12-01T09:00:00Z
 created_by: cloud-agent
