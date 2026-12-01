@@ -322,6 +322,16 @@ if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   exit "$SPI4_FX_POOL"
 fi
 
+# Grandpa's Map web budget: lane-capped living walkers, facing cache, pause when hidden.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/held_map_web_budget_selftest.gd
+HELD_MAP_BUDGET=$?
+set -e
+if [[ "$HELD_MAP_BUDGET" -ne 0 ]]; then
+  echo "HELD_MAP_WEB_BUDGET_SMOKE failed (exit $HELD_MAP_BUDGET)" >&2
+  exit "$HELD_MAP_BUDGET"
+fi
+
 # Guard: shipped scripts must not const-preload export-excluded paths (blank web build).
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/export_exclude_preload_selftest.gd
