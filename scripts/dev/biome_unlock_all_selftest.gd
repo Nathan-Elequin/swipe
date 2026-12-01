@@ -41,6 +41,17 @@ func _check_copy_keys() -> bool:
 			failed = _check(failed, "copy.%s" % key, text.strip_edges() != "") or failed
 			## Never ship Tier / ATK to players.
 			failed = _check(failed, "copy.no_tier.%s" % key, text.find("Tier") < 0 and text.find("ATK") < 0) or failed
+		## Slice 5: cabinet reminder keys for non-endless portals.
+		if not bool(row["endless"]):
+			var cab_key := "nib.portal.%s.reveal.cabinet" % slug
+			var cab: String = COPY.text(cab_key, "")
+			failed = _check(failed, "copy.%s" % cab_key, cab.strip_edges() != "") or failed
+			failed = _check(failed, "copy.no_tier.%s" % cab_key, cab.find("Tier") < 0 and cab.find("ATK") < 0) or failed
+	failed = _check(
+		failed,
+		"copy.generic.cabinet",
+		COPY.text("nib.portal.reveal.cabinet", "").strip_edges() != ""
+	) or failed
 	failed = _check(failed, "copy.endless.main", COPY.text("nib.portal.endless", "").find("bottom") >= 0) or failed
 	## Crystal splash line 1 stays the discovery line.
 	failed = _check(
@@ -100,6 +111,31 @@ func _run_one(rules: Dictionary, row: Dictionary) -> bool:
 	var next_id: String = str(row["next"])
 	failed = _check(failed, "%s.busy_clear" % label, seq.is_busy() == false) or failed
 	failed = _check(failed, "%s.landed_hall" % label, seq.last_landed_hall) or failed
+	## Slice 5: always lands on interactive start picker focused on the new biome.
+	failed = _check(failed, "%s.landed_picker" % label, seq.last_landed_picker) or failed
+	failed = _check(failed, "%s.focus_pool" % label, seq.last_focus_pool == next_id) or failed
+	failed = _check(
+		failed,
+		"%s.picker_interactive" % label,
+		bool(seq.last_picker_opts.get("read_only", true)) == false
+	) or failed
+	failed = _check(failed, "%s.picker_open" % label, cmap.visible) or failed
+	if not bool(row["endless"]):
+		failed = _check(
+			failed,
+			"%s.reveal_progress" % label,
+			str(seq.last_reveal_ctx.get("progress", "")) == "0/5"
+		) or failed
+		failed = _check(
+			failed,
+			"%s.reveal_biome" % label,
+			str(seq.last_reveal_ctx.get("biome_name", "")).strip_edges() != ""
+		) or failed
+		failed = _check(
+			failed,
+			"%s.reveal_reminder" % label,
+			str(seq.last_reveal_ctx.get("reminder", "")).strip_edges() != ""
+		) or failed
 	failed = _check(
 		failed,
 		"%s.portal_opened" % label,
@@ -249,9 +285,12 @@ class _SpyBucketReveal extends Control:
 	func force_continue() -> void:
 		_go = true
 
-	func play(bucket_n: int, _entries: Array) -> void:
+	var last_ctx: Dictionary = {}
+
+	func play(bucket_n: int, _entries: Array, portal_ctx: Dictionary = {}) -> void:
 		_playing = true
 		last_bucket = bucket_n
+		last_ctx = portal_ctx.duplicate(true)
 		visible = true
 		_go = false
 		if Engine.time_scale >= 4.0:
