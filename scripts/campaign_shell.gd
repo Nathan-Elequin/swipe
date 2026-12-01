@@ -14,11 +14,19 @@ func load_all() -> void:
 	rules = read_json(DATA_PATH)
 	var disk: Dictionary = read_json(SAVE_PATH)
 	state = fresh_state()
-	if not disk.is_empty():
+	var from_disk := not disk.is_empty()
+	if from_disk:
 		_copy_state(disk)
+	var had_v2 := bool(state.get("migrated_board_v2", false))
 	normalize_with_rules(rules, state)
+	var need_write := false
 	if bool(state.get("run", {}).get("active", false)):
 		end_run(state)
+		need_write = true
+	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.
+	if from_disk and not had_v2 and bool(state.get("migrated_board_v2", false)):
+		need_write = true
+	if need_write:
 		write()
 
 
@@ -53,12 +61,17 @@ static func fresh_state() -> Dictionary:
 		"final_dungeon_cleared": false,
 		"pencil_fresh": [],
 		"mudroom_loadout": [],
-		## Trophy-board Package D: latched start floors + one-time migration.
-		"shortcuts": [],
-		"shortcut_fresh": [],
-		"shortcut_badge_seen": [],
+		## Slice 9: Tithe Lantern ownership + one-time Abyss-open cabin ceremony.
+		## Owned is permanent; mudroom_loadout lit entries are per-delve bring flags.
+		"tithe_lantern_owned": false,
+		"tithe_ceremony_seen": false,
+		"tithe_ceremony_pending": false,
+		## Slice 10: one-shot pending after Abyss clear leave — "true" | "hint" | "".
+		"tithe_ending_pending": "",
+		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
+		"migrated_board_v2": false,
 		"next_run": {},
 		"run": _idle_run(),
 	}
@@ -82,11 +95,23 @@ static func normalize(state: Dictionary) -> void:
 	state["final_dungeon_cleared"] = bool(state.get("final_dungeon_cleared", false))
 	state["map_pieces"] = _clean_id_list(state.get("map_pieces", []))
 	state["pencil_fresh"] = _clean_id_list(state.get("pencil_fresh", []))
-	state["shortcuts"] = _clean_id_list(state.get("shortcuts", []))
-	state["shortcut_fresh"] = _clean_id_list(state.get("shortcut_fresh", []))
-	state["shortcut_badge_seen"] = _clean_id_list(state.get("shortcut_badge_seen", []))
+	## Retired shortcut fields: clean only if still present (Slice 4 strips them).
+	if state.has("shortcuts"):
+		state["shortcuts"] = _clean_id_list(state.get("shortcuts", []))
+	if state.has("shortcut_fresh"):
+		state["shortcut_fresh"] = _clean_id_list(state.get("shortcut_fresh", []))
+	if state.has("shortcut_badge_seen"):
+		state["shortcut_badge_seen"] = _clean_id_list(state.get("shortcut_badge_seen", []))
 	state["board_complete_seen"] = _clean_id_list(state.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(state.get("migrated_board_v1", false))
+	state["migrated_board_v2"] = bool(state.get("migrated_board_v2", false))
+	state["tithe_lantern_owned"] = bool(state.get("tithe_lantern_owned", false))
+	state["tithe_ceremony_seen"] = bool(state.get("tithe_ceremony_seen", false))
+	state["tithe_ceremony_pending"] = bool(state.get("tithe_ceremony_pending", false))
+	var pending_end := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	if pending_end != "true" and pending_end != "hint":
+		pending_end = ""
+	state["tithe_ending_pending"] = pending_end
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -95,6 +120,7 @@ static func normalize(state: Dictionary) -> void:
 			if lid != "":
 				load_clean.append(lid)
 	state["mudroom_loadout"] = load_clean
+	_sanitize_optional_loadout(state)
 	var next_run: Variant = state.get("next_run", {})
 	if typeof(next_run) != TYPE_DICTIONARY:
 		state["next_run"] = {}
@@ -114,6 +140,9 @@ static func normalize(state: Dictionary) -> void:
 	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)))
 	run["delve_granted"] = bool(run.get("delve_granted", false))
 	run["final_clear_eligible"] = bool(run.get("final_clear_eligible", false))
+	## Slice 10: Verdant-start chain + Abyss clear tracking for Tithe throw ending.
+	run["started_verdant"] = bool(run.get("started_verdant", false))
+	run["abyss_cleared"] = bool(run.get("abyss_cleared", false))
 	state["run"] = run
 	if bool(run.get("endless", false)) and bool(run.get("active", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
@@ -124,6 +153,10 @@ static func normalize(state: Dictionary) -> void:
 static func normalize_with_rules(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	_migrate_board_v1(rules, state)
+	_migrate_board_v2(rules, state)
+	_strip_retired_shortcut_fields(state)
+	## Slice 9: existing Cinder-5 saves queue the lantern ceremony (never silent grant).
+	queue_tithe_ceremony_if_needed(rules, state)
 
 
 static func pool_for_bucket(rules: Dictionary, bucket: int) -> String:
@@ -242,14 +275,19 @@ static func rows_for_biome(rules: Dictionary, state: Dictionary, rows: Array, bi
 	return out
 
 
-## Latched start floor: Verdant always; later biomes need state.shortcuts.
+## Alias kept for callers; same as is_biome_startable / can_start.
+## Slice 3: shortcut grants/reads are retired; this no longer consults shortcuts[].
 static func shortcut_open(rules: Dictionary, state: Dictionary, index: int) -> bool:
-	return can_start(rules, state, index)
+	return is_biome_startable(rules, state, index)
 
 
-## Fresh-start floor eligibility. Index 0 always. Later indexes need a shortcut
-## granted by 100% of the previous board (never revoked). Push stays separate.
-static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
+## Fresh-start floor eligibility.
+## - Verdant (index 0): always.
+## - Crystal / Ashen / Cinder: lever opened that biome's portal (map_pieces).
+## - Shadow Abyss (last tip biome): startable when the previous cabinet
+##   (Cinder Forge / b4) has quota unique banked — no lever / no shortcuts[].
+## Push / in-run chain order stays separate from fresh-start.
+static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	if index < 0:
 		return false
 	if index == 0:
@@ -258,10 +296,18 @@ static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	if index >= biomes.size():
 		return false
 	var id := str((biomes[index] as Dictionary).get("id", ""))
-	var shorts: Variant = state.get("shortcuts", [])
-	if typeof(shorts) != TYPE_ARRAY and typeof(shorts) != TYPE_PACKED_STRING_ARRAY:
+	if id == "":
 		return false
-	return (shorts as Array).has(id)
+	## Last tip biome (Shadow Abyss): cabinet quota on the previous pool.
+	if index == biomes.size() - 1:
+		var prev_id := str((biomes[index - 1] as Dictionary).get("id", ""))
+		return prev_id != "" and cabinet_count(state, prev_id) >= quota_of(rules)
+	## Intermediate biomes: lever portal only.
+	return biome_unlocked(rules, state, index)
+
+
+static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
+	return is_biome_startable(rules, state, index)
 
 
 static func can_push(rules: Dictionary, state: Dictionary) -> bool:
@@ -409,6 +455,9 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 		"delve_granted": false,
 		## Set only by note_tip_dungeon_cleared after a real clear commit on last tip.
 		"final_clear_eligible": false,
+		## Slice 10: true ending needs Verdant start + full chain (one continuous run).
+		"started_verdant": (not endless) and idx == 0,
+		"abyss_cleared": false,
 	}
 	## Deadlies unique inside this run only, not across the save.
 	state["seen_deadly"] = []
@@ -549,20 +598,13 @@ static func open_portal(rules: Dictionary, state: Dictionary, face_pool_id: Stri
 	return nxt
 
 
-## 100% of a board (b1–b4) grants a latched start floor on the next biome.
+## Slice 3+: shortcut grants retired. Kept as a no-op so old callers/tests compile.
+## Slice 4 strips shortcut_* from saves; this never writes them.
 static func grant_shortcut(rules: Dictionary, state: Dictionary, biome_id: String) -> Dictionary:
 	normalize(state)
+	_strip_retired_shortcut_fields(state)
 	var id := str(biome_id)
-	if id == "" or id == "endless" or id == "b1":
-		return {"id": id, "first": false}
-	var shorts: Array = state["shortcuts"]
-	var fresh: Array = state["shortcut_fresh"]
-	var first := not shorts.has(id)
-	if first:
-		shorts.append(id)
-	if not fresh.has(id):
-		fresh.append(id)
-	return {"id": id, "first": first, "name": biome_name(rules, id)}
+	return {"id": id, "first": false, "name": biome_name(rules, id), "retired": true}
 
 
 ## Mark a board's 100% ceremony as seen (idempotent).
@@ -576,19 +618,10 @@ static func mark_board_complete_seen(state: Dictionary, pool_id: String) -> void
 		seen.append(pid)
 
 
-## Clear the bouncing "Start here" badge after launching from that node.
+## Slice 3+: badge/chrome retired. No-op; does not recreate shortcut_* fields.
 static func note_shortcut_launched(state: Dictionary, biome_id: String) -> void:
 	normalize(state)
-	var id := str(biome_id)
-	if id == "":
-		return
-	var fresh: Array = state["shortcut_fresh"]
-	var idx := fresh.find(id)
-	if idx >= 0:
-		fresh.remove_at(idx)
-	var seen: Array = state["shortcut_badge_seen"]
-	if not seen.has(id):
-		seen.append(id)
+	_strip_retired_shortcut_fields(state)
 
 
 ## Ending drawer after Shadow Abyss hits 100% (Nathan 2026-11-13).
@@ -662,7 +695,42 @@ static func note_tip_dungeon_cleared(rules: Dictionary, state: Dictionary) -> vo
 	if pool == endless_id:
 		return
 	run["final_clear_eligible"] = true
+	run["abyss_cleared"] = true
 	state["run"] = run
+
+
+## Slice 10: after Abyss clear Leave, queue throw ending or missing-lantern hint.
+## Call before end_run while run flags are still live. lantern_held = Tithe still in hand.
+static func queue_tithe_ending_from_clear(state: Dictionary, lantern_held: bool) -> String:
+	normalize(state)
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return ""
+	if not bool(run.get("final_clear_eligible", false)) and not bool(run.get("abyss_cleared", false)):
+		return ""
+	var kind := "hint"
+	if bool(run.get("started_verdant", false)) and lantern_held:
+		kind = "true"
+	state["tithe_ending_pending"] = kind
+	return kind
+
+
+## Consume one-shot pending ("true" | "hint" | ""). Empty after read.
+static func take_tithe_ending_pending(state: Dictionary) -> String:
+	normalize(state)
+	var kind := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	state["tithe_ending_pending"] = ""
+	if kind != "true" and kind != "hint":
+		return ""
+	return kind
+
+
+static func tithe_ending_pending_of(state: Dictionary) -> String:
+	normalize(state)
+	var kind := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	if kind != "true" and kind != "hint":
+		return ""
+	return kind
 
 
 ## Leave after a real tip-dungeon clear → durable final-clear recognition.
@@ -714,8 +782,9 @@ static func debug_bank_matching(rules: Dictionary, state: Dictionary, entries: A
 	return got
 
 
-## DEV: bank matching live entries (all of them, not quota), ink portals, grant shortcuts.
-## Ceremonies already seen: no shortcut splash, no pencil flash, no ending drawer.
+## DEV: bank matching live entries (all of them, not quota), ink portals.
+## Ceremonies already seen: no pencil flash, no ending drawer.
+## Slice 3: does not grant start via shortcuts[] (lever / map_pieces only).
 static func debug_unlock_all_pools(rules: Dictionary, state: Dictionary, entries: Array) -> void:
 	normalize(state)
 	debug_bank_all_live(state, entries)
@@ -740,7 +809,6 @@ static func debug_bank_all_live(state: Dictionary, entries: Array) -> void:
 static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	var pieces: Array = []
-	var shorts: Array = []
 	var complete: Array = []
 	for raw2 in biomes_of(rules):
 		var pid := str((raw2 as Dictionary).get("id", ""))
@@ -749,11 +817,8 @@ static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> v
 		complete.append(pid)
 		if pid != "b1":
 			pieces.append(pid)
-			shorts.append(pid)
 	state["map_pieces"] = pieces
-	state["shortcuts"] = shorts
-	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = shorts.duplicate()
+	_strip_retired_shortcut_fields(state)
 	state["board_complete_seen"] = complete
 	state["pencil_fresh"] = []
 	state["won"] = true
@@ -761,6 +826,7 @@ static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> v
 	state["drawer_seen"] = true
 	state["final_dungeon_cleared"] = true
 	state["migrated_board_v1"] = true
+	state["migrated_board_v2"] = true
 
 
 ## DEV: Crystal launchable after Verdant board 100% (Deeper playtest path).
@@ -769,9 +835,7 @@ static func debug_unlock_deeper_path(rules: Dictionary, state: Dictionary, entri
 	var need: int = quota_of(rules) - cabinet_count(state, "b1")
 	debug_bank_matching(rules, state, entries, maxi(0, need), "b1")
 	state["map_pieces"] = ["b2"]
-	state["shortcuts"] = ["b2"]
-	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = ["b2"]
+	_strip_retired_shortcut_fields(state)
 	state["board_complete_seen"] = ["b1"]
 	state["pencil_fresh"] = []
 	state["won"] = false
@@ -779,6 +843,7 @@ static func debug_unlock_deeper_path(rules: Dictionary, state: Dictionary, entri
 	state["drawer_seen"] = true
 	state["final_dungeon_cleared"] = false
 	state["migrated_board_v1"] = true
+	state["migrated_board_v2"] = true
 
 
 static func starter_tiers(rules: Dictionary, rng: RandomNumberGenerator) -> Array:
@@ -838,6 +903,84 @@ static func set_mudroom_loadout(state: Dictionary, ids: Array) -> void:
 static func mudroom_loadout_of(state: Dictionary) -> Array:
 	normalize(state)
 	return state.get("mudroom_loadout", [])
+
+
+## Previous tip biome's pool (Cinder Forge / b4) — Abyss start gate per #571.
+static func abyss_gate_pool_id(rules: Dictionary) -> String:
+	var biomes := biomes_of(rules)
+	if biomes.size() < 2:
+		return "b4"
+	return str((biomes[biomes.size() - 2] as Dictionary).get("id", "b4"))
+
+
+static func tithe_lantern_owned(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_lantern_owned", false))
+
+
+static func tithe_ceremony_pending(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_ceremony_pending", false))
+
+
+static func tithe_loadout_lit(state: Dictionary) -> bool:
+	normalize(state)
+	if not bool(state.get("tithe_lantern_owned", false)):
+		return false
+	var loadout: Array = state.get("mudroom_loadout", [])
+	return loadout.has("tithe_lantern")
+
+
+## Lit = bring on next delve; dim = leave home. Ownership is unchanged.
+static func set_tithe_loadout_lit(state: Dictionary, lit: bool) -> void:
+	normalize(state)
+	if not bool(state.get("tithe_lantern_owned", false)):
+		return
+	var loadout: Array = (state.get("mudroom_loadout", []) as Array).duplicate()
+	var idx: int = loadout.find("tithe_lantern")
+	if lit:
+		if idx < 0:
+			loadout.append("tithe_lantern")
+	elif idx >= 0:
+		loadout.remove_at(idx)
+	state["mudroom_loadout"] = loadout
+	_sanitize_optional_loadout(state)
+
+
+## Queue the one-time Abyss-open letter when Cinder cabinet hits quota.
+## Never sets ownership — ceremony grants that. Idempotent.
+static func queue_tithe_ceremony_if_needed(rules: Dictionary, state: Dictionary) -> bool:
+	normalize(state)
+	if bool(state.get("tithe_ceremony_seen", false)) or bool(state.get("tithe_lantern_owned", false)):
+		state["tithe_ceremony_pending"] = false
+		return false
+	var gate := abyss_gate_pool_id(rules)
+	if gate == "" or cabinet_count(state, gate) < quota_of(rules):
+		return false
+	state["tithe_ceremony_pending"] = true
+	return true
+
+
+## After the letter beat: permanent ownership + lit on pegboard by default.
+static func complete_tithe_ceremony(state: Dictionary) -> void:
+	normalize(state)
+	state["tithe_lantern_owned"] = true
+	state["tithe_ceremony_seen"] = true
+	state["tithe_ceremony_pending"] = false
+	set_tithe_loadout_lit(state, true)
+
+
+## Optional peg items only (Package A retired the six hanging starters).
+static func _sanitize_optional_loadout(state: Dictionary) -> void:
+	var owned_lantern := bool(state.get("tithe_lantern_owned", false))
+	var clean: Array = []
+	var loadout: Variant = state.get("mudroom_loadout", [])
+	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
+		for raw in loadout:
+			var lid := str(raw)
+			if lid == "tithe_lantern" and owned_lantern and not clean.has(lid):
+				clean.append(lid)
+	state["mudroom_loadout"] = clean
 
 
 static func preview_rerolls(rules: Dictionary, state: Dictionary) -> int:
@@ -1036,13 +1179,23 @@ func _copy_state(disk: Dictionary) -> void:
 		state["seen_deadly"] = (disk["seen_deadly"] as Array).duplicate()
 	state["map_pieces"] = _clean_id_list(disk.get("map_pieces", []))
 	state["pencil_fresh"] = _clean_id_list(disk.get("pencil_fresh", []))
-	state["shortcuts"] = _clean_id_list(disk.get("shortcuts", []))
-	state["shortcut_fresh"] = _clean_id_list(disk.get("shortcut_fresh", []))
-	state["shortcut_badge_seen"] = _clean_id_list(disk.get("shortcut_badge_seen", []))
+	## Temporary: copy retired shortcut fields so Slice 4 can union them into map_pieces.
+	if disk.has("shortcuts"):
+		state["shortcuts"] = _clean_id_list(disk.get("shortcuts", []))
+	if disk.has("shortcut_fresh"):
+		state["shortcut_fresh"] = _clean_id_list(disk.get("shortcut_fresh", []))
+	if disk.has("shortcut_badge_seen"):
+		state["shortcut_badge_seen"] = _clean_id_list(disk.get("shortcut_badge_seen", []))
 	state["board_complete_seen"] = _clean_id_list(disk.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(disk.get("migrated_board_v1", false))
+	state["migrated_board_v2"] = bool(disk.get("migrated_board_v2", false))
 	if disk.has("mudroom_loadout") and typeof(disk["mudroom_loadout"]) == TYPE_ARRAY:
 		state["mudroom_loadout"] = (disk["mudroom_loadout"] as Array).duplicate()
+	state["tithe_lantern_owned"] = bool(disk.get("tithe_lantern_owned", false))
+	state["tithe_ceremony_seen"] = bool(disk.get("tithe_ceremony_seen", false))
+	state["tithe_ceremony_pending"] = bool(disk.get("tithe_ceremony_pending", false))
+	var disk_end := str(disk.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	state["tithe_ending_pending"] = disk_end if (disk_end == "true" or disk_end == "hint") else ""
 	## Older saves omit next_run — default {} (never hard-index a missing key).
 	if disk.has("next_run") and typeof(disk["next_run"]) == TYPE_DICTIONARY:
 		state["next_run"] = (disk["next_run"] as Dictionary).duplicate(true)
@@ -1057,7 +1210,7 @@ func _copy_state(disk: Dictionary) -> void:
 		state["run"] = (disk["run"] as Dictionary).duplicate(true)
 
 
-## One-time silent migration (AUDIT R3–R4). Never revokes earned access.
+## One-time silent migration (AUDIT R3). Never revokes earned access.
 static func _migrate_board_v1(rules: Dictionary, state: Dictionary) -> void:
 	if bool(state.get("migrated_board_v1", false)):
 		return
@@ -1080,23 +1233,35 @@ static func _migrate_board_v1(rules: Dictionary, state: Dictionary) -> void:
 			continue
 		if not pieces.has(next_id):
 			pieces.append(next_id)
-	## R4: grandfather old one-behind can_start into latched shortcuts (no ceremony).
-	var shorts: Array = state["shortcuts"]
-	var badge: Array = state["shortcut_badge_seen"]
-	for i2 in biomes.size():
-		if i2 <= 0:
-			continue
-		## Old rule: can_start(i) == biome_unlocked(i+1) via cabinet_count of biomes[i].
-		## Index i startable when biomes[i] (same index pool) had ≥ quota.
-		var pool_i := str((biomes[i2] as Dictionary).get("id", ""))
-		if pool_i == "":
-			continue
-		if _cabinet_count_stored(state, pool_i) >= q:
-			if not shorts.has(pool_i):
-				shorts.append(pool_i)
-			if not badge.has(pool_i):
-				badge.append(pool_i)
 	state["migrated_board_v1"] = true
+
+
+## Slice 4: union leftover shortcuts into map_pieces (Known → startable), then drop
+## shortcut fields (via _strip_retired_shortcut_fields). Idempotent when shortcut
+## keys are already gone. Never touches banked / trophies / settings / anon id.
+## No numeric save_version (none exists on this save).
+static func _migrate_board_v2(_rules: Dictionary, state: Dictionary) -> void:
+	var pieces: Array = state.get("map_pieces", [])
+	if typeof(pieces) != TYPE_ARRAY:
+		pieces = []
+		state["map_pieces"] = pieces
+	## Shortcut-only start floors stay startable under #571 (portal / map_pieces).
+	## Re-run safe: only appends missing ids from leftover shortcut keys.
+	var shorts: Array = _clean_id_list(state.get("shortcuts", []))
+	for raw in shorts:
+		var sid := str(raw)
+		if sid == "" or sid == "b1":
+			continue
+		if not pieces.has(sid):
+			pieces.append(sid)
+	state["migrated_board_v2"] = true
+
+
+## Always erase retired shortcut keys so the next write never rewrites them.
+static func _strip_retired_shortcut_fields(state: Dictionary) -> void:
+	state.erase("shortcuts")
+	state.erase("shortcut_fresh")
+	state.erase("shortcut_badge_seen")
 
 
 ## Stored-pool count only — used by migration so membership moves never revoke access.
@@ -1131,6 +1296,8 @@ static func _idle_run() -> Dictionary:
 		"rerolls": 0,
 		"delve_granted": false,
 		"final_clear_eligible": false,
+		"started_verdant": false,
+		"abyss_cleared": false,
 	}
 
 

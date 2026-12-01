@@ -16,11 +16,14 @@ var _t: float = 0.0
 var _fitted: Vector2 = Vector2(-1, -1)
 var _title
 var _sub
+var _cabinet_progress
 var _loot_head
 var _foe_head
 var _loot_grids: Array = []
 var _foe_grids: Array = []
 var _next: Button
+## Slice 5 portal context last applied (selftests / spies).
+var last_portal_ctx: Dictionary = {}
 
 
 func _ready() -> void:
@@ -98,6 +101,17 @@ func _build() -> void:
 	_sub.custom_minimum_size = Vector2(640, 32)
 	_sub.font_color = Color("e6d7c4")
 	col.add_child(_sub)
+
+	_cabinet_progress = FitLabelBox.make()
+	_cabinet_progress.show_frame = false
+	_cabinet_progress.padding = 0
+	_cabinet_progress.max_font_size = 22
+	_cabinet_progress.min_font_size = 14
+	_cabinet_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cabinet_progress.custom_minimum_size = Vector2(240, 28)
+	_cabinet_progress.font_color = Color("f0d78a")
+	_cabinet_progress.visible = false
+	col.add_child(_cabinet_progress)
 
 	var halves := HBoxContainer.new()
 	halves.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -225,21 +239,53 @@ func force_continue() -> void:
 	_go = true
 
 
-func play(bucket_n: int, entries: Array) -> void:
+## Slice 5: portal unlock plate — biome name, live cabinet count, grandfather reminder.
+## Tutorial / plain bucket reveal keeps the shared bucket.title / bucket.sub lines.
+func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
+	if portal_ctx.is_empty():
+		_title.text = COPY.text("bucket.title", "As you venture deeper, new Loot and Foes reveal themselves.")
+		_sub.text = COPY.text("bucket.sub", "Hover a shadow to see what it is. From now on, these can show up in every dungeon.")
+		if _cabinet_progress != null:
+			_cabinet_progress.visible = false
+			_cabinet_progress.set_plain("")
+		return
+	var biome_name := str(portal_ctx.get("biome_name", "")).strip_edges()
+	if biome_name != "":
+		_title.text = biome_name
+	else:
+		_title.text = COPY.text("bucket.title", "As you venture deeper, new Loot and Foes reveal themselves.")
+	var reminder := str(portal_ctx.get("reminder", "")).strip_edges()
+	if reminder != "":
+		_sub.text = reminder
+	else:
+		_sub.text = COPY.text("bucket.sub", "Hover a shadow to see what it is. From now on, these can show up in every dungeon.")
+	var progress := str(portal_ctx.get("progress", "")).strip_edges()
+	if _cabinet_progress != null:
+		if progress != "":
+			_cabinet_progress.set_plain(progress)
+			_cabinet_progress.visible = true
+		else:
+			_cabinet_progress.set_plain("")
+			_cabinet_progress.visible = false
+
+
+func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 	if _playing:
 		return
 	_playing = true
 	_go = false
+	last_portal_ctx = portal_ctx.duplicate(true)
 	## Cabin portal runs while other systems may pause — keep this screen alive.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fit()
 	set_process(true)
 	visible = true
 	move_to_front()
-	_title.text = COPY.text("bucket.title", "As you venture deeper, new Loot and Foes reveal themselves.")
-	_sub.text = COPY.text("bucket.sub", "Hover a shadow to see what it is. From now on, these can show up in every dungeon.")
+	_apply_portal_ctx(portal_ctx)
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
+	if _cabinet_progress != null:
+		_cabinet_progress.modulate.a = 0.0
 	_next.disabled = true
 	_next.modulate.a = 0.0
 	var loot: Array = []
@@ -266,6 +312,8 @@ func play(bucket_n: int, entries: Array) -> void:
 	tin.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tin.tween_property(_title, "modulate:a", 1.0, 0.45)
 	tin.parallel().tween_property(_sub, "modulate:a", 1.0, 0.55)
+	if _cabinet_progress != null and _cabinet_progress.visible:
+		tin.parallel().tween_property(_cabinet_progress, "modulate:a", 1.0, 0.55)
 	await _pause_safe_wait(0.35)
 	for card in cards:
 		if not visible:

@@ -26,6 +26,7 @@ const FEEL_SPANS: Array[String] = [
 	"use_item_resolve",
 	"take_apply",
 	"draft_to_hotbar",
+	"web_fx_warm",
 ]
 
 ## Scorecard shared hitch sits ~98–101 ms; 50 ms catches that band without
@@ -48,6 +49,8 @@ static var place_full_usec: int = 0
 ## Optional last-known tag from a hot path (`note_tag("spin")`).
 ## Cleared each capture frame after spike recording so a stale tag cannot stick.
 static var last_tag: String = ""
+## Sticky breadcrumb for freeze-guard / softlock notes (survives tag clear).
+static var last_breadcrumb: String = ""
 ## True only while a scenario capture is armed (span samples land in capture JSON).
 static var _cap_armed: bool = false
 static var _span_t0: Dictionary = {}
@@ -134,6 +137,8 @@ static func note_tag(tag: String) -> void:
 	if tag == "":
 		return
 	last_tag = tag
+	if tag.begins_with("freeze_guard"):
+		last_breadcrumb = tag
 
 
 static func span_begin(span: String) -> void:
@@ -501,12 +506,17 @@ func _refresh_label() -> void:
 		cap = _last_summary
 	var heavy_now := FX_BUDGET.heavy_count()
 	var spans := _span_line()
-	_label.text = "sha %s%s%s\n%s\n%s\nheavy %d\nF8 hide   1-7 capture   same key stops" % [
+	var crumb := last_breadcrumb
+	if crumb == "" and last_tag != "":
+		crumb = last_tag
+	var crumb_line := ("\n%s" % crumb) if crumb != "" else ""
+	_label.text = "sha %s%s%s\n%s\n%s%s\nheavy %d\nF8 hide   1-7 capture   same key stops" % [
 		sha,
 		dirty,
 		live,
 		cap,
 		spans,
+		crumb_line,
 		heavy_now,
 	]
 

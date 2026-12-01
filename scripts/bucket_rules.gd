@@ -249,6 +249,16 @@ static func is_always_starter_id(id: String) -> bool:
 	return ALWAYS_STARTER_ITEMS.has(id)
 
 
+## Slice 8: grant-only cards (e.g. Tithe Lantern) never enter random pools.
+static func is_grant_only(card: Variant) -> bool:
+	if typeof(card) != TYPE_DICTIONARY:
+		return false
+	var flags: Variant = card.get("flags", {})
+	if typeof(flags) != TYPE_DICTIONARY:
+		return false
+	return bool((flags as Dictionary).get("grant_only", false))
+
+
 static func counts_for_mill(card: Variant) -> bool:
 	return not _skip(card)
 
@@ -447,6 +457,8 @@ static func _skip(card: Variant) -> bool:
 	if st == "retired" or st == "hold":
 		return true
 	if is_token(card):
+		return true
+	if is_grant_only(card):
 		return true
 	if is_always_starter(card):
 		return true

@@ -1,7 +1,7 @@
 extends Control
 ## Sprout's point of view, holding Grandpa's map. Not a zoom of the cabin wall.
 ## Space (handled by the parent) closes it. Click Verdant Hollow to start a normal
-## run. A later biome's wax stamp is a shortcut once that biome is unlocked.
+## run. A later biome's wax stamp is launchable once its lever portal is open.
 
 signal start_asked(index: int, shortcut: bool, endless: bool)
 signal cheat_asked(action: String)
@@ -189,7 +189,7 @@ func destination_visible(pool: String) -> bool:
 	return _pin_with_meta(pool, "destination_visible") != null
 
 
-## Fresh-start launch hit exists for this pool (can_start / Endless open).
+## Fresh-start launch hit exists for this pool (is_biome_startable / Endless open).
 func destination_launchable(pool: String) -> bool:
 	return _launch_hit(pool) != null
 
@@ -223,7 +223,8 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_monsters_by_id = monsters_by_id
 	_read_only = bool(opts.get("read_only", false))
 	_reveal_pool = str(opts.get("reveal", ""))
-	_shortcut_reveal = str(opts.get("shortcut_reveal", ""))
+	## Slice 3: shortcut_reveal / badge / path chrome retired.
+	_shortcut_reveal = ""
 	_reduce_motion = bool(opts.get("reduce_motion", false))
 	_going = false
 	_hide_tip()
@@ -238,8 +239,6 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 		call_deferred("_pulse_focus_stamp", focus_pool)
 	if _reveal_pool != "":
 		call_deferred("_play_reveal_fog", _reveal_pool)
-	if _shortcut_reveal != "":
-		call_deferred("_play_shortcut_reveal", _shortcut_reveal)
 
 
 func _rebuild() -> void:
@@ -282,16 +281,15 @@ func _rebuild() -> void:
 		var b: Dictionary = biomes[i]
 		var pool := str(b.get("id", "b%d" % (i + 1)))
 		var spot: Vector2 = TRAIL[i + 1]
-		## Three states (Package D): unknown / known / shortcut-startable.
-		var unlocked: bool = SHELL.biome_unlocked(_rules, _state, i)
-		var launchable: bool = SHELL.can_start(_rules, _state, i)
+		## Slice 2: launch uses is_biome_startable (lever / Abyss cabinet).
+		## Visible if portal-known OR startable (Abyss can start without a lever).
+		var launchable: bool = SHELL.is_biome_startable(_rules, _state, i)
+		var unlocked: bool = SHELL.biome_unlocked(_rules, _state, i) or launchable
 		if not unlocked:
 			_add_fog_unknown(spot, str(b.get("name", pool)), pool)
 		elif launchable:
 			_add_stamp(spot, str(b.get("name", pool)), pool, WAX.get(pool, KIT.INK), i, false, true)
 			_spawn_pool_monsters(pool, spot)
-			_maybe_add_shortcut_chrome(pool, spot, i)
-			_maybe_add_static_path(pool, i)
 		else:
 			## Known: flat ink, no hit, no hover affordance.
 			_add_stamp(spot, str(b.get("name", pool)), pool, WAX.get(pool, KIT.INK), i, false, false)
@@ -321,12 +319,12 @@ func _rebuild() -> void:
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
 		if sealed_sub.strip_edges() != "" and not _plate_paints_names:
 			_add_name(ENDLESS_AT + Vector2(-110, 28), sealed_sub, false)
-	## Painted red "START HERE" banner (living plate). Always launches Verdant
-	## until a shortcut is earned — still the earliest launchable index.
+	## Painted red "START HERE" banner (living plate). Launches the earliest
+	## startable biome (Verdant, or a lever-opened floor).
 	_add_start_banner()
 
 
-## Earliest biome the shell will actually start (Dungeon 1, then earned shortcuts).
+## Earliest biome the shell will actually start (Verdant, then lever-open floors).
 func _first_launchable_index() -> int:
 	var biomes: Array = SHELL.biomes_of(_rules)
 	for i in mini(5, biomes.size()):
@@ -602,81 +600,14 @@ func _add_node_glow(spot: Vector2, pool: String) -> void:
 		)
 
 
-func _maybe_add_shortcut_chrome(pool: String, spot: Vector2, index: int) -> void:
-	if index <= 0:
-		return
-	var fresh: Array = _state.get("shortcut_fresh", [])
-	var badge_seen: Array = _state.get("shortcut_badge_seen", [])
-	if typeof(fresh) != TYPE_ARRAY:
-		fresh = []
-	if typeof(badge_seen) != TYPE_ARRAY:
-		badge_seen = []
-	if not fresh.has(pool) or badge_seen.has(pool):
-		return
-	## Bouncing pointer + Start here badge.
-	var pointer := TextureRect.new()
-	pointer.name = "Pointer_%s" % pool
-	pointer.texture = KIT.ui_tex("map/trophy/start_pointer.png")
-	pointer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pointer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pointer.stretch_mode = TextureRect.STRETCH_KEEP
-	pointer.size = Vector2(48, 64)
-	pointer.position = spot + Vector2(-24, -96)
-	pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pointer.z_index = 9
-	_pins.add_child(pointer)
-	var badge := TextureRect.new()
-	badge.name = "Badge_%s" % pool
-	badge.texture = KIT.ui_tex("map/trophy/badge_start_here.png")
-	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	badge.stretch_mode = TextureRect.STRETCH_KEEP
-	badge.size = Vector2(160, 48)
-	badge.position = spot + Vector2(-80, 40)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.z_index = 9
-	_pins.add_child(badge)
-	var lab := Label.new()
-	lab.text = KIT.copy_text("map.badge.start_here")
-	if lab.text.strip_edges() == "":
-		lab.text = "Start here"
-	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 22)
-	lab.add_theme_color_override("font_color", KIT.INK)
-	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_child(lab)
-	if _reduce_motion:
-		return
-	var base_y: float = pointer.position.y
-	var tw := create_tween()
-	pointer.set_meta("loop_tw", tw)
-	tw.set_loops()
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.tween_property(pointer, "position:y", base_y - 8.0, 0.31)
-	tw.tween_property(pointer, "position:y", base_y, 0.31)
+## Slice 3: shortcut badge / pointer chrome removed.
+func _maybe_add_shortcut_chrome(_pool: String, _spot: Vector2, _index: int) -> void:
+	return
 
 
-func _maybe_add_static_path(pool: String, index: int) -> void:
-	if index <= 0:
-		return
-	var shorts: Variant = _state.get("shortcuts", [])
-	if typeof(shorts) != TYPE_ARRAY and typeof(shorts) != TYPE_PACKED_STRING_ARRAY:
-		return
-	if not (shorts as Array).has(pool):
-		return
-	var line := preload("res://scripts/cabin/map_path_line.gd").new()
-	var dash: Texture2D = KIT.ui_tex("map/trophy/path_dash.png")
-	line.setup(START_BANNER_BOTTOM, TRAIL[index + 1], dash)
-	line.set_reduce_motion(true)
-	line.appear_whole()
-	var fresh: Array = _state.get("shortcut_fresh", [])
-	if typeof(fresh) == TYPE_ARRAY and fresh.has(pool) and not _reduce_motion:
-		line.set_reduce_motion(false)
-		line._march = true
-	_sheet.add_child(line)
-	_path_lines.append(line)
+## Slice 3: shortcut path ink removed.
+func _maybe_add_static_path(_pool: String, _index: int) -> void:
+	return
 
 
 func _clear_path_lines() -> void:
@@ -707,42 +638,9 @@ func _play_reveal_fog(pool: String) -> void:
 	KIT.cue(_find_sfx(), &"board.fog_clear")
 
 
-func _play_shortcut_reveal(pool: String) -> void:
-	var biomes: Array = SHELL.biomes_of(_rules)
-	var idx := -1
-	for i in biomes.size():
-		if str((biomes[i] as Dictionary).get("id", "")) == pool:
-			idx = i
-			break
-	if idx < 0:
-		return
-	var spot: Vector2 = TRAIL[idx + 1]
-	var line := preload("res://scripts/cabin/map_path_line.gd").new()
-	var dash: Texture2D = KIT.ui_tex("map/trophy/path_dash.png")
-	line.setup(START_BANNER_BOTTOM, spot, dash)
-	line.set_reduce_motion(_reduce_motion)
-	_sheet.add_child(line)
-	_path_lines.append(line)
-	KIT.cue(_find_sfx(), &"board.path_draw")
-	await line.play_draw_in(1.2, true)
-	## Ensure startable chrome is present after rebuild opts.
-	_maybe_add_shortcut_chrome(pool, spot, idx)
-	var pointer := _pins.get_node_or_null("Pointer_%s" % pool) as Control
-	var badge := _pins.get_node_or_null("Badge_%s" % pool) as Control
-	if pointer != null and not _reduce_motion:
-		pointer.scale = Vector2.ZERO
-		var tw := create_tween()
-		tw.set_trans(Tween.TRANS_BOUNCE)
-		tw.tween_property(pointer, "scale", Vector2.ONE, 0.3)
-	if badge != null:
-		KIT.cue(_find_sfx(), &"board.badge_pop")
-		if _reduce_motion:
-			badge.scale = Vector2.ONE
-		else:
-			badge.scale = Vector2.ZERO
-			var tw2 := create_tween()
-			tw2.tween_property(badge, "scale", Vector2(1.1, 1.1), 0.15)
-			tw2.tween_property(badge, "scale", Vector2.ONE, 0.15)
+## Slice 3: path / badge reveal ceremony removed.
+func _play_shortcut_reveal(_pool: String) -> void:
+	return
 
 
 func _find_sfx():
@@ -916,12 +814,8 @@ func _start_from_stamp(seal: WaxStamp, index: int, endless: bool) -> void:
 	if endless:
 		start_asked.emit(0, false, true)
 	else:
-		## Clear fresh shortcut badge on first launch from this node.
-		var biomes: Array = SHELL.biomes_of(_rules)
-		if index >= 0 and index < biomes.size():
-			var pool := str((biomes[index] as Dictionary).get("id", ""))
-			SHELL.note_shortcut_launched(_state, pool)
 		## Second arg is always true for a stamp press (selftest + begin_run contract).
+		## Name is historical ("shortcut"); means mid-chain start, not the retired system.
 		start_asked.emit(index, true, false)
 
 

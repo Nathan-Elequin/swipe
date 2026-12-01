@@ -37,27 +37,38 @@ func _init() -> void:
 	failed = _check(failed, "5.b1.lights", MODEL.lights_lit(rules, lit5, face_b1) == 5) or failed
 	failed = _check(failed, "5.b1.lever_ready", MODEL.lever_state(rules, lit5, face_b1) == &"ready") or failed
 
-	## Pull opens portal → Known (unlocked) but not startable; Push works.
+	## Pull opens portal → immediately startable (Slice 2); Push works.
 	var opened: Dictionary = SHELL.open_portal(rules, lit5, "b1")
 	failed = _check(failed, "pull.stamps.b2", str(opened.get("id", "")) == "b2") or failed
 	failed = _check(failed, "pull.portal.b2", SHELL.portal_opened(lit5, "b2")) or failed
 	failed = _check(failed, "pull.biome_unlocked.b2", SHELL.biome_unlocked(rules, lit5, 1)) or failed
-	failed = _check(failed, "pull.still_no_start.b2", not SHELL.can_start(rules, lit5, 1)) or failed
+	failed = _check(failed, "pull.can_start.b2", SHELL.can_start(rules, lit5, 1)) or failed
+	failed = _check(failed, "pull.is_biome_startable.b2", SHELL.is_biome_startable(rules, lit5, 1)) or failed
 	failed = _check(failed, "pull.can_push", SHELL.can_push(rules, lit5)) or failed
 	failed = _check(failed, "pull.no_nib", not SHELL.push_needs_nib(rules, lit5)) or failed
 	failed = _check(failed, "pull.lever_spent", MODEL.lever_state(rules, lit5, face_b1) == &"spent") or failed
 	failed = _check(failed, "pull.lights_latched", MODEL.lights_lit(rules, lit5, face_b1) == 5) or failed
 
-	## 100% board → shortcut
+	## Abyss: startable from Cinder cabinet quota (no lever required).
+	var abyss_start: Dictionary = SHELL.fresh_state()
+	abyss_start["migrated_board_v1"] = true
+	_fill_stored(abyss_start, "b4", 5)
+	SHELL.normalize_with_rules(rules, abyss_start)
+	failed = _check(failed, "abyss.cabinet.b4", SHELL.cabinet_count(abyss_start, "b4") == 5) or failed
+	failed = _check(failed, "abyss.can_start.b5", SHELL.can_start(rules, abyss_start, 4)) or failed
+	failed = _check(failed, "abyss.no_portal.needed", not SHELL.biome_unlocked(rules, abyss_start, 4)) or failed
+
+	## Slice 3/4: grant_shortcut is a no-op; portal alone keeps Crystal startable.
 	var full: Dictionary = SHELL.fresh_state()
 	_fill_stored(full, "b1", 14)
 	SHELL.open_portal(rules, full, "b1")
 	var granted: Dictionary = SHELL.grant_shortcut(rules, full, "b2")
-	failed = _check(failed, "shortcut.first", bool(granted.get("first", false))) or failed
-	failed = _check(failed, "shortcut.can_start.b2", SHELL.can_start(rules, full, 1)) or failed
-	failed = _check(failed, "shortcut.fresh.has", (full["shortcut_fresh"] as Array).has("b2")) or failed
+	failed = _check(failed, "shortcut.retired", bool(granted.get("retired", false))) or failed
+	failed = _check(failed, "shortcut.no_first", not bool(granted.get("first", false))) or failed
+	failed = _check(failed, "shortcut.fields.stripped", not full.has("shortcuts") and not full.has("shortcut_fresh") and not full.has("shortcut_badge_seen")) or failed
+	failed = _check(failed, "shortcut.can_start.b2.via_portal", SHELL.can_start(rules, full, 1)) or failed
 	SHELL.note_shortcut_launched(full, "b2")
-	failed = _check(failed, "shortcut.badge_cleared", not (full["shortcut_fresh"] as Array).has("b2")) or failed
+	failed = _check(failed, "shortcut.note.noop", not full.has("shortcut_fresh") and not full.has("shortcut_badge_seen")) or failed
 	failed = _check(failed, "shortcut.still_startable", SHELL.can_start(rules, full, 1)) or failed
 
 	## b5 lever → Endless
@@ -138,21 +149,26 @@ func _migrate_a(rules: Dictionary) -> bool:
 	return failed
 
 
-## (b) old one-behind start at b3 → still startable, no ceremony
+## (b) portals already stamped → Ashen startable via map_pieces; shortcut fields stripped
 func _migrate_b(rules: Dictionary) -> bool:
 	var s: Dictionary = SHELL.fresh_state()
 	_fill_stored(s, "b1", 5)
 	_fill_stored(s, "b2", 5)
 	_fill_stored(s, "b3", 5)
 	s["migrated_board_v1"] = false
+	s["migrated_board_v2"] = false
 	s["map_pieces"] = ["b2", "b3", "b4"]
 	s["shortcuts"] = []
+	s["shortcut_fresh"] = []
+	s["shortcut_badge_seen"] = []
 	SHELL.normalize_with_rules(rules, s)
 	var failed := false
-	## Old can_start(2) needed 5 in b3 → grandfather b3.
+	## Lever portals (map_pieces) make Ashen startable — not shortcuts[].
 	failed = _check(failed, "mig_b.can_start.b3", SHELL.can_start(rules, s, 2)) or failed
-	failed = _check(failed, "mig_b.badge_seen", (s["shortcut_badge_seen"] as Array).has("b3")) or failed
-	failed = _check(failed, "mig_b.no_fresh", not (s["shortcut_fresh"] as Array).has("b3")) or failed
+	failed = _check(failed, "mig_b.v2.flag", bool(s.get("migrated_board_v2", false))) or failed
+	failed = _check(failed, "mig_b.no_shortcut_key", not s.has("shortcuts")) or failed
+	failed = _check(failed, "mig_b.no_badge_key", not s.has("shortcut_badge_seen")) or failed
+	failed = _check(failed, "mig_b.no_fresh_key", not s.has("shortcut_fresh")) or failed
 	return failed
 
 
@@ -192,6 +208,10 @@ func _sequence_spy(rules: Dictionary) -> bool:
 	failed = _check(failed, "seq.portal.b2", SHELL.portal_opened(cabin_node._campaign_shell.state, "b2")) or failed
 	failed = _check(failed, "seq.reveal_bucket", seq.last_reveal_bucket == 2) or failed
 	failed = _check(failed, "seq.map_reveal_opt", str(seq.last_map_opts.get("reveal", "")) == "b2") or failed
+	## Slice 5: portal lands on start picker (no shortcut handoff).
+	failed = _check(failed, "seq.landed_picker", seq.last_landed_picker) or failed
+	failed = _check(failed, "seq.focus_pool_b2", seq.last_focus_pool == "b2") or failed
+	failed = _check(failed, "seq.reveal_progress", str(seq.last_reveal_ctx.get("progress", "")) == "0/5") or failed
 	Engine.time_scale = 1.0
 	host.queue_free()
 	return failed

@@ -42,22 +42,27 @@ func _initialize() -> void:
 	) or failed
 	failed = _check(failed, "fresh.b2.no_hit", (await _press_launch(map, "b2")).is_empty()) or failed
 
-	# --- D2 Known (portal open), still not startable ---
+	# --- D2 portal open → immediately launchable (Slice 2) ---
 	var d2: Dictionary = SHELL.fresh_state()
 	_fill_pool(rules, d2, "b1", 5)
 	SHELL.open_portal(rules, d2, "b1")
 	_seed_telegraphs(d2, {"b1": ["goblin"], "b2": ["bandit"], "b3": ["dragon"]})
 	failed = _check(failed, "shell.d2.unlocked", SHELL.biome_unlocked(rules, d2, 1)) or failed
-	failed = _check(failed, "shell.d2.not_start", not SHELL.can_start(rules, d2, 1)) or failed
+	failed = _check(failed, "shell.d2.can_start", SHELL.can_start(rules, d2, 1)) or failed
 	map.show_map(rules, d2, _stub_monsters(), {})
 	failed = _check(failed, "d2.b1.visible", map.destination_visible("b1")) or failed
 	failed = _check(failed, "d2.b1.launchable", map.destination_launchable("b1")) or failed
 	failed = _check(failed, "d2.b2.visible", map.destination_visible("b2")) or failed
-	failed = _check(failed, "d2.b2.not_launchable", not map.destination_launchable("b2")) or failed
+	failed = _check(failed, "d2.b2.launchable", map.destination_launchable("b2")) or failed
 	failed = _check(failed, "d2.b2.stamp_not_locked", not _has_locked(map, "b2")) or failed
 	failed = _check(failed, "d2.b3.still_locked", not map.destination_visible("b3") and _has_locked(map, "b3")) or failed
 	failed = _check(failed, "d2.monster.b2", _monster_count(map, "bandit") == 1) or failed
-	failed = _check(failed, "d2.b2.press_noop", (await _press_launch(map, "b2")).is_empty()) or failed
+	var got_d2: Array = await _press_launch(map, "b2")
+	failed = _check(
+		failed,
+		"d2.b2.emits_start",
+		got_d2.size() == 3 and int(got_d2[0]) == 1
+	) or failed
 	var got_d1: Array = await _press_launch(map, "b1")
 	failed = _check(
 		failed,
@@ -65,29 +70,33 @@ func _initialize() -> void:
 		got_d1.size() == 3 and int(got_d1[0]) == 0
 	) or failed
 
-	# --- Shortcut grant: b2 becomes launchable ---
+	# --- Two portals: b2+b3 startable; Abyss still gated on Cinder cabinet ---
 	var d3: Dictionary = SHELL.fresh_state()
 	_fill_pool(rules, d3, "b1", 5)
 	_fill_pool(rules, d3, "b2", 5)
 	SHELL.open_portal(rules, d3, "b1")
 	SHELL.open_portal(rules, d3, "b2")
-	SHELL.grant_shortcut(rules, d3, "b2")
 	_seed_telegraphs(d3, {"b1": ["goblin"], "b2": ["bandit"], "b3": ["dragon"]})
 	failed = _check(failed, "shell.d3.can_start_d2", SHELL.can_start(rules, d3, 1)) or failed
-	failed = _check(failed, "shell.d3.not_start_d3", not SHELL.can_start(rules, d3, 2)) or failed
+	failed = _check(failed, "shell.d3.can_start_d3", SHELL.can_start(rules, d3, 2)) or failed
 	map.show_map(rules, d3, _stub_monsters(), {})
 	failed = _check(failed, "d3.b2.visible", map.destination_visible("b2")) or failed
 	failed = _check(failed, "d3.b2.launchable", map.destination_launchable("b2")) or failed
 	failed = _check(failed, "d3.b3.visible", map.destination_visible("b3")) or failed
-	failed = _check(failed, "d3.b3.not_launchable", not map.destination_launchable("b3")) or failed
+	failed = _check(failed, "d3.b3.launchable", map.destination_launchable("b3")) or failed
 	failed = _check(failed, "d3.monster.b3", _monster_count(map, "dragon") == 1) or failed
-	var got_short: Array = await _press_launch(map, "b2")
+	var got_mid: Array = await _press_launch(map, "b2")
 	failed = _check(
 		failed,
-		"d3.b2.emits_shortcut",
-		got_short.size() == 3 and int(got_short[0]) == 1 and bool(got_short[1]) == true and bool(got_short[2]) == false
+		"d3.b2.emits_start",
+		got_mid.size() == 3 and int(got_mid[0]) == 1 and bool(got_mid[1]) == true and bool(got_mid[2]) == false
 	) or failed
-	failed = _check(failed, "d3.b3.press_noop", (await _press_launch(map, "b3")).is_empty()) or failed
+	var got_b3: Array = await _press_launch(map, "b3")
+	failed = _check(
+		failed,
+		"d3.b3.emits_start",
+		got_b3.size() == 3 and int(got_b3[0]) == 2 and bool(got_b3[1]) == true and bool(got_b3[2]) == false
+	) or failed
 
 	# --- Read-only peek: destinations visible, no launch hits ---
 	map.show_map(rules, d3, _stub_monsters(), {"read_only": true})

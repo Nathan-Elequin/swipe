@@ -2528,43 +2528,50 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.1",
-			"text": "So THAT's what it does!",
-			"where": "After lever rumble — discovery, not foresight"
+			"text": "I left you the levers for a reason.",
+			"where": "Portal splash line 1 (generic grandfather letter)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.2",
-			"text": "There's a new way through, past {prev}. {next} is down there waiting.",
-			"where": "Portal splash line 2"
+			"text": "Past {prev}, the way opens into {next}. Mind your footing.",
+			"where": "Portal splash line 2 (generic grandfather letter)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.rumble_wake",
-			"text": "Hear that rumble? Something down there just woke up.",
-			"where": "After portal splash — back in trophy hall"
+			"text": "That rumble? Something below has taken notice.",
+			"where": "After portal splash — hall wake (generic)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.map",
-			"text": "There. {next}, right on his map. You'll still start in Verdant Hollow, mind. Fight your way down to it.",
-			"where": "Portal map beat"
+			"text": "{next} is on the map now. You may begin there — or walk the long road from Verdant Hollow, if that suits you.",
+			"where": "Portal map beat (generic)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.reveal.1",
-			"text": "This is what lives down in {next}.",
-			"where": "Portal new-pool reveal line 1"
+			"text": "These wait in {next}. Look closely.",
+			"where": "Portal unlock reveal line 1 (generic)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.reveal.2",
-			"text": "From now on, any of it can turn up on your way down. Keep your eyes open.",
-			"where": "Portal new-pool reveal line 2"
+			"text": "Any of them may turn up on your way down. Keep your pockets ready.",
+			"where": "Portal unlock reveal line 2 (generic; registered)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.portal.reveal.cabinet",
+			"text": "Bring five unique finds home to {cabinet}'s cabinet. That opens the way to {next}.",
+			"where": "Portal unlock reveal — cabinet reminder (generic)"
 		},
 		{
 			"cat": "Nib",
@@ -2577,127 +2584,148 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.1",
-			"text": "So THAT's what it does!",
-			"where": "Crystal Cavern portal splash line 1"
+			"text": "I left you the levers for a reason.",
+			"where": "Crystal Cavern portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.2",
-			"text": "The path goes past Verdant Hollow now. Crystal Cavern's down there, glittering at us.",
-			"where": "Crystal Cavern portal splash line 2"
+			"text": "Crystal Cavern sits past Verdant Hollow. Cold stone. Pretty light. Some nights I still hear talk of a blacker place farther down — only talk, mind you.",
+			"where": "Crystal Cavern portal splash line 2 — faint Abyss tease"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.rumble_wake",
-			"text": "Hear that ringing? Something in the crystals just woke up.",
-			"where": "After Crystal Cavern portal splash — back in trophy hall"
+			"text": "Hear that chime? The cavern has woken.",
+			"where": "After Crystal portal splash — hall wake"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.map",
-			"text": "Crystal Cavern, right on his map! Every trip still starts in Verdant Hollow. Clear it and keep going.",
+			"text": "Crystal Cavern is on the map. You may start there now. Verdant Hollow still opens if you want the long walk down.",
 			"where": "Crystal Cavern portal map beat"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.reveal.1",
-			"text": "This is what grows down in Crystal Cavern.",
-			"where": "Crystal Cavern portal new-pool reveal line 1"
+			"text": "These grow in Crystal Cavern. Look them over.",
+			"where": "Crystal portal unlock reveal line 1"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.reveal.2",
-			"text": "From now on, any of it can turn up on your way down. Shiny AND pointy.",
-			"where": "Crystal Cavern portal new-pool reveal line 2"
+			"text": "Any of them may turn up on your way down. Cold to the touch.",
+			"where": "Crystal portal unlock reveal line 2 (registered)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.portal.crystal.reveal.cabinet",
+			"text": "Bring five unique finds home to Crystal Cavern's cabinet. That opens the way to Ashen Crypt.",
+			"where": "Crystal portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.1",
-			"text": "It opened again! Oh... it smells like old candles.",
-			"where": "Ashen Crypt portal splash line 1"
+			"text": "Another door. I hoped you would not need this one so soon.",
+			"where": "Ashen Crypt portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.2",
-			"text": "Past Crystal Cavern there's a way into Ashen Crypt. Quiet place. Too quiet.",
-			"where": "Ashen Crypt portal splash line 2"
+			"text": "Ashen Crypt lies past the crystals. Dust and old wax. Whatever waits at the true bottom does not like company — and it keeps a longer memory than I do.",
+			"where": "Ashen Crypt portal splash line 2 — clearer Abyss warning"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.rumble_wake",
-			"text": "That rumble sounded like a lid sliding open. Somebody down there is up.",
-			"where": "After Ashen Crypt portal splash — back in trophy hall"
+			"text": "A lid sliding. Something in the crypt sat up.",
+			"where": "After Ashen portal splash — hall wake"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.map",
-			"text": "Ashen Crypt's on his map now. You still start in Verdant Hollow, so it's a long walk down.",
+			"text": "Ashen Crypt is marked. You may begin there. Or start in Verdant Hollow and earn every step.",
 			"where": "Ashen Crypt portal map beat"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.reveal.1",
-			"text": "This is what the dead left lying around in Ashen Crypt.",
-			"where": "Ashen Crypt portal new-pool reveal line 1"
+			"text": "These were left in Ashen Crypt. Not all of them kindly.",
+			"where": "Ashen portal unlock reveal line 1"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.reveal.2",
-			"text": "Any of it can turn up on your way down now. Dust it off first.",
-			"where": "Ashen Crypt portal new-pool reveal line 2"
+			"text": "Any of them may turn up on your way down. Wipe the ash first.",
+			"where": "Ashen portal unlock reveal line 2 (registered)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.portal.ashen.reveal.cabinet",
+			"text": "Bring five unique finds home to Ashen Crypt's cabinet. That opens the way to Cinder Forge.",
+			"where": "Ashen portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.1",
-			"text": "Whoa, hot! The portal's glowing orange!",
-			"where": "Cinder Forge portal splash line 1"
+			"text": "The heat reaches even here. I left this door for last.",
+			"where": "Cinder Forge portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.2",
-			"text": "Past Ashen Crypt, something's burning. That's Cinder Forge.",
-			"where": "Cinder Forge portal splash line 2"
+			"text": "Cinder Forge burns past the crypt. The Abyss is close now — I feel it in the floorboards. I started a debt down there I never finished. You will understand when the light runs thin.",
+			"where": "Cinder Forge portal splash line 2 — Abyss dread + unfinished; lantern hinted only as thin light"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.rumble_wake",
-			"text": "Feel that? Like a giant hammer hitting an anvil. The Forge is lit.",
-			"where": "After Cinder Forge portal splash — back in trophy hall"
+			"text": "Hammers. The Forge is lit again.",
+			"where": "After Cinder portal splash — hall wake"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.map",
-			"text": "Cinder Forge, right on his map! Every trip still starts in Verdant Hollow. Pack something fireproof.",
+			"text": "Cinder Forge sits on the map. Start there if you are ready. The Hollow will still take you the long way, if your knees prefer it.",
 			"where": "Cinder Forge portal map beat"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.reveal.1",
-			"text": "This is what they hammer out down in Cinder Forge.",
-			"where": "Cinder Forge portal new-pool reveal line 1"
+			"text": "These come out of Cinder Forge. Still warm.",
+			"where": "Cinder portal unlock reveal line 1"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.reveal.2",
-			"text": "Any of it can turn up on your way down now. Let it cool before you grab it.",
-			"where": "Cinder Forge portal new-pool reveal line 2"
+			"text": "Any of them may turn up on your way down. Let them cool in your hand.",
+			"where": "Cinder portal unlock reveal line 2 (registered)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.portal.cinder.reveal.cabinet",
+			"text": "Bring five unique finds home to Cinder Forge's cabinet. That opens the way to the Abyss.",
+			"where": "Cinder portal unlock reveal — cabinet reminder (opens Abyss)"
 		},
 		{
 			"cat": "Nib",
@@ -2740,6 +2768,55 @@
 			"key": "nib.portal.shadow.reveal.2",
 			"text": "Any of it can turn up on your way down now. Hold it tight, it doesn't like light.",
 			"where": "Shadow Abyss portal new-pool reveal line 2"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.portal.shadow.reveal.cabinet",
+			"text": "Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — you may begin at the bottom once those five are home. The true end still wants the long road from Verdant Hollow, something bright held the whole way.",
+			"where": "Abyss portal unlock reveal — Cinder cabinet opens Abyss (Slice 6 letter voice; Slice 11 true-end tease)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.1",
+			"text": "I left something by the door for you.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 1"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2",
+			"text": "For the bottom. Not a gift — a light for the last stretch.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 2 (no deal explained)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.3",
+			"text": "Carry it the whole way down. Do not spend it on a fight you can win another way.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 3"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.4",
+			"text": "Take it from the pegs when you go, or leave it home. Your call.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 4"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.tithe.peg.lit",
+			"text": "Tithe Lantern — bring on the next delve",
+			"where": "Slice 9 pegboard hover when lit"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.tithe.peg.dim",
+			"text": "Tithe Lantern — leave it home",
+			"where": "Slice 9 pegboard hover when dim"
 		},
 		{
 			"cat": "Nib",
@@ -7943,6 +8020,41 @@
 			"key": "playtest.victory.line",
 			"text": "You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together.",
 			"where": "BIG victory Nathan line"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.victory.tithe_hint",
+			"text": "Something is missing. Next time, start at Verdant Hollow and keep Grandfather's lantern all the way down.",
+			"where": "Slice 10 — Abyss clear without Tithe true ending (normal victory hint)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.1",
+			"text": "I threw the lantern like a fetch toy into the dark.",
+			"where": "Slice 10 Tithe throw ending — letter line 1"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.2",
+			"text": "It chased the light — gleeful, like a collection plate finally coming due.",
+			"where": "Slice 10 Tithe throw ending — letter line 2 (horror reclaim)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.3",
+			"text": "All my luck and loot? That was the deal. The Abyss always wanted its light back.",
+			"where": "Slice 10 Tithe throw ending — letter line 3 (deal reveal)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.4",
+			"text": "You carried it the whole way down. I am sorry. And grateful.",
+			"where": "Slice 10 Tithe throw ending — letter line 4"
 		},
 		{
 			"cat": "Playtest",

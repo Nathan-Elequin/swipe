@@ -43,6 +43,7 @@ HOOKS = {
         "use_item_resolve",
         "take_apply",
         "draft_to_hotbar",
+        "web_fx_warm",
         "last_capture.csv",
         "p50",
         "KEY_7",
@@ -64,13 +65,27 @@ HOOKS = {
         "use_item_resolve",
         "take_apply",
         "draft_to_hotbar",
+        "_kick_web_resolve_fx_warm",
         "_spin_holds_fight_art",
         "_fight_art_dirty",
         "_fight_art_frame",
         "_flush_fight_art",
         "_mark_fight_art_dirty",
     ],
-
+    "scripts/web_resolve_fx_warm.gd": [
+        "web_fx_warm",
+        "resolve_warm_stems",
+        "FxOneShot",
+        "warm_shader_compile",
+        "STEMS_PER_FRAME",
+    ],
+    "scripts/dungeon_art.gd": [
+        "resolve_warm_stems",
+        "warm_resolve_stem",
+        "RESOLVE_WARM_CORE",
+        "ITEM_STRIKE",
+        "warm_fx_cache",
+    ],
     "scripts/boss_wheel.gd": [
         "frame_metrics.gd",
         "FRAME_METRICS.note_wheel",
@@ -89,6 +104,8 @@ HOOKS = {
     "scripts/ability_slash.gd": [
         "frame_metrics.gd",
         "FRAME_METRICS.note_slash",
+        "warm_shader_compile",
+        "slash_lines",
     ],
 }
 

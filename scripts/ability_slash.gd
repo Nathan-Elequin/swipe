@@ -117,6 +117,52 @@ func setup(p_art) -> void:
 	_set_cutin_visible(false)
 
 
+## Off-screen cutin draw so WebGL compiles `slash_lines` before the first Take.
+## No ticket queue, no SFX, no CombatFxBudget heavy. Awaits two process frames
+## so the GPU sees a draw, then restores prior visibility.
+func warm_shader_compile() -> void:
+	if _band_mat == null or _band_host == null:
+		return
+	var was_visible: bool = visible
+	var was_cutin: bool = _cutin_active
+	var was_size: Vector2 = size
+	var was_pos: Vector2 = position
+	var was_mod: Color = modulate
+	# Park far off-canvas (not alpha-0) so the shader still draws for compile.
+	visible = true
+	modulate = Color(1, 1, 1, 1)
+	size = Vector2(VIEW_W, VIEW_H)
+	position = Vector2(-8000, -8000)
+	_cutin_active = true
+	_set_cutin_visible(true)
+	_prepare_band()
+	_band_mat.set_shader_parameter("split", 0.0)
+	_band_mat.set_shader_parameter("alpha", 1.0)
+	_band_mat.set_shader_parameter("speed", 2.2)
+	if _dim:
+		_dim.modulate.a = 0.0
+	if _flash:
+		_flash.modulate.a = 0.0
+	if _portrait:
+		_portrait.modulate.a = 0.0
+	if _name_lbl:
+		_name_lbl.modulate.a = 0.0
+	if _call_lbl:
+		_call_lbl.modulate.a = 0.0
+	if _line_host:
+		_line_host.modulate.a = 0.0
+	queue_redraw()
+	if get_tree() != null:
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_set_cutin_visible(false)
+	_cutin_active = was_cutin
+	visible = was_visible
+	size = was_size
+	position = was_pos
+	modulate = was_mod
+
+
 func reset_slash_seen() -> void:
 	_slash_seen.clear()
 

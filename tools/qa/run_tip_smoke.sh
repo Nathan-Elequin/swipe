@@ -182,5 +182,115 @@ if [[ "$ENDLESS_CLEAR" -ne 0 ]]; then
   exit "$ENDLESS_CLEAR"
 fi
 
+# SPI-5 empty-wheel draft/busy freeze guard (source locks; no main boot).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/empty_busy_freeze_guard_selftest.gd
+FREEZE_GUARD=$?
+set -e
+if [[ "$FREEZE_GUARD" -ne 0 ]]; then
+  echo "EMPTY_BUSY_FREEZE_GUARD_SMOKE failed (exit $FREEZE_GUARD)" >&2
+  exit "$FREEZE_GUARD"
+fi
+
+# Slice 2: lever / Abyss-cabinet fresh-start eligibility.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/biome_start_eligibility_selftest.gd
+ELIG=$?
+set -e
+if [[ "$ELIG" -ne 0 ]]; then
+  echo "BIOME_START_ELIGIBILITY_SMOKE failed (exit $ELIG)" >&2
+  exit "$ELIG"
+fi
+
+# Slice 3: shortcut grants / reads retired (save fields tolerant).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/shortcut_grant_retired_selftest.gd
+SHORTCUT=$?
+set -e
+if [[ "$SHORTCUT" -ne 0 ]]; then
+  echo "SHORTCUT_GRANT_RETIRED_SMOKE failed (exit $SHORTCUT)" >&2
+  exit "$SHORTCUT"
+fi
+
+# Slice 4: shortcut save migration (union into map_pieces; drop fields).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/shortcut_save_migration_selftest.gd
+MIG=$?
+set -e
+if [[ "$MIG" -ne 0 ]]; then
+  echo "SHORTCUT_SAVE_MIGRATION_SMOKE failed (exit $MIG)" >&2
+  exit "$MIG"
+fi
+
+# Slice 5: portal end-beat (reveal cabinet ctx + always land start picker).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_end_reveal_selftest.gd
+PORTAL_END=$?
+set -e
+if [[ "$PORTAL_END" -ne 0 ]]; then
+  echo "PORTAL_END_REVEAL_SMOKE failed (exit $PORTAL_END)" >&2
+  exit "$PORTAL_END"
+fi
+
+# Slice 6: lever cutscene / reveal copy for Crystal, Ashen, Cinder.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_cutscene_copy_selftest.gd
+PORTAL_COPY=$?
+set -e
+if [[ "$PORTAL_COPY" -ne 0 ]]; then
+  echo "PORTAL_CUTSCENE_COPY_SMOKE failed (exit $PORTAL_COPY)" >&2
+  exit "$PORTAL_COPY"
+fi
+
+# Slice 7: per-biome portal tint table + Crystal fallback + beat window.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_biome_tints_selftest.gd
+PORTAL_TINTS=$?
+set -e
+if [[ "$PORTAL_TINTS" -ne 0 ]]; then
+  echo "PORTAL_BIOME_TINTS_SMOKE failed (exit $PORTAL_TINTS)" >&2
+  exit "$PORTAL_TINTS"
+fi
+
+# Slice 8: Grandfather's Tithe Lantern (grant-only + Scythe-style multi-defeat).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_lantern_selftest.gd
+TITHE=$?
+set -e
+if [[ "$TITHE" -ne 0 ]]; then
+  echo "TITHE_LANTERN_SMOKE failed (exit $TITHE)" >&2
+  exit "$TITHE"
+fi
+
+# Slice 9: Abyss-open Tithe ceremony + pegboard loadout ownership.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_ceremony_selftest.gd
+TITHE_CER=$?
+set -e
+if [[ "$TITHE_CER" -ne 0 ]]; then
+  echo "TITHE_CEREMONY_SMOKE failed (exit $TITHE_CER)" >&2
+  exit "$TITHE_CER"
+fi
+
+# Slice 10: Tithe throw ending vs normal Abyss victory + hint.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_throw_ending_selftest.gd
+TITHE_THROW=$?
+set -e
+if [[ "$TITHE_THROW" -ne 0 ]]; then
+  echo "TITHE_THROW_ENDING_SMOKE failed (exit $TITHE_THROW)" >&2
+  exit "$TITHE_THROW"
+fi
+
+# Slice 11: full lever-unlock chain + shortcut migration + Abyss copy locks.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/lever_flow_chain_selftest.gd
+LEVER_CHAIN=$?
+set -e
+if [[ "$LEVER_CHAIN" -ne 0 ]]; then
+  echo "LEVER_FLOW_CHAIN_SMOKE failed (exit $LEVER_CHAIN)" >&2
+  exit "$LEVER_CHAIN"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

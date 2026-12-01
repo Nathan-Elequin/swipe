@@ -533,10 +533,19 @@ func _chrome_btn(label: String, cb: Callable, width: float) -> Button:
 
 func _apply_copy() -> void:
 	_title.text = COPY.text("playtest.victory.title", "You reached the Shadow Abyss!")
-	_line.text = COPY.text(
+	var line: String = COPY.text(
 		"playtest.victory.line",
 		"You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together."
 	)
+	## Slice 10: Abyss clear without the Tithe true ending — one-line missing hint.
+	if bool(_ctx.get("tithe_hint", false)):
+		var hint: String = COPY.text(
+			"playtest.victory.tithe_hint",
+			"Something is missing. Next time, start at Verdant Hollow and keep Grandfather's lantern all the way down."
+		)
+		if hint.strip_edges() != "":
+			line = "%s\n\n%s" % [line, hint]
+	_line.text = line
 	_instructions.text = COPY.text(
 		"playtest.victory.instructions",
 		"Screenshot this screen and post it in my Discord to claim your spot."

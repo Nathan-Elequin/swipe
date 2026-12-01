@@ -58,6 +58,7 @@ const HOME_CABIN := preload("res://scripts/home_cabin.gd")
 const SHOT_CLI := preload("res://scripts/shot_cli.gd")
 const BUILD_STAMP := preload("res://scripts/build_stamp.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
+const WEB_RESOLVE_FX_WARM := preload("res://scripts/web_resolve_fx_warm.gd")
 const HOT_EMPTY := preload("res://scripts/hot_empty_slot.gd")
 const REVIEW_STAGE := preload("res://scripts/review_stage.gd")
 const RECENT_EDITS := preload("res://scripts/recent_edits.gd")
@@ -204,6 +205,8 @@ const ITEM_OPS := {
 	"counting_beads": {"kind": "atk_empty"},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
+	## Slice 8: Grandfather's Tithe Lantern — pick up to 3, Defeat, grant-only.
+	"tithe_lantern": {"kind": "tithe_lantern", "n": 3},
 	"mute_stone": {"kind": "chaos_reroll"},
 	"cursed_scroll": {"kind": "heal_full"},
 	"spider_egg": {"kind": "egg_hurt", "n": 1},
@@ -991,6 +994,11 @@ var challenge_draft_plan: Array = []
 var challenge_pick_i: int = 0
 var _challenge_force_spin: bool = false
 var _await_first_spin: bool = false
+## SPI-5: refuse stranded draft/busy with an empty adventure wheel (no Spin/Begin).
+const EMPTY_BUSY_WATCHDOG_SEC := 3.0
+var _challenge_setup_inflight: bool = false
+var _empty_busy_watch_t: float = 0.0
+var _empty_busy_recovering: bool = false
 var _challenge_pending_gain: Dictionary = {}
 var _challenge_loot_wait: bool = false
 var _loot_epoch: int = 0
@@ -1032,6 +1040,8 @@ var _settings_z_restore: int = 120
 var _dev_progress_dumping: bool = false
 var _offramp_send_pending: bool = false
 var _victory_send_pending: bool = false
+## Slice 10: guard double-deferred BIG / Tithe ending opens in one settle.
+var _commitment_victory_busy: bool = false
 var _playtest_preset: String = ""
 var _playtest_boot: bool = false
 
@@ -1077,6 +1087,8 @@ func _ready() -> void:
 	_refresh()
 	if sfx and (home_cabin == null or not home_cabin.visible):
 		sfx.start_music()
+	# Spread Take/item FX + slash shader warm while still on title (web / editor).
+	call_deferred("_kick_web_resolve_fx_warm")
 	if covering_ids != "" and logic_qa != null:
 		call_deferred("_kick_covering", covering_ids)
 	elif scenario_ids != "" and logic_qa != null:
@@ -1085,6 +1097,10 @@ func _ready() -> void:
 		call_deferred("_kick_shots")
 	elif PLAYTEST_FLAG.on():
 		call_deferred("_open_playtest_hub")
+
+
+func _kick_web_resolve_fx_warm() -> void:
+	WEB_RESOLVE_FX_WARM.maybe_start(self, ability_slash, art)
 
 
 func _covering_cli_ids() -> String:
@@ -1328,6 +1344,7 @@ func _load_textures() -> void:
 		"counting_beads": _tex("res://assets/icons/sparkles.svg"),
 		"last_match": _tex("res://assets/icons/palm.svg"),
 		"measuring_tape": tex_sword,
+		"tithe_lantern": tex_sword,
 		"mute_stone": _tex("res://assets/icons/rotate.svg"),
 		"arrow_head": _tex("res://assets/icons/swords.svg"),
 		"danger_magnet": _tex("res://assets/icons/rotate.svg"),
@@ -3126,6 +3143,9 @@ func _reset_run() -> void:
 	challenge_pick_i = 0
 	_challenge_force_spin = false
 	_await_first_spin = false
+	_challenge_setup_inflight = false
+	_empty_busy_watch_t = 0.0
+	## Leave `_empty_busy_recovering` alone — abort-to-cabin owns that flag across reset.
 	_challenge_pending_gain = {}
 	_challenge_loot_wait = false
 	_challenge_pair.clear()
@@ -3895,7 +3915,8 @@ func _on_map_peek_closed() -> void:
 	get_tree().paused = false
 
 
-## Revalidate every map→delve launch against CampaignShell.can_start (one-behind).
+## Revalidate every map→delve launch against CampaignShell.is_biome_startable.
+## Slice 2: lever (or Abyss cabinet quota) — not one-behind / shortcut-required.
 ## Rejects bypass / ineligible / stale index / in-run peek before splash or reset.
 ## Push deeper stays on `_adventure_continue` and must never route through here.
 func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> bool:
@@ -3911,7 +3932,7 @@ func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> boo
 		return false
 	if endless:
 		return bool(_campaign.state.get("endless_unlocked", false))
-	return CAMPAIGN_SHELL.can_start(_campaign.rules, _campaign.state, index)
+	return CAMPAIGN_SHELL.is_biome_startable(_campaign.rules, _campaign.state, index)
 
 
 func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
@@ -4321,6 +4342,10 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 		var played_pool := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, before)
 		if played_pool == "":
 			played_pool = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		## Slice 10: queue Tithe throw ending / missing hint while run flags are live.
+		var run_live: Dictionary = before.get("run", {}) if typeof(before.get("run", {})) == TYPE_DICTIONARY else {}
+		if bool(run_live.get("final_clear_eligible", false)) or bool(run_live.get("abyss_cleared", false)):
+			CAMPAIGN_SHELL.queue_tithe_ending_from_clear(_campaign.state, _hotbar_has_tithe_lantern())
 		CAMPAIGN_SHELL.recognize_final_dungeon_clear(_campaign.rules, _campaign.state, played_pool)
 	CAMPAIGN_SHELL.end_run(_campaign.state)
 	## Next run's Deadlies are seeded as soon as the haul banks home.
@@ -5989,6 +6014,8 @@ func _fill_pools() -> void:
 			continue
 		if BucketRules.is_always_starter_id(str(id)):
 			continue
+		if BucketRules.is_grant_only(card2):
+			continue
 		if _rug_secret_gated(str(id)):
 			continue
 		for _c2 in range(maxi(0, int(card2.get("count", 1)))):
@@ -6247,6 +6274,8 @@ func _challenge_reshuffle_items() -> void:
 			continue
 		if BucketRules.is_always_starter_id(iid):
 			continue
+		if BucketRules.is_grant_only(card2):
+			continue
 		if _rug_secret_gated(iid):
 			continue
 		var want: int = maxi(0, int(card2.get("count", 1)) - int(held.get(iid, 0)))
@@ -6398,11 +6427,22 @@ func _challenge_draft_card(it: Dictionary) -> Control:
 
 func _run_challenge_setup() -> void:
 	var seq: int = _mill_seq
+	_challenge_setup_inflight = true
 	draft_action = "busy"
 	phase = "draft"
 	_refresh()
 	await _challenge_seat_dungeon(dungeon_index > 1 and not _campaign_on)
 	if seq != _mill_seq:
+		_challenge_setup_inflight = false
+		_challenge_on_mill_seq_bail("run_challenge_setup")
+		return
+	## SPI-5: never leave draft/busy with an empty wheel after seating.
+	if not await _challenge_ensure_wheel_playable(seq):
+		_challenge_setup_inflight = false
+		return
+	if seq != _mill_seq:
+		_challenge_setup_inflight = false
+		_challenge_on_mill_seq_bail("run_challenge_setup_after_ensure")
 		return
 	if _campaign_on:
 		await _campaign_grant_starter_six()
@@ -6410,6 +6450,10 @@ func _run_challenge_setup() -> void:
 		## with ≤3 kept items + starter six stay ≤9, so this does not open a toss.
 		## Still required when other gains push the hand over CHALLENGE_HAND.
 		await _enforce_hand_cap()
+		if seq != _mill_seq:
+			_challenge_setup_inflight = false
+			_challenge_on_mill_seq_bail("campaign_grant")
+			return
 		if challenge_draft_ui:
 			challenge_draft_ui.hide_draft()
 		draft_action = "challenge_begin"
@@ -6417,6 +6461,7 @@ func _run_challenge_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		_challenge_setup_inflight = false
 		return
 	if _qa_busy():
 		_challenge_auto_opening_loot()
@@ -6427,8 +6472,10 @@ func _run_challenge_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		_challenge_setup_inflight = false
 		return
 	await _challenge_run_opening_drafts()
+	_challenge_setup_inflight = false
 
 
 func _campaign_grant_starter_six() -> void:
@@ -6450,6 +6497,17 @@ func _campaign_grant_starter_six() -> void:
 		var seated: Dictionary = _make_item(iid)
 		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, t), "draft")
 		queue.append(seated.duplicate(true))
+	## Slice 9: Tithe Lantern from pegboard loadout (lit only). Ownership stays in cabin.
+	if CAMPAIGN_SHELL.tithe_loadout_lit(_campaign.state):
+		var already := false
+		for raw_q in queue:
+			if typeof(raw_q) == TYPE_DICTIONARY and str((raw_q as Dictionary).get("id", "")) == "tithe_lantern":
+				already = true
+				break
+		if not already and items_by_id.has("tithe_lantern"):
+			var lantern: Dictionary = _make_item("tithe_lantern")
+			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
+			queue.append(lantern.duplicate(true))
 	if queue.is_empty():
 		return
 	if _qa_busy():
@@ -6913,16 +6971,19 @@ func _challenge_begin_play() -> void:
 		return
 	if challenge_draft_ui:
 		challenge_draft_ui.hide_draft()
+	## SPI-5: arm first Spin BEFORE any await. Callers often fire-and-forget this
+	## function; a hang in leech takeovers must not leave draft with no Spin.
 	draft_action = ""
-	_walker_busy = true
-	_refresh()
-	await _maybe_leech_takeovers()
-	_walker_busy = false
 	phase = "ready"
 	_await_first_spin = true
 	challenge_aim = -1
 	if wheel_view:
 		wheel_view.selected_index = -1
+	_walker_busy = true
+	_refresh()
+	_layout_play_field()
+	await _maybe_leech_takeovers()
+	_walker_busy = false
 	_sort_hotbar()
 	_log("on_draft", "enter")
 	if sfx:
@@ -6930,6 +6991,139 @@ func _challenge_begin_play() -> void:
 		sfx.play("door_open", -12.0)
 	_refresh()
 	_layout_play_field()
+
+
+## SPI-5 freeze guard helpers (empty-wheel draft/busy softlock).
+func _challenge_note_freeze_guard(reason: String) -> void:
+	var tag := "freeze_guard:%s" % reason
+	FRAME_METRICS.note_tag(tag)
+	print("[freeze_guard] ", reason, " phase=", phase, " draft_action=", draft_action, " monsters=", _monsters_left())
+
+
+func _challenge_is_empty_busy_stranded() -> bool:
+	if _empty_busy_recovering or _challenge_setup_inflight:
+		return false
+	if _cabin_up() or _splash_busy or _unlock_screen:
+		return false
+	if not adventure:
+		return false
+	if phase != "draft" or draft_action != "busy":
+		return false
+	return _monsters_left() <= 0
+
+
+func _challenge_on_mill_seq_bail(where: String) -> void:
+	## Stale setup lost the mill. Recover only if the *current* generation is stranded.
+	call_deferred("_challenge_recover_stranded_deferred", "mill_seq_bail:%s" % where)
+
+
+func _challenge_recover_stranded_deferred(reason: String) -> void:
+	_challenge_recover_stranded(reason)
+
+
+func _challenge_ensure_wheel_playable(seq: int) -> bool:
+	if seq != _mill_seq:
+		return false
+	if _monsters_left() > 0:
+		return true
+	if await _challenge_refill_empty_seats(seq):
+		return true
+	if seq != _mill_seq:
+		return false
+	await _challenge_abort_to_cabin("empty_after_seat")
+	return false
+
+
+func _challenge_refill_empty_seats(seq: int) -> bool:
+	if seq != _mill_seq:
+		return false
+	if _monsters_left() > 0:
+		return true
+	_challenge_note_freeze_guard("refill_empty_wheel")
+	if monster_pool.is_empty():
+		_fill_challenge_pools()
+	if _campaign_on and _campaign != null and _campaign_queue.is_empty():
+		## Emergency recompose when the queued deal was empty/exhausted.
+		var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		var mix_id := CAMPAIGN_SHELL.mix_biome_id(_campaign.rules, _campaign.state)
+		var rows: Array = CAMPAIGN_SHELL.rows_for_biome(
+			_campaign.rules, _campaign.state, _campaign_rows(false), biome
+		)
+		var used: Array = _campaign.state.get("seen_deadly", [])
+		if typeof(used) != TYPE_ARRAY:
+			used = []
+		var deal: Dictionary = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, used)
+		_campaign.state["seen_deadly"] = used
+		_campaign_queue = deal.get("ids", [])
+		_campaign.write()
+		for queued in _campaign_queue:
+			monster_pool.erase(str(queued))
+	for i in CHALLENGE_SEATS:
+		if seq != _mill_seq:
+			return false
+		if i >= wheel.size():
+			break
+		if str(wheel[i].get("kind", "")) == "monster":
+			continue
+		var mid: String = _campaign_take_queued()
+		if mid == "":
+			mid = _challenge_take_monster()
+		if mid == "":
+			break
+		await _seat_opener(i, mid, "starter")
+		if seq != _mill_seq:
+			return false
+		var seated: Dictionary = wheel[i]
+		if str(seated.get("kind", "")) != "monster":
+			continue
+		challenge_draft_plan.append({
+			"tier": _tier_of(seated),
+			"name": str(seated.get("name", "?")),
+			"id": str(seated.get("card_id", "")),
+		})
+		if i < adventure_seat_tiers.size():
+			adventure_seat_tiers[i] = _tier_of(seated)
+	_refresh()
+	_layout_play_field()
+	return _monsters_left() > 0
+
+
+func _challenge_abort_to_cabin(reason: String) -> void:
+	if _empty_busy_recovering:
+		return
+	_empty_busy_recovering = true
+	_challenge_note_freeze_guard("abort_home:%s" % reason)
+	_adventure_busy = false
+	_challenge_setup_inflight = false
+	if get_tree() != null:
+		get_tree().paused = false
+	_campaign_abort()
+	_reset_run()
+	phase = "title"
+	await _go_home("loss", [], [], false)
+	_empty_busy_recovering = false
+
+
+func _challenge_recover_stranded(reason: String) -> void:
+	if _empty_busy_recovering or not _challenge_is_empty_busy_stranded():
+		return
+	_empty_busy_recovering = true
+	_challenge_note_freeze_guard(reason)
+	var seq: int = _mill_seq
+	_challenge_setup_inflight = true
+	var ok: bool = await _challenge_refill_empty_seats(seq)
+	_challenge_setup_inflight = false
+	if seq != _mill_seq:
+		_empty_busy_recovering = false
+		return
+	if ok:
+		draft_action = "challenge_begin"
+		phase = "draft"
+		_challenge_begin_play()
+		_empty_busy_recovering = false
+		return
+	_empty_busy_recovering = false
+	await _challenge_abort_to_cabin(reason)
 
 
 func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false) -> void:
@@ -9145,6 +9339,14 @@ func _process(delta: float) -> void:
 			btn_spin.pivot_offset = btn_spin.size * 0.5
 		elif btn_spin != null:
 			btn_spin.modulate = Color.WHITE
+	## SPI-5: last-resort empty-wheel draft/busy watchdog (~3s).
+	if _challenge_is_empty_busy_stranded():
+		_empty_busy_watch_t += delta
+		if _empty_busy_watch_t >= EMPTY_BUSY_WATCHDOG_SEC:
+			_empty_busy_watch_t = 0.0
+			_challenge_recover_stranded("watchdog_3s")
+	else:
+		_empty_busy_watch_t = 0.0
 
 
 func _notification(what: int) -> void:
@@ -9914,10 +10116,11 @@ func _maybe_show_commitment_milestone_ui(id: String) -> void:
 
 
 ## Slice 4 — BIG milestone victory screen. Carrot open to all tiers.
+## Slice 10: Abyss clear may play Tithe throw ending first, or attach a missing hint.
 func _maybe_open_commitment_victory(_id: String) -> void:
 	if playtest_victory == null or playtest_commitment == null:
 		return
-	if not playtest_commitment.should_offramp(PlaytestCommitment.M_BIG):
+	if _commitment_victory_busy:
 		return
 	if playtest_hub != null and playtest_hub.visible:
 		return
@@ -9926,6 +10129,23 @@ func _maybe_open_commitment_victory(_id: String) -> void:
 	if playtest_commitment_picker != null and playtest_commitment_picker.visible:
 		return
 	if playtest_offramp != null and playtest_offramp.visible:
+		return
+	_commitment_victory_busy = true
+	## Consume Abyss-clear Tithe pending even if BIG offramp was already shown.
+	var tithe_pending := ""
+	if _campaign != null:
+		tithe_pending = CAMPAIGN_SHELL.take_tithe_ending_pending(_campaign.state)
+		_campaign.write()
+	if tithe_pending == "true":
+		await _play_tithe_throw_ending()
+	var want_offramp: bool = playtest_commitment.should_offramp(PlaytestCommitment.M_BIG)
+	## True ending always grants the same ABYSS code; re-open code if offramp already spent.
+	if not want_offramp and tithe_pending != "true" and tithe_pending != "hint":
+		_commitment_victory_busy = false
+		return
+	if not want_offramp and tithe_pending == "hint":
+		## Hint only attaches to the full victory form — drop if they already saw BIG.
+		_commitment_victory_busy = false
 		return
 	## Silent auto-upgrade so the goal chip / pause match the carrot they just earned.
 	if playtest_commitment.ensure_big_tier():
@@ -9937,23 +10157,66 @@ func _maybe_open_commitment_victory(_id: String) -> void:
 		})
 	var code: String = playtest_commitment.ensure_victory_code()
 	## Mark immediately so dismiss / reload never re-asks this milestone.
-	playtest_commitment.mark_offramp_shown(PlaytestCommitment.M_BIG)
+	if want_offramp:
+		playtest_commitment.mark_offramp_shown(PlaytestCommitment.M_BIG)
 	_telem("victory_shown", {
 		"milestone": PlaytestCommitment.M_BIG,
 		"tier": playtest_commitment.tier,
 		"run_count": playtest_commitment.run_count,
 		"anon_id": playtest_commitment.anon_id,
 		"victory_code": code,
+		"tithe_ending": tithe_pending,
 	})
 	var ctx := _offramp_context()
 	ctx["victory_code"] = code
+	if tithe_pending == "hint":
+		ctx["tithe_hint"] = true
+	elif tithe_pending == "true":
+		ctx["tithe_true_ending"] = true
 	## Victory / thanks is not the framed hub — never keep title_theme under it.
 	_music_leave_title_menu()
-	playtest_victory.open_victory(code, ctx)
+	if want_offramp:
+		playtest_victory.open_victory(code, ctx)
+	else:
+		## Offramp already shown earlier — still surface the code after the throw.
+		playtest_victory.open_code_card(code, ctx)
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"sting.victory")
 	_sync_commitment_goal_icon()
 	_sync_playtest_chrome()
+	_commitment_victory_busy = false
+
+
+func _hotbar_has_tithe_lantern() -> bool:
+	for raw in hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		if str((raw as Dictionary).get("card_id", "")) == "tithe_lantern":
+			return true
+	return false
+
+
+## Slice 10: Grandfather throw ending (reuse ending frames, dark tint). Skippable.
+func _play_tithe_throw_ending() -> void:
+	if home_cabin != null and home_cabin.has_method("play_tithe_throw_ending"):
+		await home_cabin.play_tithe_throw_ending()
+		return
+	## Fallback: dialog-only if cabin cutscene host is missing.
+	if home_cabin != null and "_dialog" in home_cabin and home_cabin._dialog != null:
+		var keys: Array = [
+			"nib.ending.tithe.1",
+			"nib.ending.tithe.2",
+			"nib.ending.tithe.3",
+			"nib.ending.tithe.4",
+		]
+		var fb := {
+			"nib.ending.tithe.1": "I threw the lantern like a fetch toy.",
+			"nib.ending.tithe.2": "The thing in the dark chased it — gleeful, like a landlord collecting rent.",
+			"nib.ending.tithe.3": "My luck and loot? That was the deal. It always wanted the light back.",
+			"nib.ending.tithe.4": "You carried it the whole way. I am sorry. And grateful.",
+		}
+		home_cabin._dialog.say(keys, [], {}, fb)
+		await home_cabin._dialog.finished
 
 
 func _open_commitment_victory_code_card() -> void:
@@ -10182,6 +10445,10 @@ func _on_cabin_arrive_settled(kind: String) -> void:
 	if playtest_commitment == null:
 		return
 	playtest_commitment.note_homecoming_settled(str(kind))
+	## Slice 10: Abyss-clear Tithe pending may exist without a newly fired BIG milestone
+	## (e.g. reached_big already). Resolve throw/hint/code from the pending flag.
+	if _campaign != null and CAMPAIGN_SHELL.tithe_ending_pending_of(_campaign.state) != "":
+		call_deferred("_maybe_open_commitment_victory", PlaytestCommitment.M_BIG)
 
 
 func _commitment_note_cabin_visit() -> void:
@@ -11004,7 +11271,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -12928,7 +13195,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -12960,10 +13227,19 @@ func _use_item(uid: int) -> void:
 			await _flush_rust_from_block()
 		if kind == "defeat_spins":
 			pending_mark = {"uid": uid, "kind": kind, "top_n": _spinning_top_n(it)}
+		elif kind == "tithe_lantern":
+			pending_mark = {
+				"uid": uid,
+				"kind": kind,
+				"need": _tithe_lantern_need(it),
+				"picked_uids": [],
+			}
 		else:
 			pending_mark = {"uid": uid, "kind": kind}
 		if kind == "love_potion":
 			_log("on_item_use", "pick two monsters")
+		elif kind == "tithe_lantern":
+			_log("on_item_use", "pick up to %s monsters" % int(pending_mark.get("need", 3)))
 		else:
 			_log("on_item_use", "pick who attacks across" if kind == "hypnotize" else ("pick a monster" if kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "sling_any" or kind == "hook_swap" else "pick a neighbor"))
 		_loud_mark_prompt(kind)
@@ -16769,7 +17045,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 		return true
 	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
 		return true
-	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion":
+	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern":
 		return true
 	return kind == "polymorph" or kind == "signpost" or kind == "chain_flee"
 
@@ -18084,7 +18360,7 @@ func _sync_hub_cue() -> void:
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
 		var line: String = PLAYER_COPY.text("cue.mark", "Pick a neighbor.")
-		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any":
+		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "tithe_lantern":
 			line = "Click any monster."
 		elif mk == "love_potion":
 			if int(pending_mark.get("first_uid", -1)) >= 0:
@@ -24099,7 +24375,7 @@ func _neighbor_indices() -> Array[int]:
 
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
-	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion":
+	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern":
 		for i in range(wheel.size()):
 			if _can_mark(i, kind):
 				out.append(i)
@@ -24111,7 +24387,7 @@ func _mark_targets(kind: String) -> Array[int]:
 
 
 func _shroud_mark_needs_visible(kind: String) -> bool:
-	return kind == "love_potion" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph"
+	return kind == "love_potion" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "tithe_lantern"
 
 
 func _can_mark(index: int, kind: String) -> bool:
@@ -24157,6 +24433,18 @@ func _can_mark(index: int, kind: String) -> bool:
 		if _defeat_blocked(wheel[index]):
 			return false
 		return int(wheel[index].get("hp", 0)) == hp
+	## Slice 8: Tithe Lantern — Scythe-style click mark; any living Defeat-able seat.
+	if kind == "tithe_lantern":
+		if int(wheel[index].get("hp", 0)) <= 0:
+			return false
+		if _defeat_blocked(wheel[index]):
+			return false
+		var picked: Array = pending_mark.get("picked_uids", [])
+		var uid: int = _seat_uid_at(index)
+		for raw in picked:
+			if int(raw) == uid:
+				return false
+		return true
 	if kind == "defeat_spins":
 		if int(wheel[index].get("hp", 0)) <= 0:
 			return false
@@ -24224,6 +24512,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "kiss_of_death":
 		await _apply_kiss_of_death_mark(index)
+		return
+	if kind == "tithe_lantern":
+		await _apply_tithe_lantern_mark(index)
 		return
 	if not _can_mark(index, kind):
 		if sfx:
@@ -24527,6 +24818,87 @@ func _apply_scythe(index: int, it: Dictionary, token: int) -> void:
 		await _begin_slay()
 	else:
 		await _hydra_defeat_as_item(index)
+	if _undo_stale(token):
+		return
+	await _after_item_resolved(it)
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
+## Slice 8: accumulate Scythe-style marks until need (or no more valid seats).
+func _tithe_lantern_need(it: Dictionary) -> int:
+	return maxi(1, int(_ops_of(it).get("n", 3)))
+
+
+func _apply_tithe_lantern_mark(index: int) -> void:
+	if not _can_mark(index, "tithe_lantern"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	if it.is_empty() or bool(it.get("spent", false)):
+		pending_mark.clear()
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	var picked: Array = pending_mark.get("picked_uids", [])
+	if typeof(picked) != TYPE_ARRAY:
+		picked = []
+	picked = picked.duplicate()
+	picked.append(_seat_uid_at(index))
+	pending_mark["picked_uids"] = picked
+	var need: int = int(pending_mark.get("need", _tithe_lantern_need(it)))
+	## Keep picking while seats remain and under need (Scythe click UX, multi).
+	if picked.size() < need and not _mark_targets("tithe_lantern").is_empty():
+		_log("on_item_use", "pick %s more" % (need - picked.size()))
+		_loud_mark_prompt("tithe_lantern")
+		call_deferred("_refresh")
+		return
+	var uids: Array = picked.duplicate()
+	pending_mark.clear()
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), false)
+	var token: int = _undo_gen
+	await _apply_tithe_lantern(uids, it, token)
+
+
+func _apply_tithe_lantern(picked_uids: Array, it: Dictionary, token: int) -> void:
+	if picked_uids.is_empty():
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _play_item_strike_fx(it)
+	it["spent"] = true
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Grandfather's Tithe Lantern")))
+	_log("on_resolve", "defeat")
+	if sfx:
+		sfx.play("draw", -8.0)
+	_toss_item(int(it["uid"]), false)
+	await _await_slash_idle()
+	for raw in picked_uids:
+		if _undo_stale(token):
+			return
+		var uid: int = int(raw)
+		var idx: int = _index_of_seat(uid)
+		if idx < 0 or idx >= wheel.size():
+			continue
+		var m: Dictionary = wheel[idx]
+		if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+			continue
+		if _defeat_blocked(m):
+			continue
+		if _undying(m):
+			## Item already discarded; chip Undying the same way Scythe does.
+			var lich_down: bool = await _lich_chip_defeat(idx)
+			if lich_down:
+				await _maybe_slay_down(idx)
+			continue
+		if idx == facing_index:
+			await _begin_slay()
+		else:
+			await _hydra_defeat_as_item(idx)
 	if _undo_stale(token):
 		return
 	await _after_item_resolved(it)
@@ -25783,7 +26155,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "swap")]]
 		"polymorph":
 			return [[_fg("icon", "", "", "", "", "nw"), _fg("icon", "", "", "", "", "question"), _fg("icon", "", "", "", "", "ne")]]
-		"da_boot", "sledgehammer", "last_match", "measuring_tape":
+		"da_boot", "sledgehammer", "last_match", "measuring_tape", "tithe_lantern":
 			return [[_fg("skull")]]
 		"napalm":
 			return [[_fg("heart", "=1")]]
@@ -26196,6 +26568,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Defeat"
 			out["note"] = ""
 			out["can_use"] = fighting and not _mark_targets("defeat_double_hp").is_empty()
+		"tithe_lantern":
+			out["kind"] = "DEFEAT"
+			out["number"] = "Defeat"
+			out["note"] = ""
+			out["can_use"] = fighting and not _mark_targets("tithe_lantern").is_empty()
 		"defeat_only_item":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -26939,6 +27316,18 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 				held["mark"] = true
 				held["aim"] = true
 				p[i2] = held
+	if kind == "tithe_lantern":
+		var picked_uids: Array = pending_mark.get("picked_uids", [])
+		for raw_uid in picked_uids:
+			var pu: int = int(raw_uid)
+			for i3 in range(wheel.size()):
+				if _seat_uid_at(i3) != pu:
+					continue
+				var held3: Dictionary = p.get(i3, {})
+				held3["mark"] = true
+				held3["aim"] = true
+				held3["kill"] = true
+				p[i3] = held3
 				break
 	return p
 
@@ -27167,6 +27556,10 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			if bool(view.get("can_use", false)):
 				for si in _mark_targets("defeat_double_hp"):
 					p[si] = {"hp": -int(wheel[si].get("hp", 0)), "kill": true}
+		"tithe_lantern":
+			if bool(view.get("can_use", false)):
+				for ti in _mark_targets("tithe_lantern"):
+					p[ti] = {"hp": -int(wheel[ti].get("hp", 0)), "kill": true}
 		"mark_poison", "kiss_of_death":
 			if bool(view.get("can_use", false)):
 				var pdose: int = int(view.get("n", 4))
@@ -27237,7 +27630,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			var cur3: Dictionary = p.get(i2, {})
 			cur3["atk"] = int(cur3.get("atk", 0)) - 1
 			p[i2] = cur3
-	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "skip_swing":
+	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
 		for pk in p.keys():
 			if typeof(p[pk]) != TYPE_DICTIONARY:
 				continue
@@ -28072,6 +28465,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Defeat Any Monster with HP equal to yours"))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monster has HP equal to yours."
+		"tithe_lantern":
+			out["value"] = _value_bb("Defeat", "", var_c)
+			out["body"] = str(it.get("ability", "Three lights go out when you swing it. The paper tag is a receipt."))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no monsters to pick."
 		"defeat_only_item":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["body"] = "If you have no playable items that Attack, Defeat the enemy."
@@ -30117,7 +30515,7 @@ func _refresh() -> void:
 				wheel[i]["across"] = -1
 		## Keep neighbor aim ghosts on while picking (never the facing kill ghost).
 		_aim_dirty = false
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize":
 			_apply_preview(_preview_mark_aim(mk, _hover_slice))
 	else:
 		for i2 in wheel.size():
