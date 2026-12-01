@@ -262,5 +262,15 @@ if [[ "$TITHE" -ne 0 ]]; then
   exit "$TITHE"
 fi
 
+# Slice 9: Abyss-open Tithe ceremony + pegboard loadout ownership.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_ceremony_selftest.gd
+TITHE_CER=$?
+set -e
+if [[ "$TITHE_CER" -ne 0 ]]; then
+  echo "TITHE_CEREMONY_SMOKE failed (exit $TITHE_CER)" >&2
+  exit "$TITHE_CER"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

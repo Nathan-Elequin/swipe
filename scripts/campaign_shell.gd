@@ -61,6 +61,11 @@ static func fresh_state() -> Dictionary:
 		"final_dungeon_cleared": false,
 		"pencil_fresh": [],
 		"mudroom_loadout": [],
+		## Slice 9: Tithe Lantern ownership + one-time Abyss-open cabin ceremony.
+		## Owned is permanent; mudroom_loadout lit entries are per-delve bring flags.
+		"tithe_lantern_owned": false,
+		"tithe_ceremony_seen": false,
+		"tithe_ceremony_pending": false,
 		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
@@ -98,6 +103,9 @@ static func normalize(state: Dictionary) -> void:
 	state["board_complete_seen"] = _clean_id_list(state.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(state.get("migrated_board_v1", false))
 	state["migrated_board_v2"] = bool(state.get("migrated_board_v2", false))
+	state["tithe_lantern_owned"] = bool(state.get("tithe_lantern_owned", false))
+	state["tithe_ceremony_seen"] = bool(state.get("tithe_ceremony_seen", false))
+	state["tithe_ceremony_pending"] = bool(state.get("tithe_ceremony_pending", false))
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -106,6 +114,7 @@ static func normalize(state: Dictionary) -> void:
 			if lid != "":
 				load_clean.append(lid)
 	state["mudroom_loadout"] = load_clean
+	_sanitize_optional_loadout(state)
 	var next_run: Variant = state.get("next_run", {})
 	if typeof(next_run) != TYPE_DICTIONARY:
 		state["next_run"] = {}
@@ -137,6 +146,8 @@ static func normalize_with_rules(rules: Dictionary, state: Dictionary) -> void:
 	_migrate_board_v1(rules, state)
 	_migrate_board_v2(rules, state)
 	_strip_retired_shortcut_fields(state)
+	## Slice 9: existing Cinder-5 saves queue the lantern ceremony (never silent grant).
+	queue_tithe_ceremony_if_needed(rules, state)
 
 
 static func pool_for_bucket(rules: Dictionary, bucket: int) -> String:
@@ -847,6 +858,84 @@ static func mudroom_loadout_of(state: Dictionary) -> Array:
 	return state.get("mudroom_loadout", [])
 
 
+## Previous tip biome's pool (Cinder Forge / b4) — Abyss start gate per #571.
+static func abyss_gate_pool_id(rules: Dictionary) -> String:
+	var biomes := biomes_of(rules)
+	if biomes.size() < 2:
+		return "b4"
+	return str((biomes[biomes.size() - 2] as Dictionary).get("id", "b4"))
+
+
+static func tithe_lantern_owned(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_lantern_owned", false))
+
+
+static func tithe_ceremony_pending(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_ceremony_pending", false))
+
+
+static func tithe_loadout_lit(state: Dictionary) -> bool:
+	normalize(state)
+	if not bool(state.get("tithe_lantern_owned", false)):
+		return false
+	var loadout: Array = state.get("mudroom_loadout", [])
+	return loadout.has("tithe_lantern")
+
+
+## Lit = bring on next delve; dim = leave home. Ownership is unchanged.
+static func set_tithe_loadout_lit(state: Dictionary, lit: bool) -> void:
+	normalize(state)
+	if not bool(state.get("tithe_lantern_owned", false)):
+		return
+	var loadout: Array = (state.get("mudroom_loadout", []) as Array).duplicate()
+	var idx: int = loadout.find("tithe_lantern")
+	if lit:
+		if idx < 0:
+			loadout.append("tithe_lantern")
+	elif idx >= 0:
+		loadout.remove_at(idx)
+	state["mudroom_loadout"] = loadout
+	_sanitize_optional_loadout(state)
+
+
+## Queue the one-time Abyss-open letter when Cinder cabinet hits quota.
+## Never sets ownership — ceremony grants that. Idempotent.
+static func queue_tithe_ceremony_if_needed(rules: Dictionary, state: Dictionary) -> bool:
+	normalize(state)
+	if bool(state.get("tithe_ceremony_seen", false)) or bool(state.get("tithe_lantern_owned", false)):
+		state["tithe_ceremony_pending"] = false
+		return false
+	var gate := abyss_gate_pool_id(rules)
+	if gate == "" or cabinet_count(state, gate) < quota_of(rules):
+		return false
+	state["tithe_ceremony_pending"] = true
+	return true
+
+
+## After the letter beat: permanent ownership + lit on pegboard by default.
+static func complete_tithe_ceremony(state: Dictionary) -> void:
+	normalize(state)
+	state["tithe_lantern_owned"] = true
+	state["tithe_ceremony_seen"] = true
+	state["tithe_ceremony_pending"] = false
+	set_tithe_loadout_lit(state, true)
+
+
+## Optional peg items only (Package A retired the six hanging starters).
+static func _sanitize_optional_loadout(state: Dictionary) -> void:
+	var owned_lantern := bool(state.get("tithe_lantern_owned", false))
+	var clean: Array = []
+	var loadout: Variant = state.get("mudroom_loadout", [])
+	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
+		for raw in loadout:
+			var lid := str(raw)
+			if lid == "tithe_lantern" and owned_lantern and not clean.has(lid):
+				clean.append(lid)
+	state["mudroom_loadout"] = clean
+
+
 static func preview_rerolls(rules: Dictionary, state: Dictionary) -> int:
 	## What the jar shows before a delve starts: base + map-piece perk.
 	var add: int = maxi(1, int(rules.get("rerolls_per_delve", 1)))
@@ -1055,6 +1144,9 @@ func _copy_state(disk: Dictionary) -> void:
 	state["migrated_board_v2"] = bool(disk.get("migrated_board_v2", false))
 	if disk.has("mudroom_loadout") and typeof(disk["mudroom_loadout"]) == TYPE_ARRAY:
 		state["mudroom_loadout"] = (disk["mudroom_loadout"] as Array).duplicate()
+	state["tithe_lantern_owned"] = bool(disk.get("tithe_lantern_owned", false))
+	state["tithe_ceremony_seen"] = bool(disk.get("tithe_ceremony_seen", false))
+	state["tithe_ceremony_pending"] = bool(disk.get("tithe_ceremony_pending", false))
 	## Older saves omit next_run — default {} (never hard-index a missing key).
 	if disk.has("next_run") and typeof(disk["next_run"]) == TYPE_DICTIONARY:
 		state["next_run"] = (disk["next_run"] as Dictionary).duplicate(true)

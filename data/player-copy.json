@@ -2779,6 +2779,48 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.cabin.tithe.1",
+			"text": "I left something by the door for you.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 1"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2",
+			"text": "For the bottom. Not a gift — a light for the last stretch.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 2 (no deal explained)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.3",
+			"text": "Carry it the whole way down. Do not spend it on a fight you can win another way.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 3"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.4",
+			"text": "Take it from the pegs when you go, or leave it home. Your call.",
+			"where": "Slice 9 Abyss-open ceremony — grandfather letter line 4"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.tithe.peg.lit",
+			"text": "Tithe Lantern — bring on the next delve",
+			"where": "Slice 9 pegboard hover when lit"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.tithe.peg.dim",
+			"text": "Tithe Lantern — leave it home",
+			"where": "Slice 9 pegboard hover when dim"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.portal.endless.1",
 			"text": "It's still spinning. It isn't going to stop, is it?",
 			"where": "Endless portal splash line 1"
