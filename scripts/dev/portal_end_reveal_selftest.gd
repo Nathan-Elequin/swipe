@@ -1,5 +1,5 @@
 extends SceneTree
-## Slice 5: portal end-beat — reveal cabinet ctx + always land on start picker.
+## Portal end-beat — reveal cabinet ctx + land in trophy hall (not start picker / run).
 ## Run: godot --headless --path . --script res://scripts/dev/portal_end_reveal_selftest.gd
 ## Expect: PORTAL_END_REVEAL_OK
 
@@ -34,7 +34,7 @@ func _source_locks() -> bool:
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	var br_src := FileAccess.get_file_as_string("res://scripts/bucket_reveal.gd")
 	failed = _check(failed, "seq.has_land_home", seq_src.find("func _land_portal_home") >= 0) or failed
-	failed = _check(failed, "seq.has_open_picker", seq_src.find("func _open_start_picker") >= 0) or failed
+	failed = _check(failed, "seq.has_close_maps", seq_src.find("func _close_portal_maps") >= 0) or failed
 	failed = _check(failed, "seq.has_reveal_ctx", seq_src.find("func _build_portal_reveal_ctx") >= 0) or failed
 	## Softlock path: portal must not await shortcut after the reveal.
 	var portal_i := seq_src.find("func portal(")
@@ -48,6 +48,11 @@ func _source_locks() -> bool:
 			portal_fn.find("await shortcut(") < 0 and portal_fn.find("await shortcut (") < 0
 		) or failed
 		failed = _check(failed, "seq.portal_calls_land", portal_fn.find("_land_portal_home") >= 0) or failed
+		failed = _check(
+			failed,
+			"seq.portal_no_open_picker",
+			portal_fn.find("_open_start_picker(") < 0
+		) or failed
 	var lever_i := cabin_src.find("func _on_trophy_lever_pulled")
 	failed = _check(failed, "cabin.lever_fn", lever_i >= 0) or failed
 	if lever_i >= 0:
@@ -63,8 +68,8 @@ func _source_locks() -> bool:
 		) or failed
 	failed = _check(
 		failed,
-		"cabin.slice5_comment",
-		cabin_src.find("Slice 5: portal ends on the start picker") >= 0
+		"cabin.hall_after_portal",
+		cabin_src.find('_snap_to("hall")') >= 0
 	) or failed
 	failed = _check(failed, "cabin.consume_focus", cabin_src.find("func consume_map_focus_pool") >= 0) or failed
 	failed = _check(failed, "br.portal_ctx_arg", br_src.find("portal_ctx: Dictionary") >= 0) or failed
@@ -144,10 +149,10 @@ func _portal_lands_home() -> bool:
 	await process_frame
 	failed = _check(failed, "land.busy_clear", seq.is_busy() == false) or failed
 	failed = _check(failed, "land.hall", seq.last_landed_hall) or failed
-	failed = _check(failed, "land.picker", seq.last_landed_picker) or failed
+	failed = _check(failed, "land.cabin_only", seq.last_landed_cabin_only) or failed
+	failed = _check(failed, "land.no_picker", not seq.last_landed_picker) or failed
 	failed = _check(failed, "land.focus_b2", seq.last_focus_pool == "b2") or failed
-	failed = _check(failed, "land.picker_open", cmap.visible) or failed
-	failed = _check(failed, "land.read_only_false", not bool(seq.last_picker_opts.get("read_only", true))) or failed
+	failed = _check(failed, "land.map_closed", not cmap.visible) or failed
 	failed = _check(failed, "land.progress_0_5", str(seq.last_reveal_ctx.get("progress", "")) == "0/5") or failed
 	failed = _check(
 		failed,
@@ -159,7 +164,7 @@ func _portal_lands_home() -> bool:
 		"land.reminder",
 		str(seq.last_reveal_ctx.get("reminder", "")).strip_edges() != ""
 	) or failed
-	## Invalid face still lands home (hall + picker flag), no crash.
+	## Invalid face still lands home (hall, no picker), no crash.
 	var seq2 = SEQ.new()
 	host.add_child(seq2)
 	seq2.reduce_motion = true
@@ -168,14 +173,15 @@ func _portal_lands_home() -> bool:
 	await seq2.portal(-1)
 	failed = _check(failed, "invalid.busy_clear", seq2.is_busy() == false) or failed
 	failed = _check(failed, "invalid.landed_hall", seq2.last_landed_hall) or failed
-	failed = _check(failed, "invalid.landed_picker", seq2.last_landed_picker) or failed
+	failed = _check(failed, "invalid.no_picker", not seq2.last_landed_picker) or failed
+	failed = _check(failed, "invalid.cabin_only", seq2.last_landed_cabin_only) or failed
 	Engine.time_scale = 1.0
 	host.queue_free()
 	await process_frame
 	return failed
 
 
-## Full Verdant board + portal must NOT run shortcut handoff; still lands picker.
+## Full Verdant board + portal must NOT run shortcut handoff; lands cabin hall.
 func _complete_board_skips_shortcut() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
@@ -205,9 +211,10 @@ func _complete_board_skips_shortcut() -> bool:
 	await seq.portal(0)
 	await process_frame
 	failed = _check(failed, "full.no_shortcut_signal", not bool(shortcut_ran["v"])) or failed
-	failed = _check(failed, "full.landed_picker", seq.last_landed_picker) or failed
+	failed = _check(failed, "full.no_picker", not seq.last_landed_picker) or failed
+	failed = _check(failed, "full.cabin_only", seq.last_landed_cabin_only) or failed
 	failed = _check(failed, "full.focus_b2", seq.last_focus_pool == "b2") or failed
-	failed = _check(failed, "full.picker_open", cmap.visible) or failed
+	failed = _check(failed, "full.map_closed", not cmap.visible) or failed
 	Engine.time_scale = 1.0
 	host.queue_free()
 	await process_frame

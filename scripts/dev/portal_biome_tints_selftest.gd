@@ -219,7 +219,8 @@ func _skip_lands_home() -> bool:
 		"skip.latched",
 		seq.last_portal_skipped_to_reveal or seq.last_splash_skipped
 	) or failed
-	failed = _check(failed, "skip.landed_picker", seq.last_landed_picker) or failed
+	failed = _check(failed, "skip.no_picker", not seq.last_landed_picker) or failed
+	failed = _check(failed, "skip.cabin_only", seq.last_landed_cabin_only) or failed
 	failed = _check(failed, "skip.focus_crystal", seq.last_focus_pool == "b2") or failed
 	failed = _check(failed, "skip.busy_clear", seq.is_busy() == false) or failed
 	failed = _check(

@@ -5901,6 +5901,14 @@ func _hide_board_for_unlock() -> void:
 		speech_box.hide_speech()
 
 
+## Cabin portal / unlock reveal finished — show fight chrome again under the cabin.
+## Without this, a hidden `_ui_root` can flash as an empty wheel when the cabin dims.
+func restore_ui_after_cabin_unlock() -> void:
+	_unlock_screen = false
+	if _ui_root:
+		_ui_root.visible = true
+
+
 func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:
 	var matches: Array = []
 	for id in pool:
