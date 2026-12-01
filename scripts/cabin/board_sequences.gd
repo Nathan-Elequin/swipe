@@ -38,9 +38,12 @@ var last_splash_music: String = ""
 var last_nib_keys: Array = []
 var last_splash_nib_keys: Array = []
 var last_landed_hall: bool = false
-## Slice 5: portal always ends on the interactive start picker.
+## True only if an interactive start picker was left open (retired end-state).
+## Nathan 2026-12-01: lever portal must land in the trophy hall, not the picker/run.
 var last_landed_picker: bool = false
 var last_focus_pool: String = ""
+## True when portal finished with cabin hall control and no run/picker handoff.
+var last_landed_cabin_only: bool = false
 ## Package E selftest: true only when a rumble shake tween/loop actually runs.
 var last_shake_created: bool = false
 ## Slice 7: splash tint / Crystal-frame fallback / skip-to-reveal.
@@ -65,15 +68,16 @@ func set_campaign_map(m) -> void:
 
 
 ## Player pulled a READY lever on face_index.
-## Same structure for every face: clunk → rumble → splash → hall → wake → map →
-## (bucket reveal when the next biome has a pool) → house start picker.
-## Endless skips bucket reveal. Slice 5: never hand off to shortcut / tutorial screen.
+## Same structure for every face: clunk → rumble → splash → hall → wake → map peek →
+## (bucket reveal when the next biome has a pool) → trophy hall (cabin).
+## Endless skips bucket reveal. Never starts a run; never leaves the interactive start picker open.
 func portal(face_index: int) -> void:
 	if _busy:
 		return
 	_busy = true
 	last_landed_hall = false
 	last_landed_picker = false
+	last_landed_cabin_only = false
 	last_focus_pool = ""
 	last_reveal_ctx = {}
 	last_picker_opts = {}
@@ -168,7 +172,8 @@ func portal(face_index: int) -> void:
 			reveal_ctx
 		)
 	await _fade(0.3, false)
-	## Slice 5: always end on the house start picker (no shortcut / tutorial handoff).
+	## Nathan 2026-12-01: end in the trophy hall with cabin control — lever only unlocks
+	## startable. Do not open the start picker or begin a run/wheel.
 	_land_portal_home(face_index, land_next, land_endless, true)
 
 
@@ -561,8 +566,7 @@ func _play_bucket_reveal(
 			if reduce_motion or Engine.time_scale >= 4.0:
 				call_deferred("_auto_finish_bucket_reveal", br)
 			await br.play(bucket_n, entries, portal_ctx)
-			if main_ref.get("_unlock_screen") != null:
-				main_ref.set("_unlock_screen", false)
+			_restore_main_ui_after_unlock()
 			_hide_dev_and_tutorial_chrome()
 			_clear_opaque_wipes()
 			return
@@ -616,44 +620,71 @@ func _build_portal_reveal_ctx(
 	}
 
 
-## Always land in the house with the start picker open (focused when known).
+## Always land in the trophy hall. Remember focus_pool for a later manual map open.
+## Does not open the interactive start picker and does not start a run.
 func _land_portal_home(
 	face_index: int,
 	next_id: String,
 	_is_endless: bool,
 	emit_finished: bool
 ) -> void:
+	_restore_main_ui_after_unlock()
 	_restore_hall_control(face_index)
-	_open_start_picker(next_id)
-	last_landed_picker = true
+	last_focus_pool = str(next_id)
+	if cabin != null and cabin.has_method("set_map_focus_pool"):
+		cabin.set_map_focus_pool(next_id)
+	## Close any map / picker left from the read-only map beat — stay in the hall.
+	_close_portal_maps()
+	last_picker_opts = {}
+	last_landed_picker = false
+	last_landed_cabin_only = true
 	_busy = false
 	if emit_finished:
 		portal_finished.emit(face_index)
 
 
-## Interactive start picker: leave it open so the player can begin at the new biome.
+## Kept for callers/tests that still name the helper; no longer opens a launch picker.
 func _open_start_picker(focus_pool: String) -> void:
 	last_focus_pool = str(focus_pool)
 	if cabin != null and cabin.has_method("set_map_focus_pool"):
 		cabin.set_map_focus_pool(focus_pool)
-	var opts := {
+	last_picker_opts = {
 		"focus_pool": focus_pool,
-		"read_only": false,
+		"read_only": true,
 		"reduce_motion": reduce_motion,
+		"cabin_land": true,
 	}
-	last_picker_opts = opts.duplicate(true)
-	_hide_dev_and_tutorial_chrome()
-	_clear_opaque_wipes()
-	if campaign_map != null and campaign_map.has_method("show_map"):
-		campaign_map.show_map(_rules(), _state(), {}, opts)
-		return
+	_close_portal_maps()
+
+
+func _close_portal_maps() -> void:
+	if campaign_map != null:
+		if campaign_map.has_method("hide_map"):
+			campaign_map.hide_map()
+		elif campaign_map is CanvasItem:
+			(campaign_map as CanvasItem).visible = false
 	var map = held_map
 	if map == null and cabin != null and cabin.get("held_map") != null:
 		map = cabin.held_map
-	if map != null and map.has_method("present"):
-		map.present(_rules(), _state(), {}, opts)
-		if map is CanvasItem:
-			(map as CanvasItem).visible = true
+	if map != null:
+		if map.has_method("close"):
+			map.close()
+		elif map is CanvasItem:
+			(map as CanvasItem).visible = false
+
+
+## Bucket reveal hides main._ui_root; always put it back so the wheel never shows through.
+func _restore_main_ui_after_unlock() -> void:
+	if main_ref == null:
+		return
+	if main_ref.get("_unlock_screen") != null:
+		main_ref.set("_unlock_screen", false)
+	if main_ref.has_method("restore_ui_after_cabin_unlock"):
+		main_ref.restore_ui_after_cabin_unlock()
+		return
+	var ui = main_ref.get("_ui_root")
+	if ui is CanvasItem:
+		(ui as CanvasItem).visible = true
 
 
 func _auto_finish_bucket_reveal(br) -> void:

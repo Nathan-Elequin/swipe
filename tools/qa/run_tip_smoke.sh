@@ -332,5 +332,15 @@ if [[ "$EXPORT_PRELOAD" -ne 0 ]]; then
   exit "$EXPORT_PRELOAD"
 fi
 
+# P0: lever portal ends in cabin trophy hall (not start picker / empty wheel run).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/lever_portal_cabin_land_selftest.gd
+LEVER_CABIN=$?
+set -e
+if [[ "$LEVER_CABIN" -ne 0 ]]; then
+  echo "LEVER_PORTAL_CABIN_LAND_SMOKE failed (exit $LEVER_CABIN)" >&2
+  exit "$LEVER_CABIN"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
