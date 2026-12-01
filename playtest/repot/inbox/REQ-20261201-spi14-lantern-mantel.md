@@ -2,7 +2,7 @@
 id: REQ-20261201-spi14-lantern-mantel
 status: open
 priority: normal
-pr: pending
+pr: 594
 tip_sha: d791dbebbdee
 branch: cursor/spi14-lantern-mantel-nib-2e3d
 created: 2026-12-01T22:50:00Z
