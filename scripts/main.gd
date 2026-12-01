@@ -136,6 +136,7 @@ const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
 const TITLE_TEASER := preload("res://scripts/title_teaser.gd")
+const CHEAT_CODES := preload("res://scripts/dev/cheat_codes.gd")
 const PLAYTEST_META_PATH := "user://playtest_meta.json"
 
 const LOG_KIND := {
@@ -12195,8 +12196,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		await intent_plate.fire(fire_i, blocked_hit, pierce, shot_name, capturer, true)
 	blk = int(swing["blk"])
 	var before_hp: int = hp
-	hp = maxi(0, hp - incoming)
-	var lost: int = before_hp - hp
+	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
 		hp_loss_events += 1
 		_bleed_losses += 1
@@ -12259,8 +12259,7 @@ func _apply_egg_hurt(n: int) -> void:
 	var incoming: int = int(swing["dmg"])
 	blk = int(swing["blk"])
 	var before_hp: int = hp
-	hp = maxi(0, hp - incoming)
-	var lost: int = before_hp - hp
+	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
 		hp_loss_events += 1
 		_bleed_losses += 1
@@ -16382,7 +16381,7 @@ func _tick_player_poison() -> bool:
 		await get_tree().create_timer(0.11).timeout
 	player_poison = 0
 	var before: int = hp
-	hp = maxi(0, hp - n)
+	_apply_hp_damage(n)
 	if hp < before:
 		hp_loss_events += 1
 		_bleed_losses += 1
@@ -21010,7 +21009,7 @@ func _bleed(n: int) -> bool:
 	if n <= 0:
 		return false
 	var before: int = hp
-	hp = maxi(0, hp - n)
+	_apply_hp_damage(n)
 	if hp < before:
 		hp_loss_events += 1
 		_bleed_losses += 1
@@ -22847,8 +22846,7 @@ func _player_take_atk(n: int) -> bool:
 	var incoming: int = int(swing["dmg"])
 	blk = int(swing["blk"])
 	var before_hp: int = hp
-	hp = maxi(0, hp - incoming)
-	var lost: int = before_hp - hp
+	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
 		hp_loss_events += 1
 		_bleed_losses += 1
@@ -29758,6 +29756,15 @@ func _on_done_press(down: bool) -> void:
 	btn_done.pivot_offset = btn_done.size * 0.5
 	var tw := btn_done.create_tween()
 	tw.tween_property(btn_done, "scale", Vector2(0.9, 0.9) if down else Vector2.ONE, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## SPI-8 code 600: session invincible — HP never drops below 1.
+func _apply_hp_damage(amount: int) -> int:
+	var before: int = hp
+	hp = maxi(0, hp - amount)
+	if CHEAT_CODES.invincible and hp < 1:
+		hp = 1
+	return before - hp
 
 
 func _refresh_hearts() -> void:

@@ -224,6 +224,160 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.dev.code.close",
+			"text": "Close",
+			"where": "Cheat modal close"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.hint",
+			"text": "Three digits",
+			"where": "Cheat modal hint"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.title",
+			"text": "Grandfather's combination",
+			"where": "Cheat modal title"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.abyss_normal",
+			"text": "Abyss cleared (no lantern).",
+			"where": "Cheat toast 333"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.cinder_five",
+			"text": "Cinder full — Tithe ceremony pending.",
+			"where": "Cheat toast 556"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.cinder_four",
+			"text": "Cinder cabinet {n}/5.",
+			"where": "Cheat toast 555"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.crystal",
+			"text": "Crystal cleared. Ashen lever ready.",
+			"where": "Cheat toast 222"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.everything",
+			"text": "Everything unlocked.",
+			"where": "Cheat toast 999"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.fresh",
+			"text": "Fresh save.",
+			"where": "Cheat toast 000"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.invincible_off",
+			"text": "Invincible off.",
+			"where": "Cheat toast 600 off"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.invincible_on",
+			"text": "Invincible on.",
+			"where": "Cheat toast 600 on"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.lever_ashen",
+			"text": "Ashen lever cutscene.",
+			"where": "Cheat toast 412"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.lever_cinder",
+			"text": "Cinder lever cutscene.",
+			"where": "Cheat toast 413"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.lever_crystal",
+			"text": "Crystal lever cutscene.",
+			"where": "Cheat toast 411"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.migration",
+			"text": "Legacy migration ran.",
+			"where": "Cheat toast 601"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.no_backup",
+			"text": "No backup yet.",
+			"where": "Cheat toast no backup"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.restore",
+			"text": "Backup restored.",
+			"where": "Cheat toast 998"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.true_ending",
+			"text": "True ending queued.",
+			"where": "Cheat toast 777"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.verdant",
+			"text": "Verdant cleared. Crystal lever ready.",
+			"where": "Cheat toast 111"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.toast.win_skip",
+			"text": "No instant-win here.",
+			"where": "Cheat toast 700 skip"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code.wrong",
+			"text": "Nothing happens.",
+			"where": "Wrong cheat code"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.dev.code_box",
+			"text": "Grandfather's lockbox",
+			"where": "Hover label for Mountain Model cheat entry"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.dummy.ask",
 			"text": "Run through the basics with me again?",
 			"where": "Training dummy click: Nib asks"
