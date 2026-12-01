@@ -252,5 +252,15 @@ if [[ "$PORTAL_TINTS" -ne 0 ]]; then
   exit "$PORTAL_TINTS"
 fi
 
+# Slice 8: Grandfather's Tithe Lantern (grant-only + Scythe-style multi-defeat).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_lantern_selftest.gd
+TITHE=$?
+set -e
+if [[ "$TITHE" -ne 0 ]]; then
+  echo "TITHE_LANTERN_SMOKE failed (exit $TITHE)" >&2
+  exit "$TITHE"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

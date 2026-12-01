@@ -4592,6 +4592,55 @@
 			"status": "live",
 			"tier": 1.0,
 			"type": "I"
+		},
+		{
+			"ability": "Three lights go out when you swing it. The paper tag is a receipt.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "defeat",
+			"count": 1.0,
+			"defined": "Click during a fight, then click up to 3 monsters on the wheel the same way as Scythe. Each chosen monster is Defeated immediately. If fewer than 3 valid monsters exist, Defeat as many as exist. Used up (normal discard). Grant-only — never appears in draft, mill, shop, or loot pools (Slice 9 grants it).",
+			"exceptions": "Not in random pools. Grant-only (flags.grant_only). Slice 9 hands it out.",
+			"explainer": "",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": true,
+				"grant_only": true
+			},
+			"flow": "Click during a fight, then click monsters on the wheel (Scythe-style mark). Need up to 3. Each is Defeated when the pick finishes. If only 1–2 valid targets exist, Defeat those. Discard after use. Never enters item_pool / draft / shop / loot.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "tithe_lantern",
+			"locked_at": "2026-12-01",
+			"locked_fields": [
+				"ability",
+				"name",
+				"ops",
+				"flags",
+				"pool",
+				"status"
+			],
+			"log_hint": "Defeat up to 3",
+			"mode_pool": "all",
+			"name": "Grandfather's Tithe Lantern",
+			"notes": "Slice 8. Placeholder art until Pixel replaces from design/handoff/CURSOR-AGENT/refs/tithe_lantern_ref.jpg.",
+			"ops": {
+				"kind": "tithe_lantern",
+				"n": 3.0
+			},
+			"poc": false,
+			"pool": -1.0,
+			"priority": 0.0,
+			"rarity": "rare",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 3.0,
+			"type": "I"
 		}
 	],
 	"keywords": {

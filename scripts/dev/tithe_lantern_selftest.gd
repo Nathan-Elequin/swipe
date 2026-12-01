@@ -1,0 +1,253 @@
+extends SceneTree
+## Slice 8: Grandfather's Tithe Lantern — data, Scythe-style multi-mark, pool exclude.
+## Run: godot --headless --path . --script res://scripts/dev/tithe_lantern_selftest.gd
+## Expect: TITHE_LANTERN_OK
+
+
+const BUCKET := preload("res://scripts/bucket_rules.gd")
+const SHELL := preload("res://scripts/campaign_shell.gd")
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var failed := false
+	failed = _catalog() or failed
+	failed = _pool_guards() or failed
+	failed = _source_locks() or failed
+	failed = _mark_and_resolve() or failed
+	failed = _art() or failed
+	if failed:
+		print("TITHE_LANTERN_FAIL")
+		quit(1)
+	print("TITHE_LANTERN_OK")
+	quit(0)
+
+
+func _catalog() -> bool:
+	var failed := false
+	var cat: Dictionary = SHELL.read_json("res://data/catalog.json")
+	var board: Dictionary = SHELL.read_json("res://data/content-board.json")
+	var card: Dictionary = {}
+	for it in cat.get("items", []):
+		if str(it.get("id", "")) == "tithe_lantern":
+			card = it
+			break
+	failed = _check(failed, "catalog.exists", not card.is_empty()) or failed
+	failed = _check(
+		failed,
+		"catalog.name",
+		str(card.get("name", "")) == "Grandfather's Tithe Lantern"
+	) or failed
+	failed = _check(
+		failed,
+		"catalog.ability",
+		str(card.get("ability", "")).find("Three lights go out") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"catalog.ops",
+		str((card.get("ops", {}) as Dictionary).get("kind", "")) == "tithe_lantern"
+	) or failed
+	failed = _check(
+		failed,
+		"catalog.n3",
+		int((card.get("ops", {}) as Dictionary).get("n", 0)) == 3
+	) or failed
+	failed = _check(failed, "catalog.pool_token", float(card.get("pool", 0)) < 0.0) or failed
+	var flags: Dictionary = card.get("flags", {})
+	failed = _check(failed, "catalog.grant_only", bool(flags.get("grant_only", false))) or failed
+	failed = _check(failed, "catalog.hide", bool(flags.get("hide", false))) or failed
+	failed = _check(failed, "bucket.grant_only", BUCKET.is_grant_only(card)) or failed
+	failed = _check(failed, "bucket.skip_mill", not BUCKET.counts_for_mill(card)) or failed
+	var board_ok := false
+	for it2 in board.get("items", []):
+		if str(it2.get("id", "")) == "tithe_lantern":
+			board_ok = true
+			failed = _check(
+				failed,
+				"board.grant_only",
+				bool((it2.get("flags", {}) as Dictionary).get("grant_only", false))
+			) or failed
+			break
+	failed = _check(failed, "board.exists", board_ok) or failed
+	return failed
+
+
+func _pool_guards() -> bool:
+	var failed := false
+	var main: Node = (load("res://scripts/main.gd") as GDScript).new()
+	## Minimal runtime so _fill_pools / challenge reshuffle can run.
+	main.runtime = {"items": ["boot", "tithe_lantern", "net", "measuring_tape"], "monsters": []}
+	main.items_by_id = {
+		"boot": {"id": "boot", "pool": 1, "count": 1, "status": "live", "mode_pool": "all", "flags": {}},
+		"net": {"id": "net", "pool": 1, "count": 1, "status": "live", "mode_pool": "all", "flags": {}},
+		"measuring_tape": {
+			"id": "measuring_tape", "pool": 2, "count": 1, "status": "live", "mode_pool": "all", "flags": {}
+		},
+		"tithe_lantern": {
+			"id": "tithe_lantern",
+			"pool": -1,
+			"count": 1,
+			"status": "live",
+			"mode_pool": "all",
+			"flags": {"grant_only": true, "hide": true},
+		},
+	}
+	main.monsters_by_id = {}
+	main._buckets_revealed = 5
+	main._campaign_on = false
+	main._fill_pools()
+	failed = _check(failed, "fill.no_tithe", not main.item_pool.has("tithe_lantern")) or failed
+	failed = _check(failed, "fill.has_boot", main.item_pool.has("boot")) or failed
+	main._challenge_reshuffle_items()
+	failed = _check(
+		failed,
+		"challenge.no_tithe",
+		not main.item_pool.has("tithe_lantern")
+	) or failed
+	## Even if pool were wrongly set to 1, grant_only still blocks.
+	main.items_by_id["tithe_lantern"]["pool"] = 1
+	main._fill_pools()
+	failed = _check(
+		failed,
+		"fill.grant_blocks_pool1",
+		not main.item_pool.has("tithe_lantern")
+	) or failed
+	main.queue_free()
+	return failed
+
+
+func _source_locks() -> bool:
+	var failed := false
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	failed = _check(failed, "ops.tithe", src.find('"tithe_lantern": {"kind": "tithe_lantern"') >= 0) or failed
+	failed = _check(failed, "fn.mark", src.find("func _apply_tithe_lantern_mark") >= 0) or failed
+	failed = _check(failed, "fn.apply", src.find("func _apply_tithe_lantern(") >= 0) or failed
+	failed = _check(failed, "reuse.scythe_mark", src.find('kind == "tithe_lantern"') >= 0) or failed
+	failed = _check(failed, "grant_guard.fill", src.find("BucketRules.is_grant_only(card2)") >= 0) or failed
+	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	failed = _check(
+		failed,
+		"art.wired",
+		art.find('"tithe_lantern": "res://assets/dungeon/items/tithe_lantern.png"') >= 0
+	) or failed
+	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
+	failed = _check(
+		failed,
+		"tip_smoke.wired",
+		smoke.find("tithe_lantern_selftest.gd") >= 0
+	) or failed
+	var br := FileAccess.get_file_as_string("res://scripts/bucket_rules.gd")
+	failed = _check(failed, "bucket.fn", br.find("func is_grant_only") >= 0) or failed
+	return failed
+
+
+func _mon(id: String, hp: int, atk: int, uid: int) -> Dictionary:
+	return {
+		"kind": "monster",
+		"card_id": id,
+		"name": id,
+		"hp": hp,
+		"atk": atk,
+		"seat_uid": uid,
+	}
+
+
+func _mark_and_resolve() -> bool:
+	var failed := false
+	var main: Node = (load("res://scripts/main.gd") as GDScript).new()
+	main.phase = "fighting"
+	main.hp = 8
+	main.blk = 0
+	main.facing_index = 0
+	main.wheel = [
+		_mon("a", 3, 1, 10),
+		_mon("b", 4, 1, 11),
+		_mon("c", 5, 1, 12),
+		_mon("d", 6, 1, 13),
+		{"kind": "empty", "slot": "4"},
+		{"kind": "empty", "slot": "5"},
+	]
+	## Scythe-style markable seats (any living Defeat-able).
+	failed = _check(failed, "can.a", main._can_mark(0, "tithe_lantern")) or failed
+	failed = _check(failed, "can.d", main._can_mark(3, "tithe_lantern")) or failed
+	failed = _check(failed, "no.empty", not main._can_mark(4, "tithe_lantern")) or failed
+	var targets: Array = main._mark_targets("tithe_lantern")
+	failed = _check(failed, "targets.4", targets.size() == 4) or failed
+	## Multi-pick accumulates then resolves when need met.
+	var it := {
+		"uid": 77,
+		"card_id": "tithe_lantern",
+		"name": "Grandfather's Tithe Lantern",
+		"ops": {"kind": "tithe_lantern", "n": 3},
+		"spent": false,
+	}
+	main.pending_mark = {
+		"uid": 77,
+		"kind": "tithe_lantern",
+		"need": 3,
+		"picked_uids": [10],
+	}
+	failed = _check(failed, "exclude.picked", not main._can_mark(0, "tithe_lantern")) or failed
+	failed = _check(failed, "still.b", main._can_mark(1, "tithe_lantern")) or failed
+	## Fewer than 3: remaining empty after 2 picks → resolve path condition.
+	main.wheel = [
+		_mon("a", 3, 1, 10),
+		_mon("b", 4, 1, 11),
+		{"kind": "empty", "slot": "2"},
+	]
+	main.pending_mark = {
+		"uid": 77,
+		"kind": "tithe_lantern",
+		"need": 3,
+		"picked_uids": [10],
+	}
+	var left: Array = main._mark_targets("tithe_lantern")
+	failed = _check(failed, "few.left1", left.size() == 1) or failed
+	main.pending_mark["picked_uids"] = [10, 11]
+	left = main._mark_targets("tithe_lantern")
+	failed = _check(failed, "few.done", left.is_empty()) or failed
+	## Item view playable when targets exist.
+	main.pending_mark = {}
+	main.wheel = [_mon("a", 3, 1, 10), _mon("b", 4, 1, 11)]
+	main.facing_index = 0
+	var view: Dictionary = main._item_view(it)
+	failed = _check(failed, "view.can_use", bool(view.get("can_use", false))) or failed
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	failed = _check(failed, "apply.spent", src.find('it["spent"] = true') >= 0 and src.find("func _apply_tithe_lantern") >= 0) or failed
+	failed = _check(failed, "apply.toss", src.find("func _apply_tithe_lantern") >= 0) or failed
+	## Scythe selection code reused: same pending_mark / _can_mark / _mark_targets pipeline.
+	failed = _check(
+		failed,
+		"scythe.pipeline",
+		main.has_method("_can_mark") and main.has_method("_mark_targets")
+		and main.has_method("_apply_mark_inner")
+	) or failed
+	main.queue_free()
+	return failed
+
+
+func _art() -> bool:
+	var failed := false
+	failed = _check(
+		failed,
+		"png.exists",
+		ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png")
+	) or failed
+	failed = _check(
+		failed,
+		"ref.exists",
+		FileAccess.file_exists("res://design/handoff/CURSOR-AGENT/refs/tithe_lantern_ref.jpg")
+	) or failed
+	return failed
+
+
+func _check(failed: bool, label: String, ok: bool) -> bool:
+	if ok:
+		print("OK ", label)
+		return failed
+	print("FAIL ", label)
+	return true
