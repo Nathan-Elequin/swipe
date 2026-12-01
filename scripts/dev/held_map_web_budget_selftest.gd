@@ -13,9 +13,17 @@ const HELD := preload("res://scripts/cabin/held_map.gd")
 
 
 func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
 	var failed := false
 	failed = _source_locks() or failed
 	failed = await _runtime_budget() or failed
+	## Extra idle frames so Tween / AnimatedSprite teardown finishes before quit
+	## (Godot 4.7 headless can abort on consolidating after HELD_MAP_WEB_BUDGET_OK).
+	await process_frame
+	await process_frame
 	if failed:
 		print(FAIL_MARK)
 		quit(1)
@@ -35,6 +43,8 @@ func _source_locks() -> bool:
 	failed = _check(failed, "no.get_image.badge", held_src.find("get_image()") < 0) or failed
 	failed = _check(failed, "visibility.pause", held_src.find("NOTIFICATION_VISIBILITY_CHANGED") >= 0) or failed
 	failed = _check(failed, "tip_smoke.wired", smoke.find("held_map_web_budget_selftest.gd") >= 0) or failed
+	## Tip smoke must accept OK even when Godot aborts on shutdown (exit 134).
+	failed = _check(failed, "tip_smoke.ok_token", smoke.find("HELD_MAP_WEB_BUDGET_OK") >= 0) or failed
 	## Budget matches designed LANES (1+2+2+2+3).
 	failed = _check(failed, "budget.value", HELD.living_walker_budget() == 10) or failed
 	return failed
@@ -93,7 +103,17 @@ func _runtime_budget() -> bool:
 	## hide_map only sets visible=false; children remain until next present.
 	failed = _check(failed, "hidden.paused", bool(held.call("living_monsters_paused"))) or failed
 
-	map.queue_free()
+	## Detach before quit — looping patrol tweens + shared SpriteFrames under
+	## SceneTree.quit abort some CI hosts after the OK mark (exit 134).
+	if held != null and held.has_method("_set_living_active"):
+		held.call("_set_living_active", false)
+	if held != null and held.has_method("_clear_monsters"):
+		held.call("_clear_monsters")
+	if is_instance_valid(map):
+		root.remove_child(map)
+		map.free()
+		map = null
+	await process_frame
 	await process_frame
 	HELD.clear_facing_cache_for_tests()
 	return failed
