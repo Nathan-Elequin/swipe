@@ -2,7 +2,7 @@
 id: REQ-20261201-slice8-tithe-lantern
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: a73d520d
 branch: cursor/tithe-lantern-item-a83c
 created: 2026-12-01T09:15:00Z
 created_by: cloud-agent
