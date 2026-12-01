@@ -43,14 +43,9 @@ const LANES := {
 	],
 }
 const ENDLESS_AT := Vector2(410, 856)
-const WAX := {
-	"b1": Color("5f8f3c"),
-	"b2": Color("7fa9c4"),
-	"b3": Color("7a463c"),
-	"b4": Color("d06828"),
-	"b5": Color("3c3488"),
-	"endless": Color("2a2048"),
-}
+## Map stamp wax — shared with HUD biome title (scripts/ui/biome_colors.gd).
+const _BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const WAX := _BIOME_COLORS.WAX
 ## Pool id → stamp filename slug (assets/ui/map/stamps/stamp_<slug>_<state>.png).
 const POOL_SLUG := {
 	"b1": "verdant_hollow",
