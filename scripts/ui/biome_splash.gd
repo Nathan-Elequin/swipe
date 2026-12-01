@@ -59,6 +59,8 @@ var _page_index: int = 0
 var _page_swap_busy: bool = false
 ## Package D: portal / shortcut splash may override art and feed Nib lines.
 var _art_override: String = ""
+var _art_modulate: Color = Color.WHITE
+var _portal_cutscene_skip: bool = false
 var _nib_line_keys: PackedStringArray = PackedStringArray()
 
 
@@ -72,6 +74,9 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_biome_id = str(biome_id)
 	_ctx = ctx.duplicate(true) if typeof(ctx) == TYPE_DICTIONARY else {}
 	_art_override = str(_ctx.get("art_override", ""))
+	var mod_v: Variant = _ctx.get("art_modulate", Color.WHITE)
+	_art_modulate = mod_v as Color if mod_v is Color else Color.WHITE
+	_portal_cutscene_skip = bool(_ctx.get("portal_cutscene_skip", false))
 	_nib_line_keys = PackedStringArray()
 	var raw_lines: Variant = _ctx.get("nib_lines", [])
 	if typeof(raw_lines) == TYPE_ARRAY or typeof(raw_lines) == TYPE_PACKED_STRING_ARRAY:
@@ -293,6 +298,8 @@ func _finish_play_in() -> void:
 
 
 ## Click / skip input: advance page, or dismiss on the last page (same cue stays).
+## Slice 7 portal cutscenes: first click dismisses the whole splash (BoardSequences
+## then jumps wake/map → reveal → house).
 func _request_skip() -> void:
 	if _dismissed_emitted:
 		return
@@ -317,6 +324,10 @@ func _request_skip() -> void:
 		if _root != null and is_instance_valid(_root):
 			_root.modulate.a = 1.0
 		_finish_play_in()
+	## Portal cutscene: one click skips the rest of splash pages → reveal path.
+	if _portal_cutscene_skip:
+		_dismiss_from_input()
+		return
 	if _pages.size() > 0 and _page_index < _pages.size() - 1:
 		_advance_page()
 		return
@@ -429,6 +440,8 @@ func _build() -> void:
 	_art.z_as_relative = false
 	_art.z_index = -20
 	_art.texture = _resolve_bg_tex()
+	## Slice 7: per-biome tint over Crystal (or white when Pixel owns the frame).
+	_art.modulate = _art_modulate
 	_root.add_child(_art)
 
 	var vignette := TextureRect.new()

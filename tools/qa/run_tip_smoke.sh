@@ -242,5 +242,15 @@ if [[ "$PORTAL_COPY" -ne 0 ]]; then
   exit "$PORTAL_COPY"
 fi
 
+# Slice 7: per-biome portal tint table + Crystal fallback + beat window.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_biome_tints_selftest.gd
+PORTAL_TINTS=$?
+set -e
+if [[ "$PORTAL_TINTS" -ne 0 ]]; then
+  echo "PORTAL_BIOME_TINTS_SMOKE failed (exit $PORTAL_TINTS)" >&2
+  exit "$PORTAL_TINTS"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
