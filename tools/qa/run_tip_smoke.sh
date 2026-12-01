@@ -322,6 +322,25 @@ if [[ "$BIOME_TITLE" -ne 0 ]]; then
   exit "$BIOME_TITLE"
 fi
 
+# SPI-13: web biome music uses Stream playback (Sample ignores loop_offset).
+# Expect token WEB_MUSIC_LOOP_OK from scripts/dev/web_music_loop_selftest.gd
+WEB_MUSIC_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/web_music_loop_selftest.gd >"$WEB_MUSIC_OUT" 2>&1
+WEB_MUSIC_LOOP=$?
+set -e
+cat "$WEB_MUSIC_OUT"
+if grep -q "WEB_MUSIC_LOOP_OK" "$WEB_MUSIC_OUT"; then
+  rm -f "$WEB_MUSIC_OUT"
+  if [[ "$WEB_MUSIC_LOOP" -ne 0 ]]; then
+    echo "Note: web_music_loop_selftest exited $WEB_MUSIC_LOOP after OK (continuing)"
+  fi
+else
+  echo "WEB_MUSIC_LOOP_SMOKE failed (exit $WEB_MUSIC_LOOP)" >&2
+  rm -f "$WEB_MUSIC_OUT"
+  exit 1
+fi
+
 # SPI-8: cabin 3-digit cheat codes → save flags + backup.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd
