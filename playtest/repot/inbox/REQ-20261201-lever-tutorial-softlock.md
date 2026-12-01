@@ -2,7 +2,7 @@
 id: REQ-20261201-lever-tutorial-softlock
 status: open
 priority: high
-tip_sha: 76c7a368
+tip_sha: 9f8751ce
 branch: cursor/lever-tutorial-softlock-4341
 created: 2026-12-01T22:20:00Z
 created_by: cloud-agent
