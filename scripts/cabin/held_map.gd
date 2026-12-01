@@ -85,6 +85,8 @@ var _plate_paints_names: bool = false
 var _reveal_pool: String = ""
 var _shortcut_reveal: String = ""
 var _reduce_motion: bool = false
+## Web (or selftest force): static fog/glow, no walker bob — cuts idle per-frame cost.
+var _web_idle: bool = false
 var _path_lines: Array = []
 
 
@@ -223,6 +225,65 @@ func living_monsters_paused() -> bool:
 	return true
 
 
+## Looping pin tweens (fog drift + stamp glow) still stepping while the map is open.
+func idle_loop_tween_count() -> int:
+	if _pins == null:
+		return 0
+	var n := 0
+	for c in _pins.get_children():
+		if not c.has_meta("loop_tw"):
+			continue
+		var tw: Variant = c.get_meta("loop_tw")
+		if tw is Tween and is_instance_valid(tw) and (tw as Tween).is_valid() and (tw as Tween).is_running():
+			n += 1
+	return n
+
+
+## Walkers with bob `_process` enabled (web idle budget keeps this at 0).
+func living_bob_process_count() -> int:
+	if _monsters == null:
+		return 0
+	var n := 0
+	for c in _monsters.get_children():
+		if not str(c.name).begins_with("MapMonster_"):
+			continue
+		if c.is_processing():
+			n += 1
+	return n
+
+
+## Walkers whose facing strip is still advancing (web idle pauses them).
+func living_body_playing_count() -> int:
+	if _monsters == null:
+		return 0
+	var n := 0
+	for c in _monsters.get_children():
+		if not str(c.name).begins_with("MapMonster_"):
+			continue
+		var body: Variant = c.get_node_or_null("Body")
+		if body is AnimatedSprite2D and (body as AnimatedSprite2D).is_playing():
+			n += 1
+	return n
+
+
+## Patrol tweens still running (web idle skips patrol entirely).
+func living_patrol_running_count() -> int:
+	if _monsters == null:
+		return 0
+	var n := 0
+	for c in _monsters.get_children():
+		if not str(c.name).begins_with("MapMonster_"):
+			continue
+		var patrol: Variant = c.get("_patrol")
+		if patrol is Tween and is_instance_valid(patrol) and (patrol as Tween).is_valid() and (patrol as Tween).is_running():
+			n += 1
+	return n
+
+
+func web_idle_budget_on() -> bool:
+	return _web_idle
+
+
 static func clear_facing_cache_for_tests() -> void:
 	MapMonster.clear_facing_cache_for_tests()
 
@@ -280,6 +341,9 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	## Slice 3: shortcut_reveal / badge / path chrome retired.
 	_shortcut_reveal = ""
 	_reduce_motion = bool(opts.get("reduce_motion", false))
+	## Itch web: cut idle cost while the plate sits open. Selftest can force via opts.
+	_web_idle = OS.has_feature("web") or bool(opts.get("web_idle_budget", false))
+	MapMonster.web_idle_budget = _web_idle
 	_going = false
 	_hide_tip()
 	_rebuild()
@@ -601,14 +665,17 @@ func _add_fog_unknown(spot: Vector2, biome_name: String, pool: String) -> void:
 	fog.set_meta("destination_visible", false)
 	fog.set_meta("launchable", false)
 	_pins.add_child(fog)
-	## Soft drift.
-	var tw := create_tween()
-	tw.set_loops()
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_IN_OUT)
-	var base_x: float = fog.position.x
-	tw.tween_property(fog, "position:x", base_x + 2.0, 3.0)
-	tw.tween_property(fog, "position:x", base_x - 2.0, 3.0)
+	## Soft drift — skip on web idle budget (4 locked biomes × looping tween
+	## steps every frame under the open plate).
+	if not _web_idle:
+		var tw := create_tween()
+		fog.set_meta("loop_tw", tw)
+		tw.set_loops()
+		tw.set_trans(Tween.TRANS_SINE)
+		tw.set_ease(Tween.EASE_IN_OUT)
+		var base_x: float = fog.position.x
+		tw.tween_property(fog, "position:x", base_x + 2.0, 3.0)
+		tw.tween_property(fog, "position:x", base_x - 2.0, 3.0)
 	## Keep a locked meta pin so destination_visible probes still work.
 	_add_locked(spot, biome_name, pool)
 	## Hide the dark blob under fog — fog is the read.
@@ -630,7 +697,8 @@ func _add_node_glow(spot: Vector2, pool: String) -> void:
 	glow.z_index = -1
 	glow.modulate = Color(1, 1, 1, 0.75)
 	_pins.add_child(glow)
-	if _reduce_motion:
+	## Static stamp glow on reduce-motion and web idle (no alpha/frame loop).
+	if _reduce_motion or _web_idle:
 		return
 	var frames: Array = []
 	for i in 4:
@@ -1028,6 +1096,8 @@ class MapMonster extends Control:
 	const TITLE_RED := Color("6E181E")
 	## Flip for the two hover reads Nathan asked to see. True = name + call + HP/Attack + ability.
 	static var include_stats: bool = true
+	## Web idle: no bob `_process`; slower facing strip (desktop unchanged).
+	static var web_idle_budget: bool = false
 	## Shared facing_idle SpriteFrames by monster id (one load per id per session).
 	static var _facing_frames: Dictionary = {}
 
@@ -1109,19 +1179,34 @@ class MapMonster extends Control:
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 			return
 		_body.sprite_frames = frames
-		_body.play("idle")
 		add_child(_body)
 		## Next-run mill monsters stay unlabeled (hover plaque retired). Skip tag
 		## tree + badge crop work on every open.
 		mouse_entered.connect(_on_hover.bind(true))
 		mouse_exited.connect(_on_hover.bind(false))
 		gui_input.connect(_on_gui_input)
-		_start_patrol(rng)
+		## Web idle: static pose (no facing strip, no patrol tween, no bob).
+		## Desktop keeps the living walkers as before.
+		if web_idle_budget:
+			_body.play("idle")
+			_body.pause()
+			set_process(false)
+		else:
+			_body.play("idle")
+			_start_patrol(rng)
 
 
 	func set_map_active(on: bool) -> void:
 		_map_active = on
-		set_process(on)
+		## Bob process is desktop-only; web idle keeps it off even while active.
+		set_process(on and not web_idle_budget)
+		if web_idle_budget:
+			## Keep static parchment figures while the plate is open on web.
+			if _body != null and is_instance_valid(_body):
+				_body.pause()
+			if _patrol != null and is_instance_valid(_patrol):
+				_patrol.pause()
+			return
 		if _body != null and is_instance_valid(_body):
 			if on:
 				if _body.sprite_frames != null and not _body.is_playing():
