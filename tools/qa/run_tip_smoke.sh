@@ -302,6 +302,16 @@ if [[ "$SPI7_HUD" -ne 0 ]]; then
   exit "$SPI7_HUD"
 fi
 
+# Force design aspect (keep) + letterbox; splash covers design; no expand.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/force_aspect_letterbox_selftest.gd
+FORCE_ASPECT=$?
+set -e
+if [[ "$FORCE_ASPECT" -ne 0 ]]; then
+  echo "FORCE_ASPECT_LETTERBOX_SMOKE failed (exit $FORCE_ASPECT)" >&2
+  exit "$FORCE_ASPECT"
+fi
+
 # SPI-8: cabin 3-digit cheat codes → save flags + backup.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd

@@ -1,6 +1,8 @@
 extends RefCounted
 class_name ViewFrame
-## Keeps combat and cabin inside the designed 1680×1040 frame on wide viewports.
+## Design frame helpers for combat / cabin layout (1680×1040).
+## Global stretch is aspect=keep (project.godot) — letterbox/pillarbox outside
+## this frame. frame_rect() remains for callers that still pass a view size.
 
 const DESIGN := Vector2(1680, 1040)
 const MARGIN := 8.0
