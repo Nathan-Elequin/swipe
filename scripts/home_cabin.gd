@@ -35,7 +35,7 @@ const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 ## Left of fireplace: study → workshop → loft. Right: trophy hall.
 const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
-const CHEAT_CODES := preload("res://scripts/dev/cheat_codes.gd")
+const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")

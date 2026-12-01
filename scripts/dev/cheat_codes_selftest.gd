@@ -5,7 +5,7 @@ extends SceneTree
 const OK_MARK := "CHEAT_CODES_OK"
 const FAIL_MARK := "CHEAT_CODES_FAIL"
 const SHELL := preload("res://scripts/campaign_shell.gd")
-const CHEAT := preload("res://scripts/dev/cheat_codes.gd")
+const CHEAT := preload("res://scripts/cabin/cheat_codes.gd")
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 
@@ -48,7 +48,10 @@ func _source_locks() -> bool:
 	var room := FileAccess.get_file_as_string("res://scripts/cabin/cabin_room.gd")
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
-	failed = _check(failed, "table.exists", FileAccess.file_exists("res://scripts/dev/cheat_codes.gd")) or failed
+	failed = _check(failed, "table.exists", FileAccess.file_exists("res://scripts/cabin/cheat_codes.gd")) or failed
+	failed = _check(failed, "table.not.in.dev", not FileAccess.file_exists("res://scripts/dev/cheat_codes.gd")) or failed
+	failed = _check(failed, "main.preload.cabin", main.find('preload("res://scripts/cabin/cheat_codes.gd")') >= 0) or failed
+	failed = _check(failed, "cabin.preload.cabin", cabin.find('preload("res://scripts/cabin/cheat_codes.gd")') >= 0) or failed
 	failed = _check(failed, "modal.exists", FileAccess.file_exists("res://scripts/cabin/cheat_code_modal.gd")) or failed
 	failed = _check(failed, "docs.exists", FileAccess.file_exists("res://docs/dev/cheat-codes.md")) or failed
 	failed = _check(failed, "cabin.opens.modal", cabin.find("_open_cheat_code_modal") >= 0) or failed
