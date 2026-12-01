@@ -931,6 +931,23 @@ static func tithe_loadout_lit(state: Dictionary) -> bool:
 	return loadout.has("tithe_lantern")
 
 
+## SPI-14: grant Grandpa's Lantern into the opening six only for a Verdant
+## Hollow origin start (biome index 0). Mid-map / Crystal+ / Endless starts
+## get the normal six with no lantern — pegboard lit does not override.
+static func should_grant_tithe_lantern_on_start(state: Dictionary) -> bool:
+	normalize(state)
+	if not bool(state.get("tithe_lantern_owned", false)):
+		return false
+	var run: Variant = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return false
+	if not bool((run as Dictionary).get("active", false)):
+		return false
+	if bool((run as Dictionary).get("endless", false)):
+		return false
+	return int((run as Dictionary).get("biome_index", -1)) == 0
+
+
 ## Lit = bring on next delve; dim = leave home. Ownership is unchanged.
 static func set_tithe_loadout_lit(state: Dictionary, lit: bool) -> void:
 	normalize(state)

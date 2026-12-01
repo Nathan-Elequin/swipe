@@ -3949,7 +3949,7 @@
 			"tier": 0.0
 		},
 		{
-			"ability": "Three lights go out when you swing it. The paper tag is a receipt.",
+			"ability": "Defeat any three units",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3958,7 +3958,7 @@
 			"count": 1.0,
 			"defined": "Click during a fight, then click up to 3 monsters on the wheel the same way as Scythe. Each chosen monster is Defeated immediately. If fewer than 3 valid monsters exist, Defeat as many as exist. Used up (normal discard). Grant-only — never appears in draft, mill, shop, or loot pools (Slice 9 grants it).",
 			"exceptions": "Not in random pools. Grant-only (flags.grant_only). Slice 9 hands it out.",
-			"explainer": "",
+			"explainer": "Defeat any three units on the board",
 			"flags": {
 				"art": false,
 				"dev": true,
@@ -3976,11 +3976,12 @@
 				"ops",
 				"flags",
 				"pool",
-				"status"
+				"status",
+				"explainer"
 			],
-			"log_hint": "Defeat up to 3",
+			"log_hint": "Defeat any three units",
 			"mode_pool": "all",
-			"name": "Grandfather's Tithe Lantern",
+			"name": "Grandpa's Lantern",
 			"notes": "Slice 8. Placeholder art until Pixel replaces from design/handoff/CURSOR-AGENT/refs/tithe_lantern_ref.jpg.",
 			"ops": {
 				"kind": "tithe_lantern",

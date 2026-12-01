@@ -2962,14 +2962,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.lit",
-			"text": "Tithe Lantern — bring on the next delve",
+			"text": "Grandpa's Lantern — bring on the next delve",
 			"where": "Slice 9 pegboard hover when lit"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.dim",
-			"text": "Tithe Lantern — leave it home",
+			"text": "Grandpa's Lantern — leave it home",
 			"where": "Slice 9 pegboard hover when dim"
 		},
 		{

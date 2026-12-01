@@ -252,7 +252,7 @@ if [[ "$PORTAL_TINTS" -ne 0 ]]; then
   exit "$PORTAL_TINTS"
 fi
 
-# Slice 8: Grandfather's Tithe Lantern (grant-only + Scythe-style multi-defeat).
+# Slice 8: Grandpa's Lantern / tithe_lantern (grant-only + Scythe-style multi-defeat).
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_lantern_selftest.gd
 TITHE=$?
@@ -260,6 +260,16 @@ set -e
 if [[ "$TITHE" -ne 0 ]]; then
   echo "TITHE_LANTERN_SMOKE failed (exit $TITHE)" >&2
   exit "$TITHE"
+fi
+
+# SPI-14 PR1: lantern copy + Verdant-only opening grant.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_lantern_grant_selftest.gd
+TITHE_GRANT=$?
+set -e
+if [[ "$TITHE_GRANT" -ne 0 ]]; then
+  echo "TITHE_LANTERN_GRANT_SMOKE failed (exit $TITHE_GRANT)" >&2
+  exit "$TITHE_GRANT"
 fi
 
 # Slice 9: Abyss-open Tithe ceremony + pegboard loadout ownership.
