@@ -94,27 +94,28 @@ Tokens used by the sequence: `{hero}`, `{biome}`, `{prev}`, `{next}`, `{cabinet}
 
 ---
 
-## Slice 9 — Abyss-open Tithe Lantern ceremony (`nib.cabin.tithe.*`)
+## Slice 9 / SPI-14 PR2 — Abyss-open Grandpa's Lantern ceremony (`nib.cabin.tithe.*`)
 
 Played once the first time Cinder Forge’s cabinet hits five unique finds (Abyss becomes startable per #571). Existing saves already at Cinder 5 get the same letter on next cabin entry — never a silent grant.
 
-Grandfather writing. Warm, dry, rueful. He left something by the door for the bottom. He does **not** explain the deal. Hint: carry it the whole way down; do not waste it early.
+Camera pans back to the cabin starting area. An arrow points at the fireplace mantel lantern. Nib’s wording (Nathan, light polish only):
 
 | Key | Line |
 |---|---|
-| `nib.cabin.tithe.1` | I left something by the door for you. |
-| `nib.cabin.tithe.2` | For the bottom. Not a gift — a light for the last stretch. |
-| `nib.cabin.tithe.3` | Carry it the whole way down. Do not spend it on a fight you can win another way. |
-| `nib.cabin.tithe.4` | Take it from the pegs when you go, or leave it home. Your call. |
+| `nib.cabin.tithe.1` | Hey, I found something for you. |
+| `nib.cabin.tithe.2` | Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you. |
+| `nib.cabin.tithe.3` | I've already lit the lantern here for you. |
+| `nib.cabin.tithe.4` | It waits on the mantel. Start from Verdant Hollow — keep it lit the whole way down. |
 
-After line 4: `tithe_lantern_owned = true`, lantern appears on the cabin pegboard (lit by default). Hover:
+On unlock: `tithe_lantern_owned = true`, lantern appears on the **mantel** (lit; placeholder art until Pixel). Pegboard hooks stay empty for this lantern. Hover:
 
 | Key | Line |
 |---|---|
-| `cabin.tithe.peg.lit` | Tithe Lantern — bring on the next delve |
-| `cabin.tithe.peg.dim` | Tithe Lantern — leave it home |
+| `cabin.tithe.mantel` | Grandpa's Lantern — already lit for your Verdant start |
+| `cabin.tithe.peg.lit` | Grandpa's Lantern — bring on the next delve |
+| `cabin.tithe.peg.dim` | Grandpa's Lantern — leave it home |
 
-Ownership is permanent. Using the lantern in a run discards it for that run only; it returns to the pegboard for the next delve.
+Ownership is permanent. Using the lantern in a run discards it for that run only; it returns to the mantel. Grant rules (SPI-14 PR1): Verdant Hollow full-start only, one of six opening slots.
 
 ---
 

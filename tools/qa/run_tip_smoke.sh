@@ -282,6 +282,16 @@ if [[ "$TITHE_CER" -ne 0 ]]; then
   exit "$TITHE_CER"
 fi
 
+# SPI-14 PR2: mantel lantern always present + unlock Nib beat + Verdant grant intact.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_lantern_mantel_selftest.gd
+TITHE_MANTEL=$?
+set -e
+if [[ "$TITHE_MANTEL" -ne 0 ]]; then
+  echo "TITHE_LANTERN_MANTEL_SMOKE failed (exit $TITHE_MANTEL)" >&2
+  exit "$TITHE_MANTEL"
+fi
+
 # Slice 10: Tithe throw ending vs normal Abyss victory + hint.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_throw_ending_selftest.gd

@@ -71,29 +71,25 @@ func _rebuild_slots() -> void:
 
 func refresh() -> void:
 	var state: Dictionary = _state()
-	var owned: bool = SHELL.tithe_lantern_owned(state)
-	var lit: bool = SHELL.tithe_loadout_lit(state)
-	var lantern_tex: Texture2D = null
-	if cabin != null and "tex_by_item" in cabin:
-		lantern_tex = cabin.tex_by_item.get("tithe_lantern", null)
-	if lantern_tex == null and ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
-		lantern_tex = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	## SPI-14 PR2: Grandpa's Lantern lives on the fireplace mantel (TitheMantel),
+	## not as a tiny peg icon that starts toggled on. Peg hooks stay empty;
+	## loadout lit helpers remain for save compat / ceremony defaults.
+	var _owned: bool = SHELL.tithe_lantern_owned(state)
+	var _lit: bool = SHELL.tithe_loadout_lit(state)
 	for i in _slots.size():
 		var root: Control = _slots[i]
 		var icon: TextureRect = root.get_node_or_null("Item")
-		## Slot 0 holds the Tithe Lantern once owned; other pegs stay empty for now.
-		var is_lantern_slot: bool = i == 0 and owned
 		if icon:
-			if is_lantern_slot:
-				icon.texture = lantern_tex
-				icon.visible = true
-				icon.modulate = Color.WHITE if lit else Color(0.35, 0.35, 0.4, 0.7)
-			else:
-				icon.texture = null
-				icon.visible = false
-		root.mouse_filter = Control.MOUSE_FILTER_STOP if is_lantern_slot else Control.MOUSE_FILTER_IGNORE
-		root.set_meta("item_id", "tithe_lantern" if is_lantern_slot else "")
-		root.set_meta("lit", lit if is_lantern_slot else false)
+			icon.texture = null
+			icon.visible = false
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.set_meta("item_id", "")
+		root.set_meta("lit", false)
+		## Keep toggle helper reachable for selftests / future extras (slot 0 API).
+		if i == 0:
+			root.set_meta("mantel_owns_lantern", true)
+			root.set_meta("owned_for_tests", _owned)
+			root.set_meta("lit_for_tests", _lit)
 
 
 func _on_slot_input(event: InputEvent, index: int) -> void:
