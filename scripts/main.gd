@@ -3848,6 +3848,8 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
+	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
+	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
 	# held_map may clear pencil_fresh on present — persist that.
 	_campaign.write()
@@ -3856,6 +3858,7 @@ func _open_campaign_map() -> void:
 func _close_campaign_map() -> void:
 	if campaign_map:
 		campaign_map.hide_map()
+	_set_cabin_map_backdrop_frozen(false)
 	if phase == "title" and home_cabin != null and home_cabin.visible:
 		return
 	if _campaign_on:
@@ -3863,6 +3866,13 @@ func _close_campaign_map() -> void:
 	_reset_run()
 	phase = "title"
 	_open_home_cabin(false)
+
+
+## Pause cabin ambience while the held map is open. Desktop no-op (cabin method gates on web).
+func _set_cabin_map_backdrop_frozen(on: bool) -> void:
+	if home_cabin == null or not home_cabin.has_method("set_map_backdrop_frozen"):
+		return
+	home_cabin.set_map_backdrop_frozen(on)
 
 
 func _can_peek_campaign_map() -> bool:
@@ -3907,12 +3917,14 @@ func _peek_campaign_map() -> void:
 		return
 	_campaign_seed_next_run_if_needed(false)
 	get_tree().paused = true
+	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, {"read_only": true})
 
 
 func _on_map_peek_closed() -> void:
 	if campaign_map:
 		campaign_map.hide_map()
+	_set_cabin_map_backdrop_frozen(false)
 	get_tree().paused = false
 
 
@@ -3963,6 +3975,7 @@ func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
 	if campaign_map:
 		campaign_map.hide_map()
 		campaign_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	_set_cabin_map_backdrop_frozen(false)
 	await _begin_campaign_delve(index, shortcut, endless, splash, used_map_wipe)
 	_splash_busy = false
 

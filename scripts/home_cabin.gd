@@ -74,6 +74,10 @@ var nib_in_hall: bool = false
 var invert_scroll: bool = false
 ## Package E wires the settings toggle. Package C/D read this defensively.
 var reduce_motion: bool = false
+## Web: freeze fireplace / lantern / hotspot pulses while Grandpa's Map is open.
+var _map_backdrop_frozen: bool = false
+var _frozen_sprites: Array = []
+var _frozen_pulses: Array = []
 ## Flow overhaul (2026-11-14): first-return / first-light / dead-portal oneshots.
 var first_return_homecoming_done: bool = false
 var first_light_seen: bool = false
@@ -1051,6 +1055,71 @@ func hide_for_run() -> void:
 	_kill_cabin_motion()
 	_kill_arrive_motion()
 	_abort_cabin_interaction()
+	## Map may have frozen us; thaw so a later open is not stuck.
+	if _map_backdrop_frozen:
+		set_map_backdrop_frozen(false)
+
+
+## Pause cabin ambience (fire, lantern, smoke, firefly, hotspot pulse, glow ticks)
+## while the held map covers the screen. Desktop callers no-op unless force.
+## Web path: main calls this with force=false and relies on OS.has_feature("web").
+func set_map_backdrop_frozen(on: bool, force: bool = false) -> void:
+	if not force and not OS.has_feature("web"):
+		return
+	if on == _map_backdrop_frozen:
+		return
+	_map_backdrop_frozen = on
+	set_process(not on)
+	for room_v in _rooms.values():
+		if room_v is Node:
+			(room_v as Node).set_process(not on)
+	if on:
+		_frozen_sprites.clear()
+		_frozen_pulses.clear()
+		_freeze_backdrop_descendants(self)
+	else:
+		for spr_v in _frozen_sprites:
+			if spr_v is AnimatedSprite2D and is_instance_valid(spr_v):
+				var spr: AnimatedSprite2D = spr_v
+				if spr.sprite_frames != null and spr.animation != "":
+					spr.play(spr.animation)
+		_frozen_sprites.clear()
+		for tw_v in _frozen_pulses:
+			if tw_v is Tween and is_instance_valid(tw_v) and (tw_v as Tween).is_valid():
+				(tw_v as Tween).play()
+		_frozen_pulses.clear()
+		## Interior loops that were paused mid-play.
+		if visible and _fire != null and is_instance_valid(_fire) and _fire.sprite_frames and not _fire.is_playing():
+			_fire.play("burn")
+		if visible and _lantern != null and is_instance_valid(_lantern) and _lantern.sprite_frames and not _lantern.is_playing():
+			_lantern.play("swing")
+		if visible and _smoke != null and is_instance_valid(_smoke) and _smoke.sprite_frames and not _smoke.is_playing():
+			_smoke.play("puff")
+
+
+func map_backdrop_frozen() -> bool:
+	return _map_backdrop_frozen
+
+
+func _freeze_backdrop_descendants(n: Node) -> void:
+	if n is AnimatedSprite2D:
+		var spr: AnimatedSprite2D = n
+		if spr.is_playing():
+			_frozen_sprites.append(spr)
+			spr.pause()
+	## Radio / hotspot idle pulses keep stepping under the map scrim otherwise.
+	if n.get("_pulse") != null:
+		var pulse: Variant = n.get("_pulse")
+		if pulse is Tween and is_instance_valid(pulse) and (pulse as Tween).is_valid():
+			(pulse as Tween).pause()
+			_frozen_pulses.append(pulse)
+	if n.get("_prompt_tw") != null:
+		var ptw: Variant = n.get("_prompt_tw")
+		if ptw is Tween and is_instance_valid(ptw) and (ptw as Tween).is_valid():
+			(ptw as Tween).pause()
+			_frozen_pulses.append(ptw)
+	for c in n.get_children():
+		_freeze_backdrop_descendants(c)
 
 
 func play_homecoming(kind: String, new_ids: Array, held_ids: Array) -> void:
