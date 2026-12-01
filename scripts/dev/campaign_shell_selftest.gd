@@ -56,7 +56,7 @@ func _init() -> void:
 	failed = _check(failed, "verdant hollow full", Shell.cabinet_count(state, "b1") == 5) or failed
 	failed = _check(failed, "crystal still locked until lever", Shell.biome_unlocked(rules, state, 1) == false) or failed
 	failed = _check(failed, "d1 still startable", Shell.can_start(rules, state, 0)) or failed
-	failed = _check(failed, "no shortcut to crystal yet", Shell.can_start(rules, state, 1) == false) or failed
+	failed = _check(failed, "no crystal start until portal", Shell.can_start(rules, state, 1) == false) or failed
 	failed = _check(failed, "ashen crypt stays shut", Shell.can_start(rules, state, 2) == false) or failed
 	failed = _check(failed, "shortcut_open.b1 always", Shell.shortcut_open(rules, state, 0)) or failed
 	var six: Dictionary = Shell.fresh_state()
@@ -92,18 +92,18 @@ func _init() -> void:
 	Shell.open_portal(rules, ladder, "b2")
 	failed = _check(failed, "portals: d2+d3 destinations", Shell.biome_unlocked(rules, ladder, 1) and Shell.biome_unlocked(rules, ladder, 2)) or failed
 	failed = _check(failed, "portals: auto start d2+d3", Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
-	Shell.grant_shortcut(rules, ladder, "b2")
-	failed = _check(failed, "grant: d2 fresh start", Shell.can_start(rules, ladder, 1)) or failed
+	## Slice 3: grant_shortcut no longer opens start floors.
+	var grant_snap: Array = (ladder["shortcuts"] as Array).duplicate()
+	var g2: Dictionary = Shell.grant_shortcut(rules, ladder, "b2")
+	failed = _check(failed, "grant.retired", bool(g2.get("retired", false))) or failed
+	failed = _check(failed, "grant.no_write", grant_snap == (ladder["shortcuts"] as Array)) or failed
+	failed = _check(failed, "grant: d2 still via portal", Shell.can_start(rules, ladder, 1)) or failed
 	failed = _check(failed, "grant: d1 start preserved", Shell.can_start(rules, ladder, 0)) or failed
 	failed = _check(failed, "grant: d3 already startable via portal", Shell.can_start(rules, ladder, 2) == true) or failed
 	failed = _check(failed, "grant: shortcut_open matches", Shell.shortcut_open(rules, ladder, 1) == Shell.can_start(rules, ladder, 1)) or failed
-	Shell.grant_shortcut(rules, ladder, "b3")
-	failed = _check(failed, "grant: d3 fresh start", Shell.can_start(rules, ladder, 2)) or failed
-	failed = _check(failed, "grant: prior d2 start preserved", Shell.can_start(rules, ladder, 1)) or failed
 	Shell.open_portal(rules, ladder, "b3")
-	Shell.grant_shortcut(rules, ladder, "b4")
-	failed = _check(failed, "grant: d4 fresh start", Shell.can_start(rules, ladder, 3)) or failed
-	failed = _check(failed, "grant: prior starts preserved", Shell.can_start(rules, ladder, 0) and Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
+	failed = _check(failed, "portal: d4 fresh start", Shell.can_start(rules, ladder, 3)) or failed
+	failed = _check(failed, "portal: prior starts preserved", Shell.can_start(rules, ladder, 0) and Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
 	failed = _check(failed, "no d5 without cinder cabinet", Shell.can_start(rules, ladder, 4) == false) or failed
 	_fill_pool(Shell, rules, ladder, "b4", 5)
 	failed = _check(failed, "d5 startable after cinder quota", Shell.can_start(rules, ladder, 4) == true) or failed
@@ -140,7 +140,7 @@ func _init() -> void:
 	Shell.grant_delve_reroll(rules, state)
 	failed = _check(failed, "next delve adds with piece", int(state["run"]["rerolls"]) == 4) or failed
 	Shell.begin_run(state, 1, true, false)
-	failed = _check(failed, "shortcut starts empty", int(state["run"]["rerolls"]) == 0 and bool(state["run"]["shortcut"])) or failed
+	failed = _check(failed, "mid_start clears rerolls", int(state["run"]["rerolls"]) == 0 and bool(state["run"]["shortcut"])) or failed
 	Shell.end_run(state)
 	failed = _check(failed, "home clears rerolls", int(state["run"]["rerolls"]) == 0 and not bool(state["run"]["active"])) or failed
 	failed = _check(failed, "rules key rerolls_per_map_piece", int(rules.get("rerolls_per_map_piece", -1)) == 1) or failed

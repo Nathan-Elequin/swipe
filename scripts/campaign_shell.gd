@@ -243,18 +243,16 @@ static func rows_for_biome(rules: Dictionary, state: Dictionary, rows: Array, bi
 
 
 ## Alias kept for callers; same as is_biome_startable / can_start.
-## Shortcut grant/read still exists (Slice 3 removes it); eligibility no longer
-## requires shortcuts for lever biomes.
+## Slice 3: shortcut grants/reads are retired; this no longer consults shortcuts[].
 static func shortcut_open(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	return is_biome_startable(rules, state, index)
 
 
-## Fresh-start floor eligibility (Slice 2 design).
+## Fresh-start floor eligibility.
 ## - Verdant (index 0): always.
-## - Crystal / Ashen / Cinder: lever opened that biome's portal (map_pieces),
-##   or a legacy shortcut latch until Slice 3/4.
-## - Shadow Abyss (last tip biome): no lever gate — startable when the previous
-##   cabinet (Cinder Forge / b4) has quota unique banked.
+## - Crystal / Ashen / Cinder: lever opened that biome's portal (map_pieces).
+## - Shadow Abyss (last tip biome): startable when the previous cabinet
+##   (Cinder Forge / b4) has quota unique banked — no lever / no shortcuts[].
 ## Push / in-run chain order stays separate from fresh-start.
 static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	if index < 0:
@@ -270,28 +268,13 @@ static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int)
 	## Last tip biome (Shadow Abyss): cabinet quota on the previous pool.
 	if index == biomes.size() - 1:
 		var prev_id := str((biomes[index - 1] as Dictionary).get("id", ""))
-		if prev_id != "" and cabinet_count(state, prev_id) >= quota_of(rules):
-			return true
-		## Legacy shortcut latch until Slice 3 removes shortcut grants.
-		return _has_shortcut_id(state, id)
-	## Intermediate biomes: lever portal (or legacy shortcut).
-	if biome_unlocked(rules, state, index):
-		return true
-	return _has_shortcut_id(state, id)
+		return prev_id != "" and cabinet_count(state, prev_id) >= quota_of(rules)
+	## Intermediate biomes: lever portal only.
+	return biome_unlocked(rules, state, index)
 
 
 static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	return is_biome_startable(rules, state, index)
-
-
-static func _has_shortcut_id(state: Dictionary, biome_id: String) -> bool:
-	var id := str(biome_id)
-	if id == "":
-		return false
-	var shorts: Variant = state.get("shortcuts", [])
-	if typeof(shorts) != TYPE_ARRAY and typeof(shorts) != TYPE_PACKED_STRING_ARRAY:
-		return false
-	return (shorts as Array).has(id)
 
 
 static func can_push(rules: Dictionary, state: Dictionary) -> bool:
@@ -579,20 +562,13 @@ static func open_portal(rules: Dictionary, state: Dictionary, face_pool_id: Stri
 	return nxt
 
 
-## 100% of a board (b1–b4) grants a latched start floor on the next biome.
+## Slice 3: shortcut grants retired. Kept as a no-op so old callers/tests compile.
+## Save fields `shortcuts` / `shortcut_fresh` / `shortcut_badge_seen` stay on disk
+## (Slice 4 migrates); this never writes them.
 static func grant_shortcut(rules: Dictionary, state: Dictionary, biome_id: String) -> Dictionary:
 	normalize(state)
 	var id := str(biome_id)
-	if id == "" or id == "endless" or id == "b1":
-		return {"id": id, "first": false}
-	var shorts: Array = state["shortcuts"]
-	var fresh: Array = state["shortcut_fresh"]
-	var first := not shorts.has(id)
-	if first:
-		shorts.append(id)
-	if not fresh.has(id):
-		fresh.append(id)
-	return {"id": id, "first": first, "name": biome_name(rules, id)}
+	return {"id": id, "first": false, "name": biome_name(rules, id), "retired": true}
 
 
 ## Mark a board's 100% ceremony as seen (idempotent).
@@ -606,19 +582,10 @@ static func mark_board_complete_seen(state: Dictionary, pool_id: String) -> void
 		seen.append(pid)
 
 
-## Clear the bouncing "Start here" badge after launching from that node.
+## Slice 3: badge/chrome retired. No-op; tolerant if old fresh lists are present.
 static func note_shortcut_launched(state: Dictionary, biome_id: String) -> void:
 	normalize(state)
-	var id := str(biome_id)
-	if id == "":
-		return
-	var fresh: Array = state["shortcut_fresh"]
-	var idx := fresh.find(id)
-	if idx >= 0:
-		fresh.remove_at(idx)
-	var seen: Array = state["shortcut_badge_seen"]
-	if not seen.has(id):
-		seen.append(id)
+	## Intentionally does not clear or write shortcut_* fields (Slice 4 owns migration).
 
 
 ## Ending drawer after Shadow Abyss hits 100% (Nathan 2026-11-13).
@@ -744,8 +711,9 @@ static func debug_bank_matching(rules: Dictionary, state: Dictionary, entries: A
 	return got
 
 
-## DEV: bank matching live entries (all of them, not quota), ink portals, grant shortcuts.
-## Ceremonies already seen: no shortcut splash, no pencil flash, no ending drawer.
+## DEV: bank matching live entries (all of them, not quota), ink portals.
+## Ceremonies already seen: no pencil flash, no ending drawer.
+## Slice 3: does not grant start via shortcuts[] (lever / map_pieces only).
 static func debug_unlock_all_pools(rules: Dictionary, state: Dictionary, entries: Array) -> void:
 	normalize(state)
 	debug_bank_all_live(state, entries)
@@ -770,7 +738,6 @@ static func debug_bank_all_live(state: Dictionary, entries: Array) -> void:
 static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	var pieces: Array = []
-	var shorts: Array = []
 	var complete: Array = []
 	for raw2 in biomes_of(rules):
 		var pid := str((raw2 as Dictionary).get("id", ""))
@@ -779,11 +746,11 @@ static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> v
 		complete.append(pid)
 		if pid != "b1":
 			pieces.append(pid)
-			shorts.append(pid)
 	state["map_pieces"] = pieces
-	state["shortcuts"] = shorts
+	## Keep shortcut_* keys present and empty — eligibility ignores them (Slice 3).
+	state["shortcuts"] = []
 	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = shorts.duplicate()
+	state["shortcut_badge_seen"] = []
 	state["board_complete_seen"] = complete
 	state["pencil_fresh"] = []
 	state["won"] = true
@@ -799,9 +766,9 @@ static func debug_unlock_deeper_path(rules: Dictionary, state: Dictionary, entri
 	var need: int = quota_of(rules) - cabinet_count(state, "b1")
 	debug_bank_matching(rules, state, entries, maxi(0, need), "b1")
 	state["map_pieces"] = ["b2"]
-	state["shortcuts"] = ["b2"]
+	state["shortcuts"] = []
 	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = ["b2"]
+	state["shortcut_badge_seen"] = []
 	state["board_complete_seen"] = ["b1"]
 	state["pencil_fresh"] = []
 	state["won"] = false
@@ -1110,22 +1077,9 @@ static func _migrate_board_v1(rules: Dictionary, state: Dictionary) -> void:
 			continue
 		if not pieces.has(next_id):
 			pieces.append(next_id)
-	## R4: grandfather old one-behind can_start into latched shortcuts (no ceremony).
-	var shorts: Array = state["shortcuts"]
-	var badge: Array = state["shortcut_badge_seen"]
-	for i2 in biomes.size():
-		if i2 <= 0:
-			continue
-		## Old rule: can_start(i) == biome_unlocked(i+1) via cabinet_count of biomes[i].
-		## Index i startable when biomes[i] (same index pool) had ≥ quota.
-		var pool_i := str((biomes[i2] as Dictionary).get("id", ""))
-		if pool_i == "":
-			continue
-		if _cabinet_count_stored(state, pool_i) >= q:
-			if not shorts.has(pool_i):
-				shorts.append(pool_i)
-			if not badge.has(pool_i):
-				badge.append(pool_i)
+	## R4 (one-behind → shortcuts[]) retired in Slice 3 — do not grant shortcuts.
+	## Existing disk `shortcuts` / `shortcut_fresh` / `shortcut_badge_seen` stay
+	## loaded above; Slice 4 migrates / clears them. Startability is lever / Abyss cabinet.
 	state["migrated_board_v1"] = true
 
 

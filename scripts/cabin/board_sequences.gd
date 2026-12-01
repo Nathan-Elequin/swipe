@@ -1,6 +1,7 @@
 class_name BoardSequences
 extends Node
-## Portal (lever) and shortcut (100%) timelines. Package D.
+## Portal (lever) and 100% board timelines. Package D.
+## Slice 3: 100% ceremony no longer grants start floors / shortcut splash.
 ## Host under home_cabin. Uses TrophyBoard API from Package B.
 
 
@@ -108,7 +109,7 @@ func portal(face_index: int) -> void:
 		wake_keys = ["nib.portal.rumble_wake"]
 	await _nib(wake_keys, vars)
 	await _fade(0.3, true)
-	## Map beat: fog clears / endless stamp unlocks (Known, not startable until shortcut).
+	## Map beat: fog clears / endless stamp unlocks (lever already made next startable).
 	await _present_map(
 		{"reveal": next_id, "read_only": true},
 		_portal_keys(slug, ["map"], ["nib.portal.map"]),
@@ -125,7 +126,7 @@ func portal(face_index: int) -> void:
 		)
 	await _fade(0.3, false)
 	_restore_hall_control(face_index)
-	## If this face is also complete, hand off to shortcut.
+	## If this face is also complete, hand off to 100% board ceremony.
 	if not is_endless and MODEL.is_complete(state, face) and not _board_complete_seen(pool_id):
 		_finish_portal(face_index, false)
 		await shortcut(face_index)
@@ -133,7 +134,8 @@ func portal(face_index: int) -> void:
 	_finish_portal(face_index, true)
 
 
-## Face first reaches 100% (b1–b4 → shortcut; b5 → ending drawer).
+## Face first reaches 100% (gild / chime; b5 → ending drawer).
+## Slice 3: no start-floor grant, no shortcut splash / nib.shortcut.* copy.
 func shortcut(face_index: int) -> void:
 	if _busy:
 		return
@@ -157,13 +159,9 @@ func shortcut(face_index: int) -> void:
 		cabin.nib_react()
 	await _wait(0.8 if not reduce_motion else 0.3)
 	var vars := _token_vars(face, "", str(face.get("name", "")))
-	var face_slug := str(face.get("slug", MODEL.SLUGS.get(pool_id, pool_id)))
-	await _nib(
-		_shortcut_keys(face_slug, ["1"], ["nib.shortcut.1"]) if face_index < 4 else ["nib.board.complete_final"],
-		vars
-	)
-	## Shadow Abyss 100%: ending drawer, no shortcut.
+	## Shadow Abyss 100%: ending drawer.
 	if face_index >= 4 or pool_id == SHELL.last_tip_biome_id(rules):
+		await _nib(["nib.board.complete_final"], vars)
 		SHELL.mark_board_complete_seen(state, pool_id)
 		var end: Dictionary = SHELL.complete_abyss_board(rules, state, _items())
 		_write()
@@ -179,29 +177,9 @@ func shortcut(face_index: int) -> void:
 		_busy = false
 		shortcut_finished.emit(face_index)
 		return
-	var next_id := MODEL.next_biome_id(rules, face)
-	var next_name := SHELL.biome_name(rules, next_id)
-	vars = _token_vars(face, next_name, str(face.get("name", "")))
-	var slug := _portal_slug(next_id)
-	var art := "res://assets/ui/trophy_board/splash/shortcut_%s.png" % slug
-	await _fade(0.3, true)
-	await _play_splash(
-		next_id,
-		art,
-		_shortcut_keys(slug, ["2"], ["nib.shortcut.2"]),
-		vars,
-		&"sting.shortcut"
-	)
-	## Commit shortcut + fresh badge.
-	SHELL.grant_shortcut(rules, state, next_id)
+	## Intermediate boards: celebrate only — startability is lever/portal (Slice 2).
 	SHELL.mark_board_complete_seen(state, pool_id)
 	_write()
-	await _present_map(
-		{"shortcut_reveal": next_id, "read_only": true},
-		_shortcut_keys(slug, ["3"], ["nib.shortcut.3"]),
-		vars
-	)
-	await _fade(0.3, false)
 	_restore_hall_control(face_index)
 	_busy = false
 	shortcut_finished.emit(face_index)

@@ -69,12 +69,13 @@ func _run() -> void:
 	failed = _check(failed, "abyss.without.portal", not SHELL.biome_unlocked(rules, abyss5, 4)) or failed
 	failed = _check(failed, "abyss.does.not.start.cinder", not SHELL.is_biome_startable(rules, abyss5, 3)) or failed
 
-	## Legacy shortcut still counts for intermediate biomes until Slice 3.
+	## Slice 3: leftover shortcuts[] on disk do not unlock start floors.
 	var legacy: Dictionary = SHELL.fresh_state()
 	legacy["migrated_board_v1"] = true
 	legacy["shortcuts"] = ["b2"]
 	SHELL.normalize_with_rules(rules, legacy)
-	failed = _check(failed, "legacy.shortcut.crystal", SHELL.is_biome_startable(rules, legacy, 1)) or failed
+	failed = _check(failed, "legacy.shortcut.ignored", not SHELL.is_biome_startable(rules, legacy, 1)) or failed
+	failed = _check(failed, "legacy.shortcut.field.kept", (legacy["shortcuts"] as Array).has("b2")) or failed
 
 	## Source lock: picker + launch gate use the helper.
 	var held := FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd")
