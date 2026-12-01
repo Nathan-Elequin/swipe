@@ -2,7 +2,7 @@
 id: REQ-20261201-slice5-portal-end-reveal
 status: open
 priority: high
-tip_sha: d2c7b457
+tip_sha: 845cd768
 branch: cursor/portal-end-reveal-a83c
 created: 2026-12-01T08:40:00Z
 created_by: cloud-agent
