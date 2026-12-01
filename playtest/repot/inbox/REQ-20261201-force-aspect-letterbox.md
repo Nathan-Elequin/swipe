@@ -2,8 +2,8 @@
 id: REQ-20261201-force-aspect-letterbox
 status: open
 priority: high
-pr: 0
-tip_sha: pending
+pr: 586
+tip_sha: ade4ee2a
 branch: cursor/force-aspect-letterbox-a83c
 created: 2026-12-01T20:40:00Z
 created_by: cloud-agent
