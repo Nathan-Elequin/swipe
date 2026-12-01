@@ -1040,6 +1040,8 @@ var _settings_z_restore: int = 120
 var _dev_progress_dumping: bool = false
 var _offramp_send_pending: bool = false
 var _victory_send_pending: bool = false
+## Slice 10: guard double-deferred BIG / Tithe ending opens in one settle.
+var _commitment_victory_busy: bool = false
 var _playtest_preset: String = ""
 var _playtest_boot: bool = false
 
@@ -4340,6 +4342,10 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 		var played_pool := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, before)
 		if played_pool == "":
 			played_pool = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		## Slice 10: queue Tithe throw ending / missing hint while run flags are live.
+		var run_live: Dictionary = before.get("run", {}) if typeof(before.get("run", {})) == TYPE_DICTIONARY else {}
+		if bool(run_live.get("final_clear_eligible", false)) or bool(run_live.get("abyss_cleared", false)):
+			CAMPAIGN_SHELL.queue_tithe_ending_from_clear(_campaign.state, _hotbar_has_tithe_lantern())
 		CAMPAIGN_SHELL.recognize_final_dungeon_clear(_campaign.rules, _campaign.state, played_pool)
 	CAMPAIGN_SHELL.end_run(_campaign.state)
 	## Next run's Deadlies are seeded as soon as the haul banks home.
@@ -10110,10 +10116,11 @@ func _maybe_show_commitment_milestone_ui(id: String) -> void:
 
 
 ## Slice 4 — BIG milestone victory screen. Carrot open to all tiers.
+## Slice 10: Abyss clear may play Tithe throw ending first, or attach a missing hint.
 func _maybe_open_commitment_victory(_id: String) -> void:
 	if playtest_victory == null or playtest_commitment == null:
 		return
-	if not playtest_commitment.should_offramp(PlaytestCommitment.M_BIG):
+	if _commitment_victory_busy:
 		return
 	if playtest_hub != null and playtest_hub.visible:
 		return
@@ -10122,6 +10129,23 @@ func _maybe_open_commitment_victory(_id: String) -> void:
 	if playtest_commitment_picker != null and playtest_commitment_picker.visible:
 		return
 	if playtest_offramp != null and playtest_offramp.visible:
+		return
+	_commitment_victory_busy = true
+	## Consume Abyss-clear Tithe pending even if BIG offramp was already shown.
+	var tithe_pending := ""
+	if _campaign != null:
+		tithe_pending = CAMPAIGN_SHELL.take_tithe_ending_pending(_campaign.state)
+		_campaign.write()
+	if tithe_pending == "true":
+		await _play_tithe_throw_ending()
+	var want_offramp: bool = playtest_commitment.should_offramp(PlaytestCommitment.M_BIG)
+	## True ending always grants the same ABYSS code; re-open code if offramp already spent.
+	if not want_offramp and tithe_pending != "true" and tithe_pending != "hint":
+		_commitment_victory_busy = false
+		return
+	if not want_offramp and tithe_pending == "hint":
+		## Hint only attaches to the full victory form — drop if they already saw BIG.
+		_commitment_victory_busy = false
 		return
 	## Silent auto-upgrade so the goal chip / pause match the carrot they just earned.
 	if playtest_commitment.ensure_big_tier():
@@ -10133,23 +10157,66 @@ func _maybe_open_commitment_victory(_id: String) -> void:
 		})
 	var code: String = playtest_commitment.ensure_victory_code()
 	## Mark immediately so dismiss / reload never re-asks this milestone.
-	playtest_commitment.mark_offramp_shown(PlaytestCommitment.M_BIG)
+	if want_offramp:
+		playtest_commitment.mark_offramp_shown(PlaytestCommitment.M_BIG)
 	_telem("victory_shown", {
 		"milestone": PlaytestCommitment.M_BIG,
 		"tier": playtest_commitment.tier,
 		"run_count": playtest_commitment.run_count,
 		"anon_id": playtest_commitment.anon_id,
 		"victory_code": code,
+		"tithe_ending": tithe_pending,
 	})
 	var ctx := _offramp_context()
 	ctx["victory_code"] = code
+	if tithe_pending == "hint":
+		ctx["tithe_hint"] = true
+	elif tithe_pending == "true":
+		ctx["tithe_true_ending"] = true
 	## Victory / thanks is not the framed hub — never keep title_theme under it.
 	_music_leave_title_menu()
-	playtest_victory.open_victory(code, ctx)
+	if want_offramp:
+		playtest_victory.open_victory(code, ctx)
+	else:
+		## Offramp already shown earlier — still surface the code after the throw.
+		playtest_victory.open_code_card(code, ctx)
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"sting.victory")
 	_sync_commitment_goal_icon()
 	_sync_playtest_chrome()
+	_commitment_victory_busy = false
+
+
+func _hotbar_has_tithe_lantern() -> bool:
+	for raw in hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		if str((raw as Dictionary).get("card_id", "")) == "tithe_lantern":
+			return true
+	return false
+
+
+## Slice 10: Grandfather throw ending (reuse ending frames, dark tint). Skippable.
+func _play_tithe_throw_ending() -> void:
+	if home_cabin != null and home_cabin.has_method("play_tithe_throw_ending"):
+		await home_cabin.play_tithe_throw_ending()
+		return
+	## Fallback: dialog-only if cabin cutscene host is missing.
+	if home_cabin != null and "_dialog" in home_cabin and home_cabin._dialog != null:
+		var keys: Array = [
+			"nib.ending.tithe.1",
+			"nib.ending.tithe.2",
+			"nib.ending.tithe.3",
+			"nib.ending.tithe.4",
+		]
+		var fb := {
+			"nib.ending.tithe.1": "I threw the lantern like a fetch toy.",
+			"nib.ending.tithe.2": "The thing in the dark chased it — gleeful, like a landlord collecting rent.",
+			"nib.ending.tithe.3": "My luck and loot? That was the deal. It always wanted the light back.",
+			"nib.ending.tithe.4": "You carried it the whole way. I am sorry. And grateful.",
+		}
+		home_cabin._dialog.say(keys, [], {}, fb)
+		await home_cabin._dialog.finished
 
 
 func _open_commitment_victory_code_card() -> void:
@@ -10378,6 +10445,10 @@ func _on_cabin_arrive_settled(kind: String) -> void:
 	if playtest_commitment == null:
 		return
 	playtest_commitment.note_homecoming_settled(str(kind))
+	## Slice 10: Abyss-clear Tithe pending may exist without a newly fired BIG milestone
+	## (e.g. reached_big already). Resolve throw/hint/code from the pending flag.
+	if _campaign != null and CAMPAIGN_SHELL.tithe_ending_pending_of(_campaign.state) != "":
+		call_deferred("_maybe_open_commitment_victory", PlaytestCommitment.M_BIG)
 
 
 func _commitment_note_cabin_visit() -> void:

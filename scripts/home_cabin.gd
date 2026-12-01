@@ -1451,6 +1451,46 @@ func play_ending() -> void:
 	_apply_gate()
 
 
+## Slice 10: Tithe Lantern true ending — reuse ending frames with a dark tint.
+## Click / Space skips. Does not set ending_seen (collection ending stays separate).
+func play_tithe_throw_ending() -> void:
+	visible = true
+	_menu_on = true
+	_ext_root.visible = false
+	_int_root.visible = true
+	_beat = "tithe_throw"
+	_story_seq += 1
+	var seq: int = _story_seq
+	_snap_to("main")
+	_start_interior_loops()
+	_release_cabin_tree_pause()
+	if _cutscene:
+		_cutscene.play("tithe_throw")
+		_sync_playtest_fab()
+		await _cutscene.finished
+		_sync_playtest_fab()
+	elif _dialog:
+		var keys: Array = [
+			"nib.ending.tithe.1",
+			"nib.ending.tithe.2",
+			"nib.ending.tithe.3",
+			"nib.ending.tithe.4",
+		]
+		var fb := {
+			"nib.ending.tithe.1": "I threw the lantern like a fetch toy.",
+			"nib.ending.tithe.2": "The thing in the dark chased it — gleeful, like a landlord collecting rent.",
+			"nib.ending.tithe.3": "My luck and loot? That was the deal. It always wanted the light back.",
+			"nib.ending.tithe.4": "You carried it the whole way. I am sorry. And grateful.",
+		}
+		_dialog.say(keys, [], {}, fb)
+		await _dialog.finished
+	if seq != _story_seq:
+		return
+	_beat = "idle"
+	_play_station()
+	_apply_gate()
+
+
 func _sync_progress_doors() -> void:
 	var hauls: int = int(counters.get("hauls", 0))
 	if not key_ring_seen and hauls < 1:

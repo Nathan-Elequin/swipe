@@ -115,3 +115,26 @@ After line 4: `tithe_lantern_owned = true`, lantern appears on the cabin pegboar
 | `cabin.tithe.peg.dim` | Tithe Lantern — leave it home |
 
 Ownership is permanent. Using the lantern in a run discards it for that run only; it returns to the pegboard for the next delve.
+
+---
+
+## Slice 10 — Tithe throw ending (`nib.ending.tithe.*`)
+
+True ending when the player clears the Abyss on a **Verdant Hollow → full chain** run and still **holds** the Tithe Lantern (not used or discarded). Reuses ending cutscene frames with a dark tint (Pixel replaces art later). Click/Space skips.
+
+Grandfather writing. Warm, dry, rueful. Reveals the deal only here — luck and loot came from the thing in the Abyss; the lantern is what it is owed.
+
+| Key | Line |
+|---|---|
+| `nib.ending.tithe.1` | I threw the lantern like a fetch toy into the dark. |
+| `nib.ending.tithe.2` | It chased the light — gleeful, like a collection plate finally coming due. |
+| `nib.ending.tithe.3` | All my luck and loot? That was the deal. The Abyss always wanted its light back. |
+| `nib.ending.tithe.4` | You carried it the whole way down. I am sorry. And grateful. |
+
+After the throw beat: same `ABYSS-XXXX-XXXX` victory code as the normal Abyss victory (verifier unchanged).
+
+**Normal Abyss clear without the true ending** (lantern used/discarded, or run started mid-chain) keeps the existing victory screen and code, plus:
+
+| Key | Line |
+|---|---|
+| `playtest.victory.tithe_hint` | Something is missing. Next time, start at Verdant Hollow and keep Grandfather's lantern all the way down. |

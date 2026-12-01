@@ -66,6 +66,8 @@ static func fresh_state() -> Dictionary:
 		"tithe_lantern_owned": false,
 		"tithe_ceremony_seen": false,
 		"tithe_ceremony_pending": false,
+		## Slice 10: one-shot pending after Abyss clear leave — "true" | "hint" | "".
+		"tithe_ending_pending": "",
 		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
@@ -106,6 +108,10 @@ static func normalize(state: Dictionary) -> void:
 	state["tithe_lantern_owned"] = bool(state.get("tithe_lantern_owned", false))
 	state["tithe_ceremony_seen"] = bool(state.get("tithe_ceremony_seen", false))
 	state["tithe_ceremony_pending"] = bool(state.get("tithe_ceremony_pending", false))
+	var pending_end := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	if pending_end != "true" and pending_end != "hint":
+		pending_end = ""
+	state["tithe_ending_pending"] = pending_end
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -134,6 +140,9 @@ static func normalize(state: Dictionary) -> void:
 	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)))
 	run["delve_granted"] = bool(run.get("delve_granted", false))
 	run["final_clear_eligible"] = bool(run.get("final_clear_eligible", false))
+	## Slice 10: Verdant-start chain + Abyss clear tracking for Tithe throw ending.
+	run["started_verdant"] = bool(run.get("started_verdant", false))
+	run["abyss_cleared"] = bool(run.get("abyss_cleared", false))
 	state["run"] = run
 	if bool(run.get("endless", false)) and bool(run.get("active", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
@@ -446,6 +455,9 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 		"delve_granted": false,
 		## Set only by note_tip_dungeon_cleared after a real clear commit on last tip.
 		"final_clear_eligible": false,
+		## Slice 10: true ending needs Verdant start + full chain (one continuous run).
+		"started_verdant": (not endless) and idx == 0,
+		"abyss_cleared": false,
 	}
 	## Deadlies unique inside this run only, not across the save.
 	state["seen_deadly"] = []
@@ -683,7 +695,42 @@ static func note_tip_dungeon_cleared(rules: Dictionary, state: Dictionary) -> vo
 	if pool == endless_id:
 		return
 	run["final_clear_eligible"] = true
+	run["abyss_cleared"] = true
 	state["run"] = run
+
+
+## Slice 10: after Abyss clear Leave, queue throw ending or missing-lantern hint.
+## Call before end_run while run flags are still live. lantern_held = Tithe still in hand.
+static func queue_tithe_ending_from_clear(state: Dictionary, lantern_held: bool) -> String:
+	normalize(state)
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return ""
+	if not bool(run.get("final_clear_eligible", false)) and not bool(run.get("abyss_cleared", false)):
+		return ""
+	var kind := "hint"
+	if bool(run.get("started_verdant", false)) and lantern_held:
+		kind = "true"
+	state["tithe_ending_pending"] = kind
+	return kind
+
+
+## Consume one-shot pending ("true" | "hint" | ""). Empty after read.
+static func take_tithe_ending_pending(state: Dictionary) -> String:
+	normalize(state)
+	var kind := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	state["tithe_ending_pending"] = ""
+	if kind != "true" and kind != "hint":
+		return ""
+	return kind
+
+
+static func tithe_ending_pending_of(state: Dictionary) -> String:
+	normalize(state)
+	var kind := str(state.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	if kind != "true" and kind != "hint":
+		return ""
+	return kind
 
 
 ## Leave after a real tip-dungeon clear → durable final-clear recognition.
@@ -1147,6 +1194,8 @@ func _copy_state(disk: Dictionary) -> void:
 	state["tithe_lantern_owned"] = bool(disk.get("tithe_lantern_owned", false))
 	state["tithe_ceremony_seen"] = bool(disk.get("tithe_ceremony_seen", false))
 	state["tithe_ceremony_pending"] = bool(disk.get("tithe_ceremony_pending", false))
+	var disk_end := str(disk.get("tithe_ending_pending", "")).strip_edges().to_lower()
+	state["tithe_ending_pending"] = disk_end if (disk_end == "true" or disk_end == "hint") else ""
 	## Older saves omit next_run — default {} (never hard-index a missing key).
 	if disk.has("next_run") and typeof(disk["next_run"]) == TYPE_DICTIONARY:
 		state["next_run"] = (disk["next_run"] as Dictionary).duplicate(true)
@@ -1247,6 +1296,8 @@ static func _idle_run() -> Dictionary:
 		"rerolls": 0,
 		"delve_granted": false,
 		"final_clear_eligible": false,
+		"started_verdant": false,
+		"abyss_cleared": false,
 	}
 
 

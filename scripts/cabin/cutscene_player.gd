@@ -333,6 +333,13 @@ func _make_panels(p_kind: String, opts: Dictionary = {}) -> Array:
 			{"tex": "cutscenes/ending_p2.png", "lines": [{"key": "ending.p2", "nib": false}], "hold": 6.0, "fx": "", "motion": "", "stamp": true},
 			{"tex": "cutscenes/ending_p3.png", "lines": [{"key": "ending.p3", "nib": false}, {"key": "ending.p4", "nib": false}, {"key": "ending.nib", "nib": true}], "hold": 7.0, "fx": "deed", "motion": "", "sting": "sting.ending"},
 		]
+	## Slice 10: Tithe throw ending — same frames, dark tint, Grandfather letter keys.
+	if p_kind == "tithe_throw":
+		return [
+			{"tex": "cutscenes/ending_p1.png", "lines": [{"key": "nib.ending.tithe.1", "nib": false}], "hold": 5.5, "fx": "glint", "motion": "pan_x", "sting": "cabin.ending_start", "tint": "abyss"},
+			{"tex": "cutscenes/ending_p2.png", "lines": [{"key": "nib.ending.tithe.2", "nib": false}], "hold": 5.5, "fx": "", "motion": "", "tint": "abyss"},
+			{"tex": "cutscenes/ending_p3.png", "lines": [{"key": "nib.ending.tithe.3", "nib": false}, {"key": "nib.ending.tithe.4", "nib": false}], "hold": 7.0, "fx": "", "motion": "", "sting": "sting.ending", "tint": "abyss"},
+		]
 	if p_kind == "keyring":
 		return [
 			{"tex": "cutscenes/keyring_p1.png", "lines": [{"key": "keyring.1", "nib": true}, {"key": "keyring.2", "nib": true}], "hold": 8.0, "fx": "", "motion": ""},
@@ -360,11 +367,18 @@ func _start_audio() -> void:
 	_audio_started = true
 	if kind == "intro":
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.intro_start")
-	elif kind == "ending":
+	elif kind == "ending" or kind == "tithe_throw":
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.ending_start")
 	elif kind == "keyring":
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.key_jingle")
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.panel")
+
+
+func _panel_tint(spec: Dictionary) -> Color:
+	## Slice 10 abyss throw: reuse ending art with a cold dark wash (Pixel replaces later).
+	if str(spec.get("tint", "")) == "abyss":
+		return Color(0.42, 0.38, 0.55, 1.0)
+	return Color.WHITE
 
 
 func _show_panel(i: int, instant: bool) -> void:
@@ -382,11 +396,13 @@ func _show_panel(i: int, instant: bool) -> void:
 	_clear_glints()
 	_deed.visible = str(spec.get("fx", "")) == "deed"
 	var tex: Texture2D = KIT.load_tex(str(spec.get("tex", "")))
+	var tint: Color = _panel_tint(spec)
 	if instant:
 		_panel_a.texture = tex
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
-		_panel_b.modulate.a = 0.0
+		_panel_a.modulate = tint
+		_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
 		_set_panel_anim(spec)
 		_apply_fx(spec)
 		_start_motion(spec)
@@ -399,7 +415,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	_panel_b.texture = tex
 	_panel_b.position = KIT.pt(50, 40)
 	_panel_b.scale = Vector2.ONE
-	_panel_b.modulate.a = 0.0
+	_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
 	_busy_fade = true
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -408,7 +424,8 @@ func _show_panel(i: int, instant: bool) -> void:
 		_panel_a.texture = tex
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
-		_panel_b.modulate.a = 0.0
+		_panel_a.modulate = tint
+		_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
 		_busy_fade = false
 		_set_panel_anim(spec)
 		_apply_fx(spec)
