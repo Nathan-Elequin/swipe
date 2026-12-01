@@ -92,11 +92,10 @@ func _init() -> void:
 	Shell.open_portal(rules, ladder, "b2")
 	failed = _check(failed, "portals: d2+d3 destinations", Shell.biome_unlocked(rules, ladder, 1) and Shell.biome_unlocked(rules, ladder, 2)) or failed
 	failed = _check(failed, "portals: auto start d2+d3", Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
-	## Slice 3: grant_shortcut no longer opens start floors.
-	var grant_snap: Array = (ladder["shortcuts"] as Array).duplicate()
+	## Slice 3/4: grant_shortcut no longer opens start floors or recreates fields.
 	var g2: Dictionary = Shell.grant_shortcut(rules, ladder, "b2")
 	failed = _check(failed, "grant.retired", bool(g2.get("retired", false))) or failed
-	failed = _check(failed, "grant.no_write", grant_snap == (ladder["shortcuts"] as Array)) or failed
+	failed = _check(failed, "grant.no_write", not ladder.has("shortcuts")) or failed
 	failed = _check(failed, "grant: d2 still via portal", Shell.can_start(rules, ladder, 1)) or failed
 	failed = _check(failed, "grant: d1 start preserved", Shell.can_start(rules, ladder, 0)) or failed
 	failed = _check(failed, "grant: d3 already startable via portal", Shell.can_start(rules, ladder, 2) == true) or failed

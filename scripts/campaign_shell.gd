@@ -14,11 +14,19 @@ func load_all() -> void:
 	rules = read_json(DATA_PATH)
 	var disk: Dictionary = read_json(SAVE_PATH)
 	state = fresh_state()
-	if not disk.is_empty():
+	var from_disk := not disk.is_empty()
+	if from_disk:
 		_copy_state(disk)
+	var had_v2 := bool(state.get("migrated_board_v2", false))
 	normalize_with_rules(rules, state)
+	var need_write := false
 	if bool(state.get("run", {}).get("active", false)):
 		end_run(state)
+		need_write = true
+	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.
+	if from_disk and not had_v2 and bool(state.get("migrated_board_v2", false)):
+		need_write = true
+	if need_write:
 		write()
 
 
@@ -53,12 +61,10 @@ static func fresh_state() -> Dictionary:
 		"final_dungeon_cleared": false,
 		"pencil_fresh": [],
 		"mudroom_loadout": [],
-		## Trophy-board Package D: latched start floors + one-time migration.
-		"shortcuts": [],
-		"shortcut_fresh": [],
-		"shortcut_badge_seen": [],
+		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
+		"migrated_board_v2": false,
 		"next_run": {},
 		"run": _idle_run(),
 	}
@@ -82,11 +88,16 @@ static func normalize(state: Dictionary) -> void:
 	state["final_dungeon_cleared"] = bool(state.get("final_dungeon_cleared", false))
 	state["map_pieces"] = _clean_id_list(state.get("map_pieces", []))
 	state["pencil_fresh"] = _clean_id_list(state.get("pencil_fresh", []))
-	state["shortcuts"] = _clean_id_list(state.get("shortcuts", []))
-	state["shortcut_fresh"] = _clean_id_list(state.get("shortcut_fresh", []))
-	state["shortcut_badge_seen"] = _clean_id_list(state.get("shortcut_badge_seen", []))
+	## Retired shortcut fields: clean only if still present (Slice 4 strips them).
+	if state.has("shortcuts"):
+		state["shortcuts"] = _clean_id_list(state.get("shortcuts", []))
+	if state.has("shortcut_fresh"):
+		state["shortcut_fresh"] = _clean_id_list(state.get("shortcut_fresh", []))
+	if state.has("shortcut_badge_seen"):
+		state["shortcut_badge_seen"] = _clean_id_list(state.get("shortcut_badge_seen", []))
 	state["board_complete_seen"] = _clean_id_list(state.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(state.get("migrated_board_v1", false))
+	state["migrated_board_v2"] = bool(state.get("migrated_board_v2", false))
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -124,6 +135,8 @@ static func normalize(state: Dictionary) -> void:
 static func normalize_with_rules(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	_migrate_board_v1(rules, state)
+	_migrate_board_v2(rules, state)
+	_strip_retired_shortcut_fields(state)
 
 
 static func pool_for_bucket(rules: Dictionary, bucket: int) -> String:
@@ -562,11 +575,11 @@ static func open_portal(rules: Dictionary, state: Dictionary, face_pool_id: Stri
 	return nxt
 
 
-## Slice 3: shortcut grants retired. Kept as a no-op so old callers/tests compile.
-## Save fields `shortcuts` / `shortcut_fresh` / `shortcut_badge_seen` stay on disk
-## (Slice 4 migrates); this never writes them.
+## Slice 3+: shortcut grants retired. Kept as a no-op so old callers/tests compile.
+## Slice 4 strips shortcut_* from saves; this never writes them.
 static func grant_shortcut(rules: Dictionary, state: Dictionary, biome_id: String) -> Dictionary:
 	normalize(state)
+	_strip_retired_shortcut_fields(state)
 	var id := str(biome_id)
 	return {"id": id, "first": false, "name": biome_name(rules, id), "retired": true}
 
@@ -582,10 +595,10 @@ static func mark_board_complete_seen(state: Dictionary, pool_id: String) -> void
 		seen.append(pid)
 
 
-## Slice 3: badge/chrome retired. No-op; tolerant if old fresh lists are present.
+## Slice 3+: badge/chrome retired. No-op; does not recreate shortcut_* fields.
 static func note_shortcut_launched(state: Dictionary, biome_id: String) -> void:
 	normalize(state)
-	## Intentionally does not clear or write shortcut_* fields (Slice 4 owns migration).
+	_strip_retired_shortcut_fields(state)
 
 
 ## Ending drawer after Shadow Abyss hits 100% (Nathan 2026-11-13).
@@ -747,10 +760,7 @@ static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> v
 		if pid != "b1":
 			pieces.append(pid)
 	state["map_pieces"] = pieces
-	## Keep shortcut_* keys present and empty — eligibility ignores them (Slice 3).
-	state["shortcuts"] = []
-	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = []
+	_strip_retired_shortcut_fields(state)
 	state["board_complete_seen"] = complete
 	state["pencil_fresh"] = []
 	state["won"] = true
@@ -758,6 +768,7 @@ static func debug_mark_map_fully_open(rules: Dictionary, state: Dictionary) -> v
 	state["drawer_seen"] = true
 	state["final_dungeon_cleared"] = true
 	state["migrated_board_v1"] = true
+	state["migrated_board_v2"] = true
 
 
 ## DEV: Crystal launchable after Verdant board 100% (Deeper playtest path).
@@ -766,9 +777,7 @@ static func debug_unlock_deeper_path(rules: Dictionary, state: Dictionary, entri
 	var need: int = quota_of(rules) - cabinet_count(state, "b1")
 	debug_bank_matching(rules, state, entries, maxi(0, need), "b1")
 	state["map_pieces"] = ["b2"]
-	state["shortcuts"] = []
-	state["shortcut_fresh"] = []
-	state["shortcut_badge_seen"] = []
+	_strip_retired_shortcut_fields(state)
 	state["board_complete_seen"] = ["b1"]
 	state["pencil_fresh"] = []
 	state["won"] = false
@@ -776,6 +785,7 @@ static func debug_unlock_deeper_path(rules: Dictionary, state: Dictionary, entri
 	state["drawer_seen"] = true
 	state["final_dungeon_cleared"] = false
 	state["migrated_board_v1"] = true
+	state["migrated_board_v2"] = true
 
 
 static func starter_tiers(rules: Dictionary, rng: RandomNumberGenerator) -> Array:
@@ -1033,11 +1043,16 @@ func _copy_state(disk: Dictionary) -> void:
 		state["seen_deadly"] = (disk["seen_deadly"] as Array).duplicate()
 	state["map_pieces"] = _clean_id_list(disk.get("map_pieces", []))
 	state["pencil_fresh"] = _clean_id_list(disk.get("pencil_fresh", []))
-	state["shortcuts"] = _clean_id_list(disk.get("shortcuts", []))
-	state["shortcut_fresh"] = _clean_id_list(disk.get("shortcut_fresh", []))
-	state["shortcut_badge_seen"] = _clean_id_list(disk.get("shortcut_badge_seen", []))
+	## Temporary: copy retired shortcut fields so Slice 4 can union them into map_pieces.
+	if disk.has("shortcuts"):
+		state["shortcuts"] = _clean_id_list(disk.get("shortcuts", []))
+	if disk.has("shortcut_fresh"):
+		state["shortcut_fresh"] = _clean_id_list(disk.get("shortcut_fresh", []))
+	if disk.has("shortcut_badge_seen"):
+		state["shortcut_badge_seen"] = _clean_id_list(disk.get("shortcut_badge_seen", []))
 	state["board_complete_seen"] = _clean_id_list(disk.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(disk.get("migrated_board_v1", false))
+	state["migrated_board_v2"] = bool(disk.get("migrated_board_v2", false))
 	if disk.has("mudroom_loadout") and typeof(disk["mudroom_loadout"]) == TYPE_ARRAY:
 		state["mudroom_loadout"] = (disk["mudroom_loadout"] as Array).duplicate()
 	## Older saves omit next_run — default {} (never hard-index a missing key).
@@ -1054,7 +1069,7 @@ func _copy_state(disk: Dictionary) -> void:
 		state["run"] = (disk["run"] as Dictionary).duplicate(true)
 
 
-## One-time silent migration (AUDIT R3–R4). Never revokes earned access.
+## One-time silent migration (AUDIT R3). Never revokes earned access.
 static func _migrate_board_v1(rules: Dictionary, state: Dictionary) -> void:
 	if bool(state.get("migrated_board_v1", false)):
 		return
@@ -1077,10 +1092,35 @@ static func _migrate_board_v1(rules: Dictionary, state: Dictionary) -> void:
 			continue
 		if not pieces.has(next_id):
 			pieces.append(next_id)
-	## R4 (one-behind → shortcuts[]) retired in Slice 3 — do not grant shortcuts.
-	## Existing disk `shortcuts` / `shortcut_fresh` / `shortcut_badge_seen` stay
-	## loaded above; Slice 4 migrates / clears them. Startability is lever / Abyss cabinet.
 	state["migrated_board_v1"] = true
+
+
+## Slice 4: union leftover shortcuts into map_pieces (Known → startable), then drop
+## shortcut fields (via _strip_retired_shortcut_fields). Idempotent when shortcut
+## keys are already gone. Never touches banked / trophies / settings / anon id.
+## No numeric save_version (none exists on this save).
+static func _migrate_board_v2(_rules: Dictionary, state: Dictionary) -> void:
+	var pieces: Array = state.get("map_pieces", [])
+	if typeof(pieces) != TYPE_ARRAY:
+		pieces = []
+		state["map_pieces"] = pieces
+	## Shortcut-only start floors stay startable under #571 (portal / map_pieces).
+	## Re-run safe: only appends missing ids from leftover shortcut keys.
+	var shorts: Array = _clean_id_list(state.get("shortcuts", []))
+	for raw in shorts:
+		var sid := str(raw)
+		if sid == "" or sid == "b1":
+			continue
+		if not pieces.has(sid):
+			pieces.append(sid)
+	state["migrated_board_v2"] = true
+
+
+## Always erase retired shortcut keys so the next write never rewrites them.
+static func _strip_retired_shortcut_fields(state: Dictionary) -> void:
+	state.erase("shortcuts")
+	state.erase("shortcut_fresh")
+	state.erase("shortcut_badge_seen")
 
 
 ## Stored-pool count only — used by migration so membership moves never revoke access.

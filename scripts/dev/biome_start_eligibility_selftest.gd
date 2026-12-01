@@ -69,13 +69,15 @@ func _run() -> void:
 	failed = _check(failed, "abyss.without.portal", not SHELL.biome_unlocked(rules, abyss5, 4)) or failed
 	failed = _check(failed, "abyss.does.not.start.cinder", not SHELL.is_biome_startable(rules, abyss5, 3)) or failed
 
-	## Slice 3: leftover shortcuts[] on disk do not unlock start floors.
+	## Slice 4: leftover shortcuts[] union into map_pieces, then fields drop.
 	var legacy: Dictionary = SHELL.fresh_state()
 	legacy["migrated_board_v1"] = true
+	legacy["migrated_board_v2"] = false
 	legacy["shortcuts"] = ["b2"]
 	SHELL.normalize_with_rules(rules, legacy)
-	failed = _check(failed, "legacy.shortcut.ignored", not SHELL.is_biome_startable(rules, legacy, 1)) or failed
-	failed = _check(failed, "legacy.shortcut.field.kept", (legacy["shortcuts"] as Array).has("b2")) or failed
+	failed = _check(failed, "legacy.shortcut.unions.start", SHELL.is_biome_startable(rules, legacy, 1)) or failed
+	failed = _check(failed, "legacy.shortcut.field.stripped", not legacy.has("shortcuts")) or failed
+	failed = _check(failed, "legacy.map_pieces.has.b2", (legacy["map_pieces"] as Array).has("b2")) or failed
 
 	## Source lock: picker + launch gate use the helper.
 	var held := FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd")
