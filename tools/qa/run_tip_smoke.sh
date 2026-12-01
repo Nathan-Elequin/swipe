@@ -282,5 +282,15 @@ if [[ "$TITHE_THROW" -ne 0 ]]; then
   exit "$TITHE_THROW"
 fi
 
+# Slice 11: full lever-unlock chain + shortcut migration + Abyss copy locks.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/lever_flow_chain_selftest.gd
+LEVER_CHAIN=$?
+set -e
+if [[ "$LEVER_CHAIN" -ne 0 ]]; then
+  echo "LEVER_FLOW_CHAIN_SMOKE failed (exit $LEVER_CHAIN)" >&2
+  exit "$LEVER_CHAIN"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

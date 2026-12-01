@@ -388,6 +388,31 @@ bucket_reveal.gd:228-309  play / Onward wait
 
 ---
 
+## Post-implementation status (Slice 11 — 2026-12-01)
+
+Slices 1–10 shipped the lever → immediate startable model, shortcut retirement + save migration, portal end-on-map → reveal → house picker, escalating Abyss teases, Abyss via Cinder 5 (no lever), Tithe ceremony, and Verdant-origin throw ending.
+
+### What Slice 11 changed
+- Rewrote live `nib.portal.shadow.reveal.cabinet` so it says Abyss may be begun once Cinder’s five are home, and only teases the Verdant-origin true ending (no “only the long road” door-lock reading). Twin line in `docs/copy/lever-biome-cutscenes-2026-12-01.md`.
+- Dropped unused `_shortcut_keys()` helper from `board_sequences.gd` (nothing called it; `BoardSequences.shortcut()` remains the board-complete gild ceremony under a historical name).
+- Added headless `scripts/dev/lever_flow_chain_selftest.gd` (full chain + legacy `shortcuts[]` migration + copy/source locks) and wired it into `tools/qa/run_tip_smoke.sh`.
+- Tightened `portal_cutscene_copy_selftest.gd` Abyss reminder asserts (`you may begin`, true-end tease, forbid `only the long road`).
+
+### Intentionally left alone
+- Orphan `nib.shortcut.*` and `map.route.shortcut*` player-copy keys (unused by live sequences; Jam may retire later).
+- `grant_shortcut` / `note_shortcut_launched` no-ops (still called by migration/retired selftests).
+- Historical design docs (`design/visual/trophy-board/*`, old Package D repot inbox) that still describe the retired shortcut splash.
+- Parameter/signal names still called `shortcut` meaning mid-chain start (`held_map.start_asked`), not the retired system.
+- Audit Q11 default (“Abyss enter only from Verdant”) is **superseded**: Abyss is startable from Cinder 5; Verdant-origin + lantern is the **true ending**, not the only Abyss entry.
+
+### Still unverified in play
+- Full F5 walk of lever cutscenes → reveal plate → house picker highlight on Cherry.
+- Tithe letter + throw ending feel with real art / timing.
+- Existing Cherry saves with leftover shortcut chrome (migration is headless-covered; visual chrome is Slice 3).
+- Itch / Slice 12 upload (out of scope here).
+
+---
+
 ## Not verified in play
 
 Cloud has no Godot. No claim that Rank 1 reproduces on Cherry. Local Cursor / Nathan F5 must confirm before any fix is “done.”
