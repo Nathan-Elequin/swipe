@@ -269,9 +269,44 @@ func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
 			_cabinet_progress.visible = false
 
 
-func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
-	if _playing:
+## True while this plate owns the screen (portal / tutorial unlock).
+func is_blocking() -> bool:
+	return _playing or visible
+
+
+## Hard dismiss used when a cabin lever must reclaim the hall under a stuck plate.
+func force_close() -> void:
+	_go = true
+	_playing = false
+	_next.disabled = true
+	set_process(false)
+	visible = false
+	card_unhovered.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	## Escape hatch: once Onward is armed, Space / Esc / ui_cancel also leave.
+	## Stops soft-locks when Onward clicks miss (web letterbox / overlay races).
+	if not visible or not _playing or _next == null or _next.disabled or _go:
 		return
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+		_go = true
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_SPACE or key.physical_keycode == KEY_SPACE \
+				or key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE:
+			_go = true
+			get_viewport().set_input_as_handled()
+
+
+func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
+	## Stuck prior play (re-entry while `_playing`) used to no-op and leave the
+	## plate visible — that is the cabin-lever soft-lock on the tutorial unlock UI.
+	if _playing or visible:
+		force_close()
+		await get_tree().process_frame
 	_playing = true
 	_go = false
 	last_portal_ctx = portal_ctx.duplicate(true)
