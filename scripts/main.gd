@@ -951,6 +951,9 @@ var _clear_commit_visual_only: bool = false
 ## Item use is still on the stack (including the slay it caused). Dungeon clear
 ## waits so Recycler can copy the card that was just discarded before the parade.
 var _item_resolve_depth: int = 0
+## SPI-4 PR3: full `_refresh` deferred while Take/item resolve / slash drain runs.
+## Hearts / BLK / buttons still update so numbers stay readable under reactions.
+var _refresh_deferred: bool = false
 var _dungeon_clear_pending: bool = false
 ## On the stack while _enter_dungeon_clear is in its sync prefix (discard + token drop).
 var _clear_enter_depth: int = 0
@@ -3848,6 +3851,8 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
+	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
+	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
 	# held_map may clear pencil_fresh on present — persist that.
 	_campaign.write()
@@ -3856,6 +3861,7 @@ func _open_campaign_map() -> void:
 func _close_campaign_map() -> void:
 	if campaign_map:
 		campaign_map.hide_map()
+	_set_cabin_map_backdrop_frozen(false)
 	if phase == "title" and home_cabin != null and home_cabin.visible:
 		return
 	if _campaign_on:
@@ -3863,6 +3869,13 @@ func _close_campaign_map() -> void:
 	_reset_run()
 	phase = "title"
 	_open_home_cabin(false)
+
+
+## Pause cabin ambience while the held map is open. Desktop no-op (cabin method gates on web).
+func _set_cabin_map_backdrop_frozen(on: bool) -> void:
+	if home_cabin == null or not home_cabin.has_method("set_map_backdrop_frozen"):
+		return
+	home_cabin.set_map_backdrop_frozen(on)
 
 
 func _can_peek_campaign_map() -> bool:
@@ -3907,12 +3920,14 @@ func _peek_campaign_map() -> void:
 		return
 	_campaign_seed_next_run_if_needed(false)
 	get_tree().paused = true
+	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, {"read_only": true})
 
 
 func _on_map_peek_closed() -> void:
 	if campaign_map:
 		campaign_map.hide_map()
+	_set_cabin_map_backdrop_frozen(false)
 	get_tree().paused = false
 
 
@@ -3963,6 +3978,7 @@ func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
 	if campaign_map:
 		campaign_map.hide_map()
 		campaign_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	_set_cabin_map_backdrop_frozen(false)
 	await _begin_campaign_delve(index, shortcut, endless, splash, used_map_wipe)
 	_splash_busy = false
 
@@ -5923,6 +5939,47 @@ func restore_ui_after_cabin_unlock() -> void:
 	_unlock_screen = false
 	if _ui_root:
 		_ui_root.visible = true
+
+
+## Lever / cabin return escape hatch: close every overlay that can soft-lock the player
+## (tutorial unlock plate, commitment "How far do you want to go?" picker, stale map).
+## Always safe to call; never starts a run or re-opens the tutorial.
+func escape_overlays_after_cabin_portal() -> void:
+	_unlock_screen = false
+	if _bucket_reveal != null:
+		if _bucket_reveal.has_method("force_close"):
+			_bucket_reveal.force_close()
+		elif _bucket_reveal.has_method("force_continue"):
+			_bucket_reveal.force_continue()
+			_bucket_reveal.visible = false
+			if "_playing" in _bucket_reveal:
+				_bucket_reveal._playing = false
+		else:
+			_bucket_reveal.visible = false
+	if playtest_commitment_picker != null and playtest_commitment_picker.visible:
+		playtest_commitment_picker.close_picker()
+		_commitment_picker_from_new_game = false
+		_commitment_picker_from_pause = false
+	if campaign_map != null and campaign_map.visible:
+		if campaign_map.has_method("hide_map"):
+			campaign_map.hide_map()
+		else:
+			campaign_map.visible = false
+	if tut != null and tut is CanvasItem:
+		(tut as CanvasItem).visible = false
+	if overlay != null:
+		overlay.visible = false
+	if overlay_tools_row != null:
+		overlay_tools_row.visible = false
+	if overlay_dev != null:
+		overlay_dev.visible = false
+	if _ui_root != null:
+		_ui_root.visible = true
+	if home_cabin != null:
+		home_cabin.visible = true
+		if home_cabin.has_method("_release_cabin_tree_pause"):
+			home_cabin._release_cabin_tree_pause()
+	get_tree().paused = false
 
 
 func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:
@@ -9954,6 +10011,11 @@ func _playtest_intro_done() -> void:
 
 func _maybe_open_commitment_picker() -> void:
 	## First-pick picker: only from New Game (or pause upgrade via _open_commitment_upgrade).
+	## Never open over a live cabin lever/portal sequence — that soft-locks the hall return.
+	if home_cabin != null and home_cabin.visible:
+		var seq = home_cabin.get("_board_sequences")
+		if seq != null and seq.has_method("is_busy") and bool(seq.is_busy()):
+			return
 	if playtest_intro:
 		playtest_intro.close_intro()
 	if not PLAYTEST_FLAG.on():
@@ -10040,6 +10102,15 @@ func _on_commitment_picker_cancelled() -> void:
 	var from_new: bool = _commitment_picker_from_new_game
 	_commitment_picker_from_pause = false
 	_commitment_picker_from_new_game = false
+	## Cabin-flow escape: if the goal picker was left over the cabin (lever return),
+	## Back must restore the trophy hall — never a dead screen.
+	if home_cabin != null and home_cabin.visible:
+		escape_overlays_after_cabin_portal()
+		if home_cabin.has_method("is_room_unlocked") and home_cabin.is_room_unlocked("hall"):
+			if str(home_cabin.get("_current_room")) != "hall" and home_cabin.has_method("_snap_to"):
+				home_cabin._snap_to("hall")
+		_sync_playtest_chrome()
+		return
 	if from_new:
 		_show_playtest_hub()
 		return
@@ -11820,6 +11891,7 @@ func _clear_fight_input_lock() -> void:
 	if wheel_view != null:
 		wheel_view.busy = false
 	_sync_buttons()
+	_flush_deferred_refresh()
 
 
 func _unlock_if_fighting() -> void:
@@ -11895,6 +11967,7 @@ func _on_done() -> void:
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
 		await _begin_slay()
 		FRAME_METRICS.span_end("take_apply")
+		_flush_deferred_refresh()
 		return
 	if skip_swing_this_fight:
 		_log("on_click", "Done")
@@ -11902,12 +11975,14 @@ func _on_done() -> void:
 			sfx.play("click", -8.0)
 		await _resolve_then_continue(true)
 		FRAME_METRICS.span_end("take_apply")
+		_flush_deferred_refresh()
 		return
 	_log("on_click", "Done")
 	if sfx:
 		sfx.play("click", -8.0)
 	await _resolve_then_continue(false)
 	FRAME_METRICS.span_end("take_apply")
+	_flush_deferred_refresh()
 
 
 func _begin_slay(banner: String = "slay") -> void:
@@ -13291,15 +13366,18 @@ func _use_item(uid: int) -> void:
 	FRAME_METRICS.span_end("use_item_resolve")
 	if _undo_stale(token):
 		await _unlock_after_item_body()
+		_flush_deferred_refresh()
 		return
 	await _bleed_end()
 	if _undo_stale(token):
 		await _unlock_after_item_body()
+		_flush_deferred_refresh()
 		return
 	if in_tutorial:
 		_tutorial_item_used(str(it.get("card_id", "")))
 	_undo_finish_item()
 	await _unlock_after_item_body()
+	_flush_deferred_refresh()
 	call_deferred("_refresh")
 
 
@@ -30505,7 +30583,40 @@ func _triclops_sorry(index: int) -> void:
 		await get_tree().create_timer(0.35).timeout
 
 
+## True while Take/item resolve or slash drain should skip full HUD rebuilds.
+func _should_hold_full_refresh() -> bool:
+	if phase == "slaying":
+		return true
+	if _item_resolve_depth > 0:
+		return true
+	if ability_slash != null and ability_slash.has_method("is_draining") and ability_slash.is_draining():
+		return true
+	return false
+
+
+## Hearts / BLK / button locks only — no wheel/hotbar/tray rebuild.
+func _refresh_light() -> void:
+	_refresh_hearts()
+	_refresh_blk(true)
+	_sync_buttons()
+
+
+func _flush_deferred_refresh() -> void:
+	if not _refresh_deferred:
+		return
+	if _should_hold_full_refresh():
+		return
+	_refresh_deferred = false
+	_refresh()
+
+
 func _refresh() -> void:
+	## SPI-4 PR3: coalesce full rebuilds under portrait-slash / reaction combos.
+	if _should_hold_full_refresh():
+		_refresh_deferred = true
+		_refresh_light()
+		return
+	_refresh_deferred = false
 	_clear_legacy_item_shrouds()
 	_sync_log_panel()
 	_sync_wheel_stats()

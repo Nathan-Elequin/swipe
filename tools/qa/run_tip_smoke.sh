@@ -322,6 +322,25 @@ if [[ "$BIOME_TITLE" -ne 0 ]]; then
   exit "$BIOME_TITLE"
 fi
 
+# SPI-13: web biome music uses Stream playback (Sample ignores loop_offset).
+# Expect token WEB_MUSIC_LOOP_OK from scripts/dev/web_music_loop_selftest.gd
+WEB_MUSIC_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/web_music_loop_selftest.gd >"$WEB_MUSIC_OUT" 2>&1
+WEB_MUSIC_LOOP=$?
+set -e
+cat "$WEB_MUSIC_OUT"
+if grep -q "WEB_MUSIC_LOOP_OK" "$WEB_MUSIC_OUT"; then
+  rm -f "$WEB_MUSIC_OUT"
+  if [[ "$WEB_MUSIC_LOOP" -ne 0 ]]; then
+    echo "Note: web_music_loop_selftest exited $WEB_MUSIC_LOOP after OK (continuing)"
+  fi
+else
+  echo "WEB_MUSIC_LOOP_SMOKE failed (exit $WEB_MUSIC_LOOP)" >&2
+  rm -f "$WEB_MUSIC_OUT"
+  exit 1
+fi
+
 # SPI-8: cabin 3-digit cheat codes → save flags + backup.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd
@@ -340,6 +359,25 @@ set -e
 if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   echo "FX_ONESHOT_POOL_SMOKE failed (exit $SPI4_FX_POOL)" >&2
   exit "$SPI4_FX_POOL"
+fi
+
+# SPI-4 PR3+PR4: coalesce refresh under slash/reactions; web opaque rects; snap pool.
+# Expect token WEB_SLASH_REACTION_BUDGET_OK from scripts/dev/web_slash_reaction_budget_selftest.gd
+SLASH_REACT_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/web_slash_reaction_budget_selftest.gd >"$SLASH_REACT_OUT" 2>&1
+SLASH_REACT=$?
+set -e
+cat "$SLASH_REACT_OUT"
+if grep -q "WEB_SLASH_REACTION_BUDGET_OK" "$SLASH_REACT_OUT"; then
+  rm -f "$SLASH_REACT_OUT"
+  if [[ "$SLASH_REACT" -ne 0 ]]; then
+    echo "Note: web_slash_reaction_budget_selftest exited $SLASH_REACT after OK (continuing)"
+  fi
+else
+  echo "WEB_SLASH_REACTION_BUDGET_SMOKE failed (exit $SLASH_REACT)" >&2
+  rm -f "$SLASH_REACT_OUT"
+  exit 1
 fi
 
 # Grandpa's Map web budget: lane-capped living walkers, facing cache, pause when hidden.

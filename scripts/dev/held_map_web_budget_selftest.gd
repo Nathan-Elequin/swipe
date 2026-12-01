@@ -1,6 +1,8 @@
 extends SceneTree
 ## Web budget for Grandpa's Map living walkers (cabin open path).
 ## Caps spawn to designed lanes, caches facing SpriteFrames, pauses when hidden.
+## Idle-open web path: no fog/glow loop tweens, no bob `_process`, static walkers
+## (no facing strip / patrol), cabin backdrop freeze API for main to call.
 ## Run: godot --headless --path . --script res://scripts/dev/held_map_web_budget_selftest.gd
 ## Expect: HELD_MAP_WEB_BUDGET_OK
 ## Does not boot main.gd. Does not preload scripts/dev from shipped game code.
@@ -35,6 +37,8 @@ func _run() -> void:
 func _source_locks() -> bool:
 	var failed := false
 	var held_src := FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd")
+	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
 	failed = _check(failed, "budget.helper", held_src.find("living_walker_budget") >= 0) or failed
 	failed = _check(failed, "frames.cache", held_src.find("_facing_frames") >= 0) or failed
@@ -42,6 +46,14 @@ func _source_locks() -> bool:
 	failed = _check(failed, "lane.cap", held_src.find("max_slots") >= 0) or failed
 	failed = _check(failed, "no.get_image.badge", held_src.find("get_image()") < 0) or failed
 	failed = _check(failed, "visibility.pause", held_src.find("NOTIFICATION_VISIBILITY_CHANGED") >= 0) or failed
+	failed = _check(failed, "web_idle.flag", held_src.find("_web_idle") >= 0) or failed
+	failed = _check(failed, "web_idle.opt", held_src.find("web_idle_budget") >= 0) or failed
+	failed = _check(failed, "idle.loop.count", held_src.find("idle_loop_tween_count") >= 0) or failed
+	failed = _check(failed, "idle.bob.count", held_src.find("living_bob_process_count") >= 0) or failed
+	failed = _check(failed, "idle.body.count", held_src.find("living_body_playing_count") >= 0) or failed
+	failed = _check(failed, "idle.patrol.count", held_src.find("living_patrol_running_count") >= 0) or failed
+	failed = _check(failed, "cabin.freeze.api", cabin_src.find("set_map_backdrop_frozen") >= 0) or failed
+	failed = _check(failed, "main.freeze.wire", main_src.find("_set_cabin_map_backdrop_frozen") >= 0) or failed
 	failed = _check(failed, "tip_smoke.wired", smoke.find("held_map_web_budget_selftest.gd") >= 0) or failed
 	## Tip smoke must accept OK even when Godot aborts on shutdown (exit 134).
 	failed = _check(failed, "tip_smoke.ok_token", smoke.find("HELD_MAP_WEB_BUDGET_OK") >= 0) or failed
@@ -57,6 +69,23 @@ func _runtime_budget() -> bool:
 	var map: Control = CAMPAIGN_MAP.new()
 	root.add_child(map)
 	map.setup()
+
+	## Locked biomes: desktop fog/glow loops must run; web idle must kill them.
+	var locked_state: Dictionary = SHELL.fresh_state()
+	map.show_map(rules, locked_state, {}, {})
+	await process_frame
+	await process_frame
+	var held: Control = map.held_map()
+	failed = _check(failed, "desktop.web_idle.off", not bool(held.call("web_idle_budget_on"))) or failed
+	var desktop_loops: int = int(held.call("idle_loop_tween_count"))
+	failed = _check(failed, "desktop.fog.loops", desktop_loops >= 4) or failed
+
+	map.show_map(rules, locked_state, {}, {"web_idle_budget": true})
+	await process_frame
+	await process_frame
+	held = map.held_map()
+	failed = _check(failed, "fog.web.idle.on", bool(held.call("web_idle_budget_on"))) or failed
+	failed = _check(failed, "fog.web.loops.zero", int(held.call("idle_loop_tween_count")) == 0) or failed
 
 	var state: Dictionary = SHELL.fresh_state()
 	## Unlock every biome so all lane slots can spawn (portal stamps next piece;
@@ -78,7 +107,7 @@ func _runtime_budget() -> bool:
 	await process_frame
 	await process_frame
 
-	var held: Control = map.held_map()
+	held = map.held_map()
 	failed = _check(failed, "held.present", held != null and held.visible) or failed
 	var count: int = int(held.call("living_monster_count"))
 	var budget: int = HELD.living_walker_budget()
@@ -86,6 +115,9 @@ func _runtime_budget() -> bool:
 	failed = _check(failed, "count.eq.lanes", count == budget) or failed
 	failed = _check(failed, "b1.capped", _monster_named(held, "goblin") == 1) or failed
 	failed = _check(failed, "b2.capped", _monster_named(held, "bandit") + _monster_named(held, "dragon") == 2) or failed
+	## Desktop walkers animate + patrol (unaffected by web idle cuts).
+	failed = _check(failed, "desktop.body.playing", int(held.call("living_body_playing_count")) > 0) or failed
+	failed = _check(failed, "desktop.patrol.running", int(held.call("living_patrol_running_count")) > 0) or failed
 
 	## Facing frames cached: second present must reuse SpriteFrames instance.
 	var first_frames: SpriteFrames = _first_body_frames(held, "goblin")
@@ -95,6 +127,21 @@ func _runtime_budget() -> bool:
 	var second_frames: SpriteFrames = _first_body_frames(held, "goblin")
 	failed = _check(failed, "frames.cached.reuse", first_frames != null and first_frames == second_frames) or failed
 	failed = _check(failed, "frames.helper.same", HELD.facing_frames_same("goblin", first_frames)) or failed
+
+	## Web idle on unlocked map: static figures, zero per-frame walker work.
+	map.show_map(rules, state, _stub_monsters(), {"web_idle_budget": true})
+	await process_frame
+	await process_frame
+	held = map.held_map()
+	failed = _check(failed, "web.idle.on", bool(held.call("web_idle_budget_on"))) or failed
+	failed = _check(failed, "web.loops.zero", int(held.call("idle_loop_tween_count")) == 0) or failed
+	failed = _check(failed, "web.bob.zero", int(held.call("living_bob_process_count")) == 0) or failed
+	failed = _check(failed, "web.body.zero", int(held.call("living_body_playing_count")) == 0) or failed
+	failed = _check(failed, "web.patrol.zero", int(held.call("living_patrol_running_count")) == 0) or failed
+	failed = _check(failed, "web.count.still.lanes", int(held.call("living_monster_count")) == budget) or failed
+
+	## Cabin freeze is source-locked above (home_cabin + main wire). Do not
+	## instantiate home_cabin here — it pulls the full room tree.
 
 	## Hide pauses walkers (no idle/_process/patrol while off-screen).
 	map.hide_map()
