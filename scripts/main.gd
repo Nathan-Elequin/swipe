@@ -4897,6 +4897,12 @@ func _present_campaign_splash(biome_id: String, dungeon_n: int) -> Node:
 		return null
 	var splash = BiomeSplash.new()
 	add_child(splash)
+	## Hide fight chrome under the splash so wheel/hotbar cannot peek at any
+	## aspect (letterbox keep + opaque splash backing are the other half).
+	if _ui_root != null:
+		_ui_root.visible = false
+	if not splash.tree_exiting.is_connected(_on_biome_splash_tree_exiting):
+		splash.tree_exiting.connect(_on_biome_splash_tree_exiting, CONNECT_ONE_SHOT)
 	if sfx and sfx.has_method("music_biome_dungeon"):
 		sfx.music_biome_dungeon(biome_id)
 	_sync_biome_ambient(biome_id)
@@ -4904,6 +4910,16 @@ func _present_campaign_splash(biome_id: String, dungeon_n: int) -> Node:
 		splash.attach_ambient(biome_ambient)
 	await splash.play_in(biome_id, _campaign_splash_ctx(biome_id, dungeon_n))
 	return splash
+
+
+func _on_biome_splash_tree_exiting() -> void:
+	## Splash queue_free after play_out — bring fight chrome back unless unlock
+	## screen still owns the hide.
+	if _ui_root == null:
+		return
+	if _unlock_screen:
+		return
+	_ui_root.visible = true
 
 
 func _adventure_continue() -> void:
@@ -5899,6 +5915,14 @@ func _hide_board_for_unlock() -> void:
 		fly_tip.hide_plate()
 	if speech_box:
 		speech_box.hide_speech()
+
+
+## Cabin portal / unlock reveal finished — show fight chrome again under the cabin.
+## Without this, a hidden `_ui_root` can flash as an empty wheel when the cabin dims.
+func restore_ui_after_cabin_unlock() -> void:
+	_unlock_screen = false
+	if _ui_root:
+		_ui_root.visible = true
 
 
 func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:

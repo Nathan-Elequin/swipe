@@ -43,14 +43,9 @@ const LANES := {
 	],
 }
 const ENDLESS_AT := Vector2(410, 856)
-const WAX := {
-	"b1": Color("5f8f3c"),
-	"b2": Color("7fa9c4"),
-	"b3": Color("7a463c"),
-	"b4": Color("d06828"),
-	"b5": Color("3c3488"),
-	"endless": Color("2a2048"),
-}
+## Map stamp wax — shared with HUD biome title (scripts/ui/biome_colors.gd).
+const _BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const WAX := _BIOME_COLORS.WAX
 ## Pool id → stamp filename slug (assets/ui/map/stamps/stamp_<slug>_<state>.png).
 const POOL_SLUG := {
 	"b1": "verdant_hollow",
@@ -91,6 +86,16 @@ var _reveal_pool: String = ""
 var _shortcut_reveal: String = ""
 var _reduce_motion: bool = false
 var _path_lines: Array = []
+
+
+## Sum of per-biome patrol lanes (b1..b5). Spawn never exceeds this.
+static func living_walker_budget() -> int:
+	var n := 0
+	for pool in LANES.keys():
+		var lanes: Variant = LANES[pool]
+		if typeof(lanes) == TYPE_ARRAY:
+			n += (lanes as Array).size()
+	return n
 
 
 func setup() -> void:
@@ -165,10 +170,13 @@ func setup() -> void:
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sheet.add_child(_tip)
 	_build_close()
-	## Plate already draws Sprout's hands — skip procedural mitts.
+	## Plate already draws Sprout's hands — skip procedural mitts (and their
+	## infinite hop tween / redraw). Keep the node for API compatibility.
 	_hands = Hands.new()
 	_hands.visible = false
 	_hands.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hands.set_process(false)
+	_hands.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(_hands)
 	if DEV.on():
 		_build_cheats()
@@ -176,6 +184,52 @@ func setup() -> void:
 			if _cheat_box != null and is_instance_valid(_cheat_box):
 				_cheat_box.visible = on
 		)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_set_living_active(is_visible_in_tree())
+
+
+## Living Deadlies: pause anim + patrol when the plate is not on screen.
+func _set_living_active(on: bool) -> void:
+	if _monsters == null:
+		return
+	for c in _monsters.get_children():
+		if c.has_method("set_map_active"):
+			c.call("set_map_active", on)
+
+
+## Headless / tip-smoke: count live MapMonster children on the sheet.
+func living_monster_count() -> int:
+	if _monsters == null:
+		return 0
+	var n := 0
+	for c in _monsters.get_children():
+		if str(c.name).begins_with("MapMonster_"):
+			n += 1
+	return n
+
+
+## True when every living walker has paused its idle/patrol (_map_active false).
+func living_monsters_paused() -> bool:
+	if _monsters == null:
+		return true
+	for c in _monsters.get_children():
+		if not str(c.name).begins_with("MapMonster_"):
+			continue
+		if bool(c.get("_map_active")):
+			return false
+	return true
+
+
+static func clear_facing_cache_for_tests() -> void:
+	MapMonster.clear_facing_cache_for_tests()
+
+
+static func facing_frames_same(id: String, frames: SpriteFrames) -> bool:
+	var cached: SpriteFrames = MapMonster.facing_frames_cached(id)
+	return cached != null and cached == frames
 
 
 func set_map_monster_stats(on: bool) -> void:
@@ -230,7 +284,8 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_hide_tip()
 	_rebuild()
 	visible = true
-	_hands.queue_redraw()
+	## Resume patrol/idle after rebuild (visibility notify can race before children exist).
+	_set_living_active(true)
 	# Fresh pencil shows on this open, then clears so the next view is inked solid.
 	if not _read_only:
 		SHELL.clear_pencil_fresh(_state)
@@ -657,6 +712,8 @@ func _clear_monsters() -> void:
 	if _monsters == null:
 		return
 	for c in _monsters.get_children():
+		if c.has_method("set_map_active"):
+			c.call("set_map_active", false)
 		_monsters.remove_child(c)
 		c.queue_free()
 
@@ -684,25 +741,21 @@ func _spawn_pool_monsters(pool: String, spot: Vector2) -> void:
 			for s in raw_seen:
 				seen.append(str(s))
 	var lanes: Array = LANES.get(pool, [])
+	## Hard cap: one walker per designed lane. Overflow used to invent extra
+	## lanes (unbounded AnimatedSprite + looping tweens on web).
+	var max_slots: int = lanes.size()
+	if max_slots <= 0:
+		return
 	var slot := 0
 	for raw_id in telegraph:
+		if slot >= max_slots:
+			break
 		var mid := str(raw_id)
 		if mid == "":
 			continue
 		if _read_only and seen.has(mid):
 			continue
-		var lane: Dictionary = {}
-		if slot < lanes.size():
-			lane = lanes[slot]
-		elif not lanes.is_empty():
-			var base: Dictionary = lanes[lanes.size() - 1]
-			var overflow: int = slot - (lanes.size() - 1)
-			lane = {
-				"at": (base.get("at", Vector2.ZERO) as Vector2) + Vector2(0, 26.0 * float(overflow)),
-				"dx": float(base.get("dx", 40.0)),
-			}
-		else:
-			lane = {"at": Vector2(40, 40), "dx": 40.0}
+		var lane: Dictionary = lanes[slot]
 		var display := mid
 		var card: Dictionary = _monsters_by_id.get(mid, {})
 		if not card.is_empty():
@@ -710,6 +763,9 @@ func _spawn_pool_monsters(pool: String, spot: Vector2) -> void:
 		var monster := MapMonster.new()
 		monster.setup(mid, display, spot + (lane.get("at", Vector2.ZERO) as Vector2), float(lane.get("dx", 40.0)), _lane_rng, card)
 		_monsters.add_child(monster)
+		## Start paused if the plate is not visible yet (present() resumes).
+		if not is_visible_in_tree():
+			monster.set_map_active(false)
 		slot += 1
 
 
@@ -924,12 +980,8 @@ class MapStatBadge extends Control:
 		if ResourceLoader.exists(path):
 			_tex = load(path) as Texture2D
 		if _tex != null:
+			## Full frame — never decode pixels from the GPU texture on web.
 			_region = Rect2(Vector2.ZERO, _tex.get_size())
-			var img := _tex.get_image()
-			if img != null:
-				var used := img.get_used_rect()
-				if used.size.x >= 1.0 and used.size.y >= 1.0:
-					_region = used
 
 
 	func _draw() -> void:
@@ -976,6 +1028,8 @@ class MapMonster extends Control:
 	const TITLE_RED := Color("6E181E")
 	## Flip for the two hover reads Nathan asked to see. True = name + call + HP/Attack + ability.
 	static var include_stats: bool = true
+	## Shared facing_idle SpriteFrames by monster id (one load per id per session).
+	static var _facing_frames: Dictionary = {}
 
 	var monster_id: String = ""
 	var display_name: String = ""
@@ -995,6 +1049,22 @@ class MapMonster extends Control:
 	var _bob_on: bool = false
 	var _hovered: bool = false
 	var _body_base_y: float = -32.0
+	var _lane_rng: RandomNumberGenerator
+	var _map_active: bool = true
+
+
+	static func clear_facing_cache_for_tests() -> void:
+		_facing_frames.clear()
+
+
+	static func facing_cache_has(id: String) -> bool:
+		return _facing_frames.has(id)
+
+
+	static func facing_frames_cached(id: String) -> SpriteFrames:
+		if not _facing_frames.has(id):
+			return null
+		return _facing_frames[id] as SpriteFrames
 
 
 	func setup(id: String, name_text: String, foot: Vector2, dx: float, rng: RandomNumberGenerator, card: Dictionary = {}) -> void:
@@ -1009,6 +1079,7 @@ class MapMonster extends Control:
 		_show_stats = include_stats
 		_anchor = foot
 		_dx = dx
+		_lane_rng = rng
 		name = "MapMonster_%s" % id
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		focus_mode = Control.FOCUS_NONE
@@ -1040,14 +1111,38 @@ class MapMonster extends Control:
 		_body.sprite_frames = frames
 		_body.play("idle")
 		add_child(_body)
-		_build_tag()
+		## Next-run mill monsters stay unlabeled (hover plaque retired). Skip tag
+		## tree + badge crop work on every open.
 		mouse_entered.connect(_on_hover.bind(true))
 		mouse_exited.connect(_on_hover.bind(false))
 		gui_input.connect(_on_gui_input)
 		_start_patrol(rng)
 
 
+	func set_map_active(on: bool) -> void:
+		_map_active = on
+		set_process(on)
+		if _body != null and is_instance_valid(_body):
+			if on:
+				if _body.sprite_frames != null and not _body.is_playing():
+					_body.play("idle")
+			else:
+				_body.pause()
+		if on:
+			if _patrol == null or not is_instance_valid(_patrol):
+				var rng := _lane_rng if _lane_rng != null else RandomNumberGenerator.new()
+				_start_patrol(rng)
+			else:
+				_patrol.play()
+		elif _patrol != null and is_instance_valid(_patrol):
+			_patrol.pause()
+
+
 	func _build_frames(id: String) -> SpriteFrames:
+		if _facing_frames.has(id):
+			var hit: Variant = _facing_frames[id]
+			if hit is SpriteFrames:
+				return hit as SpriteFrames
 		var sf := SpriteFrames.new()
 		sf.add_animation("idle")
 		sf.set_animation_speed("idle", 4.0)
@@ -1064,6 +1159,7 @@ class MapMonster extends Control:
 			got += 1
 		if got < 4:
 			return null
+		_facing_frames[id] = sf
 		return sf
 
 
@@ -1233,6 +1329,9 @@ class MapMonster extends Control:
 	func _start_patrol(rng: RandomNumberGenerator) -> void:
 		if _body == null:
 			return
+		if _patrol != null and is_instance_valid(_patrol):
+			_patrol.kill()
+			_patrol = null
 		var period: float = rng.randf_range(4.0, 6.0)
 		var pause: float = rng.randf_range(1.0, 2.0)
 		_patrol = create_tween()
@@ -1248,10 +1347,12 @@ class MapMonster extends Control:
 		var cycle: float = period * 2.0 + pause * 2.0
 		var seek_t: float = rng.randf() * cycle
 		_patrol.custom_step(seek_t)
+		if not _map_active:
+			_patrol.pause()
 
 
 	func _process(delta: float) -> void:
-		if _body == null or _hovered:
+		if not _map_active or _body == null or _hovered:
 			return
 		_bob_acc += delta
 		if _bob_acc < 0.45:
@@ -1404,10 +1505,9 @@ class Hands extends Control:
 	var _hop_y: float = 0.0
 
 	func _ready() -> void:
-		var tw := create_tween()
-		tw.set_loops()
-		tw.tween_method(_set_hop_y, 0.0, -10.0, 0.45)
-		tw.tween_method(_set_hop_y, -10.0, 0.0, 0.45)
+		## Living plate paints hands. Do not start an infinite hop tween unless
+		## this overlay is actually shown (process stays off by default).
+		set_process(false)
 
 	func _set_hop_y(y: float) -> void:
 		_hop_y = y

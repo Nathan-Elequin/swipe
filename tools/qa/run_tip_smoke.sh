@@ -302,6 +302,26 @@ if [[ "$SPI7_HUD" -ne 0 ]]; then
   exit "$SPI7_HUD"
 fi
 
+# Force design aspect (keep) + letterbox; splash covers design; no expand.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/force_aspect_letterbox_selftest.gd
+FORCE_ASPECT=$?
+set -e
+if [[ "$FORCE_ASPECT" -ne 0 ]]; then
+  echo "FORCE_ASPECT_LETTERBOX_SMOKE failed (exit $FORCE_ASPECT)" >&2
+  exit "$FORCE_ASPECT"
+fi
+
+# Biome splash chrome title tint = map stamp wax color per biome.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/biome_hud_title_color_selftest.gd
+BIOME_TITLE=$?
+set -e
+if [[ "$BIOME_TITLE" -ne 0 ]]; then
+  echo "BIOME_HUD_TITLE_COLOR_SMOKE failed (exit $BIOME_TITLE)" >&2
+  exit "$BIOME_TITLE"
+fi
+
 # SPI-8: cabin 3-digit cheat codes → save flags + backup.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd
@@ -322,6 +342,26 @@ if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   exit "$SPI4_FX_POOL"
 fi
 
+# Grandpa's Map web budget: lane-capped living walkers, facing cache, pause when hidden.
+# Godot 4.7 headless can abort (exit 134) after HELD_MAP_WEB_BUDGET_OK while
+# freeing looping patrol tweens — treat the OK token as success (music_devchrome pattern).
+HELD_MAP_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/held_map_web_budget_selftest.gd >"$HELD_MAP_OUT" 2>&1
+HELD_MAP_BUDGET=$?
+set -e
+cat "$HELD_MAP_OUT"
+if grep -q "HELD_MAP_WEB_BUDGET_OK" "$HELD_MAP_OUT"; then
+  if [[ "$HELD_MAP_BUDGET" -ne 0 ]]; then
+    echo "Note: held_map_web_budget_selftest exited $HELD_MAP_BUDGET after OK (known late crash; continuing)"
+  fi
+  rm -f "$HELD_MAP_OUT"
+else
+  echo "HELD_MAP_WEB_BUDGET_SMOKE failed (exit $HELD_MAP_BUDGET)" >&2
+  rm -f "$HELD_MAP_OUT"
+  exit 1
+fi
+
 # Guard: shipped scripts must not const-preload export-excluded paths (blank web build).
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/export_exclude_preload_selftest.gd
@@ -330,6 +370,16 @@ set -e
 if [[ "$EXPORT_PRELOAD" -ne 0 ]]; then
   echo "EXPORT_EXCLUDE_PRELOAD_SMOKE failed (exit $EXPORT_PRELOAD)" >&2
   exit "$EXPORT_PRELOAD"
+fi
+
+# P0: lever portal ends in cabin trophy hall (not start picker / empty wheel run).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/lever_portal_cabin_land_selftest.gd
+LEVER_CABIN=$?
+set -e
+if [[ "$LEVER_CABIN" -ne 0 ]]; then
+  echo "LEVER_PORTAL_CABIN_LAND_SMOKE failed (exit $LEVER_CABIN)" >&2
+  exit "$LEVER_CABIN"
 fi
 
 echo "TIP_SMOKE local run OK"

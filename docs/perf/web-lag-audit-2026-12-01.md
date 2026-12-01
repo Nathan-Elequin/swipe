@@ -156,7 +156,8 @@ Preset **0 “Web”** (public) is the same thread/compression pattern but **wit
 | PR | Status | Notes |
 |----|--------|-------|
 | **1 — Warm FX + slash shader** | Merged (#568) | Title/web warm of resolve stems + slash shader; cloud did not measure itch. |
-| **2 — FxOneShot pool** | This change | `scripts/fx_oneshot.gd` recycles non-looping sprites (cap 24) and caches `SpriteFrames` by texture key; empty pool allocates (old path). Looping plays still allocate. `web_resolve_fx_warm.gd` returns warm sprites via `release`. Headless `fx_oneshot_pool_selftest.gd` asserts same instance after release and no host children after a burst. **No web/itch FPS measurement from cloud.** |
+| **2 — FxOneShot pool** | Merged (#583) | `scripts/fx_oneshot.gd` recycles non-looping sprites (cap 24) and caches `SpriteFrames` by texture key; empty pool allocates (old path). Looping plays still allocate. `web_resolve_fx_warm.gd` returns warm sprites via `release`. Headless `fx_oneshot_pool_selftest.gd` asserts same instance after release and no host children after a burst. **No web/itch FPS measurement from cloud.** |
 | **3 — Coalesce `_refresh`** | Not started | — |
 | **4 — Web-safe opaque rects** | Not started | — |
 | **5 — Cheaper `_capture_run`** | Not started | — |
+| **Map open (P0)** | This change | Cabin **Grandpa's Map** web tab crash: living Deadlies rebuilt every open with uncapped overflow lanes, new `SpriteFrames` + sync `load` per walker, infinite patrol tweens + `_process` bob while the plate was hidden, and `MapStatBadge.get_image()` on tag build. Fix in `held_map.gd`: lane-cap spawn, facing-frame cache, pause walkers when not visible, skip unused hover tags / no `get_image`. Selftest `held_map_web_budget_selftest.gd` → `HELD_MAP_WEB_BUDGET_OK` in tip smoke. **No browser/Godot run from cloud.** |

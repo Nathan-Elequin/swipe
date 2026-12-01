@@ -6,6 +6,7 @@ signal dismissed
 signal play_in_done
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
+const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
@@ -428,6 +429,18 @@ func _build() -> void:
 	_root.modulate.a = 0.0
 	add_child(_root)
 
+	## Opaque full-viewport floor so the fight wheel/hotbar under this layer never
+	## peeks through gaps (taller expand viewports) or while art fades in/out.
+	## Matches project.godot default_clear_color / letterbox bars.
+	var backing := ColorRect.new()
+	backing.name = "FullBacking"
+	backing.color = Color(0.102, 0.09, 0.078, 1.0)
+	backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backing.z_as_relative = false
+	backing.z_index = -30
+	_root.add_child(backing)
+
 	## Art stack sits below BiomeAmbient absolute z (−7…9). Chrome sits above (CHROME_Z).
 	_art = TextureRect.new()
 	_art.name = "Art"
@@ -603,6 +616,11 @@ func _apply_copy() -> void:
 	var delves_n := int(_ctx.get("delves", 0))
 	if _chrome_biome:
 		_chrome_biome.text = PLAYER_COPY.fill("splash.chrome.biome", {"name": biome_name}, biome_name)
+		## Title tint = map stamp wax for this biome (held_map / BiomeColors.WAX).
+		var bid := str(_biome_id).strip_edges()
+		if bid == "" and _ctx.has("biome_id"):
+			bid = str(_ctx.get("biome_id", ""))
+		_chrome_biome.add_theme_color_override("font_color", BIOME_COLORS.of_id(bid))
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
 	if _chrome_delves:
@@ -720,7 +738,11 @@ func _chrome_label(plate: bool) -> Label:
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if plate:
 		lab.add_theme_font_size_override("font_size", 28)
-		lab.add_theme_color_override("font_color", Color("9cc45a"))
+		## Default Verdant until _apply_copy sets the live biome wax color.
+		lab.add_theme_color_override("font_color", BIOME_COLORS.of_id("b1"))
+		## Same dark outline other HUD titles use — keeps wax colors readable on the plate.
+		lab.add_theme_constant_override("outline_size", 2)
+		lab.add_theme_color_override("font_outline_color", BIOME_COLORS.TITLE_OUTLINE)
 	else:
 		lab.add_theme_font_size_override("font_size", 17)
 		lab.add_theme_color_override("font_color", Color("EFE0B6"))

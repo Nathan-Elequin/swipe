@@ -112,15 +112,11 @@ func _run_one(rules: Dictionary, row: Dictionary) -> bool:
 	var next_id: String = str(row["next"])
 	failed = _check(failed, "%s.busy_clear" % label, seq.is_busy() == false) or failed
 	failed = _check(failed, "%s.landed_hall" % label, seq.last_landed_hall) or failed
-	## Slice 5: always lands on interactive start picker focused on the new biome.
-	failed = _check(failed, "%s.landed_picker" % label, seq.last_landed_picker) or failed
+	## Lever unlock lands in trophy hall — not the interactive start picker / run.
+	failed = _check(failed, "%s.no_picker" % label, not seq.last_landed_picker) or failed
+	failed = _check(failed, "%s.cabin_only" % label, seq.last_landed_cabin_only) or failed
 	failed = _check(failed, "%s.focus_pool" % label, seq.last_focus_pool == next_id) or failed
-	failed = _check(
-		failed,
-		"%s.picker_interactive" % label,
-		bool(seq.last_picker_opts.get("read_only", true)) == false
-	) or failed
-	failed = _check(failed, "%s.picker_open" % label, cmap.visible) or failed
+	failed = _check(failed, "%s.map_closed" % label, not cmap.visible) or failed
 	if not bool(row["endless"]):
 		failed = _check(
 			failed,

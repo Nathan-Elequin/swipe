@@ -2909,9 +2909,15 @@ func _on_trophy_lever_pulled(face_index: int) -> void:
 	await _board_sequences.portal(face_index)
 	hide_cabin_dev_strip()
 	_release_cabin_tree_pause()
-	## Slice 5: portal ends on the start picker. Do not steal it with board-complete
-	## ceremony (that still runs after homecoming via _maybe_run_board_complete_sequences).
+	## Portal ends in the trophy hall (cabin). Do not steal control with board-complete
+	## ceremony here (that still runs after homecoming via _maybe_run_board_complete_sequences).
 	hide_cabin_dev_strip()
+	## Ensure we are still in the hall with cabin visible after the sequence.
+	if not is_room_unlocked("hall"):
+		_grant_all_rooms()
+	if str(_current_room) != "hall":
+		_snap_to("hall")
+	visible = true
 
 
 ## After homecoming (or portal), run shortcut / Abyss-complete for newly finished boards.
