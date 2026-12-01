@@ -70,11 +70,11 @@ Verdant Hollow is always open (no unlock cutscene). Shadow Abyss has no lever; o
 
 ## Abyss unlock reminder only (`shadow.reveal.cabinet`)
 
-Played when the Cinder Forge lever opens Shadow Abyss (slug `shadow`). No Abyss lever.
+Played when the portal reveal next floor is Shadow Abyss (slug `shadow`). Abyss has no lever; it becomes startable from five unique Cinder Forge finds. The line teases the Verdant-origin true ending without saying Abyss cannot be started directly.
 
 | Key | Line |
 |---|---|
-| `nib.portal.shadow.reveal.cabinet` | Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — only the long road down from the start. |
+| `nib.portal.shadow.reveal.cabinet` | Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — you may begin at the bottom once those five are home. The true end still wants the long road from Verdant Hollow, something bright held the whole way. |
 
 ---
 

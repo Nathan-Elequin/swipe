@@ -101,10 +101,19 @@ func _check_abyss_reminder() -> bool:
 	var failed := false
 	var key := "nib.portal.shadow.reveal.cabinet"
 	var text: String = COPY.text(key, "")
+	var low := text.to_lower()
 	failed = _check(failed, "exists.%s" % key, text.strip_edges() != "") or failed
 	failed = _check(failed, "abyss.cinder", text.find("Cinder") >= 0) or failed
-	failed = _check(failed, "abyss.no_lever", text.to_lower().find("no lever") >= 0) or failed
-	failed = _check(failed, "abyss.no_lantern", text.to_lower().find("lantern") < 0) or failed
+	failed = _check(failed, "abyss.no_lever", low.find("no lever") >= 0) or failed
+	failed = _check(failed, "abyss.no_lantern", low.find("lantern") < 0) or failed
+	## Slice 11: Abyss is directly startable; tease true end without locking the door.
+	failed = _check(failed, "abyss.may_begin", low.find("you may begin") >= 0) or failed
+	failed = _check(failed, "abyss.true_end_tease", low.find("true end") >= 0 and low.find("verdant") >= 0) or failed
+	failed = _check(
+		failed,
+		"abyss.not_only_long_road",
+		low.find("only the long road") < 0
+	) or failed
 	return failed
 
 
