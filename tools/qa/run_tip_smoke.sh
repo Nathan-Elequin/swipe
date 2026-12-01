@@ -302,5 +302,15 @@ if [[ "$SPI7_HUD" -ne 0 ]]; then
   exit "$SPI7_HUD"
 fi
 
+# SPI-8: cabin 3-digit cheat codes → save flags + backup.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/cheat_codes_selftest.gd
+SPI8_CHEAT=$?
+set -e
+if [[ "$SPI8_CHEAT" -ne 0 ]]; then
+  echo "CHEAT_CODES_SMOKE failed (exit $SPI8_CHEAT)" >&2
+  exit "$SPI8_CHEAT"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

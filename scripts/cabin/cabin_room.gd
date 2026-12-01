@@ -192,7 +192,7 @@ func _tag_for(node_name: String) -> String:
 		"PortraitBig": "cabin.hot.portrait_big",
 		"Journal": "cabin.hot.journal",
 		"Will": "cabin.hot.will",
-		"MountainModel": "cabin.hot.model",
+		"MountainModel": "cabin.dev.code_box",
 		"Drawer": "cabin.hot.drawer",
 		"Dummy": "cabin.hot.dummy",
 		"BragOMeter": "cabin.hot.brag",
