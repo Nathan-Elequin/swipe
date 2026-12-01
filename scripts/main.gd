@@ -5925,6 +5925,47 @@ func restore_ui_after_cabin_unlock() -> void:
 		_ui_root.visible = true
 
 
+## Lever / cabin return escape hatch: close every overlay that can soft-lock the player
+## (tutorial unlock plate, commitment "How far do you want to go?" picker, stale map).
+## Always safe to call; never starts a run or re-opens the tutorial.
+func escape_overlays_after_cabin_portal() -> void:
+	_unlock_screen = false
+	if _bucket_reveal != null:
+		if _bucket_reveal.has_method("force_close"):
+			_bucket_reveal.force_close()
+		elif _bucket_reveal.has_method("force_continue"):
+			_bucket_reveal.force_continue()
+			_bucket_reveal.visible = false
+			if "_playing" in _bucket_reveal:
+				_bucket_reveal._playing = false
+		else:
+			_bucket_reveal.visible = false
+	if playtest_commitment_picker != null and playtest_commitment_picker.visible:
+		playtest_commitment_picker.close_picker()
+		_commitment_picker_from_new_game = false
+		_commitment_picker_from_pause = false
+	if campaign_map != null and campaign_map.visible:
+		if campaign_map.has_method("hide_map"):
+			campaign_map.hide_map()
+		else:
+			campaign_map.visible = false
+	if tut != null and tut is CanvasItem:
+		(tut as CanvasItem).visible = false
+	if overlay != null:
+		overlay.visible = false
+	if overlay_tools_row != null:
+		overlay_tools_row.visible = false
+	if overlay_dev != null:
+		overlay_dev.visible = false
+	if _ui_root != null:
+		_ui_root.visible = true
+	if home_cabin != null:
+		home_cabin.visible = true
+		if home_cabin.has_method("_release_cabin_tree_pause"):
+			home_cabin._release_cabin_tree_pause()
+	get_tree().paused = false
+
+
 func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:
 	var matches: Array = []
 	for id in pool:
@@ -9954,6 +9995,11 @@ func _playtest_intro_done() -> void:
 
 func _maybe_open_commitment_picker() -> void:
 	## First-pick picker: only from New Game (or pause upgrade via _open_commitment_upgrade).
+	## Never open over a live cabin lever/portal sequence — that soft-locks the hall return.
+	if home_cabin != null and home_cabin.visible:
+		var seq = home_cabin.get("_board_sequences")
+		if seq != null and seq.has_method("is_busy") and bool(seq.is_busy()):
+			return
 	if playtest_intro:
 		playtest_intro.close_intro()
 	if not PLAYTEST_FLAG.on():
@@ -10040,6 +10086,15 @@ func _on_commitment_picker_cancelled() -> void:
 	var from_new: bool = _commitment_picker_from_new_game
 	_commitment_picker_from_pause = false
 	_commitment_picker_from_new_game = false
+	## Cabin-flow escape: if the goal picker was left over the cabin (lever return),
+	## Back must restore the trophy hall — never a dead screen.
+	if home_cabin != null and home_cabin.visible:
+		escape_overlays_after_cabin_portal()
+		if home_cabin.has_method("is_room_unlocked") and home_cabin.is_room_unlocked("hall"):
+			if str(home_cabin.get("_current_room")) != "hall" and home_cabin.has_method("_snap_to"):
+				home_cabin._snap_to("hall")
+		_sync_playtest_chrome()
+		return
 	if from_new:
 		_show_playtest_hub()
 		return

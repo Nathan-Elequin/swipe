@@ -2912,12 +2912,19 @@ func _on_trophy_lever_pulled(face_index: int) -> void:
 	## Portal ends in the trophy hall (cabin). Do not steal control with board-complete
 	## ceremony here (that still runs after homecoming via _maybe_run_board_complete_sequences).
 	hide_cabin_dev_strip()
-	## Ensure we are still in the hall with cabin visible after the sequence.
+	## Belt-and-suspenders escape: unlock plate / goal picker / map must not soft-lock.
+	var main_n = _main_ref()
+	if main_n != null and main_n.has_method("escape_overlays_after_cabin_portal"):
+		main_n.escape_overlays_after_cabin_portal()
+	## Ensure we are still in the hall with cabin visible and input live after the sequence.
 	if not is_room_unlocked("hall"):
 		_grant_all_rooms()
 	if str(_current_room) != "hall":
 		_snap_to("hall")
 	visible = true
+	if _int_root != null:
+		_int_root.visible = true
+	_release_cabin_tree_pause()
 
 
 ## After homecoming (or portal), run shortcut / Abyss-complete for newly finished boards.

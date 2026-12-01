@@ -99,7 +99,7 @@ func portal(face_index: int) -> void:
 	var faces: Array = MODEL.faces(rules, _items())
 	if face_index < 0 or face_index >= faces.size():
 		## Always land home — never leave the player on a dead screen.
-		_land_portal_home(land_face, "", false, false)
+		_land_portal_home(land_face, "", false, true)
 		return
 	var face: Dictionary = faces[face_index]
 	var pool_id := str(face.get("pool_id", ""))
@@ -157,24 +157,27 @@ func portal(face_index: int) -> void:
 			vars
 		)
 	## Writer condition (2): endless has no item-pool reveal beat.
+	## Reveal Nib lines play in the hall AFTER Onward — never under/over the unlock plate
+	## (that race soft-locked the shared tutorial unlock UI on itch).
+	var reveal_nib_keys: Array = []
 	if not is_endless:
 		await _fade(0.3, true)
 		var bucket_n: int = _bucket_for_next_biome(next_id, face_index)
 		var reveal_ctx: Dictionary = _build_portal_reveal_ctx(rules, state, next_id, next_name, vars)
-		await _play_bucket_reveal(
-			bucket_n,
-			_portal_keys(
-				slug,
-				["reveal.1", "reveal.cabinet"],
-				["nib.portal.reveal.1", "nib.portal.reveal.cabinet"]
-			),
-			vars,
-			reveal_ctx
+		reveal_nib_keys = _portal_keys(
+			slug,
+			["reveal.1", "reveal.cabinet"],
+			["nib.portal.reveal.1", "nib.portal.reveal.cabinet"]
 		)
+		await _play_bucket_reveal(bucket_n, [], vars, reveal_ctx)
 	await _fade(0.3, false)
 	## Nathan 2026-12-01: end in the trophy hall with cabin control — lever only unlocks
-	## startable. Do not open the start picker or begin a run/wheel.
-	_land_portal_home(face_index, land_next, land_endless, true)
+	## startable. Do not open the start picker, commitment goal picker, or begin a run/wheel.
+	_land_portal_home(face_index, land_next, land_endless, false)
+	if not reveal_nib_keys.is_empty():
+		await _nib(reveal_nib_keys, vars)
+	_busy = false
+	portal_finished.emit(face_index)
 
 
 ## Face first reaches 100% (gild / chime; b5 → ending drawer).
@@ -561,17 +564,19 @@ func _play_bucket_reveal(
 				main_ref.set("_unlock_screen", true)
 			if main_ref.has_method("_hide_board_for_unlock"):
 				main_ref._hide_board_for_unlock()
-			## Fire Nib lines after cards pop — best-effort overlay.
-			call_deferred("_nib_after_reveal_start", br, nib_keys, vars)
+			## Do NOT open cabin Nib over this plate — full-rect dialog STOP raced Onward
+			## and soft-locked the shared tutorial unlock UI. Callers speak after land.
 			if reduce_motion or Engine.time_scale >= 4.0:
 				call_deferred("_auto_finish_bucket_reveal", br)
 			await br.play(bucket_n, entries, portal_ctx)
+			_force_close_bucket_reveal()
 			_restore_main_ui_after_unlock()
 			_hide_dev_and_tutorial_chrome()
 			_clear_opaque_wipes()
 			return
-	## Headless / missing reveal: still record the call.
-	await _nib(nib_keys, vars)
+	## Headless / missing reveal: optional nib only when caller still passes keys.
+	if not nib_keys.is_empty():
+		await _nib(nib_keys, vars)
 
 
 ## Slice 5 portal reveal plate: biome name, live cabinet 0/5, grandfather reminder.
@@ -621,13 +626,16 @@ func _build_portal_reveal_ctx(
 
 
 ## Always land in the trophy hall. Remember focus_pool for a later manual map open.
-## Does not open the interactive start picker and does not start a run.
+## Does not open the interactive start picker / commitment goal picker and does not start a run.
 func _land_portal_home(
 	face_index: int,
 	next_id: String,
 	_is_endless: bool,
 	emit_finished: bool
 ) -> void:
+	## Strip every overlay that can soft-lock a cabin return (unlock plate, goal picker, map).
+	_force_close_bucket_reveal()
+	_close_commitment_goal_picker()
 	_restore_main_ui_after_unlock()
 	_restore_hall_control(face_index)
 	last_focus_pool = str(next_id)
@@ -638,9 +646,41 @@ func _land_portal_home(
 	last_picker_opts = {}
 	last_landed_picker = false
 	last_landed_cabin_only = true
-	_busy = false
 	if emit_finished:
+		_busy = false
 		portal_finished.emit(face_index)
+
+
+func _force_close_bucket_reveal() -> void:
+	if main_ref == null:
+		return
+	var br = main_ref.get("_bucket_reveal")
+	if br == null:
+		return
+	if br.has_method("force_close"):
+		br.force_close()
+	elif br.has_method("force_continue"):
+		br.force_continue()
+		if br is CanvasItem:
+			(br as CanvasItem).visible = false
+		if br.get("_playing") != null:
+			br.set("_playing", false)
+	elif br is CanvasItem:
+		(br as CanvasItem).visible = false
+
+
+func _close_commitment_goal_picker() -> void:
+	## "How far do you want to go?" must never sit above the cabin after a lever.
+	if main_ref == null:
+		return
+	if main_ref.has_method("escape_overlays_after_cabin_portal"):
+		main_ref.escape_overlays_after_cabin_portal()
+		return
+	var picker = main_ref.get("playtest_commitment_picker")
+	if picker != null and picker.has_method("close_picker"):
+		picker.close_picker()
+	elif picker is CanvasItem:
+		(picker as CanvasItem).visible = false
 
 
 ## Kept for callers/tests that still name the helper; no longer opens a launch picker.
@@ -689,15 +729,14 @@ func _restore_main_ui_after_unlock() -> void:
 
 func _auto_finish_bucket_reveal(br) -> void:
 	await _wait(0.15)
-	if br != null and is_instance_valid(br) and br.has_method("force_continue"):
+	if br == null or not is_instance_valid(br):
+		return
+	if br.has_method("force_close"):
+		br.force_close()
+	elif br.has_method("force_continue"):
 		br.force_continue()
-	elif br != null and is_instance_valid(br):
+	else:
 		br.set("_go", true)
-
-
-func _nib_after_reveal_start(br, nib_keys: Array, vars: Dictionary) -> void:
-	await _wait(0.6)
-	await _nib(nib_keys, vars)
 
 
 func _nib(keys: Array, vars: Dictionary) -> void:
