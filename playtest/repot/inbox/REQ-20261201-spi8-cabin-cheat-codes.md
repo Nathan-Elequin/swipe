@@ -2,7 +2,7 @@
 id: REQ-20261201-spi8-cabin-cheat-codes
 status: open
 priority: normal
-tip_sha: 1c735390
+tip_sha: 9fe609dd
 branch: cursor/spi8-cabin-cheat-codes-a83c
 created: 2026-12-01T18:30:00Z
 created_by: cloud-agent
