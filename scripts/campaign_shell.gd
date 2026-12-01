@@ -242,14 +242,21 @@ static func rows_for_biome(rules: Dictionary, state: Dictionary, rows: Array, bi
 	return out
 
 
-## Latched start floor: Verdant always; later biomes need state.shortcuts.
+## Alias kept for callers; same as is_biome_startable / can_start.
+## Shortcut grant/read still exists (Slice 3 removes it); eligibility no longer
+## requires shortcuts for lever biomes.
 static func shortcut_open(rules: Dictionary, state: Dictionary, index: int) -> bool:
-	return can_start(rules, state, index)
+	return is_biome_startable(rules, state, index)
 
 
-## Fresh-start floor eligibility. Index 0 always. Later indexes need a shortcut
-## granted by 100% of the previous board (never revoked). Push stays separate.
-static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
+## Fresh-start floor eligibility (Slice 2 design).
+## - Verdant (index 0): always.
+## - Crystal / Ashen / Cinder: lever opened that biome's portal (map_pieces),
+##   or a legacy shortcut latch until Slice 3/4.
+## - Shadow Abyss (last tip biome): no lever gate — startable when the previous
+##   cabinet (Cinder Forge / b4) has quota unique banked.
+## Push / in-run chain order stays separate from fresh-start.
+static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	if index < 0:
 		return false
 	if index == 0:
@@ -258,6 +265,29 @@ static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
 	if index >= biomes.size():
 		return false
 	var id := str((biomes[index] as Dictionary).get("id", ""))
+	if id == "":
+		return false
+	## Last tip biome (Shadow Abyss): cabinet quota on the previous pool.
+	if index == biomes.size() - 1:
+		var prev_id := str((biomes[index - 1] as Dictionary).get("id", ""))
+		if prev_id != "" and cabinet_count(state, prev_id) >= quota_of(rules):
+			return true
+		## Legacy shortcut latch until Slice 3 removes shortcut grants.
+		return _has_shortcut_id(state, id)
+	## Intermediate biomes: lever portal (or legacy shortcut).
+	if biome_unlocked(rules, state, index):
+		return true
+	return _has_shortcut_id(state, id)
+
+
+static func can_start(rules: Dictionary, state: Dictionary, index: int) -> bool:
+	return is_biome_startable(rules, state, index)
+
+
+static func _has_shortcut_id(state: Dictionary, biome_id: String) -> bool:
+	var id := str(biome_id)
+	if id == "":
+		return false
 	var shorts: Variant = state.get("shortcuts", [])
 	if typeof(shorts) != TYPE_ARRAY and typeof(shorts) != TYPE_PACKED_STRING_ARRAY:
 		return false

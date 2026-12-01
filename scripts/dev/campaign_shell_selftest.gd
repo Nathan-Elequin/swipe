@@ -75,34 +75,38 @@ func _init() -> void:
 	failed = _check(failed, "portal unlocks crystal", Shell.biome_unlocked(rules, state, 1)) or failed
 	var again: Dictionary = Shell.open_portal(rules, state, "b1")
 	failed = _check(failed, "stamp idempotent", Shell.map_piece_count(state) == 1 and not bool(again.get("first", true))) or failed
-	# Portal does not grant a shortcut start.
-	failed = _check(failed, "portal does not grant d2 start", Shell.can_start(rules, state, 1) == false) or failed
+	# Slice 2: portal / lever grants fresh-start on that biome.
+	failed = _check(failed, "portal grants d2 start", Shell.can_start(rules, state, 1) == true) or failed
+	failed = _check(failed, "is_biome_startable matches can_start", Shell.is_biome_startable(rules, state, 1) == Shell.can_start(rules, state, 1)) or failed
 	Shell.clear_pencil_fresh(state)
 	failed = _check(failed, "pencil clears after map open", (state["pencil_fresh"] as Array).is_empty()) or failed
 	Shell.begin_run(state, 0, false, false)
 	failed = _check(failed, "can push into crystal cavern", Shell.can_push(rules, state)) or failed
-	failed = _check(failed, "push stays distinct from can_start d2", Shell.can_push(rules, state) and not Shell.can_start(rules, state, 1)) or failed
+	failed = _check(failed, "push and can_start d2 both true after portal", Shell.can_push(rules, state) and Shell.can_start(rules, state, 1)) or failed
 	failed = _check(failed, "no nib after portal", Shell.push_needs_nib(rules, state) == false) or failed
-	# Shortcuts: 100% of previous board (grant_shortcut), latched.
+	# Portals make intermediate biomes startable; Abyss needs Cinder cabinet quota.
 	var ladder: Dictionary = Shell.fresh_state()
 	_fill_pool(Shell, rules, ladder, "b1", 5)
 	_fill_pool(Shell, rules, ladder, "b2", 5)
 	Shell.open_portal(rules, ladder, "b1")
 	Shell.open_portal(rules, ladder, "b2")
 	failed = _check(failed, "portals: d2+d3 destinations", Shell.biome_unlocked(rules, ladder, 1) and Shell.biome_unlocked(rules, ladder, 2)) or failed
-	failed = _check(failed, "portals: no auto shortcut", not Shell.can_start(rules, ladder, 1) and not Shell.can_start(rules, ladder, 2)) or failed
+	failed = _check(failed, "portals: auto start d2+d3", Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
 	Shell.grant_shortcut(rules, ladder, "b2")
 	failed = _check(failed, "grant: d2 fresh start", Shell.can_start(rules, ladder, 1)) or failed
 	failed = _check(failed, "grant: d1 start preserved", Shell.can_start(rules, ladder, 0)) or failed
-	failed = _check(failed, "grant: cannot fresh-start d3 yet", Shell.can_start(rules, ladder, 2) == false) or failed
+	failed = _check(failed, "grant: d3 already startable via portal", Shell.can_start(rules, ladder, 2) == true) or failed
 	failed = _check(failed, "grant: shortcut_open matches", Shell.shortcut_open(rules, ladder, 1) == Shell.can_start(rules, ladder, 1)) or failed
 	Shell.grant_shortcut(rules, ladder, "b3")
 	failed = _check(failed, "grant: d3 fresh start", Shell.can_start(rules, ladder, 2)) or failed
 	failed = _check(failed, "grant: prior d2 start preserved", Shell.can_start(rules, ladder, 1)) or failed
+	Shell.open_portal(rules, ladder, "b3")
 	Shell.grant_shortcut(rules, ladder, "b4")
 	failed = _check(failed, "grant: d4 fresh start", Shell.can_start(rules, ladder, 3)) or failed
 	failed = _check(failed, "grant: prior starts preserved", Shell.can_start(rules, ladder, 0) and Shell.can_start(rules, ladder, 1) and Shell.can_start(rules, ladder, 2)) or failed
-	failed = _check(failed, "no d5 without grant", Shell.can_start(rules, ladder, 4) == false) or failed
+	failed = _check(failed, "no d5 without cinder cabinet", Shell.can_start(rules, ladder, 4) == false) or failed
+	_fill_pool(Shell, rules, ladder, "b4", 5)
+	failed = _check(failed, "d5 startable after cinder quota", Shell.can_start(rules, ladder, 4) == true) or failed
 	failed = _check(failed, "ladder out-of-range still false", Shell.can_start(rules, ladder, -3) == false and Shell.can_start(rules, ladder, 5) == false) or failed
 	Shell.begin_run(ladder, 0, false, false)
 	failed = _check(failed, "push after portals", Shell.can_push(rules, ladder)) or failed
