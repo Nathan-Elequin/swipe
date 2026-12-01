@@ -14,6 +14,7 @@ const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const SPLASH := preload("res://scripts/ui/biome_splash.gd")
 const PATH_LINE := preload("res://scripts/cabin/map_path_line.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const PORTAL_VIS := preload("res://scripts/cabin/portal_visuals.gd")
 
 const RUMBLE_S := 1.4
 const START_BANNER_BOTTOM := Vector2(945, 217)
@@ -42,6 +43,11 @@ var last_landed_picker: bool = false
 var last_focus_pool: String = ""
 ## Package E selftest: true only when a rumble shake tween/loop actually runs.
 var last_shake_created: bool = false
+## Slice 7: splash tint / Crystal-frame fallback / skip-to-reveal.
+var last_splash_tint: Color = Color.WHITE
+var last_splash_used_fallback: bool = false
+var last_splash_skipped: bool = false
+var last_portal_skipped_to_reveal: bool = false
 var _busy := false
 
 
@@ -76,6 +82,10 @@ func portal(face_index: int) -> void:
 	last_nib_keys = []
 	last_reveal_bucket = -1
 	last_map_opts = {}
+	last_splash_tint = Color.WHITE
+	last_splash_used_fallback = false
+	last_splash_skipped = false
+	last_portal_skipped_to_reveal = false
 	_hide_dev_and_tutorial_chrome()
 	var land_face := maxi(0, face_index)
 	var land_next := ""
@@ -108,29 +118,40 @@ func portal(face_index: int) -> void:
 	var prev_name := str(face.get("name", ""))
 	var vars := _token_vars(face, next_name, prev_name)
 	var slug := _portal_slug(next_id)
-	var art := "res://assets/ui/trophy_board/splash/portal_%s.png" % slug
+	## Slice 7: resolve splash frame + tint from PORTAL_VIS table (Crystal tint fallback).
+	var visual: Dictionary = PORTAL_VIS.resolve(slug)
+	var art := str(visual.get("path", "res://assets/ui/trophy_board/splash/portal_%s.png" % slug))
+	var tint: Color = visual.get("tint", Color.WHITE) as Color
+	last_splash_tint = tint
+	last_splash_used_fallback = bool(visual.get("used_fallback", false))
 	_start_splash_music(next_id)
 	await _play_splash(
 		next_id,
 		art,
 		_portal_keys(slug, ["1", "2"], ["nib.portal.1", "nib.portal.2"]),
 		vars,
-		&"sting.portal_open"
+		&"sting.portal_open",
+		tint,
+		true
 	)
 	## Nathan lock: splash gone → trophy hall (not dungeon / not title).
 	await _land_hall_after_splash(face_index, next_id)
-	## Writer condition (1): endless rumble_wake only if a new pool activates — it does not.
-	var wake_keys: Array = _portal_keys(slug, ["rumble_wake"], ["nib.portal.rumble_wake"])
-	if is_endless:
-		wake_keys = ["nib.portal.rumble_wake"]
-	await _nib(wake_keys, vars)
-	await _fade(0.3, true)
-	## Map beat: fog clears / endless stamp unlocks (lever already made next startable).
-	await _present_map(
-		{"reveal": next_id, "read_only": true},
-		_portal_keys(slug, ["map"], ["nib.portal.map"]),
-		vars
-	)
+	## Slice 7: click-to-skip on splash jumps straight to reveal (then house).
+	var skip_to_reveal: bool = last_splash_skipped
+	last_portal_skipped_to_reveal = skip_to_reveal
+	if not skip_to_reveal:
+		## Writer condition (1): endless rumble_wake only if a new pool activates — it does not.
+		var wake_keys: Array = _portal_keys(slug, ["rumble_wake"], ["nib.portal.rumble_wake"])
+		if is_endless:
+			wake_keys = ["nib.portal.rumble_wake"]
+		await _nib(wake_keys, vars)
+		await _fade(0.3, true)
+		## Map beat: fog clears / endless stamp unlocks (lever already made next startable).
+		await _present_map(
+			{"reveal": next_id, "read_only": true},
+			_portal_keys(slug, ["map"], ["nib.portal.map"]),
+			vars
+		)
 	## Writer condition (2): endless has no item-pool reveal beat.
 	if not is_endless:
 		await _fade(0.3, true)
@@ -281,11 +302,14 @@ func _play_splash(
 	art_path: String,
 	nib_keys: Array,
 	vars: Dictionary,
-	sting: StringName
+	sting: StringName,
+	art_modulate: Color = Color.WHITE,
+	portal_cutscene_skip: bool = false
 ) -> void:
 	last_splash_art = art_path
 	last_nib_keys = nib_keys.duplicate()
 	last_splash_nib_keys = nib_keys.duplicate()
+	last_splash_skipped = false
 	_hide_dev_and_tutorial_chrome()
 	KIT.cue(sfx, sting)
 	var splash = SPLASH.new()
@@ -294,19 +318,24 @@ func _play_splash(
 	var ctx := {
 		"biome_name": SHELL.biome_name(_rules(), biome_id) if biome_id != "endless" else "Endless",
 		"art_override": art_path,
+		"art_modulate": art_modulate,
 		"nib_lines": nib_keys,
 		"nib_vars": vars,
 		"dungeon": 0,
+		## Slice 7: first click dismisses the whole splash (jump toward reveal).
+		"portal_cutscene_skip": portal_cutscene_skip,
 	}
 	await splash.play_in(biome_id if biome_id != "endless" else "b5", ctx)
-	## Headless / fast selftests cannot click — auto-dismiss.
+	## Headless / fast selftests cannot click — auto-dismiss (not a player skip-to-reveal).
 	if reduce_motion or Engine.time_scale >= 4.0:
 		if splash.has_method("_dismiss_from_input"):
 			splash._dismiss_from_input()
 		elif splash.has_signal("dismissed"):
 			splash.dismissed.emit()
+		last_splash_skipped = false
 	else:
 		await splash.wait_dismissed()
+		last_splash_skipped = splash.was_skipped() if splash.has_method("was_skipped") else false
 	await splash.play_out()
 	_hide_biome_splash()
 
