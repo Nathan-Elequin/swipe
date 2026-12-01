@@ -2,8 +2,8 @@
 id: REQ-20261201-biome-hud-title-color
 status: open
 priority: normal
-pr: pending
-tip_sha: pending
+pr: 587
+tip_sha: 8056a98f
 branch: cursor/biome-hud-title-color-a83c
 created: 2026-12-01T20:55:00Z
 created_by: cloud-agent
