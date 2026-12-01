@@ -121,6 +121,35 @@ func _grant_matrix() -> bool:
 	## Normalize keeps helper stable.
 	SHELL.normalize_with_rules(rules, st)
 	failed = _check(failed, "normalize.still.verdant", SHELL.should_grant_tithe_lantern_on_start(st)) or failed
+	## Opening hand is always six: lantern takes one random slot (never a 7th).
+	var mix_n: int = SHELL.starter_hook_count(rules)
+	failed = _check(failed, "mix.is.six", mix_n == 6) or failed
+	failed = _check(
+		failed,
+		"random.with.lantern.is.five",
+		SHELL.opening_random_starter_count(rules, true) == 5
+	) or failed
+	failed = _check(
+		failed,
+		"random.without.lantern.is.six",
+		SHELL.opening_random_starter_count(rules, false) == 6
+	) or failed
+	failed = _check(
+		failed,
+		"hand.with.lantern.is.six",
+		SHELL.planned_opening_hand_size(rules, true) == 6
+	) or failed
+	failed = _check(
+		failed,
+		"hand.without.lantern.is.six",
+		SHELL.planned_opening_hand_size(rules, false) == 6
+	) or failed
+	failed = _check(
+		failed,
+		"hand.never.seven",
+		SHELL.planned_opening_hand_size(rules, true) == mix_n
+		and SHELL.planned_opening_hand_size(rules, false) == mix_n
+	) or failed
 	return failed
 
 
@@ -151,7 +180,7 @@ func _source_locks() -> bool:
 	var grant_fn: int = main_src.find("func _campaign_grant_starter_six")
 	failed = _check(failed, "grant.fn", grant_fn >= 0) or failed
 	if grant_fn >= 0:
-		var slice: String = main_src.substr(grant_fn, 900)
+		var slice: String = main_src.substr(grant_fn, 1200)
 		failed = _check(
 			failed,
 			"grant.not.loadout.lit",
@@ -162,6 +191,22 @@ func _source_locks() -> bool:
 			"grant.has.helper",
 			slice.find("should_grant_tithe_lantern_on_start") >= 0
 		) or failed
+		failed = _check(
+			failed,
+			"grant.uses.slot.count",
+			slice.find("opening_random_starter_count") >= 0
+		) or failed
+		failed = _check(
+			failed,
+			"grant.trims.tiers",
+			slice.find("while tiers.size() > random_n") >= 0
+		) or failed
+	failed = _check(
+		failed,
+		"shell.slot.helpers",
+		shell_src.find("func opening_random_starter_count") >= 0
+		and shell_src.find("func planned_opening_hand_size") >= 0
+	) or failed
 	failed = _check(
 		failed,
 		"tip_smoke.wired",

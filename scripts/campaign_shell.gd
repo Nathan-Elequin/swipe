@@ -948,6 +948,20 @@ static func should_grant_tithe_lantern_on_start(state: Dictionary) -> bool:
 	return int((run as Dictionary).get("biome_index", -1)) == 0
 
 
+## Random starter draws when lantern takes one of the six opening slots.
+## Total opening hand stays starter_hook_count (lantern + this many randoms).
+static func opening_random_starter_count(rules: Dictionary, grant_lantern: bool) -> int:
+	var total: int = starter_hook_count(rules)
+	if grant_lantern:
+		return maxi(0, total - 1)
+	return total
+
+
+## Planned opening hand size (always the mix total; lantern is never a 7th).
+static func planned_opening_hand_size(rules: Dictionary, grant_lantern: bool) -> int:
+	return opening_random_starter_count(rules, grant_lantern) + (1 if grant_lantern else 0)
+
+
 ## Lit = bring on next delve; dim = leave home. Ownership is unchanged.
 static func set_tithe_loadout_lit(state: Dictionary, lit: bool) -> void:
 	normalize(state)

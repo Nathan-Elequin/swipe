@@ -6521,7 +6521,15 @@ func _campaign_grant_starter_six() -> void:
 		return
 	_challenge_reshuffle_items()
 	var queue: Array = []
+	## SPI-14: lantern is one of the six opening slots (never a 7th).
+	var grant_lantern: bool = (
+		CAMPAIGN_SHELL.should_grant_tithe_lantern_on_start(_campaign.state)
+		and items_by_id.has("tithe_lantern")
+	)
 	var tiers: Array = CAMPAIGN_SHELL.starter_tiers(_campaign.rules, rng)
+	var random_n: int = CAMPAIGN_SHELL.opening_random_starter_count(_campaign.rules, grant_lantern)
+	while tiers.size() > random_n:
+		tiers.pop_back()
 	for raw_t in tiers:
 		var t: int = int(raw_t)
 		var iid: String = _challenge_take_item(t, "")
@@ -6535,9 +6543,8 @@ func _campaign_grant_starter_six() -> void:
 		var seated: Dictionary = _make_item(iid)
 		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, t), "draft")
 		queue.append(seated.duplicate(true))
-	## SPI-14: Grandpa's Lantern only on Verdant Hollow origin start (not other biomes).
-	## Ownership stays in cabin; pegboard lit no longer forces mid-map grants.
-	if CAMPAIGN_SHELL.should_grant_tithe_lantern_on_start(_campaign.state):
+	## Verdant origin only; ownership stays in cabin.
+	if grant_lantern:
 		var already := false
 		for raw_q in queue:
 			if typeof(raw_q) != TYPE_DICTIONARY:
@@ -6546,7 +6553,7 @@ func _campaign_grant_starter_six() -> void:
 			if str(q.get("card_id", q.get("id", ""))) == "tithe_lantern":
 				already = true
 				break
-		if not already and items_by_id.has("tithe_lantern"):
+		if not already:
 			var lantern: Dictionary = _make_item("tithe_lantern")
 			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
 			queue.append(lantern.duplicate(true))
