@@ -232,5 +232,15 @@ if [[ "$PORTAL_END" -ne 0 ]]; then
   exit "$PORTAL_END"
 fi
 
+# Slice 6: lever cutscene / reveal copy for Crystal, Ashen, Cinder.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/portal_cutscene_copy_selftest.gd
+PORTAL_COPY=$?
+set -e
+if [[ "$PORTAL_COPY" -ne 0 ]]; then
+  echo "PORTAL_CUTSCENE_COPY_SMOKE failed (exit $PORTAL_COPY)" >&2
+  exit "$PORTAL_COPY"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

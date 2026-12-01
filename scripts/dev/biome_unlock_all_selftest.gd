@@ -53,11 +53,11 @@ func _check_copy_keys() -> bool:
 		COPY.text("nib.portal.reveal.cabinet", "").strip_edges() != ""
 	) or failed
 	failed = _check(failed, "copy.endless.main", COPY.text("nib.portal.endless", "").find("bottom") >= 0) or failed
-	## Crystal splash line 1 stays the discovery line.
+	## Slice 6: Crystal splash line 1 is grandfather letter voice (no longer Nib discovery gag).
 	failed = _check(
 		failed,
 		"copy.crystal.1",
-		COPY.text("nib.portal.crystal.1", "") == "So THAT's what it does!"
+		COPY.text("nib.portal.crystal.1", "") == "I left you the levers for a reason."
 	) or failed
 	return failed
 
