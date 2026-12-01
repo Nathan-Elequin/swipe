@@ -2312,11 +2312,13 @@ func _tex_used(tex: Texture2D) -> Rect2:
 	if _used_cache.has(key):
 		return _used_cache[key]
 	var full := Rect2(0, 0, tex.get_width(), tex.get_height())
-	var img: Image = tex.get_image()
-	if img != null:
-		var used: Rect2i = img.get_used_rect()
-		if used.size.x >= 1 and used.size.y >= 1:
-			full = Rect2(used)
+	## SPI-4 PR4: skip `get_image()` on web (CPU decode hitch). Desktop keeps crop.
+	if not OS.has_feature("web"):
+		var img: Image = tex.get_image()
+		if img != null:
+			var used: Rect2i = img.get_used_rect()
+			if used.size.x >= 1 and used.size.y >= 1:
+				full = Rect2(used)
 	_used_cache[key] = full
 	return full
 

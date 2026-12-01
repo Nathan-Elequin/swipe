@@ -2,6 +2,7 @@ extends Control
 ## Monster cut-in (full-screen diagonal band) + item gutter banner. Queued: play → _drain → _show.
 
 const FX_RAYS := preload("res://scripts/fx_rays.gd")
+const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const SLASH_SHADER := preload("res://shaders/slash_lines.gdshader")
 const CIRCLE_TEX := preload("res://assets/dungeon/vfx/circle.png")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
@@ -181,6 +182,12 @@ func is_busy() -> bool:
 		if typeof(t) == TYPE_DICTIONARY and not bool(t.get("done", false)):
 			return true
 	return false
+
+
+## True while `_drain` still owns hold/slash-out (even after release_early).
+## Used by Main to coalesce full `_refresh` under reaction combos.
+func is_draining() -> bool:
+	return _draining or not _q.is_empty()
 
 
 ## Wait until queued tickets have released (done), without waiting for banner fade.
@@ -555,41 +562,40 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		await get_tree().process_frame
 
 
-## One-shot AnimatedSprite2D over the callout portrait (~12 fps). Freed on finish.
+## One-shot snap over the callout portrait (~12 fps). Uses FxOneShot pool (SPI-4).
 func _play_snap_overlay(texs: Array, fast: bool) -> void:
-	var frames := SpriteFrames.new()
-	frames.add_animation("snap")
-	frames.set_animation_speed("snap", 36.0 if fast else 12.0)
-	frames.set_animation_loop("snap", false)
+	var clean: Array = []
 	for t in texs:
 		if t is Texture2D and t != null:
-			frames.add_frame("snap", t)
-	if frames.get_frame_count("snap") < 1:
+			clean.append(t)
+	if clean.is_empty():
 		return
-	var spr := AnimatedSprite2D.new()
-	spr.name = "SnapFx"
-	spr.centered = true
-	spr.texture_filter = TEXTURE_FILTER_NEAREST
-	spr.z_index = 3
-	spr.sprite_frames = frames
-	var first: Texture2D = texs[0] as Texture2D
+	var first: Texture2D = clean[0] as Texture2D
 	var s: float = _portrait_scale_for(first)
-	spr.scale = _portrait_scale_vec(s)
-	# Portrait is top-left anchored around this visual center.
-	spr.position = Vector2(750.0, 610.0) + _cutin_shift()
+	var local_pos: Vector2 = Vector2(750.0, 610.0) + _cutin_shift()
+	## Control has no Node2D.to_global; map via canvas transform.
+	var gpos: Vector2 = get_global_transform() * local_pos
+	var fps: float = 36.0 if fast else 12.0
 	if _portrait != null:
 		_portrait.modulate.a = 0.0
-	add_child(spr)
-	spr.play("snap")
-	if spr.sprite_frames != null and spr.sprite_frames.get_frame_count("snap") > 0:
-		var snap_guard := 0
-		while is_instance_valid(spr) and spr.is_playing() and snap_guard < 90:
-			await get_tree().process_frame
-			snap_guard += 1
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, clean, gpos, absf(s), fps, false, 3, true)
+	if spr != null and is_instance_valid(spr):
+		## Match portrait facing (FxOneShot defaults flip_h false).
+		if _portrait_faces_left():
+			spr.scale = Vector2(-absf(spr.scale.x), spr.scale.y)
+		spr.name = "SnapFx"
+		if spr.is_playing():
+			var snap_guard := 0
+			while is_instance_valid(spr) and spr.is_playing() and snap_guard < 90:
+				await get_tree().process_frame
+				snap_guard += 1
+		else:
+			await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast), false).timeout
+		## Pool release is on animation_finished; stop early if aborted.
+		if _aborted and is_instance_valid(spr):
+			FX_ONESHOT.release(spr)
 	else:
 		await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast), false).timeout
-	if is_instance_valid(spr):
-		spr.queue_free()
 	if _portrait != null and not _aborted:
 		_portrait.modulate.a = 1.0
 

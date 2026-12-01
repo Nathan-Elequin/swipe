@@ -361,6 +361,25 @@ if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   exit "$SPI4_FX_POOL"
 fi
 
+# SPI-4 PR3+PR4: coalesce refresh under slash/reactions; web opaque rects; snap pool.
+# Expect token WEB_SLASH_REACTION_BUDGET_OK from scripts/dev/web_slash_reaction_budget_selftest.gd
+SLASH_REACT_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/web_slash_reaction_budget_selftest.gd >"$SLASH_REACT_OUT" 2>&1
+SLASH_REACT=$?
+set -e
+cat "$SLASH_REACT_OUT"
+if grep -q "WEB_SLASH_REACTION_BUDGET_OK" "$SLASH_REACT_OUT"; then
+  rm -f "$SLASH_REACT_OUT"
+  if [[ "$SLASH_REACT" -ne 0 ]]; then
+    echo "Note: web_slash_reaction_budget_selftest exited $SLASH_REACT after OK (continuing)"
+  fi
+else
+  echo "WEB_SLASH_REACTION_BUDGET_SMOKE failed (exit $SLASH_REACT)" >&2
+  rm -f "$SLASH_REACT_OUT"
+  exit 1
+fi
+
 # Grandpa's Map web budget: lane-capped living walkers, facing cache, pause when hidden.
 # Godot 4.7 headless can abort (exit 134) after HELD_MAP_WEB_BUDGET_OK while
 # freeing looping patrol tweens — treat the OK token as success (music_devchrome pattern).

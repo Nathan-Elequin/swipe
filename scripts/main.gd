@@ -951,6 +951,9 @@ var _clear_commit_visual_only: bool = false
 ## Item use is still on the stack (including the slay it caused). Dungeon clear
 ## waits so Recycler can copy the card that was just discarded before the parade.
 var _item_resolve_depth: int = 0
+## SPI-4 PR3: full `_refresh` deferred while Take/item resolve / slash drain runs.
+## Hearts / BLK / buttons still update so numbers stay readable under reactions.
+var _refresh_deferred: bool = false
 var _dungeon_clear_pending: bool = false
 ## On the stack while _enter_dungeon_clear is in its sync prefix (discard + token drop).
 var _clear_enter_depth: int = 0
@@ -11820,6 +11823,7 @@ func _clear_fight_input_lock() -> void:
 	if wheel_view != null:
 		wheel_view.busy = false
 	_sync_buttons()
+	_flush_deferred_refresh()
 
 
 func _unlock_if_fighting() -> void:
@@ -11895,6 +11899,7 @@ func _on_done() -> void:
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
 		await _begin_slay()
 		FRAME_METRICS.span_end("take_apply")
+		_flush_deferred_refresh()
 		return
 	if skip_swing_this_fight:
 		_log("on_click", "Done")
@@ -11902,12 +11907,14 @@ func _on_done() -> void:
 			sfx.play("click", -8.0)
 		await _resolve_then_continue(true)
 		FRAME_METRICS.span_end("take_apply")
+		_flush_deferred_refresh()
 		return
 	_log("on_click", "Done")
 	if sfx:
 		sfx.play("click", -8.0)
 	await _resolve_then_continue(false)
 	FRAME_METRICS.span_end("take_apply")
+	_flush_deferred_refresh()
 
 
 func _begin_slay(banner: String = "slay") -> void:
@@ -13291,15 +13298,18 @@ func _use_item(uid: int) -> void:
 	FRAME_METRICS.span_end("use_item_resolve")
 	if _undo_stale(token):
 		await _unlock_after_item_body()
+		_flush_deferred_refresh()
 		return
 	await _bleed_end()
 	if _undo_stale(token):
 		await _unlock_after_item_body()
+		_flush_deferred_refresh()
 		return
 	if in_tutorial:
 		_tutorial_item_used(str(it.get("card_id", "")))
 	_undo_finish_item()
 	await _unlock_after_item_body()
+	_flush_deferred_refresh()
 	call_deferred("_refresh")
 
 
@@ -30505,7 +30515,40 @@ func _triclops_sorry(index: int) -> void:
 		await get_tree().create_timer(0.35).timeout
 
 
+## True while Take/item resolve or slash drain should skip full HUD rebuilds.
+func _should_hold_full_refresh() -> bool:
+	if phase == "slaying":
+		return true
+	if _item_resolve_depth > 0:
+		return true
+	if ability_slash != null and ability_slash.has_method("is_draining") and ability_slash.is_draining():
+		return true
+	return false
+
+
+## Hearts / BLK / button locks only — no wheel/hotbar/tray rebuild.
+func _refresh_light() -> void:
+	_refresh_hearts()
+	_refresh_blk(true)
+	_sync_buttons()
+
+
+func _flush_deferred_refresh() -> void:
+	if not _refresh_deferred:
+		return
+	if _should_hold_full_refresh():
+		return
+	_refresh_deferred = false
+	_refresh()
+
+
 func _refresh() -> void:
+	## SPI-4 PR3: coalesce full rebuilds under portrait-slash / reaction combos.
+	if _should_hold_full_refresh():
+		_refresh_deferred = true
+		_refresh_light()
+		return
+	_refresh_deferred = false
 	_clear_legacy_item_shrouds()
 	_sync_log_panel()
 	_sync_wheel_stats()
