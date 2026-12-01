@@ -35,6 +35,7 @@ const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 ## Left of fireplace: study → workshop → loft. Right: trophy hall.
 const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
+const CHEAT_CODES := preload("res://scripts/dev/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
@@ -258,6 +259,7 @@ var _rng := RandomNumberGenerator.new()
 
 var _trophy_board = null
 var _board_sequences = null
+var _cheat_modal = null
 var board_face: int = 0
 var board_viewed: Dictionary = {}
 ## Session-only: pulse this stamp next time the start picker / held map opens.
@@ -4538,6 +4540,13 @@ func _build_overlays() -> void:
 		_overlay_name = ""
 	)
 	_overlays.add_child(_card)
+	_cheat_modal = preload("res://scripts/cabin/cheat_code_modal.gd").new()
+	_cheat_modal.setup()
+	_cheat_modal.closed.connect(func() -> void:
+		_overlay_name = ""
+	)
+	_cheat_modal.submitted.connect(_on_cheat_code_submitted)
+	_overlays.add_child(_cheat_modal)
 	_dialog = preload("res://scripts/cabin/cabin_dialog.gd").new()
 	_dialog.setup(self)
 	add_child(_dialog)
@@ -5019,6 +5028,111 @@ func _show_toast(key: String, vars: Dictionary = {}) -> void:
 	tw.tween_property(_toast, "position:y", -26.0 * PX, 0.18)
 
 
+## SPI-8: Mountain Model → Grandfather's combination (tester codes on public itch).
+func _open_cheat_code_modal() -> void:
+	if _cheat_modal == null:
+		return
+	hide_hover_tag()
+	_overlay_name = "cheat_code"
+	_overlays.z_index = 20
+	_cheat_modal.open_modal()
+
+
+func _cheat_code_entries() -> Array:
+	var main_n = _main_ref()
+	if main_n != null and main_n.has_method("_campaign_item_entries"):
+		var live: Array = main_n._campaign_item_entries()
+		if not live.is_empty():
+			return live
+	## Synthetic fallback so codes still bank when main is unavailable.
+	var out: Array = []
+	for pool in ["b1", "b2", "b3", "b4", "b5"]:
+		for i in 12:
+			out.append({"id": "cheat_%s_%d" % [pool, i], "pool": pool})
+	return out
+
+
+func _on_cheat_code_submitted(code: String) -> void:
+	if _campaign_shell == null or typeof(_campaign_shell.state) != TYPE_DICTIONARY:
+		if _cheat_modal:
+			_cheat_modal.show_wrong()
+		return
+	var rules: Dictionary = _campaign_rules if not _campaign_rules.is_empty() else _campaign_shell.rules
+	var ctx := {
+		"rules": rules,
+		"state": _campaign_shell.state,
+		"entries": _cheat_code_entries(),
+	}
+	var res: Dictionary = CHEAT_CODES.apply(str(code), ctx)
+	if not bool(res.get("ok", false)):
+		if _cheat_modal:
+			if bool(res.get("skipped", false)):
+				_cheat_modal.show_status_key(str(res.get("toast_key", "cabin.dev.code.wrong")))
+			else:
+				_cheat_modal.show_wrong()
+		return
+	if _campaign_shell.has_method("write"):
+		_campaign_shell.write()
+	sync_swiped_from_banked()
+	var toast_key := str(res.get("toast_key", ""))
+	var toast_vars: Dictionary = res.get("toast_vars", {})
+	if typeof(toast_vars) != TYPE_DICTIONARY:
+		toast_vars = {}
+	var detail := str(res.get("detail", ""))
+	if detail != "" and toast_key == "cabin.dev.code.toast.migration":
+		## Surface migration report in toast body via status, then toast.
+		if _cheat_modal:
+			_cheat_modal.show_status_key(toast_key)
+	if _cheat_modal:
+		_cheat_modal.close()
+	if toast_key != "":
+		_show_toast(toast_key, toast_vars)
+	await _run_cheat_action(str(res.get("action", "")), str(res.get("detail", "")))
+
+
+func _run_cheat_action(action: String, detail: String) -> void:
+	match action:
+		"fresh_all":
+			clear_to_fresh_save()
+			_snap_to("main")
+			_refresh_trophy_after_cheat()
+		"reload_cabin":
+			_snap_to("main")
+			_refresh_trophy_after_cheat()
+		"portal":
+			_refresh_trophy_after_cheat()
+			if not is_room_unlocked("hall"):
+				_grant_all_rooms()
+			_snap_to("hall")
+			await _on_trophy_lever_pulled(int(detail))
+		"ceremony":
+			_snap_to("main")
+			_refresh_trophy_after_cheat()
+			call_deferred("_maybe_play_tithe_ceremony")
+		"true_ending":
+			_snap_to("main")
+			_refresh_trophy_after_cheat()
+			var pending := CAMPAIGN_SHELL.take_tithe_ending_pending(_campaign_shell.state)
+			if _campaign_shell.has_method("write"):
+				_campaign_shell.write()
+			if pending == "true":
+				await play_tithe_throw_ending()
+		_:
+			_refresh_trophy_after_cheat()
+
+
+func _refresh_trophy_after_cheat() -> void:
+	if _trophy_board != null and is_instance_valid(_trophy_board):
+		var rules: Dictionary = _campaign_rules if not _campaign_rules.is_empty() else (
+			_campaign_shell.rules if _campaign_shell != null else {}
+		)
+		var state := _campaign_shell_live_state()
+		_trophy_board.setup(rules, items_by_id, state, _hall_seen_dict(), [])
+		_trophy_board.set_campaign_state(state)
+	_refresh_tithe_pegboard()
+	_refresh_rooms()
+
+
 func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}) -> void:
 	var t: String = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
 	if t == "":
@@ -5241,8 +5355,7 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 		"Journal":
 			_open_journal()
 		"MountainModel":
-			var k: String = "cabin.model.none" if deepest_belly <= 0 else "cabin.model.deepest"
-			show_hover_tag(k, null, {"n": deepest_belly})
+			_open_cheat_code_modal()
 		"Drawer":
 			_on_drawer()
 		"Dummy":
