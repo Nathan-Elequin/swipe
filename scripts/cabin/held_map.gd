@@ -189,7 +189,7 @@ func destination_visible(pool: String) -> bool:
 	return _pin_with_meta(pool, "destination_visible") != null
 
 
-## Fresh-start launch hit exists for this pool (can_start / Endless open).
+## Fresh-start launch hit exists for this pool (is_biome_startable / Endless open).
 func destination_launchable(pool: String) -> bool:
 	return _launch_hit(pool) != null
 
@@ -282,9 +282,10 @@ func _rebuild() -> void:
 		var b: Dictionary = biomes[i]
 		var pool := str(b.get("id", "b%d" % (i + 1)))
 		var spot: Vector2 = TRAIL[i + 1]
-		## Three states (Package D): unknown / known / shortcut-startable.
-		var unlocked: bool = SHELL.biome_unlocked(_rules, _state, i)
-		var launchable: bool = SHELL.can_start(_rules, _state, i)
+		## Slice 2: launch uses is_biome_startable (lever / Abyss cabinet).
+		## Visible if portal-known OR startable (Abyss can start without a lever).
+		var launchable: bool = SHELL.is_biome_startable(_rules, _state, i)
+		var unlocked: bool = SHELL.biome_unlocked(_rules, _state, i) or launchable
 		if not unlocked:
 			_add_fog_unknown(spot, str(b.get("name", pool)), pool)
 		elif launchable:

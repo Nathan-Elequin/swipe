@@ -235,8 +235,8 @@ func _init() -> void:
 	Shell.open_portal(rules, su2a, "b1")
 	failed = _assert(
 		case_rows, failed, "U2.lever_opens_destination",
-		"open_portal after 5 unlocks Crystal Cavern destination; start stays D1",
-		Shell.biome_unlocked(rules, su2a, 1) and not Shell.can_start(rules, su2a, 1),
+		"open_portal after 5 unlocks Crystal Cavern destination and makes it startable",
+		Shell.biome_unlocked(rules, su2a, 1) and Shell.can_start(rules, su2a, 1),
 		"dest1=%s can_start1=%s" % [Shell.biome_unlocked(rules, su2a, 1), Shell.can_start(rules, su2a, 1)]
 	) or failed
 	var su2b: Dictionary = Shell.fresh_state()
@@ -270,12 +270,12 @@ func _init() -> void:
 	var stamp2: Dictionary = Shell.open_portal(rules, su3, "b1")
 	failed = _assert(
 		case_rows, failed, "U3.later_bank_no_repeated_unlock_stamp",
-		"repeat A → +0; new F → +1; portal again not first; destination stays; start stays D1",
+		"repeat A → +0; new F → +1; portal again not first; destination stays startable",
 		(ru3_dup.get("added", []) as Array).is_empty()
 		and (ru3_new.get("added", []) as Array) == [F]
 		and Shell.cabinet_count(su3, "b1") == 6
 		and Shell.biome_unlocked(rules, su3, 1)
-		and not Shell.can_start(rules, su3, 1)
+		and Shell.can_start(rules, su3, 1)
 		and Shell.can_start(rules, su3, 0)
 		and not bool(stamp2.get("first", true))
 		and Shell.map_piece_count(su3) == 1,

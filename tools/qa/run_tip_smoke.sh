@@ -192,5 +192,15 @@ if [[ "$FREEZE_GUARD" -ne 0 ]]; then
   exit "$FREEZE_GUARD"
 fi
 
+# Slice 2: lever / Abyss-cabinet fresh-start eligibility.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/biome_start_eligibility_selftest.gd
+ELIG=$?
+set -e
+if [[ "$ELIG" -ne 0 ]]; then
+  echo "BIOME_START_ELIGIBILITY_SMOKE failed (exit $ELIG)" >&2
+  exit "$ELIG"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0

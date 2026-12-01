@@ -37,18 +37,28 @@ func _init() -> void:
 	failed = _check(failed, "5.b1.lights", MODEL.lights_lit(rules, lit5, face_b1) == 5) or failed
 	failed = _check(failed, "5.b1.lever_ready", MODEL.lever_state(rules, lit5, face_b1) == &"ready") or failed
 
-	## Pull opens portal → Known (unlocked) but not startable; Push works.
+	## Pull opens portal → immediately startable (Slice 2); Push works.
 	var opened: Dictionary = SHELL.open_portal(rules, lit5, "b1")
 	failed = _check(failed, "pull.stamps.b2", str(opened.get("id", "")) == "b2") or failed
 	failed = _check(failed, "pull.portal.b2", SHELL.portal_opened(lit5, "b2")) or failed
 	failed = _check(failed, "pull.biome_unlocked.b2", SHELL.biome_unlocked(rules, lit5, 1)) or failed
-	failed = _check(failed, "pull.still_no_start.b2", not SHELL.can_start(rules, lit5, 1)) or failed
+	failed = _check(failed, "pull.can_start.b2", SHELL.can_start(rules, lit5, 1)) or failed
+	failed = _check(failed, "pull.is_biome_startable.b2", SHELL.is_biome_startable(rules, lit5, 1)) or failed
 	failed = _check(failed, "pull.can_push", SHELL.can_push(rules, lit5)) or failed
 	failed = _check(failed, "pull.no_nib", not SHELL.push_needs_nib(rules, lit5)) or failed
 	failed = _check(failed, "pull.lever_spent", MODEL.lever_state(rules, lit5, face_b1) == &"spent") or failed
 	failed = _check(failed, "pull.lights_latched", MODEL.lights_lit(rules, lit5, face_b1) == 5) or failed
 
-	## 100% board → shortcut
+	## Abyss: startable from Cinder cabinet quota (no lever required).
+	var abyss_start: Dictionary = SHELL.fresh_state()
+	abyss_start["migrated_board_v1"] = true
+	_fill_stored(abyss_start, "b4", 5)
+	SHELL.normalize_with_rules(rules, abyss_start)
+	failed = _check(failed, "abyss.cabinet.b4", SHELL.cabinet_count(abyss_start, "b4") == 5) or failed
+	failed = _check(failed, "abyss.can_start.b5", SHELL.can_start(rules, abyss_start, 4)) or failed
+	failed = _check(failed, "abyss.no_portal.needed", not SHELL.biome_unlocked(rules, abyss_start, 4)) or failed
+
+	## 100% board → shortcut grant still latches (Slice 3 removes); start already true via portal.
 	var full: Dictionary = SHELL.fresh_state()
 	_fill_stored(full, "b1", 14)
 	SHELL.open_portal(rules, full, "b1")

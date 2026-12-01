@@ -182,17 +182,18 @@ func _case_reject_ineligible_no_mutation(main: Node) -> bool:
 	main._campaign.state = Shell.fresh_state()
 	main._campaign_on = false
 	main._splash_busy = false
-	## D2 destination open does not license D2 fresh start (one-behind).
+	## Cabinet full without lever: destination still shut, not startable.
+	main._campaign.state["migrated_board_v1"] = true
 	_fill_pool(main._campaign.rules, main._campaign.state, "b1", 5)
 	failed = _check(
 		failed,
-		"setup_d2_dest_open_not_startable",
-		Shell.biome_unlocked(main._campaign.rules, main._campaign.state, 1)
+		"setup_cabinet_full_portal_still_shut",
+		not Shell.biome_unlocked(main._campaign.rules, main._campaign.state, 1)
 		and not Shell.can_start(main._campaign.rules, main._campaign.state, 1)
 	) or failed
 	failed = _check(
 		failed,
-		"allowed_rejects_d2_when_only_d2_unlocked",
+		"allowed_rejects_d2_before_lever",
 		not main._campaign_launch_allowed(1, false, false)
 	) or failed
 	var before := _fingerprint(main)
@@ -273,18 +274,20 @@ func _case_eligible_normal_and_shortcut(main: Node) -> bool:
 		main._campaign_launch_allowed(0, false, false)
 		and Shell.can_start(main._campaign.rules, main._campaign.state, 0)
 	) or failed
-	## Unlock through D3 → D2 fresh-start shortcut (one-behind).
+	## Lever portals: Crystal startable; Ashen after its portal too.
+	main._campaign.state["migrated_board_v1"] = true
 	_fill_pool(main._campaign.rules, main._campaign.state, "b1", 5)
 	_fill_pool(main._campaign.rules, main._campaign.state, "b2", 5)
+	Shell.open_portal(main._campaign.rules, main._campaign.state, "b1")
 	failed = _check(
 		failed,
-		"eligible_shortcut_d2_after_d3",
+		"eligible_d2_after_lever",
 		Shell.can_start(main._campaign.rules, main._campaign.state, 1)
 		and main._campaign_launch_allowed(1, true, false)
 	) or failed
 	failed = _check(
 		failed,
-		"eligible_still_rejects_d3_fresh",
+		"eligible_still_rejects_d3_before_its_lever",
 		not main._campaign_launch_allowed(2, true, false)
 	) or failed
 	## Initialize once via the same shell entry `_begin_campaign_delve` uses.

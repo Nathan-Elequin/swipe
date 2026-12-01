@@ -3910,7 +3910,8 @@ func _on_map_peek_closed() -> void:
 	get_tree().paused = false
 
 
-## Revalidate every map→delve launch against CampaignShell.can_start (one-behind).
+## Revalidate every map→delve launch against CampaignShell.is_biome_startable.
+## Slice 2: lever (or Abyss cabinet quota) — not one-behind / shortcut-required.
 ## Rejects bypass / ineligible / stale index / in-run peek before splash or reset.
 ## Push deeper stays on `_adventure_continue` and must never route through here.
 func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> bool:
@@ -3926,7 +3927,7 @@ func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> boo
 		return false
 	if endless:
 		return bool(_campaign.state.get("endless_unlocked", false))
-	return CAMPAIGN_SHELL.can_start(_campaign.rules, _campaign.state, index)
+	return CAMPAIGN_SHELL.is_biome_startable(_campaign.rules, _campaign.state, index)
 
 
 func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
