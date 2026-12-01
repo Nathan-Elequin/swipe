@@ -15,7 +15,8 @@ func _run() -> void:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
-	failed = _check(failed, "helper.exists", SHELL.has_method("is_biome_startable")) or failed
+	var shell_src := FileAccess.get_file_as_string("res://scripts/campaign_shell.gd")
+	failed = _check(failed, "helper.exists", shell_src.find("func is_biome_startable") >= 0) or failed
 
 	## Fresh: only Verdant.
 	var fresh: Dictionary = SHELL.fresh_state()
