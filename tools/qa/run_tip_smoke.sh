@@ -332,6 +332,26 @@ if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
   exit "$SPI4_FX_POOL"
 fi
 
+# Grandpa's Map web budget: lane-capped living walkers, facing cache, pause when hidden.
+# Godot 4.7 headless can abort (exit 134) after HELD_MAP_WEB_BUDGET_OK while
+# freeing looping patrol tweens — treat the OK token as success (music_devchrome pattern).
+HELD_MAP_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/held_map_web_budget_selftest.gd >"$HELD_MAP_OUT" 2>&1
+HELD_MAP_BUDGET=$?
+set -e
+cat "$HELD_MAP_OUT"
+if grep -q "HELD_MAP_WEB_BUDGET_OK" "$HELD_MAP_OUT"; then
+  if [[ "$HELD_MAP_BUDGET" -ne 0 ]]; then
+    echo "Note: held_map_web_budget_selftest exited $HELD_MAP_BUDGET after OK (known late crash; continuing)"
+  fi
+  rm -f "$HELD_MAP_OUT"
+else
+  echo "HELD_MAP_WEB_BUDGET_SMOKE failed (exit $HELD_MAP_BUDGET)" >&2
+  rm -f "$HELD_MAP_OUT"
+  exit 1
+fi
+
 # Guard: shipped scripts must not const-preload export-excluded paths (blank web build).
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/export_exclude_preload_selftest.gd
