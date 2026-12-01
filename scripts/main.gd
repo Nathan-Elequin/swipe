@@ -58,6 +58,7 @@ const HOME_CABIN := preload("res://scripts/home_cabin.gd")
 const SHOT_CLI := preload("res://scripts/shot_cli.gd")
 const BUILD_STAMP := preload("res://scripts/build_stamp.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
+const WEB_RESOLVE_FX_WARM := preload("res://scripts/web_resolve_fx_warm.gd")
 const HOT_EMPTY := preload("res://scripts/hot_empty_slot.gd")
 const REVIEW_STAGE := preload("res://scripts/review_stage.gd")
 const RECENT_EDITS := preload("res://scripts/recent_edits.gd")
@@ -1077,6 +1078,8 @@ func _ready() -> void:
 	_refresh()
 	if sfx and (home_cabin == null or not home_cabin.visible):
 		sfx.start_music()
+	# Spread Take/item FX + slash shader warm while still on title (web / editor).
+	call_deferred("_kick_web_resolve_fx_warm")
 	if covering_ids != "" and logic_qa != null:
 		call_deferred("_kick_covering", covering_ids)
 	elif scenario_ids != "" and logic_qa != null:
@@ -1085,6 +1088,10 @@ func _ready() -> void:
 		call_deferred("_kick_shots")
 	elif PLAYTEST_FLAG.on():
 		call_deferred("_open_playtest_hub")
+
+
+func _kick_web_resolve_fx_warm() -> void:
+	WEB_RESOLVE_FX_WARM.maybe_start(self, ability_slash, art)
 
 
 func _covering_cli_ids() -> String:

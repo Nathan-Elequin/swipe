@@ -454,11 +454,46 @@ const FX_WARM_STEMS := [
 	"hub_shield_crack",
 ]
 
+## Take / item-resolve stems for the spread web warm (PR1). Hit / blood / poof
+## already sit in FX_WARM_STEMS; ITEM_STRIKE fills the first-use strike hitch.
+const RESOLVE_WARM_CORE := [
+	"hit_light", "hit_heavy", "blood_splat", "defeat_poof",
+]
+
 
 static func warm_fx_cache() -> void:
 	var loader = new()
 	for stem in FX_WARM_STEMS:
 		loader.fx_frames(str(stem))
+
+
+## Ordered unique stems for title-time spread warm (textures into `_fx_frames_cache`).
+## Does not replace `warm_fx_cache` — callers still run that at boot.
+static func resolve_warm_stems() -> PackedStringArray:
+	var out := PackedStringArray()
+	var seen: Dictionary = {}
+	for stem in RESOLVE_WARM_CORE:
+		var id: String = str(stem).strip_edges()
+		if id == "" or seen.has(id):
+			continue
+		seen[id] = true
+		out.append(id)
+	for card_id in ITEM_STRIKE.keys():
+		var strike: String = str(ITEM_STRIKE[card_id]).strip_edges()
+		if strike == "" or seen.has(strike):
+			continue
+		seen[strike] = true
+		out.append(strike)
+	return out
+
+
+## Load one resolve stem into the shared frame cache. Returns the frame list
+## (possibly empty if the PNG strip is missing).
+static func warm_resolve_stem(stem: String) -> Array:
+	var id: String = str(stem).strip_edges()
+	if id == "":
+		return []
+	return new().fx_frames(id)
 
 
 ## Load `<dir>/<stem>_f0.png`, `_f1`… until a frame is missing. Tries FX_FRAME_DIRS.

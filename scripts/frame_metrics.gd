@@ -26,6 +26,7 @@ const FEEL_SPANS: Array[String] = [
 	"use_item_resolve",
 	"take_apply",
 	"draft_to_hotbar",
+	"web_fx_warm",
 ]
 
 ## Scorecard shared hitch sits ~98–101 ms; 50 ms catches that band without
