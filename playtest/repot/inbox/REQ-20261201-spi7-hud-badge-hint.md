@@ -2,8 +2,8 @@
 id: REQ-20261201-spi7-hud-badge-hint
 status: open
 priority: normal
-pr: 0
-tip_sha: pending
+pr: 581
+tip_sha: 8ecd42b9
 branch: cursor/spi7-hud-badge-hint-a83c
 created: 2026-12-01T17:50:00Z
 created_by: cloud-agent
