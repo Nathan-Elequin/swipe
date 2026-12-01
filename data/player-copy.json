@@ -8024,6 +8024,41 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.victory.tithe_hint",
+			"text": "Something is missing. Next time, start at Verdant Hollow and keep Grandfather's lantern all the way down.",
+			"where": "Slice 10 — Abyss clear without Tithe true ending (normal victory hint)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.1",
+			"text": "I threw the lantern like a fetch toy into the dark.",
+			"where": "Slice 10 Tithe throw ending — letter line 1"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.2",
+			"text": "It chased the light — gleeful, like a collection plate finally coming due.",
+			"where": "Slice 10 Tithe throw ending — letter line 2 (horror reclaim)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.3",
+			"text": "All my luck and loot? That was the deal. The Abyss always wanted its light back.",
+			"where": "Slice 10 Tithe throw ending — letter line 3 (deal reveal)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.ending.tithe.4",
+			"text": "You carried it the whole way down. I am sorry. And grateful.",
+			"where": "Slice 10 Tithe throw ending — letter line 4"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.victory.instructions",
 			"text": "Screenshot this screen and post it in my Discord to claim your spot.",
 			"where": "BIG victory screenshot instructions"

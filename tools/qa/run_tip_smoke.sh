@@ -272,5 +272,15 @@ if [[ "$TITHE_CER" -ne 0 ]]; then
   exit "$TITHE_CER"
 fi
 
+# Slice 10: Tithe throw ending vs normal Abyss victory + hint.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/tithe_throw_ending_selftest.gd
+TITHE_THROW=$?
+set -e
+if [[ "$TITHE_THROW" -ne 0 ]]; then
+  echo "TITHE_THROW_ENDING_SMOKE failed (exit $TITHE_THROW)" >&2
+  exit "$TITHE_THROW"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
