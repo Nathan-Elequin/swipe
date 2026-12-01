@@ -428,6 +428,18 @@ func _build() -> void:
 	_root.modulate.a = 0.0
 	add_child(_root)
 
+	## Opaque full-viewport floor so the fight wheel/hotbar under this layer never
+	## peeks through gaps (taller expand viewports) or while art fades in/out.
+	## Matches project.godot default_clear_color / letterbox bars.
+	var backing := ColorRect.new()
+	backing.name = "FullBacking"
+	backing.color = Color(0.102, 0.09, 0.078, 1.0)
+	backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backing.z_as_relative = false
+	backing.z_index = -30
+	_root.add_child(backing)
+
 	## Art stack sits below BiomeAmbient absolute z (−7…9). Chrome sits above (CHROME_Z).
 	_art = TextureRect.new()
 	_art.name = "Art"

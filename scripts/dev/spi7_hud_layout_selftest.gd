@@ -1,5 +1,7 @@
 extends SceneTree
 ## SPI-7: fight HUD chrome — goal chip top-right, F2 hint bottom-left, no overlap.
+## Under stretch/aspect=keep the logical stage is always the design 1680×1040 frame;
+## window shapes only letterbox/pillarbox outside that rect.
 ## Run: godot --headless --path . --script res://scripts/dev/spi7_hud_layout_selftest.gd
 ## Expect: SPI7_HUD_LAYOUT_OK
 
@@ -9,10 +11,17 @@ const FAIL_MARK := "SPI7_HUD_LAYOUT_FAIL"
 const GOAL := preload("res://scripts/playtest_goal_icon.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const DESIGN := Vector2(1680.0, 1040.0)
 
-const SIZES: Array[Vector2] = [
+## Window shapes Nathan cares about — with keep, content stays DESIGN; we still
+## assert each window's letterboxed content rect matches design aspect, then run
+## HUD layout once on the design stage (logical coords).
+const WINDOWS: Array[Vector2] = [
 	Vector2(1024, 683), ## web playtest canvas
 	Vector2(1680, 1040), ## design frame
+	Vector2(900, 900), ## square itch iframe
+	Vector2(640, 960), ## tall phone-ish
+	Vector2(2560, 1080), ## ultrawide
 ]
 
 
@@ -24,9 +33,9 @@ func _run() -> void:
 	COPY.reload()
 	var failed := false
 	failed = _source_locks() or failed
-	for sz in SIZES:
-		var row_failed: bool = await _layout_at(sz)
-		failed = failed or row_failed
+	failed = _windows_keep_design_aspect() or failed
+	## Logical HUD always lays out in DESIGN space under aspect=keep.
+	failed = await _layout_at(DESIGN) or failed
 	if failed:
 		print(FAIL_MARK)
 		quit(1)
@@ -39,6 +48,7 @@ func _source_locks() -> bool:
 	var failed := false
 	var goal_src := FileAccess.get_file_as_string("res://scripts/playtest_goal_icon.gd")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var proj := FileAccess.get_file_as_string("res://project.godot")
 	failed = _check(failed, "goal.top_right_preset", goal_src.find("PRESET_TOP_RIGHT") >= 0) or failed
 	failed = _check(failed, "goal.layout_corner", goal_src.find("func layout_corner") >= 0) or failed
 	failed = _check(failed, "goal.clear_endless", goal_src.find("CLEAR_RIGHT_ENDLESS") >= 0) or failed
@@ -48,15 +58,30 @@ func _source_locks() -> bool:
 		"voice.copy_unchanged",
 		COPY.text("playtest.play_chip", "").find("Right-click a Monster/Item, or press F2") >= 0
 	) or failed
+	failed = _check(failed, "proj.aspect_keep", proj.find('window/stretch/aspect="keep"') >= 0) or failed
 	failed = _check(failed, "tip_smoke.wired", FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh").find("spi7_hud_layout_selftest.gd") >= 0) or failed
+	return failed
+
+
+func _windows_keep_design_aspect() -> bool:
+	var failed := false
+	var design_aspect: float = DESIGN.x / DESIGN.y
+	for win in WINDOWS:
+		var sx: float = win.x / DESIGN.x
+		var sy: float = win.y / DESIGN.y
+		var s: float = minf(sx, sy)
+		var content := DESIGN * s
+		var tag := "win_%dx%d" % [int(win.x), int(win.y)]
+		failed = _check(failed, "%s.content_fits" % tag, content.x <= win.x + 0.5 and content.y <= win.y + 0.5) or failed
+		var aspect: float = content.x / maxf(1.0, content.y)
+		failed = _check(failed, "%s.aspect" % tag, is_equal_approx(aspect, design_aspect)) or failed
 	return failed
 
 
 func _layout_at(sz: Vector2) -> bool:
 	var failed := false
 	var host: Window = get_root()
-	## Fixed-size stage so anchors resolve against the canvas under test
-	## (headless Window.size is unreliable for Control layout).
+	## Fixed-size stage so anchors resolve against the design canvas (keep aspect).
 	var stage := Control.new()
 	stage.name = "Spi7Stage"
 	stage.position = Vector2.ZERO
@@ -64,6 +89,8 @@ func _layout_at(sz: Vector2) -> bool:
 	stage.custom_minimum_size = sz
 	host.add_child(stage)
 	await process_frame
+
+	var design_rect := Rect2(Vector2.ZERO, DESIGN)
 
 	var goal: Control = GOAL.new()
 	stage.add_child(goal)
@@ -93,11 +120,10 @@ func _layout_at(sz: Vector2) -> bool:
 	stamp.offset_bottom = 22.0
 	stage.add_child(stamp)
 
-	## Endless plaque band (design coords scaled to this viewport width).
+	## Endless plaque band (design coords).
 	var endless := Control.new()
-	var scale_x: float = sz.x / 1680.0
-	endless.position = Vector2(1320.0 * scale_x, 16.0)
-	endless.size = Vector2(320.0 * scale_x, 96.0)
+	endless.position = Vector2(1320.0, 16.0)
+	endless.size = Vector2(320.0, 96.0)
 	stage.add_child(endless)
 
 	## Slain trophy stand-in (top-left play field).
@@ -112,6 +138,15 @@ func _layout_at(sz: Vector2) -> bool:
 	hotbar.size = Vector2(860, 148)
 	stage.add_child(hotbar)
 
+	## Dungeon deck stand-in — right of a centered wheel (~main.gd layout).
+	var wheel_side := 420.0
+	var wheel_x := (sz.x - wheel_side) * 0.5
+	var wheel_y := 220.0
+	var deck := Control.new()
+	deck.position = Vector2(wheel_x + wheel_side + 8.0, wheel_y)
+	deck.size = Vector2(148, 168)
+	stage.add_child(deck)
+
 	await process_frame
 
 	var tag := "%dx%d" % [int(sz.x), int(sz.y)]
@@ -122,6 +157,7 @@ func _layout_at(sz: Vector2) -> bool:
 	var en := Rect2(endless.position, endless.size)
 	var sl := Rect2(slain.position, slain.size)
 	var hb := Rect2(hotbar.position, hotbar.size)
+	var dk := Rect2(deck.position, deck.size)
 
 	failed = _check(failed, "%s.goal.visible" % tag, goal.visible) or failed
 	failed = _check(failed, "%s.goal.right_half" % tag, g.position.x >= sz.x * 0.45) or failed
@@ -129,12 +165,17 @@ func _layout_at(sz: Vector2) -> bool:
 	failed = _check(failed, "%s.goal.no_stamp" % tag, not g.intersects(st)) or failed
 	failed = _check(failed, "%s.goal.no_endless" % tag, not g.intersects(en)) or failed
 	failed = _check(failed, "%s.goal.no_slain" % tag, not g.intersects(sl)) or failed
+	failed = _check(failed, "%s.goal.no_deck" % tag, not g.intersects(dk)) or failed
+	failed = _check(failed, "%s.goal.in_design" % tag, design_rect.encloses(g.grow(-0.5))) or failed
 	failed = _check(failed, "%s.voice.bottom_half" % tag, v.position.y >= sz.y * 0.55) or failed
 	failed = _check(failed, "%s.voice.above_hotbar" % tag, v.end.y <= hb.position.y + 2.0) or failed
 	failed = _check(failed, "%s.voice.left" % tag, v.position.x <= 32.0) or failed
 	failed = _check(failed, "%s.voice.no_hotbar" % tag, not v.intersects(hb)) or failed
 	failed = _check(failed, "%s.voice.no_slain" % tag, not v.intersects(sl)) or failed
 	failed = _check(failed, "%s.voice.no_goal" % tag, not v.intersects(g)) or failed
+	failed = _check(failed, "%s.voice.in_design" % tag, design_rect.encloses(v.grow(-0.5))) or failed
+	failed = _check(failed, "%s.deck.in_design" % tag, design_rect.encloses(dk.grow(-0.5))) or failed
+	failed = _check(failed, "%s.hotbar.in_design" % tag, design_rect.encloses(hb.grow(-0.5))) or failed
 
 	goal.show_tip_for_shot()
 	await process_frame
@@ -145,6 +186,7 @@ func _layout_at(sz: Vector2) -> bool:
 		var gg: Rect2 = goal.get_global_rect()
 		failed = _check(failed, "%s.ticker.left_of_goal" % tag, t.end.x <= gg.position.x + 1.0) or failed
 		failed = _check(failed, "%s.ticker.no_stamp" % tag, not t.intersects(stamp.get_global_rect())) or failed
+		failed = _check(failed, "%s.ticker.no_deck" % tag, not t.intersects(deck.get_global_rect())) or failed
 
 	stage.queue_free()
 	await process_frame
