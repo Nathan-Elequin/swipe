@@ -148,3 +148,15 @@ Preset **0 “Web”** (public) is the same thread/compression pattern but **wit
 - No game-code changes.  
 - No rewrite of combat, item resolution, or CombatFxBudget.  
 - No claim of FPS numbers, F8 captures, or itch verification from this cloud run.
+
+---
+
+## Post-fix status
+
+| PR | Status | Notes |
+|----|--------|-------|
+| **1 — Warm FX + slash shader** | Merged (#568) | Title/web warm of resolve stems + slash shader; cloud did not measure itch. |
+| **2 — FxOneShot pool** | This change | `scripts/fx_oneshot.gd` recycles non-looping sprites (cap 24) and caches `SpriteFrames` by texture key; empty pool allocates (old path). Looping plays still allocate. `web_resolve_fx_warm.gd` returns warm sprites via `release`. Headless `fx_oneshot_pool_selftest.gd` asserts same instance after release and no host children after a burst. **No web/itch FPS measurement from cloud.** |
+| **3 — Coalesce `_refresh`** | Not started | — |
+| **4 — Web-safe opaque rects** | Not started | — |
+| **5 — Cheaper `_capture_run`** | Not started | — |

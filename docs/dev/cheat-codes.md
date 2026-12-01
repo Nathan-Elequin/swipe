@@ -2,7 +2,7 @@
 
 Tester combination box on the cabin **Mountain Model** (hover: Grandfather's lockbox). Public itch build; new players can open it but will not know the codes.
 
-Table: `scripts/dev/cheat_codes.gd`  
+Table: `scripts/cabin/cheat_codes.gd` (must stay outside `scripts/dev/*` — that folder is export-excluded)  
 UI: `scripts/cabin/cheat_code_modal.gd`  
 Copy keys: `cabin.dev.*` in `data/player-copy.json`
 

@@ -312,5 +312,25 @@ if [[ "$SPI8_CHEAT" -ne 0 ]]; then
   exit "$SPI8_CHEAT"
 fi
 
+# SPI-4 PR2: FxOneShot recycle pool (reuse after release, no host leaks).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/fx_oneshot_pool_selftest.gd
+SPI4_FX_POOL=$?
+set -e
+if [[ "$SPI4_FX_POOL" -ne 0 ]]; then
+  echo "FX_ONESHOT_POOL_SMOKE failed (exit $SPI4_FX_POOL)" >&2
+  exit "$SPI4_FX_POOL"
+fi
+
+# Guard: shipped scripts must not const-preload export-excluded paths (blank web build).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/export_exclude_preload_selftest.gd
+EXPORT_PRELOAD=$?
+set -e
+if [[ "$EXPORT_PRELOAD" -ne 0 ]]; then
+  echo "EXPORT_EXCLUDE_PRELOAD_SMOKE failed (exit $EXPORT_PRELOAD)" >&2
+  exit "$EXPORT_PRELOAD"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
