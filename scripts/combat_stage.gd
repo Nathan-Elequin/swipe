@@ -582,11 +582,14 @@ func _opaque_rect(tex: Texture2D) -> Rect2:
 	if _opaque.has(key):
 		return _opaque[key]
 	var region := Rect2(Vector2.ZERO, tex.get_size())
-	var img: Image = tex.get_image()
-	if img != null:
-		var used: Rect2 = img.get_used_rect()
-		if used.size.x >= 1.0 and used.size.y >= 1.0:
-			region = used
+	## SPI-4 PR4: web Sample/GL path — `get_image()` is a CPU decode hitch per strip.
+	## Full-frame rect is framing-only; desktop keeps the tight crop.
+	if not OS.has_feature("web"):
+		var img: Image = tex.get_image()
+		if img != null:
+			var used: Rect2 = img.get_used_rect()
+			if used.size.x >= 1.0 and used.size.y >= 1.0:
+				region = used
 	_opaque[key] = region
 	return region
 
