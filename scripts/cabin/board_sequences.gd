@@ -592,7 +592,7 @@ func _build_portal_reveal_ctx(
 		"quota": str(quota),
 		"count": str(count),
 	}
-	## Cinder Forge lever (opens Abyss): remind that Cinder's cabinet opens the Abyss.
+	## Abyss next: remind that Cinder's cabinet (not a lever) opens Abyss start.
 	var last_tip := SHELL.last_tip_biome_id(rules)
 	var reminder_key := "nib.portal.%s.reveal.cabinet" % slug
 	if next_id == last_tip or next_id == "b5":
@@ -709,16 +709,6 @@ func _portal_keys(slug: String, parts: Array, generics: Array) -> Array:
 	for i in parts.size():
 		var part := str(parts[i])
 		var specific := "nib.portal.%s.%s" % [slug, part]
-		var generic := str(generics[i]) if i < generics.size() else specific
-		out.append(specific if COPY.has_key(specific) else generic)
-	return out
-
-
-func _shortcut_keys(slug: String, parts: Array, generics: Array) -> Array:
-	var out: Array = []
-	for i in parts.size():
-		var part := str(parts[i])
-		var specific := "nib.shortcut.%s.%s" % [slug, part]
 		var generic := str(generics[i]) if i < generics.size() else specific
 		out.append(specific if COPY.has_key(specific) else generic)
 	return out
