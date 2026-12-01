@@ -9,6 +9,11 @@ const C := preload("res://scripts/playtest_commitment.gd")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
 
 const SIZE := Vector2(78, 78)
+## SPI-7: top-right under BuildStamp; leave a right band for Endless plaque / skull flag.
+const CORNER_MARGIN := 16.0
+const CLEAR_TOP := 28.0 ## BuildStamp occupies ≈ y 4..22
+const CLEAR_RIGHT_ENDLESS := 360.0 ## plaque ~320px + pad (design 1680)
+const TICKER_SIZE := Vector2(436, 100)
 const COL_GOLD := Color("e8c36a")
 const COL_PANEL := Color("1a1410f5")
 const COL_BODY := Color("f4ede3")
@@ -40,12 +45,20 @@ func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = SIZE
 	size = SIZE
-	set_anchors_preset(PRESET_TOP_LEFT)
-	offset_left = 16
-	offset_top = 16
-	offset_right = 16 + SIZE.x
-	offset_bottom = 16 + SIZE.y
+	layout_corner()
 	_build()
+
+
+## SPI-7: anchor to the top-right so the slain trophy stays free top-left.
+## Clears BuildStamp above and the Endless plaque / flag band to the right.
+func layout_corner() -> void:
+	set_anchors_preset(PRESET_TOP_RIGHT)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var right_pad: float = CORNER_MARGIN + CLEAR_RIGHT_ENDLESS
+	offset_right = -right_pad
+	offset_left = -right_pad - SIZE.x
+	offset_top = CLEAR_TOP
+	offset_bottom = CLEAR_TOP + SIZE.y
 
 
 func apply_state(
@@ -85,8 +98,8 @@ func show_tip_for_shot() -> void:
 	if _ticker:
 		_ticker.visible = visible and _tier > C.TIER_NONE
 		_ticker.modulate.a = 1.0
-		_ticker.position = Vector2(100, 14)
-		_ticker.size = Vector2(436, 100)
+		_ticker.size = TICKER_SIZE
+		_ticker.position = _ticker_pos()
 	_place_tip(true)
 
 
@@ -118,9 +131,9 @@ func _build() -> void:
 	_ticker.z_index = 2
 	_ticker.top_level = true
 	_ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ticker.position = Vector2(100, 14)
-	_ticker.size = Vector2(436, 100)
-	_ticker.custom_minimum_size = Vector2(436, 100)
+	_ticker.position = _ticker_pos()
+	_ticker.size = TICKER_SIZE
+	_ticker.custom_minimum_size = TICKER_SIZE
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = COL_PANEL
 	tsb.border_color = COL_GOLD
@@ -288,18 +301,30 @@ func _on_gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## Hover rail is top_level — positions are viewport-absolute.
+## Opens to the LEFT of the top-right chip (was right of the old top-left chip).
+func _ticker_pos() -> Vector2:
+	var gap := 8.0
+	var chip := get_global_rect()
+	var x: float = chip.position.x - gap - TICKER_SIZE.x
+	var y: float = maxf(8.0, chip.position.y)
+	if is_inside_tree():
+		var vp_w: float = get_viewport().get_visible_rect().size.x
+		if x < 8.0:
+			x = 8.0
+		if vp_w > 1.0 and x + TICKER_SIZE.x > vp_w - 8.0:
+			x = maxf(8.0, vp_w - 8.0 - TICKER_SIZE.x)
+	return Vector2(x, y)
+
+
 func _place_ticker(show: bool) -> void:
 	if _ticker == null:
 		return
 	var was := _ticker.visible
 	_ticker.visible = show and visible and _tier > C.TIER_NONE
-	_ticker.position = Vector2(100, 14)
-	_ticker.size = Vector2(436, 100)
-	## Keep inside x≤560, y≤120.
-	if _ticker.position.x + _ticker.size.x > 560.0:
-		_ticker.position.x = 560.0 - _ticker.size.x
-	if _ticker.position.y + _ticker.size.y > 120.0:
-		_ticker.position.y = maxf(0.0, 120.0 - _ticker.size.y)
+	_ticker.size = TICKER_SIZE
+	var dest := _ticker_pos()
+	_ticker.position = dest
 	if _ticker.visible and not was:
 		var now := Time.get_ticks_msec()
 		if now - _last_ticker_sfx_ms >= 500:
@@ -308,10 +333,10 @@ func _place_ticker(show: bool) -> void:
 				_audio.play_event(&"ui.ticker_open")
 		if not reduce_motion:
 			_ticker.modulate.a = 0.0
-			_ticker.position.y = 8
+			_ticker.position.y = dest.y - 6.0
 			var tw := create_tween().bind_node(self)
 			tw.tween_property(_ticker, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(_ticker, "position:y", 14.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(_ticker, "position:y", dest.y, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _place_tip(show: bool) -> void:
@@ -323,9 +348,10 @@ func _place_tip(show: bool) -> void:
 		return
 	_tip.reset_size()
 	var tip_sz: Vector2 = _tip.get_combined_minimum_size()
-	_tip.size = Vector2(436, maxf(tip_sz.y, 40.0))
-	## Under the ticker: (100,122), width 436.
-	_tip.position = Vector2(100, 122)
+	_tip.size = Vector2(TICKER_SIZE.x, maxf(tip_sz.y, 40.0))
+	## Under the ticker, same left edge.
+	var tick := _ticker_pos()
+	_tip.position = Vector2(tick.x, tick.y + TICKER_SIZE.y + 8.0)
 
 
 func _process(delta: float) -> void:

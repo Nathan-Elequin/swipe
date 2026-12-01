@@ -9830,13 +9830,8 @@ func _build_playtest() -> void:
 	playtest_voice.add_theme_constant_override("outline_size", 2)
 	playtest_voice.z_index = 120
 	playtest_voice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Under the goal chip so hover-tip space to the right stays clear.
-	playtest_voice.set_anchors_preset(PRESET_TOP_LEFT)
-	playtest_voice.grow_vertical = Control.GROW_DIRECTION_END
-	playtest_voice.offset_left = 16
-	playtest_voice.offset_top = 88
-	playtest_voice.offset_right = 420
-	playtest_voice.offset_bottom = 128
+	## SPI-7: bottom-left, above the hotbar / corner chrome (anchors, not top-left under slain).
+	_layout_playtest_voice_for_goal()
 	add_child(playtest_voice)
 	playtest_intro = PLAYTEST_INTRO.new()
 	add_child(playtest_intro)
@@ -10083,18 +10078,13 @@ func _sync_commitment_pause_entry() -> void:
 func _layout_playtest_voice_for_goal() -> void:
 	if playtest_voice == null:
 		return
-	var goal_up: bool = playtest_goal_icon != null and playtest_goal_icon.visible
-	## Always under the chip (not beside it) so the hover tip has a clear lane.
-	if goal_up:
-		playtest_voice.offset_left = 16
-		playtest_voice.offset_top = 88
-		playtest_voice.offset_right = 420
-		playtest_voice.offset_bottom = 128
-	else:
-		playtest_voice.offset_left = 16
-		playtest_voice.offset_top = 16
-		playtest_voice.offset_right = 420
-		playtest_voice.offset_bottom = 56
+	## SPI-7: bottom-left hint. Clears hotbar (~148px) + root bottom margin.
+	playtest_voice.set_anchors_preset(PRESET_BOTTOM_LEFT)
+	playtest_voice.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	playtest_voice.offset_left = 16
+	playtest_voice.offset_right = 420
+	playtest_voice.offset_bottom = -176
+	playtest_voice.offset_top = -216
 
 
 func _on_commitment_milestone(id: String, _tier: int, _run_count: int) -> void:

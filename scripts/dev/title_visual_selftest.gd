@@ -192,7 +192,10 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 	await process_frame
 	failed = _check(rows, failed, "goal.visible_deeper", goal.visible, "") or failed
 	failed = _check(rows, failed, "goal.size", goal.size == Vector2(78, 78), str(goal.size)) or failed
-	failed = _check(rows, failed, "goal.pos", absf(goal.position.x - 16) <= 1 and absf(goal.position.y - 16) <= 1, str(goal.position)) or failed
+	## SPI-7: top-right anchors under BuildStamp, clear of Endless plaque band.
+	failed = _check(rows, failed, "goal.anchor.right", is_equal_approx(goal.anchor_left, 1.0) and is_equal_approx(goal.anchor_right, 1.0), "aL=%s aR=%s" % [goal.anchor_left, goal.anchor_right]) or failed
+	failed = _check(rows, failed, "goal.offset.top", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
+	failed = _check(rows, failed, "goal.offset.right", goal.offset_right <= -370.0, str(goal.offset_right)) or failed
 	var ring: TextureRect = goal.find_child("GoalRing", true, false) as TextureRect
 	failed = _check(rows, failed, "goal.ring.tex", ring != null and ring.texture != null and String(ring.texture.resource_path).ends_with("goal_ring_deeper.png"), String(ring.texture.resource_path if ring and ring.texture else "")) or failed
 
@@ -210,12 +213,13 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 	var ticker: PanelContainer = goal.find_child("ProgressTicker", true, false) as PanelContainer
 	failed = _check(rows, failed, "ticker.visible", ticker != null and ticker.visible, "") or failed
 	if ticker:
-		var tr: Rect2 = ticker.get_global_rect()
-		## Falls back to position if top_level rect odd in headless.
 		var px := ticker.position
 		var sx := ticker.size
-		failed = _check(rows, failed, "ticker.rect", absf(px.x - 100) <= 1 and absf(px.y - 14) <= 1 and absf(sx.x - 436) <= 1 and absf(sx.y - 100) <= 1, "pos=%s size=%s glob=%s" % [px, sx, tr]) or failed
-		failed = _check(rows, failed, "ticker.bounds", px.x + sx.x <= 560.01 and px.y + sx.y <= 120.01, "pos=%s size=%s" % [px, sx]) or failed
+		var chip := goal.get_global_rect()
+		failed = _check(rows, failed, "ticker.size", absf(sx.x - 436) <= 1 and absf(sx.y - 100) <= 1, str(sx)) or failed
+		## Opens left of the chip (top_level absolute coords).
+		failed = _check(rows, failed, "ticker.left_of_chip", px.x + sx.x <= chip.position.x + 1.0, "tick=%s chip=%s" % [px, chip]) or failed
+		failed = _check(rows, failed, "ticker.in_view", px.x >= 0.0 and px.y >= 0.0, "pos=%s" % px) or failed
 
 	goal.queue_free()
 	await process_frame

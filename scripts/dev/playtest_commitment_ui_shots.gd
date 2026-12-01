@@ -139,11 +139,13 @@ func _draw_picker_plate(img: Image, upgrade: bool) -> void:
 
 
 func _draw_goal_plate(img: Image) -> void:
-	_draw_box(img, 16, 16, 56, 64, Color("1a1410"), Color("e8c36a"))
-	_fill_label(img, 28, 36, "◇", Color("e8c36a"))
-	_draw_box(img, 84, 16, 420, 90, Color("1a1410"), Color("e8c36a"))
-	_fill_label(img, 100, 40, "Goal: Pull the Verdant Hollow lever and finish a run", Color("f4ede3"))
-	_fill_label(img, 100, 64, "in the Crystal Cavern.", Color("f4ede3"))
+	## SPI-7: chip sits top-right (under build stamp / left of endless band).
+	var chip_x := 1680 - 16 - 360 - 56
+	_draw_box(img, chip_x, 28, 56, 64, Color("1a1410"), Color("e8c36a"))
+	_fill_label(img, chip_x + 12, 48, "◇", Color("e8c36a"))
+	_draw_box(img, chip_x - 428, 28, 420, 90, Color("1a1410"), Color("e8c36a"))
+	_fill_label(img, chip_x - 412, 52, "Goal: Pull the Verdant Hollow lever and finish a run", Color("f4ede3"))
+	_fill_label(img, chip_x - 412, 76, "in the Crystal Cavern.", Color("f4ede3"))
 
 
 func _draw_pause_plate(img: Image) -> void:
