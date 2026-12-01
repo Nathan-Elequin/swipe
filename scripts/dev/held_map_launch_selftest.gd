@@ -76,7 +76,6 @@ func _initialize() -> void:
 	_fill_pool(rules, d3, "b2", 5)
 	SHELL.open_portal(rules, d3, "b1")
 	SHELL.open_portal(rules, d3, "b2")
-	SHELL.grant_shortcut(rules, d3, "b2")
 	_seed_telegraphs(d3, {"b1": ["goblin"], "b2": ["bandit"], "b3": ["dragon"]})
 	failed = _check(failed, "shell.d3.can_start_d2", SHELL.can_start(rules, d3, 1)) or failed
 	failed = _check(failed, "shell.d3.can_start_d3", SHELL.can_start(rules, d3, 2)) or failed
@@ -86,13 +85,18 @@ func _initialize() -> void:
 	failed = _check(failed, "d3.b3.visible", map.destination_visible("b3")) or failed
 	failed = _check(failed, "d3.b3.launchable", map.destination_launchable("b3")) or failed
 	failed = _check(failed, "d3.monster.b3", _monster_count(map, "dragon") == 1) or failed
-	var got_short: Array = await _press_launch(map, "b2")
+	var got_mid: Array = await _press_launch(map, "b2")
 	failed = _check(
 		failed,
-		"d3.b2.emits_shortcut",
-		got_short.size() == 3 and int(got_short[0]) == 1 and bool(got_short[1]) == true and bool(got_short[2]) == false
+		"d3.b2.emits_start",
+		got_mid.size() == 3 and int(got_mid[0]) == 1 and bool(got_mid[1]) == true and bool(got_mid[2]) == false
 	) or failed
-	failed = _check(failed, "d3.b3.press_noop", (await _press_launch(map, "b3")).is_empty()) or failed
+	var got_b3: Array = await _press_launch(map, "b3")
+	failed = _check(
+		failed,
+		"d3.b3.emits_start",
+		got_b3.size() == 3 and int(got_b3[0]) == 2 and bool(got_b3[1]) == true and bool(got_b3[2]) == false
+	) or failed
 
 	# --- Read-only peek: destinations visible, no launch hits ---
 	map.show_map(rules, d3, _stub_monsters(), {"read_only": true})

@@ -202,5 +202,15 @@ if [[ "$ELIG" -ne 0 ]]; then
   exit "$ELIG"
 fi
 
+# Slice 3: shortcut grants / reads retired (save fields tolerant).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/shortcut_grant_retired_selftest.gd
+SHORTCUT=$?
+set -e
+if [[ "$SHORTCUT" -ne 0 ]]; then
+  echo "SHORTCUT_GRANT_RETIRED_SMOKE failed (exit $SHORTCUT)" >&2
+  exit "$SHORTCUT"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
