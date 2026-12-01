@@ -205,6 +205,8 @@ const ITEM_OPS := {
 	"counting_beads": {"kind": "atk_empty"},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
+	## Slice 8: Grandfather's Tithe Lantern — pick up to 3, Defeat, grant-only.
+	"tithe_lantern": {"kind": "tithe_lantern", "n": 3},
 	"mute_stone": {"kind": "chaos_reroll"},
 	"cursed_scroll": {"kind": "heal_full"},
 	"spider_egg": {"kind": "egg_hurt", "n": 1},
@@ -1340,6 +1342,7 @@ func _load_textures() -> void:
 		"counting_beads": _tex("res://assets/icons/sparkles.svg"),
 		"last_match": _tex("res://assets/icons/palm.svg"),
 		"measuring_tape": tex_sword,
+		"tithe_lantern": tex_sword,
 		"mute_stone": _tex("res://assets/icons/rotate.svg"),
 		"arrow_head": _tex("res://assets/icons/swords.svg"),
 		"danger_magnet": _tex("res://assets/icons/rotate.svg"),
@@ -6005,6 +6008,8 @@ func _fill_pools() -> void:
 			continue
 		if BucketRules.is_always_starter_id(str(id)):
 			continue
+		if BucketRules.is_grant_only(card2):
+			continue
 		if _rug_secret_gated(str(id)):
 			continue
 		for _c2 in range(maxi(0, int(card2.get("count", 1)))):
@@ -6262,6 +6267,8 @@ func _challenge_reshuffle_items() -> void:
 		if not _campaign_on and not _bucket_open(card2):
 			continue
 		if BucketRules.is_always_starter_id(iid):
+			continue
+		if BucketRules.is_grant_only(card2):
 			continue
 		if _rug_secret_gated(iid):
 			continue
@@ -11182,7 +11189,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -13106,7 +13113,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -13138,10 +13145,19 @@ func _use_item(uid: int) -> void:
 			await _flush_rust_from_block()
 		if kind == "defeat_spins":
 			pending_mark = {"uid": uid, "kind": kind, "top_n": _spinning_top_n(it)}
+		elif kind == "tithe_lantern":
+			pending_mark = {
+				"uid": uid,
+				"kind": kind,
+				"need": _tithe_lantern_need(it),
+				"picked_uids": [],
+			}
 		else:
 			pending_mark = {"uid": uid, "kind": kind}
 		if kind == "love_potion":
 			_log("on_item_use", "pick two monsters")
+		elif kind == "tithe_lantern":
+			_log("on_item_use", "pick up to %s monsters" % int(pending_mark.get("need", 3)))
 		else:
 			_log("on_item_use", "pick who attacks across" if kind == "hypnotize" else ("pick a monster" if kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "sling_any" or kind == "hook_swap" else "pick a neighbor"))
 		_loud_mark_prompt(kind)
@@ -16947,7 +16963,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 		return true
 	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
 		return true
-	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion":
+	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern":
 		return true
 	return kind == "polymorph" or kind == "signpost" or kind == "chain_flee"
 
@@ -18262,7 +18278,7 @@ func _sync_hub_cue() -> void:
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
 		var line: String = PLAYER_COPY.text("cue.mark", "Pick a neighbor.")
-		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any":
+		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "tithe_lantern":
 			line = "Click any monster."
 		elif mk == "love_potion":
 			if int(pending_mark.get("first_uid", -1)) >= 0:
@@ -24277,7 +24293,7 @@ func _neighbor_indices() -> Array[int]:
 
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
-	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion":
+	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern":
 		for i in range(wheel.size()):
 			if _can_mark(i, kind):
 				out.append(i)
@@ -24289,7 +24305,7 @@ func _mark_targets(kind: String) -> Array[int]:
 
 
 func _shroud_mark_needs_visible(kind: String) -> bool:
-	return kind == "love_potion" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph"
+	return kind == "love_potion" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "tithe_lantern"
 
 
 func _can_mark(index: int, kind: String) -> bool:
@@ -24335,6 +24351,18 @@ func _can_mark(index: int, kind: String) -> bool:
 		if _defeat_blocked(wheel[index]):
 			return false
 		return int(wheel[index].get("hp", 0)) == hp
+	## Slice 8: Tithe Lantern — Scythe-style click mark; any living Defeat-able seat.
+	if kind == "tithe_lantern":
+		if int(wheel[index].get("hp", 0)) <= 0:
+			return false
+		if _defeat_blocked(wheel[index]):
+			return false
+		var picked: Array = pending_mark.get("picked_uids", [])
+		var uid: int = _seat_uid_at(index)
+		for raw in picked:
+			if int(raw) == uid:
+				return false
+		return true
 	if kind == "defeat_spins":
 		if int(wheel[index].get("hp", 0)) <= 0:
 			return false
@@ -24402,6 +24430,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "kiss_of_death":
 		await _apply_kiss_of_death_mark(index)
+		return
+	if kind == "tithe_lantern":
+		await _apply_tithe_lantern_mark(index)
 		return
 	if not _can_mark(index, kind):
 		if sfx:
@@ -24705,6 +24736,87 @@ func _apply_scythe(index: int, it: Dictionary, token: int) -> void:
 		await _begin_slay()
 	else:
 		await _hydra_defeat_as_item(index)
+	if _undo_stale(token):
+		return
+	await _after_item_resolved(it)
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
+## Slice 8: accumulate Scythe-style marks until need (or no more valid seats).
+func _tithe_lantern_need(it: Dictionary) -> int:
+	return maxi(1, int(_ops_of(it).get("n", 3)))
+
+
+func _apply_tithe_lantern_mark(index: int) -> void:
+	if not _can_mark(index, "tithe_lantern"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	if it.is_empty() or bool(it.get("spent", false)):
+		pending_mark.clear()
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	var picked: Array = pending_mark.get("picked_uids", [])
+	if typeof(picked) != TYPE_ARRAY:
+		picked = []
+	picked = picked.duplicate()
+	picked.append(_seat_uid_at(index))
+	pending_mark["picked_uids"] = picked
+	var need: int = int(pending_mark.get("need", _tithe_lantern_need(it)))
+	## Keep picking while seats remain and under need (Scythe click UX, multi).
+	if picked.size() < need and not _mark_targets("tithe_lantern").is_empty():
+		_log("on_item_use", "pick %s more" % (need - picked.size()))
+		_loud_mark_prompt("tithe_lantern")
+		call_deferred("_refresh")
+		return
+	var uids: Array = picked.duplicate()
+	pending_mark.clear()
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), false)
+	var token: int = _undo_gen
+	await _apply_tithe_lantern(uids, it, token)
+
+
+func _apply_tithe_lantern(picked_uids: Array, it: Dictionary, token: int) -> void:
+	if picked_uids.is_empty():
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _play_item_strike_fx(it)
+	it["spent"] = true
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Grandfather's Tithe Lantern")))
+	_log("on_resolve", "defeat")
+	if sfx:
+		sfx.play("draw", -8.0)
+	_toss_item(int(it["uid"]), false)
+	await _await_slash_idle()
+	for raw in picked_uids:
+		if _undo_stale(token):
+			return
+		var uid: int = int(raw)
+		var idx: int = _index_of_seat(uid)
+		if idx < 0 or idx >= wheel.size():
+			continue
+		var m: Dictionary = wheel[idx]
+		if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+			continue
+		if _defeat_blocked(m):
+			continue
+		if _undying(m):
+			## Item already discarded; chip Undying the same way Scythe does.
+			var lich_down: bool = await _lich_chip_defeat(idx)
+			if lich_down:
+				await _maybe_slay_down(idx)
+			continue
+		if idx == facing_index:
+			await _begin_slay()
+		else:
+			await _hydra_defeat_as_item(idx)
 	if _undo_stale(token):
 		return
 	await _after_item_resolved(it)
@@ -25961,7 +26073,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "swap")]]
 		"polymorph":
 			return [[_fg("icon", "", "", "", "", "nw"), _fg("icon", "", "", "", "", "question"), _fg("icon", "", "", "", "", "ne")]]
-		"da_boot", "sledgehammer", "last_match", "measuring_tape":
+		"da_boot", "sledgehammer", "last_match", "measuring_tape", "tithe_lantern":
 			return [[_fg("skull")]]
 		"napalm":
 			return [[_fg("heart", "=1")]]
@@ -26374,6 +26486,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Defeat"
 			out["note"] = ""
 			out["can_use"] = fighting and not _mark_targets("defeat_double_hp").is_empty()
+		"tithe_lantern":
+			out["kind"] = "DEFEAT"
+			out["number"] = "Defeat"
+			out["note"] = ""
+			out["can_use"] = fighting and not _mark_targets("tithe_lantern").is_empty()
 		"defeat_only_item":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -27117,6 +27234,18 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 				held["mark"] = true
 				held["aim"] = true
 				p[i2] = held
+	if kind == "tithe_lantern":
+		var picked_uids: Array = pending_mark.get("picked_uids", [])
+		for raw_uid in picked_uids:
+			var pu: int = int(raw_uid)
+			for i3 in range(wheel.size()):
+				if _seat_uid_at(i3) != pu:
+					continue
+				var held3: Dictionary = p.get(i3, {})
+				held3["mark"] = true
+				held3["aim"] = true
+				held3["kill"] = true
+				p[i3] = held3
 				break
 	return p
 
@@ -27345,6 +27474,10 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			if bool(view.get("can_use", false)):
 				for si in _mark_targets("defeat_double_hp"):
 					p[si] = {"hp": -int(wheel[si].get("hp", 0)), "kill": true}
+		"tithe_lantern":
+			if bool(view.get("can_use", false)):
+				for ti in _mark_targets("tithe_lantern"):
+					p[ti] = {"hp": -int(wheel[ti].get("hp", 0)), "kill": true}
 		"mark_poison", "kiss_of_death":
 			if bool(view.get("can_use", false)):
 				var pdose: int = int(view.get("n", 4))
@@ -27415,7 +27548,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			var cur3: Dictionary = p.get(i2, {})
 			cur3["atk"] = int(cur3.get("atk", 0)) - 1
 			p[i2] = cur3
-	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "skip_swing":
+	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
 		for pk in p.keys():
 			if typeof(p[pk]) != TYPE_DICTIONARY:
 				continue
@@ -28250,6 +28383,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Defeat Any Monster with HP equal to yours"))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monster has HP equal to yours."
+		"tithe_lantern":
+			out["value"] = _value_bb("Defeat", "", var_c)
+			out["body"] = str(it.get("ability", "Three lights go out when you swing it. The paper tag is a receipt."))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no monsters to pick."
 		"defeat_only_item":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["body"] = "If you have no playable items that Attack, Defeat the enemy."
@@ -30295,7 +30433,7 @@ func _refresh() -> void:
 				wheel[i]["across"] = -1
 		## Keep neighbor aim ghosts on while picking (never the facing kill ghost).
 		_aim_dirty = false
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize":
 			_apply_preview(_preview_mark_aim(mk, _hover_slice))
 	else:
 		for i2 in wheel.size():

@@ -176,6 +176,7 @@ const ITEM_PNG := {
 	"grief_jar": "res://assets/dungeon/items/grief_jar.png",
 	"longbow": "res://assets/dungeon/items/longbow.png",
 	"lantern": "res://assets/dungeon/items/lantern.png",
+	"tithe_lantern": "res://assets/dungeon/items/tithe_lantern.png",
 	"mirror_shard": "res://assets/dungeon/items/mirror_shard.png",
 	"caltrops": "res://assets/dungeon/items/caltrops.png",
 	"net": "res://assets/dungeon/items/net.png",
