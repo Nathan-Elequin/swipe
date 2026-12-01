@@ -124,14 +124,20 @@ func _pegboard_and_loadout_grant() -> bool:
 	SHELL.normalize_with_rules(rules, st)
 	var loadout: Array = SHELL.mudroom_loadout_of(st)
 	failed = _check(failed, "sanitize.only.tithe", loadout == ["tithe_lantern"]) or failed
-	## Grant path source: main includes lit lantern after starter six.
+	## SPI-14: starter-six grant uses Verdant-origin helper (not pegboard lit alone).
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	failed = _check(
 		failed,
-		"grant.lit.path",
-		main_src.find("CAMPAIGN_SHELL.tithe_loadout_lit") >= 0
-		and main_src.find('tithe_lantern') >= 0
+		"grant.verdant.path",
+		main_src.find("should_grant_tithe_lantern_on_start") >= 0
+		and main_src.find("tithe_lantern") >= 0
 		and main_src.find("func _campaign_grant_starter_six") >= 0
+	) or failed
+	var shell_src := FileAccess.get_file_as_string("res://scripts/campaign_shell.gd")
+	failed = _check(
+		failed,
+		"grant.helper",
+		shell_src.find("func should_grant_tithe_lantern_on_start") >= 0
 	) or failed
 	## Pegboard UI exists and binds slot 0 to lantern.
 	var peg_src := FileAccess.get_file_as_string("res://scripts/cabin/tithe_pegboard.gd")

@@ -1,5 +1,5 @@
 extends SceneTree
-## Slice 8: Grandfather's Tithe Lantern — data, Scythe-style multi-mark, pool exclude.
+## Slice 8 / SPI-14: Grandpa's Lantern (id tithe_lantern) — data, multi-mark, pool exclude.
 ## Run: godot --headless --path . --script res://scripts/dev/tithe_lantern_selftest.gd
 ## Expect: TITHE_LANTERN_OK
 
@@ -39,12 +39,17 @@ func _catalog() -> bool:
 	failed = _check(
 		failed,
 		"catalog.name",
-		str(card.get("name", "")) == "Grandfather's Tithe Lantern"
+		str(card.get("name", "")) == "Grandpa's Lantern"
 	) or failed
 	failed = _check(
 		failed,
 		"catalog.ability",
-		str(card.get("ability", "")).find("Three lights go out") >= 0
+		str(card.get("ability", "")) == "Defeat any three units"
+	) or failed
+	failed = _check(
+		failed,
+		"catalog.explainer",
+		str(card.get("explainer", "")) == "Defeat any three units on the board"
 	) or failed
 	failed = _check(
 		failed,
@@ -181,7 +186,7 @@ func _mark_and_resolve() -> bool:
 	var it := {
 		"uid": 77,
 		"card_id": "tithe_lantern",
-		"name": "Grandfather's Tithe Lantern",
+		"name": "Grandpa's Lantern",
 		"ops": {"kind": "tithe_lantern", "n": 3},
 		"spent": false,
 	}

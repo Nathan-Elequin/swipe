@@ -206,7 +206,7 @@ const ITEM_OPS := {
 	"counting_beads": {"kind": "atk_empty"},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
-	## Slice 8: Grandfather's Tithe Lantern — pick up to 3, Defeat, grant-only.
+	## Slice 8 / SPI-14: Grandpa's Lantern (id tithe_lantern) — pick up to 3, Defeat, grant-only.
 	"tithe_lantern": {"kind": "tithe_lantern", "n": 3},
 	"mute_stone": {"kind": "chaos_reroll"},
 	"cursed_scroll": {"kind": "heal_full"},
@@ -6565,7 +6565,15 @@ func _campaign_grant_starter_six() -> void:
 		return
 	_challenge_reshuffle_items()
 	var queue: Array = []
+	## SPI-14: lantern is one of the six opening slots (never a 7th).
+	var grant_lantern: bool = (
+		CAMPAIGN_SHELL.should_grant_tithe_lantern_on_start(_campaign.state)
+		and items_by_id.has("tithe_lantern")
+	)
 	var tiers: Array = CAMPAIGN_SHELL.starter_tiers(_campaign.rules, rng)
+	var random_n: int = CAMPAIGN_SHELL.opening_random_starter_count(_campaign.rules, grant_lantern)
+	while tiers.size() > random_n:
+		tiers.pop_back()
 	for raw_t in tiers:
 		var t: int = int(raw_t)
 		var iid: String = _challenge_take_item(t, "")
@@ -6579,14 +6587,17 @@ func _campaign_grant_starter_six() -> void:
 		var seated: Dictionary = _make_item(iid)
 		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, t), "draft")
 		queue.append(seated.duplicate(true))
-	## Slice 9: Tithe Lantern from pegboard loadout (lit only). Ownership stays in cabin.
-	if CAMPAIGN_SHELL.tithe_loadout_lit(_campaign.state):
+	## Verdant origin only; ownership stays in cabin.
+	if grant_lantern:
 		var already := false
 		for raw_q in queue:
-			if typeof(raw_q) == TYPE_DICTIONARY and str((raw_q as Dictionary).get("id", "")) == "tithe_lantern":
+			if typeof(raw_q) != TYPE_DICTIONARY:
+				continue
+			var q: Dictionary = raw_q
+			if str(q.get("card_id", q.get("id", ""))) == "tithe_lantern":
 				already = true
 				break
-		if not already and items_by_id.has("tithe_lantern"):
+		if not already:
 			var lantern: Dictionary = _make_item("tithe_lantern")
 			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
 			queue.append(lantern.duplicate(true))
@@ -24961,7 +24972,7 @@ func _apply_tithe_lantern(picked_uids: Array, it: Dictionary, token: int) -> voi
 	await _play_item_strike_fx(it)
 	it["spent"] = true
 	await _count_item_use()
-	_log("on_item_use", str(it.get("name", "Grandfather's Tithe Lantern")))
+	_log("on_item_use", str(it.get("name", "Grandpa's Lantern")))
 	_log("on_resolve", "defeat")
 	if sfx:
 		sfx.play("draw", -8.0)
@@ -28557,7 +28568,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no monster has HP equal to yours."
 		"tithe_lantern":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = str(it.get("ability", "Three lights go out when you swing it. The paper tag is a receipt."))
+			out["body"] = str(it.get("ability", "Defeat any three units"))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monsters to pick."
 		"defeat_only_item":
