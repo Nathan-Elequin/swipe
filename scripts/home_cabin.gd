@@ -187,6 +187,9 @@ var _by_bucket: Dictionary = {}
 var _campaign_rules: Dictionary = {}
 ## CampaignShell instance from main. Cabinet counts and shelved trophies read banked.
 var _campaign_shell = null
+## Slice 9: six-slot optional loadout pegboard (Tithe Lantern when owned).
+var _tithe_pegboard = null
+var _tithe_ceremony_busy: bool = false
 var _bank_hold: Dictionary = {}
 ## Skip map-piece ceremony for this homecoming (Push interrupt under 5/5).
 ## Push-block also suppresses S7 FX + "give these a home" handoff (intentional).
@@ -1019,6 +1022,8 @@ func show_menu(room: String = "main") -> void:
 	## Skip while Push-block owns the hall handoff (that path mounts after its dialog).
 	if not bank_pending.is_empty() and is_room_unlocked("hall") and not _bank_from_push_block:
 		call_deferred("_resume_pending_bank_if_idle")
+	else:
+		call_deferred("_maybe_play_tithe_ceremony")
 
 
 func _resume_pending_bank_if_idle() -> void:
@@ -2122,6 +2127,7 @@ func _play_arrive(scheduled_gen: int = -1) -> void:
 	## Limp-home / win return settled — player has control; tree must be unpaused.
 	_release_cabin_tree_pause()
 	arrive_settled.emit(str(_homecoming_kind))
+	call_deferred("_maybe_play_tithe_ceremony")
 
 
 func _place_sack(origin: Vector2) -> void:
@@ -3052,6 +3058,9 @@ func _play_bank_sequence(_ceremony_gen: int = -1) -> void:
 	if board_pulse_id != "" and _trophy_board.has_method("set_pulse_id"):
 		_trophy_board.set_pulse_id(board_pulse_id)
 	_save()
+	## Slice 9: 5th Cinder unique → queue Abyss-open lantern letter (play when idle).
+	_queue_tithe_ceremony_from_cabin()
+	call_deferred("_maybe_play_tithe_ceremony")
 
 
 func _clear_board_pulse() -> void:
@@ -4398,6 +4407,8 @@ func _build_rooms() -> void:
 	main_room.add_child(_chair_hit)
 	## Package E: main vs hall Nib visibility from save flag.
 	NIB_HOST.apply_visibility(self)
+	## Slice 9: optional loadout pegboard (Tithe Lantern) by the door.
+	_ensure_tithe_pegboard()
 
 
 func set_reduce_motion(on: bool) -> void:
@@ -5010,6 +5021,78 @@ func _refresh_rooms() -> void:
 		if r.has_method("refresh_locks"):
 			r.refresh_locks()
 	_refresh_gauge()
+	_refresh_tithe_pegboard()
+
+
+func _ensure_tithe_pegboard() -> void:
+	if _tithe_pegboard != null and is_instance_valid(_tithe_pegboard):
+		_refresh_tithe_pegboard()
+		return
+	var main_room = _rooms.get("main")
+	if main_room == null:
+		return
+	var board = preload("res://scripts/cabin/tithe_pegboard.gd").new()
+	board.setup(self)
+	main_room.add_child(board)
+	_tithe_pegboard = board
+	_refresh_tithe_pegboard()
+
+
+func _refresh_tithe_pegboard() -> void:
+	if _tithe_pegboard != null and is_instance_valid(_tithe_pegboard) and _tithe_pegboard.has_method("refresh"):
+		_tithe_pegboard.refresh()
+
+
+func _queue_tithe_ceremony_from_cabin() -> void:
+	if _campaign_shell == null:
+		return
+	var rules: Dictionary = _campaign_rules if not _campaign_rules.is_empty() else _campaign_shell.rules
+	CampaignShell.queue_tithe_ceremony_if_needed(rules, _campaign_shell.state)
+	if _campaign_shell.has_method("write"):
+		_campaign_shell.write()
+
+
+## Slice 9: one-time Grandfather letter when Abyss becomes startable (Cinder 5/5).
+## Skippable click-through; never a screen without an exit (cabin dialog Space/click).
+func _maybe_play_tithe_ceremony() -> void:
+	if _tithe_ceremony_busy:
+		return
+	if _busy() or _arriving or _bank_from_push_block:
+		return
+	if _campaign_shell == null or _dialog == null:
+		return
+	_queue_tithe_ceremony_from_cabin()
+	if not CampaignShell.tithe_ceremony_pending(_campaign_shell.state):
+		_refresh_tithe_pegboard()
+		return
+	_tithe_ceremony_busy = true
+	var session: int = _cabin_session
+	## Prefer the entryway so the lantern appears "by the door."
+	if _current_room != "main" and is_room_unlocked("main"):
+		_snap_to("main")
+	var keys: Array = [
+		"nib.cabin.tithe.1",
+		"nib.cabin.tithe.2",
+		"nib.cabin.tithe.3",
+		"nib.cabin.tithe.4",
+	]
+	var fallbacks := {
+		"nib.cabin.tithe.1": "I left something by the door for you.",
+		"nib.cabin.tithe.2": "For the bottom. Not a gift — a light for the last stretch.",
+		"nib.cabin.tithe.3": "Carry it the whole way down. Do not spend it on a fight you can win another way.",
+		"nib.cabin.tithe.4": "Take it from the pegs when you go, or leave it home. Your call.",
+	}
+	_dialog.say(keys, [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_tithe_ceremony_busy = false
+		return
+	CampaignShell.complete_tithe_ceremony(_campaign_shell.state)
+	if _campaign_shell.has_method("write"):
+		_campaign_shell.write()
+	_ensure_tithe_pegboard()
+	_refresh_tithe_pegboard()
+	_tithe_ceremony_busy = false
 
 
 func _refresh_gauge() -> void:
@@ -5055,6 +5138,7 @@ func _abort_cabin_interaction() -> void:
 func _busy() -> bool:
 	_tidy_blocking()
 	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging \
+		or _tithe_ceremony_busy \
 		or (_dialog and _dialog.is_open()) or _overlay_name != "" \
 		or (_cutscene and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
 

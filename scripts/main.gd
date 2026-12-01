@@ -6491,6 +6491,17 @@ func _campaign_grant_starter_six() -> void:
 		var seated: Dictionary = _make_item(iid)
 		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, t), "draft")
 		queue.append(seated.duplicate(true))
+	## Slice 9: Tithe Lantern from pegboard loadout (lit only). Ownership stays in cabin.
+	if CAMPAIGN_SHELL.tithe_loadout_lit(_campaign.state):
+		var already := false
+		for raw_q in queue:
+			if typeof(raw_q) == TYPE_DICTIONARY and str((raw_q as Dictionary).get("id", "")) == "tithe_lantern":
+				already = true
+				break
+		if not already and items_by_id.has("tithe_lantern"):
+			var lantern: Dictionary = _make_item("tithe_lantern")
+			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
+			queue.append(lantern.duplicate(true))
 	if queue.is_empty():
 		return
 	if _qa_busy():

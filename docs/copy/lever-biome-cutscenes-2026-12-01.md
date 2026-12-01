@@ -91,3 +91,27 @@ Played when the Cinder Forge lever opens Shadow Abyss (slug `shadow`). No Abyss 
 | `nib.portal.reveal.cabinet` | Bring five unique finds home to {cabinet}'s cabinet. That opens the way to {next}. |
 
 Tokens used by the sequence: `{hero}`, `{biome}`, `{prev}`, `{next}`, `{cabinet}`, `{quota}`, `{count}`.
+
+---
+
+## Slice 9 — Abyss-open Tithe Lantern ceremony (`nib.cabin.tithe.*`)
+
+Played once the first time Cinder Forge’s cabinet hits five unique finds (Abyss becomes startable per #571). Existing saves already at Cinder 5 get the same letter on next cabin entry — never a silent grant.
+
+Grandfather writing. Warm, dry, rueful. He left something by the door for the bottom. He does **not** explain the deal. Hint: carry it the whole way down; do not waste it early.
+
+| Key | Line |
+|---|---|
+| `nib.cabin.tithe.1` | I left something by the door for you. |
+| `nib.cabin.tithe.2` | For the bottom. Not a gift — a light for the last stretch. |
+| `nib.cabin.tithe.3` | Carry it the whole way down. Do not spend it on a fight you can win another way. |
+| `nib.cabin.tithe.4` | Take it from the pegs when you go, or leave it home. Your call. |
+
+After line 4: `tithe_lantern_owned = true`, lantern appears on the cabin pegboard (lit by default). Hover:
+
+| Key | Line |
+|---|---|
+| `cabin.tithe.peg.lit` | Tithe Lantern — bring on the next delve |
+| `cabin.tithe.peg.dim` | Tithe Lantern — leave it home |
+
+Ownership is permanent. Using the lantern in a run discards it for that run only; it returns to the pegboard for the next delve.
