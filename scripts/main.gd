@@ -7,6 +7,7 @@ signal bled(n: int)
 ## DEV_FALLBACK_EMPTY_SELECTION still covers headless / no-UI paths (carry nothing).
 signal carry_limit_choice_needed(items: Array)
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const CATALOG_PATH := "res://data/catalog.json"
 const RUNTIME_PATH := "res://data/runtime.json"
 const WHEEL_SCRIPT := preload("res://scripts/boss_wheel.gd")
@@ -2467,9 +2468,9 @@ func _play_hub_spin_impact() -> void:
 	hide_tw.set_parallel(true)
 	hide_tw.tween_property(btn_spin, "modulate:a", 0.0, HUB_SPIN_HIDE_S).set_delay(HUB_SPIN_CLICK_SQUASH_S)
 	hide_tw.tween_property(btn_spin, "scale", Vector2(0.55, 0.55), HUB_SPIN_HIDE_S).set_delay(HUB_SPIN_CLICK_SQUASH_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if hide_tw.is_running():
-		await hide_tw.finished
+		await _await_bound_tween(hide_tw)
 	if btn_spin != null:
 		btn_spin.visible = false
 		btn_spin.scale = Vector2.ONE
@@ -3770,16 +3771,14 @@ func _dissolve_to_black(seconds: float = 0.6) -> void:
 	_play_iris_wipe_overlay(_hall_wipe, seconds)
 	var tw := create_tween()
 	tw.tween_property(_hall_wipe, "modulate:a", 1.0, seconds)
-	await tw.finished
-
-
+	await _await_bound_tween(tw)
 func _fade_from_black(seconds: float = 0.35) -> void:
 	if _hall_wipe == null:
 		return
 	_play_iris_wipe_overlay(_hall_wipe, seconds)
 	var tw := create_tween()
 	tw.tween_property(_hall_wipe, "modulate:a", 0.0, seconds)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_hall_wipe.visible = false
 	_hall_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -4035,9 +4034,7 @@ func _biome_dissolve_out(seconds: float = 0.35) -> void:
 	tw.set_trans(Tween.TRANS_SINE)
 	tw.set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(wipe, "modulate:a", 1.0, seconds)
-	await tw.finished
-
-
+	await _await_bound_tween(tw)
 func _biome_dissolve_reveal(seconds: float = 0.35) -> void:
 	var wipe := _ensure_biome_wipe()
 	if not wipe.visible:
@@ -4049,7 +4046,7 @@ func _biome_dissolve_reveal(seconds: float = 0.35) -> void:
 	tw.set_trans(Tween.TRANS_SINE)
 	tw.set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(wipe, "modulate:a", 0.0, seconds)
-	await tw.finished
+	await _await_bound_tween(tw)
 	wipe.visible = false
 	wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -4073,7 +4070,7 @@ func _nest_wheel() -> void:
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_method(_set_wheel_nest_offset, -side, 0.0, 0.45)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_wheel_nest_offset = 0.0
 	_layout_play_field()
 	_capture_wheel_lock()
@@ -5264,7 +5261,7 @@ func _play_hall_wipe() -> void:
 	if _hall_wipe:
 		var tw := create_tween()
 		tw.tween_property(_hall_wipe, "modulate:a", 1.0, 0.28)
-		await tw.finished
+		await _await_bound_tween(tw)
 	if dungeon_bg:
 		dungeon_bg.bump_hall()
 	if sfx:
@@ -5274,7 +5271,7 @@ func _play_hall_wipe() -> void:
 	if _hall_wipe:
 		var tw2 := create_tween()
 		tw2.tween_property(_hall_wipe, "modulate:a", 0.0, 0.34)
-		await tw2.finished
+		await _await_bound_tween(tw2)
 		_hall_wipe.visible = false
 		_hall_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -6718,7 +6715,7 @@ func _begin_hotbar_insert_slide(dest_i: int, dur: float) -> void:
 
 func _await_hotbar_insert_slide() -> void:
 	if _hotbar_slide_tw != null and is_instance_valid(_hotbar_slide_tw) and _hotbar_slide_tw.is_running():
-		await _hotbar_slide_tw.finished
+		await _await_bound_tween(_hotbar_slide_tw)
 	_hotbar_slide_tw = null
 	_hotbar_inserting = false
 	## Leave cards top-level at their new seats until `_sync_hotbar` re-parents them.
@@ -6772,7 +6769,7 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 		1.0,
 		ITEM_DEAL_FLY_S
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_free_loot_flyer(flyer)
 	await _await_hotbar_insert_slide()
 
@@ -8614,7 +8611,7 @@ func _fly_courier(tex: Texture2D, from: Vector2, to: Vector2, dur: float = 0.4) 
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(_courier, "global_position", to - _courier.pivot_offset, dur)
 	tw.parallel().tween_property(_courier, "scale", Vector2(0.42, 0.42), dur)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_courier.visible = false
 	_courier.scale = Vector2.ONE
 
@@ -9551,6 +9548,10 @@ func _hotbar_click_ok() -> bool:
 		return true
 	if _item_hold or _undo_busy:
 		return false
+	## Auto-spin releases `_item_hold` so Oligarch can force a use, but the
+	## killing item is still on the stack. Block player clicks until resolve ends.
+	if _item_resolve_depth > 0 and not _oligarch_forcing:
+		return false
 	## Two-pick loot / mill draft sits on top of combat. Do not punch through it.
 	if challenge_draft_ui != null and challenge_draft_ui.visible:
 		return false
@@ -10171,7 +10172,7 @@ func _play_commitment_fly(tier: int) -> void:
 	tw.set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(flyer, "global_position", end - flyer.size * 0.5, 0.75)
 	tw.parallel().tween_property(flyer, "scale", Vector2(0.7, 0.7), 0.75)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(flyer):
 		flyer.queue_free()
 
@@ -11999,6 +12000,8 @@ func _on_done() -> void:
 		str(wheel[facing_index].get("hp", 0)),
 		skip_swing_this_fight,
 	])
+	## Capture before any await so Undo mid-Take can invalidate this whole chain.
+	var token: int = _undo_gen
 	FRAME_METRICS.span_begin("take_apply")
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
 		await _begin_slay()
@@ -12009,14 +12012,20 @@ func _on_done() -> void:
 		_log("on_click", "Done")
 		if sfx:
 			sfx.play("click", -8.0)
-		await _resolve_then_continue(true)
+		await _resolve_then_continue(true, token)
+		if _undo_stale(token):
+			_undo_reopen_fight_if_stranded()
+			_clear_fight_input_lock()
 		FRAME_METRICS.span_end("take_apply")
 		_flush_deferred_refresh()
 		return
 	_log("on_click", "Done")
 	if sfx:
 		sfx.play("click", -8.0)
-	await _resolve_then_continue(false)
+	await _resolve_then_continue(false, token)
+	if _undo_stale(token):
+		_undo_reopen_fight_if_stranded()
+		_clear_fight_input_lock()
 	FRAME_METRICS.span_end("take_apply")
 	_flush_deferred_refresh()
 
@@ -12180,20 +12189,34 @@ func _play_leave_visuals() -> void:
 		await wheel_view.collapse_slice(facing_index)
 
 
-func _resolve_then_continue(skip_attack: bool) -> void:
+func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 	if phase != "fighting":
+		return
+	if token < 0:
+		token = _undo_gen
+	if _undo_stale(token):
+		_undo_reopen_fight_if_stranded()
+		_clear_fight_input_lock()
 		return
 	_trace_resolve("continue skip=%s" % skip_attack)
 	if skip_attack or (facing_index >= 0 and int(wheel[facing_index].get("hp", 0)) <= 0):
 		await _on_owner_defeated(facing_index)
-		if hp <= 0:
+		if _undo_stale(token) or hp <= 0:
 			return
 		await _maybe_bell_defeat_tax()
+		if _undo_stale(token):
+			return
 		if await _try_phoenix_cycle(facing_index):
+			return
+		if _undo_stale(token):
 			return
 		if await _try_triclops_bail(facing_index):
 			return
+		if _undo_stale(token):
+			return
 		if await _try_commander_flee(facing_index):
+			return
+		if _undo_stale(token):
 			return
 		if skip_attack:
 			await _exit_leave(true)
@@ -12208,9 +12231,17 @@ func _resolve_then_continue(skip_attack: bool) -> void:
 	_refresh()
 	_bleed_begin()
 	_trace_resolve("hits begin")
-	var _taken: int = await _apply_resolve_hits()
+	var _taken: int = await _apply_resolve_hits(token)
+	if _undo_stale(token):
+		_undo_reopen_fight_if_stranded()
+		_clear_fight_input_lock()
+		return
 	_trace_resolve("hits done taken=%s hp=%s" % [_taken, hp])
 	await _bleed_end()
+	if _undo_stale(token):
+		_undo_reopen_fight_if_stranded()
+		_clear_fight_input_lock()
+		return
 	enemy_attacked = true
 	if _fungal_stop_fight:
 		_fungal_stop_fight = false
@@ -12222,6 +12253,10 @@ func _resolve_then_continue(skip_attack: bool) -> void:
 		return
 	# Mockery already fled. Do not turn that Attack into a Defeat.
 	if phase != "fighting" and phase != "slaying":
+		return
+	if _undo_stale(token):
+		_undo_reopen_fight_if_stranded()
+		_clear_fight_input_lock()
 		return
 	var still_up: bool = facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0
 	var banner := "slay"
@@ -12241,12 +12276,16 @@ func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 	await _announce_slice(index, _hub_hp_pos(), hit_i > 0)
 
 
-func _apply_resolve_hits() -> int:
+func _apply_resolve_hits(token: int = -1) -> int:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return 0
+	if token < 0:
+		token = _undo_gen
 	var attacker: int = facing_index
 	if _blood_threshes(facing_index):
 		var shark_total: int = await _shark_attack_player(facing_index)
+		if _undo_stale(token):
+			return shark_total
 		if hp > 0:
 			await _straight_shot_after(attacker)
 		return shark_total
@@ -12255,12 +12294,16 @@ func _apply_resolve_hits() -> int:
 	var hits: int = _hit_count(facing_index)
 	var total: int = 0
 	for h in range(hits):
-		if hp <= 0:
+		if hp <= 0 or _undo_stale(token):
 			break
 		# Each swing of a multi-hit burst (Hornet, Hydra heads, Mound) gets its
 		# own slash portrait and ability oneshot so Pacemaker / heals in between stay readable.
 		await _announce_multi_swing(facing_index, h, hits)
-		var incoming: int = await _owner_attack(m, h + 1, hits)
+		if _undo_stale(token):
+			break
+		var incoming: int = await _owner_attack(m, h + 1, hits, -1, token)
+		if _undo_stale(token):
+			break
 		await _after_self_deconstruct(facing_index)
 		if facing_index >= 0 and facing_index < wheel.size():
 			m = wheel[facing_index]
@@ -12275,6 +12318,8 @@ func _apply_resolve_hits() -> int:
 			break
 		if hits > 1 and h < hits - 1:
 			await get_tree().create_timer(0.04).timeout
+	if _undo_stale(token):
+		return total
 	if hp > 0 and not _fungal_stop_fight and (phase == "fighting" or phase == "slaying"):
 		await _straight_shot_after(attacker)
 	return total
@@ -12282,13 +12327,15 @@ func _apply_resolve_hits() -> int:
 
 ## Owner Attacks you. Always lunges. Blocked vs unblocked only changes the tell.
 ## Returns HP lost on this swing.
-func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int = -1) -> int:
+func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int = -1, token: int = -1) -> int:
 	_cancel_spent_item_vfx()
 	enemy_attacked = true
 	# Buckler snapshot: buffed ATK at this Attack event (once per swing value, not hit-sum).
 	# Commanded swings (Fangs, Damsel neighbors) come through here too.
 	last_attacker_atk = maxi(int(m.get("atk", 0)), 0)
 	buckler_seen = true
+	if token < 0:
+		token = _undo_gen
 	var at: int = src if src >= 0 else facing_index
 	if at >= 0 and at < wheel.size():
 		wheel[at]["has_attacked"] = true
@@ -12300,6 +12347,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 			if not _living_id(cmd_i, "commander"):
 				continue
 			await _radiate_line(_slice_from(cmd_i), _slice_from(at), _link_color("buff_atk"), 0.06, true, false, cry_step, "commander" if cry_step == 0 else "")
+			if _undo_stale(token):
+				return 0
 			cry_step += 1
 	## Monster4 optional attack oneshots (Scale kick A).
 	var swing_id: String = str(m.get("card_id", ""))
@@ -12311,6 +12360,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if sfx:
 			sfx.play_event(&"mon.lunge", {"monster_id": str(m.get("card_id", "")), "tier": _tier_of(m)})
 		await combat_stage.lunge(hit_n > 1)
+		if _undo_stale(token):
+			return 0
 		_trace_resolve("lunge done")
 	var before_blk: int = blk
 	var swing: Dictionary = _swing(m, blk)
@@ -12329,6 +12380,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 			capturer = get_meta("qa_anim_capture") as Callable
 		# release_early: HP/BLK tell overlaps badge burst (same idea as #142/#143).
 		await intent_plate.fire(fire_i, blocked_hit, pierce, shot_name, capturer, true)
+		if _undo_stale(token):
+			return 0
 	blk = int(swing["blk"])
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
@@ -12337,6 +12390,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		_bleed_losses += 1
 		lost_hp_this_combat = true
 		await _note_hp_lost(incoming)
+		if _undo_stale(token):
+			return lost
 	if pierce:
 		_log("on_resolve", "hit %s  ATK %s  (ignores BLK)" % [hit_n, m.get("atk", 0)])
 		if at >= 0:
@@ -12804,6 +12859,60 @@ func _undo_stale(token: int) -> bool:
 	return token != _undo_gen
 
 
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
+
+
+## Cancel every in-flight fight coroutine / tween / busy lock. Safe when the
+## Undo stack is empty (Challenge / staging Spin walls the stack): board stays
+## as-is, but snaps / lunges / banners / item resolves must stop so input cannot
+## soft-lock and killed tweens cannot hang forever.
+func _undo_invalidate_inflight() -> void:
+	_undo_gen += 1
+	_cancel_bear_trap_snap()
+	_abort_open_loot()
+	_undo_kill_motion()
+	_clear_fx_banners()
+	_item_hold = false
+	_beggar_hold = false
+	_spin_inflight = false
+	_slay_busy = false
+	_item_resolve_depth = 0
+	_clear_resolving = false
+	_flushing_holes = false
+	_move_busy = false
+	_adventure_busy = false
+	if ability_slash != null and ability_slash.has_method("abort_all"):
+		ability_slash.abort_all()
+	if combat_stage != null:
+		combat_stage.busy = false
+	if wheel_view != null:
+		wheel_view.busy = false
+	## Cancel-only Undo (empty stack) can interrupt Take after it set phase to
+	## "slaying". With no snapshot to restore, reopen fighting so input works.
+	_undo_reopen_fight_if_stranded()
+	_sync_buttons()
+
+
+## After a cancel-only Undo, if we're stuck in slaying/spinning with monsters
+## still up, put the player back on fighting so Take / items / Spin work.
+func _undo_reopen_fight_if_stranded() -> void:
+	if hp <= 0:
+		return
+	if phase != "slaying" and phase != "spinning":
+		return
+	if _monsters_left() <= 0:
+		return
+	phase = "fighting"
+	_walker_busy = false
+	_spin_inflight = false
+	_slay_busy = false
+	if wheel_view != null:
+		wheel_view.busy = false
+	if combat_stage != null:
+		combat_stage.busy = false
+
+
 func _undo_in_scope() -> bool:
 	if in_tutorial:
 		return false
@@ -12937,6 +13046,7 @@ func _undo_kill_motion() -> void:
 	_flushing_holes = false
 	_auto_spin_lock = false
 	_auto_spin_again = false
+	_spin_inflight = false
 	if wheel_view != null:
 		if wheel_view.has_method("kill_spin"):
 			wheel_view.kill_spin()
@@ -12988,11 +13098,8 @@ func _restore_run(snap: Dictionary) -> void:
 	if snap.is_empty():
 		return
 	var undoing_defeat: bool = phase == "defeat"
-	_undo_gen += 1
-	_cancel_bear_trap_snap()
-	_abort_open_loot()
-	_undo_kill_motion()
-	_clear_fx_banners()
+	## One shared invalidate (gen bump + kill tweens + clear busy) before board write.
+	_undo_invalidate_inflight()
 	hp = int(snap.get("hp", hp))
 	player_poison = int(snap.get("player_poison", player_poison))
 	blk = int(snap.get("blk", blk))
@@ -13120,11 +13227,10 @@ func _on_undo() -> void:
 		return
 	_undo_busy = true
 	_session("undo", "Undo")
-	## Always invalidate an in-flight Bear Trap snap, even when the stack is
-	## empty (Challenge / staging Spin walls the stack but Undo is still pressed).
-	_cancel_bear_trap_snap()
 	if _undo_inflight:
 		if _undo_live.is_empty():
+			## No board snapshot — still cancel snaps / tweens / busy locks.
+			_undo_invalidate_inflight()
 			_undo_abort()
 		else:
 			_log("on_click", "Undo")
@@ -13134,6 +13240,9 @@ func _on_undo() -> void:
 			_undo_play_fx(false)
 			_sync_buttons()
 	elif _undo_stack.is_empty():
+		## Empty stack (Spin wall): cancel in-flight effects so Undo mid-snap /
+		## mid-lunge / mid-banner cannot leave input blocked or hang on a killed tween.
+		_undo_invalidate_inflight()
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 	else:
@@ -13188,6 +13297,10 @@ func _use_item(uid: int) -> void:
 	if _undo_busy:
 		return
 	if _item_hold and not _oligarch_forcing:
+		return
+	## Same gate as `_hotbar_click_ok`: no stacked player uses while another
+	## item resolve is still awaiting (Tesla / defeat / auto-spin window).
+	if _item_resolve_depth > 0 and not _oligarch_forcing:
 		return
 	if challenge_draft_ui != null and challenge_draft_ui.visible and pending_feed.is_empty():
 		return
@@ -14924,7 +15037,7 @@ func _decay_draw_beam(from: Vector2, to_card: Vector2) -> void:
 		1.0,
 		0.14
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(beam):
 		beam.set_point_position(1, to_card)
 	if is_instance_valid(core):
@@ -15811,13 +15924,13 @@ func _love_heart_blossom() -> void:
 	var tw := create_tween()
 	tw.tween_property(heart, "scale", Vector2(1.45, 1.45), 0.28).set_trans(Tween.TRANS_BACK)
 	tw.tween_property(heart, "scale", Vector2(1.05, 1.05), 0.18)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if get_tree():
 		await get_tree().create_timer(0.35).timeout
 	if is_instance_valid(heart):
 		var fade := create_tween()
 		fade.tween_property(heart, "modulate:a", 0.0, 0.2)
-		await fade.finished
+		await _await_bound_tween(fade)
 		heart.queue_free()
 
 
@@ -19854,6 +19967,9 @@ func _use_tesla_coil(it: Dictionary) -> void:
 			sfx.play("error", -10.0)
 		return
 	var m: Dictionary = wheel[across]
+	## Spend before any await so a concurrent click (or fuzz) cannot re-enter
+	## the same coil while strike FX / defeat is still running.
+	it["spent"] = true
 	if _undying(m):
 		_log("on_item_use", str(it["name"]))
 		_log("on_resolve", "undying")
@@ -19862,7 +19978,6 @@ func _use_tesla_coil(it: Dictionary) -> void:
 			await _maybe_slay_down(across)
 		return
 	await _play_item_strike_fx(it)
-	it["spent"] = true
 	await _count_item_use()
 	_log("on_item_use", str(it["name"]))
 	_log("on_resolve", "defeat")
@@ -20906,7 +21021,7 @@ func _cleric_yank_light(tex: Texture2D, from: Vector2, to: Vector2) -> void:
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(_courier, "global_position", mid - _courier.pivot_offset, 0.26)
 	tw.parallel().tween_property(_courier, "scale", Vector2(0.72, 0.72), 0.26)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if sfx:
 		sfx.play("scratch", -8.0, 1.2)
 		sfx.play("error", -12.0, 0.85)
@@ -20917,7 +21032,7 @@ func _cleric_yank_light(tex: Texture2D, from: Vector2, to: Vector2) -> void:
 	tw2.parallel().tween_property(_courier, "scale", Vector2(0.12, 0.12), 0.32)
 	tw2.parallel().tween_property(_courier, "modulate:a", 0.0, 0.32)
 	tw2.parallel().tween_property(_courier, "rotation", 0.9, 0.32)
-	await tw2.finished
+	await _await_bound_tween(tw2)
 	_courier.visible = false
 	_courier.scale = Vector2.ONE
 	_courier.modulate = Color.WHITE
@@ -21666,7 +21781,7 @@ func _radiate_line(from: Vector2, to: Vector2, col: Color, linger: float = 0.06,
 		1.0,
 		0.16
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	for i in 3:
 		var dust := ColorRect.new()
 		dust.color = col
@@ -21686,7 +21801,7 @@ func _radiate_line(from: Vector2, to: Vector2, col: Color, linger: float = 0.06,
 		fade.tween_property(beam, "modulate:a", 0.0, 0.1)
 	if is_instance_valid(core):
 		fade.tween_property(core, "modulate:a", 0.0, 0.1)
-	await fade.finished
+	await _await_bound_tween(fade)
 	if is_instance_valid(beam):
 		beam.queue_free()
 	if is_instance_valid(core):
@@ -22102,7 +22217,7 @@ func _hydra_multiattack_pop(index: int) -> void:
 	tw.set_parallel(true)
 	tw.tween_property(lab, "global_position", pos + Vector2(-18, -72), 0.45)
 	tw.tween_property(lab, "modulate:a", 0.0, 0.45).set_delay(0.12)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(lab):
 		lab.queue_free()
 
@@ -22199,7 +22314,7 @@ func _hydra_even_killer() -> void:
 			1.0,
 			0.16
 		)
-		await tw.finished
+		await _await_bound_tween(tw)
 		for di in 3:
 			var dust := ColorRect.new()
 			dust.color = Color("c9b9a8")
@@ -23412,9 +23527,7 @@ func _crab_pop_move_count() -> void:
 		if btn_move_left != null and is_instance_valid(btn_move_left):
 			btn_move_left.set_count_pop(v)
 	, 1.38, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await tw.finished
-
-
+	await _await_bound_tween(tw)
 func _phantom_alive() -> bool:
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "phantom":
@@ -23817,7 +23930,7 @@ func _phantom_reveal_for_use(uid: int) -> bool:
 		lift.set_parallel(true)
 		lift.tween_property(card, "global_position", start + Vector2(0, -48), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		lift.tween_property(card, "scale", Vector2(1.14, 1.14), 0.16)
-		await lift.finished
+		await _await_bound_tween(lift)
 		if not is_instance_valid(card):
 			return false
 		## Paint the real face under the veil, then peel. Same frame, so it does not flash.
@@ -23835,7 +23948,7 @@ func _phantom_reveal_for_use(uid: int) -> bool:
 				1.0,
 				0.32
 			)
-			await peel.finished
+			await _await_bound_tween(peel)
 		it = _find_item(uid)
 		if it.is_empty() or not is_instance_valid(card):
 			return false
@@ -23899,7 +24012,7 @@ func _phantom_haze_cards(uids: Array) -> void:
 		1.0,
 		0.42
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	for raw2 in uids:
 		var done: Control = _hotbar_card_by_uid(int(raw2))
 		if done != null and is_instance_valid(done) and done.has_method("set_shroud"):
@@ -23962,7 +24075,7 @@ func _phantom_draw_beam(from: Vector2, to_card: Vector2) -> void:
 		1.0,
 		0.14
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(beam):
 		beam.set_point_position(1, to_card)
 	if is_instance_valid(core):
@@ -24012,7 +24125,7 @@ func _phantom_converge_and_park(uids: Array) -> void:
 		for c in flying:
 			tw.tween_property(c, "global_position", fog, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(c, "modulate:a", 0.0, 0.26)
-		await tw.finished
+		await _await_bound_tween(tw)
 	for c2 in flying:
 		if c2 != null and is_instance_valid(c2):
 			c2.queue_free()
@@ -24035,7 +24148,7 @@ func _phantom_converge_and_park(uids: Array) -> void:
 	for seat_card2 in landed:
 		slam.tween_property(seat_card2, "modulate:a", 1.0, 0.16)
 		slam.tween_property(seat_card2, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await slam.finished
+	await _await_bound_tween(slam)
 	for seat_card3 in landed:
 		if is_instance_valid(seat_card3):
 			seat_card3.scale = Vector2.ONE
@@ -24333,7 +24446,7 @@ func _play_knife_strike_arc(it: Dictionary, frames: Array, dest: Vector2, fps: f
 		return
 	var tw := spr.create_tween()
 	tw.tween_property(spr, "global_position", dest, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(spr):
 		spr.queue_free()
 
@@ -24385,7 +24498,7 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if rotate_node:
 		tw.tween_property(spr, "rotation", ang + TAU * 2.0, 0.32)
 	if tw.is_running():
-		await tw.finished
+		await _await_bound_tween(tw)
 	if is_instance_valid(spr):
 		spr.queue_free()
 

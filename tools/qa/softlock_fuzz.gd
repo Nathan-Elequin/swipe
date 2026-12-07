@@ -17,6 +17,9 @@ extends SceneTree
 ## Env (all optional):
 ##   FUZZ_SEEDS=12  FUZZ_SEED_START=1  FUZZ_ACTIONS=40
 ##   FUZZ_BLOCK_SEC=20  FUZZ_SEED_SEC=240  FUZZ_UNDO=1 (0 = never press Undo)
+##   FUZZ_UNDO_MID=1  prefer Undo while busy (snap / lunge / banner / chooser /
+##                    auto-Spin / item resolve) — presses Undo ~1/4 of the time
+##                    mid-animation instead of the rare 1/15 idle chance
 ##   FUZZ_BLK=12  starting Block after staging (staging gives HP 6 / BLK 2, so
 ##                fights would end in a few clicks; extra Block reaches deeper states)
 ##
@@ -36,6 +39,7 @@ var max_actions: int = 40
 var block_sec: float = 20.0
 var seed_sec: float = 240.0
 var allow_undo: bool = true
+var undo_mid: bool = true
 var start_blk: int = 12
 
 var main: Node
@@ -43,6 +47,8 @@ var rng := RandomNumberGenerator.new()
 var _runtime_items: Array = []
 var _runtime_monsters: Array = []
 var _trail: Array = []
+## In-flight action still running after input looked open (mid-anim Undo probe).
+var _inflight_kind: String = ""
 
 
 func _initialize() -> void:
@@ -52,6 +58,7 @@ func _initialize() -> void:
 	block_sec = float(_env_int("FUZZ_BLOCK_SEC", int(block_sec)))
 	seed_sec = float(_env_int("FUZZ_SEED_SEC", int(seed_sec)))
 	allow_undo = _env_int("FUZZ_UNDO", 1) != 0
+	undo_mid = _env_int("FUZZ_UNDO_MID", 1) != 0
 	start_blk = _env_int("FUZZ_BLK", start_blk)
 	## Heartbeat for run_softlock_fuzz.sh: it stops if the main thread freezes.
 	process_frame.connect(_heartbeat)
@@ -130,15 +137,23 @@ func _run_seed(s: int) -> Dictionary:
 		var acts: Array = _legal_actions()
 		if acts.is_empty():
 			return _res("softlock", actions, str(main.phase), longest, "input open but no legal action", setup)
-		var pick: Dictionary = acts[rng.randi_range(0, acts.size() - 1)]
+		## Mid-animation Undo: if the previous click is still resolving and the
+		## board looks busy, prefer Undo over a new forward input.
+		var pick: Dictionary
+		if allow_undo and undo_mid and _should_undo_mid() and main.btn_undo != null and main.btn_undo.visible:
+			pick = {"kind": "undo", "why": "mid"}
+		else:
+			pick = acts[rng.randi_range(0, acts.size() - 1)]
 		_trail.append(pick.duplicate())
 		print("FUZZ_ACT s=%d n=%d phase=%s %s" % [s, actions + 1, str(main.phase), JSON.stringify(pick)])
 		if _trail.size() > 12:
 			_trail.pop_front()
 		var done := {"v": false}
+		_inflight_kind = str(pick.kind)
 		var runner := func():
 			await _do(pick)
 			done["v"] = true
+			_inflight_kind = ""
 		runner.call()
 		actions += 1
 		## Give the click a few frames to lock the UI before we look again.
@@ -149,6 +164,10 @@ func _run_seed(s: int) -> Dictionary:
 			while not done["v"]:
 				if _finished() != "":
 					break
+				## Mid-anim Undo probe: once the board is busy, break out so the
+				## next loop can press Undo while this coroutine is still awaiting.
+				if allow_undo and undo_mid and _board_busy() and rng.randi_range(1, 3) == 1:
+					break
 				if _input_open():
 					break
 				longest = maxf(longest, float(Time.get_ticks_msec() - t_act) / 1000.0)
@@ -156,6 +175,32 @@ func _run_seed(s: int) -> Dictionary:
 					return _res("stuck", actions, str(main.phase), maxf(longest, block_sec), "input %s never returned and input stayed blocked" % str(pick.kind), setup)
 				await process_frame
 	return _res("error", actions, str(main.phase), longest, "unreachable", setup)
+
+
+func _board_busy() -> bool:
+	if main == null or not is_instance_valid(main):
+		return false
+	if bool(main._walker_busy) or bool(main._item_hold) or int(main._item_resolve_depth) > 0:
+		return true
+	if bool(main._spin_inflight) or bool(main._slay_busy) or bool(main._undo_busy):
+		return true
+	var wv: Node = main.wheel_view
+	if wv != null and (bool(wv.busy) or bool(wv.get("spinning"))):
+		return true
+	if main.combat_stage != null and bool(main.combat_stage.busy):
+		return true
+	if main.ability_slash != null and main.ability_slash.has_method("is_draining") and bool(main.ability_slash.is_draining()):
+		return true
+	if not main.pending_choice.is_empty() or not main.pending_mark.is_empty():
+		return true
+	return false
+
+
+func _should_undo_mid() -> bool:
+	if not _board_busy() and _inflight_kind == "":
+		return false
+	## ~1/4 while busy; never spam Undo every single step.
+	return rng.randi_range(1, 4) == 1
 
 
 func _wait_for_input() -> Dictionary:
@@ -299,8 +344,10 @@ func _legal_actions() -> Array:
 	for d in [1, -1]:
 		if _move_open(d):
 			acts.append({"kind": "move", "dir": d})
-	if allow_undo and not acts.is_empty() and rng.randi_range(1, 15) == 1 and main.btn_undo != null and main.btn_undo.visible:
-		return [{"kind": "undo"}]
+	if allow_undo and not acts.is_empty() and main.btn_undo != null and main.btn_undo.visible:
+		## Idle Undo stays rare (1/15). Mid-anim Undo is handled in _run_seed.
+		if rng.randi_range(1, 15) == 1:
+			return [{"kind": "undo"}]
 	return acts
 
 

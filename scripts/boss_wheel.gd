@@ -9,6 +9,7 @@ signal atk_ticked(going_up: bool)
 signal hp_ticked
 signal stat_style_changed(style: int)
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const SHOW_STAT_LAYOUT := false
 
 var show_shift: bool = false
@@ -1166,20 +1167,7 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 
 
 func _await_bound_tween(tw: Tween) -> void:
-	## Prefer the finished signal. If a later create_tween kills this one mid-flight,
-	## finished never fires — fall back to a short poll so Scythe / collapse cannot stick.
-	if tw == null or not is_instance_valid(tw):
-		return
-	if not tw.is_valid() or not tw.is_running():
-		return
-	var done := {"v": false}
-	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
-	var guard := 0
-	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]):
-		await get_tree().process_frame
-		guard += 1
-		if guard > 600:
-			break
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func play_slay(index: int, release_early: bool = false) -> void:
@@ -1455,7 +1443,7 @@ func spin_to(index: int) -> void:
 	_tick_last_rot = rot
 	_peak_omega = 0.0
 	_spin_tween.tween_property(self, "rot", rot + delta, SPIN_DURATION)
-	await _spin_tween.finished
+	await _await_bound_tween(_spin_tween)
 	rot = fposmod(rot, TAU)
 	spinning = false
 	FX_BUDGET.set_spinning(false)
@@ -1480,6 +1468,8 @@ func kill_spin() -> void:
 	spinning = false
 	FX_BUDGET.set_spinning(false)
 	_kill_recenter()
+	## Undo / invalidate must never leave the wheel claiming busy after a kill.
+	busy = false
 
 
 func _n() -> int:
