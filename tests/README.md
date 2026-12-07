@@ -50,6 +50,46 @@ Same script path under Git Bash, or:
 
 `.github/workflows/tip-smoke.yml` runs on PRs to `playtest/latest`, **push** to `playtest/latest`, and `workflow_dispatch`.
 
+## Soft-lock fuzz (random legal inputs, many seeds)
+
+`tools/qa/softlock_fuzz.gd` boots main once per seed, stages a random fight from
+`data/runtime.json` (4–6 monsters, 3–6 items, random face), then clicks random
+**legal** inputs through the same handlers the mouse uses: hotbar items, Take, Move,
+Spin, chooser options, mark targets, cancel, and an occasional Undo.
+
+A seed **fails** when the fight is not finished and no forward input (Take, Spin, a
+useful item, Move, a chooser option or mark target) is accepted for more than
+`FUZZ_BLOCK_SEC` seconds, or when one input never returns while input stays blocked.
+It also fails when the game **freezes** (main thread never yields): the fuzz prints a
+heartbeat every 5 s, and `run_softlock_fuzz.sh` kills Godot if the log is silent for
+`FUZZ_FREEZE_SEC` (30) seconds, then prints `FUZZ_FREEZE`, the seed setup and the last inputs.
+Undo does not count as forward input. A seed passes when the fight ends (rest,
+victory, defeat, title, next-dungeon draft, home cabin, HP 0) or after `FUZZ_ACTIONS`
+inputs.
+
+### Local (Cherry / Git Bash, or Linux)
+
+```bash
+./tools/qa/run_softlock_fuzz.sh                                  # seeds 1..12
+FUZZ_SEEDS=40 ./tools/qa/run_softlock_fuzz.sh                    # more seeds
+FUZZ_SEED_START=7 FUZZ_SEEDS=1 ./tools/qa/run_softlock_fuzz.sh   # replay seed 7
+```
+
+Expect `FUZZ_OK` and exit `0`. On a failure it prints `FUZZ_FAIL_DETAIL` (the staged
+fight, the last inputs, and the busy/hold flags at the moment input got stuck) and
+exits `1`. Full log: `build/fuzz/softlock-<start>-<count>.txt`. The save folder
+(`user://`) points at a temp dir for the run.
+
+Knobs: `FUZZ_SEEDS` (12), `FUZZ_SEED_START` (1), `FUZZ_ACTIONS` (40),
+`FUZZ_BLOCK_SEC` (20), `FUZZ_SEED_SEC` (240), `FUZZ_UNDO` (1; 0 = never Undo),
+`FUZZ_BLK` (12). Staging starts you at HP 6 / BLK 2, so fights end in a few clicks;
+the fuzz raises starting Block to `FUZZ_BLK` to reach deeper states. That is a test
+setup choice, not a game rule.
+
+A seed pins the staged fight and the input picks. Animations run on real time, so a
+timing race may not fail on every rerun of the same seed. It runs a few minutes per
+dozen seeds and is not wired into the Tip smoke CI job (that job has a 20-minute cap).
+
 ## Related existing checks
 
 - `tools/qa/check_tutorial_beats.gd` — older beat wait inventory

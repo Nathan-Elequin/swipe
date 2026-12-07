@@ -1024,6 +1024,9 @@ var _redo_stack: Array = []
 var _undo_live: Dictionary = {}
 var _undo_inflight: bool = false
 var _undo_gen: int = 0
+## Bumped on any Undo (and on board restore) so an in-flight Bear Trap snap
+## coroutine can bail after each await even when the undo stack was empty.
+var _bear_trap_snap_serial: int = 0
 ## Bumps when a fight actually ends. A killing item must not keep running
 ## after the next Spin has started (that left Wealth Tax and the hotbar stuck).
 var _fight_epoch: int = 0
@@ -12986,6 +12989,7 @@ func _restore_run(snap: Dictionary) -> void:
 		return
 	var undoing_defeat: bool = phase == "defeat"
 	_undo_gen += 1
+	_cancel_bear_trap_snap()
 	_abort_open_loot()
 	_undo_kill_motion()
 	_clear_fx_banners()
@@ -13107,11 +13111,18 @@ func _undo_play_fx(is_redo: bool) -> void:
 	_apply_sai_static()
 
 
+func _cancel_bear_trap_snap() -> void:
+	_bear_trap_snap_serial += 1
+
+
 func _on_undo() -> void:
 	if in_tutorial or _undo_busy or phase == "defeat":
 		return
 	_undo_busy = true
 	_session("undo", "Undo")
+	## Always invalidate an in-flight Bear Trap snap, even when the stack is
+	## empty (Challenge / staging Spin walls the stack but Undo is still pressed).
+	_cancel_bear_trap_snap()
 	if _undo_inflight:
 		if _undo_live.is_empty():
 			_undo_abort()
@@ -14494,7 +14505,18 @@ func _facing_live_bear_trap() -> bool:
 	return int(m.get("hp", 0)) > 0
 
 
+func _bear_trap_snap_stale(serial: int, token: int) -> bool:
+	return serial != _bear_trap_snap_serial or _undo_stale(token)
+
+
+func _bear_trap_snap_bail() -> void:
+	_walker_busy = false
+	_sync_buttons()
+
+
 func _bear_trap_snap() -> bool:
+	var token: int = _undo_gen
+	var serial: int = _bear_trap_snap_serial
 	if not _facing_live_bear_trap():
 		return false
 	if bool(wheel[facing_index].get("bear_trap_snapped", false)):
@@ -14504,15 +14526,20 @@ func _bear_trap_snap() -> bool:
 	_sync_buttons()
 	_trace_resolve("bear trap snap")
 	await _announce_slice(facing_index, _hub_hp_pos())
-	if not _facing_live_bear_trap():
-		_walker_busy = false
-		_sync_buttons()
+	if _bear_trap_snap_stale(serial, token) or not _facing_live_bear_trap():
+		_bear_trap_snap_bail()
 		return true
 	var m: Dictionary = wheel[facing_index]
 	var trap_i: int = facing_index
 	await _owner_attack(m)
+	if _bear_trap_snap_stale(serial, token):
+		_bear_trap_snap_bail()
+		return true
 	if hp > 0:
 		await _straight_shot_after(trap_i)
+	if _bear_trap_snap_stale(serial, token):
+		_bear_trap_snap_bail()
+		return true
 	_walker_busy = false
 	_sync_buttons()
 	if hp <= 0:

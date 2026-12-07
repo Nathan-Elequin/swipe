@@ -2040,6 +2040,9 @@ func play_atk_ticks(index: int, from_n: int, to_n: int, step_s: float = -1.0) ->
 		atk_ticked.emit(going_up)
 		if get_tree() and wait > 0.0:
 			await get_tree().create_timer(wait).timeout
+		elif get_tree() and absi(n - from_n) % 64 == 0:
+			## wait<=0 used to spin sync for huge deltas and pin the main thread.
+			await get_tree().process_frame
 	_atk_disp.erase(index)
 	queue_redraw()
 
@@ -2061,6 +2064,8 @@ func play_hp_ticks(index: int, from_n: int, to_n: int, step_s: float = -1.0) -> 
 		hp_ticked.emit()
 		if get_tree() and wait > 0.0:
 			await get_tree().create_timer(wait).timeout
+		elif get_tree() and absi(n - from_n) % 64 == 0:
+			await get_tree().process_frame
 	_hp_disp.erase(index)
 	queue_redraw()
 
