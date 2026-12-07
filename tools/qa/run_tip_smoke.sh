@@ -440,5 +440,21 @@ if [[ "$LEVER_CABIN" -ne 0 ]]; then
   exit "$LEVER_CABIN"
 fi
 
+# Combat log keeps the last 200 lines (oldest drop, open capsule kept, nodes flat).
+# Expect token COMBAT_LOG_CAP_OK from scripts/dev/combat_log_cap_selftest.gd
+LOG_CAP_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/combat_log_cap_selftest.gd >"$LOG_CAP_OUT" 2>&1
+LOG_CAP=$?
+set -e
+cat "$LOG_CAP_OUT"
+if grep -q "COMBAT_LOG_CAP_OK" "$LOG_CAP_OUT" && [[ "$LOG_CAP" -eq 0 ]]; then
+  rm -f "$LOG_CAP_OUT"
+else
+  echo "COMBAT_LOG_CAP_SMOKE failed (exit $LOG_CAP)" >&2
+  rm -f "$LOG_CAP_OUT"
+  exit 1
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
