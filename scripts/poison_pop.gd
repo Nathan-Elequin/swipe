@@ -1,6 +1,7 @@
 extends Node2D
 ## Poison wait drip + tick burst. Slice/hub badges draw in boss_wheel; this owns burst, fly number, heart drips.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const BURST_PATHS := [
 	"res://assets/ui/anim/poison_burst_f0.png",
 	"res://assets/ui/anim/poison_burst_f1.png",
@@ -20,6 +21,11 @@ var _num: Label
 var _drip_pool: Array = []
 var _burst_frames: Array = []
 var _heart_frames: Array = []
+
+
+
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func setup(main: Node) -> void:
@@ -128,7 +134,7 @@ func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
 	_burst.visible = true
 	var swell := create_tween()
 	swell.tween_property(_burst, "scale", Vector2(2.8, 2.8), 0.10)
-	await swell.finished
+	await _await_bound_tween(swell)
 	if _burst.sprite_frames != null and _burst.sprite_frames.get_frame_count("burst") > 0:
 		_burst.play("burst")
 		await get_tree().create_timer(0.20).timeout
@@ -144,7 +150,7 @@ func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
 	fly.set_ease(Tween.EASE_IN)
 	fly.tween_property(_num, "global_position", to - _num.size * 0.5, 0.24)
 	fly.parallel().tween_property(_num, "modulate:a", 0.0, 0.24)
-	await fly.finished
+	await _await_bound_tween(fly)
 	_num.visible = false
 	_num.modulate.a = 1.0
 	if heart_drips:
@@ -158,7 +164,7 @@ func _play_mark_gain(from: Vector2, n: int) -> void:
 	_burst.visible = true
 	var swell := create_tween()
 	swell.tween_property(_burst, "scale", Vector2(3.6, 3.6), 0.14)
-	await swell.finished
+	await _await_bound_tween(swell)
 	if _burst.sprite_frames != null and _burst.sprite_frames.get_frame_count("burst") > 0:
 		_burst.play("burst")
 		await get_tree().create_timer(0.26).timeout
@@ -176,7 +182,7 @@ func _play_mark_gain(from: Vector2, n: int) -> void:
 	fly.set_ease(Tween.EASE_OUT)
 	fly.tween_property(_num, "global_position", from - _num.size * 0.5 + Vector2(0, -42), 0.36)
 	fly.parallel().tween_property(_num, "modulate:a", 0.0, 0.36)
-	await fly.finished
+	await _await_bound_tween(fly)
 	_num.visible = false
 	_num.modulate.a = 1.0
 	_num.add_theme_color_override("font_color", Color("e07a7a"))
@@ -195,7 +201,7 @@ func _run_heart_drips(at: Vector2, n: int) -> void:
 		var tw := create_tween()
 		tw.tween_property(drip, "global_position", drip.global_position + Vector2(0, 18), 0.08)
 		tw.parallel().tween_property(drip, "modulate:a", 0.0, 0.08)
-		await tw.finished
+		await _await_bound_tween(tw)
 		drip.visible = false
 		drip.modulate.a = 1.0
 

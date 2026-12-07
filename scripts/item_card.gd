@@ -9,6 +9,7 @@ signal passed_swipe
 ## Legacy Look C tag click (unused by Look H overlay). Kept so old connects stay safe.
 signal mode_option_picked(opt: Dictionary)
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
@@ -186,6 +187,11 @@ var _petrify_tw: Tween
 var _pip_flash: float = 0.0
 var _waiting_entry: bool = false
 var _wait_base_y: float = 0.0
+
+
+
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func _apply_petrify_creep_uniform() -> void:
@@ -923,7 +929,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		_petrify_tw.set_trans(Tween.TRANS_SINE)
 		_petrify_tw.set_ease(Tween.EASE_IN_OUT)
 		_petrify_tw.tween_property(self, "_petrify_creep", 1.0, 0.36)
-		await _petrify_tw.finished
+		await _await_bound_tween(_petrify_tw)
 		_petrify_tw = null
 	_petrify_creep = 1.0
 	_show_stone_overlay(true)
@@ -950,7 +956,7 @@ func petrify_tick(spins_left: int) -> void:
 		st.tween_property(spark, "position", spark.position + Vector2(randf_range(-8, 8), 14.0), 0.12)
 		st.parallel().tween_property(spark, "modulate:a", 0.0, 0.12)
 		st.finished.connect(spark.queue_free, CONNECT_ONE_SHOT)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if _petrify_spins <= 0 and _petrified and not _petrify_dummy:
 		await petrify_shatter()
 
@@ -976,7 +982,7 @@ func petrify_shatter() -> void:
 		fade.parallel().tween_property(_icon, "modulate", Color.WHITE, 0.15)
 	# Brief READY flash on free (Direction A Phase D).
 	set_aura_role(AURA_READY)
-	await fall.finished
+	await _await_bound_tween(fall)
 	_shatter.visible = false
 	_shatter.modulate.a = 1.0
 	_petrified = false
@@ -2351,7 +2357,7 @@ func toss(slow: bool = false) -> void:
 	tw.tween_property(self, "rotation", side * 1.35, dur)
 	tw.tween_property(self, "modulate:a", 0.0, dur)
 	tw.finished.connect(queue_free, CONNECT_ONE_SHOT)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if is_instance_valid(self):
 		queue_free()
 
@@ -2591,7 +2597,7 @@ func play_toll_zero() -> void:
 		_num.add_theme_constant_override("outline_size", 6)
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2(1.42, 1.42), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if _num:
 		_dissolve("1", "0")
 		_num.add_theme_font_size_override("font_size", 64)
@@ -2601,12 +2607,12 @@ func play_toll_zero() -> void:
 	tw.set_parallel(true)
 	tw.tween_property(self, "modulate", Color(0.78, 0.42, 1.0), 0.10)
 	tw.tween_property(self, "scale", Vector2(1.55, 1.55), 0.16)
-	await tw.finished
+	await _await_bound_tween(tw)
 	tw = create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(self, "modulate", Color.WHITE, 0.22)
 	tw.tween_property(self, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _await_bound_tween(tw)
 	z_index = 0
 	if _num:
 		_num.add_theme_font_size_override("font_size", 26)
@@ -2654,7 +2660,7 @@ func play_flip_transform(on_mid: Callable = Callable()) -> void:
 	z_index = 48
 	var tw := create_tween()
 	tw.tween_property(self, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if on_mid.is_valid():
 		on_mid.call()
 	if not is_instance_valid(self):
@@ -2662,7 +2668,7 @@ func play_flip_transform(on_mid: Callable = Callable()) -> void:
 	pivot_offset = size * 0.5
 	tw = create_tween()
 	tw.tween_property(self, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if not is_instance_valid(self):
 		return
 	scale = Vector2.ONE
@@ -3125,9 +3131,7 @@ func marble_roll_in(from_global: Vector2, delay: float) -> void:
 	tw.parallel().tween_property(ghost, "rotation", 0.0, 0.22)
 	tw.parallel().tween_property(ghost, "modulate:a", 1.0, 0.18)
 	tw.finished.connect(ghost.queue_free, CONNECT_ONE_SHOT)
-	await tw.finished
-
-
+	await _await_bound_tween(tw)
 func set_armed(on: bool, label_key: String = "") -> void:
 	_armed = on
 	if _armed_lab == null:

@@ -63,9 +63,22 @@ useful item, Move, a chooser option or mark target) is accepted for more than
 It also fails when the game **freezes** (main thread never yields): the fuzz prints a
 heartbeat every 5 s, and `run_softlock_fuzz.sh` kills Godot if the log is silent for
 `FUZZ_FREEZE_SEC` (30) seconds, then prints `FUZZ_FREEZE`, the seed setup and the last inputs.
-Undo does not count as forward input. A seed passes when the fight ends (rest,
+Undo does not count as forward input. With `FUZZ_UNDO_MID=1` (default), the fuzz also
+breaks out mid-animation (snap / lunge / banner / chooser / item resolve) and prefers
+Undo ~1/4 of the time while the board is busy. A seed passes when the fight ends (rest,
 victory, defeat, title, next-dungeon draft, home cabin, HP 0) or after `FUZZ_ACTIONS`
 inputs.
+
+### Undo audit selftest
+
+`scripts/dev/undo_audit_selftest.gd` stages a few fights and presses Undo during Bear Trap
+snap, Take lunge, item banner, plus a Tesla spam case and an empty-stack busy clear.
+
+```bash
+godot --headless --path . --script res://scripts/dev/undo_audit_selftest.gd
+```
+
+Expect `UNDO_AUDIT_OK`.
 
 ### Local (Cherry / Git Bash, or Linux)
 

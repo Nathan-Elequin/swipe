@@ -1,6 +1,7 @@
 extends Control
 ## Monster cut-in (full-screen diagonal band) + item gutter banner. Queued: play → _drain → _show.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const FX_RAYS := preload("res://scripts/fx_rays.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const SLASH_SHADER := preload("res://shaders/slash_lines.gdshader")
@@ -395,22 +396,14 @@ func _ticker_stamp(ticket_i: int) -> void:
 
 
 func _await_bound_tween(tw: Tween) -> void:
-	## cancel_item_vfx / abort_all / a later _show kill `_tw` mid-await. Godot 4.7
-	## never emits finished on a killed tween, so raw `await tw.finished` sticks forever.
-	if tw == null or not is_instance_valid(tw):
+	## Also bail when abort_all flipped `_aborted` (kill alone is covered by AwaitUtil).
+	if _aborted:
+		if tw != null and is_instance_valid(tw) and tw.is_valid():
+			tw.kill()
 		return
-	if not tw.is_valid() or not tw.is_running():
-		return
-	var done := {"v": false}
-	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
-	var guard := 0
-	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]) and not _aborted:
-		if get_tree() == null:
-			break
-		await get_tree().process_frame
-		guard += 1
-		if guard > 600:
-			break
+	await AwaitUtil.bound_tween(self, tw)
+	if _aborted and tw != null and is_instance_valid(tw) and tw.is_valid():
+		tw.kill()
 
 
 func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false) -> void:

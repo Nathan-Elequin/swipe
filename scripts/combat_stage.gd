@@ -4,6 +4,7 @@ extends Control
 signal edit_wanted(card_id: String)
 signal defeat_fx_done
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const OUTLINE_SHADER := preload("res://shaders/tier_outline.gdshader")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
@@ -244,22 +245,7 @@ func _spawn_hit_fx(heavy: bool) -> void:
 
 
 func _await_bound_tween(tw: Tween) -> void:
-	## Prefer finished. If Undo / cancel_item_vfx kills this tween, finished never
-	## fires — poll so Bear Trap snap / hypnotize cannot stick the resolve chain.
-	if tw == null or not is_instance_valid(tw):
-		return
-	if not tw.is_valid() or not tw.is_running():
-		return
-	var done := {"v": false}
-	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
-	var guard := 0
-	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]):
-		if get_tree() == null:
-			break
-		await get_tree().process_frame
-		guard += 1
-		if guard > 600:
-			break
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func lunge(fast: bool = false) -> void:
