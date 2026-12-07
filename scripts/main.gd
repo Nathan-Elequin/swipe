@@ -954,6 +954,11 @@ var _item_resolve_depth: int = 0
 ## SPI-4 PR3: full `_refresh` deferred while Take/item resolve / slash drain runs.
 ## Hearts / BLK / buttons still update so numbers stay readable under reactions.
 var _refresh_deferred: bool = false
+## tools/bench counters: how many full / light `_refresh` passes ran and the
+## total microseconds spent in full ones. Read-only stats; no gameplay effect.
+var bench_refresh_full: int = 0
+var bench_refresh_light: int = 0
+var bench_refresh_full_us: int = 0
 var _dungeon_clear_pending: bool = false
 ## On the stack while _enter_dungeon_clear is in its sync prefix (discard + token drop).
 var _clear_enter_depth: int = 0
@@ -30625,9 +30630,12 @@ func _refresh() -> void:
 	## SPI-4 PR3: coalesce full rebuilds under portrait-slash / reaction combos.
 	if _should_hold_full_refresh():
 		_refresh_deferred = true
+		bench_refresh_light += 1
 		_refresh_light()
 		return
 	_refresh_deferred = false
+	bench_refresh_full += 1
+	var bench_t0: int = Time.get_ticks_usec()
 	_clear_legacy_item_shrouds()
 	_sync_log_panel()
 	_sync_wheel_stats()
@@ -30709,6 +30717,7 @@ func _refresh() -> void:
 	_kick_beggar_fill()
 	if adventure:
 		call_deferred("_layout_play_field")
+	bench_refresh_full_us += Time.get_ticks_usec() - bench_t0
 
 
 func _cue_text() -> String:
