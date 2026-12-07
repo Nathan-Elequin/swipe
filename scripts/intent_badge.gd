@@ -1,6 +1,7 @@
 extends Control
 ## One claw badge: raw hit number, lit/burst/blocked/flame, optional chip.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 
 const SIZE_ON := Vector2(64, 64)
@@ -34,6 +35,11 @@ var _chip: TextureRect
 var _pulse_tw: Tween
 var _flash_tw: Tween
 var _dissolve_tw: Tween
+
+
+
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func _ready() -> void:
@@ -207,7 +213,7 @@ func pop_in(delay: float = 0.0) -> void:
 func shrink_out() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2.ZERO, 0.12)
-	await tw.finished
+	await _await_bound_tween(tw)
 	queue_free()
 
 
@@ -227,9 +233,7 @@ func _flash_blue() -> void:
 	_flash_tw.tween_property(self, "modulate", BLUE, 0.06)
 	_flash_tw.tween_interval(0.06)
 	_flash_tw.tween_property(self, "modulate", was, 0.06)
-	await _flash_tw.finished
-
-
+	await _await_bound_tween(_flash_tw)
 func _flash_blue_with_shot(shot_name: String, capturer: Callable) -> void:
 	if _flash_tw != null and is_instance_valid(_flash_tw):
 		_flash_tw.kill()

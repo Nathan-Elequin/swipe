@@ -1,6 +1,7 @@
 extends Control
 ## Short name pills that appear, hold, and dissolve. Tail aims at the source. Ripple runs to the target.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const FX_RAYS := preload("res://scripts/fx_rays.gd")
 
 var _q: Array = []
@@ -18,6 +19,11 @@ var _has_to: bool = false
 const IN := 0.10
 const HOLD := 0.30
 const OUT := 0.16
+
+
+
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func setup() -> void:
@@ -80,7 +86,7 @@ func _show(t: Dictionary) -> void:
 	tw.tween_property(self, "_life", 1.0, IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(HOLD)
 	tw.tween_property(self, "_life", 0.0, OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_text = ""
 	_has_to = false
 	queue_redraw()

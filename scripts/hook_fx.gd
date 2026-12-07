@@ -1,6 +1,7 @@
 extends Node2D
 ## Grappling Hook: throw rope → taut → arc-swap portraits → retract.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const THROW_PATHS := [
 	"res://assets/dungeon/anim/hook_throw_f0.png",
 	"res://assets/dungeon/anim/hook_throw_f1.png",
@@ -22,6 +23,11 @@ var _sag: float = 20.0
 var _tip_u: float = 0.0
 var _ghost_a: TextureRect
 var _ghost_b: TextureRect
+
+
+
+func _await_bound_tween(tw: Tween) -> void:
+	await AwaitUtil.bound_tween(self, tw)
 
 
 func setup(main: Node) -> void:
@@ -85,7 +91,7 @@ func throw(from_card: Vector2, to_slice: Vector2) -> void:
 		_head.play("throw")
 	var tw := create_tween()
 	tw.tween_method(_update_rope, 0.0, 1.0, 0.24)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_sag = 0.0
 	_update_rope(1.0)
 	if _head.sprite_frames != null and _head.sprite_frames.has_animation("taut"):
@@ -98,7 +104,7 @@ func throw(from_card: Vector2, to_slice: Vector2) -> void:
 		shake.tween_property(wheel, "global_position", base + Vector2(3, 0), 0.04)
 		shake.tween_property(wheel, "global_position", base + Vector2(-3, 0), 0.04)
 		shake.tween_property(wheel, "global_position", base, 0.04)
-		await shake.finished
+		await _await_bound_tween(shake)
 	else:
 		await get_tree().create_timer(0.08).timeout
 
@@ -153,7 +159,7 @@ func yank(face_i: int, neighbor_i: int) -> void:
 		1.0,
 		0.32
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_ghost_a.visible = false
 	_ghost_b.visible = false
 	wheel.queue_redraw()
@@ -169,7 +175,7 @@ func retract() -> void:
 		1.0,
 		0.16
 	)
-	await tw.finished
+	await _await_bound_tween(tw)
 	visible = false
 	_head.visible = false
 	_rope.visible = false
