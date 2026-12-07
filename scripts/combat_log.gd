@@ -24,8 +24,15 @@ const TAG := {
 	"end": {"hex": "#BF616A", "tag": "End"},
 }
 
+## Oldest rows drop once the log passes this many lines (capsule headers and
+## every nested row count as one line each). The log used to keep every row
+## until the run reset, so it kept adding nodes over a run. The plain-text copy
+## that F2 feedback reads (`_plain`) is not capped.
+const MAX_LINES := 200
+
 var _col: VBoxContainer
 var _stack: Array = []
+var _line_count: int = 0
 var _kw_stack: Control
 ## Alias of `_kw_stack` so main.gd notify paths that still read `_kw_tip` keep working.
 var _kw_tip: Control
@@ -79,6 +86,7 @@ func setup() -> void:
 func clear_all() -> void:
 	_stack.clear()
 	_plain.clear()
+	_line_count = 0
 	_stick_bottom = true
 	_hide_kw()
 	for c in _col.get_children():
@@ -101,6 +109,8 @@ func begin_proc(data: Dictionary) -> void:
 	_host().add_child(cap)
 	var kids: VBoxContainer = cap.get_meta("kids")
 	_stack.append(kids)
+	_line_count += 1
+	_trim()
 	var head: String = str(data.get("title", "")).strip_edges()
 	var sub: String = str(data.get("subtitle", "")).strip_edges()
 	if sub != "" and head != "":
@@ -119,6 +129,8 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 			return
 	var row := _leaf_row(kind, msg, highlight)
 	_host().add_child(row)
+	_line_count += 1
+	_trim()
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
 	var line: String = ("%s %s" % [tag, _strip_bb(msg)]).strip_edges()
@@ -129,6 +141,41 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 
 func dump_plain() -> String:
 	return "\n".join(_plain)
+
+
+## Rows in the log right now (capsule headers plus every nested row).
+func line_count() -> int:
+	return _line_count
+
+
+## Drop whole top-level entries, oldest first, until the log is back under
+## MAX_LINES. The entry that holds the capsule still being written is kept.
+func _trim() -> void:
+	while _line_count > MAX_LINES and _col.get_child_count() > 1:
+		var oldest: Node = _col.get_child(0)
+		if _holds_open_proc(oldest):
+			return
+		_line_count -= _lines_in(oldest)
+		_col.remove_child(oldest)
+		oldest.queue_free()
+
+
+func _lines_in(n: Node) -> int:
+	if not n.has_meta("kids"):
+		return 1
+	var c := 1
+	var kids: Variant = n.get_meta("kids")
+	if kids is Node and is_instance_valid(kids):
+		for ch in (kids as Node).get_children():
+			c += _lines_in(ch)
+	return c
+
+
+func _holds_open_proc(n: Node) -> bool:
+	for k in _stack:
+		if k is Node and is_instance_valid(k) and (k == n or n.is_ancestor_of(k)):
+			return true
+	return false
 
 
 func _strip_bb(raw: String) -> String:
