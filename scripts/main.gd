@@ -954,6 +954,16 @@ var _item_resolve_depth: int = 0
 ## SPI-4 PR3: full `_refresh` deferred while Take/item resolve / slash drain runs.
 ## Hearts / BLK / buttons still update so numbers stay readable under reactions.
 var _refresh_deferred: bool = false
+## tools/bench counters: how many full / light `_refresh` passes ran and the
+## total microseconds spent in full ones. Read-only stats; no gameplay effect.
+var bench_refresh_full: int = 0
+var bench_refresh_light: int = 0
+var bench_refresh_full_us: int = 0
+## Bumped by every full `_refresh` pass; `_refresh_if` uses it to skip an
+## end-of-frame refresh that a later full pass already covered.
+var _refresh_serial: int = 0
+var _frame_refresh_queued: bool = false
+var _frame_refresh_mark: int = 0
 var _dungeon_clear_pending: bool = false
 ## On the stack while _enter_dungeon_clear is in its sync prefix (discard + token drop).
 var _clear_enter_depth: int = 0
@@ -7582,7 +7592,9 @@ func _ordered_hole_ids() -> Array:
 	return ids
 
 
-func _ensure_face_at_six() -> void:
+## `refresh=false`: the caller runs (or queues) the full `_refresh` itself in
+## this same frame, so a second pass here would be thrown away.
+func _ensure_face_at_six(refresh: bool = true) -> void:
 	if phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
@@ -7606,10 +7618,13 @@ func _ensure_face_at_six() -> void:
 	if combat_stage and not combat_stage.visible:
 		combat_stage.show_monster(str(face.get("card_id", "")), _tier_of(face))
 		_tune_combat_stage()
-	_refresh()
+	if refresh:
+		_refresh()
 
 
-func _flush_midfight_holes() -> void:
+## `refresh=false` (item-use tail): skip the closing full `_refresh`, because
+## `_use_item` queues the one end-of-frame refresh for the whole tail.
+func _flush_midfight_holes(refresh: bool = true) -> void:
 	if _flushing_holes:
 		return
 	if _item_blocks_hole_fill():
@@ -7633,13 +7648,14 @@ func _flush_midfight_holes() -> void:
 		_flushing_holes = false
 		_walker_busy = false
 		return
+	## The recenter's own refresh would be redone a few lines down in this frame.
 	if keep_uid >= 0 and phase == "fighting":
 		var back: int = _index_of_seat(keep_uid)
 		if back >= 0:
 			facing_index = back
-			await _ensure_face_at_six()
+			await _ensure_face_at_six(false)
 	elif phase == "fighting":
-		await _ensure_face_at_six()
+		await _ensure_face_at_six(false)
 	if _undo_stale(token):
 		_flushing_holes = false
 		_walker_busy = false
@@ -7647,7 +7663,9 @@ func _flush_midfight_holes() -> void:
 	_flushing_holes = false
 	_walker_busy = false
 	_sync_buttons()
-	_refresh()
+	## An auto-Spin still needs the fresh wheel before it starts.
+	if refresh or (spin_after and phase == "ready" and facing_index < 0):
+		_refresh()
 	if spin_after and phase == "ready" and facing_index < 0:
 		await _maybe_auto_spin()
 
@@ -11895,17 +11913,21 @@ func _grant_saucer_block() -> bool:
 	return false
 
 
-func _clear_fight_input_lock() -> void:
+func _clear_fight_input_lock(flush: bool = true) -> void:
 	if phase != "fighting" and phase != "ready" and phase != "slaying" and phase != "spinning":
 		return
 	_walker_busy = false
 	if wheel_view != null:
 		wheel_view.busy = false
 	_sync_buttons()
-	_flush_deferred_refresh()
+	if flush:
+		_flush_deferred_refresh()
 
 
-func _unlock_if_fighting() -> void:
+## `item_tail=true` (end of an item use): no full `_refresh` in here. The
+## caller queues one end-of-frame refresh for the whole tail. Button locks
+## still update right away through `_sync_buttons`.
+func _unlock_if_fighting(item_tail: bool = false) -> void:
 	_spin_inflight = false
 	if await _grant_saucer_block():
 		await _flush_rust_from_block()
@@ -11914,11 +11936,11 @@ func _unlock_if_fighting() -> void:
 	_release_item_hold()
 	await _flush_martyr_after_item()
 	await _flush_hydra_devour()
-	await _flush_midfight_holes()
+	await _flush_midfight_holes(not item_tail)
 	if cascade_ticker != null and cascade_ticker.has_method("end"):
 		cascade_ticker.end()
 	_restore_cascade_time_scale()
-	_clear_fight_input_lock()
+	_clear_fight_input_lock(not item_tail)
 
 
 func _lock_item_fx() -> void:
@@ -13387,12 +13409,14 @@ func _use_item(uid: int) -> void:
 	if in_tutorial:
 		_tutorial_item_used(str(it.get("card_id", "")))
 	_undo_finish_item()
-	await _unlock_after_item_body()
-	_flush_deferred_refresh()
+	## One full refresh for the whole tail, at the end of this frame. The face
+	## recenter, the hole flush and the unlock used to run two more full passes
+	## in this same frame first (three in all; Pixel 2026-11-19).
+	await _unlock_after_item_body(true)
 	call_deferred("_refresh")
 
 
-func _unlock_after_item_body() -> void:
+func _unlock_after_item_body(item_tail: bool = false) -> void:
 	# Nested unlock during Spin ends the cascade ticker and can leave
 	# `_walker_busy` / `wheel_view.busy` on, so the hotbar and Take stay dead
 	# after Oligarch force-uses an item.
@@ -13401,7 +13425,7 @@ func _unlock_after_item_body() -> void:
 		if _item_resolve_depth <= 0:
 			await _flush_martyr_after_item()
 		return
-	await _unlock_if_fighting()
+	await _unlock_if_fighting(item_tail)
 
 
 func _choose_option(opt: Dictionary) -> void:
@@ -13462,7 +13486,8 @@ func _choose_option(opt: Dictionary) -> void:
 	if sfx:
 		sfx.play("click2", -8.0)
 	_undo_finish_item()
-	await _unlock_if_fighting()
+	## Same single end-of-frame refresh as the `_use_item` tail.
+	await _unlock_if_fighting(true)
 	call_deferred("_refresh")
 
 
@@ -16202,6 +16227,7 @@ func _sync_plague_poison() -> void:
 
 
 func _apply_plague_doctor_on_spin() -> void:
+	var acted := false
 	for pd in _plague_doctor_indices():
 		if pd < 0 or pd >= wheel.size():
 			continue
@@ -16209,6 +16235,7 @@ func _apply_plague_doctor_on_spin() -> void:
 			continue
 		if _is_silenced(wheel[pd]):
 			continue
+		acted = true
 		await _announce_slice(pd, _slice_hp_pos(pd))
 		if pd < 0 or pd >= wheel.size():
 			continue
@@ -16227,8 +16254,20 @@ func _apply_plague_doctor_on_spin() -> void:
 			out_step += 1
 			_add_monster_poison(i, 1)
 		_log("on_spin", "Outbreak  →  you and every monster +1")
+	## The sync can flip poison flags on seats even with no Doctor acting.
+	var poison_before: Array = _plague_poison_sig()
 	_sync_plague_poison()
-	_refresh()
+	_refresh_if(acted or _plague_poison_sig() != poison_before)
+
+
+func _plague_poison_sig() -> Array:
+	var sig: Array = [wheel_view.hub_poison_locked if wheel_view != null else false]
+	for m in wheel:
+		if typeof(m) == TYPE_DICTIONARY:
+			sig.append([bool(m.get("poisoned", false)), bool(m.get("plague_held", false))])
+		else:
+			sig.append(null)
+	return sig
 
 
 func _miasma_min_hp() -> int:
@@ -20128,6 +20167,7 @@ func _apply_queen_eggs_on_spin() -> void:
 	if phase != "fighting" or facing_index < 0:
 		return
 	# Every living Queen lays one Egg, including the face. Then spinning her eats them.
+	var laid := false
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "spider_queen":
 			continue
@@ -20135,8 +20175,9 @@ func _apply_queen_eggs_on_spin() -> void:
 			continue
 		if int(wheel[i].get("hp", 0)) <= 0:
 			continue
+		laid = true
 		await _lay_spider_egg(i)
-	_refresh()
+	_refresh_if(laid)
 	var face_id: String = str(wheel[facing_index].get("card_id", ""))
 	if face_id == "spider_queen" and not _is_silenced(wheel[facing_index]):
 		var egg_uids: Array = []
@@ -20216,6 +20257,7 @@ func _apply_cultist_pacts_on_spin() -> void:
 		seats.append((facing_index + 1) % n)
 		seats.append((facing_index + n - 1) % n)
 	var seen := {}
+	var granted := false
 	for i in seats:
 		if seen.has(i):
 			continue
@@ -20228,8 +20270,9 @@ func _apply_cultist_pacts_on_spin() -> void:
 			continue
 		if int(wheel[i].get("hp", 0)) <= 0:
 			continue
+		granted = true
 		await _grant_blood_pact(i)
-	_refresh()
+	_refresh_if(granted)
 
 
 func _grant_blood_pact(index: int) -> void:
@@ -21425,7 +21468,53 @@ func _harpy_poke(why: String = "spin") -> void:
 		_player_down()
 
 
+## Spin-landing helpers (petrify, Plague Doctor, Spider Queen eggs, Cultist
+## pacts) used to call `_refresh()` even when they changed nothing, so a plain
+## landing ran 7 full rebuilds in one frame. Now:
+## - did something -> full `_refresh()` right away, exactly as before;
+## - did nothing -> ask for one refresh at the end of this frame, which is
+##   skipped if a full `_refresh` already ran after the ask (the landing's own
+##   refreshes usually do). Either way the frame draws the same picture.
+## Beggar kicks and Kobold Trapper marks live inside `_refresh`, so if one is
+## waiting the full pass still runs right away and their timing stays the same.
+func _refresh_if(changed: bool) -> void:
+	if changed or _refresh_logic_due():
+		_refresh()
+		return
+	_beggar_drop_invalid_owners()
+	_frame_refresh_mark = _refresh_serial
+	if _frame_refresh_queued:
+		return
+	_frame_refresh_queued = true
+	call_deferred("_flush_frame_refresh")
+
+
+func _flush_frame_refresh() -> void:
+	_frame_refresh_queued = false
+	if _refresh_serial == _frame_refresh_mark:
+		_refresh()
+
+
+## True when the logic tucked inside `_refresh` would act right now.
+func _refresh_logic_due() -> bool:
+	if not _beggar_hold:
+		if not _beggar_intro_running and _beggar_pending_intro():
+			return true
+		if not _beggar_intro_running and not _beggar_fill_running and not _beggar_pending_intro():
+			_beggar_drop_invalid_owners()
+			if _beggar_has_gap():
+				return true
+	if _trapper_phase_ok() and monsters_by_id.has("bear_trap"):
+		for m in wheel:
+			if typeof(m) != TYPE_DICTIONARY:
+				continue
+			if str(m.get("card_id", "")) == "kobold_trapper" and str(m.get("kind", "")) == "monster" and int(m.get("hp", 0)) > 0 and not bool(m.get("trapper_laid", false)):
+				return true
+	return false
+
+
 func _clear_petrify() -> void:
+	var cleared := false
 	for it in hotbar:
 		if bool(it.get("basilisk_stone", false)):
 			continue
@@ -21435,7 +21524,8 @@ func _clear_petrify() -> void:
 		if card != null and card.has_method("petrify_shatter"):
 			await card.petrify_shatter()
 		it["petrified"] = false
-	_refresh()
+		cleared = true
+	_refresh_if(cleared)
 
 
 func _item_stoned(it: Dictionary) -> bool:
@@ -21443,16 +21533,18 @@ func _item_stoned(it: Dictionary) -> bool:
 
 
 func _tick_gaze_petrify() -> void:
+	var ticked := false
 	for it in hotbar:
 		var n: int = int(it.get("petrify_n", 0))
 		if n <= 0:
 			continue
 		var left: int = n - 1
 		it["petrify_n"] = left
+		ticked = true
 		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("petrify_tick"):
 			await card.petrify_tick(left)
-	_refresh()
+	_refresh_if(ticked)
 
 
 func _petrify_fx_host() -> Node2D:
@@ -30625,9 +30717,13 @@ func _refresh() -> void:
 	## SPI-4 PR3: coalesce full rebuilds under portrait-slash / reaction combos.
 	if _should_hold_full_refresh():
 		_refresh_deferred = true
+		bench_refresh_light += 1
 		_refresh_light()
 		return
 	_refresh_deferred = false
+	_refresh_serial += 1
+	bench_refresh_full += 1
+	var bench_t0: int = Time.get_ticks_usec()
 	_clear_legacy_item_shrouds()
 	_sync_log_panel()
 	_sync_wheel_stats()
@@ -30709,6 +30805,7 @@ func _refresh() -> void:
 	_kick_beggar_fill()
 	if adventure:
 		call_deferred("_layout_play_field")
+	bench_refresh_full_us += Time.get_ticks_usec() - bench_t0
 
 
 func _cue_text() -> String:
