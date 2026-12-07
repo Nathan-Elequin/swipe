@@ -243,6 +243,25 @@ func _spawn_hit_fx(heavy: bool) -> void:
 		_splatter(Color("8a1818"))
 
 
+func _await_bound_tween(tw: Tween) -> void:
+	## Prefer finished. If Undo / cancel_item_vfx kills this tween, finished never
+	## fires — poll so Bear Trap snap / hypnotize cannot stick the resolve chain.
+	if tw == null or not is_instance_valid(tw):
+		return
+	if not tw.is_valid() or not tw.is_running():
+		return
+	var done := {"v": false}
+	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
+	var guard := 0
+	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]):
+		if get_tree() == null:
+			break
+		await get_tree().process_frame
+		guard += 1
+		if guard > 600:
+			break
+
+
 func lunge(fast: bool = false) -> void:
 	if OS.has_feature("editor"):
 		print("[resolve] stage.lunge id=", card_id, " frames=", _idle.size(), "/", _run.size())
@@ -254,7 +273,7 @@ func lunge(fast: bool = false) -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "_lunge_x", 22.0 * lunge_dir, go).set_trans(Tween.TRANS_BACK)
 	tw.tween_property(self, "_lunge_x", 0.0, back)
-	await tw.finished
+	await _await_bound_tween(tw)
 	_mode = "idle"
 	busy = false
 	FX_BUDGET.end_heavy()
@@ -270,7 +289,7 @@ func play_hypnotize(watch: Texture2D) -> void:
 	tw.tween_property(self, "rotation", 0.05, 0.08)
 	tw.tween_property(self, "rotation", -0.05, 0.1)
 	tw.tween_property(self, "rotation", 0.0, 0.1)
-	await tw.finished
+	await _await_bound_tween(tw)
 	if get_tree():
 		await get_tree().create_timer(0.18).timeout
 
@@ -445,7 +464,7 @@ func play_bleed() -> void:
 func vanish() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 0.2)
-	await tw.finished
+	await _await_bound_tween(tw)
 	hide_stage()
 	modulate.a = 1.0
 

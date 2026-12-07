@@ -394,6 +394,25 @@ func _ticker_stamp(ticket_i: int) -> void:
 		cascade_ticker.stamp(ticket_i)
 
 
+func _await_bound_tween(tw: Tween) -> void:
+	## cancel_item_vfx / abort_all / a later _show kill `_tw` mid-await. Godot 4.7
+	## never emits finished on a killed tween, so raw `await tw.finished` sticks forever.
+	if tw == null or not is_instance_valid(tw):
+		return
+	if not tw.is_valid() or not tw.is_running():
+		return
+	var done := {"v": false}
+	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
+	var guard := 0
+	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]) and not _aborted:
+		if get_tree() == null:
+			break
+		await get_tree().process_frame
+		guard += 1
+		if guard > 600:
+			break
+
+
 func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false) -> void:
 	_cutin_active = false
 	_set_cutin_visible(false)
@@ -411,7 +430,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 	_tw = create_tween()
 	_tw.tween_property(self, "_life", 1.0, snap).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _tw.is_running():
-		await _tw.finished
+		await _await_bound_tween(_tw)
 	if _aborted or _drop_item_show:
 		_drop_item_show = false
 		return
@@ -422,7 +441,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 	_tw.tween_interval(hold)
 	_tw.tween_property(self, "_life", 0.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _tw.is_running():
-		await _tw.finished
+		await _await_bound_tween(_tw)
 	if _drop_item_show:
 		_drop_item_show = false
 		return
