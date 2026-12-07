@@ -470,6 +470,9 @@ func _link_kws(t: String) -> String:
 
 func _color_word(t: String, word: String, hex: String) -> String:
 	var needle: String = word
+	## Empty needle: String.find("", i) returns i forever and out grows without bound.
+	if needle.is_empty():
+		return t
 	var i: int = 0
 	var out := ""
 	while true:
@@ -483,7 +486,10 @@ func _color_word(t: String, word: String, hex: String) -> String:
 			out += UX.outline_wrap(hex, "[color=%s][b][img=18x18]res://assets/ui/icons/atk_burst_18.png[/img] %s[/b][/color]" % [hex, shown])
 		else:
 			out += UX.chip(shown, hex)
-		i = at + needle.length()
+		var nxt: int = at + needle.length()
+		if nxt <= i:
+			break
+		i = nxt
 	return out
 
 
