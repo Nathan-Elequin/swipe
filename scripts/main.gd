@@ -7587,7 +7587,9 @@ func _ordered_hole_ids() -> Array:
 	return ids
 
 
-func _ensure_face_at_six() -> void:
+## `refresh=false`: the caller runs (or queues) the full `_refresh` itself in
+## this same frame, so a second pass here would be thrown away.
+func _ensure_face_at_six(refresh: bool = true) -> void:
 	if phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
@@ -7611,10 +7613,13 @@ func _ensure_face_at_six() -> void:
 	if combat_stage and not combat_stage.visible:
 		combat_stage.show_monster(str(face.get("card_id", "")), _tier_of(face))
 		_tune_combat_stage()
-	_refresh()
+	if refresh:
+		_refresh()
 
 
-func _flush_midfight_holes() -> void:
+## `refresh=false` (item-use tail): skip the closing full `_refresh`, because
+## `_use_item` queues the one end-of-frame refresh for the whole tail.
+func _flush_midfight_holes(refresh: bool = true) -> void:
 	if _flushing_holes:
 		return
 	if _item_blocks_hole_fill():
@@ -7638,13 +7643,14 @@ func _flush_midfight_holes() -> void:
 		_flushing_holes = false
 		_walker_busy = false
 		return
+	## The recenter's own refresh would be redone a few lines down in this frame.
 	if keep_uid >= 0 and phase == "fighting":
 		var back: int = _index_of_seat(keep_uid)
 		if back >= 0:
 			facing_index = back
-			await _ensure_face_at_six()
+			await _ensure_face_at_six(false)
 	elif phase == "fighting":
-		await _ensure_face_at_six()
+		await _ensure_face_at_six(false)
 	if _undo_stale(token):
 		_flushing_holes = false
 		_walker_busy = false
@@ -7652,7 +7658,9 @@ func _flush_midfight_holes() -> void:
 	_flushing_holes = false
 	_walker_busy = false
 	_sync_buttons()
-	_refresh()
+	## An auto-Spin still needs the fresh wheel before it starts.
+	if refresh or (spin_after and phase == "ready" and facing_index < 0):
+		_refresh()
 	if spin_after and phase == "ready" and facing_index < 0:
 		await _maybe_auto_spin()
 
@@ -11900,17 +11908,21 @@ func _grant_saucer_block() -> bool:
 	return false
 
 
-func _clear_fight_input_lock() -> void:
+func _clear_fight_input_lock(flush: bool = true) -> void:
 	if phase != "fighting" and phase != "ready" and phase != "slaying" and phase != "spinning":
 		return
 	_walker_busy = false
 	if wheel_view != null:
 		wheel_view.busy = false
 	_sync_buttons()
-	_flush_deferred_refresh()
+	if flush:
+		_flush_deferred_refresh()
 
 
-func _unlock_if_fighting() -> void:
+## `item_tail=true` (end of an item use): no full `_refresh` in here. The
+## caller queues one end-of-frame refresh for the whole tail. Button locks
+## still update right away through `_sync_buttons`.
+func _unlock_if_fighting(item_tail: bool = false) -> void:
 	_spin_inflight = false
 	if await _grant_saucer_block():
 		await _flush_rust_from_block()
@@ -11919,11 +11931,11 @@ func _unlock_if_fighting() -> void:
 	_release_item_hold()
 	await _flush_martyr_after_item()
 	await _flush_hydra_devour()
-	await _flush_midfight_holes()
+	await _flush_midfight_holes(not item_tail)
 	if cascade_ticker != null and cascade_ticker.has_method("end"):
 		cascade_ticker.end()
 	_restore_cascade_time_scale()
-	_clear_fight_input_lock()
+	_clear_fight_input_lock(not item_tail)
 
 
 func _lock_item_fx() -> void:
@@ -13392,12 +13404,14 @@ func _use_item(uid: int) -> void:
 	if in_tutorial:
 		_tutorial_item_used(str(it.get("card_id", "")))
 	_undo_finish_item()
-	await _unlock_after_item_body()
-	_flush_deferred_refresh()
+	## One full refresh for the whole tail, at the end of this frame. The face
+	## recenter, the hole flush and the unlock used to run two more full passes
+	## in this same frame first (three in all; Pixel 2026-11-19).
+	await _unlock_after_item_body(true)
 	call_deferred("_refresh")
 
 
-func _unlock_after_item_body() -> void:
+func _unlock_after_item_body(item_tail: bool = false) -> void:
 	# Nested unlock during Spin ends the cascade ticker and can leave
 	# `_walker_busy` / `wheel_view.busy` on, so the hotbar and Take stay dead
 	# after Oligarch force-uses an item.
@@ -13406,7 +13420,7 @@ func _unlock_after_item_body() -> void:
 		if _item_resolve_depth <= 0:
 			await _flush_martyr_after_item()
 		return
-	await _unlock_if_fighting()
+	await _unlock_if_fighting(item_tail)
 
 
 func _choose_option(opt: Dictionary) -> void:
@@ -13467,7 +13481,8 @@ func _choose_option(opt: Dictionary) -> void:
 	if sfx:
 		sfx.play("click2", -8.0)
 	_undo_finish_item()
-	await _unlock_if_fighting()
+	## Same single end-of-frame refresh as the `_use_item` tail.
+	await _unlock_if_fighting(true)
 	call_deferred("_refresh")
 
 
