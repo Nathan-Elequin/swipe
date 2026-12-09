@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/cs_sprites_p1.png-6fca709dc14c5eb4352dc8761a74183d.ctex"
+uid="uid://ctbwps38hxm6g"
+path="res://.godot/imported/cs_sprites_p1.png-3b115c1ce2afda6cf3ee841ef8e9a470.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_p1.png"
-dest_files=["res://.godot/imported/cs_sprites_p1.png-6fca709dc14c5eb4352dc8761a74183d.ctex"]
+dest_files=["res://.godot/imported/cs_sprites_p1.png-3b115c1ce2afda6cf3ee841ef8e9a470.ctex"]
 
 [params]
 
