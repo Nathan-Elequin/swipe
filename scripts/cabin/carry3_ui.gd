@@ -357,6 +357,8 @@ func _set_overlay_visible(on: bool) -> void:
 	_overlay_open = on
 	_scrim.visible = on
 	_panel.visible = on
+	if _plate:
+		_plate.visible = on
 	_title.visible = on
 	_hint.visible = on
 	_keeping.visible = on
