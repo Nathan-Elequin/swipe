@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS patterns.loaded
+PASS patterns.has.scripts_dev
+PASS tip_smoke.wired
+PASS no.runtime.excluded.preload
+PASS cheat_codes.in.cabin
+PASS cheat_codes.not.in.dev
+EXPORT_EXCLUDE_PRELOAD_OK

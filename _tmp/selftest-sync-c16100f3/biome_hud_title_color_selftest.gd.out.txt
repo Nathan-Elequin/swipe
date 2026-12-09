@@ -1,0 +1,31 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS colors.script
+PASS colors.of_id
+PASS held.uses_biome_colors
+PASS splash.uses_biome_colors
+PASS splash.apply_title_tint
+PASS tip_smoke.wired
+PASS no.dev.preload.splash
+PASS no.dev.preload.colors
+PASS wax.b1
+PASS wax.b2
+PASS wax.b3
+PASS wax.b4
+PASS wax.b5
+PASS b1.title_color
+PASS b1.outline
+PASS b1.dungeon_cream
+PASS b2.title_color
+PASS b2.outline
+PASS b2.dungeon_cream
+PASS b3.title_color
+PASS b3.outline
+PASS b3.dungeon_cream
+PASS b4.title_color
+PASS b4.outline
+PASS b4.dungeon_cream
+PASS b5.title_color
+PASS b5.outline
+PASS b5.dungeon_cream
+BIOME_HUD_TITLE_COLOR_OK

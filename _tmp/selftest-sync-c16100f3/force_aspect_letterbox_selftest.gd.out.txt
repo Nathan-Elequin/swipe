@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS proj.viewport_w
+PASS proj.viewport_h
+PASS proj.stretch_canvas
+PASS proj.aspect_keep
+PASS proj.no_expand
+PASS proj.clear_dark
+PASS splash.full_backing
+PASS splash.backing_opaque
+PASS main.hide_ui_splash
+PASS main.restore_ui_splash
+PASS tip_smoke.wired
+PASS no.dev.preload.splash
+PASS no.dev.preload.main
+PASS 1024x683.inside_window
+PASS 1024x683.nonempty
+PASS 1024x683.aspect_design
+PASS 1024x683.uniform_scale
+PASS 1680x1040.inside_window
+PASS 1680x1040.nonempty
+PASS 1680x1040.aspect_design
+PASS 1680x1040.uniform_scale
+PASS 900x900.inside_window
+PASS 900x900.nonempty
+PASS 900x900.aspect_design
+PASS 900x900.uniform_scale
+PASS 640x960.inside_window
+PASS 640x960.nonempty
+PASS 640x960.aspect_design
+PASS 640x960.uniform_scale
+PASS 2560x1080.inside_window
+PASS 2560x1080.nonempty
+PASS 2560x1080.aspect_design
+PASS 2560x1080.uniform_scale
+PASS splash.backing_node
+PASS splash.backing_covers_w
+PASS splash.backing_covers_h
+PASS splash.backing_opaque
+PASS splash.backing_clear_match
+FORCE_ASPECT_LETTERBOX_OK

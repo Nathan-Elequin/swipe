@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok  hud holds 3
+ok  menu settled
+ok  counter applied once
+ok  hud shows 4
+ok  tick_count == 1
+ok  no double tick
+ok  title centered ≤2px
+ok  continue centered ≤2px
+ok  second clear +1 tick
+ok  hud shows 5
+ok  show_floor no extra tick
+ok  sfx cue endless.clear_ring
+ok  sfx cue endless.plus_stamp
+ok  sfx cue endless.plus_fly
+ok  sfx cue endless.counter_tick
+ok  sfx cue endless.new_best
+ok  sfx cue ui.continue_appear
+ok  main hold_floor before menu
+ok  main awaits open_menu
+ok  continue uses hud show false
+SELFTEST_OK endless_clear_tally

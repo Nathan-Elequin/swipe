@@ -1,0 +1,42 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS catalog.exists
+PASS catalog.id.unchanged
+PASS catalog.name
+PASS catalog.ability
+PASS catalog.explainer
+PASS catalog.no.old.name
+PASS board.name
+PASS board.ability
+PASS copy.peg.lit
+PASS copy.peg.dim
+PASS copy.peg.no.tithe.word
+PASS unowned.verdant.false
+PASS owned.after.ceremony
+PASS verdant.dim.still.grant
+PASS verdant.lit.grant
+PASS crystal.lit.no.grant
+PASS biome2.no.grant
+PASS biome3.no.grant
+PASS biome4.no.grant
+PASS endless.no.grant
+PASS verdant.start.grant
+PASS after.advance.no.grant
+PASS verdant.shortcut.grant
+PASS normalize.still.verdant
+PASS mix.is.six
+PASS random.with.lantern.is.five
+PASS random.without.lantern.is.six
+PASS hand.with.lantern.is.six
+PASS hand.without.lantern.is.six
+PASS hand.never.seven
+PASS shell.helper
+PASS main.uses.helper
+PASS grant.fn
+PASS grant.not.loadout.lit
+PASS grant.has.helper
+PASS grant.uses.slot.count
+PASS grant.trims.tiers
+PASS shell.slot.helpers
+PASS tip_smoke.wired
+TITHE_LANTERN_GRANT_OK

@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS item_ops_blk_coin_keep
+PASS item_ops_not_choose
+PASS no_nickel_choose_prompt
+PASS coin_uses_randi_range
+PASS force_coin_test_hook
+PASS face_rows_present
+PASS face_has_slash
+PASS face_has_shield_2
+PASS face_has_shield_6
+PASS face_has_heart_m2
+PASS catalog_ops_kind
+PASS catalog_ops_lo2
+PASS catalog_ops_hi6
+PASS catalog_ops_hp2
+PASS catalog_explainer_not_choose
+PASS catalog_flow_coin_not_choice
+PASS force0_blk2
+PASS force0_no_bleed
+PASS force0_keep
+PASS force1_blk6
+PASS force1_bleed2
+PASS force1_keep
+PASS risky_triggers_hp_loss
+PASS randi_range_hits_both
+PASS face_four_cells
+PASS cell0_shield2
+PASS cell1_slash
+PASS cell2_shield6
+PASS cell3_heart
+PASS no_selectable_choice_badge
+LUCKY_NICKEL_RANDOM_SELFTEST_OK

@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK  main.hold_helper
+OK  main.refresh_light
+OK  main.flush
+OK  main.hold_slaying
+OK  main.hold_item_depth
+OK  main.hold_draining
+OK  main.refresh_gates
+OK  main.flush_on_done
+OK  slash.is_draining
+OK  slash.snap_uses_pool
+OK  slash.snap_names
+OK  slash.no_animatedsprite_new
+OK  slash.no_spriteframes_new
+OK  stage.web_skip_get_image
+OK  wheel.web_skip_get_image
+OK  player.web_skip_get_image
+OK  tip_smoke.wired
+OK  tip_smoke.ok_token
+OK  audit.pr3_pr4
+OK  no.dev.preload.main
+OK  runtime.not_draining_idle
+[resolve] slash.show needleback tex=true
+[sfx] miss mon.ability.needleback (no_sfx_on_slash)
+OK  runtime.saw_drain
+[resolve] slash.show ogre tex=true
+[sfx] miss mon.ability.ogre (no_sfx_on_slash)
+OK  runtime.drain_ended
+OK  runtime.snap_pooled_idle
+OK  runtime.snap_frames_cache_bounded
+OK  runtime.snap_pool_cap
+OK  runtime.no_orphan_snap
+OK  runtime.desktop_opaque_ok
+WEB_SLASH_REACTION_BUDGET_OK

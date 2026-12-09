@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS pool.acquire
+PASS pool.release
+PASS pool.max
+PASS frames.cache
+PASS loop.skips.pool
+PASS warm.uses.release
+PASS tip_smoke.wired
+PASS audit.post_fix
+PASS reuse.first
+PASS reuse.idle.after
+PASS reuse.detached
+PASS reuse.same.instance
+PASS burst.spawned
+PASS burst.no.host.children
+PASS burst.pool.bounded
+PASS burst.pool.nonzero
+PASS burst.reuse.no.grow
+PASS cache.populated
+PASS cache.stable
+PASS fallback.empty
+PASS fallback.allocates
+FX_ONESHOT_POOL_OK

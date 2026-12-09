@@ -1,0 +1,17 @@
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] _ensure_fade (res://scripts/dev/portal_end_reveal_selftest.gd:391)
+       [1] _ready (res://scripts/dev/portal_end_reveal_selftest.gd:350)
+       [2] _portal_lands_home (res://scripts/dev/portal_end_reveal_selftest.gd:132)
+       [3] _run (res://scripts/dev/portal_end_reveal_selftest.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] _ensure_fade (res://scripts/dev/portal_end_reveal_selftest.gd:391)
+       [1] _ready (res://scripts/dev/portal_end_reveal_selftest.gd:350)
+       [2] _complete_board_skips_shortcut (res://scripts/dev/portal_end_reveal_selftest.gd:191)
+       [3] _run (res://scripts/dev/portal_end_reveal_selftest.gd:23)
+       [4] _portal_lands_home (res://scripts/dev/portal_end_reveal_selftest.gd:175)

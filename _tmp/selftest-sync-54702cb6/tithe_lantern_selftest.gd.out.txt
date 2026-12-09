@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK catalog.exists
+OK catalog.name
+OK catalog.ability
+OK catalog.ops
+OK catalog.n3
+OK catalog.pool_token
+OK catalog.grant_only
+OK catalog.hide
+OK bucket.grant_only
+OK bucket.skip_mill
+OK board.grant_only
+OK board.exists
+OK fill.no_tithe
+OK fill.has_boot
+OK challenge.no_tithe
+OK fill.grant_blocks_pool1
+OK ops.tithe
+OK fn.mark
+OK fn.apply
+OK reuse.scythe_mark
+OK grant_guard.fill
+OK art.wired
+OK tip_smoke.wired
+OK bucket.fn
+OK can.a
+OK can.d
+OK no.empty
+OK targets.4
+OK exclude.picked
+OK still.b
+OK few.left1
+OK few.done
+OK view.can_use
+OK apply.spent
+OK apply.toss
+OK scythe.pipeline
+OK png.exists
+OK ref.exists
+TITHE_LANTERN_OK

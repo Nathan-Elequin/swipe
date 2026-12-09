@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS main loads
+PASS metrics loads
+PASS watchdog const 3s
+PASS setup inflight flag
+PASS ensure wheel playable
+PASS refill empty seats
+PASS abort to cabin
+PASS stranded predicate
+PASS recover stranded
+PASS mill_seq bail hook
+PASS setup calls ensure after seat
+PASS watchdog recovers in _process
+PASS begin_play exists
+PASS begin_play sets ready
+PASS begin_play sets first spin
+PASS begin_play has await
+PASS ready before await
+PASS first spin before await
+PASS F8 sticky breadcrumb
+PASS note_tag keeps freeze_guard crumb
+PASS stranded checks draft busy
+PASS stranded skips setup inflight
+EMPTY_BUSY_FREEZE_GUARD_OK

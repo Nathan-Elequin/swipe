@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS budget.helper
+PASS frames.cache
+PASS pause.active
+PASS lane.cap
+PASS no.get_image.badge
+PASS visibility.pause
+PASS tip_smoke.wired
+PASS tip_smoke.ok_token
+PASS budget.value
+PASS held.present
+PASS count.le.budget
+PASS count.eq.lanes
+PASS b1.capped
+PASS b2.capped
+PASS frames.first
+PASS frames.cached.reuse
+PASS frames.helper.same
+PASS hidden.held
+PASS hidden.paused
+HELD_MAP_WEB_BUDGET_OK

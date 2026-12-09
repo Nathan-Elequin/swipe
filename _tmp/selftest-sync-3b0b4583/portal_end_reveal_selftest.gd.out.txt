@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK seq.has_land_home
+OK seq.has_open_picker
+OK seq.has_reveal_ctx
+OK seq.portal_exists
+OK seq.portal_no_shortcut_handoff
+OK seq.portal_calls_land
+OK cabin.lever_fn
+OK cabin.no_board_complete_after_portal
+OK cabin.slice5_comment
+OK cabin.consume_focus
+OK br.portal_ctx_arg
+OK br.cabinet_progress
+OK copy.shadow.cabinet
+OK copy.generic.cabinet
+OK ui.title_biome
+OK ui.progress_visible
+OK ui.progress_text
+OK ui.reminder
+OK land.busy_clear
+OK land.hall
+OK land.picker
+OK land.focus_b2
+OK land.picker_open
+OK land.read_only_false
+OK land.progress_0_5
+OK land.biome_name
+OK land.reminder
+OK invalid.busy_clear
+OK invalid.landed_hall
+OK invalid.landed_picker
+OK full.no_shortcut_signal
+OK full.landed_picker
+OK full.focus_b2
+OK full.picker_open
+PORTAL_END_REVEAL_OK

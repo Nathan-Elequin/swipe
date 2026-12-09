@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK  item_ops_chain_flee
+OK  item_ops_not_pure_draw
+OK  apply_sets_spin_land_uid
+OK  pending_draw_armed_on_apply
+OK  draw_fires_after_spin_land
+OK  consume_once_in_apply
+OK  face_keeps_shared_draw_glyph
+OK  living_neighbor_gate
+OK  catalog_ops_chain_flee
+OK  catalog_ability_neighbor
+OK  catalog_ability_flee
+OK  catalog_ability_draw
+OK  catalog_flow_full_hand
+OK  invalid_mark_returns_before_apply
+OK  bad_index_aborts_before_spend
+OK  undo_abort_clears_pending_draw
+OK  mark_arm_does_not_spend_inline
+BALLCHAIN_FLEE_SPIN_DRAW_SELFTEST_OK

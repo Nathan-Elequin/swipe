@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS rules.load
+PASS grant.retired.flag
+PASS grant.no.first
+PASS grant.no.recreate.shortcuts
+PASS grant.no.recreate.fresh
+PASS grant.no.recreate.badge
+PASS note.no.recreate
+PASS portal.start.via.map_pieces
+PASS portal.still.starts
+PASS migrate.no.shortcut.key
+PASS migrate.no.badge.key
+PASS migrate.portal.start.ok
+PASS shell.grant.retired.comment
+PASS seq.no.grant_shortcut.call
+PASS seq.no.shortcut.splash
+PASS seq.no.live.shortcut.keys
+PASS held.no.note_shortcut
+PASS held.chrome.retired
+PASS freeze.guard.intact
+PASS eligibility.helper.intact
+SHORTCUT_GRANT_RETIRED_OK

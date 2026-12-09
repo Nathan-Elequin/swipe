@@ -1,0 +1,45 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK  src.stream_const
+OK  src.force_helper
+OK  src.set_playback
+OK  src.music_a_forced
+OK  src.music_b_forced
+OK  src.forge_b_forced
+OK  src.forge_c_forced
+OK  src.sfx_pool_untouched
+OK  tip_smoke.wired
+OK  tip_smoke.ok_token
+OK  no.dev.preload.audio
+[audio] setup reason=boot bed=title playing=false
+OK  playback.MusicA_stream
+OK  playback.MusicB_stream
+OK  playback.MusicForgeB_stream
+OK  playback.MusicForgeC_stream
+OK  playback.sfx_stays_default
+OK  bed.verdant_hollow.exists
+OK  bed.verdant_hollow.map_loop
+OK  bed.verdant_hollow.stream_loop
+OK  bed.crystal_cavern.exists
+OK  bed.crystal_cavern.map_loop
+OK  bed.crystal_cavern.stream_loop
+OK  bed.ashen_crypt.exists
+OK  bed.ashen_crypt.map_loop
+OK  bed.ashen_crypt.stream_loop
+OK  bed.cinder_forge.exists
+OK  bed.cinder_forge.map_loop
+OK  bed.cinder_forge.stream_loop
+OK  bed.shadow_abyss.exists
+OK  bed.shadow_abyss.map_loop
+OK  bed.shadow_abyss.stream_loop
+OK  bed.between_dungeons.exists
+OK  bed.between_dungeons.map_loop
+OK  bed.between_dungeons.stream_loop
+OK  title.exists
+OK  title.loop_offset_map
+OK  title.loop_offset_stream
+OK  title.stream_loop
+OK  intro.exists
+OK  intro.not_loop
+OK  intro.stream_not_loop
+WEB_MUSIC_LOOP_OK

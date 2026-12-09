@@ -1,0 +1,42 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS budget.helper
+PASS frames.cache
+PASS pause.active
+PASS lane.cap
+PASS no.get_image.badge
+PASS visibility.pause
+PASS web_idle.flag
+PASS web_idle.opt
+PASS idle.loop.count
+PASS idle.bob.count
+PASS idle.body.count
+PASS idle.patrol.count
+PASS cabin.freeze.api
+PASS main.freeze.wire
+PASS tip_smoke.wired
+PASS tip_smoke.ok_token
+PASS budget.value
+PASS desktop.web_idle.off
+PASS desktop.fog.loops
+PASS fog.web.idle.on
+PASS fog.web.loops.zero
+PASS held.present
+PASS count.le.budget
+PASS count.eq.lanes
+PASS b1.capped
+PASS b2.capped
+PASS desktop.body.playing
+PASS desktop.patrol.running
+PASS frames.first
+PASS frames.cached.reuse
+PASS frames.helper.same
+PASS web.idle.on
+PASS web.loops.zero
+PASS web.bob.zero
+PASS web.body.zero
+PASS web.patrol.zero
+PASS web.count.still.lanes
+PASS hidden.held
+PASS hidden.paused
+HELD_MAP_WEB_BUDGET_OK

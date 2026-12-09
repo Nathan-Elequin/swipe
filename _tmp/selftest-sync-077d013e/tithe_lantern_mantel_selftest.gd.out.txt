@@ -1,0 +1,47 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TITHE_LANTERN_MANTEL_PASS mantel.node.name
+TITHE_LANTERN_MANTEL_PASS mantel.visible.empty
+TITHE_LANTERN_MANTEL_PASS mantel.shelf.always
+TITHE_LANTERN_MANTEL_PASS mantel.larger.than.pegs
+TITHE_LANTERN_MANTEL_PASS mantel.native.gt.2x18
+TITHE_LANTERN_MANTEL_PASS pegboard.no.lantern.icon
+TITHE_LANTERN_MANTEL_PASS placeholder.png
+TITHE_LANTERN_MANTEL_PASS placeholder.mark.doc
+TITHE_LANTERN_MANTEL_PASS owned.lantern.visible
+TITHE_LANTERN_MANTEL_PASS owned.lantern.hit
+TITHE_LANTERN_MANTEL_PASS owned.lantern.clickable.size
+TITHE_LANTERN_MANTEL_PASS unowned.lantern.hidden
+TITHE_LANTERN_MANTEL_PASS unowned.shelf.still
+TITHE_LANTERN_MANTEL_PASS cabin.ensure.mantel
+TITHE_LANTERN_MANTEL_PASS cabin.refresh.mantel
+TITHE_LANTERN_MANTEL_PASS ceremony.pan.main
+TITHE_LANTERN_MANTEL_PASS ceremony.pointer
+TITHE_LANTERN_MANTEL_PASS ceremony.complete.before.talk
+TITHE_LANTERN_MANTEL_PASS ceremony.key1
+TITHE_LANTERN_MANTEL_PASS ceremony.key2
+TITHE_LANTERN_MANTEL_PASS ceremony.key3
+TITHE_LANTERN_MANTEL_PASS copy.nib.cabin.tithe.1
+TITHE_LANTERN_MANTEL_PASS copy.nib.cabin.tithe.2
+TITHE_LANTERN_MANTEL_PASS copy.nib.cabin.tithe.3
+TITHE_LANTERN_MANTEL_PASS copy.nib.cabin.tithe.4
+TITHE_LANTERN_MANTEL_PASS copy.cabin.tithe.mantel
+TITHE_LANTERN_MANTEL_PASS copy.1.hey
+TITHE_LANTERN_MANTEL_PASS copy.2.luck
+TITHE_LANTERN_MANTEL_PASS copy.2.grumble
+TITHE_LANTERN_MANTEL_PASS copy.2.bartleby
+TITHE_LANTERN_MANTEL_PASS copy.3.already.lit
+TITHE_LANTERN_MANTEL_PASS ceremony.no.pegs.line
+TITHE_LANTERN_MANTEL_PASS ceremony.mantel.script
+TITHE_LANTERN_MANTEL_PASS grant.verdant
+TITHE_LANTERN_MANTEL_PASS grant.crystal.false
+TITHE_LANTERN_MANTEL_PASS hand.six.with
+TITHE_LANTERN_MANTEL_PASS hand.six.without
+TITHE_LANTERN_MANTEL_PASS random.five.with.lantern
+TITHE_LANTERN_MANTEL_PASS pegboard.kept
+TITHE_LANTERN_MANTEL_PASS pegboard.toggle.helper
+TITHE_LANTERN_MANTEL_PASS tip_smoke.mantel
+TITHE_LANTERN_MANTEL_PASS tip_smoke.grant
+TITHE_LANTERN_MANTEL_PASS tip_smoke.lantern
+TITHE_LANTERN_MANTEL_PASS tip_smoke.ceremony
+TITHE_LANTERN_MANTEL_OK

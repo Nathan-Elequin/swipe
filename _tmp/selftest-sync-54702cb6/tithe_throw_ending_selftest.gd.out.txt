@@ -1,0 +1,38 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TITHE_THROW_ENDING_PASS verdant.start
+TITHE_THROW_ENDING_PASS abyss.cleared.flag
+TITHE_THROW_ENDING_PASS abyss.eligible
+TITHE_THROW_ENDING_PASS true.queued
+TITHE_THROW_ENDING_PASS true.pending
+TITHE_THROW_ENDING_PASS true.taken
+TITHE_THROW_ENDING_PASS true.cleared
+TITHE_THROW_ENDING_PASS owned.persists
+TITHE_THROW_ENDING_PASS used.hint
+TITHE_THROW_ENDING_PASS used.pending
+TITHE_THROW_ENDING_PASS used.take
+TITHE_THROW_ENDING_PASS mid.not.verdant
+TITHE_THROW_ENDING_PASS mid.hint
+TITHE_THROW_ENDING_PASS mid.pending
+TITHE_THROW_ENDING_PASS code.format
+TITHE_THROW_ENDING_PASS code.verify
+TITHE_THROW_ENDING_PASS code.no.tithe.variant
+TITHE_THROW_ENDING_PASS code.salt.stable
+TITHE_THROW_ENDING_PASS main.queue
+TITHE_THROW_ENDING_PASS main.throw
+TITHE_THROW_ENDING_PASS main.held
+TITHE_THROW_ENDING_PASS main.hint.ctx
+TITHE_THROW_ENDING_PASS cutscene.kind
+TITHE_THROW_ENDING_PASS cutscene.tint
+TITHE_THROW_ENDING_PASS cabin.play
+TITHE_THROW_ENDING_PASS victory.hint
+TITHE_THROW_ENDING_PASS copy.nib.ending.tithe.1
+TITHE_THROW_ENDING_PASS copy.nib.ending.tithe.2
+TITHE_THROW_ENDING_PASS copy.nib.ending.tithe.3
+TITHE_THROW_ENDING_PASS copy.nib.ending.tithe.4
+TITHE_THROW_ENDING_PASS copy.playtest.victory.tithe_hint
+TITHE_THROW_ENDING_PASS docs.slice10
+TITHE_THROW_ENDING_PASS tip_smoke.wired
+TITHE_THROW_ENDING_PASS shell.begin.verdant
+TITHE_THROW_ENDING_PASS shell.queue
+TITHE_THROW_ENDING_OK

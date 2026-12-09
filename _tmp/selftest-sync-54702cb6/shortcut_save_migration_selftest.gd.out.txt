@@ -1,0 +1,46 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS rules.load
+PASS migrate.v2.exists
+PASS strip.exists
+PASS no.save_version.key
+PASS old.v2.flag
+PASS old.union.b2
+PASS old.union.b3
+PASS old.no.shortcuts.key
+PASS old.no.fresh.key
+PASS old.no.badge.key
+PASS old.verdant.start
+PASS old.crystal.start
+PASS old.ashen.start
+PASS old.banked.kept
+PASS old.idempotent.pieces
+PASS old.idempotent.banked
+PASS old.idempotent.no.shortcuts
+PASS done.v2.stays
+PASS done.pieces.kept
+PASS done.stripped
+PASS done.banked.kept
+PASS done.crystal.start
+PASS done.cinder.start
+PASS done.idempotent
+PASS empty.v2.flag
+PASS empty.pieces
+PASS empty.no.shortcuts
+PASS empty.verdant.only
+PASS empty.idempotent
+PASS write.no.shortcuts
+PASS write.no.fresh
+PASS write.no.badge
+PASS write.has.map_pieces
+PASS write.has.banked
+PASS disk.union.b3
+PASS disk.kept.b2
+PASS disk.stripped
+PASS disk.banked
+PASS disk.seen
+PASS disk.drawer
+PASS freeze.guard.intact
+PASS eligibility.intact
+PASS grant.retired.intact
+SHORTCUT_SAVE_MIGRATION_OK

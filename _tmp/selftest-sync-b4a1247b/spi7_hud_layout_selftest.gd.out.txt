@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS goal.top_right_preset
+PASS goal.layout_corner
+PASS goal.clear_endless
+PASS voice.bottom_left
+PASS voice.copy_unchanged
+PASS proj.aspect_keep
+PASS proj.no_expand
+PASS tip_smoke.wired
+PASS win_1024x683.content_fits
+PASS win_1024x683.aspect
+PASS win_1680x1040.content_fits
+PASS win_1680x1040.aspect
+PASS win_900x900.content_fits
+PASS win_900x900.aspect
+PASS win_640x960.content_fits
+PASS win_640x960.aspect
+PASS win_2560x1080.content_fits
+PASS win_2560x1080.aspect
+PASS 1680x1040.goal.visible
+PASS 1680x1040.goal.right_half
+PASS 1680x1040.goal.under_stamp
+PASS 1680x1040.goal.no_stamp
+PASS 1680x1040.goal.no_endless
+PASS 1680x1040.goal.no_slain
+PASS 1680x1040.goal.no_deck
+PASS 1680x1040.goal.in_design
+PASS 1680x1040.voice.bottom_half
+PASS 1680x1040.voice.above_hotbar
+PASS 1680x1040.voice.left
+PASS 1680x1040.voice.no_hotbar
+PASS 1680x1040.voice.no_slain
+PASS 1680x1040.voice.no_goal
+PASS 1680x1040.voice.in_design
+PASS 1680x1040.deck.in_design
+PASS 1680x1040.hotbar.in_design
+PASS 1680x1040.ticker.left_of_goal
+PASS 1680x1040.ticker.no_stamp
+PASS 1680x1040.ticker.no_deck
+SPI7_HUD_LAYOUT_OK

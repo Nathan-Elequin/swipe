@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS goal.top_right_preset
+PASS goal.layout_corner
+PASS goal.clear_endless
+PASS voice.bottom_left
+PASS voice.copy_unchanged
+PASS tip_smoke.wired
+PASS 1024x683.goal.visible
+PASS 1024x683.goal.right_half
+PASS 1024x683.goal.under_stamp
+PASS 1024x683.goal.no_stamp
+PASS 1024x683.goal.no_endless
+PASS 1024x683.goal.no_slain
+PASS 1024x683.voice.bottom_half
+PASS 1024x683.voice.above_hotbar
+PASS 1024x683.voice.left
+PASS 1024x683.voice.no_hotbar
+PASS 1024x683.voice.no_slain
+PASS 1024x683.voice.no_goal
+PASS 1024x683.ticker.left_of_goal
+PASS 1024x683.ticker.no_stamp
+PASS 1680x1040.goal.visible
+PASS 1680x1040.goal.right_half
+PASS 1680x1040.goal.under_stamp
+PASS 1680x1040.goal.no_stamp
+PASS 1680x1040.goal.no_endless
+PASS 1680x1040.goal.no_slain
+PASS 1680x1040.voice.bottom_half
+PASS 1680x1040.voice.above_hotbar
+PASS 1680x1040.voice.left
+PASS 1680x1040.voice.no_hotbar
+PASS 1680x1040.voice.no_slain
+PASS 1680x1040.voice.no_goal
+PASS 1680x1040.ticker.left_of_goal
+PASS 1680x1040.ticker.no_stamp
+SPI7_HUD_LAYOUT_OK
