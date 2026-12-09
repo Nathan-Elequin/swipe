@@ -132,6 +132,7 @@ const PLAYTEST_TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 const PLAYTEST_COMMITMENT := preload("res://scripts/playtest_commitment.gd")
 const PLAYTEST_COMMITMENT_PICKER := preload("res://scripts/playtest_commitment_picker.gd")
 const PLAYTEST_GOAL_ICON := preload("res://scripts/playtest_goal_icon.gd")
+const BIOME_PROGRESS := preload("res://scripts/ui/biome_progress.gd")
 const PLAYTEST_OFFRAMP := preload("res://scripts/playtest_offramp.gd")
 const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
@@ -2063,6 +2064,7 @@ func _build_ui() -> void:
 	_campaign = CAMPAIGN_SHELL.new()
 	_campaign.load_all()
 	_campaign_seed_next_run_if_needed(false)
+	BIOME_PROGRESS.bind_shell(_campaign, items_by_id)
 	if home_cabin and home_cabin.has_method("bind_campaign"):
 		home_cabin.bind_campaign(_campaign)
 	campaign_map = CAMPAIGN_MAP.new()
@@ -10190,6 +10192,8 @@ func _sync_commitment_goal_icon() -> void:
 		playtest_commitment.reached_big,
 		playtest_commitment.offramp_shown_big
 	)
+	if playtest_goal_icon.has_method("set_progress_snapshot"):
+		playtest_goal_icon.set_progress_snapshot(BIOME_PROGRESS.snapshot())
 	_sync_commitment_pause_entry()
 	_layout_playtest_voice_for_goal()
 

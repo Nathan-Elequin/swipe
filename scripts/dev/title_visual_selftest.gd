@@ -24,6 +24,7 @@ func _run() -> void:
 	var rows: Array = []
 
 	failed = _check_assets(rows, failed) or failed
+	failed = _check_snapshot(rows, failed) or failed
 	failed = await _check_title_api(rows, failed) or failed
 	failed = await _check_goal(rows, failed) or failed
 	failed = await _check_settings(rows, failed) or failed
@@ -65,6 +66,42 @@ func _import_filter_off(path: String) -> bool:
 		return true
 	## Default project nearest is OK when import present.
 	return txt.find("type=\"CompressedTexture2D\"") >= 0 or txt.find("type=\"PortableCompressedTexture2D\"") >= 0 or txt.length() > 0
+
+
+func _check_snapshot(rows: Array, failed: bool) -> bool:
+	var Shell = load("res://scripts/campaign_shell.gd")
+	var rules: Dictionary = Shell.read_json(Shell.DATA_PATH)
+	var empty: Dictionary = Shell.fresh_state()
+	var snap: Dictionary = BIOME.snapshot_from(rules, empty, {})
+	var v: Dictionary = snap.get("verdant", {})
+	failed = _check(rows, failed, "snap.fresh.verdant.entered", str(v.get("state", "")) == "entered" and int(v.get("pct", -1)) == 0, str(v)) or failed
+	var crystal: Dictionary = snap.get("crystal", {})
+	failed = _check(rows, failed, "snap.fresh.crystal.gray", str(crystal.get("state", "")) == "gray", str(crystal)) or failed
+
+	var two := Shell.fresh_state()
+	two["banked"] = {"boot": "b1", "net": "b1"}
+	var s2: Dictionary = BIOME.snapshot_from(rules, two, {})
+	var v2: Dictionary = s2.get("verdant", {})
+	failed = _check(rows, failed, "snap.two.verdant.40", str(v2.get("state", "")) == "entered" and int(v2.get("pct", -1)) == 40, str(v2)) or failed
+
+	var five := Shell.fresh_state()
+	five["banked"] = {
+		"a": "b1", "b": "b1", "c": "b1", "d": "b1", "e": "b1",
+	}
+	var s5: Dictionary = BIOME.snapshot_from(rules, five, {})
+	var v5: Dictionary = s5.get("verdant", {})
+	failed = _check(rows, failed, "snap.five.verdant.cleared", str(v5.get("state", "")) == "cleared" and int(v5.get("pct", -1)) == 100, str(v5)) or failed
+
+	var abyss := Shell.fresh_state()
+	abyss["banked"] = {
+		"c1": "b4", "c2": "b4", "c3": "b4", "c4": "b4", "c5": "b4",
+	}
+	var s_ab: Dictionary = BIOME.snapshot_from(rules, abyss, {})
+	var sh: Dictionary = s_ab.get("shadow", {})
+	failed = _check(rows, failed, "snap.cinder5.shadow.entered", str(sh.get("state", "")) == "entered" and int(sh.get("pct", -1)) == 0, str(sh)) or failed
+	var cin: Dictionary = s_ab.get("cinder", {})
+	failed = _check(rows, failed, "snap.cinder5.cinder.cleared", str(cin.get("state", "")) == "cleared", str(cin)) or failed
+	return failed
 
 
 func _check_assets(rows: Array, failed: bool) -> bool:

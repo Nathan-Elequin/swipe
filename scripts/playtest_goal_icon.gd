@@ -84,6 +84,7 @@ func apply_state(
 			_done = false
 			_progress = ""
 	visible = _tier > C.TIER_NONE
+	_paint_ticker(BIOME.snapshot())
 	_refresh()
 
 
@@ -94,6 +95,7 @@ func icon_global_center() -> Vector2:
 func show_tip_for_shot() -> void:
 	_hover = true
 	_grace_left = 0.0
+	_paint_ticker(BIOME.snapshot())
 	## Instant final pose for screenshots / selftests (no open tween).
 	if _ticker:
 		_ticker.visible = visible and _tier > C.TIER_NONE
@@ -320,6 +322,8 @@ func _ticker_pos() -> Vector2:
 func _place_ticker(show: bool) -> void:
 	if _ticker == null:
 		return
+	if show:
+		_paint_ticker(BIOME.snapshot())
 	var was := _ticker.visible
 	_ticker.visible = show and visible and _tier > C.TIER_NONE
 	_ticker.size = TICKER_SIZE
