@@ -164,7 +164,7 @@ func _ensure_parallax() -> void:
 	_parallax_root.name = "ParallaxLayers"
 	_parallax_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parallax_root.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_parallax_root.z_index = -8
+	_parallax_root.z_index = 0 ## same layer as BiomeTint; -8 hid it under the opaque floor fill
 	_parallax_layers.clear()
 	for i in range(PREVIEW_PARALLAX.size()):
 		var path: String = str(PREVIEW_PARALLAX[i])
