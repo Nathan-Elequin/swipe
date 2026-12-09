@@ -52,6 +52,12 @@ func _source_locks() -> bool:
 	failed = _check(failed, "main.hold_draining", main.find("is_draining()") >= 0) or failed
 	failed = _check(failed, "main.refresh_gates", main.find("_should_hold_full_refresh()") >= 0 and main.find("_refresh_deferred = true") >= 0) or failed
 	failed = _check(failed, "main.flush_on_done", main.find("_flush_deferred_refresh()") >= 0) or failed
+	var light_i: int = main.find("func _refresh_light")
+	var light_end: int = main.find("\nfunc ", light_i + 1) if light_i >= 0 else -1
+	var light_body: String = main.substr(light_i, light_end - light_i) if light_i >= 0 and light_end > light_i else ""
+	failed = _check(failed, "main.light_syncs_hotbar", light_body.find("_sync_hotbar()") >= 0) or failed
+	failed = _check(failed, "main.flush_on_drain", main.find("func _on_slash_drain_finished") >= 0) or failed
+	failed = _check(failed, "slash.drain_finished", slash.find("signal drain_finished") >= 0) or failed
 
 	failed = _check(failed, "slash.is_draining", slash.find("func is_draining") >= 0) or failed
 	failed = _check(failed, "slash.snap_uses_pool", slash.find("FX_ONESHOT.play") >= 0) or failed

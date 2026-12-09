@@ -44,6 +44,8 @@ var cascade_ticker
 ## Optional AudioFx from Main — ability activate SFX at cut-in snap-in.
 var sfx
 signal ticket_finished(ticket: Dictionary)
+## Fired when hold/slash-out is done and the queue is empty (after release_early).
+signal drain_finished
 
 var _q: Array = []
 var _draining: bool = false
@@ -329,6 +331,8 @@ func _drain() -> void:
 		_q.clear()
 	elif not _q.is_empty():
 		_kick_drain()
+		return
+	drain_finished.emit()
 
 
 func _dur(ms: float, fast: bool) -> float:

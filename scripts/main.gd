@@ -1948,6 +1948,8 @@ func _build_ui() -> void:
 	ability_slash = ABILITY_SLASH.new()
 	slash_layer.add_child(ability_slash)
 	ability_slash.setup(art)
+	if ability_slash.has_signal("drain_finished"):
+		ability_slash.drain_finished.connect(_on_slash_drain_finished)
 	intent_plate = INTENT_PLATE.new()
 	add_child(intent_plate)
 	intent_plate.setup(self)
@@ -18899,6 +18901,8 @@ func _try_gain_item(id: String) -> void:
 	_sort_hotbar()
 	_log("on_draft", "gain %s" % it.get("name", id))
 	_refresh()
+	if _refresh_deferred:
+		_sync_hotbar()
 	if sfx:
 		sfx.play_event(&"hand.gain", {"card_id": id})
 	await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
@@ -30837,11 +30841,17 @@ func _should_hold_full_refresh() -> bool:
 	return false
 
 
-## Hearts / BLK / button locks only — no wheel/hotbar/tray rebuild.
+## Hearts / BLK / button locks. Also plant the hotbar when the hand changed
+## (Juggernaut Shield) even while slash drain holds a full HUD rebuild.
 func _refresh_light() -> void:
 	_refresh_hearts()
 	_refresh_blk(true)
 	_sync_buttons()
+	_sync_hotbar()
+
+
+func _on_slash_drain_finished() -> void:
+	_flush_deferred_refresh()
 
 
 func _flush_deferred_refresh() -> void:
