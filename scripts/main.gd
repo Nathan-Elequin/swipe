@@ -11752,24 +11752,24 @@ func _on_spin() -> void:
 	if cascade_ticker != null:
 		_dock_cascade_ticker()
 		cascade_ticker.begin()
-	# Player Poison, then this landing's Poison, then Outbreak +1s, then Hex
-	# and every other on-spin. Other seats keep their stacks.
-	if _living_monster_count() > 0:
-		if await _tick_player_poison():
-			_undo_arm()
-			return
-	## Poison can kill the monster you just spun and leave this Spin before the
-	## later item steps. Marble and Spinning Top still tick for this Spin.
-	_step_marbles()
-	_step_spinning_tops()
-	var facing_poison_ended: bool = await _tick_facing_monster_poison()
-	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
-	await _apply_glass_asp_on_spin()
-	await _flush_poison_sides()
+	# Facing Poison first, then player Poison, then other On Spin. Neighbors
+	# never pay Poison until they are facing. A facing Poison Defeat skips
+	# player Poison and other On Spin (Hydra, Frog, Plague, …). Hex / Marble /
+	# Spinning Top still count this Spin. Last monster is a win.
+	var facing_poison_ended: bool = await _pay_facing_poison_then_count_spin()
 	if facing_poison_ended:
 		_undo_arm()
 		await _unlock_if_fighting()
 		return
+	if _living_monster_count() > 0:
+		if await _tick_player_poison():
+			_undo_arm()
+			return
+	_step_marbles()
+	_step_spinning_tops()
+	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
+	await _apply_glass_asp_on_spin()
+	await _flush_poison_sides()
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
@@ -13510,6 +13510,7 @@ func _use_item(uid: int) -> void:
 	if epoch != _fight_epoch:
 		# Fight already ended inside the item (Bag, Defeat, lethal Attack).
 		# The click still counts: Toll, Beads, and items-this-combat.
+		await _flush_crab_move_tax()
 		await _flush_martyr_after_item()
 		await _commit_after_item_use()
 		_undo_finish_item()
@@ -13749,6 +13750,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["keep_after"] = false
 			await _count_item_use()
 			_toss_item(int(it["uid"]), false)
+			## Shuriken Move counts for Crab even if the Attack ends the fight.
+			await _flush_crab_move_tax()
 			if move_ended:
 				return
 			_sync_wheel_stats()
@@ -16569,7 +16572,52 @@ func _facing_can_act() -> bool:
 	return int(wheel[facing_index].get("hp", 0)) > 0
 
 
-func _tick_facing_monster_poison() -> bool:
+## Facing Poison, then Hex/Marble/Top count this Spin. Returns true when that
+## tick Defeated the facing monster (caller skips player Poison and other On Spin).
+func _pay_facing_poison_then_count_spin() -> bool:
+	var i: int = facing_index
+	var ended: bool = await _tick_facing_monster_poison(false)
+	if not ended:
+		return false
+	_step_marbles()
+	_step_spinning_tops()
+	await _count_hexs_on_facing_poison_kill()
+	if _seat_is_dead_monster(facing_index):
+		await _force_clear_dead_facing()
+	elif i >= 0 and i < wheel.size() and _seat_is_dead_monster(i):
+		await _maybe_slay_down(i)
+	return true
+
+
+## Hex still counts this Spin after a facing Poison Defeat. Do not slay again.
+func _count_hexs_on_facing_poison_kill() -> void:
+	var spent_uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "hex":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("petrified", false)):
+			continue
+		var n: int = int(it.get("hex_n", 6)) - 1
+		it["hex_n"] = n
+		_log("var", "Hex %s" % n)
+		if n <= 0:
+			spent_uids.append(int(it.get("uid", -1)))
+	for uid in spent_uids:
+		var hex: Dictionary = _find_item(int(uid))
+		if hex.is_empty():
+			continue
+		await _play_item_strike_fx(hex)
+		hex["spent"] = true
+		_toss_item(int(uid), false)
+		_log("on_resolve", "hex counted — facing already Defeated")
+		_sfx_item_use("hex")
+
+
+func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	var i: int = facing_index
 	if i < 0 or i >= wheel.size():
 		return false
@@ -16604,6 +16652,8 @@ func _tick_facing_monster_poison() -> bool:
 			_note_death(corpse)
 			wheel[i] = corpse
 			_refresh()
+		if not resolve_death:
+			return true
 		if i == facing_index:
 			await _force_clear_dead_facing()
 		else:
@@ -26465,7 +26515,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"love_potion":
 			return [[_fg("skull"), _fg("heart")]]
 		"kiss_of_death":
-			return [[_fg("drop", "4"), _fg("icon", "", "", "", "", "flask"), _fg("heart")]]
+			## Same 4-on-flask glyph as Poison Flask, plus Lifelink heart.
+			return [[_fg("icon", "4", "", "", "", "flask"), _fg("heart")]]
 		"venom_veins":
 			## Poison equal to empty seats, then the flasks that fill them. Used up.
 			return [[_fg("drop", n), _fg("icon", "", "", "", "", "flask")]]
@@ -28831,6 +28882,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Mark a Neighbor with 4 Poison and change their ability to Lifelink."))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
+		"venom_veins":
+			out["value"] = _value_bb("Poison", str(live), gold)
+			out["body"] = str(it.get("ability", "Fill your hand with 3-Poison Flasks. Gain 1 Poison for each Flask you gain"))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 		_:
 			out["value"] = str(view.get("kind", ""))
 			out["body"] = str(it.get("ability", ""))
@@ -28853,6 +28909,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		if not face.is_empty():
 			ab = str(face.get("ability", ab))
 			var fex: String = str(face.get("explainer", ""))
+			if fex.find("[X]") >= 0 or fex.find("[x]") >= 0:
+				var fn: int = int(_item_view(face).get("n", live))
+				fex = fex.replace("[X]", str(fn)).replace("[x]", str(fn))
 			if fex != "":
 				out["equation"] = _paint_explainer(fex, cream, false)
 			if ab != "" and ab != "---":
@@ -28864,6 +28923,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	if ab != "" and ab != "---":
 		out["body"] = _paint_explainer(ab, cream, false)
 	var ex: String = str(it.get("explainer", ""))
+	if ex.find("[X]") >= 0 or ex.find("[x]") >= 0:
+		ex = ex.replace("[X]", str(live)).replace("[x]", str(live))
 	if ex != "" and ex != "---":
 		out["equation"] = _paint_explainer(ex, cream, false)
 	if show_unp and (_value_is_unplayable_title(str(out.get("value", ""))) or str(out.get("value", "")).strip_edges() == ""):

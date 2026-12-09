@@ -3355,13 +3355,13 @@
 			"card_color": "defeat",
 			"contradiction_ids": [],
 			"count": 1.0,
-			"explainer": "Empty seats become 3-Poison Flasks. 1 Poison per Flask. Used up.",
+			"explainer": "Gain [X] Poison Flasks and [X] Poison",
 			"flow": "Click during a fight. Venom Veins is used up and leaves. Empty seats on the 10-seat tray become Poison Flasks already set to 3. Other cards stay. Gain 1 Poison on yourself for each flask that appears. It pays when the wheel lands: enemy Poison first, then yours, before on-Spin effects. HP loss does not trigger this.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
 			"kind": "item",
-			"locked_at": "2026-11-18",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3390,6 +3390,7 @@
 			"ops": {
 				"kind": "venom_veins"
 			},
+			"pending_fields": {},
 			"pool": 4.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
@@ -3407,7 +3408,7 @@
 			"call_name": "",
 			"card_color": "defeat",
 			"contradiction_ids": [],
-			"count": 1,
+			"count": 1.0,
 			"explainer": "Neighbor: 4 Poison + Lifelink",
 			"flow": "Click during a fight. Choose a Neighbor. They gain 4 Poison (amounts add; same Spin-pay rules as Poison Flask). Replace their ability with Lifelink — exact Wraith: when they are Defeated, set your HP to their HP just before Defeat (cap 6; Quiet Bell turns Lifelink off). Used up. Louder apply burst on the chosen seat.",
 			"hp_base": null,
@@ -3444,14 +3445,14 @@
 				"kind": "kiss_of_death"
 			},
 			"pending_fields": {},
-			"pool": 4,
-			"priority": 3,
+			"pool": 4.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "Lifelink: When I am Defeated, set your HP to my most recent HP.",
 			"review": "rough",
 			"review_note": "",
-			"status": "todo",
-			"tier": 2
+			"status": "live",
+			"tier": 2.0
 		},
 		{
 			"ability": "+2 Block each time you Move Left",
@@ -7333,25 +7334,20 @@
 		},
 		{
 			"ability": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
-			"atk_base": 5.0,
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Crabwalk",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
-			"flags": {
-				"art": true,
-				"dev": false,
-				"hide": false
-			},
 			"flow": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
-			"hp_base": 10.0,
+			"hp_base": 10,
 			"hp_formula": "",
 			"id": "quicksand_crab",
 			"kind": "monster",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7379,14 +7375,14 @@
 			"notes": "Monster4 2026-11-06 Pixel art (still B + facing A 64×64 + idle). Combat live 2026-11-06 — Move −2 HP/step after resolve; Spin → +1 adventure Move charge.",
 			"ops": {},
 			"pending_fields": {},
-			"pool": 2.0,
-			"priority": 3.0,
+			"pool": 2,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2.0
+			"tier": 2
 		},
 		{
 			"ability": "I Always Shroud my Neighbors and the Dungeon Deck. When I enter, I Shuffle the wheel.",

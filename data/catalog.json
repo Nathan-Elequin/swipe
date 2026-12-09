@@ -4298,10 +4298,10 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Click during a fight. Venom Veins is used up and leaves. Empty seats on the 10-seat tray become Poison Flasks already set to 3. Other cards stay. Gain 1 Poison on yourself for each flask that appears. It pays when the wheel lands: enemy Poison first, then yours, before on-Spin effects. HP loss does not trigger this.",
-			"exceptions": "2026-11-18: fill empty 10-tray seats with Mark-3 flasks; 1 Poison per flask; discard. Not Keep. Not an HP-loss trigger.",
-			"explainer": "Empty seats become 3-Poison Flasks. 1 Poison per Flask. Used up.",
+			"exceptions": "2026-11-18: click, fill empty 10-tray seats with Mark-3 flasks, discard (not Keep). Poison equals flasks gained.",
+			"explainer": "Gain [X] Poison Flasks and [X] Poison",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -4311,7 +4311,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
-			"locked_at": "2026-11-18",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4340,15 +4340,16 @@
 			"ops": {
 				"kind": "venom_veins"
 			},
+			"pending_fields": {},
 			"poc": false,
-			"pool": 4.0,
-			"priority": 3.0,
+			"pool": 4,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2.0,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -4408,7 +4409,7 @@
 			"reminder": "Lifelink: When I am Defeated, set your HP to my most recent HP.",
 			"review": "rough",
 			"review_note": "",
-			"status": "todo",
+			"status": "live",
 			"tier": 2,
 			"type": "I"
 		},
@@ -8853,14 +8854,14 @@
 		{
 			"ability": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
 			"atk": {
-				"base": 5.0
+				"base": 5
 			},
-			"atk_base": 5.0,
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Crabwalk",
 			"card_color": "",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
 			"exceptions": "Monster4 2026-11-06 Pixel art (still B + facing A 64×64 + idle). Combat live 2026-11-06 — Move −2 HP/step after resolve; Spin → +1 adventure Move charge.",
 			"explainer": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
@@ -8871,12 +8872,12 @@
 			},
 			"flow": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
 			"hp": {
-				"base": 10.0
+				"base": 10
 			},
-			"hp_base": 10.0,
+			"hp_base": 10,
 			"hp_formula": "",
 			"id": "quicksand_crab",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -8905,14 +8906,14 @@
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 2.0,
-			"priority": 3.0,
+			"pool": 2,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2.0,
+			"tier": 2,
 			"type": "M"
 		},
 		{

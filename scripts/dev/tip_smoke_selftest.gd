@@ -227,6 +227,23 @@ func _init() -> void:
 		and not _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
 		and _source_contains("res://scripts/main.gd", "Venom Veins → %d Mark-3 Flasks, Poison %d, discard")
 	) or failed
+	failed = _check(
+		failed,
+		"venom_shift_fills_x",
+		_source_contains("res://scripts/main.gd", 'ex.replace("[X]", str(live))')
+		and _catalog_item_explainer_contains("venom_veins", "[X]")
+	) or failed
+	failed = _check(
+		failed,
+		"kiss_hotbar_four_flask",
+		_source_contains("res://scripts/main.gd", '_fg("icon", "4", "", "", "", "flask")')
+	) or failed
+	failed = _check(
+		failed,
+		"shuriken_move_taxes_crab",
+		_source_contains("res://scripts/main.gd", "Shuriken Move counts for Crab")
+		and _source_func_calls("res://scripts/main.gd", "_apply_ops", "_flush_crab_move_tax")
+	) or failed
 	failed = _check(failed, "runtime_pruned_danger_magnet", not _runtime_has_item("danger_magnet")) or failed
 	failed = _check(failed, "runtime_pruned_basilisk", not _runtime_has_monster("basilisk")) or failed
 
@@ -430,6 +447,24 @@ func _init() -> void:
 		not _source_has_func("res://scripts/main.gd", "_apply_glass_asp_set_hp")
 		and not _source_has_func("res://scripts/main.gd", "_apply_glass_asp_spin_me_set")
 		and not _source_func_calls("res://scripts/main.gd", "_tick_facing_monster_poison", "_apply_glass_asp_set_hp")
+	) or failed
+	failed = _check(
+		failed,
+		"on_spin_facing_poison_before_player",
+		_on_spin_facing_poison_before_player()
+	) or failed
+	failed = _check(
+		failed,
+		"poison_kill_counts_hex_marble_top",
+		_source_has_func("res://scripts/main.gd", "_pay_facing_poison_then_count_spin")
+		and _source_has_func("res://scripts/main.gd", "_count_hexs_on_facing_poison_kill")
+		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_step_marbles")
+		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_step_spinning_tops")
+		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_count_hexs_on_facing_poison_kill")
+		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_tick_player_poison")
+		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_hydra_on_spin")
+		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_poison_frog_on_spin")
+		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_plague_doctor_on_spin")
 	) or failed
 
 	## 20) Captain's Wheel (id shardplate) — +2 stored Block per Move Left; cash on play.
@@ -738,6 +773,25 @@ func _source_has_func(res_path: String, method: String) -> bool:
 	return _source_has_method(res_path, method)
 
 
+func _on_spin_facing_poison_before_player() -> bool:
+	var src := _read_source("res://scripts/main.gd")
+	var start: int = src.find("func _on_spin(")
+	if start < 0:
+		return false
+	var next_func: int = src.find("\nfunc ", start + 1)
+	var body: String = src.substr(start, next_func - start if next_func >= 0 else src.length() - start)
+	var facing_i: int = body.find("_pay_facing_poison_then_count_spin")
+	var player_i: int = body.find("_tick_player_poison")
+	var hydra_i: int = body.find("_apply_hydra_on_spin")
+	if facing_i < 0 or player_i < 0:
+		return false
+	if facing_i > player_i:
+		return false
+	if hydra_i >= 0 and hydra_i < player_i:
+		return false
+	return true
+
+
 func _source_func_calls(res_path: String, method: String, callee: String) -> bool:
 	## True if the body of `func method(` contains a call to callee before the next top-level func.
 	var src := _read_source(res_path)
@@ -891,6 +945,21 @@ func _catalog_item_ability_contains(id: String, needle: String) -> bool:
 		if str(card.get("id", "")) != id:
 			continue
 		return str(card.get("ability", "")).find(needle) >= 0
+	return false
+
+
+func _catalog_item_explainer_contains(id: String, needle: String) -> bool:
+	var cat: Dictionary = _load_json("res://data/catalog.json")
+	var items: Variant = cat.get("items", [])
+	if typeof(items) != TYPE_ARRAY:
+		return false
+	for raw in items as Array:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var card: Dictionary = raw
+		if str(card.get("id", "")) != id:
+			continue
+		return str(card.get("explainer", "")).find(needle) >= 0
 	return false
 
 

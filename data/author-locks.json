@@ -1701,7 +1701,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-18",
+			"locked_at": "2026-12-09",
 			"name": "Venom Veins"
 		},
 		"item:victory_flask": {
@@ -2969,7 +2969,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-09",
 			"name": "Quicksand Crab"
 		},
 		"monster:rust_bucket": {
