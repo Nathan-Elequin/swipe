@@ -4597,6 +4597,17 @@ func _sync_dungeon_biome(biome_id: String = "") -> void:
 	if id == "" and _campaign_on and _campaign != null:
 		id = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	dungeon_bg.set_biome(id)
+	_sync_boss_backdrop()
+
+
+func _sync_boss_backdrop() -> void:
+	## I02: Cinder Boss-rank full backdrop. Texture only — never moves the wheel.
+	if dungeon_bg == null or not dungeon_bg.has_method("set_boss_facing"):
+		return
+	var is_boss := false
+	if facing_index >= 0 and facing_index < wheel.size():
+		is_boss = _tier_of(wheel[facing_index]) >= 3
+	dungeon_bg.set_boss_facing(is_boss)
 
 
 func _open_home_cabin(walk_in: bool, kind: String = "win", new_ids: Array = [], held_ids: Array = []) -> void:
@@ -7618,6 +7629,7 @@ func _ensure_face_at_six(refresh: bool = true) -> void:
 	if combat_stage and not combat_stage.visible:
 		combat_stage.show_monster(str(face.get("card_id", "")), _tier_of(face))
 		_tune_combat_stage()
+	_sync_boss_backdrop()
 	if refresh:
 		_refresh()
 
@@ -9801,6 +9813,10 @@ func _on_invert_scroll_toggled(on: bool) -> void:
 
 
 func _on_reduce_motion_toggled(on: bool) -> void:
+	if dungeon_bg != null and dungeon_bg.has_method("set_reduce_motion"):
+		dungeon_bg.set_reduce_motion(on)
+	if biome_ambient != null and biome_ambient.has_method("set_reduce_motion"):
+		biome_ambient.set_reduce_motion(on)
 	if home_cabin == null:
 		return
 	if home_cabin.has_method("set_reduce_motion"):
@@ -11738,6 +11754,7 @@ func _on_spin() -> void:
 	if combat_stage:
 		combat_stage.show_monster(str(m.get("card_id", "")), int(m.get("tier", 1)))
 		_tune_combat_stage()
+	_sync_boss_backdrop()
 	_refresh()
 	# Land callout: portrait + plate + intent in one pass (no one-frame late pop).
 	if not _spin_holds_fight_art():
@@ -12565,6 +12582,7 @@ func _player_down(skip_pose: bool = false) -> void:
 	_hide_hypno()
 	_discard_spent_items()
 	facing_index = -1
+	_sync_boss_backdrop()
 	_refresh()
 	_kick_defeat_spotlight(skip_pose)
 

@@ -85,6 +85,20 @@ func setup(audio) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 120
 
+	## I11: campfire behind Veil. First child so Veil still darkens over it.
+	if ArtPreviewFlags.on("i11_pause_campfire"):
+		var camp := "res://assets/ui/mj_preview/pause/bg_pause_campfire.png"
+		if ResourceLoader.exists(camp):
+			var preview_bg := TextureRect.new()
+			preview_bg.name = "PreviewPauseBg"
+			preview_bg.texture = load(camp) as Texture2D
+			preview_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			preview_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview_bg.stretch_mode = TextureRect.STRETCH_SCALE
+			preview_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			preview_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(preview_bg)
+
 	var veil := KIT.veil()
 	veil.gui_input.connect(_on_dim_input)
 	add_child(veil)

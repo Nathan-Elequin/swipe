@@ -16,6 +16,16 @@ const BIOME_BG_ALPHA := 0.50
 const BIOME_FULL_ALPHA := 1.0
 const BIOME_BG_DIR := "res://assets/ui/biome_bg/%s.png"
 const BIOME_FULL_DIR := "res://assets/ui/biome_full/bg_wheel_%s.png"
+const PREVIEW_PARALLAX := [
+	"res://assets/ui/mj_preview/parallax/parallax_l0_far.png",
+	"res://assets/ui/mj_preview/parallax/parallax_l1_mid.png",
+	"res://assets/ui/mj_preview/parallax/parallax_l2_near.png",
+	"res://assets/ui/mj_preview/parallax/parallax_l3_fore.png",
+]
+const PREVIEW_PARALLAX_AMP := [2.0, 4.0, 8.0, 12.0]
+const PREVIEW_BOSS_FULL := "res://assets/ui/mj_preview/boss/bg_boss_full.png"
+const PREVIEW_PARALLAX_PERIOD := 20.0
+const PREVIEW_LAYER_OVERSCAN := 12.0
 
 var art
 var _t: float = 0.0
@@ -26,6 +36,11 @@ var _biome_id: String = ""
 var _biome_tex: Texture2D = null
 var _biome_full: bool = false
 var _biome_rect: TextureRect = null
+var _facing_boss: bool = false
+var _parallax_root: Control = null
+var _parallax_layers: Array = [] ## TextureRect
+var _boss_tex: Texture2D = null
+var _reduce_motion: bool = false
 var pan: float:
 	get:
 		return _pan
@@ -42,6 +57,22 @@ func setup(p_art) -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	_ensure_biome_rect()
 	set_process(true)
+
+
+func set_reduce_motion(on: bool) -> void:
+	_reduce_motion = on
+
+
+func set_boss_facing(is_boss: bool) -> void:
+	## I02: Cinder Boss-rank full backdrop. Texture only — never moves the wheel.
+	if _facing_boss == is_boss:
+		return
+	_facing_boss = is_boss
+	_apply_biome_rect()
+
+
+func facing_boss() -> bool:
+	return _facing_boss
 
 
 func _ensure_biome_rect() -> void:
@@ -89,18 +120,121 @@ func _apply_biome_rect() -> void:
 	_ensure_biome_rect()
 	if _biome_rect == null:
 		return
-	_biome_rect.texture = _biome_tex
-	_biome_rect.visible = _biome_tex != null
-	var mat: CanvasItemMaterial = _biome_rect.material as CanvasItemMaterial
-	if mat == null:
-		mat = CanvasItemMaterial.new()
-		_biome_rect.material = mat
-	if _biome_full:
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
-		_biome_rect.modulate = Color(1.0, 1.0, 1.0, BIOME_FULL_ALPHA)
+	var use_parallax: bool = (
+		ArtPreviewFlags.on("i01_parallax")
+		and _biome_id == "b1"
+		and _biome_tex != null
+	)
+	var use_boss: bool = (
+		ArtPreviewFlags.on("i02_boss_full")
+		and _biome_id == "b4"
+		and _facing_boss
+	)
+	if use_parallax:
+		_ensure_parallax()
+		_biome_rect.visible = false
+		if _parallax_root != null:
+			_parallax_root.visible = true
 	else:
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_biome_rect.modulate = Color(1.0, 1.0, 1.0, BIOME_BG_ALPHA)
+		_hide_parallax()
+		var show_tex: Texture2D = _biome_tex
+		if use_boss:
+			if _boss_tex == null and ResourceLoader.exists(PREVIEW_BOSS_FULL):
+				_boss_tex = load(PREVIEW_BOSS_FULL) as Texture2D
+			if _boss_tex != null:
+				show_tex = _boss_tex
+		_biome_rect.texture = show_tex
+		_biome_rect.visible = show_tex != null
+		var mat: CanvasItemMaterial = _biome_rect.material as CanvasItemMaterial
+		if mat == null:
+			mat = CanvasItemMaterial.new()
+			_biome_rect.material = mat
+		if _biome_full or use_boss:
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
+			_biome_rect.modulate = Color(1.0, 1.0, 1.0, BIOME_FULL_ALPHA)
+		else:
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			_biome_rect.modulate = Color(1.0, 1.0, 1.0, BIOME_BG_ALPHA)
+
+
+func _ensure_parallax() -> void:
+	if _parallax_root != null and is_instance_valid(_parallax_root):
+		return
+	_parallax_root = Control.new()
+	_parallax_root.name = "ParallaxLayers"
+	_parallax_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_parallax_root.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_parallax_root.z_index = -8
+	_parallax_layers.clear()
+	for i in range(PREVIEW_PARALLAX.size()):
+		var path: String = str(PREVIEW_PARALLAX[i])
+		var layer := TextureRect.new()
+		layer.name = "L%d" % i
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.texture_filter = TEXTURE_FILTER_NEAREST
+		layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		layer.stretch_mode = TextureRect.STRETCH_SCALE
+		if ResourceLoader.exists(path):
+			layer.texture = load(path) as Texture2D
+		## Under-fill by 12 px so ±amp drift never shows holes.
+		layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		layer.offset_left = -PREVIEW_LAYER_OVERSCAN
+		layer.offset_top = -PREVIEW_LAYER_OVERSCAN
+		layer.offset_right = PREVIEW_LAYER_OVERSCAN
+		layer.offset_bottom = PREVIEW_LAYER_OVERSCAN
+		_parallax_root.add_child(layer)
+		_parallax_layers.append(layer)
+	add_child(_parallax_root)
+
+
+func _hide_parallax() -> void:
+	if _parallax_root != null and is_instance_valid(_parallax_root):
+		_parallax_root.visible = false
+
+
+func _parallax_active() -> bool:
+	return (
+		_parallax_root != null
+		and is_instance_valid(_parallax_root)
+		and _parallax_root.visible
+	)
+
+
+func _tick_parallax() -> void:
+	if not _parallax_active():
+		return
+	var dx := 0.0
+	if not (_reduce_motion or _motion_frozen()):
+		var phase: float = _t * TAU / PREVIEW_PARALLAX_PERIOD
+		## Amplitudes applied per layer below; phase shared.
+		dx = sin(phase)
+	for i in range(_parallax_layers.size()):
+		var layer: TextureRect = _parallax_layers[i] as TextureRect
+		if layer == null:
+			continue
+		var amp: float = 0.0
+		if dx != 0.0:
+			amp = float(PREVIEW_PARALLAX_AMP[mini(i, PREVIEW_PARALLAX_AMP.size() - 1)])
+		var shift: float = dx * amp
+		layer.offset_left = -PREVIEW_LAYER_OVERSCAN + shift
+		layer.offset_right = PREVIEW_LAYER_OVERSCAN + shift
+		layer.offset_top = -PREVIEW_LAYER_OVERSCAN
+		layer.offset_bottom = PREVIEW_LAYER_OVERSCAN
+
+
+func _motion_frozen() -> bool:
+	if _reduce_motion:
+		return true
+	var p: Node = get_parent()
+	while p != null:
+		if p.get("settings_ui") != null:
+			var s = p.get("settings_ui")
+			if s != null and "reduce_motion" in s:
+				return bool(s.reduce_motion)
+		if "reduce_motion" in p:
+			return bool(p.reduce_motion)
+		p = p.get_parent()
+	return false
 
 
 func bump_hall() -> void:
@@ -116,6 +250,8 @@ func reset_hall() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	## I01: drift background layers only — never the wheel.
+	_tick_parallax()
 	# Attack/slash heavy: freeze hall torch flicker (already gated; keep it).
 	if FX_BUDGET.hold_low_priority_idles():
 		return

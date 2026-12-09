@@ -315,6 +315,13 @@ var _fireflies: CPUParticles2D
 var _near_l: CPUParticles2D
 var _near_r: CPUParticles2D
 var _near_root: Node2D
+var _ember: TextureRect = null
+var _ember_scroll: Vector2 = Vector2.ZERO
+var _reduce_motion: bool = false
+
+const PREVIEW_EMBER := "res://assets/ui/mj_preview/weather/ember_tile_256.png"
+const EMBER_TILE := 256.0
+const EMBER_SPEED := Vector2(3.0, -8.0) ## ~6–10 px/s with slight sideways
 
 
 func _init() -> void:
@@ -390,6 +397,10 @@ func set_biome(id: String) -> void:
 	_apply_enabled_state(false)
 
 
+func set_reduce_motion(on: bool) -> void:
+	_reduce_motion = on
+
+
 func set_enabled(on: bool) -> void:
 	var was := _enabled
 	_enabled = on
@@ -423,10 +434,13 @@ func clear() -> void:
 	_near_l = null
 	_near_r = null
 	_near_root = null
+	_ember = null
+	_ember_scroll = Vector2.ZERO
 	_biome_id = ""
 	_cfg = {}
 	visible = false
 	modulate.a = 1.0
+	set_process(false)
 
 
 func current_biome() -> String:
@@ -496,11 +510,77 @@ func _build_layers(cfg: Dictionary) -> void:
 	_build_spores(cfg)
 	_build_fireflies(cfg)
 	_build_near(cfg)
+	_build_ember_weather()
 	_layout_layers()
 	_start_sway()
 	mouse_filter_ignore_tree()
 	## Starts full via preprocess — no empty first second.
 	modulate.a = 1.0
+
+
+func _build_ember_weather() -> void:
+	## I05: Cinder ember tile drift. Behind the wheel (z -5). Existing particles stay.
+	_ember = null
+	if not ArtPreviewFlags.on("i05_weather"):
+		set_process(false)
+		return
+	if _biome_id != "b4":
+		set_process(false)
+		return
+	if not ResourceLoader.exists(PREVIEW_EMBER):
+		set_process(false)
+		return
+	var tex: Texture2D = load(PREVIEW_EMBER) as Texture2D
+	if tex == null:
+		set_process(false)
+		return
+	_ember = TextureRect.new()
+	_ember.name = "EmberDrift"
+	_ember.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ember.texture = tex
+	_ember.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ember.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_ember.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ember.stretch_mode = TextureRect.STRETCH_TILE
+	_ember.z_as_relative = false
+	_ember.z_index = Z_SPORES
+	## Cover 1680x1040 plus one tile of overscan so scrolling never shows a seam.
+	_ember.position = Vector2(-EMBER_TILE, -EMBER_TILE)
+	_ember.size = Vector2(FIELD_W + EMBER_TILE * 2.0, FIELD_H + EMBER_TILE * 2.0)
+	add_child(_ember)
+	_ember_scroll = Vector2.ZERO
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _ember == null or not is_instance_valid(_ember):
+		return
+	if _reduce_motion or _motion_frozen():
+		return
+	_ember_scroll += EMBER_SPEED * delta
+	_ember_scroll.x = fmod(_ember_scroll.x, EMBER_TILE)
+	_ember_scroll.y = fmod(_ember_scroll.y, EMBER_TILE)
+	if _ember_scroll.x < 0.0:
+		_ember_scroll.x += EMBER_TILE
+	if _ember_scroll.y < 0.0:
+		_ember_scroll.y += EMBER_TILE
+	## Move the node; wrap by tile size so the seamless tile loops.
+	_ember.position = Vector2(-EMBER_TILE + _ember_scroll.x, -EMBER_TILE + _ember_scroll.y)
+
+
+func _motion_frozen() -> bool:
+	if _reduce_motion:
+		return true
+	var p: Node = get_parent()
+	while p != null:
+		if p.get("settings_ui") != null:
+			var s = p.get("settings_ui")
+			if s != null and "reduce_motion" in s:
+				return bool(s.reduce_motion)
+		if "reduce_motion" in p:
+			return bool(p.reduce_motion)
+		p = p.get_parent()
+	return false
 
 
 func _build_haze(cfg: Dictionary) -> void:
