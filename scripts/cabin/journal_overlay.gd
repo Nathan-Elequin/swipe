@@ -144,6 +144,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_item_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_item_grid)
 	var memory_shots := ["cutscenes/intro_p1.png", "cutscenes/intro_p2.png"]
+	var memory_sprites := ["p1", "p2"]
 	for w in 2:
 		var stem := "a" if w == 0 else "b"
 		var well_pos := _book.position + Vector2(48.0 + float(w) * 130.0, 48.0) * PX
@@ -159,6 +160,17 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 		photo.visible = false
 		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(photo)
+		var spr_path := "res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_%s.png" % memory_sprites[w]
+		if ResourceLoader.exists(spr_path):
+			var spr := TextureRect.new()
+			spr.name = "journal_memory_sprites_%s" % stem
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			spr.texture = load(spr_path) as Texture2D
+			spr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			photo.add_child(spr)
 		_photos.append(photo)
 		var well := TextureRect.new()
 		well.name = "journal_photo_tape_%s" % stem

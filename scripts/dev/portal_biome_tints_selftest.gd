@@ -52,18 +52,15 @@ func _table_and_resolve() -> bool:
 			failed = _check(failed, "crystal.white", tint.is_equal_approx(Color.WHITE)) or failed
 			failed = _check(failed, "crystal.not_fallback", not used_fb) or failed
 		elif slug == "ashen":
-			failed = _check(failed, "ashen.use_tint", bool(row.get("use_crystal_tint", false))) or failed
-			failed = _check(failed, "ashen.fallback", used_fb) or failed
-			failed = _check(failed, "ashen.crystal_frame", path.ends_with("portal_crystal.png")) or failed
-			failed = _check(failed, "ashen.tint.r", tint.r < 0.95 and tint.r > 0.4) or failed
-			failed = _check(failed, "ashen.tint.b", tint.b > tint.g) or failed
+			failed = _check(failed, "ashen.no_force_tint", not bool(row.get("use_crystal_tint", true))) or failed
+			failed = _check(failed, "ashen.own_art", not used_fb) or failed
+			failed = _check(failed, "ashen.path", path.ends_with("portal_ashen.png")) or failed
+			failed = _check(failed, "ashen.white", tint.is_equal_approx(Color.WHITE)) or failed
 		elif slug == "cinder":
-			failed = _check(failed, "cinder.use_tint", bool(row.get("use_crystal_tint", false))) or failed
-			failed = _check(failed, "cinder.fallback", used_fb) or failed
-			failed = _check(failed, "cinder.crystal_frame", path.ends_with("portal_crystal.png")) or failed
-			failed = _check(failed, "cinder.tint.r", tint.r > 0.85) or failed
-			failed = _check(failed, "cinder.tint.b", tint.b < 0.4) or failed
-			failed = _check(failed, "cinder.tint.g", tint.g < tint.r) or failed
+			failed = _check(failed, "cinder.no_force_tint", not bool(row.get("use_crystal_tint", true))) or failed
+			failed = _check(failed, "cinder.own_art", not used_fb) or failed
+			failed = _check(failed, "cinder.path", path.ends_with("portal_cinder.png")) or failed
+			failed = _check(failed, "cinder.white", tint.is_equal_approx(Color.WHITE)) or failed
 	failed = _check(
 		failed,
 		"own_art_fmt",

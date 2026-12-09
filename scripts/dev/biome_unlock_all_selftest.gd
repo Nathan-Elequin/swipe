@@ -10,11 +10,11 @@ const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const SPLASH := preload("res://scripts/ui/biome_splash.gd")
 
-## Slice 7: Ashen / Cinder reuse Crystal frames (+ tint) until Pixel ships final art.
+## MJ Dec 8: Ashen / Cinder use their own portal plates (no Crystal tint).
 const EXPECT := [
 	{"face": 0, "from": "b1", "next": "b2", "slug": "crystal", "bucket": 2, "art": "portal_crystal.png", "endless": false},
-	{"face": 1, "from": "b2", "next": "b3", "slug": "ashen", "bucket": 3, "art": "portal_crystal.png", "endless": false},
-	{"face": 2, "from": "b3", "next": "b4", "slug": "cinder", "bucket": 4, "art": "portal_crystal.png", "endless": false},
+	{"face": 1, "from": "b2", "next": "b3", "slug": "ashen", "bucket": 3, "art": "portal_ashen.png", "endless": false},
+	{"face": 2, "from": "b3", "next": "b4", "slug": "cinder", "bucket": 4, "art": "portal_cinder.png", "endless": false},
 	{"face": 3, "from": "b4", "next": "b5", "slug": "shadow", "bucket": 5, "art": "portal_shadow.png", "endless": false},
 	{"face": 4, "from": "b5", "next": "endless", "slug": "endless", "bucket": -1, "art": "portal_endless.png", "endless": true},
 ]
