@@ -18,6 +18,7 @@ var cabin
 var _black: ColorRect
 var _frame: TextureRect
 var _panel: TextureRect
+var _sprites: TextureRect
 var _bar: Control
 var _caption
 var _title: Label
@@ -122,6 +123,17 @@ func _build() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.z_index = 1
 	add_child(_panel)
+	_sprites = TextureRect.new()
+	_sprites.name = "RoadSprites"
+	_sprites.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprites.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sprites.stretch_mode = TextureRect.STRETCH_KEEP
+	_sprites.position = Vector2.ZERO
+	_sprites.size = _panel.size
+	_sprites.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprites.z_index = 1
+	_sprites.visible = false
+	_panel.add_child(_sprites)
 	_bar = Control.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.z_index = 6
@@ -184,9 +196,22 @@ func _layout() -> void:
 	_no.position = Vector2(view.x * 0.5 + 20.0, view.y * 0.52)
 
 
+func _set_sprite_overlay(key: String) -> void:
+	if _sprites == null:
+		return
+	var path := "res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_%s.png" % key
+	if ResourceLoader.exists(path):
+		_sprites.texture = load(path) as Texture2D
+		_sprites.visible = _sprites.texture != null
+	else:
+		_sprites.texture = null
+		_sprites.visible = false
+
+
 func _show_approach() -> void:
 	## Approach: assets/dungeon/home/cutscenes/intro_p4.png
 	_panel.texture = KIT.load_tex("cutscenes/intro_p4.png")
+	_set_sprite_overlay("p4")
 	_panel.position = KIT.pt(50, 40)
 	_set_caption("")
 
@@ -194,6 +219,7 @@ func _show_approach() -> void:
 func _play_ambush() -> void:
 	## Ambush: assets/dungeon/home/cutscenes/intro_ambush.png (Pixel #363 @ baf0ab09).
 	_panel.texture = KIT.load_tex("cutscenes/intro_ambush.png")
+	_set_sprite_overlay("ambush")
 	if cabin and cabin.sfx:
 		if cabin.sfx.has_method("play_event"):
 			cabin.sfx.play_event(&"sting.intro")

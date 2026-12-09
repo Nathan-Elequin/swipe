@@ -23,15 +23,15 @@ const BY_SLUG := {
 		"beats": {"splash": 10.0, "wake": 3.0, "map": 6.0, "reveal": 5.0},
 	},
 	"ashen": {
-		## Grey-violet ash over Crystal frames until Pixel ships portal_ashen.png.
-		"tint": Color(0.70, 0.62, 0.85, 1.0),
-		"use_crystal_tint": true,
+		## Own plate (MJ Dec 8): portal_ashen.png, no Crystal tint.
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
+		"use_crystal_tint": false,
 		"beats": {"splash": 10.0, "wake": 3.0, "map": 6.0, "reveal": 5.0},
 	},
 	"cinder": {
-		## Deep orange-red ember over Crystal frames until Pixel ships portal_cinder.png.
-		"tint": Color(1.0, 0.38, 0.22, 1.0),
-		"use_crystal_tint": true,
+		## Own plate (MJ Dec 8): portal_cinder.png, no Crystal tint.
+		"tint": Color(1.0, 1.0, 1.0, 1.0),
+		"use_crystal_tint": false,
 		"beats": {"splash": 10.0, "wake": 3.0, "map": 6.0, "reveal": 5.0},
 	},
 }

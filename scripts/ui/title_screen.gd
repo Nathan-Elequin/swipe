@@ -211,15 +211,13 @@ func _font(path: String) -> Font:
 
 
 func _add_backdrop() -> void:
-	## Full-rect floor art (scale the 1680×832 verdant plate to the viewport).
-	## Do not leave a solid BackdropFloor ColorRect band under y=832 — QA saw that
-	## as a black strip at 1680×1040 and under stretch/expand.
+	## MJ Dec 8 title plate (1680×1040). Settings screen keeps its own backdrop.
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
-	bg.texture = _tex("res://assets/ui/biome_splash/bg_verdant.png")
+	bg.texture = _tex("res://assets/ui/mj_v2/title/bg_title.png")
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)

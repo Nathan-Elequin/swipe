@@ -23,6 +23,8 @@ var _black: ColorRect
 var _frame: TextureRect
 var _panel_a: TextureRect
 var _panel_b: TextureRect
+var _sprites_a: TextureRect
+var _sprites_b: TextureRect
 var _fx: Control
 var _rain: AnimatedSprite2D
 var _drip: ColorRect
@@ -171,10 +173,16 @@ func _build() -> void:
 	_panel_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_a.z_index = 1
 	add_child(_panel_a)
+	_sprites_a = _make_sprite_overlay()
+	_panel_a.add_child(_sprites_a)
 	_panel_b = _panel_a.duplicate() as TextureRect
 	_panel_b.modulate.a = 0.0
 	_panel_b.z_index = 2
 	add_child(_panel_b)
+	_sprites_b = _panel_b.get_child(0) as TextureRect
+	if _sprites_b == null:
+		_sprites_b = _make_sprite_overlay()
+		_panel_b.add_child(_sprites_b)
 	# Native scroll coords from cutscenes/intro_p3.png (320x180 at 4x): title above the double rule, name on the signature rule.
 	_will_title = KIT.fit_label("will.title", Rect2(KIT.pt(108, 22), KIT.pt(132, 28)), 34, 18, 2, KIT.INK, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM, 0)
 	_will_title.visible = false
@@ -399,6 +407,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	var tint: Color = _panel_tint(spec)
 	if instant:
 		_panel_a.texture = tex
+		_set_sprite_overlay(_sprites_a, str(spec.get("tex", "")))
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
@@ -413,6 +422,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	_will_sign.visible = false
 	_panel_anim = []
 	_panel_b.texture = tex
+	_set_sprite_overlay(_sprites_b, str(spec.get("tex", "")))
 	_panel_b.position = KIT.pt(50, 40)
 	_panel_b.scale = Vector2.ONE
 	_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
@@ -422,6 +432,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	tw.tween_property(_panel_b, "modulate:a", 1.0, FADE_S)
 	tw.tween_callback(func() -> void:
 		_panel_a.texture = tex
+		_set_sprite_overlay(_sprites_a, str(spec.get("tex", "")))
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
@@ -442,7 +453,8 @@ func _apply_fx(spec: Dictionary) -> void:
 	_rain.visible = fx.begins_with("rain")
 	_drip.visible = fx == "rain_window"
 	if fx == "rain_window":
-		_rain.position = Vector2(210, 30) * PX
+		## New MJ p1 window is smaller and further right (~native 225,48 over the panes).
+		_rain.position = Vector2(225, 48) * PX
 		if _rain.sprite_frames:
 			_rain.play("r")
 	elif fx == "rain_full":
@@ -668,10 +680,11 @@ func _tick_fx(delta: float) -> void:
 		_drip_t += delta
 		if _drip_t >= 1.4:
 			_drip_t = 0.0
-			_drip.position = Vector2(186, 22) * PX
+			## Drip stays inside the new smaller window panes (native ~232,52 → 78).
+			_drip.position = Vector2(232, 52) * PX
 			var tw := create_tween()
 			tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-			tw.tween_property(_drip, "position:y", 110.0 * PX, 0.7)
+			tw.tween_property(_drip, "position:y", 78.0 * PX, 0.7)
 	if bool(spec.get("knock", false)) and not _knock_done and _elapsed >= 0.3:
 		_knock_done = true
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.door")
@@ -715,6 +728,54 @@ func _spawn_glints() -> void:
 		if sp.sprite_frames:
 			sp.play("g")
 		_glints.append(sp)
+
+
+func _make_sprite_overlay() -> TextureRect:
+	var tr := TextureRect.new()
+	tr.name = "CutsceneSprites"
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP
+	tr.position = Vector2.ZERO
+	tr.size = Vector2(320, 180) * PX
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.z_index = 1
+	tr.visible = false
+	return tr
+
+
+func _sprite_overlay_path(tex_rel: String) -> String:
+	var rel := tex_rel.replace("\\", "/")
+	if rel.ends_with(".png"):
+		rel = rel.substr(0, rel.length() - 4)
+	var stem := rel.get_file()
+	var key := ""
+	match stem:
+		"intro_p1":
+			key = "p1"
+		"intro_p2":
+			key = "p2"
+		"intro_p4":
+			key = "p4"
+		"intro_p5":
+			key = "p5"
+		"intro_ambush":
+			key = "ambush"
+		_:
+			return ""
+	return "res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_%s.png" % key
+
+
+func _set_sprite_overlay(node: TextureRect, tex_rel: String) -> void:
+	if node == null:
+		return
+	var path := _sprite_overlay_path(tex_rel)
+	if path == "" or not ResourceLoader.exists(path):
+		node.texture = null
+		node.visible = false
+		return
+	node.texture = load(path) as Texture2D
+	node.visible = node.texture != null
 
 
 func _track_fx(node: CanvasItem) -> void:
