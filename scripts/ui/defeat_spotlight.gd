@@ -24,6 +24,7 @@ const WAX_SEAL_BROKEN := "res://assets/dungeon/home/overlays/wax_seal_broken.png
 var _root: Control
 var _black: ColorRect
 var _spot: ColorRect
+var _preview_death: TextureRect = null
 var _shadow: ColorRect
 var _sprout: TextureRect
 var _quote_box: Control
@@ -48,6 +49,8 @@ var _quote_y: float = 0.0
 var _endless: bool = false
 var _endless_n: int = 1
 var _depth: Label
+
+const PREVIEW_DEATH := "res://assets/ui/mj_preview/death/bg_death.png"
 
 
 func _ready() -> void:
@@ -106,6 +109,9 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	visible = true
 	_black.modulate.a = 1.0
 	_spot.modulate.a = 1.0
+	if _preview_death != null:
+		_preview_death.modulate.a = 1.0
+		_spot.visible = false
 	_quote_box.modulate.a = 1.0
 	_reset_seal(true)
 	_btn_row.visible = true
@@ -138,6 +144,9 @@ func play_sequence(wheel: Node, art) -> void:
 	visible = true
 	_black.modulate.a = 1.0
 	_spot.modulate.a = 0.0
+	if _preview_death != null:
+		_preview_death.modulate.a = 0.0
+		_spot.visible = false
 	_apply_endless_chrome()
 	if _endless:
 		_punch_endless_depth()
@@ -149,11 +158,14 @@ func play_sequence(wheel: Node, art) -> void:
 	_btn_quick.disabled = true
 	_input_lock.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sync_sprout_frame()
-	# Soft cone drops onto Sprout (~0.3s).
+	# Soft cone drops onto Sprout (~0.3s). Preview plate uses the same timing.
 	var spot_tw := create_tween()
 	spot_tw.set_trans(Tween.TRANS_SINE)
 	spot_tw.set_ease(Tween.EASE_OUT)
-	spot_tw.tween_property(_spot, "modulate:a", 1.0, SPOT_DROP_S)
+	if _preview_death != null:
+		spot_tw.tween_property(_preview_death, "modulate:a", 1.0, SPOT_DROP_S)
+	else:
+		spot_tw.tween_property(_spot, "modulate:a", 1.0, SPOT_DROP_S)
 	# Wait for the existing hub death anim to finish (music already started by caller).
 	if _wheel != null and _wheel.has_method("wait_hero_done"):
 		await _wheel.wait_hero_done()
@@ -236,6 +248,20 @@ func _build() -> void:
 	mat.set_shader_parameter("soft", 0.14)
 	_spot.material = mat
 	_root.add_child(_spot)
+
+	## I08: painted death plate above Blackout+Spotlight, below Sprout. Hide procedural cone.
+	if ArtPreviewFlags.on("i08_death") and ResourceLoader.exists(PREVIEW_DEATH):
+		_preview_death = TextureRect.new()
+		_preview_death.name = "PreviewBgDeath"
+		_preview_death.texture = load(PREVIEW_DEATH) as Texture2D
+		_preview_death.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_preview_death.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_preview_death.stretch_mode = TextureRect.STRETCH_SCALE
+		_preview_death.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_preview_death.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_preview_death.modulate.a = 0.0
+		_root.add_child(_preview_death)
+		_spot.visible = false
 
 	_shadow = ColorRect.new()
 	_shadow.name = "SproutShadow"

@@ -37,6 +37,11 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 	add_child(scrim)
 	var panel_el: Dictionary = KIT.layout_el(_lay, "SackPanel")
 	var panel: NinePatchRect = KIT.ui_nine("panel/parchment_panel_9.png", 24, 24, 24, 24)
+	## I10: painted parchment 9-slice. Margins stay 24. Don't overwrite parchment_panel_9.png.
+	if ArtPreviewFlags.on("i10_panel_9slice"):
+		var preview_panel := "res://assets/ui/mj_preview/panel/panel_9slice.png"
+		if ResourceLoader.exists(preview_panel):
+			panel.texture = load(preview_panel) as Texture2D
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	KIT.apply_rect(panel, KIT.rect_px(panel_el.get("rect", [440, 136, 800, 768])), int(panel_el.get("z", 55)))
 	add_child(panel)

@@ -41,6 +41,7 @@ var _nib: TextureRect
 var _settings_host: Control
 var _settings_panel
 var _confirm_layer: Control
+var _art_preview: Control = null
 var _focus_id: StringName = &""
 var _option_ids: Array[StringName] = []
 var _built: bool = false
@@ -546,7 +547,13 @@ func _add_settings_screen() -> void:
 
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
-	bg.texture = _tex("res://assets/ui/biome_splash/bg_verdant.png")
+	## I11: campfire as title Settings backdrop when the preview flag is on.
+	var backdrop_path := "res://assets/ui/biome_splash/bg_verdant.png"
+	if ArtPreviewFlags.on("i11_pause_campfire"):
+		var camp := "res://assets/ui/mj_preview/pause/bg_pause_campfire.png"
+		if ResourceLoader.exists(camp):
+			backdrop_path = camp
+	bg.texture = _tex(backdrop_path)
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
@@ -823,6 +830,17 @@ func _on_tag_pressed(i: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or preview_mode:
 		return
+	## F12 opens the Art Preview room on this branch only (dev/editor builds).
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F12:
+		if _art_preview != null and is_instance_valid(_art_preview):
+			_close_art_preview()
+		elif ArtPreviewFlags.master_open():
+			_open_art_preview()
+		get_viewport().set_input_as_handled()
+		return
+	if _art_preview != null and is_instance_valid(_art_preview):
+		## Preview room owns Esc / arrows while open.
+		return
 	if _confirm_layer and _confirm_layer.visible and event.is_action_pressed("ui_cancel"):
 		close_start_over_confirm()
 		get_viewport().set_input_as_handled()
@@ -836,3 +854,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			close_settings()
 		get_viewport().set_input_as_handled()
+
+
+func _open_art_preview() -> void:
+	if _art_preview != null and is_instance_valid(_art_preview):
+		return
+	if _settings_host and _settings_host.visible:
+		close_settings()
+	var room_script = load("res://scripts/dev/art_preview_room.gd")
+	if room_script == null:
+		return
+	_art_preview = room_script.new()
+	_art_preview.closed.connect(_close_art_preview)
+	add_child(_art_preview)
+
+
+func _close_art_preview() -> void:
+	if _art_preview != null and is_instance_valid(_art_preview):
+		_art_preview.queue_free()
+	_art_preview = null

@@ -59,6 +59,7 @@ var _outline: ShaderMaterial
 var _crop: AtlasTexture
 var _opaque: Dictionary = {}
 var _fx: Control
+var _callout_plate: TextureRect = null
 var _body_center: Vector2 = Vector2.ZERO
 var _plinth_foot: Vector2 = Vector2.ZERO
 var _plinth_w: float = 0.0
@@ -67,6 +68,8 @@ var _shown_bob: int = -1
 var _placed_sig: String = ""
 var _decor_wait: float = 0.0
 var _decor_pending: bool = false
+
+const PREVIEW_CALLOUT := "res://assets/ui/mj_preview/boss/boss_callout_plate.png"
 
 
 func setup(p_art) -> void:
@@ -81,6 +84,18 @@ func setup(p_art) -> void:
 	z_index = 15
 	top_level = true
 	visible = false
+	## I03: CalloutPlate first so it draws behind _sprite and Fx. Size follows combat_stage.
+	_callout_plate = TextureRect.new()
+	_callout_plate.name = "CalloutPlate"
+	_callout_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_callout_plate.texture_filter = TEXTURE_FILTER_NEAREST
+	_callout_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_callout_plate.stretch_mode = TextureRect.STRETCH_SCALE
+	_callout_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_callout_plate.visible = false
+	if ResourceLoader.exists(PREVIEW_CALLOUT):
+		_callout_plate.texture = load(PREVIEW_CALLOUT) as Texture2D
+	add_child(_callout_plate)
 	_outline = ShaderMaterial.new()
 	_outline.shader = OUTLINE_SHADER
 	_sprite = TextureRect.new()
@@ -133,8 +148,15 @@ func show_monster(id: String, p_tier: int = 1) -> void:
 	modulate = Color.WHITE
 	visible = true
 	pivot_offset = size * 0.5
+	_sync_callout_plate()
 	_recompute_strip_fit()
 	_place_sprite()
+
+
+func _sync_callout_plate() -> void:
+	if _callout_plate == null:
+		return
+	_callout_plate.visible = ArtPreviewFlags.on("i03_boss_callout") and _tier >= 3
 
 
 func _recompute_strip_fit() -> void:
@@ -192,6 +214,8 @@ func hide_stage() -> void:
 	card_id = ""
 	if _sprite:
 		_sprite.texture = null
+	if _callout_plate:
+		_callout_plate.visible = false
 	_idle.clear()
 	_run.clear()
 	_watch_tex = null
