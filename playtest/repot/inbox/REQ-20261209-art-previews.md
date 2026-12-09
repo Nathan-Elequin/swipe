@@ -1,6 +1,6 @@
 ---
 id: REQ-20261209-art-previews
-status: open
+status: done
 priority: high
 branch: cursor/art-preview-wiring-9368
 base: art/previews-dec9
