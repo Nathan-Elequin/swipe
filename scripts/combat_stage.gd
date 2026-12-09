@@ -371,8 +371,7 @@ func play_defeat_fx() -> void:
 	if spr == null:
 		_vanish_then_finish()
 		return
-	spr.frame_changed.connect(_on_defeat_poof_frame_from.bind(spr))
-	spr.animation_finished.connect(_on_defeat_poof_finished, CONNECT_ONE_SHOT)
+	_connect_defeat_poof(spr)
 
 
 func wait_defeat_fx() -> void:
@@ -397,6 +396,25 @@ func _hide_then_finish() -> void:
 	hide_stage()
 	modulate.a = 1.0
 	_finish_defeat_fx()
+
+
+func _connect_defeat_poof(spr: AnimatedSprite2D) -> void:
+	_disconnect_defeat_poof(spr)
+	spr.frame_changed.connect(_on_defeat_poof_frame_from.bind(spr))
+	spr.animation_finished.connect(_on_defeat_poof_finished, CONNECT_ONE_SHOT)
+
+
+func _disconnect_defeat_poof(spr: AnimatedSprite2D) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	for c in spr.frame_changed.get_connections():
+		var cb: Callable = c.callable
+		if cb.get_object() == self:
+			spr.frame_changed.disconnect(cb)
+	for c in spr.animation_finished.get_connections():
+		var cb: Callable = c.callable
+		if cb.get_object() == self:
+			spr.animation_finished.disconnect(cb)
 
 
 func _on_defeat_poof_frame_from(spr: AnimatedSprite2D) -> void:

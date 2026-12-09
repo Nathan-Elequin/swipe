@@ -140,6 +140,7 @@ static func _release(spr: AnimatedSprite2D) -> void:
 		spr.stop()
 	spr.visible = false
 	spr.sprite_frames = null
+	_strip_borrower_signals(spr)
 	var parent := spr.get_parent()
 	if parent != null:
 		parent.remove_child(spr)
@@ -151,6 +152,20 @@ static func _release(spr: AnimatedSprite2D) -> void:
 	if _pool.has(spr):
 		return
 	_pool.append(spr)
+
+
+## Drop caller hooks (defeat poof, sledgehammer impact) so a recycled sprite
+## does not error with "already connected" on the next play.
+static func _strip_borrower_signals(spr: AnimatedSprite2D) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	for c in spr.frame_changed.get_connections():
+		spr.frame_changed.disconnect(c.callable)
+	for c in spr.animation_finished.get_connections():
+		var cb: Callable = c.callable
+		# Keep the recycle lambda from _alloc_fresh; drop Node callables.
+		if cb.get_object() is Node:
+			spr.animation_finished.disconnect(cb)
 
 
 static func _scrub_pool() -> void:

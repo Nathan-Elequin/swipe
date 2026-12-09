@@ -18,6 +18,10 @@ static func bound_tween(host: Node, tw: Tween, max_frames: int = 600) -> void:
 	tw.finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
 	var guard := 0
 	while is_instance_valid(tw) and tw.is_valid() and tw.is_running() and not bool(done["v"]):
+		# Host can be queue_freed while we wait (Undo, slay, scene swap).
+		# Calling get_tree() on a freed Node pauses the debugger.
+		if not is_instance_valid(host):
+			break
 		var tree := host.get_tree()
 		if tree == null:
 			break
