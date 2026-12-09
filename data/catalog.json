@@ -2238,26 +2238,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "(1), (2), (3), or (4) Atk. Changes on Item use",
+			"ability": "(1), (2), (3), (4) or (5) Atk. Changes on Item use",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "atk",
-			"count": 2.0,
-			"defined": "Click during a fight. Deal Attack equal to the dungeon cycle number (1, then 2, then 3, then 4, then 1). Every item use this dungeon advances that number, including this click. The cycle carries across fights and resets on the next dungeon. Two Beads share one number. Used up. Counts as an item use. Goblin cannot take Attack damage.",
+			"count": 2,
+			"defined": "Click during a fight. Deal Attack equal to the dungeon cycle number (1, then 2, then 3, then 4, then 5, then 1). Every item use this dungeon advances that number, including this click. The cycle carries across fights and resets on the next dungeon. Two Beads share one number. Used up. Counts as an item use. Goblin cannot take Attack damage.",
 			"exceptions": "Cube feed is not an item use, so the cycle does not advance. Anvil takes 1 from this Attack.",
-			"explainer": "(1) then (2) then (3) then (4)",
+			"explainer": "(1) then (2) then (3) then (4) then (5)",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Deal Attack equal to the dungeon cycle number (1, then 2, then 3, then 4, then 1). Every item use this dungeon advances that number, including this click. The cycle carries across fights and resets on the next dungeon. Two Beads share one number. Used up. Counts as an item use. Goblin cannot take Attack damage.",
+			"flow": "Click during a fight. Deal Attack equal to the dungeon cycle number (1, then 2, then 3, then 4, then 5, then 1). Every item use this dungeon advances that number, including this click. The cycle carries across fights and resets on the next dungeon. Two Beads share one number. Used up. Counts as an item use. Goblin cannot take Attack damage.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "counting_beads",
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"ability",
 				"explainer",
@@ -2278,7 +2278,7 @@
 				"reminder",
 				"log_hint"
 			],
-			"log_hint": "Pick 1, 2, 3, or 4 Attack",
+			"log_hint": "Pick 1, 2, 3, 4, or 5 Attack",
 			"mode_pool": "all",
 			"name": "Counting Beads",
 			"notes": "Cube feed is not an item use, so the cycle does not advance. Anvil takes 1 from this Attack.",
@@ -2286,14 +2286,14 @@
 				"kind": "atk_empty"
 			},
 			"poc": false,
-			"pool": 3.0,
-			"priority": 2.0,
+			"pool": 3,
+			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1.0,
+			"tier": 1,
 			"type": "I"
 		},
 		{
@@ -3659,7 +3659,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Petrified items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
 			"exceptions": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
 			"explainer": "(BLK 3 if no playable Block Items)  (Attack 3 if no playable Attack Items)",
@@ -3672,7 +3672,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "chakram",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3703,14 +3703,14 @@
 				"kind": "chakram"
 			},
 			"poc": false,
-			"pool": 3.0,
-			"priority": 2.0,
+			"pool": 3,
+			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2.0,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -4119,7 +4119,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Click during a fight on the enemy you are facing, like The Boot. Grey unless incoming damage after Block is 0, the same total the Safe button uses.",
 			"exceptions": "Pool 4, tier 2, Cheese. Crystal magic focus orb. Grey unless Safe. Marble number is their Attack, copied once. All tokens leave the hand when the dungeon ends.",
 			"explainer": "If Safe, Defeat them. Gain a Marble of their Attack.",
@@ -4132,7 +4132,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "orb",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4161,14 +4161,14 @@
 				"kind": "orb"
 			},
 			"poc": false,
-			"pool": 3.0,
-			"priority": 2.0,
+			"pool": 3,
+			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2.0,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -4292,22 +4292,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "Fill your hand with 3-Poison Flasks. Gain 1 Poison for each Flask you gain",
+			"ability": "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Click during a fight. Venom Veins is used up and leaves. Empty seats on the 10-seat tray become Poison Flasks already set to 3. Other cards stay. Gain 1 Poison on yourself for each flask that appears. It pays when the wheel lands: enemy Poison first, then yours, before on-Spin effects. HP loss does not trigger this.",
-			"exceptions": "2026-11-18: click, fill empty 10-tray seats with Mark-3 flasks, discard (not Keep). Poison equals flasks gained.",
-			"explainer": "Gain [X] Poison Flasks and [X] Poison",
+			"defined": "Click during a fight. Used up and leaves. Gain Poison on yourself equal to your current HP. Then gain 2 Poison Flasks whose Mark equals your Poison after that gain (Poison you already had counts). Always 2 flasks, even if the tray is full. Flasks Mark a Neighbor. Poison pays when the wheel lands: enemy first, then yours.",
+			"exceptions": "2026-12-09 rework: HP then two flasks of current Poison. Overflow allowed.",
+			"explainer": "Poison = your HP, then 2 Flasks of your Poison",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Click during a fight. Venom Veins is used up and leaves. Empty seats on the 10-seat tray become Poison Flasks already set to 3. Other cards stay. Gain 1 Poison on yourself for each flask that appears. It pays when the wheel lands: enemy Poison first, then yours, before on-Spin effects. HP loss does not trigger this.",
+			"flow": "Click during a fight. Used up and leaves. Gain Poison on yourself equal to your current HP. Then gain 2 Poison Flasks whose Mark equals your Poison after that gain (Poison you already had counts). Always 2 flasks, even if the tray is full. Flasks Mark a Neighbor. Poison pays when the wheel lands: enemy first, then yours.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
@@ -4333,14 +4333,13 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Fill empty seats with 3-Poison Flasks; 1 Poison each; discard",
+			"log_hint": "Poison = HP, then 2 Flasks of your Poison; discard",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-11-18: click, fill empty 10-tray seats with Mark-3 flasks, discard (not Keep). Poison equals flasks gained.",
+			"notes": "2026-12-09: HP Poison, then two flasks of that total (old Poison counts). Always 2 flasks.",
 			"ops": {
 				"kind": "venom_veins"
 			},
-			"pending_fields": {},
 			"poc": false,
 			"pool": 4,
 			"priority": 3,
@@ -4359,7 +4358,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
-			"count": 1,
+			"count": 1.0,
 			"defined": "Click during a fight. Choose a Neighbor. They gain 4 Poison (amounts add; same Spin-pay rules as Poison Flask). Replace their ability with Lifelink — exact Wraith: when they are Defeated, set your HP to their HP just before Defeat (cap 6; Quiet Bell turns Lifelink off). Used up. Louder apply burst on the chosen seat.",
 			"exceptions": "Scale-four 2026-11-05 Pixel art. Balance Nov8 Slice M: Neighbor choose (not random); Ability starts Mark a Neighbor with 4 Poison and…; Lifelink = Wraith text + cap/Quiet Bell; louder apply anim. Reminder/subtooltip points at Wraith.",
 			"explainer": "Neighbor: 4 Poison + Lifelink",
@@ -4403,14 +4402,14 @@
 			},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 4,
-			"priority": 3,
+			"pool": 4.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "Lifelink: When I am Defeated, set your HP to my most recent HP.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
+			"tier": 2.0,
 			"type": "I"
 		},
 		{
@@ -6945,14 +6944,14 @@
 		{
 			"ability": "When I lose HP, I die. When I am Defeated. My Neighbors gain HP equal to my remaining HP.",
 			"atk": {
-				"base": 0.0
+				"base": 0
 			},
-			"atk_base": 0.0,
+			"atk_base": 0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Noble Death",
 			"card_color": "",
-			"count": 1.0,
+			"count": 1,
 			"defined": "SP-24 (2026-11-04). 6 HP / 0 Attack. I die on any HP loss (including poison ticks) or when I would be Defeated. Attacking does not kill me. On death: each living Neighbor gains HP equal to my remaining HP measured after the loss that killed me (Defeat with HP still up uses the HP I still have). Gain grows max HP like Vampire. Empty seats skipped. Quiet Bell turns this off.",
 			"exceptions": "SP-24. Bucket 6. Wick, Berserker, Victory Flask, Mimic count this Defeat. Mimic does not gift because I already Attacked.",
 			"explainer": "On HP loss or Defeat: I die. Neighbors gain my remaining HP",
@@ -6963,12 +6962,12 @@
 			},
 			"flow": "SP-24 (2026-11-04). 6 HP / 0 Attack. I die on any HP loss (including poison ticks) or when I would be Defeated. Attacking does not kill me. On death: each living Neighbor gains HP equal to my remaining HP measured after the loss that killed me (Defeat with HP still up uses the HP I still have). Gain grows max HP like Vampire. Empty seats skipped. Quiet Bell turns this off.",
 			"hp": {
-				"base": 6.0
+				"base": 6
 			},
-			"hp_base": 6.0,
+			"hp_base": 6,
 			"hp_formula": "",
 			"id": "martyr",
-			"locked_at": "2026-11-04",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6994,16 +6993,15 @@
 			"name": "Martyr",
 			"notes": "SP-24. Bucket 6. Wick, Berserker, Victory Flask, Mimic count this Defeat. Mimic does not gift because I already Attacked.",
 			"ops": {},
-			"pending_fields": {},
 			"poc": false,
-			"pool": 4.0,
-			"priority": 3.0,
+			"pool": 4,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "On HP loss or Defeat: I die. Neighbors gain my remaining HP.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1.0,
+			"tier": 1,
 			"type": "M"
 		},
 		{
@@ -8854,14 +8852,14 @@
 		{
 			"ability": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
 			"atk": {
-				"base": 5
+				"base": 5.0
 			},
-			"atk_base": 5,
+			"atk_base": 5.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Crabwalk",
 			"card_color": "",
-			"count": 1,
+			"count": 1.0,
 			"defined": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
 			"exceptions": "Monster4 2026-11-06 Pixel art (still B + facing A 64×64 + idle). Combat live 2026-11-06 — Move −2 HP/step after resolve; Spin → +1 adventure Move charge.",
 			"explainer": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
@@ -8872,9 +8870,9 @@
 			},
 			"flow": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
 			"hp": {
-				"base": 10
+				"base": 10.0
 			},
-			"hp_base": 10,
+			"hp_base": 10.0,
 			"hp_formula": "",
 			"id": "quicksand_crab",
 			"locked_at": "2026-12-09",
@@ -8906,14 +8904,14 @@
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 2,
-			"priority": 3,
+			"pool": 2.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
+			"tier": 2.0,
 			"type": "M"
 		},
 		{

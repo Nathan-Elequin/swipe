@@ -87,6 +87,7 @@ var _echo_mark: TextureRect
 var _stone: ColorRect
 var _playable: bool = false
 var _guarding: bool = false
+var _condition_unplayable: bool = false
 var _hatch: Control
 var _lock_shade: Control
 var _chrome: Control
@@ -468,6 +469,7 @@ func _sync_hatch() -> void:
 	var unplayable_hatch: bool = (not _showcase) and (
 		spent
 		or (_petrified and not _petrify_dummy)
+		or _condition_unplayable
 	)
 	var on: bool = egg or unplayable_hatch
 	if not on:
@@ -2108,6 +2110,11 @@ func set_playable(on: bool) -> void:
 	_apply_style(_hot)
 	_tween_sink(false)
 	_tick_shimmer()
+
+
+func set_condition_unplayable(on: bool) -> void:
+	_condition_unplayable = on and not _showcase
+	_sync_hatch()
 
 
 func set_cancel_pick(on: bool) -> void:

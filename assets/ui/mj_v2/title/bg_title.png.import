@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/bg_title.png-082163af5c6914aaa72628f5a85feabe.ctex"
+uid="uid://nyga3y5flvex"
+path="res://.godot/imported/bg_title.png-eb14eb4c39ba6a28eb3de9b8c0a60ec1.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/mj_v2/title/bg_title.png"
-dest_files=["res://.godot/imported/bg_title.png-082163af5c6914aaa72628f5a85feabe.ctex"]
+dest_files=["res://.godot/imported/bg_title.png-eb14eb4c39ba6a28eb3de9b8c0a60ec1.ctex"]
 
 [params]
 

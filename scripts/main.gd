@@ -77,6 +77,7 @@ const HAND_MAX := 50
 const CHALLENGE_SEATS := 6
 const CHALLENGE_DECK_N := 6
 const CHALLENGE_HAND := 10
+const BEADS_CYCLE := 5
 const DEV_ITEM_MAX := CHALLENGE_HAND
 const ADVENTURE_MOVES := 3
 const MARBLE_FILL := 10
@@ -8045,6 +8046,9 @@ func _item_look(it: Dictionary) -> Dictionary:
 		var halves: Dictionary = _chakram_halves(it)
 		if not bool(halves.get("blk", false)) and not bool(halves.get("atk", false)):
 			unplayable = true
+	if kind == "orb":
+		if phase == "fighting" and not bool(_item_view(it).get("can_use", false)):
+			unplayable = true
 	if kind == "sling":
 		if phase == "fighting" and _sling_convert_options(int(it.get("uid", -1))).is_empty():
 			unplayable = true
@@ -13152,7 +13156,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_atk_line = str(snap.get("last_atk_line", ""))
 	pending_mark = _undo_dup(snap.get("pending_mark", {}))
 	pending_chaos = _undo_dup(snap.get("pending_chaos", {}))
-	beads_step = int(snap.get("beads_step", 1))
+	beads_step = clampi(int(snap.get("beads_step", 1)), 1, BEADS_CYCLE)
 	_reroll_skip = int(snap.get("reroll_skip", -1))
 	rng.state = snap.get("rng_state", rng.state)
 	_watch_thorns_seat = int(snap.get("watch_thorns_seat", -1))
@@ -14752,31 +14756,24 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 	call_deferred("_refresh")
 
 
-func _venom_veins_empty_seats(it: Dictionary) -> int:
-	## Empty seats on the 10-card tray after this card leaves. Overflow does not count as empty.
-	var uid: int = int(it.get("uid", 0))
-	var others: int = 0
-	for card in hotbar:
-		if typeof(card) != TYPE_DICTIONARY:
-			continue
-		if int(card.get("uid", 0)) == uid:
-			continue
-		others += 1
-	return maxi(0, CHALLENGE_HAND - others)
+func _venom_veins_flask_n() -> int:
+	## Preview: flasks copy Poison after the HP gain that this click will do.
+	return maxi(0, player_poison) + maxi(0, hp)
 
 
 func _apply_venom_veins(it: Dictionary) -> void:
-	## Click: fill empty 10-tray seats with Mark-3 Poison Flasks, 1 Poison per flask, then discard.
+	## Click: Poison += HP, then two Neighbor flasks marked with that new Poison total.
 	_log("on_item_use", str(it.get("name", "Venom Veins")))
 	it["keep_after"] = false
-	var n: int = _venom_veins_empty_seats(it)
+	var from_hp: int = maxi(0, hp)
+	if from_hp > 0:
+		_gain_player_poison(from_hp)
+	var dose: int = maxi(0, player_poison)
 	var gained: int = 0
-	for _i in range(n):
-		if _gain_marked_poison_flask(3, true):
+	for _i in range(2):
+		if _gain_marked_poison_flask(dose, true):
 			gained += 1
-	if gained > 0:
-		_gain_player_poison(gained)
-	_log("on_resolve", "Venom Veins → %d Mark-3 Flasks, Poison %d, discard" % [gained, gained])
+	_log("on_resolve", "Venom Veins → Poison +%d now %d, %d Mark-%d Flasks, discard" % [from_hp, dose, gained, dose])
 
 
 func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
@@ -21437,6 +21434,9 @@ func _napalm_set_monster(index: int) -> int:
 	_note_hydra_survive_loss(index, before, 1)
 	if wheel_view:
 		wheel_view.punch_hp(index)
+	## Napalm writes HP directly, so Martyr never sees `_chip_hp`. Queue Noble Death.
+	if str(m.get("card_id", "")) == "martyr" and before > 1:
+		_queue_martyr_after_item(index)
 	return before - 1
 
 
@@ -22617,7 +22617,7 @@ func _commit_after_item_use() -> void:
 		return
 	_after_item_use_armed = false
 	items_used_this_combat += 1
-	beads_step = (beads_step % 4) + 1
+	beads_step = (beads_step % BEADS_CYCLE) + 1
 	_log("var", "items this combat %s" % items_used_this_combat)
 	_flip_alt_sais()
 	_flip_shuriken_dirs()
@@ -26518,12 +26518,23 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", n)]]
 		"love_potion":
 			return [[_fg("skull"), _fg("heart")]]
+		"chakram":
+			var ch: Dictionary = _chakram_halves(it)
+			var row: Array = []
+			if bool(ch.get("blk", false)):
+				row.append(_fg("shield", "3"))
+			if bool(ch.get("atk", false)):
+				row.append(_fg("impact", str(_atk_with_head(3))))
+			if row.is_empty():
+				return [[_fg("text", "—")]]
+			return [row]
 		"kiss_of_death":
 			## Same 4-on-flask glyph as Poison Flask, plus Lifelink heart.
 			return [[_fg("icon", "4", "", "", "", "flask"), _fg("heart")]]
 		"venom_veins":
-			## Poison equal to empty seats, then the flasks that fill them. Used up.
-			return [[_fg("drop", n), _fg("icon", "", "", "", "", "flask")]]
+			var flask_n: String = str(_venom_veins_flask_n()) if phase == "fighting" else n
+			var hp_s: String = str(maxi(0, hp)) if phase == "fighting" else n
+			return [[_fg("drop", hp_s), _fg("icon", flask_n, "", "", "", "flask"), _fg("icon", flask_n, "", "", "", "flask")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("text", "Across")]]
 		"spinning_top":
@@ -27066,7 +27077,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = false
 		"venom_veins":
 			out["kind"] = "POISON"
-			out["n"] = _venom_veins_empty_seats(it)
+			out["n"] = _venom_veins_flask_n() if fighting else 0
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting and not bool(it.get("spent", false))
@@ -28561,6 +28572,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
+			elif fighting and not bool(view.get("can_use", false)):
+				out["value"] = _value_bb("Unplayable", "", "#A8A29A")
 		"tesla_coil":
 			out["value"] = _value_bb("Defeat", "Across", var_c)
 			out["body"] = str(it.get("ability", "Defeat the monster Across from you if you are fully Blocking them."))
@@ -28887,8 +28900,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
 		"venom_veins":
-			out["value"] = _value_bb("Poison", str(live), gold)
-			out["body"] = str(it.get("ability", "Fill your hand with 3-Poison Flasks. Gain 1 Poison for each Flask you gain"))
+			var flask_live: int = _venom_veins_flask_n() if fighting else live
+			out["value"] = "%s    %s" % [_value_bb("Poison", str(maxi(0, hp) if fighting else live), gold), _value_bb("Flasks", "2×%s" % flask_live, gold)]
+			out["body"] = str(it.get("ability", "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison."))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 		_:
@@ -32516,6 +32530,13 @@ func _sync_hotbar() -> void:
 			card.set_decay_link(decay_on and not decay_solo_n, _decay_chain_side_for(it))
 		# Priority: Petrify/Unplayable > WARN > CHOICE > READY (petrify handled in stone look).
 		var stoned_n: bool = _item_stoned(it)
+		if card.has_method("set_condition_unplayable"):
+			card.set_condition_unplayable(
+				in_fight
+				and not spent_n
+				and not stoned_n
+				and bool(_item_look(it).get("unplayable", false))
+			)
 		var mode_starter: bool = _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0
 		if card.has_method("set_aura_role"):
 			var role := ""

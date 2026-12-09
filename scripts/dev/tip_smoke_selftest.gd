@@ -223,15 +223,16 @@ func _init() -> void:
 		"venom_click_poison_and_flask",
 		_source_func_calls("res://scripts/main.gd", "_apply_venom_veins", "_gain_player_poison")
 		and _source_func_calls("res://scripts/main.gd", "_apply_venom_veins", "_gain_marked_poison_flask")
-		and _source_func_calls("res://scripts/main.gd", "_apply_venom_veins", "_venom_veins_empty_seats")
+		and _source_has_func("res://scripts/main.gd", "_venom_veins_flask_n")
+		and not _source_contains("res://scripts/main.gd", "_venom_veins_empty_seats")
 		and not _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
-		and _source_contains("res://scripts/main.gd", "Venom Veins → %d Mark-3 Flasks, Poison %d, discard")
+		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d now %d, %d Mark-%d Flasks, discard")
 	) or failed
 	failed = _check(
 		failed,
-		"venom_shift_fills_x",
-		_source_contains("res://scripts/main.gd", 'ex.replace("[X]", str(live))')
-		and _catalog_item_explainer_contains("venom_veins", "[X]")
+		"venom_shift_two_flasks",
+		_source_contains("res://scripts/main.gd", '_venom_veins_flask_n')
+		and _catalog_item_explainer_contains("venom_veins", "2 Flasks")
 	) or failed
 	failed = _check(
 		failed,

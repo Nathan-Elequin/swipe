@@ -322,7 +322,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-09",
 			"name": "Chakram"
 		},
 		"item:counting_beads": {
@@ -346,7 +346,7 @@
 				"reminder",
 				"log_hint"
 			],
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-09",
 			"name": "Counting Beads"
 		},
 		"item:crossbow": {
@@ -1115,7 +1115,7 @@
 				"hp_formula",
 				"card_color"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-09",
 			"name": "Orb"
 		},
 		"item:pacemaker": {
@@ -2673,7 +2673,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-11-04",
+			"locked_at": "2026-12-09",
 			"name": "Martyr"
 		},
 		"monster:merchant": {
