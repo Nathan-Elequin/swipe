@@ -4,7 +4,7 @@ status: open
 priority: high
 branch: cursor/art-preview-wiring-9368
 base: art/previews-dec9
-tip_sha: pending
+tip_sha: ca01ae8c
 created: 2026-12-09T17:30:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
