@@ -24,6 +24,7 @@ const WAX_SEAL_BROKEN := "res://assets/dungeon/home/overlays/wax_seal_broken.png
 var _root: Control
 var _black: ColorRect
 var _spot: ColorRect
+var _death_plate: TextureRect = null
 var _shadow: ColorRect
 var _sprout: TextureRect
 var _quote_box: Control
@@ -48,6 +49,8 @@ var _quote_y: float = 0.0
 var _endless: bool = false
 var _endless_n: int = 1
 var _depth: Label
+
+const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
 
 
 func _ready() -> void:
@@ -77,6 +80,11 @@ func dismiss() -> void:
 	_endless = false
 	visible = false
 	_wheel = null
+	if _death_plate != null:
+		_death_plate.modulate.a = 0.0
+		_death_plate.visible = false
+	if _spot != null:
+		_spot.modulate.a = 0.0
 	if _sprout:
 		_sprout.texture = null
 	if _quote_box:
@@ -106,6 +114,10 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	visible = true
 	_black.modulate.a = 1.0
 	_spot.modulate.a = 1.0
+	if _death_plate != null:
+		_death_plate.visible = true
+		_death_plate.modulate.a = 1.0
+		_spot.visible = false
 	_quote_box.modulate.a = 1.0
 	_reset_seal(true)
 	_btn_row.visible = true
@@ -138,6 +150,10 @@ func play_sequence(wheel: Node, art) -> void:
 	visible = true
 	_black.modulate.a = 1.0
 	_spot.modulate.a = 0.0
+	if _death_plate != null:
+		_death_plate.visible = true
+		_death_plate.modulate.a = 0.0
+		_spot.visible = false
 	_apply_endless_chrome()
 	if _endless:
 		_punch_endless_depth()
@@ -149,11 +165,14 @@ func play_sequence(wheel: Node, art) -> void:
 	_btn_quick.disabled = true
 	_input_lock.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sync_sprout_frame()
-	# Soft cone drops onto Sprout (~0.3s).
+	# Soft cone / painted plate drops onto Sprout (~0.3s). Timing unchanged.
 	var spot_tw := create_tween()
 	spot_tw.set_trans(Tween.TRANS_SINE)
 	spot_tw.set_ease(Tween.EASE_OUT)
-	spot_tw.tween_property(_spot, "modulate:a", 1.0, SPOT_DROP_S)
+	if _death_plate != null:
+		spot_tw.tween_property(_death_plate, "modulate:a", 1.0, SPOT_DROP_S)
+	else:
+		spot_tw.tween_property(_spot, "modulate:a", 1.0, SPOT_DROP_S)
 	# Wait for the existing hub death anim to finish (music already started by caller).
 	if _wheel != null and _wheel.has_method("wait_hero_done"):
 		await _wheel.wait_hero_done()
@@ -236,6 +255,21 @@ func _build() -> void:
 	mat.set_shader_parameter("soft", 0.14)
 	_spot.material = mat
 	_root.add_child(_spot)
+
+	## Painted death plate above Blackout+Spotlight, below Sprout. Hides procedural cone.
+	if ResourceLoader.exists(DEATH_PLATE):
+		_death_plate = TextureRect.new()
+		_death_plate.name = "DeathPlate"
+		_death_plate.texture = load(DEATH_PLATE) as Texture2D
+		_death_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_death_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_death_plate.stretch_mode = TextureRect.STRETCH_SCALE
+		_death_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_death_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_death_plate.modulate.a = 0.0
+		_death_plate.visible = false
+		_root.add_child(_death_plate)
+		_spot.visible = false
 
 	_shadow = ColorRect.new()
 	_shadow.name = "SproutShadow"
