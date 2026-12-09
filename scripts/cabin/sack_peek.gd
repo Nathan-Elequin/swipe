@@ -28,15 +28,42 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 	visible = false
 	z_as_relative = false
 	z_index = 90
+	## Opaque fill so cabin chrome (trophy board, etc.) cannot leak at the edges.
+	var fill := ColorRect.new()
+	fill.name = "SackOpaqueFill"
+	fill.color = Color("100e0c")
+	fill.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.z_index = int(KIT.layout_el(_lay, "Scrim").get("z", 50)) - 2
+	add_child(fill)
 	var scrim_el: Dictionary = KIT.layout_el(_lay, "Scrim")
-	var scrim: ColorRect = KIT.scrim(float(scrim_el.get("alpha", 0.75)), int(scrim_el.get("z", 50)))
+	var scrim: ColorRect = KIT.scrim(1.0, int(scrim_el.get("z", 50)))
 	scrim.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			close()
 	)
 	add_child(scrim)
+	## Sack interior backdrop (1440×840), centered, behind cream panels/labels.
+	var sack_bg_path := "res://assets/ui/mj_preview/sack/bg_sack_interior.png"
+	if ResourceLoader.exists(sack_bg_path):
+		var sack_bg := TextureRect.new()
+		sack_bg.name = "SackInteriorBg"
+		sack_bg.texture = load(sack_bg_path) as Texture2D
+		sack_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sack_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sack_bg.stretch_mode = TextureRect.STRETCH_KEEP
+		sack_bg.position = Vector2(120, 100)
+		sack_bg.size = Vector2(1440, 840)
+		sack_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sack_bg.z_index = int(scrim_el.get("z", 50)) + 1
+		add_child(sack_bg)
 	var panel_el: Dictionary = KIT.layout_el(_lay, "SackPanel")
 	var panel: NinePatchRect = KIT.ui_nine("panel/parchment_panel_9.png", 24, 24, 24, 24)
+	## Painted parchment 9-slice (96×96, margins 24). Cream labels stay readable on top.
+	var preview_panel := "res://assets/ui/mj_preview/panel/panel_9slice.png"
+	if ResourceLoader.exists(preview_panel):
+		panel.texture = load(preview_panel) as Texture2D
+	panel.name = "SackPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	KIT.apply_rect(panel, KIT.rect_px(panel_el.get("rect", [440, 136, 800, 768])), int(panel_el.get("z", 55)))
 	add_child(panel)

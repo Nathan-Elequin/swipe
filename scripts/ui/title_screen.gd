@@ -546,7 +546,12 @@ func _add_settings_screen() -> void:
 
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
-	bg.texture = _tex("res://assets/ui/biome_splash/bg_verdant.png")
+	## Campfire replaces the Verdant splash as the title Settings backdrop.
+	var backdrop_path := "res://assets/ui/biome_splash/bg_verdant.png"
+	var camp := "res://assets/ui/mj_preview/pause/bg_pause_campfire.png"
+	if ResourceLoader.exists(camp):
+		backdrop_path = camp
+	bg.texture = _tex(backdrop_path)
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_SCALE

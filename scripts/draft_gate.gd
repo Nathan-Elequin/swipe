@@ -30,6 +30,8 @@ var _stage: Control
 var _cue
 var _tier_sub: Label
 var _relic_host: CenterContainer
+var _rarity_burst: TextureRect = null
+var _burst_tw: Tween = null
 var _item_tag: Label
 var _door_title
 var _owner_tag: Label
@@ -47,6 +49,10 @@ var _pip_dots: Array = []
 var _shimmer_mat: ShaderMaterial
 var _shimmer_clock: float = 0.0
 const GATE_W := 400.0
+const BURST_COPPER := "res://assets/ui/mj_preview/rarity/burst_copper.png"
+const BURST_SILVER := "res://assets/ui/mj_preview/rarity/burst_silver.png"
+const BURST_GOLD := "res://assets/ui/mj_preview/rarity/burst_gold.png"
+const BURST_SIZE := Vector2(256, 256)
 
 
 func setup(p_art, p_sfx = null) -> void:
@@ -115,6 +121,18 @@ func setup(p_art, p_sfx = null) -> void:
 	_stage.clip_contents = false
 	_stage.mouse_filter = Control.MOUSE_FILTER_STOP
 	col.add_child(_stage)
+	## Soft rarity glow behind the item card. Visual only — no hit-area change.
+	_rarity_burst = TextureRect.new()
+	_rarity_burst.name = "RarityBurst"
+	_rarity_burst.texture_filter = TEXTURE_FILTER_NEAREST
+	_rarity_burst.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rarity_burst.stretch_mode = TextureRect.STRETCH_SCALE
+	_rarity_burst.custom_minimum_size = BURST_SIZE
+	_rarity_burst.size = BURST_SIZE
+	_rarity_burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rarity_burst.visible = false
+	_rarity_burst.modulate.a = 0.9
+	_stage.add_child(_rarity_burst)
 	_relic_host = CenterContainer.new()
 	_relic_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_relic_host.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -326,6 +344,7 @@ func present_mystery(_item: Dictionary, tier: int, _item_tex: Texture2D, passes_
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(_panel, "scale", Vector2.ONE, 0.28)
 	tw.parallel().tween_property(_panel, "modulate:a", 1.0, 0.16)
+	_show_rarity_burst(_item)
 	_sync_actor()
 
 
@@ -369,6 +388,7 @@ func set_passes(n: int) -> void:
 func reveal(monster: Dictionary, _value_bb: String = "", _speech: String = "", _reminder: String = "") -> void:
 	card_id = str(monster.get("card_id", ""))
 	_mystery = false
+	_hide_rarity_burst()
 	if _stamp:
 		_stamp.loom = false
 		_stamp.visible = false
@@ -420,6 +440,7 @@ func hide_gate() -> void:
 	_doors = 0.58
 	_idle.clear()
 	_run.clear()
+	_hide_rarity_burst()
 	_btns.visible = true
 	_pips.visible = true
 	if _hint:
@@ -546,6 +567,64 @@ func play_pass() -> void:
 	lock_dock = false
 
 
+func _burst_path_for_item(item: Dictionary) -> String:
+	## Common→copper, Uncommon→silver, Rare→gold. Prefer rarity string; fall back to pack_tier/tier.
+	var rar: String = str(item.get("rarity", "")).strip_edges().to_lower()
+	if rar == "rare":
+		return BURST_GOLD
+	if rar == "uncommon":
+		return BURST_SILVER
+	if rar == "common" or rar == "starter":
+		return BURST_COPPER
+	var t: int = int(item.get("pack_tier", item.get("tier", 1)))
+	if t >= 3:
+		return BURST_GOLD
+	if t == 2:
+		return BURST_SILVER
+	return BURST_COPPER
+
+
+func _layout_rarity_burst() -> void:
+	if _rarity_burst == null or _stage == null or not _rarity_burst.visible:
+		return
+	var sz: Vector2 = _stage.size
+	if sz.x < 8.0 or sz.y < 8.0:
+		sz = _stage.custom_minimum_size
+	_rarity_burst.size = BURST_SIZE
+	_rarity_burst.position = Vector2((sz.x - BURST_SIZE.x) * 0.5, (sz.y - BURST_SIZE.y) * 0.5)
+
+
+func _show_rarity_burst(item: Dictionary) -> void:
+	if _rarity_burst == null:
+		return
+	if item.is_empty():
+		_hide_rarity_burst()
+		return
+	var path: String = _burst_path_for_item(item)
+	if not ResourceLoader.exists(path):
+		_hide_rarity_burst()
+		return
+	_rarity_burst.texture = load(path) as Texture2D
+	_rarity_burst.visible = true
+	_rarity_burst.modulate.a = 0.88
+	_layout_rarity_burst()
+	if _burst_tw != null and is_instance_valid(_burst_tw):
+		_burst_tw.kill()
+	_burst_tw = create_tween()
+	_burst_tw.set_loops()
+	_burst_tw.tween_property(_rarity_burst, "modulate:a", 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_burst_tw.tween_property(_rarity_burst, "modulate:a", 0.78, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _hide_rarity_burst() -> void:
+	if _burst_tw != null and is_instance_valid(_burst_tw):
+		_burst_tw.kill()
+	_burst_tw = null
+	if _rarity_burst != null:
+		_rarity_burst.visible = false
+		_rarity_burst.modulate.a = 0.0
+
+
 func _sync_actor() -> void:
 	if _actor == null:
 		return
@@ -577,6 +656,7 @@ func _process(delta: float) -> void:
 		var speed: float = 2.0 + float(pack_tier) * 0.9
 		var pulse: float = 0.78 + 0.22 * absf(sin(_bob * speed))
 		_guard.modulate = Color(1.0, pulse, pulse * (0.55 if pack_tier >= 3 else 0.92), 1.0)
+	_layout_rarity_burst()
 	_sync_actor()
 	if _glow != null:
 		_glow.metal = _metal(pack_tier)

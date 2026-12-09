@@ -456,5 +456,15 @@ else
   exit 1
 fi
 
+# Kept Dec 9 art previews: plates hide with overlays; wheel rect unchanged.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/kept_previews_selftest.gd
+KEPT_PREVIEWS=$?
+set -e
+if [[ "$KEPT_PREVIEWS" -ne 0 ]]; then
+  echo "KEPT_PREVIEWS_SMOKE failed (exit $KEPT_PREVIEWS)" >&2
+  exit "$KEPT_PREVIEWS"
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
