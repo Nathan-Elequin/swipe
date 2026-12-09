@@ -26465,7 +26465,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"love_potion":
 			return [[_fg("skull"), _fg("heart")]]
 		"kiss_of_death":
-			return [[_fg("drop", "4"), _fg("heart")]]
+			return [[_fg("drop", "4"), _fg("icon", "", "", "", "", "flask"), _fg("heart")]]
 		"venom_veins":
 			## Poison equal to empty seats, then the flasks that fill them. Used up.
 			return [[_fg("drop", n), _fg("icon", "", "", "", "", "flask")]]
@@ -32543,7 +32543,6 @@ func _apply_collection_item_badge(card: Control, it: Dictionary, _as_offer: bool
 
 
 func _dim_hot_empty_slots() -> void:
-	var dim_empties: bool = _selector_is_active() or _merchant_upgrade_open()
 	if hotbar_box == null:
 		return
 	for slot in hotbar_box.get_children():
@@ -32552,9 +32551,9 @@ func _dim_hot_empty_slots() -> void:
 		if slot.has_method("set_live"):
 			continue
 		if slot.has_method("set_selector_dim"):
-			slot.set_selector_dim(dim_empties)
+			slot.set_selector_dim(false)
 		else:
-			slot.modulate = Color(0.38, 0.36, 0.34, 1.0) if dim_empties else Color.WHITE
+			slot.modulate = Color.WHITE
 
 
 func _make_hot_empty() -> Control:

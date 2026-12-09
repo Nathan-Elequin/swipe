@@ -463,10 +463,11 @@ func _overlay_host() -> Control:
 func _sync_hatch() -> void:
 	# Spider Egg keeps its soft hatch; Unplayable / Petrify use the shared 8px diagonal.
 	var egg: bool = card_id == "spider_egg"
-	var unplayable_hatch: bool = (not _showcase) and not _selector_dim and (
+	## Hatch is only for used-up and petrified seats. A card you can still
+	## inspect or click later stays full color — no idle grey wash.
+	var unplayable_hatch: bool = (not _showcase) and (
 		spent
 		or (_petrified and not _petrify_dummy)
-		or ((not _playable) and not _toss_pick and not _guarding and not _petrify_dummy)
 	)
 	var on: bool = egg or unplayable_hatch
 	if not on:
@@ -525,17 +526,11 @@ func _draw_card_hatch() -> void:
 
 
 func _sync_lock_shade() -> void:
-	# Hatch covers Unplayable + Petrify now; lock shade stays as a light wash for spent/grey only.
-	# Selector dim uses its own veil — do not stack the 12% unplayable wash.
-	if _selector_dim:
-		if _lock_shade != null:
-			_lock_shade.visible = false
-		_sync_hatch()
-		_sync_selector_veil()
-		return
+	# Hatch covers spent + Petrify. Lock shade is spent-only. Live seats stay bright
+	# even when they cannot fire this click (Boot, tokens, a pick that is not legal).
 	if _selector_veil != null:
 		_selector_veil.visible = false
-	var locked: bool = (not _showcase) and (spent or not _playable) and not _guarding and not (_petrified and not _petrify_dummy)
+	var locked: bool = (not _showcase) and spent and not _guarding and not (_petrified and not _petrify_dummy)
 	_sync_hatch()
 	if not locked:
 		if _lock_shade != null:
@@ -1302,9 +1297,7 @@ func set_live(number_text: String, _note: String = "", can_use: bool = true) -> 
 			_ghost.visible = false
 		if _or:
 			_or.visible = false
-	if _selector_dim:
-		modulate = Color(0.38, 0.36, 0.34, 1.0)
-	elif _glow or _aura or _log_focus or _danger:
+	if _glow or _aura or _log_focus or _danger:
 		pass
 	elif _petrified and not _petrify_dummy:
 		modulate = Color.WHITE
@@ -1986,7 +1979,7 @@ func set_aura_role(role: String) -> void:
 	set_process(_want_process())
 	if next == AURA_OFF and not _glow and not _playable and not _log_focus and not _danger and not _toss_pick:
 		_glow_t = 0.0
-		if not spent and not _petrified and not _selector_dim:
+		if not spent and not _petrified:
 			modulate = Color.WHITE
 	_apply_style(_hot)
 	queue_redraw()
@@ -2104,7 +2097,7 @@ func set_passive_icons(plus_tex: Texture2D, ban_tex: Texture2D, on: bool) -> voi
 func set_guarding(on: bool) -> void:
 	_guarding = on
 	_sync_lock_shade()
-	_tween_sink(not _playable and not spent and not _guarding and not _selector_dim)
+	_tween_sink(false)
 	_tick_shimmer()
 
 
@@ -2113,7 +2106,7 @@ func set_playable(on: bool) -> void:
 	set_process(true)
 	_sync_lock_shade()
 	_apply_style(_hot)
-	_tween_sink(not _playable and not spent and not _guarding and not _selector_dim)
+	_tween_sink(false)
 	_tick_shimmer()
 
 
@@ -2138,56 +2131,25 @@ func set_cancel_corner(on: bool) -> void:
 
 
 func set_selector_dim(on: bool) -> void:
+	## Flag still marks "this seat is not a legal pick" for cancel / pulse skips.
+	## Do not grey or vignette it — CHOICE aura on the legal seats is the tell.
 	_selector_dim = on
-	_sync_selector_veil()
-	if on:
-		modulate = Color(0.38, 0.36, 0.34, 1.0)
-	elif not spent and not _petrified:
+	if not spent and not _petrified:
 		modulate = Color.WHITE
 	_sync_hatch()
-	_tween_sink(not _playable and not spent and not _guarding and not _selector_dim)
+	_tween_sink(false)
 	_apply_style(_hot)
 	_sync_selector_veil()
 	queue_redraw()
 
 
 func _sync_selector_veil() -> void:
-	if not _selector_dim or _showcase:
-		if _selector_veil != null:
-			_selector_veil.visible = false
-		return
-	if _selector_veil == null:
-		_selector_veil = Control.new()
-		_selector_veil.name = "SelectorVeil"
-		_selector_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_selector_veil.z_index = 18
-		_selector_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_selector_veil.draw.connect(_draw_selector_veil)
-		_selector_veil.resized.connect(func() -> void:
-			if _selector_veil != null:
-				_selector_veil.queue_redraw()
-		)
-		_overlay_host().add_child(_selector_veil)
-	_selector_veil.visible = true
-	_selector_veil.queue_redraw()
+	if _selector_veil != null:
+		_selector_veil.visible = false
 
 
 func _draw_selector_veil() -> void:
-	if _selector_veil == null:
-		return
-	var w: float = _selector_veil.size.x
-	var h: float = _selector_veil.size.y
-	if w < 2.0 or h < 2.0:
-		return
-	## Dark wash + edge vignette so the legal cards are the only full-bright seats.
-	_selector_veil.draw_rect(Rect2(0, 0, w, h), Color(0.05, 0.04, 0.03, 0.58))
-	var inset := Rect2(6.0, 6.0, maxf(w - 12.0, 2.0), maxf(h - 12.0, 2.0))
-	_selector_veil.draw_rect(inset, Color(0.05, 0.04, 0.03, 0.12))
-	var band := 18.0
-	_selector_veil.draw_rect(Rect2(0, 0, w, band), Color(0.04, 0.03, 0.02, 0.22))
-	_selector_veil.draw_rect(Rect2(0, h - band, w, band), Color(0.04, 0.03, 0.02, 0.22))
-	_selector_veil.draw_rect(Rect2(0, 0, band, h), Color(0.04, 0.03, 0.02, 0.16))
-	_selector_veil.draw_rect(Rect2(w - band, 0, band, h), Color(0.04, 0.03, 0.02, 0.16))
+	pass
 
 
 ## Look H superseded in-chrome tags. Always clear; ignore `rows`.
@@ -2381,7 +2343,7 @@ func mark_became_legal(now: bool) -> bool:
 
 func play_update_pulse(tone: String, delay: float = 0.0) -> void:
 	## Shared hotbar reaction: tint, lift, settle. Toll is larger.
-	if _showcase or _shrouded or _waiting_entry or _selector_dim:
+	if _showcase or _shrouded or _waiting_entry:
 		return
 	if _pulse_tw != null and is_instance_valid(_pulse_tw):
 		_pulse_tw.kill()
@@ -2436,9 +2398,7 @@ func _end_update_pulse(old_pivot: Vector2) -> void:
 		return
 	pivot_offset = old_pivot
 	scale = Vector2.ONE
-	if _selector_dim:
-		modulate = Color(0.38, 0.36, 0.34, 1.0)
-	elif _petrified and not _petrify_dummy:
+	if _petrified and not _petrify_dummy:
 		modulate = Color.WHITE
 	elif spent:
 		modulate = Color(0.86, 0.84, 0.80, 1.0)
@@ -2819,8 +2779,6 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(Color("8f877c"), 0.82)
 		sb.border_color = metal
 		modulate = Color.WHITE
-	elif _selector_dim and not spent:
-		modulate = Color(0.38, 0.36, 0.34, 1.0)
 	add_theme_stylebox_override("panel", sb)
 	_sync_decay_markers()
 	## Stylebox margins shift NewStarHolder; keep the 28×28 corner mark pinned.
@@ -3176,10 +3134,6 @@ func _tick_shimmer() -> void:
 	if _shimmer_mat == null:
 		return
 	var desat: float = _desat
-	if not _playable and not _toss_pick and not spent and not _showcase and not _guarding:
-		## Armed auto-fire (Revival Potion / Danger Magnet) and Loaded keep the
-		## rarity sweep readable; plain unplayable seats stay heavily greyed.
-		desat = 0.2 if _armed else 0.6
 	RANK_SHIMMER.apply(_shimmer_mat, _tier, uid, desat, 1.0 if _armed else 0.0, _shimmer_clock, size if size.x > 8.0 else Vector2(CARD_W, CARD_H))
 
 
@@ -3188,23 +3142,20 @@ func _force_glint() -> void:
 	_tick_shimmer()
 
 
-func _tween_sink(sink: bool) -> void:
-	if _selector_dim:
-		return
-	var target: Color = Color(0.70, 0.70, 0.70, 1.0) if sink else Color.WHITE
-	if spent:
-		target = Color(0.86, 0.84, 0.80, 1.0)
+func _tween_sink(_sink: bool) -> void:
+	## Live seats stay full color. Spent keeps the used wash; petrify has its own look.
 	if _glow or _aura or _log_focus or _danger or _toss_pick:
 		return
 	if _petrified and not _petrify_dummy:
 		return
 	if _stone != null and _stone.visible:
 		return
+	var target: Color = Color(0.86, 0.84, 0.80, 1.0) if spent else Color.WHITE
 	if _sink_tw != null and is_instance_valid(_sink_tw):
 		_sink_tw.kill()
 	_sink_tw = create_tween()
 	_sink_tw.tween_property(self, "modulate", target, 0.16)
-	_desat = 0.6 if sink else 0.0
+	_desat = 0.0
 
 
 func _tick_waiting_hover() -> void:

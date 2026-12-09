@@ -4358,9 +4358,9 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Click during a fight. Choose a Neighbor. They gain 4 Poison (amounts add; same Spin-pay rules as Poison Flask). Replace their ability with Lifelink — exact Wraith: when they are Defeated, set your HP to their HP just before Defeat (cap 6; Quiet Bell turns Lifelink off). Used up. Louder apply burst on the chosen seat.",
-			"exceptions": "Scale-four 2026-11-05 Pixel art. Combat follow-up: random 4 Poison + swap ability to Wraith Lifelink. Reminder/subtooltip points at Wraith. flags.dev until combat wired.",
+			"exceptions": "Scale-four 2026-11-05 Pixel art. Balance Nov8 Slice M: Neighbor choose (not random); Ability starts Mark a Neighbor with 4 Poison and…; Lifelink = Wraith text + cap/Quiet Bell; louder apply anim. Reminder/subtooltip points at Wraith.",
 			"explainer": "Neighbor: 4 Poison + Lifelink",
 			"flags": {
 				"art": true,
@@ -4371,7 +4371,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "kiss_of_death",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-09",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4400,15 +4400,16 @@
 			"ops": {
 				"kind": "kiss_of_death"
 			},
+			"pending_fields": {},
 			"poc": false,
-			"pool": 4.0,
-			"priority": 3.0,
+			"pool": 4,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "Lifelink: When I am Defeated, set your HP to my most recent HP.",
 			"review": "rough",
 			"review_note": "",
-			"status": "live",
-			"tier": 2.0,
+			"status": "todo",
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -4607,8 +4608,8 @@
 			"flags": {
 				"art": false,
 				"dev": true,
-				"hide": true,
-				"grant_only": true
+				"grant_only": true,
+				"hide": true
 			},
 			"flow": "Click during a fight, then click monsters on the wheel (Scythe-style mark). Need up to 3. Each is Defeated when the pick finishes. If only 1–2 valid targets exist, Defeat those. Discard after use. Never enters item_pool / draft / shop / loot.",
 			"hp_base": null,
@@ -7766,14 +7767,14 @@
 		{
 			"ability": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item.",
 			"atk": {
-				"base": 8
+				"base": 8.0
 			},
-			"atk_base": 8,
+			"atk_base": 8.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Death Knell",
 			"card_color": "",
-			"count": 1,
+			"count": 1.0,
 			"defined": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test), Gain 1 Toll at 6 even if Zombie would block Gain. If the hand is full, the player clicks one item to throw away, then Toll lands. A second Death Bell grants a second Toll at 6. On Spin of this monster, if it is not silenced, it loses 2 HP (Anvil still max 1). Quiet Bell: skip the -2 HP and skip the Defeat discard; Tolls already in hand still tick. Item uses that already increment Beads (including Bushido's dummy throw) tick every Toll by 1. Potion auto, Buckler auto, and Cube/Worm/overlay picks do not tick. At Toll 1 the card pulses. At 0 they Die; Revival Potion can save. If the killing item ticks Toll from 1 to 0 while this Bell is the one being Defeated, the Defeat discard overlay happens first so they can throw Toll away and live. Defeat overlay: must click one item (Ability as the line), then the Bell rings and leaves with loot. Empty hand: skip discard, still ring. Toll is T0, black like Egg, Unplayable, not drafted.",
 			"exceptions": "Bucket 9. Giant evil church bell. 12 HP 8 ATK.",
 			"explainer": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item.",
@@ -7784,9 +7785,9 @@
 			},
 			"flow": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test), Gain 1 Toll at 6 even if Zombie would block Gain. If the hand is full, the player clicks one item to throw away, then Toll lands. A second Death Bell grants a second Toll at 6. On Spin of this monster, if it is not silenced, it loses 2 HP (Anvil still max 1). Quiet Bell: skip the -2 HP and skip the Defeat discard; Tolls already in hand still tick. Item uses that already increment Beads (including Bushido's dummy throw) tick every Toll by 1. Potion auto, Buckler auto, and Cube/Worm/overlay picks do not tick. At Toll 1 the card pulses. At 0 they Die; Revival Potion can save. If the killing item ticks Toll from 1 to 0 while this Bell is the one being Defeated, the Defeat discard overlay happens first so they can throw Toll away and live. Defeat overlay: must click one item (Ability as the line), then the Bell rings and leaves with loot. Empty hand: skip discard, still ring. Toll is T0, black like Egg, Unplayable, not drafted.",
 			"hp": {
-				"base": 12
+				"base": 12.0
 			},
-			"hp_base": 12,
+			"hp_base": 12.0,
 			"hp_formula": "",
 			"id": "death_bell",
 			"locked_at": "2026-11-19",
@@ -7817,14 +7818,14 @@
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 3,
-			"priority": 3,
+			"pool": 3.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 3,
+			"tier": 3.0,
 			"type": "M"
 		},
 		{

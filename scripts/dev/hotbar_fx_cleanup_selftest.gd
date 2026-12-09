@@ -71,7 +71,7 @@ func _run() -> void:
 		shader_src.find("sweep_ratio") >= 0 and shader_src.find("diag") >= 0
 	) or failed
 
-	## --- Armed desat 0.2 vs unplayable 0.6 ---
+	## --- Live seats stay full color (no unplayable desat / selector vignette) ---
 	var armed_card: Control = ITEM_CARD.new()
 	root.add_child(armed_card)
 	armed_card.setup(2, "healing_potion", "", null, Color("5c2626"), Color("d4894e"), "Revival Potion")
@@ -84,8 +84,8 @@ func _run() -> void:
 	if armed_mat != null:
 		failed = _check(
 			failed,
-			"armed unplayable desat 0.2",
-			is_equal_approx(float(armed_mat.get_shader_parameter("desat")), 0.2)
+			"armed seat desat 0",
+			is_equal_approx(float(armed_mat.get_shader_parameter("desat")), 0.0)
 		) or failed
 		failed = _check(
 			failed,
@@ -99,20 +99,26 @@ func _run() -> void:
 	grey_card.set_palette(Color("5c2626"), Color("d4894e"), 1)
 	grey_card.set_live("2", "", false)
 	grey_card.set_armed(false, "")
+	grey_card.set_selector_dim(true)
 	grey_card._tick_shimmer()
 	var grey_mat: ShaderMaterial = grey_card.get("_shimmer_mat") as ShaderMaterial
-	failed = _check(failed, "unplayable has shimmer mat", grey_mat != null) or failed
+	failed = _check(failed, "idle seat has shimmer mat", grey_mat != null) or failed
 	if grey_mat != null:
 		failed = _check(
 			failed,
-			"plain unplayable desat 0.6",
-			is_equal_approx(float(grey_mat.get_shader_parameter("desat")), 0.6)
+			"cannot-fire seat desat 0",
+			is_equal_approx(float(grey_mat.get_shader_parameter("desat")), 0.0)
 		) or failed
 		failed = _check(
 			failed,
-			"plain unplayable not armed",
+			"cannot-fire seat not armed",
 			float(grey_mat.get_shader_parameter("armed")) < 0.5
 		) or failed
+	failed = _check(
+		failed,
+		"selector dim does not grey modulate",
+		grey_card.modulate.is_equal_approx(Color.WHITE)
+	) or failed
 	armed_card.queue_free()
 	grey_card.queue_free()
 

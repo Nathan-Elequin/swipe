@@ -28,7 +28,7 @@
 		"item:helmet": 1792446156.0,
 		"item:hex": 1793347200.0,
 		"item:iron_chain": 1792136735.68746,
-		"item:kiss_of_death": 1794132000.26012,
+		"item:kiss_of_death": 1796844311,
 		"item:knucklers": 1795110000.0,
 		"item:lantern": 1792694472.0,
 		"item:last_match": 1793043200.0,
@@ -83,7 +83,7 @@
 		"monster:cowardly_king": 1794500000.0,
 		"monster:cultist": 1792438800.0,
 		"monster:damsel_in_distress": 1792136735.68746,
-		"monster:death_bell": 1795119312,
+		"monster:death_bell": 1795119312.0,
 		"monster:dire_wolf": 1792230000.0,
 		"monster:druid": 1792430840.0,
 		"monster:eel": 1792470000.0,
@@ -135,5 +135,5 @@
 	"item:sling": 1793416800.0,
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200.0,
-	"updated": "2026-11-19T20:15:12"
+	"updated": "2026-12-09T19:25:11"
 }

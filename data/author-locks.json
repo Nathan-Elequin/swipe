@@ -767,7 +767,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-09",
 			"name": "Kiss of Death"
 		},
 		"item:knucklers": {
@@ -1641,6 +1641,19 @@
 			],
 			"locked_at": "2026-10-11",
 			"name": "Throwing Knife"
+		},
+		"item:tithe_lantern": {
+			"fields": [
+				"ability",
+				"name",
+				"ops",
+				"flags",
+				"pool",
+				"status",
+				"explainer"
+			],
+			"locked_at": "2026-12-01",
+			"name": "Grandpa's Lantern"
 		},
 		"item:toll": {
 			"fields": [
@@ -5682,5 +5695,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-11-19"
+	"updated": "2026-12-09"
 }
