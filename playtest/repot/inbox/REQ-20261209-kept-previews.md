@@ -4,7 +4,7 @@ status: open
 priority: high
 branch: cursor/kept-previews-dec9-e762
 base: playtest/latest
-tip_sha: pending
+tip_sha: 65bbd612
 created: 2026-12-09T18:15:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
