@@ -38,6 +38,7 @@ var _reminder_open: bool = false
 
 var _scrim: ColorRect
 var _panel: NinePatchRect
+var _plate: TextureRect
 var _title: FitLabelBox
 var _hint: FitLabelBox
 var _keeping: FitLabelBox
@@ -129,7 +130,18 @@ func _build_overlay() -> void:
 	_panel.name = "Carry3Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	KIT.apply_rect(_panel, PANEL, 55)
+	## Keep the 9-slice for hit-testing; hide its opaque fill under the MJ plate.
+	_panel.texture = null
 	add_child(_panel)
+	_plate = TextureRect.new()
+	_plate.name = "Carry3Plate"
+	_plate.texture = KIT.ui_tex("mj_v2/backpack/backpack_plate.png")
+	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_plate.stretch_mode = TextureRect.STRETCH_KEEP
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	KIT.apply_rect(_plate, PANEL, 56)
+	add_child(_plate)
 	_title = KIT.fit_label(
 		"carry3.overlay.title",
 		TITLE_R,
