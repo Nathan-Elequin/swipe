@@ -35178,8 +35178,9 @@ func _sync_card_pass5(card: Control, it: Dictionary, _can_click: bool, in_fight:
 				armed = true
 		var key: String = "status.sling_loaded" if sling_on else ""
 		card.set_armed(armed, key)
-	if card.has_method("set_no_effect") and not _hover_ghost_on:
+	if card.has_method("set_no_effect") and not _hover_ghost_on and not _item_stoned(it):
 		card.set_no_effect(false)
+	_apply_item_stone_look(card, it)
 
 
 func _queue_hover_preview(it: Dictionary, card: Control) -> void:

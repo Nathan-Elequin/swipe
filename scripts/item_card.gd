@@ -522,10 +522,11 @@ func _draw_card_hatch() -> void:
 			drawer.draw_line(Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0)
 			ex += 6.0
 		return
-	# Unplayable hatch. Petrify uses a lighter wash so the tiled stone grain still reads.
-	var wash_a: float = 0.12 if (_petrified and not _petrify_dummy) else 0.22
+	# Same wash as Used / Unplayable so Petrify reads as a locked plate (Throwing Knife
+	# face glyphs used to punch through the lighter 0.12 wash).
+	var wash_a: float = 0.22
 	drawer.draw_rect(Rect2(0, 0, w, h), Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
-	var ink := Color(0.10, 0.08, 0.07, 0.36 if not (_petrified and not _petrify_dummy) else 0.30)
+	var ink := Color(0.10, 0.08, 0.07, 0.36)
 	var x: float = -h
 	while x < w + h:
 		drawer.draw_line(Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5)
@@ -891,6 +892,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 			_icon.modulate = Color.WHITE
 		_petrify_creep = 0.0
 		modulate = Color.WHITE
+		_sync_petrify_content()
 		set_source_stamp("")
 		if _shimmer_mat != null:
 			material = _shimmer_mat
@@ -935,6 +937,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		_petrify_tw = null
 	_petrify_creep = 1.0
 	_show_stone_overlay(true)
+	_sync_petrify_content()
 	_sync_lock_shade()
 	_apply_style(_hot)
 	queue_redraw()
@@ -990,6 +993,7 @@ func petrify_shatter() -> void:
 	_petrified = false
 	_petrify_spins = 0
 	_petrify_creep = 0.0
+	_sync_petrify_content()
 	if _shimmer_mat != null:
 		material = _shimmer_mat
 	set_aura_role(AURA_OFF)
@@ -1099,6 +1103,24 @@ func _ensure_stone() -> void:
 	_overlay_host().add_child(_stone)
 
 
+func _sync_petrify_content() -> void:
+	## Dual-glyph seats (Throwing Knife) keep colorful face art unless the
+	## whole plate contents tint with the stone. Hatch covers Chrome; this
+	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
+	var on: bool = _petrified and not _petrify_dummy
+	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
+	if _face != null:
+		_face.modulate = tint
+	if _title != null:
+		_title.modulate = tint
+	if _choice_badge != null:
+		_choice_badge.modulate = tint
+	if _num != null:
+		_num.modulate = tint
+	if _or != null:
+		_or.modulate = tint
+
+
 func _show_stone_overlay(on: bool) -> void:
 	_ensure_stone()
 	if _stone == null:
@@ -1126,7 +1148,7 @@ func _ensure_petrify_shader() -> void:
 	if stone != null:
 		_petrify_mat.set_shader_parameter("stone_tex", stone)
 	_petrify_mat.set_shader_parameter("creep", 0.0)
-	_petrify_mat.set_shader_parameter("mix_amt", 0.88)
+	_petrify_mat.set_shader_parameter("mix_amt", 1.0)
 
 
 func _ensure_shatter() -> void:
@@ -3184,6 +3206,11 @@ func set_armed(on: bool, label_key: String = "") -> void:
 
 func set_no_effect(on: bool) -> void:
 	_no_effect = on
+	## Hover preview borrows the dummy stone overlay. Clearing that ghost must
+	## not wipe a real Gargoyle / Hydra / Basilisk petrify (hotbar refresh and
+	## hover-end both call this with false).
+	if _petrified and not _petrify_dummy:
+		return
 	set_petrified(on, true)
 	if _stone != null and on:
 		_stone.modulate = Color(0.82, 0.78, 0.70, 0.6)

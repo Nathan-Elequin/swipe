@@ -12,8 +12,6 @@ void fragment() {
 	float grey = dot(base.rgb, vec3(0.299, 0.587, 0.114));
 	vec3 litho = vec3(grey) * vec3(0.78, 0.74, 0.66);
 	vec3 stone_col = mix(litho, grain * vec3(0.86, 0.82, 0.74), 0.58);
-	// Keep a little original hue so Throwing Knife still reads as a knife.
-	stone_col = mix(base.rgb * vec3(0.42, 0.40, 0.36), stone_col, 0.78);
 	float edge = abs(UV.y - creep);
 	float crack = 1.0 - smoothstep(0.0, 0.030, edge);
 	float stoned = step(UV.y, creep);
