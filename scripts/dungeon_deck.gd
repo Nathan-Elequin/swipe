@@ -8,6 +8,7 @@ signal hovered
 signal unhovered
 signal edit_wanted
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
@@ -211,7 +212,7 @@ func play_shuffle(dur: float = RIFFLE_S) -> void:
 	set_process(true)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_riffle_t", 1.0, maxf(0.12, dur)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	await AwaitUtil.bound_tween(self, tw)
 	_riffle_t = -1.0
 	_busy = false
 	if auto_flip and count > 0 and peek_name != "":
@@ -235,7 +236,7 @@ func play_draw() -> void:
 	set_process(true)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_slide_t", 1.0, SLIDE_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await AwaitUtil.bound_tween(self, tw)
 	_out = {}
 	_slide_t = 0.0
 	_busy = false
@@ -294,7 +295,7 @@ func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 
 	set_process(true)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_slide_t", 1.0, maxf(0.18, dur)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	await AwaitUtil.bound_tween(self, tw)
 	_out = {}
 	_slide_t = 0.0
 	_deal_full = false
@@ -317,7 +318,7 @@ func _flip_up() -> void:
 	tw.tween_callback(_flip_swap)
 	tw.tween_property(self, "_flip_sx", 1.0, FLIP_HALF_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(self, "_flip_sy", 1.0, FLIP_HALF_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await AwaitUtil.bound_tween(self, tw)
 	_flip_sx = 1.0
 	_flip_sy = 1.0
 	_flipping = false

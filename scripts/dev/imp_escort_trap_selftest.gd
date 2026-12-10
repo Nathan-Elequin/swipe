@@ -54,6 +54,12 @@ func _case_source_lock() -> void:
 		"imp does not slay under move_busy",
 		_imp_body_skips_begin_slay(src)
 	)
+	var deck := FileAccess.get_file_as_string("res://scripts/dungeon_deck.gd")
+	_check(
+		"deck draw uses bound tween",
+		deck.find("await AwaitUtil.bound_tween(self, tw)") >= 0
+		and deck.find("await tw.finished") < 0
+	)
 
 
 func _imp_body_skips_begin_slay(src: String) -> bool:
@@ -82,9 +88,13 @@ func _case_escort_over_trap() -> void:
 	main._spin_inflight = true
 	main._move_busy = false
 	main._walker_busy = true
-	main.challenge_deck = ["fairy"]
+	## Token draw skips the loot picker so this test can finish headless.
+	main.challenge_deck = ["phoenix_egg"]
 	if main.dungeon_deck_ui:
 		main.dungeon_deck_ui.set_count(main.challenge_deck.size())
+	if main.logic_qa != null:
+		main.logic_qa.busy = true
+	Engine.time_scale = 8.0
 	main._refresh()
 	var done := {"v": false}
 	var wrap := func() -> void:
@@ -160,6 +170,7 @@ func _fail(name: String, why: String) -> void:
 
 
 func _finish() -> void:
+	Engine.time_scale = 1.0
 	if failed:
 		print(FAIL_MARK)
 		quit(1)
