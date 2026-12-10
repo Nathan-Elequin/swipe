@@ -78,13 +78,13 @@ func _check_snapshot(rows: Array, failed: bool) -> bool:
 	var crystal: Dictionary = snap.get("crystal", {})
 	failed = _check(rows, failed, "snap.fresh.crystal.gray", str(crystal.get("state", "")) == "gray", str(crystal)) or failed
 
-	var two := Shell.fresh_state()
+	var two: Dictionary = Shell.fresh_state()
 	two["banked"] = {"boot": "b1", "net": "b1"}
 	var s2: Dictionary = BIOME.snapshot_from(rules, two, {})
 	var v2: Dictionary = s2.get("verdant", {})
 	failed = _check(rows, failed, "snap.two.verdant.40", str(v2.get("state", "")) == "entered" and int(v2.get("pct", -1)) == 40, str(v2)) or failed
 
-	var five := Shell.fresh_state()
+	var five: Dictionary = Shell.fresh_state()
 	five["banked"] = {
 		"a": "b1", "b": "b1", "c": "b1", "d": "b1", "e": "b1",
 	}
@@ -92,7 +92,7 @@ func _check_snapshot(rows: Array, failed: bool) -> bool:
 	var v5: Dictionary = s5.get("verdant", {})
 	failed = _check(rows, failed, "snap.five.verdant.cleared", str(v5.get("state", "")) == "cleared" and int(v5.get("pct", -1)) == 100, str(v5)) or failed
 
-	var abyss := Shell.fresh_state()
+	var abyss: Dictionary = Shell.fresh_state()
 	abyss["banked"] = {
 		"c1": "b4", "c2": "b4", "c3": "b4", "c4": "b4", "c5": "b4",
 	}
