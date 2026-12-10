@@ -160,15 +160,15 @@ func _fallback_glyph(id: String) -> Array:
 		"echo_bell":
 			return [[_fg("icon", "", "", "", "", "bagq")]]
 		"pocketwatch":
-			return [[_fg("text", "Across")]]
+			return [[_fg("icon", "", "", "", "", "across")]]
 		"tesla_coil":
-			return [[_fg("skull"), _fg("text", "Across")]]
+			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"grappling_hook":
-			return [[_fg("text", "Move"), _fg("icon", "", "", "", "", "draw")]]
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("icon", "", "", "", "", "draw")]]
 		"catapult":
-			return [[_fg("text", "Eject"), _fg("icon", "", "", "", "", "draw")]]
+			return [[_fg("icon", "", "", "", "", "eject"), _fg("icon", "", "", "", "", "draw")]]
 		"bag_of_marbles":
-			return [[_fg("text", "Fill")]]
+			return [[_fg("icon", "", "", "", "", "fill")]]
 		"bag_of_holding":
 			return [[_fg("text", "Bag")]]
 		"sling":

@@ -66,6 +66,24 @@ func _run() -> void:
 			_fg("icon", "", "", "", "", "when_hurt"),
 			_fg("shield", "0"),
 		],
+		"pocketwatch": [
+			_fg("icon", "", "", "", "", "across"),
+		],
+		"tesla_coil": [
+			_fg("skull"),
+			_fg("icon", "", "", "", "", "across"),
+		],
+		"grappling_hook": [
+			_fg("icon", "", "", "", "", "move_rand"),
+			_fg("icon", "", "", "", "", "draw"),
+		],
+		"catapult": [
+			_fg("icon", "", "", "", "", "eject"),
+			_fg("icon", "", "", "", "", "draw"),
+		],
+		"bag_of_marbles": [
+			_fg("icon", "", "", "", "", "fill"),
+		],
 	}
 
 	for id in dense.keys():

@@ -74,6 +74,29 @@ func _run() -> void:
 	failed = _check("tip_smoke_wired", smoke.find("icon_audit_selftest.gd") >= 0) or failed
 	failed = _check("tip_smoke_face_fit", smoke.find("face_fit_selftest.gd") >= 0) or failed
 
+	## Word cells Across / Move / Eject / Fill must be gone from these five faces.
+	var banned_words := ["Across", "Move", "Eject", "Fill"]
+	var word_ids := ["pocketwatch", "tesla_coil", "grappling_hook", "catapult", "bag_of_marbles"]
+	for wid in word_ids:
+		var warm: String = _face_arm(main_src, str(wid))
+		failed = _check("word_arm_%s" % wid, warm != "") or failed
+		failed = _check("no_text_cell_%s" % wid, warm.find('_fg("text"') < 0 and warm.find("_fg(\"text\"") < 0) or failed
+		for w in banned_words:
+			failed = _check("no_word_%s_%s" % [wid, w], warm.find('"%s"' % w) < 0) or failed
+		## New glyph keys resolve to real PNGs.
+		match str(wid):
+			"pocketwatch", "tesla_coil":
+				failed = _check("across_png_%s" % wid, FACE.path_for("across").ends_with("across.png")) or failed
+				failed = _check("across_exists_%s" % wid, ResourceLoader.exists(FACE.path_for("across"))) or failed
+			"grappling_hook":
+				failed = _check("hook_move_rand", warm.find("move_rand") >= 0) or failed
+			"catapult":
+				failed = _check("eject_png", FACE.path_for("eject").ends_with("eject.png")) or failed
+				failed = _check("eject_exists", ResourceLoader.exists(FACE.path_for("eject"))) or failed
+			"bag_of_marbles":
+				failed = _check("fill_png", FACE.path_for("fill").ends_with("fill.png")) or failed
+				failed = _check("fill_exists", ResourceLoader.exists(FACE.path_for("fill"))) or failed
+
 	## AUDIT.md still lists the take-damage decision target and fail count.
 	var audit := FileAccess.get_file_as_string("res://design/visual/icon-audit/AUDIT.md")
 	failed = _check("audit_present", audit.find("51 of 74") >= 0) or failed

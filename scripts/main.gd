@@ -26682,8 +26682,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			var hp_s: String = str(maxi(0, hp)) if phase == "fighting" else n
 			return [[_fg("drop", hp_s), _fg("icon", flask_n, "", "", "", "flask"), _fg("icon", flask_n, "", "", "", "flask")]]
 		"tesla_coil":
-			## Word "Across" kept for Spin — do not drop player-facing text cells.
-			return [[_fg("skull"), _fg("text", "Across")]]
+			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"spinning_top":
 			return [[_fg("skull", n), _fg("icon", "", "", "", "", "spin")]]
 		"signpost":
@@ -26735,14 +26734,14 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 				return [[_fg("icon", "0", "mint", "", "", "copy")]]
 			return []
 		"pocketwatch":
-			## Word kept for Spin (Longbow already uses `far`).
-			return [[_fg("text", "Across")]]
+			return [[_fg("icon", "", "", "", "", "across")]]
 		"grappling_hook":
-			return [[_fg("text", "Move"), _fg("icon", "", "", "", "", "draw")]]
+			## Any-monster move → move_rand (not directional move_l/move_r).
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("icon", "", "", "", "", "draw")]]
 		"bag_of_marbles":
-			return [[_fg("text", "Fill")]]
+			return [[_fg("icon", "", "", "", "", "fill")]]
 		"catapult":
-			return [[_fg("text", "Eject"), _fg("icon", "", "", "", "", "draw")]]
+			return [[_fg("icon", "", "", "", "", "eject"), _fg("icon", "", "", "", "", "draw")]]
 		"bag_of_holding":
 			if n != "" and n != "Bag" and n != "—":
 				return [[_fg("text", n)]]
