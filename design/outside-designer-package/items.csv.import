@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cjnf6yskqa3ix"
+
+[deps]
+
+files=["res://design/outside-designer-package/items.name.translation", "res://design/outside-designer-package/items.status.translation", "res://design/outside-designer-package/items.pool.translation", "res://design/outside-designer-package/items.biome.translation", "res://design/outside-designer-package/items.tier.translation", "res://design/outside-designer-package/items.rarity.translation", "res://design/outside-designer-package/items.mode.translation", "res://design/outside-designer-package/items.card.translation", "res://design/outside-designer-package/items.ability.translation", "res://design/outside-designer-package/items.explainer.translation", "res://design/outside-designer-package/items.reminder.translation", "res://design/outside-designer-package/items.log.translation", "res://design/outside-designer-package/items.atk.translation", "res://design/outside-designer-package/items.count.translation", "res://design/outside-designer-package/items.priority.translation", "res://design/outside-designer-package/items.ops.translation", "res://design/outside-designer-package/items.ops.translation", "res://design/outside-designer-package/items.flow.translation", "res://design/outside-designer-package/items.notes.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.review.translation", "res://design/outside-designer-package/items.author.translation"]
+
+source_file="res://design/outside-designer-package/items.csv"
+dest_files=["res://design/outside-designer-package/items.name.translation", "res://design/outside-designer-package/items.status.translation", "res://design/outside-designer-package/items.pool.translation", "res://design/outside-designer-package/items.biome.translation", "res://design/outside-designer-package/items.tier.translation", "res://design/outside-designer-package/items.rarity.translation", "res://design/outside-designer-package/items.mode.translation", "res://design/outside-designer-package/items.card.translation", "res://design/outside-designer-package/items.ability.translation", "res://design/outside-designer-package/items.explainer.translation", "res://design/outside-designer-package/items.reminder.translation", "res://design/outside-designer-package/items.log.translation", "res://design/outside-designer-package/items.atk.translation", "res://design/outside-designer-package/items.count.translation", "res://design/outside-designer-package/items.priority.translation", "res://design/outside-designer-package/items.ops.translation", "res://design/outside-designer-package/items.ops.translation", "res://design/outside-designer-package/items.flow.translation", "res://design/outside-designer-package/items.notes.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.flags.translation", "res://design/outside-designer-package/items.review.translation", "res://design/outside-designer-package/items.author.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://de17tlb6bsvg0"
+
+[deps]
+
+files=["res://design/outside-designer-package/monsters.name.translation", "res://design/outside-designer-package/monsters.status.translation", "res://design/outside-designer-package/monsters.pool.translation", "res://design/outside-designer-package/monsters.biome.translation", "res://design/outside-designer-package/monsters.tier.translation", "res://design/outside-designer-package/monsters.rarity.translation", "res://design/outside-designer-package/monsters.mode.translation", "res://design/outside-designer-package/monsters.ability.translation", "res://design/outside-designer-package/monsters.explainer.translation", "res://design/outside-designer-package/monsters.call.translation", "res://design/outside-designer-package/monsters.reminder.translation", "res://design/outside-designer-package/monsters.log.translation", "res://design/outside-designer-package/monsters.hp.translation", "res://design/outside-designer-package/monsters.atk.translation", "res://design/outside-designer-package/monsters.hp.translation", "res://design/outside-designer-package/monsters.atk.translation", "res://design/outside-designer-package/monsters.count.translation", "res://design/outside-designer-package/monsters.priority.translation", "res://design/outside-designer-package/monsters.flow.translation", "res://design/outside-designer-package/monsters.notes.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.review.translation", "res://design/outside-designer-package/monsters.author.translation"]
+
+source_file="res://design/outside-designer-package/monsters.csv"
+dest_files=["res://design/outside-designer-package/monsters.name.translation", "res://design/outside-designer-package/monsters.status.translation", "res://design/outside-designer-package/monsters.pool.translation", "res://design/outside-designer-package/monsters.biome.translation", "res://design/outside-designer-package/monsters.tier.translation", "res://design/outside-designer-package/monsters.rarity.translation", "res://design/outside-designer-package/monsters.mode.translation", "res://design/outside-designer-package/monsters.ability.translation", "res://design/outside-designer-package/monsters.explainer.translation", "res://design/outside-designer-package/monsters.call.translation", "res://design/outside-designer-package/monsters.reminder.translation", "res://design/outside-designer-package/monsters.log.translation", "res://design/outside-designer-package/monsters.hp.translation", "res://design/outside-designer-package/monsters.atk.translation", "res://design/outside-designer-package/monsters.hp.translation", "res://design/outside-designer-package/monsters.atk.translation", "res://design/outside-designer-package/monsters.count.translation", "res://design/outside-designer-package/monsters.priority.translation", "res://design/outside-designer-package/monsters.flow.translation", "res://design/outside-designer-package/monsters.notes.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.flags.translation", "res://design/outside-designer-package/monsters.review.translation", "res://design/outside-designer-package/monsters.author.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
