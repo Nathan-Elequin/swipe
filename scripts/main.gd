@@ -14722,6 +14722,38 @@ func _bear_trap_snap_bail() -> void:
 	_sync_buttons()
 
 
+## Imp escort, player Move, and the rest of this Spin still own the stack.
+## Filling the hole and auto-Spin from here nested a second fight and froze.
+func _bear_trap_should_defer_exit() -> bool:
+	return _move_busy or _spin_inflight
+
+
+func _bear_trap_mark_defeated() -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "bear_trap":
+		return
+	if int(m.get("hp", 0)) > 0:
+		m["hp"] = 0
+		wheel[facing_index] = m
+	await _on_owner_defeated(facing_index)
+
+
+func _slay_facing_corpse_if_any() -> void:
+	if hp <= 0 or phase != "fighting":
+		return
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	if str(wheel[facing_index].get("kind", "")) != "monster":
+		return
+	if int(wheel[facing_index].get("hp", 0)) > 0:
+		return
+	if _wick_waiting(facing_index):
+		return
+	await _begin_slay()
+
+
 func _bear_trap_snap() -> bool:
 	var token: int = _undo_gen
 	var serial: int = _bear_trap_snap_serial
@@ -14757,8 +14789,12 @@ func _bear_trap_snap() -> bool:
 		return true
 	if not _facing_live_bear_trap():
 		return true
-	if not _wick_waiting(facing_index):
-		await _begin_slay()
+	if _wick_waiting(facing_index):
+		return true
+	if _bear_trap_should_defer_exit():
+		await _bear_trap_mark_defeated()
+		return true
+	await _begin_slay()
 	return true
 
 
@@ -31636,7 +31672,6 @@ func _apply_imp_on_spin() -> bool:
 		if hp <= 0 or phase != "fighting":
 			ended = true
 		elif facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
-			await _begin_slay()
 			ended = true
 	_move_busy = false
 	_refresh()
@@ -32060,6 +32095,7 @@ func _try_move(dir: int) -> void:
 			return
 		_undo_commit()
 	_move_busy = false
+	await _slay_facing_corpse_if_any()
 	_refresh()
 
 
@@ -32114,6 +32150,8 @@ func _jar_slide_two(it: Dictionary) -> bool:
 		if second_ok and not _undo_stale(token) and _facing_live_bear_trap():
 			await _bear_trap_snap()
 	_move_busy = false
+	if not _undo_stale(token):
+		await _slay_facing_corpse_if_any()
 	if _undo_stale(token):
 		return true
 	if trap_cut:
