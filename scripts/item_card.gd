@@ -109,6 +109,11 @@ const COL_UNPLAYABLE := Color("8A8F96")
 var _aura: bool = false
 var _aura_role: String = AURA_OFF
 var _toss_pick: bool = false
+## Gelatinous Cube: this seat is one of the two snacks (pulse + cyan ring).
+var _offer_pick: bool = false
+## Gelatinous Cube: this seat is not in the two-item offer (veil only; not unplayable hatch).
+var _offer_dim: bool = false
+var _offer_veil: ColorRect
 ## Merchant is offering to replace this item. Hover draws gold rising marks.
 var _upgrade_offer: bool = false
 var _log_focus: bool = false
@@ -2007,6 +2012,45 @@ func set_upgrade_offer(on: bool) -> void:
 	queue_redraw()
 
 
+func set_offer_pick(on: bool) -> void:
+	## Cube's two snacks. Stronger than a static CHOICE ring so they read as "these two".
+	_offer_pick = on and not spent
+	if _offer_pick:
+		_offer_dim = false
+		_sync_offer_veil()
+		if _aura_role != AURA_WARN:
+			set_aura_role(AURA_CHOICE)
+	set_process(true)
+	_apply_style(_hot)
+	queue_redraw()
+
+
+func set_offer_dim(on: bool) -> void:
+	## Cube feed only. Does not grey via set_selector_dim (Look H / FX cleanup keep that a no-op).
+	_offer_dim = on and not _offer_pick and not spent
+	if not spent and not _petrified and not _offer_dim:
+		modulate = Color.WHITE
+	_sync_offer_veil()
+	_apply_style(_hot)
+	queue_redraw()
+
+
+func _sync_offer_veil() -> void:
+	if not _offer_dim:
+		if _offer_veil != null:
+			_offer_veil.visible = false
+		return
+	if _offer_veil == null:
+		_offer_veil = ColorRect.new()
+		_offer_veil.name = "CubeOfferDim"
+		_offer_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_offer_veil.color = Color(0.07, 0.06, 0.05, 0.58)
+		_offer_veil.z_index = 18
+		_offer_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_overlay_host().add_child(_offer_veil)
+	_offer_veil.visible = true
+
+
 func set_toss_pick(on: bool) -> void:
 	_toss_pick = on
 	if on:
@@ -2246,7 +2290,7 @@ func _process(delta: float) -> void:
 	# compete with the banner. Active sai/marble item FX still tick.
 	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and not _waiting_entry:
 		return
-	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry:
+	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry:
 		_glow_t += delta
 		_style_wait -= delta
 		if _style_wait <= 0.0:
@@ -2704,6 +2748,12 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(gold, (0.42 if not hot else 0.82) + pulse * 0.12)
 		sb.bg_color = sb.bg_color.lerp(gold.darkened(0.42), (0.10 if not hot else 0.22) + pulse * 0.08)
 		modulate = Color.WHITE.lerp(Color("fff1b0"), pulse * (0.18 if not hot else 0.45))
+	elif _offer_pick and not spent:
+		## Cube snacks: pulsing cyan so they do not blend into type-color rims.
+		pulse = 0.45 + 0.50 * absf(sin(_glow_t * TAU / 1.15))
+		metal = metal.lerp(COL_CHOICE, 0.58 + pulse * 0.38)
+		sb.bg_color = sb.bg_color.lerp(COL_CHOICE.darkened(0.42), pulse * 0.22)
+		modulate = Color.WHITE.lerp(Color("c8ecff"), pulse * 0.32)
 	elif _toss_pick and not spent:
 		# CHOICE language (was gold toss glow). Incoming overflow must match seated cards.
 		pulse = 0.0
@@ -2751,7 +2801,7 @@ func _apply_style(hot: bool) -> void:
 		bw += 1
 	if _glow:
 		bw += int(pulse * float(_tier))
-	elif _aura_role == AURA_READY or _log_focus or _danger or _toss_pick or _hex_good:
+	elif _aura_role == AURA_READY or _log_focus or _danger or _toss_pick or _offer_pick or _hex_good:
 		bw += int(pulse * 2.0)
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(8 if _showcase else 6)
@@ -2786,6 +2836,10 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(Color("8f877c"), 0.82)
 		sb.border_color = metal
 		modulate = Color.WHITE
+	if _offer_dim and not spent:
+		modulate = Color(0.62, 0.62, 0.62, 1.0)
+		sb.shadow_size = 0
+		sb.shadow_color = Color(0, 0, 0, 0)
 	add_theme_stylebox_override("panel", sb)
 	_sync_decay_markers()
 	## Stylebox margins shift NewStarHolder; keep the 28×28 corner mark pinned.
@@ -2827,6 +2881,10 @@ func _draw() -> void:
 		_draw_double_ring(Color("FFD84A"))
 		if _hot:
 			_draw_upgrade_chevrons(up_pulse)
+	elif show_aura and _offer_pick:
+		var snack_pulse: float = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 1.15))
+		_draw_solid_ring(COL_CHOICE, 3.0, snack_pulse)
+		_draw_double_ring(COL_CHOICE)
 	elif show_aura and (_aura_role == AURA_CHOICE or _toss_pick):
 		_draw_double_ring(COL_CHOICE)
 	elif show_aura and _aura_role == AURA_READY:

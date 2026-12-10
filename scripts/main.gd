@@ -6283,6 +6283,14 @@ func _merchant_upgrade_open() -> bool:
 	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "upgrade"
 
 
+func _cube_feed_open() -> bool:
+	## Gelatinous Cube's two-item feed. Empty kind is old undo snaps before kind="cube".
+	if pending_feed.is_empty():
+		return false
+	var kind: String = str(pending_feed.get("kind", ""))
+	return kind == "" or kind == "cube"
+
+
 func _abort_full_hand_gain(it: Dictionary) -> void:
 	_challenge_loot_wait = false
 	_challenge_pending_gain = {}
@@ -22474,9 +22482,14 @@ func _cube_ask_feed() -> void:
 	offer.append(ids[0])
 	if ids.size() >= 2:
 		offer.append(ids[1])
-	pending_feed = {"uids": offer}
+	pending_feed = {"uids": offer, "kind": "cube"}
 	if offer.size() >= 2:
-		_cube_line = "I chose these two. Feed me one."
+		var n0: String = str(_find_item(int(offer[0])).get("name", "")).strip_edges()
+		var n1: String = str(_find_item(int(offer[1])).get("name", "")).strip_edges()
+		if n0 != "" and n1 != "":
+			_cube_line = "I chose %s and %s. Feed me one." % [n0, n1]
+		else:
+			_cube_line = "I chose these two. Feed me one."
 	else:
 		_cube_line = "That's all you've got. Feed me."
 	_log("on_spin", "cube demands a feed")
@@ -32563,6 +32576,7 @@ func _sync_hotbar() -> void:
 		_apply_bag_look(card, it)
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice
 		var rust_hint: bool = _rust_block_hint and str(it.get("card_id", "")) == "rust" and not spent_n
 		var armed_ready: bool = in_fight and not spent_n and str(it.get("card_id", "")) == "healing_potion"
@@ -32594,6 +32608,8 @@ func _sync_hotbar() -> void:
 				role = "choice"
 			elif selector_on and uid_n != starter_uid and is_legal:
 				role = "choice"
+			elif cube_offer and is_snack:
+				role = "choice"
 			elif upgrade_choice or (_toss_pick_mode() and can_click):
 				role = "choice"
 			## Recycler armed uses mint hex_good glow, not gold READY ring.
@@ -32622,7 +32638,12 @@ func _sync_hotbar() -> void:
 		elif card.has_method("set_aura"):
 			card.set_aura((not stoned_n) and (snack_ready or (mag_on and (phase == "fighting" or phase == "ready"))))
 		if card.has_method("set_toss_pick"):
-			card.set_toss_pick(_toss_pick_mode() and can_click)
+			## Cube uses offer_pick / offer_dim instead of the shared toss-all CHOICE tint.
+			card.set_toss_pick(_toss_pick_mode() and can_click and not cube_offer)
+		if card.has_method("set_offer_pick"):
+			card.set_offer_pick(cube_offer and is_snack)
+		if card.has_method("set_offer_dim"):
+			card.set_offer_dim(cube_offer and not is_snack)
 		if card.has_method("set_mode_tags"):
 			## Look H killed in-chrome tags — always clear leftover Look C chrome.
 			card.set_mode_tags([])
@@ -33107,6 +33128,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		var feed_uids: Array = pending_feed.get("uids", []) if not pending_feed.is_empty() else []
 		var is_snack: bool = _uid_in(feed_uids, uid_n)
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
@@ -33117,7 +33139,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		var legal_uids: Array = _selector_legal_uids()
 		var selector_on: bool = _selector_is_active()
 		var is_legal: bool = _uid_in(legal_uids, uid_n)
-		var can_click_toss: bool = _toss_pick_mode() and is_legal
+		var can_click_toss: bool = _toss_pick_mode() and is_legal and not cube_offer
 		if card.has_method("set_danger"):
 			var toll_lethal_re: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
 			card.set_danger(toll_lethal_re)
@@ -33145,6 +33167,8 @@ func _reapply_hotbar_aura_roles() -> void:
 			role = "choice"
 		elif selector_on and uid_n != starter_uid and is_legal:
 			role = "choice"
+		elif cube_offer and is_snack:
+			role = "choice"
 		elif upgrade_choice or can_click_toss:
 			role = "choice"
 		## Recycler armed keeps mint hex_good glow; gold READY is for snacks/magnet/potion.
@@ -33164,6 +33188,12 @@ func _reapply_hotbar_aura_roles() -> void:
 			if _merchant_upgrade_open() and not upgrade_choice:
 				dim_re = true
 			card.set_selector_dim(dim_re)
+		if card.has_method("set_toss_pick"):
+			card.set_toss_pick(can_click_toss)
+		if card.has_method("set_offer_pick"):
+			card.set_offer_pick(cube_offer and is_snack)
+		if card.has_method("set_offer_dim"):
+			card.set_offer_dim(cube_offer and not is_snack)
 		var decay_on2: bool = bool(it.get("decay_marked", false)) and not spent_n
 		var decay_solo2: bool = bool(it.get("decay_solo", false))
 		if card.has_method("set_decay_solo"):

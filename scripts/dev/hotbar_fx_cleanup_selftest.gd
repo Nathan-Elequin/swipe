@@ -119,6 +119,24 @@ func _run() -> void:
 		"selector dim does not grey modulate",
 		grey_card.modulate.is_equal_approx(Color.WHITE)
 	) or failed
+	## Cube feed uses a separate offer_dim veil; selector_dim stays a no-op.
+	if grey_card.has_method("set_offer_dim"):
+		grey_card.set_offer_dim(true)
+		failed = _check(
+			failed,
+			"cube offer dim darkens modulate",
+			grey_card.modulate.r < 0.95
+		) or failed
+		var veil = grey_card.get("_offer_veil")
+		failed = _check(failed, "cube offer veil exists", veil != null) or failed
+		if veil != null:
+			failed = _check(failed, "cube offer veil visible", bool(veil.visible)) or failed
+		grey_card.set_offer_dim(false)
+		failed = _check(
+			failed,
+			"clearing cube offer dim restores white",
+			grey_card.modulate.is_equal_approx(Color.WHITE)
+		) or failed
 	armed_card.queue_free()
 	grey_card.queue_free()
 
