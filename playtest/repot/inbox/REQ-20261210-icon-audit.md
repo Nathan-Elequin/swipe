@@ -1,0 +1,50 @@
+---
+id: REQ-20261210-icon-audit
+status: open
+priority: high
+branch: cursor/item-icon-audit-wire-ba8f
+created: 2026-12-10T16:00:00-06:00
+created_by: cloud-agent
+viewport: 1680x1040
+entry: F5 playtest hub → Brand New (fresh save). Real-player path only — godot-mcp injected input. No dev hooks, no Autopilot, no shot harness.
+---
+
+# Icon audit hotbar faces (wired glyphs)
+
+Nathan approved the whole icon-audit set. Cloud wired draft pips/face glyphs into hotbar/offer ItemFace recipes. Local must prove the real player path.
+
+## What to verify
+
+- Hotbar faces use the new shared vocab (move_rand, target_either, take-hit C, when_hurt, when_move_left, die/random, outlined poison/ban/copy, you-mark).
+- Take-damage is OPTION C only (burst inside target corners) — Signpost, Fangs, Spider Egg. No tan 1px self frame.
+- Swift Sneaks reads as random move (die between arrows) + 2, not left+right cream arrows.
+- Lucky Nickel title shows **Lucky Nickel** (not `{lucky} Nickel`). Die between the two Block outcomes, not slash.
+- Toll shows a you-mark so it no longer matches Hex.
+- Spiked Flail / Grief Jar use when_hurt (no clipped bleed sliver).
+- Plate width: glyphs stay inside the card; prefer ~43px when rows are ≤3 cells.
+- Wheel layout unchanged. Pack screen untouched.
+
+## Screenshots required
+
+| id | room | setup | expect | filename |
+|----|------|-------|--------|----------|
+| 01 | fight hotbar | Fresh save → enter a fight → grant/hold **Swift Sneaks** on the hotbar | Face is `move_rand` + `2` (not west/east cream arrows) | 01-swift-sneaks.png |
+| 02 | fight hotbar | Same run; hotbar holds **Poison Flask** | `target_either` + green outlined poison + number | 02-poison-flask.png |
+| 03 | fight hotbar | Hotbar holds **Captain's Wheel** (shardplate) | `when_move_left` + shield number | 03-captains-wheel.png |
+| 04 | fight hotbar | Hotbar holds **Lucky Nickel** | Title = Lucky Nickel; die between shield 2 and shield 6 + heart −2 | 04-lucky-nickel.png |
+| 05 | fight hotbar | Hotbar holds **Signpost** | 3 cells: shield 7, target_either, take-hit C | 05-signpost.png |
+| 06 | fight hotbar | Hotbar holds **Fangs** | take-hit C (not framed burst) + skull + heart | 06-fangs.png |
+| 07 | fight hotbar | Hotbar holds **Spiked Flail** | when_hurt ring + impact number; no bleed sliver | 07-spiked-flail.png |
+| 08 | fight hotbar | Hotbar holds **Toll** and **Hex** (or sequential shots) | Toll has you-mark + skull; Hex is skull only — they must not match | 08-toll-hex.png |
+| 09 | draft offer | Fresh draft / offer panel showing any newly-glyphed item | Offer face uses same new glyph keys at 48px | 09-draft-offer.png |
+
+## Pass criteria
+
+- All rows shot at 1680×1040 from a fresh save.
+- Input only via godot-mcp (no keyboard macros that skip the player path).
+- Each `expect` readable in the PNG without guessing.
+- `RESULT.md` marks each id pass/fail with one line of evidence.
+
+## Outbox path
+
+`playtest/repot/outbox/REQ-20261210-icon-audit/`

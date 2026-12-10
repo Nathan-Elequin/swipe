@@ -25,19 +25,23 @@ const GAP_TEXT_ICON := 8
 const TINT_BLUE := Color("6bb3d9")
 ## Positive / reclaim mint — matches Hex@1 / Recycler armed (item_card COL_HEX_GOOD).
 const TINT_MINT := Color("5FD3A0")
-const SELF_BORDER := Color("c4a574")
 
 ## Crypt Classic faces under assets/ui/icons/face/ (native 24×24, scaled via TextureRect).
 const FACE_DIR := "res://assets/ui/icons/face/"
+const PIP_DIR := "res://assets/ui/icons/pips/"
 
 ## Shared icons that stay at their existing paths (not redesigned here).
 const HEART := "res://assets/ui/hub/heart_full.png"
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 const SHIELD := "res://assets/ui/icons/pips/pip_block_s24_2x.png"
 const SKULL := "res://assets/ui/icons/pips/pip_skull_s24_2x.png"
-const DROPLET := "res://assets/icons/droplet.svg"
-const BAN := "res://assets/icons/ban.svg"
-const COPY := "res://assets/icons/copy.svg"
+const SKULL_HP := "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png"
+## Outlined + shaded pips from icon-audit drafts (replace flat SVG drop/ban/copy).
+const POISON := "res://assets/ui/icons/pips/pip_poison_s24_2x.png"
+const BAN := "res://assets/ui/icons/pips/pip_ban_s24_2x.png"
+const COPY := "res://assets/ui/icons/pips/pip_copy_s24_2x.png"
+## Take-damage OPTION C only (burst inside target corners). Do not ship A/B.
+const TAKE_HIT := "res://assets/ui/icons/pips/pip_take_hit_c_s24_2x.png"
 
 
 static func _is_pip_path(path: String) -> bool:
@@ -91,7 +95,7 @@ static func _path_for(key: String) -> String:
 	if k.begins_with("face_"):
 		k = k.substr(5)
 	match k:
-		"heart", "heart_full":
+		"heart", "heart_full", "heal":
 			return HEART
 		"burst", "atk", "atk_burst", "impact":
 			return BURST
@@ -99,14 +103,19 @@ static func _path_for(key: String) -> String:
 			return SHIELD
 		"skull", "defeat":
 			return SKULL
-		"droplet", "poison", "drop", "heal":
-			return DROPLET
+		"skull_hp":
+			return SKULL_HP
+		## Poison drop — outlined green pip. Heal stays on HEART above.
+		"droplet", "poison", "drop":
+			return POISON
 		"flask":
 			return "res://assets/dungeon/items/poison_flask.png"
 		"ban":
 			return BAN
 		"copy":
 			return COPY
+		"take_hit", "take_damage", "pip_take_hit":
+			return TAKE_HIT
 		"bagq", "question", "?":
 			return FACE_DIR + "question.png"
 		"noflee":
@@ -116,7 +125,11 @@ static func _path_for(key: String) -> String:
 			return FACE_DIR + "bag.png"
 		"west":
 			return FACE_DIR + "east.png"
-		"nw", "ne", "east", "far", "cleave", "spin", "retain", "hand", "flee", "slash", "swap":
+		"die", "random":
+			return FACE_DIR + "random.png"
+		"nw", "ne", "east", "far", "cleave", "spin", "retain", "hand", "flee", "slash", "swap", \
+		"grow", "move_l", "move_r", "move_rand", "target_either", "target_left", "target_right", \
+		"when_hurt", "when_move_left", "you":
 			return FACE_DIR + k + ".png"
 		_:
 			if k.ends_with(".png") or k.ends_with(".svg"):
@@ -309,8 +322,7 @@ func _make_cell(g: Dictionary, offer: bool, px: int = 0) -> Control:
 	var k: String = str(g.get("k", ""))
 	var t: String = str(g.get("t", ""))
 	var tint: String = str(g.get("tint", ""))
-	var border: String = str(g.get("border", ""))
-	var sup: String = str(g.get("sup", ""))
+	## border/sup retired for take-damage frame + bleed badge (icon-audit OPTION C / when_hurt).
 	var icon_id: String = str(g.get("id", ""))
 	var host := Control.new()
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -365,8 +377,10 @@ func _make_cell(g: Dictionary, offer: bool, px: int = 0) -> Control:
 			tex_key = "heart"
 		"skull":
 			tex_key = "skull"
-		"drop":
-			tex_key = "droplet"
+		"drop", "poison":
+			tex_key = "poison"
+		"take_hit":
+			tex_key = "take_hit"
 		"icon":
 			tex_key = icon_id
 		_:
@@ -395,27 +409,13 @@ func _make_cell(g: Dictionary, offer: bool, px: int = 0) -> Control:
 			if t == "0":
 				num.add_theme_font_size_override("font_size", num_fs + 2)
 				num.add_theme_constant_override("outline_size", OUTLINE_SIZE + 1)
+		## Take-hit C burst center sits a little high-left of the 24px box.
+		if tex_key == "take_hit":
+			num.offset_left = 1.0
+			num.offset_top = -2.0
+			num.offset_right = 1.0
+			num.offset_bottom = -2.0
 		host.add_child(num)
-
-	if border == "self":
-		var frame := Panel.new()
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0)
-		sb.border_color = SELF_BORDER
-		sb.set_border_width_all(1)
-		frame.add_theme_stylebox_override("panel", sb)
-		host.add_child(frame)
-
-	if sup == "bleed":
-		var drip := make_icon("droplet", false, px)
-		var s: float = float(px) * 0.45
-		drip.custom_minimum_size = Vector2(s, s)
-		drip.size = Vector2(s, s)
-		drip.position = Vector2(px - s, 0)
-		drip.modulate = Color("e06c75")
-		host.add_child(drip)
 
 	if tint == "blue" and t == "" and not pip_icon:
 		icon.modulate = TINT_BLUE

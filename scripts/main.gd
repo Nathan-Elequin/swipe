@@ -26596,26 +26596,26 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 	var n := str(view.get("number", ""))
 	match id:
 		"shuriken":
-			var step := "west" if _shuriken_dir_of(it) == 1 else "east"
+			## move_r / move_l = you move (plain east is only "then").
+			var step := "move_l" if _shuriken_dir_of(it) == 1 else "move_r"
 			var hit := n if n.is_valid_int() else "3"
 			return [[_fg("icon", "", "", "", "", step), _fg("impact", hit)]]
 		"crossbow":
-			return [[_fg("icon", "", "", "", "", "nw"), _fg("impact", n), _fg("icon", "", "", "", "", "ne")]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", n)]]
 		"double_axe":
 			return [[_fg("impact", n), _fg("icon", "", "", "", "", "cleave")]]
 		"longbow":
 			return [[_fg("impact", n), _fg("icon", "", "", "", "", "far")]]
 		"spiked_flail":
-			return [[_fg("impact", n, "", "", "bleed")]]
+			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("impact", n)]]
 		"ball_and_chain":
-			## Shared Draw-a-Card glyph (bag.png via "draw" alias).
-			return [[_fg("icon", "", "", "", "", "draw")]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "flee"), _fg("icon", "", "", "", "", "draw")]]
 		"spider_egg":
-			return [[_fg("impact", n, "", "self")]]
+			return [[_fg("take_hit", n)]]
 		"left_bracer":
-			return [[_fg("shield", n), _fg("icon", "", "", "", "", "nw")]]
+			return [[_fg("shield", n), _fg("icon", "", "", "", "", "target_left")]]
 		"bracers":
-			return [[_fg("shield", n), _fg("icon", "", "", "", "", "ne")]]
+			return [[_fg("shield", n), _fg("icon", "", "", "", "", "target_right")]]
 		"stone_wall":
 			return [[_fg("shield", n), _fg("icon", "", "", "", "", "retain")]]
 		"flying_saucer":
@@ -26632,17 +26632,39 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"ale_flagon":
 			return [[_fg("heart", "3"), _fg("icon", "", "", "", "", "draw")]]
 		"healing_potion":
-			return [[_fg("skull"), _fg("icon", "", "", "", "", "east"), _fg("heart", "3")]]
+			## Skull = you would die; east stays "then" (not move).
+			return [[_fg("icon", "", "", "", "", "you"), _fg("skull"), _fg("icon", "", "", "", "", "east"), _fg("heart", "3")]]
 		"pacemaker":
-			return [[_fg("heart", "+1")]]
+			return [[_fg("icon", "2", "", "", "", "when_hurt"), _fg("heart", "+1")]]
 		"cursed_scroll":
 			return [[_fg("heart", "6"), _fg("icon", "", "", "", "", "bar"), _fg("icon", "", "", "", "", "spin"), _fg("heart", "−1")]]
 		"grief_jar":
-			return [[_fg("shield", n, "", "", "bleed")]]
+			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("shield", n)]]
 		"shardplate":
-			return [[_fg("shield", n)]]
+			## Captain's Wheel — grows when you move left.
+			return [[_fg("icon", "", "", "", "", "when_move_left"), _fg("shield", n)]]
 		"love_potion":
-			return [[_fg("skull"), _fg("heart")]]
+			return [[_fg("skull"), _fg("icon", "", "", "", "", "random"), _fg("heart")]]
+		"sai":
+			return [[_fg("impact", n if n != "" else "2"), _fg("icon", "", "", "", "", "swap")]]
+		"spiked_shield":
+			var spike_n: String = n if n != "" else "3"
+			if str(view.get("kind", "")) == "BLK":
+				return [[_fg("shield", spike_n), _fg("icon", "", "", "", "", "swap")]]
+			return [[_fg("impact", spike_n), _fg("icon", "", "", "", "", "swap")]]
+		"knucklers":
+			return [[_fg("impact", n if n != "" else "0"), _fg("icon", "", "", "", "", "grow")]]
+		"breastplate":
+			return [[_fg("shield", n if n != "" else "2"), _fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "hand")]]
+		"lantern":
+			return [[_fg("heart", n if n != "" else "1"), _fg("icon", "", "", "", "", "grow")]]
+		"counting_beads":
+			return [[_fg("impact", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
+		"double_buckler":
+			## Idle Block face matches Bracers (shield + —), not a bare dash.
+			return [[_fg("shield", n if n != "" else "—")]]
+		"blood_pact":
+			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
 			var ch: Dictionary = _chakram_halves(it)
 			var row: Array = []
@@ -26654,20 +26676,20 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 				return [[_fg("text", "—")]]
 			return [row]
 		"kiss_of_death":
-			## Same 4-on-flask glyph as Poison Flask, plus Lifelink heart.
-			return [[_fg("icon", "4", "", "", "", "flask"), _fg("heart")]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", "4"), _fg("heart")]]
 		"venom_veins":
 			var flask_n: String = str(_venom_veins_flask_n()) if phase == "fighting" else n
 			var hp_s: String = str(maxi(0, hp)) if phase == "fighting" else n
 			return [[_fg("drop", hp_s), _fg("icon", flask_n, "", "", "", "flask"), _fg("icon", flask_n, "", "", "", "flask")]]
 		"tesla_coil":
+			## Word "Across" kept for Spin — do not drop player-facing text cells.
 			return [[_fg("skull"), _fg("text", "Across")]]
 		"spinning_top":
 			return [[_fg("skull", n), _fg("icon", "", "", "", "", "spin")]]
 		"signpost":
-			return [[_fg("shield", "7"), _fg("icon", "", "", "", "", "nw"), _fg("icon", "", "", "", "", "ne"), _fg("impact", "", "", "self")]]
+			return [[_fg("shield", "7"), _fg("icon", "", "", "", "", "target_either"), _fg("take_hit")]]
 		"poison_flask":
-			return [[_fg("drop", n if n != "" else str(_poison_dose(it)))]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", n if n != "" else str(_poison_dose(it)))]]
 		"miasma":
 			return [[_fg("drop", n if n != "" else "0")]]
 		"fangs":
@@ -26676,32 +26698,35 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			var ehp_s: String = "?"
 			if not hide_face and facing_index >= 0 and facing_index < wheel.size():
 				ehp_s = str(int(wheel[facing_index].get("hp", 0)))
-			return [[_fg("impact", hit_s, "", "self"), _fg("skull"), _fg("heart", ehp_s)]]
+			return [[_fg("take_hit", hit_s), _fg("skull"), _fg("heart", ehp_s)]]
 		"swift_sneaks":
-			## Left or right two seats — not a lone "2".
-			return [[_fg("icon", "", "", "", "", "west"), _fg("text", n if n != "" else "2"), _fg("icon", "", "", "", "", "east")]]
+			## Random left or right — move_rand die between arrows + distance.
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("text", n if n != "" else "2")]]
 		"smoke_bomb":
-			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "draw")]]
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "random"), _fg("icon", "", "", "", "", "draw")]]
 		"mute_stone":
 			return [[_fg("icon", "", "", "", "", "swap")]]
 		"polymorph":
-			return [[_fg("icon", "", "", "", "", "nw"), _fg("icon", "", "", "", "", "question"), _fg("icon", "", "", "", "", "ne")]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "question")]]
 		"da_boot", "sledgehammer", "last_match", "measuring_tape", "tithe_lantern":
 			return [[_fg("skull")]]
 		"napalm":
-			return [[_fg("heart", "=1")]]
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "you"), _fg("heart", "=1")]]
 		"rust":
 			return [[_fg("shield", n if n != "" else "2"), _fg("heart", "−1")]]
 		"lucky_nickel":
-			## Chance face (not a picker): 2 Block / 6 Block + −2 HP heart.
-			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "slash"), _fg("shield", "6"), _fg("heart", "−2")]]
+			## Coin flip (die), not a picker slash.
+			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "random"), _fg("shield", "6"), _fg("heart", "−2")]]
 		"quiet_bell":
 			return [[_fg("icon", "", "", "", "", "ban")]]
-		"hex", "toll":
+		"hex":
 			return [[_fg("skull", n)]]
+		"toll":
+			## Same countdown skull as Hex, plus "you" so it reads as you die.
+			return [[_fg("icon", "", "", "", "", "you"), _fg("skull", n)]]
 		"marble":
 			var mn := str(int(it.get("marble_n", 0)))
-			return [[_fg("impact", mn), _fg("icon", "", "", "", "", "slash"), _fg("shield", mn)]]
+			return [[_fg("impact", mn), _fg("icon", "", "", "", "", "random"), _fg("shield", mn)]]
 		"recycler":
 			## About-to-fire: green 0 sitting on the recycle (copy) icon.
 			## Counting 5→2 uses the big live number (empty glyphs) so dissolve
@@ -26710,6 +26735,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 				return [[_fg("icon", "0", "mint", "", "", "copy")]]
 			return []
 		"pocketwatch":
+			## Word kept for Spin (Longbow already uses `far`).
 			return [[_fg("text", "Across")]]
 		"grappling_hook":
 			return [[_fg("text", "Move"), _fg("icon", "", "", "", "", "draw")]]
@@ -26724,6 +26750,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"sling":
 			return [[_fg("text", "0"), _fg("icon", "", "", "", "", "draw")]]
 	if n == "—" or n == "-":
+		## Bare dash only when no item-specific recipe owns idle Block "—".
 		return [[_fg("text", "—")]]
 	var kind := str(view.get("kind", ""))
 	if kind == "ATK":
@@ -27318,11 +27345,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 		out["kind"] = "ATK"
 		out["n"] = 6
 		out["number"] = "6"
-		out["hp_cost"] = "−2"
+		## HP cost already on the face heart cell — no duplicate ♥−N chip.
+		out["hp_cost"] = ""
 	if str(it.get("card_id", "")) == "cursed_scroll":
-		out["hp_cost"] = "−1"
+		out["hp_cost"] = ""
 	if str(it.get("card_id", "")) == "rust":
-		out["hp_cost"] = "−1"
+		out["hp_cost"] = ""
+
 	var authored: String = str(it.get("card_color", ""))
 	if str(it.get("card_id", "")) == "marble":
 		out["fill"] = UxStyle.card_color_fill("yellow")
