@@ -2,7 +2,7 @@
 id: REQ-20261210-icon-audit
 status: open
 priority: high
-branch: cursor/item-icon-audit-wire-ba8f
+branch: cursor/face-word-cells-to-icons-0299
 created: 2026-12-10T16:00:00-06:00
 created_by: cloud-agent
 viewport: 1680x1040
@@ -12,6 +12,8 @@ entry: F5 playtest hub → Brand New (fresh save). Real-player path only — god
 # Icon audit hotbar faces (wired glyphs)
 
 Nathan approved the whole icon-audit set. Cloud wired draft pips/face glyphs into hotbar/offer ItemFace recipes. Local must prove the real player path.
+
+Follow-up (Dec 10 Spin relay): drop word cells Across / Move / Eject / Fill on Pocketwatch, Tesla Coil, Grappling Hook, Catapult, and Bag of Marbles — icons only (`across` / `move_rand` / `eject` / `fill`). Static before/after sheet: `design/visual/icon-audit/word_cells_after.png`.
 
 ## What to verify
 
@@ -37,6 +39,12 @@ Nathan approved the whole icon-audit set. Cloud wired draft pips/face glyphs int
 | 07 | fight hotbar | Hotbar holds **Spiked Flail** | when_hurt ring + impact number; no bleed sliver | 07-spiked-flail.png |
 | 08 | fight hotbar | Hotbar holds **Toll** and **Hex** (or sequential shots) | Toll has you-mark + skull; Hex is skull only — they must not match | 08-toll-hex.png |
 | 09 | draft offer | Fresh draft / offer panel showing any newly-glyphed item | Offer face uses same new glyph keys at 48px | 09-draft-offer.png |
+| 10 | fight hotbar | Hotbar holds **Pocketwatch** | Face is `across` glyph only — no word cell "Across" | 10-pocketwatch-across.png |
+| 11 | fight hotbar | Hotbar holds **Tesla Coil** | Face is skull + `across` — no word cell "Across" | 11-tesla-across.png |
+| 12 | fight hotbar | Hotbar holds **Grappling Hook** | Face is `move_rand` + draw — no word cell "Move" | 12-grappling-hook.png |
+| 13 | fight hotbar | Hotbar holds **Catapult** | Face is `eject` + draw — no word cell "Eject" | 13-catapult-eject.png |
+| 14 | fight hotbar | Hotbar holds **Bag of Marbles** | Face is `fill` glyph only — no word cell "Fill" | 14-bag-of-marbles.png |
+| 15 | static sheet | Cloud render `design/visual/icon-audit/word_cells_after.png` | Before/after of the five faces; after band has no Across/Move/Eject/Fill text | 15-word-cells-after.png |
 
 ## Pass criteria
 

@@ -45,6 +45,12 @@ static func recipes() -> Dictionary:
 		"arrow_head": [_c("impact", "6"), _c("heart", "−2")],
 		"rust": [_c("shield", "2"), _c("heart", "−1")],
 		"cursed_scroll": [_c("heart", "6"), _c("icon", "", "bar"), _c("icon", "", "spin"), _c("heart", "−1")],
+		## Word cells retired Dec 10 — Across / Move / Eject / Fill → icons only.
+		"pocketwatch": [_c("icon", "", "across")],
+		"tesla_coil": [_c("skull"), _c("icon", "", "across")],
+		"grappling_hook": [_c("icon", "", "move_rand"), _c("icon", "", "draw")],
+		"catapult": [_c("icon", "", "eject"), _c("icon", "", "draw")],
+		"bag_of_marbles": [_c("icon", "", "fill")],
 	}
 
 
@@ -83,6 +89,11 @@ static func required_keys() -> Dictionary:
 		"quiet_bell": ["ban"],
 		"love_potion": ["random"],
 		"healing_potion": ["you"],
+		"pocketwatch": ["across"],
+		"tesla_coil": ["across"],
+		"grappling_hook": ["move_rand", "draw"],
+		"catapult": ["eject", "draw"],
+		"bag_of_marbles": ["fill"],
 	}
 
 
