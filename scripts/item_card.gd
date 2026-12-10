@@ -302,15 +302,12 @@ func setup(
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_icon)
-	if p_id == "swift_sneaks":
-		var arc := preload("res://scripts/move_arc_icon.gd").new()
-		arc.name = "MoveArc"
-		_icon.add_child(arc)
 
 	var num_host := Control.new()
 	num_host.custom_minimum_size = Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
 	num_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	num_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	num_host.clip_contents = true
 	col.add_child(num_host)
 	_num_host = num_host
 
@@ -2725,17 +2722,9 @@ func adopt_identity(p_id: String, title: String, icon: Texture2D, p_kind: String
 	if _icon:
 		_icon.modulate.a = 1.0
 		_icon.texture = icon
-		var arc: Node = _icon.get_node_or_null("MoveArc")
-		var want_arc: bool = p_id == "swift_sneaks"
-		if p_id == "shuriken" and arc != null:
-			arc.queue_free()
-			arc = null
-		if want_arc and arc == null:
-			var move_arc := preload("res://scripts/move_arc_icon.gd").new()
-			move_arc.name = "MoveArc"
-			_icon.add_child(move_arc)
-		elif not want_arc and arc != null:
-			arc.queue_free()
+		var leftover_arc: Node = _icon.get_node_or_null("MoveArc")
+		if leftover_arc != null:
+			leftover_arc.queue_free()
 	set_title(title)
 	if _mark != null:
 		_mark.texture = mark
@@ -2933,11 +2922,6 @@ func _draw() -> void:
 				col = col.lerp(Color.WHITE, _pip_flash)
 			draw_circle(p, 6.0, Color("100e0c", 0.85))
 			draw_circle(p, 4.5 if on else 3.0, col)
-	if card_id == "swift_sneaks" and not spent:
-		var foot := Vector2(16.0, 16.0)
-		draw_circle(foot, 7.0, Color("100e0c", 0.9))
-		draw_arc(foot, 5.0, 0.4, PI - 0.2, 10, Color("f0e6d8"), 1.6, true)
-		draw_line(foot + Vector2(-3, 2), foot + Vector2(4, 3), Color("f0e6d8"), 1.4, true)
 
 
 func _draw_upgrade_chevrons(pulse: float) -> void:

@@ -3,14 +3,21 @@ class_name ItemFace
 ## Hotbar / offer face glyphs. Paths stay on PNG faces; recipes live in main._face_rows.
 
 ## Idle hotbar glyphs: 24 → 36 (+50%, #297) → 43 (+20% retune, 2026-11-02). Offer stays 48.
+## Four-pip rows (Lucky Nickel, Throwing Knife, Cursed Scroll, Signpost) are
+## 4×43+gaps = 178px; the idle face band is ~158px, so those rows shrink to fit.
 const SIZE_HOTBAR := 43
 const SIZE_OFFER := 48
+const SIZE_HOTBAR_MIN := 28
 const FONT_HOTBAR := 22
 const FONT_OFFER := 22
 const FONT_TEXT_HOTBAR := 19
 const FONT_TEXT_OFFER := 18
 const OUTLINE := Color("100e0c")
 const OUTLINE_SIZE := 4
+## Keep a couple of pixels inside the gold rim so outlines do not kiss the frame.
+const FACE_INSET := 4
+## Idle num_host is CARD_W − 14 (item_card.gd). Used before the first layout pass.
+const IDLE_FACE_BUDGET := 154.0
 ## Idle glyph row: 2px between pip icons. A word next to Draw (Move + bag) needs
 ## about one space so the letters do not sit on the icon.
 const GAP_ICON := 2
@@ -41,12 +48,23 @@ static var _cache: Dictionary = {}
 var _col: VBoxContainer
 ## Set by ItemCard.set_showcase — do not guess from host height (idle host expands).
 var _offer_mode: bool = false
+var _rows_data: Array = []
+var _rebuilding: bool = false
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
 	if _col == null:
 		_ensure_col()
+	if not resized.is_connected(_on_resized):
+		resized.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	if _rebuilding or _rows_data.is_empty():
+		return
+	_rebuild_rows()
 
 
 func set_offer_mode(on: bool) -> void:
@@ -125,30 +143,37 @@ static func tex_for(key: String) -> Texture2D:
 
 
 ## TextureRect sized for the hotbar (43) or offer card (48), nearest filter.
-static func make_icon(key: String, offer: bool = false) -> TextureRect:
+static func make_icon(key: String, offer: bool = false, px_override: int = 0) -> TextureRect:
 	var tr := TextureRect.new()
-	var px: int = SIZE_OFFER if offer else SIZE_HOTBAR
+	var px: int = px_override
+	if px <= 0:
+		px = SIZE_OFFER if offer else SIZE_HOTBAR
 	tr.custom_minimum_size = Vector2(px, px)
 	tr.size = Vector2(px, px)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.clip_contents = true
 	tr.texture = tex_for(key)
 	return tr
 
 
 ## Number centered on a face icon. Outline #100e0c, size 4.
-static func make_number(text: String, offer: bool = false) -> Label:
+static func make_number(text: String, offer: bool = false, font_px: int = 0) -> Label:
 	var lab := Label.new()
 	lab.text = text
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.clip_contents = true
 	lab.add_theme_color_override("font_outline_color", OUTLINE)
 	lab.add_theme_constant_override("outline_size", OUTLINE_SIZE)
-	lab.add_theme_font_size_override("font_size", FONT_OFFER if offer else FONT_HOTBAR)
+	var fs: int = font_px
+	if fs <= 0:
+		fs = FONT_OFFER if offer else FONT_HOTBAR
+	lab.add_theme_font_size_override("font_size", fs)
 	return lab
 
 
@@ -158,30 +183,111 @@ func _is_offer() -> bool:
 
 ## rows: Array of row Arrays; each cell is {_fg} dict {k,t,tint,border,sup,id}.
 func set_rows(rows: Array) -> void:
+	_rows_data = rows
+	_rebuild_rows()
+
+
+func _rebuild_rows() -> void:
+	if _rebuilding:
+		return
+	_rebuilding = true
 	_ensure_col()
 	for c in _col.get_children():
 		_col.remove_child(c)
 		c.queue_free()
-	if rows.is_empty():
+	if _rows_data.is_empty():
+		_rebuilding = false
 		return
 	var offer: bool = _is_offer()
-	for row_v in rows:
+	var budget: float = _face_budget()
+	for row_v in _rows_data:
 		if typeof(row_v) != TYPE_ARRAY:
 			continue
 		var row: Array = row_v
+		var px: int = fitted_icon_px(row, budget, offer)
 		var h := HBoxContainer.new()
 		h.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_theme_constant_override("separation", _row_gap(row))
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.clip_contents = true
 		for cell_v in row:
 			if typeof(cell_v) != TYPE_DICTIONARY:
 				continue
-			var cell: Control = _make_cell(cell_v as Dictionary, offer)
+			var cell: Control = _make_cell(cell_v as Dictionary, offer, px)
 			if cell != null:
 				h.add_child(cell)
 		if h.get_child_count() > 0:
 			_col.add_child(h)
+	_rebuilding = false
+
+
+func _face_budget() -> float:
+	if size.x > 8.0:
+		return maxf(48.0, size.x - float(FACE_INSET))
+	if _is_offer():
+		return 220.0
+	return IDLE_FACE_BUDGET
+
+
+## Icon edge for one row so the whole recipe stays inside `budget`.
+static func fitted_icon_px(row: Array, budget: float, offer: bool = false) -> int:
+	var base: int = SIZE_OFFER if offer else SIZE_HOTBAR
+	var floor_px: int = 32 if offer else SIZE_HOTBAR_MIN
+	var need: float = estimate_row_width(row, base, offer)
+	if need <= budget or need <= 1.0:
+		return base
+	var scaled: int = int(floor(float(base) * (budget / need)))
+	return clampi(scaled, floor_px, base)
+
+
+static func estimate_row_width(row: Array, px: int, offer: bool = false) -> float:
+	var n := 0
+	var w := 0.0
+	var has_text := false
+	var has_other := false
+	for cell_v in row:
+		if typeof(cell_v) != TYPE_DICTIONARY:
+			continue
+		var g: Dictionary = cell_v
+		var k: String = str(g.get("k", ""))
+		n += 1
+		if k == "text":
+			has_text = true
+			w += float(_text_cell_width(str(g.get("t", "")), px, offer))
+		elif k == "bar" or str(g.get("id", "")) == "bar":
+			has_other = true
+			w += 6.0
+		else:
+			has_other = true
+			w += float(px)
+	if n <= 0:
+		return 0.0
+	var gap: int = GAP_TEXT_ICON if (has_text and has_other) else GAP_ICON
+	return w + float(gap * (n - 1))
+
+
+static func _text_cell_width(t: String, px: int, offer: bool) -> int:
+	var fs: int = FONT_TEXT_OFFER if offer else FONT_TEXT_HOTBAR
+	fs = maxi(10, int(round(float(fs) * float(px) / float(SIZE_OFFER if offer else SIZE_HOTBAR))))
+	var tw: int = int(ceil(ThemeDB.fallback_font.get_string_size(
+		t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs
+	).x))
+	return maxi(px, tw + OUTLINE_SIZE)
+
+
+static func _number_font_px(text: String, px: int, offer: bool) -> int:
+	var base_fs: int = FONT_OFFER if offer else FONT_HOTBAR
+	var fs: int = maxi(10, int(round(float(base_fs) * float(px) / float(SIZE_OFFER if offer else SIZE_HOTBAR))))
+	if text == "":
+		return fs
+	var font: Font = ThemeDB.fallback_font
+	while fs > 10:
+		var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(OUTLINE_SIZE)
+		if tw <= float(px) - 2.0:
+			return fs
+		fs -= 1
+	return fs
 
 
 func _row_gap(row: Array) -> int:
@@ -199,7 +305,7 @@ func _row_gap(row: Array) -> int:
 	return GAP_ICON
 
 
-func _make_cell(g: Dictionary, offer: bool) -> Control:
+func _make_cell(g: Dictionary, offer: bool, px: int = 0) -> Control:
 	var k: String = str(g.get("k", ""))
 	var t: String = str(g.get("t", ""))
 	var tint: String = str(g.get("tint", ""))
@@ -208,7 +314,9 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 	var icon_id: String = str(g.get("id", ""))
 	var host := Control.new()
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var px: int = SIZE_OFFER if offer else SIZE_HOTBAR
+	host.clip_contents = true
+	if px <= 0:
+		px = SIZE_OFFER if offer else SIZE_HOTBAR
 
 	if k == "bar" or icon_id == "bar":
 		var bar := ColorRect.new()
@@ -226,9 +334,11 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lab.clip_contents = true
 		lab.add_theme_color_override("font_outline_color", OUTLINE)
 		lab.add_theme_constant_override("outline_size", OUTLINE_SIZE)
 		var fs: int = FONT_TEXT_OFFER if offer else FONT_TEXT_HOTBAR
+		fs = maxi(10, int(round(float(fs) * float(px) / float(SIZE_OFFER if offer else SIZE_HOTBAR))))
 		lab.add_theme_font_size_override("font_size", fs)
 		## length * 9 was narrower than "Move" / "Eject" plus outline, so the
 		## word drew on top of the Draw bag. Size from the live font instead.
@@ -263,7 +373,7 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 			if tex_key == "":
 				tex_key = k
 
-	var icon := make_icon(tex_key, offer)
+	var icon := make_icon(tex_key, offer, px)
 	if tex_key == "west":
 		icon.flip_h = true
 	host.custom_minimum_size = Vector2(px, px)
@@ -274,7 +384,8 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 	var mint_tint: bool = tint == "mint" or tint == "green"
 
 	if t != "":
-		var num := make_number(t, offer)
+		var num_fs: int = _number_font_px(t, px, offer)
+		var num := make_number(t, offer, num_fs)
 		# Pip art is already colored — skip blue/mint tint on the number sitting on it.
 		if tint == "blue" and not pip_icon:
 			num.add_theme_color_override("font_color", TINT_BLUE)
@@ -282,7 +393,7 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 			num.add_theme_color_override("font_color", TINT_MINT)
 			## Recycler armed zero — slightly louder than a normal face pip number.
 			if t == "0":
-				num.add_theme_font_size_override("font_size", (FONT_OFFER if offer else FONT_HOTBAR) + 4)
+				num.add_theme_font_size_override("font_size", num_fs + 2)
 				num.add_theme_constant_override("outline_size", OUTLINE_SIZE + 1)
 		host.add_child(num)
 
@@ -298,7 +409,7 @@ func _make_cell(g: Dictionary, offer: bool) -> Control:
 		host.add_child(frame)
 
 	if sup == "bleed":
-		var drip := make_icon("droplet", false)
+		var drip := make_icon("droplet", false, px)
 		var s: float = float(px) * 0.45
 		drip.custom_minimum_size = Vector2(s, s)
 		drip.size = Vector2(s, s)

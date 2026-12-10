@@ -26615,6 +26615,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			if not hide_face and facing_index >= 0 and facing_index < wheel.size():
 				ehp_s = str(int(wheel[facing_index].get("hp", 0)))
 			return [[_fg("impact", hit_s, "", "self"), _fg("skull"), _fg("heart", ehp_s)]]
+		"swift_sneaks":
+			## Left or right two seats — not a lone "2".
+			return [[_fg("icon", "", "", "", "", "west"), _fg("text", n if n != "" else "2"), _fg("icon", "", "", "", "", "east")]]
 		"smoke_bomb":
 			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "draw")]]
 		"mute_stone":

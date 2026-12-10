@@ -277,6 +277,19 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", '_fg("shield", "6")')
 		and _source_contains("res://scripts/main.gd", '_fg("heart", "−2")')
 	) or failed
+	failed = _check(
+		failed,
+		"face_glyphs_fit_idle_budget",
+		_source_contains("res://scripts/item_face.gd", "func fitted_icon_px")
+		and _source_contains("res://scripts/item_face.gd", "IDLE_FACE_BUDGET")
+	) or failed
+	failed = _check(
+		failed,
+		"swift_sneaks_face_left_or_right",
+		_source_contains("res://scripts/main.gd", '"swift_sneaks":')
+		and _source_contains("res://scripts/main.gd", '", "", "", "", "west")')
+		and _source_contains("res://scripts/main.gd", '", "", "", "", "east")')
+	) or failed
 
 	## 16) Ball & Chain: Flee Neighbor → Spin lands → Draw a Card; shared draw face glyph.
 	failed = _check(failed, "runtime_has_ball_and_chain", _runtime_has_item("ball_and_chain")) or failed
