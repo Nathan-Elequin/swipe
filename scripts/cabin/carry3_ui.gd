@@ -12,31 +12,41 @@ const ITEM_CARD := preload("res://scripts/item_card.gd")
 const BUCKET := preload("res://scripts/bucket_rules.gd")
 
 ## Header sits above the painted plate so title/keeping never cover the wood rim.
-const TITLE_R := Rect2(240, 10, 1200, 44)
-const HINT_R := Rect2(280, 52, 1120, 34)
-const KEEPING_R := Rect2(280, 86, 1120, 30)
+const TITLE_R := Rect2(240, 6, 1200, 40)
+## Hint gets two clean lines so "Take up to 3." is not cramped against the rim.
+const HINT_R := Rect2(260, 46, 1160, 42)
+const KEEPING_R := Rect2(280, 88, 1120, 26)
 ## Native backpack_plate.png is 1200×880. Top rim band (~0–100 local) stays clear of text.
 const PANEL := Rect2(240, 120, 1200, 880)
 ## Open interior of the plate (local to PANEL). Used by selftest + layout.
 const PLATE_OPEN := Rect2(72, 108, 1056, 640)
 ## Top rim band of the plate texture — title must not intersect this in screen space.
 const PLATE_RIM_TOP_H := 100.0
-const POOL_R := Rect2(320, 250, 760, 620)
-const BAG_ZONE := Rect2(1100, 250, 280, 560)
-const SLOT_W := 236.0
-const SLOT_H := 160.0
-const SLOT_GAP_Y := 18.0
-const DELVE_R := Rect2(1100, 860, 256, 72)
-const DELVE_CAP_R := Rect2(1100, 934, 256, 32)
+## Pool + bag + Delve stay inside the *painted* open well (leather bottom eats ~120px
+## below the geometric PLATE_OPEN end). Keep a clear margin above the buckle.
+## Plate open screen: (312, 228) → (1368, 868); usable well ~ends near y=800.
+const POOL_R := Rect2(328, 248, 700, 548)
+const BAG_ZONE := Rect2(1048, 248, 292, 410)
+const SLOT_W := 256.0
+## Idle ItemCard is 172×148 — slot must be tall enough for BAG_CARD_SCALE.
+const SLOT_H := 128.0
+const SLOT_GAP_Y := 8.0
+const DELVE_R := Rect2(1058, 678, 272, 68)
+const DELVE_CAP_R := Rect2(1058, 750, 272, 44)
+const READY_MIN_FONT := 24
 const REMINDER_PANEL := Rect2(520, 300, 640, 360)
 const REMINDER_TITLE := Rect2(560, 330, 560, 48)
 const REMINDER_BODY := Rect2(560, 390, 560, 120)
 const REMINDER_OK := Rect2(560, 540, 240, 72)
 const REMINDER_NO := Rect2(840, 540, 280, 72)
 
-## Pool cards: showcase ItemCard scaled to stay readable at 1680×1040.
-const POOL_CARD_SCALE := 0.92
-const BAG_CARD_SCALE := 0.72
+## Pool: 2 columns, scale chosen so two full rows fit in POOL_R (no mid-card wood clip).
+## Cell reserves hover pad so a rim never spills into the neighbour.
+const POOL_COLS := 2
+const POOL_CARD_SCALE := 0.72
+const POOL_HOVER_PAD := 8.0
+const POOL_CELL_GAP := 8.0
+const BAG_CARD_SCALE := 0.82
 
 var cabin
 var art
@@ -54,12 +64,14 @@ var _plate: TextureRect
 var _title: FitLabelBox
 var _hint: FitLabelBox
 var _keeping: FitLabelBox
+var _pool_scroll: ScrollContainer
 var _pool_host: Control
 var _bag_host: Control
 var _slots: Array = []
 var _delve_btn: TextureButton
 var _delve_label: FitLabelBox
 var _delve_caption: FitLabelBox
+var _hover_uid: int = -1
 
 var _reminder_root: Control
 var _reminder_scrim: ColorRect
@@ -121,6 +133,29 @@ func pool_rect() -> Rect2:
 
 func bag_zone_rect() -> Rect2:
 	return BAG_ZONE
+
+
+## Screen-space open interior of the backpack plate (content must stay inside).
+func plate_inner_rect() -> Rect2:
+	return Rect2(PANEL.position + PLATE_OPEN.position, PLATE_OPEN.size)
+
+
+func delve_caption_rect() -> Rect2:
+	return DELVE_CAP_R
+
+
+func ready_min_font() -> int:
+	return READY_MIN_FONT
+
+
+## Cell size for one pool card (includes hover pad). Exposed for selftests.
+func pool_cell_size() -> Vector2:
+	var card_w := ITEM_CARD.SHOW_W * POOL_CARD_SCALE
+	var card_h := ITEM_CARD.SHOW_H * POOL_CARD_SCALE
+	return Vector2(
+		card_w + POOL_HOVER_PAD * 2.0 + POOL_CELL_GAP,
+		card_h + POOL_HOVER_PAD * 2.0 + POOL_CELL_GAP
+	)
 
 
 func open_overlay(items: Array, selection: Array = []) -> void:
@@ -220,8 +255,8 @@ func _build_overlay() -> void:
 	_hint = KIT.fit_label(
 		"carry3.overlay.hint",
 		HINT_R,
-		22,
-		14,
+		20,
+		15,
 		2,
 		KIT.CREAM,
 		HORIZONTAL_ALIGNMENT_CENTER,
@@ -232,7 +267,7 @@ func _build_overlay() -> void:
 	_keeping = KIT.fit_label(
 		"carry3.overlay.keeping",
 		KEEPING_R,
-		26,
+		24,
 		16,
 		1,
 		Color("ffd84a"),
@@ -241,14 +276,21 @@ func _build_overlay() -> void:
 		65
 	)
 	add_child(_keeping)
+	_pool_scroll = ScrollContainer.new()
+	_pool_scroll.name = "LeavePoolScroll"
+	_pool_scroll.position = POOL_R.position
+	_pool_scroll.size = POOL_R.size
+	_pool_scroll.z_index = 60
+	_pool_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pool_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_pool_scroll.clip_contents = true
+	add_child(_pool_scroll)
 	_pool_host = Control.new()
 	_pool_host.name = "LeavePool"
-	_pool_host.position = POOL_R.position
-	_pool_host.size = POOL_R.size
-	_pool_host.z_index = 60
 	_pool_host.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pool_host.clip_contents = true
-	add_child(_pool_host)
+	_pool_host.clip_contents = false
+	_pool_scroll.add_child(_pool_host)
 	_bag_host = Control.new()
 	_bag_host.name = "BagZone"
 	_bag_host.position = BAG_ZONE.position
@@ -270,12 +312,13 @@ func _build_overlay() -> void:
 	bag_well.patch_margin_bottom = 12
 	bag_well.position = Vector2(8, 8)
 	bag_well.size = Vector2(BAG_ZONE.size.x - 16.0, BAG_ZONE.size.y - 16.0)
-	bag_well.modulate = Color(1, 1, 1, 0.55)
+	## Quieter well — fewer competing outlines against slot pads + mini cards.
+	bag_well.modulate = Color(1, 1, 1, 0.28)
 	bag_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag_host.add_child(bag_well)
 	_slots.clear()
 	var slot_x := (BAG_ZONE.size.x - SLOT_W) * 0.5
-	var slot_y0 := 24.0
+	var slot_y0 := 16.0
 	for i in 3:
 		var slot := Control.new()
 		slot.name = "Slot_%d" % i
@@ -283,7 +326,7 @@ func _build_overlay() -> void:
 		slot.size = Vector2(SLOT_W, SLOT_H)
 		slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot.clip_contents = false
+		slot.clip_contents = true
 		var pad := TextureRect.new()
 		pad.name = "Pad"
 		pad.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -338,14 +381,15 @@ func _build_overlay() -> void:
 	_delve_caption = KIT.fit_label(
 		"carry3.overlay.ready",
 		DELVE_CAP_R,
-		22,
-		14,
+		34,
+		READY_MIN_FONT,
 		1,
-		KIT.CREAM,
+		Color("ffd84a"),
 		HORIZONTAL_ALIGNMENT_CENTER,
 		VERTICAL_ALIGNMENT_CENTER,
 		71
 	)
+	_delve_caption.set_outline(Color("100e0c"), 5)
 	add_child(_delve_caption)
 
 
@@ -431,6 +475,8 @@ func _set_overlay_visible(on: bool) -> void:
 	_title.visible = on
 	_hint.visible = on
 	_keeping.visible = on
+	if _pool_scroll:
+		_pool_scroll.visible = on
 	_pool_host.visible = on
 	_bag_host.visible = on
 	_delve_btn.visible = on
@@ -466,6 +512,7 @@ func _clear_host(host: Control) -> void:
 
 func _rebuild_lists() -> void:
 	_clear_host(_pool_host)
+	_hover_uid = -1
 	var packed: Dictionary = {}
 	for raw in _selection:
 		packed[int(raw)] = true
@@ -480,9 +527,14 @@ func _rebuild_lists() -> void:
 		ordered.append(it)
 		if packed.has(uid):
 			keep_items.append(it)
-	var cols := 3
-	var cell_w := ITEM_CARD.SHOW_W * POOL_CARD_SCALE + 18.0
-	var cell_h := ITEM_CARD.SHOW_H * POOL_CARD_SCALE + 22.0
+	var cell: Vector2 = pool_cell_size()
+	var cols := POOL_COLS
+	var rows := int(ceili(float(ordered.size()) / float(cols))) if ordered.size() > 0 else 0
+	_pool_host.custom_minimum_size = Vector2(
+		maxf(POOL_R.size.x - 8.0, float(cols) * cell.x + 8.0),
+		maxf(cell.y, float(rows) * cell.y + 8.0)
+	)
+	_pool_host.size = _pool_host.custom_minimum_size
 	for i in ordered.size():
 		var it: Dictionary = ordered[i]
 		var uid: int = int(it.get("uid", -1))
@@ -490,7 +542,7 @@ func _rebuild_lists() -> void:
 		var col: int = i % cols
 		var row: int = i / cols
 		var wrap := _make_pool_card(it, chosen)
-		wrap.position = Vector2(float(col) * cell_w + 8.0, float(row) * cell_h + 8.0)
+		wrap.position = Vector2(float(col) * cell.x + 4.0, float(row) * cell.y + 4.0)
 		_pool_host.add_child(wrap)
 	for i in 3:
 		var slot: Control = _slots[i]
@@ -502,13 +554,16 @@ func _rebuild_lists() -> void:
 			nested.free()
 		if i < keep_items.size():
 			var kit: Dictionary = keep_items[i]
+			## Quiet filled pad — the mini ItemCard is the readable surface (no thick double rim).
 			pad.texture = KIT.ui_tex("carry3/slot_filled_64")
-			rim.visible = true
+			pad.modulate = Color(1, 1, 1, 0.35)
+			rim.visible = false
 			var mini := _make_bag_card(kit)
 			host.add_child(mini)
 			slot.set_meta("uid", int(kit.get("uid", -1)))
 		else:
 			pad.texture = KIT.ui_tex("carry3/slot_empty_dashed_64")
+			pad.modulate = Color.WHITE
 			rim.visible = false
 			slot.set_meta("uid", -1)
 	_refresh_keeping_and_delve()
@@ -519,79 +574,111 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 	var wrap := Control.new()
 	var card_w := ITEM_CARD.SHOW_W * POOL_CARD_SCALE
 	var card_h := ITEM_CARD.SHOW_H * POOL_CARD_SCALE
-	wrap.size = Vector2(card_w + 8.0, card_h + 28.0)
+	var cell: Vector2 = pool_cell_size()
+	wrap.name = "PoolCell"
+	wrap.size = cell
+	wrap.clip_contents = true
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var uid: int = int(it.get("uid", -1))
 	wrap.set_meta("uid", uid)
 	wrap.set_meta("chosen", chosen)
+	wrap.set_meta("cell_rect", Rect2(Vector2.ZERO, cell))
+
+	## In-cell hover panel — sized to the card + pad, never the full cell edge.
+	var hover_rim := Panel.new()
+	hover_rim.name = "HoverRim"
+	var hover_sb := StyleBoxFlat.new()
+	hover_sb.bg_color = Color(1, 1, 1, 0.0)
+	hover_sb.border_color = Color("ffd84a")
+	hover_sb.set_border_width_all(3)
+	hover_sb.set_corner_radius_all(8)
+	hover_rim.add_theme_stylebox_override("panel", hover_sb)
+	hover_rim.position = Vector2(POOL_HOVER_PAD - 4.0, POOL_HOVER_PAD - 4.0)
+	hover_rim.size = Vector2(card_w + 8.0, card_h + 8.0)
+	hover_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_rim.visible = false
+	hover_rim.z_index = 1
+	wrap.add_child(hover_rim)
+
 	var card: Control = _spawn_item_card(it, true)
 	card.name = "ItemCard"
-	card.position = Vector2(4, 0)
+	card.position = Vector2(POOL_HOVER_PAD, POOL_HOVER_PAD)
 	card.scale = Vector2(POOL_CARD_SCALE, POOL_CARD_SCALE)
-	## Dim + check rim when already packed so the pool still shows the pick.
+	card.z_index = 2
+	if card.has_method("set_hover_lift"):
+		card.set_hover_lift(false)
+	if card.has_method("set_rest_scale"):
+		card.set_rest_scale(Vector2(POOL_CARD_SCALE, POOL_CARD_SCALE))
+	## Keep = dim + gold keep rim. Leave = full brightness, no tiny tag / empty checkbox.
 	if chosen:
-		card.modulate = Color(0.55, 0.55, 0.55, 0.92)
+		card.modulate = Color(0.58, 0.58, 0.58, 0.95)
 	wrap.add_child(card)
+
 	if chosen:
-		var check := TextureRect.new()
-		check.name = "ChosenMark"
-		check.texture = KIT.ui_tex("carry3/keep_rim_64")
-		check.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		check.stretch_mode = TextureRect.STRETCH_SCALE
-		check.position = Vector2(card_w - 36.0, 6.0)
-		check.size = Vector2(32, 32)
-		check.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		check.z_index = 8
-		wrap.add_child(check)
-	else:
-		var chip := TextureRect.new()
-		chip.texture = KIT.ui_tex("carry3/leave_chip")
-		chip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		chip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		chip.stretch_mode = TextureRect.STRETCH_SCALE
-		chip.position = Vector2((card_w - 72.0) * 0.5, card_h + 2.0)
-		chip.size = Vector2(72, 18)
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wrap.add_child(chip)
-		var lab := KIT.fit_label(
-			"carry3.overlay.leave",
-			Rect2((card_w - 72.0) * 0.5, card_h, 72, 22),
-			14,
-			10,
-			1,
-			KIT.CREAM,
-			HORIZONTAL_ALIGNMENT_CENTER,
-			VERTICAL_ALIGNMENT_CENTER,
-			2
-		)
-		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wrap.add_child(lab)
+		var keep_rim := Panel.new()
+		keep_rim.name = "ChosenMark"
+		var keep_sb := StyleBoxFlat.new()
+		keep_sb.bg_color = Color(0, 0, 0, 0)
+		keep_sb.border_color = Color("e8c36a")
+		keep_sb.set_border_width_all(3)
+		keep_sb.set_corner_radius_all(8)
+		keep_rim.add_theme_stylebox_override("panel", keep_sb)
+		keep_rim.position = Vector2(POOL_HOVER_PAD - 3.0, POOL_HOVER_PAD - 3.0)
+		keep_rim.size = Vector2(card_w + 6.0, card_h + 6.0)
+		keep_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		keep_rim.z_index = 3
+		wrap.add_child(keep_rim)
+		## Solid keep pip (filled) — not an empty checkbox; NEW star stays top-right on the card.
+		var pip := Label.new()
+		pip.name = "KeepPip"
+		pip.text = "●"
+		pip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pip.add_theme_font_size_override("font_size", 16)
+		pip.add_theme_color_override("font_color", Color("ffd84a"))
+		pip.add_theme_color_override("font_outline_color", Color("100e0c"))
+		pip.add_theme_constant_override("outline_size", 3)
+		pip.position = Vector2(POOL_HOVER_PAD + 4.0, POOL_HOVER_PAD + 2.0)
+		pip.size = Vector2(22, 22)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip.z_index = 6
+		wrap.add_child(pip)
 	## One click path only: ItemCard.picked (release). Do not also bind wrap.gui_input.
 	if card.has_signal("picked"):
 		card.picked.connect(_on_card_picked.bind(uid))
 	if card.has_signal("hovered"):
-		card.hovered.connect(_on_card_hovered.bind(it, card))
+		card.hovered.connect(_on_card_hovered.bind(it, card, wrap, uid))
 	if card.has_signal("unhovered"):
-		card.unhovered.connect(_on_card_unhovered)
+		card.unhovered.connect(_on_card_unhovered.bind(wrap, uid))
 	return wrap
 
 
 func _make_bag_card(it: Dictionary) -> Control:
 	var card: Control = _spawn_item_card(it, false)
 	card.name = "BagCard"
-	## Idle plate size, scaled into the slot — same ItemCard path as the pool/hotbar.
+	## Idle plate, scaled to fill the slot — same ItemCard path as the hotbar.
 	if card.has_method("set_showcase"):
 		card.set_showcase(false)
+	if card.has_method("set_hover_lift"):
+		card.set_hover_lift(false)
 	card.custom_minimum_size = Vector2(ITEM_CARD.CARD_W, ITEM_CARD.CARD_H)
 	card.size = Vector2(ITEM_CARD.CARD_W, ITEM_CARD.CARD_H)
-	card.scale = Vector2(BAG_CARD_SCALE, BAG_CARD_SCALE)
+	## Fit the larger side of the slot while keeping aspect; prefer readable title.
+	var fit_x: float = (SLOT_W - 16.0) / ITEM_CARD.CARD_W
+	var fit_y: float = (SLOT_H - 12.0) / ITEM_CARD.CARD_H
+	var sc: float = minf(BAG_CARD_SCALE, minf(fit_x, fit_y))
+	card.scale = Vector2(sc, sc)
+	if card.has_method("set_rest_scale"):
+		card.set_rest_scale(Vector2(sc, sc))
 	card.position = Vector2(
-		(SLOT_W - ITEM_CARD.CARD_W * BAG_CARD_SCALE) * 0.5,
-		(SLOT_H - ITEM_CARD.CARD_H * BAG_CARD_SCALE) * 0.5
+		(SLOT_W - ITEM_CARD.CARD_W * sc) * 0.5,
+		(SLOT_H - ITEM_CARD.CARD_H * sc) * 0.5
 	)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Hide new-star on bag copies — pool already shows collection state; bag is the destination.
+	if card.has_method("set_new_star"):
+		card.set_new_star(false)
 	return card
 
 
@@ -704,11 +791,18 @@ func _refresh_keeping_and_delve() -> void:
 	if locked:
 		_delve_btn.texture_normal = KIT.ui_tex("carry3/delve_locked_badged")
 		_delve_btn.texture_hover = KIT.ui_tex("carry3/delve_locked_badged")
+		_delve_caption.font_color = Color("e07a7a")
 		_delve_caption.set_copy("carry3.overlay.locked", {"n": n})
 	else:
 		_delve_btn.texture_normal = KIT.ui_tex("carry3/delve_normal")
 		_delve_btn.texture_hover = KIT.ui_tex("carry3/delve_hover")
+		_delve_caption.font_color = Color("ffd84a")
 		_delve_caption.set_copy("carry3.overlay.ready", {"n": n})
+	_delve_caption.set_outline(Color("100e0c"), 5)
+	## Re-assert min size after copy fit (caption must stay readable at 1680×1040).
+	_delve_caption.min_font_size = READY_MIN_FONT
+	_delve_caption.max_font_size = maxi(READY_MIN_FONT, 34)
+	_delve_caption.fit()
 
 
 func _push_selection_to_main() -> void:
@@ -737,7 +831,13 @@ func _on_card_picked(uid: int) -> void:
 	_toggle(uid)
 
 
-func _on_card_hovered(it: Dictionary, card: Control) -> void:
+func _on_card_hovered(it: Dictionary, card: Control, wrap: Control, uid: int) -> void:
+	_hover_uid = uid
+	if wrap != null and is_instance_valid(wrap):
+		wrap.z_index = 8
+		var rim: CanvasItem = wrap.get_node_or_null("HoverRim") as CanvasItem
+		if rim:
+			rim.visible = true
 	if main == null:
 		return
 	## Same inspect / hover plate path as the hotbar, allowed while this overlay is open.
@@ -747,7 +847,14 @@ func _on_card_hovered(it: Dictionary, card: Control) -> void:
 		main._on_item_hovered(it, card)
 
 
-func _on_card_unhovered() -> void:
+func _on_card_unhovered(wrap: Control, uid: int) -> void:
+	if _hover_uid == uid:
+		_hover_uid = -1
+	if wrap != null and is_instance_valid(wrap):
+		wrap.z_index = 0
+		var rim: CanvasItem = wrap.get_node_or_null("HoverRim") as CanvasItem
+		if rim:
+			rim.visible = false
 	if main != null and main.has_method("_on_item_unhovered"):
 		main._on_item_unhovered()
 
