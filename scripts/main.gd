@@ -3377,6 +3377,10 @@ func _drop_dungeon_tokens() -> void:
 			kept.append(it)
 			continue
 		var card: Dictionary = items_by_id.get(str(it.get("card_id", "")), {})
+		## Grant-only items (Grandpa's Lantern) are not dungeon tokens.
+		if BucketRules.is_grant_only(card):
+			kept.append(it)
+			continue
 		if BucketRules.is_token(card):
 			n += 1
 			continue
@@ -3388,7 +3392,7 @@ func _drop_dungeon_tokens() -> void:
 		if typeof(it2) != TYPE_DICTIONARY:
 			continue
 		var card2: Dictionary = items_by_id.get(str(it2.get("card_id", "")), {})
-		if BucketRules.is_token(card2) and not _recycle_keep_uids.has(int(it2.get("uid", -1))):
+		if BucketRules.is_token(card2) and not BucketRules.is_grant_only(card2) and not _recycle_keep_uids.has(int(it2.get("uid", -1))):
 			leaving_tok[int(it2.get("uid", -1))] = true
 	for leave_uid in leaving_tok.keys():
 		_note_discard_for_knucklers(int(leave_uid), leaving_tok)
@@ -4290,6 +4294,8 @@ func _campaign_card_base_ok(card: Dictionary) -> bool:
 		return false
 	var cid := str(card.get("id", ""))
 	if cid == "smoke_bomb" or BucketRules.is_always_starter_id(cid):
+		return false
+	if BucketRules.is_grant_only(card):
 		return false
 	if BucketRules.is_token(card):
 		return false
@@ -5628,7 +5634,7 @@ func _campaign_complete_item_entries() -> Array:
 		if id == "" or id == "spider_egg":
 			continue
 		var card: Dictionary = items_by_id.get(id, {})
-		if BucketRules.is_token(card):
+		if BucketRules.is_token(card) or BucketRules.is_grant_only(card):
 			continue
 		out.append(raw)
 	return out
@@ -17237,7 +17243,7 @@ func _oligarch_gift_pool() -> Array:
 		var card: Dictionary = items_by_id.get(iid, {})
 		if card.is_empty():
 			continue
-		if BucketRules.is_token(card):
+		if BucketRules.is_token(card) or BucketRules.is_grant_only(card):
 			continue
 		var st: String = str(card.get("status", "live"))
 		if st == "retired" or st == "hold":
@@ -18246,7 +18252,7 @@ func _swap_pool_ids(tier: int) -> Array:
 	for raw in item_pool:
 		var iid: String = str(raw)
 		var card: Dictionary = items_by_id.get(iid, {})
-		if BucketRules.is_token(card):
+		if BucketRules.is_token(card) or BucketRules.is_grant_only(card):
 			continue
 		if _rug_secret_gated(iid):
 			continue
@@ -18261,7 +18267,7 @@ func _swap_pool_ids(tier: int) -> Array:
 		var card2: Dictionary = items_by_id[id]
 		if str(card2.get("status", "live")) == "retired" or str(card2.get("status", "live")) == "hold":
 			continue
-		if BucketRules.is_token(card2):
+		if BucketRules.is_token(card2) or BucketRules.is_grant_only(card2):
 			continue
 		var flags: Variant = card2.get("flags", {})
 		if typeof(flags) == TYPE_DICTIONARY and bool((flags as Dictionary).get("hide", false)):
@@ -22547,7 +22553,7 @@ func _upgrade_pool(dest_tier: int) -> Array:
 		var status: String = str(card.get("status", "live"))
 		if status == "retired" or status == "hold":
 			continue
-		if BucketRules.is_token(card):
+		if BucketRules.is_token(card) or BucketRules.is_grant_only(card):
 			continue
 		out.append(sid)
 	return out

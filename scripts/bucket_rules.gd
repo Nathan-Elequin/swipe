@@ -78,6 +78,10 @@ static func label_of(v: Variant) -> String:
 
 static func is_token(v: Variant) -> bool:
 	if typeof(v) == TYPE_DICTIONARY:
+		## Grant-only cards (Grandpa's Lantern) sit at pool -1 so they skip the mill,
+		## but they are real items: they stay unused, and they occupy a Carry-3 slot.
+		if is_grant_only(v):
+			return false
 		return of_card(v) < 0
 	return parse(v) < 0
 

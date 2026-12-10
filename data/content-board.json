@@ -3932,6 +3932,12 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Defeat any three units on the board",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"grant_only": true,
+				"hide": true
+			},
 			"flow": "Click during a fight, then click monsters on the wheel (Scythe-style mark). Need up to 3. Each is Defeated when the pick finishes. If only 1–2 valid targets exist, Defeat those. Discard after use. Never enters item_pool / draft / shop / loot.",
 			"hp_base": null,
 			"hp_formula": "",

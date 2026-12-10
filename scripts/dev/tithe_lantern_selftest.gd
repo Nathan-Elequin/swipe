@@ -16,6 +16,7 @@ func _run() -> void:
 	var failed := false
 	failed = _catalog() or failed
 	failed = _pool_guards() or failed
+	failed = _unused_survives_clear() or failed
 	failed = _source_locks() or failed
 	failed = _mark_and_resolve() or failed
 	failed = _art() or failed
@@ -66,6 +67,7 @@ func _catalog() -> bool:
 	failed = _check(failed, "catalog.grant_only", bool(flags.get("grant_only", false))) or failed
 	failed = _check(failed, "catalog.hide", bool(flags.get("hide", false))) or failed
 	failed = _check(failed, "bucket.grant_only", BUCKET.is_grant_only(card)) or failed
+	failed = _check(failed, "bucket.not_token", not BUCKET.is_token(card)) or failed
 	failed = _check(failed, "bucket.skip_mill", not BUCKET.counts_for_mill(card)) or failed
 	var board_ok := false
 	for it2 in board.get("items", []):
@@ -125,6 +127,62 @@ func _pool_guards() -> bool:
 	return failed
 
 
+func _unused_survives_clear() -> bool:
+	var failed := false
+	var egg: Dictionary = {
+		"id": "spider_egg",
+		"pool": -1,
+		"count": 1,
+		"status": "live",
+		"mode_pool": "all",
+		"flags": {"hide": true},
+	}
+	failed = _check(failed, "egg.still_token", BUCKET.is_token(egg)) or failed
+	var main: Node = (load("res://scripts/main.gd") as GDScript).new()
+	main.items_by_id = {
+		"tithe_lantern": {
+			"id": "tithe_lantern",
+			"pool": -1,
+			"count": 1,
+			"status": "live",
+			"mode_pool": "all",
+			"flags": {"grant_only": true, "hide": true},
+		},
+		"spider_egg": egg,
+		"boot": {"id": "boot", "pool": 1, "count": 1, "status": "live", "mode_pool": "all", "flags": {}},
+	}
+	main._recycle_keep_uids = {}
+	main.hotbar = [
+		{"uid": 1, "card_id": "tithe_lantern", "name": "Grandpa's Lantern", "spent": false, "keep_after": false},
+		{"uid": 2, "card_id": "spider_egg", "name": "Spider Egg", "spent": false, "keep_after": false},
+		{"uid": 3, "card_id": "boot", "name": "Boot", "spent": false, "keep_after": false},
+	]
+	main._drop_dungeon_tokens()
+	var left: Array = []
+	for raw in main.hotbar:
+		if typeof(raw) == TYPE_DICTIONARY:
+			left.append(str(raw.get("card_id", "")))
+	failed = _check(failed, "clear.keeps_lantern", left.has("tithe_lantern")) or failed
+	failed = _check(failed, "clear.keeps_boot", left.has("boot")) or failed
+	failed = _check(failed, "clear.drops_egg", not left.has("spider_egg")) or failed
+	var carry := preload("res://scripts/carry_limit.gd")
+	var four: Array = [
+		{"uid": 1, "card_id": "tithe_lantern"},
+		{"uid": 2, "card_id": "boot"},
+		{"uid": 3, "card_id": "net"},
+		{"uid": 4, "card_id": "sai"},
+	]
+	failed = _check(failed, "carry.lantern_counts", carry.needs_choice(four)) or failed
+	var three: Array = [
+		{"uid": 1, "card_id": "tithe_lantern"},
+		{"uid": 2, "card_id": "boot"},
+		{"uid": 3, "card_id": "net"},
+	]
+	failed = _check(failed, "carry.three_with_lantern_no_choice", not carry.needs_choice(three)) or failed
+	main.queue_free()
+	return failed
+
+
 func _source_locks() -> bool:
 	var failed := false
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
@@ -133,6 +191,7 @@ func _source_locks() -> bool:
 	failed = _check(failed, "fn.apply", src.find("func _apply_tithe_lantern(") >= 0) or failed
 	failed = _check(failed, "reuse.scythe_mark", src.find('kind == "tithe_lantern"') >= 0) or failed
 	failed = _check(failed, "grant_guard.fill", src.find("BucketRules.is_grant_only(card2)") >= 0) or failed
+	failed = _check(failed, "drop.keeps_grant_only", src.find("if BucketRules.is_grant_only(card):") >= 0) or failed
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed = _check(
 		failed,
