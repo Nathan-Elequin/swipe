@@ -30,9 +30,14 @@ func _run() -> void:
 	cabin.name = "MockCabin"
 	host.add_child(cabin)
 
+	## Wire dungeon_art so ItemCard icons resolve (same path as the live cabin).
+	var art = load("res://scripts/dungeon_art.gd").new()
+	host.add_child(art)
+	art.setup()
+
 	var ui = CARRY3.new()
 	host.add_child(ui)
-	ui.setup(cabin, null, null)
+	ui.setup(cabin, art, null)
 	await process_frame
 	await process_frame
 
@@ -49,7 +54,7 @@ func _run() -> void:
 		},
 		{
 			"uid": 202,
-			"card_id": "boot",
+			"card_id": "da_boot",
 			"name": "Boot",
 			"ability": "Defeat if Attack is 1 or less.",
 			"number": "",
@@ -99,7 +104,7 @@ func _run() -> void:
 		},
 	]
 	## Cabinet claims Boot only — Crossbow and Net stay starred (same rule as hotbar).
-	cabin.claimed["boot"] = true
+	cabin.claimed["da_boot"] = true
 
 	ui.open_overlay(items, [])
 	## Layout needs a couple of frames after add_child (PanelContainer / showcase).
@@ -167,7 +172,8 @@ func _run() -> void:
 				"ability label fits content (%s)" % card.card_id,
 				_ability_fits(ability)
 			) or failed
-		## Card + hover rim stay inside the cell (clip + no scale lift).
+		## Card + hover rim stay inside the cell (≤1.03 center bump, no pivot slide).
+		## Godot 4.7 get_global_rect already returns the visual AABB under scale+pivot.
 		var cell_r: Rect2 = Rect2(wrap.global_position, wrap.size)
 		var card_r: Rect2 = card.get_global_rect()
 		failed = _check(
@@ -185,12 +191,30 @@ func _run() -> void:
 				_rect_inside(hr, cell_r, 1.0)
 			) or failed
 			hover.visible = true
-			if card.has_method("set_hover_lift"):
-				failed = _check(
-					failed,
-					"pack hover lift disabled (%s)" % card.card_id,
-					card.get("_hover_lift") == false
-				) or failed
+		var bump := float(card.get_meta("pack_hover_bump", 0.0)) if card.has_meta("pack_hover_bump") else 0.0
+		failed = _check(
+			failed,
+			"pack hover bump ≤ 1.03 (%s)" % card.card_id,
+			bump > 0.0 and bump <= 1.03001
+		) or failed
+		## Simulate hover lift and assert the scaled rect still fits the cell.
+		if card.has_method("_on_in"):
+			card.call("_on_in")
+			await process_frame
+			await process_frame
+			## Snap tween: force the lifted scale so we do not wait on animation.
+			var rest_s: Vector2 = card.get("_rest_scale") as Vector2
+			card.scale = rest_s * bump
+			await process_frame
+			var hovered_r: Rect2 = card.get_global_rect()
+			failed = _check(
+				failed,
+				"hovered card inside cell (%s)" % card.card_id,
+				_rect_inside(hovered_r, cell_r, 2.0)
+			) or failed
+			if card.has_method("_on_out"):
+				card.call("_on_out")
+			card.scale = rest_s
 		## Visible slice of the cell (inside the scroll viewport) must stay in plate open.
 		var scroll: Control = ui.get_node_or_null("LeavePoolScroll") as Control
 		if scroll != null:
@@ -209,15 +233,25 @@ func _run() -> void:
 				leave_chip_found = true
 		var star = card.get("_new_star")
 		var starred: bool = star != null and star.visible
-		if str(card.card_id) == "boot":
+		if str(card.card_id) == "da_boot":
 			star_on_claimed = starred
 		elif str(card.card_id) == "crossbow":
 			star_on_new = starred
+		## Sprites must resolve when dungeon_art is wired (not blank plates).
+		var icon = card.get("_icon")
+		if icon != null and icon is TextureRect:
+			failed = _check(
+				failed,
+				"item sprite present (%s)" % card.card_id,
+				(icon as TextureRect).texture != null
+			) or failed
 
 	failed = _check(failed, "ability text visible on pool card", saw_ability) or failed
 	failed = _check(failed, "new star on unclaimed crossbow", star_on_new) or failed
 	failed = _check(failed, "no new star on claimed boot", not star_on_claimed) or failed
 	failed = _check(failed, "no leave chip under pool cards", not leave_chip_found) or failed
+	## Three columns so the pool fills the plate (not two narrow cols + empty middle).
+	failed = _check(failed, "pool uses 3 columns", int(ui.POOL_COLS) == 3) or failed
 
 	## READY caption min font.
 	var cap: FitLabelBox = ui.get_node_or_null("Carry3Caption") as FitLabelBox
@@ -246,7 +280,7 @@ func _run() -> void:
 			_rect_inside(ui.delve_caption_rect(), plate_r, 4.0)
 		) or failed
 
-	## Selecting fills a bag slot with a real ItemCard.
+	## Selecting fills a bag slot with a real ItemCard that fits inside the slot rect.
 	ui._toggle(101)
 	await process_frame
 	await process_frame
@@ -255,6 +289,7 @@ func _run() -> void:
 	var bag: Control = ui.get_node_or_null("BagZone") as Control
 	var filled := 0
 	var bag_has_item_card := false
+	var bag_card_fits := false
 	if bag != null:
 		for slot in bag.get_children():
 			if not (slot is Control) or not str(slot.name).begins_with("Slot_"):
@@ -267,6 +302,14 @@ func _run() -> void:
 				for c in card_host.get_children():
 					if c.get_script() == ITEM_CARD:
 						bag_has_item_card = true
+						var slot_r: Rect2 = Rect2((slot as Control).global_position, (slot as Control).size)
+						var mini_r: Rect2 = (c as Control).get_global_rect()
+						bag_card_fits = _rect_inside(mini_r, slot_r, 1.0)
+						failed = _check(
+							failed,
+							"bag mini card inside slot",
+							bag_card_fits
+						) or failed
 	failed = _check(failed, "one bag slot filled", filled == 1) or failed
 	failed = _check(failed, "bag slot hosts ItemCard", bag_has_item_card) or failed
 
@@ -362,7 +405,7 @@ class _MockCabin extends Node:
 	var claimed: Dictionary = {}
 	var items_by_id: Dictionary = {
 		"crossbow": {"id": "crossbow", "pool": 2, "status": "live", "name": "Crossbow"},
-		"boot": {"id": "boot", "pool": 1, "status": "live", "name": "Boot"},
+		"da_boot": {"id": "da_boot", "pool": 1, "status": "live", "name": "Boot"},
 		"net": {"id": "net", "pool": 1, "status": "live", "name": "Net"},
 		"longbow": {"id": "longbow", "pool": 2, "status": "live", "name": "Longbow"},
 		"throwing_knife": {"id": "throwing_knife", "pool": 1, "status": "live", "name": "Throwing Knife"},

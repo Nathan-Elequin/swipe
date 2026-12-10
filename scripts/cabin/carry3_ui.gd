@@ -25,14 +25,18 @@ const PLATE_RIM_TOP_H := 100.0
 ## Pool + bag + Delve stay inside the *painted* open well (leather bottom eats ~120px
 ## below the geometric PLATE_OPEN end). Keep a clear margin above the buckle.
 ## Plate open screen: (312, 228) → (1368, 868); usable well ~ends near y=800.
-const POOL_R := Rect2(328, 248, 700, 548)
-const BAG_ZONE := Rect2(1048, 248, 292, 410)
-const SLOT_W := 256.0
-## Idle ItemCard is 172×148 — slot must be tall enough for BAG_CARD_SCALE.
-const SLOT_H := 128.0
-const SLOT_GAP_Y := 8.0
-const DELVE_R := Rect2(1058, 678, 272, 68)
-const DELVE_CAP_R := Rect2(1058, 750, 272, 44)
+## Pool spans almost to the bag so 3 columns fill the plate (no empty middle gap).
+## Pool spans almost to the bag; height sized so 2 rows of 3-col cards fit without
+## clipping ability text (scroll only for taller hauls).
+const POOL_R := Rect2(320, 248, 720, 548)
+const BAG_ZONE := Rect2(1056, 240, 284, 430)
+const SLOT_W := 248.0
+## Idle ItemCard is 172×148 — slot clears the full scaled card + frame chrome.
+const SLOT_H := 142.0
+const SLOT_GAP_Y := 6.0
+const SLOT_CARD_PAD := 34.0
+const DELVE_R := Rect2(1064, 686, 268, 64)
+const DELVE_CAP_R := Rect2(1064, 754, 268, 40)
 const READY_MIN_FONT := 24
 const REMINDER_PANEL := Rect2(520, 300, 640, 360)
 const REMINDER_TITLE := Rect2(560, 330, 560, 48)
@@ -40,13 +44,17 @@ const REMINDER_BODY := Rect2(560, 390, 560, 120)
 const REMINDER_OK := Rect2(560, 540, 240, 72)
 const REMINDER_NO := Rect2(840, 540, 280, 72)
 
-## Pool: 2 columns, scale chosen so two full rows fit in POOL_R (no mid-card wood clip).
-## Cell reserves hover pad so a rim never spills into the neighbour.
-const POOL_COLS := 2
+## Pool: 3 columns. Scale fits two full rows inside POOL_R so ability text is not
+## clipped; bar docks at the pool's right edge and hides when nothing overflows.
+## Cell reserves hover pad so a ≤1.03 center bump + rim stay inside the cell.
+const POOL_COLS := 3
+## 236×0.72 ≈ 170; 3 cells ≈ 576 of 720 (centered). Two rows ≈ 534 ≤ 548.
 const POOL_CARD_SCALE := 0.72
 const POOL_HOVER_PAD := 8.0
-const POOL_CELL_GAP := 8.0
-const BAG_CARD_SCALE := 0.82
+const POOL_CELL_GAP := 6.0
+const POOL_HOVER_BUMP := 1.03
+## Idle 172×148 must clear SLOT_H with chrome — pad beats BAG_CARD_SCALE when tighter.
+const BAG_CARD_SCALE := 0.68
 
 var cabin
 var art
@@ -148,14 +156,13 @@ func ready_min_font() -> int:
 	return READY_MIN_FONT
 
 
-## Cell size for one pool card (includes hover pad). Exposed for selftests.
+## Cell size for one pool card. Width spans the pool evenly (3 cols fill the well);
+## height fits the scaled card + hover pad. Exposed for selftests.
 func pool_cell_size() -> Vector2:
-	var card_w := ITEM_CARD.SHOW_W * POOL_CARD_SCALE
 	var card_h := ITEM_CARD.SHOW_H * POOL_CARD_SCALE
-	return Vector2(
-		card_w + POOL_HOVER_PAD * 2.0 + POOL_CELL_GAP,
-		card_h + POOL_HOVER_PAD * 2.0 + POOL_CELL_GAP
-	)
+	var cell_w: float = floorf((POOL_R.size.x - 4.0) / float(POOL_COLS))
+	var cell_h: float = card_h + POOL_HOVER_PAD * 2.0 + POOL_CELL_GAP
+	return Vector2(cell_w, cell_h)
 
 
 func open_overlay(items: Array, selection: Array = []) -> void:
@@ -282,7 +289,8 @@ func _build_overlay() -> void:
 	_pool_scroll.size = POOL_R.size
 	_pool_scroll.z_index = 60
 	_pool_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	## No horizontal bar. Vertical bar only when content overflows — sits on the pool's right edge.
+	_pool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_pool_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_pool_scroll.clip_contents = true
 	add_child(_pool_scroll)
@@ -318,7 +326,7 @@ func _build_overlay() -> void:
 	_bag_host.add_child(bag_well)
 	_slots.clear()
 	var slot_x := (BAG_ZONE.size.x - SLOT_W) * 0.5
-	var slot_y0 := 16.0
+	var slot_y0 := 10.0
 	for i in 3:
 		var slot := Control.new()
 		slot.name = "Slot_%d" % i
@@ -530,11 +538,18 @@ func _rebuild_lists() -> void:
 	var cell: Vector2 = pool_cell_size()
 	var cols := POOL_COLS
 	var rows := int(ceili(float(ordered.size()) / float(cols))) if ordered.size() > 0 else 0
-	_pool_host.custom_minimum_size = Vector2(
-		maxf(POOL_R.size.x - 8.0, float(cols) * cell.x + 8.0),
-		maxf(cell.y, float(rows) * cell.y + 8.0)
-	)
+	## Host fills the scroll width so the vertical scrollbar docks at the pool's right edge
+	## (not a thin content strip floating mid-plate).
+	var host_w: float = maxf(POOL_R.size.x - 4.0, float(cols) * cell.x)
+	var host_h: float = maxf(POOL_R.size.y - 4.0, float(rows) * cell.y + 8.0)
+	_pool_host.custom_minimum_size = Vector2(host_w, host_h)
 	_pool_host.size = _pool_host.custom_minimum_size
+	## Hide the bar entirely when rows already fit — no mid-plate ghost line.
+	var fits_without_scroll: bool = float(rows) * cell.y + 8.0 <= POOL_R.size.y + 0.5
+	_pool_scroll.vertical_scroll_mode = (
+		ScrollContainer.SCROLL_MODE_SHOW_NEVER if fits_without_scroll
+		else ScrollContainer.SCROLL_MODE_AUTO
+	)
 	for i in ordered.size():
 		var it: Dictionary = ordered[i]
 		var uid: int = int(it.get("uid", -1))
@@ -542,7 +557,7 @@ func _rebuild_lists() -> void:
 		var col: int = i % cols
 		var row: int = i / cols
 		var wrap := _make_pool_card(it, chosen)
-		wrap.position = Vector2(float(col) * cell.x + 4.0, float(row) * cell.y + 4.0)
+		wrap.position = Vector2(float(col) * cell.x, float(row) * cell.y + 4.0)
 		_pool_host.add_child(wrap)
 	for i in 3:
 		var slot: Control = _slots[i]
@@ -560,6 +575,8 @@ func _rebuild_lists() -> void:
 			rim.visible = false
 			var mini := _make_bag_card(kit)
 			host.add_child(mini)
+			## Re-fit after the idle plate settles its min size (title can grow past CARD_W).
+			_refit_bag_card(mini)
 			slot.set_meta("uid", int(kit.get("uid", -1)))
 		else:
 			pad.texture = KIT.ui_tex("carry3/slot_empty_dashed_64")
@@ -585,16 +602,24 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 	wrap.set_meta("chosen", chosen)
 	wrap.set_meta("cell_rect", Rect2(Vector2.ZERO, cell))
 
-	## In-cell hover panel — sized to the card + pad, never the full cell edge.
+	## Center-scale layout: position the *unscaled* card so its centre matches the cell
+	## centre, then scale around pivot. A ≤1.03 bump stays inside the cell with no slide.
+	var rest := Vector2(POOL_CARD_SCALE, POOL_CARD_SCALE)
+	var show_sz := Vector2(ITEM_CARD.SHOW_W, ITEM_CARD.SHOW_H)
+	var card_pos := (cell - show_sz) * 0.5
+	## Visual top-left of the scaled card (for rim / pip placement).
+	var visual_pos := (cell - Vector2(card_w, card_h)) * 0.5
+
+	## In-cell hover rim — sized to the scaled card bounds (+pad), never the full cell edge.
 	var hover_rim := Panel.new()
 	hover_rim.name = "HoverRim"
 	var hover_sb := StyleBoxFlat.new()
 	hover_sb.bg_color = Color(1, 1, 1, 0.0)
 	hover_sb.border_color = Color("ffd84a")
-	hover_sb.set_border_width_all(3)
+	hover_sb.set_border_width_all(4)
 	hover_sb.set_corner_radius_all(8)
 	hover_rim.add_theme_stylebox_override("panel", hover_sb)
-	hover_rim.position = Vector2(POOL_HOVER_PAD - 4.0, POOL_HOVER_PAD - 4.0)
+	hover_rim.position = visual_pos - Vector2(4.0, 4.0)
 	hover_rim.size = Vector2(card_w + 8.0, card_h + 8.0)
 	hover_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hover_rim.visible = false
@@ -603,13 +628,22 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 
 	var card: Control = _spawn_item_card(it, true)
 	card.name = "ItemCard"
-	card.position = Vector2(POOL_HOVER_PAD, POOL_HOVER_PAD)
-	card.scale = Vector2(POOL_CARD_SCALE, POOL_CARD_SCALE)
+	## Pivot at centre BEFORE scale — changing pivot while scaled is what slid Boot out of cell.
+	card.custom_minimum_size = show_sz
+	card.size = show_sz
+	card.pivot_offset = show_sz * 0.5
+	card.position = card_pos
+	card.scale = rest
 	card.z_index = 2
+	## Tiny centre bump only (≤1.03); item_card honors pack_hover_bump and skips pivot reset.
 	if card.has_method("set_hover_lift"):
-		card.set_hover_lift(false)
+		card.set_hover_lift(true)
 	if card.has_method("set_rest_scale"):
-		card.set_rest_scale(Vector2(POOL_CARD_SCALE, POOL_CARD_SCALE))
+		card.set_rest_scale(rest)
+	card.set_meta("pack_hover_bump", POOL_HOVER_BUMP)
+	## Kill stylebox glow halo so hover brightness stays inside the cell.
+	if card.has_method("set_rim_glow"):
+		card.set_rim_glow(false)
 	## Keep = dim + gold keep rim. Leave = full brightness, no tiny tag / empty checkbox.
 	if chosen:
 		card.modulate = Color(0.58, 0.58, 0.58, 0.95)
@@ -624,7 +658,7 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 		keep_sb.set_border_width_all(3)
 		keep_sb.set_corner_radius_all(8)
 		keep_rim.add_theme_stylebox_override("panel", keep_sb)
-		keep_rim.position = Vector2(POOL_HOVER_PAD - 3.0, POOL_HOVER_PAD - 3.0)
+		keep_rim.position = visual_pos - Vector2(3.0, 3.0)
 		keep_rim.size = Vector2(card_w + 6.0, card_h + 6.0)
 		keep_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		keep_rim.z_index = 3
@@ -639,7 +673,7 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 		pip.add_theme_color_override("font_color", Color("ffd84a"))
 		pip.add_theme_color_override("font_outline_color", Color("100e0c"))
 		pip.add_theme_constant_override("outline_size", 3)
-		pip.position = Vector2(POOL_HOVER_PAD + 4.0, POOL_HOVER_PAD + 2.0)
+		pip.position = visual_pos + Vector2(4.0, 2.0)
 		pip.size = Vector2(22, 22)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip.z_index = 6
@@ -657,29 +691,42 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 func _make_bag_card(it: Dictionary) -> Control:
 	var card: Control = _spawn_item_card(it, false)
 	card.name = "BagCard"
-	## Idle plate, scaled to fill the slot — same ItemCard path as the hotbar.
+	## Idle plate, scaled to sit fully inside the slot (title + number clear of the frame).
 	if card.has_method("set_showcase"):
 		card.set_showcase(false)
 	if card.has_method("set_hover_lift"):
 		card.set_hover_lift(false)
+	if card.has_method("set_rim_glow"):
+		card.set_rim_glow(false)
+	## set_live defaults playable=true; breathe would yank scale back to ~1.0 every frame.
+	if card.has_method("set_playable"):
+		card.set_playable(false)
 	card.custom_minimum_size = Vector2(ITEM_CARD.CARD_W, ITEM_CARD.CARD_H)
 	card.size = Vector2(ITEM_CARD.CARD_W, ITEM_CARD.CARD_H)
-	## Fit the larger side of the slot while keeping aspect; prefer readable title.
-	var fit_x: float = (SLOT_W - 16.0) / ITEM_CARD.CARD_W
-	var fit_y: float = (SLOT_H - 12.0) / ITEM_CARD.CARD_H
-	var sc: float = minf(BAG_CARD_SCALE, minf(fit_x, fit_y))
-	card.scale = Vector2(sc, sc)
-	if card.has_method("set_rest_scale"):
-		card.set_rest_scale(Vector2(sc, sc))
-	card.position = Vector2(
-		(SLOT_W - ITEM_CARD.CARD_W * sc) * 0.5,
-		(SLOT_H - ITEM_CARD.CARD_H * sc) * 0.5
-	)
+	_refit_bag_card(card)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	## Hide new-star on bag copies — pool already shows collection state; bag is the destination.
 	if card.has_method("set_new_star"):
 		card.set_new_star(false)
 	return card
+
+
+## Scale + centre the idle plate so the whole card (incl. number) clears the slot frame.
+func _refit_bag_card(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	var pad: float = SLOT_CARD_PAD
+	var w: float = maxf(card.size.x, ITEM_CARD.CARD_W)
+	var h: float = maxf(card.size.y, ITEM_CARD.CARD_H)
+	var fit_x: float = (SLOT_W - pad * 2.0) / w
+	var fit_y: float = (SLOT_H - pad * 2.0) / h
+	var sc: float = minf(BAG_CARD_SCALE, minf(fit_x, fit_y))
+	card.pivot_offset = Vector2(w, h) * 0.5
+	card.scale = Vector2(sc, sc)
+	if card.has_method("set_rest_scale"):
+		card.set_rest_scale(Vector2(sc, sc))
+	card.position = Vector2((SLOT_W - w) * 0.5, (SLOT_H - h) * 0.5)
+	card.set_meta("bag_fit_scale", sc)
 
 
 func _spawn_item_card(it: Dictionary, showcase: bool) -> Control:

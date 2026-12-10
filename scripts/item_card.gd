@@ -2971,17 +2971,22 @@ func _on_in() -> void:
 	_hot = true
 	_apply_style(true)
 	_force_glint()
-	pivot_offset = size * 0.5
 	hovered.emit()
 	if spent and not _toss_pick:
 		return
+	## Changing pivot while scaled shifts the Control on screen — only set it when we lift.
 	if not _hover_lift:
 		return
+	## Pack cells pre-set pivot + rest_scale; resetting pivot here is what slid Boot out of its cell.
+	var pack_bump := float(get_meta("pack_hover_bump", 0.0)) if has_meta("pack_hover_bump") else 0.0
+	if pack_bump <= 0.0:
+		pivot_offset = size * 0.5
 	if _lift != null:
 		_lift.kill()
 	_lift = create_tween()
 	## Lift relative to the host rest scale so pack cells at 0.9 do not jump to 1.10 absolute.
-	var bump := 1.12 if _upgrade_offer else (1.10 if _showcase else 1.07)
+	## Pack passes pack_hover_bump (≤1.03) so the card stays inside its gold cell.
+	var bump := pack_bump if pack_bump > 0.0 else (1.12 if _upgrade_offer else (1.10 if _showcase else 1.07))
 	var lift_scale := _rest_scale * bump
 	_lift.tween_property(self, "scale", lift_scale, 0.1)
 	if _steal_tex != null:
@@ -3274,8 +3279,10 @@ func _tick_waiting_hover() -> void:
 func _tick_breathe() -> void:
 	if _waiting_entry or _showcase or _hot or spent or not _playable or _sai_busy or _marble_busy:
 		return
+	## Pack / bag hosts set_rest_scale below 1 — breathe must not yank scale back to ~1.0.
 	pivot_offset = size * 0.5
-	var s: float = 1.0 + 0.015 * sin(_shimmer_clock * TAU * 0.5)
+	var base: float = _rest_scale.x if _rest_scale.x > 0.01 else 1.0
+	var s: float = base * (1.0 + 0.015 * sin(_shimmer_clock * TAU * 0.5))
 	s = snappedf(s, 0.005)
 	if is_equal_approx(scale.x, s):
 		return
