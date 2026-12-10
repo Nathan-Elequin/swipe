@@ -3,6 +3,8 @@ extends SceneTree
 ## Opens the overlay with a pool that has one new/unclaimed item and one claimed item.
 ## Asserts: real ItemCard path + ability text; new star only on unclaimed; no card outside
 ## the backpack plate; title clear of the plate rim; selecting fills a bag slot.
+## Polish: every pool card + hover rim stays inside its cell and the plate inner rect;
+## ability text is not clipped; READY caption meets a min font size.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/carry3_pack_screen_selftest.gd
 
@@ -65,12 +67,44 @@ func _run() -> void:
 			"tier": 1,
 			"pool": 1,
 		},
+		{
+			"uid": 404,
+			"card_id": "longbow",
+			"name": "Longbow",
+			"ability": "Deal 5 Attack to the monster directly across from you.",
+			"number": "5",
+			"pack_tier": 2,
+			"tier": 2,
+			"pool": 2,
+		},
+		{
+			"uid": 505,
+			"card_id": "throwing_knife",
+			"name": "Throwing Knife",
+			"ability": "ATK 3, or ATK 1 and Keep this Item.",
+			"number": "3",
+			"pack_tier": 1,
+			"tier": 1,
+			"pool": 1,
+		},
+		{
+			"uid": 606,
+			"card_id": "counting_beads",
+			"name": "Counting Beads",
+			"ability": "(1), (2), (3), (4) or (5) ATK.",
+			"number": "",
+			"pack_tier": 2,
+			"tier": 2,
+			"pool": 2,
+		},
 	]
 	## Cabinet claims Boot only — Crossbow and Net stay starred (same rule as hotbar).
 	cabin.claimed["boot"] = true
 
 	ui.open_overlay(items, [])
 	## Layout needs a couple of frames after add_child (PanelContainer / showcase).
+	await process_frame
+	await process_frame
 	await process_frame
 	await process_frame
 	await process_frame
@@ -93,8 +127,14 @@ func _run() -> void:
 	) or failed
 
 	var plate_r: Rect2 = ui.plate_rect()
-	var pool: Control = ui.get_node_or_null("LeavePool") as Control
+	var plate_inner: Rect2 = ui.plate_inner_rect()
+	var pool: Control = ui.find_child("LeavePool", true, false) as Control
 	failed = _check(failed, "pool host present", pool != null) or failed
+	failed = _check(
+		failed,
+		"pool scroll clips",
+		ui.get_node_or_null("LeavePoolScroll") != null and ui.get_node("LeavePoolScroll").clip_contents
+	) or failed
 
 	var cards: Array = []
 	if pool != null:
@@ -104,11 +144,12 @@ func _run() -> void:
 			var card: Node = wrap.get_node_or_null("ItemCard")
 			if card != null:
 				cards.append({"wrap": wrap, "card": card})
-	failed = _check(failed, "pool has 3 ItemCards", cards.size() == 3) or failed
+	failed = _check(failed, "pool has 6 ItemCards", cards.size() == 6) or failed
 
 	var saw_ability := false
 	var star_on_new := false
 	var star_on_claimed := false
+	var leave_chip_found := false
 	for row in cards:
 		var card: Control = row["card"]
 		var wrap: Control = row["wrap"]
@@ -117,20 +158,55 @@ func _run() -> void:
 			"card uses item_card.gd",
 			card.get_script() == ITEM_CARD
 		) or failed
-		## Ability text on showcase path.
+		## Ability text on showcase path — content must fit the label (not clipped by size).
 		var ability = card.get("_ability")
 		if ability != null and str(ability.text).strip_edges() != "" and ability.visible:
 			saw_ability = true
-		## Global rect of the wrap must sit inside the backpack plate.
-		var gr: Rect2 = wrap.get_global_rect()
-		## Wrap origin + size must not spill past plate edges by more than chip pad.
-		var spill: bool = (
-			gr.position.x < plate_r.position.x - 8.0
-			or gr.position.y < plate_r.position.y - 8.0
-			or gr.end.x > plate_r.end.x + 8.0
-			or gr.end.y > plate_r.end.y + 8.0
-		)
-		failed = _check(failed, "no card Control outside plate (%s)" % card.card_id, not spill) or failed
+			failed = _check(
+				failed,
+				"ability label fits content (%s)" % card.card_id,
+				_ability_fits(ability)
+			) or failed
+		## Card + hover rim stay inside the cell (clip + no scale lift).
+		var cell_r: Rect2 = Rect2(wrap.global_position, wrap.size)
+		var card_r: Rect2 = card.get_global_rect()
+		failed = _check(
+			failed,
+			"card inside cell (%s)" % card.card_id,
+			_rect_inside(card_r, cell_r, 2.0)
+		) or failed
+		var hover: Control = wrap.get_node_or_null("HoverRim") as Control
+		failed = _check(failed, "hover rim present (%s)" % card.card_id, hover != null) or failed
+		if hover != null:
+			var hr: Rect2 = Rect2(wrap.global_position + hover.position, hover.size)
+			failed = _check(
+				failed,
+				"hover rim inside cell (%s)" % card.card_id,
+				_rect_inside(hr, cell_r, 1.0)
+			) or failed
+			hover.visible = true
+			if card.has_method("set_hover_lift"):
+				failed = _check(
+					failed,
+					"pack hover lift disabled (%s)" % card.card_id,
+					card.get("_hover_lift") == false
+				) or failed
+		## Visible slice of the cell (inside the scroll viewport) must stay in plate open.
+		var scroll: Control = ui.get_node_or_null("LeavePoolScroll") as Control
+		if scroll != null:
+			var visible_cell: Rect2 = cell_r.intersection(scroll.get_global_rect())
+			if visible_cell.size.x > 1.0 and visible_cell.size.y > 1.0:
+				failed = _check(
+					failed,
+					"visible cell inside plate inner (%s)" % card.card_id,
+					_rect_inside(visible_cell, plate_inner, 10.0)
+				) or failed
+		## No tiny leave chip / leave label under cards.
+		if wrap.get_node_or_null("LeaveChip") != null:
+			leave_chip_found = true
+		for ch in wrap.get_children():
+			if ch is FitLabelBox and str((ch as FitLabelBox).copy_key) == "carry3.overlay.leave":
+				leave_chip_found = true
 		var star = card.get("_new_star")
 		var starred: bool = star != null and star.visible
 		if str(card.card_id) == "boot":
@@ -141,6 +217,34 @@ func _run() -> void:
 	failed = _check(failed, "ability text visible on pool card", saw_ability) or failed
 	failed = _check(failed, "new star on unclaimed crossbow", star_on_new) or failed
 	failed = _check(failed, "no new star on claimed boot", not star_on_claimed) or failed
+	failed = _check(failed, "no leave chip under pool cards", not leave_chip_found) or failed
+
+	## READY caption min font.
+	var cap: FitLabelBox = ui.get_node_or_null("Carry3Caption") as FitLabelBox
+	if cap == null:
+		## Built without a fixed name — find by copy key.
+		cap = _find_ready_caption(ui)
+	failed = _check(failed, "ready caption present", cap != null) or failed
+	if cap != null:
+		failed = _check(
+			failed,
+			"ready caption min font >= %d" % ui.ready_min_font(),
+			int(cap.min_font_size) >= int(ui.ready_min_font())
+		) or failed
+		var lab: Label = cap.get_node_or_null("Label") as Label
+		if lab != null:
+			var applied: int = int(lab.get_theme_font_size("font_size"))
+			failed = _check(
+				failed,
+				"ready applied font >= %d (got %d)" % [ui.ready_min_font(), applied],
+				applied >= int(ui.ready_min_font())
+			) or failed
+		## Caption sits inside / near plate without colliding the outer frame hard.
+		failed = _check(
+			failed,
+			"ready caption inside panel",
+			_rect_inside(ui.delve_caption_rect(), plate_r, 4.0)
+		) or failed
 
 	## Selecting fills a bag slot with a real ItemCard.
 	ui._toggle(101)
@@ -168,11 +272,17 @@ func _run() -> void:
 
 	## Chosen pool card looks chosen (dim / mark), not removed without feedback.
 	var chosen_marked := false
+	var empty_checkbox := false
 	if pool != null:
 		for wrap in pool.get_children():
 			if wrap is Control and int(wrap.get_meta("uid", -1)) == 101:
 				chosen_marked = bool(wrap.get_meta("chosen", false)) or wrap.get_node_or_null("ChosenMark") != null
+				## Old empty 32×32 keep_rim_64 checkbox must stay gone.
+				var mark: Control = wrap.get_node_or_null("ChosenMark") as Control
+				if mark != null and mark.size.x <= 36.0 and mark.size.y <= 36.0 and not (mark is NinePatchRect):
+					empty_checkbox = true
 	failed = _check(failed, "chosen pool card marked", chosen_marked) or failed
+	failed = _check(failed, "no tiny empty checkbox mark", not empty_checkbox) or failed
 
 	## Plate hides when overlay closes (Dec 9 keep).
 	ui.close_overlay()
@@ -182,6 +292,18 @@ func _run() -> void:
 	failed = _check(failed, "overlay closed", not ui.is_overlay_open()) or failed
 	failed = _check(failed, "plate hidden on close", plate == null or not plate.visible) or failed
 
+	## Also assert pool/bag zones themselves sit in the plate open.
+	failed = _check(
+		failed,
+		"pool rect inside plate inner",
+		_rect_inside(ui.pool_rect(), plate_inner, 12.0)
+	) or failed
+	failed = _check(
+		failed,
+		"bag zone inside plate inner",
+		_rect_inside(ui.bag_zone_rect(), plate_inner, 12.0)
+	) or failed
+
 	host.queue_free()
 	if failed:
 		print(FAIL_MARK)
@@ -189,6 +311,43 @@ func _run() -> void:
 		return
 	print(OK_MARK)
 	quit(0)
+
+
+func _ability_fits(ability: Control) -> bool:
+	## RichTextLabel: content height should not exceed the control height by more than a px.
+	if ability is RichTextLabel:
+		var rtl: RichTextLabel = ability
+		## Force a content update.
+		var content_h: float = rtl.get_content_height()
+		if content_h <= 1.0:
+			return true
+		return content_h <= rtl.size.y + 2.0
+	return true
+
+
+func _rect_inside(inner: Rect2, outer: Rect2, pad: float = 0.0) -> bool:
+	var o := outer.grow(pad)
+	return (
+		inner.position.x >= o.position.x - 0.5
+		and inner.position.y >= o.position.y - 0.5
+		and inner.end.x <= o.end.x + 0.5
+		and inner.end.y <= o.end.y + 0.5
+	)
+
+
+func _find_ready_caption(ui: Node) -> FitLabelBox:
+	for n in ui.get_children():
+		if n is FitLabelBox and str((n as FitLabelBox).copy_key).begins_with("carry3.overlay."):
+			var key := str((n as FitLabelBox).copy_key)
+			if key == "carry3.overlay.ready" or key == "carry3.overlay.locked":
+				return n
+	## After set_copy the key stays ready/locked; also accept any FitLabelBox overlapping DELVE_CAP.
+	for n in ui.get_children():
+		if n is FitLabelBox:
+			var r: Rect2 = (n as Control).get_rect()
+			if absf(r.position.y - ui.delve_caption_rect().position.y) < 4.0:
+				return n
+	return null
 
 
 func _check(failed: bool, label: String, ok: bool) -> bool:
@@ -205,6 +364,9 @@ class _MockCabin extends Node:
 		"crossbow": {"id": "crossbow", "pool": 2, "status": "live", "name": "Crossbow"},
 		"boot": {"id": "boot", "pool": 1, "status": "live", "name": "Boot"},
 		"net": {"id": "net", "pool": 1, "status": "live", "name": "Net"},
+		"longbow": {"id": "longbow", "pool": 2, "status": "live", "name": "Longbow"},
+		"throwing_knife": {"id": "throwing_knife", "pool": 1, "status": "live", "name": "Throwing Knife"},
+		"counting_beads": {"id": "counting_beads", "pool": 2, "status": "live", "name": "Counting Beads"},
 	}
 	var sfx = null
 	var swiped: Dictionary = {}

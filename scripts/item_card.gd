@@ -76,6 +76,11 @@ var _style_wait: float = 0.0
 var _rim_glow: bool = true
 var _hot: bool = false
 var _showcase: bool = false
+## When false, mouse enter/exit still emit hovered/unhovered + style, but do not
+## tween scale (pack screen cells clip; lift would spill into neighbours).
+var _hover_lift: bool = true
+## Base scale restored on mouse-out when hover lift is enabled (pack may set ≠1).
+var _rest_scale: Vector2 = Vector2.ONE
 var _pass_swipe: bool = false
 var _ability: RichTextLabel
 var _col: VBoxContainer
@@ -2946,6 +2951,22 @@ func _draw_upgrade_chevrons(pulse: float) -> void:
 		draw_line(tip, right, col, 2.5, true)
 
 
+## Pack / dense grids: keep hover feedback without scaling out of the cell.
+func set_hover_lift(on: bool) -> void:
+	_hover_lift = on
+	if not on:
+		if _lift != null:
+			_lift.kill()
+			_lift = null
+		## Leave whatever scale the host set (pool/bag) alone.
+
+
+func set_rest_scale(s: Vector2) -> void:
+	_rest_scale = s
+	if not _hot:
+		scale = s
+
+
 func _on_in() -> void:
 	_hot = true
 	_apply_style(true)
@@ -2954,10 +2975,14 @@ func _on_in() -> void:
 	hovered.emit()
 	if spent and not _toss_pick:
 		return
+	if not _hover_lift:
+		return
 	if _lift != null:
 		_lift.kill()
 	_lift = create_tween()
-	var lift_scale := Vector2(1.12, 1.12) if _upgrade_offer else (Vector2(1.10, 1.10) if _showcase else Vector2(1.07, 1.07))
+	## Lift relative to the host rest scale so pack cells at 0.9 do not jump to 1.10 absolute.
+	var bump := 1.12 if _upgrade_offer else (1.10 if _showcase else 1.07)
+	var lift_scale := _rest_scale * bump
 	_lift.tween_property(self, "scale", lift_scale, 0.1)
 	if _steal_tex != null:
 		Input.set_custom_mouse_cursor(_steal_tex, Input.CURSOR_ARROW, Vector2(6, 4))
@@ -2967,10 +2992,11 @@ func _on_out() -> void:
 	_hot = false
 	_holding = false
 	_apply_style(false)
-	if _lift != null:
-		_lift.kill()
-	_lift = create_tween()
-	_lift.tween_property(self, "scale", Vector2.ONE, 0.1)
+	if _hover_lift:
+		if _lift != null:
+			_lift.kill()
+		_lift = create_tween()
+		_lift.tween_property(self, "scale", _rest_scale, 0.1)
 	if _steal_tex != null:
 		Input.set_custom_mouse_cursor(null)
 	unhovered.emit()

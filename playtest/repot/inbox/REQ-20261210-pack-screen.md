@@ -2,7 +2,7 @@
 id: REQ-20261210-pack-screen
 status: open
 priority: high
-branch: cursor/pack-screen-redesign-cf53
+branch: cursor/pack-screen-polish-3d9e
 created: 2026-12-10T21:50:00Z
 created_by: cloud-agent
 viewport: 1680x1040
@@ -12,6 +12,8 @@ entry: F5 playtest hub → Brand New (fresh save) → play until a clear leaves 
 # Pack for the next delve — redesign verify
 
 Cloud redesign of `scripts/cabin/carry3_ui.gd`: real hotbar `item_card.gd` path (showcase + ability text + rarity rim), header above the backpack plate rim, new-star from cabinet claim, bag slots show scaled ItemCards, opaque scrim covers Feedback chrome, no stray cards outside the plate.
+
+**Follow-up polish:** also drain `REQ-20261210-pack-polish` on the same branch (hover containment, leave/keep chrome, READY/Delve inset, 2-col scroll pool). Prefer that request's shot table when verifying the Dec 10 declutter.
 
 ## What to verify
 
