@@ -62,6 +62,22 @@ func _source_locks() -> bool:
 	failed = _check(failed, "main.restore_ui", main.find("func restore_ui_after_cabin_unlock") >= 0) or failed
 	failed = _check(
 		failed,
+		"main.return_cabin",
+		main.find("func return_to_cabin_after_portal") >= 0
+	) or failed
+	failed = _check(failed, "main.portal_busy", main.find("_cabin_portal_busy") >= 0) or failed
+	failed = _check(
+		failed,
+		"held.no.launch.readonly",
+		FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd").find("if _going or _read_only") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"map.hide.keeps.readonly",
+		FileAccess.get_file_as_string("res://scripts/campaign_map.gd").find("Keep _read_only until the next show_map") >= 0
+	) or failed
+	failed = _check(
+		failed,
 		"main.escape_overlays",
 		main.find("func escape_overlays_after_cabin_portal") >= 0
 	) or failed
@@ -137,7 +153,7 @@ func _portal_save_states_land_hall() -> bool:
 		{"id": "cheat_000_then_111", "cheat": "000+111", "tutorial_done": false, "fill_b1": false},
 		{"id": "cheat_111", "cheat": "111", "tutorial_done": true, "fill_b1": false},
 		{"id": "cheat_222", "cheat": "222", "tutorial_done": true, "fill_b1": false, "face": 1},
-		{"id": "cheat_333", "cheat": "333", "tutorial_done": true, "fill_b1": false, "face": 0},
+		{"id": "cheat_333", "cheat": "333", "tutorial_done": true, "fill_b1": false, "face": 4},
 		{"id": "cheat_999", "cheat": "999", "tutorial_done": true, "fill_b1": false, "face": 0},
 	]
 	Engine.time_scale = 8.0
@@ -188,11 +204,15 @@ func _portal_save_states_land_hall() -> bool:
 		## 222 leaves Ashen lever ready (face 1); others use Verdant/Crystal face 0 when ready.
 		if cheat == "222":
 			face = 1
-		elif cheat == "999" or cheat == "333":
+		elif cheat == "999":
 			## Portals already open — pull is spent; still exercise land helper via portal face 0 path
 			## by forcing a portal call (open_portal is idempotent for land checks).
 			face = 0
 			_fill(state, "b1", 5)
+		elif cheat == "333":
+			## 333 fills Abyss and leaves the last lever READY (Endless). That pull
+			## must land hall — never start an Endless / Verdant-looking run.
+			face = 4
 		await seq.portal(face)
 		await process_frame
 		failed = _assert_cabin_land(failed, seq, cabin, main, cmap, case_id) or failed

@@ -920,7 +920,7 @@ func _peel(seal: Control, up: bool) -> void:
 
 
 func _start_from_pin(index: int, shortcut: bool, endless: bool) -> void:
-	if _going:
+	if _going or _read_only:
 		return
 	_going = true
 	_hide_tip()
@@ -929,7 +929,7 @@ func _start_from_pin(index: int, shortcut: bool, endless: bool) -> void:
 
 
 func _start_from_stamp(seal: WaxStamp, index: int, endless: bool) -> void:
-	if _going:
+	if _going or _read_only:
 		return
 	_going = true
 	_hide_tip()

@@ -91,6 +91,7 @@ func portal(face_index: int) -> void:
 	last_splash_skipped = false
 	last_portal_skipped_to_reveal = false
 	_hide_dev_and_tutorial_chrome()
+	_set_main_portal_busy(true)
 	var land_face := maxi(0, face_index)
 	var land_next := ""
 	var land_endless := false
@@ -100,6 +101,7 @@ func portal(face_index: int) -> void:
 	if face_index < 0 or face_index >= faces.size():
 		## Always land home — never leave the player on a dead screen.
 		_land_portal_home(land_face, "", false, true)
+		_set_main_portal_busy(false)
 		return
 	var face: Dictionary = faces[face_index]
 	var pool_id := str(face.get("pool_id", ""))
@@ -176,6 +178,7 @@ func portal(face_index: int) -> void:
 	_land_portal_home(face_index, land_next, land_endless, false)
 	if not reveal_nib_keys.is_empty():
 		await _nib(reveal_nib_keys, vars)
+	_set_main_portal_busy(false)
 	_busy = false
 	portal_finished.emit(face_index)
 
@@ -646,8 +649,11 @@ func _land_portal_home(
 	last_picker_opts = {}
 	last_landed_picker = false
 	last_landed_cabin_only = true
+	if main_ref != null and main_ref.has_method("return_to_cabin_after_portal"):
+		main_ref.return_to_cabin_after_portal()
 	if emit_finished:
 		_busy = false
+		_set_main_portal_busy(false)
 		portal_finished.emit(face_index)
 
 
@@ -871,6 +877,15 @@ func _finish_portal(face_index: int, emit_finished: bool) -> void:
 
 func is_busy() -> bool:
 	return _busy
+
+
+func _set_main_portal_busy(on: bool) -> void:
+	if main_ref == null:
+		return
+	if main_ref.has_method("set_cabin_portal_busy"):
+		main_ref.set_cabin_portal_busy(on)
+	elif main_ref.get("_cabin_portal_busy") != null:
+		main_ref.set("_cabin_portal_busy", on)
 
 
 func _fade(seconds: float, to_black: bool) -> void:

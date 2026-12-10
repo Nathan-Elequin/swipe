@@ -2985,7 +2985,9 @@ func _on_trophy_lever_pulled(face_index: int) -> void:
 	hide_cabin_dev_strip()
 	## Belt-and-suspenders escape: unlock plate / goal picker / map must not soft-lock.
 	var main_n = _main_ref()
-	if main_n != null and main_n.has_method("escape_overlays_after_cabin_portal"):
+	if main_n != null and main_n.has_method("return_to_cabin_after_portal"):
+		main_n.return_to_cabin_after_portal()
+	elif main_n != null and main_n.has_method("escape_overlays_after_cabin_portal"):
 		main_n.escape_overlays_after_cabin_portal()
 	## Ensure we are still in the hall with cabin visible and input live after the sequence.
 	if not is_room_unlocked("hall"):

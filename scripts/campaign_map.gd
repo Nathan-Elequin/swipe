@@ -52,6 +52,10 @@ func setup() -> void:
 	_held = preload("res://scripts/cabin/held_map.gd").new()
 	_held.setup()
 	_held.start_asked.connect(func(index: int, shortcut: bool, endless: bool) -> void:
+		## Lever ceremony map is read-only; a deferred stamp press after hide_map
+		## must not start Endless / a dungeon.
+		if _read_only:
+			return
 		start_asked.emit(index, shortcut, endless)
 	)
 	_held.cheat_asked.connect(func(action: String) -> void:
@@ -95,7 +99,8 @@ func hide_map() -> void:
 	visible = false
 	_waiting = false
 	_kind = ""
-	_read_only = false
+	## Keep _read_only until the next show_map. Clearing it here let a stamp
+	## tween that started on the ceremony plate launch a run after close.
 	if _held:
 		_held.visible = false
 	if was_map:

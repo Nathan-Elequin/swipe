@@ -975,6 +975,8 @@ var _clear_enter_depth: int = 0
 var _recycle_keep_uids: Dictionary = {}
 ## Biome-enter splash: blocks double map clicks while dissolve / nest runs.
 var _splash_busy: bool = false
+## True while a trophy-board lever portal owns the screen. Map stamps must not start a run.
+var _cabin_portal_busy: bool = false
 ## Wheel nest drop offset (px). `_layout_play_field` adds this to wheel_y; do not tween position directly.
 var _wheel_nest_offset: float = 0.0
 ## Hard lock: after dungeon layout settles, wheel local rect stays fixed until
@@ -3955,6 +3957,12 @@ func _on_map_peek_closed() -> void:
 func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> bool:
 	if _campaign == null:
 		return false
+	if _cabin_portal_busy:
+		return false
+	if home_cabin != null:
+		var seq = home_cabin.get("_board_sequences")
+		if seq != null and seq.has_method("is_busy") and bool(seq.is_busy()):
+			return false
 	if campaign_map != null and campaign_map.has_method("is_read_only") and campaign_map.is_read_only():
 		return false
 	## New-run launch only. Same-run Push uses `_adventure_continue` / push_deeper.
@@ -3969,7 +3977,7 @@ func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> boo
 
 
 func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
-	if _splash_busy:
+	if _splash_busy or _cabin_portal_busy:
 		return
 	## Gate before splash / map wipe / `_begin_campaign_delve` (which resets).
 	if not _campaign_launch_allowed(index, shortcut, endless):
@@ -5954,6 +5962,22 @@ func restore_ui_after_cabin_unlock() -> void:
 	_unlock_screen = false
 	if _ui_root:
 		_ui_root.visible = true
+
+
+func set_cabin_portal_busy(on: bool) -> void:
+	_cabin_portal_busy = on
+
+
+## Lever finished: stay in the trophy hall. Abort a delve the map stamp started mid-cutscene.
+func return_to_cabin_after_portal() -> void:
+	_cabin_portal_busy = false
+	_splash_busy = false
+	if _campaign_on:
+		_campaign_abort()
+		_reset_run()
+		phase = "title"
+		_endless_hud_hide()
+	escape_overlays_after_cabin_portal()
 
 
 ## Lever / cabin return escape hatch: close every overlay that can soft-lock the player
