@@ -2994,11 +2994,12 @@ func _on_gui(event: InputEvent) -> void:
 			return
 		_holding = false
 		var delta: Vector2 = event.global_position - _press_from
+		# Accept before emitting: a listener may free this card (pack screen click-to-remove).
+		accept_event()
 		if _pass_swipe and delta.x < -78.0 and absf(delta.y) < 140.0:
 			passed_swipe.emit()
 		else:
 			picked.emit()
-		accept_event()
 
 
 func sai_busy() -> bool:
