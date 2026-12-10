@@ -108,7 +108,7 @@ if [[ "$SHROUD" -ne 0 ]]; then
   exit "$SHROUD"
 fi
 
-# Lucky Nickel random coin restore (not choose picker) — chance slash icons + both RNG sides.
+# Lucky Nickel random coin restore (not choose picker) — die chance icons + both RNG sides.
 set +e
 "$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/lucky_nickel_random_selftest.gd
 NICKEL=$?
@@ -116,6 +116,26 @@ set -e
 if [[ "$NICKEL" -ne 0 ]]; then
   echo "LUCKY_NICKEL_RANDOM_SMOKE failed (exit $NICKEL)" >&2
   exit "$NICKEL"
+fi
+
+# Hotbar face fit after dense-row shrink (Signpost / Nickel / Sneaks / take-hit C).
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/face_fit_selftest.gd
+FACEFIT=$?
+set -e
+if [[ "$FACEFIT" -ne 0 ]]; then
+  echo "FACE_FIT_SMOKE failed (exit $FACEFIT)" >&2
+  exit "$FACEFIT"
+fi
+
+# Icon-audit wire: new glyph keys + plate budget for every AUDIT failer.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/icon_audit_selftest.gd
+ICONAUDIT=$?
+set -e
+if [[ "$ICONAUDIT" -ne 0 ]]; then
+  echo "ICON_AUDIT_SMOKE failed (exit $ICONAUDIT)" >&2
+  exit "$ICONAUDIT"
 fi
 
 # Ball & Chain Flee → Spin land → Draw once; cancel/invalid = no consume.

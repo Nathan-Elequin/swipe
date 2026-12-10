@@ -17,7 +17,7 @@ func _run() -> void:
 	var dense: Dictionary = {
 		"lucky_nickel": [
 			_fg("shield", "2"),
-			_fg("icon", "", "", "", "", "slash"),
+			_fg("icon", "", "", "", "", "random"),
 			_fg("shield", "6"),
 			_fg("heart", "−2"),
 		],
@@ -35,9 +35,8 @@ func _run() -> void:
 		],
 		"signpost": [
 			_fg("shield", "7"),
-			_fg("icon", "", "", "", "", "nw"),
-			_fg("icon", "", "", "", "", "ne"),
-			_fg("impact", "", "", "self"),
+			_fg("icon", "", "", "", "", "target_either"),
+			_fg("take_hit"),
 		],
 		"arrow_head": [_fg("impact", "6"), _fg("heart", "−2")],
 		"rust": [_fg("shield", "2"), _fg("heart", "−1")],
@@ -47,9 +46,25 @@ func _run() -> void:
 			_fg("icon", "4", "", "", "", "flask"),
 		],
 		"swift_sneaks": [
-			_fg("icon", "", "", "", "", "west"),
+			_fg("icon", "", "", "", "", "move_rand"),
 			_fg("text", "2"),
-			_fg("icon", "", "", "", "", "east"),
+		],
+		"crossbow": [
+			_fg("icon", "", "", "", "", "target_either"),
+			_fg("impact", "4"),
+		],
+		"ball_and_chain": [
+			_fg("icon", "", "", "", "", "target_either"),
+			_fg("icon", "", "", "", "", "flee"),
+			_fg("icon", "", "", "", "", "draw"),
+		],
+		"spiked_flail": [
+			_fg("icon", "", "", "", "", "when_hurt"),
+			_fg("impact", "0"),
+		],
+		"grief_jar": [
+			_fg("icon", "", "", "", "", "when_hurt"),
+			_fg("shield", "0"),
 		],
 	}
 
@@ -61,25 +76,49 @@ func _run() -> void:
 		failed = _check("fitted_width_%s" % id, fitted <= budget + 0.5) or failed
 
 	failed = _check(
-		"swift_three_cells",
-		(dense["swift_sneaks"] as Array).size() == 3
+		"swift_two_cells",
+		(dense["swift_sneaks"] as Array).size() == 2
 	) or failed
 	failed = _check(
-		"swift_west",
-		str((dense["swift_sneaks"] as Array)[0].get("id", "")) == "west"
+		"swift_move_rand",
+		str((dense["swift_sneaks"] as Array)[0].get("id", "")) == "move_rand"
 	) or failed
 	failed = _check(
 		"swift_two",
 		str((dense["swift_sneaks"] as Array)[1].get("t", "")) == "2"
 	) or failed
 	failed = _check(
-		"swift_east",
-		str((dense["swift_sneaks"] as Array)[2].get("id", "")) == "east"
+		"signpost_three_cells",
+		(dense["signpost"] as Array).size() == 3
+	) or failed
+	failed = _check(
+		"take_hit_path_c",
+		FACE.path_for("take_hit").find("pip_take_hit_c") >= 0
+	) or failed
+	failed = _check(
+		"take_hit_not_a",
+		FACE.path_for("take_hit").find("pip_take_hit_a") < 0
+	) or failed
+	failed = _check(
+		"take_hit_not_b",
+		FACE.path_for("take_hit").find("pip_take_hit_b") < 0
+	) or failed
+	failed = _check(
+		"poison_pip",
+		FACE.path_for("poison").find("pip_poison") >= 0
+	) or failed
+	failed = _check(
+		"ban_pip",
+		FACE.path_for("ban").find("pip_ban") >= 0
+	) or failed
+	failed = _check(
+		"copy_pip",
+		FACE.path_for("copy").find("pip_copy") >= 0
 	) or failed
 
 	var card: PanelContainer = CARD.new()
 	root.add_child(card)
-	card.setup(1, "lucky_nickel", "2/6", null, Color("5c2626"), Color("c0c0c0"), "Lucky Nickel", Color.WHITE, "BLK", null)
+	card.setup(1, "lucky_nickel", "2/6", null, Color("5c2626"), Color("c0c0c0"), "{lucky} Nickel", Color.WHITE, "BLK", null)
 	card.set_glyphs([dense["lucky_nickel"]])
 	card.size = Vector2(CARD.CARD_W, CARD.CARD_H)
 	card.queue_sort()
@@ -97,6 +136,22 @@ func _run() -> void:
 			var need: float = h.get_combined_minimum_size().x
 			failed = _check("live_row_fits", need <= face.size.x + 1.0 or need <= budget + 1.0) or failed
 
+	## Catalog name token must resolve on the hotbar title (FitLabelBox).
+	var saw_lucky := false
+	for n in card.find_children("*", "", true, false):
+		if n is FitLabelBox:
+			var tx: String = str((n as FitLabelBox).text)
+			if tx.find("Lucky") >= 0 and tx.find("{") < 0:
+				saw_lucky = true
+				break
+	if not saw_lucky:
+		for n2 in card.find_children("*", "Label", true, false):
+			var lab: Label = n2 as Label
+			if lab != null and lab.text.find("Lucky") >= 0 and lab.text.find("{") < 0:
+				saw_lucky = true
+				break
+	failed = _check("lucky_title_resolved", saw_lucky) or failed
+
 	var sneak: PanelContainer = CARD.new()
 	root.add_child(sneak)
 	sneak.setup(2, "swift_sneaks", "2", null, Color("5c2626"), Color("c0c0c0"), "Swift Sneaks", Color.WHITE, "MOVE", null)
@@ -108,8 +163,12 @@ func _run() -> void:
 	card.queue_free()
 
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	failed = _check("main_swift_west", src.find('"swift_sneaks":') >= 0 and src.find('"", "", "", "", "west"') >= 0) or failed
-	failed = _check("main_swift_east", src.find('"", "", "", "", "east"') >= 0) or failed
+	failed = _check("main_swift_move_rand", src.find('"swift_sneaks":') >= 0 and src.find('"move_rand"') >= 0) or failed
+	failed = _check("main_no_take_hit_a", src.find("pip_take_hit_a") < 0) or failed
+	failed = _check("main_no_take_hit_b", src.find("pip_take_hit_b") < 0) or failed
+	failed = _check("main_take_hit_c_or_key", src.find('"take_hit"') >= 0) or failed
+	failed = _check("main_no_self_border_fangs", src.find('_fg("impact", hit_s, "", "self")') < 0) or failed
+	failed = _check("main_no_bleed_sup_flail", src.find('_fg("impact", n, "", "", "bleed")') < 0) or failed
 
 	if failed:
 		push_error("face_fit self-test failed")

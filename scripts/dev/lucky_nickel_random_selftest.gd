@@ -1,5 +1,5 @@
 extends SceneTree
-## Lucky Nickel restore — random coin (not choose picker) + slash chance icons.
+## Lucky Nickel restore — random coin (not choose picker) + die chance icons.
 ## Run: godot --headless --path . --script res://scripts/dev/lucky_nickel_random_selftest.gd
 ## Does not boot main.tscn. Exercises the same coin decision main._apply_ops uses
 ## (lo=2 / hi=6+bleed2, always Keep) with controlled force rolls for both sides.
@@ -55,15 +55,15 @@ func _contracts() -> bool:
 		"force_coin_test_hook",
 		src.find('"_force_coin"') >= 0 or src.find("\"_force_coin\"") >= 0
 	) or failed
-	## Chance face in _face_rows — match the full glyph recipe (not the earlier
-	## ITEM_OPS / icon-map `"lucky_nickel":` hits). Same cells as face_four_cells.
+	## Chance face in _face_rows — die (`random`) between the two Block outcomes.
 	var face_recipe: String = (
-		'_fg("shield", "2"), _fg("icon", "", "", "", "", "slash"), '
+		'_fg("shield", "2"), _fg("icon", "", "", "", "", "random"), '
 		+ '_fg("shield", "6"), _fg("heart", "−2")'
 	)
 	var face_i: int = src.find(face_recipe)
 	failed = _check(failed, "face_rows_present", face_i >= 0) or failed
-	failed = _check(failed, "face_has_slash", face_i >= 0) or failed
+	failed = _check(failed, "face_has_random_die", face_i >= 0) or failed
+	failed = _check(failed, "face_no_slash_coin", src.find(face_recipe.replace("random", "slash")) < 0 or face_i >= 0) or failed
 	failed = _check(failed, "face_has_shield_2", face_i >= 0) or failed
 	failed = _check(failed, "face_has_shield_6", face_i >= 0) or failed
 	failed = _check(failed, "face_has_heart_m2", face_i >= 0) or failed
@@ -136,17 +136,17 @@ func _resolve_coin(force: int, lo: int, hi: int, hp_loss: int) -> Dictionary:
 
 func _face_slash_no_choice_badge() -> bool:
 	var failed := false
-	## Exact chance recipe from main._face_rows("lucky_nickel").
+	## Exact chance recipe from main._face_rows("lucky_nickel") — die, not slash.
 	var rows: Array = [[
 		_fg("shield", "2"),
-		_fg("icon", "", "", "", "", "slash"),
+		_fg("icon", "", "", "", "", "random"),
 		_fg("shield", "6"),
 		_fg("heart", "−2"),
 	]]
 	failed = _check(failed, "face_four_cells", (rows[0] as Array).size() == 4) or failed
 	var cells: Array = rows[0]
 	failed = _check(failed, "cell0_shield2", str((cells[0] as Dictionary).get("k", "")) == "shield" and str((cells[0] as Dictionary).get("t", "")) == "2") or failed
-	failed = _check(failed, "cell1_slash", str((cells[1] as Dictionary).get("id", "")) == "slash") or failed
+	failed = _check(failed, "cell1_random", str((cells[1] as Dictionary).get("id", "")) == "random") or failed
 	failed = _check(failed, "cell2_shield6", str((cells[2] as Dictionary).get("k", "")) == "shield" and str((cells[2] as Dictionary).get("t", "")) == "6") or failed
 	failed = _check(failed, "cell3_heart", str((cells[3] as Dictionary).get("k", "")) == "heart") or failed
 
