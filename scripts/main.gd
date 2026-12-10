@@ -7574,6 +7574,19 @@ func _item_blocks_hole_fill() -> bool:
 	return _item_resolve_depth > 0 or _item_hold
 
 
+## Vacate now; fill/collapse when the player is about to click again.
+## Nested Attack packets (Prism Refract inside Hungry Heads) and the rest of
+## this Spin still need the empty seat to sit until that stack is done.
+func _should_defer_hole_fill() -> bool:
+	if _item_blocks_hole_fill():
+		return true
+	if _spin_inflight:
+		return true
+	if _defer_slay > 0:
+		return true
+	return false
+
+
 func _has_challenge_holes() -> bool:
 	for s in wheel:
 		if typeof(s) != TYPE_DICTIONARY:
@@ -7687,11 +7700,16 @@ func _ensure_face_at_six(refresh: bool = true) -> void:
 
 ## `refresh=false` (item-use tail): skip the closing full `_refresh`, because
 ## `_use_item` queues the one end-of-frame refresh for the whole tail.
-func _flush_midfight_holes(refresh: bool = true) -> void:
+func _flush_midfight_holes(refresh: bool = true, force: bool = false) -> void:
 	if _flushing_holes:
 		return
-	if _item_blocks_hole_fill():
+	if not force and _item_blocks_hole_fill():
 		return
+	## Player is about to click. A leftover `_item_hold` must not leave a hole
+	## that makes Across / even-count items unplayable (Hungry Heads → Prism).
+	if force and _item_resolve_depth > 0:
+		return
+	_item_hold = false
 	## Item is done. Drop a leaked hold so Great Axe / Bodyguard deaths still deal.
 	_hold_holes = 0
 	_flushing_holes = true
@@ -11787,6 +11805,9 @@ func _on_spin() -> void:
 	last_mob_atk = maxi(int(m.get("atk", 0)), 0)
 	phase = "fighting"
 	_walker_busy = true
+	## Whole On Spin stack (Hydra, Leech, Oligarch). Nested item unlock must
+	## not hand control back, and deaths wait to fill until this Spin ends.
+	_spin_inflight = true
 	_sync_buttons()
 	_log_user_hid = false
 	_sync_log_panel()
@@ -11866,7 +11887,6 @@ func _on_spin() -> void:
 		_undo_arm()
 		await _unlock_if_fighting()
 		return
-	_spin_inflight = true
 	_harpy_did_spin_hit = false
 	if _facing_can_act():
 		m = wheel[facing_index]
@@ -12010,7 +12030,9 @@ func _unlock_if_fighting(item_tail: bool = false) -> void:
 	_release_item_hold()
 	await _flush_martyr_after_item()
 	await _flush_hydra_devour()
-	await _flush_midfight_holes(not item_tail)
+	if _defer_slay <= 0:
+		await _run_dead_sweep()
+	await _flush_midfight_holes(not item_tail, _item_resolve_depth <= 0)
 	if cascade_ticker != null and cascade_ticker.has_method("end"):
 		cascade_ticker.end()
 	_restore_cascade_time_scale()
@@ -22934,6 +22956,8 @@ func _hit_tree_leave() -> bool:
 	if hp <= 0:
 		return true
 	await _slay_dead_after_watch()
+	if _item_resolve_depth <= 0 and not _spin_inflight:
+		await _flush_midfight_holes(true, true)
 	return hp <= 0 or phase != "fighting"
 
 
@@ -22994,8 +23018,8 @@ func _refract_from_prism(index: int, n: int, shares: Array) -> bool:
 		_clear_share_tag(int(tok2))
 	last_atk_index = -1
 	_walker_restore(facing_index)
-	_walker_busy = false
-	await _unlock_if_fighting()
+	## Do not unlock here. Hungry Heads still has this packet open; handing
+	## control back flushed holes before the neighbor was vacated.
 	return await _hit_tree_leave()
 
 
@@ -25913,7 +25937,7 @@ func _kill_neighbor(index: int) -> void:
 	if adventure:
 		_challenge_vacate(index)
 		_refresh()
-		if not (phase == "fighting" and _item_blocks_hole_fill()):
+		if not (phase == "fighting" and _should_defer_hole_fill()):
 			await _challenge_resolve_holes(index)
 			if phase == "fighting":
 				await _ensure_face_at_six()
