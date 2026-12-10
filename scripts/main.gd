@@ -1249,6 +1249,10 @@ func _prefer_pixel_art() -> void:
 		var pix: Texture2D = art.item_tex(str(id))
 		if pix != null:
 			tex_by_item[id] = pix
+	for png_mon in DUNGEON_ART.MONSTER_PNG.keys():
+		var extra_m: Texture2D = art.monster_still(str(png_mon))
+		if extra_m != null:
+			tex_by_monster[png_mon] = extra_m
 	for id2 in tex_by_monster.keys():
 		var port: Texture2D = art.monster_still(str(id2))
 		if port != null:
@@ -1322,6 +1326,7 @@ func _load_textures() -> void:
 		"glass_asp": _tex("res://assets/icons/droplet.svg"),
 		"imp": _tex("res://assets/icons/footprints.svg"),
 		"huntsman": _tex("res://assets/icons/swords.svg"),
+		"hired_hand": _tex("res://assets/icons/users.svg"),
 		"quicksand_crab": _tex("res://assets/icons/footprints.svg"),
 		"phantom": _tex("res://assets/icons/sparkles.svg"),
 		"collector": _tex("res://assets/icons/layers.svg"),
@@ -5894,7 +5899,10 @@ func _bucket_entries(bucket_n: int) -> Array:
 			continue
 		if BucketRules.is_token(card2):
 			continue
-		var entry2: Dictionary = _bucket_entry(card2, "Foe", tex_by_monster.get(id2, null), str(id2))
+		var foe_tex: Texture2D = tex_by_monster.get(id2, null)
+		if foe_tex == null and art != null:
+			foe_tex = art.monster_still(str(id2))
+		var entry2: Dictionary = _bucket_entry(card2, "Foe", foe_tex, str(id2))
 		entry2["extra"] = not BucketRules.counts_for_mill(card2)
 		if bool(entry2["extra"]):
 			foe_extra.append(entry2)
