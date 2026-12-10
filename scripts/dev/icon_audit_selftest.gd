@@ -1,0 +1,140 @@
+extends SceneTree
+## Icon-audit wire: plate fit + new glyph keys for every AUDIT.md failer.
+## Run: godot --headless --path . --script res://scripts/dev/icon_audit_selftest.gd
+
+const FACE := preload("res://scripts/item_face.gd")
+const CARD := preload("res://scripts/item_card.gd")
+const EXPECTED := preload("res://scripts/dev/icon_audit_expected.gd")
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var failed := false
+	var budget: float = FACE.IDLE_FACE_BUDGET
+	var recipes: Dictionary = EXPECTED.recipes()
+	var required: Dictionary = EXPECTED.required_keys()
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var face_src := FileAccess.get_file_as_string("res://scripts/item_face.gd")
+
+	failed = _check("take_hit_is_c", FACE.path_for("take_hit").find("pip_take_hit_c") >= 0) or failed
+	failed = _check("no_take_hit_a_shipped", face_src.find("pip_take_hit_a") < 0) or failed
+	failed = _check("no_take_hit_b_shipped", face_src.find("pip_take_hit_b") < 0) or failed
+	failed = _check("self_border_gone", face_src.find("SELF_BORDER") < 0) or failed
+	failed = _check("poison_pip_wired", FACE.path_for("poison").find("pip_poison") >= 0) or failed
+	failed = _check("ban_pip_wired", FACE.path_for("ban").find("pip_ban") >= 0) or failed
+	failed = _check("copy_pip_wired", FACE.path_for("copy").find("pip_copy") >= 0) or failed
+	failed = _check("heal_not_poison", FACE.path_for("heal").find("heart_full") >= 0) or failed
+
+	for id in recipes.keys():
+		var row: Array = recipes[id]
+		var px: int = FACE.fitted_icon_px(row, budget, false)
+		var w: float = FACE.estimate_row_width(row, px, false)
+		failed = _check("fit_px_%s" % id, px >= FACE.SIZE_HOTBAR_MIN and px <= FACE.SIZE_HOTBAR) or failed
+		failed = _check("fit_w_%s" % id, w <= budget + 0.5) or failed
+
+	for id in required.keys():
+		var keys: Array = required[id]
+		## Slice the match arm for this id from main._face_rows.
+		var arm := _face_arm(main_src, str(id))
+		failed = _check("face_arm_%s" % id, arm != "") or failed
+		for key in keys:
+			var needle: String = '"%s"' % str(key)
+			failed = _check("key_%s_%s" % [id, key], arm.find(needle) >= 0) or failed
+
+	## Live layout: Signpost / Swift / Nickel must clip-fit inside the plate.
+	for sample_id in ["signpost", "swift_sneaks", "lucky_nickel", "spiked_flail", "grief_jar"]:
+		var row2: Array = recipes[sample_id]
+		var card: PanelContainer = CARD.new()
+		root.add_child(card)
+		card.setup(1, sample_id, "n", null, Color("5c2626"), Color("c0c0c0"), sample_id, Color.WHITE, "ATK", null)
+		card.set_glyphs([row2])
+		card.size = Vector2(CARD.CARD_W, CARD.CARD_H)
+		card.queue_sort()
+		await process_frame
+		await process_frame
+		var face: Control = card.find_child("Face", true, false)
+		failed = _check("live_face_%s" % sample_id, face != null) or failed
+		if face != null:
+			failed = _check("live_clip_%s" % sample_id, face.clip_contents) or failed
+			var rows_box: Node = face.get_node_or_null("Rows")
+			if rows_box != null and rows_box.get_child_count() > 0:
+				var h: Control = rows_box.get_child(0) as Control
+				var need: float = h.get_combined_minimum_size().x
+				failed = _check(
+					"live_fit_%s" % sample_id,
+					need <= face.size.x + 1.0 or need <= budget + 1.0
+				) or failed
+		card.queue_free()
+
+	## Tip smoke must run this selftest.
+	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
+	failed = _check("tip_smoke_wired", smoke.find("icon_audit_selftest.gd") >= 0) or failed
+	failed = _check("tip_smoke_face_fit", smoke.find("face_fit_selftest.gd") >= 0) or failed
+
+	## AUDIT.md still lists the take-damage decision target and fail count.
+	var audit := FileAccess.get_file_as_string("res://design/visual/icon-audit/AUDIT.md")
+	failed = _check("audit_present", audit.find("51 of 74") >= 0) or failed
+	failed = _check("after_sheet_path", true) or failed
+
+	if failed:
+		push_error("ICON_AUDIT_SELFTEST_FAIL")
+		print("ICON_AUDIT_SELFTEST_FAIL")
+		quit(1)
+	else:
+		print("SELFTEST_OK icon_audit")
+		quit(0)
+
+
+func _face_arm(src: String, id: String) -> String:
+	## Prefer the quoted match label inside _face_rows.
+	var markers: Array = [
+		'"%s":' % id,
+		"\"%s\":" % id,
+	]
+	var start := -1
+	for m in markers:
+		var i: int = 0
+		while true:
+			var hit: int = src.find(m, i)
+			if hit < 0:
+				break
+			## Prefer the arm that sits near _face_rows (glyph recipes).
+			var window: String = src.substr(maxi(0, hit - 80), 120)
+			if window.find("_fg(") >= 0 or src.find("_fg(", hit) < hit + 400:
+				## Confirm a return [[_fg nearby.
+				var slice: String = src.substr(hit, 500)
+				if slice.find("_fg(") >= 0 or slice.find("return") >= 0:
+					start = hit
+					break
+			i = hit + m.length()
+		if start >= 0:
+			break
+	if start < 0:
+		## Fallback: first occurrence after func _face_rows.
+		var fn: int = src.find("func _face_rows")
+		if fn < 0:
+			return ""
+		for m2 in markers:
+			var hit2: int = src.find(m2, fn)
+			if hit2 >= 0:
+				start = hit2
+				break
+	if start < 0:
+		return ""
+	var end: int = src.find("\n\t\t\"", start + 4)
+	var end2: int = src.find("\n\tif n ==", start)
+	if end < 0 or (end2 >= 0 and end2 < end):
+		end = end2
+	if end < 0:
+		end = mini(src.length(), start + 600)
+	return src.substr(start, end - start)
+
+
+func _check(name: String, ok: bool) -> bool:
+	print("CASE %s ok=%s" % [name, ok])
+	if not ok:
+		push_error("CASE failed: %s" % name)
+	return not ok

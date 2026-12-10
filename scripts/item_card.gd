@@ -276,7 +276,8 @@ func setup(
 	_title.padding = 0
 	_title.max_font_size = IDLE_TITLE_FONT_MAX
 	_title.min_font_size = IDLE_TITLE_FONT_MIN
-	_title.set_plain(title)
+	## Resolve `{lucky}` / other name tokens (catalog may store "{lucky} Nickel").
+	_title.set_plain(COPY.apply_names(title))
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.custom_minimum_size = Vector2(CARD_W - 14.0, IDLE_TITLE_H)

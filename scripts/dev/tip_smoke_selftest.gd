@@ -236,8 +236,10 @@ func _init() -> void:
 	) or failed
 	failed = _check(
 		failed,
-		"kiss_hotbar_four_flask",
-		_source_contains("res://scripts/main.gd", '_fg("icon", "4", "", "", "", "flask")')
+		"kiss_hotbar_target_poison",
+		_source_contains("res://scripts/main.gd", '"kiss_of_death":')
+		and _source_contains("res://scripts/main.gd", '", "", "", "", "target_either")')
+		and _source_contains("res://scripts/main.gd", '_fg("drop", "4")')
 	) or failed
 	failed = _check(
 		failed,
@@ -270,12 +272,11 @@ func _init() -> void:
 	) or failed
 	failed = _check(
 		failed,
-		"lucky_nickel_face_slash_chance_icons",
-		_source_contains("res://scripts/main.gd", '"lucky_nickel":')
-		and _source_contains("res://scripts/main.gd", '", "", "", "", "slash")')
-		and _source_contains("res://scripts/main.gd", '_fg("shield", "2")')
-		and _source_contains("res://scripts/main.gd", '_fg("shield", "6")')
-		and _source_contains("res://scripts/main.gd", '_fg("heart", "−2")')
+		"lucky_nickel_face_die_chance_icons",
+		_source_contains(
+			"res://scripts/main.gd",
+			'_fg("shield", "2"), _fg("icon", "", "", "", "", "random"), _fg("shield", "6"), _fg("heart", "−2")'
+		)
 	) or failed
 	failed = _check(
 		failed,
@@ -285,10 +286,10 @@ func _init() -> void:
 	) or failed
 	failed = _check(
 		failed,
-		"swift_sneaks_face_left_or_right",
+		"swift_sneaks_face_move_rand",
 		_source_contains("res://scripts/main.gd", '"swift_sneaks":')
-		and _source_contains("res://scripts/main.gd", '", "", "", "", "west")')
-		and _source_contains("res://scripts/main.gd", '", "", "", "", "east")')
+		and _source_contains("res://scripts/main.gd", '", "", "", "", "move_rand")')
+		and _source_contains("res://scripts/main.gd", '_fg("text", n if n != "" else "2")')
 	) or failed
 
 	## 16) Ball & Chain: Flee Neighbor → Spin lands → Draw a Card; shared draw face glyph.
