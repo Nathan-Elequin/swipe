@@ -4953,10 +4953,12 @@ func _present_campaign_splash(biome_id: String, dungeon_n: int) -> Node:
 
 func _on_biome_splash_tree_exiting() -> void:
 	## Splash queue_free after play_out — bring fight chrome back unless unlock
-	## screen still owns the hide.
+	## screen still owns the hide, or the cabin hall is the live surface.
 	if _ui_root == null:
 		return
-	if _unlock_screen:
+	if _unlock_screen or _cabin_portal_busy:
+		return
+	if home_cabin != null and home_cabin.visible:
 		return
 	_ui_root.visible = true
 
@@ -5960,6 +5962,10 @@ func _hide_board_for_unlock() -> void:
 ## Without this, a hidden `_ui_root` can flash as an empty wheel when the cabin dims.
 func restore_ui_after_cabin_unlock() -> void:
 	_unlock_screen = false
+	## Fight chrome stays under the cabin. Showing it while the hall is up is how
+	## the authoring "New" wheel peeks after a lever splash.
+	if home_cabin != null and home_cabin.visible:
+		return
 	if _ui_root:
 		_ui_root.visible = true
 
@@ -5968,16 +5974,21 @@ func set_cabin_portal_busy(on: bool) -> void:
 	_cabin_portal_busy = on
 
 
-## Lever finished: stay in the trophy hall. Abort a delve the map stamp started mid-cutscene.
+## Lever finished: stay in the trophy hall. Do not dump to the title/New wheel.
 func return_to_cabin_after_portal() -> void:
 	_cabin_portal_busy = false
 	_splash_busy = false
 	if _campaign_on:
 		_campaign_abort()
-		_reset_run()
-		phase = "title"
 		_endless_hud_hide()
 	escape_overlays_after_cabin_portal()
+	if home_cabin != null and is_instance_valid(home_cabin):
+		if home_cabin.has_method("show_menu"):
+			home_cabin.show_menu("hall")
+		else:
+			home_cabin.visible = true
+			if home_cabin.has_method("_snap_to"):
+				home_cabin._snap_to("hall")
 
 
 ## Lever / cabin return escape hatch: close every overlay that can soft-lock the player
@@ -6012,12 +6023,13 @@ func escape_overlays_after_cabin_portal() -> void:
 		overlay_tools_row.visible = false
 	if overlay_dev != null:
 		overlay_dev.visible = false
-	if _ui_root != null:
-		_ui_root.visible = true
-	if home_cabin != null:
+	if home_cabin != null and is_instance_valid(home_cabin):
 		home_cabin.visible = true
 		if home_cabin.has_method("_release_cabin_tree_pause"):
 			home_cabin._release_cabin_tree_pause()
+	## Keep the empty New wheel hidden while the trophy hall owns the screen.
+	if _ui_root != null:
+		_ui_root.visible = home_cabin == null or not home_cabin.visible
 	get_tree().paused = false
 
 

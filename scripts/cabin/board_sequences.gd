@@ -361,15 +361,10 @@ func _land_hall_after_splash(face_index: int, _biome_id: String) -> void:
 		## Cabin must stay up — never flash Main title / Developer Test under a wipe.
 		if cabin is CanvasItem:
 			(cabin as CanvasItem).visible = true
-		var int_root = cabin.get("_int_root") if cabin != null else null
-		var cur_room := ""
-		if cabin.get("_current_room") != null:
-			cur_room = str(cabin.get("_current_room"))
-		if int_root != null and int_root is CanvasItem and (int_root as CanvasItem).visible:
-			if cur_room != "hall" and cabin.has_method("pan_to"):
-				cabin.pan_to("hall")
-		elif cabin.has_method("show_menu"):
+		if cabin.has_method("show_menu"):
 			cabin.show_menu("hall")
+		elif cabin.has_method("pan_to"):
+			cabin.pan_to("hall")
 		if cabin.has_method("_release_cabin_tree_pause"):
 			cabin._release_cabin_tree_pause()
 	if board != null and board.has_method("slide_to"):
@@ -406,13 +401,23 @@ func _clear_opaque_under(parent: Node, wipe: ColorRect) -> void:
 			continue
 		if child is ColorRect and child != wipe:
 			var cr := child as ColorRect
-			## Full-screen leftovers (named BoardFadeWipe or anonymous high-z).
-			var full: bool = cr.anchor_right >= 0.99 and cr.anchor_bottom >= 0.99
-			if (str(cr.name) == "BoardFadeWipe" or cr.z_index >= 100 or full) and cr.modulate.a > 0.05:
+			## CabinRoot is a full-rect ColorRect on Main. Treating "full" as a wipe
+			## hid/freed the trophy hall after splash and left the empty New wheel.
+			if cr == cabin or str(cr.name) == "CabinRoot":
+				continue
+			if str(cr.name) == "CabinRoomFade":
+				cr.modulate.a = 0.0
+				cr.visible = false
+				continue
+			## Only named board wipes or anonymous high-z fades — never the cabin.
+			var is_wipe: bool = str(cr.name) == "BoardFadeWipe" or (
+				cr.z_index >= 100 and (str(cr.name).contains("Wipe") or str(cr.name).contains("Fade"))
+			)
+			if is_wipe and cr.modulate.a > 0.05:
 				cr.modulate.a = 0.0
 				cr.visible = false
 				cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				if str(cr.name) != "BoardFadeWipe" and str(cr.name) != "CabinRoomFade":
+				if str(cr.name) != "BoardFadeWipe":
 					cr.queue_free()
 		elif child is CanvasLayer:
 			var layer := child as CanvasLayer

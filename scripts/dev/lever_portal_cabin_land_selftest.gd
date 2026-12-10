@@ -38,6 +38,11 @@ func _source_locks() -> bool:
 	var br := FileAccess.get_file_as_string("res://scripts/bucket_reveal.gd")
 	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
 	failed = _check(failed, "land.helper", seq.find("func _land_portal_home") >= 0) or failed
+	failed = _check(
+		failed,
+		"wipe.skips.cabin_root",
+		seq.find('str(cr.name) == "CabinRoot"') >= 0
+	) or failed
 	failed = _check(failed, "close.maps", seq.find("func _close_portal_maps") >= 0) or failed
 	failed = _check(failed, "restore.ui", seq.find("_restore_main_ui_after_unlock") >= 0) or failed
 	failed = _check(failed, "cabin_only.flag", seq.find("last_landed_cabin_only") >= 0) or failed
