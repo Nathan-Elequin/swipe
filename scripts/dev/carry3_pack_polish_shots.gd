@@ -1,12 +1,15 @@
 extends SceneTree
 ## Headless 1680×1040 shots of the Carry-3 pack screen (0/1/3 picked + hover).
 ## Usage:
-##   godot --headless --path . --script res://scripts/dev/carry3_pack_polish_shots.gd
+##   godot --path . --script res://scripts/dev/carry3_pack_polish_shots.gd
 ##   PACK_SHOT_TAG=before|after  (default after)
+## Prefer xvfb + opengl3 so ViewportTexture is real (pure --headless yields blank).
 ## Writes design/visual/pack_polish/<tag>-{0,1,3,hover}.png
+## Also writes <tag>-sprites.png proving item icons resolve via dungeon_art.
 
 const CARRY3 := preload("res://scripts/cabin/carry3_ui.gd")
 const ITEM_CARD := preload("res://scripts/item_card.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const OUT_DIR := "res://design/visual/pack_polish"
 
 
@@ -31,32 +34,44 @@ func _run() -> void:
 	var cabin := _MockCabin.new()
 	cabin.name = "MockCabin"
 	host.add_child(cabin)
+
+	var art = DUNGEON_ART.new()
+	art.name = "DungeonArt"
+	host.add_child(art)
+	art.setup()
+
 	var ui = CARRY3.new()
 	host.add_child(ui)
-	ui.setup(cabin, null, null)
+	ui.setup(cabin, art, null)
 	await process_frame
 	await process_frame
 
 	var items: Array = _pool_items()
-	cabin.claimed["boot"] = true
+	cabin.claimed["da_boot"] = true
 
 	## 0 picked
 	ui.open_overlay(items, [])
 	await _settle()
 	_shot(tag, "0")
 
+	## Hover Boot on a clean pool (no chosen chrome stealing the eye).
+	var hovered := _force_hover_middle(ui)
+	await _settle()
+	## Snap the lift tween so the shot shows the hovered scale, not mid-tween.
+	if hovered != null:
+		var bump := float(hovered.get_meta("pack_hover_bump", 1.03)) if hovered.has_meta("pack_hover_bump") else 1.03
+		var rest_s: Vector2 = hovered.get("_rest_scale") as Vector2
+		hovered.scale = rest_s * bump
+	await process_frame
+	_shot(tag, "hover")
+	_clear_hover(ui)
+
 	## 1 picked
 	ui._toggle(101)
 	await _settle()
 	_shot(tag, "1")
-
-	## hover middle card (visual rim / lift)
-	var hovered := _force_hover_middle(ui)
-	await _settle()
-	_shot(tag, "hover")
-	if hovered != null and hovered.has_method("get") == false:
-		pass
-	_clear_hover(ui)
+	## Dedicated sprite-proof frame while icons are on screen.
+	_shot(tag, "sprites")
 
 	## 3 picked
 	ui.open_overlay(items, [101, 202, 404])
@@ -96,7 +111,21 @@ func _force_hover_middle(ui) -> Control:
 	_collect_cards(pool, cards)
 	if cards.is_empty():
 		return null
+	## Prefer Boot (da_boot) so the after-hover shot matches Nathan's brief.
 	var mid: Control = cards[mini(1, cards.size() - 1)]
+	for c in cards:
+		if str(c.card_id) == "da_boot":
+			mid = c
+			break
+	## Clear other cells' chosen/hover chrome so Boot's in-cell hover reads clearly.
+	var pool_host: Control = mid.get_parent().get_parent() as Control if mid.get_parent() else null
+	if pool_host:
+		for wrap0 in pool_host.get_children():
+			if wrap0 is Control:
+				(wrap0 as Control).z_index = 0
+				var other_rim: CanvasItem = wrap0.get_node_or_null("HoverRim") as CanvasItem
+				if other_rim:
+					other_rim.visible = false
 	if mid.has_method("_on_in"):
 		mid.call("_on_in")
 	elif mid.has_signal("hovered"):
@@ -138,7 +167,7 @@ func _collect_cards(node: Node, out: Array) -> void:
 func _pool_items() -> Array:
 	return [
 		{"uid": 101, "card_id": "crossbow", "name": "Crossbow", "ability": "Deal 3. Pick a seat.", "number": "3", "pack_tier": 2, "tier": 2, "pool": 2},
-		{"uid": 202, "card_id": "boot", "name": "Boot", "ability": "Defeat if Attack is 1 or less.", "number": "", "pack_tier": 1, "tier": 1, "pool": 1},
+		{"uid": 202, "card_id": "da_boot", "name": "Boot", "ability": "Defeat if Attack is 1 or less.", "number": "", "pack_tier": 1, "tier": 1, "pool": 1},
 		{"uid": 303, "card_id": "net", "name": "Net", "ability": "Spin again.", "number": "", "pack_tier": 1, "tier": 1, "pool": 1},
 		{"uid": 404, "card_id": "longbow", "name": "Longbow", "ability": "Deal 5 Attack to the monster directly across from you.", "number": "5", "pack_tier": 2, "tier": 2, "pool": 2},
 		{"uid": 505, "card_id": "throwing_knife", "name": "Throwing Knife", "ability": "ATK 3, or ATK 1 and Keep this Item.", "number": "3", "pack_tier": 1, "tier": 1, "pool": 1},
@@ -150,7 +179,7 @@ class _MockCabin extends Node:
 	var claimed: Dictionary = {}
 	var items_by_id: Dictionary = {
 		"crossbow": {"id": "crossbow", "pool": 2, "status": "live", "name": "Crossbow"},
-		"boot": {"id": "boot", "pool": 1, "status": "live", "name": "Boot"},
+		"da_boot": {"id": "da_boot", "pool": 1, "status": "live", "name": "Boot"},
 		"net": {"id": "net", "pool": 1, "status": "live", "name": "Net"},
 		"longbow": {"id": "longbow", "pool": 2, "status": "live", "name": "Longbow"},
 		"throwing_knife": {"id": "throwing_knife", "pool": 1, "status": "live", "name": "Throwing Knife"},
