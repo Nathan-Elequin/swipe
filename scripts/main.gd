@@ -11064,17 +11064,19 @@ func _sync_playtest_chrome() -> void:
 	var victory_up: bool = playtest_victory != null and playtest_victory.visible
 	var cut_up: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()
 	var cabin_talk: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("dialog_open") and home_cabin.dialog_open()
+	var pack_up: bool = carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
 	var dev_strip: bool = false
 	if home_cabin != null and home_cabin.visible and home_cabin.get("_editor_strip") != null:
 		dev_strip = home_cabin._editor_strip.visible
 	var tut_up: bool = in_tutorial and tut != null and tut.visible
 	if playtest_fab:
-		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and (not intro_up or playtest_intro.showing_fab())
+		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not pack_up and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
 		## The hint sits on Play Latest. Hide it while those dev buttons are up.
-		playtest_voice.visible = PLAYTEST_FLAG.on() and not hub_up and not intro_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not cut_up and not cabin_talk and not tut_up and not dev_strip
+		## Carry-3 pack overlay also covers the cabin — hide so Feedback cannot bleed under the scrim.
+		playtest_voice.visible = PLAYTEST_FLAG.on() and not hub_up and not intro_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not cut_up and not cabin_talk and not tut_up and not dev_strip and not pack_up
 	if playtest_goal_icon != null and playtest_commitment != null:
 		var goal_ok: bool = PLAYTEST_FLAG.on() and playtest_commitment.tier > PlaytestCommitment.TIER_NONE
 		## Goal chip outranks intro, teaser, hub, picker, offramp, and victory.
@@ -33006,7 +33008,8 @@ func _choice_badge_text(it: Dictionary) -> String:
 
 
 func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
-	if _cabin_up():
+	## Cabin blocks fight hover, but Carry-3 pack cards still use the same inspect plate.
+	if _cabin_up() and not (carry3_ui != null and carry3_ui.is_overlay_open()):
 		return
 	_fly_card = card
 	if sfx:
@@ -33703,6 +33706,9 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 	if fly_tip:
 		if in_tutorial:
 			_tut_lift_item_plate()
+		## Pack overlay sits at z 130; lift the shared inspect tip above it while open.
+		if carry3_ui != null and carry3_ui.is_overlay_open():
+			fly_tip.z_index = 140
 		## Shrouded inspect uses a blank id so keyword/portrait panes cannot leak the real card.
 		var tip_id: String = "" if shrouded else str(it.get("card_id", ""))
 		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), str(rule["warn"]), null, "item", tip_id, _item_look(it))

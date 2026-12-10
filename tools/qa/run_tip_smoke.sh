@@ -466,5 +466,20 @@ if [[ "$KEPT_PREVIEWS" -ne 0 ]]; then
   exit "$KEPT_PREVIEWS"
 fi
 
+# Carry-3 pack screen: real ItemCards, new-star, plate bounds, bag fill.
+PACK_OUT="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/carry3_pack_screen_selftest.gd >"$PACK_OUT" 2>&1
+PACK=$?
+set -e
+cat "$PACK_OUT"
+if grep -q "CARRY3_PACK_SCREEN_OK" "$PACK_OUT" && [[ "$PACK" -eq 0 ]]; then
+  rm -f "$PACK_OUT"
+else
+  echo "CARRY3_PACK_SCREEN_SMOKE failed (exit $PACK)" >&2
+  rm -f "$PACK_OUT"
+  exit 1
+fi
+
 echo "TIP_SMOKE local run OK"
 exit 0
