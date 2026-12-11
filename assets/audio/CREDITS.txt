@@ -251,6 +251,8 @@ mon_ability_basilisk.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_basilisk.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_bear_trap.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_bear_trap.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_brick.ogg (0.50 s)
+    <- original synth for Spinheritance B.R.I.C.K. slam (2026-12-11, tools/art pilot) — CC0 1.0
 mon_ability_beggar.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_beggar.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_berserker.ogg (0.50 s)

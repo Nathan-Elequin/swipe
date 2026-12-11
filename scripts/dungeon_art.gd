@@ -304,6 +304,7 @@ const MONSTER_PNG := {
 	"needleback": "res://assets/dungeon/extra/needleback.png",
 	"gelatinous_cube": "res://assets/dungeon/extra/gelatinous_cube.png",
 	"anvil": "res://assets/dungeon/extra/anvil.png",
+	"brick": "res://assets/dungeon/extra/brick.png",
 	"dire_wolf": "res://assets/dungeon/extra/dire_wolf.png",
 	"basilisk": "res://assets/dungeon/extra/basilisk.png",
 	"wizard": "res://assets/dungeon/extra/wizard.png",
