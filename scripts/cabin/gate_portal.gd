@@ -15,7 +15,12 @@ const SEALED_AMOUNT := 0
 const TWEEN_S := 0.22
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEAD_MIST_FPS := 7.0
+const HOT_SPEED_MULT := 3.0
+const HOT_RAMP_S := 0.20
+const HOT_CORE_SCALE := 1.25
+const HOT_BLOOM_S := 0.25
 
 var _biome_id: String = ""
 var _hot: bool = false
@@ -303,26 +308,39 @@ func _apply_hot_visual(on: bool, instant: bool) -> void:
 					and not _dead_mist.is_playing():
 				_dead_mist.play("mist")
 		return
-	var target_speed: float = HOT_SPEED if on else IDLE_SPEED
+	var target_speed: float = IDLE_SPEED * HOT_SPEED_MULT if on else IDLE_SPEED
 	var target_amount: int = HOT_AMOUNT if on else IDLE_AMOUNT
-	var core_a: float = 0.95 if on else 0.70
-	var void_mod: float = 1.12 if on else 1.0
-	if instant:
-		_spiral.speed_scale = target_speed
+	var core_a: float = 1.0 if on else 0.70
+	var void_mod: float = 1.18 if on else 1.0
+	var target_core_scale := Vector2.ONE * (HOT_CORE_SCALE if on else 1.0)
+	var reduce := JuiceUi.reduce_motion_enabled(self)
+	if instant or reduce:
+		_spiral.speed_scale = target_speed if on else IDLE_SPEED
 		_spiral.amount = target_amount
 		_spiral.emitting = true
 		_spiral.visible = true
-		_core.modulate = Color(1, 1, 1, core_a)
-		_void.modulate = Color(void_mod, void_mod, void_mod, 1.0)
+		if _core:
+			_core.modulate = Color(1, 1, 1, core_a)
+			_core.scale = target_core_scale
+		if _void:
+			_void.modulate = Color(void_mod, void_mod, void_mod, 1.0)
 		return
 	_spiral.amount = target_amount
 	_spiral.emitting = true
 	_spiral.visible = true
-	_hot_tw = create_tween()
-	_hot_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_hot_tw.tween_property(_spiral, "speed_scale", target_speed, TWEEN_S)
-	_hot_tw.parallel().tween_property(_core, "modulate:a", core_a, TWEEN_S)
-	_hot_tw.parallel().tween_property(_void, "modulate", Color(void_mod, void_mod, void_mod, 1.0), TWEEN_S)
+	if _core:
+		_core.pivot_offset = _core.size * 0.5
+	var ramp_s := HOT_RAMP_S if on else TWEEN_S
+	var bloom_s := HOT_BLOOM_S if on else TWEEN_S
+	_hot_tw = JuiceUi.process_tween(self)
+	if on:
+		_hot_tw.tween_property(_spiral, "speed_scale", target_speed, ramp_s)
+	else:
+		_hot_tw.tween_property(_spiral, "speed_scale", IDLE_SPEED, TWEEN_S)
+	_hot_tw.parallel().tween_property(_core, "modulate:a", core_a, bloom_s)
+	if _core:
+		_hot_tw.parallel().tween_property(_core, "scale", target_core_scale, bloom_s).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hot_tw.parallel().tween_property(_void, "modulate", Color(void_mod, void_mod, void_mod, 1.0), bloom_s)
 
 
 func _make_dot(radius: int) -> Texture2D:

@@ -1,4 +1,5 @@
 extends Node
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Dungeon-clear resolve v3: wheel fold → proud hold → jump → wipe → Rope Exit.
 ## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
 ## sprout_victory faces right and is never mirrored. No wax seal.
@@ -14,6 +15,7 @@ const T_CHROME_END := 0.20
 const T_FOLD_END := 1.10
 const T_AURA_START := 0.95
 const T_AURA_END := 1.20
+const T_AURA_PEAK := (T_AURA_START + T_AURA_END) * 0.5
 ## Proud hold: one sprout_victory still (f2 arms-up), no loop.
 const T_PROUD_START := 1.10
 const T_CROUCH_START := 1.45
@@ -39,6 +41,10 @@ var _gear: Array = []
 var _wipe: ColorRect
 var _wipe_mat: ShaderMaterial
 var _aura: Sprite2D
+var _punch_rig: Node2D
+var _gold_flash: ColorRect
+var _embers: CPUParticles2D
+var _clear_burst_fired := false
 var _wheel
 var _art
 var _on_swap: Callable = Callable()
@@ -102,6 +108,7 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_pin_gear(_feet0, _gear_victory)
 	_build_wipe()
 	_build_aura(hub)
+	_build_clear_burst_fx(hub)
 	_rope_exit = _find_rope()
 	_cache_chrome()
 	## Precompute fall gravity so y hits vh+16 at T_FALL_OFF_END.
@@ -126,6 +133,9 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		if t >= end_t:
 			t = end_t
 		_pose(t)
+		if not _clear_burst_fired and t >= T_AURA_PEAK:
+			_clear_burst_fired = true
+			_fire_clear_burst()
 		if hold_at >= 0.0 and t + 0.02 >= hold_at:
 			## Keep re-posing while held so a caller _refresh / spin pulse cannot
 			## undo fold or restore Spin during a multi-minute Repot freeze.
@@ -458,6 +468,80 @@ func _build_aura(hub: Vector2) -> void:
 	_aura.visible = false
 	_aura.modulate = Color(1, 1, 1, 0)
 	_layer.add_child(_aura)
+
+
+func _build_clear_burst_fx(hub: Vector2) -> void:
+	_punch_rig = Node2D.new()
+	_punch_rig.name = "OverlayPunchRig"
+	_layer.add_child(_punch_rig)
+	## Reparent overlay sprites so camera punch hits the layer stack, not the wheel.
+	var kids: Array = _layer.get_children()
+	for child in kids:
+		if child == _punch_rig or child == _lock:
+			continue
+		_layer.remove_child(child)
+		_punch_rig.add_child(child)
+	_gold_flash = ColorRect.new()
+	_gold_flash.name = "ClearGoldFlash"
+	_gold_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gold_flash.color = Color("e8c36a")
+	_gold_flash.modulate.a = 0.0
+	_gold_flash.z_index = 11
+	if get_viewport() != null:
+		_gold_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_gold_flash.size = get_viewport().get_visible_rect().size
+	_punch_rig.add_child(_gold_flash)
+	_embers = CPUParticles2D.new()
+	_embers.name = "ClearEmbers"
+	_embers.texture = _make_ember_dot()
+	_embers.position = hub + Vector2(0, -40)
+	_embers.z_index = 9
+	_embers.emitting = true
+	_embers.amount = 24
+	_embers.lifetime = 1.6
+	_embers.preprocess = 0.4
+	_embers.direction = Vector2(0, 1)
+	_embers.spread = 48.0
+	_embers.gravity = Vector2(0, 120)
+	_embers.initial_velocity_min = 40.0
+	_embers.initial_velocity_max = 90.0
+	_embers.scale_amount_min = 1.0
+	_embers.scale_amount_max = 2.2
+	_embers.color = Color("ffb84a", 0.85)
+	_punch_rig.add_child(_embers)
+
+
+func _make_ember_dot() -> Texture2D:
+	var img := Image.create(5, 5, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in 5:
+		for x in 5:
+			if Vector2(x, y).distance_to(Vector2(2, 2)) <= 2.2:
+				img.set_pixel(x, y, Color.WHITE)
+	return ImageTexture.create_from_image(img)
+
+
+func _fire_clear_burst() -> void:
+	_clear_burst_async()
+
+
+func _clear_burst_async() -> void:
+	if JuiceUi.reduce_motion_enabled(self):
+		if _hero != null and is_instance_valid(_hero):
+			_hero.scale = Vector2(SCALE_HUB, SCALE_HUB)
+		return
+	var tree := get_tree()
+	if tree != null:
+		await tree.process_frame
+		await tree.process_frame
+	if not is_instance_valid(_layer):
+		return
+	if _punch_rig != null and is_instance_valid(_punch_rig):
+		JuiceUi.camera_punch(self, _punch_rig, 10.0, 0.14)
+	if _gold_flash != null and is_instance_valid(_gold_flash):
+		JuiceUi.gold_flash(self, _gold_flash, 0.18, 0.18)
+	if _hero != null and is_instance_valid(_hero):
+		JuiceUi.punch_scale(self, _hero, 1.12, 0.07, 0.10, SCALE_HUB)
 
 
 func _teardown() -> void:
