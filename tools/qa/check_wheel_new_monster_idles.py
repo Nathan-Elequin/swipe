@@ -31,6 +31,8 @@ NEW_IDS = (
 	"glass_asp",
 	"anvil",
 	"brick",
+	"speed_demon",
+	"shadow_puppet",
 )
 
 # Established controls that must keep multi-frame wheel strips.

@@ -2243,7 +2243,7 @@
 			"exceptions": "Paper Fight 2026-12-11. Pool 4 T1 Attack. Fire immediately before Oligarch. Echo is a discard-copy, not a fake Boomerang use.",
 			"explainer": "(3) on the next Spin. Keep if they live.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4645,7 +4645,7 @@
 			"exceptions": "T3 Cheese. Pool 5. Unique padlock sprite. Never Enter. Resume the wheel fight.",
 			"explainer": "Defeat the top of the Dungeon Deck",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4770,7 +4770,7 @@
 			"exceptions": "Pool 5 T1 Heal. Art: rope hammock.",
 			"explainer": "(HEAL 3) then Flee",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4831,7 +4831,7 @@
 			"exceptions": "Pool 5 T1 Block. Art: dented wire bin.",
 			"explainer": "Discard up to 3 → (BLK 3) each",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -9422,7 +9422,7 @@
 			"exceptions": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"explainer": "My Attack Always equals the Attack of the monster Across from me. If nobody is Across from me, my Attack is 3.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": false,
 				"hide": false
 			},
