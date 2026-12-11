@@ -484,7 +484,7 @@ func _bold_nested_keywords(raw: String) -> String:
 	if rx.compile("\\[url=[^\\]]+\\]|\\[/url\\]") == OK:
 		t = rx.sub(t, "", true)
 	var word_rx := RegEx.new()
-	if word_rx.compile("(?i)\\b(flee|spin|poison|decay|shroud|always|swap|loaded|unplayable|rust|gaze|petrify|curse|toll|hex|beggar|marked|defeated|across|move|eject|any)\\b") != OK:
+	if word_rx.compile("(?i)\\b(flee|spin|poison|decay|shroud|always|swap|loaded|unplayable|rust|exhaustion|gaze|petrify|curse|toll|hex|beggar|marked|defeated|across|move|eject|any)\\b") != OK:
 		return t
 	var hits: Array = word_rx.search_all(t)
 	var out := t

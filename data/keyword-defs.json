@@ -138,5 +138,10 @@
     "title": "Enter",
     "body": "When the Monster joins the Wheel",
     "player_show": true
+  },
+  "exhaustion": {
+    "title": "Exhaustion",
+    "body": "Gain 1 Move, Lose 2 HP, and Keep this",
+    "player_show": true
   }
 }

@@ -415,6 +415,8 @@ static func def_id_of(piece: String) -> String:
 		return "unplayable"
 	if low == "rust":
 		return "rust"
+	if low == "exhaustion":
+		return "exhaustion"
 	if low == "decay" or low.begins_with("decayed"):
 		return "decay"
 	if low == "gaze" or low.begins_with("gaze") or low == "gazed":

@@ -1,5 +1,3 @@
-# Paper Fight — waiting
+# Paper Fight — idle
 
-Boomerang is done: `done/2026-12-11-boomerang.md`.
-Chain rework is done: `done/2026-12-11-chain-exact-keep.md`.
-Padlock intake is parked: `paused/2026-12-11-padlock.md`.
+Last fight archived: `done/2026-12-11-minotaur-snitch-lurker-cube.md`

@@ -2333,7 +2333,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-11",
 			"name": "Gelatinous Cube"
 		},
 		"monster:glass_asp": {
@@ -3411,6 +3411,106 @@
 			],
 			"locked_at": "2026-12-11",
 			"name": "Shadow Puppet"
+		},
+		"monster:minotaur": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Minotaur"
+		},
+		"monster:snitch": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Snitch"
+		},
+		"monster:lurker": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Lurker"
+		},
+		"item:exhaustion": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Exhaustion"
 		}
 	},
 	"id": "boss-rush-author-locks",

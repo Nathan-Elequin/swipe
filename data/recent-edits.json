@@ -92,7 +92,7 @@
 		"monster:eel": 1792470000,
 		"monster:fairy": 1793690400,
 		"monster:gargoyle": 1794184946,
-		"monster:gelatinous_cube": 1792277100,
+		"monster:gelatinous_cube": 1797049200,
 		"monster:glass_asp": 1795104000,
 		"monster:golem": 1792790558.82853,
 		"monster:harpy": 1793319300,
@@ -140,7 +140,11 @@
 		"item:cleaver": 1796972035.76,
 		"item:crowbar": 1796972035.76,
 		"item:abacus": 1796972035.76,
-		"item:fan_knives": 1796972035.76
+		"item:fan_knives": 1796972035.76,
+		"monster:minotaur": 1797049200,
+		"monster:snitch": 1797049200,
+		"monster:lurker": 1797049200,
+		"item:exhaustion": 1797049200
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
@@ -148,5 +152,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {},
-	"updated": "2026-12-11T06:40:00"
+	"updated": "2026-12-11T07:17:00"
 }

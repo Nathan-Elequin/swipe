@@ -249,6 +249,7 @@ const ITEM_OPS := {
 	"energy_drink": {"kind": "player_flee_keep"},
 	"recycler": {"kind": "recycle_watch"},
 	"rust": {"kind": "blk", "n": 2},
+	"exhaustion": {"kind": "exhaustion"},
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
@@ -274,7 +275,10 @@ const MONSTER_SPECIAL := {
 	"commander": {"id": "buff_atk", "text": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP."},
 	"dragon": {"id": "pierce", "text": "My attack ignores block."},
 	"needleback": {"id": "thorns", "text": "Whenever I take attack damage, you take 2 attack. Block can stop that 2."},
-	"gelatinous_cube": {"id": "eat_item", "text": "When you Spin me, feed me one of two items."},
+	"gelatinous_cube": {"id": "eat_item", "text": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value"},
+	"minotaur": {"id": "stubborn", "text": "Each time you Block any attack, I Gain +1 Atk"},
+	"snitch": {"id": "point_finger", "text": "When I Attack, my Neighbors Gain +2 Attack"},
+	"lurker": {"id": "drag_down", "text": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have"},
 	"gargoyle": {"id": "petrify", "text": "I petrify your highest Attack item until the next Spin."},
 	"harpy": {"id": "interrupt", "text": "I attack you when you Spin me, and after each item you use when facing me."},
 	"kobold_trapper": {"id": "hunter_mark", "text": "When I arrive, I place a Bear Trap on top of the Dungeon Deck"},
@@ -350,7 +354,10 @@ const MONSTER_CALL := {
 	"commander": "War Cry",
 	"dragon": "True Fire",
 	"needleback": "Quills",
-	"gelatinous_cube": "Devour",
+	"gelatinous_cube": "Devour Item",
+	"minotaur": "Stubborn",
+	"snitch": "Point The Finger",
+	"lurker": "Drag Down",
 	"gargoyle": "Petrify",
 	"harpy": "Interrupt",
 	"kobold_trapper": "Bear Trap",
@@ -415,7 +422,10 @@ const MONSTER_REMINDER := {
 	"commander": "neighbors +2 attack, first defeat flees and gains 3 HP",
 	"dragon": "ignores block",
 	"needleback": "poke 2 when hit by ATK",
-	"gelatinous_cube": "feed me one of two items",
+	"gelatinous_cube": "eat highest Attack or Block item; Gain that Attack",
+	"minotaur": "full Block: I Gain +1 Atk",
+	"snitch": "When I Attack, Neighbors Gain +2 Attack",
+	"lurker": "Move: Exhaustion. Spin: +1 HP and ATK per Exhaustion",
 	"gargoyle": "petrifies highest Attack item",
 	"harpy": "attacks when you Spin her, and after items while facing her",
 	"kobold_trapper": "When I arrive, I put a Bear Trap on top of the Dungeon Deck",
@@ -478,7 +488,10 @@ const MONSTER_SPEECH := {
 	"commander": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP.",
 	"dragon": "My attack ignores block.",
 	"needleback": "I stick you for 2 attack whenever you cut me. Your block still works.",
-	"gelatinous_cube": "When you Spin me, feed me one of two items.",
+	"gelatinous_cube": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value",
+	"minotaur": "Each time you Block any attack, I Gain +1 Atk",
+	"snitch": "When I Attack, my Neighbors Gain +2 Attack",
+	"lurker": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have",
 	"gargoyle": "I petrify your highest Attack item until you Spin again.",
 	"harpy": "I attack you when you Spin me, and after each item you use when facing me.",
 	"kobold_trapper": "When I arrive, I place a Bear Trap on top of the Dungeon Deck",
@@ -912,6 +925,7 @@ var _chakram_halves_busy: bool = false
 var _fungal_stop_fight: bool = false
 ## Quicksand Crab: Move steps banked until the move / item / effect fully resolves.
 var _crab_pending_steps: int = 0
+var _lurker_pending_steps: int = 0
 ## Phantom Dark Matter: reveal-then-use must not re-trigger Shroud.
 var _phantom_skip_dark_matter: bool = false
 ## Opening deal holds enter slashes until the covered shuffle.
@@ -6266,7 +6280,7 @@ func _item_is_curse(it: Dictionary) -> bool:
 	if bool(card.get("curse", false)):
 		return true
 	## cursed_scroll is an ordinary Tier 1 heal item — not a Curse rank.
-	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact":
+	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact" or id == "exhaustion":
 		return true
 	if id == "bag_of_holding" and (int(it.get("bagged_hp", 0)) > 0 or bool(it.get("collector_specimen", false))):
 		return true
@@ -9120,6 +9134,10 @@ func _make_monster(id: String) -> Dictionary:
 		"atk_mod": 0,
 		"atk_zeroed": false,
 		"hydra_bonus": 0,
+		"minotaur_bonus": 0,
+		"snitch_bonus": 0,
+		"lurker_bonus": 0,
+		"cube_bonus": 0,
 		"hydra_heads": 0,
 		"hungry_heads_done": false,
 		"gaze_done": false,
@@ -9294,6 +9312,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 				var atk_n: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
 					atk_n += int(s.get("trapper_growth", 0))
+				atk_n += _sticky_atk_bonus(s)
 				s["atk"] = atk_n
 			if not bool(s.get("hp_locked", false)):
 				var missing_pre: int = 0
@@ -9306,6 +9325,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust
 					s["hp"] = int(s["hp"]) + dust
 				var growth_q: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
+				growth_q += int(s.get("lurker_bonus", 0))
 				if growth_q > 0:
 					s["hp_max"] = int(s["hp_max"]) + growth_q
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre)
@@ -9340,7 +9360,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	var atk_f: Variant = _try_eval_stat_formula(_monster_stat_formula(id, "atk"), s)
 	if atk_f != null:
 		s["atk"] = int(atk_f)
-	s["atk"] = int(s.get("atk", 0)) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0)) + int(s.get("trapper_growth", 0))
+	s["atk"] = int(s.get("atk", 0)) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0)) + int(s.get("trapper_growth", 0)) + _sticky_atk_bonus(s)
 	_apply_hunger_penalty(s, true, true)
 	var card: Dictionary = monsters_by_id.get(id, {})
 	s["call_name"] = MONSTER_LINES.call_of(id, card)
@@ -9363,7 +9383,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			if hold_atk != hold_hp:
 				_sfx_ability("slime_boss")
 	else:
-		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0))
+		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0))
 		if bonus > 0:
 			var missing: int = maxi(0, hold_max - hold_hp)
 			s["hp_max"] = int(s["hp_max"]) + bonus
@@ -9381,6 +9401,10 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	if not atk_locked:
 		_apply_sandbag_cut(s)
 	_apply_specimen_cut(s)
+
+
+func _sticky_atk_bonus(s: Dictionary) -> int:
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -12005,6 +12029,7 @@ func _on_spin() -> void:
 	keep_blocked_this_fight = false
 	_release_boomerang_throws()
 	_crab_pending_steps = 0
+	_lurker_pending_steps = 0
 	_phantom_skip_dark_matter = false
 	pending_feed = {}
 	_bell_wait = false
@@ -12149,6 +12174,8 @@ func _on_spin() -> void:
 			return
 	_refresh()
 	await _step_berserkers()
+	if phase == "fighting":
+		await _apply_lurker_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -12171,7 +12198,7 @@ func _on_spin() -> void:
 	if phase == "fighting" and _facing_can_act():
 		var face_id: String = str(wheel[facing_index].get("card_id", ""))
 		if face_id == "gelatinous_cube":
-			_cube_ask_feed()
+			await _cube_eat_highest()
 			_refresh()
 		elif face_id == "merchant":
 			_merchant_ask()
@@ -12659,6 +12686,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	# Commanded swings (Fangs, Damsel neighbors) come through here too.
 	last_attacker_atk = maxi(int(m.get("atk", 0)), 0)
 	buckler_seen = true
+	_snitch_on_attack(m, src if src >= 0 else facing_index)
 	if token < 0:
 		token = _undo_gen
 	var at: int = src if src >= 0 else facing_index
@@ -12708,6 +12736,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return 0
 	blk = int(swing["blk"])
+	if not pierce and incoming == 0 and before_blk > 0:
+		_minotaur_on_full_block()
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
@@ -14482,6 +14512,21 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"move2_keep":
 			if await _jar_slide_two(it):
 				return
+			return
+		"exhaustion":
+			_log("on_item_use", str(it["name"]))
+			moves_left += 1
+			_sync_move_ui()
+			if wheel_view and wheel_view.has_method("set_moves"):
+				wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+			it["spent"] = true
+			it["keep_after"] = true
+			if await _bleed(2):
+				await _count_item_use()
+				_toss_item(int(it["uid"]), true)
+				return
+			await _count_item_use()
+			_toss_item(int(it["uid"]), true)
 			return
 		"heal_swap_keep":
 			var jar_n: int = int(ops.get("n", 2))
@@ -21435,7 +21480,7 @@ func _magicat_pool_uids() -> Array:
 
 
 func _magicat_morph(it: Dictionary) -> void:
-	var n: int = int(_item_view(it).get("n", 0))
+	var n: int = _atk_blk_item_value(it)
 	var keep_uid: int = int(it.get("uid", -1))
 	var fresh: Dictionary = _make_item("marble")
 	it.clear()
@@ -21461,8 +21506,32 @@ func _scorpion_is_target(it: Dictionary) -> bool:
 
 
 func _scorpion_value(it: Dictionary) -> int:
+	return _atk_blk_item_value(it)
+
+
+func _atk_blk_item_value(it: Dictionary) -> int:
+	if typeof(it) != TYPE_DICTIONARY:
+		return 0
+	var cid: String = str(it.get("card_id", ""))
+	if cid == "lucky_nickel":
+		return maxi(int(_ops_of(it).get("hi", 6)), 0)
 	if _item_is_chakram(it):
 		return 3
+	if cid == "marble":
+		return maxi(int(it.get("marble_n", 0)), 0)
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	if kind == "choose":
+		var best: int = 0
+		var opts: Variant = ops.get("options", [])
+		if typeof(opts) == TYPE_ARRAY:
+			for ov in opts:
+				if typeof(ov) != TYPE_DICTIONARY:
+					continue
+				var od: Dictionary = ov
+				best = maxi(best, int(od.get("atk", 0)))
+				best = maxi(best, int(od.get("blk", 0)))
+		return best
 	return maxi(int(_item_view(it).get("n", 0)), 0)
 
 
@@ -23236,35 +23305,184 @@ func _hydra_even_killer() -> void:
 
 
 func _cube_ask_feed() -> void:
+	await _cube_eat_highest()
+
+
+func _cube_eat_highest() -> void:
 	if facing_index < 0 or facing_index >= wheel.size() or str(wheel[facing_index].get("card_id", "")) != "gelatinous_cube" or _is_silenced(wheel[facing_index]):
 		return
-	if hotbar.is_empty():
+	var best_n: int = -1
+	var tied: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not (_item_grants_block(it) or _item_deals_attack(it) or _item_is_chakram(it)):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid < 0:
+			continue
+		var n: int = _atk_blk_item_value(it)
+		if n > best_n:
+			best_n = n
+			tied = [uid]
+		elif n == best_n:
+			tied.append(uid)
+	if tied.is_empty() or best_n < 0:
 		_log("on_spin", "cube ate nothing")
 		return
-	var ids: Array = _hand_discard_uids()
-	if ids.is_empty():
+	var uid: int = int(tied[rng.randi() % tied.size()])
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty():
 		_log("on_spin", "cube ate nothing")
 		return
-	ids.shuffle()
-	var offer: Array = []
-	offer.append(ids[0])
-	if ids.size() >= 2:
-		offer.append(ids[1])
-	pending_feed = {"uids": offer, "kind": "cube"}
-	if offer.size() >= 2:
-		var n0: String = str(_find_item(int(offer[0])).get("name", "")).strip_edges()
-		var n1: String = str(_find_item(int(offer[1])).get("name", "")).strip_edges()
-		if n0 != "" and n1 != "":
-			_cube_line = "I chose %s and %s. Feed me one." % [n0, n1]
-		else:
-			_cube_line = "I chose these two. Feed me one."
-	else:
-		_cube_line = "That's all you've got. Feed me."
-	_log("on_spin", "cube demands a feed")
+	var dest: Vector2 = _item_card_global(uid)
+	if dest == Vector2.ZERO:
+		dest = _hotbar_empty_slot_global()
+	_cube_line = ""
+	if speech_box:
+		speech_box.hide_speech()
+	_walker_busy = true
+	_refresh()
+	var seat: int = facing_index
+	var home: Vector2 = Vector2.ZERO
+	if seat >= 0:
+		home = await _monster_walk_to(seat, "gelatinous_cube", dest)
+	_log("on_spin", "cube ate %s (%s)" % [str(it.get("name", "?")), best_n])
 	_sfx_ability("gelatinous_cube")
+	_discard_from_hand(uid)
+	if seat >= 0 and seat < wheel.size() and str(wheel[seat].get("card_id", "")) == "gelatinous_cube":
+		wheel[seat]["cube_bonus"] = int(wheel[seat].get("cube_bonus", 0)) + best_n
+		if bool(wheel[seat].get("spin_locked", false)):
+			wheel[seat]["atk"] = int(wheel[seat].get("atk", 0)) + best_n
+			if wheel[seat].has("atk_innate"):
+				wheel[seat]["atk_innate"] = int(wheel[seat].get("atk_innate", 0)) + best_n
+		_sync_wheel_stats()
+	_cube_line = ["Mmm. Thank you.", "Gone. Delicious.", "Thanks. I needed that."][rng.randi() % 3]
+	_refresh()
+	if seat >= 0:
+		await _monster_walk_back(seat, "gelatinous_cube", home)
+	else:
+		_walker_busy = false
+	_undo_arm()
+	_refresh()
+
+
+func _minotaur_on_full_block() -> void:
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "minotaur":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		wheel[i]["minotaur_bonus"] = int(wheel[i].get("minotaur_bonus", 0)) + 1
+		if bool(wheel[i].get("spin_locked", false)):
+			wheel[i]["atk"] = int(wheel[i].get("atk", 0)) + 1
+			if wheel[i].has("atk_innate"):
+				wheel[i]["atk_innate"] = int(wheel[i].get("atk_innate", 0)) + 1
+		_log("on_resolve", "Minotaur +1 Attack")
+	_sync_wheel_stats()
+
+
+func _snitch_on_attack(m: Dictionary, src: int) -> void:
+	if str(m.get("card_id", "")) != "snitch":
+		return
+	if src < 0 or src >= wheel.size():
+		return
+	if int(wheel[src].get("hp", 0)) <= 0 or _is_silenced(wheel[src]):
+		return
+	for j in _neighbors_of(src):
+		if j < 0 or j >= wheel.size():
+			continue
+		if str(wheel[j].get("kind", "")) != "monster":
+			continue
+		if int(wheel[j].get("hp", 0)) <= 0:
+			continue
+		if _atk_is_always(wheel[j]) or str(wheel[j].get("card_id", "")) == "shadow_puppet":
+			continue
+		wheel[j]["snitch_bonus"] = int(wheel[j].get("snitch_bonus", 0)) + 2
+		if bool(wheel[j].get("spin_locked", false)):
+			wheel[j]["atk"] = int(wheel[j].get("atk", 0)) + 2
+			if wheel[j].has("atk_innate"):
+				wheel[j]["atk_innate"] = int(wheel[j].get("atk_innate", 0)) + 2
+		_log("on_resolve", "%s +2 Attack (Snitch)" % str(wheel[j].get("name", "?")))
+	_sync_wheel_stats()
+
+
+func _exhaustion_count() -> int:
+	var n: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) == "exhaustion":
+			n += 1
+	return n
+
+
+func _living_lurker_count() -> int:
+	var n: int = 0
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "lurker":
+			continue
+		if _is_silenced(wheel[i]) or int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		n += 1
+	return n
+
+
+func _flush_lurker_exhaustion() -> void:
+	var steps: int = _lurker_pending_steps
+	_lurker_pending_steps = 0
+	if steps <= 0:
+		return
+	var lurkers: int = _living_lurker_count()
+	if lurkers <= 0:
+		return
+	var copies: int = steps * lurkers
+	_sfx_ability("lurker")
+	for _i in copies:
+		if _hand_cannot_admit():
+			_log("discard", "Exhaustion — hand full")
+			break
+		await _force_gain_exhaustion()
+
+
+func _force_gain_exhaustion() -> void:
+	var it: Dictionary = _make_item("exhaustion")
+	if _hand_cannot_admit():
+		_abort_full_hand_gain(it)
+		return
+	hotbar.append(it)
+	_note_incoming_gain(it)
+	_sort_hotbar()
+	_log("on_draft", "gain %s" % it.get("name", "Exhaustion"))
 	if sfx:
-		sfx.play("question", -8.0)
-		sfx.play("cloth", -12.0)
+		sfx.play("drop", -10.0)
+	_refresh()
+	if hotbar.size() > _forced_hand_cap():
+		await _enforce_hand_cap()
+
+
+func _apply_lurker_on_spin() -> void:
+	var n: int = _exhaustion_count()
+	if n <= 0:
+		return
+	var grew: bool = false
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "lurker":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		wheel[i]["lurker_bonus"] = int(wheel[i].get("lurker_bonus", 0)) + n
+		if bool(wheel[i].get("spin_locked", false)):
+			wheel[i]["atk"] = int(wheel[i].get("atk", 0)) + n
+			if wheel[i].has("atk_innate"):
+				wheel[i]["atk_innate"] = int(wheel[i].get("atk_innate", 0)) + n
+			wheel[i]["hp"] = int(wheel[i].get("hp", 0)) + n
+			wheel[i]["hp_max"] = int(wheel[i].get("hp_max", 0)) + n
+		grew = true
+		_log("on_spin", "Lurker +%s HP and Attack (Exhaustion)" % n)
+	if grew:
+		_sfx_ability("lurker")
+		_sync_wheel_stats()
 
 
 func _merchant_ask() -> void:
@@ -24332,6 +24550,7 @@ func _huntsman_incoming_extra(attacker: int, left_blk: int, buckler_ok: bool) ->
 
 
 func _note_crab_move_step() -> void:
+	_lurker_pending_steps += 1
 	if _living_quicksand_crab_count() <= 0:
 		return
 	_crab_pending_steps += 1
@@ -24350,6 +24569,7 @@ func _living_quicksand_crab_count() -> int:
 
 ## −2 HP per banked Move step on every living Crab, after the move/item resolves.
 func _flush_crab_move_tax() -> void:
+	await _flush_lurker_exhaustion()
 	var steps: int = _crab_pending_steps
 	_crab_pending_steps = 0
 	if steps <= 0:
@@ -27596,6 +27816,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "you"), _fg("heart", "=1")]]
 		"rust":
 			return [[_fg("shield", n if n != "" else "2"), _fg("heart", "−1")]]
+		"exhaustion":
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("text", "1"), _fg("heart", "−2")]]
 		"lucky_nickel":
 			## Coin flip (die), not a picker slash.
 			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "random"), _fg("shield", "6"), _fg("heart", "−2")]]
@@ -27964,6 +28186,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "2"
 			out["note"] = ""
 			out["can_use"] = fighting and _jar_can_move()
+		"exhaustion":
+			out["kind"] = "MOVE"
+			out["n"] = 1
+			out["number"] = "1"
+			out["note"] = ""
+			out["can_use"] = fighting and hp > 0
 		"heal_swap_keep":
 			out["kind"] = "HEAL"
 			out["n"] = int(ops.get("n", 2))
@@ -29865,6 +30093,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Move 2 in a random direction, and Keep this."))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — nowhere to move 2."
+		"exhaustion":
+			out["value"] = _value_bb("Move", "1", gold)
+			out["equation"] = "(%s). %s. %s" % [_bb(gold, "1 Move"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
+			out["body"] = str(it.get("ability", "Gain 1 Move, Lose 2 HP, and Keep this"))
 		"heal_swap_keep":
 			out["value"] = _value_bb("Heal", "2", hp_c)
 			out["equation"] = "(%s) then Move +1 seat" % _bb(hp_c, "2")
@@ -33101,6 +33333,7 @@ func _try_move(dir: int) -> void:
 		if _undo_stale(token):
 			_move_busy = false
 			_crab_pending_steps = 0
+			_lurker_pending_steps = 0
 			return
 		if _facing_live_bear_trap():
 			await _bear_trap_snap()
@@ -33113,6 +33346,7 @@ func _try_move(dir: int) -> void:
 		if _undo_stale(token):
 			_move_busy = false
 			_crab_pending_steps = 0
+			_lurker_pending_steps = 0
 			return
 		_undo_commit()
 	_move_busy = false
