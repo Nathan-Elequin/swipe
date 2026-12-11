@@ -491,6 +491,24 @@
       },
       "victory_flask": {
         "use": "item.use.victory_flask"
+      },
+      "speed_demon": {
+        "ability": "mon.ability.speed_demon"
+      },
+      "shadow_puppet": {
+        "ability": "mon.ability.shadow_puppet"
+      },
+      "padlock": {
+        "use": "item.use.padlock"
+      },
+      "hammock": {
+        "use": "item.use.hammock"
+      },
+      "wastebasket": {
+        "use": "item.use.wastebasket"
+      },
+      "boomerang": {
+        "use": "item.use.boomerang"
       }
     },
     "special_id": {
@@ -808,6 +826,12 @@
       },
       "wraith": {
         "ability": "mon.ability.wraith"
+      },
+      "speed_demon": {
+        "ability": "mon.ability.speed_demon"
+      },
+      "shadow_puppet": {
+        "ability": "mon.ability.shadow_puppet"
       }
     },
     "ops_kind": {
@@ -7556,6 +7580,90 @@
       "max_voices": 3,
       "priority": 3,
       "doc": "Shimmering C-major chime (E5–G5–C6) plus a socket thunk at ~0.28 s for Deadly/gold land (0.72 s, −11 dBFS peak). Payoff of the unpack sequence. Pitch is locked so the chime stays in tune. max_voices 3 because 0.72 s tails can overlap at ~0.35 s item spacing."
+    },
+    "mon.ability.speed_demon": {
+      "files": [
+        "mon_ability_speed_demon"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.shadow_puppet": {
+      "files": [
+        "mon_ability_shadow_puppet"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.padlock": {
+      "files": [
+        "item_use_padlock"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.hammock": {
+      "files": [
+        "item_use_hammock"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.wastebasket": {
+      "files": [
+        "item_use_wastebasket"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.boomerang": {
+      "files": [
+        "item_use_boomerang"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {

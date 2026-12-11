@@ -353,6 +353,8 @@ mon_ability_sandbag.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_sandbag.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_scorpion.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_scorpion.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_shadow_puppet.ogg (0.58 s, -27.1 LUFS)
+    <- original synth (shadow whoosh + hollow E5/B5/E6 chime) + Kenney RPG Audio cloth4.ogg (reversed, slowed) — CC0 1.0 — https://kenney.nl/assets/rpg-audio (Pixel tonight batch 2026-12-11)
 mon_ability_shambling_mound.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_shambling_mound.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_shark.ogg (0.50 s)
@@ -361,6 +363,8 @@ mon_ability_skeleton.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_skeleton.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_slime_boss.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_slime_boss.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_speed_demon.ogg (0.68 s, -27.1 LUFS)
+    <- original synth (retro saw engine rev + band-passed nitrous hiss) + Kenney Impact Sounds impactPunch_medium_001.ogg (pitched) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel tonight batch 2026-12-11)
 mon_ability_spider_queen.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_spider_queen.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_three_seeker.ogg (0.50 s)
@@ -393,6 +397,8 @@ item_use_blood_pact.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_blood_pact.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_bloody_gauntlets.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_bloody_gauntlets.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_boomerang.ogg (0.55 s, -27.2 LUFS)
+    <- original synth (AM-spun band-passed whirr + low saw spin) — CC0 1.0 (Pixel tonight batch 2026-12-11)
 item_use_bracers.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_bracers.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_breastplate.ogg (0.35 s)
@@ -429,6 +435,8 @@ item_use_grief_jar.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_grief_jar.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_grimoire.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_grimoire.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_hammock.ogg (0.60 s, -26.3 LUFS)
+    <- original synth (breezy filtered-noise sway + warm C-major heal arpeggio) — CC0 1.0 (Pixel tonight batch 2026-12-11)
 item_use_healing_potion.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_healing_potion.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_helmet.ogg (0.35 s)
@@ -471,6 +479,8 @@ item_use_orb.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_orb.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_pacemaker.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_pacemaker.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_padlock.ogg (0.50 s, -26.4 LUFS)
+    <- Kenney RPG Audio metalLatch.ogg + Kenney Impact Sounds impactMetal_light_002.ogg, impactMetal_heavy_001.ogg, impactPunch_heavy_002.ogg (pitched, layered) — CC0 1.0 — https://kenney.nl (Pixel tonight batch 2026-12-11)
 item_use_pocketwatch.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_pocketwatch.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_poison_flask.ogg (0.35 s)
@@ -513,6 +523,8 @@ item_use_toll.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_toll.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_victory_flask.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_victory_flask.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_wastebasket.ogg (0.50 s, -26.3 LUFS)
+    <- Kenney Impact Sounds impactTin_medium_001/003.ogg, impactMetal_light_000.ogg, impactBell_heavy_001.ogg (pitched, layered) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel tonight batch 2026-12-11)
 
 Suno biome beds (drop-in OGGs; not rebuilt by build_audio.py)
 ------------------------------------------------------------

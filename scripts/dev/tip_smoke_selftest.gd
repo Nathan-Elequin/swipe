@@ -653,8 +653,9 @@ func _init() -> void:
 	) or failed
 	failed = _check(
 		failed,
-		"padlock_no_item_png_until_art",
-		not _source_contains("res://scripts/dungeon_art.gd", '"padlock":')
+		"padlock_item_png_wired",
+		_source_contains("res://scripts/dungeon_art.gd", '"padlock": "res://assets/dungeon/items/padlock.png"')
+		and FileAccess.file_exists("res://assets/dungeon/items/padlock.png")
 	) or failed
 
 	## 24) Hydra HungryHeads — On Spin random Neighbor Attack; Defeat → extra Take swing.

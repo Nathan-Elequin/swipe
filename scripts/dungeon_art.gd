@@ -229,6 +229,10 @@ const ITEM_PNG := {
 	"shardplate": "res://assets/dungeon/items/shardplate.png",
 	"love_potion": "res://assets/dungeon/items/love_potion.png",
 	"tesla_coil": "res://assets/dungeon/items/tesla_coil.png",
+	"padlock": "res://assets/dungeon/items/padlock.png",
+	"hammock": "res://assets/dungeon/items/hammock.png",
+	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
+	"boomerang": "res://assets/dungeon/items/boomerang.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -366,6 +370,7 @@ const MONSTER_PNG := {
 	"phantom": "res://assets/dungeon/extra/phantom.png",
 	"collector": "res://assets/dungeon/extra/collector.png",
 	"speed_demon": "res://assets/dungeon/extra/speed_demon.png",
+	"shadow_puppet": "res://assets/dungeon/extra/shadow_puppet.png",
 }
 
 var atlas: Texture2D
@@ -959,7 +964,13 @@ var _shrug_cache: Array = []
 
 
 func _shadow_shrug_frames() -> Array:
+	## Nobody Across: the painted 4-frame shrug (anim/facing) wins; the
+	## procedural silhouette is only a fallback if those PNGs are missing.
 	if not _shrug_cache.is_empty():
+		return _shrug_cache
+	var painted: Array = _facing_strip("shadow_puppet")
+	if not painted.is_empty():
+		_shrug_cache = painted
 		return _shrug_cache
 	for f in 3:
 		_shrug_cache.append(_make_shrug_tex(f))
