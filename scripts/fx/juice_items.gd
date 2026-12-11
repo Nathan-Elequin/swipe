@@ -1,7 +1,8 @@
 extends RefCounted
 class_name JuiceItems
 ## Round 2 Lane B item-specific juice. Additive helper — never writes Engine.time_scale.
-## Coin flip, grief-jar mote, death-bell shockwaves. Callers own Reduce Motion early-outs.
+## Coin flip, grief-jar mote, death-bell shockwaves, plus new-8 Phase 2
+## (Cleaver / Crowbar / Fan Knives / Abacus / Exhaustion). RM early-outs inside.
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
@@ -248,3 +249,229 @@ static func _crimson_tick(host: Node, from: Vector2) -> void:
 	tw.tween_property(tip, "global_position", from + Vector2(-5.0, -40.0), 0.08)
 	tw.parallel().tween_property(tip, "modulate:a", 0.0, 0.08)
 	tw.tween_callback(tip.queue_free)
+
+
+const CLEAVER_STEEL := Color("c5cdd8")
+const CROWBAR_GOLD := Color("ffd84a")
+const FAN_STEEL := Color("e07040")
+const ABACUS_ICE := Color("9fd3ff")
+const EXHAUST_VIOLET := Color("6a5a78")
+const EXHAUST_CRIMSON := Color("c42828")
+
+
+## Cleaver: heavy chop at the enemy (reuses sledgehammer_swing / hit_heavy).
+## Never writes Engine.time_scale. Reduce Motion → single flash.
+static func cleaver_chop(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", at, func() -> void:
+			_spawn_burst(host, at, CLEAVER_STEEL, 0.12)
+		, 3.5, 16.0, 47)
+		return
+	var frames: Array = JUICE.fx_frames(art, "sledgehammer_swing")
+	if frames.is_empty():
+		frames = JUICE.fx_frames(art, "hit_heavy")
+	if frames.is_empty():
+		frames = JUICE.fx_frames(art, "hit_flash")
+	if not frames.is_empty():
+		FX_ONESHOT.play(host, frames, at, 4.0, 14.0, false, 46)
+	else:
+		_spawn_burst(host, at, CLEAVER_STEEL, 0.18)
+	await JUICE.local_hit_stop(host, Callable(), 2)
+
+
+## Cleaver HP-mirror: energy arc from enemy HP pip → player HP hub + settle pop.
+static func cleaver_hp_mirror(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+			_spawn_ring(host, to, CLEAVER_STEEL, 0.12)
+		, 3.0, 16.0, 48)
+		return
+	var mote := ColorRect.new()
+	mote.name = "JuiceCleaverMirror"
+	mote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mote.color = CLEAVER_STEEL
+	mote.size = Vector2(10, 10)
+	mote.z_index = 50
+	mote.top_level = true
+	host.add_child(mote)
+	mote.global_position = from - mote.size * 0.5
+	var ctrl: Vector2 = (from + to) * 0.5 + Vector2(0.0, -56.0)
+	var tw: Tween = host.create_tween()
+	tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(mote):
+				return
+			var p: Vector2 = JUICE.bezier2(from, ctrl, to, t)
+			mote.global_position = p - mote.size * 0.5
+			mote.rotation = t * TAU * 0.35,
+		0.0,
+		1.0,
+		0.28
+	)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(mote):
+		mote.queue_free()
+	if not is_instance_valid(host):
+		return
+	JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+		_spawn_burst(host, to, CLEAVER_STEEL, 0.18)
+	, 3.5, 16.0, 48)
+	_spawn_ring(host, to, CLEAVER_STEEL, 0.16)
+
+
+## Crowbar: snappy pry/crack strike (hit_light + steel spark).
+static func crowbar_pry(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", at, func() -> void:
+			_spawn_ring(host, at, CLEAVER_STEEL, 0.1)
+		, 3.0, 16.0, 47)
+		return
+	JUICE.play_fx_or_fallback(host, art, "hit_light", at, func() -> void:
+		_spawn_burst(host, at, CLEAVER_STEEL, 0.14)
+	, 4.0, 16.0, 46)
+	_spawn_ring(host, at, CLEAVER_STEEL, 0.14)
+	await JUICE.local_hit_stop(host, Callable(), 1)
+
+
+## Crowbar Defeat bonus: gold pry-spark at the fallen enemy.
+static func crowbar_defeat_spark(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		_spawn_ring(host, at, CROWBAR_GOLD, 0.1)
+		return
+	JUICE.play_fx_or_fallback(host, art, "hit_flash", at, func() -> void:
+		_spawn_burst(host, at, CROWBAR_GOLD, 0.2)
+	, 3.5, 16.0, 48)
+	_spawn_burst(host, at, CROWBAR_GOLD, 0.22)
+	_spawn_ring(host, at, CROWBAR_GOLD, 0.18)
+
+
+## Fan Knives: one spinning knife streak from card → target + hit spark on arrival.
+static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+			_spawn_ring(host, to, FAN_STEEL, 0.1)
+		, 3.0, 16.0, 47)
+		return
+	var frames: Array = JUICE.fx_frames(art, "throwing_knife_spin")
+	var spr: AnimatedSprite2D = null
+	if not frames.is_empty():
+		spr = FX_ONESHOT.play(host, frames, from, 3.5, 18.0, true, 46)
+	if spr == null:
+		spr = _make_knife_streak(host, from)
+	if spr == null:
+		return
+	spr.global_position = from
+	var ang: float = (to - from).angle()
+	spr.rotation = ang
+	var tw: Tween = host.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(spr, "global_position", to, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "rotation", ang + TAU * 1.5, 0.18)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	if not is_instance_valid(host):
+		return
+	JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+		_spawn_burst(host, to, FAN_STEEL, 0.12)
+	, 3.5, 16.0, 47)
+
+
+## Abacus use: ice-blue block_forge burst scaled by Block gained (1–5).
+static func abacus_block_forge(host: Node, at: Vector2, n: int, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	var amount: int = clampi(n, 1, 5)
+	if JUICE.reduce_motion_on(host):
+		JUICE.spawn_ice_ring(host, at, 4 + amount)
+		return
+	var sc: float = 2.6 + 0.35 * float(amount)
+	JUICE.play_fx_or_fallback(host, art, "block_forge", at, func() -> void:
+		JUICE.spawn_ice_ring(host, at, 4 + amount * 2)
+	, sc, 14.0, 48)
+	_spawn_burst(host, at, ABACUS_ICE, 0.12 + 0.02 * float(amount))
+
+
+## Exhaustion gain: heavy violet-ash drop at the new hand seat.
+static func exhaustion_drop_ash(host: Node, at: Vector2) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		_spawn_ring(host, at, EXHAUST_VIOLET, 0.1)
+		return
+	var parts := CPUParticles2D.new()
+	parts.name = "JuiceExhaustDrop"
+	parts.emitting = false
+	parts.one_shot = true
+	parts.explosiveness = 0.85
+	parts.amount = 14
+	parts.lifetime = 0.32
+	parts.direction = Vector2(0, 1)
+	parts.spread = 40.0
+	parts.initial_velocity_min = 30.0
+	parts.initial_velocity_max = 70.0
+	parts.gravity = Vector2(0, 220)
+	parts.scale_amount_min = 1.4
+	parts.scale_amount_max = 2.6
+	parts.color = EXHAUST_VIOLET
+	host.add_child(parts)
+	parts.global_position = at + Vector2(0, -28)
+	parts.emitting = true
+	_spawn_ring(host, at, EXHAUST_VIOLET, 0.16)
+	var tree := host.get_tree()
+	if tree != null:
+		tree.create_timer(0.5, true).timeout.connect(func() -> void:
+			if is_instance_valid(parts):
+				parts.queue_free()
+		)
+
+
+## Exhaustion click: crimson HP-drain flash + Moves pip spark.
+static func exhaustion_use_flash(host: Node, hp_at: Vector2, moves_at: Vector2) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if JUICE.reduce_motion_on(host):
+		if hp_at != Vector2.ZERO:
+			_spawn_ring(host, hp_at, EXHAUST_CRIMSON, 0.1)
+		if moves_at != Vector2.ZERO:
+			_spawn_ring(host, moves_at, CROWBAR_GOLD, 0.1)
+		return
+	if hp_at != Vector2.ZERO:
+		_spawn_burst(host, hp_at, EXHAUST_CRIMSON, 0.18)
+		_crimson_tick(host, hp_at)
+	if moves_at != Vector2.ZERO:
+		_spawn_burst(host, moves_at, CROWBAR_GOLD, 0.16)
+		_spawn_ring(host, moves_at, CROWBAR_GOLD, 0.14)
+
+
+static func _make_knife_streak(host: Node, at: Vector2) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.name = "JuiceFanKnife"
+	spr.centered = true
+	spr.z_index = 46
+	spr.top_level = true
+	var img := Image.create(20, 6, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for x in 20:
+		for y in 6:
+			if y >= 1 and y <= 4:
+				img.set_pixel(x, y, FAN_STEEL)
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(3, 3)
+	host.add_child(spr)
+	spr.global_position = at
+	return spr

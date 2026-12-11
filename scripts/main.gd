@@ -13030,7 +13030,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	# Commanded swings (Fangs, Damsel neighbors) come through here too.
 	last_attacker_atk = maxi(int(m.get("atk", 0)), 0)
 	buckler_seen = true
-	_snitch_on_attack(m, src if src >= 0 else facing_index)
+	await _snitch_on_attack(m, src if src >= 0 else facing_index)
 	if token < 0:
 		token = _undo_gen
 	var at: int = src if src >= 0 else facing_index
@@ -13081,7 +13081,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 			return 0
 	blk = int(swing["blk"])
 	if not pierce and incoming == 0 and before_blk > 0:
-		_minotaur_on_full_block()
+		await _minotaur_on_full_block()
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
@@ -14872,18 +14872,30 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"exhaustion":
 			_log("on_item_use", str(it["name"]))
+			var exh_uid: int = int(it.get("uid", -1))
+			var exh_hp_at: Vector2 = _hub_hp_pos()
+			var exh_moves_at: Vector2 = exh_hp_at
+			if wheel_view != null and wheel_view.has_method("hub_moves_global"):
+				exh_moves_at = wheel_view.hub_moves_global()
+			elif wheel_view != null and wheel_view.has_method("hub_center_global"):
+				exh_moves_at = wheel_view.hub_center_global()
+			JUICE_ITEMS.exhaustion_use_flash(self, exh_hp_at, exh_moves_at)
 			moves_left += 1
 			_sync_move_ui()
 			if wheel_view and wheel_view.has_method("set_moves"):
 				wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+			if wheel_view != null and wheel_view.has_method("punch_moves"):
+				wheel_view.punch_moves(false)
 			it["spent"] = true
 			it["keep_after"] = true
 			if await _bleed(2):
 				await _count_item_use()
-				_toss_item(int(it["uid"]), true)
+				_toss_item(exh_uid, true)
+				call_deferred("_exhaustion_keep_settle", exh_uid)
 				return
 			await _count_item_use()
-			_toss_item(int(it["uid"]), true)
+			_toss_item(exh_uid, true)
+			call_deferred("_exhaustion_keep_settle", exh_uid)
 			return
 		"heal_swap_keep":
 			var jar_n: int = int(ops.get("n", 2))
@@ -14980,13 +14992,18 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
 		"blk_cycle":
 			var abacus_n: int = beads_step
+			var abacus_at: Vector2 = _hub_blk_pos()
+			if abacus_at == Vector2.ZERO:
+				abacus_at = _item_card_global(int(it.get("uid", -1)))
+			await JUICE_ITEMS.abacus_block_forge(self, abacus_at, abacus_n, art)
 			var abacus_gain: int = await _gain_blk(maxi(0, abacus_n))
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [abacus_gain, blk])
 		"atk_then_set_hp":
 			var cleaver_n: int = int(ops.get("n", 4))
 			last_item_atk = cleaver_n
-			await _play_item_strike_fx(it)
+			var cleaver_at: Vector2 = _cleaver_strike_pos()
+			await JUICE_ITEMS.cleaver_chop(self, cleaver_at, art)
 			var cleaver_ended: bool = await _deal_atk(cleaver_n)
 			if not cleaver_ended:
 				_log("on_item_use", str(it["name"]))
@@ -15000,7 +15017,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"atk_draw_on_defeat":
 			var crow_n: int = int(ops.get("n", 2))
 			last_item_atk = crow_n
-			await _play_item_strike_fx(it)
+			var crow_at: Vector2 = _cleaver_strike_pos()
+			await JUICE_ITEMS.crowbar_pry(self, crow_at, art)
 			var crow_ended: bool = await _deal_atk(crow_n)
 			var crow_kill: bool = _last_atk_defeated()
 			if not crow_ended:
@@ -15012,7 +15030,13 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if crow_ended:
 				return
 			if crow_kill:
-				await _draw_unseen_item()
+				var kill_at: Vector2 = crow_at
+				if last_atk_index >= 0:
+					kill_at = _slice_from(last_atk_index)
+					if kill_at == Vector2.ZERO:
+						kill_at = crow_at
+				await JUICE_ITEMS.crowbar_defeat_spark(self, kill_at, art)
+				await _crowbar_defeat_draw(kill_at)
 			_sync_wheel_stats()
 			return
 		"atk_pick_n":
@@ -23999,6 +24023,8 @@ func _cube_eat_highest() -> void:
 
 
 func _minotaur_on_full_block() -> void:
+	## Full Block: each living Minotaur gains +1 Attack — slash cut-in + Attack pulse.
+	var seats: Array = []
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "minotaur":
 			continue
@@ -24010,16 +24036,30 @@ func _minotaur_on_full_block() -> void:
 			if wheel[i].has("atk_innate"):
 				wheel[i]["atk_innate"] = int(wheel[i].get("atk_innate", 0)) + 1
 		_log("on_resolve", "Minotaur +1 Attack")
+		seats.append(i)
+	if seats.is_empty():
+		return
 	_sync_wheel_stats()
+	for si in seats:
+		var idx: int = int(si)
+		if wheel_view != null and wheel_view.has_method("punch_atk"):
+			wheel_view.punch_atk(idx)
+		_play_stat_pulse(false, false)
+		if ability_slash != null:
+			await _announce_slice(idx, _slice_atk_pos(idx), true, true)
+		else:
+			_sfx_ability("minotaur")
 
 
 func _snitch_on_attack(m: Dictionary, src: int) -> void:
+	## When Snitch Attacks: neighbors Gain +2 Attack — slash + Attack pulses.
 	if str(m.get("card_id", "")) != "snitch":
 		return
 	if src < 0 or src >= wheel.size():
 		return
 	if int(wheel[src].get("hp", 0)) <= 0 or _is_silenced(wheel[src]):
 		return
+	var buffed: Array = []
 	for j in _neighbors_of(src):
 		if j < 0 or j >= wheel.size():
 			continue
@@ -24035,7 +24075,19 @@ func _snitch_on_attack(m: Dictionary, src: int) -> void:
 			if wheel[j].has("atk_innate"):
 				wheel[j]["atk_innate"] = int(wheel[j].get("atk_innate", 0)) + 2
 		_log("on_resolve", "%s +2 Attack (Snitch)" % str(wheel[j].get("name", "?")))
+		buffed.append(j)
+	if buffed.is_empty():
+		return
 	_sync_wheel_stats()
+	if ability_slash != null:
+		await _announce_slice(src, _slice_atk_pos(src), true, true)
+	else:
+		_sfx_ability("snitch")
+	for bi in buffed:
+		var bidx: int = int(bi)
+		if wheel_view != null and wheel_view.has_method("punch_atk"):
+			wheel_view.punch_atk(bidx)
+		_play_stat_pulse(false, false)
 
 
 func _exhaustion_count() -> int:
@@ -24068,7 +24120,12 @@ func _flush_lurker_exhaustion() -> void:
 	if lurkers <= 0:
 		return
 	var copies: int = steps * lurkers
-	_sfx_ability("lurker")
+	var lurker_seat: int = _first_living_lurker_seat()
+	## Cut-in plays mon.ability.lurker at snap-in; fall back to oneshot if no slash.
+	if lurker_seat >= 0 and ability_slash != null:
+		await _announce_slice(lurker_seat, _hub_hp_pos(), true, true)
+	else:
+		_sfx_ability("lurker")
 	for _i in copies:
 		if _hand_cannot_admit():
 			_log("discard", "Exhaustion — hand full")
@@ -24076,11 +24133,25 @@ func _flush_lurker_exhaustion() -> void:
 		await _force_gain_exhaustion()
 
 
+func _first_living_lurker_seat() -> int:
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "lurker":
+			continue
+		if _is_silenced(wheel[i]) or int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		return i
+	return -1
+
+
 func _force_gain_exhaustion() -> void:
 	var it: Dictionary = _make_item("exhaustion")
 	if _hand_cannot_admit():
 		_abort_full_hand_gain(it)
 		return
+	var from: Vector2 = Vector2.ZERO
+	var lurker_seat: int = _first_living_lurker_seat()
+	if wheel_view != null and lurker_seat >= 0 and wheel_view.has_method("slice_portrait_global"):
+		from = wheel_view.slice_portrait_global(lurker_seat)
 	hotbar.append(it)
 	_note_incoming_gain(it)
 	_sort_hotbar()
@@ -24088,15 +24159,39 @@ func _force_gain_exhaustion() -> void:
 	if sfx:
 		sfx.play("drop", -10.0)
 	_refresh()
+	await _exhaustion_hand_fly_in(it, from)
 	if hotbar.size() > _forced_hand_cap():
 		await _enforce_hand_cap()
+
+
+func _exhaustion_hand_fly_in(it: Dictionary, from: Vector2) -> void:
+	## Echo/Recycler-style fly-in + violet fatigue shudder when Lurker adds Exhaustion.
+	if it.is_empty():
+		return
+	var uid: int = int(it.get("uid", -1))
+	var to: Vector2 = _item_card_global(uid)
+	if to == Vector2.ZERO:
+		to = _hotbar_card_global(uid)
+	var tex: Texture2D = _item_icon_tex(it)
+	if tex != null and from != Vector2.ZERO and to != Vector2.ZERO and not _qa_instant():
+		await _fly_courier(tex, from, to, 0.26)
+	JUICE_ITEMS.exhaustion_drop_ash(self, to if to != Vector2.ZERO else from)
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null and card.has_method("play_exhaustion_fatigue"):
+		card.play_exhaustion_fatigue()
+	elif card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("bad")
+	elif card != null and card.has_method("bounce"):
+		card.bounce()
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.1).timeout
 
 
 func _apply_lurker_on_spin() -> void:
 	var n: int = _exhaustion_count()
 	if n <= 0:
 		return
-	var grew: bool = false
+	var grew: Array = []
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "lurker":
 			continue
@@ -24109,11 +24204,26 @@ func _apply_lurker_on_spin() -> void:
 				wheel[i]["atk_innate"] = int(wheel[i].get("atk_innate", 0)) + n
 			wheel[i]["hp"] = int(wheel[i].get("hp", 0)) + n
 			wheel[i]["hp_max"] = int(wheel[i].get("hp_max", 0)) + n
-		grew = true
+		grew.append(i)
 		_log("on_spin", "Lurker +%s HP and Attack (Exhaustion)" % n)
-	if grew:
+	if grew.is_empty():
+		return
+	_sync_wheel_stats()
+	var announced := false
+	for gi in grew:
+		var gidx: int = int(gi)
+		if wheel_view != null:
+			if wheel_view.has_method("punch_hp"):
+				wheel_view.punch_hp(gidx)
+			if wheel_view.has_method("punch_atk"):
+				wheel_view.punch_atk(gidx)
+		_play_stat_pulse(true, false)
+		_play_stat_pulse(false, false)
+		if ability_slash != null and not _qa_instant():
+			await _announce_slice(gidx, _slice_atk_pos(gidx), true, true)
+			announced = true
+	if not announced:
 		_sfx_ability("lurker")
-		_sync_wheel_stats()
 
 
 func _merchant_ask() -> void:
@@ -24292,6 +24402,7 @@ func _commit_after_item_use() -> void:
 	_after_item_use_armed = false
 	items_used_this_combat += 1
 	beads_step = (beads_step % BEADS_CYCLE) + 1
+	_pulse_abacus_bead_clack()
 	_log("var", "items this combat %s" % items_used_this_combat)
 	_flip_alt_sais()
 	_flip_shuriken_dirs()
@@ -26492,6 +26603,16 @@ func _last_atk_defeated() -> bool:
 	return true
 
 
+func _cleaver_strike_pos() -> Vector2:
+	var at: int = last_atk_index if last_atk_index >= 0 else facing_index
+	var dest: Vector2 = _slice_hp_pos(at) if at >= 0 else Vector2.ZERO
+	if dest == Vector2.ZERO and combat_stage != null and combat_stage.visible:
+		dest = combat_stage.body_center_global()
+	if dest == Vector2.ZERO:
+		dest = _hub_hp_pos()
+	return dest
+
+
 func _cleaver_set_hp_after_hit() -> void:
 	var idx: int = last_atk_index
 	if idx < 0 or idx >= wheel.size():
@@ -26507,11 +26628,89 @@ func _cleaver_set_hp_after_hit() -> void:
 	var want: int = mini(HP_MAX, their_hp)
 	if want == hp:
 		return
+	var from_hp: Vector2 = _slice_hp_pos(idx)
+	if from_hp == Vector2.ZERO:
+		from_hp = _slice_from(idx)
+	var to_hp: Vector2 = _hub_hp_pos()
+	await JUICE_ITEMS.cleaver_hp_mirror(self, from_hp, to_hp, art)
 	_log("on_resolve", "HP = enemy HP %s" % want)
 	if want > hp:
 		await _present_player_heal(want - hp, {}, false)
 	else:
 		await _bleed(hp - want)
+	if wheel_view != null and wheel_view.has_method("punch_hub"):
+		wheel_view.punch_hub()
+
+
+func _crowbar_defeat_draw(from: Vector2) -> void:
+	## Defeat → Draw 1: gold spark already fired; fly the drawn card into hand.
+	var before_uids: Dictionary = {}
+	for held in hotbar:
+		if typeof(held) == TYPE_DICTIONARY:
+			before_uids[int(held.get("uid", -1))] = true
+	await _draw_unseen_item()
+	var gained: Dictionary = {}
+	for held2 in hotbar:
+		if typeof(held2) != TYPE_DICTIONARY:
+			continue
+		if not before_uids.has(int(held2.get("uid", -1))):
+			gained = held2
+			break
+	if gained.is_empty():
+		return
+	await _await_hotbar_layout()
+	var dest: Vector2 = _item_card_global(int(gained.get("uid", -1)))
+	if dest == Vector2.ZERO:
+		dest = _hotbar_card_global(int(gained.get("uid", -1)))
+	var tex: Texture2D = _item_icon_tex(gained)
+	var start: Vector2 = from
+	if start == Vector2.ZERO:
+		start = dest + Vector2(0, -80)
+	if tex != null and dest != Vector2.ZERO and not _qa_instant():
+		await _fly_courier(tex, start, dest, 0.28)
+	var card: Control = _hotbar_card_by_uid(int(gained.get("uid", -1)))
+	if card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("mint")
+	elif card != null and card.has_method("bounce"):
+		card.bounce()
+
+
+func _pulse_abacus_bead_clack() -> void:
+	## Any item use advances beads_step — Abacus in hand gets a bead-clack tick.
+	for held in hotbar:
+		if typeof(held) != TYPE_DICTIONARY:
+			continue
+		if str(held.get("card_id", "")) != "abacus":
+			continue
+		if bool(held.get("spent", false)):
+			continue
+		var card: Control = _hotbar_card_by_uid(int(held.get("uid", -1)))
+		if card != null and card.has_method("play_abacus_bead_clack"):
+			card.play_abacus_bead_clack()
+		elif card != null and card.has_method("play_update_pulse"):
+			card.play_update_pulse("light")
+		elif card != null and card.has_method("bounce"):
+			card.bounce()
+
+
+func _exhaustion_keep_settle(uid: int) -> void:
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card == null:
+		card = _hotbar_card_by_uid(int(_find_item(uid).get("uid", -1)))
+	## After Keep toss, the same uid usually remains — pulse the live seat.
+	if card == null:
+		for held in hotbar:
+			if typeof(held) != TYPE_DICTIONARY:
+				continue
+			if str(held.get("card_id", "")) != "exhaustion":
+				continue
+			card = _hotbar_card_by_uid(int(held.get("uid", -1)))
+			if card != null:
+				break
+	if card != null and card.has_method("play_keep_settle"):
+		card.play_keep_settle()
+	elif card != null and card.has_method("bounce"):
+		card.bounce()
 
 
 func _fan_knives_need(it: Dictionary) -> int:
@@ -26552,8 +26751,9 @@ func _resolve_fan_knives(picked_uids: Array, it: Dictionary) -> void:
 		_undo_abort()
 		call_deferred("_refresh")
 		return
-	await _play_item_strike_fx(it)
 	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if from_pos == Vector2.ZERO:
+		from_pos = _hotbar_card_global(int(it.get("uid", -1)))
 	var hit_n: int = _atk_with_head(maxi(1, int(_ops_of(it).get("n", 1))))
 	_hit_tree_enter()
 	_begin_simul()
@@ -26564,7 +26764,13 @@ func _resolve_fan_knives(picked_uids: Array, it: Dictionary) -> void:
 			continue
 		if str(wheel[idx].get("kind", "")) != "monster" or int(wheel[idx].get("hp", 0)) <= 0:
 			continue
-		await _radiate_line(from_pos, _slice_hp_pos(idx), Color("e07040"), 0.06, false, false, step)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		## Sequential volley: spinning knife streak with tight stagger.
+		await JUICE_ITEMS.fan_knife_shot(self, from_pos, dest, art)
+		if step > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
+			await get_tree().create_timer(0.1).timeout
 		step += 1
 		if await _deal_atk_at(idx, hit_n):
 			if hp <= 0:
