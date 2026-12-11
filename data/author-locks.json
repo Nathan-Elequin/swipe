@@ -737,12 +737,15 @@
 		},
 		"item:iron_chain": {
 			"fields": [
+				"name",
+				"ability",
+				"explainer",
 				"tier",
 				"count",
 				"priority",
 				"card_color"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-11",
 			"name": "Chain"
 		},
 		"item:kiss_of_death": {
