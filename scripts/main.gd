@@ -467,7 +467,7 @@ const MONSTER_REMINDER := {
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
 	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 	"brick": "While on the wheel, emptied slices close even if the dungeon deck still has cards",
-	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
+	"shadow_puppet": "Attack Always equals Across. Nobody Across: 0.",
 }
 
 const MONSTER_SPEECH := {
@@ -1083,6 +1083,9 @@ var _bear_trap_snap_serial: int = 0
 var _fight_epoch: int = 0
 var _undo_busy: bool = false
 var _undo_no_rewind: bool = false
+## True from the click that starts a Defeat / Take until the next living fight.
+## Undo mid-slay / mid-auto-spin restores a half-dead board or kills the spin tween.
+var _undo_frozen: bool = false
 var btn_undo: Button
 var btn_redo: Button
 var overlay_undo: Button
@@ -7825,6 +7828,7 @@ func _end_simul() -> void:
 
 
 func _note_death(m: Dictionary) -> void:
+	_undo_freeze_sequence()
 	if int(m.get("died_seq", 0)) > 0:
 		return
 	if _simul_depth <= 0:
@@ -12692,12 +12696,8 @@ func _on_done() -> void:
 			sfx.play("error", -12.0, 1.2)
 		return
 	_walker_busy = true
+	_undo_freeze_sequence()
 	_sync_buttons()
-	_undo_stack.append(_capture_run())
-	_redo_stack.clear()
-	_undo_inflight = false
-	_unspin_armed = false
-	_undo_live = {}
 	if facing_index >= 0 and facing_index < wheel.size() and _monster_shrouded(wheel[facing_index]):
 		_shroud_mark_seen(facing_index)
 		_phantom_paint_covers()
@@ -12707,7 +12707,7 @@ func _on_done() -> void:
 		str(wheel[facing_index].get("hp", 0)),
 		skip_swing_this_fight,
 	])
-	## Capture before any await so Undo mid-Take can invalidate this whole chain.
+	## Undo is frozen for this click. Token still lets a later Undo-gen bump abort.
 	var token: int = _undo_gen
 	FRAME_METRICS.span_begin("take_apply")
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -12738,6 +12738,7 @@ func _on_done() -> void:
 
 
 func _begin_slay(banner: String = "slay") -> void:
+	_undo_freeze_sequence()
 	if facing_index >= 0 and facing_index < wheel.size():
 		await _shroud_reveal_before_defeat(facing_index)
 	if _defer_slay > 0:
@@ -13427,6 +13428,7 @@ func _maybe_auto_spin() -> void:
 		_auto_spin_lock = false
 		_auto_spin_again = false
 	if phase == "ready" and not _wheel_busy() and not _beggar_mark_busy():
+		_undo_freeze_sequence()
 		var spins: int = 0
 		while spins < 8:
 			if phase != "ready" or _monsters_left() <= 0:
@@ -13640,7 +13642,7 @@ func _undo_in_scope() -> bool:
 
 
 func _undo_can_undo() -> bool:
-	if in_tutorial or _shroud_blocks_undo:
+	if in_tutorial or _shroud_blocks_undo or _undo_frozen:
 		return false
 	if _undo_inflight:
 		return true
@@ -13658,6 +13660,7 @@ func _undo_clear() -> void:
 	_redo_stack.clear()
 	_undo_inflight = false
 	_undo_no_rewind = false
+	_undo_frozen = false
 	_undo_live = {}
 	_undo_gen += 1
 
@@ -13672,13 +13675,46 @@ func _undo_arm() -> void:
 	_sync_buttons()
 
 
+func _undo_freeze_sequence() -> void:
+	## Drop the stack and hide Undo for Defeat / Take → slay → auto-spin.
+	## Do not bump `_undo_gen` — that would abort the click that is still running.
+	if in_tutorial:
+		return
+	_undo_frozen = true
+	_undo_stack.clear()
+	_redo_stack.clear()
+	_undo_inflight = false
+	_undo_no_rewind = true
+	_unspin_armed = false
+	_undo_live = {}
+	_sync_buttons()
+
+
+func _undo_thaw_if_player_turn() -> void:
+	if not _undo_frozen:
+		return
+	if phase != "fighting" or _slay_busy or _spin_inflight or _walker_busy or _auto_spin_lock:
+		return
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	if int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
+		return
+	_undo_frozen = false
+	_undo_no_rewind = false
+
+
 func _undo_wall() -> void:
 	_undo_stack.clear()
 	_redo_stack.clear()
 	_undo_inflight = false
-	_undo_no_rewind = false
+	if not _undo_frozen:
+		_undo_no_rewind = false
 	if in_tutorial:
 		_undo_live = {}
+		return
+	if _undo_frozen:
+		_undo_live = {}
+		_sync_buttons()
 		return
 	_undo_live = _capture_run()
 	_sync_buttons()
@@ -13944,7 +13980,9 @@ func _cancel_bear_trap_snap() -> void:
 
 
 func _on_undo() -> void:
-	if in_tutorial or _undo_busy or phase == "defeat":
+	if in_tutorial or _undo_busy or phase == "defeat" or _undo_frozen:
+		return
+	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
 	_undo_busy = true
 	_session("undo", "Undo")
@@ -24908,6 +24946,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	m = wheel[index]
 	_note_hydra_survive_loss(index, before_hp, int(m["hp"]))
 	if before_hp > 0 and int(m["hp"]) <= 0:
+		_undo_freeze_sequence()
 		_note_death(m)
 	m["hp_locked"] = true
 	if str(m.get("card_id", "")) == "triclops" and int(m["hp"]) <= 0 and before_hp != 3:
@@ -32047,6 +32086,14 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 			break
 	facing_index = face
 	phase = "fighting"
+	_undo_frozen = false
+	_undo_no_rewind = false
+	_walker_busy = false
+	_slay_busy = false
+	_spin_inflight = false
+	_item_hold = false
+	_item_resolve_depth = 0
+	_auto_spin_lock = false
 	hp = 6
 	blk = 2
 	_sprout_stay_hub()
@@ -33648,7 +33695,8 @@ func _sync_buttons() -> void:
 	if _clear_resolving or _dungeon_clear_pending or phase == "endless_clear":
 		_hide_clear_resolve_chrome()
 	if btn_undo:
-		var undo_show: bool = _undo_in_scope() and (phase == "fighting" or phase == "ready" or phase == "slaying")
+		_undo_thaw_if_player_turn()
+		var undo_show: bool = _undo_in_scope() and (phase == "fighting" or phase == "ready" or phase == "slaying") and not _undo_frozen
 		btn_undo.visible = undo_show
 		## Stay the blue pill even with an empty stack so it does not vanish into the dungeon.
 		btn_undo.disabled = false

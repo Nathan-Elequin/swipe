@@ -1,5 +1,17 @@
 {
 	"cards": {
+		"item:abacus": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Abacus"
+		},
 		"item:ale_flagon": {
 			"fields": [
 				"name",
@@ -212,6 +224,18 @@
 			"locked_at": "2026-11-12",
 			"name": "Bloody Wraps"
 		},
+		"item:boomerang": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Boomerang"
+		},
 		"item:bracers": {
 			"fields": [
 				"name",
@@ -325,6 +349,18 @@
 			"locked_at": "2026-12-09",
 			"name": "Chakram"
 		},
+		"item:cleaver": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Cleaver"
+		},
 		"item:counting_beads": {
 			"fields": [
 				"ability",
@@ -371,6 +407,18 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Crossbow"
+		},
+		"item:crowbar": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Crowbar"
 		},
 		"item:cursed_scroll": {
 			"fields": [
@@ -529,6 +577,43 @@
 			"locked_at": "2026-11-08",
 			"name": "Echo Bell"
 		},
+		"item:exhaustion": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Exhaustion"
+		},
+		"item:fan_knives": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Fan Knives"
+		},
 		"item:fangs": {
 			"fields": [
 				"name",
@@ -645,6 +730,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Grimoire"
+		},
+		"item:hammock": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Hammock"
 		},
 		"item:healing_potion": {
 			"fields": [
@@ -1145,6 +1255,31 @@
 			"locked_at": "2026-11-02",
 			"name": "Pacemaker"
 		},
+		"item:padlock": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Padlock"
+		},
 		"item:pocketwatch": {
 			"fields": [
 				"name",
@@ -1310,6 +1445,31 @@
 			],
 			"locked_at": "2026-10-22",
 			"name": "Sai"
+		},
+		"item:shadow_puppet": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Shadow Puppet"
 		},
 		"item:shardplate": {
 			"fields": [
@@ -1599,31 +1759,6 @@
 			"locked_at": "2026-11-06",
 			"name": "Swift Sneaks"
 		},
-		"item:padlock": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Padlock"
-		},
 		"item:tesla_coil": {
 			"fields": [
 				"name",
@@ -1766,6 +1901,31 @@
 			],
 			"locked_at": "2026-10-11",
 			"name": "Victory Flask"
+		},
+		"item:wastebasket": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Wastebasket"
 		},
 		"monster:almighty_worm": {
 			"fields": [
@@ -1947,6 +2107,30 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Berserker"
+		},
+		"monster:brick": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint"
+			],
+			"locked_at": "2026-12-11",
+			"name": "B.R.I.C.K."
 		},
 		"monster:bushido": {
 			"fields": [
@@ -2670,6 +2854,31 @@
 			"locked_at": "2026-11-06",
 			"name": "Lich"
 		},
+		"monster:lurker": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Lurker"
+		},
 		"monster:magicat": {
 			"fields": [
 				"name",
@@ -2762,6 +2971,31 @@
 			],
 			"locked_at": "2026-10-10",
 			"name": "Mimic"
+		},
+		"monster:minotaur": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Minotaur"
 		},
 		"monster:mouse": {
 			"fields": [
@@ -3062,6 +3296,30 @@
 			"locked_at": "2026-10-28",
 			"name": "Scorpion"
 		},
+		"monster:shadow_puppet": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Shadow Puppet"
+		},
 		"monster:shambling_mound": {
 			"fields": [
 				"name",
@@ -3157,6 +3415,56 @@
 			],
 			"locked_at": "2026-11-01",
 			"name": "Slime Boss"
+		},
+		"monster:snitch": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Snitch"
+		},
+		"monster:speed_demon": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Speed Demon"
 		},
 		"monster:spider_queen": {
 			"fields": [
@@ -3348,169 +3656,6 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
-		},
-		"monster:speed_demon": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Speed Demon"
-		},
-		"monster:brick": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"tier"
-			],
-			"locked_at": "2026-12-11",
-			"name": "B.R.I.C.K."
-		},
-		"monster:shadow_puppet": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Shadow Puppet"
-		},
-		"monster:minotaur": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Minotaur"
-		},
-		"monster:snitch": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Snitch"
-		},
-		"monster:lurker": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Lurker"
-		},
-		"item:exhaustion": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-11",
-			"name": "Exhaustion"
 		}
 	},
 	"id": "boss-rush-author-locks",
@@ -5900,5 +6045,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-10"
+	"updated": "2026-12-11"
 }

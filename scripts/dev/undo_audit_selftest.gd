@@ -24,7 +24,8 @@ func _initialize() -> void:
 		_finish()
 		return
 	await _case_bear_trap_snap_undo()
-	await _case_take_lunge_undo()
+	await _case_take_freezes_undo()
+	await _case_kill_freezes_undo()
 	await _case_tesla_no_stack()
 	await _case_item_banner_undo()
 	await _case_empty_stack_undo_clears_busy()
@@ -192,21 +193,63 @@ func _case_bear_trap_snap_undo() -> void:
 		print("NOTE ", label, " board after Undo hp=", after.hp, " before=", before.hp)
 
 
-func _case_take_lunge_undo() -> void:
-	var label := "take_lunge_undo"
+func _case_take_freezes_undo() -> void:
+	var label := "take_freezes_undo"
 	main.qa_staging_fight(["bandit", "goblin", "ogre", "fairy"], "bandit", ["shield", "marble"], false)
 	main.blk = 12
 	main.hp = 6
 	main._refresh()
 	main._undo_arm()
-	main._undo_begin()
-	var before := _snap_board()
-	await _press_undo_while(func():
+	var take_done := {"v": false}
+	var take_r := func():
 		await main._on_done()
-	, label, 3)
-	var after := _snap_board()
-	if int(after.hp) == int(before.hp) and str(after.seats) == str(before.seats):
-		print("NOTE ", label, " restored board matched snapshot")
+		take_done["v"] = true
+	take_r.call()
+	for i in 3:
+		await process_frame
+	if not bool(main._undo_frozen):
+		_fail(label, "Take did not freeze Undo")
+		return
+	var gen := int(main._undo_gen)
+	await main._on_undo()
+	if not bool(main._undo_frozen):
+		_fail(label, "Undo mid-Take thawed freeze")
+		return
+	if int(main._undo_gen) != gen:
+		_fail(label, "Undo mid-Take invalidated the Take chain")
+		return
+	## Abort the still-running Take so later cases start clean.
+	main._undo_gen += 1
+	main._undo_kill_motion()
+	for i in 8:
+		await process_frame
+	_pass(label)
+
+
+func _case_kill_freezes_undo() -> void:
+	var label := "kill_freezes_undo"
+	main.qa_staging_fight(["bandit", "ogre", "fairy", "wizard"], "bandit", ["shield"], false)
+	main.blk = 12
+	main.hp = 6
+	main._refresh()
+	main._undo_arm()
+	if main.facing_index < 0 or main.facing_index >= main.wheel.size():
+		_fail(label, "no facing monster")
+		return
+	main.wheel[main.facing_index]["hp"] = 0
+	main._note_death(main.wheel[main.facing_index])
+	if not bool(main._undo_frozen):
+		_fail(label, "_note_death did not freeze Undo")
+		return
+	var gen := int(main._undo_gen)
+	await main._on_undo()
+	if int(main._undo_gen) != gen:
+		_fail(label, "Undo after a Defeat click invalidated the chain")
+		return
+	if not bool(main._undo_frozen):
+		_fail(label, "Undo after a Defeat thawed freeze")
+		return
+	_pass(label)
 
 
 func _case_tesla_no_stack() -> void:
