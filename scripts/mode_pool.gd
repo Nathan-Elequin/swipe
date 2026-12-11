@@ -1,8 +1,14 @@
 class_name ModePool
 extends RefCounted
 
-## Which dungeon modes a card may appear in.
+## Legacy card tag from when the game had several modes. The campaign is now the only
+## mode; Challenge Mode and the "Adventure Mode" label are retired.
 ## Stored on the board / catalog as "all" | "adventure" | "challenge".
+## What the tag still does today:
+##   "all"       — normal card.
+##   "adventure" — drawn in the campaign; kept out of non-campaign draws (tutorial, Play Latest);
+##                 set aside from bucket counts (BucketRules._skip). 5 cards use it.
+##   "challenge" — never drawn in the campaign. No card uses it.
 
 const ALL := "all"
 const ADVENTURE := "adventure"

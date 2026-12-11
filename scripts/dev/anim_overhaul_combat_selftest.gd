@@ -75,7 +75,7 @@ func _check_methods_exist() -> bool:
 			"func _play_block_clang_hub(", "func _note_hp_lost(", "func _shake_screen",
 			"func _pulse_moves_ui(", "func _play_hall_wipe(", "func _fade_from_black(",
 			"func _play_iris_wipe_overlay(", "func _play_ended_visuals(",
-			"func _challenge_auto_opening_loot(", "HEAL_RESOLVE_RATE", "ANIM_TIME_SCALE",
+			"func _delve_auto_opening_loot(", "HEAL_RESOLVE_RATE", "ANIM_TIME_SCALE",
 		],
 		"res://scripts/poison_pop.gd": ["func burst_slice(", "func _play_burst("],
 		"res://scripts/dungeon_deck.gd": ["func play_deal_to(", "card_land"],

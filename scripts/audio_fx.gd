@@ -899,7 +899,7 @@ func _set_out_lin(t: float, player: AudioStreamPlayer, start_db: float) -> void:
 
 
 func music_title() -> void:
-	## Cave drip bed (`title` / music.ogg). Draft, tutorial, challenge setup,
+	## Cave drip bed (`title` / music.ogg). Draft, tutorial, delve setup,
 	## victory-after-sting, and other in-run hub returns. Not Dungeon Quest.
 	_dungeon_music_lock = false
 	_clear_dungeon_bed()

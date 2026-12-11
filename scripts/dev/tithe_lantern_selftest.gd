@@ -86,7 +86,7 @@ func _catalog() -> bool:
 func _pool_guards() -> bool:
 	var failed := false
 	var main: Node = (load("res://scripts/main.gd") as GDScript).new()
-	## Minimal runtime so _fill_pools / challenge reshuffle can run.
+	## Minimal runtime so _fill_pools / delve reshuffle can run.
 	main.runtime = {"items": ["boot", "tithe_lantern", "net", "measuring_tape"], "monsters": []}
 	main.items_by_id = {
 		"boot": {"id": "boot", "pool": 1, "count": 1, "status": "live", "mode_pool": "all", "flags": {}},
@@ -109,10 +109,10 @@ func _pool_guards() -> bool:
 	main._fill_pools()
 	failed = _check(failed, "fill.no_tithe", not main.item_pool.has("tithe_lantern")) or failed
 	failed = _check(failed, "fill.has_boot", main.item_pool.has("boot")) or failed
-	main._challenge_reshuffle_items()
+	main._delve_reshuffle_items()
 	failed = _check(
 		failed,
-		"challenge.no_tithe",
+		"delve.no_tithe",
 		not main.item_pool.has("tithe_lantern")
 	) or failed
 	## Even if pool were wrongly set to 1, grant_only still blocks.

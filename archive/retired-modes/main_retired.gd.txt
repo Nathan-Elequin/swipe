@@ -1,0 +1,299 @@
+## Retired from scripts/main.gd on 2026-12-11 (from playtest/latest fa0ba6f7). Not loaded by the game (.gdignore).
+## Old Gatehouse mill start, Long Drop / Challenge Mode, non-campaign six-seat start, and helpers only they used.
+
+func _is_long_drop() -> bool:
+	return adventure and challenge_route
+
+
+func _is_adventure_mode() -> bool:
+	return adventure and not challenge_route
+
+
+func _begin_run() -> void:
+	_hide_cabin_for_run()
+	_reset_run()
+	_arm_rug_secret_for_run()
+	phase = "draft"
+	draft_action = "busy"
+	_log("on_click", "Begin")
+	_log("var", "HP %s" % hp)
+	_log("on_draft", "The mill")
+	_refresh()
+	_run_mill()
+
+
+func _begin_adventure() -> void:
+	_open_campaign_map()
+
+
+func _begin_long_drop() -> void:
+	await _begin_six_seat_run(true)
+
+
+func _begin_six_seat_run(long_drop: bool) -> void:
+	_hide_cabin_for_run()
+	_reset_run()
+	if _latest_rig_request:
+		_latest_rig = true
+		_latest_rig_request = false
+		_latest_monster_ids = RECENT_EDITS.latest_ids(
+			"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
+		)
+		_latest_item_ids = RECENT_EDITS.latest_ids(
+			"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
+		)
+	_arm_rug_secret_for_run()
+	adventure = true
+	challenge_route = long_drop
+	_reset_moves()
+	dungeon_index = 1
+	dungeons_cleared = 0
+	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
+	phase = "draft"
+	draft_action = "busy"
+	_log("on_click", "Challenge Mode" if long_drop else "Adventure Mode")
+	_telem("mode", {"step": "challenge" if long_drop else "adventure", "kind": "challenge" if long_drop else "adventure"})
+	_telem("run_start", {"mode": "challenge" if long_drop else "adventure", "hp": hp})
+	_log("var", "HP %s" % hp)
+	_log("on_draft", "Dungeon 1")
+	_refresh()
+	await _reveal_new_buckets()
+	_fill_challenge_pools()
+	_empty_wheel(CHALLENGE_SEATS)
+	await _run_challenge_setup()
+	if not long_drop and draft_action == "challenge_begin":
+		_challenge_begin_play()
+		await _maybe_auto_spin()
+
+
+func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:
+	var matches: Array = []
+	for id in pool:
+		var card: Dictionary = by_id.get(str(id), {})
+		if BucketRules.of_card(card) == bucket_n:
+			matches.append(str(id))
+	if matches.is_empty():
+		return ""
+	var pick: String = str(matches[rng.randi_range(0, matches.size() - 1)])
+	pool.erase(pick)
+	return pick
+
+
+func _force_guarantee_monster() -> void:
+	if _guarantee_bucket <= 0:
+		return
+	for s in wheel:
+		if str(s.get("kind", "")) != "monster":
+			continue
+		var have: String = str(s.get("card_id", ""))
+		if BucketRules.of_card(monsters_by_id.get(have, {})) == _guarantee_bucket:
+			return
+	var id: String = _pull_bucket(monster_pool, monsters_by_id, _guarantee_bucket)
+	if id == "":
+		return
+	var seats: Array[int] = []
+	for raw in CARDINAL_SLOTS:
+		var si: int = int(raw)
+		if si < wheel.size() and str(wheel[si].get("kind", "")) == "monster":
+			seats.append(si)
+	if seats.is_empty():
+		await _seat_opener(int(CARDINAL_SLOTS[0]), id, "starter")
+		return
+	var at: int = seats[rng.randi_range(0, seats.size() - 1)]
+	var old_id: String = str(wheel[at].get("card_id", ""))
+	if old_id != "":
+		monster_pool.append(old_id)
+	await _seat_opener(at, id, "starter")
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, -1, "none")
+		wheel_view.pulse_arrive(at)
+
+
+func _ensure_starter_smoke(gifted: Array[int]) -> void:
+	if not items_by_id.has("smoke_bomb"):
+		return
+	item_pool.erase("smoke_bomb")
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) == "smoke_bomb":
+			smoke_given = true
+			return
+	var fresh: Dictionary = _make_item("smoke_bomb")
+	_stamp_pack(fresh, _pack_tier_for("smoke_bomb", items_by_id, 1), "starter")
+	if gifted.is_empty():
+		hotbar.append(fresh)
+	else:
+		var at: int = gifted[rng.randi_range(0, gifted.size() - 1)]
+		var old_id: String = str(hotbar[at].get("card_id", ""))
+		if old_id != "" and old_id != "smoke_bomb" and not BucketRules.is_always_starter_id(old_id):
+			item_pool.append(old_id)
+		hotbar[at] = fresh
+	smoke_given = true
+	_log("on_place", "item  %s" % fresh.get("name", "Smoke Bomb"))
+
+
+func _force_guarantee_item(gifted: Array[int]) -> void:
+	if _guarantee_bucket <= 0:
+		return
+	for idx in gifted:
+		if idx < 0 or idx >= hotbar.size():
+			continue
+		var have: String = str(hotbar[idx].get("card_id", ""))
+		if BucketRules.of_card(items_by_id.get(have, {})) == _guarantee_bucket:
+			_guarantee_bucket = 0
+			return
+	var id: String = _pull_bucket(item_pool, items_by_id, _guarantee_bucket)
+	_guarantee_bucket = 0
+	if id == "":
+		return
+	if gifted.is_empty():
+		hotbar.append(_make_item(id))
+		return
+	var at: int = gifted[gifted.size() - 1]
+	var old_id: String = str(hotbar[at].get("card_id", ""))
+	if old_id != "":
+		item_pool.append(old_id)
+	hotbar[at] = _make_item(id)
+	_log("on_place", "item  %s" % items_by_id.get(id, {}).get("name", id))
+
+
+func _challenge_holes_clockwise(from: int) -> Array[int]:
+	var out: Array[int] = []
+	var n: int = wheel.size()
+	if n <= 0:
+		return out
+	var start: int = from if from >= 0 else 0
+	start = clampi(start, 0, n - 1)
+	for off in n:
+		var i: int = (start + off) % n
+		if bool(wheel[i].get("challenge_hole", false)):
+			out.append(i)
+	return out
+
+
+func _run_mill() -> void:
+	var seq: int = _mill_seq
+	_mill_beat = "watch"
+	_refresh()
+	await _seat_night_watch()
+	if seq != _mill_seq:
+		return
+	_grant_starter_kit()
+	_refresh()
+	await get_tree().create_timer(0.25).timeout
+	if seq != _mill_seq:
+		return
+	_open_petitioner()
+
+
+func _seat_night_watch(upgrade: bool = true) -> void:
+	var seq: int = _mill_seq
+	for i in range(CARDINAL_SLOTS.size()):
+		if seq != _mill_seq:
+			return
+		var si: int = int(CARDINAL_SLOTS[i])
+		var mid: String = ""
+		if adventure and dungeon_index > 1:
+			mid = _take_monster_of_tier(int(adventure_seat_tiers[i]))
+		else:
+			mid = _take_card(monster_pool, monsters_by_id, "starter", 0)
+		if mid == "":
+			break
+		await _seat_opener(si, mid, "starter")
+		if wheel_view:
+			_stamp_atk_variants()
+			wheel_view.set_slices(wheel, -1, "none")
+			wheel_view.pulse_arrive(si)
+		if sfx:
+			sfx.play_event(&"draft.seat_starter", {"pitch_mul": 1.0 + float(si) * 0.02})
+		await get_tree().create_timer(0.14).timeout
+	starters_left = 0
+	if upgrade and adventure and dungeon_index > 1 and seq == _mill_seq:
+		await _upgrade_two_openers()
+	if seq == _mill_seq:
+		await _force_guarantee_monster()
+
+
+func _grant_starter_kit() -> void:
+	var gifted: Array[int] = []
+	while starter_items_left > 0:
+		var iid: String = _next_starter_item()
+		if iid == "":
+			break
+		hotbar.append(_make_item(iid))
+		gifted.append(hotbar.size() - 1)
+		var iname: String = str(items_by_id.get(iid, {}).get("name", iid))
+		_log("on_place", "item  %s" % iname)
+	_force_guarantee_item(gifted)
+	_ensure_starter_smoke(gifted)
+	_sort_hotbar()
+	if sfx:
+		sfx.play("cloth", -10.0)
+		sfx.play("confirm", -14.0)
+
+
+func _next_starter_item() -> String:
+	if starter_items_left <= 0:
+		return ""
+	var have: Dictionary = _hotbar_ids()
+	var put_back: Array[String] = []
+	var iid: String = ""
+	while true:
+		iid = _take_card(item_pool, items_by_id, "", 0)
+		if iid == "":
+			break
+		if not have.has(iid):
+			break
+		put_back.append(iid)
+	for p in put_back:
+		item_pool.append(p)
+	if iid == "" or have.has(iid):
+		return ""
+	starter_items_left -= 1
+	return iid
+
+
+## Old Gatehouse starter branch, was at the top of _draw_offer(kind):
+	if kind == "starter":
+		var mid: String = _take_card(monster_pool, monsters_by_id, "starter", 0)
+		if mid == "":
+			_log("on_draft", "pool empty — enter")
+			phase = "ready"
+			_sort_hotbar()
+			return
+		pending_monster = _make_monster(mid)
+		_stamp_pack(pending_monster, _pack_tier_for(mid, monsters_by_id, 1), "starter")
+		if starter_items_left > 0:
+			var iid: String = _next_starter_item()
+			if iid != "":
+				pending_item = _make_item(iid)
+				_stamp_pack(pending_item, _pack_tier_for(iid, items_by_id, int(pending_monster.get("pack_tier", 1))), "starter")
+		_log("on_draft", "%s  %s" % [PLAYER_COPY.monster_rank_name(int(pending_monster.get("pack_tier", 1))), pending_monster.get("name", "?")])
+		if not pending_item.is_empty():
+			_log("on_draft", "pack item  %s" % pending_item.get("name", "?"))
+		_telem("draft_offered", {
+			"kind": "starter",
+			"offered": _telem_offered([pending_monster, pending_item]),
+		})
+		if sfx:
+			sfx.play("book", -10.0)
+		return
+
+
+func _hotbar_ids() -> Dictionary:
+	var have := {}
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var iid: String = str(it.get("card_id", ""))
+		if iid != "":
+			have[iid] = true
+	if not pending_item.is_empty():
+		var pid: String = str(pending_item.get("card_id", ""))
+		if pid != "":
+			have[pid] = true
+	return have
+
+
