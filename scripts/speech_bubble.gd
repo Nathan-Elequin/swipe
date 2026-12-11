@@ -2,7 +2,9 @@ extends Control
 ## Comic balloon: sits up-right of the speaker, tail joins the oval and points at the sprite.
 ## Flee / Swap / Poison in the sentence use the same definition hover as the inspect plate.
 
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 
 var _mouth: Vector2 = Vector2.ZERO
 var _text: String = ""
@@ -13,6 +15,7 @@ var _font_sz := 21
 var _rad := 28.0
 var _body: RichTextLabel
 var _kw_tip: Node = null
+var _present_tw: Tween = null
 
 
 func setup() -> void:
@@ -40,6 +43,7 @@ func setup() -> void:
 
 
 func present(mouth_global: Vector2, text: String, look: Dictionary = {}, prefer_left: bool = false, keep_left_of: float = -1.0) -> void:
+	_kill_present_tw()
 	_text = text.strip_edges()
 	if _text == "":
 		hide_speech()
@@ -65,19 +69,59 @@ func present(mouth_global: Vector2, text: String, look: Dictionary = {}, prefer_
 		## STOP only on the sentence so Flee / Swap can hover. The oval still passes clicks.
 		_body.mouse_filter = Control.MOUSE_FILTER_STOP if has_kw else Control.MOUSE_FILTER_IGNORE
 	mouse_filter = Control.MOUSE_FILTER_PASS if has_kw else Control.MOUSE_FILTER_IGNORE
+	# R2-B #92: pivot at the tail/mouth point. RM: alpha only.
+	var local_mouth: Vector2 = _mouth - global_position
+	pivot_offset = local_mouth
 	visible = true
+	modulate.a = 0.0
+	scale = Vector2.ONE
 	queue_redraw()
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	_present_tw = create_tween()
+	_present_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if reduce:
+		_present_tw.tween_property(self, "modulate:a", 1.0, 0.08)
+	else:
+		scale = Vector2(0.6, 0.6)
+		_present_tw.tween_property(self, "scale", Vector2(1.05, 1.05), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_present_tw.tween_property(self, "scale", Vector2.ONE, 0.06)
+		_present_tw.parallel().tween_property(self, "modulate:a", 1.0, 0.08)
 
 
 func hide_speech() -> void:
+	_kill_present_tw()
+	if not visible:
+		_clear_speech_state()
+		return
+	# R2-B #92: fade + slight shrink, then hide. Kill on re-present.
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	_present_tw = create_tween()
+	_present_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if reduce:
+		_present_tw.tween_property(self, "modulate:a", 0.0, 0.08)
+	else:
+		_present_tw.tween_property(self, "modulate:a", 0.0, 0.1)
+		_present_tw.parallel().tween_property(self, "scale", Vector2(0.97, 0.97), 0.1)
+	_present_tw.tween_callback(_clear_speech_state)
+
+
+func _clear_speech_state() -> void:
 	visible = false
 	_text = ""
+	modulate.a = 1.0
+	scale = Vector2.ONE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _body:
 		_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _kw_tip != null and is_instance_valid(_kw_tip) and _kw_tip.has_method("hide_def"):
 		_kw_tip.set("_pinned", false)
 		_kw_tip.hide_def()
+
+
+func _kill_present_tw() -> void:
+	if _present_tw != null and is_instance_valid(_present_tw):
+		_present_tw.kill()
+	_present_tw = null
 
 
 func _plain_bb(raw: String) -> String:

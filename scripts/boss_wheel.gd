@@ -341,6 +341,11 @@ var _threat_tween: Tween
 var draft_glow: bool = false
 var _glow_t: float = 0.0
 var _decor_wait: float = 0.0
+## R2-B #75: peg-tick recoil on pointer texture only (never rot/size).
+var _ptr_kick: float = 0.0
+## R2-B #76: winning-wedge gold rim pulse after spin land (seconds remaining).
+var _win_rim_t: float = 0.0
+var _win_rim_rm: bool = false
 ## Drawing-only. Main mirrors `_phantom_veil_all` here so the shuffle ring can play.
 var phantom_veil_all: bool = false:
 	set(v):
@@ -353,6 +358,7 @@ var _shroud_idle: Array = []
 var _shroud_cover: Array = []
 var _shroud_uncover: Array = []
 var _shroud_ring: Array = []
+var _shroud_wave: Array = []
 var _shroud_play: Dictionary = {}
 var _shroud_art_tried: bool = false
 var hub_pierce: bool = false
@@ -1066,6 +1072,10 @@ func play_take_overlay(variant: String = "thud") -> AnimatedSprite2D:
 func play_pointer_tick() -> void:
 	if _pointer_tick_spr != null and is_instance_valid(_pointer_tick_spr) and _pointer_tick_spr.is_playing():
 		return
+	# R2-B #75: tip-only kick recoil (colour/transform on pointer art).
+	if not JUICE.reduce_motion_on(self):
+		_ptr_kick = 1.0
+		queue_redraw()
 	var frames: Array = DUNGEON_ART.new().fx_frames("wheel_pointer_tick")
 	if frames.is_empty():
 		return
@@ -1582,6 +1592,7 @@ func spin_to(index: int) -> void:
 		facing_index = index
 		play_pointer_land()
 		_play_land_burst(index)
+		_arm_win_rim()
 		queue_redraw()
 		return
 	var delta: float = fposmod(target - rot, TAU)
@@ -1603,7 +1614,15 @@ func spin_to(index: int) -> void:
 	facing_index = index
 	play_pointer_land()
 	_play_land_burst(index)
+	_arm_win_rim()
 	_play_threat()
+	queue_redraw()
+
+
+func _arm_win_rim() -> void:
+	## R2-B #76: gold facing-wedge pulse. Does not touch spin tween / SPIN_DURATION.
+	_win_rim_rm = JUICE.reduce_motion_on(self)
+	_win_rim_t = 0.2 if _win_rim_rm else 0.5
 	queue_redraw()
 
 
@@ -1649,6 +1668,13 @@ func _radius() -> float:
 
 func _process(delta: float) -> void:
 	_glow_t += delta
+	if _ptr_kick > 0.0:
+		# Decay 1→0 over ~0.07s.
+		_ptr_kick = maxf(0.0, _ptr_kick - delta / 0.07)
+		queue_redraw()
+	if _win_rim_t > 0.0:
+		_win_rim_t = maxf(0.0, _win_rim_t - delta)
+		queue_redraw()
 	if not _heart_slot_fx.is_empty():
 		var keep_fx: Dictionary = {}
 		for k in _heart_slot_fx.keys():
@@ -3182,6 +3208,7 @@ func _draw() -> void:
 		draw_arc(c, rr * 1.08, 0.0, TAU, 48, Color(gold.r, gold.g, gold.b, gold.a * 0.45), 2.0, true)
 	for i in top:
 		_draw_slice(c, radius, starts[i], starts[i] + _span(i), i)
+	_draw_win_rim(c, radius)
 	_draw_pointer(c, radius)
 	## Under seat attack numbers and the Take control, which paints later.
 	_draw_straight_shot_line()
@@ -3342,8 +3369,32 @@ func _draw_across_aim() -> void:
 	]), Color(0.92, 0.16, 0.12, 0.95))
 
 
+func _draw_win_rim(c: Vector2, radius: float) -> void:
+	## R2-B #76: gold arc over the facing wedge after land. Colour/alpha only.
+	if _win_rim_t <= 0.0 or facing_index < 0 or spinning:
+		return
+	if facing_index >= slices.size():
+		return
+	var starts: PackedFloat32Array = _starts()
+	if facing_index >= starts.size():
+		return
+	var a0: float = starts[facing_index]
+	var a1: float = a0 + _span(facing_index)
+	var pulse: float = 1.0
+	if _win_rim_rm:
+		pulse = clampf(_win_rim_t / 0.2, 0.0, 1.0)
+	else:
+		var elapsed: float = 0.5 - _win_rim_t
+		pulse = absf(sin(elapsed * TAU * 2.0))
+	draw_arc(c, radius + 6.0, a0, a1, 24, Color(1.0, 0.85, 0.29, pulse), 6.0, true)
+
+
 func _draw_pointer(c: Vector2, radius: float) -> void:
-	var bob: float = 3.0 + absf(sin(_glow_t * 8.0)) * 6.0
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	# R2-B #77: bob while idle/ready (not spinning); RM keeps bob at 3.0 constant.
+	var bob: float = 3.0
+	if not reduce and not spinning:
+		bob = 3.0 + absf(sin(_glow_t * 8.0)) * 6.0
 	var tip := Vector2(c.x, c.y + radius - 4.0)
 	var pulse: float = 0.45 + 0.55 * absf(sin(_glow_t * 7.0))
 	draw_arc(c, radius + 8.0, SIX - 0.18, SIX + 0.18, 12, Color(1.0, 0.85, 0.29, 0.35 + 0.4 * pulse), 7.0, true)
@@ -3353,8 +3404,19 @@ func _draw_pointer(c: Vector2, radius: float) -> void:
 		if native.x < 1.0 or native.y < 1.0:
 			native = Vector2(24, 32)
 		var sz: Vector2 = native * WHEEL_SPRITE_SCALE
-		var origin := Vector2(tip.x - sz.x * 0.5, tip.y + bob)
-		draw_texture_rect(tex_pointer, Rect2(origin, sz), false)
+		# R2-B #75: kick rotates around tip only — never wheel rot/size.
+		var kick: float = 0.0 if reduce else _ptr_kick
+		draw_set_transform(tip, -0.14 * kick, Vector2.ONE)
+		draw_texture_rect(tex_pointer, Rect2(Vector2(-sz.x * 0.5, bob), sz), false)
+		# R2-B #77: idle sheen every 3.2s (0.25s pass). RM: no sheen.
+		if not reduce and not spinning:
+			var sheen_cycle: float = fposmod(_glow_t, 3.2)
+			if sheen_cycle < 0.25:
+				var u: float = sheen_cycle / 0.25
+				var y: float = bob + u * sz.y
+				var a: float = 0.55 * (1.0 - absf(u - 0.5) * 2.0)
+				draw_line(Vector2(-sz.x * 0.5 + 2.0, y), Vector2(sz.x * 0.5 - 2.0, y), Color(1, 1, 1, a), 1.0, false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var left := Vector2(c.x - 22.0, c.y + radius + 28.0 + bob)
 	var right := Vector2(c.x + 22.0, c.y + radius + 28.0 + bob)
@@ -3498,6 +3560,18 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		rim = Color("c42828")
 		rw = 4.6
 	draw_arc(origin, r, a0, a1, 26, rim, rw, true)
+	# R2-B #78: boss (pack_tier==3) outer danger rim when not facing. Internal tier only.
+	if str(s.get("kind", "")) == "monster" and not is_face:
+		var pt: int = int(s.get("pack_tier", 0))
+		if pt <= 0:
+			pt = int(s.get("tier", 0))
+		if pt == 3:
+			var boss_a: float = 0.22
+			if JUICE.reduce_motion_on(self):
+				boss_a = 0.22
+			else:
+				boss_a = lerpf(0.12, 0.32, 0.5 + 0.5 * sin(_glow_t * (TAU / 2.2) + float(i) * 1.7))
+			draw_arc(origin, r + 5.0, a0, a1, 22, Color(0.910, 0.341, 0.165, boss_a), 3.2, true)
 
 
 func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang: float, i: int) -> void:
@@ -3621,9 +3695,19 @@ func _draw_shroud_shuffle_ring(c: Vector2, radius: float) -> void:
 	if not phantom_veil_all:
 		return
 	_ensure_shroud_art()
+	if _shroud_ring.is_empty() and _shroud_wave.is_empty():
+		return
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	# R2-B #80: unused shroud_shuffle_wave under the ring, same frame clock.
+	if not _shroud_wave.is_empty():
+		var wfi: int = 0 if reduce else int(_glow_t / SHROUD_FRAME_S) % _shroud_wave.size()
+		var wtex: Texture2D = _shroud_wave[wfi]
+		if wtex != null:
+			var wsz: Vector2 = Vector2(float(wtex.get_width()), float(wtex.get_height())) * WHEEL_SPRITE_SCALE
+			draw_texture_rect(wtex, Rect2(c - wsz * 0.5, wsz), false)
 	if _shroud_ring.is_empty():
 		return
-	var fi: int = int(_glow_t / SHROUD_FRAME_S) % _shroud_ring.size()
+	var fi: int = 0 if reduce else int(_glow_t / SHROUD_FRAME_S) % _shroud_ring.size()
 	var tex: Texture2D = _shroud_ring[fi]
 	if tex == null:
 		return
@@ -3639,6 +3723,7 @@ func _ensure_shroud_art() -> void:
 	_shroud_cover = _load_shroud_frames("res://assets/dungeon/vfx/shroud_cover_f%s.png")
 	_shroud_uncover = _load_shroud_frames("res://assets/dungeon/vfx/shroud_uncover_f%s.png")
 	_shroud_ring = _load_shroud_frames("res://assets/dungeon/vfx/shroud_shuffle_ring_f%s.png")
+	_shroud_wave = _load_shroud_frames("res://assets/dungeon/vfx/shroud_shuffle_wave_f%s.png")
 
 
 func _load_shroud_frames(path_fmt: String) -> Array:
@@ -4100,6 +4185,36 @@ func _draw_move_hint(c: Vector2, radius: float) -> void:
 	var a1: float = a0 + _span(dest)
 	var col := Color("FFD84A", 0.25 + 0.55 * move_hint_amt)
 	draw_arc(c, radius + 10.0, a0, a1, 20, col, 7.0, true)
+	# R2-B #81: travelling bright segment + leading chevron. Colour/alpha only.
+	if JUICE.reduce_motion_on(self):
+		return
+	var span: float = a1 - a0
+	if absf(span) < 0.001:
+		return
+	var seg: float = span * 0.2
+	var u: float = fposmod(_glow_t / 0.9, 1.0)
+	var lead: float = a0 + span * u
+	if move_hint_dir < 0:
+		lead = a1 - span * u
+	var s0: float = lead - seg * 0.5
+	var s1: float = lead + seg * 0.5
+	var bright := Color(1.0, 0.95, 0.55, 0.55 + 0.35 * move_hint_amt)
+	draw_arc(c, radius + 10.0, s0, s1, 12, bright, 8.5, true)
+	# 2-step chevron tick at the leading edge.
+	var nrm: Vector2 = Vector2.from_angle(lead)
+	var tip: Vector2 = c + nrm * (radius + 18.0)
+	var dir_s: float = 1.0 if move_hint_dir >= 0 else -1.0
+	var tang: Vector2 = Vector2(-nrm.y, nrm.x) * dir_s
+	var ch_col := Color(1.0, 0.92, 0.40, 0.75 + 0.2 * move_hint_amt)
+	for step in 2:
+		var base: Vector2 = tip + tang * float(step) * 7.0
+		var dir_out: Vector2 = nrm * 5.0
+		var side: Vector2 = Vector2(-nrm.y, nrm.x) * 4.0
+		draw_colored_polygon(PackedVector2Array([
+			base + dir_out,
+			base - dir_out * 0.4 + side,
+			base - dir_out * 0.4 - side,
+		]), ch_col)
 
 
 func _draw_bonds(_c: Vector2, _radius: float) -> void:
@@ -4314,6 +4429,21 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	draw_texture_rect_region(tex, dest, src, mod)
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# R2-B #79: petrified stone glint every 2.8s (per-index). RM: none.
+	var stone: bool = bool(s.get("petrified", false)) or int(s.get("petrify_n", 0)) > 0
+	if stone and not JUICE.reduce_motion_on(self):
+		var phase: float = fposmod(_glow_t + float(_i) * 0.73, 2.8)
+		if phase < 0.3:
+			var u: float = phase / 0.3
+			var band: float = 6.0
+			var x0: float = dest.position.x + (dest.size.x + band) * u - band
+			var pts := PackedVector2Array([
+				Vector2(clampf(x0, dest.position.x, dest.end.x), dest.position.y),
+				Vector2(clampf(x0 + band, dest.position.x, dest.end.x), dest.position.y),
+				Vector2(clampf(x0 + band - dest.size.y * 0.35, dest.position.x, dest.end.x), dest.end.y),
+				Vector2(clampf(x0 - dest.size.y * 0.35, dest.position.x, dest.end.x), dest.end.y),
+			])
+			draw_colored_polygon(pts, Color(0.92, 0.90, 0.86, 0.35))
 
 
 func _ensure_who_rings() -> void:

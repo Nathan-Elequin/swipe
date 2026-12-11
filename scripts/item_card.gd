@@ -3162,10 +3162,14 @@ func play_sai(old_n: int, new_n: int) -> void:
 	if _icon:
 		_icon.modulate.a = 0.0
 	_sai_fx.visible = true
+	var splitting: bool = old_n != 4
 	if old_n == 4:
 		_sai_fx.play_backwards("split")
 	else:
 		_sai_fx.play("split")
+	# R2-B #89: ghost blade copies slide apart/together. RM: frames only.
+	if not JUICE.reduce_motion_on(self):
+		_play_sai_ghosts(splitting)
 	await get_tree().create_timer(0.12).timeout
 	if not is_instance_valid(self):
 		return
@@ -3180,7 +3184,52 @@ func play_sai(old_n: int, new_n: int) -> void:
 		return
 	_sai_busy = false
 	set_sai_static(new_n == 4)
+	if not JUICE.reduce_motion_on(self) and _icon != null:
+		var glint := create_tween()
+		_icon.modulate = Color(1.5, 1.5, 1.5, 1.0)
+		glint.tween_property(_icon, "modulate", Color.WHITE, 0.1)
 	bounce()
+
+
+func _play_sai_ghosts(splitting: bool) -> void:
+	if _icon == null or _icon.texture == null:
+		return
+	var parent_n: Node = _icon.get_parent()
+	if parent_n == null:
+		return
+	var ghosts: Array = []
+	for i in 2:
+		var g := TextureRect.new()
+		g.name = "SaiGhost%s" % i
+		g.texture = _icon.texture
+		g.texture_filter = TEXTURE_FILTER_NEAREST
+		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.modulate = Color(1, 1, 1, 0.6)
+		g.custom_minimum_size = _icon.size
+		g.size = _icon.size
+		g.position = _icon.position
+		g.z_index = 20
+		parent_n.add_child(g)
+		ghosts.append(g)
+	var mid: Vector2 = _icon.position
+	var tw := create_tween()
+	if splitting:
+		tw.tween_property(ghosts[0], "position", mid + Vector2(-10, 0), 0.12).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(ghosts[1], "position", mid + Vector2(10, 0), 0.12).set_ease(Tween.EASE_OUT)
+	else:
+		ghosts[0].position = mid + Vector2(-10, 0)
+		ghosts[1].position = mid + Vector2(10, 0)
+		tw.tween_property(ghosts[0], "position", mid, 0.12).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(ghosts[1], "position", mid, 0.12).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(ghosts[0], "modulate:a", 0.0, 0.12)
+	tw.parallel().tween_property(ghosts[1], "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func() -> void:
+		for g in ghosts:
+			if is_instance_valid(g):
+				g.queue_free()
+	)
 
 
 func stop_marble_idle() -> void:
@@ -3224,11 +3273,17 @@ func play_marble(is_atk: bool) -> void:
 	var hold: String = "red" if is_atk else "blue"
 	if _marble_fx.sprite_frames.has_animation(hold):
 		_marble_fx.play(hold)
+	# R2-B #88: anticipation squash + Attack/Block tint via update pulse tone.
+	play_update_pulse("bad" if is_atk else "blk")
 	pivot_offset = size * 0.5
-	var tw := create_tween()
-	tw.tween_property(self, "scale", Vector2(1.25, 1.25), 0.06)
-	tw.tween_property(self, "scale", Vector2.ONE, 0.06)
-	await get_tree().create_timer(0.12).timeout
+	if JUICE.reduce_motion_on(self):
+		await get_tree().create_timer(0.12).timeout
+	else:
+		var tw := create_tween()
+		tw.tween_property(self, "scale", Vector2(0.94, 0.94), 0.04).set_ease(Tween.EASE_IN)
+		tw.tween_property(self, "scale", Vector2(1.22, 1.22), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "scale", Vector2.ONE, 0.1)
+		await get_tree().create_timer(0.12).timeout
 	if is_instance_valid(self):
 		_marble_busy = false
 
@@ -3237,12 +3292,15 @@ func marble_grow(_n: int) -> void:
 	if _icon == null:
 		return
 	_icon.pivot_offset = _icon.size * 0.5
-	var tw := create_tween()
-	tw.tween_property(_icon, "scale", Vector2(1.15, 1.15), 0.08)
-	tw.tween_property(_icon, "scale", Vector2.ONE, 0.08)
-	if _marble_fx != null:
-		tw.parallel().tween_property(_marble_fx, "scale", Vector2(2.3, 2.3), 0.08)
-		tw.tween_property(_marble_fx, "scale", Vector2(2, 2), 0.08)
+	# R2-B #88: same easing family at 1.15 peak. RM: no squash.
+	if not JUICE.reduce_motion_on(self):
+		var tw := create_tween()
+		tw.tween_property(_icon, "scale", Vector2(0.94, 0.94), 0.04).set_ease(Tween.EASE_IN)
+		tw.tween_property(_icon, "scale", Vector2(1.15, 1.15), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_icon, "scale", Vector2.ONE, 0.1)
+		if _marble_fx != null:
+			tw.parallel().tween_property(_marble_fx, "scale", Vector2(2.3, 2.3), 0.12)
+			tw.tween_property(_marble_fx, "scale", Vector2(2, 2), 0.1)
 	var old_rim: Color = _rim
 	_rim = Color.WHITE
 	_apply_style(_hot)
@@ -3250,6 +3308,16 @@ func marble_grow(_n: int) -> void:
 	if is_instance_valid(self):
 		_rim = old_rim
 		_apply_style(_hot)
+
+
+func play_helm_turn() -> void:
+	## R2-B #86: Captain's Wheel icon turns +45° then settles. Block-family ice-blue only via pulse.
+	if _icon == null or JUICE.reduce_motion_on(self):
+		return
+	_icon.pivot_offset = _icon.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(_icon, "rotation_degrees", 45.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_icon, "rotation_degrees", 0.0, 0.2).set_ease(Tween.EASE_OUT)
 
 
 func marble_roll_in(from_global: Vector2, delay: float) -> void:
