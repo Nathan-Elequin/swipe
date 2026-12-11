@@ -36,7 +36,7 @@ const OWNED := [
 	"scripts/cabin/sack_peek.gd",
 	"scripts/cabin/held_map.gd",
 	"scripts/cabin/carry3_ui.gd",
-	"scripts/challenge_draft.gd",
+	"scripts/delve_draft.gd",
 	"scripts/fx/juice_ui.gd",
 	"scripts/fx/juice_home.gd",
 	"scripts/dev/anim_r2_home_selftest.gd",
@@ -184,7 +184,7 @@ func _run() -> void:
 	failed = _check(rows, failed, "carry_ghost_flight",
 		carry_src.find("_fly_card_ghost") >= 0) or failed
 
-	var draft_src := FileAccess.get_file_as_string("res://scripts/challenge_draft.gd")
+	var draft_src := FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
 	failed = _check(rows, failed, "draft_present_juice",
 		draft_src.find("_play_present_juice") >= 0) or failed
 

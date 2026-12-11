@@ -310,7 +310,7 @@ func _prep_hub() -> bool:
 		main.overlay.visible = false
 	if main.play_field:
 		main.play_field.visible = true
-	main.adventure = true
+	main.in_delve = true
 	main.in_tutorial = false
 	main.phase = "fighting"
 	main.hp = 6
@@ -369,18 +369,6 @@ func _shot_map_routes() -> void:
 		_skip("15a_map_classic_selected.png", "map overlay did not stay visible")
 		return
 	await _capture("15a_map_classic_selected.png", "cabin._open_map(), gatehouse selected, confirm uses map.go.named")
-	if DevFlags.show_long_drop():
-		if cabin._map.has_method("debug_hover"):
-			cabin._map.debug_hover("long_drop")
-		await _wait(0.12)
-		await _capture("15b_map_challenge_hover.png", "gatehouse selected, long_drop hover previews the panel")
-		if cabin._map.has_method("debug_select"):
-			cabin._map.debug_select("long_drop")
-		await _wait(0.45)
-		await _capture("15c_map_challenge_selected.png", "long_drop selected, deepest footer on, confirm names Challenge Mode")
-	else:
-		_skip("15b_map_challenge_hover.png", "Long Drop is archived behind DevFlags.SHOW_LONG_DROP")
-		_skip("15c_map_challenge_selected.png", "Long Drop is archived behind DevFlags.SHOW_LONG_DROP")
 	cabin._map.close()
 	cabin.visible = false
 	cabin.stop_story()
@@ -452,7 +440,7 @@ func _shot_rope(filename: String, cleared: int, extra: String) -> void:
 	status = filename
 	_reset_between()
 	_plant_sack()
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeons_cleared = cleared
 	main.in_tutorial = false
@@ -484,7 +472,7 @@ func _shot_rope_peek(filename: String) -> void:
 	status = filename
 	_reset_between()
 	_plant_sack()
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeons_cleared = 1
 	main.in_tutorial = false
@@ -522,7 +510,7 @@ func _shot_caught(filename: String) -> void:
 		main.sack_peek.close()
 	_hide_chrome(true)
 	get_tree().paused = false
-	main.adventure = true
+	main.in_delve = true
 	main.in_tutorial = false
 	main.phase = "defeat"
 	main.dungeons_cleared = 1
@@ -650,7 +638,7 @@ func _shot_combat_tooltips() -> void:
 		main.tut.visible = false
 	if main.play_field:
 		main.play_field.visible = true
-	main.adventure = false
+	main.in_delve = false
 	main.in_tutorial = false
 	main.phase = "fighting"
 	main.hp = 6
@@ -684,18 +672,18 @@ func _shot_combat_tooltips() -> void:
 	main._hide_fight_hover()
 
 
-func _shot_challenge_ready() -> void:
-	status = "text_challenge_ready.png"
+func _shot_delve_ready() -> void:
+	status = "text_delve_ready.png"
 	_prep_play("ready")
-	main.adventure = true
+	main.in_delve = true
 	main.in_tutorial = false
 	main.facing_index = -1
-	main.challenge_aim = 0
+	main.delve_aim = 0
 	_seat_ids(["goblin", "wizard", "golem", "ogre", "harpy", "bandit"])
 	main.phase = "ready"
 	main._refresh()
 	await _wait(0.25)
-	await _capture("text_challenge_ready.png", "Challenge ready, Spin is reminder text, a slice is selected")
+	await _capture("text_delve_ready.png", "Delve ready, Spin is reminder text, a slice is selected")
 
 
 func _shot_tutorial_nib() -> void:
@@ -716,7 +704,7 @@ func _shot_tutorial_nib() -> void:
 func _shot_playtest_ux() -> void:
 	status = "playtest-ux"
 	_prep_play("fighting")
-	main.adventure = false
+	main.in_delve = false
 	main.in_tutorial = false
 	main.phase = "fighting"
 	main.hp = 6
@@ -755,21 +743,21 @@ func _shot_playtest_ux() -> void:
 		main.tut.close()
 		main.in_tutorial = false
 	_prep_play("draft")
-	main.adventure = true
-	main.draft_action = "challenge_pick"
-	main.challenge_pick_i = 0
-	main.challenge_draft_plan = [{}, {}, {}, {}, {}, {}]
-	if main.challenge_draft_ui:
+	main.in_delve = true
+	main.draft_action = "delve_pick"
+	main.delve_pick_i = 0
+	main.delve_draft_plan = [{}, {}, {}, {}, {}, {}]
+	if main.delve_draft_ui:
 		var a := Control.new()
 		a.custom_minimum_size = Vector2(200, 240)
 		var b := Control.new()
 		b.custom_minimum_size = Vector2(200, 240)
-		main.challenge_draft_ui.present("", "", a, b, {"card_id": "sai", "uid": 1}, {"card_id": "helmet", "uid": 2})
+		main.delve_draft_ui.present("", "", a, b, {"card_id": "sai", "uid": 1}, {"card_id": "helmet", "uid": 2})
 		if main.has_method("_sync_loot_pips"):
 			main._sync_loot_pips()
 		await _wait(0.15)
 		await _capture("sp13_draft_loot.png", "SP-13 six loot sacks under the draft pair")
-		main.challenge_draft_ui.hide_draft()
+		main.delve_draft_ui.hide_draft()
 
 
 func _prep_play(phase_name: String) -> void:
@@ -782,7 +770,7 @@ func _prep_play(phase_name: String) -> void:
 		main.tut.visible = false
 	if main.play_field:
 		main.play_field.visible = true
-	main.adventure = false
+	main.in_delve = false
 	main.in_tutorial = false
 	main.phase = phase_name
 	main.facing_index = -1
@@ -799,7 +787,7 @@ func _prep_play(phase_name: String) -> void:
 
 func _seat_ids(ids: Array, seat_count: int = 0) -> void:
 	## Build a wheel from the given monster ids. Optional seat_count pads empty
-	## seats (or trims) so QA can cover 4–8 without assuming Adventure's 8.
+	## seats (or trims) so QA can cover 4–8 without assuming the old 8-seat wheel.
 	main.wheel = []
 	for id in ids:
 		var mid := str(id)
@@ -922,11 +910,11 @@ func _store_clean_chrome() -> void:
 
 func _cover_pose_fighting(monsters: Array = COVER_COOL_MONSTERS, seat_count: int = 6) -> void:
 	## Damsel facing (seat 0) + full cool hotbar. Combat log / Feedback / tip stamp off.
-	## Re-seat after adventure/_refresh — those paths can rebuild the wheel from run state.
+	## Re-seat after setting in_delve / _refresh — those paths can rebuild the wheel from run state.
 	var cast: Array = monsters.duplicate()
 	var seats: int = seat_count if seat_count > 0 else cast.size()
 	await _anim_ready_seat(cast, COVER_COOL_ITEMS, 6, 2, seats)
-	main.adventure = true
+	main.in_delve = true
 	main.facing_index = 0
 	main.phase = "fighting"
 	main.hp = 6
@@ -1223,7 +1211,7 @@ func _rx_02_ambush() -> void:
 
 func _rx_03_tutorial() -> void:
 	_prep_play("fighting")
-	main.adventure = true
+	main.in_delve = true
 	main.in_tutorial = true
 	main.phase = "fighting"
 	_seat_ids(["goblin", "skeleton", "bandit", "hornet_swarm", "wizard", "ogre"], 6)
@@ -1327,7 +1315,7 @@ func _rx_06_splash() -> void:
 		splash.play_out()
 	await _wait(0.15)
 	_prep_play("fighting")
-	main.adventure = true
+	main.in_delve = true
 	_seat_ids(["goblin", "skeleton", "bandit", "hornet_swarm", "wizard", "ogre"], 6)
 	_hand_ids(["throwing_knife", "shield", "net"])
 	main.facing_index = 0
@@ -1349,7 +1337,7 @@ func _rx_06_splash() -> void:
 
 func _rx_07_spin() -> void:
 	_prep_play("ready")
-	main.adventure = true
+	main.in_delve = true
 	_seat_ids(["goblin", "skeleton", "bandit", "hornet_swarm", "wizard", "ogre"], 6)
 	_hand_ids(["throwing_knife", "shield", "net"])
 	main.facing_index = -1
@@ -1376,7 +1364,7 @@ func _rx_07_spin() -> void:
 
 func _rx_08_keep_moves() -> void:
 	_prep_play("fighting")
-	main.adventure = true
+	main.in_delve = true
 	_seat_ids(["goblin", "skeleton", "bandit", "hornet_swarm", "wizard", "ogre"], 6)
 	_hand_ids(["shield", "throwing_knife", "net", "lantern"])
 	main.facing_index = 0
@@ -1404,7 +1392,7 @@ func _rx_08_keep_moves() -> void:
 func _rx_09_rope() -> void:
 	_reset_between()
 	_plant_sack()
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeons_cleared = 1
 	main.in_tutorial = false
@@ -1491,7 +1479,7 @@ func _rx_10_trophy() -> void:
 func _rx_11_push_blocked() -> void:
 	_reset_between()
 	_plant_sack()
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeons_cleared = 1
 	_stow_cabin()
@@ -1534,7 +1522,7 @@ func _rx_11_push_blocked() -> void:
 
 func _rx_12_deeper() -> void:
 	_prep_play("fighting")
-	main.adventure = true
+	main.in_delve = true
 	## Crystal Cavern / Ashen Crypt look if art + ambient exist; fall back to b2 splash then fight.
 	_seat_ids(["vampire", "lich", "wraith", "skeleton", "bandit", "ogre"], 6)
 	_hand_ids(["throwing_knife", "shield", "longbow"])
@@ -1566,7 +1554,7 @@ func _shot_item_hand() -> void:
 		main.tut.visible = false
 	if main.play_field:
 		main.play_field.visible = true
-	main.adventure = false
+	main.in_delve = false
 	main.in_tutorial = false
 	main.phase = "ready"
 	main.facing_index = -1
@@ -1731,7 +1719,7 @@ func _restore_all() -> void:
 		main.sack_peek.close()
 	main.hotbar.clear()
 	main.phase = "title"
-	main.adventure = false
+	main.in_delve = false
 	main.dungeons_cleared = 0
 	main._undo_stack.clear()
 	if main.play_field:
@@ -1921,13 +1909,7 @@ func _shot_text_screens() -> void:
 		if cabin._map and cabin._map.has_method("debug_select"):
 			cabin._map.debug_select("gatehouse")
 			await _wait(0.2)
-			await _capture("text_map_adventure.png", "map Adventure / Gatehouse selected")
-			if DevFlags.show_long_drop():
-				cabin._map.debug_select("long_drop")
-				await _wait(0.2)
-				await _capture("text_map.png", "map Challenge / Long Drop selected")
-			else:
-				await _capture("text_map.png", "map Adventure / Gatehouse selected (Long Drop archived)")
+			await _capture("text_map.png", "route sheet, Gatehouse selected")
 		if cabin._map:
 			cabin._map.close()
 	if cabin.has_method("_open_journal"):
@@ -2055,7 +2037,7 @@ func _ensure_registry() -> void:
 		"43a_cabin_flip_walk_loot", "43b_cabin_flip_dump",
 	], _shot_cabin_hero)
 	_bind_many([
-		"15a_map_classic_selected", "15b_map_challenge_hover", "15c_map_challenge_selected",
+		"15a_map_classic_selected",
 	], _shot_map_routes)
 	_shot_fns["18_rope_exit_belly1"] = _shot_rope_belly1
 	_shot_fns["19_rope_exit_sack_peek"] = _shot_peek
@@ -2092,10 +2074,10 @@ func _ensure_registry() -> void:
 	_shot_fns["24_rope_exit_belly3"] = _shot_rope_belly3
 	_bind_many([
 		"text_cabin_main", "text_cabin_nib", "text_cabin_bubble", "text_pause", "text_map",
-		"text_map_adventure", "text_journal",
+		"text_journal",
 		"text_radio", "text_will", "text_drawer", "text_parchment",
 	], _shot_text_screens)
-	_shot_fns["text_challenge_ready"] = _shot_challenge_ready
+	_shot_fns["text_delve_ready"] = _shot_delve_ready
 	_shot_fns["text_tutorial_nib"] = _shot_tutorial_nib
 	_bind_many([
 		"01_hornet_plate", "02_hit1_lit", "03_hit2", "04_hornet_block_soak",
@@ -2453,7 +2435,7 @@ func _shot_anim_slash_portrait() -> void:
 	await _wait(0.20)
 	await _capture("09_item_banner.png", "item trigger still uses small gutter banner")
 	await _slash_wait_idle()
-	# Six seats seated (Challenge-sized wheel); cut-in must not assume 8.
+	# Six seats seated (campaign wheel); cut-in must not assume 8.
 	await _anim_ready_seat([
 		"ogre", "goblin", "skeleton", "vampire", "bandit", "lich",
 	], ["shield"], 6, 0)
@@ -2927,7 +2909,7 @@ func _shot_anim_cascade_ticker() -> void:
 		main.remove_meta("qa_force_shift")
 	_log_progress("space_untouched: no Spin shortcut added; ui_accept left alone")
 	await _cascade_capture("06_space_untouched.png", "Space/ui_accept unchanged; no new Spin shortcut")
-	# Challenge-sized wheel (6 seats). Strip width follows tokens, not seat count.
+	# Campaign wheel (6 seats). Strip width follows tokens, not seat count.
 	await _anim_ready_seat(
 		["plague_doctor", "spider_queen", "cultist", "harpy", "goblin", "skeleton"],
 		["grief_jar", "marble"],

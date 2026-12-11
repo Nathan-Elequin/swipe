@@ -88,7 +88,7 @@ func _source_contracts() -> bool:
 	var failed := false
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 
-	var push_idx: int = src.find("func _adventure_continue")
+	var push_idx: int = src.find("func _delve_continue")
 	var push_end: int = src.find("\nfunc ", push_idx + 1)
 	var push_body: String = src.substr(push_idx, maxi(0, push_end - push_idx))
 	failed = _check(failed, "source_push_uses_push_deeper", push_body.find("push_deeper") >= 0) or failed
@@ -101,8 +101,8 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "source_push_no_reset_run", push_body.find("_reset_run") < 0) or failed
 	failed = _check(
 		failed,
-		"source_push_arms_challenge_setup",
-		push_body.find("_run_challenge_setup") >= 0
+		"source_push_arms_delve_setup",
+		push_body.find("_run_delve_setup") >= 0
 	) or failed
 
 	var prep_idx: int = src.find("func _prep_next_dungeon")
@@ -111,7 +111,7 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "source_prep_keeps_hotbar", prep_body.find("hotbar.clear") < 0) or failed
 	failed = _check(failed, "source_prep_no_reset_run", prep_body.find("_reset_run") < 0) or failed
 
-	var setup_idx: int = src.find("func _run_challenge_setup")
+	var setup_idx: int = src.find("func _run_delve_setup")
 	var setup_end: int = src.find("\nfunc ", setup_idx + 1)
 	var setup_body: String = src.substr(setup_idx, maxi(0, setup_end - setup_idx))
 	failed = _check(
@@ -365,7 +365,7 @@ func _case_inventory_uids_survive_push(main: Node) -> bool:
 	Shell.begin_run(main._campaign.state, 0, false, false)
 	Shell.grant_delve_reroll(main._campaign.rules, main._campaign.state)
 	main._campaign_on = true
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeon_index = 1
 	main.hotbar.clear()
@@ -386,7 +386,7 @@ func _case_inventory_uids_survive_push(main: Node) -> bool:
 	var rerolls_before: int = int(main._campaign.state["run"]["rerolls"])
 	var index_before: int = int(main._campaign.state["run"]["biome_index"])
 
-	## Same shell ops `_adventure_continue` runs before splash / prep / six-grant.
+	## Same shell ops `_delve_continue` runs before splash / prep / six-grant.
 	failed = _check(
 		failed,
 		"main_push_deeper_ok",
@@ -503,7 +503,7 @@ func _case_death_abort_after_push_no_bank(main: Node) -> bool:
 	Shell.begin_run(main._campaign.state, 0, false, false)
 	Shell.push_deeper(main._campaign.rules, main._campaign.state)
 	main._campaign_on = true
-	main.adventure = true
+	main.in_delve = true
 	main.hotbar.clear()
 	var ids: Array = _pick_item_ids(main, 2)
 	for iid in ids:

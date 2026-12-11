@@ -239,7 +239,7 @@ var fold: float = 0.0:
 		queue_redraw()
 const FOLD_HINGE := PI * 0.5   # bottom (pointer side), screen-down in Godot
 const FOLD_STAGGER := 0.045    # per-wedge delay as a fraction of fold
-const FOLD_GHOST_SEATS := 6    # empty wheel folds challenge-seat ghosts
+const FOLD_GHOST_SEATS := 6    # empty wheel folds delve-seat ghosts
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1

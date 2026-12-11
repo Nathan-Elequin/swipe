@@ -264,7 +264,7 @@ func _run() -> void:
 	var begin_idx: int = main_src.find("func _begin_campaign_delve")
 	var after_begin: int = main_src.find("\nfunc ", begin_idx + 1)
 	var present_idx: int = main_src.find("func _present_campaign_splash")
-	var adventure_idx: int = main_src.find("func _adventure_continue")
+	var continue_idx: int = main_src.find("func _delve_continue")
 	var start_idx: int = main_src.find("func _on_campaign_start")
 	failed = _check(failed, "begin_campaign_delve found", begin_idx >= 0) or failed
 	failed = _check(failed, "present_campaign_splash found", present_idx >= 0) or failed
@@ -281,8 +281,8 @@ func _run() -> void:
 	var start_end: int = main_src.find("\nfunc ", start_idx + 1)
 	var start_body: String = main_src.substr(start_idx, maxi(0, start_end - start_idx))
 	failed = _check(failed, "start uses present splash", start_body.find("_present_campaign_splash") >= 0) or failed
-	var adv_end: int = main_src.find("\nfunc ", adventure_idx + 1)
-	var adv_body: String = main_src.substr(adventure_idx, maxi(0, adv_end - adventure_idx))
+	var adv_end: int = main_src.find("\nfunc ", continue_idx + 1)
+	var adv_body: String = main_src.substr(continue_idx, maxi(0, adv_end - continue_idx))
 	failed = _check(failed, "push deeper uses present splash", adv_body.find("_present_campaign_splash") >= 0) or failed
 	failed = _check(failed, "push deeper skips splash when endless", adv_body.find("endless_run") >= 0) or failed
 

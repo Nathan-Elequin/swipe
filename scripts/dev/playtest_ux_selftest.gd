@@ -6,7 +6,7 @@ const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const WHEEL := preload("res://scripts/boss_wheel.gd")
 const ARROW := preload("res://scripts/ui/move_arrow.gd")
-const DRAFT := preload("res://scripts/challenge_draft.gd")
+const DRAFT := preload("res://scripts/delve_draft.gd")
 
 
 func _init() -> void:

@@ -99,8 +99,8 @@ func _check_play_latest_source() -> int:
 		return 1
 	var nxt: int = src.find("\nfunc ", start + 1)
 	var body: String = src.substr(start, nxt - start)
-	if body.find("_begin_adventure") >= 0:
-		push_error("play_latest_selftest: _play_latest still calls _begin_adventure (map)")
+	if body.find("_open_campaign_map") >= 0:
+		push_error("play_latest_selftest: _play_latest must not open the campaign map")
 		return 1
 	if body.find("_dev_enter") >= 0 or body.find("_dev_fill_latest") >= 0:
 		push_error("play_latest_selftest: _play_latest must not use legacy _dev_enter / 10-slice fill")
@@ -117,11 +117,11 @@ func _check_play_latest_source() -> int:
 	if fight.find("_latest_seat_dungeon") < 0 or fight.find("_latest_grant_hand") < 0:
 		push_error("play_latest_selftest: _begin_latest_fight must seat dungeon + grant hand")
 		return 1
-	if fight.find("_challenge_begin_play") < 0:
-		push_error("play_latest_selftest: _begin_latest_fight must enter Ready via _challenge_begin_play")
+	if fight.find("_delve_begin_play") < 0:
+		push_error("play_latest_selftest: _begin_latest_fight must enter Ready via _delve_begin_play")
 		return 1
-	if fight.find("adventure = true") < 0 or fight.find("challenge_route = false") < 0:
-		push_error("play_latest_selftest: _begin_latest_fight must arm adventure Moves (3 + arrows)")
+	if fight.find("in_delve = true") < 0:
+		push_error("play_latest_selftest: _begin_latest_fight must arm delve Moves (3 + arrows)")
 		return 1
 	print("play_latest_selftest: _play_latest campaign-fight source path ok")
 	return 0
