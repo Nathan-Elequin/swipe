@@ -491,10 +491,54 @@ func lever_control() -> Control:
 
 
 func play_gild(_instant := false) -> void:
-	## Placeholder — Package D/C drive the full gild. Soft gold flash for now.
+	## #64 — real gild: punch + gold shine sweep + arch light cascade + hand_glint.
 	modulate = Color(1.2, 1.1, 0.8, 1.0)
+	var ts := maxf(Engine.time_scale, 0.001)
+	if _instant or reduce_motion:
+		var tw0 := create_tween()
+		tw0.tween_property(self, "modulate", Color.WHITE, 0.4 / ts)
+		return
+	pivot_offset = size * 0.5
+	## (1) face punch 1.0→1.03→1.0, 0.16 BACK + modulate settle
 	var tw := create_tween()
-	tw.tween_property(self, "modulate", Color.WHITE, 0.4 / maxf(Engine.time_scale, 0.001))
+	tw.set_parallel(true)
+	tw.tween_property(self, "scale", Vector2.ONE * 1.03, 0.08 / ts).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate", Color.WHITE, 0.4 / ts)
+	tw.chain().tween_property(self, "scale", Vector2.ONE, 0.08 / ts).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## (2) gold shine ColorRect sweep left→right
+	var shine := ColorRect.new()
+	shine.name = "GildShine"
+	shine.color = Color(1.0, 0.92, 0.55, 0.5)
+	shine.size = Vector2(40, maxf(8.0, size.y))
+	shine.position = Vector2(-40, 0)
+	shine.rotation = 0.3
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.z_index = 20
+	add_child(shine)
+	var tw_s := create_tween()
+	tw_s.tween_property(shine, "position:x", size.x + 20.0, 0.45 / ts).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw_s.tween_callback(func() -> void:
+		if is_instance_valid(shine):
+			shine.queue_free()
+	)
+	## (3) arch lights cascade every 0.06
+	for i in mini(4, _lights.size()):
+		var li := i
+		get_tree().create_timer((0.06 * float(i)) / ts).timeout.connect(func() -> void:
+			flash_light(li)
+		, CONNECT_ONE_SHOT)
+	## (4) unused hand_glint_f0..f4 at plaque centre
+	var frames: Array = []
+	for fi in range(5):
+		var path := "res://assets/dungeon/home/fx/hand_glint_f%d.png" % fi
+		if ResourceLoader.exists(path):
+			frames.append(load(path))
+	if not frames.is_empty():
+		var FX := preload("res://scripts/fx_oneshot.gd")
+		var spot: Vector2 = size * 0.5
+		if _plaque != null and is_instance_valid(_plaque):
+			spot = _plaque.position + _plaque.size * 0.5
+		FX.play(self, frames, to_global(spot), 4.0, 14.0, false, 22)
 
 
 func _set_light(i: int, on: bool) -> void:
@@ -512,6 +556,7 @@ func _set_light(i: int, on: bool) -> void:
 
 func play_pull_anim() -> void:
 	## lever_pull_f0..f4 @ 12 fps, then hold pulled. Reduce-motion skips to pulled.
+	## #74 — on f3: face thunk + lever_glow flash; hold last pull frame one extra tick.
 	if _lever == null:
 		return
 	_kill_lever_glow_tw()
@@ -521,11 +566,31 @@ func play_pull_anim() -> void:
 		_apply_lever_tex("trophy_board/lever_pulled")
 		_lever.set_meta("lever_state", &"spent")
 		return
+	var ts := maxf(Engine.time_scale, 0.001)
+	var face_base_y: float = position.y
 	for fi in 5:
 		_apply_lever_tex("trophy_board/lever_pull_f%d" % fi)
-		await get_tree().create_timer((1.0 / LEVER_PULL_FPS) / maxf(Engine.time_scale, 0.001)).timeout
+		if fi == 3:
+			var tw := create_tween()
+			tw.tween_property(self, "position:y", face_base_y + 3.0, 0.05 / ts) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(self, "position:y", face_base_y, 0.1 / ts) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if _lever_glow != null:
+				_lever_glow.visible = true
+				_lever_glow.modulate.a = 1.0
+				var twg := create_tween()
+				twg.tween_property(_lever_glow, "modulate:a", 0.0, 0.2 / ts)
+				twg.tween_callback(func() -> void:
+					if is_instance_valid(_lever_glow):
+						_lever_glow.visible = false
+				)
+		await get_tree().create_timer((1.0 / LEVER_PULL_FPS) / ts).timeout
+	## Hold last pull frame one extra tick (anticipation → release).
+	await get_tree().create_timer((1.0 / LEVER_PULL_FPS) / ts).timeout
 	_apply_lever_tex("trophy_board/lever_pulled")
 	_lever.set_meta("lever_state", &"spent")
+	position.y = face_base_y
 
 
 func _apply_lever_tex(stem: String) -> void:

@@ -4,6 +4,7 @@ extends Control
 signal closed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const PX := 4.0
 
 var cabin
@@ -11,6 +12,8 @@ var extra: Dictionary = {}
 var _scroll: TextureRect
 var _seal: TextureRect
 var _body: RichTextLabel
+var _veil: CanvasItem
+var _closing: bool = false
 
 
 func setup(p_cabin, p_extra: Dictionary) -> void:
@@ -20,6 +23,7 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var v := KIT.veil()
+	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			_on_click()
@@ -64,6 +68,8 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 
 
 func open_will() -> void:
+	if _closing:
+		return
 	visible = true
 	_body.text = "\n\n".join([
 		KIT.copy_text("will.p1"),
@@ -80,6 +86,7 @@ func open_will() -> void:
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(_scroll, "scale", Vector2.ONE, 0.35)
+	JuiceHome.overlay_open(self, _scroll, _veil)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.scroll")
 
 
@@ -94,7 +101,13 @@ func _on_click() -> void:
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
+	_closing = true
+	await JuiceHome.await_overlay_close(self, _scroll, _veil)
 	visible = false
+	_closing = false
+	if _scroll:
+		_scroll.scale = Vector2.ONE
+		_scroll.modulate.a = 1.0
 	closed.emit()

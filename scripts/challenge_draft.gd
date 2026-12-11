@@ -8,6 +8,7 @@ signal reroll_wanted
 
 const UX := preload("res://scripts/ux_style.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 var _title
 var _sub
@@ -25,6 +26,7 @@ var left_it: Dictionary = {}
 var right_it: Dictionary = {}
 var _busy: bool = false
 var _reroll: Button
+var _base_x: float = NAN
 
 
 func setup() -> void:
@@ -133,6 +135,57 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	visible = true
 	_aura_t = 0.0
 	set_process(true)
+	_play_present_juice()
+
+
+func _play_present_juice() -> void:
+	## #73 — panel x +24→0; cards flip scale.x 0→1 + overshoot; metal glint.
+	## Animate only this panel's children/modulate — never move the wheel.
+	if JuiceUi.reduce_motion_enabled(self):
+		modulate.a = 0.0
+		var tw_rm := JuiceUi.process_tween(self)
+		if tw_rm != null:
+			tw_rm.tween_property(self, "modulate:a", 1.0, 0.12)
+		return
+	if is_nan(_base_x):
+		_base_x = position.x
+	position.x = _base_x + 24.0
+	var tw := JuiceUi.process_tween(self)
+	if tw != null:
+		tw.tween_property(self, "position:x", _base_x, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	## Flip in row card children (uid); skip PickRule divider.
+	var delay := 0.0
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		var ctl := c as Control
+		ctl.pivot_offset = ctl.size * 0.5
+		ctl.scale = Vector2(0.0, 1.0)
+		var twc := JuiceUi.process_tween(self)
+		if twc != null:
+			twc.tween_interval(delay)
+			twc.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			twc.tween_property(ctl, "scale", Vector2.ONE, 0.06)
+		delay += 0.08
+	## Metal glint sweep across panel (child only — no layout size change).
+	var glint := ColorRect.new()
+	glint.name = "DraftGlint"
+	glint.color = _metal(_tier)
+	glint.color.a = 0.45
+	glint.size = Vector2(36, maxf(8.0, size.y))
+	glint.position = Vector2(-40, 0)
+	glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glint.z_index = 30
+	add_child(glint)
+	var twg := JuiceUi.process_tween(self)
+	if twg != null:
+		twg.tween_property(glint, "position:x", size.x + 20.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		twg.tween_callback(func() -> void:
+			if is_instance_valid(glint):
+				glint.queue_free()
+		)
 
 
 func set_loot_pips(remaining: int, total: int) -> void:

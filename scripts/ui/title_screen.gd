@@ -32,13 +32,19 @@ var _caps: Array = []
 var _icons: Array = []
 var _pcts: Array = []
 var _names: Array = []
-var _twinkles: Array = []
+var _twinkles: Array = [] ## per-window Array of Sprite2D
+var _emblems: Array = [] ## per-window AnimatedSprite2D (or null)
 var _title_word: Label
 var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
 var _start_over: Button
 var _start_underline: ColorRect
 var _nib: TextureRect
+var _nib_halo: CanvasItem
+var _nib_base_y: float = 624.0
+var _title_breath: Tween
+var _nib_bob: Tween
+var _nib_halo_tw: Tween
 var _settings_host: Control
 var _settings_panel
 var _confirm_layer: Control
@@ -46,6 +52,7 @@ var _focus_id: StringName = &""
 var _option_ids: Array[StringName] = []
 var _built: bool = false
 var _press: Label ## teaser compat (hidden by default)
+var _title_entrance_done: bool = false
 
 
 func _ready() -> void:
@@ -325,6 +332,7 @@ func _add_board() -> void:
 		_board.add_child(icon)
 		_icons.append(icon)
 		_twinkles.append([])
+		_emblems.append(null)
 
 
 func _add_board_labels() -> void:
@@ -380,7 +388,9 @@ func _add_title_word() -> void:
 	_title_word.add_theme_constant_override("shadow_outline_size", 0)
 	_title_word.text = COPY.text("title.overlay", "")
 	_title_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_word.pivot_offset = _title_word.size * 0.5
 	add_child(_title_word)
+	call_deferred("_play_title_word_life")
 
 
 func _add_menu() -> void:
@@ -524,16 +534,30 @@ func _add_start_over() -> void:
 
 
 func _add_nib() -> void:
+	_nib_base_y = 624.0
+	## Warm halo behind the lantern. Full-screen vignette_lamp does not line up with
+	## the MJ title plate lamp crop, so use a local additive-tint ColorRect.
+	var halo := ColorRect.new()
+	halo.name = "NibHalo"
+	halo.color = Color(0.91, 0.76, 0.42, 0.22) ## e8c36a @ 0.22
+	halo.position = Vector2(620, 690)
+	halo.size = Vector2(160, 160)
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halo.z_index = 0
+	add_child(halo)
+	_nib_halo = halo
 	_nib = TextureRect.new()
 	_nib.name = "Nib"
 	_nib.texture = _tex("res://assets/ui/title/title_nib_lantern.png")
 	_nib.texture_filter = TEXTURE_FILTER_NEAREST
 	_nib.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_nib.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_nib.position = Vector2(560, 624)
+	_nib.position = Vector2(560, _nib_base_y)
 	_nib.size = Vector2(274, 274)
 	_nib.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nib.z_index = 1
 	add_child(_nib)
+	call_deferred("_play_nib_lantern_life")
 
 
 func _add_settings_screen() -> void:
@@ -731,6 +755,7 @@ func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_cleared.png" % full)
 			pct_l.visible = false
 			name_l.add_theme_color_override("font_color", CREAM)
+			_apply_cleared_emblem(i, slug, true)
 			_set_twinkles(i, true)
 		&"entered":
 			face.modulate = Color(1, 1, 1)
@@ -740,6 +765,7 @@ func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
 			pct_l.text = "%d%%" % pct
 			pct_l.add_theme_font_size_override("font_size", 11 if pct >= 100 else 13)
 			name_l.add_theme_color_override("font_color", CREAM)
+			_apply_cleared_emblem(i, slug, false)
 			_set_twinkles(i, false)
 		_:
 			face.modulate = Color(0.36, 0.36, 0.40)
@@ -747,16 +773,207 @@ func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_gray.png" % full)
 			pct_l.visible = false
 			name_l.add_theme_color_override("font_color", MUTED)
+			_apply_cleared_emblem(i, slug, false)
 			_set_twinkles(i, false)
 
 
-func _set_twinkles(i: int, on: bool) -> void:
-	## Twinkles live in screen space above icons; skip when reduced motion / preview.
-	if preview_mode or reduce_motion:
-		on = false
-	## Lightweight: modulate icon only if no twinkle sprites attached yet.
-	if not on:
+func _ensure_window_fx_slots() -> void:
+	while _twinkles.size() < SLUGS.size():
+		_twinkles.append([])
+	while _emblems.size() < SLUGS.size():
+		_emblems.append(null)
+
+
+func _apply_cleared_emblem(i: int, slug: String, on: bool) -> void:
+	_ensure_window_fx_slots()
+	if i < 0 or i >= _icons.size():
 		return
+	var icon: TextureRect = _icons[i]
+	var emb: AnimatedSprite2D = _emblems[i] as AnimatedSprite2D
+	if not on:
+		if emb != null and is_instance_valid(emb):
+			emb.visible = false
+			emb.pause()
+		if icon:
+			icon.visible = true
+		return
+	## Prefer unused emblem idle frames; fall back to static cleared icon.
+	if emb == null or not is_instance_valid(emb):
+		emb = _build_emblem_sprite(slug)
+		_emblems[i] = emb
+		if emb != null and icon != null and icon.get_parent() != null:
+			icon.get_parent().add_child(emb)
+			emb.position = icon.position + icon.size * 0.5
+	if emb == null or emb.sprite_frames == null or emb.sprite_frames.get_frame_count(&"idle") < 1:
+		if icon:
+			icon.visible = true
+		return
+	icon.visible = false
+	emb.visible = true
+	emb.position = icon.position + icon.size * 0.5
+	if preview_mode or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		emb.animation = &"idle"
+		emb.frame = 0
+		emb.pause()
+	else:
+		emb.play(&"idle")
+
+
+func _build_emblem_sprite(slug: String) -> AnimatedSprite2D:
+	var sf := SpriteFrames.new()
+	sf.add_animation(&"idle")
+	sf.set_animation_speed(&"idle", 6.0)
+	sf.set_animation_loop(&"idle", true)
+	var have := 0
+	for f in range(5):
+		var path := "res://assets/ui/title/emblem/emblem_%s_idle_f%d.png" % [slug, f]
+		var tex := _tex(path)
+		if tex == null:
+			continue
+		sf.add_frame(&"idle", tex)
+		have += 1
+	if have < 1:
+		return null
+	var spr := AnimatedSprite2D.new()
+	spr.name = "Emblem_%s" % slug
+	spr.centered = true
+	spr.texture_filter = TEXTURE_FILTER_NEAREST
+	spr.sprite_frames = sf
+	spr.animation = &"idle"
+	spr.frame = 0
+	spr.scale = Vector2(1, 1)
+	spr.z_index = 2
+	return spr
+
+
+func _set_twinkles(i: int, on: bool) -> void:
+	_ensure_window_fx_slots()
+	## Twinkles live in screen space above icons; skip when reduced motion / preview.
+	if preview_mode or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		on = false
+	var sparks: Array = _twinkles[i] if i < _twinkles.size() else []
+	if not on:
+		for s in sparks:
+			if s is CanvasItem and is_instance_valid(s):
+				(s as CanvasItem).visible = false
+				var old: Variant = (s as Node).get_meta("twinkle_tw", null)
+				if old is Tween and is_instance_valid(old):
+					(old as Tween).kill()
+		return
+	if i < 0 or i >= _icons.size():
+		return
+	var icon: TextureRect = _icons[i]
+	if icon == null or icon.get_parent() == null:
+		return
+	if sparks.is_empty():
+		var star := _tex("res://assets/dungeon/vfx/star_04.png")
+		if star == null:
+			return
+		sparks = []
+		for n in range(3):
+			var spr := Sprite2D.new()
+			spr.name = "Twinkle_%d_%d" % [i, n]
+			spr.texture = star
+			spr.texture_filter = TEXTURE_FILTER_NEAREST
+			spr.centered = true
+			spr.scale = Vector2(2, 2)
+			spr.modulate.a = 0.0
+			spr.z_index = 3
+			var ox := float((n - 1) * 10)
+			var oy := float(-8 - n * 4)
+			spr.position = icon.position + icon.size * 0.5 + Vector2(ox, oy)
+			icon.get_parent().add_child(spr)
+			sparks.append(spr)
+		_twinkles[i] = sparks
+	for n2 in sparks.size():
+		var spr2: Sprite2D = sparks[n2] as Sprite2D
+		if spr2 == null or not is_instance_valid(spr2):
+			continue
+		spr2.visible = true
+		var prev: Variant = spr2.get_meta("twinkle_tw", null)
+		if prev is Tween and is_instance_valid(prev):
+			(prev as Tween).kill()
+		var tw := JuiceUi.process_tween(self)
+		if tw == null:
+			continue
+		spr2.set_meta("twinkle_tw", tw)
+		var delay := randf() * 1.2
+		tw.tween_interval(delay)
+		tw.set_loops()
+		tw.tween_property(spr2, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(spr2, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _play_title_word_life() -> void:
+	if _title_word == null or not is_instance_valid(_title_word):
+		return
+	if preview_mode:
+		_title_word.modulate.a = 1.0
+		_title_word.position.y = 150.0
+		_title_word.scale = Vector2.ONE
+		return
+	_title_word.pivot_offset = _title_word.size * 0.5
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		_title_word.modulate.a = 1.0
+		_title_word.position.y = 150.0
+		_title_word.scale = Vector2.ONE
+		_title_entrance_done = true
+		return
+	if not _title_entrance_done:
+		_title_word.modulate.a = 0.0
+		_title_word.position.y = 150.0 - 24.0
+		var tw := JuiceUi.process_tween(self)
+		if tw != null:
+			tw.set_parallel(true)
+			tw.tween_property(_title_word, "position:y", 150.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_title_word, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.finished.connect(func() -> void:
+				_title_entrance_done = true
+				_start_title_breath()
+			, CONNECT_ONE_SHOT)
+			return
+	_start_title_breath()
+
+
+func _start_title_breath() -> void:
+	if _title_breath != null and is_instance_valid(_title_breath):
+		_title_breath.kill()
+	_title_breath = null
+	if preview_mode or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		if _title_word:
+			_title_word.scale = Vector2.ONE
+		return
+	_title_breath = JuiceUi.breath_scale_loop(self, _title_word, 1.0, 1.015, 4.0)
+
+
+func _play_nib_lantern_life() -> void:
+	if _nib == null or not is_instance_valid(_nib):
+		return
+	if _nib_bob != null and is_instance_valid(_nib_bob):
+		_nib_bob.kill()
+	_nib_bob = null
+	if _nib_halo_tw != null and is_instance_valid(_nib_halo_tw):
+		_nib_halo_tw.kill()
+	_nib_halo_tw = null
+	_nib.position.y = _nib_base_y
+	if _nib_halo != null and is_instance_valid(_nib_halo):
+		_nib_halo.modulate.a = 0.22
+	if preview_mode or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		return
+	## Desynced from title breath (2.6s vs 4.0s).
+	_nib_bob = JuiceUi.process_tween(self)
+	if _nib_bob != null:
+		_nib_bob.set_loops()
+		_nib_bob.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_nib_bob.tween_property(_nib, "position:y", _nib_base_y - 3.0, 1.3)
+		_nib_bob.tween_property(_nib, "position:y", _nib_base_y + 3.0, 1.3)
+	if _nib_halo != null and is_instance_valid(_nib_halo):
+		_nib_halo_tw = JuiceUi.process_tween(self)
+		if _nib_halo_tw != null:
+			_nib_halo_tw.set_loops()
+			_nib_halo_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_nib_halo_tw.tween_property(_nib_halo, "modulate:a", 0.32, 1.3)
+			_nib_halo_tw.tween_property(_nib_halo, "modulate:a", 0.18, 1.3)
 
 
 func _apply_preview_mode() -> void:
@@ -768,6 +985,21 @@ func _apply_preview_mode() -> void:
 		_settings_host.visible = false
 	if _confirm_layer:
 		_confirm_layer.visible = false
+	if _title_breath != null and is_instance_valid(_title_breath):
+		_title_breath.kill()
+	_title_breath = null
+	if _nib_bob != null and is_instance_valid(_nib_bob):
+		_nib_bob.kill()
+	_nib_bob = null
+	if _nib_halo_tw != null and is_instance_valid(_nib_halo_tw):
+		_nib_halo_tw.kill()
+	_nib_halo_tw = null
+	if _title_word:
+		_title_word.modulate.a = 1.0
+		_title_word.position.y = 150.0
+		_title_word.scale = Vector2.ONE
+	if _nib:
+		_nib.position.y = _nib_base_y
 	set_options([&"new_game", &"settings", &"feedback"])
 	set_progress(BIOME.snapshot())
 	for info in _rows:
@@ -801,6 +1033,9 @@ func _on_row_focus(i: int, on: bool) -> void:
 
 
 func hub_prepare_open() -> void:
+	_title_entrance_done = false
+	_play_title_word_life()
+	_play_nib_lantern_life()
 	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		return
 	for info in _rows:
