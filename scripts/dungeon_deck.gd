@@ -71,6 +71,9 @@ var _motion: Tween
 var _shimmer_mat: ShaderMaterial
 var _shimmer_clock: float = 0.0
 var _shroud_tex: Texture2D
+## Padlock hover telegraph — pulse the top-deck card so the defeat target reads.
+var _padlock_telegraph: bool = false
+var _padlock_t: float = 0.0
 
 
 func setup() -> void:
@@ -164,6 +167,13 @@ func set_peek(tex: Texture2D, who: String, tier: int = -1) -> void:
 func set_peek_tier(tier: int) -> void:
 	peek_tier = tier
 	_tick_shimmer()
+	queue_redraw()
+
+
+func set_padlock_telegraph(on: bool) -> void:
+	_padlock_telegraph = on
+	if on:
+		set_process(true)
 	queue_redraw()
 
 
@@ -339,13 +349,17 @@ func _process(delta: float) -> void:
 	_shimmer_clock += delta
 	_tick_shimmer()
 	var warn: bool = count <= 2
-	if _animating() or warn:
+	if _animating() or warn or _padlock_telegraph:
 		queue_redraw()
 	if warn:
 		_warn_t += delta * 5.0
 	else:
 		_warn_t = 0.0
-		if not _animating() and peek_name == "":
+	if _padlock_telegraph:
+		_padlock_t += delta * 7.0
+	else:
+		_padlock_t = 0.0
+		if not _animating() and peek_name == "" and not warn:
 			set_process(false)
 
 
@@ -369,6 +383,10 @@ func _draw() -> void:
 				draw_texture_rect(_shroud_tex, Rect2(CARD_POS, CARD), false)
 			else:
 				draw_rect(Rect2(CARD_POS, CARD), Color(0.03, 0.02, 0.05, 0.96))
+		if _padlock_telegraph and count > 0:
+			var pulse: float = 0.55 + 0.45 * (0.5 + 0.5 * sin(_padlock_t))
+			var rim := Color(GOLD.r, GOLD.g, GOLD.b, pulse)
+			draw_rect(Rect2(CARD_POS, CARD).grow(3.0), rim, false, 3.0)
 	if not _out.is_empty():
 		var a: float = 1.0 if _deal_full else (1.0 - _slide_t)
 		var off: Vector2 = _slide_offset().round()
