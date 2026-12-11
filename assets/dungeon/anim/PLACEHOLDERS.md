@@ -25,3 +25,15 @@ Overwrite landed at the same paths as the old placeholders.
 | `hook_throw_f0.png` … `f5.png` | 24×24 | 6 | Hook head throw |
 | `hook_taut.png` | 24×24 | 1 | Caught / taut |
 | `rope_tile.png` | 4×8 | 1 | Line2D tile |
+
+## Anim overhaul VFX strips (PR-S) — `assets/dungeon/vfx/`
+
+Hand-pixeled (Python PIL) at 32×32 native, alpha 0/255, Nearest, Lossless. Auto-discovered by `DungeonArt.fx_frames(stem)` through `FX_FRAME_DIRS` (hit / block / take); no registry edit needed. **Not wired to any call site yet** — a later PR must reference the stems.
+
+| Stem | Dir | Frames | Notes |
+|---|---|---|---|
+| `hit_flash` | `vfx/hit/` | 4 | White/gold starburst → ring → sparks; plays on 2-frame hit-stop |
+| `card_land` | `vfx/hit/` | 4 | Sandstone dust puffs from bottom-center |
+| `block_forge` | `vfx/block/` | 5 | Ice-blue steel rivet sparks, white-cyan core (Block motif) |
+| `shield_shatter` | `vfx/block/` | 6 | Ice-blue steel shield cracks, shards tumble + dither out |
+| `hp_shatter` | `vfx/take/` | 6 | Crimson heart cracks, shards burst + dither out |
