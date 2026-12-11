@@ -12,6 +12,7 @@ signal page_changed(page: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PX := 4.0
 
 const ROW_W := 512.0
@@ -258,6 +259,8 @@ func apply_toggle_labels() -> void:
 func _hook_hover(ctrl: Control) -> void:
 	if ctrl == null:
 		return
+	if ctrl is BaseButton:
+		JuiceUi.hook_button(ctrl as BaseButton)
 	ctrl.mouse_entered.connect(func() -> void:
 		if _audio and _sfx_ready and _audio.has_method("play_event"):
 			_audio.play_event(&"ui.hover_menu")

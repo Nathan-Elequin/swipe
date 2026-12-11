@@ -136,7 +136,33 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 	var line: String = ("%s %s" % [tag, _strip_bb(msg)]).strip_edges()
 	if line != "":
 		_plain.append(line)
+	# PR-A #38: new row slides 12px from left + 0.12 fade + 0.2s gold flash on key words.
+	_animate_new_row(row, msg)
 	_scroll_end()
+
+
+func _animate_new_row(row: Control, msg: String) -> void:
+	if row == null or not is_instance_valid(row):
+		return
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self):
+		return
+	row.modulate.a = 0.0
+	row.position.x = -12.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(row, "modulate:a", 1.0, 0.12)
+	tw.tween_property(row, "position:x", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Gold flash on key combat words.
+	var key := false
+	var low := msg.to_lower()
+	for w in ["defeat", "block", "heal", "poison", "spin", "flee", "slay"]:
+		if low.find(w) >= 0:
+			key = true
+			break
+	if key:
+		tw.chain().tween_property(row, "modulate", Color(1.15, 1.05, 0.75, 1.0), 0.08)
+		tw.tween_property(row, "modulate", Color.WHITE, 0.12)
 
 
 func dump_plain() -> String:
@@ -601,4 +627,13 @@ func _scroll_end() -> void:
 	var bar := get_v_scroll_bar()
 	if bar == null:
 		return
-	_set_scroll(int(ceili(maxf(0.0, bar.max_value - bar.page))))
+	var target: int = int(ceili(maxf(0.0, bar.max_value - bar.page)))
+	# PR-A #38: scroll uses EASE_OUT tween.
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self) or abs(scroll_vertical - target) < 2:
+		_set_scroll(target)
+		return
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		_set_scroll(int(round(v)))
+	, float(scroll_vertical), float(target), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

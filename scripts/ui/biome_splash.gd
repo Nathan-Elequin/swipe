@@ -7,6 +7,7 @@ signal play_in_done
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
@@ -28,8 +29,12 @@ const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 const CAMPAIGN_BIOME_IDS := ["b1", "b2", "b3", "b4", "b5"]
 ## Chrome / narration / cue sit above BiomeAmbient near bands (absolute z 9).
 const CHROME_Z := 50
+const LETTER_H := 72.0
+const LETTER_SLIDE_S := 0.20
 
 var _root: Control
+var _letter_top: ColorRect
+var _letter_bottom: ColorRect
 var _art: TextureRect
 var _sprout: TextureRect
 var _ambient_host: Node2D
@@ -93,14 +98,24 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_build()
 	_root.modulate.a = 0.0
 	visible = true
+	_prepare_letterbox_in()
+	var reduce := JuiceUi.reduce_motion_enabled(self)
 	## Soft push-in on art for portal/shortcut overrides (SCREEN §7.1).
 	if _art != null and _art_override != "":
 		_art.pivot_offset = _art.size * 0.5
 		_art.scale = Vector2(1.03, 1.03)
-		var push := create_tween()
-		push.set_trans(Tween.TRANS_SINE)
-		push.tween_property(_art, "scale", Vector2.ONE, 4.0)
-	_in_tween = create_tween()
+		if not reduce:
+			var push := JuiceUi.process_tween(self)
+			push.set_trans(Tween.TRANS_SINE)
+			push.tween_property(_art, "scale", Vector2.ONE, 4.0)
+	if reduce:
+		_snap_letterbox_in()
+		_snap_chrome_title_in()
+		_root.modulate.a = 1.0
+		_finish_play_in()
+	else:
+		_play_letterbox_and_title_in()
+	_in_tween = JuiceUi.process_tween(self)
 	_in_tween.set_trans(Tween.TRANS_SINE)
 	_in_tween.set_ease(Tween.EASE_IN_OUT)
 	_in_tween.tween_property(_root, "modulate:a", 1.0, 0.4 if _art_override != "" else 0.35)
@@ -131,10 +146,18 @@ func play_out() -> void:
 		queue_free()
 		return
 	var start_a: float = _root.modulate.a
+	var reduce := JuiceUi.reduce_motion_enabled(self)
+	if not reduce:
+		await _play_letterbox_and_title_out()
+	else:
+		_snap_letterbox_out()
 	# Never jump alpha up — fade from whatever the skip left.
-	var tw := create_tween()
-	tw.tween_property(_root, "modulate:a", 0.0, 0.20)
-	await tw.finished
+	var tw := JuiceUi.process_tween(self)
+	if reduce:
+		_root.modulate.a = 0.0
+	else:
+		tw.tween_property(_root, "modulate:a", 0.0, 0.20)
+		await JuiceUi.await_tween(self, tw)
 	# Guard: play_out must not raise alpha above start_a at any point.
 	if is_instance_valid(_root) and _root.modulate.a > start_a + 0.001:
 		_root.modulate.a = start_a
@@ -291,6 +314,79 @@ func _on_play_in_tween_finished() -> void:
 	_finish_play_in()
 
 
+func _layout_letterbox_bars() -> void:
+	if _letter_top == null or _letter_bottom == null:
+		return
+	_letter_top.size = Vector2(DESIGN.x, LETTER_H)
+	_letter_bottom.size = Vector2(DESIGN.x, LETTER_H)
+	_letter_bottom.position = Vector2(0, DESIGN.y - LETTER_H)
+
+
+func _prepare_letterbox_in() -> void:
+	_layout_letterbox_bars()
+	if _letter_top:
+		_letter_top.position = Vector2(0, -LETTER_H)
+	if _letter_bottom:
+		_letter_bottom.position = Vector2(0, DESIGN.y)
+	if _chrome_box:
+		_chrome_box.pivot_offset = Vector2(120, 40)
+		_chrome_box.scale = Vector2(1.08, 1.08)
+		_chrome_box.modulate.a = 0.0
+
+
+func _snap_letterbox_in() -> void:
+	_layout_letterbox_bars()
+	if _letter_top:
+		_letter_top.position = Vector2.ZERO
+	if _letter_bottom:
+		_letter_bottom.position = Vector2(0, DESIGN.y - LETTER_H)
+
+
+func _snap_chrome_title_in() -> void:
+	if _chrome_box == null:
+		return
+	_chrome_box.scale = Vector2.ONE
+	_chrome_box.modulate.a = 1.0
+
+
+func _play_letterbox_and_title_in() -> void:
+	_layout_letterbox_bars()
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _letter_top:
+		tw.tween_property(_letter_top, "position:y", 0.0, LETTER_SLIDE_S)
+	if _letter_bottom:
+		tw.tween_property(_letter_bottom, "position:y", DESIGN.y - LETTER_H, LETTER_SLIDE_S)
+	if _chrome_box:
+		tw.tween_property(_chrome_box, "modulate:a", 1.0, LETTER_SLIDE_S * 1.2)
+		tw.tween_property(_chrome_box, "scale", Vector2.ONE, LETTER_SLIDE_S * 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _play_letterbox_and_title_out() -> void:
+	var chrome_y0 := _chrome_box.position.y if _chrome_box else 0.0
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if _letter_top:
+		tw.tween_property(_letter_top, "position:y", -LETTER_H, LETTER_SLIDE_S)
+	if _letter_bottom:
+		tw.tween_property(_letter_bottom, "position:y", DESIGN.y, LETTER_SLIDE_S)
+	if _chrome_box:
+		tw.tween_property(_chrome_box, "position:y", chrome_y0 - 12.0, LETTER_SLIDE_S)
+		tw.tween_property(_chrome_box, "modulate:a", 0.0, LETTER_SLIDE_S)
+	await JuiceUi.await_tween(self, tw)
+
+
+func _snap_letterbox_out() -> void:
+	if _letter_top:
+		_letter_top.position.y = -LETTER_H
+	if _letter_bottom:
+		_letter_bottom.position.y = DESIGN.y
+	if _chrome_box:
+		_chrome_box.modulate.a = 0.0
+
+
 func _finish_play_in() -> void:
 	if _play_in_finished:
 		return
@@ -440,6 +536,23 @@ func _build() -> void:
 	backing.z_as_relative = false
 	backing.z_index = -30
 	_root.add_child(backing)
+
+	var bar_col := Color(0.102, 0.09, 0.078, 1.0)
+	_letter_top = ColorRect.new()
+	_letter_top.name = "LetterboxTop"
+	_letter_top.color = bar_col
+	_letter_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_top.z_as_relative = false
+	_letter_top.z_index = 60
+	_root.add_child(_letter_top)
+	_letter_bottom = ColorRect.new()
+	_letter_bottom.name = "LetterboxBottom"
+	_letter_bottom.color = bar_col
+	_letter_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_bottom.z_as_relative = false
+	_letter_bottom.z_index = 60
+	_root.add_child(_letter_bottom)
+	_layout_letterbox_bars()
 
 	## Art stack sits below BiomeAmbient absolute z (−7…9). Chrome sits above (CHROME_Z).
 	_art = TextureRect.new()

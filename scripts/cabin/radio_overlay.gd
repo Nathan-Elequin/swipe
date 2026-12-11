@@ -4,6 +4,9 @@ extends Control
 signal closed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const JuiceHome := preload("res://scripts/fx/juice_home.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const PX := 4.0
 const KNOB_KEYS := ["pause.master", "pause.music", "pause.ambience", "pause.sound", "pause.ui"]
 const BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
@@ -20,6 +23,8 @@ var _station_lab
 var _static_gen: int = 0
 var _knob_hover: Dictionary = {}
 var _knob_vals: Array = []
+var _veil: CanvasItem
+var _closing: bool = false
 
 
 func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
@@ -31,6 +36,7 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	z_index = 20
 	visible = false
 	var v := KIT.veil()
+	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			close()
@@ -167,18 +173,32 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 
 
 func open_radio() -> void:
+	if _closing:
+		return
 	visible = true
 	_refresh()
 	_hum_static(-34.0, 0.25)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.radio_on")
+	JuiceUi.scale_open_back(self, _body, 0.95, 6.0, 0.18)
+	if _veil != null:
+		_veil.modulate.a = 0.0
+		var tw := JuiceUi.process_tween(self)
+		if tw != null:
+			tw.tween_property(_veil, "modulate:a", 1.0, 0.12)
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
+	_closing = true
 	stop_static()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
+	await JuiceHome.await_overlay_close(self, _body, _veil)
 	visible = false
+	_closing = false
+	if _body:
+		_body.scale = Vector2.ONE
+		_body.modulate.a = 1.0
 	closed.emit()
 
 
@@ -257,11 +277,27 @@ func _nudge(i: int, dir: float) -> void:
 	_set_vol(i, _vol(i) + dir * step)
 
 
-func _place_needle() -> void:
+func _place_needle(animate: bool = false) -> void:
 	var dr: Array = extra.get("station_dial", [66, 70, 168, 26])
 	var st: int = int(cabin.radio_station) if cabin else 0
 	var x: float = float(dr[0]) + 6.0 + float(st) * (float(dr[2]) - 12.0) / 3.0
-	_needle.position = _body.position + Vector2(x, float(dr[1])) * PX
+	var dest: Vector2 = _body.position + Vector2(x, float(dr[1])) * PX
+	if not animate or _needle == null:
+		_needle.position = dest
+		return
+	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		_needle.position = dest
+		return
+	if rm:
+		tw.tween_property(_needle, "position:x", dest.x, 0.1).set_trans(Tween.TRANS_LINEAR)
+	else:
+		## 0.28 BACK with 2px overshoot.
+		var over: float = dest.x + (2.0 if dest.x >= _needle.position.x else -2.0)
+		tw.tween_property(_needle, "position:x", over, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_needle, "position:x", dest.x, 0.06)
+	_needle.position.y = dest.y
 
 
 func _knob_input(i: int, ev: InputEvent) -> void:
@@ -296,7 +332,15 @@ func _next_station() -> void:
 	cabin._save()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.radio_tune")
 	_burst_static()
-	_place_needle()
+	_place_needle(true)
 	_station_lab.text = KIT.copy_text("radio.station.%d" % cabin.radio_station)
+	## Station label static flicker synced to burst (skip on RM).
+	if not (JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))):
+		var tw := JuiceUi.process_tween(self)
+		if tw != null and _station_lab != null:
+			tw.tween_property(_station_lab, "modulate:a", 0.3, 0.05)
+			tw.tween_property(_station_lab, "modulate:a", 1.0, 0.05)
+			tw.tween_property(_station_lab, "modulate:a", 0.5, 0.07)
+			tw.tween_property(_station_lab, "modulate:a", 1.0, 0.07)
 	if cabin.sfx and cabin.sfx.has_method("music_to"):
 		cabin.sfx.music_to(StringName(BEDS[cabin.radio_station]), 0.6)

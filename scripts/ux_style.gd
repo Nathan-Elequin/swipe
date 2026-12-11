@@ -4,6 +4,7 @@ class_name UxStyle
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KeywordDefs := preload("res://scripts/keyword_defs.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 const INK := Color("f4ede3")
 const INK_DIM := Color("c9b9a8")
@@ -95,6 +96,7 @@ static func dress_small_button(b: Button, width: float = 0.0) -> void:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("focus", hover)
 	b.add_theme_stylebox_override("pressed", down)
+	JuiceUi.hook_button(b)
 
 
 static func dress_title_button(b: Button, width: float = 0.0) -> void:
@@ -115,6 +117,7 @@ static func dress_title_button(b: Button, width: float = 0.0) -> void:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("focus", hover)
 	b.add_theme_stylebox_override("pressed", down)
+	JuiceUi.hook_button(b)
 
 
 ## Same metals the item rims use. T1 bronze, T2 silver, T3 gold (art only — never show metal words).

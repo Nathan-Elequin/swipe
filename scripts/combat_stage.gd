@@ -11,6 +11,7 @@ const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 
 var art
 var card_id: String = ""
@@ -69,6 +70,11 @@ var _shown_bob: int = -1
 var _placed_sig: String = ""
 var _decor_wait: float = 0.0
 var _decor_pending: bool = false
+var _squash := Vector2.ONE
+var _shadow_bloom: float = 0.0
+var _rage_rim_t: float = 0.0
+var _hit_stop_hold: bool = false
+var _afterimages: Array = [] ## {x, a}
 
 
 func setup(p_art) -> void:
@@ -133,12 +139,68 @@ func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
 	_watch_t = 0.0
 	_rage = false
 	_rage_cd = 0.0
+	_rage_rim_t = 0.0
 	_fled = false
+	_squash = Vector2.ONE
+	_shadow_bloom = 0.0
+	_afterimages.clear()
 	modulate = Color.WHITE
 	visible = true
 	pivot_offset = size * 0.5
 	_recompute_strip_fit()
 	_place_sprite()
+	_play_entrance_by_rarity()
+
+
+## PR-A #14: Minion drop+squash; Elite overshoot + dust; Boss rise+shake+shadow.
+## Uses _lunge_x / scale / modulate so layout-owned `position` stays put.
+func _play_entrance_by_rarity() -> void:
+	if JUICE.reduce_motion_on(self):
+		return
+	pivot_offset = size * 0.5
+	var rarity: int = clampi(_tier, 1, 3)
+	if rarity <= 1:
+		# Minion: drop 16px on the sprite + squash land (layout position untouched).
+		_squash = Vector2(0.92, 1.08)
+		var tw := create_tween()
+		tw.tween_method(func(v: float) -> void:
+			_squash = Vector2(
+				lerpf(0.92, 1.12, clampf((v + 16.0) / 16.0, 0.0, 1.0)),
+				lerpf(1.08, 0.88, clampf((v + 16.0) / 16.0, 0.0, 1.0))
+			)
+			if _sprite != null and _sprite.texture != null:
+				var rest_y: float = size.y - 6.0 - _sprite.size.y
+				_sprite.position.y = rest_y + v
+			queue_redraw()
+		, -16.0, 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(self, "_squash", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		return
+	if rarity == 2:
+		# Elite: 1.06 overshoot + card_land dust.
+		scale = Vector2(0.88, 0.88)
+		var tw2 := create_tween()
+		tw2.tween_property(self, "scale", Vector2(1.06, 1.06), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(self, "scale", Vector2.ONE, 0.10)
+		var host: Node = get_tree().current_scene if get_tree() != null else self
+		JUICE.spawn_dust_puff(host, art, body_center_global() + Vector2(0, 40), "card_land")
+		return
+	# Boss: 0.35s rise (via modulate + squash), 6px shake via _lunge_x, shadow bloom.
+	modulate.a = 0.0
+	_shadow_bloom = 0.0
+	_squash = Vector2(0.95, 1.08)
+	var tw3 := create_tween()
+	tw3.tween_property(self, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw3.parallel().tween_property(self, "_squash", Vector2.ONE, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw3.parallel().tween_property(self, "_shadow_bloom", 1.0, 0.35)
+	tw3.tween_callback(func() -> void:
+		if JUICE.reduce_motion_on(self):
+			return
+		var sh := create_tween()
+		sh.tween_property(self, "_lunge_x", 6.0, 0.03)
+		sh.tween_property(self, "_lunge_x", -5.0, 0.03)
+		sh.tween_property(self, "_lunge_x", 3.0, 0.03)
+		sh.tween_property(self, "_lunge_x", 0.0, 0.04)
+	)
 
 
 func _recompute_strip_fit() -> void:
@@ -209,14 +271,33 @@ func hide_stage() -> void:
 
 
 func take_hit(heavy: bool = false) -> void:
+	# PR-A #15: 2-frame local hit-stop (hold _flash=1), hit_flash, knockback, squash.
 	_flash = 1.0
+	_hit_stop_hold = true
 	_spawn_hit_fx(heavy)
 	pivot_offset = size * 0.5
-	# Snappy punch — residual blood particles no longer stretch the feel hold.
+	_run_take_hit_motion(heavy)
+
+
+func _run_take_hit_motion(heavy: bool) -> void:
+	# Fire-and-forget async so callers keep the old sync contract.
+	_take_hit_async(heavy)
+
+
+func _take_hit_async(heavy: bool) -> void:
+	var mul: float = 1.6 if heavy else 1.0
+	await JUICE.local_hit_stop(self, func(v: float) -> void: _flash = v, 2)
+	_hit_stop_hold = false
+	if not is_instance_valid(self):
+		return
+	var knock: float = -10.0 * mul * lunge_dir
 	var tw := create_tween()
-	tw.tween_property(self, "rotation", 0.08, 0.04)
-	tw.tween_property(self, "rotation", -0.05, 0.05)
-	tw.tween_property(self, "rotation", 0.0, 0.06)
+	tw.tween_property(self, "_lunge_x", knock, 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_squash", Vector2(1.08 * mul, 0.92 / maxf(mul * 0.5, 0.5)), 0.05)
+	tw.parallel().tween_property(self, "rotation", 0.08 * mul, 0.04)
+	tw.tween_property(self, "_lunge_x", 0.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_squash", Vector2.ONE, 0.14)
+	tw.parallel().tween_property(self, "rotation", 0.0, 0.12)
 
 
 func _spawn_hit_fx(heavy: bool) -> void:
@@ -225,17 +306,13 @@ func _spawn_hit_fx(heavy: bool) -> void:
 		host = self
 	var center: Vector2 = body_center_global()
 	var jitter := Vector2(randf_range(-12.0, 12.0), randf_range(-8.0, 8.0))
-	var hit_stem: String = "hit_heavy" if heavy else "hit_light"
+	var hit_stem: String = "hit_flash"
 	var hit_fps: float = 14.0 if heavy else 16.0
-	var hit_frames: Array = []
-	var blood_frames: Array = []
-	if art != null and art.has_method("fx_frames"):
-		hit_frames = art.fx_frames(hit_stem)
-		blood_frames = art.fx_frames("blood_splat")
-	else:
-		var loader = DUNGEON_ART.new()
-		hit_frames = loader.fx_frames(hit_stem)
-		blood_frames = loader.fx_frames("blood_splat")
+	var hit_frames: Array = JUICE.fx_frames(art, hit_stem)
+	if hit_frames.is_empty():
+		hit_stem = "hit_heavy" if heavy else "hit_light"
+		hit_frames = JUICE.fx_frames(art, hit_stem)
+	var blood_frames: Array = JUICE.fx_frames(art, "blood_splat")
 	if not hit_frames.is_empty():
 		FX_ONESHOT.play(host, hit_frames, center + jitter, 4.0, hit_fps, false, 42)
 	else:
@@ -258,12 +335,28 @@ func lunge(fast: bool = false) -> void:
 	FX_BUDGET.begin_heavy()
 	busy = true
 	_mode = "run"
-	var go: float = 0.05 if fast else 0.1
-	var back: float = 0.08 if fast else 0.16
+	# PR-A #16: wind-up lean → BACK lunge 30px + rot → recoil; faint afterimages.
+	var wind: float = 0.04 if fast else 0.06
+	var go: float = 0.05 if fast else 0.10
+	var back: float = 0.10 if fast else 0.18
+	_afterimages.clear()
 	var tw := create_tween()
-	tw.tween_property(self, "_lunge_x", 22.0 * lunge_dir, go).set_trans(Tween.TRANS_BACK)
-	tw.tween_property(self, "_lunge_x", 0.0, back)
+	tw.tween_property(self, "_lunge_x", -8.0 * lunge_dir, wind).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "rotation", -0.04 * lunge_dir, wind)
+	tw.tween_property(self, "_lunge_x", 30.0 * lunge_dir, go).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "rotation", 0.04 * lunge_dir, go)
+	tw.tween_callback(func() -> void:
+		if JUICE.reduce_motion_on(self):
+			return
+		_afterimages = [
+			{"x": _lunge_x * 0.55, "a": 0.28},
+			{"x": _lunge_x * 0.30, "a": 0.16},
+		]
+	)
+	tw.tween_property(self, "_lunge_x", 0.0, back).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(self, "rotation", 0.0, back)
 	await _await_bound_tween(tw)
+	_afterimages.clear()
 	_mode = "idle"
 	busy = false
 	FX_BUDGET.end_heavy()
@@ -275,10 +368,15 @@ func play_hypnotize(watch: Texture2D) -> void:
 	_burst("magic", Color("e8c36a"), 1.15)
 	_burst("twirl", Color("c4a574"), 1.0)
 	pivot_offset = size * 0.5
+	# PR-A #22: spiral overlay ease-in (skip motion if reduce_motion).
+	if JUICE.reduce_motion_on(self):
+		if get_tree():
+			await get_tree().create_timer(0.18).timeout
+		return
 	var tw := create_tween()
-	tw.tween_property(self, "rotation", 0.05, 0.08)
-	tw.tween_property(self, "rotation", -0.05, 0.1)
-	tw.tween_property(self, "rotation", 0.0, 0.1)
+	tw.tween_property(self, "rotation", 0.12, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "rotation", -0.10, 0.12)
+	tw.tween_property(self, "rotation", 0.0, 0.12)
 	await _await_bound_tween(tw)
 	if get_tree():
 		await get_tree().create_timer(0.18).timeout
@@ -286,8 +384,15 @@ func play_hypnotize(watch: Texture2D) -> void:
 
 func set_rage_fire(on: bool) -> void:
 	_rage = on
+	_rage_rim_t = 0.0
 	if on:
 		modulate = Color(1.15, 0.85, 0.7)
+		if not JUICE.reduce_motion_on(self):
+			# PR-A #22: scale 1.06 snap on enable.
+			pivot_offset = size * 0.5
+			var tw := create_tween()
+			tw.tween_property(self, "scale", Vector2(1.06, 1.06), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(self, "scale", Vector2.ONE, 0.12)
 	elif not _fled:
 		modulate = Color.WHITE
 
@@ -305,12 +410,14 @@ func play_rage_up() -> void:
 	_burst("fire", Color("ffc04a"), 1.1)
 	_burst("spark", Color("ffe08a"), 0.95)
 	_flash = 0.9
+	set_rage_fire(true)
 
 
 func play_rage_down() -> void:
 	_burst("smoke", Color("9aa0a8"), 1.2)
 	_burst("twirl", Color("6a7280"), 0.9)
 	_flash = 0.35
+	set_rage_fire(false)
 
 
 func play_transform() -> void:
@@ -318,6 +425,16 @@ func play_transform() -> void:
 	_burst("magic", Color("8ec8f0"), 1.05)
 	_burst("spark", Color("ffe08a"), 0.95)
 	_flash = 0.7
+	# PR-A #22: white-silhouette crossfade 0.25s with squash.
+	if JUICE.reduce_motion_on(self):
+		return
+	pivot_offset = size * 0.5
+	var was: Color = modulate
+	var tw := create_tween()
+	tw.tween_property(self, "modulate", Color(1.8, 1.8, 1.9, 1.0), 0.08)
+	tw.parallel().tween_property(self, "_squash", Vector2(1.15, 0.85), 0.12)
+	tw.tween_property(self, "modulate", was, 0.17)
+	tw.parallel().tween_property(self, "_squash", Vector2.ONE, 0.13)
 
 
 func play_block() -> void:
@@ -325,17 +442,20 @@ func play_block() -> void:
 	var host: Node = get_tree().current_scene if get_tree() != null else self
 	if host == null:
 		host = self
-	var clang: Array = []
-	if art != null and art.has_method("fx_frames"):
-		clang = art.fx_frames("block_clang")
-	else:
-		clang = DUNGEON_ART.new().fx_frames("block_clang")
+	var clang: Array = JUICE.fx_frames(art, "block_clang")
 	if not clang.is_empty():
 		FX_ONESHOT.play(host, clang, body_center_global(), 4.0, 16.0, false, 42)
 	else:
 		_burst("twirl", Color("5aa8e8"), 1.15)
 		_burst("magic", Color("8ec8f0"), 1.0)
 		_burst("star", Color("d8eefc"), 0.9)
+	# PR-A #18: 6px recoil toward attacker + ice-blue ring particles.
+	if not JUICE.reduce_motion_on(self):
+		var recoil: float = -6.0 * lunge_dir
+		var tw := create_tween()
+		tw.tween_property(self, "_lunge_x", recoil, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "_lunge_x", 0.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		JUICE.spawn_ice_ring(host, body_center_global(), 8)
 
 
 var _defeat_fx_running := false
@@ -346,24 +466,45 @@ var _defeat_fx_center: Vector2 = Vector2.ZERO
 
 ## Defeat poof + rising soul wisp; starts the body fade at poof f2.
 ## Stays a normal function so Godot 4.7 can start it beside slay without `await`.
+## PR-A #17: local hit-stop + white silhouette → squash-pop → poof; Boss extras.
 func play_defeat_fx() -> void:
 	if _defeat_fx_running:
 		return
 	_defeat_fx_running = true
 	_defeat_fx_faded = false
 	_defeat_fx_wisp_spawned = false
+	_start_defeat_fx_async()
+
+
+func _start_defeat_fx_async() -> void:
 	var host: Node = get_tree().current_scene if get_tree() != null else self
 	if host == null:
 		host = self
+	var is_boss: bool = _tier >= 3
+	# Local hit-stop + 1-frame white silhouette (never Engine.time_scale).
+	_flash = 1.0
+	_hit_stop_hold = true
+	modulate = Color(1.9, 1.9, 2.0, 1.0)
+	await JUICE.local_hit_stop(self, func(v: float) -> void: _flash = v, 2)
+	_hit_stop_hold = false
+	if not is_instance_valid(self) or not _defeat_fx_running:
+		return
+	pivot_offset = size * 0.5
+	_squash = Vector2(1.2, 0.75)
+	var pop := create_tween()
+	pop.tween_property(self, "_squash", Vector2(0.7, 1.25), 0.08)
+	pop.tween_property(self, "_squash", Vector2(1.1, 0.9), 0.06)
+	if is_boss and not JUICE.reduce_motion_on(self):
+		pop.parallel().tween_property(self, "_lunge_x", 8.0, 0.04)
+		pop.tween_property(self, "_lunge_x", -7.0, 0.04)
+		pop.tween_property(self, "_lunge_x", 0.0, 0.05)
+	await AwaitUtil.bound_tween(self, pop)
+	if not is_instance_valid(self) or not _defeat_fx_running:
+		return
 	var poof: Array = []
 	_defeat_fx_wisp = []
-	if art != null and art.has_method("fx_frames"):
-		poof = art.fx_frames("defeat_poof")
-		_defeat_fx_wisp = art.fx_frames("soul_wisp")
-	else:
-		var loader = DUNGEON_ART.new()
-		poof = loader.fx_frames("defeat_poof")
-		_defeat_fx_wisp = loader.fx_frames("soul_wisp")
+	poof = JUICE.fx_frames(art, "defeat_poof")
+	_defeat_fx_wisp = JUICE.fx_frames(art, "soul_wisp")
 	_defeat_fx_center = body_center_global()
 	var tree := get_tree()
 	if tree != null:
@@ -371,10 +512,13 @@ func play_defeat_fx() -> void:
 	if poof.is_empty():
 		_vanish_then_finish()
 		return
-	var spr: AnimatedSprite2D = FX_ONESHOT.play(host, poof, _defeat_fx_center, 4.0, 14.0, false, 44)
+	var poof_scale: float = 8.0 if is_boss else 4.0
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(host, poof, _defeat_fx_center, poof_scale, 14.0, false, 44)
 	if spr == null:
 		_vanish_then_finish()
 		return
+	if is_boss:
+		spr.modulate = Color(1.15, 0.95, 0.55, 1.0) # gold wisp tint (internal rarity only)
 	_connect_defeat_poof(spr)
 
 
@@ -452,21 +596,37 @@ func _on_defeat_poof_finished() -> void:
 
 
 func play_bleed() -> void:
+	# PR-A #19: three staggered drip drops; purple tint pulse; damage nudge.
 	_flash = 0.95
 	_splatter(Color("5c1a6a"))
 	_burst("magic", Color("9b4dca"), 1.25)
 	_burst("spark", Color("c77dff"), 1.0)
 	_burst("twirl", Color("4a1870"), 0.85)
-	for _i in 7:
+	_bleed_async()
+
+
+func _bleed_async() -> void:
+	var was: Color = modulate
+	var tw := create_tween()
+	tw.tween_property(self, "modulate", Color(0.72, 0.35, 0.85, 1.0), 0.08)
+	tw.tween_property(self, "modulate", was if not _rage else Color(1.15, 0.85, 0.7), 0.12)
+	# Damage number nudge via brief upward _lunge-free squash (layout position untouched).
+	tw.parallel().tween_property(self, "_squash", Vector2(1.0, 1.06), 0.08)
+	tw.tween_property(self, "_squash", Vector2.ONE, 0.10)
+	for i in 3:
 		_blood.append({
-			"p": Vector2(size.x * 0.5 + randf_range(-36.0, 36.0), 18.0 + randf_range(0.0, 24.0)),
-			"r": randf_range(4.0, 10.0),
-			"s": Vector2(randf_range(0.45, 0.8), randf_range(1.2, 2.1)),
-			"rot": randf_range(-0.2, 0.2),
+			"p": Vector2(size.x * 0.5 + randf_range(-18.0, 18.0), 10.0 + float(i) * 6.0),
+			"r": randf_range(3.5, 7.0),
+			"s": Vector2(randf_range(0.4, 0.7), randf_range(1.4, 2.2)),
+			"rot": randf_range(-0.15, 0.15),
 			"col": Color("7b2d9b") if randf() > 0.4 else Color("3a1048"),
-			"t": 0.0,
-			"life": randf_range(0.28, 0.48),
+			"t": -0.12 * float(i),
+			"life": randf_range(0.32, 0.48),
 		})
+		if get_tree():
+			await get_tree().create_timer(0.12).timeout
+			if not is_instance_valid(self):
+				return
 
 
 func vanish() -> void:
@@ -496,10 +656,14 @@ func _process(delta: float) -> void:
 		if _mode == "run":
 			_fi += delta * 10.0
 		_bob += delta
-	if _flash > 0.0:
+	if _flash > 0.0 and not _hit_stop_hold:
 		_flash = maxf(0.0, _flash - delta * 4.2)
 	if _watch_t > 0.0:
 		_watch_t = maxf(0.0, _watch_t - delta * 0.85)
+	if _rage and not JUICE.reduce_motion_on(self):
+		# PR-A #22: red rim pulse 0.8s loop.
+		_rage_rim_t += delta
+		_decor_pending = true
 	var keep: Array = []
 	for b in _blood:
 		b["t"] = float(b["t"]) + delta
@@ -686,6 +850,7 @@ func _place_sprite() -> void:
 	var rest_y: float = size.y - 6.0 - dh
 	var y: float = clampf(rest_y, 0.0, maxf(0.0, rest_y))
 	_sprite.position = Vector2(size.x * 0.5 - dw * 0.5 + _lunge_x, y)
+	_sprite.scale = _squash
 	_body_center = Vector2(size.x * 0.5, rest_y + dh * 0.5)
 	_plinth_foot = Vector2(size.x * 0.5, rest_y + dh)
 	_plinth_w = clampf(dw * 0.55, 56.0, 112.0)
@@ -729,7 +894,23 @@ func foot_local() -> Vector2:
 func _draw() -> void:
 	if _plinth_w <= 0.0 or _sprite == null:
 		return
-	UxStyle.draw_floor_shadow(self, _plinth_foot, _sprite.size.x)
+	var shadow_w: float = _sprite.size.x * (1.0 + _shadow_bloom * 0.55)
+	UxStyle.draw_floor_shadow(self, _plinth_foot, shadow_w)
+	# Faint afterimages during lunge.
+	for img in _afterimages:
+		var a: float = float(img.get("a", 0.0))
+		if a <= 0.01 or _sprite.texture == null:
+			continue
+		var c := Color(1, 1, 1, a)
+		var r := Rect2(
+			Vector2(size.x * 0.5 - _sprite.size.x * 0.5 + float(img.get("x", 0.0)), _sprite.position.y),
+			_sprite.size
+		)
+		draw_texture_rect(_sprite.texture, r, false, c)
+	# Rage red rim pulse (0.8s).
+	if _rage and not JUICE.reduce_motion_on(self):
+		var pulse: float = 0.15 + 0.20 * (0.5 + 0.5 * sin(_rage_rim_t * (TAU / 0.8)))
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(1.0, 0.2, 0.12, pulse), false, 3.0)
 
 
 func _paint_fx(ci: Control) -> void:

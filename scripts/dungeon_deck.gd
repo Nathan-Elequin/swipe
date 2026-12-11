@@ -12,6 +12,8 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const BACK := Color("1a1410")
 const RIM := Color("c4a574")
 const GOLD := Color("e8c36a")
@@ -71,6 +73,9 @@ var _motion: Tween
 var _shimmer_mat: ShaderMaterial
 var _shimmer_clock: float = 0.0
 var _shroud_tex: Texture2D
+## Padlock hover telegraph — pulse the top-deck card so the defeat target reads.
+var _padlock_telegraph: bool = false
+var _padlock_t: float = 0.0
 
 
 func setup() -> void:
@@ -164,6 +169,13 @@ func set_peek(tex: Texture2D, who: String, tier: int = -1) -> void:
 func set_peek_tier(tier: int) -> void:
 	peek_tier = tier
 	_tick_shimmer()
+	queue_redraw()
+
+
+func set_padlock_telegraph(on: bool) -> void:
+	_padlock_telegraph = on
+	if on:
+		set_process(true)
 	queue_redraw()
 
 
@@ -275,6 +287,7 @@ func halt() -> void:
 
 
 ## Face-up toss into a hotbar seat. `dest_size` lets the flying card shrink to that plate.
+## PR-A #31: stagger-friendly arc, land squash + card_land puff; pile compresses 2px.
 func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 = Vector2.ZERO) -> void:
 	if count <= 0:
 		return
@@ -293,9 +306,21 @@ func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 
 	_face_up = false
 	_slide_t = 0.0
 	set_process(true)
+	# Deck pile compresses 2px on each deal.
+	if not JUICE.reduce_motion_on(self):
+		var pile := create_tween()
+		pile.tween_property(self, "scale", Vector2(1.0, 0.96), 0.05)
+		pile.tween_property(self, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_slide_t", 1.0, maxf(0.18, dur)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await AwaitUtil.bound_tween(self, tw)
+	# Landing squash + card_land puff at destination.
+	if not JUICE.reduce_motion_on(self):
+		var host: Node = get_tree().current_scene if get_tree() != null else self
+		var art = null
+		if host != null and "art" in host:
+			art = host.get("art")
+		JUICE.spawn_dust_puff(host, art, target_global, "card_land")
 	_out = {}
 	_slide_t = 0.0
 	_deal_full = false
@@ -339,13 +364,17 @@ func _process(delta: float) -> void:
 	_shimmer_clock += delta
 	_tick_shimmer()
 	var warn: bool = count <= 2
-	if _animating() or warn:
+	if _animating() or warn or _padlock_telegraph:
 		queue_redraw()
 	if warn:
 		_warn_t += delta * 5.0
 	else:
 		_warn_t = 0.0
-		if not _animating() and peek_name == "":
+	if _padlock_telegraph:
+		_padlock_t += delta * 7.0
+	else:
+		_padlock_t = 0.0
+		if not _animating() and peek_name == "" and not warn:
 			set_process(false)
 
 
@@ -369,6 +398,10 @@ func _draw() -> void:
 				draw_texture_rect(_shroud_tex, Rect2(CARD_POS, CARD), false)
 			else:
 				draw_rect(Rect2(CARD_POS, CARD), Color(0.03, 0.02, 0.05, 0.96))
+		if _padlock_telegraph and count > 0:
+			var pulse: float = 0.55 + 0.45 * (0.5 + 0.5 * sin(_padlock_t))
+			var rim := Color(GOLD.r, GOLD.g, GOLD.b, pulse)
+			draw_rect(Rect2(CARD_POS, CARD).grow(3.0), rim, false, 3.0)
 	if not _out.is_empty():
 		var a: float = 1.0 if _deal_full else (1.0 - _slide_t)
 		var off: Vector2 = _slide_offset().round()

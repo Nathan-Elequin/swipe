@@ -21,6 +21,7 @@ signal reduce_motion_toggled(on: bool)
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PX := 4.0
 
 var _master: VolumeSlider
@@ -59,6 +60,8 @@ var _btn_dev_back: Button
 var _confirm: Control
 var _in_run: bool = true
 var _board: Control
+var _veil: CanvasItem
+var _close_tw: Tween = null
 var _keep_paused: bool = false
 var _board_y: float = 40.0 * PX
 var _page: String = "main"
@@ -98,9 +101,9 @@ func setup(audio) -> void:
 		pause_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pause_bg)
 
-	var veil := KIT.veil()
-	veil.gui_input.connect(_on_dim_input)
-	add_child(veil)
+	_veil = KIT.veil()
+	_veil.gui_input.connect(_on_dim_input)
+	add_child(_veil)
 
 	_board = TextureRect.new()
 	_board.texture = KIT.load_tex("overlays/pause_board.png")
@@ -488,6 +491,8 @@ func _btn(text: String, fill: Color, rim: Color, cb: Callable, width: float = 14
 
 
 func _hook_hover(b: Button) -> void:
+	## Dynamic reduce-motion lookup inside JuiceUi — do not freeze the bool at hook time.
+	JuiceUi.hook_button(b)
 	b.mouse_entered.connect(func() -> void:
 		if _audio and _audio.has_method("play_event"):
 			_audio.play_event(&"ui.hover_menu")
@@ -521,14 +526,18 @@ func open_menu(in_run: bool = true) -> void:
 	get_tree().paused = true
 	if _board:
 		_board.position.y = -180.0 * PX
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		if _veil:
+			_veil.modulate.a = 1.0
+		var tw := JuiceUi.process_tween(self)
 		tw.set_trans(Tween.TRANS_BACK)
 		tw.set_ease(Tween.EASE_OUT)
 		tw.tween_property(_board, "position:y", _board_y, 0.22)
 
 
 func close_menu() -> void:
+	if _close_tw != null and is_instance_valid(_close_tw):
+		_close_tw.kill()
+		_close_tw = null
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.resume")
 	elif _audio:
@@ -538,7 +547,24 @@ func close_menu() -> void:
 	_page = "main"
 	if _settings_panel and _settings_panel.has_method("show_page"):
 		_settings_panel.show_page("main", false)
+	if _board == null or JuiceUi.reduce_motion_enabled(self):
+		visible = false
+		if not _keep_paused:
+			get_tree().paused = false
+		closed.emit()
+		return
+	var off_y: float = -180.0 * PX
+	_close_tw = JuiceUi.process_tween(self)
+	_close_tw.set_parallel(true)
+	_close_tw.tween_property(_board, "position:y", off_y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _veil:
+		_close_tw.tween_property(_veil, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await JuiceUi.await_tween(self, _close_tw)
+	_close_tw = null
 	visible = false
+	if _veil:
+		_veil.modulate.a = 1.0
+	_board.position.y = _board_y
 	if not _keep_paused:
 		get_tree().paused = false
 	closed.emit()

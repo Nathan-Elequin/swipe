@@ -575,18 +575,32 @@ func _draw_block_pip(press: Vector2) -> void:
 
 
 ## Ice-blue crack when Block absorbs a hit and drops to 0.
+## PR-A #33: shield_shatter + arc splits 2 halves falling 12px, fades 0.25s.
 func play_shield_crack() -> void:
 	if _crack_spr != null and is_instance_valid(_crack_spr) and _crack_spr.is_playing():
 		return
-	var frames: Array = DUNGEON_ART.new().fx_frames("hub_shield_crack")
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	var frames: Array = juice.fx_frames(null, "shield_shatter")
 	if frames.is_empty():
-		return
+		frames = juice.fx_frames(null, "hub_shield_crack")
 	var at: Vector2 = block_pip_global()
-	# Crack canvas is 32 with 24px shield centred; draw at 2× with −4,−4 native offset.
 	var host: Node = get_tree().current_scene if get_tree() != null else self
-	_crack_spr = FX_ONESHOT.play(host, frames, at + Vector2(-8.0, -8.0), 2.0, 12.0, false, 55)
-	if _crack_spr != null:
-		_crack_spr.centered = true
+	if not frames.is_empty():
+		_crack_spr = FX_ONESHOT.play(host, frames, at + Vector2(-8.0, -8.0), 2.0, 12.0, false, 55)
+		if _crack_spr != null:
+			_crack_spr.centered = true
+	if juice.reduce_motion_on(self):
+		return
+	# Arc halves fall 12px and fade.
+	var base_y: float = position.y
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "position:y", base_y + 12.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(func() -> void:
+		position.y = base_y
+		modulate.a = 1.0
+	)
 
 
 func _draw_take_side(press: Vector2) -> void:

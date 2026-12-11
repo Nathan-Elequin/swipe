@@ -4,6 +4,7 @@ extends Control
 const COPY := preload("res://scripts/player_copy.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 signal continued
 signal backed
@@ -13,6 +14,9 @@ signal finished
 
 const PAD := 10.0
 const TALK_W := 420.0
+const TALK_SLIDE_PX := 24.0
+const DIM_FADE_OPEN_S := 0.18
+const DIM_FADE_CLOSE_S := 0.14
 ## Above the fight portrait and the monster callout (both sit later in the tree
 ## on the default layer, so they used to take the click even though Nib is drawn
 ## on top). Stays under defeat spotlight (95), slash (128), and the dev stamp.
@@ -87,6 +91,17 @@ var _desk_visuals: Dictionary = {}
 var _ack_frame: int = -1
 var _saved_step: int = -1
 var _on_trigger: bool = false
+var _dim_a_shown: float = 0.0
+var _dim_a_tw: Tween = null
+var _talk_slide_y: float = 0.0
+var _talk_juice_tw: Tween = null
+var _close_busy: bool = false
+var _go_show_prev: bool = false
+var _go_juice_tw: Tween = null
+var _go_breath_tw: Tween = null
+var _face_squash_tw: Tween = null
+var _face_bob_off: float = 0.0
+var _anim_track_beat: String = ""
 const TYPE_CPS := 48.0
 signal beat_entered(beat: String, rig_id: String)
 
@@ -386,16 +401,55 @@ func open() -> void:
 	_spots = []
 	_arrows = []
 	nib_close = 0.0
+	_close_busy = false
+	_kill_talk_juice()
+	_dim_a_shown = 0.0
 	_beats = _load_beats()
 	visible = true
 	_back_on = false
 	rewinding = false
 	_show_chrome_skip(true)
 	_set_talk_on(true)
+	_play_open_juice()
 	advance()
 
 
 func close() -> void:
+	_run_close_juice()
+
+
+func _run_close_juice() -> void:
+	if _close_busy:
+		return
+	if not visible:
+		_close_finalize()
+		return
+	if JuiceUi.reduce_motion_enabled(self):
+		_close_finalize()
+		return
+	_close_busy = true
+	_kill_talk_juice()
+	_tween_shader_dim(0.0, DIM_FADE_CLOSE_S)
+	_talk_juice_tw = JuiceUi.process_tween(self)
+	_talk_juice_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_talk_juice_tw.tween_property(self, "_talk_slide_y", TALK_SLIDE_PX, DIM_FADE_CLOSE_S)
+	_close_after_juice()
+
+
+func _close_after_juice() -> void:
+	await JuiceUi.await_tween(self, _talk_juice_tw, 90)
+	_close_finalize()
+	_close_busy = false
+
+
+func _close_finalize() -> void:
+	_kill_talk_juice()
+	_stop_next_breath()
+	_talk_slide_y = 0.0
+	_dim_a_shown = 0.0
+	if _dim_a_tw != null and is_instance_valid(_dim_a_tw):
+		_dim_a_tw.kill()
+	_dim_a_tw = null
 	visible = false
 	wait = ""
 	focus_tag = ""
@@ -414,7 +468,10 @@ func close() -> void:
 	_target = null
 	step = -1
 	nib_close = 0.0
+	_go_show_prev = false
+	_anim_track_beat = ""
 	_show_chrome_skip(false)
+	_set_talk_on(false)
 
 
 func _show_chrome_skip(on: bool) -> void:
@@ -432,6 +489,100 @@ func _set_talk_on(on: bool) -> void:
 	_apply_chrome_visibility()
 	if on and is_inside_tree() and visible:
 		_layout()
+
+
+func _dim_target_a() -> float:
+	var dim_a: float = PlaytestUx.spotlight_dim_alpha()
+	if world_open:
+		dim_a = 0.14
+	elif lift_dim:
+		dim_a = PlaytestUx.spotlight_lift_alpha()
+	return dim_a
+
+
+func _tween_shader_dim(to_a: float, dur_s: float) -> void:
+	if _dim_a_tw != null and is_instance_valid(_dim_a_tw):
+		_dim_a_tw.kill()
+	_dim_a_tw = null
+	if JuiceUi.reduce_motion_enabled(self):
+		_dim_a_shown = to_a
+		if is_inside_tree():
+			_push_dim(get_viewport_rect().size)
+		return
+	var from_a: float = _dim_a_shown
+	_dim_a_tw = JuiceUi.process_tween(self)
+	_dim_a_tw.tween_method(
+		func(a: float) -> void:
+			_dim_a_shown = a
+			if is_inside_tree():
+				_push_dim(get_viewport_rect().size)
+		,
+		from_a,
+		to_a,
+		dur_s
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _kill_talk_juice() -> void:
+	if _talk_juice_tw != null and is_instance_valid(_talk_juice_tw):
+		_talk_juice_tw.kill()
+	_talk_juice_tw = null
+
+
+func _play_open_juice() -> void:
+	_kill_talk_juice()
+	_talk_slide_y = TALK_SLIDE_PX
+	if JuiceUi.reduce_motion_enabled(self):
+		_talk_slide_y = 0.0
+		_dim_a_shown = _dim_target_a()
+		if is_inside_tree():
+			_push_dim(get_viewport_rect().size)
+		return
+	_tween_shader_dim(_dim_target_a(), DIM_FADE_OPEN_S)
+	_talk_juice_tw = JuiceUi.process_tween(self)
+	_talk_juice_tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_talk_juice_tw.tween_property(self, "_talk_slide_y", 0.0, DIM_FADE_OPEN_S)
+
+
+func _stop_next_breath() -> void:
+	if _go_breath_tw != null and is_instance_valid(_go_breath_tw):
+		_go_breath_tw.kill()
+	_go_breath_tw = null
+	if _go_juice_tw != null and is_instance_valid(_go_juice_tw):
+		_go_juice_tw.kill()
+	_go_juice_tw = null
+	if _go != null:
+		_go.scale = Vector2.ONE
+
+
+func _reveal_next_button() -> void:
+	_stop_next_breath()
+	if _go == null:
+		return
+	if _go.pivot_offset == Vector2.ZERO and _go.size != Vector2.ZERO:
+		_go.pivot_offset = _go.size * 0.5
+	if JuiceUi.reduce_motion_enabled(self):
+		_go.modulate = Color(1, 1, 1, 1)
+		_go.scale = Vector2.ONE
+		return
+	_go.scale = Vector2.ONE
+	_go.modulate = Color(1, 1, 1, 0)
+	_go_juice_tw = JuiceUi.process_tween(self)
+	_go_juice_tw.tween_property(_go, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_go_breath_tw = JuiceUi.breath_scale_loop(self, _go, 1.0, 1.04, 2.0)
+
+
+func _pulse_face_on_beat() -> void:
+	if _face == null or rewinding:
+		return
+	var key: String = "%s|%s|%d" % [step, beat_id, line_n]
+	if key == _anim_track_beat:
+		return
+	_anim_track_beat = key
+	if _face_squash_tw != null and is_instance_valid(_face_squash_tw):
+		_face_squash_tw.kill()
+	_face.scale = Vector2.ONE
+	_face_squash_tw = JuiceUi.squash_pop(self, _face, Vector2(0.94, 1.06), 1.05, 0.22)
 
 
 func _apply_chrome_visibility() -> void:
@@ -621,6 +772,7 @@ func _apply_beat(b: Dictionary) -> void:
 		var line_key: String = beat_id if line_n <= 0 else "%s.%s" % [beat_id, line_n]
 		var rig_now: String = rig if beat_id != prev_beat else ""
 		beat_entered.emit(line_key, rig_now)
+	_pulse_face_on_beat()
 
 
 func enter_free() -> void:
@@ -725,12 +877,19 @@ func set_spots(spots: Array, arrows: Array) -> void:
 	_spots = spots
 	_arrows = arrows
 	if _ink:
+		_ink.on_spots_changed()
 		_ink.queue_redraw()
 
 
 func set_lift(on: bool) -> void:
+	if lift_dim == on:
+		return
 	lift_dim = on
-	_push_dim(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+	_tween_shader_dim(_dim_target_a(), DIM_FADE_OPEN_S)
+	if _ink:
+		_ink.queue_redraw()
+	if is_inside_tree():
+		_push_dim(get_viewport_rect().size)
 
 
 func _finish_type() -> void:
@@ -763,12 +922,20 @@ func _sync_next_slot() -> void:
 	var slot: bool = _wait_shows_next(wait)
 	_go.visible = slot
 	var show: bool = slot and not _typing
+	if show and not _go_show_prev:
+		_reveal_next_button()
+	elif not show and _go_show_prev:
+		_stop_next_breath()
+	_go_show_prev = show
 	## Never disable the button. A disabled button still swallows the click.
 	_go.disabled = false
 	_go.mouse_filter = Control.MOUSE_FILTER_STOP if show else Control.MOUSE_FILTER_IGNORE
 	_go.custom_minimum_size = Vector2(168, 58) if _back_on and slot else Vector2(210, 58)
-	## Same parchment as Back. A pulse only made Next look dimmer.
-	_go.modulate = Color(1, 1, 1, 1) if show else Color(1, 1, 1, 0)
+	## Same parchment as Back. Keep alpha 1 when shown; fade-in handles reveal.
+	if not show:
+		_go.modulate = Color(1, 1, 1, 0)
+	elif _go_juice_tw == null or not is_instance_valid(_go_juice_tw):
+		_go.modulate = Color(1, 1, 1, 1)
 	_go.z_index = 20
 	if _back == null:
 		return
@@ -979,7 +1146,9 @@ func _process(delta: float) -> void:
 		_fi += delta * 5.0
 		var n: int = _frames.size()
 		_face.texture = _frames[int(_fi) % n]
-		_face.position.y = sin(_fi * 1.4) * 2.0
+		var bob_amp: float = 4.0 if _typing else 2.0
+		_face_bob_off = sin(_fi * 1.4) * bob_amp
+		_face.position.y = _face_bob_off
 	_layout()
 	if _ink:
 		_ink.queue_redraw()
@@ -1024,7 +1193,7 @@ func _layout() -> void:
 	pos.y = clampf(pos.y, 12.0, maxf(12.0, vp.y - ts.y - 12.0))
 	_pin_key = key
 	_pin_pos = pos
-	_talk.global_position = pos
+	_talk.global_position = pos + Vector2(0.0, _talk_slide_y)
 
 
 func _talk_outer_width(vp: Vector2) -> float:
@@ -1135,7 +1304,10 @@ func _visual_holes() -> Array:
 	var holes: Array = []
 	for r in _plate_rects():
 		if r is Rect2 and holes.size() < 8:
-			holes.append(r)
+			var plate: Rect2 = r
+			if lift_dim:
+				plate = plate.offset(Vector2(0.0, -4.0))
+			holes.append(plate)
 	for s in _spots:
 		if holes.size() >= 8:
 			break
@@ -1160,12 +1332,10 @@ func _push_dim(_vp: Vector2) -> void:
 		mat.set_shader_parameter("h%d" % i, packed[i])
 	mat.set_shader_parameter("hole_n", mini(holes.size(), 8))
 	mat.set_shader_parameter("view_size", _dimmer.size)
-	var dim_a: float = PlaytestUx.spotlight_dim_alpha()
-	if world_open:
-		dim_a = 0.14
-	elif lift_dim:
-		dim_a = PlaytestUx.spotlight_lift_alpha()
-	mat.set_shader_parameter("dim_a", dim_a)
+	var dim_target: float = _dim_target_a()
+	if _dim_a_tw == null or not is_instance_valid(_dim_a_tw):
+		_dim_a_shown = dim_target
+	mat.set_shader_parameter("dim_a", _dim_a_shown)
 
 
 func _place_dims(hole: Rect2, vp: Vector2) -> void:
@@ -1623,17 +1793,39 @@ const BEATS := [
 class SpotInk extends Control:
 	var host
 	const ARROW_ART_ANGLE := -PI / 4.0
+	const RING_GROW_S := 0.2
+	const RING_PULSE_S := 1.4
+	const GLOVE_FRAME_S := 0.166
+	const GLOVE_TRAVEL_PX := 6.0
+
+	var _ring_grow_t: float = 0.0
+	var _pulse_clock: float = 0.0
+	var _pointer_clock: float = 0.0
 
 	func _ready() -> void:
 		set_process(true)
 
-	func _process(_delta: float) -> void:
-		if host == null or host._arrows.is_empty():
+	func on_spots_changed() -> void:
+		_ring_grow_t = 0.0
+
+	func _process(delta: float) -> void:
+		if host == null:
 			return
-		_ensure_tut_tex()
-		if host._tut_glove_tex.is_empty():
-			return
-		queue_redraw()
+		var need_draw: bool = false
+		if not host._spots.is_empty():
+			_ring_grow_t += delta
+			_pulse_clock += delta
+			need_draw = true
+		if not host._arrows.is_empty():
+			_ensure_tut_tex()
+			if host._tut_glove_tex.is_empty():
+				if need_draw:
+					queue_redraw()
+				return
+			_pointer_clock += delta
+			need_draw = true
+		if need_draw:
+			queue_redraw()
 
 	func _ensure_tut_tex() -> void:
 		if host == null or host._tut_pointer_ready:
@@ -1655,6 +1847,12 @@ class SpotInk extends Control:
 		_ensure_tut_tex()
 		var origin: Vector2 = global_position
 		var gold := Color("e8c36a")
+		var grow_u: float = clampf(_ring_grow_t / RING_GROW_S, 0.0, 1.0)
+		var grow_pad: float = lerpf(24.0, 4.0, grow_u)
+		var pulse_t: float = 0.5 + 0.5 * sin(_pulse_clock * TAU / RING_PULSE_S)
+		var ring_w: float = lerpf(4.0, 6.0, pulse_t)
+		var ring_a: float = lerpf(0.8, 1.0, pulse_t)
+		var ring_col := Color(gold.r, gold.g, gold.b, ring_a)
 		## Gold only around the line's spotlight. Hover plates punch the dim, they do not get a ring.
 		var holes: Array = host._spots
 		for s in holes:
@@ -1663,13 +1861,24 @@ class SpotInk extends Control:
 			var r: Rect2 = s
 			if r.size.x < 8.0 or r.size.y < 8.0:
 				continue
-			draw_rect(Rect2(r.position - origin, r.size).grow(4.0), gold, false, 4.0)
+			draw_rect(Rect2(r.position - origin, r.size).grow(grow_pad), ring_col, false, ring_w)
+		if host.lift_dim:
+			for pr in host._plate_rects():
+				if pr is Rect2:
+					var plate: Rect2 = pr
+					if plate.size.x < 8.0 or plate.size.y < 8.0:
+						continue
+					var lifted := plate.offset(Vector2(0.0, -4.0))
+					var local := Rect2(lifted.position - origin, lifted.size)
+					draw_rect(local.grow(2.0).offset(Vector2(3.0, 8.0)), Color(0, 0, 0, 0.32), true)
 		var gloves: Array = host._tut_glove_tex
 		var ah: Texture2D = host._tut_arrow_tex
 		var use_sprites: bool = gloves.size() > 0 and ah != null
 		var bob_i: int = 0
-		if use_sprites:
-			bob_i = int(Time.get_ticks_msec() / 166.0) % gloves.size()
+		if use_sprites and gloves.size() > 0:
+			bob_i = int(_pointer_clock / GLOVE_FRAME_S) % gloves.size()
+		var march: float = fmod(_pointer_clock * 48.0, 16.0)
+		var travel: float = sin(_pointer_clock * 9.0) * GLOVE_TRAVEL_PX
 		for pair in host._arrows:
 			if typeof(pair) != TYPE_ARRAY or pair.size() < 2:
 				continue
@@ -1679,14 +1888,17 @@ class SpotInk extends Control:
 				continue
 			var dir: Vector2 = (b - a).normalized()
 			var ang: float = dir.angle()
+			var seg_len: float = a.distance_to(b)
 			## Shaft always — glove/arrowhead alone were too sparse to read on the dim.
-			draw_line(a, b, Color("100e0c"), 9.0, true)
-			draw_line(a, b, gold, 5.0, true)
+			_draw_marching_shaft(a, b, dir, seg_len, march, Color("100e0c"), 9.0)
+			_draw_marching_shaft(a, b, dir, seg_len, march, gold, 5.0)
 			if use_sprites:
 				var glove: Texture2D = gloves[bob_i]
-				draw_set_transform(a, ang, Vector2(2.5, 2.5))
+				var glove_at: Vector2 = a + dir * travel
+				draw_set_transform(glove_at, ang, Vector2(2.5, 2.5))
 				draw_texture(glove, -glove.get_size() * 0.5)
-				draw_set_transform(b, ang - ARROW_ART_ANGLE, Vector2(2.5, 2.5))
+				var head_scale: float = 2.65 if bob_i == 0 else 2.5
+				draw_set_transform(b, ang - ARROW_ART_ANGLE, Vector2(head_scale, head_scale))
 				draw_texture(ah, -ah.get_size() * 0.5)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
@@ -1702,3 +1914,23 @@ class SpotInk extends Control:
 					b - dir * 16.0 + side * 6.0,
 					b - dir * 16.0 - side * 6.0,
 				]), gold)
+
+	func _draw_marching_shaft(
+		a: Vector2,
+		_b: Vector2,
+		dir: Vector2,
+		seg_len: float,
+		march: float,
+		col: Color,
+		width: float
+	) -> void:
+		var dash: float = 10.0
+		var gap: float = 7.0
+		var step: float = dash + gap
+		var t: float = -march
+		while t < seg_len:
+			var t0: float = maxf(0.0, t)
+			var t1: float = minf(seg_len, t + dash)
+			if t1 > t0:
+				draw_line(a + dir * t0, a + dir * t1, col, width, true)
+			t += step

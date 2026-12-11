@@ -3,7 +3,13 @@ extends Object
 
 const PATH := "res://data/recent-edits.json"
 const DONE_DIR := "res://design/paper-fight/done"
-const COUNT := 8
+## Play Latest sizes (current campaign fight shape). Falls back when fewer exist.
+## 10 monsters = 6 on the wheel + 4 in the dungeon deck.
+const WHEEL_COUNT := 6
+const DECK_COUNT := 4
+const MONSTER_COUNT := WHEEL_COUNT + DECK_COUNT
+const ITEM_COUNT := 6
+const COUNT := MONSTER_COUNT
 const AUTHOR_LOCK := preload("res://scripts/author_lock.gd")
 const SKIP := {
 	"and": true,

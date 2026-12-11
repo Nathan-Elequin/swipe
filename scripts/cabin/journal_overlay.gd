@@ -6,6 +6,8 @@ signal replay_intro
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const PX := 4.0
 
 var cabin
@@ -32,6 +34,10 @@ var _item_grid: Control
 var _turn_l: ColorRect
 var _turn_r: ColorRect
 var _close_btn: Button
+var _veil: CanvasItem
+var _closing: bool = false
+var _turning: bool = false
+var _book_base_y: float = 0.0
 
 
 func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictionary, p_art) -> void:
@@ -44,6 +50,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var v := KIT.veil()
+	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			close()
@@ -52,6 +59,8 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	var origin: Array = extra.get("overlay_origins", {}).get("overlays/journal_spread.png", [20, 10])
 	_book = KIT.tex_rect("overlays/journal_spread.png", Vector2(float(origin[0]), float(origin[1])), Vector2(380, 240), 0)
 	_book.mouse_filter = Control.MOUSE_FILTER_STOP
+	_book.pivot_offset = _book.size * 0.5
+	_book_base_y = _book.position.y
 	add_child(_book)
 	_cover = KIT.tex_rect("overlays/journal_cover.png", Vector2(float(origin[0]), float(origin[1])), Vector2(380, 240), 6)
 	_cover.name = "journal_cover"
@@ -222,14 +231,46 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 
 
 func open_journal(start_tab: String = "bestiary") -> void:
+	if _closing:
+		return
 	tab = "memories" if start_tab == "will" else start_tab
 	page = 0
 	visible = true
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.book_open")
+	_play_open_anim()
 	if _cover != null and _cover.texture != null:
 		_present_cover()
 	else:
 		_refresh()
+
+
+func _play_open_anim() -> void:
+	## Scrim alpha 0→0.15; book y +40→0 + scale 0.94→1.0, 0.22 BACK. RM: 0.1 fade.
+	if _veil != null:
+		_veil.modulate.a = 0.0
+	_book.modulate.a = 0.0
+	_book.scale = Vector2.ONE
+	_book.position.y = _book_base_y
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+		var tw_rm := JuiceUi.process_tween(self)
+		if tw_rm != null:
+			tw_rm.set_parallel(true)
+			tw_rm.tween_property(_book, "modulate:a", 1.0, 0.1)
+			if _veil != null:
+				tw_rm.tween_property(_veil, "modulate:a", 0.15, 0.1)
+		return
+	_book.position.y = _book_base_y + 40.0
+	_book.scale = Vector2.ONE * 0.94
+	_book.pivot_offset = _book.size * 0.5
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		return
+	tw.set_parallel(true)
+	if _veil != null:
+		tw.tween_property(_veil, "modulate:a", 0.15, 0.22)
+	tw.tween_property(_book, "modulate:a", 1.0, 0.22)
+	tw.tween_property(_book, "position:y", _book_base_y, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_book, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func open_spread() -> void:
@@ -285,10 +326,31 @@ func _on_cover(ev: InputEvent) -> void:
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
+	_closing = true
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.book_close")
+	var tw: Tween
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+		tw = JuiceUi.pulse_out(self, _book, 0.1)
+		if _veil != null and tw != null:
+			tw.parallel().tween_property(_veil, "modulate:a", 0.0, 0.1)
+	else:
+		tw = JuiceUi.process_tween(self)
+		if tw != null:
+			tw.set_parallel(true)
+			tw.tween_property(_book, "position:y", _book_base_y + 40.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(_book, "scale", Vector2.ONE * 0.94, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(_book, "modulate:a", 0.0, 0.14)
+			if _veil != null:
+				tw.tween_property(_veil, "modulate:a", 0.0, 0.14)
+	if tw != null:
+		await AwaitUtil.bound_tween(self, tw)
 	visible = false
+	_closing = false
+	_book.position.y = _book_base_y
+	_book.scale = Vector2.ONE
+	_book.modulate.a = 1.0
 	closed.emit()
 
 
@@ -450,12 +512,65 @@ func _scroll_inverted() -> bool:
 
 
 func _turn(delta: int) -> void:
-	if tab == "memories":
+	if tab == "memories" or _turning:
 		return
 	page += delta
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
+	_play_page_flip_juice(delta > 0)
 	_play_page_flip(delta > 0)
-	_refresh()
+
+
+func _play_page_flip_juice(right_to_left: bool) -> void:
+	## #67 — turning half scale.x 1→0 → refresh → 0→1 + paper shade.
+	_turning = true
+	var half: Control = _right if right_to_left and _right is Control else _book
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+		var tw_rm := JuiceUi.process_tween(self)
+		if tw_rm != null:
+			_book.modulate.a = 0.5
+			tw_rm.tween_property(_book, "modulate:a", 1.0, 0.1)
+			tw_rm.tween_callback(func() -> void:
+				_refresh()
+				_turning = false
+			)
+		else:
+			_refresh()
+			_turning = false
+		return
+	var spine_x: float = 0.0 if not right_to_left else half.size.x
+	if half is Control:
+		(half as Control).pivot_offset = Vector2(spine_x if half == _book else 0.0, half.size.y * 0.5)
+	var shade := ColorRect.new()
+	shade.name = "PageShade"
+	shade.color = Color(0.1, 0.08, 0.06, 0.25)
+	shade.position = _book.position if not right_to_left else Vector2(_book.position.x + _book.size.x * 0.5, _book.position.y)
+	shade.size = Vector2(_book.size.x * 0.5, _book.size.y)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.z_index = 9
+	add_child(shade)
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		_refresh()
+		_turning = false
+		shade.queue_free()
+		return
+	if half is Control and half != _book:
+		tw.tween_property(half, "scale:x", 0.0, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		tw.tween_property(_book, "modulate:a", 0.55, 0.08)
+	tw.tween_callback(func() -> void:
+		_refresh()
+	)
+	if half is Control and half != _book:
+		tw.tween_property(half, "scale:x", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(_book, "modulate:a", 1.0, 0.10)
+	tw.parallel().tween_property(shade, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(shade):
+			shade.queue_free()
+		_turning = false
+	)
 
 
 func _play_page_flip(right_to_left: bool) -> void:

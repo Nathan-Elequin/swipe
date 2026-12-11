@@ -10,6 +10,7 @@ signal discord_wanted(url: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const VC := preload("res://scripts/playtest_victory_code.gd")
 const LINKS_PATH := "res://data/playtest-links.json"
@@ -67,6 +68,9 @@ var _btn_thanks_ok: Button
 var _btn_code_close: Button
 var _thanks_body: Label
 var _fx_host: Control
+var _spark_loop: bool = false
+var _spark_tw: Tween = null
+var _open_tw: Tween = null
 
 
 func setup() -> void:
@@ -108,7 +112,7 @@ func open_victory(code: String, context: Dictionary = {}) -> void:
 	_refresh_email()
 	visible = true
 	move_to_front()
-	_burst_fx()
+	_play_open_juice()
 
 
 func open_code_card(code: String, context: Dictionary = {}) -> void:
@@ -689,29 +693,82 @@ func _refresh_email() -> void:
 		_email_lab.text = COPY.text("playtest.victory.email", "Or email: {email}").replace("{email}", _contact_email)
 
 
-func _burst_fx() -> void:
+func _play_open_juice() -> void:
 	_stop_fx()
-	## Simple gold spark rain — no new art dependency.
-	for i in 28:
+	if JuiceUi.reduce_motion_enabled(self):
+		return
+	if _full:
+		_full.pivot_offset = Vector2(PANEL_W * 0.45, 0.0)
+		_full.rotation_degrees = 2.0
+		_full.scale = Vector2(0.92, 0.92)
+		_open_tw = JuiceUi.process_tween(self)
+		_open_tw.set_parallel(true)
+		_open_tw.tween_property(_full, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_open_tw.tween_property(_full, "rotation_degrees", 0.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_sweep_title_shimmer()
+	_start_spark_loop()
+
+
+func _sweep_title_shimmer() -> void:
+	if _title == null or _fx_host == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	var shine := ColorRect.new()
+	shine.color = Color(COL_TITLE, 0.55)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.size = Vector2(24, _title.size.y + 8)
+	shine.position = _title.global_position - global_position + Vector2(-20, -4)
+	_fx_host.add_child(shine)
+	var dest_x: float = shine.position.x + _title.size.x + 40.0
+	var tw := JuiceUi.process_tween(self)
+	tw.tween_property(shine, "position:x", dest_x, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(shine, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(shine.queue_free)
+
+
+func _start_spark_loop() -> void:
+	if JuiceUi.reduce_motion_enabled(self):
+		return
+	_spark_loop = true
+	_spawn_spark_wave()
+
+
+func _spawn_spark_wave() -> void:
+	if not visible or not _spark_loop or _fx_host == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	for i in 18:
 		var spark := ColorRect.new()
 		spark.color = COL_TITLE if i % 3 != 0 else Color("f4ede3")
 		spark.size = Vector2(4 + (i % 3) * 2, 4 + (i % 2) * 2)
 		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spark.position = Vector2(80.0 + (i * 53) % 1520, -20.0 - (i % 7) * 12.0)
 		_fx_host.add_child(spark)
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		var tw := JuiceUi.process_tween(self)
 		var land_y: float = 200.0 + (i * 37) % 600
-		tw.tween_property(spark, "position:y", land_y, 0.9 + (i % 5) * 0.08)
-		tw.parallel().tween_property(spark, "modulate:a", 0.0, 1.1)
+		tw.tween_property(spark, "position:y", land_y, 0.75 + (i % 5) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(spark, "modulate:a", 0.0, 0.95)
 		tw.tween_callback(spark.queue_free)
+	if _spark_tw != null and is_instance_valid(_spark_tw):
+		_spark_tw.kill()
+	_spark_tw = JuiceUi.process_tween(self)
+	_spark_tw.tween_interval(0.9)
+	_spark_tw.tween_callback(_spawn_spark_wave)
 
 
 func _stop_fx() -> void:
+	_spark_loop = false
+	if _spark_tw != null and is_instance_valid(_spark_tw):
+		_spark_tw.kill()
+		_spark_tw = null
+	if _open_tw != null and is_instance_valid(_open_tw):
+		_open_tw.kill()
+		_open_tw = null
 	if _fx_host == null:
 		return
 	for c in _fx_host.get_children():
 		c.queue_free()
+	if _full:
+		_full.scale = Vector2.ONE
+		_full.rotation_degrees = 0.0
 
 
 func _process(delta: float) -> void:

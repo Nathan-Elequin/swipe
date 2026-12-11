@@ -132,9 +132,9 @@
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
 		"monster:zombie": 1794599918.52554,
-		"monster:speed_demon": 1796967743.0368516,
-		"monster:brick": 1797040000,
-		"monster:shadow_puppet": 1796968800,
+		"monster:speed_demon": 1797051000.0,
+		"monster:brick": 1797052000.0,
+		"monster:shadow_puppet": 1796968800.0,
 		"item:hammock": 1796971731.563097,
 		"item:wastebasket": 1796971731.5630977,
 		"item:cleaver": 1796972035.76,
@@ -152,5 +152,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {},
-	"updated": "2026-12-11T07:17:00"
+	"updated": "2026-12-11T08:15:00"
 }

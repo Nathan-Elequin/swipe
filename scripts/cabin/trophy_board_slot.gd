@@ -253,12 +253,38 @@ func play_claim_pop() -> void:
 	apply_state(&"claimed")
 	if reduce_motion or _sprite == null:
 		return
-	_sprite.scale = Vector2(1.15, 1.15)
+	var ts := maxf(Engine.time_scale, 0.001)
+	var JuiceHome := preload("res://scripts/fx/juice_home.gd")
+	## Drop-in: y −18→0, squash 1.18/0.86 → 1.0 BACK, then metal ring.
+	_sprite.position.y = -18.0
+	_sprite.scale = Vector2(1.18, 0.86)
 	_sprite.modulate = Color(1.6, 1.6, 1.6, 1.0)
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(_sprite, "scale", Vector2.ONE, 0.18 / maxf(Engine.time_scale, 0.001))
-	tw.tween_property(_sprite, "modulate", Color(1.08, 1.06, 1.02, 1.0), 0.5 / maxf(Engine.time_scale, 0.001))
+	tw.tween_property(_sprite, "position:y", 0.0, 0.14 / ts).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().set_parallel(false)
+	tw.tween_property(_sprite, "scale", Vector2.ONE, 0.16 / ts).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_sprite, "modulate", Color(1.08, 1.06, 1.02, 1.0), 0.5 / ts)
+	## Metal ring expands 0.6→1.4, alpha 0.8→0, 0.3s.
+	var ring := ColorRect.new()
+	ring.name = "ClaimMetalRing"
+	ring.color = JuiceHome.claim_metal_color(claim_metal)
+	ring.color.a = 0.8
+	ring.size = Vector2(48, 48)
+	ring.pivot_offset = ring.size * 0.5
+	ring.position = size * 0.5 - ring.size * 0.5
+	ring.scale = Vector2.ONE * 0.6
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = 5
+	add_child(ring)
+	var twr := create_tween()
+	twr.set_parallel(true)
+	twr.tween_property(ring, "scale", Vector2.ONE * 1.4, 0.3 / ts).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	twr.tween_property(ring, "modulate:a", 0.0, 0.3 / ts)
+	twr.chain().tween_callback(func() -> void:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	)
 
 
 ## Tiny one-shot shine on claimed plinth (~0.3 s white sweep).
