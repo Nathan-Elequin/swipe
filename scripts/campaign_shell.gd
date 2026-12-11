@@ -143,6 +143,8 @@ static func normalize(state: Dictionary) -> void:
 	## Slice 10: Verdant-start chain + Abyss clear tracking for Tithe throw ending.
 	run["started_verdant"] = bool(run.get("started_verdant", false))
 	run["abyss_cleared"] = bool(run.get("abyss_cleared", false))
+	run["mill_seen_monsters"] = _coerce_mill_seen(run.get("mill_seen_monsters", {}))
+	run["mill_seen_items"] = _coerce_mill_seen(run.get("mill_seen_items", {}))
 	state["run"] = run
 	if bool(run.get("endless", false)) and bool(run.get("active", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
@@ -458,8 +460,10 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 		## Slice 10: true ending needs Verdant start + full chain (one continuous run).
 		"started_verdant": (not endless) and idx == 0,
 		"abyss_cleared": false,
+		"mill_seen_monsters": empty_mill_seen(),
+		"mill_seen_items": empty_mill_seen(),
 	}
-	## Deadlies unique inside this run only, not across the save.
+	## Legacy field; mill bags on the run are the live uniqueness lists.
 	state["seen_deadly"] = []
 	if endless:
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), 1)
@@ -555,9 +559,6 @@ static func push_deeper(rules: Dictionary, state: Dictionary) -> bool:
 	if bool(run.get("endless", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), depth)
-		var loop_len: int = biomes_of(rules).size()
-		if loop_len > 0 and int(run.get("biome_index", 0)) % loop_len == 0:
-			state["seen_deadly"] = []
 	return true
 
 
@@ -1033,13 +1034,171 @@ static func take_pair(rng: RandomNumberGenerator, items: Array, tier: int, exclu
 	return picked
 
 
+static func empty_mill_seen() -> Dictionary:
+	return {"1": [], "2": [], "3": []}
+
+
+static func mill_seen_monsters_of(state: Dictionary) -> Dictionary:
+	normalize(state)
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return empty_mill_seen()
+	var seen: Dictionary = _coerce_mill_seen(run.get("mill_seen_monsters", {}))
+	run["mill_seen_monsters"] = seen
+	return seen
+
+
+static func mill_seen_items_of(state: Dictionary) -> Dictionary:
+	normalize(state)
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return empty_mill_seen()
+	var seen: Dictionary = _coerce_mill_seen(run.get("mill_seen_items", {}))
+	run["mill_seen_items"] = seen
+	return seen
+
+
+static func telegraph_seen_ids(state: Dictionary) -> Array:
+	## Map walkers: hide Deadlies already seated this outing.
+	var out: Array = []
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) == TYPE_DICTIONARY and bool(run.get("active", false)):
+		var seen: Dictionary = _coerce_mill_seen(run.get("mill_seen_monsters", {}))
+		for raw in seen.get("3", []):
+			var sid := str(raw)
+			if sid != "" and not out.has(sid):
+				out.append(sid)
+	var legacy: Variant = state.get("seen_deadly", [])
+	if typeof(legacy) == TYPE_ARRAY or typeof(legacy) == TYPE_PACKED_STRING_ARRAY:
+		for raw_l in legacy:
+			var lid := str(raw_l)
+			if lid != "" and not out.has(lid):
+				out.append(lid)
+	return out
+
+
+## Pick one id of this rank. Mutates `seen[tier]`. After the leftover bag is empty,
+## clears that rank's seen and may repeat an id already in `chosen` (keep the mix).
+static func pull_from_rank_bag(
+	rng: RandomNumberGenerator,
+	available: Array,
+	seen: Dictionary,
+	tier: int,
+	chosen: Array,
+	exclude: Array = []
+) -> String:
+	var key := str(maxi(1, tier))
+	_coerce_mill_seen(seen)
+	var used: Array = seen[key]
+	var skip := {}
+	for raw_ex in exclude:
+		var eid := str(raw_ex)
+		if eid != "":
+			skip[eid] = true
+	var leftover: Array = []
+	for raw_a in available:
+		var aid := str(raw_a)
+		if aid == "" or skip.has(aid) or used.has(aid):
+			continue
+		if not leftover.has(aid):
+			leftover.append(aid)
+	var reset := false
+	if leftover.is_empty():
+		used.clear()
+		reset = true
+		for raw_b in available:
+			var bid := str(raw_b)
+			if bid == "":
+				continue
+			if skip.has(bid) and available.size() > skip.size():
+				continue
+			if not leftover.has(bid):
+				leftover.append(bid)
+		if leftover.is_empty():
+			for raw_c in available:
+				var cid := str(raw_c)
+				if cid != "" and not leftover.has(cid):
+					leftover.append(cid)
+	if leftover.is_empty():
+		return ""
+	if not reset:
+		var unique_only: Array = []
+		for raw_u in leftover:
+			if not chosen.has(str(raw_u)):
+				unique_only.append(str(raw_u))
+		if not unique_only.is_empty():
+			leftover = unique_only
+	var pick := str(leftover[rng.randi_range(0, leftover.size() - 1)])
+	if pick != "" and not used.has(pick):
+		used.append(pick)
+	seen[key] = used
+	return pick
+
+
+static func take_item_from_bag(
+	rng: RandomNumberGenerator,
+	items: Array,
+	seen: Dictionary,
+	tier: int,
+	exclude: Array = []
+) -> String:
+	_coerce_mill_seen(seen)
+	var available: Array = []
+	var tier_of := {}
+	for raw in items:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var it: Dictionary = raw
+		var id := str(it.get("id", ""))
+		if id == "":
+			continue
+		var t: int = maxi(1, int(it.get("tier", 1)))
+		if tier > 0 and t != tier:
+			continue
+		if not available.has(id):
+			available.append(id)
+		tier_of[id] = t
+	if available.is_empty() and tier > 0:
+		return take_item_from_bag(rng, items, seen, 0, exclude)
+	if available.is_empty():
+		return ""
+	if tier > 0:
+		return pull_from_rank_bag(rng, available, seen, tier, [], exclude)
+	var skip := {}
+	for raw_ex in exclude:
+		var eid := str(raw_ex)
+		if eid != "":
+			skip[eid] = true
+	var leftover: Array = []
+	for aid in available:
+		var sid := str(aid)
+		if skip.has(sid):
+			continue
+		var rt: int = int(tier_of.get(sid, 1))
+		var used: Array = seen.get(str(rt), [])
+		if typeof(used) == TYPE_ARRAY and used.has(sid):
+			continue
+		leftover.append(sid)
+	if leftover.is_empty():
+		for tclear in [1, 2, 3]:
+			var bucket: Variant = seen.get(str(tclear), [])
+			if typeof(bucket) == TYPE_ARRAY:
+				(bucket as Array).clear()
+		for aid2 in available:
+			var sid2 := str(aid2)
+			if sid2 != "" and not skip.has(sid2):
+				leftover.append(sid2)
+		if leftover.is_empty():
+			leftover = available.duplicate()
+	if leftover.is_empty():
+		return ""
+	var pick := str(leftover[rng.randi_range(0, leftover.size() - 1)])
+	_mark_seen_tier(seen, int(tier_of.get(pick, 1)), pick)
+	return pick
+
+
 static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Array, biome_id: String, used_deadly: Variant = null) -> Dictionary:
-	var banned := {}
-	if typeof(used_deadly) == TYPE_ARRAY:
-		for raw_used in used_deadly:
-			var uid := str(raw_used)
-			if uid != "":
-				banned[uid] = true
+	var seen: Dictionary = _seen_from_compose_arg(used_deadly)
 	var open: Array = []
 	for raw_m in monsters:
 		if typeof(raw_m) != TYPE_DICTIONARY:
@@ -1047,8 +1206,6 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 		var m: Dictionary = raw_m
 		var mid := str(m.get("id", ""))
 		if mid == "":
-			continue
-		if int(m.get("tier", 0)) == 3 and banned.has(mid):
 			continue
 		open.append(m)
 	var mix := mix_for(rules, biome_id)
@@ -1063,13 +1220,15 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 	for tier in [3, 1, 2]:
 		var left: int = int(want.get(tier, 0))
 		while left > 0:
-			var id := _pull(rng, open, chosen, tier, false)
+			var id := _pull_bagged(rng, open, chosen, tier, seen, false)
+			if id == "":
+				id = _pull_bagged(rng, open, chosen, tier, seen, true)
 			if id == "":
 				break
 			chosen.append(id)
 			left -= 1
 	while chosen.size() < need:
-		var filler := _pull(rng, open, chosen, 0, true)
+		var filler := _pull_bagged(rng, open, chosen, 0, seen, true)
 		if filler == "":
 			break
 		var ft := _tier_of_id(open, filler)
@@ -1077,6 +1236,7 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 			var other := _pull(rng, open, chosen, -3, true)
 			if other != "":
 				filler = other
+				_mark_seen_id(seen, open, filler)
 		chosen.append(filler)
 	if chosen.size() < need and not open.is_empty():
 		var guard := 0
@@ -1086,9 +1246,8 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 			var aid := str(any.get("id", ""))
 			if aid == "":
 				continue
-			if int(any.get("tier", 0)) == 3 and (chosen.has(aid) or _count_tier(open, chosen, 3) >= int(want.get(3, 0))):
-				continue
 			chosen.append(aid)
+			_mark_seen_id(seen, open, aid)
 	if chosen.size() > need:
 		chosen = chosen.slice(0, need)
 	_shuffle(rng, chosen)
@@ -1097,23 +1256,21 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 		if _tier_of_id(open, str(id2)) == 3:
 			var boss := str(id2)
 			telegraph.append(boss)
-			if typeof(used_deadly) == TYPE_ARRAY and not used_deadly.has(boss):
-				used_deadly.append(boss)
+	_sync_legacy_deadly(used_deadly, seen)
 	return {"ids": chosen, "telegraph": telegraph, "short": chosen.size() < need}
 
 
-## Seed every biome's next-run deck once, with Deadlies unique across b1..b5.
-## Does not touch state.seen_deadly — that stays a per-run memory.
+## Seed every biome's next-run deck once. Rank bags are spent on consume / arm_delve,
+## not here, so a Crystal start is not starved by an unused Verdant preview.
 static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, seed: int) -> void:
 	normalize(state)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed != 0 else 1
-	var used: Array = []
 	var deals: Dictionary = {}
 	for n in range(1, 6):
 		var pool := "b%d" % n
 		var slice: Array = rows_for_biome(rules, state, rows, pool)
-		var deal: Dictionary = compose(rules, rng, slice, pool, used)
+		var deal: Dictionary = compose(rules, rng, slice, pool, empty_mill_seen())
 		deals[pool] = {
 			"ids": (deal.get("ids", []) as Array).duplicate(),
 			"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
@@ -1130,8 +1287,8 @@ static func note_endless_depth(state: Dictionary, dungeon_n: int) -> void:
 	state["endless_best"] = maxi(int(state.get("endless_best", 0)), maxi(1, dungeon_n))
 
 
-## Consume a seeded biome deal for arm_delve. Filters against seen_deadly, refills
-## via compose when short, then appends the final telegraph to seen_deadly.
+## Consume a seeded biome deal for arm_delve. Drops names already in this outing's
+## rank bags, refills via compose (which spends those bags), then writes mill seen.
 static func consume_next_run_deal(
 	rules: Dictionary,
 	state: Dictionary,
@@ -1140,7 +1297,12 @@ static func consume_next_run_deal(
 	rng: RandomNumberGenerator
 ) -> Dictionary:
 	normalize(state)
-	var used: Array = state["seen_deadly"]
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	for tpre in [1, 2, 3]:
+		if _rank_leftover_empty(rows, seen, tpre):
+			var kpre := str(tpre)
+			if typeof(seen.get(kpre, null)) == TYPE_ARRAY:
+				(seen[kpre] as Array).clear()
 	var nr: Variant = state.get("next_run", {})
 	var deals: Dictionary = {}
 	if typeof(nr) == TYPE_DICTIONARY:
@@ -1148,53 +1310,43 @@ static func consume_next_run_deal(
 		if typeof(raw_deals) == TYPE_DICTIONARY:
 			deals = raw_deals
 	if not deals.has(biome_id):
-		var fallback: Dictionary = compose(rules, rng, rows, biome_id, used)
-		state["seen_deadly"] = used
+		var fallback: Dictionary = compose(rules, rng, rows, biome_id, seen)
+		_write_monster_seen(state, seen)
 		return fallback
 	var seeded: Dictionary = deals[biome_id]
 	var ids: Array = []
-	var telegraph: Array = []
 	for raw_id in seeded.get("ids", []):
 		var sid := str(raw_id)
-		if sid != "" and not used.has(sid):
+		if sid == "":
+			continue
+		var t: int = _tier_of_id(rows, sid)
+		if t < 1:
+			t = 1
+		if _rank_leftover_has(rows, seen, t, sid):
 			ids.append(sid)
-	for raw_tel in seeded.get("telegraph", []):
-		var tid := str(raw_tel)
-		if tid != "" and not used.has(tid):
-			telegraph.append(tid)
+			_mark_seen_tier(seen, t, sid)
 	var mix := mix_for(rules, biome_id)
-	var want_deadly: int = int(mix.get("deadly", 0))
+	var want := {
+		1: int(mix.get("weak", 0)),
+		2: int(mix.get("tough", 0)),
+		3: int(mix.get("deadly", 0)),
+	}
 	var counts := deck_counts(rules)
 	var need: int = counts.x + counts.y
-	if telegraph.size() < want_deadly or ids.size() < need:
-		var banned: Array = used.duplicate()
-		for keep_t in telegraph:
-			if not banned.has(keep_t):
-				banned.append(keep_t)
-		var refill: Dictionary = compose(rules, rng, rows, biome_id, banned)
-		for add_t in refill.get("telegraph", []):
-			var ats := str(add_t)
-			if telegraph.size() >= want_deadly:
-				break
-			if ats == "" or telegraph.has(ats):
-				continue
-			telegraph.append(ats)
-			if not ids.has(ats):
-				ids.append(ats)
-		for add_id in refill.get("ids", []):
-			if ids.size() >= need:
-				break
-			var aid := str(add_id)
-			if aid == "" or ids.has(aid) or used.has(aid):
-				continue
-			ids.append(aid)
+	var short := false
+	for tcheck in [1, 2, 3]:
+		if _count_tier(rows, ids, tcheck) < int(want.get(tcheck, 0)):
+			short = true
+			break
+	if ids.size() < need or short:
+		_fill_remaining(rules, rng, rows, biome_id, ids, seen)
 		if ids.size() > need:
 			ids = ids.slice(0, need)
-	for boss in telegraph:
-		var bid := str(boss)
-		if bid != "" and not used.has(bid):
-			used.append(bid)
-	state["seen_deadly"] = used
+	var telegraph: Array = []
+	for id2 in ids:
+		if _tier_of_id(rows, str(id2)) == 3:
+			telegraph.append(str(id2))
+	_write_monster_seen(state, seen)
 	return {"ids": ids, "telegraph": telegraph, "short": ids.size() < need}
 
 
@@ -1318,6 +1470,168 @@ static func _clean_id_list(raw: Variant) -> Array:
 	return clean
 
 
+static func _coerce_mill_seen(raw: Variant) -> Dictionary:
+	var d: Dictionary = empty_mill_seen()
+	if typeof(raw) == TYPE_DICTIONARY:
+		d = raw
+	for t in [1, 2, 3]:
+		var key := str(t)
+		var bucket: Variant = d.get(key, d.get(t, []))
+		var clean: Array = []
+		if typeof(bucket) == TYPE_ARRAY or typeof(bucket) == TYPE_PACKED_STRING_ARRAY:
+			for raw_id in bucket:
+				var sid := str(raw_id)
+				if sid != "" and not clean.has(sid):
+					clean.append(sid)
+		d[key] = clean
+		if d.has(t) and typeof(t) == TYPE_INT:
+			d.erase(t)
+	return d
+
+
+static func _seen_from_compose_arg(used_deadly: Variant) -> Dictionary:
+	if typeof(used_deadly) == TYPE_DICTIONARY:
+		return _coerce_mill_seen(used_deadly)
+	var seen := empty_mill_seen()
+	if typeof(used_deadly) == TYPE_ARRAY:
+		seen["3"] = used_deadly
+	return seen
+
+
+static func _sync_legacy_deadly(used_deadly: Variant, seen: Dictionary) -> void:
+	if typeof(used_deadly) != TYPE_ARRAY:
+		return
+	var t3: Array = seen.get("3", [])
+	for raw in t3:
+		var sid := str(raw)
+		if sid != "" and not used_deadly.has(sid):
+			used_deadly.append(sid)
+
+
+static func _write_monster_seen(state: Dictionary, seen: Dictionary) -> void:
+	var run: Dictionary = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		run = _idle_run()
+	run["mill_seen_monsters"] = _coerce_mill_seen(seen)
+	state["run"] = run
+	state["seen_deadly"] = (run["mill_seen_monsters"].get("3", []) as Array).duplicate()
+
+
+static func _mark_seen_tier(seen: Dictionary, tier: int, id: String) -> void:
+	if id == "":
+		return
+	_coerce_mill_seen(seen)
+	var key := str(maxi(1, tier))
+	if typeof(seen.get(key, null)) != TYPE_ARRAY:
+		seen[key] = []
+	if not (seen[key] as Array).has(id):
+		(seen[key] as Array).append(id)
+
+
+static func _mark_seen_id(seen: Dictionary, monsters: Array, id: String) -> void:
+	_mark_seen_tier(seen, _tier_of_id(monsters, id), id)
+
+
+static func _ids_of_tier(monsters: Array, tier: int) -> Array:
+	var out: Array = []
+	for raw in monsters:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = raw
+		var id := str(m.get("id", ""))
+		if id == "" or out.has(id):
+			continue
+		var t := int(m.get("tier", 0))
+		if tier > 0 and t != tier:
+			continue
+		if tier == -3 and t == 3:
+			continue
+		out.append(id)
+	return out
+
+
+static func _rank_leftover_has(monsters: Array, seen: Dictionary, tier: int, id: String) -> bool:
+	if id == "":
+		return false
+	var used: Array = _coerce_mill_seen(seen).get(str(maxi(1, tier)), [])
+	if used.has(id):
+		return false
+	return _ids_of_tier(monsters, tier).has(id) or _tier_of_id(monsters, id) == tier
+
+
+static func _rank_leftover_empty(monsters: Array, seen: Dictionary, tier: int) -> bool:
+	var ids: Array = _ids_of_tier(monsters, tier)
+	if ids.is_empty():
+		return true
+	var used: Array = _coerce_mill_seen(seen).get(str(maxi(1, tier)), [])
+	for id in ids:
+		if not used.has(str(id)):
+			return false
+	return true
+
+
+static func _fill_remaining(
+	rules: Dictionary,
+	rng: RandomNumberGenerator,
+	rows: Array,
+	biome_id: String,
+	ids: Array,
+	seen: Dictionary
+) -> void:
+	var mix := mix_for(rules, biome_id)
+	var want := {
+		1: int(mix.get("weak", 0)),
+		2: int(mix.get("tough", 0)),
+		3: int(mix.get("deadly", 0)),
+	}
+	var need: int = deck_counts(rules).x + deck_counts(rules).y
+	for tier in [3, 1, 2]:
+		while _count_tier(rows, ids, int(tier)) < int(want.get(tier, 0)) and ids.size() < need:
+			var id := _pull_bagged(rng, rows, ids, int(tier), seen, false)
+			if id == "":
+				id = _pull_bagged(rng, rows, ids, int(tier), seen, true)
+			if id == "":
+				break
+			ids.append(id)
+	while ids.size() < need:
+		var filler := _pull_bagged(rng, rows, ids, 0, seen, true)
+		if filler == "":
+			break
+		ids.append(filler)
+
+
+static func _pull_bagged(
+	rng: RandomNumberGenerator,
+	monsters: Array,
+	chosen: Array,
+	tier: int,
+	seen: Dictionary,
+	relax: bool
+) -> String:
+	var available: Array = _ids_of_tier(monsters, tier)
+	if not relax:
+		var legal: Array = []
+		for aid in available:
+			var row: Dictionary = {}
+			for raw in monsters:
+				if str((raw as Dictionary).get("id", "")) == str(aid):
+					row = raw
+					break
+			if row.is_empty() or _blocked(monsters, chosen, row):
+				continue
+			legal.append(str(aid))
+		available = legal
+	if available.is_empty():
+		return ""
+	var use_tier: int = tier if tier > 0 else 1
+	if tier <= 0:
+		for raw in monsters:
+			if str((raw as Dictionary).get("id", "")) == str(available[0]):
+				use_tier = maxi(1, int((raw as Dictionary).get("tier", 1)))
+				break
+	return pull_from_rank_bag(rng, available, seen, use_tier, chosen, [])
+
+
 static func _idle_run() -> Dictionary:
 	return {
 		"active": false,
@@ -1329,6 +1643,9 @@ static func _idle_run() -> Dictionary:
 		"final_clear_eligible": false,
 		"started_verdant": false,
 		"abyss_cleared": false,
+		## Per-rank mill bags for this outing. Cabin / death / Brand New replace the run.
+		"mill_seen_monsters": empty_mill_seen(),
+		"mill_seen_items": empty_mill_seen(),
 	}
 
 

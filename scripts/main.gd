@@ -4472,11 +4472,8 @@ func _campaign_arm_delve() -> void:
 	var loop_n: int = CAMPAIGN_SHELL.biomes_of(_campaign.rules).size()
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
-		var used: Array = _campaign.state.get("seen_deadly", [])
-		if typeof(used) != TYPE_ARRAY:
-			used = []
-		deal = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, used)
-		_campaign.state["seen_deadly"] = used
+		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
+		deal = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
 	else:
 		deal = CAMPAIGN_SHELL.consume_next_run_deal(
 			_campaign.rules, _campaign.state, rows, biome, rng
@@ -4626,21 +4623,51 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 
 
 
-func _campaign_draw_pair(tier: int) -> Array:
+func _campaign_item_entries_from_pool() -> Array:
 	var entries: Array = []
 	for id in item_pool:
 		var card: Dictionary = items_by_id.get(str(id), {})
 		entries.append({"id": str(id), "tier": int(card.get("tier", 1))})
-	var picked: Array = CAMPAIGN_SHELL.take_pair(rng, entries, tier, _campaign_exclude)
+	return entries
+
+
+func _campaign_take_item(tier: int, exclude_id: String) -> String:
+	if _campaign == null:
+		return ""
+	if item_pool.is_empty():
+		_challenge_reshuffle_items()
+	var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_items_of(_campaign.state)
+	var exclude: Array = []
+	if exclude_id != "":
+		exclude.append(exclude_id)
+	for extra in _campaign_exclude:
+		var ex := str(extra)
+		if ex != "" and not exclude.has(ex):
+			exclude.append(ex)
+	var iid: String = CAMPAIGN_SHELL.take_item_from_bag(
+		rng, _campaign_item_entries_from_pool(), seen, tier, exclude
+	)
+	if iid == "":
+		_challenge_reshuffle_items()
+		iid = CAMPAIGN_SHELL.take_item_from_bag(
+			rng, _campaign_item_entries_from_pool(), seen, tier, exclude
+		)
+	if iid != "":
+		item_pool.erase(iid)
+		_campaign.write()
+	return iid
+
+
+func _campaign_draw_pair(tier: int) -> Array:
+	var a: String = _campaign_take_item(tier, "")
+	var b: String = _campaign_take_item(tier, a)
 	_campaign_exclude.clear()
 	var out: Array = []
-	for raw in picked:
-		var iid := str(raw)
-		if iid == "":
+	for iid in [a, b]:
+		if str(iid) == "":
 			continue
-		item_pool.erase(iid)
-		var made: Dictionary = _make_item(iid)
-		_stamp_pack(made, _pack_tier_for(iid, items_by_id, tier), "draft")
+		var made: Dictionary = _make_item(str(iid))
+		_stamp_pack(made, _pack_tier_for(str(iid), items_by_id, tier), "draft")
 		out.append(made)
 	return out
 
@@ -6759,6 +6786,8 @@ func _challenge_take_monster() -> String:
 
 
 func _challenge_take_item(tier: int, exclude_id: String) -> String:
+	if _campaign_on:
+		return _campaign_take_item(tier, exclude_id)
 	if _latest_rig:
 		var forced: String = _take_latest_queued(_latest_item_q, item_pool, exclude_id, false)
 		if forced != "":
@@ -7497,11 +7526,8 @@ func _challenge_refill_empty_seats(seq: int) -> bool:
 		var rows: Array = CAMPAIGN_SHELL.rows_for_biome(
 			_campaign.rules, _campaign.state, _campaign_rows(false), biome
 		)
-		var used: Array = _campaign.state.get("seen_deadly", [])
-		if typeof(used) != TYPE_ARRAY:
-			used = []
-		var deal: Dictionary = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, used)
-		_campaign.state["seen_deadly"] = used
+		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
+		var deal: Dictionary = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
 		_campaign_queue = deal.get("ids", [])
 		_campaign.write()
 		for queued in _campaign_queue:
@@ -28074,10 +28100,18 @@ func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
 	if _latest_rig:
 		id = _take_latest_queued(_latest_item_q, item_pool, "", false)
 	if id == "":
-		id = _take_card(item_pool, items_by_id, "", 0)
+		if _campaign_on:
+			id = _campaign_take_item(_challenge_roll_tier(), "")
+			if id == "":
+				id = _campaign_take_item(0, "")
+		else:
+			id = _take_card(item_pool, items_by_id, "", 0)
 	if id == "" and adventure:
 		_challenge_reshuffle_items()
-		id = _take_card(item_pool, items_by_id, "", 0)
+		if _campaign_on:
+			id = _campaign_take_item(0, "")
+		else:
+			id = _take_card(item_pool, items_by_id, "", 0)
 	if id == "":
 		return
 	var it: Dictionary = _make_item(id)
