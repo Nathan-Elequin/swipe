@@ -35,8 +35,13 @@
     "why": "Third show 2026-12-11 Padlock Paper Fight reply; leave out unless Nathan asks."
   },
   "617": {
+    "shown": 2,
+    "retired": true,
+    "why": "Merged 2026-12-11; leave out unless Nathan asks."
+  },
+  "618": {
     "shown": 1,
     "retired": false,
-    "why": "First show in Play Latest fix cloud agent report 2026-12-11"
+    "why": "First show in Play Latest campaign-fight follow-up 2026-12-11"
   }
 }
