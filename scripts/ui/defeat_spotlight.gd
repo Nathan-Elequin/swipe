@@ -9,6 +9,7 @@ signal quick_pressed
 signal sequence_ready
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const QUOTE_FADE_S := 2.0
@@ -23,6 +24,7 @@ const WAX_SEAL_BROKEN := "res://assets/dungeon/home/overlays/wax_seal_broken.png
 
 var _root: Control
 var _black: ColorRect
+var _vignette: TextureRect
 var _spot: ColorRect
 var _death_plate: TextureRect = null
 var _shadow: ColorRect
@@ -166,7 +168,7 @@ func play_sequence(wheel: Node, art) -> void:
 	_input_lock.mouse_filter = Control.MOUSE_FILTER_STOP
 	_sync_sprout_frame()
 	# Soft cone / painted plate drops onto Sprout (~0.3s). Timing unchanged.
-	var spot_tw := create_tween()
+	var spot_tw := JuiceUi.process_tween(self)
 	spot_tw.set_trans(Tween.TRANS_SINE)
 	spot_tw.set_ease(Tween.EASE_OUT)
 	if _death_plate != null:
@@ -181,34 +183,44 @@ func play_sequence(wheel: Node, art) -> void:
 	if token != _seq:
 		return
 	_sync_sprout_frame()
-	# Quote + intact seal fade in together; quote drifts up ~12px over ~2s.
-	_quote_y = _quote_home_y() + QUOTE_DRIFT_PX
-	_quote_box.modulate.a = 0.0
-	_reset_seal(false)
-	_quote_tweening = true
-	var q_tw := create_tween()
-	q_tw.set_parallel(true)
-	q_tw.set_trans(Tween.TRANS_SINE)
-	q_tw.set_ease(Tween.EASE_OUT)
-	q_tw.tween_property(_quote_box, "modulate:a", 1.0, QUOTE_FADE_S)
-	q_tw.tween_method(_set_quote_y, _quote_y, _quote_home_y(), QUOTE_FADE_S)
-	await q_tw.finished
-	_quote_tweening = false
-	_quote_y = _quote_home_y()
+	# Hold on the death pose, then crush color + vignette (no wheel motion).
+	await _wait_hold(0.35)
 	if token != _seq:
 		return
-	# Intact → broken seal crossfade (~0.4s) with a small scale punch.
+	await _play_backdrop_closing(0.5)
+	if token != _seq:
+		return
+	# Title quote stamps in; seal rides with the box.
+	_quote_y = _quote_home_y()
+	_quote_box.modulate.a = 1.0
+	_reset_seal(false)
+	_quote_box.scale = Vector2.ONE
+	_quote_box.pivot_offset = _quote_box.size * 0.5
+	if _quote_box.size.length_squared() < 1.0:
+		_quote_box.pivot_offset = Vector2(320.0, 90.0)
+	_quote_tweening = false
+	var stamp_tw := JuiceUi.stamp_overshoot(self, _quote_box, 1.15, 0.10, 0.12)
+	if stamp_tw != null:
+		await JuiceUi.await_tween(self, stamp_tw)
+	else:
+		_quote_box.scale = Vector2.ONE
+	if token != _seq:
+		return
 	await _play_seal_break()
 	if token != _seq:
 		return
-	# Buttons after seal settles. Broken seal stays visible. Input ignored until now.
+	# Buttons rise in staggered.
 	_btn_row.visible = true
-	_btn_row.modulate.a = 0.0
-	var b_tw := create_tween()
-	b_tw.set_trans(Tween.TRANS_SINE)
-	b_tw.set_ease(Tween.EASE_OUT)
-	b_tw.tween_property(_btn_row, "modulate:a", 1.0, BUTTON_FADE_S)
-	await b_tw.finished
+	_btn_home.modulate.a = 0.0
+	_btn_quick.modulate.a = 0.0
+	var btn_nodes: Array = [_btn_home, _btn_quick]
+	var rise_tw := JuiceUi.stagger_rise(self, btn_nodes, 16.0, 0.18, 0.08, true)
+	if rise_tw != null:
+		await JuiceUi.await_tween(self, rise_tw)
+	else:
+		for n in btn_nodes:
+			if n is CanvasItem:
+				(n as CanvasItem).modulate.a = 1.0
 	if token != _seq:
 		return
 	_btn_home.disabled = false
@@ -241,6 +253,18 @@ func _build() -> void:
 	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_black)
+
+	_vignette = TextureRect.new()
+	_vignette.name = "Vignette"
+	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.texture = _make_edge_vignette()
+	_vignette.modulate = Color(1, 1, 1, 0.0)
+	_vignette.pivot_offset = DESIGN * 0.5
+	_vignette.scale = Vector2(1.35, 1.35)
+	_root.add_child(_vignette)
 
 	_spot = ColorRect.new()
 	_spot.name = "Spotlight"
@@ -531,8 +555,7 @@ func _punch_endless_depth() -> void:
 		return
 	_depth.scale = Vector2(2.6, 2.6)
 	_depth.modulate.a = 0.0
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var tw := JuiceUi.process_tween(self)
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(_depth, "scale", Vector2.ONE, 0.5)
@@ -569,18 +592,88 @@ func _play_seal_break() -> void:
 	_seal.scale = Vector2.ONE
 	_seal_intact.modulate.a = 1.0
 	_seal_broken.modulate.a = 0.0
-	var seal_tw := create_tween()
+	var seal_tw := JuiceUi.process_tween(self)
 	seal_tw.set_parallel(true)
 	seal_tw.set_trans(Tween.TRANS_SINE)
 	seal_tw.set_ease(Tween.EASE_IN_OUT)
 	seal_tw.tween_property(_seal_intact, "modulate:a", 0.0, SEAL_BREAK_S)
 	seal_tw.tween_property(_seal_broken, "modulate:a", 1.0, SEAL_BREAK_S)
-	var punch := create_tween()
-	punch.set_trans(Tween.TRANS_SINE)
-	punch.set_ease(Tween.EASE_OUT)
-	punch.tween_property(_seal, "scale", Vector2(1.08, 1.08), SEAL_BREAK_S * 0.5)
-	punch.tween_property(_seal, "scale", Vector2.ONE, SEAL_BREAK_S * 0.5)
-	await seal_tw.finished
+	var punch := JuiceUi.punch_scale(self, _seal, 1.08, SEAL_BREAK_S * 0.45, SEAL_BREAK_S * 0.55, 1.0)
+	await JuiceUi.await_tween(self, seal_tw)
+	if punch != null and punch.is_valid():
+		await JuiceUi.await_tween(self, punch)
+
+
+func _wait_hold(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	var left := seconds
+	while left > 0.0:
+		await tree.process_frame
+		left -= get_process_delta_time() if get_process_delta_time() > 0.0 else 0.016
+
+
+func _play_backdrop_closing(dur_s: float) -> void:
+	var reduce := JuiceUi.reduce_motion_enabled(self)
+	var desat := Color(0.55, 0.52, 0.48, 1.0)
+	if reduce:
+		_set_backdrop_desat(desat)
+		if _vignette:
+			_vignette.modulate.a = 0.72
+			_vignette.scale = Vector2.ONE
+		return
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for node in [_death_plate, _spot, _sprout]:
+		if node == null or not is_instance_valid(node):
+			continue
+		var ci := node as CanvasItem
+		var from_c: Color = ci.modulate
+		var to_c := Color(desat.r, desat.g, desat.b, from_c.a)
+		tw.tween_method(
+			func(c: Color) -> void:
+				if is_instance_valid(ci):
+					ci.modulate = c
+			,
+			from_c,
+			to_c,
+			dur_s
+		)
+	if _vignette:
+		tw.tween_property(_vignette, "modulate:a", 0.78, dur_s)
+		tw.tween_property(_vignette, "scale", Vector2.ONE, dur_s).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await JuiceUi.await_tween(self, tw)
+
+
+func _set_backdrop_desat(c: Color) -> void:
+	for node in [_death_plate, _spot, _sprout]:
+		if node == null or not is_instance_valid(node):
+			continue
+		var m: Color = node.modulate
+		node.modulate = Color(c.r, c.g, c.b, m.a)
+
+
+func _make_edge_vignette() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([
+		Color(0, 0, 0, 0.0),
+		Color(0, 0, 0, 0.0),
+		Color(0, 0, 0, 0.55),
+		Color(0, 0, 0, 0.92),
+	])
+	g.offsets = PackedFloat32Array([0.0, 0.42, 0.72, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.width = 256
+	tex.height = 256
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.48)
+	tex.fill_to = Vector2(1.0, 0.48)
+	return tex
 
 
 func _layout() -> void:

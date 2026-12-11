@@ -9,6 +9,7 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
 const PRESENTERS := preload("res://scripts/ui/title_presenters.gd")
 const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PRESENT_FRAME_COUNT := 6
 
 const FONT_TITLE := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
@@ -797,6 +798,42 @@ func _on_row_focus(i: int, on: bool) -> void:
 			spr.pause()
 			spr.frame = 0
 			spr.animation = &"idle"
+
+
+func hub_prepare_open() -> void:
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		return
+	for info in _rows:
+		var row: Control = info.get("row")
+		if row == null or not row.visible:
+			continue
+		row.modulate.a = 0.0
+
+
+func hub_stagger_in(host: Node) -> void:
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		for info in _rows:
+			var row: Control = info.get("row")
+			if row != null and row.visible:
+				row.modulate.a = 1.0
+		return
+	var nodes: Array = []
+	for info in _rows:
+		var row2: Control = info.get("row")
+		if row2 != null and row2.visible:
+			nodes.append(row2)
+	JuiceUi.stagger_rise(host, nodes, 16.0, 0.18, 0.05, true)
+
+
+func pulse_option_row(host: Node, id: StringName) -> Tween:
+	for info in _rows:
+		if info.get("id", &"") != id:
+			continue
+		var row: Control = info.get("row")
+		if row == null:
+			return null
+		return JuiceUi.confirm_pulse(host, row)
+	return null
 
 
 func _on_tag_pressed(i: int) -> void:

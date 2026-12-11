@@ -10,6 +10,7 @@ signal closed
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const DEV := preload("res://scripts/dev_flag.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 ## Loom-free held plate (Doop w8wF4MIkv8 → ChatGPT Grandpa plate 2026-10-30).
 ## Fall back to the older inked plate.
@@ -524,21 +525,48 @@ func _add_start(spot: Vector2, biome_name: String, open: bool) -> void:
 func _pulse_focus_stamp(pool: String) -> void:
 	if pool == "" or _pins == null:
 		return
-	for child in _pins.get_children():
-		if not (child is CanvasItem):
-			continue
-		if str(child.get_meta("pool_id", "")) != pool:
-			continue
-		var node := child as Control
-		var base := node.scale
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.set_trans(Tween.TRANS_QUAD)
-		tw.set_ease(Tween.EASE_IN_OUT)
-		for _i in 2:
-			tw.tween_property(node, "scale", base * 1.12, 0.18)
-			tw.tween_property(node, "scale", base, 0.18)
+	var stamp := _pins.get_node_or_null("Stamp_%s" % pool) as Control
+	if stamp == null:
 		return
+	var spot := stamp.position + stamp.pivot_offset
+	if JuiceUi.reduce_motion_enabled(self) or _reduce_motion:
+		stamp.scale = Vector2.ONE
+		return
+	stamp.pivot_offset = Vector2(28, 28)
+	var tw := JuiceUi.process_tween(self)
+	tw.tween_property(stamp, "scale", Vector2.ONE * 0.9, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(stamp, "scale", Vector2.ONE * 1.06, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(stamp, "scale", Vector2.ONE, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_spawn_ink_ring(spot)
+
+
+func _spawn_ink_ring(center: Vector2) -> void:
+	var ring := ColorRect.new()
+	ring.name = "InkRingRipple"
+	ring.color = Color(0.16, 0.10, 0.08, 0.55)
+	ring.size = Vector2(56, 56)
+	ring.position = center - ring.size * 0.5
+	ring.pivot_offset = ring.size * 0.5
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = 6
+	_pins.add_child(ring)
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector2(1.85, 1.85), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	, CONNECT_ONE_SHOT)
+
+
+func _phase_offset_for_pool(pool: String) -> float:
+	var h := int(pool.hash())
+	return float(absi(h) % 160) / 100.0
+
+
+func _find_stamp_for_pool(pool: String) -> WaxStamp:
+	return _pins.get_node_or_null("Stamp_%s" % pool) as WaxStamp
 
 
 func _add_stamp(
@@ -697,30 +725,20 @@ func _add_node_glow(spot: Vector2, pool: String) -> void:
 	glow.z_index = -1
 	glow.modulate = Color(1, 1, 1, 0.75)
 	_pins.add_child(glow)
+	glow.set_meta("pool_id", pool)
 	## Static stamp glow on reduce-motion and web idle (no alpha/frame loop).
-	if _reduce_motion or _web_idle:
+	if _reduce_motion or _web_idle or JuiceUi.reduce_motion_enabled(self):
 		return
-	var frames: Array = []
-	for i in 4:
-		var t: Texture2D = KIT.ui_tex("map/trophy/node_glow_f%d.png" % i)
-		if t != null:
-			frames.append(t)
-	if frames.size() >= 2:
-		glow.texture = frames[0]
-	var tw := create_tween()
-	glow.set_meta("loop_tw", tw)
-	tw.set_loops()
-	## Property tween so set_loops has non-zero duration (Godot 4.7).
-	tw.tween_property(glow, "modulate:a", 0.55, 0.5)
-	tw.tween_property(glow, "modulate:a", 0.85, 0.5)
-	if frames.size() >= 2:
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(glow):
-				var cur: int = int(glow.get_meta("glow_frame", 0))
-				cur = (cur + 1) % frames.size()
-				glow.set_meta("glow_frame", cur)
-				glow.texture = frames[cur]
-		)
+	var stamp := _find_stamp_for_pool(pool)
+	if stamp != null:
+		stamp.pivot_offset = Vector2(28, 28)
+		var breath_tw := JuiceUi.breath_scale_loop(self, stamp, 1.0, 1.04, 1.6)
+		if breath_tw != null:
+			stamp.set_meta("loop_tw", breath_tw)
+	var phase := _phase_offset_for_pool(pool)
+	var alpha_tw := JuiceUi.breath_alpha_loop(self, glow, 0.6, 1.0, 1.6, phase)
+	if alpha_tw != null:
+		glow.set_meta("loop_tw", alpha_tw)
 
 
 ## Slice 3: shortcut badge / pointer chrome removed.
@@ -744,21 +762,72 @@ func _play_reveal_fog(pool: String) -> void:
 	var fog := _pins.get_node_or_null("Fog_%s" % pool) as CanvasItem
 	if fog == null:
 		return
-	if _reduce_motion:
+	if _reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		KIT.cue(_find_sfx(), &"board.fog_clear")
-		var tw := create_tween()
+		var tw := JuiceUi.process_tween(self)
 		tw.tween_property(fog, "modulate:a", 0.0, 0.3)
-		await tw.finished
+		await JuiceUi.await_tween(self, tw)
 		fog.visible = false
 		return
-	for i in 6:
-		if fog is TextureRect:
-			var tex: Texture2D = KIT.ui_tex("map/trophy/fog_clear_f%d.png" % i)
-			if tex != null:
-				(fog as TextureRect).texture = tex
-		await get_tree().create_timer(0.1).timeout
-	fog.visible = false
 	KIT.cue(_find_sfx(), &"board.fog_clear")
+	var center := fog.position + fog.size * 0.5
+	fog.pivot_offset = fog.size * 0.5
+	fog.position = center
+	var part_tw := JuiceUi.process_tween(self)
+	part_tw.set_parallel(true)
+	part_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	part_tw.tween_property(fog, "scale", Vector2(1.5, 1.5), 0.45)
+	part_tw.tween_property(fog, "modulate:a", 0.0, 0.45)
+	await JuiceUi.await_tween(self, part_tw)
+	fog.visible = false
+	var spot := _spot_for_pool(pool)
+	var stamp := _find_stamp_for_pool(pool)
+	if stamp == null and _reveal_pool == pool:
+		## Stamp may land after fog in rebuild — wait one frame for present()+reveal.
+		await get_tree().process_frame
+		stamp = _find_stamp_for_pool(pool)
+	if stamp != null:
+		stamp.pivot_offset = Vector2(28, 56)
+		stamp.scale = Vector2.ONE * 1.3
+		var thunk := JuiceUi.process_tween(self)
+		thunk.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		thunk.tween_property(stamp, "scale", Vector2.ONE, 0.16)
+		JuiceUi.shake_offset(self, _pins, 3.0, 0.14)
+		_spawn_sparkle_ring(spot)
+		await JuiceUi.await_tween(self, thunk)
+	else:
+		_spawn_sparkle_ring(spot)
+
+
+func _spot_for_pool(pool: String) -> Vector2:
+	var biomes: Array = SHELL.biomes_of(_rules)
+	for i in mini(5, biomes.size()):
+		var b: Dictionary = biomes[i]
+		if str(b.get("id", "")) == pool:
+			return TRAIL[i + 1]
+	if pool == "endless":
+		return ENDLESS_AT
+	return TRAIL[1]
+
+
+func _spawn_sparkle_ring(center: Vector2) -> void:
+	var ring := ColorRect.new()
+	ring.name = "RevealSparkle"
+	ring.color = Color("e8c36a", 0.75)
+	ring.size = Vector2(40, 40)
+	ring.position = center - ring.size * 0.5
+	ring.pivot_offset = ring.size * 0.5
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = 8
+	_pins.add_child(ring)
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector2(2.2, 2.2), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.24)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	, CONNECT_ONE_SHOT)
 
 
 ## Slice 3: path / badge reveal ceremony removed.
