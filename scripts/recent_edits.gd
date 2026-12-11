@@ -3,7 +3,10 @@ extends Object
 
 const PATH := "res://data/recent-edits.json"
 const DONE_DIR := "res://design/paper-fight/done"
-const COUNT := 8
+## Play Latest seat/hand sizes. Falls back gracefully when fewer exist.
+const MONSTER_COUNT := 10
+const ITEM_COUNT := 6
+const COUNT := MONSTER_COUNT
 const AUTHOR_LOCK := preload("res://scripts/author_lock.gd")
 const SKIP := {
 	"and": true,
