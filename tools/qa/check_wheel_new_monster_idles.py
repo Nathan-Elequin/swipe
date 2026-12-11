@@ -33,6 +33,9 @@ NEW_IDS = (
 	"brick",
 	"speed_demon",
 	"shadow_puppet",
+	"minotaur",
+	"snitch",
+	"lurker",
 )
 
 # Established controls that must keep multi-frame wheel strips.
