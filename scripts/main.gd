@@ -2693,7 +2693,7 @@ func _open_dev_test() -> void:
 
 
 func _play_latest() -> void:
-	## Direct fight with the newest monsters/items — never the campaign map.
+	## Direct current-mode fight (6 wheel + 4 deck + 3 moves). Never the map, never legacy 10-slice.
 	if not _authoring():
 		return
 	if campaign_map != null and campaign_map.visible:
@@ -2701,38 +2701,155 @@ func _play_latest() -> void:
 			campaign_map.hide_map()
 		else:
 			campaign_map.visible = false
+	_log("on_click", "Play Latest")
+	await _begin_latest_fight()
+
+
+## Play Latest entry: same combat shape as a campaign delve (6+4, 3 moves), seeded from recent-edits.
+func _begin_latest_fight() -> void:
 	_hide_cabin_for_run()
 	_reset_run()
-	_dev_session = true
-	phase = "devtest"
-	draft_action = "place"
-	_dev_review = "latest"
-	if dev_panel:
-		dev_panel.visible = false
-	if log_label:
-		log_label.visible = true
-	_log("on_click", "Play Latest")
-	if not await _dev_fill_latest(false):
+	var mons: PackedStringArray = RECENT_EDITS.latest_ids(
+		"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
+	)
+	var items: PackedStringArray = RECENT_EDITS.latest_ids(
+		"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
+	)
+	if mons.is_empty():
 		phase = "title"
-		_dev_session = false
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		_refresh()
 		return
-	await _dev_enter()
+	_latest_rig = true
+	_latest_rig_request = false
+	_latest_monster_ids = mons
+	_latest_item_ids = items
+	_arm_latest_queues()
+	_arm_rug_secret_for_run()
+	## Adventure flags (not long-drop) unlock the 3 Moves bank + movement arrows.
+	adventure = true
+	challenge_route = false
+	_campaign_on = false
+	_reset_moves()
+	dungeon_index = 1
+	dungeons_cleared = 0
+	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
+	phase = "draft"
+	draft_action = "busy"
+	if dev_panel:
+		dev_panel.visible = false
+	if log_label:
+		log_label.visible = true
+	_telem("mode", {"step": "latest", "kind": "latest"})
+	_telem("run_start", {"mode": "latest", "hp": hp})
+	_log("var", "HP %s" % hp)
+	_log("on_draft", "Play Latest")
+	_refresh()
+	_fill_challenge_pools()
+	_empty_wheel(CHALLENGE_SEATS)
+	await _latest_seat_dungeon(mons)
+	await _latest_grant_hand(items)
+	draft_action = "challenge_begin"
+	phase = "draft"
+	_sort_hotbar()
+	_sync_wheel_stats()
+	_refresh()
+	_layout_play_field()
+	_challenge_begin_play()
+	await _maybe_auto_spin()
+
+
+## Seat the newest monsters: first 6 on the wheel, next 4 into the dungeon deck (no conflict skips).
+func _latest_seat_dungeon(mons: PackedStringArray) -> void:
+	var seq: int = _mill_seq
+	_phantom_hold_enter = true
+	_empty_wheel(CHALLENGE_SEATS)
+	challenge_deck.clear()
+	challenge_draft_plan.clear()
+	challenge_pick_i = 0
+	if dungeon_deck_ui:
+		dungeon_deck_ui.visible = true
+		dungeon_deck_ui.set_count(0)
+	_layout_play_field()
+	var valid: PackedStringArray = PackedStringArray()
+	for raw in mons:
+		var mid0: String = str(raw)
+		if monsters_by_id.get(mid0, {}).is_empty():
+			continue
+		if valid.has(mid0):
+			continue
+		valid.append(mid0)
+	var wheel_n: int = mini(CHALLENGE_SEATS, valid.size())
+	for i in wheel_n:
+		if seq != _mill_seq:
+			return
+		var mid: String = str(valid[i])
+		monster_pool.erase(mid)
+		_latest_monster_q.erase(mid)
+		await _seat_opener(i, mid, "starter")
+		var seated: Dictionary = wheel[i]
+		challenge_draft_plan.append({
+			"tier": _tier_of(seated),
+			"name": str(seated.get("name", "?")),
+			"id": str(seated.get("card_id", "")),
+		})
+		if i < adventure_seat_tiers.size():
+			adventure_seat_tiers[i] = _tier_of(seated)
+	var deck_n: int = mini(RECENT_EDITS.DECK_COUNT, maxi(0, valid.size() - wheel_n))
+	for d in deck_n:
+		if seq != _mill_seq:
+			return
+		var did: String = str(valid[wheel_n + d])
+		monster_pool.erase(did)
+		_latest_monster_q.erase(did)
+		challenge_deck.append(did)
+	if dungeon_deck_ui:
+		dungeon_deck_ui.set_count(challenge_deck.size())
+		if sfx:
+			sfx.play("cloth", -10.0)
+			sfx.play("whoosh", -14.0, 1.2)
+		await dungeon_deck_ui.play_shuffle()
+	_phantom_hold_enter = false
+	if seq == _mill_seq and _phantom_has_any():
+		await _phantom_opening_show()
+	elif seq == _mill_seq:
+		await _phantom_release_enters()
+	_refresh()
+	_layout_play_field()
+
+
+## Put the newest items straight into the hand (no opening draft picks).
+func _latest_grant_hand(items: PackedStringArray) -> void:
+	hotbar.clear()
+	for raw in items:
+		if hotbar.size() >= CHALLENGE_HAND:
+			break
+		var iid: String = str(raw)
+		if items_by_id.get(iid, {}).is_empty():
+			continue
+		if BucketRules.is_always_starter_id(iid):
+			continue
+		item_pool.erase(iid)
+		_latest_item_q.erase(iid)
+		var seated: Dictionary = _make_item(iid)
+		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, int(items_by_id.get(iid, {}).get("tier", 1))), "draft")
+		hotbar.append(seated)
+		_log("on_draft", "gain %s" % seated.get("name", iid))
+	_sort_hotbar()
 
 
 func _dev_fill_latest(noisy: bool = true) -> bool:
 	if phase != "devtest":
 		_open_dev_test()
 	_dev_review = "latest"
-	## Play Latest / Latest fill: 10 newest monsters on the wheel, 6 newest items in hand.
-	_empty_wheel(RECENT_EDITS.MONSTER_COUNT)
+	## Developer Test "Latest" button: fill the editor board from recent-edits.
+	_empty_wheel(CHALLENGE_SEATS)
 	hotbar.clear()
 	_fill_dev_grids()
 	_sync_dev_sort_btns()
 	var mons: PackedStringArray = RECENT_EDITS.latest_ids(
-		"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
+		"monster", monsters_by_id, items_by_id, RECENT_EDITS.WHEEL_COUNT
 	)
 	var items: PackedStringArray = RECENT_EDITS.latest_ids(
 		"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
@@ -3128,7 +3245,7 @@ func _sync_dev_panel() -> void:
 	if dev_panel == null or not dev_panel.visible:
 		return
 	if dev_mon_n:
-		dev_mon_n.text = "Monsters  %s / %s" % [_monsters_left(), maxi(wheel.size(), RECENT_EDITS.MONSTER_COUNT)]
+		dev_mon_n.text = "Monsters  %s / %s" % [_monsters_left(), maxi(wheel.size(), CHALLENGE_SEATS)]
 	if dev_item_n:
 		dev_item_n.text = "Items  %s / %s" % [hotbar.size(), _dev_hand_cap()]
 	if dev_enter:
