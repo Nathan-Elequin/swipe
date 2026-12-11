@@ -26,7 +26,6 @@ var left_it: Dictionary = {}
 var right_it: Dictionary = {}
 var _busy: bool = false
 var _reroll: Button
-var _base_x: float = NAN
 
 
 func setup() -> void:
@@ -147,12 +146,11 @@ func _play_present_juice() -> void:
 		if tw_rm != null:
 			tw_rm.tween_property(self, "modulate:a", 1.0, 0.12)
 		return
-	if is_nan(_base_x):
-		_base_x = position.x
-	position.x = _base_x + 24.0
+	## Fade in without touching position:x — main._place_challenge_draft() owns panel placement.
+	modulate.a = 0.0
 	var tw := JuiceUi.process_tween(self)
 	if tw != null:
-		tw.tween_property(self, "position:x", _base_x, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	## Flip in row card children (uid); skip PickRule divider.
 	var delay := 0.0
 	for c in _row.get_children():
