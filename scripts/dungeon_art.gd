@@ -237,6 +237,7 @@ const ITEM_PNG := {
 	"hammock": "res://assets/dungeon/items/hammock.png",
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
+	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -375,6 +376,9 @@ const MONSTER_PNG := {
 	"collector": "res://assets/dungeon/extra/collector.png",
 	"speed_demon": "res://assets/dungeon/extra/speed_demon.png",
 	"shadow_puppet": "res://assets/dungeon/extra/shadow_puppet.png",
+	"minotaur": "res://assets/dungeon/extra/minotaur.png",
+	"snitch": "res://assets/dungeon/extra/snitch.png",
+	"lurker": "res://assets/dungeon/extra/lurker.png",
 }
 
 var atlas: Texture2D

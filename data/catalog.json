@@ -4893,7 +4893,7 @@
 			"exceptions": "Paper Fight 2026-12-11. Magenta placeholder art.",
 			"explainer": "(Attack 4), then your HP = their HP",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4941,7 +4941,7 @@
 			"exceptions": "Paper Fight 2026-12-11. Magenta placeholder art.",
 			"explainer": "(Attack 2). Defeat → Draw 1",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4989,7 +4989,7 @@
 			"exceptions": "Paper Fight 2026-12-11. Magenta placeholder art.",
 			"explainer": "(1) then (2) then (3) then (4) then (5) Block",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -5036,7 +5036,7 @@
 			"exceptions": "Paper Fight 2026-12-11. Magenta placeholder art.",
 			"explainer": "Select 3. Attack 1 each, in that order.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -5129,7 +5129,7 @@
 			"defined": "Token Curse. Click during a fight: Gain 1 Move, Lose 2 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
 			"exceptions": "Token Curse. Lurker grants it. Paper Fight 2026-12-11. Unique art required.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": true,
 				"grant_only": true
@@ -9790,7 +9790,7 @@
 			"defined": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +1 Attack until that Minotaur is Defeated. Hornet: +1 per fully blocked swing. Net 0 Attack still counts if you had Block.",
 			"exceptions": "Art: minotaur. Paper Fight 2026-12-11. Pool after answers.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -9857,7 +9857,7 @@
 			"defined": "When Snitch Attacks (Done, Pocketwatch, Damsel neighbor swing), living Neighbors of Snitch Gain +2 Attack until that neighbor is Defeated. Immediate. Quiet Bell skips. Damsel's far neighbor is not Snitch's neighbor except on a 3-alive wheel.",
 			"exceptions": "Art: small hooded kenku pointing a finger (wing). Paper Fight 2026-12-11. Pool after answers.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -9924,7 +9924,7 @@
 			"defined": "Each spent Move step (same as Crab; Gain Move is not Move): each living unsilenced Lurker grants 1 Exhaustion (Rust-style copies) after the move/item resolves. Every Spin while Lurker is alive: Lurker Gains +1 HP and +1 Attack per Exhaustion in hand. Quiet Bell skips.",
 			"exceptions": "Art: eldritch lanky slenderman abomination. Paper Fight 2026-12-11. Pool after answers.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
