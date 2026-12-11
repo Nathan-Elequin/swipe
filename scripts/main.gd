@@ -208,6 +208,10 @@ const ITEM_OPS := {
 	"quiet_bell": {"kind": "quiet"},
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
+	"abacus": {"kind": "blk_cycle"},
+	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
+	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
+	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
 	## Slice 8 / SPI-14: Grandpa's Lantern (id tithe_lantern) — pick up to 3, Defeat, grant-only.
@@ -1394,6 +1398,10 @@ func _load_textures() -> void:
 		"net": _tex("res://assets/icons/link.svg"),
 		"iron_chain": _tex("res://assets/icons/link.svg"),
 		"counting_beads": _tex("res://assets/icons/sparkles.svg"),
+		"abacus": _tex("res://assets/icons/shield.svg"),
+		"cleaver": tex_sword,
+		"crowbar": tex_sword,
+		"fan_knives": tex_sword,
 		"last_match": _tex("res://assets/icons/palm.svg"),
 		"measuring_tape": tex_sword,
 		"tithe_lantern": tex_sword,
@@ -11695,7 +11703,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -13796,7 +13804,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -13835,12 +13843,32 @@ func _use_item(uid: int) -> void:
 				"need": _tithe_lantern_need(it),
 				"picked_uids": [],
 			}
+		elif kind == "atk_pick_n":
+			var fan_need: int = _fan_knives_need(it)
+			var fan_live: Array[int] = _mark_targets(kind)
+			if fan_live.size() < fan_need or _oligarch_forcing:
+				var auto_uids: Array = []
+				for fi in fan_live:
+					auto_uids.append(_seat_uid_at(fi))
+					if auto_uids.size() >= fan_need:
+						break
+				await _announce_item_use(it, _item_card_global(uid))
+				await _resolve_fan_knives(auto_uids, it)
+				return
+			pending_mark = {
+				"uid": uid,
+				"kind": kind,
+				"need": fan_need,
+				"picked_uids": [],
+			}
 		else:
 			pending_mark = {"uid": uid, "kind": kind}
 		if kind == "love_potion":
 			_log("on_item_use", "pick two monsters")
 		elif kind == "tithe_lantern":
 			_log("on_item_use", "pick up to %s monsters" % int(pending_mark.get("need", 3)))
+		elif kind == "atk_pick_n":
+			_log("on_item_use", "pick %s enemies" % int(pending_mark.get("need", 3)))
 		else:
 			_log("on_item_use", "pick who attacks across" if kind == "hypnotize" else ("pick a monster" if kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "sling_any" or kind == "hook_swap" else "pick a neighbor"))
 		_loud_mark_prompt(kind)
@@ -14547,6 +14575,48 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				return
 			_log("on_item_use", str(it["name"]))
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
+		"blk_cycle":
+			var abacus_n: int = beads_step
+			var abacus_gain: int = await _gain_blk(maxi(0, abacus_n))
+			_log("on_item_use", str(it["name"]))
+			_log("blk", "+%s  →  %s" % [abacus_gain, blk])
+		"atk_then_set_hp":
+			var cleaver_n: int = int(ops.get("n", 4))
+			last_item_atk = cleaver_n
+			await _play_item_strike_fx(it)
+			var cleaver_ended: bool = await _deal_atk(cleaver_n)
+			if not cleaver_ended:
+				_log("on_item_use", str(it["name"]))
+				_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [cleaver_n, wheel[facing_index]["hp"]])
+				await _cleaver_set_hp_after_hit()
+			if cleaver_ended:
+				it["spent"] = true
+				await _count_item_use()
+				_toss_item(int(it["uid"]), false)
+				return
+		"atk_draw_on_defeat":
+			var crow_n: int = int(ops.get("n", 2))
+			last_item_atk = crow_n
+			await _play_item_strike_fx(it)
+			var crow_ended: bool = await _deal_atk(crow_n)
+			var crow_kill: bool = _last_atk_defeated()
+			if not crow_ended:
+				_log("on_item_use", str(it["name"]))
+				_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [crow_n, wheel[facing_index]["hp"]])
+			it["spent"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if crow_ended:
+				return
+			if crow_kill:
+				await _draw_unseen_item()
+			_sync_wheel_stats()
+			return
+		"atk_pick_n":
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
 		"defeat_only_item":
 			if _defeat_blocked(m):
 				_log("on_item_use", "cannot")
@@ -19435,7 +19505,7 @@ func _sync_hub_cue() -> void:
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
 		var line: String = PLAYER_COPY.text("cue.mark", "Pick a neighbor.")
-		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "tithe_lantern":
+		if mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "tithe_lantern" or mk == "atk_pick_n":
 			line = "Click any monster."
 		elif mk == "love_potion":
 			if int(pending_mark.get("first_uid", -1)) >= 0:
@@ -25668,7 +25738,7 @@ func _neighbor_indices() -> Array[int]:
 
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
-	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern":
+	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		for i in range(wheel.size()):
 			if _can_mark(i, kind):
 				out.append(i)
@@ -25726,6 +25796,15 @@ func _can_mark(index: int, kind: String) -> bool:
 		if _defeat_blocked(wheel[index]):
 			return false
 		return int(wheel[index].get("hp", 0)) == hp
+	if kind == "atk_pick_n":
+		if int(wheel[index].get("hp", 0)) <= 0:
+			return false
+		var fan_picked: Array = pending_mark.get("picked_uids", [])
+		var fan_uid: int = _seat_uid_at(index)
+		for raw in fan_picked:
+			if int(raw) == fan_uid:
+				return false
+		return true
 	## Slice 8: Tithe Lantern — Scythe-style click mark; any living Defeat-able seat.
 	if kind == "tithe_lantern":
 		if int(wheel[index].get("hp", 0)) <= 0:
@@ -25808,6 +25887,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "tithe_lantern":
 		await _apply_tithe_lantern_mark(index)
+		return
+	if kind == "atk_pick_n":
+		await _apply_fan_knives_mark(index)
 		return
 	if not _can_mark(index, kind):
 		if sfx:

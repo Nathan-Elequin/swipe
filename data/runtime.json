@@ -32,7 +32,6 @@
 		"quiet_bell",
 		"net",
 		"iron_chain",
-		"counting_beads",
 		"last_match",
 		"measuring_tape",
 		"mute_stone",
@@ -75,7 +74,11 @@
 		"fairy_in_a_bottle",
 		"tithe_lantern",
 		"hammock",
-		"wastebasket"
+		"wastebasket",
+		"abacus",
+		"cleaver",
+		"crowbar",
+		"fan_knives"
 	],
 	"monsters": [
 		"wizard",
