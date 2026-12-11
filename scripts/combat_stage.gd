@@ -14,6 +14,8 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 
 var art
 var card_id: String = ""
+var _look_id: String = ""
+var _as_shadow: bool = false
 var _idle: Array = []
 var _run: Array = []
 var _fi: float = 0.0
@@ -104,18 +106,20 @@ func setup(p_art) -> void:
 	set_process(true)
 
 
-func show_monster(id: String, p_tier: int = 1) -> void:
+func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
 	card_id = id
+	_look_id = look_id if look_id != "" else id
+	_as_shadow = id == "shadow_puppet"
 	_tier = p_tier
 	_idle = []
 	if art:
 		if art.has_method("monster_portrait_frames"):
-			_idle = art.monster_portrait_frames(id)
+			_idle = art.monster_portrait_frames(_look_id)
 		if _idle.is_empty() and art.has_method("monster_facing_idle"):
-			_idle = art.monster_facing_idle(id)
+			_idle = art.monster_facing_idle(_look_id)
 		if _idle.is_empty():
-			_idle = art.monster_idle(id)
-	_run = art.monster_run(id) if art else []
+			_idle = art.monster_idle(_look_id)
+	_run = art.monster_run(_look_id) if art else []
 	_mode = "idle"
 	_fi = 0.0
 	_shown_fi = -1
@@ -687,14 +691,16 @@ func _place_sprite() -> void:
 	_plinth_w = clampf(dw * 0.55, 56.0, 112.0)
 	# Seat parity: callout faces "L" like the wheel (hypno_stage keeps face_want "R").
 	if art != null and art.has_method("monster_flip_h"):
-		_sprite.flip_h = art.monster_flip_h(card_id, face_want)
+		_sprite.flip_h = art.monster_flip_h(_look_id if _look_id != "" else card_id, face_want)
 	else:
 		_sprite.flip_h = flip_h
 	var mod := Color.WHITE
+	if _as_shadow:
+		mod = Color(0, 0, 0, 1)
 	if _flash > 0.45:
 		mod = Color(1.6, 1.6, 1.8)
 	elif _flash > 0.0:
-		mod = Color(1.0, 0.55, 0.5).lerp(Color.WHITE, 1.0 - _flash)
+		mod = Color(1.0, 0.55, 0.5).lerp(Color.WHITE if not _as_shadow else Color(0, 0, 0, 1), 1.0 - _flash)
 	_sprite.modulate = mod
 	if _outline != null:
 		_sprite.material = _outline

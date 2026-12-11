@@ -653,6 +653,8 @@ func _slash_strip(card_id: String) -> Array:
 ## Current unique art: facing, then wheel, then extra still, then Kenney atlas.
 ## Extra PNGs and slash strips are the early Kenney pass and must not win.
 func monster_idle(card_id: String) -> Array:
+	if str(card_id) == "shadow_puppet":
+		return _shadow_shrug_frames()
 	var face: Array = _facing_strip(card_id)
 	if not face.is_empty():
 		return face
@@ -756,6 +758,7 @@ func wheel_frames_all() -> Dictionary:
 		var frames: Array = _seat_frames_for(str(id), seen)
 		if not frames.is_empty():
 			d[str(id)] = frames
+	d["shadow_puppet"] = _shadow_shrug_frames()
 	return d
 
 
@@ -949,6 +952,89 @@ func item_tex(card_id: String) -> Texture2D:
 	return slice(name)
 
 
+var _shrug_cache: Array = []
+
+
+func _shadow_shrug_frames() -> Array:
+	if not _shrug_cache.is_empty():
+		return _shrug_cache
+	for f in 3:
+		_shrug_cache.append(_make_shrug_tex(f))
+	return _shrug_cache
+
+
+func _make_shrug_tex(frame: int) -> Texture2D:
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ink := Color("100e0c")
+	var fill := Color(0, 0, 0, 1)
+	var lift: int = frame - 1
+	_shrug_disc(img, 24, 11, 6, fill)
+	_shrug_rect(img, 21, 16, 6, 14, fill)
+	_shrug_rect(img, 20, 29, 3, 10, fill)
+	_shrug_rect(img, 25, 29, 3, 10, fill)
+	_shrug_arm(img, 21, 18, 8 + lift, 7 - absi(lift), fill)
+	_shrug_arm(img, 26, 18, 39 - lift, 7 - absi(lift), fill)
+	_shrug_outline(img, ink)
+	var tex := ImageTexture.create_from_image(img)
+	return tex
+
+
+func _shrug_disc(img: Image, cx: int, cy: int, r: int, col: Color) -> void:
+	for y in range(cy - r, cy + r + 1):
+		for x in range(cx - r, cx + r + 1):
+			if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r:
+				_shrug_plot(img, x, y, col)
+
+
+func _shrug_rect(img: Image, x: int, y: int, w: int, h: int, col: Color) -> void:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			_shrug_plot(img, xx, yy, col)
+
+
+func _shrug_arm(img: Image, x0: int, y0: int, x1: int, y1: int, col: Color) -> void:
+	var n: int = maxi(absi(x1 - x0), absi(y1 - y0))
+	if n <= 0:
+		_shrug_plot(img, x0, y0, col)
+		return
+	for i in range(n + 1):
+		var t: float = float(i) / float(n)
+		var x: int = int(round(float(x0) + t * float(x1 - x0)))
+		var y: int = int(round(float(y0) + t * float(y1 - y0)))
+		_shrug_plot(img, x, y, col)
+		_shrug_plot(img, x, y + 1, col)
+		_shrug_plot(img, x - 1, y, col)
+
+
+func _shrug_plot(img: Image, x: int, y: int, col: Color) -> void:
+	if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+		return
+	img.set_pixel(x, y, col)
+
+
+func _shrug_outline(img: Image, ink: Color) -> void:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var marks: Array[Vector2i] = []
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a < 0.5:
+				continue
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					if ox == 0 and oy == 0:
+						continue
+					var nx: int = x + ox
+					var ny: int = y + oy
+					if nx < 0 or ny < 0 or nx >= w or ny >= h:
+						continue
+					if img.get_pixel(nx, ny).a < 0.5:
+						marks.append(Vector2i(nx, ny))
+	for p in marks:
+		img.set_pixel(p.x, p.y, ink)
+
+
 func portraits() -> Dictionary:
 	var d := {}
 	for id in MONSTER_STEM.keys():
@@ -959,4 +1045,7 @@ func portraits() -> Dictionary:
 		var t2: Texture2D = monster_still(str(id2))
 		if t2 != null:
 			d[str(id2)] = t2
+	var shrug: Texture2D = monster_still("shadow_puppet")
+	if shrug != null:
+		d["shadow_puppet"] = shrug
 	return d

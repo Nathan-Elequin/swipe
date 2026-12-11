@@ -9183,15 +9183,15 @@
 			"call_name": "Phantom Pains",
 			"card_color": "",
 			"count": 1.0,
-			"defined": "Always live Attack equals the living Across monster's current Attack pip (same geometry as Huntsman). Commander +2 on Puppet himself does not stack. Paper Fight CURRENT.md; do not code until answers. Odd living count / two Puppets / Hornet-Dragon copy / Quiet Bell are the questions.",
-			"exceptions": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Unique shrug PNG required. Pool 1 T1. Paper Fight before code.",
-			"explainer": "My Attack Always equals the Attack of the monster Across from me.",
+			"defined": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 3. Across another Shadow Puppet: printed 3. Quiet Bell: printed 3. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
+			"exceptions": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
+			"explainer": "My Attack Always equals the Attack of the monster Across from me. If nobody is Across from me, my Attack is 3.",
 			"flags": {
 				"art": false,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Always live Attack equals the living Across monster's current Attack pip (same geometry as Huntsman). Commander +2 on Puppet himself does not stack. Paper Fight CURRENT.md; do not code until answers. Odd living count / two Puppets / Hornet-Dragon copy / Quiet Bell are the questions.",
+			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 3. Across another Shadow Puppet: printed 3. Quiet Bell: printed 3. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
 			"hp": {
 				"base": 3.0
 			},
@@ -9223,7 +9223,7 @@
 			"log_hint": "Attack Always equals Across",
 			"mode_pool": "all",
 			"name": "Shadow Puppet",
-			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Unique shrug PNG required. Pool 1 T1. Paper Fight before code.",
+			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
@@ -9233,7 +9233,7 @@
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
-			"status": "todo",
+			"status": "live",
 			"tier": 1.0,
 			"type": "M"
 		}

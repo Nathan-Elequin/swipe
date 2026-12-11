@@ -86,6 +86,7 @@ const MEDAL_OF := {
 	"prism": "sparkles",
 	"death_bell": "skull",
 	"plague_doctor": "droplet",
+	"shadow_puppet": "copy",
 }
 
 const SIX := PI / 2.0
@@ -2266,6 +2267,19 @@ func ability_color_for(sid: String) -> Color:
 	return _ability_icon_color(sid)
 
 
+func _shadow_display_index(i: int) -> int:
+	if i < 0 or i >= slices.size():
+		return i
+	if str(slices[i].get("card_id", "")) != "shadow_puppet":
+		return i
+	var src: int = int(slices[i].get("shadow_src", -1))
+	if src < 0 or src >= slices.size() or src == i:
+		return i
+	if str(slices[src].get("card_id", "")) == "shadow_puppet":
+		return i
+	return src
+
+
 func _wheel_tex(i: int) -> Texture2D:
 	if i < 0 or i >= slices.size():
 		return null
@@ -2276,13 +2290,14 @@ func _wheel_tex(i: int) -> Texture2D:
 			var slash_tex: Texture2D = over[slash_i] as Texture2D
 			if slash_tex != null:
 				return slash_tex
-	var pid: String = str(slices[i].get("card_id", ""))
+	var vis: int = _shadow_display_index(i)
+	var pid: String = str(slices[vis].get("card_id", ""))
 	var frames: Array = tex_wheel_frames.get(pid, [])
 	if frames.is_empty():
 		if tex_portraits.has(pid):
 			return tex_portraits[pid]
 		return null
-	var fi: int = seat_frame_index(i)
+	var fi: int = seat_frame_index(vis)
 	if fi < 0:
 		return frames[0]
 	return frames[fi]
@@ -4172,6 +4187,8 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 		var a: float = float(k) * TAU / 8.0
 		draw_texture_rect_region(tex, Rect2(dest.position + Vector2.from_angle(a) * ring, dest.size), src, outline)
 	var mod := Color(dim, dim, dim, 1.0)
+	if card_id == "shadow_puppet":
+		mod = Color(0, 0, 0, dim)
 	draw_texture_rect_region(tex, dest, src, mod)
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

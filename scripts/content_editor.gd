@@ -98,6 +98,7 @@ const DEFAULT_EXPLAINER := {
 	"phantom": "Non-Shrouded Use: Shroud one other item and move it to the end. It stays Shrouded until you use it.",
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP",
 	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
 	"mouse": "On Spin: if your HP is higher, I lose 2 HP and Flee",
 	"blood_pact": "−2 HP you and Enemy",
 	"swift_sneaks": "Move 2 in a random direction, and Keep this.",

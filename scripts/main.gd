@@ -319,6 +319,7 @@ const MONSTER_SPECIAL := {
 	"collector": {"id": "new_specimen", "text": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack."},
 	"speed_demon": {"id": "nitrous_toxide", "text": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."},
 	"brick": {"id": "not_in_my_house", "text": "While I am in the Dungeon, no Monsters may enter."},
+	"shadow_puppet": {"id": "phantom_pains", "text": "Attack Always equals the Attack of the monster Across from me. Number only."},
 }
 
 const MONSTER_CALL := {
@@ -383,6 +384,7 @@ const MONSTER_CALL := {
 	"collector": "New Specimen",
 	"speed_demon": "Nitrous Toxide",
 	"brick": "Not In My House",
+	"shadow_puppet": "Phantom Pains",
 }
 
 const MONSTER_REMINDER := {
@@ -445,6 +447,7 @@ const MONSTER_REMINDER := {
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
 	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 	"brick": "While on the wheel, emptied slices close even if the dungeon deck still has cards",
+	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
 }
 
 const MONSTER_SPEECH := {
@@ -506,6 +509,7 @@ const MONSTER_SPEECH := {
 	"collector": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
 	"speed_demon": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
 	"brick": "While I am in the Dungeon, no Monsters may enter.",
+	"shadow_puppet": "My Attack Always equals the Attack of the Monster Across from me",
 }
 
 var catalog: Dictionary = {}
@@ -1341,6 +1345,7 @@ func _load_textures() -> void:
 		"phantom": _tex("res://assets/icons/sparkles.svg"),
 		"collector": _tex("res://assets/icons/layers.svg"),
 		"speed_demon": _tex("res://assets/icons/footprints.svg"),
+		"shadow_puppet": _tex("res://assets/icons/copy.svg"),
 		"rust_bucket": _tex("res://assets/icons/ban.svg"),
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
@@ -7707,7 +7712,7 @@ func _ensure_face_at_six(refresh: bool = true) -> void:
 	_stamp_atk_variants()
 	wheel_view.set_slices(wheel, facing_index, "none")
 	if combat_stage and not combat_stage.visible:
-		combat_stage.show_monster(str(face.get("card_id", "")), _tier_of(face))
+		_stage_show(face)
 		_tune_combat_stage()
 	if refresh:
 		_refresh()
@@ -9071,6 +9076,7 @@ func _make_monster(id: String) -> Dictionary:
 		"pack_kind": "starter" if str(card.get("rarity", "starter")) == "starter" else "draft",
 		"atk_variable": false,
 		"hp_variable": false,
+		"shadow_src": -1,
 		"swing_muted": false,
 		"fled_once": false,
 		"rage_step": 0,
@@ -9369,11 +9375,11 @@ func _atk_is_always(who) -> bool:
 		if _is_silenced(s):
 			return false
 		var sid: String = str(s.get("card_id", ""))
-		return sid == "slime_boss" or sid == "dire_wolf"
+		return sid == "slime_boss" or sid == "dire_wolf" or sid == "shadow_puppet"
 	if _is_silenced(who):
 		return false
 	var id: String = str(who)
-	return id == "slime_boss" or id == "dire_wolf"
+	return id == "slime_boss" or id == "dire_wolf" or id == "shadow_puppet"
 
 
 func _refresh_live_atk(s: Dictionary) -> void:
@@ -9393,6 +9399,8 @@ func _refresh_live_atk(s: Dictionary) -> void:
 			s["atk"] = hp
 		"slime_boss":
 			s["atk"] = int(s.get("hp", 0))
+		"shadow_puppet":
+			s["atk"] = _shadow_puppet_atk_for(s)
 		_:
 			pass
 	if not _atk_is_always(s):
@@ -9401,14 +9409,64 @@ func _refresh_live_atk(s: Dictionary) -> void:
 			s["atk"] = int(s.get("atk", 0)) + live_extra
 
 
+func _shadow_puppet_atk_for(s: Dictionary) -> int:
+	var base: int = _card_base_atk("shadow_puppet")
+	if _is_silenced(s):
+		return base
+	var idx: int = -1
+	for i in wheel.size():
+		if wheel[i] == s:
+			idx = i
+			break
+	if idx < 0:
+		return base
+	return _shadow_puppet_atk(idx)
+
+
+func _shadow_puppet_atk(i: int) -> int:
+	var base: int = _card_base_atk("shadow_puppet")
+	if i < 0 or i >= wheel.size():
+		return base
+	if _is_silenced(wheel[i]):
+		return base
+	var across: int = _across_index(i)
+	if across < 0 or across >= wheel.size():
+		return base
+	if str(wheel[across].get("card_id", "")) == "shadow_puppet":
+		return base
+	return int(wheel[across].get("atk", 0))
+
+
+func _shadow_look_id(s: Dictionary) -> String:
+	var id: String = str(s.get("card_id", ""))
+	if id != "shadow_puppet":
+		return id
+	var src: int = int(s.get("shadow_src", -1))
+	if src < 0 or src >= wheel.size():
+		return id
+	var oid: String = str(wheel[src].get("card_id", ""))
+	if oid == "" or oid == "shadow_puppet":
+		return id
+	return oid
+
+
+func _stage_show(s: Dictionary) -> void:
+	if combat_stage == null or s.is_empty():
+		return
+	var id: String = str(s.get("card_id", ""))
+	combat_stage.show_monster(id, _tier_of(s), _shadow_look_id(s))
+
+
 func _apply_always_atk() -> void:
 	for i in range(wheel.size()):
 		if str(wheel[i].get("kind", "")) != "monster":
 			continue
+		var id: String = str(wheel[i].get("card_id", ""))
 		if _is_silenced(wheel[i]):
+			if id == "shadow_puppet":
+				wheel[i]["atk"] = _card_base_atk("shadow_puppet")
 			wheel[i]["atk_innate"] = int(wheel[i].get("atk", 0))
 			continue
-		var id: String = str(wheel[i].get("card_id", ""))
 		if id == "slime_boss":
 			wheel[i]["atk"] = int(wheel[i].get("hp", 0))
 		elif id == "dire_wolf":
@@ -9417,6 +9475,23 @@ func _apply_always_atk() -> void:
 		if not _atk_is_always(wheel[i]):
 			innate = maxi(0, innate - int(wheel[i].get("sync_atk", 0)))
 		wheel[i]["atk_innate"] = innate
+	for i in range(wheel.size()):
+		if str(wheel[i].get("kind", "")) != "monster":
+			continue
+		if str(wheel[i].get("card_id", "")) != "shadow_puppet":
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		wheel[i]["atk"] = _shadow_puppet_atk(i)
+		wheel[i]["atk_innate"] = int(wheel[i].get("atk", 0))
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "shadow_puppet":
+			continue
+		var across: int = _across_index(i)
+		var src: int = -1
+		if across >= 0 and across < wheel.size() and str(wheel[across].get("card_id", "")) != "shadow_puppet":
+			src = across
+		wheel[i]["shadow_src"] = src
 
 
 func _apply_atk_mods() -> void:
@@ -9424,7 +9499,7 @@ func _apply_atk_mods() -> void:
 		var s: Dictionary = wheel[i]
 		if str(s.get("kind", "")) != "monster":
 			continue
-		if _atk_is_always(s):
+		if _atk_is_always(s) or str(s.get("card_id", "")) == "shadow_puppet":
 			continue
 		if not bool(s.get("spin_locked", false)):
 			continue
@@ -9530,7 +9605,7 @@ func _paint_late_auras() -> void:
 		wheel[i]["hp_max"] = maxi(int(wheel[i].get("hp_max", 0)) - old_h + new_h, int(wheel[i]["hp"]))
 		wheel[i]["aura_hp"] = new_h
 		if old_a != new_a:
-			if _atk_is_always(wheel[i]):
+			if _atk_is_always(wheel[i]) or str(wheel[i].get("card_id", "")) == "shadow_puppet":
 				wheel[i]["aura_atk"] = 0
 			else:
 				wheel[i]["atk"] = maxi(0, int(wheel[i].get("atk", 0)) - old_a + new_a)
@@ -9569,7 +9644,7 @@ func _mark_vars() -> void:
 			wheel[i]["atk_variable"] = cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = bool(wheel[i].get("headstrong_up", false))
 		else:
-			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "shadow_puppet" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or bool(wheel[i].get("headstrong_up", false))
 		wheel[i]["cmd_buff"] = cmd_touch.has(i)
 		wheel[i]["lich_buff"] = false
@@ -11945,7 +12020,7 @@ func _on_spin() -> void:
 		_chain_flee_draw_pending = false
 		await _draw_unseen_item()
 	if combat_stage:
-		combat_stage.show_monster(str(m.get("card_id", "")), int(m.get("tier", 1)))
+		_stage_show(m)
 		_tune_combat_stage()
 	_refresh()
 	# Land callout: portrait + plate + intent in one pass (no one-frame late pop).
@@ -19547,7 +19622,7 @@ func _try_phoenix_cycle(index: int) -> bool:
 	_log("on_resolve", "%s Flee and become %s" % [s.get("name", id), nxt.get("name", to_id)])
 	_sfx_ability("phoenix_egg")
 	if combat_stage and index == facing_index:
-		combat_stage.show_monster(to_id, int(nxt.get("tier", 1)))
+		_stage_show(nxt)
 		_tune_combat_stage()
 	if index == facing_index:
 		await _flee_spin()
@@ -19752,7 +19827,7 @@ func _apply_polymorph(index: int, it: Dictionary) -> void:
 	var now: Dictionary = wheel[facing_index]
 	_log("on_item_use", "Polymorph → %s" % now.get("name", nid))
 	if combat_stage:
-		combat_stage.show_monster(str(now.get("card_id", nid)), _tier_of(now))
+		_stage_show(now)
 		_tune_combat_stage()
 		if combat_stage.has_method("play_transform"):
 			combat_stage.play_transform()
@@ -19930,7 +20005,7 @@ func _damsel_resolve() -> void:
 			damsel_step += 1
 			await _announce_slice(j, _hub_hp_pos())
 			if combat_stage:
-				combat_stage.show_monster(str(nm.get("card_id", "")), int(nm.get("tier", 1)))
+				_stage_show(nm)
 			if get_tree():
 				await get_tree().create_timer(0.35).timeout
 			if _blood_threshes(j):
@@ -23668,7 +23743,7 @@ func _straight_shot_after(attacker: int) -> bool:
 		if hp <= 0:
 			break
 	if combat_stage and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
-		combat_stage.show_monster(pin_id if pin_id != "" else str(wheel[facing_index].get("card_id", "")), pin_tier)
+		_stage_show(wheel[facing_index])
 		_tune_combat_stage()
 	if hp <= 0:
 		_player_down()
@@ -24678,7 +24753,7 @@ func _show_fight_portrait() -> void:
 	if combat_stage.card_id == str(m.get("card_id", "")) and combat_stage.visible and index == facing_index and _watch_portrait < 0:
 		_tune_combat_stage()
 		return
-	combat_stage.show_monster(str(m.get("card_id", "")), int(m.get("tier", 1)))
+	_stage_show(m)
 	_tune_combat_stage()
 
 
@@ -25283,7 +25358,7 @@ func _apply_mark_inner(index: int) -> void:
 		_log("on_item_use", "hook %s" % str(wheel[facing_index].get("name", "?")))
 		_sync_wheel_stats()
 		if combat_stage and facing_index >= 0 and facing_index < wheel.size():
-			combat_stage.show_monster(str(wheel[facing_index].get("card_id", "")), int(wheel[facing_index].get("tier", 1)))
+			_stage_show(wheel[facing_index])
 			_tune_combat_stage()
 		await _announce_item_use(it, _slice_from(facing_index) if facing_index >= 0 else _hub_hp_pos())
 		await _draw_unseen_item()
@@ -25797,14 +25872,14 @@ func _neighbor_full_attack(src: int) -> int:
 	var pin_id: String = str(wheel[facing_index].get("card_id", "")) if facing_index >= 0 and facing_index < wheel.size() else ""
 	var pin_tier: int = int(wheel[facing_index].get("tier", 1)) if facing_index >= 0 and facing_index < wheel.size() else 1
 	if combat_stage:
-		combat_stage.show_monster(str(m.get("card_id", "")), int(m.get("tier", 1)))
+		_stage_show(m)
 		_tune_combat_stage()
 	var total: int = 0
 	if str(m.get("card_id", "")) == "damsel_in_distress" and not _is_silenced(m):
 		for j in _damsel_neighbors(src):
 			var nm: Dictionary = wheel[j]
 			if combat_stage:
-				combat_stage.show_monster(str(nm.get("card_id", "")), int(nm.get("tier", 1)))
+				_stage_show(nm)
 			if _blood_threshes(j):
 				total += await _shark_attack_player(j)
 				if hp > 0:
@@ -25862,7 +25937,7 @@ func _neighbor_full_attack(src: int) -> int:
 	if src >= 0 and src < wheel.size() and int(wheel[src].get("hp", 0)) <= 0 and src != facing_index:
 		await _maybe_slay_down(src)
 	if combat_stage and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
-		combat_stage.show_monster(pin_id if pin_id != "" else str(wheel[facing_index].get("card_id", "")), pin_tier)
+		_stage_show(wheel[facing_index])
 		_tune_combat_stage()
 	return total
 
