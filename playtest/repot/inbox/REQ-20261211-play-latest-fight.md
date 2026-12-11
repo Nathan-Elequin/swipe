@@ -1,6 +1,6 @@
 ---
 id: REQ-20261211-play-latest-fight
-status: open
+status: done
 priority: high
 branch: playtest/latest
 created: 2026-12-11T08:20:00Z
@@ -10,6 +10,8 @@ entry: F5 playtest hub → Brand New or Continue → Settings / home with bottom
 ---
 
 # Play Latest goes straight into a recent-content fight
+
+Superseded by `REQ-20261211-play-latest-campaign-fight` — #617’s `_dev_enter` path was legacy 10-slice; shoot the campaign-fight request instead.
 
 Cloud fix: `_play_latest` was calling `_begin_adventure()` which only opens the campaign map. Restored direct fight via `_dev_fill_latest` + `_dev_enter` (10 newest monsters / 6 newest items). `brick` and `speed_demon` stamped at the top of `data/recent-edits.json`.
 
