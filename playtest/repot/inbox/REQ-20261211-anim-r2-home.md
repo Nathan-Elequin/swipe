@@ -2,7 +2,9 @@
 id: REQ-20261211-anim-r2-home
 status: open
 priority: high
-branch: playtest/latest
+tip_sha: 931d1167
+branch: cursor/anim-r2-home-aba4
+pr: 625
 created: 2026-12-11T09:42:00Z
 created_by: cloud-agent
 viewport: 1680x1040
