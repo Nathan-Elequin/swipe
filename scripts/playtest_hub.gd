@@ -13,6 +13,7 @@ signal start_over_confirmed
 const COPY := preload("res://scripts/player_copy.gd")
 const TITLE_SCREEN_SCENE := preload("res://scenes/ui/title_screen.tscn")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 ## Kept for source contracts / selftests (Middle Progress is editor-only).
 var _btn_mid: Button
@@ -21,6 +22,7 @@ var _has_save: bool = false
 var _audio = null
 var _built: bool = false
 var _option_ids: Array[StringName] = []
+var _hub_tw: Tween = null
 
 
 func setup() -> void:
@@ -52,6 +54,17 @@ func open_hub(can_continue: bool, _see_through: bool = false) -> void:
 		_title_screen.close_start_over_confirm()
 	visible = true
 	move_to_front()
+	if _hub_tw != null and is_instance_valid(_hub_tw):
+		_hub_tw.kill()
+		_hub_tw = null
+	if _title_screen:
+		if _title_screen.has_method("hub_prepare_open"):
+			_title_screen.hub_prepare_open()
+		_title_screen.modulate.a = 0.0
+		_hub_tw = JuiceUi.process_tween(self)
+		_hub_tw.tween_property(_title_screen, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if _title_screen.has_method("hub_stagger_in"):
+			_title_screen.hub_stagger_in(self)
 	call_deferred("_focus_default")
 
 
@@ -82,7 +95,19 @@ func close_hub() -> void:
 		_title_screen.close_settings()
 	if _title_screen and _title_screen.has_method("close_start_over_confirm"):
 		_title_screen.close_start_over_confirm()
-	visible = false
+	if _hub_tw != null and is_instance_valid(_hub_tw):
+		_hub_tw.kill()
+		_hub_tw = null
+	if _title_screen == null:
+		visible = false
+		return
+	var tw := JuiceUi.process_tween(self)
+	_hub_tw = tw
+	tw.tween_property(_title_screen, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		visible = false
+		_title_screen.modulate.a = 1.0
+	)
 
 
 func visible_action_ids() -> Array:
@@ -186,7 +211,13 @@ func _build() -> void:
 
 
 func _on_option_activated(id: StringName) -> void:
-	match String(id):
+	var sid := String(id)
+	if sid == "new_game" or sid == "continue":
+		if _title_screen and _title_screen.has_method("pulse_option_row"):
+			var pulse_tw: Tween = _title_screen.pulse_option_row(self, id)
+			if pulse_tw != null:
+				await JuiceUi.await_tween(self, pulse_tw, 45)
+	match sid:
 		"new_game":
 			brand_new.emit()
 		"continue":

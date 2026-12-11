@@ -3,6 +3,8 @@ class_name ModeChoiceOverlay
 ## Look H — cream mode panel above the starter hotbar seat (Knife / Net / Magnet).
 ## Theme/StyleBox + Labels + TextureRect + Tweens only. Not ItemCard clones.
 
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+
 signal option_picked(opt: Dictionary)
 signal cancelled
 
@@ -43,6 +45,7 @@ var _layout: String = "rows" ## "knife" | "rows"
 var _icon_tex: Texture2D
 var _anchor_global: Rect2 = Rect2()
 var _appear_tw: Tween
+var _target_panels: Array = []
 var _badge_throw: Texture2D
 var _badge_keep: Texture2D
 var _caret_tex: Texture2D
@@ -246,6 +249,7 @@ func _target_style(fill: Color, rim: Color, rim_w: int = 2) -> StyleBoxFlat:
 
 
 func _rebuild_targets() -> void:
+	_target_panels.clear()
 	for c in _targets_host.get_children():
 		_targets_host.remove_child(c)
 		c.queue_free()
@@ -259,6 +263,8 @@ func _rebuild_targets() -> void:
 		_targets_host.add_child(row)
 		for i in _options.size():
 			row.add_child(_make_knife_target(i, _options[i]))
+		for child in row.get_children():
+			_target_panels.append(child)
 	else:
 		var col := VBoxContainer.new()
 		col.name = "RowStack"
@@ -269,6 +275,8 @@ func _rebuild_targets() -> void:
 		_targets_host.add_child(col)
 		for i2 in n:
 			col.add_child(_make_row_target(i2, _options[i2]))
+		for child2 in col.get_children():
+			_target_panels.append(child2)
 
 
 func _make_knife_target(index: int, row: Dictionary) -> Control:
@@ -282,6 +290,7 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
 	panel.mouse_entered.connect(func() -> void:
 		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM_HOT, COL_CHOICE, 3))
+		JuiceUi.punch_scale(self, panel, 1.04, 0.06, 0.08, 1.0)
 	)
 	panel.mouse_exited.connect(func() -> void:
 		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
@@ -386,6 +395,7 @@ func _make_row_target(index: int, row: Dictionary) -> Control:
 	panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
 	panel.mouse_entered.connect(func() -> void:
 		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM_HOT, COL_CHOICE, 3))
+		JuiceUi.punch_scale(self, panel, 1.04, 0.06, 0.08, 1.0)
 	)
 	panel.mouse_exited.connect(func() -> void:
 		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
@@ -543,6 +553,26 @@ func hits_choice_panel(global_pos: Vector2) -> bool:
 	return false
 
 
+func _pulse_out() -> Tween:
+	if _panel_host == null:
+		return null
+	if JuiceUi.reduce_motion_enabled(self):
+		return null
+	var tw := JuiceUi.pulse_out(self, _panel_host, 0.10)
+	if tw != null and _scrim != null:
+		tw.parallel().tween_property(_scrim, "modulate:a", 0.0, 0.10)
+	if tw != null:
+		tw.tween_callback(func() -> void:
+			visible = false
+			if _panel_host:
+				_panel_host.modulate = Color.WHITE
+				_panel_host.scale = Vector2.ONE
+			if _scrim:
+				_scrim.modulate = Color.WHITE
+		)
+	return tw
+
+
 func _pulse_in() -> void:
 	if _panel_host == null:
 		return
@@ -550,13 +580,27 @@ func _pulse_in() -> void:
 		_appear_tw.kill()
 	_panel_host.modulate = Color(1, 1, 1, 0)
 	_panel_host.scale = Vector2(0.94, 0.94)
-	_appear_tw = create_tween()
+	_appear_tw = JuiceUi.process_tween(self)
 	_appear_tw.set_parallel(true)
 	_appear_tw.tween_property(_panel_host, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_appear_tw.tween_property(_panel_host, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _scrim != null:
 		_scrim.modulate = Color(1, 1, 1, 0)
 		_appear_tw.tween_property(_scrim, "modulate:a", 1.0, 0.12)
+	if not JuiceUi.reduce_motion_enabled(self):
+		for i in _target_panels.size():
+			var p: CanvasItem = _target_panels[i] as CanvasItem
+			if p == null or not is_instance_valid(p):
+				continue
+			p.modulate.a = 0.0
+			p.scale = Vector2(0.94, 0.94)
+			if p is Control:
+				(p as Control).pivot_offset = (p as Control).size * 0.5
+			var row_tw := JuiceUi.process_tween(self)
+			row_tw.set_delay(0.05 * float(i))
+			row_tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			row_tw.tween_property(p, "modulate:a", 1.0, 0.14)
+			row_tw.parallel().tween_property(p, "scale", Vector2.ONE, 0.16)
 
 
 func _on_scrim_input(event: InputEvent) -> void:
@@ -571,12 +615,24 @@ func _pick_index(index: int) -> void:
 		return
 	var row: Dictionary = _options[index]
 	var opt: Dictionary = row.get("opt", {}) if typeof(row.get("opt", {})) == TYPE_DICTIONARY else {}
-	visible = false
+	if index < _target_panels.size():
+		var panel: CanvasItem = _target_panels[index] as CanvasItem
+		if panel != null and is_instance_valid(panel):
+			JuiceUi.punch_scale(self, panel, 1.04, 0.05, 0.07, 1.0)
+	var tw := _pulse_out()
+	if tw != null:
+		await tw.finished
+	else:
+		visible = false
 	option_picked.emit(opt)
 
 
 func _emit_cancel() -> void:
-	visible = false
+	var tw := _pulse_out()
+	if tw != null:
+		await tw.finished
+	else:
+		visible = false
 	cancelled.emit()
 
 

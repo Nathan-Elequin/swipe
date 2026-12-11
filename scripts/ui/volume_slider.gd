@@ -5,6 +5,7 @@ class_name VolumeSlider
 signal value_changed(value: float)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const KEY_STEP := 5.0
 const PAGE_STEP := 10.0
 const ROW_W := 512.0
@@ -15,7 +16,10 @@ var slider: HSlider
 var _lab: Label
 var _val: Label
 var _plate: NinePatchRect
+var _sheen: ColorRect
 var _dragging: bool = false
+var _last_step: int = -1
+var _grab_tw: Tween = null
 
 
 func setup(p_which: String, label_text: String) -> void:
@@ -76,6 +80,13 @@ func setup(p_which: String, label_text: String) -> void:
 	KIT.apply_hslider(slider)
 	row.add_child(slider)
 
+	_sheen = ColorRect.new()
+	_sheen.name = "FillSheen"
+	_sheen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheen.color = Color(1.0, 0.95, 0.75, 0.0)
+	_sheen.visible = false
+	slider.add_child(_sheen)
+
 	_val = Label.new()
 	_val.name = "ValueReadout"
 	_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -90,12 +101,14 @@ func setup(p_which: String, label_text: String) -> void:
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	_refresh_readout()
+	call_deferred("_sync_sheen_layout")
 
 
 func set_linear(lin: float) -> void:
 	if slider == null:
 		return
 	slider.set_value_no_signal(clampf(lin, 0.0, 1.0) * 100.0)
+	_last_step = int(round(slider.value / KEY_STEP))
 	_refresh_readout()
 
 
@@ -128,7 +141,12 @@ func _on_hover(hover: bool) -> void:
 
 
 func _on_slide(value: float) -> void:
+	var step: int = int(round(value / KEY_STEP))
+	if _last_step >= 0 and step != _last_step:
+		_tick_step_pop()
+	_last_step = step
 	_refresh_readout()
+	_flash_fill_sheen()
 	value_changed.emit(value)
 
 
@@ -136,6 +154,46 @@ func _refresh_readout() -> void:
 	if _val == null or slider == null:
 		return
 	_val.text = str(int(round(slider.value)))
+
+
+func _sync_sheen_layout() -> void:
+	if _sheen == null or slider == null:
+		return
+	_sheen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sheen.offset_top = 10.0
+	_sheen.offset_bottom = -10.0
+
+
+func _grab_pop(on: bool) -> void:
+	if slider == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	if _grab_tw != null and is_instance_valid(_grab_tw):
+		_grab_tw.kill()
+	if slider.pivot_offset == Vector2.ZERO:
+		slider.pivot_offset = slider.size * 0.5
+	var peak: float = 1.15 if on else 1.0
+	_grab_tw = JuiceUi.process_tween(self)
+	_grab_tw.set_trans(Tween.TRANS_BACK if on else Tween.TRANS_QUAD)
+	_grab_tw.set_ease(Tween.EASE_OUT)
+	_grab_tw.tween_property(slider, "scale", Vector2.ONE * peak, 0.08 if on else 0.10)
+
+
+func _tick_step_pop() -> void:
+	if _val == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	JuiceUi.punch_scale(self, _val, 1.12, 0.05, 0.07, 1.0)
+
+
+func _flash_fill_sheen() -> void:
+	if _sheen == null or slider == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	_sync_sheen_layout()
+	_sheen.visible = true
+	_sheen.modulate.a = 1.0
+	var fill_w: float = maxf(8.0, slider.size.x * (slider.value / 100.0))
+	_sheen.size = Vector2(fill_w, maxf(4.0, slider.size.y - 20.0))
+	var tw := JuiceUi.process_tween(self)
+	tw.tween_property(_sheen, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _apply_x(local_x: float) -> void:
@@ -158,9 +216,11 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_dragging = true
 				grab_focus()
+				_grab_pop(true)
 				_apply_x(mb.position.x)
 			else:
 				_dragging = false
+				_grab_pop(false)
 			accept_event()
 			return
 		if mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -184,6 +244,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_dragging = false
+		_grab_pop(false)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		_apply_x(get_local_mouse_position().x)

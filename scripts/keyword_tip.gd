@@ -3,6 +3,7 @@ extends PanelContainer
 ## and Rust/Phoenix mini-plate callouts. Public API kept for existing callers.
 
 const KeywordDefs := preload("res://scripts/keyword_defs.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CARD_W := 296.0
 const CARD_MIN_H := 96.0
 const KEEP_GROW := 16.0
@@ -528,15 +529,11 @@ func _process(delta: float) -> void:
 
 func _fade_open() -> void:
 	## Do not kill a teach tween mid-chain — use a separate open tween.
-	var open_tw: Tween = create_tween()
-	open_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	open_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	modulate.a = 0.0
-	var from: Vector2 = global_position + Vector2(0, 6)
-	var to: Vector2 = global_position
-	global_position = from
-	open_tw.tween_property(self, "modulate:a", 1.0, maxf(OPEN_FADE, 0.18))
-	open_tw.parallel().tween_property(self, "global_position", to, maxf(OPEN_FADE, 0.18))
+	var open_tw: Tween = JuiceUi.scale_open_back(self, self, 0.96, 6.0, maxf(OPEN_FADE, 0.18))
+	if open_tw == null:
+		modulate.a = 1.0
+		scale = Vector2.ONE
+		return
 	_tween = open_tw
 
 
@@ -770,12 +767,12 @@ func _pulse_then_open_star() -> void:
 	_sync_teach_halo_rect()
 	halo.visible = true
 	halo.modulate = Color("E8C36A", 0.0)
-	_tween = create_tween()
-	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	## Three gold pulses (0→1→0 each TEACH_PULSE seconds) on the chip/pip halo.
-	for _i in TEACH_PULSES:
-		_tween.tween_property(halo, "modulate:a", 1.0, TEACH_PULSE * 0.45)
-		_tween.tween_property(halo, "modulate:a", 0.0, TEACH_PULSE * 0.55)
+	_tween = JuiceUi.sine_alpha_pulses(self, halo, TEACH_PULSES, TEACH_PULSE)
+	if _tween == null:
+		_hide_teach_halo()
+		call_deferred("_fade_open")
+		call_deferred("_pop_star")
+		return
 	_tween.tween_callback(_hide_teach_halo)
 	_tween.tween_callback(_fade_open)
 	_tween.tween_callback(_pop_star)

@@ -7,6 +7,7 @@ signal refuse_pressed
 const COPY := preload("res://scripts/player_copy.gd")
 const HOVER_PANEL := preload("res://scripts/hover_panel.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 var art
 var sfx
@@ -541,28 +542,56 @@ func play_slam(fast: bool = false) -> void:
 	_actor.modulate = Color.WHITE
 	_doors = 1.0
 	_sync_actor()
-	var slam := create_tween()
-	slam.tween_property(self, "_doors", 1.0, 0.04 if fast else 0.06)
+	var slam_s: float = 0.04 if fast else 0.05
+	if not JuiceUi.reduce_motion_enabled(self):
+		JuiceUi.squash_pop(self, _panel, Vector2(1.08, 0.92), 1.06, 0.22)
+		JuiceUi.shake_offset(self, _panel, 6.0, 0.18)
+		_play_slam_dust()
+	var slam := JuiceUi.process_tween(self)
+	slam.tween_property(self, "_doors", 1.0, slam_s)
 	await slam.finished
-	var open := create_tween()
+	var open := JuiceUi.process_tween(self)
 	open.set_trans(Tween.TRANS_BACK)
 	open.set_ease(Tween.EASE_OUT)
 	open.tween_property(self, "_doors", 0.0, 0.10 if fast else 0.20)
 	await open.finished
 
 
+func _play_slam_dust() -> void:
+	if _stage == null or JuiceUi.reduce_motion_enabled(self):
+		return
+	var base := Vector2(_stage.size.x * 0.5, _stage.size.y * 0.85)
+	for i in 8:
+		var d := ColorRect.new()
+		d.color = Color("c4a574", 0.55 if i % 2 == 0 else 0.35)
+		d.size = Vector2(4, 4)
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d.position = base + Vector2(randf_range(-40.0, 40.0), randf_range(-8.0, 8.0))
+		_stage.add_child(d)
+		var tw := JuiceUi.process_tween(self)
+		tw.set_parallel(true)
+		tw.tween_property(d, "position", d.position + Vector2(randf_range(-18.0, 18.0), -randf_range(12.0, 28.0)), 0.22)
+		tw.tween_property(d, "modulate:a", 0.0, 0.22)
+		tw.tween_callback(d.queue_free)
+
+
 func play_pass() -> void:
 	Input.set_custom_mouse_cursor(null)
 	lock_dock = true
 	_shake = 1.0
-	var tw := create_tween()
+	var tw := JuiceUi.process_tween(self)
 	tw.tween_property(self, "_shake", 0.0, 0.22)
 	await get_tree().create_timer(0.12).timeout
-	var out := create_tween()
-	out.set_trans(Tween.TRANS_QUAD)
+	var base_x: float = _panel.position.x
+	if not JuiceUi.reduce_motion_enabled(self):
+		var ant := JuiceUi.process_tween(self)
+		ant.tween_property(_panel, "position:x", base_x + 12.0, 0.08)
+		await ant.finished
+	var out := JuiceUi.process_tween(self)
+	out.set_trans(Tween.TRANS_CUBIC)
 	out.set_ease(Tween.EASE_IN)
 	out.tween_property(_panel, "modulate:a", 0.0, 0.18)
-	out.parallel().tween_property(_panel, "position:x", _panel.position.x - 120.0, 0.18)
+	out.parallel().tween_property(_panel, "position:x", base_x - 120.0, 0.18)
 	await out.finished
 	lock_dock = false
 
