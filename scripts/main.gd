@@ -26613,9 +26613,18 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"spider_egg":
 			return [[_fg("take_hit", n)]]
 		"left_bracer":
-			return [[_fg("shield", n), _fg("icon", "", "", "", "", "target_left")]]
+			## Reads left neighbor Attack → burst tip, not red target ring.
+			return [[_fg("shield", n), _fg("icon", "", "", "", "", "read_atk_left")]]
 		"bracers":
-			return [[_fg("shield", n), _fg("icon", "", "", "", "", "target_right")]]
+			## Reads right neighbor Attack → burst tip, not red target ring.
+			return [[_fg("shield", n), _fg("icon", "", "", "", "", "read_atk_right")]]
+		"helmet":
+			## Block = lower HP (you vs facing). Facing has no left/right seat;
+			## either-arrow + heart tip marks the HP read.
+			return [[_fg("shield", n), _fg("icon", "", "", "", "", "read_hp_either")]]
+		"grimoire":
+			## Attack = last spun monster's Attack. No seat → either + burst tip.
+			return [[_fg("impact", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_atk_either")]]
 		"stone_wall":
 			return [[_fg("shield", n), _fg("icon", "", "", "", "", "retain")]]
 		"flying_saucer":
@@ -26661,8 +26670,11 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"counting_beads":
 			return [[_fg("impact", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
 		"double_buckler":
-			## Idle Block face matches Bracers (shield + —), not a bare dash.
-			return [[_fg("shield", n if n != "" else "—")]]
+			## Block = last attacker Attack. No fixed seat → either + burst tip.
+			return [[_fg("shield", n if n != "" else "—"), _fg("icon", "", "", "", "", "read_atk_either")]]
+		"miasma":
+			## Poison = lowest monster HP on the wheel → either + heart tip.
+			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
 		"blood_pact":
 			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
@@ -26689,8 +26701,6 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", "7"), _fg("icon", "", "", "", "", "target_either"), _fg("take_hit")]]
 		"poison_flask":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", n if n != "" else str(_poison_dose(it)))]]
-		"miasma":
-			return [[_fg("drop", n if n != "" else "0")]]
 		"fangs":
 			var hide_face: bool = facing_index >= 0 and facing_index < wheel.size() and _monster_shrouded(wheel[facing_index])
 			var hit_s: String = "?" if hide_face else str(_incoming_hit())

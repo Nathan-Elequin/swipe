@@ -28,6 +28,18 @@ func _run() -> void:
 	failed = _check("copy_pip_wired", FACE.path_for("copy").find("pip_copy") >= 0) or failed
 	failed = _check("heal_not_poison", FACE.path_for("heal").find("heart_full") >= 0) or failed
 
+	## Stat-read tips (Dec 11): Bracers read neighbor Attack → burst tip, not red ring.
+	failed = _check("read_atk_right_png", FACE.path_for("read_atk_right").ends_with("read_atk_right.png")) or failed
+	failed = _check("read_atk_left_png", FACE.path_for("read_atk_left").ends_with("read_atk_left.png")) or failed
+	failed = _check("read_atk_right_exists", ResourceLoader.exists(FACE.path_for("read_atk_right"))) or failed
+	failed = _check("read_atk_left_exists", ResourceLoader.exists(FACE.path_for("read_atk_left"))) or failed
+	var bracer_arm := _face_arm(main_src, "bracers")
+	var left_bracer_arm := _face_arm(main_src, "left_bracer")
+	failed = _check("bracers_read_atk_right", bracer_arm.find("read_atk_right") >= 0) or failed
+	failed = _check("bracers_no_target_right", bracer_arm.find("target_right") < 0) or failed
+	failed = _check("left_bracer_read_atk_left", left_bracer_arm.find("read_atk_left") >= 0) or failed
+	failed = _check("left_bracer_no_target_left", left_bracer_arm.find("target_left") < 0) or failed
+
 	for id in recipes.keys():
 		var row: Array = recipes[id]
 		var px: int = FACE.fitted_icon_px(row, budget, false)
