@@ -2459,7 +2459,7 @@ func _spawn_land_dust_ring(at_px: Vector2) -> void:
 		host = self
 	var gpos: Vector2 = at_px
 	if host is CanvasItem:
-		gpos = (host as CanvasItem).to_global(at_px)
+		gpos = (host as CanvasItem).get_global_transform() * at_px
 	FX_ONESHOT.play(host, frames, gpos, PX, 14.0, false, 9)
 
 

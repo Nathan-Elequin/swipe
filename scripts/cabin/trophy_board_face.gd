@@ -538,7 +538,7 @@ func play_gild(_instant := false) -> void:
 		var spot: Vector2 = size * 0.5
 		if _plaque != null and is_instance_valid(_plaque):
 			spot = _plaque.position + _plaque.size * 0.5
-		FX.play(self, frames, to_global(spot), 4.0, 14.0, false, 22)
+		FX.play(self, frames, get_global_transform() * spot, 4.0, 14.0, false, 22)
 
 
 func _set_light(i: int, on: bool) -> void:
