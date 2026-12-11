@@ -3,6 +3,7 @@ id: REQ-20261211-new-8-cards
 status: open
 priority: high
 branch: cursor/new-8-cards-phase2-fx-55bd
+pr: 627
 created: 2026-12-11T17:45:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
