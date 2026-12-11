@@ -1,30 +1,5 @@
 {
-	"cards": {
-		"item:recycler": {
-			"fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
-			"id": "recycler",
-			"kind": "item",
-			"name": "Recycler",
-			"saved_at": "2026-12-10T22:19:09"
-		},
-		"item:tithe_lantern": {
-			"fields": {
-				"ability": {
-					"from": "Defeat any three units",
-					"to": "Defeat any three Enemies"
-				}
-			},
-			"id": "tithe_lantern",
-			"kind": "item",
-			"name": "Grandpa's Lantern",
-			"saved_at": "2026-12-11T04:25:19"
-		}
-	},
+	"cards": {},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
 	"updated": "2026-12-11T04:25:19"

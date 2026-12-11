@@ -383,6 +383,8 @@ static func def_id_of(piece: String) -> String:
 		return "any"
 	if low.begins_with("eject"):
 		return "eject"
+	if low == "enter" or low == "enters" or low == "entered" or low == "entering":
+		return "enter"
 	if low == "phoenix egg":
 		return "phoenix_egg"
 	if low == "phoenix":
@@ -391,7 +393,7 @@ static func def_id_of(piece: String) -> String:
 		return "bear_trap"
 	if low == "across":
 		return "across"
-	if low == "move":
+	if low == "move" or low == "moves" or low == "movement":
 		return "move"
 	if low.begins_with("flee"):
 		return "flee"
@@ -869,7 +871,8 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		"thorns", "thorn",
 		"keep",
 		"neighbors", "neighboring", "neighbor",
-		"move",
+		"move", "moves", "movement",
+		"entering", "entered", "enters", "enter",
 		"bled", "bleeds", "bleeding", "bleed",
 		"fleeing", "flees", "fled", "flee",
 		"poisoned", "poisons", "poison",
@@ -1048,7 +1051,9 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low == "across":
 		return gold
-	if low == "move":
+	if low == "move" or low == "moves" or low == "movement":
+		return gold
+	if low == "enter" or low == "enters" or low == "entered" or low == "entering":
 		return gold
 	if low == "evasive":
 		return gold

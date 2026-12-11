@@ -61,6 +61,11 @@ func _check_registry_three() -> bool:
 	failed = _check("def_id_neighbor", UxStyle.def_id_of("Neighbor") == "neighbor") or failed
 	failed = _check("def_id_neighbors", UxStyle.def_id_of("Neighbors") == "neighbor") or failed
 	failed = _check("def_id_keep", UxStyle.def_id_of("Keep") == "keep") or failed
+	failed = _check("ids_has_enter", KeywordDefs.ids().has("enter")) or failed
+	failed = _check("def_enter", KeywordDefs.def_of("enter") == "When the Monster joins the Wheel") or failed
+	failed = _check("def_id_enter", UxStyle.def_id_of("Enter") == "enter") or failed
+	failed = _check("def_id_moves", UxStyle.def_id_of("Moves") == "move") or failed
+	failed = _check("def_id_movement", UxStyle.def_id_of("Movement") == "move") or failed
 	failed = _check("def_id_attack", UxStyle.def_id_of("Attack") == "attack") or failed
 	## Abbreviation must not become a chip label that shows ATK.
 	failed = _check("def_id_atk_blank", UxStyle.def_id_of("Atk") == "" and UxStyle.def_id_of("atk") == "") or failed

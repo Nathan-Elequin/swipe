@@ -133,5 +133,10 @@
     "title": "Block",
     "body": "",
     "player_show": false
+  },
+  "enter": {
+    "title": "Enter",
+    "body": "When the Monster joins the Wheel",
+    "player_show": true
   }
 }

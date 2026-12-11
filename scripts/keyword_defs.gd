@@ -11,7 +11,7 @@ static var _mtime: int = -1
 
 static func ids() -> PackedStringArray:
 	return PackedStringArray([
-		"any", "eject", "across", "bear_trap", "move", "flee", "defeated", "marked",
+		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
 		"poison", "spin", "always", "swap", "loaded", "unplayable", "rust", "decay",
 		"gaze", "petrify", "curse", "shroud", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",

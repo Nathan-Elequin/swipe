@@ -272,7 +272,7 @@ const MONSTER_SPECIAL := {
 	"kobold_trapper": {"id": "hunter_mark", "text": "When I arrive, I place a Bear Trap on top of the Dungeon Deck"},
 	"bear_trap": {"id": "bear_trap", "text": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated"},
 	"clockwork_knight": {"id": "synchronize", "text": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal."},
-	"basilisk": {"id": "petrify_gaze", "text": "When I enter the Dungeon, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated."},
+	"basilisk": {"id": "petrify_gaze", "text": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated."},
 	"zombie": {"id": "decay", "text": "When you Spin me, I Decay two of your Items."},
 	"hollow": {"id": "even_twice", "text": "Even Attack and even Block happen twice against me."},
 	"beggar": {"id": "finders_keepers", "text": "I mark your worst Item, then Discard that Item when you Spin me."},
@@ -309,14 +309,15 @@ const MONSTER_SPECIAL := {
 	"poison_frog": {"id": "toxic_skin", "text": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison"},
 	"glass_asp": {"id": "bitter_blood", "text": "When you Spin me, you Gain 4 Poison. When I lose HP, you lose Equal Poison"},
 	"imp": {"id": "imp_move", "text": "When you Spin me, I force you to Move to the highest Attack enemy."},
-	"rust_bucket": {"id": "rust", "text": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust."},
+	"rust_bucket": {"id": "rust", "text": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust."},
 	"fungal_colony": {"id": "cordyceps", "text": "When I deal any Atk damage to you, I replace the weakest monster in the dungeon with a Copy of myself, then I Flee."},
 	"sandbag": {"id": "sandbag", "text": "When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack"},
-	"oligarch": {"id": "wealth_tax", "text": "When I enter the Dungeon, Gain 2 Items. Whenever you Spin, I force you to use a random Item"},
+	"oligarch": {"id": "wealth_tax", "text": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item"},
 	"huntsman": {"id": "straight_shot", "text": "When the monster Across from me Attacks you, I also Attack once after that multiattack ends."},
 	"quicksand_crab": {"id": "sink_charge", "text": "When you Move, I lose 2 HP per step after resolve. When you Spin me, Gain 1 Move."},
-	"phantom": {"id": "dark_matter", "text": "I Always Shroud my Neighbors and the Dungeon Deck. When I enter, I Shuffle the wheel."},
+	"phantom": {"id": "dark_matter", "text": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel."},
 	"collector": {"id": "new_specimen", "text": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack."},
+	"speed_demon": {"id": "nitrous_toxide", "text": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."},
 }
 
 const MONSTER_CALL := {
@@ -379,6 +380,7 @@ const MONSTER_CALL := {
 	"quicksand_crab": "Crabwalk",
 	"phantom": "Dark Matter",
 	"collector": "New Specimen",
+	"speed_demon": "Nitrous Toxide",
 }
 
 const MONSTER_REMINDER := {
@@ -433,12 +435,13 @@ const MONSTER_REMINDER := {
 	"poison_frog": "On Spin and when I take Attack damage: you Gain 2 Poison",
 	"glass_asp": "Spin me: you Gain 4 Poison. When I lose HP, that much leaves your Poison.",
 	"plague_doctor": "Each Spin: you and every monster Gain 1 Poison",
-	"rust_bucket": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust.",
+	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 	"oligarch": "On entry: Gain 2 Items. After each Spin's choices: one playable Item is used",
 	"huntsman": "Across Attacks you: I also Attack once after multiattacks",
 	"quicksand_crab": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
 	"phantom": "Enter: shuffle the wheel. Neighbors and the top of the Dungeon Deck stay hidden until you Defeat them or resolve combat while facing them. My Defeat clears every cover.",
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
+	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 }
 
 const MONSTER_SPEECH := {
@@ -467,7 +470,7 @@ const MONSTER_SPEECH := {
 	"kobold_trapper": "When I arrive, I place a Bear Trap on top of the Dungeon Deck",
 	"bear_trap": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated",
 	"clockwork_knight": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal.",
-	"basilisk": "When I enter the Dungeon, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
+	"basilisk": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
 	"zombie": "When you Spin me, I Decay two of your Items.",
 	"hollow": "Even Attack and even Block happen twice against me.",
 	"beggar": "I mark your worst Item, then Discard that Item when you Spin me.",
@@ -492,12 +495,13 @@ const MONSTER_SPEECH := {
 	"magicat": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value",
 	"poison_frog": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
 	"plague_doctor": "On each Spin, I give all You and all Monsters 1 Poison.",
-	"rust_bucket": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust.",
-	"oligarch": "When I enter the Dungeon, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
+	"oligarch": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
 	"huntsman": "When the monster Across from me Attacks you, I also Attack.",
 	"quicksand_crab": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
-	"phantom": "I Always Shroud my Neighbors and the Dungeon Deck. When I enter, I Shuffle the wheel.",
+	"phantom": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel.",
 	"collector": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
+	"speed_demon": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
 }
 
 var catalog: Dictionary = {}
@@ -1330,6 +1334,7 @@ func _load_textures() -> void:
 		"quicksand_crab": _tex("res://assets/icons/footprints.svg"),
 		"phantom": _tex("res://assets/icons/sparkles.svg"),
 		"collector": _tex("res://assets/icons/layers.svg"),
+		"speed_demon": _tex("res://assets/icons/footprints.svg"),
 		"rust_bucket": _tex("res://assets/icons/ban.svg"),
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
@@ -11858,6 +11863,7 @@ func _on_spin() -> void:
 	_step_spinning_tops()
 	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
 	await _apply_glass_asp_on_spin()
+	await _speed_demon_on_spin()
 	await _flush_poison_sides()
 	if await _apply_hydra_on_spin():
 		_undo_arm()
@@ -16930,6 +16936,7 @@ func _maybe_enter_gains(index: int) -> void:
 	await _maybe_rust_bucket_spawn(index)
 	await _maybe_oligarch_spawn(index)
 	await _maybe_basilisk_spawn(index)
+	await _maybe_speed_demon_enter(index)
 
 
 func _item_uid_in_hand(uid: int) -> bool:
@@ -17388,6 +17395,51 @@ func _forced_gain_tax() -> void:
 	if hotbar.size() <= _forced_hand_cap():
 		_sort_hotbar()
 	_refresh()
+
+
+func _maybe_speed_demon_enter(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "speed_demon":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if bool(m.get("nitro_entered", false)):
+		return
+	m["nitro_entered"] = true
+	wheel[index] = m
+	if _is_silenced(m):
+		_log("on_place", "Speed Demon silenced")
+		return
+	if not _is_adventure_mode():
+		return
+	moves_left = 0
+	_log("on_place", "Nitrous Toxide — lose all Moves")
+	_sync_move_ui()
+	if wheel_view and wheel_view.has_method("set_moves"):
+		wheel_view.set_moves(moves_left, ADVENTURE_MOVES)
+
+
+func _speed_demon_on_spin() -> void:
+	## After this Spin's player-Poison payment (Asp-style): Grant now, bill later.
+	for i in wheel.size():
+		if str(wheel[i].get("card_id", "")) != "speed_demon":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		var n: int = maxi(0, moves_left)
+		if n > 0:
+			_gain_player_poison(n)
+			_log("on_spin", "Nitrous Toxide — Poison +%d now %d" % [n, player_poison])
+		if _is_adventure_mode():
+			moves_left += 2
+			_log("on_spin", "Nitrous Toxide — Gain 2 Moves  →  %s" % moves_left)
+			_sync_move_ui()
+			if wheel_view and wheel_view.has_method("set_moves"):
+				wheel_view.set_moves(moves_left, ADVENTURE_MOVES)
 
 
 func _maybe_oligarch_spawn(index: int) -> void:

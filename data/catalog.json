@@ -3942,7 +3942,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Every 5th Item Discarded is copied into your Hand",
+			"ability": "The 5th Item you Discard is copied back into your hand, then Discard this",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3989,12 +3989,7 @@
 			"ops": {
 				"kind": "recycle_watch"
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"poc": false,
 			"pool": 5.0,
 			"priority": 2.0,
@@ -4639,12 +4634,7 @@
 				"kind": "tithe_lantern",
 				"n": 3.0
 			},
-			"pending_fields": {
-				"ability": {
-					"from": "Defeat any three units",
-					"to": "Defeat any three Enemies"
-				}
-			},
+			"pending_fields": {},
 			"poc": false,
 			"pool": -1,
 			"priority": 0,
@@ -6340,7 +6330,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I enter the Dungeon, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
+			"ability": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
 			"atk": {
 				"base": 5.0
 			},
@@ -8346,7 +8336,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust.",
+			"ability": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 			"atk": {
 				"base": 3.0
 			},
@@ -8358,7 +8348,7 @@
 			"count": 1.0,
 			"defined": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test): Gain 1 Rust. Same overlay as Death Bell if the hand is full. Quiet Bell does not skip the Gain. Two Rust Buckets grant two Rusts. On a real Defeat (HP to 0, a Defeat item, or Block that kills it): immediately discard every Rust in the hotbar, from any source, including spent or petrified copies. Flee, Eject, and Polymorph do not count. Quiet Bell turns the Defeat discard off.",
 			"exceptions": "Bucket 8 T2. D&D rust monster as a bucket. Token Rust is extra. Art missing.",
-			"explainer": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust.",
+			"explainer": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -8402,7 +8392,7 @@
 			"pool": 5.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
-			"reminder": "When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust.",
+			"reminder": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -8621,7 +8611,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I enter the Dungeon, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"ability": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
 			"atk": {
 				"base": 5.0
 			},
@@ -8659,7 +8649,7 @@
 			"pool": 4.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
-			"reminder": "When I enter the Dungeon, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"reminder": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -8926,7 +8916,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "I Always Shroud my Neighbors and the Dungeon Deck. When I enter, I Shuffle the wheel.",
+			"ability": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel.",
 			"atk": {
 				"base": 6.0
 			},
@@ -9044,6 +9034,71 @@
 			"ops": {},
 			"poc": false,
 			"pool": 5.0,
+			"priority": 3.0,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 3.0,
+			"type": "M"
+		},
+		{
+			"ability": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"atk": {
+				"base": 9.0
+			},
+			"atk_base": 9.0,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Nitrous Toxide",
+			"card_color": "",
+			"count": 1.0,
+			"defined": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
+			"exceptions": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
+			"explainer": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"flags": {
+				"art": false,
+				"dev": false,
+				"hide": false
+			},
+			"flow": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
+			"hp": {
+				"base": 7.0
+			},
+			"hp_base": 7.0,
+			"hp_formula": "",
+			"id": "speed_demon",
+			"locked_at": "2026-12-11",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Enter: Moves 0. Each Spin: Poison = Moves, then +2 Moves",
+			"mode_pool": "all",
+			"name": "Speed Demon",
+			"notes": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
+			"ops": {},
+			"pending_fields": {},
+			"poc": false,
+			"pool": 4.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
