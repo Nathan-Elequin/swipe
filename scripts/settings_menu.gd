@@ -491,7 +491,8 @@ func _btn(text: String, fill: Color, rim: Color, cb: Callable, width: float = 14
 
 
 func _hook_hover(b: Button) -> void:
-	JuiceUi.hook_button(b, reduce_motion)
+	## Dynamic reduce-motion lookup inside JuiceUi — do not freeze the bool at hook time.
+	JuiceUi.hook_button(b)
 	b.mouse_entered.connect(func() -> void:
 		if _audio and _audio.has_method("play_event"):
 			_audio.play_event(&"ui.hover_menu")
@@ -558,7 +559,7 @@ func close_menu() -> void:
 	_close_tw.tween_property(_board, "position:y", off_y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _veil:
 		_close_tw.tween_property(_veil, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await _close_tw.finished
+	await JuiceUi.await_tween(self, _close_tw)
 	_close_tw = null
 	visible = false
 	if _veil:
