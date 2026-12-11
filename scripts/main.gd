@@ -235,6 +235,7 @@ const ITEM_OPS := {
 	"shardplate": {"kind": "shardplate"},
 	"love_potion": {"kind": "love_potion"},
 	"tesla_coil": {"kind": "tesla_coil"},
+	"padlock": {"kind": "padlock_deck"},
 	"toll": {"kind": "toll"},
 	"chakram": {"kind": "chakram", "blk": 3, "atk": 3},
 	"signpost": {"kind": "signpost", "n": 7},
@@ -1401,6 +1402,7 @@ func _load_textures() -> void:
 		"shardplate": _tex("res://assets/icons/shield.svg"),
 		"love_potion": _tex("res://assets/icons/heart.svg"),
 		"tesla_coil": _tex("res://assets/icons/trending.svg"),
+		"padlock": _tex("res://assets/icons/ban.svg"),
 		"toll": _tex("res://assets/icons/skull.svg"),
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
@@ -14692,6 +14694,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"tesla_coil":
 			await _use_tesla_coil(it)
 			return
+		"padlock_deck":
+			await _use_padlock(it)
+			return
 		"kiss_of_death":
 			## Mark-target Neighbor path owns resolve — never instant-random.
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -15565,10 +15570,6 @@ func _recycle_after_gone(snap: Dictionary) -> void:
 	var copies: int = fire_uids.size()
 	if self_fire:
 		copies += 1
-	for rid2 in fire_uids:
-		var f: Dictionary = _find_item(int(rid2))
-		if not f.is_empty():
-			f["recycle_n"] = 5
 	## Reclaim fire: same authored cue once per fire batch (passive — no
 	## _announce_item_use path, so this is not a double-spam).
 	if copies > 0 and sfx and sfx.has_method("play_event"):
@@ -15604,6 +15605,12 @@ func _recycle_after_gone(snap: Dictionary) -> void:
 		var fire_card: Control = _hotbar_card_by_uid(int(rid4))
 		if fire_card != null and fire_card.has_method("bounce"):
 			fire_card.bounce()
+	for rid_gone in fire_uids:
+		if _find_item(int(rid_gone)).is_empty():
+			continue
+		_remove_item_now(int(rid_gone))
+	_hotbar_sig = ""
+	_refresh()
 	if returned_uids.is_empty() or _qa_busy():
 		return
 	for rid5 in returned_uids:
@@ -15657,6 +15664,62 @@ func _bag_threshold(it: Dictionary) -> int:
 	if cap > 0:
 		return cap
 	return hp
+
+
+func _padlock_can_play() -> bool:
+	return phase == "fighting" and facing_index >= 0 and not challenge_deck.is_empty()
+
+
+func _use_padlock(it: Dictionary) -> void:
+	if not _padlock_can_play():
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var raw: Variant = challenge_deck.pop_front()
+	if dungeon_deck_ui:
+		dungeon_deck_ui.set_count(challenge_deck.size())
+	_sync_challenge_peek()
+	var nid: String = _deck_card_id(raw)
+	var victim: Dictionary = _make_monster(nid) if monsters_by_id.has(nid) else {
+		"card_id": nid,
+		"name": nid,
+		"kind": "monster",
+		"hp": 1,
+	}
+	_stage_show(victim)
+	_tune_combat_stage()
+	if not _qa_busy() and combat_stage != null:
+		combat_stage.play_defeat_fx()
+		await combat_stage.wait_defeat_fx()
+	it["spent"] = true
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Padlock")))
+	_log("on_resolve", "defeat %s (deck)" % str(victim.get("name", nid)))
+	_toss_item(int(it["uid"]), false)
+	mobs_defeated += 1
+	_note_death(victim)
+	await _padlock_defeat_rewards(victim)
+	_show_fight_portrait()
+
+
+func _padlock_defeat_rewards(m: Dictionary) -> void:
+	var cid: String = str(m.get("card_id", ""))
+	var quiet: bool = _is_silenced(m)
+	if cid == "phoenix" and P1.phoenix_lays_egg(bool(m.get("has_attacked", false)), quiet):
+		_lay_phoenix_egg()
+	elif cid == "phoenix_egg" and not quiet:
+		if monsters_by_id.has("phoenix"):
+			challenge_deck.push_front("phoenix")
+			if dungeon_deck_ui:
+				dungeon_deck_ui.set_count(challenge_deck.size())
+			_sync_challenge_peek()
+			_log("on_resolve", "Phoenix hatches onto the Dungeon Deck")
+			_sfx_ability("phoenix_egg")
+	elif cid == "mimic":
+		await _grant_mimic_gift(-1)
+	elif cid == "rust_bucket" and not quiet:
+		_strip_all_hand_rust()
 
 
 func _use_orb(it: Dictionary) -> void:
@@ -26995,6 +27058,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("drop", hp_s), _fg("icon", flask_n, "", "", "", "flask"), _fg("icon", flask_n, "", "", "", "flask")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
+		"padlock":
+			return [[_fg("skull"), _fg("icon", "", "", "", "", "fill")]]
 		"spinning_top":
 			return [[_fg("skull", n), _fg("icon", "", "", "", "", "spin")]]
 		"signpost":
@@ -27590,6 +27655,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Defeat"
 			out["note"] = ""
 			out["can_use"] = _tesla_can_play()
+		"padlock_deck":
+			out["kind"] = "DEFEAT"
+			out["number"] = "Defeat"
+			out["note"] = ""
+			out["can_use"] = _padlock_can_play()
 		"recycle_watch":
 			out["kind"] = "SKIP"
 			out["fill"] = Color("2f5a3a")
@@ -29052,6 +29122,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Defeat the monster Across from you if you are fully Blocking them."))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — not fully Blocking Across."
+		"padlock_deck":
+			out["value"] = _value_bb("Defeat", "", var_c)
+			out["body"] = str(it.get("ability", "Defeat the top Monster of the Dungeon Deck"))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — the Dungeon Deck is empty."
 		"bag_hold":
 			out["title"] = _title_case(str(it.get("name", "Bag of Holding")))
 			out["body"] = str(it.get("ability", "Bag an enemy with less HP than you."))
@@ -29298,7 +29373,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			var rec_hex: String = "#5FD3A0" if rec_n <= 1 else gold
 			out["value"] = _value_bb("Discards", "0" if rec_n <= 1 else str(rec_n), rec_hex)
 			out["equation"] = "(%s) then copy that Item" % _bb(gold, "5 Discards")
-			out["body"] = str(it.get("ability", "Every 5th Item Discarded is copied into your Hand"))
+			out["body"] = str(it.get("ability", "The 5th Item you Discard is copied back into your hand, then Discard this"))
 		"rust_watch":
 			out["value"] = _value_bb("Block", "2", blk_c)
 			out["body"] = str(it.get("ability", "Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust."))

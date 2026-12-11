@@ -625,6 +625,38 @@ func _init() -> void:
 		not _catalog_item_flag("tesla_coil", "dev")
 	) or failed
 
+	## Padlock — Defeat top of Dungeon Deck; no Enter; resume wheel fight.
+	failed = _check(failed, "runtime_has_padlock", _runtime_has_item("padlock")) or failed
+	failed = _check(
+		failed,
+		"padlock_ops_deck",
+		_catalog_item_ops_kind("padlock", "padlock_deck")
+	) or failed
+	failed = _check(
+		failed,
+		"padlock_item_ops",
+		_source_contains("res://scripts/main.gd", '"padlock": {"kind": "padlock_deck"}')
+		or _source_contains("res://scripts/main.gd", "\"padlock\": {\"kind\": \"padlock_deck\"}")
+	) or failed
+	failed = _check(
+		failed,
+		"padlock_helpers",
+		_source_has_func("res://scripts/main.gd", "_use_padlock")
+		and _source_has_func("res://scripts/main.gd", "_padlock_can_play")
+		and _source_has_func("res://scripts/main.gd", "_padlock_defeat_rewards")
+		and _source_func_calls("res://scripts/main.gd", "_use_padlock", "_padlock_defeat_rewards")
+	) or failed
+	failed = _check(
+		failed,
+		"padlock_ability_deck_top",
+		_catalog_item_ability_contains("padlock", "Dungeon Deck")
+	) or failed
+	failed = _check(
+		failed,
+		"padlock_no_item_png_until_art",
+		not _source_contains("res://scripts/dungeon_art.gd", '"padlock":')
+	) or failed
+
 	## 24) Hydra HungryHeads — On Spin random Neighbor Attack; Defeat → extra Take swing.
 	failed = _check(failed, "runtime_has_hydra", _runtime_has_monster("hydra")) or failed
 	failed = _check(
