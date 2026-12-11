@@ -2693,23 +2693,50 @@ func _open_dev_test() -> void:
 
 
 func _play_latest() -> void:
+	## Direct fight with the newest monsters/items — never the campaign map.
 	if not _authoring():
 		return
-	_latest_rig_request = true
+	if campaign_map != null and campaign_map.visible:
+		if campaign_map.has_method("hide_map"):
+			campaign_map.hide_map()
+		else:
+			campaign_map.visible = false
+	_hide_cabin_for_run()
+	_reset_run()
+	_dev_session = true
+	phase = "devtest"
+	draft_action = "place"
+	_dev_review = "latest"
+	if dev_panel:
+		dev_panel.visible = false
+	if log_label:
+		log_label.visible = true
 	_log("on_click", "Play Latest")
-	await _begin_adventure()
+	if not await _dev_fill_latest(false):
+		phase = "title"
+		_dev_session = false
+		if sfx:
+			sfx.play("error", -12.0, 1.2)
+		_refresh()
+		return
+	await _dev_enter()
 
 
 func _dev_fill_latest(noisy: bool = true) -> bool:
 	if phase != "devtest":
 		_open_dev_test()
 	_dev_review = "latest"
-	_empty_wheel()
+	## Play Latest / Latest fill: 10 newest monsters on the wheel, 6 newest items in hand.
+	_empty_wheel(RECENT_EDITS.MONSTER_COUNT)
 	hotbar.clear()
 	_fill_dev_grids()
 	_sync_dev_sort_btns()
-	var mons: PackedStringArray = RECENT_EDITS.latest_ids("monster", monsters_by_id, items_by_id)
-	var items: PackedStringArray = RECENT_EDITS.latest_ids("item", monsters_by_id, items_by_id)
+	var mons: PackedStringArray = RECENT_EDITS.latest_ids(
+		"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
+	)
+	var items: PackedStringArray = RECENT_EDITS.latest_ids(
+		"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
+	)
 	if mons.is_empty():
 		if noisy and sfx:
 			sfx.play("error", -12.0, 1.2)
@@ -3101,7 +3128,7 @@ func _sync_dev_panel() -> void:
 	if dev_panel == null or not dev_panel.visible:
 		return
 	if dev_mon_n:
-		dev_mon_n.text = "Monsters  %s / 8" % _monsters_left()
+		dev_mon_n.text = "Monsters  %s / %s" % [_monsters_left(), maxi(wheel.size(), RECENT_EDITS.MONSTER_COUNT)]
 	if dev_item_n:
 		dev_item_n.text = "Items  %s / %s" % [hotbar.size(), _dev_hand_cap()]
 	if dev_enter:
@@ -3370,8 +3397,12 @@ func _begin_six_seat_run(long_drop: bool) -> void:
 	if _latest_rig_request:
 		_latest_rig = true
 		_latest_rig_request = false
-		_latest_monster_ids = RECENT_EDITS.latest_ids("monster", monsters_by_id, items_by_id)
-		_latest_item_ids = RECENT_EDITS.latest_ids("item", monsters_by_id, items_by_id)
+		_latest_monster_ids = RECENT_EDITS.latest_ids(
+			"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
+		)
+		_latest_item_ids = RECENT_EDITS.latest_ids(
+			"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
+		)
 	_arm_rug_secret_for_run()
 	adventure = true
 	challenge_route = long_drop
