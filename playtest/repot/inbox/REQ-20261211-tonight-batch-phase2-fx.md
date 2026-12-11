@@ -3,6 +3,7 @@ id: REQ-20261211-tonight-batch-phase2-fx
 status: open
 priority: high
 branch: cursor/tonight-batch-phase2-fx-c836
+pr: 620
 created: 2026-12-11T08:50:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
