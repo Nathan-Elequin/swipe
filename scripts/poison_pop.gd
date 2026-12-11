@@ -163,8 +163,7 @@ func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
 		func(t: float) -> void:
 			var ctrl := (from + to) * 0.5 + Vector2(0, 36)
 			_num.global_position = JUICE.bezier2(from, ctrl, to, t) - _num.size * 0.5
-			_num.modulate.a = 1.0 - t
-		,
+			_num.modulate.a = 1.0 - t,
 		0.0, 1.0, 0.24
 	)
 	await _await_bound_tween(fly)

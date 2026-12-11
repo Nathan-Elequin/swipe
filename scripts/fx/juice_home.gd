@@ -91,8 +91,7 @@ static func fly_ghost(
 			if not is_instance_valid(ghost):
 				return
 			var u := 1.0 - t
-			ghost.global_position = u * u * from_g + 2.0 * u * t * mid + t * t * to_g
-		,
+			ghost.global_position = u * u * from_g + 2.0 * u * t * mid + t * t * to_g,
 		0.0,
 		1.0,
 		dur_s

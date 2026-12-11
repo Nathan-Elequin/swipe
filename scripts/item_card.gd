@@ -2565,8 +2565,7 @@ func play_recycle_return() -> void:
 			position = JUICE.bezier2(start + Vector2(48, -8), peak, endp, t)
 			rotation = lerpf(-TAU, 0.0, t)
 			var sq: float = 1.0 + 0.12 * sin(t * PI)
-			scale = Vector2(sq, 1.0 / sq)
-		,
+			scale = Vector2(sq, 1.0 / sq),
 		0.0, 1.0, 0.36
 	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(func() -> void:

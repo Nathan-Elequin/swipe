@@ -515,8 +515,7 @@ func _tween_shader_dim(to_a: float, dur_s: float) -> void:
 		func(a: float) -> void:
 			_dim_a_shown = a
 			if is_inside_tree():
-				_push_dim(get_viewport_rect().size)
-		,
+				_push_dim(get_viewport_rect().size),
 		from_a,
 		to_a,
 		dur_s

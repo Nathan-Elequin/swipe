@@ -637,8 +637,7 @@ func _play_backdrop_closing(dur_s: float) -> void:
 		tw.tween_method(
 			func(c: Color) -> void:
 				if is_instance_valid(ci):
-					ci.modulate = c
-			,
+					ci.modulate = c,
 			from_c,
 			to_c,
 			dur_s

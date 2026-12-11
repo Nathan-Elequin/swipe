@@ -413,8 +413,7 @@ static func sine_alpha_pulses(
 		tw.tween_method(
 			func(a: float) -> void:
 				if is_instance_valid(node):
-					node.modulate.a = a
-			,
+					node.modulate.a = a,
 			0.0,
 			1.0,
 			pulse_s * 0.5
@@ -422,8 +421,7 @@ static func sine_alpha_pulses(
 		tw.tween_method(
 			func(a: float) -> void:
 				if is_instance_valid(node):
-					node.modulate.a = a
-			,
+					node.modulate.a = a,
 			1.0,
 			0.0,
 			pulse_s * 0.5
