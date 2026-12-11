@@ -2678,6 +2678,62 @@ func play_recycle_tick() -> void:
 	)
 
 
+func play_abacus_bead_clack() -> void:
+	## Tiny bead-clack when the dungeon cycle advances while Abacus sits in hand.
+	if _showcase or _shrouded or _waiting_entry:
+		return
+	pivot_offset = size * 0.5
+	var ice := Color(0.62, 0.82, 1.0)
+	if JUICE.reduce_motion_on(self):
+		if _num != null and _num.visible:
+			var ntw := create_tween()
+			ntw.tween_property(_num, "modulate", ice, 0.04)
+			ntw.tween_property(_num, "modulate", Color.WHITE, 0.08)
+		return
+	var base := position
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector2(1.08, 1.08), 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "modulate", ice, 0.05)
+	tw.parallel().tween_property(self, "position", base + Vector2(0, -3), 0.06)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.10)
+	tw.parallel().tween_property(self, "modulate", Color.WHITE, 0.10)
+	tw.parallel().tween_property(self, "position", base, 0.10)
+
+
+func play_exhaustion_fatigue() -> void:
+	## Brief violet-ash shudder when Exhaustion drops into the hand.
+	if _showcase or _shrouded or _waiting_entry:
+		return
+	pivot_offset = size * 0.5
+	var ash := Color(0.55, 0.48, 0.62)
+	if JUICE.reduce_motion_on(self):
+		modulate = ash
+		var rtw := create_tween()
+		rtw.tween_property(self, "modulate", Color.WHITE, 0.12)
+		return
+	var base := position
+	var tw := create_tween()
+	tw.tween_property(self, "modulate", ash, 0.05)
+	tw.parallel().tween_property(self, "position", base + Vector2(3, 1), 0.05)
+	tw.tween_property(self, "position", base + Vector2(-3, 0), 0.05)
+	tw.tween_property(self, "position", base + Vector2(2, 1), 0.05)
+	tw.tween_property(self, "position", base, 0.06)
+	tw.parallel().tween_property(self, "modulate", Color.WHITE, 0.08)
+
+
+func play_keep_settle() -> void:
+	## Clear Keep bounce-back into the hotbar slot after Exhaustion resolves.
+	if _showcase or _shrouded or _waiting_entry:
+		return
+	pivot_offset = size * 0.5
+	if JUICE.reduce_motion_on(self):
+		bounce()
+		return
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector2(1.16, 1.16), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 func play_toll_zero() -> void:
 	pivot_offset = size * 0.5
 	z_index = 90
