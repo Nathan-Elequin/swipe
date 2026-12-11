@@ -7,6 +7,7 @@ signal hovered(node_name: String, tag_key: String, hit: Control)
 signal unhovered(node_name: String)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PX := 4.0
 
 var node_id: String = ""
@@ -25,6 +26,8 @@ var _hit: Control
 var _pressing: bool = false
 var _hovering: bool = false
 var _pulse: Tween
+var _juice_tw: Tween
+var _base_pos: Vector2 = Vector2.ZERO
 ## Gold hover frames are transparent in the middle. Swapping them in as the
 ## only texture revealed the chained door/ladder painted on the room plate.
 var _rim: TextureRect
@@ -77,6 +80,51 @@ func start_idle_pulse() -> void:
 	_pulse.set_loops()
 	_pulse.tween_property(self, "modulate", Color(1.15, 1.08, 0.88, 1.0), 0.7)
 	_pulse.tween_property(self, "modulate", Color.WHITE, 0.7)
+
+
+func is_hot_hovering() -> bool:
+	return _hovering
+
+
+func play_rattle(play_sfx: bool = true) -> void:
+	## Locked "nope" — damped x shake + warm flash. RM: flash only.
+	if play_sfx:
+		KIT.cue(cabin.sfx if cabin else null, &"cabin.locked")
+	_kill_juice()
+	modulate = Color(1.3, 0.9, 0.8, 1.0)
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+		var tw_rm := JuiceUi.process_tween(self)
+		_juice_tw = tw_rm
+		if tw_rm != null:
+			tw_rm.tween_property(self, "modulate", Color.WHITE, 0.15)
+		return
+	_base_pos = position
+	var tw := JuiceUi.process_tween(self)
+	_juice_tw = tw
+	if tw == null:
+		modulate = Color.WHITE
+		return
+	## ±3px ×3 damped, 0.03 each, then settle + flash fade.
+	tw.tween_property(self, "position:x", _base_pos.x + 3.0, 0.03)
+	tw.tween_property(self, "position:x", _base_pos.x - 2.0, 0.03)
+	tw.tween_property(self, "position:x", _base_pos.x + 1.0, 0.03)
+	tw.tween_property(self, "position:x", _base_pos.x, 0.03)
+	tw.parallel().tween_property(self, "modulate", Color.WHITE, 0.15)
+
+
+func _kill_juice() -> void:
+	if _juice_tw != null and is_instance_valid(_juice_tw):
+		_juice_tw.kill()
+	_juice_tw = null
+
+
+func _ensure_hot_pivot() -> void:
+	if size != Vector2.ZERO:
+		pivot_offset = size * 0.5
+
+
+func _rm() -> bool:
+	return JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
 
 
 func _place_idle() -> void:
@@ -176,6 +224,14 @@ func _on_enter() -> void:
 	_hovering = true
 	if not locked:
 		_refresh_tex()
+		if not _rm():
+			_kill_juice()
+			_ensure_hot_pivot()
+			var tw := JuiceUi.process_tween(self)
+			_juice_tw = tw
+			if tw != null:
+				tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_property(self, "scale", Vector2.ONE * 1.04, 0.10)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 	var key: String = locked_tag if locked else tag_key
 	hovered.emit(node_id, key, _hit)
@@ -185,6 +241,15 @@ func _on_exit() -> void:
 	_hovering = false
 	_pressing = false
 	_refresh_tex()
+	if not locked and not _rm():
+		_kill_juice()
+		var tw := JuiceUi.process_tween(self)
+		_juice_tw = tw
+		if tw != null:
+			tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(self, "scale", Vector2.ONE, 0.08)
+	else:
+		scale = Vector2.ONE
 	unhovered.emit(node_id)
 
 
@@ -197,6 +262,14 @@ func _on_gui(event: InputEvent) -> void:
 					_refresh_tex()
 				elif hover_tex:
 					modulate = Color(0.85, 0.85, 0.85)
+				if not _rm():
+					_kill_juice()
+					_ensure_hot_pivot()
+					var tw_p := JuiceUi.process_tween(self)
+					_juice_tw = tw_p
+					if tw_p != null:
+						tw_p.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+						tw_p.tween_property(self, "scale", Vector2.ONE * 0.96, 0.05)
 			return
 		if not _pressing:
 			return
@@ -206,7 +279,9 @@ func _on_gui(event: InputEvent) -> void:
 		if busy:
 			return
 		if locked:
+			## SFX once here; play_rattle skips cue.
 			KIT.cue(cabin.sfx if cabin else null, &"cabin.locked")
+			play_rattle(false)
 			if cabin and cabin.has_method("_bump"):
 				cabin._bump()
 			if cabin and cabin.has_method("_on_locked_door"):
@@ -215,7 +290,16 @@ func _on_gui(event: InputEvent) -> void:
 				cabin.say_bubble("cabin.locked")
 			return
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
-		if press_tex or hover_tex:
+		if not _rm():
+			_kill_juice()
+			_ensure_hot_pivot()
+			var tw_r := JuiceUi.process_tween(self)
+			_juice_tw = tw_r
+			if tw_r != null:
+				tw_r.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw_r.tween_property(self, "scale", Vector2.ONE * 1.02, 0.08)
+				tw_r.tween_property(self, "scale", Vector2.ONE, 0.08)
+		elif press_tex or hover_tex:
 			var t := get_tree().create_timer(0.06, true, true, true)
 			t.timeout.connect(func() -> void:
 				modulate = Color.WHITE

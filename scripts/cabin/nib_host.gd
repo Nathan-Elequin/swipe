@@ -6,6 +6,7 @@ extends RefCounted
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Idle X stays right of the board; Y keeps feet on HALL_FLOOR_Y at NIB_SCALE.
 const IDLE_NATIVE_X := 386.0
 const NIB_SCALE := 1.5
@@ -98,12 +99,78 @@ static func react(cabin, sfx = null) -> void:
 	## Delighted hop on light / lever ready / gild.
 	play(cabin, "react" if _has_anim(cabin, "react") else "talk")
 	KIT.cue(sfx, &"nib.react")
+	_hop_juice(cabin, 3.0, 0.12)
 	## Fall back to talk briefly if react frames are missing — caller restores idle.
 
 
 static func gasp(cabin, sfx = null) -> void:
 	play(cabin, "gasp")
 	KIT.cue(sfx, &"speech.nib_gasp")
+	_gasp_juice(cabin)
+
+
+static func _reduce_on(cabin) -> bool:
+	if cabin != null and bool(cabin.get("reduce_motion")):
+		return true
+	var nib := sprite(cabin)
+	return JuiceUi.reduce_motion_enabled(nib if nib else cabin)
+
+
+static func _base_scale_for(cabin, nib: AnimatedSprite2D) -> Vector2:
+	## Hall Nib uses NIB_SCALE; main Nib is typically 1×. Multiply, don't overwrite.
+	if room_id(cabin) == "hall":
+		return Vector2(NIB_SCALE, NIB_SCALE)
+	if nib != null and nib.scale != Vector2.ZERO:
+		## Prefer stored base if present.
+		if nib.has_meta("nib_base_scale"):
+			return nib.get_meta("nib_base_scale") as Vector2
+	return Vector2.ONE
+
+
+static func _gasp_juice(cabin) -> void:
+	var nib := sprite(cabin)
+	if nib == null or _reduce_on(cabin):
+		return
+	var base: Vector2 = _base_scale_for(cabin, nib)
+	nib.set_meta("nib_base_scale", base)
+	var base_y: float = nib.position.y
+	if nib.has_meta("nib_juice_tw"):
+		var old: Variant = nib.get_meta("nib_juice_tw")
+		if old is Tween and is_instance_valid(old):
+			(old as Tween).kill()
+	var tw := nib.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	nib.set_meta("nib_juice_tw", tw)
+	## scale 0.9/1.1 → 1.06 → 1.0 (0.06/0.08/0.1 BACK) + 6px hop (y −6 → 0, 0.16).
+	tw.set_parallel(true)
+	tw.tween_property(nib, "scale", Vector2(base.x * 0.9, base.y * 1.1), 0.06) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(nib, "position:y", base_y - 6.0, 0.08) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(false)
+	tw.tween_property(nib, "scale", base * 1.06, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(nib, "scale", base, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## Hop settle runs alongside the scale settle (started at chain).
+	tw.parallel().tween_property(nib, "position:y", base_y, 0.08) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+static func _hop_juice(cabin, lift_px: float, dur_s: float) -> void:
+	var nib := sprite(cabin)
+	if nib == null or _reduce_on(cabin):
+		return
+	var base_y: float = nib.position.y
+	if nib.has_meta("nib_juice_tw"):
+		var old: Variant = nib.get_meta("nib_juice_tw")
+		if old is Tween and is_instance_valid(old):
+			(old as Tween).kill()
+	var tw := nib.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	nib.set_meta("nib_juice_tw", tw)
+	tw.tween_property(nib, "position:y", base_y - lift_px, dur_s * 0.45) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(nib, "position:y", base_y, dur_s * 0.55) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 static func cheer(cabin) -> void:

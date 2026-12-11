@@ -11,6 +11,7 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const DEV := preload("res://scripts/dev_flag.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 
 ## Loom-free held plate (Doop w8wF4MIkv8 → ChatGPT Grandpa plate 2026-10-30).
 ## Fall back to the older inked plate.
@@ -982,10 +983,20 @@ func _peel(seal: Control, up: bool) -> void:
 	var tw := create_tween()
 	seal.set_meta("peel_tw", tw)
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_QUAD)
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(seal, "rotation", deg_to_rad(-16.0 if up else 0.0), 0.12)
-	tw.parallel().tween_property(seal, "position:y", rest - (12.0 if up else 0.0), 0.12)
+	var rm := _reduce_motion or JuiceUi.reduce_motion_enabled(self)
+	if up and not rm:
+		## Peel up: BACK 0.14 with slight overshoot to −18° then −16°.
+		tw.tween_property(seal, "rotation", deg_to_rad(-18.0), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(seal, "rotation", deg_to_rad(-16.0), 0.04)
+		tw.parallel().tween_property(seal, "position:y", rest - 12.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif up:
+		tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(seal, "rotation", deg_to_rad(-16.0), 0.12)
+		tw.parallel().tween_property(seal, "position:y", rest - 12.0, 0.12)
+	else:
+		tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(seal, "rotation", 0.0, 0.1)
+		tw.parallel().tween_property(seal, "position:y", rest, 0.1)
 
 
 func _start_from_pin(index: int, shortcut: bool, endless: bool) -> void:
@@ -1028,7 +1039,17 @@ func _press_flat(seal: WaxStamp) -> void:
 	tw.tween_property(seal, "rotation", 0.0, 0.06)
 	tw.parallel().tween_property(seal, "position:y", rest + 2.0, 0.06)
 	tw.parallel().tween_property(seal, "scale", Vector2(1.0, 0.88), 0.06)
-	await tw.finished
+	await AwaitUtil.bound_tween(self, tw)
+	var spot := seal.position + seal.pivot_offset
+	_spawn_ink_ring(spot)
+	## 2px map-root thunk (skip on RM).
+	if not (_reduce_motion or JuiceUi.reduce_motion_enabled(self)) and _sheet != null:
+		var base_y: float = _sheet.position.y
+		var tw2 := JuiceUi.process_tween(self)
+		if tw2 != null:
+			tw2.tween_property(_sheet, "position:y", base_y + 2.0, 0.04)
+			tw2.tween_property(_sheet, "position:y", base_y, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			await AwaitUtil.bound_tween(self, tw2)
 	await get_tree().create_timer(0.05).timeout
 
 

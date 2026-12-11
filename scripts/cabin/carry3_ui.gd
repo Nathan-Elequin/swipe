@@ -10,6 +10,9 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const RULES := preload("res://scripts/carry3_ui_rules.gd")
 const ITEM_CARD := preload("res://scripts/item_card.gd")
 const BUCKET := preload("res://scripts/bucket_rules.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const JuiceHome := preload("res://scripts/fx/juice_home.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 
 ## Header sits above the painted plate so title/keeping never cover the wood rim.
 const TITLE_R := Rect2(240, 6, 1200, 40)
@@ -80,6 +83,8 @@ var _delve_btn: TextureButton
 var _delve_label: FitLabelBox
 var _delve_caption: FitLabelBox
 var _hover_uid: int = -1
+var _overlay_animating: bool = false
+var _plate_base_y: float = -1.0
 
 var _reminder_root: Control
 var _reminder_scrim: ColorRect
@@ -173,6 +178,7 @@ func open_overlay(items: Array, selection: Array = []) -> void:
 	_set_reminder_visible(false)
 	_set_overlay_visible(true)
 	_rebuild_lists()
+	_play_pack_open_anim()
 	_hide_cabin_chrome(true)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.sack_shake")
 
@@ -180,7 +186,7 @@ func open_overlay(items: Array, selection: Array = []) -> void:
 func close_overlay(keep_chrome: bool = true) -> void:
 	if not _overlay_open:
 		return
-	_set_overlay_visible(false)
+	await _set_overlay_visible(false, true)
 	_hide_cabin_chrome(false)
 	if keep_chrome and main and main.rope_exit and main.rope_exit.has_method("set_chrome_visible"):
 		main.rope_exit.set_chrome_visible(true)
@@ -472,25 +478,116 @@ func _build_reminder() -> void:
 	_reminder_root.add_child(_reminder_no_lab)
 
 
-func _set_overlay_visible(on: bool) -> void:
+func _set_overlay_visible(on: bool, animate_close: bool = false) -> void:
 	_overlay_open = on
+	if on:
+		if _opaque:
+			_opaque.visible = true
+		_scrim.visible = true
+		_panel.visible = true
+		if _plate:
+			_plate.visible = true
+		_title.visible = true
+		_hint.visible = true
+		_keeping.visible = true
+		if _pool_scroll:
+			_pool_scroll.visible = true
+		_pool_host.visible = true
+		_bag_host.visible = true
+		_delve_btn.visible = true
+		_delve_label.visible = true
+		_delve_caption.visible = true
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		return
+	## Close: optional fade then hide.
+	if animate_close:
+		await _play_pack_close_anim()
 	if _opaque:
-		_opaque.visible = on
-	_scrim.visible = on
-	_panel.visible = on
+		_opaque.visible = false
+	_scrim.visible = false
+	_panel.visible = false
 	if _plate:
-		_plate.visible = on
-	_title.visible = on
-	_hint.visible = on
-	_keeping.visible = on
+		_plate.visible = false
+	_title.visible = false
+	_hint.visible = false
+	_keeping.visible = false
 	if _pool_scroll:
-		_pool_scroll.visible = on
-	_pool_host.visible = on
-	_bag_host.visible = on
-	_delve_btn.visible = on
-	_delve_label.visible = on
-	_delve_caption.visible = on
-	mouse_filter = Control.MOUSE_FILTER_STOP if on or _reminder_open else Control.MOUSE_FILTER_IGNORE
+		_pool_scroll.visible = false
+	_pool_host.visible = false
+	_bag_host.visible = false
+	_delve_btn.visible = false
+	_delve_label.visible = false
+	_delve_caption.visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP if _reminder_open else Control.MOUSE_FILTER_IGNORE
+
+
+func _play_pack_open_anim() -> void:
+	if _plate != null and _plate_base_y < 0.0:
+		_plate_base_y = _plate.position.y
+	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	if _scrim:
+		_scrim.modulate.a = 0.0
+	if rm:
+		if _scrim:
+			var tw_rm := JuiceUi.process_tween(self)
+			if tw_rm != null:
+				tw_rm.tween_property(_scrim, "modulate:a", 1.0, 0.1)
+		return
+	if _plate:
+		_plate.position.y = _plate_base_y + 30.0
+	var tw := JuiceUi.process_tween(self)
+	if tw != null:
+		tw.set_parallel(true)
+		if _scrim:
+			tw.tween_property(_scrim, "modulate:a", 1.0, 0.15)
+		if _plate:
+			tw.tween_property(_plate, "position:y", _plate_base_y, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## Stagger pool cards after rebuild may have run — gather current children.
+	var cards: Array = []
+	if _pool_host != null:
+		for c in _pool_host.get_children():
+			if c is Control and str(c.name).begins_with("Cell"):
+				cards.append(c)
+			elif c is Control and c.get("uid") != null:
+				cards.append(c)
+			elif c is Control and not str(c.name).begins_with("Bag"):
+				cards.append(c)
+	if cards.is_empty() and _pool_host != null:
+		for c2 in _pool_host.get_children():
+			if c2 is Control:
+				cards.append(c2)
+	JuiceUi.stagger_rise(self, cards, 16.0, 0.18, 0.04, true)
+	## Bag slots pop 0.9→1.0 stagger 0.05.
+	for i in _slots.size():
+		var slot: Control = _slots[i]
+		if slot == null or not slot.visible:
+			continue
+		slot.pivot_offset = slot.size * 0.5
+		slot.scale = Vector2.ONE * 0.9
+		var tws := JuiceUi.process_tween(self)
+		if tws != null:
+			tws.tween_interval(0.05 * float(i))
+			tws.tween_property(slot, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _play_pack_close_anim() -> void:
+	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		return
+	tw.set_parallel(true)
+	var dur := 0.1 if rm else 0.12
+	if _scrim:
+		tw.tween_property(_scrim, "modulate:a", 0.0, dur)
+	if _plate:
+		tw.tween_property(_plate, "modulate:a", 0.0, dur)
+	await AwaitUtil.bound_tween(self, tw)
+	if _plate:
+		_plate.modulate.a = 1.0
+	if _scrim:
+		_scrim.modulate.a = 1.0
+	if _plate != null and _plate_base_y >= 0.0:
+		_plate.position.y = _plate_base_y
 
 
 func _set_reminder_visible(on: bool) -> void:
@@ -863,11 +960,103 @@ func _toggle(uid: int) -> void:
 	if uid < 0 or _toggle_guard:
 		return
 	_toggle_guard = true
+	var found := _capture_card_flight(uid)
+	var from_rect := found.get("rect", Rect2()) as Rect2
+	var icon_tex: Texture2D = found.get("tex", null) as Texture2D
 	_selection = RULES.toggle_uid(_selection, uid)
 	_rebuild_lists()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
+	if icon_tex != null and from_rect.size != Vector2.ZERO:
+		_fly_card_ghost(uid, from_rect, icon_tex)
 	## Release on next idle frame so a lingering mouse release cannot double-toggle.
 	call_deferred("_clear_toggle_guard")
+
+
+func _capture_card_flight(uid: int) -> Dictionary:
+	## Find the toggled card's global rect + icon before rebuild.
+	for c in _pool_host.get_children() if _pool_host else []:
+		if _card_uid(c) == uid:
+			return _flight_from_node(c)
+	for slot in _slots:
+		if slot != null and int(slot.get_meta("uid", -1)) == uid:
+			var host: Node = slot.get_node_or_null("CardHost")
+			if host and host.get_child_count() > 0:
+				return _flight_from_node(host.get_child(0))
+			return _flight_from_node(slot)
+	return {}
+
+
+func _card_uid(n: Node) -> int:
+	if n == null:
+		return -1
+	if n.has_meta("uid"):
+		return int(n.get_meta("uid"))
+	if "uid" in n:
+		return int(n.get("uid"))
+	for ch in n.get_children():
+		var u := _card_uid(ch)
+		if u >= 0:
+			return u
+	return -1
+
+
+func _flight_from_node(n: Node) -> Dictionary:
+	if n == null or not (n is Control):
+		return {}
+	var ctl := n as Control
+	var tex: Texture2D = null
+	var icon := n.find_child("Icon", true, false)
+	if icon is TextureRect:
+		tex = (icon as TextureRect).texture
+	elif n is TextureRect:
+		tex = (n as TextureRect).texture
+	return {"rect": ctl.get_global_rect(), "tex": tex}
+
+
+func _fly_card_ghost(uid: int, from_rect: Rect2, tex: Texture2D) -> void:
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+		return
+	var dest_node: Control = null
+	for c in _pool_host.get_children() if _pool_host else []:
+		if _card_uid(c) == uid and c is Control:
+			dest_node = c as Control
+			break
+	if dest_node == null:
+		for slot in _slots:
+			if slot != null and int(slot.get_meta("uid", -1)) == uid:
+				dest_node = slot
+				break
+	if dest_node == null:
+		return
+	dest_node.modulate.a = 0.0
+	var ghost := TextureRect.new()
+	ghost.name = "CarryGhost"
+	ghost.texture = tex
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.size = from_rect.size
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.z_index = 80
+	add_child(ghost)
+	ghost.global_position = from_rect.position
+	var to_rect := dest_node.get_global_rect()
+	var tw := JuiceHome.fly_ghost(self, ghost, from_rect.position, to_rect.position, -40.0, 0.22)
+	if tw == null:
+		dest_node.modulate.a = 1.0
+		ghost.queue_free()
+		return
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(ghost):
+			ghost.queue_free()
+		if is_instance_valid(dest_node):
+			dest_node.modulate.a = 1.0
+			dest_node.pivot_offset = dest_node.size * 0.5
+			var tws := JuiceUi.process_tween(self)
+			if tws != null:
+				tws.tween_property(dest_node, "scale", Vector2(1.12, 0.9), 0.06)
+				tws.tween_property(dest_node, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	, CONNECT_ONE_SHOT)
 
 
 func _clear_toggle_guard() -> void:

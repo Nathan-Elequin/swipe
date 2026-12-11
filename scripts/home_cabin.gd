@@ -40,6 +40,7 @@ const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const STATION_BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
 ## SCREEN §9 — hall idle x (native) after relocation.
 const NIB_HALL_IDLE_X := 386.0
@@ -259,6 +260,9 @@ var _glows: Array = []
 var _cat_state: String = "hold"
 var _cat_t: float = 0.0
 var _cat_hold: float = 3.0
+var _cat_breath: Tween
+var _nib_watch_timer: SceneTreeTimer
+var _nib_watch_wired: bool = false
 var _door_glow_open: bool = false
 var _beat: String = ""
 var _rng := RandomNumberGenerator.new()
@@ -2317,6 +2321,7 @@ func _play_sack_dump() -> void:
 		_set_hero_frame("hero_sack_dump", i)
 		if i == 2:
 			_bump()
+			_spawn_land_dust_ring(_hero.position + Vector2(16, 30) * PX if _hero else Vector2(70, 235) * PX)
 			KIT.cue(sfx, &"cabin.hero_yip")
 			await _spawn_sack_pops()
 		await _wait(durs[i])
@@ -2394,16 +2399,29 @@ func _on_rock_loop() -> void:
 
 
 func _bump() -> void:
-	offset_top = 4.0
-	offset_bottom = 4.0
+	## Dust always; damped offset unless reduce-motion.
 	_spawn_dust_puff(_hero.position + Vector2(16, 30) * PX if _hero else Vector2(70, 235) * PX)
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_interval(0.07)
-	tw.tween_callback(func() -> void:
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		offset_top = 0.0
 		offset_bottom = 0.0
-	)
+		return
+	offset_top = 0.0
+	offset_bottom = 0.0
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	## 0→+4 (0.03 EASE_OUT) → −1.5 (0.06) → 0 (0.07 BACK).
+	tw.tween_method(func(v: float) -> void:
+		offset_top = v
+		offset_bottom = v
+	, 0.0, 4.0, 0.03).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void:
+		offset_top = v
+		offset_bottom = v
+	, 4.0, -1.5, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(v: float) -> void:
+		offset_top = v
+		offset_bottom = v
+	, -1.5, 0.0, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _spawn_dust_puff(at_px: Vector2) -> void:
@@ -2425,6 +2443,24 @@ func _spawn_dust_puff(at_px: Vector2) -> void:
 		, CONNECT_ONE_SHOT)
 	else:
 		puff.queue_free()
+
+
+func _spawn_land_dust_ring(at_px: Vector2) -> void:
+	## Unused land_dust_f0..f2 — wide ground ring at the sack foot (×PX, 14 fps, z 9).
+	var frames: Array = []
+	for fi in range(3):
+		var path := "res://assets/dungeon/home/overlays/land_dust_f%d.png" % fi
+		if ResourceLoader.exists(path):
+			frames.append(load(path))
+	if frames.is_empty():
+		return
+	var host: Node = _rooms.get(_current_room) if _rooms.has(_current_room) else self
+	if host == null:
+		host = self
+	var gpos: Vector2 = at_px
+	if host is CanvasItem:
+		gpos = (host as CanvasItem).to_global(at_px)
+	FX_ONESHOT.play(host, frames, gpos, PX, 14.0, false, 9)
 
 
 func _fade_to_interior(target: String = "main") -> void:
@@ -2483,6 +2519,7 @@ func _play_iris_wipe_overlay(seconds: float) -> void:
 func _start_interior_loops() -> void:
 	if _fire.sprite_frames:
 		_fire.play("burn")
+	_ensure_hearth_embers()
 	if sfx:
 		if sfx.has_method("play_event"):
 			sfx.play_event(&"cabin.fire_start")
@@ -2491,6 +2528,47 @@ func _start_interior_loops() -> void:
 		if sfx.has_method("loop_start"):
 			sfx.loop_start(&"amb.cat_purr", 1.2)
 	_sync_trophy_room_ambience()
+
+
+func _ensure_hearth_embers() -> void:
+	## #61 — drifting hearth embers; emitting follows fire play; RM / web off.
+	if _fire == null or not is_instance_valid(_fire):
+		return
+	var embers: CPUParticles2D = _fire.get_node_or_null("HearthEmbers") as CPUParticles2D
+	if embers == null:
+		embers = CPUParticles2D.new()
+		embers.name = "HearthEmbers"
+		embers.amount = 8
+		embers.lifetime = 1.6
+		embers.explosiveness = 0.0
+		embers.randomness = 0.4
+		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		embers.emission_rect_extents = Vector2(10, 4)
+		embers.direction = Vector2(0, -1)
+		embers.spread = 28.0
+		embers.gravity = Vector2(0, -6)
+		embers.initial_velocity_min = 18.0
+		embers.initial_velocity_max = 34.0
+		embers.scale_amount_min = 1.0
+		embers.scale_amount_max = 2.0
+		var grad := Gradient.new()
+		grad.colors = PackedColorArray([
+			Color("ffb347"),
+			Color("e8572a"),
+			Color(0.91, 0.34, 0.16, 0.0),
+		])
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		embers.color_ramp = grad
+		## 2×2 px squares.
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		var tex := ImageTexture.create_from_image(img)
+		embers.texture = tex
+		embers.position = Vector2(18, 8) ## near fire mouth in fire sprite space
+		embers.z_index = 1
+		_fire.add_child(embers)
+	var allow: bool = not reduce_motion and not JuiceUi.reduce_motion_enabled(self) and not OS.has_feature("web")
+	embers.emitting = allow and _fire.is_playing()
 
 
 ## Nathan 2026-11-15: trophy-room amb bed removed (layered rumble over fire + music).
@@ -2940,7 +3018,60 @@ func rebuild_board() -> void:
 		_trophy_board.set_lever_faint_glow(true)
 	if board_pulse_id != "" and not first_board_hover_done and _trophy_board.has_method("set_pulse_id"):
 		_trophy_board.set_pulse_id(board_pulse_id)
+	_wire_nib_watch_slots()
 	_ensure_board_sequences()
+
+
+func _wire_nib_watch_slots() -> void:
+	## #63 — Nib looks at trophy slots on hover (no trophy_board.gd edits).
+	if _trophy_board == null or not is_instance_valid(_trophy_board):
+		return
+	var slots: Array = _trophy_board.find_children("*", "TrophyBoardSlot", true, false)
+	for slot in slots:
+		if slot == null or not is_instance_valid(slot):
+			continue
+		if bool(slot.get_meta("nib_watch_wired", false)):
+			continue
+		slot.set_meta("nib_watch_wired", true)
+		if slot.has_signal("hovered"):
+			slot.hovered.connect(func(_cid: String, _st: StringName) -> void:
+				_on_trophy_slot_nib_watch(true)
+			)
+		elif slot is Control:
+			(slot as Control).mouse_entered.connect(func() -> void:
+				_on_trophy_slot_nib_watch(true)
+			)
+		if slot.has_signal("unhovered"):
+			slot.unhovered.connect(func(_cid: String) -> void:
+				_on_trophy_slot_nib_watch(false)
+			)
+		elif slot is Control:
+			(slot as Control).mouse_exited.connect(func() -> void:
+				_on_trophy_slot_nib_watch(false)
+			)
+
+
+func _on_trophy_slot_nib_watch(on: bool) -> void:
+	## Skip while Nib is talking.
+	if _dialog != null and _dialog.has_method("is_open") and _dialog.is_open():
+		return
+	if on:
+		NIB_HOST.play(self, "watch")
+		return
+	## Return to idle 1.2s after unhover.
+	var tree := get_tree()
+	if tree == null:
+		NIB_HOST.play(self, "idle")
+		return
+	_nib_watch_timer = tree.create_timer(1.2, true, false, true)
+	var gen_timer := _nib_watch_timer
+	gen_timer.timeout.connect(func() -> void:
+		if gen_timer != _nib_watch_timer:
+			return
+		if _dialog != null and _dialog.has_method("is_open") and _dialog.is_open():
+			return
+		NIB_HOST.play(self, "idle")
+	, CONNECT_ONE_SHOT)
 
 
 func _ensure_board_sequences() -> void:
@@ -3524,6 +3655,7 @@ func _tick_cat(delta: float) -> void:
 	match _cat_state:
 		"hold":
 			_cat.texture = _home("cat_idle_f0")
+			_ensure_cat_breath()
 			if _cat_t >= _cat_hold:
 				_cat_t = 0.0
 				if _rng.randf() < 0.7:
@@ -3534,12 +3666,14 @@ func _tick_cat(delta: float) -> void:
 					_cat_sfx_t = 0.0
 					sfx.play_event(&"cabin.cat")
 		"blink":
+			_stop_cat_breath()
 			_cat.texture = _home("cat_idle_f1")
 			if _cat_t >= 0.13:
 				_cat_state = "hold"
 				_cat_t = 0.0
 				_cat_hold = _rng.randf_range(2.0, 6.0)
 		"flick":
+			_stop_cat_breath()
 			var step: int = int(_cat_t / 0.16)
 			if step <= 0:
 				_cat.texture = _home("cat_idle_f2")
@@ -3551,6 +3685,72 @@ func _tick_cat(delta: float) -> void:
 				_cat_state = "hold"
 				_cat_t = 0.0
 				_cat_hold = _rng.randf_range(2.0, 6.0)
+
+
+func _ensure_cat_breath() -> void:
+	if _cat == null or not is_instance_valid(_cat):
+		return
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		_stop_cat_breath()
+		_cat.scale = Vector2.ONE
+		return
+	if _cat_breath != null and is_instance_valid(_cat_breath):
+		return
+	_cat.pivot_offset = Vector2(_cat.size.x * 0.5, _cat.size.y)
+	_cat_breath = create_tween()
+	_cat_breath.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_cat_breath.set_loops()
+	_cat_breath.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cat_breath.tween_property(_cat, "scale", Vector2(1.0, 1.02), 1.6)
+	_cat_breath.tween_property(_cat, "scale", Vector2.ONE, 1.6)
+
+
+func _stop_cat_breath() -> void:
+	if _cat_breath != null and is_instance_valid(_cat_breath):
+		_cat_breath.kill()
+	_cat_breath = null
+
+
+func _spawn_cat_heart_motes() -> void:
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self) or _cat == null:
+		return
+	var heart_tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/icons/heart.svg"):
+		heart_tex = load("res://assets/icons/heart.svg") as Texture2D
+	var host: Node = _cat.get_parent() if _cat.get_parent() else self
+	for i in range(2):
+		var mote: CanvasItem
+		if heart_tex != null:
+			var tr := TextureRect.new()
+			tr.texture = heart_tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP
+			tr.size = Vector2(16, 16)
+			tr.modulate = Color(1.0, 0.55, 0.7, 1.0)
+			mote = tr
+		else:
+			var box := ColorRect.new()
+			box.color = Color(1.0, 0.55, 0.7, 1.0)
+			box.size = Vector2(4, 4)
+			mote = box
+		mote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mote.z_index = 12
+		var start: Vector2 = _cat.position + Vector2(_cat.size.x * 0.5 + float(i * 8 - 4), 4.0)
+		(mote as Control).position = start
+		host.add_child(mote)
+		var tw := create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.set_parallel(true)
+		tw.tween_property(mote, "position:y", start.y - 28.0, 0.6)
+		tw.tween_method(func(t: float) -> void:
+			if is_instance_valid(mote):
+				(mote as Control).position.x = start.x + sin(t * TAU * 2.0) * 6.0
+		, 0.0, 1.0, 0.6)
+		tw.tween_property(mote, "modulate:a", 0.0, 0.6)
+		tw.chain().tween_callback(func() -> void:
+			if is_instance_valid(mote):
+				mote.queue_free()
+		)
 
 
 func _load_save() -> void:
@@ -4743,9 +4943,23 @@ func pan_to(room: String) -> void:
 	var tw := create_tween()
 	_cabin_motion = tw
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_rooms_host, "position:x", -float(i) * ROOM_W, 0.45)
+	var target_x: float = -float(i) * ROOM_W
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		## RM: original single 0.45 SINE glide.
+		tw.set_trans(Tween.TRANS_SINE)
+		tw.set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(_rooms_host, "position:x", target_x, 0.45)
+	else:
+		## 0.39 CUBIC to target −8×dir, then 0.06 BACK settle.
+		var from_x: float = _rooms_host.position.x
+		var dir: float = signf(target_x - from_x)
+		if dir == 0.0:
+			dir = 1.0
+		var overshoot_x: float = target_x - 8.0 * dir
+		tw.tween_property(_rooms_host, "position:x", overshoot_x, 0.39) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(_rooms_host, "position:x", target_x, 0.06) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_nested_phase = "pan_to_await"
 	var pan_ok: bool = await _await_cabin_tween(tw, session)
 	## Stale A must not clear B's pan_busy / room / presentation / motion pointer.
@@ -5645,6 +5859,8 @@ func _on_nib() -> void:
 
 
 func _on_locked_door() -> void:
+	## Rattle any locked hotspot under the cursor if still hovering.
+	_rattle_locked_hotspots()
 	if _dialog == null:
 		return
 	_dialog.say(["cabin.locked.first"], ["cabin.locked.try", "cabin.locked.wait"])
@@ -5653,20 +5869,46 @@ func _on_locked_door() -> void:
 		_ask_held_map()
 
 
+func _rattle_locked_hotspots() -> void:
+	for room_id in _rooms.keys():
+		var room = _rooms[room_id]
+		if room == null or not ("spots" in room):
+			continue
+		var spots = room.spots
+		if typeof(spots) != TYPE_DICTIONARY:
+			continue
+		for k in spots.keys():
+			var hs = spots[k]
+			if hs is CabinHotspot and (hs as CabinHotspot).locked and (hs as CabinHotspot).is_hot_hovering():
+				## SFX already played by the clicked hotspot; visual only.
+				(hs as CabinHotspot).play_rattle(false)
+				return
+
+
 func _on_cat() -> void:
 	say_bubble("cabin.cat.line")
 	KIT.cue(sfx, &"cabin.cat")
 	if sfx and sfx.has_method("loop_start"):
 		sfx.loop_start(&"amb.cat_purr", 0.0)
+	_spawn_cat_heart_motes()
 	var loft = _rooms.get("loft")
 	if loft and loft.has_method("play_rub") and loft.play_rub():
 		await loft.cat_sleep.animation_finished
 	elif loft and loft.cat_sleep:
 		var cat: AnimatedSprite2D = loft.cat_sleep
+		if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+			return
 		var tw := create_tween()
 		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.tween_property(cat, "scale", Vector2(1.12, 0.92), 0.12)
-		tw.tween_property(cat, "scale", Vector2.ONE, 0.18)
+		## Squash 1.1/0.92 → 1.0 with 0.18 BACK.
+		tw.tween_property(cat, "scale", Vector2(1.1, 0.92), 0.08)
+		tw.tween_property(cat, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif _cat != null and not (reduce_motion or JuiceUi.reduce_motion_enabled(self)):
+		_cat.pivot_offset = Vector2(_cat.size.x * 0.5, _cat.size.y)
+		var tw2 := create_tween()
+		tw2.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw2.tween_property(_cat, "scale", Vector2(1.1, 0.92), 0.08)
+		tw2.tween_property(_cat, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_side_door(room: String) -> void:
@@ -5701,9 +5943,22 @@ func _flash_side_door_open(room: String, node_name: String = "SideDoor") -> void
 	hs.texture = open_tex
 	hs.position = hs.origin_native * PX
 	hs.size = open_tex.get_size()
+	if not (reduce_motion or JuiceUi.reduce_motion_enabled(self)):
+		## Hinge-side pivot by flip_h; scale.x 1→0.94→1 + warm spill.
+		var hinge_x: float = hs.size.x if hs.flip_h else 0.0
+		hs.pivot_offset = Vector2(hinge_x, hs.size.y * 0.5)
+		hs.modulate = Color(1.25, 1.15, 0.9, 1.0)
+		var tw := create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.set_parallel(true)
+		tw.tween_property(hs, "scale:x", 0.94, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hs, "modulate", Color.WHITE, 0.18)
+		tw.chain().tween_property(hs, "scale:x", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await _wait(0.12)
 	if closed:
 		hs.set_idle_tex(closed)
+	hs.scale = Vector2.ONE
+	hs.modulate = Color.WHITE
 
 
 func _on_back_door(room: String) -> void:

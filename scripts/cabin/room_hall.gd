@@ -141,6 +141,7 @@ func _build_hall_nib() -> void:
 	_add_nib_anim(sf, "idle", ["nib/nib_idle_f0.png", "nib/nib_idle_f1.png"], 1.0, true)
 	_add_nib_anim(sf, "talk", ["nib/nib_talk_f0.png", "nib/nib_talk_f1.png", "nib/nib_talk_f2.png"], 1000.0 / 90.0, true)
 	_add_nib_anim(sf, "gasp", ["nib/nib_gasp.png"], 1.0, false)
+	_add_nib_anim(sf, "watch", ["nib/nib_watch.png"], 1.0, false)
 	_add_nib_anim(sf, "walk", ["nib/nib_walk_f0.png", "nib/nib_walk_f1.png", "nib/nib_walk_f2.png", "nib/nib_walk_f3.png"], 8.0, true)
 	_add_nib_anim(sf, "react", ["nib/nib_react_f0.png", "nib/nib_react_f1.png", "nib/nib_react_f2.png", "nib/nib_react_f3.png"], 10.0, false)
 	_add_nib_anim(sf, "cheer", ["nib/nib_cheer_f0.png", "nib/nib_cheer_f1.png", "nib/nib_cheer_f2.png", "nib/nib_cheer_f3.png", "nib/nib_cheer_f4.png"], 10.0, false)

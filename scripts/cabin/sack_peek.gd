@@ -4,6 +4,7 @@ extends Control
 signal closed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const LAYOUT_PATH := "res://design/visual/layouts/rope-exit-sack-peek.layout.json"
 
 var cabin
@@ -14,6 +15,9 @@ var _lay: Dictionary = {}
 var _count: FitLabelBox
 var _slots: Array = []
 var _close_btn: FitButton
+var _panel: Control
+var _scrim: CanvasItem
+var _closing: bool = false
 
 
 func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
@@ -38,6 +42,7 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 	add_child(fill)
 	var scrim_el: Dictionary = KIT.layout_el(_lay, "Scrim")
 	var scrim: ColorRect = KIT.scrim(1.0, int(scrim_el.get("z", 50)))
+	_scrim = scrim
 	scrim.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			close()
@@ -66,6 +71,7 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 	panel.name = "SackPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	KIT.apply_rect(panel, KIT.rect_px(panel_el.get("rect", [440, 136, 800, 768])), int(panel_el.get("z", 55)))
+	_panel = panel
 	add_child(panel)
 	var title_el: Dictionary = KIT.layout_child(panel_el, "Sack.Title")
 	var tt: Dictionary = title_el.get("text", {})
@@ -172,9 +178,12 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 
 
 func open_peek() -> void:
+	if _closing:
+		return
 	visible = true
 	if main and main.rope_exit and main.rope_exit.has_method("set_chrome_visible"):
 		main.rope_exit.set_chrome_visible(false)
+	JuiceHome.overlay_open(self, _panel, _scrim)
 	var ids: Array = _new_ids()
 	var n: int = ids.size()
 	if n == 0:
@@ -219,10 +228,16 @@ func _new_ids() -> Array:
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
+	_closing = true
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
+	await JuiceHome.await_overlay_close(self, _panel, _scrim)
 	visible = false
+	_closing = false
+	if _panel:
+		_panel.scale = Vector2.ONE
+		_panel.modulate.a = 1.0
 	if main and main.rope_exit and main.rope_exit.has_method("set_chrome_visible"):
 		main.rope_exit.set_chrome_visible(true)
 	closed.emit()
