@@ -367,7 +367,7 @@ static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null) -
 		, 3.0, 16.0, 47)
 		return
 	var frames: Array = JUICE.fx_frames(art, "throwing_knife_spin")
-	var spr: AnimatedSprite2D = null
+	var spr: Node2D = null
 	if not frames.is_empty():
 		spr = FX_ONESHOT.play(host, frames, from, 3.5, 18.0, true, 46)
 	if spr == null:
