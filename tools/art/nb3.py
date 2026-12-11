@@ -8,7 +8,7 @@ Stdlib + PIL only. Reads the key from GEMINI_API_KEY and never prints it.
 
 Transparent PNG refs are flattened onto #808080 and sent as JPG, because
 transparent refs sometimes fail to attach (Jam's NB3 test, Dec 2026).
-A usage line (calls, latency, tokens, rough cost) is appended to
+A usage line (calls, latency, tokens, real cost from usageMetadata) is appended to
 tools/art/nb3_usage.log so batches can be costed afterwards.
 """
 from __future__ import annotations
@@ -29,8 +29,16 @@ from PIL import Image
 MODEL = os.environ.get("NB3_MODEL", "gemini-nano-banana-3")
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
 LOG = Path(__file__).with_name("nb3_usage.log")
-# Rough list price per generated image (USD). Update if Google changes it.
-EST_USD_PER_IMAGE = float(os.environ.get("NB3_USD_PER_IMAGE", "0.034"))
+# Standard list prices per 1M tokens (AI Studio pricing page, Dec 2026). Batch is half.
+USD_IN, USD_THINK, USD_IMG = 1.50, 7.50, 30.00
+
+
+def cost_usd(u: dict) -> float:
+    """Real per-call cost from usageMetadata. Thinking is billed and is often
+    the biggest extra (1-4k tokens per call in the B.R.I.C.K. pilot)."""
+    return (u.get("promptTokenCount", 0) * USD_IN
+            + u.get("thoughtsTokenCount", 0) * USD_THINK
+            + u.get("candidatesTokenCount", 0) * USD_IMG) / 1e6
 
 TRANSPARENT_HINT = (
     " Output a single isolated subject on a fully transparent background "
@@ -91,7 +99,9 @@ def generate(prompt: str, refs: list[str], transparent: bool = True, timeout: in
                 imgs.append(base64.b64decode(blob["data"]))
             elif "text" in p:
                 notes.append(p["text"])
-    meta = {"latency_s": round(dt, 1), "images": len(imgs), "usage": data.get("usageMetadata", {}), "text": " ".join(notes)[:300]}
+    usage = data.get("usageMetadata", {})
+    meta = {"latency_s": round(dt, 1), "images": len(imgs), "usage": usage,
+            "usd": round(cost_usd(usage), 4), "text": " ".join(notes)[:300]}
     with LOG.open("a") as f:
         f.write(json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "model": MODEL, "refs": len(refs), **meta}) + "\n")
     return imgs, meta
@@ -119,7 +129,8 @@ def main() -> None:
             im = Image.open(p)
             print(f"saved {p} {im.size} {im.mode}")
         u = meta["usage"]
-        print(f"call {total}: {meta['latency_s']}s, {meta['images']} img, tokens in/out {u.get('promptTokenCount')}/{u.get('candidatesTokenCount')}, ~${EST_USD_PER_IMAGE*max(1,meta['images']):.3f}")
+        print(f"call {total}: {meta['latency_s']}s, {meta['images']} img, tokens in/think/out "
+              f"{u.get('promptTokenCount')}/{u.get('thoughtsTokenCount')}/{u.get('candidatesTokenCount')}, ${meta['usd']:.4f}")
         if meta["text"]:
             print("  model text:", meta["text"])
 
