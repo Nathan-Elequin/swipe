@@ -3185,7 +3185,7 @@
 			"call_name": "",
 			"card_color": "utility",
 			"contradiction_ids": [],
-			"count": 1,
+			"count": 1.0,
 			"explainer": "(Every 5th Discard copies that Item into your Hand.)",
 			"flow": "Unplayable watcher. Drafts at 5. Each real Discard ticks it down. Use and successful Keep do not tick. Bell, Cube, Worm, bribe, failed Keep, and the bag emptying do. A full-hand replace (click a card to make room) does not. At 1 it flashes: the next Discard is copied into the hand as that same card (Grief Jar keeps its stored Block). Recycler stays and resets to 5. If Recycler itself is discarded at 1, it comes back at 5. Two Recyclers at 1 make two copies. Extra copies that will not fit the hand are lost (Can't Gain). Recycler still resets.",
 			"hp_base": null,
@@ -3226,14 +3226,14 @@
 					"to": "todo"
 				}
 			},
-			"pool": 5,
-			"priority": 2,
+			"pool": 5.0,
+			"priority": 2.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "REWOR/NERFK: this should only work once. New ability text: 'The 5th Item you Discard is copied back into your hand, then Discard this'",
 			"status": "todo",
-			"tier": 2
+			"tier": 2.0
 		},
 		{
 			"ability": "Flee, then Gain 5 Block",
@@ -3929,27 +3929,21 @@
 			"tier": 1.0
 		},
 		{
-			"ability": "Defeat any three units",
+			"ability": "Defeat any three Enemies",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Defeat any three units on the board",
-			"flags": {
-				"art": false,
-				"dev": true,
-				"grant_only": true,
-				"hide": true
-			},
 			"flow": "Click during a fight, then click monsters on the wheel (Scythe-style mark). Need up to 3. Each is Defeated when the pick finishes. If only 1–2 valid targets exist, Defeat those. Discard after use. Never enters item_pool / draft / shop / loot.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "tithe_lantern",
 			"kind": "item",
-			"locked_at": "2026-12-01",
+			"locked_at": "2026-12-10",
 			"locked_fields": [
 				"ability",
 				"name",
@@ -3957,7 +3951,21 @@
 				"flags",
 				"pool",
 				"status",
-				"explainer"
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
 			],
 			"log_hint": "Defeat any three units",
 			"mode_pool": "all",
@@ -3967,14 +3975,20 @@
 				"kind": "tithe_lantern",
 				"n": 3.0
 			},
-			"pool": -1.0,
-			"priority": 0.0,
+			"pending_fields": {
+				"ability": {
+					"from": "Defeat any three units",
+					"to": "Defeat any three Enemies"
+				}
+			},
+			"pool": -1,
+			"priority": 0,
 			"rarity": "starter",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 3.0
+			"tier": 3
 		}
 	],
 	"monsters": [

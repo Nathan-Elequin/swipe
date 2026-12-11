@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0e86qe0ccr2ib"
-path="res://.godot/imported/after-sprites.png-a7f3e91c02b84d6e9c1a5f8704e2b3d1.ctex"
+uid="uid://b7sx62hsxksxp"
+path="res://.godot/imported/after-sprites.png-1f331f1bdd2762a9e876e10db8437faa.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://design/visual/pack_polish/after-sprites.png"
-dest_files=["res://.godot/imported/after-sprites.png-a7f3e91c02b84d6e9c1a5f8704e2b3d1.ctex"]
+dest_files=["res://.godot/imported/after-sprites.png-1f331f1bdd2762a9e876e10db8437faa.ctex"]
 
 [params]
 
