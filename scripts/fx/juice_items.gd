@@ -78,20 +78,20 @@ static func grief_tear_mote(host: Node, from: Vector2, to: Vector2) -> void:
 	mote.global_position = from - mote.size * 0.5
 	var ctrl: Vector2 = (from + to) * 0.5 + Vector2(0.0, 36.0)
 	var tw: Tween = host.create_tween()
+	var mote_id: int = mote.get_instance_id()
 	tw.tween_method(
 		func(t: float) -> void:
-			if not is_instance_valid(mote):
+			var n := instance_from_id(mote_id)
+			if not (n is ColorRect):
 				return
+			var m := n as ColorRect
 			var p: Vector2 = JUICE.bezier2(from, ctrl, to, t)
-			mote.global_position = p - mote.size * 0.5,
+			m.global_position = p - m.size * 0.5,
 		0.0,
 		1.0,
 		0.3
 	)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(mote):
-			mote.queue_free()
-	)
+	tw.tween_callback(JUICE.queue_free_id.bind(mote_id))
 
 
 ## Death Bell / Toll: 3 expanding purple shockwave rings at body center.
@@ -141,7 +141,7 @@ static func _spawn_shock_ring(host: Node, at: Vector2, tex: Texture2D, delay: fl
 		tw.tween_interval(delay)
 	tw.tween_property(spr, "scale", end_scale, 0.36)
 	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.36)
-	tw.tween_callback(spr.queue_free)
+	tw.tween_callback(JUICE.queue_free_id.bind(spr.get_instance_id()))
 
 
 static func _coin_frames(art) -> Array:
@@ -205,7 +205,7 @@ static func _spawn_ring(host: Node, at: Vector2, col: Color, seconds: float) -> 
 	var tw: Tween = host.create_tween()
 	tw.tween_property(spr, "scale", Vector2(3.2, 3.2), seconds)
 	tw.parallel().tween_property(spr, "modulate:a", 0.0, seconds)
-	tw.tween_callback(spr.queue_free)
+	tw.tween_callback(JUICE.queue_free_id.bind(spr.get_instance_id()))
 
 
 static func _spawn_burst(host: Node, at: Vector2, col: Color, seconds: float) -> void:
@@ -227,15 +227,14 @@ static func _spawn_burst(host: Node, at: Vector2, col: Color, seconds: float) ->
 	host.add_child(parts)
 	parts.global_position = at
 	parts.emitting = true
+	var pid: int = parts.get_instance_id()
 	parts.finished.connect(func() -> void:
-		if is_instance_valid(parts):
-			parts.queue_free()
+		JUICE.queue_free_id(pid)
 	, CONNECT_ONE_SHOT)
 	var tree := host.get_tree()
 	if tree != null:
 		tree.create_timer(seconds + 0.4, true).timeout.connect(func() -> void:
-			if is_instance_valid(parts):
-				parts.queue_free()
+			JUICE.queue_free_id(pid)
 		)
 
 
@@ -253,7 +252,7 @@ static func _crimson_tick(host: Node, from: Vector2) -> void:
 	var tw: Tween = host.create_tween()
 	tw.tween_property(tip, "global_position", from + Vector2(-5.0, -40.0), 0.08)
 	tw.parallel().tween_property(tip, "modulate:a", 0.0, 0.08)
-	tw.tween_callback(tip.queue_free)
+	tw.tween_callback(JUICE.queue_free_id.bind(tip.get_instance_id()))
 
 
 const CLEAVER_STEEL := Color("c5cdd8")
@@ -308,13 +307,16 @@ static func cleaver_hp_mirror(host: Node, from: Vector2, to: Vector2, art = null
 	mote.global_position = from - mote.size * 0.5
 	var ctrl: Vector2 = (from + to) * 0.5 + Vector2(0.0, -56.0)
 	var tw: Tween = host.create_tween()
+	var mote_id: int = mote.get_instance_id()
 	tw.tween_method(
 		func(t: float) -> void:
-			if not is_instance_valid(mote):
+			var n := instance_from_id(mote_id)
+			if not (n is ColorRect):
 				return
+			var m := n as ColorRect
 			var p: Vector2 = JUICE.bezier2(from, ctrl, to, t)
-			mote.global_position = p - mote.size * 0.5
-			mote.rotation = t * TAU * 0.35,
+			m.global_position = p - m.size * 0.5
+			m.rotation = t * TAU * 0.35,
 		0.0,
 		1.0,
 		0.28
@@ -439,9 +441,9 @@ static func exhaustion_drop_ash(host: Node, at: Vector2) -> void:
 	_spawn_ring(host, at, EXHAUST_VIOLET, 0.16)
 	var tree := host.get_tree()
 	if tree != null:
+		var pid: int = parts.get_instance_id()
 		tree.create_timer(0.5, true).timeout.connect(func() -> void:
-			if is_instance_valid(parts):
-				parts.queue_free()
+			JUICE.queue_free_id(pid)
 		)
 
 

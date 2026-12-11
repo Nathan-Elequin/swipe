@@ -206,6 +206,17 @@ func _check_item_juice_helpers() -> bool:
 				body.find("reduce_motion") >= 0
 			) or failed
 	failed = _check(failed, "JuiceCombat.reduce_motion_on", JUICE.has_method("reduce_motion_on")) or failed
+	failed = _check(failed, "JuiceCombat.queue_free_id", JUICE.has_method("queue_free_id")) or failed
+	failed = _check(
+		failed,
+		"juice_items frees FX by instance id",
+		juice_src.find("JUICE.queue_free_id") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"juice_items timers do not capture particle nodes",
+		juice_src.find("is_instance_valid(parts)") < 0
+	) or failed
 	return failed
 
 

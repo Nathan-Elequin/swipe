@@ -16,6 +16,15 @@ const HURT_RED := Color("e07a7a")
 const GOLD := Color("e8c36a")
 
 
+## Free a node by instance id. SceneTree timers and Tweens must not capture the
+## Node itself — Godot 4.4 prints "Lambda capture at index 0 was freed" if the
+## object is already gone when the callable runs.
+static func queue_free_id(id: int) -> void:
+	var n := instance_from_id(id)
+	if n is Node:
+		(n as Node).queue_free()
+
+
 ## Walk ancestors / current scene for settings.reduce_motion.
 static func reduce_motion_on(from: Node) -> bool:
 	var n: Node = from
@@ -119,16 +128,15 @@ static func spawn_ice_ring(parent: Node, at: Vector2, count: int = 8) -> void:
 	parent.add_child(parts)
 	parts.global_position = at
 	parts.emitting = true
+	var pid: int = parts.get_instance_id()
 	parts.finished.connect(func() -> void:
-		if is_instance_valid(parts):
-			parts.queue_free()
+		queue_free_id(pid)
 	, CONNECT_ONE_SHOT)
 	# Safety free if finished never fires.
 	var tree := parent.get_tree()
 	if tree != null:
 		tree.create_timer(0.6, true).timeout.connect(func() -> void:
-			if is_instance_valid(parts):
-				parts.queue_free()
+			queue_free_id(pid)
 		)
 
 
