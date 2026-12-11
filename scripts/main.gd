@@ -908,7 +908,7 @@ var _flushing_holes: bool = false
 var _spin_after_holes: bool = false
 ## Clockwise origin for B.R.I.C.K. reopen-to-six after the lock lifts.
 var _brick_flood_from: int = -1
-## Shadow Puppet Attack-change FX (pip flash + optional slash). Queued from sync stats.
+## Shadow Puppet Across-retarget FX (pip flash + slash). Queued when Across identity changes.
 var _shadow_fx_pending: Array = []
 var _shadow_fx_busy: bool = false
 var _death_seq: int = 0
@@ -9419,6 +9419,8 @@ func _make_monster(id: String) -> Dictionary:
 		"atk_variable": false,
 		"hp_variable": false,
 		"shadow_src": -1,
+		"shadow_src_uid": -1,
+		"shadow_fx_ready": false,
 		"swing_muted": false,
 		"fled_once": false,
 		"rage_step": 0,
@@ -9800,10 +9802,10 @@ func _drain_shadow_puppet_fx() -> void:
 			continue
 		if int(wheel[idx].get("hp", 0)) <= 0:
 			continue
-		## Attack pip flash on every copied-Attack change.
+		## Attack pip flash when Across identity changed.
 		if wheel_view != null and wheel_view.has_method("punch_atk"):
 			wheel_view.punch_atk(idx)
-		## Slash cut-in once per change during combat — non-spammy (queue drains one at a time).
+		## Slash cut-in once per Across retarget during combat.
 		if phase == "fighting" and not _is_silenced(wheel[idx]):
 			await _announce_slice(idx, _slice_atk_pos(idx), true, true)
 		elif get_tree() and not _qa_instant():
@@ -9853,10 +9855,7 @@ func _apply_always_atk() -> void:
 		var id: String = str(wheel[i].get("card_id", ""))
 		if _is_silenced(wheel[i]):
 			if id == "shadow_puppet":
-				var quiet_before: int = int(wheel[i].get("atk", 0))
 				wheel[i]["atk"] = _card_base_atk("shadow_puppet")
-				if quiet_before != int(wheel[i].get("atk", 0)):
-					shadow_changed.append(i)
 			wheel[i]["atk_innate"] = int(wheel[i].get("atk", 0))
 			continue
 		if id == "slime_boss":
@@ -9874,11 +9873,8 @@ func _apply_always_atk() -> void:
 			continue
 		if _is_silenced(wheel[i]):
 			continue
-		var before_atk: int = int(wheel[i].get("atk", 0))
 		wheel[i]["atk"] = _shadow_puppet_atk(i)
 		wheel[i]["atk_innate"] = int(wheel[i].get("atk", 0))
-		if before_atk != int(wheel[i].get("atk", 0)):
-			shadow_changed.append(i)
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "shadow_puppet":
 			continue
@@ -9886,7 +9882,18 @@ func _apply_always_atk() -> void:
 		var src: int = -1
 		if across >= 0 and across < wheel.size() and str(wheel[across].get("card_id", "")) != "shadow_puppet":
 			src = across
+		var new_uid: int = -1
+		if src >= 0:
+			new_uid = int(wheel[src].get("seat_uid", -1))
+		var ready: bool = bool(wheel[i].get("shadow_fx_ready", false))
+		var prev_uid: int = int(wheel[i].get("shadow_src_uid", -1))
 		wheel[i]["shadow_src"] = src
+		wheel[i]["shadow_src_uid"] = new_uid
+		## Slash only when the Across partner identity changes (kill, fill, odd count).
+		## Move rewrites printed Attack then recopies, so a number delta is not a trigger.
+		if ready and prev_uid != new_uid:
+			shadow_changed.append(i)
+		wheel[i]["shadow_fx_ready"] = true
 	if not shadow_changed.is_empty() and (phase == "fighting" or phase == "ready" or phase == "slaying"):
 		_queue_shadow_puppet_fx(shadow_changed)
 

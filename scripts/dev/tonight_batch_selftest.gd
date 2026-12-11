@@ -120,6 +120,11 @@ func _run() -> void:
 			"shadow announces slice",
 			drain_fn.find("await _announce_slice") >= 0
 		) or failed
+	failed = _check(
+		failed,
+		"shadow fx on across uid not atk delta",
+		main_src.find("shadow_src_uid") >= 0 and main_src.find("prev_uid != new_uid") >= 0
+	) or failed
 
 	## --- Padlock: telegraph + Victory Flask / mobs_defeated ---
 	failed = _check(
