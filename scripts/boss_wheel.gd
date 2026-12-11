@@ -22,6 +22,7 @@ const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
@@ -402,6 +403,13 @@ var _hero_heavy_token: bool = false
 var _pierce_float_t: float = -1.0
 var _hp_punch_t: float = 0.0
 var _blk_punch_t: float = 0.0
+## PR-A hub badge juice (never touches wheel spin / layout).
+var _hub_hp_heartbeat: float = 1.0
+var _hub_hp_heart_t: float = 0.0
+var _hub_low_rim_a: float = 0.0
+var _moves_pip_scale: float = 1.0
+var _blk_pip_scale: float = 1.0
+var _blk_num_slam: float = 0.0
 
 
 func set_hub_pierce(on: bool) -> void:
@@ -595,6 +603,23 @@ func _hero_tick(delta: float) -> void:
 		_hp_punch_t = maxf(0.0, _hp_punch_t - delta)
 	if _blk_punch_t > 0.0:
 		_blk_punch_t = maxf(0.0, _blk_punch_t - delta)
+	# PR-A #35: low-HP heartbeat + red rim breath (hub badge only). Off at HP > 30%.
+	if _hero_is_low() and not JUICE.reduce_motion_on(self):
+		_hub_hp_heart_t += delta
+		# Double-pulse over 1.0s: 1.0→1.12→1.0→1.12→1.0
+		var cycle: float = fmod(_hub_hp_heart_t, 1.0)
+		var beat: float = 0.0
+		if cycle < 0.18:
+			beat = sin((cycle / 0.18) * PI)
+		elif cycle > 0.28 and cycle < 0.46:
+			beat = sin(((cycle - 0.28) / 0.18) * PI)
+		_hub_hp_heartbeat = 1.0 + 0.12 * beat
+		_hub_low_rim_a = lerpf(0.15, 0.35, 0.5 + 0.5 * sin(_hub_hp_heart_t * TAU))
+		queue_redraw()
+	else:
+		_hub_hp_heartbeat = 1.0
+		_hub_low_rim_a = 0.0
+		_hub_hp_heart_t = 0.0
 	if _hero_frozen or _hero_hold:
 		return
 	# Mid-spin: freeze hub idle/lowhp loops — rot redraw already paints.
@@ -643,8 +668,26 @@ func _hero_tick(delta: float) -> void:
 
 
 func _start_blk_punch() -> void:
-	_blk_punch_t = 0.06
+	# PR-A #32: block pip pop 1.0→1.25→1.0 + block_forge sparks; number slam 6px; ice-blue only.
+	_blk_punch_t = 0.18
 	hub_flash = 1.0
+	_blk_pip_scale = 1.0
+	_blk_num_slam = 0.0
+	if JUICE.reduce_motion_on(self):
+		return
+	var tw := create_tween()
+	tw.tween_property(self, "_blk_pip_scale", 1.25, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_blk_num_slam", 6.0, 0.06)
+	tw.tween_property(self, "_blk_pip_scale", 1.0, 0.10)
+	tw.parallel().tween_property(self, "_blk_num_slam", 0.0, 0.10)
+	var host: Node = get_tree().current_scene if get_tree() != null else self
+	var art = get("art") if "art" in self else null
+	if art == null and host != null and "art" in host:
+		art = host.get("art")
+	var at: Vector2 = _center() + _badge_xy("blk", "number_anchor_from_c", Vector2(42, 41))
+	JUICE.play_fx_or_fallback(host, art, "block_forge", at, func() -> void:
+		JUICE.spawn_ice_ring(host, at, 6)
+	, 3.0, 14.0, 48)
 
 
 func _start_hp_punch() -> void:
@@ -768,6 +811,8 @@ func _draw_hub_heart_arc(dim: float) -> void:
 	var sz := Vector2(hs, hs)
 	if punch:
 		sz *= 1.12
+	# PR-A #35 heartbeat scale on hub HP pips.
+	sz *= _hub_hp_heartbeat
 	for i in n:
 		var live: bool = i < hub_hp
 		## Damage ghost: hearts about to be lost. Heal ghost: empty hearts about to refill.
@@ -1135,11 +1180,12 @@ func set_hub(blk_n: int, ghost: int, on: bool) -> void:
 func punch_hub() -> void:
 	_start_blk_punch()
 	var tw := create_tween()
-	tw.tween_property(self, "hub_flash", 0.0, 0.06)
+	tw.tween_property(self, "hub_flash", 0.0, 0.18)
 
 
 ## Small player-hub hit / block tell. Not the faced-slice BLOCKED stamp.
 ## release_early: return after the knock snap so resolve overlaps the settle.
+## PR-A #34 hurt: hp_shatter + HP number slam-in (hub badge only).
 func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) -> void:
 	hub_sting_kind = kind
 	hub_sting = 1.0
@@ -1158,6 +1204,16 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 			_start_hp_punch()
 			var htw := create_tween()
 			htw.tween_property(self, "hub_hp_flash", 0.0, 0.26)
+			# HP number slam-in.
+			if not JUICE.reduce_motion_on(self):
+				_hp_punch_t = 0.18
+			var host: Node = get_tree().current_scene if get_tree() != null else self
+			var art = get("art") if "art" in self else null
+			if art == null and host != null and "art" in host:
+				art = host.get("art")
+			JUICE.play_fx_or_fallback(host, art, "hp_shatter", c + hp_anchor, func() -> void:
+				_burst_hub_hurt_fallback(c + hp_anchor)
+			, 3.0, 14.0, 48)
 	elif kind == "block":
 		play_hero("block")
 	var knock := Vector2(5.0, 3.0) if kind == "hurt" else Vector2(-2.5, 0.0)
@@ -1172,6 +1228,22 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 		await get_tree().create_timer(0.06).timeout
 		return
 	await _await_bound_tween(tw)
+
+
+func _burst_hub_hurt_fallback(at: Vector2) -> void:
+	# Procedural red spark when hp_shatter frames are missing.
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.modulate = Color(0.9, 0.25, 0.2, 0.7)
+	var img := Image.create(6, 6, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 1))
+	spr.texture = ImageTexture.create_from_image(img)
+	add_child(spr)
+	spr.global_position = at
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "scale", Vector2(6, 6), 0.18)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(spr.queue_free)
 
 
 func _await_bound_tween(tw: Tween) -> void:
@@ -1410,16 +1482,51 @@ func snap_to_index(index: int) -> void:
 
 
 func set_moves(left: int, cap: int) -> void:
+	# PR-A #36: spend = pip pop out+shrink; gain = pip pop in 1.3 overshoot; empty shake.
+	var prev: int = hub_moves
 	hub_moves = maxi(0, left)
 	hub_moves_max = maxi(0, cap)
+	if JUICE.reduce_motion_on(self):
+		queue_redraw()
+		return
+	if hub_moves < prev:
+		# Spend: pip pops out + shrink.
+		_moves_pip_scale = 1.15
+		var tw := create_tween()
+		tw.tween_property(self, "_moves_pip_scale", 0.7, 0.08)
+		tw.tween_property(self, "_moves_pip_scale", 1.0, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if hub_moves <= 0:
+			# Empty: 0-Moves shake 4px ×3 + dim.
+			var base_nudge := hub_nudge
+			var sh := create_tween()
+			for _i in 3:
+				sh.tween_property(self, "hub_nudge", base_nudge + Vector2(4, 0), 0.03)
+				sh.tween_property(self, "hub_nudge", base_nudge + Vector2(-4, 0), 0.03)
+			sh.tween_property(self, "hub_nudge", base_nudge, 0.04)
+			hub_flash = 0.4
+	elif hub_moves > prev:
+		# Gain: pip pops in 1.3 overshoot.
+		_moves_pip_scale = 0.6
+		var tw2 := create_tween()
+		tw2.tween_property(self, "_moves_pip_scale", 1.3, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(self, "_moves_pip_scale", 1.0, 0.10)
 	queue_redraw()
 
 
 func punch_moves(wiping: bool = false) -> void:
 	## Crisp Moves-UI flash (Speed Demon wipe / +2 grant). Reuses hub flash.
+	## PR-A #36 hub/pip only — wheel geometry untouched.
 	hub_flash = 1.0 if wiping else 0.85
 	var tw := create_tween()
 	tw.tween_property(self, "hub_flash", 0.0, 0.18 if wiping else 0.14)
+	if wiping and not JUICE.reduce_motion_on(self):
+		_moves_pip_scale = 1.2
+		tw.parallel().tween_property(self, "_moves_pip_scale", 0.75, 0.10)
+		tw.tween_property(self, "_moves_pip_scale", 1.0, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif not wiping and not JUICE.reduce_motion_on(self):
+		_moves_pip_scale = 0.7
+		tw.parallel().tween_property(self, "_moves_pip_scale", 1.3, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "_moves_pip_scale", 1.0, 0.10)
 	queue_redraw()
 
 
@@ -5041,15 +5148,23 @@ func _draw_badge_tex(c: Vector2, which: String, stem: String, punch: bool, dim: 
 	var local: Rect2 = _badge_rect_from_c(which)
 	var vis: Vector2 = _badge_xy(which, "visual_centre_from_c", local.position + local.size * 0.5)
 	var size: Vector2 = local.size
+	var pip_sc: float = 1.0
+	if which == "blk":
+		pip_sc = _blk_pip_scale
+	elif which == "hp":
+		pip_sc = _hub_hp_heartbeat
 	if punch:
 		size = size * 1.25
+	size *= pip_sc
 	var pos: Vector2 = c + vis - size * 0.5
-	if not punch:
+	if not punch and is_equal_approx(pip_sc, 1.0):
 		pos = (c + local.position).round()
 		size = local.size
-	var rect := Rect2(pos.round() if punch else pos, size)
+	var rect := Rect2(pos.round() if punch or not is_equal_approx(pip_sc, 1.0) else pos, size)
 	var tex: Texture2D = _badge_tex.get(stem, null)
 	var col := Color(1, 1, 1, dim)
+	if which == "blk" and (punch or _blk_punch_t > 0.0):
+		col = Color(0.43, 0.78, 0.91, dim) # ice-blue only during block forge punch
 	if tex:
 		draw_texture_rect(tex, rect, false, col)
 	return rect
@@ -5058,9 +5173,15 @@ func _draw_badge_tex(c: Vector2, which: String, stem: String, punch: bool, dim: 
 func _draw_hp_badge(c: Vector2, font: Font, dim: float) -> void:
 	_draw_badge_tex(c, "hp", _hp_badge_stem(), _hp_punch_t > 0.0, dim)
 	var anchor: Vector2 = c + _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
+	# PR-A #34/#35: slam + heartbeat on HP number.
+	anchor.y += (1.0 - _hub_hp_heartbeat) * -4.0
+	if _hp_punch_t > 0.0:
+		anchor.y += 6.0 * clampf(_hp_punch_t / 0.18, 0.0, 1.0)
 	var ncol := Color("f0e6d8")
 	ncol.a = dim
 	_draw_bold_num(font, anchor, str(maxi(hub_hp, 0)), 18, ncol)
+	if _hub_low_rim_a > 0.01:
+		draw_arc(anchor, 22.0, 0.0, TAU, 24, Color(0.9, 0.2, 0.15, _hub_low_rim_a), 2.0, true)
 
 
 func _draw_blk_badge(c: Vector2, font: Font, dim: float) -> void:
@@ -5068,7 +5189,8 @@ func _draw_blk_badge(c: Vector2, font: Font, dim: float) -> void:
 	var shown: int = hub_ghost if hub_ghost >= 0 else hub_blk
 	var txt: String = str(maxi(shown, 0))
 	var anchor: Vector2 = c + _badge_xy("blk", "number_anchor_from_c", Vector2(0, 72))
-	var ncol := Color("f0e6d8")
+	anchor.y += _blk_num_slam # PR-A #32 number slam 6px down
+	var ncol := Color("6ec8e8") if _blk_punch_t > 0.0 else Color("f0e6d8")
 	ncol.a = dim
 	_draw_bold_num(font, anchor, txt, 18, ncol)
 	if _hub_old_t > 0.0 and _hub_old != txt:

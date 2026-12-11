@@ -1,0 +1,241 @@
+extends RefCounted
+class_name JuiceCombat
+## Shared combat juice for Art Director Animation Overhaul PR-A.
+## Local hit-stop only — never touches Engine.time_scale.
+## New VFX stems fall back to procedural FX when PR-S art is not merged yet.
+
+const AwaitUtil := preload("res://scripts/await_util.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+
+const ICE_BLUE := Color("6ec8e8")
+const POISON_GREEN := Color("7ecf6a")
+const FIRE_ORANGE := Color("ff7a28")
+const STEEL_WHITE := Color("f0e6d8")
+const HURT_RED := Color("e07a7a")
+const GOLD := Color("e8c36a")
+
+
+## Walk ancestors / current scene for settings.reduce_motion.
+static func reduce_motion_on(from: Node) -> bool:
+	var n: Node = from
+	var guard := 0
+	while n != null and is_instance_valid(n) and guard < 24:
+		guard += 1
+		if "reduce_motion" in n and bool(n.get("reduce_motion")):
+			return true
+		var settings: Variant = n.get("settings_ui") if "settings_ui" in n else null
+		if settings != null and typeof(settings) == TYPE_OBJECT and "reduce_motion" in settings:
+			if bool(settings.get("reduce_motion")):
+				return true
+		n = n.get_parent()
+	if from != null and is_instance_valid(from) and from.get_tree() != null:
+		var scene: Node = from.get_tree().current_scene
+		if scene != null and scene != from:
+			if "reduce_motion" in scene and bool(scene.get("reduce_motion")):
+				return true
+			var su: Variant = scene.get("settings_ui") if "settings_ui" in scene else null
+			if su != null and typeof(su) == TYPE_OBJECT and "reduce_motion" in su:
+				return bool(su.get("reduce_motion"))
+	return false
+
+
+## Hold a float flash property at 1 for `frames` process frames (local hit-stop).
+static func local_hit_stop(host: Node, set_flash: Callable, frames: int = 2) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if set_flash.is_valid():
+		set_flash.call(1.0)
+	var tree := host.get_tree()
+	if tree == null:
+		return
+	for _i in maxi(1, frames):
+		if not is_instance_valid(host):
+			return
+		await tree.process_frame
+		if set_flash.is_valid():
+			set_flash.call(1.0)
+
+
+## Resolve fx frames for a stem; empty when missing (caller uses procedural fallback).
+static func fx_frames(art, stem: String) -> Array:
+	var id: String = str(stem).strip_edges()
+	if id == "":
+		return []
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(id)
+	if frames.is_empty():
+		frames = DUNGEON_ART.new().fx_frames(id)
+	return frames
+
+
+## Play stem via FxOneShot, or call procedural fallback when frames are empty.
+static func play_fx_or_fallback(
+	parent: Node,
+	art,
+	stem: String,
+	at: Vector2,
+	fallback: Callable,
+	draw_scale: float = 4.0,
+	fps: float = 14.0,
+	z: int = 42
+) -> AnimatedSprite2D:
+	var frames: Array = fx_frames(art, stem)
+	if frames.is_empty():
+		if fallback.is_valid():
+			fallback.call()
+		return null
+	return FX_ONESHOT.play(parent, frames, at, draw_scale, fps, false, z)
+
+
+## Quadratic bezier (start → control → end) at t in [0,1].
+static func bezier2(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
+	var u: float = 1.0 - t
+	return u * u * a + 2.0 * u * t * b + t * t * c
+
+
+## One-shot ice-blue ring particles for block clang.
+static func spawn_ice_ring(parent: Node, at: Vector2, count: int = 8) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	if reduce_motion_on(parent):
+		return
+	var parts := CPUParticles2D.new()
+	parts.name = "JuiceIceRing"
+	parts.emitting = false
+	parts.one_shot = true
+	parts.explosiveness = 1.0
+	parts.amount = maxi(4, count)
+	parts.lifetime = 0.28
+	parts.direction = Vector2(0, -1)
+	parts.spread = 180.0
+	parts.initial_velocity_min = 40.0
+	parts.initial_velocity_max = 90.0
+	parts.gravity = Vector2(0, 120)
+	parts.scale_amount_min = 1.5
+	parts.scale_amount_max = 2.5
+	parts.color = ICE_BLUE
+	parent.add_child(parts)
+	parts.global_position = at
+	parts.emitting = true
+	parts.finished.connect(func() -> void:
+		if is_instance_valid(parts):
+			parts.queue_free()
+	, CONNECT_ONE_SHOT)
+	# Safety free if finished never fires.
+	var tree := parent.get_tree()
+	if tree != null:
+		tree.create_timer(0.6, true).timeout.connect(func() -> void:
+			if is_instance_valid(parts):
+				parts.queue_free()
+		)
+
+
+## Tiny dust puff via land_burst / card_land frames, or a soft circle burst.
+static func spawn_dust_puff(parent: Node, art, at: Vector2, stem: String = "card_land") -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	if reduce_motion_on(parent):
+		return
+	var frames: Array = fx_frames(art, stem)
+	if frames.is_empty():
+		frames = fx_frames(art, "land_burst")
+	if not frames.is_empty():
+		FX_ONESHOT.play(parent, frames, at, 3.0, 14.0, false, 40)
+		return
+	# Procedural: short-lived soft disk.
+	var spr := Sprite2D.new()
+	spr.name = "JuiceDust"
+	spr.centered = true
+	spr.modulate = Color(0.85, 0.78, 0.65, 0.55)
+	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 1))
+	spr.texture = ImageTexture.create_from_image(img)
+	parent.add_child(spr)
+	spr.global_position = at
+	spr.scale = Vector2(2, 2)
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "scale", Vector2(8, 5), 0.22)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(spr.queue_free)
+
+
+## Damped shake offsets: amplitude decays across `steps`.
+static func damped_offsets(start_px: float, steps: int) -> Array:
+	var out: Array = []
+	var n: int = maxi(1, steps)
+	for i in n:
+		var t: float = 1.0 - float(i) / float(n)
+		var amp: float = start_px * t
+		out.append(Vector2(randf_range(-amp, amp), randf_range(-amp, amp)))
+	out.append(Vector2.ZERO)
+	return out
+
+
+## Red edge vignette ColorRect pulse on host (full-rect child).
+static func pulse_hurt_vignette(host: CanvasItem, seconds: float = 0.25) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if reduce_motion_on(host):
+		return
+	var rect := ColorRect.new()
+	rect.name = "JuiceHurtVignette"
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.color = Color(0.55, 0.08, 0.08, 0.0)
+	rect.z_index = 70
+	if host is Control:
+		(host as Control).add_child(rect)
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	else:
+		host.add_child(rect)
+		rect.size = Vector2(1680, 1040)
+	var tw := rect.create_tween()
+	tw.tween_property(rect, "color:a", 0.35, seconds * 0.35)
+	tw.tween_property(rect, "color:a", 0.0, seconds * 0.65)
+	tw.tween_callback(rect.queue_free)
+
+
+## Subtle green screen-edge tint (poison pop).
+static func pulse_poison_edge(host: CanvasItem, seconds: float = 0.12) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if reduce_motion_on(host):
+		return
+	var rect := ColorRect.new()
+	rect.name = "JuicePoisonEdge"
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.color = Color(0.15, 0.45, 0.18, 0.0)
+	rect.z_index = 68
+	if host is Control:
+		(host as Control).add_child(rect)
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	else:
+		host.add_child(rect)
+	var tw := rect.create_tween()
+	tw.tween_property(rect, "color:a", 0.22, seconds * 0.4)
+	tw.tween_property(rect, "color:a", 0.0, seconds * 0.6)
+	tw.tween_callback(rect.queue_free)
+
+
+## Family impact colour for ability slash.
+static func family_impact_color(family: String) -> Color:
+	match family:
+		"poison":
+			return POISON_GREEN
+		"fire", "damage":
+			return FIRE_ORANGE if family == "fire" else Color("8b1e1e")
+		"stone", "steel":
+			return STEEL_WHITE
+		"heal":
+			return Color("8dcb8d")
+		"flee":
+			return Color("a8c8e8")
+		"loot":
+			return GOLD
+		_:
+			return Color("8b1e1e")
+
+
+static func await_tween(host: Node, tw: Tween) -> void:
+	await AwaitUtil.bound_tween(host, tw)

@@ -8,6 +8,7 @@ const SLASH_SHADER := preload("res://shaders/slash_lines.gdshader")
 const CIRCLE_TEX := preload("res://assets/dungeon/vfx/circle.png")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 
 const VIEW_W := 1680.0
 const VIEW_H := 1040.0
@@ -551,6 +552,11 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_prepare_cut_line()
 	_cut.visible = true
 	_cut.modulate.a = 0.8
+	# PR-A #21: 1-frame full-colour impact hold, then halves split.
+	if _flash != null:
+		var impact: Color = _flash_color(card_id)
+		impact.a = 1.0
+		_flash.modulate = impact
 	await get_tree().process_frame
 	_split_band_halves()
 	var perp: Vector2 = Vector2(-axis.y, axis.x) * 60.0
@@ -617,14 +623,49 @@ func _play_snap_overlay(texs: Array, fast: bool) -> void:
 
 
 func _punch_shake(fast: bool) -> void:
-	var n: int = 6
-	var step: float = _dur(FRAME_MS, fast) * 0.55
+	# PR-A #20: damped shake 8→0 over 8 steps, portrait scale punch 1.12→1.0,
+	# 2 speed-line sweeps on band entry.
+	if _portrait == null:
+		return
+	_spawn_speed_lines(fast)
+	var base_scale: Vector2 = _portrait.scale
+	var punch := create_tween()
+	punch.tween_property(_portrait, "scale", base_scale * 1.12, _dur(FRAME_MS, fast) * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	punch.tween_property(_portrait, "scale", base_scale, _dur(FRAME_MS, fast) * 1.2)
+	var n: int = 8
+	var step: float = _dur(FRAME_MS, fast)
 	for i in n:
-		_shake = Vector2(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0))
+		var t: float = 1.0 - float(i) / float(n)
+		var amp: float = 8.0 * t
+		_shake = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
 		_portrait.position = _portrait_center() + _shake
 		await get_tree().create_timer(step, false).timeout
+		if _aborted or _portrait == null:
+			return
 	_shake = Vector2.ZERO
 	_portrait.position = _portrait_center()
+
+
+func _spawn_speed_lines(fast: bool) -> void:
+	if _band_host == null or JUICE.reduce_motion_on(self):
+		return
+	for i in 2:
+		var line := Line2D.new()
+		line.name = "SpeedLine%s" % i
+		line.width = 3.0 - float(i)
+		line.default_color = Color(1, 1, 1, 0.45 - float(i) * 0.12)
+		line.antialiased = true
+		var s: Vector2 = _cutin_shift()
+		var y0: float = 480.0 + float(i) * 40.0
+		line.points = PackedVector2Array([
+			Vector2(-80, y0) + s,
+			Vector2(400, y0 - 30.0) + s,
+		])
+		_band_host.add_child(line)
+		var tw := line.create_tween()
+		tw.tween_property(line, "modulate:a", 0.0, _dur(FRAME_MS * 3.0, fast))
+		tw.parallel().tween_property(line, "position", Vector2(220, -20), _dur(FRAME_MS * 3.0, fast))
+		tw.tween_callback(line.queue_free)
 
 
 func _portrait_faces_left() -> bool:
@@ -856,14 +897,17 @@ func _prepare_flash() -> void:
 
 
 func _flash_color(id: String) -> Color:
+	## PR-A #21: family-specific full-colour impact (poison green / fire orange / steel white).
 	var family: String = _flash_family(id)
 	match family:
 		"heal":
 			return Color("8dcb8d")
 		"poison":
-			return Color("9a6ab8")
+			return JUICE.POISON_GREEN
 		"stone":
-			return Color("9a9a9a")
+			return JUICE.STEEL_WHITE
+		"fire":
+			return JUICE.FIRE_ORANGE
 		"flee":
 			return Color("a8c8e8")
 		"loot":
@@ -880,6 +924,8 @@ func _flash_family(id: String) -> String:
 			return "poison"
 		"gargoyle", "basilisk", "hydra":
 			return "stone"
+		"dragon", "imp", "phoenix":
+			return "fire"
 		"triclops", "goblin", "mouse":
 			return "flee"
 		"bandit", "mimic", "merchant", "beggar", "gelatinous_cube", "hired_hand":

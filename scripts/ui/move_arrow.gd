@@ -16,6 +16,9 @@ var count_pop: float = 1.0
 var outer_pad: float = 72.0
 var sweep_rad: float = PI * 0.28
 var _down: bool = false
+var _breath_t: float = 0.0
+var _head_nudge: float = 0.0
+var _press_squash: float = 0.0
 
 
 func _ready() -> void:
@@ -34,10 +37,35 @@ func _ready() -> void:
 	mouse_exited.connect(queue_redraw)
 	button_down.connect(_set_down.bind(true))
 	button_up.connect(_set_down.bind(false))
+	set_process(true)
 
 
 func _set_down(on: bool) -> void:
 	_down = on
+	# PR-A #37: press squash 2px + release overshoot.
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self):
+		queue_redraw()
+		return
+	if on:
+		_press_squash = 2.0
+	else:
+		var tw := create_tween()
+		tw.tween_property(self, "_press_squash", -1.5, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "_press_squash", 0.0, 0.10)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	# PR-A #37: ready breath alpha 0.85↔1.0 (1.8s); live+hover head nudge 3px.
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self) or disabled:
+		_head_nudge = 0.0
+		return
+	_breath_t += delta
+	var live: bool = not disabled
+	var hot: bool = live and is_hovered()
+	_head_nudge = 3.0 if (live and hot) else 0.0
 	queue_redraw()
 
 
@@ -132,12 +160,17 @@ func _draw() -> void:
 	var live: bool = not disabled
 	var hot: bool = live and is_hovered()
 	var pts: PackedVector2Array = _arc_pts()
-	var press := Vector2(0, 2) if live and _down else Vector2.ZERO
+	var press := Vector2(0, 2.0 + _press_squash) if live and (_down or absf(_press_squash) > 0.01) else Vector2.ZERO
 	if press != Vector2.ZERO:
 		var shifted := PackedVector2Array()
 		for p in pts:
 			shifted.append(p + press)
 		pts = shifted
+	# PR-A #37 ready breath alpha.
+	var breath_a: float = 1.0
+	if live and not hot:
+		breath_a = lerpf(0.85, 1.0, 0.5 + 0.5 * sin(_breath_t * (TAU / 1.8)))
+	modulate.a = breath_a if live else modulate.a
 	_draw_tail(pts[0], pts[1], live, hot)
 	_draw_shaft(pts, live, hot)
 	_draw_head(pts, live, hot)
@@ -291,6 +324,8 @@ func _draw_head(pts: PackedVector2Array, live: bool, hot: bool) -> void:
 		away = Vector2(-dir.y, dir.x)
 	else:
 		away = away.normalized()
+	# PR-A #37: live+hover head nudges 3px along dir.
+	tip = tip + dir * _head_nudge
 	var nose: Vector2 = tip + dir * (BODY_W * 0.95)
 	var flare: float = BODY_W * 0.78
 	var back: float = BODY_W * 0.22
