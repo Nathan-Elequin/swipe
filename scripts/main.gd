@@ -318,6 +318,7 @@ const MONSTER_SPECIAL := {
 	"phantom": {"id": "dark_matter", "text": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel."},
 	"collector": {"id": "new_specimen", "text": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack."},
 	"speed_demon": {"id": "nitrous_toxide", "text": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."},
+	"brick": {"id": "not_in_my_house", "text": "While I am in the Dungeon, no Monsters may enter."},
 }
 
 const MONSTER_CALL := {
@@ -381,6 +382,7 @@ const MONSTER_CALL := {
 	"phantom": "Dark Matter",
 	"collector": "New Specimen",
 	"speed_demon": "Nitrous Toxide",
+	"brick": "Not In My House",
 }
 
 const MONSTER_REMINDER := {
@@ -442,6 +444,7 @@ const MONSTER_REMINDER := {
 	"phantom": "Enter: shuffle the wheel. Neighbors and the top of the Dungeon Deck stay hidden until you Defeat them or resolve combat while facing them. My Defeat clears every cover.",
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
 	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+	"brick": "While on the wheel, emptied slices close even if the dungeon deck still has cards",
 }
 
 const MONSTER_SPEECH := {
@@ -502,6 +505,7 @@ const MONSTER_SPEECH := {
 	"phantom": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel.",
 	"collector": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
 	"speed_demon": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+	"brick": "While I am in the Dungeon, no Monsters may enter.",
 }
 
 var catalog: Dictionary = {}
@@ -870,6 +874,8 @@ var _martyr_after_item: Dictionary = {}
 var _martyr_flushing: bool = false
 var _flushing_holes: bool = false
 var _spin_after_holes: bool = false
+## Clockwise origin for B.R.I.C.K. reopen-to-six after the lock lifts.
+var _brick_flood_from: int = -1
 var _death_seq: int = 0
 var _death_batch: int = 0
 var _simul_depth: int = 0
@@ -3172,6 +3178,7 @@ func _reset_run() -> void:
 	_adventure_busy = false
 	challenge_deck.clear()
 	challenge_aim = -1
+	_brick_flood_from = -1
 	_unspin_armed = false
 	challenge_armed = false
 	challenge_draft_plan.clear()
@@ -7509,6 +7516,7 @@ func _challenge_vacate(index: int) -> void:
 	var m: Dictionary = wheel[index]
 	if str(m.get("kind", "")) != "monster":
 		return
+	var vacate_was_brick: bool = str(m.get("card_id", "")) == "brick"
 	_basilisk_release_monster(m)
 	if wheel_view != null and wheel_view.slay_index == index:
 		wheel_view.clear_slay()
@@ -7536,6 +7544,8 @@ func _challenge_vacate(index: int) -> void:
 	wheel[index]["hole_id"] = _hole_serial
 	wheel[index]["died_seq"] = int(m.get("died_seq", 0))
 	wheel[index]["died_batch"] = int(m.get("died_batch", 0))
+	if vacate_was_brick:
+		_brick_mark_flood_origin(index)
 
 
 func _begin_simul() -> void:
@@ -7789,6 +7799,11 @@ func _challenge_resolve_holes(_from: int) -> void:
 			return
 		if _index_of_hole(hid) >= 0:
 			ids.append(hid)
+	if _undo_stale(token):
+		return
+	if _brick_flood_from < 0:
+		return
+	await _brick_open_until_full(_brick_flood_from)
 
 
 func _fill_challenge_hole(i: int) -> void:
@@ -7809,7 +7824,7 @@ func _fill_challenge_hole(i: int) -> void:
 		wheel[i]["challenge_hole"] = false
 		_tut_pending_empty_seat = i
 		return
-	var collapsing: bool = challenge_deck.is_empty()
+	var collapsing: bool = challenge_deck.is_empty() or _brick_blocks_entry()
 	await _challenge_refill_or_collapse(i)
 	if _undo_stale(token) or collapsing:
 		return
@@ -7837,11 +7852,109 @@ func _fill_challenge_hole(i: int) -> void:
 	)
 
 
+func _brick_blocks_entry() -> bool:
+	for i in range(wheel.size()):
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var s: Dictionary = wheel[i]
+		if str(s.get("kind", "")) != "monster":
+			continue
+		if str(s.get("card_id", "")) != "brick":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		return true
+	return false
+
+
+func _brick_mark_flood_origin(index: int) -> void:
+	if _brick_blocks_entry():
+		return
+	_brick_flood_from = index
+
+
+func _insert_open_hole(at: int) -> int:
+	if at < 0:
+		at = 0
+	if at > wheel.size():
+		at = wheel.size()
+	_hole_serial += 1
+	var slot: String = SLOT_ORDER[at] if at < SLOT_ORDER.size() else str(at)
+	var hole: Dictionary = {
+		"kind": "empty",
+		"slot": slot,
+		"challenge_hole": true,
+		"mimic_gift": false,
+		"hole_id": _hole_serial,
+	}
+	wheel.insert(at, hole)
+	if facing_index >= at:
+		facing_index += 1
+	if challenge_aim >= at:
+		challenge_aim += 1
+	_reseat_slots()
+	_note_seat_inserted(at)
+	return at
+
+
+func _brick_open_until_full(origin: int) -> void:
+	if in_tutorial and not _tut_free:
+		return
+	if _brick_blocks_entry():
+		_brick_flood_from = -1
+		return
+	var token: int = _undo_gen
+	var cursor: int = origin
+	if cursor < 0 or cursor >= wheel.size():
+		cursor = 0 if wheel.size() > 0 else -1
+	var guard: int = 0
+	while wheel.size() < CHALLENGE_SEATS and guard < CHALLENGE_SEATS:
+		guard += 1
+		if _undo_stale(token):
+			return
+		if _brick_blocks_entry():
+			_brick_flood_from = -1
+			return
+		if challenge_deck.is_empty():
+			_brick_flood_from = -1
+			return
+		var at: int = 0 if cursor < 0 else cursor + 1
+		at = _insert_open_hole(at)
+		if wheel_view:
+			_stamp_atk_variants()
+			var face: int = facing_index if facing_index >= 0 else -1
+			if wheel_view.has_method("prepare_expand"):
+				wheel_view.prepare_expand(wheel, face, at)
+			else:
+				wheel_view.set_slices(wheel, face, "none")
+			if wheel_view.has_method("expand_slice"):
+				await wheel_view.expand_slice(at)
+			if _undo_stale(token):
+				return
+		await _fill_challenge_hole(at)
+		if _undo_stale(token):
+			return
+		if at < 0 or at >= wheel.size():
+			_brick_flood_from = -1
+			return
+		var seated: Dictionary = wheel[at]
+		if str(seated.get("kind", "")) != "monster":
+			_brick_flood_from = -1
+			return
+		if str(seated.get("card_id", "")) == "brick":
+			_brick_flood_from = -1
+			return
+		cursor = at
+	_brick_flood_from = -1
+
+
 func _challenge_refill_or_collapse(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
 	var token: int = _undo_gen
-	if not challenge_deck.is_empty():
+	if not challenge_deck.is_empty() and not _brick_blocks_entry():
 		if dungeon_deck_ui:
 			if wheel_view:
 				dungeon_deck_ui.entry_global = wheel_view.slice_portrait_global(index)
@@ -19604,6 +19717,8 @@ func _apply_polymorph(index: int, it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size() or index < 0 or index >= wheel.size():
 		_undo_abort()
 		return
+	var brick_origin: int = facing_index
+	var was_brick: bool = str(wheel[facing_index].get("card_id", "")) == "brick"
 	_basilisk_release_monster(wheel[facing_index])
 	var src: Dictionary = wheel[index]
 	var dst_slot: String = str(wheel[facing_index].get("slot", ""))
@@ -19645,6 +19760,9 @@ func _apply_polymorph(index: int, it: Dictionary) -> void:
 		sfx.play("whoosh", -8.0, 1.15)
 		sfx.play("pluck", -10.0, 1.25)
 	await _after_item_resolved(it)
+	if was_brick:
+		_brick_mark_flood_origin(brick_origin)
+		await _brick_open_until_full(brick_origin)
 	_undo_finish_item()
 	_refresh()
 
@@ -19655,6 +19773,7 @@ func _apply_catapult() -> void:
 	await _shroud_reveal_before_defeat(facing_index)
 	var s: Dictionary = wheel[facing_index]
 	var hole: int = facing_index
+	var catapult_was_brick: bool = str(s.get("card_id", "")) == "brick"
 	var ejected := {
 		"id": str(s.get("card_id", "")),
 		"hp": int(s.get("hp", 0)),
@@ -19704,6 +19823,9 @@ func _apply_catapult() -> void:
 	_sync_challenge_peek()
 	_sync_wheel_stats()
 	_refresh()
+	if catapult_was_brick:
+		_brick_mark_flood_origin(hole)
+		await _challenge_resolve_holes(hole)
 	if _monsters_left() == 0 and challenge_deck.is_empty():
 		if await _try_release_bag():
 			_refresh()
@@ -27790,6 +27912,13 @@ func _note_seat_removed(index: int) -> void:
 	_aim_dirty = true
 	if wheel_view != null and wheel_view.has_method("shift_seat_fx"):
 		wheel_view.shift_seat_fx(index)
+	_retarget_after_seat_change()
+
+
+func _note_seat_inserted(index: int) -> void:
+	_aim_dirty = true
+	if wheel_view != null and wheel_view.has_method("shift_seat_fx_insert"):
+		wheel_view.shift_seat_fx_insert(index)
 	_retarget_after_seat_change()
 
 

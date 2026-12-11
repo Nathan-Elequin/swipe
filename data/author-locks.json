@@ -3345,6 +3345,44 @@
 			],
 			"locked_at": "2026-12-11",
 			"name": "Speed Demon"
+		},
+		"monster:brick": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"tier"
+			],
+			"locked_at": "2026-12-11",
+			"name": "B.R.I.C.K."
+		},
+		"monster:shadow_puppet": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-11",
+			"name": "Shadow Puppet"
 		}
 	},
 	"id": "boss-rush-author-locks",

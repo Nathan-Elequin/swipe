@@ -1261,6 +1261,36 @@ func collapse_slice(index: int, pin: int = -1) -> void:
 	queue_redraw()
 
 
+func prepare_expand(next: Array, face: int, index: int) -> void:
+	slices = next
+	facing_index = face
+	_facing_for_bonds = face
+	slay_index = index
+	collapse = 1.0
+	_fit_sig = ""
+	queue_redraw()
+
+
+func expand_slice(index: int) -> void:
+	if index < 0 or index >= slices.size():
+		return
+	busy = true
+	slay_index = index
+	collapse = 1.0
+	_bond_prev = _bond_pair_map()
+	_bond_hold_diff = true
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "collapse", 0.0, COLLAPSE_DURATION)
+	await _await_bound_tween(tw)
+	slay_index = -1
+	collapse = 0.0
+	busy = false
+	_bond_hold_diff = true
+	queue_redraw()
+
+
 func pulse_arrive(index: int) -> void:
 	if index < 0 or index >= slices.size():
 		return
@@ -4190,6 +4220,12 @@ func shift_seat_fx(removed: int) -> void:
 	queue_redraw()
 
 
+func shift_seat_fx_insert(inserted: int) -> void:
+	_poison_badge_scale = _shift_index_dict_insert(_poison_badge_scale, inserted)
+	_poison_clear_t = _shift_index_dict_insert(_poison_clear_t, inserted)
+	queue_redraw()
+
+
 func _shift_index_dict(src: Dictionary, removed: int) -> Dictionary:
 	var out: Dictionary = {}
 	for k in src.keys():
@@ -4198,6 +4234,16 @@ func _shift_index_dict(src: Dictionary, removed: int) -> Dictionary:
 			continue
 		if i > removed:
 			i -= 1
+		out[i] = src[k]
+	return out
+
+
+func _shift_index_dict_insert(src: Dictionary, inserted: int) -> Dictionary:
+	var out: Dictionary = {}
+	for k in src.keys():
+		var i: int = int(k)
+		if i >= inserted:
+			i += 1
 		out[i] = src[k]
 	return out
 
