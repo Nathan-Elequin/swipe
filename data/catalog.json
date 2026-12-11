@@ -9293,7 +9293,7 @@
 			"exceptions": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
 			"explainer": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": false,
 				"hide": false
 			},

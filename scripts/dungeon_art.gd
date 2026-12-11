@@ -291,6 +291,7 @@ const MONSTER_FACES := {
 	"wick": "R",
 	"juggernaut": "R",
 	"poison_frog": "R",
+	"speed_demon": "R",
 }
 
 const MONSTER_PNG := {
@@ -363,6 +364,7 @@ const MONSTER_PNG := {
 	"quicksand_crab": "res://assets/dungeon/extra/quicksand_crab.png",
 	"phantom": "res://assets/dungeon/extra/phantom.png",
 	"collector": "res://assets/dungeon/extra/collector.png",
+	"speed_demon": "res://assets/dungeon/extra/speed_demon.png",
 }
 
 var atlas: Texture2D
