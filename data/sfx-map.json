@@ -509,6 +509,30 @@
       },
       "boomerang": {
         "use": "item.use.boomerang"
+      },
+      "minotaur": {
+        "ability": "mon.ability.minotaur"
+      },
+      "snitch": {
+        "ability": "mon.ability.snitch"
+      },
+      "lurker": {
+        "ability": "mon.ability.lurker"
+      },
+      "cleaver": {
+        "use": "item.use.cleaver"
+      },
+      "crowbar": {
+        "use": "item.use.crowbar"
+      },
+      "abacus": {
+        "use": "item.use.abacus"
+      },
+      "fan_knives": {
+        "use": "item.use.fan_knives"
+      },
+      "exhaustion": {
+        "use": "item.use.exhaustion"
       }
     },
     "special_id": {
@@ -832,6 +856,15 @@
       },
       "shadow_puppet": {
         "ability": "mon.ability.shadow_puppet"
+      },
+      "minotaur": {
+        "ability": "mon.ability.minotaur"
+      },
+      "snitch": {
+        "ability": "mon.ability.snitch"
+      },
+      "lurker": {
+        "ability": "mon.ability.lurker"
       }
     },
     "ops_kind": {
@@ -7654,6 +7687,118 @@
     "item.use.boomerang": {
       "files": [
         "item_use_boomerang"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.minotaur": {
+      "files": [
+        "mon_ability_minotaur"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.snitch": {
+      "files": [
+        "mon_ability_snitch"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.lurker": {
+      "files": [
+        "mon_ability_lurker"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.cleaver": {
+      "files": [
+        "item_use_cleaver"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.crowbar": {
+      "files": [
+        "item_use_crowbar"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.abacus": {
+      "files": [
+        "item_use_abacus"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.fan_knives": {
+      "files": [
+        "item_use_fan_knives"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.exhaustion": {
+      "files": [
+        "item_use_exhaustion"
       ],
       "bus": "SFX",
       "db": 0,

@@ -313,6 +313,8 @@ mon_ability_kobold_trapper.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_kobold_trapper.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_lich.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_lich.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_lurker.ogg (0.70 s, -26.6 LUFS)
+    <- original synth (falling bog-glug sines + low-passed sucking noise + descending saw drag) — CC0 1.0 (Pixel new-8 batch 2026-12-11)
 mon_ability_magicat.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_magicat.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_martyr.ogg (0.50 s)
@@ -321,6 +323,8 @@ mon_ability_merchant.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_merchant.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_mimic.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_mimic.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_minotaur.ogg (0.62 s, -26.7 LUFS)
+    <- original synth (band-passed bull snort x2 + low saw growl) + Kenney Impact Sounds impactPunch_heavy_000.ogg (slowed, low-passed hoof stomp) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel new-8 batch 2026-12-11)
 mon_ability_mouse.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_mouse.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_needleback.ogg (0.50 s)
@@ -363,6 +367,8 @@ mon_ability_skeleton.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_skeleton.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_slime_boss.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_slime_boss.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_snitch.ogg (0.50 s, -26.8 LUFS)
+    <- original synth (high-passed "psst" + rising two-note whistle) + Kenney Impact Sounds impactGeneric_light_001.ogg (pitched snap) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel new-8 batch 2026-12-11)
 mon_ability_speed_demon.ogg (0.68 s, -27.1 LUFS)
     <- original synth (retro saw engine rev + band-passed nitrous hiss) + Kenney Impact Sounds impactPunch_medium_001.ogg (pitched) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel tonight batch 2026-12-11)
 mon_ability_spider_queen.ogg (0.50 s)
@@ -381,6 +387,8 @@ mon_ability_wraith.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_wraith.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_zombie.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_zombie.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_abacus.ogg (0.55 s, -26.9 LUFS)
+    <- Kenney Impact Sounds impactPlate_light_001.ogg x3 (rising pitch bead clacks) + impactBell_heavy_002.ogg (high-passed block ring) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel new-8 batch 2026-12-11)
 item_use_ale_flagon.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_ale_flagon.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_arrow_head.ogg (0.35 s)
@@ -407,10 +415,14 @@ item_use_catapult.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_catapult.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_chakram.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_chakram.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_cleaver.ogg (0.50 s, -26.8 LUFS)
+    <- Kenney RPG Audio chop.ogg + Kenney Impact Sounds impactWood_heavy_001.ogg, impactMetal_light_003.ogg (pitched, layered) — CC0 1.0 — https://kenney.nl (Pixel new-8 batch 2026-12-11)
 item_use_counting_beads.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_counting_beads.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_crossbow.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_crossbow.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_crowbar.ogg (0.55 s, -26.6 LUFS)
+    <- Kenney Impact Sounds impactMetal_medium_002.ogg + Kenney RPG Audio creak2.ogg (pitched, layered) — CC0 1.0 — https://kenney.nl (Pixel new-8 batch 2026-12-11)
 item_use_cursed_scroll.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_cursed_scroll.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_da_boot.ogg (0.35 s)
@@ -423,8 +435,12 @@ item_use_double_buckler.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_double_buckler.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_echo_bell.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_echo_bell.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_exhaustion.ogg (0.65 s, -26.7 LUFS)
+    <- original synth (falling breath exhale + low drone) + Kenney Impact Sounds impactSoft_heavy_001.ogg (slowed heartbeat thuds) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel new-8 batch 2026-12-11)
 item_use_fairy_in_a_bottle.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_fairy_in_a_bottle.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+item_use_fan_knives.ogg (0.55 s, -26.8 LUFS)
+    <- Kenney RPG Audio drawKnife1/2/3.ogg (pitched, staggered x3) + original synth band-passed whooshes — CC0 1.0 — https://kenney.nl/assets/rpg-audio (Pixel new-8 batch 2026-12-11)
 item_use_fangs.ogg (0.35 s)
     <- Kenney CC0 beds (item use bake 2026-11-04) / item_use_fangs.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 item_use_flying_saucer.ogg (0.35 s)
