@@ -11456,6 +11456,11 @@ func _playtest_continue() -> void:
 	_close_playtest_teaser()
 	if _playtest_preset == "":
 		_set_playtest_preset("continue")
+	if settings_ui:
+		settings_ui.close_menu()
+	## Boot leaves the empty title wheel under the hub. Continue must open the
+	## cabin save — not `_refresh()` on that wheel (Log + New + six hearts).
+	_open_home_from_title()
 	_sync_playtest_chrome()
 	_refresh()
 
@@ -33445,7 +33450,7 @@ func _sync_buttons() -> void:
 			btn_undo.visible = false
 		if btn_redo:
 			btn_redo.visible = false
-	btn_start.visible = _authoring() and (phase == "title" or (overlay != null and overlay.visible))
+	btn_start.visible = _authoring() and not _cabin_up() and (phase == "title" or (overlay != null and overlay.visible))
 	btn_start.modulate = Color.WHITE
 	if in_tutorial:
 		btn_start.disabled = true

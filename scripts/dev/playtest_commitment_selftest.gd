@@ -302,6 +302,12 @@ func _run() -> void:
 	failed = _check(rows, failed, "main.homecoming_settled",
 		main_src.find("note_homecoming_settled") >= 0
 		or main_src.find("arrive_settled") >= 0, "") or failed
+	## Hub Continue must open the cabin save, not the empty title wheel.
+	var cont_i: int = main_src.find("func _playtest_continue")
+	var cont_n: int = main_src.find("func _", cont_i + 8) if cont_i >= 0 else -1
+	var cont_body: String = main_src.substr(cont_i, cont_n - cont_i) if cont_i >= 0 and cont_n > cont_i else ""
+	failed = _check(rows, failed, "main.continue_opens_cabin",
+		cont_body.find("_open_home_from_title") >= 0, "") or failed
 
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	failed = _check(rows, failed, "cabin.arrive_settled_signal",
