@@ -204,6 +204,7 @@ const ITEM_OPS := {
 		{"id": "drop3", "label": "−3 Attack", "atk_drop": 3},
 	]},
 	"echo_bell": {"kind": "echo"},
+	"boomerang": {"kind": "atk_next_spin_keep", "n": 3},
 	"quiet_bell": {"kind": "quiet"},
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
@@ -563,6 +564,8 @@ var _stone_saved: int = 0
 var _stone_armed: bool = false
 var _saucer_blk_due: int = 0
 var last_item_copy: Dictionary = {}
+var last_discarded_item: Dictionary = {}
+var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
 var silenced: Dictionary = {}
 var session_log = SESSION_LOG.new()
@@ -3294,6 +3297,8 @@ func _reset_run() -> void:
 	_stone_armed = false
 	_saucer_blk_due = 0
 	last_item_copy = {}
+	last_discarded_item = {}
+	_echo_resolving = false
 	silenced = {}
 	pending_feed = {}
 	_bell_wait = false
@@ -5231,6 +5236,8 @@ func _prep_next_dungeon() -> void:
 	_stone_armed = false
 	_saucer_blk_due = 0
 	last_item_copy = {}
+	last_discarded_item = {}
+	_echo_resolving = false
 	silenced = {}
 	pending_feed = {}
 	_bell_wait = false
@@ -5284,6 +5291,8 @@ func _prep_next_dungeon() -> void:
 			it["knucklers_n"] = 0
 		if str(it.get("card_id", "")) == "iron_chain":
 			it["chain_atk"] = 2
+		if str(it.get("card_id", "")) == "boomerang":
+			it["thrown"] = false
 	_drop_dungeon_tokens()
 	_reset_knucklers_discards()
 	## The returned card has now survived both drops. Later clears may drop it.
@@ -8250,7 +8259,9 @@ func _item_look(it: Dictionary) -> Dictionary:
 	var tier: int = _tier_of(it)
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	var unplayable: bool = _kind_always_unplayable(kind) or _item_stoned(it)
-	if str(it.get("card_id", "")) == "echo_bell" and _echo_face(it).is_empty():
+	if str(it.get("card_id", "")) == "echo_bell" and last_discarded_item.is_empty():
+		unplayable = true
+	if bool(it.get("thrown", false)):
 		unplayable = true
 	if kind == "chakram":
 		var halves: Dictionary = _chakram_halves(it)
@@ -9152,7 +9163,8 @@ func _make_item(id: String) -> Dictionary:
 		"petrify_n": 0,
 		"gaze_ids": [],
 		"basilisk_stone": false,
-		"echo_copy": last_item_copy.duplicate(true) if id == "echo_bell" and not last_item_copy.is_empty() else {},
+		"echo_copy": {},
+		"thrown": false,
 		"alt_n": 2 if str(ops.get("kind", "")) == "atk_alt_24" else 0,
 		"move_dir": -1 if id == "shuriken" else 0,
 		"shield_face": "atk" if str(ops.get("kind", "")) == "shield_alt" else "",
@@ -11983,6 +11995,7 @@ func _on_spin() -> void:
 	last_item_atk = 0
 	skip_swing_this_fight = false
 	keep_blocked_this_fight = false
+	_release_boomerang_throws()
 	_crab_pending_steps = 0
 	_phantom_skip_dark_matter = false
 	pending_feed = {}
@@ -12165,6 +12178,8 @@ func _on_spin() -> void:
 		await _apply_scorpion_on_spin()
 	if phase == "fighting" and await _sandbag_after_spin():
 		return
+	if phase == "fighting":
+		await _apply_boomerang_on_spin()
 	if phase == "fighting":
 		await _apply_oligarch_on_spin()
 	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
@@ -13116,6 +13131,7 @@ func _capture_run() -> Dictionary:
 		"stone_armed": _stone_armed,
 		"saucer_blk_due": _saucer_blk_due,
 		"last_item_copy": last_item_copy.duplicate(true),
+		"last_discarded_item": last_discarded_item.duplicate(true),
 		"silenced": silenced.duplicate(true),
 		"pending_feed": pending_feed.duplicate(true),
 		"skip_swing_this_fight": skip_swing_this_fight,
@@ -13436,6 +13452,7 @@ func _restore_run(snap: Dictionary) -> void:
 	_stone_armed = bool(snap.get("stone_armed", _stone_armed))
 	_saucer_blk_due = int(snap.get("saucer_blk_due", 0))
 	last_item_copy = _undo_dup(snap.get("last_item_copy", {}))
+	last_discarded_item = _undo_dup(snap.get("last_discarded_item", {}))
 	silenced = _undo_dup(snap.get("silenced", {}))
 	pending_feed = _undo_dup(snap.get("pending_feed", {}))
 	skip_swing_this_fight = bool(snap.get("skip_swing_this_fight", false))
@@ -13668,6 +13685,11 @@ func _use_item(uid: int) -> void:
 			if int(opt.get("target_uid", -1)) == uid:
 				await _choose_option(opt)
 				return
+		if sfx:
+			sfx.play("error", -12.0, 1.2)
+		return
+	if bool(it.get("thrown", false)):
+		_log("on_item_use", "%s — waiting" % str(it.get("name", "?")))
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
@@ -13951,12 +13973,6 @@ func _choose_option(opt: Dictionary) -> void:
 
 
 func _ops_of(it: Dictionary) -> Dictionary:
-	if str(it.get("card_id", "")) == "echo_bell":
-		var copy: Dictionary = _echo_face(it)
-		if not copy.is_empty():
-			var cops: Variant = copy.get("ops", {})
-			if typeof(cops) == TYPE_DICTIONARY and not (cops as Dictionary).is_empty():
-				return (cops as Dictionary).duplicate(true)
 	var ops: Dictionary = it.get("ops", {})
 	var id: String = str(it.get("card_id", ""))
 	if id == "swift_sneaks":
@@ -13985,7 +14001,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		return
 	var view: Dictionary = _item_view(it)
 	var chakram_h: Dictionary = _chakram_halves(it) if kind == "chakram" else {}
-	if kind.begins_with("atk") and kind != "atk_zero" and kind != "atk_drop":
+	if kind.begins_with("atk") and kind != "atk_zero" and kind != "atk_drop" and kind != "atk_next_spin_keep":
 		_hero_swipe_armed = true
 	elif kind == "chakram" and bool(chakram_h.get("atk", false)):
 		_hero_swipe_armed = true
@@ -14007,6 +14023,25 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		if get_tree():
 			await get_tree().create_timer(0.045).timeout
 	match kind:
+		"echo":
+			await _use_echo_bell(it)
+			return
+		"atk_next_spin_keep":
+			if bool(it.get("thrown", false)):
+				_log("on_item_use", "%s — waiting" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				_undo_abort()
+				return
+			_log("on_item_use", str(it.get("name", "Boomerang")))
+			_log("on_spin", "waiting for the next Spin")
+			it["thrown"] = true
+			it["spent"] = false
+			it["keep_after"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), true)
+			_refresh()
+			return
 		"shield_alt":
 			if _shield_face(it) == "atk":
 				var sn: int = 3
@@ -15223,7 +15258,7 @@ func _gain_token_item(id: String) -> void:
 
 func _item_has_keep(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
-	if id == "throwing_knife" or id == "iron_chain":
+	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang":
 		return true
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
@@ -15509,6 +15544,8 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 	if not keep:
 		_remove_item_now(uid)
 		if not snap.is_empty():
+			if not _echo_resolving:
+				_remember_discard(snap)
 			_recycle_after_gone(snap)
 		_sync_wheel_stats()
 	if formula_fx:
@@ -17881,7 +17918,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 		return true
 	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
 		return true
-	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern":
+	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		return true
 	return kind == "polymorph" or kind == "signpost" or kind == "chain_flee"
 
@@ -17896,6 +17933,117 @@ func _oligarch_instant_uids() -> Array:
 			continue
 		out.append(int(uid_v))
 	return out
+
+
+func _release_boomerang_throws() -> void:
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "boomerang":
+			continue
+		it["thrown"] = false
+
+
+func _remember_discard(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	var id: String = str(snap.get("card_id", ""))
+	if id == "" or id == "echo_bell":
+		return
+	last_discarded_item = snap.duplicate(true)
+	last_discarded_item["spent"] = false
+	last_discarded_item["keep_after"] = false
+	last_discarded_item["thrown"] = false
+
+
+func _clone_discarded_item(snap: Dictionary) -> Dictionary:
+	var copy: Dictionary = snap.duplicate(true)
+	uid_seq += 1
+	copy["uid"] = uid_seq
+	copy["spent"] = false
+	copy["keep_after"] = false
+	copy["thrown"] = false
+	copy.erase("echo_copy")
+	return copy
+
+
+func _use_echo_bell(it: Dictionary) -> void:
+	if last_discarded_item.is_empty():
+		_log_begin_item(it)
+		_log("on_item_use", "%s — cannot" % str(it.get("name", "Echo Bell")))
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	var src: Dictionary = last_discarded_item.duplicate(true)
+	_log("on_item_use", str(it.get("name", "Echo Bell")))
+	_log("on_draft", "copy %s" % str(src.get("name", "?")))
+	it["spent"] = true
+	it["keep_after"] = false
+	_echo_resolving = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), false)
+	_echo_resolving = false
+	var copy: Dictionary = _clone_discarded_item(src)
+	hotbar.append(copy)
+	_sort_hotbar()
+	if sfx:
+		sfx.play_event(&"hand.gain", {"card_id": str(copy.get("card_id", ""))})
+	_refresh()
+
+
+func _apply_boomerang_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var living: bool = _facing_can_act() and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0
+	var uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not bool(it.get("thrown", false)):
+			continue
+		if str(it.get("card_id", "")) != "boomerang" and str(_ops_of(it).get("kind", "")) != "atk_next_spin_keep":
+			continue
+		uids.append(int(it.get("uid", -1)))
+	for uid in uids:
+		if phase != "fighting":
+			return
+		var it: Dictionary = _find_item(int(uid))
+		if it.is_empty() or not bool(it.get("thrown", false)):
+			continue
+		if not living or facing_index < 0 or facing_index >= wheel.size() or int(wheel[facing_index].get("hp", 0)) <= 0:
+			it["thrown"] = false
+			it["spent"] = false
+			it["keep_after"] = false
+			_log("on_spin", "%s — Keep" % str(it.get("name", "Boomerang")))
+			continue
+		var n: int = 3
+		var ops: Dictionary = _ops_of(it)
+		if ops.has("n"):
+			n = int(ops.get("n", 3))
+		last_item_atk = n
+		_hero_swipe_armed = true
+		await _play_item_strike_fx(it)
+		var ended: bool = await _deal_atk(n)
+		if not ended:
+			_log("on_spin", str(it.get("name", "Boomerang")))
+			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [n, wheel[facing_index]["hp"]])
+		var died: bool = last_atk_index >= 0 and last_atk_index < wheel.size() and int(wheel[last_atk_index].get("hp", 0)) <= 0
+		if not died and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+			died = true
+		it["thrown"] = false
+		it["spent"] = true
+		if died:
+			it["keep_after"] = false
+			_toss_item(int(it["uid"]), false)
+		else:
+			it["spent"] = false
+			it["keep_after"] = true
+			_log("keep", str(it.get("name", "Boomerang")))
+		if ended:
+			return
+		_sync_wheel_stats()
+		living = facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0
 
 
 func _apply_oligarch_on_spin() -> void:
@@ -18894,11 +19042,6 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	var view: Dictionary = _item_view(it)
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
-	if show_id == "echo_bell":
-		var face: Dictionary = _echo_face(it)
-		if not face.is_empty():
-			show_id = str(face.get("card_id", show_id))
-			show_name = str(face.get("name", show_name))
 	var k: String = str(view.get("kind", "ATK"))
 	if card.has_method("adopt_identity"):
 		card.adopt_identity(str(it.get("card_id", "")), _title_case(show_name), _item_icon_tex(it, show_id), k, _kind_mark(k))
@@ -22138,7 +22281,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll":
 			return true
 	return false
 
@@ -25353,6 +25496,117 @@ func _apply_cleave(n: int, from_pos: Vector2 = Vector2.ZERO) -> bool:
 	return await _hit_tree_leave()
 
 
+func _last_atk_defeated() -> bool:
+	if last_atk_index < 0 or last_atk_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[last_atk_index]
+	if str(m.get("kind", "")) != "monster":
+		return false
+	if int(m.get("hp", 0)) > 0:
+		return false
+	if _wick_waiting(last_atk_index):
+		return false
+	return true
+
+
+func _cleaver_set_hp_after_hit() -> void:
+	var idx: int = last_atk_index
+	if idx < 0 or idx >= wheel.size():
+		idx = facing_index
+	if idx < 0 or idx >= wheel.size():
+		return
+	var m: Dictionary = wheel[idx]
+	if str(m.get("kind", "")) != "monster":
+		return
+	var their_hp: int = int(m.get("hp", 0))
+	if their_hp <= 0:
+		return
+	var want: int = mini(HP_MAX, their_hp)
+	if want == hp:
+		return
+	_log("on_resolve", "HP = enemy HP %s" % want)
+	if want > hp:
+		await _present_player_heal(want - hp, {}, false)
+	else:
+		await _bleed(hp - want)
+
+
+func _fan_knives_need(it: Dictionary) -> int:
+	return maxi(1, int(_ops_of(it).get("picks", 3)))
+
+
+func _apply_fan_knives_mark(index: int) -> void:
+	if not _can_mark(index, "atk_pick_n"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	if it.is_empty() or bool(it.get("spent", false)):
+		pending_mark.clear()
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	var picked: Array = pending_mark.get("picked_uids", [])
+	if typeof(picked) != TYPE_ARRAY:
+		picked = []
+	picked = picked.duplicate()
+	picked.append(_seat_uid_at(index))
+	pending_mark["picked_uids"] = picked
+	var need: int = int(pending_mark.get("need", _fan_knives_need(it)))
+	if picked.size() < need and not _mark_targets("atk_pick_n").is_empty():
+		_log("on_item_use", "pick %s more" % (need - picked.size()))
+		_loud_mark_prompt("atk_pick_n")
+		call_deferred("_refresh")
+		return
+	var uids: Array = picked.duplicate()
+	pending_mark.clear()
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), false)
+	await _resolve_fan_knives(uids, it)
+
+
+func _resolve_fan_knives(picked_uids: Array, it: Dictionary) -> void:
+	if it.is_empty() or bool(it.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _play_item_strike_fx(it)
+	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	var hit_n: int = _atk_with_head(maxi(1, int(_ops_of(it).get("n", 1))))
+	_hit_tree_enter()
+	_begin_simul()
+	var step: int = 0
+	for raw in picked_uids:
+		var idx: int = _index_of_seat(int(raw))
+		if idx < 0 or idx >= wheel.size():
+			continue
+		if str(wheel[idx].get("kind", "")) != "monster" or int(wheel[idx].get("hp", 0)) <= 0:
+			continue
+		await _radiate_line(from_pos, _slice_hp_pos(idx), Color("e07040"), 0.06, false, false, step)
+		step += 1
+		if await _deal_atk_at(idx, hit_n):
+			if hp <= 0:
+				_end_simul()
+				await _hit_tree_leave()
+				it["spent"] = true
+				await _count_item_use()
+				_toss_item(int(it["uid"]), false)
+				return
+		if last_atk_line != "":
+			_log("atk", last_atk_line)
+	_end_simul()
+	last_atk_index = -1
+	var fight_over: bool = await _hit_tree_leave()
+	_log("on_item_use", str(it.get("name", "Fan Knives")))
+	it["spent"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), false)
+	if fight_over:
+		return
+	await _after_item_resolved(it)
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
 func _weakest_neighbor_atk() -> int:
 	if facing_index < 0:
 		return -1
@@ -27196,6 +27450,14 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("heart", n if n != "" else "1"), _fg("icon", "", "", "", "", "grow")]]
 		"counting_beads":
 			return [[_fg("impact", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
+		"abacus":
+			return [[_fg("shield", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
+		"cleaver":
+			return [[_fg("impact", n if n != "" else "4"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
+		"crowbar":
+			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
+		"fan_knives":
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
 			## Block = last attacker Attack. No fixed seat → either + burst tip.
 			return [[_fg("shield", n if n != "" else "—"), _fg("icon", "", "", "", "", "read_atk_either")]]
@@ -27659,6 +27921,27 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"blk_cycle":
+			out["kind"] = "BLK"
+			out["n"] = beads_step
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"atk_then_set_hp":
+			out["n"] = int(ops.get("n", 4))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"atk_draw_on_defeat":
+			out["n"] = int(ops.get("n", 2))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"atk_pick_n":
+			out["n"] = int(ops.get("n", 1))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and not _mark_targets("atk_pick_n").is_empty()
 		"defeat_double_hp":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -27680,9 +27963,14 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = fighting and not _chaos_candidates(int(it.get("uid", -1))).is_empty()
 		"echo":
-			out["kind"] = "ATK"
+			out["kind"] = "SKIP"
 			out["number"] = ""
-			out["can_use"] = false
+			out["can_use"] = fighting and not last_discarded_item.is_empty()
+		"atk_next_spin_keep":
+			out["n"] = int(ops.get("n", 3))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and not bool(it.get("thrown", false))
 		"skip_swing":
 			out["kind"] = "SKIP"
 			out["number"] = "Skip"
@@ -28445,7 +28733,7 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 				held["mark"] = true
 				held["aim"] = true
 				p[i2] = held
-	if kind == "tithe_lantern":
+	if kind == "tithe_lantern" or kind == "atk_pick_n":
 		var picked_uids: Array = pending_mark.get("picked_uids", [])
 		for raw_uid in picked_uids:
 			var pu: int = int(raw_uid)
@@ -28455,7 +28743,10 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 				var held3: Dictionary = p.get(i3, {})
 				held3["mark"] = true
 				held3["aim"] = true
-				held3["kill"] = true
+				if kind == "tithe_lantern":
+					held3["kill"] = true
+				else:
+					held3["hp"] = int(held3.get("hp", 0)) - 1
 				p[i3] = held3
 				break
 	return p
@@ -28518,9 +28809,9 @@ func _kind_previews_facing_kill(kind: String) -> bool:
 		return false
 	if kind == "hook_swap" or kind == "hypnotize" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee":
 		return false
-	if kind == "atk_opposite" or kind == "atk_cleave" or kind == "defeat_double_hp" or kind == "sling_any":
+	if kind == "atk_opposite" or kind == "atk_cleave" or kind == "defeat_double_hp" or kind == "sling_any" or kind == "atk_pick_n":
 		return false
-	if kind == "atk_move":
+	if kind == "atk_move" or kind == "atk_next_spin_keep":
 		return false
 	return _kind_deals_atk(kind)
 
@@ -28592,7 +28883,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				if int(wheel[facing_index].get("hp", 0)) - stotal <= 0:
 					if str(wheel[facing_index].get("card_id", "")) != "wick" or _is_silenced(wheel[facing_index]):
 						p[facing_index]["kill"] = true
-		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty":
+		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_next_spin_keep", "atk_then_set_hp", "atk_draw_on_defeat":
 			var drop_prev := false
 			var blk_only_prev := false
 			if kind == "choose":
@@ -28689,6 +28980,13 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			if bool(view.get("can_use", false)):
 				for ti in _mark_targets("tithe_lantern"):
 					p[ti] = {"hp": -int(wheel[ti].get("hp", 0)), "kill": true}
+		"atk_pick_n":
+			if bool(view.get("can_use", false)):
+				for fi in _mark_targets("atk_pick_n"):
+					var fslot: Dictionary = p.get(fi, {})
+					fslot["mark"] = true
+					fslot["hp"] = int(fslot.get("hp", 0)) - 1
+					p[fi] = fslot
 		"mark_poison", "kiss_of_death":
 			if bool(view.get("can_use", false)):
 				var pdose: int = int(view.get("n", 4))
@@ -29589,8 +29887,17 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Flee. Lose 1 HP. Keep this."))
 		"echo":
 			out["value"] = ""
-			out["body"] = "Becomes a copy of the last item you used this dungeon."
-			out["warn"] = "Can't — you have not used an item this dungeon."
+			out["body"] = str(it.get("ability", "Create a copy of the last Item you Discarded"))
+			if last_discarded_item.is_empty():
+				out["warn"] = "Can't — you have not Discarded an Item this dungeon."
+			else:
+				out["equation"] = "(%s)" % str(last_discarded_item.get("name", "?"))
+		"atk_next_spin_keep":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["equation"] = "(%s) on the next Spin. Keep if they live." % _bb(atk_c, str(live))
+			out["body"] = str(it.get("ability", "Attack 3 to the next Monster you Spin, then Keep this if it does not Defeat them"))
+			if bool(it.get("thrown", false)):
+				out["warn"] = "Waiting for the next Spin."
 		"atk_echo":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last Item ATK")
@@ -29605,6 +29912,19 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "cycle")
 			out["body"] = "Deal Attack 1, then 2, then 3, then 4. Every item use this dungeon advances the cycle."
+		"blk_cycle":
+			out["value"] = _value_bb("Block", str(live), blk_c)
+			out["equation"] = "(%s)" % _bb(var_c, "cycle")
+			out["body"] = str(it.get("explainer", "(1) then (2) then (3) then (4) then (5) Block"))
+		"atk_then_set_hp":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["body"] = str(it.get("ability", ""))
+		"atk_draw_on_defeat":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["body"] = str(it.get("ability", ""))
+		"atk_pick_n":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["body"] = str(it.get("ability", ""))
 		"defeat_double_hp":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s = %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, "Your HP")]
@@ -29676,7 +29996,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if ab != "" and ab != "---":
 				out["body"] = _paint_explainer(ab, cream, false)
 			return out
-	var show_unp: bool = _kind_always_unplayable(kind) or kind == "echo" or _item_stoned(it)
+	var show_unp: bool = _kind_always_unplayable(kind) or (kind == "echo" and last_discarded_item.is_empty()) or bool(it.get("thrown", false)) or _item_stoned(it)
 	if show_unp:
 		ab = _strip_unplayable_lead(ab)
 	if ab != "" and ab != "---":
@@ -31724,7 +32044,7 @@ func _refresh() -> void:
 				wheel[i]["across"] = -1
 		## Keep neighbor aim ghosts on while picking (never the facing kill ghost).
 		_aim_dirty = false
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, _hover_slice))
 	else:
 		for i2 in wheel.size():
@@ -33597,11 +33917,6 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	var card = ITEM_CARD.new()
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
-	if show_id == "echo_bell":
-		var face: Dictionary = _echo_face(it)
-		if not face.is_empty():
-			show_id = str(face.get("card_id", show_id))
-			show_name = str(face.get("name", show_name))
 	var icon: Texture2D = _item_icon_tex(it, show_id)
 	var k: String = str(view.get("kind", "ATK"))
 	var pn: int = int(it.get("petrify_n", 0))
@@ -35880,14 +36195,17 @@ func _sync_card_pass5(card: Control, it: Dictionary, _can_click: bool, in_fight:
 	if card.has_method("set_armed"):
 		var sling_on: bool = cid == "sling" and _sling_pick_open() and int(pending_choice.get("uid", -1)) == int(it.get("uid", -1))
 		var starter_on: bool = int(it.get("uid", -1)) == _selector_starter_uid() and _selector_starter_uid() >= 0
-		var armed: bool = sling_on or starter_on
+		var thrown_on: bool = bool(it.get("thrown", false))
+		var armed: bool = sling_on or starter_on or thrown_on
 		if in_fight and not bool(it.get("spent", false)) and not _selector_is_active():
 			if cid == "healing_potion":
 				armed = true
 			if cid == "danger_magnet" and _is_magnet(it) and _magnet_mode_of(it) != "off":
 				armed = true
-		var key: String = "status.sling_loaded" if sling_on else ""
+		var key: String = "status.sling_loaded" if sling_on else ("status.thrown" if thrown_on else "")
 		card.set_armed(armed, key)
+		if card.has_method("set_thrown"):
+			card.set_thrown(thrown_on)
 	if card.has_method("set_no_effect") and not _hover_ghost_on and not _item_stoned(it):
 		card.set_no_effect(false)
 	_apply_item_stone_look(card, it)

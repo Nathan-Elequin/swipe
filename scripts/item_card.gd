@@ -170,6 +170,7 @@ var _marble_busy: bool = false
 var _pending_live: String = ""
 var _armed: bool = false
 var _armed_lab: Label
+var _thrown: bool = false
 var _cancel_pick: bool = false
 ## Look H mode choose: park the cancel X at the top-right corner (mock H1/H2).
 var _cancel_corner: bool = false
@@ -3210,15 +3211,25 @@ func set_armed(on: bool, label_key: String = "") -> void:
 		_armed_lab.offset_bottom = 18
 		_overlay_host().add_child(_armed_lab)
 	if on and label_key != "":
-		_armed_lab.text = COPY.text(label_key, "Loaded" if label_key == "status.sling_loaded" else "")
+		var fallback: String = "Loaded" if label_key == "status.sling_loaded" else ("Thrown" if label_key == "status.thrown" else "")
+		_armed_lab.text = COPY.text(label_key, fallback)
 		_armed_lab.visible = _armed_lab.text != ""
 		if label_key == "status.sling_loaded":
 			tooltip_text = COPY.text("status.sling_loaded_tip", "Loaded: your next Attack can hit any monster.")
+		elif label_key == "status.thrown":
+			tooltip_text = COPY.text("status.thrown_tip", "Thrown: 3 Attack on the next Spin.")
 	else:
 		_armed_lab.visible = false
-		if tooltip_text.begins_with("Loaded"):
+		if tooltip_text.begins_with("Loaded") or tooltip_text.begins_with("Thrown"):
 			tooltip_text = ""
 	_tick_shimmer()
+
+
+func set_thrown(on: bool) -> void:
+	_thrown = on
+	if _icon != null:
+		_icon.rotation_degrees = -28.0 if on else 0.0
+		_icon.modulate = Color(1.15, 1.05, 0.75, 1.0) if on else Color.WHITE
 
 
 func set_no_effect(on: bool) -> void:
