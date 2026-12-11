@@ -129,7 +129,10 @@ static func _path_for(key: String) -> String:
 			return FACE_DIR + "random.png"
 		"nw", "ne", "east", "far", "cleave", "spin", "retain", "hand", "flee", "slash", "swap", \
 		"grow", "move_l", "move_r", "move_rand", "target_either", "target_left", "target_right", \
-		"when_hurt", "when_move_left", "you", "across", "eject", "fill":
+		"when_hurt", "when_move_left", "you", "across", "eject", "fill", \
+		"read_atk_right", "read_atk_left", "read_atk_either", "read_atk_across", \
+		"read_hp_right", "read_hp_left", "read_hp_either", "read_hp_across", \
+		"read_blk_either", "read_blk_across":
 			return FACE_DIR + k + ".png"
 		_:
 			if k.ends_with(".png") or k.ends_with(".svg"):

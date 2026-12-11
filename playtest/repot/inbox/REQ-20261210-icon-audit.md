@@ -2,7 +2,7 @@
 id: REQ-20261210-icon-audit
 status: open
 priority: high
-branch: cursor/face-word-cells-to-icons-0299
+branch: cursor/stat-read-face-glyphs-4de0
 created: 2026-12-10T16:00:00-06:00
 created_by: cloud-agent
 viewport: 1680x1040
@@ -14,6 +14,8 @@ entry: F5 playtest hub → Brand New (fresh save). Real-player path only — god
 Nathan approved the whole icon-audit set. Cloud wired draft pips/face glyphs into hotbar/offer ItemFace recipes. Local must prove the real player path.
 
 Follow-up (Dec 10 Spin relay): drop word cells Across / Move / Eject / Fill on Pocketwatch, Tesla Coil, Grappling Hook, Catapult, and Bag of Marbles — icons only (`across` / `move_rand` / `eject` / `fill`). Static before/after sheet: `design/visual/icon-audit/word_cells_after.png`.
+
+Follow-up (Dec 11 Nathan call): when an item **reads** a monster stat, the face arrow tip is that stat's pip (burst / heart / shield), not the red target ring. Red rings stay for ACT-on-neighbor items. Static before/after: `design/visual/icon-audit/stat_read_after.png`.
 
 ## What to verify
 
@@ -45,6 +47,13 @@ Follow-up (Dec 10 Spin relay): drop word cells Across / Move / Eject / Fill on P
 | 13 | fight hotbar | Hotbar holds **Catapult** | Face is `eject` + draw — no word cell "Eject" | 13-catapult-eject.png |
 | 14 | fight hotbar | Hotbar holds **Bag of Marbles** | Face is `fill` glyph only — no word cell "Fill" | 14-bag-of-marbles.png |
 | 15 | static sheet | Cloud render `design/visual/icon-audit/word_cells_after.png` | Before/after of the five faces; after band has no Across/Move/Eject/Fill text | 15-word-cells-after.png |
+| 16 | fight hotbar | Hotbar holds **Right Bracer** | Face is shield + `read_atk_right` (cream arrow + attack burst tip) — not red target ring | 16-right-bracer-read-atk.png |
+| 17 | fight hotbar | Hotbar holds **Left Bracer** | Face is shield + `read_atk_left` — not red target ring | 17-left-bracer-read-atk.png |
+| 18 | fight hotbar | Hotbar holds **Helmet** | Face is shield + `read_hp_either` (HP tip) | 18-helmet-read-hp.png |
+| 19 | fight hotbar | Hotbar holds **Grimoire** | Face is impact + `read_atk_either` | 19-grimoire-read-atk.png |
+| 20 | fight hotbar | Hotbar holds **Buckler** (double_buckler) | Face is shield + `read_atk_either` | 20-buckler-read-atk.png |
+| 21 | fight hotbar | Hotbar holds **Miasma** | Face is poison drop + `read_hp_either` | 21-miasma-read-hp.png |
+| 22 | static sheet | Cloud render `design/visual/icon-audit/stat_read_after.png` | Before/after of the six stat-read faces; after tips are burst/heart, not red rings | 22-stat-read-after.png |
 
 ## Pass criteria
 
