@@ -151,6 +151,10 @@ func _fallback_glyph(id: String) -> Array:
 			return [[_fg("impact", "2"), _fg("icon", "", "", "", "", "cleave")]]
 		"flying_saucer":
 			return [[_fg("icon", "", "", "", "", "flee"), _fg("shield", "5")]]
+		"hammock":
+			return [[_fg("heart", "3"), _fg("icon", "", "", "", "", "flee")]]
+		"wastebasket":
+			return [[_fg("icon", "", "", "", "", "hand"), _fg("shield", "3")]]
 		"spinning_top":
 			return [[_fg("skull", "0"), _fg("icon", "", "", "", "", "spin")]]
 		"throwing_knife":

@@ -133,7 +133,9 @@
 		"monster:zombie": 1794599918.52554,
 		"monster:speed_demon": 1796967743.0368516,
 		"monster:brick": 1797040000.0,
-		"monster:shadow_puppet": 1796968800.0
+		"monster:shadow_puppet": 1796968800.0,
+		"item:hammock": 1796971731.563097,
+		"item:wastebasket": 1796971731.5630977
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
@@ -141,5 +143,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200.0,
 	"stamps": {},
-	"updated": "2026-12-11T05:50:00"
+	"updated": "2026-12-11T06:40:00"
 }

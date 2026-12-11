@@ -53,6 +53,8 @@ static func recipes() -> Dictionary:
 		"grappling_hook": [_c("icon", "", "move_rand"), _c("icon", "", "draw")],
 		"catapult": [_c("icon", "", "eject"), _c("icon", "", "draw")],
 		"bag_of_marbles": [_c("icon", "", "fill")],
+		"hammock": [_c("heart", "3"), _c("icon", "", "flee")],
+		"wastebasket": [_c("icon", "", "hand"), _c("shield", "3")],
 	}
 
 

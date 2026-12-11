@@ -247,6 +247,8 @@ const ITEM_OPS := {
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
+	"hammock": {"kind": "heal_then_flee", "n": 3},
+	"wastebasket": {"kind": "discard_blk", "max": 3, "n": 3},
 }
 
 const MONSTER_SPECIAL := {
@@ -598,6 +600,7 @@ var last_atk_landed: int = 0
 var last_atk_hp_before: int = 0
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
+var pending_waste: Dictionary = {}
 var beads_step: int = 1
 var _reroll_skip: int = -1
 var rng := RandomNumberGenerator.new()
@@ -3306,6 +3309,7 @@ func _reset_run() -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_waste.clear()
 	_pending_item_flee = false
 	_drink_hp_due = false
 	_chain_flee_draw_pending = false
@@ -5242,6 +5246,7 @@ func _prep_next_dungeon() -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_waste.clear()
 	_pending_item_flee = false
 	_drink_hp_due = false
 	_magnet_seq = 0
@@ -8217,7 +8222,7 @@ func _utility_fill(ops_kind: String, family: String) -> Color:
 		return FILL_YELLOW
 	if ops_kind == "hook_swap":
 		return FILL_YELLOW
-	if ops_kind == "heal" or ops_kind == "heal_both_draw" or ops_kind == "heal_kills" or ops_kind == "heal_keep" or ops_kind == "heal_full" or ops_kind == "heal_poison" or ops_kind == "heal_swap_keep":
+	if ops_kind == "heal" or ops_kind == "heal_both_draw" or ops_kind == "heal_kills" or ops_kind == "heal_keep" or ops_kind == "heal_full" or ops_kind == "heal_poison" or ops_kind == "heal_swap_keep" or ops_kind == "heal_then_flee":
 		return Color("243a22")
 	if ops_kind == "chaos_reroll":
 		return Color("3a1460")
@@ -11996,6 +12001,7 @@ func _on_spin() -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_waste.clear()
 	_sync_wheel_stats()
 	var m: Dictionary = wheel[facing_index]
 	m["spin_locked"] = true
@@ -12248,6 +12254,9 @@ func _lock_item_fx() -> void:
 func _on_done() -> void:
 	if phase != "fighting" or facing_index < 0:
 		return
+	if not pending_waste.is_empty():
+		await _finish_waste()
+		return
 	if not pending_feed.is_empty():
 		var feed_kind: String = str(pending_feed.get("kind", ""))
 		if feed_kind == "worm_hunger":
@@ -12273,7 +12282,7 @@ func _on_done() -> void:
 		return
 	## Knife / Net / Magnet / Sling still want their extra click. Take must not
 	## resolve the fight underneath that chooser (Scorpion's swing is not Lifelink).
-	if not pending_chaos.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty():
+	if not pending_chaos.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
@@ -13124,6 +13133,7 @@ func _capture_run() -> Dictionary:
 		"last_atk_hp_before": last_atk_hp_before,
 		"pending_mark": pending_mark.duplicate(true),
 		"pending_chaos": pending_chaos.duplicate(true),
+		"pending_waste": pending_waste.duplicate(true),
 		"beads_step": beads_step,
 		"reroll_skip": _reroll_skip,
 		"rng_state": rng.state,
@@ -13443,6 +13453,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_atk_hp_before = int(snap.get("last_atk_hp_before", 0))
 	pending_mark = _undo_dup(snap.get("pending_mark", {}))
 	pending_chaos = _undo_dup(snap.get("pending_chaos", {}))
+	pending_waste = _undo_dup(snap.get("pending_waste", {}))
 	beads_step = clampi(int(snap.get("beads_step", 1)), 1, BEADS_CYCLE)
 	_reroll_skip = int(snap.get("reroll_skip", -1))
 	rng.state = snap.get("rng_state", rng.state)
@@ -13618,6 +13629,9 @@ func _use_item(uid: int) -> void:
 	var magnet_ready: bool = phase == "ready" and _is_magnet(it_pre)
 	if not magnet_ready and (phase != "fighting" or facing_index < 0):
 		return
+	if not pending_waste.is_empty():
+		await _waste_pick(uid)
+		return
 	if not pending_chaos.is_empty():
 		await _chaos_pick(uid)
 		return
@@ -13699,6 +13713,29 @@ func _use_item(uid: int) -> void:
 	if revealed_shroud:
 		_shroud_blocks_undo = true
 	var token: int = _undo_gen
+	if kind == "discard_blk":
+		var waste_opts: Array = _waste_options(uid)
+		if waste_opts.is_empty():
+			_log("on_item_use", "cannot")
+			if sfx:
+				sfx.play("error", -10.0)
+			_undo_abort()
+			return
+		pending_waste = {
+			"uid": uid,
+			"picks": [],
+			"need_max": int(ops.get("max", 3)),
+			"n": int(ops.get("n", 3)),
+			"no_cancel": _oligarch_forcing,
+		}
+		_log_begin_item(it)
+		_pending_echo_snap = _item_echo_snapshot(it)
+		_log("on_item_use", "%s — pick items" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("question", -10.0)
+		_sync_buttons()
+		call_deferred("_refresh")
+		return
 	if kind == "sling":
 		var sling_opts: Array = _sling_convert_options(uid)
 		if sling_opts.is_empty():
@@ -14089,6 +14126,25 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_toss_item(int(it["uid"]), true)
 			if last_atk_index == facing_index or _sling_aim < 0:
 				_pending_item_flee = true
+			return
+		"heal_then_flee":
+			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			var hammock_n: int = int(ops.get("n", view.get("n", 3)))
+			_log("on_item_use", str(it["name"]))
+			await _present_player_heal(hammock_n, it, false)
+			it["spent"] = true
+			it["keep_after"] = false
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if hp <= 0:
+				return
+			await _flee_spin()
+			_refresh()
 			return
 		"flee_then_blk":
 			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
@@ -15530,8 +15586,8 @@ func _recycle_insert_copy(snap: Dictionary) -> void:
 		sfx.play_event(&"hand.gain", {"card_id": str(copy.get("card_id", ""))})
 
 
-func _recycle_after_gone(snap: Dictionary) -> void:
-	if snap.is_empty():
+func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, depth: int = 0) -> void:
+	if snap.is_empty() or depth > 8:
 		return
 	var leaving_uid: int = int(snap.get("uid", -1))
 	var fire_uids: Array = []
@@ -15551,7 +15607,7 @@ func _recycle_after_gone(snap: Dictionary) -> void:
 			fire_uids.append(rid)
 		else:
 			tick_uids.append(rid)
-	var self_fire: bool = str(snap.get("card_id", "")) == "recycler" and int(snap.get("recycle_n", 5)) <= 1
+	var self_fire: bool = (not from_watcher_spend) and str(snap.get("card_id", "")) == "recycler" and int(snap.get("recycle_n", 5)) <= 1
 	for rid in tick_uids:
 		var t: Dictionary = _find_item(int(rid))
 		if t.is_empty():
@@ -15605,18 +15661,25 @@ func _recycle_after_gone(snap: Dictionary) -> void:
 		var fire_card: Control = _hotbar_card_by_uid(int(rid4))
 		if fire_card != null and fire_card.has_method("bounce"):
 			fire_card.bounce()
+	var gone_snaps: Array = []
 	for rid_gone in fire_uids:
-		if _find_item(int(rid_gone)).is_empty():
+		var gone: Dictionary = _find_item(int(rid_gone))
+		if gone.is_empty():
 			continue
+		gone_snaps.append(gone.duplicate(true))
+		_log("discard", str(gone.get("name", "Recycler")))
 		_remove_item_now(int(rid_gone))
 	_hotbar_sig = ""
 	_refresh()
-	if returned_uids.is_empty() or _qa_busy():
-		return
-	for rid5 in returned_uids:
-		var back_card: Control = _hotbar_card_by_uid(int(rid5))
-		if back_card != null and back_card.has_method("play_recycle_return"):
-			back_card.play_recycle_return()
+	if not returned_uids.is_empty() and not _qa_busy():
+		for rid5 in returned_uids:
+			var back_card: Control = _hotbar_card_by_uid(int(rid5))
+			if back_card != null and back_card.has_method("play_recycle_return"):
+				back_card.play_recycle_return()
+	for gs in gone_snaps:
+		if typeof(gs) != TYPE_DICTIONARY:
+			continue
+		_recycle_after_gone(gs as Dictionary, true, depth + 1)
 
 
 func _remove_item_now(uid: int) -> void:
@@ -17814,7 +17877,7 @@ func _oligarch_playable_uids() -> Array:
 
 func _item_opens_use_pick(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
-	if kind == "sling" or kind == "choose" or kind == "magnet" or kind == "chaos_reroll":
+	if kind == "sling" or kind == "choose" or kind == "magnet" or kind == "chaos_reroll" or kind == "discard_blk":
 		return true
 	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
 		return true
@@ -17838,7 +17901,7 @@ func _oligarch_instant_uids() -> Array:
 func _apply_oligarch_on_spin() -> void:
 	if phase != "fighting":
 		return
-	if not pending_feed.is_empty() or not pending_chaos.is_empty():
+	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_waste.is_empty():
 		return
 	if not pending_choice.is_empty() or not pending_mark.is_empty():
 		return
@@ -17869,6 +17932,10 @@ func _apply_oligarch_on_spin() -> void:
 			await _monster_walk_to(int(_seat), "oligarch", grab)
 		_log("on_spin", "Oligarch uses a random Item")
 		await _use_item(pick)
+		while not pending_waste.is_empty() and phase == "fighting" and hp > 0:
+			if get_tree() == null:
+				break
+			await get_tree().process_frame
 		_undo_wall()
 		_oligarch_forcing = false
 		_walker_restore(int(_seat))
@@ -18545,6 +18612,98 @@ func _chaos_candidates(stone_uid: int) -> Array:
 			continue
 		out.append(int(it.get("uid", -1)))
 	return out
+
+
+func _waste_options(basket_uid: int) -> Array:
+	var out: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid_n: int = int(it.get("uid", -1))
+		if uid_n < 0 or uid_n == basket_uid:
+			continue
+		out.append(uid_n)
+	return out
+
+
+func _waste_pick(uid: int) -> void:
+	var basket_uid: int = int(pending_waste.get("uid", -1))
+	if uid == basket_uid:
+		if bool(pending_waste.get("no_cancel", false)):
+			if sfx:
+				sfx.play("error", -10.0)
+			return
+		pending_waste.clear()
+		_log("on_item_use", "cancel")
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	var cands: Array = _waste_options(basket_uid)
+	if not cands.has(uid):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var picks: Array = pending_waste.get("picks", [])
+	if picks.has(uid):
+		var kept_p: Array = []
+		for p in picks:
+			if int(p) != uid:
+				kept_p.append(int(p))
+		pending_waste["picks"] = kept_p
+		if sfx:
+			sfx.play("select", -10.0)
+		call_deferred("_refresh")
+		return
+	if picks.size() >= int(pending_waste.get("need_max", 3)):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	picks.append(uid)
+	pending_waste["picks"] = picks
+	if sfx:
+		sfx.play("select", -10.0)
+	call_deferred("_refresh")
+
+
+func _finish_waste() -> void:
+	var basket_uid: int = int(pending_waste.get("uid", -1))
+	var picks: Array = pending_waste.get("picks", [])
+	var per: int = int(pending_waste.get("n", 3))
+	var basket: Dictionary = _find_item(basket_uid)
+	pending_waste.clear()
+	if basket.is_empty() or bool(basket.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	if picks.is_empty():
+		if sfx:
+			sfx.play("error", -10.0)
+		pending_waste = {"uid": basket_uid, "picks": [], "need_max": 3, "n": per, "no_cancel": _oligarch_forcing}
+		call_deferred("_refresh")
+		return
+	_log("on_item_use", str(basket.get("name", "Wastebasket")))
+	var dumped: int = 0
+	for uid_v in picks:
+		var dump: Dictionary = _find_item(int(uid_v))
+		if dump.is_empty() or bool(dump.get("spent", false)):
+			continue
+		dumped += 1
+		await _discard_from_hand(int(uid_v), false, true)
+	var gained: int = per * dumped
+	if gained > 0:
+		await _gain_blk(gained)
+		_log("blk", "+%s  →  %s" % [gained, blk])
+	basket = _find_item(basket_uid)
+	if not basket.is_empty():
+		basket["spent"] = true
+		basket["keep_after"] = false
+		await _count_item_use()
+		_toss_item(basket_uid, false)
+		await _after_item_resolved(basket)
+	_undo_finish_item()
+	call_deferred("_refresh")
 
 
 func _begin_chaos(uid: int) -> void:
@@ -23675,6 +23834,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	pending_choice.clear()
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_waste.clear()
 	pending_feed = {}
 	_pending_item_flee = false
 	_drink_hp_due = false
@@ -26992,6 +27152,10 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", n), _fg("icon", "", "", "", "", "retain")]]
 		"flying_saucer":
 			return [[_fg("icon", "", "", "", "", "flee"), _fg("shield", n if n != "" else "5")]]
+		"hammock":
+			return [[_fg("heart", n if n != "" else "3"), _fg("icon", "", "", "", "", "flee")]]
+		"wastebasket":
+			return [[_fg("icon", "", "", "", "", "hand"), _fg("shield", "3")]]
 		"net":
 			## Bare burst — range chip is the corner "1 / 2 / 3" badge (see
 			## item_card.set_choice_badge). Putting "−1–3" on the 43px icon
@@ -27548,6 +27712,18 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"heal_then_flee":
+			out["kind"] = "HEAL"
+			out["n"] = int(ops.get("n", 3))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"discard_blk":
+			out["kind"] = "BLK"
+			out["n"] = int(ops.get("n", 3))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and not _waste_options(int(it.get("uid", -1))).is_empty()
 		"heal_both_draw":
 			out["kind"] = "HEAL"
 			out["n"] = int(ops.get("heal", 3))
@@ -27758,6 +27934,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = true
 		else:
 			out["can_use"] = _chaos_candidates(stone_uid).has(my_uid)
+	if not pending_waste.is_empty():
+		var basket_uid: int = int(pending_waste.get("uid", -1))
+		var waste_uid: int = int(it.get("uid", -1))
+		if waste_uid == basket_uid:
+			out["can_use"] = not bool(pending_waste.get("no_cancel", false))
+		else:
+			out["can_use"] = _waste_options(basket_uid).has(waste_uid)
 	if _challenge_loot_wait:
 		out["can_use"] = not _item_blocks_hand_tax(it)
 	elif not pending_feed.is_empty():
@@ -28972,8 +29155,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	var gold := "#E8C36A"
 	var blk_c := "#6BB3D9"
 	var num_c: String = blk_c if kind.begins_with("blk") else atk_c
-	if kind == "heal" or kind == "heal_both_draw" or kind == "heal_kills" or kind == "heal_keep" or kind == "heal_swap_keep" or kind == "heal_full" or kind == "heal_poison" or kind == "napalm" or kind == "blood_pact":
+	if kind == "heal" or kind == "heal_both_draw" or kind == "heal_kills" or kind == "heal_keep" or kind == "heal_swap_keep" or kind == "heal_full" or kind == "heal_poison" or kind == "heal_then_flee" or kind == "napalm" or kind == "blood_pact":
 		num_c = hp_c
+	elif kind == "discard_blk":
+		num_c = blk_c
 	elif kind == "smoke" or kind == "hook_swap" or kind == "chain_flee" or kind == "draw":
 		num_c = gold
 	var cream := num_c
@@ -29368,6 +29553,16 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 6))), var_c)
 			out["equation"] = "Defeat at Spin 0"
 			out["body"] = str(it.get("ability", "Unplayable. Defeats the Monster 6 Spins from now."))
+		"heal_then_flee":
+			out["value"] = _value_bb("Heal", str(live), hp_c)
+			out["equation"] = "(%s) then Flee" % _bb(hp_c, str(live))
+			out["body"] = str(it.get("ability", "Heal 3, then Flee."))
+		"discard_blk":
+			out["value"] = _value_bb("Block", "3", blk_c)
+			out["equation"] = "up to 3 × (BLK 3)"
+			out["body"] = str(it.get("ability", "Discard up to 3 other Items. Gain 3 Block for each."))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no other Items."
 		"recycle_watch":
 			var rec_n: int = int(it.get("recycle_n", 5))
 			var rec_hex: String = "#5FD3A0" if rec_n <= 1 else gold
@@ -31831,7 +32026,7 @@ func _sync_buttons() -> void:
 		btn_spin.disabled = true
 	var feed_kind: String = str(pending_feed.get("kind", "")) if not pending_feed.is_empty() else ""
 	var feed_continue: bool = feed_kind == "worm_hunger" or feed_kind == "hired_bribe"
-	var choice_lock: bool = not pending_choice.is_empty() or not pending_mark.is_empty()
+	var choice_lock: bool = not pending_choice.is_empty() or not pending_mark.is_empty() or not pending_waste.is_empty()
 	btn_done.disabled = busy or not enemy_up or (not pending_feed.is_empty() and not feed_continue) or not pending_chaos.is_empty() or choice_lock
 	btn_start.disabled = busy
 	btn_place.visible = false
@@ -31959,7 +32154,7 @@ func _moves_window_open() -> bool:
 		return false
 	if _move_busy or _walker_busy or _wheel_busy():
 		return false
-	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_choice.is_empty():
+	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
 		return false
 	return true
 
@@ -32221,7 +32416,13 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 		move_box.visible = true
 	var fresh: bool = not take_arc.visible
 	take_arc.visible = true
-	take_arc.disabled = busy or (btn_done != null and btn_done.disabled)
+	if not pending_waste.is_empty():
+		var waste_n: int = 0
+		for _p in pending_waste.get("picks", []):
+			waste_n += 1
+		take_arc.disabled = busy or waste_n < 1
+	else:
+		take_arc.disabled = busy or (btn_done != null and btn_done.disabled)
 	## Live fight Take is full opacity; idle Safe uses the dim path instead.
 	take_arc.self_modulate = Color.WHITE
 	var word: String
@@ -33115,7 +33316,7 @@ func _sync_hotbar() -> void:
 				role = "ready"
 			card.set_aura_role(role)
 		if card.has_method("set_cancel_pick"):
-			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0)
+			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
 		if card.has_method("set_cancel_corner"):
 			## Look H mode choose: X sits top-right on the starter (matches locked mock).
 			card.set_cancel_corner(mode_starter)
@@ -33672,7 +33873,7 @@ func _reapply_hotbar_aura_roles() -> void:
 			role = "ready"
 		card.set_aura_role(role)
 		if card.has_method("set_cancel_pick"):
-			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0)
+			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
 		if card.has_method("set_cancel_corner"):
 			card.set_cancel_corner(_mode_choice_open() and uid_n == starter_uid and starter_uid >= 0)
 		if card.has_method("set_upgrade_offer"):
@@ -33734,6 +33935,8 @@ func _cancel_item_selector() -> void:
 	pending_mark.clear()
 	if not pending_chaos.is_empty():
 		pending_chaos.clear()
+	if not pending_waste.is_empty() and not bool(pending_waste.get("no_cancel", false)):
+		pending_waste.clear()
 	_undo_abort()
 	if sfx:
 		sfx.play("click", -8.0)
@@ -33753,6 +33956,8 @@ func _selector_starter_uid() -> int:
 		return int(pending_mark.get("uid", -1))
 	if not pending_chaos.is_empty():
 		return int(pending_chaos.get("uid", -1))
+	if not pending_waste.is_empty():
+		return int(pending_waste.get("uid", -1))
 	return -1
 
 
@@ -33781,6 +33986,8 @@ func _selector_legal_uids() -> Array:
 		return out
 	if not pending_chaos.is_empty():
 		return _chaos_candidates(int(pending_chaos.get("uid", -1)))
+	if not pending_waste.is_empty():
+		return _waste_options(int(pending_waste.get("uid", -1)))
 	return out
 
 
@@ -33795,6 +34002,8 @@ func _selector_is_active() -> bool:
 		return true
 	if not pending_chaos.is_empty():
 		return true
+	if not pending_waste.is_empty():
+		return true
 	return false
 
 
@@ -33803,6 +34012,8 @@ func _selector_take_word() -> String:
 	if feed_kind == "hired_bribe":
 		return "Decline"
 	if feed_kind == "worm_hunger":
+		return PLAYER_COPY.text("title.continue", "Continue")
+	if not pending_waste.is_empty():
 		return PLAYER_COPY.text("title.continue", "Continue")
 	return ""
 
