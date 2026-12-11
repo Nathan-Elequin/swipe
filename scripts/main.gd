@@ -22793,8 +22793,7 @@ func _fly_heal_to_hub(from: Vector2) -> void:
 				if not is_instance_valid(spr):
 					return
 				spr.global_position = JUICE.bezier2(from, peak, dest, t) + Vector2(sin(t * TAU * 2.0) * 10.0, 0)
-				spr.scale = Vector2.ONE * (1.0 + 0.15 * sin(t * PI))
-			,
+				spr.scale = Vector2.ONE * (1.0 + 0.15 * sin(t * PI)),
 			0.0, 1.0, 0.42 / HEAL_RESOLVE_RATE
 		)
 		await _await_bound_tween(tw)
@@ -26363,8 +26362,7 @@ func _play_heal_sparkle() -> void:
 				if not is_instance_valid(mote):
 					return
 				mote.global_position = start + Vector2(sin((t + float(ii) * 0.3) * TAU) * 8.0, -48.0 * t)
-				mote.modulate.a = 0.85 * (1.0 - t)
-			,
+				mote.modulate.a = 0.85 * (1.0 - t),
 			0.0, 1.0, 0.45 / HEAL_RESOLVE_RATE
 		)
 		tw.tween_callback(mote.queue_free)
