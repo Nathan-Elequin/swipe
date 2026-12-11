@@ -2,6 +2,7 @@ extends Node2D
 ## Grappling Hook: throw rope → taut → arc-swap portraits → retract.
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const THROW_PATHS := [
 	"res://assets/dungeon/anim/hook_throw_f0.png",
 	"res://assets/dungeon/anim/hook_throw_f1.png",
@@ -96,17 +97,43 @@ func throw(from_card: Vector2, to_slice: Vector2) -> void:
 	_update_rope(1.0)
 	if _head.sprite_frames != null and _head.sprite_frames.has_animation("taut"):
 		_head.play("taut")
-	# Catch shake on target slice.
-	var wheel = _main.get("wheel_view") if _main != null else null
-	if wheel != null:
-		var base: Vector2 = wheel.global_position
-		var shake := create_tween()
-		shake.tween_property(wheel, "global_position", base + Vector2(3, 0), 0.04)
-		shake.tween_property(wheel, "global_position", base + Vector2(-3, 0), 0.04)
-		shake.tween_property(wheel, "global_position", base, 0.04)
-		await _await_bound_tween(shake)
+	# Catch "twang" — rope + head only. Never move wheel_view (HARD RULE).
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	if not reduce:
+		var head_base: Vector2 = Vector2(2.5, 2.5)
+		var twang := create_tween()
+		twang.tween_method(
+			func(v: float) -> void:
+				_sag = v
+				_update_rope(1.0),
+			6.0,
+			-3.0,
+			0.09
+		)
+		twang.tween_method(
+			func(v: float) -> void:
+				_sag = v
+				_update_rope(1.0),
+			-3.0,
+			0.0,
+			0.09
+		)
+		if _head != null:
+			_head.modulate = Color(1.6, 1.6, 1.6, 1.0)
+			_head.scale = head_base * 1.2
+			twang.parallel().tween_property(_head, "modulate", Color.WHITE, 0.12)
+			twang.parallel().tween_property(_head, "scale", head_base, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await _await_bound_tween(twang)
 	else:
+		_sag = 0.0
+		_update_rope(1.0)
 		await get_tree().create_timer(0.08).timeout
+	# Optional flash-only seat feedback (no floaters, no wheel move).
+	var wheel = _main.get("wheel_view") if _main != null else null
+	if wheel != null and wheel.has_method("hit_feedback"):
+		var face_i: int = int(wheel.get("facing_index")) if "facing_index" in wheel else -1
+		if face_i >= 0:
+			wheel.hit_feedback(face_i, 0)
 
 
 func yank(face_i: int, neighbor_i: int) -> void:

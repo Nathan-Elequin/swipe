@@ -3,6 +3,7 @@ extends Control
 ## Kept for legacy callers / hide paths; stays invisible during fights.
 
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 
 var art
 var hp: int = 6
@@ -22,6 +23,29 @@ var _pending_hide: bool = false
 ## Displayed height of Sprout's solid pixels. Main sets this to a medium monster (Goblin / Bandit).
 var body_px: float = 184.0
 var _opaque: Dictionary = {}
+
+## R2-B #91: hero hit / attack / victory juice (sprite draw only — never the wheel).
+var _squash: Vector2 = Vector2.ONE:
+	set(v):
+		_squash = v
+		queue_redraw()
+var _white: float = 0.0:
+	set(v):
+		_white = v
+		queue_redraw()
+var _kick_x: float = 0.0:
+	set(v):
+		_kick_x = v
+		queue_redraw()
+var _lean_x: float = 0.0:
+	set(v):
+		_lean_x = v
+		queue_redraw()
+var _hop_y: float = 0.0:
+	set(v):
+		_hop_y = v
+		queue_redraw()
+var _juice_tw: Tween = null
 
 const FRAME_SEC := 0.18
 const FOOT_PAD := 18.0
@@ -44,6 +68,9 @@ func setup(p_art) -> void:
 
 func _exit_tree() -> void:
 	_set_heavy(false)
+	if _juice_tw != null and is_instance_valid(_juice_tw):
+		_juice_tw.kill()
+		_juice_tw = null
 
 
 func _set_heavy(on: bool) -> void:
@@ -72,7 +99,53 @@ func play(state: String, loops: int = 1) -> void:
 		_loops_left = 1
 	visible = true
 	set_process(true)
+	_arm_state_juice(state)
 	queue_redraw()
+
+
+func _arm_state_juice(state: String) -> void:
+	## R2-B #91 hero reactions. RM: white flash only on hit.
+	if _juice_tw != null and is_instance_valid(_juice_tw):
+		_juice_tw.kill()
+		_juice_tw = null
+	_squash = Vector2.ONE
+	_kick_x = 0.0
+	_lean_x = 0.0
+	_hop_y = 0.0
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	match state:
+		"hit":
+			_white = 1.0
+			if reduce:
+				return
+			_squash = Vector2(1.1, 0.9)
+			_kick_x = -6.0
+			_juice_tw = create_tween()
+			_juice_tw.tween_property(self, "_white", 0.0, 0.08)
+			_juice_tw.parallel().tween_property(self, "_squash", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_juice_tw.parallel().tween_property(self, "_kick_x", 0.0, 0.18)
+		"attack", "use":
+			if reduce:
+				return
+			_lean_x = 4.0
+			_juice_tw = create_tween()
+			_juice_tw.tween_property(self, "_lean_x", 4.0, 0.06)
+			_juice_tw.tween_property(self, "_lean_x", 0.0, 0.12)
+		"victory":
+			if reduce:
+				return
+			_hop_y = -10.0
+			_juice_tw = create_tween()
+			_juice_tw.tween_property(self, "_hop_y", -10.0, 0.08)
+			_juice_tw.tween_property(self, "_hop_y", 0.0, 0.14)
+		"block":
+			if reduce:
+				return
+			_squash = Vector2(0.95, 1.05)
+			_juice_tw = create_tween()
+			_juice_tw.tween_property(self, "_squash", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_:
+			_white = 0.0
 
 
 func note_hp() -> void:
@@ -125,6 +198,11 @@ func _finish_hide() -> void:
 	_blinking = false
 	_pending_hide = false
 	_blue = 0.0
+	_white = 0.0
+	_squash = Vector2.ONE
+	_kick_x = 0.0
+	_lean_x = 0.0
+	_hop_y = 0.0
 	set_process(false)
 	queue_redraw()
 
@@ -162,6 +240,10 @@ func _frames_for(state: String) -> Array:
 func _process(delta: float) -> void:
 	if _blue > 0.0:
 		_blue = maxf(0.0, _blue - delta)
+		queue_redraw()
+	if _white > 0.0 and (_juice_tw == null or not is_instance_valid(_juice_tw)):
+		# RM hit flash: decay over ~2 frames without a tween.
+		_white = maxf(0.0, _white - delta * 12.0)
 		queue_redraw()
 	if not visible or _hold or _frames.is_empty():
 		return
@@ -291,10 +373,17 @@ func _draw() -> void:
 	var tint := Color.WHITE
 	if _blue > 0.0:
 		tint = Color(0.55, 0.78, 1.0)
-	if face_left:
-		var pivot := Vector2(dest.get_center().x, dest.position.y + dest.size.y)
-		draw_set_transform(pivot, 0.0, Vector2(-1, 1))
-		draw_texture_rect(tex, Rect2(dest.position - pivot, dest.size), false, tint)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		draw_texture_rect(tex, dest, false, tint)
+	if _white > 0.0:
+		tint = tint.lerp(Color(1.0, 1.0, 1.0), clampf(_white, 0.0, 1.0))
+		tint = Color(
+			lerpf(tint.r, 1.0, _white),
+			lerpf(tint.g, 1.0, _white),
+			lerpf(tint.b, 1.0, _white),
+			tint.a
+		)
+	# R2-B #91: foot-pivot squash / kick / lean / hop. Hero sprite only.
+	var pivot := Vector2(dest.get_center().x + _kick_x + _lean_x, float(lay["foot_y"]))
+	var x_scale: float = -1.0 if face_left else 1.0
+	draw_set_transform(pivot, 0.0, Vector2(x_scale * _squash.x, _squash.y))
+	draw_texture_rect(tex, Rect2(dest.position - pivot + Vector2(0.0, _hop_y), dest.size), false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

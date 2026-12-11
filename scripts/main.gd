@@ -25,6 +25,7 @@ const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
@@ -9071,7 +9072,15 @@ func _auto_fill_rest() -> void:
 	_finish_mill()
 
 
-func _fly_courier(tex: Texture2D, from: Vector2, to: Vector2, dur: float = 0.4) -> void:
+func _fly_courier(
+	tex: Texture2D,
+	from: Vector2,
+	to: Vector2,
+	dur: float = 0.4,
+	arc_sign: float = -1.0,
+	spin_turns: float = 0.0
+) -> void:
+	## R2-B #83/#84: quadratic arc flight (RM: straight). Optional spin_turns for boomerang.
 	if _courier == null or tex == null:
 		await get_tree().create_timer(0.08).timeout
 		return
@@ -9080,19 +9089,58 @@ func _fly_courier(tex: Texture2D, from: Vector2, to: Vector2, dur: float = 0.4) 
 	_courier.size = Vector2(96, 96)
 	_courier.pivot_offset = Vector2(48, 48)
 	_courier.scale = Vector2.ONE
+	_courier.rotation = 0.0
 	_courier.modulate.a = 1.0
 	_courier.global_position = from - _courier.pivot_offset
 	_courier.visible = true
 	if sfx:
 		sfx.play("whoosh", -10.0, 1.1)
+	var reduce: bool = JUICE.reduce_motion_on(self)
 	var tw := create_tween()
-	tw.set_trans(Tween.TRANS_CUBIC)
-	tw.set_ease(Tween.EASE_IN)
-	tw.tween_property(_courier, "global_position", to - _courier.pivot_offset, dur)
-	tw.parallel().tween_property(_courier, "scale", Vector2(0.42, 0.42), dur)
+	if reduce:
+		tw.set_trans(Tween.TRANS_CUBIC)
+		tw.set_ease(Tween.EASE_IN)
+		tw.tween_property(_courier, "global_position", to - _courier.pivot_offset, dur)
+		tw.parallel().tween_property(_courier, "scale", Vector2(0.42, 0.42), dur)
+	else:
+		var start_p: Vector2 = from
+		var end_p: Vector2 = to
+		var mid: Vector2 = (start_p + end_p) * 0.5 + Vector2(0.0, 48.0 * arc_sign)
+		var rot_sign: float = 1.0 if end_p.x >= start_p.x else -1.0
+		var peak_rot: float = deg_to_rad(12.0) * rot_sign
+		var spin_rad: float = spin_turns * TAU
+		tw.tween_method(
+			func(t: float) -> void:
+				if not is_instance_valid(_courier):
+					return
+				var p: Vector2 = JUICE.bezier2(start_p, mid, end_p, t)
+				_courier.global_position = p - _courier.pivot_offset
+				# Scale: hold 1.0 early, ease-in shrink late (0.5 hold).
+				var s: float = 1.0
+				if t > 0.5:
+					var u: float = (t - 0.5) / 0.5
+					s = lerpf(1.0, 0.42, u * u)
+				_courier.scale = Vector2(s, s)
+				if spin_rad != 0.0:
+					_courier.rotation = spin_rad * t
+				else:
+					_courier.rotation = peak_rot * sin(t * PI),
+			0.0,
+			1.0,
+			dur
+		)
 	await _await_bound_tween(tw)
-	_courier.visible = false
-	_courier.scale = Vector2.ONE
+	# 2-frame arrival squash before hide.
+	if not reduce and is_instance_valid(_courier) and _courier.visible:
+		_courier.scale = Vector2(0.55, 0.32)
+		await get_tree().process_frame
+		if is_instance_valid(_courier):
+			_courier.scale = Vector2(0.38, 0.48)
+		await get_tree().process_frame
+	if is_instance_valid(_courier):
+		_courier.visible = false
+		_courier.scale = Vector2.ONE
+		_courier.rotation = 0.0
 
 
 func _wheel_center_global() -> Vector2:
@@ -14377,6 +14425,11 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				else:
 					n = int(ops.get("hi", 6))
 					it["_coin_bleed"] = int(ops.get("hp", 2))
+				# R2-B #85: show the flip before Block resolves. Odds already locked.
+				var coin_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
+				if coin_pos == Vector2.ZERO:
+					coin_pos = _hub_blk_pos()
+				await JUICE_ITEMS.coin_flip(self, coin_pos, coin, art)
 			if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
 				_log_begin_item(it)
 				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -18475,7 +18528,8 @@ func _play_boomerang_throw_fx(it: Dictionary) -> void:
 	var start: Vector2 = _item_card_global(int(it.get("uid", -1)))
 	if start == Vector2.ZERO:
 		start = dest + Vector2(-140.0, 36.0)
-	await _fly_courier(tex, start, dest, 0.28)
+	# R2-B #84: throw bulges up + 2 full spins.
+	await _fly_courier(tex, start, dest, 0.28, -1.0, 2.0)
 
 
 func _play_boomerang_return_fx(it: Dictionary) -> void:
@@ -18491,7 +18545,8 @@ func _play_boomerang_return_fx(it: Dictionary) -> void:
 		start = combat_stage.body_center_global()
 	if dest == Vector2.ZERO or start == Vector2.ZERO:
 		return
-	await _fly_courier(tex, start, dest, 0.24)
+	# R2-B #84: return bulges down + 1.5 spins.
+	await _fly_courier(tex, start, dest, 0.24, 1.0, 1.5)
 
 
 func _boomerang_keep_pop(it: Dictionary) -> void:
@@ -18759,6 +18814,15 @@ func _play_bell_ring() -> void:
 	if sfx:
 		sfx.play("bong", -4.0, 0.55)
 		sfx.play("whoosh", -8.0, 0.7)
+	# R2-B #90: expanding purple shockwaves + screen shake (wheel layout untouched).
+	if not JUICE.reduce_motion_on(self):
+		var at: Vector2 = Vector2.ZERO
+		if combat_stage != null and combat_stage.has_method("body_center_global"):
+			at = combat_stage.body_center_global()
+		if at == Vector2.ZERO:
+			at = _wheel_center_global()
+		JUICE_ITEMS.bell_shockwaves(self, at)
+		_shake_screen_amt(5.0)
 	if combat_stage:
 		combat_stage.take_hit()
 	if get_tree():
@@ -19604,6 +19668,7 @@ func _apply_cursed_scrolls() -> bool:
 func _grief_jar_on_hp_lost() -> void:
 	## Once per HP-loss event (same cadence as Spiked Flail / hp_loss_events), not per point.
 	var grew := false
+	var grown_uids: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -19614,14 +19679,39 @@ func _grief_jar_on_hp_lost() -> void:
 		it["siphon_blk"] = int(it.get("siphon_blk", 0)) + 2
 		_log("var", "Grief Jar BLK %s" % it["siphon_blk"])
 		grew = true
+		grown_uids.append(int(it.get("uid", -1)))
 	if grew:
 		_hotbar_sig = ""
 		_refresh()
+		# R2-B #87: wobble + ice-blue pulse + tear mote from hub HP.
+		for uid in grown_uids:
+			var card: Control = _hotbar_card_by_uid(int(uid))
+			if card == null:
+				continue
+			if card.has_method("play_update_pulse"):
+				card.play_update_pulse("blk")
+			if not JUICE.reduce_motion_on(self):
+				_play_grief_jar_card_fx(card)
+
+
+func _play_grief_jar_card_fx(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	var base_rot: float = card.rotation_degrees
+	var tw := create_tween()
+	tw.tween_property(card, "rotation_degrees", base_rot + 6.0, 0.06)
+	tw.tween_property(card, "rotation_degrees", base_rot - 6.0, 0.06)
+	tw.tween_property(card, "rotation_degrees", base_rot + 3.0, 0.06)
+	tw.tween_property(card, "rotation_degrees", base_rot, 0.06)
+	var from: Vector2 = _hub_hp_pos()
+	var to: Vector2 = _card_center(card)
+	JUICE_ITEMS.grief_tear_mote(self, from, to)
 
 
 func _captain_wheel_on_left_step() -> void:
 	## +2 stored Block per Move Left seat. Button and free steps both land here.
 	var grew := false
+	var grown_uids: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -19632,9 +19722,19 @@ func _captain_wheel_on_left_step() -> void:
 		it["shard_blk"] = int(it.get("shard_blk", 0)) + 2
 		_log("var", "Captain's Wheel BLK %s" % it["shard_blk"])
 		grew = true
+		grown_uids.append(int(it.get("uid", -1)))
 	if grew:
 		_hotbar_sig = ""
 		_refresh()
+		# R2-B #86: ice-blue Block pulse + helm turn on grown cards.
+		for uid in grown_uids:
+			var card: Control = _hotbar_card_by_uid(int(uid))
+			if card == null:
+				continue
+			if card.has_method("play_update_pulse"):
+				card.play_update_pulse("blk")
+			if card.has_method("play_helm_turn"):
+				card.play_helm_turn()
 
 
 func _shuriken_dir_of(it: Dictionary) -> int:

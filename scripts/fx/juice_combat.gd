@@ -239,3 +239,7 @@ static func family_impact_color(family: String) -> Color:
 
 static func await_tween(host: Node, tw: Tween) -> void:
 	await AwaitUtil.bound_tween(host, tw)
+
+
+## R2-B Lane B item FX lives in juice_items.gd (coin flip / grief tear / bell rings).
+## Keep this file additive-only for shared combat primitives.
