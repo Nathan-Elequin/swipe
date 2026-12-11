@@ -1,6 +1,19 @@
 {
-	"cards": {},
+	"cards": {
+		"item:swift_sneaks": {
+			"fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
+			"id": "swift_sneaks",
+			"kind": "item",
+			"name": "Swift Sneaks",
+			"saved_at": "2026-12-11T20:35:46"
+		}
+	},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
-	"updated": "2026-12-11T18:25:00"
+	"updated": "2026-12-11T20:35:46"
 }
