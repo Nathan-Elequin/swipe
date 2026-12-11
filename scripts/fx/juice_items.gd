@@ -116,11 +116,16 @@ static func _spawn_shock_ring(host: Node, at: Vector2, tex: Texture2D, delay: fl
 	spr.modulate = Color(BELL_PURPLE.r, BELL_PURPLE.g, BELL_PURPLE.b, 0.8)
 	spr.z_index = 46
 	spr.top_level = true
-	spr.scale = Vector2(0.5, 0.5)
+	var end_scale := Vector2(3.0, 3.0)
 	if tex != null:
+		var add_mat := CanvasItemMaterial.new()
+		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		spr.texture = tex
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.material = add_mat
+		spr.scale = Vector2(0.08, 0.08)
+		end_scale = Vector2(0.32, 0.32)
 	else:
+		spr.scale = Vector2(0.5, 0.5)
 		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 		img.fill(Color(1, 1, 1, 0))
 		for y in 32:
@@ -134,7 +139,7 @@ static func _spawn_shock_ring(host: Node, at: Vector2, tex: Texture2D, delay: fl
 	var tw: Tween = host.create_tween()
 	if delay > 0.0:
 		tw.tween_interval(delay)
-	tw.tween_property(spr, "scale", Vector2(3.0, 3.0), 0.36)
+	tw.tween_property(spr, "scale", end_scale, 0.36)
 	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.36)
 	tw.tween_callback(spr.queue_free)
 

@@ -870,14 +870,16 @@ func _set_twinkles(i: int, on: bool) -> void:
 		if star == null:
 			return
 		sparks = []
+		var add_mat := CanvasItemMaterial.new()
+		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		for n in range(3):
 			var spr := Sprite2D.new()
 			spr.name = "Twinkle_%d_%d" % [i, n]
 			spr.texture = star
-			spr.texture_filter = TEXTURE_FILTER_NEAREST
+			spr.material = add_mat
 			spr.centered = true
-			spr.scale = Vector2(2, 2)
-			spr.modulate.a = 0.0
+			spr.scale = Vector2(0.04, 0.04)
+			spr.modulate = Color(1.0, 0.92, 0.62, 0.0)
 			spr.z_index = 3
 			var ox := float((n - 1) * 10)
 			var oy := float(-8 - n * 4)
