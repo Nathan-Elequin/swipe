@@ -1,9 +1,9 @@
-﻿[remap]
+[remap]
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3262010b03874f7c"
-path="res://.godot/imported/abacus.png-161ebae24131447d9181bb9d29ef6aee.ctex"
+uid="uid://b86iuti4xvnxt"
+path="res://.godot/imported/abacus.png-a6f06b984e17be3414056f5be30b628f.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/items/abacus.png"
-dest_files=["res://.godot/imported/abacus.png-161ebae24131447d9181bb9d29ef6aee.ctex"]
+dest_files=["res://.godot/imported/abacus.png-a6f06b984e17be3414056f5be30b628f.ctex"]
 
 [params]
 

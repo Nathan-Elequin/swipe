@@ -1,9 +1,9 @@
-﻿[remap]
+[remap]
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0ae511d3bd0f41d6"
-path="res://.godot/imported/crowbar.png-8d30307f424c4165963cae3c56cb7d07.ctex"
+uid="uid://xixtuiyp1rsh"
+path="res://.godot/imported/crowbar.png-4a5aa2254c7d86b8eb4d0504042fb21c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/items/crowbar.png"
-dest_files=["res://.godot/imported/crowbar.png-8d30307f424c4165963cae3c56cb7d07.ctex"]
+dest_files=["res://.godot/imported/crowbar.png-4a5aa2254c7d86b8eb4d0504042fb21c.ctex"]
 
 [params]
 

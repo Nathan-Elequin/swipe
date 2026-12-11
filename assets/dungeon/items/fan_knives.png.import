@@ -1,9 +1,9 @@
-﻿[remap]
+[remap]
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf20f2fd0e89b46ee"
-path="res://.godot/imported/fan_knives.png-5ca20b0de3844d1c8c6f4587b606eac2.ctex"
+uid="uid://ca32otkkih8il"
+path="res://.godot/imported/fan_knives.png-1addd990a833842321a42290b1b0d64c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/items/fan_knives.png"
-dest_files=["res://.godot/imported/fan_knives.png-5ca20b0de3844d1c8c6f4587b606eac2.ctex"]
+dest_files=["res://.godot/imported/fan_knives.png-1addd990a833842321a42290b1b0d64c.ctex"]
 
 [params]
 

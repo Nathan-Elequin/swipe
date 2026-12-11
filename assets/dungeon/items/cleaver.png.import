@@ -1,9 +1,9 @@
-﻿[remap]
+[remap]
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://caa1bd7d7a9dd499c"
-path="res://.godot/imported/cleaver.png-bfd2cea5d64146c6852b502528047abb.ctex"
+uid="uid://in4h67xq04mg"
+path="res://.godot/imported/cleaver.png-685abc2c567c1fc1d6c0b2e50ab09e48.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/items/cleaver.png"
-dest_files=["res://.godot/imported/cleaver.png-bfd2cea5d64146c6852b502528047abb.ctex"]
+dest_files=["res://.godot/imported/cleaver.png-685abc2c567c1fc1d6c0b2e50ab09e48.ctex"]
 
 [params]
 
