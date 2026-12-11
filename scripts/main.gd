@@ -7850,6 +7850,8 @@ func _fill_challenge_hole(i: int) -> void:
 		_tut_pending_empty_seat = i
 		return
 	var collapsing: bool = challenge_deck.is_empty() or _brick_blocks_entry()
+	if not challenge_deck.is_empty() and _brick_blocks_entry():
+		_sfx_ability("brick")
 	await _challenge_refill_or_collapse(i)
 	if _undo_stale(token) or collapsing:
 		return

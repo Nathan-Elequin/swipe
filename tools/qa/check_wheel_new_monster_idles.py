@@ -30,6 +30,7 @@ NEW_IDS = (
 	"collector",
 	"glass_asp",
 	"anvil",
+	"brick",
 )
 
 # Established controls that must keep multi-frame wheel strips.

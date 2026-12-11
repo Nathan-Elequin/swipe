@@ -9358,7 +9358,7 @@
 			"exceptions": "Art: comically huge almost-square brawny man, thick neck. Pool 5 T2.",
 			"explainer": "While I am on the wheel, emptied slices close even if the dungeon deck still has cards. When I am Defeated, slices open clockwise from my seat until there are 6 monsters, or the deck is empty.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": false,
 				"hide": false
 			},

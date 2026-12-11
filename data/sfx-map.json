@@ -150,6 +150,9 @@
       "bear_trap": {
         "ability": "mon.ability.bear_trap"
       },
+      "brick": {
+        "ability": "mon.ability.brick"
+      },
       "beggar": {
         "ability": "mon.ability.beggar"
       },
@@ -689,6 +692,9 @@
       },
       "bear_trap": {
         "ability": "mon.ability.bear_trap"
+      },
+      "brick": {
+        "ability": "mon.ability.brick"
       },
       "beggar": {
         "ability": "mon.ability.beggar"
@@ -5165,6 +5171,20 @@
     "mon.ability.bodyguard": {
       "files": [
         "mon_ability_bodyguard"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.brick": {
+      "files": [
+        "mon_ability_brick"
       ],
       "bus": "SFX",
       "db": 0,
