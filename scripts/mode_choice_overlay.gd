@@ -596,11 +596,13 @@ func _pulse_in() -> void:
 			p.scale = Vector2(0.94, 0.94)
 			if p is Control:
 				(p as Control).pivot_offset = (p as Control).size * 0.5
+			## Delay lives on the Tweener, not Tween (Godot 4: Tween has no set_delay).
+			var delay := 0.05 * float(i)
 			var row_tw := JuiceUi.process_tween(self)
-			row_tw.set_delay(0.05 * float(i))
+			row_tw.set_parallel(true)
 			row_tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			row_tw.tween_property(p, "modulate:a", 1.0, 0.14)
-			row_tw.parallel().tween_property(p, "scale", Vector2.ONE, 0.16)
+			row_tw.tween_property(p, "modulate:a", 1.0, 0.14).set_delay(delay)
+			row_tw.tween_property(p, "scale", Vector2.ONE, 0.16).set_delay(delay)
 
 
 func _on_scrim_input(event: InputEvent) -> void:
@@ -621,7 +623,7 @@ func _pick_index(index: int) -> void:
 			JuiceUi.punch_scale(self, panel, 1.04, 0.05, 0.07, 1.0)
 	var tw := _pulse_out()
 	if tw != null:
-		await tw.finished
+		await JuiceUi.await_tween(self, tw)
 	else:
 		visible = false
 	option_picked.emit(opt)
@@ -630,7 +632,7 @@ func _pick_index(index: int) -> void:
 func _emit_cancel() -> void:
 	var tw := _pulse_out()
 	if tw != null:
-		await tw.finished
+		await JuiceUi.await_tween(self, tw)
 	else:
 		visible = false
 	cancelled.emit()

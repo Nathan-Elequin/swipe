@@ -155,6 +155,13 @@ func _run() -> void:
 	failed = _check(rows, failed, "parade_gold_flash",
 		parade_src.find("gold_flash") >= 0) or failed
 
+	## Mode picker: delay belongs on tweeners, not Tween (Godot 4 has no Tween.set_delay).
+	var mode_src := FileAccess.get_file_as_string("res://scripts/mode_choice_overlay.gd")
+	failed = _check(rows, failed, "mode_choice_no_tween_set_delay",
+		mode_src.find("row_tw.set_delay") < 0) or failed
+	failed = _check(rows, failed, "mode_choice_awaits_bound_tween",
+		mode_src.find("await JuiceUi.await_tween") >= 0) or failed
+
 	## Settings close uses process pause tween.
 	var set_src := FileAccess.get_file_as_string("res://scripts/settings_menu.gd")
 	failed = _check(rows, failed, "settings_close_async",

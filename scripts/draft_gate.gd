@@ -549,12 +549,12 @@ func play_slam(fast: bool = false) -> void:
 		_play_slam_dust()
 	var slam := JuiceUi.process_tween(self)
 	slam.tween_property(self, "_doors", 1.0, slam_s)
-	await slam.finished
+	await JuiceUi.await_tween(self, slam)
 	var open := JuiceUi.process_tween(self)
 	open.set_trans(Tween.TRANS_BACK)
 	open.set_ease(Tween.EASE_OUT)
 	open.tween_property(self, "_doors", 0.0, 0.10 if fast else 0.20)
-	await open.finished
+	await JuiceUi.await_tween(self, open)
 
 
 func _play_slam_dust() -> void:
@@ -586,13 +586,13 @@ func play_pass() -> void:
 	if not JuiceUi.reduce_motion_enabled(self):
 		var ant := JuiceUi.process_tween(self)
 		ant.tween_property(_panel, "position:x", base_x + 12.0, 0.08)
-		await ant.finished
+		await JuiceUi.await_tween(self, ant)
 	var out := JuiceUi.process_tween(self)
 	out.set_trans(Tween.TRANS_CUBIC)
 	out.set_ease(Tween.EASE_IN)
 	out.tween_property(_panel, "modulate:a", 0.0, 0.18)
 	out.parallel().tween_property(_panel, "position:x", base_x - 120.0, 0.18)
-	await out.finished
+	await JuiceUi.await_tween(self, out)
 	lock_dock = false
 
 
