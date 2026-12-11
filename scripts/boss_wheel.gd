@@ -770,14 +770,21 @@ func _draw_hub_heart_arc(dim: float) -> void:
 		sz *= 1.12
 	for i in n:
 		var live: bool = i < hub_hp
+		## Damage ghost: hearts about to be lost. Heal ghost: empty hearts about to refill.
 		var soon: bool = hub_hp_ghost >= 0 and i >= hub_hp_ghost and i < hub_hp
+		var heal_soon: bool = hub_hp_ghost > hub_hp and i >= hub_hp and i < hub_hp_ghost
+		if heal_soon:
+			soon = true
 		if hub_poison > 0:
 			var from_p: int = maxi(0, hub_hp - hub_poison)
 			if i >= from_p and i < hub_hp:
 				soon = true
 		var tint := Color(1, 1, 1, dim)
-		if live and hub_hp_ghost >= 0 and i >= hub_hp_ghost and i < hub_hp:
+		if live and hub_hp_ghost >= 0 and hub_hp_ghost < hub_hp and i >= hub_hp_ghost and i < hub_hp:
 			tint = Color("e07a7a", dim)
+		elif heal_soon:
+			tint = Color("8fd18f", dim)
+			live = true
 		elif live and hub_poison > 0 and i >= maxi(0, hub_hp - hub_poison) and i < hub_hp:
 			tint = Color("6ebd6e", dim)
 		elif not live:
@@ -1405,6 +1412,14 @@ func snap_to_index(index: int) -> void:
 func set_moves(left: int, cap: int) -> void:
 	hub_moves = maxi(0, left)
 	hub_moves_max = maxi(0, cap)
+	queue_redraw()
+
+
+func punch_moves(wiping: bool = false) -> void:
+	## Crisp Moves-UI flash (Speed Demon wipe / +2 grant). Reuses hub flash.
+	hub_flash = 1.0 if wiping else 0.85
+	var tw := create_tween()
+	tw.tween_property(self, "hub_flash", 0.0, 0.18 if wiping else 0.14)
 	queue_redraw()
 
 
