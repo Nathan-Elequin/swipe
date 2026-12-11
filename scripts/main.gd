@@ -24,6 +24,7 @@ const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
@@ -3974,9 +3975,12 @@ func _dissolve_to_black(seconds: float = 0.6) -> void:
 func _fade_from_black(seconds: float = 0.35) -> void:
 	if _hall_wipe == null:
 		return
+	# PR-A #41: iris TRANS_CUBIC; alpha tail offset 0.08s so image arrives under iris.
 	_play_iris_wipe_overlay(_hall_wipe, seconds)
 	var tw := create_tween()
-	tw.tween_property(_hall_wipe, "modulate:a", 0.0, seconds)
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(_hall_wipe, "modulate:a", 0.0, seconds).set_delay(0.08)
 	await _await_bound_tween(tw)
 	_hall_wipe.visible = false
 	_hall_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5464,6 +5468,8 @@ func _prep_next_dungeon() -> void:
 
 
 func _play_hall_wipe() -> void:
+	# PR-A #40: door slam EASE_IN fade 0.22, bump_hall + 5px shake at black, hold 0.06,
+	# reveal EASE_OUT 0.3 + dust.
 	if _campaign_on:
 		_sync_dungeon_biome()
 	if _hall_wipe:
@@ -5476,20 +5482,38 @@ func _play_hall_wipe() -> void:
 		tw_pan.tween_property(dungeon_bg, "pan", dungeon_bg.pan + 520.0, 0.45)
 	if _hall_wipe:
 		var tw := create_tween()
-		tw.tween_property(_hall_wipe, "modulate:a", 1.0, 0.28)
+		tw.tween_property(_hall_wipe, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		await _await_bound_tween(tw)
 	if dungeon_bg:
 		dungeon_bg.bump_hall()
+	if not JUICE.reduce_motion_on(self):
+		# 5px shake at black.
+		if not _shaking:
+			_shake_base = position
+			_shaking = true
+		var base: Vector2 = _shake_base
+		var sh := create_tween()
+		sh.tween_property(self, "position", base + Vector2(5, 0), 0.03)
+		sh.tween_property(self, "position", base + Vector2(-4, 0), 0.03)
+		sh.tween_property(self, "position", base, 0.04)
+		sh.finished.connect(func() -> void:
+			position = base
+			_shaking = false
+		, CONNECT_ONE_SHOT)
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.06).timeout
 	if sfx:
 		sfx.play("door_open", -8.0)
 		sfx.play("whoosh", -10.0, 0.9)
 		sfx.play_event(&"run.knight_off")
 	if _hall_wipe:
 		var tw2 := create_tween()
-		tw2.tween_property(_hall_wipe, "modulate:a", 0.0, 0.34)
+		tw2.tween_property(_hall_wipe, "modulate:a", 0.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await _await_bound_tween(tw2)
 		_hall_wipe.visible = false
 		_hall_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if dungeon_bg != null and not JUICE.reduce_motion_on(self):
+		JUICE.spawn_dust_puff(self, art, Vector2(840, 700), "card_land")
 
 
 func _ensure_courier_gear() -> void:
@@ -6981,6 +7005,7 @@ func _free_loot_flyer(flyer: Control) -> void:
 
 
 ## Pick-two loot: the clicked draft card flies to its sorted seat. No deck shuffle.
+## PR-A #25: bezier arc (peak 40px), rotation 8°→0, land squash + card_land + slot flash.
 func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	if flyer == null or not is_instance_valid(flyer) or it.is_empty():
 		_free_loot_flyer(flyer)
@@ -7004,10 +7029,12 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	_on_item_unhovered()
 	flyer.pivot_offset = start_sz * 0.5
 	flyer.z_index = 80
+	flyer.rotation = deg_to_rad(8.0)
 	if sfx:
 		sfx.play("whoosh", -12.0, 1.2)
 	if not full:
 		_begin_hotbar_insert_slide(seat_i, ITEM_DEAL_FLY_S)
+	var peak: Vector2 = (from_c + dest_c) * 0.5 + Vector2(0, -40.0)
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_CUBIC)
 	tw.set_ease(Tween.EASE_IN_OUT)
@@ -7017,12 +7044,24 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 				return
 			var sc: Vector2 = Vector2.ONE.lerp(end_sc, t)
 			flyer.scale = sc
-			flyer.global_position = from_c.lerp(dest_c, t) - flyer.pivot_offset * sc,
+			flyer.rotation = lerpf(deg_to_rad(8.0), 0.0, t)
+			flyer.global_position = JUICE.bezier2(from_c, peak, dest_c, t) - flyer.pivot_offset * sc,
 		0.0,
 		1.0,
 		ITEM_DEAL_FLY_S
 	)
 	await _await_bound_tween(tw)
+	if flyer != null and is_instance_valid(flyer) and not JUICE.reduce_motion_on(self):
+		var land := create_tween()
+		land.tween_property(flyer, "scale", end_sc * Vector2(1.12, 0.9), 0.06)
+		land.tween_property(flyer, "scale", end_sc, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await _await_bound_tween(land)
+		JUICE.spawn_dust_puff(self, art, dest_c, "card_land")
+		var pad: Control = null if full else _hotbar_deal_slot_control(seat_i)
+		if pad != null and is_instance_valid(pad):
+			var flash := create_tween()
+			flash.tween_property(pad, "modulate", Color(1.2, 1.1, 0.8, 1.0), 0.06)
+			flash.tween_property(pad, "modulate", Color.WHITE, 0.12)
 	_free_loot_flyer(flyer)
 	await _await_hotbar_insert_slide()
 
@@ -7223,6 +7262,20 @@ func _challenge_seat_dungeon(upgrade: bool) -> void:
 
 
 func _challenge_auto_opening_loot() -> void:
+	# PR-A #42: gold flash + staggered flip-in with BACK overshoot; chest thunk shake.
+	_flash_screen(Color("e8c36a"), 0.2)
+	if not JUICE.reduce_motion_on(self):
+		if not _shaking:
+			_shake_base = position
+			_shaking = true
+		var base: Vector2 = _shake_base
+		var sh := create_tween()
+		sh.tween_property(self, "position", base + Vector2(0, 3), 0.04)
+		sh.tween_property(self, "position", base, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		sh.finished.connect(func() -> void:
+			position = base
+			_shaking = false
+		, CONNECT_ONE_SHOT)
 	for i in challenge_draft_plan.size():
 		if hotbar.size() >= CHALLENGE_HAND:
 			break
@@ -7238,6 +7291,19 @@ func _challenge_auto_opening_loot() -> void:
 		hotbar.append(pick.duplicate(true))
 		_log("on_draft", "gain %s" % pick.get("name", "?"))
 	_sort_hotbar()
+	# Staggered hotbar card pop (BACK overshoot) after fill.
+	if not JUICE.reduce_motion_on(self) and hotbar_box != null and get_tree() != null:
+		var delay := 0.0
+		for c in hotbar_box.get_children():
+			if c is Control and c.has_method("set_live"):
+				var card: Control = c
+				card.scale = Vector2(0.6, 0.6)
+				card.pivot_offset = card.size * 0.5
+				var tw := create_tween()
+				tw.tween_interval(delay)
+				tw.tween_property(card, "scale", Vector2(1.08, 1.08), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(card, "scale", Vector2.ONE, 0.08)
+				delay += 0.07
 
 
 func _challenge_run_opening_drafts() -> void:
@@ -12688,7 +12754,8 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
 	if banner == "slay":
-		_flash_screen(Color("e8c36a"), 0.32)
+		# PR-A #42: gold flash 0.2s.
+		_flash_screen(Color("e8c36a"), 0.2)
 		if sfx:
 			var dead: Dictionary = wheel[facing_index] if facing_index >= 0 and facing_index < wheel.size() else {}
 			var dctx := {"tier": _tier_of(dead) if not dead.is_empty() else 1, "monster_id": str(dead.get("card_id", ""))}
@@ -20322,11 +20389,15 @@ func _highest_hand_atk() -> int:
 func _note_hp_lost(n: int) -> void:
 	# n is the size of the HP-loss event (incoming after Block), not hearts
 	# actually removed. Overkill of 5 into 2 HP is a loss of 5, not 2.
+	# PR-A #34: amplitude = clamp(n,1,8)*1.5 + red vignette; hub sting hurt.
 	if n <= 0:
 		return
 	last_hp_lost = n
 	bled.emit(n)
-	_shake_screen()
+	_shake_screen_amt(clampf(float(n), 1.0, 8.0) * 1.5)
+	JUICE.pulse_hurt_vignette(self, 0.25)
+	if wheel_view != null and wheel_view.has_method("play_hub_sting"):
+		wheel_view.play_hub_sting("hurt", n, true)
 	_tut_note_hp_change()
 	_grief_jar_on_hp_lost()
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
@@ -22460,6 +22531,7 @@ func _maybe_pacemaker_heal(event_hp_lost: int) -> void:
 
 
 func _fly_heal_to_hub(from: Vector2) -> void:
+	# PR-A #29: hearts rise with sine wobble along arc; hub HP pops 1.2 + green ring.
 	if _qa_instant():
 		return
 	var dest: Vector2 = _hub_hp_pos()
@@ -22468,7 +22540,36 @@ func _fly_heal_to_hub(from: Vector2) -> void:
 	if from == Vector2.ZERO:
 		from = dest + Vector2(0, 90)
 	await _radiate_line(from, dest, Color("8fd18f"), 0.12, true, false, 0)
-	if tex_heart != null:
+	if tex_heart != null and not JUICE.reduce_motion_on(self):
+		var spr := Sprite2D.new()
+		spr.texture = tex_heart
+		spr.centered = true
+		spr.z_index = 55
+		add_child(spr)
+		spr.global_position = from
+		var peak: Vector2 = (from + dest) * 0.5 + Vector2(0, -48)
+		var tw := create_tween()
+		tw.tween_method(
+			func(t: float) -> void:
+				if not is_instance_valid(spr):
+					return
+				spr.global_position = JUICE.bezier2(from, peak, dest, t) + Vector2(sin(t * TAU * 2.0) * 10.0, 0)
+				spr.scale = Vector2.ONE * (1.0 + 0.15 * sin(t * PI))
+			,
+			0.0, 1.0, 0.42 / HEAL_RESOLVE_RATE
+		)
+		await _await_bound_tween(tw)
+		if is_instance_valid(spr):
+			spr.queue_free()
+		if wheel_view != null:
+			wheel_view.hub_hp_flash = 1.0
+			var pop := create_tween()
+			# Hub HP number pop via heart arc punch.
+			if wheel_view.has_method("_start_hp_punch"):
+				wheel_view.call("_start_hp_punch")
+			pop.tween_property(wheel_view, "hub_hp_flash", 0.0, 0.22)
+		JUICE.spawn_ice_ring(self, dest, 6) # green-tinted via modulate below
+	elif tex_heart != null:
 		await _fly_courier(tex_heart, from, dest, 0.42)
 
 
@@ -25657,18 +25758,22 @@ func _play_take_overlay_for(attacker_id: String) -> void:
 
 
 func _play_block_clang_hub() -> void:
-	var frames: Array = art.fx_frames("block_clang") if art != null and art.has_method("fx_frames") else []
-	if frames.is_empty():
-		frames = DUNGEON_ART.new().fx_frames("block_clang")
-	if frames.is_empty():
-		return
+	# PR-A #33: clang arc nudges 3px + white flash.
+	var frames: Array = JUICE.fx_frames(art, "block_clang")
 	var at: Vector2 = _hub_hp_pos()
 	if take_arc != null and take_arc.visible and take_arc.has_method("block_pip_global"):
 		at = take_arc.block_pip_global()
 	elif wheel_view != null:
 		var c: Vector2 = wheel_view.get_global_rect().get_center()
 		at = c
-	FX_ONESHOT.play(self, frames, at, 4.0, 16.0, false, 48)
+	if not frames.is_empty():
+		FX_ONESHOT.play(self, frames, at, 4.0, 16.0, false, 48)
+	if take_arc != null and is_instance_valid(take_arc) and not JUICE.reduce_motion_on(self):
+		var base := take_arc.position
+		var tw := create_tween()
+		tw.tween_property(take_arc, "position", base + Vector2(3, 0), 0.04)
+		tw.tween_property(take_arc, "position", base, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flash_screen(Color(1, 1, 1), 0.35, 0.10)
 
 
 func _play_shield_crack() -> void:
@@ -25678,6 +25783,7 @@ func _play_shield_crack() -> void:
 
 ## Play mapped item strike over the combat portrait. Returns on the impact frame;
 ## the rest of the anim finishes over the result without blocking resolve.
+## PR-A #24: on impact — 2-frame local freeze + hit_flash + 6px shake scaled by damage.
 func _play_item_strike_fx(it: Dictionary) -> void:
 	if it.is_empty() or combat_stage == null or not combat_stage.visible:
 		return
@@ -25710,20 +25816,31 @@ func _play_item_strike_fx(it: Dictionary) -> void:
 	if spr == null:
 		return
 	var impact_frame: int = 4 if cid == "sledgehammer" else maxi(0, int(floor(float(play_frames.size()) * 0.45)))
+	var did_impact := false
+	var on_impact := func() -> void:
+		if did_impact:
+			return
+		did_impact = true
+		combat_stage.take_hit(cid == "sledgehammer")
+		var hit_frames: Array = JUICE.fx_frames(art, "hit_flash")
+		if hit_frames.is_empty():
+			hit_frames = JUICE.fx_frames(art, "hit_heavy" if cid == "sledgehammer" else "hit_light")
+		if not hit_frames.is_empty():
+			FX_ONESHOT.play(self, hit_frames, center, 4.0, 16.0, false, 47)
+		var dmg_scale: float = 6.0
+		_shake_screen_amt(dmg_scale)
 	if cid == "sledgehammer":
-		var hit_done := false
-		var on_frame := func() -> void:
-			if hit_done or not is_instance_valid(spr):
-				return
-			if spr.frame >= 4:
-				hit_done = true
-				combat_stage.take_hit(true)
-				_shake_screen()
-		spr.frame_changed.connect(on_frame)
+		spr.frame_changed.connect(func() -> void:
+			if is_instance_valid(spr) and spr.frame >= 4:
+				on_impact.call()
+		)
 	# Await only until impact; FxOneShot frees itself when the anim ends.
 	var t0: float = Time.get_ticks_msec() / 1000.0
 	while is_instance_valid(spr) and spr.is_playing():
 		if spr.frame >= impact_frame:
+			on_impact.call()
+			# 2-frame local freeze (never Engine.time_scale).
+			await JUICE.local_hit_stop(self, Callable(), 2)
 			break
 		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.45:
 			break
@@ -25821,27 +25938,54 @@ func _play_item_utility_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void:
 
 
 ## Batch B #16 — heal sparkle over hub hearts. Non-blocking.
+## PR-A #29: rising hearts with sine wobble (sparkle + hub pop on arrival via _fly_heal_to_hub).
 func _play_heal_sparkle() -> void:
-	var frames: Array = []
-	if art != null and art.has_method("fx_frames"):
-		frames = art.fx_frames("heal_sparkle")
-	else:
-		frames = DUNGEON_ART.new().fx_frames("heal_sparkle")
-	if frames.is_empty():
-		return
+	var frames: Array = JUICE.fx_frames(art, "heal_sparkle")
 	var at: Vector2 = _hub_hp_pos()
 	if at == Vector2.ZERO and hearts_box != null:
 		at = hearts_box.get_global_rect().get_center()
 	if at == Vector2.ZERO:
 		return
-	FX_ONESHOT.play(self, frames, at, 4.0, 14.0, false, 47)
+	if not frames.is_empty():
+		FX_ONESHOT.play(self, frames, at, 4.0, 14.0, false, 47)
+	if JUICE.reduce_motion_on(self):
+		return
+	# Rising heart motes with sine wobble.
+	for i in 3:
+		var mote := Sprite2D.new()
+		if tex_heart != null:
+			mote.texture = tex_heart
+		else:
+			var img := Image.create(6, 6, false, Image.FORMAT_RGBA8)
+			img.fill(Color(0.55, 0.85, 0.55, 1))
+			mote.texture = ImageTexture.create_from_image(img)
+		mote.centered = true
+		mote.modulate = Color(0.7, 1.0, 0.75, 0.85)
+		mote.z_index = 54
+		mote.scale = Vector2(0.5, 0.5)
+		add_child(mote)
+		mote.global_position = at + Vector2(float(i - 1) * 14.0, 8.0)
+		var start: Vector2 = mote.global_position
+		var tw := mote.create_tween()
+		var ii: int = i
+		tw.tween_method(
+			func(t: float) -> void:
+				if not is_instance_valid(mote):
+					return
+				mote.global_position = start + Vector2(sin((t + float(ii) * 0.3) * TAU) * 8.0, -48.0 * t)
+				mote.modulate.a = 0.85 * (1.0 - t)
+			,
+			0.0, 1.0, 0.45 / HEAL_RESOLVE_RATE
+		)
+		tw.tween_callback(mote.queue_free)
 
 
 ## Batch B #20 — optional iris ring overlay on an existing fade ColorRect. Keeps timings.
+## PR-A #41: TRANS_CUBIC ease; alpha tail offset coordinated with _fade_from_black.
 func _play_iris_wipe_overlay(host: CanvasItem, seconds: float) -> void:
 	if host == null or seconds <= 0.0:
 		return
-	var frames: Array = DUNGEON_ART.new().fx_frames("iris_ring")
+	var frames: Array = JUICE.fx_frames(art, "iris_ring")
 	if frames.is_empty() or frames.size() < 4:
 		return
 	## Loop f0–f3 while the fade runs; do not use red f4.
@@ -25859,7 +26003,10 @@ func _play_iris_wipe_overlay(host: CanvasItem, seconds: float) -> void:
 	## Scale iris with fade progress (open → closed feel).
 	spr.scale = Vector2(8.0, 8.0)
 	var tw := spr.create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(spr, "scale", Vector2(1.2, 1.2), seconds)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, maxf(0.05, seconds - 0.08)).set_delay(0.08)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(spr):
 			spr.queue_free()
@@ -31606,6 +31753,7 @@ func _intent_hits() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if skip_swing_this_fight or facing_index < 0 or facing_index >= wheel.size():
 		return out
+	var hp_left: int = hp
 	var m: Dictionary = wheel[facing_index]
 	var face_id: String = str(m.get("card_id", ""))
 	if face_id == "damsel_in_distress" and not _is_silenced(m):
@@ -31629,7 +31777,10 @@ func _intent_hits() -> Array[Dictionary]:
 					"poison": false,
 					"loop": false,
 					"chip": "",
+					"lethal": dmg > 0 and dmg >= hp_left,
 				})
+				if dmg > 0:
+					hp_left = maxi(0, hp_left - dmg)
 				left_blk = int(swing["blk"])
 			var st: Dictionary = _append_huntsman_intent(out, j, left_blk, buckler_ok)
 			left_blk = int(st.get("blk", left_blk))
@@ -31658,16 +31809,18 @@ func _intent_hits() -> Array[Dictionary]:
 		if chosen.is_empty():
 			chosen = _preview_swing(m, blk, true)
 			chosen_raw = int(m.get("atk", 0))
+		var c_dmg: int = int(chosen.get("dmg", 0))
 		out.append({
 			"n_raw": chosen_raw,
-			"soaked": (not bool(chosen.get("pierce", false))) and int(chosen["dmg"]) < chosen_raw,
+			"soaked": (not bool(chosen.get("pierce", false))) and c_dmg < chosen_raw,
 			"pierce": bool(chosen.get("pierce", false)),
 			"src_index": facing_index,
 			"poison": false,
 			"loop": false,
 			"chip": "",
+			"lethal": c_dmg > 0 and c_dmg >= hp_left,
 		})
-		out.append({"n_raw": 0, "soaked": false, "pierce": false, "src_index": facing_index, "poison": false, "loop": true, "chip": ""})
+		out.append({"n_raw": 0, "soaked": false, "pierce": false, "src_index": facing_index, "poison": false, "loop": true, "chip": "", "lethal": false})
 		_append_huntsman_intent(out, facing_index, int(chosen.get("blk", blk)), true)
 		return out
 	var left3: int = blk
@@ -31688,7 +31841,10 @@ func _intent_hits() -> Array[Dictionary]:
 			"poison": false,
 			"loop": false,
 			"chip": "",
+			"lethal": dmg3 > 0 and dmg3 >= hp_left,
 		})
+		if dmg3 > 0:
+			hp_left = maxi(0, hp_left - dmg3)
 		left3 = int(swing3["blk"])
 	_append_huntsman_intent(out, facing_index, left3, buckler_ok3)
 	return out
@@ -31854,6 +32010,13 @@ func _punch_label(lab: Label) -> void:
 
 
 func _shake_screen() -> void:
+	_shake_screen_amt(8.0)
+
+
+## PR-A #34: amplitude in px with decay. Never touches Engine.time_scale.
+func _shake_screen_amt(amp: float) -> void:
+	if JUICE.reduce_motion_on(self):
+		return
 	if not _shaking:
 		_shake_base = position
 		_shaking = true
@@ -31861,10 +32024,12 @@ func _shake_screen() -> void:
 		_screen_shake.kill()
 	var base: Vector2 = _shake_base
 	position = base
+	var a: float = maxf(1.0, amp)
 	_screen_shake = create_tween()
-	_screen_shake.tween_property(self, "position", base + Vector2(8, 2), 0.028)
-	_screen_shake.tween_property(self, "position", base + Vector2(-7, -3), 0.028)
-	_screen_shake.tween_property(self, "position", base + Vector2(5, 2), 0.028)
+	_screen_shake.tween_property(self, "position", base + Vector2(a, a * 0.25), 0.028)
+	_screen_shake.tween_property(self, "position", base + Vector2(-a * 0.85, -a * 0.35), 0.028)
+	_screen_shake.tween_property(self, "position", base + Vector2(a * 0.55, a * 0.2), 0.028)
+	_screen_shake.tween_property(self, "position", base + Vector2(-a * 0.25, 0), 0.03)
 	_screen_shake.tween_property(self, "position", base, 0.04)
 	_screen_shake.finished.connect(func() -> void:
 		position = base

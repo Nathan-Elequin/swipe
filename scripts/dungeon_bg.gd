@@ -1,8 +1,11 @@
 extends Control
 ## Layered dungeon hall: dark floor, wall band, sparse props, dais under the wheel.
+## PR-A #01: torch breath, dust motes, bump_hall settle + puffs (reduce_motion safe).
 
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 const FLICKER_STEP := 0.125
 ## Quiet biome glow ABOVE floor tiles (fix 2026-10-29).
 ## Root cause of invisible tint: opaque floor blit hid anything drawn under it,
@@ -16,6 +19,8 @@ const BIOME_BG_ALPHA := 0.50
 const BIOME_FULL_ALPHA := 1.0
 const BIOME_BG_DIR := "res://assets/ui/biome_bg/%s.png"
 const BIOME_FULL_DIR := "res://assets/ui/biome_full/bg_wheel_%s.png"
+const TORCH_BREATH_S := 2.4
+const TORCH_BREATH_AMP := 0.08
 
 var art
 var _t: float = 0.0
@@ -26,6 +31,9 @@ var _biome_id: String = ""
 var _biome_tex: Texture2D = null
 var _biome_full: bool = false
 var _biome_rect: TextureRect = null
+var _settle_y: float = 0.0
+var _settle_tw: Tween
+var _dust: Array = [] ## {p, v, a, life, t}
 var pan: float:
 	get:
 		return _pan
@@ -41,6 +49,7 @@ func setup(p_art) -> void:
 	z_index = -8
 	texture_filter = TEXTURE_FILTER_NEAREST
 	_ensure_biome_rect()
+	_seed_dust()
 	set_process(true)
 
 
@@ -106,16 +115,57 @@ func _apply_biome_rect() -> void:
 func bump_hall() -> void:
 	hall += 1
 	queue_redraw()
+	if JUICE.reduce_motion_on(self):
+		return
+	# 6px settle with BACK ease + three dust puffs.
+	if _settle_tw != null and is_instance_valid(_settle_tw):
+		_settle_tw.kill()
+	_settle_y = 0.0
+	_settle_tw = create_tween()
+	_settle_tw.tween_property(self, "_settle_y", 6.0, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_settle_tw.tween_property(self, "_settle_y", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_settle_tw.tween_callback(func() -> void:
+		queue_redraw()
+	)
+	var host: Node = get_tree().current_scene if get_tree() != null else self
+	var mid: Vector2 = size * 0.5 + Vector2(0.0, size.y * 0.35)
+	for i in 3:
+		var jitter := Vector2(randf_range(-48.0, 48.0), randf_range(-12.0, 18.0))
+		JUICE.spawn_dust_puff(host, art, global_position + mid + jitter, "card_land")
 
 
 func reset_hall() -> void:
 	hall = 0
 	_pan = 0.0
+	_settle_y = 0.0
 	queue_redraw()
+
+
+func _seed_dust() -> void:
+	_dust.clear()
+	for i in 10:
+		_dust.append({
+			"p": Vector2(randf_range(40.0, 1640.0), randf_range(80.0, 900.0)),
+			"v": Vector2(randf_range(-8.0, 8.0), randf_range(-14.0, -4.0)),
+			"a": randf_range(0.12, 0.28),
+			"r": randf_range(1.2, 2.4),
+			"phase": randf() * TAU,
+		})
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	# Dust motes drift (skip under reduce_motion / heavy FX).
+	if not reduce and not FX_BUDGET.hold_low_priority_idles() and not FX_BUDGET.is_spinning():
+		for d in _dust:
+			d["p"] = Vector2(d["p"]) + Vector2(d["v"]) * delta
+			d["p"].x += sin(_t * 0.7 + float(d["phase"])) * 6.0 * delta
+			if float(d["p"].y) < -10.0:
+				d["p"] = Vector2(randf_range(40.0, maxf(80.0, size.x - 40.0)), size.y + randf_range(0.0, 40.0))
+			elif float(d["p"].x) < -20.0 or float(d["p"].x) > size.x + 20.0:
+				d["p"].x = randf_range(40.0, maxf(80.0, size.x - 40.0))
+		queue_redraw()
 	# Attack/slash heavy: freeze hall torch flicker (already gated; keep it).
 	if FX_BUDGET.hold_low_priority_idles():
 		return
@@ -144,10 +194,12 @@ func _draw() -> void:
 	if art == null or not art.ready_ok:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("0a0807"), true)
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color("0a0807"), true)
+	var oy: float = _settle_y
+	draw_rect(Rect2(Vector2(0.0, oy), size), Color("0a0807"), true)
 	# Full-art plates already carry floor/wall/dais scenery — skip opaque blit
 	# so the plate reads (quiet center under the wheel is fine).
 	if _biome_full:
+		_draw_dust()
 		return
 	var ts: float = 48.0
 	var cols: int = int(ceil(size.x / ts)) + 2
@@ -166,32 +218,48 @@ func _draw() -> void:
 	for y in range(2, rows):
 		for x in range(-1, cols):
 			var n: String = str(floors[((x + shift) * 3 + y * 7) % floors.size()])
-			_blit(n, Vector2(float(x) * ts - ox, y * ts), Vector2(ts, ts), floor_mod)
+			_blit(n, Vector2(float(x) * ts - ox, y * ts + oy), Vector2(ts, ts), floor_mod)
 	var wall_mod := Color(0.55 * room, 0.50 * room, 0.44 * room, 1.0)
 	for x in range(-1, cols):
 		var cap: String = "wall_top_mid"
 		if x + shift == 0:
 			cap = "wall_top_left"
-		_blit(cap, Vector2(float(x) * ts - ox, 0.0), Vector2(ts, ts), wall_mod)
-		_blit("wall_mid", Vector2(float(x) * ts - ox, ts), Vector2(ts, ts), wall_mod)
-	_blit("wall_banner_red", Vector2(ts * 1.0 - ox, ts), Vector2(ts, ts), Color(0.7, 0.55, 0.5, 1.0))
-	_blit("wall_banner_yellow", Vector2(size.x - ts * 2.0 - ox, ts), Vector2(ts, ts), Color(0.7, 0.62, 0.45, 1.0))
+		_blit(cap, Vector2(float(x) * ts - ox, oy), Vector2(ts, ts), wall_mod)
+		_blit("wall_mid", Vector2(float(x) * ts - ox, ts + oy), Vector2(ts, ts), wall_mod)
+	_blit("wall_banner_red", Vector2(ts * 1.0 - ox, ts + oy), Vector2(ts, ts), Color(0.7, 0.55, 0.5, 1.0))
+	_blit("wall_banner_yellow", Vector2(size.x - ts * 2.0 - ox, ts + oy), Vector2(ts, ts), Color(0.7, 0.62, 0.45, 1.0))
+	# Torch breath: sine ±8% alpha over 2.4s, desync per torch.
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	var breath_l: float = 1.0
+	var breath_r: float = 1.0
+	if not reduce:
+		breath_l = 1.0 + TORCH_BREATH_AMP * sin(_t * (TAU / TORCH_BREATH_S))
+		breath_r = 1.0 + TORCH_BREATH_AMP * sin(_t * (TAU / TORCH_BREATH_S) + 1.7)
 	var flicker: float = 0.32 + 0.12 * sin(_t * 5.2)
-	_glow(Vector2(ts * 1.5, ts * 1.35), flicker)
-	_glow(Vector2(size.x - ts * 1.5, ts * 1.35), flicker * 0.9)
-	_blit("column", Vector2(10.0, size.y * 0.18), Vector2(40, 128), Color(0.5, 0.46, 0.4, 1.0))
-	_blit("column", Vector2(size.x - 50.0, size.y * 0.18), Vector2(40, 128), Color(0.5, 0.46, 0.4, 1.0))
-	_blit("chest_full_open_anim_f0", Vector2(18.0, size.y - 72.0), Vector2(44, 44), Color(0.55, 0.5, 0.42, 1.0))
-	_blit("skull", Vector2(size.x - 64.0, size.y - 64.0), Vector2(36, 36), Color(0.6, 0.55, 0.48, 1.0))
-	_blit("crate", Vector2(size.x - 118.0, size.y - 80.0), Vector2(40, 56), Color(0.5, 0.46, 0.4, 1.0))
-	var dais: Vector2 = size * 0.5 + Vector2(0.0, 18.0)
+	_glow(Vector2(ts * 1.5, ts * 1.35 + oy), flicker * breath_l)
+	_glow(Vector2(size.x - ts * 1.5, ts * 1.35 + oy), flicker * 0.9 * breath_r)
+	_blit("column", Vector2(10.0, size.y * 0.18 + oy), Vector2(40, 128), Color(0.5, 0.46, 0.4, 1.0))
+	_blit("column", Vector2(size.x - 50.0, size.y * 0.18 + oy), Vector2(40, 128), Color(0.5, 0.46, 0.4, 1.0))
+	_blit("chest_full_open_anim_f0", Vector2(18.0, size.y - 72.0 + oy), Vector2(44, 44), Color(0.55, 0.5, 0.42, 1.0))
+	_blit("skull", Vector2(size.x - 64.0, size.y - 64.0 + oy), Vector2(36, 36), Color(0.6, 0.55, 0.48, 1.0))
+	_blit("crate", Vector2(size.x - 118.0, size.y - 80.0 + oy), Vector2(40, 56), Color(0.5, 0.46, 0.4, 1.0))
+	var dais: Vector2 = size * 0.5 + Vector2(0.0, 18.0 + oy)
 	var dais_r: float = minf(size.x, size.y) * 0.28
 	draw_circle(dais, dais_r, Color(0.04, 0.03, 0.02, 0.78))
 	draw_arc(dais, dais_r, 0.0, TAU, 48, Color(0.12, 0.09, 0.07, 0.55), 6.0, true)
-	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 130.0)), Color(0.03, 0.02, 0.015, 0.55), true)
-	draw_rect(Rect2(Vector2(0.0, size.y - 150.0), Vector2(size.x, 150.0)), Color(0.03, 0.02, 0.015, 0.62), true)
-	draw_rect(Rect2(Vector2.ZERO, Vector2(110.0, size.y)), Color(0.03, 0.02, 0.015, 0.58), true)
-	draw_rect(Rect2(Vector2(size.x - 110.0, 0.0), Vector2(110.0, size.y)), Color(0.03, 0.02, 0.015, 0.58), true)
+	draw_rect(Rect2(Vector2(0.0, oy), Vector2(size.x, 130.0)), Color(0.03, 0.02, 0.015, 0.55), true)
+	draw_rect(Rect2(Vector2(0.0, size.y - 150.0 + oy), Vector2(size.x, 150.0)), Color(0.03, 0.02, 0.015, 0.62), true)
+	draw_rect(Rect2(Vector2(0.0, oy), Vector2(110.0, size.y)), Color(0.03, 0.02, 0.015, 0.58), true)
+	draw_rect(Rect2(Vector2(size.x - 110.0, oy), Vector2(110.0, size.y)), Color(0.03, 0.02, 0.015, 0.58), true)
+	_draw_dust()
+
+
+func _draw_dust() -> void:
+	if JUICE.reduce_motion_on(self):
+		return
+	for d in _dust:
+		var c := Color(0.9, 0.82, 0.7, float(d["a"]) * (0.7 + 0.3 * sin(_t * 2.0 + float(d["phase"]))))
+		draw_circle(Vector2(d["p"]) + Vector2(0.0, _settle_y), float(d["r"]), c)
 
 
 func _blit(name: String, pos: Vector2, sz: Vector2, modulate: Color = Color.WHITE) -> void:

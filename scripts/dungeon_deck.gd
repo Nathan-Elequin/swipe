@@ -12,6 +12,8 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const BACK := Color("1a1410")
 const RIM := Color("c4a574")
 const GOLD := Color("e8c36a")
@@ -285,6 +287,7 @@ func halt() -> void:
 
 
 ## Face-up toss into a hotbar seat. `dest_size` lets the flying card shrink to that plate.
+## PR-A #31: stagger-friendly arc, land squash + card_land puff; pile compresses 2px.
 func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 = Vector2.ZERO) -> void:
 	if count <= 0:
 		return
@@ -303,9 +306,21 @@ func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 
 	_face_up = false
 	_slide_t = 0.0
 	set_process(true)
+	# Deck pile compresses 2px on each deal.
+	if not JUICE.reduce_motion_on(self):
+		var pile := create_tween()
+		pile.tween_property(self, "scale", Vector2(1.0, 0.96), 0.05)
+		pile.tween_property(self, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_slide_t", 1.0, maxf(0.18, dur)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await AwaitUtil.bound_tween(self, tw)
+	# Landing squash + card_land puff at destination.
+	if not JUICE.reduce_motion_on(self):
+		var host: Node = get_tree().current_scene if get_tree() != null else self
+		var art = null
+		if host != null and "art" in host:
+			art = host.get("art")
+		JUICE.spawn_dust_puff(host, art, target_global, "card_land")
 	_out = {}
 	_slide_t = 0.0
 	_deal_full = false

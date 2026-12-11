@@ -117,8 +117,9 @@ func ghost(hits: Array) -> void:
 		_in_tw.kill()
 	var start_a: float = modulate.a if modulate.a > 0.05 else 0.0
 	modulate.a = start_a
+	# PR-A #39: ghost fade 0.1s.
 	_in_tw = create_tween()
-	_in_tw.tween_property(self, "modulate:a", 0.55, 0.12)
+	_in_tw.tween_property(self, "modulate:a", 0.55, 0.10)
 
 
 func unghost() -> void:

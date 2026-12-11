@@ -2,6 +2,7 @@ extends Node2D
 ## Poison wait drip + tick burst. Slice/hub badges draw in boss_wheel; this owns burst, fly number, heart drips.
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const BURST_PATHS := [
 	"res://assets/ui/anim/poison_burst_f0.png",
 	"res://assets/ui/anim/poison_burst_f1.png",
@@ -127,11 +128,18 @@ func burst_hub(n: int) -> void:
 
 
 func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
-	# Swell is drawn on the wheel badge via meta; local burst sprite carries the pop.
+	# PR-A #30: flask shake 0.08s → pop; droplets arc with gravity; green edge tint.
 	global_position = Vector2.ZERO
 	_burst.global_position = from
 	_burst.scale = Vector2(2, 2)
 	_burst.visible = true
+	if not JUICE.reduce_motion_on(self):
+		var shake := create_tween()
+		shake.tween_property(_burst, "global_position", from + Vector2(3, 0), 0.02)
+		shake.tween_property(_burst, "global_position", from + Vector2(-3, 0), 0.02)
+		shake.tween_property(_burst, "global_position", from + Vector2(2, 0), 0.02)
+		shake.tween_property(_burst, "global_position", from, 0.02)
+		await _await_bound_tween(shake)
 	var swell := create_tween()
 	swell.tween_property(_burst, "scale", Vector2(2.8, 2.8), 0.10)
 	await _await_bound_tween(swell)
@@ -141,6 +149,8 @@ func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
 	else:
 		await get_tree().create_timer(0.20).timeout
 	_burst.visible = false
+	if _main != null:
+		JUICE.pulse_poison_edge(_main as CanvasItem, 0.12)
 	_num.text = "−%s" % n
 	_num.visible = true
 	_num.global_position = from - _num.size * 0.5
@@ -148,8 +158,15 @@ func _play_burst(from: Vector2, to: Vector2, n: int, heart_drips: bool) -> void:
 	var fly := create_tween()
 	fly.set_trans(Tween.TRANS_QUAD)
 	fly.set_ease(Tween.EASE_IN)
-	fly.tween_property(_num, "global_position", to - _num.size * 0.5, 0.24)
-	fly.parallel().tween_property(_num, "modulate:a", 0.0, 0.24)
+	# Gravity-ease arc toward the slice/hub.
+	fly.tween_method(
+		func(t: float) -> void:
+			var ctrl := (from + to) * 0.5 + Vector2(0, 36)
+			_num.global_position = JUICE.bezier2(from, ctrl, to, t) - _num.size * 0.5
+			_num.modulate.a = 1.0 - t
+		,
+		0.0, 1.0, 0.24
+	)
 	await _await_bound_tween(fly)
 	_num.visible = false
 	_num.modulate.a = 1.0

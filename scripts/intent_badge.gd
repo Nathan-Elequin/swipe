@@ -27,6 +27,7 @@ var range_lo: int = -1
 var range_hi: int = -1
 var ghost_plus: bool = false
 var kill_dim: bool = false
+var lethal: bool = false
 
 var _face: AnimatedSprite2D
 var _burst: AnimatedSprite2D
@@ -104,11 +105,13 @@ func setup(hit: Dictionary) -> void:
 	ghost_mode = bool(hit.get("ghost_mode", false)) or bool(hit.get("ghost", false))
 	ghost_plus = bool(hit.get("ghost_plus", false))
 	kill_dim = bool(hit.get("kill_dim", false))
+	lethal = bool(hit.get("lethal", false))
 	n_old = int(hit.get("n_old", -1))
 	range_lo = int(hit.get("range_lo", -1))
 	range_hi = int(hit.get("range_hi", -1))
 	spent = false
 	is_next = false
+	set_meta("_lethal_pulse", false)
 	if is_inside_tree():
 		_show_idle()
 		_apply_num()
@@ -208,6 +211,28 @@ func pop_in(delay: float = 0.0) -> void:
 		tw.tween_interval(delay)
 	tw.tween_property(self, "scale", Vector2(1.15, 1.15), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "scale", Vector2.ONE, 0.06)
+	# PR-A #39: lethal hit → red pulse 0.6s loop + 2px tremble; normal unchanged.
+	if lethal:
+		tw.tween_callback(_start_lethal_pulse)
+
+
+func _start_lethal_pulse() -> void:
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self):
+		return
+	set_process(true)
+	set_meta("_lethal_pulse", true)
+	set_meta("_lethal_t", 0.0)
+
+
+func _process(delta: float) -> void:
+	if not bool(get_meta("_lethal_pulse", false)):
+		return
+	var t: float = float(get_meta("_lethal_t", 0.0)) + delta
+	set_meta("_lethal_t", t)
+	var pulse: float = 0.5 + 0.5 * sin(t * (TAU / 0.6))
+	modulate = Color(1.0, 0.35 + 0.25 * pulse, 0.35 + 0.25 * pulse, 1.0)
+	position.x = sin(t * 28.0) * 2.0
 
 
 func shrink_out() -> void:
