@@ -1,6 +1,6 @@
 ---
 id: REQ-20261211-anim-r2-home
-status: open
+status: done
 priority: high
 tip_sha: 931d1167
 branch: cursor/anim-r2-home-aba4

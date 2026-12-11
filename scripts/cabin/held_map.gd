@@ -760,7 +760,7 @@ func _clear_path_lines() -> void:
 
 
 func _play_reveal_fog(pool: String) -> void:
-	var fog := _pins.get_node_or_null("Fog_%s" % pool) as CanvasItem
+	var fog := _pins.get_node_or_null("Fog_%s" % pool) as Control
 	if fog == null:
 		return
 	if _reduce_motion or JuiceUi.reduce_motion_enabled(self):

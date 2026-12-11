@@ -1305,7 +1305,7 @@ func _visual_holes() -> Array:
 		if r is Rect2 and holes.size() < 8:
 			var plate: Rect2 = r
 			if lift_dim:
-				plate = plate.offset(Vector2(0.0, -4.0))
+				plate.position += Vector2(0.0, -4.0)
 			holes.append(plate)
 	for s in _spots:
 		if holes.size() >= 8:
@@ -1867,9 +1867,11 @@ class SpotInk extends Control:
 					var plate: Rect2 = pr
 					if plate.size.x < 8.0 or plate.size.y < 8.0:
 						continue
-					var lifted := plate.offset(Vector2(0.0, -4.0))
+					var lifted := Rect2(plate.position + Vector2(0.0, -4.0), plate.size)
 					var local := Rect2(lifted.position - origin, lifted.size)
-					draw_rect(local.grow(2.0).offset(Vector2(3.0, 8.0)), Color(0, 0, 0, 0.32), true)
+					var shadow := local.grow(2.0)
+					shadow.position += Vector2(3.0, 8.0)
+					draw_rect(shadow, Color(0, 0, 0, 0.32), true)
 		var gloves: Array = host._tut_glove_tex
 		var ah: Texture2D = host._tut_arrow_tex
 		var use_sprites: bool = gloves.size() > 0 and ah != null

@@ -1,6 +1,6 @@
 ---
 id: REQ-20261211-anim-r2-items
-status: open
+status: done
 priority: high
 branch: cursor/anim-r2-items-c61d
 created: 2026-12-11T09:45:00Z
