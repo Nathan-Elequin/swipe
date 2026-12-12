@@ -2636,12 +2636,7 @@
 				"kind": "move2_keep",
 				"n": 2.0
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"pool": 2.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
@@ -5258,12 +5253,7 @@
 			"name": "Mimic",
 			"notes": "",
 			"ops": {},
-			"pending_fields": {
-				"ability": {
-					"from": "If I go down before I Attack, you gain an Item.",
-					"to": "If I am Defeated before I Attack, you gain an Item."
-				}
-			},
+			"pending_fields": {},
 			"pool": 1,
 			"priority": 4,
 			"rarity": "uncommon",

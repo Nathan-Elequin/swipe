@@ -273,7 +273,7 @@ const MONSTER_SPECIAL := {
 	"slime_boss": {"id": "atk_eq_hp", "text": "ATK always equals current HP."},
 	"leech_league": {"id": "leech_lowest", "text": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster."},
 	"wraith": {"id": "lifelink", "text": "When I am Defeated, set your HP to my most recent HP."},
-	"mimic": {"id": "gift", "text": "If I go down before I swing, you gain an item."},
+	"mimic": {"id": "gift", "text": "If I am Defeated before I Attack, you gain an Item."},
 	"spider_queen": {"id": "queen_hits", "text": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each."},
 	"commander": {"id": "buff_atk", "text": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP."},
 	"dragon": {"id": "pierce", "text": "My attack ignores block."},
@@ -486,7 +486,7 @@ const MONSTER_SPEECH := {
 	"slime_boss": "My attack always equals my HP.",
 	"leech_league": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
 	"wraith": "When I am Defeated, set your HP to my most recent HP.",
-	"mimic": "If I go down before I attack, you gain an item.",
+	"mimic": "If I am Defeated before I Attack, you gain an Item.",
 	"spider_queen": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",
 	"commander": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP.",
 	"dragon": "My attack ignores block.",
@@ -12555,6 +12555,10 @@ func _on_spin() -> void:
 			_store_last_faced_hp()
 			_undo_arm()
 			await _unlock_if_fighting()
+			## Snap defers `_begin_slay` while this Spin is in flight. If the
+			## trap is still sitting here at 0 HP, take the seat off now.
+			if phase == "fighting" and _seat_is_dead_monster(facing_index):
+				await _force_clear_dead_facing()
 			return
 		if str(m.get("card_id", "")) == "gargoyle":
 			await _petrify_best_atk()
@@ -15645,9 +15649,9 @@ func _bear_trap_mark_defeated() -> void:
 	var m: Dictionary = wheel[facing_index]
 	if str(m.get("card_id", "")) != "bear_trap":
 		return
-	if int(m.get("hp", 0)) > 0:
-		m["hp"] = 0
-		wheel[facing_index] = m
+	m["hp"] = 0
+	m["hp_locked"] = true
+	wheel[facing_index] = m
 	await _on_owner_defeated(facing_index)
 
 
@@ -15698,12 +15702,16 @@ func _bear_trap_snap() -> bool:
 		return true
 	if phase != "fighting":
 		return true
-	if not _facing_live_bear_trap():
+	if facing_index < 0 or facing_index >= wheel.size():
+		return true
+	if str(wheel[facing_index].get("card_id", "")) != "bear_trap":
 		return true
 	if _wick_waiting(facing_index):
 		return true
+	await _bear_trap_mark_defeated()
+	if hp <= 0 or phase != "fighting":
+		return true
 	if _bear_trap_should_defer_exit():
-		await _bear_trap_mark_defeated()
 		return true
 	await _begin_slay()
 	return true
