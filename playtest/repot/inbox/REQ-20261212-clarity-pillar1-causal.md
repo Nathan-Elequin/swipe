@@ -3,6 +3,8 @@ id: REQ-20261212-clarity-pillar1-causal
 status: open
 priority: high
 branch: cursor/causal-resolution-pillar1-1385
+tip_sha: bf7c26a0
+pr: 630
 created: 2026-12-12T00:40:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
