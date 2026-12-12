@@ -2599,7 +2599,7 @@
 			"call_name": "",
 			"card_color": "heal",
 			"contradiction_ids": [],
-			"count": 1,
+			"count": 1.0,
 			"explainer": "Move 2 and Keep",
 			"flow": "Click during a fight. Move 2 seats in a random direction. Keep this. If the second seat has no living monster, you only slide one.",
 			"hp_base": null,
@@ -2642,14 +2642,14 @@
 					"to": "todo"
 				}
 			},
-			"pool": 2,
-			"priority": 3,
+			"pool": 2.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "Change this to 'Rare' (Tier 3)",
 			"status": "todo",
-			"tier": 2
+			"tier": 2.0
 		},
 		{
 			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
@@ -5218,20 +5218,21 @@
 			"tier": 2.0
 		},
 		{
-			"ability": "If I go down before I Attack, you gain an Item.",
-			"atk_base": 5.0,
+			"ability": "If I am Defeated before I Attack, you gain an Item.",
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Treasure",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Item if I never swing",
 			"flow": "Did It Attack? starts False. Set True if the enemy ever attacks. Prevent by killing or defeating with items (not blocking). Draw 1 unseen item, tier-agnostic. If pool empty, draw nothing.",
-			"hp_base": 6.0,
+			"hp_base": 6,
 			"hp_formula": "",
 			"id": "mimic",
-			"locked_at": "2026-10-10",
+			"kind": "monster",
+			"locked_at": "2026-12-11",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5247,21 +5248,30 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"call_name"
+				"call_name",
+				"reminder",
+				"log_hint",
+				"card_color"
 			],
 			"log_hint": "Drops an item if you kill it",
 			"mode_pool": "all",
 			"name": "Mimic",
 			"notes": "",
 			"ops": {},
-			"pool": 1.0,
-			"priority": 4.0,
+			"pending_fields": {
+				"ability": {
+					"from": "If I go down before I Attack, you gain an Item.",
+					"to": "If I am Defeated before I Attack, you gain an Item."
+				}
+			},
+			"pool": 1,
+			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
 			"status": "todo",
-			"tier": 2.0
+			"tier": 2
 		},
 		{
 			"ability": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",

@@ -3284,7 +3284,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "heal",
-			"count": 1,
+			"count": 1.0,
 			"defined": "Click during a fight. Move 2 seats in a random direction. Keep this. If the second seat has no living monster, you only slide one.",
 			"exceptions": "Bucket 2. On use: Move 2 random and Keep. Undo is walled after the roll. Renamed from jar_o_grease 2026-11-06 (Nathan lock). Art: Pixel lock C Hermes tennis shoes.",
 			"explainer": "Move 2 and Keep",
@@ -3334,14 +3334,14 @@
 				}
 			},
 			"poc": false,
-			"pool": 2,
-			"priority": 3,
+			"pool": 2.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "Change this to 'Rare' (Tier 3)",
 			"status": "todo",
-			"tier": 2,
+			"tier": 2.0,
 			"type": "I"
 		},
 		{
@@ -6010,16 +6010,16 @@
 			"updated": "2022-04-24"
 		},
 		{
-			"ability": "If I go down before I Attack, you gain an Item.",
+			"ability": "If I am Defeated before I Attack, you gain an Item.",
 			"atk": {
-				"base": 5.0
+				"base": 5
 			},
-			"atk_base": 5.0,
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Treasure",
 			"card_color": "",
-			"count": 1.0,
+			"count": 1,
 			"defined": "Did It Attack? starts False. Set True if the enemy ever attacks. Prevent by killing or defeating with items (not blocking). Draw 1 unseen item, tier-agnostic. If pool empty, draw nothing.",
 			"exceptions": "",
 			"explainer": "Item if I never swing",
@@ -6030,12 +6030,12 @@
 			},
 			"flow": "Did It Attack? starts False. Set True if the enemy ever attacks. Prevent by killing or defeating with items (not blocking). Draw 1 unseen item, tier-agnostic. If pool empty, draw nothing.",
 			"hp": {
-				"base": 6.0
+				"base": 6
 			},
-			"hp_base": 6.0,
+			"hp_base": 6,
 			"hp_formula": "",
 			"id": "mimic",
-			"locked_at": "2026-10-10",
+			"locked_at": "2026-12-11",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6051,22 +6051,31 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"call_name"
+				"call_name",
+				"reminder",
+				"log_hint",
+				"card_color"
 			],
 			"log_hint": "Drops an item if you kill it",
 			"mode_pool": "all",
 			"name": "Mimic",
 			"notes": "",
 			"ops": {},
+			"pending_fields": {
+				"ability": {
+					"from": "If I go down before I Attack, you gain an Item.",
+					"to": "If I am Defeated before I Attack, you gain an Item."
+				}
+			},
 			"poc": false,
-			"pool": 1.0,
-			"priority": 4.0,
+			"pool": 1,
+			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
 			"status": "todo",
-			"tier": 2.0,
+			"tier": 2,
 			"type": "M",
 			"updated": "2022-04-20"
 		},

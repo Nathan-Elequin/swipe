@@ -138,6 +138,8 @@ static func normalize(state: Dictionary) -> void:
 	run["endless"] = bool(run.get("endless", false))
 	run["shortcut"] = bool(run.get("shortcut", false))
 	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)))
+	## Pip purse: pips saved for the next transition room (cap = CarryPurse.SAVE_CAP).
+	run["carry_saved"] = clampi(int(run.get("carry_saved", 0)), 0, 24)
 	run["delve_granted"] = bool(run.get("delve_granted", false))
 	run["final_clear_eligible"] = bool(run.get("final_clear_eligible", false))
 	## Slice 10: Verdant-start chain + Abyss clear tracking for Tithe throw ending.
@@ -454,6 +456,7 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 		"endless": endless,
 		"shortcut": shortcut,
 		"rerolls": 0,
+		"carry_saved": 0,
 		"delve_granted": false,
 		## Set only by note_tip_dungeon_cleared after a real clear commit on last tip.
 		"final_clear_eligible": false,
@@ -1639,6 +1642,7 @@ static func _idle_run() -> Dictionary:
 		"endless": false,
 		"shortcut": false,
 		"rerolls": 0,
+		"carry_saved": 0,
 		"delve_granted": false,
 		"final_clear_eligible": false,
 		"started_verdant": false,
@@ -1733,3 +1737,18 @@ static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
 		var tmp: Variant = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+
+## Pip purse: pips saved for the next transition room this run.
+static func carry_saved(state: Dictionary) -> int:
+	var run: Variant = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return 0
+	return maxi(0, int((run as Dictionary).get("carry_saved", 0)))
+
+
+static func set_carry_saved(state: Dictionary, pips: int) -> void:
+	var run: Variant = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return
+	(run as Dictionary)["carry_saved"] = clampi(pips, 0, 24)

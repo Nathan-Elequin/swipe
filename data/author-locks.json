@@ -2967,9 +2967,12 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"call_name"
+				"call_name",
+				"reminder",
+				"log_hint",
+				"card_color"
 			],
-			"locked_at": "2026-10-10",
+			"locked_at": "2026-12-11",
 			"name": "Mimic"
 		},
 		"monster:minotaur": {
