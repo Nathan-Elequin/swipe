@@ -10,9 +10,17 @@ signal carry_bag_pressed
 signal push_blocked
 ## Campaign: player accepted Nib's "take me home" on the Push interrupt.
 signal push_home
+## Pip purse room: player clicked the map pinned on the cavern wall.
+signal map_pressed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const GATE_PORTAL_SCR := preload("res://scripts/cabin/gate_portal.gd")
+const PIP_ROW := preload("res://scripts/ui/pip_row.gd")
+const HOURGLASS := preload("res://scripts/ui/hourglass_badge.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const JuiceHome := preload("res://scripts/fx/juice_home.gd")
+## Grandpa's map pinned on the wall between the ladder and the portal.
+const MAP_PINNED := Rect2(944, 372, 200, 150)
 const PX := 4.0
 const LAYOUT_PATH := "res://design/visual/layouts/rope-exit.layout.json"
 ## New Sprout is 64×64. Scale 2 matches the old 128×128 loot hero and the clear-parade land (SCALE_ROPE).
@@ -91,11 +99,18 @@ var _arch_lights_lit: int = 0
 var _arch_lights: Array = []
 var _floor_satchel: Control = null
 var _loot_grid: Control = null
-## Carry-3 B: closed pack bag in the transition room (only when over cap).
+## Pip purse: closed pack bag in the transition room (every room the portal is alive).
 var _carry_bag: Control = null
 var _carry_bag_tex: TextureRect = null
 var _carry_bag_badge: TextureRect = null
+## Pips left in the purse, shown as a small pip cluster above the bag.
 var _carry_bag_packed: int = 0
+var _carry_bag_pips = null ## PipRow
+## Grandpa's map pinned on the wall (campaign only).
+var _map_pinned: TextureRect = null
+var _map_hit: Control = null
+## True while last-trip items fly into the portal on arrival.
+var _purse_anim_running: bool = false
 ## Imported for a follow-up socket-fill puzzle; not shown in v1.
 var _socket_filled_tex: Texture2D
 ## Dynamic wall tallies (TALLY-SPEC.md). Driven by lifetime clears, not per-run.
@@ -240,6 +255,7 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_build_chrome()
 	_build_hover_tip()
 	_build_hotspots()
+	_build_pinned_map()
 	_dialog = preload("res://scripts/cabin/cabin_dialog.gd").new()
 	_dialog.setup(cabin)
 	_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -667,6 +683,7 @@ func _rank_color(tier: int) -> Color:
 
 func hide_exit() -> void:
 	visible = false
+	_purse_anim_running = false
 	_hide_exit_tip()
 	_clear_loot()
 	_clear_carry_bag()
@@ -776,6 +793,17 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		cell.add_child(spr)
 		if bool(row.get("is_new", false)):
 			_add_gold_star(cell, Vector2(SATCHEL_CELL - 24.0, -4.0))
+		cell.set_meta("uid", int(row.get("uid", -1)))
+		## Pip purse: last-trip items paid out on entry. They still go home on Climb,
+		## so they stay on the floor with a gold hourglass stamp.
+		if bool(row.get("last_trip", false)):
+			var hg: Control = HOURGLASS.new()
+			hg.name = "LastTrip"
+			hg.size = Vector2(22, 26)
+			hg.position = Vector2(-8.0, -6.0)
+			hg.z_index = 3
+			cell.add_child(hg)
+			cell.set_meta("last_trip", true)
 		var cid := str(row.get("id", ""))
 		var tip_name := str(row.get("name", cid))
 		cell.mouse_entered.connect(_on_loot_icon_hover.bind(cid, tip_name, cell))
@@ -879,32 +907,39 @@ func _on_deeper() -> void:
 	_do_deeper()
 
 
-## Carry-3 room bag: only when the hand is over cap for this transition.
-func sync_carry_bag(show_bag: bool, packed_n: int = 0) -> void:
-	_carry_bag_packed = maxi(0, packed_n)
-	if not show_bag:
+## Pip purse room bag: every room while a commit is pending and the portal can
+## be walked through. pips_left = purse minus what the bag already costs.
+func sync_carry_bag(show_bag: bool, pips_left: int = 0) -> void:
+	_carry_bag_packed = maxi(0, pips_left)
+	if not show_bag or (_campaign_mode and not _can_push):
 		_clear_carry_bag()
 		return
 	if _carry_bag == null or not is_instance_valid(_carry_bag):
 		_build_carry_bag()
 	if _carry_bag:
 		_carry_bag.visible = true
-	set_carry_bag_badge(_carry_bag_packed)
+	## Hold the cluster still while the arrival payout is counting pips in.
+	if not _purse_anim_running:
+		set_carry_bag_badge(_carry_bag_packed)
 
 
-func set_carry_bag_badge(packed_n: int) -> void:
-	_carry_bag_packed = maxi(0, packed_n)
-	if _carry_bag_badge == null:
+## Pip cluster above the room bag: pips still free to spend (no numbers).
+func set_carry_bag_badge(pips_left: int) -> void:
+	_carry_bag_packed = maxi(0, pips_left)
+	if _carry_bag_badge != null:
+		_carry_bag_badge.visible = false
+	if _carry_bag_pips == null or not is_instance_valid(_carry_bag_pips):
 		return
-	var tex: Texture2D = null
-	if _carry_bag_packed >= 3:
-		tex = KIT.ui_tex("carry3/badge_3")
-	elif _carry_bag_packed == 2:
-		tex = KIT.ui_tex("carry3/badge_2")
-	elif _carry_bag_packed == 1:
-		tex = KIT.ui_tex("carry3/badge_1")
-	_carry_bag_badge.texture = tex
-	_carry_bag_badge.visible = tex != null
+	_carry_bag_pips.set_pips(0, _carry_bag_packed, 0)
+	_place_bag_pips()
+
+
+func _place_bag_pips() -> void:
+	if _carry_bag_pips == null or not is_instance_valid(_carry_bag_pips):
+		return
+	var sz: Vector2 = _carry_bag_pips.needed_size()
+	_carry_bag_pips.size = sz
+	_carry_bag_pips.position = Vector2((CARRY_BAG_FLOOR.size.x - sz.x) * 0.5, -sz.y - 8.0)
 
 
 func _build_carry_bag() -> void:
@@ -935,6 +970,12 @@ func _build_carry_bag() -> void:
 	_carry_bag_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_carry_bag_badge.visible = false
 	_carry_bag.add_child(_carry_bag_badge)
+	_carry_bag_pips = PIP_ROW.new()
+	_carry_bag_pips.name = "BagPips"
+	_carry_bag_pips.pip_d = 12.0
+	_carry_bag_pips.gap = 4.0
+	_carry_bag_pips.z_index = 2
+	_carry_bag.add_child(_carry_bag_pips)
 	_carry_bag.mouse_entered.connect(_on_carry_bag_hover.bind(true))
 	_carry_bag.mouse_exited.connect(_on_carry_bag_hover.bind(false))
 	_carry_bag.gui_input.connect(_on_carry_bag_input)
@@ -947,17 +988,220 @@ func _clear_carry_bag() -> void:
 	_carry_bag = null
 	_carry_bag_tex = null
 	_carry_bag_badge = null
+	_carry_bag_pips = null
 
 
 func _on_carry_bag_hover(on: bool) -> void:
 	if _carry_bag_tex == null:
 		return
 	_carry_bag_tex.texture = KIT.ui_tex("carry3/bag_hover" if on else "carry3/bag_idle")
+	if on:
+		_show_exit_tip("rope.bag", "rope.bag.sub", {}, _carry_bag)
+	elif _hover_tip_hit == _carry_bag:
+		_hide_exit_tip()
+
+
+## --- Pinned map ------------------------------------------------------------
+
+func _build_pinned_map() -> void:
+	var r := _layout_rect("MapPinned", MAP_PINNED)
+	_map_pinned = TextureRect.new()
+	_map_pinned.name = "MapPinned"
+	_map_pinned.texture = KIT.ui_tex("map/map_close_v2.png")
+	_map_pinned.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_map_pinned.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_pinned.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_map_pinned.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_pinned.position = r.position
+	_map_pinned.size = r.size
+	_map_pinned.pivot_offset = r.size * 0.5
+	_map_pinned.rotation = deg_to_rad(-3.0)
+	_map_pinned.z_index = 2
+	_map_pinned.visible = false
+	add_child(_map_pinned)
+	## Brass pin so it reads as hung on the wall, not floating UI.
+	var pin := ColorRect.new()
+	pin.name = "Pin"
+	pin.color = Color("c9a227")
+	pin.size = Vector2(10, 10)
+	pin.position = Vector2(r.size.x * 0.5 - 5.0, 2.0)
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_pinned.add_child(pin)
+	_map_hit = _make_hit("MapHit", r, 4, _set_map_hot, _on_map_click)
+	_map_hit.visible = false
+
+
+func _set_pinned_map_visible(on: bool) -> void:
+	if _map_pinned:
+		_map_pinned.visible = on
+	if _map_hit:
+		_map_hit.visible = on
+
+
+func _set_map_hot(on: bool, hit: Control = null) -> void:
+	if _map_pinned:
+		_map_pinned.modulate = HOT_MOD if on else HOT_IDLE
+		_map_pinned.scale = Vector2.ONE * (1.04 if on else 1.0)
+	if on:
+		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
+		_show_exit_tip("rope.map", "rope.map.sub", {}, hit)
+	elif hit == null or hit == _hover_tip_hit:
+		_hide_exit_tip()
+
+
+func _on_map_click() -> void:
+	if _purse_anim_running:
+		return
+	KIT.cue(cabin.sfx if cabin else null, &"cabin.map_pin")
+	map_pressed.emit()
+
+
+## --- Pip purse arrival -----------------------------------------------------
+
+func _purse_reduce_motion() -> bool:
+	if JuiceUi.reduce_motion_enabled(self):
+		return true
+	return cabin != null and "reduce_motion" in cabin and bool(cabin.get("reduce_motion"))
+
+
+## Room just opened. Last-trip items: a glowing copy of each rises off the
+## floor haul, spins into the portal, the portal flares and throws pips that
+## land on the room bag. The floor items stay (Climb still takes them home).
+## Then the bag counts up to pips_left. Blocks Climb / Delve while it plays.
+func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left: int) -> void:
+	if not visible or _carry_bag == null or not is_instance_valid(_carry_bag):
+		set_carry_bag_badge(pips_left)
+		return
+	var cells: Array = []
+	if _loot_grid != null:
+		for c in _loot_grid.get_children():
+			if c is Control and expiring_uids.has(int(c.get_meta("uid", -1))):
+				cells.append(c)
+	if cells.is_empty() or expire_pips <= 0:
+		_bag_pips_pop(pips_left)
+		return
+	_purse_anim_running = true
+	_busy = true
+	var before: int = maxi(0, pips_left - expire_pips)
+	set_carry_bag_badge(before)
+	var sfx = cabin.sfx if cabin else null
+	var aperture := _layout_rect("GateAperture", GATE_APERTURE)
+	var core: Vector2 = aperture.position + aperture.size * Vector2(0.5, 0.45)
+	if _purse_reduce_motion():
+		for c in cells:
+			_glow_flash(c)
+		KIT.cue(sfx, &"cabin.shelf_chime")
+		await get_tree().create_timer(0.25, true, false, true).timeout
+		_purse_anim_running = false
+		_busy = false
+		_bag_pips_pop(pips_left)
+		return
+	await get_tree().create_timer(0.35, true, false, true).timeout
+	## 1) Rise + glow on the floor, one after another.
+	var ghosts: Array = []
+	for i in cells.size():
+		var cell: Control = cells[i]
+		var icon: TextureRect = cell.get_node_or_null("Icon") as TextureRect
+		var g := TextureRect.new()
+		g.name = "ExpireGhost"
+		g.texture = icon.texture if icon else null
+		g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g.size = Vector2(SATCHEL_ITEM, SATCHEL_ITEM)
+		g.pivot_offset = g.size * 0.5
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.modulate = Color(1.6, 1.4, 0.7, 0.0)
+		g.z_index = 60
+		add_child(g)
+		g.global_position = cell.global_position + Vector2(-4.0, -10.0)
+		ghosts.append(g)
+		var rise := JuiceUi.process_tween(self)
+		rise.tween_interval(0.12 * float(i))
+		rise.tween_property(g, "modulate:a", 1.0, 0.12)
+		rise.parallel().tween_property(g, "position:y", g.position.y - 70.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		rise.parallel().tween_property(g, "scale", Vector2.ONE * 1.25, 0.32)
+	KIT.cue(sfx, &"cabin.item_pop")
+	await get_tree().create_timer(0.32 + 0.12 * float(cells.size()), true, false, true).timeout
+	## 2) Spiral into the portal swirl.
+	if _gate_portal and _gate_portal.has_method("set_hot"):
+		_gate_portal.set_hot(true)
+	KIT.cue(sfx, &"cabin.item_whoosh")
+	for i in ghosts.size():
+		var g: TextureRect = ghosts[i]
+		if not is_instance_valid(g):
+			continue
+		var tw := JuiceHome.fly_ghost(self, g, g.global_position, core - g.size * 0.5, -120.0, 0.42 + 0.06 * float(i))
+		var spin := JuiceUi.process_tween(self)
+		spin.tween_property(g, "rotation", TAU * 1.5, 0.42 + 0.06 * float(i))
+		spin.parallel().tween_property(g, "scale", Vector2.ONE * 0.2, 0.42 + 0.06 * float(i)).set_ease(Tween.EASE_IN)
+		if tw != null:
+			tw.finished.connect(func() -> void:
+				if is_instance_valid(g):
+					g.queue_free()
+			, CONNECT_ONE_SHOT)
+	await get_tree().create_timer(0.5 + 0.06 * float(ghosts.size()), true, false, true).timeout
+	for g in ghosts:
+		if is_instance_valid(g):
+			g.queue_free()
+	## 3) Portal flare.
+	if _gate_frame:
+		_glow_flash(_gate_frame, Color(1.8, 1.5, 0.8), 0.45)
+	KIT.cue(sfx, &"cabin.shelf_chime")
+	## 4) Pips arc out of the portal onto the bag, counting the cluster up.
+	var bag_top: Vector2 = _carry_bag.global_position + Vector2(CARRY_BAG_FLOOR.size.x * 0.5, 10.0)
+	var shown := before
+	for k in expire_pips:
+		var p: Control = PIP_ROW.new()
+		p.pip_d = 16.0
+		p.set_pips(0, 1, 0)
+		p.size = Vector2(16, 16)
+		p.z_index = 61
+		add_child(p)
+		var jitter := Vector2(randf_range(-30.0, 30.0), randf_range(-20.0, 20.0))
+		var ptw := JuiceHome.fly_ghost(self, p, core + jitter, bag_top + Vector2(randf_range(-24.0, 24.0), 0.0), -160.0 - randf() * 60.0, 0.34)
+		if ptw != null:
+			ptw.finished.connect(func() -> void:
+				if is_instance_valid(p):
+					p.queue_free()
+			, CONNECT_ONE_SHOT)
+		else:
+			p.queue_free()
+		await get_tree().create_timer(0.07, true, false, true).timeout
+		## Land roughly when this pip arrives.
+		shown += 1
+		var land_n := shown
+		get_tree().create_timer(0.3, true, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(self) and _purse_anim_running:
+				set_carry_bag_badge(land_n)
+				KIT.cue(sfx, &"ui.slider_tick")
+		)
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	if _gate_portal and _gate_portal.has_method("set_hot"):
+		_gate_portal.set_hot(false)
+	_purse_anim_running = false
+	_busy = false
+	_bag_pips_pop(pips_left)
+
+
+## Bag puff + final pip count.
+func _bag_pips_pop(pips_left: int) -> void:
+	set_carry_bag_badge(pips_left)
+	if _carry_bag == null or not is_instance_valid(_carry_bag) or _purse_reduce_motion():
+		return
+	_carry_bag.pivot_offset = _carry_bag.size * Vector2(0.5, 1.0)
+	var tw := JuiceUi.process_tween(self)
+	tw.tween_property(_carry_bag, "scale", Vector2(1.12, 0.9), 0.07)
+	tw.tween_property(_carry_bag, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func is_purse_anim_running() -> bool:
+	return _purse_anim_running
 
 
 func _on_carry_bag_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if _busy or _interrupt_open:
+		if _busy or _interrupt_open or _purse_anim_running:
 			return
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
 		carry_bag_pressed.emit()
@@ -1188,7 +1432,7 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 		hover.call(false, hit)
 	)
 	hit.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open:
+		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open and not _purse_anim_running:
 			_hide_exit_tip()
 			action.call()
 	)
@@ -1259,6 +1503,8 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 			_gate_portal.set_alive(campaign and _portal_alive and _next_biome_id != "")
 	_apply_banner()
 	_apply_sub_line()
+	## Pinned map only means something in the campaign (it shows the next bosses).
+	_set_pinned_map_visible(campaign)
 	# Climb/Delve planks gone — diegetic ladder + gate hotspots always drive both doors.
 	if _gate_hit:
 		_gate_hit.visible = true
@@ -1628,3 +1874,13 @@ class HaulPointers extends Control:
 				Vector2(x - 14.0, shaft_top),
 				Vector2(x + 14.0, shaft_top),
 			]), gold)
+
+
+## Brighten then settle back (never hides the node).
+func _glow_flash(node: CanvasItem, peak: Color = Color(1.6, 1.4, 0.7), dur: float = 0.3) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var rest: Color = node.modulate
+	var tw := JuiceUi.process_tween(self)
+	tw.tween_property(node, "modulate", peak, dur * 0.35)
+	tw.tween_property(node, "modulate", rest, dur * 0.65)

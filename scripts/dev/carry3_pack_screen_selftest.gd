@@ -280,7 +280,7 @@ func _run() -> void:
 			_rect_inside(ui.delve_caption_rect(), plate_r, 4.0)
 		) or failed
 
-	## Selecting fills a bag slot with a real ItemCard that fits inside the slot rect.
+	## Pip purse: selecting adds a packed row inside the bag zone and spends pips.
 	ui._toggle(101)
 	await process_frame
 	await process_frame
@@ -288,30 +288,30 @@ func _run() -> void:
 	failed = _check(failed, "selection has crossbow", ui._selection == [101]) or failed
 	var bag: Control = ui.get_node_or_null("BagZone") as Control
 	var filled := 0
-	var bag_has_item_card := false
-	var bag_card_fits := false
 	if bag != null:
+		var bag_r: Rect2 = Rect2(bag.global_position, bag.size)
 		for slot in bag.get_children():
 			if not (slot is Control) or not str(slot.name).begins_with("Slot_"):
 				continue
-			var uid: int = int(slot.get_meta("uid", -1))
-			if uid >= 0:
+			if int(slot.get_meta("uid", -1)) == 101:
 				filled += 1
-			var card_host: Node = slot.get_node_or_null("CardHost")
-			if card_host != null:
-				for c in card_host.get_children():
-					if c.get_script() == ITEM_CARD:
-						bag_has_item_card = true
-						var slot_r: Rect2 = Rect2((slot as Control).global_position, (slot as Control).size)
-						var mini_r: Rect2 = (c as Control).get_global_rect()
-						bag_card_fits = _rect_inside(mini_r, slot_r, 1.0)
-						failed = _check(
-							failed,
-							"bag mini card inside slot",
-							bag_card_fits
-						) or failed
-	failed = _check(failed, "one bag slot filled", filled == 1) or failed
-	failed = _check(failed, "bag slot hosts ItemCard", bag_has_item_card) or failed
+				failed = _check(failed, "bag row inside bag zone", _rect_inside((slot as Control).get_global_rect(), bag_r, 1.0)) or failed
+	failed = _check(failed, "one bag row filled", filled == 1) or failed
+	var pip_row: Control = bag.get_node_or_null("PipRow") as Control if bag != null else null
+	failed = _check(failed, "pip row present", pip_row != null) or failed
+	if pip_row != null:
+		failed = _check(failed, "pip row spends 4 for uncommon", int(pip_row.get("spent")) == 4 and int(pip_row.get("fresh")) + int(pip_row.get("saved")) == 8) or failed
+	failed = _check(failed, "delve ready within purse", not ui._delve_btn.disabled) or failed
+	## Pack two Uncommons + Counting Beads (Uncommon) = 12 > 8: Delve locks.
+	ui._toggle(404)
+	await process_frame
+	ui._toggle(606)
+	await process_frame
+	failed = _check(failed, "delve locked when overspent", ui._delve_btn.disabled) or failed
+	ui._toggle(404)
+	await process_frame
+	ui._toggle(606)
+	await process_frame
 
 	## Chosen pool card looks chosen (dim / mark), not removed without feedback.
 	var chosen_marked := false

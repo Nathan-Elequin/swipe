@@ -151,6 +151,11 @@ var _cabinet_badge: Label
 var _new_star: TextureRect
 ## Plain Control host so PanelContainer stretches the holder, not the 28×28 star.
 var _new_star_holder: Control
+## Pip purse: last-trip marker (expires at the next portal room).
+var _last_trip_on: bool = false
+var _last_trip_badge: Control = null
+var _last_trip_crack: Control = null
+var _last_trip_tw: Tween = null
 var _beggar_on: bool = false
 var _beggar_lab: Label
 var _beggar_icon: TextureRect
@@ -3605,3 +3610,67 @@ func _anim_tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path) as Texture2D
 	return null
+
+
+## Pip purse: this item was carried through a portal once. At the next room it
+## turns into pips. Hourglass top-left + a soft gold crack shimmer that reads
+## "use me now", not "broken". Reduce motion keeps the crack still.
+func set_last_trip(on: bool) -> void:
+	if on == _last_trip_on and (not on or (_last_trip_badge != null and is_instance_valid(_last_trip_badge))):
+		return
+	_last_trip_on = on
+	if not on:
+		if _last_trip_tw != null and _last_trip_tw.is_valid():
+			_last_trip_tw.kill()
+		_last_trip_tw = null
+		for n in [_last_trip_badge, _last_trip_crack]:
+			if n != null and is_instance_valid(n):
+				n.queue_free()
+		_last_trip_badge = null
+		_last_trip_crack = null
+		return
+	var host: Control = _new_star_host()
+	var host_w: float = SHOW_W if _showcase else (size.x if size.x > 8.0 else CARD_W)
+	var host_h: float = SHOW_H if _showcase else (size.y if size.y > 8.0 else CARD_H)
+	_last_trip_crack = LastTripCrack.new()
+	_last_trip_crack.name = "LastTripCrack"
+	_last_trip_crack.size = Vector2(host_w, host_h)
+	_last_trip_crack.z_index = -1
+	host.add_child(_last_trip_crack)
+	_last_trip_badge = preload("res://scripts/ui/hourglass_badge.gd").new()
+	_last_trip_badge.name = "LastTripBadge"
+	_last_trip_badge.size = Vector2(20, 24)
+	_last_trip_badge.position = Vector2(-6.0, -6.0)
+	host.add_child(_last_trip_badge)
+	if not JUICE.reduce_motion_on(self):
+		_last_trip_crack.modulate.a = 0.35
+		_last_trip_tw = create_tween()
+		_last_trip_tw.set_loops()
+		_last_trip_tw.tween_property(_last_trip_crack, "modulate:a", 0.8, 0.9).set_trans(Tween.TRANS_SINE)
+		_last_trip_tw.tween_property(_last_trip_crack, "modulate:a", 0.35, 0.9).set_trans(Tween.TRANS_SINE)
+	else:
+		_last_trip_crack.modulate.a = 0.6
+
+
+func is_last_trip() -> bool:
+	return _last_trip_on
+
+
+class LastTripCrack extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var gold := Color("ffd84a")
+		var glow := Color(1.0, 0.85, 0.4, 0.35)
+		var pts := PackedVector2Array([
+			Vector2(w * 0.62, 0.0), Vector2(w * 0.55, h * 0.18), Vector2(w * 0.68, h * 0.3),
+			Vector2(w * 0.52, h * 0.47), Vector2(w * 0.6, h * 0.6),
+		])
+		var branch := PackedVector2Array([Vector2(w * 0.68, h * 0.3), Vector2(w * 0.82, h * 0.36), Vector2(w * 0.9, h * 0.33)])
+		draw_polyline(pts, glow, 6.0, true)
+		draw_polyline(branch, glow, 5.0, true)
+		draw_polyline(pts, gold, 2.0, true)
+		draw_polyline(branch, gold, 1.5, true)

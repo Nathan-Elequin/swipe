@@ -13,6 +13,15 @@ const BUCKET := preload("res://scripts/bucket_rules.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const PURSE := preload("res://scripts/carry_purse.gd")
+const PIP_ROW := preload("res://scripts/ui/pip_row.gd")
+const HOURGLASS := preload("res://scripts/ui/hourglass_badge.gd")
+const CABIN_DIALOG := preload("res://scripts/cabin/cabin_dialog.gd")
+## Pip purse: pip row at the top of the bag zone, packed list below (local to BAG_ZONE).
+const PIP_R := Rect2(14, 14, 256, 96)
+const BAG_LIST_Y := 120.0
+const BAG_ROW_H := 28.0
+const BAG_ROW_GAP := 2.0
 
 ## Header sits above the painted plate so title/keeping never cover the wood rim.
 const TITLE_R := Rect2(240, 6, 1200, 40)
@@ -83,6 +92,10 @@ var _delve_btn: TextureButton
 var _delve_label: FitLabelBox
 var _delve_caption: FitLabelBox
 var _hover_uid: int = -1
+## Pip purse info from Main: purse, saved, allowance, expire_pips, expiring, hand.
+var _info: Dictionary = {}
+var _pip_row = null ## PipRow
+var _dialog = null
 var _overlay_animating: bool = false
 var _plate_base_y: float = -1.0
 
@@ -171,7 +184,11 @@ func pool_cell_size() -> Vector2:
 
 
 func open_overlay(items: Array, selection: Array = []) -> void:
-	_items = items.duplicate(true)
+	_info = {}
+	if main and main.has_method("carry_purse_info"):
+		_info = main.carry_purse_info()
+	## Last-trip items already paid out on entry: they cannot be packed.
+	_items = PURSE.packable(items.duplicate(true), _info.get("expiring", []))
 	_selection = selection.duplicate()
 	if main and main.has_method("mark_bag_opened_this_transition"):
 		main.mark_bag_opened_this_transition()
@@ -330,43 +347,13 @@ func _build_overlay() -> void:
 	bag_well.modulate = Color(1, 1, 1, 0.28)
 	bag_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag_host.add_child(bag_well)
+	## Pip purse: stitched pip row at the top of the bag; packed rows rebuild below.
 	_slots.clear()
-	var slot_x := (BAG_ZONE.size.x - SLOT_W) * 0.5
-	var slot_y0 := 10.0
-	for i in 3:
-		var slot := Control.new()
-		slot.name = "Slot_%d" % i
-		slot.position = Vector2(slot_x, slot_y0 + float(i) * (SLOT_H + SLOT_GAP_Y))
-		slot.size = Vector2(SLOT_W, SLOT_H)
-		slot.mouse_filter = Control.MOUSE_FILTER_STOP
-		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot.clip_contents = true
-		var pad := TextureRect.new()
-		pad.name = "Pad"
-		pad.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		pad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pad.stretch_mode = TextureRect.STRETCH_SCALE
-		pad.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(pad)
-		var rim := TextureRect.new()
-		rim.name = "Rim"
-		rim.texture = KIT.ui_tex("carry3/keep_rim_64")
-		rim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rim.stretch_mode = TextureRect.STRETCH_SCALE
-		rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rim.visible = false
-		slot.add_child(rim)
-		var card_host := Control.new()
-		card_host.name = "CardHost"
-		card_host.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		card_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(card_host)
-		slot.gui_input.connect(_on_slot_input.bind(i))
-		_bag_host.add_child(slot)
-		_slots.append(slot)
+	_pip_row = PIP_ROW.new()
+	_pip_row.name = "PipRow"
+	_pip_row.position = PIP_R.position
+	_pip_row.z_index = 2
+	_bag_host.add_child(_pip_row)
 	_delve_btn = TextureButton.new()
 	_delve_btn.name = "Delve"
 	_delve_btn.ignore_texture_size = true
@@ -656,30 +643,20 @@ func _rebuild_lists() -> void:
 		var wrap := _make_pool_card(it, chosen)
 		wrap.position = Vector2(float(col) * cell.x, float(row) * cell.y + 4.0)
 		_pool_host.add_child(wrap)
-	for i in 3:
-		var slot: Control = _slots[i]
-		var pad: TextureRect = slot.get_node("Pad")
-		var rim: TextureRect = slot.get_node("Rim")
-		var host: Control = slot.get_node("CardHost")
-		for nested in host.get_children():
-			host.remove_child(nested)
-			nested.free()
-		if i < keep_items.size():
-			var kit: Dictionary = keep_items[i]
-			## Quiet filled pad — the mini ItemCard is the readable surface (no thick double rim).
-			pad.texture = KIT.ui_tex("carry3/slot_filled_64")
-			pad.modulate = Color(1, 1, 1, 0.35)
-			rim.visible = false
-			var mini := _make_bag_card(kit)
-			host.add_child(mini)
-			## Re-fit after the idle plate settles its min size (title can grow past CARD_W).
-			_refit_bag_card(mini)
-			slot.set_meta("uid", int(kit.get("uid", -1)))
-		else:
-			pad.texture = KIT.ui_tex("carry3/slot_empty_dashed_64")
-			pad.modulate = Color.WHITE
-			rim.visible = false
-			slot.set_meta("uid", -1)
+	## Pip purse bag: one compact row per packed item (no count limit).
+	for old in _slots:
+		if old != null and is_instance_valid(old):
+			_bag_host.remove_child(old)
+			old.free()
+	_slots.clear()
+	for i in keep_items.size():
+		var kit: Dictionary = keep_items[i]
+		var row_c := _make_bag_row(kit)
+		row_c.name = "Slot_%d" % i
+		row_c.position = Vector2(12.0, BAG_LIST_Y + float(i) * (BAG_ROW_H + BAG_ROW_GAP))
+		row_c.gui_input.connect(_on_slot_input.bind(i))
+		_bag_host.add_child(row_c)
+		_slots.append(row_c)
 	_refresh_keeping_and_delve()
 	_push_selection_to_main()
 
@@ -760,21 +737,27 @@ func _make_pool_card(it: Dictionary, chosen: bool) -> Control:
 		keep_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		keep_rim.z_index = 3
 		wrap.add_child(keep_rim)
-		## Solid keep pip (filled) — not an empty checkbox; NEW star stays top-right on the card.
-		var pip := Label.new()
-		pip.name = "KeepPip"
-		pip.text = "●"
-		pip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pip.add_theme_font_size_override("font_size", 16)
-		pip.add_theme_color_override("font_color", Color("ffd84a"))
-		pip.add_theme_color_override("font_outline_color", Color("100e0c"))
-		pip.add_theme_constant_override("outline_size", 3)
-		pip.position = visual_pos + Vector2(4.0, 2.0)
-		pip.size = Vector2(22, 22)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.z_index = 6
-		wrap.add_child(pip)
+		## Packed: a faint hourglass outline says "this will be its last trip".
+		if not PURSE.is_lantern(it) and not PURSE.is_curse(it):
+			var hg: Control = HOURGLASS.new()
+			hg.name = "KeepPip"
+			hg.set_outline_only(true)
+			hg.size = Vector2(20, 24)
+			hg.position = visual_pos + Vector2(card_w - 26.0, card_h - 30.0)
+			hg.z_index = 6
+			wrap.add_child(hg)
+	## Pip cost in the corner (Lantern and curses are free, so no pips).
+	var cost: int = PURSE.cost(it)
+	if cost > 0:
+		var cost_row: Control = PIP_ROW.new()
+		cost_row.name = "CostPips"
+		cost_row.pip_d = 10.0
+		cost_row.gap = 2.0
+		cost_row.set_pips(0, cost, 0)
+		cost_row.size = cost_row.needed_size()
+		cost_row.position = visual_pos + Vector2(6.0, 4.0)
+		cost_row.z_index = 6
+		wrap.add_child(cost_row)
 	## One click path only: ItemCard.picked (release). Do not also bind wrap.gui_input.
 	if card.has_signal("picked"):
 		card.picked.connect(_on_card_picked.bind(uid))
@@ -927,21 +910,57 @@ func _item_tex(it: Dictionary) -> Texture2D:
 	return null
 
 
+func purse() -> int:
+	return int(_info.get("purse", PURSE.ALLOWANCE))
+
+
+func pips_spent() -> int:
+	return PURSE.spent(_items, _selection)
+
+
+func affordable() -> bool:
+	return PURSE.can_afford(purse(), _items, _selection)
+
+
+## Pip row: saved (blue) + this room's new pips (warm); spent ones go dim from
+## the end; hollow ghost pips preview what leaving the unpacked items pays.
+## Hollow red ones would fizzle over the savings cap.
+func _refresh_pip_row() -> void:
+	if _pip_row == null or not is_instance_valid(_pip_row):
+		return
+	var total: int = purse()
+	var saved: int = clampi(total - int(_info.get("allowance", PURSE.ALLOWANCE)), 0, total)
+	var spent: int = pips_spent()
+	var leftover: int = PURSE.leftover(total, _items, _selection)
+	var ghost: int = maxi(0, leftover - maxi(0, total - spent))
+	var fizzle: int = maxi(0, leftover - PURSE.SAVE_CAP)
+	var drawn: int = maxi(total, spent) + ghost
+	## Shrink pips for big purses so every row stays inside the bag.
+	var d: float = 18.0 if drawn <= 32 else (14.0 if drawn <= 48 else 10.0)
+	_pip_row.pip_d = d
+	_pip_row.gap = 6.0 if d >= 18.0 else 4.0
+	_pip_row.set_pips(saved, total - saved, spent, ghost, mini(fizzle, ghost))
+	_pip_row.size = _pip_row.needed_size()
+
+
 func _refresh_keeping_and_delve() -> void:
 	var n: int = _selection.size()
-	_keeping.set_copy("carry3.overlay.keeping", {"n": n})
-	var locked: bool = RULES.delve_locked(n)
+	var left: int = purse() - pips_spent()
+	var saved_next: int = PURSE.saved_after(purse(), _items, _selection)
+	_keeping.set_copy("carry3.overlay.keeping", {"n": n, "left": maxi(0, left), "saved": saved_next})
+	_refresh_pip_row()
+	var locked: bool = RULES.delve_locked(affordable())
 	_delve_btn.disabled = locked
 	if locked:
 		_delve_btn.texture_normal = KIT.ui_tex("carry3/delve_locked_badged")
 		_delve_btn.texture_hover = KIT.ui_tex("carry3/delve_locked_badged")
 		_delve_caption.font_color = Color("e07a7a")
-		_delve_caption.set_copy("carry3.overlay.locked", {"n": n})
+		_delve_caption.set_copy("carry3.overlay.locked", {"n": n, "short": -left})
 	else:
 		_delve_btn.texture_normal = KIT.ui_tex("carry3/delve_normal")
 		_delve_btn.texture_hover = KIT.ui_tex("carry3/delve_hover")
 		_delve_caption.font_color = Color("ffd84a")
-		_delve_caption.set_copy("carry3.overlay.ready", {"n": n})
+		_delve_caption.set_copy("carry3.overlay.ready", {"n": n, "saved": saved_next})
 	_delve_caption.set_outline(Color("100e0c"), 5)
 	## Re-assert min size after copy fit (caption must stay readable at 1680×1040).
 	_delve_caption.min_font_size = READY_MIN_FONT
@@ -953,7 +972,67 @@ func _push_selection_to_main() -> void:
 	if main and main.has_method("set_carry_bag_selection"):
 		main.set_carry_bag_selection(_selection)
 	if main and main.rope_exit and main.rope_exit.has_method("set_carry_bag_badge"):
-		main.rope_exit.set_carry_bag_badge(_selection.size())
+		main.rope_exit.set_carry_bag_badge(maxi(0, purse() - pips_spent()))
+
+
+## Compact packed row: icon, name, cost pips; hourglass when it will be the last trip.
+func _make_bag_row(it: Dictionary) -> Control:
+	var row := Control.new()
+	row.size = Vector2(BAG_ZONE.size.x - 24.0, BAG_ROW_H)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.set_meta("uid", int(it.get("uid", -1)))
+	var pad := TextureRect.new()
+	pad.name = "Pad"
+	pad.texture = KIT.ui_tex("carry3/slot_filled_64")
+	pad.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pad.stretch_mode = TextureRect.STRETCH_SCALE
+	pad.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	pad.modulate = Color(1, 1, 1, 0.35)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pad)
+	var icon := TextureRect.new()
+	icon.name = "Icon"
+	icon.texture = _item_tex(it)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.position = Vector2(2, 1)
+	icon.size = Vector2(BAG_ROW_H - 2.0, BAG_ROW_H - 2.0)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var lab := Label.new()
+	lab.name = "Name"
+	lab.text = str(it.get("name", "?"))
+	lab.clip_text = true
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 16)
+	lab.add_theme_color_override("font_color", KIT.CREAM)
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 3)
+	lab.position = Vector2(BAG_ROW_H + 4.0, 0)
+	lab.size = Vector2(row.size.x - BAG_ROW_H - 96.0, BAG_ROW_H)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	var cost: int = PURSE.cost(it)
+	if cost > 0:
+		var pips: Control = PIP_ROW.new()
+		pips.name = "CostPips"
+		pips.pip_d = 9.0
+		pips.gap = 2.0
+		pips.set_pips(0, cost, 0)
+		pips.size = pips.needed_size()
+		pips.position = Vector2(row.size.x - pips.size.x - 26.0, (BAG_ROW_H - pips.size.y) * 0.5)
+		row.add_child(pips)
+	if not PURSE.is_lantern(it) and not PURSE.is_curse(it):
+		var hg: Control = HOURGLASS.new()
+		hg.name = "LastTripHint"
+		hg.set_outline_only(true)
+		hg.size = Vector2(16, 20)
+		hg.position = Vector2(row.size.x - 20.0, (BAG_ROW_H - 20.0) * 0.5)
+		row.add_child(hg)
+	return row
 
 
 func _toggle(uid: int) -> void:
@@ -1108,7 +1187,7 @@ func _on_scrim_input(ev: InputEvent) -> void:
 
 
 func _on_delve_pressed() -> void:
-	if RULES.delve_locked(_selection.size()):
+	if RULES.delve_locked(affordable()):
 		return
 	_push_selection_to_main()
 	close_overlay(false)
@@ -1120,7 +1199,7 @@ func _on_reminder_okay() -> void:
 	var items: Array = _items
 	var sel: Array = _selection
 	if main != null:
-		items = main.hotbar.duplicate(true)
+		items = main._purse_hand() if main.has_method("_purse_hand") else main.hotbar.duplicate(true)
 		if main.has_method("get_carry_bag_selection"):
 			sel = main.get_carry_bag_selection()
 	open_overlay(items, sel)
@@ -1141,3 +1220,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _reminder_open:
 			hide_reminder()
 			get_viewport().set_input_as_handled()
+
+
+## Nib line over the pack screen (first open teaches pips). Non-blocking for callers.
+func say_lesson(keys: Array) -> void:
+	if keys.is_empty():
+		return
+	if _dialog == null or not is_instance_valid(_dialog):
+		_dialog = CABIN_DIALOG.new()
+		_dialog.setup(cabin)
+		_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+		_dialog.z_index = 90
+		add_child(_dialog)
+	_dialog.say(keys)
+	await _dialog.finished

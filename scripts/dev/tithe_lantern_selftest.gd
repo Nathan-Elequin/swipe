@@ -165,20 +165,16 @@ func _unused_survives_clear() -> bool:
 	failed = _check(failed, "clear.keeps_lantern", left.has("tithe_lantern")) or failed
 	failed = _check(failed, "clear.keeps_boot", left.has("boot")) or failed
 	failed = _check(failed, "clear.drops_egg", not left.has("spider_egg")) or failed
-	var carry := preload("res://scripts/carry_limit.gd")
-	var four: Array = [
-		{"uid": 1, "card_id": "tithe_lantern"},
-		{"uid": 2, "card_id": "boot"},
-		{"uid": 3, "card_id": "net"},
-		{"uid": 4, "card_id": "sai"},
-	]
-	failed = _check(failed, "carry.lantern_counts", carry.needs_choice(four)) or failed
-	var three: Array = [
-		{"uid": 1, "card_id": "tithe_lantern"},
-		{"uid": 2, "card_id": "boot"},
-		{"uid": 3, "card_id": "net"},
-	]
-	failed = _check(failed, "carry.three_with_lantern_no_choice", not carry.needs_choice(three)) or failed
+	## Pip purse: the Lantern costs 0, pays 0 when left, and never expires.
+	var purse := preload("res://scripts/carry_purse.gd")
+	var lantern := {"uid": 1, "card_id": "tithe_lantern", "pack_tier": 3}
+	failed = _check(failed, "carry.lantern_free", purse.cost(lantern) == 0 and purse.leave_value(lantern) == 0) or failed
+	var hand: Array = [lantern, {"uid": 2, "card_id": "boot", "pack_tier": 1}]
+	for k in 3:
+		var e: Dictionary = purse.enter_room(0, hand)
+		failed = _check(failed, "carry.lantern_never_expires_%d" % k, not (e.expiring_uids as Array).has(1)) or failed
+		failed = _check(failed, "carry.default_packs_lantern_%d" % k, purse.default_pack(int(e.purse), hand, e.expiring_uids).has(1)) or failed
+		hand = purse.resolve_portal(int(e.purse), hand, purse.default_pack(int(e.purse), hand, e.expiring_uids), e.expiring_uids).kept
 	main.queue_free()
 	return failed
 

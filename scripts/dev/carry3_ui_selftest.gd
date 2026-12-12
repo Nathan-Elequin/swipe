@@ -1,14 +1,14 @@
 extends SceneTree
-## Headless checks for Carry-3 layout B UI rules (no Main / no Godot UI tree).
-## Covers: ≤3 skips bag; >3 shows bag; toggle; reminder once; Okay→overlay path;
-## empty continue → 0; packed>3 locks Delve; packed≤3 Delve commits.
+## Headless checks for the pip-purse pack flow (rules only; no Main / no UI tree).
+## Covers: room bag every pending room; reminder until opened; Delve locks only
+## when the bag costs more pips than the purse; reminder "Go as is" carries the
+## default load; copy keys present.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/carry3_ui_selftest.gd
 
-
 const OK_MARK := "CARRY3_UI_OK"
 const FAIL_MARK := "CARRY3_UI_FAIL"
-const C := preload("res://scripts/carry_limit.gd")
+const P := preload("res://scripts/carry_purse.gd")
 const R := preload("res://scripts/carry3_ui_rules.gd")
 
 
@@ -20,181 +20,72 @@ func _run() -> void:
 	var failed := false
 	var rows: Array = []
 
-	## ≤3: no room bag, portal proceeds
-	var three: Array = _items([1, 2, 3])
-	failed = _check(rows, failed, "le3.no_bag", not R.should_show_room_bag(three), "") or failed
-	failed = _check(rows, failed, "le3.no_reminder", not R.should_show_reminder(false, false), "") or failed
-	failed = _check(
-		rows, failed, "le3.portal_proceed", R.portal_action(false, false, 0) == "proceed", ""
-	) or failed
+	## Room bag shows whenever a commit is pending (any hand size).
+	failed = _check(rows, failed, "bag.pending", R.should_show_room_bag(true), "")
+	failed = _check(rows, failed, "bag.not_pending", not R.should_show_room_bag(false), "")
+	failed = _check(rows, failed, "portal.no_pending_proceeds", R.portal_action(false, false, true) == "proceed", "")
 
-	## >3: show bag
-	var six: Array = _items([10, 11, 12, 13, 14, 15])
-	failed = _check(rows, failed, "gt3.show_bag", R.should_show_room_bag(six), "") or failed
-	failed = _check(rows, failed, "gt3.needs", C.needs_choice(six), "") or failed
-
-	## Toggle selection in and out
+	## Toggle in and out; overspending allowed while packing.
 	var sel: Array = []
 	sel = R.toggle_uid(sel, 10)
 	sel = R.toggle_uid(sel, 12)
-	failed = _check(rows, failed, "toggle.add_2", sel == [10, 12], "got %s" % str(sel)) or failed
+	failed = _check(rows, failed, "toggle.add_2", sel == [10, 12], str(sel))
 	sel = R.toggle_uid(sel, 10)
-	failed = _check(rows, failed, "toggle.remove", sel == [12], "got %s" % str(sel)) or failed
-	sel = R.toggle_uid(sel, 11)
-	sel = R.toggle_uid(sel, 13)
-	sel = R.toggle_uid(sel, 14)
-	failed = _check(rows, failed, "toggle.over_cap_n", sel.size() == 4, "n=%s" % sel.size()) or failed
+	failed = _check(rows, failed, "toggle.remove", sel == [12], str(sel))
 
-	## Portal without bag open → reminder (once / until opened)
-	failed = _check(
-		rows,
-		failed,
-		"portal.reminder",
-		R.portal_action(true, false, 0) == "reminder",
-		""
-	) or failed
-	failed = _check(
-		rows,
-		failed,
-		"reminder.should_show",
-		R.should_show_reminder(true, false),
-		""
-	) or failed
-	## After open, no reminder
-	failed = _check(
-		rows,
-		failed,
-		"portal.after_open_commit",
-		R.portal_action(true, true, 2) == "commit",
-		""
-	) or failed
-	failed = _check(
-		rows,
-		failed,
-		"reminder.after_open_false",
-		not R.should_show_reminder(true, true),
-		""
-	) or failed
+	## Reminder until the bag is opened.
+	failed = _check(rows, failed, "portal.reminder", R.portal_action(true, false, true) == "reminder", "")
+	failed = _check(rows, failed, "reminder.should_show", R.should_show_reminder(true, false), "")
+	failed = _check(rows, failed, "reminder.after_open_false", not R.should_show_reminder(true, true), "")
+	failed = _check(rows, failed, "portal.after_open_commit", R.portal_action(true, true, true) == "commit", "")
 
-	## Okay opens overlay — modeled as mark opened + show overlay (bag_opened true)
-	var opened := false
-	## Reminder Okay path:
-	opened = true
-	failed = _check(rows, failed, "okay.marks_opened", opened, "") or failed
-	failed = _check(
-		rows, failed, "okay.no_more_reminder", not R.should_show_reminder(true, opened), ""
-	) or failed
+	## Delve locks only when overspent.
+	var hand: Array = [_it(1, 3), _it(2, 2), _it(3, 1)]
+	var over: Array = [1, 2]
+	var ok_sel: Array = [1, 3]
+	failed = _check(rows, failed, "delve.locked_overspent", R.delve_locked(P.can_afford(8, hand, over)), "6+4 > 8")
+	failed = _check(rows, failed, "portal.blocked_overspent", R.portal_action(true, true, P.can_afford(8, hand, over)) == "blocked", "")
+	failed = _check(rows, failed, "delve.ready_fits", R.delve_ready(P.can_afford(8, hand, ok_sel)), "6+2 = 8")
+	failed = _check(rows, failed, "delve.ready_empty", R.delve_ready(P.can_afford(8, hand, [])), "")
 
-	## No continue with empty selection → 0 carried
-	var empty_apply: Dictionary = C.apply_choice(six, [])
-	failed = _check(rows, failed, "continue.empty.ok", bool(empty_apply.get("ok", false)), "") or failed
-	failed = _check(
-		rows,
-		failed,
-		"continue.empty.kept_0",
-		(empty_apply.get("kept", ["x"]) as Array).is_empty(),
-		"n=%s" % (empty_apply.get("kept", []) as Array).size()
-	) or failed
-	failed = _check(
-		rows,
-		failed,
-		"continue.empty.removed_6",
-		(empty_apply.get("removed", []) as Array).size() == 6,
-		""
-	) or failed
+	## "Go as is" carries the default load (best rank first that fits).
+	var dflt: Array = P.default_pack(8, hand)
+	failed = _check(rows, failed, "goasis.default", dflt == [1, 3], str(dflt))
+	var res: Dictionary = P.resolve_portal(8, hand, dflt)
+	failed = _check(rows, failed, "goasis.ok", bool(res.ok), "")
+	failed = _check(rows, failed, "goasis.saved_leave_pay", int(res.saved) == 2, str(res.saved))
 
-	## packed >3 locks Delve; ≤3 ready
-	failed = _check(rows, failed, "delve.locked_at_4", R.delve_locked(4), "") or failed
-	failed = _check(rows, failed, "delve.not_ready_4", not R.delve_ready(4), "") or failed
-	failed = _check(rows, failed, "portal.blocked_at_4", R.portal_action(true, true, 4) == "blocked", "") or failed
-	failed = _check(rows, failed, "delve.ready_at_3", R.delve_ready(3), "") or failed
-	failed = _check(rows, failed, "delve.ready_at_0", R.delve_ready(0), "") or failed
-	failed = _check(rows, failed, "delve.ready_at_2", not R.delve_locked(2), "") or failed
-
-	## packed ≤3 Delve commits (apply keeps selection)
-	var keep2: Dictionary = C.apply_choice(six, [11, 14])
-	failed = _check(rows, failed, "delve.commit.ok", bool(keep2.get("ok", false)), "") or failed
-	failed = _check(rows, failed, "delve.commit.n", (keep2.get("kept", []) as Array).size() == 2, "") or failed
-	failed = _check(
-		rows,
-		failed,
-		"delve.commit.uids",
-		_uids(keep2.get("kept", [])) == [11, 14],
-		"got %s" % str(_uids(keep2.get("kept", [])))
-	) or failed
-	## After commit, next hand needs no choice
-	failed = _check(
-		rows, failed, "delve.commit.no_rechoose", not C.needs_choice(keep2.get("kept", [])), ""
-	) or failed
-
-	## Copy keys present (array-of-objects with key field)
-	var copy_path := "res://data/player-copy.json"
-	var f := FileAccess.open(copy_path, FileAccess.READ)
-	failed = _check(rows, failed, "copy.file", f != null, copy_path) or failed
+	## Copy keys present and no longer promise "up to 3".
+	var f := FileAccess.open("res://data/player-copy.json", FileAccess.READ)
+	failed = _check(rows, failed, "copy.file", f != null, "")
 	if f:
 		var parsed: Variant = JSON.parse_string(f.get_as_text())
 		f.close()
-		failed = _check(rows, failed, "copy.dict", typeof(parsed) == TYPE_DICTIONARY, "") or failed
-		var pack: Dictionary = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 		var by_key: Dictionary = {}
-		for row in pack.get("rows", []):
-			if typeof(row) == TYPE_DICTIONARY:
-				by_key[str(row.get("key", ""))] = str(row.get("text", ""))
-		var expect := {
-			"carry3.overlay.title": "Pack for the next delve",
-			"carry3.overlay.hint": "Click an item to put it in your bag. Click again to leave it behind. Take up to 3.",
-			"carry3.overlay.keeping": "keeping · {n} of 3",
-			"carry3.overlay.leave": "leave",
-			"carry3.overlay.delve": "Delve",
-			"carry3.overlay.ready": "{n} / 3 READY",
-			"carry3.overlay.locked": "{n} / 3 — too many",
-			"carry3.reminder.title": "Hang on — pack first?",
-			"carry3.reminder.body": "You can take up to 3 items into the next dungeon. Anything you leave behind is gone for this run.",
-			"carry3.reminder.okay": "Open bag",
-			"carry3.reminder.continue": "No, continue",
-		}
-		for k in expect.keys():
-			failed = _check(
-				rows,
-				failed,
-				"copy.%s" % k,
-				by_key.get(k, "") == expect[k],
-				"got %s" % by_key.get(k, "")
-			) or failed
+		if typeof(parsed) == TYPE_DICTIONARY:
+			for row in (parsed as Dictionary).get("rows", []):
+				if typeof(row) == TYPE_DICTIONARY:
+					by_key[str(row.get("key", ""))] = str(row.get("text", ""))
+		for k in [
+			"carry3.overlay.title", "carry3.overlay.hint", "carry3.overlay.keeping",
+			"carry3.overlay.delve", "carry3.overlay.ready", "carry3.overlay.locked",
+			"carry3.reminder.title", "carry3.reminder.body", "carry3.reminder.okay",
+			"carry3.reminder.continue", "carry.lasttrip.tip", "nib.lesson.carry_pips",
+			"nib.lesson.carry_expire", "rope.bag", "rope.bag.sub", "rope.map", "rope.map.sub",
+		]:
+			var t: String = by_key.get(k, "")
+			failed = _check(rows, failed, "copy.%s" % k, t != "" and t.find("up to 3") < 0 and t.find("of 3") < 0, t)
 
-	_print_rows(rows)
-	if failed:
-		print(FAIL_MARK)
-		quit(1)
-		return
-	print(OK_MARK)
-	quit(0)
+	for r in rows:
+		print(r)
+	print(FAIL_MARK if failed else OK_MARK)
+	quit(1 if failed else 0)
 
 
-func _items(uids: Array) -> Array:
-	var out: Array = []
-	for u in uids:
-		out.append({"uid": int(u), "card_id": "item_%s" % u, "name": "Item %s" % u})
-	return out
-
-
-func _uids(items: Array) -> Array:
-	var out: Array = []
-	for it in items:
-		out.append(int(it.get("uid", -1)))
-	return out
+func _it(uid: int, tier: int) -> Dictionary:
+	return {"uid": uid, "card_id": "item_%d" % uid, "name": "Item %d" % uid, "pack_tier": tier}
 
 
 func _check(rows: Array, failed: bool, name: String, ok: bool, detail: String) -> bool:
-	rows.append({"name": name, "ok": ok, "detail": detail})
-	if not ok:
-		print("FAIL %s %s" % [name, detail])
-	return (not ok) or failed
-
-
-func _print_rows(rows: Array) -> void:
-	var passed := 0
-	for r in rows:
-		if bool(r.get("ok", false)):
-			passed += 1
-	print("carry3_ui_selftest: %d/%d passed" % [passed, rows.size()])
+	rows.append("%s %s %s" % ["PASS" if ok else "FAIL", name, detail])
+	return failed or not ok
