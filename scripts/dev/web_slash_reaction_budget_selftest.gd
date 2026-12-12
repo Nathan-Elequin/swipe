@@ -118,11 +118,12 @@ func _runtime_budget() -> bool:
 		await process_frame
 	failed = _check(failed, "runtime.saw_drain", saw_drain) or failed
 	await slash.await_released()
-	## Hold/out may still drain briefly; wait out drain for a clean snap reuse test.
-	var guard := 0
-	while slash.is_draining() and guard < 120:
+	## Hold/out may still drain after release_early. Bound by wall clock, not frame
+	## count — headless CI can burn hundreds of process_frames in under a second
+	## while create_timer holds still have real milliseconds left.
+	var t0_ms: int = Time.get_ticks_msec()
+	while slash.is_draining() and (Time.get_ticks_msec() - t0_ms) < 5000:
 		await process_frame
-		guard += 1
 	failed = _check(failed, "runtime.drain_ended", not slash.is_draining()) or failed
 
 	## --- Snap overlay reuses FxOneShot pool (2 plays → same idle growth pattern) ---
