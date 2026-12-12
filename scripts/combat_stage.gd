@@ -329,16 +329,17 @@ func _await_bound_tween(tw: Tween) -> void:
 	await AwaitUtil.bound_tween(self, tw)
 
 
-func lunge(fast: bool = false) -> void:
+func lunge(fast: bool = false, dur_scale: float = 1.0) -> void:
 	if OS.has_feature("editor"):
 		print("[resolve] stage.lunge id=", card_id, " frames=", _idle.size(), "/", _run.size())
 	FX_BUDGET.begin_heavy()
 	busy = true
 	_mode = "run"
 	# PR-A #16: wind-up lean → BACK lunge 30px + rot → recoil; faint afterimages.
-	var wind: float = 0.04 if fast else 0.06
-	var go: float = 0.05 if fast else 0.10
-	var back: float = 0.10 if fast else 0.18
+	var scale_m: float = maxf(0.125, dur_scale) if dur_scale > 0.0 else 1.0
+	var wind: float = maxf(0.025, (0.04 if fast else 0.06) * scale_m)
+	var go: float = maxf(0.025, (0.05 if fast else 0.10) * scale_m)
+	var back: float = maxf(0.025, (0.10 if fast else 0.18) * scale_m)
 	_afterimages.clear()
 	var tw := create_tween()
 	tw.tween_property(self, "_lunge_x", -8.0 * lunge_dir, wind).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

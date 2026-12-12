@@ -13184,7 +13184,8 @@ func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 	## Hornet / Hydra heads / Mound: one slash portrait + ability oneshot per swing.
 	if hits <= 1:
 		return
-	await _announce_slice(index, _hub_hp_pos(), hit_i > 0)
+	var ds: float = JUICE.repeat_dur_scale(hit_i)
+	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
 
 
 func _apply_resolve_hits(token: int = -1) -> int:
@@ -13228,7 +13229,7 @@ func _apply_resolve_hits(token: int = -1) -> int:
 		if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
 			break
 		if hits > 1 and h < hits - 1:
-			await get_tree().create_timer(0.04).timeout
+			await get_tree().create_timer(JUICE.scaled_beat(0.04, h + 1)).timeout
 	if _undo_stale(token):
 		return total
 	if hp > 0 and not _fungal_stop_fight and (phase == "fighting" or phase == "slaying"):
@@ -13258,7 +13259,18 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		for cmd_i in _neighbors_of(at):
 			if not _living_id(cmd_i, "commander"):
 				continue
-			await _radiate_line(_slice_from(cmd_i), _slice_from(at), _link_color("buff_atk"), 0.06, true, false, cry_step, "commander" if cry_step == 0 else "")
+			await _radiate_line(
+				_slice_from(cmd_i),
+				_slice_from(at),
+				_link_color("buff_atk"),
+				0.06,
+				true,
+				false,
+				cry_step,
+				"commander" if cry_step == 0 else "",
+				-1.0,
+				JUICE.repeat_dur_scale(cry_step)
+			)
 			if _undo_stale(token):
 				return 0
 			cry_step += 1
@@ -13268,10 +13280,13 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		_sfx_ability("quicksand_crab_claw")
 	elif swing_id == "phantom":
 		_sfx_ability("phantom_sting")
+	var rep: int = maxi(0, hit_n - 1)
+	var swing_ds: float = JUICE.repeat_dur_scale(rep)
 	if combat_stage:
 		if sfx:
-			sfx.play_event(&"mon.lunge", {"monster_id": str(m.get("card_id", "")), "tier": _tier_of(m)})
-		await combat_stage.lunge(hit_n > 1)
+			var pitch_mul: float = 1.0 + minf(float(rep) * 0.06, 0.36)
+			sfx.play_event(&"mon.lunge", {"monster_id": str(m.get("card_id", "")), "tier": _tier_of(m), "pitch_mul": pitch_mul})
+		await combat_stage.lunge(false, swing_ds)
 		if _undo_stale(token):
 			return 0
 		_trace_resolve("lunge done")
@@ -13309,7 +13324,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	if pierce:
 		_log("on_resolve", "hit %s  ATK %s  (ignores BLK)" % [hit_n, m.get("atk", 0)])
 		if at >= 0:
-			await _announce_slice(at, _hub_hp_pos())
+			await _announce_slice(at, _hub_hp_pos(), false, true, swing_ds)
 	else:
 		_log("on_resolve", "hit %s  ATK %s − BLK" % [hit_n, m.get("atk", 0)])
 		_log("var", "BLK %s" % blk)
@@ -13318,7 +13333,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		_play_take_overlay_for(str(m.get("card_id", "")))
 		if before_blk > 0 and blk <= 0:
 			_play_shield_crack()
-		await _play_attack_connect()
+		await _play_attack_connect(swing_ds)
 		await _hurt_ogres(lost)
 		await _grow_vampires()
 		if hp > 0:
@@ -13406,13 +13421,14 @@ func _apply_egg_hurt(n: int) -> void:
 		await _cleric_maybe_flush()
 
 
-func _play_attack_connect() -> void:
+func _play_attack_connect(dur_scale: float = 1.0) -> void:
 	_flash_screen(Color("e07a7a"), 0.28)
 	_refresh_hearts()
 	_refresh_blk(false)
 	if sfx:
 		sfx.play_event(&"player.hurt")
-	_player_play("hit")
+	var rate: float = 1.0 / maxf(0.125, dur_scale)
+	_player_play("hit", 1, rate)
 	if wheel_view and wheel_view.has_method("wait_hero_frame") and not _qa_instant():
 		await wheel_view.wait_hero_frame("hit", 2)
 
@@ -16131,7 +16147,7 @@ func _zombie_decay_on_spin() -> void:
 	picked = _decay_sort_hotbar_uids(picked)
 	if not _qa_instant():
 		for i in picked.size():
-			await _decay_infect_beam(int(picked[i]), i)
+			await _decay_infect_beam(int(picked[i]), int(i))
 			_decay_mark_progress(picked, i)
 			_sync_hotbar()
 	else:
@@ -19161,6 +19177,7 @@ func _apply_death_bell_on_spin() -> void:
 		if _is_silenced(m):
 			continue
 		hit.append(i)
+	var bell_rep: int = 0
 	for i in hit:
 		if i < 0 or i >= wheel.size():
 			continue
@@ -19168,12 +19185,15 @@ func _apply_death_bell_on_spin() -> void:
 			continue
 		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
 			continue
+		if bell_rep > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
+			await get_tree().create_timer(JUICE.scaled_beat(0.12, bell_rep)).timeout
 		var bell_before: int = int(wheel[i].get("hp", 0))
 		if sfx:
-			sfx.play("bong", -6.0, 0.7)
+			sfx.play("bong", -6.0, 0.7 + minf(float(bell_rep) * 0.06, 0.36))
 		await _chip_hp(i, 2)
 		_log("on_spin", "Death Bell -2 HP")
 		await _show_hp_loss_pips(i, bell_before)
+		bell_rep += 1
 	var i2: int = wheel.size() - 1
 	while i2 >= 0:
 		if i2 == facing_index:
@@ -19261,24 +19281,25 @@ func _maybe_bell_defeat_tax(index: int = -1) -> void:
 	await _play_bell_ring()
 
 
-func _play_bell_ring() -> void:
+func _play_bell_ring(dur_scale: float = 1.0) -> void:
 	_flash_screen(Color("3a1460"), 0.36)
 	if sfx:
 		sfx.play("bong", -4.0, 0.55)
 		sfx.play("whoosh", -8.0, 0.7)
 	# R2-B #90: expanding purple shockwaves + screen shake (wheel layout untouched).
+	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	if not JUICE.reduce_motion_on(self):
 		var at: Vector2 = Vector2.ZERO
 		if combat_stage != null and combat_stage.has_method("body_center_global"):
 			at = combat_stage.body_center_global()
 		if at == Vector2.ZERO:
 			at = _wheel_center_global()
-		JUICE_ITEMS.bell_shockwaves(self, at)
+		JUICE_ITEMS.bell_shockwaves(self, at, ds)
 		_shake_screen_amt(5.0)
 	if combat_stage:
 		combat_stage.take_hit()
 	if get_tree():
-		await get_tree().create_timer(0.28).timeout
+		await get_tree().create_timer(maxf(0.04, 0.28 * ds)).timeout
 
 
 func _tick_tolls() -> void:
@@ -20373,6 +20394,7 @@ func _hurt_ogres(lost: int) -> void:
 ## Quiet Bell skips the bump and leaves the numbers already there.
 func _grow_vampires() -> void:
 	var any: bool = false
+	var vamp_rep: int = 0
 	for i in range(wheel.size()):
 		var s: Dictionary = wheel[i]
 		if str(s.get("card_id", "")) != "vampire":
@@ -20384,7 +20406,8 @@ func _grow_vampires() -> void:
 		if int(s.get("hp", 0)) <= 0:
 			continue
 		any = true
-		await _announce_slice(i, _slice_hp_pos(i))
+		var ds: float = JUICE.repeat_dur_scale(vamp_rep)
+		await _announce_slice(i, _slice_hp_pos(i), false, true, ds)
 		var hub: Vector2 = _hub_hp_pos()
 		var hp_before: int = int(s.get("hp", 0))
 		var atk_before: int = int(s.get("atk", 0))
@@ -20397,6 +20420,7 @@ func _grow_vampires() -> void:
 		await _play_stat_count(i, true, hp_before, hp_before + 1, hub)
 		await _play_stat_count(i, false, atk_before, atk_before + 1, hub)
 		_log("var", "Vampire +1 HP +1 ATK  →  %s/%s  ATK %s" % [s["hp"], s["hp_max"], s["atk"]])
+		vamp_rep += 1
 	if any:
 		_refresh()
 
@@ -20595,7 +20619,7 @@ func _sfx_item_use(item_id: String) -> void:
 	sfx.play_event(StringName("item.use.%s" % iid))
 
 
-func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, release_early: bool = true) -> void:
+func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, release_early: bool = true, dur_scale: float = 1.0) -> void:
 	if index < 0 or index >= wheel.size():
 		return
 	var s: Dictionary = wheel[index]
@@ -20611,6 +20635,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 		call_n = "Cut And Run"
 	if call_n == "" and str(s.get("name", "")).strip_edges() == "":
 		return
+	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	if ability_slash:
 		var tex: Texture2D = null
 		if art != null:
@@ -20631,6 +20656,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			# hold/slash-out (passive → resolve wall-clock). Deck seat cut-ins
 			# call play() directly and still full-wait.
 			"release_early": release_early,
+			"dur_scale": ds,
 		})
 	## Causal beam: portrait → target. Skip Vector2.INF / ZERO / Reduce Motion.
 	if to != Vector2.ZERO and to.is_finite() and not _qa_instant() and not JUICE.reduce_motion_on(self):
@@ -20647,7 +20673,8 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			false,
 			0,
 			"",
-			CAUSAL_LINE_TRAVEL_S
+			CAUSAL_LINE_TRAVEL_S,
+			ds
 		)
 	_log_begin_monster(index)
 
@@ -20692,7 +20719,7 @@ func _pause_between_on_spin_sources() -> void:
 		await get_tree().create_timer(CAUSAL_INTER_SOURCE_S).timeout
 
 
-func _radiate_causal(from: Vector2, to: Vector2, sid: String, play_sound: bool = true, sound_id: String = "") -> void:
+func _radiate_causal(from: Vector2, to: Vector2, sid: String, play_sound: bool = true, sound_id: String = "", dur_scale: float = 1.0) -> void:
 	## Shared readable travel/hold for Tier A cause→effect beams.
 	if _qa_instant() or JUICE.reduce_motion_on(self):
 		return
@@ -20705,7 +20732,8 @@ func _radiate_causal(from: Vector2, to: Vector2, sid: String, play_sound: bool =
 		false,
 		0,
 		sound_id,
-		CAUSAL_LINE_TRAVEL_S
+		CAUSAL_LINE_TRAVEL_S,
+		dur_scale
 	)
 
 
@@ -20718,7 +20746,8 @@ func _play_causal_beat(
 	count_to: int = 0,
 	count_origin: Vector2 = Vector2.ZERO,
 	fast: bool = false,
-	release_early: bool = true
+	release_early: bool = true,
+	dur_scale: float = 1.0
 ) -> void:
 	## Portrait → optional causal line → optional stat count / uptick SFX.
 	## Line is drawn by `_announce_slice` when `line_to` is a real target.
@@ -20727,7 +20756,7 @@ func _play_causal_beat(
 	var sid: String = link_sid
 	if sid == "":
 		sid = _special_id_of(wheel[seat])
-	await _announce_slice(seat, line_to, fast, release_early)
+	await _announce_slice(seat, line_to, fast, release_early, dur_scale)
 	if count_from != count_to:
 		var origin: Vector2 = count_origin
 		if origin == Vector2.ZERO:
@@ -20738,7 +20767,7 @@ func _play_causal_beat(
 		await _play_stat_count(seat, count_is_hp, count_from, count_to, origin)
 
 
-func _announce_item_use(it: Dictionary, to: Vector2 = Vector2.INF, release_early: bool = true) -> void:
+func _announce_item_use(it: Dictionary, to: Vector2 = Vector2.INF, release_early: bool = true, dur_scale: float = 1.0) -> void:
 	if it.is_empty():
 		return
 	var title: String = str(it.get("name", "")).strip_edges()
@@ -20756,6 +20785,7 @@ func _announce_item_use(it: Dictionary, to: Vector2 = Vector2.INF, release_early
 	## Batch B utility moments / projectiles — visual only, ≤0.45s, never blocks rules.
 	_play_item_utility_fx(it, to)
 	# Projectile + banner together; return on arrival so damage applies then.
+	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	if ability_slash:
 		var tex: Texture2D = _item_icon_tex(it)
 		var ticket_i: int = -1
@@ -20769,6 +20799,7 @@ func _announce_item_use(it: Dictionary, to: Vector2 = Vector2.INF, release_early
 			"card_id": iid,
 			"ticket": ticket_i,
 			"release_early": release_early,
+			"dur_scale": ds,
 		})
 	await _play_item_projectile_fx(it, to)
 	_log_begin_item(it)
@@ -21538,13 +21569,14 @@ func _damsel_resolve() -> void:
 		var damsel_step: int = 0
 		for j in _damsel_neighbors(facing_index):
 			var nm: Dictionary = wheel[j]
-			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step)
+			var neigh_ds: float = JUICE.repeat_dur_scale(damsel_step)
+			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step, "", -1.0, neigh_ds)
 			damsel_step += 1
-			await _announce_slice(j, _hub_hp_pos())
+			await _announce_slice(j, _hub_hp_pos(), false, true, neigh_ds)
 			if combat_stage:
 				_stage_show(nm)
 			if get_tree():
-				await get_tree().create_timer(0.35).timeout
+				await get_tree().create_timer(JUICE.scaled_beat(0.35, damsel_step - 1, 0.08)).timeout
 			if _blood_threshes(j):
 				await _shark_attack_player(j)
 				if hp > 0:
@@ -21570,7 +21602,7 @@ func _damsel_resolve() -> void:
 				if j >= 0 and j < wheel.size() and int(wheel[j].get("hp", 0)) <= 0:
 					break
 				if hits > 1 and h < hits - 1:
-					await get_tree().create_timer(0.08).timeout
+					await get_tree().create_timer(JUICE.scaled_beat(0.08, h + 1)).timeout
 			if hp > 0:
 				await _straight_shot_after(j)
 			if hp <= 0:
@@ -21616,10 +21648,12 @@ func _apply_leech_on_spin() -> void:
 			break
 	if any_pulse:
 		await _announce_slice(idxs[0], Vector2.INF, false, false)
+	var leech_rep: int = 0
 	for i in idxs:
 		if i >= wheel.size() or str(wheel[i].get("card_id", "")) != "leech_league":
 			continue
-		await _leech_pulse(i)
+		await _leech_pulse(i, JUICE.repeat_dur_scale(leech_rep))
+		leech_rep += 1
 	_sync_wheel_stats()
 	_refresh()
 
@@ -21649,7 +21683,7 @@ func _leech_can_pulse(_index: int) -> bool:
 	return not _leech_all_tied(_leech_living())
 
 
-func _leech_pulse(index: int) -> void:
+func _leech_pulse(index: int, dur_scale: float = 1.0) -> void:
 	var living: Array[int] = _leech_living()
 	if _leech_all_tied(living):
 		return
@@ -21665,7 +21699,7 @@ func _leech_pulse(index: int) -> void:
 	if cands.is_empty():
 		return
 	var target: int = cands[rng.randi_range(0, cands.size() - 1)]
-	await _radiate_line(_slice_from(index), _stat_pip_pos(target, true), _link_color("leech_lowest"))
+	await _radiate_line(_slice_from(index), _stat_pip_pos(target, true), _link_color("leech_lowest"), 0.06, true, false, 0, "", -1.0, dur_scale)
 	var before: int = int(wheel[target].get("hp", 0))
 	var steps: int = 0
 	while steps < 48:
@@ -22115,11 +22149,13 @@ func _apply_bag_marbles(it: Dictionary) -> void:
 		_hotbar_sig = ""
 		_sync_hotbar()
 		var delay: float = 0.0
+		var marble_i: int = 0
 		for uid in new_uids:
 			var card: Control = _hotbar_card_by_uid(int(uid))
 			if card != null and card.has_method("marble_roll_in"):
 				card.marble_roll_in(bag_from, delay)
-				delay += 0.05
+				delay += JUICE.scaled_beat(0.05, marble_i, 0.01)
+				marble_i += 1
 	_sync_wheel_stats()
 
 
@@ -23761,7 +23797,8 @@ func _radiate_line(
 	stone: bool = false,
 	step: int = 0,
 	sound_id: String = "",
-	travel_s: float = -1.0
+	travel_s: float = -1.0,
+	dur_scale: float = 1.0
 ) -> void:
 	if _qa_instant():
 		return
@@ -23770,6 +23807,7 @@ func _radiate_line(
 	if from == Vector2.ZERO or not from.is_finite():
 		from = to + Vector2(0, -80)
 	var pace: float = pow(1.3, float(maxi(step, 0)))
+	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	if not stone:
 		## No shared whoosh. The first line of a burst uses that monster's own cue.
 		if play_sound and step <= 0 and sound_id != "" and sfx:
@@ -23783,12 +23821,14 @@ func _radiate_line(
 		var hold: float = 0.0
 		if travel_s > 0.0:
 			## Pillar 1 causal: ~0.20–0.24s travel, linger as hold (~0.14–0.18s).
-			travel = travel_s / pace
-			hold = linger / pace
+			travel = (travel_s / pace) * ds
+			hold = (linger / pace) * ds
 		else:
 			# Feel pass A: halved travel + linger.
-			travel = (0.17 / 1.5) / pace
-			hold = (linger * 0.5) / pace
+			travel = ((0.17 / 1.5) / pace) * ds
+			hold = ((linger * 0.5) / pace) * ds
+		travel = maxf(0.025, travel)
+		hold = maxf(0.0, hold)
 		await link.play(from, to, col, travel)
 		if hold > 0.0 and get_tree():
 			await get_tree().create_timer(hold).timeout
@@ -24486,17 +24526,19 @@ func _minotaur_on_full_block() -> void:
 	if seats.is_empty():
 		return
 	var shield_at: Vector2 = _hub_blk_pos()
+	var mito_rep: int = 0
 	for si in seats:
 		var idx: int = int(si)
+		var ds: float = JUICE.repeat_dur_scale(mito_rep)
 		## Full-speed portrait first (never the 1/3-speed cut-in flag).
 		if ability_slash != null:
-			await _announce_slice(idx, Vector2.INF, false, true)
+			await _announce_slice(idx, Vector2.INF, false, true, ds)
 		else:
 			_sfx_ability("minotaur")
 		var dest: Vector2 = _slice_atk_pos(idx)
 		if dest == Vector2.ZERO:
 			dest = _slice_from(idx)
-		await _radiate_causal(shield_at, dest, "stubborn", true, "minotaur")
+		await _radiate_causal(shield_at, dest, "stubborn", true, "minotaur", ds)
 		var atk_before: int = int(wheel[idx].get("atk", 0))
 		wheel[idx]["minotaur_bonus"] = int(wheel[idx].get("minotaur_bonus", 0)) + 1
 		if bool(wheel[idx].get("spin_locked", false)):
@@ -24507,6 +24549,7 @@ func _minotaur_on_full_block() -> void:
 		_sync_wheel_stats()
 		var atk_after: int = int(wheel[idx].get("atk", 0))
 		await _play_stat_count(idx, false, atk_before, atk_after, shield_at)
+		mito_rep += 1
 
 
 func _snitch_on_attack(m: Dictionary, src: int) -> void:
@@ -24535,12 +24578,14 @@ func _snitch_on_attack(m: Dictionary, src: int) -> void:
 	else:
 		_sfx_ability("snitch")
 	var from_pos: Vector2 = _slice_from(src)
+	var snitch_rep: int = 0
 	for bi in buffed:
 		var bidx: int = int(bi)
+		var ds: float = JUICE.repeat_dur_scale(snitch_rep)
 		var dest: Vector2 = _slice_atk_pos(bidx)
 		if dest == Vector2.ZERO:
 			dest = _slice_from(bidx)
-		await _radiate_causal(from_pos, dest, "point_finger", true, "snitch")
+		await _radiate_causal(from_pos, dest, "point_finger", true, "snitch", ds)
 		var atk_before: int = int(wheel[bidx].get("atk", 0))
 		wheel[bidx]["snitch_bonus"] = int(wheel[bidx].get("snitch_bonus", 0)) + 2
 		if bool(wheel[bidx].get("spin_locked", false)):
@@ -24551,6 +24596,7 @@ func _snitch_on_attack(m: Dictionary, src: int) -> void:
 		_sync_wheel_stats()
 		var atk_after: int = int(wheel[bidx].get("atk", 0))
 		await _play_stat_count(bidx, false, atk_before, atk_after, from_pos)
+		snitch_rep += 1
 
 
 func _exhaustion_count() -> int:
@@ -25463,12 +25509,13 @@ func _sandbag_after_spin() -> bool:
 		_sandbag_streak = 0
 		return false
 	_sandbag_streak += 1
-	var fast: bool = _sandbag_streak > 1
+	## Streak 1 → rep 0 (full), streak 2 → rep 1 (0.5x), …
+	var rep: int = maxi(0, _sandbag_streak - 1)
+	var ds: float = JUICE.repeat_dur_scale(rep)
 	if facing_index >= 0:
-		await _announce_slice(facing_index, _hub_hp_pos(), fast)
+		await _announce_slice(facing_index, _hub_hp_pos(), false, true, ds)
 	if _sandbag_streak >= 2 and get_tree():
-		var wait: float = 0.28 * pow(0.5, float(_sandbag_streak - 2))
-		await get_tree().create_timer(wait).timeout
+		await get_tree().create_timer(JUICE.scaled_beat(0.28, maxi(0, _sandbag_streak - 2))).timeout
 	if sfx:
 		sfx.play_event(&"run.knight_off")
 	if facing_index >= 0:
@@ -26458,7 +26505,7 @@ func _phantom_dark_matter_on_use(it: Dictionary) -> void:
 	if wheel_view != null and seat >= 0:
 		from = wheel_view.slice_portrait_global(seat)
 	for hit_i in picked.size():
-		await _phantom_shroud_beam(int(picked[hit_i]), from)
+		await _phantom_shroud_beam(int(picked[hit_i]), from, JUICE.repeat_dur_scale(int(hit_i)))
 	await _phantom_haze_cards(picked)
 	for uid_now2 in picked:
 		var target: Dictionary = _find_item(int(uid_now2))
@@ -26578,7 +26625,7 @@ func _phantom_haze_cards(uids: Array) -> void:
 			done.set_shroud(true)
 
 
-func _phantom_shroud_beam(uid: int, from: Vector2) -> void:
+func _phantom_shroud_beam(uid: int, from: Vector2, dur_scale: float = 1.0) -> void:
 	var dest: Vector2 = _item_card_global(uid)
 	if dest == Vector2.ZERO:
 		dest = _hotbar_card_global(uid)
@@ -26586,13 +26633,13 @@ func _phantom_shroud_beam(uid: int, from: Vector2) -> void:
 		from = dest + Vector2(0, -140)
 	if sfx:
 		sfx.play("whoosh", -14.0, 0.64)
-	await _phantom_draw_beam(from, dest)
+	await _phantom_draw_beam(from, dest, dur_scale)
 	var card := _hotbar_card_by_uid(uid)
 	if card != null and card.has_method("bounce"):
 		card.bounce()
 
 
-func _phantom_draw_beam(from: Vector2, to_card: Vector2) -> void:
+func _phantom_draw_beam(from: Vector2, to_card: Vector2, dur_scale: float = 1.0) -> void:
 	var host: Node2D = _petrify_fx_host()
 	var span: Vector2 = to_card - from
 	var dist: float = maxf(span.length(), 1.0)
@@ -26600,6 +26647,10 @@ func _phantom_draw_beam(from: Vector2, to_card: Vector2) -> void:
 	var tan := Vector2(-dir.y, dir.x)
 	var col_outer := Color("5C4A86")
 	var col_core := Color("C8B6E8")
+	var ds: float = maxf(0.125, dur_scale) if dur_scale > 0.0 else 1.0
+	var travel: float = maxf(0.04, 0.14 * ds)
+	var hold: float = maxf(0.02, 0.06 * ds)
+	var fade_s: float = maxf(0.03, 0.12 * ds)
 	var beam := Line2D.new()
 	beam.name = "PhantomBeam"
 	beam.z_index = 18
@@ -26632,20 +26683,20 @@ func _phantom_draw_beam(from: Vector2, to_card: Vector2) -> void:
 				core.set_point_position(1, p),
 		0.0,
 		1.0,
-		0.14
+		travel
 	)
 	await _await_bound_tween(tw)
 	if is_instance_valid(beam):
 		beam.set_point_position(1, to_card)
 	if is_instance_valid(core):
 		core.set_point_position(1, to_card)
-	await get_tree().create_timer(0.06).timeout
+	await get_tree().create_timer(hold).timeout
 	var fade := create_tween()
 	fade.set_parallel(true)
 	if is_instance_valid(beam):
-		fade.tween_property(beam, "modulate:a", 0.0, 0.12)
+		fade.tween_property(beam, "modulate:a", 0.0, fade_s)
 	if is_instance_valid(core):
-		fade.tween_property(core, "modulate:a", 0.0, 0.12)
+		fade.tween_property(core, "modulate:a", 0.0, fade_s)
 	fade.finished.connect(func() -> void:
 		if is_instance_valid(beam):
 			beam.queue_free()
@@ -27428,10 +27479,11 @@ func _resolve_fan_knives(picked_uids: Array, it: Dictionary) -> void:
 		var dest: Vector2 = _slice_hp_pos(idx)
 		if dest == Vector2.ZERO:
 			dest = _slice_from(idx)
+		var knife_ds: float = JUICE.repeat_dur_scale(step)
 		## Sequential volley: spinning knife streak with tight stagger.
-		await JUICE_ITEMS.fan_knife_shot(self, from_pos, dest, art)
+		await JUICE_ITEMS.fan_knife_shot(self, from_pos, dest, art, knife_ds)
 		if step > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
-			await get_tree().create_timer(0.1).timeout
+			await get_tree().create_timer(JUICE.scaled_beat(0.1, step)).timeout
 		step += 1
 		if await _deal_atk_at(idx, hit_n):
 			if hp <= 0:
@@ -29089,7 +29141,8 @@ func _shark_attack_player(index: int) -> int:
 	var zeros: int = 0
 	while hp > 0 and index >= 0 and index < wheel.size() and int(wheel[index].get("hp", 0)) > 0:
 		var m: Dictionary = wheel[index]
-		await _announce_slice(index, _hub_hp_pos(), zeros > 0)
+		var ds: float = JUICE.repeat_dur_scale(zeros)
+		await _announce_slice(index, _hub_hp_pos(), false, true, ds)
 		var incoming: int = await _owner_attack(m, zeros + 1, 0, index)
 		total += incoming
 		if incoming > 0:
@@ -29099,7 +29152,7 @@ func _shark_attack_player(index: int) -> int:
 			await _shark_net_death(index)
 			return total
 		if get_tree():
-			await get_tree().create_timer(0.04).timeout
+			await get_tree().create_timer(JUICE.scaled_beat(0.04, zeros)).timeout
 	return total
 
 
@@ -32464,7 +32517,7 @@ func _hub_anim_for_player(state: String) -> String:
 			return "idle"
 
 
-func _player_play(state: String, loops: int = 1) -> void:
+func _player_play(state: String, loops: int = 1, rate: float = 1.0) -> void:
 	# Combat Sprout stays in the wheel hub. Do not wake the left-stage Control.
 	if player_stage != null:
 		player_stage.hide_stage()
@@ -32478,7 +32531,7 @@ func _player_play(state: String, loops: int = 1) -> void:
 	# Dual call sites (play_hero then _player_play) must not restart the same one-shot.
 	if str(wheel_view.hero_anim) == anim and wheel_view.has_method("_hero_is_loop") and not wheel_view._hero_is_loop(anim):
 		return
-	wheel_view.play_hero(anim, loops)
+	wheel_view.play_hero(anim, loops, false, maxf(0.01, rate))
 
 
 # Goblin and Bandit facing sheets: the solid body is 46 pixels tall.
