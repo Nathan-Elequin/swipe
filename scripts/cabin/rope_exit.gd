@@ -111,6 +111,11 @@ var _map_pinned: TextureRect = null
 var _map_hit: Control = null
 ## True while last-trip items fly into the portal on arrival.
 var _purse_anim_running: bool = false
+## Bumped by each payout run and by hide_exit so a stale run stops at its next step.
+var _purse_anim_seq: int = 0
+## Set by main: true while a screen above the room (pack screen, bag reminder) owns input.
+## A click must never fall through it onto Climb / Delve / bag / map.
+var input_blocker: Callable = Callable()
 ## Imported for a follow-up socket-fill puzzle; not shown in v1.
 var _socket_filled_tex: Texture2D
 ## Dynamic wall tallies (TALLY-SPEC.md). Driven by lifetime clears, not per-run.
@@ -684,6 +689,7 @@ func _rank_color(tier: int) -> Color:
 func hide_exit() -> void:
 	visible = false
 	_purse_anim_running = false
+	_purse_anim_seq += 1
 	_hide_exit_tip()
 	_clear_loot()
 	_clear_carry_bag()
@@ -1050,7 +1056,7 @@ func _set_map_hot(on: bool, hit: Control = null) -> void:
 
 
 func _on_map_click() -> void:
-	if _purse_anim_running:
+	if _purse_anim_running or _input_blocked():
 		return
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.map_pin")
 	map_pressed.emit()
@@ -1069,14 +1075,14 @@ func _purse_reduce_motion() -> bool:
 ## land on the room bag. The floor items stay (Climb still takes them home).
 ## Then the bag counts up to pips_left. Blocks Climb / Delve while it plays.
 func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left: int) -> void:
+	## Each run gets a token: leaving the room (hide_exit) or a newer run makes this one stop
+	## quietly instead of touching a bag or floor cells that were rebuilt or freed meanwhile.
+	_purse_anim_seq += 1
+	var seq: int = _purse_anim_seq
 	if not visible or _carry_bag == null or not is_instance_valid(_carry_bag):
 		set_carry_bag_badge(pips_left)
 		return
-	var cells: Array = []
-	if _loot_grid != null:
-		for c in _loot_grid.get_children():
-			if c is Control and expiring_uids.has(int(c.get_meta("uid", -1))):
-				cells.append(c)
+	var cells: Array = _haul_cells_for(expiring_uids)
 	if cells.is_empty() or expire_pips <= 0:
 		_bag_pips_pop(pips_left)
 		return
@@ -1092,13 +1098,17 @@ func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left:
 			_glow_flash(c)
 		KIT.cue(sfx, &"cabin.shelf_chime")
 		await get_tree().create_timer(0.25, true, false, true).timeout
-		_purse_anim_running = false
-		_busy = false
-		_bag_pips_pop(pips_left)
+		if not _purse_anim_alive(seq):
+			return
+		_end_purse_anim(pips_left)
 		return
 	await get_tree().create_timer(0.35, true, false, true).timeout
+	if not _purse_anim_alive(seq):
+		return
+	## The room refreshes often and rebuilds the floor haul: look the cells up again.
+	cells = _haul_cells_for(expiring_uids)
 	## 1) Rise + glow on the floor, one after another.
-	var ghosts: Array = []
+	var ghost_ids: Array = []
 	for i in cells.size():
 		var cell: Control = cells[i]
 		var icon: TextureRect = cell.get_node_or_null("Icon") as TextureRect
@@ -1115,35 +1125,41 @@ func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left:
 		g.z_index = 60
 		add_child(g)
 		g.global_position = cell.global_position + Vector2(-4.0, -10.0)
-		ghosts.append(g)
+		ghost_ids.append(g.get_instance_id())
 		var rise := JuiceUi.process_tween(self)
+		rise.bind_node(g)
 		rise.tween_interval(0.12 * float(i))
 		rise.tween_property(g, "modulate:a", 1.0, 0.12)
 		rise.parallel().tween_property(g, "position:y", g.position.y - 70.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		rise.parallel().tween_property(g, "scale", Vector2.ONE * 1.25, 0.32)
 	KIT.cue(sfx, &"cabin.item_pop")
-	await get_tree().create_timer(0.32 + 0.12 * float(cells.size()), true, false, true).timeout
+	await get_tree().create_timer(0.32 + 0.12 * float(ghost_ids.size()), true, false, true).timeout
+	if not _purse_anim_alive(seq):
+		_free_ids(ghost_ids)
+		return
 	## 2) Spiral into the portal swirl.
 	if _gate_portal and _gate_portal.has_method("set_hot"):
 		_gate_portal.set_hot(true)
 	KIT.cue(sfx, &"cabin.item_whoosh")
-	for i in ghosts.size():
-		var g: TextureRect = ghosts[i]
-		if not is_instance_valid(g):
+	for i in ghost_ids.size():
+		var g := instance_from_id(int(ghost_ids[i])) as TextureRect
+		if g == null:
 			continue
-		var tw := JuiceHome.fly_ghost(self, g, g.global_position, core - g.size * 0.5, -120.0, 0.42 + 0.06 * float(i))
+		var gid: int = int(ghost_ids[i])
+		var dur: float = 0.42 + 0.06 * float(i)
+		var tw := JuiceHome.fly_ghost(self, g, g.global_position, core - g.size * 0.5, -120.0, dur)
 		var spin := JuiceUi.process_tween(self)
-		spin.tween_property(g, "rotation", TAU * 1.5, 0.42 + 0.06 * float(i))
-		spin.parallel().tween_property(g, "scale", Vector2.ONE * 0.2, 0.42 + 0.06 * float(i)).set_ease(Tween.EASE_IN)
+		spin.bind_node(g)
+		spin.tween_property(g, "rotation", TAU * 1.5, dur)
+		spin.parallel().tween_property(g, "scale", Vector2.ONE * 0.2, dur).set_ease(Tween.EASE_IN)
 		if tw != null:
 			tw.finished.connect(func() -> void:
-				if is_instance_valid(g):
-					g.queue_free()
+				JuiceCombat.queue_free_id(gid)
 			, CONNECT_ONE_SHOT)
-	await get_tree().create_timer(0.5 + 0.06 * float(ghosts.size()), true, false, true).timeout
-	for g in ghosts:
-		if is_instance_valid(g):
-			g.queue_free()
+	await get_tree().create_timer(0.5 + 0.06 * float(ghost_ids.size()), true, false, true).timeout
+	_free_ids(ghost_ids)
+	if not _purse_anim_alive(seq):
+		return
 	## 3) Portal flare.
 	if _gate_frame:
 		_glow_flash(_gate_frame, Color(1.8, 1.5, 0.8), 0.45)
@@ -1152,36 +1168,72 @@ func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left:
 	var bag_top: Vector2 = _carry_bag.global_position + Vector2(CARRY_BAG_FLOOR.size.x * 0.5, 10.0)
 	var shown := before
 	for k in expire_pips:
+		if not _purse_anim_alive(seq):
+			return
 		var p: Control = PIP_ROW.new()
 		p.pip_d = 16.0
 		p.set_pips(0, 1, 0)
 		p.size = Vector2(16, 16)
 		p.z_index = 61
 		add_child(p)
+		var pid: int = p.get_instance_id()
 		var jitter := Vector2(randf_range(-30.0, 30.0), randf_range(-20.0, 20.0))
 		var ptw := JuiceHome.fly_ghost(self, p, core + jitter, bag_top + Vector2(randf_range(-24.0, 24.0), 0.0), -160.0 - randf() * 60.0, 0.34)
 		if ptw != null:
 			ptw.finished.connect(func() -> void:
-				if is_instance_valid(p):
-					p.queue_free()
+				JuiceCombat.queue_free_id(pid)
 			, CONNECT_ONE_SHOT)
 		else:
 			p.queue_free()
+		## Safety: a pip never outlives its flight, even if the tween is killed.
+		get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
+			JuiceCombat.queue_free_id(pid)
+		)
 		await get_tree().create_timer(0.07, true, false, true).timeout
 		## Land roughly when this pip arrives.
 		shown += 1
 		var land_n := shown
 		get_tree().create_timer(0.3, true, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(self) and _purse_anim_running:
+			if seq == _purse_anim_seq and _purse_anim_running:
 				set_carry_bag_badge(land_n)
 				KIT.cue(sfx, &"ui.slider_tick")
 		)
 	await get_tree().create_timer(0.4, true, false, true).timeout
+	if not _purse_anim_alive(seq):
+		return
+	_end_purse_anim(pips_left)
+
+
+func _end_purse_anim(pips_left: int) -> void:
 	if _gate_portal and _gate_portal.has_method("set_hot"):
 		_gate_portal.set_hot(false)
 	_purse_anim_running = false
 	_busy = false
 	_bag_pips_pop(pips_left)
+
+
+## True while this payout run still owns the room (same token, room shown, bag alive).
+func _purse_anim_alive(seq: int) -> bool:
+	return (
+		seq == _purse_anim_seq and visible
+		and _carry_bag != null and is_instance_valid(_carry_bag)
+	)
+
+
+## Current floor haul cells for these item uids (cells are rebuilt on every room refresh).
+func _haul_cells_for(uids: Array) -> Array:
+	var out: Array = []
+	if _loot_grid == null or not is_instance_valid(_loot_grid):
+		return out
+	for c in _loot_grid.get_children():
+		if c is Control and not c.is_queued_for_deletion() and uids.has(int(c.get_meta("uid", -1))):
+			out.append(c)
+	return out
+
+
+func _free_ids(ids: Array) -> void:
+	for id in ids:
+		JuiceCombat.queue_free_id(int(id))
 
 
 ## Bag puff + final pip count.
@@ -1201,10 +1253,14 @@ func is_purse_anim_running() -> bool:
 
 func _on_carry_bag_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if _busy or _interrupt_open or _purse_anim_running:
+		if _busy or _interrupt_open or _purse_anim_running or _input_blocked():
 			return
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
 		carry_bag_pressed.emit()
+
+
+func _input_blocked() -> bool:
+	return input_blocker.is_valid() and bool(input_blocker.call())
 
 
 ## After Carry-3 commit (Delve / reminder continue), walk through the portal.
@@ -1433,6 +1489,8 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 	)
 	hit.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open and not _purse_anim_running:
+			if _input_blocked():
+				return
 			_hide_exit_tip()
 			action.call()
 	)

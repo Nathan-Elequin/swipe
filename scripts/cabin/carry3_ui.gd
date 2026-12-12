@@ -76,6 +76,8 @@ var _selection: Array = []
 var _overlay_open: bool = false
 var _reminder_open: bool = false
 var _toggle_guard: bool = false
+## A click is waiting to toggle (deferred out of the clicked card's input handler).
+var _toggle_pending: bool = false
 
 var _opaque: ColorRect
 var _scrim: ColorRect
@@ -203,7 +205,15 @@ func open_overlay(items: Array, selection: Array = []) -> void:
 func close_overlay(keep_chrome: bool = true) -> void:
 	if not _overlay_open:
 		return
+	## Drop a waiting click, Nib's line and the inspect plate along with the screen.
+	_toggle_pending = false
+	_dismiss_lesson()
+	if _hover_uid >= 0 and main != null and main.has_method("_on_item_unhovered"):
+		main._on_item_unhovered()
+	_hover_uid = -1
 	await _set_overlay_visible(false, true)
+	if _overlay_open:
+		return
 	_hide_cabin_chrome(false)
 	if keep_chrome and main and main.rope_exit and main.rope_exit.has_method("set_chrome_visible"):
 		main.rope_exit.set_chrome_visible(true)
@@ -489,6 +499,11 @@ func _set_overlay_visible(on: bool, animate_close: bool = false) -> void:
 	## Close: optional fade then hide.
 	if animate_close:
 		await _play_pack_close_anim()
+		## Reopened while the fade ran (Esc, then the bag right away): this close is stale.
+		## Hiding now would leave an invisible "open" pack screen that lets clicks fall
+		## through to the room (Climb).
+		if _overlay_open:
+			return
 	if _opaque:
 		_opaque.visible = false
 	_scrim.visible = false
@@ -586,7 +601,9 @@ func _set_reminder_visible(on: bool) -> void:
 func _clear_host(host: Control) -> void:
 	if host == null:
 		return
-	## Free immediately so a rebuild cannot leave a leftover card outside the plate for a frame.
+	## Detach now so a rebuild cannot leave a leftover card outside the plate for a frame;
+	## free later, because the node being detached may be the one whose click started this
+	## (freeing it here prints "Object is locked and can't be freed").
 	var kids: Array = host.get_children()
 	for c in kids:
 		if c is Control and str(c.name).begins_with("BagWell"):
@@ -595,14 +612,25 @@ func _clear_host(host: Control) -> void:
 			var ch: Node = c.get_node_or_null("CardHost")
 			if ch:
 				for nested in ch.get_children():
-					ch.remove_child(nested)
-					nested.free()
+					_detach_and_free(nested)
 			continue
-		host.remove_child(c)
-		c.free()
+		_detach_and_free(c)
+
+
+func _detach_and_free(n: Node) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	var parent: Node = n.get_parent()
+	if parent != null:
+		parent.remove_child(n)
+	n.queue_free()
 
 
 func _rebuild_lists() -> void:
+	## The hovered card is about to go away: drop its inspect plate first so it does not
+	## linger over the pack screen pointing at a freed card.
+	if _hover_uid >= 0 and main != null and main.has_method("_on_item_unhovered"):
+		main._on_item_unhovered()
 	_clear_host(_pool_host)
 	_hover_uid = -1
 	var packed: Dictionary = {}
@@ -645,16 +673,14 @@ func _rebuild_lists() -> void:
 		_pool_host.add_child(wrap)
 	## Pip purse bag: one compact row per packed item (no count limit).
 	for old in _slots:
-		if old != null and is_instance_valid(old):
-			_bag_host.remove_child(old)
-			old.free()
+		_detach_and_free(old)
 	_slots.clear()
 	for i in keep_items.size():
 		var kit: Dictionary = keep_items[i]
 		var row_c := _make_bag_row(kit)
 		row_c.name = "Slot_%d" % i
 		row_c.position = Vector2(12.0, BAG_LIST_Y + float(i) * (BAG_ROW_H + BAG_ROW_GAP))
-		row_c.gui_input.connect(_on_slot_input.bind(i))
+		row_c.gui_input.connect(_on_slot_input.bind(int(kit.get("uid", -1))))
 		_bag_host.add_child(row_c)
 		_slots.append(row_c)
 	_refresh_keeping_and_delve()
@@ -1125,17 +1151,28 @@ func _fly_card_ghost(uid: int, from_rect: Rect2, tex: Texture2D) -> void:
 		dest_node.modulate.a = 1.0
 		ghost.queue_free()
 		return
+	## Capture ids, not nodes: a fast second click rebuilds the lists and frees dest_node
+	## before this flight lands ("Lambda capture at index 0 was freed").
+	var ghost_id: int = ghost.get_instance_id()
+	var dest_id: int = dest_node.get_instance_id()
 	tw.finished.connect(func() -> void:
-		if is_instance_valid(ghost):
-			ghost.queue_free()
-		if is_instance_valid(dest_node):
-			dest_node.modulate.a = 1.0
-			dest_node.pivot_offset = dest_node.size * 0.5
-			var tws := JuiceUi.process_tween(self)
-			if tws != null:
-				tws.tween_property(dest_node, "scale", Vector2(1.12, 0.9), 0.06)
-				tws.tween_property(dest_node, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		JuiceCombat.queue_free_id(ghost_id)
+		var dest := instance_from_id(dest_id) as Control
+		if dest == null or dest.is_queued_for_deletion() or not dest.is_inside_tree():
+			return
+		dest.modulate.a = 1.0
+		dest.pivot_offset = dest.size * 0.5
+		var tws := JuiceUi.process_tween(self)
+		if tws != null:
+			tws.bind_node(dest)
+			tws.tween_property(dest, "scale", Vector2(1.12, 0.9), 0.06)
+			tws.tween_property(dest, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	, CONNECT_ONE_SHOT)
+	## Safety: the ghost never outlives its flight, even if the tween is killed.
+	if get_tree() != null:
+		get_tree().create_timer(0.5, true, false, true).timeout.connect(func() -> void:
+			JuiceCombat.queue_free_id(ghost_id)
+		)
 
 
 func _clear_toggle_guard() -> void:
@@ -1143,6 +1180,23 @@ func _clear_toggle_guard() -> void:
 
 
 func _on_card_picked(uid: int) -> void:
+	_request_toggle(uid)
+
+
+## Clicks land inside the clicked card's own input handler. Toggling rebuilds the lists and
+## frees that card, so run the toggle a moment later, once input handling is done.
+## Extra clicks before it runs (double click, mashing) are dropped.
+func _request_toggle(uid: int) -> void:
+	if uid < 0 or _toggle_pending or _toggle_guard or not _overlay_open:
+		return
+	_toggle_pending = true
+	call_deferred("_run_pending_toggle", uid)
+
+
+func _run_pending_toggle(uid: int) -> void:
+	_toggle_pending = false
+	if not _overlay_open:
+		return
 	_toggle(uid)
 
 
@@ -1174,11 +1228,10 @@ func _on_card_unhovered(wrap: Control, uid: int) -> void:
 		main._on_item_unhovered()
 
 
-func _on_slot_input(ev: InputEvent, slot_i: int) -> void:
+func _on_slot_input(ev: InputEvent, uid: int) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		var slot: Control = _slots[slot_i]
-		var uid: int = int(slot.get_meta("uid", -1))
-		_toggle(uid)
+		accept_event()
+		_request_toggle(uid)
 
 
 func _on_scrim_input(ev: InputEvent) -> void:
@@ -1187,7 +1240,8 @@ func _on_scrim_input(ev: InputEvent) -> void:
 
 
 func _on_delve_pressed() -> void:
-	if RULES.delve_locked(affordable()):
+	## Closing fades for a moment: a second press in that window must not delve twice.
+	if not _overlay_open or RULES.delve_locked(affordable()):
 		return
 	_push_selection_to_main()
 	close_overlay(false)
@@ -1195,6 +1249,8 @@ func _on_delve_pressed() -> void:
 
 
 func _on_reminder_okay() -> void:
+	if not _reminder_open:
+		return
 	hide_reminder()
 	var items: Array = _items
 	var sel: Array = _selection
@@ -1206,6 +1262,8 @@ func _on_reminder_okay() -> void:
 
 
 func _on_reminder_continue() -> void:
+	if not _reminder_open:
+		return
 	hide_reminder()
 	continue_without_packing.emit()
 
@@ -1233,4 +1291,10 @@ func say_lesson(keys: Array) -> void:
 		_dialog.z_index = 90
 		add_child(_dialog)
 	_dialog.say(keys)
-	await _dialog.finished
+	## dismiss() (pack screen closed mid-line) emits closed but not finished.
+	await _dialog.closed
+
+
+func _dismiss_lesson() -> void:
+	if _dialog != null and is_instance_valid(_dialog) and _dialog.has_method("is_open") and _dialog.is_open():
+		_dialog.dismiss()

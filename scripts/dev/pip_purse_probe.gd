@@ -99,6 +99,7 @@ func _walk(main: Node) -> bool:
 	await process_frame
 	await process_frame
 	failed = _check(failed, "pack_open", main.carry3_ui.is_overlay_open())
+	failed = await _mash_pack(main, com) or failed
 	var pick: Array = [int(com.uid)]
 	if not lantern.is_empty():
 		pick.append(int(lantern.uid))
@@ -114,6 +115,11 @@ func _walk(main: Node) -> bool:
 	await main.carry3_ui.close_overlay()
 	failed = _check(failed, "portal_commit", main.carry3_on_portal_click() == "proceed")
 	failed = _check(failed, "room1_hand_kept", _uids(main.hotbar) == _sorted(pick), str(_uids(main.hotbar)))
+	## A second commit (double press) must not count the trip twice.
+	main.commit_carry_selection_from_portal()
+	main._on_carry3_delve_requested()
+	main._on_carry3_continue_without_packing()
+	failed = _check(failed, "double_commit_ignored", int(_find(main.hotbar, int(com.uid)).get("carry_trips", 0)) == 1)
 	failed = _check(failed, "room1_saved_11", Shell.carry_saved(main._campaign.state) == 11, str(Shell.carry_saved(main._campaign.state)))
 	var com_now: Dictionary = _find(main.hotbar, int(com.uid))
 	failed = _check(failed, "common_trip_1", int(com_now.get("carry_trips", 0)) == 1)
@@ -169,6 +175,107 @@ func _walk(main: Node) -> bool:
 		failed = _check(failed, "room2_commit", main.carry3_on_portal_click() == "proceed")
 	failed = _check(failed, "room2_common_gone", not _uids(main.hotbar).has(int(com.uid)))
 	return failed
+
+
+## Real mouse clicks on the pack screen, mashed the way a player would.
+## Any "locked" / "freed" engine error shows in the log; the wrapper greps for it.
+func _mash_pack(main: Node, com: Dictionary) -> bool:
+	var failed := false
+	var ui = main.carry3_ui
+	failed = _check(failed, "mash_map_blocked_while_packing", not main._can_peek_campaign_map())
+	## Esc while Nib is talking: screen and Nib both go away.
+	if ui._dialog != null and ui._dialog.is_open():
+		_key(KEY_ESCAPE)
+		await _frames(3)
+		failed = _check(failed, "mash_esc_closes_with_nib", not ui.is_overlay_open() and not ui._dialog.is_open())
+		## Reopen at once, while the close fade is still running.
+		main._on_carry3_bag_pressed()
+		await _frames(3)
+		await create_timer(0.3).timeout
+		failed = _check(failed, "mash_fast_reopen_really_shown", ui.is_overlay_open() and ui._scrim.visible and ui._pool_scroll.visible)
+	## 1) Click a packed row in the bag: it unpacks (this is what used to error).
+	var before: Array = ui._selection.duplicate()
+	if ui._slots.size() > 0:
+		var row: Control = ui._slots[0]
+		var row_uid: int = int(row.get_meta("uid", -1))
+		_click(row)
+		await _frames(3)
+		failed = _check(failed, "mash_bag_row_unpacks", not ui._selection.has(row_uid), str(ui._selection))
+	## 2) Double click a pool card in one frame: toggles once, not twice.
+	var cell: Control = _pool_cell(ui, int(com.uid))
+	var had: bool = ui._selection.has(int(com.uid))
+	_click(cell)
+	_click(cell)
+	await _frames(3)
+	failed = _check(failed, "mash_double_click_once", ui._selection.has(int(com.uid)) != had)
+	## 3) Mash: card, its bag row, card again, a frame apart (flights still in the air).
+	for k in 6:
+		var target: Control = _pool_cell(ui, int(com.uid))
+		if k % 2 == 1:
+			for r in ui._slots:
+				if is_instance_valid(r) and int(r.get_meta("uid", -1)) == int(com.uid):
+					target = r
+		_click(target)
+		await _frames(2)
+		if not (ui.is_overlay_open() and ui._scrim.visible):
+			failed = _check(failed, "mash_screen_stays_up_%d" % k, false)
+	## 4) Toggle and close at once (flight lands after the screen is gone), then reopen.
+	_click(_pool_cell(ui, int(com.uid)))
+	await process_frame
+	_key(KEY_ESCAPE)
+	await _frames(20)
+	failed = _check(failed, "mash_closed", not ui.is_overlay_open())
+	failed = _check(failed, "mash_no_stray_ghosts", ui.find_children("CarryGhost", "", true, false).is_empty())
+	main._on_carry3_bag_pressed()
+	await _frames(3)
+	failed = _check(failed, "mash_reopened", ui.is_overlay_open())
+	failed = _check(failed, "mash_never_climbed", main.phase == "rest" and main._campaign_on, main.phase)
+	## While the pack screen is up the room below takes no clicks at all.
+	failed = _check(failed, "mash_room_blocked", main.rope_exit._input_blocked())
+	ui._selection = before
+	ui._rebuild_lists()
+	await _frames(2)
+	return failed
+
+
+func _pool_cell(ui, uid: int) -> Control:
+	for c in ui._pool_host.get_children():
+		if c is Control and int(c.get_meta("uid", -1)) == uid:
+			var card: Control = c.get_node_or_null("ItemCard")
+			return card if card != null else c
+	return null
+
+
+func _click(ctl: Control) -> void:
+	if ctl == null or not is_instance_valid(ctl) or not ctl.is_inside_tree():
+		return
+	var at: Vector2 = ctl.get_global_transform_with_canvas() * (ctl.size * 0.5)
+
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	root.push_input(mv, true)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		root.push_input(ev, true)
+
+
+func _key(code: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
 
 
 ## Dead portal: only Climb is possible, so nothing expires or pays out, no bag.
