@@ -125,6 +125,7 @@ const CASCADE_TICKER := preload("res://scripts/cascade_ticker.gd")
 const POISON_POP := preload("res://scripts/poison_pop.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
+const HOVER_TELEGRAPH := preload("res://scripts/fx/hover_telegraph.gd")
 const ABILITY_LINK := preload("res://scripts/fx/ability_link.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYTEST_HUB := preload("res://scripts/playtest_hub.gd")
@@ -774,6 +775,7 @@ var btn_spin: Button
 var btn_done: Button
 var take_arc: Button
 var _shot_link: Node2D
+var _hover_tele: Node2D
 var tex_block_arc: Texture2D
 var _take_burst: Control
 var _take_style_base: Dictionary = {}
@@ -2036,6 +2038,10 @@ func _build_ui() -> void:
 	_shot_link.name = "StraightShotLink"
 	add_child(_shot_link)
 	_shot_link.visible = false
+	_hover_tele = HOVER_TELEGRAPH.new()
+	_hover_tele.name = "HoverTelegraph"
+	add_child(_hover_tele)
+	_hover_tele.visible = false
 
 	draft_gate = DRAFT_GATE.new()
 	add_child(draft_gate)
@@ -12103,6 +12109,7 @@ func _on_slice_hovered(index: int) -> void:
 			return
 		_idle_inspect()
 		_apply_preview({})
+		_clear_hover_telegraph()
 		return
 	if index != _hover_slice and sfx and phase != "spinning":
 		sfx.hover()
@@ -12114,6 +12121,7 @@ func _on_slice_hovered(index: int) -> void:
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
+	_show_slice_hover_telegraph(index)
 	_tutorial_on_slice_hover(index)
 
 
@@ -12360,6 +12368,7 @@ func _on_spin() -> void:
 		_unspin_armed = false
 	_await_first_spin = false
 	_cancel_spent_item_vfx()
+	_clear_hover_telegraph()
 	phase = "spinning"
 	FRAME_METRICS.span_begin("spin_to_callout")
 	# Drop cached gutter layout — next place after land must run full work.
@@ -12687,6 +12696,7 @@ func _lock_item_fx() -> void:
 
 
 func _on_done() -> void:
+	_clear_hover_telegraph()
 	if phase != "fighting" or facing_index < 0:
 		return
 	if not pending_waste.is_empty():
@@ -25370,6 +25380,180 @@ func _clear_huntsman_threat_link() -> void:
 		_shot_link.clear_link()
 
 
+## --- Pillar 2 hover telegraph (logic lives in scripts/fx/hover_telegraph.gd) ---
+
+func _clear_hover_telegraph() -> void:
+	if _hover_tele != null and is_instance_valid(_hover_tele) and _hover_tele.has_method("clear"):
+		_hover_tele.clear()
+	if wheel_view != null and wheel_view.has_method("clear_hover_telegraph_seats"):
+		wheel_view.clear_hover_telegraph_seats()
+
+
+func _hover_tele_arrow_pos(dir: int) -> Vector2:
+	var btn: Button = btn_move_left if dir == 1 else btn_move_right
+	if btn != null and btn.visible:
+		if btn.has_method("count_global_pos") and dir == 1:
+			return btn.count_global_pos()
+		return btn.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _hover_tele_spin_pos() -> Vector2:
+	if btn_spin != null and btn_spin.visible:
+		return btn_spin.get_global_rect().get_center()
+	if wheel_view != null and wheel_view.has_method("rim_global"):
+		return wheel_view.rim_global()
+	return Vector2.ZERO
+
+
+func _hover_tele_take_pos() -> Vector2:
+	if take_arc != null and take_arc.visible:
+		if take_arc.has_method("threat_line_end_global"):
+			return take_arc.threat_line_end_global()
+		return take_arc.get_global_rect().get_center()
+	if btn_done != null:
+		return btn_done.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _hover_tele_hub_pos() -> Vector2:
+	if wheel_view != null and wheel_view.has_method("hub_center_global"):
+		return wheel_view.hub_center_global()
+	if wheel_view != null:
+		return wheel_view.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _hover_tele_seat_pos(i: int) -> Vector2:
+	if wheel_view != null and wheel_view.has_method("slice_portrait_global"):
+		return wheel_view.slice_portrait_global(i)
+	return Vector2.ZERO
+
+
+func _hover_tele_hand_pos(uid: int) -> Vector2:
+	var p: Vector2 = _item_card_global(uid)
+	if p == Vector2.ZERO:
+		p = _hotbar_card_global(uid)
+	return p
+
+
+func _present_hover_tele_spec(spec: Dictionary, target_pos: Vector2) -> void:
+	if _hover_tele == null or not is_instance_valid(_hover_tele):
+		return
+	var links: Array = []
+	var seats: Array = []
+	var seat_colors: Array = []
+	var hand_marks: Array = []
+	var entries: Array = spec.get("entries", [])
+	for raw in entries:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var e: Dictionary = raw
+		var col: Color = HOVER_TELEGRAPH.color_for_key(str(e.get("color_key", "warn")))
+		var label: String = str(e.get("label", ""))
+		var from_pos := Vector2.ZERO
+		var to_pos: Vector2 = target_pos
+		if e.has("from_seat") and e.has("seat"):
+			from_pos = _hover_tele_seat_pos(int(e.get("from_seat", -1)))
+			to_pos = _hover_tele_seat_pos(int(e.get("seat", -1)))
+		elif e.has("seat"):
+			from_pos = _hover_tele_seat_pos(int(e.get("seat", -1)))
+			seats.append(int(e.get("seat", -1)))
+			seat_colors.append(col)
+		elif e.has("hand_uid"):
+			from_pos = _hover_tele_hand_pos(int(e.get("hand_uid", -1)))
+			hand_marks.append({"pos": from_pos, "color": col, "label": label})
+			## Line still runs from hand card to the hovered control.
+		elif bool(e.get("hub", false)):
+			from_pos = _hover_tele_hub_pos()
+		else:
+			continue
+		if from_pos == Vector2.ZERO or to_pos == Vector2.ZERO:
+			continue
+		links.append({"from": from_pos, "to": to_pos, "color": col, "label": label, "kind": str(e.get("kind", ""))})
+	## Also pulse any seats listed without entries.
+	for s in spec.get("seats", []):
+		var si: int = int(s)
+		if not seats.has(si):
+			seats.append(si)
+			seat_colors.append(HOVER_TELEGRAPH.WARN)
+	if _hover_tele.has_method("show_links"):
+		_hover_tele.show_links(links, seats, hand_marks)
+	if wheel_view != null and wheel_view.has_method("set_hover_telegraph_seats"):
+		wheel_view.set_hover_telegraph_seats(seats, seat_colors)
+
+
+func _on_move_arrow_hovered(dir: int) -> void:
+	## Arrow only emits while enabled/clickable; telegraph Move reactions.
+	if phase != "fighting" and phase != "ready":
+		return
+	var arrow_pos: Vector2 = _hover_tele_arrow_pos(dir)
+	var spec: Dictionary = HOVER_TELEGRAPH.move_links_spec(wheel, hotbar, facing_index, dir, moves_left)
+	## Monster / hand → hovered arrow.
+	_present_hover_tele_spec(spec, arrow_pos)
+
+
+func _on_move_arrow_unhovered(_dir: int) -> void:
+	_clear_hover_telegraph()
+
+
+func _show_spin_hover_telegraph() -> void:
+	var threat: Dictionary = HOVER_TELEGRAPH.spin_threat_ids(wheel, hotbar, player_poison, moves_left)
+	var kinds: Dictionary = threat.get("kinds", {})
+	var entries: Array = []
+	var seats: Array = []
+	for id in kinds.keys():
+		var info: Dictionary = kinds[id]
+		var label: String = str(info.get("label", ""))
+		var col_key := "warn"
+		if id == "player_poison" or id == "plague_doctor" or id == "speed_demon":
+			col_key = "poison"
+		for si in info.get("seats", []):
+			seats.append(int(si))
+			entries.append({"kind": id, "seat": int(si), "label": label, "color_key": col_key})
+		for uid in info.get("hand_uids", []):
+			entries.append({"kind": id, "hand_uid": int(uid), "label": label, "color_key": col_key})
+		if bool(info.get("hub", false)):
+			entries.append({"kind": id, "hub": true, "label": label, "color_key": col_key})
+	_present_hover_tele_spec({"seats": seats, "entries": entries}, _hover_tele_spin_pos())
+
+
+func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
+	if phase != "fighting" or facing_index < 0:
+		_clear_hover_telegraph()
+		return
+	var view: Dictionary = _item_view(it)
+	var gain: int = 0
+	if _item_grants_block(it) and bool(view.get("can_use", false)):
+		gain = maxi(0, int(view.get("n", 0)))
+		if _twins_double_blk(gain):
+			gain *= 2
+	var target: int = facing_index
+	var card_pos: Vector2 = Vector2.ZERO
+	if card != null and is_instance_valid(card):
+		card_pos = card.global_position + card.size * 0.5
+	else:
+		card_pos = _hover_tele_hand_pos(int(it.get("uid", -1)))
+	var spec: Dictionary = HOVER_TELEGRAPH.item_links_spec(
+		wheel, hotbar, facing_index, it, blk, _item_grants_block(it), _item_deals_attack(it), gain, target
+	)
+	_present_hover_tele_spec(spec, card_pos)
+
+
+func _show_take_hover_telegraph() -> void:
+	var spec: Dictionary = HOVER_TELEGRAPH.take_links_spec(wheel, hotbar, facing_index)
+	_present_hover_tele_spec(spec, _hover_tele_take_pos())
+
+
+func _show_slice_hover_telegraph(index: int) -> void:
+	if phase != "fighting" and phase != "ready":
+		_clear_hover_telegraph()
+		return
+	var spec: Dictionary = HOVER_TELEGRAPH.slice_links_spec(wheel, index)
+	## Seat-to-seat: target unused; entries carry from_seat/seat.
+	_present_hover_tele_spec(spec, _hover_tele_seat_pos(index))
+
+
 func _huntsman_incoming_extra(attacker: int, left_blk: int, buckler_ok: bool) -> Dictionary:
 	## Extra Take damage from Straight Shot watchers. Returns {dmg, blk, buckler_ok}.
 	var dmg_total: int = 0
@@ -29929,6 +30113,7 @@ func _on_spin_hover(on: bool) -> void:
 		sfx.play_event(&"wheel.spin_hover")
 	if not on or phase != "ready":
 		_apply_preview({})
+		_clear_hover_telegraph()
 		return
 	var p: Dictionary = {}
 	for i in range(wheel.size()):
@@ -29938,6 +30123,7 @@ func _on_spin_hover(on: bool) -> void:
 		if bool(s.get("atk_variable", false)) or bool(s.get("hp_variable", false)):
 			p[i] = {"mark": "spin"}
 	_apply_preview(p)
+	_show_spin_hover_telegraph()
 
 
 func _on_place_hover(on: bool) -> void:
@@ -32582,15 +32768,18 @@ func _on_done_hover(on: bool) -> void:
 	if not on or phase != "fighting":
 		_ghost_hp = -1
 		_refresh_hearts()
+		_clear_hover_telegraph()
 		return
 	if sfx:
 		sfx.hover()
 	if _selector_take_word() != "":
 		_ghost_hp = -1
 		_refresh_hearts()
+		_clear_hover_telegraph()
 		return
 	_ghost_hp = maxi(0, hp - _incoming_hit())
 	_refresh_hearts()
+	_show_take_hover_telegraph()
 
 
 func _on_done_press(down: bool) -> void:
@@ -33806,12 +33995,18 @@ func _build_move_ui() -> void:
 	btn_move_left.pointing = -1
 	btn_move_left.tooltip_text = PLAYER_COPY.text("combat.move_left", "◀ Move")
 	btn_move_left.pressed.connect(_on_move_left)
+	if btn_move_left.has_signal("arrow_hovered"):
+		btn_move_left.arrow_hovered.connect(_on_move_arrow_hovered)
+		btn_move_left.arrow_unhovered.connect(_on_move_arrow_unhovered)
 	move_box.add_child(btn_move_left)
 	btn_move_right = MOVE_ARROW.new()
 	btn_move_right.name = "MoveRight"
 	btn_move_right.pointing = 1
 	btn_move_right.tooltip_text = PLAYER_COPY.text("combat.move_right", "Move ▶")
 	btn_move_right.pressed.connect(_on_move_right)
+	if btn_move_right.has_signal("arrow_hovered"):
+		btn_move_right.arrow_hovered.connect(_on_move_arrow_hovered)
+		btn_move_right.arrow_unhovered.connect(_on_move_arrow_unhovered)
 	move_box.add_child(btn_move_right)
 	take_arc = TAKE_ARC.new()
 	take_arc.name = "TakeArc"
@@ -34060,10 +34255,12 @@ func _sync_move_ui() -> void:
 
 
 func _on_move_left() -> void:
+	_clear_hover_telegraph()
 	_try_move(1)
 
 
 func _on_move_right() -> void:
+	_clear_hover_telegraph()
 	_try_move(-1)
 
 
@@ -35392,6 +35589,7 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 	_place_fly(card)
 	if shrouded:
 		_apply_preview({})
+		_clear_hover_telegraph()
 	else:
 		_apply_preview(_preview_from_item(it))
 		## Padlock: show the top-deck monster on the crate peek + inspect plate.
@@ -35403,6 +35601,7 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 		## Wastebasket hover: highlight other hotbar cards as discardable targets.
 		if str(_ops_of(it).get("kind", "")) == "discard_blk" and fighting_now:
 			_waste_hover_mark_targets(int(it.get("uid", -1)))
+		_show_item_hover_telegraph(it, card)
 	_refresh_blk(false)
 	_refresh_hearts()
 	if not shrouded:
@@ -35498,6 +35697,7 @@ func _on_item_unhovered() -> void:
 		_refresh_hearts()
 	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("set_padlock_telegraph"):
 		dungeon_deck_ui.set_padlock_telegraph(false)
+	_clear_hover_telegraph()
 	_clear_hover_preview()
 	if not pending_mark.is_empty() and phase == "fighting":
 		_apply_preview(_preview_mark_aim(str(pending_mark.get("kind", "")), _hover_slice))
