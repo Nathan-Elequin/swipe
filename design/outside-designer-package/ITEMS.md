@@ -77,7 +77,7 @@ Pool 1–5 maps to biomes via `data/campaign.json` `card_pools`. Pool −1 / 0 a
 | 1 | `blood_chalice` | Blood Chalice | heal | Heal equal to the amount of HP you most recently lost. | (HEAL = last HP lost) | heal_last_loss | 1 |
 | 1 | `knucklers` | Knucklers | atk | This gains +1 Attack for each Item you discard. | (Discarded Items) | atk_discard | 2 |
 | 1 | `left_bracer` | Left Bracer | blk | Block equal to the Neighboring enemy's Attack on the Left. | (Left Neighbor Attack) | blk_neighbor | 1 |
-| 1 | `sling` | Sling | utility | Turn any Item in your hand into a Marble, then Draw 1 Item | (any Item → Marble 0), then Draw 1 | sling | 1 |
+| 1 | `sling` | Sling | utility | Discard any Item in your hand and create a Marble, then Draw 1 Item | (Discard an Item → Marble 0), then Draw 1 | sling | 1 |
 | 1 | `spiked_shield` | Spiked Shield | atk | 3 Attack or 3 Block. Alternates on Item Use | (Attack 3) or (Block 3), then the other after each Item | shield_alt | 1 |
 | 2 | `bag_of_holding` | Bag Of Holding | utility | Bag an enemy with less HP than you. | (ENEMY HP < YOUR HP). They go in the bag. | bag_hold | 1 |
 | 2 | `kiss_of_death` | Kiss Of Death | defeat | Mark a Neighbor with 4 Poison and change their ability to Lifelink. | Neighbor: 4 Poison + Lifelink | kiss_of_death | 1 |

@@ -16963,6 +16963,27 @@ func _seat_released_bag(snap: Dictionary) -> int:
 		if adventure:
 			m["slot"] = str(wheel[hole].get("slot", m.get("slot", "")))
 		wheel[hole] = m
+	elif adventure and wheel.size() >= CHALLENGE_SEATS:
+		## Defense-in-depth: Adventure never grows past 6 seats (Sling used to
+		## dump a captive onto a full wheel via wheel.append). Match Catapult's
+		## HP/Attack/poison snapshot, but push_front so the captive returns next.
+		var ejected := {
+			"id": str(m.get("card_id", "")),
+			"hp": int(m.get("hp", 0)),
+			"hp_max": int(m.get("hp_max", 0)),
+			"atk": maxi(0, int(m.get("atk", 0)) - int(m.get("aura_atk", 0))),
+			"poison": _poison_of(m),
+			"gaze_id": int(m.get("gaze_id", 0)),
+			"gaze_granted": true,
+		}
+		challenge_deck.push_front(ejected)
+		if dungeon_deck_ui:
+			dungeon_deck_ui.set_count(challenge_deck.size())
+		_sync_challenge_peek()
+		_reseat_slots()
+		_sync_wheel_stats()
+		_log("on_place", "%s returned to the deck" % str(m.get("name", "Monster")))
+		return -1
 	else:
 		wheel.append(m)
 		hole = wheel.size() - 1
@@ -28198,24 +28219,23 @@ func _sling_convert_options(skip_uid: int) -> Array:
 	return out
 
 
-func _sling_morph_into_marble(it: Dictionary) -> void:
-	if _bag_is_loaded(it):
-		var snap: Dictionary = _empty_bag(it)
-		if not snap.is_empty() and str(snap.get("kind", "monster")) != "empty":
-			_seat_released_bag(snap)
-	var keep_uid: int = int(it.get("uid", -1))
-	var fresh: Dictionary = _make_item("marble")
-	it.clear()
-	for k in fresh.keys():
-		it[k] = fresh[k]
-	it["uid"] = keep_uid
-	it["marble_n"] = 0
-	it["marble_monster"] = ""
-	it["cats_eye"] = false
-	it["petrified"] = false
-	it["petrify_n"] = 0
-	it["keep_after"] = false
-	it["spent"] = false
+func _sling_gain_marble() -> Dictionary:
+	## Fresh 0 Marble in the hotbar (not an in-place morph). Same token Bag of Marbles makes.
+	var tok: Dictionary = _make_item("marble")
+	tok["marble_n"] = 0
+	tok["marble_monster"] = ""
+	tok["cats_eye"] = false
+	tok["petrified"] = false
+	tok["petrify_n"] = 0
+	tok["keep_after"] = false
+	tok["spent"] = false
+	hotbar.append(tok)
+	_sort_hotbar()
+	_log("on_draft", "Marble 0")
+	if sfx:
+		sfx.play_event(&"hand.gain", {"card_id": "marble"})
+	_hotbar_sig = ""
+	return tok
 
 
 func _apply_sling_convert(sling: Dictionary, target_uid: int) -> void:
@@ -28227,8 +28247,12 @@ func _apply_sling_convert(sling: Dictionary, target_uid: int) -> void:
 		_undo_abort()
 		call_deferred("_refresh")
 		return
-	_log("on_item_use", "sling %s → Marble 0" % str(target.get("name", "?")))
-	_sling_morph_into_marble(target)
+	## Standard Discard of the target (Recycler, Knucklers, Echo, Bag of Holding —
+	## identical to discarding that card anywhere else). Then create a Marble.
+	_log("on_item_use", "sling discard %s → Marble 0" % str(target.get("name", "?")))
+	await _discard_from_hand(target_uid)
+	var marble: Dictionary = _sling_gain_marble()
+	var marble_uid: int = int(marble.get("uid", -1))
 	sling["spent"] = true
 	await _count_item_use()
 	_toss_item(int(sling.get("uid", -1)), false)
@@ -28241,7 +28265,7 @@ func _apply_sling_convert(sling: Dictionary, target_uid: int) -> void:
 		_undo_finish_item()
 		call_deferred("_refresh")
 		return
-	var marble_card = _hotbar_card_by_uid(target_uid)
+	var marble_card = _hotbar_card_by_uid(marble_uid)
 	if marble_card != null and marble_card.has_method("play_transform"):
 		marble_card.play_transform()
 	if hotbar.size() > _forced_hand_cap():
@@ -31825,7 +31849,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", "Draw a Card"))
 		"sling":
 			out["value"] = _value_bb("Marble", "0", gold)
-			out["body"] = str(it.get("ability", "Turn any Item in your hand into a Marble, then Draw 1 Item"))
+			out["body"] = str(it.get("ability", "Discard any Item in your hand and create a Marble, then Draw 1 Item"))
 		"hex":
 			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 6))), var_c)
 			out["equation"] = "Defeat at Spin 0"

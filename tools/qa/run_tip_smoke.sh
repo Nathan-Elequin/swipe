@@ -148,6 +148,16 @@ if [[ "$BALLCHAIN" -ne 0 ]]; then
   exit "$BALLCHAIN"
 fi
 
+# Sling Discard + Marble; Bag of Holding parity; Adventure seat cap.
+set +e
+"$GODOT_BIN" --headless --path "$ROOT" --script res://scripts/dev/sling_discard_selftest.gd
+SLING_DISCARD=$?
+set -e
+if [[ "$SLING_DISCARD" -ne 0 ]]; then
+  echo "SLING_DISCARD_SMOKE failed (exit $SLING_DISCARD)" >&2
+  exit "$SLING_DISCARD"
+fi
+
 # House rooms unlock after first successful full dungeon return (cabin doors only).
 chmod +x "$ROOT/tools/qa/run_house_unlock_first_return.sh"
 set +e

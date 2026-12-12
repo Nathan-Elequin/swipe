@@ -65,7 +65,7 @@
 		"item:shuriken": 1792692178.0,
 		"item:signpost": 1792449835.18609,
 		"item:sledgehammer": 1794630095.0,
-		"item:sling": 1793416800.0,
+		"item:sling": 1797055538.13005,
 		"item:smoke_bomb": 1792277000.0,
 		"item:spiked_flail": 1792194900.0,
 		"item:spiked_shield": 1793300400.0,
@@ -149,9 +149,9 @@
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
-	"item:sling": 1793416800.0,
+	"item:sling": 1797055538.13005,
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200.0,
 	"stamps": {},
-	"updated": "2026-12-12T00:00:49"
+	"updated": "2026-12-12T06:10:00"
 }
