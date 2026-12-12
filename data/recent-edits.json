@@ -71,7 +71,7 @@
 		"item:spiked_shield": 1793300400.0,
 		"item:spinning_top": 1794184781.0,
 		"item:stone_wall": 1794125579.34569,
-		"item:swift_sneaks": 1797021346,
+		"item:swift_sneaks": 1797035339.3754826,
 		"item:tesla_coil": 1794132468.53928,
 		"item:tithe_lantern": 1796963119.0,
 		"item:toll": 1792332114.0,
@@ -152,5 +152,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200.0,
 	"stamps": {},
-	"updated": "2026-12-11T20:35:46"
+	"updated": "2026-12-12T00:45:00Z"
 }
