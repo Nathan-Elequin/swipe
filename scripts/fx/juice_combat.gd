@@ -226,6 +226,18 @@ static func pulse_poison_edge(host: CanvasItem, seconds: float = 0.12) -> void:
 	tw.tween_callback(rect.queue_free)
 
 
+## Pillar 1 causal beat timing (readable cause → line → effect). Main owns the
+## await chain; these constants stay shared so selftests / FX helpers agree.
+const CAUSAL_LINE_TRAVEL_S := 0.22
+const CAUSAL_LINE_HOLD_S := 0.16
+const CAUSAL_INTER_SOURCE_S := 0.20
+
+
+## True when a causal beam should skip motion but still let callers update state.
+static func skip_causal_motion(host: Node) -> bool:
+	return reduce_motion_on(host)
+
+
 ## Family impact colour for ability slash.
 static func family_impact_color(family: String) -> Color:
 	match family:

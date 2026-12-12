@@ -45,7 +45,7 @@ func _run() -> void:
 	) or failed
 	var enter_i: int = main_src.find("func _maybe_speed_demon_enter")
 	if enter_i >= 0:
-		var enter_fn: String = main_src.substr(enter_i, 900)
+		var enter_fn: String = main_src.substr(enter_i, 1200)
 		failed = _check(
 			failed,
 			"enter announces slice",
@@ -58,12 +58,17 @@ func _run() -> void:
 		) or failed
 		failed = _check(
 			failed,
+			"enter wipe is all-modes (no adventure-only early return)",
+			enter_fn.find("if not _is_adventure_mode():") < 0
+		) or failed
+		failed = _check(
+			failed,
 			"enter respects silence",
 			enter_fn.find("_is_silenced") >= 0
 		) or failed
 	var spin_i: int = main_src.find("func _speed_demon_on_spin")
 	if spin_i >= 0:
-		var spin_fn: String = main_src.substr(spin_i, 900)
+		var spin_fn: String = main_src.substr(spin_i, 1600)
 		failed = _check(
 			failed,
 			"spin announces slice",
@@ -71,8 +76,13 @@ func _run() -> void:
 		) or failed
 		failed = _check(
 			failed,
-			"spin pulses moves grant",
-			spin_fn.find("await _pulse_moves_ui(false)") >= 0
+			"spin grants moves via crab rays/pop",
+			spin_fn.find("await _crab_move_rays") >= 0 and spin_fn.find("await _crab_pop_move_count") >= 0
+		) or failed
+		failed = _check(
+			failed,
+			"spin poison step when moves > 0",
+			spin_fn.find("_gain_player_poison") >= 0 and spin_fn.find("await _radiate_causal") >= 0
 		) or failed
 
 	## --- B.R.I.C.K.: slash on block + reopen beat ---

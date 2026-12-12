@@ -2636,12 +2636,7 @@
 				"kind": "move2_keep",
 				"n": 2.0
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"pool": 2,
 			"priority": 3,
 			"rarity": "rare",
