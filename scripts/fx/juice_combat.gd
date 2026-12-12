@@ -261,5 +261,18 @@ static func await_tween(host: Node, tw: Tween) -> void:
 	await AwaitUtil.bound_tween(host, tw)
 
 
+## Repeat-stack duration scale for multi-hit / combo sequences.
+## rep 0 → 1.0x, rep 1 → 0.5x, rep 2 → 0.25x, then floor at `floor_scale` (default 0.125x).
+static func repeat_dur_scale(rep_index: int, floor_scale: float = 0.125) -> float:
+	if rep_index <= 0:
+		return 1.0
+	return maxf(floor_scale, pow(0.5, float(rep_index)))
+
+
+## Scale a base beat by `repeat_dur_scale`, never below `min_s`.
+static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
+	return maxf(min_s, base_s * repeat_dur_scale(rep_index))
+
+
 ## R2-B Lane B item FX lives in juice_items.gd (coin flip / grief tear / bell rings).
 ## Keep this file additive-only for shared combat primitives.

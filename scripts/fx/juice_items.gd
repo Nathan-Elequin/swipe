@@ -95,7 +95,7 @@ static func grief_tear_mote(host: Node, from: Vector2, to: Vector2) -> void:
 
 
 ## Death Bell / Toll: 3 expanding purple shockwave rings at body center.
-static func bell_shockwaves(host: Node, at: Vector2) -> void:
+static func bell_shockwaves(host: Node, at: Vector2, dur_scale: float = 1.0) -> void:
 	if host == null or not is_instance_valid(host):
 		return
 	if JUICE.reduce_motion_on(host):
@@ -105,8 +105,9 @@ static func bell_shockwaves(host: Node, at: Vector2) -> void:
 	var tex: Texture2D = null
 	if ResourceLoader.exists(CIRCLE_05):
 		tex = load(CIRCLE_05) as Texture2D
+	var stagger: float = maxf(0.02, 0.08 * maxf(0.125, dur_scale))
 	for i in 3:
-		_spawn_shock_ring(host, at, tex, float(i) * 0.08)
+		_spawn_shock_ring(host, at, tex, float(i) * stagger)
 
 
 static func _spawn_shock_ring(host: Node, at: Vector2, tex: Texture2D, delay: float) -> void:
@@ -363,7 +364,7 @@ static func crowbar_defeat_spark(host: Node, at: Vector2, art = null) -> void:
 
 
 ## Fan Knives: one spinning knife streak from card → target + hit spark on arrival.
-static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null, dur_scale: float = 1.0) -> void:
 	if host == null or not is_instance_valid(host):
 		return
 	if from == Vector2.ZERO or to == Vector2.ZERO:
@@ -373,10 +374,11 @@ static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null) -
 			_spawn_ring(host, to, FAN_STEEL, 0.1)
 		, 3.0, 16.0, 47)
 		return
+	var flight: float = maxf(0.04, 0.18 * maxf(0.125, dur_scale))
 	var frames: Array = JUICE.fx_frames(art, "throwing_knife_spin")
 	var spr: Node2D = null
 	if not frames.is_empty():
-		spr = FX_ONESHOT.play(host, frames, from, 3.5, 18.0, true, 46)
+		spr = FX_ONESHOT.play(host, frames, from, 3.5, 18.0 / maxf(0.125, dur_scale), true, 46)
 	if spr == null:
 		spr = _make_knife_streak(host, from)
 	if spr == null:
@@ -386,8 +388,8 @@ static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null) -
 	spr.rotation = ang
 	var tw: Tween = host.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(spr, "global_position", to, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(spr, "rotation", ang + TAU * 1.5, 0.18)
+	tw.tween_property(spr, "global_position", to, flight).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "rotation", ang + TAU * 1.5, flight)
 	await AwaitUtil.bound_tween(host, tw)
 	if is_instance_valid(spr):
 		spr.queue_free()

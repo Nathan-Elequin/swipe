@@ -83,7 +83,7 @@ func _set_heavy(on: bool) -> void:
 		FX_BUDGET.end_heavy()
 
 
-func play(state: String, loops: int = 1) -> void:
+func play(state: String, loops: int = 1, dur_scale: float = 1.0) -> void:
 	set_process(true)
 	_set_heavy(FX_BUDGET.is_heavy_state(state))
 	_pending_hide = false
@@ -99,11 +99,11 @@ func play(state: String, loops: int = 1) -> void:
 		_loops_left = 1
 	visible = true
 	set_process(true)
-	_arm_state_juice(state)
+	_arm_state_juice(state, dur_scale)
 	queue_redraw()
 
 
-func _arm_state_juice(state: String) -> void:
+func _arm_state_juice(state: String, dur_scale: float = 1.0) -> void:
 	## R2-B #91 hero reactions. RM: white flash only on hit.
 	if _juice_tw != null and is_instance_valid(_juice_tw):
 		_juice_tw.kill()
@@ -113,6 +113,7 @@ func _arm_state_juice(state: String) -> void:
 	_lean_x = 0.0
 	_hop_y = 0.0
 	var reduce: bool = JUICE.reduce_motion_on(self)
+	var ds: float = maxf(0.125, dur_scale) if dur_scale > 0.0 else 1.0
 	match state:
 		"hit":
 			_white = 1.0
@@ -121,29 +122,29 @@ func _arm_state_juice(state: String) -> void:
 			_squash = Vector2(1.1, 0.9)
 			_kick_x = -6.0
 			_juice_tw = create_tween()
-			_juice_tw.tween_property(self, "_white", 0.0, 0.08)
-			_juice_tw.parallel().tween_property(self, "_squash", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			_juice_tw.parallel().tween_property(self, "_kick_x", 0.0, 0.18)
+			_juice_tw.tween_property(self, "_white", 0.0, maxf(0.025, 0.08 * ds))
+			_juice_tw.parallel().tween_property(self, "_squash", Vector2.ONE, maxf(0.025, 0.16 * ds)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_juice_tw.parallel().tween_property(self, "_kick_x", 0.0, maxf(0.025, 0.18 * ds))
 		"attack", "use":
 			if reduce:
 				return
 			_lean_x = 4.0
 			_juice_tw = create_tween()
-			_juice_tw.tween_property(self, "_lean_x", 4.0, 0.06)
-			_juice_tw.tween_property(self, "_lean_x", 0.0, 0.12)
+			_juice_tw.tween_property(self, "_lean_x", 4.0, maxf(0.025, 0.06 * ds))
+			_juice_tw.tween_property(self, "_lean_x", 0.0, maxf(0.025, 0.12 * ds))
 		"victory":
 			if reduce:
 				return
 			_hop_y = -10.0
 			_juice_tw = create_tween()
-			_juice_tw.tween_property(self, "_hop_y", -10.0, 0.08)
-			_juice_tw.tween_property(self, "_hop_y", 0.0, 0.14)
+			_juice_tw.tween_property(self, "_hop_y", -10.0, maxf(0.025, 0.08 * ds))
+			_juice_tw.tween_property(self, "_hop_y", 0.0, maxf(0.025, 0.14 * ds))
 		"block":
 			if reduce:
 				return
 			_squash = Vector2(0.95, 1.05)
 			_juice_tw = create_tween()
-			_juice_tw.tween_property(self, "_squash", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_juice_tw.tween_property(self, "_squash", Vector2.ONE, maxf(0.025, 0.16 * ds)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_:
 			_white = 0.0
 
