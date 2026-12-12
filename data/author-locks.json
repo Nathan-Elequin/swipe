@@ -1756,7 +1756,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-12",
 			"name": "Swift Sneaks"
 		},
 		"item:tesla_coil": {
@@ -6048,5 +6048,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-11"
+	"updated": "2026-12-12"
 }

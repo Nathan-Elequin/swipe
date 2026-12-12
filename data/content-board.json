@@ -2606,7 +2606,7 @@
 			"hp_formula": "",
 			"id": "swift_sneaks",
 			"kind": "item",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-12",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2647,7 +2647,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Change this to 'Rare' (Tier 3)",
+			"review_note": "",
 			"status": "todo",
 			"tier": 2.0
 		},
