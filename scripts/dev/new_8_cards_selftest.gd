@@ -95,9 +95,19 @@ func _check_monster_hooks() -> bool:
 	var mino_i: int = main_src.find("func _minotaur_on_full_block")
 	failed = _check(failed, "minotaur helper", mino_i >= 0) or failed
 	if mino_i >= 0:
-		var mino_fn: String = main_src.substr(mino_i, 1200)
+		var mino_fn: String = main_src.substr(mino_i, 1800)
 		failed = _check(failed, "minotaur announces slice", mino_fn.find("await _announce_slice") >= 0) or failed
-		failed = _check(failed, "minotaur punches atk", mino_fn.find("punch_atk") >= 0) or failed
+		failed = _check(
+			failed,
+			"minotaur full-speed portrait (no 1/3-speed flag)",
+			mino_fn.find(", true, true)") < 0
+			and mino_fn.find("_announce_slice(idx, Vector2.INF, false, true)") >= 0
+		) or failed
+		failed = _check(
+			failed,
+			"minotaur causal beam + stat count",
+			mino_fn.find("await _radiate_causal") >= 0 and mino_fn.find("await _play_stat_count") >= 0
+		) or failed
 		failed = _check(
 			failed,
 			"minotaur SFX fallback",
@@ -106,9 +116,19 @@ func _check_monster_hooks() -> bool:
 	var snitch_i: int = main_src.find("func _snitch_on_attack")
 	failed = _check(failed, "snitch helper", snitch_i >= 0) or failed
 	if snitch_i >= 0:
-		var snitch_fn: String = main_src.substr(snitch_i, 1400)
+		var snitch_fn: String = main_src.substr(snitch_i, 2000)
 		failed = _check(failed, "snitch announces slice", snitch_fn.find("await _announce_slice") >= 0) or failed
-		failed = _check(failed, "snitch punches atk", snitch_fn.find("punch_atk") >= 0) or failed
+		failed = _check(
+			failed,
+			"snitch full-speed portrait (no 1/3-speed flag)",
+			snitch_fn.find(", true, true)") < 0
+			and snitch_fn.find("_announce_slice(src, Vector2.INF, false, true)") >= 0
+		) or failed
+		failed = _check(
+			failed,
+			"snitch causal beam + stat count",
+			snitch_fn.find("await _radiate_causal") >= 0 and snitch_fn.find("await _play_stat_count") >= 0
+		) or failed
 		failed = _check(
 			failed,
 			"snitch SFX fallback",
@@ -134,6 +154,11 @@ func _check_monster_hooks() -> bool:
 			flush_fn.find("await _announce_slice") >= 0
 			and flush_fn.find('_sfx_ability("lurker")') >= 0
 		) or failed
+		failed = _check(
+			failed,
+			"lurker flush full-speed (no 1/3-speed flag)",
+			flush_fn.find(", true, true)") < 0
+		) or failed
 	failed = _check(
 		failed,
 		"exhaustion fly-in helper",
@@ -142,14 +167,22 @@ func _check_monster_hooks() -> bool:
 	var spin_i: int = main_src.find("func _apply_lurker_on_spin")
 	failed = _check(failed, "lurker spin helper", spin_i >= 0) or failed
 	if spin_i >= 0:
-		var spin_fn: String = main_src.substr(spin_i, 1400)
-		failed = _check(failed, "lurker spin punches hp", spin_fn.find("punch_hp") >= 0) or failed
-		failed = _check(failed, "lurker spin punches atk", spin_fn.find("punch_atk") >= 0) or failed
+		var spin_fn: String = main_src.substr(spin_i, 2200)
+		failed = _check(
+			failed,
+			"lurker spin causal beam + stat count",
+			spin_fn.find("await _radiate_causal") >= 0 and spin_fn.find("await _play_stat_count") >= 0
+		) or failed
 		failed = _check(
 			failed,
 			"lurker spin announces or SFX",
 			spin_fn.find("await _announce_slice") >= 0
 			and spin_fn.find('_sfx_ability("lurker")') >= 0
+		) or failed
+		failed = _check(
+			failed,
+			"lurker spin full-speed (no 1/3-speed flag)",
+			spin_fn.find(", true, true)") < 0
 		) or failed
 	return failed
 

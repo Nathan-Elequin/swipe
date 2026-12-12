@@ -2606,7 +2606,7 @@
 			"hp_formula": "",
 			"id": "swift_sneaks",
 			"kind": "item",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-12",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2636,20 +2636,15 @@
 				"kind": "move2_keep",
 				"n": 2.0
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"pool": 2,
 			"priority": 3,
-			"rarity": "uncommon",
+			"rarity": "rare",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Change this to 'Rare' (Tier 3)",
+			"review_note": "",
 			"status": "todo",
-			"tier": 2
+			"tier": 3
 		},
 		{
 			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
