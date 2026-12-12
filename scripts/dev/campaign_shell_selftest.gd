@@ -361,6 +361,45 @@ func _init() -> void:
 		var want_n: int = int(expect_deadly[biome_id2])
 		failed = _check(failed, "seed %s deadly count" % biome_id2, one_tel2.size() == want_n) or failed
 		failed = _check(failed, "seed %s deck 10" % biome_id2, (one_deal.get("ids", []) as Array).size() == 10) or failed
+	## Map plan shares one rank bag across b1..b5: 10 Deadly slots < 12 Deadlies, so
+	## no Boss telegraph repeats between biomes.
+	var plan_bosses := {}
+	var plan_boss_repeat := false
+	for biome_pb in ["b1", "b2", "b3", "b4", "b5"]:
+		for raw_pb in (deals.get(biome_pb, {}) as Dictionary).get("telegraph", []):
+			if plan_bosses.has(str(raw_pb)):
+				plan_boss_repeat = true
+			plan_bosses[str(raw_pb)] = true
+	failed = _check(failed, "seed plan never repeats a boss across biomes", not plan_boss_repeat and plan_bosses.size() == 10) or failed
+	## Big roster (no rank bag empties over 5 biomes): every seeded id is unique.
+	var wide_state: Dictionary = Shell.fresh_state()
+	var wide_roster: Array = _roster(30, 30, 12, false)
+	Shell.seed_next_run(rules, wide_state, wide_roster, 77)
+	var wide_deals: Dictionary = (wide_state.get("next_run", {}) as Dictionary).get("deals", {})
+	var wide_seen := {}
+	var wide_repeat := false
+	var wide_total := 0
+	for biome_w in ["b1", "b2", "b3", "b4", "b5"]:
+		for raw_w in (wide_deals.get(biome_w, {}) as Dictionary).get("ids", []):
+			wide_total += 1
+			if wide_seen.has(str(raw_w)):
+				wide_repeat = true
+			wide_seen[str(raw_w)] = true
+	failed = _check(failed, "seed plan never repeats any monster while bags last", not wide_repeat and wide_total == 50) or failed
+	## Mid-run reseed: plan skips Bosses already in the live bag, and never spends it.
+	var mid_state: Dictionary = Shell.fresh_state()
+	Shell.begin_run(mid_state, 0, false, false)
+	var mid_bosses: Array = ["d0", "d1"]
+	(mid_state["run"] as Dictionary)["mill_seen_monsters"] = {"1": [], "2": [], "3": mid_bosses.duplicate()}
+	Shell.seed_next_run(rules, mid_state, seed_roster, 55)
+	var mid_deals: Dictionary = (mid_state.get("next_run", {}) as Dictionary).get("deals", {})
+	var mid_hit := false
+	for biome_m in ["b1", "b2", "b3", "b4", "b5"]:
+		for raw_m in (mid_deals.get(biome_m, {}) as Dictionary).get("telegraph", []):
+			if mid_bosses.has(str(raw_m)):
+				mid_hit = true
+	failed = _check(failed, "mid-run plan skips bosses already dealt", not mid_hit) or failed
+	failed = _check(failed, "mid-run plan leaves the live bag alone", (Shell.mill_seen_monsters_of(mid_state).get("3", []) as Array) == mid_bosses and (Shell.mill_seen_monsters_of(mid_state).get("1", []) as Array).is_empty()) or failed
 	## Consume spends rank bags in outing order; repeats wait until that rank is empty.
 	var consume_rng := RandomNumberGenerator.new()
 	consume_rng.seed = 123
