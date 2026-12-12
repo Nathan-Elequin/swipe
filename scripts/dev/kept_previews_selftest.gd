@@ -159,7 +159,8 @@ func _run() -> void:
 		) or failed
 		peek.visible = true
 		await process_frame
-		peek.close()
+		## close() awaits JuiceHome overlay close before clearing visible.
+		await peek.close()
 		await process_frame
 		await process_frame
 		failed = _check(failed, "I07/I10 sack peek hidden on close", not peek.visible) or failed
