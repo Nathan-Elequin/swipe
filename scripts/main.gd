@@ -2140,6 +2140,8 @@ func _build_ui() -> void:
 		rope_exit.carry_bag_pressed.connect(_on_carry3_bag_pressed)
 	if rope_exit.has_signal("map_pressed"):
 		rope_exit.map_pressed.connect(_peek_campaign_map)
+	rope_exit.input_blocker = func() -> bool:
+		return carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
 	if rope_exit.has_signal("push_home"):
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
@@ -4175,6 +4177,10 @@ func _can_peek_campaign_map() -> bool:
 		return false
 	if content_ed != null and content_ed.visible:
 		return false
+	## Pack screen / bag reminder sit above the map layer: M there would open the map
+	## behind them and pause the tree under the player.
+	if carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open()):
+		return false
 	for n in get_tree().get_nodes_in_group("authoring_overlay"):
 		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
 			return false
@@ -5394,6 +5400,9 @@ func _carry_purse_left() -> int:
 
 ## Portal / Delve: commit whatever is in the bag right now.
 func commit_carry_selection_from_portal() -> void:
+	## Once per room: a second commit would count every carried item's trip twice.
+	if not _carry_limit_awaiting_commit:
+		return
 	_finish_carry_limit_choice(_carry_bag_selection.duplicate())
 	_carry_limit_awaiting_commit = false
 
@@ -5500,6 +5509,9 @@ func _on_carry3_bag_pressed() -> void:
 
 
 func _on_carry3_delve_requested() -> void:
+	## Already committed (double press): never walk deeper twice.
+	if not _carry_limit_awaiting_commit:
+		return
 	if not CARRY_PURSE.can_afford(_carry_purse, _purse_hand(), _carry_bag_selection):
 		return
 	commit_carry_selection_from_portal()
@@ -5510,7 +5522,9 @@ func _on_carry3_delve_requested() -> void:
 
 
 func _on_carry3_continue_without_packing() -> void:
-	## Reminder "No, continue" — current bag selection (often empty) is final.
+	## Reminder "Go as is" — current bag selection (the default load) is final.
+	if not _carry_limit_awaiting_commit:
+		return
 	commit_carry_selection_from_portal()
 	if rope_exit != null and rope_exit.has_method("proceed_deeper_after_carry"):
 		rope_exit.proceed_deeper_after_carry()
@@ -8164,6 +8178,7 @@ func _flush_midfight_holes(refresh: bool = true, force: bool = false) -> void:
 	if _undo_stale(token):
 		_flushing_holes = false
 		_walker_busy = false
+		await _kick_spin_after_holes(spin_after)
 		return
 	## The recenter's own refresh would be redone a few lines down in this frame.
 	if keep_uid >= 0 and phase == "fighting":
@@ -8176,6 +8191,7 @@ func _flush_midfight_holes(refresh: bool = true, force: bool = false) -> void:
 	if _undo_stale(token):
 		_flushing_holes = false
 		_walker_busy = false
+		await _kick_spin_after_holes(spin_after)
 		return
 	_flushing_holes = false
 	_walker_busy = false
@@ -8183,8 +8199,22 @@ func _flush_midfight_holes(refresh: bool = true, force: bool = false) -> void:
 	## An auto-Spin still needs the fresh wheel before it starts.
 	if refresh or (spin_after and phase == "ready" and facing_index < 0):
 		_refresh()
-	if spin_after and phase == "ready" and facing_index < 0:
-		await _maybe_auto_spin()
+	await _kick_spin_after_holes(spin_after)
+
+
+## Catapult / last-kill hole fill wants the next Spin. Nested `_maybe_auto_spin`
+## while the current Spin still holds `_auto_spin_lock` can skip that Spin in
+## Adventure (no Spin button), which is how Oligarch + Catapult froze Ready.
+func _kick_spin_after_holes(spin_after: bool) -> void:
+	if not spin_after:
+		return
+	if phase != "ready" or facing_index >= 0:
+		return
+	if _auto_spin_lock:
+		_auto_spin_again = true
+		_trace_resolve("auto-spin queued (holes; lock)")
+		return
+	await _maybe_auto_spin()
 
 
 func _challenge_holes_clockwise(from: int) -> Array[int]:
@@ -12739,6 +12769,14 @@ func _on_spin() -> void:
 		await _apply_boomerang_on_spin()
 	if phase == "fighting":
 		await _apply_oligarch_on_spin()
+	## Wealth Tax Catapult (or any forced item that ends the fight) must hand
+	## off like a player Catapult: fill holes and auto-spin. Do not fall into
+	## Imp / echo with facing_index already cleared.
+	if phase != "fighting":
+		_undo_arm()
+		_spin_inflight = false
+		await _unlock_if_fighting()
+		return
 	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
 		_undo_stack.append(_capture_run())
 		_redo_stack.clear()
@@ -13584,7 +13622,7 @@ func _maybe_auto_spin() -> void:
 	# lock is still held, so the inner auto-spin would skip and leave Ready
 	# with monsters still on the wheel (no Spin button in Adventure).
 	if _auto_spin_lock:
-		if _spin_inflight or _walker_busy:
+		if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_mark_busy():
 			_auto_spin_again = true
 			_trace_resolve("auto-spin queued (lock)")
 			return
@@ -19017,6 +19055,8 @@ func _apply_oligarch_on_spin() -> void:
 		_oligarch_forcing = false
 		_walker_restore(int(_seat))
 		_clear_fight_input_lock()
+		## Caller (`_on_spin`) fills holes and auto-spins when this item ended
+		## the fight (Catapult). Keep `_spin_after_holes` from that item.
 		if phase != "fighting":
 			return
 
