@@ -1265,15 +1265,23 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 
 ## Seed every biome's next-run deck once. Rank bags are spent on consume / arm_delve,
 ## not here, so a Crystal start is not starved by an unused Verdant preview.
+## b1..b5 share ONE preview bag (a copy of the live run's bag when a run is on), so
+## the map plan follows the same no-repeat-per-rank rule the real deals will.
 static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, seed: int) -> void:
 	normalize(state)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed != 0 else 1
+	var bag: Dictionary = empty_mill_seen()
+	var run: Variant = state.get("run", {})
+	if typeof(run) == TYPE_DICTIONARY and bool((run as Dictionary).get("active", false)):
+		var live: Variant = (run as Dictionary).get("mill_seen_monsters", {})
+		if typeof(live) == TYPE_DICTIONARY:
+			bag = _coerce_mill_seen((live as Dictionary).duplicate(true))
 	var deals: Dictionary = {}
 	for n in range(1, 6):
 		var pool := "b%d" % n
 		var slice: Array = rows_for_biome(rules, state, rows, pool)
-		var deal: Dictionary = compose(rules, rng, slice, pool, empty_mill_seen())
+		var deal: Dictionary = compose(rules, rng, slice, pool, bag)
 		deals[pool] = {
 			"ids": (deal.get("ids", []) as Array).duplicate(),
 			"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
