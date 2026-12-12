@@ -40,7 +40,7 @@ func _catalog_copy() -> bool:
 	failed = _check(
 		failed,
 		"catalog.ability",
-		str(card.get("ability", "")) == "Defeat any three units"
+		str(card.get("ability", "")) == "Defeat any three Enemies"
 	) or failed
 	failed = _check(
 		failed,
@@ -61,7 +61,7 @@ func _catalog_copy() -> bool:
 	failed = _check(
 		failed,
 		"board.ability",
-		str(board_card.get("ability", "")) == "Defeat any three units"
+		str(board_card.get("ability", "")) == "Defeat any three Enemies"
 	) or failed
 	## Peg hover copy uses Grandpa's Lantern (not Tithe / Grandfather).
 	var copy: Dictionary = SHELL.read_json("res://data/player-copy.json")
