@@ -1,0 +1,22 @@
+Dungeons: 300. Flail used in 282, never used in 18.
+When used: avg Attack 3.3, killed the enemy 241/394, avg fight # 4.8, avg your HP 4.1
+Attack when used: { '0': 85, '2': 105, '4': 98, '6': 77, '8': 24, '10': 3, '12': 2 }
+Times hurt so far, by fight number (avg):
+  fight  1: 0.01 times  → Flail would hit for 0.0
+  fight  2: 0.44 times  → Flail would hit for 0.9
+  fight  3: 0.90 times  → Flail would hit for 1.8
+  fight  4: 1.33 times  → Flail would hit for 2.7
+  fight  5: 1.61 times  → Flail would hit for 3.2
+  fight  6: 1.97 times  → Flail would hit for 3.9
+  fight  7: 2.24 times  → Flail would hit for 4.5
+  fight  8: 2.57 times  → Flail would hit for 5.1
+  fight  9: 2.93 times  → Flail would hit for 5.9
+  fight 10: 3.20 times  → Flail would hit for 6.4
+Times hurt by dungeon end: avg 3.76
+
+No extra card: 196/300
+As printed (2 per time hurt)         217/300  gain +21  (luck ±21)
+Starts at 2 (2 + 2 per time hurt)    248/300  gain +52  (luck ±21)
+Starts at 4 (4 + 2 per time hurt)    251/300  gain +55  (luck ±21)
+3 per time hurt                      234/300  gain +38  (luck ±21)
+Attack = total HP you are missing    210/300  gain +14  (luck ±22)

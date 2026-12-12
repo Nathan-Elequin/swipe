@@ -3294,9 +3294,21 @@
 				"call_name",
 				"atk_base",
 				"hp_base",
-				"tier"
+				"tier",
+				"explainer",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"count",
+				"priority",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
 			],
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-11",
 			"name": "Scorpion"
 		},
 		"monster:shadow_puppet": {
@@ -6048,5 +6060,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-12"
+	"updated": "2026-12-11"
 }
