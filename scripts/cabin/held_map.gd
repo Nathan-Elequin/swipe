@@ -1048,6 +1048,9 @@ func _press_flat(seal: WaxStamp) -> void:
 			tw2.tween_property(_sheet, "position:y", base_y + 2.0, 0.04)
 			tw2.tween_property(_sheet, "position:y", base_y, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			await AwaitUtil.bound_tween(self, tw2)
+	## The map can be closed while the press plays; then there is no tree to wait on.
+	if not is_inside_tree():
+		return
 	await get_tree().create_timer(0.05).timeout
 
 

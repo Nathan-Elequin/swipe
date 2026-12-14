@@ -10117,6 +10117,17 @@ func _ff_mouse_held() -> bool:
 	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
 
 
+func _hover_text_scale() -> float:
+	if in_tutorial or sfx == null or not sfx.has_method("hover_text_scale"):
+		return 1.0
+	return float(sfx.hover_text_scale())
+
+
+## The hover box's rectangle as drawn (Control.get_global_rect ignores scale).
+func _fly_tip_rect() -> Rect2:
+	return Rect2(fly_tip.global_position, fly_tip.size * fly_tip.scale)
+
+
 ## Show a moment banner. At most one per fight; the last-heart clear always shows, since
 ## it belongs to the dungeon, not the fight. Never waits and never blocks input.
 func _moment(kind: String) -> void:
@@ -32168,6 +32179,12 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		sz.x = maxf(sz.x, 280.0)
 	if bool(fly_tip.get("_pin_always")):
 		sz.x = maxf(sz.x, 250.0)
+	## Comfort setting "Hover text: large": the box is drawn bigger. `lay` is the size it is
+	## laid out at; `sz` from here on is the room it takes on screen, so every placement
+	## rule below keeps the bigger box on screen and off what it must not cover.
+	var lay: Vector2 = sz
+	var tip_k: float = _hover_text_scale()
+	sz = lay * tip_k
 	var anchor := Rect2()
 	var prefer_right := true
 	if near != null and is_instance_valid(near):
@@ -32271,8 +32288,9 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		if covers:
 			fly_tip.hide_plate()
 			return
+	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
-	fly_tip.size = sz
+	fly_tip.size = lay
 	if fly_tip.has_method("pin_always_def"):
 		fly_tip.pin_always_def()
 
@@ -36705,7 +36723,7 @@ func tutorial_item_plate_rects() -> Array:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return out
-	var r: Rect2 = fly_tip.get_global_rect()
+	var r: Rect2 = _fly_tip_rect()
 	if r.size.x < 8.0 or r.size.y < 8.0:
 		return out
 	out.append(r.grow(10.0))
@@ -37841,7 +37859,7 @@ func _tut_add_hover_plate_spot(spots: Array) -> void:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_add_breastplate_plate_spot(spots: Array) -> void:
@@ -37849,7 +37867,7 @@ func _tut_add_breastplate_plate_spot(spots: Array) -> void:
 		return
 	if str(fly_tip.edit_kind) != "item" or str(fly_tip.edit_id) != "breastplate":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
@@ -38516,7 +38534,7 @@ func _reconcile_hover_inspect() -> void:
 		return
 	var mouse: Vector2 = get_global_mouse_position()
 	## Keyword capsules / plate itself still count as "over" the inspect.
-	if fly_tip.get_global_rect().grow(4.0).has_point(mouse):
+	if _fly_tip_rect().grow(4.0).has_point(mouse):
 		return
 	if fly_tip.has_method("get") and fly_tip.get("_kw_stack") != null:
 		var stack: Control = fly_tip.get("_kw_stack") as Control
