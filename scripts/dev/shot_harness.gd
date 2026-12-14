@@ -522,6 +522,12 @@ func _shot_caught(filename: String) -> void:
 		main._sync_overlay()
 	# Defeat spotlight replaces the old Caught sheet (no Undo).
 	if main.defeat_spotlight != null and main.defeat_spotlight.has_method("debug_show_settled"):
+		## Show the run report the way a real defeat does (sample facts when the hand is empty).
+		if main.defeat_spotlight.has_method("configure_report"):
+			var ctx: Dictionary = main._defeat_report_ctx()
+			if str(ctx.get("monster", "")) == "":
+				ctx = {"monster": "Dragon", "area": "Crystal Cavern", "dungeon": 3, "items": [{"name": "Stone Wall", "new": true}, {"name": "Shield", "new": false}], "board_have": 3, "board_would": 4, "board_quota": 5}
+			main.defeat_spotlight.configure_report(main.DEFEAT_REPORT.lines(ctx))
 		main.defeat_spotlight.debug_show_settled(main.wheel_view, main.art)
 	await _wait(0.2)
 	if main.defeat_spotlight == null or not main.defeat_spotlight.visible:

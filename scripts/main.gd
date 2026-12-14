@@ -32,6 +32,7 @@ const P1 := preload("res://scripts/spinheritance_p1.gd")
 const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
+const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -13289,10 +13290,58 @@ func _player_down(skip_pose: bool = false) -> void:
 	if player_stage:
 		player_stage.hide_stage()
 	_hide_hypno()
+	## Gather the run report before the hand and the facing seat are cleared.
+	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
+		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
 	_discard_spent_items()
 	facing_index = -1
 	_refresh()
 	_kick_defeat_spotlight(skip_pose)
+
+
+## Facts for the defeat screen's report (see scripts/defeat_report.gd).
+func _defeat_report_ctx() -> Dictionary:
+	var ctx := {"dungeon": dungeon_index, "items": []}
+	if facing_index >= 0 and facing_index < wheel.size():
+		var m: Dictionary = wheel[facing_index]
+		if str(m.get("kind", "")) == "monster":
+			if _monster_shrouded(m):
+				ctx["monster"] = PLAYER_COPY.text("defeat.report.unseen", "Something you never saw")
+			else:
+				ctx["monster"] = str(m.get("name", "")).strip_edges()
+	var haul_ids: Array = []
+	var haul_pools := {}
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var cid: String = str(it.get("card_id", ""))
+		if cid == "":
+			continue
+		## Used up this fight: it was never coming home, so it is not "lost".
+		if bool(it.get("spent", false)) and not bool(it.get("keep_after", false)):
+			continue
+		var token: bool = BucketRules.is_token(items_by_id.get(cid, {}))
+		var on_board: bool = false
+		if home_cabin != null:
+			if home_cabin.has_method("is_cabinet_claimed"):
+				on_board = home_cabin.is_cabinet_claimed(cid)
+			elif home_cabin.has_method("is_swiped"):
+				on_board = home_cabin.is_swiped(cid)
+		var nm: String = str(it.get("name", "")).strip_edges()
+		if nm == "":
+			nm = str(items_by_id.get(cid, {}).get("name", cid))
+		(ctx["items"] as Array).append({"name": nm, "new": not token and not on_board})
+		if not token:
+			haul_ids.append(cid)
+			haul_pools[cid] = _campaign_pool_of_item(cid)
+	if _campaign_on and _campaign != null:
+		var pool: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		ctx["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, pool)
+		if not _endless_run():
+			ctx["board_quota"] = CAMPAIGN_SHELL.quota_of(_campaign.rules)
+			ctx["board_have"] = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
+			ctx["board_would"] = CAMPAIGN_SHELL.project_cabinet_count(_campaign.state, pool, haul_ids, haul_pools)
+	return ctx
 
 
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
