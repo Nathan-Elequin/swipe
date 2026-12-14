@@ -120,6 +120,8 @@ var lesson_tutorial_return_said: bool = false
 ## Pip purse lessons (pack screen first open; first last-trip payout).
 var lesson_carry_pips_said: bool = false
 var lesson_carry_expire_said: bool = false
+## First item offer that has a Reroll: bigger monsters, better loot, rerolls are scarce.
+var lesson_loot_reroll_said: bool = false
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -673,6 +675,10 @@ func mark_lesson_said(flag: String) -> void:
 			if lesson_carry_expire_said:
 				return
 			lesson_carry_expire_said = true
+		"loot_reroll":
+			if lesson_loot_reroll_said:
+				return
+			lesson_loot_reroll_said = true
 		_:
 			return
 	_save()
@@ -694,6 +700,8 @@ func needs_lesson(flag: String) -> bool:
 			return not lesson_carry_pips_said
 		"carry_expire":
 			return not lesson_carry_expire_said
+		"loot_reroll":
+			return not lesson_loot_reroll_said
 	return false
 
 
@@ -3839,6 +3847,7 @@ func _apply_defaults() -> void:
 	lesson_tutorial_return_said = false
 	lesson_carry_pips_said = false
 	lesson_carry_expire_said = false
+	lesson_loot_reroll_said = false
 
 
 func _migrate_v1() -> void:
@@ -3968,6 +3977,7 @@ func _read_v2(parsed: Dictionary) -> void:
 	lesson_tutorial_return_said = bool(parsed.get("lesson_tutorial_return_said", false))
 	lesson_carry_pips_said = bool(parsed.get("lesson_carry_pips_said", false))
 	lesson_carry_expire_said = bool(parsed.get("lesson_carry_expire_said", false))
+	lesson_loot_reroll_said = bool(parsed.get("lesson_loot_reroll_said", false))
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4028,6 +4038,7 @@ func _save() -> void:
 	data["lesson_tutorial_return_said"] = lesson_tutorial_return_said
 	data["lesson_carry_pips_said"] = lesson_carry_pips_said
 	data["lesson_carry_expire_said"] = lesson_carry_expire_said
+	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -4561,6 +4572,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 	lesson_tutorial_return_said = true
 	lesson_carry_pips_said = true
 	lesson_carry_expire_said = true
+	lesson_loot_reroll_said = true
 	seen_keywords = []
 	for kid in KeywordDefs.ids():
 		var sid := str(kid).strip_edges().to_lower()

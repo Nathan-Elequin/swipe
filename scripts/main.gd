@@ -7597,6 +7597,11 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			delve_draft_ui.set_final_item(false)
 		_sync_hub_cue()
 		var seq: int = _mill_seq
+		## One-time Nib line on the first offer that has a Reroll (never taught elsewhere).
+		## Not awaited, like the other run lessons: the offer never waits on Nib.
+		if allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
+			_mark_run_lesson_seen("nib.lesson.loot_reroll")
+			_say_run_lesson(["nib.lesson.loot_reroll"])
 		if is_inside_tree():
 			await get_tree().process_frame
 		if seq != _mill_seq:

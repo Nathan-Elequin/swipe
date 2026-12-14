@@ -1870,7 +1870,7 @@
 		{
 			"cat": "Extract",
 			"key": "extract.next_carry",
-			"text": "Next: {next}. Your hand and 1 reroll come with you.",
+			"text": "Next: {next}. Your pips decide what comes with you.",
 			"where": "Extract carry-forward when next stamp already live"
 		},
 		{
@@ -3738,7 +3738,7 @@
 			"cat": "Campaign",
 			"key": "rope.campaign.push_sub",
 			"where": "Extract Push deeper sub",
-			"text": "Carry this hand into the next delve.",
+			"text": "Die down there, and none of it comes home.",
 			"owner": "Spin",
 			"stub": true
 		},
@@ -8619,6 +8619,13 @@
 			"key": "carry.lasttrip.tip",
 			"text": "Last trip: turns into pips at the next portal.",
 			"where": "Item hover line for an item carried through one portal"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.loot_reroll",
+			"text": "Bigger monsters carry better loot. Don't fancy either one? Reroll deals you a fresh pair. You don't get many, so spend them where it counts.",
+			"where": "Nib, first item offer that has a Reroll"
 		},
 		{
 			"cat": "Nib",
