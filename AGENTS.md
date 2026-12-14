@@ -82,9 +82,10 @@ touches many places; search for an existing card of the same kind and follow eve
 ## Checking a change
 
 ```bash
-./tools/qa/run_tip_smoke.sh                    # load gate, every self-test, banned words
+./tools/qa/run_tip_smoke.sh                    # load gate, every self-test, banned words, web loading page
 SMOKE_ONLY=load_gate ./tools/qa/run_tip_smoke.sh   # just "does the game still load"
 python3 tools/qa/check_banned_words.py
+python3 tools/qa/check_web_shell.py              # the web loading page template
 ```
 
 Details are in `tests/README.md`. Cloud agents that cannot run Godot should at least read

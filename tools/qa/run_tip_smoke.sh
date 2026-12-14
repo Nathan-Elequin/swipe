@@ -13,7 +13,7 @@
 #   3. EVERY self-test runs, even after one fails. The curated list first (in its old
 #      order), then every other scripts/dev/*selftest*.gd found on disk, so a new
 #      self-test is picked up without editing this file.
-#   4. The banned-word check for text players read.
+#   4. The banned-word check for text players read, and the web loading page check.
 #   5. One summary. Exit 1 if anything failed that is not listed in
 #      tools/qa/smoke_known_failing.txt.
 #
@@ -299,6 +299,23 @@ if wanted "banned_words"; then
 		if [[ "$BW" -eq 0 ]]; then record banned_words 1; else record banned_words 0 "new retired words in player text"; fi
 	else
 		echo "Note: no Python found; banned-word check skipped."
+	fi
+fi
+
+# The web loading page is a template Godot fills in at export. A lost placeholder means a
+# page that never starts the game, so check it here, without needing an export.
+if wanted "web_shell"; then
+	PY_BIN=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY_BIN="$c"; break; fi
+	done
+	if [[ -n "$PY_BIN" ]]; then
+		"$PY_BIN" tools/qa/check_web_shell.py >"$LOG_DIR/web_shell.log" 2>&1
+		WS=$?
+		grep -E '^WEB_SHELL_' "$LOG_DIR/web_shell.log" || true
+		if [[ "$WS" -eq 0 ]]; then record web_shell 1; else record web_shell 0 "web loading page is broken"; fi
+	else
+		echo "Note: no Python found; web loading page check skipped."
 	fi
 fi
 
