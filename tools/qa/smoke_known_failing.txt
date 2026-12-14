@@ -10,11 +10,6 @@ anim_r2_items_selftest          # does not parse
 clarity_pillar1_selftest        # does not parse (this is the Pillar 1 "causal beats" test)
 new_8_cards_selftest            # does not parse (this is the test for the eight newest cards)
 
-# Possible real freeze, worth a look in the game: after spinning onto a Bear Trap the fight
-# is still busy 35 seconds later, then Godot crashes.
-bear_trap_spin_selftest         # spin onto a Bear Trap never settles
-imp_escort_trap_selftest        # Imp escort over a Bear Trap never settles
-
 # Assertions that no longer match the game. Each needs a decision: is the game wrong or the test?
 anim_overhaul_ui_selftest       # expects tweens/breathing to keep running while paused
 anim_r2_home_selftest           # expects an overlay to pause processing
