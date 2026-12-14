@@ -215,7 +215,9 @@ if wanted "load_gate"; then
 	echo "== Load gate: every shipped script parses =="
 	run_capped "$LOG_DIR/load_gate_parse.log" "$GODOT_BIN" --headless --path "$ROOT" --script res://tools/qa/parse_gate.gd
 	grep -E '^PARSE_GATE_' "$LOG_DIR/load_gate_parse.log" || true
-	if ! grep -q '^PARSE_GATE_OK' "$LOG_DIR/load_gate_parse.log"; then
+	# A script that fails to compile can still load as an object, so the OK line alone
+	# is not enough: any script error in this log fails the gate.
+	if ! grep -q '^PARSE_GATE_OK' "$LOG_DIR/load_gate_parse.log" || grep -qE "$ERROR_RE" "$LOG_DIR/load_gate_parse.log"; then
 		echo "LOAD GATE FAILED: a shipped script does not parse. The game will not start (F5 will not load)." >&2
 		grep -E "$ERROR_RE" "$LOG_DIR/load_gate_parse.log" | awk '!seen[$0]++' | head -n 30 >&2
 		echo "Fix this first. No self-test was run." >&2
