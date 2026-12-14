@@ -2,6 +2,50 @@
 
 Spinheritance has **no GUT / gdUnit4** addons yet. Headless checks are thin `SceneTree` scripts under `scripts/dev/*_selftest.gd` and `tools/qa/*.gd`, run with Godot **4.7.2** (matches `project.godot` `config/features`).
 
+## The one command
+
+```bash
+./tools/qa/run_tip_smoke.sh
+```
+
+It is what CI runs on every PR and push to `playtest/latest`. In order:
+
+1. **Import**, retried (the 4.7.2 importer has a known late crash).
+2. **Load gate.** `tools/qa/parse_gate.gd` loads every script that ships (everything under `scripts/` except `scripts/dev/`, plus `addons/`), then the main scene boots for a few seconds. A script that does not parse, or a script error while starting, stops the run here with the error. This is the "F5 will not load" class of break.
+3. **Every self-test**, to the end. The curated list runs first, then every other `scripts/dev/*selftest*.gd` on disk. A new self-test needs no wiring: drop the file in and it runs. One failure no longer hides the rest.
+4. **Banned words** in text players read (`tools/qa/check_banned_words.py`, see below).
+5. **One summary** listing everything that failed. Exit `1` if anything failed that is not in `tools/qa/smoke_known_failing.txt`.
+
+Logs for each check are in `build/smoke/<name>.log` (uploaded as a CI artifact).
+
+`tools/qa/smoke_known_failing.txt` lists checks that were already red when the full list was switched on (2026-12-13). They still run and are reported as `known`, but do not fail the run. The list may only shrink: fix the test, delete its line. A listed test that starts passing is reported as `fixed` so the line gets removed.
+
+Useful knobs: `SMOKE_ONLY='sling|undo'` runs only checks whose name matches that pattern (`SMOKE_ONLY=load_gate` for just the gate). `SMOKE_SKIP_IMPORT=1` skips the import when the cache is already there. `SMOKE_CHECK_SEC` (300) caps one check.
+
+**Save safety.** The script points the game's save folder at a throwaway temp folder for everything it starts. Running a self-test by hand with plain `godot --script ...` writes to your real save.
+
+**Tests that write into the repo.** A few self-tests rewrite tracked files (for example `data/keyword-defs.json`). The summary ends with a note listing any file a test changed; review or discard those before committing.
+
+## Banned words
+
+```bash
+python3 tools/qa/check_banned_words.py           # exit 1 on a new hit
+python3 tools/qa/check_banned_words.py --list    # every hit, old ones included
+python3 tools/qa/check_banned_words.py --update  # shrink the baseline after a cleanup
+```
+
+Fails when text a player can read gains a retired word: the old "stolen items" word for monsters, Tier / Weak / Tough / Deadly as rank words, the old mode names, or "Swipe" as the game's name. It reads `data/player-copy.json`, card text in `data/catalog.json`, `data/lore.json`, `data/keyword-defs.json`, the name and description in `project.godot`, and prose string literals in shipped scripts. Hits that existed on 2026-12-13 are in `tools/qa/banned_words_baseline.json` and do not fail; only new ones do. The pre-commit hook runs the same check.
+
+## Speed scoreboard
+
+```bash
+python3 tools/qa/speed_scoreboard.py                               # size of build/web-playtest vs the budget
+./tools/bench/run_bench.sh mylabel
+python3 tools/qa/speed_scoreboard.py --bench build/bench/mylabel/summary.json --record "what changed"
+```
+
+Checks the web export's download size against `tools/qa/build_size_budget.json` (over budget = exit `1`; the itch workflow runs this before anything is pushed) and, with `--record`, adds a row to `docs/perf/scoreboard.md` with the sizes and the bench's turn timings. Lower the budget whenever the build shrinks.
+
 ## Tip smoke (tutorial rails)
 
 Catches Brand New / Skip / draft / choice / Harpy→Dragon / cabin-arrive **data + script** soft-lock classes without rendering or an Autopilot play-agent.
@@ -101,7 +145,7 @@ setup choice, not a game rule.
 
 A seed pins the staged fight and the input picks. Animations run on real time, so a
 timing race may not fail on every rerun of the same seed. It runs a few minutes per
-dozen seeds and is not wired into the Tip smoke CI job (that job has a 20-minute cap).
+dozen seeds and is not wired into the Tip smoke CI job.
 
 ## Related existing checks
 

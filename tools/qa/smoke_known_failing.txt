@@ -1,0 +1,31 @@
+# Checks that were already failing when the full self-test list was switched on (2026-12-13).
+# They still run on every build and show as "known" in the summary, but do not fail it.
+# This list may only shrink: fix the test (or delete it if it is obsolete), then delete its line.
+# One check name per line; anything after # is the reason. Recorded on Windows with Godot 4.7.2.
+
+# The test file itself no longer parses (it calls has_method() on a class instead of an
+# instance), so these four have not been testing anything:
+anim_overhaul_combat_selftest   # does not parse
+anim_r2_items_selftest          # does not parse
+clarity_pillar1_selftest        # does not parse (this is the Pillar 1 "causal beats" test)
+new_8_cards_selftest            # does not parse (this is the test for the eight newest cards)
+
+# Possible real freeze, worth a look in the game: after spinning onto a Bear Trap the fight
+# is still busy 35 seconds later, then Godot crashes.
+bear_trap_spin_selftest         # spin onto a Bear Trap never settles
+imp_escort_trap_selftest        # Imp escort over a Bear Trap never settles
+
+# Assertions that no longer match the game. Each needs a decision: is the game wrong or the test?
+anim_overhaul_ui_selftest       # expects tweens/breathing to keep running while paused
+anim_r2_home_selftest           # expects an overlay to pause processing
+flow_overhaul_selftest          # portal discovery copy differs from what the test expects
+return_flow_v2_selftest         # claimed plinth not lit; claim-after-poof order
+tonight_batch_selftest          # crab move rays, padlock flask pulse, padlock reward wait
+trophy_board_model_selftest     # board face sizes and rows changed
+trophy_board_ux_selftest        # name tag does not hide on mouse exit
+wheel_seat_from_facing_selftest # Fungal Colony seat pixels
+play_latest_selftest            # expects Brick and Speed Demon as the newest two cards
+
+# Depends on the machine, not the game:
+build_stamp_selftest            # needs data/build_stamp.txt, which is not in the repo
+playtest_commitment_selftest    # shells out to "python"; fails where only python3 or py exists
