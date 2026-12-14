@@ -63,7 +63,7 @@ If he omits tier, pick it after you know the bucket (see mix, below).
 
 - Tokens (bucket Token / −1). **Phoenix** is Token; **Phoenix Egg** is a mill monster.
 - **Smoke Bomb** — always one of the four opening items; extra, not one of the 10.
-- Mode-only cards (`adventure` / `challenge`) — sit extra in a bucket so Challenge-only and Adventure-only cancel. They do not fill the 10/5.
+- Mode-only cards: retired. There is one mode, the campaign (see `AGENTS.md`). Ignore any `adventure` / `challenge` marks left on old cards.
 - Pair extras: **Right Bracer** (`bracers`) sits in the same bucket as Left Bracer and does not count. The pair is one unlock. Add future pairs the same way (second card extra, same bucket).
 - Hold / retired.
 

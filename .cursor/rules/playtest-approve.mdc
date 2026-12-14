@@ -5,6 +5,9 @@ alwaysApply: true
 
 # Playtest folder and "approved"
 
+> **Read first (2026-12-13):** the live branch is `playtest/latest`, not `main` (`main` stopped on 2026-11-12). See `AGENTS.md`. Where this rule says `main`, the branch that friends play and PRs target is `playtest/latest`. `tools/dev/back-to-main.ps1` still checks out `main` and has not been updated.
+
+
 - On first use in a session: if `git config core.hooksPath` is empty, run `tools/dev/install-hooks.ps1` (turns on the pre-commit guard).
 
 - Nathan plays ONLY in `C:\Users\Natha\Documents\boss-rush`.
