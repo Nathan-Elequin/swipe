@@ -699,6 +699,9 @@ var _phase_for_ff: String = ""
 ## Moment banner (exact kill, big overkill, Boss blocked, last-heart clear). One per fight.
 var moment_callout = null
 var _moment_used_fight: bool = false
+## True once any hit of the current multi-hit swing got through, so a Boss that lands its
+## second hit is not celebrated as "blocked" on its first.
+var _moment_swing_leak: bool = false
 ## Phases where the player's Fight speed setting (and fast-forward) apply.
 const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
 ## The last engine time scale this script set. Outside a cascade we only re-sync the
@@ -13139,7 +13142,12 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return 0
 	blk = int(swing["blk"])
-	if MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
+	if hit_n <= 1:
+		_moment_swing_leak = false
+	if incoming > 0 or pierce:
+		_moment_swing_leak = true
+	## Only on the swing's last hit, and only if every hit of it was stopped.
+	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
 		_moment("boss_blocked")
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()

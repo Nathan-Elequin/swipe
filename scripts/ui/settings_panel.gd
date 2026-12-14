@@ -221,6 +221,18 @@ func layout_rows(row_h: float, gap: float) -> void:
 		_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, float(n) * (row_h + gap))
 
 
+## Hand the panel its sound-and-settings store after it was built. The title screen builds
+## its panel before the store exists; without this its sliders and Fight speed did nothing.
+func set_audio(audio) -> void:
+	_audio = audio
+	sync_from_audio()
+	apply_toggle_labels()
+
+
+func has_audio() -> bool:
+	return _audio != null
+
+
 func sync_from_audio() -> void:
 	if _audio == null:
 		return

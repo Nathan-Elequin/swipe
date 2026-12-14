@@ -34,6 +34,36 @@ func _init() -> void:
 	_check("lesson fires on an offer with a Reroll", main_src.find("allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen(\"nib.lesson.loot_reroll\")") >= 0)
 	_check("the offer never waits on Nib", main_src.find("await _say_run_lesson([\"nib.lesson.loot_reroll\"])") < 0)
 
+	_finish.call_deferred()
+
+
+## Nib really says the line, over the game, and one click puts her away.
+func _finish() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+	var main: Node = null
+	for i in 900:
+		await process_frame
+		var m: Node = root.get_node_or_null("Main")
+		if m != null and is_instance_valid(m) and ("_campaign" in m) and m._campaign != null:
+			main = m
+			break
+	_check("main boots", main != null)
+	if main != null:
+		for i in 30:
+			await process_frame
+		paused = false
+		main._say_run_lesson(["nib.lesson.loot_reroll"])
+		for i in 6:
+			await process_frame
+		var dlg = main._run_lesson_dialog
+		_check("Nib's speech box opens", dlg != null and dlg.is_open())
+		if dlg != null:
+			_check("it shows the reroll line", str(dlg._full) == COPY.text("nib.lesson.loot_reroll", ""))
+			dlg.advance()
+			dlg.advance()
+			for i in 6:
+				await process_frame
+			_check("one click-through closes it", not dlg.is_open())
 	print("ROPE_STAKES_FAIL" if failed else "ROPE_STAKES_OK")
 	quit(1 if failed else 0)
 

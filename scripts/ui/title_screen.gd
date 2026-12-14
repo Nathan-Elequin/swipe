@@ -71,8 +71,10 @@ func _ready() -> void:
 
 func set_audio(audio) -> void:
 	_audio = audio
-	if _settings_panel and _settings_panel.has_method("setup"):
-		pass
+	## The panel is built in _ready, before this is called: rebind it, or its volume
+	## sliders and Fight speed row silently do nothing on the title screen.
+	if _settings_panel and _settings_panel.has_method("set_audio"):
+		_settings_panel.set_audio(audio)
 
 
 func set_press_visible(on: bool) -> void:

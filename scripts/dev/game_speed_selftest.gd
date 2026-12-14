@@ -158,6 +158,23 @@ func _panel() -> void:
 	sfx.set_game_speed(was)
 	panel.queue_free()
 
+	## The title screen builds its own panel before the sound store exists. It must be
+	## handed the store afterwards, or the row (and the volume sliders) do nothing there.
+	var hub = main.playtest_hub
+	var title = hub._title_screen if hub != null and "_title_screen" in hub else null
+	if title == null and hub != null and hub.has_method("open_hub"):
+		hub.open_hub(false)
+		title = hub._title_screen
+	_check("title screen exists", title != null)
+	if title != null:
+		var tp = title.settings_panel_node()
+		_check("title settings panel has the settings store", tp != null and tp.has_audio())
+		if tp != null:
+			sfx.game_speed = 1.0
+			tp._btn_speed.pressed.emit()
+			_check("title: pressing Fight speed changes it", is_equal_approx(float(sfx.game_speed), 1.5) and str(tp._btn_speed.text).find("1.5x") >= 0)
+			sfx.set_game_speed(1.0)
+
 
 func _check(label: String, ok: bool) -> void:
 	if not ok:
