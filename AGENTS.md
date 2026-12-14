@@ -65,6 +65,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Home cabin, trophy boards, journal, map, packing room | `scripts/home_cabin.gd`, `scripts/cabin/` |
 | Animation and feedback | `scripts/fx/` |
 | Cards: stats, text, ability data | `data/catalog.json` (the game reads this; the in-game editor writes it) |
+| Saving any file under `data/` from the game | `scripts/stable_json.gd` (whole numbers stay whole, so a Save with no change is no diff) |
 | Which cards are live, and in which pool | `data/runtime.json` |
 | Every line of player-facing text, tutorial lines included | `data/player-copy.json` |
 | Journal and letters | `data/lore.json` |
