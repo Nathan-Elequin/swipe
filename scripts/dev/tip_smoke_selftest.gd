@@ -443,7 +443,7 @@ func _init() -> void:
 		_source_has_func("res://scripts/main.gd", "_apply_glass_asp_on_spin")
 		and _source_func_calls("res://scripts/main.gd", "_apply_glass_asp_on_spin", "_gain_player_poison")
 		and not _source_func_calls("res://scripts/main.gd", "_apply_glass_asp_on_spin", "_add_monster_poison")
-		and not _source_func_calls("res://scripts/main.gd", "_apply_glass_asp_on_spin", "_announce_slice")
+		and _source_func_calls("res://scripts/main.gd", "_apply_glass_asp_on_spin", "_announce_slice")
 		and not _source_func_calls("res://scripts/main.gd", "_apply_glass_asp_on_spin", "_chip_hp")
 	) or failed
 	failed = _check(

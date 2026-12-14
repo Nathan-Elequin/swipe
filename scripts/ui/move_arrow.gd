@@ -3,6 +3,11 @@ extends Button
 ## Painted with the same face, lip, and outline as the Take button.
 ## The moves count sits in a foot outline at the bottom of the pair, not on Take.
 
+## Pillar 2: hover telegraph. `dir` matches main move convention:
+## Left arrow emits +1, Right arrow emits −1 (only while enabled/clickable).
+signal arrow_hovered(dir: int)
+signal arrow_unhovered(dir: int)
+
 const BODY_W := 30.0
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 
@@ -19,6 +24,7 @@ var _down: bool = false
 var _breath_t: float = 0.0
 var _head_nudge: float = 0.0
 var _press_squash: float = 0.0
+var _hover_emit_on: bool = false
 
 
 func _ready() -> void:
@@ -33,11 +39,34 @@ func _ready() -> void:
 	add_theme_stylebox_override("pressed", empty)
 	add_theme_stylebox_override("focus", empty)
 	add_theme_stylebox_override("disabled", empty)
-	mouse_entered.connect(queue_redraw)
-	mouse_exited.connect(queue_redraw)
+	mouse_entered.connect(_on_mouse_entered_arrow)
+	mouse_exited.connect(_on_mouse_exited_arrow)
 	button_down.connect(_set_down.bind(true))
 	button_up.connect(_set_down.bind(false))
 	set_process(true)
+
+
+## Move dir for telegraph / try_move: Left (−1 paint) → +1, Right (+1 paint) → −1.
+func move_dir() -> int:
+	return 1 if pointing < 0 else -1
+
+
+func _on_mouse_entered_arrow() -> void:
+	queue_redraw()
+	if disabled or not visible:
+		return
+	_hover_emit_on = true
+	arrow_hovered.emit(move_dir())
+
+
+func _on_mouse_exited_arrow() -> void:
+	queue_redraw()
+	if _hover_emit_on:
+		_hover_emit_on = false
+		arrow_unhovered.emit(move_dir())
+	elif not disabled and visible:
+		## Safety: still notify unhover if parent missed enter while disabled then enabled mid-hover.
+		arrow_unhovered.emit(move_dir())
 
 
 func _set_down(on: bool) -> void:

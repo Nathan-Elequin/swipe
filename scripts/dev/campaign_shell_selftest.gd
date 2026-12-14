@@ -157,6 +157,19 @@ func _init() -> void:
 	failed = _check(failed, "reroll skips discards", kept.size() == 2 and not kept.has("w1") and not kept.has("w2")) or failed
 	var fallback: Array = Shell.take_pair(rng, [{"id": "only", "tier": 1}, {"id": "only", "tier": 1}], 1, ["only"])
 	failed = _check(failed, "reroll cannot soft-lock", fallback.size() == 2) or failed
+	var item_seen: Dictionary = Shell.empty_mill_seen()
+	var item_rng := RandomNumberGenerator.new()
+	item_rng.seed = 4
+	var item_mill: Array = [
+		{"id": "i1", "tier": 1}, {"id": "i2", "tier": 1}, {"id": "i3", "tier": 1}, {"id": "i4", "tier": 1},
+	]
+	var drawn_items: Array = []
+	for _n_item in 4:
+		var got_i: String = Shell.take_item_from_bag(item_rng, item_mill, item_seen, 1, [])
+		failed = _check(failed, "item bag unique %s" % got_i, got_i != "" and not drawn_items.has(got_i)) or failed
+		drawn_items.append(got_i)
+	var fifth: String = Shell.take_item_from_bag(item_rng, item_mill, item_seen, 1, [])
+	failed = _check(failed, "item bag resets after four", fifth != "" and drawn_items.has(fifth)) or failed
 	var mons: Array = _roster(8, 8, 4, true)
 	var deal: Dictionary = Shell.compose(rules, rng, mons, "b2")
 	var ids: Array = deal["ids"]
@@ -170,12 +183,11 @@ func _init() -> void:
 		failed = _check(failed, "boss present %s" % boss, ids.has(boss)) or failed
 	failed = _check(failed, "conflict respected", not (ids.has("d0") and ids.has("d1"))) or failed
 	var roster: Array = _roster(8, 8, 10, true)
-	var used: Array = []
-	var seen := {}
+	var mill_seen: Dictionary = Shell.empty_mill_seen()
 	var deal_rng := RandomNumberGenerator.new()
 	deal_rng.seed = 11
 	for biome_id in ["b1", "b2", "b3", "b4", "b5"]:
-		var one: Dictionary = Shell.compose(rules, deal_rng, roster, str(biome_id), used)
+		var one: Dictionary = Shell.compose(rules, deal_rng, roster, str(biome_id), mill_seen)
 		var one_ids: Array = one["ids"]
 		var one_tel: Array = one["telegraph"]
 		var want2: Vector3i = expect[str(biome_id)]
@@ -185,36 +197,60 @@ func _init() -> void:
 		failed = _check(failed, "%s deck deadly" % biome_id, _count_ids(one_ids, roster, 3) == want2.z) or failed
 		failed = _check(failed, "%s telegraph" % biome_id, one_tel.size() == want2.z) or failed
 		for tel_id in one_tel:
-			var sid := str(tel_id)
-			failed = _check(failed, "deadly once %s" % sid, not seen.has(sid)) or failed
-			seen[sid] = true
-			failed = _check(failed, "deadly dealt %s" % sid, one_ids.has(sid)) or failed
-	failed = _check(failed, "ten deadly across the save", seen.size() == 10 and used.size() == 10) or failed
-	var replay: Dictionary = Shell.compose(rules, deal_rng, roster, "b1", used)
+			failed = _check(failed, "deadly dealt %s" % tel_id, one_ids.has(str(tel_id))) or failed
+	## 8 Weak in the mill. b1 takes 6; b2's first leftover 2 must be the two b1 did not seat.
+	var mill_seen2: Dictionary = Shell.empty_mill_seen()
+	var bag_rng := RandomNumberGenerator.new()
+	bag_rng.seed = 11
+	var b1_deal: Dictionary = Shell.compose(rules, bag_rng, roster, "b1", mill_seen2)
+	var b1_weak := {}
+	for wid2 in b1_deal["ids"]:
+		if _count_ids([str(wid2)], roster, 1) == 1:
+			b1_weak[str(wid2)] = true
+	var leftover_weak: Array = []
+	for n in 8:
+		var wid3 := "w%d" % n
+		if not b1_weak.has(wid3):
+			leftover_weak.append(wid3)
+	failed = _check(failed, "b1 spends six unique weak", b1_weak.size() == 6) or failed
+	var b2_deal: Dictionary = Shell.compose(rules, bag_rng, roster, "b2", mill_seen2)
+	var b2_weak: Array = []
+	for wid4 in b2_deal["ids"]:
+		if _count_ids([str(wid4)], roster, 1) == 1:
+			b2_weak.append(str(wid4))
+	failed = _check(failed, "b2 still six-or-five weak mix", b2_weak.size() == 5) or failed
+	failed = _check(failed, "b2 leftover weak sit first", leftover_weak.size() == 2 and b2_weak.has(leftover_weak[0]) and b2_weak.has(leftover_weak[1])) or failed
+	var replay: Dictionary = Shell.compose(rules, deal_rng, roster, "b1", mill_seen)
 	var replay_ids: Array = replay["ids"]
 	failed = _check(failed, "replay still fills 10", replay_ids.size() == 10) or failed
-	failed = _check(failed, "replay adds no deadly", replay["telegraph"].size() == 0 and _count_ids(replay_ids, roster, 3) == 0) or failed
+	failed = _check(failed, "replay still seats mix deadly", _count_ids(replay_ids, roster, 3) == 1) or failed
 	var short_roster: Array = _roster(8, 8, 2, false)
-	var short_used: Array = []
+	var short_seen: Dictionary = Shell.empty_mill_seen()
 	var short_rng := RandomNumberGenerator.new()
 	short_rng.seed = 3
-	var first: Dictionary = Shell.compose(rules, short_rng, short_roster, "b1", short_used)
-	var second: Dictionary = Shell.compose(rules, short_rng, short_roster, "b2", short_used)
+	var first: Dictionary = Shell.compose(rules, short_rng, short_roster, "b1", short_seen)
+	var second: Dictionary = Shell.compose(rules, short_rng, short_roster, "b2", short_seen)
 	var first_deadly := ""
 	for fid in first["telegraph"]:
 		first_deadly = str(fid)
 	failed = _check(failed, "short b1 one deadly", _count_ids(first["ids"], short_roster, 3) == 1 and first["ids"].size() == 10) or failed
-	failed = _check(failed, "short b2 does not repeat", _count_ids(second["ids"], short_roster, 3) == 1 and second["ids"].size() == 10) or failed
-	failed = _check(failed, "short b2 different deadly", first_deadly != "" and not second["ids"].has(first_deadly)) or failed
+	failed = _check(failed, "short b2 keeps deadly mix", _count_ids(second["ids"], short_roster, 3) == 2 and second["ids"].size() == 10) or failed
+	var other_deadly := ""
+	for n_d in 2:
+		var did := "d%d" % n_d
+		if did != first_deadly:
+			other_deadly = did
+	failed = _check(failed, "short b2 spends leftover deadly", other_deadly != "" and second["ids"].has(other_deadly)) or failed
 	var memory: Dictionary = Shell.fresh_state()
+	Shell.begin_run(memory, 0, false, false)
 	var memory_rng := RandomNumberGenerator.new()
 	memory_rng.seed = 5
-	Shell.compose(rules, memory_rng, roster, "b5", memory["seen_deadly"])
-	failed = _check(failed, "run remembers deadly", memory["seen_deadly"].size() == 3) or failed
+	Shell.compose(rules, memory_rng, roster, "b5", Shell.mill_seen_monsters_of(memory))
+	failed = _check(failed, "run remembers deadly", (Shell.mill_seen_monsters_of(memory).get("3", []) as Array).size() == 3) or failed
 	Shell.begin_run(memory, 0, false, false)
-	failed = _check(failed, "new run forgets deadly", (memory["seen_deadly"] as Array).is_empty()) or failed
+	failed = _check(failed, "new run forgets mill bags", (Shell.mill_seen_monsters_of(memory).get("3", []) as Array).is_empty()) or failed
 	Shell.end_run(memory)
-	failed = _check(failed, "home stays empty deadly", (memory["seen_deadly"] as Array).is_empty()) or failed
+	failed = _check(failed, "home stays empty mill bags", (Shell.mill_seen_monsters_of(memory).get("3", []) as Array).is_empty()) or failed
 	var full: Dictionary = Shell.fresh_state()
 	for bi in Shell.biomes_of(rules):
 		var pool := str((bi as Dictionary).get("id", ""))
@@ -242,11 +278,12 @@ func _init() -> void:
 		failed = _check(failed, "endless climb %s" % _step, Shell.push_deeper(rules, full)) or failed
 	failed = _check(failed, "endless fifth visual abyss", Shell.current_biome_id(rules, full) == "b5") or failed
 	failed = _check(failed, "endless fifth mix three bosses", int(Shell.mix_for_state(rules, full).get("deadly", 0)) == 3) or failed
-	full["seen_deadly"] = ["keep_me"]
+	var wrap_seen: Dictionary = Shell.mill_seen_monsters_of(full)
+	wrap_seen["3"] = ["keep_me"]
 	failed = _check(failed, "endless wrap push", Shell.push_deeper(rules, full)) or failed
 	failed = _check(failed, "endless sixth visual verdant", Shell.current_biome_id(rules, full) == "b1") or failed
 	failed = _check(failed, "endless sixth mix abyss", int(Shell.mix_for_state(rules, full).get("deadly", 0)) == 3) or failed
-	failed = _check(failed, "endless loop resets deadlies", (full.get("seen_deadly", ["x"]) as Array).is_empty()) or failed
+	failed = _check(failed, "endless loop keeps mill bags", (Shell.mill_seen_monsters_of(full).get("3", []) as Array).has("keep_me")) or failed
 	failed = _check(failed, "endless loop mill all pools", Shell.mill_pool_open(rules, full, "b5")) or failed
 	Shell.note_endless_depth(full, 6)
 	failed = _check(failed, "endless depth includes death floor", int(full.get("endless_best", 0)) >= 6) or failed
@@ -301,13 +338,14 @@ func _init() -> void:
 	shell_new._copy_state(new_disk)
 	Shell.normalize(shell_new.state)
 	failed = _check(failed, "new save copies map_pieces", (shell_new.state["map_pieces"] as Array) == ["b2", "b3"]) or failed
-	failed = _check(failed, "new save copies mudroom_loadout", (shell_new.state["mudroom_loadout"] as Array) == ["smoke_bomb", "boot"]) or failed
+	## Package A sanitize keeps only a owned Tithe Lantern on the pegboard.
+	failed = _check(failed, "new save copies mudroom_loadout", (shell_new.state["mudroom_loadout"] as Array).is_empty()) or failed
 	failed = _check(failed, "new save copies pencil_fresh", (shell_new.state["pencil_fresh"] as Array).has("b2")) or failed
 	failed = _check(failed, "new save copies endless_best", int(shell_new.state.get("endless_best", 0)) == 4) or failed
 	failed = _check(failed, "new save copies banked", (shell_new.state["banked"] as Dictionary).has("net")) or failed
 	failed = _check(failed, "new save copies run biome", int((shell_new.state["run"] as Dictionary).get("biome_index", -1)) == 2) or failed
 	failed = _check(failed, "old save next_run default", typeof(shell_old.state.get("next_run", null)) == TYPE_DICTIONARY and (shell_old.state["next_run"] as Dictionary).is_empty()) or failed
-	## Living map: seed_next_run gives 1/2/2/2/3 unique Deadlies; seen_deadly untouched.
+	## Living map: seed_next_run fills mix counts; rank bags stay empty until consume.
 	var seed_state: Dictionary = Shell.fresh_state()
 	var seen_before: Array = (seed_state["seen_deadly"] as Array).duplicate()
 	var seed_roster: Array = _roster(8, 8, 12, false)
@@ -316,7 +354,6 @@ func _init() -> void:
 	var deals: Dictionary = next_run.get("deals", {})
 	failed = _check(failed, "seed stores seed", int(next_run.get("seed", 0)) == 99) or failed
 	failed = _check(failed, "seed leaves seen_deadly", (seed_state["seen_deadly"] as Array) == seen_before) or failed
-	var all_tel: Array = []
 	var expect_deadly := {"b1": 1, "b2": 2, "b3": 2, "b4": 2, "b5": 3}
 	for biome_id2 in ["b1", "b2", "b3", "b4", "b5"]:
 		var one_deal: Dictionary = deals.get(biome_id2, {})
@@ -324,30 +361,27 @@ func _init() -> void:
 		var want_n: int = int(expect_deadly[biome_id2])
 		failed = _check(failed, "seed %s deadly count" % biome_id2, one_tel2.size() == want_n) or failed
 		failed = _check(failed, "seed %s deck 10" % biome_id2, (one_deal.get("ids", []) as Array).size() == 10) or failed
-		for tid2 in one_tel2:
-			var sid2 := str(tid2)
-			failed = _check(failed, "seed unique %s" % sid2, not all_tel.has(sid2)) or failed
-			all_tel.append(sid2)
-	failed = _check(failed, "seed ten deadly across chain", all_tel.size() == 10) or failed
-	## Arm-delve consumption matches the seeded telegraph for each biome in order.
+	## Consume spends rank bags in outing order; repeats wait until that rank is empty.
 	var consume_rng := RandomNumberGenerator.new()
 	consume_rng.seed = 123
 	Shell.begin_run(seed_state, 0, false, false)
-	failed = _check(failed, "begin_run clears seen for consume", (seed_state["seen_deadly"] as Array).is_empty()) or failed
+	failed = _check(failed, "begin_run clears mill bags", (Shell.mill_seen_monsters_of(seed_state).get("3", []) as Array).is_empty()) or failed
+	var consumed_weak := {}
+	var weak_repeat_before_empty := false
+	var weak_total := 8
 	for biome_id3 in ["b1", "b2", "b3", "b4", "b5"]:
-		var seeded_tel: Array = ((deals.get(biome_id3, {}) as Dictionary).get("telegraph", []) as Array).duplicate()
 		var got: Dictionary = Shell.consume_next_run_deal(rules, seed_state, seed_roster, str(biome_id3), consume_rng)
-		var got_tel: Array = got.get("telegraph", [])
-		failed = _check(failed, "consume %s telegraph size" % biome_id3, got_tel.size() == seeded_tel.size()) or failed
-		for i_tel in seeded_tel.size():
-			failed = _check(
-				failed,
-				"consume %s telegraph[%s]" % [biome_id3, i_tel],
-				str(got_tel[i_tel]) == str(seeded_tel[i_tel])
-			) or failed
-		for tid3 in seeded_tel:
-			failed = _check(failed, "consume marks seen %s" % tid3, (seed_state["seen_deadly"] as Array).has(str(tid3))) or failed
-	failed = _check(failed, "consume saw all ten", (seed_state["seen_deadly"] as Array).size() == 10) or failed
+		failed = _check(failed, "consume %s deck 10" % biome_id3, (got.get("ids", []) as Array).size() == 10) or failed
+		failed = _check(failed, "consume %s telegraph size" % biome_id3, (got.get("telegraph", []) as Array).size() == int(expect_deadly[biome_id3])) or failed
+		for tid3 in got.get("ids", []):
+			if _count_ids([str(tid3)], seed_roster, 1) != 1:
+				continue
+			var wid := str(tid3)
+			if consumed_weak.has(wid) and consumed_weak.size() < weak_total:
+				weak_repeat_before_empty = true
+			consumed_weak[wid] = true
+	failed = _check(failed, "consume does not repeat weak before the bag empties", not weak_repeat_before_empty) or failed
+	failed = _check(failed, "consume marks mill seen", not (Shell.mill_seen_monsters_of(seed_state).get("1", []) as Array).is_empty()) or failed
 	var pooled: Array = []
 	for n in 8:
 		pooled.append({"id": "b1w%d" % n, "tier": 1, "pool": "b1", "contra": []})

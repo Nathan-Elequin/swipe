@@ -8547,15 +8547,15 @@
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.overlay.hint",
-			"text": "Click an item to put it in your bag. Click again to leave it behind. Take up to 3.",
-			"where": "Carry-3 overlay hint"
+			"text": "Packing costs pips: Common 2, Uncommon 4, Rare 6. Leaving an item pays back half. Unspent pips are saved for the next portal.",
+			"where": "Pack screen hint (pip purse)"
 		},
 		{
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.overlay.keeping",
-			"text": "keeping · {n} of 3",
-			"where": "Carry-3 overlay keeping count"
+			"text": "Gold and blue pips are yours to spend. Hollow pips are what leaving items pays back.",
+			"where": "Pack screen pip legend (pip purse)"
 		},
 		{
 			"cat": "Carry3",
@@ -8575,15 +8575,15 @@
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.overlay.ready",
-			"text": "{n} / 3 READY",
-			"where": "Carry-3 Delve ready caption"
+			"text": "READY",
+			"where": "Pack screen Delve caption when the bag is affordable"
 		},
 		{
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.overlay.locked",
-			"text": "{n} / 3 — too many",
-			"where": "Carry-3 Delve locked caption"
+			"text": "Not enough pips",
+			"where": "Pack screen Delve caption when the bag costs more than the purse"
 		},
 		{
 			"cat": "Carry3",
@@ -8596,8 +8596,8 @@
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.reminder.body",
-			"text": "You can take up to 3 items into the next dungeon. Anything you leave behind is gone for this run.",
-			"where": "Carry-3 reminder body"
+			"text": "Your bag already holds what fits, best first. Open it to choose, or go as is. Whatever you leave behind turns into saved pips.",
+			"where": "Portal reminder when the bag was never opened"
 		},
 		{
 			"cat": "Carry3",
@@ -8610,8 +8610,57 @@
 			"cat": "Carry3",
 			"draft": true,
 			"key": "carry3.reminder.continue",
-			"text": "No, continue",
-			"where": "Carry-3 reminder continue"
+			"text": "Go as is",
+			"where": "Portal reminder: walk through with the default bag"
+		},
+		{
+			"cat": "Carry3",
+			"draft": true,
+			"key": "carry.lasttrip.tip",
+			"text": "Last trip: turns into pips at the next portal.",
+			"where": "Item hover line for an item carried through one portal"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.carry_pips",
+			"text": "Packing costs pips. The portal hands you eight every time, and anything you leave behind pays back half. Save some now, carry more later. One catch: nothing makes the trip twice. Carry something once and the portal buys it off you next time.",
+			"where": "Nib, first time the pack screen opens"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.carry_expire",
+			"text": "Ooh, did you see that? Those already had their second dungeon, so the portal paid full price for them. They still come home with us if we climb.",
+			"where": "Nib, first time a last-trip item pays out on entering the room"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.bag",
+			"text": "Pack your bag",
+			"where": "Room bag hover title (pip purse)"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.bag.sub",
+			"text": "Spend pips to carry items deeper",
+			"where": "Room bag hover body"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.map",
+			"text": "Grandpa's map",
+			"where": "Pinned map hover title in the transition room"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.map.sub",
+			"text": "See what waits below (M)",
+			"where": "Pinned map hover body"
 		}
 	],
 	"updated": "2026-11-17"

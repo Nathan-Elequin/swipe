@@ -2606,7 +2606,7 @@
 			"hp_formula": "",
 			"id": "swift_sneaks",
 			"kind": "item",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-12",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2636,13 +2636,14 @@
 				"kind": "move2_keep",
 				"n": 2.0
 			},
+			"pending_fields": {},
 			"pool": 2.0,
 			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
-			"status": "live",
+			"status": "todo",
 			"tier": 2.0
 		},
 		{
@@ -3066,7 +3067,7 @@
 			"tier": 1.0
 		},
 		{
-			"ability": "Turn any Item in your hand into a Marble, then Draw 1 Item",
+			"ability": "Discard any Item in your hand and create a Marble, then Draw 1 Item",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3074,13 +3075,13 @@
 			"card_color": "utility",
 			"contradiction_ids": [],
 			"count": 1.0,
-			"explainer": "(any Item → Marble 0), then Draw 1",
-			"flow": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, petrified, grown Marbles, filled Bag of Holding, curses). That card becomes a Marble at 0 in place; same uid so a Beggar mark stays. Not a Discard (Recycler does not tick). Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding seats its captive back on the wheel, then that card becomes the Marble. Petrify clears on the new Marble.",
+			"explainer": "(Discard an Item → Marble 0), then Draw 1",
+			"flow": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, petrified, grown Marbles, filled Bag of Holding, curses). That Item is Discarded (Recycler ticks; Knucklers and Echo see it the same way as any other Discard). Then create a Marble at 0 in your hotbar. Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Discard, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding is Discarded like any other Discard of that bag — no special Sling release path.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "sling",
 			"kind": "item",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-12",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3102,10 +3103,10 @@
 				"log_hint",
 				"review"
 			],
-			"log_hint": "Item → Marble 0, then Draw 1",
+			"log_hint": "Discard → Marble 0, then Draw 1",
 			"mode_pool": "all",
 			"name": "Sling",
-			"notes": "Tier 1. Leather sling. Pool 4. Creates a 0 Marble. Works on curse cards. Paper Fight 2026-10-30.",
+			"notes": "Tier 1. Leather sling. Pool 4. Creates a 0 Marble via Discard + Gain. Works on curse cards. Nathan ruling 2026-12-12: Discard + Marble (no morph).",
 			"ops": {
 				"kind": "sling"
 			},
@@ -4031,6 +4032,12 @@
 			"contradiction_ids": [],
 			"count": 1.0,
 			"explainer": "Defeat any three units on the board",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"grant_only": true,
+				"hide": true
+			},
 			"flow": "Click during a fight, then click monsters on the wheel (Scythe-style mark). Need up to 3. Each is Defeated when the pick finishes. If only 1–2 valid targets exist, Defeat those. Discard after use. Never enters item_pool / draft / shop / loot.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -4080,7 +4087,7 @@
 		},
 		{
 			"ability": "My Attack Always equals the Attack of the Monster Across from me",
-			"atk_base": 0,
+			"atk_base": 0.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Phantom Pains",
@@ -4090,7 +4097,7 @@
 			"defined": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
 			"explainer": "My Attack Always equals the Attack of the monster Across from me. If nobody is Across from me, my Attack is 0.",
 			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
-			"hp_base": 4,
+			"hp_base": 4.0,
 			"hp_formula": "",
 			"id": "shadow_puppet",
 			"kind": "monster",
@@ -4122,7 +4129,7 @@
 			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"pending_fields": {},
-			"pool": 0,
+			"pool": 0.0,
 			"priority": 2.0,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -5212,20 +5219,21 @@
 			"tier": 2.0
 		},
 		{
-			"ability": "If I go down before I Attack, you gain an Item.",
-			"atk_base": 5.0,
+			"ability": "If I am Defeated before I Attack, you gain an Item.",
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Treasure",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Item if I never swing",
 			"flow": "Did It Attack? starts False. Set True if the enemy ever attacks. Prevent by killing or defeating with items (not blocking). Draw 1 unseen item, tier-agnostic. If pool empty, draw nothing.",
-			"hp_base": 6.0,
+			"hp_base": 6,
 			"hp_formula": "",
 			"id": "mimic",
-			"locked_at": "2026-10-10",
+			"kind": "monster",
+			"locked_at": "2026-12-11",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5241,21 +5249,25 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"call_name"
+				"call_name",
+				"reminder",
+				"log_hint",
+				"card_color"
 			],
 			"log_hint": "Drops an item if you kill it",
 			"mode_pool": "all",
 			"name": "Mimic",
 			"notes": "",
 			"ops": {},
-			"pool": 1.0,
-			"priority": 4.0,
+			"pending_fields": {},
+			"pool": 1,
+			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
 			"status": "todo",
-			"tier": 2.0
+			"tier": 2
 		},
 		{
 			"ability": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",
@@ -8249,16 +8261,16 @@
 		},
 		{
 			"ability": "My Attack Always equals the Attack of the Monster Across from me",
-			"atk_base": 0,
+			"atk_base": 0.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Phantom Pains",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1,
+			"count": 1.0,
 			"explainer": "My Attack Always equals the Attack of the monster Across from me. If nobody is Across from me, my Attack is 0.",
 			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
-			"hp_base": 4,
+			"hp_base": 4.0,
 			"hp_formula": "",
 			"id": "shadow_puppet",
 			"kind": "monster",
@@ -8289,14 +8301,14 @@
 			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"pending_fields": {},
-			"pool": 0,
-			"priority": 2,
+			"pool": 0.0,
+			"priority": 2.0,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "todo",
-			"tier": 1
+			"tier": 1.0
 		}
 	],
 	"updated": "2026-12-11"

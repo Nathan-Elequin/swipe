@@ -168,6 +168,9 @@ var tex_wheel_frames: Dictionary = {}
 ## Seat index → slash frames, while Straight Shot is adding to Take.
 var _seat_slash: Dictionary = {}
 var _seat_slash_sig: String = ""
+## Pillar 2 hover telegraph: seat portrait aura (does NOT clobber Huntsman slash).
+var _hover_tele_seats: Dictionary = {} ## index → Color
+var _hover_tele_u: float = 0.0
 ## Beam in wheel-local space. Drawn under seat numbers and the Take control.
 var _shot_polys: Array = []
 var _shot_burst: Vector2 = Vector2.ZERO
@@ -969,6 +972,31 @@ func clear_straight_shot_line() -> void:
 	queue_redraw()
 
 
+## Pillar 2: pulse portrait rings on seats. Independent of Straight Shot seats.
+## indices: Array[int], colors: Array[Color] (or one Color reused).
+func set_hover_telegraph_seats(indices: Array, colors: Array = []) -> void:
+	_hover_tele_seats.clear()
+	for i in range(indices.size()):
+		var idx: int = int(indices[i])
+		var col := Color("e07a7a")
+		if i < colors.size() and colors[i] is Color:
+			col = colors[i] as Color
+		elif colors.size() == 1 and colors[0] is Color:
+			col = colors[0] as Color
+		_hover_tele_seats[idx] = col
+	if indices.is_empty():
+		_hover_tele_u = 0.0
+	queue_redraw()
+
+
+func clear_hover_telegraph_seats() -> void:
+	if _hover_tele_seats.is_empty():
+		return
+	_hover_tele_seats.clear()
+	_hover_tele_u = 0.0
+	queue_redraw()
+
+
 func set_player(frames: Array) -> void:
 	tex_player = frames
 	queue_redraw()
@@ -1686,6 +1714,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if not _shot_polys.is_empty():
 		_shot_u = fposmod(_shot_u + delta / 1.15, 1.0)
+	if not _hover_tele_seats.is_empty():
+		if not JUICE.reduce_motion_on(self):
+			_hover_tele_u = fposmod(_hover_tele_u + delta / 1.15, 1.0)
+		queue_redraw()
 	# One angle for the whole wheel. Seats used to snap in 0.02 rad steps while the wedges eased, so the art looked like it was stuttering against the rim.
 	var hint_goal: float = -0.32 * float(move_hint_dir)
 	var hint_k: float = 1.0 - exp(-delta * 8.0)
@@ -3106,6 +3138,22 @@ func _slay_push(i: int) -> Vector2:
 	return _dir_of(i) * collapse * _radius() * 0.42
 
 
+func _draw_hover_telegraph_seats() -> void:
+	if _hover_tele_seats.is_empty():
+		return
+	var reduce: bool = JUICE.reduce_motion_on(self)
+	var pulse: float = 1.0 if reduce else (0.55 + 0.45 * (0.5 + 0.5 * sin(_hover_tele_u * TAU)))
+	for idx in _hover_tele_seats.keys():
+		var i: int = int(idx)
+		if i < 0 or i >= slices.size():
+			continue
+		var port: Vector2 = _spoke(i)["port"]
+		var col: Color = _hover_tele_seats[idx] as Color
+		var rr: float = 28.0 if reduce else (22.0 + 10.0 * pulse)
+		draw_arc(port, rr, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.75), 3.2, false)
+		draw_arc(port, rr * 0.62, 0.0, TAU, 18, Color(1.0, 0.97, 0.9, 0.35 * pulse), 2.0, false)
+
+
 func _draw_straight_shot_line() -> void:
 	if _shot_polys.is_empty():
 		return
@@ -3212,6 +3260,7 @@ func _draw() -> void:
 	_draw_pointer(c, radius)
 	## Under seat attack numbers and the Take control, which paints later.
 	_draw_straight_shot_line()
+	_draw_hover_telegraph_seats()
 	var font: Font = get_theme_default_font()
 	if font == null:
 		font = ThemeDB.fallback_font

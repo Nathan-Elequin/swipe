@@ -336,11 +336,12 @@ func _drain() -> void:
 	drain_finished.emit()
 
 
-func _dur(ms: float, fast: bool) -> float:
+func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
 	var sec: float = ms / 1000.0
 	if fast:
-		return sec / 3.0
-	return sec
+		sec = sec / 3.0
+	## Clamp so each phase still paints at least one frame at normal play speed.
+	return maxf(0.025, sec * maxf(0.0, dur_scale))
 
 
 func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
@@ -373,11 +374,14 @@ func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	var fast: bool = bool(payload.get("fast", false)) and not _ff_holds
 	var release_early: bool = bool(payload.get("release_early", false))
 	var compact: bool = bool(payload.get("compact", false))
+	var dur_scale: float = float(payload.get("dur_scale", 1.0))
+	if dur_scale <= 0.0:
+		dur_scale = 1.0
 	_mute_snap_sfx = bool(payload.get("mute_snap_sfx", false))
 	if _is_item:
-		await _show_item(fast, release_early, ticket, compact)
+		await _show_item(fast, release_early, ticket, compact, dur_scale)
 	else:
-		await _show_cutin(fast, release_early, ticket, compact)
+		await _show_cutin(fast, release_early, ticket, compact, dur_scale)
 	visible = false
 	_cutin_active = false
 	_set_cutin_visible(false)
@@ -411,7 +415,7 @@ func _await_bound_tween(tw: Tween) -> void:
 		tw.kill()
 
 
-func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false) -> void:
+func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false, dur_scale: float = 1.0) -> void:
 	_cutin_active = false
 	_set_cutin_visible(false)
 	size = _gutter_size if _gutter_size.x >= 32.0 else Vector2(252, 200)
@@ -420,9 +424,10 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 	global_position = _gutter_pos
 	if size.x < 32.0 or size.y < 32.0:
 		size = Vector2(252, 200)
-	var snap: float = COMPACT_ITEM_IN_S if compact else (ITEM_FAST_IN_S if fast else ITEM_IN_S)
-	var hold: float = ITEM_CANT_FLEE_HOLD_S if _call == "Can't Flee" else (COMPACT_ITEM_HOLD_S if compact else (ITEM_FAST_HOLD_S if fast else ITEM_HOLD_S))
-	var fade: float = COMPACT_ITEM_OUT_S if compact else (ITEM_FAST_OUT_S if fast else ITEM_OUT_S)
+	var scale_m: float = maxf(0.0, dur_scale)
+	var snap: float = maxf(0.025, (COMPACT_ITEM_IN_S if compact else (ITEM_FAST_IN_S if fast else ITEM_IN_S)) * scale_m)
+	var hold: float = maxf(0.025, (ITEM_CANT_FLEE_HOLD_S if _call == "Can't Flee" else (COMPACT_ITEM_HOLD_S if compact else (ITEM_FAST_HOLD_S if fast else ITEM_HOLD_S))) * scale_m)
+	var fade: float = maxf(0.025, (COMPACT_ITEM_OUT_S if compact else (ITEM_FAST_OUT_S if fast else ITEM_OUT_S)) * scale_m)
 	# Snap in first so callers with release_early can apply the item effect
 	# while the banner still holds/fades (use→resolve wall-clock).
 	_tw = create_tween()
@@ -445,7 +450,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 		return
 
 
-func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false) -> void:
+func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {}, compact: bool = false, dur_scale: float = 1.0) -> void:
 	_cutin_active = true
 	size = Vector2(VIEW_W, VIEW_H)
 	global_position = Vector2.ZERO
@@ -499,19 +504,19 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 			print("[sfx] miss mon.ability.%s (no_sfx_on_slash)" % card_id)
 	_tw = create_tween()
 	_tw.set_parallel(true)
-	_tw.tween_property(_dim, "modulate:a", 0.47, _dur(SNAP_MS, fast))
-	_tw.tween_property(_band_host, "position", Vector2.ZERO, _dur(SNAP_MS, fast)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_flash, "modulate:a", 0.55, _dur(SNAP_MS, fast))
-	_tw.tween_property(_name_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast))
-	_tw.tween_property(_call_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast))
+	_tw.tween_property(_dim, "modulate:a", 0.47, _dur(SNAP_MS, fast, dur_scale))
+	_tw.tween_property(_band_host, "position", Vector2.ZERO, _dur(SNAP_MS, fast, dur_scale)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(_flash, "modulate:a", 0.55, _dur(SNAP_MS, fast, dur_scale))
+	_tw.tween_property(_name_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
+	_tw.tween_property(_call_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
 	if _line != "" and _line_host:
-		_tw.tween_property(_line_host, "modulate:a", 1.0, _dur(SNAP_MS, fast))
+		_tw.tween_property(_line_host, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
 	# Portrait trails the band by 40ms; action frames still start at SNAP_MS.
-	_tw.tween_property(_portrait, "position", _portrait_center(), _dur(SNAP_MS, fast)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_portrait, "modulate:a", 1.0, _dur(SNAP_MS, fast)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast))
+	_tw.tween_property(_portrait, "position", _portrait_center(), _dur(SNAP_MS, fast, dur_scale)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast, dur_scale)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(_portrait, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast, dur_scale))
 	if not use_frames:
-		_tw.tween_property(_portrait, "scale", _portrait_scale_vec(target_scale), _dur(SNAP_MS + 80.0, fast)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await get_tree().create_timer(_dur(SNAP_MS, fast), false).timeout
+		_tw.tween_property(_portrait, "scale", _portrait_scale_vec(target_scale), _dur(SNAP_MS + 80.0, fast, dur_scale)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast, dur_scale)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(_dur(SNAP_MS, fast, dur_scale), false).timeout
 	# Action: snap overlay (Bear Trap), slash frames, or still shake.
 	# Copy the list first. Awaits yield, and a later slash / script reload
 	# can shrink `_frame_texs` while this loop still has the old count.
@@ -519,7 +524,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	if art != null and art.has_method("monster_snap_frames") and card_id != "":
 		snap_texs = art.monster_snap_frames(card_id)
 	if not snap_texs.is_empty():
-		await _play_snap_overlay(snap_texs, fast)
+		await _play_snap_overlay(snap_texs, fast, dur_scale)
 	elif use_frames:
 		var frames: Array = _frame_texs.duplicate()
 		if _portrait:
@@ -534,9 +539,9 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 				continue
 			_frame_i = i
 			_portrait.texture = tex
-			await get_tree().create_timer(_dur(FRAME_MS, fast), false).timeout
+			await get_tree().create_timer(_dur(FRAME_MS, fast, dur_scale), false).timeout
 	else:
-		await _punch_shake(fast)
+		await _punch_shake(fast, dur_scale)
 	# Portrait tell is up — let passives apply damage during hold/slash-out
 	# (same wall-clock idea as item gutter release_early after snap-in).
 	if release_early and not ticket.is_empty():
@@ -546,8 +551,8 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	if _line != "" and _line_host:
 		hold_ms = maxf(hold_ms, LINE_DISSOLVE_MS)
 		var line_tw := create_tween()
-		line_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(LINE_DISSOLVE_MS, fast)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(_dur(hold_ms, fast), false).timeout
+		line_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(LINE_DISSOLVE_MS, fast, dur_scale)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await get_tree().create_timer(_dur(hold_ms, fast, dur_scale), false).timeout
 	# Slash out.
 	_prepare_cut_line()
 	_cut.visible = true
@@ -564,28 +569,28 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		_tw.kill()
 	_tw = create_tween()
 	_tw.set_parallel(true)
-	_tw.tween_property(_half_a, "position", -perp, _dur(OUT_MS, fast)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tw.tween_property(_half_b, "position", perp, _dur(OUT_MS, fast)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tw.tween_property(_half_a, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_half_b, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_edge_top, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_edge_bot, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_dim, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_flash, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_portrait, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_name_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_call_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast))
+	_tw.tween_property(_half_a, "position", -perp, _dur(OUT_MS, fast, dur_scale)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tw.tween_property(_half_b, "position", perp, _dur(OUT_MS, fast, dur_scale)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tw.tween_property(_half_a, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_half_b, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_edge_top, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_edge_bot, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_dim, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_flash, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_portrait, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_name_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_call_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
 	if _line_host:
-		_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(OUT_MS, fast))
-	_tw.tween_property(_cut, "modulate:a", 0.0, _dur(OUT_MS * 0.6, fast))
+		_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	_tw.tween_property(_cut, "modulate:a", 0.0, _dur(OUT_MS * 0.6, fast, dur_scale))
 	if _band_mat != null:
-		_tw.tween_method(func(v: float) -> void: _band_mat.set_shader_parameter("split", v), 0.0, 1.0, _dur(OUT_MS, fast))
+		_tw.tween_method(func(v: float) -> void: _band_mat.set_shader_parameter("split", v), 0.0, 1.0, _dur(OUT_MS, fast, dur_scale))
 	while _tw != null and _tw.is_valid() and _tw.is_running() and not _aborted:
 		await get_tree().process_frame
 
 
 ## One-shot snap over the callout portrait (~12 fps). Uses FxOneShot pool (SPI-4).
-func _play_snap_overlay(texs: Array, fast: bool) -> void:
+func _play_snap_overlay(texs: Array, fast: bool, dur_scale: float = 1.0) -> void:
 	var clean: Array = []
 	for t in texs:
 		if t is Texture2D and t != null:
@@ -597,7 +602,7 @@ func _play_snap_overlay(texs: Array, fast: bool) -> void:
 	var local_pos: Vector2 = Vector2(750.0, 610.0) + _cutin_shift()
 	## Control has no Node2D.to_global; map via canvas transform.
 	var gpos: Vector2 = get_global_transform() * local_pos
-	var fps: float = 36.0 if fast else 12.0
+	var fps: float = (36.0 if fast else 12.0) / maxf(0.125, dur_scale)
 	if _portrait != null:
 		_portrait.modulate.a = 0.0
 	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, clean, gpos, absf(s), fps, false, 3, true)
@@ -612,28 +617,28 @@ func _play_snap_overlay(texs: Array, fast: bool) -> void:
 				await get_tree().process_frame
 				snap_guard += 1
 		else:
-			await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast), false).timeout
+			await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast, dur_scale), false).timeout
 		## Pool release is on animation_finished; stop early if aborted.
 		if _aborted and is_instance_valid(spr):
 			FX_ONESHOT.release(spr)
 	else:
-		await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast), false).timeout
+		await get_tree().create_timer(_dur(FRAME_MS * 4.0, fast, dur_scale), false).timeout
 	if _portrait != null and not _aborted:
 		_portrait.modulate.a = 1.0
 
 
-func _punch_shake(fast: bool) -> void:
+func _punch_shake(fast: bool, dur_scale: float = 1.0) -> void:
 	# PR-A #20: damped shake 8→0 over 8 steps, portrait scale punch 1.12→1.0,
 	# 2 speed-line sweeps on band entry.
 	if _portrait == null:
 		return
-	_spawn_speed_lines(fast)
+	_spawn_speed_lines(fast, dur_scale)
 	var base_scale: Vector2 = _portrait.scale
 	var punch := create_tween()
-	punch.tween_property(_portrait, "scale", base_scale * 1.12, _dur(FRAME_MS, fast) * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	punch.tween_property(_portrait, "scale", base_scale, _dur(FRAME_MS, fast) * 1.2)
+	punch.tween_property(_portrait, "scale", base_scale * 1.12, _dur(FRAME_MS, fast, dur_scale) * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	punch.tween_property(_portrait, "scale", base_scale, _dur(FRAME_MS, fast, dur_scale) * 1.2)
 	var n: int = 8
-	var step: float = _dur(FRAME_MS, fast)
+	var step: float = _dur(FRAME_MS, fast, dur_scale)
 	for i in n:
 		var t: float = 1.0 - float(i) / float(n)
 		var amp: float = 8.0 * t
@@ -646,7 +651,7 @@ func _punch_shake(fast: bool) -> void:
 	_portrait.position = _portrait_center()
 
 
-func _spawn_speed_lines(fast: bool) -> void:
+func _spawn_speed_lines(fast: bool, dur_scale: float = 1.0) -> void:
 	if _band_host == null or JUICE.reduce_motion_on(self):
 		return
 	for i in 2:
@@ -663,8 +668,8 @@ func _spawn_speed_lines(fast: bool) -> void:
 		])
 		_band_host.add_child(line)
 		var tw := line.create_tween()
-		tw.tween_property(line, "modulate:a", 0.0, _dur(FRAME_MS * 3.0, fast))
-		tw.parallel().tween_property(line, "position", Vector2(220, -20), _dur(FRAME_MS * 3.0, fast))
+		tw.tween_property(line, "modulate:a", 0.0, _dur(FRAME_MS * 3.0, fast, dur_scale))
+		tw.parallel().tween_property(line, "position", Vector2(220, -20), _dur(FRAME_MS * 3.0, fast, dur_scale))
 		tw.tween_callback(line.queue_free)
 
 

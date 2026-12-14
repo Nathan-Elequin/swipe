@@ -117,6 +117,9 @@ var lesson_extract_haul_said: bool = false
 var lesson_five_finds_said: bool = false
 var lesson_five_threshold_said: bool = false
 var lesson_tutorial_return_said: bool = false
+## Pip purse lessons (pack screen first open; first last-trip payout).
+var lesson_carry_pips_said: bool = false
+var lesson_carry_expire_said: bool = false
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -662,6 +665,14 @@ func mark_lesson_said(flag: String) -> void:
 			if lesson_tutorial_return_said:
 				return
 			lesson_tutorial_return_said = true
+		"carry_pips":
+			if lesson_carry_pips_said:
+				return
+			lesson_carry_pips_said = true
+		"carry_expire":
+			if lesson_carry_expire_said:
+				return
+			lesson_carry_expire_said = true
 		_:
 			return
 	_save()
@@ -679,6 +690,10 @@ func needs_lesson(flag: String) -> bool:
 			return not lesson_five_threshold_said
 		"tutorial_return":
 			return not lesson_tutorial_return_said
+		"carry_pips":
+			return not lesson_carry_pips_said
+		"carry_expire":
+			return not lesson_carry_expire_said
 	return false
 
 
@@ -3822,6 +3837,8 @@ func _apply_defaults() -> void:
 	lesson_five_finds_said = false
 	lesson_five_threshold_said = false
 	lesson_tutorial_return_said = false
+	lesson_carry_pips_said = false
+	lesson_carry_expire_said = false
 
 
 func _migrate_v1() -> void:
@@ -3949,6 +3966,8 @@ func _read_v2(parsed: Dictionary) -> void:
 	lesson_five_finds_said = bool(parsed.get("lesson_five_finds_said", false))
 	lesson_five_threshold_said = bool(parsed.get("lesson_five_threshold_said", false))
 	lesson_tutorial_return_said = bool(parsed.get("lesson_tutorial_return_said", false))
+	lesson_carry_pips_said = bool(parsed.get("lesson_carry_pips_said", false))
+	lesson_carry_expire_said = bool(parsed.get("lesson_carry_expire_said", false))
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4007,6 +4026,8 @@ func _save() -> void:
 	data["lesson_five_finds_said"] = lesson_five_finds_said
 	data["lesson_five_threshold_said"] = lesson_five_threshold_said
 	data["lesson_tutorial_return_said"] = lesson_tutorial_return_said
+	data["lesson_carry_pips_said"] = lesson_carry_pips_said
+	data["lesson_carry_expire_said"] = lesson_carry_expire_said
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -4538,6 +4559,8 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 	lesson_five_finds_said = true
 	lesson_five_threshold_said = true
 	lesson_tutorial_return_said = true
+	lesson_carry_pips_said = true
+	lesson_carry_expire_said = true
 	seen_keywords = []
 	for kid in KeywordDefs.ids():
 		var sid := str(kid).strip_edges().to_lower()

@@ -16,6 +16,15 @@ const HURT_RED := Color("e07a7a")
 const GOLD := Color("e8c36a")
 
 
+## Free a node by instance id. SceneTree timers and Tweens must not capture the
+## Node itself — Godot 4.4 prints "Lambda capture at index 0 was freed" if the
+## object is already gone when the callable runs.
+static func queue_free_id(id: int) -> void:
+	var n := instance_from_id(id)
+	if n is Node:
+		(n as Node).queue_free()
+
+
 ## Walk ancestors / current scene for settings.reduce_motion.
 static func reduce_motion_on(from: Node) -> bool:
 	var n: Node = from
@@ -119,16 +128,15 @@ static func spawn_ice_ring(parent: Node, at: Vector2, count: int = 8) -> void:
 	parent.add_child(parts)
 	parts.global_position = at
 	parts.emitting = true
+	var pid: int = parts.get_instance_id()
 	parts.finished.connect(func() -> void:
-		if is_instance_valid(parts):
-			parts.queue_free()
+		queue_free_id(pid)
 	, CONNECT_ONE_SHOT)
 	# Safety free if finished never fires.
 	var tree := parent.get_tree()
 	if tree != null:
 		tree.create_timer(0.6, true).timeout.connect(func() -> void:
-			if is_instance_valid(parts):
-				parts.queue_free()
+			queue_free_id(pid)
 		)
 
 
@@ -218,6 +226,18 @@ static func pulse_poison_edge(host: CanvasItem, seconds: float = 0.12) -> void:
 	tw.tween_callback(rect.queue_free)
 
 
+## Pillar 1 causal beat timing (readable cause → line → effect). Main owns the
+## await chain; these constants stay shared so selftests / FX helpers agree.
+const CAUSAL_LINE_TRAVEL_S := 0.22
+const CAUSAL_LINE_HOLD_S := 0.16
+const CAUSAL_INTER_SOURCE_S := 0.20
+
+
+## True when a causal beam should skip motion but still let callers update state.
+static func skip_causal_motion(host: Node) -> bool:
+	return reduce_motion_on(host)
+
+
 ## Family impact colour for ability slash.
 static func family_impact_color(family: String) -> Color:
 	match family:
@@ -239,6 +259,19 @@ static func family_impact_color(family: String) -> Color:
 
 static func await_tween(host: Node, tw: Tween) -> void:
 	await AwaitUtil.bound_tween(host, tw)
+
+
+## Repeat-stack duration scale for multi-hit / combo sequences.
+## rep 0 → 1.0x, rep 1 → 0.5x, rep 2 → 0.25x, then floor at `floor_scale` (default 0.125x).
+static func repeat_dur_scale(rep_index: int, floor_scale: float = 0.125) -> float:
+	if rep_index <= 0:
+		return 1.0
+	return maxf(floor_scale, pow(0.5, float(rep_index)))
+
+
+## Scale a base beat by `repeat_dur_scale`, never below `min_s`.
+static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
+	return maxf(min_s, base_s * repeat_dur_scale(rep_index))
 
 
 ## R2-B Lane B item FX lives in juice_items.gd (coin flip / grief tear / bell rings).

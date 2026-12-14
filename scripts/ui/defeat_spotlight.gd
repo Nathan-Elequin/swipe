@@ -124,6 +124,8 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_reset_seal(true)
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
+	_btn_home.modulate.a = 1.0
+	_btn_quick.modulate.a = 1.0
 	_btn_home.disabled = false
 	_btn_quick.disabled = false
 	_buttons_live = true
@@ -211,6 +213,7 @@ func play_sequence(wheel: Node, art) -> void:
 		return
 	# Buttons rise in staggered.
 	_btn_row.visible = true
+	_btn_row.modulate.a = 1.0
 	_btn_home.modulate.a = 0.0
 	_btn_quick.modulate.a = 0.0
 	var btn_nodes: Array = [_btn_home, _btn_quick]

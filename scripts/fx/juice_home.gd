@@ -86,12 +86,16 @@ static func fly_ghost(
 	ghost.global_position = from_g
 	var mid := (from_g + to_g) * 0.5 + Vector2(0.0, peak_lift)
 	var tw := JuiceUi.process_tween(host)
+	## Capture the id, not the node: if the ghost is freed mid-flight, every remaining
+	## step would print "Lambda capture at index 0 was freed".
+	var ghost_id: int = ghost.get_instance_id()
 	tw.tween_method(
 		func(t: float) -> void:
-			if not is_instance_valid(ghost):
+			var g := instance_from_id(ghost_id) as Control
+			if g == null:
 				return
 			var u := 1.0 - t
-			ghost.global_position = u * u * from_g + 2.0 * u * t * mid + t * t * to_g,
+			g.global_position = u * u * from_g + 2.0 * u * t * mid + t * t * to_g,
 		0.0,
 		1.0,
 		dur_s

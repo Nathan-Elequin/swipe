@@ -1,29 +1,29 @@
 extends RefCounted
 class_name Carry3UiRules
-## Pure UI decision helpers for Carry-3 layout B.
-## Keeps CarryLimit as the hand model; this only answers overlay / reminder /
-## Delve-lock questions so headless selftests can cover the B flow without Main.
-
-const CARRY_LIMIT := preload("res://scripts/carry_limit.gd")
+## Pure UI decision helpers for the pip-purse pack screen.
+## CarryPurse is the hand model; this only answers room bag / reminder /
+## Delve-lock questions so headless selftests can cover the flow without Main.
 
 
-static func should_show_room_bag(items: Array) -> bool:
-	return CARRY_LIMIT.needs_choice(items)
+## The room bag shows every transition while a portal commit is pending.
+static func should_show_room_bag(awaiting_commit: bool) -> bool:
+	return awaiting_commit
 
 
-static func should_show_reminder(needs_choice: bool, bag_opened: bool) -> bool:
-	return needs_choice and not bag_opened
+static func should_show_reminder(awaiting_commit: bool, bag_opened: bool) -> bool:
+	return awaiting_commit and not bag_opened
 
 
-static func delve_locked(packed_n: int) -> bool:
-	return packed_n > CARRY_LIMIT.CARRY_MAX
+## Delve locks only when the bag costs more pips than the purse holds.
+static func delve_locked(affordable: bool) -> bool:
+	return not affordable
 
 
-static func delve_ready(packed_n: int) -> bool:
-	return packed_n <= CARRY_LIMIT.CARRY_MAX
+static func delve_ready(affordable: bool) -> bool:
+	return affordable
 
 
-## Toggle uid membership. Over-cap adds are allowed so Delve can lock at 4+.
+## Toggle uid membership. Overspending is allowed while packing; Delve locks.
 static func toggle_uid(selection: Array, uid: int) -> Array:
 	var out: Array = []
 	var found := false
@@ -38,12 +38,12 @@ static func toggle_uid(selection: Array, uid: int) -> Array:
 	return out
 
 
-## Portal click while over cap: "reminder" | "blocked" | "commit".
-static func portal_action(needs_choice: bool, bag_opened: bool, packed_n: int) -> String:
-	if not needs_choice:
+## Portal click: "proceed" | "reminder" | "blocked" | "commit".
+static func portal_action(awaiting_commit: bool, bag_opened: bool, affordable: bool) -> String:
+	if not awaiting_commit:
 		return "proceed"
 	if not bag_opened:
 		return "reminder"
-	if delve_locked(packed_n):
+	if delve_locked(affordable):
 		return "blocked"
 	return "commit"

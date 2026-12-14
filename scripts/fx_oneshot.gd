@@ -106,9 +106,13 @@ static func _alloc_fresh(recycle_on_finish: bool) -> AnimatedSprite2D:
 	var spr := AnimatedSprite2D.new()
 	spr.name = "FxOneShot"
 	if recycle_on_finish:
-		## Closure captures this sprite; reused after release without reconnecting.
+		## Capture instance id, not the Node — queue_free during play must not
+		## trip "Lambda capture at index 0 was freed".
+		var sid: int = spr.get_instance_id()
 		spr.animation_finished.connect(func() -> void:
-			_release(spr)
+			var n := instance_from_id(sid)
+			if n is AnimatedSprite2D:
+				_release(n as AnimatedSprite2D)
 		)
 	return spr
 

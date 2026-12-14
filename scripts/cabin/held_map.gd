@@ -874,10 +874,8 @@ func _spawn_pool_monsters(pool: String, spot: Vector2) -> void:
 		return
 	var seen: Array = []
 	if _read_only:
-		var raw_seen: Variant = _state.get("seen_deadly", [])
-		if typeof(raw_seen) == TYPE_ARRAY or typeof(raw_seen) == TYPE_PACKED_STRING_ARRAY:
-			for s in raw_seen:
-				seen.append(str(s))
+		for s in CampaignShell.telegraph_seen_ids(_state):
+			seen.append(str(s))
 	var lanes: Array = LANES.get(pool, [])
 	## Hard cap: one walker per designed lane. Overflow used to invent extra
 	## lanes (unbounded AnimatedSprite + looping tweens on web).
