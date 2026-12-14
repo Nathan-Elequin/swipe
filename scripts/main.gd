@@ -8299,7 +8299,10 @@ func _delve_refill_or_collapse(index: int) -> void:
 			await _maybe_leech_takeovers()
 		return
 	if wheel_view:
-		await wheel_view.collapse_slice(index)
+		## A Spin follows at once when monsters remain, so skip the settle wobble:
+		## the wheel starts turning as soon as the slice has closed.
+		var spin_follows: bool = in_delve and not in_tutorial and _monsters_left() > 0
+		await wheel_view.collapse_slice(index, -1, not spin_follows)
 		if _undo_stale(token):
 			return
 	if index < 0 or index >= wheel.size():
@@ -12323,6 +12326,8 @@ func _on_spin() -> void:
 		sfx.play("whoosh", -12.0, 0.9)
 	# Warm landing portrait/art while the wheel spins so the land frame stays light.
 	_preload_spin_land(idx)
+	if "spin_speed" in wheel_view:
+		wheel_view.spin_speed = _fight_speed()
 	await wheel_view.spin_to(idx)
 	if phase != "spinning":
 		FRAME_METRICS.span_cancel("spin_to_callout")

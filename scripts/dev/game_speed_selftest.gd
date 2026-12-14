@@ -20,6 +20,7 @@ func _initialize() -> void:
 	else:
 		_in_game()
 		_panel()
+	_spin_and_collapse()
 	print("GAME_SPEED_FAIL" if failed else "GAME_SPEED_OK")
 	quit(1 if failed else 0)
 
@@ -32,6 +33,18 @@ func _unit() -> void:
 	_check("1x fast-forward is the old x3", is_equal_approx(SPEED.fight_scale(0.675, 1.0, true), 2.025))
 	_check("2x doubles", is_equal_approx(SPEED.fight_scale(0.675, 2.0, false), 1.35))
 	_check("2x fast-forward stays under 4", SPEED.fight_scale(0.675, 2.0, true) < 4.0 and SPEED.fight_scale(0.675, 2.0, true) > 3.0)
+
+
+func _spin_and_collapse() -> void:
+	var wheel_src := FileAccess.get_file_as_string("res://scripts/boss_wheel.gd")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check("full spin length is unchanged", wheel_src.find("const SPIN_DURATION := 1.56") >= 0)
+	_check("spin shortens only by the speed setting", wheel_src.find("SPIN_DURATION / maxf(1.0, spin_speed)") >= 0)
+	_check("main hands the setting to the wheel", main_src.find("wheel_view.spin_speed = _fight_speed()") >= 0)
+	_check("settle wobble is skipped when a Spin follows", main_src.find("await wheel_view.collapse_slice(index, -1, not spin_follows)") >= 0)
+	_check("collapse keeps its wobble by default", wheel_src.find("func collapse_slice(index: int, pin: int = -1, settle: bool = true)") >= 0)
+	if main != null and main.wheel_view != null:
+		_check("wheel starts at full spin length", is_equal_approx(float(main.wheel_view.spin_speed), 1.0))
 
 
 func _boot() -> void:
