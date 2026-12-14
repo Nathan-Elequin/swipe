@@ -14,7 +14,10 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
 ## What is true today
 
 - **One game mode: the campaign.** "Challenge mode", "Adventure mode" and "Classic" are
-  retired. Code and docs that mention them are leftovers, not features.
+  retired. Code and docs that mention them are leftovers, not features. **Endless stays**
+  (Nathan, 2026-12-13): it is part of the campaign, not one of the retired modes.
+- **When a card's text and the game disagree, the game is right** and the text gets
+  corrected (Nathan, 2026-12-13, about Medallion and Bandit).
 - **You hold at most 10 items.** Going over forces a discard. Any "50" is old.
 - **Carrying between dungeons is the pip purse** (`scripts/carry_purse.gd`): packing costs
   Common 2 / Uncommon 4 / Rare 6 pips, each transition room adds 8, leaving an item pays
@@ -84,7 +87,8 @@ python3 tools/qa/check_banned_words.py
 ```
 
 Details are in `tests/README.md`. Cloud agents that cannot run Godot should at least read
-the CI result of the Tip smoke job before calling work done.
+the CI result of the Tip smoke job before calling work done. A green run is expected but
+is not enforced by GitHub: Nathan chose to keep merging unblocked (2026-12-13).
 
 **Save safety.** Running the game or a self-test headless writes to the real save under
 `%APPDATA%/Godot/app_userdata/Spinheritance` unless the save folder is redirected.
