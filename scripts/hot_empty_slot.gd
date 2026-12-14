@@ -1,5 +1,5 @@
 extends Control
-## Empty challenge-hand seat. Pixel-art socket (9-slice) with a dim empty-pouch mark so the 5x2 grid still reads.
+## Empty hand seat (hand limit 10). Pixel-art socket (9-slice) with a dim empty-pouch mark so the 5x2 grid still reads.
 
 ## Match item_card hotbar size.
 const CARD_W := 172.0

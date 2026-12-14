@@ -34,8 +34,6 @@ var _btn_resume: Button
 var _btn_quit: Button
 var _btn_how: Button
 var _btn_dive: Button
-var _btn_begin: Button
-var _btn_adventure: Button
 var _btn_home: Button
 var _btn_peek: Button
 var _btn_give_up: Button

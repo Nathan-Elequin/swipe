@@ -119,7 +119,7 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "source_begin_delve_begin_run_once", begin_count == 1) or failed
 	failed = _check(failed, "source_begin_delve_calls_reset", delve_body.find("_reset_run()") >= 0) or failed
 
-	var push_idx: int = src.find("func _adventure_continue")
+	var push_idx: int = src.find("func _delve_continue")
 	var push_end: int = src.find("\nfunc ", push_idx + 1)
 	var push_body: String = src.substr(push_idx, maxi(0, push_end - push_idx))
 	failed = _check(failed, "source_push_uses_push_deeper", push_body.find("push_deeper") >= 0) or failed

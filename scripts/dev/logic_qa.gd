@@ -270,18 +270,17 @@ func _one_test(spec: Dictionary) -> Dictionary:
 
 func _run_hub(spec: Dictionary, row: Dictionary) -> Dictionary:
 	_dismiss_hub()
-	if main.has_method("_begin_adventure"):
-		await main._begin_adventure()
+	main._open_campaign_map()
 	await _wait_idle(180)
 	var snap: Dictionary = _snapshot()
 	row["log"] = str(snap.get("log", ""))
-	row["observed"] = "phase %s · HP %s · log has Adventure=%s" % [
+	var map_open: bool = main.campaign_map != null and main.campaign_map.visible
+	row["observed"] = "phase %s · HP %s · campaign map open=%s" % [
 		snap.get("phase", ""),
 		snap.get("hp", ""),
-		str(row["log"]).findn("Adventure") >= 0,
+		map_open,
 	]
-	var log_l: String = str(row["log"]).to_lower()
-	if log_l.find("adventure") >= 0 or log_l.find("challenge") >= 0 or str(snap.get("phase", "")) in ["draft", "ready", "fighting"]:
+	if map_open or str(snap.get("phase", "")) in ["draft", "ready", "fighting"]:
 		row["result"] = "pass"
 	else:
 		row["result"] = "fail"
@@ -311,13 +310,13 @@ func _unstick() -> void:
 	main.pending_choice = {}
 	main.pending_mark = {}
 	main._bell_wait = false
-	main._challenge_loot_wait = false
+	main._delve_loot_wait = false
 	main._walker_busy = false
-	main._challenge_pending_gain = {}
-	if main.challenge_draft_ui != null:
-		if main.challenge_draft_ui.visible:
-			main.challenge_draft_ui.hide_draft()
-		main.challenge_draft_ui.emit_signal("chosen", -1)
+	main._delve_pending_gain = {}
+	if main.delve_draft_ui != null:
+		if main.delve_draft_ui.visible:
+			main.delve_draft_ui.hide_draft()
+		main.delve_draft_ui.emit_signal("chosen", -1)
 	if main.wheel_view != null:
 		main.wheel_view.busy = false
 		if main.wheel_view.has_method("clear_slay"):
@@ -337,9 +336,8 @@ func _run_fight(spec: Dictionary, row: Dictionary) -> Dictionary:
 		row["result"] = "blocked"
 		row["observed"] = "not authoring"
 		return row
-	main.adventure = false
-	main.challenge_route = false
-	main._challenge_force_spin = false
+	main.in_delve = false
+	main._delve_force_spin = false
 	main._open_dev_test()
 	await _wait_frames(4)
 	if main.log_label and main.log_label.has_method("clear_all"):
@@ -376,10 +374,7 @@ func _run_fight(spec: Dictionary, row: Dictionary) -> Dictionary:
 	if main.wheel_view:
 		main.wheel_view.set_meta("qa_instant", true)
 	main.set_meta("qa_spin_idx", face_i)
-	main.adventure = bool(spec.get("adventure", false))
-	main.remove_meta("qa_hand_cap")
-	if bool(spec.get("challenge", true)):
-		main.set_meta("qa_hand_cap", int(spec.get("hand_cap", 10)))
+	main.in_delve = bool(spec.get("adventure", false))
 	get_tree().paused = false
 	await main._on_spin()
 	if _timed_out:
@@ -671,7 +666,7 @@ func _snapshot(with_surfaces: bool = true) -> Dictionary:
 	var log := ""
 	if main.log_label and main.log_label.has_method("dump_plain"):
 		log = str(main.log_label.dump_plain())
-	var cap: int = 10 if bool(main.adventure) else 50
+	var cap: int = int(main.HAND_LIMIT)
 	var surfaces: Dictionary = _surface_dump() if with_surfaces else {}
 	var echo_ok := false
 	if not main.last_item_copy.is_empty():
@@ -992,7 +987,7 @@ func _judge_dense(spec: Dictionary, after_spin: Dictionary, after_item: Dictiona
 		var cap: int = int(snap.get("hand_cap", 10))
 		var n: int = int(snap.get("hand_n", 0))
 		if n > cap:
-			return "Hand has %s items past the Challenge cap of %s." % [n, cap]
+			return "Hand has %s items past the hand limit of %s." % [n, cap]
 	if expected.get("must_fire", false) and expected.get("on_spin", false):
 		var printed_atk = expected.get("printed_atk", null)
 		var printed_hp = expected.get("printed_hp", null)

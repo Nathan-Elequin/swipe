@@ -56,7 +56,7 @@ func _walk(main: Node) -> bool:
 	## Endless keeps the portal awake so Push is always legal in this probe.
 	Shell.begin_run(main._campaign.state, 0, false, true)
 	main._campaign_on = true
-	main.adventure = true
+	main.in_delve = true
 	main.phase = "rest"
 	main.dungeon_index = 1
 	main.hotbar.clear()

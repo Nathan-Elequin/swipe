@@ -42,10 +42,10 @@ func _run() -> void:
 	) or failed
 	failed = _check(
 		rows, failed, "leave.covers_before_hide_exit",
-		main_src.find("_adventure_leave") >= 0
+		main_src.find("_delve_leave") >= 0
 		and main_src.find("modulate.a = 1.0") >= 0
-		and _func_contains(main_src, "_adventure_leave", "hide_exit")
-		and _func_contains(main_src, "_adventure_leave", "_ensure_biome_wipe")
+		and _func_contains(main_src, "_delve_leave", "hide_exit")
+		and _func_contains(main_src, "_delve_leave", "_ensure_biome_wipe")
 	) or failed
 	## Exterior never pans from +280; Sprout hidden until walk.
 	failed = _check(

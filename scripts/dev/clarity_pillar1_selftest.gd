@@ -116,7 +116,7 @@ func _check_tier_a_monsters() -> bool:
 	failed = _check(
 		failed,
 		"Speed Demon enter wipe all modes",
-		enter.find("if not _is_adventure_mode():") < 0 and enter.find("moves_left = 0") >= 0
+		enter.find("if not in_delve:") < 0 and enter.find("moves_left = 0") >= 0
 	) or failed
 	failed = _check(
 		failed,

@@ -1,5 +1,5 @@
 extends Control
-## Dungeon Deck: the Challenge monster deck beside the wheel.
+## Dungeon Deck: the campaign monster deck beside the wheel.
 ## A short stack of card backs with the next monster face up on top (face down when the next
 ## monster is hidden). Pixel's card art is 32x44 native, shipped 4x; drawn at exactly 3x here.
 
