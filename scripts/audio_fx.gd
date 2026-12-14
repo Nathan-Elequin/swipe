@@ -2,6 +2,7 @@ extends Node
 ## Event-driven audio: 16-voice pool, A/B music, map-driven cues. Existing play() stays valid.
 
 const SAVE_PATH := "user://audio.json"
+const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const MAP_PATH := "res://data/sfx-map.json"
 const LEGACY_UI_IDS := ["hover", "click", "click2", "select", "question", "error", "switch", "confirm", "confirm_big"]
 const LOOP_FILES := ["music_combat", "music_deadly", "music_cabin", "cabin_fire_loop", "cabin_cat_purr_loop", "music", "music_intro", "music_ending", "music_station_inn", "music_station_rag", "music_station_harp", "music_verdant_hollow_loop", "music_cinder_forge_a", "music_cinder_forge_b", "music_cinder_forge_c", "music_crystal_cavern_a", "music_crystal_cavern_b", "music_crystal_cavern_c", "music_ashen_crypt_a", "music_ashen_crypt_b", "music_ashen_crypt_c", "music_shadow_abyss_a", "music_shadow_abyss_b", "music_shadow_abyss_c"]
@@ -27,6 +28,10 @@ var sfx_lin: float = 1.0
 var ui_lin: float = 0.9
 var music_state: StringName = &"boot"
 var cutscene_autoplay: bool = true
+## Fight speed the player picked in Settings (1, 1.5 or 2). See scripts/game_speed.gd.
+var game_speed: float = 1.0
+## How many times the "hold to speed up" hint has been shown (it stops after a few).
+var ff_hint_shown: int = 0
 
 var _map: Dictionary = {}
 var _cues: Dictionary = {}
@@ -1993,6 +1998,16 @@ func set_cutscene_autoplay(on: bool) -> void:
 	_save()
 
 
+func set_game_speed(mult: float) -> void:
+	game_speed = GAME_SPEED.clean(mult)
+	_save()
+
+
+func note_ff_hint_shown() -> void:
+	ff_hint_shown += 1
+	_save()
+
+
 func set_ui(lin: float) -> void:
 	ui_lin = clampf(lin, 0.0, 1.0)
 	apply_levels()
@@ -2035,6 +2050,8 @@ func _load_save() -> void:
 	sfx_lin = clampf(float(d.get("sfx", 1.0)), 0.0, 1.0)
 	ui_lin = clampf(float(d.get("ui", 0.9)), 0.0, 1.0)
 	cutscene_autoplay = bool(d.get("cutscene_autoplay", true))
+	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
+	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 
 
 func _save() -> void:
@@ -2049,4 +2066,6 @@ func _save() -> void:
 		"sfx": sfx_lin,
 		"ui": ui_lin,
 		"cutscene_autoplay": cutscene_autoplay,
+		"game_speed": game_speed,
+		"ff_hint_shown": ff_hint_shown,
 	}))

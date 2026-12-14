@@ -31,6 +31,7 @@ const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
+const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -692,6 +693,26 @@ var poison_pop
 var hook_fx
 var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
+## Phases where the player's Fight speed setting (and fast-forward) apply.
+const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
+## The last engine time scale this script set. Outside a cascade we only re-sync the
+## scale while it still holds this value, so harnesses that set their own are left alone.
+var _scale_set: float = ANIM_TIME_SCALE
+## When the mouse button went down during a cascade (msec), or -1. Holding it fast-forwards.
+var _ff_mouse_since: int = -1
+## True once the button was seen up during a cascade, so the click that started the
+## cascade never counts as a hold.
+var _ff_mouse_armed: bool = false
+const FF_MOUSE_HOLD_MS := 220
+## "Hold to speed up" hint: shown when a cascade runs long, a few times ever, and never
+## again once the player has fast-forwarded.
+const FF_HINT_AFTER_MS := 2500
+const FF_HINT_MAX_SHOWS := 3
+const FF_HINT_LEARNED := 99
+var _ff_hint: Label = null
+var _ff_hint_tw: Tween = null
+var _cascade_wall_start: int = -1
+var _ff_hint_this_cascade: bool = false
 var log_label
 var log_btn: Button
 var right_col: VBoxContainer
@@ -1141,7 +1162,7 @@ func _ready() -> void:
 	_attach_dev_branch_tag()
 	if not SHOT_CLI.enabled(OS.get_cmdline_user_args()):
 		SHOT_CLI.recover_if_marked()
-	Engine.time_scale = ANIM_TIME_SCALE
+	_set_time_scale(ANIM_TIME_SCALE)
 	PLAYER_COPY.reload()
 	_load_textures()
 	_load_catalog()
@@ -9988,7 +10009,8 @@ func _notification(what: int) -> void:
 		# Shot harness may run unfocused — keep QA force-shift alive.
 		if has_meta("qa_force_shift") and bool(get_meta("qa_force_shift")):
 			return
-		if _cascade_ff or Engine.time_scale > ANIM_TIME_SCALE + 0.01:
+		_ff_mouse_since = -1
+		if _cascade_ff or Engine.time_scale > _anim_scale() + 0.01:
 			_restore_cascade_time_scale()
 
 
@@ -10008,17 +10030,29 @@ func _sync_cascade_ff() -> void:
 			_restore_cascade_time_scale()
 	var in_cascade: bool = phase in ["fighting", "slaying"] and _walker_busy
 	if not in_cascade:
+		_ff_mouse_since = -1
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_ff_mouse_armed = false
+		_ff_hint_tick(false, false)
 		if _cascade_ff:
 			_restore_cascade_time_scale()
+		else:
+			## Fight speed setting: follow it between cascades too (the Spin, the first
+			## beat of a fight), but only while the scale is still the one we set.
+			var base: float = _anim_scale()
+			if is_equal_approx(Engine.time_scale, _scale_set) and not is_equal_approx(_scale_set, base):
+				_set_time_scale(base)
 		return
-	var shift_down: bool = Input.is_key_pressed(KEY_SHIFT)
+	var shift_down: bool = Input.is_key_pressed(KEY_SHIFT) or _ff_mouse_held()
 	if has_meta("qa_force_shift"):
 		shift_down = bool(get_meta("qa_force_shift"))
 	var ff: bool = shift_down and not _text_input_focused()
-	var want: float = ANIM_TIME_SCALE * 3.0 if ff else ANIM_TIME_SCALE  # x3 on top of the game's normal anim speed
+	## Fast-forward is x3 on top of the fight's pace (see GAME_SPEED.fight_scale for the cap).
+	var want: float = GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), ff)
 	if not is_equal_approx(Engine.time_scale, want):
-		Engine.time_scale = want
+		_set_time_scale(want)
 		print("[cascade-ff] time_scale=", Engine.time_scale, " ff=", ff)
+	_ff_hint_tick(true, ff)
 	if ff != _cascade_ff:
 		_cascade_ff = ff
 		if cascade_ticker != null and cascade_ticker.has_method("set_ff"):
@@ -10027,10 +10061,114 @@ func _sync_cascade_ff() -> void:
 			ability_slash.set_fast_holds(ff)
 
 
+func _set_time_scale(v: float) -> void:
+	Engine.time_scale = v
+	_scale_set = v
+
+
+## The player's Fight speed (1, 1.5 or 2). Always 1 outside a fight, in the tutorial,
+## and while the cabin is showing.
+func _fight_speed() -> float:
+	if in_tutorial or sfx == null or not ("game_speed" in sfx):
+		return 1.0
+	if not (phase in FIGHT_SPEED_PHASES):
+		return 1.0
+	if home_cabin != null and home_cabin.visible:
+		return 1.0
+	return GAME_SPEED.clean(float(sfx.game_speed))
+
+
+## The engine time scale the game should sit at right now, without fast-forward.
+func _anim_scale() -> float:
+	return GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), false)
+
+
+## Holding the left mouse button during a cascade fast-forwards, like Shift. Clicks are
+## ignored during a cascade anyway, so a short press does nothing and a hold speeds up.
+func _ff_mouse_held() -> bool:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_ff_mouse_armed = true
+		_ff_mouse_since = -1
+		return false
+	if not _ff_mouse_armed:
+		return false
+	var now: int = Time.get_ticks_msec()
+	if _ff_mouse_since < 0:
+		_ff_mouse_since = now
+	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
+
+
+## Called every frame from `_sync_cascade_ff`. Teaches fast-forward the first few times a
+## cascade runs long, and stops for good once the player has used it.
+func _ff_hint_tick(in_cascade: bool, ff: bool) -> void:
+	if not in_cascade:
+		_cascade_wall_start = -1
+		_ff_hint_this_cascade = false
+		_ff_hint_show(false)
+		return
+	if sfx == null or not ("ff_hint_shown" in sfx) or in_tutorial or _qa_instant():
+		return
+	if ff:
+		if int(sfx.ff_hint_shown) < FF_HINT_LEARNED:
+			sfx.ff_hint_shown = FF_HINT_LEARNED - 1
+			sfx.note_ff_hint_shown()
+		_ff_hint_show(false)
+		return
+	var now: int = Time.get_ticks_msec()
+	if _cascade_wall_start < 0:
+		_cascade_wall_start = now
+	if _ff_hint_this_cascade or int(sfx.ff_hint_shown) >= FF_HINT_MAX_SHOWS:
+		return
+	if now - _cascade_wall_start >= FF_HINT_AFTER_MS:
+		_ff_hint_this_cascade = true
+		sfx.note_ff_hint_shown()
+		_ff_hint_show(true)
+
+
+func _ff_hint_show(on: bool) -> void:
+	if not on and _ff_hint == null:
+		return
+	if _ff_hint == null:
+		_ff_hint = Label.new()
+		_ff_hint.name = "FastForwardHint"
+		_ff_hint.process_mode = Node.PROCESS_MODE_ALWAYS
+		_ff_hint.add_theme_font_size_override("font_size", 16)
+		_ff_hint.add_theme_color_override("font_color", Color("e8c36a"))
+		_ff_hint.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_ff_hint.add_theme_constant_override("outline_size", 3)
+		_ff_hint.z_index = 120
+		_ff_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## Bottom-left, one line above the playtest note line.
+		_ff_hint.set_anchors_preset(PRESET_BOTTOM_LEFT)
+		_ff_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_ff_hint.offset_left = 16
+		_ff_hint.offset_right = 520
+		_ff_hint.offset_bottom = -222
+		_ff_hint.offset_top = -250
+		_ff_hint.modulate.a = 0.0
+		_ff_hint.visible = false
+		add_child(_ff_hint)
+	if on == _ff_hint.visible and (_ff_hint_tw == null or not _ff_hint_tw.is_valid()):
+		return
+	if on:
+		_ff_hint.text = PLAYER_COPY.text("fight.ff_hint", "Hold Shift or the mouse button to speed up")
+	if _ff_hint_tw != null and _ff_hint_tw.is_valid():
+		_ff_hint_tw.kill()
+	_ff_hint_tw = null
+	if not on:
+		_ff_hint.visible = false
+		_ff_hint.modulate.a = 0.0
+		return
+	_ff_hint.visible = true
+	_ff_hint_tw = create_tween()
+	_ff_hint_tw.set_ignore_time_scale(true)
+	_ff_hint_tw.tween_property(_ff_hint, "modulate:a", 1.0, 0.25)
+
+
 func _restore_cascade_time_scale() -> void:
 	_cascade_ff = false
-	# Cascade runs at ANIM_TIME_SCALE (x3 while Shift is held); restore the global anim scale.
-	Engine.time_scale = ANIM_TIME_SCALE
+	# Cascade runs at the fight's pace (x3 while fast-forward is held); restore that pace.
+	_set_time_scale(_anim_scale())
 	if cascade_ticker != null and cascade_ticker.has_method("set_ff"):
 		cascade_ticker.set_ff(false)
 	if ability_slash != null and ability_slash.has_method("set_fast_holds"):
