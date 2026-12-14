@@ -1,3 +1,5 @@
+import { summarizeTelemetry } from "./telemetry-summary.js";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "content-type, x-swipe-playtest, user-agent",
@@ -286,122 +288,23 @@ async function insertTelemetry(env, payload) {
   return { ok: true, stored: batch.length, is_test: isTest };
 }
 
-function pct(num, den) {
-  if (!den) return null;
-  return Math.round((1000 * num) / den) / 10;
-}
+// The dashboard reads the newest events only. One long run is a few hundred
+// events, so the default is roughly the last twenty runs. The dashboard can ask
+// for more with ?rows=; the cap keeps one load inside the worker's time budget.
+const TELEMETRY_ROWS_DEFAULT = 4000;
+const TELEMETRY_ROWS_MAX = 20000;
 
-function ensureCard(map, id, tier) {
-  const tid = String(id || "").trim();
-  if (!tid) return null;
-  const t = Math.max(1, Math.min(3, Number(tier) || 1));
-  const key = t + "|" + tid;
-  if (!map[key]) {
-    map[key] = {
-      id: tid,
-      tier: t,
-      offered: 0,
-      taken: 0,
-      held: 0,
-      held_win: 0,
-      claimed: 0,
-      seated: 0,
-      seated_win: 0,
-    };
-  }
-  return map[key];
-}
-
-function eachCard(list, fn) {
-  if (!Array.isArray(list)) return;
-  for (const raw of list) {
-    if (raw && typeof raw === "object") fn(String(raw.id || ""), raw.tier);
-    else fn(String(raw || ""), 1);
-  }
-}
-
-function finishCards(map) {
-  return Object.values(map)
-    .map((c) => ({
-      ...c,
-      pick_rate: pct(c.taken, c.offered),
-      win_rate: pct(c.held_win, c.held),
-      claim_rate: pct(c.claimed, c.held_win),
-      survive_rate: pct(c.seated_win, c.seated),
-    }))
-    .sort((a, b) => a.tier - b.tier || b.offered + b.held + b.seated - (a.offered + a.held + a.seated) || a.id.localeCompare(b.id));
-}
-
-async function telemetrySummary(env, includeTest) {
+async function telemetrySummary(env, includeTest, wanted) {
   await ensureTelemetry(env);
+  const limit = Math.max(
+    100,
+    Math.min(TELEMETRY_ROWS_MAX, Math.floor(Number(wanted)) || TELEMETRY_ROWS_DEFAULT)
+  );
   const rows = await env.TIER_DB.prepare(
-    `SELECT received_at, anon_id, session_id, source, is_test, name, payload
-     FROM telemetry_events ORDER BY id DESC LIMIT 4000`
+    `SELECT id, received_at, anon_id, session_id, source, is_test, name, t_client, payload
+     FROM telemetry_events ORDER BY id DESC LIMIT ${limit}`
   ).all();
-  const live = (rows.results || []).filter((r) => includeTest || !r.is_test);
-  const counts = {};
-  const items = {};
-  const monsters = {};
-  const funnel = {};
-  const sessions = {};
-  let dungeonWin = 0;
-  let dungeonDead = 0;
-  for (const r of live) {
-    counts[r.name] = (counts[r.name] || 0) + 1;
-    sessions[r.session_id] = true;
-    let props = {};
-    try {
-      props = JSON.parse(r.payload || "{}") || {};
-    } catch (e) {
-      props = {};
-    }
-    if (r.name === "draft_trial") {
-      const row = ensureCard(items, props.id, props.tier);
-      if (row) {
-        row.offered += 1;
-        if (props.taken) row.taken += 1;
-      }
-    }
-    if (r.name === "dungeon_end") {
-      const win = props.outcome === "win";
-      if (win) dungeonWin += 1;
-      else if (props.outcome === "dead") dungeonDead += 1;
-      eachCard(props.held, (id, tier) => {
-        const row = ensureCard(items, id, tier);
-        if (!row) return;
-        row.held += 1;
-        if (win) row.held_win += 1;
-      });
-      if (win) {
-        eachCard(props.claimed, (id, tier) => {
-          const row = ensureCard(items, id, tier);
-          if (row) row.claimed += 1;
-        });
-      }
-      eachCard(props.monsters, (id, tier) => {
-        const row = ensureCard(monsters, id, tier);
-        if (!row) return;
-        row.seated += 1;
-        if (win) row.seated_win += 1;
-      });
-    }
-    if (r.name === "funnel" || r.name === "mode") {
-      const step = String(props.step || props.kind || r.name);
-      funnel[step] = (funnel[step] || 0) + 1;
-    }
-  }
-  return {
-    counted: includeTest
-      ? "campaign dungeons, itch + F5 (tutorial omitted in the game)"
-      : "campaign dungeons, itch only (uncheck to hide F5)",
-    sessions: Object.keys(sessions).length,
-    events: live.length,
-    counts,
-    dungeons: { win: dungeonWin, dead: dungeonDead },
-    funnel,
-    items: finishCards(items),
-    monsters: finishCards(monsters),
-  };
+  return summarizeTelemetry(rows.results || [], { includeTest, limit });
 }
 
 async function setDiscard(env, listId, discarded) {
@@ -461,7 +364,8 @@ export default {
       }
       if (view === "telemetry") {
         const includeTest = url.searchParams.get("test") === "1";
-        return json(await telemetrySummary(env, includeTest), 200, request);
+        const wanted = url.searchParams.get("rows");
+        return json(await telemetrySummary(env, includeTest, wanted), 200, request);
       }
       return json({ error: "view" }, 400, request);
     }
