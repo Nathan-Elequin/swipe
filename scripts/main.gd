@@ -33,6 +33,8 @@ const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
+const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
+const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -694,6 +696,9 @@ var poison_pop
 var hook_fx
 var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
+## Moment banner (exact kill, big overkill, Boss blocked, last-heart clear). One per fight.
+var moment_callout = null
+var _moment_used_fight: bool = false
 ## Phases where the player's Fight speed setting (and fast-forward) apply.
 const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
 ## The last engine time scale this script set. Outside a cascade we only re-sync the
@@ -3585,6 +3590,8 @@ func _enter_dungeon_clear() -> void:
 	if _clear_resolving or _clear_enter_depth > 0:
 		return
 	_clear_enter_depth += 1
+	if in_delve and MOMENT_RULES.last_heart_clear(hp):
+		_moment("last_heart")
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
 	## Spent finisher still in hand: copy it now, before tokens drop and the parade.
@@ -10102,6 +10109,27 @@ func _ff_mouse_held() -> bool:
 	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
 
 
+## Show a moment banner. At most one per fight; the last-heart clear always shows, since
+## it belongs to the dungeon, not the fight. Never waits and never blocks input.
+func _moment(kind: String) -> void:
+	if kind == "" or in_tutorial or _qa_instant():
+		return
+	if _moment_used_fight and kind != "last_heart":
+		return
+	var line: String = PLAYER_COPY.text(MOMENT_RULES.copy_key(kind), MOMENT_RULES.fallback(kind))
+	if line.strip_edges() == "":
+		return
+	_moment_used_fight = true
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(line)
+	## The dungeon-clear fanfare already plays for a last-heart clear.
+	if sfx and kind != "last_heart":
+		sfx.play("confirm_big", -10.0, 1.2)
+
+
 ## Called every frame from `_sync_cascade_ff`. Teaches fast-forward the first few times a
 ## cascade runs long, and stops for good once the player has used it.
 func _ff_hint_tick(in_cascade: bool, ff: bool) -> void:
@@ -12308,6 +12336,7 @@ func _on_spin() -> void:
 		_undo_wall()
 		_unspin_armed = false
 	_await_first_spin = false
+	_moment_used_fight = false
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -13105,6 +13134,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return 0
 	blk = int(swing["blk"])
+	if MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
+		_moment("boss_blocked")
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
 	var before_hp: int = hp
@@ -25289,6 +25320,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	if before_hp > 0 and int(m["hp"]) <= 0:
 		_undo_freeze_sequence()
 		_note_death(m)
+		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
 	m["hp_locked"] = true
 	if str(m.get("card_id", "")) == "triclops" and int(m["hp"]) <= 0 and before_hp != 3:
 		m["triclops_before"] = before_hp

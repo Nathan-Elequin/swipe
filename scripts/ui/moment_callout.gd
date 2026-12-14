@@ -1,0 +1,89 @@
+extends Control
+## A short gold banner at the top of the fight screen for a "moment" (exact kill, big
+## overkill, Boss fully blocked, dungeon cleared on the last heart). One at a time: a new
+## one replaces the old. Never blocks input and never makes the game wait.
+
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+
+const SIZE := Vector2(520.0, 46.0)
+const TOP_Y := 6.0
+const HOLD_S := 1.1
+const FADE_S := 0.35
+
+var _plate: ColorRect
+var _rim: ColorRect
+var _label: Label
+var _tw: Tween = null
+
+
+func setup() -> void:
+	name = "MomentCallout"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 121
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	offset_left = -SIZE.x * 0.5
+	offset_right = SIZE.x * 0.5
+	offset_top = TOP_Y
+	offset_bottom = TOP_Y + SIZE.y
+	pivot_offset = SIZE * 0.5
+	_rim = ColorRect.new()
+	_rim.color = Color("e8c36a")
+	_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_rim)
+	_plate = ColorRect.new()
+	_plate.color = Color("1c1610")
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
+	add_child(_plate)
+	_label = Label.new()
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_label.add_theme_font_size_override("font_size", 24)
+	_label.add_theme_color_override("font_color", Color("f3dc9a"))
+	_label.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_label.add_theme_constant_override("outline_size", 3)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_label)
+	visible = false
+	modulate.a = 0.0
+
+
+func is_showing() -> bool:
+	return visible
+
+
+func text() -> String:
+	return _label.text if _label != null else ""
+
+
+func show_moment(line: String) -> void:
+	if _label == null or line.strip_edges() == "":
+		return
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	_label.text = line
+	visible = true
+	modulate.a = 1.0
+	scale = Vector2.ONE
+	## Pop in (skipped under Reduce Motion), hold, fade. Wall-clock, so fight speed and
+	## fast-forward do not shorten the read time.
+	JuiceUi.stamp_overshoot(self, self, 1.18, 0.10, 0.12)
+	_tw = create_tween()
+	_tw.set_ignore_time_scale(true)
+	_tw.tween_interval(HOLD_S)
+	_tw.tween_property(self, "modulate:a", 0.0, FADE_S)
+	_tw.finished.connect(func() -> void:
+		visible = false
+		_tw = null
+	)
+
+
+func hide_now() -> void:
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	_tw = null
+	visible = false
+	modulate.a = 0.0
