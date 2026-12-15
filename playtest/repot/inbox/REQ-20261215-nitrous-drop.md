@@ -2,7 +2,7 @@
 id: REQ-20261215-nitrous-drop
 status: open
 priority: high
-tip_sha: 6824caa2
+tip_sha: 77eb80af
 branch: cursor/nitrous-drop-enter-wipe-d715
 created: 2026-12-15T18:10:00Z
 created_by: cloud-agent
