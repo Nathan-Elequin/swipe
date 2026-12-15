@@ -777,6 +777,8 @@ var _coach_queued: bool = false
 var _coach_spins: int = 0
 var _coach_last_hint_spin: int = -100
 var _coach_line_kinds: Array = []
+## Only for tests of the wait itself. See _coach_before_auto_spin.
+var coach_hold_headless: bool = false
 ## Which tutorial is running, and which one the next start should be.
 var _tut_short: bool = false
 var _tut_short_next: bool = false
@@ -10238,6 +10240,11 @@ func _coach_target(kind: String) -> Control:
 
 func _coach_before_auto_spin() -> void:
 	if in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	## A run with no screen has nobody to click Nib's line away. The play-test bot, the
+	## soft-lock fuzzer and the self-tests must never sit here waiting. Tests of the wait
+	## itself opt in.
+	if DisplayServer.get_name() == "headless" and not coach_hold_headless:
 		return
 	## The New! lesson is queued for the end of this frame. Let it open, then wait it out,
 	## so Nib is never talking over a turning wheel.

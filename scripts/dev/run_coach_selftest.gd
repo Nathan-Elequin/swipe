@@ -80,6 +80,9 @@ func _boot() -> void:
 		await process_frame
 	paused = false
 	var cabin = main.home_cabin
+	## The whole test run shares one throwaway save, so earlier tests may have left marks.
+	cabin.lesson_flags = {}
+	cabin.coach_seen = {}
 	## The save remembers lessons by name, and what the player has done.
 	_check("a new lesson starts unsaid", cabin.needs_lesson("coach.no_block"))
 	cabin.mark_lesson_said("coach.no_block")

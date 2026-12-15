@@ -32,6 +32,21 @@ func _boot() -> void:
 	paused = false
 	var cabin = main.home_cabin
 
+	## 0. A run with no screen never waits: there is nobody to click the line away.
+	await _stage()
+	cabin.tutorial_done = true
+	cabin.tutorial_short = true
+	cabin.lesson_new_mark_said = true
+	cabin.lesson_flags = {}
+	cabin.coach_seen = {"hovered": true, "blocked": true, "undone": true, "moved": true}
+	main._coach_spins = 1
+	main._coach_last_hint_spin = -100
+	main.coach_hold_headless = false
+	_check("a hint is due", COACH.due(main._coach_facts()) == "late_chain")
+	var unattended: String = await _take_hit_and_watch()
+	_check("an unattended run Spins straight on (saw: " + unattended + ")", unattended == "spin")
+	main.coach_hold_headless = true
+
 	## 1. Nothing to say: the wheel Spins on its own, no speech box.
 	await _stage()
 	cabin.tutorial_done = true
@@ -81,8 +96,14 @@ func _boot() -> void:
 
 
 func _stage() -> void:
-	## Let any Spin from the last case finish before staging over it.
-	for i in 400:
+	## Let any Spin from the last case land and settle before staging over it. Staging
+	## on top of a turning wheel leaves the game thinking it is still busy.
+	for i in 3000:
+		await process_frame
+		if i > 120 and str(main.phase) != "spinning" and not bool(main._spin_inflight) \
+				and not bool(main._walker_busy) and not main._wheel_busy() and not bool(main._auto_spin_lock):
+			break
+	for i in 60:
 		await process_frame
 	var staged: String = main.qa_staging_fight(["goblin", "ogre", "harpy", "wizard"], "ogre", ["shield", "sai"], false)
 	_check("fight staged: " + staged, staged.begins_with("ok"))
