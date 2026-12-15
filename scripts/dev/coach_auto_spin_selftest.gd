@@ -92,6 +92,45 @@ func _boot() -> void:
 		await _finish_talk_and_expect_spin("the New! lesson")
 	else:
 		print("note: the New! lesson did not come up in this staging (saw: ", first, "), so that case was not exercised")
+
+	## 4. A skipper's first dungeon: the New! lesson opens it, and the basics must still
+	## follow before the first Spin. (Found in a browser play: they never came.)
+	await _stage()
+	cabin.tutorial_done = false
+	cabin.tutorial_declined = true
+	cabin.tutorial_short = false
+	cabin.lesson_new_mark_said = false
+	cabin.lesson_flags = {}
+	cabin.coach_seen = {}
+	main._coach_spins = 0
+	main._coach_last_hint_spin = -100
+	main._coach_queued = false
+	main.phase = "ready"
+	main._await_first_spin = true
+	main._lesson_new_mark_queued = true
+	main._sync_hotbar()
+	for i in 10:
+		await process_frame
+	_check("the basics hold back while the New! lesson is waiting", not main._coach_queued and (main._run_lesson_dialog == null or not main._run_lesson_dialog.is_open()))
+	main._play_new_mark_lesson()
+	for i in 30:
+		await process_frame
+	dlg = main._run_lesson_dialog
+	_check("the New! lesson opens the dungeon", dlg != null and dlg.is_open() and str(dlg._full).find("New!") >= 0)
+	var guard := 0
+	while dlg != null and dlg.is_open() and str(dlg._full).find("New!") >= 0 and guard < 6:
+		guard += 1
+		dlg.advance()
+		for i in 6:
+			await process_frame
+	var basics := false
+	for i in 120:
+		await process_frame
+		if dlg != null and dlg.is_open() and str(dlg._full) == COACH.fallback("nib.coach.skip_basics.1"):
+			basics = true
+			break
+	_check("then the skipper's basics follow, before any Spin", basics and str(main.phase) == "ready" and not bool(main._spin_inflight))
+	_check("the New! mark stays up afterwards, as it always has", bool(main._lesson_new_mark_queued))
 	_done()
 
 

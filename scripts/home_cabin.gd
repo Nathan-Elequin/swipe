@@ -4422,7 +4422,8 @@ func _open_pause() -> void:
 ## True when the cabin is idle and Nib could walk the player through the basics again.
 ## False on the very first visit: the road scene asks that question itself.
 func can_replay_tutorial() -> bool:
-	if not visible or _gate_on() or (_beat != "idle" and _beat != ""):
+	## "rock" is the everyday state: the goblin in the rocking chair, nothing going on.
+	if not visible or _gate_on() or (_beat != "idle" and _beat != "" and _beat != "rock"):
 		return false
 	return not _busy()
 

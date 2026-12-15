@@ -5079,6 +5079,9 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 		_show_run_lesson_pointer(point_at)
 	await _run_lesson_dialog.finished
 	_clear_run_lesson_pointer()
+	## One lesson may have been holding another back: a skipper's first dungeon opens
+	## with the New! lesson, and the basics must still come before the first Spin.
+	_maybe_queue_coach()
 
 
 func _on_home_cabin_closed() -> void:
@@ -10204,11 +10207,17 @@ func _coach_facts() -> Dictionary:
 ## Between fights the wheel Spins by itself, so those hints go through
 ## _coach_before_auto_spin instead, which holds that Spin until Nib is done.
 func _maybe_queue_coach() -> void:
-	if _coach_queued or _lesson_new_mark_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+	if _coach_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
 		return
 	if not _await_first_spin:
 		return
 	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	## The New! lesson goes first while it is still waiting to be said. (Its queued mark
+	## stays up for the rest of the session, so that mark alone must not block coaching.)
+	if _lesson_new_mark_queued and home_cabin.needs_lesson("new_mark"):
+		return
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
 		return
 	if RUN_COACH.due(_coach_facts()) == "":
 		return
