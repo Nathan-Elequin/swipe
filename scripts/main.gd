@@ -951,6 +951,7 @@ var _loot_epoch: int = 0
 var _delve_pair: Array = []
 var _delve_pick_cb: Callable = Callable()
 var _anim_t: float = 0.0
+const UNDO_KEEP := 64
 var _undo_stack: Array = []
 var _redo_stack: Array = []
 var _undo_live: Dictionary = {}
@@ -14565,6 +14566,10 @@ func _undo_commit() -> void:
 		return
 	if not _undo_live.is_empty():
 		_undo_stack.append(_undo_live)
+		## Each snapshot is a full copy of the wheel and the hand. A Spin clears the
+		## stack, so this cap is only a ceiling for one very long fight.
+		while _undo_stack.size() > UNDO_KEEP:
+			_undo_stack.pop_front()
 	_redo_stack.clear()
 	_undo_inflight = false
 	_undo_live = _capture_run()

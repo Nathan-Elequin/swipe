@@ -159,5 +159,28 @@ Preset **0 “Web”** (public) is the same thread/compression pattern but **wit
 | **2 — FxOneShot pool** | Merged (#583) | `scripts/fx_oneshot.gd` recycles non-looping sprites (cap 24) and caches `SpriteFrames` by texture key; empty pool allocates (old path). Looping plays still allocate. `web_resolve_fx_warm.gd` returns warm sprites via `release`. Headless `fx_oneshot_pool_selftest.gd` asserts same instance after release and no host children after a burst. **No web/itch FPS measurement from cloud.** |
 | **3 — Coalesce `_refresh`** | This change (SPI-4 reaction lag) | Full `_refresh` held while `phase == slaying` / `_item_resolve_depth > 0` / `ability_slash.is_draining()`; light hearts+BLK+buttons only; flush after Take / item unlock. Targets Spiky→Empath→Vampire combo HUD storms under portrait slashes. |
 | **4 — Web-safe opaque rects** | This change | `combat_stage` / `boss_wheel` / `player_stage` skip `Texture2D.get_image()` on web (full-frame rect). Desktop crop unchanged. Slash snap overlay routes through FxOneShot pool. Selftest `web_slash_reaction_budget_selftest.gd` → `WEB_SLASH_REACTION_BUDGET_OK`. **No browser/itch FPS from cloud.** |
-| **5 — Cheaper `_capture_run`** | Not started | — |
+| **5 — Cheaper `_capture_run`** | Closed 2026-12-15, measured, no rewrite needed | See "Undo snapshot, measured" below |
 | **Map open (P0)** | This change | Cabin **Grandpa's Map** web tab crash: living Deadlies rebuilt every open with uncapped overflow lanes, new `SpriteFrames` + sync `load` per walker, infinite patrol tweens + `_process` bob while the plate was hidden, and `MapStatBadge.get_image()` on tag build. Fix in `held_map.gd`: lane-cap spawn, facing-frame cache, pause walkers when not visible, skip unused hover tags / no `get_image`. Selftest `held_map_web_budget_selftest.gd` → `HELD_MAP_WEB_BUDGET_OK` in tip smoke. **No browser/Godot run from cloud.** |
+
+## Undo snapshot, measured (2026-12-15)
+
+Suspect 5 guessed that the Undo snapshot caused a pause before the slash. Measured on the
+desktop engine, in a staged fight with six monsters and a full hand of ten:
+
+| Part | Time per snapshot |
+|---|---|
+| Whole snapshot | 0.08 ms |
+| The wheel (6 monsters) | 0.03 ms |
+| The hand (10 items) | 0.04 ms |
+| Both card pools, the deck, the outing record | under 0.005 ms together |
+
+The pools are short lists of card names, not card data, so copying them is nearly free.
+A dungeon deck of thirty monsters would add about 0.15 ms by the same rate. Even at ten
+times slower in a browser, a snapshot is well under one frame. It is also no longer taken
+on Take, as the table above says; it is taken once per item use and after each Spin.
+
+Outcome: not a cause of lag. No rewrite. The one real loose end was that the Undo history
+had no ceiling within a fight; it now keeps the last 64 steps.
+
+How to re-measure: run `tools/bench/undo_cost.gd` with the save redirected. It boots the game,
+stages that fight and times 200 snapshots.
