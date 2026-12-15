@@ -3479,7 +3479,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-15",
 			"name": "Speed Demon"
 		},
 		"monster:spider_queen": {
@@ -6061,5 +6061,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-14"
+	"updated": "2026-12-15"
 }

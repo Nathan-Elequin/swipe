@@ -7279,16 +7279,16 @@
 		},
 		{
 			"ability": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
-			"atk_base": 2,
+			"atk_base": 2.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Scurry",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 2,
+			"count": 2.0,
 			"explainer": "On Spin: if your HP is higher, I lose 2 HP and Flee",
 			"flow": "On Spin, before the fight: if the player current HP is greater than this unit current HP, this unit loses 2 HP and Flee. Quiet Bell skips Scurry. Paper Fight: what happens if the -2 drops them to 0.",
-			"hp_base": 5,
+			"hp_base": 5.0,
 			"hp_formula": "",
 			"id": "mouse",
 			"kind": "monster",
@@ -7321,17 +7321,17 @@
 			"pending_fields": {
 				"hp_base": {
 					"from": 6.0,
-					"to": 5
+					"to": 5.0
 				}
 			},
-			"pool": 5,
-			"priority": 1,
+			"pool": 5.0,
+			"priority": 1.0,
 			"rarity": "starter",
 			"reminder": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1
+			"tier": 1.0
 		},
 		{
 			"ability": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value",
@@ -7995,21 +7995,21 @@
 			"tier": 3.0
 		},
 		{
-			"ability": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
-			"atk_base": 9.0,
+			"ability": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"atk_base": 9,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Nitrous Toxide",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 			"flow": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
-			"hp_base": 7.0,
+			"hp_base": 7,
 			"hp_formula": "",
 			"id": "speed_demon",
 			"kind": "monster",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-15",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -8036,14 +8036,20 @@
 			"name": "Speed Demon",
 			"notes": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
 			"ops": {},
-			"pool": 4.0,
-			"priority": 3.0,
+			"pending_fields": {
+				"ability": {
+					"from": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+					"to": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."
+				}
+			},
+			"pool": 4,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 3.0
+			"tier": 3
 		},
 		{
 			"ability": "While I am in the Dungeon, no Monsters may enter.",
@@ -8322,5 +8328,5 @@
 			"tier": 1.0
 		}
 	],
-	"updated": "2026-12-14"
+	"updated": "2026-12-15"
 }

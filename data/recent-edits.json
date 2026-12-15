@@ -119,7 +119,7 @@
 		"monster:merchant": 1794126501.74756,
 		"monster:mimic": 1797091200.0,
 		"monster:minotaur": 1797049200.0,
-		"monster:mouse": 1797309976,
+		"monster:mouse": 1797309976.0,
 		"monster:needleback": 1794704446.0,
 		"monster:ogre": 1792207050.0,
 		"monster:oligarch": 1793319300.0,
@@ -139,7 +139,7 @@
 		"monster:skeleton": 1793740860.0,
 		"monster:slime_boss": 1793597353.0,
 		"monster:snitch": 1797049200.0,
-		"monster:speed_demon": 1797051000.0,
+		"monster:speed_demon": 1797354540,
 		"monster:spider_queen": 1793651440.0,
 		"monster:three_seeker": 1792461402.0,
 		"monster:triclops": 1793244402.0,
@@ -154,5 +154,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200.0,
 	"stamps": {},
-	"updated": "2026-12-15T04:46:16"
+	"updated": "2026-12-15T17:09:00"
 }
