@@ -841,6 +841,13 @@ func is_first_run_return() -> bool:
 	return k == "win" or k == "loss"
 
 
+## One more outing set out on: the number on the area title and the Brag-o-Meter, and what
+## moves Grandpa's dare along when the last one was not done.
+func note_outing_started() -> void:
+	counters.delves = int(counters.get("delves", 0)) + 1
+	_save()
+
+
 ## Credit arrive/push-block homecoming counters. Returns true when key-ring tour is due.
 ## Nathan lock 2026-11-14: first limp-home OR first win both unlock the other rooms
 ## AFTER the trophy-room satchel beat (hall is already open).
@@ -4116,7 +4123,9 @@ func _read_v2(parsed: Dictionary) -> void:
 	var c: Variant = parsed.get("counters", {})
 	if typeof(c) == TYPE_DICTIONARY:
 		counters = {
-			"delves": int(c.get("delves", 0)),
+			## Outings went uncounted for a while. Every one that ended in a haul or a
+			## loss was still written down, so the count is never less than those.
+			"delves": maxi(int(c.get("delves", 0)), int(c.get("hauls", 0)) + int(c.get("losses", 0))),
 			"homecomings": int(c.get("homecomings", 0)),
 			"hauls": int(c.get("hauls", 0)),
 			"losses": int(c.get("losses", 0)),
