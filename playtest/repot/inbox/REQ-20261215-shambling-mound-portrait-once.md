@@ -2,7 +2,7 @@
 id: REQ-20261215-shambling-mound-portrait-once
 status: open
 priority: normal
-tip_sha: 6c195e83
+tip_sha: 93938f38
 branch: cursor/shambling-portrait-once-683d
 created: 2026-12-15T17:05:00Z
 created_by: cloud-agent
