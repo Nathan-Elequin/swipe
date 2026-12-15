@@ -740,6 +740,10 @@ var _queued_click_uid: int = -1
 ## The monster faced when the click was made. A different face drops the click.
 var _queued_click_face: int = -1
 var _queued_click_ms: int = 0
+## Touch: a finger cannot hover, so the first tap on an item reads it and the second
+## uses it. This is the item the last tap read. -1 = none. A mouse never sets it.
+var _touch_armed_uid: int = -1
+var _touch_seen: bool = false
 const QUEUED_CLICK_MAX_MS := 8000
 const TYRANT_LINES: PackedStringArray = [
 	"Oh, you had a plan. How precious.",
@@ -1043,6 +1047,7 @@ func _ready() -> void:
 		sfx.start_music()
 	# Spread Take/item FX + slash shader warm while still on title (web / editor).
 	call_deferred("_kick_web_resolve_fx_warm")
+	call_deferred("_tell_page_first_screen")
 	if covering_ids != "" and logic_qa != null:
 		call_deferred("_kick_covering", covering_ids)
 	elif scenario_ids != "" and logic_qa != null:
@@ -1055,6 +1060,18 @@ func _ready() -> void:
 
 func _kick_web_resolve_fx_warm() -> void:
 	WEB_RESOLVE_FX_WARM.maybe_start(self, ability_slash, art)
+
+
+## Web only. The loading page (tools/web/loading_shell.html) stays up until this call,
+## so the player never sees a black canvas while the game builds itself. Two frames
+## first, so the first screen is really drawn underneath. The page has its own timer in
+## case this never runs.
+func _tell_page_first_screen() -> void:
+	if not OS.has_feature("web"):
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	JavaScriptBridge.eval("if (window.spinGameReady) { window.spinGameReady(); }", true)
 
 
 func _covering_cli_ids() -> String:
@@ -10871,11 +10888,15 @@ func _input(event: InputEvent) -> void:
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 		return
 	var mouse_at: Vector2 = get_global_mouse_position()
+	## Touch arrives as an emulated mouse press.
+	var from_finger: bool = mb.device == InputEvent.DEVICE_ID_EMULATION
 	if not _hotbar_click_ok():
 		## Busy with the last item: remember this click instead of dropping it.
 		if _hotbar_click_ok(true):
 			var waiting_uid: int = _hotbar_uid_at(mouse_at)
-			if waiting_uid >= 0 and _try_queue_click(waiting_uid):
+			if waiting_uid >= 0 and from_finger and _touch_read_first(waiting_uid):
+				get_viewport().set_input_as_handled()
+			elif waiting_uid >= 0 and _try_queue_click(waiting_uid):
 				get_viewport().set_input_as_handled()
 		return
 	## Knife / Net / Magnet cream panel is above seats. Let those buttons fire.
@@ -10884,10 +10905,35 @@ func _input(event: InputEvent) -> void:
 			return
 	var uid: int = _hotbar_uid_at(mouse_at)
 	if uid < 0:
+		_touch_armed_uid = -1
 		return
 	get_viewport().set_input_as_handled()
+	if from_finger and _touch_read_first(uid):
+		return
+	_touch_armed_uid = -1
 	_queued_click_uid = -1
 	_use_item(uid)
+
+
+## Touch only. True when this tap only read the item (the first tap on it): the inspect
+## plate is shown and nothing is used. False when it is the second tap on the same item.
+func _touch_read_first(uid: int) -> bool:
+	if not _touch_seen:
+		_touch_seen = true
+		if playtest_voice != null:
+			playtest_voice.text = PLAYER_COPY.text("playtest.play_chip_touch", "Tap an item or a monster to read it. Tap an item again to use it.")
+	if uid == _touch_armed_uid:
+		return false
+	_touch_armed_uid = uid
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty():
+		return true
+	for c in _hotbar_all_cards():
+		var card: Control = c as Control
+		if card != null and is_instance_valid(card) and _control_uid(card) == uid:
+			_on_item_hovered(it, card)
+			break
+	return true
 
 
 func _facing_uid() -> int:
@@ -12924,6 +12970,7 @@ func _preload_spin_land(idx: int) -> void:
 
 func _on_spin() -> void:
 	_queued_click_uid = -1
+	_touch_armed_uid = -1
 	_notify_keyword_tip_action()
 	if _cap_discard_open():
 		if sfx:
@@ -13380,6 +13427,7 @@ func _lock_item_fx() -> void:
 
 func _on_done() -> void:
 	_queued_click_uid = -1
+	_touch_armed_uid = -1
 	_clear_hover_telegraph()
 	if phase != "fighting" or facing_index < 0:
 		return

@@ -26,7 +26,7 @@ SHELL_RES = "res://tools/web/loading_shell.html"
 # Every placeholder the page needs for the game to start.
 REQUIRED = ["$GODOT_URL", "$GODOT_CONFIG", "$GODOT_THREADS_ENABLED", "$GODOT_HEAD_INCLUDE", "$GODOT_PROJECT_NAME"]
 # Element ids the page's own script looks up.
-IDS = ["canvas", "status", "status-notice", "load-bar", "load-fill", "load-what", "load-count", "load-line", "load-nib", "load-num"]
+IDS = ["canvas", "status", "status-notice", "load-bar", "load-fill", "load-what", "load-count", "load-line", "load-nib", "load-num", "small-screen", "small-screen-go"]
 MAX_LINE_CHARS = 90
 
 
@@ -43,6 +43,11 @@ def check_template(problems: list[str]) -> str:
             problems.append(f'loading page lost the element id="{el}"')
     if "engine.startGame" not in text or "'onProgress'" not in text:
         problems.append("loading page no longer starts the game with a progress callback")
+    if "window.spinGameReady" not in text or "READY_WAIT_MS" not in text:
+        problems.append("loading page no longer waits for the game's first screen (window.spinGameReady)")
+    main_gd = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
+    if "window.spinGameReady" not in main_gd:
+        problems.append("the game no longer tells the loading page its first screen is drawn")
     block = re.search(r"const NIB_LINES = \[(.*?)\];", text, re.S)
     if not block:
         problems.append("loading page has no NIB_LINES list")
