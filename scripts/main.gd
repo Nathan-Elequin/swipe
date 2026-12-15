@@ -630,6 +630,8 @@ var last_atk_index: int = -1
 var last_atk_line: String = ""
 var last_atk_landed: int = 0
 var last_atk_hp_before: int = 0
+## Seat that last took a lethal Attack (after Bodyguard / Prism redirect). Hungry Heads credits this.
+var _lethal_atk_seat_uid: int = -1
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
 var pending_waste: Dictionary = {}
@@ -7994,9 +7996,9 @@ func _item_blocks_hole_fill() -> bool:
 	return _item_resolve_depth > 0 or _item_hold
 
 
-## Vacate now; fill/collapse when the player is about to click again.
-## Nested Attack packets (Prism Refract inside Hungry Heads) and the rest of
-## this Spin still need the empty seat to sit until that stack is done.
+## Vacate now; fill/collapse when the outer Attack packet ends (see `_hit_tree_leave`)
+## or when control returns (`_unlock_if_fighting`). Nested packets (Prism inside
+## Hungry Heads) keep the empty seat until that outer stack unwinds (`_defer_slay`).
 func _should_defer_hole_fill() -> bool:
 	if _item_blocks_hole_fill():
 		return true
@@ -8248,6 +8250,10 @@ func _fill_delve_hole(i: int) -> void:
 	## Hole-fill already seated them from the deck; skip the pick-2 loot draft.
 	var arriver_id: String = str(arriver.get("card_id", ""))
 	if BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
+		return
+	## Headless / Logic QA: seat the monster; skip the pick-2 wait so combat
+	## selftests can prove refill without a human draft click.
+	if _qa_busy() or _qa_instant():
 		return
 	var t: int = _tier_of(arriver)
 	var who: String = "?" if _monster_shrouded(arriver) else str(arriver.get("name", "Monster"))
@@ -24897,6 +24903,37 @@ func _flush_hydra_devour() -> void:
 	_hydra_devouring = false
 
 
+## True when this Hungry Heads bite Defeated someone — the aimed Neighbor, or
+## whoever took the lethal Attack after redirect (Bodyguard).
+func _hydra_bite_defeated(dest_uid: int, dest_id: String, dest_fled: bool, dest_hp_before: int, snap: int) -> bool:
+	if _lethal_atk_seat_uid >= 0:
+		var land_i: int = _index_of_seat(_lethal_atk_seat_uid)
+		if land_i < 0:
+			return true
+		if land_i >= 0 and land_i < wheel.size():
+			var land: Dictionary = wheel[land_i]
+			if int(land.get("hp", 0)) <= 0:
+				return true
+			if bool(land.get("fled_once", false)):
+				return true
+			if str(land.get("card_id", "")) == "phoenix_egg":
+				return true
+	var dest_now: int = _index_of_seat(dest_uid)
+	if dest_now < 0:
+		return true
+	if dest_now >= 0 and dest_now < wheel.size():
+		var after: Dictionary = wheel[dest_now]
+		if int(after.get("hp", 0)) <= 0:
+			return true
+		if str(after.get("card_id", "")) != dest_id:
+			return true
+		if bool(after.get("fled_once", false)) and not dest_fled:
+			return true
+		if dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
+			return true
+	return false
+
+
 func _apply_hydra_on_spin() -> bool:
 	## Hungry Heads: every Spin, one random Neighbor. Every Attack (this bite and Take) uses 1 + hydra_heads. Defeat → +1 head for later Attacks.
 	if phase != "fighting" or hp <= 0:
@@ -24942,6 +24979,7 @@ func _apply_hydra_on_spin() -> bool:
 			to = wheel_view.slice_portrait_global(dest)
 		await _radiate_line(from, to, _link_color("hungry_heads"), 0.12, true, false, 0, "hydra")
 		_log("on_spin", "Hungry Heads  →  %s" % wheel[dest].get("name", "?"))
+		_lethal_atk_seat_uid = -1
 		_watch_thorns_seat = h_i
 		await _watch_attack(h_i, dest, snap, bite_swings, {})
 		_watch_thorns_seat = -1
@@ -24949,25 +24987,19 @@ func _apply_hydra_on_spin() -> bool:
 		if hp <= 0:
 			return false
 		await _slay_dead_after_watch()
-		var dest_now: int = _index_of_seat(dest_uid)
-		var defeated: bool = dest_now < 0
-		if not defeated and dest_now >= 0 and dest_now < wheel.size():
-			var after: Dictionary = wheel[dest_now]
-			if int(after.get("hp", 0)) <= 0:
-				defeated = true
-			elif str(after.get("card_id", "")) != dest_id:
-				defeated = true
-			elif bool(after.get("fled_once", false)) and not dest_fled:
-				defeated = true
-			elif dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
-				defeated = true
+		var defeated: bool = _hydra_bite_defeated(dest_uid, dest_id, dest_fled, dest_hp_before, snap)
 		h_i = _index_of_seat(h_uid)
 		if defeated and h_i >= 0 and h_i < wheel.size() and str(wheel[h_i].get("card_id", "")) == "hydra":
 			wheel[h_i]["hydra_heads"] = int(wheel[h_i].get("hydra_heads", 0)) + 1
 			_log("on_resolve", "Hungry Heads  +1 swing")
 			await _hydra_multiattack_pop(h_i)
 			_refresh()
-		if dest_uid == facing_uid and defeated:
+		## Facing seat left (aimed Neighbor or Bodyguard who took the hit for them).
+		var facing_gone: bool = facing_uid >= 0 and (
+			_index_of_seat(facing_uid) < 0
+			or (facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0)
+		)
+		if defeated and facing_gone:
 			if _facing_can_act():
 				continue
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -25923,7 +25955,12 @@ func _hit_tree_leave() -> bool:
 	if hp <= 0:
 		return true
 	await _slay_dead_after_watch()
-	if _item_resolve_depth <= 0 and not _spin_inflight:
+	## Monster-ability kills (Hungry Heads, Prism share, …) vacate during the
+	## packet with `_should_defer_hole_fill`. Fill here when the outer packet
+	## ends — even mid-Spin — so seats do not sit empty until unlock. Nested
+	## packets still wait (`_defer_slay > 0` above). Unlock flush is a no-op
+	## when holes are already gone (no double draw).
+	if _item_resolve_depth <= 0:
 		await _flush_midfight_holes(true, true)
 	return hp <= 0 or phase != "fighting"
 
@@ -26125,6 +26162,9 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	m = wheel[index]
 	_note_hydra_survive_loss(index, before_hp, int(m["hp"]))
 	if before_hp > 0 and int(m["hp"]) <= 0:
+		## Credit follows the seat that actually took the lethal Attack (Bodyguard
+		## redirect, Prism share land, …), not only the aimed Neighbor.
+		_lethal_atk_seat_uid = int(m.get("seat_uid", -1))
 		_undo_freeze_sequence()
 		_note_death(m)
 		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
