@@ -112,24 +112,34 @@ func _check_shared_plumbing() -> bool:
 func _check_tier_a_monsters() -> bool:
 	var failed := false
 	var main_src := _src("res://scripts/main.gd")
-	var enter := _func_body(main_src, "_maybe_speed_demon_enter", 1400)
 	failed = _check(
 		failed,
-		"Speed Demon enter wipe all modes",
-		enter.find("if not in_delve:") < 0 and enter.find("moves_left = 0") >= 0
+		"Speed Demon enter wipe removed",
+		main_src.find("func _maybe_speed_demon_enter") < 0
 	) or failed
 	failed = _check(
 		failed,
-		"Speed Demon enter drain beam to moves",
-		enter.find("_moves_count_pos") >= 0 and enter.find("await _announce_slice") >= 0
+		"Speed Demon enter not called from enter gains",
+		main_src.find("await _maybe_speed_demon_enter") < 0
 	) or failed
-	var spin := _func_body(main_src, "_speed_demon_on_spin", 1800)
+	failed = _check(
+		failed,
+		"Speed Demon ability text has no Enter Moves wipe",
+		main_src.find("When I Enter, lose all your") < 0
+		and main_src.find("On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.") >= 0
+	) or failed
+	var spin := _func_body(main_src, "_speed_demon_on_spin", 2800)
 	failed = _check(
 		failed,
 		"Speed Demon spin sequenced poison then moves",
 		spin.find("_gain_player_poison") >= 0
 		and spin.find("await _crab_move_rays") >= 0
 		and spin.find("moves_left += 2") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"Speed Demon spin shows nitrous droplet after +2",
+		spin.find("await _nitrous_drop_appear") >= 0
 	) or failed
 	var mino := _func_body(main_src, "_minotaur_on_full_block", 1800)
 	failed = _check(
@@ -213,8 +223,8 @@ func _check_hard_rules() -> bool:
 		"_play_causal_beat",
 		"_radiate_causal",
 		"_announce_slice",
-		"_maybe_speed_demon_enter",
 		"_speed_demon_on_spin",
+		"_nitrous_drop_appear",
 		"_minotaur_on_full_block",
 		"_snitch_on_attack",
 		"_apply_lurker_on_spin",
