@@ -56,6 +56,7 @@ func _check_scale_math() -> bool:
 	var juice_inst := JUICE.new()
 	failed = _check(failed, "JuiceCombat instance has repeat_dur_scale", juice_inst.has_method("repeat_dur_scale")) or failed
 	failed = _check(failed, "JuiceCombat instance has scaled_beat", juice_inst.has_method("scaled_beat")) or failed
+	failed = _check(failed, "JuiceCombat instance has should_announce_multi_swing", juice_inst.has_method("should_announce_multi_swing")) or failed
 	return failed
 
 
