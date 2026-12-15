@@ -41,6 +41,7 @@ const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
+const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
@@ -15436,9 +15437,13 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		_hero_swipe_armed = true
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
 		_hero_swipe_armed = true
+	elif kind == "recipe" and ITEM_RECIPE.has_verb(ops, "attack"):
+		_hero_swipe_armed = true
 	elif not kind.begins_with("atk"):
 		_player_play("use")
 	var fx_at: Vector2 = _item_fx_dest(kind)
+	if kind == "recipe":
+		fx_at = _item_fx_dest(ITEM_RECIPE.fx_kind(ops))
 	if kind == "chakram":
 		fx_at = _slice_hp_pos(facing_index) if bool(chakram_h.get("atk", false)) else _hub_blk_pos()
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
@@ -15768,6 +15773,37 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			await _present_player_heal(int(ops.get("heal", 5)), it, false)
 			_gain_player_poison(int(ops.get("poison", 2)))
+		"recipe":
+			## The small ability vocabulary (scripts/item_recipe.gd): plain steps, in
+			## order. An Attack that ends the fight stops the steps after it.
+			_log("on_item_use", str(it["name"]))
+			for raw_step in ITEM_RECIPE.steps(ops):
+				var step_n: int = int(raw_step["n"])
+				match str(raw_step["do"]):
+					"attack":
+						last_item_atk = step_n
+						await _play_item_strike_fx(it)
+						if await _deal_atk(step_n):
+							it["spent"] = true
+							it["keep_after"] = bool(extra["keep"]) if extra.has("keep") else ITEM_RECIPE.keeps(ops)
+							await _count_item_use()
+							_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+							return
+						_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [step_n, wheel[facing_index]["hp"]])
+					"block":
+						await _gain_blk(step_n)
+						_log("blk", "+%s  →  %s" % [step_n, blk])
+					"heal":
+						await _present_player_heal(step_n, it, false)
+					"draw":
+						## Last step by rule: the item leaves the hand first to make room.
+						it["spent"] = true
+						await _count_item_use()
+						_toss_item(int(it["uid"]), false)
+						for _d in step_n:
+							await _draw_unseen_item()
+						_undo_no_rewind = true
+						return
 		"heal":
 			_log("on_item_use", str(it["name"]))
 			await _present_player_heal(int(ops.get("n", 2)), it, false)
@@ -16342,6 +16378,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		it["keep_after"] = bool(extra["keep"])
 	elif kind == "blk_keep":
 		it["keep_after"] = true
+	elif kind == "recipe":
+		it["keep_after"] = ITEM_RECIPE.keeps(ops)
 	elif kind == "blk_even_keep":
 		it["keep_after"] = (blk % 2 == 0)
 	elif kind == "blk_coin_keep":
@@ -16806,6 +16844,8 @@ func _item_has_keep(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
 		return false
+	if kind == "recipe":
+		return ITEM_RECIPE.keeps(_ops_of(it))
 	if kind.find("keep") >= 0:
 		return true
 	if str(it.get("ability", "")).to_lower().find("keep") >= 0:
@@ -23013,6 +23053,8 @@ func _item_grants_block(it: Dictionary) -> bool:
 				if typeof(ov) == TYPE_DICTIONARY and (ov as Dictionary).has("blk"):
 					return true
 		return false
+	if kind == "recipe":
+		return ITEM_RECIPE.has_verb(_ops_of(it), "block")
 	return kind.begins_with("blk")
 
 
@@ -23020,6 +23062,8 @@ func _item_deals_attack(it: Dictionary) -> bool:
 	if _item_is_chakram(it):
 		return bool(_chakram_halves(it).get("atk", false))
 	var kind: String = str(_ops_of(it).get("kind", ""))
+	if kind == "recipe":
+		return ITEM_RECIPE.has_verb(_ops_of(it), "attack")
 	if kind == "shield_alt":
 		return _shield_face(it) == "atk"
 	if kind == "sling" or str(it.get("card_id", "")) == "sling":
@@ -24908,6 +24952,9 @@ func _item_atk_score(it: Dictionary) -> int:
 		if _shield_face(it) == "atk":
 			return _atk_with_head(3)
 		return -1
+	if kind == "recipe":
+		var recipe_atk: int = ITEM_RECIPE.attack_n(ops)
+		return _atk_with_head(recipe_atk) if recipe_atk > 0 else -1
 	if kind.begins_with("atk") or kind == "choose":
 		if kind == "choose":
 			var best: int = -1
@@ -30377,6 +30424,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"hp_cost": "",
 	}
 	match kind:
+		"recipe":
+			var head: Dictionary = ITEM_RECIPE.headline(ops)
+			out["kind"] = str(head.get("badge", "ATK"))
+			out["n"] = int(head.get("n", 0))
+			out["number"] = str(out["n"])
+			out["note"] = ""
 		"blk":
 			out["kind"] = "BLK"
 			out["n"] = int(ops.get("n", 0))

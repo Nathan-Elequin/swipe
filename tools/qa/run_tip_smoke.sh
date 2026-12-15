@@ -339,6 +339,11 @@ if wanted "card_data"; then
 		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/qa/card_pieces.py --check >>"$LOG_DIR/card_data.log" 2>&1
 		CD2=$?
 		grep -E '^(ONE_RECORD|CARD_PIECES)_' "$LOG_DIR/card_data.log" || true
+		## The bot's copy of the recipe rules, when Node is here to run it.
+		if command -v node >/dev/null 2>&1; then
+			node tools/playbot/recipe_test.js >>"$LOG_DIR/card_data.log" 2>&1 || CD2=1
+			grep -E '^RECIPE_BOT_' "$LOG_DIR/card_data.log" || true
+		fi
 		if [[ "$CD1" -eq 0 && "$CD2" -eq 0 ]]; then record card_data 1; else record card_data 0 "card text is duplicated in code, or a card in play has no picture or text"; fi
 	else
 		echo "Note: no Python found; card data checks skipped."

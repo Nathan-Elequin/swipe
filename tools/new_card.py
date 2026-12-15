@@ -7,6 +7,9 @@
     python3 tools/new_card.py monster bog_toad --name "Bog Toad" --rank minion \\
         --hp 4 --atk 2 --text ""
 
+    python3 tools/new_card.py item camp_kettle --name "Camp Kettle" --rank common \\
+        --recipe "block 2, heal 1, keep"
+
 What it writes (and nothing else):
   - a row in data/catalog.json
   - a matching row in data/content-board.json (the in-game editors' board)
@@ -18,7 +21,9 @@ entry, the bot rule, and (for a card that does something no card does yet) the c
 
 The card plays straight away with a "?" stand-in picture and the stock sound.
 An item made with --like behaves like that item (same kind of effect), so
-"like Shield, but 6" needs no code at all. A monster with no --like is a plain monster:
+"like Shield, but 6" needs no code at all. An item made with --recipe is built from the
+small vocabulary (attack N, block N, heal N, draw N, keep) and needs no code either; its
+card text is written for you unless you pass --text. See scripts/item_recipe.gd. A monster with no --like is a plain monster:
 HP and Attack, no ability.
 
 Rows are added as text at the end of each list. The rest of each file is not touched, so
@@ -40,6 +45,68 @@ ITEM_RANKS = {"token": 0, "common": 1, "uncommon": 2, "rare": 3}
 MONSTER_RANKS = {"token": 0, "minion": 1, "elite": 2, "boss": 3}
 # Words retired from anything a player reads. See AGENTS.md.
 RETIRED = [r"\bowner", r"\btier\b", r"\bweak\b", r"\btough\b", r"\bdeadly\b"]
+
+
+RECIPE_VERBS = ("attack", "block", "heal", "draw")
+RECIPE_MAX_STEPS = 4
+RECIPE_MAX_N = 12
+
+
+def parse_recipe(spec: str) -> tuple[dict, list[str]]:
+    """'attack 3, block 2, keep' -> the ops the game reads, plus anything wrong with it.
+    The same rules as scripts/item_recipe.gd."""
+    steps: list[dict] = []
+    keep = False
+    problems: list[str] = []
+    for part in [p.strip().lower() for p in spec.split(",") if p.strip()]:
+        if part == "keep":
+            keep = True
+            continue
+        bits = part.split()
+        verb = bits[0]
+        if verb not in RECIPE_VERBS:
+            problems.append(f"'{verb}' is not one of: {', '.join(RECIPE_VERBS)}, keep")
+            continue
+        n = 1
+        if len(bits) > 1:
+            if not bits[1].isdigit():
+                problems.append(f"'{part}': the number must be a whole number")
+                continue
+            n = int(bits[1])
+        if n < 1 or n > RECIPE_MAX_N:
+            problems.append(f"'{part}': the number must be 1 to {RECIPE_MAX_N}")
+        steps.append({"do": verb, "n": n})
+    if not steps:
+        problems.append("the recipe has no steps")
+    if len(steps) > RECIPE_MAX_STEPS:
+        problems.append(f"a recipe has at most {RECIPE_MAX_STEPS} steps")
+    for i, st in enumerate(steps):
+        if st["do"] == "draw" and i != len(steps) - 1:
+            problems.append("'draw' must be the last step")
+        if st["do"] == "draw" and keep:
+            problems.append("'draw' cannot be on a Keep item")
+    ops: dict = {"kind": "recipe", "steps": steps}
+    if keep:
+        ops["keep"] = True
+    return ops, problems
+
+
+def recipe_words(ops: dict) -> str:
+    """The recipe as card text: '3 Attack. Gain 2 Block. Keep.'"""
+    parts = []
+    for st in ops.get("steps", []):
+        n = st["n"]
+        if st["do"] == "attack":
+            parts.append(f"{n} Attack.")
+        elif st["do"] == "block":
+            parts.append(f"Gain {n} Block.")
+        elif st["do"] == "heal":
+            parts.append(f"Heal {n}.")
+        elif st["do"] == "draw":
+            parts.append("Draw an Item." if n == 1 else f"Draw {n} Items.")
+    if ops.get("keep"):
+        parts.append("Keep.")
+    return " ".join(parts)
 
 
 def read(path: Path) -> tuple[str, str]:
@@ -93,7 +160,8 @@ def main() -> int:
     ap.add_argument("id", help="lower_snake_case, e.g. lucky_coin")
     ap.add_argument("--name", required=True, help='the name on the card, e.g. "Lucky Coin"')
     ap.add_argument("--rank", required=True, help="item: common, uncommon, rare, token. monster: minion, elite, boss, token")
-    ap.add_argument("--text", required=True, help='the card text. "" for a plain monster')
+    ap.add_argument("--text", help='the card text. "" for a plain monster. Written for you with --recipe')
+    ap.add_argument("--recipe", help='item: steps from the small vocabulary, e.g. "attack 3, block 2, keep"')
     ap.add_argument("--like", help="an existing card whose behaviour this one copies")
     ap.add_argument("--n", type=int, help="the number in the copied behaviour (Block 4 -> --n 6)")
     ap.add_argument("--hp", type=int, help="monster HP")
@@ -102,6 +170,16 @@ def main() -> int:
     ap.add_argument("--live", action="store_true", help="put it in play now (default: built but switched off)")
     ap.add_argument("--dry-run", action="store_true", help="print the rows, write nothing")
     a = ap.parse_args()
+
+    recipe_ops: dict | None = None
+    recipe_problems: list[str] = []
+    if a.recipe is not None:
+        recipe_ops, recipe_problems = parse_recipe(a.recipe)
+        if a.text is None:
+            a.text = recipe_words(recipe_ops)
+    if a.text is None:
+        print("cannot start the card: --text is needed (or --recipe, which writes it)")
+        return 1
 
     plural = "items" if a.kind == "item" else "monsters"
     ranks = ITEM_RANKS if a.kind == "item" else MONSTER_RANKS
@@ -117,8 +195,14 @@ def main() -> int:
             problems.append(f"the name or text uses a retired word ({pat.strip(chr(92) + 'b')}). See AGENTS.md")
     if a.kind == "monster" and (a.hp is None or a.atk is None):
         problems.append("a monster needs --hp and --atk")
-    if a.kind == "item" and not a.like:
-        problems.append("an item needs --like <existing item> so it has a behaviour to start from")
+    if a.kind == "item" and not a.like and recipe_ops is None:
+        problems.append("an item needs --like <existing item> or --recipe \"...\" so it has a behaviour")
+    if recipe_ops is not None:
+        if a.kind != "item":
+            problems.append("--recipe is for items")
+        if a.like or a.n is not None:
+            problems.append("use --recipe or --like, not both")
+        problems.extend("recipe: " + p for p in recipe_problems)
 
     cat_raw, cat_nl = read(DATA / "catalog.json")
     board_raw, board_nl = read(DATA / "content-board.json")
@@ -131,7 +215,7 @@ def main() -> int:
         for r in cat[group]:
             if str(r.get("name", "")).strip().lower() == a.name.strip().lower():
                 problems.append(f'a card named "{a.name}" already exists ({r.get("id")})')
-    like_id = a.like or ("golem" if a.kind == "monster" else "")
+    like_id = a.like or ("golem" if a.kind == "monster" else "shield")
     like = find_row(cat[plural], like_id)
     like_board = find_row(board[plural], like_id)
     if like is None or like_board is None:
@@ -143,12 +227,14 @@ def main() -> int:
 
     today = datetime.date.today().isoformat()
     ops = json.loads(json.dumps(like.get("ops") or {})) if a.like else {}
+    if recipe_ops is not None:
+        ops = recipe_ops
     if a.n is not None:
         if "n" not in ops:
             print(f"cannot start the card: {like_id}'s behaviour has no number to change with --n")
             return 1
         ops["n"] = a.n
-    note = f"Started with tools/new_card.py on {today}" + (f", behaves like {like_id}." if a.like else ".")
+    note = f"Started with tools/new_card.py on {today}" + (f", behaves like {like_id}." if a.like else (", built from a recipe." if recipe_ops is not None else "."))
     status = "live" if a.live else "todo"
 
     def fill(template: dict, is_board: bool) -> dict:
@@ -238,11 +324,16 @@ def main() -> int:
     print(f"  [ ] sound: an entry for {cid} under lookup.card_id in data/sfx-map.json")
     if a.kind == "monster" and a.text.strip():
         print("  [ ] code: this monster has card text but no behaviour yet. See 'A monster with an ability' in docs/adding-a-card.md")
+    elif a.kind == "item" and recipe_ops is not None:
+        print("  [x] code: none. It is built from a recipe.")
     elif a.kind == "item":
         print(f"  [ ] code: none if it really behaves like {like_id}. Otherwise see 'An item that does something new' in docs/adding-a-card.md")
     print(f"  [ ] expected result: replace the to-do entry for {cid} in data/card-expectations.json")
     print(f"  [ ] journal entry: data/lore.json (Nathan approves the wording)")
-    print(f"  [ ] bot rule: tools/playbot/rules.js")
+    if recipe_ops is not None:
+        print("  [x] bot rule: none needed. The bot reads recipes from the catalog.")
+    else:
+        print(f"  [ ] bot rule: tools/playbot/rules.js")
     if not a.live:
         print(f"  [ ] switch it on: set its status to live in data/catalog.json and add {cid} to data/runtime.json")
     print("")
