@@ -91,6 +91,10 @@ class Lookups:
             src = rules.read_text(encoding="utf-8")
             for block in re.findall(r"const (?:ITEMS|MONSTERS)\s*=\s*\{(.*?)\n\};", src, re.S):
                 self.bot_ids |= set(re.findall(r"^\s*([a-z0-9_]+)\s*:\s*\{", block, re.M))
+            # A recipe item needs no rule of its own: the bot reads its steps from the catalog.
+            for it in self.cat.get("items", []):
+                if isinstance(it.get("ops"), dict) and it["ops"].get("kind") == "recipe":
+                    self.bot_ids.add(str(it.get("id", "")))
         prefix = str(self.sfx.get("path_prefix", "res://assets/audio/")).replace("res://", "")
         self.audio_dir = ROOT / prefix
 

@@ -22,7 +22,8 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
 - **Carrying between dungeons is the pip purse** (`scripts/carry_purse.gd`): packing costs
   Common 2 / Uncommon 4 / Rare 6 pips, each transition room adds 8, leaving an item pays
   half, savings cap at 24, and nothing is carried twice in a row. The old "pick any 3"
-  is gone, though the screen's file is still named `scripts/cabin/carry3_ui.gd`.
+  is gone. The packing screen is `scripts/cabin/pack_screen.gd`; only its text keys and
+  its art folder still carry the old "carry3" name.
 - **Five areas:** Verdant Hollow, Crystal Cavern, Ashen Crypt, Cinder Forge, Shadow Abyss
   (`data/campaign.json`). Difficulty rises only through the mix of monster ranks.
 - **HP refills every dungeon, and fully blocking a monster counts as beating it.** Both

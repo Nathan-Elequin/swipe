@@ -217,6 +217,41 @@ const SUPPORTED = { items: Object.keys(ITEMS).filter(i => !PENDING.includes(i)),
 const CATALOG = require('../../data/catalog.json');
 const MON_CARD = Object.fromEntries(CATALOG.monsters.map(m => [m.id, m]));
 const ITEM_CARD = Object.fromEntries(CATALOG.items.map(i => [i.id, i]));
+
+// ---- The small ability vocabulary -------------------------------------------------
+// An item whose catalog behaviour is a recipe (scripts/item_recipe.gd) needs no rule of
+// its own: its steps are read from the catalog. Same limits as the game: four steps,
+// numbers 1 to 12, an Attack that ends the fight stops the steps after it, and a draw
+// item leaves the hand first and is never Kept.
+const RECIPE_VERBS = ['attack', 'block', 'heal', 'draw'];
+function recipeRule(card) {
+  const ops = card.ops || {};
+  const steps = (Array.isArray(ops.steps) ? ops.steps : [])
+    .filter(st => st && RECIPE_VERBS.includes(st.do)).slice(0, 4)
+    .map(st => ({ do: st.do, n: Math.max(1, Math.min(12, Number(st.n == null ? 1 : st.n) || 1)) }));
+  const draws = steps.some(st => st.do === 'draw');
+  const kept = !!ops.keep && !draws;
+  const rule = {
+    rank: card.tier, recipe: true,
+    use: (s) => {
+      for (const st of steps) {
+        if (st.do === 'attack') {
+          hit(s, st.n);
+          if (s.dead || !enemy(s) || enemy(s).hp <= 0) break;
+        } else if (st.do === 'block') gainBlk(s, st.n);
+        else if (st.do === 'heal') heal(s, st.n);
+        else if (st.do === 'draw') { spend(s); for (let i = 0; i < st.n; i++) draw(s); return; }
+      }
+      if (kept) keep(s); else spend(s);
+    },
+  };
+  if (steps.some(st => st.do === 'attack')) rule.atk = true;
+  else if (steps.some(st => st.do === 'block')) rule.blkItem = true;
+  return rule;
+}
+for (const c of CATALOG.items) {
+  if (c.ops && c.ops.kind === 'recipe' && !ITEMS[c.id]) { ITEMS[c.id] = recipeRule(c); SUPPORTED.items.push(c.id); }
+}
 function makeMonster(id) {
   const c = MON_CARD[id];
   return { id, hp: c.hp_base, atk: c.atk_base == null ? 0 : c.atk_base, rank: c.tier, poison: 0 };
@@ -806,4 +841,4 @@ function resolveDone(s) {
 }
 
 module.exports = { makeMonster, MON_CARD, ITEM_CARD, HP_MAX, HAND_LIMIT, ITEMS, MONSTERS, SUPPORTED,
-                   startFight, legalActions, apply, enemyAtk, monAtk, shownAtk, markSeats, addItem, incomingAt, PENDING };
+                   startFight, legalActions, apply, enemyAtk, monAtk, shownAtk, markSeats, addItem, incomingAt, PENDING, recipeRule };

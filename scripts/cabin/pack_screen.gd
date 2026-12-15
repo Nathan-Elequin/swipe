@@ -7,7 +7,7 @@ signal delve_requested
 signal continue_without_packing
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
-const RULES := preload("res://scripts/carry3_ui_rules.gd")
+const RULES := preload("res://scripts/pack_screen_rules.gd")
 const ITEM_CARD := preload("res://scripts/item_card.gd")
 const BUCKET := preload("res://scripts/bucket_rules.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
@@ -272,25 +272,25 @@ func _hide_cabin_chrome(hide_on: bool) -> void:
 func _build_overlay() -> void:
 	## Fully opaque base so Feedback / voice / room chrome cannot show through edges.
 	_opaque = ColorRect.new()
-	_opaque.name = "Carry3Opaque"
+	_opaque.name = "PackOpaque"
 	_opaque.color = Color("100e0c")
 	_opaque.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_opaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_opaque.z_index = 48
 	add_child(_opaque)
 	_scrim = KIT.scrim(0.86, 50)
-	_scrim.name = "Carry3Scrim"
+	_scrim.name = "PackScrim"
 	_scrim.gui_input.connect(_on_scrim_input)
 	add_child(_scrim)
 	_panel = KIT.ui_nine("carry3/overlay_panel_9.png", 12, 12, 12, 12)
-	_panel.name = "Carry3Panel"
+	_panel.name = "PackPanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	KIT.apply_rect(_panel, PANEL, 55)
 	## Keep the 9-slice for hit-testing; hide its opaque fill under the MJ plate.
 	_panel.texture = null
 	add_child(_panel)
 	_plate = TextureRect.new()
-	_plate.name = "Carry3Plate"
+	_plate.name = "PackPlate"
 	_plate.texture = KIT.ui_tex("mj_v2/backpack/backpack_plate.png")
 	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -424,7 +424,7 @@ func _build_overlay() -> void:
 
 func _build_reminder() -> void:
 	_reminder_root = Control.new()
-	_reminder_root.name = "Carry3Reminder"
+	_reminder_root.name = "PackReminder"
 	_reminder_root.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_reminder_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_reminder_root.z_index = 80

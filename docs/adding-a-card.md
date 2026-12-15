@@ -34,13 +34,17 @@ python3 tools/new_card.py monster bog_toad --name "Bog Toad" --rank minion \
 
 - Ranks are Common / Uncommon / Rare for items and Minion / Elite / Boss for monsters.
 - `--like` copies how an existing card behaves. `--n` changes its number.
+- `--recipe` builds an item from the small vocabulary instead (see "Behaviour" below) and
+  writes its card text for you:
+  `python3 tools/new_card.py item camp_kettle --name "Camp Kettle" --rank common --recipe "block 2, heal 1, keep"`
 - Without `--live` the card is built but switched off. Add `--live` to put it in play.
 - `--dry-run` prints the row and writes nothing.
 - The command refuses retired words in the name or text. The monster facing you is the
   "enemy"; a monster is never an "owner". The full list is in `AGENTS.md`.
 
-The starter adds lines to the end of each list and touches nothing else, so the diff is
-only the new card.
+The starter places each new row straight after its alphabetical neighbour by id and
+touches nothing else, so the diff is only the new card, and two people adding different
+cards change different lines and do not collide.
 
 ## 2. Behaviour
 
@@ -58,6 +62,28 @@ behaviour and its number, copied from the `--like` card. Common ones:
 
 Every existing item's behaviour is in `ITEM_OPS` near the top of `scripts/main.gd`, and in
 its row's `ops`.
+
+**An item built from the small vocabulary** needs no code either, and no bot rule. Its
+`ops` is a recipe: up to four plain steps, carried out in order.
+
+```
+"ops": {"kind": "recipe", "steps": [{"do": "attack", "n": 3}, {"do": "block", "n": 2}], "keep": true}
+```
+
+| Step | Does |
+|---|---|
+| `attack` n | n Attack to the enemy you face |
+| `block` n | Gain n Block |
+| `heal` n | Heal n |
+| `draw` n | Draw n items. Last step only, and not on a Keep item: the card leaves your hand first to make room |
+| `"keep": true` | The item comes back after the fight, like any Keep item |
+
+Numbers are 1 to 12. If an Attack ends the fight, the steps after it do not happen. The
+card counts as an Attack item if it has an attack step, and as a Block item if it has a
+block step. The rules live in `scripts/item_recipe.gd`; `item_recipe_selftest` and
+`tools/playbot/recipe_test.js` check the game and the bot agree with them. Picking a
+target, discarding and anything conditional are not in the vocabulary: those still need
+a `kind` of their own.
 
 **An item that does something new** needs a new `kind`, handled in four places in
 `scripts/main.gd`. Search for an existing kind such as `"blk_from_hp"` to find all four:

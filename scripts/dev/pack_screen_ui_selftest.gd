@@ -4,12 +4,12 @@ extends SceneTree
 ## when the bag costs more pips than the purse; reminder "Go as is" carries the
 ## default load; copy keys present.
 ##
-## Run: godot --headless --path . --script res://scripts/dev/carry3_ui_selftest.gd
+## Run: godot --headless --path . --script res://scripts/dev/pack_screen_ui_selftest.gd
 
-const OK_MARK := "CARRY3_UI_OK"
-const FAIL_MARK := "CARRY3_UI_FAIL"
+const OK_MARK := "PACK_SCREEN_UI_OK"
+const FAIL_MARK := "PACK_SCREEN_UI_FAIL"
 const P := preload("res://scripts/carry_purse.gd")
-const R := preload("res://scripts/carry3_ui_rules.gd")
+const R := preload("res://scripts/pack_screen_rules.gd")
 
 
 func _init() -> void:
