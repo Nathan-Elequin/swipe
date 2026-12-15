@@ -7279,9 +7279,6 @@
 		},
 		{
 			"ability": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
-			"atk": {
-				"base": 2.0
-			},
 			"atk_base": 2.0,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7290,19 +7287,12 @@
 			"contradiction_ids": [],
 			"count": 2.0,
 			"explainer": "On Spin: if your HP is higher, I lose 2 HP and Flee",
-			"flags": {
-				"art": true,
-				"dev": true,
-				"hide": false
-			},
 			"flow": "On Spin, before the fight: if the player current HP is greater than this unit current HP, this unit loses 2 HP and Flee. Quiet Bell skips Scurry. Paper Fight: what happens if the -2 drops them to 0.",
-			"hp": {
-				"base": 6.0
-			},
-			"hp_base": 6.0,
+			"hp_base": 5.0,
 			"hp_formula": "",
 			"id": "mouse",
-			"locked_at": "2026-11-08",
+			"kind": "monster",
+			"locked_at": "2026-12-14",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7320,13 +7310,20 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"log_hint"
 			],
 			"log_hint": "If your HP is higher, lose 2 HP and Flee",
 			"mode_pool": "all",
 			"name": "Mouse",
 			"notes": "Tier 1. Small mouse. Paper Fight before special.",
 			"ops": {},
+			"pending_fields": {
+				"hp_base": {
+					"from": 6.0,
+					"to": 5.0
+				}
+			},
 			"pool": 5.0,
 			"priority": 1.0,
 			"rarity": "starter",
@@ -7577,16 +7574,16 @@
 		},
 		{
 			"ability": "When you Spin me, I transform a random Attack or Block Item into a Poison Flask of equal value",
-			"atk_base": 4,
+			"atk_base": 4.0,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Venom Sac",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1,
+			"count": 1.0,
 			"explainer": "On Spin: one Attack or Block Item becomes a Poison Flask of that number",
 			"flow": "On a real Spin onto me, after Cleric and the other On Spin changes, if I am not silenced and poison did not already drop me to 0: pick one Attack or Block item still in hand at random. Chakram counts once and its number is 3. Chain uses Block already restored this Spin, including Stone Wall, and is 0 when Block is 0. Arrow Head is 6 and does not copy the HP loss. Helmet and Spiked Shield use the hand after Cleric's take. The number is copied once. Change that card in place into a Poison Flask with that poison number. Not an item use. Recycler does not tick. You can click a flask of 0: pick a living neighbor, add 0 Poison, and the card is used up. A higher flask is the same click. Plague Doctor uses the live poison rules.",
-			"hp_base": 2,
+			"hp_base": 2.0,
 			"hp_formula": "",
 			"id": "scorpion",
 			"kind": "monster",
@@ -7622,14 +7619,14 @@
 					"to": "todo"
 				}
 			},
-			"pool": 3,
-			"priority": 3,
+			"pool": 3.0,
+			"priority": 3.0,
 			"rarity": "uncommon",
 			"reminder": "When you Spin me, I transform a random Attack or Block Item into a Poison Flask of equal value",
 			"review": "rough",
 			"review_note": "When targeting 'items that attack/block', this ability should not fire if it is an attack/block value of 0 (example: Buckler when the player hasn't been attacked yet, Left Bracer if that neighboring monster is Shrouded)",
 			"status": "todo",
-			"tier": 1
+			"tier": 1.0
 		},
 		{
 			"ability": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
@@ -7998,21 +7995,21 @@
 			"tier": 3.0
 		},
 		{
-			"ability": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
-			"atk_base": 9.0,
+			"ability": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"atk_base": 9,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Nitrous Toxide",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 			"flow": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
-			"hp_base": 7.0,
+			"hp_base": 7,
 			"hp_formula": "",
 			"id": "speed_demon",
 			"kind": "monster",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-15",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -8039,14 +8036,20 @@
 			"name": "Speed Demon",
 			"notes": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
 			"ops": {},
-			"pool": 4.0,
-			"priority": 3.0,
+			"pending_fields": {
+				"ability": {
+					"from": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+					"to": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."
+				}
+			},
+			"pool": 4,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 3.0
+			"tier": 3
 		},
 		{
 			"ability": "While I am in the Dungeon, no Monsters may enter.",
@@ -8325,5 +8328,5 @@
 			"tier": 1.0
 		}
 	],
-	"updated": "2026-12-11"
+	"updated": "2026-12-15"
 }

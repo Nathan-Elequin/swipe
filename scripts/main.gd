@@ -62,6 +62,8 @@ const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
+const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const CAMPAIGN_MAP := preload("res://scripts/campaign_map.gd")
 const DEFEAT_SPOTLIGHT := preload("res://scripts/ui/defeat_spotlight.gd")
@@ -429,6 +431,8 @@ var last_atk_index: int = -1
 var last_atk_line: String = ""
 var last_atk_landed: int = 0
 var last_atk_hp_before: int = 0
+## Seat that last took a lethal Attack (after Bodyguard / Prism redirect). Hungry Heads credits this.
+var _lethal_atk_seat_uid: int = -1
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
 var pending_waste: Dictionary = {}
@@ -4866,18 +4870,40 @@ func _ensure_run_lesson_pointer():
 		return _run_lesson_pointer
 	var ptr = load("res://scripts/cabin/nib_pointer.gd").new()
 	ptr.process_mode = Node.PROCESS_MODE_ALWAYS
-	ptr.z_index = 210
+	## Above run-lesson dialog (z 200) so the hand / ring never sit under the panel.
+	ptr.z_index = 220
 	ptr.z_as_relative = false
 	add_child(ptr)
 	_run_lesson_pointer = ptr
 	return ptr
 
 
+func _run_lesson_dialog_rect() -> Rect2:
+	if _run_lesson_dialog == null or not is_instance_valid(_run_lesson_dialog):
+		return Rect2()
+	var box = _run_lesson_dialog.get("_box")
+	if box is Control and (box as Control).visible:
+		return (box as Control).get_global_rect()
+	return _run_lesson_dialog.get_global_rect() if _run_lesson_dialog is Control else Rect2()
+
+
 func _show_run_lesson_pointer(target: Control) -> void:
-	if target == null or not is_instance_valid(target) or _run_lesson_dialog == null:
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree() or _run_lesson_dialog == null:
+		_clear_run_lesson_pointer()
+		return
+	## Wait until the target has a real laid-out rect (add_child size is not enough).
+	if not target.is_inside_tree():
+		_clear_run_lesson_pointer()
+		return
+	var g: Rect2 = target.get_global_rect()
+	if g.size.x < 2.0 or g.size.y < 2.0 or not get_viewport_rect().intersects(g):
+		_clear_run_lesson_pointer()
 		return
 	var ptr = _ensure_run_lesson_pointer()
-	var centre: Vector2 = target.get_global_rect().get_center()
+	var dialog_r: Rect2 = _run_lesson_dialog_rect()
+	if ptr.has_method("set_dialog_rect"):
+		ptr.set_dialog_rect(dialog_r)
+	var centre: Vector2 = g.get_center()
 	var from := Vector2(840, 700)
 	if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
 		from = _run_lesson_dialog.talk_bar_anchor_toward(centre)
@@ -4910,8 +4936,8 @@ func _on_run_lesson_line_changed(line_index: int) -> void:
 	## Coaching: each line points at its own thing. The box stays lifted until it closes.
 	if line_index >= 0 and line_index < _coach_line_kinds.size():
 		var target: Control = _coach_target(str(_coach_line_kinds[line_index]))
-		if target != null:
-			_show_run_lesson_pointer(target)
+		## Unresolved / off-screen targets hide the hand — never leave a stale dialog-edge park.
+		_show_run_lesson_pointer(target)
 		return
 	_clear_run_lesson_pointer()
 
@@ -7799,9 +7825,9 @@ func _item_blocks_hole_fill() -> bool:
 	return _item_resolve_depth > 0 or _item_hold
 
 
-## Vacate now; fill/collapse when the player is about to click again.
-## Nested Attack packets (Prism Refract inside Hungry Heads) and the rest of
-## this Spin still need the empty seat to sit until that stack is done.
+## Vacate now; fill/collapse when the outer Attack packet ends (see `_hit_tree_leave`)
+## or when control returns (`_unlock_if_fighting`). Nested packets (Prism inside
+## Hungry Heads) keep the empty seat until that outer stack unwinds (`_defer_slay`).
 func _should_defer_hole_fill() -> bool:
 	if _item_blocks_hole_fill():
 		return true
@@ -8053,6 +8079,10 @@ func _fill_delve_hole(i: int) -> void:
 	## Hole-fill already seated them from the deck; skip the pick-2 loot draft.
 	var arriver_id: String = str(arriver.get("card_id", ""))
 	if BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
+		return
+	## Headless / Logic QA: seat the monster; skip the pick-2 wait so combat
+	## selftests can prove refill without a human draft click.
+	if _qa_busy() or _qa_instant():
 		return
 	var t: int = _tier_of(arriver)
 	var who: String = "?" if _monster_shrouded(arriver) else str(arriver.get("name", "Monster"))
@@ -13595,8 +13625,13 @@ func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 
 
 func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
-	## Hornet / Hydra heads / Mound: one slash portrait + ability oneshot per swing.
-	if hits <= 1:
+	## Hornet / Hydra heads / Mound: slash portrait + ability oneshot per swing,
+	## unless the monster is flagged portrait_once_per_chain (Shambling Mound):
+	## then slash once at hit 0 and later swings keep lunges / damage only.
+	if index < 0 or index >= wheel.size():
+		return
+	var mid: String = str(wheel[index].get("card_id", ""))
+	if not JUICE.should_announce_multi_swing(mid, hit_i, hits):
 		return
 	var ds: float = JUICE.repeat_dur_scale(hit_i)
 	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
@@ -13622,8 +13657,8 @@ func _apply_resolve_hits(token: int = -1) -> int:
 	for h in range(hits):
 		if hp <= 0 or _undo_stale(token):
 			break
-		# Each swing of a multi-hit burst (Hornet, Hydra heads, Mound) gets its
-		# own slash portrait and ability oneshot so Pacemaker / heals in between stay readable.
+		# Multi-hit burst announce (Hornet / Hydra / Mound). Portrait-once monsters
+		# (Shambling) slash on hit 0 only; others still slash every swing.
 		await _announce_multi_swing(facing_index, h, hits)
 		if _undo_stale(token):
 			break
@@ -22072,7 +22107,8 @@ func _damsel_resolve() -> void:
 			for h in range(hits):
 				if hp <= 0:
 					break
-				# Neighbor already slashed once above; extra Hornet/Hydra/Mound swings slash again.
+				# Neighbor already slashed once above; Hornet/Hydra slash again.
+				# Portrait-once monsters (Shambling) skip via should_announce_multi_swing.
 				if h > 0:
 					await _announce_multi_swing(j, h, hits)
 				await _owner_attack(nm, h + 1, hits, j)
@@ -24681,6 +24717,37 @@ func _flush_hydra_devour() -> void:
 	_hydra_devouring = false
 
 
+## True when this Hungry Heads bite Defeated someone — the aimed Neighbor, or
+## whoever took the lethal Attack after redirect (Bodyguard).
+func _hydra_bite_defeated(dest_uid: int, dest_id: String, dest_fled: bool, dest_hp_before: int, snap: int) -> bool:
+	if _lethal_atk_seat_uid >= 0:
+		var land_i: int = _index_of_seat(_lethal_atk_seat_uid)
+		if land_i < 0:
+			return true
+		if land_i >= 0 and land_i < wheel.size():
+			var land: Dictionary = wheel[land_i]
+			if int(land.get("hp", 0)) <= 0:
+				return true
+			if bool(land.get("fled_once", false)):
+				return true
+			if str(land.get("card_id", "")) == "phoenix_egg":
+				return true
+	var dest_now: int = _index_of_seat(dest_uid)
+	if dest_now < 0:
+		return true
+	if dest_now >= 0 and dest_now < wheel.size():
+		var after: Dictionary = wheel[dest_now]
+		if int(after.get("hp", 0)) <= 0:
+			return true
+		if str(after.get("card_id", "")) != dest_id:
+			return true
+		if bool(after.get("fled_once", false)) and not dest_fled:
+			return true
+		if dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
+			return true
+	return false
+
+
 func _apply_hydra_on_spin() -> bool:
 	## Hungry Heads: every Spin, one random Neighbor. Every Attack (this bite and Take) uses 1 + hydra_heads. Defeat → +1 head for later Attacks.
 	if phase != "fighting" or hp <= 0:
@@ -24726,6 +24793,7 @@ func _apply_hydra_on_spin() -> bool:
 			to = wheel_view.slice_portrait_global(dest)
 		await _radiate_line(from, to, _link_color("hungry_heads"), 0.12, true, false, 0, "hydra")
 		_log("on_spin", "Hungry Heads  →  %s" % wheel[dest].get("name", "?"))
+		_lethal_atk_seat_uid = -1
 		_watch_thorns_seat = h_i
 		await _watch_attack(h_i, dest, snap, bite_swings, {})
 		_watch_thorns_seat = -1
@@ -24733,25 +24801,19 @@ func _apply_hydra_on_spin() -> bool:
 		if hp <= 0:
 			return false
 		await _slay_dead_after_watch()
-		var dest_now: int = _index_of_seat(dest_uid)
-		var defeated: bool = dest_now < 0
-		if not defeated and dest_now >= 0 and dest_now < wheel.size():
-			var after: Dictionary = wheel[dest_now]
-			if int(after.get("hp", 0)) <= 0:
-				defeated = true
-			elif str(after.get("card_id", "")) != dest_id:
-				defeated = true
-			elif bool(after.get("fled_once", false)) and not dest_fled:
-				defeated = true
-			elif dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
-				defeated = true
+		var defeated: bool = _hydra_bite_defeated(dest_uid, dest_id, dest_fled, dest_hp_before, snap)
 		h_i = _index_of_seat(h_uid)
 		if defeated and h_i >= 0 and h_i < wheel.size() and str(wheel[h_i].get("card_id", "")) == "hydra":
 			wheel[h_i]["hydra_heads"] = int(wheel[h_i].get("hydra_heads", 0)) + 1
 			_log("on_resolve", "Hungry Heads  +1 swing")
 			await _hydra_multiattack_pop(h_i)
 			_refresh()
-		if dest_uid == facing_uid and defeated:
+		## Facing seat left (aimed Neighbor or Bodyguard who took the hit for them).
+		var facing_gone: bool = facing_uid >= 0 and (
+			_index_of_seat(facing_uid) < 0
+			or (facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0)
+		)
+		if defeated and facing_gone:
 			if _facing_can_act():
 				continue
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -25707,7 +25769,12 @@ func _hit_tree_leave() -> bool:
 	if hp <= 0:
 		return true
 	await _slay_dead_after_watch()
-	if _item_resolve_depth <= 0 and not _spin_inflight:
+	## Monster-ability kills (Hungry Heads, Prism share, …) vacate during the
+	## packet with `_should_defer_hole_fill`. Fill here when the outer packet
+	## ends — even mid-Spin — so seats do not sit empty until unlock. Nested
+	## packets still wait (`_defer_slay > 0` above). Unlock flush is a no-op
+	## when holes are already gone (no double draw).
+	if _item_resolve_depth <= 0:
 		await _flush_midfight_holes(true, true)
 	return hp <= 0 or phase != "fighting"
 
@@ -25909,6 +25976,9 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	m = wheel[index]
 	_note_hydra_survive_loss(index, before_hp, int(m["hp"]))
 	if before_hp > 0 and int(m["hp"]) <= 0:
+		## Credit follows the seat that actually took the lethal Attack (Bodyguard
+		## redirect, Prism share land, …), not only the aimed Neighbor.
+		_lethal_atk_seat_uid = int(m.get("seat_uid", -1))
 		_undo_freeze_sequence()
 		_note_death(m)
 		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
@@ -38339,17 +38409,68 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 	var r: Rect2 = node.get_global_rect()
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(8.0))
+	## Min highlight size so badges like the New! star still read at 1680×1040.
+	spots.append(PointerPlacement.highlight_rect(r, 8.0))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(6.0))
+	spots.append(PointerPlacement.highlight_rect(r, 6.0))
 
 
-## When a spotlight hole exists but no teach-arrow was wired, point glove→arrowhead
-## at the first readable hole (from Nib's talk box when it is open).
+## Avoid rects the hand must not cover (Nib talk, hotbar text, wheel labels).
+func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
+	var out: Array = []
+	if tut != null:
+		var talk: Control = tut.get("_talk") as Control
+		if talk != null and is_instance_valid(talk) and talk.visible:
+			var tr: Rect2 = talk.get_global_rect()
+			if tr.size.x > 8.0 and tr.size.y > 8.0:
+				out.append(tr)
+	if hotbar_box != null and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		if hb.size.x > 8.0:
+			out.append(hb)
+	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
+		var arc_r: Rect2 = take_arc.arc_global_rect()
+		if arc_r.size.x > 8.0:
+			out.append(arc_r)
+	if extra_target.size.x > 4.0:
+		## Do not treat the target itself as an avoid for scoring free space beside it.
+		pass
+	return out
+
+
+func _tut_pointer_view_rect() -> Rect2:
+	var vp := get_viewport_rect()
+	if vp.size.x < 8.0 or vp.size.y < 8.0:
+		return Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
+	return vp
+
+
+func _tut_pointer_side_override() -> String:
+	if tut == null:
+		return ""
+	return str(tut.get("pointer_side"))
+
+
+func _tut_pack_arrow(guide: Dictionary) -> Array:
+	return [
+		guide.get("from", guide.get("position", Vector2.ZERO)),
+		guide.get("to", guide.get("tip", Vector2.ZERO)),
+		{
+			"target": guide.get("target", Rect2()),
+			"side": guide.get("side", ""),
+			"rotation": guide.get("rotation", 0.0),
+			"approach": guide.get("approach", Vector2.UP),
+			"bob_amp": guide.get("bob_amp", 0.0),
+		},
+	]
+
+
+## When a spotlight hole exists but no teach-arrow was wired, seat the glove beside
+## the first readable hole (fingertip on the rim) via PointerPlacement.
 func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	if not arrows.is_empty() or spots.is_empty():
 		return
@@ -38360,62 +38481,79 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 			break
 	if tip_rect.size.x < 8.0:
 		return
-	var tip: Vector2 = tip_rect.get_center()
-	var tail: Vector2 = tip + Vector2(0.0, -56.0)
+	## Prefer the ungrown control rect when we can resolve the focused node.
+	var focus_node: Control = _tut_focus()
+	if focus_node != null and is_instance_valid(focus_node) and focus_node.is_visible_in_tree():
+		var fr: Rect2 = focus_node.get_global_rect()
+		if fr.size.x >= 4.0 and fr.size.y >= 4.0:
+			tip_rect = fr
+	var from_hint := Vector2.INF
 	if tut != null:
 		var talk: Control = tut.get("_talk") as Control
 		if talk != null and is_instance_valid(talk) and talk.visible:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
-				if tip.x < tr.position.x - 12.0:
-					## Hole left of Nib (wheel / hub): leave the talk's left edge.
-					tail = Vector2(
-						tr.position.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tip.x > tr.end.x + 12.0:
-					tail = Vector2(
-						tr.end.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tr.end.y < tip.y - 20.0:
-					var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-					tail = Vector2(x, tr.end.y)
+				var tip_c: Vector2 = tip_rect.get_center()
+				if tip_c.x < tr.position.x - 12.0:
+					from_hint = Vector2(tr.position.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tip_c.x > tr.end.x + 12.0:
+					from_hint = Vector2(tr.end.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tr.end.y < tip_c.y - 20.0:
+					from_hint = Vector2(clampf(tip_c.x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
 				else:
-					tail = Vector2(tr.position.x + 12.0, tip.y)
-	if tail.distance_to(tip) < 12.0:
-		tail = tip + Vector2(-48.0, -36.0)
-	arrows.append([tail, tip])
+					from_hint = Vector2(tr.position.x + 12.0, tip_c.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		tip_rect,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(tip_rect),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	arrows.append(_tut_pack_arrow(guide))
 
 
-## Tip sits on the top rim of the card. The shaft stays above the art and the name.
+## Tip sits on the card rim from outside. The shaft / glove stay clear of the art.
 func _tut_arrow_above_card(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
-	var tip := Vector2(r.get_center().x, r.position.y - 4.0)
-	var tail := tip + Vector2(0.0, -36.0)
-	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-		var arc_r: Rect2 = take_arc.arc_global_rect()
-		if arc_r.size.x > 8.0 and arc_r.grow(6.0).has_point(tail):
-			## Straight up would cross Take. Slide the tail to this card's outer top corner.
-			var outward: float = r.position.x + 10.0 if tip.x < arc_r.get_center().x else r.end.x - 10.0
-			tail = Vector2(outward, tip.y - 28.0)
-	return [tail, tip]
+	var avoid: Array = _tut_pointer_avoid_rects(r)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var side: String = _tut_pointer_side_override()
+	if side == "":
+		side = "above"
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		avoid,
+		side,
+		reduce,
+		Vector2.INF
+	)
+	return _tut_pack_arrow(guide)
 
 
-## Boot lesson: the line leaves the bottom of Nib's box and ends on the top rim.
+## Boot lesson: seat the glove beside the card; shaft may leave Nib's box.
 func _tut_arrow_from_nib(card: Control) -> Array:
-	var above: Array = _tut_arrow_above_card(card)
-	var tip: Vector2 = above[1]
-	var tail: Vector2 = above[0]
+	var r: Rect2 = card.get_global_rect()
+	var from_hint := Vector2.INF
 	var talk: Control = null
 	if tut != null:
 		talk = tut.get("_talk") as Control
 	if talk != null and is_instance_valid(talk) and talk.visible:
 		var tr: Rect2 = talk.get_global_rect()
-		if tr.size.y > 8.0 and tr.end.y < tip.y - 24.0:
-			var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-			tail = Vector2(x, tr.end.y)
-	return [tail, tip]
+		if tr.size.y > 8.0:
+			from_hint = Vector2(clampf(r.get_center().x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(r),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	return _tut_pack_arrow(guide)
 
 
 func _tut_fight_open(spots: Array) -> void:
@@ -38541,11 +38679,32 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_rect(spots, mon)
 		_tut_add_control(spots, helm)
 		if helm != null and helm.is_visible_in_tree():
-			var hc: Vector2 = helm.get_global_rect().get_center()
+			var helm_r: Rect2 = helm.get_global_rect()
+			var reduce_hp: bool = JuiceUi.reduce_motion_enabled(self)
 			if hub.size.x > 4.0:
-				arrows.append([hub.get_center(), hc])
+				var g_hub: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					hub.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_hub["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_hub["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_hub))
 			if mon.size.x > 4.0:
-				arrows.append([mon.get_center(), hc])
+				var g_mon: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					mon.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_mon["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_mon["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_mon))
 		return
 	if tag == "block":
 		## Block pip lives on the Take arc. The old hub badge slot under Sprout is empty.

@@ -1,5 +1,17 @@
 {
 	"cards": {
+		"monster:mouse": {
+			"fields": {
+				"hp_base": {
+					"from": 6.0,
+					"to": 5.0
+				}
+			},
+			"id": "mouse",
+			"kind": "monster",
+			"name": "Mouse",
+			"saved_at": "2026-12-15T04:46:16"
+		},
 		"monster:scorpion": {
 			"fields": {
 				"status": {
@@ -11,9 +23,21 @@
 			"kind": "monster",
 			"name": "Scorpion",
 			"saved_at": "2026-12-12T05:58:30"
+		},
+		"monster:speed_demon": {
+			"fields": {
+				"ability": {
+					"from": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+					"to": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."
+				}
+			},
+			"id": "speed_demon",
+			"kind": "monster",
+			"name": "Speed Demon",
+			"saved_at": "2026-12-15T17:09:00"
 		}
 	},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
-	"updated": "2026-12-12T05:58:30"
+	"updated": "2026-12-15T17:09:00"
 }

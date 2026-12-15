@@ -3018,9 +3018,10 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"log_hint"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-14",
 			"name": "Mouse"
 		},
 		"monster:needleback": {
@@ -3478,7 +3479,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-15",
 			"name": "Speed Demon"
 		},
 		"monster:spider_queen": {
@@ -6060,5 +6061,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-11"
+	"updated": "2026-12-15"
 }

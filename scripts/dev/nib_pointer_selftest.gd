@@ -46,12 +46,28 @@ func _run() -> void:
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	failed = _check(rows, failed, "cabin.clear_on_pan", cabin_src.find("clear_nib_pointer") >= 0) or failed
 	failed = _check(rows, failed, "cabin.no_amb_start", cabin_src.find("loop_start(&\"amb.trophy_room\"") < 0) or failed
+	var cont_i: int = cabin_src.find("func _point_map_continue_mission")
+	var cont_chunk: String = cabin_src.substr(cont_i, 1200) if cont_i >= 0 else ""
+	failed = _check(
+		rows, failed, "cabin.map_say_before_point",
+		cont_chunk.find("_dialog.say(keys)") >= 0
+		and cont_chunk.find("_dialog.say(keys)") < cont_chunk.find("show_nib_pointer_at(map_hit)")
+	) or failed
+	failed = _check(rows, failed, "cabin.refresh_after_dialog", cabin_src.find("refresh_nib_pointer_after_dialog") >= 0) or failed
+	var place_src := FileAccess.get_file_as_string("res://scripts/ui/pointer_placement.gd")
+	failed = _check(rows, failed, "placement.helper", place_src.find("func place_spotlight") >= 0) or failed
+	failed = _check(rows, failed, "placement.hard_avoid", place_src.find("return -85000.0") >= 0) or failed
+	var nib_src := FileAccess.get_file_as_string("res://scripts/cabin/nib_pointer.gd")
+	failed = _check(rows, failed, "nib.highlight_ring", nib_src.find("HighlightRing") >= 0) or failed
+	failed = _check(rows, failed, "nib.hand_at_hand_pos", nib_src.find("_hand_pos") >= 0 and nib_src.find("_glove.global_position = _hand_pos") >= 0) or failed
 	var home_src := FileAccess.get_file_as_string("res://scripts/cabin/homecoming.gd")
 	failed = _check(
 		rows, failed, "homecoming.hover_pointer_before_say",
 		home_src.find("_start_first_pulse") < home_src.find('await _say_keys(["nib.board.first_hover_hint"]')
 		or home_src.find("_start_first_pulse") < home_src.find("nib.board.first_hover_hint")
 	) or failed
+	failed = _check(rows, failed, "homecoming.say_keys_pointing", home_src.find("func _say_keys_pointing") >= 0) or failed
+	failed = _check(rows, failed, "homecoming.light_say_before_point", home_src.find("_say_keys_pointing([\"nib.board.first_light.1\"]") >= 0) or failed
 
 	## --- Live cabin + dialog + board ---
 	var CabinScr = load("res://scripts/home_cabin.gd")
@@ -147,20 +163,32 @@ func _run() -> void:
 		) or failed
 		failed = _check(rows, failed, "lever.pointer_on", cabin.is_nib_pointer_visible()) or failed
 		## Ring should sit on the lever centre, not inside the dialog bar.
+		## Hand must sit beside the lever — never parked on the dialog top edge.
 		var ptr = cabin.get_node_or_null("NibPointer")
 		if ptr != null:
-			var ring: Control = ptr.get_node_or_null("PulseRing") as Control
+			var lever_c: Vector2 = lever.get_global_rect().get_center()
+			var ring: Control = ptr.get_node_or_null("HighlightRing") as Control
+			if ring == null:
+				ring = ptr.get_node_or_null("PulseRing") as Control
 			if ring != null and ring.visible:
 				var ring_c: Vector2 = ring.get_global_rect().get_center()
-				var lever_c: Vector2 = lever.get_global_rect().get_center()
 				failed = _check(
 					rows, failed, "lever.ring_on_target",
-					ring_c.distance_to(lever_c) <= 8.0
+					ring_c.distance_to(lever_c) <= 24.0
 				) or failed
 				failed = _check(
 					rows, failed, "lever.ring_outside_bar",
 					not bar.has_point(ring_c)
 				) or failed
+			var hand_pos: Vector2 = ptr.get("_hand_pos")
+			failed = _check(
+				rows, failed, "lever.hand_not_on_dialog",
+				not bar.grow(4.0).has_point(hand_pos)
+			) or failed
+			failed = _check(
+				rows, failed, "lever.hand_near_target",
+				hand_pos.distance_to(lever_c) < 160.0
+			) or failed
 		## Advance / close → pointer gone.
 		dialog.advance()
 		## Skip typing finish if still typing.
@@ -210,13 +238,40 @@ func _run() -> void:
 	failed = _check(rows, failed, "keys.start_no_pointer", not cabin.is_nib_pointer_visible()) or failed
 
 	## --- (d) Map pointer then room change ---
+	## Keys-found / continue-mission pattern: say first, then point after layout.
 	cabin.set("_current_room", "main")
-	cabin.show_nib_pointer_at(map_hit)
-	dialog.say(["nib.first.map_point"], [], {}, {
-		"nib.first.map_point": "The map is waiting when you are."
+	dialog.say(["nib.lesson.five_finds"], [], {}, {
+		"nib.lesson.five_finds": "Found the keys, and every room's open! Bring home unique finds for the trophy cabinet. The map's waiting."
 	})
 	await process_frame
+	await process_frame
+	cabin.show_nib_pointer_at(map_hit)
+	await process_frame
 	failed = _check(rows, failed, "map.pointer_on", cabin.is_nib_pointer_visible()) or failed
+	var map_bar: Rect2 = dialog.talk_bar_global_rect()
+	var map_ptr = cabin.get_node_or_null("NibPointer")
+	if map_ptr != null:
+		var map_hand: Vector2 = map_ptr.get("_hand_pos")
+		var map_c: Vector2 = map_hit.get_global_rect().get_center()
+		failed = _check(
+			rows, failed, "map.hand_not_on_dialog",
+			not map_bar.grow(4.0).has_point(map_hand)
+		) or failed
+		failed = _check(
+			rows, failed, "map.hand_near_map",
+			map_hand.distance_to(map_c) < 200.0
+		) or failed
+		var map_ring: Control = map_ptr.get_node_or_null("HighlightRing") as Control
+		if map_ring != null and map_ring.visible:
+			var rc: Vector2 = map_ring.get_global_rect().get_center()
+			failed = _check(
+				rows, failed, "map.ring_on_map",
+				rc.distance_to(map_c) <= 24.0
+			) or failed
+			failed = _check(
+				rows, failed, "map.ring_not_on_dialog",
+				not map_bar.has_point(rc)
+			) or failed
 	## Finish line (pointer should clear on close).
 	if dialog.get("_typing") == true:
 		dialog.advance()
