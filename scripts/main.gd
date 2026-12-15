@@ -59,7 +59,6 @@ const TUTORIAL_GUIDE := preload("res://scripts/tutorial_guide.gd")
 const SPEECH_BUBBLE := preload("res://scripts/speech_bubble.gd")
 const ABILITY_FX := preload("res://scripts/ability_fx.gd")
 const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
-const DRAFT_LINES := preload("res://scripts/draft_lines.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
@@ -270,280 +269,82 @@ const ITEM_OPS := {
 }
 
 const MONSTER_SPECIAL := {
-	"goblin": {"id": "no_atk_dmg", "text": "Cannot receive ATK damage. Defeat still works."},
-	"skeleton": {"id": "last_hp", "text": "HP = last enemy's HP when you spun them. First fight: 3."},
-	"hornet_swarm": {"id": "double_hit", "text": "Attacks twice. Block is spent on the first swing."},
-	"lich": {"id": "undying", "text": "Defeat items chip 1 HP and are Kept. Nothing else lowers HP."},
-	"ogre": {"id": "hp_spin", "text": "When you lose HP, I lose equal HP."},
-	"berserker": {"id": "kill_scale", "text": "On Spin, 50%: gain +4 Attack. Otherwise: lose 3 Attack."},
-	"dire_wolf": {"id": "atk_spin", "text": "ATK always equals your HP. Updates whenever your HP changes."},
-	"bandit": {"id": "item_atk", "text": "I Gain +1 Atk for each Item you hold."},
-	"damsel_in_distress": {"id": "two_items", "text": "My Neighbors will attack you (Left, then Right), then I will Heal you for 3 HP."},
-	"slime_boss": {"id": "atk_eq_hp", "text": "ATK always equals current HP."},
-	"leech_league": {"id": "leech_lowest", "text": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster."},
-	"wraith": {"id": "lifelink", "text": "When I am Defeated, set your HP to my most recent HP."},
-	"mimic": {"id": "gift", "text": "If I am Defeated before I Attack, you gain an Item."},
-	"spider_queen": {"id": "queen_hits", "text": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each."},
-	"commander": {"id": "buff_atk", "text": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP."},
-	"dragon": {"id": "pierce", "text": "My attack ignores block."},
-	"needleback": {"id": "thorns", "text": "Whenever I take attack damage, you take 2 attack. Block can stop that 2."},
-	"gelatinous_cube": {"id": "eat_item", "text": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value"},
-	"minotaur": {"id": "stubborn", "text": "Each time you Block any attack, I Gain +1 Atk"},
-	"snitch": {"id": "point_finger", "text": "When I Attack, my Neighbors Gain +2 Attack"},
-	"lurker": {"id": "drag_down", "text": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have"},
-	"gargoyle": {"id": "petrify", "text": "I petrify your highest Attack item until the next Spin."},
-	"harpy": {"id": "interrupt", "text": "I attack you when you Spin me, and after each item you use when facing me."},
-	"kobold_trapper": {"id": "hunter_mark", "text": "When I arrive, I place a Bear Trap on top of the Dungeon Deck"},
-	"bear_trap": {"id": "bear_trap", "text": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated"},
-	"clockwork_knight": {"id": "synchronize", "text": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal."},
-	"basilisk": {"id": "petrify_gaze", "text": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated."},
-	"zombie": {"id": "decay", "text": "When you Spin me, I Decay two of your Items."},
-	"hollow": {"id": "even_twice", "text": "Even Attack and even Block happen twice against me."},
-	"beggar": {"id": "finders_keepers", "text": "I mark your worst Item, then Discard that Item when you Spin me."},
-	"wick": {"id": "last_hp", "text": "I Lose 2 HP each time a Neighbor is Defeated"},
-	"anvil": {"id": "headstrong", "text": "I Always have +4 HP and +4 ATK when I am Facing you."},
-	"vampire": {"id": "bloodlust", "text": "Every time you lose HP, I gain +1 HP and +1 Attack."},
-	"bodyguard": {"id": "take_instead", "text": "When my Neighbors would take Attack Damage, I take it instead."},
-	"cowardly_king": {"id": "vindictive", "text": "When I Attack while you face me, I force you to Gain 1 Item and Flee."},
-	"merchant": {"id": "fair_trade", "text": "When you Spin me, choose an Item and I will swap it for one from a higher rarity"},
-	"juggernaut": {"id": "gift_shield", "text": "When you face me, Gain a Shield."},
-	"cleric": {"id": "insure", "text": "After you Spin, if you are missing at least 3 HP I will Heal you for 3 and take your worst Item"},
-	"martyr": {"id": "noble_death", "text": "When I lose HP, I die. When I am Defeated. My Neighbors gain HP equal to my remaining HP."},
-	"prism": {"id": "refract", "text": "Attack at me hits both neighbors instead."},
-	"plague_doctor": {"id": "time_bomb", "text": "On each Spin, I give all You and all Monsters 1 Poison."},
-	"hired_hand": {"id": "bribe", "text": "Discard an item: I Attack a Neighbor and Flee."},
-	"hydra": {"id": "hungry_heads", "text": "On Spin, I Attack one of my Neighbors. If I Defeat them, I gain an extra Attack"},
-	"three_seeker": {"id": "triple_threat", "text": "If you have 3, 6, or 9 Items, you Always Spin me next"},
-	"triclops": {"id": "three_hp", "text": "If I have 3 HP, I am Defeated. If I would be Defeated in any other way, I instead lose 2 HP and Flee."},
-	"phoenix_egg": {"id": "hatch", "text": "When I am Defeated, I Flee and hatch into a Phoenix."},
-	"phoenix": {"id": "rebirth", "text": "If I am Defeated before I Attack, add a Phoenix Egg to the Dungeon Deck."},
-	"amalgam": {"id": "adaptation", "text": "After any Item you Use, double my remaining HP and ATK."},
-	"fairy": {"id": "buff_hp", "text": "My Neighbors Always have at least 1 HP"},
-	"eel": {"id": "conductive", "text": "When facing me, I take Attack damage equal to Block you gain."},
-	"druid": {"id": "cultivator", "text": "If I Attack, I Heal you for double the HP I cause you to lose."},
-	"shambling_mound": {"id": "self_deconstruct", "text": "I Attack repeatedly until I die. I lose 1 HP each time I Attack."},
-	"almighty_worm": {"id": "hunger_pains", "text": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3."},
-	"cultist": {"id": "blood_pact", "text": "When you Spin me or my Neighbor, Gain 1 Blood Pact"},
-	"bushido": {"id": "dance_swap", "text": "After each Item you use while facing me, swap my HP and Attack."},
-	"shark": {"id": "blood_thresh", "text": "I Attack until you lose HP"},
-	"death_bell": {"id": "toll_dead", "text": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item."},
-	"mouse": {"id": "scurry", "text": "When you Spin me, if you have more HP than me I lose 2 HP and Flee"},
-	"magicat": {"id": "cats_eye", "text": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value"},
-	"scorpion": {"id": "venom_sac", "text": "When you Spin me, I transform a random Attack or Block Item into a Poison Flask of equal value"},
-	"poison_frog": {"id": "toxic_skin", "text": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison"},
-	"glass_asp": {"id": "bitter_blood", "text": "When you Spin me, you Gain 4 Poison. When I lose HP, you lose Equal Poison"},
-	"imp": {"id": "imp_move", "text": "When you Spin me, I force you to Move to the highest Attack enemy."},
-	"rust_bucket": {"id": "rust", "text": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust."},
-	"fungal_colony": {"id": "cordyceps", "text": "When I deal any Atk damage to you, I replace the weakest monster in the dungeon with a Copy of myself, then I Flee."},
-	"sandbag": {"id": "sandbag", "text": "When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack"},
-	"oligarch": {"id": "wealth_tax", "text": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item"},
-	"huntsman": {"id": "straight_shot", "text": "When the monster Across from me Attacks you, I also Attack once after that multiattack ends."},
-	"quicksand_crab": {"id": "sink_charge", "text": "When you Move, I lose 2 HP per step after resolve. When you Spin me, Gain 1 Move."},
-	"phantom": {"id": "dark_matter", "text": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel."},
-	"collector": {"id": "new_specimen", "text": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack."},
-	"speed_demon": {"id": "nitrous_toxide", "text": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."},
-	"brick": {"id": "not_in_my_house", "text": "While I am in the Dungeon, no Monsters may enter."},
-	"shadow_puppet": {"id": "phantom_pains", "text": "Attack Always equals the Attack of the monster Across from me. Number only."},
+	"goblin": {"id": "no_atk_dmg"},
+	"skeleton": {"id": "last_hp"},
+	"hornet_swarm": {"id": "double_hit"},
+	"lich": {"id": "undying"},
+	"ogre": {"id": "hp_spin"},
+	"berserker": {"id": "kill_scale"},
+	"dire_wolf": {"id": "atk_spin"},
+	"bandit": {"id": "item_atk"},
+	"damsel_in_distress": {"id": "two_items"},
+	"slime_boss": {"id": "atk_eq_hp"},
+	"leech_league": {"id": "leech_lowest"},
+	"wraith": {"id": "lifelink"},
+	"mimic": {"id": "gift"},
+	"spider_queen": {"id": "queen_hits"},
+	"commander": {"id": "buff_atk"},
+	"dragon": {"id": "pierce"},
+	"needleback": {"id": "thorns"},
+	"gelatinous_cube": {"id": "eat_item"},
+	"minotaur": {"id": "stubborn"},
+	"snitch": {"id": "point_finger"},
+	"lurker": {"id": "drag_down"},
+	"gargoyle": {"id": "petrify"},
+	"harpy": {"id": "interrupt"},
+	"kobold_trapper": {"id": "hunter_mark"},
+	"bear_trap": {"id": "bear_trap"},
+	"clockwork_knight": {"id": "synchronize"},
+	"basilisk": {"id": "petrify_gaze"},
+	"zombie": {"id": "decay"},
+	"hollow": {"id": "even_twice"},
+	"beggar": {"id": "finders_keepers"},
+	"wick": {"id": "last_hp"},
+	"anvil": {"id": "headstrong"},
+	"vampire": {"id": "bloodlust"},
+	"bodyguard": {"id": "take_instead"},
+	"cowardly_king": {"id": "vindictive"},
+	"merchant": {"id": "fair_trade"},
+	"juggernaut": {"id": "gift_shield"},
+	"cleric": {"id": "insure"},
+	"martyr": {"id": "noble_death"},
+	"prism": {"id": "refract"},
+	"plague_doctor": {"id": "time_bomb"},
+	"hired_hand": {"id": "bribe"},
+	"hydra": {"id": "hungry_heads"},
+	"three_seeker": {"id": "triple_threat"},
+	"triclops": {"id": "three_hp"},
+	"phoenix_egg": {"id": "hatch"},
+	"phoenix": {"id": "rebirth"},
+	"amalgam": {"id": "adaptation"},
+	"fairy": {"id": "buff_hp"},
+	"eel": {"id": "conductive"},
+	"druid": {"id": "cultivator"},
+	"shambling_mound": {"id": "self_deconstruct"},
+	"almighty_worm": {"id": "hunger_pains"},
+	"cultist": {"id": "blood_pact"},
+	"bushido": {"id": "dance_swap"},
+	"shark": {"id": "blood_thresh"},
+	"death_bell": {"id": "toll_dead"},
+	"mouse": {"id": "scurry"},
+	"magicat": {"id": "cats_eye"},
+	"scorpion": {"id": "venom_sac"},
+	"poison_frog": {"id": "toxic_skin"},
+	"glass_asp": {"id": "bitter_blood"},
+	"imp": {"id": "imp_move"},
+	"rust_bucket": {"id": "rust"},
+	"fungal_colony": {"id": "cordyceps"},
+	"sandbag": {"id": "sandbag"},
+	"oligarch": {"id": "wealth_tax"},
+	"huntsman": {"id": "straight_shot"},
+	"quicksand_crab": {"id": "sink_charge"},
+	"phantom": {"id": "dark_matter"},
+	"collector": {"id": "new_specimen"},
+	"speed_demon": {"id": "nitrous_toxide"},
+	"brick": {"id": "not_in_my_house"},
+	"shadow_puppet": {"id": "phantom_pains"},
 }
 
-const MONSTER_CALL := {
-	"wizard": "Spellbook",
-	"golem": "Stone Fists",
-	"goblin": "No Attack",
-	"skeleton": "Grave Echo",
-	"hornet_swarm": "Twice",
-	"lich": "Undying",
-	"ogre": "Your Measure",
-	"berserker": "Hot and Cold",
-	"dire_wolf": "Kill Shot",
-	"bandit": "Cutpurse",
-	"damsel_in_distress": "Guarded by Monsters",
-	"slime_boss": "One Flesh",
-	"leech_league": "Lowest HP",
-	"wraith": "Lifelink",
-	"mimic": "False Gift",
-	"spider_queen": "Egg Layer",
-	"commander": "War Cry",
-	"dragon": "True Fire",
-	"needleback": "Quills",
-	"gelatinous_cube": "Devour Item",
-	"minotaur": "Stubborn",
-	"snitch": "Point The Finger",
-	"lurker": "Drag Down",
-	"gargoyle": "Petrify",
-	"harpy": "Interrupt",
-	"kobold_trapper": "Bear Trap",
-	"bear_trap": "Bear Trap",
-	"clockwork_knight": "Synchronize",
-	"basilisk": "Stone Gaze",
-	"zombie": "Life and Death",
-	"hollow": "Even twice",
-	"beggar": "Finders Keepers",
-	"wick": "Death Toll",
-	"anvil": "Headstrong",
-	"cowardly_king": "Mockery",
-	"hydra": "Hungry Heads",
-	"three_seeker": "Triple Threat",
-	"phoenix_egg": "Hatch",
-	"phoenix": "Rebirth",
-	"amalgam": "Adaptation",
-	"fairy": "Fairy Dust",
-	"eel": "Conductive",
-	"druid": "Cultivator",
-	"shambling_mound": "Self Deconstruct",
-	"almighty_worm": "Hunger Pains",
-	"cultist": "Blood Pact",
-	"bushido": "Dance Swap",
-	"shark": "Blood Thresh",
-	"death_bell": "Toll Of The Dead",
-	"mouse": "Scurry",
-	"magicat": "Cat's Eye",
-	"poison_frog": "Toxic Skin",
-	"glass_asp": "Bitter Blood",
-	"plague_doctor": "Outbreak",
-	"rust_bucket": "Rust",
-	"sandbag": "Sandbag",
-	"oligarch": "Wealth Tax",
-	"huntsman": "Straight Shot",
-	"imp": "Execution Escort",
-	"quicksand_crab": "Crabwalk",
-	"phantom": "Dark Matter",
-	"collector": "New Specimen",
-	"speed_demon": "Nitrous Toxide",
-	"brick": "Not In My House",
-	"shadow_puppet": "Phantom Pains",
-}
-
-const MONSTER_REMINDER := {
-	"wizard": "plain ATK/HP monster",
-	"golem": "plain ATK/HP monster",
-	"goblin": "no attack damage",
-	"skeleton": "last enemy HP",
-	"hornet_swarm": "attacks twice",
-	"lich": "Defeat chips 1. No other HP loss.",
-	"ogre": "HP is yours",
-	"berserker": "50% +4 Attack, otherwise lose 3 Attack",
-	"dire_wolf": "Attack always equals your HP",
-	"bandit": "attack is items",
-	"damsel_in_distress": "Neighbors attack, then Heal 3",
-	"slime_boss": "attack equals HP",
-	"leech_league": "When I spawn, take over weakest other by tier. Lowest HP Monster +1 until tied with another",
-	"wraith": "Defeated: set your HP to my most recent HP",
-	"mimic": "item if I never swing",
-	"spider_queen": "Egg on Spin. Spinning me eats eggs for +2 HP +2 Attack each.",
-	"commander": "neighbors +2 attack, first defeat flees and gains 3 HP",
-	"dragon": "ignores block",
-	"needleback": "poke 2 when hit by ATK",
-	"gelatinous_cube": "eat highest Attack or Block item; Gain that Attack",
-	"minotaur": "full Block: I Gain +1 Atk",
-	"snitch": "When I Attack, Neighbors Gain +2 Attack",
-	"lurker": "Move: Exhaustion. Spin: +1 HP and ATK per Exhaustion",
-	"gargoyle": "petrifies highest Attack item",
-	"harpy": "attacks when you Spin her, and after items while facing her",
-	"kobold_trapper": "When I arrive, I put a Bear Trap on top of the Dungeon Deck",
-	"bear_trap": "Spin or Move onto me: I Attack you, then I am Defeated",
-	"clockwork_knight": "Defeated: neighbors match HP, then Attack",
-	"basilisk": "Enter: Gaze 3 items. Use 1: the other Gazed items Petrify until Basilisk is Defeated",
-	"zombie": "If you Use this, Keep it and Discard all other Items with Decay.",
-	"hollow": "even Attack or Block twice",
-	"beggar": "Marks your lowest-tier Item. Spinning this Beggar discards it.",
-	"wick": "-2 HP per Neighbor Defeated.",
-	"anvil": "Facing: Always +4/+4",
-	"cowardly_king": "Facing Attack: Gain 1 Item, then you Flee",
-	"three_seeker": "3, 6, or 9 items: Always Spin me next",
-	"triclops": "3 HP: Defeated. Else Defeat: −2 HP and Flee",
-	"phoenix_egg": "Defeated: Flee, become Phoenix",
-	"phoenix": "Defeated before I Attack: add a Phoenix Egg to the Dungeon Deck",
-	"amalgam": "Each Use: remaining HP and ATK ×2",
-	"fairy": "Neighbors cannot drop below 1 HP from damage or Poison",
-	"eel": "Facing: takes Attack = Block you Gain",
-	"druid": "Attack: Heal you 2× HP lost, after death check",
-	"shambling_mound": "Attacks until it dies; loses 1 HP per Attack",
-	"almighty_worm": "Discard items: I lose 3 Attack and 3 HP each",
-	"cultist": "Spin me or my neighbor: Gain Blood Pact",
-	"bushido": "After each item: swap HP and Attack",
-	"shark": "Attacks until you lose HP",
-	"death_bell": "Spawn Toll. Spin −2 HP. Defeat: Discard 1 Item.",
-	"mouse": "On Spin: if your HP is higher, I lose 2 HP and Flee",
-	"magicat": "On Spin: 2 Atk or Blk Items become Marbles with that number",
-	"poison_frog": "On Spin and when I take Attack damage: you Gain 2 Poison",
-	"glass_asp": "Spin me: you Gain 4 Poison. When I lose HP, that much leaves your Poison.",
-	"plague_doctor": "Each Spin: you and every monster Gain 1 Poison",
-	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
-	"oligarch": "On entry: Gain 2 Items. After each Spin's choices: one playable Item is used",
-	"huntsman": "Across Attacks you: I also Attack once after multiattacks",
-	"quicksand_crab": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
-	"phantom": "Enter: shuffle the wheel. Neighbors and the top of the Dungeon Deck stay hidden until you Defeat them or resolve combat while facing them. My Defeat clears every cover.",
-	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
-	"speed_demon": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
-	"brick": "While on the wheel, emptied slices close even if the dungeon deck still has cards",
-	"shadow_puppet": "Attack Always equals Across. Nobody Across: 0.",
-}
-
-const MONSTER_SPEECH := {
-	"wizard": "My spellbook was in that pile.",
-	"golem": "My stone fists want that back.",
-	"goblin": "I cannot take attack damage.",
-	"skeleton": "I copy the HP of the last enemy you faced.",
-	"hornet_swarm": "I attack twice. Your block is spent on each swing.",
-	"lich": "When you use Defeat Items against me, they fail, reduce my HP by 1, and are Kept. I cannot lose HP in any other way.",
-	"ogre": "My HP is your HP.",
-	"berserker": "On Spin, 50%: gain +4 Attack. Otherwise: lose 3 Attack.",
-	"dire_wolf": "My Attack always equals your HP.",
-	"bandit": "I Gain +1 Atk for each Item you hold.",
-	"damsel_in_distress": "My Neighbors will attack you (Left, then Right), then I will Heal you for 3 HP.",
-	"slime_boss": "My attack always equals my HP.",
-	"leech_league": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
-	"wraith": "When I am Defeated, set your HP to my most recent HP.",
-	"mimic": "If I am Defeated before I Attack, you gain an Item.",
-	"spider_queen": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",
-	"commander": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP.",
-	"dragon": "My attack ignores block.",
-	"needleback": "I stick you for 2 attack whenever you cut me. Your block still works.",
-	"gelatinous_cube": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value",
-	"minotaur": "Each time you Block any attack, I Gain +1 Atk",
-	"snitch": "When I Attack, my Neighbors Gain +2 Attack",
-	"lurker": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have",
-	"gargoyle": "I petrify your highest Attack item until you Spin again.",
-	"harpy": "I attack you when you Spin me, and after each item you use when facing me.",
-	"kobold_trapper": "When I arrive, I place a Bear Trap on top of the Dungeon Deck",
-	"bear_trap": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated",
-	"clockwork_knight": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal.",
-	"basilisk": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
-	"zombie": "When you Spin me, I Decay two of your Items.",
-	"hollow": "Even Attack and even Block happen twice against me.",
-	"beggar": "I mark your worst Item, then Discard that Item when you Spin me.",
-	"wick": "I Lose 2 HP each time a Neighbor is Defeated",
-	"anvil": "I Always have +4 HP and +4 ATK when I am Facing you.",
-	"cowardly_king": "When I Attack while you face me, I force you to Gain 1 Item and Flee.",
-	"three_seeker": "If you have 3, 6, or 9 Items, you Always Spin me next",
-	"triclops": "If I have 3 HP, I am Defeated. If I would be Defeated in any other way, I instead lose 2 HP and Flee.",
-	"phoenix_egg": "When I am Defeated, I Flee and hatch into a Phoenix.",
-	"phoenix": "If I am Defeated before I Attack, add a Phoenix Egg to the Dungeon Deck.",
-	"amalgam": "After any Item you Use, double my remaining HP and ATK.",
-	"fairy": "My Neighbors Always have at least 1 HP",
-	"eel": "When facing me, I take Attack damage equal to Block you gain.",
-	"druid": "If I Attack, I Heal you for double the HP I cause you to lose.",
-	"shambling_mound": "I Attack repeatedly until I die. I lose 1 HP each time I Attack.",
-	"almighty_worm": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3.",
-	"cultist": "When you Spin me or my Neighbor, Gain 1 Blood Pact",
-	"bushido": "After each Item you use while facing me, swap my HP and Attack.",
-	"shark": "I Attack until you lose HP",
-	"death_bell": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item.",
-	"mouse": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
-	"magicat": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value",
-	"poison_frog": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
-	"plague_doctor": "On each Spin, I give all You and all Monsters 1 Poison.",
-	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
-	"oligarch": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
-	"huntsman": "When the monster Across from me Attacks you, I also Attack.",
-	"quicksand_crab": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
-	"phantom": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel.",
-	"collector": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
-	"speed_demon": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
-	"brick": "While I am in the Dungeon, no Monsters may enter.",
-	"shadow_puppet": "My Attack Always equals the Attack of the Monster Across from me",
-}
 
 var catalog: Dictionary = {}
 var runtime: Dictionary = {}
@@ -4656,7 +4457,6 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 		CAMPAIGN_SHELL.mark_drawer_seen(_campaign.state)
 		_campaign.write()
 		campaign_map.hide_map()
-
 
 
 func _campaign_item_entries_from_pool() -> Array:
@@ -9428,7 +9228,7 @@ func _make_monster(id: String) -> Dictionary:
 		"ability": str(card.get("ability", "")),
 		"explainer": str(card.get("explainer", "")),
 		"special_id": str(spec.get("id", "")),
-		"special_text": str(spec.get("text", card.get("ability", ""))),
+		"special_text": str(card.get("ability", "")),
 		"call_name": MONSTER_LINES.call_of(id, card),
 		"reminder": MONSTER_LINES.reminder_of(id, card),
 		"log_hint": str(card.get("log_hint", "")),
@@ -16590,8 +16390,7 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 
 
 func _paint_kiss_lifelink(s: Dictionary) -> void:
-	var spec: Dictionary = MONSTER_SPECIAL.get("wraith", {})
-	var text: String = str(spec.get("text", "When I am Defeated, set your HP to my most recent HP."))
+	var text: String = str(monsters_by_id.get("wraith", {}).get("ability", "When I am Defeated, set your HP to my most recent HP."))
 	s["special_id"] = "lifelink"
 	s["special_text"] = text
 	s["ability"] = text
@@ -20820,7 +20619,6 @@ func _store_last_faced_hp() -> void:
 	last_mob_atk = maxi(int(face.get("atk", 0)), 0)
 
 
-
 func _apply_cursed_scrolls() -> bool:
 	for it in hotbar:
 		if str(it.get("card_id", "")) != "cursed_scroll":
@@ -20999,7 +20797,6 @@ func _flip_shield_faces() -> void:
 		_set_shield_face(it, nxt)
 
 
-
 func _directed_neighbor_atk(ccw: bool) -> int:
 	if facing_index < 0:
 		return -1
@@ -21014,7 +20811,6 @@ func _directed_neighbor_atk(ccw: bool) -> int:
 	if _monster_shrouded(wheel[j]):
 		return -1
 	return int(wheel[j].get("atk", 0))
-
 
 
 ## Dire Wolf Attack always equals your HP. Quiet Bell freezes it. Net and Commander do not change it.
@@ -21137,7 +20933,6 @@ func _slay_pending_ogres() -> void:
 		await _slay_ogre_at(i)
 
 
-
 func _slay_ogre_at(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
@@ -21165,7 +20960,6 @@ func _slay_ogre_at(index: int) -> void:
 	_note_seat_removed(index)
 	_reseat_slots()
 	_refresh()
-
 
 
 func _flash_banner(msg: String, ticker_id: String = "", ticker_tex: Texture2D = null) -> void:
@@ -21524,10 +21318,8 @@ func _item_fx_dest(kind: String) -> Vector2:
 	return _hub_hp_pos()
 
 
-
 func _gain_blocked_now() -> bool:
 	return _keep_blocked_now()
-
 
 
 func _try_gain_item(id: String) -> void:
@@ -21577,7 +21369,6 @@ func _try_gain_item(id: String) -> void:
 		await _enforce_hand_cap()
 
 
-
 func _shuffle_dungeon() -> void:
 	var kept: Array = []
 	for s in wheel:
@@ -21590,7 +21381,6 @@ func _shuffle_dungeon() -> void:
 		kept[j] = tmp
 	wheel = kept
 	_reseat_slots()
-
 
 
 func _resume_facing_fight() -> void:
@@ -22207,8 +21997,6 @@ func _apply_deck_scars(index: int, snap: Dictionary) -> void:
 	wheel[index] = s
 
 
-
-
 func _damsel_neighbors(index: int) -> Array[int]:
 	var out: Array[int] = []
 	var n: int = wheel.size()
@@ -22222,7 +22010,6 @@ func _damsel_neighbors(index: int) -> Array[int]:
 		if str(wheel[j].get("kind", "")) == "monster":
 			out.append(j)
 	return out
-
 
 
 func _damsel_incoming() -> int:
@@ -22249,7 +22036,6 @@ func _damsel_incoming_at(seat: int) -> int:
 		left_blk = int(hs.get("blk", left_blk))
 		buckler_ok = bool(hs.get("buckler_ok", buckler_ok))
 	return total
-
 
 
 func _damsel_resolve() -> void:
@@ -22319,7 +22105,6 @@ func _damsel_resolve() -> void:
 		sfx.play("open", -12.0, 1.2)
 	await _present_monster_heal(3, facing_index, true)
 	await _begin_slay()
-
 
 
 func _apply_leech_on_spin() -> void:
@@ -32148,7 +31933,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	match kind:
 		"blk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["body"] = "Gain 4 block."
+			out["body"] = str(it.get("ability", ""))
 		"shield_alt":
 			var on_atk: bool = _shield_face(it) == "atk"
 			var shown: int = _atk_with_head(3) if on_atk else 3
@@ -32157,11 +31942,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			else:
 				out["value"] = _value_bb("Block", str(shown), blk_c)
 			out["equation"] = "(%s) or (%s), then the other" % [_bb(atk_c, "Attack 3"), _bb(blk_c, "Block 3")]
-			out["body"] = str(it.get("ability", "3 Attack or 3 Block. Alternates on Item Use"))
+			out["body"] = str(it.get("ability", ""))
 		"atk_alt_24":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) then (%s) then (%s)…" % [_bb(atk_c, "2"), _bb(atk_c, "4"), _bb(atk_c, "2")]
-			out["body"] = str(it.get("ability", "Flips 2 ↔ 4 after any Item is used. Keeps its number between fights."))
+			out["body"] = str(it.get("ability", ""))
 		"choose":
 			var drop_n := false
 			var spike_n := false
@@ -32185,26 +31970,26 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			blk_only_n = has_blk_n and not has_atk_n and not drop_n
 			if drop_n:
 				out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-				out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
+				out["body"] = str(it.get("ability", ""))
 				if fighting and _atk_is_always(m):
 					out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 			elif spike_n:
 				var spike_atk: int = _atk_with_head(2)
 				out["value"] = "%s    %s" % [_value_bb("Attack", str(spike_atk), atk_c), _value_bb("Block", "2", blk_c)]
 				out["equation"] = "(%s) or (%s)" % [_bb(atk_c, str(spike_atk)), _bb(blk_c, "2")]
-				out["body"] = "Deal 2 attack, or gain 2 block."
+				out["body"] = str(it.get("ability", ""))
 			elif blk_only_n:
 				out["value"] = _value_bb("Block", "2/6", blk_c)
 				out["equation"] = "(%s) or (%s and %s). %s" % [_bb(blk_c, "2"), _bb(blk_c, "6"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-				out["body"] = str(it.get("ability", "Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep."))
+				out["body"] = str(it.get("ability", ""))
 			else:
 				out["value"] = _value_bb("Attack", str(live if live > 0 else 3), atk_c)
 				out["equation"] = "(%s) or (%s and %s)" % [_bb(atk_c, str(_atk_with_head(3))), _bb(atk_c, str(_atk_with_head(1))), _bb(gold, "Keep")]
-				out["body"] = "Throw for 3 and lose it, or nick for 1 and keep it."
+				out["body"] = str(it.get("ability", ""))
 		"atk_move":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "Move → then (%s)" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Move →, then Attack 3."))
+			out["body"] = str(it.get("ability", ""))
 		"atk", "atk_flee_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			if _is_arrow_head(it) or str(it.get("card_id", "")) == "arrow_head":
@@ -32213,27 +31998,27 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["equation"] = "(%s)  Keep + Flee if live" % _bb(atk_c, "ATK 2")
 			else:
 				out["equation"] = "(%s)" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Deal Attack."))
+			out["body"] = str(it.get("ability", ""))
 		"defeat_spins":
 			out["value"] = _value_bb("Defeat", str(live), var_c)
 			out["equation"] = "(%s = %s) +1 / Spin from 0" % [_bb(hp_c, "Enemy HP"), _bb(var_c, str(live))]
-			out["body"] = str(it.get("ability", "Defeat an enemy with HP equal to this number. +1 each Spin."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no enemy HP equals this number."
 		"atk_if_enemy_atk_even":
 			out["value"] = _value_bb("Attack", str(live if fighting else 4), atk_c)
 			out["equation"] = "(%s) or (%s if %s)" % [_bb(cream, "2"), _bb(atk_c, "4"), _bb(gold, "Even ATK")]
-			out["body"] = "Attack 2, or 4 if the enemy's attack is even."
+			out["body"] = str(it.get("ability", ""))
 		"blk_from_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s − %s)" % [_bb(cream, "7"), _bb(hp_c, "HP")]
-			out["body"] = "1 Block, plus 1 for each HP you are missing."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and live <= 0:
 				out["warn"] = "Can't — you are not missing HP."
 		"blk_from_highest_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Highest Attack Item")
-			out["body"] = "Gain Block equal to your highest Attack Item"
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Attack item."
 		"blk_last_atk":
@@ -32242,7 +32027,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			else:
 				out["value"] = _value_bb("Block", "—", blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last attacker Attack")
-			out["body"] = str(it.get("ability", "Gain Block equal to the Attack of the last enemy that attacked you."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no enemy has Attacked you yet."
 			elif not fighting:
@@ -32250,30 +32035,30 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"heal_last_loss":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "Last HP lost")
-			out["body"] = "Heal equal to the amount of HP you most recently lose."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_hp_lost <= 0:
 				out["warn"] = "Can't — you have not lost HP yet."
 		"pacemaker_use":
 			out["value"] = ""
-			out["body"] = str(it.get("ability", "When you lose exactly 2 HP, Heal 1."))
+			out["body"] = str(it.get("ability", ""))
 		"eject_draw":
 			out["value"] = _value_bb("Eject", "", gold)
-			out["body"] = "Eject your Enemy. Draw an Item."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not in_delve:
 				out["warn"] = "Can't use this here."
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
-			out["body"] = "Turn your opponent into an exact copy of a Neighbor of your choice."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor."
 		"blk_min_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(the lower of %s and %s)" % [_bb(hp_c, "Your HP"), _bb(hp_c, "Enemy HP")]
-			out["body"] = "Block equal to whoever has less HP — you or the enemy."
+			out["body"] = str(it.get("ability", ""))
 		"defeat_hp":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s < %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, "Your HP")]
-			out["body"] = "Defeat an enemy with fewer HP than you (not equal). Combat ends immediately."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
@@ -32287,17 +32072,17 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["value"] = _value_bb("Unplayable", "", "#A8A29A")
 		"tesla_coil":
 			out["value"] = _value_bb("Defeat", "Across", var_c)
-			out["body"] = str(it.get("ability", "Defeat the monster Across from you if you are fully Blocking them."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — not fully Blocking Across."
 		"padlock_deck":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = str(it.get("ability", "Defeat the top Monster of the Dungeon Deck"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — the Dungeon Deck is empty."
 		"bag_hold":
 			out["title"] = _title_case(str(it.get("name", "Bag of Holding")))
-			out["body"] = str(it.get("ability", "Bag an enemy with less HP than you."))
+			out["body"] = str(it.get("ability", ""))
 			var cap_hp: int = int(it.get("bagged_hp", 0))
 			if cap_hp > 0:
 				out["value"] = _value_bb("Bag", str(cap_hp), hp_c)
@@ -32310,30 +32095,30 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_7_hp":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(hp_c, "missing HP")]
-			out["body"] = "1 Attack, plus 1 for each HP you are missing."
+			out["body"] = str(it.get("ability", ""))
 		"blk_neighbor":
 			out["value"] = _value_bb("Block", str(live) if live >= 0 else "—", blk_c)
 			var side_word: String = "Left" if str(_ops_of(it).get("side", "")) == "left" else "Right"
 			out["equation"] = "(%s)" % _bb(atk_c, "%s Neighbor ATK" % side_word)
-			out["body"] = "Block equal to the %s neighbor's Attack. Left is clockwise. Right is counter-clockwise." % side_word.to_lower()
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"atk_7_items", "atk_discard":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(gold, "Discarded")
-			out["body"] = "This gains +1 Attack for each Item you discard."
+			out["body"] = str(it.get("ability", ""))
 		"atk_2_kills":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "2"), _bb(var_c, "Defeat")]
-			out["body"] = "Get stronger. +1 Attack for each monster Defeated."
+			out["body"] = str(it.get("ability", ""))
 		"atk_hp_loss":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s × %s)" % [_bb(cream, "2"), _bb(hp_c, "Times you Bled")]
-			out["body"] = "Gets stronger. +2 attack each time you lose any HP."
+			out["body"] = str(it.get("ability", ""))
 		"defeat_atk":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s ≥ %s)" % [_bb(atk_c, "Enemy ATK"), _bb(cream, "6")]
-			out["body"] = "Defeat an enemy with 6 or more attack. Combat ends immediately."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
@@ -32341,77 +32126,77 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_last":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last Spun ATK")
-			out["body"] = "Attack equal to the Attack of the last monster you spun."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_mob_atk <= 0:
 				out["warn"] = "Can't — no last monster yet."
 		"atk_strong_neighbor":
 			out["value"] = _value_bb("Attack", str(live) if live >= 0 else "—", atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Highest Neighbor ATK")
-			out["body"] = "Attack equal to the attack of the strongest neighboring enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"blk_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) and %s if you Bled" % [_bb(blk_c, "2"), _bb(gold, "Keep")]
-			out["body"] = "Gain 2 block. If you lose HP this combat, keep this item."
+			out["body"] = str(it.get("ability", ""))
 		"blk_even_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s). %s if Block is even" % [_bb(blk_c, "1"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Block 1. If your Block is now Even, Keep this."))
+			out["body"] = str(it.get("ability", ""))
 		"blk_coin_keep":
 			out["value"] = _value_bb("Block", "2/6", blk_c)
 			out["equation"] = "50%% (%s) or (%s and %s). %s" % [_bb(blk_c, "2"), _bb(blk_c, "6"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep."))
+			out["body"] = str(it.get("ability", ""))
 		"smoke":
 			out["value"] = _value_bb("Reroll", "", var_c)
-			out["body"] = "Abort this fight, spin again (not the same slice), and gain a random unseen item."
+			out["body"] = str(it.get("ability", ""))
 		"fangs":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s) then %s then %s" % [_bb(hp_c, "Take their ATK"), _bb(var_c, "Defeat"), _bb(hp_c, "Heal their HP")]
-			out["body"] = "Take their hit (Block still works). They are Defeated. Then Heal equal to the HP they had."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 		"mark_poison":
 			var poison_n: int = int(view.get("n", _poison_dose(it)))
 			out["value"] = _value_bb("Poison", str(poison_n), gold)
-			out["body"] = "Mark a Neighbor with %d Poison." % poison_n
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.poison", "Can't — no neighbor you can poison.")
 		"atk_neighbor", "mark_crossbow":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) to Neighbor" % _bb(atk_c, "ATK 4")
-			out["body"] = "Deal 4 Attack to a neighboring enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"atk_cleave":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) to facing and neighbors" % _bb(atk_c, "2")
-			out["body"] = "Deal 2 attack to the enemy you face and each neighboring enemy. The same enemy is only hit once."
+			out["body"] = str(it.get("ability", ""))
 		"atk_opposite":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) opposite" % _bb(atk_c, "5")
-			out["body"] = str(it.get("ability", "Deal 5 Attack to the monster directly across from you."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — odd number of monsters on the wheel."
 		"heal_kills":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Defeat")]
-			out["body"] = "Heal 1, plus 1 for each monster you have already Defeated."
+			out["body"] = str(it.get("ability", ""))
 		"heal_full":
 			out["value"] = _value_bb("Heal", "6", hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "6")
-			out["body"] = "Heal 6. On Spin, lose 1 HP."
+			out["body"] = str(it.get("ability", ""))
 		"napalm":
 			out["value"] = _value_bb("HP", "1", hp_c)
 			out["equation"] = "Bleed to (%s)" % _bb(hp_c, "1")
-			out["body"] = str(it.get("ability", "Set the HP of the Enemy, its Neighbors, and yourself to 1 HP"))
+			out["body"] = str(it.get("ability", ""))
 		"magnet":
 			out["value"] = _value_bb("Spin", str(view.get("number", "Off")), gold)
 			out["equation"] = "(%s) or (%s) or (%s)" % [_bb(atk_c, "Highest ATK"), _bb(atk_c, "Lowest ATK"), _bb(gold, "Off")]
-			out["body"] = str(it.get("ability", "The next Spin lands on the Highest or Lowest Attack monster, then this is discarded."))
+			out["body"] = str(it.get("ability", ""))
 		"hypnotize":
 			out["value"] = _value_bb("Hypnotize", "", gold)
-			out["body"] = str(it.get("ability", "Target any enemy. That enemy attacks the monster that is Across from them."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				var living_n: int = _living_monster_indices().size()
 				if living_n % 2 != 0:
@@ -32420,41 +32205,41 @@ func _item_rule(it: Dictionary) -> Dictionary:
 					out["warn"] = "Can't — no monster across from them."
 		"hook_swap":
 			out["value"] = _value_bb("Move", "", gold)
-			out["body"] = str(it.get("ability", "Move to Any Monster, then Draw 1 Item"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no living monster."
 		"blk_siphon":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) +2 per Lose HP" % _bb(blk_c, "BLK")
-			out["body"] = "Each time you Lose HP, this card gains +2 Block. Click it to spend that Block."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"shardplate":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) +2 per Move Left" % _bb(blk_c, "BLK")
-			out["body"] = str(it.get("ability", "+2 Block each time you Move Left"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"love_potion":
 			out["value"] = _value_bb("Defeat", "2", gold)
 			out["equation"] = "equal %s, Defeat one, gift that %s" % [_bb(hp_c, "HP"), _bb(hp_c, "HP")]
-			out["body"] = str(it.get("ability", "Select Any two enemies with Equal HP. Defeat one at random and give their HP to the other."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no two monsters share HP."
 		"atk_wheel":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "Monsters left")
-			out["body"] = "Attack equal to how many monsters are still on the wheel."
+			out["body"] = str(it.get("ability", ""))
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
-			out["body"] = "Block equal to the enemy's Attack."
+			out["body"] = str(it.get("ability", ""))
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
-			out["body"] = "The enemy's Attack becomes 0 this fight."
+			out["body"] = str(it.get("ability", ""))
 		"atk_drop":
 			out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-			out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _atk_is_always(m):
 				out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 		"heal_keep":
@@ -32465,48 +32250,48 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"move2_keep":
 			out["value"] = _value_bb("Move", "2", gold)
 			out["equation"] = "(%s) one direction. %s" % [_bb(gold, "2"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Move 2 in a random direction, and Keep this."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — nowhere to move 2."
 		"exhaustion":
 			out["value"] = _value_bb("Move", "1", gold)
 			out["equation"] = "(%s). %s. %s" % [_bb(gold, "1 Move"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Gain 1 Move, Lose 2 HP, and Keep this"))
+			out["body"] = str(it.get("ability", ""))
 		"heal_swap_keep":
 			out["value"] = _value_bb("Heal", "2", hp_c)
 			out["equation"] = "(%s) then Move +1 seat" % _bb(hp_c, "2")
-			out["body"] = "Heal 2. Whenever you Move, you Move an additional space in that direction."
+			out["body"] = str(it.get("ability", ""))
 		"blood_pact":
 			out["value"] = _value_bb("HP", "−2", hp_c)
-			out["body"] = "You and your Enemy lose 2 HP"
+			out["body"] = str(it.get("ability", ""))
 		"toll":
 			out["value"] = _value_bb("Toll", str(int(it.get("toll_n", 6))), var_c)
 			out["equation"] = "−1 / Item Use  Die at 0"
-			out["body"] = str(it.get("ability", "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die."))
+			out["body"] = str(it.get("ability", ""))
 		"heal":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
-			out["body"] = str(it.get("ability", "Heal 2."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_both_draw":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
-			out["body"] = str(it.get("ability", "Heal yourself and the Enemy for 3 HP. Then draw an Item."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_poison":
 			var pois_n: int = int(_ops_of(it).get("poison", 2))
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s) + Poison %s" % [_bb(hp_c, "5"), _bb(gold, str(pois_n))]
-			out["body"] = str(it.get("ability", "Heal 5. Gain %s Poison." % pois_n))
+			out["body"] = str(it.get("ability", ""))
 		"miasma":
 			out["value"] = _value_bb("Poison", "min HP", gold)
 			out["equation"] = "Poison all = min HP"
-			out["body"] = str(it.get("ability", "Apply Poison to all Monsters equal to the lowest HP on any Monster"))
+			out["body"] = str(it.get("ability", ""))
 		"bag_marbles":
 			out["value"] = _value_bb("Marbles", "10", gold)
 			out["equation"] = "Fill to 10 Marbles"
-			out["body"] = str(it.get("ability", "Fill your inventory with Marbles"))
+			out["body"] = str(it.get("ability", ""))
 		"marble":
 			var marble_n: int = int(it.get("marble_n", 0))
 			out["value"] = "%s    %s" % [_value_bb("Attack", str(marble_n), atk_c), _value_bb("Block", str(marble_n), blk_c)]
 			out["equation"] = "(N ATK or N BLK)"
-			out["body"] = str(it.get("ability", "Gain 0 Atk or 0 Block randomly. On Spin, increase these numbers by 1"))
+			out["body"] = str(it.get("ability", ""))
 		"chakram":
 			var halves_r: Dictionary = _chakram_halves(it)
 			var bits: PackedStringArray = PackedStringArray()
@@ -32522,32 +32307,32 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"signpost":
 			out["value"] = _value_bb("Block", "7", blk_c)
 			out["equation"] = "(%s) then a Neighbor Attacks you" % _bb(blk_c, "7")
-			out["body"] = str(it.get("ability", "Block 7, then choose a Neighbor to Attack you"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"chain_flee":
 			out["value"] = _value_bb("Flee", "", gold)
-			out["body"] = str(it.get("ability", "Select a Neighbor. Flee and Spin that selected monster. Draw a Card."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"draw":
 			out["value"] = _value_bb("Draw", "", gold)
-			out["body"] = str(it.get("ability", "Draw a Card"))
+			out["body"] = str(it.get("ability", ""))
 		"sling":
 			out["value"] = _value_bb("Marble", "0", gold)
-			out["body"] = str(it.get("ability", "Discard any Item in your hand and create a Marble, then Draw 1 Item"))
+			out["body"] = str(it.get("ability", ""))
 		"hex":
 			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 6))), var_c)
 			out["equation"] = "Defeat at Spin 0"
-			out["body"] = str(it.get("ability", "Unplayable. Defeats the Monster 6 Spins from now."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_then_flee":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s) then Flee" % _bb(hp_c, str(live))
-			out["body"] = str(it.get("ability", "Heal 3, then Flee."))
+			out["body"] = str(it.get("ability", ""))
 		"discard_blk":
 			out["value"] = _value_bb("Block", "3", blk_c)
 			out["equation"] = "up to 3 × (BLK 3)"
-			out["body"] = str(it.get("ability", "Discard up to 3 other Items. Gain 3 Block for each."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no other Items."
 		"recycle_watch":
@@ -32555,28 +32340,28 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			var rec_hex: String = "#5FD3A0" if rec_n <= 1 else gold
 			out["value"] = _value_bb("Discards", "0" if rec_n <= 1 else str(rec_n), rec_hex)
 			out["equation"] = "(%s) then copy that Item" % _bb(gold, "5 Discards")
-			out["body"] = str(it.get("ability", "The 5th Item you Discard is copied back into your hand, then Discard this"))
+			out["body"] = str(it.get("ability", ""))
 		"rust_watch":
 			out["value"] = _value_bb("Block", "2", blk_c)
-			out["body"] = str(it.get("ability", "Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust."))
+			out["body"] = str(it.get("ability", ""))
 		"blk_last":
 			out["value"] = _value_bb("Block", str(last_blk_gain), blk_c)
 			out["equation"] = "(%s)" % _bb(blk_c, "Last Block gained")
-			out["body"] = "Block equal to the last Block you gained this dungeon."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_blk_gain <= 0:
 				out["warn"] = "Can't — you have not gained Block yet this dungeon."
 		"quiet":
 			out["value"] = _value_bb("Quiet", "", var_c)
-			out["body"] = "Remove the enemy's unique ability for the rest of this dungeon. They use their printed Attack and HP."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"player_flee_keep":
 			out["value"] = _value_bb("Flee", "−1", hp_c)
 			out["equation"] = "You Flee, then lose 1 HP. This stays."
-			out["body"] = str(it.get("ability", "Flee. Lose 1 HP. Keep this."))
+			out["body"] = str(it.get("ability", ""))
 		"echo":
 			out["value"] = ""
-			out["body"] = str(it.get("ability", "Create a copy of the last Item you Discarded"))
+			out["body"] = str(it.get("ability", ""))
 			if last_discarded_item.is_empty():
 				out["warn"] = "Can't — you have not Discarded an Item this dungeon."
 			else:
@@ -32584,23 +32369,23 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_next_spin_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) on the next Spin. Keep if they live." % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Attack 3 to the next Monster you Spin, then Keep this if it does not Defeat them"))
+			out["body"] = str(it.get("ability", ""))
 			if bool(it.get("thrown", false)):
 				out["warn"] = "Waiting for the next Spin."
 		"atk_echo":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last Item ATK")
-			out["body"] = "Attack equal to the last item attack you used this fight."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — you have not dealt attack with an item this fight."
 		"atk_exact_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s). Keep and +1 if this Defeats them with no leftover" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Deal 2 Atk. If this perfectly Defeats the Enemy, Keep this and it Gains +1 Atk."))
+			out["body"] = str(it.get("ability", ""))
 		"atk_empty":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "cycle")
-			out["body"] = "Deal Attack 1, then 2, then 3, then 4. Every item use this dungeon advances the cycle."
+			out["body"] = str(it.get("ability", ""))
 		"blk_cycle":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "cycle")
@@ -32617,42 +32402,42 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"defeat_double_hp":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s = %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, "Your HP")]
-			out["body"] = str(it.get("ability", "Defeat Any Monster with HP equal to yours"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monster has HP equal to yours."
 		"tithe_lantern":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = str(it.get("ability", "Defeat any three units"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monsters to pick."
 		"defeat_only_item":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = "If you have no playable items that Attack, Defeat the enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and _hand_has_atk_item(int(it.get("uid", -1))):
 				out["warn"] = "Can't — you are holding a playable Attack item."
 		"chaos_reroll":
 			out["value"] = _value_bb("Swap", "", var_c)
-			out["body"] = "Choose 2 Items and Swap them."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _chaos_candidates(int(it.get("uid", -1))).is_empty():
 				out["warn"] = "Can't — nothing to Swap."
 		"skip_swing":
 			out["value"] = _value_bb("Skip", "", var_c)
-			out["body"] = "Skip their attack this fight. They still leave the wheel."
+			out["body"] = str(it.get("ability", ""))
 		"passive":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
 		"kiss_of_death":
 			out["value"] = _value_bb("Poison", "4", gold)
 			out["equation"] = "Neighbor + Lifelink"
-			out["body"] = str(it.get("ability", "Mark a Neighbor with 4 Poison and change their ability to Lifelink."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
 		"venom_veins":
 			var flask_live: int = _venom_veins_flask_n() if fighting else live
 			out["value"] = "%s    %s" % [_value_bb("Poison", str(maxi(0, hp) if fighting else live), gold), _value_bb("Flasks", "2×%s" % flask_live, gold)]
-			out["body"] = str(it.get("ability", "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 		_:

@@ -407,7 +407,7 @@ def sfx_map():
                       "merchant": {"ask": "mon.merchant_ask", "fail": "hand.upgrade_fail"}, "cleric": {"tax": "mon.cleric_tax", "refuse": "mon.cleric_refuse", "yank": "mon.cleric_yank"},
                       "gargoyle": {"special": "status.petrify"}, "harpy": {"special": "mon.harpy_poke"}, "hornet_swarm": {"second_swing": "mon.hornet_buzz"},
                       "bodyguard": {"telegraph": "mon.telegraph"}, "needleback": {"poke": "player.poke"}, "kobold_trapper": {}, "basilisk": {},
-                      "_note": "Keys = monster ids; confirm against MONSTER_SPECIAL (main.gd:126–160)."},
+                      "_note": "Keys = monster ids; confirm against MONSTER_SPECIAL in scripts/main.gd (ability ids only; card text lives in data/catalog.json)."},
        "ops_kind": {"atk*": {"hit": "atk.hit_light", "hit_heavy": "atk.hit_heavy", "heavy_threshold": 5, "zero": "atk.fizzle"},
                     "blk*": {"gain": "blk.gain", "gain_big": "blk.gain_big", "big_threshold": 4},
                     "heal_*": {"gain": "heal.gain"}, "defeat_*": {"use": "defeat.use", "fail": "defeat.fail"},

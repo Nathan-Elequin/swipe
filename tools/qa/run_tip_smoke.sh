@@ -326,6 +326,25 @@ if wanted "web_shell"; then
 	fi
 fi
 
+# Cards: the catalog stays the one record of card text, and every card in play has at
+# least a picture (the stand-in counts only for cards on the known list) and card text.
+if wanted "card_data"; then
+	PY_BIN=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY_BIN="$c"; break; fi
+	done
+	if [[ -n "$PY_BIN" ]]; then
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/qa/check_one_record.py >"$LOG_DIR/card_data.log" 2>&1
+		CD1=$?
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/qa/card_pieces.py --check >>"$LOG_DIR/card_data.log" 2>&1
+		CD2=$?
+		grep -E '^(ONE_RECORD|CARD_PIECES)_' "$LOG_DIR/card_data.log" || true
+		if [[ "$CD1" -eq 0 && "$CD2" -eq 0 ]]; then record card_data 1; else record card_data 0 "card text is duplicated in code, or a card in play has no picture or text"; fi
+	else
+		echo "Note: no Python found; card data checks skipped."
+	fi
+fi
+
 # ---------------------------------------------------------------- 5. summary
 PASS=0; FAILED=0; KNOWN=0; FIXED=0
 for s in "${STATES[@]}"; do
