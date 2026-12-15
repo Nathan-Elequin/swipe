@@ -242,11 +242,13 @@ func _start_first_pulse(card_id: String) -> void:
 		cabin.board_pulse_id = card_id
 	if board != null and board.has_method("set_pulse_id"):
 		board.set_pulse_id(card_id)
-	## Hover-to-learn: pointer from talk bar to the pulsed slot.
+	## Hover-to-learn: pointer at the pulsed slot (only if that slot is on the visible face).
 	if cabin != null and cabin.has_method("show_nib_pointer_at") and board != null and board.has_method("slot_node"):
 		var slot = board.slot_node(card_id)
-		if slot is Control:
+		if slot is Control and (slot as Control).is_visible_in_tree():
 			cabin.show_nib_pointer_at(slot as Control)
+		elif cabin.has_method("clear_nib_pointer"):
+			cabin.clear_nib_pointer()
 	if cabin.has_method("_save"):
 		cabin.call("_save")
 
@@ -828,7 +830,7 @@ func _flash_light(face_i: int, light_index: int, light_n: int) -> void:
 	await _wait_step(0.25)
 
 
-## Pause unpack: Nib reacts, gestures at lever with a glowing ring, then resume.
+## Pause unpack: Nib reacts, gestures at the lamp then the lever, then resume.
 func _play_first_light_scene(face_i: int) -> void:
 	first_light_did_pause = true
 	first_light_paused.emit()
@@ -836,15 +838,10 @@ func _play_first_light_scene(face_i: int) -> void:
 		cabin.first_light_seen = true
 		if cabin.has_method("_save"):
 			cabin.call("_save")
-	## Gesture at the first lit arch light, then at the lever.
-	var light_anchor: Control = _light_anchor(face_i, 0)
-	if cabin != null and cabin.has_method("show_nib_pointer_at") and light_anchor != null:
-		cabin.show_nib_pointer_at(light_anchor)
-	await _say_keys(["nib.board.first_light.1"], {})
-	if cabin != null and cabin.has_method("clear_nib_pointer"):
-		cabin.clear_nib_pointer()
-	_show_lever_ring(true)
-	await _say_keys(["nib.board.first_light.2"], {})
+	## Open each line first so the talk bar has a real rect; then seat the hand.
+	## (Showing the hand before say parked it on the dialog while the ring covered the lamp.)
+	await _say_keys_pointing(["nib.board.first_light.1"], _light_anchor(face_i, 0))
+	await _say_keys_pointing(["nib.board.first_light.2"], _lever_anchor())
 	## Keep a faint lever glow from now until READY (5 lights).
 	if board != null and board.has_method("set_lever_faint_glow"):
 		board.set_lever_faint_glow(true)
@@ -861,6 +858,9 @@ func _play_first_light_scene(face_i: int) -> void:
 func _light_anchor(face_i: int, light_index: int) -> Control:
 	if board == null:
 		return null
+	## Only point at a lamp on the face the player can see.
+	if board.has_method("current_face") and int(board.current_face()) != face_i:
+		return null
 	var faces = board.get("_face_nodes")
 	if typeof(faces) != TYPE_ARRAY or face_i < 0 or face_i >= faces.size():
 		return null
@@ -870,10 +870,52 @@ func _light_anchor(face_i: int, light_index: int) -> Control:
 	var lights = face_n.get("_lights")
 	if typeof(lights) != TYPE_ARRAY or light_index < 0 or light_index >= lights.size():
 		return null
-	return lights[light_index] as Control
+	var node = lights[light_index]
+	if node is Control and (node as Control).is_visible_in_tree():
+		return node as Control
+	return null
+
+
+func _lever_anchor() -> Control:
+	if board == null or not board.has_method("lever_node"):
+		return null
+	var anchor: Control = board.lever_node()
+	if anchor == null or not is_instance_valid(anchor) or not anchor.is_visible_in_tree():
+		return null
+	return anchor
+
+
+## Open a line, seat the spotlight after layout, then wait for the line to finish.
+func _say_keys_pointing(keys: Array, target: Control) -> void:
+	if keys.is_empty():
+		return
+	if cabin == null or not ("_dialog" in cabin):
+		return
+	var dialog = cabin._dialog
+	if dialog == null or not dialog.has_method("say"):
+		return
+	var fallbacks := {}
+	for k in keys:
+		fallbacks[str(k)] = COPY.fill(str(k), {}, COPY.text(str(k), str(k)))
+	dialog.say(keys, [], {}, fallbacks)
+	## Wait until the talk bar has a real global rect.
+	if cabin.is_inside_tree():
+		await cabin.get_tree().process_frame
+		await cabin.get_tree().process_frame
+	if target != null and is_instance_valid(target) and cabin.has_method("show_nib_pointer_at"):
+		cabin.show_nib_pointer_at(target)
+	elif cabin.has_method("clear_nib_pointer"):
+		## Unresolved target — never park a hand at a stale dialog-edge spot.
+		cabin.clear_nib_pointer()
+	if dialog.has_signal("finished"):
+		await dialog.finished
+	if cabin.has_method("clear_nib_pointer"):
+		cabin.clear_nib_pointer()
 
 
 func _show_lever_ring(on: bool) -> void:
+	## Legacy ColorRect aura removed — NibPointer spotlight owns the highlight.
+	## Kept as a clear/no-op so older call sites compile.
 	if not on:
 		if _lever_ring != null and is_instance_valid(_lever_ring):
 			_free_fx(_lever_ring)
@@ -881,40 +923,12 @@ func _show_lever_ring(on: bool) -> void:
 		if cabin != null and cabin.has_method("clear_nib_pointer"):
 			cabin.clear_nib_pointer()
 		return
-	var anchor: Control = null
-	if board != null and board.has_method("lever_node"):
-		anchor = board.lever_node()
-	## Tutorial pointer + pulse ring from Nib's talk bar to the lever.
+	var anchor: Control = _lever_anchor()
 	if cabin != null and cabin.has_method("show_nib_pointer_at") and anchor != null:
 		cabin.show_nib_pointer_at(anchor)
-	_lever_ring = Control.new()
-	_lever_ring.name = "LeverAuraRing"
-	_lever_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lever_ring.z_index = 50
-	## Ring tracks the 192×224 floor lever (slightly larger than the art hit).
-	var sz := Vector2(220, 260)
-	_lever_ring.size = sz
-	if anchor != null and is_instance_valid(anchor):
-		var g: Rect2 = anchor.get_global_rect()
-		_lever_ring.global_position = g.position + g.size * 0.5 - sz * 0.5
-	else:
-		_lever_ring.position = Vector2(1360, 560)
-	var ring := ColorRect.new()
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.color = Color(1.0, 0.85, 0.3, 0.35)
-	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_lever_ring.add_child(ring)
-	_host.add_child(_lever_ring)
-	_track_fx(_lever_ring)
-	if reduce_motion:
-		## Static highlight — no orbit.
-		ring.color = Color(1.0, 0.85, 0.3, 0.55)
-		return
-	## Gentle pulse / orbit substitute: alpha breathe.
-	var tw := _tween()
-	tw.set_loops(12)
-	tw.tween_property(ring, "modulate:a", 0.25, _dur(0.45))
-	tw.tween_property(ring, "modulate:a", 0.85, _dur(0.45))
+	elif cabin != null and cabin.has_method("clear_nib_pointer"):
+		## No resolved lever on this page — never park a hand at a default spot.
+		cabin.clear_nib_pointer()
 
 
 func _chime_light(light_n: int) -> void:

@@ -1,46 +1,132 @@
 class_name NibPointer
 extends Control
-## Tutorial-style pointer from Nib's talk bar to a hall target, plus a pulsing ring.
-## Prefers pulse_ring_sheet.png (4×160 frames) and falls back to pulse_ring.png.
+## Dialogue spotlight: dim cutout + gold ring + hand beside the target + line from Nib.
+## Placement math lives in PointerPlacement — fingertip stays outside the target.
+## The hand NEVER parks on the dialog panel. If the target cannot be resolved, we hide.
 
 
+const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
-const PULSE_RING_PATH := "res://assets/ui/trophy/pulse_ring.png"
-const PULSE_RING_SHEET_PATH := "res://assets/ui/trophy/pulse_ring_sheet.png"
-const PULSE_FRAME := 160
-const PULSE_FPS := 8.0
 const GLOVE_PATH := "res://assets/ui/tutorial/tut_glove_bob_f%d.png"
 const ARROWHEAD_PATH := "res://assets/ui/tutorial/tut_arrowhead_f0.png"
-## Glove art points right; arrowhead points up-right (~-PI/4 from +X).
 const ARROW_ART_ANGLE := -PI / 4.0
+const ARROWHEAD_RADIUS := 20.0
 
 var _ink: Control = null
-var _ring: Control = null
-var _ring_art: CanvasItem = null
+var _dimmer: ColorRect = null
+var _ring: Panel = null
+var _ring_style: StyleBoxFlat = null
 var _from: Vector2 = Vector2.ZERO
 var _to: Vector2 = Vector2.ZERO
+var _hand_pos: Vector2 = Vector2.ZERO
+var _hand_rot: float = 0.0
+var _approach: Vector2 = Vector2.UP
+var _bob_amp: float = 0.0
+var _highlight: Rect2 = Rect2()
+var _target: Rect2 = Rect2()
+var _target_node: Control = null
+var _dialog_rect: Rect2 = Rect2()
 var _active: bool = false
 var _pulse_tw: Tween = null
-var _ring_px: float = PULSE_FRAME
+var _pointer_clock: float = 0.0
 var _glove: AnimatedSprite2D = null
 var _arrowhead: Sprite2D = null
 var _sprite_pointer: bool = false
+var _prefer_side: String = ""
+var _resize_wired: bool = false
 
 
 func _ready() -> void:
 	name = "NibPointer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = 60
+	## Above cabin / run-lesson dialog (z ~200) so the hand is never under the panel.
+	z_index = 220
+	z_as_relative = false
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_dimmer()
 	_ink = Control.new()
 	_ink.name = "PointerInk"
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_ink.z_index = 2
 	_ink.draw.connect(_draw_pointer)
 	add_child(_ink)
 	_ensure_pointer_sprites()
-	_ensure_pulse_ring()
+	_ensure_gold_ring()
 	visible = false
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if not _active:
+		return
+	## Re-resolve a live Control target each frame so page slides / layout stay honest.
+	if _target_node != null:
+		if not is_instance_valid(_target_node) or not _target_node.is_visible_in_tree():
+			clear()
+			return
+		var live: Rect2 = _target_node.get_global_rect()
+		if not PointerPlacement.target_resolvable(live, get_viewport_rect()):
+			clear()
+			return
+		if live.position.distance_to(_target.position) > 0.5 or live.size != _target.size:
+			_target = live
+			_recompute()
+	_pointer_clock += delta
+	_place_sprites()
+	if _ink != null:
+		_ink.queue_redraw()
+
+
+func _ensure_dimmer() -> void:
+	if _dimmer != null and is_instance_valid(_dimmer):
+		return
+	_dimmer = ColorRect.new()
+	_dimmer.name = "SpotlightDim"
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dimmer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_dimmer.z_index = 0
+	_dimmer.color = Color(0, 0, 0, 0)
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform vec4 hole = vec4(0.0);
+uniform vec4 dialog = vec4(0.0);
+uniform float dim_a = 0.50;
+uniform vec2 view_size = vec2(1680.0, 1040.0);
+bool _in(vec2 p, vec4 h) {
+	return h.z > 4.0 && h.w > 4.0 && p.x >= h.x && p.y >= h.y && p.x <= h.x + h.z && p.y <= h.y + h.w;
+}
+void fragment() {
+	vec2 p = UV * view_size;
+	float a = dim_a;
+	if (_in(p, hole) || _in(p, dialog)) a = 0.0;
+	COLOR = vec4(0.04, 0.03, 0.02, a);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_dimmer.material = mat
+	add_child(_dimmer)
+	_dimmer.visible = false
+
+
+func _ensure_gold_ring() -> void:
+	if _ring != null and is_instance_valid(_ring):
+		return
+	_ring = Panel.new()
+	_ring.name = "HighlightRing"
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.z_index = 1
+	_ring_style = StyleBoxFlat.new()
+	_ring_style.bg_color = Color(0, 0, 0, 0)
+	_ring_style.border_color = PointerPlacement.GOLD
+	_ring_style.set_border_width_all(int(PointerPlacement.RING_WIDTH))
+	_ring_style.set_corner_radius_all(10)
+	_ring.add_theme_stylebox_override("panel", _ring_style)
+	add_child(_ring)
+	_ring.visible = false
 
 
 func _ensure_pointer_sprites() -> void:
@@ -71,8 +157,8 @@ func _ensure_pointer_sprites() -> void:
 	_glove.sprite_frames = sf
 	_glove.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_glove.centered = true
-	_glove.scale = Vector2(2.5, 2.5)
-	_glove.z_index = 2
+	_glove.scale = Vector2(PointerPlacement.GLOVE_DRAW_SCALE, PointerPlacement.GLOVE_DRAW_SCALE)
+	_glove.z_index = 3
 	_glove.visible = false
 	add_child(_glove)
 	_glove.play("bob")
@@ -81,143 +167,187 @@ func _ensure_pointer_sprites() -> void:
 	_arrowhead.texture = ah_tex
 	_arrowhead.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_arrowhead.centered = true
-	_arrowhead.scale = Vector2(2.5, 2.5)
-	_arrowhead.z_index = 2
+	_arrowhead.scale = Vector2(PointerPlacement.GLOVE_DRAW_SCALE, PointerPlacement.GLOVE_DRAW_SCALE)
+	_arrowhead.z_index = 3
 	_arrowhead.visible = false
 	add_child(_arrowhead)
 
 
-func _ensure_pulse_ring() -> void:
-	if _ring != null and is_instance_valid(_ring):
+## Point at a target control. Shows dim + ring + hand beside target.
+## Never invents a fake target near the dialog — hides instead.
+func point_at(from_global: Vector2, target: Control, _ring_pad: Vector2 = Vector2(24, 24), _ring_size: float = -1.0) -> void:
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
+		clear()
 		return
-	_ring = Control.new()
-	_ring.name = "PulseRing"
-	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ring.z_index = 1
-	_ring.size = Vector2(PULSE_FRAME, PULSE_FRAME)
-	add_child(_ring)
-	if ResourceLoader.exists(PULSE_RING_SHEET_PATH):
-		var sheet: Texture2D = load(PULSE_RING_SHEET_PATH) as Texture2D
-		var spr := AnimatedSprite2D.new()
-		spr.name = "PulseRingArt"
-		spr.centered = false
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var sf := SpriteFrames.new()
-		sf.add_animation("pulse")
-		sf.set_animation_speed("pulse", PULSE_FPS)
-		sf.set_animation_loop("pulse", true)
-		for i in 4:
-			var at := AtlasTexture.new()
-			at.atlas = sheet
-			at.region = Rect2(i * PULSE_FRAME, 0, PULSE_FRAME, PULSE_FRAME)
-			sf.add_frame("pulse", at)
-		spr.sprite_frames = sf
-		spr.position = Vector2.ZERO
-		_ring.add_child(spr)
-		_ring_art = spr
-	elif ResourceLoader.exists(PULSE_RING_PATH):
-		var tr := TextureRect.new()
-		tr.name = "PulseRingArt"
-		tr.texture = load(PULSE_RING_PATH) as Texture2D
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_ring.add_child(tr)
-		_ring_art = tr
-	else:
-		var box := ColorRect.new()
-		box.name = "PulseRingPlaceholder"
-		box.color = Color(1.0, 0.85, 0.3, 0.45)
-		box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_ring.add_child(box)
-		_ring_art = box
-	_ring.visible = false
+	var g: Rect2 = target.get_global_rect()
+	if not PointerPlacement.target_resolvable(g, get_viewport_rect() if is_inside_tree() else Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)):
+		clear()
+		return
+	_target_node = target
+	point_at_rect(from_global, g, _ring_pad, _ring_size)
 
 
-## Point from a talk-bar rect (global) to a target control/rect. Shows ring on the target.
-## ring_size: pulse art native is 160 (trophy slot). Pass ~96 for a hotbar New! star.
-func point_at(from_global: Vector2, target: Control, ring_pad: Vector2 = Vector2(24, 24), ring_size: float = -1.0) -> void:
-	_ensure_pulse_ring()
+func point_at_rect(from_global: Vector2, target_global: Rect2, _ring_pad: Vector2 = Vector2(24, 24), _ring_size: float = -1.0) -> void:
+	var view := get_viewport_rect() if is_inside_tree() else Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
+	if not PointerPlacement.target_resolvable(target_global, view):
+		## No stale / default parking above the dialog — hide until a real target exists.
+		clear()
+		return
+	_ensure_dimmer()
+	_ensure_gold_ring()
+	_ensure_pointer_sprites()
 	_active = true
 	visible = true
 	_from = from_global
-	var g: Rect2
-	if target != null and is_instance_valid(target):
-		g = target.get_global_rect()
-	else:
-		g = Rect2(from_global + Vector2(80, -120), Vector2(64, 64))
-	_to = g.position + g.size * 0.5
-	_place_ring(_to, ring_size)
-	_ink.queue_redraw()
-	_start_pulse()
+	_target = target_global
+	_wire_resize()
+	_recompute()
 
 
-func point_at_rect(from_global: Vector2, target_global: Rect2, ring_pad: Vector2 = Vector2(24, 24), ring_size: float = -1.0) -> void:
-	_ensure_pulse_ring()
-	_active = true
-	visible = true
-	_from = from_global
-	_to = target_global.position + target_global.size * 0.5
-	_place_ring(_to, ring_size)
-	_ink.queue_redraw()
-	_start_pulse()
+## Optional per-call side override (below_right / left / …).
+func set_prefer_side(side: String) -> void:
+	_prefer_side = side
 
 
-func _place_ring(center: Vector2, ring_size: float = -1.0) -> void:
-	## 160×160 ring centred on the target (encloses a 128 slot). Scale down for smaller marks.
-	_ring_px = PULSE_FRAME if ring_size <= 0.0 else ring_size
-	_ring.size = Vector2(_ring_px, _ring_px)
-	_ring.global_position = center - _ring.size * 0.5
+## Keep the dialog undimmed and avoided by the hand. Call again after the bar lays out.
+func set_dialog_rect(r: Rect2) -> void:
+	_dialog_rect = r
+	if _active:
+		_recompute()
+
+
+## Cabin / dialog calls this after the talk bar finishes layout.
+func refresh_after_dialog_layout(dialog_r: Rect2) -> void:
+	_dialog_rect = dialog_r
+	if not _active:
+		return
+	if _target_node != null and is_instance_valid(_target_node):
+		_target = _target_node.get_global_rect()
+	_recompute()
+
+
+func _wire_resize() -> void:
+	if _resize_wired or not is_inside_tree():
+		return
+	_resize_wired = true
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_resized):
+		vp.size_changed.connect(_on_viewport_resized)
+
+
+func _on_viewport_resized() -> void:
+	if _active:
+		call_deferred("_recompute")
+
+
+func _recompute() -> void:
+	if not _active:
+		return
+	var view := get_viewport_rect()
+	if view.size.x < 8.0:
+		view = Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
+	if not PointerPlacement.target_resolvable(_target, view):
+		clear()
+		return
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var spot: Dictionary = PointerPlacement.place_spotlight(
+		_target,
+		view,
+		_dialog_rect,
+		[],
+		_prefer_side,
+		reduce
+	)
+	## If the helper could not keep the hand off the dialog, hide rather than park on it.
+	var ptr_r: Rect2 = spot.get("pointer_rect", Rect2())
+	if _dialog_rect.size.x > 8.0 and ptr_r.intersects(_dialog_rect):
+		clear()
+		return
+	_highlight = spot.get("highlight", PointerPlacement.highlight_rect(_target))
+	_hand_pos = spot.get("position", _highlight.get_center())
+	_hand_rot = float(spot.get("rotation", 0.0))
+	_approach = spot.get("approach", Vector2.UP)
+	_bob_amp = float(spot.get("bob_amp", 0.0))
+	_to = spot.get("tip", _highlight.get_center())
+	var fl = spot.get("from_line", Vector2.INF)
+	if typeof(fl) == TYPE_VECTOR2 and fl.x < 100000.0:
+		_from = fl
+	elif _dialog_rect.size.x > 8.0:
+		_from = PointerPlacement.panel_edge_toward(_dialog_rect, _to)
+	## Never leave the hand at the dialog edge — hand lives at _hand_pos only.
+	_place_ring(_highlight, reduce)
+	_push_dim(view, float(spot.get("dim_alpha", PointerPlacement.DIM_ALPHA)))
+	_place_sprites()
+	if _ink != null:
+		_ink.queue_redraw()
+
+
+func _place_ring(hi: Rect2, reduce_motion: bool) -> void:
+	_ring.global_position = hi.position
+	_ring.size = hi.size
 	_ring.visible = true
-	var s: float = _ring_px / float(PULSE_FRAME)
-	if _ring_art is AnimatedSprite2D:
-		var spr := _ring_art as AnimatedSprite2D
-		spr.scale = Vector2(s, s)
-		if spr.sprite_frames != null and spr.sprite_frames.has_animation("pulse"):
-			spr.play("pulse")
-	elif _ring_art is Control:
-		(_ring_art as Control).set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	if _pulse_tw != null and is_instance_valid(_pulse_tw):
+		_pulse_tw.kill()
+		_pulse_tw = null
+	_ring.modulate = Color(1, 1, 1, 1)
+	if reduce_motion:
+		return
+	_pulse_tw = create_tween()
+	_pulse_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_pulse_tw.set_loops()
+	_pulse_tw.tween_property(_ring, "modulate:a", 0.55, 0.55)
+	_pulse_tw.tween_property(_ring, "modulate:a", 1.0, 0.55)
+
+
+func _push_dim(view: Rect2, dim_a: float) -> void:
+	if _dimmer == null or _dimmer.material == null:
+		return
+	_dimmer.visible = true
+	_dimmer.position = Vector2.ZERO
+	_dimmer.size = view.size
+	var mat: ShaderMaterial = _dimmer.material as ShaderMaterial
+	var origin: Vector2 = _dimmer.global_position
+	var hole := Vector4(
+		_highlight.position.x - origin.x,
+		_highlight.position.y - origin.y,
+		_highlight.size.x,
+		_highlight.size.y
+	)
+	var dlg := Vector4.ZERO
+	if _dialog_rect.size.x > 8.0:
+		dlg = Vector4(
+			_dialog_rect.position.x - origin.x,
+			_dialog_rect.position.y - origin.y,
+			_dialog_rect.size.x,
+			_dialog_rect.size.y
+		)
+	mat.set_shader_parameter("hole", hole)
+	mat.set_shader_parameter("dialog", dlg)
+	mat.set_shader_parameter("dim_a", dim_a)
+	mat.set_shader_parameter("view_size", _dimmer.size)
 
 
 func clear() -> void:
 	_active = false
+	_target_node = null
 	visible = false
 	if _ring != null:
 		_ring.visible = false
-	if _ring_art is AnimatedSprite2D:
-		(_ring_art as AnimatedSprite2D).stop()
+	if _dimmer != null:
+		_dimmer.visible = false
+	if _pulse_tw != null and is_instance_valid(_pulse_tw):
+		_pulse_tw.kill()
+		_pulse_tw = null
 	if _glove != null:
 		_glove.visible = false
 		_glove.stop()
 	if _arrowhead != null:
 		_arrowhead.visible = false
-	if _pulse_tw != null and is_instance_valid(_pulse_tw):
-		_pulse_tw.kill()
-		_pulse_tw = null
 	if _ink != null:
 		_ink.queue_redraw()
 
 
-func _start_pulse() -> void:
-	if _ring == null:
-		return
-	if _pulse_tw != null and is_instance_valid(_pulse_tw):
-		_pulse_tw.kill()
-	_ring.modulate = Color(1, 1, 1, 1)
-	## Sheet animation carries the expand/fade; keep a soft opacity breathe as backup.
-	if _ring_art is AnimatedSprite2D:
-		return
-	_pulse_tw = create_tween()
-	_pulse_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_pulse_tw.set_loops()
-	_pulse_tw.tween_property(_ring, "modulate:a", 0.35, 0.45)
-	_pulse_tw.tween_property(_ring, "modulate:a", 0.95, 0.45)
-
-
-func _place_sprite_pointer() -> void:
+func _place_sprites() -> void:
 	_ensure_pointer_sprites()
 	if not _sprite_pointer or _glove == null or _arrowhead == null:
 		if _glove != null:
@@ -225,47 +355,53 @@ func _place_sprite_pointer() -> void:
 		if _arrowhead != null:
 			_arrowhead.visible = false
 		return
-	var dir: Vector2 = _to - _from
-	if dir.length() < 12.0:
-		_glove.visible = false
-		_arrowhead.visible = false
-		return
-	dir = dir.normalized()
-	var ang: float = dir.angle()
-	_glove.global_position = _from
-	_glove.rotation = ang
+	var travel: float = 0.0
+	if _bob_amp > 0.0:
+		travel = clampf(sin(_pointer_clock * 9.0) * _bob_amp, -_bob_amp, _bob_amp)
+		var trial: Vector2 = _hand_pos + _approach * travel
+		var tip_at: Vector2 = PointerPlacement.fingertip_world(trial, _hand_rot)
+		var pref: Rect2 = PointerPlacement.pointer_rect_at(
+			trial,
+			PointerPlacement.default_glove_size(),
+			_hand_rot,
+			0.0,
+			_approach
+		)
+		if pref.intersects(_highlight) or _highlight.has_point(tip_at):
+			travel = minf(0.0, travel)
+		if _dialog_rect.size.x > 8.0 and pref.intersects(_dialog_rect):
+			travel = minf(0.0, travel)
+	## Hand sits beside the target — never at the dialog `_from` anchor.
+	_glove.global_position = _hand_pos + _approach * travel
+	_glove.rotation = _hand_rot
 	_glove.visible = true
-	if not _glove.is_playing():
+	if JuiceUi.reduce_motion_enabled(self):
+		_glove.stop()
+		_glove.frame = 0
+	elif not _glove.is_playing():
 		_glove.play("bob")
-	_arrowhead.global_position = _to
-	_arrowhead.rotation = ang - ARROW_ART_ANGLE
+	## Arrowhead tip on the ring edge from outside — sprite centre stays outside the art.
+	_arrowhead.global_position = PointerPlacement.arrowhead_center(_to, _approach, ARROWHEAD_RADIUS)
+	_arrowhead.rotation = _approach.angle() - ARROW_ART_ANGLE
 	_arrowhead.visible = true
 
 
 func _draw_pointer() -> void:
 	if not _active or _ink == null:
 		return
-	_place_sprite_pointer()
-	if _sprite_pointer:
-		return
 	var origin: Vector2 = _ink.global_position
-	var a: Vector2 = _from - origin
-	var b: Vector2 = _to - origin
-	if a.distance_to(b) < 12.0:
-		return
-	## Fallback vector stroke when glove/arrowhead textures are missing.
-	var gold := Color("e8c36a")
-	_ink.draw_line(a, b, Color("100e0c"), 9.0, true)
-	_ink.draw_line(a, b, gold, 5.0, true)
-	var dir: Vector2 = (b - a).normalized()
-	var side: Vector2 = Vector2(-dir.y, dir.x)
-	_ink.draw_colored_polygon(PackedVector2Array([
-		b,
-		b - dir * 18.0 + side * 9.0,
-		b - dir * 18.0 - side * 9.0,
-	]), Color("100e0c"))
-	_ink.draw_colored_polygon(PackedVector2Array([
-		b - dir * 2.0,
-		b - dir * 16.0 + side * 6.0,
-		b - dir * 16.0 - side * 6.0,
-	]), gold)
+	## Thin glowing line from Nib's panel edge to the highlight ring (never over the target).
+	if _from.distance_to(_to) >= 12.0:
+		var a: Vector2 = _from - origin
+		var b: Vector2 = _to - origin
+		_ink.draw_line(a, b, PointerPlacement.OUTLINE, 7.0, true)
+		_ink.draw_line(a, b, PointerPlacement.GOLD, 3.5, true)
+	if not _sprite_pointer:
+		var tip_local: Vector2 = PointerPlacement.default_fingertip().rotated(_hand_rot)
+		var center: Vector2 = _hand_pos - origin
+		var tip: Vector2 = center + tip_local
+		## 1px dark outline under the fallback hand.
+		_ink.draw_circle(center, 11.0, PointerPlacement.OUTLINE)
+		_ink.draw_circle(center, 8.0, PointerPlacement.GOLD)
+		_ink.draw_line(center, tip, PointerPlacement.OUTLINE, 6.0, true)
+		_ink.draw_line(center, tip, PointerPlacement.GOLD, 3.0, true)

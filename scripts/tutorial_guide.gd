@@ -5,6 +5,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
 
 signal continued
 signal backed
@@ -27,6 +28,8 @@ var wait: String = ""
 var focus_tag: String = ""
 var force_id: String = ""
 var then_focus: String = ""
+## Optional per-beat hand approach override (below_right / left / …). Empty = auto.
+var pointer_side: String = ""
 var choice: String = ""
 var land: String = ""
 var branch_ok: Callable = Callable()
@@ -186,14 +189,18 @@ void fragment() {
 	mat.shader = sh
 	_dimmer.material = mat
 	add_child(_dimmer)
+	## Pointer / shaft draw ABOVE Nib's talk CanvasLayer so the hand is never under the panel.
+	var ink_layer := CanvasLayer.new()
+	ink_layer.name = "TutPointerLayer"
+	ink_layer.layer = TALK_LAYER + 5
+	add_child(ink_layer)
 	_ink = SpotInk.new()
 	_ink.host = self
 	_ink.set_anchors_preset(PRESET_FULL_RECT)
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Above the wheel ability plate (170) and under Nib (190), so the gold box sits on the ability text.
 	_ink.z_as_relative = false
-	_ink.z_index = 175
-	add_child(_ink)
+	_ink.z_index = 10
+	ink_layer.add_child(_ink)
 	_ring = Panel.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rs := StyleBoxFlat.new()
@@ -700,6 +707,7 @@ func advance() -> void:
 		focus_tag = ""
 		force_id = ""
 		then_focus = ""
+		pointer_side = ""
 		rig = ""
 		allow = []
 		_set_talk_on(false)
@@ -730,6 +738,7 @@ func _apply_beat(b: Dictionary) -> void:
 	focus_tag = str(b.get("focus", ""))
 	force_id = str(b.get("force", ""))
 	then_focus = str(b.get("then_focus", ""))
+	pointer_side = str(b.get("pointer_side", b.get("hand_side", "")))
 	beat_id = str(b.get("beat", ""))
 	line_n = int(b.get("line", 0))
 	_note_teach = str(b.get("note_teach", ""))
@@ -1929,27 +1938,62 @@ class SpotInk extends Control:
 		if use_sprites and gloves.size() > 0:
 			bob_i = int(_pointer_clock / GLOVE_FRAME_S) % gloves.size()
 		var march: float = fmod(_pointer_clock * 48.0, 16.0)
-		var travel: float = sin(_pointer_clock * 9.0) * GLOVE_TRAVEL_PX
+		var reduce: bool = JuiceUi.reduce_motion_enabled(host)
 		for pair in host._arrows:
 			if typeof(pair) != TYPE_ARRAY or pair.size() < 2:
 				continue
-			var a: Vector2 = pair[0] - origin
-			var b: Vector2 = pair[1] - origin
-			if a.distance_to(b) < 12.0:
+			var meta: Dictionary = {}
+			if pair.size() >= 3 and typeof(pair[2]) == TYPE_DICTIONARY:
+				meta = pair[2]
+			var a_global: Vector2 = pair[0]
+			var b_global: Vector2 = pair[1]
+			var a: Vector2 = a_global - origin
+			var b: Vector2 = b_global - origin
+			if a.distance_to(b) < 8.0:
 				continue
 			var dir: Vector2 = (b - a).normalized()
-			var ang: float = dir.angle()
-			var seg_len: float = a.distance_to(b)
+			if meta.has("approach") and typeof(meta["approach"]) == TYPE_VECTOR2:
+				var ap: Vector2 = meta["approach"]
+				if ap.length() > 0.001:
+					dir = ap.normalized()
+			var ang: float = float(meta.get("rotation", dir.angle()))
+			var bob_amp: float = float(meta.get("bob_amp", GLOVE_TRAVEL_PX))
+			if reduce:
+				bob_amp = 0.0
+			var travel: float = 0.0
+			if bob_amp > 0.0:
+				## Bob along approach; never carry the hand into the target.
+				var raw: float = sin(_pointer_clock * 9.0) * bob_amp
+				travel = clampf(raw, -bob_amp, bob_amp)
+				if meta.has("target") and meta["target"] is Rect2:
+					var tgt: Rect2 = meta["target"]
+					var trial: Vector2 = a_global + dir * travel
+					var tip_off: Vector2 = PointerPlacement.default_fingertip()
+					var tip_at: Vector2 = PointerPlacement.fingertip_world(trial, ang, tip_off)
+					var pref: Rect2 = PointerPlacement.pointer_rect_at(
+						trial,
+						PointerPlacement.default_glove_size(),
+						ang,
+						0.0,
+						dir
+					)
+					if pref.intersects(tgt) or tgt.has_point(tip_at):
+						travel = minf(0.0, travel)
+			var seg_from: Vector2 = a + dir * travel
+			var seg_len: float = seg_from.distance_to(b)
 			## Shaft always — glove/arrowhead alone were too sparse to read on the dim.
-			_draw_marching_shaft(a, b, dir, seg_len, march, Color("100e0c"), 9.0)
-			_draw_marching_shaft(a, b, dir, seg_len, march, gold, 5.0)
+			_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, Color("100e0c"), 9.0)
+			_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, gold, 5.0)
 			if use_sprites:
 				var glove: Texture2D = gloves[bob_i]
-				var glove_at: Vector2 = a + dir * travel
+				var glove_at: Vector2 = seg_from
 				draw_set_transform(glove_at, ang, Vector2(2.5, 2.5))
 				draw_texture(glove, -glove.get_size() * 0.5)
 				var head_scale: float = 2.65 if bob_i == 0 else 2.5
-				draw_set_transform(b, ang - ARROW_ART_ANGLE, Vector2(head_scale, head_scale))
+				var head_ang: float = dir.angle() - ARROW_ART_ANGLE
+				## Tip of the arrowhead sits on the ring edge from outside — never over the art.
+				var head_at: Vector2 = PointerPlacement.arrowhead_center(b + origin, dir, 20.0) - origin
+				draw_set_transform(head_at, head_ang, Vector2(head_scale, head_scale))
 				draw_texture(ah, -ah.get_size() * 0.5)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:

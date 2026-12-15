@@ -431,6 +431,9 @@ func _layout_talk(with_choices: bool) -> void:
 	TEXT_RESERVE.settle(_box)
 	_text.fit()
 	_relax_body()
+	## Pointer hand must re-seat after the bar moves — never leave it on the dialog edge.
+	if cabin != null and cabin.has_method("refresh_nib_pointer_after_dialog"):
+		cabin.refresh_nib_pointer_after_dialog()
 
 
 func _relax_body() -> void:

@@ -98,7 +98,8 @@ static func spotlight_lift_alpha() -> float:
 
 
 static func spotlight_dim_alpha() -> float:
-	return 0.72
+	## Dialogue spotlight: soft dim (~50%) so the dungeon stays readable under the cutout.
+	return 0.50
 
 
 static func space_hint_always_when_waiting() -> bool:

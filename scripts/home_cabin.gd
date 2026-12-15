@@ -957,9 +957,14 @@ func _point_map_after_first_speech() -> void:
 				and main_room.nib.sprite_frames.has_animation("point"):
 			main_room.nib.play("point")
 		if _copy_key_exists("nib.first.map_point"):
-			if map_hit != null:
-				show_nib_pointer_at(map_hit)
+			## Open the line first so the talk bar has a real rect, then seat the hand.
 			_dialog.say(["nib.first.map_point"])
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if map_hit != null and is_instance_valid(map_hit):
+				show_nib_pointer_at(map_hit)
+			else:
+				clear_nib_pointer()
 			await _dialog.finished
 	## Do not re-show after the line — pointer must not linger into other rooms.
 
@@ -995,10 +1000,16 @@ func _point_map_continue_mission() -> void:
 		var keys: Array = ["nib.lesson.five_finds"]
 		if _copy_key_exists("nib.return.continue_mission"):
 			keys = ["nib.return.continue_mission"]
-		## Pointer only while this line is up — clears on finish / room change.
-		if map_hit != null:
-			show_nib_pointer_at(map_hit)
+		## Open the line first so the talk bar has a real rect, then seat the hand on the map only.
+		## (Line may also mention the trophy cabinet — the step target is still the wall map.)
+		## (Showing the hand before say parked it on the dialog edge while the ring hit the map.)
 		_dialog.say(keys)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if map_hit != null and is_instance_valid(map_hit):
+			show_nib_pointer_at(map_hit)
+		else:
+			clear_nib_pointer()
 		await _dialog.finished
 	## Keep entryway Nib visible; do not re-show the pointer after the line.
 	if main_room != null and main_room.get("nib") != null:
@@ -1931,6 +1942,9 @@ func ensure_nib_pointer() -> Control:
 	if existing != null:
 		return existing
 	var ptr = load("res://scripts/cabin/nib_pointer.gd").new()
+	## Above the talk bar so the hand is never drawn under the panel.
+	ptr.z_index = 220
+	ptr.z_as_relative = false
 	add_child(ptr)
 	_wire_nib_pointer_lifecycle()
 	return ptr
@@ -1956,24 +1970,68 @@ func _on_dialog_closed_clear_pointer() -> void:
 
 
 func show_nib_pointer_at(target: Control) -> void:
-	if target == null or not is_instance_valid(target):
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
+		clear_nib_pointer()
+		return
+	## Layout must be real — a size read right after add_child does not count.
+	if not target.is_inside_tree():
+		clear_nib_pointer()
 		return
 	var target_rect: Rect2 = target.get_global_rect()
+	if target_rect.size.x < 2.0 or target_rect.size.y < 2.0:
+		## One deferred retry after the next layout pass; never park a stale hand.
+		if not target.has_meta("_nib_ptr_retry"):
+			target.set_meta("_nib_ptr_retry", true)
+			call_deferred("show_nib_pointer_at", target)
+		else:
+			target.remove_meta("_nib_ptr_retry")
+			clear_nib_pointer()
+		return
+	if target.has_meta("_nib_ptr_retry"):
+		target.remove_meta("_nib_ptr_retry")
+	## Off-page / other-room targets: hide rather than point at a ghost.
+	var view := get_viewport_rect() if is_inside_tree() else Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	if not view.intersects(target_rect):
+		clear_nib_pointer()
+		return
 	## Dock the talk bar clear of the target before reading the arrow origin.
 	if _dialog != null and _dialog.has_method("set_pointer_avoid"):
 		_dialog.set_pointer_avoid(target_rect)
 	var ptr = ensure_nib_pointer()
+	var dialog_r := _nib_dialog_rect()
+	if ptr.has_method("set_dialog_rect"):
+		ptr.set_dialog_rect(dialog_r)
 	var from := Vector2(840, 900)
 	var centre: Vector2 = target_rect.get_center()
 	if _dialog != null and _dialog.has_method("talk_bar_anchor_toward"):
 		from = _dialog.talk_bar_anchor_toward(centre)
 	elif _dialog != null and _dialog.has_method("talk_bar_anchor"):
 		from = _dialog.talk_bar_anchor()
-	elif _dialog != null and _dialog.get("_box") is Control:
-		var box: Control = _dialog.get("_box")
-		from = box.get_global_rect().position + Vector2(box.size.x * 0.55, 8.0)
+	elif dialog_r.size.x > 8.0:
+		from = dialog_r.position + Vector2(dialog_r.size.x * 0.55, 8.0)
 	if ptr.has_method("point_at"):
 		ptr.point_at(from, target)
+
+
+func _nib_dialog_rect() -> Rect2:
+	if _dialog == null:
+		return Rect2()
+	var box = _dialog.get("_box")
+	if box is Control and (box as Control).visible:
+		return (box as Control).get_global_rect()
+	if _dialog is Control and (_dialog as Control).visible:
+		return (_dialog as Control).get_global_rect()
+	return Rect2()
+
+
+## Dialog finished laying out — refresh an active pointer so the hand is not under the bar.
+func refresh_nib_pointer_after_dialog() -> void:
+	var ptr = get_node_or_null("NibPointer")
+	if ptr == null or not ptr.get("_active"):
+		return
+	var dialog_r := _nib_dialog_rect()
+	if ptr.has_method("refresh_after_dialog_layout"):
+		ptr.refresh_after_dialog_layout(dialog_r)
 
 
 func clear_nib_pointer() -> void:
@@ -5766,19 +5824,24 @@ func _maybe_play_tithe_ceremony() -> void:
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
-	## Line 2: arrow at mantel lantern while Nib explains the mission.
+	## Line 2: spotlight the mantel lantern while Nib explains the mission.
 	var mantel_hit := _tithe_mantel_hit()
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("point"):
 		main_room.nib.play("point")
-	if mantel_hit != null:
-		show_nib_pointer_at(mantel_hit)
 	_dialog.say(["nib.cabin.tithe.2"], [], {}, fallbacks)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if mantel_hit != null and is_instance_valid(mantel_hit):
+		show_nib_pointer_at(mantel_hit)
+	else:
+		clear_nib_pointer()
 	await _dialog.finished
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
+	clear_nib_pointer()
 	## Line 3: already lit / equipped — start from the beginning.
 	_dialog.say(["nib.cabin.tithe.3"], [], {}, fallbacks)
 	await _dialog.finished

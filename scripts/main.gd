@@ -63,6 +63,8 @@ const DRAFT_LINES := preload("res://scripts/draft_lines.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
+const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const CAMPAIGN_MAP := preload("res://scripts/campaign_map.gd")
 const DEFEAT_SPOTLIGHT := preload("res://scripts/ui/defeat_spotlight.gd")
@@ -5037,18 +5039,40 @@ func _ensure_run_lesson_pointer():
 		return _run_lesson_pointer
 	var ptr = load("res://scripts/cabin/nib_pointer.gd").new()
 	ptr.process_mode = Node.PROCESS_MODE_ALWAYS
-	ptr.z_index = 210
+	## Above run-lesson dialog (z 200) so the hand / ring never sit under the panel.
+	ptr.z_index = 220
 	ptr.z_as_relative = false
 	add_child(ptr)
 	_run_lesson_pointer = ptr
 	return ptr
 
 
+func _run_lesson_dialog_rect() -> Rect2:
+	if _run_lesson_dialog == null or not is_instance_valid(_run_lesson_dialog):
+		return Rect2()
+	var box = _run_lesson_dialog.get("_box")
+	if box is Control and (box as Control).visible:
+		return (box as Control).get_global_rect()
+	return _run_lesson_dialog.get_global_rect() if _run_lesson_dialog is Control else Rect2()
+
+
 func _show_run_lesson_pointer(target: Control) -> void:
-	if target == null or not is_instance_valid(target) or _run_lesson_dialog == null:
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree() or _run_lesson_dialog == null:
+		_clear_run_lesson_pointer()
+		return
+	## Wait until the target has a real laid-out rect (add_child size is not enough).
+	if not target.is_inside_tree():
+		_clear_run_lesson_pointer()
+		return
+	var g: Rect2 = target.get_global_rect()
+	if g.size.x < 2.0 or g.size.y < 2.0 or not get_viewport_rect().intersects(g):
+		_clear_run_lesson_pointer()
 		return
 	var ptr = _ensure_run_lesson_pointer()
-	var centre: Vector2 = target.get_global_rect().get_center()
+	var dialog_r: Rect2 = _run_lesson_dialog_rect()
+	if ptr.has_method("set_dialog_rect"):
+		ptr.set_dialog_rect(dialog_r)
+	var centre: Vector2 = g.get_center()
 	var from := Vector2(840, 700)
 	if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
 		from = _run_lesson_dialog.talk_bar_anchor_toward(centre)
@@ -5081,8 +5105,8 @@ func _on_run_lesson_line_changed(line_index: int) -> void:
 	## Coaching: each line points at its own thing. The box stays lifted until it closes.
 	if line_index >= 0 and line_index < _coach_line_kinds.size():
 		var target: Control = _coach_target(str(_coach_line_kinds[line_index]))
-		if target != null:
-			_show_run_lesson_pointer(target)
+		## Unresolved / off-screen targets hide the hand — never leave a stale dialog-edge park.
+		_show_run_lesson_pointer(target)
 		return
 	_clear_run_lesson_pointer()
 
@@ -38525,17 +38549,68 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 	var r: Rect2 = node.get_global_rect()
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(8.0))
+	## Min highlight size so badges like the New! star still read at 1680×1040.
+	spots.append(PointerPlacement.highlight_rect(r, 8.0))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(6.0))
+	spots.append(PointerPlacement.highlight_rect(r, 6.0))
 
 
-## When a spotlight hole exists but no teach-arrow was wired, point glove→arrowhead
-## at the first readable hole (from Nib's talk box when it is open).
+## Avoid rects the hand must not cover (Nib talk, hotbar text, wheel labels).
+func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
+	var out: Array = []
+	if tut != null:
+		var talk: Control = tut.get("_talk") as Control
+		if talk != null and is_instance_valid(talk) and talk.visible:
+			var tr: Rect2 = talk.get_global_rect()
+			if tr.size.x > 8.0 and tr.size.y > 8.0:
+				out.append(tr)
+	if hotbar_box != null and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		if hb.size.x > 8.0:
+			out.append(hb)
+	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
+		var arc_r: Rect2 = take_arc.arc_global_rect()
+		if arc_r.size.x > 8.0:
+			out.append(arc_r)
+	if extra_target.size.x > 4.0:
+		## Do not treat the target itself as an avoid for scoring free space beside it.
+		pass
+	return out
+
+
+func _tut_pointer_view_rect() -> Rect2:
+	var vp := get_viewport_rect()
+	if vp.size.x < 8.0 or vp.size.y < 8.0:
+		return Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
+	return vp
+
+
+func _tut_pointer_side_override() -> String:
+	if tut == null:
+		return ""
+	return str(tut.get("pointer_side"))
+
+
+func _tut_pack_arrow(guide: Dictionary) -> Array:
+	return [
+		guide.get("from", guide.get("position", Vector2.ZERO)),
+		guide.get("to", guide.get("tip", Vector2.ZERO)),
+		{
+			"target": guide.get("target", Rect2()),
+			"side": guide.get("side", ""),
+			"rotation": guide.get("rotation", 0.0),
+			"approach": guide.get("approach", Vector2.UP),
+			"bob_amp": guide.get("bob_amp", 0.0),
+		},
+	]
+
+
+## When a spotlight hole exists but no teach-arrow was wired, seat the glove beside
+## the first readable hole (fingertip on the rim) via PointerPlacement.
 func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	if not arrows.is_empty() or spots.is_empty():
 		return
@@ -38546,62 +38621,79 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 			break
 	if tip_rect.size.x < 8.0:
 		return
-	var tip: Vector2 = tip_rect.get_center()
-	var tail: Vector2 = tip + Vector2(0.0, -56.0)
+	## Prefer the ungrown control rect when we can resolve the focused node.
+	var focus_node: Control = _tut_focus()
+	if focus_node != null and is_instance_valid(focus_node) and focus_node.is_visible_in_tree():
+		var fr: Rect2 = focus_node.get_global_rect()
+		if fr.size.x >= 4.0 and fr.size.y >= 4.0:
+			tip_rect = fr
+	var from_hint := Vector2.INF
 	if tut != null:
 		var talk: Control = tut.get("_talk") as Control
 		if talk != null and is_instance_valid(talk) and talk.visible:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
-				if tip.x < tr.position.x - 12.0:
-					## Hole left of Nib (wheel / hub): leave the talk's left edge.
-					tail = Vector2(
-						tr.position.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tip.x > tr.end.x + 12.0:
-					tail = Vector2(
-						tr.end.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tr.end.y < tip.y - 20.0:
-					var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-					tail = Vector2(x, tr.end.y)
+				var tip_c: Vector2 = tip_rect.get_center()
+				if tip_c.x < tr.position.x - 12.0:
+					from_hint = Vector2(tr.position.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tip_c.x > tr.end.x + 12.0:
+					from_hint = Vector2(tr.end.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tr.end.y < tip_c.y - 20.0:
+					from_hint = Vector2(clampf(tip_c.x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
 				else:
-					tail = Vector2(tr.position.x + 12.0, tip.y)
-	if tail.distance_to(tip) < 12.0:
-		tail = tip + Vector2(-48.0, -36.0)
-	arrows.append([tail, tip])
+					from_hint = Vector2(tr.position.x + 12.0, tip_c.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		tip_rect,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(tip_rect),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	arrows.append(_tut_pack_arrow(guide))
 
 
-## Tip sits on the top rim of the card. The shaft stays above the art and the name.
+## Tip sits on the card rim from outside. The shaft / glove stay clear of the art.
 func _tut_arrow_above_card(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
-	var tip := Vector2(r.get_center().x, r.position.y - 4.0)
-	var tail := tip + Vector2(0.0, -36.0)
-	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-		var arc_r: Rect2 = take_arc.arc_global_rect()
-		if arc_r.size.x > 8.0 and arc_r.grow(6.0).has_point(tail):
-			## Straight up would cross Take. Slide the tail to this card's outer top corner.
-			var outward: float = r.position.x + 10.0 if tip.x < arc_r.get_center().x else r.end.x - 10.0
-			tail = Vector2(outward, tip.y - 28.0)
-	return [tail, tip]
+	var avoid: Array = _tut_pointer_avoid_rects(r)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var side: String = _tut_pointer_side_override()
+	if side == "":
+		side = "above"
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		avoid,
+		side,
+		reduce,
+		Vector2.INF
+	)
+	return _tut_pack_arrow(guide)
 
 
-## Boot lesson: the line leaves the bottom of Nib's box and ends on the top rim.
+## Boot lesson: seat the glove beside the card; shaft may leave Nib's box.
 func _tut_arrow_from_nib(card: Control) -> Array:
-	var above: Array = _tut_arrow_above_card(card)
-	var tip: Vector2 = above[1]
-	var tail: Vector2 = above[0]
+	var r: Rect2 = card.get_global_rect()
+	var from_hint := Vector2.INF
 	var talk: Control = null
 	if tut != null:
 		talk = tut.get("_talk") as Control
 	if talk != null and is_instance_valid(talk) and talk.visible:
 		var tr: Rect2 = talk.get_global_rect()
-		if tr.size.y > 8.0 and tr.end.y < tip.y - 24.0:
-			var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-			tail = Vector2(x, tr.end.y)
-	return [tail, tip]
+		if tr.size.y > 8.0:
+			from_hint = Vector2(clampf(r.get_center().x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(r),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	return _tut_pack_arrow(guide)
 
 
 func _tut_fight_open(spots: Array) -> void:
@@ -38727,11 +38819,32 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_rect(spots, mon)
 		_tut_add_control(spots, helm)
 		if helm != null and helm.is_visible_in_tree():
-			var hc: Vector2 = helm.get_global_rect().get_center()
+			var helm_r: Rect2 = helm.get_global_rect()
+			var reduce_hp: bool = JuiceUi.reduce_motion_enabled(self)
 			if hub.size.x > 4.0:
-				arrows.append([hub.get_center(), hc])
+				var g_hub: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					hub.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_hub["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_hub["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_hub))
 			if mon.size.x > 4.0:
-				arrows.append([mon.get_center(), hc])
+				var g_mon: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					mon.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_mon["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_mon["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_mon))
 		return
 	if tag == "block":
 		## Block pip lives on the Take arc. The old hub badge slot under Sprout is empty.
