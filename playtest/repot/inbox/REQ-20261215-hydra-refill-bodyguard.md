@@ -3,6 +3,8 @@ id: REQ-20261215-hydra-refill-bodyguard
 status: open
 priority: high
 branch: playtest/latest
+tip_sha: 15a2715a2e04c50502e9d0f2b23e0d788233d9a5
+pr: 641
 created: 2026-12-15T17:10:00Z
 created_by: cloud-agent
 viewport: 1680x1040
