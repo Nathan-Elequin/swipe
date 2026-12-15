@@ -6,12 +6,12 @@ extends SceneTree
 ## Polish: every pool card + hover rim stays inside its cell and the plate inner rect;
 ## ability text is not clipped; READY caption meets a min font size.
 ##
-## Run: godot --headless --path . --script res://scripts/dev/carry3_pack_screen_selftest.gd
+## Run: godot --headless --path . --script res://scripts/dev/pack_screen_selftest.gd
 
 
-const OK_MARK := "CARRY3_PACK_SCREEN_OK"
-const FAIL_MARK := "CARRY3_PACK_SCREEN_FAIL"
-const CARRY3 := preload("res://scripts/cabin/carry3_ui.gd")
+const OK_MARK := "PACK_SCREEN_OK"
+const FAIL_MARK := "PACK_SCREEN_FAIL"
+const PACK_SCREEN := preload("res://scripts/cabin/pack_screen.gd")
 const ITEM_CARD := preload("res://scripts/item_card.gd")
 
 
@@ -35,7 +35,7 @@ func _run() -> void:
 	host.add_child(art)
 	art.setup()
 
-	var ui = CARRY3.new()
+	var ui = PACK_SCREEN.new()
 	host.add_child(ui)
 	ui.setup(cabin, art, null)
 	await process_frame
@@ -116,7 +116,7 @@ func _run() -> void:
 	await process_frame
 
 	failed = _check(failed, "overlay open", ui.is_overlay_open()) or failed
-	failed = _check(failed, "plate node visible", ui.get_node_or_null("Carry3Plate") != null and ui.get_node("Carry3Plate").visible) or failed
+	failed = _check(failed, "plate node visible", ui.get_node_or_null("PackPlate") != null and ui.get_node("PackPlate").visible) or failed
 
 	var title_r: Rect2 = ui.title_rect()
 	var rim_r: Rect2 = ui.plate_rim_top_rect()
@@ -254,7 +254,7 @@ func _run() -> void:
 	failed = _check(failed, "pool uses 3 columns", int(ui.POOL_COLS) == 3) or failed
 
 	## READY caption min font.
-	var cap: FitLabelBox = ui.get_node_or_null("Carry3Caption") as FitLabelBox
+	var cap: FitLabelBox = ui.get_node_or_null("PackCaption") as FitLabelBox
 	if cap == null:
 		## Built without a fixed name — find by copy key.
 		cap = _find_ready_caption(ui)
@@ -332,7 +332,7 @@ func _run() -> void:
 	await ui.close_overlay()
 	await process_frame
 	await process_frame
-	var plate: CanvasItem = ui.get_node_or_null("Carry3Plate") as CanvasItem
+	var plate: CanvasItem = ui.get_node_or_null("PackPlate") as CanvasItem
 	failed = _check(failed, "overlay closed", not ui.is_overlay_open()) or failed
 	failed = _check(failed, "plate hidden on close", plate == null or not plate.visible) or failed
 

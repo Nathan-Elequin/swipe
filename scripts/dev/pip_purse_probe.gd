@@ -75,7 +75,7 @@ func _walk(main: Node) -> bool:
 			main.hotbar.append(it)
 
 	## --- Room 1 ---
-	main._reset_carry3_for_rest()
+	main._reset_pack_for_rest()
 	failed = _check(failed, "room1_purse_8", main._carry_purse == 8, str(main._carry_purse))
 	failed = _check(failed, "room1_nothing_expiring", main._carry_expiring.is_empty())
 	var dflt: Array = main.get_carry_bag_selection()
@@ -91,34 +91,34 @@ func _walk(main: Node) -> bool:
 	failed = _check(failed, "room_map_visible", rx._map_pinned != null and rx._map_pinned.visible)
 	await _shot("room_first")
 	## Reminder until the bag is opened.
-	failed = _check(failed, "portal_reminder_first", main.carry3_on_portal_click() == "reminder")
-	if main.carry3_ui:
-		main.carry3_ui.hide_reminder()
+	failed = _check(failed, "portal_reminder_first", main.pack_on_portal_click() == "reminder")
+	if main.pack_screen:
+		main.pack_screen.hide_reminder()
 	## Open the pack screen, pack the Common (+ Lantern).
-	main._on_carry3_bag_pressed()
+	main._on_pack_bag_pressed()
 	await process_frame
 	await process_frame
-	failed = _check(failed, "pack_open", main.carry3_ui.is_overlay_open())
+	failed = _check(failed, "pack_open", main.pack_screen.is_overlay_open())
 	failed = await _mash_pack(main, com) or failed
 	var pick: Array = [int(com.uid)]
 	if not lantern.is_empty():
 		pick.append(int(lantern.uid))
-	main.carry3_ui._selection = pick.duplicate()
-	main.carry3_ui._rebuild_lists()
+	main.pack_screen._selection = pick.duplicate()
+	main.pack_screen._rebuild_lists()
 	await process_frame
-	var pr = main.carry3_ui._pip_row
+	var pr = main.pack_screen._pip_row
 	failed = _check(failed, "pack_pips_spent_2", pr != null and int(pr.spent) == 2, "spent=%s" % (pr.spent if pr else -1))
 	failed = _check(failed, "pack_ghost_leave_pay_5", pr != null and int(pr.ghost) == 5, "ghost=%s" % (pr.ghost if pr else -1))
 	await _shot("pack_screen")
-	if main.carry3_ui._dialog != null and main.carry3_ui._dialog.has_method("dismiss"):
-		main.carry3_ui._dialog.dismiss()
-	await main.carry3_ui.close_overlay()
-	failed = _check(failed, "portal_commit", main.carry3_on_portal_click() == "proceed")
+	if main.pack_screen._dialog != null and main.pack_screen._dialog.has_method("dismiss"):
+		main.pack_screen._dialog.dismiss()
+	await main.pack_screen.close_overlay()
+	failed = _check(failed, "portal_commit", main.pack_on_portal_click() == "proceed")
 	failed = _check(failed, "room1_hand_kept", _uids(main.hotbar) == _sorted(pick), str(_uids(main.hotbar)))
 	## A second commit (double press) must not count the trip twice.
 	main.commit_carry_selection_from_portal()
-	main._on_carry3_delve_requested()
-	main._on_carry3_continue_without_packing()
+	main._on_pack_delve_requested()
+	main._on_pack_continue_without_packing()
 	failed = _check(failed, "double_commit_ignored", int(_find(main.hotbar, int(com.uid)).get("carry_trips", 0)) == 1)
 	failed = _check(failed, "room1_saved_11", Shell.carry_saved(main._campaign.state) == 11, str(Shell.carry_saved(main._campaign.state)))
 	var com_now: Dictionary = _find(main.hotbar, int(com.uid))
@@ -148,7 +148,7 @@ func _walk(main: Node) -> bool:
 	## --- Room 2 ---
 	main.phase = "rest"
 	main.dungeons_cleared = 2
-	main._reset_carry3_for_rest()
+	main._reset_pack_for_rest()
 	failed = _check(failed, "room2_expiring_common", main._carry_expiring == [int(com.uid)], str(main._carry_expiring))
 	failed = _check(failed, "room2_purse_21", main._carry_purse == 21, str(main._carry_purse))
 	failed = _check(failed, "room2_climb_keeps_item", _uids(main.hotbar).has(int(com.uid)))
@@ -169,10 +169,10 @@ func _walk(main: Node) -> bool:
 	## Packing an expiring item is refused (falls back to the default load).
 	main.mark_bag_opened_this_transition()
 	main.set_carry_bag_selection([int(com.uid)])
-	failed = _check(failed, "expiring_cannot_be_packed", main.carry3_on_portal_click() != "proceed" or not _uids(main.hotbar).has(int(com.uid)))
+	failed = _check(failed, "expiring_cannot_be_packed", main.pack_on_portal_click() != "proceed" or not _uids(main.hotbar).has(int(com.uid)))
 	if _uids(main.hotbar).has(int(com.uid)):
 		main.set_carry_bag_selection([])
-		failed = _check(failed, "room2_commit", main.carry3_on_portal_click() == "proceed")
+		failed = _check(failed, "room2_commit", main.pack_on_portal_click() == "proceed")
 	failed = _check(failed, "room2_common_gone", not _uids(main.hotbar).has(int(com.uid)))
 	return failed
 
@@ -181,7 +181,7 @@ func _walk(main: Node) -> bool:
 ## Any "locked" / "freed" engine error shows in the log; the wrapper greps for it.
 func _mash_pack(main: Node, com: Dictionary) -> bool:
 	var failed := false
-	var ui = main.carry3_ui
+	var ui = main.pack_screen
 	failed = _check(failed, "mash_map_blocked_while_packing", not main._can_peek_campaign_map())
 	## Esc while Nib is talking: screen and Nib both go away.
 	if ui._dialog != null and ui._dialog.is_open():
@@ -189,7 +189,7 @@ func _mash_pack(main: Node, com: Dictionary) -> bool:
 		await _frames(3)
 		failed = _check(failed, "mash_esc_closes_with_nib", not ui.is_overlay_open() and not ui._dialog.is_open())
 		## Reopen at once, while the close fade is still running.
-		main._on_carry3_bag_pressed()
+		main._on_pack_bag_pressed()
 		await _frames(3)
 		await create_timer(0.3).timeout
 		failed = _check(failed, "mash_fast_reopen_really_shown", ui.is_overlay_open() and ui._scrim.visible and ui._pool_scroll.visible)
@@ -226,7 +226,7 @@ func _mash_pack(main: Node, com: Dictionary) -> bool:
 	await _frames(20)
 	failed = _check(failed, "mash_closed", not ui.is_overlay_open())
 	failed = _check(failed, "mash_no_stray_ghosts", ui.find_children("CarryGhost", "", true, false).is_empty())
-	main._on_carry3_bag_pressed()
+	main._on_pack_bag_pressed()
 	await _frames(3)
 	failed = _check(failed, "mash_reopened", ui.is_overlay_open())
 	failed = _check(failed, "mash_never_climbed", main.phase == "rest" and main._campaign_on, main.phase)
@@ -287,7 +287,7 @@ func _dead_portal(main: Node) -> bool:
 	worn["carry_trips"] = 1
 	main.hotbar = [worn]
 	main.phase = "rest"
-	main._reset_carry3_for_rest()
+	main._reset_pack_for_rest()
 	failed = _check(failed, "dead_portal_no_expiry", main._carry_expiring.is_empty())
 	failed = _check(failed, "dead_portal_purse_8", main._carry_purse == 8, str(main._carry_purse))
 	main._refresh()

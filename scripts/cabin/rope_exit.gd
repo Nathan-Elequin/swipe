@@ -906,8 +906,8 @@ func _on_deeper() -> void:
 		return
 	## Carry-3: Main may show reminder / block over-packed / commit selection first.
 	var host = get_parent()
-	if host != null and host.has_method("carry3_on_portal_click"):
-		var action: String = str(host.carry3_on_portal_click())
+	if host != null and host.has_method("pack_on_portal_click"):
+		var action: String = str(host.pack_on_portal_click())
 		if action == "reminder" or action == "blocked":
 			return
 	_do_deeper()
@@ -951,7 +951,7 @@ func _place_bag_pips() -> void:
 func _build_carry_bag() -> void:
 	_clear_carry_bag()
 	_carry_bag = Control.new()
-	_carry_bag.name = "Carry3RoomBag"
+	_carry_bag.name = "PackRoomBag"
 	_carry_bag.position = CARRY_BAG_FLOOR.position
 	_carry_bag.size = CARRY_BAG_FLOOR.size
 	_carry_bag.mouse_filter = Control.MOUSE_FILTER_STOP

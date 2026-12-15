@@ -1,13 +1,13 @@
 extends SceneTree
 ## Headless 1680×1040 shots of the Carry-3 pack screen (0/1/3 picked + hover).
 ## Usage:
-##   godot --path . --script res://scripts/dev/carry3_pack_polish_shots.gd
+##   godot --path . --script res://scripts/dev/pack_screen_polish_shots.gd
 ##   PACK_SHOT_TAG=before|after  (default after)
 ## Prefer xvfb + opengl3 so ViewportTexture is real (pure --headless yields blank).
 ## Writes design/visual/pack_polish/<tag>-{0,1,3,hover}.png
 ## Also writes <tag>-sprites.png proving item icons resolve via dungeon_art.
 
-const CARRY3 := preload("res://scripts/cabin/carry3_ui.gd")
+const PACK_SCREEN := preload("res://scripts/cabin/pack_screen.gd")
 const ITEM_CARD := preload("res://scripts/item_card.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const OUT_DIR := "res://design/visual/pack_polish"
@@ -40,7 +40,7 @@ func _run() -> void:
 	host.add_child(art)
 	art.setup()
 
-	var ui = CARRY3.new()
+	var ui = PACK_SCREEN.new()
 	host.add_child(ui)
 	ui.setup(cabin, art, null)
 	await process_frame

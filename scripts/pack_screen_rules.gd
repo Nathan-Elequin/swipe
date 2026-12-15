@@ -1,5 +1,5 @@
 extends RefCounted
-class_name Carry3UiRules
+class_name PackScreenRules
 ## Pure UI decision helpers for the pip-purse pack screen.
 ## CarryPurse is the hand model; this only answers room bag / reminder /
 ## Delve-lock questions so headless selftests can cover the flow without Main.

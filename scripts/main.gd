@@ -44,8 +44,8 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
-const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
-const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
+const PACK_SCREEN_RULES := preload("res://scripts/pack_screen_rules.gd")
+const PACK_SCREEN_SCR := preload("res://scripts/cabin/pack_screen.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -588,7 +588,7 @@ var lore: Dictionary = {}
 var cabin_layout: Dictionary = {}
 var rope_exit
 var sack_peek
-var carry3_ui
+var pack_screen
 var shot_harness
 var logic_qa
 var text_audit
@@ -2073,11 +2073,11 @@ func _build_ui() -> void:
 	rope_exit.deeper.connect(_rope_deeper)
 	rope_exit.peek.connect(_open_sack_peek)
 	if rope_exit.has_signal("carry_bag_pressed"):
-		rope_exit.carry_bag_pressed.connect(_on_carry3_bag_pressed)
+		rope_exit.carry_bag_pressed.connect(_on_pack_bag_pressed)
 	if rope_exit.has_signal("map_pressed"):
 		rope_exit.map_pressed.connect(_peek_campaign_map)
 	rope_exit.input_blocker = func() -> bool:
-		return carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
+		return pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
 	if rope_exit.has_signal("push_home"):
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
@@ -2097,11 +2097,11 @@ func _build_ui() -> void:
 	sack_peek = preload("res://scripts/cabin/sack_peek.gd").new()
 	add_child(sack_peek)
 	sack_peek.setup(home_cabin, cabin_layout.get("extra", {}), art, self)
-	carry3_ui = CARRY3_UI_SCR.new()
-	add_child(carry3_ui)
-	carry3_ui.setup(home_cabin, art, self)
-	carry3_ui.delve_requested.connect(_on_carry3_delve_requested)
-	carry3_ui.continue_without_packing.connect(_on_carry3_continue_without_packing)
+	pack_screen = PACK_SCREEN_SCR.new()
+	add_child(pack_screen)
+	pack_screen.setup(home_cabin, art, self)
+	pack_screen.delve_requested.connect(_on_pack_delve_requested)
+	pack_screen.continue_without_packing.connect(_on_pack_continue_without_packing)
 	_bucket_reveal = BUCKET_REVEAL.new()
 	_bucket_reveal.sfx = sfx
 	_bucket_reveal.card_hovered.connect(_on_unlock_card_hovered)
@@ -3670,7 +3670,7 @@ func _commit_dungeon_clear() -> void:
 	phase = "rest"
 	facing_index = -1
 	## Carry-3: bag starts empty each transition; room bag only if over cap.
-	_reset_carry3_for_rest()
+	_reset_pack_for_rest()
 	## Instant Rope Exit under the black wipe (no 0.3s fade).
 	if rope_exit != null:
 		rope_exit.open_instant = true
@@ -4066,7 +4066,7 @@ func _can_peek_campaign_map() -> bool:
 		return false
 	## Pack screen / bag reminder sit above the map layer: M there would open the map
 	## behind them and pause the tree under the player.
-	if carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open()):
+	if pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open()):
 		return false
 	for n in get_tree().get_nodes_in_group("authoring_overlay"):
 		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
@@ -5467,7 +5467,7 @@ func _finish_carry_limit_choice(kept_ids: Array) -> void:
 
 ## Rest enter: open the purse. Last-trip items pay out (they stay in hand so
 ## climbing home still takes them); the bag starts with the default load.
-func _reset_carry3_for_rest() -> void:
+func _reset_pack_for_rest() -> void:
 	bag_opened_this_transition = false
 	var hand: Array = _purse_hand()
 	var e: Dictionary = CARRY_PURSE.enter_room(_carry_saved_get(), hand)
@@ -5500,14 +5500,14 @@ func _play_carry_expire_if_pending() -> void:
 
 
 ## rope_exit portal click gate. Returns proceed | reminder | blocked | commit.
-func carry3_on_portal_click() -> String:
+func pack_on_portal_click() -> String:
 	var afford: bool = CARRY_PURSE.can_afford(_carry_purse, _purse_hand(), _carry_bag_selection)
-	var action: String = CARRY3_UI_RULES.portal_action(
+	var action: String = PACK_SCREEN_RULES.portal_action(
 		_carry_limit_awaiting_commit, bag_opened_this_transition, afford
 	)
 	if action == "reminder":
-		if carry3_ui != null:
-			carry3_ui.show_reminder()
+		if pack_screen != null:
+			pack_screen.show_reminder()
 		return "reminder"
 	if action == "blocked":
 		return "blocked"
@@ -5517,17 +5517,17 @@ func carry3_on_portal_click() -> String:
 	return "proceed"
 
 
-func _on_carry3_bag_pressed() -> void:
-	if carry3_ui == null:
+func _on_pack_bag_pressed() -> void:
+	if pack_screen == null:
 		return
-	carry3_ui.open_overlay(_purse_hand(), _carry_bag_selection.duplicate())
+	pack_screen.open_overlay(_purse_hand(), _carry_bag_selection.duplicate())
 	if _run_lesson_unseen("nib.lesson.carry_pips"):
 		_mark_run_lesson_seen("nib.lesson.carry_pips")
-		if carry3_ui.has_method("say_lesson"):
-			carry3_ui.say_lesson(["nib.lesson.carry_pips"])
+		if pack_screen.has_method("say_lesson"):
+			pack_screen.say_lesson(["nib.lesson.carry_pips"])
 
 
-func _on_carry3_delve_requested() -> void:
+func _on_pack_delve_requested() -> void:
 	## Already committed (double press): never walk deeper twice.
 	if not _carry_limit_awaiting_commit:
 		return
@@ -5540,7 +5540,7 @@ func _on_carry3_delve_requested() -> void:
 		_rope_deeper()
 
 
-func _on_carry3_continue_without_packing() -> void:
+func _on_pack_continue_without_packing() -> void:
 	## Reminder "Go as is" — current bag selection (the default load) is final.
 	if not _carry_limit_awaiting_commit:
 		return
@@ -10508,7 +10508,7 @@ func _playtest_resume_descent() -> void:
 	_delve_busy = false
 	phase = "rest"
 	facing_index = -1
-	_reset_carry3_for_rest()
+	_reset_pack_for_rest()
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	_log("on_click", "Resume descent")
@@ -12519,7 +12519,7 @@ func _sync_playtest_chrome() -> void:
 	var victory_up: bool = playtest_victory != null and playtest_victory.visible
 	var cut_up: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()
 	var cabin_talk: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("dialog_open") and home_cabin.dialog_open()
-	var pack_up: bool = carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
+	var pack_up: bool = pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
 	var dev_strip: bool = false
 	if home_cabin != null and home_cabin.visible and home_cabin.get("_editor_strip") != null:
 		dev_strip = home_cabin._editor_strip.visible
@@ -36204,7 +36204,7 @@ func _sync_overlay() -> void:
 			## hides it when the portal is dead). Expire payout plays once.
 			if rope_exit.has_method("sync_carry_bag"):
 				rope_exit.sync_carry_bag(
-					CARRY3_UI_RULES.should_show_room_bag(_carry_limit_awaiting_commit),
+					PACK_SCREEN_RULES.should_show_room_bag(_carry_limit_awaiting_commit),
 					_carry_purse_left()
 				)
 			if _carry_expire_pending:
@@ -36967,7 +36967,7 @@ func _choice_badge_text(it: Dictionary) -> String:
 
 func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 	## Cabin blocks fight hover, but Carry-3 pack cards still use the same inspect plate.
-	if _cabin_up() and not (carry3_ui != null and carry3_ui.is_overlay_open()):
+	if _cabin_up() and not (pack_screen != null and pack_screen.is_overlay_open()):
 		return
 	_fly_card = card
 	if sfx:
@@ -37717,7 +37717,7 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 		if in_tutorial:
 			_tut_lift_item_plate()
 		## Pack overlay sits at z 130; lift the shared inspect tip above it while open.
-		if carry3_ui != null and carry3_ui.is_overlay_open():
+		if pack_screen != null and pack_screen.is_overlay_open():
 			fly_tip.z_index = 140
 		## Shrouded inspect uses a blank id so keyword/portrait panes cannot leak the real card.
 		var tip_id: String = "" if shrouded else str(it.get("card_id", ""))
