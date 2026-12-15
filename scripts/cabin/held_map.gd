@@ -23,6 +23,9 @@ const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
 ## Where the dare slip is pinned: the empty stretch left of the first road.
 const DARE_SLIP_POS := Vector2(262, 306)
 const DARE_SLIP_W := 280.0
+## Today's mountain: a second, smaller slip under Grandpa's dare.
+const DAILY_SLIP_POS := Vector2(270, 444)
+const DAILY_SLIP_W := 250.0
 ## Stamp hit centres on the held plate (1680×1040 screen space).
 ## Cabin → Verdant → Crystal Cavern → Ashen → Cinder → Shadow.
 ## ChatGPT plate feel-test 2026-10-30: kept Doop centres for b1–b4 / START;
@@ -83,6 +86,9 @@ var _lantern_note: Label
 var _dare_slip: PanelContainer
 var _dare_label: Label
 var _dare_text: String = ""
+var _daily_slip: PanelContainer
+var _daily_label: Label
+var _daily_text: String = ""
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -217,6 +223,34 @@ func setup() -> void:
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dare_label.add_child(pin)
 	_sheet.add_child(_dare_slip)
+	_daily_slip = PanelContainer.new()
+	_daily_slip.name = "DailySlip"
+	var day_sb := slip_sb.duplicate() as StyleBoxFlat
+	day_sb.bg_color = Color("e4ecd8")
+	day_sb.border_color = Color("5d7048")
+	_daily_slip.add_theme_stylebox_override("panel", day_sb)
+	_daily_slip.position = DAILY_SLIP_POS
+	_daily_slip.custom_minimum_size = Vector2(DAILY_SLIP_W, 0)
+	_daily_slip.rotation = deg_to_rad(1.8)
+	_daily_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_slip.z_index = 6
+	_daily_slip.visible = false
+	_daily_label = Label.new()
+	_daily_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_daily_label.custom_minimum_size = Vector2(DAILY_SLIP_W - 24.0, 0)
+	_daily_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_daily_label.add_theme_font_size_override("font_size", 17)
+	_daily_label.add_theme_color_override("font_color", KIT.INK)
+	_daily_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_slip.add_child(_daily_label)
+	var day_pin := ColorRect.new()
+	day_pin.name = "Pin"
+	day_pin.color = Color("3f6a8a")
+	day_pin.size = Vector2(10, 10)
+	day_pin.position = Vector2((DAILY_SLIP_W - 24.0) * 0.5 - 5.0, -14.0)
+	day_pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daily_label.add_child(day_pin)
+	_sheet.add_child(_daily_slip)
 	## Living Deadlies sit above route ink. Higher z than pins so monster hover
 	## wins when a lane overlaps a stamp hit rect; tip stays above both.
 	_monsters = Control.new()
@@ -410,6 +444,7 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_read_only = bool(opts.get("read_only", false))
 	_reveal_pool = str(opts.get("reveal", ""))
 	_dare_text = str(opts.get("dare", "")).strip_edges()
+	_daily_text = str(opts.get("daily", "")).strip_edges()
 	## Slice 3: shortcut_reveal / badge / path chrome retired.
 	_shortcut_reveal = ""
 	_reduce_motion = bool(opts.get("reduce_motion", false))
@@ -465,6 +500,7 @@ func _rebuild() -> void:
 					break
 	_refresh_lantern_trail()
 	_refresh_dare_slip()
+	_refresh_daily_slip()
 	_ink.pts = PackedVector2Array(TRAIL)
 	_ink.solid = solid
 	_ink.fresh = fresh_segs
@@ -839,6 +875,27 @@ func _refresh_dare_slip() -> void:
 	if head.strip_edges() == "":
 		head = "Grandpa's dare"
 	_dare_label.text = "%s\n%s" % [head, _dare_text]
+
+
+## The words on the "today's mountain" slip, or "" when it is not pinned. (For tests.)
+func daily_slip_text() -> String:
+	return _daily_label.text if _daily_slip != null and _daily_slip.visible else ""
+
+
+## Pinned only while today's shared deal is the one waiting on this map.
+func _refresh_daily_slip() -> void:
+	if _daily_slip == null:
+		return
+	_daily_slip.visible = _daily_text != "" and not _read_only
+	if not _daily_slip.visible:
+		return
+	var head: String = KIT.fill_text("map.daily.head", {})
+	if head.strip_edges() == "":
+		head = "Today's mountain"
+	var body: String = KIT.fill_text("map.daily.body", {"day": _daily_text})
+	if body.strip_edges() == "":
+		body = "%s. Everyone with the same areas open is dealt this one today." % _daily_text
+	_daily_label.text = "%s\n%s" % [head, body]
 
 
 ## Is the Lantern's road on the map right now? (For tests.)

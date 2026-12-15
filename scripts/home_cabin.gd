@@ -38,6 +38,7 @@ const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
@@ -140,6 +141,11 @@ var run_history: Array = []
 ## and how many times each dare has been done.
 var dare_current: String = ""
 var dare_stamps: Dictionary = {}
+## Today's mountain (see scripts/daily_mountain.gd). `daily_armed` is the day the deal
+## now waiting on the map was rolled for ("" when it is an ordinary deal); `daily_last`
+## is the last day whose mountain was set out on.
+var daily_armed: String = ""
+var daily_last: String = ""
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -735,6 +741,33 @@ func current_dare(deeper_open: bool) -> String:
 		if dare_current != "":
 			_save()
 	return dare_current
+
+
+## True when today's mountain has not been set out on yet and its deal is not already
+## the one waiting on the map.
+func daily_wants_arming() -> bool:
+	var today: String = DAILY.today_key()
+	return daily_last != today and daily_armed != today
+
+
+## Note which day the deal now waiting was rolled for ("" for an ordinary deal).
+func daily_note_armed(key: String) -> void:
+	if daily_armed == key:
+		return
+	daily_armed = key
+	_save()
+
+
+## An outing is starting. Returns the day whose mountain it is ("" for an ordinary
+## outing) and marks that day as set out on.
+func daily_take() -> String:
+	var key: String = daily_armed
+	if key == "":
+		return ""
+	daily_armed = ""
+	daily_last = key
+	_save()
+	return key
 
 
 ## Write an outing into the journal: newest first, ten kept. A dare that was done gets
@@ -4114,6 +4147,12 @@ func _read_v2(parsed: Dictionary) -> void:
 		for raw_rec in rh:
 			if typeof(raw_rec) == TYPE_DICTIONARY and run_history.size() < RUN_RECORD.KEEP:
 				run_history.append(RUN_RECORD.build(raw_rec))
+	daily_armed = str(parsed.get("daily_armed", ""))
+	daily_last = str(parsed.get("daily_last", ""))
+	if not DAILY.is_key(daily_armed):
+		daily_armed = ""
+	if not DAILY.is_key(daily_last):
+		daily_last = ""
 	dare_current = str(parsed.get("dare_current", ""))
 	if not RUN_DARES.exists(dare_current):
 		dare_current = ""
@@ -4188,6 +4227,8 @@ func _save() -> void:
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
 	data["run_history"] = run_history
+	data["daily_armed"] = daily_armed
+	data["daily_last"] = daily_last
 	data["dare_current"] = dare_current
 	data["dare_stamps"] = dare_stamps
 	data.erase("mudroom_loadout")
