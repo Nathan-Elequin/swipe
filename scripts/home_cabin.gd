@@ -8,6 +8,7 @@ signal item_unhovered
 signal route_chosen(route: String)
 signal held_map_wanted
 signal tutorial_wanted
+signal tutorial_short_wanted
 ## Road-frame O1 Skip (or mid-tutorial Skip): declined → pool-1 reveal → arrive.
 signal road_skip_wanted
 signal quit_wanted
@@ -63,6 +64,9 @@ var intro_pack: int = 1
 var nib_first_done: bool = false
 var tutorial_done: bool = false
 var tutorial_declined: bool = false
+## True when the last tutorial this player finished was the short one. Nib then teaches
+## Moves, Bosses and the automatic re-Spin in their first real dungeon.
+var tutorial_short: bool = false
 ## Start at the fireplace.
 ## Trophy hall is open from the first cabin visit (Nathan lock 2026-11-14).
 ## Key-ring after run 1 unlocks the other rooms only (study / workshop / loft).
@@ -3872,6 +3876,7 @@ func _apply_defaults() -> void:
 	lesson_loot_reroll_said = false
 	lesson_flags = {}
 	coach_seen = {}
+	tutorial_short = false
 
 
 func _migrate_v1() -> void:
@@ -3902,6 +3907,7 @@ func _read_v2(parsed: Dictionary) -> void:
 		intro_pack = 1
 	nib_first_done = bool(parsed.get("nib_first_done", false))
 	tutorial_done = bool(parsed.get("tutorial_done", false))
+	tutorial_short = bool(parsed.get("tutorial_short", false))
 	tutorial_declined = bool(parsed.get("tutorial_declined", false))
 	rooms_unlocked = []
 	for r in parsed.get("rooms_unlocked", ["main"]):
@@ -4024,6 +4030,7 @@ func _save() -> void:
 	data["intro_pack"] = intro_pack
 	data["nib_first_done"] = nib_first_done
 	data["tutorial_done"] = tutorial_done
+	data["tutorial_short"] = tutorial_short
 	data["tutorial_declined"] = tutorial_declined
 	data["rooms_unlocked"] = rooms_unlocked
 	data["key_ring_seen"] = key_ring_seen
@@ -4407,6 +4414,8 @@ func _open_pause() -> void:
 		settings_ui.show_tutorial = can_replay_tutorial()
 		if settings_ui.has_signal("tutorial_pressed") and not settings_ui.tutorial_pressed.is_connected(_on_pause_tutorial):
 			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
+		if settings_ui.has_signal("tutorial_short_pressed") and not settings_ui.tutorial_short_pressed.is_connected(_on_pause_tutorial_short):
+			settings_ui.tutorial_short_pressed.connect(_on_pause_tutorial_short)
 	settings_ui.open_menu(false)
 
 
@@ -4426,6 +4435,16 @@ func _on_pause_tutorial() -> void:
 		return
 	return_room = _current_room if is_room_unlocked(_current_room) else "main"
 	tutorial_wanted.emit()
+
+
+## "Short tutorial" in the cabin's pause menu.
+func _on_pause_tutorial_short() -> void:
+	if settings_ui and settings_ui.visible:
+		await settings_ui.close_menu()
+	if not can_replay_tutorial():
+		return
+	return_room = _current_room if is_room_unlocked(_current_room) else "main"
+	tutorial_short_wanted.emit()
 
 
 func on_pause_closed() -> void:

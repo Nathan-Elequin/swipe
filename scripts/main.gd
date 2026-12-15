@@ -777,6 +777,9 @@ var _coach_queued: bool = false
 var _coach_spins: int = 0
 var _coach_last_hint_spin: int = -100
 var _coach_line_kinds: Array = []
+## Which tutorial is running, and which one the next start should be.
+var _tut_short: bool = false
+var _tut_short_next: bool = false
 var _lesson_extract_queued: bool = false
 var _run_lesson_dialog = null
 var _run_lesson_pointer = null
@@ -2154,6 +2157,8 @@ func _build_ui() -> void:
 	home_cabin.route_chosen.connect(_start_route)
 	home_cabin.held_map_wanted.connect(_toggle_held_map)
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
+	if home_cabin.has_signal("tutorial_short_wanted"):
+		home_cabin.tutorial_short_wanted.connect(_start_tutorial_short)
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
@@ -10168,8 +10173,17 @@ func _coach_facts() -> Dictionary:
 	for hint in RUN_COACH.HINTS:
 		if not home_cabin.needs_lesson("coach." + hint):
 			said[hint] = true
+	var boss_on_wheel := false
+	for m in wheel:
+		if typeof(m) == TYPE_DICTIONARY and str(m.get("kind", "")) == "monster" and _tier_of(m) >= MOMENT_RULES.BOSS_RANK:
+			boss_on_wheel = true
+			break
 	return {
 		"said": said,
+		## Only someone who finished the full tutorial has been taught Moves, Bosses and
+		## the automatic re-Spin. Everyone else gets those in their first real dungeon.
+		"needs_late": not (bool(home_cabin.tutorial_done) and not bool(home_cabin.get("tutorial_short"))),
+		"boss_on_wheel": boss_on_wheel,
 		"tutorial_done": bool(home_cabin.tutorial_done),
 		"spins": _coach_spins,
 		"last_hint_spin": _coach_last_hint_spin,
@@ -10184,9 +10198,13 @@ func _coach_facts() -> Dictionary:
 	}
 
 
-## Only in the calm before a Spin, like the New! lesson. Never mid-fight.
+## At the start of a dungeon, while the wheel waits for the player's first Spin.
+## Between fights the wheel Spins by itself, so those hints go through
+## _coach_before_auto_spin instead, which holds that Spin until Nib is done.
 func _maybe_queue_coach() -> void:
 	if _coach_queued or _lesson_new_mark_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	if not _await_first_spin:
 		return
 	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
 		return
@@ -10216,6 +10234,16 @@ func _coach_target(kind: String) -> Control:
 	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
 		return null
 	return node
+
+
+func _coach_before_auto_spin() -> void:
+	if _coach_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	await _play_coach()
 
 
 func _play_coach() -> void:
@@ -13671,6 +13699,11 @@ func _maybe_auto_spin() -> void:
 		if phase != "ready":
 			return
 	if _monsters_left() <= 0:
+		return
+	## Between fights the wheel Spins again on its own. If Nib has a hint due, she says it
+	## now and the Spin waits for her. With nothing due this returns at once.
+	await _coach_before_auto_spin()
+	if phase != "ready" or _monsters_left() <= 0:
 		return
 	_trace_resolve("auto-spin wait n=%s" % _monsters_left())
 	# One process frame so hotbar/layout from the draft commit paints; no 0.15s
@@ -37390,7 +37423,18 @@ func _tut_seat_monster(id: String, slot_i: int, tag: String = "") -> void:
 	_log("on_place", "%s → %s" % [m.get("name", id), m["slot"]])
 
 
+## The short tutorial is the same scripted ambush, ended after the Goblin fight.
+func _start_tutorial_short() -> void:
+	_tut_short_next = true
+	_start_tutorial()
+
+
 func _start_tutorial() -> void:
+	_tut_short = _tut_short_next
+	_tut_short_next = false
+	if tut != null and "short_mode" in tut:
+		tut.short_mode = _tut_short
+	_telem("tutorial_start", {"short": _tut_short})
 	_hide_cabin_for_run()
 	if playtest_hub != null and playtest_hub.visible:
 		playtest_hub.close_hub()
@@ -37741,7 +37785,9 @@ func _tutorial_finish_async() -> void:
 		tut.close()
 	if home_cabin:
 		home_cabin.tutorial_done = true
+		home_cabin.tutorial_short = _tut_short
 		home_cabin._save()
+	_telem("tutorial_finish", {"short": _tut_short})
 	await _road_finish_to_cabin(false)
 
 

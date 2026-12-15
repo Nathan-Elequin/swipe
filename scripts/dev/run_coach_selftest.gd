@@ -144,6 +144,12 @@ func _boot() -> void:
 	_check("the game sees a Block item in hand", bool(facts.get("holds_block", false)))
 	_check("the game reports the hand of 10", int(facts.get("hand_limit", 0)) == 10)
 	_check("the skipper's basics are due", COACH.due(facts) == "skip_basics")
+	## Between fights the wheel Spins by itself. Nib must not start talking over it.
+	main._await_first_spin = false
+	main._coach_queued = false
+	main._maybe_queue_coach()
+	_check("no hint is queued while the wheel is about to Spin by itself", not main._coach_queued)
+	_check("the automatic Spin waits for her instead", main.has_method("_coach_before_auto_spin"))
 	main._play_coach()
 	for i in 8:
 		await process_frame

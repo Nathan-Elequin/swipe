@@ -5,7 +5,7 @@ extends RefCounted
 ## about. Someone who already blocks, Moves, Undoes and hovers never sees any of them.
 ## main.gd keeps the facts and shows the line; this file only decides.
 
-const HINTS: Array[String] = ["skip_basics", "hand_full", "no_hover", "no_block", "no_move", "no_undo"]
+const HINTS: Array[String] = ["skip_basics", "hand_full", "late_chain", "late_boss", "late_moves", "no_hover", "no_block", "no_move", "no_undo"]
 
 ## Spins this session before each "you have never..." hint can fire.
 const SPINS_NO_HOVER := 2
@@ -25,6 +25,8 @@ const GAP_SPINS := 2
 ##   hovered, blocked, moved, undone: bool   ever done, on this save
 ##   holds_block: bool     holding at least one Block item right now
 ##   moves_left: int
+##   needs_late: bool      did not finish the full tutorial (skipped it, or took the short one)
+##   boss_on_wheel: bool
 ## Returns a hint id from HINTS, or "".
 static func due(facts: Dictionary) -> String:
 	var said: Dictionary = facts.get("said", {})
@@ -35,13 +37,22 @@ static func due(facts: Dictionary) -> String:
 		return ""
 	if not said.has("hand_full") and int(facts.get("hand", 0)) >= int(facts.get("hand_limit", 10)):
 		return "hand_full"
+	## What the full tutorial teaches in its second half, said when it first matters.
+	if bool(facts.get("needs_late", false)):
+		if not said.has("late_chain") and spins >= 1:
+			return "late_chain"
+		if not said.has("late_boss") and bool(facts.get("boss_on_wheel", false)):
+			return "late_boss"
+		if not said.has("late_moves") and not bool(facts.get("moved", false)) and spins >= 2 \
+				and int(facts.get("moves_left", 0)) > 0:
+			return "late_moves"
 	if not said.has("no_hover") and not bool(facts.get("hovered", false)) and spins >= SPINS_NO_HOVER:
 		return "no_hover"
 	if not said.has("no_block") and not bool(facts.get("blocked", false)) and spins >= SPINS_NO_BLOCK \
 			and bool(facts.get("holds_block", false)):
 		return "no_block"
-	if not said.has("no_move") and not bool(facts.get("moved", false)) and spins >= SPINS_NO_MOVE \
-			and int(facts.get("moves_left", 0)) > 0:
+	if not said.has("no_move") and not said.has("late_moves") and not bool(facts.get("moved", false)) \
+			and spins >= SPINS_NO_MOVE and int(facts.get("moves_left", 0)) > 0:
 		return "no_move"
 	if not said.has("no_undo") and not bool(facts.get("undone", false)) and spins >= SPINS_NO_UNDO:
 		return "no_undo"
@@ -68,8 +79,10 @@ static func target(key: String) -> String:
 			return "rules"
 		"nib.coach.hand_full":
 			return "hand"
-		"nib.coach.no_hover":
+		"nib.coach.no_hover", "nib.coach.late_chain", "nib.coach.late_boss":
 			return "wheel"
+		"nib.coach.late_moves":
+			return "moves"
 		"nib.coach.no_block":
 			return "hand"
 		"nib.coach.no_move":
@@ -89,6 +102,12 @@ static func fallback(key: String) -> String:
 			return "Everything else is under this question mark."
 		"nib.coach.hand_full":
 			return "Ten items. That's a full hand. Take an eleventh and you'll have to throw one away."
+		"nib.coach.late_chain":
+			return "One more thing. The moment a monster is Defeated, the wheel Spins again by itself. Check who's left before you finish one off."
+		"nib.coach.late_boss":
+			return "Red background means Boss. Every Boss breaks a rule. Hover it and read before you go near."
+		"nib.coach.late_moves":
+			return "Those arrows are Moves. A Move steps you to a neighbor without a Spin, so you pick the fight. Three per dungeon."
 		"nib.coach.no_hover":
 			return "A tip, free of charge: hover a monster before you Spin. Every one of them has a trick."
 		"nib.coach.no_block":

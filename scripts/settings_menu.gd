@@ -16,6 +16,7 @@ signal go_deeper_pressed
 signal victory_code_pressed
 signal rules_pressed
 signal tutorial_pressed
+signal tutorial_short_pressed
 signal sparkles_toggled(on: bool)
 signal invert_scroll_toggled(on: bool)
 signal reduce_motion_toggled(on: bool)
@@ -40,6 +41,7 @@ var _btn_home: Button
 var _btn_peek: Button
 var _btn_rules: Button
 var _btn_tutorial: Button
+var _btn_tutorial_short: Button
 var _btn_give_up: Button
 var _btn_go_deeper: Button
 var _btn_victory_code: Button
@@ -151,6 +153,12 @@ func setup(audio) -> void:
 	_btn_tutorial.pressed.connect(_on_tutorial)
 	_board.add_child(_btn_tutorial)
 	_hook_hover(_btn_tutorial)
+
+	## "Short tutorial": the trial three-fight version, offered beside the full one.
+	_btn_tutorial_short = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_tutorial_short.pressed.connect(_on_tutorial_short)
+	_board.add_child(_btn_tutorial_short)
+	_hook_hover(_btn_tutorial_short)
 
 	_btn_peek = KIT.choice_tag("pause.peek", Vector2(128, 16))
 	_btn_peek.pressed.connect(_on_peek)
@@ -325,6 +333,8 @@ func apply_copy() -> void:
 		_btn_rules.text = COPY.text("pause.how_to_play", "How to play")
 	if _btn_tutorial:
 		_btn_tutorial.text = COPY.text("pause.replay_tutorial", "Replay tutorial")
+	if _btn_tutorial_short:
+		_btn_tutorial_short.text = COPY.text("pause.short_tutorial", "Short tutorial")
 	if _btn_quit:
 		_btn_quit.text = COPY.text("pause.quit", "Quit")
 	if _btn_peek:
@@ -395,6 +405,8 @@ func _layout_buttons() -> void:
 		_btn_rules.visible = (not on_dev) and (not on_sub) and _in_run and show_rules
 	if _btn_tutorial:
 		_btn_tutorial.visible = (not on_dev) and (not on_sub) and (not _in_run) and show_tutorial
+	if _btn_tutorial_short:
+		_btn_tutorial_short.visible = (not on_dev) and (not on_sub) and (not _in_run) and show_tutorial
 	if _btn_give_up:
 		_btn_give_up.visible = (not on_dev) and (not on_sub) and _in_run
 	if _btn_go_deeper:
@@ -432,7 +444,7 @@ func _layout_buttons() -> void:
 	if on_dev:
 		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
 	else:
-		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_tutorial, _btn_give_up, _btn_go_deeper, _btn_quit])
+		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_tutorial, _btn_tutorial_short, _btn_give_up, _btn_go_deeper, _btn_quit])
 		shown_bottom = _collect_visible([_btn_dev, _btn_victory_code])
 	var panel_rows: int = 0
 	if _settings_panel != null and _settings_panel.visible:
@@ -698,6 +710,12 @@ func _on_quit() -> void:
 func _on_dim_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		close_menu()
+
+
+func _on_tutorial_short() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	tutorial_short_pressed.emit()
 
 
 func _on_tutorial() -> void:

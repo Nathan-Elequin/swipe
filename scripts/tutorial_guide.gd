@@ -61,6 +61,15 @@ var rewinding: bool = false
 var _skip: Button
 var _target: Control
 var _beats: Array = []
+## The short tutorial: the same lines up to the end of the Goblin fight, a two-line
+## handover, then the usual closing advice. Set by main before open().
+var short_mode: bool = false
+const SHORT_CUT_BEAT := "B28"
+const SHORT_RESUME_BEAT := "B50"
+const SHORT_WRAP := [
+	["tutorial.short.wrap.1", "That's the heart of it. Spin, use your items, then take the hit. Or don't."],
+	["tutorial.short.wrap.2", "The rest can wait. Moves, Bosses, the nastier tricks. I'll point them out down in the mountain, when they matter."],
+]
 var _tiny: bool = false
 var world_open: bool = false
 var _spots: Array = []
@@ -405,6 +414,11 @@ func open() -> void:
 	_kill_talk_juice()
 	_dim_a_shown = 0.0
 	_beats = _load_beats()
+	if short_mode:
+		var wrap: Array = []
+		for pair in SHORT_WRAP:
+			wrap.append(COPY.text(str(pair[0]), str(pair[1])))
+		_beats = short_beats(_beats, wrap)
 	visible = true
 	_back_on = false
 	rewinding = false
@@ -1385,6 +1399,42 @@ func _place_dims(hole: Rect2, vp: Vector2) -> void:
 		var on: bool = _dim[i].size.x >= 1.0 and _dim[i].size.y >= 1.0
 		_dim[i].visible = on
 		_dim[i].mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+
+
+## The short tutorial's lines, cut from the full list. Everything before the Shark fight
+## stays as written. `wrap_lines` are said next, then the closing lines and any
+## trigger or skip rows. If the list does not have both marker beats, it comes back whole.
+static func short_beats(all: Array, wrap_lines: Array) -> Array:
+	var cut := -1
+	var resume := -1
+	for i in all.size():
+		if typeof(all[i]) != TYPE_DICTIONARY:
+			continue
+		var b: String = str(all[i].get("beat", ""))
+		if cut < 0 and b == SHORT_CUT_BEAT:
+			cut = i
+		if resume < 0 and b == SHORT_RESUME_BEAT:
+			resume = i
+	if cut <= 0 or resume <= cut:
+		return all
+	var out: Array = all.slice(0, cut)
+	var template: Dictionary = all[resume]
+	for n in wrap_lines.size():
+		var w: Dictionary = template.duplicate(true)
+		w["key"] = "tutorial.short.wrap.%d" % (n + 1)
+		w["beat"] = "W1"
+		w["line"] = n + 1
+		w["text"] = str(wrap_lines[n])
+		w["hint"] = ""
+		w["focus"] = ""
+		w["wait"] = "continue"
+		w["force"] = ""
+		w["then_focus"] = ""
+		w["branch"] = ""
+		w["rig"] = ""
+		out.append(w)
+	out.append_array(all.slice(resume))
+	return out
 
 
 func _load_beats() -> Array:
