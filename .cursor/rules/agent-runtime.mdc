@@ -25,7 +25,7 @@ alwaysApply: true
 ## 3. GitHub is the source of truth
 - Every job is committed and pushed.
 - Bigger jobs: their own branch and a PR, labeled `ready-to-test` with the `### 🎨 Ready to test from Pixel` note (see `pixel-handoff.mdc`).
-- Small jobs: straight to `main` (see `playtest-approve.mdc`).
+- Small jobs: straight to the live branch, `playtest/latest` (see `AGENTS.md`; `playtest-approve.mdc` still says `main`, which stopped on 2026-11-12).
 - Never copy files between folders by hand.
 
 ## 4. One job per area at a time

@@ -1,0 +1,34 @@
+node compare_items.js 300 5 5000  (2026-12-11, first-area dungeons, bot at 5 tries)
+Baseline (no extra card): survived 196/300, avg HP left 1.87
+  Shield           survived 247/300
+  Throwing Knife   survived 228/300
+  Net              survived 228/300
+  Sledgehammer     survived 251/300
+  The Boot         survived 251/300
+  Arrow Head       survived 221/300
+  Sai              survived 235/300
+  Right Bracer     survived 231/300
+  Fangs            survived 261/300
+  Poison Flask     survived 239/300
+  Crossbow         survived 234/300
+  Victory Flask    survived 247/300
+  Breastplate      survived 234/300
+  Spiked Flail     survived 217/300
+
+Extra item         rank      survived  gain   luck±  HP left  kept unused
+Fangs              Uncommon   261/300   +65    ±20*  1.84    4%
+The Boot           Common     251/300   +55    ±21*  1.88    6%
+Sledgehammer       Rare       251/300   +55    ±20*  1.82    18%
+Victory Flask      Uncommon   247/300   +51    ±22*  2.00    6%
+Shield             Common     247/300   +51    ±21*  1.82    1%
+Poison Flask       Uncommon   239/300   +43    ±20*  1.82    1%
+Sai                Common     235/300   +39    ±21*  1.80    5%
+Crossbow           Uncommon   234/300   +38    ±21*  1.81    4%
+Breastplate        Rare       234/300   +38    ±22*  1.77    66%
+Right Bracer       Common     231/300   +35    ±21*  1.75    5%
+Throwing Knife     Common     228/300   +32    ±21*  1.77    18%
+Net                Common     228/300   +32    ±20*  1.76    4%
+Arrow Head         Uncommon   221/300   +25    ±21*  1.71    13%
+Spiked Flail       Rare       217/300   +21    ±21*  1.74    13%
+
+11.3 min

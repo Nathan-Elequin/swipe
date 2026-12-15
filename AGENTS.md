@@ -1,0 +1,113 @@
+# Spinheritance: start here
+
+This page is a map. It tells you what is true today and where to look. If another doc in
+this repo disagrees with it, this page wins; fix the other doc.
+
+## The game in three sentences
+
+Grandpa Bartleby Snatchwick died inside the mountain, and you go down to bring his items
+back. Monsters sit on a wheel; you spin to face one and use items to attack or block.
+Every item you do not use can be taken home, so each fight is "spend it or take it home".
+
+Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
+
+## What is true today
+
+- **One game mode: the campaign.** "Challenge mode", "Adventure mode" and "Classic" are
+  retired. Code and docs that mention them are leftovers, not features. **Endless stays**
+  (Nathan, 2026-12-13): it is part of the campaign, not one of the retired modes.
+- **When a card's text and the game disagree, the game is right** and the text gets
+  corrected (Nathan, 2026-12-13, about Medallion and Bandit).
+- **You hold at most 10 items.** Going over forces a discard. Any "50" is old.
+- **Carrying between dungeons is the pip purse** (`scripts/carry_purse.gd`): packing costs
+  Common 2 / Uncommon 4 / Rare 6 pips, each transition room adds 8, leaving an item pays
+  half, savings cap at 24, and nothing is carried twice in a row. The old "pick any 3"
+  is gone, though the screen's file is still named `scripts/cabin/carry3_ui.gd`.
+- **Five areas:** Verdant Hollow, Crystal Cavern, Ashen Crypt, Cinder Forge, Shadow Abyss
+  (`data/campaign.json`). Difficulty rises only through the mix of monster ranks.
+- **HP refills every dungeon, and fully blocking a monster counts as beating it.** Both
+  are on purpose.
+
+## Words
+
+| Say | Never say |
+|---|---|
+| monster (any on the wheel), enemy (the one facing you) | the old "stolen items" word for monsters |
+| Minion / Elite / Boss (monster ranks) | Tier, Weak, Tough, Deadly |
+| Common / Uncommon / Rare (item ranks) | Tier, starter |
+| the campaign | Adventure Mode, Challenge Mode |
+| Spinheritance | Swipe, Boss Rush |
+
+The data still stores rank as `tier` 1 to 3 and the repo on GitHub is still named `swipe`.
+Those are internal names; players never see them. `tools/qa/check_banned_words.py` fails
+the build when a retired word is added to text a player can read.
+
+Write anything Nathan will read (reports, proposals, PR descriptions) the way a game
+reviewer would: plain gameplay words, no file paths or ids in the prose.
+
+## Branches and shipping
+
+- **`playtest/latest` is the live branch.** PRs target it. `main` stopped in November; do
+  not commit there.
+- Nathan edits data in the in-game editors on his own machine and syncs with
+  `tools/playtest-sync.sh` (see `tools/PLAYTEST.md`).
+- The playtest page is `nathan-elequin/spinheritance-playtest` on itch.io. **Nothing is
+  pushed to itch unless Nathan says so.** Never push the frozen public page
+  `nathan-elequin/swipe`.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Almost all game logic (fights, items, monsters, tutorial rails, telemetry calls) | `scripts/main.gd`, about 39,000 lines. Two agents must not edit it at the same time. |
+| The wheel | `scripts/boss_wheel.gd` |
+| Campaign flow, saves, dealing monsters | `scripts/campaign_shell.gd` |
+| Home cabin, trophy boards, journal, map, packing room | `scripts/home_cabin.gd`, `scripts/cabin/` |
+| Animation and feedback | `scripts/fx/` |
+| Cards: stats, text, ability data | `data/catalog.json` (the game reads this; the in-game editor writes it) |
+| Saving any file under `data/` from the game | `scripts/stable_json.gd` (whole numbers stay whole, so a Save with no change is no diff) |
+| Which cards are live, and in which pool | `data/runtime.json` |
+| Every line of player-facing text, tutorial lines included | `data/player-copy.json` |
+| Journal and letters | `data/lore.json` |
+| Keyword pop-ups | `data/keyword-defs.json` |
+| Campaign layout and unlock rules | `data/campaign.json` |
+| Self-tests | `scripts/dev/*selftest*.gd`, run by `tools/qa/run_tip_smoke.sh` |
+| Play-test bot (fast rules copy plus a referee that replays fights in the real game) | `tools/playbot/` |
+| Timing bench and speed scoreboard | `tools/bench/`, `tools/qa/speed_scoreboard.py`, `docs/perf/` |
+| Playtest feedback worker and dashboard | `tools/playtest-inbox/`, `playtest/telemetry.html` |
+
+A card's behaviour is mostly per-card code in `scripts/main.gd`, not data. Adding one
+touches many places; search for an existing card of the same kind and follow every hit.
+
+## Checking a change
+
+```bash
+./tools/qa/run_tip_smoke.sh                    # load gate, every self-test, banned words
+SMOKE_ONLY=load_gate ./tools/qa/run_tip_smoke.sh   # just "does the game still load"
+python3 tools/qa/check_banned_words.py
+```
+
+Details are in `tests/README.md`. Cloud agents that cannot run Godot should at least read
+the CI result of the Tip smoke job before calling work done. A green run is expected but
+is not enforced by GitHub: Nathan chose to keep merging unblocked (2026-12-13).
+
+**Save safety.** Running the game or a self-test headless writes to the real save under
+`%APPDATA%/Godot/app_userdata/Spinheritance` unless the save folder is redirected.
+`tools/qa/run_tip_smoke.sh`, `tools/qa/run_softlock_fuzz.sh`, `tools/bench/run_bench.sh`
+and `tools/playbot/run_referee.js` all redirect it to a temp folder. Use them instead of a
+bare `godot --script`.
+
+**Hooks.** `tools/dev/install-hooks.ps1` installs the pre-commit hook (secrets, local-only
+files, retired words). Do not bypass it with `--no-verify`.
+
+## Deeper docs that are still current
+
+- `tests/README.md`: the test run, the fuzz, the word check, the scoreboard
+- `tools/PLAYTEST.md`: syncing a local copy before playing
+- `tools/playbot/README.md`: the play-test bot
+- `tools/bench/README.md`: reading bench numbers
+- `docs/perf/`: lag reviews and the speed scoreboard
+- `.cursor/rules/`: Cursor's working rules (art handoff, playtest inbox, author locks)
+
+Older design notes are in `design/` and `design/archive/`. Many describe the retired
+modes and the old thief story; treat them as history.

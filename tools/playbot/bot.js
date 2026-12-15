@@ -215,7 +215,7 @@ function playDungeon(seed, tries, log, opts = {}) {
   return res;
 }
 
-module.exports = { playDungeon, newDungeon, actions, act, score, choose, TAKE_HOME_VALUE };
+module.exports = { playDungeon, newDungeon, resolveChance, rng, actions, act, score, choose, TAKE_HOME_VALUE };
 
 if (require.main === module) {
   const [n = 1, tries = 60, seed = 1] = process.argv.slice(2).map(Number);

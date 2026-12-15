@@ -30,6 +30,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
+const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -11800,7 +11801,7 @@ func _write_catalog() -> bool:
 	if f == null:
 		push_error("Could not write catalog")
 		return false
-	f.store_string(JSON.stringify(catalog, "\t"))
+	f.store_string(STABLE_JSON.stringify(catalog))
 	return true
 
 

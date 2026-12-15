@@ -4,6 +4,7 @@ extends Object
 const BOARD_PATH := "res://data/content-board.json"
 const COPY_PATH := "res://data/player-copy.json"
 const LEDGER_PATH := "res://data/author-locks.json"
+const STABLE_JSON := preload("res://scripts/stable_json.gd")
 
 const CARD_FIELDS := [
 	"name",
@@ -147,7 +148,7 @@ static func rebuild_ledger(board: Variant = null, copy: Variant = null, names: V
 
 
 static func write_json(res_path: String, data: Dictionary) -> bool:
-	var text: String = JSON.stringify(data, "\t")
+	var text: String = STABLE_JSON.stringify(data)
 	var abs_path: String = ProjectSettings.globalize_path(res_path)
 	var tmp: String = abs_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

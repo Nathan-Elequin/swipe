@@ -33,6 +33,9 @@ func _boot() -> void:
 			break
 	for i in 30:
 		await process_frame
+	## The game boots into the cabin, which pauses the tree. A fight staged from here
+	## must unpause, or its tweens never finish and every wait below times out.
+	paused = false
 
 
 func _case_spin_onto_trap_leaves() -> void:

@@ -11,6 +11,7 @@ const BOARD_PATH := "res://data/content-board.json"
 const RUNTIME_PATH := "res://data/runtime.json"
 const CATALOG_PATH := "res://data/catalog.json"
 const AUTHOR_LOCK := preload("res://scripts/author_lock.gd")
+const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const RECENT_EDITS := preload("res://scripts/recent_edits.gd")
 const EDITOR_PENDING := preload("res://scripts/editor_pending.gd")
 const REVIEW_STAGE := preload("res://scripts/review_stage.gd")
@@ -1509,7 +1510,7 @@ func _write_runtime_ids(merged: Array) -> void:
 	if f == null:
 		f = FileAccess.open(RUNTIME_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(_runtime, "\t"))
+		f.store_string(STABLE_JSON.stringify(_runtime))
 
 
 func _build_review_bar() -> VBoxContainer:

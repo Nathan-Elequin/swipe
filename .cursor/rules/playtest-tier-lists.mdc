@@ -14,7 +14,7 @@ Cloudflare Worker `tools/playtest-inbox/worker.js` writes `kind: ranks` into D1 
 - One Send = one `lists` row plus one `ranks` row per placed card.
 - Unranked cards are omitted.
 - Score: S=5 A=4 B=3 C=2 D=1 F=0.
-- Compare inside item vs monster and Weak / Tough / Deadly (`card_tier` 1/2/3).
+- Compare inside item vs monster and by rank: Minion / Elite / Boss for monsters, Common / Uncommon / Rare for items (`card_tier` 1/2/3).
 - F5 / Godot editor Sends set `source: editor` and `is_test=1`. They stay out of averages.
 - Discard a Send with `kind: tier_discard` (dashboard) so it stays out of averages.
 
