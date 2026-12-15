@@ -68,6 +68,22 @@ func _boot() -> void:
 		main.playtest_intro.visible = false
 		main._sync_playtest_chrome()
 	_check("the tag shows at the cabin", tag != null and tag.visible)
+	## Coming in through the title screen: the title fades for a moment after Continue,
+	## and the tags must turn up by themselves once it has gone (nobody re-asks).
+	main._show_playtest_hub(false)
+	for i in 10:
+		await process_frame
+	_check("the tag hides under the title screen", tag != null and not tag.visible)
+	main.playtest_hub._on_option_activated(&"continue")
+	for i in 120:
+		await process_frame
+		if not main.playtest_hub.visible:
+			break
+	for i in 5:
+		await process_frame
+	_check("the title has gone", not main.playtest_hub.visible)
+	_check("the tag is back by itself after Continue", tag != null and tag.visible)
+	_check("so is the Feedback tag", main.playtest_fab != null and main.playtest_fab.visible == main.PLAYTEST_FLAG.on())
 	if tag == null or not tag.visible:
 		print("  why: cabin_up=", main._cabin_up(), " tut=", main.in_tutorial, " talk=", cabin.dialog_open(), " cut=", cabin.cutscene_playing(), " hub=", main.playtest_hub != null and main.playtest_hub.visible, " intro=", main.playtest_intro != null and main.playtest_intro.visible, " settings=", main.settings_ui.visible, " due=", main.whats_new_due(), " strip=", cabin.get("_editor_strip") != null and cabin._editor_strip.visible)
 	if tag != null:

@@ -11282,6 +11282,9 @@ func _build_playtest() -> void:
 	playtest_hub.middle_progress.connect(_playtest_middle)
 	playtest_hub.continue_save.connect(_playtest_continue)
 	playtest_hub.descent_wanted.connect(_playtest_resume_descent)
+	## The title fades out for a moment after a choice. The corner tags (Feedback, What's
+	## new, Postcard) wait behind it, so look again once it has really gone.
+	playtest_hub.visibility_changed.connect(_sync_playtest_chrome)
 	playtest_hub.feedback_wanted.connect(func() -> void: _open_playtest_comment("", ""))
 	playtest_hub.settings_wanted.connect(_playtest_open_title_settings)
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
