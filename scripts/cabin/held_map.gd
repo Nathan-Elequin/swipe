@@ -20,6 +20,9 @@ const HELD_PLATE_FALLBACK := "map/held/map_in_hands.png"
 const SHEET := Vector2(1680, 1040)
 ## Where the one-line note about the Lantern's road sits on the sheet.
 const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
+## Where the dare slip is pinned: the empty stretch left of the first road.
+const DARE_SLIP_POS := Vector2(262, 306)
+const DARE_SLIP_W := 280.0
 ## Stamp hit centres on the held plate (1680×1040 screen space).
 ## Cabin → Verdant → Crystal Cavern → Ashen → Cinder → Shadow.
 ## ChatGPT plate feel-test 2026-10-30: kept Doop centres for b1–b4 / START;
@@ -76,6 +79,10 @@ var _ink: RouteInk
 ## where the Lantern must go.
 var _lantern_trail: LanternTrail
 var _lantern_note: Label
+## Grandpa's dare for the next outing, on a slip pinned to the sheet.
+var _dare_slip: PanelContainer
+var _dare_label: Label
+var _dare_text: String = ""
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -175,6 +182,41 @@ func setup() -> void:
 	_lantern_note.position = LANTERN_NOTE_R.position
 	_lantern_note.size = LANTERN_NOTE_R.size
 	_sheet.add_child(_lantern_note)
+	_dare_slip = PanelContainer.new()
+	_dare_slip.name = "DareSlip"
+	var slip_sb := StyleBoxFlat.new()
+	slip_sb.bg_color = Color("f3ead2")
+	slip_sb.border_color = Color("8a7048")
+	slip_sb.set_border_width_all(2)
+	slip_sb.set_content_margin_all(12)
+	slip_sb.content_margin_top = 18
+	slip_sb.shadow_color = Color(0, 0, 0, 0.25)
+	slip_sb.shadow_size = 4
+	slip_sb.shadow_offset = Vector2(2, 3)
+	_dare_slip.add_theme_stylebox_override("panel", slip_sb)
+	_dare_slip.position = DARE_SLIP_POS
+	_dare_slip.custom_minimum_size = Vector2(DARE_SLIP_W, 0)
+	_dare_slip.rotation = deg_to_rad(-2.5)
+	_dare_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dare_slip.z_index = 6
+	_dare_slip.visible = false
+	_dare_label = Label.new()
+	_dare_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dare_label.custom_minimum_size = Vector2(DARE_SLIP_W - 24.0, 0)
+	_dare_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dare_label.add_theme_font_size_override("font_size", 19)
+	_dare_label.add_theme_color_override("font_color", KIT.INK)
+	_dare_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dare_slip.add_child(_dare_label)
+	var pin := ColorRect.new()
+	pin.name = "Pin"
+	pin.color = Color("b23a2e")
+	pin.size = Vector2(10, 10)
+	## On the label, not the panel: a panel would stretch it to fill.
+	pin.position = Vector2((DARE_SLIP_W - 24.0) * 0.5 - 5.0, -14.0)
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dare_label.add_child(pin)
+	_sheet.add_child(_dare_slip)
 	## Living Deadlies sit above route ink. Higher z than pins so monster hover
 	## wins when a lane overlaps a stamp hit rect; tip stays above both.
 	_monsters = Control.new()
@@ -367,6 +409,7 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_monsters_by_id = monsters_by_id
 	_read_only = bool(opts.get("read_only", false))
 	_reveal_pool = str(opts.get("reveal", ""))
+	_dare_text = str(opts.get("dare", "")).strip_edges()
 	## Slice 3: shortcut_reveal / badge / path chrome retired.
 	_shortcut_reveal = ""
 	_reduce_motion = bool(opts.get("reduce_motion", false))
@@ -421,6 +464,7 @@ func _rebuild() -> void:
 					fresh_segs.append(bi)
 					break
 	_refresh_lantern_trail()
+	_refresh_dare_slip()
 	_ink.pts = PackedVector2Array(TRAIL)
 	_ink.solid = solid
 	_ink.fresh = fresh_segs
@@ -778,6 +822,23 @@ func _maybe_add_shortcut_chrome(_pool: String, _spot: Vector2, _index: int) -> v
 ## Slice 3: shortcut path ink removed.
 func _maybe_add_static_path(_pool: String, _index: int) -> void:
 	return
+
+
+## The words on the dare slip, or "" when no slip is pinned. (For tests.)
+func dare_slip_text() -> String:
+	return _dare_label.text if _dare_slip != null and _dare_slip.visible else ""
+
+
+func _refresh_dare_slip() -> void:
+	if _dare_slip == null:
+		return
+	_dare_slip.visible = _dare_text != ""
+	if _dare_text == "":
+		return
+	var head: String = KIT.fill_text("map.dare.head", {})
+	if head.strip_edges() == "":
+		head = "Grandpa's dare"
+	_dare_label.text = "%s\n%s" % [head, _dare_text]
 
 
 ## Is the Lantern's road on the map right now? (For tests.)

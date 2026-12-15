@@ -1,5 +1,6 @@
 extends Control
-## Bestiary / Curiosities / Will. Never prints the word Tier.
+## Bestiary / Curiosities / Will / Outings. Never prints the word Tier.
+## Outings: the last ten trips, one per page turn, then the sheet of Grandpa's dares.
 
 signal closed
 signal replay_intro
@@ -8,6 +9,8 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const RUN_RECORD := preload("res://scripts/run_record.gd")
+const RUN_DARES := preload("res://scripts/run_dares.gd")
 const PX := 4.0
 
 var cabin
@@ -23,6 +26,8 @@ var _left_grade
 var _left_ability
 var _portrait: TextureRect
 var _right: RichTextLabel
+var _out_left: RichTextLabel
+var _out_right: RichTextLabel
 var _footer
 var _replay: Button
 var _scribble: TextureRect
@@ -69,11 +74,11 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_cover.gui_input.connect(_on_cover)
 	add_child(_cover)
 	var tabs: Dictionary = extra.get("journal_tabs", {})
-	var tab_ids := ["bestiary", "items", "will"]
-	var tab_keys := ["bestiary", "items", "memories"]
+	var tab_ids := ["bestiary", "items", "will", "outings"]
+	var tab_keys := ["bestiary", "items", "memories", "outings"]
 	for i in tab_ids.size():
 		var t: String = str(tab_ids[i])
-		var pos: Array = tabs.get(t, [366, 30 + i * 32])
+		var pos: Array = tabs.get(t, [366, 30 + i * 36])
 		var b := TextureButton.new()
 		b.texture_normal = KIT.load_tex("overlays/journal_tab_%s.png" % t)
 		b.texture_hover = KIT.load_tex("overlays/journal_tab_%s_hover.png" % t)
@@ -91,7 +96,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 		)
 		b.mouse_entered.connect(func() -> void:
 			if cabin:
-				cabin.show_hover_tag("journal.tab.%s" % tt, b, {})
+				cabin.show_hover_tag("journal.tab.%s" % tt, b, {}, "Outings" if tt == "outings" else "")
 		)
 		b.mouse_exited.connect(func() -> void:
 			if cabin:
@@ -131,6 +136,11 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_right.add_theme_font_size_override("normal_font_size", 20)
 	_right.add_theme_color_override("default_color", KIT.INK)
 	add_child(_right)
+	## The list sits under the picture frame printed on the left page; the right page
+	## stops short of the tabs.
+	var list_top: float = _portrait.position.y + _portrait.size.y + 10.0 * PX
+	_out_left = _page_text(Vector2(_book.position.x + float(lp[0]) * PX, list_top), Vector2(float(lp[2]) * PX, _book.position.y + (float(lp[1]) + float(lp[3])) * PX - list_top), 19)
+	_out_right = _page_text(_right.position, _right.size - Vector2(12.0 * PX, 0), 20)
 	_scribble = TextureRect.new()
 	_scribble.name = "journal_scribble"
 	_scribble.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -411,6 +421,12 @@ func _refresh() -> void:
 	_left_grade.visible = tab == "bestiary"
 	_left_ability.visible = false
 	_right.visible = tab == "bestiary"
+	_out_left.visible = tab == "outings"
+	_out_right.visible = tab == "outings"
+	if tab == "outings":
+		_left_name.visible = false
+		_refresh_outings()
+		return
 	if tab == "memories":
 		_left_name.text = ""
 		_left_grade.text = ""
@@ -505,6 +521,96 @@ func _on_book(ev: InputEvent) -> void:
 				_turn(1)
 			elif local.x < _book.size.x * 0.2:
 				_turn(-1)
+
+
+func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = false
+	l.scroll_active = true
+	l.position = pos
+	l.size = sz
+	l.visible = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", px)
+	l.add_theme_font_size_override("bold_font_size", px)
+	l.add_theme_font_size_override("italics_font_size", px)
+	l.add_theme_color_override("default_color", KIT.INK)
+	l.add_theme_constant_override("line_separation", 4)
+	add_child(l)
+	return l
+
+
+## How many pages the Outings tab has: one per outing kept, plus the dare sheet.
+func outing_pages() -> int:
+	return (cabin.run_history.size() if cabin else 0) + 1
+
+
+## The Outings tab. Left page: the list, with the open one marked. Right page: that
+## outing as its postcard reads, or the dare sheet on the last page.
+func _refresh_outings() -> void:
+	var history: Array = cabin.run_history if cabin else []
+	var stamps: Dictionary = cabin.dare_stamps if cabin else {}
+	var pages: int = history.size() + 1
+	page = clampi(page, 0, pages - 1)
+	var soft: String = KIT.MUTED_INK.to_html(false)
+	var left: PackedStringArray = []
+	if history.is_empty():
+		left.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.outings.none", "No outings written down yet. Go and come back.")])
+	for i in history.size():
+		var head: String = "%d. %s" % [i + 1, RUN_RECORD.headline(history[i])]
+		left.append("[b]%s[/b]" % head if i == page else "[color=#%s]%s[/color]" % [soft, head])
+	var done: int = 0
+	for id in RUN_DARES.all_ids():
+		if int(stamps.get(id, 0)) > 0:
+			done += 1
+	var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
+	left.append("")
+	left.append("[b]%s[/b]" % dare_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, dare_head])
+	_out_left.text = "\n".join(left)
+	## The picture in the frame: who beat you, the last Boss you beat, or a find.
+	_portrait.visible = false
+	if page < history.size():
+		var face: String = str(history[page].get("face", ""))
+		var tex: Texture2D = null
+		if face != "" and art != null:
+			if str(history[page].get("face_kind", "")) == "item":
+				tex = art.item_tex(face) if art.has_method("item_tex") else null
+			elif art.has_method("monster_still"):
+				tex = art.monster_still(face)
+		_portrait.texture = tex
+		_portrait.modulate = Color.WHITE
+		_portrait.visible = tex != null
+	var right: PackedStringArray = []
+	if page < history.size():
+		var rec: Dictionary = history[page]
+		var when: String = str(rec.get("when", ""))
+		if when != "":
+			right.append("[color=#%s]%s[/color]" % [soft, when])
+		var rows: Array[String] = RUN_RECORD.lines(rec)
+		for i in rows.size():
+			right.append("[i]%s[/i]" % rows[i] if i == rows.size() - 1 else rows[i])
+		_out_right.text = "\n\n".join(right)
+	else:
+		right.append("[b]%s[/b]" % COPY.text("journal.dares.title", "Grandpa's dares"))
+		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.dares.about", "One is pinned to the map each outing. They pay in bragging rights only.")])
+		right.append("")
+		for id in RUN_DARES.all_ids():
+			var n: int = int(stamps.get(id, 0))
+			if n > 0:
+				right.append(COPY.fill("journal.dares.done", {"dare": RUN_DARES.text_of(id)}, "[b]Stamped:[/b] {dare}"))
+			else:
+				right.append("[color=#%s]%s[/color]" % [soft, RUN_DARES.text_of(id)])
+		_out_right.text = "\n".join(right)
+	_footer.text = KIT.fill_text("journal.page", {"n": page + 1, "total": pages})
+
+
+func outings_left_text() -> String:
+	return _out_left.get_parsed_text() if _out_left else ""
+
+
+func outings_right_text() -> String:
+	return _out_right.get_parsed_text() if _out_right else ""
 
 
 func _scroll_inverted() -> bool:

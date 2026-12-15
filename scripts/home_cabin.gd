@@ -36,6 +36,8 @@ const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 ## Left of fireplace: study → workshop → loft. Right: trophy hall.
 const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
+const RUN_RECORD := preload("res://scripts/run_record.gd")
+const RUN_DARES := preload("res://scripts/run_dares.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
@@ -132,6 +134,12 @@ var lesson_flags: Dictionary = {}
 ## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
 ## run coaching reads these so it only speaks to someone who has never done the thing.
 var coach_seen: Dictionary = {}
+## The last ten outings, newest first (see scripts/run_record.gd).
+var run_history: Array = []
+## Grandpa's dare for the outing in hand ("" until the map or the outing asks for one),
+## and how many times each dare has been done.
+var dare_current: String = ""
+var dare_stamps: Dictionary = {}
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -717,6 +725,28 @@ func needs_lesson(flag: String) -> bool:
 	if flag == "" or lesson_flags.has("*"):
 		return false
 	return not lesson_flags.has(flag)
+
+
+## Grandpa's dare for the outing in hand. Chosen the first time it is asked for (the
+## map shows it before the outing starts) and kept until that outing is written down.
+func current_dare(deeper_open: bool) -> String:
+	if dare_current == "" or not RUN_DARES.exists(dare_current):
+		dare_current = RUN_DARES.pick(int(counters.get("delves", 0)), dare_stamps, deeper_open)
+		if dare_current != "":
+			_save()
+	return dare_current
+
+
+## Write an outing into the journal: newest first, ten kept. A dare that was done gets
+## its stamp, and the next outing gets a new slip.
+func add_run_record(rec: Dictionary) -> void:
+	var clean: Dictionary = RUN_RECORD.build(rec)
+	run_history = RUN_RECORD.push(run_history, clean)
+	var dare: String = str(clean.get("dare", ""))
+	if dare != "" and bool(clean.get("dare_done", false)):
+		dare_stamps[dare] = int(dare_stamps.get(dare, 0)) + 1
+	dare_current = ""
+	_save()
 
 
 ## Record that the player has done `what` at least once. Saves only the first time.
@@ -3876,6 +3906,9 @@ func _apply_defaults() -> void:
 	lesson_loot_reroll_said = false
 	lesson_flags = {}
 	coach_seen = {}
+	run_history = []
+	dare_current = ""
+	dare_stamps = {}
 	tutorial_short = false
 
 
@@ -4012,6 +4045,21 @@ func _read_v2(parsed: Dictionary) -> void:
 	lesson_flags = (lf as Dictionary).duplicate() if typeof(lf) == TYPE_DICTIONARY else {}
 	var cs: Variant = parsed.get("coach_seen", {})
 	coach_seen = (cs as Dictionary).duplicate() if typeof(cs) == TYPE_DICTIONARY else {}
+	run_history = []
+	var rh: Variant = parsed.get("run_history", [])
+	if typeof(rh) == TYPE_ARRAY:
+		for raw_rec in rh:
+			if typeof(raw_rec) == TYPE_DICTIONARY and run_history.size() < RUN_RECORD.KEEP:
+				run_history.append(RUN_RECORD.build(raw_rec))
+	dare_current = str(parsed.get("dare_current", ""))
+	if not RUN_DARES.exists(dare_current):
+		dare_current = ""
+	dare_stamps = {}
+	var ds: Variant = parsed.get("dare_stamps", {})
+	if typeof(ds) == TYPE_DICTIONARY:
+		for k in (ds as Dictionary).keys():
+			if RUN_DARES.exists(str(k)) and int((ds as Dictionary)[k]) > 0:
+				dare_stamps[str(k)] = int((ds as Dictionary)[k])
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4076,6 +4124,9 @@ func _save() -> void:
 	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
+	data["run_history"] = run_history
+	data["dare_current"] = dare_current
+	data["dare_stamps"] = dare_stamps
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -5543,8 +5594,10 @@ func _refresh_trophy_after_cheat() -> void:
 	_refresh_rooms()
 
 
-func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}) -> void:
+func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
 	var t: String = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
+	if t == "":
+		t = fallback
 	if t == "":
 		return
 	_hover_tag.set_plain(t)

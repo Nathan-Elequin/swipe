@@ -37,6 +37,9 @@ const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
+const RUN_RECORD := preload("res://scripts/run_record.gd")
+const RUN_DARES := preload("res://scripts/run_dares.gd")
+const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
@@ -731,6 +734,14 @@ var log_btn: Button
 var rules_btn: Button
 var rules_card = null
 var whats_new_card = null
+## The outing in hand: a running tally from the first step to the trip home (or the
+## fall). Written into the journal when the outing ends. It rides in the Undo snapshot,
+## so anything Undo takes back is taken back here too.
+var _outing: Dictionary = {}
+var postcard_card = null
+var postcard_btn: Button = null
+## The outing just finished, waiting to be read as a postcard at the cabin.
+var _postcard_pending: Dictionary = {}
 var whats_new_btn: Button = null
 ## True when this session began with no save at all: everything is new to that player,
 ## so the note stays out of the way and is quietly marked read.
@@ -2159,6 +2170,7 @@ func _build_ui() -> void:
 	home_cabin.setup(art, sfx, lore, cabin_layout, catalog)
 	home_cabin.settings_ui = settings_ui
 	_whats_new_fresh = not home_cabin.has_save()
+	_build_postcard_btn()
 	_build_whats_new_btn()
 	home_cabin.closed.connect(_on_home_cabin_closed)
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
@@ -3730,6 +3742,8 @@ func _commit_dungeon_clear() -> void:
 	var visual_only: bool = _clear_commit_visual_only
 	if not visual_only:
 		dungeons_cleared += 1
+		if hp_loss_events == 0:
+			_outing_bump("clean_clears")
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
 			home_cabin.note_dungeon_clear()
 		_advance_bucket_counter()
@@ -4069,6 +4083,10 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
+	## Grandpa's dare for the next outing, pinned to the sheet.
+	if home_cabin != null and home_cabin.has_method("current_dare"):
+		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
+		map_opts["dare"] = RUN_DARES.text_of(dare_id)
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
 	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
@@ -4334,6 +4352,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	if endless:
 		_campaign_seed_next_run_if_needed(true)
 	_campaign.write()
+	_outing_begin()
 	if playtest_commitment != null:
 		## Campaign delves are never the tip tutorial rail.
 		playtest_commitment.note_run_start(false, index)
@@ -4550,6 +4569,7 @@ func _campaign_spend_reroll() -> bool:
 func _campaign_abort() -> void:
 	if not _campaign_on or _campaign == null:
 		return
+	_outing_close("lost")
 	CAMPAIGN_SHELL.end_run(_campaign.state)
 	## Loss / give-up / map-close: roll a new next-run deck so Quick Start is not
 	## the same 10 monsters as the run you just died on.
@@ -4563,6 +4583,7 @@ func _campaign_abort() -> void:
 func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 	if _campaign == null:
 		return
+	_outing_close("home")
 	var ids: Array = []
 	var pools := {}
 	for it in hotbar:
@@ -7888,6 +7909,7 @@ func _delve_vacate(index: int) -> void:
 		"blk": blk,
 	})
 	mobs_defeated += 1
+	_outing_note_beaten(m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -10338,6 +10360,213 @@ func _play_coach() -> void:
 	_coach_line_kinds.clear()
 
 
+## --- The outing record: tally, journal entry, postcard, Grandpa's dare. ---
+
+func _outing_begin() -> void:
+	_postcard_pending = {}
+	_outing = {}
+	if _campaign == null or in_tutorial:
+		return
+	var deeper: bool = CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2")
+	_outing = {
+		"open": true,
+		"start": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
+		"bosses": [],
+		"moment": "",
+		"exact": 0,
+		"boss_blocked": false,
+		"last_heart": false,
+		"moves": 0,
+		"clean_clears": 0,
+		"used": {},
+		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
+	}
+
+
+func _outing_open() -> bool:
+	return bool(_outing.get("open", false))
+
+
+func _outing_bump(what: String) -> void:
+	if _outing_open():
+		_outing[what] = int(_outing.get(what, 0)) + 1
+
+
+func _outing_note_beaten(m: Dictionary) -> void:
+	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
+		return
+	var nm: String = _title_case(str(m.get("name", ""))).strip_edges()
+	if nm != "":
+		(_outing["bosses"] as Array).append(nm)
+		_outing["boss_id"] = str(m.get("card_id", ""))
+
+
+func _outing_note_moment(kind: String) -> void:
+	if not _outing_open() or kind == "":
+		return
+	_outing["moment"] = RUN_RECORD.best_moment(str(_outing.get("moment", "")), kind)
+	match kind:
+		"exact":
+			_outing_bump("exact")
+		"boss_blocked":
+			_outing["boss_blocked"] = true
+		"last_heart":
+			_outing["last_heart"] = true
+
+
+func _outing_note_used(it: Dictionary) -> void:
+	if _outing_open() and int(it.get("uid", -1)) >= 0:
+		(_outing["used"] as Dictionary)[str(int(it.get("uid", -1)))] = true
+
+
+## What is in the hand right now, as the journal will remember it: names, which are new
+## finds, how many, and whether a Rare is still untouched. Tokens never come home.
+func _outing_hand() -> Dictionary:
+	var out := {"items": [], "new": [], "rare_unused": false, "face_item": ""}
+	var used: Dictionary = _outing.get("used", {})
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var cid: String = str(it.get("card_id", ""))
+		if cid == "" or BucketRules.is_token(items_by_id.get(cid, {})):
+			continue
+		if bool(it.get("spent", false)) and not bool(it.get("keep_after", false)):
+			continue
+		var nm: String = str(it.get("name", "")).strip_edges()
+		if nm == "":
+			nm = str(items_by_id.get(cid, {}).get("name", cid))
+		nm = _title_case(nm)
+		(out["items"] as Array).append(nm)
+		var on_board: bool = home_cabin != null and home_cabin.has_method("is_cabinet_claimed") and home_cabin.is_cabinet_claimed(cid)
+		if not on_board:
+			(out["new"] as Array).append(nm)
+		## The picture: a new find if there is one, else the first thing in the hand.
+		if str(out["face_item"]) == "" or (not on_board and (out["new"] as Array).size() == 1):
+			out["face_item"] = cid
+		if _item_rank_tier(it) >= 3 and not used.has(str(int(it.get("uid", -1)))):
+			out["rare_unused"] = true
+	return out
+
+
+## The fall, noted while the hand and the monster are still on the table. Undo takes it
+## back; only going home (or starting over) makes it final.
+func _outing_note_down() -> void:
+	if not _outing_open():
+		return
+	var ctx: Dictionary = _defeat_report_ctx()
+	var hand: Dictionary = _outing_hand()
+	var by_id := ""
+	if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster" and not _monster_shrouded(wheel[facing_index]):
+		by_id = str(wheel[facing_index].get("card_id", ""))
+	_outing["down"] = {"by": str(ctx.get("monster", "")), "by_id": by_id, "items": hand["items"], "new": hand["new"], "face_item": hand.get("face_item", "")}
+
+
+## Write the outing into the journal. Runs once per outing, from the two places every
+## outing ends: banking the haul (home) or abandoning the run (lost).
+func _outing_close(outcome: String) -> void:
+	if not _outing_open() or _campaign == null:
+		return
+	_outing["open"] = false
+	var home: bool = outcome == "home"
+	var hand: Dictionary = _outing_hand()
+	var down: Dictionary = _outing.get("down", {}) if typeof(_outing.get("down", null)) == TYPE_DICTIONARY else {}
+	if not home and not down.is_empty():
+		hand["items"] = down.get("items", [])
+		hand["new"] = down.get("new", [])
+		hand["face_item"] = down.get("face_item", "")
+	var face: String = str(down.get("by_id", "")) if not home else str(_outing.get("boss_id", ""))
+	var face_kind := "monster"
+	if face == "":
+		face = str(hand.get("face_item", ""))
+		face_kind = "item"
+	var dare: String = str(_outing.get("dare", ""))
+	var tally := {
+		"home": home,
+		"dungeons": dungeons_cleared,
+		"moves": int(_outing.get("moves", 0)),
+		"exact": int(_outing.get("exact", 0)),
+		"boss_blocked": bool(_outing.get("boss_blocked", false)),
+		"last_heart": bool(_outing.get("last_heart", false)),
+		"clean_clears": int(_outing.get("clean_clears", 0)),
+		"bosses": _outing.get("bosses", []),
+		"hand": (hand["items"] as Array).size(),
+		"rare_unused": bool(hand.get("rare_unused", false)),
+	}
+	var rec: Dictionary = RUN_RECORD.build({
+		"when": Time.get_date_string_from_system(),
+		"outcome": "home" if home else "lost",
+		"start": str(_outing.get("start", "")),
+		"area": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
+		"dungeons": dungeons_cleared,
+		"by": str(down.get("by", "")) if not home else "",
+		"items": hand["items"],
+		"new": hand["new"],
+		"bosses": _outing.get("bosses", []),
+		"moment": str(_outing.get("moment", "")),
+		"dare": dare,
+		"dare_done": RUN_DARES.done(dare, tally),
+		"quip": randi() % 60,
+		"face": face,
+		"face_kind": face_kind,
+	})
+	if home_cabin != null:
+		home_cabin.add_run_record(rec)
+	_postcard_pending = rec
+	_telem("outing_end", {
+		"outcome": str(rec["outcome"]),
+		"dungeons": dungeons_cleared,
+		"bosses": (rec["bosses"] as Array).size(),
+		"dare": dare,
+		"dare_done": bool(rec["dare_done"]),
+	})
+
+
+func _build_postcard_btn() -> void:
+	if postcard_btn != null:
+		return
+	postcard_btn = _pill(PLAYER_COPY.text("postcard.tag", "Postcard"), Color("3a3220"), Color("e8c36a"), _open_postcard)
+	postcard_btn.name = "PostcardTag"
+	postcard_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	postcard_btn.z_index = 120
+	postcard_btn.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	postcard_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	postcard_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	postcard_btn.visible = false
+	add_child(postcard_btn)
+
+
+## The corner tags stack upward from the bottom right, with no gaps for hidden ones.
+func _layout_corner_tags() -> void:
+	var slot := 0
+	for b in [playtest_fab, postcard_btn, whats_new_btn]:
+		if b == null or not (b as Control).visible:
+			continue
+		(b as Control).offset_left = -200
+		(b as Control).offset_right = -16
+		(b as Control).offset_top = -64 - 56 * slot
+		(b as Control).offset_bottom = -16 - 56 * slot
+		slot += 1
+
+
+## Opens the postcard for the outing just finished, or for any outing in the journal.
+func _open_postcard(rec: Dictionary = {}) -> void:
+	var show: Dictionary = rec if not rec.is_empty() else _postcard_pending
+	if show.is_empty() or in_tutorial:
+		return
+	if postcard_card == null:
+		postcard_card = POSTCARD.new()
+		add_child(postcard_card)
+		postcard_card.setup()
+		postcard_card.copied.connect(func(_t: String) -> void: _telem("postcard_copy", {}))
+	postcard_card.open_postcard(show)
+	if rec.is_empty():
+		_postcard_pending = {}
+	_telem("postcard_open", {"outcome": str(show.get("outcome", ""))})
+	if sfx:
+		sfx.play("open", -12.0)
+	_sync_playtest_chrome()
+
+
 ## The "What's new" tag sits above Feedback while an unread note is waiting, at the
 ## cabin only. Reading the note puts it away until the next one.
 func _build_whats_new_btn() -> void:
@@ -10350,10 +10579,6 @@ func _build_whats_new_btn() -> void:
 	whats_new_btn.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	whats_new_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	whats_new_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	whats_new_btn.offset_left = -200
-	whats_new_btn.offset_top = -120
-	whats_new_btn.offset_right = -16
-	whats_new_btn.offset_bottom = -72
 	whats_new_btn.visible = false
 	add_child(whats_new_btn)
 
@@ -10427,6 +10652,7 @@ func _fly_tip_rect() -> Rect2:
 ## Show a moment banner. At most one per fight; the last-heart clear always shows, since
 ## it belongs to the dungeon, not the fight. Never waits and never blocks input.
 func _moment(kind: String) -> void:
+	_outing_note_moment(kind)
 	if kind == "" or in_tutorial or _qa_instant():
 		return
 	if _moment_used_fight and kind != "last_heart":
@@ -12019,7 +12245,11 @@ func _sync_playtest_chrome() -> void:
 	if whats_new_btn:
 		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
-		whats_new_btn.visible = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible) and whats_new_due()
+		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
+		whats_new_btn.visible = tags_ok and whats_new_due()
+		if postcard_btn:
+			postcard_btn.visible = tags_ok and not _postcard_pending.is_empty()
+	_layout_corner_tags()
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
 		## The hint sits on Play Latest. Hide it while those dev buttons are up.
@@ -13654,6 +13884,7 @@ func _player_down(skip_pose: bool = false) -> void:
 	## Gather the run report before the hand and the facing seat are cleared.
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
+	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1
 	_refresh()
@@ -13964,6 +14195,7 @@ func _capture_run() -> Dictionary:
 		"num_items_at_combat": num_items_at_combat,
 		"mobs_defeated": mobs_defeated,
 		"hp_loss_events": hp_loss_events,
+		"outing": _outing.duplicate(true),
 		"bleed_hold": _bleed_hold,
 		"bleed_losses": _bleed_losses,
 		"lost_hp_this_combat": lost_hp_this_combat,
@@ -14319,6 +14551,8 @@ func _restore_run(snap: Dictionary) -> void:
 	num_items_at_combat = int(snap.get("num_items_at_combat", num_items_at_combat))
 	mobs_defeated = int(snap.get("mobs_defeated", mobs_defeated))
 	hp_loss_events = int(snap.get("hp_loss_events", hp_loss_events))
+	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
+		_outing = (snap["outing"] as Dictionary).duplicate(true)
 	_bleed_hold = int(snap.get("bleed_hold", 0))
 	_bleed_losses = int(snap.get("bleed_losses", 0))
 	lost_hp_this_combat = bool(snap.get("lost_hp_this_combat", false))
@@ -30630,6 +30864,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 		## Seen/used ledger only. The gold star stays until the unique is on the cabinet.
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
+		_outing_note_used(it)
 	var id: String = str(it.get("card_id", ""))
 	var cat: Dictionary = items_by_id.get(id, {})
 	var hint: String = _log_hint_of(it)
@@ -35390,6 +35625,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	_apply_face_lock(leave, dest)
 	if spend_move:
 		moves_left = maxi(0, moves_left - 1)
+		_outing_bump("moves")
 	_note_crab_move_step()
 	_log("on_item_use", "Move %s" % str(wheel[dest].get("name", "?")))
 	_show_faced_monster()
