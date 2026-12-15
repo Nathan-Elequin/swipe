@@ -47,6 +47,32 @@
     font-size: 13px; pointer-events: none; display: none;
   }
   .tip b { color: var(--gold); }
+  select { background: #2c251e; color: var(--ink); border: 1px solid var(--line); padding: 5px 8px; font: inherit; }
+  .board.wide { grid-template-columns: 1fr 1fr; }
+  .board.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .col .note { color: var(--muted); font-size: 12px; padding: 8px 10px 0; margin: 0; }
+  .col .empty { color: var(--muted); font-size: 13px; padding: 14px 10px; margin: 0; }
+  .srows { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 14px; }
+  .srow { display: grid; grid-template-columns: 11em 1fr 5.5em; gap: 8px; align-items: center; min-height: 22px; }
+  .srow .lab { font-size: 13px; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .srow .lab img { width: 24px; height: 24px; image-rendering: pixelated; object-fit: contain; flex: none; }
+  .srow .val { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .stack { display: flex; gap: 2px; height: 14px; }
+  .stack .seg { height: 100%; min-width: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 10px 0; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 8px 20px 4px; }
+  .tile { background: var(--card); border: 1px solid var(--line); padding: 10px 12px; }
+  .tile .big { font-size: 26px; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .what { font-size: 12px; color: var(--muted); }
+  .tile .sub { font-size: 12px; color: var(--gold); }
+  table.pl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.pl th, table.pl td { padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }
+  table.pl th { color: var(--muted); font-weight: normal; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+  table.pl th:first-child, table.pl td:first-child { text-align: left; font-family: Consolas, monospace; }
+  .scroll { max-height: 26em; overflow: auto; }
+  .o-dead { background: #eb6263; } .o-leave { background: #338ced; } .o-stopped { background: #d28e05; } .o-win { background: #00a888; }
+  .plain { background: #c4a574; }
 </style>
 </head>
 <body>
@@ -56,6 +82,10 @@
     <input id="url" type="text" placeholder="https://swipe-playtest-inbox.vaelequin.workers.dev">
     <input id="token" type="password" placeholder="shared Send token">
     <label><input id="test" type="checkbox" checked> Include F5</label>
+    <select id="rows" title="How far back to count. Longer reads the newest 20,000 events and takes a little more time to load.">
+      <option value="4000">Recent history</option>
+      <option value="20000">Longer history</option>
+    </select>
     <button id="load" type="button">Load live</button>
     <button id="example" type="button">Example</button>
   </div>
@@ -65,30 +95,57 @@
   <button type="button" class="tab on" data-sec="survive" title="Of dungeons that included this card, how often the player lived. Items and monsters. Compared only inside the same rank band (Common/Uncommon/Rare or Minion/Elite/Boss).">Survive</button>
   <button type="button" class="tab" data-sec="popularity" title="When this item was one of two pick-two cards, how often they took it. Rerolls count as a miss. Opening six do not count.">Popularity</button>
   <button type="button" class="tab" data-sec="keep" title="Of wins where they had this item, how often it was still in a hotbar seat. Spent still counts.">Keep</button>
+  <button type="button" class="tab" data-sec="ends" title="How runs ended, which dungeon they ended in, and which monster the player was fighting when defeated.">Where runs end</button>
+  <button type="button" class="tab" data-sec="players" title="How many runs each player started, how many came back for a second run, and how long they played.">Players</button>
 </div>
 <p class="hint" id="hint"></p>
+<div class="tiles" id="tiles"></div>
 <div class="board" id="board"></div>
 <div class="tip" id="tip"></div>
 <script src="telemetry-art.js"></script>
+<script src="telemetry-ranks.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const ART = window.ART || {};
+const RANKS = window.RANKS || { items: {}, monsters: {} };
 const N_MIN = 8;
 const ITEM_TIER_NAME = { 1: "Common", 2: "Uncommon", 3: "Rare" };
 const MONSTER_TIER_NAME = { 1: "Minion", 2: "Elite", 3: "Boss" };
 function tierBand(t) {
+  if (!t) return "No rank";
   return (ITEM_TIER_NAME[t] || t) + " / " + (MONSTER_TIER_NAME[t] || t);
 }
+// Today's events name the card but not its rank, so the rank comes from the card list.
+function rankOf(row, kind) {
+  const known = (kind === "monster" ? RANKS.monsters : RANKS.items)[row.id];
+  if (known) return Number(known[0]) || 0;
+  return Number(row.tier) || 0;
+}
+function nameOf(id, kind) {
+  const known = (kind === "monster" ? RANKS.monsters : RANKS.items)[id] || RANKS.items[id] || RANKS.monsters[id];
+  return known ? known[1] : id;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+const OUTCOMES = [
+  { key: "dead", label: "Defeated", cls: "o-dead", tip: "The player died in this dungeon." },
+  { key: "leave", label: "Left for home", cls: "o-leave", tip: "The player took their loot home after clearing this dungeon." },
+  { key: "stopped", label: "Quit mid-run", cls: "o-stopped", tip: "The player closed the game or started over with the run unfinished." },
+  { key: "win", label: "Won", cls: "o-win", tip: "The run ended in a win." },
+];
 const HINT = {
-  survive: "Survive — lived the dungeon. Grey until 8 samples in that tier. Red is worse for the player than the rest of this column.",
-  popularity: "Popularity — took it from pick-two. Opening six are not here. Grey until 8 offers.",
-  keep: "Keep — still in a hotbar seat when they won. Spent still counts. Grey until 8 wins with it.",
+  survive: "Survive — lived the dungeon. Grey until 8 samples in that rank. Red is worse for the player than the rest of this column. An item counts for a dungeon when the player picked it or used it there; an item carried in and never used is not seen yet.",
+  popularity: "Popularity — took it when it was one of the two items on offer. A reroll counts as a miss for both. Items that arrive with a monster are not here. Grey until 8 offers.",
+  keep: "Keep — still in a hotbar seat when they won. Spent still counts. Grey until 8 wins with it. The game no longer reports what was in the hand at a win, so only plays from older builds show here.",
+  ends: "Where runs end — every finished run, by how it ended and which dungeon it ended in. Tutorial plays are left out.",
+  players: "Players — each player is one anonymous code. A session is one opening of the game, measured from its first recorded action to its last.",
 };
 const TIPS = {
-  survive_item: (r, v) => `<b>Survive ${fmt(v)}</b><br>Of dungeons where this was in the hand (opening six, a pick, or carried in), how often they lived. ${r.held || 0} dungeons, ${r.held_win || 0} lived.`,
-  survive_mon: (r, v) => `<b>Survive ${fmt(v)}</b><br>Of dungeons where this sat on the wheel, how often they lived. ${r.seated || 0} dungeons, ${r.seated_win || 0} lived.`,
-  popularity: (r, v) => `<b>Take ${fmt(v)}</b><br>When this was one of two pick-two cards, how often they took it. Rerolls count as a miss. ${r.taken || 0} of ${r.offered || 0} offers.`,
-  keep: (r, v) => `<b>Keep ${fmt(v)}</b><br>Of wins where they had this, how often it was still in a hotbar seat (spent still counts). ${r.claimed || 0} of ${r.held_win || 0} wins.`,
+  survive_item: (r, v) => `<b>${esc(nameOf(r.id, "item"))} — survive ${fmt(v)}</b><br>Of dungeons where the player picked or used this item, how often they lived. ${r.held || 0} dungeons, ${r.held_win || 0} lived.`,
+  survive_mon: (r, v) => `<b>${esc(nameOf(r.id, "monster"))} — survive ${fmt(v)}</b><br>Of dungeons where this monster was placed on the wheel or fought, how often they lived. ${r.seated || 0} dungeons, ${r.seated_win || 0} lived.`,
+  popularity: (r, v) => `<b>${esc(nameOf(r.id, "item"))} — take ${fmt(v)}</b><br>When this was one of the two items on offer, how often they took it. A reroll counts as a miss. ${r.taken || 0} of ${r.offered || 0} offers.`,
+  keep: (r, v) => `<b>${esc(nameOf(r.id, "item"))} — keep ${fmt(v)}</b><br>Of wins where they had this, how often it was still in a hotbar seat (spent still counts). ${r.claimed || 0} of ${keptWins(r)} wins.`,
 };
 
 $("url").value = localStorage.getItem("swipe_pt_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev";
@@ -105,6 +162,58 @@ const EXAMPLE = {
   sessions: 12,
   events: 90,
   dungeons: { win: 14, dead: 8 },
+  drafts: { offers: 52, picked: 45, passed: 7 },
+  runs: {
+    total: 19,
+    outcomes: { dead: 8, leave: 7, win: 0, stopped: 4 },
+    in_progress: 1,
+    cut_off: 0,
+    tutorial: { win: 9, dead: 0, other: 1 },
+    by_mode: { adventure: 20 },
+    where_end: [
+      { n: 1, reached: 19, cleared: 14, clear_rate: 73.7, dead: 3, leave: 2, win: 0, stopped: 2 },
+      { n: 2, reached: 12, cleared: 9, clear_rate: 75, dead: 2, leave: 3, win: 0, stopped: 1 },
+      { n: 3, reached: 6, cleared: 3, clear_rate: 50, dead: 2, leave: 2, win: 0, stopped: 1 },
+      { n: 4, reached: 1, cleared: 0, clear_rate: 0, dead: 1, leave: 0, win: 0, stopped: 0 },
+    ],
+    defeated_by: [
+      { id: "dragon", tier: 3, n: 3 },
+      { id: "hornet_swarm", tier: 2, n: 2 },
+      { id: "golem", tier: 2, n: 2 },
+      { id: "skeleton", tier: 1, n: 1 },
+    ],
+  },
+  players: {
+    total: 9,
+    with_run: 7,
+    second_run: 5,
+    second_run_rate: 71.4,
+    two_sessions: 4,
+    by_runs: [
+      { runs: "0", players: 2 }, { runs: "1", players: 2 }, { runs: "2", players: 2 },
+      { runs: "3", players: 1 }, { runs: "4", players: 1 }, { runs: "5+", players: 1 },
+    ],
+    rows: [
+      { anon: "3fa9c1", sessions: 3, minutes: 96.5, runs: 6, defeats: 3, left: 2, stopped: 1, deepest: 3 },
+      { anon: "b07e22", sessions: 2, minutes: 51, runs: 4, defeats: 1, left: 2, stopped: 1, deepest: 3 },
+      { anon: "91d4aa", sessions: 2, minutes: 38.2, runs: 3, defeats: 2, left: 1, stopped: 0, deepest: 2 },
+      { anon: "c2e810", sessions: 1, minutes: 22, runs: 2, defeats: 1, left: 1, stopped: 0, deepest: 2 },
+      { anon: "5d6f03", sessions: 2, minutes: 19.4, runs: 2, defeats: 1, left: 0, stopped: 1, deepest: 1 },
+      { anon: "e8a177", sessions: 1, minutes: 9, runs: 1, defeats: 0, left: 1, stopped: 0, deepest: 1 },
+      { anon: "0c44b9", sessions: 1, minutes: 4.5, runs: 1, defeats: 0, left: 0, stopped: 1, deepest: 0 },
+      { anon: "77aa3e", sessions: 1, minutes: 0.6, runs: 0, defeats: 0, left: 0, stopped: 0, deepest: 0 },
+      { anon: "a91f5c", sessions: 1, minutes: 0.2, runs: 0, defeats: 0, left: 0, stopped: 0, deepest: 0 },
+    ],
+  },
+  session_length: {
+    n: 14,
+    median_min: 14.5,
+    mean_min: 17.2,
+    buckets: [
+      { label: "Under 1 min", n: 2 }, { label: "1 to 5 min", n: 2 }, { label: "5 to 15 min", n: 3 },
+      { label: "15 to 30 min", n: 4 }, { label: "30 to 60 min", n: 3 }, { label: "Over an hour", n: 0 },
+    ],
+  },
   items: [
     { id: "healing_potion", tier: 1, offered: 18, taken: 15, pick_rate: 83.3, held: 16, held_win: 12, win_rate: 75, claimed: 11, claim_rate: 91.7 },
     { id: "net", tier: 1, offered: 14, taken: 9, pick_rate: 64.3, held: 12, held_win: 8, win_rate: 66.7, claimed: 7, claim_rate: 87.5 },
@@ -162,6 +271,11 @@ function setSec(sec) {
   if (DATA) draw();
 }
 
+// Wins where the game also reported what was still in the hand.
+function keptWins(row) {
+  return (row.kept_wins == null ? row.held_win : row.kept_wins) || 0;
+}
+
 function metric(row, kind) {
   if (SEC === "survive") {
     const v = kind === "monster" ? row.survive_rate : row.win_rate;
@@ -169,7 +283,7 @@ function metric(row, kind) {
     return { value: v, n: n || 0, tip: kind === "monster" ? "survive_mon" : "survive_item" };
   }
   if (SEC === "popularity") return { value: row.pick_rate, n: row.offered || 0, tip: "popularity" };
-  return { value: row.claim_rate, n: row.held_win || 0, tip: "keep" };
+  return { value: row.claim_rate, n: keptWins(row), tip: "keep" };
 }
 
 function sortRows(rows, kind) {
@@ -254,28 +368,264 @@ function band(title, rows, kind) {
   return wrap;
 }
 
-function draw() {
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function hover(node, html) {
+  node.addEventListener("pointerenter", (ev) => {
+    $("tip").innerHTML = typeof html === "function" ? html() : html;
+    $("tip").style.display = "block";
+    moveTip(ev);
+  });
+  node.addEventListener("pointermove", moveTip);
+  node.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+}
+
+function panel(title, note) {
+  const col = el("div", "col");
+  col.appendChild(el("h2", "", title));
+  if (note) col.appendChild(el("p", "note", note));
+  return col;
+}
+
+function tile(big, what, sub) {
+  const t = el("div", "tile");
+  t.appendChild(el("div", "big", big));
+  t.appendChild(el("div", "what", what));
+  if (sub) t.appendChild(el("div", "sub", sub));
+  return t;
+}
+
+function count(n, one, many) {
+  return n + " " + (n === 1 ? one : many);
+}
+
+// A plain bar: label, one fill sized against `max`, a value on the right.
+function simpleRow(label, value, max, text, tipHtml, art) {
+  const row = el("div", "srow");
+  const lab = el("div", "lab");
+  if (art) {
+    const img = document.createElement("img");
+    img.src = art;
+    img.alt = "";
+    lab.appendChild(img);
+  }
+  lab.appendChild(document.createTextNode(label));
+  row.appendChild(lab);
+  const track = el("div", "track");
+  const fill = el("div", "fill plain");
+  fill.style.width = (max ? Math.max(0, Math.min(100, (100 * value) / max)) : 0) + "%";
+  track.appendChild(fill);
+  row.appendChild(track);
+  row.appendChild(el("div", "val", text));
+  if (tipHtml) hover(row, tipHtml);
+  return row;
+}
+
+function drawCards() {
   const board = $("board");
-  board.innerHTML = "";
-  const items = DATA.items || [];
-  const mons = DATA.monsters || [];
-  for (const t of [1, 2, 3]) {
-    const col = document.createElement("div");
-    col.className = "col";
-    const h = document.createElement("h2");
-    h.textContent = tierBand(t);
-    h.title = "Items compared inside " + (ITEM_TIER_NAME[t] || t) + "; monsters inside " + (MONSTER_TIER_NAME[t] || t) + ". Never mixed with the other columns.";
+  const kinds = SEC === "survive" ? ["item", "monster"] : ["item"];
+  const rows = { item: DATA.items || [], monster: DATA.monsters || [] };
+  const shown = (r, kind) => metric(r, kind).n > 0;
+  const tiers = [1, 2, 3];
+  if (kinds.some((k) => rows[k].some((r) => rankOf(r, k) === 0 && shown(r, k)))) tiers.push(0);
+  board.className = tiers.length === 4 ? "board four" : "board";
+  for (const t of tiers) {
+    const col = el("div", "col");
+    const h = el("h2", "", tierBand(t));
+    h.title = t
+      ? "Items compared inside " + ITEM_TIER_NAME[t] + "; monsters inside " + MONSTER_TIER_NAME[t] + ". Never mixed with the other columns."
+      : "Cards with no rank, or not in the card list yet.";
     col.appendChild(h);
-    const it = items.filter((r) => Number(r.tier) === t);
-    const mo = mons.filter((r) => Number(r.tier) === t);
-    if (SEC === "survive") {
-      col.appendChild(band("Items", it, "item"));
-      col.appendChild(band("Monsters", mo, "monster"));
-    } else {
-      col.appendChild(band("Items", it, "item"));
+    for (const kind of kinds) {
+      const mine = rows[kind].filter((r) => rankOf(r, kind) === t && shown(r, kind));
+      col.appendChild(band(kind === "monster" ? "Monsters" : "Items", mine, kind));
     }
     board.appendChild(col);
   }
+}
+
+function drawEnds() {
+  const board = $("board");
+  board.className = "board wide";
+  const runs = DATA.runs || {};
+  const total = runs.total || 0;
+  const out = runs.outcomes || {};
+  const tut = runs.tutorial || {};
+  const tutN = (tut.win || 0) + (tut.dead || 0) + (tut.other || 0);
+
+  const tiles = $("tiles");
+  tiles.appendChild(tile(String(total), "finished runs", runs.in_progress ? count(runs.in_progress, "run", "runs") + " still being played" : ""));
+  for (const o of OUTCOMES) {
+    if (o.key === "win" && !out.win) continue;
+    tiles.appendChild(tile(String(out[o.key] || 0), o.label.toLowerCase(), total ? fmt((100 * (out[o.key] || 0)) / total) + " of runs" : ""));
+  }
+  if (tiles.children.length < 5) tiles.appendChild(tile(String(tutN), "tutorial plays", "not counted as runs"));
+
+  const where = runs.where_end || [];
+  const legend = () => {
+    const l = el("div", "legend");
+    for (const o of OUTCOMES) {
+      if (o.key === "win" && !out.win) continue;
+      const item = el("span");
+      item.appendChild(el("i", o.cls));
+      item.appendChild(document.createTextNode(o.label));
+      l.appendChild(item);
+    }
+    return l;
+  };
+
+  const ends = panel("Which dungeon runs ended in", "Each bar is the runs that ended in that dungeon: defeated there, left for home after clearing it, or quit there.");
+  ends.appendChild(legend());
+  const endRows = el("div", "srows");
+  const most = Math.max(1, ...where.map((d) => OUTCOMES.reduce((a, o) => a + (d[o.key] || 0), 0)));
+  for (const d of where) {
+    const here = OUTCOMES.reduce((a, o) => a + (d[o.key] || 0), 0);
+    const row = el("div", "srow");
+    row.appendChild(el("div", "lab", "Dungeon " + d.n));
+    const stack = el("div", "stack");
+    for (const o of OUTCOMES) {
+      const n = d[o.key] || 0;
+      if (!n) continue;
+      const seg = el("div", "seg " + o.cls);
+      seg.style.width = (100 * n) / most + "%";
+      hover(seg, `<b>Dungeon ${d.n} — ${o.label.toLowerCase()}: ${n}</b><br>${o.tip}`);
+      stack.appendChild(seg);
+    }
+    row.appendChild(stack);
+    row.appendChild(el("div", "val", count(here, "run", "runs")));
+    endRows.appendChild(row);
+  }
+  if (!where.length) ends.appendChild(el("p", "empty", "No finished runs yet."));
+  ends.appendChild(endRows);
+  board.appendChild(ends);
+
+  const clear = panel("How often each dungeon is cleared", "Of the runs that reached a dungeon, the share that cleared it.");
+  const clearRows = el("div", "srows");
+  for (const d of where) {
+    clearRows.appendChild(simpleRow(
+      "Dungeon " + d.n, d.clear_rate || 0, 100, fmt(d.clear_rate) + " · " + d.cleared + " of " + d.reached,
+      `<b>Dungeon ${d.n} — cleared ${fmt(d.clear_rate)}</b><br>${count(d.reached, "run", "runs")} reached it, ${d.cleared} cleared it.`
+    ));
+  }
+  if (!where.length) clear.appendChild(el("p", "empty", "No finished runs yet."));
+  clear.appendChild(clearRows);
+  board.appendChild(clear);
+
+  const foes = panel("Fighting when defeated", "The monster the player was fighting when the run ended in defeat. The game does not report the killing blow yet, so this is the fight they were in.");
+  const foeRows = el("div", "srows");
+  const by = runs.defeated_by || [];
+  const top = Math.max(1, ...by.map((m) => m.n));
+  for (const m of by) {
+    const rank = MONSTER_TIER_NAME[rankOf(m, "monster")] || "";
+    const label = m.id ? nameOf(m.id, "monster") : "Not in a fight";
+    foeRows.appendChild(simpleRow(
+      label, m.n, top, count(m.n, "defeat", "defeats"),
+      `<b>${esc(label)}${rank ? " (" + rank + ")" : ""}</b><br>${count(m.n, "run", "runs")} ended in defeat during this fight.`,
+      ART[m.id]
+    ));
+  }
+  if (!by.length) foes.appendChild(el("p", "empty", "No defeats yet."));
+  foes.appendChild(foeRows);
+  board.appendChild(foes);
+
+  const how = panel("How runs ended", "All finished runs. Quit mid-run means the game was closed, or a new run started, with the run unfinished.");
+  const howRows = el("div", "srows");
+  for (const o of OUTCOMES) {
+    const n = out[o.key] || 0;
+    if (o.key === "win" && !n) continue;
+    const row = simpleRow(o.label, n, total, n + " · " + (total ? fmt((100 * n) / total) : "—"), `<b>${o.label}: ${n} of ${count(total, "run", "runs")}</b><br>${o.tip}`);
+    row.querySelector(".fill").className = "fill " + o.cls;
+    howRows.appendChild(row);
+  }
+  how.appendChild(howRows);
+  const d = DATA.drafts;
+  if (d && d.offers) {
+    how.appendChild(el("p", "note", "Item offers in these runs: " + d.offers + " shown, " + d.picked + " taken, " + d.passed + " passed or rerolled."));
+    how.appendChild(el("p", "note", " "));
+  }
+  board.appendChild(how);
+}
+
+function drawPlayers() {
+  const board = $("board");
+  board.className = "board wide";
+  const p = DATA.players || {};
+  const len = DATA.session_length || {};
+  const mins = (v) => (v == null ? "—" : v + " min");
+
+  const tiles = $("tiles");
+  tiles.appendChild(tile(String(p.total || 0), "players", "opened the game"));
+  tiles.appendChild(tile(String(p.with_run || 0), "started a run", p.total ? fmt((100 * (p.with_run || 0)) / p.total) + " of players" : ""));
+  tiles.appendChild(tile(String(p.second_run || 0), "started a second run", p.with_run ? fmt(p.second_run_rate) + " of those who ran once" : ""));
+  tiles.appendChild(tile(String(p.two_sessions || 0), "came back another time", p.total ? fmt((100 * (p.two_sessions || 0)) / p.total) + " of players" : ""));
+  tiles.appendChild(tile(mins(len.median_min), "typical session", "average " + mins(len.mean_min)));
+
+  const perPlayer = panel("Runs started per player", "How many players started this many runs.");
+  const bands = p.by_runs || [];
+  const mostP = Math.max(1, ...bands.map((b) => b.players));
+  const bandRows = el("div", "srows");
+  for (const b of bands) {
+    const label = b.runs === "0" ? "No runs" : b.runs === "1" ? "1 run" : b.runs + " runs";
+    bandRows.appendChild(simpleRow(label, b.players, mostP, count(b.players, "player", "players"), `<b>${label}</b><br>${count(b.players, "player", "players")}.`));
+  }
+  perPlayer.appendChild(bandRows);
+  board.appendChild(perPlayer);
+
+  const lengths = panel("Session length", "One session is one opening of the game. " + (len.n || 0) + " sessions counted.");
+  const buckets = len.buckets || [];
+  const mostS = Math.max(1, ...buckets.map((b) => b.n));
+  const lenRows = el("div", "srows");
+  for (const b of buckets) {
+    lenRows.appendChild(simpleRow(b.label, b.n, mostS, count(b.n, "session", "sessions"), `<b>${b.label}</b><br>${count(b.n, "session", "sessions")}.`));
+  }
+  lengths.appendChild(lenRows);
+  board.appendChild(lengths);
+
+  const each = panel("Each player", "One row per anonymous player code. Deepest is the most dungeons cleared in one run.");
+  each.style.gridColumn = "1 / -1";
+  const wrap = el("div", "scroll");
+  const table = el("table", "pl");
+  const head = el("tr");
+  for (const h of ["Player", "Sessions", "Minutes", "Runs", "Defeated", "Left for home", "Quit mid-run", "Deepest"]) head.appendChild(el("th", "", h));
+  table.appendChild(head);
+  for (const r of p.rows || []) {
+    const tr = el("tr");
+    for (const v of [r.anon, r.sessions, r.minutes, r.runs, r.defeats, r.left, r.stopped, r.deepest]) tr.appendChild(el("td", "", String(v)));
+    table.appendChild(tr);
+  }
+  wrap.appendChild(table);
+  each.appendChild(wrap);
+  board.appendChild(each);
+}
+
+function draw() {
+  $("board").innerHTML = "";
+  $("tiles").innerHTML = "";
+  if (SEC === "ends") drawEnds();
+  else if (SEC === "players") drawPlayers();
+  else drawCards();
+}
+
+function day(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function windowText(data) {
+  const w = data.window;
+  if (!w || !w.rows) return "No events stored yet.";
+  let text = "Counting " + w.rows.toLocaleString() + " events from " + day(w.first_at) + " to " + day(w.last_at) + ".";
+  if (w.cut_short) {
+    text += $("rows").value === "20000"
+      ? " Older events are not counted."
+      : " Older events are not counted. Switch to Longer history to reach further back.";
+  }
+  return text;
 }
 
 async function loadLive() {
@@ -286,14 +636,14 @@ async function loadLive() {
   $("status").textContent = "Loading…";
   try {
     const test = $("test").checked ? "&test=1" : "";
-    const res = await fetch(url + "?view=telemetry" + test, {
+    const res = await fetch(url + "?view=telemetry" + test + "&rows=" + $("rows").value, {
       headers: { "X-Swipe-Playtest": token },
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.status);
     DATA = data;
     draw();
-    $("status").textContent = "Live. " + (data.counted || "");
+    $("status").textContent = "Live. " + (data.counted || "") + " " + windowText(data);
   } catch (e) {
     $("status").textContent = "Could not load: " + e.message;
   }
@@ -302,7 +652,7 @@ async function loadLive() {
 function showExample() {
   DATA = EXAMPLE;
   draw();
-  $("status").textContent = "Example. Invented bars. Gold dash is this column's average. Load live after an F5 campaign dungeon.";
+  $("status").textContent = "Example. Invented numbers. In the card tabs the gold dash is that column's average. Load live to see real plays.";
 }
 
 setSec("survive");
