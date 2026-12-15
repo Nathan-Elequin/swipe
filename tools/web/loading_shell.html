@@ -298,6 +298,10 @@ const NIB_LINE_MS = 4200;
 	}
 
 	function setProgress(current, total) {
+		// Once the download is in, late size reports must not bring the numbers back.
+		if (bar.classList.contains('unpacking')) {
+			return;
+		}
 		const all = Math.max(total || 0, knownTotal);
 		if (!(current > 0) || !(all > 0)) {
 			return;
@@ -427,13 +431,13 @@ const NIB_LINE_MS = 4200;
 			return;
 		}
 		const ask = document.getElementById('small-screen');
+		statusOverlay.style.visibility = 'visible';
 		ask.style.display = 'block';
-		document.getElementById('load-nib').style.display = 'none';
+		nibRow.style.display = 'none';
 		bar.style.display = 'none';
 		numRow.style.display = 'none';
 		document.getElementById('small-screen-go').addEventListener('click', () => {
 			ask.style.display = 'none';
-			document.getElementById('load-nib').style.display = '';
 			beginGame();
 		}, { once: true });
 	}
@@ -457,6 +461,7 @@ const NIB_LINE_MS = 4200;
 			}
 			setUnpacking();
 			what.textContent = 'Lighting the lanterns';
+			count.textContent = '';
 			setTimeout(() => setStatusMode('hidden'), READY_WAIT_MS);
 		}, displayFailureNotice);
 	}
