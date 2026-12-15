@@ -7,6 +7,7 @@ const SAVE_PATH := "user://campaign_save.json"
 ## The descent left at the packing room, so closing the tab there does not lose it.
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
+const AREA_RULES := preload("res://scripts/area_rules.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
@@ -1271,11 +1272,21 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 		2: int(mix.get("tough", 0)),
 		3: int(mix.get("deadly", 0)),
 	}
+	## House rules, off unless switched on: an area deals its own monsters first.
+	var home: Array = []
+	if AREA_RULES.favour_home():
+		for hm in open:
+			if str((hm as Dictionary).get("pool", "")) == biome_id:
+				home.append(hm)
 	var chosen: Array = []
 	for tier in [3, 1, 2]:
 		var left: int = int(want.get(tier, 0))
 		while left > 0:
-			var id := _pull_bagged(rng, open, chosen, tier, seen, false)
+			var id := ""
+			if not home.is_empty():
+				id = _pull_bagged(rng, home, chosen, tier, seen, false)
+			if id == "":
+				id = _pull_bagged(rng, open, chosen, tier, seen, false)
 			if id == "":
 				id = _pull_bagged(rng, open, chosen, tier, seen, true)
 			if id == "":
@@ -1283,7 +1294,11 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 			chosen.append(id)
 			left -= 1
 	while chosen.size() < need:
-		var filler := _pull_bagged(rng, open, chosen, 0, seen, true)
+		var filler := ""
+		if not home.is_empty():
+			filler = _pull_bagged(rng, home, chosen, 0, seen, false)
+		if filler == "":
+			filler = _pull_bagged(rng, open, chosen, 0, seen, true)
 		if filler == "":
 			break
 		var ft := _tier_of_id(open, filler)

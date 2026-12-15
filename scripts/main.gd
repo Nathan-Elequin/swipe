@@ -40,6 +40,7 @@ const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
+const AREA_RULES := preload("res://scripts/area_rules.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
@@ -3240,8 +3241,47 @@ func _qa_busy() -> bool:
 	return OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)
 
 
+## The house rule of the area the outing is in, or {} (always {} while every rule is
+## switched off, in the tutorial, and in Endless).
+func _area_rule() -> Dictionary:
+	if not AREA_RULES.enabled() or not _campaign_on or _campaign == null or in_tutorial or not in_delve:
+		return {}
+	if _endless_run():
+		return {}
+	return AREA_RULES.rule_for(CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state))
+
+
+## Moves you start each dungeon with: 3, unless the area's house rule says otherwise.
+func _moves_max() -> int:
+	if not in_delve:
+		return 0
+	return maxi(1, DELVE_MOVES + AREA_RULES.moves_delta(_area_rule()))
+
+
+## A dungeon in this area is starting: hand over what the house rule gives and say it.
+func _area_rule_enter() -> void:
+	var rule: Dictionary = _area_rule()
+	if rule.is_empty():
+		return
+	var extra: int = AREA_RULES.extra_rerolls(rule)
+	if extra > 0:
+		CAMPAIGN_SHELL.normalize(_campaign.state)
+		var run: Dictionary = _campaign.state["run"]
+		run["rerolls"] = int(run.get("rerolls", 0)) + extra
+		_campaign.write()
+	var line: String = AREA_RULES.line(rule)
+	_log("var", "House rule: %s" % line)
+	if line == "" or _qa_instant():
+		return
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(PLAYER_COPY.fill("area.house_rule", {"rule": line}, "House rule. {rule}"))
+
+
 func _reset_moves() -> void:
-	moves_left = DELVE_MOVES if in_delve else 0
+	moves_left = _moves_max()
 	_move_busy = false
 	_howto_move_shown = false
 
@@ -4248,6 +4288,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	## If splash already started the kit, set_biome short-circuits — no preprocess flash.
 	_sync_biome_ambient()
 	_reset_moves()
+	_area_rule_enter()
 	dungeon_index = 1 if endless else index + 1
 	dungeons_cleared = 0
 	if endless:
@@ -5236,6 +5277,7 @@ func _delve_continue() -> void:
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index})
 	_refresh()
 	_reset_moves()
+	_area_rule_enter()
 	_fill_delve_pools()
 	_empty_wheel(DELVE_SEATS)
 	if used_splash:
@@ -10777,6 +10819,7 @@ func _open_rules_card(start_page: String = "basics") -> void:
 		await settings_ui.close_menu()
 	if fly_tip:
 		fly_tip.hide_plate()
+	rules_card.house_rule = AREA_RULES.line(_area_rule())
 	rules_card.open_card(start_page)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -14557,11 +14600,15 @@ func _undo_in_scope() -> bool:
 	# No Undo after defeat — spotlight sequence only offers Limp home / Quick start.
 	if phase == "defeat":
 		return false
+	if AREA_RULES.no_undo(_area_rule()):
+		return false
 	return phase == "fighting" or phase == "ready" or phase == "slaying" or phase == "victory"
 
 
 func _undo_can_undo() -> bool:
 	if in_tutorial or _shroud_blocks_undo or _undo_frozen:
+		return false
+	if AREA_RULES.no_undo(_area_rule()):
 		return false
 	if _undo_inflight:
 		return true
@@ -14906,6 +14953,8 @@ func _cancel_bear_trap_snap() -> void:
 
 func _on_undo() -> void:
 	if in_tutorial or _undo_busy or phase == "defeat" or _undo_frozen:
+		return
+	if AREA_RULES.no_undo(_area_rule()):
 		return
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
@@ -15871,7 +15920,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			moves_left += 1
 			_sync_move_ui()
 			if wheel_view and wheel_view.has_method("set_moves"):
-				wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+				wheel_view.set_moves(moves_left, _moves_max())
 			JUICE_ITEMS.exhaustion_use_flash(self, Vector2.ZERO, exh_moves_at)
 			await _crab_pop_move_count()
 			if wheel_view != null and wheel_view.has_method("punch_moves"):
@@ -19376,7 +19425,7 @@ func _speed_demon_on_spin() -> void:
 		_log("on_spin", "Nitrous Toxide — Gain 2 Moves  →  %s" % moves_left)
 		_sync_move_ui()
 		if wheel_view and wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		await _crab_pop_move_count()
 		if sfx:
 			sfx.play_event(&"wheel.num_tick_finish")
@@ -26909,7 +26958,7 @@ func _quicksand_crab_on_spin() -> void:
 	_log("on_spin", "Quicksand Crab — Gain 1 Move  →  %s" % moves_left)
 	_sync_move_ui()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+		wheel_view.set_moves(moves_left, _moves_max())
 	await _crab_pop_move_count()
 
 
@@ -31874,7 +31923,7 @@ func _refresh_blk(punch: bool) -> void:
 	if wheel_view:
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 		_sync_run_hero_gear()
@@ -34094,7 +34143,7 @@ func _refresh_hearts() -> void:
 		wheel_view.hub_poison = player_poison
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 	if hearts_box:
