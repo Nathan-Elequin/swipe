@@ -133,6 +133,7 @@ const INTENT_PLATE := preload("res://scripts/intent_plate.gd")
 const BLEED_PULSE := preload("res://scripts/bleed_pulse.gd")
 const CASCADE_TICKER := preload("res://scripts/cascade_ticker.gd")
 const POISON_POP := preload("res://scripts/poison_pop.gd")
+const NITROUS_DROP := preload("res://scripts/fx/nitrous_drop.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
 const HOVER_TELEGRAPH := preload("res://scripts/fx/hover_telegraph.gd")
@@ -504,6 +505,7 @@ var intent_plate
 var bleed_pulse
 var cascade_ticker
 var poison_pop
+var nitrous_drop
 var hook_fx
 var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
@@ -1933,6 +1935,12 @@ func _build_ui() -> void:
 	poison_pop = POISON_POP.new()
 	add_child(poison_pop)
 	poison_pop.setup(self)
+	nitrous_drop = NITROUS_DROP.new()
+	add_child(nitrous_drop)
+	nitrous_drop.setup(self)
+	if nitrous_drop.has_signal("hovered"):
+		nitrous_drop.hovered.connect(_on_nitrous_drop_hovered)
+		nitrous_drop.unhovered.connect(_on_nitrous_drop_unhovered)
 	hook_fx = HOOK_FX.new()
 	add_child(hook_fx)
 	hook_fx.setup(self)
@@ -3336,6 +3344,7 @@ func _reset_run() -> void:
 	rng.randomize()
 	hp = HP_MAX
 	player_poison = 0
+	_nitrous_drop_clear()
 	blk = 0
 	facing_index = -1
 	pending_choice.clear()
@@ -3461,6 +3470,7 @@ func _end_item_resolve() -> void:
 
 
 func _enter_dungeon_clear() -> void:
+	_nitrous_drop_clear()
 	if not _find_loaded_bag().is_empty():
 		return
 	## The killing item is still resolving. Recycler copies on that discard;
@@ -5445,6 +5455,7 @@ func _prep_next_dungeon() -> void:
 			wheel_view.reset_hero()
 	hp = HP_MAX
 	player_poison = 0
+	_nitrous_drop_clear()
 	blk = 0
 	facing_index = -1
 	pending_choice.clear()
@@ -13914,6 +13925,7 @@ func _play_attack_blocked(src: int = -1) -> void:
 
 func _player_down(skip_pose: bool = false) -> void:
 	_spin_inflight = false
+	_nitrous_drop_clear()
 	## Fight ended before a Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
 	if not in_tutorial:
@@ -18683,7 +18695,6 @@ func _maybe_enter_gains(index: int) -> void:
 	await _maybe_rust_bucket_spawn(index)
 	await _maybe_oligarch_spawn(index)
 	await _maybe_basilisk_spawn(index)
-	await _maybe_speed_demon_enter(index)
 
 
 func _item_uid_in_hand(uid: int) -> bool:
@@ -19140,41 +19151,10 @@ func _forced_gain_tax() -> void:
 	_refresh()
 
 
-func _maybe_speed_demon_enter(index: int) -> void:
-	if index < 0 or index >= wheel.size():
-		return
-	var m: Dictionary = wheel[index]
-	if str(m.get("card_id", "")) != "speed_demon":
-		return
-	if int(m.get("hp", 0)) <= 0:
-		return
-	if bool(m.get("nitro_entered", false)):
-		return
-	m["nitro_entered"] = true
-	wheel[index] = m
-	if _is_silenced(m):
-		_log("on_place", "Speed Demon silenced")
-		return
-	## All modes: wipe Moves. Portrait → drain beam → snap to 0.
-	var before_moves: int = moves_left
-	var moves_at: Vector2 = _moves_count_pos()
-	if before_moves > 0 and moves_at != Vector2.ZERO:
-		await _announce_slice(index, moves_at)
-	else:
-		await _announce_slice(index, Vector2.INF)
-	if before_moves <= 0:
-		return
-	moves_left = 0
-	_log("on_place", "Nitrous Toxide — lose all Moves")
-	_sync_move_ui()
-	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
-	await _pulse_moves_ui(true)
-
-
 func _speed_demon_on_spin() -> void:
 	## After this Spin's player-Poison payment (Asp-style): Grant now, bill later.
 	## Portrait → poison beam (if Moves > 0) → crab-style +2 Moves beam/pop.
+	## Moves-badge droplet: resolve prior threat into poison, then reappear after +2.
 	var seats: Array = []
 	for i in wheel.size():
 		if str(wheel[i].get("card_id", "")) != "speed_demon":
@@ -19194,6 +19174,8 @@ func _speed_demon_on_spin() -> void:
 		var n: int = maxi(0, moves_left)
 		## Step A — poison equal to current Moves.
 		if n > 0:
+			if nitrous_drop != null and nitrous_drop.has_method("is_active") and nitrous_drop.is_active():
+				await nitrous_drop.resolve_to(_player_poison_pos())
 			var from_pos: Vector2 = _slice_from(seat)
 			var poison_at: Vector2 = _player_poison_pos()
 			await _radiate_causal(from_pos, poison_at, "nitrous_toxide", true, "speed_demon")
@@ -19201,6 +19183,8 @@ func _speed_demon_on_spin() -> void:
 			_log("on_spin", "Nitrous Toxide — Poison +%d now %d" % [n, player_poison])
 			if get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
 				await get_tree().create_timer(0.12).timeout
+		elif nitrous_drop != null and nitrous_drop.has_method("clear_fade"):
+			await nitrous_drop.clear_fade()
 		## Step B — Quicksand Crab-style +2 Moves (all modes).
 		var from_move: Vector2 = _slice_from(seat)
 		var to_move: Vector2 = _moves_count_pos()
@@ -19214,6 +19198,99 @@ func _speed_demon_on_spin() -> void:
 		await _crab_pop_move_count()
 		if sfx:
 			sfx.play_event(&"wheel.num_tick_finish")
+		## Droplet under Moves: reminder that remaining Moves convert on the next Spin.
+		await _nitrous_drop_appear()
+
+
+func _nitrous_drop_appear() -> void:
+	if nitrous_drop == null or not nitrous_drop.has_method("appear_below_moves"):
+		return
+	if not _speed_demon_living():
+		await _nitrous_drop_clear()
+		return
+	var amount: int = maxi(0, moves_left)
+	if amount <= 0:
+		await nitrous_drop.clear_fade()
+		return
+	var badge: Vector2 = _moves_count_pos()
+	if badge == Vector2.ZERO:
+		return
+	await nitrous_drop.appear_below_moves(badge, amount, JUICE.reduce_motion_on(self))
+
+
+func _nitrous_drop_sync_amount() -> void:
+	if nitrous_drop == null or not nitrous_drop.has_method("is_active"):
+		return
+	if not nitrous_drop.is_active():
+		return
+	if not _speed_demon_living():
+		_nitrous_drop_clear()
+		return
+	var amount: int = maxi(0, moves_left)
+	if amount <= 0:
+		## Sync path: fade without awaiting (Move spend is not an async beat).
+		if nitrous_drop.has_method("clear_fade"):
+			nitrous_drop.clear_fade()
+		else:
+			_nitrous_drop_clear()
+		return
+	if nitrous_drop.has_method("set_amount"):
+		nitrous_drop.set_amount(amount)
+	var badge: Vector2 = _moves_count_pos()
+	if badge != Vector2.ZERO and nitrous_drop.has_method("sync_layout"):
+		nitrous_drop.sync_layout(badge)
+
+
+func _nitrous_drop_clear() -> void:
+	if nitrous_drop != null and nitrous_drop.has_method("clear_immediate"):
+		nitrous_drop.clear_immediate()
+
+
+func _speed_demon_living() -> bool:
+	for m in wheel:
+		if typeof(m) != TYPE_DICTIONARY:
+			continue
+		if str(m.get("card_id", "")) != "speed_demon":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		return true
+	return false
+
+
+func _on_nitrous_drop_hovered() -> void:
+	## Cheap telegraph: link droplet → living Speed Demon seats.
+	if phase != "fighting" and phase != "ready":
+		return
+	if nitrous_drop == null or _hover_tele == null:
+		return
+	var seats: Array = []
+	for i in wheel.size():
+		if str(wheel[i].get("card_id", "")) != "speed_demon":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	var from: Vector2 = nitrous_drop.get_global_rect().get_center()
+	var entries: Array = []
+	for si in seats:
+		entries.append({
+			"kind": "speed_demon",
+			"seat": int(si),
+			"label": "+%d" % maxi(0, moves_left) if moves_left > 0 else "Poison",
+			"color_key": "poison",
+		})
+	_present_hover_tele_spec({"seats": seats, "entries": entries}, from)
+
+
+func _on_nitrous_drop_unhovered() -> void:
+	_clear_hover_telegraph()
 
 
 func _pulse_moves_ui(wiping: bool = false) -> void:
@@ -26106,6 +26183,7 @@ func _resume_after_cancelled_flee() -> void:
 
 func _flee_spin(_shuffle: bool = false) -> bool:
 	_spin_inflight = false
+	_nitrous_drop_clear()
 	phase = "slaying"
 	pending_choice.clear()
 	pending_mark.clear()
@@ -35274,6 +35352,7 @@ func _sync_move_ui() -> void:
 	_place_move_arrows()
 	if wheel_view and wheel_view.has_method("set_moves"):
 		wheel_view.set_moves(moves_left, DELVE_MOVES)
+	_nitrous_drop_sync_amount()
 
 
 func _on_move_left() -> void:
