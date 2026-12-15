@@ -105,8 +105,9 @@ func _in_game() -> void:
 	spot.dismiss()
 	_check("dismiss clears the report", spot.report_text() == "" and not spot._report.visible)
 
-	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_check("report is gathered before the hand is cleared", src.find("configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))") >= 0 and src.find("configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))") < src.find("\t_kick_defeat_spotlight(skip_pose)\r\n\r\n\r\n## Facts for the defeat"))
+	## Line endings differ between Windows and the Linux build machine: compare on one kind.
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd").replace("\r\n", "\n")
+	_check("report is gathered before the hand is cleared", src.find("configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))") >= 0 and src.find("configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))") < src.find("\t_kick_defeat_spotlight(skip_pose)\n\n\n## Facts for the defeat"))
 
 
 func _check(label: String, ok: bool) -> void:
