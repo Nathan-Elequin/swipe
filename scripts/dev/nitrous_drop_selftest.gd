@@ -53,9 +53,10 @@ func _check_source_locks() -> int:
 	) or failed
 	failed = _check(
 		failed,
-		"ability text is Spin-only Nitrous",
-		main_src.find("On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.") >= 0
-		and main_src.find("When I Enter, lose all your") < 0
+		"no Enter wipe text left in the game code",
+		## Card text lives only in the catalog now (checked just below), so the game code
+		## must simply not carry the old Enter wording.
+		main_src.find("When I Enter, lose all your") < 0
 	) or failed
 	failed = _check(
 		failed,
