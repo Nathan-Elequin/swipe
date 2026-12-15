@@ -12,6 +12,8 @@ on:
     branches:
       - playtest/latest
   workflow_dispatch:
+  # The itch publish workflow calls this first, so nothing ships from a failing build.
+  workflow_call:
 
 concurrency:
   group: tip-smoke-${{ github.workflow }}-${{ github.ref }}

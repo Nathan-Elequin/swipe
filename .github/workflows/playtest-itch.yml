@@ -3,6 +3,9 @@
 # no-ops unless repo variable PLAYTEST_ITCH_AUTO_ON_PUSH=true — so merges do
 # not spam itch unless Nathan opts in. See playtest/itch/CI.md.
 #
+# The whole test run (tip-smoke.yml) goes first. A failing build is never exported
+# or pushed. A manual run can skip the tests with the skip_tests box.
+#
 # Target (only): nathan-elequin/spinheritance-playtest:html5
 # Never push nathan-elequin/swipe from this workflow.
 #
@@ -17,6 +20,10 @@ on:
         description: "Export only — skip butler push even if BUTLER_API_KEY is set"
         type: boolean
         default: false
+      skip_tests:
+        description: "Skip the test run (only when you know why it is failing)"
+        type: boolean
+        default: false
   # Job still requires PLAYTEST_ITCH_AUTO_ON_PUSH=true (see job if: below).
   push:
     branches:
@@ -27,12 +34,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: Tests must pass first
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.skip_tests != 'true')
+      || (github.event_name == 'push' && vars.PLAYTEST_ITCH_AUTO_ON_PUSH == 'true')
+    uses: ./.github/workflows/tip-smoke.yml
+
   export-and-push:
     name: Web Playtest → itch
+    needs: tests
     # Safe default: only manual runs. Opt in to tip-auto with a repo variable.
+    # Runs when the tests passed, or when a manual run chose to skip them.
     if: >-
-      github.event_name == 'workflow_dispatch'
-      || vars.PLAYTEST_ITCH_AUTO_ON_PUSH == 'true'
+      always()
+      && (needs.tests.result == 'success'
+          || (needs.tests.result == 'skipped' && github.event_name == 'workflow_dispatch'
+              && github.event.inputs.skip_tests == 'true'))
+      && (github.event_name == 'workflow_dispatch'
+          || vars.PLAYTEST_ITCH_AUTO_ON_PUSH == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Optional: create a GitHub Environment named "itch-playtest" with required
@@ -150,3 +170,8 @@ jobs:
             "nathan-elequin/spinheritance-playtest:html5" \
             --userversion "${GITHUB_SHA:0:7}"
           echo "Pushed ${GITHUB_SHA:0:7} → nathan-elequin/spinheritance-playtest:html5"
+          {
+            echo "### Published build ${GITHUB_SHA:0:7}"
+            echo ""
+            echo "Pushed to the friends playtest page. The same number shows in the game's corner and on every feedback note."
+          } >> "$GITHUB_STEP_SUMMARY"
