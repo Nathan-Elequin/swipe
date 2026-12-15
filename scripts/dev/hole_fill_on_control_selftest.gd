@@ -59,9 +59,9 @@ func _run() -> void:
 
 	failed = _check(
 		failed,
-		"outer hit tree flushes when not spinning",
-		src.find("if _item_resolve_depth <= 0 and not _spin_inflight:") >= 0
-		and src.find("await _flush_midfight_holes(true, true)") >= 0
+		"outer hit tree flushes even mid-spin",
+		src.find("func _hit_tree_leave") >= 0
+		and _hit_tree_leave_flushes_without_spin_gate(src)
 	) or failed
 
 	if failed:
@@ -86,6 +86,19 @@ func _spin_flag_before_hydra(src: String) -> bool:
 	var flag_i: int = src.find("_spin_inflight = true")
 	var hydra_i: int = src.find("await _apply_hydra_on_spin()")
 	return flag_i >= 0 and hydra_i >= 0 and flag_i < hydra_i
+
+
+func _hit_tree_leave_flushes_without_spin_gate(src: String) -> bool:
+	var i: int = src.find("func _hit_tree_leave")
+	if i < 0:
+		return false
+	var nxt: int = src.find("\nfunc ", i + 10)
+	var body: String = src.substr(i, nxt - i if nxt > i else 900)
+	if body.find("await _flush_midfight_holes(true, true)") < 0:
+		return false
+	## Must not gate the fill on `_spin_inflight` — monster-ability kills refill
+	## when the Attack packet ends, including Hungry Heads mid-Spin.
+	return body.find("not _spin_inflight") < 0
 
 
 func _check(failed: bool, name: String, ok: bool) -> bool:
