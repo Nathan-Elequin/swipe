@@ -9,7 +9,8 @@ extends SceneTree
 ## in.json: {"cases": [{"name": str, "hp": int, "items": [id], "monsters": [id x<=6],
 ##            "faces": [int], "hot": bool, "pool": [item id], "moves": int,
 ##            "actions": [{"do": "use", "item": id, "coin": 0|1} | {"do": "choose", "opt": id}
-##            | {"do": "mark", "side": 1|-1} | {"do": "mark", "seat": n} | {"do": "done"}
+##            | {"do": "mark", "side": 1|-1} | {"do": "mark", "seat": n} | {"do": "mark", "pick": k}
+##            | {"do": "done"}
 ##            | {"do": "move", "dir": 1|-1}]}]}
 ##
 ## faces: where each Spin lands, in order. Entry f means "the f-th living monster,
@@ -27,6 +28,7 @@ var _face_k := 0
 var _primed := false
 var _primed_seat := -1
 var _lands: Array = []
+var _picked := -1
 
 
 func _initialize() -> void:
@@ -127,7 +129,9 @@ func _state(label: String) -> Dictionary:
 			choice.append(str(o.get("id", "")))
 	var lands := _lands.duplicate()
 	_lands.clear()
-	return {
+	var picked := _picked
+	_picked = -1
+	var out := {
 		"after": label, "phase": str(main.phase), "hp": int(main.hp), "blk": int(main.blk),
 		"poison": int(main.player_poison), "facing": int(main.facing_index),
 		"moves_left": int(main.moves_left), "wheel": wheel_out, "hand": hand,
@@ -136,6 +140,9 @@ func _state(label: String) -> Dictionary:
 		"mark": not main.pending_mark.is_empty(),
 		"lands": lands,
 	}
+	if picked >= 0:
+		out["picked"] = picked
+	return out
 
 
 func _item_of(item_id: String) -> Dictionary:
@@ -223,6 +230,14 @@ func _run_case(c: Dictionary) -> Dictionary:
 				var n: int = main.wheel.size()
 				if main.pending_mark.is_empty() or main.facing_index < 0 or n < 1:
 					err = "no target prompt"
+				elif a.has("pick"):
+					# The k-th monster the game offers as a target for this item.
+					var targets: Array = main._mark_targets(str(main.pending_mark.get("kind", "")))
+					if targets.is_empty():
+						err = "no target"
+					else:
+						_picked = int(targets[int(a["pick"]) % targets.size()])
+						main._apply_mark(_picked)
 				elif a.has("seat"):
 					main._apply_mark(int(a["seat"]) % n)
 				else:

@@ -16,10 +16,14 @@ const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 // Cards that never start in a hand or on the wheel in a generated fight.
 // (Tokens other cards create; they are still checked once something makes them.)
-const NOT_DEALT = new Set(['marble', 'spider_egg', 'blood_pact', 'toll', 'rust', 'fairy_in_a_bottle']);
+const NOT_DEALT = new Set(['marble', 'spider_egg', 'toll', 'rust', 'fairy_in_a_bottle']);
 // Items that remember their own number: one copy per hand, so "the first one in
 // hand" means the same card in the game and in the copy.
 const ONE_COPY = new Set(['iron_chain', 'lantern']);
+
+// Items a monster hands you by rule (the copy makes these itself). They are kept out of the
+// draw pool, so any other new item in the real hand must be a random draw.
+const SELF_MADE = new Set(['shield', 'blood_pact']);
 
 function gen(n, seed, focusIds) {
   const r = rng(seed);
@@ -51,12 +55,14 @@ function gen(n, seed, focusIds) {
         if (def.coin) act.coin = r() < 0.5 ? 1 : 0;
         actions.push(act);
         if (def.choose) actions.push({ do: 'choose', opt: pick(r, def.choose) });
-        if (def.target) actions.push(def.any ? { do: 'mark', seat: Math.floor(r() * 6) } : { do: 'mark', side: r() < 0.5 ? 1 : -1 });
+        // pick = "the k-th monster the game lets you choose" (so the click is almost never wasted).
+        if (def.target) actions.push(def.any || r() < 0.5 ? { do: 'mark', pick: Math.floor(r() * 6) } : { do: 'mark', side: r() < 0.5 ? 1 : -1 });
       } else if (roll < 0.66) actions.push({ do: 'move', dir: r() < 0.5 ? 1 : -1 });
       else actions.push({ do: 'done' });
     }
     // Draws come from a small pool of known items, so the copy can follow them.
-    const pool = Array.from({ length: 12 }, () => pick(r, allItem));
+    const drawable = allItem.filter(i => !SELF_MADE.has(i));
+    const pool = Array.from({ length: 12 }, () => pick(r, drawable));
     cases.push({
       name: `case${c}`, hp: r() < 0.4 ? 6 : 1 + Math.floor(r() * 6), items, monsters,
       // Some monsters start hurt, so "HP equal to…" and "fewer HP than…" cards get their chance.
@@ -91,7 +97,7 @@ function view(s) {
   // On death the game hands the Kept ones back (Breastplate only if you lost HP).
   const shown = s.hand.filter(h => !(h.wait && h.id === 'breastplate' && !(s.dead && s.fight && s.fight.lostHp)));
   return {
-    hp: s.hp, blk: s.blk, facing: s.dead || s.over ? -1 : s.facing, moves: s.moves,
+    hp: s.hp, blk: s.blk, facing: s.dead || s.over ? -1 : s.facing, moves: s.moves, pois: s.poison || 0,
     wheel: s.wheel.map((m, i) => `${m.id}:${m.hp}/${R.shownAtk(s, i)}${m.poison ? 'p' + m.poison : ''}${m.quiet ? 'q' : ''}${m.fled ? 'f' : ''}`).join(' '),
     hand: shown.map(h => {
       const def = R.ITEMS[h.id] || {};
@@ -110,7 +116,7 @@ function view(s) {
 function viewRef(st) {
   const fighting = st.phase === 'fighting' && st.facing >= 0;
   return {
-    hp: st.hp, blk: st.blk, facing: st.facing, moves: st.moves_left,
+    hp: st.hp, blk: st.blk, facing: st.facing, moves: st.moves_left, pois: st.poison || 0,
     wheel: st.wheel.filter(w => w.kind === 'monster').map(w => `${w.id}:${w.hp}/${w.atk}${w.poison ? 'p' + w.poison : ''}${w.quiet ? 'q' : ''}${w.fled_once ? 'f' : ''}`).join(' '),
     hand: st.hand.filter(h => !h.spent || (h.keep_after && h.id !== 'breastplate')).map(h => {
       const def = R.ITEMS[h.id] || {};
@@ -122,13 +128,20 @@ function viewRef(st) {
   };
 }
 
-// Random draws (Mimic, Crowbar, Ale Flagon…): take whichever items the real game gave.
-function adoptGift(s, st) {
-  const mine = s.hand.map(h => h.id);
+// Random draws (Mimic, Crowbar, Ale Flagon…): the items the real game drew during this step,
+// worked out from its hand afterwards. The copy takes them in at the moment of each draw.
+function drawsFor(s, st) {
+  const mine = s.hand.map(h => h.id), out = [];
   for (const h of st.hand) {
     const i = mine.indexOf(h.id);
-    if (i >= 0) mine.splice(i, 1); else if (!h.spent) R.addItem(s, h.id);
+    if (i >= 0) mine.splice(i, 1); else if (!h.spent && !SELF_MADE.has(h.id)) out.push(h.id);
   }
+  return out;
+}
+// Fallback: draws the copy counted but could not place.
+function adoptGift(s, st) {
+  for (const id of drawsFor(s, st)) if (s.gifts-- > 0) R.addItem(s, id);
+  s.gifts = 0;
 }
 
 function compare(casesFile, refFile) {
@@ -143,6 +156,7 @@ function compare(casesFile, refFile) {
     for (let k = 1; k < rc.steps.length && !caseBroken; k++) {
       const st = rc.steps[k];
       let a = { do: 'spin' };
+      s.draws = st.error ? [] : drawsFor(s, st);
       if (k > 1) {
         a = c.actions[actIdx++];
         if (st.error) {
@@ -158,8 +172,11 @@ function compare(casesFile, refFile) {
         else if (a.do === 'mark') {
           if (s.fight.pending && s.fight.pending.mark) {
             const n = s.wheel.length;
-            const seat = a.seat !== undefined ? a.seat % n : (s.facing + a.side + n) % n;
-            if (R.markSeats(s, s.fight.pending.id, s.fight.pending.uid).includes(seat)) R.apply(s, { do: 'mark', seat });
+            const seats = R.markSeats(s, s.fight.pending.id, s.fight.pending.uid);
+            const seat = a.pick !== undefined ? (seats.length ? seats[a.pick % seats.length] : -1)
+              : a.seat !== undefined ? a.seat % n : (s.facing + a.side + n) % n;
+            if (a.pick !== undefined && st.picked !== undefined && st.picked !== seat) s.wrongPick = `${seat} (real ${st.picked})`;
+            if (seats.includes(seat)) R.apply(s, { do: 'mark', seat });
           }
         }
         else if (a.do === 'move') { if (s.moves > 0 && s.facing >= 0 && !s.fight.pending) R.apply(s, a); }
@@ -170,12 +187,12 @@ function compare(casesFile, refFile) {
       const lands = (st.lands || []).slice();
       let guard = 0;
       while (s.facing < 0 && !s.dead && !s.over && lands.length && guard++ < 20) {
-        if (s.gifts) { adoptGift(s, st); s.gifts = 0; }
         const seat = lands.shift();
         if (!s.wheel[seat] || s.wheel[seat].hp <= 0) { s.badLand = seat; break; }
         R.startFight(s, seat);
       }
-      if (s.gifts) { adoptGift(s, st); s.gifts = 0; }
+      if (s.gifts) adoptGift(s, st);
+      s.draws = [];
       // The record is only usable if the last Spin really landed where the referee asked.
       const lastLand = (st.lands || []).slice(-1)[0];
       if (st.phase === 'fighting' && lastLand !== undefined && lastLand !== st.facing && (st.lands || []).length) {
@@ -191,6 +208,7 @@ function compare(casesFile, refFile) {
       steps++;
       const diffs = Object.keys(real).filter(key => String(mine[key]) !== String(real[key]));
       if (s.wrongLegal) { diffs.push('legal'); mine.legal = `${s.wrongLegal} usable`; real.legal = 'not in hand'; s.wrongLegal = null; }
+      if (s.wrongPick) { diffs.push('target'); mine.target = s.wrongPick; real.target = st.picked; s.wrongPick = null; }
       if (lands.length && !diffs.length) { diffs.push('spins'); mine.spins = 'fewer'; real.spins = (st.lands || []).join(','); }
       const here = (st.wheel[st.facing] || {}).id || '-';
       if (!diffs.length) {

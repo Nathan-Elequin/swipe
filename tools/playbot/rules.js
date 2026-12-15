@@ -131,18 +131,18 @@ const ITEMS = {
   crowbar:        { rank: 1, atk: true, own: true, num: () => 2, use: (s) => {              // Attack 2. If this Defeats the enemy, draw 1 item.
                       hit(s, 2); spend(s);
                       const l = s.fight.lastHit;
-                      if (!s.dead && l && s.wheel[l.i] && s.wheel[l.i].hp <= 0) s.gifts = (s.gifts || 0) + 1; } },
+                      if (!s.dead && l && s.wheel[l.i] && s.wheel[l.i].hp <= 0) draw(s); } },
   ale_flagon:     { rank: 1, use: (s) => {                                                  // Heal yourself and the enemy 3. Draw an item.
                       heal(s, 3);
                       const m = enemy(s); if (m.hp > 0) m.hp += 3;
-                      s.gifts = (s.gifts || 0) + 1; spend(s); } },
+                      draw(s); spend(s); } },
   lucky_nickel:   { rank: 2, blkItem: true, coin: true, use: (s, h) => {                    // Card: 2 Block, or 6 Block and lose 2 HP. Keep.
                       // GAME: you do not choose. A coin decides. (h.coin is the coin, when the caller knows it.)
                       const hi = h.coin !== undefined ? !!h.coin : (s.mobsDefeated + s.hpLossEvents + s.hand.length) % 2 === 1;
                       delete h.coin;
                       gainBlk(s, hi ? 6 : 2);
                       if (hi) loseHp(s, 2);
-                      keep(s); } },
+                      if (s.dead) spend(s); else keep(s); } },
   pacemaker:      { rank: 2, passive: true },                                             // Unplayable. Lose exactly 2 HP: Heal 1.
   healing_potion: { rank: 3, passive: true },                                             // Unplayable. If you would die, discard this and Heal 3.
   tesla_coil:     { rank: 1, own: true,                                                    // Defeat the monster Across if it could not hurt you through your Block.
@@ -153,6 +153,11 @@ const ITEMS = {
   spinning_top:   { rank: 1, any: true, num: (s, h) => h.n || 0,                           // Defeat a monster with HP equal to this number. +1 each Spin.
                     target: (s, i, h) => s.wheel[i].hp > 0 && s.wheel[i].hp === ((h && h.n) || 0),
                     onTarget: (s, i) => { spend(s); defeatAt(s, i); } },
+  miasma:         { rank: 3, can: (s) => s.wheel.some(m => m.hp > 0), use: (s) => {         // Poison every monster by the lowest HP on the wheel.
+                      const n = Math.min(...s.wheel.filter(m => m.hp > 0).map(m => m.hp));
+                      for (const m of s.wheel) if (m.hp > 0) m.poison = (m.poison || 0) + n;
+                      spend(s); } },
+  blood_pact:     { rank: 0, use: (s) => { chipHp(s, s.facing, 2); loseHp(s, 2); spend(s); } },   // You and the enemy lose 2 HP. (From Cultist.)
 };
 
 // ---- Monsters -------------------------------------------------------------------
@@ -191,12 +196,19 @@ const MONSTERS = {
   commander: {},                                       // My Neighbors have +2 Attack. First time I would be Defeated, I Flee and gain 3 HP.
   sandbag: {},                                         // When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack.
   mouse: {},                                           // When you Spin me, if you have more HP than me, I lose 2 HP and Flee.
+  cultist: {},                                         // When you Spin me or my Neighbor, gain a Blood Pact.
+  shadow_puppet: { always: true, atkFn: (s, m) => {    // Attack = Attack of the monster Across from me.
+    const a = across(s, s.wheel.indexOf(m));
+    return a < 0 || s.wheel[a].id === 'shadow_puppet' ? 0 : shownAtk(s, a); } },
+  huntsman: {},                                        // When the monster Across from me Attacks you, I also Attack.
+  poison_frog: {},                                     // Spin me, or hit me with an Attack: you gain 2 Poison.
+  glass_asp: {},                                       // Spin me: you gain 4 Poison. When I lose HP, you lose that much Poison.
+  plague_doctor: {},                                   // On each Spin, you and every monster gain 1 Poison.
 };
 
 // Written, but the referee has not yet agreed with the real game on them.
 // They are not dealt to the bot and do not count as known.
-const PENDING = ['hammock', 'flying_saucer', 'napalm', 'crowbar', 'ale_flagon', 'lucky_nickel', 'pacemaker', 'healing_potion',
-                 'tesla_coil', 'measuring_tape', 'spinning_top', 'commander', 'sandbag', 'mouse'];
+const PENDING = ['miasma', 'blood_pact', 'cultist', 'shadow_puppet', 'huntsman', 'poison_frog', 'glass_asp', 'plague_doctor'];
 const SUPPORTED = { items: Object.keys(ITEMS).filter(i => !PENDING.includes(i)), monsters: Object.keys(MONSTERS).filter(i => !PENDING.includes(i)) };
 
 // ---- Card data from the game's catalog ------------------------------------------
@@ -206,6 +218,12 @@ const ITEM_CARD = Object.fromEntries(CATALOG.items.map(i => [i.id, i]));
 function makeMonster(id) {
   const c = MON_CARD[id];
   return { id, hp: c.hp_base, atk: c.atk_base == null ? 0 : c.atk_base, rank: c.tier, poison: 0 };
+}
+// "Draw an item". Which item is random: if the caller already knows (s.draws), it
+// arrives now; otherwise it is counted in s.gifts for the caller to hand over.
+function draw(s) {
+  if (s.draws && s.draws.length) addItem(s, s.draws.shift());
+  else s.gifts = (s.gifts || 0) + 1;
 }
 function addItem(s, id) {
   if (s.hand.length >= HAND_LIMIT) return null;      // The game asks what to throw away; the copy just skips the gain.
@@ -281,10 +299,21 @@ function incomingAt(s, i) {
     if (MONSTERS[m.id].pierce && !quiet(m)) return atk;
     const dmg = Math.max(0, atk - left); left = Math.max(0, left - atk); return dmg;
   };
-  if (is(m, 'shark')) { for (let z = 0; z < 5; z++) { const d = swing(); if (d > 0) return d; } return 0; }
-  const hits = hitCount(s, i);
-  for (let h = 0; h < hits; h++) total += swing();
+  if (is(m, 'shark')) { for (let z = 0; z < 5; z++) { const d = swing(); if (d > 0) { total = d; break; } } }
+  else { const hits = hitCount(s, i); for (let h = 0; h < hits; h++) total += swing(); }
+  for (const w of watchers(s, i)) {                                   // Huntsman joins in
+    const atk = shownAtk(s, w);
+    total += Math.max(0, atk - left); left = Math.max(0, left - atk);
+  }
   return total;
+}
+// Huntsmen sitting directly across from the monster in seat i.
+function watchers(s, i) {
+  return s.wheel.map((m, k) => k).filter(k => is(s.wheel[k], 'huntsman') && s.wheel[k].hp > 0 && across(s, k) === i);
+}
+// Huntsman: after the monster across from it has attacked you, it attacks too.
+function straightShot(s, attacker) {
+  for (const k of watchers(s, attacker)) { if (s.dead) return; ownerAttack(s, k); }
 }
 // Set the printed Attack to v (Amalgam, Bushido): later Net and auras still apply on top.
 function setShownAtk(s, i, v) {
@@ -338,6 +367,7 @@ function hitAt(s, i, n, again) {
     hitAt(s, i, n, true);
     return;
   }
+  if (is(m, 'poison_frog')) s.poison = (s.poison || 0) + 2;          // Poison Frog: touching it poisons you
   s.fight.lastHit = { i, before: m.hp, landed: 0 };
   if (atkImmune(m) || n <= 0) return;
   const before = m.hp;
@@ -345,6 +375,7 @@ function hitAt(s, i, n, again) {
   m.preHit = before;
   m.hp = Math.max(0, before - n);
   if (MONSTERS[m.id].thorns && !quiet(m) && before > 0) takeAtk(s, MONSTERS[m.id].thorns);   // Needleback
+  if (is(m, 'glass_asp')) s.poison = Math.max(0, (s.poison || 0) - (before - m.hp));         // Glass Asp
 }
 function hit(s, n) { hitAt(s, s.facing, n); }
 // HP loss that is not Attack damage (Mound's own decay, Poison).
@@ -353,6 +384,7 @@ function chipHp(s, i, n) {
   if (!m || n <= 0) return;
   m.preHit = m.hp;
   m.hp = Math.max(0, m.hp - n);
+  if (is(m, 'glass_asp')) s.poison = Math.max(0, (s.poison || 0) - (m.preHit - m.hp));       // Glass Asp
 }
 
 // An Attack aimed at you that Block can stop (thorns).
@@ -459,7 +491,7 @@ function slayDown(s, i) {
 function killNeighbor(s, i) {
   onDefeated(s, i);
   if (s.dead) return;
-  if (MONSTERS[s.wheel[i].id].gift) s.gifts = (s.gifts || 0) + 1;       // Mimic off to the side always pays
+  if (MONSTERS[s.wheel[i].id].gift) draw(s);       // Mimic off to the side always pays
   vacate(s, i);
   if (s.facing >= 0 && enemy(s).hp <= 0) slayDown(s, s.facing);
 }
@@ -514,7 +546,7 @@ function cleanupFight(s) {
 function endFight(s) {
   const seat = s.facing;
   if (seat < 0) return;
-  if (MONSTERS[s.wheel[seat].id].gift && !s.fight.attacked) s.gifts = (s.gifts || 0) + 1;   // Mimic
+  if (MONSTERS[s.wheel[seat].id].gift && !s.fight.attacked) draw(s);   // Mimic
   s.facing = -1;
   vacate(s, seat);
   cleanupFight(s);
@@ -539,7 +571,6 @@ function flee(s) {
   s.facing = -1;
   dropAnvils(s);
   cleanupFight(s);
-  syncCopiers(s);
   if (s.wheel.length === 0) s.over = true;
 }
 
@@ -579,8 +610,17 @@ function startFight(s, seat, coin) {
   if (m.poison > 0) { chipHp(s, seat, m.poison); m.poison = 0; }
   // A poison kill on landing ends the spin before anything else happens.
   if (m.hp <= 0) { s.lastFacedHp = 0; stepTops(s); beginSlay(s); return; }
+  // Your own Poison hits you all at once, then clears.
+  if (s.poison > 0) { const n = s.poison; s.poison = 0; loseHp(s, n); if (s.dead) return; }
   stepTops(s);
+  if (is(m, 'glass_asp')) s.poison = (s.poison || 0) + 4;
   raiseAnvil(s);
+  // Plague Doctor (anywhere on the wheel): you and every monster gain 1 Poison.
+  for (const d of s.wheel) {
+    if (!is(d, 'plague_doctor') || d.hp <= 0) continue;
+    s.poison = (s.poison || 0) + 1;
+    for (const w of s.wheel) if (w.hp > 0) w.poison = (w.poison || 0) + 1;
+  }
   // Cursed Scroll: lose 1 HP on every Spin while you hold it.
   for (const h of s.hand.slice()) {
     if (h.id !== 'cursed_scroll' || h.wait) continue;
@@ -588,7 +628,7 @@ function startFight(s, seat, coin) {
     if (s.dead) return;
   }
   // Harpy swings as soon as you land on her.
-  if (m.hp > 0 && is(m, 'harpy')) { ownerAttack(s, seat); if (s.dead) return; }
+  if (m.hp > 0 && is(m, 'harpy')) { ownerAttack(s, seat); if (!s.dead) straightShot(s, seat); if (s.dead) return; }
   // Mouse: if you have more HP than it, it loses 2 HP and you Flee.
   if (m.hp > 0 && is(m, 'mouse') && s.hp > m.hp) {
     chipHp(s, seat, 2);
@@ -603,7 +643,12 @@ function startFight(s, seat, coin) {
     const nxt = Math.max(0, (b.atkNext !== undefined ? b.atkNext : b.atk) + (hot ? 4 : -3));
     if (b === m) b.atkNext = nxt; else b.atk = nxt;
   }
+  // Cultist: one Blood Pact for each Cultist in the seat you landed on or beside it.
+  for (const k of new Set([seat, ...neighborsOf(s, seat).reverse()])) {
+    if (is(s.wheel[k], 'cultist') && s.wheel[k].hp > 0) addItem(s, 'blood_pact');
+  }
   if (m.hp > 0 && is(m, 'juggernaut')) addItem(s, 'shield');           // Juggernaut hands you a Shield
+  if (m.hp > 0 && is(m, 'poison_frog')) s.poison = (s.poison || 0) + 2;
   // Sandbag: if its swing would kill you, it loses 2 Attack and you Flee.
   if (m.hp > 0 && is(m, 'sandbag') && incomingAt(s, seat) >= s.hp) {
     setShownAtk(s, seat, Math.max(0, shownAtk(s, seat) - 2));
@@ -711,7 +756,7 @@ function afterItem(s, h) {
     deadSweep(s);
     if (s.dead || s.facing < 0) return;
     const m = enemy(s);
-    if (m.hp > 0 && is(m, 'harpy')) { ownerAttack(s, s.facing); if (s.dead) return; }   // Harpy swings after every item
+    if (m.hp > 0 && is(m, 'harpy')) { const at = s.facing; ownerAttack(s, at); if (!s.dead) straightShot(s, at); if (s.dead) return; }   // Harpy swings after every item
     if (m.hp > 0 && is(m, 'bushido')) {                                                  // Bushido swaps HP and Attack
       const shown = enemyAtk(s), hpNow = m.hp;
       m.hp = shown; setShownAtk(s, s.facing, hpNow);
@@ -738,6 +783,7 @@ function enemyAttacks(s) {
       if (ownerAttack(s, at) > 0) break;
       if (++zeros >= 5) { m.hp = 0; break; }                          // Five dry swings in a row: it gives up and dies.
     }
+    if (!s.dead) straightShot(s, at);
     return;
   }
   const hits = hitCount(s, at);
@@ -746,6 +792,7 @@ function enemyAttacks(s) {
     if (is(m, 'shambling_mound') && m.hp > 0) chipHp(s, at, 1);       // Mound loses 1 HP per swing
     if (s.dead || s.facing < 0 || m.hp <= 0) break;
   }
+  if (!s.dead && s.facing >= 0) straightShot(s, at);
 }
 
 function resolveDone(s) {
