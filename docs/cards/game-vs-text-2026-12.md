@@ -18,7 +18,7 @@ except the first two.
 | Fangs | The monster swings | It swings once only. Read from the code: it then leaves without its "when Defeated" ability |
 | Poison Frog | 2 Poison for hitting it | The Poison arrives late, after its animation. Two Frogs hit by one Double Axe gave 2, not 4 |
 
-## Two fights the bot and the game still disagree on
+## Three fights the bot and the game still disagree on
 
 - Fangs' swing brings you to 0 HP while facing Anvil: the game stays in the fight at 0 HP
   until the next click.
@@ -26,3 +26,6 @@ except the first two.
   the Spin after lands on Bushido: Bushido swaps as if the item had been used on it.
 
 Both look like small game bugs rather than card text problems.
+- Arrow Head's own bleed brings you to 0 HP with a Dire Wolf on the wheel: the game leaves
+  the wolf's Attack where it was (the fight is over), the bot sets it to 0 to match your HP.
+  Harmless; found 2026-12-15.
