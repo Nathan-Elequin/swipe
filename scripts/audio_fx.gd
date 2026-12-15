@@ -32,6 +32,9 @@ var cutscene_autoplay: bool = true
 var game_speed: float = 1.0
 ## How many times the "hold to speed up" hint has been shown (it stops after a few).
 var ff_hint_shown: int = 0
+## Comfort: draw the hover box for items and monsters larger. See HOVER_TEXT_LARGE_SCALE.
+var hover_text_large: bool = false
+const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
 var _cues: Dictionary = {}
@@ -2003,6 +2006,15 @@ func set_game_speed(mult: float) -> void:
 	_save()
 
 
+func set_hover_text_large(on: bool) -> void:
+	hover_text_large = on
+	_save()
+
+
+func hover_text_scale() -> float:
+	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
+
+
 func note_ff_hint_shown() -> void:
 	ff_hint_shown += 1
 	_save()
@@ -2052,6 +2064,7 @@ func _load_save() -> void:
 	cutscene_autoplay = bool(d.get("cutscene_autoplay", true))
 	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
+	hover_text_large = bool(d.get("hover_text_large", false))
 
 
 func _save() -> void:
@@ -2068,4 +2081,5 @@ func _save() -> void:
 		"cutscene_autoplay": cutscene_autoplay,
 		"game_speed": game_speed,
 		"ff_hint_shown": ff_hint_shown,
+		"hover_text_large": hover_text_large,
 	}))

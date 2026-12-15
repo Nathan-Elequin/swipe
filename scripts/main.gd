@@ -35,6 +35,8 @@ const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
+const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -409,8 +411,8 @@ const MONSTER_CALL := {
 }
 
 const MONSTER_REMINDER := {
-	"wizard": "plain ATK/HP owner",
-	"golem": "plain ATK/HP owner",
+	"wizard": "plain ATK/HP monster",
+	"golem": "plain ATK/HP monster",
 	"goblin": "no attack damage",
 	"skeleton": "last enemy HP",
 	"hornet_swarm": "attacks twice",
@@ -724,6 +726,9 @@ var _cascade_wall_start: int = -1
 var _ff_hint_this_cascade: bool = false
 var log_label
 var log_btn: Button
+## "?" beside the Log button: opens the rules card (how a fight works, keywords).
+var rules_btn: Button
+var rules_card = null
 var right_col: VBoxContainer
 var _log_open: bool = false
 var _log_user_hid: bool = false
@@ -767,6 +772,16 @@ var _homecoming_held: Array = []
 var _spoken_key: String = ""
 ## One-shot guard so hotbar refresh cannot re-queue the New! lesson every frame.
 var _lesson_new_mark_queued: bool = false
+## Nib's run coaching (scripts/run_coach.gd). Spins are counted per session.
+var _coach_queued: bool = false
+var _coach_spins: int = 0
+var _coach_last_hint_spin: int = -100
+var _coach_line_kinds: Array = []
+## Only for tests of the wait itself. See _coach_before_auto_spin.
+var coach_hold_headless: bool = false
+## Which tutorial is running, and which one the next start should be.
+var _tut_short: bool = false
+var _tut_short_next: bool = false
 var _lesson_extract_queued: bool = false
 var _run_lesson_dialog = null
 var _run_lesson_pointer = null
@@ -1944,6 +1959,12 @@ func _build_ui() -> void:
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
 	play_field.add_child(log_btn)
+	rules_btn = _pill("?", Color("2a2622"), Color("6a5f52"), _open_rules_card)
+	rules_btn.custom_minimum_size = Vector2(34, 34)
+	rules_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rules_btn.z_index = 8
+	rules_btn.visible = false
+	play_field.add_child(rules_btn)
 	log_label = COMBAT_LOG.new()
 	log_label.setup()
 	log_label.visible = false
@@ -2124,6 +2145,7 @@ func _build_ui() -> void:
 	settings_ui.invert_scroll_toggled.connect(_on_invert_scroll_toggled)
 	settings_ui.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_ui.go_deeper_pressed.connect(_open_commitment_upgrade)
+	settings_ui.rules_pressed.connect(_open_rules_card)
 	settings_ui.victory_code_pressed.connect(_open_commitment_victory_code_card)
 	settings_ui.quit_pressed.connect(_quit_game)
 	home_cabin = HOME_CABIN.new()
@@ -2137,6 +2159,8 @@ func _build_ui() -> void:
 	home_cabin.route_chosen.connect(_start_route)
 	home_cabin.held_map_wanted.connect(_toggle_held_map)
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
+	if home_cabin.has_signal("tutorial_short_wanted"):
+		home_cabin.tutorial_short_wanted.connect(_start_tutorial_short)
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
@@ -4995,6 +5019,15 @@ func _show_run_lesson_pointer(target: Control) -> void:
 		from = _run_lesson_dialog.talk_bar_anchor_toward(centre)
 	elif _run_lesson_dialog.has_method("talk_bar_anchor"):
 		from = _run_lesson_dialog.talk_bar_anchor()
+	## The Move arrow is a wide arc around the wheel, so its middle is nowhere useful.
+	## Point at the Moves number on it instead.
+	if target == btn_move_left and target.has_method("count_global_pos") and ptr.has_method("point_at_rect"):
+		var at: Vector2 = target.count_global_pos()
+		var spot := Rect2(at - Vector2(36, 36), Vector2(72, 72))
+		if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
+			from = _run_lesson_dialog.talk_bar_anchor_toward(at)
+		ptr.point_at_rect(from, spot, Vector2(12, 12), 96.0)
+		return
 	if ptr.has_method("point_at"):
 		ptr.point_at(from, target, Vector2(12, 12), 96.0)
 
@@ -5007,11 +5040,19 @@ func _clear_run_lesson_pointer() -> void:
 			_run_lesson_dialog.clear_lift_above()
 
 
-func _on_run_lesson_line_changed(_line_index: int) -> void:
+func _on_run_lesson_line_changed(line_index: int) -> void:
+	if _run_lesson_pointer != null and is_instance_valid(_run_lesson_pointer) and _run_lesson_pointer.has_method("clear"):
+		_run_lesson_pointer.clear()
+	## Coaching: each line points at its own thing. The box stays lifted until it closes.
+	if line_index >= 0 and line_index < _coach_line_kinds.size():
+		var target: Control = _coach_target(str(_coach_line_kinds[line_index]))
+		if target != null:
+			_show_run_lesson_pointer(target)
+		return
 	_clear_run_lesson_pointer()
 
 
-func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false) -> void:
+func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false, fallbacks: Dictionary = {}) -> void:
 	## Lightweight aside for ready-phase lessons. Does not pause the SceneTree.
 	if keys.is_empty():
 		return
@@ -5026,7 +5067,7 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 			_run_lesson_dialog.closed.connect(_clear_run_lesson_pointer)
 		if _run_lesson_dialog.has_signal("line_changed") and not _run_lesson_dialog.line_changed.is_connected(_on_run_lesson_line_changed):
 			_run_lesson_dialog.line_changed.connect(_on_run_lesson_line_changed)
-	_run_lesson_dialog.say(keys)
+	_run_lesson_dialog.say(keys, [], {}, fallbacks)
 	if lift_hotbar or point_at != null:
 		## Hotbar rect is wrong on the first frame after a refresh — wait, then lift.
 		await get_tree().process_frame
@@ -5038,6 +5079,9 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 		_show_run_lesson_pointer(point_at)
 	await _run_lesson_dialog.finished
 	_clear_run_lesson_pointer()
+	## One lesson may have been holding another back: a skipper's first dungeon opens
+	## with the New! lesson, and the basics must still come before the first Spin.
+	_maybe_queue_coach()
 
 
 func _on_home_cabin_closed() -> void:
@@ -10117,6 +10161,171 @@ func _ff_mouse_held() -> bool:
 	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
 
 
+## Nib's run coaching: one-time hints for a player who is making the mistake.
+func _coach_note(what: String) -> void:
+	if in_tutorial or _qa_instant() or home_cabin == null or not home_cabin.has_method("note_coach_seen"):
+		return
+	home_cabin.note_coach_seen(what)
+
+
+func _coach_facts() -> Dictionary:
+	var said := {}
+	var holds_block := false
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(items_by_id.get(str(it.get("card_id", "")), {}).get("card_color", "")) == "blk":
+			holds_block = true
+			break
+	for hint in RUN_COACH.HINTS:
+		if not home_cabin.needs_lesson("coach." + hint):
+			said[hint] = true
+	var boss_on_wheel := false
+	for m in wheel:
+		if typeof(m) == TYPE_DICTIONARY and str(m.get("kind", "")) == "monster" and _tier_of(m) >= MOMENT_RULES.BOSS_RANK:
+			boss_on_wheel = true
+			break
+	return {
+		"said": said,
+		## Only someone who finished the full tutorial has been taught Moves, Bosses and
+		## the automatic re-Spin. Everyone else gets those in their first real dungeon.
+		"needs_late": not (bool(home_cabin.tutorial_done) and not bool(home_cabin.get("tutorial_short"))),
+		"boss_on_wheel": boss_on_wheel,
+		"tutorial_done": bool(home_cabin.tutorial_done),
+		"spins": _coach_spins,
+		"last_hint_spin": _coach_last_hint_spin,
+		"hand": hotbar.size(),
+		"hand_limit": HAND_LIMIT,
+		"hovered": home_cabin.has_coach_seen("hovered"),
+		"blocked": home_cabin.has_coach_seen("blocked"),
+		"moved": home_cabin.has_coach_seen("moved"),
+		"undone": home_cabin.has_coach_seen("undone"),
+		"holds_block": holds_block,
+		"moves_left": moves_left,
+	}
+
+
+## At the start of a dungeon, while the wheel waits for the player's first Spin.
+## Between fights the wheel Spins by itself, so those hints go through
+## _coach_before_auto_spin instead, which holds that Spin until Nib is done.
+func _maybe_queue_coach() -> void:
+	if _coach_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	if not _await_first_spin:
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	## The New! lesson goes first while it is still waiting to be said. (Its queued mark
+	## stays up for the rest of the session, so that mark alone must not block coaching.)
+	if _lesson_new_mark_queued and home_cabin.needs_lesson("new_mark"):
+		return
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	_coach_queued = true
+	call_deferred("_play_coach")
+
+
+func _coach_target(kind: String) -> Control:
+	var node: Control = null
+	match kind:
+		"hand":
+			if hotbar_box != null:
+				for c in hotbar_box.get_children():
+					if c is Control and (c as Control).visible:
+						node = c
+						break
+		"spin":
+			node = btn_spin
+		"rules":
+			node = rules_btn
+		"moves":
+			node = btn_move_left
+		"undo":
+			node = btn_undo
+	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
+		return null
+	return node
+
+
+func _coach_before_auto_spin() -> void:
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	## A run with no screen has nobody to click Nib's line away. The play-test bot, the
+	## soft-lock fuzzer and the self-tests must never sit here waiting. Tests of the wait
+	## itself opt in.
+	if DisplayServer.get_name() == "headless" and not coach_hold_headless:
+		return
+	## The New! lesson is queued for the end of this frame. Let it open, then wait it out,
+	## so Nib is never talking over a turning wheel.
+	if _lesson_new_mark_queued and home_cabin != null and home_cabin.needs_lesson("new_mark"):
+		await get_tree().process_frame
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		await _run_lesson_dialog.finished
+		return
+	if _coach_queued or phase != "ready":
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	await _play_coach()
+
+
+func _play_coach() -> void:
+	_coach_queued = false
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready" or home_cabin == null:
+		return
+	if _run_lesson_dialog != null and _run_lesson_dialog.is_open():
+		return
+	if rules_card != null and rules_card.is_open():
+		return
+	var hint: String = RUN_COACH.due(_coach_facts())
+	if hint == "":
+		return
+	home_cabin.mark_lesson_said("coach." + hint)
+	_coach_last_hint_spin = _coach_spins
+	_telem("coach_hint", {"hint": hint, "spins": _coach_spins})
+	## One speech box for the whole hint. The pointer moves as the lines change.
+	var ks: Array = RUN_COACH.keys(hint)
+	_coach_line_kinds.clear()
+	for key in ks:
+		_coach_line_kinds.append(RUN_COACH.target(str(key)))
+	var first: String = _coach_line_kinds[0] if not _coach_line_kinds.is_empty() else ""
+	await _say_run_lesson(ks, _coach_target(first), _coach_line_kinds.has("hand"), RUN_COACH.fallbacks(hint))
+	_coach_line_kinds.clear()
+
+
+## The rules card: how a fight works, and the keyword list. Never during the tutorial,
+## which teaches the same things in its own order.
+func _open_rules_card(start_page: String = "basics") -> void:
+	if in_tutorial:
+		return
+	if rules_card == null:
+		rules_card = RULES_CARD.new()
+		add_child(rules_card)
+		rules_card.setup()
+	## Let the pause menu finish closing first: it un-pauses the game as its last step,
+	## which would otherwise start the fight moving again behind the open card.
+	if settings_ui != null and settings_ui.visible:
+		await settings_ui.close_menu()
+	if fly_tip:
+		fly_tip.hide_plate()
+	rules_card.open_card(start_page)
+	if sfx:
+		sfx.play("open", -12.0)
+
+
+func _hover_text_scale() -> float:
+	if in_tutorial or sfx == null or not sfx.has_method("hover_text_scale"):
+		return 1.0
+	return float(sfx.hover_text_scale())
+
+
+## The hover box's rectangle as drawn (Control.get_global_rect ignores scale).
+func _fly_tip_rect() -> Rect2:
+	return Rect2(fly_tip.global_position, fly_tip.size * fly_tip.scale)
+
+
 ## Show a moment banner. At most one per fight; the last-heart clear always shows, since
 ## it belongs to the dungeon, not the fight. Never waits and never blocks input.
 func _moment(kind: String) -> void:
@@ -10478,6 +10687,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings_ui.invert_scroll = bool(home_cabin.invert_scroll)
 		settings_ui.reduce_motion = bool(home_cabin.reduce_motion)
 	_sync_commitment_pause_entry()
+	settings_ui.show_rules = not in_tutorial
+	settings_ui.show_tutorial = false
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -12080,6 +12291,8 @@ func _on_slice_hovered(index: int) -> void:
 		return
 	if _deck_hovering:
 		return
+	if in_delve and index >= 0 and index < wheel.size():
+		_coach_note("hovered")
 	if index < 0 or index >= wheel.size():
 		_hover_slice = -1
 		if _deck_hovering:
@@ -12345,6 +12558,8 @@ func _on_spin() -> void:
 		_unspin_armed = false
 	_await_first_spin = false
 	_moment_used_fight = false
+	if in_delve and not in_tutorial:
+		_coach_spins += 1
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -13510,6 +13725,11 @@ func _maybe_auto_spin() -> void:
 			return
 	if _monsters_left() <= 0:
 		return
+	## Between fights the wheel Spins again on its own. If Nib has a hint due, she says it
+	## now and the Spin waits for her. With nothing due this returns at once.
+	await _coach_before_auto_spin()
+	if phase != "ready" or _monsters_left() <= 0:
+		return
 	_trace_resolve("auto-spin wait n=%s" % _monsters_left())
 	# One process frame so hotbar/layout from the draft commit paints; no 0.15s
 	# dead air between draft confirm and Spin (feel D).
@@ -14090,6 +14310,7 @@ func _on_undo() -> void:
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
 	_undo_busy = true
+	_coach_note("undone")
 	_session("undo", "Undo")
 	if _undo_inflight:
 		if _undo_live.is_empty():
@@ -23110,6 +23331,7 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 		return a + b
 	last_blk_gain = n
 	blk += n
+	_coach_note("blocked")
 	_queue_rust_on_gain_block()
 	_refresh_blk(true)
 	_punch_blk()
@@ -30144,11 +30366,15 @@ func _sync_log_panel() -> void:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		return
 	if in_tutorial:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		_log_open = false
 		return
 	if log_btn:
@@ -30177,6 +30403,10 @@ func _place_log_overlay() -> void:
 		btn_x = maxf(btn_x, trophy.position.x + trophy.size.x + VIEW_FRAME.LOG_BTN_GAP)
 	log_btn.position = Vector2(btn_x, VIEW_FRAME.LOG_BTN_Y)
 	log_btn.size = bsz
+	if rules_btn:
+		rules_btn.visible = log_btn.visible
+		rules_btn.position = log_btn.position + Vector2(bsz.x + 6.0, 0.0)
+		rules_btn.size = Vector2(34.0, bsz.y)
 	if log_label == null:
 		return
 	var log_y: float = VIEW_FRAME.LOG_Y
@@ -31383,7 +31613,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			blk_only_n = has_blk_n and not has_atk_n and not drop_n
 			if drop_n:
 				out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-				out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+				out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 				if fighting and _atk_is_always(m):
 					out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 			elif spike_n:
@@ -31590,11 +31820,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "(%s) opposite" % _bb(atk_c, "5")
 			out["body"] = str(it.get("ability", "Deal 5 Attack to the monster directly across from you."))
 			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = "Can't — odd number of owners on the wheel."
+				out["warn"] = "Can't — odd number of monsters on the wheel."
 		"heal_kills":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Defeat")]
-			out["body"] = "Heal 1, plus 1 for each owner you have already Defeated."
+			out["body"] = "Heal 1, plus 1 for each monster you have already Defeated."
 		"heal_full":
 			out["value"] = _value_bb("Heal", "6", hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "6")
@@ -31641,18 +31871,18 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no two monsters share HP."
 		"atk_wheel":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s)" % _bb(var_c, "Owners left")
-			out["body"] = "Attack equal to how many owners are still on the wheel."
+			out["equation"] = "(%s)" % _bb(var_c, "Monsters left")
+			out["body"] = "Attack equal to how many monsters are still on the wheel."
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
-			out["body"] = "Block equal to the facing owner's attack."
+			out["body"] = "Block equal to the enemy's Attack."
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
-			out["body"] = "The facing owner's attack becomes 0 this fight."
+			out["body"] = "The enemy's Attack becomes 0 this fight."
 		"atk_drop":
 			out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-			out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+			out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 			if fighting and _atk_is_always(m):
 				out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 		"heal_keep":
@@ -31765,7 +31995,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — you have not gained Block yet this dungeon."
 		"quiet":
 			out["value"] = _value_bb("Quiet", "", var_c)
-			out["body"] = "Remove the facing owner's unique ability for the rest of this dungeon. They use their printed Attack and HP."
+			out["body"] = "Remove the enemy's unique ability for the rest of this dungeon. They use their printed Attack and HP."
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"player_flee_keep":
@@ -32150,6 +32380,8 @@ func _log_block_rects() -> Array:
 		out.append(log_label.get_global_rect())
 	if log_btn != null and log_btn.visible and log_btn.is_visible_in_tree():
 		out.append(log_btn.get_global_rect())
+	if rules_btn != null and rules_btn.visible and rules_btn.is_visible_in_tree():
+		out.append(rules_btn.get_global_rect())
 	return out
 
 
@@ -32168,6 +32400,12 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		sz.x = maxf(sz.x, 280.0)
 	if bool(fly_tip.get("_pin_always")):
 		sz.x = maxf(sz.x, 250.0)
+	## Comfort setting "Hover text: large": the box is drawn bigger. `lay` is the size it is
+	## laid out at; `sz` from here on is the room it takes on screen, so every placement
+	## rule below keeps the bigger box on screen and off what it must not cover.
+	var lay: Vector2 = sz
+	var tip_k: float = _hover_text_scale()
+	sz = lay * tip_k
 	var anchor := Rect2()
 	var prefer_right := true
 	if near != null and is_instance_valid(near):
@@ -32271,8 +32509,9 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		if covers:
 			fly_tip.hide_plate()
 			return
+	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
-	fly_tip.size = sz
+	fly_tip.size = lay
 	if fly_tip.has_method("pin_always_def"):
 		fly_tip.pin_always_def()
 
@@ -34035,7 +34274,7 @@ func _cue_text() -> String:
 				return PLAYER_COPY.text("challenge.begin_cue", "Begin when you're ready.")
 			return PLAYER_COPY.text("cue.filling", "The nest is filling.")
 		"devtest":
-			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one owner.")
+			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one monster.")
 		"rest":
 			return PLAYER_COPY.fill("title.rest_sub", {"n": dungeons_cleared}, "Dungeon %s is behind you." % dungeons_cleared)
 		"ready":
@@ -34934,6 +35173,7 @@ func _try_move(dir: int) -> void:
 	_undo_begin()
 	var token: int = _undo_gen
 	_move_busy = true
+	_coach_note("moved")
 	_sync_move_ui()
 	if await _shift_facing(dir, true):
 		if _undo_stale(token):
@@ -35611,6 +35851,7 @@ func _sync_hotbar() -> void:
 	_clear_choice_overlay()
 	## New! badge lesson: only between fights (ready), never mid-combat freeze.
 	_maybe_queue_new_mark_lesson()
+	_maybe_queue_coach()
 
 
 ## Gold star on unique items that are not on the trophy cabinet yet.
@@ -36705,7 +36946,7 @@ func tutorial_item_plate_rects() -> Array:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return out
-	var r: Rect2 = fly_tip.get_global_rect()
+	var r: Rect2 = _fly_tip_rect()
 	if r.size.x < 8.0 or r.size.y < 8.0:
 		return out
 	out.append(r.grow(10.0))
@@ -37207,7 +37448,18 @@ func _tut_seat_monster(id: String, slot_i: int, tag: String = "") -> void:
 	_log("on_place", "%s → %s" % [m.get("name", id), m["slot"]])
 
 
+## The short tutorial is the same scripted ambush, ended after the Goblin fight.
+func _start_tutorial_short() -> void:
+	_tut_short_next = true
+	_start_tutorial()
+
+
 func _start_tutorial() -> void:
+	_tut_short = _tut_short_next
+	_tut_short_next = false
+	if tut != null and "short_mode" in tut:
+		tut.short_mode = _tut_short
+	_telem("tutorial_start", {"short": _tut_short})
 	_hide_cabin_for_run()
 	if playtest_hub != null and playtest_hub.visible:
 		playtest_hub.close_hub()
@@ -37558,7 +37810,9 @@ func _tutorial_finish_async() -> void:
 		tut.close()
 	if home_cabin:
 		home_cabin.tutorial_done = true
+		home_cabin.tutorial_short = _tut_short
 		home_cabin._save()
+	_telem("tutorial_finish", {"short": _tut_short})
 	await _road_finish_to_cabin(false)
 
 
@@ -37841,7 +38095,7 @@ func _tut_add_hover_plate_spot(spots: Array) -> void:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_add_breastplate_plate_spot(spots: Array) -> void:
@@ -37849,7 +38103,7 @@ func _tut_add_breastplate_plate_spot(spots: Array) -> void:
 		return
 	if str(fly_tip.edit_kind) != "item" or str(fly_tip.edit_id) != "breastplate":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
@@ -38516,7 +38770,7 @@ func _reconcile_hover_inspect() -> void:
 		return
 	var mouse: Vector2 = get_global_mouse_position()
 	## Keyword capsules / plate itself still count as "over" the inspect.
-	if fly_tip.get_global_rect().grow(4.0).has_point(mouse):
+	if _fly_tip_rect().grow(4.0).has_point(mouse):
 		return
 	if fly_tip.has_method("get") and fly_tip.get("_kw_stack") != null:
 		var stack: Control = fly_tip.get("_kw_stack") as Control

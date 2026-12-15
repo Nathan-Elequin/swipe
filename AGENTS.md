@@ -71,6 +71,9 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Journal and letters | `data/lore.json` |
 | Keyword pop-ups | `data/keyword-defs.json` |
 | Campaign layout and unlock rules | `data/campaign.json` |
+| Nib's one-time lessons during a run (which hint is due, and its words) | `scripts/run_coach.gd`. `main.gd` gathers the facts and shows the line; the cabin save remembers what was said |
+| The "?" rules card (how a fight works, keyword list) | `scripts/ui/rules_card.gd` |
+| The short tutorial (the full one's own lines, cut after the Goblin fight) | `short_beats()` in `scripts/tutorial_guide.gd` |
 | Self-tests | `scripts/dev/*selftest*.gd`, run by `tools/qa/run_tip_smoke.sh` |
 | Play-test bot (fast rules copy plus a referee that replays fights in the real game) | `tools/playbot/` |
 | Timing bench and speed scoreboard | `tools/bench/`, `tools/qa/speed_scoreboard.py`, `docs/perf/` |
@@ -78,6 +81,13 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 
 A card's behaviour is mostly per-card code in `scripts/main.gd`, not data. Adding one
 touches many places; search for an existing card of the same kind and follow every hit.
+
+**Nib only talks when the wheel is still.** After a fight the wheel Spins again by itself,
+so the only calm moments are the start of a dungeon (before the player's first Spin) and
+the gap the game makes on purpose: `_maybe_auto_spin` waits for any open lesson. A new
+one-time lesson goes in `scripts/run_coach.gd` with its "said" flag kept by name
+(`home_cabin.needs_lesson("coach.<id>")`), not as a new save field. Never open Nib's
+speech box from a place that does not hold the Spin.
 
 ## Checking a change
 

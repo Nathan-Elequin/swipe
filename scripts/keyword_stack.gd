@@ -510,6 +510,8 @@ func _anchor_rect() -> Rect2:
 		var r: Rect2 = _anchor.get_global_rect()
 		if r.size.x < 8.0:
 			r.size = _anchor.get_combined_minimum_size()
+		## A plate drawn larger ("Hover text: large") takes more room than its layout size.
+		r.size *= _anchor.scale
 		return r
 	return Rect2()
 

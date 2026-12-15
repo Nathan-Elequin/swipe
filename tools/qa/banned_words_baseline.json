@@ -50,64 +50,10 @@
    "text": "Steal the shiny. Fight who owned it."
   },
   {
-   "fp": "155075da1aa9",
-   "file": "scripts/content_editor.gd",
-   "term": "owner",
-   "text": "ATK base is the printed number. This owner’s live Attack uses the formula (%s), so changing ATK base will n..."
-  },
-  {
-   "fp": "9bdeb07260ee",
-   "file": "scripts/draft_gate.gd",
-   "term": "owner",
-   "text": "The finer the loot, the fiercer its owner."
-  },
-  {
-   "fp": "951408b01b6b",
-   "file": "scripts/hover_panel.gd",
-   "term": "owner",
-   "text": "Hover an owner on the ring, or loot in your hand. Right-click to edit."
-  },
-  {
-   "fp": "9c8cbd3aed32",
-   "file": "scripts/hover_panel.gd",
-   "term": "owner",
-   "text": "Hover an owner on the ring, or loot in your hand."
-  },
-  {
-   "fp": "1e3c6cb5b132",
-   "file": "scripts/main.gd",
-   "term": "mode name",
-   "text": "Can't — Challenge only."
-  },
-  {
    "fp": "409b6105d70e",
    "file": "scripts/main.gd",
    "term": "mode name",
    "text": "challenge mode"
-  },
-  {
-   "fp": "9d7d5ef64e52",
-   "file": "scripts/main.gd",
-   "term": "mode name",
-   "text": "Challenge Mode"
-  },
-  {
-   "fp": "f56e6c6e4f5c",
-   "file": "scripts/main.gd",
-   "term": "mode name",
-   "text": "Adventure Mode"
-  },
-  {
-   "fp": "0d540e11c2b4",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Remove the facing owner's unique ability for the rest of this dungeon. They use their printed Attack and HP."
-  },
-  {
-   "fp": "14f0d253b775",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "plain ATK/HP owner"
   },
   {
    "fp": "2351bd3e4390",
@@ -116,76 +62,10 @@
    "text": "owners left"
   },
   {
-   "fp": "27ead48c0c74",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Click a monster to seat it, an item to add it to your hand. Play when you have at least one owner."
-  },
-  {
-   "fp": "381a0a066128",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Block equal to the facing owner's attack."
-  },
-  {
-   "fp": "4d7cfba740b0",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Can't — odd number of owners on the wheel."
-  },
-  {
-   "fp": "6258ccf549d0",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Heal 1, plus 1 for each owner you have already Defeated."
-  },
-  {
    "fp": "78151882f726",
    "file": "scripts/main.gd",
    "term": "owner",
    "text": "1 + owners left"
-  },
-  {
-   "fp": "87d8df86d91f",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "The facing owner's attack becomes 0 this fight."
-  },
-  {
-   "fp": "b866f014db5f",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then ..."
-  },
-  {
-   "fp": "d5f4c4af2a81",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Owners left"
-  },
-  {
-   "fp": "dd11032a35d6",
-   "file": "scripts/main.gd",
-   "term": "owner",
-   "text": "Attack equal to how many owners are still on the wheel."
-  },
-  {
-   "fp": "14821602f50b",
-   "file": "scripts/tutorial_guide.gd",
-   "term": "owner",
-   "text": "Those hearts are you. Empty means the owners win. One heart left is still a win. Nobody grades on leftovers."
-  },
-  {
-   "fp": "33964971a6fa",
-   "file": "scripts/tutorial_guide.gd",
-   "term": "owner",
-   "text": "Last alcove. Hover it. Owners have hobbies too — they tell you if you ask. This one gets stronger when you ..."
-  },
-  {
-   "fp": "b9ba999050a6",
-   "file": "scripts/tutorial_guide.gd",
-   "term": "owner",
-   "text": "Block's gone. Hearts aren't. That little plaque is your body count — the Flail is counting too. Two owners ..."
   }
  ]
 }

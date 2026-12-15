@@ -328,7 +328,8 @@ func _run() -> void:
 	failed = _check(failed, "no tiny empty checkbox mark", not empty_checkbox) or failed
 
 	## Plate hides when overlay closes (Dec 9 keep).
-	ui.close_overlay()
+	## Closing fades the screen out, so wait for it to finish before looking.
+	await ui.close_overlay()
 	await process_frame
 	await process_frame
 	var plate: CanvasItem = ui.get_node_or_null("Carry3Plate") as CanvasItem

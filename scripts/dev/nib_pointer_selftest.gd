@@ -97,7 +97,7 @@ func _run() -> void:
 	map_hit.position = Vector2(900, 200)
 	map_hit.size = Vector2(128, 96)
 	cabin.add_child(map_hit)
-	(rooms["main"]["spots"] as Dictionary)["Map"] = map_hit
+	(rooms["main"] as RoomStub).spots["Map"] = map_hit
 	cabin.set("_rooms", rooms)
 	cabin.set("_current_room", "main")
 
@@ -327,7 +327,14 @@ func _run() -> void:
 	_finish(failed, rows)
 
 
-func _make_room(id: String, nib_pos: Vector2) -> Dictionary:
+## Stands in for a cabin room. The real cabin keeps room nodes (with `nib` and `spots`),
+## and calls has_method on them, so a plain Dictionary crashed the cabin mid-test.
+class RoomStub extends Node:
+	var nib: AnimatedSprite2D
+	var spots: Dictionary = {}
+
+
+func _make_room(id: String, nib_pos: Vector2) -> Node:
 	var nib := AnimatedSprite2D.new()
 	nib.name = "NibSprite_%s" % id
 	nib.centered = false
@@ -349,14 +356,12 @@ func _make_room(id: String, nib_pos: Vector2) -> Dictionary:
 	hs.position = nib_pos
 	hs.size = Vector2(96, 128)
 	root.add_child(hs)
-	## Node stub so cabin._snap_to / _apply_gate can call has_method safely.
-	var room_n := Node.new()
+	var room_n := RoomStub.new()
 	room_n.name = "Room_%s" % id
+	room_n.nib = nib
+	room_n.spots = {"Nib": hs}
 	root.add_child(room_n)
-	room_n.set_meta("nib", nib)
-	room_n.set_meta("spots", {"Nib": hs})
-	## Dictionary form used by NibHost + cabin room lookups.
-	return {"nib": nib, "spots": {"Nib": hs}, "node": room_n}
+	return room_n
 
 
 func _check(rows: Array, failed: bool, id: String, ok: bool) -> bool:

@@ -526,7 +526,7 @@ func _set_overlay_visible(on: bool, animate_close: bool = false) -> void:
 func _play_pack_open_anim() -> void:
 	if _plate != null and _plate_base_y < 0.0:
 		_plate_base_y = _plate.position.y
-	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var rm: bool = JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true)
 	if _scrim:
 		_scrim.modulate.a = 0.0
 	if rm:
@@ -573,7 +573,7 @@ func _play_pack_open_anim() -> void:
 
 
 func _play_pack_close_anim() -> void:
-	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var rm: bool = JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true)
 	var tw := JuiceUi.process_tween(self)
 	if tw == null:
 		return
@@ -1119,7 +1119,7 @@ func _flight_from_node(n: Node) -> Dictionary:
 
 
 func _fly_card_ghost(uid: int, from_rect: Rect2, tex: Texture2D) -> void:
-	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true):
 		return
 	var dest_node: Control = null
 	for c in _pool_host.get_children() if _pool_host else []:

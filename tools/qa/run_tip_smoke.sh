@@ -144,6 +144,13 @@ check_gd() {
 		[[ "$code" -eq 124 ]] && note="timed out after ${CHECK_TIMEOUT}s"
 		grep -qE 'Parse Error' "$log" && note="$note, a script it loads does not parse"
 	fi
+	# A test can print its OK line after one of its steps crashed: Godot aborts that
+	# function, the remaining checks never run, and the test ends "green". Any script
+	# crash in the log fails the test, wherever it happened.
+	if [[ "$ok" -eq 1 ]] && grep -qE '^SCRIPT ERROR' "$log"; then
+		ok=0
+		note="a script crashed mid-test ($(grep -cE '^SCRIPT ERROR' "$log") in the log), so its OK line cannot be trusted"
+	fi
 	record "$name" "$ok" "$note"
 }
 
