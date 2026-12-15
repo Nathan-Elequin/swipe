@@ -13766,8 +13766,13 @@ func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 
 
 func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
-	## Hornet / Hydra heads / Mound: one slash portrait + ability oneshot per swing.
-	if hits <= 1:
+	## Hornet / Hydra heads / Mound: slash portrait + ability oneshot per swing,
+	## unless the monster is flagged portrait_once_per_chain (Shambling Mound):
+	## then slash once at hit 0 and later swings keep lunges / damage only.
+	if index < 0 or index >= wheel.size():
+		return
+	var mid: String = str(wheel[index].get("card_id", ""))
+	if not JUICE.should_announce_multi_swing(mid, hit_i, hits):
 		return
 	var ds: float = JUICE.repeat_dur_scale(hit_i)
 	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
@@ -13793,8 +13798,8 @@ func _apply_resolve_hits(token: int = -1) -> int:
 	for h in range(hits):
 		if hp <= 0 or _undo_stale(token):
 			break
-		# Each swing of a multi-hit burst (Hornet, Hydra heads, Mound) gets its
-		# own slash portrait and ability oneshot so Pacemaker / heals in between stay readable.
+		# Multi-hit burst announce (Hornet / Hydra / Mound). Portrait-once monsters
+		# (Shambling) slash on hit 0 only; others still slash every swing.
 		await _announce_multi_swing(facing_index, h, hits)
 		if _undo_stale(token):
 			break
@@ -22257,7 +22262,8 @@ func _damsel_resolve() -> void:
 			for h in range(hits):
 				if hp <= 0:
 					break
-				# Neighbor already slashed once above; extra Hornet/Hydra/Mound swings slash again.
+				# Neighbor already slashed once above; Hornet/Hydra slash again.
+				# Portrait-once monsters (Shambling) skip via should_announce_multi_swing.
 				if h > 0:
 					await _announce_multi_swing(j, h, hits)
 				await _owner_attack(nm, h + 1, hits, j)

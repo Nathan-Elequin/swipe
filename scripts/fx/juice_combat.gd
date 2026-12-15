@@ -274,5 +274,49 @@ static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> f
 	return maxf(min_s, base_s * repeat_dur_scale(rep_index))
 
 
+## Per-monster presentation: slash portrait once at chain start, then hit beats only.
+## Combat logic / outcomes stay the same — this only gates `_announce_multi_swing`.
+const PORTRAIT_ONCE_PER_CHAIN := {
+	"shambling_mound": true,
+}
+
+
+static func portrait_once_per_chain(card_id: String) -> bool:
+	return bool(PORTRAIT_ONCE_PER_CHAIN.get(card_id, false))
+
+
+## Whether a multi-hit loop should play the slash portrait for this swing index.
+## hits <= 1 → never (single swings use their own announce path).
+## hit_i > 0 + portrait_once_per_chain → skip (hit FX only).
+static func should_announce_multi_swing(card_id: String, hit_i: int, hits: int) -> bool:
+	if hits <= 1:
+		return false
+	if hit_i > 0 and portrait_once_per_chain(card_id):
+		return false
+	return true
+
+
+## Headless multi-hit chain sim: portrait announces vs hit beats + accel scales.
+## Used by selftests; mirrors `_apply_resolve_hits` presentation sequencing.
+static func sim_multi_hit_chain(card_id: String, hits: int) -> Dictionary:
+	var portraits: int = 0
+	var attacks: int = 0
+	var hit_scales: Array = []
+	var gap_scales: Array = []
+	for h in range(maxi(0, hits)):
+		if should_announce_multi_swing(card_id, h, hits):
+			portraits += 1
+		attacks += 1
+		hit_scales.append(repeat_dur_scale(h))
+		if hits > 1 and h < hits - 1:
+			gap_scales.append(scaled_beat(0.04, h + 1))
+	return {
+		"portraits": portraits,
+		"attacks": attacks,
+		"hit_scales": hit_scales,
+		"gap_scales": gap_scales,
+	}
+
+
 ## R2-B Lane B item FX lives in juice_items.gd (coin flip / grief tear / bell rings).
 ## Keep this file additive-only for shared combat primitives.
