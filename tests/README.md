@@ -14,6 +14,7 @@ It is what CI runs on every PR and push to `playtest/latest`. In order:
 2. **Load gate.** `tools/qa/parse_gate.gd` loads every script that ships (everything under `scripts/` except `scripts/dev/`, plus `addons/`), then the main scene boots for a few seconds. A script that does not parse, or a script error while starting, stops the run here with the error. This is the "F5 will not load" class of break.
 3. **Every self-test**, to the end. The curated list runs first, then every other `scripts/dev/*selftest*.gd` on disk. A new self-test needs no wiring: drop the file in and it runs. One failure no longer hides the rest.
 4. **Banned words** in text players read (`tools/qa/check_banned_words.py`, see below).
+5. **Web loading page** (`tools/qa/check_web_shell.py`, see below).
 5. **One summary** listing everything that failed. Exit `1` if anything failed that is not in `tools/qa/smoke_known_failing.txt`.
 
 Logs for each check are in `build/smoke/<name>.log` (uploaded as a CI artifact).
@@ -35,6 +36,15 @@ python3 tools/qa/check_banned_words.py --update  # shrink the baseline after a c
 ```
 
 Fails when text a player can read gains a retired word: the old "stolen items" word for monsters, Tier / Weak / Tough / Deadly as rank words, the old mode names, or "Swipe" as the game's name. It reads `data/player-copy.json`, card text in `data/catalog.json`, `data/lore.json`, `data/keyword-defs.json`, the name and description in `project.godot`, and prose string literals in shipped scripts. Hits that existed on 2026-12-13 are in `tools/qa/banned_words_baseline.json` and do not fail; only new ones do. The pre-commit hook runs the same check.
+
+## Web loading page
+
+```bash
+python3 tools/qa/check_web_shell.py                               # the template and the export presets
+python3 tools/qa/check_web_shell.py build/web-playtest/index.html # also an exported page
+```
+
+The page a player sees while the web build downloads is `tools/web/loading_shell.html`: the game's name, Nib with a rotating line, and a bar showing real megabytes. Godot fills in its `$GODOT_...` placeholders at export, and both web presets point at it. The check fails if a placeholder or an element the page's script needs goes missing, since that gives a page that never starts the game. Nib's lines are the `NIB_LINES` list near the bottom of the file; each must be true of the game.
 
 ## Speed scoreboard
 
