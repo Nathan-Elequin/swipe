@@ -27,7 +27,7 @@ Desktop, windowed, 1680 x 1040, a save part-way through the campaign.
 - **Memory.** A sheet holds the same pixels as the frames it replaces, so it saves none.
 
 So sheets were not built. They would also have been a risky change: several effects
-(hit flash, outline, dissolve) read a picture edge to edge, and a frame cut from a sheet
+(the rank outline, the rank shimmer and petrify) read a picture edge to edge, and a frame cut from a sheet
 has neighbours at its edges.
 
 ## Where the memory actually is
