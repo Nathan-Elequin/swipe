@@ -7616,12 +7616,6 @@
 			"name": "Scorpion",
 			"notes": "Pool 2, tier 1. Pool 2 already had Beggar, Eel, and Lich at tier 1; no other card was moved.",
 			"ops": {},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
