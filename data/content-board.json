@@ -1546,7 +1546,7 @@
 			"tier": 2.0
 		},
 		{
-			"ability": "Choose to reduce the facing owner's Attack by 1, 2, or 3.",
+			"ability": "Reduce the enemy's Attack by 1, 2, or 3.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3853,7 +3853,7 @@
 			"tier": 2.0
 		},
 		{
-			"ability": "The facing owner's Attack becomes 0 this fight.",
+			"ability": "The enemy's Attack becomes 0 this fight.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4536,7 +4536,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 2.0,
-			"explainer": "plain Attack/HP Owner",
+			"explainer": "",
 			"flow": "",
 			"hp_base": 7.0,
 			"hp_formula": "",
@@ -5127,7 +5127,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1.0,
-			"explainer": "When I spawn, I take over the weakest other Monster by tier. On Spin, Lowest HP Monster +1 until tied with another",
+			"explainer": "When I spawn, I take over the weakest other Monster by rank. On Spin, Lowest HP Monster +1 until tied with another",
 			"flow": "When the dungeon is set up (Adventure mill finished, Challenge Begin, Dev Test Play) and before Spin, one real Leech League takes over. Slash, then a line to the weakest other monster by catalog tier (random among ties). Skip other Leech Leagues. Skip the monster you are fighting. Silent replace: no Defeat, Flee, Hatch, gift, Devour, enter gains. Copy is a fresh printed 2 HP / 4 Attack and does not spawn-takeover. Quiet Bell on the spawner blocks takeover. Later deck draws (including Catapult return) are a new spawn and can make a third. Fail if no legal victim.",
 			"hp_base": 2.0,
 			"hp_formula": "",
@@ -5154,7 +5154,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Raises lowest HP Monster until it equals another Monster. Spawn: take over weakest other by tier.",
+			"log_hint": "Raises lowest HP Monster until it equals another Monster. Spawn: take over weakest other by rank.",
 			"mode_pool": "all",
 			"name": "Leech League",
 			"notes": "Paper Fight 2026-11-01: dungeon-ready slash + beam; skip face; skip other Leech; random tier ties; fresh 2/4 copy; Quiet Bell blocks; copy does not retrigger.",

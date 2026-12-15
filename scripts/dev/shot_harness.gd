@@ -336,46 +336,6 @@ func _prep_hub() -> bool:
 	return true
 
 
-func _shot_map_routes() -> void:
-	status = "map-routes"
-	_reset_between()
-	_hide_chrome(false)
-	var cabin = main.home_cabin
-	if cabin == null or cabin._map == null:
-		_skip("15a_map_classic_selected.png", "map overlay missing")
-		return
-	if main.play_field:
-		main.play_field.visible = false
-	if main.overlay:
-		main.overlay.visible = false
-	cabin.intro_seen = true
-	cabin.nib_first_done = true
-	cabin.tutorial_done = true
-	cabin.key_ring_seen = true
-	cabin.deepest_belly = 3
-	cabin.last_route = "gatehouse"
-	cabin.stop_story()
-	cabin.visible = true
-	cabin.show_menu("main")
-	cabin._open_map()
-	await _wait(0.28)
-	if cabin._map._sheet:
-		cabin._map._sheet.scale = Vector2.ONE
-		cabin._map._sheet.modulate.a = 1.0
-	if cabin._map.has_method("debug_select"):
-		cabin._map.debug_select("gatehouse")
-	await _wait(0.45)
-	if not cabin._map.visible:
-		_skip("15a_map_classic_selected.png", "map overlay did not stay visible")
-		return
-	await _capture("15a_map_classic_selected.png", "cabin._open_map(), gatehouse selected, confirm uses map.go.named")
-	cabin._map.close()
-	cabin.visible = false
-	cabin.stop_story()
-	if main.play_field:
-		main.play_field.visible = true
-
-
 func _shot_rope_belly1() -> void:
 	await _shot_rope("18_rope_exit_belly1.png", 1, "sign visible, nothing else open")
 
@@ -1909,15 +1869,6 @@ func _shot_text_screens() -> void:
 		await _capture("text_pause.png", "pause settings")
 		if main.settings_ui.has_method("close_menu"):
 			main.settings_ui.close_menu()
-	if cabin.has_method("_open_map"):
-		cabin._open_map()
-		await _wait(0.25)
-		if cabin._map and cabin._map.has_method("debug_select"):
-			cabin._map.debug_select("gatehouse")
-			await _wait(0.2)
-			await _capture("text_map.png", "route sheet, Gatehouse selected")
-		if cabin._map:
-			cabin._map.close()
 	if cabin.has_method("_open_journal"):
 		cabin._open_journal()
 		if cabin._journal and cabin._journal.has_method("open_spread"):
@@ -2042,9 +1993,6 @@ func _ensure_registry() -> void:
 		"41a_cabin_rock_cap", "41b_cabin_rock_helm", "42_cabin_gear_none",
 		"43a_cabin_flip_walk_loot", "43b_cabin_flip_dump",
 	], _shot_cabin_hero)
-	_bind_many([
-		"15a_map_classic_selected",
-	], _shot_map_routes)
 	_shot_fns["18_rope_exit_belly1"] = _shot_rope_belly1
 	_shot_fns["19_rope_exit_sack_peek"] = _shot_peek
 	_shot_fns["20_caught_sheet"] = _shot_caught_sheet

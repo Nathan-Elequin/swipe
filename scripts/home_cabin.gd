@@ -5,7 +5,6 @@ signal closed
 signal inspect_wanted(card_id: String)
 signal item_hovered(card_id: String, slot: Control)
 signal item_unhovered
-signal route_chosen(route: String)
 signal held_map_wanted
 signal tutorial_wanted
 signal tutorial_short_wanted
@@ -183,7 +182,6 @@ var _dialog
 var _cutscene
 var _road_frame
 var _story_seq: int = 0
-var _map
 var _radio
 var _journal
 var _will
@@ -4316,8 +4314,6 @@ func debug_pose(beat: String) -> void:
 	visible = true
 	_menu_on = true
 	_overlay_name = ""
-	if _map and _map.has_method("close"):
-		_map.close()
 	if _radio and _radio.has_method("close"):
 		_radio.close()
 	if _journal and _journal.has_method("close"):
@@ -4346,9 +4342,6 @@ func debug_pose(beat: String) -> void:
 			nib_first_done = true
 			show_menu("main")
 			_apply_gate()
-		"map":
-			show_menu("main")
-			_open_map()
 		"radio":
 			show_menu("main")
 			_open_radio()
@@ -5048,13 +5041,6 @@ func _build_overlays() -> void:
 	_overlays.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlays.z_index = 6
 	add_child(_overlays)
-	_map = preload("res://scripts/cabin/map_overlay.gd").new()
-	_map.setup(self, extra)
-	_map.go.connect(_on_map_go)
-	_map.closed.connect(func() -> void:
-		_overlay_name = ""
-	)
-	_overlays.add_child(_map)
 	_radio = preload("res://scripts/cabin/radio_overlay.gd").new()
 	_radio.setup(self, extra, sfx)
 	_radio.closed.connect(func() -> void:
@@ -5914,8 +5900,6 @@ func _tidy_blocking() -> void:
 			_dialog.dismiss()
 	if _overlay_name == "radio" and (_radio == null or not _radio.visible):
 		_overlay_name = ""
-	elif _overlay_name == "map" and (_map == null or not _map.visible):
-		_overlay_name = ""
 	elif _overlay_name == "journal" and (_journal == null or not _journal.visible):
 		_overlay_name = ""
 	elif _overlay_name == "will" and (_will == null or not _will.visible):
@@ -6063,11 +6047,6 @@ func _relocate_nib_to_hall_after_map() -> void:
 	await _relocate_nib_to_hall(-1, false)
 
 
-func _open_map() -> void:
-	_overlay_name = "map"
-	_map.open_map(last_route)
-
-
 func _ask_held_map() -> void:
 	held_map_wanted.emit()
 
@@ -6120,19 +6099,6 @@ func _open_journal() -> void:
 func _open_will() -> void:
 	_overlay_name = "will"
 	_will.open_will()
-
-
-func _on_map_go(route: String) -> void:
-	last_route = route
-	_save()
-	_leave_for_run(route)
-
-
-func _leave_for_run(route: String) -> void:
-	counters.delves = int(counters.get("delves", 0)) + 1
-	last_route = route
-	_save()
-	route_chosen.emit(route)
 
 
 func _on_nib() -> void:
@@ -6651,7 +6617,7 @@ func _on_trunk() -> void:
 
 
 func _close_top_overlay() -> bool:
-	for o in [_journal, _will, _drawer, _card, _map, _radio]:
+	for o in [_journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:
 			if o.has_method("close"):
 				o.close()

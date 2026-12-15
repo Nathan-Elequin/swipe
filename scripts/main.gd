@@ -2047,7 +2047,6 @@ func _build_ui() -> void:
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
 	home_cabin.item_hovered.connect(_on_cabin_item_hovered)
 	home_cabin.item_unhovered.connect(_on_cabin_item_unhovered)
-	home_cabin.route_chosen.connect(_start_route)
 	home_cabin.held_map_wanted.connect(_toggle_held_map)
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
 	if home_cabin.has_signal("tutorial_short_wanted"):
@@ -3965,11 +3964,6 @@ func _hide_cabin_for_run() -> void:
 		overlay.visible = false
 	get_tree().paused = false
 	_sync_run_hero_gear()
-
-
-func _start_route(_route: String) -> void:
-	## Every cabin route opens the campaign map. The campaign is the only mode.
-	_open_campaign_map()
 
 
 func _toggle_held_map() -> void:
@@ -35073,7 +35067,7 @@ func _cue_text() -> String:
 				return ""
 			if in_delve:
 				return ""
-			return PLAYER_COPY.text("cue.ready", "Spin — the nest turns.")
+			return PLAYER_COPY.text("cue.ready", "Spin.")
 		"fighting":
 			if not pending_feed.is_empty():
 				if _cube_line != "":

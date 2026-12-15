@@ -17,7 +17,6 @@ const SECTIONS: Array = [
 	{"id": "titles", "label": "Titles"},
 	{"id": "tutorial", "label": "Tutorial"},
 	{"id": "combat", "label": "Combat"},
-	{"id": "taunts", "label": "Taunts"},
 	{"id": "cards", "label": "Cards"},
 	{"id": "map", "label": "Map"},
 	{"id": "radio", "label": "Radio"},
@@ -34,7 +33,6 @@ const SECTION_RIM := {
 	"titles": Color("3a2820"),
 	"tutorial": Color("e8c36a"),
 	"combat": Color("6b1008"),
-	"taunts": Color("6b4a10"),
 	"cards": Color("3a3220"),
 	"map": Color("3d6b3d"),
 	"radio": Color("6a5f52"),
@@ -433,8 +431,8 @@ func _section_label(sec: String) -> String:
 	return sec.capitalize()
 
 
-func _default_collapsed(sec: String) -> bool:
-	return sec == "taunts"
+func _default_collapsed(_sec: String) -> bool:
+	return false
 
 
 func _section_of(row: Dictionary) -> String:
@@ -461,8 +459,6 @@ func _section_of(row: Dictionary) -> String:
 			return "tutorial"
 		"Cues", "Combat", "Inspect", "Warns", "Door":
 			return "combat"
-		"Taunts":
-			return "taunts"
 		"Cards":
 			return "cards"
 		"Map":
@@ -498,9 +494,6 @@ func _outline_id(row: Dictionary) -> String:
 		return "Labels"
 	if sec == "cards":
 		return "Items" if key.begins_with("card.item") else "Monsters"
-	if sec == "taunts":
-		var bits: PackedStringArray = key.split(".")
-		return bits[1] if bits.size() > 1 else "Taunts"
 	if sec == "tutorial":
 		if str(row.get("key", "")).begins_with("tutorial.line."):
 			var w: String = str(row.get("where", "How to Play"))

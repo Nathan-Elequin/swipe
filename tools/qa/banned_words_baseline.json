@@ -2,54 +2,6 @@
  "note": "Existing banned-word hits. This list may only shrink. Regenerate with: python3 tools/qa/check_banned_words.py --update",
  "hits": [
   {
-   "fp": "6de71ea41b4d",
-   "file": "data/catalog.json",
-   "term": "Tier",
-   "text": "When I spawn, I take over the weakest other Monster by tier. On Spin, Lowest HP Monster +1 until tied with ..."
-  },
-  {
-   "fp": "beb76bab28d1",
-   "file": "data/catalog.json",
-   "term": "Tier",
-   "text": "Raises lowest HP Monster until it equals another Monster. Spawn: take over weakest other by tier."
-  },
-  {
-   "fp": "4429dce50649",
-   "file": "data/catalog.json",
-   "term": "owner",
-   "text": "plain Attack/HP Owner"
-  },
-  {
-   "fp": "a688d0934cae",
-   "file": "data/catalog.json",
-   "term": "owner",
-   "text": "The facing owner's Attack becomes 0 this fight."
-  },
-  {
-   "fp": "e02452b79872",
-   "file": "data/catalog.json",
-   "term": "owner",
-   "text": "Choose to reduce the facing owner's Attack by 1, 2, or 3."
-  },
-  {
-   "fp": "7ae660daad3b",
-   "file": "data/player-copy.json",
-   "term": "mode name",
-   "text": "Challenge Mode"
-  },
-  {
-   "fp": "b7d946dbb44e",
-   "file": "data/player-copy.json",
-   "term": "mode name",
-   "text": "Adventure Mode"
-  },
-  {
-   "fp": "25f0d488b26c",
-   "file": "project.godot",
-   "term": "old tagline",
-   "text": "Steal the shiny. Fight who owned it."
-  },
-  {
    "fp": "409b6105d70e",
    "file": "scripts/main.gd",
    "term": "mode name",

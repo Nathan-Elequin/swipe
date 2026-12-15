@@ -363,22 +363,6 @@ static func _tutorial_line_sort_key(row: Dictionary) -> String:
 	return "%s-%s%s-%s" % [rank, digits, suffix, line]
 
 
-static func taunts(id: String) -> Array:
-	if by_key.is_empty():
-		reload()
-	var out: Array = []
-	for i in range(1, 6):
-		var t: String = text("taunt.%s.%d" % [id, i], "")
-		if t != "":
-			out.append(t)
-	if out.is_empty():
-		for j in range(1, 6):
-			var d: String = text("taunt.default.%d" % j, "")
-			if d != "":
-				out.append(d)
-	return out
-
-
 static func script_rows() -> Array:
 	if pack.is_empty():
 		reload()
