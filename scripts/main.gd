@@ -4117,6 +4117,9 @@ func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
 	if not _campaign_launch_allowed(index, shortcut, endless):
 		return
 	_splash_busy = true
+	## Counted before the area title, which shows the number.
+	if home_cabin != null:
+		home_cabin.note_outing_started()
 	if campaign_map:
 		campaign_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var biome_id := _campaign_biome_id_for_start(index, endless)
@@ -4732,6 +4735,8 @@ func _on_defeat_quick_start() -> void:
 	if sfx and sfx.has_method("music_biome_dungeon"):
 		sfx.music_biome_dungeon(biome_id)
 	_sync_biome_ambient(biome_id)
+	if home_cabin != null:
+		home_cabin.note_outing_started()
 	await _begin_campaign_delve(0, false, retry_endless, null, false)
 	_splash_busy = false
 
