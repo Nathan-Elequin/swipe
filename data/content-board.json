@@ -168,7 +168,7 @@
 			"tier": 1.0
 		},
 		{
-			"ability": "+1 Block for each HP you are missing.",
+			"ability": "1 Block, plus 1 for each HP you are missing.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -324,7 +324,7 @@
 			"tier": 1.0
 		},
 		{
-			"ability": "+1 Attack for each HP you are missing.",
+			"ability": "1 Attack, plus 1 for each HP you are missing.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4970,7 +4970,7 @@
 		{
 			"ability": "+1 Atk for each Item you hold.",
 			"atk_base": 0.0,
-			"atk_formula": "num_items_at_combat_start",
+			"atk_formula": "items_held",
 			"author_lock": true,
 			"call_name": "Hoarder",
 			"card_color": "",

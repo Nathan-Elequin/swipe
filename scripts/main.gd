@@ -1366,6 +1366,11 @@ func _fill_missing_card_art() -> Array:
 		if str(items_by_id[id].get("status", "live")) == "retired":
 			continue
 		if tex_by_item.get(id, null) == null:
+			## A picture saved under the item's own name counts, table entry or not.
+			var by_name: Texture2D = art.item_tex(str(id))
+			if by_name != null and not art.is_placeholder(by_name):
+				tex_by_item[id] = by_name
+				continue
 			art.placeholder_ids[str(id)] = true
 			tex_by_item[id] = art.placeholder("item")
 			filled.append(str(id))
@@ -32222,7 +32227,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"blk_from_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s − %s)" % [_bb(cream, "7"), _bb(hp_c, "HP")]
-			out["body"] = "Block equal to the HP you are missing."
+			out["body"] = "1 Block, plus 1 for each HP you are missing."
 			if fighting and live <= 0:
 				out["warn"] = "Can't — you are not missing HP."
 		"blk_from_highest_atk":

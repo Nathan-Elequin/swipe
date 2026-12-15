@@ -84,8 +84,21 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Timing bench and speed scoreboard | `tools/bench/`, `tools/qa/speed_scoreboard.py`, `docs/perf/` |
 | Playtest feedback worker and dashboard | `tools/playtest-inbox/`, `playtest/telemetry.html` |
 
-A card's behaviour is mostly per-card code in `scripts/main.gd`, not data. Adding one
-touches many places; search for an existing card of the same kind and follow every hit.
+**Adding a card** starts with one command, `tools/new_card.py`, and the recipe in
+`docs/adding-a-card.md`. A new card plays the same day with a "?" stand-in picture
+(`placeholder` in `scripts/dungeon_art.gd`) and the stock sound. An item that works like
+an existing one needs no code; anything new is per-card code in `scripts/main.gd`.
+
+| Card tool | What it is for |
+|---|---|
+| `tools/new_card.py` | Starts a card: its rows in the catalog and the editors' board, and a reminder to write its expected result |
+| `tools/qa/card_pieces.py` | Which pieces each card still needs (picture, movement, sound, text, journal, test, bot). Writes `docs/cards/PIECES.md` |
+| `data/card-expectations.json` | "The card says, the card does": what each card should do, checked against the real game by `card_expectations_selftest` |
+| `every_card_items_selftest`, `every_card_monsters_selftest`, `every_card_monsters_beaten_selftest` | Use every item once; meet and beat every monster once. Shared helper: `scripts/dev/every_card_lib.gd` |
+| `data/README.md` | Who writes and who reads each file under `data/` |
+
+The catalog is the one record of a card's text. `scripts/main.gd` holds what a card does,
+never a second copy of what it says.
 
 **Nib only talks when the wheel is still.** After a fight the wheel Spins again by itself,
 so the only calm moments are the start of a dungeon (before the player's first Spin) and

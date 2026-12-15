@@ -1,0 +1,422 @@
+{
+	"cases": [
+		{
+			"card": "medallion",
+			"do": [
+				{
+					"use": "medallion"
+				}
+			],
+			"expect": {
+				"blk": 1
+			},
+			"name": "at full HP",
+			"says": "1 Block, plus 1 for each HP you are missing.",
+			"scene": {
+				"blk": 0,
+				"hand": [
+					"medallion"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "medallion",
+			"do": [
+				{
+					"use": "medallion"
+				}
+			],
+			"expect": {
+				"blk": 3
+			},
+			"name": "missing 2 HP",
+			"says": "1 Block, plus 1 for each HP you are missing.",
+			"scene": {
+				"blk": 0,
+				"hand": [
+					"medallion"
+				],
+				"hp": 4
+			}
+		},
+		{
+			"card": "bloody_gauntlets",
+			"do": [
+				{
+					"use": "bloody_gauntlets"
+				}
+			],
+			"expect": {
+				"face_hp": 4
+			},
+			"name": "missing 2 HP",
+			"says": "1 Attack, plus 1 for each HP you are missing.",
+			"scene": {
+				"hand": [
+					"bloody_gauntlets"
+				],
+				"hp": 4
+			}
+		},
+		{
+			"card": "bandit",
+			"do": [],
+			"expect": {
+				"face_atk": 3
+			},
+			"name": "three items held when you Spin",
+			"says": "+1 Atk for each Item you hold.",
+			"scene": {
+				"face": "bandit",
+				"hand": [
+					"shield",
+					"shield",
+					"shield"
+				],
+				"spin": true
+			}
+		},
+		{
+			"card": "bandit",
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"face_atk": 2
+			},
+			"name": "it counts the hand as it is now",
+			"says": "+1 Atk for each Item you hold.",
+			"scene": {
+				"face": "bandit",
+				"hand": [
+					"shield",
+					"shield",
+					"shield"
+				],
+				"spin": true
+			}
+		},
+		{
+			"card": "shield",
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"blk": 4
+			},
+			"says": "Gain 4 Block.",
+			"scene": {
+				"blk": 0,
+				"hand": [
+					"shield"
+				]
+			}
+		},
+		{
+			"card": "arrow_head",
+			"do": [
+				{
+					"use": "arrow_head"
+				}
+			],
+			"expect": {
+				"face_hp": 1,
+				"hp": 4
+			},
+			"says": "6 Atk and Lose 2 HP.",
+			"scene": {
+				"hand": [
+					"arrow_head"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "fairy_in_a_bottle",
+			"do": [
+				{
+					"use": "fairy_in_a_bottle"
+				}
+			],
+			"expect": {
+				"hp": 5
+			},
+			"says": "Heal 2.",
+			"scene": {
+				"hand": [
+					"fairy_in_a_bottle"
+				],
+				"hp": 3
+			}
+		},
+		{
+			"card": "da_boot",
+			"do": [
+				{
+					"use": "da_boot"
+				}
+			],
+			"expect": {
+				"face_gone": true
+			},
+			"name": "the monster has fewer HP",
+			"says": "Defeat an enemy with fewer HP than you (not equal).",
+			"scene": {
+				"face_hp": 2,
+				"hand": [
+					"da_boot"
+				],
+				"hp": 4
+			}
+		},
+		{
+			"card": "da_boot",
+			"do": [
+				{
+					"use": "da_boot"
+				}
+			],
+			"expect": {
+				"face_hp": 4,
+				"has": "da_boot"
+			},
+			"name": "equal HP is not enough",
+			"says": "Defeat an enemy with fewer HP than you (not equal).",
+			"scene": {
+				"face_hp": 4,
+				"hand": [
+					"da_boot"
+				],
+				"hp": 4
+			}
+		},
+		{
+			"card": "blood_pact",
+			"do": [
+				{
+					"use": "blood_pact"
+				}
+			],
+			"expect": {
+				"face_hp": 5,
+				"hp": 4
+			},
+			"says": "You and your Enemy lose 2 HP",
+			"scene": {
+				"hand": [
+					"blood_pact"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "cleaver",
+			"do": [
+				{
+					"use": "cleaver"
+				}
+			],
+			"expect": {
+				"face_hp": 3,
+				"hp": 3
+			},
+			"says": "Attack 4, then set your HP equal to the Enemy's HP",
+			"scene": {
+				"hand": [
+					"cleaver"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "helmet",
+			"do": [
+				{
+					"use": "helmet"
+				}
+			],
+			"expect": {
+				"blk": 4
+			},
+			"says": "Block equal to the lower HP between you and the Enemy.",
+			"scene": {
+				"blk": 0,
+				"hand": [
+					"helmet"
+				],
+				"hp": 4
+			}
+		},
+		{
+			"card": "throwing_knife",
+			"do": [
+				{
+					"choose": 0,
+					"use": "throwing_knife"
+				}
+			],
+			"expect": {
+				"face_hp": 4,
+				"lacks": "throwing_knife"
+			},
+			"name": "the first choice",
+			"says": "Atk 3, or Atk 1 and Keep this item",
+			"scene": {
+				"hand": [
+					"throwing_knife"
+				]
+			}
+		},
+		{
+			"card": "throwing_knife",
+			"do": [
+				{
+					"choose": 1,
+					"use": "throwing_knife"
+				}
+			],
+			"expect": {
+				"face_hp": 6,
+				"has": "throwing_knife"
+			},
+			"name": "the second choice",
+			"says": "Atk 3, or Atk 1 and Keep this item",
+			"scene": {
+				"hand": [
+					"throwing_knife"
+				]
+			}
+		},
+		{
+			"card": "golem",
+			"do": [
+				{
+					"end_turn": true
+				}
+			],
+			"expect": {
+				"hp": 5
+			},
+			"name": "a plain swing against some Block",
+			"says": "",
+			"scene": {
+				"blk": 2,
+				"hand": [
+					"shield"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "hornet_swarm",
+			"do": [
+				{
+					"end_turn": true
+				}
+			],
+			"expect": {
+				"hp": 2
+			},
+			"says": "I Attack twice.",
+			"scene": {
+				"blk": 0,
+				"face": "hornet_swarm",
+				"hand": [
+					"shield"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "dragon",
+			"do": [
+				{
+					"end_turn": true
+				}
+			],
+			"expect": {
+				"hp": 4
+			},
+			"says": "My Attack ignores Block.",
+			"scene": {
+				"blk": 5,
+				"face": "dragon",
+				"face_atk": 2,
+				"hand": [
+					"shield"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "goblin",
+			"do": [
+				{
+					"use": "arrow_head"
+				}
+			],
+			"expect": {
+				"face_hp": 1
+			},
+			"says": "I cannot take Attack damage.",
+			"scene": {
+				"face": "goblin",
+				"hand": [
+					"arrow_head"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "dire_wolf",
+			"do": [],
+			"expect": {
+				"face_atk": 4
+			},
+			"says": "My Attack always equals your HP.",
+			"scene": {
+				"face": "dire_wolf",
+				"hand": [
+					"shield"
+				],
+				"hp": 4,
+				"spin": true
+			}
+		},
+		{
+			"card": "ogre",
+			"do": [
+				{
+					"use": "blood_pact"
+				}
+			],
+			"expect": {
+				"face_hp": 6,
+				"hp": 4
+			},
+			"says": "When you lose HP, I lose equal HP.",
+			"scene": {
+				"face": "ogre",
+				"hand": [
+					"blood_pact"
+				],
+				"hp": 6
+			}
+		}
+	],
+	"doc": [
+		"What each card should do, checked against the real game by the card_expectations self-test.",
+		"A case stages a small fight, does a few things, and says what must be true afterwards.",
+		"says: the card text the case was written against. If the card's text changes, the test fails until someone re-reads the case.",
+		"scene: hp, blk (yours); face (the monster you face, default golem: 7 HP, 3 Attack, no ability); face_hp, face_atk; hand (items held); spin (true = start by Spinning onto the monster, for monsters whose numbers are worked out on the Spin).",
+		"do: a list of steps. {use: item} uses an item (choose: 0 or 1 picks an option it offers). {end_turn: true} lets the monster swing.",
+		"expect: hp, blk, poison (yours); face_hp, face_atk; face_gone (the monster you faced is beaten); has / lacks (an item in your hand); hand_size.",
+		"A case with only card and todo is a reminder that a new card still needs its expected result."
+	],
+	"id": "spinheritance-card-expectations"
+}

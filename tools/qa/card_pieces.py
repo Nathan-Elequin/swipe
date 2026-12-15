@@ -81,7 +81,8 @@ class Lookups:
         if exp.exists():
             try:
                 for c in json.loads(exp.read_text(encoding="utf-8")).get("cases", []):
-                    self.expect_ids.add(str(c.get("card", "")))
+                    if "todo" not in c:
+                        self.expect_ids.add(str(c.get("card", "")))
             except (ValueError, AttributeError):
                 pass
         rules = ROOT / "tools" / "playbot" / "rules.js"
@@ -157,7 +158,7 @@ class Lookups:
             return "says/does"
         pat = re.compile(r'"' + re.escape(cid) + r'"')
         hits = [n for n, src in self.tests.items() if pat.search(src) and not n.startswith("every_card")]
-        return f"{len(hits)} test{'s' if len(hits) != 1 else ''}" if hits else "none"
+        return f"{len(hits)} test{'s' if len(hits) != 1 else ''}" if hits else "use-once only"
 
     def row(self, kind: str, card: dict) -> dict:
         cid = str(card["id"])
@@ -199,8 +200,8 @@ def gaps_of(r: dict) -> list[str]:
         g.append("card text")
     if r["journal"] != "yes" and r["rank"] != "Token":
         g.append("journal")
-    if r["test"] == "none":
-        g.append("test")
+    if r["test"] == "use-once only":
+        g.append("expected result")
     if r["bot"] != "yes":
         g.append("bot")
     return g
@@ -227,7 +228,7 @@ def summary(all_: list[dict]) -> dict:
         "no_text": sorted(r["id"] for r in play if r["text"] == "MISSING"),
         "no_sound": sum(1 for r in play if r["sound"] != "yes"),
         "no_journal": sum(1 for r in play if r["journal"] != "yes" and r["rank"] != "Token"),
-        "no_test": sum(1 for r in play if r["test"] == "none"),
+        "no_test": sum(1 for r in play if r["test"] == "use-once only"),
         "no_bot": sum(1 for r in play if r["bot"] != "yes"),
     }
 
@@ -249,7 +250,7 @@ def render(mon: list[dict], itm: list[dict]) -> str:
         f"| Card text | {len(s['no_text'])} |",
         f"| A sound | {s['no_sound']} |",
         f"| A journal entry | {s['no_journal']} |",
-        f"| A test that names the card | {s['no_test']} |",
+        f"| A test of what it should do (beyond being used once) | {s['no_test']} |",
         f"| A rule in the play-test bot | {s['no_bot']} |",
         "",
         "How to read the columns:",
@@ -259,8 +260,9 @@ def render(mon: list[dict], itm: list[dict]) -> str:
         "- **Movement** (monsters): how many idle frames and attack frames exist.",
         "- **Sound**: the card's own sound when it is used (items) or acts (monsters).",
         "- **Card text**: \"plain\" means the card has no ability on purpose.",
-        "- **Test**: how many self-tests name the card. \"says/does\" means the card also has an",
-        "  expected result in `data/card-expectations.json`.",
+        "- **Test**: every card in play is used or met once by the every-card tests. \"says/does\"",
+        "  means it also has an expected result in `data/card-expectations.json`; \"N tests\"",
+        "  means that many other self-tests name it; \"use-once only\" means neither.",
         "- **State**: \"in play\" can turn up in a run today. \"off\" is finished but switched off.",
         "  \"not built\" is planned.",
         "",
@@ -294,7 +296,7 @@ def main() -> int:
     if a.check:
         hard_pic = [i for i in s["no_picture"] if i not in KNOWN_NO_PICTURE]
         bad = hard_pic + s["no_text"]
-        line = f"{s['in_play']} in play, {s['complete']} complete, no picture {len(s['no_picture'])}, no text {len(s['no_text'])}, no sound {s['no_sound']}, no journal {s['no_journal']}, no test {s['no_test']}, no bot rule {s['no_bot']}"
+        line = f"{s['in_play']} in play, {s['complete']} complete, no picture {len(s['no_picture'])}, no text {len(s['no_text'])}, no sound {s['no_sound']}, no journal {s['no_journal']}, use-once only {s['no_test']}, no bot rule {s['no_bot']}"
         if bad:
             print("CARD_PIECES_FAIL " + line)
             for i in hard_pic:

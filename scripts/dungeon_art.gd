@@ -967,6 +967,11 @@ func item_tex(card_id: String) -> Texture2D:
 		return extra_items[card_id]
 	var name: String = str(ITEM_STEM.get(card_id, ""))
 	if name == "":
+		## A new item needs no entry in the tables above: a picture saved as
+		## assets/dungeon/items/<id>.png is picked up by its file name.
+		var by_name: Texture2D = _load_tex("res://assets/dungeon/items/%s.png" % card_id)
+		if by_name != null:
+			return by_name
 		if placeholder_ids.has(card_id):
 			return placeholder("item")
 		return null
