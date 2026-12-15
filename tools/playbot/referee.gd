@@ -80,6 +80,7 @@ func _settle() -> void:
 	var calm := 0
 	var k := 0
 	var waited := 0
+	var down_wait := 0
 	while k < _settle_cap and calm < 4:
 		Engine.time_scale = 100.0
 		if paused:
@@ -88,6 +89,10 @@ func _settle() -> void:
 		var busy := _busy()
 		if not busy and _spin_due() and waited < 240:
 			waited += 1
+			busy = true
+		# You are at 0 HP but the game has not finished the fall yet: wait for it.
+		if not busy and int(main.hp) <= 0 and str(main.phase) == "fighting" and down_wait < 240:
+			down_wait += 1
 			busy = true
 		calm = 0 if busy else calm + 1
 		await process_frame

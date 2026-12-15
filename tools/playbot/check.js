@@ -114,9 +114,9 @@ function view(s) {
   };
 }
 function viewRef(st) {
-  const fighting = st.phase === 'fighting' && st.facing >= 0;
+  const fighting = st.phase === 'fighting' && st.facing >= 0 && st.hp > 0;
   return {
-    hp: st.hp, blk: st.blk, facing: st.facing, moves: st.moves_left, pois: st.poison || 0,
+    hp: st.hp, blk: st.blk, facing: st.hp <= 0 ? -1 : st.facing, moves: st.moves_left, pois: st.poison || 0,
     wheel: st.wheel.filter(w => w.kind === 'monster').map(w => `${w.id}:${w.hp}/${w.atk}${w.poison ? 'p' + w.poison : ''}${w.quiet ? 'q' : ''}${w.fled_once ? 'f' : ''}`).join(' '),
     hand: st.hand.filter(h => !h.spent || (h.keep_after && h.id !== 'breastplate')).map(h => {
       const def = R.ITEMS[h.id] || {};

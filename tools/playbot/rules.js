@@ -54,7 +54,7 @@ const ITEMS = {
                     use: (s) => { gainBlk(s, shownAtk(s, seatAt(s, -1))); spend(s); } },
   fangs:          { rank: 2, own: true, use: (s) => {                                      // Take its hit, then Defeat it and Heal its (earlier) HP.
                       const stored = enemy(s).hp;
-                      ownerAttack(s, s.facing);                 // One swing, whatever the monster.
+                      monsterSwings(s, s.facing);                 // One swing, whatever the monster.
                       if (s.dead || s.facing < 0) { spend(s); return; }
                       spend(s); heal(s, stored); endFight(s); } },   // Leaves without its "when Defeated" ability.
   poison_flask:   { rank: 2, target: (s, i) => s.wheel[i].hp > 0,                         // Mark a Neighbor with 4 Poison.
@@ -208,7 +208,9 @@ const MONSTERS = {
 
 // Written, but the referee has not yet agreed with the real game on them.
 // They are not dealt to the bot and do not count as known.
-const PENDING = ['miasma', 'blood_pact', 'cultist', 'shadow_puppet', 'huntsman', 'poison_frog', 'glass_asp', 'plague_doctor'];
+// Poison Frog: in the real game the 2 Poison for hitting it arrives late (after its
+// animation, not at the moment of the hit), so the result depends on timing. Not agreed.
+const PENDING = ['poison_frog'];
 const SUPPORTED = { items: Object.keys(ITEMS).filter(i => !PENDING.includes(i)), monsters: Object.keys(MONSTERS).filter(i => !PENDING.includes(i)) };
 
 // ---- Card data from the game's catalog ------------------------------------------
@@ -313,7 +315,7 @@ function watchers(s, i) {
 }
 // Huntsman: after the monster across from it has attacked you, it attacks too.
 function straightShot(s, attacker) {
-  for (const k of watchers(s, attacker)) { if (s.dead) return; ownerAttack(s, k); }
+  for (const k of watchers(s, attacker)) { if (s.dead) return; monsterSwings(s, k); }
 }
 // Set the printed Attack to v (Amalgam, Bushido): later Net and auras still apply on top.
 function setShownAtk(s, i, v) {
@@ -417,7 +419,7 @@ function loseHp(s, n) {
 }
 
 // A monster swings at you once. Returns the HP-loss size after Block.
-function ownerAttack(s, i) {
+function monsterSwings(s, i) {
   const m = s.wheel[i];
   s.fight.attacked = true;
   s.lastAttackerAtk = shownAtk(s, i); s.bucklerSeen = true;
@@ -628,7 +630,7 @@ function startFight(s, seat, coin) {
     if (s.dead) return;
   }
   // Harpy swings as soon as you land on her.
-  if (m.hp > 0 && is(m, 'harpy')) { ownerAttack(s, seat); if (!s.dead) straightShot(s, seat); if (s.dead) return; }
+  if (m.hp > 0 && is(m, 'harpy')) { monsterSwings(s, seat); if (!s.dead) straightShot(s, seat); if (s.dead) return; }
   // Mouse: if you have more HP than it, it loses 2 HP and you Flee.
   if (m.hp > 0 && is(m, 'mouse') && s.hp > m.hp) {
     chipHp(s, seat, 2);
@@ -739,7 +741,7 @@ function commit(s) {
     if (h.id === 'spiked_shield') h.face = (h.face || 'atk') === 'atk' ? 'blk' : 'atk';
   }
   const m = s.facing >= 0 ? enemy(s) : null;
-  if (is(m, 'amalgam') && m.hp > 0) {                                 // Amalgam doubles
+  if (is(m, 'amalgam') && m.hp > 0) {                                 // Amalgam doubles (even if the item cost you your last HP)
     const shown = enemyAtk(s);
     m.hp *= 2;
     setShownAtk(s, s.facing, shown * 2);
@@ -756,7 +758,7 @@ function afterItem(s, h) {
     deadSweep(s);
     if (s.dead || s.facing < 0) return;
     const m = enemy(s);
-    if (m.hp > 0 && is(m, 'harpy')) { const at = s.facing; ownerAttack(s, at); if (!s.dead) straightShot(s, at); if (s.dead) return; }   // Harpy swings after every item
+    if (m.hp > 0 && is(m, 'harpy')) { const at = s.facing; monsterSwings(s, at); if (!s.dead) straightShot(s, at); if (s.dead) return; }   // Harpy swings after every item
     if (m.hp > 0 && is(m, 'bushido')) {                                                  // Bushido swaps HP and Attack
       const shown = enemyAtk(s), hpNow = m.hp;
       m.hp = shown; setShownAtk(s, s.facing, hpNow);
@@ -780,7 +782,7 @@ function enemyAttacks(s) {
   if (is(m, 'shark')) {                                               // Shark: again and again until you lose HP
     let zeros = 0;
     while (!s.dead && m.hp > 0) {
-      if (ownerAttack(s, at) > 0) break;
+      if (monsterSwings(s, at) > 0) break;
       if (++zeros >= 5) { m.hp = 0; break; }                          // Five dry swings in a row: it gives up and dies.
     }
     if (!s.dead) straightShot(s, at);
@@ -788,7 +790,7 @@ function enemyAttacks(s) {
   }
   const hits = hitCount(s, at);
   for (let i = 0; i < hits && !s.dead; i++) {
-    ownerAttack(s, at);
+    monsterSwings(s, at);
     if (is(m, 'shambling_mound') && m.hp > 0) chipHp(s, at, 1);       // Mound loses 1 HP per swing
     if (s.dead || s.facing < 0 || m.hp <= 0) break;
   }

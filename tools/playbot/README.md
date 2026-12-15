@@ -14,6 +14,15 @@ often they turn a lost dungeon into a survived one.
 | `check.js` | Makes random scripted fights, and lists every place the fast copy disagrees with the real game. |
 | `verify.js` | One command for the whole check: makes fights, plays them on several referees at once, compares. |
 | `coverage.js` | Prints how many live cards the copy knows, and which ones it does not. |
+| `balance_line.js` | Plays the same dungeons with and without one item and prints one plain line. |
+
+## What it knows
+
+81 of the 148 live cards: 46 of 79 items and 35 of 69 monsters (December 2026).
+`node tools/playbot/coverage.js` prints the current numbers and the cards still unknown.
+A card only counts as known once the referee's fights agree with the copy for it.
+Poison Frog is written but set aside: in the real game the Poison for hitting it arrives
+late, so the result depends on timing.
 
 ## How it is scored
 
@@ -29,6 +38,7 @@ Run these from the game folder.
 node tools/playbot/bot.js 1 200 3          # play one dungeon (seed 3) and print the play-by-play
 node tools/playbot/bot.js 40 100 100       # play 40 dungeons, report how many survived
 node tools/playbot/coverage.js             # cards known / live cards, and what is still unknown
+node tools/playbot/balance_line.js crowbar 30   # one line: 30 dungeons with Crowbar added, and the same 30 without
 
 node tools/playbot/verify.js 96 7 all 16               # 96 random fights, seed 7, every known card, 16 referees at once
 node tools/playbot/verify.js 96 7 crowbar,mouse 16     # the same, leaning on the cards you name
@@ -65,7 +75,7 @@ the real game drew.
    An item is usually one `use` function. Add `can` if the game can refuse the click,
    `num` if the card shows a number that changes, `choose`/`pick` or `target`/`onTarget`
    if it opens a prompt. A monster's ability goes where it happens: `startFight` (on Spin),
-   `ownerAttack` (when it swings), `hitAt` (when it is hit), `onDefeated`, and so on.
+   `monsterSwings` (when it swings), `hitAt` (when it is hit), `onDefeated`, and so on.
 3. Add its id to `PENDING` in `rules.js`. Pending cards are not dealt to the bot and do
    not count as known.
 4. Run `node tools/playbot/verify.js 128 <seed> <your card ids> 16`. Read each
