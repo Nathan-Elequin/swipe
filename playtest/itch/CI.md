@@ -27,9 +27,22 @@ Without the secret, the workflow still **exports** and uploads a `web-playtest-<
 
 **Manual only** — Actions → **Playtest itch** → **Run workflow**.
 
-Optional input: **Export only — skip butler** (`skip_butler`) if you want the artifact without uploading.
+Every run does the whole test run first (the same one pull requests get). A failing build is
+never exported or pushed.
 
-## Optional: auto on tip push
+Optional inputs:
+
+- **Export only — skip butler** (`skip_butler`) if you want the artifact without uploading.
+- **Skip the test run** (`skip_tests`) for the rare case where you know why a test is failing
+  and want the build out anyway.
+
+The build number is the short commit id. It is baked into the export, shows in the game's
+corner, rides on every feedback note, and is the itch version of the upload.
+
+## Optional: ship from the build server (auto on tip push)
+
+With this on, every merge into `playtest/latest` that passes its tests publishes itself to the
+friends playtest page. With it off (the default), nothing reaches itch until you press Run.
 
 The workflow listens to `push` on `playtest/latest`, but the job **does not run** unless you set a repository **variable**:
 
