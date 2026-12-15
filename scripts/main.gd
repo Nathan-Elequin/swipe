@@ -35,6 +35,7 @@ const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -724,6 +725,9 @@ var _cascade_wall_start: int = -1
 var _ff_hint_this_cascade: bool = false
 var log_label
 var log_btn: Button
+## "?" beside the Log button: opens the rules card (how a fight works, keywords).
+var rules_btn: Button
+var rules_card = null
 var right_col: VBoxContainer
 var _log_open: bool = false
 var _log_user_hid: bool = false
@@ -1944,6 +1948,12 @@ func _build_ui() -> void:
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
 	play_field.add_child(log_btn)
+	rules_btn = _pill("?", Color("2a2622"), Color("6a5f52"), _open_rules_card)
+	rules_btn.custom_minimum_size = Vector2(34, 34)
+	rules_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rules_btn.z_index = 8
+	rules_btn.visible = false
+	play_field.add_child(rules_btn)
 	log_label = COMBAT_LOG.new()
 	log_label.setup()
 	log_label.visible = false
@@ -2124,6 +2134,7 @@ func _build_ui() -> void:
 	settings_ui.invert_scroll_toggled.connect(_on_invert_scroll_toggled)
 	settings_ui.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_ui.go_deeper_pressed.connect(_open_commitment_upgrade)
+	settings_ui.rules_pressed.connect(_open_rules_card)
 	settings_ui.victory_code_pressed.connect(_open_commitment_victory_code_card)
 	settings_ui.quit_pressed.connect(_quit_game)
 	home_cabin = HOME_CABIN.new()
@@ -10117,6 +10128,26 @@ func _ff_mouse_held() -> bool:
 	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
 
 
+## The rules card: how a fight works, and the keyword list. Never during the tutorial,
+## which teaches the same things in its own order.
+func _open_rules_card(start_page: String = "basics") -> void:
+	if in_tutorial:
+		return
+	if rules_card == null:
+		rules_card = RULES_CARD.new()
+		add_child(rules_card)
+		rules_card.setup()
+	## Let the pause menu finish closing first: it un-pauses the game as its last step,
+	## which would otherwise start the fight moving again behind the open card.
+	if settings_ui != null and settings_ui.visible:
+		await settings_ui.close_menu()
+	if fly_tip:
+		fly_tip.hide_plate()
+	rules_card.open_card(start_page)
+	if sfx:
+		sfx.play("open", -12.0)
+
+
 func _hover_text_scale() -> float:
 	if in_tutorial or sfx == null or not sfx.has_method("hover_text_scale"):
 		return 1.0
@@ -10489,6 +10520,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings_ui.invert_scroll = bool(home_cabin.invert_scroll)
 		settings_ui.reduce_motion = bool(home_cabin.reduce_motion)
 	_sync_commitment_pause_entry()
+	settings_ui.show_rules = not in_tutorial
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -30155,11 +30187,15 @@ func _sync_log_panel() -> void:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		return
 	if in_tutorial:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		_log_open = false
 		return
 	if log_btn:
@@ -30188,6 +30224,10 @@ func _place_log_overlay() -> void:
 		btn_x = maxf(btn_x, trophy.position.x + trophy.size.x + VIEW_FRAME.LOG_BTN_GAP)
 	log_btn.position = Vector2(btn_x, VIEW_FRAME.LOG_BTN_Y)
 	log_btn.size = bsz
+	if rules_btn:
+		rules_btn.visible = log_btn.visible
+		rules_btn.position = log_btn.position + Vector2(bsz.x + 6.0, 0.0)
+		rules_btn.size = Vector2(34.0, bsz.y)
 	if log_label == null:
 		return
 	var log_y: float = VIEW_FRAME.LOG_Y
@@ -32161,6 +32201,8 @@ func _log_block_rects() -> Array:
 		out.append(log_label.get_global_rect())
 	if log_btn != null and log_btn.visible and log_btn.is_visible_in_tree():
 		out.append(log_btn.get_global_rect())
+	if rules_btn != null and rules_btn.visible and rules_btn.is_visible_in_tree():
+		out.append(rules_btn.get_global_rect())
 	return out
 
 
