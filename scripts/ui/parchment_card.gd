@@ -1,0 +1,163 @@
+extends Control
+## A parchment card over a dimmed screen: a title, a scrolling body, an optional small
+## line under it, and a row of buttons. The "What's new" note and the outing postcard
+## are both one of these. While it is up it takes clicks and the keyboard, so nothing
+## behind it reacts; Esc, Space, Enter or a click outside closes it.
+
+signal closed
+
+const PARCH := Color("e9dcc0")
+const PARCH_EDGE := Color("5a3d22")
+const INK := Color("3a2414")
+const INK_SOFT := Color("6b4a2c")
+
+var _panel: PanelContainer
+var _title: Label
+var _body: RichTextLabel
+var _foot: Label
+var _buttons: HBoxContainer
+var _built: bool = false
+
+
+func build_card(card_name: String, card_size: Vector2) -> void:
+	if _built:
+		return
+	_built = true
+	name = card_name
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 300
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.62)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_on_dim_input)
+	add_child(dim)
+
+	_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PARCH
+	sb.border_color = PARCH_EDGE
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(28)
+	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.custom_minimum_size = card_size
+	_panel.offset_left = -card_size.x * 0.5
+	_panel.offset_right = card_size.x * 0.5
+	_panel.offset_top = -card_size.y * 0.5
+	_panel.offset_bottom = card_size.y * 0.5
+	add_child(_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_panel.add_child(col)
+
+	_title = Label.new()
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.add_theme_font_size_override("font_size", 34)
+	_title.add_theme_color_override("font_color", INK)
+	col.add_child(_title)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+
+	_body = RichTextLabel.new()
+	_body.bbcode_enabled = true
+	_body.fit_content = true
+	_body.scroll_active = false
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.mouse_filter = Control.MOUSE_FILTER_PASS
+	_body.add_theme_font_size_override("normal_font_size", 22)
+	_body.add_theme_font_size_override("italics_font_size", 22)
+	_body.add_theme_color_override("default_color", INK)
+	_body.add_theme_constant_override("line_separation", 6)
+	scroll.add_child(_body)
+
+	_foot = Label.new()
+	_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_foot.add_theme_font_size_override("font_size", 16)
+	_foot.add_theme_color_override("font_color", INK_SOFT)
+	_foot.visible = false
+	col.add_child(_foot)
+
+	_buttons = HBoxContainer.new()
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.add_theme_constant_override("separation", 12)
+	col.add_child(_buttons)
+
+
+func add_button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(200, 46)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 20)
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("8a5a2e") if state != "hover" else Color("a06c38")
+		sb.border_color = Color("3a2414")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(8)
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color("f6ead0"))
+	b.add_theme_color_override("font_hover_color", Color("fff6dc"))
+	b.pressed.connect(on_press)
+	_buttons.add_child(b)
+	return b
+
+
+func set_foot(text: String) -> void:
+	_foot.text = text
+	_foot.visible = text.strip_edges() != ""
+
+
+func is_open() -> bool:
+	return visible
+
+
+func title_text() -> String:
+	return _title.text if _title != null else ""
+
+
+func body_text() -> String:
+	return _body.get_parsed_text() if _body != null else ""
+
+
+func foot_text() -> String:
+	return _foot.text if _foot != null and _foot.visible else ""
+
+
+func show_card() -> void:
+	visible = true
+	move_to_front()
+
+
+func close_card() -> void:
+	if not visible:
+		return
+	visible = false
+	closed.emit()
+
+
+func _on_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		close_card()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept") or event.keycode == KEY_SPACE:
+			close_card()

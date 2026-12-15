@@ -1,0 +1,61 @@
+extends "res://scripts/ui/parchment_card.gd"
+## The outing postcard: where the trip got to, what came home, the Bosses beaten, the
+## best moment, the dare and a parting word, with a Copy button for pasting to a friend.
+## Everything on it comes from one outing record (scripts/run_record.gd).
+
+signal copied(text: String)
+
+const COPY := preload("res://scripts/player_copy.gd")
+const RECORD := preload("res://scripts/run_record.gd")
+const CARD_SIZE := Vector2(860, 780)
+
+var _btn_copy: Button
+var _btn_close: Button
+var _rec: Dictionary = {}
+
+
+func setup() -> void:
+	if _built:
+		return
+	build_card("PostcardCard", CARD_SIZE)
+	_body.add_theme_font_size_override("normal_font_size", 20)
+	_body.add_theme_font_size_override("italics_font_size", 20)
+	_btn_copy = add_button("", _on_copy)
+	_btn_close = add_button("", close_card)
+
+
+func open_postcard(rec: Dictionary) -> void:
+	setup()
+	if rec.is_empty():
+		return
+	_rec = rec
+	_title.text = RECORD.title(rec)
+	var rows: Array[String] = RECORD.lines(rec)
+	var out: PackedStringArray = []
+	for i in rows.size():
+		## The parting word is set apart in italics.
+		out.append("[i]%s[/i]" % rows[i] if i == rows.size() - 1 else rows[i])
+	_body.text = "\n\n".join(out)
+	set_foot(str(rec.get("when", "")))
+	_btn_copy.text = COPY.text("postcard.copy", "Copy to share")
+	_btn_close.text = COPY.text("postcard.close", "Close")
+	show_card()
+
+
+func share_text() -> String:
+	return RECORD.share_text(_rec)
+
+
+func _on_copy() -> void:
+	var text: String = share_text()
+	put_on_clipboard(text)
+	_btn_copy.text = COPY.text("postcard.copied", "Copied!")
+	copied.emit(text)
+
+
+## Works in the desktop build and in a browser tab (where the page must do the copy).
+static func put_on_clipboard(text: String) -> void:
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web") and ClassDB.class_exists("JavaScriptBridge"):
+		var lit: String = JSON.stringify(text)
+		JavaScriptBridge.eval("(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);return;}}catch(e){}try{var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');document.body.removeChild(a);}catch(e){}})(%s);" % lit, true)

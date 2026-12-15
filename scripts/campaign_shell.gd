@@ -4,6 +4,8 @@ extends RefCounted
 
 
 const SAVE_PATH := "user://campaign_save.json"
+## The descent left at the packing room, so closing the tab there does not lose it.
+const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 
 var rules: Dictionary = {}
@@ -20,7 +22,10 @@ func load_all() -> void:
 	var had_v2 := bool(state.get("migrated_board_v2", false))
 	normalize_with_rules(rules, state)
 	var need_write := false
-	if bool(state.get("run", {}).get("active", false)):
+	## A run still marked active at boot was cut short. It is thrown away unless the
+	## player left it at the packing room, where the game saves a way back in
+	## (DESCENT_PATH). main.gd checks that save and offers to pick the descent back up.
+	if bool(state.get("run", {}).get("active", false)) and not FileAccess.file_exists(DESCENT_PATH):
 		end_run(state)
 		need_write = true
 	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.
@@ -68,6 +73,8 @@ static func fresh_state() -> Dictionary:
 		"tithe_ceremony_pending": false,
 		## Slice 10: one-shot pending after Abyss clear leave — "true" | "hint" | "".
 		"tithe_ending_pending": "",
+		## Set once the Lantern has been thrown into the Abyss (the true ending).
+		"tithe_true_ending_done": false,
 		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
@@ -112,6 +119,7 @@ static func normalize(state: Dictionary) -> void:
 	if pending_end != "true" and pending_end != "hint":
 		pending_end = ""
 	state["tithe_ending_pending"] = pending_end
+	state["tithe_true_ending_done"] = bool(state.get("tithe_true_ending_done", false))
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -432,6 +440,41 @@ static func next_biome_id(rules: Dictionary, state: Dictionary) -> String:
 	return str((biomes[i] as Dictionary).get("id", ""))
 
 
+## Who is waiting one area down, without dealing anything: the Bosses the packing room
+## can name, and how many more will be there that it cannot. `rows` is what arm_delve
+## would pass for the next area. Mirrors consume_next_run_deal's keep-or-drop rule and
+## changes nothing in `state`.
+static func peek_next_bosses(rules: Dictionary, state: Dictionary, rows: Array) -> Dictionary:
+	var out := {"biome": "", "ids": [], "more": 0}
+	var biome_id := next_biome_id(rules, state)
+	if biome_id == "" or not can_push(rules, state):
+		return out
+	out["biome"] = biome_id
+	var want: int = maxi(0, int(mix_for(rules, biome_id).get("deadly", 0)))
+	var run: Dictionary = state.get("run", {})
+	var raw_seen: Variant = run.get("mill_seen_monsters", {})
+	var seen: Dictionary = _coerce_mill_seen((raw_seen as Dictionary).duplicate(true) if typeof(raw_seen) == TYPE_DICTIONARY else {})
+	## A rank whose bag is used up starts over, exactly as the real deal does.
+	if _rank_leftover_empty(rows, seen, 3):
+		(seen["3"] as Array).clear()
+	var ids: Array = []
+	var nr: Variant = state.get("next_run", {})
+	if typeof(nr) == TYPE_DICTIONARY and typeof((nr as Dictionary).get("deals", {})) == TYPE_DICTIONARY:
+		var deals: Dictionary = (nr as Dictionary).get("deals", {})
+		if typeof(deals.get(biome_id, null)) == TYPE_DICTIONARY:
+			for raw_id in (deals[biome_id] as Dictionary).get("ids", []):
+				var sid := str(raw_id)
+				if sid == "" or ids.has(sid) or _tier_of_id(rows, sid) != 3:
+					continue
+				if _rank_leftover_has(rows, seen, 3, sid):
+					ids.append(sid)
+	if want > 0 and ids.size() > want:
+		ids = ids.slice(0, want)
+	out["ids"] = ids
+	out["more"] = maxi(0, want - ids.size())
+	return out
+
+
 static func mix_for_state(rules: Dictionary, state: Dictionary) -> Dictionary:
 	return mix_for(rules, mix_biome_id(rules, state))
 
@@ -726,7 +769,16 @@ static func take_tithe_ending_pending(state: Dictionary) -> String:
 	state["tithe_ending_pending"] = ""
 	if kind != "true" and kind != "hint":
 		return ""
+	if kind == "true":
+		state["tithe_true_ending_done"] = true
 	return kind
+
+
+## The map shows the Lantern's road once Nib has handed it over and said where it must
+## go, and stops once it has been carried there.
+static func lantern_trail_showing(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_lantern_owned", false)) and bool(state.get("tithe_ceremony_seen", false)) and not bool(state.get("tithe_true_ending_done", false))
 
 
 static func tithe_ending_pending_of(state: Dictionary) -> String:
@@ -1382,6 +1434,7 @@ func _copy_state(disk: Dictionary) -> void:
 	state["tithe_ceremony_pending"] = bool(disk.get("tithe_ceremony_pending", false))
 	var disk_end := str(disk.get("tithe_ending_pending", "")).strip_edges().to_lower()
 	state["tithe_ending_pending"] = disk_end if (disk_end == "true" or disk_end == "hint") else ""
+	state["tithe_true_ending_done"] = bool(disk.get("tithe_true_ending_done", false))
 	## Older saves omit next_run — default {} (never hard-index a missing key).
 	if disk.has("next_run") and typeof(disk["next_run"]) == TYPE_DICTIONARY:
 		state["next_run"] = (disk["next_run"] as Dictionary).duplicate(true)

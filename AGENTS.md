@@ -74,6 +74,11 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Nib's one-time lessons during a run (which hint is due, and its words) | `scripts/run_coach.gd`. `main.gd` gathers the facts and shows the line; the cabin save remembers what was said |
 | The "?" rules card (how a fight works, keyword list) | `scripts/ui/rules_card.gd` |
 | The short tutorial (the full one's own lines, cut after the Goblin fight) | `short_beats()` in `scripts/tutorial_guide.gd` |
+| Resume after closing the tab (one save, written at the packing room, thrown away the moment the player walks on) | `DESCENT_PATH` in `scripts/campaign_shell.gd`; `_descent_save_*` and `_playtest_resume_descent` in `scripts/main.gd`. A run left mid-dungeon still ends at boot, on purpose |
+| The outing record (journal's Outings tab, the postcard) and Grandpa's dares | `scripts/run_record.gd`, `scripts/run_dares.gd` (both pure, no scene needed), `scripts/ui/postcard_card.gd`; `main.gd` keeps the tally in `_outing` |
+| Boss preview on the packing screen | `scripts/ui/boss_preview.gd`, fed by `peek_next_bosses` in `scripts/campaign_shell.gd` (it must stay in step with the real deal) |
+| The "What's new" note at the cabin | `data/whats-new.json` (add a note with a new id at the top; every line must be true of the build) and `scripts/ui/whats_new_card.gd` |
+| A plain parchment pop-up card (title, text, buttons, Esc to close) | `scripts/ui/parchment_card.gd`. Extend it; do not build another |
 | Self-tests | `scripts/dev/*selftest*.gd`, run by `tools/qa/run_tip_smoke.sh` |
 | Play-test bot (fast rules copy plus a referee that replays fights in the real game) | `tools/playbot/` |
 | Timing bench and speed scoreboard | `tools/bench/`, `tools/qa/speed_scoreboard.py`, `docs/perf/` |
