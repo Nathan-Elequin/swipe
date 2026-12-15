@@ -36,6 +36,7 @@ const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
+const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -771,6 +772,11 @@ var _homecoming_held: Array = []
 var _spoken_key: String = ""
 ## One-shot guard so hotbar refresh cannot re-queue the New! lesson every frame.
 var _lesson_new_mark_queued: bool = false
+## Nib's run coaching (scripts/run_coach.gd). Spins are counted per session.
+var _coach_queued: bool = false
+var _coach_spins: int = 0
+var _coach_last_hint_spin: int = -100
+var _coach_line_kinds: Array = []
 var _lesson_extract_queued: bool = false
 var _run_lesson_dialog = null
 var _run_lesson_pointer = null
@@ -5006,6 +5012,15 @@ func _show_run_lesson_pointer(target: Control) -> void:
 		from = _run_lesson_dialog.talk_bar_anchor_toward(centre)
 	elif _run_lesson_dialog.has_method("talk_bar_anchor"):
 		from = _run_lesson_dialog.talk_bar_anchor()
+	## The Move arrow is a wide arc around the wheel, so its middle is nowhere useful.
+	## Point at the Moves number on it instead.
+	if target == btn_move_left and target.has_method("count_global_pos") and ptr.has_method("point_at_rect"):
+		var at: Vector2 = target.count_global_pos()
+		var spot := Rect2(at - Vector2(36, 36), Vector2(72, 72))
+		if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
+			from = _run_lesson_dialog.talk_bar_anchor_toward(at)
+		ptr.point_at_rect(from, spot, Vector2(12, 12), 96.0)
+		return
 	if ptr.has_method("point_at"):
 		ptr.point_at(from, target, Vector2(12, 12), 96.0)
 
@@ -5018,11 +5033,19 @@ func _clear_run_lesson_pointer() -> void:
 			_run_lesson_dialog.clear_lift_above()
 
 
-func _on_run_lesson_line_changed(_line_index: int) -> void:
+func _on_run_lesson_line_changed(line_index: int) -> void:
+	if _run_lesson_pointer != null and is_instance_valid(_run_lesson_pointer) and _run_lesson_pointer.has_method("clear"):
+		_run_lesson_pointer.clear()
+	## Coaching: each line points at its own thing. The box stays lifted until it closes.
+	if line_index >= 0 and line_index < _coach_line_kinds.size():
+		var target: Control = _coach_target(str(_coach_line_kinds[line_index]))
+		if target != null:
+			_show_run_lesson_pointer(target)
+		return
 	_clear_run_lesson_pointer()
 
 
-func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false) -> void:
+func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false, fallbacks: Dictionary = {}) -> void:
 	## Lightweight aside for ready-phase lessons. Does not pause the SceneTree.
 	if keys.is_empty():
 		return
@@ -5037,7 +5060,7 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 			_run_lesson_dialog.closed.connect(_clear_run_lesson_pointer)
 		if _run_lesson_dialog.has_signal("line_changed") and not _run_lesson_dialog.line_changed.is_connected(_on_run_lesson_line_changed):
 			_run_lesson_dialog.line_changed.connect(_on_run_lesson_line_changed)
-	_run_lesson_dialog.say(keys)
+	_run_lesson_dialog.say(keys, [], {}, fallbacks)
 	if lift_hotbar or point_at != null:
 		## Hotbar rect is wrong on the first frame after a refresh — wait, then lift.
 		await get_tree().process_frame
@@ -10128,6 +10151,97 @@ func _ff_mouse_held() -> bool:
 	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
 
 
+## Nib's run coaching: one-time hints for a player who is making the mistake.
+func _coach_note(what: String) -> void:
+	if in_tutorial or _qa_instant() or home_cabin == null or not home_cabin.has_method("note_coach_seen"):
+		return
+	home_cabin.note_coach_seen(what)
+
+
+func _coach_facts() -> Dictionary:
+	var said := {}
+	var holds_block := false
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(items_by_id.get(str(it.get("card_id", "")), {}).get("card_color", "")) == "blk":
+			holds_block = true
+			break
+	for hint in RUN_COACH.HINTS:
+		if not home_cabin.needs_lesson("coach." + hint):
+			said[hint] = true
+	return {
+		"said": said,
+		"tutorial_done": bool(home_cabin.tutorial_done),
+		"spins": _coach_spins,
+		"last_hint_spin": _coach_last_hint_spin,
+		"hand": hotbar.size(),
+		"hand_limit": HAND_LIMIT,
+		"hovered": home_cabin.has_coach_seen("hovered"),
+		"blocked": home_cabin.has_coach_seen("blocked"),
+		"moved": home_cabin.has_coach_seen("moved"),
+		"undone": home_cabin.has_coach_seen("undone"),
+		"holds_block": holds_block,
+		"moves_left": moves_left,
+	}
+
+
+## Only in the calm before a Spin, like the New! lesson. Never mid-fight.
+func _maybe_queue_coach() -> void:
+	if _coach_queued or _lesson_new_mark_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	_coach_queued = true
+	call_deferred("_play_coach")
+
+
+func _coach_target(kind: String) -> Control:
+	var node: Control = null
+	match kind:
+		"hand":
+			if hotbar_box != null:
+				for c in hotbar_box.get_children():
+					if c is Control and (c as Control).visible:
+						node = c
+						break
+		"spin":
+			node = btn_spin
+		"rules":
+			node = rules_btn
+		"moves":
+			node = btn_move_left
+		"undo":
+			node = btn_undo
+	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
+		return null
+	return node
+
+
+func _play_coach() -> void:
+	_coach_queued = false
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready" or home_cabin == null:
+		return
+	if _run_lesson_dialog != null and _run_lesson_dialog.is_open():
+		return
+	if rules_card != null and rules_card.is_open():
+		return
+	var hint: String = RUN_COACH.due(_coach_facts())
+	if hint == "":
+		return
+	home_cabin.mark_lesson_said("coach." + hint)
+	_coach_last_hint_spin = _coach_spins
+	_telem("coach_hint", {"hint": hint, "spins": _coach_spins})
+	## One speech box for the whole hint. The pointer moves as the lines change.
+	var ks: Array = RUN_COACH.keys(hint)
+	_coach_line_kinds.clear()
+	for key in ks:
+		_coach_line_kinds.append(RUN_COACH.target(str(key)))
+	var first: String = _coach_line_kinds[0] if not _coach_line_kinds.is_empty() else ""
+	await _say_run_lesson(ks, _coach_target(first), _coach_line_kinds.has("hand"), RUN_COACH.fallbacks(hint))
+	_coach_line_kinds.clear()
+
+
 ## The rules card: how a fight works, and the keyword list. Never during the tutorial,
 ## which teaches the same things in its own order.
 func _open_rules_card(start_page: String = "basics") -> void:
@@ -10521,6 +10635,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings_ui.reduce_motion = bool(home_cabin.reduce_motion)
 	_sync_commitment_pause_entry()
 	settings_ui.show_rules = not in_tutorial
+	settings_ui.show_tutorial = false
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -12123,6 +12238,8 @@ func _on_slice_hovered(index: int) -> void:
 		return
 	if _deck_hovering:
 		return
+	if in_delve and index >= 0 and index < wheel.size():
+		_coach_note("hovered")
 	if index < 0 or index >= wheel.size():
 		_hover_slice = -1
 		if _deck_hovering:
@@ -12388,6 +12505,8 @@ func _on_spin() -> void:
 		_unspin_armed = false
 	_await_first_spin = false
 	_moment_used_fight = false
+	if in_delve and not in_tutorial:
+		_coach_spins += 1
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -14133,6 +14252,7 @@ func _on_undo() -> void:
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
 	_undo_busy = true
+	_coach_note("undone")
 	_session("undo", "Undo")
 	if _undo_inflight:
 		if _undo_live.is_empty():
@@ -23153,6 +23273,7 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 		return a + b
 	last_blk_gain = n
 	blk += n
+	_coach_note("blocked")
 	_queue_rust_on_gain_block()
 	_refresh_blk(true)
 	_punch_blk()
@@ -34994,6 +35115,7 @@ func _try_move(dir: int) -> void:
 	_undo_begin()
 	var token: int = _undo_gen
 	_move_busy = true
+	_coach_note("moved")
 	_sync_move_ui()
 	if await _shift_facing(dir, true):
 		if _undo_stale(token):
@@ -35671,6 +35793,7 @@ func _sync_hotbar() -> void:
 	_clear_choice_overlay()
 	## New! badge lesson: only between fights (ready), never mid-combat freeze.
 	_maybe_queue_new_mark_lesson()
+	_maybe_queue_coach()
 
 
 ## Gold star on unique items that are not on the trophy cabinet yet.

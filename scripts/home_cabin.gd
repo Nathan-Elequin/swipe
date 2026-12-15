@@ -122,6 +122,12 @@ var lesson_carry_pips_said: bool = false
 var lesson_carry_expire_said: bool = false
 ## First item offer that has a Reroll: bigger monsters, better loot, rerolls are scarce.
 var lesson_loot_reroll_said: bool = false
+## Lessons added after the fixed ones above keep their "said" flag here, by id, so a new
+## one needs no new variable. "*" means every lesson counts as said (completed saves).
+var lesson_flags: Dictionary = {}
+## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
+## run coaching reads these so it only speaks to someone who has never done the thing.
+var coach_seen: Dictionary = {}
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -680,7 +686,9 @@ func mark_lesson_said(flag: String) -> void:
 				return
 			lesson_loot_reroll_said = true
 		_:
-			return
+			if flag == "" or lesson_flags.has(flag):
+				return
+			lesson_flags[flag] = true
 	_save()
 
 
@@ -702,7 +710,21 @@ func needs_lesson(flag: String) -> bool:
 			return not lesson_carry_expire_said
 		"loot_reroll":
 			return not lesson_loot_reroll_said
-	return false
+	if flag == "" or lesson_flags.has("*"):
+		return false
+	return not lesson_flags.has(flag)
+
+
+## Record that the player has done `what` at least once. Saves only the first time.
+func note_coach_seen(what: String) -> void:
+	if what == "" or coach_seen.has(what):
+		return
+	coach_seen[what] = true
+	_save()
+
+
+func has_coach_seen(what: String) -> bool:
+	return coach_seen.has(what)
 
 
 func note_met(monster_id: String) -> void:
@@ -3848,6 +3870,8 @@ func _apply_defaults() -> void:
 	lesson_carry_pips_said = false
 	lesson_carry_expire_said = false
 	lesson_loot_reroll_said = false
+	lesson_flags = {}
+	coach_seen = {}
 
 
 func _migrate_v1() -> void:
@@ -3978,6 +4002,10 @@ func _read_v2(parsed: Dictionary) -> void:
 	lesson_carry_pips_said = bool(parsed.get("lesson_carry_pips_said", false))
 	lesson_carry_expire_said = bool(parsed.get("lesson_carry_expire_said", false))
 	lesson_loot_reroll_said = bool(parsed.get("lesson_loot_reroll_said", false))
+	var lf: Variant = parsed.get("lesson_flags", {})
+	lesson_flags = (lf as Dictionary).duplicate() if typeof(lf) == TYPE_DICTIONARY else {}
+	var cs: Variant = parsed.get("coach_seen", {})
+	coach_seen = (cs as Dictionary).duplicate() if typeof(cs) == TYPE_DICTIONARY else {}
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4039,6 +4067,8 @@ func _save() -> void:
 	data["lesson_carry_pips_said"] = lesson_carry_pips_said
 	data["lesson_carry_expire_said"] = lesson_carry_expire_said
 	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
+	data["lesson_flags"] = lesson_flags
+	data["coach_seen"] = coach_seen
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -4373,7 +4403,29 @@ func _open_pause() -> void:
 		return
 	if _cutscene and _cutscene.is_playing():
 		_cutscene.set_held(true)
+	if "show_tutorial" in settings_ui:
+		settings_ui.show_tutorial = can_replay_tutorial()
+		if settings_ui.has_signal("tutorial_pressed") and not settings_ui.tutorial_pressed.is_connected(_on_pause_tutorial):
+			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
 	settings_ui.open_menu(false)
+
+
+## True when the cabin is idle and Nib could walk the player through the basics again.
+## False on the very first visit: the road scene asks that question itself.
+func can_replay_tutorial() -> bool:
+	if not visible or _gate_on() or (_beat != "idle" and _beat != ""):
+		return false
+	return not _busy()
+
+
+## "Replay tutorial" in the cabin's pause menu. Same thing the practice dummy offers.
+func _on_pause_tutorial() -> void:
+	if settings_ui and settings_ui.visible:
+		await settings_ui.close_menu()
+	if not can_replay_tutorial():
+		return
+	return_room = _current_room if is_room_unlocked(_current_room) else "main"
+	tutorial_wanted.emit()
 
 
 func on_pause_closed() -> void:
@@ -4573,6 +4625,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 	lesson_carry_pips_said = true
 	lesson_carry_expire_said = true
 	lesson_loot_reroll_said = true
+	lesson_flags = {"*": true}
 	seen_keywords = []
 	for kid in KeywordDefs.ids():
 		var sid := str(kid).strip_edges().to_lower()
