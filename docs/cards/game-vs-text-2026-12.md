@@ -24,8 +24,8 @@ except the first two.
   until the next click.
 - An item ends a fight, the next Spin lands on a monster that dies of Poison at once, and
   the Spin after lands on Bushido: Bushido swaps as if the item had been used on it.
-
-Both look like small game bugs rather than card text problems.
 - Arrow Head's own bleed brings you to 0 HP with a Dire Wolf on the wheel: the game leaves
   the wolf's Attack where it was (the fight is over), the bot sets it to 0 to match your HP.
   Harmless; found 2026-12-15.
+
+All three look like small game bugs rather than card text problems.
