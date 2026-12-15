@@ -36,6 +36,7 @@ const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
+const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
@@ -729,6 +730,11 @@ var log_btn: Button
 ## "?" beside the Log button: opens the rules card (how a fight works, keywords).
 var rules_btn: Button
 var rules_card = null
+var whats_new_card = null
+var whats_new_btn: Button = null
+## True when this session began with no save at all: everything is new to that player,
+## so the note stays out of the way and is quietly marked read.
+var _whats_new_fresh: bool = false
 var right_col: VBoxContainer
 var _log_open: bool = false
 var _log_user_hid: bool = false
@@ -2152,6 +2158,8 @@ func _build_ui() -> void:
 	add_child(home_cabin)
 	home_cabin.setup(art, sfx, lore, cabin_layout, catalog)
 	home_cabin.settings_ui = settings_ui
+	_whats_new_fresh = not home_cabin.has_save()
+	_build_whats_new_btn()
 	home_cabin.closed.connect(_on_home_cabin_closed)
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
 	home_cabin.item_hovered.connect(_on_cabin_item_hovered)
@@ -10330,6 +10338,61 @@ func _play_coach() -> void:
 	_coach_line_kinds.clear()
 
 
+## The "What's new" tag sits above Feedback while an unread note is waiting, at the
+## cabin only. Reading the note puts it away until the next one.
+func _build_whats_new_btn() -> void:
+	if whats_new_btn != null:
+		return
+	whats_new_btn = _pill(PLAYER_COPY.text("whats_new.tag", "What's new"), Color("3a3220"), Color("e8c36a"), _open_whats_new)
+	whats_new_btn.name = "WhatsNewTag"
+	whats_new_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	whats_new_btn.z_index = 120
+	whats_new_btn.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	whats_new_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	whats_new_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	whats_new_btn.offset_left = -200
+	whats_new_btn.offset_top = -120
+	whats_new_btn.offset_right = -16
+	whats_new_btn.offset_bottom = -72
+	whats_new_btn.visible = false
+	add_child(whats_new_btn)
+
+
+func whats_new_due() -> bool:
+	if home_cabin == null:
+		return false
+	var id: String = WHATS_NEW.latest_id()
+	if id == "":
+		return false
+	var key: String = WHATS_NEW.seen_key(id)
+	if home_cabin.has_coach_seen(key):
+		return false
+	if _whats_new_fresh:
+		## Nothing to catch up on. Remember that once the game has a save to remember it in.
+		if home_cabin.has_save():
+			home_cabin.note_coach_seen(key)
+		return false
+	return true
+
+
+func _open_whats_new() -> void:
+	if in_tutorial or not _cabin_up():
+		return
+	if whats_new_card == null:
+		whats_new_card = WHATS_NEW.new()
+		add_child(whats_new_card)
+		whats_new_card.setup()
+	whats_new_card.open_card(BuildStamp.cached_text())
+	if not whats_new_card.is_open():
+		return
+	if home_cabin != null:
+		home_cabin.note_coach_seen(WHATS_NEW.seen_key(WHATS_NEW.latest_id()))
+	_telem("whats_new_read", {"note": WHATS_NEW.latest_id()})
+	if sfx:
+		sfx.play("open", -12.0)
+	_sync_playtest_chrome()
+
+
 ## The rules card: how a fight works, and the keyword list. Never during the tutorial,
 ## which teaches the same things in its own order.
 func _open_rules_card(start_page: String = "basics") -> void:
@@ -11821,7 +11884,7 @@ func _playtest_payload(extra: Dictionary) -> Dictionary:
 	var out := {
 		"preset": _playtest_preset,
 		"when": Time.get_datetime_string_from_system(true, true),
-		"build": "%s %s" % [OS.get_name(), Engine.get_architecture_name()],
+		"build": "%s %s, build %s" % [OS.get_name(), Engine.get_architecture_name(), BuildStamp.cached_text()],
 		"source": "editor" if OS.has_feature("editor") else "export",
 	}
 	if session_log:
@@ -11953,6 +12016,10 @@ func _sync_playtest_chrome() -> void:
 	if playtest_fab:
 		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not pack_up and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
+	if whats_new_btn:
+		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip
+		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
+		whats_new_btn.visible = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible) and whats_new_due()
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
 		## The hint sits on Play Latest. Hide it while those dev buttons are up.
