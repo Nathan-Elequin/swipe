@@ -380,7 +380,7 @@ func _rebuild(card: Dictionary) -> void:
 		var stat_n := Label.new()
 		var af: String = str(card.get("atk_formula", "")).strip_edges()
 		if af != "":
-			stat_n.text = "ATK base is the printed number. This owner’s live Attack uses the formula (%s), so changing ATK base will not change the number on the wheel." % af
+			stat_n.text = "ATK base is the printed number. This monster’s live Attack uses the formula (%s), so changing ATK base will not change the number on the wheel." % af
 		else:
 			stat_n.text = "ATK base and HP base are the printed numbers the fight uses, unless a formula is filled in."
 		stat_n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

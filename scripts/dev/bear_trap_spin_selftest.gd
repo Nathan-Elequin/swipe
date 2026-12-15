@@ -33,6 +33,9 @@ func _boot() -> void:
 			break
 	for i in 30:
 		await process_frame
+	## The game boots into the cabin, which pauses the tree. A fight staged from here
+	## must unpause, or its tweens never finish and every wait below times out.
+	paused = false
 
 
 func _case_spin_onto_trap_leaves() -> void:
@@ -45,7 +48,7 @@ func _case_spin_onto_trap_leaves() -> void:
 	if not str(staged).begins_with("ok"):
 		_fail(label, "staging failed: %s" % staged)
 		return
-	main.adventure = true
+	main.in_delve = true
 	main.blk = 20
 	main.hp = 6
 	main.phase = "fighting"
@@ -90,14 +93,14 @@ func _case_spin_onto_last_trap_ends_fight() -> void:
 	if not str(staged).begins_with("ok"):
 		_fail(label, "staging failed: %s" % staged)
 		return
-	main.adventure = true
+	main.in_delve = true
 	main.blk = 20
 	main.hp = 6
 	main.phase = "fighting"
 	main._spin_inflight = true
 	main._move_busy = false
 	main._walker_busy = true
-	main.challenge_deck.clear()
+	main.delve_deck.clear()
 	if main.logic_qa != null:
 		main.logic_qa.busy = true
 	Engine.time_scale = 8.0

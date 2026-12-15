@@ -6,6 +6,8 @@ extends ColorRect
 signal brand_new
 signal middle_progress
 signal continue_save
+## The player chose to pick up a descent left at the packing room.
+signal descent_wanted
 signal feedback_wanted
 signal settings_wanted
 signal start_over_confirmed
@@ -158,11 +160,18 @@ func sync_settings_toggles(sparkles_on: bool, invert_scroll: bool, reduce_motion
 		_title_screen.reduce_motion = reduce_motion
 
 
+## Set by main before the hub opens: a descent is waiting at the packing room.
+var descent_waiting: bool = false
+
+
 func _apply_menu_state(has_save: bool) -> void:
 	_has_save = has_save
 	_option_ids.clear()
 	## title.menu.{new_game|continue|settings|feedback|start_over}
-	if has_save:
+	if has_save and descent_waiting:
+		## Takes the Continue row: the descent can still be walked home from there.
+		_option_ids.append(&"descent")
+	elif has_save:
 		_option_ids.append(&"continue")
 	else:
 		_option_ids.append(&"new_game")
@@ -212,7 +221,7 @@ func _build() -> void:
 
 func _on_option_activated(id: StringName) -> void:
 	var sid := String(id)
-	if sid == "new_game" or sid == "continue":
+	if sid == "new_game" or sid == "continue" or sid == "descent":
 		if _title_screen and _title_screen.has_method("pulse_option_row"):
 			var pulse_tw: Tween = _title_screen.pulse_option_row(self, id)
 			if pulse_tw != null:
@@ -222,6 +231,8 @@ func _on_option_activated(id: StringName) -> void:
 			brand_new.emit()
 		"continue":
 			continue_save.emit()
+		"descent":
+			descent_wanted.emit()
 		"feedback":
 			feedback_wanted.emit()
 		"settings":

@@ -11,6 +11,7 @@ signal back_pressed
 signal page_changed(page: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
+const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PX := 4.0
@@ -28,6 +29,9 @@ var reduce_motion: bool = false
 var _btn_sparkles: Button
 var _btn_invert: Button
 var _btn_reduce: Button
+var _btn_speed: Button
+var _btn_hover_text: Button
+var _btn_fullscreen: Button
 var _btn_sound: Button
 var _btn_video: Button
 var _sliders: Dictionary = {} ## which -> VolumeSlider
@@ -97,6 +101,34 @@ func _build() -> void:
 	_btn_reduce.pressed.connect(_on_reduce)
 	_rows.add_child(_btn_reduce)
 	_hook_hover(_btn_reduce)
+
+	## Fight speed: 1x / 1.5x / 2x. Saved with the sound settings; main.gd reads it each frame.
+	_btn_speed = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_speed.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_speed.size = Vector2(ROW_W, ROW_H)
+	_btn_speed.text = _speed_text()
+	_btn_speed.pressed.connect(_on_speed)
+	_rows.add_child(_btn_speed)
+	_hook_hover(_btn_speed)
+
+	## Comfort: a larger hover box for items and monsters.
+	_btn_hover_text = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_hover_text.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_hover_text.size = Vector2(ROW_W, ROW_H)
+	_btn_hover_text.text = _hover_text_text()
+	_btn_hover_text.pressed.connect(_on_hover_text)
+	_rows.add_child(_btn_hover_text)
+	_hook_hover(_btn_hover_text)
+
+	## Comfort: fill the screen. The label reads the real window state, because a browser
+	## can refuse the request or the player can leave fullscreen with Esc.
+	_btn_fullscreen = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_fullscreen.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_fullscreen.size = Vector2(ROW_W, ROW_H)
+	_btn_fullscreen.text = _fullscreen_text()
+	_btn_fullscreen.pressed.connect(_on_fullscreen)
+	_rows.add_child(_btn_fullscreen)
+	_hook_hover(_btn_fullscreen)
 
 	for pair in [
 		["Master", "pause.master"],
@@ -170,6 +202,12 @@ func _apply_page() -> void:
 		_btn_invert.visible = on_video
 	if _btn_reduce:
 		_btn_reduce.visible = on_video
+	if _btn_speed:
+		_btn_speed.visible = on_video
+	if _btn_hover_text:
+		_btn_hover_text.visible = on_video
+	if _btn_fullscreen:
+		_btn_fullscreen.visible = on_video
 	for sl in _sliders.values():
 		if sl is Control:
 			(sl as Control).visible = on_sound
@@ -208,6 +246,18 @@ func layout_rows(row_h: float, gap: float) -> void:
 		_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, float(n) * (row_h + gap))
 
 
+## Hand the panel its sound-and-settings store after it was built. The title screen builds
+## its panel before the store exists; without this its sliders and Fight speed did nothing.
+func set_audio(audio) -> void:
+	_audio = audio
+	sync_from_audio()
+	apply_toggle_labels()
+
+
+func has_audio() -> bool:
+	return _audio != null
+
+
 func sync_from_audio() -> void:
 	if _audio == null:
 		return
@@ -231,7 +281,7 @@ func volume_slider(which: String) -> VolumeSlider:
 
 
 func toggle_buttons() -> Array:
-	return [_btn_sparkles, _btn_invert, _btn_reduce]
+	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_fullscreen]
 
 
 func apply_toggle_labels() -> void:
@@ -250,6 +300,12 @@ func apply_toggle_labels() -> void:
 			"settings.reduce_motion.on" if reduce_motion else "settings.reduce_motion.off",
 			"Reduce motion: on" if reduce_motion else "Reduce motion: off"
 		)
+	if _btn_speed:
+		_btn_speed.text = _speed_text()
+	if _btn_hover_text:
+		_btn_hover_text.text = _hover_text_text()
+	if _btn_fullscreen:
+		_btn_fullscreen.text = _fullscreen_text()
 	if _btn_sound:
 		_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
 	if _btn_video:
@@ -311,6 +367,61 @@ func _on_reduce() -> void:
 	reduce_motion = not reduce_motion
 	apply_toggle_labels()
 	reduce_motion_toggled.emit(reduce_motion)
+
+
+func game_speed() -> float:
+	if _audio != null and "game_speed" in _audio:
+		return GAME_SPEED.clean(float(_audio.game_speed))
+	return 1.0
+
+
+func _speed_text() -> String:
+	return COPY.text("settings.game_speed", "Fight speed: {speed}").replace("{speed}", GAME_SPEED.label(game_speed()))
+
+
+func _on_speed() -> void:
+	if _audio != null and _audio.has_method("set_game_speed"):
+		_audio.set_game_speed(GAME_SPEED.next(game_speed()))
+	apply_toggle_labels()
+
+
+func hover_text_large() -> bool:
+	return _audio != null and "hover_text_large" in _audio and bool(_audio.hover_text_large)
+
+
+func _hover_text_text() -> String:
+	if hover_text_large():
+		return COPY.text("settings.hover_text.large", "Hover text: large")
+	return COPY.text("settings.hover_text.normal", "Hover text: normal")
+
+
+func _on_hover_text() -> void:
+	if _audio != null and _audio.has_method("set_hover_text_large"):
+		_audio.set_hover_text_large(not hover_text_large())
+	apply_toggle_labels()
+
+
+static func is_fullscreen() -> bool:
+	var mode: int = DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func _fullscreen_text() -> String:
+	if is_fullscreen():
+		return COPY.text("settings.fullscreen.on", "Fullscreen: on")
+	return COPY.text("settings.fullscreen.off", "Fullscreen: off")
+
+
+func _on_fullscreen() -> void:
+	## Not saved: a browser only allows this from a click, so it cannot be restored at boot.
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen() else DisplayServer.WINDOW_MODE_FULLSCREEN
+		)
+	## The mode changes a frame or two later (and may be refused), so relabel after it settles.
+	apply_toggle_labels()
+	if is_inside_tree():
+		get_tree().create_timer(0.35, true, false, true).timeout.connect(apply_toggle_labels)
 
 
 func _on_sound() -> void:

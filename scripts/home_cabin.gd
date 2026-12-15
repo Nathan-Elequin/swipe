@@ -8,6 +8,7 @@ signal item_unhovered
 signal route_chosen(route: String)
 signal held_map_wanted
 signal tutorial_wanted
+signal tutorial_short_wanted
 ## Road-frame O1 Skip (or mid-tutorial Skip): declined → pool-1 reveal → arrive.
 signal road_skip_wanted
 signal quit_wanted
@@ -35,6 +36,8 @@ const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 ## Left of fireplace: study → workshop → loft. Right: trophy hall.
 const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
+const RUN_RECORD := preload("res://scripts/run_record.gd")
+const RUN_DARES := preload("res://scripts/run_dares.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
@@ -63,6 +66,9 @@ var intro_pack: int = 1
 var nib_first_done: bool = false
 var tutorial_done: bool = false
 var tutorial_declined: bool = false
+## True when the last tutorial this player finished was the short one. Nib then teaches
+## Moves, Bosses and the automatic re-Spin in their first real dungeon.
+var tutorial_short: bool = false
 ## Start at the fireplace.
 ## Trophy hall is open from the first cabin visit (Nathan lock 2026-11-14).
 ## Key-ring after run 1 unlocks the other rooms only (study / workshop / loft).
@@ -120,6 +126,20 @@ var lesson_tutorial_return_said: bool = false
 ## Pip purse lessons (pack screen first open; first last-trip payout).
 var lesson_carry_pips_said: bool = false
 var lesson_carry_expire_said: bool = false
+## First item offer that has a Reroll: bigger monsters, better loot, rerolls are scarce.
+var lesson_loot_reroll_said: bool = false
+## Lessons added after the fixed ones above keep their "said" flag here, by id, so a new
+## one needs no new variable. "*" means every lesson counts as said (completed saves).
+var lesson_flags: Dictionary = {}
+## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
+## run coaching reads these so it only speaks to someone who has never done the thing.
+var coach_seen: Dictionary = {}
+## The last ten outings, newest first (see scripts/run_record.gd).
+var run_history: Array = []
+## Grandpa's dare for the outing in hand ("" until the map or the outing asks for one),
+## and how many times each dare has been done.
+var dare_current: String = ""
+var dare_stamps: Dictionary = {}
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -673,8 +693,14 @@ func mark_lesson_said(flag: String) -> void:
 			if lesson_carry_expire_said:
 				return
 			lesson_carry_expire_said = true
+		"loot_reroll":
+			if lesson_loot_reroll_said:
+				return
+			lesson_loot_reroll_said = true
 		_:
-			return
+			if flag == "" or lesson_flags.has(flag):
+				return
+			lesson_flags[flag] = true
 	_save()
 
 
@@ -694,7 +720,45 @@ func needs_lesson(flag: String) -> bool:
 			return not lesson_carry_pips_said
 		"carry_expire":
 			return not lesson_carry_expire_said
-	return false
+		"loot_reroll":
+			return not lesson_loot_reroll_said
+	if flag == "" or lesson_flags.has("*"):
+		return false
+	return not lesson_flags.has(flag)
+
+
+## Grandpa's dare for the outing in hand. Chosen the first time it is asked for (the
+## map shows it before the outing starts) and kept until that outing is written down.
+func current_dare(deeper_open: bool) -> String:
+	if dare_current == "" or not RUN_DARES.exists(dare_current):
+		dare_current = RUN_DARES.pick(int(counters.get("delves", 0)), dare_stamps, deeper_open)
+		if dare_current != "":
+			_save()
+	return dare_current
+
+
+## Write an outing into the journal: newest first, ten kept. A dare that was done gets
+## its stamp, and the next outing gets a new slip.
+func add_run_record(rec: Dictionary) -> void:
+	var clean: Dictionary = RUN_RECORD.build(rec)
+	run_history = RUN_RECORD.push(run_history, clean)
+	var dare: String = str(clean.get("dare", ""))
+	if dare != "" and bool(clean.get("dare_done", false)):
+		dare_stamps[dare] = int(dare_stamps.get(dare, 0)) + 1
+	dare_current = ""
+	_save()
+
+
+## Record that the player has done `what` at least once. Saves only the first time.
+func note_coach_seen(what: String) -> void:
+	if what == "" or coach_seen.has(what):
+		return
+	coach_seen[what] = true
+	_save()
+
+
+func has_coach_seen(what: String) -> bool:
+	return coach_seen.has(what)
 
 
 func note_met(monster_id: String) -> void:
@@ -841,6 +905,11 @@ func cutscene_playing() -> bool:
 	return (_cutscene != null and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
 
 
+## True while the hero is still walking home outside the cabin.
+func arriving() -> bool:
+	return _arriving
+
+
 func dialog_open() -> bool:
 	return _dialog != null and _dialog.has_method("is_open") and _dialog.is_open()
 
@@ -888,9 +957,14 @@ func _point_map_after_first_speech() -> void:
 				and main_room.nib.sprite_frames.has_animation("point"):
 			main_room.nib.play("point")
 		if _copy_key_exists("nib.first.map_point"):
-			if map_hit != null:
-				show_nib_pointer_at(map_hit)
+			## Open the line first so the talk bar has a real rect, then seat the hand.
 			_dialog.say(["nib.first.map_point"])
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if map_hit != null and is_instance_valid(map_hit):
+				show_nib_pointer_at(map_hit)
+			else:
+				clear_nib_pointer()
 			await _dialog.finished
 	## Do not re-show after the line — pointer must not linger into other rooms.
 
@@ -926,10 +1000,16 @@ func _point_map_continue_mission() -> void:
 		var keys: Array = ["nib.lesson.five_finds"]
 		if _copy_key_exists("nib.return.continue_mission"):
 			keys = ["nib.return.continue_mission"]
-		## Pointer only while this line is up — clears on finish / room change.
-		if map_hit != null:
-			show_nib_pointer_at(map_hit)
+		## Open the line first so the talk bar has a real rect, then seat the hand on the map only.
+		## (Line may also mention the trophy cabinet — the step target is still the wall map.)
+		## (Showing the hand before say parked it on the dialog edge while the ring hit the map.)
 		_dialog.say(keys)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if map_hit != null and is_instance_valid(map_hit):
+			show_nib_pointer_at(map_hit)
+		else:
+			clear_nib_pointer()
 		await _dialog.finished
 	## Keep entryway Nib visible; do not re-show the pointer after the line.
 	if main_room != null and main_room.get("nib") != null:
@@ -1862,6 +1942,9 @@ func ensure_nib_pointer() -> Control:
 	if existing != null:
 		return existing
 	var ptr = load("res://scripts/cabin/nib_pointer.gd").new()
+	## Above the talk bar so the hand is never drawn under the panel.
+	ptr.z_index = 220
+	ptr.z_as_relative = false
 	add_child(ptr)
 	_wire_nib_pointer_lifecycle()
 	return ptr
@@ -1887,24 +1970,68 @@ func _on_dialog_closed_clear_pointer() -> void:
 
 
 func show_nib_pointer_at(target: Control) -> void:
-	if target == null or not is_instance_valid(target):
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
+		clear_nib_pointer()
+		return
+	## Layout must be real — a size read right after add_child does not count.
+	if not target.is_inside_tree():
+		clear_nib_pointer()
 		return
 	var target_rect: Rect2 = target.get_global_rect()
+	if target_rect.size.x < 2.0 or target_rect.size.y < 2.0:
+		## One deferred retry after the next layout pass; never park a stale hand.
+		if not target.has_meta("_nib_ptr_retry"):
+			target.set_meta("_nib_ptr_retry", true)
+			call_deferred("show_nib_pointer_at", target)
+		else:
+			target.remove_meta("_nib_ptr_retry")
+			clear_nib_pointer()
+		return
+	if target.has_meta("_nib_ptr_retry"):
+		target.remove_meta("_nib_ptr_retry")
+	## Off-page / other-room targets: hide rather than point at a ghost.
+	var view := get_viewport_rect() if is_inside_tree() else Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	if not view.intersects(target_rect):
+		clear_nib_pointer()
+		return
 	## Dock the talk bar clear of the target before reading the arrow origin.
 	if _dialog != null and _dialog.has_method("set_pointer_avoid"):
 		_dialog.set_pointer_avoid(target_rect)
 	var ptr = ensure_nib_pointer()
+	var dialog_r := _nib_dialog_rect()
+	if ptr.has_method("set_dialog_rect"):
+		ptr.set_dialog_rect(dialog_r)
 	var from := Vector2(840, 900)
 	var centre: Vector2 = target_rect.get_center()
 	if _dialog != null and _dialog.has_method("talk_bar_anchor_toward"):
 		from = _dialog.talk_bar_anchor_toward(centre)
 	elif _dialog != null and _dialog.has_method("talk_bar_anchor"):
 		from = _dialog.talk_bar_anchor()
-	elif _dialog != null and _dialog.get("_box") is Control:
-		var box: Control = _dialog.get("_box")
-		from = box.get_global_rect().position + Vector2(box.size.x * 0.55, 8.0)
+	elif dialog_r.size.x > 8.0:
+		from = dialog_r.position + Vector2(dialog_r.size.x * 0.55, 8.0)
 	if ptr.has_method("point_at"):
 		ptr.point_at(from, target)
+
+
+func _nib_dialog_rect() -> Rect2:
+	if _dialog == null:
+		return Rect2()
+	var box = _dialog.get("_box")
+	if box is Control and (box as Control).visible:
+		return (box as Control).get_global_rect()
+	if _dialog is Control and (_dialog as Control).visible:
+		return (_dialog as Control).get_global_rect()
+	return Rect2()
+
+
+## Dialog finished laying out — refresh an active pointer so the hand is not under the bar.
+func refresh_nib_pointer_after_dialog() -> void:
+	var ptr = get_node_or_null("NibPointer")
+	if ptr == null or not ptr.get("_active"):
+		return
+	var dialog_r := _nib_dialog_rect()
+	if ptr.has_method("refresh_after_dialog_layout"):
+		ptr.refresh_after_dialog_layout(dialog_r)
 
 
 func clear_nib_pointer() -> void:
@@ -3839,6 +3966,13 @@ func _apply_defaults() -> void:
 	lesson_tutorial_return_said = false
 	lesson_carry_pips_said = false
 	lesson_carry_expire_said = false
+	lesson_loot_reroll_said = false
+	lesson_flags = {}
+	coach_seen = {}
+	run_history = []
+	dare_current = ""
+	dare_stamps = {}
+	tutorial_short = false
 
 
 func _migrate_v1() -> void:
@@ -3869,6 +4003,7 @@ func _read_v2(parsed: Dictionary) -> void:
 		intro_pack = 1
 	nib_first_done = bool(parsed.get("nib_first_done", false))
 	tutorial_done = bool(parsed.get("tutorial_done", false))
+	tutorial_short = bool(parsed.get("tutorial_short", false))
 	tutorial_declined = bool(parsed.get("tutorial_declined", false))
 	rooms_unlocked = []
 	for r in parsed.get("rooms_unlocked", ["main"]):
@@ -3968,6 +4103,26 @@ func _read_v2(parsed: Dictionary) -> void:
 	lesson_tutorial_return_said = bool(parsed.get("lesson_tutorial_return_said", false))
 	lesson_carry_pips_said = bool(parsed.get("lesson_carry_pips_said", false))
 	lesson_carry_expire_said = bool(parsed.get("lesson_carry_expire_said", false))
+	lesson_loot_reroll_said = bool(parsed.get("lesson_loot_reroll_said", false))
+	var lf: Variant = parsed.get("lesson_flags", {})
+	lesson_flags = (lf as Dictionary).duplicate() if typeof(lf) == TYPE_DICTIONARY else {}
+	var cs: Variant = parsed.get("coach_seen", {})
+	coach_seen = (cs as Dictionary).duplicate() if typeof(cs) == TYPE_DICTIONARY else {}
+	run_history = []
+	var rh: Variant = parsed.get("run_history", [])
+	if typeof(rh) == TYPE_ARRAY:
+		for raw_rec in rh:
+			if typeof(raw_rec) == TYPE_DICTIONARY and run_history.size() < RUN_RECORD.KEEP:
+				run_history.append(RUN_RECORD.build(raw_rec))
+	dare_current = str(parsed.get("dare_current", ""))
+	if not RUN_DARES.exists(dare_current):
+		dare_current = ""
+	dare_stamps = {}
+	var ds: Variant = parsed.get("dare_stamps", {})
+	if typeof(ds) == TYPE_DICTIONARY:
+		for k in (ds as Dictionary).keys():
+			if RUN_DARES.exists(str(k)) and int((ds as Dictionary)[k]) > 0:
+				dare_stamps[str(k)] = int((ds as Dictionary)[k])
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -3986,6 +4141,7 @@ func _save() -> void:
 	data["intro_pack"] = intro_pack
 	data["nib_first_done"] = nib_first_done
 	data["tutorial_done"] = tutorial_done
+	data["tutorial_short"] = tutorial_short
 	data["tutorial_declined"] = tutorial_declined
 	data["rooms_unlocked"] = rooms_unlocked
 	data["key_ring_seen"] = key_ring_seen
@@ -4028,6 +4184,12 @@ func _save() -> void:
 	data["lesson_tutorial_return_said"] = lesson_tutorial_return_said
 	data["lesson_carry_pips_said"] = lesson_carry_pips_said
 	data["lesson_carry_expire_said"] = lesson_carry_expire_said
+	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
+	data["lesson_flags"] = lesson_flags
+	data["coach_seen"] = coach_seen
+	data["run_history"] = run_history
+	data["dare_current"] = dare_current
+	data["dare_stamps"] = dare_stamps
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -4362,7 +4524,42 @@ func _open_pause() -> void:
 		return
 	if _cutscene and _cutscene.is_playing():
 		_cutscene.set_held(true)
+	if "show_tutorial" in settings_ui:
+		settings_ui.show_tutorial = can_replay_tutorial()
+		if settings_ui.has_signal("tutorial_pressed") and not settings_ui.tutorial_pressed.is_connected(_on_pause_tutorial):
+			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
+		if settings_ui.has_signal("tutorial_short_pressed") and not settings_ui.tutorial_short_pressed.is_connected(_on_pause_tutorial_short):
+			settings_ui.tutorial_short_pressed.connect(_on_pause_tutorial_short)
 	settings_ui.open_menu(false)
+
+
+## True when the cabin is idle and Nib could walk the player through the basics again.
+## False on the very first visit: the road scene asks that question itself.
+func can_replay_tutorial() -> bool:
+	## "rock" is the everyday state: the goblin in the rocking chair, nothing going on.
+	if not visible or _gate_on() or (_beat != "idle" and _beat != "" and _beat != "rock"):
+		return false
+	return not _busy()
+
+
+## "Replay tutorial" in the cabin's pause menu. Same thing the practice dummy offers.
+func _on_pause_tutorial() -> void:
+	if settings_ui and settings_ui.visible:
+		await settings_ui.close_menu()
+	if not can_replay_tutorial():
+		return
+	return_room = _current_room if is_room_unlocked(_current_room) else "main"
+	tutorial_wanted.emit()
+
+
+## "Short tutorial" in the cabin's pause menu.
+func _on_pause_tutorial_short() -> void:
+	if settings_ui and settings_ui.visible:
+		await settings_ui.close_menu()
+	if not can_replay_tutorial():
+		return
+	return_room = _current_room if is_room_unlocked(_current_room) else "main"
+	tutorial_short_wanted.emit()
 
 
 func on_pause_closed() -> void:
@@ -4561,6 +4758,8 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 	lesson_tutorial_return_said = true
 	lesson_carry_pips_said = true
 	lesson_carry_expire_said = true
+	lesson_loot_reroll_said = true
+	lesson_flags = {"*": true}
 	seen_keywords = []
 	for kid in KeywordDefs.ids():
 		var sid := str(kid).strip_edges().to_lower()
@@ -5458,8 +5657,10 @@ func _refresh_trophy_after_cheat() -> void:
 	_refresh_rooms()
 
 
-func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}) -> void:
+func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
 	var t: String = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
+	if t == "":
+		t = fallback
 	if t == "":
 		return
 	_hover_tag.set_plain(t)
@@ -5469,8 +5670,29 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}) -> void:
 	_hover_tag.visible = true
 
 
+## For things at the right edge of the screen (the journal's tabs): the label sits to
+## the left of the thing, on top of whatever is open, so none of it is cut off.
+func show_hover_tag_left(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
+	show_hover_tag(key, hit, vars, fallback)
+	if hit == null or not _hover_tag.visible:
+		return
+	_hover_tag.z_index = 60
+	_place_hover_tag_left(hit)
+	## The label takes a frame to grow to its text; place it again once it has.
+	_place_hover_tag_left.call_deferred(hit)
+
+
+func _place_hover_tag_left(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or not _hover_tag.visible:
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	_hover_tag.global_position = Vector2(r.position.x - sz.x - 4.0 * PX, r.position.y + (r.size.y - sz.y) * 0.5)
+
+
 func hide_hover_tag() -> void:
 	_hover_tag.visible = false
+	_hover_tag.z_index = 5
 
 
 func say_bubble(key: String, vars: Dictionary = {}) -> void:
@@ -5602,19 +5824,24 @@ func _maybe_play_tithe_ceremony() -> void:
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
-	## Line 2: arrow at mantel lantern while Nib explains the mission.
+	## Line 2: spotlight the mantel lantern while Nib explains the mission.
 	var mantel_hit := _tithe_mantel_hit()
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("point"):
 		main_room.nib.play("point")
-	if mantel_hit != null:
-		show_nib_pointer_at(mantel_hit)
 	_dialog.say(["nib.cabin.tithe.2"], [], {}, fallbacks)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if mantel_hit != null and is_instance_valid(mantel_hit):
+		show_nib_pointer_at(mantel_hit)
+	else:
+		clear_nib_pointer()
 	await _dialog.finished
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
+	clear_nib_pointer()
 	## Line 3: already lit / equipped — start from the beginning.
 	_dialog.say(["nib.cabin.tithe.3"], [], {}, fallbacks)
 	await _dialog.finished

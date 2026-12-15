@@ -124,6 +124,10 @@ static func _ensure_pivot(b: Control) -> void:
 
 
 static func _kill_btn_tw(b: Node) -> void:
+	## Asking for a mark that is not there logs an error even with a fallback of null,
+	## which filled the browser console on every button hover.
+	if not b.has_meta("juice_ui_tw"):
+		return
 	var raw: Variant = b.get_meta("juice_ui_tw", null)
 	if raw is Tween and is_instance_valid(raw):
 		(raw as Tween).kill()

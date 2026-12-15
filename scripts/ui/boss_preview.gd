@@ -1,0 +1,120 @@
+extends Control
+## "Who is waiting below": the next area's Bosses, shown beside the pip purse while
+## packing. Each row is a portrait, a name and the one line that says which rule that
+## Boss breaks, so packing becomes a choice about them.
+## Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
+
+const COPY := preload("res://scripts/player_copy.gd")
+
+const WIDTH := 216.0
+const PORTRAIT := 72.0
+const PARCH := Color("2a2622")
+const PARCH_EDGE := Color("6a5f52")
+const CREAM := Color("f0e6d8")
+const TITLE_CREAM := Color("fff3d6")
+const BOSS_RED := Color("e07a7a")
+
+var _col: VBoxContainer
+var _panel: PanelContainer
+## What is on screen, for tests: [{name, line}] plus the count of unknown rows.
+var shown_rows: Array = []
+var shown_more: int = 0
+var shown_area: String = ""
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build()
+
+
+func _build() -> void:
+	if _panel != null:
+		return
+	_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PARCH
+	sb.border_color = PARCH_EDGE
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(12)
+	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.custom_minimum_size = Vector2(WIDTH, 0)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_panel)
+	_col = VBoxContainer.new()
+	_col.add_theme_constant_override("separation", 10)
+	_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_col)
+
+
+## rows: [{name: String, line: String, tex: Texture2D or null}]. more: Bosses that
+## will be there but cannot be named yet. Hides itself when there is nothing to say.
+func show_bosses(area: String, rows: Array, more: int = 0) -> void:
+	_build()
+	for c in _col.get_children():
+		_col.remove_child(c)
+		c.queue_free()
+	shown_rows = []
+	shown_more = maxi(0, more)
+	shown_area = area
+	if rows.is_empty() and shown_more <= 0:
+		visible = false
+		return
+	visible = true
+	var head := _label(COPY.fill("pack.bosses.title", {"area": area}, "Waiting in {area}"), 20, TITLE_CREAM)
+	_col.add_child(head)
+	for raw in rows:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = raw
+		var nm: String = str(row.get("name", "")).strip_edges()
+		if nm == "":
+			continue
+		var line: String = str(row.get("line", "")).strip_edges()
+		shown_rows.append({"name": nm, "line": line})
+		_col.add_child(_boss_row(nm, line, row.get("tex", null)))
+	if shown_more > 0:
+		var key := "pack.bosses.more_one" if shown_more == 1 else "pack.bosses.more_many"
+		var fb := "And one more Boss. No telling who." if shown_more == 1 else "And {n} more Bosses. No telling who."
+		_col.add_child(_label(COPY.fill(key, {"n": shown_more}, fb), 16, CREAM))
+
+
+func _boss_row(nm: String, line: String, tex: Variant) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(top)
+	var pic := TextureRect.new()
+	pic.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tex is Texture2D:
+		pic.texture = tex
+	top.add_child(pic)
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(names)
+	names.add_child(_label(nm, 20, TITLE_CREAM))
+	names.add_child(_label(COPY.text("pack.bosses.rank", "Boss"), 14, BOSS_RED))
+	if line != "":
+		box.add_child(_label(line, 15, CREAM))
+	return box
+
+
+func _label(text: String, px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(40, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l

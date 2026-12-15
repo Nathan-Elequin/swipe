@@ -1,5 +1,7 @@
-# Tip smoke — headless tutorial rail invariants on PRs into playtest/latest
-# and on push to playtest/latest. Godot 4.7.2 matches project.godot + Cherry.
+# Tip smoke: on PRs into playtest/latest and on push to playtest/latest.
+# Load gate first (every shipped script parses, the main scene boots), then EVERY
+# headless self-test, then the banned-word check. One summary lists all failures.
+# See tools/qa/run_tip_smoke.sh. Godot 4.7.2 matches project.godot + Cherry.
 name: Tip smoke
 
 on:
@@ -19,7 +21,7 @@ jobs:
   tip-smoke:
     name: Tip smoke (Godot 4.7.2 headless)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,3 +50,12 @@ jobs:
           set -euo pipefail
           chmod +x tools/qa/run_tip_smoke.sh
           ./tools/qa/run_tip_smoke.sh
+
+      - name: Upload smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tip-smoke-logs-${{ github.sha }}
+          path: build/smoke
+          if-no-files-found: ignore
+          retention-days: 7

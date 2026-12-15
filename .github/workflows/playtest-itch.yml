@@ -101,8 +101,17 @@ jobs:
           test -f build/web-playtest/index.html
           test -f build/web-playtest/index.pck
           test -f build/web-playtest/index.wasm
+          # The page must be ours, with every placeholder filled in and real download sizes.
+          python3 tools/qa/check_web_shell.py build/web-playtest/index.html
           echo "Export OK — $(du -sh build/web-playtest | cut -f1)"
           ls -la build/web-playtest | head -30
+
+      # Speed scoreboard: fail before anything is pushed if the download grew past its
+      # budget (tools/qa/build_size_budget.json). Sizes also land in the run summary.
+      - name: Download size budget
+        run: |
+          set -euo pipefail
+          python3 tools/qa/speed_scoreboard.py --build build/web-playtest
 
       - name: Upload export artifact
         uses: actions/upload-artifact@v4

@@ -125,11 +125,11 @@ func _crisp_monster_portrait(portrait: Texture2D) -> Control:
 
 func show_placeholder() -> void:
 	if OS.has_feature("editor"):
-		show_text(COPY.text("inspect.title", "Inspect"), COPY.text("inspect.placeholder", "Hover an owner on the ring, or loot in your hand. Right-click to edit."))
+		show_text(COPY.text("inspect.title", "Inspect"), COPY.text("inspect.placeholder", "Hover a monster on the ring, or loot in your hand. Right-click to edit."))
 	elif PLAYTEST_FLAG.on():
 		show_text(COPY.text("inspect.title", "Inspect"), COPY.text("playtest.right_click_hint", "Right-click any item or monster to leave a comment."))
 	else:
-		show_text(COPY.text("inspect.title", "Inspect"), COPY.text("inspect.idle", "Hover an owner on the ring, or loot in your hand."))
+		show_text(COPY.text("inspect.title", "Inspect"), COPY.text("inspect.idle", "Hover a monster on the ring, or loot in your hand."))
 
 
 func show_text(title: String, body: String, extra: String = "") -> void:

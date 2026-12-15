@@ -169,7 +169,7 @@ func next_offramp() -> String:
 	return ""
 
 
-## Call when a campaign (or adventure) run begins. Tutorial runs pass tutorial=true.
+## Call when a campaign (or Play Latest) run begins. Tutorial runs pass tutorial=true.
 func note_run_start(tutorial: bool, biome_index: int = 0) -> void:
 	_run_active = true
 	_run_tutorial = bool(tutorial)

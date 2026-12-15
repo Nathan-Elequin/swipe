@@ -981,7 +981,7 @@
     ],
     "hover": "overlays/rope_ladder_hover.png",
     "z": 3,
-    "note": "climb = _adventure_leave()"
+    "note": "climb = _delve_leave()"
    },
    {
     "node": "DeeperHole",
@@ -1002,7 +1002,7 @@
     ],
     "hover": "overlays/deeper_hole_hover.png",
     "z": 3,
-    "note": "jump = _adventure_continue()"
+    "note": "jump = _delve_continue()"
    },
    {
     "node": "Hero",

@@ -131,6 +131,9 @@ const UP_COL := Color("7dba7d")
 const SPIN_COL := Color("e8c36a")
 # Total spin_to tween length. Nathan 2026-11-19: keep the full 1.56s in-out spin (core feel, >=1 visible lap).
 const SPIN_DURATION := 1.56
+## Fight speed setting (1, 1.5 or 2). 1 keeps the full SPIN_DURATION. main.gd sets it
+## before each Spin; the spin tween ignores Engine.time_scale, so it needs its own knob.
+var spin_speed: float = 1.0
 ## Wedge close after a kill. Was 0.48 s.
 const COLLAPSE_DURATION := 0.336
 ## Slay stamp. Was 0.55 s.
@@ -242,7 +245,7 @@ var fold: float = 0.0:
 		queue_redraw()
 const FOLD_HINGE := PI * 0.5   # bottom (pointer side), screen-down in Godot
 const FOLD_STAGGER := 0.045    # per-wedge delay as a fraction of fold
-const FOLD_GHOST_SEATS := 6    # empty wheel folds challenge-seat ghosts
+const FOLD_GHOST_SEATS := 6    # empty wheel folds delve-seat ghosts
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1
@@ -1340,7 +1343,9 @@ func _clear_block_stamp(index: int) -> void:
 		clear_slay()
 
 
-func collapse_slice(index: int, pin: int = -1) -> void:
+## `settle` plays the small wobble after the slice closes. Pass false when a Spin starts
+## right away: the Spin is the motion, and the wobble is only a wait before it.
+func collapse_slice(index: int, pin: int = -1, settle: bool = true) -> void:
 	busy = true
 	slay_index = index
 	collapse = 0.0
@@ -1364,7 +1369,7 @@ func collapse_slice(index: int, pin: int = -1) -> void:
 	await _await_bound_tween(tw)
 	if pin >= 0 and pin != index:
 		rot = rot_to_center(pin)
-	else:
+	elif settle:
 		var base: float = rot
 		var jostle := create_tween()
 		jostle.tween_property(self, "rot", base + 0.04, 0.05)
@@ -1634,7 +1639,7 @@ func spin_to(index: int) -> void:
 	_tick_seg = -1
 	_tick_last_rot = rot
 	_peak_omega = 0.0
-	_spin_tween.tween_property(self, "rot", rot + delta, SPIN_DURATION)
+	_spin_tween.tween_property(self, "rot", rot + delta, SPIN_DURATION / maxf(1.0, spin_speed))
 	await _await_bound_tween(_spin_tween)
 	rot = fposmod(rot, TAU)
 	spinning = false

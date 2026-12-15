@@ -17,6 +17,9 @@ const PURSE := preload("res://scripts/carry_purse.gd")
 const PIP_ROW := preload("res://scripts/ui/pip_row.gd")
 const HOURGLASS := preload("res://scripts/ui/hourglass_badge.gd")
 const CABIN_DIALOG := preload("res://scripts/cabin/cabin_dialog.gd")
+const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
+## The strip right of the backpack plate: who is waiting one area down.
+const BOSSES_POS := Vector2(1452, 240)
 ## Pip purse: pip row at the top of the bag zone, packed list below (local to BAG_ZONE).
 const PIP_R := Rect2(14, 14, 256, 96)
 const BAG_LIST_Y := 120.0
@@ -71,6 +74,7 @@ const BAG_CARD_SCALE := 0.68
 var cabin
 var art
 var main
+var _bosses = null
 var _items: Array = []
 var _selection: Array = []
 var _overlay_open: bool = false
@@ -197,6 +201,7 @@ func open_overlay(items: Array, selection: Array = []) -> void:
 	_set_reminder_visible(false)
 	_set_overlay_visible(true)
 	_rebuild_lists()
+	_refresh_boss_preview()
 	_play_pack_open_anim()
 	_hide_cabin_chrome(true)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.sack_shake")
@@ -218,6 +223,19 @@ func close_overlay(keep_chrome: bool = true) -> void:
 	if keep_chrome and main and main.rope_exit and main.rope_exit.has_method("set_chrome_visible"):
 		main.rope_exit.set_chrome_visible(true)
 	closed.emit()
+
+
+func _refresh_boss_preview() -> void:
+	if _bosses == null:
+		_bosses = BOSS_PREVIEW.new()
+		_bosses.name = "BossPreview"
+		_bosses.position = BOSSES_POS
+		_bosses.z_index = 60
+		add_child(_bosses)
+	var info: Dictionary = {}
+	if main and main.has_method("campaign_next_bosses"):
+		info = main.campaign_next_bosses()
+	_bosses.show_bosses(str(info.get("area", "")), info.get("rows", []), int(info.get("more", 0)))
 
 
 func show_reminder() -> void:
@@ -520,13 +538,15 @@ func _set_overlay_visible(on: bool, animate_close: bool = false) -> void:
 	_delve_btn.visible = false
 	_delve_label.visible = false
 	_delve_caption.visible = false
+	if _bosses:
+		_bosses.visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP if _reminder_open else Control.MOUSE_FILTER_IGNORE
 
 
 func _play_pack_open_anim() -> void:
 	if _plate != null and _plate_base_y < 0.0:
 		_plate_base_y = _plate.position.y
-	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var rm: bool = JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true)
 	if _scrim:
 		_scrim.modulate.a = 0.0
 	if rm:
@@ -573,7 +593,7 @@ func _play_pack_open_anim() -> void:
 
 
 func _play_pack_close_anim() -> void:
-	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var rm: bool = JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true)
 	var tw := JuiceUi.process_tween(self)
 	if tw == null:
 		return
@@ -1119,7 +1139,7 @@ func _flight_from_node(n: Node) -> Dictionary:
 
 
 func _fly_card_ghost(uid: int, from_rect: Rect2, tex: Texture2D) -> void:
-	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and cabin.get("reduce_motion") == true):
 		return
 	var dest_node: Control = null
 	for c in _pool_host.get_children() if _pool_host else []:

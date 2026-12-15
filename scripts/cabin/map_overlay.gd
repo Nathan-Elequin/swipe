@@ -1,5 +1,5 @@
 extends Control
-## Archived route sheet (Gatehouse / Long Drop) for the shot harness.
+## Archived route sheet (Gatehouse only) for the shot harness. Long Drop is retired.
 ## The player-facing biome map is scripts/cabin/held_map.gd: Sprout holds this
 ## parchment, and Space toggles that view. Do not send a normal run through here.
 
@@ -11,7 +11,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const DEV_FLAGS := preload("res://scripts/dev_flags.gd")
 const LAYOUT_PATH := "res://design/visual/layouts/map-routes.layout.json"
-const ROUTES: Array[String] = ["gatehouse", "long_drop"]
+const ROUTES: Array[String] = ["gatehouse"]
 const SEAL := 48.0
 const SEAL_GAP := 4.0
 const TRAIL_HIT := 16.0
@@ -72,8 +72,6 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	add_child(_sheet)
 	_add_flags()
 	_build_route("Route.Classic", "gatehouse")
-	if DEV_FLAGS.show_long_drop():
-		_build_route("Route.Challenge", "long_drop")
 	_hero = KIT.anim_sprite(["overlays/map_hero_f0.png", "overlays/map_hero_f1.png"], "h", 1000.0 / 400.0, true, Vector2.ZERO)
 	var hero_el: Dictionary = KIT.layout_el(_lay, "HeroMarker")
 	_hero.centered = false
@@ -108,10 +106,7 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 
 
 func _live_routes() -> Array[String]:
-	var out: Array[String] = ["gatehouse"]
-	if DEV_FLAGS.show_long_drop():
-		out.append("long_drop")
-	return out
+	return ["gatehouse"]
 
 
 func open_map(route: String = "") -> void:
@@ -604,14 +599,9 @@ func _refresh_panel() -> void:
 	var id: String = _shown_route()
 	_panel_name.set_copy("map.route.%s" % id)
 	_panel_mode.set_copy("map.route.%s.mode" % id)
-	_panel_mode.font_color = KIT.MODE_RED if id == "long_drop" else KIT.WOOD
+	_panel_mode.font_color = KIT.WOOD
 	_panel_body.set_copy("map.route.%s.desc" % id)
-	var deepest: int = int(cabin.deepest_belly) if cabin else 0
-	if id == "long_drop" and deepest > 0:
-		_panel_foot.visible = true
-		_panel_foot.set_copy("map.deepest", {"n": deepest})
-	else:
-		_panel_foot.visible = false
+	_panel_foot.visible = false
 
 
 func _refresh_go() -> void:

@@ -74,13 +74,13 @@ func _source_contracts() -> bool:
 	failed = _check(
 		failed,
 		"seat_adventure_cap_guard",
-		seat_body.find("adventure and wheel.size() >= CHALLENGE_SEATS") >= 0
+		seat_body.find("in_delve and wheel.size() >= DELVE_SEATS") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"seat_full_pushes_deck_front",
-		seat_body.find("challenge_deck.push_front(ejected)") >= 0
-		and seat_body.find("_sync_challenge_peek()") >= 0
+		seat_body.find("delve_deck.push_front(ejected)") >= 0
+		and seat_body.find("_sync_delve_peek()") >= 0
 	) or failed
 	failed = _check(
 		failed,

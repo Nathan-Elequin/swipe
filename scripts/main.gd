@@ -30,6 +30,17 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
+const STABLE_JSON := preload("res://scripts/stable_json.gd")
+const GAME_SPEED := preload("res://scripts/game_speed.gd")
+const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
+const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
+const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
+const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
+const RUN_RECORD := preload("res://scripts/run_record.gd")
+const RUN_DARES := preload("res://scripts/run_dares.gd")
+const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
+const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
 const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
@@ -50,8 +61,10 @@ const ABILITY_FX := preload("res://scripts/ability_fx.gd")
 const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
 const DRAFT_LINES := preload("res://scripts/draft_lines.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
-const CHALLENGE_DRAFT := preload("res://scripts/challenge_draft.gd")
+const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
+const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const CAMPAIGN_MAP := preload("res://scripts/campaign_map.gd")
 const DEFEAT_SPOTLIGHT := preload("res://scripts/ui/defeat_spotlight.gd")
@@ -71,17 +84,15 @@ const STAGE_MIRROR_X := 1680.0
 const CARDINAL_SLOTS := [0, 2, 4, 6]
 const HP_MAX := 6
 const FILL_YELLOW := Color("4a3d14")
-const STARTER_COUNT := 4
-const STARTER_ITEM_COUNT := 4
 const REFUSALS_MAX := 3
 const DRAFT_ROUNDS := 4
-const HAND_MAX := 50
-const CHALLENGE_SEATS := 6
-const CHALLENGE_DECK_N := 6
-const CHALLENGE_HAND := 10
+const DELVE_SEATS := 6
+const DELVE_DECK_N := 6
+## The player's hand limit. Always 10. Going over 10 forces discards back down to 10.
+const HAND_LIMIT := 10
 const BEADS_CYCLE := 5
-const DEV_ITEM_MAX := CHALLENGE_HAND
-const ADVENTURE_MOVES := 3
+const DEV_ITEM_MAX := HAND_LIMIT
+const DELVE_MOVES := 3
 const MARBLE_FILL := 10
 ## 1.0 = original speed. Wheel spin ignores this.
 ## 0.675 = 35% faster than the previous 0.5 setting.
@@ -406,8 +417,8 @@ const MONSTER_CALL := {
 }
 
 const MONSTER_REMINDER := {
-	"wizard": "plain ATK/HP owner",
-	"golem": "plain ATK/HP owner",
+	"wizard": "plain ATK/HP monster",
+	"golem": "plain ATK/HP monster",
 	"goblin": "no attack damage",
 	"skeleton": "last enemy HP",
 	"hornet_swarm": "attacks twice",
@@ -560,8 +571,6 @@ var pending_item: Dictionary = {}
 var uid_seq: int = 0
 var _magnet_seq: int = 0
 var _magnet_pending_consume: String = ""
-var starters_left: int = 0
-var starter_items_left: int = 0
 var smoke_given: bool = false
 var drafts_left: int = 0
 var last_mob_hp: int = 3
@@ -695,8 +704,50 @@ var poison_pop
 var hook_fx
 var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
+## Moment banner (exact kill, big overkill, Boss blocked, last-heart clear). One per fight.
+var moment_callout = null
+var _moment_used_fight: bool = false
+## True once any hit of the current multi-hit swing got through, so a Boss that lands its
+## second hit is not celebrated as "blocked" on its first.
+var _moment_swing_leak: bool = false
+## Phases where the player's Fight speed setting (and fast-forward) apply.
+const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
+## The last engine time scale this script set. Outside a cascade we only re-sync the
+## scale while it still holds this value, so harnesses that set their own are left alone.
+var _scale_set: float = ANIM_TIME_SCALE
+## When the mouse button went down during a cascade (msec), or -1. Holding it fast-forwards.
+var _ff_mouse_since: int = -1
+## True once the button was seen up during a cascade, so the click that started the
+## cascade never counts as a hold.
+var _ff_mouse_armed: bool = false
+const FF_MOUSE_HOLD_MS := 220
+## "Hold to speed up" hint: shown when a cascade runs long, a few times ever, and never
+## again once the player has fast-forwarded.
+const FF_HINT_AFTER_MS := 2500
+const FF_HINT_MAX_SHOWS := 3
+const FF_HINT_LEARNED := 99
+var _ff_hint: Label = null
+var _ff_hint_tw: Tween = null
+var _cascade_wall_start: int = -1
+var _ff_hint_this_cascade: bool = false
 var log_label
 var log_btn: Button
+## "?" beside the Log button: opens the rules card (how a fight works, keywords).
+var rules_btn: Button
+var rules_card = null
+var whats_new_card = null
+## The outing in hand: a running tally from the first step to the trip home (or the
+## fall). Written into the journal when the outing ends. It rides in the Undo snapshot,
+## so anything Undo takes back is taken back here too.
+var _outing: Dictionary = {}
+var postcard_card = null
+var postcard_btn: Button = null
+## The outing just finished, waiting to be read as a postcard at the cabin.
+var _postcard_pending: Dictionary = {}
+var whats_new_btn: Button = null
+## True when this session began with no save at all: everything is new to that player,
+## so the note stays out of the way and is quietly marked read.
+var _whats_new_fresh: bool = false
 var right_col: VBoxContainer
 var _log_open: bool = false
 var _log_user_hid: bool = false
@@ -723,7 +774,6 @@ var overlay_dive: Button
 var overlay_tut: Button
 var overlay_dev: Button
 var overlay_latest: Button
-var overlay_adventure: Button
 var overlay_home: Button
 var home_cabin
 var lore: Dictionary = {}
@@ -741,6 +791,16 @@ var _homecoming_held: Array = []
 var _spoken_key: String = ""
 ## One-shot guard so hotbar refresh cannot re-queue the New! lesson every frame.
 var _lesson_new_mark_queued: bool = false
+## Nib's run coaching (scripts/run_coach.gd). Spins are counted per session.
+var _coach_queued: bool = false
+var _coach_spins: int = 0
+var _coach_last_hint_spin: int = -100
+var _coach_line_kinds: Array = []
+## Only for tests of the wait itself. See _coach_before_auto_spin.
+var coach_hold_headless: bool = false
+## Which tutorial is running, and which one the next start should be.
+var _tut_short: bool = false
+var _tut_short_next: bool = false
 var _lesson_extract_queued: bool = false
 var _run_lesson_dialog = null
 var _run_lesson_pointer = null
@@ -958,9 +1018,10 @@ var _mill_seq: int = 0
 var _mill_beat: String = ""
 var refusals_left: int = REFUSALS_MAX
 var _copy_stamp
-var adventure: bool = false
-## True only for archived Long Drop (click-to-pick spin, rope, more dungeons).
-var challenge_route: bool = false
+## True during a six-seat delve: a campaign run, Play Latest, or tutorial day 2. False on
+## the title, in the cabin, in Developer Test and in the review arena. Not a game mode:
+## the campaign is the only mode.
+var in_delve: bool = false
 var _campaign = null
 var campaign_map = null
 var _campaign_on: bool = false
@@ -969,7 +1030,6 @@ var _campaign_starter_left: Array = []
 var _campaign_exclude: Array = []
 var _campaign_telegraph: Array = []
 ## Play Latest asks for the live mode, then the next draws prefer recent cards.
-var _latest_rig_request: bool = false
 var _latest_rig: bool = false
 var _latest_monster_ids: PackedStringArray = PackedStringArray()
 var _latest_item_ids: PackedStringArray = PackedStringArray()
@@ -984,14 +1044,14 @@ var move_box: Control
 var move_count: Label
 var btn_move_left: Button
 var btn_move_right: Button
-var adventure_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
-var _adventure_busy: bool = false
+var delve_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
+var _delve_busy: bool = false
 ## Carry-3 / UI: true after the player opens the bag this between-dungeon transition.
 ## Resets at the start of every new transition. Portal commit reads the bag selection.
 var bag_opened_this_transition: bool = false
 ## Uids currently packed in the carry bag for this transition (pip purse).
 var _carry_bag_selection: Array = []
-## True while `_adventure_continue` is waiting on a portal commit this transition.
+## True while `_delve_continue` is waiting on a portal commit this transition.
 var _carry_limit_awaiting_commit: bool = false
 ## Pip purse for this transition room: saved + 8 + expiring payouts.
 var _carry_purse: int = 0
@@ -1053,8 +1113,7 @@ var item_deal_ui
 var _hotbar_inserting: bool = false
 var _hotbar_slide_tw: Tween
 var _hotbar_sliding: Array = []
-var challenge_draft_ui
-var btn_challenge_begin: Button
+var delve_draft_ui
 var hotbar_wrap: MarginContainer
 var btn_wrap: MarginContainer
 var hotbar_panel: PanelContainer
@@ -1062,24 +1121,24 @@ var hotbar_overflow: Control
 var choice_overlay: Control
 ## Look H cream panel above the starter seat (Knife / Net / Magnet).
 var mode_choice_layer: ModeChoiceOverlay = null
-var challenge_deck: Array = []
-var challenge_aim: int = -1
+var delve_deck: Array = []
+var delve_aim: int = -1
 var _unspin_armed: bool = false
-var challenge_armed: bool = false
-var challenge_draft_plan: Array = []
-var challenge_pick_i: int = 0
-var _challenge_force_spin: bool = false
+var delve_armed: bool = false
+var delve_draft_plan: Array = []
+var delve_pick_i: int = 0
+var _delve_force_spin: bool = false
 var _await_first_spin: bool = false
-## SPI-5: refuse stranded draft/busy with an empty adventure wheel (no Spin/Begin).
+## SPI-5: refuse stranded draft/busy with an empty delve wheel (no Spin/Begin).
 const EMPTY_BUSY_WATCHDOG_SEC := 3.0
-var _challenge_setup_inflight: bool = false
+var _delve_setup_inflight: bool = false
 var _empty_busy_watch_t: float = 0.0
 var _empty_busy_recovering: bool = false
-var _challenge_pending_gain: Dictionary = {}
-var _challenge_loot_wait: bool = false
+var _delve_pending_gain: Dictionary = {}
+var _delve_loot_wait: bool = false
 var _loot_epoch: int = 0
-var _challenge_pair: Array = []
-var _challenge_pick_cb: Callable = Callable()
+var _delve_pair: Array = []
+var _delve_pick_cb: Callable = Callable()
 var _anim_t: float = 0.0
 var _undo_stack: Array = []
 var _redo_stack: Array = []
@@ -1146,7 +1205,7 @@ func _ready() -> void:
 	_attach_dev_branch_tag()
 	if not SHOT_CLI.enabled(OS.get_cmdline_user_args()):
 		SHOT_CLI.recover_if_marked()
-	Engine.time_scale = ANIM_TIME_SCALE
+	_set_time_scale(ANIM_TIME_SCALE)
 	PLAYER_COPY.reload()
 	_load_textures()
 	_load_catalog()
@@ -1232,8 +1291,8 @@ func _forward_ambient_avoids() -> void:
 		rects.append(choice_box.get_global_rect())
 	if cue_label != null and cue_label.is_inside_tree() and cue_label.visible:
 		rects.append(cue_label.get_global_rect())
-	if challenge_draft_ui != null and challenge_draft_ui.is_inside_tree() and challenge_draft_ui.visible:
-		rects.append(challenge_draft_ui.get_global_rect())
+	if delve_draft_ui != null and delve_draft_ui.is_inside_tree() and delve_draft_ui.visible:
+		rects.append(delve_draft_ui.get_global_rect())
 	if tray != null and tray.is_inside_tree() and tray.visible:
 		rects.append(tray.get_global_rect())
 	biome_ambient.set_avoid_rects(rects)
@@ -1713,11 +1772,11 @@ func _build_ui() -> void:
 		item_deal_ui.art_tex = art.tile("crate")
 	add_child(item_deal_ui)
 	_build_move_ui()
-	challenge_draft_ui = CHALLENGE_DRAFT.new()
-	challenge_draft_ui.setup()
-	play_field.add_child(challenge_draft_ui)
-	challenge_draft_ui.hovered_item.connect(_on_item_hovered)
-	challenge_draft_ui.unhovered_item.connect(_on_item_unhovered)
+	delve_draft_ui = DELVE_DRAFT.new()
+	delve_draft_ui.setup()
+	play_field.add_child(delve_draft_ui)
+	delve_draft_ui.hovered_item.connect(_on_item_hovered)
+	delve_draft_ui.unhovered_item.connect(_on_item_unhovered)
 	trophy.z_index = 6
 	hearts_box.z_index = 6
 	cue_label.z_index = 5
@@ -1759,9 +1818,6 @@ func _build_ui() -> void:
 	btn_bribe = _pill("Bribe", Color("2a1c14"), Color("d19a66"), _on_bribe_mode)
 	## Hub Spin: round initiate button on the wheel center (not the button row).
 	btn_spin = _make_hub_spin_button()
-	btn_challenge_begin = _pill(PLAYER_COPY.text("challenge.begin", "Begin"), Color("1a2a1a"), Color("8dcb8d"), _challenge_begin_play)
-	btn_challenge_begin.custom_minimum_size = Vector2(228, 56)
-	btn_challenge_begin.visible = false
 	btn_done = _pill("Done", Color("3a2820"), Color("d19a66"), _on_done)
 	btn_done.custom_minimum_size = Vector2(228, 56)
 	btn_done.add_theme_font_size_override("font_size", 28)
@@ -1796,7 +1852,6 @@ func _build_ui() -> void:
 	mid_slot.add_child(btn_start)
 	mid_slot.add_child(btn_place)
 	mid_slot.add_child(btn_bribe)
-	mid_slot.add_child(btn_challenge_begin)
 	mid_slot.add_child(btn_done)
 	right_slot.add_child(btn_redo)
 	## Hub Spin sits on the play field over the wheel hub (z above wheel).
@@ -1923,6 +1978,12 @@ func _build_ui() -> void:
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
 	play_field.add_child(log_btn)
+	rules_btn = _pill("?", Color("2a2622"), Color("6a5f52"), _open_rules_card)
+	rules_btn.custom_minimum_size = Vector2(34, 34)
+	rules_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rules_btn.z_index = 8
+	rules_btn.visible = false
+	play_field.add_child(rules_btn)
 	log_label = COMBAT_LOG.new()
 	log_label.setup()
 	log_label.visible = false
@@ -2103,12 +2164,16 @@ func _build_ui() -> void:
 	settings_ui.invert_scroll_toggled.connect(_on_invert_scroll_toggled)
 	settings_ui.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_ui.go_deeper_pressed.connect(_open_commitment_upgrade)
+	settings_ui.rules_pressed.connect(_open_rules_card)
 	settings_ui.victory_code_pressed.connect(_open_commitment_victory_code_card)
 	settings_ui.quit_pressed.connect(_quit_game)
 	home_cabin = HOME_CABIN.new()
 	add_child(home_cabin)
 	home_cabin.setup(art, sfx, lore, cabin_layout, catalog)
 	home_cabin.settings_ui = settings_ui
+	_whats_new_fresh = not home_cabin.has_save()
+	_build_postcard_btn()
+	_build_whats_new_btn()
 	home_cabin.closed.connect(_on_home_cabin_closed)
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
 	home_cabin.item_hovered.connect(_on_cabin_item_hovered)
@@ -2116,6 +2181,8 @@ func _build_ui() -> void:
 	home_cabin.route_chosen.connect(_start_route)
 	home_cabin.held_map_wanted.connect(_toggle_held_map)
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
+	if home_cabin.has_signal("tutorial_short_wanted"):
+		home_cabin.tutorial_short_wanted.connect(_start_tutorial_short)
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
@@ -2133,7 +2200,7 @@ func _build_ui() -> void:
 	rope_exit = preload("res://scripts/cabin/rope_exit.gd").new()
 	add_child(rope_exit)
 	rope_exit.setup(home_cabin, cabin_layout.get("extra", {}))
-	rope_exit.climb.connect(_adventure_leave)
+	rope_exit.climb.connect(_delve_leave)
 	rope_exit.deeper.connect(_rope_deeper)
 	rope_exit.peek.connect(_open_sack_peek)
 	if rope_exit.has_signal("carry_bag_pressed"):
@@ -2146,6 +2213,7 @@ func _build_ui() -> void:
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
 	_campaign.load_all()
+	_descent_boot_check()
 	_campaign_seed_next_run_if_needed(false)
 	BIOME_PROGRESS.bind_shell(_campaign, items_by_id)
 	if home_cabin and home_cabin.has_method("bind_campaign"):
@@ -2263,12 +2331,10 @@ func _build_overlay() -> void:
 	col.add_child(row)
 	overlay_tut = _title_pill(PLAYER_COPY.text("title.how_to_play", "How to Play"), _start_tutorial)
 	overlay_dive = _title_pill(PLAYER_COPY.text("title.dive_in", "Dive In"), _quick_start)
-	overlay_btn = _title_pill(PLAYER_COPY.text("title.begin", "Adventure Mode"), _on_overlay_primary)
+	overlay_btn = _title_pill(PLAYER_COPY.text("defeat.home", "Limp home"), _on_overlay_primary)
 	overlay_undo = _pill("Undo", Color("1c2428"), Color("6bb3d9"), _on_undo)
-	overlay_adventure = _title_pill(PLAYER_COPY.text("title.adventure", "Challenge Mode"), _begin_adventure)
 	overlay_home = _title_pill(PLAYER_COPY.text("title.home", "Home"), _open_home_from_title)
 	UxStyle.dress_title_button(overlay_btn, 240)
-	UxStyle.dress_title_button(overlay_adventure, 240)
 	UxStyle.dress_title_button(overlay_home, 240)
 	row.add_child(overlay_tut)
 	row.add_child(overlay_dive)
@@ -2278,15 +2344,14 @@ func _build_overlay() -> void:
 	col.add_child(modes)
 	modes.add_child(overlay_home)
 	overlay_btn.visible = false
-	overlay_adventure.visible = false
 	modes.add_child(overlay_btn)
 	modes.add_child(overlay_undo)
 	overlay_rest_row = HBoxContainer.new()
 	overlay_rest_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	overlay_rest_row.add_theme_constant_override("separation", 14)
 	col.add_child(overlay_rest_row)
-	overlay_continue = _pill(PLAYER_COPY.text("title.continue", "Continue"), Color("3a3220"), Color("e8c36a"), _adventure_continue)
-	overlay_leave = _pill(PLAYER_COPY.text("title.leave", "Leave"), Color("2a2622"), Color("6a5f52"), _adventure_leave)
+	overlay_continue = _pill(PLAYER_COPY.text("title.continue", "Continue"), Color("3a3220"), Color("e8c36a"), _delve_continue)
+	overlay_leave = _pill(PLAYER_COPY.text("title.leave", "Leave"), Color("2a2622"), Color("6a5f52"), _delve_leave)
 	overlay_rest_row.add_child(overlay_continue)
 	overlay_rest_row.add_child(overlay_leave)
 	overlay_rest_row.visible = false
@@ -2771,19 +2836,17 @@ func _begin_latest_fight() -> void:
 		_refresh()
 		return
 	_latest_rig = true
-	_latest_rig_request = false
 	_latest_monster_ids = mons
 	_latest_item_ids = items
 	_arm_latest_queues()
 	_arm_rug_secret_for_run()
-	## Adventure flags (not long-drop) unlock the 3 Moves bank + movement arrows.
-	adventure = true
-	challenge_route = false
+	## Delve flag unlocks the 3 Moves bank + movement arrows.
+	in_delve = true
 	_campaign_on = false
 	_reset_moves()
 	dungeon_index = 1
 	dungeons_cleared = 0
-	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
 	phase = "draft"
 	draft_action = "busy"
 	if dev_panel:
@@ -2795,17 +2858,17 @@ func _begin_latest_fight() -> void:
 	_log("var", "HP %s" % hp)
 	_log("on_draft", "Play Latest")
 	_refresh()
-	_fill_challenge_pools()
-	_empty_wheel(CHALLENGE_SEATS)
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
 	await _latest_seat_dungeon(mons)
 	await _latest_grant_hand(items)
-	draft_action = "challenge_begin"
+	draft_action = "delve_begin"
 	phase = "draft"
 	_sort_hotbar()
 	_sync_wheel_stats()
 	_refresh()
 	_layout_play_field()
-	_challenge_begin_play()
+	_delve_begin_play()
 	await _maybe_auto_spin()
 
 
@@ -2813,10 +2876,10 @@ func _begin_latest_fight() -> void:
 func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 	var seq: int = _mill_seq
 	_phantom_hold_enter = true
-	_empty_wheel(CHALLENGE_SEATS)
-	challenge_deck.clear()
-	challenge_draft_plan.clear()
-	challenge_pick_i = 0
+	_empty_wheel(DELVE_SEATS)
+	delve_deck.clear()
+	delve_draft_plan.clear()
+	delve_pick_i = 0
 	if dungeon_deck_ui:
 		dungeon_deck_ui.visible = true
 		dungeon_deck_ui.set_count(0)
@@ -2829,7 +2892,7 @@ func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 		if valid.has(mid0):
 			continue
 		valid.append(mid0)
-	var wheel_n: int = mini(CHALLENGE_SEATS, valid.size())
+	var wheel_n: int = mini(DELVE_SEATS, valid.size())
 	for i in wheel_n:
 		if seq != _mill_seq:
 			return
@@ -2838,13 +2901,13 @@ func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 		_latest_monster_q.erase(mid)
 		await _seat_opener(i, mid, "starter")
 		var seated: Dictionary = wheel[i]
-		challenge_draft_plan.append({
+		delve_draft_plan.append({
 			"tier": _tier_of(seated),
 			"name": str(seated.get("name", "?")),
 			"id": str(seated.get("card_id", "")),
 		})
-		if i < adventure_seat_tiers.size():
-			adventure_seat_tiers[i] = _tier_of(seated)
+		if i < delve_seat_tiers.size():
+			delve_seat_tiers[i] = _tier_of(seated)
 	var deck_n: int = mini(RECENT_EDITS.DECK_COUNT, maxi(0, valid.size() - wheel_n))
 	for d in deck_n:
 		if seq != _mill_seq:
@@ -2852,9 +2915,9 @@ func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 		var did: String = str(valid[wheel_n + d])
 		monster_pool.erase(did)
 		_latest_monster_q.erase(did)
-		challenge_deck.append(did)
+		delve_deck.append(did)
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 		if sfx:
 			sfx.play("cloth", -10.0)
 			sfx.play("whoosh", -14.0, 1.2)
@@ -2872,7 +2935,7 @@ func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 func _latest_grant_hand(items: PackedStringArray) -> void:
 	hotbar.clear()
 	for raw in items:
-		if hotbar.size() >= CHALLENGE_HAND:
+		if hotbar.size() >= HAND_LIMIT:
 			break
 		var iid: String = str(raw)
 		if items_by_id.get(iid, {}).is_empty():
@@ -2893,7 +2956,7 @@ func _dev_fill_latest(noisy: bool = true) -> bool:
 		_open_dev_test()
 	_dev_review = "latest"
 	## Developer Test "Latest" button: fill the editor board from recent-edits.
-	_empty_wheel(CHALLENGE_SEATS)
+	_empty_wheel(DELVE_SEATS)
 	hotbar.clear()
 	_fill_dev_grids()
 	_sync_dev_sort_btns()
@@ -3239,11 +3302,11 @@ func _dev_click_slice(index: int) -> void:
 
 
 func _dev_hand_cap() -> int:
-	return CHALLENGE_HAND
+	return HAND_LIMIT
 
 
 func _hotbar_uses_seats() -> bool:
-	return adventure or _dev_session
+	return in_delve or _dev_session
 
 
 func _dev_clear_setup() -> void:
@@ -3294,19 +3357,11 @@ func _sync_dev_panel() -> void:
 	if dev_panel == null or not dev_panel.visible:
 		return
 	if dev_mon_n:
-		dev_mon_n.text = "Monsters  %s / %s" % [_monsters_left(), maxi(wheel.size(), CHALLENGE_SEATS)]
+		dev_mon_n.text = "Monsters  %s / %s" % [_monsters_left(), maxi(wheel.size(), DELVE_SEATS)]
 	if dev_item_n:
 		dev_item_n.text = "Items  %s / %s" % [hotbar.size(), _dev_hand_cap()]
 	if dev_enter:
 		dev_enter.disabled = _monsters_left() <= 0
-
-
-func _is_long_drop() -> bool:
-	return adventure and challenge_route
-
-
-func _is_adventure_mode() -> bool:
-	return adventure and not challenge_route
 
 
 func _click_choose_fight() -> bool:
@@ -3319,7 +3374,7 @@ func _qa_busy() -> bool:
 
 
 func _reset_moves() -> void:
-	moves_left = ADVENTURE_MOVES if _is_adventure_mode() else 0
+	moves_left = DELVE_MOVES if in_delve else 0
 	_move_busy = false
 	_howto_move_shown = false
 
@@ -3327,27 +3382,14 @@ func _reset_moves() -> void:
 func _on_new() -> void:
 	if phase == "spinning":
 		return
-	if DevFlags.show_old_gatehouse() and not adventure:
-		_begin_run()
-	elif _is_long_drop():
-		_begin_long_drop()
-	else:
-		_begin_adventure()
+	_open_campaign_map()
 
 
 func _on_overlay_primary() -> void:
 	if phase == "defeat":
 		_go_home_loss()
 		return
-	if phase == "title":
-		if DevFlags.show_old_gatehouse():
-			_begin_run()
-		else:
-			_begin_adventure()
-	elif _is_long_drop():
-		_begin_long_drop()
-	else:
-		_begin_adventure()
+	_open_campaign_map()
 
 
 func _reset_run() -> void:
@@ -3373,8 +3415,7 @@ func _reset_run() -> void:
 	_berserk_line = ""
 	_berserk_talk_index = -1
 	_mill_beat = ""
-	adventure = false
-	challenge_route = false
+	in_delve = false
 	_campaign_on = false
 	_campaign_queue.clear()
 	_campaign_starter_left.clear()
@@ -3390,25 +3431,25 @@ func _reset_run() -> void:
 	_howto_move_shown = false
 	dungeon_index = 1
 	dungeons_cleared = 0
-	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
-	_adventure_busy = false
-	challenge_deck.clear()
-	challenge_aim = -1
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
+	_delve_busy = false
+	delve_deck.clear()
+	delve_aim = -1
 	_brick_flood_from = -1
 	_unspin_armed = false
-	challenge_armed = false
-	challenge_draft_plan.clear()
-	challenge_pick_i = 0
-	_challenge_force_spin = false
+	delve_armed = false
+	delve_draft_plan.clear()
+	delve_pick_i = 0
+	_delve_force_spin = false
 	_await_first_spin = false
-	_challenge_setup_inflight = false
+	_delve_setup_inflight = false
 	_empty_busy_watch_t = 0.0
 	## Leave `_empty_busy_recovering` alone — abort-to-cabin owns that flag across reset.
-	_challenge_pending_gain = {}
-	_challenge_loot_wait = false
-	_challenge_pair.clear()
-	if challenge_draft_ui:
-		challenge_draft_ui.hide_draft()
+	_delve_pending_gain = {}
+	_delve_loot_wait = false
+	_delve_pair.clear()
+	if delve_draft_ui:
+		delve_draft_ui.hide_draft()
 	_deck_hovering = false
 	_peek_slice = {}
 	if dungeon_deck_ui:
@@ -3524,8 +3565,6 @@ func _reset_run() -> void:
 	beads_step = 1
 	_reroll_skip = -1
 	draft_action = "place"
-	starters_left = STARTER_COUNT
-	starter_items_left = STARTER_ITEM_COUNT
 	smoke_given = false
 	drafts_left = DRAFT_ROUNDS
 	if log_label and log_label.has_method("clear_all"):
@@ -3542,63 +3581,6 @@ func _reset_run() -> void:
 	if dev_panel:
 		dev_panel.visible = false
 	_sync_log_panel()
-
-
-func _begin_run() -> void:
-	_hide_cabin_for_run()
-	_reset_run()
-	_arm_rug_secret_for_run()
-	phase = "draft"
-	draft_action = "busy"
-	_log("on_click", "Begin")
-	_log("var", "HP %s" % hp)
-	_log("on_draft", "The mill")
-	_refresh()
-	_run_mill()
-
-
-func _begin_adventure() -> void:
-	_open_campaign_map()
-
-
-func _begin_long_drop() -> void:
-	await _begin_six_seat_run(true)
-
-
-func _begin_six_seat_run(long_drop: bool) -> void:
-	_hide_cabin_for_run()
-	_reset_run()
-	if _latest_rig_request:
-		_latest_rig = true
-		_latest_rig_request = false
-		_latest_monster_ids = RECENT_EDITS.latest_ids(
-			"monster", monsters_by_id, items_by_id, RECENT_EDITS.MONSTER_COUNT
-		)
-		_latest_item_ids = RECENT_EDITS.latest_ids(
-			"item", monsters_by_id, items_by_id, RECENT_EDITS.ITEM_COUNT
-		)
-	_arm_rug_secret_for_run()
-	adventure = true
-	challenge_route = long_drop
-	_reset_moves()
-	dungeon_index = 1
-	dungeons_cleared = 0
-	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
-	phase = "draft"
-	draft_action = "busy"
-	_log("on_click", "Challenge Mode" if long_drop else "Adventure Mode")
-	_telem("mode", {"step": "challenge" if long_drop else "adventure", "kind": "challenge" if long_drop else "adventure"})
-	_telem("run_start", {"mode": "challenge" if long_drop else "adventure", "hp": hp})
-	_log("var", "HP %s" % hp)
-	_log("on_draft", "Dungeon 1")
-	_refresh()
-	await _reveal_new_buckets()
-	_fill_challenge_pools()
-	_empty_wheel(CHALLENGE_SEATS)
-	await _run_challenge_setup()
-	if not long_drop and draft_action == "challenge_begin":
-		_challenge_begin_play()
-		await _maybe_auto_spin()
 
 
 func _drop_dungeon_tokens() -> void:
@@ -3658,6 +3640,8 @@ func _enter_dungeon_clear() -> void:
 	if _clear_resolving or _clear_enter_depth > 0:
 		return
 	_clear_enter_depth += 1
+	if in_delve and MOMENT_RULES.last_heart_clear(hp):
+		_moment("last_heart")
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
 	## Spent finisher still in hand: copy it now, before tokens drop and the parade.
@@ -3666,9 +3650,9 @@ func _enter_dungeon_clear() -> void:
 	if sfx:
 		sfx.set_combat_music(false)
 		sfx.play("confirm_big", -6.0)
-		## Adventure clear: sting.clear fires at fold start inside clear_parade.
+		## Delve clear: sting.clear fires at fold start inside clear_parade.
 		## Tutorial / Classic still fire it here.
-		if in_tutorial or not adventure:
+		if in_tutorial or not in_delve:
 			sfx.play_event(&"sting.clear")
 		if sfx.has_method("music_after_dungeon_clear"):
 			sfx.music_after_dungeon_clear()
@@ -3693,7 +3677,7 @@ func _enter_dungeon_clear() -> void:
 			call_deferred("_tut_on_free_dungeon_clear")
 		_clear_enter_depth = maxi(0, _clear_enter_depth - 1)
 		return
-	if not adventure:
+	if not in_delve:
 		if wheel_view and wheel_view.has_method("play_hero"):
 			wheel_view.play_hero("victory", 2)
 		_player_play("victory", 2)
@@ -3761,6 +3745,8 @@ func _commit_dungeon_clear() -> void:
 	var visual_only: bool = _clear_commit_visual_only
 	if not visual_only:
 		dungeons_cleared += 1
+		if hp_loss_events == 0:
+			_outing_bump("clean_clears")
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
 			home_cabin.note_dungeon_clear()
 		_advance_bucket_counter()
@@ -3778,6 +3764,8 @@ func _commit_dungeon_clear() -> void:
 	## Instant Rope Exit under the black wipe (no 0.3s fade).
 	if rope_exit != null:
 		rope_exit.open_instant = true
+	if not visual_only:
+		_descent_save_write()
 	_refresh()
 
 
@@ -3813,9 +3801,9 @@ func _commit_dungeon_clear_endless() -> void:
 
 
 func _endless_continue() -> void:
-	if not _endless_run() or phase != "endless_clear" or _adventure_busy:
+	if not _endless_run() or phase != "endless_clear" or _delve_busy:
 		return
-	_adventure_busy = true
+	_delve_busy = true
 	if endless_clear_menu:
 		endless_clear_menu.hide_menu()
 	CAMPAIGN_SHELL.push_deeper(_campaign.rules, _campaign.state)
@@ -3843,17 +3831,17 @@ func _endless_continue() -> void:
 	_log("on_draft", "Dungeon %s" % dungeon_index)
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index, "endless": true})
 	_reset_moves()
-	_fill_challenge_pools()
-	_empty_wheel(CHALLENGE_SEATS)
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
 	if wheel_view:
 		wheel_view.fold = 0.0
 	await _campaign_arm_delve()
 	await _biome_dissolve_reveal(0.28)
 	await _nest_wheel()
-	await _run_challenge_setup()
-	if draft_action == "challenge_begin":
-		_challenge_begin_play()
-	_adventure_busy = false
+	await _run_delve_setup()
+	if draft_action == "delve_begin":
+		_delve_begin_play()
+	_delve_busy = false
 	_refresh()
 	## Keep resolve chrome hidden after refresh (phase was ready → spin pulse /
 	## _sync_buttons would otherwise restore Spin mid-wipe on freeze holds).
@@ -3927,10 +3915,10 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.queue_redraw()
 
 
-func _adventure_leave() -> void:
-	if not adventure or phase != "rest" or _adventure_busy:
+func _delve_leave() -> void:
+	if not in_delve or phase != "rest" or _delve_busy:
 		return
-	_adventure_busy = true
+	_delve_busy = true
 	var ids: Array = []
 	for it in hotbar:
 		var cid: String = str(it.get("card_id", ""))
@@ -3968,14 +3956,14 @@ func _adventure_leave() -> void:
 	_reset_run()
 	phase = "title"
 	await _go_home("win", news, ids, false)
-	_adventure_busy = false
+	_delve_busy = false
 
 
 ## Nib blocked Push under 5/5: bank the haul, dissolve home. Trophy-board cabin; no map piece stamp.
 func _push_interrupt_home() -> void:
-	if not adventure or phase != "rest" or _adventure_busy:
+	if not in_delve or phase != "rest" or _delve_busy:
 		return
-	_adventure_busy = true
+	_delve_busy = true
 	_sync_biome_ambient("", true)
 	var pool := ""
 	if _campaign_on and _campaign != null:
@@ -4011,7 +3999,7 @@ func _push_interrupt_home() -> void:
 	if pool != "":
 		_sync_dungeon_biome(pool)
 	await _go_home("win", news, ids, true)
-	_adventure_busy = false
+	_delve_busy = false
 
 
 func _dissolve_to_black(seconds: float = 0.6) -> void:
@@ -4069,28 +4057,9 @@ func _hide_cabin_for_run() -> void:
 	_sync_run_hero_gear()
 
 
-func _start_route(route: String) -> void:
-	if route == "gatehouse":
-		_open_campaign_map()
-		return
-	_hide_cabin_for_run()
-	if home_cabin:
-		home_cabin.note_belly(1)
-	match route:
-		"gatehouse":
-			if DevFlags.show_old_gatehouse():
-				_begin_run()
-			else:
-				_begin_adventure()
-		"long_drop":
-			if DevFlags.show_long_drop():
-				_begin_long_drop()
-			else:
-				_begin_adventure()
-		"shortcut":
-			_quick_start()
-		_:
-			_begin_adventure()
+func _start_route(_route: String) -> void:
+	## Every cabin route opens the campaign map. The campaign is the only mode.
+	_open_campaign_map()
 
 
 func _toggle_held_map() -> void:
@@ -4119,6 +4088,10 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
+	## Grandpa's dare for the next outing, pinned to the sheet.
+	if home_cabin != null and home_cabin.has_method("current_dare"):
+		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
+		map_opts["dare"] = RUN_DARES.text_of(dare_id)
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
 	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
@@ -4206,7 +4179,7 @@ func _on_map_peek_closed() -> void:
 ## Revalidate every map→delve launch against CampaignShell.is_biome_startable.
 ## Slice 2: lever (or Abyss cabinet quota) — not one-behind / shortcut-required.
 ## Rejects bypass / ineligible / stale index / in-run peek before splash or reset.
-## Push deeper stays on `_adventure_continue` and must never route through here.
+## Push deeper stays on `_delve_continue` and must never route through here.
 func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> bool:
 	if _campaign == null:
 		return false
@@ -4218,7 +4191,7 @@ func _campaign_launch_allowed(index: int, _shortcut: bool, endless: bool) -> boo
 			return false
 	if campaign_map != null and campaign_map.has_method("is_read_only") and campaign_map.is_read_only():
 		return false
-	## New-run launch only. Same-run Push uses `_adventure_continue` / push_deeper.
+	## New-run launch only. Same-run Push uses `_delve_continue` / push_deeper.
 	if _campaign_on:
 		return false
 	var run: Variant = _campaign.state.get("run", {})
@@ -4378,13 +4351,14 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	if _campaign == null:
 		return
 	_campaign_on = true
-	adventure = true
-	challenge_route = false
+	in_delve = true
 	CAMPAIGN_SHELL.begin_run(_campaign.state, index, shortcut, endless)
 	CAMPAIGN_SHELL.grant_delve_reroll(_campaign.rules, _campaign.state)
 	if endless:
 		_campaign_seed_next_run_if_needed(true)
 	_campaign.write()
+	_descent_save_clear()
+	_outing_begin()
 	if playtest_commitment != null:
 		## Campaign delves are never the tip tutorial rail.
 		playtest_commitment.note_run_start(false, index)
@@ -4400,7 +4374,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 		_endless_hud_show(true)
 	else:
 		_endless_hud_hide()
-	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
 	phase = "draft"
 	draft_action = "busy"
 	_log("on_click", "Campaign")
@@ -4408,8 +4382,8 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	# music_biome_dungeon lives in `_present_campaign_splash` (map enter and Push deeper).
 	_refresh()
 	await _reveal_new_buckets()
-	_fill_challenge_pools()
-	_empty_wheel(CHALLENGE_SEATS)
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
 	if splash != null and is_instance_valid(splash):
 		await splash.wait_dismissed()
 		## play_out detaches ambient back onto main before fading art/chrome.
@@ -4419,14 +4393,14 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 		await _biome_dissolve_reveal(0.20)
 	await _nest_wheel()
 	await _campaign_arm_delve()
-	await _run_challenge_setup()
-	if draft_action == "challenge_begin":
-		_challenge_begin_play()
+	await _run_delve_setup()
+	if draft_action == "delve_begin":
+		_delve_begin_play()
 
 
 func _campaign_rows(for_seed: bool = false) -> Array:
 	## Arm-delve uses open pools only. Seeding the full next-run chain needs every
-	## adventure-ok monster so later biomes can draw their own Deadlies.
+	## campaign-ok monster so later biomes can draw their own Deadlies.
 	var rows: Array = []
 	for id in monsters_by_id.keys():
 		var card: Dictionary = monsters_by_id[id]
@@ -4601,6 +4575,8 @@ func _campaign_spend_reroll() -> bool:
 func _campaign_abort() -> void:
 	if not _campaign_on or _campaign == null:
 		return
+	_outing_close("lost")
+	_descent_save_clear()
 	CAMPAIGN_SHELL.end_run(_campaign.state)
 	## Loss / give-up / map-close: roll a new next-run deck so Quick Start is not
 	## the same 10 monsters as the run you just died on.
@@ -4614,6 +4590,8 @@ func _campaign_abort() -> void:
 func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 	if _campaign == null:
 		return
+	_outing_close("home")
+	_descent_save_clear()
 	var ids: Array = []
 	var pools := {}
 	for it in hotbar:
@@ -4666,7 +4644,7 @@ func _campaign_take_item(tier: int, exclude_id: String) -> String:
 	if _campaign == null:
 		return ""
 	if item_pool.is_empty():
-		_challenge_reshuffle_items()
+		_delve_reshuffle_items()
 	var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_items_of(_campaign.state)
 	var exclude: Array = []
 	if exclude_id != "":
@@ -4679,7 +4657,7 @@ func _campaign_take_item(tier: int, exclude_id: String) -> String:
 		rng, _campaign_item_entries_from_pool(), seen, tier, exclude
 	)
 	if iid == "":
-		_challenge_reshuffle_items()
+		_delve_reshuffle_items()
 		iid = CAMPAIGN_SHELL.take_item_from_bag(
 			rng, _campaign_item_entries_from_pool(), seen, tier, exclude
 		)
@@ -4713,20 +4691,20 @@ func _campaign_draft_decision() -> Dictionary:
 	var on_roll := func() -> void:
 		if str(box["kind"]) == "":
 			box["kind"] = "reroll"
-	if challenge_draft_ui == null:
+	if delve_draft_ui == null:
 		return box
-	challenge_draft_ui.chosen.connect(on_pick)
-	if challenge_draft_ui.has_signal("reroll_wanted"):
-		challenge_draft_ui.reroll_wanted.connect(on_roll)
+	delve_draft_ui.chosen.connect(on_pick)
+	if delve_draft_ui.has_signal("reroll_wanted"):
+		delve_draft_ui.reroll_wanted.connect(on_roll)
 	while str(box["kind"]) == "" and is_instance_valid(self):
 		if epoch != _loot_epoch:
 			box["kind"] = "cancel"
 			break
 		await get_tree().process_frame
-	if challenge_draft_ui.chosen.is_connected(on_pick):
-		challenge_draft_ui.chosen.disconnect(on_pick)
-	if challenge_draft_ui.has_signal("reroll_wanted") and challenge_draft_ui.reroll_wanted.is_connected(on_roll):
-		challenge_draft_ui.reroll_wanted.disconnect(on_roll)
+	if delve_draft_ui.chosen.is_connected(on_pick):
+		delve_draft_ui.chosen.disconnect(on_pick)
+	if delve_draft_ui.has_signal("reroll_wanted") and delve_draft_ui.reroll_wanted.is_connected(on_roll):
+		delve_draft_ui.reroll_wanted.disconnect(on_roll)
 	return box
 
 
@@ -4826,7 +4804,7 @@ func _rope_deeper() -> void:
 		return
 	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
-	_adventure_continue()
+	_delve_continue()
 	if home_cabin:
 		home_cabin.note_belly(dungeon_index + 1)
 	if _campaign_on and _campaign != null and bool(_campaign.state.get("run", {}).get("endless", false)):
@@ -4949,7 +4927,7 @@ func _go_home(kind: String, new_ids: Array, held_ids: Array, _push_block: bool =
 ## Spin lesson 1: first campaign ready beat with a real hotbar New! badge.
 ## Never fires in tutorial, fighting, or from cabinet peg twinkle.
 func _maybe_queue_new_mark_lesson() -> void:
-	if _lesson_new_mark_queued or in_tutorial or not _campaign_on or not adventure:
+	if _lesson_new_mark_queued or in_tutorial or not _campaign_on or not in_delve:
 		return
 	if phase != "ready":
 		return
@@ -5061,23 +5039,54 @@ func _ensure_run_lesson_pointer():
 		return _run_lesson_pointer
 	var ptr = load("res://scripts/cabin/nib_pointer.gd").new()
 	ptr.process_mode = Node.PROCESS_MODE_ALWAYS
-	ptr.z_index = 210
+	## Above run-lesson dialog (z 200) so the hand / ring never sit under the panel.
+	ptr.z_index = 220
 	ptr.z_as_relative = false
 	add_child(ptr)
 	_run_lesson_pointer = ptr
 	return ptr
 
 
+func _run_lesson_dialog_rect() -> Rect2:
+	if _run_lesson_dialog == null or not is_instance_valid(_run_lesson_dialog):
+		return Rect2()
+	var box = _run_lesson_dialog.get("_box")
+	if box is Control and (box as Control).visible:
+		return (box as Control).get_global_rect()
+	return _run_lesson_dialog.get_global_rect() if _run_lesson_dialog is Control else Rect2()
+
+
 func _show_run_lesson_pointer(target: Control) -> void:
-	if target == null or not is_instance_valid(target) or _run_lesson_dialog == null:
+	if target == null or not is_instance_valid(target) or not target.is_visible_in_tree() or _run_lesson_dialog == null:
+		_clear_run_lesson_pointer()
+		return
+	## Wait until the target has a real laid-out rect (add_child size is not enough).
+	if not target.is_inside_tree():
+		_clear_run_lesson_pointer()
+		return
+	var g: Rect2 = target.get_global_rect()
+	if g.size.x < 2.0 or g.size.y < 2.0 or not get_viewport_rect().intersects(g):
+		_clear_run_lesson_pointer()
 		return
 	var ptr = _ensure_run_lesson_pointer()
-	var centre: Vector2 = target.get_global_rect().get_center()
+	var dialog_r: Rect2 = _run_lesson_dialog_rect()
+	if ptr.has_method("set_dialog_rect"):
+		ptr.set_dialog_rect(dialog_r)
+	var centre: Vector2 = g.get_center()
 	var from := Vector2(840, 700)
 	if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
 		from = _run_lesson_dialog.talk_bar_anchor_toward(centre)
 	elif _run_lesson_dialog.has_method("talk_bar_anchor"):
 		from = _run_lesson_dialog.talk_bar_anchor()
+	## The Move arrow is a wide arc around the wheel, so its middle is nowhere useful.
+	## Point at the Moves number on it instead.
+	if target == btn_move_left and target.has_method("count_global_pos") and ptr.has_method("point_at_rect"):
+		var at: Vector2 = target.count_global_pos()
+		var spot := Rect2(at - Vector2(36, 36), Vector2(72, 72))
+		if _run_lesson_dialog.has_method("talk_bar_anchor_toward"):
+			from = _run_lesson_dialog.talk_bar_anchor_toward(at)
+		ptr.point_at_rect(from, spot, Vector2(12, 12), 96.0)
+		return
 	if ptr.has_method("point_at"):
 		ptr.point_at(from, target, Vector2(12, 12), 96.0)
 
@@ -5090,11 +5099,19 @@ func _clear_run_lesson_pointer() -> void:
 			_run_lesson_dialog.clear_lift_above()
 
 
-func _on_run_lesson_line_changed(_line_index: int) -> void:
+func _on_run_lesson_line_changed(line_index: int) -> void:
+	if _run_lesson_pointer != null and is_instance_valid(_run_lesson_pointer) and _run_lesson_pointer.has_method("clear"):
+		_run_lesson_pointer.clear()
+	## Coaching: each line points at its own thing. The box stays lifted until it closes.
+	if line_index >= 0 and line_index < _coach_line_kinds.size():
+		var target: Control = _coach_target(str(_coach_line_kinds[line_index]))
+		## Unresolved / off-screen targets hide the hand — never leave a stale dialog-edge park.
+		_show_run_lesson_pointer(target)
+		return
 	_clear_run_lesson_pointer()
 
 
-func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false) -> void:
+func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false, fallbacks: Dictionary = {}) -> void:
 	## Lightweight aside for ready-phase lessons. Does not pause the SceneTree.
 	if keys.is_empty():
 		return
@@ -5109,7 +5126,7 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 			_run_lesson_dialog.closed.connect(_clear_run_lesson_pointer)
 		if _run_lesson_dialog.has_signal("line_changed") and not _run_lesson_dialog.line_changed.is_connected(_on_run_lesson_line_changed):
 			_run_lesson_dialog.line_changed.connect(_on_run_lesson_line_changed)
-	_run_lesson_dialog.say(keys)
+	_run_lesson_dialog.say(keys, [], {}, fallbacks)
 	if lift_hotbar or point_at != null:
 		## Hotbar rect is wrong on the first frame after a refresh — wait, then lift.
 		await get_tree().process_frame
@@ -5121,6 +5138,9 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 		_show_run_lesson_pointer(point_at)
 	await _run_lesson_dialog.finished
 	_clear_run_lesson_pointer()
+	## One lesson may have been holding another back: a skipper's first dungeon opens
+	## with the New! lesson, and the basics must still come before the first Spin.
+	_maybe_queue_coach()
 
 
 func _on_home_cabin_closed() -> void:
@@ -5248,12 +5268,14 @@ func _on_biome_splash_tree_exiting() -> void:
 	_ui_root.visible = true
 
 
-func _adventure_continue() -> void:
-	if not adventure or phase != "rest" or _adventure_busy:
+func _delve_continue() -> void:
+	if not in_delve or phase != "rest" or _delve_busy:
 		return
 	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
-	_adventure_busy = true
+	_delve_busy = true
+	## Past this door the only way back is to win through: no save to fall back on.
+	_descent_save_clear()
 	var splash = null
 	var endless_run := false
 	if _campaign_on and _campaign != null:
@@ -5285,8 +5307,8 @@ func _adventure_continue() -> void:
 	var used_splash: bool = splash != null and is_instance_valid(splash)
 	if not used_splash:
 		await _play_hall_wipe()
-	if seq != _mill_seq or not adventure:
-		_adventure_busy = false
+	if seq != _mill_seq or not in_delve:
+		_delve_busy = false
 		return
 	## Carry-3: trim the hand before dungeon prep / starter grants / hand-cap tax.
 	await _apply_carry_limit_between_dungeons()
@@ -5295,8 +5317,8 @@ func _adventure_continue() -> void:
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index})
 	_refresh()
 	_reset_moves()
-	_fill_challenge_pools()
-	_empty_wheel(CHALLENGE_SEATS)
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
 	if used_splash:
 		await splash.wait_dismissed()
 		await splash.play_out()
@@ -5304,12 +5326,12 @@ func _adventure_continue() -> void:
 		await _nest_wheel()
 	if _campaign_on:
 		await _campaign_arm_delve()
-	await _run_challenge_setup()
-	if not challenge_route and draft_action == "challenge_begin":
-		_challenge_begin_play()
+	await _run_delve_setup()
+	if draft_action == "delve_begin":
+		_delve_begin_play()
 		if not _campaign_on:
 			await _maybe_auto_spin()
-	_adventure_busy = false
+	_delve_busy = false
 	_refresh()
 
 
@@ -5349,6 +5371,41 @@ func _carry_saved_set(pips: int) -> void:
 
 
 ## Pack screen reads this: {purse, saved, allowance, expire_pips, expiring, hand}.
+## The next area's Bosses for the packing screen: {area, rows:[{id,name,line,tex}], more}.
+## Empty rows and more == 0 when there is no way down or nothing can be named.
+func campaign_next_bosses() -> Dictionary:
+	var out := {"area": "", "rows": [], "more": 0}
+	if not _campaign_on or _campaign == null or _endless_run():
+		return out
+	var nxt: String = CAMPAIGN_SHELL.next_biome_id(_campaign.rules, _campaign.state)
+	if nxt == "":
+		return out
+	var rows: Array = CAMPAIGN_SHELL.rows_for_biome(_campaign.rules, _campaign.state, _campaign_rows(false), nxt)
+	var peek: Dictionary = CAMPAIGN_SHELL.peek_next_bosses(_campaign.rules, _campaign.state, rows)
+	if str(peek.get("biome", "")) == "":
+		return out
+	out["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, nxt)
+	out["more"] = int(peek.get("more", 0))
+	for raw_id in peek.get("ids", []):
+		var id: String = str(raw_id)
+		if not monsters_by_id.has(id):
+			out["more"] = int(out["more"]) + 1
+			continue
+		var card: Dictionary = monsters_by_id[id]
+		var line: String = MONSTER_LINES.reminder_of(id, card).strip_edges()
+		if line == "" or line == "---":
+			line = str(card.get("ability", "")).strip_edges()
+		var tex: Texture2D = null
+		if art != null:
+			var frames: Array = art.monster_portrait_frames(id) if art.has_method("monster_portrait_frames") else []
+			if not frames.is_empty() and frames[0] is Texture2D:
+				tex = frames[0]
+			elif art.has_method("monster_still"):
+				tex = art.monster_still(id)
+		(out["rows"] as Array).append({"id": id, "name": _title_case(str(card.get("name", id))), "line": line, "tex": tex})
+	return out
+
+
 func carry_purse_info() -> Dictionary:
 	return {
 		"purse": _carry_purse,
@@ -5609,8 +5666,6 @@ func _prep_next_dungeon() -> void:
 	beads_step = 1
 	_reroll_skip = -1
 	draft_action = "busy"
-	starters_left = STARTER_COUNT
-	starter_items_left = STARTER_ITEM_COUNT
 	smoke_given = false
 	drafts_left = DRAFT_ROUNDS
 	for it in hotbar:
@@ -5650,9 +5705,9 @@ func _prep_next_dungeon() -> void:
 	if player_stage:
 		player_stage.hide_stage()
 	_hide_hypno()
-	if adventure:
-		_fill_challenge_pools()
-		_empty_wheel(CHALLENGE_SEATS)
+	if in_delve:
+		_fill_delve_pools()
+		_empty_wheel(DELVE_SEATS)
 	else:
 		_fill_pools()
 		_empty_wheel()
@@ -6452,99 +6507,6 @@ func escape_overlays_after_cabin_portal() -> void:
 	get_tree().paused = false
 
 
-func _pull_bucket(pool: Array, by_id: Dictionary, bucket_n: int) -> String:
-	var matches: Array = []
-	for id in pool:
-		var card: Dictionary = by_id.get(str(id), {})
-		if BucketRules.of_card(card) == bucket_n:
-			matches.append(str(id))
-	if matches.is_empty():
-		return ""
-	var pick: String = str(matches[rng.randi_range(0, matches.size() - 1)])
-	pool.erase(pick)
-	return pick
-
-
-func _force_guarantee_monster() -> void:
-	if _guarantee_bucket <= 0:
-		return
-	for s in wheel:
-		if str(s.get("kind", "")) != "monster":
-			continue
-		var have: String = str(s.get("card_id", ""))
-		if BucketRules.of_card(monsters_by_id.get(have, {})) == _guarantee_bucket:
-			return
-	var id: String = _pull_bucket(monster_pool, monsters_by_id, _guarantee_bucket)
-	if id == "":
-		return
-	var seats: Array[int] = []
-	for raw in CARDINAL_SLOTS:
-		var si: int = int(raw)
-		if si < wheel.size() and str(wheel[si].get("kind", "")) == "monster":
-			seats.append(si)
-	if seats.is_empty():
-		await _seat_opener(int(CARDINAL_SLOTS[0]), id, "starter")
-		return
-	var at: int = seats[rng.randi_range(0, seats.size() - 1)]
-	var old_id: String = str(wheel[at].get("card_id", ""))
-	if old_id != "":
-		monster_pool.append(old_id)
-	await _seat_opener(at, id, "starter")
-	if wheel_view:
-		_stamp_atk_variants()
-		wheel_view.set_slices(wheel, -1, "none")
-		wheel_view.pulse_arrive(at)
-
-
-func _ensure_starter_smoke(gifted: Array[int]) -> void:
-	if not items_by_id.has("smoke_bomb"):
-		return
-	item_pool.erase("smoke_bomb")
-	for it in hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if str(it.get("card_id", "")) == "smoke_bomb":
-			smoke_given = true
-			return
-	var fresh: Dictionary = _make_item("smoke_bomb")
-	_stamp_pack(fresh, _pack_tier_for("smoke_bomb", items_by_id, 1), "starter")
-	if gifted.is_empty():
-		hotbar.append(fresh)
-	else:
-		var at: int = gifted[rng.randi_range(0, gifted.size() - 1)]
-		var old_id: String = str(hotbar[at].get("card_id", ""))
-		if old_id != "" and old_id != "smoke_bomb" and not BucketRules.is_always_starter_id(old_id):
-			item_pool.append(old_id)
-		hotbar[at] = fresh
-	smoke_given = true
-	_log("on_place", "item  %s" % fresh.get("name", "Smoke Bomb"))
-
-
-func _force_guarantee_item(gifted: Array[int]) -> void:
-	if _guarantee_bucket <= 0:
-		return
-	for idx in gifted:
-		if idx < 0 or idx >= hotbar.size():
-			continue
-		var have: String = str(hotbar[idx].get("card_id", ""))
-		if BucketRules.of_card(items_by_id.get(have, {})) == _guarantee_bucket:
-			_guarantee_bucket = 0
-			return
-	var id: String = _pull_bucket(item_pool, items_by_id, _guarantee_bucket)
-	_guarantee_bucket = 0
-	if id == "":
-		return
-	if gifted.is_empty():
-		hotbar.append(_make_item(id))
-		return
-	var at: int = gifted[gifted.size() - 1]
-	var old_id: String = str(hotbar[at].get("card_id", ""))
-	if old_id != "":
-		item_pool.append(old_id)
-	hotbar[at] = _make_item(id)
-	_log("on_place", "item  %s" % items_by_id.get(id, {}).get("name", id))
-
-
 func _fill_pools() -> void:
 	monster_pool.clear()
 	item_pool.clear()
@@ -6574,6 +6536,8 @@ func _fill_pools() -> void:
 			item_pool.append(str(id))
 
 
+## Only Play Latest calls this. The campaign never does, so poison_flask stays out of
+## campaign draws. Left for Nathan to decide.
 func _arm_rug_secret_for_run() -> void:
 	_rug_secret_in_run = home_cabin != null and bool(home_cabin.rug_secret_found)
 
@@ -6591,25 +6555,22 @@ func _empty_wheel(n: int = 8) -> void:
 	for i in count:
 		var slot: String = SLOT_ORDER[i] if i < SLOT_ORDER.size() else str(i)
 		wheel.append({"kind": "empty", "slot": slot})
-	challenge_aim = -1
+	delve_aim = -1
 	if wheel_view:
 		wheel_view.rot = 0.0
 		wheel_view.facing_index = -1
 		wheel_view.selected_index = -1
 
 
-func _hand_limit() -> int:
-	if OS.has_feature("editor") and has_meta("qa_hand_cap"):
-		return int(get_meta("qa_hand_cap"))
-	if _dev_session:
-		return CHALLENGE_HAND
+## The hand limit is always HAND_LIMIT (10). In the campaign a gain may land over it,
+## then the forced discard brings the hand back to 10, so a gain never stops to ask.
+## Developer Test and the tutorial stop at 10 and ask which item to replace.
+func _gain_asks_replace() -> bool:
 	if _campaign_on:
-		return HAND_MAX
-	return CHALLENGE_HAND if adventure else HAND_MAX
-
-
-func _hand_full() -> bool:
-	return hotbar.size() >= _hand_limit()
+		return false
+	if not (_dev_session or in_delve):
+		return false
+	return hotbar.size() >= HAND_LIMIT
 
 
 ## Over-cap toss is still open. Recycler may put the copy back on and
@@ -6683,7 +6644,7 @@ func _filter_toss_uids(uids: Array, keep_rust: bool = false) -> Array:
 
 
 func _toss_pick_mode() -> bool:
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		return true
 	if pending_feed.is_empty():
 		return false
@@ -6703,8 +6664,8 @@ func _cube_feed_open() -> bool:
 
 
 func _abort_full_hand_gain(it: Dictionary) -> void:
-	_challenge_loot_wait = false
-	_challenge_pending_gain = {}
+	_delve_loot_wait = false
+	_delve_pending_gain = {}
 	_flash_banner(PLAYER_COPY.text("combat.cant_gain", "Can't Gain Item"))
 	_sync_hub_cue()
 	_log("discard", str(it.get("name", "?")))
@@ -6722,21 +6683,24 @@ func _start_full_hand_replace(it: Dictionary) -> bool:
 	if tossable.is_empty() and _item_blocks_hand_tax(it):
 		_abort_full_hand_gain(it)
 		return false
-	_challenge_pending_gain = it.duplicate(true)
-	_challenge_loot_wait = true
+	_delve_pending_gain = it.duplicate(true)
+	_delve_loot_wait = true
 	_refresh()
 	return true
 
 
-func _challenge_item_banned(id: String) -> bool:
+## Outside the campaign (tutorial, Play Latest), cards tagged "adventure" in the
+## legacy mode_pool field stay out of the draw. See mode_pool.gd. The campaign uses
+## _campaign_card_ok instead.
+func _delve_item_banned(id: String) -> bool:
 	return not ModePool.allows(items_by_id.get(id, {}), ModePool.CHALLENGE)
 
 
-func _challenge_monster_banned(id: String) -> bool:
+func _delve_monster_banned(id: String) -> bool:
 	return not ModePool.allows(monsters_by_id.get(id, {}), ModePool.CHALLENGE)
 
 
-func _fill_challenge_pools() -> void:
+func _fill_delve_pools() -> void:
 	monster_pool.clear()
 	item_pool.clear()
 	for id in runtime.get("monsters", []):
@@ -6744,7 +6708,7 @@ func _fill_challenge_pools() -> void:
 		if _campaign_on:
 			if not _campaign_card_ok(monsters_by_id.get(mid, {})):
 				continue
-		elif _challenge_monster_banned(mid):
+		elif _delve_monster_banned(mid):
 			continue
 		var card: Dictionary = monsters_by_id.get(mid, {})
 		if card.is_empty():
@@ -6757,7 +6721,7 @@ func _fill_challenge_pools() -> void:
 			monster_pool.append(mid)
 	if _latest_rig:
 		_arm_latest_queues()
-	_challenge_reshuffle_items()
+	_delve_reshuffle_items()
 	if _latest_rig:
 		_inject_latest_ids(_latest_monster_q, monster_pool, true)
 
@@ -6775,10 +6739,10 @@ func _inject_latest_ids(q: Array, pool: Array, monster: bool) -> void:
 	for raw in q:
 		var id: String = str(raw)
 		if monster:
-			if _challenge_monster_banned(id) or monsters_by_id.get(id, {}).is_empty():
+			if _delve_monster_banned(id) or monsters_by_id.get(id, {}).is_empty():
 				continue
 		else:
-			if _challenge_item_banned(id) or items_by_id.get(id, {}).is_empty():
+			if _delve_item_banned(id) or items_by_id.get(id, {}).is_empty():
 				continue
 			if BucketRules.is_always_starter_id(id) or _rug_secret_gated(id):
 				continue
@@ -6793,7 +6757,7 @@ func _take_latest_queued(q: Array, pool: Array, exclude: String, monster: bool) 
 		if exclude != "" and id == exclude:
 			i += 1
 			continue
-		if monster and _challenge_monster_conflicts(id):
+		if monster and _delve_monster_conflicts(id):
 			i += 1
 			continue
 		if not pool.has(id):
@@ -6805,7 +6769,7 @@ func _take_latest_queued(q: Array, pool: Array, exclude: String, monster: bool) 
 	return ""
 
 
-func _challenge_held_counts() -> Dictionary:
+func _delve_held_counts() -> Dictionary:
 	var counts: Dictionary = {}
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -6817,15 +6781,15 @@ func _challenge_held_counts() -> Dictionary:
 	return counts
 
 
-func _challenge_reshuffle_items() -> void:
+func _delve_reshuffle_items() -> void:
 	item_pool.clear()
-	var held: Dictionary = _challenge_held_counts()
+	var held: Dictionary = _delve_held_counts()
 	for id in runtime.get("items", []):
 		var iid: String = str(id)
 		if _campaign_on:
 			if not _campaign_card_ok(items_by_id.get(iid, {})):
 				continue
-		elif _challenge_item_banned(iid):
+		elif _delve_item_banned(iid):
 			continue
 		var card2: Dictionary = items_by_id.get(iid, {})
 		if card2.is_empty():
@@ -6845,7 +6809,7 @@ func _challenge_reshuffle_items() -> void:
 		_inject_latest_ids(_latest_item_q, item_pool, false)
 
 
-func _challenge_roll_tier() -> int:
+func _delve_roll_tier() -> int:
 	var r: float = rng.randf()
 	if r < 0.50:
 		return 1
@@ -6854,7 +6818,7 @@ func _challenge_roll_tier() -> int:
 	return 3
 
 
-func _challenge_dungeon_ids() -> Dictionary:
+func _delve_dungeon_ids() -> Dictionary:
 	var have := {}
 	for s in wheel:
 		if typeof(s) != TYPE_DICTIONARY:
@@ -6864,18 +6828,18 @@ func _challenge_dungeon_ids() -> Dictionary:
 		var sid: String = str(s.get("card_id", ""))
 		if sid != "":
 			have[sid] = true
-	for id in challenge_deck:
+	for id in delve_deck:
 		var did: String = _deck_card_id(id)
 		if did != "":
 			have[did] = true
 	return have
 
 
-func _challenge_monster_conflicts(id: String) -> bool:
+func _delve_monster_conflicts(id: String) -> bool:
 	var card: Dictionary = monsters_by_id.get(id, {})
 	var cons: Variant = card.get("contradiction_ids", [])
 	var mine: Array = cons if typeof(cons) == TYPE_ARRAY else []
-	var have: Dictionary = _challenge_dungeon_ids()
+	var have: Dictionary = _delve_dungeon_ids()
 	if mine.has(id) and have.has(id):
 		return true
 	for sid in have.keys():
@@ -6890,7 +6854,7 @@ func _challenge_monster_conflicts(id: String) -> bool:
 	return false
 
 
-func _challenge_take_monster_filtered(tier: int) -> String:
+func _delve_take_monster_filtered(tier: int) -> String:
 	var matches: Array = []
 	for mid in monster_pool:
 		var iid: String = str(mid)
@@ -6899,7 +6863,7 @@ func _challenge_take_monster_filtered(tier: int) -> String:
 			continue
 		if tier > 0 and int(card.get("tier", 0)) != tier:
 			continue
-		if _challenge_monster_conflicts(iid):
+		if _delve_monster_conflicts(iid):
 			continue
 		matches.append(iid)
 	if matches.is_empty():
@@ -6909,21 +6873,21 @@ func _challenge_take_monster_filtered(tier: int) -> String:
 	return pick
 
 
-func _challenge_take_monster() -> String:
+func _delve_take_monster() -> String:
 	if _latest_rig:
 		var forced: String = _take_latest_queued(_latest_monster_q, monster_pool, "", true)
 		if forced != "":
 			return forced
-	var t: int = _challenge_roll_tier()
-	var id: String = _challenge_take_monster_filtered(t)
+	var t: int = _delve_roll_tier()
+	var id: String = _delve_take_monster_filtered(t)
 	if id == "":
-		id = _challenge_take_monster_filtered(0)
+		id = _delve_take_monster_filtered(0)
 	if id == "":
 		id = _take_card(monster_pool, monsters_by_id, "", 0)
 	return id
 
 
-func _challenge_take_item(tier: int, exclude_id: String) -> String:
+func _delve_take_item(tier: int, exclude_id: String) -> String:
 	if _campaign_on:
 		return _campaign_take_item(tier, exclude_id)
 	if _latest_rig:
@@ -6948,20 +6912,20 @@ func _challenge_take_item(tier: int, exclude_id: String) -> String:
 	return pick
 
 
-func _challenge_draw_pair(tier: int) -> Array:
-	var a: String = _challenge_take_item(tier, "")
+func _delve_draw_pair(tier: int) -> Array:
+	var a: String = _delve_take_item(tier, "")
 	if a == "":
-		_challenge_reshuffle_items()
-		a = _challenge_take_item(tier, "")
-	var b: String = _challenge_take_item(tier, a)
+		_delve_reshuffle_items()
+		a = _delve_take_item(tier, "")
+	var b: String = _delve_take_item(tier, a)
 	if b == "":
-		_challenge_reshuffle_items()
-		b = _challenge_take_item(tier, a)
+		_delve_reshuffle_items()
+		b = _delve_take_item(tier, a)
 	if a == "" and b == "":
-		_challenge_reshuffle_items()
+		_delve_reshuffle_items()
 		_log("on_draft", "no tier %s items in the unlocked pool, offering any tier" % tier)
-		a = _challenge_take_item(0, "")
-		b = _challenge_take_item(0, a)
+		a = _delve_take_item(0, "")
+		b = _delve_take_item(0, a)
 	var out: Array = []
 	if a != "":
 		var ia: Dictionary = _make_item(a)
@@ -6974,11 +6938,11 @@ func _challenge_draw_pair(tier: int) -> Array:
 	return out
 
 
-func _challenge_draft_card(it: Dictionary) -> Control:
+func _delve_draft_card(it: Dictionary) -> Control:
 	var card: Control = _spawn_item_card(it, false)
 	if card.has_method("set_rim_glow"):
 		card.set_rim_glow(false)
-	## Brand New / uncollected stay matte — no draft_glow shine on challenge picks.
+	## Brand New / uncollected stay matte — no draft_glow shine on delve picks.
 	if card.has_method("set_draft_glow"):
 		card.set_draft_glow(false)
 	if card.has_method("set_steal_cursor") and art != null:
@@ -6987,63 +6951,63 @@ func _challenge_draft_card(it: Dictionary) -> Control:
 	return card
 
 
-func _run_challenge_setup() -> void:
+func _run_delve_setup() -> void:
 	var seq: int = _mill_seq
-	_challenge_setup_inflight = true
+	_delve_setup_inflight = true
 	draft_action = "busy"
 	phase = "draft"
 	_refresh()
-	await _challenge_seat_dungeon(dungeon_index > 1 and not _campaign_on)
+	await _delve_seat_dungeon(dungeon_index > 1 and not _campaign_on)
 	if seq != _mill_seq:
-		_challenge_setup_inflight = false
-		_challenge_on_mill_seq_bail("run_challenge_setup")
+		_delve_setup_inflight = false
+		_delve_on_mill_seq_bail("run_delve_setup")
 		return
 	## SPI-5: never leave draft/busy with an empty wheel after seating.
-	if not await _challenge_ensure_wheel_playable(seq):
-		_challenge_setup_inflight = false
+	if not await _delve_ensure_wheel_playable(seq):
+		_delve_setup_inflight = false
 		return
 	if seq != _mill_seq:
-		_challenge_setup_inflight = false
-		_challenge_on_mill_seq_bail("run_challenge_setup_after_ensure")
+		_delve_setup_inflight = false
+		_delve_on_mill_seq_bail("run_delve_setup_after_ensure")
 		return
 	if _campaign_on:
 		await _campaign_grant_starter_six()
 		## Start-of-dungeon forced discard (hand cap 10). After Carry-3, arrivals
 		## with ≤3 kept items + starter six stay ≤9, so this does not open a toss.
-		## Still required when other gains push the hand over CHALLENGE_HAND.
+		## Still required when other gains push the hand over HAND_LIMIT.
 		await _enforce_hand_cap()
 		if seq != _mill_seq:
-			_challenge_setup_inflight = false
-			_challenge_on_mill_seq_bail("campaign_grant")
+			_delve_setup_inflight = false
+			_delve_on_mill_seq_bail("campaign_grant")
 			return
-		if challenge_draft_ui:
-			challenge_draft_ui.hide_draft()
-		draft_action = "challenge_begin"
+		if delve_draft_ui:
+			delve_draft_ui.hide_draft()
+		draft_action = "delve_begin"
 		phase = "draft"
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
-		_challenge_setup_inflight = false
+		_delve_setup_inflight = false
 		return
 	if _qa_busy():
-		_challenge_auto_opening_loot()
-		if challenge_draft_ui:
-			challenge_draft_ui.hide_draft()
-		draft_action = "challenge_begin"
+		_delve_auto_opening_loot()
+		if delve_draft_ui:
+			delve_draft_ui.hide_draft()
+		draft_action = "delve_begin"
 		phase = "draft"
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
-		_challenge_setup_inflight = false
+		_delve_setup_inflight = false
 		return
-	await _challenge_run_opening_drafts()
-	_challenge_setup_inflight = false
+	await _delve_run_opening_drafts()
+	_delve_setup_inflight = false
 
 
 func _campaign_grant_starter_six() -> void:
 	if _campaign == null:
 		return
-	_challenge_reshuffle_items()
+	_delve_reshuffle_items()
 	var queue: Array = []
 	## SPI-14: lantern is one of the six opening slots (never a 7th).
 	var grant_lantern: bool = (
@@ -7056,12 +7020,12 @@ func _campaign_grant_starter_six() -> void:
 		tiers.pop_back()
 	for raw_t in tiers:
 		var t: int = int(raw_t)
-		var iid: String = _challenge_take_item(t, "")
+		var iid: String = _delve_take_item(t, "")
 		if iid == "" or iid == "smoke_bomb":
-			_challenge_reshuffle_items()
-			iid = _challenge_take_item(t, "")
+			_delve_reshuffle_items()
+			iid = _delve_take_item(t, "")
 		if iid == "" or iid == "smoke_bomb":
-			iid = _challenge_take_item(0, "")
+			iid = _delve_take_item(0, "")
 		if iid == "" or iid == "smoke_bomb":
 			continue
 		var seated: Dictionary = _make_item(iid)
@@ -7085,7 +7049,7 @@ func _campaign_grant_starter_six() -> void:
 		return
 	if _qa_busy():
 		for it_qa in queue:
-			if hotbar.size() >= _hand_limit():
+			if hotbar.size() >= HAND_LIMIT:
 				break
 			hotbar.append(it_qa)
 			_log("on_draft", "gain %s" % it_qa.get("name", "?"))
@@ -7203,7 +7167,7 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	if flyer == null or not is_instance_valid(flyer) or it.is_empty():
 		_free_loot_flyer(flyer)
 		return
-	var full: bool = hotbar.size() >= _forced_hand_cap()
+	var full: bool = hotbar.size() >= HAND_LIMIT
 	await _await_hotbar_layout()
 	if flyer == null or not is_instance_valid(flyer):
 		return
@@ -7264,7 +7228,7 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 func _fly_dealt_item(it: Dictionary) -> void:
 	if item_deal_ui == null or it.is_empty():
 		return
-	var full: bool = hotbar.size() >= _forced_hand_cap()
+	var full: bool = hotbar.size() >= HAND_LIMIT
 	await _await_hotbar_layout()
 	var seat_i: int = hotbar.size() if full else _hotbar_gain_index(it)
 	var dest: Vector2 = _hotbar_wait_slot_global() if full else _hotbar_deal_slot_global(seat_i)
@@ -7321,10 +7285,10 @@ func _deal_opening_hand(items: Array) -> void:
 	queue.sort_custom(_item_before)
 	if item_deal_ui == null:
 		for it_raw in queue:
-			if hotbar.size() >= _forced_hand_cap():
+			if hotbar.size() >= HAND_LIMIT:
 				if not _start_full_hand_replace(it_raw):
 					continue
-				while _challenge_loot_wait and is_instance_valid(self):
+				while _delve_loot_wait and is_instance_valid(self):
 					if seq != _mill_seq:
 						return
 					await get_tree().process_frame
@@ -7355,7 +7319,7 @@ func _deal_opening_hand(items: Array) -> void:
 		var it: Dictionary = queue[i]
 		if typeof(it) != TYPE_DICTIONARY or it.is_empty():
 			continue
-		var full: bool = hotbar.size() >= _forced_hand_cap()
+		var full: bool = hotbar.size() >= HAND_LIMIT
 		var iid: String = str(it.get("card_id", ""))
 		await _fly_dealt_item(it)
 		if seq != _mill_seq:
@@ -7366,13 +7330,13 @@ func _deal_opening_hand(items: Array) -> void:
 				continue
 			var epoch: int = _loot_epoch
 			var token: int = _undo_gen
-			while _challenge_loot_wait and is_instance_valid(self):
+			while _delve_loot_wait and is_instance_valid(self):
 				if seq != _mill_seq or epoch != _loot_epoch or _undo_stale(token):
-					_challenge_loot_wait = false
-					_challenge_pending_gain = {}
+					_delve_loot_wait = false
+					_delve_pending_gain = {}
 					break
 				await get_tree().process_frame
-			if sfx and not _challenge_loot_wait:
+			if sfx and not _delve_loot_wait:
 				sfx.play_event(&"hand.gain", {"card_id": iid, "pitch_mul": 1.0 + float(i) * 0.045})
 			continue
 		hotbar.append(it)
@@ -7389,37 +7353,37 @@ func _deal_opening_hand(items: Array) -> void:
 	_refresh()
 
 
-func _challenge_seat_dungeon(upgrade: bool) -> void:
+func _delve_seat_dungeon(upgrade: bool) -> void:
 	var seq: int = _mill_seq
 	_phantom_hold_enter = true
-	_empty_wheel(CHALLENGE_SEATS)
-	challenge_deck.clear()
-	challenge_draft_plan.clear()
-	challenge_pick_i = 0
+	_empty_wheel(DELVE_SEATS)
+	delve_deck.clear()
+	delve_draft_plan.clear()
+	delve_pick_i = 0
 	if dungeon_deck_ui:
 		dungeon_deck_ui.visible = true
 		dungeon_deck_ui.set_count(0)
 	_layout_play_field()
-	var deck_n := CHALLENGE_DECK_N
+	var deck_n := DELVE_DECK_N
 	if _campaign_on and _campaign != null:
 		deck_n = CAMPAIGN_SHELL.deck_counts(_campaign.rules).y
-	for i in CHALLENGE_SEATS:
+	for i in DELVE_SEATS:
 		if seq != _mill_seq:
 			return
 		var mid: String = _campaign_take_queued()
 		if mid == "":
-			mid = _challenge_take_monster()
+			mid = _delve_take_monster()
 		if mid == "":
 			break
 		await _seat_opener(i, mid, "starter")
 		var seated: Dictionary = wheel[i]
-		challenge_draft_plan.append({
+		delve_draft_plan.append({
 			"tier": _tier_of(seated),
 			"name": str(seated.get("name", "?")),
 			"id": str(seated.get("card_id", "")),
 		})
-		if i < adventure_seat_tiers.size():
-			adventure_seat_tiers[i] = _tier_of(seated)
+		if i < delve_seat_tiers.size():
+			delve_seat_tiers[i] = _tier_of(seated)
 		if wheel_view and not _phantom_hold_enter:
 			_stamp_atk_variants()
 			wheel_view.set_slices(wheel, -1, "none")
@@ -7433,12 +7397,12 @@ func _challenge_seat_dungeon(upgrade: bool) -> void:
 			return
 		var did: String = _campaign_take_queued()
 		if did == "":
-			did = _challenge_take_monster()
+			did = _delve_take_monster()
 		if did == "":
 			break
-		challenge_deck.append(did)
+		delve_deck.append(did)
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 		if sfx:
 			sfx.play("cloth", -10.0)
 			sfx.play("whoosh", -14.0, 1.2)
@@ -7454,7 +7418,7 @@ func _challenge_seat_dungeon(upgrade: bool) -> void:
 	_layout_play_field()
 
 
-func _challenge_auto_opening_loot() -> void:
+func _delve_auto_opening_loot() -> void:
 	# PR-A #42: gold flash + staggered flip-in with BACK overshoot; chest thunk shake.
 	_flash_screen(Color("e8c36a"), 0.2)
 	if not JUICE.reduce_motion_on(self):
@@ -7469,15 +7433,15 @@ func _challenge_auto_opening_loot() -> void:
 			position = base
 			_shaking = false
 		, CONNECT_ONE_SHOT)
-	for i in challenge_draft_plan.size():
-		if hotbar.size() >= CHALLENGE_HAND:
+	for i in delve_draft_plan.size():
+		if hotbar.size() >= HAND_LIMIT:
 			break
-		var row: Dictionary = challenge_draft_plan[i]
+		var row: Dictionary = delve_draft_plan[i]
 		var t: int = int(row.get("tier", 1))
-		var pair: Array = _challenge_draw_pair(t)
+		var pair: Array = _delve_draw_pair(t)
 		if pair.is_empty():
-			_challenge_reshuffle_items()
-			pair = _challenge_draw_pair(t)
+			_delve_reshuffle_items()
+			pair = _delve_draw_pair(t)
 		if pair.is_empty():
 			continue
 		var pick: Dictionary = pair[rng.randi_range(0, pair.size() - 1)]
@@ -7499,22 +7463,22 @@ func _challenge_auto_opening_loot() -> void:
 				delay += 0.07
 
 
-func _challenge_run_opening_drafts() -> void:
+func _delve_run_opening_drafts() -> void:
 	var seq: int = _mill_seq
-	draft_action = "challenge_pick"
+	draft_action = "delve_pick"
 	phase = "draft"
-	for i in challenge_draft_plan.size():
+	for i in delve_draft_plan.size():
 		if seq != _mill_seq:
 			return
-		if hotbar.size() >= CHALLENGE_HAND:
+		if hotbar.size() >= HAND_LIMIT:
 			break
-		challenge_pick_i = i
-		var row: Dictionary = challenge_draft_plan[i]
+		delve_pick_i = i
+		var row: Dictionary = delve_draft_plan[i]
 		var t: int = int(row.get("tier", 1))
 		if _campaign_on and not _campaign_starter_left.is_empty():
 			t = int(_campaign_starter_left.pop_front())
 		var who: String = str(row.get("name", "Monster"))
-		await _challenge_offer_pick(
+		await _delve_offer_pick(
 			PLAYER_COPY.text("challenge.pick_open", "Choose your loot"),
 			"%s  ·  %s" % [who, PLAYER_COPY.monster_rank_name(t)],
 			t,
@@ -7525,15 +7489,15 @@ func _challenge_run_opening_drafts() -> void:
 			if tut:
 				tut.nib_close = 0.7
 				tut.nudge("You will see bigger loot as the monsters get bigger. This is just a demo — I'll fill the rest.")
-			for j in range(i + 1, challenge_draft_plan.size()):
-				if hotbar.size() >= CHALLENGE_HAND:
+			for j in range(i + 1, delve_draft_plan.size()):
+				if hotbar.size() >= HAND_LIMIT:
 					break
-				var row2: Dictionary = challenge_draft_plan[j]
+				var row2: Dictionary = delve_draft_plan[j]
 				var t2: int = int(row2.get("tier", 1))
-				var pair2: Array = _challenge_draw_pair(t2)
+				var pair2: Array = _delve_draw_pair(t2)
 				if pair2.is_empty():
-					_challenge_reshuffle_items()
-					pair2 = _challenge_draw_pair(t2)
+					_delve_reshuffle_items()
+					pair2 = _delve_draw_pair(t2)
 				if pair2.is_empty():
 					continue
 				hotbar.append(pair2[0].duplicate(true))
@@ -7541,9 +7505,9 @@ func _challenge_run_opening_drafts() -> void:
 			break
 	if seq != _mill_seq:
 		return
-	if challenge_draft_ui:
-		challenge_draft_ui.hide_draft()
-	draft_action = "challenge_begin"
+	if delve_draft_ui:
+		delve_draft_ui.hide_draft()
+	draft_action = "delve_begin"
 	phase = "draft"
 	_sort_hotbar()
 	_refresh()
@@ -7562,36 +7526,36 @@ func _live_facing_seat() -> int:
 
 
 func _sync_loot_pips() -> void:
-	if challenge_draft_ui == null or not challenge_draft_ui.has_method("set_loot_pips"):
+	if delve_draft_ui == null or not delve_draft_ui.has_method("set_loot_pips"):
 		return
-	if not challenge_draft_ui.visible:
-		challenge_draft_ui.set_loot_pips(0, 0)
+	if not delve_draft_ui.visible:
+		delve_draft_ui.set_loot_pips(0, 0)
 		return
-	var opening: bool = draft_action == "challenge_pick"
+	var opening: bool = draft_action == "delve_pick"
 	var pack: Dictionary = PlaytestUx.loot_remaining(
 		opening,
-		challenge_pick_i,
-		challenge_draft_plan.size(),
-		CHALLENGE_SEATS,
-		challenge_deck.size(),
+		delve_pick_i,
+		delve_draft_plan.size(),
+		DELVE_SEATS,
+		delve_deck.size(),
 		true
 	)
-	challenge_draft_ui.set_loot_pips(int(pack.get("remaining", 0)), int(pack.get("total", 0)))
+	delve_draft_ui.set_loot_pips(int(pack.get("remaining", 0)), int(pack.get("total", 0)))
 
 
-func _challenge_begin_play() -> void:
-	if not adventure:
+func _delve_begin_play() -> void:
+	if not in_delve:
 		return
-	if draft_action != "challenge_begin":
+	if draft_action != "delve_begin":
 		return
-	if challenge_draft_ui:
-		challenge_draft_ui.hide_draft()
+	if delve_draft_ui:
+		delve_draft_ui.hide_draft()
 	## SPI-5: arm first Spin BEFORE any await. Callers often fire-and-forget this
 	## function; a hang in leech takeovers must not leave draft with no Spin.
 	draft_action = ""
 	phase = "ready"
 	_await_first_spin = true
-	challenge_aim = -1
+	delve_aim = -1
 	if wheel_view:
 		wheel_view.selected_index = -1
 	_walker_busy = true
@@ -7609,54 +7573,54 @@ func _challenge_begin_play() -> void:
 
 
 ## SPI-5 freeze guard helpers (empty-wheel draft/busy softlock).
-func _challenge_note_freeze_guard(reason: String) -> void:
+func _delve_note_freeze_guard(reason: String) -> void:
 	var tag := "freeze_guard:%s" % reason
 	FRAME_METRICS.note_tag(tag)
 	print("[freeze_guard] ", reason, " phase=", phase, " draft_action=", draft_action, " monsters=", _monsters_left())
 
 
-func _challenge_is_empty_busy_stranded() -> bool:
-	if _empty_busy_recovering or _challenge_setup_inflight:
+func _delve_is_empty_busy_stranded() -> bool:
+	if _empty_busy_recovering or _delve_setup_inflight:
 		return false
 	if _cabin_up() or _splash_busy or _unlock_screen:
 		return false
-	if not adventure:
+	if not in_delve:
 		return false
 	if phase != "draft" or draft_action != "busy":
 		return false
 	return _monsters_left() <= 0
 
 
-func _challenge_on_mill_seq_bail(where: String) -> void:
+func _delve_on_mill_seq_bail(where: String) -> void:
 	## Stale setup lost the mill. Recover only if the *current* generation is stranded.
-	call_deferred("_challenge_recover_stranded_deferred", "mill_seq_bail:%s" % where)
+	call_deferred("_delve_recover_stranded_deferred", "mill_seq_bail:%s" % where)
 
 
-func _challenge_recover_stranded_deferred(reason: String) -> void:
-	_challenge_recover_stranded(reason)
+func _delve_recover_stranded_deferred(reason: String) -> void:
+	_delve_recover_stranded(reason)
 
 
-func _challenge_ensure_wheel_playable(seq: int) -> bool:
+func _delve_ensure_wheel_playable(seq: int) -> bool:
 	if seq != _mill_seq:
 		return false
 	if _monsters_left() > 0:
 		return true
-	if await _challenge_refill_empty_seats(seq):
+	if await _delve_refill_empty_seats(seq):
 		return true
 	if seq != _mill_seq:
 		return false
-	await _challenge_abort_to_cabin("empty_after_seat")
+	await _delve_abort_to_cabin("empty_after_seat")
 	return false
 
 
-func _challenge_refill_empty_seats(seq: int) -> bool:
+func _delve_refill_empty_seats(seq: int) -> bool:
 	if seq != _mill_seq:
 		return false
 	if _monsters_left() > 0:
 		return true
-	_challenge_note_freeze_guard("refill_empty_wheel")
+	_delve_note_freeze_guard("refill_empty_wheel")
 	if monster_pool.is_empty():
-		_fill_challenge_pools()
+		_fill_delve_pools()
 	if _campaign_on and _campaign != null and _campaign_queue.is_empty():
 		## Emergency recompose when the queued deal was empty/exhausted.
 		var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
@@ -7670,7 +7634,7 @@ func _challenge_refill_empty_seats(seq: int) -> bool:
 		_campaign.write()
 		for queued in _campaign_queue:
 			monster_pool.erase(str(queued))
-	for i in CHALLENGE_SEATS:
+	for i in DELVE_SEATS:
 		if seq != _mill_seq:
 			return false
 		if i >= wheel.size():
@@ -7679,7 +7643,7 @@ func _challenge_refill_empty_seats(seq: int) -> bool:
 			continue
 		var mid: String = _campaign_take_queued()
 		if mid == "":
-			mid = _challenge_take_monster()
+			mid = _delve_take_monster()
 		if mid == "":
 			break
 		await _seat_opener(i, mid, "starter")
@@ -7688,25 +7652,25 @@ func _challenge_refill_empty_seats(seq: int) -> bool:
 		var seated: Dictionary = wheel[i]
 		if str(seated.get("kind", "")) != "monster":
 			continue
-		challenge_draft_plan.append({
+		delve_draft_plan.append({
 			"tier": _tier_of(seated),
 			"name": str(seated.get("name", "?")),
 			"id": str(seated.get("card_id", "")),
 		})
-		if i < adventure_seat_tiers.size():
-			adventure_seat_tiers[i] = _tier_of(seated)
+		if i < delve_seat_tiers.size():
+			delve_seat_tiers[i] = _tier_of(seated)
 	_refresh()
 	_layout_play_field()
 	return _monsters_left() > 0
 
 
-func _challenge_abort_to_cabin(reason: String) -> void:
+func _delve_abort_to_cabin(reason: String) -> void:
 	if _empty_busy_recovering:
 		return
 	_empty_busy_recovering = true
-	_challenge_note_freeze_guard("abort_home:%s" % reason)
-	_adventure_busy = false
-	_challenge_setup_inflight = false
+	_delve_note_freeze_guard("abort_home:%s" % reason)
+	_delve_busy = false
+	_delve_setup_inflight = false
 	if get_tree() != null:
 		get_tree().paused = false
 	_campaign_abort()
@@ -7716,66 +7680,71 @@ func _challenge_abort_to_cabin(reason: String) -> void:
 	_empty_busy_recovering = false
 
 
-func _challenge_recover_stranded(reason: String) -> void:
-	if _empty_busy_recovering or not _challenge_is_empty_busy_stranded():
+func _delve_recover_stranded(reason: String) -> void:
+	if _empty_busy_recovering or not _delve_is_empty_busy_stranded():
 		return
 	_empty_busy_recovering = true
-	_challenge_note_freeze_guard(reason)
+	_delve_note_freeze_guard(reason)
 	var seq: int = _mill_seq
-	_challenge_setup_inflight = true
-	var ok: bool = await _challenge_refill_empty_seats(seq)
-	_challenge_setup_inflight = false
+	_delve_setup_inflight = true
+	var ok: bool = await _delve_refill_empty_seats(seq)
+	_delve_setup_inflight = false
 	if seq != _mill_seq:
 		_empty_busy_recovering = false
 		return
 	if ok:
-		draft_action = "challenge_begin"
+		draft_action = "delve_begin"
 		phase = "draft"
-		_challenge_begin_play()
+		_delve_begin_play()
 		_empty_busy_recovering = false
 		return
 	_empty_busy_recovering = false
-	await _challenge_abort_to_cabin(reason)
+	await _delve_abort_to_cabin(reason)
 
 
-func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false) -> void:
-	if not replace_if_full and hotbar.size() >= CHALLENGE_HAND:
+func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false) -> void:
+	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
 		return
 	var picked: Dictionary = {}
 	var flyer: Control = null
 	while true:
-		var pair: Array = _campaign_draw_pair(tier) if allow_reroll else _challenge_draw_pair(tier)
+		var pair: Array = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
 		if pair.is_empty():
-			_challenge_reshuffle_items()
-			pair = _campaign_draw_pair(tier) if allow_reroll else _challenge_draw_pair(tier)
+			_delve_reshuffle_items()
+			pair = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
 		if pair.is_empty():
 			return
-		_challenge_pair = pair
-		if challenge_draft_ui == null:
+		_delve_pair = pair
+		if delve_draft_ui == null:
 			return
-		var a: Control = _challenge_draft_card(pair[0])
+		var a: Control = _delve_draft_card(pair[0])
 		var b: Control = Control.new()
 		var ib: Dictionary = pair[0]
 		if pair.size() > 1:
-			b = _challenge_draft_card(pair[1])
+			b = _delve_draft_card(pair[1])
 			ib = pair[1]
 		else:
 			b.custom_minimum_size = Vector2(236, 340)
 			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		challenge_draft_ui.present(title, sub, a, b, pair[0], ib)
+		delve_draft_ui.present(title, sub, a, b, pair[0], ib)
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
 		var charges := _campaign_rerolls() if allow_reroll else 0
-		if challenge_draft_ui.has_method("set_reroll"):
-			challenge_draft_ui.set_reroll(charges > 0, "Reroll (%s left)" % charges)
+		if delve_draft_ui.has_method("set_reroll"):
+			delve_draft_ui.set_reroll(charges > 0, "Reroll (%s left)" % charges)
 		_sync_loot_pips()
-		var last_loot: bool = challenge_deck.is_empty() and draft_action != "challenge_pick"
-		if draft_action == "challenge_pick":
-			last_loot = challenge_pick_i >= challenge_draft_plan.size() - 1 and challenge_deck.is_empty()
+		var last_loot: bool = delve_deck.is_empty() and draft_action != "delve_pick"
+		if draft_action == "delve_pick":
+			last_loot = delve_pick_i >= delve_draft_plan.size() - 1 and delve_deck.is_empty()
 		_draft_final_item = last_loot
-		if challenge_draft_ui.has_method("set_final_item"):
-			challenge_draft_ui.set_final_item(false)
+		if delve_draft_ui.has_method("set_final_item"):
+			delve_draft_ui.set_final_item(false)
 		_sync_hub_cue()
 		var seq: int = _mill_seq
+		## One-time Nib line on the first offer that has a Reroll (never taught elsewhere).
+		## Not awaited, like the other run lessons: the offer never waits on Nib.
+		if allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
+			_mark_run_lesson_seen("nib.lesson.loot_reroll")
+			_say_run_lesson(["nib.lesson.loot_reroll"])
 		if is_inside_tree():
 			await get_tree().process_frame
 		if seq != _mill_seq:
@@ -7788,11 +7757,11 @@ func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_ful
 		var epoch: int = _loot_epoch
 		var token: int = _undo_gen
 		var decision: Dictionary = await _campaign_draft_decision()
-		var pair_snap: Array = _challenge_pair.duplicate()
-		_challenge_pair.clear()
+		var pair_snap: Array = _delve_pair.duplicate()
+		_delve_pair.clear()
 		if _undo_stale(token) or epoch != _loot_epoch or str(decision.get("kind", "")) == "cancel":
-			if challenge_draft_ui:
-				challenge_draft_ui.hide_draft()
+			if delve_draft_ui:
+				delve_draft_ui.hide_draft()
 			_layout_play_field()
 			return
 		if str(decision.get("kind", "")) == "reroll" and allow_reroll and _campaign_spend_reroll():
@@ -7802,12 +7771,12 @@ func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_ful
 				if back != "":
 					_campaign_exclude.append(back)
 					item_pool.append(back)
-			challenge_draft_ui.hide_draft()
+			delve_draft_ui.hide_draft()
 			continue
 		var uid: int = int(decision.get("uid", 0))
 		flyer = null
-		if challenge_draft_ui != null and challenge_draft_ui.has_method("take_card"):
-			flyer = challenge_draft_ui.take_card(uid)
+		if delve_draft_ui != null and delve_draft_ui.has_method("take_card"):
+			flyer = delve_draft_ui.take_card(uid)
 		if flyer != null:
 			if flyer.has_method("lock_flight_look"):
 				flyer.lock_flight_look()
@@ -7822,7 +7791,7 @@ func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_ful
 			flyer.set_as_top_level(true)
 			flyer.global_position = gp
 			flyer.size = sz
-		challenge_draft_ui.hide_draft()
+		delve_draft_ui.hide_draft()
 		_layout_play_field()
 		for it2 in pair_snap:
 			if int(it2.get("uid", 0)) == uid:
@@ -7837,11 +7806,11 @@ func _challenge_offer_pick(title: String, sub: String, tier: int, replace_if_ful
 		})
 		break
 	FRAME_METRICS.span_begin("draft_to_hotbar")
-	await _challenge_commit_item(picked, replace_if_full, flyer)
+	await _delve_commit_item(picked, replace_if_full, flyer)
 	FRAME_METRICS.span_end("draft_to_hotbar")
 
 
-func _challenge_commit_item(it: Dictionary, replace_if_full: bool, flyer: Control = null) -> void:
+func _delve_commit_item(it: Dictionary, replace_if_full: bool, flyer: Control = null) -> void:
 	if it.is_empty():
 		FRAME_METRICS.span_cancel("draft_to_hotbar")
 		_free_loot_flyer(flyer)
@@ -7854,7 +7823,7 @@ func _challenge_commit_item(it: Dictionary, replace_if_full: bool, flyer: Contro
 			FRAME_METRICS.span_cancel("draft_to_hotbar")
 			_free_loot_flyer(flyer)
 			return
-	if hotbar.size() < CHALLENGE_HAND:
+	if hotbar.size() < HAND_LIMIT:
 		if epoch != _loot_epoch or _undo_stale(token):
 			FRAME_METRICS.span_cancel("draft_to_hotbar")
 			_free_loot_flyer(flyer)
@@ -7897,32 +7866,32 @@ func _challenge_commit_item(it: Dictionary, replace_if_full: bool, flyer: Contro
 	if not _start_full_hand_replace(it):
 		FRAME_METRICS.span_cancel("draft_to_hotbar")
 		return
-	while _challenge_loot_wait and is_instance_valid(self):
+	while _delve_loot_wait and is_instance_valid(self):
 		if epoch != _loot_epoch or _undo_stale(token):
-			_challenge_loot_wait = false
-			_challenge_pending_gain = {}
+			_delve_loot_wait = false
+			_delve_pending_gain = {}
 			FRAME_METRICS.span_cancel("draft_to_hotbar")
 			return
 		await get_tree().process_frame
 
 
-func _challenge_discard_one(uid: int) -> void:
-	if not _challenge_loot_wait:
+func _delve_discard_one(uid: int) -> void:
+	if not _delve_loot_wait:
 		return
-	var pending_uid: int = int(_challenge_pending_gain.get("uid", 0)) if not _challenge_pending_gain.is_empty() else 0
+	var pending_uid: int = int(_delve_pending_gain.get("uid", 0)) if not _delve_pending_gain.is_empty() else 0
 	if pending_uid != 0 and uid == pending_uid:
-		if _item_blocks_hand_tax(_challenge_pending_gain):
+		if _item_blocks_hand_tax(_delve_pending_gain):
 			if sfx:
 				sfx.play("error", -12.0, 1.2)
 			return
-		var refused: Dictionary = _challenge_pending_gain.duplicate(true)
+		var refused: Dictionary = _delve_pending_gain.duplicate(true)
 		_log("discard", str(refused.get("name", "?")))
-		_challenge_pending_gain = {}
+		_delve_pending_gain = {}
 		_recycle_after_gone(refused)
 		if sfx:
 			sfx.play_event(&"chal.discard")
 		_hotbar_sig = ""
-		_challenge_loot_wait = false
+		_delve_loot_wait = false
 		_refresh()
 		return
 	var have: Dictionary = _find_item(uid)
@@ -7933,18 +7902,18 @@ func _challenge_discard_one(uid: int) -> void:
 			sfx.play("error", -12.0, 1.2)
 		return
 	await _discard_from_hand(uid, true, false)
-	if not _challenge_pending_gain.is_empty():
-		hotbar.append(_challenge_pending_gain.duplicate(true))
+	if not _delve_pending_gain.is_empty():
+		hotbar.append(_delve_pending_gain.duplicate(true))
 		_sort_hotbar()
-		_log("on_draft", "gain %s" % _challenge_pending_gain.get("name", "?"))
-	_challenge_pending_gain = {}
-	_challenge_loot_wait = false
+		_log("on_draft", "gain %s" % _delve_pending_gain.get("name", "?"))
+	_delve_pending_gain = {}
+	_delve_loot_wait = false
 	if sfx:
 		sfx.play_event(&"chal.discard")
 	_refresh()
 
 
-func _challenge_vacate(index: int) -> void:
+func _delve_vacate(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
 	var m: Dictionary = wheel[index]
@@ -7958,7 +7927,7 @@ func _challenge_vacate(index: int) -> void:
 	wheel[index] = {
 		"kind": "empty",
 		"slot": slot,
-		"challenge_hole": true,
+		"delve_hole": true,
 		"loot_tier": _tier_of(m),
 		"loot_name": str(m.get("name", "?")),
 		"loot_id": str(m.get("card_id", "")),
@@ -7972,6 +7941,7 @@ func _challenge_vacate(index: int) -> void:
 		"blk": blk,
 	})
 	mobs_defeated += 1
+	_outing_note_beaten(m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -8037,11 +8007,11 @@ func _should_defer_hole_fill() -> bool:
 	return false
 
 
-func _has_challenge_holes() -> bool:
+func _has_delve_holes() -> bool:
 	for s in wheel:
 		if typeof(s) != TYPE_DICTIONARY:
 			continue
-		if bool(s.get("challenge_hole", false)):
+		if bool(s.get("delve_hole", false)):
 			return true
 	return false
 
@@ -8050,7 +8020,7 @@ func _index_of_hole(hid: int) -> int:
 	for i in range(wheel.size()):
 		if int(wheel[i].get("hole_id", -1)) != hid:
 			continue
-		if bool(wheel[i].get("challenge_hole", false)):
+		if bool(wheel[i].get("delve_hole", false)):
 			return i
 	return -1
 
@@ -8101,7 +8071,7 @@ func _ordered_hole_ids() -> Array:
 	var keys: Array[int] = []
 	for i in range(wheel.size()):
 		var s: Dictionary = wheel[i]
-		if not bool(s.get("challenge_hole", false)):
+		if not bool(s.get("delve_hole", false)):
 			continue
 		var batch: int = int(s.get("died_batch", 1000000 + i))
 		if not batches.has(batch):
@@ -8173,8 +8143,8 @@ func _flush_midfight_holes(refresh: bool = true, force: bool = false) -> void:
 			keep_uid = _seat_uid_at(facing_index)
 	_walker_busy = true
 	_sync_buttons()
-	if adventure and _has_challenge_holes():
-		await _challenge_resolve_holes(0)
+	if in_delve and _has_delve_holes():
+		await _delve_resolve_holes(0)
 	if _undo_stale(token):
 		_flushing_holes = false
 		_walker_busy = false
@@ -8217,21 +8187,7 @@ func _kick_spin_after_holes(spin_after: bool) -> void:
 	await _maybe_auto_spin()
 
 
-func _challenge_holes_clockwise(from: int) -> Array[int]:
-	var out: Array[int] = []
-	var n: int = wheel.size()
-	if n <= 0:
-		return out
-	var start: int = from if from >= 0 else 0
-	start = clampi(start, 0, n - 1)
-	for off in n:
-		var i: int = (start + off) % n
-		if bool(wheel[i].get("challenge_hole", false)):
-			out.append(i)
-	return out
-
-
-func _challenge_resolve_holes(_from: int) -> void:
+func _delve_resolve_holes(_from: int) -> void:
 	var token: int = _undo_gen
 	var ids: Array = _ordered_hole_ids()
 	var guard: int = 0
@@ -8245,7 +8201,7 @@ func _challenge_resolve_holes(_from: int) -> void:
 		var i: int = _index_of_hole(hid)
 		if i < 0:
 			continue
-		await _fill_challenge_hole(i)
+		await _fill_delve_hole(i)
 		if _undo_stale(token):
 			return
 		if _index_of_hole(hid) >= 0:
@@ -8257,10 +8213,10 @@ func _challenge_resolve_holes(_from: int) -> void:
 	await _brick_open_until_full(_brick_flood_from)
 
 
-func _fill_challenge_hole(i: int) -> void:
+func _fill_delve_hole(i: int) -> void:
 	if wheel.is_empty() or i < 0 or i >= wheel.size():
 		return
-	if not bool(wheel[i].get("challenge_hole", false)):
+	if not bool(wheel[i].get("delve_hole", false)):
 		return
 	var token: int = _undo_gen
 	var hole: Dictionary = wheel[i]
@@ -8272,14 +8228,14 @@ func _fill_challenge_hole(i: int) -> void:
 		await _tut_open_wizard_window(i)
 		return
 	if in_tutorial and _tut_hold_deck_refill:
-		wheel[i]["challenge_hole"] = false
+		wheel[i]["delve_hole"] = false
 		_tut_pending_empty_seat = i
 		return
-	var collapsing: bool = challenge_deck.is_empty() or _brick_blocks_entry()
-	if not challenge_deck.is_empty() and _brick_blocks_entry():
+	var collapsing: bool = delve_deck.is_empty() or _brick_blocks_entry()
+	if not delve_deck.is_empty() and _brick_blocks_entry():
 		## Slash cut-in when B.R.I.C.K. blocks a hole fill / closes a slice.
 		await _brick_block_announce()
-	await _challenge_refill_or_collapse(i)
+	await _delve_refill_or_collapse(i)
 	if _undo_stale(token) or collapsing:
 		return
 	if i < 0 or i >= wheel.size():
@@ -8298,7 +8254,7 @@ func _fill_challenge_hole(i: int) -> void:
 	if sfx:
 		sfx.play("open", -8.0)
 		sfx.play("bong", -14.0, 1.1)
-	await _challenge_offer_pick(
+	await _delve_offer_pick(
 		PLAYER_COPY.text("challenge.pick_loot", "Loot"),
 		"%s  ·  %s" % [who, PLAYER_COPY.monster_rank_name(t)],
 		t,
@@ -8339,15 +8295,15 @@ func _insert_open_hole(at: int) -> int:
 	var hole: Dictionary = {
 		"kind": "empty",
 		"slot": slot,
-		"challenge_hole": true,
+		"delve_hole": true,
 		"mimic_gift": false,
 		"hole_id": _hole_serial,
 	}
 	wheel.insert(at, hole)
 	if facing_index >= at:
 		facing_index += 1
-	if challenge_aim >= at:
-		challenge_aim += 1
+	if delve_aim >= at:
+		delve_aim += 1
 	_reseat_slots()
 	_note_seat_inserted(at)
 	return at
@@ -8392,14 +8348,14 @@ func _brick_open_until_full(origin: int) -> void:
 	if cursor < 0 or cursor >= wheel.size():
 		cursor = 0 if wheel.size() > 0 else -1
 	var guard: int = 0
-	while wheel.size() < CHALLENGE_SEATS and guard < CHALLENGE_SEATS:
+	while wheel.size() < DELVE_SEATS and guard < DELVE_SEATS:
 		guard += 1
 		if _undo_stale(token):
 			return
 		if _brick_blocks_entry():
 			_brick_flood_from = -1
 			return
-		if challenge_deck.is_empty():
+		if delve_deck.is_empty():
 			_brick_flood_from = -1
 			return
 		var at: int = 0 if cursor < 0 else cursor + 1
@@ -8415,7 +8371,7 @@ func _brick_open_until_full(origin: int) -> void:
 				await wheel_view.expand_slice(at)
 			if _undo_stale(token):
 				return
-		await _fill_challenge_hole(at)
+		await _fill_delve_hole(at)
 		if _undo_stale(token):
 			return
 		if at < 0 or at >= wheel.size():
@@ -8432,25 +8388,25 @@ func _brick_open_until_full(origin: int) -> void:
 	_brick_flood_from = -1
 
 
-func _challenge_refill_or_collapse(index: int) -> void:
+func _delve_refill_or_collapse(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
 	var token: int = _undo_gen
-	if not challenge_deck.is_empty() and not _brick_blocks_entry():
+	if not delve_deck.is_empty() and not _brick_blocks_entry():
 		if dungeon_deck_ui:
 			if wheel_view:
 				dungeon_deck_ui.entry_global = wheel_view.slice_portrait_global(index)
 			await dungeon_deck_ui.play_draw()
 			if _undo_stale(token):
 				return
-		if challenge_deck.is_empty() or index < 0 or index >= wheel.size():
+		if delve_deck.is_empty() or index < 0 or index >= wheel.size():
 			return
-		if not bool(wheel[index].get("challenge_hole", false)):
+		if not bool(wheel[index].get("delve_hole", false)):
 			return
-		var raw: Variant = challenge_deck.pop_front()
+		var raw: Variant = delve_deck.pop_front()
 		var nid: String = _deck_card_id(raw)
 		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
-			dungeon_deck_ui.set_count(challenge_deck.size())
+			dungeon_deck_ui.set_count(delve_deck.size())
 		if wheel_view:
 			if PlaytestUx.keep_face_after_neighbor_hole() and _live_facing_seat() >= 0:
 				await wheel_view.recenter_on(_live_facing_seat(), 0.28)
@@ -8472,7 +8428,7 @@ func _challenge_refill_or_collapse(index: int) -> void:
 			})
 			if _undo_stale(token):
 				return
-		if index < 0 or index >= wheel.size() or not bool(wheel[index].get("challenge_hole", false)):
+		if index < 0 or index >= wheel.size() or not bool(wheel[index].get("delve_hole", false)):
 			return
 		await _seat_opener(index, nid, "draft")
 		if _undo_stale(token):
@@ -8500,17 +8456,20 @@ func _challenge_refill_or_collapse(index: int) -> void:
 			await _maybe_leech_takeovers()
 		return
 	if wheel_view:
-		await wheel_view.collapse_slice(index)
+		## A Spin follows at once when monsters remain, so skip the settle wobble:
+		## the wheel starts turning as soon as the slice has closed.
+		var spin_follows: bool = in_delve and not in_tutorial and _monsters_left() > 0
+		await wheel_view.collapse_slice(index, -1, not spin_follows)
 		if _undo_stale(token):
 			return
 	if index < 0 or index >= wheel.size():
 		return
 	wheel.remove_at(index)
 	_note_seat_removed(index)
-	if challenge_aim == index:
-		challenge_aim = -1
-	elif challenge_aim > index:
-		challenge_aim -= 1
+	if delve_aim == index:
+		delve_aim = -1
+	elif delve_aim > index:
+		delve_aim -= 1
 	if facing_index == index:
 		facing_index = -1
 	elif facing_index > index:
@@ -8522,7 +8481,7 @@ func _challenge_refill_or_collapse(index: int) -> void:
 	_refresh()
 
 
-func _challenge_after_fight() -> void:
+func _delve_after_fight() -> void:
 	var token: int = _undo_gen
 	var start: int = facing_index
 	if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster":
@@ -8534,7 +8493,7 @@ func _challenge_after_fight() -> void:
 		if _undo_stale(token):
 			_clear_fight_input_lock()
 			return
-		_challenge_vacate(facing_index)
+		_delve_vacate(facing_index)
 	var multi_slay: Array[int] = []
 	for i in range(wheel.size()):
 		if _undo_stale(token):
@@ -8553,7 +8512,7 @@ func _challenge_after_fight() -> void:
 			_clear_fight_input_lock()
 			return
 		multi_slay.append(i)
-		_challenge_vacate(i)
+		_delve_vacate(i)
 	# Parallel multi-kill slays (Feel pass A) — fire together, wait once.
 	if wheel_view and not multi_slay.is_empty():
 		for si in multi_slay:
@@ -8574,7 +8533,7 @@ func _challenge_after_fight() -> void:
 	blk = 0
 	_log("var", "BLK 0")
 	_log("var", "defeated %s" % mobs_defeated)
-	await _challenge_resolve_holes(start)
+	await _delve_resolve_holes(start)
 	if _undo_stale(token):
 		_clear_fight_input_lock()
 		return
@@ -8596,7 +8555,7 @@ func _challenge_after_fight() -> void:
 	_walker_busy = false
 	if in_tutorial:
 		call_deferred("_tutorial_after_fight")
-	elif _is_adventure_mode() and _monsters_left() > 0:
+	elif in_delve and _monsters_left() > 0:
 		await _maybe_auto_spin()
 
 
@@ -8811,69 +8770,9 @@ func _title_case(s: String) -> String:
 	return " ".join(bits)
 
 
-func _hotbar_ids() -> Dictionary:
-	var have := {}
-	for it in hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		var iid: String = str(it.get("card_id", ""))
-		if iid != "":
-			have[iid] = true
-	if not pending_item.is_empty():
-		var pid: String = str(pending_item.get("card_id", ""))
-		if pid != "":
-			have[pid] = true
-	return have
-
-
-func _next_starter_item() -> String:
-	if starter_items_left <= 0:
-		return ""
-	var have: Dictionary = _hotbar_ids()
-	var put_back: Array[String] = []
-	var iid: String = ""
-	while true:
-		iid = _take_card(item_pool, items_by_id, "", 0)
-		if iid == "":
-			break
-		if not have.has(iid):
-			break
-		put_back.append(iid)
-	for p in put_back:
-		item_pool.append(p)
-	if iid == "" or have.has(iid):
-		return ""
-	starter_items_left -= 1
-	return iid
-
-
-func _draw_offer(kind: String) -> void:
+func _draw_offer() -> void:
 	pending_monster.clear()
 	pending_item.clear()
-	if kind == "starter":
-		var mid: String = _take_card(monster_pool, monsters_by_id, "starter", 0)
-		if mid == "":
-			_log("on_draft", "pool empty — enter")
-			phase = "ready"
-			_sort_hotbar()
-			return
-		pending_monster = _make_monster(mid)
-		_stamp_pack(pending_monster, _pack_tier_for(mid, monsters_by_id, 1), "starter")
-		if starter_items_left > 0:
-			var iid: String = _next_starter_item()
-			if iid != "":
-				pending_item = _make_item(iid)
-				_stamp_pack(pending_item, _pack_tier_for(iid, items_by_id, int(pending_monster.get("pack_tier", 1))), "starter")
-		_log("on_draft", "%s  %s" % [PLAYER_COPY.monster_rank_name(int(pending_monster.get("pack_tier", 1))), pending_monster.get("name", "?")])
-		if not pending_item.is_empty():
-			_log("on_draft", "pack item  %s" % pending_item.get("name", "?"))
-		_telem("draft_offered", {
-			"kind": "starter",
-			"offered": _telem_offered([pending_monster, pending_item]),
-		})
-		if sfx:
-			sfx.play("book", -10.0)
-		return
 	var rolled: int = _pick_tier()
 	var mid2: String = _take_card(monster_pool, monsters_by_id, "", rolled)
 	if mid2 == "":
@@ -8960,51 +8859,8 @@ func _first_empty() -> int:
 	return -1
 
 
-func _run_mill() -> void:
-	var seq: int = _mill_seq
-	_mill_beat = "watch"
-	_refresh()
-	await _seat_night_watch()
-	if seq != _mill_seq:
-		return
-	_grant_starter_kit()
-	_refresh()
-	await get_tree().create_timer(0.25).timeout
-	if seq != _mill_seq:
-		return
-	_open_petitioner()
-
-
-func _seat_night_watch(upgrade: bool = true) -> void:
-	var seq: int = _mill_seq
-	for i in range(CARDINAL_SLOTS.size()):
-		if seq != _mill_seq:
-			return
-		var si: int = int(CARDINAL_SLOTS[i])
-		var mid: String = ""
-		if adventure and dungeon_index > 1:
-			mid = _take_monster_of_tier(int(adventure_seat_tiers[i]))
-		else:
-			mid = _take_card(monster_pool, monsters_by_id, "starter", 0)
-		if mid == "":
-			break
-		await _seat_opener(si, mid, "starter")
-		if wheel_view:
-			_stamp_atk_variants()
-			wheel_view.set_slices(wheel, -1, "none")
-			wheel_view.pulse_arrive(si)
-		if sfx:
-			sfx.play_event(&"draft.seat_starter", {"pitch_mul": 1.0 + float(si) * 0.02})
-		await get_tree().create_timer(0.14).timeout
-	starters_left = 0
-	if upgrade and adventure and dungeon_index > 1 and seq == _mill_seq:
-		await _upgrade_two_openers()
-	if seq == _mill_seq:
-		await _force_guarantee_monster()
-
-
 func _seat_opener(si: int, mid: String, pack_kind: String) -> void:
-	if pack_kind == "draft" and (si < 0 or si >= wheel.size() or not bool(wheel[si].get("challenge_hole", false))):
+	if pack_kind == "draft" and (si < 0 or si >= wheel.size() or not bool(wheel[si].get("delve_hole", false))):
 		return
 	var m: Dictionary = _make_monster(mid)
 	m["slot"] = SLOT_ORDER[si]
@@ -9081,8 +8937,8 @@ func _upgrade_two_openers() -> void:
 		var old_id: String = str(old.get("card_id", ""))
 		if old_id != "":
 			monster_pool.append(old_id)
-		if si < adventure_seat_tiers.size():
-			adventure_seat_tiers[si] = next_t
+		if si < delve_seat_tiers.size():
+			delve_seat_tiers[si] = next_t
 		await _seat_opener(si, nid, "starter")
 		if wheel_view and not _phantom_hold_enter:
 			_stamp_atk_variants()
@@ -9097,29 +8953,11 @@ func _upgrade_two_openers() -> void:
 			speech_box.hide_speech()
 
 
-func _grant_starter_kit() -> void:
-	var gifted: Array[int] = []
-	while starter_items_left > 0:
-		var iid: String = _next_starter_item()
-		if iid == "":
-			break
-		hotbar.append(_make_item(iid))
-		gifted.append(hotbar.size() - 1)
-		var iname: String = str(items_by_id.get(iid, {}).get("name", iid))
-		_log("on_place", "item  %s" % iname)
-	_force_guarantee_item(gifted)
-	_ensure_starter_smoke(gifted)
-	_sort_hotbar()
-	if sfx:
-		sfx.play("cloth", -10.0)
-		sfx.play("confirm", -14.0)
-
-
 func _open_petitioner() -> void:
 	if _empty_count() <= 0:
 		_finish_mill()
 		return
-	_draw_offer("draft")
+	_draw_offer()
 	if pending_monster.is_empty():
 		_finish_mill()
 		return
@@ -9246,7 +9084,7 @@ func _auto_fill_rest() -> void:
 	while _empty_count() > 0:
 		if seq != _mill_seq:
 			return
-		_draw_offer("draft")
+		_draw_offer()
 		if pending_monster.is_empty():
 			break
 		var idx: int = _first_empty()
@@ -10316,11 +10154,11 @@ func _process(delta: float) -> void:
 		elif btn_spin != null:
 			btn_spin.modulate = Color.WHITE
 	## SPI-5: last-resort empty-wheel draft/busy watchdog (~3s).
-	if _challenge_is_empty_busy_stranded():
+	if _delve_is_empty_busy_stranded():
 		_empty_busy_watch_t += delta
 		if _empty_busy_watch_t >= EMPTY_BUSY_WATCHDOG_SEC:
 			_empty_busy_watch_t = 0.0
-			_challenge_recover_stranded("watchdog_3s")
+			_delve_recover_stranded("watchdog_3s")
 	else:
 		_empty_busy_watch_t = 0.0
 
@@ -10331,7 +10169,8 @@ func _notification(what: int) -> void:
 		# Shot harness may run unfocused — keep QA force-shift alive.
 		if has_meta("qa_force_shift") and bool(get_meta("qa_force_shift")):
 			return
-		if _cascade_ff or Engine.time_scale > ANIM_TIME_SCALE + 0.01:
+		_ff_mouse_since = -1
+		if _cascade_ff or Engine.time_scale > _anim_scale() + 0.01:
 			_restore_cascade_time_scale()
 
 
@@ -10351,17 +10190,29 @@ func _sync_cascade_ff() -> void:
 			_restore_cascade_time_scale()
 	var in_cascade: bool = phase in ["fighting", "slaying"] and _walker_busy
 	if not in_cascade:
+		_ff_mouse_since = -1
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_ff_mouse_armed = false
+		_ff_hint_tick(false, false)
 		if _cascade_ff:
 			_restore_cascade_time_scale()
+		else:
+			## Fight speed setting: follow it between cascades too (the Spin, the first
+			## beat of a fight), but only while the scale is still the one we set.
+			var base: float = _anim_scale()
+			if is_equal_approx(Engine.time_scale, _scale_set) and not is_equal_approx(_scale_set, base):
+				_set_time_scale(base)
 		return
-	var shift_down: bool = Input.is_key_pressed(KEY_SHIFT)
+	var shift_down: bool = Input.is_key_pressed(KEY_SHIFT) or _ff_mouse_held()
 	if has_meta("qa_force_shift"):
 		shift_down = bool(get_meta("qa_force_shift"))
 	var ff: bool = shift_down and not _text_input_focused()
-	var want: float = ANIM_TIME_SCALE * 3.0 if ff else ANIM_TIME_SCALE  # x3 on top of the game's normal anim speed
+	## Fast-forward is x3 on top of the fight's pace (see GAME_SPEED.fight_scale for the cap).
+	var want: float = GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), ff)
 	if not is_equal_approx(Engine.time_scale, want):
-		Engine.time_scale = want
+		_set_time_scale(want)
 		print("[cascade-ff] time_scale=", Engine.time_scale, " ff=", ff)
+	_ff_hint_tick(true, ff)
 	if ff != _cascade_ff:
 		_cascade_ff = ff
 		if cascade_ticker != null and cascade_ticker.has_method("set_ff"):
@@ -10370,10 +10221,742 @@ func _sync_cascade_ff() -> void:
 			ability_slash.set_fast_holds(ff)
 
 
+func _set_time_scale(v: float) -> void:
+	Engine.time_scale = v
+	_scale_set = v
+
+
+## The player's Fight speed (1, 1.5 or 2). Always 1 outside a fight, in the tutorial,
+## and while the cabin is showing.
+func _fight_speed() -> float:
+	if in_tutorial or sfx == null or not ("game_speed" in sfx):
+		return 1.0
+	if not (phase in FIGHT_SPEED_PHASES):
+		return 1.0
+	if home_cabin != null and home_cabin.visible:
+		return 1.0
+	return GAME_SPEED.clean(float(sfx.game_speed))
+
+
+## The engine time scale the game should sit at right now, without fast-forward.
+func _anim_scale() -> float:
+	return GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), false)
+
+
+## Holding the left mouse button during a cascade fast-forwards, like Shift. Clicks are
+## ignored during a cascade anyway, so a short press does nothing and a hold speeds up.
+func _ff_mouse_held() -> bool:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_ff_mouse_armed = true
+		_ff_mouse_since = -1
+		return false
+	if not _ff_mouse_armed:
+		return false
+	var now: int = Time.get_ticks_msec()
+	if _ff_mouse_since < 0:
+		_ff_mouse_since = now
+	return now - _ff_mouse_since >= FF_MOUSE_HOLD_MS
+
+
+## Nib's run coaching: one-time hints for a player who is making the mistake.
+func _coach_note(what: String) -> void:
+	if in_tutorial or _qa_instant() or home_cabin == null or not home_cabin.has_method("note_coach_seen"):
+		return
+	home_cabin.note_coach_seen(what)
+
+
+func _coach_facts() -> Dictionary:
+	var said := {}
+	var holds_block := false
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(items_by_id.get(str(it.get("card_id", "")), {}).get("card_color", "")) == "blk":
+			holds_block = true
+			break
+	for hint in RUN_COACH.HINTS:
+		if not home_cabin.needs_lesson("coach." + hint):
+			said[hint] = true
+	var boss_on_wheel := false
+	for m in wheel:
+		if typeof(m) == TYPE_DICTIONARY and str(m.get("kind", "")) == "monster" and _tier_of(m) >= MOMENT_RULES.BOSS_RANK:
+			boss_on_wheel = true
+			break
+	return {
+		"said": said,
+		## Only someone who finished the full tutorial has been taught Moves, Bosses and
+		## the automatic re-Spin. Everyone else gets those in their first real dungeon.
+		"needs_late": not (bool(home_cabin.tutorial_done) and not bool(home_cabin.get("tutorial_short"))),
+		"boss_on_wheel": boss_on_wheel,
+		"tutorial_done": bool(home_cabin.tutorial_done),
+		"spins": _coach_spins,
+		"last_hint_spin": _coach_last_hint_spin,
+		"hand": hotbar.size(),
+		"hand_limit": HAND_LIMIT,
+		"hovered": home_cabin.has_coach_seen("hovered"),
+		"blocked": home_cabin.has_coach_seen("blocked"),
+		"moved": home_cabin.has_coach_seen("moved"),
+		"undone": home_cabin.has_coach_seen("undone"),
+		"holds_block": holds_block,
+		"moves_left": moves_left,
+	}
+
+
+## At the start of a dungeon, while the wheel waits for the player's first Spin.
+## Between fights the wheel Spins by itself, so those hints go through
+## _coach_before_auto_spin instead, which holds that Spin until Nib is done.
+func _maybe_queue_coach() -> void:
+	if _coach_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	if not _await_first_spin:
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	## The New! lesson goes first while it is still waiting to be said. (Its queued mark
+	## stays up for the rest of the session, so that mark alone must not block coaching.)
+	if _lesson_new_mark_queued and home_cabin.needs_lesson("new_mark"):
+		return
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	_coach_queued = true
+	call_deferred("_play_coach")
+
+
+func _coach_target(kind: String) -> Control:
+	var node: Control = null
+	match kind:
+		"hand":
+			if hotbar_box != null:
+				for c in hotbar_box.get_children():
+					if c is Control and (c as Control).visible:
+						node = c
+						break
+		"spin":
+			node = btn_spin
+		"rules":
+			node = rules_btn
+		"moves":
+			node = btn_move_left
+		"undo":
+			node = btn_undo
+	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
+		return null
+	return node
+
+
+func _coach_before_auto_spin() -> void:
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	## A run with no screen has nobody to click Nib's line away. The play-test bot, the
+	## soft-lock fuzzer and the self-tests must never sit here waiting. Tests of the wait
+	## itself opt in.
+	if DisplayServer.get_name() == "headless" and not coach_hold_headless:
+		return
+	## The New! lesson is queued for the end of this frame. Let it open, then wait it out,
+	## so Nib is never talking over a turning wheel.
+	if _lesson_new_mark_queued and home_cabin != null and home_cabin.needs_lesson("new_mark"):
+		await get_tree().process_frame
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		await _run_lesson_dialog.finished
+		return
+	if _coach_queued or phase != "ready":
+		return
+	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
+		return
+	if RUN_COACH.due(_coach_facts()) == "":
+		return
+	await _play_coach()
+
+
+func _play_coach() -> void:
+	_coach_queued = false
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready" or home_cabin == null:
+		return
+	if _run_lesson_dialog != null and _run_lesson_dialog.is_open():
+		return
+	if rules_card != null and rules_card.is_open():
+		return
+	var hint: String = RUN_COACH.due(_coach_facts())
+	if hint == "":
+		return
+	home_cabin.mark_lesson_said("coach." + hint)
+	_coach_last_hint_spin = _coach_spins
+	_telem("coach_hint", {"hint": hint, "spins": _coach_spins})
+	## One speech box for the whole hint. The pointer moves as the lines change.
+	var ks: Array = RUN_COACH.keys(hint)
+	_coach_line_kinds.clear()
+	for key in ks:
+		_coach_line_kinds.append(RUN_COACH.target(str(key)))
+	var first: String = _coach_line_kinds[0] if not _coach_line_kinds.is_empty() else ""
+	await _say_run_lesson(ks, _coach_target(first), _coach_line_kinds.has("hand"), RUN_COACH.fallbacks(hint))
+	_coach_line_kinds.clear()
+
+
+## --- Resume after closing the tab. ---
+## The game saves at one place only: the packing room between dungeons. Closing the tab
+## there keeps the descent; the title screen then offers to pick it up at that same
+## room. The save is thrown away the moment the player walks on (deeper or home), so
+## closing the tab in the middle of a dungeon still loses the run, as it always has.
+
+## Unattended test runs share one save folder, so they write no descent save unless a
+## test of this feature asks for it.
+var descent_save_headless: bool = false
+
+
+func _descent_save_write() -> void:
+	if not _campaign_on or _campaign == null or in_tutorial or _endless_run() or not in_delve:
+		return
+	if DisplayServer.get_name() == "headless" and not descent_save_headless:
+		return
+	var run: Dictionary = _campaign.state.get("run", {})
+	if not bool(run.get("active", false)):
+		return
+	var snap := {
+		"v": 1,
+		"biome_index": int(run.get("biome_index", 0)),
+		"dungeon_index": dungeon_index,
+		"dungeons_cleared": dungeons_cleared,
+		"uid_seq": uid_seq,
+		"hotbar": hotbar.duplicate(true),
+		"recycle_keep": _recycle_keep_uids.keys(),
+		"outing": _outing.duplicate(true),
+	}
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var(snap)
+	f.close()
+
+
+func _descent_save_clear() -> void:
+	if not FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+		return
+	## Empty it first, then remove it. In a browser only a finished write is certain to
+	## reach the browser's storage, so a bare delete could come back after a reload. An
+	## empty file is read as "no descent" everywhere.
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+	if f != null:
+		f.close()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CAMPAIGN_SHELL.DESCENT_PATH))
+
+
+## The saved descent, or {} when there is none that can be trusted: the file must read
+## cleanly, match the run the campaign save says is in progress, and hold only items
+## this build still has.
+func _descent_save_read() -> Dictionary:
+	if _campaign == null or not FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+		return {}
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.READ)
+	if f == null or f.get_length() < 8:
+		return {}
+	var raw: Variant = f.get_var()
+	f.close()
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var snap: Dictionary = raw
+	if int(snap.get("v", 0)) != 1 or typeof(snap.get("hotbar", null)) != TYPE_ARRAY:
+		return {}
+	var run: Dictionary = _campaign.state.get("run", {})
+	if not bool(run.get("active", false)) or bool(run.get("endless", false)):
+		return {}
+	if int(run.get("biome_index", -1)) != int(snap.get("biome_index", -2)):
+		return {}
+	for it in snap["hotbar"]:
+		if typeof(it) != TYPE_DICTIONARY or not items_by_id.has(str((it as Dictionary).get("card_id", ""))):
+			return {}
+	return snap
+
+
+func descent_waiting() -> bool:
+	return not _descent_save_read().is_empty()
+
+
+## At boot: a run still marked as in progress with no usable save behind it is over.
+func _descent_boot_check() -> void:
+	if _campaign == null:
+		return
+	if not bool(_campaign.state.get("run", {}).get("active", false)):
+		_descent_save_clear()
+		return
+	if _descent_save_read().is_empty():
+		_descent_save_clear()
+		CAMPAIGN_SHELL.end_run(_campaign.state)
+		_campaign.write()
+
+
+## "Resume descent" on the title screen: back to the packing room, hand as it was.
+func _playtest_resume_descent() -> void:
+	var snap: Dictionary = _descent_save_read()
+	if snap.is_empty():
+		_descent_boot_check()
+		_playtest_continue()
+		return
+	_telem("funnel", {"step": "hub_resume_descent"})
+	if playtest_hub:
+		playtest_hub.close_hub()
+	_music_leave_title_menu()
+	_close_playtest_teaser()
+	if _playtest_preset == "":
+		_set_playtest_preset("continue")
+	if settings_ui:
+		settings_ui.close_menu()
+	_session("scene", "campaign")
+	_hide_cabin_for_run()
+	_reset_run()
+	_campaign_on = true
+	in_delve = true
+	var run: Dictionary = _campaign.state.get("run", {})
+	var biome_i: int = int(run.get("biome_index", 0))
+	if playtest_commitment != null:
+		playtest_commitment.note_run_start(false, biome_i)
+		playtest_commitment.note_biome(biome_i)
+	hotbar = (snap["hotbar"] as Array).duplicate(true)
+	uid_seq = maxi(uid_seq, int(snap.get("uid_seq", 0)))
+	for it in hotbar:
+		uid_seq = maxi(uid_seq, int((it as Dictionary).get("uid", 0)))
+	dungeon_index = int(snap.get("dungeon_index", biome_i + 1))
+	dungeons_cleared = int(snap.get("dungeons_cleared", 0))
+	_recycle_keep_uids.clear()
+	for k in snap.get("recycle_keep", []):
+		_recycle_keep_uids[int(k)] = true
+	_outing = (snap.get("outing", {}) as Dictionary).duplicate(true) if typeof(snap.get("outing", null)) == TYPE_DICTIONARY else {}
+	_postcard_pending = {}
+	hp = HP_MAX
+	var biome_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	_sync_dungeon_biome(biome_id)
+	_sync_biome_ambient(biome_id)
+	if sfx:
+		if sfx.has_method("music_biome_dungeon"):
+			sfx.music_biome_dungeon(biome_id)
+		if sfx.has_method("music_after_dungeon_clear"):
+			sfx.music_after_dungeon_clear()
+	_endless_hud_hide()
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
+	_clear_committed = true
+	_clear_resolving = false
+	_delve_busy = false
+	phase = "rest"
+	facing_index = -1
+	_reset_carry3_for_rest()
+	if rope_exit != null:
+		rope_exit.open_instant = true
+	_log("on_click", "Resume descent")
+	_sync_playtest_chrome()
+	_refresh()
+	## The title takes a moment to fade, and the rope room stays hidden under it.
+	## Draw the room again once the title has really gone.
+	for i in 90:
+		if playtest_hub == null or not playtest_hub.visible:
+			break
+		await get_tree().process_frame
+	if phase == "rest" and in_delve:
+		_sync_playtest_chrome()
+		_refresh()
+
+
+## --- The outing record: tally, journal entry, postcard, Grandpa's dare. ---
+
+func _outing_begin() -> void:
+	_postcard_pending = {}
+	_outing = {}
+	if _campaign == null or in_tutorial:
+		return
+	var deeper: bool = CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2")
+	_outing = {
+		"open": true,
+		"start": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
+		"bosses": [],
+		"moment": "",
+		"exact": 0,
+		"boss_blocked": false,
+		"last_heart": false,
+		"moves": 0,
+		"clean_clears": 0,
+		"used": {},
+		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
+	}
+
+
+func _outing_open() -> bool:
+	return bool(_outing.get("open", false))
+
+
+func _outing_bump(what: String) -> void:
+	if _outing_open():
+		_outing[what] = int(_outing.get(what, 0)) + 1
+
+
+func _outing_note_beaten(m: Dictionary) -> void:
+	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
+		return
+	var nm: String = _title_case(str(m.get("name", ""))).strip_edges()
+	if nm != "":
+		(_outing["bosses"] as Array).append(nm)
+		_outing["boss_id"] = str(m.get("card_id", ""))
+
+
+func _outing_note_moment(kind: String) -> void:
+	if not _outing_open() or kind == "":
+		return
+	_outing["moment"] = RUN_RECORD.best_moment(str(_outing.get("moment", "")), kind)
+	match kind:
+		"exact":
+			_outing_bump("exact")
+		"boss_blocked":
+			_outing["boss_blocked"] = true
+		"last_heart":
+			_outing["last_heart"] = true
+
+
+func _outing_note_used(it: Dictionary) -> void:
+	if _outing_open() and int(it.get("uid", -1)) >= 0:
+		(_outing["used"] as Dictionary)[str(int(it.get("uid", -1)))] = true
+
+
+## What is in the hand right now, as the journal will remember it: names, which are new
+## finds, how many, and whether a Rare is still untouched. Tokens never come home.
+func _outing_hand() -> Dictionary:
+	var out := {"items": [], "new": [], "rare_unused": false, "face_item": ""}
+	var used: Dictionary = _outing.get("used", {})
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var cid: String = str(it.get("card_id", ""))
+		if cid == "" or BucketRules.is_token(items_by_id.get(cid, {})):
+			continue
+		if bool(it.get("spent", false)) and not bool(it.get("keep_after", false)):
+			continue
+		var nm: String = str(it.get("name", "")).strip_edges()
+		if nm == "":
+			nm = str(items_by_id.get(cid, {}).get("name", cid))
+		nm = _title_case(nm)
+		(out["items"] as Array).append(nm)
+		var on_board: bool = home_cabin != null and home_cabin.has_method("is_cabinet_claimed") and home_cabin.is_cabinet_claimed(cid)
+		if not on_board:
+			(out["new"] as Array).append(nm)
+		## The picture: a new find if there is one, else the first thing in the hand.
+		if str(out["face_item"]) == "" or (not on_board and (out["new"] as Array).size() == 1):
+			out["face_item"] = cid
+		if _item_rank_tier(it) >= 3 and not used.has(str(int(it.get("uid", -1)))):
+			out["rare_unused"] = true
+	return out
+
+
+## The fall, noted while the hand and the monster are still on the table. Undo takes it
+## back; only going home (or starting over) makes it final.
+func _outing_note_down() -> void:
+	if not _outing_open():
+		return
+	var ctx: Dictionary = _defeat_report_ctx()
+	var hand: Dictionary = _outing_hand()
+	var by_id := ""
+	if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster" and not _monster_shrouded(wheel[facing_index]):
+		by_id = str(wheel[facing_index].get("card_id", ""))
+	_outing["down"] = {"by": str(ctx.get("monster", "")), "by_id": by_id, "items": hand["items"], "new": hand["new"], "face_item": hand.get("face_item", "")}
+
+
+## Write the outing into the journal. Runs once per outing, from the two places every
+## outing ends: banking the haul (home) or abandoning the run (lost).
+func _outing_close(outcome: String) -> void:
+	if not _outing_open() or _campaign == null:
+		return
+	_outing["open"] = false
+	var home: bool = outcome == "home"
+	var hand: Dictionary = _outing_hand()
+	var down: Dictionary = _outing.get("down", {}) if typeof(_outing.get("down", null)) == TYPE_DICTIONARY else {}
+	if not home and not down.is_empty():
+		hand["items"] = down.get("items", [])
+		hand["new"] = down.get("new", [])
+		hand["face_item"] = down.get("face_item", "")
+	var face: String = str(down.get("by_id", "")) if not home else str(_outing.get("boss_id", ""))
+	var face_kind := "monster"
+	if face == "":
+		face = str(hand.get("face_item", ""))
+		face_kind = "item"
+	var dare: String = str(_outing.get("dare", ""))
+	var tally := {
+		"home": home,
+		"dungeons": dungeons_cleared,
+		"moves": int(_outing.get("moves", 0)),
+		"exact": int(_outing.get("exact", 0)),
+		"boss_blocked": bool(_outing.get("boss_blocked", false)),
+		"last_heart": bool(_outing.get("last_heart", false)),
+		"clean_clears": int(_outing.get("clean_clears", 0)),
+		"bosses": _outing.get("bosses", []),
+		"hand": (hand["items"] as Array).size(),
+		"rare_unused": bool(hand.get("rare_unused", false)),
+	}
+	var rec: Dictionary = RUN_RECORD.build({
+		"when": Time.get_date_string_from_system(),
+		"outcome": "home" if home else "lost",
+		"start": str(_outing.get("start", "")),
+		"area": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
+		"dungeons": dungeons_cleared,
+		"by": str(down.get("by", "")) if not home else "",
+		"items": hand["items"],
+		"new": hand["new"],
+		"bosses": _outing.get("bosses", []),
+		"moment": str(_outing.get("moment", "")),
+		"dare": dare,
+		"dare_done": RUN_DARES.done(dare, tally),
+		"quip": randi() % 60,
+		"face": face,
+		"face_kind": face_kind,
+	})
+	if home_cabin != null:
+		home_cabin.add_run_record(rec)
+	_postcard_pending = rec
+	_telem("outing_end", {
+		"outcome": str(rec["outcome"]),
+		"dungeons": dungeons_cleared,
+		"bosses": (rec["bosses"] as Array).size(),
+		"dare": dare,
+		"dare_done": bool(rec["dare_done"]),
+	})
+
+
+func _build_postcard_btn() -> void:
+	if postcard_btn != null:
+		return
+	postcard_btn = _pill(PLAYER_COPY.text("postcard.tag", "Postcard"), Color("3a3220"), Color("e8c36a"), _open_postcard)
+	postcard_btn.name = "PostcardTag"
+	postcard_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	postcard_btn.z_index = 120
+	postcard_btn.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	postcard_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	postcard_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	postcard_btn.visible = false
+	add_child(postcard_btn)
+
+
+## The corner tags stack upward from the bottom right, with no gaps for hidden ones.
+func _layout_corner_tags() -> void:
+	var slot := 0
+	for b in [playtest_fab, postcard_btn, whats_new_btn]:
+		if b == null or not (b as Control).visible:
+			continue
+		(b as Control).offset_left = -200
+		(b as Control).offset_right = -16
+		(b as Control).offset_top = -64 - 56 * slot
+		(b as Control).offset_bottom = -16 - 56 * slot
+		slot += 1
+
+
+## Opens the postcard for the outing just finished, or for any outing in the journal.
+func _open_postcard(rec: Dictionary = {}) -> void:
+	var show: Dictionary = rec if not rec.is_empty() else _postcard_pending
+	if show.is_empty() or in_tutorial:
+		return
+	if postcard_card == null:
+		postcard_card = POSTCARD.new()
+		add_child(postcard_card)
+		postcard_card.setup()
+		postcard_card.copied.connect(func(_t: String) -> void: _telem("postcard_copy", {}))
+	postcard_card.open_postcard(show)
+	if rec.is_empty():
+		_postcard_pending = {}
+	_telem("postcard_open", {"outcome": str(show.get("outcome", ""))})
+	if sfx:
+		sfx.play("open", -12.0)
+	_sync_playtest_chrome()
+
+
+## The "What's new" tag sits above Feedback while an unread note is waiting, at the
+## cabin only. Reading the note puts it away until the next one.
+var _corner_tag_timer: Timer = null
+
+
+func _corner_tag_watch(on: bool) -> void:
+	if _corner_tag_timer == null:
+		if not on:
+			return
+		_corner_tag_timer = Timer.new()
+		_corner_tag_timer.name = "CornerTagWatch"
+		_corner_tag_timer.wait_time = 0.4
+		_corner_tag_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+		_corner_tag_timer.timeout.connect(_sync_playtest_chrome)
+		add_child(_corner_tag_timer)
+	if on and _corner_tag_timer.is_stopped():
+		_corner_tag_timer.start()
+	elif not on and not _corner_tag_timer.is_stopped():
+		_corner_tag_timer.stop()
+
+
+func _build_whats_new_btn() -> void:
+	if whats_new_btn != null:
+		return
+	whats_new_btn = _pill(PLAYER_COPY.text("whats_new.tag", "What's new"), Color("3a3220"), Color("e8c36a"), _open_whats_new)
+	whats_new_btn.name = "WhatsNewTag"
+	whats_new_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	whats_new_btn.z_index = 120
+	whats_new_btn.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	whats_new_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	whats_new_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	whats_new_btn.visible = false
+	add_child(whats_new_btn)
+
+
+func whats_new_due() -> bool:
+	if home_cabin == null:
+		return false
+	var id: String = WHATS_NEW.latest_id()
+	if id == "":
+		return false
+	var key: String = WHATS_NEW.seen_key(id)
+	if home_cabin.has_coach_seen(key):
+		return false
+	if _whats_new_fresh:
+		## Nothing to catch up on. Remember that once the game has a save to remember it in.
+		if home_cabin.has_save():
+			home_cabin.note_coach_seen(key)
+		return false
+	return true
+
+
+func _open_whats_new() -> void:
+	if in_tutorial or not _cabin_up():
+		return
+	if whats_new_card == null:
+		whats_new_card = WHATS_NEW.new()
+		add_child(whats_new_card)
+		whats_new_card.setup()
+	whats_new_card.open_card(BuildStamp.cached_text())
+	if not whats_new_card.is_open():
+		return
+	if home_cabin != null:
+		home_cabin.note_coach_seen(WHATS_NEW.seen_key(WHATS_NEW.latest_id()))
+	_telem("whats_new_read", {"note": WHATS_NEW.latest_id()})
+	if sfx:
+		sfx.play("open", -12.0)
+	_sync_playtest_chrome()
+
+
+## The rules card: how a fight works, and the keyword list. Never during the tutorial,
+## which teaches the same things in its own order.
+func _open_rules_card(start_page: String = "basics") -> void:
+	if in_tutorial:
+		return
+	if rules_card == null:
+		rules_card = RULES_CARD.new()
+		add_child(rules_card)
+		rules_card.setup()
+	## Let the pause menu finish closing first: it un-pauses the game as its last step,
+	## which would otherwise start the fight moving again behind the open card.
+	if settings_ui != null and settings_ui.visible:
+		await settings_ui.close_menu()
+	if fly_tip:
+		fly_tip.hide_plate()
+	rules_card.open_card(start_page)
+	if sfx:
+		sfx.play("open", -12.0)
+
+
+func _hover_text_scale() -> float:
+	if in_tutorial or sfx == null or not sfx.has_method("hover_text_scale"):
+		return 1.0
+	return float(sfx.hover_text_scale())
+
+
+## The hover box's rectangle as drawn (Control.get_global_rect ignores scale).
+func _fly_tip_rect() -> Rect2:
+	return Rect2(fly_tip.global_position, fly_tip.size * fly_tip.scale)
+
+
+## Show a moment banner. At most one per fight; the last-heart clear always shows, since
+## it belongs to the dungeon, not the fight. Never waits and never blocks input.
+func _moment(kind: String) -> void:
+	_outing_note_moment(kind)
+	if kind == "" or in_tutorial or _qa_instant():
+		return
+	if _moment_used_fight and kind != "last_heart":
+		return
+	var line: String = PLAYER_COPY.text(MOMENT_RULES.copy_key(kind), MOMENT_RULES.fallback(kind))
+	if line.strip_edges() == "":
+		return
+	_moment_used_fight = true
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(line)
+	## The dungeon-clear fanfare already plays for a last-heart clear.
+	if sfx and kind != "last_heart":
+		sfx.play("confirm_big", -10.0, 1.2)
+
+
+## Called every frame from `_sync_cascade_ff`. Teaches fast-forward the first few times a
+## cascade runs long, and stops for good once the player has used it.
+func _ff_hint_tick(in_cascade: bool, ff: bool) -> void:
+	if not in_cascade:
+		_cascade_wall_start = -1
+		_ff_hint_this_cascade = false
+		_ff_hint_show(false)
+		return
+	if sfx == null or not ("ff_hint_shown" in sfx) or in_tutorial or _qa_instant():
+		return
+	if ff:
+		if int(sfx.ff_hint_shown) < FF_HINT_LEARNED:
+			sfx.ff_hint_shown = FF_HINT_LEARNED - 1
+			sfx.note_ff_hint_shown()
+		_ff_hint_show(false)
+		return
+	var now: int = Time.get_ticks_msec()
+	if _cascade_wall_start < 0:
+		_cascade_wall_start = now
+	if _ff_hint_this_cascade or int(sfx.ff_hint_shown) >= FF_HINT_MAX_SHOWS:
+		return
+	if now - _cascade_wall_start >= FF_HINT_AFTER_MS:
+		_ff_hint_this_cascade = true
+		sfx.note_ff_hint_shown()
+		_ff_hint_show(true)
+
+
+func _ff_hint_show(on: bool) -> void:
+	if not on and _ff_hint == null:
+		return
+	if _ff_hint == null:
+		_ff_hint = Label.new()
+		_ff_hint.name = "FastForwardHint"
+		_ff_hint.process_mode = Node.PROCESS_MODE_ALWAYS
+		_ff_hint.add_theme_font_size_override("font_size", 16)
+		_ff_hint.add_theme_color_override("font_color", Color("e8c36a"))
+		_ff_hint.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_ff_hint.add_theme_constant_override("outline_size", 3)
+		_ff_hint.z_index = 120
+		_ff_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## Bottom-left, one line above the playtest note line.
+		_ff_hint.set_anchors_preset(PRESET_BOTTOM_LEFT)
+		_ff_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_ff_hint.offset_left = 16
+		_ff_hint.offset_right = 520
+		_ff_hint.offset_bottom = -222
+		_ff_hint.offset_top = -250
+		_ff_hint.modulate.a = 0.0
+		_ff_hint.visible = false
+		add_child(_ff_hint)
+	if on == _ff_hint.visible and (_ff_hint_tw == null or not _ff_hint_tw.is_valid()):
+		return
+	if on:
+		_ff_hint.text = PLAYER_COPY.text("fight.ff_hint", "Hold Shift or the mouse button to speed up")
+	if _ff_hint_tw != null and _ff_hint_tw.is_valid():
+		_ff_hint_tw.kill()
+	_ff_hint_tw = null
+	if not on:
+		_ff_hint.visible = false
+		_ff_hint.modulate.a = 0.0
+		return
+	_ff_hint.visible = true
+	_ff_hint_tw = create_tween()
+	_ff_hint_tw.set_ignore_time_scale(true)
+	_ff_hint_tw.tween_property(_ff_hint, "modulate:a", 1.0, 0.25)
+
+
 func _restore_cascade_time_scale() -> void:
 	_cascade_ff = false
-	# Cascade runs at ANIM_TIME_SCALE (x3 while Shift is held); restore the global anim scale.
-	Engine.time_scale = ANIM_TIME_SCALE
+	# Cascade runs at the fight's pace (x3 while fast-forward is held); restore that pace.
+	_set_time_scale(_anim_scale())
 	if cascade_ticker != null and cascade_ticker.has_method("set_ff"):
 		cascade_ticker.set_ff(false)
 	if ability_slash != null and ability_slash.has_method("set_fast_holds"):
@@ -10407,7 +10990,7 @@ func _hotbar_click_ok() -> bool:
 		return false
 	if _text_input_focused():
 		return false
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		return true
 	if not pending_feed.is_empty():
 		return true
@@ -10418,7 +11001,7 @@ func _hotbar_click_ok() -> bool:
 	if _item_resolve_depth > 0 and not _oligarch_forcing:
 		return false
 	## Two-pick loot / mill draft sits on top of combat. Do not punch through it.
-	if challenge_draft_ui != null and challenge_draft_ui.visible:
+	if delve_draft_ui != null and delve_draft_ui.visible:
 		return false
 	if not pending_item.is_empty():
 		return false
@@ -10643,6 +11226,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings_ui.invert_scroll = bool(home_cabin.invert_scroll)
 		settings_ui.reduce_motion = bool(home_cabin.reduce_motion)
 	_sync_commitment_pause_entry()
+	settings_ui.show_rules = not in_tutorial
+	settings_ui.show_tutorial = false
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -10681,10 +11266,6 @@ func _on_pause_mode(mode: String) -> void:
 			_start_tutorial()
 		"dive":
 			_quick_start()
-		"begin":
-			_begin_run()
-		"adventure":
-			_begin_adventure()
 		"dev":
 			_open_dev_test()
 		"latest":
@@ -10745,6 +11326,10 @@ func _build_playtest() -> void:
 	playtest_hub.brand_new.connect(_playtest_new_game)
 	playtest_hub.middle_progress.connect(_playtest_middle)
 	playtest_hub.continue_save.connect(_playtest_continue)
+	playtest_hub.descent_wanted.connect(_playtest_resume_descent)
+	## The title fades out for a moment after a choice. The corner tags (Feedback, What's
+	## new, Postcard) wait behind it, so look again once it has really gone.
+	playtest_hub.visibility_changed.connect(_sync_playtest_chrome)
 	playtest_hub.feedback_wanted.connect(func() -> void: _open_playtest_comment("", ""))
 	playtest_hub.settings_wanted.connect(_playtest_open_title_settings)
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
@@ -10868,6 +11453,7 @@ func _show_playtest_hub(over_still: bool = false) -> void:
 	if playtest_feedback:
 		playtest_feedback.force_close()
 	var can_continue: bool = home_cabin != null and home_cabin.has_save()
+	playtest_hub.descent_waiting = can_continue and descent_waiting()
 	playtest_hub.open_hub(can_continue, over_still)
 	## Hub is the only playtest surface that owns Dungeon Quest (`title_theme`).
 	if sfx and sfx.has_method("music_title_menu"):
@@ -11428,6 +12014,7 @@ func _telem(event_name: String, props: Dictionary = {}) -> void:
 
 
 func _on_cabin_arrive_settled(kind: String) -> void:
+	_sync_playtest_chrome()
 	if playtest_commitment == null:
 		return
 	playtest_commitment.note_homecoming_settled(str(kind))
@@ -11553,6 +12140,7 @@ func _wire_title_settings_panel_once() -> void:
 
 func _playtest_start_over() -> void:
 	_telem("funnel", {"step": "hub_start_over"})
+	_descent_save_clear()
 	_wipe_playtest_progress_keep_anon()
 	if playtest_commitment_picker:
 		playtest_commitment_picker.close_picker()
@@ -11744,7 +12332,7 @@ func _playtest_payload(extra: Dictionary) -> Dictionary:
 	var out := {
 		"preset": _playtest_preset,
 		"when": Time.get_datetime_string_from_system(true, true),
-		"build": "%s %s" % [OS.get_name(), Engine.get_architecture_name()],
+		"build": "%s %s, build %s" % [OS.get_name(), Engine.get_architecture_name(), BuildStamp.cached_text()],
 		"source": "editor" if OS.has_feature("editor") else "export",
 	}
 	if session_log:
@@ -11876,6 +12464,22 @@ func _sync_playtest_chrome() -> void:
 	if playtest_fab:
 		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not pack_up and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
+	if whats_new_btn:
+		## Not during the walk home either: the tags turn up once the hero is indoors.
+		var walking_home: bool = home_cabin != null and home_cabin.has_method("arriving") and home_cabin.arriving()
+		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip and not walking_home
+		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
+		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
+		var want_new: bool = tags_ok and whats_new_due()
+		var want_card: bool = tags_ok and not _postcard_pending.is_empty()
+		if whats_new_btn.visible != want_new:
+			whats_new_btn.visible = want_new
+		if postcard_btn and postcard_btn.visible != want_card:
+			postcard_btn.visible = want_card
+		## These two wait on things that end quietly (Nib finishing a line, a scene, the
+		## walk home), so while either could still turn up, look again a few times a second.
+		_corner_tag_watch(_cabin_up() and (whats_new_due() or not _postcard_pending.is_empty()))
+	_layout_corner_tags()
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
 		## The hint sits on Play Latest. Hide it while those dev buttons are up.
@@ -11908,8 +12512,6 @@ func _apply_overlay_copy() -> void:
 		overlay_tut.text = PLAYER_COPY.text("title.how_to_play", "How to Play")
 	if overlay_dive:
 		overlay_dive.text = PLAYER_COPY.text("title.dive_in", "Dive In")
-	if overlay_adventure:
-		overlay_adventure.text = PLAYER_COPY.text("title.adventure", "Challenge Mode")
 	if overlay_home:
 		overlay_home.text = PLAYER_COPY.text("title.home", "Home")
 	if overlay_continue:
@@ -12150,7 +12752,7 @@ func _write_catalog() -> bool:
 	if f == null:
 		push_error("Could not write catalog")
 		return false
-	f.store_string(JSON.stringify(catalog, "\t"))
+	f.store_string(STABLE_JSON.stringify(catalog))
 	return true
 
 
@@ -12251,6 +12853,8 @@ func _on_slice_hovered(index: int) -> void:
 		return
 	if _deck_hovering:
 		return
+	if in_delve and index >= 0 and index < wheel.size():
+		_coach_note("hovered")
 	if index < 0 or index >= wheel.size():
 		_hover_slice = -1
 		if _deck_hovering:
@@ -12346,7 +12950,7 @@ func _bribe_at(index: int) -> void:
 	_sync_wheel_stats()
 	drafts_left -= 1
 	if drafts_left > 0:
-		_draw_offer("draft")
+		_draw_offer()
 	else:
 		phase = "ready"
 		_sort_hotbar()
@@ -12471,7 +13075,7 @@ func _on_spin() -> void:
 		tut_forced = _tutorial_spin_index()
 		if tut_forced >= 0:
 			idx = tut_forced
-	var clicked: int = challenge_aim
+	var clicked: int = delve_aim
 	var flee_rand: bool = _flee_random_spin
 	_flee_random_spin = false
 	var tri: Array[int] = []
@@ -12479,18 +13083,18 @@ func _on_spin() -> void:
 		tri = _triclops_seats()
 	if not tri.is_empty():
 		idx = tri[rng.randi_range(0, tri.size() - 1)]
-		if adventure and not flee_rand and clicked >= 0 and clicked < wheel.size() and str(wheel[clicked].get("card_id", "")) != "three_seeker":
+		if in_delve and not flee_rand and clicked >= 0 and clicked < wheel.size() and str(wheel[clicked].get("card_id", "")) != "three_seeker":
 			await _triclops_sorry(idx)
 	elif tut_forced < 0 and flee_rand:
-		_challenge_force_spin = false
+		_delve_force_spin = false
 	elif tut_forced < 0 and _click_choose_fight():
-		_challenge_force_spin = false
-		if challenge_aim >= 0 and pool.find(challenge_aim) >= 0:
-			idx = challenge_aim
-	elif tut_forced < 0 and adventure:
-		_challenge_force_spin = false
+		_delve_force_spin = false
+		if delve_aim >= 0 and pool.find(delve_aim) >= 0:
+			idx = delve_aim
+	elif tut_forced < 0 and in_delve:
+		_delve_force_spin = false
 	var mag_mode: String = _armed_magnet_mode()
-	if tri.is_empty() and tut_forced < 0 and not adventure and mag_mode != "" and not flee_rand:
+	if tri.is_empty() and tut_forced < 0 and not in_delve and mag_mode != "" and not flee_rand:
 		idx = _magnet_pick(pool, mag_mode == "high")
 		_magnet_pending_consume = mag_mode
 	## Scripted tutorial land wins. Chain and similar "spin that seat" items must not steal it.
@@ -12499,14 +13103,14 @@ func _on_spin() -> void:
 		if land_i >= 0 and pool.find(land_i) >= 0:
 			idx = land_i
 	_spin_land_uid = -1
-	challenge_aim = -1
+	delve_aim = -1
 	if wheel_view:
 		wheel_view.selected_index = -1
 	if _undo_inflight:
 		# Keep the item snapshot (Bag of Holding, Boot, …). Spinning the next
 		# owner is still that same click — Undo must rewind all of it.
 		_unspin_armed = false
-	elif _click_choose_fight() and adventure and not in_tutorial:
+	elif _click_choose_fight() and in_delve and not in_tutorial:
 		_undo_stack.append(_capture_run())
 		_redo_stack.clear()
 		_unspin_armed = true
@@ -12515,6 +13119,9 @@ func _on_spin() -> void:
 		_undo_wall()
 		_unspin_armed = false
 	_await_first_spin = false
+	_moment_used_fight = false
+	if in_delve and not in_tutorial:
+		_coach_spins += 1
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -12534,6 +13141,8 @@ func _on_spin() -> void:
 		sfx.play("whoosh", -12.0, 0.9)
 	# Warm landing portrait/art while the wheel spins so the land frame stays light.
 	_preload_spin_land(idx)
+	if "spin_speed" in wheel_view:
+		wheel_view.spin_speed = _fight_speed()
 	await wheel_view.spin_to(idx)
 	if phase != "spinning":
 		FRAME_METRICS.span_cancel("spin_to_callout")
@@ -13081,7 +13690,7 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 	else:
 		if combat_stage:
 			await combat_stage.vanish()
-	if wheel_view and facing_index >= 0 and not adventure and not _tutorial_keeps_seat() and not _tut_hold_deck_refill and not _tut_defer_slice_close:
+	if wheel_view and facing_index >= 0 and not in_delve and not _tutorial_keeps_seat() and not _tut_hold_deck_refill and not _tut_defer_slice_close:
 		await wheel_view.collapse_slice(facing_index)
 
 
@@ -13096,7 +13705,7 @@ func _play_leave_visuals() -> void:
 		return
 	if combat_stage:
 		await combat_stage.vanish()
-	if wheel_view and facing_index >= 0 and not adventure and not _tutorial_keeps_seat():
+	if wheel_view and facing_index >= 0 and not in_delve and not _tutorial_keeps_seat():
 		await wheel_view.collapse_slice(facing_index)
 
 
@@ -13310,6 +13919,13 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return 0
 	blk = int(swing["blk"])
+	if hit_n <= 1:
+		_moment_swing_leak = false
+	if incoming > 0 or pierce:
+		_moment_swing_leak = true
+	## Only on the swing's last hit, and only if every hit of it was stopped.
+	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
+		_moment("boss_blocked")
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
 	var before_hp: int = hp
@@ -13471,7 +14087,7 @@ func _player_down(skip_pose: bool = false) -> void:
 		if wheel_view and wheel_view.has_method("play_hero"):
 			wheel_view.play_hero("death")
 		_player_play("defeat")
-	if adventure and not in_tutorial:
+	if in_delve and not in_tutorial:
 		_advance_bucket_counter()
 	phase = "defeat"
 	_log("end", "dead")
@@ -13495,16 +14111,65 @@ func _player_down(skip_pose: bool = false) -> void:
 	if player_stage:
 		player_stage.hide_stage()
 	_hide_hypno()
+	## Gather the run report before the hand and the facing seat are cleared.
+	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
+		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
+	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1
 	_refresh()
 	_kick_defeat_spotlight(skip_pose)
 
 
+## Facts for the defeat screen's report (see scripts/defeat_report.gd).
+func _defeat_report_ctx() -> Dictionary:
+	var ctx := {"dungeon": dungeon_index, "items": []}
+	if facing_index >= 0 and facing_index < wheel.size():
+		var m: Dictionary = wheel[facing_index]
+		if str(m.get("kind", "")) == "monster":
+			if _monster_shrouded(m):
+				ctx["monster"] = PLAYER_COPY.text("defeat.report.unseen", "Something you never saw")
+			else:
+				ctx["monster"] = str(m.get("name", "")).strip_edges()
+	var haul_ids: Array = []
+	var haul_pools := {}
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var cid: String = str(it.get("card_id", ""))
+		if cid == "":
+			continue
+		## Used up this fight: it was never coming home, so it is not "lost".
+		if bool(it.get("spent", false)) and not bool(it.get("keep_after", false)):
+			continue
+		var token: bool = BucketRules.is_token(items_by_id.get(cid, {}))
+		var on_board: bool = false
+		if home_cabin != null:
+			if home_cabin.has_method("is_cabinet_claimed"):
+				on_board = home_cabin.is_cabinet_claimed(cid)
+			elif home_cabin.has_method("is_swiped"):
+				on_board = home_cabin.is_swiped(cid)
+		var nm: String = str(it.get("name", "")).strip_edges()
+		if nm == "":
+			nm = str(items_by_id.get(cid, {}).get("name", cid))
+		(ctx["items"] as Array).append({"name": nm, "new": not token and not on_board})
+		if not token:
+			haul_ids.append(cid)
+			haul_pools[cid] = _campaign_pool_of_item(cid)
+	if _campaign_on and _campaign != null:
+		var pool: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		ctx["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, pool)
+		if not _endless_run():
+			ctx["board_quota"] = CAMPAIGN_SHELL.quota_of(_campaign.rules)
+			ctx["board_have"] = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
+			ctx["board_would"] = CAMPAIGN_SHELL.project_cabinet_count(_campaign.state, pool, haul_ids, haul_pools)
+	return ctx
+
+
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	var token: int = _undo_gen
-	if adventure:
-		await _challenge_after_fight()
+	if in_delve:
+		await _delve_after_fight()
 		_clear_fight_input_lock()
 		return
 	if _undo_stale(token):
@@ -13518,7 +14183,7 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	if _tutorial_keeps_seat():
 		await _tutorial_replace_with_deck(facing_index)
 		facing_index = -1
-	elif in_tutorial and not _tut_free and left_id == "golem" and not challenge_deck.is_empty():
+	elif in_tutorial and not _tut_free and left_id == "golem" and not delve_deck.is_empty():
 		## Golem #1 leaves an empty seat; B21 draws Golem #2 into it.
 		_tut_hold_deck_refill = true
 		_tut_pending_empty_seat = facing_index
@@ -13609,7 +14274,7 @@ func _maybe_auto_spin() -> void:
 	await _close_fight_item_use()
 	if phase == "devtest":
 		return
-	if _qa_busy() and not _is_adventure_mode():
+	if _qa_busy() and not in_delve:
 		return
 	if _await_first_spin:
 		return
@@ -13623,11 +14288,16 @@ func _maybe_auto_spin() -> void:
 			return
 	if _monsters_left() <= 0:
 		return
+	## Between fights the wheel Spins again on its own. If Nib has a hint due, she says it
+	## now and the Spin waits for her. With nothing due this returns at once.
+	await _coach_before_auto_spin()
+	if phase != "ready" or _monsters_left() <= 0:
+		return
 	_trace_resolve("auto-spin wait n=%s" % _monsters_left())
 	# One process frame so hotbar/layout from the draft commit paints; no 0.15s
 	# dead air between draft confirm and Spin (feel D).
 	await get_tree().process_frame
-	if _qa_busy() and not _is_adventure_mode():
+	if _qa_busy() and not in_delve:
 		return
 	_trace_resolve("auto-spin after settle phase=%s" % phase)
 	# Wait only for ticket release — Spin may start while the last banner fades.
@@ -13636,7 +14306,7 @@ func _maybe_auto_spin() -> void:
 	await _await_beggar_marks()
 	# One Spin at a time. Flee / a poison death can finish a fight while this
 	# lock is still held, so the inner auto-spin would skip and leave Ready
-	# with monsters still on the wheel (no Spin button in Adventure).
+	# with monsters still on the wheel (no Spin button in a delve).
 	if _auto_spin_lock:
 		if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_mark_busy():
 			_auto_spin_again = true
@@ -13755,6 +14425,7 @@ func _capture_run() -> Dictionary:
 		"num_items_at_combat": num_items_at_combat,
 		"mobs_defeated": mobs_defeated,
 		"hp_loss_events": hp_loss_events,
+		"outing": _outing.duplicate(true),
 		"bleed_hold": _bleed_hold,
 		"bleed_losses": _bleed_losses,
 		"lost_hp_this_combat": lost_hp_this_combat,
@@ -13784,10 +14455,10 @@ func _capture_run() -> Dictionary:
 		"monster_pool": monster_pool.duplicate(true),
 		"dungeons_cleared": dungeons_cleared,
 		"dungeon_index": dungeon_index,
-		"challenge_deck": challenge_deck.duplicate(true),
-		"challenge_aim": challenge_aim,
+		"delve_deck": delve_deck.duplicate(true),
+		"delve_aim": delve_aim,
 		"await_first_spin": _await_first_spin,
-		"adventure_seat_tiers": adventure_seat_tiers.duplicate(true),
+		"delve_seat_tiers": delve_seat_tiers.duplicate(true),
 		"moves_left": moves_left,
 	}
 
@@ -13801,7 +14472,7 @@ func _await_bound_tween(tw: Tween) -> void:
 
 
 ## Cancel every in-flight fight coroutine / tween / busy lock. Safe when the
-## Undo stack is empty (Challenge / staging Spin walls the stack): board stays
+## Undo stack is empty (delve / staging Spin walls the stack): board stays
 ## as-is, but snaps / lunges / banners / item resolves must stop so input cannot
 ## soft-lock and killed tweens cannot hang forever.
 func _undo_invalidate_inflight() -> void:
@@ -13818,7 +14489,7 @@ func _undo_invalidate_inflight() -> void:
 	_clear_resolving = false
 	_flushing_holes = false
 	_move_busy = false
-	_adventure_busy = false
+	_delve_busy = false
 	if ability_slash != null and ability_slash.has_method("abort_all"):
 		ability_slash.abort_all()
 	if combat_stage != null:
@@ -14012,7 +14683,7 @@ func _undo_finish_item() -> void:
 
 func _undo_kill_motion() -> void:
 	_walker_busy = false
-	_adventure_busy = false
+	_delve_busy = false
 	_move_busy = false
 	_flushing_holes = false
 	_auto_spin_lock = false
@@ -14050,11 +14721,11 @@ func _undo_clear_stray_cards() -> void:
 
 func _abort_open_loot() -> void:
 	_loot_epoch += 1
-	_challenge_loot_wait = false
-	_challenge_pending_gain = {}
-	_challenge_pair.clear()
-	if challenge_draft_ui:
-		challenge_draft_ui.hide_draft()
+	_delve_loot_wait = false
+	_delve_pending_gain = {}
+	_delve_pair.clear()
+	if delve_draft_ui:
+		delve_draft_ui.hide_draft()
 
 
 func _clear_fx_banners() -> void:
@@ -14110,6 +14781,8 @@ func _restore_run(snap: Dictionary) -> void:
 	num_items_at_combat = int(snap.get("num_items_at_combat", num_items_at_combat))
 	mobs_defeated = int(snap.get("mobs_defeated", mobs_defeated))
 	hp_loss_events = int(snap.get("hp_loss_events", hp_loss_events))
+	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
+		_outing = (snap["outing"] as Dictionary).duplicate(true)
 	_bleed_hold = int(snap.get("bleed_hold", 0))
 	_bleed_losses = int(snap.get("bleed_losses", 0))
 	lost_hp_this_combat = bool(snap.get("lost_hp_this_combat", false))
@@ -14139,15 +14812,15 @@ func _restore_run(snap: Dictionary) -> void:
 	monster_pool = _undo_dup(snap.get("monster_pool", monster_pool))
 	dungeons_cleared = int(snap.get("dungeons_cleared", dungeons_cleared))
 	dungeon_index = int(snap.get("dungeon_index", dungeon_index))
-	challenge_deck = _undo_dup(snap.get("challenge_deck", challenge_deck))
-	challenge_aim = int(snap.get("challenge_aim", challenge_aim))
+	delve_deck = _undo_dup(snap.get("delve_deck", delve_deck))
+	delve_aim = int(snap.get("delve_aim", delve_aim))
 	_await_first_spin = bool(snap.get("await_first_spin", _await_first_spin))
-	adventure_seat_tiers = _undo_dup(snap.get("adventure_seat_tiers", adventure_seat_tiers))
+	delve_seat_tiers = _undo_dup(snap.get("delve_seat_tiers", delve_seat_tiers))
 	moves_left = int(snap.get("moves_left", moves_left))
 	if wheel_view:
-		wheel_view.selected_index = challenge_aim if phase == "ready" else -1
+		wheel_view.selected_index = delve_aim if phase == "ready" else -1
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size() if typeof(challenge_deck) == TYPE_ARRAY else 0)
+		dungeon_deck_ui.set_count(delve_deck.size() if typeof(delve_deck) == TYPE_ARRAY else 0)
 	_hotbar_sig = ""
 	_blk_shown = -1
 	_ghost_blk = -1
@@ -14203,6 +14876,7 @@ func _on_undo() -> void:
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
 	_undo_busy = true
+	_coach_note("undone")
 	_session("undo", "Undo")
 	if _undo_inflight:
 		if _undo_live.is_empty():
@@ -14255,8 +14929,8 @@ func _on_redo() -> void:
 
 func _use_item(uid: int) -> void:
 	_notify_keyword_tip_action()
-	if _challenge_loot_wait:
-		_challenge_discard_one(uid)
+	if _delve_loot_wait:
+		_delve_discard_one(uid)
 		return
 	## Full-hand throw-away has to win over an in-progress Spin lock.
 	## Spider Egg and other forced gains wait here until the player clicks a seat.
@@ -14279,7 +14953,7 @@ func _use_item(uid: int) -> void:
 	## item resolve is still awaiting (Tesla / defeat / auto-spin window).
 	if _item_resolve_depth > 0 and not _oligarch_forcing:
 		return
-	if challenge_draft_ui != null and challenge_draft_ui.visible and pending_feed.is_empty():
+	if delve_draft_ui != null and delve_draft_ui.visible and pending_feed.is_empty():
 		return
 	if not pending_item.is_empty():
 		return
@@ -15086,7 +15760,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			phase = "ready"
 			_walker_busy = false
 			_undo_no_rewind = true
-			_challenge_force_spin = true
+			_delve_force_spin = true
 			if combat_stage:
 				combat_stage.hide_stage()
 			if player_stage:
@@ -15163,7 +15837,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			moves_left += 1
 			_sync_move_ui()
 			if wheel_view and wheel_view.has_method("set_moves"):
-				wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+				wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 			JUICE_ITEMS.exhaustion_use_flash(self, Vector2.ZERO, exh_moves_at)
 			await _crab_pop_move_count()
 			if wheel_view != null and wheel_view.has_method("punch_moves"):
@@ -15514,7 +16188,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			# Kept for old hand snapshots. Pacemaker is Unplayable now.
 			return
 		"eject_draw":
-			if not adventure or facing_index < 0:
+			if not in_delve or facing_index < 0:
 				_log("on_item_use", "cannot")
 				if sfx:
 					sfx.play("error", -10.0)
@@ -15633,17 +16307,17 @@ func _trapper_mark_newcomers() -> void:
 			continue
 		wheel[i]["trapper_laid"] = true
 		wheel[i]["trapper_entered"] = true
-		challenge_deck.push_front("bear_trap")
+		delve_deck.push_front("bear_trap")
 		changed = true
 		_sfx_ability("kobold_trapper")
 		_log("on_resolve", "Bear Trap on top of the Dungeon Deck")
 	if changed:
 		if dungeon_deck_ui:
 			dungeon_deck_ui.visible = true
-			dungeon_deck_ui.set_count(challenge_deck.size())
+			dungeon_deck_ui.set_count(delve_deck.size())
 		if wheel_view:
 			wheel_view.queue_redraw()
-		_sync_challenge_peek()
+		_sync_delve_peek()
 
 
 func _trapper_clear_marks(seat_uid: int) -> void:
@@ -15736,18 +16410,18 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 func _lay_phoenix_egg() -> void:
 	if not monsters_by_id.has("phoenix_egg"):
 		return
-	challenge_deck.push_front("phoenix_egg")
+	delve_deck.push_front("phoenix_egg")
 	if dungeon_deck_ui:
 		dungeon_deck_ui.visible = true
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 	_sfx_ability("phoenix")
 	_log("on_resolve", "Phoenix Egg on top of the Dungeon Deck")
 
 
 ## Mill has no hole fill. Pop the egg we just put on top and seat it here.
-## Challenge and Adventure leave it for the normal draw.
+## Delves leave it for the normal draw.
 func _install_laid_egg(index: int) -> bool:
-	if adventure:
+	if in_delve:
 		return false
 	if index < 0 or index >= wheel.size():
 		return false
@@ -15755,11 +16429,11 @@ func _install_laid_egg(index: int) -> bool:
 		return true
 	if not bool(wheel[index].get("egg_laid", false)):
 		return false
-	if challenge_deck.is_empty() or _deck_card_id(challenge_deck[0]) != "phoenix_egg":
+	if delve_deck.is_empty() or _deck_card_id(delve_deck[0]) != "phoenix_egg":
 		return false
-	challenge_deck.pop_front()
+	delve_deck.pop_front()
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 	var egg: Dictionary = _make_monster("phoenix_egg")
 	egg["slot"] = str(wheel[index].get("slot", ""))
 	wheel[index] = egg
@@ -15769,23 +16443,23 @@ func _install_laid_egg(index: int) -> bool:
 
 
 func _install_mill_bear_trap(index: int) -> bool:
-	if adventure:
+	if in_delve:
 		return false
 	if index < 0 or index >= wheel.size():
 		return false
-	if challenge_deck.is_empty() or _deck_card_id(challenge_deck[0]) != "bear_trap":
+	if delve_deck.is_empty() or _deck_card_id(delve_deck[0]) != "bear_trap":
 		return false
 	if not monsters_by_id.has("bear_trap"):
 		return false
-	challenge_deck.pop_front()
+	delve_deck.pop_front()
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 	var trap: Dictionary = _make_monster("bear_trap")
 	trap["slot"] = str(wheel[index].get("slot", ""))
 	wheel[index] = trap
 	_reseat_slots()
 	_log("on_resolve", "Bear Trap")
-	_sync_challenge_peek()
+	_sync_delve_peek()
 	return true
 
 
@@ -16006,7 +16680,7 @@ func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
 	it["ability"] = "Mark a Neighbor with %d Poison." % n
 	it["explainer"] = "Neighbor gets %d Poison" % n
 	if not ignore_cap:
-		if adventure and _hand_full():
+		if in_delve and _gain_asks_replace():
 			_start_full_hand_replace(it)
 			return false
 		if _hand_cannot_admit():
@@ -16027,7 +16701,7 @@ func _gain_token_item(id: String) -> void:
 	if not items_by_id.has(id):
 		return
 	var it: Dictionary = _make_item(id)
-	if adventure and _hand_full():
+	if in_delve and _gain_asks_replace():
 		_start_full_hand_replace(it)
 		return
 	if _hand_cannot_admit():
@@ -16478,7 +17152,7 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 			## The copy has to land anyway (11 again) so the toss stays open
 			## until the player throws one more and is back at the cap.
 			## Any other full hand still loses the extra copy.
-			if _hand_full() and not _cap_discard_open():
+			if _gain_asks_replace() and not _cap_discard_open():
 				_flash_banner(PLAYER_COPY.text("combat.cant_gain", "Can't Gain Item"))
 				_log("discard", "can't copy %s" % snap.get("name", "?"))
 				if sfx:
@@ -16566,7 +17240,7 @@ func _bag_threshold(it: Dictionary) -> int:
 
 
 func _padlock_can_play() -> bool:
-	return phase == "fighting" and facing_index >= 0 and not challenge_deck.is_empty()
+	return phase == "fighting" and facing_index >= 0 and not delve_deck.is_empty()
 
 
 func _use_padlock(it: Dictionary) -> void:
@@ -16575,10 +17249,10 @@ func _use_padlock(it: Dictionary) -> void:
 		if sfx:
 			sfx.play("error", -10.0)
 		return
-	var raw: Variant = challenge_deck.pop_front()
+	var raw: Variant = delve_deck.pop_front()
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
-	_sync_challenge_peek()
+		dungeon_deck_ui.set_count(delve_deck.size())
+	_sync_delve_peek()
 	var nid: String = _deck_card_id(raw)
 	var victim: Dictionary = _make_monster(nid) if monsters_by_id.has(nid) else {
 		"card_id": nid,
@@ -16642,10 +17316,10 @@ func _padlock_defeat_rewards(m: Dictionary) -> void:
 		_lay_phoenix_egg()
 	elif cid == "phoenix_egg" and not quiet:
 		if monsters_by_id.has("phoenix"):
-			challenge_deck.push_front("phoenix")
+			delve_deck.push_front("phoenix")
 			if dungeon_deck_ui:
-				dungeon_deck_ui.set_count(challenge_deck.size())
-			_sync_challenge_peek()
+				dungeon_deck_ui.set_count(delve_deck.size())
+			_sync_delve_peek()
 			_log("on_resolve", "Phoenix hatches onto the Dungeon Deck")
 			_sfx_ability("phoenix_egg")
 	elif cid == "mimic":
@@ -16833,9 +17507,9 @@ func _bag_remove_facing() -> void:
 	await _on_owner_defeated(facing_index, true)
 	if _undo_stale(token) or hp <= 0:
 		return
-	if adventure:
+	if in_delve:
 		var start: int = facing_index
-		_challenge_vacate(facing_index)
+		_delve_vacate(facing_index)
 		facing_index = -1
 		if wheel_view:
 			wheel_view.selected_index = -1
@@ -16844,7 +17518,7 @@ func _bag_remove_facing() -> void:
 		_bank_stone_wall()
 		blk = 0
 		_log("var", "BLK 0")
-		await _challenge_resolve_holes(start)
+		await _delve_resolve_holes(start)
 		if _undo_stale(token):
 			return
 		_sync_wheel_stats()
@@ -16951,7 +17625,7 @@ func _seat_released_bag(snap: Dictionary) -> int:
 	m["kind"] = "monster"
 	m["slot"] = str(m.get("slot", ""))
 	m["spin_locked"] = false
-	m["challenge_hole"] = false
+	m["delve_hole"] = false
 	m["defeat_rewards_done"] = false
 	m.erase("crossbowed")
 	var hole: int = -1
@@ -16960,11 +17634,11 @@ func _seat_released_bag(snap: Dictionary) -> int:
 			hole = i
 			break
 	if hole >= 0:
-		if adventure:
+		if in_delve:
 			m["slot"] = str(wheel[hole].get("slot", m.get("slot", "")))
 		wheel[hole] = m
-	elif adventure and wheel.size() >= CHALLENGE_SEATS:
-		## Defense-in-depth: Adventure never grows past 6 seats (Sling used to
+	elif in_delve and wheel.size() >= DELVE_SEATS:
+		## Defense-in-depth: a delve never grows past 6 seats (Sling used to
 		## dump a captive onto a full wheel via wheel.append). Match Catapult's
 		## HP/Attack/poison snapshot, but push_front so the captive returns next.
 		var ejected := {
@@ -16976,10 +17650,10 @@ func _seat_released_bag(snap: Dictionary) -> int:
 			"gaze_id": int(m.get("gaze_id", 0)),
 			"gaze_granted": true,
 		}
-		challenge_deck.push_front(ejected)
+		delve_deck.push_front(ejected)
 		if dungeon_deck_ui:
-			dungeon_deck_ui.set_count(challenge_deck.size())
-		_sync_challenge_peek()
+			dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
 		_reseat_slots()
 		_sync_wheel_stats()
 		_log("on_place", "%s returned to the deck" % str(m.get("name", "Monster")))
@@ -17894,8 +18568,8 @@ func _force_clear_dead_facing() -> void:
 			still = _index_of_seat(uid)
 		if _seat_is_dead_monster(still):
 			facing_index = still
-			if adventure:
-				_challenge_vacate(still)
+			if in_delve:
+				_delve_vacate(still)
 			else:
 				_remove_facing()
 				mobs_defeated += 1
@@ -17909,8 +18583,8 @@ func _force_clear_dead_facing() -> void:
 			if wheel_view != null:
 				wheel_view.busy = false
 			_refresh()
-			if adventure:
-				await _challenge_resolve_holes(still)
+			if in_delve:
+				await _delve_resolve_holes(still)
 			else:
 				await _collapse_dead_wicks()
 	if phase == "ready" and facing_index < 0 and _monsters_left() > 0:
@@ -18555,12 +19229,8 @@ func _oligarch_gift_pool() -> Array:
 	return ids
 
 
-func _forced_hand_cap() -> int:
-	return CHALLENGE_HAND
-
-
 func _hand_cannot_admit() -> bool:
-	if hotbar.size() < _forced_hand_cap():
+	if hotbar.size() < HAND_LIMIT:
 		return false
 	return _filter_toss_uids(_hand_all_uids(), true).is_empty()
 
@@ -18570,7 +19240,7 @@ func _note_incoming_gain(it: Dictionary) -> void:
 
 
 func _dump_incoming_over_cap() -> void:
-	var cap: int = _forced_hand_cap()
+	var cap: int = HAND_LIMIT
 	var i: int = _incoming_gain_uids.size() - 1
 	while hotbar.size() > cap and i >= 0:
 		var incoming: Dictionary = _find_item(int(_incoming_gain_uids[i]))
@@ -18599,9 +19269,9 @@ func _dump_incoming_over_cap() -> void:
 
 
 func _enforce_hand_cap() -> void:
-	while hotbar.size() > _forced_hand_cap() and is_instance_valid(self):
+	while hotbar.size() > HAND_LIMIT and is_instance_valid(self):
 		await _forced_gain_tax()
-		if pending_feed.is_empty() and hotbar.size() > _forced_hand_cap():
+		if pending_feed.is_empty() and hotbar.size() > HAND_LIMIT:
 			_dump_incoming_over_cap()
 			break
 	_incoming_gain_uids.clear()
@@ -18616,7 +19286,7 @@ func _is_toss_feed(kind: String) -> bool:
 
 
 func _forced_gain_tax() -> void:
-	if hotbar.size() <= _forced_hand_cap():
+	if hotbar.size() <= HAND_LIMIT:
 		return
 	var uids: Array = _filter_toss_uids(_hand_all_uids(), true)
 	if uids.is_empty():
@@ -18626,7 +19296,7 @@ func _forced_gain_tax() -> void:
 	_refresh()
 	_sync_hub_cue()
 	await _wait_bell_pick()
-	if hotbar.size() <= _forced_hand_cap():
+	if hotbar.size() <= HAND_LIMIT:
 		_sort_hotbar()
 	_refresh()
 
@@ -18659,7 +19329,7 @@ func _maybe_speed_demon_enter(index: int) -> void:
 	_log("on_place", "Nitrous Toxide — lose all Moves")
 	_sync_move_ui()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 	await _pulse_moves_ui(true)
 
 
@@ -18701,7 +19371,7 @@ func _speed_demon_on_spin() -> void:
 		_log("on_spin", "Nitrous Toxide — Gain 2 Moves  →  %s" % moves_left)
 		_sync_move_ui()
 		if wheel_view and wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 		await _crab_pop_move_count()
 		if sfx:
 			sfx.play_event(&"wheel.num_tick_finish")
@@ -18771,8 +19441,8 @@ func _oligarch_deliver_item(id: String, from_i: int, after_line: String = "Here,
 		from = wheel_view.slice_portrait_global(from_i)
 	await _await_hotbar_layout()
 	var gain_seat: int = _hotbar_gain_index(it)
-	var to: Vector2 = _hotbar_wait_slot_global() if hotbar.size() >= _forced_hand_cap() else _hotbar_deal_slot_global(gain_seat)
-	if hotbar.size() < _forced_hand_cap():
+	var to: Vector2 = _hotbar_wait_slot_global() if hotbar.size() >= HAND_LIMIT else _hotbar_deal_slot_global(gain_seat)
+	if hotbar.size() < HAND_LIMIT:
 		_begin_hotbar_insert_slide(gain_seat, ITEM_DEAL_FLY_S)
 	var tex: Texture2D = null
 	if art != null:
@@ -18805,7 +19475,7 @@ func _oligarch_deliver_item(id: String, from_i: int, after_line: String = "Here,
 			if str(c2.get("card_id")) == id and c2.has_method("bounce"):
 				c2.bounce()
 				break
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 		if after_line != "":
 			_speech_from_index = from_i
@@ -19110,7 +19780,7 @@ func _force_gain_rust() -> void:
 	if sfx:
 		sfx.play("drop", -10.0)
 	_refresh()
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -19128,7 +19798,7 @@ func _force_gain_toll() -> void:
 		sfx.play("bong", -8.0, 0.85)
 		sfx.play("drop", -10.0)
 	_refresh()
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -19165,7 +19835,7 @@ func _feed_bell_overlay(uid: int) -> void:
 		return
 	_log("on_spin", "discard %s" % str(it.get("name", "?")))
 	_discard_from_hand(uid)
-	if kind == "forced_gain" and hotbar.size() > _forced_hand_cap():
+	if kind == "forced_gain" and hotbar.size() > HAND_LIMIT:
 		var next_uids: Array = _filter_toss_uids(_hand_all_uids(), true)
 		if next_uids.is_empty():
 			pending_feed = {}
@@ -19180,7 +19850,7 @@ func _feed_bell_overlay(uid: int) -> void:
 	pending_feed = {}
 	_cube_line = ""
 	_bell_wait = false
-	if hotbar.size() <= _forced_hand_cap():
+	if hotbar.size() <= HAND_LIMIT:
 		_sort_hotbar()
 	if speech_box:
 		speech_box.hide_speech()
@@ -19991,7 +20661,7 @@ func _swap_pool_ids(tier: int) -> Array:
 		out.append(iid)
 	if not out.is_empty():
 		return out
-	if not item_pool.is_empty() or adventure:
+	if not item_pool.is_empty() or in_delve:
 		return out
 	for id in items_by_id.keys():
 		var card2: Dictionary = items_by_id[id]
@@ -20475,10 +21145,10 @@ func _slay_ogre_at(index: int) -> void:
 		sfx.play("scratch", -12.0, 0.9)
 	if wheel_view:
 		await wheel_view.play_slay(index, true)
-		if not adventure:
+		if not in_delve:
 			await wheel_view.collapse_slice(index, facing_index)
-	if adventure:
-		_challenge_vacate(index)
+	if in_delve:
+		_delve_vacate(index)
 		_refresh()
 		return
 	if index == facing_index:
@@ -20519,7 +21189,7 @@ func _sync_hub_cue() -> void:
 	if not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "bell_defeat":
 		hub_cue.show_hold(PLAYER_COPY.text("combat.death_knell_discard", "Death Knell, discard one item."), "bell_defeat")
 		return
-	if _challenge_loot_wait or (not pending_feed.is_empty() and _is_toss_feed(str(pending_feed.get("kind", "")))):
+	if _delve_loot_wait or (not pending_feed.is_empty() and _is_toss_feed(str(pending_feed.get("kind", "")))):
 		hub_cue.show_hold(PLAYER_COPY.text("challenge.full_hand", "Hand is full. Click an item to throw away."), "full_hand")
 		return
 	if not pending_mark.is_empty() and phase == "fighting":
@@ -20534,7 +21204,7 @@ func _sync_hub_cue() -> void:
 				line = "Click two monsters with the same HP."
 		hub_cue.show_hold(line, "mark")
 		return
-	if challenge_draft_ui != null and challenge_draft_ui.visible and _draft_final_item:
+	if delve_draft_ui != null and delve_draft_ui.visible and _draft_final_item:
 		hub_cue.show_hold(PLAYER_COPY.text("challenge.final_item", "Final Item"), "final_item")
 		return
 	hub_cue.clear_hold()
@@ -20862,15 +21532,15 @@ func _try_gain_item(id: String) -> void:
 	if _gain_blocked_now():
 		_abort_full_hand_gain(it)
 		return
-	if _hand_full():
+	if _gain_asks_replace():
 		if not _start_full_hand_replace(it):
 			return
 		var epoch: int = _loot_epoch
 		var token: int = _undo_gen
-		while _challenge_loot_wait and is_instance_valid(self):
+		while _delve_loot_wait and is_instance_valid(self):
 			if epoch != _loot_epoch or _undo_stale(token):
-				_challenge_loot_wait = false
-				_challenge_pending_gain = {}
+				_delve_loot_wait = false
+				_delve_pending_gain = {}
 				_refresh()
 				return
 			await get_tree().process_frame
@@ -20898,7 +21568,7 @@ func _try_gain_item(id: String) -> void:
 	if sfx:
 		sfx.play_event(&"hand.gain", {"card_id": id})
 	await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -21447,9 +22117,9 @@ func _apply_catapult() -> void:
 		"gaze_id": int(s.get("gaze_id", 0)),
 		"gaze_granted": true,
 	}
-	challenge_deck.append(ejected)
+	delve_deck.append(ejected)
 	if dungeon_deck_ui:
-		dungeon_deck_ui.set_count(challenge_deck.size())
+		dungeon_deck_ui.set_count(delve_deck.size())
 	if int(s.get("died_seq", 0)) <= 0:
 		_note_death(s)
 	_hole_serial += 1
@@ -21457,7 +22127,7 @@ func _apply_catapult() -> void:
 	wheel[hole] = {
 		"kind": "empty",
 		"slot": slot,
-		"challenge_hole": true,
+		"delve_hole": true,
 		"loot_tier": _tier_of(s),
 		"loot_name": str(s.get("name", "?")),
 		"loot_id": str(s.get("card_id", "")),
@@ -21484,13 +22154,13 @@ func _apply_catapult() -> void:
 		wheel_view.selected_index = -1
 		_stamp_atk_variants()
 		wheel_view.set_slices(wheel, -1, "none")
-	_sync_challenge_peek()
+	_sync_delve_peek()
 	_sync_wheel_stats()
 	_refresh()
 	if catapult_was_brick:
 		_brick_mark_flood_origin(hole)
-		await _challenge_resolve_holes(hole)
-	if _monsters_left() == 0 and challenge_deck.is_empty():
+		await _delve_resolve_holes(hole)
+	if _monsters_left() == 0 and delve_deck.is_empty():
 		if await _try_release_bag():
 			_refresh()
 			_spin_after_holes = true
@@ -22387,7 +23057,7 @@ func _lay_spider_egg(index: int) -> void:
 	var to: Vector2 = Vector2.ZERO
 	if wheel_view:
 		from = wheel_view.slice_portrait_global(index)
-	if _hand_full():
+	if _gain_asks_replace():
 		to = _hotbar_overflow_anchor_global()
 	else:
 		to = await _hotbar_future_seat_global("spider_egg")
@@ -22505,7 +23175,7 @@ func _hotbar_deal_slot_global(slot_i: int) -> Vector2:
 	var seated: Control = _hotbar_deal_slot_control(slot_i)
 	if _hotbar_slot_placed(slot_i, seated):
 		return seated.global_position + seated.size * 0.5
-	if _hotbar_park_overflow() and hotbar_overflow != null and slot_i >= _forced_hand_cap():
+	if _hotbar_park_overflow() and hotbar_overflow != null and slot_i >= HAND_LIMIT:
 		var parked: Array = hotbar_overflow.get_children()
 		if not parked.is_empty():
 			var last_park: Control = parked[parked.size() - 1]
@@ -23227,6 +23897,7 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 		return a + b
 	last_blk_gain = n
 	blk += n
+	_coach_note("blocked")
 	_queue_rust_on_gain_block()
 	_refresh_blk(true)
 	_punch_blk()
@@ -24690,7 +25361,7 @@ func _force_gain_exhaustion() -> void:
 		sfx.play("drop", -10.0)
 	_refresh()
 	await _exhaustion_hand_fly_in(it, from)
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -25450,6 +26121,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	if before_hp > 0 and int(m["hp"]) <= 0:
 		_undo_freeze_sequence()
 		_note_death(m)
+		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
 	m["hp_locked"] = true
 	if str(m.get("card_id", "")) == "triclops" and int(m["hp"]) <= 0 and before_hp != 3:
 		m["triclops_before"] = before_hp
@@ -25596,8 +26268,8 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 		last_mob_atk = int(s.get("atk", 0))
 	await _run_dead_sweep()
 	var hole_from: int = facing_index if facing_index >= 0 else 0
-	if adventure:
-		await _challenge_resolve_holes(hole_from)
+	if in_delve:
+		await _delve_resolve_holes(hole_from)
 	else:
 		await _remove_crossbowed()
 		await _slay_pending_ogres()
@@ -25625,7 +26297,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	if in_tutorial and _tut_free:
 		_tut_try_trigger("commander_fled")
 	_flee_random_spin = true
-	_challenge_force_spin = true
+	_delve_force_spin = true
 	_undo_wall()
 	call_deferred("_maybe_auto_spin")
 	return true
@@ -26112,12 +26784,12 @@ func _quicksand_crab_on_spin() -> void:
 		to = btn_move_left.count_global_pos()
 	if from != Vector2.ZERO and to != Vector2.ZERO:
 		await _crab_move_rays(from, to)
-	## Peer: adventure Moves bank (`moves_left`), not Tesla Coil item Charge.
+	## Peer: delve Moves bank (`moves_left`), not Tesla Coil item Charge.
 	moves_left += 1
 	_log("on_spin", "Quicksand Crab — Gain 1 Move  →  %s" % moves_left)
 	_sync_move_ui()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 	await _crab_pop_move_count()
 
 
@@ -26862,16 +27534,16 @@ func _collector_spawn_bag(m: Dictionary, pre_hp: int) -> void:
 	it["collector_specimen"] = true
 	_log("on_resolve", "New Specimen — Bag of %s (%s HP)" % [str(m.get("name", "?")), pre_hp])
 	_sfx_ability("collector")
-	if _hand_full():
+	if _gain_asks_replace():
 		if not _start_full_hand_replace(it):
 			return
 		## The throw finishes before the seat, the draft, or a spin.
 		## Collector no longer taxes Discard-without-Use on that throw.
 		var token: int = _undo_gen
-		while _challenge_loot_wait and is_instance_valid(self):
+		while _delve_loot_wait and is_instance_valid(self):
 			if _undo_stale(token) or hp <= 0:
-				_challenge_loot_wait = false
-				_challenge_pending_gain = {}
+				_delve_loot_wait = false
+				_delve_pending_gain = {}
 				return
 			await get_tree().process_frame
 		return
@@ -26887,7 +27559,7 @@ func _collector_spawn_bag(m: Dictionary, pre_hp: int) -> void:
 		sfx.play_event(&"hand.gain", {"card_id": "bag_of_holding"})
 	## Same bar as a draft, an egg, or a gift: over the cap, throw until you are at it.
 	## Campaign's hold limit is wider than this cap, so a full-looking hand still lands here.
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -28260,7 +28932,7 @@ func _apply_sling_convert(sling: Dictionary, target_uid: int) -> void:
 	await _draw_unseen_item()
 	_undo_no_rewind = true
 	_refresh()
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		await _after_item_resolved(sling)
 		_undo_finish_item()
 		call_deferred("_refresh")
@@ -28268,7 +28940,7 @@ func _apply_sling_convert(sling: Dictionary, target_uid: int) -> void:
 	var marble_card = _hotbar_card_by_uid(marble_uid)
 	if marble_card != null and marble_card.has_method("play_transform"):
 		marble_card.play_transform()
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 	await _after_item_resolved(sling)
 	_undo_finish_item()
@@ -28639,11 +29311,11 @@ func _slay_dead_after_watch() -> void:
 
 
 func _wheel_busy() -> bool:
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		return true
 	if _beggar_intro_running:
 		return true
-	if challenge_draft_ui != null and challenge_draft_ui.visible:
+	if delve_draft_ui != null and delve_draft_ui.visible:
 		return true
 	return _walker_busy or (wheel_view != null and wheel_view.busy) or _hypno_src >= 0
 
@@ -28677,7 +29349,7 @@ func _kill_neighbor(index: int) -> void:
 	await _wick_on_defeated(index)
 	if index < 0 or index >= wheel.size():
 		return
-	if str(m.get("card_id", "")) == "mimic" and not adventure:
+	if str(m.get("card_id", "")) == "mimic" and not in_delve:
 		await _grant_mimic_gift(index)
 	_flash_screen(Color("e8c36a"), 0.32)
 	if sfx:
@@ -28685,11 +29357,11 @@ func _kill_neighbor(index: int) -> void:
 		sfx.play_event(sfx.resolve(&"death", nctx), nctx)
 	if wheel_view:
 		await wheel_view.play_slay(index, true)
-	if adventure:
-		_challenge_vacate(index)
+	if in_delve:
+		_delve_vacate(index)
 		_refresh()
 		if not (phase == "fighting" and _should_defer_hole_fill()):
-			await _challenge_resolve_holes(index)
+			await _delve_resolve_holes(index)
 			if phase == "fighting":
 				await _ensure_face_at_six()
 		if not _wick_collapsing and not _flushing_poison_sides and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -28752,8 +29424,8 @@ func _remove_crossbowed() -> void:
 
 
 func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
-	if adventure and item_pool.is_empty():
-		_challenge_reshuffle_items()
+	if in_delve and item_pool.is_empty():
+		_delve_reshuffle_items()
 	if item_pool.is_empty():
 		return
 	var id: String = ""
@@ -28761,13 +29433,13 @@ func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
 		id = _take_latest_queued(_latest_item_q, item_pool, "", false)
 	if id == "":
 		if _campaign_on:
-			id = _campaign_take_item(_challenge_roll_tier(), "")
+			id = _campaign_take_item(_delve_roll_tier(), "")
 			if id == "":
 				id = _campaign_take_item(0, "")
 		else:
 			id = _take_card(item_pool, items_by_id, "", 0)
-	if id == "" and adventure:
-		_challenge_reshuffle_items()
+	if id == "" and in_delve:
+		_delve_reshuffle_items()
 		if _campaign_on:
 			id = _campaign_take_item(0, "")
 		else:
@@ -28779,7 +29451,7 @@ func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
 		_abort_full_hand_gain(it)
 		return
 	var seq: int = _mill_seq
-	var full_replace: bool = not force_over and adventure and _hand_full()
+	var full_replace: bool = not force_over and in_delve and _gain_asks_replace()
 	if present:
 		await _present_pool_draw(it)
 		if seq != _mill_seq or not is_instance_valid(self):
@@ -28791,13 +29463,13 @@ func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
 			return
 		var epoch: int = _loot_epoch
 		var token: int = _undo_gen
-		while _challenge_loot_wait and is_instance_valid(self):
+		while _delve_loot_wait and is_instance_valid(self):
 			if seq != _mill_seq or epoch != _loot_epoch or _undo_stale(token):
-				_challenge_loot_wait = false
-				_challenge_pending_gain = {}
+				_delve_loot_wait = false
+				_delve_pending_gain = {}
 				break
 			await get_tree().process_frame
-		if sfx and not _challenge_loot_wait:
+		if sfx and not _delve_loot_wait:
 			sfx.play_event(&"hand.gain", {"card_id": id})
 		return
 	hotbar.append(it)
@@ -28863,7 +29535,7 @@ func _grant_mimic_gift(from_index: int = -1) -> void:
 			gained_card.bounce()
 	if get_tree():
 		await get_tree().create_timer(0.42).timeout
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
 
@@ -29649,7 +30321,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["kind"] = "EJECT"
 			out["number"] = "Eject"
 			out["note"] = ""
-			out["can_use"] = fighting and adventure and facing_index >= 0
+			out["can_use"] = fighting and in_delve and facing_index >= 0
 		"draw":
 			out["kind"] = "DRAW"
 			out["number"] = ""
@@ -30184,7 +30856,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = not bool(pending_waste.get("no_cancel", false))
 		else:
 			out["can_use"] = _waste_options(basket_uid).has(waste_uid)
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		out["can_use"] = not _item_blocks_hand_tax(it)
 	elif not pending_feed.is_empty():
 		var feed_uids: Array = pending_feed.get("uids", [])
@@ -30260,11 +30932,15 @@ func _sync_log_panel() -> void:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		return
 	if in_tutorial:
 		log_label.visible = false
 		if log_btn:
 			log_btn.visible = false
+		if rules_btn:
+			rules_btn.visible = false
 		_log_open = false
 		return
 	if log_btn:
@@ -30293,6 +30969,10 @@ func _place_log_overlay() -> void:
 		btn_x = maxf(btn_x, trophy.position.x + trophy.size.x + VIEW_FRAME.LOG_BTN_GAP)
 	log_btn.position = Vector2(btn_x, VIEW_FRAME.LOG_BTN_Y)
 	log_btn.size = bsz
+	if rules_btn:
+		rules_btn.visible = log_btn.visible
+		rules_btn.position = log_btn.position + Vector2(bsz.x + 6.0, 0.0)
+		rules_btn.size = Vector2(34.0, bsz.y)
 	if log_label == null:
 		return
 	var log_y: float = VIEW_FRAME.LOG_Y
@@ -30414,6 +31094,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 		## Seen/used ledger only. The gold star stays until the unique is on the cabinet.
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
+		_outing_note_used(it)
 	var id: String = str(it.get("card_id", ""))
 	var cat: Dictionary = items_by_id.get(id, {})
 	var hint: String = _log_hint_of(it)
@@ -30438,7 +31119,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 
 
 func _sort_hotbar() -> void:
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		_hotbar_sig = ""
 		return
 	hotbar.sort_custom(_item_before)
@@ -30474,7 +31155,7 @@ func _hotbar_gain_index(it: Dictionary) -> int:
 ## Where a card that is about to be created will sit. Does not mark it seen.
 func _hotbar_future_seat_global(card_id: String) -> Vector2:
 	await _await_hotbar_layout()
-	if hotbar.size() >= _forced_hand_cap():
+	if hotbar.size() >= HAND_LIMIT:
 		return _hotbar_wait_slot_global()
 	var card: Dictionary = items_by_id.get(card_id, {})
 	var ops: Dictionary = {}
@@ -30909,9 +31590,9 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				## Ghost hearts that will refill (hub draws mint when ghost > hp).
 				_ghost_hp = mini(HP_MAX, hp + heal_n)
 		"padlock_deck":
-			if bool(view.get("can_use", false)) and not challenge_deck.is_empty():
+			if bool(view.get("can_use", false)) and not delve_deck.is_empty():
 				## Telegraph the top deck monster via peek / inspect (no wheel seat).
-				_sync_challenge_peek()
+				_sync_delve_peek()
 				if dungeon_deck_ui != null and dungeon_deck_ui.has_method("set_padlock_telegraph"):
 					dungeon_deck_ui.set_padlock_telegraph(true)
 		"discard_blk":
@@ -31073,7 +31754,7 @@ func _refresh_blk(punch: bool) -> void:
 	if wheel_view:
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 		_sync_run_hero_gear()
@@ -31499,7 +32180,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			blk_only_n = has_blk_n and not has_atk_n and not drop_n
 			if drop_n:
 				out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-				out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+				out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 				if fighting and _atk_is_always(m):
 					out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 			elif spike_n:
@@ -31573,8 +32254,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"eject_draw":
 			out["value"] = _value_bb("Eject", "", gold)
 			out["body"] = "Eject your Enemy. Draw an Item."
-			if fighting and not adventure:
-				out["warn"] = "Can't — Challenge only."
+			if fighting and not in_delve:
+				out["warn"] = "Can't use this here."
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
 			out["body"] = "Turn your opponent into an exact copy of a Neighbor of your choice."
@@ -31706,11 +32387,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "(%s) opposite" % _bb(atk_c, "5")
 			out["body"] = str(it.get("ability", "Deal 5 Attack to the monster directly across from you."))
 			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = "Can't — odd number of owners on the wheel."
+				out["warn"] = "Can't — odd number of monsters on the wheel."
 		"heal_kills":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Defeat")]
-			out["body"] = "Heal 1, plus 1 for each owner you have already Defeated."
+			out["body"] = "Heal 1, plus 1 for each monster you have already Defeated."
 		"heal_full":
 			out["value"] = _value_bb("Heal", "6", hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "6")
@@ -31757,18 +32438,18 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no two monsters share HP."
 		"atk_wheel":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s)" % _bb(var_c, "Owners left")
-			out["body"] = "Attack equal to how many owners are still on the wheel."
+			out["equation"] = "(%s)" % _bb(var_c, "Monsters left")
+			out["body"] = "Attack equal to how many monsters are still on the wheel."
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
-			out["body"] = "Block equal to the facing owner's attack."
+			out["body"] = "Block equal to the enemy's Attack."
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
-			out["body"] = "The facing owner's attack becomes 0 this fight."
+			out["body"] = "The enemy's Attack becomes 0 this fight."
 		"atk_drop":
 			out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-			out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+			out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 			if fighting and _atk_is_always(m):
 				out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 		"heal_keep":
@@ -31881,7 +32562,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — you have not gained Block yet this dungeon."
 		"quiet":
 			out["value"] = _value_bb("Quiet", "", var_c)
-			out["body"] = "Remove the facing owner's unique ability for the rest of this dungeon. They use their printed Attack and HP."
+			out["body"] = "Remove the enemy's unique ability for the rest of this dungeon. They use their printed Attack and HP."
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"player_flee_keep":
@@ -32253,7 +32934,7 @@ func _fly_goes_left(near: Control) -> bool:
 		return true
 	if dungeon_deck_ui != null and near == dungeon_deck_ui:
 		return true
-	if challenge_draft_ui != null and challenge_draft_ui.visible and challenge_draft_ui.is_ancestor_of(near):
+	if delve_draft_ui != null and delve_draft_ui.visible and delve_draft_ui.is_ancestor_of(near):
 		return true
 	if home_cabin != null and home_cabin.visible and home_cabin.is_ancestor_of(near):
 		return true
@@ -32266,6 +32947,8 @@ func _log_block_rects() -> Array:
 		out.append(log_label.get_global_rect())
 	if log_btn != null and log_btn.visible and log_btn.is_visible_in_tree():
 		out.append(log_btn.get_global_rect())
+	if rules_btn != null and rules_btn.visible and rules_btn.is_visible_in_tree():
+		out.append(rules_btn.get_global_rect())
 	return out
 
 
@@ -32284,6 +32967,12 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		sz.x = maxf(sz.x, 280.0)
 	if bool(fly_tip.get("_pin_always")):
 		sz.x = maxf(sz.x, 250.0)
+	## Comfort setting "Hover text: large": the box is drawn bigger. `lay` is the size it is
+	## laid out at; `sz` from here on is the room it takes on screen, so every placement
+	## rule below keeps the bigger box on screen and off what it must not cover.
+	var lay: Vector2 = sz
+	var tip_k: float = _hover_text_scale()
+	sz = lay * tip_k
 	var anchor := Rect2()
 	var prefer_right := true
 	if near != null and is_instance_valid(near):
@@ -32344,8 +33033,8 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		above = Vector2(cursor.x - sz.x * 0.5, anchor.position.y - sz.y - gap_u)
 		below = Vector2(cursor.x - sz.x * 0.5, anchor.end.y + gap_u)
 		candidates = [right, left, above, below] if toward_right else [left, right, above, below]
-	if PlaytestUx.draft_tip_prefer_below() and challenge_draft_ui != null and challenge_draft_ui.visible and near != null and is_instance_valid(near) and challenge_draft_ui.is_ancestor_of(near):
-		var box: Rect2 = challenge_draft_ui.get_global_rect()
+	if PlaytestUx.draft_tip_prefer_below() and delve_draft_ui != null and delve_draft_ui.visible and near != null and is_instance_valid(near) and delve_draft_ui.is_ancestor_of(near):
+		var box: Rect2 = delve_draft_ui.get_global_rect()
 		var under := Vector2(box.position.x + (box.size.x - sz.x) * 0.5, box.end.y + 10.0)
 		var off_wheel := Vector2(box.position.x, box.end.y + 10.0)
 		candidates = [under, off_wheel, below, left]
@@ -32364,8 +33053,8 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		blocks.append(Rect2(get_global_mouse_position() - Vector2(4, 4), Vector2(8, 8)))
 		if _bucket_reveal._next != null:
 			blocks.append(_bucket_reveal._next.get_global_rect())
-	if challenge_draft_ui != null and challenge_draft_ui.visible and challenge_draft_ui.has_method("draft_cards"):
-		for card in challenge_draft_ui.draft_cards():
+	if delve_draft_ui != null and delve_draft_ui.visible and delve_draft_ui.has_method("draft_cards"):
+		for card in delve_draft_ui.draft_cards():
 			if card is Control:
 				blocks.append((card as Control).get_global_rect())
 	for other in [face_box, inspect, speech_box]:
@@ -32376,19 +33065,20 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 			continue
 		blocks.append(oc.get_global_rect())
 	var pos: Vector2 = preload("res://scripts/ui/tooltip_clamp.gd").place(get_viewport_rect().size, sz, candidates, blocks)
-	if challenge_draft_ui != null and challenge_draft_ui.visible and near != null and is_instance_valid(near) and challenge_draft_ui.is_ancestor_of(near):
+	if delve_draft_ui != null and delve_draft_ui.visible and near != null and is_instance_valid(near) and delve_draft_ui.is_ancestor_of(near):
 		var tip_r := Rect2(pos, sz)
 		var covers := false
-		if challenge_draft_ui.has_method("draft_cards"):
-			for card in challenge_draft_ui.draft_cards():
+		if delve_draft_ui.has_method("draft_cards"):
+			for card in delve_draft_ui.draft_cards():
 				if card is Control and tip_r.intersects((card as Control).get_global_rect()):
 					covers = true
 					break
 		if covers:
 			fly_tip.hide_plate()
 			return
+	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
-	fly_tip.size = sz
+	fly_tip.size = lay
 	if fly_tip.has_method("pin_always_def"):
 		fly_tip.pin_always_def()
 
@@ -32761,7 +33451,7 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 		overlay.visible = false
 	if play_field != null:
 		play_field.visible = true
-	adventure = false
+	in_delve = false
 	in_tutorial = false
 	wheel.clear()
 	for mid in monsters:
@@ -33284,7 +33974,7 @@ func _refresh_hearts() -> void:
 		wheel_view.hub_poison = player_poison
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, ADVENTURE_MOVES if _is_adventure_mode() else 0)
+			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 	if hearts_box:
@@ -33471,15 +34161,15 @@ func _sync_hotbar_formulas() -> void:
 		if not c.has_method("show_formula"):
 			continue
 		var it: Dictionary = _find_item(int(c.uid))
-		if it.is_empty() and _challenge_loot_wait and not _challenge_pending_gain.is_empty() and int(c.uid) == int(_challenge_pending_gain.get("uid", -1)):
-			it = _challenge_pending_gain
+		if it.is_empty() and _delve_loot_wait and not _delve_pending_gain.is_empty() and int(c.uid) == int(_delve_pending_gain.get("uid", -1)):
+			it = _delve_pending_gain
 		if it.is_empty():
 			continue
 		var rule: Dictionary = _item_rule(it)
 		c.set_formula(str(rule.get("equation", "")))
 		c.show_formula(_shift_held)
 	_refresh_offer_card()
-	_refresh_challenge_draft_cards()
+	_refresh_delve_draft_cards()
 	if choice_box == null:
 		return
 	for c in choice_box.get_children():
@@ -33488,16 +34178,16 @@ func _sync_hotbar_formulas() -> void:
 		c.show_formula(_shift_held)
 
 
-func _refresh_challenge_draft_cards() -> void:
-	if challenge_draft_ui == null or not challenge_draft_ui.visible:
+func _refresh_delve_draft_cards() -> void:
+	if delve_draft_ui == null or not delve_draft_ui.visible:
 		return
-	if not challenge_draft_ui.has_method("draft_cards"):
+	if not delve_draft_ui.has_method("draft_cards"):
 		return
-	for c in challenge_draft_ui.draft_cards():
+	for c in delve_draft_ui.draft_cards():
 		if c == null or not c.has_method("show_formula"):
 			continue
 		var it: Dictionary = {}
-		for row in _challenge_pair:
+		for row in _delve_pair:
 			if int(row.get("uid", 0)) == int(c.uid):
 				it = row
 				break
@@ -33509,10 +34199,10 @@ func _refresh_challenge_draft_cards() -> void:
 func _wheel_side_gutter() -> float:
 	if in_tutorial and _tut_show_deck and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear":
 		return 176.0
-	if not adventure or phase == "title" or phase == "victory" or phase == "defeat" or phase == "rest" or phase == "endless_clear":
+	if not in_delve or phase == "title" or phase == "victory" or phase == "defeat" or phase == "rest" or phase == "endless_clear":
 		return 0.0
-	if challenge_draft_ui != null and challenge_draft_ui.visible:
-		var dmin: Vector2 = challenge_draft_ui.get_combined_minimum_size()
+	if delve_draft_ui != null and delve_draft_ui.visible:
+		var dmin: Vector2 = delve_draft_ui.get_combined_minimum_size()
 		return maxf(524.0, dmin.x + 16.0)
 	return 110.0
 
@@ -33533,8 +34223,6 @@ func _hold_combat_action_slot() -> void:
 	var h := 0.0
 	if _combat_holds_action_slot():
 		var need_row: bool = false
-		if btn_challenge_begin != null and btn_challenge_begin.visible:
-			need_row = true
 		if btn_done != null and btn_done.visible:
 			need_row = true
 		if btn_start != null and btn_start.visible:
@@ -33595,7 +34283,7 @@ func _layout_play_field() -> void:
 	# the wheel right of the screen; background art is wallpaper only.
 	var view_cx: float = vp_now.x * 0.5
 	var x: float = view_cx - play_field.global_position.x - side * 0.5
-	if challenge_draft_ui != null and challenge_draft_ui.visible and extra > 1.0:
+	if delve_draft_ui != null and delve_draft_ui.visible and extra > 1.0:
 		## Keep the wheel on viewport center. Nudge left only if the pick
 		## pair would clip the right edge. extra/2 was shoving a still-tall
 		## wheel across even when the right gutter already fit the cards.
@@ -33609,7 +34297,7 @@ func _layout_play_field() -> void:
 		wheel_y = maxf(wheel_y, tray.position.y + tray.size.y + 8.0)
 	# Biome-enter nest: offset is tweened; never tween wheel_view.position directly.
 	wheel_y += _wheel_nest_offset
-	var draft_open: bool = challenge_draft_ui != null and challenge_draft_ui.visible
+	var draft_open: bool = delve_draft_ui != null and delve_draft_ui.visible
 	var use_lock: bool = (
 		_wheel_rect_locked
 		and _wheel_nest_offset == 0.0
@@ -33639,15 +34327,15 @@ func _layout_play_field() -> void:
 		btn_wrap.add_theme_constant_override("margin_left", 0)
 		btn_wrap.add_theme_constant_override("margin_right", 0)
 	if dungeon_deck_ui:
-		var show_deck: bool = (adventure or (in_tutorial and _tut_show_deck)) and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear"
+		var show_deck: bool = (in_delve or (in_tutorial and _tut_show_deck)) and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear"
 		dungeon_deck_ui.visible = show_deck
 		dungeon_deck_ui.size = Vector2(148, 168)
 		dungeon_deck_ui.position = Vector2(x + side + 8.0, wheel_y)
 		if not dungeon_deck_ui.is_busy():
-			dungeon_deck_ui.set_count(challenge_deck.size())
-		_sync_challenge_peek()
-	if challenge_draft_ui != null and challenge_draft_ui.visible:
-		var placed: Dictionary = _place_challenge_draft(sz, wheel_y, x, side)
+			dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
+	if delve_draft_ui != null and delve_draft_ui.visible:
+		var placed: Dictionary = _place_delve_draft(sz, wheel_y, x, side)
 		x = float(placed.get("x", x))
 		side = float(placed.get("side", side))
 		## Draft can nudge the wheel; re-lock once settled (nest not running).
@@ -33682,14 +34370,14 @@ func _set_cue(_t: String) -> void:
 	cue_label.visible = false
 
 
-func _place_challenge_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side: float) -> Dictionary:
+func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side: float) -> Dictionary:
 	## Scale / shift the pick overlay so both cards stay inside the play field.
 	var out := {"x": wheel_x, "side": wheel_side}
-	if challenge_draft_ui == null or not challenge_draft_ui.visible:
+	if delve_draft_ui == null or not delve_draft_ui.visible:
 		return out
-	challenge_draft_ui.scale = Vector2.ONE
-	challenge_draft_ui.reset_size()
-	var dmin: Vector2 = challenge_draft_ui.get_combined_minimum_size()
+	delve_draft_ui.scale = Vector2.ONE
+	delve_draft_ui.reset_size()
+	var dmin: Vector2 = delve_draft_ui.get_combined_minimum_size()
 	var w: float = maxf(508.0, dmin.x)
 	var h: float = dmin.y
 	## Tutorial Nib stays on the right. The pick sits on the left, clear of that box.
@@ -33763,17 +34451,17 @@ func _place_challenge_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_s
 			shown_w = w * sc
 		if draft_x + shown_w > right_limit:
 			draft_x = maxf(margin, right_limit - shown_w)
-	challenge_draft_ui.size = Vector2(w, h)
-	challenge_draft_ui.pivot_offset = Vector2.ZERO
-	challenge_draft_ui.scale = Vector2(sc, sc)
-	challenge_draft_ui.position = Vector2(draft_x, deck_bottom)
+	delve_draft_ui.size = Vector2(w, h)
+	delve_draft_ui.pivot_offset = Vector2.ZERO
+	delve_draft_ui.scale = Vector2(sc, sc)
+	delve_draft_ui.position = Vector2(draft_x, deck_bottom)
 	out["x"] = wheel_x
 	out["side"] = wheel_side
 	return out
 
 
 func _choice_covering() -> bool:
-	return challenge_draft_ui != null and challenge_draft_ui.visible
+	return delve_draft_ui != null and delve_draft_ui.visible
 
 
 func _refresh_face() -> void:
@@ -33856,12 +34544,12 @@ func _refresh_face() -> void:
 		_sprout_stay_hub()
 
 
-func _sync_challenge_peek() -> void:
+func _sync_delve_peek() -> void:
 	if dungeon_deck_ui == null:
 		return
 	if not dungeon_deck_ui.has_method("set_peek"):
 		return
-	if challenge_deck.is_empty():
+	if delve_deck.is_empty():
 		_peek_slice = {}
 		dungeon_deck_ui.set_peek(null, "")
 		if dungeon_deck_ui.has_method("set_shroud_top"):
@@ -33880,7 +34568,7 @@ func _sync_challenge_peek() -> void:
 		return
 	if dungeon_deck_ui.has_method("set_shroud_top"):
 		dungeon_deck_ui.set_shroud_top(false)
-	var nid: String = _deck_card_id(challenge_deck[0])
+	var nid: String = _deck_card_id(delve_deck[0])
 	var nm: String = str(monsters_by_id.get(nid, {}).get("name", nid))
 	var tex: Texture2D = null
 	if art != null:
@@ -33903,8 +34591,8 @@ func _on_deck_hovered() -> void:
 		return
 	if _fly_card != null:
 		return
-	if challenge_deck.is_empty() or _peek_slice.is_empty():
-		_sync_challenge_peek()
+	if delve_deck.is_empty() or _peek_slice.is_empty():
+		_sync_delve_peek()
 	if _phantom_deck_cover:
 		if sfx and not _deck_hovering:
 			sfx.hover()
@@ -34053,7 +34741,7 @@ func _refresh() -> void:
 	_refresh_hearts()
 	_refresh_blk(true)
 	_refresh_face()
-	_sync_challenge_peek()
+	_sync_delve_peek()
 	if trophy:
 		if mobs_defeated != _slain_shown and _slain_shown >= 0:
 			trophy.set_count(mobs_defeated, mobs_defeated > _slain_shown)
@@ -34125,7 +34813,7 @@ func _refresh() -> void:
 	_beggar_drop_invalid_owners()
 	_kick_beggar_intro()
 	_kick_beggar_fill()
-	if adventure:
+	if in_delve:
 		call_deferred("_layout_play_field")
 	bench_refresh_full_us += Time.get_ticks_usec() - bench_t0
 
@@ -34147,13 +34835,13 @@ func _cue_text() -> String:
 				return PLAYER_COPY.text("cue.seat", "A monster approaches. Select their location.")
 			if draft_action == "busy":
 				return ""
-			if draft_action == "challenge_pick":
+			if draft_action == "delve_pick":
 				return PLAYER_COPY.text("challenge.pick_open", "Pick one.")
-			if draft_action == "challenge_begin":
+			if draft_action == "delve_begin":
 				return PLAYER_COPY.text("challenge.begin_cue", "Begin when you're ready.")
 			return PLAYER_COPY.text("cue.filling", "The nest is filling.")
 		"devtest":
-			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one owner.")
+			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one monster.")
 		"rest":
 			return PLAYER_COPY.fill("title.rest_sub", {"n": dungeons_cleared}, "Dungeon %s is behind you." % dungeons_cleared)
 		"ready":
@@ -34161,7 +34849,7 @@ func _cue_text() -> String:
 				return "Highest Attack, Lowest Attack, or Off."
 			if _await_first_spin:
 				return ""
-			if _is_adventure_mode():
+			if in_delve:
 				return ""
 			return PLAYER_COPY.text("cue.ready", "Spin — the nest turns.")
 		"fighting":
@@ -34369,7 +35057,7 @@ class TakeBurst extends Control:
 
 func _sync_buttons() -> void:
 	_hold_combat_action_slot()
-	var busy: bool = phase == "spinning" or phase == "slaying" or (phase == "draft" and draft_action == "busy") or _wheel_busy() or _adventure_busy
+	var busy: bool = phase == "spinning" or phase == "slaying" or (phase == "draft" and draft_action == "busy") or _wheel_busy() or _delve_busy
 	var enemy_up: bool = phase == "fighting" and facing_index >= 0 and facing_index < wheel.size() and (int(wheel[facing_index].get("hp", 0)) > 0 or _wick_waiting(facing_index))
 	btn_spin.disabled = busy or phase != "ready" or _cap_discard_open()
 	if _beggar_mark_busy():
@@ -34383,12 +35071,9 @@ func _sync_buttons() -> void:
 	btn_start.disabled = busy
 	btn_place.visible = false
 	btn_bribe.visible = false
-	btn_spin.visible = phase == "ready" and (not adventure or _await_first_spin) and not _hub_spin_busy
+	btn_spin.visible = phase == "ready" and (not in_delve or _await_first_spin) and not _hub_spin_busy
 	btn_done.visible = enemy_up
 	_dress_hub_spin()
-	if btn_challenge_begin:
-		btn_challenge_begin.visible = _is_long_drop() and phase == "draft" and draft_action == "challenge_begin"
-		btn_challenge_begin.disabled = busy
 	_sync_move_ui()
 	## Callers _refresh() while phase is still ready during the resolve — keep
 	## Spin / arrows / counter / Take arc hidden for the whole clear parade.
@@ -34507,7 +35192,7 @@ func _move_count_text() -> String:
 
 
 func _moves_window_open() -> bool:
-	if not _is_adventure_mode() and not _tut_moves_on:
+	if not in_delve and not _tut_moves_on:
 		return false
 	if phase != "fighting" or facing_index < 0:
 		return false
@@ -34693,7 +35378,7 @@ func _sync_move_ui() -> void:
 	if move_box == null:
 		return
 	## Feel pass B: do not hide arrows purely because a spin started — keep radius constant.
-	var show_arrows: bool = (_is_adventure_mode() or _tut_moves_on) and (phase == "fighting" or phase == "ready" or phase == "spinning") and not _choice_covering()
+	var show_arrows: bool = (in_delve or _tut_moves_on) and (phase == "fighting" or phase == "ready" or phase == "spinning") and not _choice_covering()
 	## Take arc stays up through ready / spinning / fighting / slaying (Safe when idle).
 	var show_take: bool = phase == "ready" or phase == "spinning" or phase == "fighting" or phase == "slaying"
 	move_box.visible = show_arrows or show_take
@@ -34728,7 +35413,7 @@ func _sync_move_ui() -> void:
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, ADVENTURE_MOVES)
+		wheel_view.set_moves(moves_left, DELVE_MOVES)
 
 
 func _on_move_left() -> void:
@@ -34984,7 +35669,7 @@ func _place_move_arrows() -> void:
 	if btn_move_left == null or btn_move_right == null or wheel_view == null:
 		return
 	## Feel pass B: keep arrows through spinning so their radius never jumps.
-	var show: bool = (_is_adventure_mode() or _tut_moves_on) and (phase == "fighting" or phase == "ready" or phase == "spinning") and not _choice_covering()
+	var show: bool = (in_delve or _tut_moves_on) and (phase == "fighting" or phase == "ready" or phase == "spinning") and not _choice_covering()
 	btn_move_left.visible = show
 	btn_move_right.visible = show
 	if take_arc != null and take_arc.visible:
@@ -35055,6 +35740,7 @@ func _try_move(dir: int) -> void:
 	_undo_begin()
 	var token: int = _undo_gen
 	_move_busy = true
+	_coach_note("moved")
 	_sync_move_ui()
 	if await _shift_facing(dir, true):
 		if _undo_stale(token):
@@ -35159,7 +35845,7 @@ func _jar_slide_two(it: Dictionary) -> bool:
 	return true
 
 
-## Walk to the next living monster. dir -1 is up-right (counter-clockwise). spend_move uses an adventure Move.
+## Walk to the next living monster. dir -1 is up-right (counter-clockwise). spend_move uses a delve Move.
 func _shift_facing(dir: int, spend_move: bool) -> bool:
 	var dest: int = _live_neighbor_seat(facing_index, dir)
 	if dest < 0:
@@ -35169,6 +35855,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	_apply_face_lock(leave, dest)
 	if spend_move:
 		moves_left = maxi(0, moves_left - 1)
+		_outing_bump("moves")
 	_note_crab_move_step()
 	_log("on_item_use", "Move %s" % str(wheel[dest].get("name", "?")))
 	_show_faced_monster()
@@ -35310,8 +35997,6 @@ func _sync_overlay() -> void:
 		overlay_dive.visible = false
 	if overlay_tut:
 		overlay_tut.visible = false
-	if overlay_adventure:
-		overlay_adventure.visible = false
 	if overlay_home:
 		overlay_home.visible = false
 	if overlay_dev:
@@ -35520,11 +36205,11 @@ func _sync_hotbar() -> void:
 			chain_n = _chain_atk(it)
 		# marble_n is omitted so grow / swirl can play on the live card.
 		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false)])
-	var cap_n: int = CHALLENGE_HAND if seated_hand else 9999
+	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
-	var pending_uid: int = int(_challenge_pending_gain.get("uid", 0)) if _challenge_loot_wait and not _challenge_pending_gain.is_empty() else 0
-	var joined: String = ",".join(sig) + "|e%s|d%s|s%s|p%s" % [empties, 1 if _challenge_loot_wait else 0, seated_n, pending_uid]
+	var pending_uid: int = int(_delve_pending_gain.get("uid", 0)) if _delve_loot_wait and not _delve_pending_gain.is_empty() else 0
+	var joined: String = ",".join(sig) + "|e%s|d%s|s%s|p%s" % [empties, 1 if _delve_loot_wait else 0, seated_n, pending_uid]
 	if joined != _hotbar_sig and not _hotbar_inserting:
 		_hotbar_sig = joined
 		var keep: Dictionary = _take_hotbar_cards_by_uid()
@@ -35543,7 +36228,7 @@ func _sync_hotbar() -> void:
 					continue
 				hotbar_overflow.add_child(_reuse_or_spawn_item_card(keep, it_wait))
 			if pending_uid != 0:
-				hotbar_overflow.add_child(_reuse_or_spawn_item_card(keep, _challenge_pending_gain))
+				hotbar_overflow.add_child(_reuse_or_spawn_item_card(keep, _delve_pending_gain))
 		for leftover in keep.values():
 			if leftover != null and is_instance_valid(leftover):
 				leftover.queue_free()
@@ -35555,7 +36240,7 @@ func _sync_hotbar() -> void:
 			continue
 		var it: Dictionary = _find_item(int(card.uid))
 		if it.is_empty() and pending_uid != 0 and int(card.uid) == pending_uid:
-			it = _challenge_pending_gain
+			it = _delve_pending_gain
 		if it.is_empty():
 			continue
 		_paint_item_card_identity(card, it)
@@ -35571,7 +36256,7 @@ func _sync_hotbar() -> void:
 		var legal_uids: Array = _selector_legal_uids()
 		var selector_on: bool = _selector_is_active()
 		var can_click: bool = false
-		if _challenge_loot_wait:
+		if _delve_loot_wait:
 			can_click = not _item_blocks_hand_tax(it)
 		elif not pending_feed.is_empty():
 			can_click = is_snack if not feed_uids.is_empty() else not spent_n
@@ -35734,6 +36419,7 @@ func _sync_hotbar() -> void:
 	_clear_choice_overlay()
 	## New! badge lesson: only between fights (ready), never mid-combat freeze.
 	_maybe_queue_new_mark_lesson()
+	_maybe_queue_coach()
 
 
 ## Gold star on unique items that are not on the trophy cabinet yet.
@@ -35777,11 +36463,11 @@ func _make_hot_empty() -> Control:
 
 
 func _hotbar_park_overflow() -> bool:
-	if not adventure:
+	if not in_delve:
 		return false
-	if hotbar.size() > _forced_hand_cap():
+	if hotbar.size() > HAND_LIMIT:
 		return true
-	return _challenge_loot_wait and not _challenge_pending_gain.is_empty()
+	return _delve_loot_wait and not _delve_pending_gain.is_empty()
 
 
 func _hotbar_all_cards() -> Array:
@@ -36077,7 +36763,7 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 		_apply_preview(_preview_from_item(it))
 		## Padlock: show the top-deck monster on the crate peek + inspect plate.
 		if str(_ops_of(it).get("kind", "")) == "padlock_deck" and _padlock_can_play():
-			_sync_challenge_peek()
+			_sync_delve_peek()
 			_fill_inspect_from_deck()
 			if dungeon_deck_ui != null and dungeon_deck_ui.has_method("set_padlock_telegraph"):
 				dungeon_deck_ui.set_padlock_telegraph(true)
@@ -36380,7 +37066,7 @@ func _selector_legal_uids() -> Array:
 		for v in pending_feed.get("uids", []):
 			out.append(int(v))
 		return out
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		return _filter_toss_uids(_hand_all_uids())
 	if _sling_pick_open():
 		for opt_v in pending_choice.get("options", []):
@@ -36398,7 +37084,7 @@ func _selector_legal_uids() -> Array:
 
 
 func _selector_is_active() -> bool:
-	if _challenge_loot_wait:
+	if _delve_loot_wait:
 		return true
 	if not pending_feed.is_empty():
 		return true
@@ -36530,7 +37216,7 @@ func _tutorial_keeps_seat() -> bool:
 		return false
 	if _tut_hold_deck_refill or _tut_first_deck_done:
 		return false
-	if challenge_deck.is_empty():
+	if delve_deck.is_empty():
 		return false
 	if facing_index < 0 or facing_index >= wheel.size():
 		return false
@@ -36544,9 +37230,9 @@ func _tutorial_replace_with_deck(index: int, id: String = "") -> void:
 	var token: int = _undo_gen
 	var nav: int = _tut_nav_gen
 	_tut_show_deck = true
-	if challenge_deck.is_empty() and id != "":
-		challenge_deck.append(id)
-	var draw_id: String = str(challenge_deck[0]) if not challenge_deck.is_empty() else id
+	if delve_deck.is_empty() and id != "":
+		delve_deck.append(id)
+	var draw_id: String = str(delve_deck[0]) if not delve_deck.is_empty() else id
 	if draw_id == "":
 		return
 	var tag: String = "golem_1" if not _tut_first_deck_done else "fangs_t2"
@@ -36554,18 +37240,18 @@ func _tutorial_replace_with_deck(index: int, id: String = "") -> void:
 		dungeon_deck_ui.visible = true
 		_layout_play_field()
 		if not dungeon_deck_ui.is_busy():
-			dungeon_deck_ui.set_count(challenge_deck.size())
-		_sync_challenge_peek()
+			dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
 		if wheel_view and wheel_view.has_method("slice_portrait_global"):
 			dungeon_deck_ui.entry_global = wheel_view.slice_portrait_global(index)
 		await dungeon_deck_ui.play_draw()
 	if _undo_stale(token) or _tut_nav_stale(nav):
 		return
-	if not challenge_deck.is_empty():
-		challenge_deck.pop_front()
+	if not delve_deck.is_empty():
+		delve_deck.pop_front()
 	if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
-		dungeon_deck_ui.set_count(challenge_deck.size())
-		_sync_challenge_peek()
+		dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
 	if wheel_view and wheel_view.has_method("rotate_index_to_top"):
 		await wheel_view.rotate_index_to_top(index, 0.42)
 	if _undo_stale(token) or _tut_nav_stale(nav):
@@ -36638,7 +37324,7 @@ func _tutorial_begin_face() -> void:
 	_tut_face_busy = true
 	_tutorial_seat_cube_beside_bandit()
 	_tut_moves_on = true
-	moves_left = ADVENTURE_MOVES
+	moves_left = DELVE_MOVES
 	_howto_move_shown = true
 	_sync_move_ui()
 	await _on_spin()
@@ -36661,7 +37347,7 @@ func _tutorial_offer_shuriken() -> void:
 
 
 func _tutorial_offer_draft(take_id: String, decoy_id: String, sub_who: String = "", tier: int = 1) -> void:
-	if _tut_draft_busy or challenge_draft_ui == null:
+	if _tut_draft_busy or delve_draft_ui == null:
 		return
 	_tut_draft_busy = true
 	var want_wait: String = "draft:%s" % take_id
@@ -36671,26 +37357,26 @@ func _tutorial_offer_draft(take_id: String, decoy_id: String, sub_who: String = 
 	_tut_mark_seen(decoy_id)
 	var sub: String = "%s · %s" % [sub_who if sub_who != "" else "Loot", PLAYER_COPY.monster_rank_name(tier)]
 	while in_tutorial and tut != null and tut.wait == want_wait:
-		challenge_draft_ui.present("Loot", sub, _challenge_draft_card(take), _challenge_draft_card(decoy), take, decoy)
+		delve_draft_ui.present("Loot", sub, _delve_draft_card(take), _delve_draft_card(decoy), take, decoy)
 		_draft_final_item = true
-		challenge_draft_ui.set_final_item(false)
+		delve_draft_ui.set_final_item(false)
 		_sync_hub_cue()
-		if challenge_draft_ui.get("_sub") != null:
-			challenge_draft_ui._sub.visible = true
-			challenge_draft_ui._sub.text = sub
+		if delve_draft_ui.get("_sub") != null:
+			delve_draft_ui._sub.visible = true
+			delve_draft_ui._sub.text = sub
 		if is_inside_tree():
 			await get_tree().process_frame
 		_layout_play_field()
-		var uid: int = await challenge_draft_ui.chosen
+		var uid: int = await delve_draft_ui.chosen
 		if uid == int(take.get("uid", -1)):
 			hotbar.append(take.duplicate(true))
 			_sort_hotbar()
-			## Same take/commit SFX as core `_challenge_commit_item` (confirm + cloth + chal.commit).
+			## Same take/commit SFX as core `_delve_commit_item` (confirm + cloth + chal.commit).
 			if sfx:
 				sfx.play("confirm", -12.0)
 				sfx.play("cloth", -14.0)
 				sfx.play_event(&"chal.commit")
-			challenge_draft_ui.hide_draft()
+			delve_draft_ui.hide_draft()
 			_refresh()
 			if take_id == "shield" and tut != null:
 				var prev_force: String = str(tut.force_id)
@@ -36711,7 +37397,7 @@ func _tutorial_offer_draft(take_id: String, decoy_id: String, sub_who: String = 
 			tut.nudge(PLAYER_COPY.text("tutorial.nudge_item", "Click the highlighted thing — not that one."))
 		if sfx:
 			sfx.play("error", -12.0)
-		challenge_draft_ui.hide_draft()
+		delve_draft_ui.hide_draft()
 	_tut_draft_busy = false
 
 
@@ -36728,7 +37414,7 @@ func _tut_open_wizard_window(index: int) -> void:
 	## the normal deck-draw plays before the "one left" line.
 	if index < 0 or index >= wheel.size():
 		return
-	wheel[index]["challenge_hole"] = false
+	wheel[index]["delve_hole"] = false
 	wheel[index]["kind"] = "empty"
 	_tut_pending_hole = index
 	_tut_show_deck = true
@@ -36736,8 +37422,8 @@ func _tut_open_wizard_window(index: int) -> void:
 		dungeon_deck_ui.visible = true
 		_layout_play_field()
 		if not dungeon_deck_ui.is_busy():
-			dungeon_deck_ui.set_count(challenge_deck.size())
-		_sync_challenge_peek()
+			dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
 	if wheel_view and wheel_view.has_method("rotate_index_to_top"):
 		await wheel_view.rotate_index_to_top(index, 0.42)
 	if wheel_view:
@@ -36828,7 +37514,7 @@ func tutorial_item_plate_rects() -> Array:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return out
-	var r: Rect2 = fly_tip.get_global_rect()
+	var r: Rect2 = _fly_tip_rect()
 	if r.size.x < 8.0 or r.size.y < 8.0:
 		return out
 	out.append(r.grow(10.0))
@@ -36872,7 +37558,7 @@ func _tut_show_pinned_item_quiet(id: String) -> void:
 func _tut_seat_pending_draw() -> void:
 	## Same slide, wheel turn, arrival slash, and sounds as a normal dungeon draw.
 	var i: int = _tut_pending_hole
-	if i < 0 or i >= wheel.size() or challenge_deck.is_empty():
+	if i < 0 or i >= wheel.size() or delve_deck.is_empty():
 		return
 	if str(wheel[i].get("kind", "")) == "monster":
 		_tut_pending_hole = -1
@@ -36960,7 +37646,7 @@ func _tut_on_beat_entered(beat: String, rig_id: String) -> void:
 			"moves_on":
 				_tut_moves_on = true
 				if moves_left <= 0:
-					moves_left = ADVENTURE_MOVES
+					moves_left = DELVE_MOVES
 				_howto_move_shown = true
 				_sync_move_ui()
 			"board_d2":
@@ -37166,7 +37852,7 @@ func _tut_collapse_empty_seats() -> void:
 
 func _tut_rig_board_d2() -> void:
 	## Fresh D2: Commander cameo + Keep Breastplate if still held; top-up loot.
-	adventure = false
+	in_delve = false
 	dungeons_cleared = 1
 	dungeon_index = 2
 	_prep_next_dungeon()
@@ -37198,13 +37884,13 @@ func _tut_rig_board_d2() -> void:
 	]
 	for s in seats:
 		_tut_seat_monster(str(s["id"]), int(s["slot"]), str(s["tag"]))
-	challenge_deck = ["vampire"]
+	delve_deck = ["vampire"]
 	_tut_show_deck = true
 	_tut_mark_seen("vampire")
 	phase = "ready"
 	hp = HP_MAX
 	blk = 0
-	moves_left = ADVENTURE_MOVES
+	moves_left = DELVE_MOVES
 	_tut_moves_on = true
 	_sync_wheel_stats()
 	_refresh()
@@ -37232,7 +37918,7 @@ func _tut_snapshot_d2() -> void:
 		"moves_left": moves_left,
 		"hotbar": hotbar.duplicate(true),
 		"wheel": wheel.duplicate(true),
-		"challenge_deck": challenge_deck.duplicate(true),
+		"delve_deck": delve_deck.duplicate(true),
 		"hp_loss_events": hp_loss_events,
 	}
 
@@ -37242,10 +37928,10 @@ func _tut_restore_d2_snapshot() -> void:
 		return
 	hp = int(_tut_d2_snapshot.get("hp", 6))
 	blk = int(_tut_d2_snapshot.get("blk", 0))
-	moves_left = int(_tut_d2_snapshot.get("moves_left", ADVENTURE_MOVES))
+	moves_left = int(_tut_d2_snapshot.get("moves_left", DELVE_MOVES))
 	hotbar = _tut_d2_snapshot.get("hotbar", []).duplicate(true)
 	wheel = _tut_d2_snapshot.get("wheel", []).duplicate(true)
-	challenge_deck = _tut_d2_snapshot.get("challenge_deck", []).duplicate(true)
+	delve_deck = _tut_d2_snapshot.get("delve_deck", []).duplicate(true)
 	hp_loss_events = int(_tut_d2_snapshot.get("hp_loss_events", 0))
 	facing_index = -1
 	phase = "ready"
@@ -37330,7 +38016,18 @@ func _tut_seat_monster(id: String, slot_i: int, tag: String = "") -> void:
 	_log("on_place", "%s → %s" % [m.get("name", id), m["slot"]])
 
 
+## The short tutorial is the same scripted ambush, ended after the Goblin fight.
+func _start_tutorial_short() -> void:
+	_tut_short_next = true
+	_start_tutorial()
+
+
 func _start_tutorial() -> void:
+	_tut_short = _tut_short_next
+	_tut_short_next = false
+	if tut != null and "short_mode" in tut:
+		tut.short_mode = _tut_short
+	_telem("tutorial_start", {"short": _tut_short})
 	_hide_cabin_for_run()
 	if playtest_hub != null and playtest_hub.visible:
 		playtest_hub.close_hub()
@@ -37389,8 +38086,8 @@ func _start_tutorial() -> void:
 	_sync_wheel_stats()
 	_tut_show_deck = true
 	## Deck: Golem #1 then tip Tier-2 Shark (Fangs host). Not a second Golem.
-	challenge_deck = ["golem", "shark"]
-	moves_left = ADVENTURE_MOVES
+	delve_deck = ["golem", "shark"]
+	moves_left = DELVE_MOVES
 	_howto_move_shown = true
 	phase = "ready"
 	_sync_move_ui()
@@ -37528,15 +38225,15 @@ func _tut_restore_line(snap: Dictionary) -> void:
 	if tut != null:
 		tut.choice = str(snap.get("choice", ""))
 		tut.land = str(snap.get("land", ""))
-	if challenge_draft_ui != null and challenge_draft_ui.has_method("hide_draft"):
-		challenge_draft_ui.hide_draft()
+	if delve_draft_ui != null and delve_draft_ui.has_method("hide_draft"):
+		delve_draft_ui.hide_draft()
 	if wheel_view:
 		wheel_view.fade_escape_sprite = false
 		wheel_view.portrait_away = -1
 	if dungeon_deck_ui:
 		if dungeon_deck_ui.has_method("halt"):
 			dungeon_deck_ui.halt()
-		dungeon_deck_ui.set_count(challenge_deck.size() if typeof(challenge_deck) == TYPE_ARRAY else 0)
+		dungeon_deck_ui.set_count(delve_deck.size() if typeof(delve_deck) == TYPE_ARRAY else 0)
 		dungeon_deck_ui.visible = _tut_show_deck
 	if sfx and in_tutorial:
 		sfx.set_combat_music(true)
@@ -37681,7 +38378,9 @@ func _tutorial_finish_async() -> void:
 		tut.close()
 	if home_cabin:
 		home_cabin.tutorial_done = true
+		home_cabin.tutorial_short = _tut_short
 		home_cabin._save()
+	_telem("tutorial_finish", {"short": _tut_short})
 	await _road_finish_to_cabin(false)
 
 
@@ -37799,7 +38498,7 @@ func _tutorial_d2_catchup() -> void:
 		elif step == "upgrade":
 			await _upgrade_two_openers()
 		elif step == "draft":
-			await _challenge_run_opening_drafts()
+			await _delve_run_opening_drafts()
 	_tut_d2_busy = false
 	var latest: String = _tut_d2_want()
 	if latest != "" and latest != "arrive" and not bool(_tut_d2_done.get(latest, false)):
@@ -37808,10 +38507,10 @@ func _tutorial_d2_catchup() -> void:
 
 
 func _tutorial_d2_seat() -> void:
-	adventure = true
+	in_delve = true
 	dungeons_cleared = 1
 	dungeon_index = 2
-	adventure_seat_tiers = [1, 1, 1, 1, 1, 1]
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
 	_upgraded_slices = []
 	if overlay:
 		overlay.visible = false
@@ -37824,7 +38523,7 @@ func _tutorial_d2_seat() -> void:
 		sfx.play("whoosh", -10.0, 0.9)
 	_prep_next_dungeon()
 	_refresh()
-	await _challenge_seat_dungeon(false)
+	await _delve_seat_dungeon(false)
 
 
 func _tut_inspect_focused_item() -> void:
@@ -37850,17 +38549,68 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 	var r: Rect2 = node.get_global_rect()
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(8.0))
+	## Min highlight size so badges like the New! star still read at 1680×1040.
+	spots.append(PointerPlacement.highlight_rect(r, 8.0))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(r.grow(6.0))
+	spots.append(PointerPlacement.highlight_rect(r, 6.0))
 
 
-## When a spotlight hole exists but no teach-arrow was wired, point glove→arrowhead
-## at the first readable hole (from Nib's talk box when it is open).
+## Avoid rects the hand must not cover (Nib talk, hotbar text, wheel labels).
+func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
+	var out: Array = []
+	if tut != null:
+		var talk: Control = tut.get("_talk") as Control
+		if talk != null and is_instance_valid(talk) and talk.visible:
+			var tr: Rect2 = talk.get_global_rect()
+			if tr.size.x > 8.0 and tr.size.y > 8.0:
+				out.append(tr)
+	if hotbar_box != null and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		if hb.size.x > 8.0:
+			out.append(hb)
+	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
+		var arc_r: Rect2 = take_arc.arc_global_rect()
+		if arc_r.size.x > 8.0:
+			out.append(arc_r)
+	if extra_target.size.x > 4.0:
+		## Do not treat the target itself as an avoid for scoring free space beside it.
+		pass
+	return out
+
+
+func _tut_pointer_view_rect() -> Rect2:
+	var vp := get_viewport_rect()
+	if vp.size.x < 8.0 or vp.size.y < 8.0:
+		return Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
+	return vp
+
+
+func _tut_pointer_side_override() -> String:
+	if tut == null:
+		return ""
+	return str(tut.get("pointer_side"))
+
+
+func _tut_pack_arrow(guide: Dictionary) -> Array:
+	return [
+		guide.get("from", guide.get("position", Vector2.ZERO)),
+		guide.get("to", guide.get("tip", Vector2.ZERO)),
+		{
+			"target": guide.get("target", Rect2()),
+			"side": guide.get("side", ""),
+			"rotation": guide.get("rotation", 0.0),
+			"approach": guide.get("approach", Vector2.UP),
+			"bob_amp": guide.get("bob_amp", 0.0),
+		},
+	]
+
+
+## When a spotlight hole exists but no teach-arrow was wired, seat the glove beside
+## the first readable hole (fingertip on the rim) via PointerPlacement.
 func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	if not arrows.is_empty() or spots.is_empty():
 		return
@@ -37871,62 +38621,79 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 			break
 	if tip_rect.size.x < 8.0:
 		return
-	var tip: Vector2 = tip_rect.get_center()
-	var tail: Vector2 = tip + Vector2(0.0, -56.0)
+	## Prefer the ungrown control rect when we can resolve the focused node.
+	var focus_node: Control = _tut_focus()
+	if focus_node != null and is_instance_valid(focus_node) and focus_node.is_visible_in_tree():
+		var fr: Rect2 = focus_node.get_global_rect()
+		if fr.size.x >= 4.0 and fr.size.y >= 4.0:
+			tip_rect = fr
+	var from_hint := Vector2.INF
 	if tut != null:
 		var talk: Control = tut.get("_talk") as Control
 		if talk != null and is_instance_valid(talk) and talk.visible:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
-				if tip.x < tr.position.x - 12.0:
-					## Hole left of Nib (wheel / hub): leave the talk's left edge.
-					tail = Vector2(
-						tr.position.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tip.x > tr.end.x + 12.0:
-					tail = Vector2(
-						tr.end.x,
-						clampf(tip.y, tr.position.y + 24.0, tr.end.y - 24.0)
-					)
-				elif tr.end.y < tip.y - 20.0:
-					var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-					tail = Vector2(x, tr.end.y)
+				var tip_c: Vector2 = tip_rect.get_center()
+				if tip_c.x < tr.position.x - 12.0:
+					from_hint = Vector2(tr.position.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tip_c.x > tr.end.x + 12.0:
+					from_hint = Vector2(tr.end.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
+				elif tr.end.y < tip_c.y - 20.0:
+					from_hint = Vector2(clampf(tip_c.x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
 				else:
-					tail = Vector2(tr.position.x + 12.0, tip.y)
-	if tail.distance_to(tip) < 12.0:
-		tail = tip + Vector2(-48.0, -36.0)
-	arrows.append([tail, tip])
+					from_hint = Vector2(tr.position.x + 12.0, tip_c.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		tip_rect,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(tip_rect),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	arrows.append(_tut_pack_arrow(guide))
 
 
-## Tip sits on the top rim of the card. The shaft stays above the art and the name.
+## Tip sits on the card rim from outside. The shaft / glove stay clear of the art.
 func _tut_arrow_above_card(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
-	var tip := Vector2(r.get_center().x, r.position.y - 4.0)
-	var tail := tip + Vector2(0.0, -36.0)
-	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-		var arc_r: Rect2 = take_arc.arc_global_rect()
-		if arc_r.size.x > 8.0 and arc_r.grow(6.0).has_point(tail):
-			## Straight up would cross Take. Slide the tail to this card's outer top corner.
-			var outward: float = r.position.x + 10.0 if tip.x < arc_r.get_center().x else r.end.x - 10.0
-			tail = Vector2(outward, tip.y - 28.0)
-	return [tail, tip]
+	var avoid: Array = _tut_pointer_avoid_rects(r)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var side: String = _tut_pointer_side_override()
+	if side == "":
+		side = "above"
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		avoid,
+		side,
+		reduce,
+		Vector2.INF
+	)
+	return _tut_pack_arrow(guide)
 
 
-## Boot lesson: the line leaves the bottom of Nib's box and ends on the top rim.
+## Boot lesson: seat the glove beside the card; shaft may leave Nib's box.
 func _tut_arrow_from_nib(card: Control) -> Array:
-	var above: Array = _tut_arrow_above_card(card)
-	var tip: Vector2 = above[1]
-	var tail: Vector2 = above[0]
+	var r: Rect2 = card.get_global_rect()
+	var from_hint := Vector2.INF
 	var talk: Control = null
 	if tut != null:
 		talk = tut.get("_talk") as Control
 	if talk != null and is_instance_valid(talk) and talk.visible:
 		var tr: Rect2 = talk.get_global_rect()
-		if tr.size.y > 8.0 and tr.end.y < tip.y - 24.0:
-			var x: float = clampf(tip.x, tr.position.x + 20.0, tr.end.x - 20.0)
-			tail = Vector2(x, tr.end.y)
-	return [tail, tip]
+		if tr.size.y > 8.0:
+			from_hint = Vector2(clampf(r.get_center().x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var guide: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(r),
+		_tut_pointer_side_override(),
+		reduce,
+		from_hint
+	)
+	return _tut_pack_arrow(guide)
 
 
 func _tut_fight_open(spots: Array) -> void:
@@ -37964,7 +38731,7 @@ func _tut_add_hover_plate_spot(spots: Array) -> void:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_add_breastplate_plate_spot(spots: Array) -> void:
@@ -37972,7 +38739,7 @@ func _tut_add_breastplate_plate_spot(spots: Array) -> void:
 		return
 	if str(fly_tip.edit_kind) != "item" or str(fly_tip.edit_id) != "breastplate":
 		return
-	_tut_add_rect(spots, fly_tip.get_global_rect())
+	_tut_add_rect(spots, _fly_tip_rect())
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
@@ -38052,11 +38819,32 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_rect(spots, mon)
 		_tut_add_control(spots, helm)
 		if helm != null and helm.is_visible_in_tree():
-			var hc: Vector2 = helm.get_global_rect().get_center()
+			var helm_r: Rect2 = helm.get_global_rect()
+			var reduce_hp: bool = JuiceUi.reduce_motion_enabled(self)
 			if hub.size.x > 4.0:
-				arrows.append([hub.get_center(), hc])
+				var g_hub: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					hub.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_hub["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_hub["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_hub))
 			if mon.size.x > 4.0:
-				arrows.append([mon.get_center(), hc])
+				var g_mon: Dictionary = PointerPlacement.place_arrow(
+					helm_r,
+					_tut_pointer_view_rect(),
+					mon.get_center(),
+					_tut_pointer_avoid_rects(helm_r),
+					"",
+					PointerPlacement.EDGE_GAP
+				)
+				g_mon["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
+				g_mon["target"] = helm_r
+				arrows.append(_tut_pack_arrow(g_mon))
 		return
 	if tag == "block":
 		## Block pip lives on the Take arc. The old hub badge slot under Sprout is empty.
@@ -38112,7 +38900,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			_tut_add_rect(spots, wheel_view.slice_rect(deck_seat))
 		return
 	if tag == "draft":
-		_tut_add_control(spots, challenge_draft_ui)
+		_tut_add_control(spots, delve_draft_ui)
 		return
 	if tag == "hotbar":
 		_tut_add_control(spots, hotbar_box)
@@ -38143,7 +38931,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	if _tut_d2_focus == "draft":
 		_tut_add_control(spots, hotbar_box)
-		_tut_add_control(spots, challenge_draft_ui)
+		_tut_add_control(spots, delve_draft_ui)
 		if draft_gate != null and draft_gate.visible and draft_gate.has_method("gate_rect"):
 			var gate: Rect2 = draft_gate.gate_rect()
 			if gate.size.x > 4.0:
@@ -38205,11 +38993,9 @@ func _tut_focus() -> Control:
 		"deck":
 			return dungeon_deck_ui
 		"draft":
-			return challenge_draft_ui
+			return delve_draft_ui
 		"move_arrow":
 			return btn_move_left
-		"begin":
-			return btn_challenge_begin
 		"done":
 			if take_arc != null and take_arc.visible:
 				return take_arc
@@ -38591,8 +39377,8 @@ func _tut_on_progress_key() -> void:
 				_tutorial_try_shift_inspect()
 		return
 	## hover_item stays on the mouse. Space must not open the card or skip the line.
-	if w.begins_with("draft:") and challenge_draft_ui != null and challenge_draft_ui.has_method("pick_card_id"):
-		challenge_draft_ui.pick_card_id(w.substr(6))
+	if w.begins_with("draft:") and delve_draft_ui != null and delve_draft_ui.has_method("pick_card_id"):
+		delve_draft_ui.pick_card_id(w.substr(6))
 
 
 func _tutorial_after_fight() -> void:
@@ -38641,7 +39427,7 @@ func _reconcile_hover_inspect() -> void:
 		return
 	var mouse: Vector2 = get_global_mouse_position()
 	## Keyword capsules / plate itself still count as "over" the inspect.
-	if fly_tip.get_global_rect().grow(4.0).has_point(mouse):
+	if _fly_tip_rect().grow(4.0).has_point(mouse):
 		return
 	if fly_tip.has_method("get") and fly_tip.get("_kw_stack") != null:
 		var stack: Control = fly_tip.get("_kw_stack") as Control
@@ -38787,10 +39573,10 @@ func _tutorial_item_under_mouse(mouse: Vector2) -> Array:
 		if it.is_empty():
 			continue
 		return [it, card]
-	if challenge_draft_ui != null and challenge_draft_ui.visible and challenge_draft_ui.has_method("draft_cards"):
-		var left: Dictionary = challenge_draft_ui.get("left_it") if challenge_draft_ui.get("left_it") is Dictionary else {}
-		var right: Dictionary = challenge_draft_ui.get("right_it") if challenge_draft_ui.get("right_it") is Dictionary else {}
-		for c2 in challenge_draft_ui.draft_cards():
+	if delve_draft_ui != null and delve_draft_ui.visible and delve_draft_ui.has_method("draft_cards"):
+		var left: Dictionary = delve_draft_ui.get("left_it") if delve_draft_ui.get("left_it") is Dictionary else {}
+		var right: Dictionary = delve_draft_ui.get("right_it") if delve_draft_ui.get("right_it") is Dictionary else {}
+		for c2 in delve_draft_ui.draft_cards():
 			if not (c2 is Control):
 				continue
 			var draft_card: Control = c2

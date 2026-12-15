@@ -1,0 +1,6 @@
+{
+ "note": "Megabytes (1 MB = 1,048,576 bytes) of the Web Playtest export. Set 2026-12-13 just above the Dec 10 build (engine 37.7, game data 80.4, total 118.1). Lower these whenever the build shrinks; raise them only on purpose.",
+ "engine_mb": 38.5,
+ "game_data_mb": 82.0,
+ "total_mb": 120.0
+}

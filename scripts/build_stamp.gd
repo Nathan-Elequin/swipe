@@ -45,6 +45,17 @@ static func attach(parent: Node) -> void:
 	parent.add_child(canvas)
 
 
+static var _cached: String = ""
+
+
+## The same string as text(), read once. For callers that ask often (feedback notes,
+## play records): asking the repository every time would stall editor play.
+static func cached_text() -> String:
+	if _cached == "":
+		_cached = text()
+	return _cached
+
+
 static func text() -> String:
 	if OS.has_feature("editor"):
 		var live := from_repo()

@@ -68,4 +68,20 @@ if echo "$staged" | grep -qx "$f"; then
 	fi
 fi
 
+# (c) Retired words in anything a player can read (the old "stolen items" word for
+# monsters, Tier / Weak / Tough / Deadly, the old mode names, "Swipe"). Existing hits are
+# baselined in tools/qa/banned_words_baseline.json; only a NEW one blocks the commit.
+if echo "$staged" | grep -qE '^(data/(player-copy|catalog|lore|keyword-defs)\.json|project\.godot|scripts/.*\.gd)$'; then
+	py_bin=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then py_bin="$c"; break; fi
+	done
+	if [ -n "$py_bin" ] && [ -f tools/qa/check_banned_words.py ]; then
+		if ! out=$("$py_bin" tools/qa/check_banned_words.py 2>&1); then
+			echo "$out" | grep -E '^(BANNED_WORD |  fix:)' >&2
+			fail "a retired word was added to text players read (details above)."
+		fi
+	fi
+fi
+
 exit 0

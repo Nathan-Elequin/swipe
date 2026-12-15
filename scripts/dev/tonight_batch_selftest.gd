@@ -59,7 +59,7 @@ func _run() -> void:
 		failed = _check(
 			failed,
 			"enter wipe is all-modes (no adventure-only early return)",
-			enter_fn.find("if not _is_adventure_mode():") < 0
+			enter_fn.find("if not in_delve:") < 0
 		) or failed
 		failed = _check(
 			failed,

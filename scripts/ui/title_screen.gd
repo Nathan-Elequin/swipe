@@ -71,8 +71,10 @@ func _ready() -> void:
 
 func set_audio(audio) -> void:
 	_audio = audio
-	if _settings_panel and _settings_panel.has_method("setup"):
-		pass
+	## The panel is built in _ready, before this is called: rebind it, or its volume
+	## sliders and Fight speed row silently do nothing on the title screen.
+	if _settings_panel and _settings_panel.has_method("set_audio"):
+		_settings_panel.set_audio(audio)
 
 
 func set_press_visible(on: bool) -> void:
@@ -94,7 +96,7 @@ func set_options(ids: Array) -> void:
 		if id == &"start_over":
 			show_start = true
 			continue
-		if id == &"continue":
+		if id == &"continue" or id == &"descent":
 			show_start = true
 		if row_ids.size() < 3:
 			row_ids.append(id)
@@ -488,7 +490,7 @@ func _configure_row(i: int, id: StringName) -> void:
 	## Pixel visual keys: title.menu.{continue,new_game,settings,feedback}
 	var sid := String(id)
 	var key := "title.menu.%s" % sid
-	tag.text = COPY.text(key, "")
+	tag.text = COPY.text(key, "Resume descent" if sid == "descent" else "")
 	tag.visible = true
 	info["row"].visible = true
 

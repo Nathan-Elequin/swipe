@@ -51,6 +51,9 @@ var _quote_y: float = 0.0
 var _endless: bool = false
 var _endless_n: int = 1
 var _depth: Label
+## Plain run report under the quote (see scripts/defeat_report.gd). Empty = hidden.
+var _report: Label
+var _report_lines: Array = []
 
 const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
 
@@ -70,6 +73,28 @@ func buttons_ready() -> bool:
 	return _buttons_live
 
 
+## Lines for the report under the quote. Call before play_sequence; dismiss clears them.
+func configure_report(lines: Array) -> void:
+	_report_lines = lines.duplicate()
+	_apply_report()
+
+
+func report_text() -> String:
+	return _report.text if _report != null else ""
+
+
+func _apply_report() -> void:
+	if _report == null:
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for l in _report_lines:
+		var t: String = str(l).strip_edges()
+		if t != "":
+			parts.append(t)
+	_report.text = "\n".join(parts)
+	_report.visible = not parts.is_empty()
+
+
 func configure_endless(dungeon_n: int) -> void:
 	_endless = true
 	_endless_n = maxi(1, dungeon_n)
@@ -80,6 +105,8 @@ func dismiss() -> void:
 	_buttons_live = false
 	_quote_tweening = false
 	_endless = false
+	_report_lines = []
+	_apply_report()
 	visible = false
 	_wheel = null
 	if _death_plate != null:
@@ -91,6 +118,8 @@ func dismiss() -> void:
 		_sprout.texture = null
 	if _quote_box:
 		_quote_box.modulate.a = 0.0
+	if _report:
+		_report.modulate.a = 0.0
 	_reset_seal(false)
 	if _btn_row:
 		_btn_row.modulate.a = 0.0
@@ -121,6 +150,8 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 		_death_plate.modulate.a = 1.0
 		_spot.visible = false
 	_quote_box.modulate.a = 1.0
+	_apply_report()
+	_report.modulate.a = 1.0
 	_reset_seal(true)
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
@@ -162,6 +193,8 @@ func play_sequence(wheel: Node, art) -> void:
 	if _endless:
 		_punch_endless_depth()
 	_quote_box.modulate.a = 0.0
+	_apply_report()
+	_report.modulate.a = 0.0
 	_reset_seal(false)
 	_btn_row.visible = false
 	_btn_row.modulate.a = 0.0
@@ -211,6 +244,10 @@ func play_sequence(wheel: Node, art) -> void:
 	await _play_seal_break()
 	if token != _seq:
 		return
+	# The report fades in under the quote as the buttons rise.
+	if _report.visible:
+		var rep_tw := JuiceUi.process_tween(self)
+		rep_tw.tween_property(_report, "modulate:a", 1.0, BUTTON_FADE_S)
 	# Buttons rise in staggered.
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
@@ -403,6 +440,22 @@ func _build() -> void:
 	_attrib.add_theme_color_override("font_color", Color("c9a46a"))
 	_attrib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_attrib_row.add_child(_attrib)
+
+	_report = Label.new()
+	_report.name = "Report"
+	_report.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_report.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_report.add_theme_font_override("font", ThemeDB.fallback_font)
+	_report.add_theme_font_size_override("font_size", 20)
+	_report.add_theme_constant_override("line_spacing", 8)
+	_report.add_theme_color_override("font_color", Color("cdbb96"))
+	_report.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_report.add_theme_constant_override("outline_size", 3)
+	_report.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_report.modulate.a = 0.0
+	_report.visible = false
+	_root.add_child(_report)
 
 	_btn_row = HBoxContainer.new()
 	_btn_row.name = "Buttons"
@@ -710,6 +763,11 @@ func _layout() -> void:
 	_seal.custom_minimum_size = SEAL_SIZE
 	_seal.size = SEAL_SIZE
 	_seal.pivot_offset = SEAL_SIZE * 0.5
+	# Run report: between the quote block and Sprout.
+	if _report:
+		var r_w := 820.0
+		_report.size = Vector2(r_w, 120.0)
+		_report.position = Vector2((sz.x - r_w) * 0.5, _quote_home_y() + 204.0)
 	# Buttons near floor of the cone.
 	_btn_row.size = Vector2(520, 64)
 	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, sz.y * 0.86)

@@ -318,7 +318,7 @@ func present_mystery(_item: Dictionary, tier: int, _item_tex: Texture2D, passes_
 		_hook.visible = false
 	if _hint:
 		_hint.visible = true
-		_hint.text = COPY.text("door.help", "The finer the loot, the fiercer its owner.")
+		_hint.text = COPY.text("door.help", "The finer the loot, the fiercer its monster.")
 	hide_owner()
 	set_passes(passes_left)
 	_btns.visible = true
