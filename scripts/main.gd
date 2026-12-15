@@ -10405,13 +10405,15 @@ func _descent_save_write() -> void:
 
 
 func _descent_save_clear() -> void:
-	if FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAMPAIGN_SHELL.DESCENT_PATH))
-		if FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
-			## Web builds have no real path to remove; empty the file instead.
-			var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
-			if f != null:
-				f.close()
+	if not FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+		return
+	## Empty it first, then remove it. In a browser only a finished write is certain to
+	## reach the browser's storage, so a bare delete could come back after a reload. An
+	## empty file is read as "no descent" everywhere.
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+	if f != null:
+		f.close()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CAMPAIGN_SHELL.DESCENT_PATH))
 
 
 ## The saved descent, or {} when there is none that can be trusted: the file must read
@@ -10739,6 +10741,25 @@ func _open_postcard(rec: Dictionary = {}) -> void:
 
 ## The "What's new" tag sits above Feedback while an unread note is waiting, at the
 ## cabin only. Reading the note puts it away until the next one.
+var _corner_tag_timer: Timer = null
+
+
+func _corner_tag_watch(on: bool) -> void:
+	if _corner_tag_timer == null:
+		if not on:
+			return
+		_corner_tag_timer = Timer.new()
+		_corner_tag_timer.name = "CornerTagWatch"
+		_corner_tag_timer.wait_time = 0.4
+		_corner_tag_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+		_corner_tag_timer.timeout.connect(_sync_playtest_chrome)
+		add_child(_corner_tag_timer)
+	if on and _corner_tag_timer.is_stopped():
+		_corner_tag_timer.start()
+	elif not on and not _corner_tag_timer.is_stopped():
+		_corner_tag_timer.stop()
+
+
 func _build_whats_new_btn() -> void:
 	if whats_new_btn != null:
 		return
@@ -11969,6 +11990,7 @@ func _telem(event_name: String, props: Dictionary = {}) -> void:
 
 
 func _on_cabin_arrive_settled(kind: String) -> void:
+	_sync_playtest_chrome()
 	if playtest_commitment == null:
 		return
 	playtest_commitment.note_homecoming_settled(str(kind))
@@ -12419,12 +12441,20 @@ func _sync_playtest_chrome() -> void:
 		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not pack_up and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
 	if whats_new_btn:
-		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip
+		## Not during the walk home either: the tags turn up once the hero is indoors.
+		var walking_home: bool = home_cabin != null and home_cabin.has_method("arriving") and home_cabin.arriving()
+		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip and not walking_home
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
 		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
-		whats_new_btn.visible = tags_ok and whats_new_due()
-		if postcard_btn:
-			postcard_btn.visible = tags_ok and not _postcard_pending.is_empty()
+		var want_new: bool = tags_ok and whats_new_due()
+		var want_card: bool = tags_ok and not _postcard_pending.is_empty()
+		if whats_new_btn.visible != want_new:
+			whats_new_btn.visible = want_new
+		if postcard_btn and postcard_btn.visible != want_card:
+			postcard_btn.visible = want_card
+		## These two wait on things that end quietly (Nib finishing a line, a scene, the
+		## walk home), so while either could still turn up, look again a few times a second.
+		_corner_tag_watch(_cabin_up() and (whats_new_due() or not _postcard_pending.is_empty()))
 	_layout_corner_tags()
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.

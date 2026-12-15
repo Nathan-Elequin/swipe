@@ -905,6 +905,11 @@ func cutscene_playing() -> bool:
 	return (_cutscene != null and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
 
 
+## True while the hero is still walking home outside the cabin.
+func arriving() -> bool:
+	return _arriving
+
+
 func dialog_open() -> bool:
 	return _dialog != null and _dialog.has_method("is_open") and _dialog.is_open()
 
@@ -5607,8 +5612,29 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: 
 	_hover_tag.visible = true
 
 
+## For things at the right edge of the screen (the journal's tabs): the label sits to
+## the left of the thing, on top of whatever is open, so none of it is cut off.
+func show_hover_tag_left(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
+	show_hover_tag(key, hit, vars, fallback)
+	if hit == null or not _hover_tag.visible:
+		return
+	_hover_tag.z_index = 60
+	_place_hover_tag_left(hit)
+	## The label takes a frame to grow to its text; place it again once it has.
+	_place_hover_tag_left.call_deferred(hit)
+
+
+func _place_hover_tag_left(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or not _hover_tag.visible:
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	_hover_tag.global_position = Vector2(r.position.x - sz.x - 4.0 * PX, r.position.y + (r.size.y - sz.y) * 0.5)
+
+
 func hide_hover_tag() -> void:
 	_hover_tag.visible = false
+	_hover_tag.z_index = 5
 
 
 func say_bubble(key: String, vars: Dictionary = {}) -> void:

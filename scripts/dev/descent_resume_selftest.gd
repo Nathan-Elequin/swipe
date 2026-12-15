@@ -205,6 +205,14 @@ func _boot() -> void:
 	_check("a broken save is not offered", not main.descent_waiting())
 	_check("and the run behind it is ended", not bool(main._campaign.state.get("run", {}).get("active", false)))
 	_check("and the file is cleared away", not _saved())
+	## An empty file (what a browser may leave behind after a delete) is no descent, and
+	## a run still marked as going with only that behind it is ended at boot.
+	await _clear_a_dungeon(["shield"])
+	FileAccess.open(Shell.DESCENT_PATH, FileAccess.WRITE).close()
+	_check("an empty file still exists on disk", FileAccess.file_exists(Shell.DESCENT_PATH))
+	await _restart()
+	_check("an empty save is not offered", not main.descent_waiting())
+	_check("and its run is ended", not bool(main._campaign.state.get("run", {}).get("active", false)))
 	## An item this build no longer has.
 	await _clear_a_dungeon(["shield"])
 	main.hotbar[0]["card_id"] = "no_such_item_any_more"

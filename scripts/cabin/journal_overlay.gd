@@ -96,7 +96,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 		)
 		b.mouse_entered.connect(func() -> void:
 			if cabin:
-				cabin.show_hover_tag("journal.tab.%s" % tt, b, {}, "Outings" if tt == "outings" else "")
+				cabin.show_hover_tag_left("journal.tab.%s" % tt, b, {}, "Outings" if tt == "outings" else "")
 		)
 		b.mouse_exited.connect(func() -> void:
 			if cabin:
