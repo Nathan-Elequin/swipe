@@ -1916,6 +1916,14 @@ func _gui_input(event: InputEvent) -> void:
 			slice_hovered.emit(i)
 			queue_redraw()
 		return
+	## A finger cannot hover, so a tap on a seat also reads it. Touch arrives here as an
+	## emulated mouse press.
+	if event is InputEventMouseButton and event.pressed and event.device == InputEvent.DEVICE_ID_EMULATION:
+		var tapped: int = slice_at(event.position)
+		if tapped != hover_index:
+			hover_index = tapped
+			slice_hovered.emit(tapped)
+			queue_redraw()
 	if spinning or busy:
 		return
 	if event is InputEventMouseButton and event.pressed:
