@@ -10237,7 +10237,16 @@ func _coach_target(kind: String) -> Control:
 
 
 func _coach_before_auto_spin() -> void:
-	if _coach_queued or in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+	if in_tutorial or not _campaign_on or not in_delve or phase != "ready":
+		return
+	## The New! lesson is queued for the end of this frame. Let it open, then wait it out,
+	## so Nib is never talking over a turning wheel.
+	if _lesson_new_mark_queued and home_cabin != null and home_cabin.needs_lesson("new_mark"):
+		await get_tree().process_frame
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		await _run_lesson_dialog.finished
+		return
+	if _coach_queued or phase != "ready":
 		return
 	if home_cabin == null or not home_cabin.has_method("note_coach_seen") or _qa_instant():
 		return
