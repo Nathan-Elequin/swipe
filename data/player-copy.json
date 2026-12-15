@@ -8,7 +8,7 @@
 			"key": "adventure.scarier",
 			"locked_at": "2026-11-05",
 			"text": "The dungeon gets more dangerous...",
-			"where": "Opening-owner transform line"
+			"where": "Line when the next dungeon holds more dangerous monsters"
 		},
 		{
 			"cat": "Cabin",
@@ -873,7 +873,7 @@
 			"key": "challenge.begin",
 			"locked_at": "2026-11-05",
 			"text": "Begin",
-			"where": "Challenge after opening picks"
+			"where": "Begin button after the opening picks"
 		},
 		{
 			"author_lock": true,
@@ -881,7 +881,7 @@
 			"key": "challenge.begin_cue",
 			"locked_at": "2026-11-05",
 			"text": "Begin when you're ready.",
-			"where": "Challenge Begin cue"
+			"where": "Cue while the Begin button is waiting"
 		},
 		{
 			"author_lock": true,
@@ -889,7 +889,7 @@
 			"key": "challenge.click_target",
 			"locked_at": "2026-11-05",
 			"text": "Click who you fight.",
-			"where": "Challenge ready cue"
+			"where": "Cue when a monster must be clicked"
 		},
 		{
 			"author_lock": true,
@@ -897,13 +897,13 @@
 			"key": "challenge.full_hand",
 			"locked_at": "2026-11-05",
 			"text": "Hand is full. Click an item to throw away.",
-			"where": "Challenge loot at 10"
+			"where": "Cue when the hand is full (10 items)"
 		},
 		{
 			"cat": "Title",
 			"key": "challenge.pick_hover",
 			"text": "Pick one. Hover to read it.",
-			"where": "Challenge pick-two hover hint"
+			"where": "Hint under an item offer, before one is hovered"
 		},
 		{
 			"author_lock": true,
@@ -911,7 +911,7 @@
 			"key": "challenge.pick_loot",
 			"locked_at": "2026-11-05",
 			"text": "Loot",
-			"where": "Challenge kill pick-two title"
+			"where": "Title of the item offer after a monster is beaten"
 		},
 		{
 			"author_lock": true,
@@ -919,7 +919,7 @@
 			"key": "challenge.pick_open",
 			"locked_at": "2026-11-05",
 			"text": "Choose your loot",
-			"where": "Challenge opening pick-two title"
+			"where": "Title of the opening item offer"
 		},
 		{
 			"author_lock": true,
@@ -927,7 +927,7 @@
 			"key": "challenge.spin_confirm",
 			"locked_at": "2026-11-05",
 			"text": "Click a monster on the wheel.",
-			"where": "Challenge ready cue after click"
+			"where": "Cue after a monster on the wheel must be clicked"
 		},
 		{
 			"author_lock": true,
@@ -1105,7 +1105,7 @@
 			"cat": "Cues",
 			"key": "cue.ready",
 			"locked_at": "2026-11-05",
-			"text": "Spin — somebody wants their stuff.",
+			"text": "Spin.",
 			"where": "Wheel full, combat"
 		},
 		{
@@ -1114,7 +1114,7 @@
 			"key": "cue.seat",
 			"locked_at": "2026-11-05",
 			"text": "A monster approaches. Select their location.",
-			"where": "After steal, pick an alcove"
+			"where": "Cue when a new monster arrives and needs an alcove"
 		},
 		{
 			"author_lock": true,
@@ -1892,7 +1892,7 @@
 			"key": "inspect.empty",
 			"locked_at": "2026-11-05",
 			"text": "Nobody home. Yet.",
-			"where": "Empty alcove otherwise"
+			"where": "Hover text on an empty alcove"
 		},
 		{
 			"author_lock": true,
@@ -1900,7 +1900,7 @@
 			"key": "inspect.empty_place",
 			"locked_at": "2026-11-05",
 			"text": "Empty alcove",
-			"where": "Empty alcove while seating"
+			"where": "Hover text on an empty alcove while placing a monster"
 		},
 		{
 			"author_lock": true,
@@ -1908,7 +1908,7 @@
 			"key": "inspect.empty_title",
 			"locked_at": "2026-11-05",
 			"text": "Empty",
-			"where": "Empty alcove headline"
+			"where": "Hover headline on an empty alcove"
 		},
 		{
 			"author_lock": true,
@@ -2174,20 +2174,6 @@
 			"where": "Keyword tip body for Swap"
 		},
 		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.back",
-			"text": "Back",
-			"where": "Map close button"
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.deepest",
-			"text": "Deepest: Dungeon {n}",
-			"where": "Map flag tooltip on the Long Drop"
-		},
-		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
 			"text": "Endless",
@@ -2221,30 +2207,10 @@
 		},
 		{
 			"cat": "Map",
-			"draft": true,
-			"key": "map.go",
-			"text": "Off we go",
-			"where": "Map confirm button"
-		},
-		{
-			"cat": "Map",
-			"key": "map.go.named",
-			"text": "Off we go: {mode}",
-			"where": "Map confirm button with the chosen mode. {mode} = that route's .mode text. Falls back to map.go"
-		},
-		{
-			"cat": "Map",
 			"key": "map.hint.click",
 			"where": "Clickable stamped biome",
 			"text": "click to set off",
 			"owner": "Spin"
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.legend",
-			"text": "X = treasure (probably). Here be snacks.",
-			"where": "Map legend box"
 		},
 		{
 			"cat": "Map",
@@ -2259,67 +2225,6 @@
 			"where": "Unmapped biome label",
 			"text": "{biome} · unmapped",
 			"owner": "Spin"
-		},
-		{
-			"cat": "Playtest",
-			"draft": true,
-			"key": "map.prefer_note",
-			"text": "Which mode did you like more, and why? (test note)",
-			"where": ""
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.route.gatehouse",
-			"text": "The Gatehouse",
-			"where": "Map pin label"
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.route.gatehouse.desc",
-			"text": "Dungeon after dungeon. The wheel shrinks. You keep only the items you started with.",
-			"where": "Map pin description (hover / selected)"
-		},
-		{
-			"cat": "Map",
-			"key": "map.route.gatehouse.mode",
-			"text": "Adventure Mode",
-			"where": "Map pin subtitle under The Gatehouse. Equal-weight mode name."
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.route.long_drop",
-			"text": "The Long Drop",
-			"where": "Map pin label"
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.route.long_drop.desc",
-			"text": "You pick the spin. A larger dungeon, and an opening monster deck.",
-			"where": "Map pin description (hover / selected)"
-		},
-		{
-			"cat": "Map",
-			"key": "map.route.long_drop.mode",
-			"text": "Challenge Mode",
-			"where": "Map pin subtitle under The Long Drop. Equal-weight mode name."
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.route.shortcut",
-			"text": "{grandpa|poss} Shortcut",
-			"where": "Map pin label"
-		},
-		{
-			"cat": "Map",
-			"key": "map.route.shortcut.desc",
-			"where": "Map pin description (hover / selected)",
-			"text": "Skip the setup and jump straight in. {grandpa} swore it was faster.",
-			"draft": true
 		},
 		{
 			"cat": "Map",
@@ -2371,13 +2276,6 @@
 			"where": "Held map subtitle",
 			"text": "(Mostly Accurate.) Five bellies, each meaner than the last.",
 			"owner": "Spin"
-		},
-		{
-			"cat": "Map",
-			"draft": true,
-			"key": "map.title",
-			"text": "{grandpa|poss} Map of {mountain} (Mostly Accurate)",
-			"where": "Map close-up headline"
 		},
 		{
 			"cat": "Map",
@@ -4051,806 +3949,6 @@
 			"where": "Sling Loaded tooltip"
 		},
 		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bloody_gauntlets.1",
-			"locked_at": "2026-11-05",
-			"text": "Those gloves were already my color!",
-			"where": "Door balloon after taking bloody_gauntlets · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bloody_gauntlets.2",
-			"locked_at": "2026-11-05",
-			"text": "You put them on. I put on teeth.",
-			"where": "Door balloon after taking bloody_gauntlets · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bloody_gauntlets.3",
-			"locked_at": "2026-11-05",
-			"text": "Red looks busy on you. It'll look better elsewhere.",
-			"where": "Door balloon after taking bloody_gauntlets · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bloody_gauntlets.4",
-			"locked_at": "2026-11-05",
-			"text": "Sticky red fingers. Adorable. Temporary.",
-			"where": "Door balloon after taking bloody_gauntlets · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bloody_gauntlets.5",
-			"locked_at": "2026-11-05",
-			"text": "Gauntlets: mine. Blood: negotiable.",
-			"where": "Door balloon after taking bloody_gauntlets · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bracers.1",
-			"locked_at": "2026-11-05",
-			"text": "Wrist jewelry. Mine.",
-			"where": "Door balloon after taking bracers · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bracers.2",
-			"locked_at": "2026-11-05",
-			"text": "Snap them off after I win.",
-			"where": "Door balloon after taking bracers · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bracers.3",
-			"locked_at": "2026-11-05",
-			"text": "You grabbed bracers. I grabbed a chair.",
-			"where": "Door balloon after taking bracers · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bracers.4",
-			"locked_at": "2026-11-05",
-			"text": "Cute armor. Wrong monster now.",
-			"where": "Door balloon after taking bracers · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.bracers.5",
-			"locked_at": "2026-11-05",
-			"text": "Leave them on. Better portrait when I reclaim.",
-			"where": "Door balloon after taking bracers · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.breastplate.1",
-			"locked_at": "2026-11-05",
-			"text": "My plate — on a pest?!",
-			"where": "Door balloon after taking breastplate · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.breastplate.2",
-			"locked_at": "2026-11-05",
-			"text": "I'll dent it. Then I'll keep it.",
-			"where": "Door balloon after taking breastplate · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.breastplate.3",
-			"locked_at": "2026-11-05",
-			"text": "Tin thief. Ribs can commute.",
-			"where": "Door balloon after taking breastplate · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.breastplate.4",
-			"locked_at": "2026-11-05",
-			"text": "Armor stolen. Teeth not.",
-			"where": "Door balloon after taking breastplate · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.breastplate.5",
-			"locked_at": "2026-11-05",
-			"text": "Polish it. I collect shiny trophies.",
-			"where": "Door balloon after taking breastplate · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.crossbow.1",
-			"locked_at": "2026-11-05",
-			"text": "My crossbow! Point it elsewhere, then give it!",
-			"where": "Door balloon after taking crossbow · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.crossbow.2",
-			"locked_at": "2026-11-05",
-			"text": "Bolt thief. Bow stays. Holes optional.",
-			"where": "Door balloon after taking crossbow · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.crossbow.3",
-			"locked_at": "2026-11-05",
-			"text": "You aimed MY bow in MY room. Rude.",
-			"where": "Door balloon after taking crossbow · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.crossbow.4",
-			"locked_at": "2026-11-05",
-			"text": "Don't scratch the stock. Reclaiming soon.",
-			"where": "Door balloon after taking crossbow · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.crossbow.5",
-			"locked_at": "2026-11-05",
-			"text": "Range on a pest. I brought more range.",
-			"where": "Door balloon after taking crossbow · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.da_boot.1",
-			"locked_at": "2026-11-05",
-			"text": "MY BOOT — give it!",
-			"where": "Door balloon after taking da_boot · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.da_boot.2",
-			"locked_at": "2026-11-05",
-			"text": "You stole a boot. I stole a seat. Guess who wins.",
-			"where": "Door balloon after taking da_boot · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.da_boot.3",
-			"locked_at": "2026-11-05",
-			"text": "That's my size. Your foot's a suggestion.",
-			"where": "Door balloon after taking da_boot · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.da_boot.4",
-			"locked_at": "2026-11-05",
-			"text": "Boot thief. I'm laughing. Then I'm not.",
-			"where": "Door balloon after taking da_boot · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.da_boot.5",
-			"locked_at": "2026-11-05",
-			"text": "Keep it laced. I reclaim clean.",
-			"where": "Door balloon after taking da_boot · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.default.1",
-			"locked_at": "2026-11-05",
-			"text": "Hey! That {item} was in MY bag!",
-			"where": "Door balloon fallback 1 of 5. {item} = loot name"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.default.2",
-			"locked_at": "2026-11-05",
-			"text": "Put the {item} down before I make you.",
-			"where": "Door balloon fallback 2 of 5. {item} = loot name"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.default.3",
-			"locked_at": "2026-11-05",
-			"text": "You nicked the {item}. I noticed. Bad day for you.",
-			"where": "Door balloon fallback 3 of 5. {item} = loot name"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.default.4",
-			"locked_at": "2026-11-05",
-			"text": "Cute fingers. The {item} still has my name on it.",
-			"where": "Door balloon fallback 4 of 5. {item} = loot name"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.default.5",
-			"locked_at": "2026-11-05",
-			"text": "Keep the {item} warm. I'm taking it off you warm.",
-			"where": "Door balloon fallback 5 of 5. {item} = loot name"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.fangs.1",
-			"locked_at": "2026-11-05",
-			"text": "Fake teeth. Cute. I have the real set.",
-			"where": "Door balloon after taking fangs · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.fangs.2",
-			"locked_at": "2026-11-05",
-			"text": "Teeth thief at a teeth fight. Brave. Stupid.",
-			"where": "Door balloon after taking fangs · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.fangs.3",
-			"locked_at": "2026-11-05",
-			"text": "Those fangs are extras. I want them back.",
-			"where": "Door balloon after taking fangs · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.fangs.4",
-			"locked_at": "2026-11-05",
-			"text": "Bite toys. Guess the target.",
-			"where": "Door balloon after taking fangs · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.fangs.5",
-			"locked_at": "2026-11-05",
-			"text": "Hold them ready. Matching pair incoming.",
-			"where": "Door balloon after taking fangs · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.grimoire.1",
-			"locked_at": "2026-11-05",
-			"text": "My book! Close it!",
-			"where": "Door balloon after taking grimoire · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.grimoire.2",
-			"locked_at": "2026-11-05",
-			"text": "Homework's over, thief. Fight's on.",
-			"where": "Door balloon after taking grimoire · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.grimoire.3",
-			"locked_at": "2026-11-05",
-			"text": "Magic pages. Sticky paws. Bad combo — for you.",
-			"where": "Door balloon after taking grimoire · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.grimoire.4",
-			"locked_at": "2026-11-05",
-			"text": "Don't crease it. I'll still fold you.",
-			"where": "Door balloon after taking grimoire · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.grimoire.5",
-			"locked_at": "2026-11-05",
-			"text": "That grimoire called me. You just grabbed.",
-			"where": "Door balloon after taking grimoire · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.healing_potion.1",
-			"locked_at": "2026-11-05",
-			"text": "My juice? Planning to live with MY juice?",
-			"where": "Door balloon after taking healing_potion · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.healing_potion.2",
-			"locked_at": "2026-11-05",
-			"text": "Second chance stolen. I'm reclaiming it full.",
-			"where": "Door balloon after taking healing_potion · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.healing_potion.3",
-			"locked_at": "2026-11-05",
-			"text": "Red flask. Red ending. Brand consistent.",
-			"where": "Door balloon after taking healing_potion · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.healing_potion.4",
-			"locked_at": "2026-11-05",
-			"text": "Don't sip. I want it sealed.",
-			"where": "Door balloon after taking healing_potion · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.healing_potion.5",
-			"locked_at": "2026-11-05",
-			"text": "Sweet steal. I'll take it off the quiet body.",
-			"where": "Door balloon after taking healing_potion · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.helmet.1",
-			"locked_at": "2026-11-05",
-			"text": "My helmet! Wrong head!",
-			"where": "Door balloon after taking helmet · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.helmet.2",
-			"locked_at": "2026-11-05",
-			"text": "Cover up. I'll aim anyway.",
-			"where": "Door balloon after taking helmet · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.helmet.3",
-			"locked_at": "2026-11-05",
-			"text": "You swiped my lid. Bold. Dumb.",
-			"where": "Door balloon after taking helmet · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.helmet.4",
-			"locked_at": "2026-11-05",
-			"text": "That metal's mine. Your thoughts can stay.",
-			"where": "Door balloon after taking helmet · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.helmet.5",
-			"locked_at": "2026-11-05",
-			"text": "Wear it. I'll take the rest separately.",
-			"where": "Door balloon after taking helmet · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.knucklers.1",
-			"locked_at": "2026-11-05",
-			"text": "My brass — on YOUR fists?!",
-			"where": "Door balloon after taking knucklers · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.knucklers.2",
-			"locked_at": "2026-11-05",
-			"text": "You want to punch me with my knuckles. Precious.",
-			"where": "Door balloon after taking knucklers · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.knucklers.3",
-			"locked_at": "2026-11-05",
-			"text": "Those are mine. Your plan is napkin math.",
-			"where": "Door balloon after taking knucklers · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.knucklers.4",
-			"locked_at": "2026-11-05",
-			"text": "Packed for a brawl with stolen gear. Rude.",
-			"where": "Door balloon after taking knucklers · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.knucklers.5",
-			"locked_at": "2026-11-05",
-			"text": "Keep them warm. Reclaiming a pair.",
-			"where": "Door balloon after taking knucklers · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.medallion.1",
-			"locked_at": "2026-11-05",
-			"text": "My luck charm — on YOU?!",
-			"where": "Door balloon after taking medallion · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.medallion.2",
-			"locked_at": "2026-11-05",
-			"text": "Shiny thief. Short career.",
-			"where": "Door balloon after taking medallion · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.medallion.3",
-			"locked_at": "2026-11-05",
-			"text": "That medallion hums for me. You're noise.",
-			"where": "Door balloon after taking medallion · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.medallion.4",
-			"locked_at": "2026-11-05",
-			"text": "Hand it over. I'll be almost polite.",
-			"where": "Door balloon after taking medallion · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.medallion.5",
-			"locked_at": "2026-11-05",
-			"text": "Jewelry on a pest. Classic last mistake.",
-			"where": "Door balloon after taking medallion · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.pocketwatch.1",
-			"locked_at": "2026-11-05",
-			"text": "My watch! Time's up — not poetry.",
-			"where": "Door balloon after taking pocketwatch · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.pocketwatch.2",
-			"locked_at": "2026-11-05",
-			"text": "Tick. That's me walking. Tock. That's you not.",
-			"where": "Door balloon after taking pocketwatch · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.pocketwatch.3",
-			"locked_at": "2026-11-05",
-			"text": "Nice steal. Time of death: pending.",
-			"where": "Door balloon after taking pocketwatch · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.pocketwatch.4",
-			"locked_at": "2026-11-05",
-			"text": "You grabbed a clock. I grabbed a seat.",
-			"where": "Door balloon after taking pocketwatch · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.pocketwatch.5",
-			"locked_at": "2026-11-05",
-			"text": "Stop winding. I'll stop you.",
-			"where": "Door balloon after taking pocketwatch · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.poison_flask.1",
-			"locked_at": "2026-11-05",
-			"text": "My green vintage — spit it!",
-			"where": "Door balloon after taking poison_flask · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.poison_flask.2",
-			"locked_at": "2026-11-05",
-			"text": "Poison thief. You first.",
-			"where": "Door balloon after taking poison_flask · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.poison_flask.3",
-			"locked_at": "2026-11-05",
-			"text": "Don't spill. I want every drop home.",
-			"where": "Door balloon after taking poison_flask · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.poison_flask.4",
-			"locked_at": "2026-11-05",
-			"text": "You packed my flask. I packed appetite.",
-			"where": "Door balloon after taking poison_flask · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.poison_flask.5",
-			"locked_at": "2026-11-05",
-			"text": "Keep the symptoms. Return the bottle.",
-			"where": "Door balloon after taking poison_flask · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sai.1",
-			"locked_at": "2026-11-05",
-			"text": "Those prongs are mine!",
-			"where": "Door balloon after taking sai · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sai.2",
-			"locked_at": "2026-11-05",
-			"text": "You grabbed my Sai. Now we dance ugly.",
-			"where": "Door balloon after taking sai · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sai.3",
-			"locked_at": "2026-11-05",
-			"text": "Pokey thief. Pokey ending.",
-			"where": "Door balloon after taking sai · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sai.4",
-			"locked_at": "2026-11-05",
-			"text": "Put them down. I asked nice once.",
-			"where": "Door balloon after taking sai · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sai.5",
-			"locked_at": "2026-11-05",
-			"text": "Fancy steal. Still mine.",
-			"where": "Door balloon after taking sai · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.shield.1",
-			"locked_at": "2026-11-05",
-			"text": "That's MY shield, you little raccoon!",
-			"where": "Door balloon after taking shield · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.shield.2",
-			"locked_at": "2026-11-05",
-			"text": "Hide behind it. I'll wait. I've waited worse.",
-			"where": "Door balloon after taking shield · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.shield.3",
-			"locked_at": "2026-11-05",
-			"text": "Stolen wood won't save sticky fingers.",
-			"where": "Door balloon after taking shield · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.shield.4",
-			"locked_at": "2026-11-05",
-			"text": "Nice grab. Terrible future.",
-			"where": "Door balloon after taking shield · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.shield.5",
-			"locked_at": "2026-11-05",
-			"text": "Keep it up. Makes the pry job easier.",
-			"where": "Door balloon after taking shield · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sledgehammer.1",
-			"locked_at": "2026-11-05",
-			"text": "MY hammer! Overkill theft. I approve the overkill.",
-			"where": "Door balloon after taking sledgehammer · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sledgehammer.2",
-			"locked_at": "2026-11-05",
-			"text": "Big tool. Small thief. Short story.",
-			"where": "Door balloon after taking sledgehammer · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sledgehammer.3",
-			"locked_at": "2026-11-05",
-			"text": "You dragged my sledge into my nest. Fun. Fatal.",
-			"where": "Door balloon after taking sledgehammer · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sledgehammer.4",
-			"locked_at": "2026-11-05",
-			"text": "Wall can keep the hole. Hammer comes home.",
-			"where": "Door balloon after taking sledgehammer · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.sledgehammer.5",
-			"locked_at": "2026-11-05",
-			"text": "I'll take it. Keep the headache.",
-			"where": "Door balloon after taking sledgehammer · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.smoke_bomb.1",
-			"locked_at": "2026-11-05",
-			"text": "My smoke?! Hiding already?",
-			"where": "Door balloon after taking smoke_bomb · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.smoke_bomb.2",
-			"locked_at": "2026-11-05",
-			"text": "Puff. Me. You — briefly.",
-			"where": "Door balloon after taking smoke_bomb · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.smoke_bomb.3",
-			"locked_at": "2026-11-05",
-			"text": "You stole my exit. Cute. Cancelled.",
-			"where": "Door balloon after taking smoke_bomb · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.smoke_bomb.4",
-			"locked_at": "2026-11-05",
-			"text": "I live in the dark. Your trick's a candle.",
-			"where": "Door balloon after taking smoke_bomb · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.smoke_bomb.5",
-			"locked_at": "2026-11-05",
-			"text": "Take the bomb. I'll find the smell.",
-			"where": "Door balloon after taking smoke_bomb · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.spiked_flail.1",
-			"locked_at": "2026-11-05",
-			"text": "My flail! Spikes AND theft? Respect. Briefly.",
-			"where": "Door balloon after taking spiked_flail · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.spiked_flail.2",
-			"locked_at": "2026-11-05",
-			"text": "That goes back on my wall. You go on the floor.",
-			"where": "Door balloon after taking spiked_flail · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.spiked_flail.3",
-			"locked_at": "2026-11-05",
-			"text": "Finally a thief with taste. Still a thief.",
-			"where": "Door balloon after taking spiked_flail · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.spiked_flail.4",
-			"locked_at": "2026-11-05",
-			"text": "You picked the mean one. I noticed.",
-			"where": "Door balloon after taking spiked_flail · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.spiked_flail.5",
-			"locked_at": "2026-11-05",
-			"text": "Don't name it. I already did.",
-			"where": "Door balloon after taking spiked_flail · line 5 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.throwing_knife.1",
-			"locked_at": "2026-11-05",
-			"text": "My knife?! Spit it out!",
-			"where": "Door balloon after taking throwing_knife · line 1 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.throwing_knife.2",
-			"locked_at": "2026-11-05",
-			"text": "You steal a blade and smile? I'm smiling next.",
-			"where": "Door balloon after taking throwing_knife · line 2 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.throwing_knife.3",
-			"locked_at": "2026-11-05",
-			"text": "That knife leaves with me. Fingers optional.",
-			"where": "Door balloon after taking throwing_knife · line 3 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.throwing_knife.4",
-			"locked_at": "2026-11-05",
-			"text": "One knife. Two claimants. Do the math, pest.",
-			"where": "Door balloon after taking throwing_knife · line 4 of 5"
-		},
-		{
-			"author_lock": true,
-			"cat": "Taunts",
-			"key": "taunt.throwing_knife.5",
-			"locked_at": "2026-11-05",
-			"text": "Don't throw it. I want it back unbent.",
-			"where": "Door balloon after taking throwing_knife · line 5 of 5"
-		},
-		{
 			"cat": "Door",
 			"key": "tier.1.name",
 			"text": "Minion",
@@ -4871,18 +3969,10 @@
 		{
 			"author_lock": true,
 			"cat": "Title",
-			"key": "title.adventure",
-			"locked_at": "2026-11-05",
-			"text": "Challenge Mode",
-			"where": "Title + pause button"
-		},
-		{
-			"author_lock": true,
-			"cat": "Title",
 			"key": "title.adventure_win",
 			"locked_at": "2026-11-05",
 			"text": "Victory",
-			"where": "Adventure victory headline"
+			"where": "Victory headline"
 		},
 		{
 			"author_lock": true,
@@ -4891,14 +3981,6 @@
 			"locked_at": "2026-11-05",
 			"text": "Again",
 			"where": "Victory / defeat button"
-		},
-		{
-			"author_lock": true,
-			"cat": "Title",
-			"key": "title.begin",
-			"locked_at": "2026-11-05",
-			"text": "Adventure Mode",
-			"where": "Title + pause button"
 		},
 		{
 			"author_lock": true,
@@ -4922,7 +4004,7 @@
 			"key": "title.dungeons_cleared",
 			"locked_at": "2026-11-05",
 			"text": "{n} Dungeons Cleared!",
-			"where": "Adventure tally"
+			"where": "Dungeons cleared tally"
 		},
 		{
 			"cat": "Title",

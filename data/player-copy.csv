@@ -3,22 +3,20 @@ Title,title.overlay,Title parchment headline,{game_title}
 Title,title.tagline,Title screen tagline,"Where there's a will, there's a slay."
 Title,title.how_to_play,Title + pause button,How to Play
 Title,title.dive_in,Title + pause button,Quick Start
-Title,title.begin,Title + pause button,Adventure Mode
-Title,title.adventure,Title + pause button,Challenge Mode
 Title,title.home,Title + pause button,Home
-Title,challenge.begin,Challenge after opening picks,Begin
-Title,challenge.pick_open,Challenge opening pick-two title,Choose your loot
-Title,challenge.pick_loot,Challenge kill pick-two title,Loot
-Title,challenge.click_target,Challenge ready cue,Click who you fight.
-Title,challenge.spin_confirm,Challenge ready cue after click,Click a monster on the wheel.
-Title,challenge.full_hand,Challenge loot at 10,Hand is full. Click an item to throw away.
-Title,challenge.begin_cue,Challenge Begin cue,Begin when you're ready.
+Title,challenge.begin,Begin button after the opening picks,Begin
+Title,challenge.pick_open,Title of the opening item offer,Choose your loot
+Title,challenge.pick_loot,Title of the item offer after a monster is beaten,Loot
+Title,challenge.click_target,Cue when a monster must be clicked,Click who you fight.
+Title,challenge.spin_confirm,Cue after a monster on the wheel must be clicked,Click a monster on the wheel.
+Title,challenge.full_hand,Cue when the hand is full (10 items),Hand is full. Click an item to throw away.
+Title,challenge.begin_cue,Cue while the Begin button is waiting,Begin when you're ready.
 Title,title.rest,Between-dungeon headline,On to the next haul.
 Title,title.rest_sub,Between-dungeon subtitle,So you've cleared {n} Dungeons. Better hold on to that loot — you'll need it in the next one.
 Title,title.continue,Between-dungeon Continue,Continue
 Title,title.leave,Between-dungeon Leave,Exit
-Title,title.dungeons_cleared,Adventure tally,{n} Dungeons Cleared!
-Title,adventure.scarier,Opening-owner transform line,The dungeon gets more dangerous...
+Title,title.dungeons_cleared,Dungeons cleared tally,{n} Dungeons Cleared!
+Title,adventure.scarier,Line when the next dungeon holds more dangerous monsters,The dungeon gets more dangerous...
 Title,title.win,Victory headline,Victory! You made it out - now time to check out {grandpa|poss} trophy collection back at the Cabin.
 Title,title.lose,Defeat headline,Defeated
 Pause,pause.settings,Escape menu title,Settings
@@ -43,7 +41,7 @@ Cues,cue.force,No passes left — auto fill,No passes left
 Cues,cue.ask,"Draft choice, passes remaining",Take it or leave it?
 Cues,cue.steal,"Draft choice, no passes left",No passes left
 Cues,cue.filling,Between door packs,More monsters. Less floor.
-Cues,cue.ready,"Wheel full, combat",Spin — somebody wants their stuff.
+Cues,cue.ready,"Wheel full, combat",Spin.
 Cues,cue.fighting,During a fight,"Spend loot, or eat the hit."
 Cues,cue.mark,Poison / Crossbow neighbor pick,Pick a neighbor.
 Cues,cue.devtest,Developer Test (leave unless you want it player-facing),"Click a monster to seat it, an item to add it to your hand. Play when you have at least one monster."
@@ -64,114 +62,14 @@ Combat,combat.knife_throw,Throwing Knife choice A,"ATK 3, discard"
 Combat,combat.knife_nick,Throwing Knife choice B,"ATK 1, keep"
 Inspect,inspect.title,Idle inspect headline,Inspect
 Inspect,inspect.idle,Idle inspect body,"Hover a monster on the ring, or loot in your hand."
-Inspect,inspect.empty_title,Empty alcove headline,Empty
-Inspect,inspect.empty,Empty alcove otherwise,Nobody home. Yet.
+Inspect,inspect.empty_title,Hover headline on an empty alcove,Empty
+Inspect,inspect.empty,Hover text on an empty alcove,Nobody home. Yet.
 Inspect,inspect.placeholder,Editor inspect fallback,—
 Warns,warn.spent,Used item this fight,Already used until.
 Warns,warn.boot,the Boot cannot fire,"Can't — they're as healthy as you, or healthier."
 Warns,warn.neighbor,Bracers / Pocketwatch no neighbor,Can't — nobody next door.
 Warns,warn.sledge,Sledgehammer cannot fire,Can't — they don't hit hard enough.
 Warns,warn.poison,Poison Flask cannot fire,Can't — no neighbor to spike.
-Taunts,taunt.default.1,Door balloon fallback 1 of 5. {item} = loot name,Hey! That {item} was in MY bag!
-Taunts,taunt.default.2,Door balloon fallback 2 of 5. {item} = loot name,Put the {item} down before I make you.
-Taunts,taunt.default.3,Door balloon fallback 3 of 5. {item} = loot name,You nicked the {item}. I noticed. Bad day for you.
-Taunts,taunt.default.4,Door balloon fallback 4 of 5. {item} = loot name,Cute fingers. The {item} still has my name on it.
-Taunts,taunt.default.5,Door balloon fallback 5 of 5. {item} = loot name,Keep the {item} warm. I'm taking it off you warm.
-Taunts,taunt.throwing_knife.1,Door balloon after taking throwing_knife · line 1 of 5,My knife?! Spit it out!
-Taunts,taunt.throwing_knife.2,Door balloon after taking throwing_knife · line 2 of 5,You steal a blade and smile? I'm smiling next.
-Taunts,taunt.throwing_knife.3,Door balloon after taking throwing_knife · line 3 of 5,That knife leaves with me. Fingers optional.
-Taunts,taunt.throwing_knife.4,Door balloon after taking throwing_knife · line 4 of 5,"One knife. Two claimants. Do the math, pest."
-Taunts,taunt.throwing_knife.5,Door balloon after taking throwing_knife · line 5 of 5,Don't throw it. I want it back unbent.
-Taunts,taunt.shield.1,Door balloon after taking shield · line 1 of 5,"That's MY shield, you little raccoon!"
-Taunts,taunt.shield.2,Door balloon after taking shield · line 2 of 5,Hide behind it. I'll wait. I've waited worse.
-Taunts,taunt.shield.3,Door balloon after taking shield · line 3 of 5,Stolen wood won't save sticky fingers.
-Taunts,taunt.shield.4,Door balloon after taking shield · line 4 of 5,Nice grab. Terrible future.
-Taunts,taunt.shield.5,Door balloon after taking shield · line 5 of 5,Keep it up. Makes the pry job easier.
-Taunts,taunt.sai.1,Door balloon after taking sai · line 1 of 5,Those prongs are mine!
-Taunts,taunt.sai.2,Door balloon after taking sai · line 2 of 5,You grabbed my Sai. Now we dance ugly.
-Taunts,taunt.sai.3,Door balloon after taking sai · line 3 of 5,Pokey thief. Pokey ending.
-Taunts,taunt.sai.4,Door balloon after taking sai · line 4 of 5,Put them down. I asked nice once.
-Taunts,taunt.sai.5,Door balloon after taking sai · line 5 of 5,Fancy steal. Still mine.
-Taunts,taunt.medallion.1,Door balloon after taking medallion · line 1 of 5,My luck charm — on YOU?!
-Taunts,taunt.medallion.2,Door balloon after taking medallion · line 2 of 5,Shiny thief. Short career.
-Taunts,taunt.medallion.3,Door balloon after taking medallion · line 3 of 5,That medallion hums for me. You're noise.
-Taunts,taunt.medallion.4,Door balloon after taking medallion · line 4 of 5,Hand it over. I'll be almost polite.
-Taunts,taunt.medallion.5,Door balloon after taking medallion · line 5 of 5,Jewelry on a pest. Classic last mistake.
-Taunts,taunt.helmet.1,Door balloon after taking helmet · line 1 of 5,My helmet! Wrong head!
-Taunts,taunt.helmet.2,Door balloon after taking helmet · line 2 of 5,Cover up. I'll aim anyway.
-Taunts,taunt.helmet.3,Door balloon after taking helmet · line 3 of 5,You swiped my lid. Bold. Dumb.
-Taunts,taunt.helmet.4,Door balloon after taking helmet · line 4 of 5,That metal's mine. Your thoughts can stay.
-Taunts,taunt.helmet.5,Door balloon after taking helmet · line 5 of 5,Wear it. I'll take the rest separately.
-Taunts,taunt.da_boot.1,Door balloon after taking da_boot · line 1 of 5,MY BOOT — give it!
-Taunts,taunt.da_boot.2,Door balloon after taking da_boot · line 2 of 5,You stole a boot. I stole a seat. Guess who wins.
-Taunts,taunt.da_boot.3,Door balloon after taking da_boot · line 3 of 5,That's my size. Your foot's a suggestion.
-Taunts,taunt.da_boot.4,Door balloon after taking da_boot · line 4 of 5,Boot thief. I'm laughing. Then I'm not.
-Taunts,taunt.da_boot.5,Door balloon after taking da_boot · line 5 of 5,Keep it laced. I reclaim clean.
-Taunts,taunt.grimoire.1,Door balloon after taking grimoire · line 1 of 5,My book! Close it!
-Taunts,taunt.grimoire.2,Door balloon after taking grimoire · line 2 of 5,"Homework's over, thief. Fight's on."
-Taunts,taunt.grimoire.3,Door balloon after taking grimoire · line 3 of 5,Magic pages. Sticky paws. Bad combo — for you.
-Taunts,taunt.grimoire.4,Door balloon after taking grimoire · line 4 of 5,Don't crease it. I'll still fold you.
-Taunts,taunt.grimoire.5,Door balloon after taking grimoire · line 5 of 5,That grimoire called me. You just grabbed.
-Taunts,taunt.bloody_gauntlets.1,Door balloon after taking bloody_gauntlets · line 1 of 5,Those gloves were already my color!
-Taunts,taunt.bloody_gauntlets.2,Door balloon after taking bloody_gauntlets · line 2 of 5,You put them on. I put on teeth.
-Taunts,taunt.bloody_gauntlets.3,Door balloon after taking bloody_gauntlets · line 3 of 5,Red looks busy on you. It'll look better elsewhere.
-Taunts,taunt.bloody_gauntlets.4,Door balloon after taking bloody_gauntlets · line 4 of 5,Sticky red fingers. Adorable. Temporary.
-Taunts,taunt.bloody_gauntlets.5,Door balloon after taking bloody_gauntlets · line 5 of 5,Gauntlets: mine. Blood: negotiable.
-Taunts,taunt.breastplate.1,Door balloon after taking breastplate · line 1 of 5,My plate — on a pest?!
-Taunts,taunt.breastplate.2,Door balloon after taking breastplate · line 2 of 5,I'll dent it. Then I'll keep it.
-Taunts,taunt.breastplate.3,Door balloon after taking breastplate · line 3 of 5,Tin thief. Ribs can commute.
-Taunts,taunt.breastplate.4,Door balloon after taking breastplate · line 4 of 5,Armor stolen. Teeth not.
-Taunts,taunt.breastplate.5,Door balloon after taking breastplate · line 5 of 5,Polish it. I collect shiny trophies.
-Taunts,taunt.bracers.1,Door balloon after taking bracers · line 1 of 5,Wrist jewelry. Mine.
-Taunts,taunt.bracers.2,Door balloon after taking bracers · line 2 of 5,Snap them off after I win.
-Taunts,taunt.bracers.3,Door balloon after taking bracers · line 3 of 5,You grabbed bracers. I grabbed a chair.
-Taunts,taunt.bracers.4,Door balloon after taking bracers · line 4 of 5,Cute armor. Wrong monster now.
-Taunts,taunt.bracers.5,Door balloon after taking bracers · line 5 of 5,Leave them on. Better portrait when I reclaim.
-Taunts,taunt.smoke_bomb.1,Door balloon after taking smoke_bomb · line 1 of 5,My smoke?! Hiding already?
-Taunts,taunt.smoke_bomb.2,Door balloon after taking smoke_bomb · line 2 of 5,Puff. Me. You — briefly.
-Taunts,taunt.smoke_bomb.3,Door balloon after taking smoke_bomb · line 3 of 5,You stole my exit. Cute. Cancelled.
-Taunts,taunt.smoke_bomb.4,Door balloon after taking smoke_bomb · line 4 of 5,I live in the dark. Your trick's a candle.
-Taunts,taunt.smoke_bomb.5,Door balloon after taking smoke_bomb · line 5 of 5,Take the bomb. I'll find the smell.
-Taunts,taunt.knucklers.1,Door balloon after taking knucklers · line 1 of 5,My brass — on YOUR fists?!
-Taunts,taunt.knucklers.2,Door balloon after taking knucklers · line 2 of 5,You want to punch me with my knuckles. Precious.
-Taunts,taunt.knucklers.3,Door balloon after taking knucklers · line 3 of 5,Those are mine. Your plan is napkin math.
-Taunts,taunt.knucklers.4,Door balloon after taking knucklers · line 4 of 5,Packed for a brawl with stolen gear. Rude.
-Taunts,taunt.knucklers.5,Door balloon after taking knucklers · line 5 of 5,Keep them warm. Reclaiming a pair.
-Taunts,taunt.fangs.1,Door balloon after taking fangs · line 1 of 5,Fake teeth. Cute. I have the real set.
-Taunts,taunt.fangs.2,Door balloon after taking fangs · line 2 of 5,Teeth thief at a teeth fight. Brave. Stupid.
-Taunts,taunt.fangs.3,Door balloon after taking fangs · line 3 of 5,Those fangs are extras. I want them back.
-Taunts,taunt.fangs.4,Door balloon after taking fangs · line 4 of 5,Bite toys. Guess the target.
-Taunts,taunt.fangs.5,Door balloon after taking fangs · line 5 of 5,Hold them ready. Matching pair incoming.
-Taunts,taunt.poison_flask.1,Door balloon after taking poison_flask · line 1 of 5,My green vintage — spit it!
-Taunts,taunt.poison_flask.2,Door balloon after taking poison_flask · line 2 of 5,Poison thief. You first.
-Taunts,taunt.poison_flask.3,Door balloon after taking poison_flask · line 3 of 5,Don't spill. I want every drop home.
-Taunts,taunt.poison_flask.4,Door balloon after taking poison_flask · line 4 of 5,You packed my flask. I packed appetite.
-Taunts,taunt.poison_flask.5,Door balloon after taking poison_flask · line 5 of 5,Keep the symptoms. Return the bottle.
-Taunts,taunt.spiked_flail.1,Door balloon after taking spiked_flail · line 1 of 5,My flail! Spikes AND theft? Respect. Briefly.
-Taunts,taunt.spiked_flail.2,Door balloon after taking spiked_flail · line 2 of 5,That goes back on my wall. You go on the floor.
-Taunts,taunt.spiked_flail.3,Door balloon after taking spiked_flail · line 3 of 5,Finally a thief with taste. Still a thief.
-Taunts,taunt.spiked_flail.4,Door balloon after taking spiked_flail · line 4 of 5,You picked the mean one. I noticed.
-Taunts,taunt.spiked_flail.5,Door balloon after taking spiked_flail · line 5 of 5,Don't name it. I already did.
-Taunts,taunt.healing_potion.1,Door balloon after taking healing_potion · line 1 of 5,My juice? Planning to live with MY juice?
-Taunts,taunt.healing_potion.2,Door balloon after taking healing_potion · line 2 of 5,Second chance stolen. I'm reclaiming it full.
-Taunts,taunt.healing_potion.3,Door balloon after taking healing_potion · line 3 of 5,Red flask. Red ending. Brand consistent.
-Taunts,taunt.healing_potion.4,Door balloon after taking healing_potion · line 4 of 5,Don't sip. I want it sealed.
-Taunts,taunt.healing_potion.5,Door balloon after taking healing_potion · line 5 of 5,Sweet steal. I'll take it off the quiet body.
-Taunts,taunt.crossbow.1,Door balloon after taking crossbow · line 1 of 5,"My crossbow! Point it elsewhere, then give it!"
-Taunts,taunt.crossbow.2,Door balloon after taking crossbow · line 2 of 5,Bolt thief. Bow stays. Holes optional.
-Taunts,taunt.crossbow.3,Door balloon after taking crossbow · line 3 of 5,You aimed MY bow in MY room. Rude.
-Taunts,taunt.crossbow.4,Door balloon after taking crossbow · line 4 of 5,Don't scratch the stock. Reclaiming soon.
-Taunts,taunt.crossbow.5,Door balloon after taking crossbow · line 5 of 5,Range on a pest. I brought more range.
-Taunts,taunt.sledgehammer.1,Door balloon after taking sledgehammer · line 1 of 5,MY hammer! Overkill theft. I approve the overkill.
-Taunts,taunt.sledgehammer.2,Door balloon after taking sledgehammer · line 2 of 5,Big tool. Small thief. Short story.
-Taunts,taunt.sledgehammer.3,Door balloon after taking sledgehammer · line 3 of 5,You dragged my sledge into my nest. Fun. Fatal.
-Taunts,taunt.sledgehammer.4,Door balloon after taking sledgehammer · line 4 of 5,Wall can keep the hole. Hammer comes home.
-Taunts,taunt.sledgehammer.5,Door balloon after taking sledgehammer · line 5 of 5,I'll take it. Keep the headache.
-Taunts,taunt.pocketwatch.1,Door balloon after taking pocketwatch · line 1 of 5,My watch! Time's up — not poetry.
-Taunts,taunt.pocketwatch.2,Door balloon after taking pocketwatch · line 2 of 5,Tick. That's me walking. Tock. That's you not.
-Taunts,taunt.pocketwatch.3,Door balloon after taking pocketwatch · line 3 of 5,Nice steal. Time of death: pending.
-Taunts,taunt.pocketwatch.4,Door balloon after taking pocketwatch · line 4 of 5,You grabbed a clock. I grabbed a seat.
-Taunts,taunt.pocketwatch.5,Door balloon after taking pocketwatch · line 5 of 5,Stop winding. I'll stop you.
 Road,road.caption.A1.1,Road approach caption (A1),{nib} walks you home. The cabin's just up the path.
 Road,road.caption.A2.1,Road ambush caption (A2) line 1,Something moves in the brush.
 Road,road.caption.A2.2,Road ambush caption (A2) line 2,The path fills with teeth.
@@ -279,19 +177,6 @@ Cabin,cabin.trunk.close,Letter card close,Fold it up
 Cabin,cabin.cat.line,Loft cat click,Purrs. Ignores you magnificently.
 Cabin,cabin.locked,Clicking a locked door before the key ring,Locked. Bring a haul home first and {nib} will hunt for the keys.
 Cabin,cabin.new_count,Toast after a win homecoming,{n} new for the cabinet!
-Map,map.title,Map close-up headline,{grandpa|poss} Map of {mountain} (Mostly Accurate)
-Map,map.route.gatehouse,Map pin label,The Gatehouse
-Map,map.route.gatehouse.desc,Map pin description (hover / selected),Dungeon after dungeon. The wheel shrinks. You keep only the items you started with.
-Map,map.route.long_drop,Map pin label,The Long Drop
-Map,map.route.long_drop.desc,Map pin description (hover / selected),"You pick the spin. A larger dungeon, and an opening monster deck."
-Map,map.route.shortcut,Map pin label,{grandpa|poss} Shortcut
-Map,map.route.gatehouse.mode,Map pin subtitle under The Gatehouse. Equal-weight mode name.,Adventure Mode
-Map,map.route.long_drop.mode,Map pin subtitle under The Long Drop. Equal-weight mode name.,Challenge Mode
-Map,map.go,Map confirm button,Off we go
-Map,map.go.named,Map confirm button with the chosen mode. {mode} = that route's .mode text. Falls back to map.go,Off we go: {mode}
-Map,map.back,Map close button,Back
-Map,map.deepest,Map flag tooltip on the Long Drop,Deepest: Dungeon {n}
-Map,map.legend,Map legend box,X = treasure (probably). Here be snacks.
 Map,map.first_only,Map before the tutorial is done (Nib),"Talk to me first, {hero}. Then the map."
 Radio,radio.title,Radio close-up headline,The {radio}
 Radio,radio.station,Station dial label,Station
@@ -464,8 +349,7 @@ Inspect,keyword.always_body,Keyword tip body for Always,cannot be changed in any
 Tutorial,tutorial.next,How to Play continue button,Next
 Tutorial,tutorial.back,How to Play button that returns to the previous line,Back
 Tutorial,tutorial.space_hint,Floating white Space hint whenever a talk beat waits on Space,Press Space to continue.
-Title,challenge.pick_hover,Challenge pick-two hover hint,Pick one. Hover to read it.
-Playtest,map.prefer_note,,"Which mode did you like more, and why? (test note)"
+Title,challenge.pick_hover,"Hint under an item offer, before one is hovered",Pick one. Hover to read it.
 Playtest,cabin.hot.back_main,,Cabin
 Playtest,cabin.hot.back_study,,Study
 Playtest,cabin.locked.first,,That door stays shut until you bring a haul home. Try the map again?
@@ -551,20 +435,19 @@ Campaign,campaign.drawer.continue,Win drawer continue,Continue
 Playtest,cabin.hot.back_workshop,,Workshop
 Campaign,campaign.drawer.body,Win drawer body (legacy),Every cabinet is full. Endless is unlocked.
 Campaign,campaign.drawer.title,Win drawer soft line,A drawer you never noticed slides open.
-Cues,cue.seat,"After steal, pick an alcove",A monster approaches. Select their location.
+Cues,cue.seat,Cue when a new monster arrives and needs an alcove,A monster approaches. Select their location.
 Cues,cue.starters,Begin: four starters land NESW,"Four freeloaders already claimed north, east, south, and west."
 Door,door.hook,Gate before Take. {item} = loot name,Take {item} and its monster kicks through that door.
 Door,door.owner,Gate chrome over the silhouette,THE MONSTER
 Door,door.seat,"After reveal, before you click a +",A monster approaches. Select their location.
 Door,door.shiny,Gate chrome over the item,THE LOOT
 Door,door.title,Gate chrome top,THE DOOR
-Inspect,inspect.empty_place,Empty alcove while seating,Empty alcove
+Inspect,inspect.empty_place,Hover text on an empty alcove while placing a monster,Empty alcove
 Inspect,inspect.shift,"Monster inspect, Shift hint",hold Shift to explain
 Map,map.fog,Fog / missing pieces note,here the map gets… hazy. (pieces missing)
 Map,map.hint.click,Clickable stamped biome,click to set off
 Map,map.legend.down,Depth cue on held map,down is deeper
 Map,map.node.locked,Unmapped biome label,{biome} · unmapped
-Map,map.route.shortcut.desc,Map pin description (hover / selected),Skip the setup and jump straight in. {grandpa} swore it was faster.
 Map,map.scribble.snacks,Margin scribble,Snacks: bring them.
 Map,map.scribble.x,Margin scribble,X = treasure (probably).
 Map,map.stamp.full,Full cabinet stamp hint,cabinet full.
@@ -577,7 +460,7 @@ Pause,pause.start_over,Escape menu label,Start over
 Playtest,playtest.voice_chip,Playtest chip,Keep a phone voice memo running. Talk out loud at every interaction.
 Campaign,rope.campaign.bank_sub,Extract Bank home sub,End the run and keep what you extracted.
 Campaign,rope.campaign.push_sub,Extract Push deeper sub,Carry this hand into the next delve.
-Title,title.adventure_win,Adventure victory headline,Victory
+Title,title.adventure_win,Victory headline,Victory
 Title,title.again,Victory / defeat button,Again
 Title,title.lose_sub,Defeat subtitle,"Thievery never pays. Or rather, it pays in trouble."
 Title,title.sub,Title parchment subtitle,"Use it, Lose it, or Lose your head"
