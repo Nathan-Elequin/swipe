@@ -1675,7 +1675,7 @@ const BEATS := [
 		"go": "Got it",
 	},
 	{
-		"text": "Those hearts are you. Empty means the owners win. One heart left is still a win. Nobody grades on leftovers.",
+		"text": "Those hearts are you. Empty means the monsters win. One heart left is still a win. Nobody grades on leftovers.",
 		"hint": "",
 		"focus": "hearts",
 		"wait": "continue",
@@ -1724,7 +1724,7 @@ const BEATS := [
 		"go": "Alright",
 	},
 	{
-		"text": "Block's gone. Hearts aren't. That little plaque is your body count — the Flail is counting too. Two owners left.",
+		"text": "Block's gone. Hearts aren't. That little plaque is your body count — the Flail is counting too. Two monsters left.",
 		"hint": "",
 		"focus": "trophy",
 		"wait": "continue",
@@ -1752,7 +1752,7 @@ const BEATS := [
 		"go": "Got it",
 	},
 	{
-		"text": "Last alcove. Hover it. Owners have hobbies too — they tell you if you ask. This one gets stronger when you win. Rude.",
+		"text": "Last alcove. Hover it. Monsters have hobbies too — they tell you if you ask. This one gets stronger when you win. Rude.",
 		"hint": "(hover the Berserker)",
 		"focus": "wheel",
 		"wait": "hover_slice:berserker",

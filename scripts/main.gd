@@ -411,8 +411,8 @@ const MONSTER_CALL := {
 }
 
 const MONSTER_REMINDER := {
-	"wizard": "plain ATK/HP owner",
-	"golem": "plain ATK/HP owner",
+	"wizard": "plain ATK/HP monster",
+	"golem": "plain ATK/HP monster",
 	"goblin": "no attack damage",
 	"skeleton": "last enemy HP",
 	"hornet_swarm": "attacks twice",
@@ -31555,7 +31555,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			blk_only_n = has_blk_n and not has_atk_n and not drop_n
 			if drop_n:
 				out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-				out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+				out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 				if fighting and _atk_is_always(m):
 					out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 			elif spike_n:
@@ -31762,11 +31762,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "(%s) opposite" % _bb(atk_c, "5")
 			out["body"] = str(it.get("ability", "Deal 5 Attack to the monster directly across from you."))
 			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = "Can't — odd number of owners on the wheel."
+				out["warn"] = "Can't — odd number of monsters on the wheel."
 		"heal_kills":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Defeat")]
-			out["body"] = "Heal 1, plus 1 for each owner you have already Defeated."
+			out["body"] = "Heal 1, plus 1 for each monster you have already Defeated."
 		"heal_full":
 			out["value"] = _value_bb("Heal", "6", hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "6")
@@ -31813,18 +31813,18 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no two monsters share HP."
 		"atk_wheel":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s)" % _bb(var_c, "Owners left")
-			out["body"] = "Attack equal to how many owners are still on the wheel."
+			out["equation"] = "(%s)" % _bb(var_c, "Monsters left")
+			out["body"] = "Attack equal to how many monsters are still on the wheel."
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
-			out["body"] = "Block equal to the facing owner's attack."
+			out["body"] = "Block equal to the enemy's Attack."
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
-			out["body"] = "The facing owner's attack becomes 0 this fight."
+			out["body"] = "The enemy's Attack becomes 0 this fight."
 		"atk_drop":
 			out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-			out["body"] = "Click 1, 2, or 3. The facing owner's Attack drops by that much after their own ability and Commander, then stays there this fight. Owners whose Attack always equals a number ignore this."
+			out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
 			if fighting and _atk_is_always(m):
 				out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 		"heal_keep":
@@ -31937,7 +31937,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — you have not gained Block yet this dungeon."
 		"quiet":
 			out["value"] = _value_bb("Quiet", "", var_c)
-			out["body"] = "Remove the facing owner's unique ability for the rest of this dungeon. They use their printed Attack and HP."
+			out["body"] = "Remove the enemy's unique ability for the rest of this dungeon. They use their printed Attack and HP."
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"player_flee_keep":
@@ -34216,7 +34216,7 @@ func _cue_text() -> String:
 				return PLAYER_COPY.text("challenge.begin_cue", "Begin when you're ready.")
 			return PLAYER_COPY.text("cue.filling", "The nest is filling.")
 		"devtest":
-			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one owner.")
+			return PLAYER_COPY.text("cue.devtest", "Click a monster to seat it, an item to add it to your hand. Play when you have at least one monster.")
 		"rest":
 			return PLAYER_COPY.fill("title.rest_sub", {"n": dungeons_cleared}, "Dungeon %s is behind you." % dungeons_cleared)
 		"ready":
