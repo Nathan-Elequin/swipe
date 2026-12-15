@@ -733,6 +733,14 @@ var _courier_gear: Dictionary = {}
 var _walker_busy: bool = false
 var _hold_holes: int = 0
 var _item_hold: bool = false
+## One click waits in line: a click on an item while the last one is still resolving
+## is remembered here and fires once the game is ready (`_poll_queued_click`).
+## -1 = nothing waiting. Only ever one; a newer click replaces it.
+var _queued_click_uid: int = -1
+## The monster faced when the click was made. A different face drops the click.
+var _queued_click_face: int = -1
+var _queued_click_ms: int = 0
+const QUEUED_CLICK_MAX_MS := 8000
 const TYRANT_LINES: PackedStringArray = [
 	"Oh, you had a plan. How precious.",
 	"Keep that thought. I will be over here, laughing.",
@@ -9932,6 +9940,8 @@ func _on_bribe_mode() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	if _queued_click_uid >= 0:
+		_poll_queued_click()
 	if hub_cue != null and hub_cue.visible:
 		_place_hub_cue()
 	if _unlock_screen:
@@ -10812,7 +10822,9 @@ func _hotbar_uid_at(screen_pos: Vector2) -> int:
 	return -1
 
 
-func _hotbar_click_ok() -> bool:
+## `ignore_item_busy`: answer as if no item were mid-resolve. The waiting click uses it
+## to ask "is a busy item the only thing in the way?".
+func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 	if overlay != null and overlay.visible and overlay_btn != null and overlay_btn.visible:
 		return false
 	if roster_ed != null and roster_ed.visible:
@@ -10829,11 +10841,13 @@ func _hotbar_click_ok() -> bool:
 		return true
 	if not pending_feed.is_empty():
 		return true
-	if _item_hold or _undo_busy:
+	if _undo_busy:
+		return false
+	if _item_hold and not ignore_item_busy:
 		return false
 	## Auto-spin releases `_item_hold` so Oligarch can force a use, but the
 	## killing item is still on the stack. Block player clicks until resolve ends.
-	if _item_resolve_depth > 0 and not _oligarch_forcing:
+	if _item_resolve_depth > 0 and not _oligarch_forcing and not ignore_item_busy:
 		return false
 	## Two-pick loot / mill draft sits on top of combat. Do not punch through it.
 	if delve_draft_ui != null and delve_draft_ui.visible:
@@ -10855,9 +10869,14 @@ func _input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 		return
-	if not _hotbar_click_ok():
-		return
 	var mouse_at: Vector2 = get_global_mouse_position()
+	if not _hotbar_click_ok():
+		## Busy with the last item: remember this click instead of dropping it.
+		if _hotbar_click_ok(true):
+			var waiting_uid: int = _hotbar_uid_at(mouse_at)
+			if waiting_uid >= 0 and _try_queue_click(waiting_uid):
+				get_viewport().set_input_as_handled()
+		return
 	## Knife / Net / Magnet cream panel is above seats. Let those buttons fire.
 	if mode_choice_layer != null and mode_choice_layer.visible:
 		if mode_choice_layer.has_method("hits_choice_panel") and mode_choice_layer.hits_choice_panel(mouse_at):
@@ -10866,6 +10885,58 @@ func _input(event: InputEvent) -> void:
 	if uid < 0:
 		return
 	get_viewport().set_input_as_handled()
+	_queued_click_uid = -1
+	_use_item(uid)
+
+
+func _facing_uid() -> int:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return -1
+	var m: Variant = wheel[facing_index]
+	if typeof(m) != TYPE_DICTIONARY:
+		return -1
+	return int((m as Dictionary).get("uid", -1))
+
+
+func _asking_the_player() -> bool:
+	return not (pending_choice.is_empty() and pending_mark.is_empty() and pending_waste.is_empty() \
+			and pending_chaos.is_empty() and pending_feed.is_empty() and pending_item.is_empty())
+
+
+## Remember one click made while an item is still resolving. Returns true if it was
+## taken. Refused outside a fight, in the tutorial (Nib decides what may be clicked),
+## while the game is asking a question, and when nothing is actually resolving.
+func _try_queue_click(uid: int) -> bool:
+	if phase != "fighting" or in_tutorial or _undo_busy or _oligarch_forcing:
+		return false
+	if not _item_hold and _item_resolve_depth <= 0:
+		return false
+	if _asking_the_player() or _find_item(uid).is_empty():
+		return false
+	_queued_click_uid = uid
+	_queued_click_face = _facing_uid()
+	_queued_click_ms = Time.get_ticks_msec()
+	if sfx:
+		sfx.play("switch", -20.0, 1.35)
+	return true
+
+
+## Runs every frame while a click is waiting. Fires it once the game is ready, and drops
+## it when the click no longer means what the player meant: the fight moved on, the
+## monster across changed, the item is gone, the game is asking something, or too long passed.
+func _poll_queued_click() -> void:
+	var uid: int = _queued_click_uid
+	if phase != "fighting" or _undo_busy or in_tutorial \
+			or _facing_uid() != _queued_click_face \
+			or Time.get_ticks_msec() - _queued_click_ms > QUEUED_CLICK_MAX_MS \
+			or _find_item(uid).is_empty():
+		_queued_click_uid = -1
+		return
+	if _item_hold or _item_resolve_depth > 0 or _walker_busy or _spin_inflight:
+		return
+	_queued_click_uid = -1
+	if _asking_the_player() or not _hotbar_click_ok():
+		return
 	_use_item(uid)
 
 
@@ -12851,6 +12922,7 @@ func _preload_spin_land(idx: int) -> void:
 
 
 func _on_spin() -> void:
+	_queued_click_uid = -1
 	_notify_keyword_tip_action()
 	if _cap_discard_open():
 		if sfx:
@@ -13306,6 +13378,7 @@ func _lock_item_fx() -> void:
 
 
 func _on_done() -> void:
+	_queued_click_uid = -1
 	_clear_hover_telegraph()
 	if phase != "fighting" or facing_index < 0:
 		return
@@ -14322,6 +14395,7 @@ func _undo_invalidate_inflight() -> void:
 	_undo_kill_motion()
 	_clear_fx_banners()
 	_item_hold = false
+	_queued_click_uid = -1
 	_beggar_hold = false
 	_spin_inflight = false
 	_slay_busy = false
