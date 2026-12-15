@@ -114,6 +114,27 @@ The same Worker also stores quiet events (`kind: "telemetry"`) in D1. The game o
 
 Open `playtest/telemetry.html` in Zen, paste the Worker URL and the shared token, Load live.
 
+What the dashboard shows:
+
+- **Survive / Popularity / Keep** — one bar per card, grouped by rank (items Common / Uncommon / Rare, monsters Minion / Elite / Boss).
+- **Where runs end** — how runs ended (defeated, left for home, quit mid-run), which dungeon number they ended in, how often each dungeon is cleared, and the monster the player was fighting when defeated.
+- **Players** — runs started per player, how many started a second run, how many came back another time, session length.
+
+The Worker reads these event names: `run_start`, `run_end`, `dungeon_cleared`, `funnel` (step `dungeon_enter`), `draft_offered`, `draft_picked`, `fight_start`, `item_used`, plus the older `draft_trial` and `dungeon_end` so stored history still counts. The counting lives in `telemetry-summary.js`; the full list of events and their fields is at the top of that file.
+
+Today's events name a card but not its rank. The dashboard reads ranks from `playtest/telemetry-ranks.js`. After cards are added or change rank, refresh it:
+
+```
+node tools/playtest-inbox/build-card-ranks.js
+```
+
+Check the counting without touching the live Worker (sends a sample of current events through the Worker code and checks every number):
+
+```
+cd tools/playtest-inbox
+node --test
+```
+
 After `wrangler d1 create swipe-tier-lists`, put the database id in `wrangler.toml`, then:
 
 ```
