@@ -116,6 +116,13 @@ func count_global_pos() -> Vector2:
 	return get_global_transform() * foot_at
 
 
+func count_global_rect() -> Rect2:
+	## Round Moves badge around count_global_pos (matches _draw_foot_count radius).
+	var c: Vector2 = count_global_pos()
+	var r: float = 36.0 * maxf(count_pop, 0.01)
+	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+
+
 func set_guide(c_local: Vector2, radius: float, n: int, show_n: bool, pad: float = -1.0, sweep: float = -1.0, start_off: float = -1.0) -> void:
 	guide_c = c_local
 	guide_r = radius

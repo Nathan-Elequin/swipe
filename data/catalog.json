@@ -8734,7 +8734,7 @@
 			"hp_base": 5.0,
 			"hp_formula": "",
 			"id": "mouse",
-			"locked_at": "2026-12-14",
+			"locked_at": "2026-12-15",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -8760,12 +8760,6 @@
 			"name": "Mouse",
 			"notes": "Tier 1. Small mouse. Paper Fight before special.",
 			"ops": {},
-			"pending_fields": {
-				"hp_base": {
-					"from": 6.0,
-					"to": 5.0
-				}
-			},
 			"poc": false,
 			"pool": 5.0,
 			"priority": 1.0,
@@ -9116,12 +9110,6 @@
 			"name": "Scorpion",
 			"notes": "Pool 2, tier 1. Pool 2 already had Beggar, Eel, and Lich at tier 1; no other card was moved.",
 			"ops": {},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"poc": false,
 			"pool": 3.0,
 			"priority": 3.0,
@@ -9567,7 +9555,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"ability": "On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
 			"atk": {
 				"base": 9
 			},
@@ -9577,15 +9565,15 @@
 			"call_name": "Nitrous Toxide",
 			"card_color": "",
 			"count": 1,
-			"defined": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
-			"exceptions": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
-			"explainer": "Enter: your Moves go to 0. Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"defined": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
+			"exceptions": "Pool 4 T3. Every-Spin player Poison = Moves, then +2 Moves. Art pending (convertible demon).",
+			"explainer": "Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "When Speed Demon joins the wheel (Enter), Adventure only: Moves go to 0. Quiet Bell skips Enter and On Spin. Once per appearance; Catapult return Enters again. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Adventure only: Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2). Challenge: skip the wipe and the +2 (Poison equal to Moves is 0 there).",
+			"flow": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
 			"hp": {
 				"base": 7
 			},
@@ -9614,17 +9602,11 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Enter: Moves 0. Each Spin: Poison = Moves, then +2 Moves",
+			"log_hint": "Each Spin: Poison = Moves, then +2 Moves",
 			"mode_pool": "all",
 			"name": "Speed Demon",
-			"notes": "Pool 4 T3. Enter wipe + every-Spin player Poison = Moves, then +2 Moves in Adventure. Art pending (convertible demon).",
+			"notes": "Pool 4 T3. Every-Spin player Poison = Moves, then +2 Moves. Art pending (convertible demon).",
 			"ops": {},
-			"pending_fields": {
-				"ability": {
-					"from": "When I Enter, lose all your Movement. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
-					"to": "When I Enter, lose all your Moves. On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."
-				}
-			},
 			"poc": false,
 			"pool": 4,
 			"priority": 3,
