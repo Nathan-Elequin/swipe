@@ -42,8 +42,9 @@ python3 tools/new_card.py monster bog_toad --name "Bog Toad" --rank minion \
 - The command refuses retired words in the name or text. The monster facing you is the
   "enemy"; a monster is never an "owner". The full list is in `AGENTS.md`.
 
-The starter adds lines to the end of each list and touches nothing else, so the diff is
-only the new card.
+The starter places each new row straight after its alphabetical neighbour by id and
+touches nothing else, so the diff is only the new card, and two people adding different
+cards change different lines and do not collide.
 
 ## 2. Behaviour
 

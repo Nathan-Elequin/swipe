@@ -26,8 +26,9 @@ small vocabulary (attack N, block N, heal N, draw N, keep) and needs no code eit
 card text is written for you unless you pass --text. See scripts/item_recipe.gd. A monster with no --like is a plain monster:
 HP and Attack, no ability.
 
-Rows are added as text at the end of each list. The rest of each file is not touched, so
-the diff is only the new lines. Use --dry-run to see the rows without writing.
+Rows are added as text, each straight after its alphabetical neighbour by id, so two
+people adding different cards change different lines and do not collide.
+The rest of each file is not touched: the diff is only the new lines. Use --dry-run to see the rows without writing.
 """
 from __future__ import annotations
 
@@ -145,6 +146,70 @@ def append_to_list(raw: str, nl: str, key: str, text: str, depth: int = 1) -> st
     if head.rstrip().endswith("["):
         return head + nl + text + tail
     return head + "," + nl + text + tail
+
+
+def insert_by_id(raw: str, nl: str, key: str, text: str, new_id: str, depth: int = 1) -> str:
+    """Insert `text` into the top-level list `key`, straight after the row whose id comes
+    just before `new_id` in the alphabet, wherever that row sits (first, if none does).
+
+    Why not simply at the end: two people who each add a card would both change the same
+    last lines and collide. Placed by its alphabetical neighbour, two different new cards
+    land in different places and merge cleanly. The lists are not sorted and need not be."""
+    pad, pad2 = "\t" * depth, "\t" * (depth + 1)
+    start = raw.find(f'{nl}{pad}"{key}": [')
+    if start < 0:
+        raise SystemExit(f'could not find the "{key}" list')
+    end = raw.find(f"{nl}{pad}]", start)
+    if end < 0:
+        raise SystemExit(f'could not find the end of the "{key}" list')
+    open_tok, close_tok = f"{nl}{pad2}{{", f"{nl}{pad2}}}"
+    pos = start
+    first_at = -1
+    best_id, best_end = "", -1
+    while True:
+        a = raw.find(open_tok, pos, end)
+        if a < 0:
+            break
+        b = raw.find(close_tok, a, end)
+        if b < 0:
+            break
+        if first_at < 0:
+            first_at = a
+        row_end = b + len(close_tok)
+        try:
+            rid = str(json.loads(raw[a + len(nl): row_end]).get("id", ""))
+        except ValueError:
+            rid = ""
+        if rid and best_id < rid < new_id:
+            best_id, best_end = rid, row_end
+        pos = row_end
+    if best_end >= 0:
+        return raw[:best_end] + "," + nl + text + raw[best_end:]
+    if first_at >= 0:
+        return raw[:first_at] + nl + text + "," + raw[first_at:]
+    return append_to_list(raw, nl, key, text, depth)
+
+
+def insert_id_line(raw: str, nl: str, key: str, new_id: str, depth: int = 1) -> str:
+    """The same, for a plain list of ids (one per line)."""
+    pad, pad2 = "\t" * depth, "\t" * (depth + 1)
+    line = f'{pad2}"{new_id}"'
+    start = raw.find(f'{nl}{pad}"{key}": [')
+    end = raw.find(f"{nl}{pad}]", start) if start >= 0 else -1
+    if start < 0 or end < 0:
+        return append_to_list(raw, nl, key, line, depth)
+    first_at = -1
+    best_id, best_end = "", -1
+    for m in re.finditer(re.escape(nl + pad2) + r'"([a-z0-9_]+)"', raw[start:end]):
+        if first_at < 0:
+            first_at = start + m.start()
+        if best_id < m.group(1) < new_id:
+            best_id, best_end = m.group(1), start + m.end()
+    if best_end >= 0:
+        return raw[:best_end] + "," + nl + line + raw[best_end:]
+    if first_at >= 0:
+        return raw[:first_at] + nl + line + "," + raw[first_at:]
+    return append_to_list(raw, nl, key, line, depth)
 
 
 def find_row(rows: list, cid: str) -> dict | None:
@@ -282,9 +347,9 @@ def main() -> int:
 
     cat_row = fill(like, False)
     board_row = fill(like_board, True)
-    new_cat = append_to_list(cat_raw, cat_nl, plural, dump_row(cat_row, 2, cat_nl))
-    new_board = append_to_list(board_raw, board_nl, plural, dump_row(board_row, 2, board_nl))
-    new_run = append_to_list(run_raw, run_nl, plural, f'\t\t"{cid}"') if a.live else run_raw
+    new_cat = insert_by_id(cat_raw, cat_nl, plural, dump_row(cat_row, 2, cat_nl), cid)
+    new_board = insert_by_id(board_raw, board_nl, plural, dump_row(board_row, 2, board_nl), cid)
+    new_run = insert_id_line(run_raw, run_nl, plural, cid) if a.live else run_raw
 
     exp_path = DATA / "card-expectations.json"
     new_exp = None
