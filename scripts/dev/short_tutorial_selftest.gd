@@ -132,6 +132,21 @@ func _boot() -> void:
 	var full_n: int = COPY.tutorial_lines().size()
 	_check("with the short list loaded", tut._beats.size() < full_n and tut._beats.size() > 20)
 	_check("it opens on the ambush like the full one", str(tut.beat_id).begins_with("B01"))
+	## Whichever way the player ends the Goblin fight, Nib's two reaction lines lead
+	## straight into the handover, never into the Shark fight that used to follow.
+	for pair in [["boot", "B27a"], ["take", "B27b"], ["breastplate", "B27c"]]:
+		tut.choice = str(pair[0])
+		tut.jump_to_beat(str(pair[1]))
+		for i in 4:
+			await process_frame
+		_check("after '%s' Nib reacts" % str(pair[0]), str(tut.beat_id) == str(pair[1]))
+		var steps := 0
+		while str(tut.beat_id) == str(pair[1]) and steps < 6:
+			steps += 1
+			main._tut_on_continue()
+			for i in 6:
+				await process_frame
+		_check("and '%s' leads to the handover (landed on %s)" % [str(pair[0]), str(tut.beat_id)], str(tut.beat_id) == "W1" and main.in_tutorial)
 	## Jump to the handover and walk out through the ending.
 	tut.jump_to_beat("W1")
 	for i in 4:
