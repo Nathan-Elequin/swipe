@@ -432,6 +432,41 @@ static func next_biome_id(rules: Dictionary, state: Dictionary) -> String:
 	return str((biomes[i] as Dictionary).get("id", ""))
 
 
+## Who is waiting one area down, without dealing anything: the Bosses the packing room
+## can name, and how many more will be there that it cannot. `rows` is what arm_delve
+## would pass for the next area. Mirrors consume_next_run_deal's keep-or-drop rule and
+## changes nothing in `state`.
+static func peek_next_bosses(rules: Dictionary, state: Dictionary, rows: Array) -> Dictionary:
+	var out := {"biome": "", "ids": [], "more": 0}
+	var biome_id := next_biome_id(rules, state)
+	if biome_id == "" or not can_push(rules, state):
+		return out
+	out["biome"] = biome_id
+	var want: int = maxi(0, int(mix_for(rules, biome_id).get("deadly", 0)))
+	var run: Dictionary = state.get("run", {})
+	var raw_seen: Variant = run.get("mill_seen_monsters", {})
+	var seen: Dictionary = _coerce_mill_seen((raw_seen as Dictionary).duplicate(true) if typeof(raw_seen) == TYPE_DICTIONARY else {})
+	## A rank whose bag is used up starts over, exactly as the real deal does.
+	if _rank_leftover_empty(rows, seen, 3):
+		(seen["3"] as Array).clear()
+	var ids: Array = []
+	var nr: Variant = state.get("next_run", {})
+	if typeof(nr) == TYPE_DICTIONARY and typeof((nr as Dictionary).get("deals", {})) == TYPE_DICTIONARY:
+		var deals: Dictionary = (nr as Dictionary).get("deals", {})
+		if typeof(deals.get(biome_id, null)) == TYPE_DICTIONARY:
+			for raw_id in (deals[biome_id] as Dictionary).get("ids", []):
+				var sid := str(raw_id)
+				if sid == "" or ids.has(sid) or _tier_of_id(rows, sid) != 3:
+					continue
+				if _rank_leftover_has(rows, seen, 3, sid):
+					ids.append(sid)
+	if want > 0 and ids.size() > want:
+		ids = ids.slice(0, want)
+	out["ids"] = ids
+	out["more"] = maxi(0, want - ids.size())
+	return out
+
+
 static func mix_for_state(rules: Dictionary, state: Dictionary) -> Dictionary:
 	return mix_for(rules, mix_biome_id(rules, state))
 

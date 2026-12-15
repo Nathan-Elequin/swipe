@@ -5310,6 +5310,41 @@ func _carry_saved_set(pips: int) -> void:
 
 
 ## Pack screen reads this: {purse, saved, allowance, expire_pips, expiring, hand}.
+## The next area's Bosses for the packing screen: {area, rows:[{id,name,line,tex}], more}.
+## Empty rows and more == 0 when there is no way down or nothing can be named.
+func campaign_next_bosses() -> Dictionary:
+	var out := {"area": "", "rows": [], "more": 0}
+	if not _campaign_on or _campaign == null or _endless_run():
+		return out
+	var nxt: String = CAMPAIGN_SHELL.next_biome_id(_campaign.rules, _campaign.state)
+	if nxt == "":
+		return out
+	var rows: Array = CAMPAIGN_SHELL.rows_for_biome(_campaign.rules, _campaign.state, _campaign_rows(false), nxt)
+	var peek: Dictionary = CAMPAIGN_SHELL.peek_next_bosses(_campaign.rules, _campaign.state, rows)
+	if str(peek.get("biome", "")) == "":
+		return out
+	out["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, nxt)
+	out["more"] = int(peek.get("more", 0))
+	for raw_id in peek.get("ids", []):
+		var id: String = str(raw_id)
+		if not monsters_by_id.has(id):
+			out["more"] = int(out["more"]) + 1
+			continue
+		var card: Dictionary = monsters_by_id[id]
+		var line: String = MONSTER_LINES.reminder_of(id, card).strip_edges()
+		if line == "" or line == "---":
+			line = str(card.get("ability", "")).strip_edges()
+		var tex: Texture2D = null
+		if art != null:
+			var frames: Array = art.monster_portrait_frames(id) if art.has_method("monster_portrait_frames") else []
+			if not frames.is_empty() and frames[0] is Texture2D:
+				tex = frames[0]
+			elif art.has_method("monster_still"):
+				tex = art.monster_still(id)
+		(out["rows"] as Array).append({"id": id, "name": _title_case(str(card.get("name", id))), "line": line, "tex": tex})
+	return out
+
+
 func carry_purse_info() -> Dictionary:
 	return {
 		"purse": _carry_purse,
