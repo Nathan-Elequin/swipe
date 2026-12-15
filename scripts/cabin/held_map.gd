@@ -18,6 +18,8 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 const HELD_PLATE := "map/held/map_in_hands_living.png"
 const HELD_PLATE_FALLBACK := "map/held/map_in_hands.png"
 const SHEET := Vector2(1680, 1040)
+## Where the one-line note about the Lantern's road sits on the sheet.
+const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
 ## Stamp hit centres on the held plate (1680×1040 screen space).
 ## Cabin → Verdant → Crystal Cavern → Ashen → Cinder → Shadow.
 ## ChatGPT plate feel-test 2026-10-30: kept Doop centres for b1–b4 / START;
@@ -70,6 +72,10 @@ const START_BANNER_BOTTOM := Vector2(945, 217)
 
 var _sheet: Control
 var _ink: RouteInk
+## The Lantern's road: a faint glow from the cabin to the bottom, once Nib has said
+## where the Lantern must go.
+var _lantern_trail: LanternTrail
+var _lantern_note: Label
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -148,6 +154,27 @@ func setup() -> void:
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ink.modulate = Color(1, 1, 1, 0.35)
 	_sheet.add_child(_ink)
+	_lantern_trail = LanternTrail.new()
+	_lantern_trail.name = "LanternTrail"
+	_lantern_trail.size = SHEET
+	_lantern_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_trail.z_index = 4
+	_lantern_trail.visible = false
+	_sheet.add_child(_lantern_trail)
+	_lantern_note = Label.new()
+	_lantern_note.name = "LanternNote"
+	_lantern_note.visible = false
+	_lantern_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_note.z_index = 11
+	_lantern_note.add_theme_font_size_override("font_size", 20)
+	_lantern_note.add_theme_color_override("font_color", KIT.INK)
+	_lantern_note.add_theme_color_override("font_outline_color", Color("ffe9b0"))
+	_lantern_note.add_theme_constant_override("outline_size", 5)
+	_lantern_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lantern_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lantern_note.position = LANTERN_NOTE_R.position
+	_lantern_note.size = LANTERN_NOTE_R.size
+	_sheet.add_child(_lantern_note)
 	## Living Deadlies sit above route ink. Higher z than pins so monster hover
 	## wins when a lane overlaps a stamp hit rect; tip stays above both.
 	_monsters = Control.new()
@@ -393,6 +420,7 @@ func _rebuild() -> void:
 					# Segment bi connects TRAIL[bi] → TRAIL[bi+1] (cabin→b1 is 0).
 					fresh_segs.append(bi)
 					break
+	_refresh_lantern_trail()
 	_ink.pts = PackedVector2Array(TRAIL)
 	_ink.solid = solid
 	_ink.fresh = fresh_segs
@@ -750,6 +778,30 @@ func _maybe_add_shortcut_chrome(_pool: String, _spot: Vector2, _index: int) -> v
 ## Slice 3: shortcut path ink removed.
 func _maybe_add_static_path(_pool: String, _index: int) -> void:
 	return
+
+
+## Is the Lantern's road on the map right now? (For tests.)
+func lantern_trail_on() -> bool:
+	return _lantern_trail != null and _lantern_trail.visible
+
+
+func _refresh_lantern_trail() -> void:
+	if _lantern_trail == null:
+		return
+	var on: bool = SHELL.lantern_trail_showing(_state)
+	_lantern_trail.visible = on
+	_lantern_note.visible = on
+	if not on:
+		return
+	var lit: bool = SHELL.tithe_loadout_lit(_state)
+	_lantern_trail.pts = PackedVector2Array(TRAIL)
+	_lantern_trail.lit = lit
+	_lantern_trail.queue_redraw()
+	var key: String = "map.lantern_trail.lit" if lit else "map.lantern_trail.dim"
+	var fallback: String = "The Lantern's road: light it at the cabin and carry it all the way down." if lit else "The Lantern's road. It is staying home for now."
+	var txt: String = KIT.fill_text(key, {})
+	_lantern_note.text = txt if txt.strip_edges() != "" else fallback
+	_lantern_note.modulate = Color(1, 1, 1, 1.0 if lit else 0.7)
 
 
 func _clear_path_lines() -> void:
@@ -1549,6 +1601,40 @@ class MapMonster extends Control:
 		## Clicking a monster does nothing (no start, no cue).
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 			accept_event()
+
+
+## A string of small warm lights along the whole road down. Bright when the Lantern is
+## set to come along, dull when it is staying home.
+class LanternTrail extends Control:
+	var pts: PackedVector2Array = PackedVector2Array()
+	var lit: bool = true
+
+	func _draw() -> void:
+		if pts.size() < 2:
+			return
+		var core := Color("ffc24a") if lit else Color("a89c88")
+		var a_core: float = 1.0 if lit else 0.6
+		var a_halo: float = 0.34 if lit else 0.14
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var dir := b - a
+			var dist := dir.length()
+			if dist < 1.0:
+				continue
+			dir /= dist
+			## Run beside the printed road, not on top of it, and keep clear of the
+			## stamps at each end of a leg.
+			var side := Vector2(-dir.y, dir.x) * 13.0
+			var t := 62.0
+			while t < dist - 56.0:
+				var p: Vector2 = a + dir * t + side
+				draw_circle(p, 12.0, Color(core.r, core.g, core.b, a_halo))
+				draw_circle(p, 5.5, Color("5a3a14") if lit else Color("6a6258"))
+				draw_circle(p, 4.0, Color(core.r, core.g, core.b, a_core))
+				if lit:
+					draw_circle(p + Vector2(-1, -1), 1.5, Color("fff6d8"))
+				t += 34.0
 
 
 class RouteInk extends Control:

@@ -68,6 +68,8 @@ static func fresh_state() -> Dictionary:
 		"tithe_ceremony_pending": false,
 		## Slice 10: one-shot pending after Abyss clear leave — "true" | "hint" | "".
 		"tithe_ending_pending": "",
+		## Set once the Lantern has been thrown into the Abyss (the true ending).
+		"tithe_true_ending_done": false,
 		## Trophy-board Package D. Shortcut arrays retired in Slice 4 (migrated_board_v2).
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
@@ -112,6 +114,7 @@ static func normalize(state: Dictionary) -> void:
 	if pending_end != "true" and pending_end != "hint":
 		pending_end = ""
 	state["tithe_ending_pending"] = pending_end
+	state["tithe_true_ending_done"] = bool(state.get("tithe_true_ending_done", false))
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -761,7 +764,16 @@ static func take_tithe_ending_pending(state: Dictionary) -> String:
 	state["tithe_ending_pending"] = ""
 	if kind != "true" and kind != "hint":
 		return ""
+	if kind == "true":
+		state["tithe_true_ending_done"] = true
 	return kind
+
+
+## The map shows the Lantern's road once Nib has handed it over and said where it must
+## go, and stops once it has been carried there.
+static func lantern_trail_showing(state: Dictionary) -> bool:
+	normalize(state)
+	return bool(state.get("tithe_lantern_owned", false)) and bool(state.get("tithe_ceremony_seen", false)) and not bool(state.get("tithe_true_ending_done", false))
 
 
 static func tithe_ending_pending_of(state: Dictionary) -> String:
@@ -1417,6 +1429,7 @@ func _copy_state(disk: Dictionary) -> void:
 	state["tithe_ceremony_pending"] = bool(disk.get("tithe_ceremony_pending", false))
 	var disk_end := str(disk.get("tithe_ending_pending", "")).strip_edges().to_lower()
 	state["tithe_ending_pending"] = disk_end if (disk_end == "true" or disk_end == "hint") else ""
+	state["tithe_true_ending_done"] = bool(disk.get("tithe_true_ending_done", false))
 	## Older saves omit next_run — default {} (never hard-index a missing key).
 	if disk.has("next_run") and typeof(disk["next_run"]) == TYPE_DICTIONARY:
 		state["next_run"] = (disk["next_run"] as Dictionary).duplicate(true)
