@@ -146,7 +146,7 @@ func _play_present_juice() -> void:
 		if tw_rm != null:
 			tw_rm.tween_property(self, "modulate:a", 1.0, 0.12)
 		return
-	## Fade in without touching position:x — main._place_challenge_draft() owns panel placement.
+	## Fade in without touching position:x — main._place_delve_draft() owns panel placement.
 	modulate.a = 0.0
 	var tw := JuiceUi.process_tween(self)
 	if tw != null:

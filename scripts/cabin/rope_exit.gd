@@ -1,5 +1,5 @@
 extends Control
-## Challenge rest screen. Child of Main, z 80.
+## Campaign rest screen between dungeons (Push deeper or climb home). Child of Main, z 80.
 
 signal climb
 signal deeper

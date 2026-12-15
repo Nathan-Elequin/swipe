@@ -81,7 +81,7 @@ func _case_escort_over_trap() -> void:
 	if not str(staged).begins_with("ok"):
 		_fail(label, "staging failed: %s" % staged)
 		return
-	main.adventure = true
+	main.in_delve = true
 	main.blk = 20
 	main.hp = 6
 	main.phase = "fighting"
@@ -89,9 +89,9 @@ func _case_escort_over_trap() -> void:
 	main._move_busy = false
 	main._walker_busy = true
 	## Token draw skips the loot picker so this test can finish headless.
-	main.challenge_deck = ["phoenix_egg"]
+	main.delve_deck = ["phoenix_egg"]
 	if main.dungeon_deck_ui:
-		main.dungeon_deck_ui.set_count(main.challenge_deck.size())
+		main.dungeon_deck_ui.set_count(main.delve_deck.size())
 	if main.logic_qa != null:
 		main.logic_qa.busy = true
 	Engine.time_scale = 8.0
@@ -108,16 +108,16 @@ func _case_escort_over_trap() -> void:
 	wrap.call()
 	var t0 := Time.get_ticks_msec()
 	while not done["v"] and float(Time.get_ticks_msec() - t0) / 1000.0 < 35.0:
-		if main.challenge_draft_ui != null and main.challenge_draft_ui.visible:
+		if main.delve_draft_ui != null and main.delve_draft_ui.visible:
 			var picked := false
-			if main.challenge_draft_ui.has_method("pick_card_id"):
-				for it in [main.challenge_draft_ui.left_it, main.challenge_draft_ui.right_it]:
+			if main.delve_draft_ui.has_method("pick_card_id"):
+				for it in [main.delve_draft_ui.left_it, main.delve_draft_ui.right_it]:
 					if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) != "":
-						picked = main.challenge_draft_ui.pick_card_id(str(it.get("card_id", "")))
+						picked = main.delve_draft_ui.pick_card_id(str(it.get("card_id", "")))
 						if picked:
 							break
 			if not picked:
-				main.challenge_draft_ui.hide_draft()
+				main.delve_draft_ui.hide_draft()
 				main._loot_epoch += 1
 		await process_frame
 	if not done["v"]:

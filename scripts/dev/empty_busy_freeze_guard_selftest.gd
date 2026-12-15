@@ -27,51 +27,51 @@ func _run() -> void:
 	failed = _check(
 		failed,
 		"setup inflight flag",
-		main_src.find("var _challenge_setup_inflight: bool = false") >= 0
+		main_src.find("var _delve_setup_inflight: bool = false") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"ensure wheel playable",
-		main_src.find("func _challenge_ensure_wheel_playable") >= 0
+		main_src.find("func _delve_ensure_wheel_playable") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"refill empty seats",
-		main_src.find("func _challenge_refill_empty_seats") >= 0
+		main_src.find("func _delve_refill_empty_seats") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"abort to cabin",
-		main_src.find("func _challenge_abort_to_cabin") >= 0
+		main_src.find("func _delve_abort_to_cabin") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"stranded predicate",
-		main_src.find("func _challenge_is_empty_busy_stranded") >= 0
+		main_src.find("func _delve_is_empty_busy_stranded") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"recover stranded",
-		main_src.find("func _challenge_recover_stranded") >= 0
+		main_src.find("func _delve_recover_stranded") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"mill_seq bail hook",
-		main_src.find("func _challenge_on_mill_seq_bail") >= 0
+		main_src.find("func _delve_on_mill_seq_bail") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"setup calls ensure after seat",
-		main_src.find("await _challenge_ensure_wheel_playable(seq)") >= 0
+		main_src.find("await _delve_ensure_wheel_playable(seq)") >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"watchdog recovers in _process",
-		main_src.find('_challenge_recover_stranded("watchdog_3s")') >= 0
+		main_src.find('_delve_recover_stranded("watchdog_3s")') >= 0
 	) or failed
 
-	## `_challenge_begin_play` must arm ready + first Spin before any await.
-	var begin_i: int = main_src.find("func _challenge_begin_play")
+	## `_delve_begin_play` must arm ready + first Spin before any await.
+	var begin_i: int = main_src.find("func _delve_begin_play")
 	failed = _check(failed, "begin_play exists", begin_i >= 0) or failed
 	if begin_i >= 0:
 		var begin_fn: String = main_src.substr(begin_i, 1200)
@@ -113,7 +113,7 @@ func _run() -> void:
 	failed = _check(
 		failed,
 		"stranded skips setup inflight",
-		main_src.find("if _empty_busy_recovering or _challenge_setup_inflight:") >= 0
+		main_src.find("if _empty_busy_recovering or _delve_setup_inflight:") >= 0
 	) or failed
 
 	if failed:
