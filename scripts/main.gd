@@ -1215,6 +1215,7 @@ func _ready() -> void:
 	art.setup()
 	DUNGEON_ART.warm_fx_cache()
 	_prefer_pixel_art()
+	_fill_missing_card_art()
 	_build_ui()
 	_empty_wheel()
 	phase = "title"
@@ -1353,6 +1354,29 @@ func _tex(path: String) -> Texture2D:
 
 func _authoring() -> bool:
 	return DevFlag.on() or SHOT_CLI.enabled(OS.get_cmdline_user_args()) or _covering_cli_ids() != "" or _scenarios_cli_ids() != ""
+
+
+## Any card that is not retired and has no picture of any kind gets the stand-in tile,
+## so a card added today can be played today. Returns the ids it had to fill.
+func _fill_missing_card_art() -> Array:
+	var filled: Array = []
+	if art == null:
+		return filled
+	for id in items_by_id.keys():
+		if str(items_by_id[id].get("status", "live")) == "retired":
+			continue
+		if tex_by_item.get(id, null) == null:
+			art.placeholder_ids[str(id)] = true
+			tex_by_item[id] = art.placeholder("item")
+			filled.append(str(id))
+	for mid in monsters_by_id.keys():
+		if str(monsters_by_id[mid].get("status", "live")) == "retired":
+			continue
+		if tex_by_monster.get(mid, null) == null and art.monster_still(str(mid)) == null:
+			art.placeholder_ids[str(mid)] = true
+			tex_by_monster[mid] = art.placeholder("monster")
+			filled.append(str(mid))
+	return filled
 
 
 func _prefer_pixel_art() -> void:

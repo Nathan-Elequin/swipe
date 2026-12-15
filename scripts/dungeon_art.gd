@@ -679,7 +679,10 @@ func monster_idle(card_id: String) -> Array:
 		return wheel
 	if extra_monsters.has(card_id) and extra_monsters[card_id] != null:
 		return [extra_monsters[card_id]]
-	return frames(monster_stem(card_id))
+	var atlas: Array = frames(monster_stem(card_id))
+	if atlas.is_empty() and placeholder_ids.has(card_id):
+		return [placeholder("monster")]
+	return atlas
 
 
 func monster_run(card_id: String) -> Array:
@@ -964,8 +967,67 @@ func item_tex(card_id: String) -> Texture2D:
 		return extra_items[card_id]
 	var name: String = str(ITEM_STEM.get(card_id, ""))
 	if name == "":
+		if placeholder_ids.has(card_id):
+			return placeholder("item")
 		return null
 	return slice(name)
+
+
+## --- Stand-in art for a card nobody has drawn yet. ---
+## A new card should be playable the day it is added, before its art exists. The game
+## (main.gd, _fill_missing_card_art) lists the cards with no picture of any kind in
+## `placeholder_ids`; those get this tile wherever a picture is asked for. It is loud on
+## purpose: a "?" on a hatched tile, so nobody mistakes it for finished art.
+var placeholder_ids: Dictionary = {}
+var _placeholder_tex: Dictionary = {}
+
+const _PLACEHOLDER_Q := [
+	"01110",
+	"10001",
+	"00001",
+	"00110",
+	"00100",
+	"00000",
+	"00100",
+]
+
+
+func placeholder(kind: String) -> Texture2D:
+	var k: String = "monster" if kind == "monster" else "item"
+	if _placeholder_tex.has(k):
+		return _placeholder_tex[k]
+	var base: Color = Color("5b3a66") if k == "monster" else Color("2f5d62")
+	var stripe: Color = base.lightened(0.12)
+	var edge: Color = Color("f1e3b8")
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			img.set_pixel(x, y, stripe if ((x + y) / 4) % 2 == 0 else base)
+	## Dashed border.
+	for i in 32:
+		if (i / 3) % 2 == 0:
+			img.set_pixel(i, 0, edge)
+			img.set_pixel(i, 31, edge)
+			img.set_pixel(0, i, edge)
+			img.set_pixel(31, i, edge)
+	## The "?" at three pixels per dot, centred.
+	var ox: int = (32 - 5 * 3) / 2
+	var oy: int = (32 - 7 * 3) / 2
+	for row in _PLACEHOLDER_Q.size():
+		var line: String = _PLACEHOLDER_Q[row]
+		for col in line.length():
+			if line[col] != "1":
+				continue
+			for dy in 3:
+				for dx in 3:
+					img.set_pixel(ox + col * 3 + dx, oy + row * 3 + dy, edge)
+	var tex := ImageTexture.create_from_image(img)
+	_placeholder_tex[k] = tex
+	return tex
+
+
+func is_placeholder(tex) -> bool:
+	return tex != null and _placeholder_tex.values().has(tex)
 
 
 var _shrug_cache: Array = []
