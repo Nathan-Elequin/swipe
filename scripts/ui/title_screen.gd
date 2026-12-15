@@ -96,7 +96,7 @@ func set_options(ids: Array) -> void:
 		if id == &"start_over":
 			show_start = true
 			continue
-		if id == &"continue":
+		if id == &"continue" or id == &"descent":
 			show_start = true
 		if row_ids.size() < 3:
 			row_ids.append(id)
@@ -490,7 +490,7 @@ func _configure_row(i: int, id: StringName) -> void:
 	## Pixel visual keys: title.menu.{continue,new_game,settings,feedback}
 	var sid := String(id)
 	var key := "title.menu.%s" % sid
-	tag.text = COPY.text(key, "")
+	tag.text = COPY.text(key, "Resume descent" if sid == "descent" else "")
 	tag.visible = true
 	info["row"].visible = true
 

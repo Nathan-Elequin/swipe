@@ -4,6 +4,8 @@ extends RefCounted
 
 
 const SAVE_PATH := "user://campaign_save.json"
+## The descent left at the packing room, so closing the tab there does not lose it.
+const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 
 var rules: Dictionary = {}
@@ -20,7 +22,10 @@ func load_all() -> void:
 	var had_v2 := bool(state.get("migrated_board_v2", false))
 	normalize_with_rules(rules, state)
 	var need_write := false
-	if bool(state.get("run", {}).get("active", false)):
+	## A run still marked active at boot was cut short. It is thrown away unless the
+	## player left it at the packing room, where the game saves a way back in
+	## (DESCENT_PATH). main.gd checks that save and offers to pick the descent back up.
+	if bool(state.get("run", {}).get("active", false)) and not FileAccess.file_exists(DESCENT_PATH):
 		end_run(state)
 		need_write = true
 	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.

@@ -2211,6 +2211,7 @@ func _build_ui() -> void:
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
 	_campaign.load_all()
+	_descent_boot_check()
 	_campaign_seed_next_run_if_needed(false)
 	BIOME_PROGRESS.bind_shell(_campaign, items_by_id)
 	if home_cabin and home_cabin.has_method("bind_campaign"):
@@ -3761,6 +3762,8 @@ func _commit_dungeon_clear() -> void:
 	## Instant Rope Exit under the black wipe (no 0.3s fade).
 	if rope_exit != null:
 		rope_exit.open_instant = true
+	if not visual_only:
+		_descent_save_write()
 	_refresh()
 
 
@@ -4352,6 +4355,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	if endless:
 		_campaign_seed_next_run_if_needed(true)
 	_campaign.write()
+	_descent_save_clear()
 	_outing_begin()
 	if playtest_commitment != null:
 		## Campaign delves are never the tip tutorial rail.
@@ -4570,6 +4574,7 @@ func _campaign_abort() -> void:
 	if not _campaign_on or _campaign == null:
 		return
 	_outing_close("lost")
+	_descent_save_clear()
 	CAMPAIGN_SHELL.end_run(_campaign.state)
 	## Loss / give-up / map-close: roll a new next-run deck so Quick Start is not
 	## the same 10 monsters as the run you just died on.
@@ -4584,6 +4589,7 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 	if _campaign == null:
 		return
 	_outing_close("home")
+	_descent_save_clear()
 	var ids: Array = []
 	var pools := {}
 	for it in hotbar:
@@ -5244,6 +5250,8 @@ func _delve_continue() -> void:
 	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
 	_delve_busy = true
+	## Past this door the only way back is to win through: no save to fall back on.
+	_descent_save_clear()
 	var splash = null
 	var endless_run := false
 	if _campaign_on and _campaign != null:
@@ -10360,6 +10368,168 @@ func _play_coach() -> void:
 	_coach_line_kinds.clear()
 
 
+## --- Resume after closing the tab. ---
+## The game saves at one place only: the packing room between dungeons. Closing the tab
+## there keeps the descent; the title screen then offers to pick it up at that same
+## room. The save is thrown away the moment the player walks on (deeper or home), so
+## closing the tab in the middle of a dungeon still loses the run, as it always has.
+
+## Unattended test runs share one save folder, so they write no descent save unless a
+## test of this feature asks for it.
+var descent_save_headless: bool = false
+
+
+func _descent_save_write() -> void:
+	if not _campaign_on or _campaign == null or in_tutorial or _endless_run() or not in_delve:
+		return
+	if DisplayServer.get_name() == "headless" and not descent_save_headless:
+		return
+	var run: Dictionary = _campaign.state.get("run", {})
+	if not bool(run.get("active", false)):
+		return
+	var snap := {
+		"v": 1,
+		"biome_index": int(run.get("biome_index", 0)),
+		"dungeon_index": dungeon_index,
+		"dungeons_cleared": dungeons_cleared,
+		"uid_seq": uid_seq,
+		"hotbar": hotbar.duplicate(true),
+		"recycle_keep": _recycle_keep_uids.keys(),
+		"outing": _outing.duplicate(true),
+	}
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var(snap)
+	f.close()
+
+
+func _descent_save_clear() -> void:
+	if FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAMPAIGN_SHELL.DESCENT_PATH))
+		if FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+			## Web builds have no real path to remove; empty the file instead.
+			var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+			if f != null:
+				f.close()
+
+
+## The saved descent, or {} when there is none that can be trusted: the file must read
+## cleanly, match the run the campaign save says is in progress, and hold only items
+## this build still has.
+func _descent_save_read() -> Dictionary:
+	if _campaign == null or not FileAccess.file_exists(CAMPAIGN_SHELL.DESCENT_PATH):
+		return {}
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.READ)
+	if f == null or f.get_length() < 8:
+		return {}
+	var raw: Variant = f.get_var()
+	f.close()
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var snap: Dictionary = raw
+	if int(snap.get("v", 0)) != 1 or typeof(snap.get("hotbar", null)) != TYPE_ARRAY:
+		return {}
+	var run: Dictionary = _campaign.state.get("run", {})
+	if not bool(run.get("active", false)) or bool(run.get("endless", false)):
+		return {}
+	if int(run.get("biome_index", -1)) != int(snap.get("biome_index", -2)):
+		return {}
+	for it in snap["hotbar"]:
+		if typeof(it) != TYPE_DICTIONARY or not items_by_id.has(str((it as Dictionary).get("card_id", ""))):
+			return {}
+	return snap
+
+
+func descent_waiting() -> bool:
+	return not _descent_save_read().is_empty()
+
+
+## At boot: a run still marked as in progress with no usable save behind it is over.
+func _descent_boot_check() -> void:
+	if _campaign == null:
+		return
+	if not bool(_campaign.state.get("run", {}).get("active", false)):
+		_descent_save_clear()
+		return
+	if _descent_save_read().is_empty():
+		_descent_save_clear()
+		CAMPAIGN_SHELL.end_run(_campaign.state)
+		_campaign.write()
+
+
+## "Resume descent" on the title screen: back to the packing room, hand as it was.
+func _playtest_resume_descent() -> void:
+	var snap: Dictionary = _descent_save_read()
+	if snap.is_empty():
+		_descent_boot_check()
+		_playtest_continue()
+		return
+	_telem("funnel", {"step": "hub_resume_descent"})
+	if playtest_hub:
+		playtest_hub.close_hub()
+	_music_leave_title_menu()
+	_close_playtest_teaser()
+	if _playtest_preset == "":
+		_set_playtest_preset("continue")
+	if settings_ui:
+		settings_ui.close_menu()
+	_session("scene", "campaign")
+	_hide_cabin_for_run()
+	_reset_run()
+	_campaign_on = true
+	in_delve = true
+	var run: Dictionary = _campaign.state.get("run", {})
+	var biome_i: int = int(run.get("biome_index", 0))
+	if playtest_commitment != null:
+		playtest_commitment.note_run_start(false, biome_i)
+		playtest_commitment.note_biome(biome_i)
+	hotbar = (snap["hotbar"] as Array).duplicate(true)
+	uid_seq = maxi(uid_seq, int(snap.get("uid_seq", 0)))
+	for it in hotbar:
+		uid_seq = maxi(uid_seq, int((it as Dictionary).get("uid", 0)))
+	dungeon_index = int(snap.get("dungeon_index", biome_i + 1))
+	dungeons_cleared = int(snap.get("dungeons_cleared", 0))
+	_recycle_keep_uids.clear()
+	for k in snap.get("recycle_keep", []):
+		_recycle_keep_uids[int(k)] = true
+	_outing = (snap.get("outing", {}) as Dictionary).duplicate(true) if typeof(snap.get("outing", null)) == TYPE_DICTIONARY else {}
+	_postcard_pending = {}
+	hp = HP_MAX
+	var biome_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	_sync_dungeon_biome(biome_id)
+	_sync_biome_ambient(biome_id)
+	if sfx:
+		if sfx.has_method("music_biome_dungeon"):
+			sfx.music_biome_dungeon(biome_id)
+		if sfx.has_method("music_after_dungeon_clear"):
+			sfx.music_after_dungeon_clear()
+	_endless_hud_hide()
+	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
+	_fill_delve_pools()
+	_empty_wheel(DELVE_SEATS)
+	_clear_committed = true
+	_clear_resolving = false
+	_delve_busy = false
+	phase = "rest"
+	facing_index = -1
+	_reset_carry3_for_rest()
+	if rope_exit != null:
+		rope_exit.open_instant = true
+	_log("on_click", "Resume descent")
+	_sync_playtest_chrome()
+	_refresh()
+	## The title takes a moment to fade, and the rope room stays hidden under it.
+	## Draw the room again once the title has really gone.
+	for i in 90:
+		if playtest_hub == null or not playtest_hub.visible:
+			break
+		await get_tree().process_frame
+	if phase == "rest" and in_delve:
+		_sync_playtest_chrome()
+		_refresh()
+
+
 ## --- The outing record: tally, journal entry, postcard, Grandpa's dare. ---
 
 func _outing_begin() -> void:
@@ -11111,6 +11281,7 @@ func _build_playtest() -> void:
 	playtest_hub.brand_new.connect(_playtest_new_game)
 	playtest_hub.middle_progress.connect(_playtest_middle)
 	playtest_hub.continue_save.connect(_playtest_continue)
+	playtest_hub.descent_wanted.connect(_playtest_resume_descent)
 	playtest_hub.feedback_wanted.connect(func() -> void: _open_playtest_comment("", ""))
 	playtest_hub.settings_wanted.connect(_playtest_open_title_settings)
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
@@ -11234,6 +11405,7 @@ func _show_playtest_hub(over_still: bool = false) -> void:
 	if playtest_feedback:
 		playtest_feedback.force_close()
 	var can_continue: bool = home_cabin != null and home_cabin.has_save()
+	playtest_hub.descent_waiting = can_continue and descent_waiting()
 	playtest_hub.open_hub(can_continue, over_still)
 	## Hub is the only playtest surface that owns Dungeon Quest (`title_theme`).
 	if sfx and sfx.has_method("music_title_menu"):
@@ -11919,6 +12091,7 @@ func _wire_title_settings_panel_once() -> void:
 
 func _playtest_start_over() -> void:
 	_telem("funnel", {"step": "hub_start_over"})
+	_descent_save_clear()
 	_wipe_playtest_progress_keep_anon()
 	if playtest_commitment_picker:
 		playtest_commitment_picker.close_picker()
