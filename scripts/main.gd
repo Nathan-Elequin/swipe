@@ -39,6 +39,8 @@ const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
+const AREA_RULES := preload("res://scripts/area_rules.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
@@ -3239,8 +3241,47 @@ func _qa_busy() -> bool:
 	return OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)
 
 
+## The house rule of the area the outing is in, or {} (always {} while every rule is
+## switched off, in the tutorial, and in Endless).
+func _area_rule() -> Dictionary:
+	if not AREA_RULES.enabled() or not _campaign_on or _campaign == null or in_tutorial or not in_delve:
+		return {}
+	if _endless_run():
+		return {}
+	return AREA_RULES.rule_for(CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state))
+
+
+## Moves you start each dungeon with: 3, unless the area's house rule says otherwise.
+func _moves_max() -> int:
+	if not in_delve:
+		return 0
+	return maxi(1, DELVE_MOVES + AREA_RULES.moves_delta(_area_rule()))
+
+
+## A dungeon in this area is starting: hand over what the house rule gives and say it.
+func _area_rule_enter() -> void:
+	var rule: Dictionary = _area_rule()
+	if rule.is_empty():
+		return
+	var extra: int = AREA_RULES.extra_rerolls(rule)
+	if extra > 0:
+		CAMPAIGN_SHELL.normalize(_campaign.state)
+		var run: Dictionary = _campaign.state["run"]
+		run["rerolls"] = int(run.get("rerolls", 0)) + extra
+		_campaign.write()
+	var line: String = AREA_RULES.line(rule)
+	_log("var", "House rule: %s" % line)
+	if line == "" or _qa_instant():
+		return
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(PLAYER_COPY.fill("area.house_rule", {"rule": line}, "House rule. {rule}"))
+
+
 func _reset_moves() -> void:
-	moves_left = DELVE_MOVES if in_delve else 0
+	moves_left = _moves_max()
 	_move_busy = false
 	_howto_move_shown = false
 
@@ -3945,6 +3986,7 @@ func _open_campaign_map() -> void:
 	if _campaign == null or campaign_map == null:
 		return
 	_sync_biome_ambient("", true)
+	_daily_arm_if_due()
 	_campaign_seed_next_run_if_needed(false)
 	if bool(_campaign.state.get("won", false)) and not bool(_campaign.state.get("drawer_seen", false)):
 		campaign_map.show_drawer()
@@ -3960,6 +4002,9 @@ func _open_campaign_map() -> void:
 	if home_cabin != null and home_cabin.has_method("current_dare"):
 		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
 		map_opts["dare"] = RUN_DARES.text_of(dare_id)
+	## Today's mountain, while its deal is the one waiting.
+	if home_cabin != null and str(home_cabin.get("daily_armed")) == DAILY_MOUNTAIN.today_key():
+		map_opts["daily"] = DAILY_MOUNTAIN.label(str(home_cabin.get("daily_armed")))
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
 	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
@@ -4218,6 +4263,13 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	_reset_run()
 	if _campaign == null:
 		return
+	## Today's mountain: the outing takes the day its deal was rolled for, and the dice
+	## for item offers and spins start from that day too.
+	_daily_key_now = ""
+	if not endless and not in_tutorial and home_cabin != null and home_cabin.has_method("daily_take"):
+		_daily_key_now = str(home_cabin.daily_take())
+		if _daily_key_now != "":
+			rng.seed = DAILY_MOUNTAIN.seed_for(_daily_key_now)
 	_campaign_on = true
 	in_delve = true
 	CAMPAIGN_SHELL.begin_run(_campaign.state, index, shortcut, endless)
@@ -4236,6 +4288,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	## If splash already started the kit, set_biome short-circuits — no preprocess flash.
 	_sync_biome_ambient()
 	_reset_moves()
+	_area_rule_enter()
 	dungeon_index = 1 if endless else index + 1
 	dungeons_cleared = 0
 	if endless:
@@ -4293,6 +4346,10 @@ func _campaign_rows(for_seed: bool = false) -> Array:
 
 ## Optional explicit next-run seed for tests / smoke (0 = unset). Env SPIN_RUN_SEED also wins.
 var _forced_next_run_seed: int = 0
+## Today's mountain (scripts/daily_mountain.gd): the day a deal is being rolled for
+## right now, and the day the outing in hand belongs to ("" for an ordinary outing).
+var _daily_rolling_key: String = ""
+var _daily_key_now: String = ""
 
 
 func _campaign_next_run_seed() -> int:
@@ -4328,6 +4385,42 @@ func _campaign_seed_next_run_if_needed(force: bool = false) -> void:
 	var seed: int = _campaign_next_run_seed()
 	CAMPAIGN_SHELL.seed_next_run(_campaign.rules, _campaign.state, _campaign_rows(true), seed)
 	_campaign.write()
+	## Any fresh deal replaces the one that was waiting, so say whose day it is (or none).
+	if home_cabin != null and home_cabin.has_method("daily_note_armed"):
+		home_cabin.daily_note_armed(_daily_rolling_key)
+
+
+## Today's mountain: the first outing each day is dealt from the date, so everyone with
+## the same areas open gets the same monsters that day. Called when the map opens, and
+## only between outings: the deal covers every area of the outing it belongs to.
+func _daily_arm_if_due() -> bool:
+	if _campaign == null or home_cabin == null or in_tutorial or in_delve:
+		return false
+	if bool(_campaign.state.get("run", {}).get("active", false)):
+		return false
+	## A test that pins the deal keeps its own.
+	if OS.get_environment("SPIN_RUN_SEED").strip_edges().is_valid_int():
+		return false
+	if not home_cabin.has_method("daily_wants_arming") or not home_cabin.daily_wants_arming():
+		return false
+	var key: String = DAILY_MOUNTAIN.today_key()
+	var was: int = _forced_next_run_seed
+	_forced_next_run_seed = DAILY_MOUNTAIN.seed_for(key)
+	_daily_rolling_key = key
+	_campaign_seed_next_run_if_needed(true)
+	_daily_rolling_key = ""
+	_forced_next_run_seed = was
+	return true
+
+
+## A shuffle that uses the outing's own dice, so today's mountain plays the same for
+## everyone who makes the same moves.
+func _rng_shuffle(arr: Array) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Variant = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
 
 
 func _campaign_arm_delve() -> void:
@@ -5184,6 +5277,7 @@ func _delve_continue() -> void:
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index})
 	_refresh()
 	_reset_moves()
+	_area_rule_enter()
 	_fill_delve_pools()
 	_empty_wheel(DELVE_SEATS)
 	if used_splash:
@@ -10450,6 +10544,7 @@ func _outing_begin() -> void:
 		"clean_clears": 0,
 		"used": {},
 		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
+		"daily": _daily_key_now,
 	}
 
 
@@ -10578,6 +10673,7 @@ func _outing_close(outcome: String) -> void:
 		"quip": randi() % 60,
 		"face": face,
 		"face_kind": face_kind,
+		"daily": str(_outing.get("daily", "")),
 	})
 	if home_cabin != null:
 		home_cabin.add_run_record(rec)
@@ -10588,6 +10684,7 @@ func _outing_close(outcome: String) -> void:
 		"bosses": (rec["bosses"] as Array).size(),
 		"dare": dare,
 		"dare_done": bool(rec["dare_done"]),
+		"daily": str(rec.get("daily", "")) != "",
 	})
 
 
@@ -10722,6 +10819,7 @@ func _open_rules_card(start_page: String = "basics") -> void:
 		await settings_ui.close_menu()
 	if fly_tip:
 		fly_tip.hide_plate()
+	rules_card.house_rule = AREA_RULES.line(_area_rule())
 	rules_card.open_card(start_page)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -14502,11 +14600,15 @@ func _undo_in_scope() -> bool:
 	# No Undo after defeat — spotlight sequence only offers Limp home / Quick start.
 	if phase == "defeat":
 		return false
+	if AREA_RULES.no_undo(_area_rule()):
+		return false
 	return phase == "fighting" or phase == "ready" or phase == "slaying" or phase == "victory"
 
 
 func _undo_can_undo() -> bool:
 	if in_tutorial or _shroud_blocks_undo or _undo_frozen:
+		return false
+	if AREA_RULES.no_undo(_area_rule()):
 		return false
 	if _undo_inflight:
 		return true
@@ -14851,6 +14953,8 @@ func _cancel_bear_trap_snap() -> void:
 
 func _on_undo() -> void:
 	if in_tutorial or _undo_busy or phase == "defeat" or _undo_frozen:
+		return
+	if AREA_RULES.no_undo(_area_rule()):
 		return
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
@@ -15397,7 +15501,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if coin == 0 or coin == 1:
 					it.erase("_force_coin")
 				else:
-					coin = randi_range(0, 1)
+					coin = rng.randi_range(0, 1)
 				if coin == 0:
 					n = int(ops.get("lo", 2))
 					it["_coin_bleed"] = 0
@@ -15816,7 +15920,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			moves_left += 1
 			_sync_move_ui()
 			if wheel_view and wheel_view.has_method("set_moves"):
-				wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+				wheel_view.set_moves(moves_left, _moves_max())
 			JUICE_ITEMS.exhaustion_use_flash(self, Vector2.ZERO, exh_moves_at)
 			await _crab_pop_move_count()
 			if wheel_view != null and wheel_view.has_method("punch_moves"):
@@ -19321,7 +19425,7 @@ func _speed_demon_on_spin() -> void:
 		_log("on_spin", "Nitrous Toxide — Gain 2 Moves  →  %s" % moves_left)
 		_sync_move_ui()
 		if wheel_view and wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		await _crab_pop_move_count()
 		if sfx:
 			sfx.play_event(&"wheel.num_tick_finish")
@@ -19461,7 +19565,7 @@ func _maybe_oligarch_spawn(index: int) -> void:
 	_cube_line = "Here, I bought you something nice"
 	_refresh()
 	var pool: Array = _oligarch_gift_pool()
-	pool.shuffle()
+	_rng_shuffle(pool)
 	var n: int = mini(2, pool.size())
 	for i in range(n):
 		if _hand_cannot_admit():
@@ -21781,7 +21885,7 @@ func _try_petty_king_flee(index: int, from_attack: bool = false) -> bool:
 	if pool.is_empty() or _hand_cannot_admit():
 		_log("discard", "Tyrant gift — nothing to give")
 	else:
-		pool.shuffle()
+		_rng_shuffle(pool)
 		await _oligarch_deliver_item(str(pool[0]), index, line)
 	_cube_line = ""
 	_speech_from_index = -1
@@ -24700,8 +24804,8 @@ func _maybe_basilisk_spawn(index: int) -> void:
 			marked.append(i)
 		else:
 			unmarked.append(i)
-	unmarked.shuffle()
-	marked.shuffle()
+	_rng_shuffle(unmarked)
+	_rng_shuffle(marked)
 	var picks: Array = []
 	for i in unmarked:
 		if picks.size() >= 3:
@@ -26854,7 +26958,7 @@ func _quicksand_crab_on_spin() -> void:
 	_log("on_spin", "Quicksand Crab — Gain 1 Move  →  %s" % moves_left)
 	_sync_move_ui()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+		wheel_view.set_moves(moves_left, _moves_max())
 	await _crab_pop_move_count()
 
 
@@ -27228,7 +27332,7 @@ func _phantom_dark_matter_on_use(it: Dictionary) -> void:
 	if cands.is_empty():
 		return
 	## Pick 1 other item, then shroud it and slide it to the right end.
-	cands.shuffle()
+	_rng_shuffle(cands)
 	var picked: Array = []
 	var pick_n: int = mini(1, cands.size())
 	for i in range(pick_n):
@@ -31819,7 +31923,7 @@ func _refresh_blk(punch: bool) -> void:
 	if wheel_view:
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 		_sync_run_hero_gear()
@@ -34039,7 +34143,7 @@ func _refresh_hearts() -> void:
 		wheel_view.hub_poison = player_poison
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 	if hearts_box:
@@ -35851,7 +35955,7 @@ func _jar_pick_dir() -> int:
 	var left: bool = _jar_two_ok(1)
 	var right: bool = _jar_two_ok(-1)
 	if left and right:
-		return 1 if randi_range(0, 1) == 0 else -1
+		return 1 if rng.randi_range(0, 1) == 0 else -1
 	if left:
 		return 1
 	if right:

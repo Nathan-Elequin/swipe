@@ -1,0 +1,39 @@
+{
+  "note": "Area house rules. Everything is OFF: 'enabled' is the master switch, then each area has its own 'on'. See scripts/area_rules.gd for what each lever does. Proposals awaiting Nathan's approval; do not switch on without it.",
+  "enabled": false,
+  "favour_home_monsters": false,
+  "areas": {
+    "b1": {
+      "on": false,
+      "name": "Well-trodden",
+      "text": "You get 4 Moves here instead of 3.",
+      "moves": 1
+    },
+    "b2": {
+      "on": false,
+      "name": "Second glance",
+      "text": "One extra reroll for item offers here.",
+      "rerolls": 1
+    },
+    "b3": {
+      "on": false,
+      "name": "Narrow passages",
+      "text": "You get 2 Moves here instead of 3.",
+      "moves": -1
+    },
+    "b4": {
+      "on": false,
+      "name": "Strike while it is hot",
+      "text": "You get 5 Moves here, but Undo does not work.",
+      "moves": 2,
+      "no_undo": true
+    },
+    "b5": {
+      "on": false,
+      "name": "No way back",
+      "text": "Undo does not work here. One extra reroll for item offers.",
+      "no_undo": true,
+      "rerolls": 1
+    }
+  }
+}
