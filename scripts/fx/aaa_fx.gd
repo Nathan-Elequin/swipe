@@ -30,8 +30,27 @@ const DUST_MAX := 40
 const CANDLE_L := Vector2(352.0, 792.0)
 const CANDLE_R := Vector2(1326.0, 792.0)
 const SHAFT_POS := [Vector2(300.0, -40.0), Vector2(720.0, -20.0), Vector2(1140.0, -40.0)]
+## SPEC: Screen ~30% side / 13% center. gl_compatibility ADD blows out to pale
+## slabs, so shafts use MIX with a cool blue-grey tint at those opacities.
+## Loop PNGs are already 4× (512x768 from native 128x192) — scale ~1, not ×4.
 const SHAFT_ALPHA := [0.30, 0.13, 0.30]
-const SHAFT_SCALE := [Vector2(4.2, 4.0), Vector2(5.0, 3.6), Vector2(4.2, 4.0)]
+const SHAFT_SCALE := [Vector2(1.05, 1.0), Vector2(1.25, 0.90), Vector2(1.05, 1.0)]
+const SHAFT_TINT := Color(0.70, 0.78, 0.88, 1.0)
+## Candle pools: SPEC Screen outer ~26% / warm core ~34%. MIX keeps the warm
+## glow without the bright tan wash ADD caused on Compatibility.
+const POOL_ALPHA := 0.28
+const POOL_ALPHA_MIN := 0.22
+const POOL_ALPHA_MAX := 0.34
+const BLOOM_ALPHA := 0.06
+const BLOOM_ALPHA_MIN := 0.04
+const BLOOM_ALPHA_MAX := 0.09
+## Fog texture already bands alpha; keep modulate modest so the lower BG
+## stays dark/readable (mockup floor does not wash to tan).
+const FOG_MODULATE_A := 0.34
+## Wheel backing shadow: dark cool RGB with baked alpha (MIX). Peak ~30% just
+## outside the rim; fully transparent before the sprite edge (no black box).
+const SHADOW_RGB := Color(0.05, 0.05, 0.07, 1.0)
+const SHADOW_PEAK_A := 0.30
 const RIM_MONSTER := Color("f0e6d2")
 const RIM_HERO := Color("bfe6ff")
 const RIM_TYRANT := Color("ffb088")
@@ -273,7 +292,7 @@ func _make_grade() -> void:
 	_grade.z_as_relative = false
 	_grade.z_index = Z_GRADE
 	var mat := ShaderMaterial.new()
-	mat.shader = GRADE_SHADER
+	mat.shader = GRADE_SHADER ## render_mode blend_mul in the shader
 	_grade.material = mat
 	add_child(_grade)
 
@@ -299,7 +318,7 @@ func _make_fog() -> void:
 	_fog.z_index = Z_FOG
 	if not _fog_frames.is_empty():
 		_fog.texture = _fog_frames[8] if _fog_frames.size() > 8 else _fog_frames[0]
-	_fog.modulate = Color(1, 1, 1, 0.92)
+	_fog.modulate = Color(1, 1, 1, FOG_MODULATE_A)
 	add_child(_fog)
 
 
@@ -312,12 +331,13 @@ func _make_shafts() -> void:
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.z_as_relative = false
 		s.z_index = Z_SHAFTS
+		## MIX (not ADD): Compatibility ADD turned shafts into pale slabs.
 		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
 		s.material = mat
 		if not _shaft_frames.is_empty():
 			s.texture = _shaft_frames[8] if _shaft_frames.size() > 8 else _shaft_frames[0]
-		s.modulate = Color(1, 1, 1, float(SHAFT_ALPHA[i]))
+		s.modulate = Color(SHAFT_TINT.r, SHAFT_TINT.g, SHAFT_TINT.b, float(SHAFT_ALPHA[i]))
 		add_child(s)
 		_shafts.append(s)
 
@@ -331,19 +351,23 @@ func _make_pools() -> void:
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.z_as_relative = false
 		s.z_index = Z_POOLS
+		## MIX (not ADD): ADD + opaque amber cores washed the lower BG to tan.
 		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
 		s.material = mat
 		s.texture = _pool_tex
-		s.modulate = Color(1, 1, 1, 0.30)
-		s.scale = Vector2(4.0, 4.0)
+		s.modulate = Color(1, 1, 1, POOL_ALPHA)
+		## Pool PNGs are already display-sized (135x87 @ x4 → 540x348). Do not
+		## scale x4 again — that made two screen-wide tan washes over the floor.
+		s.scale = Vector2(1.0, 1.0)
 		add_child(s)
 		_pools.append(s)
 
 
 func _make_blooms() -> void:
 	_blooms.clear()
-	## Soft additive bloom proxies on candles only (never on UI).
+	## Soft bloom proxies on candles only (never on UI). MIX + low alpha so
+	## Compatibility does not stack a bright tan floor wash.
 	for i in 2:
 		var s := Sprite2D.new()
 		s.name = "AaaBloom%d" % i
@@ -352,11 +376,12 @@ func _make_blooms() -> void:
 		s.z_as_relative = false
 		s.z_index = Z_BLOOM
 		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
 		s.material = mat
 		s.texture = _pool_tex
-		s.modulate = Color(1.0, 0.85, 0.55, 0.18)
-		s.scale = Vector2(2.2, 2.2)
+		s.modulate = Color(1.0, 0.85, 0.55, BLOOM_ALPHA)
+		## Slightly smaller than the pool sprite (already display-sized).
+		s.scale = Vector2(0.55, 0.55)
 		add_child(s)
 		_blooms.append(s)
 
@@ -400,9 +425,12 @@ func _make_wheel_shadow() -> void:
 	_wheel_shadow.z_as_relative = false
 	_wheel_shadow.z_index = Z_WHEEL_SHADOW
 	_wheel_shadow.texture = _make_radial_shadow_tex(256)
-	_wheel_shadow.modulate = Color(0.05, 0.05, 0.07, 0.30)
+	## White modulate + MIX: darkening is baked into texture alpha. The old
+	## MUL + near-black modulate turned the whole quad into a black rectangle
+	## on gl_compatibility (edge pixels that should be "no change" went black).
+	_wheel_shadow.modulate = Color(1, 1, 1, 1)
 	var mat := CanvasItemMaterial.new()
-	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
 	_wheel_shadow.material = mat
 	## Default under typical wheel center; bind_wheel refines without moving the wheel.
 	_wheel_shadow.position = Vector2(_field_size.x * 0.5, 312.0)
@@ -414,14 +442,18 @@ func _make_radial_shadow_tex(size: int) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var c := Vector2(size * 0.5, size * 0.5)
 	var max_r: float = size * 0.5
+	## Fade to fully transparent well before the quad edge so no rectangle reads.
+	var fade_end := 0.90
 	for y in size:
 		for x in size:
-			var d: float = Vector2(x, y).distance_to(c) / max_r
-			var a: float = clampf(1.0 - d, 0.0, 1.0)
-			a = a * a
-			## Multiply blend: white = no change, darker = more shadow.
-			var v: float = 1.0 - a * 0.85
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
+			var d: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(c) / max_r
+			var a := 0.0
+			if d < fade_end:
+				## Smooth falloff: ~SHADOW_PEAK_A near center/rim zone, 0 at fade_end.
+				var t: float = 1.0 - (d / fade_end)
+				t = t * t * (3.0 - 2.0 * t)
+				a = t * t * SHADOW_PEAK_A
+			img.set_pixel(x, y, Color(SHADOW_RGB.r, SHADOW_RGB.g, SHADOW_RGB.b, a))
 	return ImageTexture.create_from_image(img)
 
 
@@ -433,10 +465,10 @@ func _layout_all() -> void:
 		_vignette.position = Vector2.ZERO
 		_vignette.size = _field_size
 	if _fog != null and _fog.texture != null:
-		## Band sits on the lower background (native 420x118 @ x4).
+		## Low band on the lower background only (keep upper crypt dark).
 		var tw: float = float(_fog.texture.get_width())
 		var th: float = float(_fog.texture.get_height())
-		_fog.scale = Vector2(_field_size.x / maxf(1.0, tw), (_field_size.y * 0.48) / maxf(1.0, th))
+		_fog.scale = Vector2(_field_size.x / maxf(1.0, tw), (_field_size.y * 0.36) / maxf(1.0, th))
 		_fog.position = Vector2(0.0, _field_size.y - th * _fog.scale.y)
 	for i in _shafts.size():
 		var s: Sprite2D = _shafts[i]
@@ -466,10 +498,10 @@ func _layout_wheel_shadow() -> void:
 		## Convert global center into this node's local space.
 		var xf: Transform2D = get_global_transform().affine_inverse()
 		_wheel_shadow.position = xf * r.get_center()
-		var target_w: float = maxf(280.0, r.size.x * 1.15)
+		var target_w: float = maxf(280.0, r.size.x * 1.08)
 		var tex_w: float = float(_wheel_shadow.texture.get_width()) if _wheel_shadow.texture else 256.0
 		var sc: float = target_w / maxf(1.0, tex_w)
-		_wheel_shadow.scale = Vector2(sc, sc * 0.88)
+		_wheel_shadow.scale = Vector2(sc, sc * 0.90)
 
 
 func _apply_combat_stage_rim() -> void:
@@ -517,7 +549,7 @@ func _apply_reduce_motion_visuals() -> void:
 			_dust.speed_scale = 0.0
 		for p in _pools:
 			if p is CanvasItem:
-				(p as CanvasItem).modulate.a = 0.30
+				(p as CanvasItem).modulate.a = POOL_ALPHA
 	else:
 		if _dust != null and _enabled:
 			_dust.emitting = true
@@ -548,11 +580,15 @@ func _process(delta: float) -> void:
 			if s is Sprite2D and not _shaft_frames.is_empty():
 				(s as Sprite2D).texture = _shaft_frames[_shaft_i]
 	## Slow candle flicker (sine, pause-safe via _process).
-	var flick: float = 0.30 + 0.04 * sin(_t * 2.3) + 0.02 * sin(_t * 5.1)
+	var flick: float = POOL_ALPHA + 0.03 * sin(_t * 2.3) + 0.015 * sin(_t * 5.1)
 	for p in _pools:
 		if p is CanvasItem:
-			(p as CanvasItem).modulate.a = clampf(flick, 0.22, 0.36)
+			(p as CanvasItem).modulate.a = clampf(flick, POOL_ALPHA_MIN, POOL_ALPHA_MAX)
 	for b in _blooms:
 		if b is CanvasItem:
-			(b as CanvasItem).modulate.a = clampf(0.14 + 0.04 * sin(_t * 2.1 + 0.7), 0.10, 0.22)
+			(b as CanvasItem).modulate.a = clampf(
+				BLOOM_ALPHA + 0.02 * sin(_t * 2.1 + 0.7),
+				BLOOM_ALPHA_MIN,
+				BLOOM_ALPHA_MAX
+			)
 	_layout_wheel_shadow()
