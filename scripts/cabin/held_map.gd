@@ -1249,6 +1249,7 @@ func _build_close() -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	KIT.apply_rect(b, Rect2(1580, 24, 64, 64), 7)
+	b.set_meta("key_is", "ESC")
 	b.pressed.connect(func() -> void:
 		closed.emit()
 	)

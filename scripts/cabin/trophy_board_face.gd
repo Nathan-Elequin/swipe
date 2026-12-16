@@ -167,6 +167,7 @@ func _build_chrome() -> void:
 	_lever.size = lever_hit
 	_lever.z_index = 6
 	_lever.gui_input.connect(_on_lever_gui)
+	_lever.set_meta("key_give", true)
 	_lever.mouse_entered.connect(func() -> void:
 		lever_hovered.emit(_lever.get_meta("lever_state", &"locked"))
 	)

@@ -2,6 +2,7 @@ extends PanelContainer
 ## Direction A parchment keyword card. Replaces the gold capsule, combat-log hint,
 ## and Rust/Phoenix mini-plate callouts. Public API kept for existing callers.
 
+const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KeywordDefs := preload("res://scripts/keyword_defs.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CARD_W := 296.0
@@ -578,7 +579,7 @@ func _place() -> void:
 
 func _anchor_global() -> Rect2:
 	if _follow_mouse:
-		var mouse: Vector2 = get_global_mouse_position()
+		var mouse: Vector2 = KEY_POINTER.global(self)
 		return Rect2(mouse + Vector2(14, 10), Vector2(12, 12))
 	if _anchor != null and is_instance_valid(_anchor) and _anchor.visible:
 		var r: Rect2 = _anchor.get_global_rect()
@@ -587,7 +588,7 @@ func _anchor_global() -> Rect2:
 		return r
 	if _anchor_rect.size.x > 0.0:
 		return _anchor_rect
-	var mouse2: Vector2 = get_global_mouse_position()
+	var mouse2: Vector2 = KEY_POINTER.global(self)
 	return Rect2(mouse2, Vector2(12, 12))
 
 

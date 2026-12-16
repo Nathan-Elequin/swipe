@@ -32,6 +32,8 @@ const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
+const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
+const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
@@ -539,6 +541,8 @@ var log_btn: Button
 ## "?" beside the Log button: opens the rules card (how a fight works, keywords).
 var rules_btn: Button
 var rules_card = null
+## Keyboard play: see scripts/keys/key_play.gd.
+var key_play = null
 var whats_new_card = null
 ## The outing in hand: a running tally from the first step to the trip home (or the
 ## fall). Written into the journal when the outing ends. It rides in the Undo snapshot,
@@ -1025,6 +1029,11 @@ func _ready() -> void:
 	_prefer_pixel_art()
 	_fill_missing_card_art()
 	_build_ui()
+	key_play = KEY_PLAY.new()
+	add_child(key_play)
+	key_play.setup(self)
+	add_child(key_play.make_tail())
+	move_child(get_node("KeyPlayTail"), 0)
 	_empty_wheel()
 	phase = "title"
 	_load_playtest_preset()
@@ -11188,7 +11197,7 @@ func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 func _input(event: InputEvent) -> void:
 	## Hit-test the hand in canvas space on press. Release-matching fails when
 	## unplayable sink moves the card out from under the cursor.
-	if not (event is InputEventMouseButton):
+	if not (event is InputEventMouseButton) or KEY_PLAY.sending:
 		return
 	var mb := event as InputEventMouseButton
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
@@ -11215,6 +11224,15 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if from_finger and _touch_read_first(uid):
+		return
+	key_use_item(uid)
+
+
+## Use an item the way a click does, or let it wait its turn behind the one still landing.
+func key_use_item(uid: int) -> void:
+	if not _hotbar_click_ok():
+		if _hotbar_click_ok(true):
+			_try_queue_click(uid)
 		return
 	_touch_armed_uid = -1
 	_queued_click_uid = -1
@@ -33413,7 +33431,7 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 			if best >= 0 and best_d < 80.0:
 				anchor = wheel_view.slice_avoid_global(best)
 	else:
-		var mouse: Vector2 = get_global_mouse_position()
+		var mouse: Vector2 = KEY_POINTER.global(self)
 		anchor = Rect2(mouse, Vector2(12, 12))
 	var gap := 12.0
 	var right := Vector2(anchor.end.x + gap, anchor.position.y - 8.0)
@@ -39823,7 +39841,7 @@ func _tut_item_callout_showing(id: String) -> bool:
 func _mouse_over_wheel_slice(slice: int) -> bool:
 	if wheel_view == null or not wheel_view.visible or slice < 0:
 		return false
-	var mouse: Vector2 = get_global_mouse_position()
+	var mouse: Vector2 = KEY_POINTER.global(self)
 	var local: Vector2 = wheel_view.get_global_transform().affine_inverse() * mouse
 	if not wheel_view.has_method("slice_at"):
 		return false
@@ -39841,7 +39859,7 @@ func _reconcile_hover_inspect() -> void:
 		return
 	if _tut_hold_item_plate():
 		return
-	var mouse: Vector2 = get_global_mouse_position()
+	var mouse: Vector2 = KEY_POINTER.global(self)
 	## Keyword capsules / plate itself still count as "over" the inspect.
 	if _fly_tip_rect().grow(4.0).has_point(mouse):
 		return
@@ -39884,7 +39902,7 @@ func _reconcile_hover_inspect() -> void:
 func _poll_tutorial_board_hover() -> void:
 	if not in_tutorial or tut == null or not tut.visible or _cabin_up():
 		return
-	var mouse: Vector2 = get_global_mouse_position()
+	var mouse: Vector2 = KEY_POINTER.global(self)
 	if _tut_hold_item_plate():
 		## This line is about the pinned item. A wheel hover must not swap in the Golem.
 		if not (tut.has_method("pointer_blocks_hover") and tut.pointer_blocks_hover(mouse)):
@@ -39948,7 +39966,7 @@ func _tutorial_slice_under_mouse() -> int:
 		return -1
 	if wheel_view.spinning or wheel_view.busy:
 		return -1
-	return wheel_view.slice_at(wheel_view.get_local_mouse_position())
+	return wheel_view.slice_at(KEY_POINTER.local(wheel_view))
 
 
 func _tutorial_release_pinned_fly() -> void:

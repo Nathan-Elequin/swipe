@@ -539,6 +539,7 @@ func _show_choices() -> void:
 		b.add_theme_color_override("font_color", Color("1c120c"))
 		b.add_theme_color_override("font_hover_color", Color("100e0c"))
 		var idx: int = i
+		b.set_meta("key_direct", true)
 		b.pressed.connect(func() -> void:
 			pick(idx)
 		)

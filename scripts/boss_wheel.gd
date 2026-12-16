@@ -9,6 +9,7 @@ signal atk_ticked(going_up: bool)
 signal hp_ticked
 signal stat_style_changed(style: int)
 
+const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const SHOW_STAT_LAYOUT := false
 
@@ -2906,7 +2907,7 @@ func _sync_chrome_hover() -> void:
 	if spinning or busy:
 		_chrome_hover = -1
 		return
-	var local: Vector2 = get_local_mouse_position()
+	var local: Vector2 = KEY_POINTER.local(self)
 	_chrome_hover = -1
 	if hover_index >= 0 and hover_index < slices.size() and str(slices[hover_index].get("kind", "")) == "monster":
 		var sp: Dictionary = _spoke(hover_index)
@@ -2971,7 +2972,7 @@ func _sync_mark_hover() -> void:
 	if spinning or busy:
 		_set_mark_hover(false)
 		return
-	var local: Vector2 = get_local_mouse_position()
+	var local: Vector2 = KEY_POINTER.local(self)
 	var font: Font = ThemeDB.fallback_font
 	var hit := false
 	for i in slices.size():
@@ -3008,7 +3009,7 @@ func _sync_pip_hover() -> void:
 	if spinning or busy:
 		_clear_pip_hover()
 		return
-	var local: Vector2 = get_local_mouse_position()
+	var local: Vector2 = KEY_POINTER.local(self)
 	var hit_id := ""
 	var hit_i := -1
 	var hit_rect := Rect2()
@@ -3124,12 +3125,12 @@ func _poll_tutorial_hover() -> void:
 	var blocked := false
 	var tut: Node = main.tut
 	if tut != null and tut.has_method("pointer_blocks_hover"):
-		blocked = tut.pointer_blocks_hover(get_viewport().get_mouse_position()) == true
+		blocked = tut.pointer_blocks_hover(KEY_POINTER.global(self)) == true
 	var i := -1
 	if not blocked:
-		var on_deck: bool = main.has_method("_tutorial_mouse_on_deck") and main._tutorial_mouse_on_deck(get_global_mouse_position())
+		var on_deck: bool = main.has_method("_tutorial_mouse_on_deck") and main._tutorial_mouse_on_deck(KEY_POINTER.global(self))
 		if not on_deck:
-			i = slice_at(get_local_mouse_position())
+			i = slice_at(KEY_POINTER.local(self))
 	if i == hover_index:
 		return
 	hover_index = i

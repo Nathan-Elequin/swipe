@@ -7654,6 +7654,34 @@
 			"where": "Portal hover after the soup has been cooked"
 		},
 		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.legend.fight",
+			"text": "1-5 use an item    Shift+1-5 bottom row    A / D Move    Space Spin    E Take the hit    Z undo    Tab read    Esc menu",
+			"where": "Strip at the top when a key does nothing, in a fight"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.legend.menu",
+			"text": "Press a key to choose    Tab steps through    Enter picks    Esc goes back",
+			"where": "Strip at the top when a key does nothing, on any other screen"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.space",
+			"text": "Space",
+			"where": "Key label on the Spin button"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.esc",
+			"text": "Esc",
+			"where": "Key label on the map's close button"
+		},
+		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",

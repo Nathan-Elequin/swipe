@@ -12,6 +12,7 @@ signal hover_clear()
 signal inspect_wanted(card_id: String)
 signal slide_done()
 
+const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const FACE_SCR := preload("res://scripts/cabin/trophy_board_face.gd")
@@ -456,6 +457,8 @@ func _build_shell() -> void:
 		)
 		var hit := Control.new()
 		hit.name = "Dot%d" % k
+		hit.set_meta("key_give", true)
+		hit.set_meta("key_is", str(k + 1))
 		hit.position = dr.position - Vector2(8, 8)
 		hit.size = Vector2(48, 48)
 		hit.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -564,6 +567,8 @@ func _make_rail(left: bool) -> Control:
 	var abs_r := Rect2(176, rail_y, 48, 616) if left else Rect2(1456, rail_y, 48, 616)
 	var hit := Control.new()
 	hit.name = "RailL" if left else "RailR"
+	hit.set_meta("key_give", true)
+	hit.set_meta("key_is", "LEFT" if left else "RIGHT")
 	hit.position = abs_r.position - MODEL.BOARD_OUTER.position
 	hit.size = abs_r.size
 	hit.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -756,7 +761,7 @@ func _on_slot_click(card_id: String, st: StringName) -> void:
 	slot_clicked.emit(card_id)
 	## Parchment tag replaces the lingering combat-card inspect fly tip.
 	var slot = (_face_nodes[_current] as TrophyBoardFace).slot_node(card_id) if _current < _face_nodes.size() else null
-	var anchor: Vector2 = get_global_mouse_position()
+	var anchor: Vector2 = KEY_POINTER.global(self)
 	if slot != null:
 		var gr: Rect2 = slot.get_global_rect()
 		anchor = gr.position + Vector2(gr.size.x * 0.5, gr.size.y * 0.35)
@@ -925,7 +930,7 @@ func _on_item_tag_mouse_exited() -> void:
 func _maybe_hide_item_tag_after_leave() -> void:
 	if not _item_tag_open or _item_tag == null:
 		return
-	var mouse := get_global_mouse_position()
+	var mouse := KEY_POINTER.global(self)
 	if _item_tag.get_global_rect().has_point(mouse):
 		return
 	## Still over the source slot — keep the tag up until the pointer leaves both.
@@ -967,7 +972,7 @@ func _handle_item_tag_dismiss(event: InputEvent) -> void:
 		## when the cabin/board is transformed, so click-away never fired.
 		var pt: Vector2 = mb.global_position
 		if pt == Vector2.ZERO:
-			pt = get_global_mouse_position()
+			pt = KEY_POINTER.global(self)
 		if _item_tag != null and not _item_tag.get_global_rect().has_point(pt):
 			hide_item_tag()
 
