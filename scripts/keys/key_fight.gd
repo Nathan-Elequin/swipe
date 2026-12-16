@@ -76,7 +76,8 @@ func targets() -> Array:
 	if q == "draft":
 		var i := 0
 		for c in main.delve_draft_ui.draft_cards():
-			if c is Control and c.visible:
+			## The gold line between the two cards is not a choice.
+			if c is Control and c.visible and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 				i += 1
 				out.append({"key": str(i), "node": c, "act": Callable(), "live": true, "tag": "pick"})
 		var rr: Button = main.delve_draft_ui._reroll
@@ -107,13 +108,23 @@ func targets() -> Array:
 		if main._control_uid(c) >= 0:
 			w += 1
 			out.append({"key": str(w), "node": c, "act": main.key_use_item.bind(main._control_uid(c)), "live": true, "tag": "item", "row": 0})
-	_button(out, "SPACE", main.btn_spin, main._on_hub_spin_pressed)
-	_button(out, "E", main.take_arc, main._on_done)
+	## Space is the one "go on" key: it Spins, then takes the hit (Nathan, 2026-12-16).
+	var go = space_node()
+	if go != null:
+		_button(out, "SPACE", go, main._on_hub_spin_pressed if go == main.btn_spin else main._on_done)
 	_button(out, "LEFT", main.btn_move_left, main._on_move_left)
 	_button(out, "RIGHT", main.btn_move_right, main._on_move_right)
 	_button(out, "Z", main.btn_undo, main._on_undo)
 	_button(out, "Y", main.btn_redo, main._on_redo)
 	return out
+
+
+## What Space would press right now, or null.
+func space_node():
+	for b in [main.btn_spin, main.take_arc]:
+		if b != null and b.is_visible_in_tree() and not b.disabled and b.modulate.a > 0.08:
+			return b
+	return null
 
 
 func _button(out: Array, key: String, b, act: Callable) -> void:

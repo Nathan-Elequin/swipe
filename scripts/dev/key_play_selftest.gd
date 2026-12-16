@@ -28,8 +28,8 @@ func _initialize() -> void:
 	await _numbers_use_the_top_row()
 	await _shift_uses_the_bottom_row()
 	await _stray_key_shows_labels_and_does_nothing()
-	await _space_never_takes_the_hit()
-	await _e_takes_the_hit()
+	await _space_takes_the_hit_but_not_at_once()
+	await _loot_is_one_and_two()
 	await _arrows_move_and_z_undoes()
 	await _tab_reads_and_enter_uses()
 	await _numbers_answer_a_question()
@@ -128,7 +128,7 @@ func _stray_key_shows_labels_and_does_nothing() -> void:
 	if lib.snapshot() != before:
 		lib.fail("labels", "a key that does nothing changed the fight")
 	var have: Array = keys._targets.map(func(t: Dictionary) -> String: return str(t.key))
-	for k in ["1", "5", "S1", "E"]:
+	for k in ["1", "5", "S1", "SPACE"]:
 		if not have.has(k):
 			lib.fail("labels", "no label for %s" % k)
 	var seen := {}
@@ -138,20 +138,34 @@ func _stray_key_shows_labels_and_does_nothing() -> void:
 		seen[k] = true
 
 
-func _space_never_takes_the_hit() -> void:
+func _space_takes_the_hit_but_not_at_once() -> void:
 	await _stage(SEVEN)
-	var before: String = lib.snapshot()
-	await _key(KEY_SPACE)
-	if lib.snapshot() != before:
-		lib.fail("space", "Space did something while facing a monster")
-
-
-func _e_takes_the_hit() -> void:
-	await _stage(SEVEN)
+	## As if the wheel had only just stopped.
+	keys._space_node = main.btn_spin
+	await _send(KEY_SPACE, true)
+	await _send(KEY_SPACE, false)
+	if str(main.phase) != "fighting" or main._walker_busy:
+		lib.fail("space", "Space took the hit the moment the wheel stopped")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < keys.SPACE_SETTLE_MS + 100:
+		await process_frame
 	var hp: int = int(main.hp) + int(main.blk)
-	await _key(KEY_E)
+	await _key(KEY_SPACE)
 	if int(main.hp) + int(main.blk) >= hp and str(main.phase) == "fighting":
-		lib.fail("take", "E did not take the hit")
+		lib.fail("space", "Space did not take the hit")
+
+
+func _loot_is_one_and_two() -> void:
+	await _stage(SEVEN)
+	var a: Dictionary = main.hotbar[0]
+	var b: Dictionary = main.hotbar[1]
+	main.delve_draft_ui.present("Loot", "", main._delve_draft_card(a), main._delve_draft_card(b), a, b)
+	await process_frame
+	var picks: Array = keys.fight.targets().filter(func(t: Dictionary) -> bool: return str(t.tag) == "pick")
+	if picks.size() != 2 or str(picks[0].key) != "1" or str(picks[1].key) != "2":
+		lib.fail("loot", "two items of loot have %d numbers" % picks.size())
+	main.delve_draft_ui.visible = false
+	await process_frame
 
 
 func _arrows_move_and_z_undoes() -> void:

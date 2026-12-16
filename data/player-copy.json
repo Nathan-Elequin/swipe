@@ -7657,7 +7657,7 @@
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.legend.fight",
-			"text": "1-5 use an item    Shift+1-5 bottom row    A / D Move    Space Spin    E Take the hit    Z undo    Tab read    Esc menu",
+			"text": "1-5 use an item    Shift+1-5 bottom row    A / D Move    Space Spin, then take the hit    Z undo    Tab read    Esc menu",
 			"where": "Strip at the top when a key does nothing, in a fight"
 		},
 		{

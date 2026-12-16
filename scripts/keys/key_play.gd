@@ -2,7 +2,8 @@ extends CanvasLayer
 ## Play the whole game from the keyboard (Nathan, 2026-12-16).
 ##
 ## In a fight the keys are fixed (scripts/keys/key_fight.gd): 1-5 use the top row of items,
-## Shift+1-5 the bottom row, arrows Move, Space Spins, E takes the hit, Z / Y undo and redo.
+## Shift+1-5 the bottom row, arrows Move, Space Spins and then takes the hit, Z / Y undo
+## and redo.
 ## On every other screen, pressing a key that does nothing puts a small label on everything
 ## that can be pressed (scripts/keys/key_scan.gd finds them); pressing a label's key presses
 ## that thing. Tab steps through everything, showing what hovering would show; Enter picks.
@@ -21,6 +22,9 @@ const FADE_MS := 450
 ## A choice that has just appeared ignores keys for this long, so a quick "2" meant for an
 ## item cannot grab loot.
 const SETTLE_MS := 280
+## Space just changed from Spin to Take (or back): a tapped-twice Space must not take a hit
+## the player has not seen yet.
+const SPACE_SETTLE_MS := 450
 const RESCAN_MS := 200
 const MOUSE_WAKE := 8.0
 const LIFT := 10.0
@@ -47,6 +51,8 @@ var _keys: Dictionary = {}
 var _seen: Dictionary = {}
 var _question: String = ""
 var _question_at: int = 0
+var _space_node = null
+var _space_at: int = 0
 var _cursor: Dictionary = {}
 var _cursor_at: Vector2 = Vector2.INF
 var _mouse_travel: float = 0.0
@@ -194,8 +200,8 @@ func _press_board(key: String, shift: bool) -> bool:
 			_fire(t)
 		return true
 	## A command key with nothing to do right now is not a lost player: no labels.
-	if want in ["SPACE", "E", "LEFT", "RIGHT", "A", "D", "Z", "Y", "ENTER"] or want.trim_prefix("S").is_valid_int():
-		if main.sfx:
+	if want in ["SPACE", "LEFT", "RIGHT", "A", "D", "Z", "Y", "ENTER"] or want.trim_prefix("S").is_valid_int():
+		if main.sfx and want != "SPACE":
 			main.sfx.play("error", -18.0, 1.2)
 		return true
 	if key == "M" and main._can_peek_campaign_map():
@@ -205,9 +211,20 @@ func _press_board(key: String, shift: bool) -> bool:
 
 func _settling(t: Dictionary) -> bool:
 	var now := Time.get_ticks_msec()
+	if str(t.key) == "SPACE":
+		_note_space()
+		if now - _space_at < SPACE_SETTLE_MS:
+			return true
 	if bool(t.get("fight", false)):
 		return _question != "" and now - _question_at < SETTLE_MS
 	return now - int(_seen.get(t.node.get_instance_id(), 0)) < SETTLE_MS
+
+
+func _note_space() -> void:
+	var n = fight.space_node()
+	if n != null and n != _space_node:
+		_space_node = n
+		_space_at = Time.get_ticks_msec()
 
 
 ## Screens with their own meaning for a letter or digit.
@@ -501,6 +518,7 @@ func _process(delta: float) -> void:
 		_question = q
 		_question_at = now
 		_scan_at = 0
+	_note_space()
 	_follow_cursor()
 	var shift: bool = Input.is_key_pressed(KEY_SHIFT) and not _typing()
 	if (keys_on or showing() or shift or _row > 0.0) and now - _scan_at > RESCAN_MS:
