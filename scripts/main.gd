@@ -19583,6 +19583,9 @@ func _oligarch_playable_uids() -> Array:
 		var iid: String = str(it.get("card_id", ""))
 		if BucketRules.is_always_starter_id(iid):
 			continue
+		## Grandpa's Lantern is never a Wealth Tax pick (player click only).
+		if iid == "tithe_lantern":
+			continue
 		if not bool(_item_view(it).get("can_use", false)):
 			continue
 		var uid: int = int(it.get("uid", -1))

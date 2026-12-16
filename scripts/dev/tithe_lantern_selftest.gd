@@ -18,6 +18,7 @@ func _run() -> void:
 	failed = _pool_guards() or failed
 	failed = _unused_survives_clear() or failed
 	failed = _source_locks() or failed
+	failed = _oligarch_never_plays() or failed
 	failed = _mark_and_resolve() or failed
 	failed = _art() or failed
 	if failed:
@@ -188,6 +189,15 @@ func _source_locks() -> bool:
 	failed = _check(failed, "reuse.scythe_mark", src.find('kind == "tithe_lantern"') >= 0) or failed
 	failed = _check(failed, "grant_guard.fill", src.find("BucketRules.is_grant_only(card2)") >= 0) or failed
 	failed = _check(failed, "drop.keeps_grant_only", src.find("if BucketRules.is_grant_only(card):") >= 0) or failed
+	var play_i: int = src.find("func _oligarch_playable_uids")
+	failed = _check(failed, "oligarch.playable.fn", play_i >= 0) or failed
+	if play_i >= 0:
+		var play_body: String = src.substr(play_i, 700)
+		failed = _check(
+			failed,
+			"oligarch.skips.lantern",
+			play_body.find('iid == "tithe_lantern"') >= 0
+		) or failed
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed = _check(
 		failed,
@@ -214,6 +224,35 @@ func _mon(id: String, hp: int, atk: int, uid: int) -> Dictionary:
 		"atk": atk,
 		"seat_uid": uid,
 	}
+
+
+func _oligarch_never_plays() -> bool:
+	var failed := false
+	var main: Node = (load("res://scripts/main.gd") as GDScript).new()
+	main.phase = "fighting"
+	main.hp = 8
+	main.blk = 0
+	main.facing_index = 0
+	main.wheel = [
+		_mon("oligarch", 6, 5, 20),
+		_mon("goblin", 2, 1, 21),
+	]
+	var lantern := {
+		"uid": 77,
+		"card_id": "tithe_lantern",
+		"name": "Grandpa's Lantern",
+		"ops": {"kind": "tithe_lantern", "n": 3},
+		"spent": false,
+	}
+	main.hotbar = [lantern]
+	var view: Dictionary = main._item_view(lantern)
+	failed = _check(failed, "oligarch.lantern.player_can_use", bool(view.get("can_use", false))) or failed
+	var uids: Array = main._oligarch_playable_uids()
+	failed = _check(failed, "oligarch.lantern.not_playable", not uids.has(77) and uids.is_empty()) or failed
+	var instant: Array = main._oligarch_instant_uids()
+	failed = _check(failed, "oligarch.lantern.not_instant", not instant.has(77)) or failed
+	main.queue_free()
+	return failed
 
 
 func _mark_and_resolve() -> bool:
