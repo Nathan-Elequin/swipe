@@ -17,7 +17,7 @@ const KEEP_PIPS := 1
 ## What the pot can buy, in pips.
 const COST_HP := 1
 const COST_MOVE := 1
-const COST_BY_RANK := {1: 2, 2: 4, 3: 6} ## an item pick or a monster sent away, by rank
+const COST_BY_RANK := {1: 2, 2: 4, 3: 6} ## an item pick or a monster made weaker, by rank
 const COST_UTILITY := 4
 const MAX_MOVES_PER_POT := 3
 
@@ -25,12 +25,15 @@ const KIND_HP := "hp"
 const KIND_MOVE := "move"
 const KIND_ITEM := "item"
 const KIND_UTILITY := "utility"
-const KIND_BANISH := "banish"
+const KIND_DOWNGRADE := "downgrade"
 
 ## How often each kind of reward comes up, next to the HP and Move curves below.
 const W_ITEM := 4.0
 const W_UTILITY := 1.0
-const W_BANISH := 2.0
+const W_DOWNGRADE := 2.0
+
+## Monsters that can be watered down one rank: Elites and Bosses. A Minion has no lower rank.
+const DOWNGRADE_RANKS := [2, 3]
 
 ## The items in a utility pick. All of them also hand you an item.
 const UTILITY_IDS := ["ball_and_chain", "grappling_hook", "ale_flagon", "sling", "catapult"]
@@ -81,7 +84,7 @@ static func move_weight(hp: int, hp_max: int) -> float:
 ##   hp, hp_max      health now
 ##   room            how many items fit beside the next dungeon's opening hand
 ##   utility         true when a utility pick has two items to offer
-##   banish          {1: n, 2: n, 3: n} monsters of each rank dealt to the next dungeon
+##   downgrade       {2: n, 3: n} Elites and Bosses in the next dungeon that could be made weaker
 ## Returns {orders: [{kind, rank, cost}], left: pips nothing could use}.
 static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var left: int = maxi(0, pips)
@@ -89,9 +92,9 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 	var hp_max: int = int(ctx.get("hp_max", 6))
 	var room: int = maxi(0, int(ctx.get("room", 0)))
 	var utility: bool = bool(ctx.get("utility", false))
-	var dealt: Dictionary = ctx.get("banish", {})
+	var dealt: Dictionary = ctx.get("downgrade", {})
 	var moves := 0
-	var banished := {}
+	var weakened := {}
 	var orders: Array = []
 	## One item pick is promised whenever it can be paid for.
 	if room > 0 and left >= int(COST_BY_RANK[1]):
@@ -110,11 +113,11 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 			picks.append([W_ITEM, _order(KIND_ITEM, r, int(COST_BY_RANK[r]))])
 			if utility and left >= COST_UTILITY:
 				picks.append([W_UTILITY, _order(KIND_UTILITY, 0, COST_UTILITY)])
-		for br in [1, 2, 3]:
+		for br in DOWNGRADE_RANKS:
 			## Two to choose between, and once per rank.
-			if banished.has(br) or int(dealt.get(br, 0)) < 2 or left < int(COST_BY_RANK[br]):
+			if weakened.has(br) or int(dealt.get(br, 0)) < 2 or left < int(COST_BY_RANK[br]):
 				continue
-			picks.append([W_BANISH / 3.0, _order(KIND_BANISH, br, int(COST_BY_RANK[br]))])
+			picks.append([W_DOWNGRADE / float(DOWNGRADE_RANKS.size()), _order(KIND_DOWNGRADE, br, int(COST_BY_RANK[br]))])
 		if picks.is_empty():
 			break
 		var got: Dictionary = _weighted(picks, rng)
@@ -130,9 +133,29 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 			KIND_UTILITY:
 				room -= 1
 				utility = false
-			KIND_BANISH:
-				banished[int(got["rank"])] = true
+			KIND_DOWNGRADE:
+				weakened[int(got["rank"])] = true
 	return {"orders": orders, "left": left}
+
+
+## The order rewards are handed over, as places in `orders`. Health and Moves land by
+## themselves, then the items, and the monsters last: the player should know what is in
+## hand before choosing what to face. Elites before Bosses.
+static func serving_order(orders: Array) -> Array:
+	var turn := [KIND_HP, KIND_MOVE, KIND_UTILITY, KIND_ITEM, KIND_DOWNGRADE]
+	var line: Array = range(orders.size())
+	line.sort_custom(func(a: int, b: int) -> bool:
+		var oa: Dictionary = orders[a]
+		var ob: Dictionary = orders[b]
+		var ka: int = turn.find(str(oa["kind"]))
+		var kb: int = turn.find(str(ob["kind"]))
+		if ka != kb:
+			return ka < kb
+		if str(oa["kind"]) == KIND_DOWNGRADE and int(oa["rank"]) != int(ob["rank"]):
+			return int(oa["rank"]) < int(ob["rank"])
+		return a < b
+	)
+	return line
 
 
 static func _order(kind: String, r: int, cost: int) -> Dictionary:
