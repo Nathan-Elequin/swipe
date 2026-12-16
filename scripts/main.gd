@@ -8647,6 +8647,9 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 				delve_draft_ui.modulate.a = 0.0
 			await get_tree().process_frame
 			await get_tree().process_frame
+			## Layout may reset card scale — pin edge-on again before flyers aim.
+			if delve_draft_ui.has_method("fx_force_edge_on"):
+				delve_draft_ui.fx_force_edge_on()
 			if delve_draft_ui.has_method("card_global_centers"):
 				item_dests = delve_draft_ui.card_global_centers()
 			_deck_draw_fx_armed_pick = not pair.is_empty()
@@ -8706,11 +8709,20 @@ func _deck_draw_fx_stale() -> bool:
 
 
 func _deck_draw_fx_present() -> void:
-	if delve_draft_ui != null and _deck_draw_fx_armed_pick:
+	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
+		return
+	## SPEC 740–820: fade panel in; keep cards edge-on until each side's flip.
+	if delve_draft_ui.has_method("fx_fade_in_panel"):
+		delve_draft_ui.fx_fade_in_panel(0.080)
+	else:
+		if delve_draft_ui.has_method("fx_force_edge_on"):
+			delve_draft_ui.fx_force_edge_on()
 		delve_draft_ui.modulate.a = 1.0
 
 
 func _deck_draw_fx_seat() -> void:
+	## Commit the monster into the open hole without awaiting enter-gains.
+	## Those spawns can run after the beat; awaiting them stretched the FX tail.
 	var token: int = int(_deck_draw_fx_ctx.get("token", -1))
 	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
 	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
@@ -8719,9 +8731,26 @@ func _deck_draw_fx_seat() -> void:
 		return
 	if index < 0 or index >= wheel.size() or not bool(wheel[index].get("delve_hole", false)):
 		return
-	await _seat_opener(index, nid, "draft")
-	if _undo_stale(token):
+	## Inline the seat commit from _seat_opener (no await on gains).
+	if _phantom_hold_enter:
+		var held: Dictionary = _make_monster(nid)
+		held["slot"] = SLOT_ORDER[index]
+		held["spin_locked"] = false
+		_stamp_pack(held, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
+		wheel[index] = held
+		_sync_wheel_stats()
+		wheel[index]["enter_pending"] = true
+		_deck_draw_fx_ctx["seated"] = true
+		_refresh()
 		return
+	var m: Dictionary = _make_monster(nid)
+	m["slot"] = SLOT_ORDER[index]
+	m["spin_locked"] = false
+	_stamp_pack(m, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
+	wheel[index] = m
+	_sync_wheel_stats()
+	if not _monster_shrouded(wheel[index]):
+		_log("on_place", "%s → %s" % [m["name"], m["slot"]])
 	if typeof(raw) == TYPE_DICTIONARY:
 		_apply_deck_scars(index, raw)
 	if wheel_view:
@@ -8736,14 +8765,23 @@ func _deck_draw_fx_seat() -> void:
 		## Land flourish lives in the FX; skip the old pulse_arrive burst.
 	_deck_draw_fx_ctx["seated"] = true
 	_refresh()
+	## Enter-gains / phantom shuffle: fire-and-forget so the beat can settle.
+	_deck_draw_fx_enter_gains(index)
+
+
+func _deck_draw_fx_enter_gains(index: int) -> void:
+	await _maybe_enter_gains(index)
+	if index >= 0 and index < wheel.size() and str(wheel[index].get("card_id", "")) == "phantom":
+		await _phantom_shuffle_seats()
 
 
 func _deck_draw_fx_flip_item(side: int) -> void:
 	## One side only. Deck-draw FX staggers left then right so the flips overlap.
+	## Fire-and-forget from the FX cue — do not await here or left/right serialize.
 	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
 		return
 	if delve_draft_ui.has_method("fx_reveal_card"):
-		await delve_draft_ui.fx_reveal_card(side)
+		delve_draft_ui.fx_reveal_card(side)
 
 
 func _deck_draw_fx_flip_items() -> void:

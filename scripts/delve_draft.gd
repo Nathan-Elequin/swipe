@@ -138,7 +138,7 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	_play_present_juice()
 
 
-## Deck-draw FX: show the panel with cards face-down (scale.x = 0), input locked until fx_ready_input.
+## Deck-draw FX: show the panel with cards edge-on (scale.x = 0), input locked until fx_ready_input.
 ## When hide_until_cue is true, modulate stays 0 until the host fades the panel in at the present beat.
 func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Control, ia: Dictionary, ib: Dictionary, hide_until_cue: bool = true) -> void:
 	if _title:
@@ -168,21 +168,42 @@ func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Contr
 	visible = true
 	_aura_t = 0.0
 	set_process(true)
+	fx_force_edge_on()
+	if not hide_until_cue:
+		fx_fade_in_panel(0.080)
+
+
+## Keep each draft card edge-on until its side's reveal flip. Survives layout / hover.
+func fx_force_edge_on() -> void:
 	for c in _row.get_children():
 		if not (c is Control) or c is PickRule:
 			continue
 		if not ("uid" in c):
 			continue
 		var ctl := c as Control
+		ctl.set_meta("deck_draw_edge", true)
+		if ctl.has_method("set_hover_lift"):
+			ctl.set_hover_lift(false)
+		if ctl.has_method("set_rest_scale"):
+			ctl.set_rest_scale(Vector2(0.0, 1.0))
 		ctl.pivot_offset = ctl.size * 0.5
 		ctl.scale = Vector2(0.0, 1.0)
-	if not hide_until_cue:
-		var tw := JuiceUi.process_tween(self)
-		if tw != null:
-			tw.tween_property(self, "modulate:a", 1.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Panel backdrop fade (SPEC 740–820 = 80 ms QUAD_OUT). Also re-pins cards edge-on.
+func fx_fade_in_panel(dur: float = 0.080) -> void:
+	fx_force_edge_on()
+	modulate.a = 0.0
+	visible = true
+	var tw := JuiceUi.process_tween(self, true)
+	if tw == null:
+		modulate.a = 1.0
+		return
+	tw.tween_property(self, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## Deck-draw FX: flip one draft card face-up (0 = left, 1 = right).
+## Starts edge-on (scale.x ≈ 0) → open. Does not close a face-up card first.
 func fx_reveal_card(side: int) -> void:
 	var cards: Array = []
 	for c in _row.get_children():
@@ -194,12 +215,18 @@ func fx_reveal_card(side: int) -> void:
 	if side < 0 or side >= cards.size():
 		return
 	var ctl: Control = cards[side] as Control
+	if ctl.has_meta("deck_draw_edge"):
+		ctl.remove_meta("deck_draw_edge")
+	if ctl.has_method("set_rest_scale"):
+		ctl.set_rest_scale(Vector2.ONE)
 	ctl.pivot_offset = ctl.size * 0.5
-	var tw := JuiceUi.process_tween(self)
+	## Snap edge-on if something restored full width before the cue.
+	if ctl.scale.x > 0.05:
+		ctl.scale = Vector2(0.0, 1.0)
+	var tw := JuiceUi.process_tween(self, true)
 	if tw == null:
 		ctl.scale = Vector2.ONE
 		return
-	tw.tween_property(ctl, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.080).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ctl, "scale", Vector2.ONE, 0.040)
 	await AwaitUtil.bound_tween(self, tw, 90)
@@ -208,6 +235,15 @@ func fx_reveal_card(side: int) -> void:
 ## Deck-draw FX: unlock picks after the beat reaches input-ready.
 func fx_ready_input() -> void:
 	_busy = false
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if c.has_meta("deck_draw_edge"):
+			c.remove_meta("deck_draw_edge")
+		if c.has_method("set_rest_scale"):
+			c.set_rest_scale(Vector2.ONE)
+		if c.has_method("set_hover_lift"):
+			c.set_hover_lift(true)
 
 
 func card_global_centers() -> Array:

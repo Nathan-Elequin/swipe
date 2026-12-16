@@ -115,11 +115,22 @@ func _check_sequence_on_skips_slash() -> bool:
 	) or failed
 	failed = _check(
 		failed,
+		"FX tweens ignore Engine.time_scale (wall-clock SPEC)",
+		src_fx.find("process_tween(self, true)") >= 0
+		and src_fx.find("_hand_off_monster") >= 0
+	) or failed
+	failed = _check(
+		failed,
 		"FX schedules present/flips from split via _cue_at",
 		src_fx.find("func _cue_at(") >= 0
 		and src_fx.find("_cue_present") >= 0
 		and src_fx.find("_cue_flip_left") >= 0
 		and src_fx.find("_cue_flip_right") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"FX does not await on_seat (enter-gains must not stretch beat)",
+		src_fx.find("await on_seat.call()") < 0
 	) or failed
 	var deck = DUNGEON_DECK.new()
 	deck.setup()
@@ -137,6 +148,9 @@ func _check_sequence_on_skips_slash() -> bool:
 	deck.fx_begin_draw()
 	var slash_calls := {"n": 0}
 	_st_marks = {"seated": 0, "present": 0, "present_ms": -1, "seat_ms": -1, "input_ms": -1, "flip0": -1, "flip1": -1, "t0": 0}
+	## Match dungeon play: ANIM path uses 0.675. FX must still hit wall-clock SPEC.
+	var prev_scale: float = Engine.time_scale
+	Engine.time_scale = 0.675
 	_st_marks["t0"] = Time.get_ticks_msec()
 	var result: Dictionary = await fx.play({
 		"deck": deck,
@@ -156,13 +170,14 @@ func _check_sequence_on_skips_slash() -> bool:
 		"on_input_ready": Callable(self, "_selftest_on_input"),
 	})
 	var dt: int = Time.get_ticks_msec() - int(_st_marks["t0"])
+	Engine.time_scale = prev_scale
 	failed = _check(failed, "ON play ok", bool(result.get("ok", false))) or failed
 	failed = _check(failed, "ON seated once", int(_st_marks["seated"]) == 1) or failed
 	failed = _check(failed, "ON present once", int(_st_marks["present"]) == 1) or failed
 	failed = _check(failed, "ON draft_presented flag", bool(result.get("draft_presented", false))) or failed
 	failed = _check(failed, "ON skipped_slash flag", bool(result.get("skipped_slash", false))) or failed
 	failed = _check(failed, "ON no ability_slash call tracked", int(slash_calls["n"]) == 0) or failed
-	failed = _check(failed, "ON beat lasts ~1350ms (≥1200)", dt >= 1200) or failed
+	failed = _check(failed, "ON beat lasts ~1350ms wall (≥1200, ≤1600) at time_scale 0.675", dt >= 1200 and dt <= 1600) or failed
 	failed = _check(failed, "ON present ~740 (±120)", int(_st_marks["present_ms"]) >= 620 and int(_st_marks["present_ms"]) <= 860) or failed
 	failed = _check(failed, "ON seat ~860 (±120)", int(_st_marks["seat_ms"]) >= 740 and int(_st_marks["seat_ms"]) <= 980) or failed
 	failed = _check(failed, "ON input ~1000 (±120)", int(_st_marks["input_ms"]) >= 880 and int(_st_marks["input_ms"]) <= 1120) or failed
@@ -187,6 +202,24 @@ func _check_sequence_on_skips_slash() -> bool:
 		failed,
 		"main wires on_flip_item for overlap",
 		refill.find("on_flip_item") >= 0 and refill.find("_deck_draw_fx_flip_item") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"present fades panel (no snap to a=1)",
+		refill.find("fx_fade_in_panel") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"seat path does not await _seat_opener (gains off critical path)",
+		refill.find("func _deck_draw_fx_seat") >= 0
+		and refill.find("_deck_draw_fx_enter_gains") >= 0
+	) or failed
+	var draft_src: String = FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
+	failed = _check(
+		failed,
+		"draft reveal opens from edge-on (no close-then-open)",
+		draft_src.find("fx_force_edge_on") >= 0
+		and draft_src.find("tween_property(ctl, \"scale:x\", 0.0") < 0
 	) or failed
 	fx.queue_free()
 	host.queue_free()

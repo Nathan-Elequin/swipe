@@ -50,6 +50,10 @@ var _arc_to := Vector2.ZERO
 var _fly_from := Vector2.ZERO
 var _fly_p1 := Vector2.ZERO
 var _fly_p2 := Vector2.ZERO
+## Monster display scale matched to the seated wheel sprite (96 Weak/Tough, 128 Deadly).
+var _mon_sc_mid: float = 1.0
+var _mon_sc_land: float = 1.0
+var _mon_sc_squash := Vector2.ONE
 
 
 static func is_enabled() -> bool:
@@ -206,13 +210,17 @@ func _play_full(
 	await AwaitUtil.bound_tween(self, glide, 120)
 	if _bail(out):
 		return
-	## 260-420 read + anticipation
+	## 260-420 read + anticipation (160 ms wall): 3px float (SINE) + squash in last 60 ms.
 	var read_center: Vector2 = _card_center(_drawn)
 	var read_tw := _spawn_tween()
 	if read_tw != null:
 		read_tw.tween_property(_drawn, "global_position", (read_center + Vector2(0, -3)) - _drawn.pivot_offset, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		read_tw.tween_property(_drawn, "global_position", read_center - _drawn.pivot_offset, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		read_tw.tween_property(_drawn, "scale", Vector2(5.4 / 3.0, 4.7 / 3.0), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	## Squash runs concurrent with the float return (SPEC 360–420).
+	var squash_tw := _spawn_tween()
+	if squash_tw != null:
+		squash_tw.tween_interval(0.100)
+		squash_tw.tween_property(_drawn, "scale", Vector2(5.4 / 3.0, 4.7 / 3.0), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _drawn.has_method("set_rim"):
 		_drawn.call("set_rim", metal, true)
 	await AwaitUtil.bound_tween(self, read_tw, 120)
@@ -245,10 +253,10 @@ func _play_full(
 		back_tw.tween_property(_drawn, "scale", Vector2(5.0 / 3.0, 5.0 / 3.0), 0.040).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		back_tw.tween_property(_drawn, "scale", Vector2(2.0 / 3.0, 2.0 / 3.0), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		back_tw.parallel().tween_property(_drawn, "modulate:a", 0.0, 0.060)
-	_monster = _make_monster_sprite(monster_tex)
+	_monster = _make_monster_sprite(monster_tex, tier)
 	## Pivot at feet so squash/stretch keeps the landing planted.
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
-	_monster.scale = Vector2(2.36, 2.36)
+	_monster.scale = Vector2(_mon_sc_mid, _mon_sc_mid)
 	_set_monster_at(card_pt)
 	add_child(_monster)
 	var p1: Vector2 = item_dests[0] if item_dests.size() > 0 else card_pt + Vector2(-80, 120)
@@ -306,9 +314,12 @@ func _play_full(
 		if land_tw != null:
 			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180)
 			land_tw.parallel().tween_property(_monster, "modulate", Color.WHITE, 0.060)
+	## Do not await seat: enter-gains must not stretch the beat. Fire-and-forget.
 	if on_seat.is_valid():
-		await on_seat.call()
+		on_seat.call()
 	out["seated"] = true
+	## Handoff: fade the FX sprite so the seated wheel art is the only copy.
+	_hand_off_monster()
 	if _bail(out):
 		return
 	if has_items:
@@ -370,9 +381,9 @@ func _play_reduce(
 	if _bail(out):
 		return
 	_sfx_rank_land(tier)
-	_monster = _make_monster_sprite(monster_tex)
+	_monster = _make_monster_sprite(monster_tex, tier)
 	_monster.modulate.a = 0.0
-	_monster.scale = Vector2(3, 3)
+	_monster.scale = Vector2(_mon_sc_land, _mon_sc_land)
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
 	_set_monster_at(seat_global)
 	add_child(_monster)
@@ -386,8 +397,9 @@ func _play_reduce(
 	await AwaitUtil.bound_tween(self, fade, 90)
 	_sfx_at(320, "card_place_1", -10.0, "hand.gain")
 	if on_seat.is_valid():
-		await on_seat.call()
+		on_seat.call()
 	out["seated"] = true
+	_hand_off_monster()
 	_fire_flip_item(opts, 0)
 	_fire_flip_item(opts, 1)
 	## Legacy batch flip (if host only wired the old callback).
@@ -445,8 +457,9 @@ func _tick_monster_arc(t: float) -> void:
 	if _monster == null or not is_instance_valid(_monster):
 		return
 	var p: Vector2 = _bezier(_arc_from, _arc_ctrl, _arc_to, t)
+	var mid: float = lerpf(_mon_sc_mid, _mon_sc_land, t)
 	var stretch: float = 1.0 + sin(t * PI) * 0.2
-	_monster.scale = Vector2(2.36 * (0.85 + 0.15 * (1.0 - sin(t * PI))), 2.36 * stretch)
+	_monster.scale = Vector2(mid * (0.85 + 0.15 * (1.0 - sin(t * PI))), mid * stretch)
 	## p is the seat/center anchor; feet pivot keeps squash planted on land.
 	_set_monster_at(p)
 	if _tethers.size() >= 1:
@@ -454,16 +467,17 @@ func _tick_monster_arc(t: float) -> void:
 
 
 func _tick_monster_land_squash(t: float) -> void:
-	## 0–0.33: squash to (3.75, 2.4); 0.33–1: settle to (3, 3). Re-anchor each tick.
+	## 0–0.33: squash; 0.33–1: settle to seat scale. Re-anchor each tick.
 	if _monster == null or not is_instance_valid(_monster):
 		return
 	var sc: Vector2
+	var land := Vector2(_mon_sc_land, _mon_sc_land)
 	if t < 0.33:
 		var u: float = t / 0.33
-		sc = Vector2(2.36, 2.36).lerp(Vector2(3.75, 2.4), u)
+		sc = land.lerp(_mon_sc_squash, u)
 	else:
 		var u2: float = (t - 0.33) / 0.67
-		sc = Vector2(3.75, 2.4).lerp(Vector2(3.0, 3.0), u2)
+		sc = _mon_sc_squash.lerp(land, u2)
 	_monster.scale = sc
 	_set_monster_at(_arc_to)
 
@@ -487,13 +501,30 @@ func _tick_item_fly(t: float) -> void:
 			_update_tether(_tethers[2], _fly_from, b.global_position + b.pivot_offset)
 
 
-## Spawn a pause-safe tween without killing siblings. Concurrent steps need this.
+## Spawn a pause-safe wall-clock tween without killing siblings.
+## set_ignore_time_scale(true): Engine.time_scale (0.675) must not stretch SPEC ms.
 func _spawn_tween() -> Tween:
-	var tw: Tween = JuiceUi.process_tween(self)
+	var tw: Tween = JuiceUi.process_tween(self, true)
 	if tw == null:
 		return null
 	_tweens.append(tw)
 	return tw
+
+
+## Fade FX monster after seat commit so the wheel sprite is the only copy.
+func _hand_off_monster() -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	var mon: TextureRect = _monster
+	var tw := _spawn_tween()
+	if tw == null:
+		mon.visible = false
+		return
+	tw.tween_property(mon, "modulate:a", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(mon):
+			mon.visible = false
+	)
 
 
 func _kill_all_tweens() -> void:
@@ -554,16 +585,18 @@ func _cue_flip_left(opts: Dictionary) -> void:
 	if _halted or _is_stale():
 		return
 	_sfx_at(780, "card_place_2", -9.0, "hand.gain")
+	## Hide only the left flyer — right stays until its own flip cue.
+	if _flyers.size() > 0 and _flyers[0] != null and is_instance_valid(_flyers[0]):
+		(_flyers[0] as CanvasItem).visible = false
 	_fire_flip_item(opts, 0)
-	for f in _flyers:
-		if f != null and is_instance_valid(f):
-			f.visible = false
 
 
 func _cue_flip_right(opts: Dictionary) -> void:
 	if _halted or _is_stale():
 		return
 	_sfx_at(840, "card_place_1", -10.0, "hand.gain")
+	if _flyers.size() > 1 and _flyers[1] != null and is_instance_valid(_flyers[1]):
+		(_flyers[1] as CanvasItem).visible = false
 	_fire_flip_item(opts, 1)
 
 
@@ -602,13 +635,22 @@ func _make_drawn_card(tex: Texture2D, who: String, tier: int, face_up: bool) -> 
 	return c
 
 
-func _make_monster_sprite(tex: Texture2D) -> TextureRect:
+func _make_monster_sprite(tex: Texture2D, tier: int = 1) -> TextureRect:
+	## Match seated wheel size: Weak/Tough 48n×2=96px, Deadly 64n×2=128px.
+	var seat_px: float = (64.0 if tier >= 3 else 48.0) * 2.0
+	var native := Vector2(48, 48)
+	if tex != null:
+		native = Vector2(float(tex.get_width()), float(tex.get_height()))
+	var nh: float = maxf(native.y, 1.0)
+	_mon_sc_land = seat_px / nh
+	_mon_sc_mid = _mon_sc_land * (2.36 / 3.0)
+	_mon_sc_squash = Vector2(_mon_sc_land * (3.75 / 3.0), _mon_sc_land * (2.4 / 3.0))
 	var tr := TextureRect.new()
 	tr.texture = tex
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(64, 64)
-	tr.size = Vector2(64, 64)
+	tr.custom_minimum_size = native
+	tr.size = native
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	return tr
@@ -649,7 +691,7 @@ func _fade_tethers() -> void:
 	for t in _tethers:
 		if t == null or not is_instance_valid(t):
 			continue
-		var tw := JuiceUi.process_tween(self)
+		var tw := JuiceUi.process_tween(self, true)
 		if tw != null:
 			tw.tween_property(t, "modulate:a", 0.0, 0.060)
 
@@ -703,7 +745,7 @@ func _spawn_ring(at: Vector2, metal: Color) -> void:
 	(_ring as RankRing).setup(metal)
 	_ring.global_position = at
 	add_child(_ring)
-	var tw := JuiceUi.process_tween(self)
+	var tw := JuiceUi.process_tween(self, true)
 	if tw != null:
 		tw.tween_property(_ring, "scale", Vector2(3.0, 3.0), 0.140)
 		tw.parallel().tween_property(_ring, "modulate:a", 0.0, 0.140)

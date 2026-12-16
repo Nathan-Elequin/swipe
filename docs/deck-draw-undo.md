@@ -20,8 +20,8 @@ That removes every file this PR added and restores every touched file.
 
 ## Files added
 
-- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path). Concurrent steps use `_spawn_tween()` so they do not kill each other; only `halt()` kills the list.
-- `scripts/dev/deck_draw_fx_selftest.gd` — headless selftest (timings + concurrent-tween regression)
+- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path). Concurrent steps use `_spawn_tween()` so they do not kill each other; only `halt()` kills the list. Tweens use `set_ignore_time_scale(true)` so SPEC wall-clock ms hold under `Engine.time_scale` 0.675 without changing `ANIM_TIME_SCALE`.
+- `scripts/dev/deck_draw_fx_selftest.gd` — headless selftest (timings at time_scale 0.675 + concurrent-tween regression)
 - `scripts/dev/deck_draw_fx_frames.gd` — captures SPEC timestamps + contact sheet under `design/audit-shots/deck-draw-fx/`
 - `assets/ui/deck/fx/rank_burst_{copper,silver,gold}_f0..6.png` (+ `.import`) — Flow-derived rank burst, native 40×40
 - `assets/ui/deck/fx/land_dust_f0..4.png` (+ `.import`) — Flow-derived land dust, native 56×20
@@ -30,15 +30,16 @@ That removes every file this PR added and restores every touched file.
 
 ## Existing files touched
 
-- `scripts/main.gd` — attach FX on SlashLayer; FX refill path; `_delve_offer_pick(..., already_presented)`; undo halt
+- `scripts/main.gd` — attach FX on SlashLayer; FX refill path; seat commit without awaiting enter-gains; panel fade; undo halt
 - `scripts/dungeon_deck.gd` — `fx_begin_draw` / `fx_flip_next` / `fx_abort` helpers (old `play_draw` unchanged)
-- `scripts/delve_draft.gd` — `present_for_fx` / `fx_reveal_card` / `fx_ready_input` / `card_global_centers`
+- `scripts/delve_draft.gd` — `present_for_fx` / `fx_force_edge_on` / `fx_fade_in_panel` / `fx_reveal_card` / `fx_ready_input` / `card_global_centers`
+- `scripts/fx/juice_ui.gd` — optional `ignore_time_scale` on `process_tween`
 
 ## Hard rules this work must not break
 
 - Wheel position and size are unchanged during the beat.
 - Wheel spin timing and `ANIM_TIME_SCALE` (0.675) are untouched.
-- No `Engine.time_scale =` writes.
+- No `Engine.time_scale =` writes (FX ignores the scale for its own tweens only).
 - No new or changed on-screen words. No "Tier" / Weak / Tough / Deadly in player-facing text.
 - Hidden Phantom tops stay face-down until the reveal/split moment.
 - Dungeon stays visible under the pick-two panel.
