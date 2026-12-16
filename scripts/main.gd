@@ -8647,9 +8647,9 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 				delve_draft_ui.modulate.a = 0.0
 			await get_tree().process_frame
 			await get_tree().process_frame
-			## Layout may reset card scale — pin edge-on again before flyers aim.
-			if delve_draft_ui.has_method("fx_force_edge_on"):
-				delve_draft_ui.fx_force_edge_on()
+			## Layout may move cards — re-plant backs and re-read flyer destinations.
+			if delve_draft_ui.has_method("fx_plant_backs"):
+				delve_draft_ui.fx_plant_backs()
 			if delve_draft_ui.has_method("card_global_centers"):
 				item_dests = delve_draft_ui.card_global_centers()
 			_deck_draw_fx_armed_pick = not pair.is_empty()
@@ -8711,12 +8711,12 @@ func _deck_draw_fx_stale() -> bool:
 func _deck_draw_fx_present() -> void:
 	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
 		return
-	## SPEC 740–820: fade panel in; keep cards edge-on until each side's flip.
+	## SPEC 740–820: fade panel in; planted item backs cover faces until each flip.
 	if delve_draft_ui.has_method("fx_fade_in_panel"):
 		delve_draft_ui.fx_fade_in_panel(0.080)
 	else:
-		if delve_draft_ui.has_method("fx_force_edge_on"):
-			delve_draft_ui.fx_force_edge_on()
+		if delve_draft_ui.has_method("fx_plant_backs"):
+			delve_draft_ui.fx_plant_backs()
 		delve_draft_ui.modulate.a = 1.0
 
 

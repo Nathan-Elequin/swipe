@@ -121,8 +121,9 @@ func _check_sequence_on_skips_slash() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"FX schedules present/flips from split via _cue_at",
-		src_fx.find("func _cue_at(") >= 0
+		"FX drives beat from wall-clock marks (_await_beat_ms / _cue_at_ms)",
+		src_fx.find("func _await_beat_ms(") >= 0
+		and src_fx.find("func _cue_at_ms(") >= 0
 		and src_fx.find("_cue_present") >= 0
 		and src_fx.find("_cue_flip_left") >= 0
 		and src_fx.find("_cue_flip_right") >= 0
@@ -131,6 +132,13 @@ func _check_sequence_on_skips_slash() -> bool:
 		failed,
 		"FX does not await on_seat (enter-gains must not stretch beat)",
 		src_fx.find("await on_seat.call()") < 0
+	) or failed
+	failed = _check(
+		failed,
+		"FX does not chain pre-split on bound_tween completions",
+		src_fx.find("await AwaitUtil.bound_tween(self, glide") < 0
+		and src_fx.find("await AwaitUtil.bound_tween(self, read_tw") < 0
+		and src_fx.find("await AwaitUtil.bound_tween(self, flip_tw") < 0
 	) or failed
 	var deck = DUNGEON_DECK.new()
 	deck.setup()
@@ -217,9 +225,10 @@ func _check_sequence_on_skips_slash() -> bool:
 	var draft_src: String = FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
 	failed = _check(
 		failed,
-		"draft reveal opens from edge-on (no close-then-open)",
-		draft_src.find("fx_force_edge_on") >= 0
-		and draft_src.find("tween_property(ctl, \"scale:x\", 0.0") < 0
+		"draft plants item backs until each side flips",
+		draft_src.find("fx_plant_backs") >= 0
+		and draft_src.find("ItemBackOverlay") >= 0
+		and draft_src.find("DeckDrawItemBack") >= 0
 	) or failed
 	fx.queue_free()
 	host.queue_free()

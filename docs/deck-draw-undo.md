@@ -20,7 +20,7 @@ That removes every file this PR added and restores every touched file.
 
 ## Files added
 
-- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path). Concurrent steps use `_spawn_tween()` so they do not kill each other; only `halt()` kills the list. Tweens use `set_ignore_time_scale(true)` so SPEC wall-clock ms hold under `Engine.time_scale` 0.675 without changing `ANIM_TIME_SCALE`.
+- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path). Concurrent steps use `_spawn_tween()` so they do not kill each other; only `halt()` kills the list. Tweens use `set_ignore_time_scale(true)`. The full beat advances with `_await_beat_ms` / `_cue_at_ms` from lift (`Time.get_ticks_msec`), so low dungeon FPS cannot pile sequential tween-await frames onto the timeline. `ANIM_TIME_SCALE` is unchanged.
 - `scripts/dev/deck_draw_fx_selftest.gd` — headless selftest (timings at time_scale 0.675 + concurrent-tween regression)
 - `scripts/dev/deck_draw_fx_frames.gd` — captures SPEC timestamps + contact sheet under `design/audit-shots/deck-draw-fx/`
 - `assets/ui/deck/fx/rank_burst_{copper,silver,gold}_f0..6.png` (+ `.import`) — Flow-derived rank burst, native 40×40
@@ -32,7 +32,7 @@ That removes every file this PR added and restores every touched file.
 
 - `scripts/main.gd` — attach FX on SlashLayer; FX refill path; seat commit without awaiting enter-gains; panel fade; undo halt
 - `scripts/dungeon_deck.gd` — `fx_begin_draw` / `fx_flip_next` / `fx_abort` helpers (old `play_draw` unchanged)
-- `scripts/delve_draft.gd` — `present_for_fx` / `fx_force_edge_on` / `fx_fade_in_panel` / `fx_reveal_card` / `fx_ready_input` / `card_global_centers`
+- `scripts/delve_draft.gd` — `present_for_fx` / `fx_plant_backs` / `fx_fade_in_panel` / `fx_reveal_card` / `fx_ready_input` / `card_global_centers`
 - `scripts/fx/juice_ui.gd` — optional `ignore_time_scale` on `process_tween`
 
 ## Hard rules this work must not break

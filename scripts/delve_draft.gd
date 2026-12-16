@@ -138,7 +138,9 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	_play_present_juice()
 
 
-## Deck-draw FX: show the panel with cards edge-on (scale.x = 0), input locked until fx_ready_input.
+const ITEM_BACK_NAME := "DeckDrawItemBack"
+
+## Deck-draw FX: mount pick-two with faces covered by item-back overlays until each side flips.
 ## When hide_until_cue is true, modulate stays 0 until the host fades the panel in at the present beat.
 func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Control, ia: Dictionary, ib: Dictionary, hide_until_cue: bool = true) -> void:
 	if _title:
@@ -168,31 +170,60 @@ func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Contr
 	visible = true
 	_aura_t = 0.0
 	set_process(true)
-	fx_force_edge_on()
+	## Plant backs now so the right slot never reads as an empty dark panel.
+	fx_plant_backs()
 	if not hide_until_cue:
 		fx_fade_in_panel(0.080)
 
 
-## Keep each draft card edge-on until its side's reveal flip. Survives layout / hover.
-func fx_force_edge_on() -> void:
+## Cover each draft face with a gold-rim item back. Right back stays until its own flip.
+func fx_plant_backs() -> void:
 	for c in _row.get_children():
 		if not (c is Control) or c is PickRule:
 			continue
 		if not ("uid" in c):
 			continue
 		var ctl := c as Control
-		ctl.set_meta("deck_draw_edge", true)
 		if ctl.has_method("set_hover_lift"):
 			ctl.set_hover_lift(false)
 		if ctl.has_method("set_rest_scale"):
-			ctl.set_rest_scale(Vector2(0.0, 1.0))
+			ctl.set_rest_scale(Vector2.ONE)
 		ctl.pivot_offset = ctl.size * 0.5
-		ctl.scale = Vector2(0.0, 1.0)
+		ctl.scale = Vector2.ONE
+		ctl.set_meta("deck_draw_back", true)
+		var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
+		if back == null:
+			back = _make_item_back_overlay(_tier)
+			back.name = ITEM_BACK_NAME
+			ctl.add_child(back)
+		back.visible = true
+		back.modulate.a = 1.0
+		back.scale = Vector2.ONE
+		_fit_item_back(back, ctl)
 
 
-## Panel backdrop fade (SPEC 740–820 = 80 ms QUAD_OUT). Also re-pins cards edge-on.
+func _make_item_back_overlay(tier: int) -> Control:
+	var back := ItemBackOverlay.new()
+	back.setup(tier, _sack)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.z_index = 40
+	return back
+
+
+func _fit_item_back(back: Control, host: Control) -> void:
+	if back == null or host == null:
+		return
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.offset_left = 0.0
+	back.offset_top = 0.0
+	back.offset_right = 0.0
+	back.offset_bottom = 0.0
+	back.pivot_offset = host.size * 0.5
+
+
+## Panel backdrop fade (SPEC 740–820 = 80 ms QUAD_OUT). Keeps planted backs visible.
 func fx_fade_in_panel(dur: float = 0.080) -> void:
-	fx_force_edge_on()
+	fx_plant_backs()
 	modulate.a = 0.0
 	visible = true
 	var tw := JuiceUi.process_tween(self, true)
@@ -203,7 +234,7 @@ func fx_fade_in_panel(dur: float = 0.080) -> void:
 
 
 ## Deck-draw FX: flip one draft card face-up (0 = left, 1 = right).
-## Starts edge-on (scale.x ≈ 0) → open. Does not close a face-up card first.
+## SPEC: back scale.x 1→0 (80ms), face 0→1 BACK_OUT (80ms). Other side's back stays put.
 func fx_reveal_card(side: int) -> void:
 	var cards: Array = []
 	for c in _row.get_children():
@@ -215,18 +246,34 @@ func fx_reveal_card(side: int) -> void:
 	if side < 0 or side >= cards.size():
 		return
 	var ctl: Control = cards[side] as Control
-	if ctl.has_meta("deck_draw_edge"):
-		ctl.remove_meta("deck_draw_edge")
+	if ctl.has_meta("deck_draw_back"):
+		ctl.remove_meta("deck_draw_back")
 	if ctl.has_method("set_rest_scale"):
 		ctl.set_rest_scale(Vector2.ONE)
 	ctl.pivot_offset = ctl.size * 0.5
-	## Snap edge-on if something restored full width before the cue.
-	if ctl.scale.x > 0.05:
-		ctl.scale = Vector2(0.0, 1.0)
+	ctl.scale = Vector2.ONE
+	var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
 	var tw := JuiceUi.process_tween(self, true)
 	if tw == null:
+		if back != null:
+			back.queue_free()
 		ctl.scale = Vector2.ONE
 		return
+	if back != null:
+		_fit_item_back(back, ctl)
+		back.pivot_offset = back.size * 0.5
+		## Back half: narrow the overlay (face stays underneath, still covered).
+		tw.tween_property(back, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(back):
+				back.queue_free()
+			if is_instance_valid(ctl):
+				ctl.scale = Vector2(0.0, 1.0)
+		)
+	else:
+		ctl.scale = Vector2(0.0, 1.0)
+		tw.tween_interval(0.001)
+	## Face half: open the real card.
 	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.080).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ctl, "scale", Vector2.ONE, 0.040)
 	await AwaitUtil.bound_tween(self, tw, 90)
@@ -238,12 +285,16 @@ func fx_ready_input() -> void:
 	for c in _row.get_children():
 		if not (c is Control) or c is PickRule:
 			continue
-		if c.has_meta("deck_draw_edge"):
-			c.remove_meta("deck_draw_edge")
+		if c.has_meta("deck_draw_back"):
+			c.remove_meta("deck_draw_back")
+		var back: Node = c.get_node_or_null(ITEM_BACK_NAME)
+		if back != null:
+			back.queue_free()
 		if c.has_method("set_rest_scale"):
 			c.set_rest_scale(Vector2.ONE)
 		if c.has_method("set_hover_lift"):
 			c.set_hover_lift(true)
+		(c as Control).scale = Vector2.ONE
 
 
 func card_global_centers() -> Array:
@@ -516,3 +567,30 @@ class PickRule extends Control:
 		var bot := Vector2(x, maxf(8.0, size.y - 2.0))
 		draw_line(top, bot, Color("100e0c"), 12.0, true)
 		draw_line(top, bot, ink, 6.0, true)
+
+
+## Gold-rim item-card back that covers a draft face until that side's flip.
+class ItemBackOverlay extends Control:
+	const _OUTLINE := Color("100e0c")
+	const _BACK_FILL := Color("1a1410")
+	const _METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+	var _tier: int = 1
+	var _sack: Texture2D
+
+	func setup(tier: int, sack: Texture2D = null) -> void:
+		_tier = clampi(tier, 1, 3)
+		_sack = sack
+		if _sack == null and ResourceLoader.exists("res://assets/dungeon/home/loot_sack_dropped.png"):
+			_sack = load("res://assets/dungeon/home/loot_sack_dropped.png")
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, _BACK_FILL, true)
+		draw_rect(r, _OUTLINE, false, 2.0)
+		var metal: Color = _METAL[clampi(_tier, 1, 3) - 1]
+		draw_rect(r.grow(-2.0), metal, false, 4.0)
+		if _sack != null:
+			var icon := Vector2(64, 64)
+			draw_texture_rect(_sack, Rect2((size - icon) * 0.5, icon), false)
