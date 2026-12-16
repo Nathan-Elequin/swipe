@@ -34,6 +34,8 @@ var game_speed: float = 1.0
 var ff_hint_shown: int = 0
 ## Comfort: draw the hover box for items and monsters larger. See HOVER_TEXT_LARGE_SCALE.
 var hover_text_large: bool = false
+## Show which key does what, on the things themselves (scripts/keys/).
+var key_labels: bool = true
 const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
@@ -2011,6 +2013,11 @@ func set_hover_text_large(on: bool) -> void:
 	_save()
 
 
+func set_key_labels(on: bool) -> void:
+	key_labels = on
+	_save()
+
+
 func hover_text_scale() -> float:
 	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
 
@@ -2065,6 +2072,7 @@ func _load_save() -> void:
 	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
+	key_labels = bool(d.get("key_labels", true))
 
 
 func _save() -> void:
@@ -2082,4 +2090,5 @@ func _save() -> void:
 		"game_speed": game_speed,
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,
+		"key_labels": key_labels,
 	}))

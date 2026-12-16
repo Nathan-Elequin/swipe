@@ -7656,9 +7656,100 @@
 		{
 			"cat": "Keys",
 			"draft": true,
-			"key": "keys.legend.fight",
-			"text": "1-5 use an item    Shift+1-5 bottom row    A / D Move    Space Spin    E Take the hit    Z undo    Tab read    Esc menu",
-			"where": "Strip at the top when a key does nothing, in a fight"
+			"key": "keys.tab",
+			"text": "Tab",
+			"where": "Key cap beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.shift",
+			"text": "Shift",
+			"where": "Key cap beside the bottom row of items"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.read",
+			"text": "Read",
+			"where": "After the Tab key cap, beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.wheel",
+			"text": "1-{n} read a monster    A / D go round    S items    Tab back to the fight",
+			"where": "Strip over the items while Tab has the wheel open for reading"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.hand",
+			"text": "1-{n} read an item    W monsters    Tab back to the fight",
+			"where": "Strip near the items while Tab has them open for reading"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.hand2",
+			"text": "1-{n} read an item    Shift+1-5 bottom row    W monsters    Tab back to the fight",
+			"where": "The same strip when the bottom row holds items"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.read",
+			"text": "Read the monsters before you Move. Press Tab.",
+			"where": "Keyboard players, once: first fight"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.shift",
+			"text": "Hold Shift, then 1-5.",
+			"where": "Keyboard players, once: first item on the bottom row"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.press",
+			"text": "(press {key})",
+			"where": "Tutorial, keyboard players: Nib's small hint, in place of (click the Sai)"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.move",
+			"text": "(press A or D)",
+			"where": "Tutorial, keyboard players: Nib's hint for a Move"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.pick",
+			"text": "(press 1 or 2)",
+			"where": "Tutorial, keyboard players: Nib's hint at a loot pick"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.choice",
+			"text": "(press a number, or Space)",
+			"where": "Tutorial, keyboard players: Nib's hint when the choice is open"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "settings.key_labels.on",
+			"text": "Key labels: on",
+			"where": "Settings toggle"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "settings.key_labels.off",
+			"text": "Key labels: off",
+			"where": "Settings toggle"
 		},
 		{
 			"cat": "Keys",

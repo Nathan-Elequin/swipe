@@ -122,18 +122,18 @@ func _fight(ls: Array) -> void:
 					done = true
 					break
 			if not done:
-				await key(KEY_ESCAPE if q != "pending_feed" else KEY_E)
+				await key(KEY_ESCAPE if q != "pending_feed" else KEY_SPACE)
 		await _wait(20)
 		return
-	if _has(ls, "SPACE"):
+	if _has(ls, "SPACE") and main.phase == "ready":
 		await key(KEY_SPACE)
 		await _wait(60)
 		return
-	if main.phase == "fighting" and _has(ls, "E") and not main._item_hold:
+	if main.phase == "fighting" and main.key_play.fight.space_node() == main.take_arc and not main._item_hold:
 		var hp_foe: int = int(main.wheel[main.facing_index].get("hp", 0)) if main.facing_index >= 0 else 0
 		if main.take_arc != null and main._incoming_hit() <= 0:
 			n_fights += 1
-			await key(KEY_E)
+			await key(KEY_SPACE)
 			await _wait(30)
 			return
 		for t in ls:
@@ -143,7 +143,7 @@ func _fight(ls: Array) -> void:
 				return
 		if hp_foe >= 0:
 			n_fights += 1
-			await key(KEY_E)
+			await key(KEY_SPACE)
 			await _wait(30)
 			return
 	await _wait(10)

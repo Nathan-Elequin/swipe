@@ -28,16 +28,19 @@ func _initialize() -> void:
 	await _numbers_use_the_top_row()
 	await _shift_uses_the_bottom_row()
 	await _stray_key_shows_labels_and_does_nothing()
-	await _space_never_takes_the_hit()
-	await _e_takes_the_hit()
+	await _space_takes_the_hit_but_not_at_once()
+	await _loot_is_one_and_two()
 	await _arrows_move_and_z_undoes()
-	await _tab_reads_and_enter_uses()
+	await _tab_reads_and_uses_nothing()
+	await _one_row_counts_on()
+	await _lessons_come_once()
+	await _labels_can_be_switched_off()
 	await _numbers_answer_a_question()
 	await _numbers_pick_a_target()
 	await _menu_by_labels()
 	await _typing_is_left_alone()
 	await _arrows_scroll_a_long_page()
-	lib.summary("KEY_PLAY", 12)
+	lib.summary("KEY_PLAY", 15)
 	quit(1 if not lib.fails.is_empty() else 0)
 
 
@@ -58,7 +61,11 @@ func _seat_card(i: int) -> String:
 
 func _stage(items: Array) -> void:
 	keys.put_away()
+	## A real outing seats the hand in two rows of five.
+	main._dev_session = true
 	await lib.stage(["golem", "wizard", "ogre"], "golem", items)
+	main._dev_session = true
+	main._refresh()
 	lib.set_face(30, 1)
 	for i in 10:
 		await process_frame
@@ -128,7 +135,7 @@ func _stray_key_shows_labels_and_does_nothing() -> void:
 	if lib.snapshot() != before:
 		lib.fail("labels", "a key that does nothing changed the fight")
 	var have: Array = keys._targets.map(func(t: Dictionary) -> String: return str(t.key))
-	for k in ["1", "5", "S1", "E"]:
+	for k in ["1", "5", "S1", "SPACE"]:
 		if not have.has(k):
 			lib.fail("labels", "no label for %s" % k)
 	var seen := {}
@@ -138,20 +145,34 @@ func _stray_key_shows_labels_and_does_nothing() -> void:
 		seen[k] = true
 
 
-func _space_never_takes_the_hit() -> void:
+func _space_takes_the_hit_but_not_at_once() -> void:
 	await _stage(SEVEN)
-	var before: String = lib.snapshot()
-	await _key(KEY_SPACE)
-	if lib.snapshot() != before:
-		lib.fail("space", "Space did something while facing a monster")
-
-
-func _e_takes_the_hit() -> void:
-	await _stage(SEVEN)
+	## As if the wheel had only just stopped.
+	keys._space_node = main.btn_spin
+	await _send(KEY_SPACE, true)
+	await _send(KEY_SPACE, false)
+	if str(main.phase) != "fighting" or main._walker_busy:
+		lib.fail("space", "Space took the hit the moment the wheel stopped")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < keys.SPACE_SETTLE_MS + 100:
+		await process_frame
 	var hp: int = int(main.hp) + int(main.blk)
-	await _key(KEY_E)
+	await _key(KEY_SPACE)
 	if int(main.hp) + int(main.blk) >= hp and str(main.phase) == "fighting":
-		lib.fail("take", "E did not take the hit")
+		lib.fail("space", "Space did not take the hit")
+
+
+func _loot_is_one_and_two() -> void:
+	await _stage(SEVEN)
+	var a: Dictionary = main.hotbar[0]
+	var b: Dictionary = main.hotbar[1]
+	main.delve_draft_ui.present("Loot", "", main._delve_draft_card(a), main._delve_draft_card(b), a, b)
+	await process_frame
+	var picks: Array = keys.fight.targets().filter(func(t: Dictionary) -> bool: return str(t.tag) == "pick")
+	if picks.size() != 2 or str(picks[0].key) != "1" or str(picks[1].key) != "2":
+		lib.fail("loot", "two items of loot have %d numbers" % picks.size())
+	main.delve_draft_ui.visible = false
+	await process_frame
 
 
 func _arrows_move_and_z_undoes() -> void:
@@ -173,20 +194,98 @@ func _arrows_move_and_z_undoes() -> void:
 	main.in_delve = false
 
 
-func _tab_reads_and_enter_uses() -> void:
+func _tab_reads_and_uses_nothing() -> void:
 	await _stage(SEVEN)
 	var before: String = lib.snapshot()
+	var held: int = main.hotbar.size()
 	await _key(KEY_TAB)
-	await _key(KEY_TAB)
-	if keys._cursor.is_empty():
-		lib.fail("tab", "Tab did not point at anything")
+	if keys.reading() != "wheel" or int(keys._cursor.get("seat", -1)) != int(main.facing_index):
+		lib.fail("read", "Tab did not open the wheel on the monster you face")
 		return
-	if lib.snapshot() != before:
-		lib.fail("tab", "reading with Tab changed the fight")
-	var want := _seat_card(1)
-	await _key(KEY_ENTER)
-	if _has(want):
-		lib.fail("tab", "Enter did not use the item Tab was on (%s)" % want)
+	await _key(KEY_2)
+	var seat: int = int(keys._cursor.get("seat", -1))
+	if seat != int(keys.fight.monsters()[1].seat):
+		lib.fail("read", "2 did not read the second monster")
+	if int(main._hover_slice) != seat:
+		lib.fail("read", "reading a monster did not show its card")
+	await _key(KEY_D)
+	if int(keys._cursor.get("seat", -1)) != int(main.facing_index):
+		lib.fail("read", "D did not go back round to the first monster")
+	await _key(KEY_S)
+	await _key(KEY_3)
+	if keys.reading() != "hand" or main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[2]):
+		lib.fail("read", "S then 3 did not read the third item")
+	await _key(KEY_1, true)
+	if main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[5]):
+		lib.fail("read", "Shift+1 did not read the bottom row")
+	await _key(KEY_SPACE)
+	if keys.reading() != "" or keys.POINTER.active():
+		lib.fail("read", "Space did not close reading")
+	await _key(KEY_DOWN)
+	if keys.reading() != "hand":
+		lib.fail("read", "Down did not open the items")
+	await _key(KEY_TAB)
+	if keys.reading() != "":
+		lib.fail("read", "Tab did not close reading")
+	if lib.snapshot() != before or main.hotbar.size() != held:
+		lib.fail("read", "reading changed the fight")
+
+
+## The tutorial lays the hand in one line: the sixth item is 6, and there is no Shift row.
+func _one_row_counts_on() -> void:
+	await _stage(SEVEN)
+	main._dev_session = false
+	main._refresh()
+	for i in 4:
+		await process_frame
+	keys.refresh_targets()
+	var got: Array = keys._targets.filter(func(t): return str(t.tag) == "item").map(func(t): return str(t.key))
+	if got != ["1", "2", "3", "4", "5", "6", "7"]:
+		lib.fail("one row", "keys were %s" % str(got))
+	if not keys._second_row().is_empty():
+		lib.fail("one row", "a single row still had a Shift row")
+
+
+func _lessons_come_once() -> void:
+	await _stage(SEVEN)
+	var cab = main.home_cabin
+	cab.coach_seen.erase("keys_read")
+	cab.coach_seen.erase("keys_shift")
+	keys._lesson_from.clear()
+	for i in 3:
+		await process_frame
+	if keys._lesson != "":
+		lib.fail("lesson", "a mouse player was taught a key")
+	await _key(KEY_K)
+	await create_timer(0.3).timeout
+	if keys._lesson != "read":
+		lib.fail("lesson", "the Tab line did not come up (%s)" % keys._lesson)
+	await _key(KEY_TAB)
+	await _key(KEY_TAB)
+	await create_timer(0.3).timeout
+	if keys._lesson != "shift":
+		lib.fail("lesson", "the Shift line did not come next (%s)" % keys._lesson)
+	await _key(KEY_1, true)
+	await _key(KEY_K)
+	await create_timer(0.3).timeout
+	if keys._lesson != "":
+		lib.fail("lesson", "a lesson came back after it was learned (%s)" % keys._lesson)
+
+
+func _labels_can_be_switched_off() -> void:
+	await _stage(SEVEN)
+	var tag: Control = main.btn_undo.get_node("KeyTag")
+	if not tag.visible:
+		lib.fail("labels off", "Undo does not show its key")
+	main.sfx.set_key_labels(false)
+	await _key(KEY_2)
+	if tag.visible or keys._lesson != "":
+		lib.fail("labels off", "key labels stayed up after being switched off")
+	main.sfx.set_key_labels(true)
+	for i in 3:
+		await process_frame
+	if not tag.visible:
+		lib.fail("labels off", "Undo's key did not come back")
 
 
 ## Waits out the short pause a new question gets.
