@@ -9,6 +9,7 @@ signal reroll_wanted
 const UX := preload("res://scripts/ux_style.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 
 var _title
 var _sub
@@ -135,6 +136,90 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	_aura_t = 0.0
 	set_process(true)
 	_play_present_juice()
+
+
+## Deck-draw FX: show the panel with cards face-down (scale.x = 0), input locked until fx_ready_input.
+## When hide_until_cue is true, modulate stays 0 until the host fades the panel in at the present beat.
+func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Control, ia: Dictionary, ib: Dictionary, hide_until_cue: bool = true) -> void:
+	if _title:
+		_title.visible = false
+		_title.text = ""
+	if _sub:
+		_sub.visible = false
+		_sub.text = ""
+	left_it = ia
+	right_it = ib
+	_busy = true
+	var t: int = int(ia.get("pack_tier", ia.get("tier", 1)))
+	if t < 1:
+		t = int(ib.get("pack_tier", ib.get("tier", 1)))
+	_tier = maxi(1, t)
+	_skin_panel(_tier)
+	for c in _row.get_children():
+		_row.remove_child(c)
+		c.queue_free()
+	_mount(a, ia)
+	if b != null:
+		var rule := PickRule.new()
+		rule.ink = _metal(_tier)
+		_row.add_child(rule)
+	_mount(b, ib)
+	modulate.a = 0.0 if hide_until_cue else 1.0
+	visible = true
+	_aura_t = 0.0
+	set_process(true)
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		var ctl := c as Control
+		ctl.pivot_offset = ctl.size * 0.5
+		ctl.scale = Vector2(0.0, 1.0)
+	if not hide_until_cue:
+		var tw := JuiceUi.process_tween(self)
+		if tw != null:
+			tw.tween_property(self, "modulate:a", 1.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Deck-draw FX: flip one draft card face-up (0 = left, 1 = right).
+func fx_reveal_card(side: int) -> void:
+	var cards: Array = []
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		cards.append(c)
+	if side < 0 or side >= cards.size():
+		return
+	var ctl: Control = cards[side] as Control
+	ctl.pivot_offset = ctl.size * 0.5
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		ctl.scale = Vector2.ONE
+		return
+	tw.tween_property(ctl, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.080).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctl, "scale", Vector2.ONE, 0.040)
+	await AwaitUtil.bound_tween(self, tw, 90)
+
+
+## Deck-draw FX: unlock picks after the beat reaches input-ready.
+func fx_ready_input() -> void:
+	_busy = false
+
+
+func card_global_centers() -> Array:
+	var out: Array = []
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		var ctl := c as Control
+		out.append(ctl.get_global_rect().get_center())
+	return out
 
 
 func _play_present_juice() -> void:

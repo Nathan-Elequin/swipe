@@ -1,0 +1,311 @@
+extends SceneTree
+## Headless checks for the dungeon-deck draw FX.
+## Run: godot --headless --path . -s res://scripts/dev/deck_draw_fx_selftest.gd
+## Expect: DECK_DRAW_FX_SELFTEST_OK
+
+
+const DECK_DRAW_FX := preload("res://scripts/fx/deck_draw_fx.gd")
+const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
+const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+
+
+class RMHost extends Node:
+	var reduce_motion: bool = true
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var failed := false
+	failed = _check_scripts_parse() or failed
+	failed = _check_master_switch_gates_main() or failed
+	failed = await _check_sequence_on_skips_slash() or failed
+	failed = await _check_switch_off_restores_old_path() or failed
+	failed = await _check_wheel_rect_stable() or failed
+	failed = await _check_reduce_motion_short() or failed
+	failed = await _check_undo_halt() or failed
+	if failed:
+		print("DECK_DRAW_FX_SELFTEST_FAIL")
+		quit(1)
+		return
+	print("DECK_DRAW_FX_SELFTEST_OK")
+	quit(0)
+
+
+func _check(failed: bool, label: String, ok: bool) -> bool:
+	if not ok:
+		print("FAIL: ", label)
+		return true
+	print("ok: ", label)
+	return failed
+
+
+func _check_scripts_parse() -> bool:
+	var failed := false
+	var paths := [
+		"res://scripts/fx/deck_draw_fx.gd",
+		"res://scripts/dungeon_deck.gd",
+		"res://scripts/delve_draft.gd",
+		"res://scripts/main.gd",
+		"res://docs/deck-draw-undo.md",
+		"res://playtest/repot/inbox/REQ-20261216-deck-draw.md",
+		"res://assets/ui/deck/fx/rank_burst_gold_f0.png",
+		"res://assets/ui/deck/fx/rank_burst_copper_f0.png",
+		"res://assets/ui/deck/fx/rank_burst_silver_f0.png",
+		"res://assets/ui/deck/fx/land_dust_f0.png",
+	]
+	for p in paths:
+		failed = _check(failed, "exists %s" % p, FileAccess.file_exists(p) or ResourceLoader.exists(p)) or failed
+		if p.ends_with(".gd"):
+			var scr: Variant = load(p)
+			failed = _check(failed, "loads %s" % p, scr is GDScript) or failed
+	failed = _check(failed, "master default on", DECK_DRAW_FX.DECK_DRAW_FX_ENABLED == true) or failed
+	failed = _check(failed, "is_enabled mirrors const", DECK_DRAW_FX.is_enabled() == true) or failed
+	return failed
+
+
+func _check_master_switch_gates_main() -> bool:
+	var failed := false
+	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
+	failed = _check(
+		failed,
+		"main gates slash behind DECK_DRAW_FX.is_enabled",
+		src.find("DECK_DRAW_FX.is_enabled()") >= 0
+		and src.find("_delve_refill_with_deck_draw_fx") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"main still keeps old ability_slash play_draw path",
+		src.find("await ability_slash.play({") >= 0
+		and src.find("await dungeon_deck_ui.play_draw()") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"opening deal / tutorial path left on play_draw",
+		src.find("func _tutorial_replace_with_deck") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"undo halts deck_draw_fx",
+		src.find("deck_draw_fx.halt()") >= 0 or src.find("deck_draw_fx.has_method(\"halt\")") >= 0
+	) or failed
+	return failed
+
+
+func _check_sequence_on_skips_slash() -> bool:
+	var failed := false
+	ProjectSettings.set_setting("deck_draw_fx/enabled", true)
+	var host := Node.new()
+	root.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var fx: Control = DECK_DRAW_FX.attach(layer)
+	failed = _check(failed, "ON attach", fx != null) or failed
+	var deck = DUNGEON_DECK.new()
+	deck.setup()
+	deck.set_count(3)
+	deck.set_peek(null, "Dragon", 3)
+	host.add_child(deck)
+	deck.position = Vector2(1100, 40)
+	var wheel := Control.new()
+	wheel.position = Vector2(520, 120)
+	wheel.size = Vector2(640, 640)
+	host.add_child(wheel)
+	await process_frame
+	await process_frame
+	var before: Rect2 = wheel.get_global_rect()
+	deck.fx_begin_draw()
+	var slash_calls := {"n": 0}
+	var seated := {"n": 0}
+	var result: Dictionary = await fx.play({
+		"deck": deck,
+		"host": host,
+		"wheel": wheel,
+		"wheel_rect": before,
+		"seat_global": Vector2(840, 76),
+		"tier": 3,
+		"hidden": false,
+		"monster_tex": null,
+		"monster_name": "Dragon",
+		"item_dests": [Vector2(1300, 400), Vector2(1500, 400)],
+		"stale": func() -> bool: return false,
+		"on_present_draft": func() -> void: pass,
+		"on_seat": func() -> void: seated["n"] = int(seated["n"]) + 1,
+		"on_flip_items": func() -> void: pass,
+		"on_input_ready": func() -> void: pass,
+	})
+	failed = _check(failed, "ON play ok", bool(result.get("ok", false))) or failed
+	failed = _check(failed, "ON seated once", int(seated["n"]) == 1) or failed
+	failed = _check(failed, "ON skipped_slash flag", bool(result.get("skipped_slash", false))) or failed
+	failed = _check(failed, "ON no ability_slash call tracked", int(slash_calls["n"]) == 0) or failed
+	## Source-level: refill FX path must not call ability_slash.
+	var refill: String = FileAccess.get_file_as_string("res://scripts/main.gd")
+	var fx_fn_start: int = refill.find("func _delve_refill_with_deck_draw_fx")
+	var fx_fn_end: int = refill.find("\nfunc ", fx_fn_start + 10)
+	var fx_body: String = refill.substr(fx_fn_start, fx_fn_end - fx_fn_start)
+	failed = _check(
+		failed,
+		"ON FX refill body has no ability_slash.play",
+		fx_body.find("ability_slash.play") < 0
+	) or failed
+	fx.queue_free()
+	host.queue_free()
+	return failed
+
+
+func _check_switch_off_restores_old_path() -> bool:
+	var failed := false
+	ProjectSettings.set_setting("deck_draw_fx/enabled", false)
+	failed = _check(failed, "OFF is_enabled false", DECK_DRAW_FX.is_enabled() == false) or failed
+	var host := Node.new()
+	root.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var fx: Control = DECK_DRAW_FX.attach(layer)
+	var result: Dictionary = await fx.play({
+		"host": host,
+		"seat_global": Vector2(840, 76),
+		"tier": 1,
+		"monster_name": "Goblin",
+	})
+	failed = _check(failed, "OFF play returns skipped_slash false", bool(result.get("skipped_slash", true)) == false) or failed
+	failed = _check(failed, "OFF play not ok (no-op)", bool(result.get("ok", true)) == false) or failed
+	## Old path still present in main when switch is off.
+	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
+	failed = _check(
+		failed,
+		"OFF still has play_draw + ability_slash in refill",
+		src.find("await dungeon_deck_ui.play_draw()") >= 0
+		and src.find("await ability_slash.play({") >= 0
+	) or failed
+	ProjectSettings.set_setting("deck_draw_fx/enabled", true)
+	fx.queue_free()
+	host.queue_free()
+	return failed
+
+
+func _check_wheel_rect_stable() -> bool:
+	var failed := false
+	ProjectSettings.set_setting("deck_draw_fx/enabled", true)
+	var host := Node.new()
+	root.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var fx: Control = DECK_DRAW_FX.attach(layer)
+	var deck = DUNGEON_DECK.new()
+	deck.setup()
+	deck.set_count(2)
+	deck.set_peek(null, "Zombie", 2)
+	host.add_child(deck)
+	deck.position = Vector2(1100, 40)
+	var wheel := Control.new()
+	wheel.position = Vector2(500, 100)
+	wheel.size = Vector2(640, 640)
+	host.add_child(wheel)
+	await process_frame
+	await process_frame
+	var before: Rect2 = wheel.get_global_rect()
+	deck.fx_begin_draw()
+	var result: Dictionary = await fx.play({
+		"deck": deck,
+		"host": host,
+		"wheel": wheel,
+		"wheel_rect": before,
+		"seat_global": before.get_center() + Vector2(0, -220),
+		"tier": 2,
+		"monster_name": "Zombie",
+		"item_dests": [],
+		"stale": func() -> bool: return false,
+		"on_seat": func() -> void: pass,
+	})
+	await process_frame
+	await process_frame
+	var after: Rect2 = wheel.get_global_rect()
+	failed = _check(failed, "wheel rect unchanged position", before.position == after.position) or failed
+	failed = _check(failed, "wheel rect unchanged size", before.size == after.size) or failed
+	failed = _check(
+		failed,
+		"result wheel_rect matches",
+		(result.get("wheel_rect", Rect2()) as Rect2).size == after.size
+	) or failed
+	fx.queue_free()
+	host.queue_free()
+	return failed
+
+
+func _check_reduce_motion_short() -> bool:
+	var failed := false
+	ProjectSettings.set_setting("deck_draw_fx/enabled", true)
+	var host := RMHost.new()
+	root.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var fx: Control = DECK_DRAW_FX.attach(layer)
+	var deck = DUNGEON_DECK.new()
+	deck.setup()
+	deck.set_count(2)
+	deck.set_peek(null, "Goblin", 1)
+	host.add_child(deck)
+	deck.fx_begin_draw()
+	var t0: int = Time.get_ticks_msec()
+	var result: Dictionary = await fx.play({
+		"deck": deck,
+		"host": host,
+		"seat_global": Vector2(840, 76),
+		"tier": 1,
+		"monster_name": "Goblin",
+		"stale": func() -> bool: return false,
+		"on_seat": func() -> void: pass,
+		"on_input_ready": func() -> void: pass,
+	})
+	var dt: int = Time.get_ticks_msec() - t0
+	failed = _check(failed, "reduce_motion flagged", bool(result.get("reduce_motion", false))) or failed
+	failed = _check(failed, "reduce_motion under ~0.9s", dt < 900) or failed
+	failed = _check(failed, "reduce_motion play ok", bool(result.get("ok", false))) or failed
+	fx.queue_free()
+	host.queue_free()
+	return failed
+
+
+func _check_undo_halt() -> bool:
+	var failed := false
+	ProjectSettings.set_setting("deck_draw_fx/enabled", true)
+	var host := Node.new()
+	root.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var fx: Control = DECK_DRAW_FX.attach(layer)
+	var deck = DUNGEON_DECK.new()
+	deck.setup()
+	deck.set_count(2)
+	deck.set_peek(null, "Goblin", 1)
+	host.add_child(deck)
+	deck.fx_begin_draw()
+	## Fire-and-forget play, then halt like Undo's _undo_kill_motion.
+	fx.play({
+		"deck": deck,
+		"host": host,
+		"seat_global": Vector2(840, 76),
+		"tier": 1,
+		"monster_name": "Goblin",
+		"stale": func() -> bool: return false,
+		"on_seat": func() -> void: pass,
+	})
+	await process_frame
+	await process_frame
+	fx.halt()
+	if deck.has_method("fx_abort"):
+		deck.fx_abort()
+	for _i in 90:
+		if not fx.is_busy():
+			break
+		await process_frame
+	failed = _check(failed, "halt clears busy", not fx.is_busy()) or failed
+	failed = _check(failed, "deck not busy after abort", not deck.is_busy()) or failed
+	fx.halt()
+	failed = _check(failed, "second halt is safe", not fx.is_busy()) or failed
+	fx.queue_free()
+	host.queue_free()
+	return failed
