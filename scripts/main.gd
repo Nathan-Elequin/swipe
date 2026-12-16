@@ -4374,11 +4374,15 @@ func _campaign_seed_next_run_if_needed(force: bool = false) -> void:
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var nr: Variant = _campaign.state.get("next_run", {})
 	var deals: Dictionary = {}
+	var shared_bags := false
 	if typeof(nr) == TYPE_DICTIONARY:
 		var raw_deals: Variant = (nr as Dictionary).get("deals", {})
 		if typeof(raw_deals) == TYPE_DICTIONARY:
 			deals = raw_deals
-	if not force and not deals.is_empty():
+		## Pre-fix next_run composed each biome with an empty bag, so the map
+		## could show the same Deadly on three stamps. Reseed those once.
+		shared_bags = str((nr as Dictionary).get("rank_bags", "")) == "shared"
+	if not force and not deals.is_empty() and shared_bags:
 		return
 	var seed: int = _campaign_next_run_seed()
 	CAMPAIGN_SHELL.seed_next_run(_campaign.rules, _campaign.state, _campaign_rows(true), seed)
@@ -23442,6 +23446,10 @@ func _poison_dose(it: Dictionary) -> int:
 
 func _scorpion_is_target(it: Dictionary) -> bool:
 	if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
+		return false
+	## Gold box: skip Attack/Block items whose current value is 0 (Buckler before a
+	## hit, Left Bracer when the neighbor is Shrouded, etc.).
+	if _scorpion_value(it) <= 0:
 		return false
 	if _item_is_chakram(it):
 		return true

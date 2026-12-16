@@ -1340,17 +1340,21 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 	return {"ids": chosen, "telegraph": telegraph, "short": chosen.size() < need}
 
 
-## Seed every biome's next-run deck once. Rank bags are spent on consume / arm_delve,
-## not here, so a Crystal start is not starved by an unused Verdant preview.
+## Seed every biome's next-run deck once. One local per-tier bag is shared across
+## biomes so Grandpa's Map never telegraphs the same Weak / Tough / Deadly twice
+## until that rank's leftover mill is empty (same rule as consume / arm_delve).
+## The bag stays local — run mill_seen is still empty until consume — so a Crystal
+## start is not starved by cabin preview state.
 static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, seed: int) -> void:
 	normalize(state)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed != 0 else 1
 	var deals: Dictionary = {}
+	var seed_seen: Dictionary = empty_mill_seen()
 	for n in range(1, 6):
 		var pool := "b%d" % n
 		var slice: Array = rows_for_biome(rules, state, rows, pool)
-		var deal: Dictionary = compose(rules, rng, slice, pool, empty_mill_seen())
+		var deal: Dictionary = compose(rules, rng, slice, pool, seed_seen)
 		deals[pool] = {
 			"ids": (deal.get("ids", []) as Array).duplicate(),
 			"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
@@ -1358,6 +1362,9 @@ static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, see
 	state["next_run"] = {
 		"seed": seed,
 		"deals": deals,
+		## Marks shared per-tier uniqueness across biomes. Older saves omit this
+		## and get a one-time reseed so Grandpa's Map drops duplicate walkers.
+		"rank_bags": "shared",
 	}
 
 

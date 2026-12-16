@@ -346,6 +346,7 @@ func _init() -> void:
 	failed = _check(failed, "new save copies run biome", int((shell_new.state["run"] as Dictionary).get("biome_index", -1)) == 2) or failed
 	failed = _check(failed, "old save next_run default", typeof(shell_old.state.get("next_run", null)) == TYPE_DICTIONARY and (shell_old.state["next_run"] as Dictionary).is_empty()) or failed
 	## Living map: seed_next_run fills mix counts; rank bags stay empty until consume.
+	## Seed shares one per-tier bag across biomes so map telegraphs match the mill rule.
 	var seed_state: Dictionary = Shell.fresh_state()
 	var seen_before: Array = (seed_state["seen_deadly"] as Array).duplicate()
 	var seed_roster: Array = _roster(8, 8, 12, false)
@@ -353,14 +354,52 @@ func _init() -> void:
 	var next_run: Dictionary = seed_state.get("next_run", {})
 	var deals: Dictionary = next_run.get("deals", {})
 	failed = _check(failed, "seed stores seed", int(next_run.get("seed", 0)) == 99) or failed
+	failed = _check(failed, "seed marks shared rank bags", str(next_run.get("rank_bags", "")) == "shared") or failed
 	failed = _check(failed, "seed leaves seen_deadly", (seed_state["seen_deadly"] as Array) == seen_before) or failed
+	failed = _check(failed, "seed leaves run mill bags empty", (Shell.mill_seen_monsters_of(seed_state).get("3", []) as Array).is_empty()) or failed
 	var expect_deadly := {"b1": 1, "b2": 2, "b3": 2, "b4": 2, "b5": 3}
+	var seeded_deadly := {}
+	var seeded_deadly_repeat := false
+	var seeded_weak := {}
+	var seeded_weak_repeat_early := false
+	var weak_mill_total := 8
+	var deadly_mill_total := 12
 	for biome_id2 in ["b1", "b2", "b3", "b4", "b5"]:
 		var one_deal: Dictionary = deals.get(biome_id2, {})
 		var one_tel2: Array = one_deal.get("telegraph", [])
 		var want_n: int = int(expect_deadly[biome_id2])
 		failed = _check(failed, "seed %s deadly count" % biome_id2, one_tel2.size() == want_n) or failed
 		failed = _check(failed, "seed %s deck 10" % biome_id2, (one_deal.get("ids", []) as Array).size() == 10) or failed
+		for tid2 in one_tel2:
+			var did2 := str(tid2)
+			if seeded_deadly.has(did2) and seeded_deadly.size() < deadly_mill_total:
+				seeded_deadly_repeat = true
+			seeded_deadly[did2] = true
+		for wid_seed in one_deal.get("ids", []):
+			if _count_ids([str(wid_seed)], seed_roster, 1) != 1:
+				continue
+			var wid_s := str(wid_seed)
+			if seeded_weak.has(wid_s) and seeded_weak.size() < weak_mill_total:
+				seeded_weak_repeat_early = true
+			seeded_weak[wid_s] = true
+	failed = _check(failed, "seed does not repeat deadly before the bag empties", not seeded_deadly_repeat) or failed
+	failed = _check(failed, "seed seats ten unique deadly across the mountain", seeded_deadly.size() == 10) or failed
+	failed = _check(failed, "seed does not repeat weak before the bag empties", not seeded_weak_repeat_early) or failed
+	## Short deadly mill: repeats only after both names have been used.
+	var short_seed_state: Dictionary = Shell.fresh_state()
+	var short_seed_roster: Array = _roster(8, 8, 2, false)
+	Shell.seed_next_run(rules, short_seed_state, short_seed_roster, 77)
+	var short_deals: Dictionary = ((short_seed_state.get("next_run", {}) as Dictionary).get("deals", {}) as Dictionary)
+	var short_seen_deadly := {}
+	var short_repeat_before_two := false
+	for biome_short in ["b1", "b2", "b3", "b4", "b5"]:
+		for tid_short in (short_deals.get(biome_short, {}) as Dictionary).get("telegraph", []):
+			var ds := str(tid_short)
+			if short_seen_deadly.has(ds) and short_seen_deadly.size() < 2:
+				short_repeat_before_two = true
+			short_seen_deadly[ds] = true
+	failed = _check(failed, "short seed uses both deadly before repeating", not short_repeat_before_two) or failed
+	failed = _check(failed, "short seed eventually repeats after the bag empties", short_seen_deadly.size() == 2) or failed
 	## Consume spends rank bags in outing order; repeats wait until that rank is empty.
 	var consume_rng := RandomNumberGenerator.new()
 	consume_rng.seed = 123

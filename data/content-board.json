@@ -7612,8 +7612,8 @@
 			"rarity": "uncommon",
 			"reminder": "When you Spin me, I transform a random Attack or Block Item into a Poison Flask of equal value",
 			"review": "rough",
-			"review_note": "When targeting 'items that attack/block', this ability should not fire if it is an attack/block value of 0 (example: Buckler when the player hasn't been attacked yet, Left Bracer if that neighboring monster is Shrouded)",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 1.0
 		},
 		{
