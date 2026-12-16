@@ -2129,7 +2129,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-15",
 			"name": "B.R.I.C.K."
 		},
 		"monster:bushido": {
@@ -2851,7 +2851,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-15",
 			"name": "Lich"
 		},
 		"monster:lurker": {
@@ -3021,7 +3021,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-12-14",
+			"locked_at": "2026-12-15",
 			"name": "Mouse"
 		},
 		"monster:needleback": {
