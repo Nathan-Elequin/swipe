@@ -1878,7 +1878,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-16",
 			"name": "Venom Veins"
 		},
 		"item:victory_flask": {
@@ -2729,7 +2729,7 @@
 				"log_hint",
 				"review"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-16",
 			"name": "Hydra"
 		},
 		"monster:imp": {
@@ -5449,5 +5449,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-15"
+	"updated": "2026-12-16"
 }

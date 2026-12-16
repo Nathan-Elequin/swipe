@@ -3382,7 +3382,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison.",
+			"ability": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3390,13 +3390,13 @@
 			"card_color": "defeat",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Poison = your HP, then 2 Flasks of your Poison",
-			"flow": "Click during a fight. Used up and leaves. Gain Poison on yourself equal to your current HP. Then gain 2 Poison Flasks whose Mark equals your Poison after that gain (Poison you already had counts). Always 2 flasks, even if the tray is full. Flasks Mark a Neighbor. Poison pays when the wheel lands: enemy first, then yours.",
+			"explainer": "When you lose HP, both Neighbors get that Poison, then this leaves",
+			"flow": "Unplayable. You never click this. The next time your HP actually goes down, if at least one Neighbor of the facing enemy is alive, both living Neighbors gain Poison equal to the hearts you lost (not overkill). Then this is discarded. Empty seats are skipped. If both seats are empty, this stays. Every copy fires on the same hit. Fully blocking does nothing.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
 			"kind": "item",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-16",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3418,10 +3418,10 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Poison = HP, then 2 Flasks of your Poison; discard",
+			"log_hint": "Unplayable. Next HP lost: Neighbors gain that Poison, then discard",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-12-09: HP Poison, then two flasks of that total (old Poison counts). Always 2 flasks.",
+			"notes": "2026-12-16: any real HP drop; Poison = hearts removed; wait if no living Neighbor; both copies fire.",
 			"ops": {
 				"kind": "venom_veins"
 			},
@@ -4535,7 +4535,7 @@
 			"call_name": "",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 2.0,
+			"count": 2,
 			"explainer": "",
 			"flow": "",
 			"hp_base": 7,
@@ -4969,7 +4969,7 @@
 		},
 		{
 			"ability": "+1 Atk for each Item you hold.",
-			"atk_base": 0.0,
+			"atk_base": 0,
 			"atk_formula": "items_held",
 			"author_lock": true,
 			"call_name": "Hoarder",
@@ -5126,7 +5126,7 @@
 			"call_name": "Blood Rise",
 			"card_color": "",
 			"contradiction_ids": [],
-			"count": 1.0,
+			"count": 1,
 			"explainer": "When I spawn, I take over the weakest other Monster by rank. On Spin, Lowest HP Monster +1 until tied with another",
 			"flow": "When the dungeon is set up (Adventure mill finished, Challenge Begin, Dev Test Play) and before Spin, one real Leech League takes over. Slash, then a line to the weakest other monster by catalog tier (random among ties). Skip other Leech Leagues. Skip the monster you are fighting. Silent replace: no Defeat, Flee, Hatch, gift, Devour, enter gains. Copy is a fresh printed 2 HP / 4 Attack and does not spawn-takeover. Quiet Bell on the spawner blocks takeover. Later deck draws (including Catapult return) are a new spawn and can make a third. Fail if no legal victim.",
 			"hp_base": 2,
@@ -6457,16 +6457,12 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "On every Spin, Attack one random Neighbor. If that Defeats them, gain an extra Take swing.",
-			"flags": {
-				"art": true,
-				"dev": false
-			},
 			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. If that Neighbor is Defeated (dead, fled, Egg), I gain +1 swing (hydra_heads) for later Attacks. A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Bodyguard: extra swing only if the Neighbor I chose is Defeated. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
 			"hp_base": 10,
 			"hp_formula": "",
 			"id": "hydra",
 			"kind": "monster",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-16",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6493,13 +6489,19 @@
 			"name": "Hydra",
 			"notes": "Pool 5. Hungry Heads 2026-11-12. Every Spin. Random Neighbor. Every Attack uses 1 + hydra_heads. Defeat adds a head for later Attacks. Art existing.",
 			"ops": {},
+			"pending_fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": 5,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "On Spin, Attack one Neighbor. Defeat them: extra Take swing.",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "When Hydra kills an enemy with its ability, it should IMMEDIATELY gain the extra attack, even before resolving all the effects of that enemy being defeated (filling the seat, etc.)",
+			"status": "todo",
 			"tier": 2
 		},
 		{
@@ -8311,5 +8313,5 @@
 			"tier": 1
 		}
 	],
-	"updated": "2026-12-15"
+	"updated": "2026-12-16"
 }

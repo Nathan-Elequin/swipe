@@ -75,7 +75,7 @@
 		"item:tesla_coil": 1794132468.53928,
 		"item:tithe_lantern": 1796963119,
 		"item:toll": 1792332114,
-		"item:venom_veins": 1796850868,
+		"item:venom_veins": 1765920000,
 		"item:wastebasket": 1796971731.5631,
 		"monster:almighty_worm": 1794006227,
 		"monster:amalgam": 1792430764,
@@ -107,7 +107,7 @@
 		"monster:hired_hand": 1792400000,
 		"monster:hollow": 1792136735.68746,
 		"monster:huntsman": 1793940000,
-		"monster:hydra": 1794530000,
+		"monster:hydra": 1797454749,
 		"monster:imp": 1794005101,
 		"monster:juggernaut": 1792507200,
 		"monster:kobold_trapper": 1793418000,
@@ -154,5 +154,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {},
-	"updated": "2026-12-16T00:49:17"
+	"updated": "2026-12-16T20:59:09"
 }

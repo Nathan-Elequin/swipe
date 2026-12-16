@@ -407,6 +407,27 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "venom_veins",
+			"do": [
+				{
+					"use": "blood_pact"
+				}
+			],
+			"expect": {
+				"hp": 4,
+				"lacks": "venom_veins"
+			},
+			"name": "lose 2 HP, then leave",
+			"says": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
+			"scene": {
+				"hand": [
+					"venom_veins",
+					"blood_pact"
+				],
+				"hp": 6
+			}
 		}
 	],
 	"doc": [

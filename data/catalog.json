@@ -4335,26 +4335,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison.",
+			"ability": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Click during a fight. Used up and leaves. Gain Poison on yourself equal to your current HP. Then gain 2 Poison Flasks whose Mark equals your Poison after that gain (Poison you already had counts). Always 2 flasks, even if the tray is full. Flasks Mark a Neighbor. Poison pays when the wheel lands: enemy first, then yours.",
-			"exceptions": "2026-12-09: HP Poison, then two flasks of that total (old Poison counts). Always 2 flasks.",
-			"explainer": "Poison = your HP, then 2 Flasks of your Poison",
+			"defined": "Unplayable. You never click this. The next time your HP actually goes down, if at least one Neighbor of the facing enemy is alive, both living Neighbors gain Poison equal to the hearts you lost (not overkill). Then this is discarded. Empty seats are skipped. If both seats are empty, this stays. Every copy fires on the same hit. Fully blocking does nothing.",
+			"exceptions": "2026-12-16: unplayable; spray Neighbors on HP lost (hearts actually removed); wait if no Neighbor.",
+			"explainer": "When you lose HP, both Neighbors get that Poison, then this leaves",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Click during a fight. Used up and leaves. Gain Poison on yourself equal to your current HP. Then gain 2 Poison Flasks whose Mark equals your Poison after that gain (Poison you already had counts). Always 2 flasks, even if the tray is full. Flasks Mark a Neighbor. Poison pays when the wheel lands: enemy first, then yours.",
+			"flow": "Unplayable. You never click this. The next time your HP actually goes down, if at least one Neighbor of the facing enemy is alive, both living Neighbors gain Poison equal to the hearts you lost (not overkill). Then this is discarded. Empty seats are skipped. If both seats are empty, this stays. Every copy fires on the same hit. Fully blocking does nothing.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-16",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4376,10 +4376,10 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Poison = HP, then 2 Flasks of your Poison; discard",
+			"log_hint": "Unplayable. Next HP lost: Neighbors gain that Poison, then discard",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-12-09: HP Poison, then two flasks of that total (old Poison counts). Always 2 flasks.",
+			"notes": "2026-12-16: any real HP drop; Poison = hearts removed; wait if no living Neighbor; both copies fire.",
 			"ops": {
 				"kind": "venom_veins"
 			},
@@ -5806,10 +5806,10 @@
 		{
 			"ability": "+1 Atk for each Item you hold.",
 			"atk": {
-				"base": 0.0,
+				"base": 0,
 				"formula": "items_held"
 			},
-			"atk_base": 0.0,
+			"atk_base": 0,
 			"atk_formula": "items_held",
 			"author_lock": true,
 			"call_name": "Hoarder",
@@ -7719,7 +7719,7 @@
 			"hp_base": 10,
 			"hp_formula": "",
 			"id": "hydra",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-16",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7746,14 +7746,20 @@
 			"name": "Hydra",
 			"notes": "Pool 5. Hungry Heads 2026-11-12. Every Spin. Random Neighbor. Every Attack uses 1 + hydra_heads. Defeat adds a head for later Attacks. Art existing.",
 			"ops": {},
+			"pending_fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"poc": false,
 			"pool": 5,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "On Spin, Attack one Neighbor. Defeat them: extra Take swing.",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "When Hydra kills an enemy with its ability, it should IMMEDIATELY gain the extra attack, even before resolving all the effects of that enemy being defeated (filling the seat, etc.)",
+			"status": "todo",
 			"tier": 2,
 			"type": "M"
 		},

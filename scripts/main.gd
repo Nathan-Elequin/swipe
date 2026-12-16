@@ -14196,7 +14196,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
-		await _note_hp_lost(incoming)
+		await _note_hp_lost(incoming, lost)
 		if _undo_stale(token):
 			return lost
 	if pierce:
@@ -14261,7 +14261,7 @@ func _apply_egg_hurt(n: int) -> void:
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
-		await _note_hp_lost(incoming)
+		await _note_hp_lost(incoming, lost)
 		_log("hp", "take -%s  now %s" % [incoming, hp])
 		_flash_screen(Color("e07a7a"), 0.16)
 		_refresh_hearts()
@@ -15324,7 +15324,7 @@ func _use_item(uid: int) -> void:
 	pending_mark.clear()
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
-	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "recycle_watch" or kind == "pacemaker_use":
+	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins":
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		if _shroud_blocks_undo:
@@ -16557,7 +16557,10 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play("error", -10.0)
 			return
 		"venom_veins":
-			await _apply_venom_veins(it)
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
 		_:
 			return
 	it["spent"] = true
@@ -16953,24 +16956,51 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 	call_deferred("_refresh")
 
 
-func _venom_veins_flask_n() -> int:
-	## Preview: flasks copy Poison after the HP gain that this click will do.
-	return maxi(0, player_poison) + maxi(0, hp)
+func _venom_veins_neighbor_seats() -> Array[int]:
+	var out: Array[int] = []
+	for j in _napalm_neighbor_seats():
+		if j < 0 or j >= wheel.size():
+			continue
+		if str(wheel[j].get("kind", "")) != "monster":
+			continue
+		if int(wheel[j].get("hp", 0)) <= 0:
+			continue
+		out.append(j)
+	return out
 
 
-func _apply_venom_veins(it: Dictionary) -> void:
-	## Click: Poison += HP, then two Neighbor flasks marked with that new Poison total.
-	_log("on_item_use", str(it.get("name", "Venom Veins")))
-	it["keep_after"] = false
-	var from_hp: int = maxi(0, hp)
-	if from_hp > 0:
-		_gain_player_poison(from_hp)
-	var dose: int = maxi(0, player_poison)
-	var gained: int = 0
-	for _i in range(2):
-		if _gain_marked_poison_flask(dose, true):
-			gained += 1
-	_log("on_resolve", "Venom Veins → Poison +%d now %d, %d Mark-%d Flasks, discard" % [from_hp, dose, gained, dose])
+func _venom_veins_on_hp_lost(hearts: int) -> void:
+	## Passive: first real HP drop with at least one living Neighbor sprays both
+	## living Neighbors, then discards every copy. Hearts = hearts actually removed.
+	if hearts <= 0:
+		return
+	var seats: Array[int] = _venom_veins_neighbor_seats()
+	if seats.is_empty():
+		return
+	var uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "venom_veins":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("petrified", false)) or _item_stoned(it):
+			continue
+		uids.append(int(it.get("uid", -1)))
+	if uids.is_empty():
+		return
+	for uid_v in uids:
+		for seat in seats:
+			_add_monster_poison(int(seat), hearts)
+		_log("on_resolve", "Venom Veins → Neighbors Poison +%d, discard" % hearts)
+		var uid: int = int(uid_v)
+		var card: Dictionary = _find_item(uid)
+		if card.is_empty():
+			continue
+		card["spent"] = true
+		card["keep_after"] = false
+		_toss_item(uid, false)
 
 
 func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
@@ -19075,7 +19105,7 @@ func _tick_player_poison() -> bool:
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
-		await _note_hp_lost(n)
+		await _note_hp_lost(n, before - hp)
 	_log("hp", "poison -%s  now %s" % [n, hp])
 	_flash_screen(Color("2e4a32"), 0.28)
 	_refresh_hearts()
@@ -22143,10 +22173,11 @@ func _highest_hand_atk() -> int:
 	return best
 
 
-func _note_hp_lost(n: int) -> void:
+func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	# n is the size of the HP-loss event (incoming after Block), not hearts
 	# actually removed. Overkill of 5 into 2 HP is a loss of 5, not 2.
 	# PR-A #34: amplitude = clamp(n,1,8)*1.5 + red vignette; hub sting hurt.
+	# Venom Veins uses hearts actually removed (second arg), not n.
 	if n <= 0:
 		return
 	last_hp_lost = n
@@ -22157,6 +22188,8 @@ func _note_hp_lost(n: int) -> void:
 		wheel_view.play_hub_sting("hurt", n, true)
 	_tut_note_hp_change()
 	_grief_jar_on_hp_lost()
+	if hearts > 0:
+		_venom_veins_on_hp_lost(hearts)
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
 
 
@@ -24435,7 +24468,7 @@ func _bleed(n: int) -> bool:
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
-		await _note_hp_lost(n)
+		await _note_hp_lost(n, before - hp)
 	_log("hp", "bleed -%s  now %s" % [n, hp])
 	_flash_screen(Color("5c1a6a"), 0.38)
 	_refresh_hearts()
@@ -26729,7 +26762,7 @@ func _player_take_atk(n: int) -> bool:
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
-		await _note_hp_lost(incoming)
+		await _note_hp_lost(incoming, lost)
 	if incoming == 0:
 		_log("hp", "poke 0")
 		_refresh_blk(false)
@@ -30507,9 +30540,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"kiss_of_death":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", "4"), _fg("heart")]]
 		"venom_veins":
-			var flask_n: String = str(_venom_veins_flask_n()) if phase == "fighting" else n
-			var hp_s: String = str(maxi(0, hp)) if phase == "fighting" else n
-			return [[_fg("drop", hp_s), _fg("icon", flask_n, "", "", "", "flask"), _fg("icon", flask_n, "", "", "", "flask")]]
+			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "target_either"), _fg("drop")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":
@@ -31111,11 +31142,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = false
 		"venom_veins":
-			out["kind"] = "POISON"
-			out["n"] = _venom_veins_flask_n() if fighting else 0
-			out["number"] = str(out["n"])
+			out["kind"] = "PASSIVE"
+			out["n"] = 0
+			out["number"] = ""
 			out["note"] = ""
-			out["can_use"] = fighting and not bool(it.get("spent", false))
+			out["can_use"] = false
 		"kiss_of_death":
 			out["kind"] = "MARK"
 			out["n"] = 4
@@ -32494,7 +32525,7 @@ func _value_bb(word: String, n: String, hex: String) -> String:
 
 
 func _kind_always_unplayable(kind: String) -> bool:
-	return kind == "passive" or kind == "hex" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use"
+	return kind == "passive" or kind == "hex" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins"
 
 
 func _strip_unplayable_lead(s: String) -> String:
@@ -33060,11 +33091,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
 		"venom_veins":
-			var flask_live: int = _venom_veins_flask_n() if fighting else live
-			out["value"] = "%s    %s" % [_value_bb("Poison", str(maxi(0, hp) if fighting else live), gold), _value_bb("Flasks", "2×%s" % flask_live, gold)]
+			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
-			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 		_:
 			out["value"] = str(view.get("kind", ""))
 			out["body"] = str(it.get("ability", ""))

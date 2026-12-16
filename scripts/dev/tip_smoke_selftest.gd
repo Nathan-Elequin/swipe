@@ -217,22 +217,23 @@ func _init() -> void:
 	failed = _check(failed, "venom_flags_dev_clear", not _catalog_item_flag("venom_veins", "dev")) or failed
 	failed = _check(failed, "kiss_ops_wired", _source_contains("res://scripts/main.gd", "\"kiss_of_death\":")) or failed
 	failed = _check(failed, "kiss_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_kiss_of_death_mark")) or failed
-	failed = _check(failed, "venom_click_hook", _source_has_func("res://scripts/main.gd", "_apply_venom_veins")) or failed
+	failed = _check(failed, "venom_hp_lost_hook", _source_has_func("res://scripts/main.gd", "_venom_veins_on_hp_lost")) or failed
 	failed = _check(
 		failed,
-		"venom_click_poison_and_flask",
-		_source_func_calls("res://scripts/main.gd", "_apply_venom_veins", "_gain_player_poison")
-		and _source_func_calls("res://scripts/main.gd", "_apply_venom_veins", "_gain_marked_poison_flask")
-		and _source_has_func("res://scripts/main.gd", "_venom_veins_flask_n")
-		and not _source_contains("res://scripts/main.gd", "_venom_veins_empty_seats")
-		and not _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
-		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d now %d, %d Mark-%d Flasks, discard")
+		"venom_passive_neighbor_poison",
+		_source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_add_monster_poison")
+		and _source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_venom_veins_neighbor_seats")
+		and _source_has_func("res://scripts/main.gd", "_venom_veins_neighbor_seats")
+		and _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
+		and not _source_contains("res://scripts/main.gd", "_venom_veins_flask_n")
+		and not _source_contains("res://scripts/main.gd", "_apply_venom_veins")
+		and _source_contains("res://scripts/main.gd", "Venom Veins → Neighbors Poison +%d, discard")
 	) or failed
 	failed = _check(
 		failed,
-		"venom_shift_two_flasks",
-		_source_contains("res://scripts/main.gd", '_venom_veins_flask_n')
-		and _catalog_item_explainer_contains("venom_veins", "2 Flasks")
+		"venom_shift_on_hp_lost",
+		_source_contains("res://scripts/main.gd", '_venom_veins_on_hp_lost')
+		and _catalog_item_explainer_contains("venom_veins", "Neighbors")
 	) or failed
 	failed = _check(
 		failed,
