@@ -237,10 +237,10 @@ func fx_fade_in_panel(dur: float = 0.080) -> void:
 	tw.tween_property(self, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-## Deck-draw FX: flip one draft card face-up (0 = left, 1 = right).
-## SPEC flip (not a curtain): whole card (back on top) scale.x 1→0 (80ms QUAD_IN),
-## drop the back at edge-on, then face scale.x 0→1 (80ms BACK_OUT).
-## Face stays hidden for the entire back half. Other side is not touched.
+## Deck-draw FX: open one draft card face-up (0 = left, 1 = right).
+## The FX flyer owns the sack-back half (narrows while visible). This only opens the face
+## from edge-on after that flyer is gone — never shrinks an overlay over a full-width face.
+## Fallback (no prior flyer): whole-card flip with planted back so the slot never goes empty.
 func fx_reveal_card(side: int) -> void:
 	var cards: Array = []
 	for c in _row.get_children():
@@ -261,36 +261,41 @@ func fx_reveal_card(side: int) -> void:
 	if ctl.has_method("set_rest_scale"):
 		ctl.set_rest_scale(Vector2.ONE)
 	ctl.pivot_offset = ctl.size * 0.5
-	ctl.scale = Vector2.ONE
 	var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
-	if back != null:
-		_fit_item_back(back, ctl)
-		back.scale = Vector2.ONE
-		back.visible = true
-		back.modulate.a = 1.0
 	## Tween is owned by the card so left/right flips cannot kill each other.
 	var tw: Tween = ctl.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.set_ignore_time_scale(true)
-	## Back half: scale the whole card (back child rides along). Face never peeks.
-	tw.tween_property(ctl, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func() -> void:
+	## Flyer path already narrowed the sack. Face-only: drop back, open from edge-on.
+	## If a planted back is still up at full width (no flyer), flip the whole card first.
+	var need_back_half: bool = back != null and ctl.scale.x > 0.5
+	if need_back_half:
+		_fit_item_back(back, ctl)
+		back.scale = Vector2.ONE
+		back.visible = true
+		back.modulate.a = 1.0
+		ctl.scale = Vector2.ONE
+		tw.tween_property(ctl, "scale:x", 0.0, 0.040).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(back):
+				back.queue_free()
+			if is_instance_valid(ctl):
+				ctl.scale = Vector2(0.0, 1.0)
+		)
+	else:
 		if is_instance_valid(back):
 			back.queue_free()
-		## Edge-on face only — still invisible until the open half.
-		if is_instance_valid(ctl):
-			ctl.scale = Vector2(0.0, 1.0)
-	)
-	## Face half: open from edge-on.
-	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.080).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(ctl, "scale", Vector2.ONE, 0.040)
+		ctl.scale = Vector2(0.0, 1.0)
+	## Face half: open from edge-on (40ms so left is face-up by land / right done by ~940).
+	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.040).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctl, "scale", Vector2.ONE, 0.020)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(ctl):
 			ctl.set_meta("deck_draw_flipped", true)
 			if ctl.has_meta("deck_draw_flipping"):
 				ctl.remove_meta("deck_draw_flipping")
 	)
-	await AwaitUtil.bound_tween(self, tw, 120)
+	await AwaitUtil.bound_tween(self, tw, 90)
 
 
 ## Deck-draw FX: unlock picks after the beat reaches input-ready.

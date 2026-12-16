@@ -8675,7 +8675,7 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"stale": Callable(self, "_deck_draw_fx_stale"),
 		"on_present_draft": Callable(self, "_deck_draw_fx_present"),
 		"on_seat": Callable(self, "_deck_draw_fx_seat"),
-		## Per-side so left (780–940) and right (840–1000) can overlap.
+		## Per-side: left 780–860, right 860–940 (flyer back half, then face open).
 		"on_flip_item": Callable(self, "_deck_draw_fx_flip_item"),
 		"on_input_ready": Callable(self, "_deck_draw_fx_input_ready"),
 	})

@@ -121,6 +121,10 @@ func play(opts: Dictionary) -> Dictionary:
 	_busy = true
 	_halted = false
 	_played_slash = false
+	if has_meta("_flipping_0"):
+		remove_meta("_flipping_0")
+	if has_meta("_flipping_1"):
+		remove_meta("_flipping_1")
 	_kill_all_tweens()
 	_sfx = opts.get("sfx", null)
 	_deck = opts.get("deck", null)
@@ -283,9 +287,10 @@ func _play_full(
 			fly_tw.tween_method(_tick_item_fly, 0.0, 1.0, _remaining_s(780)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_cue_at_ms(740, Callable(self, "_cue_present").bind(on_present, out))
 	if has_items:
-		## Arrive: hide flyers (draft backs already planted) then flip left / right.
+		## Left flip 780–860 (back+face); right starts at land 860 so right is still
+		## a full sack while left is face-up (storyboard). Flyer owns the back half.
 		_cue_at_ms(780, Callable(self, "_cue_flip_left").bind(opts))
-		_cue_at_ms(840, Callable(self, "_cue_flip_right").bind(opts))
+		_cue_at_ms(860, Callable(self, "_cue_flip_right").bind(opts))
 	if await _await_beat_ms(860, out):
 		return
 	_sfx_at(800, "drop", -7.0, "")
@@ -464,13 +469,14 @@ func _tick_monster_land_squash(t: float) -> void:
 func _tick_item_fly(t: float) -> void:
 	if _flyers.size() < 2:
 		return
+	## Once a side has started flipping, do not overwrite that flyer's scale/pos.
 	var a: Control = _flyers[0]
 	var b: Control = _flyers[1]
 	var sc: float = lerpf(0.22, 1.0, t * t)
-	if a != null:
+	if a != null and not bool(get_meta("_flipping_0", false)):
 		a.scale = Vector2(sc, sc)
 		a.global_position = _fly_from.lerp(_fly_p1, t) - a.pivot_offset
-	if b != null:
+	if b != null and not bool(get_meta("_flipping_1", false)):
 		b.scale = Vector2(sc, sc)
 		b.global_position = _fly_from.lerp(_fly_p2, t) - b.pivot_offset
 	if _tethers.size() >= 3:
@@ -632,18 +638,17 @@ func _cue_flip_left(opts: Dictionary) -> void:
 		return
 	opts["_flipped_left"] = true
 	_sfx_at(780, "card_place_2", -9.0, "hand.gain")
-	## Hide only the left flyer. Right flyer + planted draft back stay until right flip.
-	if _flyers.size() > 0 and _flyers[0] != null and is_instance_valid(_flyers[0]):
-		(_flyers[0] as CanvasItem).visible = false
-	## Pin right flyer on the right draft slot so it cannot drift off-panel.
+	## Pin right flyer full on its slot for the whole left flip (storyboard right sack).
 	if _flyers.size() > 1 and _flyers[1] != null and is_instance_valid(_flyers[1]):
 		var rf: Control = _flyers[1] as Control
 		rf.visible = true
 		rf.z_index = 50
 		rf.modulate.a = 1.0
+		rf.pivot_offset = rf.size * 0.5
 		rf.scale = Vector2.ONE
 		rf.global_position = _fly_p2 - rf.pivot_offset
-	_fire_flip_item(opts, 0)
+	## Fire-and-forget: flyer narrows (back stays visible), then draft face opens.
+	_run_side_flip(0, opts)
 
 
 func _cue_flip_right(opts: Dictionary) -> void:
@@ -652,14 +657,42 @@ func _cue_flip_right(opts: Dictionary) -> void:
 	if bool(opts.get("_flipped_right", false)):
 		return
 	opts["_flipped_right"] = true
-	_sfx_at(840, "card_place_1", -10.0, "hand.gain")
-	if _flyers.size() > 1 and _flyers[1] != null and is_instance_valid(_flyers[1]):
-		(_flyers[1] as CanvasItem).visible = false
-	_fire_flip_item(opts, 1)
+	_sfx_at(860, "card_place_1", -10.0, "hand.gain")
+	_run_side_flip(1, opts)
+
+
+## Back half on the item flyer (sack stays visible while narrowing). Then open the draft face.
+## Do not hide a full-size flyer first — that reads as an empty slot.
+func _run_side_flip(side: int, opts: Dictionary) -> void:
+	if _halted or _is_stale():
+		return
+	set_meta("_flipping_%d" % side, true)
+	var dest: Vector2 = _fly_p1 if side == 0 else _fly_p2
+	var flyer: Control = null
+	if side >= 0 and side < _flyers.size() and _flyers[side] != null and is_instance_valid(_flyers[side]):
+		flyer = _flyers[side] as Control
+	if flyer != null:
+		flyer.visible = true
+		flyer.z_index = 50
+		flyer.modulate.a = 1.0
+		flyer.pivot_offset = flyer.size * 0.5
+		flyer.scale = Vector2.ONE
+		flyer.global_position = dest - flyer.pivot_offset
+		var back_tw := _spawn_tween()
+		if back_tw != null:
+			## 40ms back half so left finishes face-up by land (860); right starts at 860.
+			back_tw.tween_property(flyer, "scale:x", 0.0, 0.040).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await AwaitUtil.bound_tween(self, back_tw, 60)
+		if _halted or _is_stale():
+			return
+		if is_instance_valid(flyer):
+			flyer.visible = false
+			flyer.scale = Vector2.ONE
+	_fire_flip_item(opts, side)
 
 
 func _fire_flip_item(opts: Dictionary, side: int) -> void:
-	## Fire-and-forget so left/right flips can overlap (780–940 / 840–1000).
+	## Face-open on the draft card. Back half already ran on the flyer when present.
 	var one: Callable = opts.get("on_flip_item", Callable()) as Callable
 	if one.is_valid():
 		one.call(side)

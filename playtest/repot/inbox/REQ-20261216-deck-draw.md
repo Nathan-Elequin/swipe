@@ -13,7 +13,7 @@ entry: F5 playtest hub → Brand New or Middle Progress → enter a dungeon → 
 
 Mid-dungeon deck draws that seat a monster and open loot should play the approved card-flip sequence (lift → glide → flip/split → monster arc into the top seat → item backs into the pick-two panel → face-up). Master switch `DECK_DRAW_FX_ENABLED` in `scripts/fx/deck_draw_fx.gd` (default ON). With it OFF, the old slide + portrait callout returns.
 
-Cloud fix note (2026-12-16, tip `0a6751d4`): wall-clock beat kept; item flips are whole-card (card `scale.x` with sack back on top → edge-on → face opens). Not the old overlay curtain (face on both edges of a shrinking center strip). Left 780 / right 840. Planted right sack back stays until right flip. Local F5 / godot-mcp still needed.
+Cloud fix note (2026-12-16): wall-clock beat kept. Item sack-back half runs on the FX flyer (narrows while visible — no empty slot). Draft face opens after. Right flip starts at land 860 so right stays a full sack while left is face-up. Local F5 / godot-mcp still needed.
 
 ## What to verify
 

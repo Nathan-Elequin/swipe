@@ -191,10 +191,11 @@ func _check_sequence_on_skips_slash() -> bool:
 	failed = _check(failed, "ON input ~1000 (±120)", int(_st_marks["input_ms"]) >= 880 and int(_st_marks["input_ms"]) <= 1120) or failed
 	failed = _check(
 		failed,
-		"ON flips overlap (left then right within 120ms)",
+		"ON flips stagger left~780 then right~860 (land)",
 		int(_st_marks["flip0"]) >= 700
 		and int(_st_marks["flip1"]) > int(_st_marks["flip0"])
-		and int(_st_marks["flip1"]) - int(_st_marks["flip0"]) <= 120
+		and int(_st_marks["flip1"]) - int(_st_marks["flip0"]) >= 50
+		and int(_st_marks["flip1"]) - int(_st_marks["flip0"]) <= 140
 	) or failed
 	## Source-level: refill FX path must not call ability_slash.
 	var refill: String = FileAccess.get_file_as_string("res://scripts/main.gd")
@@ -230,25 +231,26 @@ func _check_sequence_on_skips_slash() -> bool:
 		and draft_src.find("ItemBackOverlay") >= 0
 		and draft_src.find("DeckDrawItemBack") >= 0
 	) or failed
-	## Whole-card flip: scale the card (back rides along), never shrink overlay
-	## over a full-width face (that reads as a curtain / face on both edges).
+	## Face open from edge-on; never shrink overlay over a full-width face (curtain).
 	var reveal_start: int = draft_src.find("func fx_reveal_card")
 	var reveal_end: int = draft_src.find("\nfunc ", reveal_start + 10)
 	var reveal_body: String = draft_src.substr(reveal_start, maxi(0, reveal_end - reveal_start))
 	failed = _check(
 		failed,
-		"fx_reveal_card flips whole card scale.x (not overlay curtain)",
-		reveal_body.find("tween_property(ctl, \"scale:x\", 0.0") >= 0
-		and reveal_body.find("ctl.create_tween()") >= 0
+		"fx_reveal_card opens face from edge-on (no overlay curtain)",
+		reveal_body.find("ctl.create_tween()") >= 0
+		and reveal_body.find("Vector2(0.0, 1.0)") >= 0
+		and reveal_body.find("TRANS_BACK") >= 0
 		and reveal_body.find("tween_property(back, \"scale:x\"") < 0
 		and reveal_body.find("tween_property(back, \"scale\"") < 0
 	) or failed
 	failed = _check(
 		failed,
-		"fx_reveal_card drops back at edge-on then opens face",
-		reveal_body.find("back.queue_free()") >= 0
-		and reveal_body.find("Vector2(0.0, 1.0)") >= 0
-		and reveal_body.find("TRANS_BACK") >= 0
+		"FX flyer owns sack-back half; right flip at land 860",
+		src_fx.find("func _run_side_flip(") >= 0
+		and src_fx.find("tween_property(flyer, \"scale:x\", 0.0") >= 0
+		and src_fx.find("_cue_at_ms(860, Callable(self, \"_cue_flip_right\")") >= 0
+		and src_fx.find("_cue_at_ms(840, Callable(self, \"_cue_flip_right\")") < 0
 	) or failed
 	fx.queue_free()
 	host.queue_free()
