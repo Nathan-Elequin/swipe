@@ -23,6 +23,7 @@ func _run() -> void:
 	failed = await _check_wheel_rect_stable() or failed
 	failed = await _check_reduce_motion() or failed
 	failed = _check_rim_bake() or failed
+	failed = await _check_wheel_shadow_safe() or failed
 	if failed:
 		print("AAA_FX_SELFTEST_FAIL")
 		quit(1)
@@ -319,4 +320,97 @@ func _check_rim_bake() -> bool:
 		var body: Color = out.get_pixel(3, 4)
 		failed = _check(failed, "rim edge pulled toward rim", edge.r > body.r - 0.01) or failed
 		failed = _check(failed, "rim edge not identical to body", not edge.is_equal_approx(body)) or failed
+	return failed
+
+
+func _check_wheel_shadow_safe() -> bool:
+	## Guard against the Compatibility black-box bug: MUL + near-black modulate
+	## multiplies the whole quad (including intended "no change" edges) to black.
+	var failed := false
+	var root_n := Node.new()
+	root.add_child(root_n)
+	var bg := Control.new()
+	bg.z_index = -8
+	bg.size = Vector2(1680, 1040)
+	root_n.add_child(bg)
+
+	ProjectSettings.set_setting("aaa_fx/enabled", true)
+	var layer: Node2D = AAA_FX.attach(root_n, Vector2(1680, 1040), bg)
+	failed = _check(failed, "shadow-safe layer on", layer != null) or failed
+	if layer == null:
+		root_n.queue_free()
+		await process_frame
+		return failed
+
+	var shadow: Sprite2D = layer.get_node_or_null("AaaWheelShadow")
+	failed = _check(failed, "shadow node present", shadow != null) or failed
+	if shadow != null:
+		var mod: Color = shadow.modulate
+		var near_white := (
+			mod.r >= 0.95 and mod.g >= 0.95 and mod.b >= 0.95 and mod.a >= 0.95
+		)
+		failed = _check(failed, "shadow modulate is white", near_white) or failed
+
+		var blend_mul := false
+		var mat: CanvasItemMaterial = shadow.material as CanvasItemMaterial
+		if mat != null:
+			blend_mul = mat.blend_mode == CanvasItemMaterial.BLEND_MODE_MUL
+		## Allowed: MIX (or no material). Forbidden: MUL + dark modulate.
+		var dark_mod := mod.r < 0.5 or mod.g < 0.5 or mod.b < 0.5 or mod.a < 0.85
+		failed = _check(
+			failed,
+			"no multiply+dark modulate on shadow",
+			not (blend_mul and dark_mod)
+		) or failed
+		failed = _check(failed, "shadow not using multiply blend", not blend_mul) or failed
+
+		var tex: Texture2D = shadow.texture
+		failed = _check(failed, "shadow has texture", tex != null) or failed
+		if tex != null:
+			var img: Image = tex.get_image()
+			failed = _check(failed, "shadow texture image", img != null) or failed
+			if img != null:
+				var w: int = img.get_width()
+				var h: int = img.get_height()
+				## Corner / edge samples must be fully transparent (no hard rectangle).
+				var corners := [
+					Vector2i(0, 0),
+					Vector2i(w - 1, 0),
+					Vector2i(0, h - 1),
+					Vector2i(w - 1, h - 1),
+					Vector2i(w / 2, 0),
+					Vector2i(0, h / 2),
+					Vector2i(w - 1, h / 2),
+					Vector2i(w / 2, h - 1),
+				]
+				var edge_clear := true
+				for p in corners:
+					if img.get_pixelv(p).a > 0.02:
+						edge_clear = false
+						break
+				failed = _check(failed, "shadow edges fully transparent", edge_clear) or failed
+				var mid: Color = img.get_pixel(w / 2, h / 2)
+				failed = _check(
+					failed,
+					"shadow center has soft darkening alpha",
+					mid.a > 0.05 and mid.a <= AAA_FX.SHADOW_PEAK_A + 0.02
+				) or failed
+
+	## Shafts / pools must not use ADD (Compatibility blow-out / tan wash).
+	for i in 3:
+		var shaft: Sprite2D = layer.get_node_or_null("AaaShaft%d" % i)
+		if shaft != null:
+			var sm: CanvasItemMaterial = shaft.material as CanvasItemMaterial
+			var shaft_add := sm != null and sm.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
+			failed = _check(failed, "shaft%d not ADD blend" % i, not shaft_add) or failed
+	for i in 2:
+		var pool: Sprite2D = layer.get_node_or_null("AaaCandlePool%d" % i)
+		if pool != null:
+			var pm: CanvasItemMaterial = pool.material as CanvasItemMaterial
+			var pool_add := pm != null and pm.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
+			failed = _check(failed, "pool%d not ADD blend" % i, not pool_add) or failed
+
+	ProjectSettings.set_setting("aaa_fx/enabled", true)
+	root_n.queue_free()
+	await process_frame
 	return failed
