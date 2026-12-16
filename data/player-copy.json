@@ -7656,9 +7656,79 @@
 		{
 			"cat": "Keys",
 			"draft": true,
-			"key": "keys.legend.fight",
-			"text": "1-5 use an item    Shift+1-5 bottom row    A / D Move    Space Spin, then take the hit    Z undo    Tab read    Esc menu",
-			"where": "Strip at the top when a key does nothing, in a fight"
+			"key": "keys.tab",
+			"text": "Tab",
+			"where": "Key cap beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.shift",
+			"text": "Shift",
+			"where": "Key cap beside the bottom row of items"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.read",
+			"text": "Read",
+			"where": "After the Tab key cap, beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.wheel",
+			"text": "1-{n} read a monster    A / D go round    S items    Tab back to the fight",
+			"where": "Strip over the items while Tab has the wheel open for reading"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.hand",
+			"text": "1-5 read an item    Shift+1-5 bottom row    W monsters    Tab back to the fight",
+			"where": "Strip over the items while Tab has the items open for reading"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.read",
+			"text": "Read the monsters before you Move. Press Tab.",
+			"where": "Keyboard players, once: first fight"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.shift",
+			"text": "Hold Shift, then 1-5.",
+			"where": "Keyboard players, once: first item on the bottom row"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.tutorial_wheel",
+			"text": "Press Tab to read the monsters.",
+			"where": "Tutorial, keyboard players: when Nib asks for a monster hover"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.lesson.tutorial_hand",
+			"text": "Press Tab to read your items.",
+			"where": "Tutorial, keyboard players: when Nib asks for an item hover"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "settings.key_labels.on",
+			"text": "Key labels: on",
+			"where": "Settings toggle"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "settings.key_labels.off",
+			"text": "Key labels: off",
+			"where": "Settings toggle"
 		},
 		{
 			"cat": "Keys",

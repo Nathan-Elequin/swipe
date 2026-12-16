@@ -31,6 +31,7 @@ var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_speed: Button
 var _btn_hover_text: Button
+var _btn_key_labels: Button
 var _btn_fullscreen: Button
 var _btn_sound: Button
 var _btn_video: Button
@@ -120,6 +121,15 @@ func _build() -> void:
 	_rows.add_child(_btn_hover_text)
 	_hook_hover(_btn_hover_text)
 
+	## Key caps on the buttons and items in a fight.
+	_btn_key_labels = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_key_labels.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_key_labels.size = Vector2(ROW_W, ROW_H)
+	_btn_key_labels.text = _key_labels_text()
+	_btn_key_labels.pressed.connect(_on_key_labels)
+	_rows.add_child(_btn_key_labels)
+	_hook_hover(_btn_key_labels)
+
 	## Comfort: fill the screen. The label reads the real window state, because a browser
 	## can refuse the request or the player can leave fullscreen with Esc.
 	_btn_fullscreen = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -206,6 +216,8 @@ func _apply_page() -> void:
 		_btn_speed.visible = on_video
 	if _btn_hover_text:
 		_btn_hover_text.visible = on_video
+	if _btn_key_labels:
+		_btn_key_labels.visible = on_video
 	if _btn_fullscreen:
 		_btn_fullscreen.visible = on_video
 	for sl in _sliders.values():
@@ -281,7 +293,7 @@ func volume_slider(which: String) -> VolumeSlider:
 
 
 func toggle_buttons() -> Array:
-	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_fullscreen]
+	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_fullscreen]
 
 
 func apply_toggle_labels() -> void:
@@ -304,6 +316,8 @@ func apply_toggle_labels() -> void:
 		_btn_speed.text = _speed_text()
 	if _btn_hover_text:
 		_btn_hover_text.text = _hover_text_text()
+	if _btn_key_labels:
+		_btn_key_labels.text = _key_labels_text()
 	if _btn_fullscreen:
 		_btn_fullscreen.text = _fullscreen_text()
 	if _btn_sound:
@@ -382,6 +396,22 @@ func _speed_text() -> String:
 func _on_speed() -> void:
 	if _audio != null and _audio.has_method("set_game_speed"):
 		_audio.set_game_speed(GAME_SPEED.next(game_speed()))
+	apply_toggle_labels()
+
+
+func key_labels() -> bool:
+	return _audio == null or not ("key_labels" in _audio) or bool(_audio.key_labels)
+
+
+func _key_labels_text() -> String:
+	if key_labels():
+		return COPY.text("settings.key_labels.on", "Key labels: on")
+	return COPY.text("settings.key_labels.off", "Key labels: off")
+
+
+func _on_key_labels() -> void:
+	if _audio != null and _audio.has_method("set_key_labels"):
+		_audio.set_key_labels(not key_labels())
 	apply_toggle_labels()
 
 

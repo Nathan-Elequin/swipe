@@ -10437,7 +10437,8 @@ func _coach_facts() -> Dictionary:
 		"last_hint_spin": _coach_last_hint_spin,
 		"hand": hotbar.size(),
 		"hand_limit": HAND_LIMIT,
-		"hovered": home_cabin.has_coach_seen("hovered"),
+		## On the keyboard the Tab lesson says it instead (scripts/keys/key_play.gd).
+		"hovered": home_cabin.has_coach_seen("hovered") or (key_play != null and key_play.keys_on),
 		"blocked": home_cabin.has_coach_seen("blocked"),
 		"moved": home_cabin.has_coach_seen("moved"),
 		"undone": home_cabin.has_coach_seen("undone"),

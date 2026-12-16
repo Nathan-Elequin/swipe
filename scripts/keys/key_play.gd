@@ -8,6 +8,10 @@ extends CanvasLayer
 ## that can be pressed (scripts/keys/key_scan.gd finds them); pressing a label's key presses
 ## that thing. Tab steps through everything, showing what hovering would show; Enter picks.
 ##
+## In a fight the labels stay up for as long as the player is on the keyboard, and Tab opens
+## the wheel for reading: each monster gets a number, and nothing can be used until it closes.
+## Two things nobody would guess (Tab, and Shift for the bottom row) are taught once each.
+##
 ## A key the current screen already understands (Space, Esc, arrows in the cabin) is left
 ## alone. Moving the mouse puts everything away.
 
@@ -15,6 +19,7 @@ const SCAN := preload("res://scripts/keys/key_scan.gd")
 const FIGHT := preload("res://scripts/keys/key_fight.gd")
 const POINTER := preload("res://scripts/keys/key_pointer.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const TAG := preload("res://scripts/keys/key_tag.gd")
 const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
 
 const SHOW_MS := 4000
@@ -32,6 +37,11 @@ const LETTERS := "QWFGHJKLCVBNTUIOPXRSAD"
 const PLATE := Color("14100cee")
 const GOLD := Color("e8c36a")
 const CREAM := Color("f6ecd9")
+const QUIET := Color("8a7d6c")
+## A one-time lesson the player ignores for this many Spins is dropped for good.
+const LESSON_SPINS := 4
+## Wheel size on screen, for the Tab label, the numbers while reading and the lesson's ring.
+const RIM := 287.0
 
 ## True while this script is sending its own click, so nobody mistakes it for the mouse.
 static var sending: bool = false
@@ -57,7 +67,12 @@ var _cursor: Dictionary = {}
 var _cursor_at: Vector2 = Vector2.INF
 var _mouse_travel: float = 0.0
 var _row: float = 0.0
+## "" in play; "wheel" or "hand" while Tab has that part open for reading.
+var _reading: String = ""
+var _lesson: String = ""
+var _lesson_from: Dictionary = {}
 var _lifted: Array = []
+var _tags: Array = []
 
 
 func setup(p_main) -> void:
@@ -72,6 +87,7 @@ func setup(p_main) -> void:
 	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ink.draw.connect(_draw_ink)
 	add_child(_ink)
+	_tags = [TAG.put_on(main.btn_undo, "Z", Color("6bb3d9"), main.sfx), TAG.put_on(main.btn_redo, "Y", Color("c4a574"), main.sfx)]
 
 
 func _exit_tree() -> void:
@@ -156,7 +172,14 @@ func _press(key: String, shift: bool) -> bool:
 	_mouse_travel = 0.0
 	keys_on = true
 	refresh_targets()
+	if _reading != "":
+		if _can_read():
+			return _read_key(key, shift)
+		close_reading()
 	if key == "TAB":
+		if _can_read():
+			open_reading()
+			return true
 		return _step(-1 if shift else 1)
 	if key == "ENTER" and not _cursor.is_empty():
 		_use_cursor()
@@ -191,12 +214,16 @@ func _press_board(key: String, shift: bool) -> bool:
 	elif key == "ENTER":
 		want = "SPACE"
 	if want in ["UP", "DOWN"]:
-		return _jump_group(1 if want == "UP" else -1)
+		if _can_read():
+			open_reading("wheel" if want == "UP" else "hand")
+		return true
 	var t := _find(want)
 	if t.is_empty() and want in ["A", "D"]:
 		t = _find("LEFT" if want == "A" else "RIGHT")
 	if not t.is_empty() and (not bool(t.get("auto", false)) or showing()):
 		if not _settling(t):
+			if want.length() == 2 and want.begins_with("S"):
+				_learn("shift")
 			_fire(t)
 		return true
 	## A command key with nothing to do right now is not a lost player: no labels.
@@ -253,6 +280,7 @@ func put_away() -> void:
 	_mouse_travel = 0.0
 	keys_on = false
 	_shown_until = 0
+	_reading = ""
 	_drop_cursor(false)
 
 
@@ -404,15 +432,7 @@ func _send(ev: InputEvent) -> void:
 ## --- Tab: read without using ---
 
 func _stops() -> Array:
-	if not _board:
-		return _targets
-	var out: Array = fight.reading()
-	for t in _targets:
-		if bool(t.get("auto", false)):
-			var u: Dictionary = t.duplicate()
-			u["group"] = 4
-			out.append(u)
-	return out
+	return fight.picks() if _board else _targets
 
 
 func _same(a: Dictionary, b: Dictionary) -> bool:
@@ -437,25 +457,137 @@ func _step(dir: int) -> bool:
 	return true
 
 
-func _jump_group(dir: int) -> bool:
-	var stops := _stops()
-	var i := _cursor_index(stops)
-	var groups: Array = []
+## --- Tab in a fight: the wheel opens for reading ---
+
+func _can_read() -> bool:
+	return _board and main.phase in ["ready", "fighting"] and _question not in ["draft", "mode", "toss"]
+
+
+func reading() -> String:
+	return _reading
+
+
+func open_reading(part: String = "") -> void:
+	var lesson: Dictionary = _tutorial_read()
+	if part == "":
+		part = str(lesson.get("part", "wheel"))
+	if part == "wheel" and fight.monsters().is_empty():
+		part = "hand"
+	if part == "hand" and fight.hand().is_empty():
+		part = "wheel"
+	_reading = part
+	_shown_until = 0
+	_learn("read")
+	var stops := _read_stops()
+	if stops.is_empty():
+		close_reading()
+		return
+	var at: Dictionary = stops[0]
 	for s in stops:
-		if int(s.group) < 4 and not groups.has(int(s.group)):
-			groups.append(int(s.group))
-	if groups.is_empty():
-		return true
-	var g := 0
-	if i >= 0:
-		g = posmod(groups.find(int(stops[i].group)) + dir, groups.size())
-	elif dir > 0 and groups.size() > 1:
-		g = 1
-	for s in stops:
-		if int(s.group) == groups[g]:
-			_aim(s)
+		if lesson.has("want") and (lesson.want as Callable).call(s):
+			at = s
 			break
+	_aim(at)
+
+
+func close_reading() -> void:
+	_reading = ""
+	_drop_cursor()
+
+
+func _read_stops() -> Array:
+	return fight.monsters() if _reading == "wheel" else fight.hand()
+
+
+func _read_key(key: String, shift: bool) -> bool:
+	if key in ["TAB", "ESC", "SPACE", "ENTER"]:
+		close_reading()
+		## In a lesson Space still goes on with the lesson.
+		return not (key == "SPACE" and main.in_tutorial and main.tut != null and main.tut.visible)
+	if key in ["UP", "W"]:
+		open_reading("wheel")
+		return true
+	if key in ["DOWN", "S"]:
+		open_reading("hand")
+		return true
+	var stops := _read_stops()
+	if key in ["LEFT", "RIGHT", "A", "D"]:
+		## The wheel counts round to the left, the way the numbers go; the hand reads rightwards.
+		var back: bool = key in ["LEFT", "A"]
+		var dir: int = 1 if back == (_reading == "wheel") else -1
+		var i := _cursor_index(stops)
+		_aim(stops[posmod(maxi(i, 0) + dir, stops.size())])
+		return true
+	if key.is_valid_int():
+		if _reading == "wheel":
+			var n := int(key) - 1
+			if n >= 0 and n < stops.size():
+				_aim(stops[n])
+			return true
+		for s in stops:
+			if str(s.key) == ("S" + key if shift else key):
+				_aim(s)
 	return true
+
+
+## The tutorial line on screen that asks the player to hover something: which part Tab
+## should open, and which thing it means. Empty when it asks for nothing of the kind.
+func _tutorial_read() -> Dictionary:
+	if not main.in_tutorial or main.tut == null or not main.tut.visible:
+		return {}
+	var w: String = str(main.tut.wait)
+	if w == "hover_item":
+		var id: String = str(main.tut.focus_tag).trim_prefix("item:")
+		return {"part": "hand", "want": func(s: Dictionary) -> bool:
+			var uid: int = main._control_uid(s.node)
+			return main.hotbar.any(func(it) -> bool: return int(it.get("uid", -1)) == uid and str(it.get("card_id", "")) == id)}
+	if w.begins_with("hover_slice:"):
+		var mid: String = w.trim_prefix("hover_slice:")
+		return {"part": "wheel", "want": func(s: Dictionary) -> bool:
+			return s.has("seat") and str(main.wheel[s.seat].get("card_id", "")) == mid}
+	if w in ["hover", "hover_shift"]:
+		return {"part": "wheel", "want": func(s: Dictionary) -> bool:
+			return s.has("seat") and main._tutorial_hover_matches(int(s.seat))}
+	return {}
+
+
+## --- things taught once ---
+
+func labels_on() -> bool:
+	return TAG.wanted(main.sfx)
+
+
+func _learn(what: String) -> void:
+	if main.home_cabin != null and main.home_cabin.has_method("note_coach_seen"):
+		main.home_cabin.note_coach_seen("keys_" + what)
+
+
+func _knows(what: String) -> bool:
+	return main.home_cabin == null or main.home_cabin.has_coach_seen("keys_" + what)
+
+
+## Which one-time line is due now, or "".
+func _lesson_due() -> String:
+	if not keys_on or not labels_on() or not _board or _reading != "" or _question != "" or _row > 0.0:
+		return ""
+	if main.in_tutorial:
+		var t: Dictionary = _tutorial_read()
+		return "" if t.is_empty() else "tutorial_" + str(t.part)
+	if not _can_read():
+		return ""
+	var due := ""
+	if not _knows("read"):
+		due = "read"
+	elif main.phase == "fighting" and not _knows("shift") and not _second_row().is_empty():
+		due = "shift"
+	if due == "":
+		return ""
+	if not _lesson_from.has(due):
+		_lesson_from[due] = int(main._coach_spins)
+	elif int(main._coach_spins) - int(_lesson_from[due]) >= LESSON_SPINS:
+		_learn(due)
+		return ""
+	return due
 
 
 func _aim(t: Dictionary) -> void:
@@ -465,7 +597,7 @@ func _aim(t: Dictionary) -> void:
 
 
 func _point_of(t: Dictionary) -> Vector2:
-	if t.has("group") and int(t.group) < 4:
+	if t.has("group"):
 		return fight.point(t)
 	var c: Control = t.node
 	if t.has("at") and SCAN.rect_of(c).has_point(t.at):
@@ -502,7 +634,7 @@ func _use_cursor() -> void:
 	if not is_instance_valid(t.node):
 		_drop_cursor()
 		return
-	if t.has("group") and int(t.group) < 4 and _question != "" and Time.get_ticks_msec() - _question_at < SETTLE_MS:
+	if t.has("group") and _question != "" and Time.get_ticks_msec() - _question_at < SETTLE_MS:
 		return
 	_fire(t)
 
@@ -518,12 +650,20 @@ func _process(delta: float) -> void:
 		_question = q
 		_question_at = now
 		_scan_at = 0
+		if _reading != "":
+			close_reading()
 	_note_space()
 	_follow_cursor()
 	var shift: bool = Input.is_key_pressed(KEY_SHIFT) and not _typing()
 	if (keys_on or showing() or shift or _row > 0.0) and now - _scan_at > RESCAN_MS:
 		refresh_targets()
 	_sync_row(shift, delta)
+	if _reading != "" and (not _board or not main.phase in ["ready", "fighting"]):
+		close_reading()
+	_lesson = _lesson_due()
+	for t in _tags:
+		if t.visible != labels_on():
+			t.sync()
 	if keys_on or showing() or _row > 0.0 or not _cursor.is_empty():
 		_ink.visible = true
 		_ink.queue_redraw()
@@ -533,7 +673,7 @@ func _process(delta: float) -> void:
 
 ## Shift brings the bottom row forward: it lifts, gains a gold frame, and the top row dims.
 func _sync_row(shift: bool, delta: float) -> void:
-	var on: bool = shift and _board and _second_row().size() > 0 and fight.hand_open() and _question not in ["draft", "mode", "pending_mark"]
+	var on: bool = shift and _board and _reading != "wheel" and _second_row().size() > 0 and fight.hand_open() and _question not in ["draft", "mode", "pending_mark"]
 	var still: bool = main.home_cabin != null and bool(main.home_cabin.reduce_motion)
 	var real: float = delta / maxf(Engine.time_scale, 0.01)
 	_row = (1.0 if on else 0.0) if still else move_toward(_row, 1.0 if on else 0.0, real * 9.0)
@@ -563,13 +703,23 @@ func _second_row() -> Array:
 func _draw_ink() -> void:
 	var left: int = _shown_until - Time.get_ticks_msec()
 	var a: float = clampf(float(left) / FADE_MS, 0.0, 1.0)
+	if _typing():
+		return
 	if _row > 0.0:
 		_draw_rows()
+	if _reading != "":
+		_draw_reading()
+		return
+	var lasting: bool = keys_on and labels_on()
 	for t in _targets:
 		if t.key == "" or not is_instance_valid(t.node) or not t.node.is_visible_in_tree():
 			continue
-		var stays: bool = keys_on and str(t.tag) in ["item", "pick"] or bool(t.get("direct", false)) and keys_on
-		if str(t.tag) == "item" and int(t.row) == 1 and _row > 0.0:
+		var bottom: bool = str(t.tag) == "item" and int(t.row) == 1
+		## Undo and Redo wear their own key all the time.
+		if bool(t.get("fight", false)) and t.key in ["Z", "Y"] and labels_on():
+			continue
+		var stays: bool = keys_on and bool(t.get("direct", false)) or lasting and bool(t.get("fight", false)) and not bottom
+		if bottom and _row > 0.0:
 			stays = true
 		var alpha: float = 1.0 if stays else a
 		if alpha <= 0.0:
@@ -577,10 +727,112 @@ func _draw_ink() -> void:
 		if not bool(t.live):
 			alpha *= 0.45
 		_draw_label(t, alpha)
+	if _board and lasting and _question == "":
+		_draw_lasting()
 	if not _cursor.is_empty() and is_instance_valid(_cursor.node):
 		_draw_cursor()
-	if a > 0.0:
+	if a > 0.0 and not _board:
 		_draw_legend(a)
+	if _lesson != "":
+		_draw_lesson()
+
+
+## Shift beside the bottom row, and Tab beside the wheel.
+func _draw_lasting() -> void:
+	var row := _second_row()
+	if not row.is_empty() and _row <= 0.0 and not showing():
+		_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
+	if _can_read():
+		_cap_line(main.wheel_view.hub_center_global() + Vector2(214, -240), COPY.text("keys.tab", "Tab"), COPY.text("keys.read", "Read"), 14)
+
+
+func _shift_spot() -> Vector2:
+	var r := _union(fight.seats().slice(FIGHT.ROW, FIGHT.ROW * 2))
+	return Vector2(r.position.x - 38.0, r.get_center().y)
+
+
+func _cap(at: Vector2, word: String, rim: Color, px: int, alpha: float = 1.0) -> Rect2:
+	return TAG.cap(_ink, at, word, rim, px, alpha)
+
+
+## A key cap with a word after it, on a dark strip. `at` is the left middle.
+func _cap_line(at: Vector2, key: String, words: String, px: int) -> void:
+	var kw: float = maxf(px + 8.0, FONT.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 12.0)
+	var w: float = FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(PLATE, 0.8)
+	sb.set_corner_radius_all(7)
+	_ink.draw_style_box(sb, Rect2(at - Vector2(5, px * 0.5 + 8), Vector2(kw + w + 20.0, px + 16.0)))
+	_cap(at + Vector2(kw * 0.5, 0), key, QUIET, px)
+	_ink.draw_string(FONT, at + Vector2(kw + 7.0, px * 0.5 - 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, CREAM)
+
+
+## A number on every monster (or the usual keys on every item), and one line saying how to
+## get about. What is not being read steps back.
+func _draw_reading() -> void:
+	var stops := _read_stops()
+	var hand_box: Rect2 = main.hotbar_wrap.get_global_rect()
+	var line: String
+	if _reading == "wheel":
+		_ink.draw_rect(hand_box.grow(6.0), Color(0.03, 0.025, 0.02, 0.6))
+		var hub: Vector2 = main.wheel_view.hub_center_global()
+		for i in stops.size():
+			var s: Dictionary = stops[i]
+			var on: bool = not _cursor.is_empty() and _same(s, _cursor)
+			var at: Vector2 = _point_of(s)
+			if s.has("seat"):
+				at = hub + (at - hub).normalized() * RIM
+			_cap(at, str(i + 1), CREAM if on else GOLD, 20)
+		line = COPY.fill("keys.reading.wheel", {"n": stops.size()}, "1-{n} read a monster")
+	else:
+		for s in stops:
+			var r := SCAN.rect_of(s.node)
+			var low: bool = str(s.key).begins_with("S")
+			_cap(r.position + Vector2(5.0, -2.0), str(s.key).trim_prefix("S"), QUIET if low and _row < 0.5 else GOLD, 15)
+		if not _second_row().is_empty() and _row <= 0.0:
+			_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
+		line = COPY.text("keys.reading.hand", "1-5 read an item")
+	if not _cursor.is_empty() and is_instance_valid(_cursor.node) and not _cursor.has("seat"):
+		_draw_cursor()
+	_strip(line, Vector2(hand_box.get_center().x, hand_box.position.y - 14.0))
+
+
+func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
+	var px := 17
+	var w := FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var r := Rect2(at.x - w * 0.5 - 16.0, at.y - 16.0, w + 32.0, 32.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(PLATE, PLATE.a * alpha)
+	sb.border_color = Color(GOLD, 0.6 * alpha)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	_ink.draw_style_box(sb, r)
+	_ink.draw_string(FONT, r.position + Vector2(16, 22), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(CREAM, alpha))
+
+
+## The one-time line, on parchment, next to the thing it is about.
+func _draw_lesson() -> void:
+	var part := "hand" if _lesson in ["shift", "tutorial_hand"] else "wheel"
+	var words := COPY.text("keys.lesson." + _lesson, "Press Tab to read.")
+	var px := 20
+	var size := Vector2(FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 36.0, 44.0)
+	var view := get_viewport().get_visible_rect()
+	var at: Vector2
+	if part == "wheel":
+		var hub: Vector2 = main.wheel_view.hub_center_global()
+		_ink.draw_arc(hub, RIM + 18.0, 0.0, TAU, 96, GOLD, 5.0, true)
+		at = Vector2(view.end.x - size.x - 14.0, hub.y - 112.0)
+	else:
+		var r := _union(_second_row() if _lesson == "shift" else fight.seats())
+		_frame(r.grow(5.0), GOLD, 3)
+		at = Vector2(maxf(view.position.x + 8.0, _shift_spot().x - 36.0 - size.x), r.get_center().y - 22.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("f0e2c0")
+	sb.border_color = Color("8a5a2e")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(7)
+	_ink.draw_style_box(sb, Rect2(at, size))
+	_ink.draw_string(FONT, at + Vector2(18, 29), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a2414"))
 
 
 func _union(cards: Array) -> Rect2:
@@ -639,10 +891,15 @@ func _draw_label(t: Dictionary, alpha: float) -> void:
 		word = COPY.text("keys.space", "Space")
 	elif word == "ESC":
 		word = COPY.text("keys.esc", "Esc")
-	var px := 17
+	if bool(t.get("fight", false)) and word in ["LEFT", "RIGHT"]:
+		word = "A" if word == "LEFT" else "D"
+	if bool(t.get("fight", false)) and not showing():
+		## The quiet look: small, and only Space stands out.
+		bright = word == COPY.text("keys.space", "Space") or str(t.tag) == "pick" or (str(t.tag) == "item" and int(t.row) == 1)
+	var px := 17 if showing() or str(t.tag) == "pick" else 15
 	var arrow: bool = word in ["LEFT", "RIGHT"]
 	var w: float = 12.0 if arrow else FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var box := Vector2(maxf(24.0, w + 13.0 + (12.0 if shifted else 0.0)), 25.0)
+	var box := Vector2(maxf(px + 7.0, w + 13.0 + (12.0 if shifted else 0.0)), px + 8.0)
 	var at := _label_at(t)
 	var view := get_viewport().get_visible_rect()
 	var r := Rect2(at - box * 0.5, box)
@@ -689,20 +946,10 @@ func _draw_cursor() -> void:
 
 ## One line saying what the keys do here.
 func _draw_legend(a: float) -> void:
-	var words := COPY.text("keys.legend.fight" if _board else "keys.legend.menu", "")
-	if words == "":
-		return
-	var px := 17
-	var w := FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var view := get_viewport().get_visible_rect()
-	var r := Rect2(view.get_center().x - w * 0.5 - 16.0, view.position.y + 10.0, w + 32.0, 32.0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(PLATE, PLATE.a * a)
-	sb.border_color = Color(GOLD, 0.6 * a)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	_ink.draw_style_box(sb, r)
-	_ink.draw_string(FONT, r.position + Vector2(16, 22), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(CREAM, a))
+	var words := COPY.text("keys.legend.menu", "")
+	if words != "":
+		var view := get_viewport().get_visible_rect()
+		_strip(words, Vector2(view.get_center().x, view.position.y + 26.0), a)
 
 
 ## --- last resort ---

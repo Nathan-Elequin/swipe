@@ -148,31 +148,40 @@ func _turn(i: int, mid: Vector2) -> float:
 	return fposmod((main.wheel_view.slice_portrait_global(i) - mid).angle() - PI * 0.5, TAU)
 
 
-## What Tab steps through, in groups (Up and Down jump a group): hand, monsters from the
-## one you face, the next monster on the deck, then Take and Move.
-func reading() -> Array:
+## The cards of a loot or item-option choice, for Tab to step through.
+func picks() -> Array:
 	var out: Array = []
-	var by_node := {}
 	for t in targets():
-		by_node[t.node] = t
-	if question() in ["draft", "mode"]:
-		for t in targets():
-			out.append({"node": t.node, "group": 0, "act": t.act})
-		return out
-	for c in seats() + _cards(main.hotbar_overflow):
-		if c != null and main._control_uid(c) >= 0:
-			out.append({"node": c, "group": 0, "act": main.key_use_item.bind(main._control_uid(c))})
+		out.append({"node": t.node, "group": 0, "act": t.act})
+	return out
+
+
+## What the wheel has to read, going round from the monster you face, then the top of the deck.
+func monsters() -> Array:
+	var out: Array = []
 	var n: int = main.wheel.size()
 	for k in n:
 		var i: int = (maxi(main.facing_index, 0) + k) % n
 		if str(main.wheel[i].get("kind", "")) == "monster":
-			out.append({"node": main.wheel_view, "seat": i, "group": 1, "act": main._on_slice_clicked.bind(i)})
+			out.append({"node": main.wheel_view, "seat": i, "group": 1, "act": Callable(self, "_nothing")})
 	var d = main.dungeon_deck_ui
 	if d != null and d.is_visible_in_tree() and int(d.count) > 0:
 		out.append({"node": d, "deck": true, "group": 2, "act": Callable(self, "_nothing")})
-	for b in [main.take_arc, main.btn_move_left, main.btn_move_right, main.btn_spin]:
-		if by_node.has(b):
-			out.append({"node": b, "group": 3, "act": by_node[b].act})
+	return out
+
+
+## What the hand has to read: the same keys that would use each item.
+func hand() -> Array:
+	var out: Array = []
+	var s := seats()
+	for i in mini(s.size(), ROW * 2):
+		if s[i] != null:
+			out.append({"node": s[i], "group": 0, "key": ("" if i < ROW else "S") + str(i % ROW + 1), "act": Callable(self, "_nothing")})
+	var w := ROW
+	for c in _cards(main.hotbar_overflow):
+		if main._control_uid(c) >= 0:
+			w += 1
+			out.append({"node": c, "group": 0, "key": str(w), "act": Callable(self, "_nothing")})
 	return out
 
 
@@ -190,5 +199,7 @@ func point(t: Dictionary) -> Vector2:
 		return t.node.get_global_transform_with_canvas() * t.node._head_tip(t.node._arc_pts())
 	if t.node == main.take_arc:
 		return main._hover_tele_take_pos()
+	if t.node == main.btn_spin:
+		return t.node.get_global_transform_with_canvas() * Vector2(t.node.size.x * 0.5, t.node.size.y - 4.0)
 	var c: Control = t.node
 	return c.get_global_transform_with_canvas() * (c.size * 0.5)

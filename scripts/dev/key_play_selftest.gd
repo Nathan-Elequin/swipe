@@ -31,13 +31,15 @@ func _initialize() -> void:
 	await _space_takes_the_hit_but_not_at_once()
 	await _loot_is_one_and_two()
 	await _arrows_move_and_z_undoes()
-	await _tab_reads_and_enter_uses()
+	await _tab_reads_and_uses_nothing()
+	await _lessons_come_once()
+	await _labels_can_be_switched_off()
 	await _numbers_answer_a_question()
 	await _numbers_pick_a_target()
 	await _menu_by_labels()
 	await _typing_is_left_alone()
 	await _arrows_scroll_a_long_page()
-	lib.summary("KEY_PLAY", 12)
+	lib.summary("KEY_PLAY", 14)
 	quit(1 if not lib.fails.is_empty() else 0)
 
 
@@ -187,20 +189,83 @@ func _arrows_move_and_z_undoes() -> void:
 	main.in_delve = false
 
 
-func _tab_reads_and_enter_uses() -> void:
+func _tab_reads_and_uses_nothing() -> void:
 	await _stage(SEVEN)
 	var before: String = lib.snapshot()
+	var held: int = main.hotbar.size()
 	await _key(KEY_TAB)
-	await _key(KEY_TAB)
-	if keys._cursor.is_empty():
-		lib.fail("tab", "Tab did not point at anything")
+	if keys.reading() != "wheel" or int(keys._cursor.get("seat", -1)) != int(main.facing_index):
+		lib.fail("read", "Tab did not open the wheel on the monster you face")
 		return
-	if lib.snapshot() != before:
-		lib.fail("tab", "reading with Tab changed the fight")
-	var want := _seat_card(1)
-	await _key(KEY_ENTER)
-	if _has(want):
-		lib.fail("tab", "Enter did not use the item Tab was on (%s)" % want)
+	await _key(KEY_2)
+	var seat: int = int(keys._cursor.get("seat", -1))
+	if seat != int(keys.fight.monsters()[1].seat):
+		lib.fail("read", "2 did not read the second monster")
+	if int(main._hover_slice) != seat:
+		lib.fail("read", "reading a monster did not show its card")
+	await _key(KEY_D)
+	if int(keys._cursor.get("seat", -1)) != int(main.facing_index):
+		lib.fail("read", "D did not go back round to the first monster")
+	await _key(KEY_S)
+	await _key(KEY_3)
+	if keys.reading() != "hand" or main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[2]):
+		lib.fail("read", "S then 3 did not read the third item")
+	await _key(KEY_1, true)
+	if main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[5]):
+		lib.fail("read", "Shift+1 did not read the bottom row")
+	await _key(KEY_SPACE)
+	if keys.reading() != "" or keys.POINTER.active():
+		lib.fail("read", "Space did not close reading")
+	await _key(KEY_DOWN)
+	if keys.reading() != "hand":
+		lib.fail("read", "Down did not open the items")
+	await _key(KEY_TAB)
+	if keys.reading() != "":
+		lib.fail("read", "Tab did not close reading")
+	if lib.snapshot() != before or main.hotbar.size() != held:
+		lib.fail("read", "reading changed the fight")
+
+
+func _lessons_come_once() -> void:
+	await _stage(SEVEN)
+	var cab = main.home_cabin
+	cab.coach_seen.erase("keys_read")
+	cab.coach_seen.erase("keys_shift")
+	keys._lesson_from.clear()
+	for i in 3:
+		await process_frame
+	if keys._lesson != "":
+		lib.fail("lesson", "a mouse player was taught a key")
+	await _key(KEY_K)
+	await create_timer(0.3).timeout
+	if keys._lesson != "read":
+		lib.fail("lesson", "the Tab line did not come up (%s)" % keys._lesson)
+	await _key(KEY_TAB)
+	await _key(KEY_TAB)
+	await create_timer(0.3).timeout
+	if keys._lesson != "shift":
+		lib.fail("lesson", "the Shift line did not come next (%s)" % keys._lesson)
+	await _key(KEY_1, true)
+	await _key(KEY_K)
+	await create_timer(0.3).timeout
+	if keys._lesson != "":
+		lib.fail("lesson", "a lesson came back after it was learned (%s)" % keys._lesson)
+
+
+func _labels_can_be_switched_off() -> void:
+	await _stage(SEVEN)
+	var tag: Control = main.btn_undo.get_node("KeyTag")
+	if not tag.visible:
+		lib.fail("labels off", "Undo does not show its key")
+	main.sfx.set_key_labels(false)
+	await _key(KEY_2)
+	if tag.visible or keys._lesson != "":
+		lib.fail("labels off", "key labels stayed up after being switched off")
+	main.sfx.set_key_labels(true)
+	for i in 3:
+		await process_frame
+	if not tag.visible:
+		lib.fail("labels off", "Undo's key did not come back")
 
 
 ## Waits out the short pause a new question gets.
