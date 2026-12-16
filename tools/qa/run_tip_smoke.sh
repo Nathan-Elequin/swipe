@@ -284,7 +284,8 @@ check_gd export_exclude_preload_selftest.gd         # shipped scripts must not p
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
-check_gd pack_screen_selftest.gd PACK_SCREEN_OK strict          # pack screen: real ItemCards, bag fill
+check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
+check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

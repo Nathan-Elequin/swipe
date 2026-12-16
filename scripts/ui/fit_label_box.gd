@@ -25,6 +25,8 @@ static var _scene: PackedScene
 @export var font_color: Color = Color("f4ede3")
 @export var grow_to_text: bool = false
 @export var max_width: float = 420.0
+## With grow_to_text: also grow tall enough for every wrapped line at full size.
+@export var grow_tall: bool = false
 
 var fill_vars: Dictionary = {}
 var horizontal_alignment: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT:
@@ -340,5 +342,11 @@ func _grow_then_fit() -> void:
 	var h: float = maxf(sz.y + pad, float(max_font_size) + pad)
 	if sz.x + pad > cap:
 		h = maxf(h, float(max_font_size) * 2.4 + pad)
-	size = Vector2(w, h)
-	custom_minimum_size = size
+	if grow_tall:
+		var edge: float = float(patch_margin_top + patch_margin_bottom) if show_frame else 0.0
+		var side: float = float(patch_margin_left + patch_margin_right) if show_frame else 0.0
+		w = minf(cap, sz.x + pad + side + 8.0)
+		h = measure(font, _label.text, max_font_size, w - pad - side, true).y + pad + edge + 4.0
+	## Minimum first, or a box that was taller a moment ago cannot shrink.
+	custom_minimum_size = Vector2(w, h)
+	size = custom_minimum_size

@@ -15,9 +15,8 @@ func _init() -> void:
 	_check("Push deeper says the stakes", push_sub.to_lower().find("none of it comes home") >= 0)
 	_check("Push deeper no longer promises the whole hand", push_sub.to_lower().find("carry this hand") < 0)
 	var next_carry: String = COPY.fill("extract.next_carry", {"next": "Crystal Cavern"}, "")
-	_check("carry line names the next area", next_carry.find("Crystal Cavern") >= 0)
 	_check("carry line no longer promises the hand and a reroll", next_carry.to_lower().find("your hand") < 0 and next_carry.to_lower().find("1 reroll") < 0)
-	_check("carry line points at pips", next_carry.to_lower().find("pips") >= 0)
+	_check("the choice is spelled out: home with it, or soup", next_carry.to_lower().find("home") >= 0 and next_carry.to_lower().find("soup") >= 0)
 	var lesson: String = COPY.text("nib.lesson.loot_reroll", "")
 	_check("reroll lesson exists", lesson != "" and lesson.to_lower().find("reroll") >= 0)
 

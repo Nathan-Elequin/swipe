@@ -35,7 +35,7 @@ const OWNED := [
 	"scripts/cabin/will_overlay.gd",
 	"scripts/cabin/sack_peek.gd",
 	"scripts/cabin/held_map.gd",
-	"scripts/cabin/pack_screen.gd",
+	"scripts/cabin/soup_pot.gd",
 	"scripts/delve_draft.gd",
 	"scripts/fx/juice_ui.gd",
 	"scripts/fx/juice_home.gd",
@@ -180,9 +180,9 @@ func _run() -> void:
 	failed = _check(rows, failed, "map_bound_tween",
 		map_src.find("AwaitUtil.bound_tween") >= 0) or failed
 
-	var carry_src := FileAccess.get_file_as_string("res://scripts/cabin/pack_screen.gd")
-	failed = _check(rows, failed, "carry_ghost_flight",
-		carry_src.find("_fly_card_ghost") >= 0) or failed
+	var soup_src := FileAccess.get_file_as_string("res://scripts/cabin/soup_pot.gd")
+	failed = _check(rows, failed, "soup_items_fly_in",
+		soup_src.find("func _throw(") >= 0) or failed
 
 	var draft_src := FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
 	failed = _check(rows, failed, "draft_present_juice",

@@ -1870,7 +1870,7 @@
 		{
 			"cat": "Extract",
 			"key": "extract.next_carry",
-			"text": "Next: {next}. Your pips decide what comes with you.",
+			"text": "Climb home with it all, or make soup and go deeper.",
 			"where": "Extract carry-forward when next stamp already live"
 		},
 		{
@@ -3672,7 +3672,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.deeper_sub",
-			"text": "Keep your sack. Dungeon {n} is waiting.",
+			"text": "Everything you hold goes in the soup first. Dungeon {n} is waiting.",
 			"where": "Hole hover sub-line"
 		},
 		{
@@ -3699,7 +3699,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "rope.loot_tip",
-			"text": "Go deeper for rarer items and worse foes. Keep what you hold. Die, and none of it comes home.",
+			"text": "Go deeper for rarer items and worse foes. What you hold goes in the soup. Die, and none of it comes home.",
 			"where": ""
 		},
 		{
@@ -3713,7 +3713,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.next.sub",
-			"text": "Keep your sack. Dungeon {n} is waiting.",
+			"text": "Everything you hold goes in the soup first. Dungeon {n} is waiting.",
 			"where": "Rope exit Delve hover / confirm body ({n}=cleared+1)"
 		},
 		{
@@ -7619,123 +7619,11 @@
 			"cat": "Title"
 		},
 		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.title",
-			"text": "Pack for the next delve",
-			"where": "Carry-3 overlay headline"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.hint",
-			"text": "Packing costs pips: Common 2, Uncommon 4, Rare 6. Leaving an item pays back half. Unspent pips are saved for the next portal.",
-			"where": "Pack screen hint (pip purse)"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.keeping",
-			"text": "Gold and blue pips are yours to spend. Hollow pips are what leaving items pays back.",
-			"where": "Pack screen pip legend (pip purse)"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.leave",
-			"text": "leave",
-			"where": "Carry-3 leave-pool chip"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.delve",
-			"text": "Delve",
-			"where": "Carry-3 overlay Delve button"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.ready",
-			"text": "READY",
-			"where": "Pack screen Delve caption when the bag is affordable"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.overlay.locked",
-			"text": "Not enough pips",
-			"where": "Pack screen Delve caption when the bag costs more than the purse"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.reminder.title",
-			"text": "Hang on — pack first?",
-			"where": "Carry-3 reminder title"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.reminder.body",
-			"text": "Your bag already holds what fits, best first. Open it to choose, or go as is. Whatever you leave behind turns into saved pips.",
-			"where": "Portal reminder when the bag was never opened"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.reminder.okay",
-			"text": "Open bag",
-			"where": "Carry-3 reminder Okay"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry3.reminder.continue",
-			"text": "Go as is",
-			"where": "Portal reminder: walk through with the default bag"
-		},
-		{
-			"cat": "Carry3",
-			"draft": true,
-			"key": "carry.lasttrip.tip",
-			"text": "Last trip: turns into pips at the next portal.",
-			"where": "Item hover line for an item carried through one portal"
-		},
-		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.loot_reroll",
 			"text": "Bigger monsters carry better loot. Don't fancy either one? Reroll deals you a fresh pair. You don't get many, so spend them where it counts.",
 			"where": "Nib, first item offer that has a Reroll"
-		},
-		{
-			"cat": "Nib",
-			"draft": true,
-			"key": "nib.lesson.carry_pips",
-			"text": "Packing costs pips. The portal hands you eight every time, and anything you leave behind pays back half. Save some now, carry more later. One catch: nothing makes the trip twice. Carry something once and the portal buys it off you next time.",
-			"where": "Nib, first time the pack screen opens"
-		},
-		{
-			"cat": "Nib",
-			"draft": true,
-			"key": "nib.lesson.carry_expire",
-			"text": "Ooh, did you see that? Those already had their second dungeon, so the portal paid full price for them. They still come home with us if we climb.",
-			"where": "Nib, first time a last-trip item pays out on entering the room"
-		},
-		{
-			"cat": "Rope",
-			"draft": true,
-			"key": "rope.bag",
-			"text": "Pack your bag",
-			"where": "Room bag hover title (pip purse)"
-		},
-		{
-			"cat": "Rope",
-			"draft": true,
-			"key": "rope.bag.sub",
-			"text": "Spend pips to carry items deeper",
-			"where": "Room bag hover body"
 		},
 		{
 			"cat": "Rope",
@@ -7750,6 +7638,188 @@
 			"key": "rope.map.sub",
 			"text": "See what waits below (M)",
 			"where": "Pinned map hover body"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.home.too_late",
+			"text": "You've had your soup. Down you go.",
+			"where": "Ladder hover after the soup has been cooked"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "rope.next.fed",
+			"text": "Dungeon {n} is waiting.",
+			"where": "Portal hover after the soup has been cooked"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sign",
+			"text": "{grandpa|poss} BIG SOUP POT. For soup. NOT a cauldron.",
+			"where": "Bartleby's sign beside the pot in the rest room"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pot",
+			"text": "The soup pot",
+			"where": "Pot hover title"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pot.sub",
+			"text": "Throw in everything you hold and make soup. Better items, better soup. No climbing home after.",
+			"where": "Pot hover body before cooking"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pot.empty",
+			"text": "Licked clean. The portal is waiting.",
+			"where": "Pot hover body after cooking"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pot.cold",
+			"text": "Stone cold. No soup until that portal wakes up.",
+			"where": "Pot hover body when the portal is dead"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.vitals",
+			"text": "Comes down with you",
+			"where": "Title over the HP and Moves board in the rest room"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.toss",
+			"text": "In it goes. All of it.",
+			"where": "Line while items fly into the pot"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.brew.1",
+			"text": "Simmer gently, the recipe says.",
+			"where": "Line while the pot boils (one of three)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.brew.2",
+			"text": "It's supposed to glow. That's the leeks.",
+			"where": "Line while the pot boils (one of three)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.brew.3",
+			"text": "Stir until it stops screaming. Then serve.",
+			"where": "Line while the pot boils (one of three)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.nothing",
+			"text": "That's just hot water.",
+			"where": "Line when nothing thrown in was worth a pip"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.done",
+			"text": "Soup's done. Down you go.",
+			"where": "Line once every reward is handed over"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.gain.hp",
+			"text": "+1 HP",
+			"where": "Floats off the HP board when the soup heals"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.gain.move",
+			"text": "+1 Move",
+			"where": "Floats off the Moves board"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pick.item",
+			"text": "{rank} helping. Take one.",
+			"where": "Title over an item pick from the soup ({rank} = Common, Uncommon, Rare)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.pick.utility",
+			"text": "Something useful was stuck to the bottom. Take one.",
+			"where": "Title over a utility item pick from the soup"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.banish.title",
+			"text": "One {rank} smelled the soup and won't be coming. Which?",
+			"where": "Title over the pick of which monster leaves the next dungeon ({rank} = Minion, Elite, Boss)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.banish.stats",
+			"text": "Attack {attack}   HP {hp}",
+			"where": "Numbers on a monster in that pick"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.banish.gone",
+			"text": "Not hungry!",
+			"where": "Stamped on the monster that leaves"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.rank.minion",
+			"text": "Minion",
+			"where": "Monster rank"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.rank.elite",
+			"text": "Elite",
+			"where": "Monster rank"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.rank.boss",
+			"text": "Boss",
+			"where": "Monster rank"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.soup_pot",
+			"text": "Ooh, he left a note! 'This is my big soup pot. Throw in all you've got, stir, and have a bowl before you go deeper. It is NOT a cauldron.'",
+			"where": "Nib, first rest room with an open portal (1 of 2)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.soup_pot.2",
+			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
+			"where": "Nib, first rest room with an open portal (2 of 2)"
 		}
 	],
 	"updated": "2026-11-17"

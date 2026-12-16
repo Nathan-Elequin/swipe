@@ -1,0 +1,92 @@
+extends SceneTree
+## The soup pot's arithmetic: what items pay, that every pip is spent on something
+## useful, and that low health really does pull pips toward HP and away from Moves.
+## Run: godot --headless --path . --script res://scripts/dev/soup_rules_selftest.gd
+## Expect SOUP_RULES_OK. SOUP_TABLE=1 also prints average pots.
+
+const R := preload("res://scripts/soup_rules.gd")
+const DEALT := {1: 5, 2: 3, 3: 2}
+
+var failed := false
+
+
+func _init() -> void:
+	## --- What items pay. ---
+	_check("Common 2, Uncommon 4, Rare 6", R.pays(_it(1)) == 2 and R.pays(_it(2)) == 4 and R.pays(_it(3)) == 6)
+	_check("Keep pays 1 at any rank", R.pays(_it(1, true)) == 1 and R.pays(_it(3, true)) == 1)
+	_check("tokens and curses pay 0", R.pays({"card_id": "marble", "pack_tier": 1, "junk": true}) == 0)
+	_check("Grandpa's Lantern pays 0", R.pays({"card_id": "tithe_lantern", "pack_tier": 3}) == 0)
+	_check("a hand adds up", R.total([_it(1), _it(2), _it(3), _it(2, true)]) == 13)
+
+	## --- Every pot is legal. ---
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var bad := ""
+	for n in 6000:
+		var pips: int = rng.randi_range(0, 40)
+		var hp: int = rng.randi_range(1, 6)
+		var room: int = rng.randi_range(0, 4)
+		var ctx := {"hp": hp, "hp_max": 6, "room": room, "utility": rng.randf() < 0.5, "banish": DEALT}
+		var pot: Dictionary = R.cook(pips, ctx, rng)
+		var c := _count(pot)
+		if int(c.cost) + int(pot.left) != pips:
+			bad = "pips lost"
+		if hp + int(c.hp) > 6:
+			bad = "healed past full"
+		if int(c.move) > R.MAX_MOVES_PER_POT:
+			bad = "too many Moves"
+		if int(c.item) + int(c.utility) > room:
+			bad = "more items than fit"
+		if int(c.utility) > 1 or (int(c.utility) > 0 and not bool(ctx.utility)):
+			bad = "utility pick with nothing in it"
+		if room > 0 and pips >= 2 and int(c.item) < 1:
+			bad = "no item pick although it could be paid for"
+		if int(c.banish) > 3:
+			bad = "sent away more than one of a rank"
+		if int(pot.left) > 0 and (hp + int(c.hp) < 6 or int(c.move) < R.MAX_MOVES_PER_POT):
+			bad = "pips left over while HP or Moves were still for sale"
+	_check("6000 random pots are legal%s" % ("" if bad == "" else ": " + bad), bad == "")
+	var one: Dictionary = R.cook(9, {"hp": 6, "hp_max": 6, "room": 0, "banish": {1: 1, 2: 1, 3: 1}}, rng)
+	_check("no pick of two from a single monster", int(_count(one).banish) == 0)
+
+	## --- The health curve. ---
+	for hp in range(1, 5):
+		_check("HP pull grows as health falls (%d)" % hp, R.hp_weight(hp, 6) > R.hp_weight(hp + 1, 6))
+		_check("Move pull shrinks as health falls (%d)" % hp, R.move_weight(hp, 6) < R.move_weight(hp + 1, 6))
+	_check("one short of full: HP and Moves about even", absf(R.hp_weight(5, 6) - R.move_weight(5, 6)) < 0.2)
+	_check("full health never buys HP", R.hp_weight(6, 6) == 0.0)
+	_check("at 1 HP a Move is at least 50 times less likely than HP", R.hp_weight(1, 6) > 50.0 * R.move_weight(1, 6))
+
+	if OS.get_environment("SOUP_TABLE") != "":
+		for pips in [4, 10, 18, 28]:
+			for hp in [1, 2, 3, 5, 6]:
+				var s := {"hp": 0, "move": 0, "item": 0, "utility": 0, "banish": 0}
+				var none := 0
+				for n in 4000:
+					var c2 := _count(R.cook(pips, {"hp": hp, "hp_max": 6, "room": 4, "utility": true, "banish": DEALT}, rng))
+					for k in s:
+						s[k] += int(c2[k])
+					if int(c2.hp) == 0:
+						none += 1
+				print("%2d pips at %d HP: +%.2f HP, +%.2f Moves, %.2f picks, %.2f utility, %.2f sent away; no healing %d%%" % [
+					pips, hp, s.hp / 4000.0, s.move / 4000.0, s.item / 4000.0, s.utility / 4000.0, s.banish / 4000.0, none / 40])
+	print("SOUP_RULES_FAIL" if failed else "SOUP_RULES_OK")
+	quit(1 if failed else 0)
+
+
+func _it(r: int, keeps: bool = false) -> Dictionary:
+	return {"card_id": "x", "pack_tier": r, "keeps": keeps}
+
+
+func _count(pot: Dictionary) -> Dictionary:
+	var c := {"hp": 0, "move": 0, "item": 0, "utility": 0, "banish": 0, "cost": 0}
+	for o in pot.orders:
+		c[str(o.kind)] += 1
+		c["cost"] += int(o.cost)
+	return c
+
+
+func _check(label: String, ok: bool) -> void:
+	if not ok:
+		failed = true
+	print("%s %s" % ["PASS" if ok else "FAIL", label])

@@ -175,14 +175,21 @@ func _play_present_juice() -> void:
 	glint.size = Vector2(36, maxf(8.0, size.y))
 	glint.position = Vector2(-40, 0)
 	glint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glint.z_index = 30
-	add_child(glint)
+	## A panel stretches its own children to fill it, so the sweep runs inside a
+	## clipped holder: a thin gleam across the cards, never a slab beside them.
+	var pane := Control.new()
+	pane.clip_contents = true
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.z_index = 30
+	add_child(pane)
+	pane.add_child(glint)
+	glint.size.y = 600.0
 	var twg := JuiceUi.process_tween(self)
 	if twg != null:
 		twg.tween_property(glint, "position:x", size.x + 20.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		twg.tween_callback(func() -> void:
-			if is_instance_valid(glint):
-				glint.queue_free()
+			if is_instance_valid(pane):
+				pane.queue_free()
 		)
 
 

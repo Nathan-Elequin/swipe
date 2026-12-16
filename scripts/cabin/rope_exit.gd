@@ -4,21 +4,17 @@ extends Control
 signal climb
 signal deeper
 signal peek
-## Carry-3: player clicked the room bag (only spawned when over cap).
-signal carry_bag_pressed
 ## Campaign: hover/focus Push while this biome's cabinet is under quota.
 signal push_blocked
 ## Campaign: player accepted Nib's "take me home" on the Push interrupt.
 signal push_home
-## Pip purse room: player clicked the map pinned on the cavern wall.
+## Player clicked the map pinned on the cavern wall.
 signal map_pressed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const GATE_PORTAL_SCR := preload("res://scripts/cabin/gate_portal.gd")
-const PIP_ROW := preload("res://scripts/ui/pip_row.gd")
-const HOURGLASS := preload("res://scripts/ui/hourglass_badge.gd")
+const SOUP_POT := preload("res://scripts/cabin/soup_pot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
-const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 ## Grandpa's map pinned on the wall between the ladder and the portal.
 const MAP_PINNED := Rect2(944, 372, 200, 150)
 const PX := 4.0
@@ -99,22 +95,14 @@ var _arch_lights_lit: int = 0
 var _arch_lights: Array = []
 var _floor_satchel: Control = null
 var _loot_grid: Control = null
-## Pip purse: closed pack bag in the transition room (every room the portal is alive).
-var _carry_bag: Control = null
-var _carry_bag_tex: TextureRect = null
-var _carry_bag_badge: TextureRect = null
-## Pips left in the purse, shown as a small pip cluster above the bag.
-var _carry_bag_packed: int = 0
-var _carry_bag_pips = null ## PipRow
 ## Grandpa's map pinned on the wall (campaign only).
 var _map_pinned: TextureRect = null
 var _map_hit: Control = null
-## True while last-trip items fly into the portal on arrival.
-var _purse_anim_running: bool = false
-## Bumped by each payout run and by hide_exit so a stale run stops at its next step.
-var _purse_anim_seq: int = 0
-## Set by main: true while a screen above the room (pack screen, bag reminder) owns input.
-## A click must never fall through it onto Climb / Delve / bag / map.
+## Bartleby's soup pot (scripts/cabin/soup_pot.gd). Main drives it.
+var soup
+## Endless has no way home: no ladder, no climbing.
+var _endless: bool = false
+## Set by main: true while the pot is cooking. A click must never reach Climb / Delve / map.
 var input_blocker: Callable = Callable()
 ## Imported for a follow-up socket-fill puzzle; not shown in v1.
 var _socket_filled_tex: Texture2D
@@ -141,9 +129,6 @@ const GATE_APERTURE := Rect2(1244, 443, 256, 448)
 const GATE_FLOOR_SHADOW := Rect2(1252, 868, 240, 56)
 ## Open satchel by the dead portal (left of arch feet). Prefer satchel_open art (256×168).
 const SATCHEL_FLOOR := Rect2(980, 780, 256, 168)
-## Carry-3 closed bag (Pixel B pack). Measured from room_bag_idle_1680 mockup.
-const CARRY_BAG_FLOOR := Rect2(1144, 624, 192, 160)
-const CARRY_BADGE_SZ := Vector2(28, 28)
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
 ## floor_grid_cell is 60×60 with 76 px pitch (gap 16).
 const SATCHEL_GRID_ORIGIN := Vector2(1108, 900) ## center of first row
@@ -151,9 +136,10 @@ const SATCHEL_CELL := 60.0
 const SATCHEL_GRID_GAP := 16.0
 const SATCHEL_GRID_COLS := 5
 const SATCHEL_ITEM := 64.0
-## Climb hits: full ladder column + floor rope coil (same Climb handler).
+## Climb hit: the full ladder column.
 const LADDER_HIT := Rect2(721, 0, 200, 920)
-const ROPE_COIL_HIT := Rect2(620, 820, 160, 140)
+const EXIT_SIGN := Rect2(920, 204, 232, 140)
+const SOUP_SIGN := Rect2(24, 408, 348, 184)
 const HOT_MOD := Color(1.12, 1.1, 0.95, 1.0)
 const HOT_IDLE := Color(1, 1, 1, 1)
 const LADDER_IDLE_FPS := 1000.0 / 220.0
@@ -261,6 +247,9 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_build_hover_tip()
 	_build_hotspots()
 	_build_pinned_map()
+	soup = SOUP_POT.new()
+	add_child(soup)
+	soup.setup(self, cabin)
 	_dialog = preload("res://scripts/cabin/cabin_dialog.gd").new()
 	_dialog.setup(cabin)
 	_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -688,11 +677,11 @@ func _rank_color(tier: int) -> Color:
 
 func hide_exit() -> void:
 	visible = false
-	_purse_anim_running = false
-	_purse_anim_seq += 1
+	position = Vector2.ZERO
+	if soup:
+		soup.cancel()
 	_hide_exit_tip()
 	_clear_loot()
-	_clear_carry_bag()
 	_hide_nib()
 	_kill_climb_hot_tw()
 	_reset_climb_wipe()
@@ -800,16 +789,6 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		if bool(row.get("is_new", false)):
 			_add_gold_star(cell, Vector2(SATCHEL_CELL - 24.0, -4.0))
 		cell.set_meta("uid", int(row.get("uid", -1)))
-		## Pip purse: last-trip items paid out on entry. They still go home on Climb,
-		## so they stay on the floor with a gold hourglass stamp.
-		if bool(row.get("last_trip", false)):
-			var hg: Control = HOURGLASS.new()
-			hg.name = "LastTrip"
-			hg.size = Vector2(22, 26)
-			hg.position = Vector2(-8.0, -6.0)
-			hg.z_index = 3
-			cell.add_child(hg)
-			cell.set_meta("last_trip", true)
 		var cid := str(row.get("id", ""))
 		var tip_name := str(row.get("name", cid))
 		cell.mouse_entered.connect(_on_loot_icon_hover.bind(cid, tip_name, cell))
@@ -892,9 +871,36 @@ func set_chrome_visible(on: bool) -> void:
 
 
 func _on_climb() -> void:
-	if _interrupt_open or _busy:
+	if _interrupt_open or _busy or _endless:
+		return
+	## Everything went in the pot and the pot paid for it: no turning back now.
+	if _soup_eaten():
+		KIT.cue(cabin.sfx if cabin else null, &"cabin.locked")
 		return
 	_do_climb()
+
+
+func _soup_eaten() -> bool:
+	var host = get_parent()
+	return host != null and host.has_method("soup_done") and bool(host.soup_done())
+
+
+## Busy with a walk, a climb or a line of Nib's.
+func is_busy() -> bool:
+	return _busy or _interrupt_open
+
+
+## Nib is talking in this room.
+func lesson_open() -> bool:
+	## Still fading counts: a line started now would be hidden by the last one closing.
+	return _dialog != null and _dialog.visible
+
+
+func item_tex(it: Dictionary) -> Texture2D:
+	var host = get_parent()
+	if host != null and host.has_method("_item_icon_tex"):
+		return host._item_icon_tex(it, str(it.get("card_id", "")))
+	return null
 
 
 func _on_deeper() -> void:
@@ -904,107 +910,11 @@ func _on_deeper() -> void:
 		## Dead portal: fizzle + shake. No dialogue, no progress block.
 		_fizzle_dead_portal()
 		return
-	## Carry-3: Main may show reminder / block over-packed / commit selection first.
+	## Everything goes in the soup pot before anyone walks through.
 	var host = get_parent()
-	if host != null and host.has_method("pack_on_portal_click"):
-		var action: String = str(host.pack_on_portal_click())
-		if action == "reminder" or action == "blocked":
-			return
+	if host != null and host.has_method("soup_on_portal_click") and not bool(host.soup_on_portal_click()):
+		return
 	_do_deeper()
-
-
-## Pip purse room bag: every room while a commit is pending and the portal can
-## be walked through. pips_left = purse minus what the bag already costs.
-func sync_carry_bag(show_bag: bool, pips_left: int = 0) -> void:
-	_carry_bag_packed = maxi(0, pips_left)
-	if not show_bag or (_campaign_mode and not _can_push):
-		_clear_carry_bag()
-		return
-	if _carry_bag == null or not is_instance_valid(_carry_bag):
-		_build_carry_bag()
-	if _carry_bag:
-		_carry_bag.visible = true
-	## Hold the cluster still while the arrival payout is counting pips in.
-	if not _purse_anim_running:
-		set_carry_bag_badge(_carry_bag_packed)
-
-
-## Pip cluster above the room bag: pips still free to spend (no numbers).
-func set_carry_bag_badge(pips_left: int) -> void:
-	_carry_bag_packed = maxi(0, pips_left)
-	if _carry_bag_badge != null:
-		_carry_bag_badge.visible = false
-	if _carry_bag_pips == null or not is_instance_valid(_carry_bag_pips):
-		return
-	_carry_bag_pips.set_pips(0, _carry_bag_packed, 0)
-	_place_bag_pips()
-
-
-func _place_bag_pips() -> void:
-	if _carry_bag_pips == null or not is_instance_valid(_carry_bag_pips):
-		return
-	var sz: Vector2 = _carry_bag_pips.needed_size()
-	_carry_bag_pips.size = sz
-	_carry_bag_pips.position = Vector2((CARRY_BAG_FLOOR.size.x - sz.x) * 0.5, -sz.y - 8.0)
-
-
-func _build_carry_bag() -> void:
-	_clear_carry_bag()
-	_carry_bag = Control.new()
-	_carry_bag.name = "PackRoomBag"
-	_carry_bag.position = CARRY_BAG_FLOOR.position
-	_carry_bag.size = CARRY_BAG_FLOOR.size
-	_carry_bag.mouse_filter = Control.MOUSE_FILTER_STOP
-	_carry_bag.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_carry_bag.z_index = 18
-	_carry_bag_tex = TextureRect.new()
-	_carry_bag_tex.name = "BagTex"
-	_carry_bag_tex.texture = KIT.ui_tex("carry3/bag_idle")
-	_carry_bag_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_carry_bag_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_carry_bag_tex.stretch_mode = TextureRect.STRETCH_SCALE
-	_carry_bag_tex.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_carry_bag_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_carry_bag.add_child(_carry_bag_tex)
-	_carry_bag_badge = TextureRect.new()
-	_carry_bag_badge.name = "Badge"
-	_carry_bag_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_carry_bag_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_carry_bag_badge.stretch_mode = TextureRect.STRETCH_SCALE
-	_carry_bag_badge.size = CARRY_BADGE_SZ
-	_carry_bag_badge.position = Vector2(CARRY_BAG_FLOOR.size.x - CARRY_BADGE_SZ.x + 4.0, -6.0)
-	_carry_bag_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_carry_bag_badge.visible = false
-	_carry_bag.add_child(_carry_bag_badge)
-	_carry_bag_pips = PIP_ROW.new()
-	_carry_bag_pips.name = "BagPips"
-	_carry_bag_pips.pip_d = 12.0
-	_carry_bag_pips.gap = 4.0
-	_carry_bag_pips.z_index = 2
-	_carry_bag.add_child(_carry_bag_pips)
-	_carry_bag.mouse_entered.connect(_on_carry_bag_hover.bind(true))
-	_carry_bag.mouse_exited.connect(_on_carry_bag_hover.bind(false))
-	_carry_bag.gui_input.connect(_on_carry_bag_input)
-	add_child(_carry_bag)
-
-
-func _clear_carry_bag() -> void:
-	if _carry_bag != null and is_instance_valid(_carry_bag):
-		_carry_bag.queue_free()
-	_carry_bag = null
-	_carry_bag_tex = null
-	_carry_bag_badge = null
-	_carry_bag_pips = null
-
-
-func _on_carry_bag_hover(on: bool) -> void:
-	if _carry_bag_tex == null:
-		return
-	_carry_bag_tex.texture = KIT.ui_tex("carry3/bag_hover" if on else "carry3/bag_idle")
-	if on:
-		_show_exit_tip("rope.bag", "rope.bag.sub", {}, _carry_bag)
-	elif _hover_tip_hit == _carry_bag:
-		_hide_exit_tip()
 
 
 ## --- Pinned map ------------------------------------------------------------
@@ -1056,168 +966,10 @@ func _set_map_hot(on: bool, hit: Control = null) -> void:
 
 
 func _on_map_click() -> void:
-	if _purse_anim_running or _input_blocked():
+	if _input_blocked():
 		return
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.map_pin")
 	map_pressed.emit()
-
-
-## --- Pip purse arrival -----------------------------------------------------
-
-func _purse_reduce_motion() -> bool:
-	if JuiceUi.reduce_motion_enabled(self):
-		return true
-	return cabin != null and "reduce_motion" in cabin and bool(cabin.get("reduce_motion"))
-
-
-## Room just opened. Last-trip items: a glowing copy of each rises off the
-## floor haul, spins into the portal, the portal flares and throws pips that
-## land on the room bag. The floor items stay (Climb still takes them home).
-## Then the bag counts up to pips_left. Blocks Climb / Delve while it plays.
-func play_carry_purse_arrival(expiring_uids: Array, expire_pips: int, pips_left: int) -> void:
-	## Each run gets a token: leaving the room (hide_exit) or a newer run makes this one stop
-	## quietly instead of touching a bag or floor cells that were rebuilt or freed meanwhile.
-	_purse_anim_seq += 1
-	var seq: int = _purse_anim_seq
-	if not visible or _carry_bag == null or not is_instance_valid(_carry_bag):
-		set_carry_bag_badge(pips_left)
-		return
-	var cells: Array = _haul_cells_for(expiring_uids)
-	if cells.is_empty() or expire_pips <= 0:
-		_bag_pips_pop(pips_left)
-		return
-	_purse_anim_running = true
-	_busy = true
-	var before: int = maxi(0, pips_left - expire_pips)
-	set_carry_bag_badge(before)
-	var sfx = cabin.sfx if cabin else null
-	var aperture := _layout_rect("GateAperture", GATE_APERTURE)
-	var core: Vector2 = aperture.position + aperture.size * Vector2(0.5, 0.45)
-	if _purse_reduce_motion():
-		for c in cells:
-			_glow_flash(c)
-		KIT.cue(sfx, &"cabin.shelf_chime")
-		await get_tree().create_timer(0.25, true, false, true).timeout
-		if not _purse_anim_alive(seq):
-			return
-		_end_purse_anim(pips_left)
-		return
-	await get_tree().create_timer(0.35, true, false, true).timeout
-	if not _purse_anim_alive(seq):
-		return
-	## The room refreshes often and rebuilds the floor haul: look the cells up again.
-	cells = _haul_cells_for(expiring_uids)
-	## 1) Rise + glow on the floor, one after another.
-	var ghost_ids: Array = []
-	for i in cells.size():
-		var cell: Control = cells[i]
-		var icon: TextureRect = cell.get_node_or_null("Icon") as TextureRect
-		var g := TextureRect.new()
-		g.name = "ExpireGhost"
-		g.texture = icon.texture if icon else null
-		g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		g.size = Vector2(SATCHEL_ITEM, SATCHEL_ITEM)
-		g.pivot_offset = g.size * 0.5
-		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		g.modulate = Color(1.6, 1.4, 0.7, 0.0)
-		g.z_index = 60
-		add_child(g)
-		g.global_position = cell.global_position + Vector2(-4.0, -10.0)
-		ghost_ids.append(g.get_instance_id())
-		var rise := JuiceUi.process_tween(self)
-		rise.bind_node(g)
-		rise.tween_interval(0.12 * float(i))
-		rise.tween_property(g, "modulate:a", 1.0, 0.12)
-		rise.parallel().tween_property(g, "position:y", g.position.y - 70.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		rise.parallel().tween_property(g, "scale", Vector2.ONE * 1.25, 0.32)
-	KIT.cue(sfx, &"cabin.item_pop")
-	await get_tree().create_timer(0.32 + 0.12 * float(ghost_ids.size()), true, false, true).timeout
-	if not _purse_anim_alive(seq):
-		_free_ids(ghost_ids)
-		return
-	## 2) Spiral into the portal swirl.
-	if _gate_portal and _gate_portal.has_method("set_hot"):
-		_gate_portal.set_hot(true)
-	KIT.cue(sfx, &"cabin.item_whoosh")
-	for i in ghost_ids.size():
-		var g := instance_from_id(int(ghost_ids[i])) as TextureRect
-		if g == null:
-			continue
-		var gid: int = int(ghost_ids[i])
-		var dur: float = 0.42 + 0.06 * float(i)
-		var tw := JuiceHome.fly_ghost(self, g, g.global_position, core - g.size * 0.5, -120.0, dur)
-		var spin := JuiceUi.process_tween(self)
-		spin.bind_node(g)
-		spin.tween_property(g, "rotation", TAU * 1.5, dur)
-		spin.parallel().tween_property(g, "scale", Vector2.ONE * 0.2, dur).set_ease(Tween.EASE_IN)
-		if tw != null:
-			tw.finished.connect(func() -> void:
-				JuiceCombat.queue_free_id(gid)
-			, CONNECT_ONE_SHOT)
-	await get_tree().create_timer(0.5 + 0.06 * float(ghost_ids.size()), true, false, true).timeout
-	_free_ids(ghost_ids)
-	if not _purse_anim_alive(seq):
-		return
-	## 3) Portal flare.
-	if _gate_frame:
-		_glow_flash(_gate_frame, Color(1.8, 1.5, 0.8), 0.45)
-	KIT.cue(sfx, &"cabin.shelf_chime")
-	## 4) Pips arc out of the portal onto the bag, counting the cluster up.
-	var bag_top: Vector2 = _carry_bag.global_position + Vector2(CARRY_BAG_FLOOR.size.x * 0.5, 10.0)
-	var shown := before
-	for k in expire_pips:
-		if not _purse_anim_alive(seq):
-			return
-		var p: Control = PIP_ROW.new()
-		p.pip_d = 16.0
-		p.set_pips(0, 1, 0)
-		p.size = Vector2(16, 16)
-		p.z_index = 61
-		add_child(p)
-		var pid: int = p.get_instance_id()
-		var jitter := Vector2(randf_range(-30.0, 30.0), randf_range(-20.0, 20.0))
-		var ptw := JuiceHome.fly_ghost(self, p, core + jitter, bag_top + Vector2(randf_range(-24.0, 24.0), 0.0), -160.0 - randf() * 60.0, 0.34)
-		if ptw != null:
-			ptw.finished.connect(func() -> void:
-				JuiceCombat.queue_free_id(pid)
-			, CONNECT_ONE_SHOT)
-		else:
-			p.queue_free()
-		## Safety: a pip never outlives its flight, even if the tween is killed.
-		get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
-			JuiceCombat.queue_free_id(pid)
-		)
-		await get_tree().create_timer(0.07, true, false, true).timeout
-		## Land roughly when this pip arrives.
-		shown += 1
-		var land_n := shown
-		get_tree().create_timer(0.3, true, false, true).timeout.connect(func() -> void:
-			if seq == _purse_anim_seq and _purse_anim_running:
-				set_carry_bag_badge(land_n)
-				KIT.cue(sfx, &"ui.slider_tick")
-		)
-	await get_tree().create_timer(0.4, true, false, true).timeout
-	if not _purse_anim_alive(seq):
-		return
-	_end_purse_anim(pips_left)
-
-
-func _end_purse_anim(pips_left: int) -> void:
-	if _gate_portal and _gate_portal.has_method("set_hot"):
-		_gate_portal.set_hot(false)
-	_purse_anim_running = false
-	_busy = false
-	_bag_pips_pop(pips_left)
-
-
-## True while this payout run still owns the room (same token, room shown, bag alive).
-func _purse_anim_alive(seq: int) -> bool:
-	return (
-		seq == _purse_anim_seq and visible
-		and _carry_bag != null and is_instance_valid(_carry_bag)
-	)
 
 
 ## Current floor haul cells for these item uids (cells are rebuilt on every room refresh).
@@ -1231,46 +983,8 @@ func _haul_cells_for(uids: Array) -> Array:
 	return out
 
 
-func _free_ids(ids: Array) -> void:
-	for id in ids:
-		JuiceCombat.queue_free_id(int(id))
-
-
-## Bag puff + final pip count.
-func _bag_pips_pop(pips_left: int) -> void:
-	set_carry_bag_badge(pips_left)
-	if _carry_bag == null or not is_instance_valid(_carry_bag) or _purse_reduce_motion():
-		return
-	_carry_bag.pivot_offset = _carry_bag.size * Vector2(0.5, 1.0)
-	var tw := JuiceUi.process_tween(self)
-	tw.tween_property(_carry_bag, "scale", Vector2(1.12, 0.9), 0.07)
-	tw.tween_property(_carry_bag, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func is_purse_anim_running() -> bool:
-	return _purse_anim_running
-
-
-func _on_carry_bag_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if _busy or _interrupt_open or _purse_anim_running or _input_blocked():
-			return
-		KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
-		carry_bag_pressed.emit()
-
-
 func _input_blocked() -> bool:
 	return input_blocker.is_valid() and bool(input_blocker.call())
-
-
-## After Carry-3 commit (Delve / reminder continue), walk through the portal.
-func proceed_deeper_after_carry() -> void:
-	if _busy or _interrupt_open:
-		return
-	if _campaign_mode and not _can_push:
-		_fizzle_dead_portal()
-		return
-	_do_deeper()
 
 
 func _build_chrome() -> void:
@@ -1354,35 +1068,33 @@ func _build_chrome() -> void:
 	)
 	_next_carry.visible = false
 	add_child(_next_carry)
-	var sign_el: Dictionary = KIT.layout_el(_lay, "Sign")
-	var ns: Dictionary = sign_el.get("nine_slice_4x", {"l": 24, "t": 24, "r": 24, "b": 28})
-	_sign = KIT.ui_nine(
-		"rope/rope_sign_9.png",
-		int(ns.get("l", 24)),
-		int(ns.get("t", 24)),
-		int(ns.get("r", 24)),
-		int(ns.get("b", 28))
-	)
-	KIT.apply_rect(_sign, KIT.rect_px(sign_el.get("rect", [32, 440, 352, 152])), int(sign_el.get("z", 5)))
-	add_child(_sign)
-	_chrome.append(_sign)
-	var sign_lab_el: Dictionary = KIT.layout_child(sign_el, "Sign.Title")
-	var slt: Dictionary = sign_lab_el.get("text", {})
-	var sign_lab: FitLabelBox = KIT.fit_label(
-		"rope.sign",
-		KIT.rect_px(sign_lab_el.get("rect", sign_el.get("inner_rect", [60, 468, 296, 92]))),
-		int(slt.get("font_max", 32)),
-		int(slt.get("font_min", 16)),
-		int(slt.get("max_lines", 2)),
-		KIT.INK,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		VERTICAL_ALIGNMENT_CENTER,
-		int(sign_lab_el.get("z", 10))
-	)
-	add_child(sign_lab)
-	_chrome.append(sign_lab)
+	_sign = _hang_sign("rope.sign", EXIT_SIGN, 26)
+	_hang_sign("soup.sign", SOUP_SIGN, 24)
 	# Option A: Climb/Delve chrome planks removed. Hotspots on ladder + gate drive exits.
 	_peek_btn = null
+
+
+## A wooden sign with one line of copy. Returns the board.
+func _hang_sign(key: String, r: Rect2, font_px: int) -> NinePatchRect:
+	var board: NinePatchRect = KIT.ui_nine("rope/rope_sign_9.png", 24, 24, 24, 28)
+	KIT.apply_rect(board, r, 5)
+	add_child(board)
+	_chrome.append(board)
+	var lab: FitLabelBox = KIT.fit_label(
+		key, Rect2(r.position + Vector2(20, 18), r.size - Vector2(40, 40)), font_px, 20, 5,
+		KIT.INK, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 10
+	)
+	add_child(lab)
+	_chrome.append(lab)
+	board.set_meta("lab", lab)
+	return board
+
+
+func _set_exit_sign_visible(on: bool) -> void:
+	if _sign == null:
+		return
+	_sign.visible = on
+	(_sign.get_meta("lab") as Control).visible = on
 
 
 func _build_hover_tip() -> void:
@@ -1391,13 +1103,14 @@ func _build_hover_tip() -> void:
 		"",
 		Rect2(0, 0, 360, 72),
 		24,
-		16,
-		3,
+		18,
+		5,
 		KIT.INK,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		VERTICAL_ALIGNMENT_CENTER,
 		40
 	)
+	_hover_tip.grow_tall = true
 	_hover_tip.show_frame = true
 	_hover_tip.frame_texture = KIT.load_tex("ui/tooltip_parchment_9.png")
 	_hover_tip.patch_margin_left = 32
@@ -1406,7 +1119,7 @@ func _build_hover_tip() -> void:
 	_hover_tip.patch_margin_bottom = 16
 	_hover_tip.padding = 8
 	_hover_tip.grow_to_text = true
-	_hover_tip.max_width = 420
+	_hover_tip.max_width = 480
 	_hover_tip.visible = false
 	_hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hover_tip)
@@ -1440,7 +1153,14 @@ func _place_hover_tip(hit: Control) -> void:
 	var above_y: float = g.position.y - tip_sz.y - 8.0
 	var y: float = above_y
 	if above_y < 8.0:
-		y = g.position.y + g.size.y + 8.0
+		## The ladder fills the room top to bottom: stand beside it.
+		x = minf(g.end.x + 8.0, 1680.0 - tip_sz.x - 8.0)
+		y = clampf(g.get_center().y, 8.0, 1040.0 - tip_sz.y - 8.0)
+	## Never cover the Bosses' names: hang inside the portal instead.
+	if soup != null and soup._bosses != null and soup._bosses.visible:
+		var names := Rect2(soup._bosses.global_position, soup._bosses._panel.size)
+		if names.intersects(Rect2(Vector2(x, y), tip_sz)):
+			y = maxf(names.end.y + 8.0, g.position.y + 72.0)
 	_hover_tip.global_position = Vector2(x, y)
 
 
@@ -1451,18 +1171,11 @@ func _hide_exit_tip() -> void:
 
 
 func _build_hotspots() -> void:
-	# Climb = rope ladder (skylight shaft) + floor rope coil. Delve = floor gate.
+	# Climb = rope ladder (skylight shaft). Delve = floor gate.
 	_hatch_hit = _make_hit(
 		"LadderHit",
 		_layout_rect("Ladder.Hit", LADDER_HIT),
 		int(KIT.layout_el(_lay, "Ladder.Hit").get("z", 2)),
-		_set_climb_hot,
-		_on_climb
-	)
-	_make_hit(
-		"RopeCoilHit",
-		_layout_rect("RopeCoil.Hit", ROPE_COIL_HIT),
-		int(KIT.layout_el(_lay, "RopeCoil.Hit").get("z", 2)),
 		_set_climb_hot,
 		_on_climb
 	)
@@ -1488,7 +1201,7 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 		hover.call(false, hit)
 	)
 	hit.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open and not _purse_anim_running:
+		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open:
 			if _input_blocked():
 				return
 			_hide_exit_tip()
@@ -1502,8 +1215,7 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 ## chip: {biome, n, quota, projected, show_proj, next, next_id, show_next}.
 ## next_id (b1–b5) drives the GatePortal spiral; empty → dim sealed.
 ## can_push: whether deeper is allowed.
-## endless: kept for callers; used to swap Push plank copy (planks removed — option A).
-@warning_ignore("unused_parameter")
+## endless: no ladder home, the portal is the only door.
 ## In-run extract lesson (Spin). Blocks Leave advance until dismissed.
 func say_lesson(keys: Array) -> void:
 	if _dialog == null or keys.is_empty():
@@ -1534,11 +1246,16 @@ func _hide_haul_pointers() -> void:
 
 func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = false, chip: Dictionary = {}, endless: bool = false) -> void:
 	_campaign_mode = campaign
+	_endless = endless
+	if _ladder:
+		_ladder.visible = not endless
+	_set_exit_sign_visible(not endless)
 	_can_push = (not campaign) or can_push
 	## Nib never blocks progress. Keep the flag for tests, but do not fire a blocking interrupt.
 	_push_interrupt = false
 	_interrupt_fired = false
-	_chip_biome_name = str(chip.get("biome", ""))
+	## Endless has no cabinet to fill: just say which dungeon was cleared.
+	_chip_biome_name = "" if endless else str(chip.get("biome", ""))
 	_chip_n = int(chip.get("n", 0))
 	_chip_quota = int(chip.get("quota", 5))
 	_push_block_key = str(chip.get("push_block_key", ""))
@@ -1567,7 +1284,7 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	if _gate_hit:
 		_gate_hit.visible = true
 	if _hatch_hit:
-		_hatch_hit.visible = true
+		_hatch_hit.visible = not endless
 	if _hole:
 		_hole.visible = _legacy_decor_visible
 	if _hole_glow:
@@ -1601,7 +1318,7 @@ func _refresh_chips() -> void:
 func _refresh_next_carry() -> void:
 	if _next_carry == null:
 		return
-	var show := _campaign_mode and _show_next_carry and _next_name != ""
+	var show := _campaign_mode and _show_next_carry and _next_name != "" and not _soup_eaten()
 	if show:
 		_next_carry.set_copy("extract.next_carry", {"next": _next_name})
 	_next_carry.visible = show
@@ -1620,8 +1337,10 @@ func _set_climb_hot(on: bool, hit: Control = null) -> void:
 	if on:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
-		# Spin-locked Climb strings — Ladder.Hit + RopeCoil.Hit share these.
-		_show_exit_tip("rope.home", "rope.home.sub", {}, hit)
+		if _soup_eaten():
+			_show_exit_tip("rope.home", "rope.home.too_late", {}, hit)
+		else:
+			_show_exit_tip("rope.home", "rope.home.sub", {}, hit)
 	elif hit == null or hit == _hover_tip_hit:
 		_hide_exit_tip()
 
@@ -1674,7 +1393,7 @@ func _set_delve_hot(on: bool, hit: Control = null) -> void:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		if _portal_alive:
 			# Spin-locked Delve strings. {n} = next dungeon = cleared + 1.
-			_show_exit_tip("rope.next", "rope.next.sub", {"n": _cleared + 1}, hit)
+			_show_exit_tip("rope.next", "rope.next.fed" if _soup_eaten() else "rope.next.sub", {"n": _cleared + 1}, hit)
 		else:
 			## Dead portal: no delve tip that promises a way through.
 			_hide_exit_tip()
@@ -1932,13 +1651,3 @@ class HaulPointers extends Control:
 				Vector2(x - 14.0, shaft_top),
 				Vector2(x + 14.0, shaft_top),
 			]), gold)
-
-
-## Brighten then settle back (never hides the node).
-func _glow_flash(node: CanvasItem, peak: Color = Color(1.6, 1.4, 0.7), dur: float = 0.3) -> void:
-	if node == null or not is_instance_valid(node):
-		return
-	var rest: Color = node.modulate
-	var tw := JuiceUi.process_tween(self)
-	tw.tween_property(node, "modulate", peak, dur * 0.35)
-	tw.tween_property(node, "modulate", rest, dur * 0.65)

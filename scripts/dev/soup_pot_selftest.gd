@@ -1,0 +1,315 @@
+extends SceneTree
+## Soup pot, end to end in the real Main: rest room, cook, rewards, next dungeon.
+## A campaign run, a dead portal, Endless and an empty hand.
+##
+## Sandbox only (writes a save): run with APPDATA / LOCALAPPDATA pointed at a temp folder.
+##   godot --headless --path . --script res://scripts/dev/soup_pot_selftest.gd
+## Expect SOUP_POT_OK. Screenshots (needs a window): -- --soupshots=C:/some/dir
+
+const MAIN_SCENE := "res://scenes/main.tscn"
+const Shell = preload("res://scripts/campaign_shell.gd")
+const R = preload("res://scripts/soup_rules.gd")
+
+var _shots := ""
+var _failed := false
+var main: Node
+var tosses := 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--soupshots="):
+			_shots = str(a).trim_prefix("--soupshots=")
+	var appdata := OS.get_environment("APPDATA").to_lower()
+	if appdata.find("temp") < 0 and appdata.find("tmp") < 0:
+		print("SOUP_POT_FAIL refuse: APPDATA is not a temp sandbox (%s)" % appdata)
+		quit(1)
+		return
+	change_scene_to_file(MAIN_SCENE)
+	for i in 300:
+		await process_frame
+		main = root.get_node_or_null("Main")
+		if main != null and main.get("_campaign") != null:
+			break
+	if main == null or main.get("_campaign") == null:
+		print("SOUP_POT_FAIL boot")
+		quit(1)
+		return
+	await _frames(20)
+	for key in ["playtest_hub", "playtest_intro", "playtest_feedback", "playtest_tier", "home_cabin"]:
+		if main.get(key) is CanvasItem:
+			(main.get(key) as CanvasItem).visible = false
+	paused = false
+	main.descent_save_headless = true
+	await _campaign()
+	if OS.get_environment("SOUP_ONLY") == "":
+		await _dead_portal()
+		await _endless()
+	print("SOUP_POT_FAIL" if _failed else "SOUP_POT_OK")
+	quit(1 if _failed else 0)
+
+
+func _campaign() -> void:
+	print("--- campaign, deeper from the first area")
+	_start(false, 2)
+	main.hp = 2
+	main.moves_left = 1
+	_hand([3, 3, 2, 2, 1, 1], true)
+	main.phase = "rest"
+	main._reset_soup_for_rest()
+	var run: Dictionary = main._campaign.state["run"]
+	var ahead: Dictionary = Shell.ahead_ready(main._campaign.state)
+	_check("the next dungeon is dealt in the rest room", (ahead.get("ids", []) as Array).size() == 10)
+	_check("standing in the same area until the portal", int(run.get("biome_index", -1)) == 0)
+	main._descent_save_write()
+	main._refresh()
+	await _frames(40)
+	var pot = main.rope_exit.soup
+	_check("room and pot on screen", main.rope_exit.visible and pot.is_visible_in_tree())
+	_check("the Boss list matches the deal", _same(_ids(main.campaign_next_bosses().rows), ahead.telegraph))
+	await _shot("1_room")
+	var told := false
+	for i in 900:
+		if not main.rope_exit.lesson_open():
+			if not main._run_lesson_unseen("nib.lesson.soup_pot"):
+				break
+			await process_frame
+			continue
+		if not main._run_lesson_unseen("nib.lesson.soup_pot") and not told:
+			told = true
+			await _frames(150)
+			await _shot("1b_lesson")
+		if i > 30 and i % 5 == 0:
+			main.rope_exit._dialog.advance_or_pick()
+		await process_frame
+	_check("Nib read out the note", told)
+	await _shot("1c_room")
+	var pips: int = R.total(main._soup_hand())
+	_check("hand pays 24 + lantern 0 (%d)" % pips, pips == 24)
+	main.rope_exit._on_deeper()
+	_check("portal click starts the soup instead of walking", main._soup_cooking)
+	_check("hand is gone but the Lantern stays", main.hotbar.size() == 1 and str(main.hotbar[0].card_id) == "tithe_lantern")
+	var got: Dictionary = await _serve("2")
+	_check("soup finished", main._soup_done and not main._soup_cooking)
+	_check("HP only went up, never past 6 (%d)" % main.hp, main.hp >= 2 and main.hp <= 6)
+	_check("items taken = picks made", main.hotbar.size() == 1 + int(got.items))
+	_check("at most 4 in hand before the next six", main.hotbar.size() <= 4)
+	await _frames(10)
+	await _shot("5_done")
+	main.rope_exit._on_climb()
+	await _frames(5)
+	_check("no climbing home after soup", main.rope_exit.visible and not main.rope_exit.is_busy())
+	var hp: int = main.hp
+	var moves: int = main.moves_left
+	var left: Array = Shell.ahead_left(Shell.ahead_ready(main._campaign.state))
+	_check("monsters sent away are off the list", left.size() == 10 - int(got.gone))
+	## The descent saved on entering this room must come back to the same pot.
+	var snap: Dictionary = main._descent_save_read() if main.has_method("_descent_save_read") else {}
+	if not snap.is_empty():
+		_check("saved descent remembers HP, Moves and the pot", int(snap.get("hp", 0)) == 2 and int(snap.get("moves", -1)) == 1 and int(snap.get("soup_seed", 0)) != 0)
+	main.rope_exit._on_deeper()
+	await _until(func() -> bool: return main.dungeon_index == 2 and _settled(), 6000)
+	_check("walked into dungeon 2 (phase %s)" % main.phase, main.dungeon_index == 2)
+	_check("HP carried over (%d, was %d)" % [main.hp, hp], main.hp == hp)
+	_check("Moves carried over (%d, was %d)" % [main.moves_left, moves], main.moves_left == moves)
+	_check("six fresh items on top of the soup (%d)" % main.hotbar.size(), main.hotbar.size() == mini(10, 7 + int(got.items)))
+	print("state: busy=%s action=%s wheel=%d deck=%d hand=%s exit=%s" % [main._delve_busy, main.draft_action, main.wheel.size(), main.delve_deck.size(), main.hotbar.map(func(i): return i.card_id), main.rope_exit.visible])
+	var seated: Array = []
+	for m in main.wheel:
+		if typeof(m) == TYPE_DICTIONARY and not m.is_empty():
+			seated.append(str(m.get("card_id", m.get("id", ""))))
+	_check("wheel is the dealt monsters", seated.size() == 6 and seated.all(func(id) -> bool: return left.has(id)))
+	_check("deck is shorter by those sent away (%d)" % main.delve_deck.size(), main.delve_deck.size() == 4 - int(got.gone))
+	await _frames(30)
+	await _shot("6_next_dungeon")
+
+
+func _dead_portal() -> void:
+	print("--- dead portal")
+	_start(false, 0)
+	_hand([1, 1], false)
+	main.phase = "rest"
+	main._reset_soup_for_rest()
+	main._refresh()
+	await _frames(30)
+	main.rope_exit._on_deeper()
+	main.soup_cook()
+	_check("a cold pot cooks nothing", not main._soup_cooking and main.hotbar.size() == 2)
+	await _shot("7_dead_portal")
+	if main.rope_exit.lesson_open():
+		main.rope_exit._dialog.dismiss()
+
+
+func _endless() -> void:
+	print("--- endless, three rooms in a row")
+	for k in ["new_mark", "move"]:
+		main._mark_run_lesson_seen("nib.lesson." + k)
+	_start(true, 0)
+	for n in 3:
+		main.hp = 3
+		_hand([1, 2, 3, 1], false)
+		main.phase = "endless_clear"
+		main._delve_busy = false
+		var at: int = int(main._campaign.state["run"].biome_index)
+		await main._endless_continue()
+		await _frames(10)
+		_check("rest room opens (phase %s)" % main.phase, main.phase == "rest" and main.rope_exit.visible)
+		_check("no ladder in Endless", not main.rope_exit._ladder.visible and not main.rope_exit._hatch_hit.visible)
+		for i in 400:
+			if not main.rope_exit.lesson_open():
+				break
+			main.rope_exit._dialog.advance_or_pick()
+			await process_frame
+		if n == 0:
+			await _shot("8_endless")
+		main.soup_cook()
+		await _serve("")
+		var gone: Array = Shell.ahead_ready(main._campaign.state).get("banished", []).duplicate()
+		var left: int = Shell.ahead_left(Shell.ahead_ready(main._campaign.state)).size()
+		main.rope_exit._on_deeper()
+		await _until(func() -> bool: return int(main._campaign.state["run"].biome_index) == at + 1 and _settled(), 6000)
+		_check("down to floor %d (phase %s)" % [at + 2, main.phase], main.phase in ["ready", "fighting"])
+		## A Shambling Mound may add one of its own, so count who should be missing.
+		_check("at least the %d dealt are here" % left, 6 + main.delve_deck.size() >= left)
+		var here: Array = main.delve_deck.duplicate()
+		for m in main.wheel:
+			here.append(str(m.get("card_id", "")))
+		_check("nobody sent away turned up (%s)" % [gone], gone.all(func(id) -> bool: return not here.has(id)))
+		## Let arrival effects finish: they set the phase back when they end.
+		var calm := 0
+		for i in 1500:
+			calm = calm + 1 if _settled() else 0
+			if calm > 240:
+				break
+			await process_frame
+	## An empty hand still gets through.
+	main.hotbar.clear()
+	main.phase = "endless_clear"
+	await main._endless_continue()
+	main.soup_cook()
+	await _serve("")
+	_check("nothing to throw in: the portal still opens", main._soup_done)
+
+
+## Answer every choice the pot asks until it is done.
+func _serve(shot: String) -> Dictionary:
+	var pot = main.rope_exit.soup
+	var got := {"items": 0, "gone": 0}
+	var seen := {}
+	var shots := shot != "" and _shots != ""
+	pot.speed = 1.0 if shots else 40.0
+	var tick := 0
+	for i in 20000:
+		if not main._soup_cooking:
+			break
+		tick += 1
+		if shots and tick in [40, 130, 175, 195, 215]:
+			await _shot("%s_t%03d" % [shot, tick])
+		if pot._draft.visible and pot._picked == null and not pot._draft._busy and not pot._draft.left_it.is_empty():
+			if not seen.has("item"):
+				seen["item"] = true
+				await _frames(30)
+				await _shot("%s_item" % shot)
+			if pot._draft.pick_card_id(str(pot._draft.left_it.card_id)):
+				got.items += 1
+		elif pot._monsters.visible and pot._picked == null and pot._monsters.get_child_count() == 2 and pot._monsters.get_child(0).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			if not seen.has("gone"):
+				seen["gone"] = true
+				await _frames(20)
+				await _shot("%s_banish" % shot)
+			pot._picked = str(pot._monsters.get_child(0).get_meta("monster_id"))
+			got.gone += 1
+			await process_frame
+		await process_frame
+	return got
+
+
+func _start(endless: bool, banked: int) -> void:
+	main._reset_run()
+	main._campaign.state = Shell.fresh_state()
+	var st: Dictionary = main._campaign.state
+	if banked > 0:
+		## Any state that wakes the portal will do; ask the shell's own rule.
+		for p in ["b2", "b3"]:
+			if not (st.map_pieces as Array).has(p):
+				st.map_pieces.append(p)
+	Shell.begin_run(st, 0, false, endless)
+	main._campaign_on = true
+	main.in_delve = true
+	main.dungeon_index = 1
+	main.dungeons_cleared = 1
+	main._fill_delve_pools()
+	main._clear_resolving = false
+	main._delve_busy = false
+	main.rope_exit.hide_exit()
+
+
+func _hand(ranks: Array, lantern: bool) -> void:
+	main.hotbar.clear()
+	var used := {}
+	for r in ranks:
+		for id in main.items_by_id:
+			var c: Dictionary = main.items_by_id[id]
+			if used.has(id) or int(c.get("tier", 0)) != r or str(c.get("status", "live")) != "live" or id == "tithe_lantern":
+				continue
+			var it: Dictionary = main._make_item(id)
+			it["pack_tier"] = r
+			if main._item_has_keep(it) or main._item_is_curse(it) or BucketRules.is_token(c):
+				continue
+			used[id] = true
+			main.hotbar.append(it)
+			break
+	if lantern:
+		main.hotbar.append(main._make_item("tithe_lantern"))
+
+
+func _ids(rows: Array) -> Array:
+	return rows.map(func(r) -> String: return str(r.id))
+
+
+func _same(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and a.size() > 0 and a.all(func(x) -> bool: return b.has(x))
+
+
+## The next dungeon is dealt and waiting for a spin.
+func _settled() -> bool:
+	return main.phase == "ready" and not main._delve_busy and main.draft_action != "busy" and not main.rope_exit.visible
+
+
+func _until(ok: Callable, frames: int) -> void:
+	for i in frames:
+		if ok.call():
+			return
+		## A monster that hands over an item on arrival can push a full hand to 11:
+		## throw one away, as the game asks.
+		if i % 20 == 19 and not main.hotbar.is_empty() and (not main.pending_feed.is_empty() or main._delve_loot_wait):
+			tosses += 1
+			var ok_uids: Array = main.pending_feed.get("uids", [])
+			main._use_item(int(ok_uids[0] if not ok_uids.is_empty() else main.hotbar[0].uid))
+		## Read the area's title card for a good while, then click it away.
+		if i % 300 == 299:
+			for c in main.get_children():
+				if c.has_method("wait_dismissed") and c.has_method("_request_skip"):
+					c._request_skip()
+		await process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _shot(nm: String) -> void:
+	if _shots == "" or nm.begins_with("_"):
+		return
+	for c in main.get_children():
+		if c.has_method("dismiss") and c.has_method("say") and c is CanvasItem and c.visible:
+			c.dismiss()
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_shots, nm])
+
+
+func _check(label: String, ok: bool) -> void:
+	if not ok:
+		_failed = true
+	print("%s %s" % ["PASS" if ok else "FAIL", label])

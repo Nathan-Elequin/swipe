@@ -123,7 +123,7 @@ var lesson_extract_haul_said: bool = false
 var lesson_five_finds_said: bool = false
 var lesson_five_threshold_said: bool = false
 var lesson_tutorial_return_said: bool = false
-## Pip purse lessons (pack screen first open; first last-trip payout).
+## Retired with the packing screen; kept so older saves still load.
 var lesson_carry_pips_said: bool = false
 var lesson_carry_expire_said: bool = false
 ## First item offer that has a Reroll: bigger monsters, better loot, rerolls are scarce.
