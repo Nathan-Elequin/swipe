@@ -151,7 +151,6 @@ var _cabinet_badge: Label
 var _new_star: TextureRect
 ## Plain Control host so PanelContainer stretches the holder, not the 28×28 star.
 var _new_star_holder: Control
-## Pip purse: last-trip marker (expires at the next portal room).
 var _beggar_on: bool = false
 var _beggar_lab: Label
 var _beggar_icon: TextureRect
