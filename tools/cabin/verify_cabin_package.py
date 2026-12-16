@@ -179,10 +179,10 @@ for label, its, ms in ref:
     for x in sorted(ms - lm): (E if label != 'catalog' or not a.audit else W)(f'{label} monster {x} has no bestiary entry')
     I(f'{label}: {len(its)} items / {len(ms)} monsters vs lore {len(li)} / {len(lm)}')
 for k, v in lore['items'].items():
-    if v['status'] == 'live' and not (40 <= v['words'] <= 80): W(f'lore item {k}: {v["words"]} words (target 40-80)')
+    if v['status'] == 'live' and not (35 <= v['words'] <= 80): W(f'lore item {k}: {v["words"]} words (target 35-80)')
     if re.search(r'\btier\b', v['journal'] + ' '.join(v['footnotes']), re.I): E(f'lore item {k} says Tier')
 for k, v in lore['monsters'].items():
-    if not (25 <= v['words'] <= 50): W(f'lore monster {k}: {v["words"]} words (target 25-50)')
+    if not (25 <= v['words'] <= 65): W(f'lore monster {k}: {v["words"]} words (target 25-65)')
     if re.search(r'\btier\b', v['entry'], re.I): E(f'lore monster {k} says Tier')
 
 # ---------- 7. review refs

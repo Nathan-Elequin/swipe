@@ -132,15 +132,15 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_right.fit_content = false
 	_right.scroll_active = true
 	_right.position = _book.position + Vector2(float(rp[0]), float(rp[1])) * PX
-	_right.size = Vector2(float(rp[2]), float(rp[3])) * PX
+	## Stops short of the tabs, which lie over the page's right edge.
+	_right.size = Vector2(float(rp[2]) - 12.0, float(rp[3])) * PX
 	_right.add_theme_font_size_override("normal_font_size", 20)
 	_right.add_theme_color_override("default_color", KIT.INK)
 	add_child(_right)
-	## The list sits under the picture frame printed on the left page; the right page
-	## stops short of the tabs.
+	## The list sits under the picture frame printed on the left page.
 	var list_top: float = _portrait.position.y + _portrait.size.y + 10.0 * PX
 	_out_left = _page_text(Vector2(_book.position.x + float(lp[0]) * PX, list_top), Vector2(float(lp[2]) * PX, _book.position.y + (float(lp[1]) + float(lp[3])) * PX - list_top), 19)
-	_out_right = _page_text(_right.position, _right.size - Vector2(12.0 * PX, 0), 20)
+	_out_right = _page_text(_right.position, _right.size, 20)
 	_scribble = TextureRect.new()
 	_scribble.name = "journal_scribble"
 	_scribble.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
