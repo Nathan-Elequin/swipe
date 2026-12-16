@@ -81,6 +81,9 @@ func setup(p_id: String, rect: Rect2, compact: bool) -> void:
 	position = rect.position
 	size = rect.size
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	## Too many to letter: Tab walks them, Enter opens one.
+	set_meta("key_give", true)
+	set_meta("key_minor", true)
 	## Slab draws below the cell into the row gap.
 	clip_contents = false
 	_build()

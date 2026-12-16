@@ -9,6 +9,7 @@ extends RefCounted
 ##   key_minor  true   reachable with Tab, but gets no letter (many small things)
 ##   key_give   true   give it a key even without the pointing-hand cursor
 ##   key_is     "ESC"  the screen already has a key for this; show that one
+##   key_space  true   Space clicks it (a whole-screen "click to go on")
 ##   key_direct true   its key works at once, without showing the labels first
 
 ## Larger than this share of the screen is a backdrop, not a button.

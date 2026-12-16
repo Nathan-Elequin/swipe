@@ -11,6 +11,7 @@ var pics := {}
 var n_fights := 0
 var soup := false
 var deeper := false
+var through := false
 var last_sig := ""
 var same := 0
 var steps := 0
@@ -27,6 +28,9 @@ func _initialize() -> void:
 		main = root.get_node_or_null("Main")
 		if main != null and main.key_play != null:
 			break
+	## Never report a robot's play to the real playtest inbox.
+	if main.playtest_telemetry != null:
+		main.playtest_telemetry._enabled = false
 	await _wait(60)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < int(OS.get_environment("KEY_BOT_SEC") if OS.get_environment("KEY_BOT_SEC") != "" else "420") * 1000:
@@ -67,7 +71,7 @@ func _turn() -> void:
 	steps += 1
 	## It plays badly. It only has to live long enough to see every screen.
 	if main.phase in ["ready", "fighting"]:
-		main.hp = 6
+		main.hp = 40
 	Engine.max_fps = 0
 	var ls := _labels()
 	var board: bool = main.key_play._board
@@ -77,7 +81,7 @@ func _turn() -> void:
 	else:
 		same = 0
 		last_sig = sig
-		var kind: String = sig.left(60) if not board else "board " + main.phase + " " + main.key_play.fight.question()
+		var kind: String = sig.left(60) if not board else "board " + main.phase + " " + main.key_play.fight.question() + str(through)
 		if not pics.has(kind):
 			pics[kind] = true
 			print("SCREEN ", steps, " ", sig.left(400))
@@ -86,6 +90,9 @@ func _turn() -> void:
 				await _wait(4)
 				await _shot("bot_%02d" % pics.size())
 	if board:
+		## Only a fight on the far side counts as having gone deeper.
+		if through and main.phase == "fighting":
+			deeper = true
 		await _fight(ls)
 	else:
 		await _screen(ls)
@@ -130,7 +137,7 @@ func _fight(ls: Array) -> void:
 			await _wait(30)
 			return
 		for t in ls:
-			if str(t.tag) == "item" and t.node._playable and bool(t.live) and same < 3:
+			if str(t.tag) == "item" and t.node._playable and bool(t.live) and same < 3 and main.hotbar.size() > 3:
 				await item(t.key)
 				await _wait(30)
 				return
@@ -172,15 +179,24 @@ func _screen(ls: Array) -> void:
 		var id := _name_of(t)
 		var low := id.to_lower()
 		var n: float = float(visits.get(id, 0)) * 10.0
-		for bad in ["hide log", ":log", ":?", "feedback", "quit", "give up", "start over", "settings", "developer", "latest", "roster", "script", "test", "replay", "tutorial", "back", "save", "hatch", "copy", "journal", "not yet", "gear", "radio", "ladder", "climb"]:
+		for bad in ["hide log", ":log", ":?", "feedback", "quit", "give up", "start over", "settings", "developer", "latest", "roster", "script", "test", "replay", "tutorial", "save", "hatch", "copy", "journal", "not yet", "gear", "radio", "ladder", "climb"]:
 			if low.contains(bad):
 				n += 1000.0
-		for good in ["new game", "pick", "launchhit", "next", "gate", "pothit", "continue", "skip", "map", "door", "go"]:
+		for good in ["middle progress", "pick", "launchhit", "next", "gate", "pothit", "continue", "skip", "map", "door", "go"]:
 			if low.contains(good):
 				n -= 5.0
+		## A cold pot means the only way out is up.
+		if low.contains("ladder") and main.phase == "rest" and not main._way_down_open():
+			n -= 1100.0
+		if low.contains("middle progress"):
+			n -= 5000.0
 		if n < best_n:
 			best_n = n
 			best = t
+	if main.key_play._typing():
+		await key(KEY_ESCAPE)
+		await _wait(30)
+		return
 	if best.is_empty() or same % 4 == 3:
 		await key(KEY_SPACE)
 		await _wait(30)
@@ -188,7 +204,7 @@ func _screen(ls: Array) -> void:
 	var id2 := _name_of(best)
 	visits[id2] = int(visits.get(id2, 0)) + 1
 	if soup and main._soup_done and id2.to_lower().contains("gate"):
-		deeper = true
+		through = true
 	if not main.key_play.showing():
 		await key(KEY_SEMICOLON)
 		await _wait(22)

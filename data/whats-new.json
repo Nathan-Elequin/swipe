@@ -1,7 +1,7 @@
 {
   "notes": [
     {
-      "id": "2026-12-16-soup",
+      "id": "2026-12-16",
       "title": "Soup's on",
       "lines": [
         "There's a big soup pot between dungeons. Grandpa says it is not a cauldron.",
@@ -10,7 +10,9 @@
         "The pot spends it all on HP, Moves, picks of new items, and monsters that won't be waiting below.",
         "HP and Moves no longer refill between dungeons. What you have left is what you take down.",
         "Climbing home still keeps everything you found. Decide before you stir.",
-        "Endless has a soup pot too."
+        "Endless has a soup pot too.",
+        "You can play the whole game without a mouse. Press any key and small labels show which key does what.",
+        "In a fight, 1 to 5 use the top row of items. Hold Shift and the bottom row steps up to take its turn."
       ]
     },
     {

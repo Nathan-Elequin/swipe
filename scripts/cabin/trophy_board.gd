@@ -457,6 +457,8 @@ func _build_shell() -> void:
 		)
 		var hit := Control.new()
 		hit.name = "Dot%d" % k
+		hit.set_meta("key_give", true)
+		hit.set_meta("key_is", str(k + 1))
 		hit.position = dr.position - Vector2(8, 8)
 		hit.size = Vector2(48, 48)
 		hit.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -565,6 +567,8 @@ func _make_rail(left: bool) -> Control:
 	var abs_r := Rect2(176, rail_y, 48, 616) if left else Rect2(1456, rail_y, 48, 616)
 	var hit := Control.new()
 	hit.name = "RailL" if left else "RailR"
+	hit.set_meta("key_give", true)
+	hit.set_meta("key_is", "LEFT" if left else "RIGHT")
 	hit.position = abs_r.position - MODEL.BOARD_OUTER.position
 	hit.size = abs_r.size
 	hit.mouse_filter = Control.MOUSE_FILTER_STOP

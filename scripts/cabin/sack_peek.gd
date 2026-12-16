@@ -43,6 +43,7 @@ func setup(p_cabin, p_extra: Dictionary, p_art, p_main) -> void:
 	var scrim_el: Dictionary = KIT.layout_el(_lay, "Scrim")
 	var scrim: ColorRect = KIT.scrim(1.0, int(scrim_el.get("z", 50)))
 	_scrim = scrim
+	scrim.set_meta("key_space", true)
 	scrim.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			close()

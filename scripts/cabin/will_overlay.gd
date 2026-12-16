@@ -23,6 +23,7 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var v := KIT.veil()
+	v.set_meta("key_space", true)
 	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:

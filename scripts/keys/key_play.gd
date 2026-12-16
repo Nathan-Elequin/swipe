@@ -93,8 +93,13 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed:
 		return
 	var key := key_name(event as InputEventKey)
-	if key == "" or _typing() or _desk_open():
+	if key == "" or _desk_open():
 		return
+	if _typing():
+		## Tab steps out of a text box; everything else is writing.
+		if key != "TAB":
+			return
+		get_viewport().gui_get_focus_owner().release_focus()
 	if event.echo:
 		## Holding a key must not fire twice, but a screen may want the repeat (sliders).
 		if key.length() <= 2 and _find(key).size() > 0:
@@ -598,6 +603,9 @@ func _label_at(t: Dictionary) -> Vector2:
 		return Vector2(b.position.x + 4.0, b.get_center().y)
 	if b.size.x <= 90.0 and b.size.y <= 60.0:
 		return Vector2(b.get_center().x, b.position.y)
+	## A ladder wears it halfway up, clear of whoever stands at the bottom.
+	if b.size.y > b.size.x * 2.2:
+		return b.get_center()
 	## Big things wear it low, so it never sits on a face.
 	return Vector2(b.get_center().x, b.end.y - 18.0)
 
@@ -687,9 +695,17 @@ class Tail extends Node:
 	var keys
 
 	func _unhandled_input(event: InputEvent) -> void:
-		if keys == null or keys.sending or not (event is InputEventKey) or not event.pressed or event.echo:
+		if keys == null or keys.sending or not (event is InputEventKey) or not event.pressed:
 			return
-		if keys._typing() or keys._desk_open() or not (keys.key_name(event) in ["SPACE", "ENTER"]):
+		if keys._typing() or keys._desk_open():
+			return
+		var key: String = keys.key_name(event)
+		if key in ["UP", "DOWN", "PAGE"]:
+			var big: bool = key == "PAGE"
+			if keys.scroll_page(key == "UP" or event.keycode in [KEY_PAGEUP, KEY_HOME], 6 if big else 1):
+				get_viewport().set_input_as_handled()
+			return
+		if event.echo or not (key in ["SPACE", "ENTER"]):
 			return
 		if keys.click_backdrop():
 			get_viewport().set_input_as_handled()
@@ -703,12 +719,37 @@ func make_tail() -> Node:
 	return t
 
 
+## Up and Down (or Page Up and Page Down) scroll whatever long page is open.
+func scroll_page(up: bool, notches: int) -> bool:
+	if _board:
+		return false
+	refresh_targets()
+	for i in range(_scan.hits.size() - 1, -1, -1):
+		var c: Control = _scan.hits[i].c
+		if not is_instance_valid(c):
+			continue
+		var bar: VScrollBar = null
+		if c is ScrollContainer:
+			bar = (c as ScrollContainer).get_v_scroll_bar()
+		elif c is RichTextLabel and (c as RichTextLabel).scroll_active:
+			bar = (c as RichTextLabel).get_v_scroll_bar()
+		if bar == null or bar.max_value <= bar.page or not _scan.reach(c).is_finite():
+			continue
+		bar.value += (-1.0 if up else 1.0) * 60.0 * notches
+		return true
+	return false
+
+
 func click_backdrop() -> bool:
 	if _board:
 		return false
-	var mid: Vector2 = get_viewport().get_visible_rect().get_center()
-	var top: Control = _scan.top_at(mid)
-	if top == null or not bool(top.get_meta("key_space", false)):
-		return false
-	_click.call_deferred(top, mid)
-	return true
+	refresh_targets()
+	for i in range(_scan.hits.size() - 1, -1, -1):
+		var c: Control = _scan.hits[i].c
+		if not is_instance_valid(c) or not bool(c.get_meta("key_space", false)):
+			continue
+		var at: Vector2 = _scan.reach(c)
+		if at.is_finite():
+			_click.call_deferred(c, at)
+			return true
+	return false
