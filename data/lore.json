@@ -799,10 +799,10 @@
 			"words": 57.0
 		},
 		"amalgam": {
-			"entry": "Several creatures in one pink skin, with more eyes than I could count the same way twice. It doubles in size whenever anything is used in front of it, and a bandage did as well as an axe. I measured it four times. A fifth would have needed a larger room.",
+			"entry": "A purple heap of eyes, more than I could count the same way twice. It doubles in size whenever anything is used in front of it, and a bandage did as well as an axe. I measured it four times. A fifth would have needed a larger room.",
 			"name_ref": "Amalgam",
 			"status": "live",
-			"words": 51.0
+			"words": 48.0
 		},
 		"anvil": {
 			"entry": "An iron fellow who refuses to lose more than one point of health at a time, no matter how hard you swing. Stubborn as my aunt Philomena. Chip away. It is very good exercise.",
@@ -847,10 +847,10 @@
 			"words": 32.0
 		},
 		"brick": {
-			"entry": "Stands in doorways. While he is in one nothing else can come in, and I have heard a considerable queue behind him. He does not seem to know that they are there. The letters on his knuckles each have a full stop after them, and may stand for something. He would not say.",
+			"entry": "Stands in doorways. While he is in one nothing else can come in, and I have heard a considerable queue behind him. He does not seem to know that they are there. His name has a full stop after each letter, and may stand for something. He would not say.",
 			"name_ref": "B.R.I.C.K.",
 			"status": "live",
-			"words": 53.0
+			"words": 50.0
 		},
 		"bushido": {
 			"entry": "Red armour, sword held flat. He has two stances, one strong in the arm and one hard to kill, and changes between them whenever I use anything at all. A wound given in the one turns up in his sword arm in the other. It may be a courtesy. I have tried bowing.",
@@ -871,10 +871,10 @@
 			"words": 34.0
 		},
 		"collector": {
-			"entry": "A colleague, by the look of the jars on his back. When any other creature falls he has it in a sack before I have lowered my arm, and hands the sack to me. He is the worse for it each time. I have never seen him keep one. I asked what it is he collects, and he had to think.",
+			"entry": "A colleague, by the look of the white coat. When any other creature falls he has it in a sack before I have lowered my arm, and hands the sack to me. He is the worse for it each time. I have never seen him keep one. I asked what it is he collects, and he had to think.",
 			"name_ref": "Collector",
 			"status": "live",
-			"words": 61.0
+			"words": 59.0
 		},
 		"commander": {
 			"entry": "A shouty officer who makes everyone beside him hit harder simply by bellowing. I saluted him once by accident. He made me do forty push-ups. I did four. He was very disappointed.",
@@ -907,7 +907,7 @@
 			"words": 36.0
 		},
 		"druid": {
-			"entry": "Moss in the beard, and a heavy staff. He strikes first and then, seeing what he has done, kneels down and mends it, and always mends twice as much as he broke. He is either a very poor guard or an unusual sort of doctor.",
+			"entry": "White beard, green hood, and a heavy staff. He strikes first and then, seeing what he has done, kneels down and mends it, and always mends twice as much as he broke. He is either a very poor guard or an unusual sort of doctor.",
 			"name_ref": "Druid",
 			"status": "live",
 			"words": 45.0
@@ -1039,10 +1039,10 @@
 			"words": 56.0
 		},
 		"martyr": {
-			"entry": "White robe, hands folded over the heart. It dies at a light touch, and seems to prefer to. Whatever health it had left goes at once to the creatures standing on either side, who do not look at all surprised. I have begun leaving it until last.",
+			"entry": "White robe, red cross, and it brings its own scaffold. It dies at a light touch, and seems to prefer to. Whatever health it had left goes at once to the creatures standing on either side, who do not look at all surprised. I have begun leaving it until last.",
 			"name_ref": "Martyr",
 			"status": "live",
-			"words": 47.0
+			"words": 50.0
 		},
 		"merchant": {
 			"entry": "{hobnail|poss} cousin, {hob}, who runs a stall in the deeper bellies. Everything is a Fair Trade, according to {hob}, and {hob} decides what fair is. I traded him a compliment. He gave me change.",
@@ -1063,7 +1063,7 @@
 			"words": 48.0
 		},
 		"mouse": {
-			"entry": "The size of a sheep, with a torn ear. It looks one over before doing anything. When I was the healthier of us it ran into the wall in its hurry to get away, and when I was limping it stayed and fought. It has not been wrong about me yet.",
+			"entry": "The size of a sheep, and nearly all ears. It looks one over before doing anything. When I was the healthier of us it ran into the wall in its hurry to get away, and when I was limping it stayed and fought. It has not been wrong about me yet.",
 			"name_ref": "Mouse",
 			"status": "live",
 			"words": 51.0
@@ -1099,13 +1099,13 @@
 			"words": 60.0
 		},
 		"phoenix_egg": {
-			"entry": "Speckled, hot to the hand, and about the size of a milk churn. It sits in a small fire and does very little. Every attempt to break one has ended with the egg rolling off, and a grown bird arriving later from the same direction. There may be no way to open it that is not hatching.",
+			"entry": "Red and gold, hot to the hand, and about the size of a milk churn. It sits in a small fire and does very little. Every attempt to break one has ended with the egg rolling off, and a grown bird arriving later from the same direction. There may be no way to open it that is not hatching.",
 			"name_ref": "Phoenix Egg",
 			"status": "live",
-			"words": 57.0
+			"words": 59.0
 		},
 		"plague_doctor": {
-			"entry": "Carries a green bottle, and uncorks it at every turn of the wheel. The vapour sickens everyone in the room equally, the doctor included, who coughs into that long beak and makes a note. I took this for an attack. It may be the trial of some medicine.",
+			"entry": "Carries a brown bottle, and uncorks it at every turn of the wheel. The vapour sickens everyone in the room equally, the doctor included, who coughs into that long beak and makes a note. I took this for an attack. It may be the trial of some medicine.",
 			"name_ref": "Plague Doctor",
 			"status": "todo",
 			"words": 48.0
@@ -1117,10 +1117,10 @@
 			"words": 47.0
 		},
 		"prism": {
-			"entry": "A blue pyramid with a single eye, which hovers. Blows pass into it and come out again at both sides, striking whoever is standing there, and the thing itself is never marked. Its neighbours edge away from it. I suspect it has no idea that it is being hit.",
+			"entry": "A pale blue pyramid, standing on two rainbows. Blows pass into it and come out again at both sides, striking whoever is standing there, and the thing itself is never marked. Its neighbours edge away from it. I suspect it has no idea that it is being hit.",
 			"name_ref": "Prism",
 			"status": "live",
-			"words": 49.0
+			"words": 48.0
 		},
 		"quicksand_crab": {
 			"entry": "As large as a hay cart, and lives in ground too soft to hold it. The sand carries one along a step further than intended, and every step I take near the crab sinks it deeper. It does not struggle. I walked about until only the claw was showing. As far as I can tell it chose the spot itself.",
@@ -1183,10 +1183,10 @@
 			"words": 50.0
 		},
 		"speed_demon": {
-			"entry": "Goes on wheels, in goggles, and cannot bear anybody saving their strength. Whatever steps I had in hand when the wheel turned made me ill, one for one, and it then supplied me with two more. Where it is going I have not learned. It has always just come back.",
+			"entry": "Goes on wheels, in dark glasses, and cannot bear anybody saving their strength. Whatever steps I had in hand when the wheel turned made me ill, one for one, and it then supplied me with two more. Where it is going I have not learned. It has always just come back.",
 			"name_ref": "Speed Demon",
 			"status": "live",
-			"words": 50.0
+			"words": 51.0
 		},
 		"spider_queen": {
 			"entry": "Her Majesty {arachnelda}. Every time the wheel turns, another egg lands in your bag. Bring them back to her and she grows stronger out of maternal pride. Throw them out first. Politely.",
@@ -1201,7 +1201,7 @@
 			"words": 31.0
 		},
 		"death_bell": {
-			"entry": "Hangs in a wooden yoke, and has an eye. When it arrived I found a tag on me with the number six, which goes down whenever I use something. The Bell is running down too, and cracks a little further at each turn of the wheel. I recommend being idle.",
+			"entry": "Hangs in a wooden yoke, and is already cracked. When it arrived I found a tag on me with the number six, which goes down whenever I use something. The Bell is running down too, and cracks a little further at each turn of the wheel. I recommend being idle.",
 			"name_ref": "Death Bell",
 			"status": "live",
 			"words": 50.0
@@ -1231,10 +1231,10 @@
 			"words": 34.0
 		},
 		"zombie": {
-			"entry": "Grey, and short of one shoe. Two things in my pack went soft as soon as he breathed on them. The one I put to use recovered, and the one I was saving fell to crumbs. The rot seems to settle on whatever is idle, which may be how he caught it.",
+			"entry": "Green, with one arm held out in front. Two things in my pack went soft as soon as he breathed on them. The one I put to use recovered, and the one I was saving fell to crumbs. The rot seems to settle on whatever is idle, which may be how he caught it.",
 			"name_ref": "Zombie",
 			"status": "live",
-			"words": 52.0
+			"words": 54.0
 		}
 	},
 	"status": "DRAFT for Nathan (Jam-reviewed 2026-10-17)",
