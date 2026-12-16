@@ -23,7 +23,9 @@ const BACK_FILL := Color("1a1410")
 
 var _busy: bool = false
 var _halted: bool = false
-var _motion: Tween
+## Live tweens. Concurrent steps share the list; halt kills them all.
+## Sequential steps await the previous tween — they must NOT kill siblings.
+var _tweens: Array = []
 var _sfx
 var _deck
 var _host: Node
@@ -39,6 +41,8 @@ var _ring: Node2D
 var _played_slash: bool = false
 var _used_reduce: bool = false
 var _last_wheel_rect := Rect2()
+## Wall-clock beat start (msec). Timings match the approved SPEC.
+var _beat0_ms: int = 0
 ## Scratch for tween_method arcs (avoids multiline lambdas / trailing commas).
 var _arc_from := Vector2.ZERO
 var _arc_ctrl := Vector2.ZERO
@@ -89,7 +93,7 @@ func last_wheel_rect() -> Rect2:
 
 func halt() -> void:
 	_halted = true
-	_kill_motion()
+	_kill_all_tweens()
 	_clear_actors()
 	_busy = false
 	visible = false
@@ -113,6 +117,7 @@ func play(opts: Dictionary) -> Dictionary:
 	_busy = true
 	_halted = false
 	_played_slash = false
+	_kill_all_tweens()
 	_sfx = opts.get("sfx", null)
 	_deck = opts.get("deck", null)
 	_host = opts.get("host", null) as Node
@@ -142,6 +147,7 @@ func play(opts: Dictionary) -> Dictionary:
 		var after: Rect2 = wheel.get_global_rect()
 		_last_wheel_rect = after
 		out["wheel_rect"] = after
+	_kill_all_tweens()
 	_clear_actors()
 	_busy = false
 	visible = false
@@ -162,15 +168,21 @@ func _play_full(
 	on_input_ready: Callable,
 	out: Dictionary
 ) -> void:
+	## Approved beat (wall clock from lift):
+	## 0 lift → 70 glide → 260 read → 420 flip → 530 split →
+	## 530–630 card-back fade · 530–860 monster arc · 530–780 item fly ·
+	## 740 present · 780–940 left flip · 840–1000 right flip ·
+	## 860 seat · 1000 input · 1350 settle.
+	_beat0_ms = Time.get_ticks_msec()
 	var deck_center: Vector2 = _deck_top_center()
 	var stage: Vector2 = _stage_point(deck_center, opts.get("wheel_rect", Rect2()) as Rect2)
 	var metal: Color = RANK_METAL[tier - 1]
 	_ensure_vignette()
 	_drawn = _make_drawn_card(monster_tex, monster_name, tier, not hidden)
-	_drawn.global_position = deck_center - CARD_3X * 0.5
 	_drawn.scale = Vector2(1, 1)
 	_drawn.rotation_degrees = 0.0
 	_drawn.pivot_offset = CARD_3X * 0.5
+	_set_card_center(_drawn, deck_center)
 	add_child(_drawn)
 	## Deck count is already consumed by the host via fx_begin_draw before play().
 	_sfx_at(0, "draw", 14.0, "")
@@ -179,32 +191,27 @@ func _play_full(
 	if _bail(out):
 		return
 	_sfx_at(70, "card_slide", -6.0, "bucket.card_hover")
-	## 70-260 glide
-	var glide := _begin()
+	## 70-260 glide — next-card flip runs concurrently (must not kill the glide)
+	var glide := _spawn_tween()
 	if glide != null:
-		glide.tween_property(_drawn, "global_position", stage - CARD_3X * 0.5 * (5.0 / 3.0), 0.190).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		glide.tween_property(_drawn, "global_position", stage - _drawn.pivot_offset, 0.190).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		glide.parallel().tween_property(_drawn, "scale", Vector2(5.0 / 3.0, 5.0 / 3.0), 0.190).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		glide.parallel().tween_property(_drawn, "rotation_degrees", 0.0, 0.190)
 		if _vignette != null:
 			glide.parallel().tween_property(_vignette, "modulate:a", 0.22, 0.190)
-	## Next deck card flip starts at 100ms (30ms into glide)
-	var next_tw := _begin()
+	var next_tw := _spawn_tween()
 	if next_tw != null and _deck != null and _deck.has_method("fx_flip_next"):
 		next_tw.tween_interval(0.030)
-		next_tw.tween_callback(func() -> void:
-			_sfx_at(110, "cab_page_flip_2", -18.0, "cabin.page_flip")
-			if _deck != null and _deck.has_method("fx_flip_next"):
-				_deck.fx_flip_next()
-		)
+		next_tw.tween_callback(_cue_deck_flip_next)
 	await AwaitUtil.bound_tween(self, glide, 120)
 	if _bail(out):
 		return
 	## 260-420 read + anticipation
-	var read_tw := _begin()
+	var read_center: Vector2 = _card_center(_drawn)
+	var read_tw := _spawn_tween()
 	if read_tw != null:
-		var float_amp := Vector2(0, -3)
-		read_tw.tween_property(_drawn, "global_position", _drawn.global_position + float_amp, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		read_tw.tween_property(_drawn, "global_position", _drawn.global_position, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		read_tw.tween_property(_drawn, "global_position", (read_center + Vector2(0, -3)) - _drawn.pivot_offset, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		read_tw.tween_property(_drawn, "global_position", read_center - _drawn.pivot_offset, 0.080).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		read_tw.tween_property(_drawn, "scale", Vector2(5.4 / 3.0, 4.7 / 3.0), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _drawn.has_method("set_rim"):
 		_drawn.call("set_rim", metal, true)
@@ -212,8 +219,8 @@ func _play_full(
 	if _bail(out):
 		return
 	_sfx_at(420, "cab_page_flip_1", -4.0, "cabin.page_flip")
-	## 420-530 flip to zero width
-	var flip_tw := _begin()
+	## 420-530 flip to zero width (pivot keeps center fixed)
+	var flip_tw := _spawn_tween()
 	if flip_tw != null:
 		flip_tw.tween_property(_drawn, "scale:x", 0.0, 0.110).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		flip_tw.parallel().tween_property(_drawn, "scale:y", 5.0 / 3.0, 0.110)
@@ -221,26 +228,28 @@ func _play_full(
 	await AwaitUtil.bound_tween(self, flip_tw, 90)
 	if _bail(out):
 		return
-	## 530 split
-	var card_pt: Vector2 = _drawn.global_position + _drawn.pivot_offset * _drawn.scale
+	## 530 split — concurrent: card-back, monster arc, item fly
+	var card_pt: Vector2 = _card_center(_drawn)
 	if hidden and _drawn.has_method("set_face"):
 		_drawn.call("set_face", true)
 	_spawn_burst(card_pt, tier)
 	_sfx_rank_whoosh(tier)
 	_sfx_at(540, "whoosh", -9.0, "")
-	## Card back flash then fade
 	if _drawn.has_method("set_face"):
 		_drawn.call("set_face", false)
-	var back_tw := _begin()
+	## Show the back at full stage scale, then shrink + fade by ~630 ms.
+	_drawn.scale = Vector2(5.0 / 3.0, 5.0 / 3.0)
+	_set_card_center(_drawn, card_pt)
+	var back_tw := _spawn_tween()
 	if back_tw != null:
 		back_tw.tween_property(_drawn, "scale", Vector2(5.0 / 3.0, 5.0 / 3.0), 0.040).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		back_tw.tween_property(_drawn, "scale", Vector2(2.0 / 3.0, 2.0 / 3.0), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		back_tw.parallel().tween_property(_drawn, "modulate:a", 0.0, 0.060)
-	## Monster arc + item flyers
 	_monster = _make_monster_sprite(monster_tex)
-	_monster.global_position = card_pt
+	## Pivot at feet so squash/stretch keeps the landing planted.
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
 	_monster.scale = Vector2(2.36, 2.36)
+	_set_monster_at(card_pt)
 	add_child(_monster)
 	var p1: Vector2 = item_dests[0] if item_dests.size() > 0 else card_pt + Vector2(-80, 120)
 	var p2: Vector2 = item_dests[1] if item_dests.size() > 1 else card_pt + Vector2(80, 120)
@@ -248,13 +257,15 @@ func _play_full(
 	if has_items:
 		_flyers = [_make_item_flyer(tier), _make_item_flyer(tier)]
 		for f in _flyers:
-			f.global_position = card_pt - f.size * 0.5
-			f.scale = Vector2(0.22, 0.22)
 			f.pivot_offset = f.size * 0.5
+			f.scale = Vector2(0.22, 0.22)
+			f.global_position = card_pt - f.pivot_offset
 			add_child(f)
 		_tethers = [_make_tether(metal), _make_tether(metal), _make_tether(metal)]
 		for t in _tethers:
 			add_child(t)
+	## Arc ends at the open top seat; feet land ~54 px below for dust.
+	var feet_land: Vector2 = seat_global + Vector2(0, 54)
 	var ctrl: Vector2 = (card_pt + seat_global) * 0.5 + Vector2(0, -160)
 	_arc_from = card_pt
 	_arc_ctrl = ctrl
@@ -262,69 +273,63 @@ func _play_full(
 	_fly_from = card_pt
 	_fly_p1 = p1
 	_fly_p2 = p2
-	var arc_tw := _begin()
+	## Post-split timeline is tween-time from this moment (not wall-clock),
+	## so slow frames cannot skip the concurrent motions.
+	## split+0.210=740 present · +0.250=780 flip L · +0.310=840 flip R ·
+	## +0.330=860 seat · +0.470=1000 input · +0.820=1350 settle.
+	var arc_tw := _spawn_tween()
 	if arc_tw != null:
 		arc_tw.tween_method(_tick_monster_arc, 0.0, 1.0, 0.330).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if has_items and _flyers.size() >= 2:
-		var fly_tw := _begin()
+		var fly_tw := _spawn_tween()
 		if fly_tw != null:
 			fly_tw.tween_method(_tick_item_fly, 0.0, 1.0, 0.250).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	## Present draft at 740 (210ms after split)
-	var present_tw := _begin()
-	if present_tw != null:
-		present_tw.tween_interval(0.210)
-		present_tw.tween_callback(func() -> void:
-			if on_present.is_valid():
-				on_present.call()
-			out["draft_presented"] = true
-			_fade_tethers()
-		)
+	_cue_at(0.210, Callable(self, "_cue_present").bind(on_present, out))
+	if has_items:
+		_cue_at(0.250, Callable(self, "_cue_flip_left").bind(opts))
+		_cue_at(0.310, Callable(self, "_cue_flip_right").bind(opts))
+	## Seat when the arc lands (~860).
 	await AwaitUtil.bound_tween(self, arc_tw, 240)
-	await AwaitUtil.bound_tween(self, back_tw, 40)
 	if _bail(out):
 		return
-	## 860 land
 	_sfx_at(800, "drop", -7.0, "")
 	_sfx_rank_land(tier)
 	_sfx_at(860, "land", -8.0, "")
-	_spawn_dust(seat_global + Vector2(0, 54))
+	_spawn_dust(feet_land)
 	_spawn_ring(seat_global, metal)
-	if _monster != null:
+	if _monster != null and is_instance_valid(_monster):
+		## Land squash around the feet, but keep the seat/art center planted.
+		_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
+		_set_monster_at(seat_global)
 		_monster.modulate = Color(1, 1, 1, 1).lerp(metal, 0.45)
-		var land_tw := _begin()
+		var land_tw := _spawn_tween()
 		if land_tw != null:
-			land_tw.tween_property(_monster, "scale", Vector2(3.75, 2.4), 0.060).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			land_tw.tween_property(_monster, "scale", Vector2(3.0, 3.0), 0.120).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180)
 			land_tw.parallel().tween_property(_monster, "modulate", Color.WHITE, 0.060)
-		await AwaitUtil.bound_tween(self, land_tw, 120)
 	if on_seat.is_valid():
 		await on_seat.call()
 	out["seated"] = true
 	if _bail(out):
 		return
-	## Item flips 780-1000 (already past 860; flip remaining faces)
 	if has_items:
-		_sfx_at(860, "card_place_2", -9.0, "hand.gain")
-		if on_input_ready.is_valid():
-			## Reveal left then right via host draft helpers if provided.
-			pass
-		var flip_host: Callable = opts.get("on_flip_items", Callable()) as Callable
-		if flip_host.is_valid():
-			await flip_host.call()
-		_sfx_at(920, "card_place_1", -10.0, "hand.gain")
 		_sfx_at(960, "board_light_chime_1", -10.0, "board.light_chime_1")
-		for f in _flyers:
-			if f != null and is_instance_valid(f):
-				f.visible = false
-	## Settle to 1350
-	var settle := _begin()
-	if settle != null:
-		settle.tween_interval(0.350)
-		if _vignette != null:
-			settle.parallel().tween_property(_vignette, "modulate:a", 0.0, 0.250)
-	await AwaitUtil.bound_tween(self, settle, 240)
+	## 860 → 1000 = 140 ms more; then settle to 1350 (= 350 ms after input / 490 after seat).
+	var to_input := _spawn_tween()
+	if to_input != null:
+		to_input.tween_interval(0.140)
+	await AwaitUtil.bound_tween(self, to_input, 90)
+	if _bail(out):
+		return
 	if on_input_ready.is_valid():
 		on_input_ready.call()
+	if _vignette != null:
+		var vig := _spawn_tween()
+		if vig != null:
+			vig.tween_property(_vignette, "modulate:a", 0.0, 0.250)
+	var to_end := _spawn_tween()
+	if to_end != null:
+		to_end.tween_interval(0.350)
+	await AwaitUtil.bound_tween(self, to_end, 240)
 	out["ok"] = not _halted and not _is_stale()
 
 
@@ -344,21 +349,21 @@ func _play_reduce(
 	var stage: Vector2 = _stage_point(deck_center, opts.get("wheel_rect", Rect2()) as Rect2)
 	var metal: Color = RANK_METAL[tier - 1]
 	_drawn = _make_drawn_card(monster_tex, monster_name, tier, true)
-	_drawn.global_position = deck_center - CARD_3X * 0.5
 	_drawn.scale = Vector2(4.0 / 3.0, 4.0 / 3.0)
 	_drawn.pivot_offset = CARD_3X * 0.5
+	_set_card_center(_drawn, deck_center)
 	add_child(_drawn)
 	## Deck count is already consumed by the host via fx_begin_draw before play().
 	_sfx_at(0, "draw", 14.0, "")
-	var slide := _begin()
+	var slide := _spawn_tween()
 	if slide != null:
-		slide.tween_property(_drawn, "global_position", stage - CARD_3X * 0.5 * (4.0 / 3.0), 0.180).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		slide.tween_property(_drawn, "global_position", stage - _drawn.pivot_offset, 0.180).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await AwaitUtil.bound_tween(self, slide, 90)
 	if _bail(out):
 		return
 	if _drawn.has_method("set_rim"):
 		_drawn.call("set_rim", metal, true)
-	var hold := _begin()
+	var hold := _spawn_tween()
 	if hold != null:
 		hold.tween_interval(0.100)
 	await AwaitUtil.bound_tween(self, hold, 60)
@@ -366,15 +371,15 @@ func _play_reduce(
 		return
 	_sfx_rank_land(tier)
 	_monster = _make_monster_sprite(monster_tex)
-	_monster.global_position = seat_global
 	_monster.modulate.a = 0.0
 	_monster.scale = Vector2(3, 3)
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
+	_set_monster_at(seat_global)
 	add_child(_monster)
 	if on_present.is_valid():
 		on_present.call()
 		out["draft_presented"] = true
-	var fade := _begin()
+	var fade := _spawn_tween()
 	if fade != null:
 		fade.tween_property(_monster, "modulate:a", 1.0, 0.200)
 		fade.parallel().tween_property(_drawn, "modulate:a", 0.0, 0.200)
@@ -383,12 +388,15 @@ func _play_reduce(
 	if on_seat.is_valid():
 		await on_seat.call()
 	out["seated"] = true
+	_fire_flip_item(opts, 0)
+	_fire_flip_item(opts, 1)
+	## Legacy batch flip (if host only wired the old callback).
 	var flip_host: Callable = opts.get("on_flip_items", Callable()) as Callable
-	if flip_host.is_valid():
+	if flip_host.is_valid() and not (opts.get("on_flip_item", Callable()) as Callable).is_valid():
 		await flip_host.call()
 	if on_input_ready.is_valid():
 		on_input_ready.call()
-	var end := _begin()
+	var end := _spawn_tween()
 	if end != null:
 		end.tween_interval(0.020)
 	await AwaitUtil.bound_tween(self, end, 30)
@@ -437,11 +445,27 @@ func _tick_monster_arc(t: float) -> void:
 	if _monster == null or not is_instance_valid(_monster):
 		return
 	var p: Vector2 = _bezier(_arc_from, _arc_ctrl, _arc_to, t)
-	_monster.global_position = p
 	var stretch: float = 1.0 + sin(t * PI) * 0.2
 	_monster.scale = Vector2(2.36 * (0.85 + 0.15 * (1.0 - sin(t * PI))), 2.36 * stretch)
+	## p is the seat/center anchor; feet pivot keeps squash planted on land.
+	_set_monster_at(p)
 	if _tethers.size() >= 1:
 		_update_tether(_tethers[0], _arc_from, p)
+
+
+func _tick_monster_land_squash(t: float) -> void:
+	## 0–0.33: squash to (3.75, 2.4); 0.33–1: settle to (3, 3). Re-anchor each tick.
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	var sc: Vector2
+	if t < 0.33:
+		var u: float = t / 0.33
+		sc = Vector2(2.36, 2.36).lerp(Vector2(3.75, 2.4), u)
+	else:
+		var u2: float = (t - 0.33) / 0.67
+		sc = Vector2(3.75, 2.4).lerp(Vector2(3.0, 3.0), u2)
+	_monster.scale = sc
+	_set_monster_at(_arc_to)
 
 
 func _tick_item_fly(t: float) -> void:
@@ -449,36 +473,120 @@ func _tick_item_fly(t: float) -> void:
 		return
 	var a: Control = _flyers[0]
 	var b: Control = _flyers[1]
+	var sc: float = lerpf(0.22, 1.0, t * t)
 	if a != null:
-		a.global_position = _fly_from.lerp(_fly_p1, t) - a.size * 0.5 * a.scale
-		a.scale = Vector2.ONE * lerpf(0.22, 1.0, t * t)
+		a.scale = Vector2(sc, sc)
+		a.global_position = _fly_from.lerp(_fly_p1, t) - a.pivot_offset
 	if b != null:
-		b.global_position = _fly_from.lerp(_fly_p2, t) - b.size * 0.5 * b.scale
-		b.scale = Vector2.ONE * lerpf(0.22, 1.0, t * t)
+		b.scale = Vector2(sc, sc)
+		b.global_position = _fly_from.lerp(_fly_p2, t) - b.pivot_offset
 	if _tethers.size() >= 3:
 		if a != null:
-			_update_tether(_tethers[1], _fly_from, a.global_position + a.size * 0.5 * a.scale)
+			_update_tether(_tethers[1], _fly_from, a.global_position + a.pivot_offset)
 		if b != null:
-			_update_tether(_tethers[2], _fly_from, b.global_position + b.size * 0.5 * b.scale)
+			_update_tether(_tethers[2], _fly_from, b.global_position + b.pivot_offset)
 
 
-func _begin() -> Tween:
-	_kill_motion()
-	_motion = JuiceUi.process_tween(self)
-	return _motion
+## Spawn a pause-safe tween without killing siblings. Concurrent steps need this.
+func _spawn_tween() -> Tween:
+	var tw: Tween = JuiceUi.process_tween(self)
+	if tw == null:
+		return null
+	_tweens.append(tw)
+	return tw
 
 
-func _kill_motion() -> void:
-	if _motion != null and is_instance_valid(_motion):
-		_motion.kill()
-	_motion = null
+func _kill_all_tweens() -> void:
+	for tw in _tweens:
+		if tw != null and is_instance_valid(tw):
+			tw.kill()
+	_tweens.clear()
+
+
+func _card_center(card: Control) -> Vector2:
+	if card == null:
+		return Vector2.ZERO
+	return card.global_position + card.pivot_offset
+
+
+func _set_card_center(card: Control, center: Vector2) -> void:
+	if card == null:
+		return
+	card.global_position = center - card.pivot_offset
+
+
+func _set_monster_at(center: Vector2) -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	## Pivot stays at the feet for squash, but `center` is the seat/art anchor.
+	## Feet sit below the center by half the scaled height so the sprite reads on-seat.
+	var half_h: float = _monster.size.y * 0.5 * absf(_monster.scale.y)
+	var feet: Vector2 = center + Vector2(0.0, half_h)
+	_monster.global_position = feet - _monster.pivot_offset
+
+
+func _cue_at(delay_s: float, cb: Callable) -> void:
+	## Fire cb after delay_s of tween time without killing sibling tweens.
+	var tw := _spawn_tween()
+	if tw == null:
+		return
+	if delay_s > 0.0:
+		tw.tween_interval(delay_s)
+	tw.tween_callback(cb)
+
+
+func _cue_deck_flip_next() -> void:
+	_sfx_at(110, "cab_page_flip_2", -18.0, "cabin.page_flip")
+	if _deck != null and _deck.has_method("fx_flip_next"):
+		_deck.fx_flip_next()
+
+
+func _cue_present(on_present: Callable, out: Dictionary) -> void:
+	if _halted or _is_stale():
+		return
+	if on_present.is_valid():
+		on_present.call()
+	out["draft_presented"] = true
+	_fade_tethers()
+
+
+func _cue_flip_left(opts: Dictionary) -> void:
+	if _halted or _is_stale():
+		return
+	_sfx_at(780, "card_place_2", -9.0, "hand.gain")
+	_fire_flip_item(opts, 0)
+	for f in _flyers:
+		if f != null and is_instance_valid(f):
+			f.visible = false
+
+
+func _cue_flip_right(opts: Dictionary) -> void:
+	if _halted or _is_stale():
+		return
+	_sfx_at(840, "card_place_1", -10.0, "hand.gain")
+	_fire_flip_item(opts, 1)
+
+
+func _fire_flip_item(opts: Dictionary, side: int) -> void:
+	## Fire-and-forget so left/right flips can overlap (780–940 / 840–1000).
+	var one: Callable = opts.get("on_flip_item", Callable()) as Callable
+	if one.is_valid():
+		one.call(side)
+		return
+	## Fallback: only the left cue runs the old batch flip once.
+	if side != 0:
+		return
+	var batch: Callable = opts.get("on_flip_items", Callable()) as Callable
+	if batch.is_valid():
+		batch.call()
 
 
 func _tween_card(card: Control, center: Vector2, sc: Vector2, rot_deg: float, dur: float, trans: Tween.TransitionType, ease_type: Tween.EaseType) -> void:
-	var tw := _begin()
+	var tw := _spawn_tween()
 	if tw == null or card == null:
 		return
-	tw.tween_property(card, "global_position", center - card.pivot_offset * sc, dur).set_trans(trans).set_ease(ease_type)
+	## Pivot stays at the visual center regardless of scale.
+	tw.tween_property(card, "global_position", center - card.pivot_offset, dur).set_trans(trans).set_ease(ease_type)
 	tw.parallel().tween_property(card, "scale", sc, dur).set_trans(trans).set_ease(ease_type)
 	tw.parallel().tween_property(card, "rotation_degrees", rot_deg, dur).set_trans(trans).set_ease(ease_type)
 	await AwaitUtil.bound_tween(self, tw, maxi(30, int(dur * 60.0) + 20))

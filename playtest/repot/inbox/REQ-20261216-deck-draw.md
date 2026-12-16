@@ -13,6 +13,8 @@ entry: F5 playtest hub → Brand New or Middle Progress → enter a dungeon → 
 
 Mid-dungeon deck draws that seat a monster and open loot should play the approved card-flip sequence (lift → glide → flip/split → monster arc into the top seat → item backs into the pick-two panel → face-up). Master switch `DECK_DRAW_FX_ENABLED` in `scripts/fx/deck_draw_fx.gd` (default ON). With it OFF, the old slide + portrait callout returns.
 
+Cloud fix note (2026-12-16): concurrent tweens no longer kill each other (`_spawn_tween`). Headless frame probes at 40/160/300/420/530/650/800/900/1050/1350 ms are in `design/audit-shots/deck-draw-fx/` (contact sheet included). Local F5 / godot-mcp shots still needed for the real dungeon path below.
+
 ## What to verify
 
 - Fresh save, real player path only. godot-mcp injected input is fine; no dev hooks / Every Card / QA instant.

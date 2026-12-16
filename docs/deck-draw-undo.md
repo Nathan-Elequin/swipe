@@ -20,8 +20,9 @@ That removes every file this PR added and restores every touched file.
 
 ## Files added
 
-- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path)
-- `scripts/dev/deck_draw_fx_selftest.gd` — headless selftest
+- `scripts/fx/deck_draw_fx.gd` — master switch + FX layer (DrawnCard, flyers, burst, dust, ring, reduce-motion path). Concurrent steps use `_spawn_tween()` so they do not kill each other; only `halt()` kills the list.
+- `scripts/dev/deck_draw_fx_selftest.gd` — headless selftest (timings + concurrent-tween regression)
+- `scripts/dev/deck_draw_fx_frames.gd` — captures SPEC timestamps + contact sheet under `design/audit-shots/deck-draw-fx/`
 - `assets/ui/deck/fx/rank_burst_{copper,silver,gold}_f0..6.png` (+ `.import`) — Flow-derived rank burst, native 40×40
 - `assets/ui/deck/fx/land_dust_f0..4.png` (+ `.import`) — Flow-derived land dust, native 56×20
 - `docs/deck-draw-undo.md` — this file

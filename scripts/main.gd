@@ -8672,7 +8672,8 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"stale": Callable(self, "_deck_draw_fx_stale"),
 		"on_present_draft": Callable(self, "_deck_draw_fx_present"),
 		"on_seat": Callable(self, "_deck_draw_fx_seat"),
-		"on_flip_items": Callable(self, "_deck_draw_fx_flip_items"),
+		## Per-side so left (780–940) and right (840–1000) can overlap.
+		"on_flip_item": Callable(self, "_deck_draw_fx_flip_item"),
 		"on_input_ready": Callable(self, "_deck_draw_fx_input_ready"),
 	})
 	if _undo_stale(token):
@@ -8737,7 +8738,16 @@ func _deck_draw_fx_seat() -> void:
 	_refresh()
 
 
+func _deck_draw_fx_flip_item(side: int) -> void:
+	## One side only. Deck-draw FX staggers left then right so the flips overlap.
+	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
+		return
+	if delve_draft_ui.has_method("fx_reveal_card"):
+		await delve_draft_ui.fx_reveal_card(side)
+
+
 func _deck_draw_fx_flip_items() -> void:
+	## Legacy batch path (reduce-motion / old callers). Prefer _deck_draw_fx_flip_item.
 	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
 		return
 	if delve_draft_ui.has_method("fx_reveal_card"):

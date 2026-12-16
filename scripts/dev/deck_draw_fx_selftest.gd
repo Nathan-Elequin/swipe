@@ -8,6 +8,8 @@ const DECK_DRAW_FX := preload("res://scripts/fx/deck_draw_fx.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 
+var _st_marks := {}
+
 
 class RMHost extends Node:
 	var reduce_motion: bool = true
@@ -103,6 +105,22 @@ func _check_sequence_on_skips_slash() -> bool:
 	host.add_child(layer)
 	var fx: Control = DECK_DRAW_FX.attach(layer)
 	failed = _check(failed, "ON attach", fx != null) or failed
+	## Concurrent tweens: spawn must not kill siblings (regression for PR #656).
+	var src_fx: String = FileAccess.get_file_as_string("res://scripts/fx/deck_draw_fx.gd")
+	failed = _check(
+		failed,
+		"FX has _spawn_tween without kill-on-begin",
+		src_fx.find("func _spawn_tween()") >= 0
+		and src_fx.find("func _begin()") < 0
+	) or failed
+	failed = _check(
+		failed,
+		"FX schedules present/flips from split via _cue_at",
+		src_fx.find("func _cue_at(") >= 0
+		and src_fx.find("_cue_present") >= 0
+		and src_fx.find("_cue_flip_left") >= 0
+		and src_fx.find("_cue_flip_right") >= 0
+	) or failed
 	var deck = DUNGEON_DECK.new()
 	deck.setup()
 	deck.set_count(3)
@@ -118,7 +136,8 @@ func _check_sequence_on_skips_slash() -> bool:
 	var before: Rect2 = wheel.get_global_rect()
 	deck.fx_begin_draw()
 	var slash_calls := {"n": 0}
-	var seated := {"n": 0}
+	_st_marks = {"seated": 0, "present": 0, "present_ms": -1, "seat_ms": -1, "input_ms": -1, "flip0": -1, "flip1": -1, "t0": 0}
+	_st_marks["t0"] = Time.get_ticks_msec()
 	var result: Dictionary = await fx.play({
 		"deck": deck,
 		"host": host,
@@ -130,16 +149,30 @@ func _check_sequence_on_skips_slash() -> bool:
 		"monster_tex": null,
 		"monster_name": "Dragon",
 		"item_dests": [Vector2(1300, 400), Vector2(1500, 400)],
-		"stale": func() -> bool: return false,
-		"on_present_draft": func() -> void: pass,
-		"on_seat": func() -> void: seated["n"] = int(seated["n"]) + 1,
-		"on_flip_items": func() -> void: pass,
-		"on_input_ready": func() -> void: pass,
+		"stale": Callable(self, "_selftest_never_stale"),
+		"on_present_draft": Callable(self, "_selftest_on_present"),
+		"on_seat": Callable(self, "_selftest_on_seat"),
+		"on_flip_item": Callable(self, "_selftest_on_flip"),
+		"on_input_ready": Callable(self, "_selftest_on_input"),
 	})
+	var dt: int = Time.get_ticks_msec() - int(_st_marks["t0"])
 	failed = _check(failed, "ON play ok", bool(result.get("ok", false))) or failed
-	failed = _check(failed, "ON seated once", int(seated["n"]) == 1) or failed
+	failed = _check(failed, "ON seated once", int(_st_marks["seated"]) == 1) or failed
+	failed = _check(failed, "ON present once", int(_st_marks["present"]) == 1) or failed
+	failed = _check(failed, "ON draft_presented flag", bool(result.get("draft_presented", false))) or failed
 	failed = _check(failed, "ON skipped_slash flag", bool(result.get("skipped_slash", false))) or failed
 	failed = _check(failed, "ON no ability_slash call tracked", int(slash_calls["n"]) == 0) or failed
+	failed = _check(failed, "ON beat lasts ~1350ms (≥1200)", dt >= 1200) or failed
+	failed = _check(failed, "ON present ~740 (±120)", int(_st_marks["present_ms"]) >= 620 and int(_st_marks["present_ms"]) <= 860) or failed
+	failed = _check(failed, "ON seat ~860 (±120)", int(_st_marks["seat_ms"]) >= 740 and int(_st_marks["seat_ms"]) <= 980) or failed
+	failed = _check(failed, "ON input ~1000 (±120)", int(_st_marks["input_ms"]) >= 880 and int(_st_marks["input_ms"]) <= 1120) or failed
+	failed = _check(
+		failed,
+		"ON flips overlap (left then right within 120ms)",
+		int(_st_marks["flip0"]) >= 700
+		and int(_st_marks["flip1"]) > int(_st_marks["flip0"])
+		and int(_st_marks["flip1"]) - int(_st_marks["flip0"]) <= 120
+	) or failed
 	## Source-level: refill FX path must not call ability_slash.
 	var refill: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	var fx_fn_start: int = refill.find("func _delve_refill_with_deck_draw_fx")
@@ -150,9 +183,36 @@ func _check_sequence_on_skips_slash() -> bool:
 		"ON FX refill body has no ability_slash.play",
 		fx_body.find("ability_slash.play") < 0
 	) or failed
+	failed = _check(
+		failed,
+		"main wires on_flip_item for overlap",
+		refill.find("on_flip_item") >= 0 and refill.find("_deck_draw_fx_flip_item") >= 0
+	) or failed
 	fx.queue_free()
 	host.queue_free()
 	return failed
+
+
+func _selftest_never_stale() -> bool:
+	return false
+
+
+func _selftest_on_present() -> void:
+	_st_marks["present"] = int(_st_marks.get("present", 0)) + 1
+	_st_marks["present_ms"] = Time.get_ticks_msec() - int(_st_marks["t0"])
+
+
+func _selftest_on_seat() -> void:
+	_st_marks["seated"] = int(_st_marks.get("seated", 0)) + 1
+	_st_marks["seat_ms"] = Time.get_ticks_msec() - int(_st_marks["t0"])
+
+
+func _selftest_on_flip(side: int) -> void:
+	_st_marks["flip%d" % side] = Time.get_ticks_msec() - int(_st_marks["t0"])
+
+
+func _selftest_on_input() -> void:
+	_st_marks["input_ms"] = Time.get_ticks_msec() - int(_st_marks["t0"])
 
 
 func _check_switch_off_restores_old_path() -> bool:
