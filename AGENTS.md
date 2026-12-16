@@ -19,15 +19,19 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
 - **When a card's text and the game disagree, the game is right** and the text gets
   corrected (Nathan, 2026-12-13, about Medallion and Bandit).
 - **You hold at most 10 items.** Going over forces a discard. Any "50" is old.
-- **Carrying between dungeons is the pip purse** (`scripts/carry_purse.gd`): packing costs
-  Common 2 / Uncommon 4 / Rare 6 pips, each transition room adds 8, leaving an item pays
-  half, savings cap at 24, and nothing is carried twice in a row. The old "pick any 3"
-  is gone. The packing screen is `scripts/cabin/pack_screen.gd`; only its text keys and
-  its art folder still carry the old "carry3" name.
+- **Nothing is carried between dungeons: it all goes in the soup pot** (Nathan,
+  2026-12-15; `scripts/soup_rules.gd`). Going deeper tips the whole hand in, except
+  Grandpa's Lantern. Common 2 / Uncommon 4 / Rare 6 pips, anything with Keep 1, tokens and
+  curses 0. The pot spends every pip by itself: +1 HP or +1 Move (1 pip), a pick of two
+  items or of two monsters to send away (2/4/6 by rank), a utility pick (4). Nothing is
+  saved. Climbing home still takes everything home, but not once the soup is made. The old
+  pip purse, packing screen and "last trip" are gone. It looks like a cauldron; Grandpa
+  insists it is soup, and the text must never admit otherwise.
 - **Five areas:** Verdant Hollow, Crystal Cavern, Ashen Crypt, Cinder Forge, Shadow Abyss
   (`data/campaign.json`). Difficulty rises only through the mix of monster ranks.
-- **HP refills every dungeon, and fully blocking a monster counts as beating it.** Both
-  are on purpose.
+- **HP and Moves carry over between dungeons** (Nathan, 2026-12-15): 6 HP and 3 Moves at
+  the start of an outing, then only what is left plus what the soup gives.
+- **Fully blocking a monster counts as beating it.** On purpose.
 
 ## Words
 
@@ -63,7 +67,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Almost all game logic (fights, items, monsters, tutorial rails, telemetry calls) | `scripts/main.gd`, about 39,000 lines. Two agents must not edit it at the same time. |
 | The wheel | `scripts/boss_wheel.gd` |
 | Campaign flow, saves, dealing monsters | `scripts/campaign_shell.gd` |
-| Home cabin, trophy boards, journal, map, packing room | `scripts/home_cabin.gd`, `scripts/cabin/` |
+| Home cabin, trophy boards, journal, map, rest room between dungeons | `scripts/home_cabin.gd`, `scripts/cabin/` |
 | Animation and feedback | `scripts/fx/` |
 | Cards: stats, text, ability data | `data/catalog.json` (the game reads this; the in-game editor writes it) |
 | Saving any file under `data/` from the game | `scripts/stable_json.gd` (whole numbers stay whole, so a Save with no change is no diff) |
@@ -75,9 +79,10 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Nib's one-time lessons during a run (which hint is due, and its words) | `scripts/run_coach.gd`. `main.gd` gathers the facts and shows the line; the cabin save remembers what was said |
 | The "?" rules card (how a fight works, keyword list) | `scripts/ui/rules_card.gd` |
 | The short tutorial (the full one's own lines, cut after the Goblin fight) | `short_beats()` in `scripts/tutorial_guide.gd` |
-| Resume after closing the tab (one save, written at the packing room, thrown away the moment the player walks on) | `DESCENT_PATH` in `scripts/campaign_shell.gd`; `_descent_save_*` and `_playtest_resume_descent` in `scripts/main.gd`. A run left mid-dungeon still ends at boot, on purpose |
+| Resume after closing the tab (one save, written in the rest room, thrown away the moment the player walks on) | `DESCENT_PATH` in `scripts/campaign_shell.gd`; `_descent_save_*` and `_playtest_resume_descent` in `scripts/main.gd`. A run left mid-dungeon still ends at boot, on purpose |
 | The outing record (journal's Outings tab, the postcard) and Grandpa's dares | `scripts/run_record.gd`, `scripts/run_dares.gd` (both pure, no scene needed), `scripts/ui/postcard_card.gd`; `main.gd` keeps the tally in `_outing` |
-| Boss preview on the packing screen | `scripts/ui/boss_preview.gd`, fed by `peek_next_bosses` in `scripts/campaign_shell.gd` (it must stay in step with the real deal) |
+| The soup pot | Rules: `scripts/soup_rules.gd`. The show (pot, flying items, rewards, HP and Moves board): `scripts/cabin/soup_pot.gd`. Game state: the `_soup_*` functions in `scripts/main.gd`. Stand-in art: `tools/art/make_soup_pot.py` |
+| The next dungeon's monsters, dealt on entering the rest room | `_campaign_deal_ahead` in `scripts/main.gd`, kept on the run as `ahead`. The Boss list over the portal (`scripts/ui/boss_preview.gd`) reads it |
 | The "What's new" note at the cabin | `data/whats-new.json` (add a note with a new id at the top; every line must be true of the build) and `scripts/ui/whats_new_card.gd` |
 | A plain parchment pop-up card (title, text, buttons, Esc to close) | `scripts/ui/parchment_card.gd`. Extend it; do not build another |
 | Self-tests | `scripts/dev/*selftest*.gd`, run by `tools/qa/run_tip_smoke.sh` |

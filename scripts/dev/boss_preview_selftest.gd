@@ -1,12 +1,12 @@
 extends SceneTree
-## The packing screen names the Bosses waiting one area down. This checks that what it
+## The rest room names the Bosses waiting one area down. This checks that what it
 ## names is what the game then really deals, that looking changes nothing, and that the
-## panel sits beside the backpack without covering it.
+## panel hangs over the portal without covering it.
 ## Run: godot --headless --path . --script res://scripts/dev/boss_preview_selftest.gd
 ## Expect BOSS_PREVIEW_OK.
 
 const Shell := preload("res://scripts/campaign_shell.gd")
-const PACK := preload("res://scripts/cabin/pack_screen.gd")
+const ROOM := preload("res://scripts/cabin/rope_exit.gd")
 
 var failed := false
 
@@ -50,7 +50,7 @@ func _boot() -> void:
 	var info: Dictionary = main.campaign_next_bosses()
 	_check("looking changes nothing in the save", JSON.stringify(state) == before)
 	var rows: Array = info.get("rows", [])
-	var want: int = int(Shell.mix_for(rules, "b2").get("deadly", 0))
+	var want: int = int(Shell.mix_for(rules, "b2").get("boss", Shell.mix_for(rules, "b2").get("deadly", 0)))
 	_check("the area is named", str(info.get("area", "")) == Shell.biome_name(rules, "b2") and str(info.get("area", "")) != "b2")
 	_check("named plus unnamed equals the area's Boss count (%d)" % want, rows.size() + int(info.get("more", 0)) == want and want > 0)
 	_check("at least one Boss is named", rows.size() >= 1)
@@ -86,37 +86,36 @@ func _boot() -> void:
 		_check("the count still adds up", still.size() + int(after_met.get("more", 0)) == want)
 		(seen["3"] as Array).erase(met)
 
-	## --- 4. On the packing screen. ---
+	## --- 4. In the rest room, where the next dungeon is dealt for real. ---
 	main.in_delve = true
 	main.phase = "rest"
 	main.hotbar.clear()
 	for id in ["shield", "sai", "fangs"]:
 		main.hotbar.append(main._make_item(id))
-	main._reset_pack_for_rest()
+	main._reset_soup_for_rest()
 	main._refresh()
 	for i in 10:
 		await process_frame
-	main._on_pack_bag_pressed()
-	for i in 20:
-		await process_frame
-	var ui = main.pack_screen
-	var panel = ui._bosses
-	_check("the packing screen shows the preview", panel != null and panel.visible and panel.is_visible_in_tree())
-	if panel != null:
-		_check("it names the same Bosses", panel.shown_rows.size() == rows.size() and panel.shown_area == str(info.get("area", "")))
-		var box: Rect2 = Rect2(panel.global_position, panel._panel.size)
-		_check("it sits right of the backpack (x %.0f)" % box.position.x, box.position.x >= PACK.PANEL.end.x)
-		_check("it stays on screen (right %.0f, bottom %.0f)" % [box.end.x, box.end.y], box.end.x <= 1680.0 and box.end.y <= 1040.0)
-	await ui.close_overlay()
-	for i in 10:
-		await process_frame
-	_check("it leaves with the packing screen", panel == null or not panel.visible)
-	## Dead portal: packing screen opens without it.
+	var panel = main.rope_exit.soup._bosses
+	var dealt: Array = Shell.ahead_ready(state).get("telegraph", [])
+	_check("the room shows the preview", panel.is_visible_in_tree())
+	_check("it names every Boss dealt", panel.shown_rows.size() == dealt.size() and dealt.size() == want)
+	_check("it names the area", panel.shown_area == str(info.get("area", "")))
+	var box: Rect2 = Rect2(panel.global_position, panel._panel.size)
+	_check("it hangs above the portal (bottom %.0f)" % box.end.y, box.end.y <= ROOM.GATE_PLATE.position.y + 4.0)
+	_check("it stays on screen (right %.0f)" % box.end.x, box.end.x <= 1680.0)
+	## The soup sends one home: the list and the real deal both lose it.
+	if dealt.size() > 1:
+		main._soup_banish(str(dealt[0]))
+		main._sync_soup_room()
+		_check("a Boss sent away leaves the list", panel.shown_rows.size() == want - 1)
+	## Dead portal: no preview.
 	state["map_pieces"] = []
-	main._on_pack_bag_pressed()
-	for i in 20:
+	(state["run"] as Dictionary)["ahead"] = {}
+	main._refresh()
+	for i in 5:
 		await process_frame
-	_check("no preview on the packing screen when there is no way down", ui._bosses == null or not ui._bosses.visible)
+	_check("no preview when there is no way down", not panel.visible)
 	_done()
 
 

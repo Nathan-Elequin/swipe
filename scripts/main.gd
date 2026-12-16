@@ -2,10 +2,6 @@ extends Control
 ## Full loop: title, mill gate draft, combat, victory/defeat.
 
 signal bled(n: int)
-## Carry-3: raised when the between-dungeon hand is over CARRY_MAX.
-## Layout B UI fills the bag selection; portal / Delve call `commit_carry_selection_from_portal()`.
-## DEV_FALLBACK_EMPTY_SELECTION still covers headless / no-UI paths (carry nothing).
-signal carry_limit_choice_needed(items: Array)
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const CATALOG_PATH := "res://data/catalog.json"
@@ -29,7 +25,7 @@ const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
-const CARRY_PURSE := preload("res://scripts/carry_purse.gd")
+const SOUP_RULES := preload("res://scripts/soup_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
@@ -44,8 +40,6 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
-const PACK_SCREEN_RULES := preload("res://scripts/pack_screen_rules.gd")
-const PACK_SCREEN_SCR := preload("res://scripts/cabin/pack_screen.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -588,7 +582,6 @@ var lore: Dictionary = {}
 var cabin_layout: Dictionary = {}
 var rope_exit
 var sack_peek
-var pack_screen
 var shot_harness
 var logic_qa
 var text_audit
@@ -849,6 +842,8 @@ var _campaign_queue: Array = []
 var _campaign_starter_left: Array = []
 var _campaign_exclude: Array = []
 var _campaign_telegraph: Array = []
+## Monsters the soup sent away from this dungeon: its deck is that much shorter.
+var _campaign_sent_away: int = 0
 ## Play Latest asks for the live mode, then the next draws prefer recent cards.
 var _latest_rig: bool = false
 var _latest_monster_ids: PackedStringArray = PackedStringArray()
@@ -866,22 +861,12 @@ var btn_move_left: Button
 var btn_move_right: Button
 var delve_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
 var _delve_busy: bool = false
-## Carry-3 / UI: true after the player opens the bag this between-dungeon transition.
-## Resets at the start of every new transition. Portal commit reads the bag selection.
-var bag_opened_this_transition: bool = false
-## Uids currently packed in the carry bag for this transition (pip purse).
-var _carry_bag_selection: Array = []
-## True while `_delve_continue` is waiting on a portal commit this transition.
-var _carry_limit_awaiting_commit: bool = false
-## Pip purse for this transition room: saved + 8 + expiring payouts.
-var _carry_purse: int = 0
-## Uids on their last trip: they paid out on entry and cannot be packed.
-var _carry_expiring: Array = []
-var _carry_expire_pips: int = 0
-## Saved pips when no campaign run holds them (dev / non-campaign paths).
-var _carry_saved_local: int = 0
-## Expire animation plays once per room, after the room is on screen.
-var _carry_expire_pending: bool = false
+## The soup pot in this rest room: cooked already, cooking right now, and the roll it
+## was dealt when the player walked in (a resumed descent gets the same pot).
+var _soup_done: bool = false
+var _soup_cooking: bool = false
+var _soup_seed: int = 0
+var _soup_lesson_queued: bool = false
 ## Dungeon-clear resolve: re-entry + soft-lock guards (SCREEN-dungeon-clear-resolve).
 var _clear_resolving: bool = false
 var _clear_committed: bool = false
@@ -2071,12 +2056,13 @@ func _build_ui() -> void:
 	rope_exit.climb.connect(_delve_leave)
 	rope_exit.deeper.connect(_rope_deeper)
 	rope_exit.peek.connect(_open_sack_peek)
-	if rope_exit.has_signal("carry_bag_pressed"):
-		rope_exit.carry_bag_pressed.connect(_on_pack_bag_pressed)
+	rope_exit.soup.pot_pressed.connect(soup_cook)
+	rope_exit.soup.hovered_item.connect(_on_item_hovered)
+	rope_exit.soup.unhovered_item.connect(_on_item_unhovered)
 	if rope_exit.has_signal("map_pressed"):
 		rope_exit.map_pressed.connect(_peek_campaign_map)
 	rope_exit.input_blocker = func() -> bool:
-		return pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
+		return _soup_cooking
 	if rope_exit.has_signal("push_home"):
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
@@ -2096,11 +2082,6 @@ func _build_ui() -> void:
 	sack_peek = preload("res://scripts/cabin/sack_peek.gd").new()
 	add_child(sack_peek)
 	sack_peek.setup(home_cabin, cabin_layout.get("extra", {}), art, self)
-	pack_screen = PACK_SCREEN_SCR.new()
-	add_child(pack_screen)
-	pack_screen.setup(home_cabin, art, self)
-	pack_screen.delve_requested.connect(_on_pack_delve_requested)
-	pack_screen.continue_without_packing.connect(_on_pack_continue_without_packing)
 	_bucket_reveal = BUCKET_REVEAL.new()
 	_bucket_reveal.sfx = sfx
 	_bucket_reveal.card_hovered.connect(_on_unlock_card_hovered)
@@ -3286,6 +3267,14 @@ func _reset_moves() -> void:
 	_howto_move_shown = false
 
 
+## Walking on to the next dungeon: you keep the Moves you had left, plus whatever the
+## soup added. Only a new outing starts over.
+func _carry_moves() -> void:
+	moves_left = maxi(0, moves_left + (_moves_max() - DELVE_MOVES))
+	_move_busy = false
+	_howto_move_shown = false
+
+
 func _on_new() -> void:
 	if phase == "spinning":
 		return
@@ -3303,14 +3292,9 @@ func _reset_run() -> void:
 	_dev_session = false
 	_undo_clear()
 	_mill_seq += 1
-	## Pip purse: transient room state never outlives a run (saved pips live on the campaign run).
-	_carry_limit_awaiting_commit = false
-	_carry_bag_selection.clear()
-	_carry_expiring.clear()
-	_carry_expire_pips = 0
-	_carry_expire_pending = false
-	_carry_purse = 0
-	_carry_saved_local = 0
+	_soup_done = false
+	_soup_cooking = false
+	_soup_lesson_queued = false
 	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
 		ability_slash.reset_slash_seen()
 	_rug_secret_in_run = false
@@ -3328,6 +3312,7 @@ func _reset_run() -> void:
 	_campaign_starter_left.clear()
 	_campaign_exclude.clear()
 	_campaign_telegraph.clear()
+	_campaign_sent_away = 0
 	_latest_rig = false
 	_latest_monster_ids = PackedStringArray()
 	_latest_item_ids = PackedStringArray()
@@ -3669,7 +3654,7 @@ func _commit_dungeon_clear() -> void:
 	phase = "rest"
 	facing_index = -1
 	## Carry-3: bag starts empty each transition; room bag only if over cap.
-	_reset_pack_for_rest()
+	_reset_soup_for_rest()
 	## Instant Rope Exit under the black wipe (no 0.3s fade).
 	if rope_exit != null:
 		rope_exit.open_instant = true
@@ -3709,12 +3694,33 @@ func _commit_dungeon_clear_endless() -> void:
 	_refresh()
 
 
+## "Continue" after the tally: into the rest room, where the soup pot is. There is no
+## ladder in Endless, so the only door is the portal.
 func _endless_continue() -> void:
 	if not _endless_run() or phase != "endless_clear" or _delve_busy:
 		return
 	_delve_busy = true
+	var seq: int = _mill_seq
 	if endless_clear_menu:
 		endless_clear_menu.hide_menu()
+	await _biome_dissolve_out(0.35)
+	if seq != _mill_seq:
+		return
+	phase = "rest"
+	facing_index = -1
+	_reset_soup_for_rest()
+	if rope_exit != null:
+		rope_exit.open_instant = true
+	_delve_busy = false
+	_refresh()
+	await _biome_dissolve_reveal(0.28)
+
+
+## Through the portal in Endless.
+func _endless_descend() -> void:
+	if not _endless_run() or phase != "rest" or _delve_busy:
+		return
+	_delve_busy = true
 	CAMPAIGN_SHELL.push_deeper(_campaign.rules, _campaign.state)
 	CAMPAIGN_SHELL.grant_delve_reroll(_campaign.rules, _campaign.state)
 	_campaign.write()
@@ -3736,10 +3742,10 @@ func _endless_continue() -> void:
 	silenced = {}
 	phase = "draft"
 	draft_action = "busy"
-	_prep_next_dungeon()
+	_prep_next_dungeon(false)
 	_log("on_draft", "Dungeon %s" % dungeon_index)
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index, "endless": true})
-	_reset_moves()
+	_carry_moves()
 	_fill_delve_pools()
 	_empty_wheel(DELVE_SEATS)
 	if wheel_view:
@@ -4058,9 +4064,8 @@ func _can_peek_campaign_map() -> bool:
 		return false
 	if content_ed != null and content_ed.visible:
 		return false
-	## Pack screen / bag reminder sit above the map layer: M there would open the map
-	## behind them and pause the tree under the player.
-	if pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open()):
+	## The soup is cooking: the map would pause the room under it.
+	if _soup_cooking:
 		return false
 	for n in get_tree().get_nodes_in_group("authoring_overlay"):
 		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
@@ -4421,27 +4426,72 @@ func _rng_shuffle(arr: Array) -> void:
 		arr[j] = tmp
 
 
-func _campaign_arm_delve() -> void:
-	if _campaign == null:
-		return
+## The monsters for the dungeon the run is standing at (its biome_index).
+func _campaign_roll_deal() -> Dictionary:
 	var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	var mix_id := CAMPAIGN_SHELL.mix_biome_id(_campaign.rules, _campaign.state)
 	var rows: Array = CAMPAIGN_SHELL.rows_for_biome(
 		_campaign.rules, _campaign.state, _campaign_rows(false), biome
 	)
-	_sync_dungeon_biome(biome)
-	_sync_biome_ambient(biome)
 	CAMPAIGN_SHELL.normalize(_campaign.state)
-	var deal: Dictionary
 	var loop_n: int = CAMPAIGN_SHELL.biomes_of(_campaign.rules).size()
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
-		deal = CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
+		return CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
+	return CAMPAIGN_SHELL.consume_next_run_deal(
+		_campaign.rules, _campaign.state, rows, biome, rng
+	)
+
+
+## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
+## the soup can send a monster away. Once per room: a resumed descent finds it waiting.
+func _campaign_deal_ahead() -> void:
+	if not _campaign_on or _campaign == null or not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
+		return
+	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
+	if not waiting.is_empty():
+		waiting["banished"] = []
+		return
+	CAMPAIGN_SHELL.normalize(_campaign.state)
+	var run: Dictionary = _campaign.state["run"]
+	var here: int = int(run.get("biome_index", 0))
+	## Deal as if already standing there, then step back.
+	run["biome_index"] = here + 1
+	var deal: Dictionary = _campaign_roll_deal()
+	var biome: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	run = _campaign.state["run"]
+	run["biome_index"] = here
+	run["ahead"] = {
+		"index": here + 1,
+		"biome": biome,
+		"ids": (deal.get("ids", []) as Array).duplicate(),
+		"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
+		"banished": [],
+	}
+	_campaign.write()
+
+
+func _campaign_arm_delve() -> void:
+	if _campaign == null:
+		return
+	var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	_sync_dungeon_biome(biome)
+	_sync_biome_ambient(biome)
+	CAMPAIGN_SHELL.normalize(_campaign.state)
+	var deal: Dictionary
+	_campaign_sent_away = 0
+	var run: Dictionary = _campaign.state["run"]
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_of(_campaign.state)
+	if not ahead.is_empty() and int(ahead.get("index", -1)) == int(run.get("biome_index", 0)):
+		deal = {
+			"ids": CAMPAIGN_SHELL.ahead_left(ahead),
+			"telegraph": CAMPAIGN_SHELL.ahead_left(ahead, "telegraph"),
+		}
+		_campaign_sent_away = (ahead.get("ids", []) as Array).size() - (deal["ids"] as Array).size()
 	else:
-		deal = CAMPAIGN_SHELL.consume_next_run_deal(
-			_campaign.rules, _campaign.state, rows, biome, rng
-		)
+		deal = _campaign_roll_deal()
+	(_campaign.state["run"] as Dictionary)["ahead"] = {}
 	_campaign.write()
 	_campaign_queue = deal.get("ids", [])
 	_campaign_telegraph = deal.get("telegraph", [])
@@ -4761,6 +4811,7 @@ func _give_up() -> void:
 
 func _rope_deeper() -> void:
 	if _endless_run():
+		_endless_descend()
 		return
 	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
@@ -4787,8 +4838,6 @@ func _rope_loot_rows() -> Array:
 			"is_new": not owned,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
-			## Pip purse: paid out on entering this room; still goes home on Climb.
-			"last_trip": _carry_expiring.has(int(it.get("uid", -1))),
 		})
 	rows.sort_custom(func(a, b) -> bool:
 		var an: int = 1 if bool(a.get("is_new", false)) else 0
@@ -5270,21 +5319,26 @@ func _delve_continue() -> void:
 	if seq != _mill_seq or not in_delve:
 		_delve_busy = false
 		return
-	## Carry-3: trim the hand before dungeon prep / starter grants / hand-cap tax.
-	await _apply_carry_limit_between_dungeons()
-	_prep_next_dungeon()
+	## The soup pot normally ran in the rest room. If nothing cooked it (a test walking
+	## straight on), the hand still goes in, with nothing to show for it.
+	if not _soup_done:
+		_soup_take_hand()
+	_prep_next_dungeon(false)
 	_log("on_draft", "Dungeon %s" % dungeon_index)
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index})
 	_refresh()
-	_reset_moves()
+	_carry_moves()
 	_area_rule_enter()
 	_fill_delve_pools()
 	_empty_wheel(DELVE_SEATS)
 	if used_splash:
+		## Reading the title card is not being stuck: hold the empty-wheel rescue off.
+		_delve_setup_inflight = true
 		await splash.wait_dismissed()
 		await splash.play_out()
 		_forward_ambient_avoids()
 		await _nest_wheel()
+		_delve_setup_inflight = false
 	if _campaign_on:
 		await _campaign_arm_delve()
 	await _run_delve_setup()
@@ -5296,47 +5350,304 @@ func _delve_continue() -> void:
 	_refresh()
 
 
-## Between-dungeon pip purse. Pure model: scripts/carry_purse.gd.
-## The portal / Delve button normally commits before this runs. If nothing
-## committed (headless / no UI), the current bag (default pack) goes through.
-func _apply_carry_limit_between_dungeons() -> void:
-	if not _carry_limit_awaiting_commit:
-		return
-	carry_limit_choice_needed.emit(hotbar.duplicate(true))
-	commit_carry_selection_from_portal()
+## --- The soup pot, between dungeons. ---
+## What items pay and what the pot buys: scripts/soup_rules.gd. What it looks like:
+## scripts/cabin/soup_pot.gd (a child of the rest room). This part owns the game state:
+## it empties the hand, rolls the pot once, and hands each reward over as it lands.
+
+## A fresh rest room: an uncooked pot, and the next dungeon dealt. `p_seed` comes from a
+## resumed descent, so closing the tab is not a way to roll again.
+func _reset_soup_for_rest(p_seed: int = 0) -> void:
+	_soup_done = false
+	_soup_cooking = false
+	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
+	_campaign_deal_ahead()
 
 
-## Hand copies the purse rules read: curse flag stamped from the catalog.
-func _purse_hand() -> Array:
+## Can the player walk on from this room at all?
+func _way_down_open() -> bool:
+	if not _campaign_on or _campaign == null:
+		return true
+	return CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state)
+
+
+## The pot is there, full of water, and nobody has thrown anything in yet.
+func soup_waiting() -> bool:
+	return phase == "rest" and in_delve and not _soup_done and not _soup_cooking and _way_down_open()
+
+
+func soup_done() -> bool:
+	return _soup_done
+
+
+## The hand as the soup rules read it: which items Keep, and which are worth nothing.
+func _soup_hand() -> Array:
 	var out: Array = []
 	for raw in hotbar:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var it: Dictionary = (raw as Dictionary).duplicate(true)
-		it["curse"] = _item_is_curse(it)
+		it["keeps"] = _item_has_keep(it)
+		it["junk"] = _item_is_curse(it) or BucketRules.is_token(items_by_id.get(str(it.get("card_id", "")), {}))
 		out.append(it)
 	return out
 
 
-func _carry_saved_get() -> int:
+## Everything but Grandpa's Lantern leaves the hand.
+func _soup_take_hand() -> void:
+	var left: Array = []
+	for raw in hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		if SOUP_RULES.is_lantern(raw):
+			left.append(raw)
+		else:
+			_log("discard", "soup %s" % str(raw.get("name", "?")))
+	hotbar = left
+	_hotbar_sig = ""
+
+
+## What the pot is allowed to buy right now.
+func _soup_ctx() -> Dictionary:
+	var opening: int = 6
+	var dealt := {1: 0, 2: 0, 3: 0}
 	if _campaign_on and _campaign != null:
-		return CAMPAIGN_SHELL.carry_saved(_campaign.state)
-	return _carry_saved_local
+		for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
+			var r: int = clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3)
+			dealt[r] = int(dealt[r]) + 1
+	return {
+		"hp": hp,
+		"hp_max": HP_MAX,
+		## After the soup only the Lantern is still in hand.
+		"room": HAND_LIMIT - opening - hotbar.size(),
+		"utility": _soup_utility_ids().size() >= 2,
+		"banish": dealt,
+	}
 
 
-func _carry_saved_set(pips: int) -> void:
-	_carry_saved_local = clampi(pips, 0, CARRY_PURSE.SAVE_CAP)
-	if _campaign_on and _campaign != null:
-		CAMPAIGN_SHELL.set_carry_saved(_campaign.state, pips)
-		_campaign.write()
+## Utility items this player has opened.
+func _soup_utility_ids() -> Array:
+	var out: Array = []
+	var live: Array = runtime.get("items", [])
+	for id in SOUP_RULES.UTILITY_IDS:
+		if not live.has(id) or not items_by_id.has(id):
+			continue
+		if _campaign_on:
+			if not _campaign_card_ok(items_by_id[id]):
+				continue
+		elif _delve_item_banned(id):
+			continue
+		out.append(id)
+	return out
 
 
-## Pack screen reads this: {purse, saved, allowance, expire_pips, expiring, hand}.
-## The next area's Bosses for the packing screen: {area, rows:[{id,name,line,tex}], more}.
+func _soup_utility_pair() -> Array:
+	var ids: Array = _soup_utility_ids()
+	_rng_shuffle(ids)
+	var out: Array = []
+	for id in ids.slice(0, 2):
+		var it: Dictionary = _make_item(str(id))
+		_stamp_pack(it, _pack_tier_for(str(id), items_by_id, 1), "draft")
+		out.append(it)
+	return out
+
+
+## Two monsters of a rank that are really dealt to the next dungeon.
+func _soup_banish_pair(r: int) -> Array:
+	var ids: Array = []
+	for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
+		if clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3) == r:
+			ids.append(str(id))
+	_rng_shuffle(ids)
+	var out: Array = []
+	for id in ids.slice(0, 2):
+		out.append(_monster_brief(id))
+	return out
+
+
+func _soup_banish(id: String) -> void:
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
+	if ahead.is_empty() or id == "":
+		return
+	(ahead["banished"] as Array).append(id)
+	_log("var", "sent away %s" % id)
+
+
+## The portal was clicked. True: walk through. False: the pot has the floor.
+func soup_on_portal_click() -> bool:
+	if _soup_done:
+		return true
+	if soup_waiting():
+		soup_cook()
+	return false
+
+
+## Throw it all in, stir, and hand over whatever comes out. Choices wait for the player;
+## everything else lands by itself. Nothing is undone once it starts.
+func soup_cook() -> void:
+	if not soup_waiting() or rope_exit == null:
+		return
+	_soup_cooking = true
+	_on_item_unhovered()
+	var seq: int = _mill_seq
+	var screen = rope_exit.soup
+	var hand: Array = _soup_hand()
+	var toss: Array = []
+	for it in hand:
+		if SOUP_RULES.is_lantern(it):
+			continue
+		toss.append({
+			"uid": int(it.get("uid", -1)),
+			"tex": _item_icon_tex(it, str(it.get("card_id", ""))),
+			"pips": SOUP_RULES.pays(it),
+			"tier": _tier_of(it),
+		})
+	var pips: int = SOUP_RULES.total(hand)
+	_soup_take_hand()
+	## The picks come from the same roll, so coming back to this room deals them again.
+	rng.seed = _soup_seed
+	var dice := RandomNumberGenerator.new()
+	dice.seed = _soup_seed
+	var pot: Dictionary = SOUP_RULES.cook(pips, _soup_ctx(), dice)
+	var orders: Array = pot.get("orders", [])
+	_telem("soup", {
+		"pips": pips, "items": toss.size(), "hp": hp, "moves": moves_left,
+		"orders": _telem_soup(orders), "left": int(pot.get("left", 0)),
+	})
+	screen.set_vitals(hp, HP_MAX, moves_left)
+	await screen.play_toss(toss)
+	if not _soup_alive(seq):
+		return
+	_refresh()
+	if orders.is_empty():
+		await screen.play_nothing()
+	else:
+		await screen.play_brew(pips)
+		if not _soup_alive(seq):
+			return
+		await screen.play_burst(orders)
+	## Health and Moves land by themselves, then the monsters, then the items.
+	for want in [SOUP_RULES.KIND_HP, SOUP_RULES.KIND_MOVE, SOUP_RULES.KIND_BANISH, SOUP_RULES.KIND_UTILITY, SOUP_RULES.KIND_ITEM]:
+		for i in orders.size():
+			if not _soup_alive(seq):
+				return
+			var order: Dictionary = orders[i]
+			if str(order.get("kind", "")) != want:
+				continue
+			await _soup_serve(order, i, screen, seq)
+	if not _soup_alive(seq):
+		return
+	_soup_done = true
+	_soup_cooking = false
+	_hp_shown = hp
+	_on_item_unhovered()
+	if fly_tip != null:
+		fly_tip.z_index = 110
+	_sort_hotbar()
+	_refresh()
+	await screen.play_done()
+
+
+func _soup_alive(seq: int) -> bool:
+	var here: bool = seq == _mill_seq and phase == "rest" and is_inside_tree() and rope_exit != null and rope_exit.visible
+	if not here:
+		_soup_cooking = false
+	return here
+
+
+func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
+	match str(order.get("kind", "")):
+		SOUP_RULES.KIND_HP:
+			hp = mini(HP_MAX, hp + 1)
+			await screen.play_gain(i, "hp", hp, HP_MAX, moves_left)
+		SOUP_RULES.KIND_MOVE:
+			moves_left += 1
+			await screen.play_gain(i, "move", hp, HP_MAX, moves_left)
+		SOUP_RULES.KIND_BANISH:
+			var pair: Array = _soup_banish_pair(int(order.get("rank", 1)))
+			if pair.is_empty():
+				return
+			var gone: String = await screen.pick_monster(i, pair)
+			if not _soup_alive(seq):
+				return
+			_soup_banish(gone)
+			_telem("soup_banish", {"id": gone})
+			_sync_soup_room()
+		_:
+			var utility: bool = str(order.get("kind", "")) == SOUP_RULES.KIND_UTILITY
+			var offer: Array = _soup_utility_pair() if utility else _delve_draw_pair(int(order.get("rank", 1)))
+			if offer.is_empty():
+				return
+			var cards: Array = []
+			for it in offer:
+				cards.append(_delve_draft_card(it))
+			_telem("draft_offered", {"kind": "soup", "offered": _telem_offered(offer)})
+			var uid: int = await screen.pick_item(i, cards, offer, utility)
+			if not _soup_alive(seq):
+				return
+			_on_item_unhovered()
+			for it in offer:
+				if int(it.get("uid", 0)) == uid:
+					hotbar.append((it as Dictionary).duplicate(true))
+					_log("on_draft", "gain %s" % str(it.get("name", "?")))
+					_telem("draft_picked", {"id": str(it.get("card_id", "")), "kind": "item", "offered": _telem_offered(offer)})
+			_hotbar_sig = ""
+			_refresh()
+
+
+func _telem_soup(orders: Array) -> Array:
+	var out: Array = []
+	for o in orders:
+		out.append("%s%s" % [str(o.get("kind", "")), str(o.get("rank", 0)) if int(o.get("rank", 0)) > 0 else ""])
+	return out
+
+
+## The rest room was drawn: tell the pot, the health row and the Boss list what is true.
+func _sync_soup_room() -> void:
+	if rope_exit == null or rope_exit.soup == null:
+		return
+	var screen = rope_exit.soup
+	var open: bool = _way_down_open()
+	screen.sync(open, _soup_done, _soup_cooking)
+	if not _soup_cooking:
+		screen.set_vitals(hp, HP_MAX, moves_left)
+	var info: Dictionary = campaign_next_bosses() if open else {}
+	screen.show_bosses(str(info.get("area", "")), info.get("rows", []), int(info.get("more", 0)))
+	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot"):
+		_soup_lesson_queued = true
+		_play_soup_lesson.call_deferred()
+
+
+## The first time the portal is awake, Nib reads out what the pot is for. Waits for any
+## other line in this room to finish first.
+func _play_soup_lesson() -> void:
+	for i in 3600:
+		if phase != "rest" or rope_exit == null or not rope_exit.visible or not soup_waiting():
+			_soup_lesson_queued = false
+			return
+		if i > 30 and not rope_exit.lesson_open():
+			break
+		await get_tree().process_frame
+	_mark_run_lesson_seen("nib.lesson.soup_pot")
+	await rope_exit.say_lesson(["nib.lesson.soup_pot", "nib.lesson.soup_pot.2"])
+
+
+## The next area's Bosses for the rest room: {area, rows:[{id,name,line,tex}], more}.
 ## Empty rows and more == 0 when there is no way down or nothing can be named.
 func campaign_next_bosses() -> Dictionary:
 	var out := {"area": "", "rows": [], "more": 0}
-	if not _campaign_on or _campaign == null or _endless_run():
+	if not _campaign_on or _campaign == null:
+		return out
+	## The rest room has already dealt the next dungeon: name exactly who is in it.
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
+	if not ahead.is_empty():
+		out["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(ahead.get("biome", "")))
+		for aid in CAMPAIGN_SHELL.ahead_left(ahead, "telegraph"):
+			var row: Dictionary = _monster_brief(str(aid))
+			if not row.is_empty():
+				(out["rows"] as Array).append(row)
+		return out
+	if _endless_run():
 		return out
 	var nxt: String = CAMPAIGN_SHELL.next_biome_id(_campaign.rules, _campaign.state)
 	if nxt == "":
@@ -5349,36 +5660,43 @@ func campaign_next_bosses() -> Dictionary:
 	out["more"] = int(peek.get("more", 0))
 	for raw_id in peek.get("ids", []):
 		var id: String = str(raw_id)
-		if not monsters_by_id.has(id):
+		var brief: Dictionary = _monster_brief(id)
+		if brief.is_empty():
 			out["more"] = int(out["more"]) + 1
-			continue
-		var card: Dictionary = monsters_by_id[id]
-		var line: String = MONSTER_LINES.reminder_of(id, card).strip_edges()
-		if line == "" or line == "---":
-			line = str(card.get("ability", "")).strip_edges()
-		var tex: Texture2D = null
-		if art != null:
-			var frames: Array = art.monster_portrait_frames(id) if art.has_method("monster_portrait_frames") else []
-			if not frames.is_empty() and frames[0] is Texture2D:
-				tex = frames[0]
-			elif art.has_method("monster_still"):
-				tex = art.monster_still(id)
-		(out["rows"] as Array).append({"id": id, "name": _title_case(str(card.get("name", id))), "line": line, "tex": tex})
+		else:
+			(out["rows"] as Array).append(brief)
 	return out
 
 
-func carry_purse_info() -> Dictionary:
+## A monster in one glance: {id, name, line, tex, rank, hp, atk}, or {} for an unknown id.
+func _monster_brief(id: String) -> Dictionary:
+	if not monsters_by_id.has(id):
+		return {}
+	var card: Dictionary = monsters_by_id[id]
+	var line: String = MONSTER_LINES.reminder_of(id, card).strip_edges()
+	if line == "" or line == "---":
+		line = str(card.get("ability", "")).strip_edges()
+	if line == "---":
+		line = ""
+	var tex: Texture2D = null
+	if art != null:
+		var frames: Array = art.monster_portrait_frames(id) if art.has_method("monster_portrait_frames") else []
+		if not frames.is_empty() and frames[0] is Texture2D:
+			tex = frames[0]
+		elif art.has_method("monster_still"):
+			tex = art.monster_still(id)
 	return {
-		"purse": _carry_purse,
-		"saved": _carry_purse - CARRY_PURSE.ALLOWANCE - _carry_expire_pips,
-		"allowance": CARRY_PURSE.ALLOWANCE,
-		"expire_pips": _carry_expire_pips,
-		"expiring": _carry_expiring.duplicate(),
-		"hand": _purse_hand(),
+		"id": id,
+		"name": _title_case(str(card.get("name", id))),
+		"line": line,
+		"tex": tex,
+		"rank": clampi(int(card.get("tier", 1)), 1, 3),
+		"hp": int(card.get("hp_base", 0)) if card.get("hp_base", null) != null else -1,
+		"atk": int(card.get("atk_base", 0)) if card.get("atk_base", null) != null else -1,
 	}
 
 
-## Pip purse Nib lessons. Keys: nib.lesson.carry_pips / nib.lesson.carry_expire.
+## One-time Nib lessons said during a run (keys "nib.lesson.<id>").
 func _run_lesson_unseen(key: String) -> bool:
 	if in_tutorial or home_cabin == null or not home_cabin.has_method("needs_lesson"):
 		return false
@@ -5390,167 +5708,8 @@ func _mark_run_lesson_seen(key: String) -> void:
 		home_cabin.mark_lesson_said(key.trim_prefix("nib.lesson."))
 
 
-## Hotbar card dressing: true when this item expires at the next portal room.
-func item_on_last_trip(it: Dictionary) -> bool:
-	return CARRY_PURSE.is_last_trip(it) and not _item_is_curse(it)
-
-
-## UI: player opened the sack / bag this transition.
-func mark_bag_opened_this_transition() -> void:
-	bag_opened_this_transition = true
-
-
-## UI: update which item uids are currently in the carry bag.
-func set_carry_bag_selection(kept_ids: Array) -> void:
-	_carry_bag_selection = kept_ids.duplicate()
-	if rope_exit != null and rope_exit.has_method("set_carry_bag_badge"):
-		rope_exit.set_carry_bag_badge(_carry_purse_left())
-
-
-func get_carry_bag_selection() -> Array:
-	return _carry_bag_selection.duplicate()
-
-
-## Pips not yet spent by the current bag.
-func _carry_purse_left() -> int:
-	return _carry_purse - CARRY_PURSE.spent(_purse_hand(), _carry_bag_selection)
-
-
-## Portal / Delve: commit whatever is in the bag right now.
-func commit_carry_selection_from_portal() -> void:
-	## Once per room: a second commit would count every carried item's trip twice.
-	if not _carry_limit_awaiting_commit:
-		return
-	_finish_carry_limit_choice(_carry_bag_selection.duplicate())
-	_carry_limit_awaiting_commit = false
-
-
-func _finish_carry_limit_choice(kept_ids: Array) -> void:
-	var hand: Array = _purse_hand()
-	var applied: Dictionary = CARRY_PURSE.resolve_portal(_carry_purse, hand, kept_ids, _carry_expiring)
-	if not bool(applied.get("ok", false)):
-		## Illegal bag (stale uid / overspent): fall back to the default load.
-		var fallback: Array = CARRY_PURSE.default_pack(_carry_purse, hand, _carry_expiring)
-		applied = CARRY_PURSE.resolve_portal(_carry_purse, hand, fallback, _carry_expiring)
-		if not bool(applied.get("ok", false)):
-			return
-	var kept_trips := {}
-	for k in applied.get("kept", []):
-		kept_trips[int(k.get("uid", -1))] = int(k.get("carry_trips", 0))
-	var next_hand: Array = []
-	for raw in hotbar:
-		if typeof(raw) != TYPE_DICTIONARY:
-			continue
-		var u: int = int(raw.get("uid", -1))
-		if kept_trips.has(u):
-			raw["carry_trips"] = int(kept_trips[u])
-			next_hand.append(raw)
-		else:
-			_log("discard", "carry %s" % str(raw.get("name", "?")))
-	_carry_saved_set(int(applied.get("saved", 0)))
-	_telem("carry_portal", {
-		"kept": next_hand.size(),
-		"saved": int(applied.get("saved", 0)),
-		"fizzled": int(applied.get("fizzled", 0)),
-		"expired": (applied.get("expired", []) as Array).size(),
-	})
-	hotbar = next_hand
-	_hotbar_sig = ""
-	_carry_bag_selection.clear()
-	_carry_expiring.clear()
-	_carry_expire_pips = 0
-	_carry_purse = 0
-	_sort_hotbar()
-	_refresh()
-
-
-## Rest enter: open the purse. Last-trip items pay out (they stay in hand so
-## climbing home still takes them); the bag starts with the default load.
-func _reset_pack_for_rest() -> void:
-	bag_opened_this_transition = false
-	var hand: Array = _purse_hand()
-	var e: Dictionary = CARRY_PURSE.enter_room(_carry_saved_get(), hand)
-	_carry_purse = int(e.get("purse", 0))
-	_carry_expiring = (e.get("expiring_uids", []) as Array).duplicate()
-	_carry_expire_pips = int(e.get("expire_pips", 0))
-	## Dead portal: the only way out is Climb, so nothing pays out or expires here.
-	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
-		_carry_purse -= _carry_expire_pips
-		_carry_expiring.clear()
-		_carry_expire_pips = 0
-	_carry_bag_selection = CARRY_PURSE.default_pack(_carry_purse, hand, _carry_expiring)
-	_carry_limit_awaiting_commit = true
-	_carry_expire_pending = true
-	if rope_exit != null and rope_exit.has_method("sync_carry_bag"):
-		rope_exit.sync_carry_bag(true, _carry_purse_left())
-
-
-## Called after the room is on screen: last-trip items fly into the portal.
-func _play_carry_expire_if_pending() -> void:
-	if not _carry_expire_pending or phase != "rest" or rope_exit == null:
-		return
-	_carry_expire_pending = false
-	if rope_exit.has_method("play_carry_purse_arrival"):
-		var first_expire: bool = not _carry_expiring.is_empty() and _run_lesson_unseen("nib.lesson.carry_expire")
-		await rope_exit.play_carry_purse_arrival(_carry_expiring, _carry_expire_pips, _carry_purse_left())
-		if first_expire and phase == "rest":
-			_mark_run_lesson_seen("nib.lesson.carry_expire")
-			await rope_exit.say_lesson(["nib.lesson.carry_expire"])
-
-
-## rope_exit portal click gate. Returns proceed | reminder | blocked | commit.
-func pack_on_portal_click() -> String:
-	var afford: bool = CARRY_PURSE.can_afford(_carry_purse, _purse_hand(), _carry_bag_selection)
-	var action: String = PACK_SCREEN_RULES.portal_action(
-		_carry_limit_awaiting_commit, bag_opened_this_transition, afford
-	)
-	if action == "reminder":
-		if pack_screen != null:
-			pack_screen.show_reminder()
-		return "reminder"
-	if action == "blocked":
-		return "blocked"
-	if action == "commit":
-		commit_carry_selection_from_portal()
-		return "proceed"
-	return "proceed"
-
-
-func _on_pack_bag_pressed() -> void:
-	if pack_screen == null:
-		return
-	pack_screen.open_overlay(_purse_hand(), _carry_bag_selection.duplicate())
-	if _run_lesson_unseen("nib.lesson.carry_pips"):
-		_mark_run_lesson_seen("nib.lesson.carry_pips")
-		if pack_screen.has_method("say_lesson"):
-			pack_screen.say_lesson(["nib.lesson.carry_pips"])
-
-
-func _on_pack_delve_requested() -> void:
-	## Already committed (double press): never walk deeper twice.
-	if not _carry_limit_awaiting_commit:
-		return
-	if not CARRY_PURSE.can_afford(_carry_purse, _purse_hand(), _carry_bag_selection):
-		return
-	commit_carry_selection_from_portal()
-	if rope_exit != null and rope_exit.has_method("proceed_deeper_after_carry"):
-		rope_exit.proceed_deeper_after_carry()
-	else:
-		_rope_deeper()
-
-
-func _on_pack_continue_without_packing() -> void:
-	## Reminder "Go as is" — current bag selection (the default load) is final.
-	if not _carry_limit_awaiting_commit:
-		return
-	commit_carry_selection_from_portal()
-	if rope_exit != null and rope_exit.has_method("proceed_deeper_after_carry"):
-		rope_exit.proceed_deeper_after_carry()
-	else:
-		_rope_deeper()
-
-
-func _prep_next_dungeon() -> void:
+## fresh_hp: the tutorial refills you. Between real dungeons HP is what you had left.
+func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_mill_seq += 1
 	_gate_line = ""
 	_cube_line = ""
@@ -5573,7 +5732,8 @@ func _prep_next_dungeon() -> void:
 		wheel_view.kill_spin()
 		if wheel_view.has_method("reset_hero"):
 			wheel_view.reset_hero()
-	hp = HP_MAX
+	if fresh_hp:
+		hp = HP_MAX
 	player_poison = 0
 	_nitrous_drop_clear()
 	blk = 0
@@ -5585,7 +5745,7 @@ func _prep_next_dungeon() -> void:
 	_blk_shown = 0
 	_ghost_blk = -1
 	_ghost_hp = -1
-	_hp_shown = HP_MAX
+	_hp_shown = hp
 	_cue_shown = ""
 	_face_atk_shown = ""
 	_face_hp_shown = ""
@@ -7328,7 +7488,7 @@ func _delve_seat_dungeon(upgrade: bool) -> void:
 	_layout_play_field()
 	var deck_n := DELVE_DECK_N
 	if _campaign_on and _campaign != null:
-		deck_n = CAMPAIGN_SHELL.deck_counts(_campaign.rules).y
+		deck_n = maxi(0, CAMPAIGN_SHELL.deck_counts(_campaign.rules).y - _campaign_sent_away)
 	for i in DELVE_SEATS:
 		if seq != _mill_seq:
 			return
@@ -10386,6 +10546,9 @@ func _descent_save_write() -> void:
 		"dungeons_cleared": dungeons_cleared,
 		"uid_seq": uid_seq,
 		"hotbar": hotbar.duplicate(true),
+		"hp": hp,
+		"moves": moves_left,
+		"soup_seed": _soup_seed,
 		"recycle_keep": _recycle_keep_uids.keys(),
 		"outing": _outing.duplicate(true),
 	}
@@ -10489,7 +10652,9 @@ func _playtest_resume_descent() -> void:
 		_recycle_keep_uids[int(k)] = true
 	_outing = (snap.get("outing", {}) as Dictionary).duplicate(true) if typeof(snap.get("outing", null)) == TYPE_DICTIONARY else {}
 	_postcard_pending = {}
-	hp = HP_MAX
+	hp = clampi(int(snap.get("hp", HP_MAX)), 1, HP_MAX)
+	_hp_shown = hp
+	moves_left = maxi(0, int(snap.get("moves", DELVE_MOVES)))
 	var biome_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	_sync_dungeon_biome(biome_id)
 	_sync_biome_ambient(biome_id)
@@ -10507,7 +10672,7 @@ func _playtest_resume_descent() -> void:
 	_delve_busy = false
 	phase = "rest"
 	facing_index = -1
-	_reset_pack_for_rest()
+	_reset_soup_for_rest(int(snap.get("soup_seed", 0)))
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	_log("on_click", "Resume descent")
@@ -12518,18 +12683,17 @@ func _sync_playtest_chrome() -> void:
 	var victory_up: bool = playtest_victory != null and playtest_victory.visible
 	var cut_up: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()
 	var cabin_talk: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("dialog_open") and home_cabin.dialog_open()
-	var pack_up: bool = pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
 	var dev_strip: bool = false
 	if home_cabin != null and home_cabin.visible and home_cabin.get("_editor_strip") != null:
 		dev_strip = home_cabin._editor_strip.visible
 	var tut_up: bool = in_tutorial and tut != null and tut.visible
 	if playtest_fab:
-		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not pack_up and (not intro_up or playtest_intro.showing_fab())
+		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not _soup_cooking and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
 	if whats_new_btn:
 		## Not during the walk home either: the tags turn up once the hero is indoors.
 		var walking_home: bool = home_cabin != null and home_cabin.has_method("arriving") and home_cabin.arriving()
-		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not pack_up and not dev_strip and not walking_home
+		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
 		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
 		var want_new: bool = tags_ok and whats_new_due()
@@ -12546,7 +12710,7 @@ func _sync_playtest_chrome() -> void:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
 		## The hint sits on Play Latest. Hide it while those dev buttons are up.
 		## Carry-3 pack overlay also covers the cabin — hide so Feedback cannot bleed under the scrim.
-		playtest_voice.visible = PLAYTEST_FLAG.on() and not hub_up and not intro_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not cut_up and not cabin_talk and not tut_up and not dev_strip and not pack_up
+		playtest_voice.visible = PLAYTEST_FLAG.on() and not hub_up and not intro_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not cut_up and not cabin_talk and not tut_up and not dev_strip and not _soup_cooking
 	if playtest_goal_icon != null and playtest_commitment != null:
 		var goal_ok: bool = PLAYTEST_FLAG.on() and playtest_commitment.tier > PlaytestCommitment.TIER_NONE
 		## Goal chip outranks intro, teaser, hub, picker, offramp, and victory.
@@ -35634,7 +35798,7 @@ func _sync_move_ui() -> void:
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, DELVE_MOVES)
+		wheel_view.set_moves(moves_left, maxi(DELVE_MOVES, moves_left))
 	_nitrous_drop_sync_amount()
 
 
@@ -36170,6 +36334,9 @@ func _sync_overlay() -> void:
 					var next_name := ""
 					if can_push and next_id != "":
 						next_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, next_id)
+					## Endless has no fixed next area: light the portal for the one just dealt.
+					if next_id == "" and can_push:
+						next_id = str(CAMPAIGN_SHELL.ahead_ready(_campaign.state).get("biome", ""))
 					var lights_lit: int = n
 					var faces: Array = preload("res://scripts/cabin/trophy_board_model.gd").faces(
 						_campaign.rules, items_by_id
@@ -36199,15 +36366,7 @@ func _sync_overlay() -> void:
 				rope_exit.apply_exit_mode(_campaign_on, can_push, push_interrupt, chip, endless_run)
 				## First extract with NEW UNIQUE preview — Verdant/b1 wording only.
 				_maybe_queue_extract_haul_lesson(chip)
-			## Pip purse room bag: always there while this room is open (rope_exit
-			## hides it when the portal is dead). Expire payout plays once.
-			if rope_exit.has_method("sync_carry_bag"):
-				rope_exit.sync_carry_bag(
-					PACK_SCREEN_RULES.should_show_room_bag(_carry_limit_awaiting_commit),
-					_carry_purse_left()
-				)
-			if _carry_expire_pending:
-				call_deferred("_play_carry_expire_if_pending")
+			_sync_soup_room()
 		return
 	if phase == "victory":
 		overlay.visible = false
@@ -36510,9 +36669,6 @@ func _sync_hotbar() -> void:
 			card.set_draft_glow(false)
 		if card.has_method("set_new_star") or card.has_method("set_cabinet_badge"):
 			_apply_collection_item_badge(card, it)
-		## Pip purse: carried once → hourglass + gold crack; expires at the next room.
-		if card.has_method("set_last_trip"):
-			card.set_last_trip(item_on_last_trip(it))
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
 		if card.has_method("set_atk_pip"):
@@ -36965,8 +37121,8 @@ func _choice_badge_text(it: Dictionary) -> String:
 
 
 func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
-	## Cabin blocks fight hover, but Carry-3 pack cards still use the same inspect plate.
-	if _cabin_up() and not (pack_screen != null and pack_screen.is_overlay_open()):
+	## Cabin blocks fight hover, but a pick from the soup still uses the same inspect plate.
+	if _cabin_up() and not _soup_cooking:
 		return
 	_fly_card = card
 	if sfx:
@@ -37715,16 +37871,12 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 	if fly_tip:
 		if in_tutorial:
 			_tut_lift_item_plate()
-		## Pack overlay sits at z 130; lift the shared inspect tip above it while open.
-		if pack_screen != null and pack_screen.is_overlay_open():
+		## A pick from the soup sits at z 130: lift the shared inspect tip above it.
+		if _soup_cooking:
 			fly_tip.z_index = 140
 		## Shrouded inspect uses a blank id so keyword/portrait panes cannot leak the real card.
 		var tip_id: String = "" if shrouded else str(it.get("card_id", ""))
 		var warn: String = str(rule["warn"])
-		## Pip purse: tell the player this item turns into pips at the next room.
-		if item_on_last_trip(it):
-			var lt: String = PLAYER_COPY.text("carry.lasttrip.tip", "Last trip: turns into pips at the next portal.")
-			warn = lt if warn == "" else "%s\n%s" % [warn, lt]
 		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), warn, null, "item", tip_id, _item_look(it))
 	_place_fly(card)
 

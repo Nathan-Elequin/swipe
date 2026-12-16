@@ -2308,7 +2308,7 @@ func focus_rect(kind: String) -> Rect2:
 		return _slice_annulus_rect(_first_empty_slice())
 	if kind == "moves" and hub_moves_max > 0:
 		var hub_r: float = _radius() * HUB_FRAC
-		var gap: float = 24.0
+		var gap: float = _hub_move_gap()
 		var y: float = c.y + hub_r - 16.0
 		var total: float = gap * float(hub_moves_max - 1)
 		var left: float = c.x - total * 0.5 - 16.0
@@ -5488,13 +5488,18 @@ func _draw_stat_icon(pos: Vector2, tex: Texture2D, px: float, tint: Color, heart
 		_draw_atk_badge(pos, px * 0.42, tint)
 
 
+## Moves carried over can run past the usual three: the row squeezes instead of growing.
+func _hub_move_gap() -> float:
+	return minf(24.0, 120.0 / float(maxi(1, hub_moves_max - 1)))
+
+
 func _draw_hub_move_pips(dim: float) -> void:
 	if hub_moves_max <= 0:
 		return
 	var c: Vector2 = _center()
 	var hub_r: float = _radius() * HUB_FRAC
 	var n: int = hub_moves_max
-	var gap: float = 24.0
+	var gap: float = _hub_move_gap()
 	var y: float = c.y + hub_r - 16.0
 	var total: float = gap * float(n - 1)
 	for i in n:

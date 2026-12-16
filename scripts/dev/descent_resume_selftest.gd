@@ -1,5 +1,5 @@
 extends SceneTree
-## Resume after closing the tab. The game saves at the packing room between dungeons;
+## Resume after closing the tab. The game saves at the rest room between dungeons;
 ## this walks a clear, a "restart", the title row, the resume, and then both ways on
 ## (deeper, and home), and checks the save is gone the moment the player walks on.
 ## Run: godot --headless --path . --script res://scripts/dev/descent_resume_selftest.gd
@@ -19,7 +19,7 @@ func _saved() -> bool:
 	return FileAccess.file_exists(Shell.DESCENT_PATH) and FileAccess.open(Shell.DESCENT_PATH, FileAccess.READ).get_length() >= 8
 
 
-## Stand at the packing room after a real clear commit, with a known hand.
+## Stand at the rest room after a real clear commit, with a known hand.
 func _clear_a_dungeon(items: Array) -> void:
 	var state: Dictionary = main._campaign.state
 	state["map_pieces"] = ["b2"]
@@ -89,7 +89,7 @@ func _boot() -> void:
 
 	## --- 0. Unattended runs write nothing unless asked. ---
 	await _clear_a_dungeon(["shield", "sai"])
-	_check("at the packing room", main.phase == "rest")
+	_check("at the rest room", main.phase == "rest")
 	_check("an unattended run leaves no descent save", not _saved())
 	main._campaign_abort()
 	main._reset_run()
@@ -97,12 +97,16 @@ func _boot() -> void:
 
 	## --- 1. Clearing a dungeon saves the descent. ---
 	await _clear_a_dungeon(["shield", "sai", "fangs"])
-	_check("the descent is saved at the packing room", _saved() and main.descent_waiting())
+	_check("the descent is saved at the rest room", _saved() and main.descent_waiting())
 	var hand_before: Array = _hand_names()
 	var uids_before: Array = []
 	for it in main.hotbar:
 		uids_before.append(int(it.get("uid", -1)))
-	var purse_before: int = int(main.carry_purse_info().get("purse", -1))
+	main.hp = 3
+	main.moves_left = 2
+	main._descent_save_write()
+	var soup_before: int = main._soup_seed
+	var deal_before: Array = Shell.ahead_ready(main._campaign.state).get("ids", []).duplicate()
 	var cleared_before: int = main.dungeons_cleared
 	var dare_before: String = str(main._outing.get("dare", ""))
 	_check("there is a hand to carry (%d)" % hand_before.size(), hand_before.size() >= 2)
@@ -123,8 +127,8 @@ func _boot() -> void:
 	for i in 30:
 		await process_frame
 
-	## --- 3. Back at the packing room, as it was. ---
-	_check("back at the packing room", main.phase == "rest" and main.in_delve and main._campaign_on)
+	## --- 3. Back at the rest room, as it was. ---
+	_check("back at the rest room", main.phase == "rest" and main.in_delve and main._campaign_on)
 	_check("the title is gone", not hub.visible)
 	_check("the same hand, in order", _hand_names() == hand_before)
 	var uids_after: Array = []
@@ -132,7 +136,9 @@ func _boot() -> void:
 		uids_after.append(it.get("uid", -1))
 	_check("items keep their marks as whole numbers", uids_after == uids_before and typeof(uids_after[0]) == TYPE_INT)
 	_check("dungeons cleared is remembered", main.dungeons_cleared == cleared_before)
-	_check("the pip purse is the same (%d)" % purse_before, int(main.carry_purse_info().get("purse", -2)) == purse_before)
+	_check("HP and Moves are as they were (%d, %d)" % [main.hp, main.moves_left], main.hp == 3 and main.moves_left == 2)
+	_check("the soup is the same roll", main._soup_seed == soup_before and soup_before != 0 and main.soup_waiting())
+	_check("the same monsters are waiting below", deal_before.size() == 10 and Shell.ahead_ready(main._campaign.state).get("ids", []) == deal_before)
 	_check("the outing's tally came back", main._outing_open() and int(main._outing.get("moves", 0)) == 1 and str(main._outing.get("dare", "")) == dare_before)
 	_check("the rope room is on screen", main.rope_exit != null and main.rope_exit.visible)
 	_check("the save is still there until the player walks on", _saved())
@@ -147,13 +153,6 @@ func _boot() -> void:
 	_check("resumed a second time", main.phase == "rest" and _hand_names() == hand_before)
 
 	## --- 5. Walk on deeper: the save is gone, and the next dungeon really starts. ---
-	main._on_pack_bag_pressed()
-	for i in 20:
-		await process_frame
-	_check("the packing screen opens after a resume", main.pack_screen.is_overlay_open())
-	await main.pack_screen.close_overlay()
-	for i in 10:
-		await process_frame
 	main._delve_continue()
 	for i in 10:
 		await process_frame
@@ -161,6 +160,11 @@ func _boot() -> void:
 	var dealt := false
 	for i in 1500:
 		await process_frame
+		## Click the area title card away, as a player would.
+		if i % 60 == 59:
+			for c in main.get_children():
+				if c.has_method("wait_dismissed") and c.has_method("_request_skip"):
+					c._request_skip()
 		if main.phase == "ready" or main.phase == "draft":
 			var n := 0
 			for s in main.wheel:

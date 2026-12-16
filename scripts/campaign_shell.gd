@@ -147,8 +147,9 @@ static func normalize(state: Dictionary) -> void:
 	run["endless"] = bool(run.get("endless", false))
 	run["shortcut"] = bool(run.get("shortcut", false))
 	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)))
-	## Pip purse: pips saved for the next transition room (cap = CarryPurse.SAVE_CAP).
-	run["carry_saved"] = clampi(int(run.get("carry_saved", 0)), 0, 24)
+	run.erase("carry_saved")
+	if typeof(run.get("ahead", {})) != TYPE_DICTIONARY:
+		run["ahead"] = {}
 	run["delve_granted"] = bool(run.get("delve_granted", false))
 	run["final_clear_eligible"] = bool(run.get("final_clear_eligible", false))
 	## Slice 10: Verdant-start chain + Abyss clear tracking for Tithe throw ending.
@@ -510,7 +511,6 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 		"endless": endless,
 		"shortcut": shortcut,
 		"rerolls": 0,
-		"carry_saved": 0,
 		"delve_granted": false,
 		## Set only by note_tip_dungeon_cleared after a real clear commit on last tip.
 		"final_clear_eligible": false,
@@ -1130,9 +1130,11 @@ static func telegraph_seen_ids(state: Dictionary) -> Array:
 	var run: Dictionary = state.get("run", {})
 	if typeof(run) == TYPE_DICTIONARY and bool(run.get("active", false)):
 		var seen: Dictionary = _coerce_mill_seen(run.get("mill_seen_monsters", {}))
+		## Dealt early for the next dungeon: not met yet, so the map still shows them.
+		var coming: Array = ahead_left(ahead_ready(state), "telegraph")
 		for raw in seen.get("3", []):
 			var sid := str(raw)
-			if sid != "" and not out.has(sid):
+			if sid != "" and not out.has(sid) and not coming.has(sid):
 				out.append(sid)
 	var legacy: Variant = state.get("seen_deadly", [])
 	if typeof(legacy) == TYPE_ARRAY or typeof(legacy) == TYPE_PACKED_STRING_ARRAY:
@@ -1720,7 +1722,6 @@ static func _idle_run() -> Dictionary:
 		"endless": false,
 		"shortcut": false,
 		"rerolls": 0,
-		"carry_saved": 0,
 		"delve_granted": false,
 		"final_clear_eligible": false,
 		"started_verdant": false,
@@ -1817,16 +1818,31 @@ static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
 		arr[j] = tmp
 
 
-## Pip purse: pips saved for the next transition room this run.
-static func carry_saved(state: Dictionary) -> int:
+## --- The next dungeon, dealt early. ---
+## The rest room deals the next dungeon's monsters as the player walks in, so the soup
+## pot can send one away. Kept on the run as `ahead`: {index, biome, ids, telegraph, banished}.
+
+static func ahead_of(state: Dictionary) -> Dictionary:
 	var run: Variant = state.get("run", {})
 	if typeof(run) != TYPE_DICTIONARY:
-		return 0
-	return maxi(0, int((run as Dictionary).get("carry_saved", 0)))
+		return {}
+	var a: Variant = (run as Dictionary).get("ahead", {})
+	return a if typeof(a) == TYPE_DICTIONARY else {}
 
 
-static func set_carry_saved(state: Dictionary, pips: int) -> void:
-	var run: Variant = state.get("run", {})
-	if typeof(run) != TYPE_DICTIONARY:
-		return
-	(run as Dictionary)["carry_saved"] = clampi(pips, 0, 24)
+## The early deal for the dungeon right after this one, or {}.
+static func ahead_ready(state: Dictionary) -> Dictionary:
+	var a := ahead_of(state)
+	if a.is_empty() or int(a.get("index", -1)) != int(state["run"].get("biome_index", 0)) + 1:
+		return {}
+	return a
+
+
+## Ids still coming, in deal order (the monsters sent away are out).
+static func ahead_left(a: Dictionary, key: String = "ids") -> Array:
+	var gone: Array = a.get("banished", [])
+	var out: Array = []
+	for raw in a.get(key, []):
+		if not gone.has(str(raw)):
+			out.append(str(raw))
+	return out

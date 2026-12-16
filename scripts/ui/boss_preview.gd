@@ -1,13 +1,13 @@
 extends Control
-## "Who is waiting below": the next area's Bosses, shown beside the pip purse while
-## packing. Each row is a portrait, a name and the one line that says which rule that
-## Boss breaks, so packing becomes a choice about them.
+## "Who is waiting below": the next dungeon's Bosses, hung over the portal in the rest
+## room. Each row is a portrait, a name and the one line that says which rule that Boss
+## breaks, so going deeper (or climbing home) is a choice about them.
 ## Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
 
 const COPY := preload("res://scripts/player_copy.gd")
 
-const WIDTH := 216.0
-const PORTRAIT := 72.0
+const WIDTH := 400.0
+const PORTRAIT := 52.0
 const PARCH := Color("2a2622")
 const PARCH_EDGE := Color("6a5f52")
 const CREAM := Color("f0e6d8")
@@ -36,13 +36,13 @@ func _build() -> void:
 	sb.border_color = PARCH_EDGE
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(12)
+	sb.set_content_margin_all(8)
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.custom_minimum_size = Vector2(WIDTH, 0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_panel)
 	_col = VBoxContainer.new()
-	_col.add_theme_constant_override("separation", 10)
+	_col.add_theme_constant_override("separation", 4)
 	_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_col)
 
@@ -80,13 +80,9 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 
 
 func _boss_row(nm: String, line: String, tex: Variant) -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	top.add_theme_constant_override("separation", 10)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(top)
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -96,16 +92,16 @@ func _boss_row(nm: String, line: String, tex: Variant) -> Control:
 	if tex is Texture2D:
 		pic.texture = tex
 	top.add_child(pic)
-	var names := VBoxContainer.new()
-	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	names.alignment = BoxContainer.ALIGNMENT_CENTER
-	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(names)
-	names.add_child(_label(nm, 20, TITLE_CREAM))
-	names.add_child(_label(COPY.text("pack.bosses.rank", "Boss"), 14, BOSS_RED))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(words)
+	words.add_child(_label(nm, 18, BOSS_RED))
 	if line != "":
-		box.add_child(_label(line, 15, CREAM))
-	return box
+		words.add_child(_label(line, 14, CREAM))
+	return top
 
 
 func _label(text: String, px: int, color: Color) -> Label:

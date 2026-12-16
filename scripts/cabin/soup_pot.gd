@@ -1,0 +1,876 @@
+extends Control
+## Bartleby's soup pot, in the rest room between dungeons. A child of rope_exit.
+##
+## This is only the show: items fly in, pips rack up, it boils, it goes off, and each
+## reward is handed over. Main owns what is true (the hand, HP, Moves, who gets sent
+## away) and calls the play_* / pick_* steps in order. A click hurries it along.
+
+signal pot_pressed
+signal hovered_item(it: Dictionary, card: Control)
+signal unhovered_item
+
+const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
+const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+
+const ART := "res://assets/dungeon/home/soup/"
+const PX := 4.0
+## Pot art is 76×80, drawn at 4×.
+const POT := Rect2(380, 562, 304, 320)
+const POT_HIT := Rect2(392, 600, 280, 280)
+const MOUTH := Vector2(532, 644)
+const SPOON_REST := Vector2(552, 480)
+const COUNT_RECT := Rect2(412, 404, 240, 72)
+const VITALS := Rect2(392, 192, 300, 132)
+const BOSSES_AT := Vector2(1172, 168)
+const CAPTION := Rect2(24, 904, 700, 64) ## under the pot, clear of the haul
+const TOKEN := 96.0
+const TOKEN_Y := 236.0
+const TOKEN_MID_X := 840.0
+const PICK_MID := Vector2(840, 590)
+const FAST := 3.5
+const GOLD := Color("ffd84a")
+const CREAM := Color("f0e6d8")
+const INK := Color("100e0c")
+const RANK_KEYS := {1: "minion", 2: "elite", 3: "boss"}
+const ITEM_KEYS := {1: "common", 2: "uncommon", 3: "rare"}
+
+## How fast the show runs. A click sets it to FAST; tests set it higher.
+var speed: float = 1.0
+var room ## rope_exit
+var cabin
+
+var _seq: int = 0
+var _cooking: bool = false
+var _awake: bool = false
+var _done: bool = false
+var _live: Array[Tween] = []
+var _pot: Control
+var _fire: AnimatedSprite2D
+var _soup: AnimatedSprite2D
+var _spoon: TextureRect
+var _in_pot: Control ## between the soup and the front of the pot
+var _front: TextureRect
+var _pot_hit: Control
+var _count: Label
+var _count_n: int = 0
+var _heat: float = 0.0
+var _t: float = 0.0
+var _vitals: Panel
+var _hearts: Array[TextureRect] = []
+var _feet_box: HBoxContainer
+var _shown_hp: int = -1
+var _shown_moves: int = -1
+var _bosses
+var _catcher: ColorRect
+var _flash: ColorRect
+var _tokens: Dictionary = {} ## order index -> TextureRect
+var _fx: Control
+var _heading: Label
+var _caption
+var _draft
+var _monsters: HBoxContainer
+var _picked: Variant = null
+
+
+func setup(p_room, p_cabin) -> void:
+	room = p_room
+	cabin = p_cabin
+	name = "SoupPot"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	z_index = 14
+	_build_pot()
+	_build_vitals()
+	_bosses = BOSS_PREVIEW.new()
+	_bosses.position = BOSSES_AT
+	_bosses.visible = false
+	add_child(_bosses)
+	_build_stage()
+
+
+func _tex(file: String) -> Texture2D:
+	var path := ART + file + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+func _plate(tex: Texture2D, r: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.position = r.position
+	t.size = r.size
+	return t
+
+
+func _loop(stem: String, fps: float) -> AnimatedSprite2D:
+	var sp := AnimatedSprite2D.new()
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.centered = false
+	sp.scale = Vector2(PX, PX)
+	var sf := SpriteFrames.new()
+	sf.set_animation_speed("default", fps)
+	for i in 4:
+		var t := _tex("%s_f%d" % [stem, i])
+		if t != null:
+			sf.add_frame("default", t)
+	sp.sprite_frames = sf
+	sp.play("default")
+	return sp
+
+
+func _build_pot() -> void:
+	_pot = Control.new()
+	_pot.position = POT.position
+	_pot.size = POT.size
+	_pot.pivot_offset = POT.size * Vector2(0.5, 1.0)
+	_pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pot)
+	var whole := Rect2(Vector2.ZERO, POT.size)
+	_pot.add_child(_plate(_tex("pot_back"), whole))
+	_soup = _loop("pot_soup", 5.0)
+	_pot.add_child(_soup)
+	_spoon = _plate(_tex("pot_spoon"), Rect2(SPOON_REST - POT.position, Vector2(56, 184)))
+	_spoon.pivot_offset = Vector2(28, 170)
+	_pot.add_child(_spoon)
+	_in_pot = Control.new()
+	_in_pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pot.add_child(_in_pot)
+	_fire = _loop("pot_fire", 9.0)
+	_pot.add_child(_fire)
+	_front = _plate(_tex("pot_front"), whole)
+	_pot.add_child(_front)
+	_count = _label("", 56, GOLD)
+	_count.position = COUNT_RECT.position
+	_count.size = COUNT_RECT.size
+	_count.pivot_offset = COUNT_RECT.size * 0.5
+	_count.visible = false
+	add_child(_count)
+	_pot_hit = Control.new()
+	_pot_hit.name = "PotHit"
+	_pot_hit.position = POT_HIT.position
+	_pot_hit.size = POT_HIT.size
+	_pot_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_pot_hit.mouse_entered.connect(_on_pot_hover.bind(true))
+	_pot_hit.mouse_exited.connect(_on_pot_hover.bind(false))
+	_pot_hit.gui_input.connect(_on_pot_input)
+	add_child(_pot_hit)
+
+
+func _build_vitals() -> void:
+	_vitals = Panel.new()
+	_vitals.name = "Vitals"
+	_vitals.position = VITALS.position
+	_vitals.size = VITALS.size
+	_vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vitals.add_theme_stylebox_override("panel", _board(Color("6a5f52")))
+	add_child(_vitals)
+	var head := _label(KIT.copy_text("soup.vitals"), 20, Color("fff3d6"))
+	head.position = Vector2(8, 6)
+	head.size = Vector2(VITALS.size.x - 16, 26)
+	_vitals.add_child(head)
+	for i in 6:
+		var h := _plate(null, Rect2(18 + i * 44, 38, 40, 40))
+		h.pivot_offset = Vector2(20, 20)
+		_vitals.add_child(h)
+		_hearts.append(h)
+	_feet_box = HBoxContainer.new()
+	_feet_box.position = Vector2(18, 84)
+	_feet_box.add_theme_constant_override("separation", 4)
+	_feet_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vitals.add_child(_feet_box)
+
+
+## Everything that covers the room while the pot is cooking.
+func _build_stage() -> void:
+	_catcher = ColorRect.new()
+	_catcher.name = "SoupCatcher"
+	_catcher.color = Color(0.03, 0.02, 0.02, 0.0)
+	_catcher.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	_catcher.visible = false
+	_catcher.z_index = 20
+	_catcher.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			hurry()
+	)
+	add_child(_catcher)
+	_fx = Control.new()
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.z_index = 30
+	add_child(_fx)
+	_flash = ColorRect.new()
+	_flash.color = Color(0.93, 1.0, 0.75, 0.0)
+	_flash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.z_index = 32
+	add_child(_flash)
+	_heading = _label("", 36, Color("fff3d6"))
+	_heading.position = Vector2(240, 344)
+	_heading.size = Vector2(1200, 48)
+	_heading.z_index = 34
+	_heading.visible = false
+	add_child(_heading)
+	_caption = KIT.fit_label(
+		"", CAPTION, 26, 16, 2, KIT.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 34
+	)
+	_caption.show_frame = true
+	_caption.frame_texture = KIT.load_tex("ui/tooltip_parchment_9.png")
+	_caption.patch_margin_left = 32
+	_caption.patch_margin_right = 32
+	_caption.patch_margin_top = 16
+	_caption.patch_margin_bottom = 16
+	_caption.visible = false
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_caption)
+	_monsters = HBoxContainer.new()
+	_monsters.add_theme_constant_override("separation", 36)
+	_monsters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_monsters.z_index = 34
+	_monsters.visible = false
+	add_child(_monsters)
+	_draft = DELVE_DRAFT.new()
+	_draft.setup()
+	_draft.z_index = 34
+	_draft.chosen.connect(func(uid: int) -> void: _picked = uid)
+	_draft.hovered_item.connect(func(it: Dictionary, card: Control) -> void: hovered_item.emit(it, card))
+	_draft.unhovered_item.connect(func() -> void: unhovered_item.emit())
+	add_child(_draft)
+
+
+func _board(edge: Color, width: int = 3) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1f1a16")
+	sb.border_color = edge
+	sb.set_border_width_all(width)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(14)
+	return sb
+
+
+func _label(text: String, px: int, color: Color, wrap: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+# --- What is true right now -------------------------------------------------
+
+## open: there is a way down from this room. Without one the pot stays cold.
+func sync(open: bool, done: bool, cooking: bool) -> void:
+	_awake = open
+	_done = done
+	_cooking = cooking
+	var hot: bool = open and not done
+	_fire.visible = open
+	_soup.visible = hot or cooking
+	_spoon.visible = true
+	_fire.modulate.a = 1.0 if hot or cooking else 0.45
+	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE if cooking else Control.MOUSE_FILTER_STOP
+	if not cooking:
+		_catcher.visible = false
+		_count.visible = false
+
+
+func set_vitals(hp: int, hp_max: int, moves: int) -> void:
+	_shown_hp = hp
+	for i in _hearts.size():
+		_hearts[i].visible = i < hp_max
+		_hearts[i].texture = load("res://assets/icons/heart_full.png" if i < hp else "res://assets/icons/heart_empty.png")
+	if moves == _shown_moves:
+		return
+	_shown_moves = moves
+	for c in _feet_box.get_children():
+		_feet_box.remove_child(c)
+		c.queue_free()
+	var feet: int = clampi(moves, 1, 6)
+	if moves > 6:
+		feet = 1
+	for i in feet:
+		var f := _plate(_tex("token_move"), Rect2(0, 0, 40, 40))
+		f.custom_minimum_size = Vector2(40, 40)
+		if moves <= 0:
+			f.modulate = Color(0.35, 0.33, 0.32, 0.7)
+		_feet_box.add_child(f)
+	if moves > 6 or moves <= 0:
+		_feet_box.add_child(_label("x%d" % maxi(0, moves), 28, CREAM))
+
+
+func show_bosses(area: String, rows: Array, more: int) -> void:
+	_bosses.show_bosses(area, rows, more)
+
+
+func is_cooking() -> bool:
+	return _cooking
+
+
+## Run the rest of the show faster.
+func hurry() -> void:
+	if not _cooking or speed >= FAST:
+		return
+	speed = FAST
+	for tw in _live:
+		if tw != null and tw.is_valid():
+			tw.set_speed_scale(speed)
+
+
+## Leaving the room: stop at the next step and clear the stage.
+func cancel() -> void:
+	_seq += 1
+	_cooking = false
+	speed = 1.0
+	_heat = 0.0
+	for tw in _live:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_live.clear()
+	_picked = null
+	_shown_moves = -1
+	_tokens.clear()
+	for host in [_fx, _in_pot, _monsters]:
+		for c in host.get_children():
+			c.queue_free()
+	_draft.hide_draft()
+	_monsters.visible = false
+	_heading.visible = false
+	_caption.visible = false
+	_catcher.visible = false
+	_count.visible = false
+	_flash.color.a = 0.0
+	_pot.position = POT.position
+	_pot.scale = Vector2.ONE
+	_pot.modulate = Color.WHITE
+	_front.modulate = Color.WHITE
+
+
+func _on_pot_hover(on: bool) -> void:
+	_front.modulate = Color(1.2, 1.15, 1.05) if on and _awake and not _done else Color.WHITE
+	if not on:
+		room._hide_exit_tip()
+		return
+	KIT.cue(_sfx(), &"cabin.hover")
+	if _done:
+		room._show_exit_tip("soup.pot", "soup.pot.empty", {}, _pot_hit)
+	elif _awake:
+		room._show_exit_tip("soup.pot", "soup.pot.sub", {}, _pot_hit)
+	else:
+		room._show_exit_tip("soup.pot", "soup.pot.cold", {}, _pot_hit)
+
+
+func _on_pot_input(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if _cooking or _done or not _awake or room.is_busy():
+		return
+	room._hide_exit_tip()
+	pot_pressed.emit()
+
+
+func _sfx():
+	return cabin.sfx if cabin else null
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	## The spoon stirs by itself, faster as it heats up.
+	_t += delta * (0.9 + _heat * 9.0) * (speed if _cooking else 1.0)
+	var a := _t * 1.6
+	var reach: float = 26.0 + 30.0 * _heat
+	if _awake and not _done and not _still():
+		_spoon.position = SPOON_REST - POT.position + Vector2(cos(a) * reach - 20.0, sin(a) * 8.0)
+		_spoon.rotation = cos(a) * 0.10
+	_soup.speed_scale = 1.0 + _heat * 3.0
+	_fire.speed_scale = 1.0 + _heat * 1.5
+	if _heat > 0.0 and not _still():
+		var amp: float = _heat * _heat * 9.0
+		_pot.position = POT.position + Vector2(randf_range(-amp, amp), randf_range(-amp, amp) * 0.5)
+	if _count.visible and _heat > 0.0 and not _still():
+		_count.rotation = randf_range(-0.04, 0.04) * _heat
+
+
+func _still() -> bool:
+	return JuiceUi.reduce_motion_enabled(self) or (cabin != null and "reduce_motion" in cabin and bool(cabin.get("reduce_motion")))
+
+
+func _wait(seconds: float) -> void:
+	var seq := _seq
+	var left := seconds
+	while left > 0.0 and seq == _seq:
+		await get_tree().process_frame
+		left -= get_process_delta_time() * speed
+
+
+func _tween() -> Tween:
+	var tw := JuiceUi.process_tween(self)
+	tw.set_speed_scale(speed)
+	_live = _live.filter(func(t: Tween) -> bool: return t != null and t.is_valid())
+	_live.append(tw)
+	return tw
+
+
+func _say(key: String, vars: Dictionary = {}) -> void:
+	_caption.set_plain(KIT.fill_text(key, vars))
+	_caption.visible = true
+
+
+# --- The show ---------------------------------------------------------------
+
+## toss: [{uid, tex, pips, tier}] in hand order. Each one arcs into the pot and pays.
+func play_toss(toss: Array) -> void:
+	_cooking = true
+	_done = false
+	speed = maxf(1.0, speed) if speed > FAST else 1.0
+	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.modulate = Color.WHITE
+	_catcher.color.a = 0.0
+	_catcher.visible = true
+	_fire.modulate.a = 1.0
+	_soup.visible = true
+	_count_n = 0
+	_count.text = "0"
+	_count.rotation = 0.0
+	_count.visible = true
+	_heat = 0.05
+	if toss.is_empty():
+		await _wait(0.3)
+		return
+	_say("soup.toss")
+	var seq := _seq
+	## The room redraws its haul now and then, so note where everything lies first.
+	var from: Array = []
+	for row in toss:
+		var cells: Array = room._haul_cells_for([int(row.get("uid", -1))])
+		from.append((cells[0] as Control).global_position if not cells.is_empty() else Vector2(1108, 860))
+	for i in toss.size():
+		if seq != _seq:
+			return
+		var row: Dictionary = toss[i]
+		for c in room._haul_cells_for([int(row.get("uid", -1))]):
+			(c as Control).visible = false
+		_throw(row, from[i], i, toss.size())
+		await _wait(0.2)
+	await _wait(0.55)
+
+
+func _throw(row: Dictionary, from: Vector2, i: int, total: int) -> void:
+	var g := _plate(row.get("tex", null), Rect2(0, 0, 72, 72))
+	g.pivot_offset = Vector2(36, 36)
+	_in_pot.add_child(g)
+	g.global_position = from
+	KIT.cue(_sfx(), &"cabin.item_whoosh")
+	var end := MOUTH + Vector2(randf_range(-50, 50), 0) - Vector2(36, 36)
+	var top := (from + end) * 0.5 + Vector2(0, -460)
+	var gid := g.get_instance_id()
+	var tw := _tween()
+	tw.tween_method(func(t: float) -> void:
+		var n := instance_from_id(gid) as Control
+		if n == null:
+			return
+		var u := 1.0 - t
+		n.global_position = u * u * from + 2.0 * u * t * top + t * t * end
+		n.rotation = t * TAU * 1.25
+	, 0.0, 1.0, 0.5)
+	tw.tween_callback(_land.bind(int(row.get("pips", 0)), float(i + 1) / float(maxi(1, total))))
+	tw.tween_property(g, "position:y", end.y - POT.position.y + 76.0, 0.12)
+	tw.tween_callback(g.queue_free)
+
+
+func _land(pips: int, share: float) -> void:
+	_heat = maxf(_heat, 0.12 + 0.2 * share)
+	_count_n += pips
+	_count.text = str(_count_n)
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	_splash(5, 200.0)
+	if pips > 0:
+		KIT.cue(_sfx(), &"ui.slider_tick")
+		_float_text("+%d" % pips, MOUTH + Vector2(randf_range(-70, 70), -70))
+	_pop(_count, 1.35)
+	if _still():
+		return
+	var tw := _tween()
+	tw.tween_property(_pot, "scale", Vector2(1.06, 0.93), 0.05)
+	tw.tween_property(_pot, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _pop(node: Control, peak: float) -> void:
+	if _still():
+		return
+	node.scale = Vector2.ONE * peak
+	_tween().tween_property(node, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _float_text(text: String, at: Vector2) -> void:
+	var l := _label(text, 30, GOLD)
+	l.size = Vector2(100, 40)
+	_fx.add_child(l)
+	l.global_position = at - Vector2(50, 20)
+	var tw := _tween()
+	tw.tween_property(l, "position:y", l.position.y - 60.0, 0.6)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.6).set_ease(Tween.EASE_IN)
+	tw.tween_callback(l.queue_free)
+
+
+## Blobs of soup thrown out of the mouth.
+func _splash(n: int, power: float) -> void:
+	if _still():
+		return
+	var tex := _tex("soup_drop")
+	for i in n:
+		var s: float = [16.0, 24.0, 32.0][randi() % 3]
+		var d := _plate(tex, Rect2(0, 0, s, s))
+		_fx.add_child(d)
+		var start := MOUTH + Vector2(randf_range(-80, 80), 0)
+		var v := Vector2(randf_range(-1.0, 1.0) * power, -randf_range(0.6, 1.3) * power * 1.6)
+		var did := d.get_instance_id()
+		var tw := _tween()
+		tw.tween_method(func(t: float) -> void:
+			var b := instance_from_id(did) as Control
+			if b != null:
+				b.global_position = start + v * t + Vector2(0, 900.0 * t * t)
+		, 0.0, 0.9, 0.9)
+		tw.tween_callback(d.queue_free)
+
+
+## Nothing in the hand was worth a pip.
+func play_nothing() -> void:
+	_say("soup.nothing")
+	await _wait(1.6)
+
+
+## It boils, shakes and swells.
+func play_brew(_pips: int) -> void:
+	_say("soup.brew.%d" % (randi() % 3 + 1))
+	KIT.cue(_sfx(), &"cabin.hole_rumble")
+	var tw := _tween()
+	tw.tween_property(self, "_heat", 1.0, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(_catcher, "color:a", 0.62, 1.5)
+	var seq := _seq
+	for i in 6:
+		await _wait(0.25)
+		if seq != _seq:
+			return
+		_splash(2 + i, 160.0 + 45.0 * i)
+		if i == 3:
+			KIT.cue(_sfx(), &"board.rumble")
+	if _still():
+		return
+	var swell := _tween()
+	swell.tween_property(_pot, "scale", Vector2(0.9, 1.12), 0.12)
+	swell.tween_property(_pot, "scale", Vector2(1.16, 0.84), 0.08)
+	await _wait(0.2)
+
+
+## Bang. One token per reward flies out and lines up over the room.
+func play_burst(orders: Array) -> void:
+	_heat = 0.0
+	_pot.position = POT.position
+	_count.visible = false
+	_caption.visible = false
+	_soup.visible = false
+	KIT.cue(_sfx(), &"board.poof")
+	KIT.cue(_sfx(), &"endless.plus_stamp")
+	if not _still():
+		_flash.color.a = 0.8
+		_tween().tween_property(_flash, "color:a", 0.0, 0.35)
+		_tween().tween_property(_pot, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_splash(34, 620.0)
+		_shake_room()
+	## Shown in the order they are handed over: HP, Moves, monsters, items.
+	var turn := {"hp": 0, "move": 1, "banish": 2, "utility": 3, "item": 4}
+	var line: Array = range(orders.size())
+	line.sort_custom(func(a: int, b: int) -> bool:
+		var ka: int = turn[str(orders[a].kind)]
+		var kb: int = turn[str(orders[b].kind)]
+		return ka < kb if ka != kb else a < b
+	)
+	var gap: float = minf(TOKEN + 16.0, 1320.0 / float(maxi(1, line.size())))
+	for n in line.size():
+		var t := _plate(_token_tex(orders[line[n]]), Rect2(0, 0, TOKEN, TOKEN))
+		t.pivot_offset = Vector2(TOKEN, TOKEN) * 0.5
+		_fx.add_child(t)
+		_tokens[line[n]] = t
+		var to := Vector2(TOKEN_MID_X + (float(n) - float(line.size() - 1) * 0.5) * gap - TOKEN * 0.5, TOKEN_Y)
+		if _still():
+			t.position = to
+			continue
+		t.position = MOUTH - Vector2(TOKEN, TOKEN) * 0.5
+		t.scale = Vector2.ONE * 0.3
+		var tw := _tween()
+		tw.tween_interval(0.03 * n)
+		tw.tween_property(t, "position", to, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(t, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _wait(0.75 + 0.03 * line.size())
+
+
+func _token_tex(order: Dictionary) -> Texture2D:
+	var r: int = clampi(int(order.get("rank", 1)), 1, 3)
+	match str(order.get("kind", "")):
+		"hp":
+			return _tex("token_hp")
+		"move":
+			return _tex("token_move")
+		"utility":
+			return _tex("token_item_utility")
+		"banish":
+			return _tex("token_banish_" + str(RANK_KEYS[r]))
+	return _tex("token_item_" + str(ITEM_KEYS[r]))
+
+
+func _shake_room() -> void:
+	var home: Vector2 = room.position
+	var tw := _tween()
+	for k in 7:
+		var amp: float = 16.0 * (1.0 - float(k) / 7.0)
+		tw.tween_property(room, "position", home + Vector2(randf_range(-amp, amp), randf_range(-amp, amp)), 0.04)
+	tw.tween_property(room, "position", home, 0.04)
+
+
+## +1 HP or +1 Move: the token flies to the board it belongs on.
+func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int) -> void:
+	var t := _tokens.get(i, null) as TextureRect
+	_tokens.erase(i)
+	var seq := _seq
+	var to := VITALS.position + (Vector2(18 + (hp - 1) * 44 + 20, 58) if kind == "hp" else Vector2(38 + 44 * clampi(moves - 1, 0, 5), 104))
+	if t != null and not _still():
+		var tw := _tween()
+		tw.tween_property(t, "position", to - Vector2(TOKEN, TOKEN) * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(t, "scale", Vector2.ONE * 0.42, 0.28)
+		await _wait(0.28)
+		if seq != _seq:
+			return
+	if t != null and is_instance_valid(t):
+		t.queue_free()
+	set_vitals(hp, hp_max, moves)
+	KIT.cue(_sfx(), &"heal.gain" if kind == "hp" else &"cabin.shelf_chime")
+	if kind == "hp":
+		_pop(_hearts[clampi(hp - 1, 0, 5)], 1.7)
+	_float_text(KIT.copy_text("soup.gain.hp" if kind == "hp" else "soup.gain.move"), to + Vector2(0, -30))
+	await _wait(0.2)
+
+
+## Lift this reward's token over the choice it opens.
+func _present_token(i: int) -> void:
+	var t := _tokens.get(i, null) as TextureRect
+	if t == null or _still():
+		return
+	var tw := _tween()
+	tw.tween_property(t, "scale", Vector2.ONE * 1.3, 0.12)
+	tw.tween_property(t, "scale", Vector2.ONE * 1.15, 0.08)
+
+
+func _drop_token(i: int) -> void:
+	var t := _tokens.get(i, null) as TextureRect
+	_tokens.erase(i)
+	if t == null:
+		return
+	var tw := _tween()
+	tw.tween_property(t, "scale", Vector2.ZERO, 0.15)
+	tw.tween_callback(t.queue_free)
+
+
+func _await_pick() -> Variant:
+	var seq := _seq
+	while _picked == null and seq == _seq:
+		await get_tree().process_frame
+	return _picked if seq == _seq else null
+
+
+func _head(key: String, vars: Dictionary = {}) -> void:
+	_heading.text = KIT.fill_text(key, vars)
+	_heading.visible = true
+
+
+## Two monsters from the next dungeon. Returns the id of the one that stays home.
+func pick_monster(i: int, pair: Array) -> String:
+	_picked = null
+	_present_token(i)
+	var rank: int = int(pair[0].get("rank", 1))
+	_head("soup.banish.title", {"rank": KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])})
+	for c in _monsters.get_children():
+		_monsters.remove_child(c)
+		c.queue_free()
+	var cards: Array = []
+	for row in pair:
+		var card := _monster_card(row)
+		_monsters.add_child(card)
+		cards.append(card)
+	_monsters.modulate.a = 0.0
+	_monsters.visible = true
+	## Wrapped lines only know their height once they have been laid out.
+	var was := _seq
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if was != _seq:
+		return ""
+	_monsters.reset_size()
+	_monsters.position = Vector2(PICK_MID.x - _monsters.get_combined_minimum_size().x * 0.5, 412)
+	_tween().tween_property(_monsters, "modulate:a", 1.0, 0.12)
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	var got: Variant = await _await_pick()
+	if got == null:
+		return ""
+	var seq := _seq
+	KIT.cue(_sfx(), &"board.poof")
+	for k in pair.size():
+		var card: Control = cards[k]
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.pivot_offset = card.size * 0.5
+		if str(pair[k].get("id", "")) == str(got):
+			var bye := _label(KIT.copy_text("soup.banish.gone"), 40, Color("ff8a76"))
+			_fx.add_child(bye)
+			bye.size = Vector2(card.size.x, 60)
+			bye.global_position = card.global_position + Vector2(0, card.size.y * 0.4)
+			var tw := _tween()
+			tw.tween_property(card, "modulate:a", 0.0, 0.3)
+			if not _still():
+				tw.parallel().tween_property(card, "scale", Vector2(0.1, 1.2), 0.3).set_ease(Tween.EASE_IN)
+			tw.tween_interval(0.35)
+			tw.tween_callback(bye.queue_free)
+		else:
+			_tween().tween_property(card, "modulate", Color(0.5, 0.5, 0.5, 0.8), 0.2)
+	_drop_token(i)
+	await _wait(0.65)
+	if seq == _seq:
+		_monsters.visible = false
+		_heading.visible = false
+	return str(got)
+
+
+func _monster_card(row: Dictionary) -> Control:
+	var rank: int = int(row.get("rank", 1))
+	var edge: Color = [Color("c08050"), Color("c5cdd8"), Color("e8c36a")][rank - 1]
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(320, 372)
+	card.add_theme_stylebox_override("panel", _board(edge))
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.set_meta("monster_id", str(row.get("id", "")))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(col)
+	var pic := _plate(row.get("tex", null), Rect2(0, 0, 160, 160))
+	pic.custom_minimum_size = Vector2(160, 160)
+	col.add_child(pic)
+	var title := _label(str(row.get("name", "")), 28, Color("fff3d6"), true)
+	title.custom_minimum_size = Vector2(288, 0)
+	col.add_child(title)
+	col.add_child(_label(KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank]), 18, edge))
+	if int(row.get("hp", -1)) >= 0 and int(row.get("atk", -1)) >= 0:
+		col.add_child(_label(KIT.fill_text("soup.banish.stats", {"attack": int(row.get("atk", 0)), "hp": int(row.get("hp", 0))}), 20, GOLD))
+	if str(row.get("line", "")) != "":
+		var line := _label(str(row.get("line", "")), 18, CREAM, true)
+		line.custom_minimum_size = Vector2(288, 0)
+		col.add_child(line)
+	var id := str(row.get("id", ""))
+	card.mouse_entered.connect(func() -> void:
+		card.add_theme_stylebox_override("panel", _board(Color("ff8a76"), 5))
+		KIT.cue(_sfx(), &"cabin.hover")
+	)
+	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", _board(edge)))
+	card.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _picked == null:
+			_picked = id
+	)
+	return card
+
+
+## Two items; returns the uid of the one taken.
+func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
+	_picked = null
+	_present_token(i)
+	if utility:
+		_head("soup.pick.utility")
+	else:
+		_head("soup.pick.item", {"rank": KIT.copy_text(["rank.weak", "rank.tough", "rank.deadly"][clampi(int(offer[0].get("pack_tier", 1)), 1, 3) - 1])})
+	var second: Control = cards[1] if cards.size() > 1 else null
+	var second_it: Dictionary = offer[1] if offer.size() > 1 else {}
+	_draft.present("", "", cards[0], second, offer[0], second_it)
+	_draft.set_loot_pips(0, 0)
+	_draft.reset_size()
+	_place_draft()
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	var seq := _seq
+	await get_tree().process_frame
+	if seq != _seq:
+		return 0
+	_place_draft()
+	var got: Variant = await _await_pick()
+	if got == null:
+		return 0
+	unhovered_item.emit()
+	await _draft.play_pick_stamps(int(got))
+	if seq != _seq:
+		return 0
+	_fly_to_satchel(int(got), offer)
+	_draft.hide_draft()
+	_heading.visible = false
+	_drop_token(i)
+	await _wait(0.3)
+	return int(got)
+
+
+func _place_draft() -> void:
+	var sz: Vector2 = _draft.get_combined_minimum_size()
+	_draft.size = sz
+	_draft.position = Vector2(PICK_MID.x - sz.x * 0.5, 408)
+
+
+func _fly_to_satchel(uid: int, offer: Array) -> void:
+	if _still():
+		return
+	var card: Control = null
+	for c in _draft.draft_cards():
+		if "uid" in c and int(c.uid) == uid:
+			card = c
+	var tex: Texture2D = null
+	for it in offer:
+		if int(it.get("uid", 0)) == uid and room.has_method("item_tex"):
+			tex = room.item_tex(it)
+	if card == null or tex == null:
+		return
+	var g := _plate(tex, Rect2(0, 0, 96, 96))
+	_fx.add_child(g)
+	g.global_position = card.global_position + card.size * 0.5 - Vector2(48, 48)
+	var tw := _tween()
+	tw.tween_property(g, "global_position", Vector2(1060, 800), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(g.queue_free)
+
+
+## The stage clears and the portal is the only thing left to do.
+func play_done() -> void:
+	_cooking = false
+	_done = true
+	_heat = 0.0
+	_pot.position = POT.position
+	_count.visible = false
+	for k in _tokens.keys():
+		_drop_token(k)
+	_say("soup.done")
+	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var seq := _seq
+	_catcher.visible = true
+	var tw := _tween()
+	tw.tween_property(_catcher, "color:a", 0.0, 0.25)
+	await _wait(0.25)
+	_catcher.visible = false
+	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	speed = 1.0 if speed <= FAST else speed
+	await _wait(3.0)
+	if seq == _seq:
+		_caption.visible = false

@@ -165,16 +165,12 @@ func _unused_survives_clear() -> bool:
 	failed = _check(failed, "clear.keeps_lantern", left.has("tithe_lantern")) or failed
 	failed = _check(failed, "clear.keeps_boot", left.has("boot")) or failed
 	failed = _check(failed, "clear.drops_egg", not left.has("spider_egg")) or failed
-	## Pip purse: the Lantern costs 0, pays 0 when left, and never expires.
-	var purse := preload("res://scripts/carry_purse.gd")
-	var lantern := {"uid": 1, "card_id": "tithe_lantern", "pack_tier": 3}
-	failed = _check(failed, "carry.lantern_free", purse.cost(lantern) == 0 and purse.leave_value(lantern) == 0) or failed
-	var hand: Array = [lantern, {"uid": 2, "card_id": "boot", "pack_tier": 1}]
-	for k in 3:
-		var e: Dictionary = purse.enter_room(0, hand)
-		failed = _check(failed, "carry.lantern_never_expires_%d" % k, not (e.expiring_uids as Array).has(1)) or failed
-		failed = _check(failed, "carry.default_packs_lantern_%d" % k, purse.default_pack(int(e.purse), hand, e.expiring_uids).has(1)) or failed
-		hand = purse.resolve_portal(int(e.purse), hand, purse.default_pack(int(e.purse), hand, e.expiring_uids), e.expiring_uids).kept
+	## The soup pot: the Lantern is worth nothing to it and stays in hand.
+	var lantern := {"uid": 1, "card_id": "tithe_lantern", "pack_tier": 3, "name": "Grandpa's Lantern"}
+	failed = _check(failed, "soup.lantern_pays_0", preload("res://scripts/soup_rules.gd").pays(lantern) == 0) or failed
+	main.hotbar = [lantern, {"uid": 2, "card_id": "boot", "pack_tier": 1, "name": "Boot"}]
+	main._soup_take_hand()
+	failed = _check(failed, "soup.lantern_stays_in_hand", main.hotbar.size() == 1 and str(main.hotbar[0].card_id) == "tithe_lantern") or failed
 	main.queue_free()
 	return failed
 

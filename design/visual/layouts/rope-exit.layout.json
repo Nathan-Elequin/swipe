@@ -116,19 +116,6 @@
    "cursor": "POINTING_HAND"
   },
   {
-   "id": "RopeCoil.Hit",
-   "kind": "hotspot",
-   "rect": [
-    620,
-    820,
-    160,
-    140
-   ],
-   "z": 2,
-   "action": "Climb home (= rope coil on floor; same Climb handler)",
-   "cursor": "POINTING_HAND"
-  },
-  {
    "id": "Gate.Hit",
    "kind": "hotspot",
    "rect": [

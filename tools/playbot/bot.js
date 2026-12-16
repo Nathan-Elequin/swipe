@@ -5,19 +5,19 @@
 // dungeon out many times with quick rough play, and keeps the option whose
 // futures end best on average. No hand-written strategy beyond the rough play.
 //
-// Score of a finished dungeon: 0 if you died. Otherwise 1, plus what the hand is
-// worth at the portal under the pip purse: the best items that fit in 8 pips
-// (Common 2, Uncommon 4, Rare 6), plus a small value per pip saved (leftover pips
-// and half-cost pips from items left behind).
+// Score of a finished dungeon: 0 if you died. Otherwise 1, plus what you walk on
+// with: the hand's worth in the soup pot (Common 2, Uncommon 4, Rare 6, anything with
+// Keep 1), and the HP and Moves left over, which carry into the next dungeon.
 
 'use strict';
 const R = require('./rules.js');
 
-// What an item in hand is worth at the end. Placeholder by rank, for Nathan to set.
-const TAKE_HOME_VALUE = { 1: 0.10, 2: 0.20, 3: 0.35 };
-const ALLOWANCE = 8;                       // new pips each transition room
-const COST = { 1: 2, 2: 4, 3: 6 };          // pips to carry, by rank; leaving pays half
-const PIP_VALUE = 0.02;                     // placeholder: worth of one saved pip, for Nathan to set
+// Soup pips by rank (scripts/soup_rules.gd), and placeholder worths for Nathan to set.
+const PIPS = { 1: 2, 2: 4, 3: 6 };
+const KEEP = new Set(['throwing_knife', 'iron_chain', 'lucky_nickel', 'swift_sneaks', 'breastplate', 'lantern', 'boomerang']);
+const PIP_VALUE = 0.03;
+const HP_VALUE = 0.05;                      // one HP left over
+const MOVE_VALUE = 0.03;                    // one Move left over
 const MIX = [6, 3, 1];   // First area: 6 Minions, 3 Elites, 1 Boss (10 monsters)
 const STARTER = [1, 1, 1, 2, 2, 3];
 const AREA = 1;          // A new player's first dungeon only uses the first area's cards.
@@ -110,18 +110,11 @@ function act(s, a, r) {
 function score(s) {
   // Dying scores 0 to 0.5 by how far you got, so even lost runs show which choice went further.
   if (s.dead) return 0.5 * (s.cleared || 0) / 10;
-  return 1 + purseValue(s.hand);
+  return 1 + soupPips(s.hand) * PIP_VALUE + s.hp * HP_VALUE + s.moves * MOVE_VALUE;
 }
 
-// Greedy pack: highest rank first while it fits; the rest pay half cost in pips.
-function purseValue(hand) {
-  const tiers = hand.map(h => R.ITEM_CARD[h.id].tier).sort((a, b) => b - a);
-  let left = ALLOWANCE, v = 0, saved = 0;
-  for (const t of tiers) {
-    const c = COST[t] || 2;
-    if (c <= left) { left -= c; v += TAKE_HOME_VALUE[t] || 0; } else saved += c / 2;
-  }
-  return v + (left + saved) * PIP_VALUE;
+function soupPips(hand) {
+  return hand.reduce((n, h) => n + (KEEP.has(h.id) ? 1 : PIPS[R.ITEM_CARD[h.id].tier] || 0), 0);
 }
 
 // Quick rough play for the look-ahead: mostly random, but presses Done
@@ -215,7 +208,7 @@ function playDungeon(seed, tries, log, opts = {}) {
   return res;
 }
 
-module.exports = { playDungeon, newDungeon, resolveChance, rng, actions, act, score, choose, TAKE_HOME_VALUE };
+module.exports = { playDungeon, newDungeon, resolveChance, rng, actions, act, score, choose };
 
 if (require.main === module) {
   const [n = 1, tries = 60, seed = 1] = process.argv.slice(2).map(Number);
