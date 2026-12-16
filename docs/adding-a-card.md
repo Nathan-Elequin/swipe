@@ -164,5 +164,9 @@ Then run the whole smoke before opening a pull request, as `AGENTS.md` says.
 
 - Draft the journal entry in Grandpa Bartleby's voice and put it in front of Nathan as an
   approve-or-decline card. Only approved wording goes into `data/lore.json`.
+- Write it as a field note. The monster or item is the subject: what it looks like, what it
+  does and when, and Bartleby's guess at why. He works the rule out by watching and never
+  quotes it. Humor comes from what he saw, not from stories about him. About 50 words for a
+  monster, about 40 plus a short footnote for an item. Shambling Mound is the model.
 - Teach the bot the card in `tools/playbot/rules.js` and check it with the referee. The
   steps are in `tools/playbot/README.md`.

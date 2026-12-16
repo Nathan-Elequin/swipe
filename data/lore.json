@@ -35,6 +35,24 @@
 	"id": "swipe-lore-v1-cabin",
 	"instructions": "Player-facing prose. Jam owns this file. Grandpa journal entries (trophy hall tooltip + journal Curiosities tab) and bestiary (journal Bestiary tab). Names here are for writers only; the game shows catalog names. Footnotes render smaller under the entry, in order.",
 	"items": {
+		"abacus": {
+			"footnotes": [
+				"¹ I had hoped for six."
+			],
+			"journal": "It goes to five. Each thing I use moves it on by one, and the number showing is how well it will cover me, so that there is one right moment for it and four others. After five it begins again at one.",
+			"name_ref": "Abacus",
+			"status": "live",
+			"words": 48.0
+		},
+		"ale_flagon": {
+			"footnotes": [
+				"¹ None of them has ever refused."
+			],
+			"journal": "Shared with an enemy, it does us both the same amount of good, which is pleasant and not very practical. By the time it is empty something useful has generally turned up in my pack. It may be all the tipping.",
+			"name_ref": "Ale Flagon",
+			"status": "live",
+			"words": 47.0
+		},
 		"arrow_head": {
 			"footnotes": [
 				"¹ Found embedded in my hat. The hat is fine. The hat has seen worse."
@@ -43,6 +61,33 @@
 			"name_ref": "Arrow Head",
 			"status": "live",
 			"words": 54.0
+		},
+		"bag_of_holding": {
+			"footnotes": [
+				"¹ It is no heavier afterward. I have listened at the neck."
+			],
+			"journal": "Any creature in poorer health than mine can be put into it, and none in better, whatever the size. A tired Golem went in easily. A rather small Goblin would not, on a day when I had a cold.",
+			"name_ref": "Bag Of Holding",
+			"status": "live",
+			"words": 50.0
+		},
+		"bag_of_marbles": {
+			"footnotes": [
+				"¹ The bag is quite empty afterward. I have felt all round it."
+			],
+			"journal": "It fills every space I have left in my pack, and then stops. The marbles are nothing much to begin with. They all gain a little at each turn of the wheel, and the best use I have found for them is to wait.",
+			"name_ref": "Bag Of Marbles",
+			"status": "live",
+			"words": 56.0
+		},
+		"ball_and_chain": {
+			"footnotes": [
+				"¹ Which of us is being dragged is hard to say."
+			],
+			"journal": "Swung at a neighbour, it takes hold, and I am hauled round to face them, leaving whoever I was with. There is always something new in my hand by the time I arrive. I have never seen it get there.",
+			"name_ref": "Ball & Chain",
+			"status": "live",
+			"words": 50.0
 		},
 		"bandana": {
 			"footnotes": [
@@ -53,6 +98,15 @@
 			"status": "retired",
 			"words": 46.0
 		},
+		"blood_chalice": {
+			"footnotes": [
+				"¹ It tastes of pennies."
+			],
+			"journal": "It fills itself with whatever blood I lost last, and only that. After a scratch it is a mouthful, and after a Dragon it is a meal. One must choose which injury to drink to.",
+			"name_ref": "Blood Chalice",
+			"status": "live",
+			"words": 39.0
+		},
 		"bloody_gauntlets": {
 			"footnotes": [
 				"¹ {oswin} invoiced me for the mirror. Twice. Once for 'emotional damages.'"
@@ -61,6 +115,15 @@
 			"name_ref": "Bloody Wraps",
 			"status": "live",
 			"words": 51.0
+		},
+		"boomerang": {
+			"footnotes": [
+				"¹ It has never missed. It has also never been aimed."
+			],
+			"journal": "Thrown at nothing, it waits. It strikes the next creature I meet, however long that takes, and comes back to my hand if the creature is still standing. If not, it stays where it is, and must feel that it has finished.",
+			"name_ref": "Boomerang",
+			"status": "live",
+			"words": 52.0
 		},
 		"bracers": {
 			"footnotes": [
@@ -89,6 +152,33 @@
 			"status": "retired",
 			"words": 51.0
 		},
+		"catapult": {
+			"footnotes": [
+				"¹ I have never heard one land."
+			],
+			"journal": "Meant for walls. Any creature in front of it goes up and does not come down, or not in that room. I have met several again later, none the worse. Something useful is generally left lying where they stood.",
+			"name_ref": "Catapult",
+			"status": "live",
+			"words": 45.0
+		},
+		"chakram": {
+			"footnotes": [
+				"¹ The hole is for the hand, I think."
+			],
+			"journal": "It does not care for company. It will not cut while I have another blade that could do it, nor cover me while I have another shield that could. In an empty pack it does both at once.",
+			"name_ref": "Chakram",
+			"status": "live",
+			"words": 46.0
+		},
+		"cleaver": {
+			"footnotes": [
+				"¹ It makes no difference with cabbages."
+			],
+			"journal": "After the cut I am in exactly the health of whatever I have just cut. A fresh Golem did me a world of good. A dying Skeleton very nearly took me with it. The cook I had it from said only to choose good meat.",
+			"name_ref": "Cleaver",
+			"status": "live",
+			"words": 51.0
+		},
 		"counting_beads": {
 			"footnotes": [
 				"¹ Dame {prudence_short} can count to a thousand. Show-off. A heap is a perfectly scientific measurement."
@@ -106,6 +196,15 @@
 			"name_ref": "Crossbow",
 			"status": "live",
 			"words": 55.0
+		},
+		"crowbar": {
+			"footnotes": [
+				"¹ It also opens crates, if one is in no hurry."
+			],
+			"journal": "Hardly a weapon. But any creature finished off with it turns out to have had something about it that comes loose, and I find that I am holding it. I have searched by hand and found nothing.",
+			"name_ref": "Crowbar",
+			"status": "live",
+			"words": 47.0
 		},
 		"cursed_scroll": {
 			"footnotes": [
@@ -152,6 +251,15 @@
 			"status": "live",
 			"words": 52.0
 		},
+		"double_buckler": {
+			"footnotes": [
+				"¹ Two shields, and one short memory between them."
+			],
+			"journal": "Worthless until I am hit. After that it gives just as much cover as the last blow had weight in it, and forgets all the earlier ones. A Golem teaches it a great deal. A Mouse straight afterward undoes the lesson.",
+			"name_ref": "Buckler",
+			"status": "live",
+			"words": 49.0
+		},
 		"echo_bell": {
 			"footnotes": [
 				"¹ That silence is also in the cabinet, technically. Mind the gap on the second shelf."
@@ -161,6 +269,15 @@
 			"status": "live",
 			"words": 50.0
 		},
+		"fan_knives": {
+			"footnotes": [
+				"¹ I have yet to hit the same one twice."
+			],
+			"journal": "One throw goes to three creatures, wherever they stand, and gives each of them a scratch. Most only look round. If all three were barely upright they go down together, as though they had agreed on it.",
+			"name_ref": "Fan Knives",
+			"status": "live",
+			"words": 46.0
+		},
 		"fangs": {
 			"footnotes": [
 				"¹ Do not keep them near the biscuits. {nib} knows why. {nib} will not discuss it."
@@ -169,6 +286,15 @@
 			"name_ref": "Fangs",
 			"status": "live",
 			"words": 55.0
+		},
+		"flying_saucer": {
+			"footnotes": [
+				"¹ I have not found a maker's name. There is something in its place."
+			],
+			"journal": "It hums, and has lights round the rim. Leaning on it carries me away from whoever I am facing and puts me in front of somebody else, inside a hard sort of brightness that stops the first few blows.",
+			"name_ref": "Flying Saucer",
+			"status": "live",
+			"words": 52.0
 		},
 		"grappling_hook": {
 			"footnotes": [
@@ -197,6 +323,15 @@
 			"status": "live",
 			"words": 58.0
 		},
+		"hammock": {
+			"footnotes": [
+				"¹ Nobody has ever woken me."
+			],
+			"journal": "It will hang from anything, including a Minotaur. A short sleep in it does me some good, and I always climb out facing somebody new. I have tried getting out on the side I got in. There was not one.",
+			"name_ref": "Hammock",
+			"status": "live",
+			"words": 45.0
+		},
 		"healing_potion": {
 			"footnotes": [
 				"¹ Thank you, bottle. There. Now it is in writing, and I need never say it aloud."
@@ -224,6 +359,15 @@
 			"status": "retired",
 			"words": 48.0
 		},
+		"hex": {
+			"footnotes": [
+				"¹ How it goes out without being lit I leave to others."
+			],
+			"journal": "A small skull with a wick that cannot be lit. It does not respond to shaking, and has no use that I can find. At the sixth turn of the wheel it goes out, and so does whoever I am facing at the time.",
+			"name_ref": "Hex",
+			"status": "live",
+			"words": 55.0
+		},
 		"iron_chain": {
 			"footnotes": [
 				"¹ Not the same chain as on the doors. Those are {nib|poss}, and {nib} is particular."
@@ -232,6 +376,15 @@
 			"name_ref": "Chain",
 			"status": "live",
 			"words": 52.0
+		},
+		"kiss_of_death": {
+			"footnotes": [
+				"¹ They look at me differently afterward."
+			],
+			"journal": "Red wax lips. Blown at a neighbour, they leave a mark and a slow poison, and the creature forgets its usual habits. When it dies my health becomes whatever its health last was. I have learned to choose large ones.",
+			"name_ref": "Kiss Of Death",
+			"status": "live",
+			"words": 46.0
 		},
 		"knucklers": {
 			"footnotes": [
@@ -278,6 +431,24 @@
 			"status": "live",
 			"words": 50.0
 		},
+		"love_potion": {
+			"footnotes": [
+				"¹ {fenwick_full}, who brews it, is a bachelor."
+			],
+			"journal": "It acts on any two creatures in exactly equal health, and on no others. One gives the other all the health it has, and dies of it. I can never tell which it will be, and nor, by their faces, can they.",
+			"name_ref": "Love Potion",
+			"status": "live",
+			"words": 50.0
+		},
+		"lucky_nickel": {
+			"footnotes": [
+				"¹ I have wondered which of us is being tested."
+			],
+			"journal": "It protects me either way up. One side gives a little cover, and the other gives three times as much and raps me across the knuckles. I can find no pattern in it. It always comes back to my pocket.",
+			"name_ref": "{lucky} Nickel",
+			"status": "live",
+			"words": 49.0
+		},
 		"measuring_tape": {
 			"footnotes": [
 				"¹ Gerald was a tailor's tape before an unfortunate incident with a wizard. Do not ask Gerald."
@@ -295,6 +466,15 @@
 			"name_ref": "Medallion",
 			"status": "live",
 			"words": 54.0
+		},
+		"miasma": {
+			"footnotes": [
+				"¹ It passes over me. I try not to take it personally."
+			],
+			"journal": "A cloud that keeps in a jar. Let out, it finds the sickliest creature in the room, takes its measure, and gives every one of them exactly that much poison. With an invalid present it hardly makes them cough.",
+			"name_ref": "Miasma",
+			"status": "live",
+			"words": 50.0
 		},
 		"mirror_shard": {
 			"footnotes": [
@@ -314,6 +494,15 @@
 			"status": "live",
 			"words": 46.0
 		},
+		"napalm": {
+			"footnotes": [
+				"¹ It keeps well in a flowerpot."
+			],
+			"journal": "A clinging sort of fire. It takes the creature in front of me, the two beside it, and me, and leaves all four with one breath each, however large they were to begin with.",
+			"name_ref": "Napalm",
+			"status": "live",
+			"words": 40.0
+		},
 		"net": {
 			"footnotes": [
 				"¹ I also caught three trout, a boot, and Brother {oswin_short}, who invoiced me for the trout."
@@ -322,6 +511,33 @@
 			"name_ref": "Net",
 			"status": "live",
 			"words": 51.0
+		},
+		"orb": {
+			"footnotes": [
+				"¹ When I look in it there is only fog, and my nose."
+			],
+			"journal": "Foggy, as a rule. But if I am so well covered that the creature facing me cannot hurt me at all, it looks into the glass, sees as much, and gives up on the spot, leaving a marble as heavy as its fist.",
+			"name_ref": "Orb",
+			"status": "live",
+			"words": 55.0
+		},
+		"pacemaker": {
+			"footnotes": [
+				"¹ It ticks faster when I count aloud."
+			],
+			"journal": "A red heart on a wire. It takes no interest in a wound of one, or of three. When I am hurt by exactly two it gives a thump, and I am one better. I do not know what it has against the others.",
+			"name_ref": "Pacemaker",
+			"status": "live",
+			"words": 51.0
+		},
+		"padlock": {
+			"footnotes": [
+				"¹ Some of the knocking is very low down."
+			],
+			"journal": "Fastened on the door, it keeps out whatever was next to come in, and for good. There is some knocking, and then there is none. I have not opened the door to see what any of them were.",
+			"name_ref": "Padlock",
+			"status": "live",
+			"words": 46.0
 		},
 		"pocketwatch": {
 			"footnotes": [
@@ -341,6 +557,15 @@
 			"status": "todo",
 			"words": 54.0
 		},
+		"polymorph": {
+			"footnotes": [
+				"¹ The sheep is not always in the same part of the field."
+			],
+			"journal": "The picture is of a sheep, and no sheep has ever come of it. My opponent turns into whichever of his neighbours I look at while reading, scars and all. The neighbour does not seem to mind, or not to notice.",
+			"name_ref": "Polymorph",
+			"status": "live",
+			"words": 53.0
+		},
 		"quiet_bell": {
 			"footnotes": [
 				"¹ {nib} would like the record to show that it was nine seconds. {nib} is wrong."
@@ -349,6 +574,15 @@
 			"name_ref": "Quiet Bell",
 			"status": "live",
 			"words": 52.0
+		},
+		"recycler": {
+			"footnotes": [
+				"¹ I now give some thought to the fifth."
+			],
+			"journal": "A grey box that clicks whenever I throw something away. At the fifth click it hands that thing back as good as new, and falls open, finished. It makes no judgement, and has returned me a bent spoon.",
+			"name_ref": "Recycler",
+			"status": "live",
+			"words": 46.0
 		},
 		"sai": {
 			"footnotes": [
@@ -359,6 +593,15 @@
 			"status": "live",
 			"words": 57.0
 		},
+		"shardplate": {
+			"footnotes": [
+				"¹ Found sixty miles from the sea."
+			],
+			"journal": "A ship's wheel, worn on the back. Each step I take to the left raises something solid between me and the room, like the side of a boat. A step to the right raises nothing. Walking backward does not fool it.",
+			"name_ref": "Captain's Wheel",
+			"status": "live",
+			"words": 47.0
+		},
 		"shield": {
 			"footnotes": [
 				"¹ The crest is not upside down. The goblin is merely doing a handstand of triumph."
@@ -368,6 +611,24 @@
 			"status": "live",
 			"words": 52.0
 		},
+		"shuriken": {
+			"footnotes": [
+				"¹ I have never managed to throw it and stay behind."
+			],
+			"journal": "I throw it, and I am the one who moves, one place round the wheel, with the star already stuck in whoever was there. It goes to one side or the other, and changes its mind whenever I use something else.",
+			"name_ref": "Shuriken",
+			"status": "live",
+			"words": 51.0
+		},
+		"signpost": {
+			"footnotes": [
+				"¹ They may only be asking for directions."
+			],
+			"journal": "The arms read THIS WAY and NOT THIS WAY, and point in the same direction. It makes a broad shield. Once it is planted one of the neighbours always comes over and hits me, though I may choose which.",
+			"name_ref": "Signpost",
+			"status": "live",
+			"words": 46.0
+		},
 		"sledgehammer": {
 			"footnotes": [
 				"¹ Except the Gelatinous Cube. I have written to the Society about this oversight."
@@ -376,6 +637,15 @@
 			"name_ref": "Sledgehammer",
 			"status": "live",
 			"words": 53.0
+		},
+		"sling": {
+			"footnotes": [
+				"¹ A loaf also works."
+			],
+			"journal": "It accepts anything. Whatever I load is not seen again, and there is a marble in its place, and something new in my pack besides. Good things and bad ones make the same marble.",
+			"name_ref": "Sling",
+			"status": "live",
+			"words": 38.0
 		},
 		"smoke_bomb": {
 			"footnotes": [
@@ -413,6 +683,42 @@
 			"status": "live",
 			"words": 45.0
 		},
+		"spinning_top": {
+			"footnotes": [
+				"¹ It is a very exact weapon, and nearly always wrong."
+			],
+			"journal": "It has a number on it, which goes up by one at each turn of the wheel. A creature with exactly that much health left is finished by it. One more or one less, and it only spins, and we both stand and watch.",
+			"name_ref": "Spinning Top",
+			"status": "live",
+			"words": 54.0
+		},
+		"stone_wall": {
+			"footnotes": [
+				"¹ The moss is always on my side."
+			],
+			"journal": "It stands up to nine good knocks. If the fight is over sooner, what is left is there again at the start of the next one. I do not carry it, and have never seen it follow.",
+			"name_ref": "Stone Wall",
+			"status": "live",
+			"words": 44.0
+		},
+		"swift_sneaks": {
+			"footnotes": [
+				"¹ Made for somebody with my feet and another errand."
+			],
+			"journal": "They go two places at a time, to the left or to the right, and I am not consulted. I have tried leaning. They are ready to do it again as often as I like, and somewhat oftener.",
+			"name_ref": "Swift Sneaks",
+			"status": "todo",
+			"words": 47.0
+		},
+		"tesla_coil": {
+			"footnotes": [
+				"¹ It also makes toast."
+			],
+			"journal": "It ignores whoever is in front of me. Once I have shield enough to stand anything the creature directly opposite could do, it reaches across the wheel and that is the end of him. With less shield it only hisses.",
+			"name_ref": "Tesla Coil",
+			"status": "live",
+			"words": 44.0
+		},
 		"throwing_knife": {
 			"footnotes": [
 				"¹ {nib} says the handle is weighted wrong. {nib} has never once thrown anything but a tantrum."
@@ -422,6 +728,24 @@
 			"status": "live",
 			"words": 56.0
 		},
+		"tithe_lantern": {
+			"footnotes": [
+				"¹ It was a long while before it would light again."
+			],
+			"journal": "There are three in it. Held up, it puts out any three creatures I look at, whatever their size, and then goes out itself. I saw no flame, only that the room was very bright and had fewer in it.",
+			"name_ref": "Grandpa's Lantern",
+			"status": "live",
+			"words": 50.0
+		},
+		"venom_veins": {
+			"footnotes": [
+				"¹ I cannot recommend the taste."
+			],
+			"journal": "It gives me as much poison as I have health, and then fills two flasks to match. The better I feel beforehand, the worse I feel after, and the stronger the flasks. It is wise to be quick with them.",
+			"name_ref": "Venom Veins",
+			"status": "live",
+			"words": 45.0
+		},
 		"victory_flask": {
 			"footnotes": [
 				"¹ Yes, it is a goblet. 'Victory Goblet' would not fit on the engraving."
@@ -430,6 +754,15 @@
 			"name_ref": "Victory Flask",
 			"status": "live",
 			"words": 53.0
+		},
+		"wastebasket": {
+			"footnotes": [
+				"¹ So did a portrait of the mayor."
+			],
+			"journal": "I get down behind it, and whatever I have thrown in becomes part of the shield. It takes three things and no more, and does not care what they are. A wet book stopped as much as a good axe would have.",
+			"name_ref": "Wastebasket",
+			"status": "live",
+			"words": 49.0
 		}
 	},
 	"letters": [
@@ -459,6 +792,18 @@
 		}
 	],
 	"monsters": {
+		"almighty_worm": {
+			"entry": "Comes up out of the sand mouth first, and I have never seen the rest of it. It can be fed. Everything I throw in leaves it smaller and feebler, which is the reverse of what eating does for anybody else. It is not particular, and took a kettle. With enough luggage one could feed it away.",
+			"name_ref": "Almighty Worm",
+			"status": "live",
+			"words": 57.0
+		},
+		"amalgam": {
+			"entry": "Several creatures in one pink skin, with more eyes than I could count the same way twice. It doubles in size whenever anything is used in front of it, and a bandage did as well as an axe. I measured it four times. A fifth would have needed a larger room.",
+			"name_ref": "Amalgam",
+			"status": "live",
+			"words": 51.0
+		},
 		"anvil": {
 			"entry": "An iron fellow who refuses to lose more than one point of health at a time, no matter how hard you swing. Stubborn as my aunt Philomena. Chip away. It is very good exercise.",
 			"name_ref": "Anvil",
@@ -476,6 +821,12 @@
 			"name_ref": "Basilisk",
 			"status": "live",
 			"words": 37.0
+		},
+		"bear_trap": {
+			"entry": "Lies half buried in sand and looks very like dropped chain, which may be the idea. It bites whoever lands on it or steps across it, once, very hard, and then falls to pieces. It makes no attempt to eat what it has caught. I could not discover what it gets out of this.",
+			"name_ref": "Bear Trap",
+			"status": "live",
+			"words": 54.0
 		},
 		"beggar": {
 			"entry": "A poor fellow who grows stronger the better your leftmost weapon is, out of envy. Keep your nicest blade on the right. He means well. He also means to rob you.",
@@ -495,6 +846,18 @@
 			"status": "live",
 			"words": 32.0
 		},
+		"brick": {
+			"entry": "Stands in doorways. While he is in one nothing else can come in, and I have heard a considerable queue behind him. He does not seem to know that they are there. The letters on his knuckles each have a full stop after them, and may stand for something. He would not say.",
+			"name_ref": "B.R.I.C.K.",
+			"status": "live",
+			"words": 53.0
+		},
+		"bushido": {
+			"entry": "Red armour, sword held flat. He has two stances, one strong in the arm and one hard to kill, and changes between them whenever I use anything at all. A wound given in the one turns up in his sword arm in the other. It may be a courtesy. I have tried bowing.",
+			"name_ref": "Bushido",
+			"status": "live",
+			"words": 53.0
+		},
 		"cleric": {
 			"entry": "{oswin}, healer, scholar, and invoicer. Every miracle is itemised. He healed my knee once and billed me for both legs, 'in case.' I am still paying in instalments. {nib} handles it.",
 			"name_ref": "Cleric",
@@ -506,6 +869,12 @@
 			"name_ref": "Clockwork Knight",
 			"status": "live",
 			"words": 34.0
+		},
+		"collector": {
+			"entry": "A colleague, by the look of the jars on his back. When any other creature falls he has it in a sack before I have lowered my arm, and hands the sack to me. He is the worse for it each time. I have never seen him keep one. I asked what it is he collects, and he had to think.",
+			"name_ref": "Collector",
+			"status": "live",
+			"words": 61.0
 		},
 		"commander": {
 			"entry": "A shouty officer who makes everyone beside him hit harder simply by bellowing. I saluted him once by accident. He made me do forty push-ups. I did four. He was very disappointed.",
@@ -519,6 +888,12 @@
 			"status": "live",
 			"words": 36.0
 		},
+		"cultist": {
+			"entry": "Red hood, seldom found alone. To stand in front of one, or even beside one, is to be handed a paper promising a little of my blood and a little of my opponent's, to be collected when I say so. I have asked several what they worship. Each looked to the next one along.",
+			"name_ref": "Cultist",
+			"status": "live",
+			"words": 54.0
+		},
 		"dire_wolf": {
 			"entry": "A huge grey wolf who bites exactly as hard as you are healthy. The better you feel, the worse it goes. I have learned to approach him feeling terrible, which comes naturally after the Fourth Belly stairs.",
 			"name_ref": "Dire Wolf",
@@ -531,6 +906,30 @@
 			"status": "live",
 			"words": 36.0
 		},
+		"druid": {
+			"entry": "Moss in the beard, and a heavy staff. He strikes first and then, seeing what he has done, kneels down and mends it, and always mends twice as much as he broke. He is either a very poor guard or an unusual sort of doctor.",
+			"name_ref": "Druid",
+			"status": "live",
+			"words": 45.0
+		},
+		"eel": {
+			"entry": "Found on dry steps, crackling. Raise a shield in front of it and it jumps as though struck, and the stouter the shield the worse it is hurt. Something must pass between the metal and the animal. I have finished one without ever hitting it, and it looked as puzzled as I was.",
+			"name_ref": "Eel",
+			"status": "live",
+			"words": 53.0
+		},
+		"fairy": {
+			"entry": "No longer than my thumb, and easily missed. What one notices first is that the creature beside her will not die. She has it by the collar with both hands, and will do the same for her other neighbour. Nobody appears to have asked her. She cannot do it for herself.",
+			"name_ref": "Fairy",
+			"status": "live",
+			"words": 51.0
+		},
+		"fungal_colony": {
+			"entry": "Wears boots, or has feet that look like them. If it manages to hurt me it lets out a puff of spores and walks off, and the feeblest creature in the room is found to have become another just like it. If my shield holds, nothing happens. I have met it many times, or else many of them once.",
+			"name_ref": "Fungal Colony",
+			"status": "live",
+			"words": 59.0
+		},
 		"gargoyle": {
 			"entry": "A stone grump who turns your strongest weapon to stone until the wheel turns again. He is not evil. He simply cannot abide anyone looking more dangerous than himself. I understand him completely.",
 			"name_ref": "Gargoyle",
@@ -542,6 +941,12 @@
 			"name_ref": "Gelatinous Cube",
 			"status": "live",
 			"words": 35.0
+		},
+		"glass_asp": {
+			"entry": "Green glass, and nearly invisible from the front. The bite is a bad one, and the cure is the snake, as every piece knocked off it takes the same amount of poison out of me. It is the only animal I know of that one breaks in order to feel better.",
+			"name_ref": "Glass Asp",
+			"status": "live",
+			"words": 51.0
 		},
 		"goblin": {
 			"entry": "A cousin, very distant, very slippery. Weapons simply will not touch him; he is too busy not being there. Do not try to stab him. Try to embarrass him. It is how we were raised.",
@@ -561,6 +966,12 @@
 			"status": "live",
 			"words": 31.0
 		},
+		"hired_hand": {
+			"entry": "Fights whoever is in front of him until something is thrown away in his presence. Then he picks it up, strikes one of the creatures next to him, and leaves. A broken egg timer did as well as a sword. It appears to be the principle of being paid that matters.",
+			"name_ref": "Hired Hand",
+			"status": "live",
+			"words": 51.0
+		},
 		"hollow": {
 			"entry": "Two hollow sisters who find even numbers deeply upsetting. Hit them with an even blow and it lands twice as hard. Odd blows land as usual. I could never tell which twin was which. Neither could they.",
 			"name_ref": "Twins",
@@ -572,6 +983,24 @@
 			"name_ref": "Hornet Swarm",
 			"status": "todo",
 			"words": 37.0
+		},
+		"huntsman": {
+			"entry": "First noticed directly across the wheel, after some days of my believing that a Golem could shoot. He looses an arrow only when the creature facing me strikes, and at the same instant. Somebody has taught him to wait his turn, and then stopped there.",
+			"name_ref": "Huntsman",
+			"status": "live",
+			"words": 45.0
+		},
+		"hydra": {
+			"entry": "Three heads, and no agreement among them. At each turn of the wheel one of them bites a neighbour, for no reason I could see. If the bite is fatal all three become excited, and I am struck an extra time for it. She may only have been put too near other people.",
+			"name_ref": "Hydra",
+			"status": "live",
+			"words": 53.0
+		},
+		"imp": {
+			"entry": "Small, airborne, and all teeth. It takes hold of my coat and tows me round the wheel to whichever creature there hits the hardest, and it has never once misjudged this. Then it applauds. It has no quarrel with either of us that I know of. It seems to feel that we ought to meet.",
+			"name_ref": "Imp",
+			"status": "live",
+			"words": 55.0
 		},
 		"juggernaut": {
 			"entry": "A walking wall with a very small head and very large opinions about armour. Hitting him is like arguing with a cliff. Go around. If you cannot go around, go home and come back with a hammer.",
@@ -597,6 +1026,24 @@
 			"status": "live",
 			"words": 31.0
 		},
+		"lurker": {
+			"entry": "The colour of pond water. It does not approach. Moving about in its presence tires me more than it should, and at each turn of the wheel it has grown by exactly as much as I am tired. I had been trying to get away from it, and that appears to be what it eats.",
+			"name_ref": "Lurker",
+			"status": "live",
+			"words": 55.0
+		},
+		"magicat": {
+			"entry": "A cat, in a blue hat with stars on it. Sharp or sturdy things that she looks at turn into marbles, two at a time. A marble that was a sword still hits as hard as the sword. Then she watches to see if they will roll. The magic may only be how she gets marbles.",
+			"name_ref": "Magicat",
+			"status": "live",
+			"words": 56.0
+		},
+		"martyr": {
+			"entry": "White robe, hands folded over the heart. It dies at a light touch, and seems to prefer to. Whatever health it had left goes at once to the creatures standing on either side, who do not look at all surprised. I have begun leaving it until last.",
+			"name_ref": "Martyr",
+			"status": "live",
+			"words": 47.0
+		},
 		"merchant": {
 			"entry": "{hobnail|poss} cousin, {hob}, who runs a stall in the deeper bellies. Everything is a Fair Trade, according to {hob}, and {hob} decides what fair is. I traded him a compliment. He gave me change.",
 			"name_ref": "Merchant",
@@ -608,6 +1055,18 @@
 			"name_ref": "Mimic",
 			"status": "todo",
 			"words": 34.0
+		},
+		"minotaur": {
+			"entry": "Brass ring through the nose, and a temper. A blow stopped with a shield enrages him, and it need not be his own blow, or struck anywhere near him. He gets to hear of it, and hits harder ever after. I believe that he regards shields as cheating.",
+			"name_ref": "Minotaur",
+			"status": "live",
+			"words": 48.0
+		},
+		"mouse": {
+			"entry": "The size of a sheep, with a torn ear. It looks one over before doing anything. When I was the healthier of us it ran into the wall in its hurry to get away, and when I was limping it stayed and fought. It has not been wrong about me yet.",
+			"name_ref": "Mouse",
+			"status": "live",
+			"words": 51.0
 		},
 		"needleback": {
 			"entry": "A hedgehog the size of a carriage. Every time you hit him, he hits back a little, out of reflex rather than malice. Pleasant company if you keep your hands in your pockets.",
@@ -621,6 +1080,90 @@
 			"status": "live",
 			"words": 37.0
 		},
+		"oligarch": {
+			"entry": "Gives presents. I had two from her as soon as she arrived. Since then, whenever the wheel turns, I find that I have used something out of my pack, whether or not it was wanted, and that she is nodding. I have looked for the strings.",
+			"name_ref": "Oligarch",
+			"status": "live",
+			"words": 46.0
+		},
+		"phantom": {
+			"entry": "Tall, grey, and hollow about the eyes. When it comes in everybody changes places, and the creatures beside it go dim, so that one can tell something is there and not what. Whatever is due to arrive next is hidden too. It may not realise that it is the only one I can see.",
+			"name_ref": "Phantom",
+			"status": "live",
+			"words": 54.0
+		},
+		"phoenix": {
+			"entry": "A large bird, on fire, which does not trouble it. If it is brought down before it has struck, an egg turns up some rooms later, and it is the same bird. Allowed to burn somebody first, it dies in the ordinary way. It seems to want the one chance, and to keep coming back until it has had it.",
+			"name_ref": "Phoenix",
+			"status": "todo",
+			"words": 60.0
+		},
+		"phoenix_egg": {
+			"entry": "Speckled, hot to the hand, and about the size of a milk churn. It sits in a small fire and does very little. Every attempt to break one has ended with the egg rolling off, and a grown bird arriving later from the same direction. There may be no way to open it that is not hatching.",
+			"name_ref": "Phoenix Egg",
+			"status": "live",
+			"words": 57.0
+		},
+		"plague_doctor": {
+			"entry": "Carries a green bottle, and uncorks it at every turn of the wheel. The vapour sickens everyone in the room equally, the doctor included, who coughs into that long beak and makes a note. I took this for an attack. It may be the trial of some medicine.",
+			"name_ref": "Plague Doctor",
+			"status": "todo",
+			"words": 48.0
+		},
+		"poison_frog": {
+			"entry": "Very blue. To face it is enough to make me ill, and every blow that lands on it makes me worse, no matter who struck it. It takes no advantage of this, and sits where it is, looking pleased to have company. The fewer blows the better.",
+			"name_ref": "Poison Frog",
+			"status": "live",
+			"words": 47.0
+		},
+		"prism": {
+			"entry": "A blue pyramid with a single eye, which hovers. Blows pass into it and come out again at both sides, striking whoever is standing there, and the thing itself is never marked. Its neighbours edge away from it. I suspect it has no idea that it is being hit.",
+			"name_ref": "Prism",
+			"status": "live",
+			"words": 49.0
+		},
+		"quicksand_crab": {
+			"entry": "As large as a hay cart, and lives in ground too soft to hold it. The sand carries one along a step further than intended, and every step I take near the crab sinks it deeper. It does not struggle. I walked about until only the claw was showing. As far as I can tell it chose the spot itself.",
+			"name_ref": "Quicksand Crab",
+			"status": "live",
+			"words": 60.0
+		},
+		"rust_bucket": {
+			"entry": "Walks in on two small feet, and the rust comes in with it. One patch at first, on me and not on the bucket, and then another each time I raise my shield. Knock the bucket over and every flake of it drops away at once. I think it has been looking for somewhere to put it.",
+			"name_ref": "Rust Bucket",
+			"status": "live",
+			"words": 57.0
+		},
+		"sandbag": {
+			"entry": "A sack of sand with two eyes, and it hits like one dropped from a cart. When I was nearly finished it drew back to strike, looked at me, and went away instead, leaking. It did not hit so hard when I met it again. It will do anything to a person except the last of it.",
+			"name_ref": "Sandbag",
+			"status": "live",
+			"words": 57.0
+		},
+		"scorpion": {
+			"entry": "Stings the luggage and leaves the traveller alone. My axe became a flask of poison, holding just as much harm as there had been in the blade, and on another day it was a shield. The flask works perfectly well on the scorpion's neighbours. They do not seem to have discussed it.",
+			"name_ref": "Scorpion",
+			"status": "todo",
+			"words": 52.0
+		},
+		"shadow_puppet": {
+			"entry": "A shadow, arms up, with nobody casting it. It hits exactly as hard as whatever is standing across the wheel, so that it was hardly anything opposite a Mouse and a serious matter opposite a Juggernaut. It has very little harm in it of its own. One should be careful whom it is put opposite.",
+			"name_ref": "Shadow Puppet",
+			"status": "todo",
+			"words": 55.0
+		},
+		"shambling_mound": {
+			"entry": "Easily taken for a compost heap until it opens its eyes. It hits about as hard as a wet branch, and then hits again, and stands a little lower after every blow, as if it were striking with pieces of itself. It does not know how to stop. By the end there was a damp patch.",
+			"name_ref": "Shambling Mound",
+			"status": "live",
+			"words": 56.0
+		},
+		"shark": {
+			"entry": "Swims at chest height, without water, and appears not to have noticed. It bites until it draws blood. A bite that lands on a shield does not count, and it comes round again, as often as it needs to, with no sign of temper. One small wound satisfies it, and it leaves the rest of the person alone.",
+			"name_ref": "Shark",
+			"status": "live",
+			"words": 58.0
+		},
 		"skeleton": {
 			"entry": "A bony fellow who copies whoever you fought last, out of insecurity. I have tried telling him he is fine as he is. He then became exactly as tough as my compliment. Rattling good listener.",
 			"name_ref": "Skeleton",
@@ -633,6 +1176,18 @@
 			"status": "live",
 			"words": 36.0
 		},
+		"snitch": {
+			"entry": "Flat cap, thin arms, and a poor sort of blow. What matters is the word he has afterward with the creatures on either side of him, who both hit a good deal harder for having heard it. I have not caught what it is, but it is certainly about me.",
+			"name_ref": "Snitch",
+			"status": "live",
+			"words": 50.0
+		},
+		"speed_demon": {
+			"entry": "Goes on wheels, in goggles, and cannot bear anybody saving their strength. Whatever steps I had in hand when the wheel turned made me ill, one for one, and it then supplied me with two more. Where it is going I have not learned. It has always just come back.",
+			"name_ref": "Speed Demon",
+			"status": "live",
+			"words": 50.0
+		},
 		"spider_queen": {
 			"entry": "Her Majesty {arachnelda}. Every time the wheel turns, another egg lands in your bag. Bring them back to her and she grows stronger out of maternal pride. Throw them out first. Politely.",
 			"name_ref": "Spider Queen",
@@ -644,6 +1199,12 @@
 			"name_ref": "Damsel In Distress",
 			"status": "live",
 			"words": 31.0
+		},
+		"death_bell": {
+			"entry": "Hangs in a wooden yoke, and has an eye. When it arrived I found a tag on me with the number six, which goes down whenever I use something. The Bell is running down too, and cracks a little further at each turn of the wheel. I recommend being idle.",
+			"name_ref": "Death Bell",
+			"status": "live",
+			"words": 50.0
 		},
 		"vampire": {
 			"entry": "{varnish_full} of the Third Belly, a gentleman with dreadful table manners. The longer the fight, the thirstier he gets. I brought him tomato juice once as a joke. He did not find it funny. He drank it, though.",
@@ -668,8 +1229,14 @@
 			"name_ref": "Wraith",
 			"status": "todo",
 			"words": 34.0
+		},
+		"zombie": {
+			"entry": "Grey, and short of one shoe. Two things in my pack went soft as soon as he breathed on them. The one I put to use recovered, and the one I was saving fell to crumbs. The rot seems to settle on whatever is idle, which may be how he caught it.",
+			"name_ref": "Zombie",
+			"status": "live",
+			"words": 52.0
 		}
 	},
 	"status": "DRAFT for Nathan (Jam-reviewed 2026-10-17)",
-	"updated": "2026-11-05"
+	"updated": "2026-12-15"
 }
