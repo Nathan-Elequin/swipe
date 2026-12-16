@@ -1,0 +1,119 @@
+# Build a slimmer Godot 4.7.2 web engine (no 3D, no XR, no multiplayer) and export the
+# Web Playtest build with it, to see how much download it saves.
+#
+# Manual only. It NEVER publishes anywhere: the slim engine and the slim export are
+# uploaded as run artifacts for a person to try. See docs/perf/slim-engine.md.
+#
+# Not yet run end to end. The first run is the test of this file.
+name: Slim web engine (experiment)
+
+on:
+  workflow_dispatch:
+    inputs:
+      emscripten:
+        description: "Emscripten version (Godot 4.7 needs 4.0.0 or newer)"
+        type: string
+        default: "4.0.0"
+
+jobs:
+  build:
+    name: Build slim web template and export with it
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout the game
+        uses: actions/checkout@v4
+
+      - name: Checkout Godot 4.7.2 source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 4.7.2-stable https://github.com/godotengine/godot.git "${{ runner.temp }}/godot-src"
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ github.event.inputs.emscripten }}
+
+      - name: Install SCons
+        run: python3 -m pip install --user "scons>=4.4"
+
+      - name: Build the web export template
+        working-directory: ${{ runner.temp }}/godot-src
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE/tools/engine/slim_web.py" custom.py
+          scons platform=web target=template_release threads=no -j"$(nproc)"
+          ls -la bin
+          ZIP="$(ls bin/*template_release*.zip | head -n 1)"
+          test -f "$ZIP"
+          mkdir -p "$GITHUB_WORKSPACE/build/slim-engine"
+          cp "$ZIP" "$GITHUB_WORKSPACE/build/slim-engine/web_slim_release.zip"
+          echo "Slim template: $(du -h "$ZIP" | cut -f1)"
+
+      - name: Upload the slim template
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-slim-template-${{ github.sha }}
+          path: build/slim-engine/web_slim_release.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Download the stock Godot 4.7.2 editor and templates
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/godot"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -o /tmp/godot.zip -d "${{ runner.temp }}/godot"
+          chmod +x "${{ runner.temp }}/godot"/Godot_v4.7.2-stable_linux.x86_64
+          curl -fsSL -o /tmp/godot-templates.tpz \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          unzip -o /tmp/godot-templates.tpz -d /tmp/godot-templates-extract
+          DEST="${HOME}/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$(dirname "$DEST")"
+          rm -rf "$DEST"
+          mv /tmp/godot-templates-extract/templates "$DEST"
+
+      - name: Export twice (stock engine, slim engine) and compare
+        env:
+          GODOT: ${{ runner.temp }}/godot/Godot_v4.7.2-stable_linux.x86_64
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --import
+          mkdir -p build/web-playtest build/web-playtest-slim
+          "$GODOT" --headless --path . --export-release "Web Playtest" build/web-playtest/index.html
+          # Point the Web Playtest preset at the slim template, for this run only.
+          SLIM="$GITHUB_WORKSPACE/build/slim-engine/web_slim_release.zip"
+          python3 - "$SLIM" <<'PY'
+          import re, sys
+          slim = sys.argv[1]
+          text = open("export_presets.cfg", encoding="utf-8").read()
+          head, sep, tail = text.partition('name="Web Playtest"')
+          assert sep, "no Web Playtest preset"
+          tail, n = re.subn(r'custom_template/release=""', 'custom_template/release="%s"' % slim, tail, count=1)
+          assert n == 1, "could not set the custom template"
+          open("export_presets.cfg", "w", encoding="utf-8").write(head + sep + tail)
+          PY
+          "$GODOT" --headless --path . --export-release "Web Playtest" build/web-playtest-slim/index.html
+          test -f build/web-playtest-slim/index.wasm
+          python3 tools/qa/check_web_shell.py build/web-playtest-slim/index.html
+          STOCK=$(stat -c %s build/web-playtest/index.wasm)
+          SLIMSZ=$(stat -c %s build/web-playtest-slim/index.wasm)
+          {
+            echo "### Engine file size"
+            echo ""
+            echo "| Build | Engine file |"
+            echo "|---|---|"
+            echo "| Stock | $((STOCK / 1048576)) MB ($STOCK bytes) |"
+            echo "| Slim | $((SLIMSZ / 1048576)) MB ($SLIMSZ bytes) |"
+            echo ""
+            echo "Saved: $(( (STOCK - SLIMSZ) / 1048576 )) MB. Download the web-playtest-slim artifact and play it before trusting it."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the slim export
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-playtest-slim-${{ github.sha }}
+          path: build/web-playtest-slim
+          if-no-files-found: error
+          retention-days: 14

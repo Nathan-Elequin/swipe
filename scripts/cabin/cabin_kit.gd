@@ -614,4 +614,10 @@ static func eval_visible(expr: String, cabin) -> bool:
 		return bool(cabin.ending_seen) and not bool(cabin.drawer_opened)
 	if e == "ending_seen":
 		return bool(cabin.ending_seen)
+	## Keepsakes: "board_complete:b3" once that area's trophy board has been filled and
+	## its fanfare seen; "board_complete:any" once any board has.
+	if e.begins_with("board_complete:"):
+		if cabin == null or not cabin.has_method("board_keepsake_earned"):
+			return false
+		return bool(cabin.board_keepsake_earned(e.trim_prefix("board_complete:")))
 	return true

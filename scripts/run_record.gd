@@ -7,6 +7,7 @@ extends RefCounted
 
 const COPY := preload("res://scripts/player_copy.gd")
 const DARES := preload("res://scripts/run_dares.gd")
+const DAILY := preload("res://scripts/daily_mountain.gd")
 
 const KEEP := 10
 ## Best first: the rarer the moment, the more it is worth remembering.
@@ -58,6 +59,8 @@ static func build(f: Dictionary) -> Dictionary:
 		## something you brought home. A card id, with "monster" or "item".
 		"face": str(f.get("face", "")),
 		"face_kind": "item" if str(f.get("face_kind", "")) == "item" else "monster",
+		## The day, when this outing was that day's shared mountain ("" otherwise).
+		"daily": str(f.get("daily", "")) if DAILY.is_key(str(f.get("daily", ""))) else "",
 	}
 	if not DARES.exists(str(rec["dare"])):
 		rec["dare"] = ""
@@ -161,6 +164,9 @@ static func quip(rec: Dictionary) -> String:
 static func lines(rec: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var home: bool = came_home(rec)
+	var day: String = daily_text(rec)
+	if day != "":
+		out.append(day)
 	var n: int = int(rec.get("dungeons", 0))
 	var start: String = str(rec.get("start", ""))
 	var area: String = _area(rec)
@@ -204,10 +210,21 @@ static func lines(rec: Dictionary) -> Array[String]:
 	return out
 
 
+## "The mountain of 15 December." when the outing was that day's shared mountain.
+static func daily_text(rec: Dictionary) -> String:
+	var day: String = DAILY.label(str(rec.get("daily", "")))
+	if day == "":
+		return ""
+	return COPY.fill("postcard.daily", {"day": day}, "The mountain of {day}.")
+
+
 ## Plain text for pasting to a friend: short, no markup.
 static func share_text(rec: Dictionary) -> String:
 	var out: PackedStringArray = []
 	out.append(COPY.fill("postcard.share.head", {"head": headline(rec)}, "Spinheritance: {head}"))
+	var day: String = daily_text(rec)
+	if day != "":
+		out.append(day)
 	var n: int = int(rec.get("dungeons", 0))
 	var bits: PackedStringArray = []
 	bits.append(COPY.text("postcard.share.dungeons_one", "1 dungeon cleared") if n == 1 else COPY.fill("postcard.share.dungeons", {"n": n}, "{n} dungeons cleared"))

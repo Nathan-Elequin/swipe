@@ -375,6 +375,131 @@
     "hover": null,
     "z": 5,
     "note": "hero in the chair (existing sprites); click = coin flip flavour"
+   },
+   {
+    "node": "KeepsakeShelf",
+    "file": "props/keepsake_shelf.png",
+    "origin": [
+     226,
+     58
+    ],
+    "size": [
+     68,
+     6
+    ],
+    "z": 3,
+    "note": "keepsake shelf: appears with the first completed trophy board",
+    "visible_when": "board_complete:any"
+   },
+   {
+    "node": "Keepsake_b1",
+    "file": "props/keepsake_b1.png",
+    "origin": [
+     229,
+     46
+    ],
+    "size": [
+     10,
+     12
+    ],
+    "hotspot": [
+     228,
+     45,
+     12,
+     14
+    ],
+    "hover": "props/keepsake_b1_hover.png",
+    "z": 4,
+    "note": "keepsake for a complete area 1 trophy board; click = Nib line (no mechanic)",
+    "visible_when": "board_complete:b1"
+   },
+   {
+    "node": "Keepsake_b2",
+    "file": "props/keepsake_b2.png",
+    "origin": [
+     242,
+     46
+    ],
+    "size": [
+     10,
+     12
+    ],
+    "hotspot": [
+     241,
+     45,
+     12,
+     14
+    ],
+    "hover": "props/keepsake_b2_hover.png",
+    "z": 4,
+    "note": "keepsake for a complete area 2 trophy board; click = Nib line (no mechanic)",
+    "visible_when": "board_complete:b2"
+   },
+   {
+    "node": "Keepsake_b3",
+    "file": "props/keepsake_b3.png",
+    "origin": [
+     255,
+     46
+    ],
+    "size": [
+     10,
+     12
+    ],
+    "hotspot": [
+     254,
+     45,
+     12,
+     14
+    ],
+    "hover": "props/keepsake_b3_hover.png",
+    "z": 4,
+    "note": "keepsake for a complete area 3 trophy board; click = Nib line (no mechanic)",
+    "visible_when": "board_complete:b3"
+   },
+   {
+    "node": "Keepsake_b4",
+    "file": "props/keepsake_b4.png",
+    "origin": [
+     268,
+     46
+    ],
+    "size": [
+     10,
+     12
+    ],
+    "hotspot": [
+     267,
+     45,
+     12,
+     14
+    ],
+    "hover": "props/keepsake_b4_hover.png",
+    "z": 4,
+    "note": "keepsake for a complete area 4 trophy board; click = Nib line (no mechanic)",
+    "visible_when": "board_complete:b4"
+   },
+   {
+    "node": "Keepsake_b5",
+    "file": "props/keepsake_b5.png",
+    "origin": [
+     281,
+     46
+    ],
+    "size": [
+     10,
+     12
+    ],
+    "hotspot": [
+     280,
+     45,
+     12,
+     14
+    ],
+    "hover": "props/keepsake_b5_hover.png",
+    "z": 4,
+    "note": "keepsake for a complete area 5 trophy board; click = Nib line (no mechanic)",
+    "visible_when": "board_complete:b5"
    }
   ],
   "hall": [

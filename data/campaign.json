@@ -32,45 +32,45 @@
       "id": "b1",
       "name": "Verdant Hollow",
       "mix": {
-        "weak": 6,
-        "tough": 3,
-        "deadly": 1
+        "minion": 6,
+        "elite": 3,
+        "boss": 1
       }
     },
     {
       "id": "b2",
       "name": "Crystal Cavern",
       "mix": {
-        "weak": 5,
-        "tough": 3,
-        "deadly": 2
+        "minion": 5,
+        "elite": 3,
+        "boss": 2
       }
     },
     {
       "id": "b3",
       "name": "Ashen Crypt",
       "mix": {
-        "weak": 5,
-        "tough": 3,
-        "deadly": 2
+        "minion": 5,
+        "elite": 3,
+        "boss": 2
       }
     },
     {
       "id": "b4",
       "name": "Cinder Forge",
       "mix": {
-        "weak": 4,
-        "tough": 4,
-        "deadly": 2
+        "minion": 4,
+        "elite": 4,
+        "boss": 2
       }
     },
     {
       "id": "b5",
       "name": "Shadow Abyss",
       "mix": {
-        "weak": 4,
-        "tough": 3,
-        "deadly": 3
+        "minion": 4,
+        "elite": 3,
+        "boss": 3
       }
     }
   ],
@@ -78,9 +78,9 @@
     "id": "endless",
     "name": "Endless",
     "mix": {
-      "weak": 1,
-      "tough": 7,
-      "deadly": 2
+      "minion": 1,
+      "elite": 7,
+      "boss": 2
     }
   }
 }

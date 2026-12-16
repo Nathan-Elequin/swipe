@@ -7,6 +7,7 @@ const SAVE_PATH := "user://campaign_save.json"
 ## The descent left at the packing room, so closing the tab there does not lose it.
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
+const AREA_RULES := preload("res://scripts/area_rules.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
@@ -450,7 +451,7 @@ static func peek_next_bosses(rules: Dictionary, state: Dictionary, rows: Array) 
 	if biome_id == "" or not can_push(rules, state):
 		return out
 	out["biome"] = biome_id
-	var want: int = maxi(0, int(mix_for(rules, biome_id).get("deadly", 0)))
+	var want: int = maxi(0, int(mix_for(rules, biome_id).get("boss", 0)))
 	var run: Dictionary = state.get("run", {})
 	var raw_seen: Variant = run.get("mill_seen_monsters", {})
 	var seen: Dictionary = _coerce_mill_seen((raw_seen as Dictionary).duplicate(true) if typeof(raw_seen) == TYPE_DICTIONARY else {})
@@ -486,8 +487,18 @@ static func mix_for(rules: Dictionary, biome_id: String) -> Dictionary:
 		var b: Dictionary = raw
 		if str(b.get("id", "")) == biome_id:
 			var mix: Dictionary = b.get("mix", {})
-			return mix
-	return {"weak": 6, "tough": 3, "deadly": 1}
+			return _rank_mix(mix)
+	return _rank_mix({"minion": 6, "elite": 3, "boss": 1})
+
+
+## An area's mix of monster ranks. The data says minion / elite / boss. Data that still
+## says weak / tough / deadly is read the same way, and both sets of words are on the
+## answer, so nothing that reads either can come up empty.
+static func _rank_mix(raw: Dictionary) -> Dictionary:
+	var a: int = int(raw.get("minion", raw.get("weak", 0)))
+	var b: int = int(raw.get("elite", raw.get("tough", 0)))
+	var c: int = int(raw.get("boss", raw.get("deadly", 0)))
+	return {"minion": a, "elite": b, "boss": c, "weak": a, "tough": b, "deadly": c}
 
 
 static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endless: bool) -> void:
@@ -1267,15 +1278,25 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 	var counts := deck_counts(rules)
 	var need: int = counts.x + counts.y
 	var want := {
-		1: int(mix.get("weak", 0)),
-		2: int(mix.get("tough", 0)),
-		3: int(mix.get("deadly", 0)),
+		1: int(mix.get("minion", 0)),
+		2: int(mix.get("elite", 0)),
+		3: int(mix.get("boss", 0)),
 	}
+	## House rules, off unless switched on: an area deals its own monsters first.
+	var home: Array = []
+	if AREA_RULES.favour_home():
+		for hm in open:
+			if str((hm as Dictionary).get("pool", "")) == biome_id:
+				home.append(hm)
 	var chosen: Array = []
 	for tier in [3, 1, 2]:
 		var left: int = int(want.get(tier, 0))
 		while left > 0:
-			var id := _pull_bagged(rng, open, chosen, tier, seen, false)
+			var id := ""
+			if not home.is_empty():
+				id = _pull_bagged(rng, home, chosen, tier, seen, false)
+			if id == "":
+				id = _pull_bagged(rng, open, chosen, tier, seen, false)
 			if id == "":
 				id = _pull_bagged(rng, open, chosen, tier, seen, true)
 			if id == "":
@@ -1283,7 +1304,11 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 			chosen.append(id)
 			left -= 1
 	while chosen.size() < need:
-		var filler := _pull_bagged(rng, open, chosen, 0, seen, true)
+		var filler := ""
+		if not home.is_empty():
+			filler = _pull_bagged(rng, home, chosen, 0, seen, false)
+		if filler == "":
+			filler = _pull_bagged(rng, open, chosen, 0, seen, true)
 		if filler == "":
 			break
 		var ft := _tier_of_id(open, filler)
@@ -1382,9 +1407,9 @@ static func consume_next_run_deal(
 			_mark_seen_tier(seen, t, sid)
 	var mix := mix_for(rules, biome_id)
 	var want := {
-		1: int(mix.get("weak", 0)),
-		2: int(mix.get("tough", 0)),
-		3: int(mix.get("deadly", 0)),
+		1: int(mix.get("minion", 0)),
+		2: int(mix.get("elite", 0)),
+		3: int(mix.get("boss", 0)),
 	}
 	var counts := deck_counts(rules)
 	var need: int = counts.x + counts.y
@@ -1636,9 +1661,9 @@ static func _fill_remaining(
 ) -> void:
 	var mix := mix_for(rules, biome_id)
 	var want := {
-		1: int(mix.get("weak", 0)),
-		2: int(mix.get("tough", 0)),
-		3: int(mix.get("deadly", 0)),
+		1: int(mix.get("minion", 0)),
+		2: int(mix.get("elite", 0)),
+		3: int(mix.get("boss", 0)),
 	}
 	var need: int = deck_counts(rules).x + deck_counts(rules).y
 	for tier in [3, 1, 2]:

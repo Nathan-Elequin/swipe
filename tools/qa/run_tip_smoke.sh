@@ -284,7 +284,7 @@ check_gd export_exclude_preload_selftest.gd         # shipped scripts must not p
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
-check_gd carry3_pack_screen_selftest.gd CARRY3_PACK_SCREEN_OK strict          # pack screen: real ItemCards, bag fill
+check_gd pack_screen_selftest.gd PACK_SCREEN_OK strict          # pack screen: real ItemCards, bag fill
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do
@@ -323,6 +323,30 @@ if wanted "web_shell"; then
 		if [[ "$WS" -eq 0 ]]; then record web_shell 1; else record web_shell 0 "web loading page is broken"; fi
 	else
 		echo "Note: no Python found; web loading page check skipped."
+	fi
+fi
+
+# Cards: the catalog stays the one record of card text, and every card in play has at
+# least a picture (the stand-in counts only for cards on the known list) and card text.
+if wanted "card_data"; then
+	PY_BIN=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY_BIN="$c"; break; fi
+	done
+	if [[ -n "$PY_BIN" ]]; then
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/qa/check_one_record.py >"$LOG_DIR/card_data.log" 2>&1
+		CD1=$?
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/qa/card_pieces.py --check >>"$LOG_DIR/card_data.log" 2>&1
+		CD2=$?
+		grep -E '^(ONE_RECORD|CARD_PIECES)_' "$LOG_DIR/card_data.log" || true
+		## The bot's copy of the recipe rules, when Node is here to run it.
+		if command -v node >/dev/null 2>&1; then
+			node tools/playbot/recipe_test.js >>"$LOG_DIR/card_data.log" 2>&1 || CD2=1
+			grep -E '^RECIPE_BOT_' "$LOG_DIR/card_data.log" || true
+		fi
+		if [[ "$CD1" -eq 0 && "$CD2" -eq 0 ]]; then record card_data 1; else record card_data 0 "card text is duplicated in code, or a card in play has no picture or text"; fi
+	else
+		echo "Note: no Python found; card data checks skipped."
 	fi
 fi
 

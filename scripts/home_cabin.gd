@@ -5,7 +5,6 @@ signal closed
 signal inspect_wanted(card_id: String)
 signal item_hovered(card_id: String, slot: Control)
 signal item_unhovered
-signal route_chosen(route: String)
 signal held_map_wanted
 signal tutorial_wanted
 signal tutorial_short_wanted
@@ -38,6 +37,7 @@ const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
@@ -140,6 +140,11 @@ var run_history: Array = []
 ## and how many times each dare has been done.
 var dare_current: String = ""
 var dare_stamps: Dictionary = {}
+## Today's mountain (see scripts/daily_mountain.gd). `daily_armed` is the day the deal
+## now waiting on the map was rolled for ("" when it is an ordinary deal); `daily_last`
+## is the last day whose mountain was set out on.
+var daily_armed: String = ""
+var daily_last: String = ""
 var _raw_save: Dictionary = {}
 var lore: Dictionary = {}
 var layout: Dictionary = {}
@@ -177,7 +182,6 @@ var _dialog
 var _cutscene
 var _road_frame
 var _story_seq: int = 0
-var _map
 var _radio
 var _journal
 var _will
@@ -737,6 +741,33 @@ func current_dare(deeper_open: bool) -> String:
 	return dare_current
 
 
+## True when today's mountain has not been set out on yet and its deal is not already
+## the one waiting on the map.
+func daily_wants_arming() -> bool:
+	var today: String = DAILY.today_key()
+	return daily_last != today and daily_armed != today
+
+
+## Note which day the deal now waiting was rolled for ("" for an ordinary deal).
+func daily_note_armed(key: String) -> void:
+	if daily_armed == key:
+		return
+	daily_armed = key
+	_save()
+
+
+## An outing is starting. Returns the day whose mountain it is ("" for an ordinary
+## outing) and marks that day as set out on.
+func daily_take() -> String:
+	var key: String = daily_armed
+	if key == "":
+		return ""
+	daily_armed = ""
+	daily_last = key
+	_save()
+	return key
+
+
 ## Write an outing into the journal: newest first, ten kept. A dare that was done gets
 ## its stamp, and the next outing gets a new slip.
 func add_run_record(rec: Dictionary) -> void:
@@ -808,6 +839,13 @@ func is_first_run_return() -> bool:
 		return false
 	var k := str(_homecoming_kind)
 	return k == "win" or k == "loss"
+
+
+## One more outing set out on: the number on the area title and the Brag-o-Meter, and what
+## moves Grandpa's dare along when the last one was not done.
+func note_outing_started() -> void:
+	counters.delves = int(counters.get("delves", 0)) + 1
+	_save()
 
 
 ## Credit arrive/push-block homecoming counters. Returns true when key-ring tour is due.
@@ -4085,7 +4123,9 @@ func _read_v2(parsed: Dictionary) -> void:
 	var c: Variant = parsed.get("counters", {})
 	if typeof(c) == TYPE_DICTIONARY:
 		counters = {
-			"delves": int(c.get("delves", 0)),
+			## Outings went uncounted for a while. Every one that ended in a haul or a
+			## loss was still written down, so the count is never less than those.
+			"delves": maxi(int(c.get("delves", 0)), int(c.get("hauls", 0)) + int(c.get("losses", 0))),
 			"homecomings": int(c.get("homecomings", 0)),
 			"hauls": int(c.get("hauls", 0)),
 			"losses": int(c.get("losses", 0)),
@@ -4114,6 +4154,12 @@ func _read_v2(parsed: Dictionary) -> void:
 		for raw_rec in rh:
 			if typeof(raw_rec) == TYPE_DICTIONARY and run_history.size() < RUN_RECORD.KEEP:
 				run_history.append(RUN_RECORD.build(raw_rec))
+	daily_armed = str(parsed.get("daily_armed", ""))
+	daily_last = str(parsed.get("daily_last", ""))
+	if not DAILY.is_key(daily_armed):
+		daily_armed = ""
+	if not DAILY.is_key(daily_last):
+		daily_last = ""
 	dare_current = str(parsed.get("dare_current", ""))
 	if not RUN_DARES.exists(dare_current):
 		dare_current = ""
@@ -4188,6 +4234,8 @@ func _save() -> void:
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
 	data["run_history"] = run_history
+	data["daily_armed"] = daily_armed
+	data["daily_last"] = daily_last
 	data["dare_current"] = dare_current
 	data["dare_stamps"] = dare_stamps
 	data.erase("mudroom_loadout")
@@ -4275,8 +4323,6 @@ func debug_pose(beat: String) -> void:
 	visible = true
 	_menu_on = true
 	_overlay_name = ""
-	if _map and _map.has_method("close"):
-		_map.close()
 	if _radio and _radio.has_method("close"):
 		_radio.close()
 	if _journal and _journal.has_method("close"):
@@ -4305,9 +4351,6 @@ func debug_pose(beat: String) -> void:
 			nib_first_done = true
 			show_menu("main")
 			_apply_gate()
-		"map":
-			show_menu("main")
-			_open_map()
 		"radio":
 			show_menu("main")
 			_open_radio()
@@ -5007,13 +5050,6 @@ func _build_overlays() -> void:
 	_overlays.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlays.z_index = 6
 	add_child(_overlays)
-	_map = preload("res://scripts/cabin/map_overlay.gd").new()
-	_map.setup(self, extra)
-	_map.go.connect(_on_map_go)
-	_map.closed.connect(func() -> void:
-		_overlay_name = ""
-	)
-	_overlays.add_child(_map)
 	_radio = preload("res://scripts/cabin/radio_overlay.gd").new()
 	_radio.setup(self, extra, sfx)
 	_radio.closed.connect(func() -> void:
@@ -5873,8 +5909,6 @@ func _tidy_blocking() -> void:
 			_dialog.dismiss()
 	if _overlay_name == "radio" and (_radio == null or not _radio.visible):
 		_overlay_name = ""
-	elif _overlay_name == "map" and (_map == null or not _map.visible):
-		_overlay_name = ""
 	elif _overlay_name == "journal" and (_journal == null or not _journal.visible):
 		_overlay_name = ""
 	elif _overlay_name == "will" and (_will == null or not _will.visible):
@@ -5947,6 +5981,8 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 				_dialog.say(["nib.portrait"])
 		"LuckyGeode":
 			_on_geode()
+		"Keepsake_b1", "Keepsake_b2", "Keepsake_b3", "Keepsake_b4", "Keepsake_b5":
+			_on_keepsake(node_name)
 		"Gear_helm", "Gear_cap", "Gear_goggles", "Gear_rope":
 			var piece: String = node_name.trim_prefix("Gear_")
 			var slot: String = str(extra.get("gear_slots", {}).get(piece, ""))
@@ -5995,8 +6031,8 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			pan_to("workshop")
 
 
-func _on_spot_hover(_n: String, key: String, hit: Control) -> void:
-	show_hover_tag(key, hit)
+func _on_spot_hover(n: String, key: String, hit: Control) -> void:
+	show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
 
 
 func _on_spot_unhover(_n: String) -> void:
@@ -6018,11 +6054,6 @@ func _relocate_nib_to_hall_after_map() -> void:
 	if _busy():
 		return
 	await _relocate_nib_to_hall(-1, false)
-
-
-func _open_map() -> void:
-	_overlay_name = "map"
-	_map.open_map(last_route)
 
 
 func _ask_held_map() -> void:
@@ -6077,19 +6108,6 @@ func _open_journal() -> void:
 func _open_will() -> void:
 	_overlay_name = "will"
 	_will.open_will()
-
-
-func _on_map_go(route: String) -> void:
-	last_route = route
-	_save()
-	_leave_for_run(route)
-
-
-func _leave_for_run(route: String) -> void:
-	counters.delves = int(counters.get("delves", 0)) + 1
-	last_route = route
-	_save()
-	route_chosen.emit(route)
 
 
 func _on_nib() -> void:
@@ -6367,6 +6385,44 @@ func _hang(piece: String) -> void:
 		_set_hero_frame("hero_rock", _rock_i)
 
 
+## Keepsakes: one small thing on the front-room shelf for each trophy board filled to
+## the last slot. Decoration and a Nib line only; never power.
+const KEEPSAKE_NAMES := {
+	"Keepsake_b1": "A sprout from Verdant Hollow",
+	"Keepsake_b2": "A shard from Crystal Cavern",
+	"Keepsake_b3": "An urn from Ashen Crypt",
+	"Keepsake_b4": "A little anvil from Cinder Forge",
+	"Keepsake_b5": "An orb from Shadow Abyss",
+}
+const KEEPSAKE_LINES := {
+	"Keepsake_b1": "Every find from Verdant Hollow, home and dusted. The Hollow sent a sprout. Do not overwater it. Bartleby did.",
+	"Keepsake_b2": "The whole Crystal Cavern board, filled. This shard hums at night. I have decided to find that charming.",
+	"Keepsake_b3": "Ashen Crypt, complete. The urn is empty. I checked. Twice.",
+	"Keepsake_b4": "Every last thing from Cinder Forge. The anvil is still warm. It will always be still warm.",
+	"Keepsake_b5": "The Shadow Abyss, all of it, on our shelves. Do not stare into the orb. It stares back, and it is rude about it.",
+}
+
+
+## True once the trophy board for `which` ("b1".."b5") has been filled and its fanfare
+## seen. "any" is true once any board has.
+func board_keepsake_earned(which: String) -> bool:
+	if _campaign_shell == null or typeof(_campaign_shell.state) != TYPE_DICTIONARY:
+		return false
+	var seen: Variant = _campaign_shell.state.get("board_complete_seen", [])
+	if typeof(seen) != TYPE_ARRAY:
+		return false
+	if which == "any":
+		return not (seen as Array).is_empty()
+	return (seen as Array).has(which)
+
+
+func _on_keepsake(node_name: String) -> void:
+	var key: String = "cabin.keepsake." + node_name.trim_prefix("Keepsake_")
+	if _dialog:
+		_dialog.say([key], [], {}, {key: str(KEEPSAKE_LINES.get(node_name, ""))})
+	KIT.cue(sfx, &"cabin.geode_chime")
+
+
 func _on_geode() -> void:
 	_geode_line = 1 - _geode_line
 	var k: String = "cabin.geode.line.1" if _geode_line == 0 else "cabin.geode.line.2"
@@ -6570,7 +6626,7 @@ func _on_trunk() -> void:
 
 
 func _close_top_overlay() -> bool:
-	for o in [_journal, _will, _drawer, _card, _map, _radio]:
+	for o in [_journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:
 			if o.has_method("close"):
 				o.close()

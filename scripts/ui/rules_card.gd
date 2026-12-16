@@ -42,6 +42,8 @@ var _tab_basics: Button
 var _tab_keywords: Button
 var _btn_close: Button
 var _page: String = "basics"
+## The house rule of the area you are in ("" when there is none): shown first.
+var house_rule: String = ""
 var _was_paused: bool = false
 var _built: bool = false
 
@@ -214,6 +216,8 @@ func show_page(which: String) -> void:
 	var soft: String = INK_SOFT.to_html(false)
 	var out: PackedStringArray = []
 	if _page == "basics":
+		if house_rule.strip_edges() != "":
+			out.append("[b]%s[/b]  %s" % [COPY.text("rules.house_rule", "Here:"), house_rule])
 		var n := 1
 		for ln in basics_lines():
 			out.append("[color=#%s]%d.[/color]  %s" % [soft, n, ln])

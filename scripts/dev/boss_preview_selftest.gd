@@ -6,7 +6,7 @@ extends SceneTree
 ## Expect BOSS_PREVIEW_OK.
 
 const Shell := preload("res://scripts/campaign_shell.gd")
-const PACK := preload("res://scripts/cabin/carry3_ui.gd")
+const PACK := preload("res://scripts/cabin/pack_screen.gd")
 
 var failed := false
 
@@ -92,14 +92,14 @@ func _boot() -> void:
 	main.hotbar.clear()
 	for id in ["shield", "sai", "fangs"]:
 		main.hotbar.append(main._make_item(id))
-	main._reset_carry3_for_rest()
+	main._reset_pack_for_rest()
 	main._refresh()
 	for i in 10:
 		await process_frame
-	main._on_carry3_bag_pressed()
+	main._on_pack_bag_pressed()
 	for i in 20:
 		await process_frame
-	var ui = main.carry3_ui
+	var ui = main.pack_screen
 	var panel = ui._bosses
 	_check("the packing screen shows the preview", panel != null and panel.visible and panel.is_visible_in_tree())
 	if panel != null:
@@ -113,7 +113,7 @@ func _boot() -> void:
 	_check("it leaves with the packing screen", panel == null or not panel.visible)
 	## Dead portal: packing screen opens without it.
 	state["map_pieces"] = []
-	main._on_carry3_bag_pressed()
+	main._on_pack_bag_pressed()
 	for i in 20:
 		await process_frame
 	_check("no preview on the packing screen when there is no way down", ui._bosses == null or not ui._bosses.visible)

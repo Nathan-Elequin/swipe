@@ -30,3 +30,9 @@ __pycache__/
 .env
 .art-ping.env
 .art-ping.last
+
+# Run logs that used to get committed by accident (17 MB removed 2026-12-15).
+_tmp/selftest-sync-*/
+_tmp/ship-*-logs/
+_tmp/parse-sync-*.txt
+_tmp/diff-*.txt

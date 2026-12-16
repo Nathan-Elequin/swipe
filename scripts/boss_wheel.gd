@@ -23,6 +23,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const AAA_FX := preload("res://scripts/fx/aaa_fx.gd")
 const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
@@ -1916,6 +1917,14 @@ func _gui_input(event: InputEvent) -> void:
 			slice_hovered.emit(i)
 			queue_redraw()
 		return
+	## A finger cannot hover, so a tap on a seat also reads it. Touch arrives here as an
+	## emulated mouse press.
+	if event is InputEventMouseButton and event.pressed and event.device == InputEvent.DEVICE_ID_EMULATION:
+		var tapped: int = slice_at(event.position)
+		if tapped != hover_index:
+			hover_index = tapped
+			slice_hovered.emit(tapped)
+			queue_redraw()
 	if spinning or busy:
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -4468,6 +4477,10 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	if tex == null:
 		return
 	var card_id := str(s.get("card_id", ""))
+	## AAA rim: bake top-edge light into a cached texture (wheel seats use _draw).
+	var draw_tex: Texture2D = tex
+	if AAA_FX.is_active():
+		draw_tex = AAA_FX.rim_lit_texture(tex, AAA_FX.rim_color_for(card_id, false))
 	var flip: bool = _art != null and _art.has_method("monster_flip_h") and _art.monster_flip_h(card_id, "L")
 	var src := Rect2(0, 0, tex.get_width(), tex.get_height())
 	if flip:
@@ -4480,7 +4493,8 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	var mod := Color(dim, dim, dim, 1.0)
 	if card_id == "shadow_puppet":
 		mod = Color(0, 0, 0, dim)
-	draw_texture_rect_region(tex, dest, src, mod)
+	var body_src := Rect2(0, 0, draw_tex.get_width(), draw_tex.get_height())
+	draw_texture_rect_region(draw_tex, dest, body_src, mod)
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# R2-B #79: petrified stone glint every 2.8s (per-index). RM: none.
@@ -5257,8 +5271,11 @@ func _draw_hub_block(c: Vector2, _radius: float) -> void:
 		var tint: Color = sting_tint * hub_mod
 		var pivot := Vector2(hero_rect.get_center().x, hero_rect.end.y)
 		var scx: float = -1.0 if hub_flip else 1.0
+		var hero_tex: Texture2D = tex
+		if AAA_FX.is_active():
+			hero_tex = AAA_FX.rim_lit_texture(tex, AAA_FX.rim_color_for("", true))
 		draw_set_transform(pivot, 0.0, Vector2(scx, hub_sy))
-		draw_texture_rect(tex, Rect2(hero_rect.position - pivot, hero_rect.size), false, tint)
+		draw_texture_rect(hero_tex, Rect2(hero_rect.position - pivot, hero_rect.size), false, tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if not hub_flip and is_equal_approx(hub_sy, 1.0):
 			_draw_hub_gear(hero_rect, tint)

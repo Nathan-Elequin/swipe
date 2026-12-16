@@ -159,6 +159,26 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
+#small-screen {
+	display: none;
+	width: min(560px, 86vw);
+	color: #e9dcc0;
+	font-family: Verdana, Arial, sans-serif;
+	font-size: 15px;
+	line-height: 1.45;
+	text-align: center;
+}
+
+#small-screen button {
+	margin-top: 1.2em;
+	padding: 0.7em 1.6em;
+	font: inherit;
+	color: #1a1714;
+	background-color: #e2c079;
+	border: 2px solid #8a6a2c;
+	border-radius: 6px;
+}
+
 #status-notice {
 	display: none;
 	background-color: #3a2420;
@@ -201,6 +221,10 @@ body {
 			</div>
 			<div id="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="load-fill"></div></div>
 			<div id="load-num"><span id="load-what">Fetching the mountain</span><span id="load-count"></span></div>
+			<div id="small-screen">
+				<p>This looks like a phone. Spinheritance is made for a computer or a tablet: the items are small to read here, and the download is about 120 MB.</p>
+				<button id="small-screen-go" type="button">Play anyway</button>
+			</div>
 			<div id="status-notice"></div>
 		</div>
 
@@ -227,6 +251,8 @@ const NIB_LINE_MS = 4200;
 
 (function () {
 	const statusOverlay = document.getElementById('status');
+	// Longest the page waits for the game to say its first screen is drawn.
+	const READY_WAIT_MS = 15000;
 	const statusNotice = document.getElementById('status-notice');
 	const bar = document.getElementById('load-bar');
 	const fill = document.getElementById('load-fill');
@@ -272,6 +298,10 @@ const NIB_LINE_MS = 4200;
 	}
 
 	function setProgress(current, total) {
+		// Once the download is in, late size reports must not bring the numbers back.
+		if (bar.classList.contains('unpacking')) {
+			return;
+		}
 		const all = Math.max(total || 0, knownTotal);
 		if (!(current > 0) || !(all > 0)) {
 			return;
@@ -385,11 +415,54 @@ const NIB_LINE_MS = 4200;
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
+		beginWhenWanted();
+	}
+
+	// On a phone, ask before starting the large download. A phone here means a finger for
+	// a pointer and a short side under 600 CSS pixels; tablets and computers start at once.
+	function looksLikePhone() {
+		const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+		return coarse && Math.min(window.screen.width, window.screen.height) < 600;
+	}
+
+	function beginWhenWanted() {
+		if (!looksLikePhone()) {
+			beginGame();
+			return;
+		}
+		const ask = document.getElementById('small-screen');
+		statusOverlay.style.visibility = 'visible';
+		ask.style.display = 'block';
+		nibRow.style.display = 'none';
+		bar.style.display = 'none';
+		numRow.style.display = 'none';
+		document.getElementById('small-screen-go').addEventListener('click', () => {
+			ask.style.display = 'none';
+			beginGame();
+		}, { once: true });
+	}
+
+	function beginGame() {
 		setStatusMode('progress');
+		// The game calls window.spinGameReady once its first screen is drawn. Until then
+		// this page stays up, so there is no black screen while the game builds itself
+		// (several seconds in a browser). The timer is the safety net: if the call never
+		// comes, the page still gets out of the way.
+		let gameReady = false;
+		window.spinGameReady = function () {
+			gameReady = true;
+			setStatusMode('hidden');
+		};
 		engine.startGame({
 			'onProgress': setProgress,
 		}).then(() => {
-			setStatusMode('hidden');
+			if (gameReady) {
+				return;
+			}
+			setUnpacking();
+			what.textContent = 'Lighting the lanterns';
+			count.textContent = '';
+			setTimeout(() => setStatusMode('hidden'), READY_WAIT_MS);
 		}, displayFailureNotice);
 	}
 }());

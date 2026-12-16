@@ -147,11 +147,11 @@ func _boot() -> void:
 	_check("resumed a second time", main.phase == "rest" and _hand_names() == hand_before)
 
 	## --- 5. Walk on deeper: the save is gone, and the next dungeon really starts. ---
-	main._on_carry3_bag_pressed()
+	main._on_pack_bag_pressed()
 	for i in 20:
 		await process_frame
-	_check("the packing screen opens after a resume", main.carry3_ui.is_overlay_open())
-	await main.carry3_ui.close_overlay()
+	_check("the packing screen opens after a resume", main.pack_screen.is_overlay_open())
+	await main.pack_screen.close_overlay()
 	for i in 10:
 		await process_frame
 	main._delve_continue()

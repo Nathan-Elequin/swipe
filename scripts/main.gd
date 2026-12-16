@@ -39,13 +39,17 @@ const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
+const AREA_RULES := preload("res://scripts/area_rules.gd")
+const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
-const CARRY3_UI_RULES := preload("res://scripts/carry3_ui_rules.gd")
-const CARRY3_UI_SCR := preload("res://scripts/cabin/carry3_ui.gd")
+const PACK_SCREEN_RULES := preload("res://scripts/pack_screen_rules.gd")
+const PACK_SCREEN_SCR := preload("res://scripts/cabin/pack_screen.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
+const AAA_FX := preload("res://scripts/fx/aaa_fx.gd")
 const COMBAT_STAGE := preload("res://scripts/combat_stage.gd")
 const PLAYER_STAGE := preload("res://scripts/player_stage.gd")
 const MOVE_ARROW := preload("res://scripts/ui/move_arrow.gd")
@@ -59,7 +63,6 @@ const TUTORIAL_GUIDE := preload("res://scripts/tutorial_guide.gd")
 const SPEECH_BUBBLE := preload("res://scripts/speech_bubble.gd")
 const ABILITY_FX := preload("res://scripts/ability_fx.gd")
 const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
-const DRAFT_LINES := preload("res://scripts/draft_lines.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
@@ -273,280 +276,82 @@ const ITEM_OPS := {
 }
 
 const MONSTER_SPECIAL := {
-	"goblin": {"id": "no_atk_dmg", "text": "Cannot receive ATK damage. Defeat still works."},
-	"skeleton": {"id": "last_hp", "text": "HP = last enemy's HP when you spun them. First fight: 3."},
-	"hornet_swarm": {"id": "double_hit", "text": "Attacks twice. Block is spent on the first swing."},
-	"lich": {"id": "undying", "text": "Defeat items chip 1 HP and are Kept. Nothing else lowers HP."},
-	"ogre": {"id": "hp_spin", "text": "When you lose HP, I lose equal HP."},
-	"berserker": {"id": "kill_scale", "text": "On Spin, 50%: gain +4 Attack. Otherwise: lose 3 Attack."},
-	"dire_wolf": {"id": "atk_spin", "text": "ATK always equals your HP. Updates whenever your HP changes."},
-	"bandit": {"id": "item_atk", "text": "I Gain +1 Atk for each Item you hold."},
-	"damsel_in_distress": {"id": "two_items", "text": "My Neighbors will attack you (Left, then Right), then I will Heal you for 3 HP."},
-	"slime_boss": {"id": "atk_eq_hp", "text": "ATK always equals current HP."},
-	"leech_league": {"id": "leech_lowest", "text": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster."},
-	"wraith": {"id": "lifelink", "text": "When I am Defeated, set your HP to my most recent HP."},
-	"mimic": {"id": "gift", "text": "If I am Defeated before I Attack, you gain an Item."},
-	"spider_queen": {"id": "queen_hits", "text": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each."},
-	"commander": {"id": "buff_atk", "text": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP."},
-	"dragon": {"id": "pierce", "text": "My attack ignores block."},
-	"needleback": {"id": "thorns", "text": "Whenever I take attack damage, you take 2 attack. Block can stop that 2."},
-	"gelatinous_cube": {"id": "eat_item", "text": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value"},
-	"minotaur": {"id": "stubborn", "text": "Each time you Block any attack, I Gain +1 Atk"},
-	"snitch": {"id": "point_finger", "text": "When I Attack, my Neighbors Gain +2 Attack"},
-	"lurker": {"id": "drag_down", "text": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have"},
-	"gargoyle": {"id": "petrify", "text": "I petrify your highest Attack item until the next Spin."},
-	"harpy": {"id": "interrupt", "text": "I attack you when you Spin me, and after each item you use when facing me."},
-	"kobold_trapper": {"id": "hunter_mark", "text": "When I arrive, I place a Bear Trap on top of the Dungeon Deck"},
-	"bear_trap": {"id": "bear_trap", "text": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated"},
-	"clockwork_knight": {"id": "synchronize", "text": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal."},
-	"basilisk": {"id": "petrify_gaze", "text": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated."},
-	"zombie": {"id": "decay", "text": "When you Spin me, I Decay two of your Items."},
-	"hollow": {"id": "even_twice", "text": "Even Attack and even Block happen twice against me."},
-	"beggar": {"id": "finders_keepers", "text": "I mark your worst Item, then Discard that Item when you Spin me."},
-	"wick": {"id": "last_hp", "text": "I Lose 2 HP each time a Neighbor is Defeated"},
-	"anvil": {"id": "headstrong", "text": "I Always have +4 HP and +4 ATK when I am Facing you."},
-	"vampire": {"id": "bloodlust", "text": "Every time you lose HP, I gain +1 HP and +1 Attack."},
-	"bodyguard": {"id": "take_instead", "text": "When my Neighbors would take Attack Damage, I take it instead."},
-	"cowardly_king": {"id": "vindictive", "text": "When I Attack while you face me, I force you to Gain 1 Item and Flee."},
-	"merchant": {"id": "fair_trade", "text": "When you Spin me, choose an Item and I will swap it for one from a higher rarity"},
-	"juggernaut": {"id": "gift_shield", "text": "When you face me, Gain a Shield."},
-	"cleric": {"id": "insure", "text": "After you Spin, if you are missing at least 3 HP I will Heal you for 3 and take your worst Item"},
-	"martyr": {"id": "noble_death", "text": "When I lose HP, I die. When I am Defeated. My Neighbors gain HP equal to my remaining HP."},
-	"prism": {"id": "refract", "text": "Attack at me hits both neighbors instead."},
-	"plague_doctor": {"id": "time_bomb", "text": "On each Spin, I give all You and all Monsters 1 Poison."},
-	"hired_hand": {"id": "bribe", "text": "Discard an item: I Attack a Neighbor and Flee."},
-	"hydra": {"id": "hungry_heads", "text": "On Spin, I Attack one of my Neighbors. If I Defeat them, I gain an extra Attack"},
-	"three_seeker": {"id": "triple_threat", "text": "If you have 3, 6, or 9 Items, you Always Spin me next"},
-	"triclops": {"id": "three_hp", "text": "If I have 3 HP, I am Defeated. If I would be Defeated in any other way, I instead lose 2 HP and Flee."},
-	"phoenix_egg": {"id": "hatch", "text": "When I am Defeated, I Flee and hatch into a Phoenix."},
-	"phoenix": {"id": "rebirth", "text": "If I am Defeated before I Attack, add a Phoenix Egg to the Dungeon Deck."},
-	"amalgam": {"id": "adaptation", "text": "After any Item you Use, double my remaining HP and ATK."},
-	"fairy": {"id": "buff_hp", "text": "My Neighbors Always have at least 1 HP"},
-	"eel": {"id": "conductive", "text": "When facing me, I take Attack damage equal to Block you gain."},
-	"druid": {"id": "cultivator", "text": "If I Attack, I Heal you for double the HP I cause you to lose."},
-	"shambling_mound": {"id": "self_deconstruct", "text": "I Attack repeatedly until I die. I lose 1 HP each time I Attack."},
-	"almighty_worm": {"id": "hunger_pains", "text": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3."},
-	"cultist": {"id": "blood_pact", "text": "When you Spin me or my Neighbor, Gain 1 Blood Pact"},
-	"bushido": {"id": "dance_swap", "text": "After each Item you use while facing me, swap my HP and Attack."},
-	"shark": {"id": "blood_thresh", "text": "I Attack until you lose HP"},
-	"death_bell": {"id": "toll_dead", "text": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item."},
-	"mouse": {"id": "scurry", "text": "When you Spin me, if you have more HP than me I lose 2 HP and Flee"},
-	"magicat": {"id": "cats_eye", "text": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value"},
-	"scorpion": {"id": "venom_sac", "text": "When you Spin me, I transform a random Attack or Block Item into a Poison Flask of equal value"},
-	"poison_frog": {"id": "toxic_skin", "text": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison"},
-	"glass_asp": {"id": "bitter_blood", "text": "When you Spin me, you Gain 4 Poison. When I lose HP, you lose Equal Poison"},
-	"imp": {"id": "imp_move", "text": "When you Spin me, I force you to Move to the highest Attack enemy."},
-	"rust_bucket": {"id": "rust", "text": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust."},
-	"fungal_colony": {"id": "cordyceps", "text": "When I deal any Atk damage to you, I replace the weakest monster in the dungeon with a Copy of myself, then I Flee."},
-	"sandbag": {"id": "sandbag", "text": "When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack"},
-	"oligarch": {"id": "wealth_tax", "text": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item"},
-	"huntsman": {"id": "straight_shot", "text": "When the monster Across from me Attacks you, I also Attack once after that multiattack ends."},
-	"quicksand_crab": {"id": "sink_charge", "text": "When you Move, I lose 2 HP per step after resolve. When you Spin me, Gain 1 Move."},
-	"phantom": {"id": "dark_matter", "text": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel."},
-	"collector": {"id": "new_specimen", "text": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack."},
-	"speed_demon": {"id": "nitrous_toxide", "text": "On Spin, Gain Poison equal to your Moves, then Gain 2 Moves."},
-	"brick": {"id": "not_in_my_house", "text": "While I am in the Dungeon, no Monsters may enter."},
-	"shadow_puppet": {"id": "phantom_pains", "text": "Attack Always equals the Attack of the monster Across from me. Number only."},
+	"goblin": {"id": "no_atk_dmg"},
+	"skeleton": {"id": "last_hp"},
+	"hornet_swarm": {"id": "double_hit"},
+	"lich": {"id": "undying"},
+	"ogre": {"id": "hp_spin"},
+	"berserker": {"id": "kill_scale"},
+	"dire_wolf": {"id": "atk_spin"},
+	"bandit": {"id": "item_atk"},
+	"damsel_in_distress": {"id": "two_items"},
+	"slime_boss": {"id": "atk_eq_hp"},
+	"leech_league": {"id": "leech_lowest"},
+	"wraith": {"id": "lifelink"},
+	"mimic": {"id": "gift"},
+	"spider_queen": {"id": "queen_hits"},
+	"commander": {"id": "buff_atk"},
+	"dragon": {"id": "pierce"},
+	"needleback": {"id": "thorns"},
+	"gelatinous_cube": {"id": "eat_item"},
+	"minotaur": {"id": "stubborn"},
+	"snitch": {"id": "point_finger"},
+	"lurker": {"id": "drag_down"},
+	"gargoyle": {"id": "petrify"},
+	"harpy": {"id": "interrupt"},
+	"kobold_trapper": {"id": "hunter_mark"},
+	"bear_trap": {"id": "bear_trap"},
+	"clockwork_knight": {"id": "synchronize"},
+	"basilisk": {"id": "petrify_gaze"},
+	"zombie": {"id": "decay"},
+	"hollow": {"id": "even_twice"},
+	"beggar": {"id": "finders_keepers"},
+	"wick": {"id": "last_hp"},
+	"anvil": {"id": "headstrong"},
+	"vampire": {"id": "bloodlust"},
+	"bodyguard": {"id": "take_instead"},
+	"cowardly_king": {"id": "vindictive"},
+	"merchant": {"id": "fair_trade"},
+	"juggernaut": {"id": "gift_shield"},
+	"cleric": {"id": "insure"},
+	"martyr": {"id": "noble_death"},
+	"prism": {"id": "refract"},
+	"plague_doctor": {"id": "time_bomb"},
+	"hired_hand": {"id": "bribe"},
+	"hydra": {"id": "hungry_heads"},
+	"three_seeker": {"id": "triple_threat"},
+	"triclops": {"id": "three_hp"},
+	"phoenix_egg": {"id": "hatch"},
+	"phoenix": {"id": "rebirth"},
+	"amalgam": {"id": "adaptation"},
+	"fairy": {"id": "buff_hp"},
+	"eel": {"id": "conductive"},
+	"druid": {"id": "cultivator"},
+	"shambling_mound": {"id": "self_deconstruct"},
+	"almighty_worm": {"id": "hunger_pains"},
+	"cultist": {"id": "blood_pact"},
+	"bushido": {"id": "dance_swap"},
+	"shark": {"id": "blood_thresh"},
+	"death_bell": {"id": "toll_dead"},
+	"mouse": {"id": "scurry"},
+	"magicat": {"id": "cats_eye"},
+	"scorpion": {"id": "venom_sac"},
+	"poison_frog": {"id": "toxic_skin"},
+	"glass_asp": {"id": "bitter_blood"},
+	"imp": {"id": "imp_move"},
+	"rust_bucket": {"id": "rust"},
+	"fungal_colony": {"id": "cordyceps"},
+	"sandbag": {"id": "sandbag"},
+	"oligarch": {"id": "wealth_tax"},
+	"huntsman": {"id": "straight_shot"},
+	"quicksand_crab": {"id": "sink_charge"},
+	"phantom": {"id": "dark_matter"},
+	"collector": {"id": "new_specimen"},
+	"speed_demon": {"id": "nitrous_toxide"},
+	"brick": {"id": "not_in_my_house"},
+	"shadow_puppet": {"id": "phantom_pains"},
 }
 
-const MONSTER_CALL := {
-	"wizard": "Spellbook",
-	"golem": "Stone Fists",
-	"goblin": "No Attack",
-	"skeleton": "Grave Echo",
-	"hornet_swarm": "Twice",
-	"lich": "Undying",
-	"ogre": "Your Measure",
-	"berserker": "Hot and Cold",
-	"dire_wolf": "Kill Shot",
-	"bandit": "Cutpurse",
-	"damsel_in_distress": "Guarded by Monsters",
-	"slime_boss": "One Flesh",
-	"leech_league": "Lowest HP",
-	"wraith": "Lifelink",
-	"mimic": "False Gift",
-	"spider_queen": "Egg Layer",
-	"commander": "War Cry",
-	"dragon": "True Fire",
-	"needleback": "Quills",
-	"gelatinous_cube": "Devour Item",
-	"minotaur": "Stubborn",
-	"snitch": "Point The Finger",
-	"lurker": "Drag Down",
-	"gargoyle": "Petrify",
-	"harpy": "Interrupt",
-	"kobold_trapper": "Bear Trap",
-	"bear_trap": "Bear Trap",
-	"clockwork_knight": "Synchronize",
-	"basilisk": "Stone Gaze",
-	"zombie": "Life and Death",
-	"hollow": "Even twice",
-	"beggar": "Finders Keepers",
-	"wick": "Death Toll",
-	"anvil": "Headstrong",
-	"cowardly_king": "Mockery",
-	"hydra": "Hungry Heads",
-	"three_seeker": "Triple Threat",
-	"phoenix_egg": "Hatch",
-	"phoenix": "Rebirth",
-	"amalgam": "Adaptation",
-	"fairy": "Fairy Dust",
-	"eel": "Conductive",
-	"druid": "Cultivator",
-	"shambling_mound": "Self Deconstruct",
-	"almighty_worm": "Hunger Pains",
-	"cultist": "Blood Pact",
-	"bushido": "Dance Swap",
-	"shark": "Blood Thresh",
-	"death_bell": "Toll Of The Dead",
-	"mouse": "Scurry",
-	"magicat": "Cat's Eye",
-	"poison_frog": "Toxic Skin",
-	"glass_asp": "Bitter Blood",
-	"plague_doctor": "Outbreak",
-	"rust_bucket": "Rust",
-	"sandbag": "Sandbag",
-	"oligarch": "Wealth Tax",
-	"huntsman": "Straight Shot",
-	"imp": "Execution Escort",
-	"quicksand_crab": "Crabwalk",
-	"phantom": "Dark Matter",
-	"collector": "New Specimen",
-	"speed_demon": "Nitrous Toxide",
-	"brick": "Not In My House",
-	"shadow_puppet": "Phantom Pains",
-}
-
-const MONSTER_REMINDER := {
-	"wizard": "plain ATK/HP monster",
-	"golem": "plain ATK/HP monster",
-	"goblin": "no attack damage",
-	"skeleton": "last enemy HP",
-	"hornet_swarm": "attacks twice",
-	"lich": "Defeat chips 1. No other HP loss.",
-	"ogre": "HP is yours",
-	"berserker": "50% +4 Attack, otherwise lose 3 Attack",
-	"dire_wolf": "Attack always equals your HP",
-	"bandit": "attack is items",
-	"damsel_in_distress": "Neighbors attack, then Heal 3",
-	"slime_boss": "attack equals HP",
-	"leech_league": "When I spawn, take over weakest other by tier. Lowest HP Monster +1 until tied with another",
-	"wraith": "Defeated: set your HP to my most recent HP",
-	"mimic": "item if I never swing",
-	"spider_queen": "Egg on Spin. Spinning me eats eggs for +2 HP +2 Attack each.",
-	"commander": "neighbors +2 attack, first defeat flees and gains 3 HP",
-	"dragon": "ignores block",
-	"needleback": "poke 2 when hit by ATK",
-	"gelatinous_cube": "eat highest Attack or Block item; Gain that Attack",
-	"minotaur": "full Block: I Gain +1 Atk",
-	"snitch": "When I Attack, Neighbors Gain +2 Attack",
-	"lurker": "Move: Exhaustion. Spin: +1 HP and ATK per Exhaustion",
-	"gargoyle": "petrifies highest Attack item",
-	"harpy": "attacks when you Spin her, and after items while facing her",
-	"kobold_trapper": "When I arrive, I put a Bear Trap on top of the Dungeon Deck",
-	"bear_trap": "Spin or Move onto me: I Attack you, then I am Defeated",
-	"clockwork_knight": "Defeated: neighbors match HP, then Attack",
-	"basilisk": "Enter: Gaze 3 items. Use 1: the other Gazed items Petrify until Basilisk is Defeated",
-	"zombie": "If you Use this, Keep it and Discard all other Items with Decay.",
-	"hollow": "even Attack or Block twice",
-	"beggar": "Marks your lowest-tier Item. Spinning this Beggar discards it.",
-	"wick": "-2 HP per Neighbor Defeated.",
-	"anvil": "Facing: Always +4/+4",
-	"cowardly_king": "Facing Attack: Gain 1 Item, then you Flee",
-	"three_seeker": "3, 6, or 9 items: Always Spin me next",
-	"triclops": "3 HP: Defeated. Else Defeat: −2 HP and Flee",
-	"phoenix_egg": "Defeated: Flee, become Phoenix",
-	"phoenix": "Defeated before I Attack: add a Phoenix Egg to the Dungeon Deck",
-	"amalgam": "Each Use: remaining HP and ATK ×2",
-	"fairy": "Neighbors cannot drop below 1 HP from damage or Poison",
-	"eel": "Facing: takes Attack = Block you Gain",
-	"druid": "Attack: Heal you 2× HP lost, after death check",
-	"shambling_mound": "Attacks until it dies; loses 1 HP per Attack",
-	"almighty_worm": "Discard items: I lose 3 Attack and 3 HP each",
-	"cultist": "Spin me or my neighbor: Gain Blood Pact",
-	"bushido": "After each item: swap HP and Attack",
-	"shark": "Attacks until you lose HP",
-	"death_bell": "Spawn Toll. Spin −2 HP. Defeat: Discard 1 Item.",
-	"mouse": "On Spin: if your HP is higher, I lose 2 HP and Flee",
-	"magicat": "On Spin: 2 Atk or Blk Items become Marbles with that number",
-	"poison_frog": "On Spin and when I take Attack damage: you Gain 2 Poison",
-	"glass_asp": "Spin me: you Gain 4 Poison. When I lose HP, that much leaves your Poison.",
-	"plague_doctor": "Each Spin: you and every monster Gain 1 Poison",
-	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
-	"oligarch": "On entry: Gain 2 Items. After each Spin's choices: one playable Item is used",
-	"huntsman": "Across Attacks you: I also Attack once after multiattacks",
-	"quicksand_crab": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
-	"phantom": "Enter: shuffle the wheel. Neighbors and the top of the Dungeon Deck stay hidden until you Defeat them or resolve combat while facing them. My Defeat clears every cover.",
-	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
-	"speed_demon": "Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
-	"brick": "While on the wheel, emptied slices close even if the dungeon deck still has cards",
-	"shadow_puppet": "Attack Always equals Across. Nobody Across: 0.",
-}
-
-const MONSTER_SPEECH := {
-	"wizard": "My spellbook was in that pile.",
-	"golem": "My stone fists want that back.",
-	"goblin": "I cannot take attack damage.",
-	"skeleton": "I copy the HP of the last enemy you faced.",
-	"hornet_swarm": "I attack twice. Your block is spent on each swing.",
-	"lich": "When you use Defeat Items against me, they fail, reduce my HP by 1, and are Kept. I cannot lose HP in any other way.",
-	"ogre": "My HP is your HP.",
-	"berserker": "On Spin, 50%: gain +4 Attack. Otherwise: lose 3 Attack.",
-	"dire_wolf": "My Attack always equals your HP.",
-	"bandit": "I Gain +1 Atk for each Item you hold.",
-	"damsel_in_distress": "My Neighbors will attack you (Left, then Right), then I will Heal you for 3 HP.",
-	"slime_boss": "My attack always equals my HP.",
-	"leech_league": "On Spin, repeatedly Heals the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
-	"wraith": "When I am Defeated, set your HP to my most recent HP.",
-	"mimic": "If I am Defeated before I Attack, you gain an Item.",
-	"spider_queen": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",
-	"commander": "My Neighbors Always have +2 Attack. The first time I would be Defeated, I Flee and Gain 3 HP.",
-	"dragon": "My attack ignores block.",
-	"needleback": "I stick you for 2 attack whenever you cut me. Your block still works.",
-	"gelatinous_cube": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value",
-	"minotaur": "Each time you Block any attack, I Gain +1 Atk",
-	"snitch": "When I Attack, my Neighbors Gain +2 Attack",
-	"lurker": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have",
-	"gargoyle": "I petrify your highest Attack item until you Spin again.",
-	"harpy": "I attack you when you Spin me, and after each item you use when facing me.",
-	"kobold_trapper": "When I arrive, I place a Bear Trap on top of the Dungeon Deck",
-	"bear_trap": "When you Spin me or Move onto me, I immediately Attack you and then I am Defeated",
-	"clockwork_knight": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal.",
-	"basilisk": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
-	"zombie": "When you Spin me, I Decay two of your Items.",
-	"hollow": "Even Attack and even Block happen twice against me.",
-	"beggar": "I mark your worst Item, then Discard that Item when you Spin me.",
-	"wick": "I Lose 2 HP each time a Neighbor is Defeated",
-	"anvil": "I Always have +4 HP and +4 ATK when I am Facing you.",
-	"cowardly_king": "When I Attack while you face me, I force you to Gain 1 Item and Flee.",
-	"three_seeker": "If you have 3, 6, or 9 Items, you Always Spin me next",
-	"triclops": "If I have 3 HP, I am Defeated. If I would be Defeated in any other way, I instead lose 2 HP and Flee.",
-	"phoenix_egg": "When I am Defeated, I Flee and hatch into a Phoenix.",
-	"phoenix": "If I am Defeated before I Attack, add a Phoenix Egg to the Dungeon Deck.",
-	"amalgam": "After any Item you Use, double my remaining HP and ATK.",
-	"fairy": "My Neighbors Always have at least 1 HP",
-	"eel": "When facing me, I take Attack damage equal to Block you gain.",
-	"druid": "If I Attack, I Heal you for double the HP I cause you to lose.",
-	"shambling_mound": "I Attack repeatedly until I die. I lose 1 HP each time I Attack.",
-	"almighty_worm": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3.",
-	"cultist": "When you Spin me or my Neighbor, Gain 1 Blood Pact",
-	"bushido": "After each Item you use while facing me, swap my HP and Attack.",
-	"shark": "I Attack until you lose HP",
-	"death_bell": "When I Spawn, Gain 1 Toll. On Spin, I lose 2 HP. When I am Defeated, Discard 1 Item.",
-	"mouse": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
-	"magicat": "When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value",
-	"poison_frog": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
-	"plague_doctor": "On each Spin, I give all You and all Monsters 1 Poison.",
-	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
-	"oligarch": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
-	"huntsman": "When the monster Across from me Attacks you, I also Attack.",
-	"quicksand_crab": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
-	"phantom": "I Always Shroud my Neighbors and the Dungeon Deck. When I Enter, I Shuffle the wheel.",
-	"collector": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
-	"speed_demon": "On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
-	"brick": "While I am in the Dungeon, no Monsters may enter.",
-	"shadow_puppet": "My Attack Always equals the Attack of the Monster Across from me",
-}
 
 var catalog: Dictionary = {}
 var runtime: Dictionary = {}
@@ -659,6 +464,7 @@ var tex_special: Dictionary = {}
 var art
 var dungeon_bg
 var biome_ambient
+var aaa_fx
 var combat_stage
 var player_stage
 ## hub, leaving, entering, stage, returning, hub_in
@@ -784,7 +590,7 @@ var lore: Dictionary = {}
 var cabin_layout: Dictionary = {}
 var rope_exit
 var sack_peek
-var carry3_ui
+var pack_screen
 var shot_harness
 var logic_qa
 var text_audit
@@ -934,6 +740,18 @@ var _courier_gear: Dictionary = {}
 var _walker_busy: bool = false
 var _hold_holes: int = 0
 var _item_hold: bool = false
+## One click waits in line: a click on an item while the last one is still resolving
+## is remembered here and fires once the game is ready (`_poll_queued_click`).
+## -1 = nothing waiting. Only ever one; a newer click replaces it.
+var _queued_click_uid: int = -1
+## The monster faced when the click was made. A different face drops the click.
+var _queued_click_face: int = -1
+var _queued_click_ms: int = 0
+## Touch: a finger cannot hover, so the first tap on an item reads it and the second
+## uses it. This is the item the last tap read. -1 = none. A mouse never sets it.
+var _touch_armed_uid: int = -1
+var _touch_seen: bool = false
+const QUEUED_CLICK_MAX_MS := 8000
 const TYRANT_LINES: PackedStringArray = [
 	"Oh, you had a plan. How precious.",
 	"Keep that thought. I will be over here, laughing.",
@@ -1144,6 +962,7 @@ var _loot_epoch: int = 0
 var _delve_pair: Array = []
 var _delve_pick_cb: Callable = Callable()
 var _anim_t: float = 0.0
+const UNDO_KEEP := 64
 var _undo_stack: Array = []
 var _redo_stack: Array = []
 var _undo_live: Dictionary = {}
@@ -1221,6 +1040,7 @@ func _ready() -> void:
 	art.setup()
 	DUNGEON_ART.warm_fx_cache()
 	_prefer_pixel_art()
+	_fill_missing_card_art()
 	_build_ui()
 	_empty_wheel()
 	phase = "title"
@@ -1234,6 +1054,7 @@ func _ready() -> void:
 		sfx.start_music()
 	# Spread Take/item FX + slash shader warm while still on title (web / editor).
 	call_deferred("_kick_web_resolve_fx_warm")
+	call_deferred("_tell_page_first_screen")
 	if covering_ids != "" and logic_qa != null:
 		call_deferred("_kick_covering", covering_ids)
 	elif scenario_ids != "" and logic_qa != null:
@@ -1246,6 +1067,18 @@ func _ready() -> void:
 
 func _kick_web_resolve_fx_warm() -> void:
 	WEB_RESOLVE_FX_WARM.maybe_start(self, ability_slash, art)
+
+
+## Web only. The loading page (tools/web/loading_shell.html) stays up until this call,
+## so the player never sees a black canvas while the game builds itself. Two frames
+## first, so the first screen is really drawn underneath. The page has its own timer in
+## case this never runs.
+func _tell_page_first_screen() -> void:
+	if not OS.has_feature("web"):
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	JavaScriptBridge.eval("if (window.spinGameReady) { window.spinGameReady(); }", true)
 
 
 func _covering_cli_ids() -> String:
@@ -1359,6 +1192,34 @@ func _tex(path: String) -> Texture2D:
 
 func _authoring() -> bool:
 	return DevFlag.on() or SHOT_CLI.enabled(OS.get_cmdline_user_args()) or _covering_cli_ids() != "" or _scenarios_cli_ids() != ""
+
+
+## Any card that is not retired and has no picture of any kind gets the stand-in tile,
+## so a card added today can be played today. Returns the ids it had to fill.
+func _fill_missing_card_art() -> Array:
+	var filled: Array = []
+	if art == null:
+		return filled
+	for id in items_by_id.keys():
+		if str(items_by_id[id].get("status", "live")) == "retired":
+			continue
+		if tex_by_item.get(id, null) == null:
+			## A picture saved under the item's own name counts, table entry or not.
+			var by_name: Texture2D = art.item_tex(str(id))
+			if by_name != null and not art.is_placeholder(by_name):
+				tex_by_item[id] = by_name
+				continue
+			art.placeholder_ids[str(id)] = true
+			tex_by_item[id] = art.placeholder("item")
+			filled.append(str(id))
+	for mid in monsters_by_id.keys():
+		if str(monsters_by_id[mid].get("status", "live")) == "retired":
+			continue
+		if tex_by_monster.get(mid, null) == null and art.monster_still(str(mid)) == null:
+			art.placeholder_ids[str(mid)] = true
+			tex_by_monster[mid] = art.placeholder("monster")
+			filled.append(str(mid))
+	return filled
 
 
 func _prefer_pixel_art() -> void:
@@ -1651,6 +1512,9 @@ func _build_ui() -> void:
 	add_child(biome_ambient)
 	biome_ambient.setup(Vector2(1680, 1040))
 	biome_ambient.set_enabled(_ambient_cli_default())
+	## AAA 2D look mockup FX. Master switch AAA_FX.AAA_FX_ENABLED / aaa_fx/enabled.
+	## When off, attach returns null and the dungeon matches the pre-PR look.
+	aaa_fx = AAA_FX.attach(self, Vector2(1680, 1040), dungeon_bg)
 
 	var root := MarginContainer.new()
 	_ui_root = root
@@ -1753,6 +1617,8 @@ func _build_ui() -> void:
 			heart_empty = art.tile("ui_heart_empty")
 	wheel_view.set_hub_hearts(heart_full, heart_empty)
 	wheel_view.z_index = 0
+	if aaa_fx != null and aaa_fx.has_method("bind_wheel"):
+		aaa_fx.bind_wheel(wheel_view)
 	dungeon_deck_ui = DUNGEON_DECK.new()
 	dungeon_deck_ui.setup()
 	dungeon_deck_ui.visible = false
@@ -2025,6 +1891,8 @@ func _build_ui() -> void:
 	add_child(combat_stage)
 	combat_stage.setup(art)
 	combat_stage.z_index = 15
+	if aaa_fx != null and aaa_fx.has_method("bind_combat_stage"):
+		aaa_fx.bind_combat_stage(combat_stage)
 	combat_stage.frame_source = func() -> int:
 		if wheel_view == null or not wheel_view.has_method("seat_frame_index"):
 			return -1
@@ -2188,7 +2056,6 @@ func _build_ui() -> void:
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
 	home_cabin.item_hovered.connect(_on_cabin_item_hovered)
 	home_cabin.item_unhovered.connect(_on_cabin_item_unhovered)
-	home_cabin.route_chosen.connect(_start_route)
 	home_cabin.held_map_wanted.connect(_toggle_held_map)
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
 	if home_cabin.has_signal("tutorial_short_wanted"):
@@ -2214,11 +2081,11 @@ func _build_ui() -> void:
 	rope_exit.deeper.connect(_rope_deeper)
 	rope_exit.peek.connect(_open_sack_peek)
 	if rope_exit.has_signal("carry_bag_pressed"):
-		rope_exit.carry_bag_pressed.connect(_on_carry3_bag_pressed)
+		rope_exit.carry_bag_pressed.connect(_on_pack_bag_pressed)
 	if rope_exit.has_signal("map_pressed"):
 		rope_exit.map_pressed.connect(_peek_campaign_map)
 	rope_exit.input_blocker = func() -> bool:
-		return carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
+		return pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
 	if rope_exit.has_signal("push_home"):
 		rope_exit.push_home.connect(_push_interrupt_home)
 	_campaign = CAMPAIGN_SHELL.new()
@@ -2238,11 +2105,11 @@ func _build_ui() -> void:
 	sack_peek = preload("res://scripts/cabin/sack_peek.gd").new()
 	add_child(sack_peek)
 	sack_peek.setup(home_cabin, cabin_layout.get("extra", {}), art, self)
-	carry3_ui = CARRY3_UI_SCR.new()
-	add_child(carry3_ui)
-	carry3_ui.setup(home_cabin, art, self)
-	carry3_ui.delve_requested.connect(_on_carry3_delve_requested)
-	carry3_ui.continue_without_packing.connect(_on_carry3_continue_without_packing)
+	pack_screen = PACK_SCREEN_SCR.new()
+	add_child(pack_screen)
+	pack_screen.setup(home_cabin, art, self)
+	pack_screen.delve_requested.connect(_on_pack_delve_requested)
+	pack_screen.continue_without_packing.connect(_on_pack_continue_without_packing)
 	_bucket_reveal = BUCKET_REVEAL.new()
 	_bucket_reveal.sfx = sfx
 	_bucket_reveal.card_hovered.connect(_on_unlock_card_hovered)
@@ -3383,8 +3250,47 @@ func _qa_busy() -> bool:
 	return OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)
 
 
+## The house rule of the area the outing is in, or {} (always {} while every rule is
+## switched off, in the tutorial, and in Endless).
+func _area_rule() -> Dictionary:
+	if not AREA_RULES.enabled() or not _campaign_on or _campaign == null or in_tutorial or not in_delve:
+		return {}
+	if _endless_run():
+		return {}
+	return AREA_RULES.rule_for(CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state))
+
+
+## Moves you start each dungeon with: 3, unless the area's house rule says otherwise.
+func _moves_max() -> int:
+	if not in_delve:
+		return 0
+	return maxi(1, DELVE_MOVES + AREA_RULES.moves_delta(_area_rule()))
+
+
+## A dungeon in this area is starting: hand over what the house rule gives and say it.
+func _area_rule_enter() -> void:
+	var rule: Dictionary = _area_rule()
+	if rule.is_empty():
+		return
+	var extra: int = AREA_RULES.extra_rerolls(rule)
+	if extra > 0:
+		CAMPAIGN_SHELL.normalize(_campaign.state)
+		var run: Dictionary = _campaign.state["run"]
+		run["rerolls"] = int(run.get("rerolls", 0)) + extra
+		_campaign.write()
+	var line: String = AREA_RULES.line(rule)
+	_log("var", "House rule: %s" % line)
+	if line == "" or _qa_instant():
+		return
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(PLAYER_COPY.fill("area.house_rule", {"rule": line}, "House rule. {rule}"))
+
+
 func _reset_moves() -> void:
-	moves_left = DELVE_MOVES if in_delve else 0
+	moves_left = _moves_max()
 	_move_busy = false
 	_howto_move_shown = false
 
@@ -3772,7 +3678,7 @@ func _commit_dungeon_clear() -> void:
 	phase = "rest"
 	facing_index = -1
 	## Carry-3: bag starts empty each transition; room bag only if over cap.
-	_reset_carry3_for_rest()
+	_reset_pack_for_rest()
 	## Instant Rope Exit under the black wipe (no 0.3s fade).
 	if rope_exit != null:
 		rope_exit.open_instant = true
@@ -4069,11 +3975,6 @@ func _hide_cabin_for_run() -> void:
 	_sync_run_hero_gear()
 
 
-func _start_route(_route: String) -> void:
-	## Every cabin route opens the campaign map. The campaign is the only mode.
-	_open_campaign_map()
-
-
 func _toggle_held_map() -> void:
 	if campaign_map and campaign_map.visible:
 		if campaign_map.has_method("is_picker_open") and campaign_map.is_picker_open():
@@ -4089,6 +3990,7 @@ func _open_campaign_map() -> void:
 	if _campaign == null or campaign_map == null:
 		return
 	_sync_biome_ambient("", true)
+	_daily_arm_if_due()
 	_campaign_seed_next_run_if_needed(false)
 	if bool(_campaign.state.get("won", false)) and not bool(_campaign.state.get("drawer_seen", false)):
 		campaign_map.show_drawer()
@@ -4104,6 +4006,9 @@ func _open_campaign_map() -> void:
 	if home_cabin != null and home_cabin.has_method("current_dare"):
 		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
 		map_opts["dare"] = RUN_DARES.text_of(dare_id)
+	## Today's mountain, while its deal is the one waiting.
+	if home_cabin != null and str(home_cabin.get("daily_armed")) == DAILY_MOUNTAIN.today_key():
+		map_opts["daily"] = DAILY_MOUNTAIN.label(str(home_cabin.get("daily_armed")))
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
 	_set_cabin_map_backdrop_frozen(true)
 	campaign_map.show_map(_campaign.rules, _campaign.state, monsters_by_id, map_opts)
@@ -4164,7 +4069,7 @@ func _can_peek_campaign_map() -> bool:
 		return false
 	## Pack screen / bag reminder sit above the map layer: M there would open the map
 	## behind them and pause the tree under the player.
-	if carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open()):
+	if pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open()):
 		return false
 	for n in get_tree().get_nodes_in_group("authoring_overlay"):
 		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
@@ -4221,6 +4126,9 @@ func _on_campaign_start(index: int, shortcut: bool, endless: bool) -> void:
 	if not _campaign_launch_allowed(index, shortcut, endless):
 		return
 	_splash_busy = true
+	## Counted before the area title, which shows the number.
+	if home_cabin != null:
+		home_cabin.note_outing_started()
 	if campaign_map:
 		campaign_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var biome_id := _campaign_biome_id_for_start(index, endless)
@@ -4362,6 +4270,13 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	_reset_run()
 	if _campaign == null:
 		return
+	## Today's mountain: the outing takes the day its deal was rolled for, and the dice
+	## for item offers and spins start from that day too.
+	_daily_key_now = ""
+	if not endless and not in_tutorial and home_cabin != null and home_cabin.has_method("daily_take"):
+		_daily_key_now = str(home_cabin.daily_take())
+		if _daily_key_now != "":
+			rng.seed = DAILY_MOUNTAIN.seed_for(_daily_key_now)
 	_campaign_on = true
 	in_delve = true
 	CAMPAIGN_SHELL.begin_run(_campaign.state, index, shortcut, endless)
@@ -4380,6 +4295,7 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	## If splash already started the kit, set_biome short-circuits — no preprocess flash.
 	_sync_biome_ambient()
 	_reset_moves()
+	_area_rule_enter()
 	dungeon_index = 1 if endless else index + 1
 	dungeons_cleared = 0
 	if endless:
@@ -4437,6 +4353,10 @@ func _campaign_rows(for_seed: bool = false) -> Array:
 
 ## Optional explicit next-run seed for tests / smoke (0 = unset). Env SPIN_RUN_SEED also wins.
 var _forced_next_run_seed: int = 0
+## Today's mountain (scripts/daily_mountain.gd): the day a deal is being rolled for
+## right now, and the day the outing in hand belongs to ("" for an ordinary outing).
+var _daily_rolling_key: String = ""
+var _daily_key_now: String = ""
 
 
 func _campaign_next_run_seed() -> int:
@@ -4472,6 +4392,42 @@ func _campaign_seed_next_run_if_needed(force: bool = false) -> void:
 	var seed: int = _campaign_next_run_seed()
 	CAMPAIGN_SHELL.seed_next_run(_campaign.rules, _campaign.state, _campaign_rows(true), seed)
 	_campaign.write()
+	## Any fresh deal replaces the one that was waiting, so say whose day it is (or none).
+	if home_cabin != null and home_cabin.has_method("daily_note_armed"):
+		home_cabin.daily_note_armed(_daily_rolling_key)
+
+
+## Today's mountain: the first outing each day is dealt from the date, so everyone with
+## the same areas open gets the same monsters that day. Called when the map opens, and
+## only between outings: the deal covers every area of the outing it belongs to.
+func _daily_arm_if_due() -> bool:
+	if _campaign == null or home_cabin == null or in_tutorial or in_delve:
+		return false
+	if bool(_campaign.state.get("run", {}).get("active", false)):
+		return false
+	## A test that pins the deal keeps its own.
+	if OS.get_environment("SPIN_RUN_SEED").strip_edges().is_valid_int():
+		return false
+	if not home_cabin.has_method("daily_wants_arming") or not home_cabin.daily_wants_arming():
+		return false
+	var key: String = DAILY_MOUNTAIN.today_key()
+	var was: int = _forced_next_run_seed
+	_forced_next_run_seed = DAILY_MOUNTAIN.seed_for(key)
+	_daily_rolling_key = key
+	_campaign_seed_next_run_if_needed(true)
+	_daily_rolling_key = ""
+	_forced_next_run_seed = was
+	return true
+
+
+## A shuffle that uses the outing's own dice, so today's mountain plays the same for
+## everyone who makes the same moves.
+func _rng_shuffle(arr: Array) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Variant = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
 
 
 func _campaign_arm_delve() -> void:
@@ -4643,7 +4599,6 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 		campaign_map.hide_map()
 
 
-
 func _campaign_item_entries_from_pool() -> Array:
 	var entries: Array = []
 	for id in item_pool:
@@ -4789,6 +4744,8 @@ func _on_defeat_quick_start() -> void:
 	if sfx and sfx.has_method("music_biome_dungeon"):
 		sfx.music_biome_dungeon(biome_id)
 	_sync_biome_ambient(biome_id)
+	if home_cabin != null:
+		home_cabin.note_outing_started()
 	await _begin_campaign_delve(0, false, retry_endless, null, false)
 	_splash_busy = false
 
@@ -5329,6 +5286,7 @@ func _delve_continue() -> void:
 	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index})
 	_refresh()
 	_reset_moves()
+	_area_rule_enter()
 	_fill_delve_pools()
 	_empty_wheel(DELVE_SEATS)
 	if used_splash:
@@ -5517,7 +5475,7 @@ func _finish_carry_limit_choice(kept_ids: Array) -> void:
 
 ## Rest enter: open the purse. Last-trip items pay out (they stay in hand so
 ## climbing home still takes them); the bag starts with the default load.
-func _reset_carry3_for_rest() -> void:
+func _reset_pack_for_rest() -> void:
 	bag_opened_this_transition = false
 	var hand: Array = _purse_hand()
 	var e: Dictionary = CARRY_PURSE.enter_room(_carry_saved_get(), hand)
@@ -5550,14 +5508,14 @@ func _play_carry_expire_if_pending() -> void:
 
 
 ## rope_exit portal click gate. Returns proceed | reminder | blocked | commit.
-func carry3_on_portal_click() -> String:
+func pack_on_portal_click() -> String:
 	var afford: bool = CARRY_PURSE.can_afford(_carry_purse, _purse_hand(), _carry_bag_selection)
-	var action: String = CARRY3_UI_RULES.portal_action(
+	var action: String = PACK_SCREEN_RULES.portal_action(
 		_carry_limit_awaiting_commit, bag_opened_this_transition, afford
 	)
 	if action == "reminder":
-		if carry3_ui != null:
-			carry3_ui.show_reminder()
+		if pack_screen != null:
+			pack_screen.show_reminder()
 		return "reminder"
 	if action == "blocked":
 		return "blocked"
@@ -5567,17 +5525,17 @@ func carry3_on_portal_click() -> String:
 	return "proceed"
 
 
-func _on_carry3_bag_pressed() -> void:
-	if carry3_ui == null:
+func _on_pack_bag_pressed() -> void:
+	if pack_screen == null:
 		return
-	carry3_ui.open_overlay(_purse_hand(), _carry_bag_selection.duplicate())
+	pack_screen.open_overlay(_purse_hand(), _carry_bag_selection.duplicate())
 	if _run_lesson_unseen("nib.lesson.carry_pips"):
 		_mark_run_lesson_seen("nib.lesson.carry_pips")
-		if carry3_ui.has_method("say_lesson"):
-			carry3_ui.say_lesson(["nib.lesson.carry_pips"])
+		if pack_screen.has_method("say_lesson"):
+			pack_screen.say_lesson(["nib.lesson.carry_pips"])
 
 
-func _on_carry3_delve_requested() -> void:
+func _on_pack_delve_requested() -> void:
 	## Already committed (double press): never walk deeper twice.
 	if not _carry_limit_awaiting_commit:
 		return
@@ -5590,7 +5548,7 @@ func _on_carry3_delve_requested() -> void:
 		_rope_deeper()
 
 
-func _on_carry3_continue_without_packing() -> void:
+func _on_pack_continue_without_packing() -> void:
 	## Reminder "Go as is" — current bag selection (the default load) is final.
 	if not _carry_limit_awaiting_commit:
 		return
@@ -9440,7 +9398,7 @@ func _make_monster(id: String) -> Dictionary:
 		"ability": str(card.get("ability", "")),
 		"explainer": str(card.get("explainer", "")),
 		"special_id": str(spec.get("id", "")),
-		"special_text": str(spec.get("text", card.get("ability", ""))),
+		"special_text": str(card.get("ability", "")),
 		"call_name": MONSTER_LINES.call_of(id, card),
 		"reminder": MONSTER_LINES.reminder_of(id, card),
 		"log_hint": str(card.get("log_hint", "")),
@@ -10114,6 +10072,8 @@ func _on_bribe_mode() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	if _queued_click_uid >= 0:
+		_poll_queued_click()
 	if hub_cue != null and hub_cue.visible:
 		_place_hub_cue()
 	if _unlock_screen:
@@ -10556,7 +10516,7 @@ func _playtest_resume_descent() -> void:
 	_delve_busy = false
 	phase = "rest"
 	facing_index = -1
-	_reset_carry3_for_rest()
+	_reset_pack_for_rest()
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	_log("on_click", "Resume descent")
@@ -10593,6 +10553,7 @@ func _outing_begin() -> void:
 		"clean_clears": 0,
 		"used": {},
 		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
+		"daily": _daily_key_now,
 	}
 
 
@@ -10721,6 +10682,7 @@ func _outing_close(outcome: String) -> void:
 		"quip": randi() % 60,
 		"face": face,
 		"face_kind": face_kind,
+		"daily": str(_outing.get("daily", "")),
 	})
 	if home_cabin != null:
 		home_cabin.add_run_record(rec)
@@ -10731,6 +10693,7 @@ func _outing_close(outcome: String) -> void:
 		"bosses": (rec["bosses"] as Array).size(),
 		"dare": dare,
 		"dare_done": bool(rec["dare_done"]),
+		"daily": str(rec.get("daily", "")) != "",
 	})
 
 
@@ -10865,6 +10828,7 @@ func _open_rules_card(start_page: String = "basics") -> void:
 		await settings_ui.close_menu()
 	if fly_tip:
 		fly_tip.hide_plate()
+	rules_card.house_rule = AREA_RULES.line(_area_rule())
 	rules_card.open_card(start_page)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -10994,7 +10958,9 @@ func _hotbar_uid_at(screen_pos: Vector2) -> int:
 	return -1
 
 
-func _hotbar_click_ok() -> bool:
+## `ignore_item_busy`: answer as if no item were mid-resolve. The waiting click uses it
+## to ask "is a busy item the only thing in the way?".
+func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 	if overlay != null and overlay.visible and overlay_btn != null and overlay_btn.visible:
 		return false
 	if roster_ed != null and roster_ed.visible:
@@ -11011,11 +10977,13 @@ func _hotbar_click_ok() -> bool:
 		return true
 	if not pending_feed.is_empty():
 		return true
-	if _item_hold or _undo_busy:
+	if _undo_busy:
+		return false
+	if _item_hold and not ignore_item_busy:
 		return false
 	## Auto-spin releases `_item_hold` so Oligarch can force a use, but the
 	## killing item is still on the stack. Block player clicks until resolve ends.
-	if _item_resolve_depth > 0 and not _oligarch_forcing:
+	if _item_resolve_depth > 0 and not _oligarch_forcing and not ignore_item_busy:
 		return false
 	## Two-pick loot / mill draft sits on top of combat. Do not punch through it.
 	if delve_draft_ui != null and delve_draft_ui.visible:
@@ -11037,17 +11005,103 @@ func _input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 		return
-	if not _hotbar_click_ok():
-		return
 	var mouse_at: Vector2 = get_global_mouse_position()
+	## Touch arrives as an emulated mouse press.
+	var from_finger: bool = mb.device == InputEvent.DEVICE_ID_EMULATION
+	if not _hotbar_click_ok():
+		## Busy with the last item: remember this click instead of dropping it.
+		if _hotbar_click_ok(true):
+			var waiting_uid: int = _hotbar_uid_at(mouse_at)
+			if waiting_uid >= 0 and from_finger and _touch_read_first(waiting_uid):
+				get_viewport().set_input_as_handled()
+			elif waiting_uid >= 0 and _try_queue_click(waiting_uid):
+				get_viewport().set_input_as_handled()
+		return
 	## Knife / Net / Magnet cream panel is above seats. Let those buttons fire.
 	if mode_choice_layer != null and mode_choice_layer.visible:
 		if mode_choice_layer.has_method("hits_choice_panel") and mode_choice_layer.hits_choice_panel(mouse_at):
 			return
 	var uid: int = _hotbar_uid_at(mouse_at)
 	if uid < 0:
+		_touch_armed_uid = -1
 		return
 	get_viewport().set_input_as_handled()
+	if from_finger and _touch_read_first(uid):
+		return
+	_touch_armed_uid = -1
+	_queued_click_uid = -1
+	_use_item(uid)
+
+
+## Touch only. True when this tap only read the item (the first tap on it): the inspect
+## plate is shown and nothing is used. False when it is the second tap on the same item.
+func _touch_read_first(uid: int) -> bool:
+	if not _touch_seen:
+		_touch_seen = true
+		if playtest_voice != null:
+			playtest_voice.text = PLAYER_COPY.text("playtest.play_chip_touch", "Tap an item or a monster to read it. Tap an item again to use it.")
+	if uid == _touch_armed_uid:
+		return false
+	_touch_armed_uid = uid
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty():
+		return true
+	for c in _hotbar_all_cards():
+		var card: Control = c as Control
+		if card != null and is_instance_valid(card) and _control_uid(card) == uid:
+			_on_item_hovered(it, card)
+			break
+	return true
+
+
+func _facing_uid() -> int:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return -1
+	var m: Variant = wheel[facing_index]
+	if typeof(m) != TYPE_DICTIONARY:
+		return -1
+	return int((m as Dictionary).get("uid", -1))
+
+
+func _asking_the_player() -> bool:
+	return not (pending_choice.is_empty() and pending_mark.is_empty() and pending_waste.is_empty() \
+			and pending_chaos.is_empty() and pending_feed.is_empty() and pending_item.is_empty())
+
+
+## Remember one click made while an item is still resolving. Returns true if it was
+## taken. Refused outside a fight, in the tutorial (Nib decides what may be clicked),
+## while the game is asking a question, and when nothing is actually resolving.
+func _try_queue_click(uid: int) -> bool:
+	if phase != "fighting" or in_tutorial or _undo_busy or _oligarch_forcing:
+		return false
+	if not _item_hold and _item_resolve_depth <= 0:
+		return false
+	if _asking_the_player() or _find_item(uid).is_empty():
+		return false
+	_queued_click_uid = uid
+	_queued_click_face = _facing_uid()
+	_queued_click_ms = Time.get_ticks_msec()
+	if sfx:
+		sfx.play("switch", -20.0, 1.35)
+	return true
+
+
+## Runs every frame while a click is waiting. Fires it once the game is ready, and drops
+## it when the click no longer means what the player meant: the fight moved on, the
+## monster across changed, the item is gone, the game is asking something, or too long passed.
+func _poll_queued_click() -> void:
+	var uid: int = _queued_click_uid
+	if phase != "fighting" or _undo_busy or in_tutorial \
+			or _facing_uid() != _queued_click_face \
+			or Time.get_ticks_msec() - _queued_click_ms > QUEUED_CLICK_MAX_MS \
+			or _find_item(uid).is_empty():
+		_queued_click_uid = -1
+		return
+	if _item_hold or _item_resolve_depth > 0 or _walker_busy or _spin_inflight:
+		return
+	_queued_click_uid = -1
+	if _asking_the_player() or not _hotbar_click_ok():
+		return
 	_use_item(uid)
 
 
@@ -12473,7 +12527,7 @@ func _sync_playtest_chrome() -> void:
 	var victory_up: bool = playtest_victory != null and playtest_victory.visible
 	var cut_up: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()
 	var cabin_talk: bool = home_cabin != null and home_cabin.visible and home_cabin.has_method("dialog_open") and home_cabin.dialog_open()
-	var pack_up: bool = carry3_ui != null and (carry3_ui.is_overlay_open() or carry3_ui.is_reminder_open())
+	var pack_up: bool = pack_screen != null and (pack_screen.is_overlay_open() or pack_screen.is_reminder_open())
 	var dev_strip: bool = false
 	if home_cabin != null and home_cabin.visible and home_cabin.get("_editor_strip") != null:
 		dev_strip = home_cabin._editor_strip.visible
@@ -13033,6 +13087,8 @@ func _preload_spin_land(idx: int) -> void:
 
 
 func _on_spin() -> void:
+	_queued_click_uid = -1
+	_touch_armed_uid = -1
 	_notify_keyword_tip_action()
 	if _cap_discard_open():
 		if sfx:
@@ -13488,6 +13544,8 @@ func _lock_item_fx() -> void:
 
 
 func _on_done() -> void:
+	_queued_click_uid = -1
+	_touch_armed_uid = -1
 	_clear_hover_telegraph()
 	if phase != "fighting" or facing_index < 0:
 		return
@@ -14505,6 +14563,7 @@ func _undo_invalidate_inflight() -> void:
 	_undo_kill_motion()
 	_clear_fx_banners()
 	_item_hold = false
+	_queued_click_uid = -1
 	_beggar_hold = false
 	_spin_inflight = false
 	_slay_busy = false
@@ -14550,11 +14609,15 @@ func _undo_in_scope() -> bool:
 	# No Undo after defeat — spotlight sequence only offers Limp home / Quick start.
 	if phase == "defeat":
 		return false
+	if AREA_RULES.no_undo(_area_rule()):
+		return false
 	return phase == "fighting" or phase == "ready" or phase == "slaying" or phase == "victory"
 
 
 func _undo_can_undo() -> bool:
 	if in_tutorial or _shroud_blocks_undo or _undo_frozen:
+		return false
+	if AREA_RULES.no_undo(_area_rule()):
 		return false
 	if _undo_inflight:
 		return true
@@ -14674,6 +14737,10 @@ func _undo_commit() -> void:
 		return
 	if not _undo_live.is_empty():
 		_undo_stack.append(_undo_live)
+		## Each snapshot is a full copy of the wheel and the hand. A Spin clears the
+		## stack, so this cap is only a ceiling for one very long fight.
+		while _undo_stack.size() > UNDO_KEEP:
+			_undo_stack.pop_front()
 	_redo_stack.clear()
 	_undo_inflight = false
 	_undo_live = _capture_run()
@@ -14895,6 +14962,8 @@ func _cancel_bear_trap_snap() -> void:
 
 func _on_undo() -> void:
 	if in_tutorial or _undo_busy or phase == "defeat" or _undo_frozen:
+		return
+	if AREA_RULES.no_undo(_area_rule()):
 		return
 	if (phase == "spinning" or phase == "slaying") and not _undo_inflight:
 		return
@@ -15376,9 +15445,13 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		_hero_swipe_armed = true
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
 		_hero_swipe_armed = true
+	elif kind == "recipe" and ITEM_RECIPE.has_verb(ops, "attack"):
+		_hero_swipe_armed = true
 	elif not kind.begins_with("atk"):
 		_player_play("use")
 	var fx_at: Vector2 = _item_fx_dest(kind)
+	if kind == "recipe":
+		fx_at = _item_fx_dest(ITEM_RECIPE.fx_kind(ops))
 	if kind == "chakram":
 		fx_at = _slice_hp_pos(facing_index) if bool(chakram_h.get("atk", false)) else _hub_blk_pos()
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
@@ -15441,7 +15514,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if coin == 0 or coin == 1:
 					it.erase("_force_coin")
 				else:
-					coin = randi_range(0, 1)
+					coin = rng.randi_range(0, 1)
 				if coin == 0:
 					n = int(ops.get("lo", 2))
 					it["_coin_bleed"] = 0
@@ -15708,6 +15781,37 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			await _present_player_heal(int(ops.get("heal", 5)), it, false)
 			_gain_player_poison(int(ops.get("poison", 2)))
+		"recipe":
+			## The small ability vocabulary (scripts/item_recipe.gd): plain steps, in
+			## order. An Attack that ends the fight stops the steps after it.
+			_log("on_item_use", str(it["name"]))
+			for raw_step in ITEM_RECIPE.steps(ops):
+				var step_n: int = int(raw_step["n"])
+				match str(raw_step["do"]):
+					"attack":
+						last_item_atk = step_n
+						await _play_item_strike_fx(it)
+						if await _deal_atk(step_n):
+							it["spent"] = true
+							it["keep_after"] = bool(extra["keep"]) if extra.has("keep") else ITEM_RECIPE.keeps(ops)
+							await _count_item_use()
+							_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+							return
+						_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [step_n, wheel[facing_index]["hp"]])
+					"block":
+						await _gain_blk(step_n)
+						_log("blk", "+%s  →  %s" % [step_n, blk])
+					"heal":
+						await _present_player_heal(step_n, it, false)
+					"draw":
+						## Last step by rule: the item leaves the hand first to make room.
+						it["spent"] = true
+						await _count_item_use()
+						_toss_item(int(it["uid"]), false)
+						for _d in step_n:
+							await _draw_unseen_item()
+						_undo_no_rewind = true
+						return
 		"heal":
 			_log("on_item_use", str(it["name"]))
 			await _present_player_heal(int(ops.get("n", 2)), it, false)
@@ -15860,7 +15964,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			moves_left += 1
 			_sync_move_ui()
 			if wheel_view and wheel_view.has_method("set_moves"):
-				wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+				wheel_view.set_moves(moves_left, _moves_max())
 			JUICE_ITEMS.exhaustion_use_flash(self, Vector2.ZERO, exh_moves_at)
 			await _crab_pop_move_count()
 			if wheel_view != null and wheel_view.has_method("punch_moves"):
@@ -16282,6 +16386,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		it["keep_after"] = bool(extra["keep"])
 	elif kind == "blk_keep":
 		it["keep_after"] = true
+	elif kind == "recipe":
+		it["keep_after"] = ITEM_RECIPE.keeps(ops)
 	elif kind == "blk_even_keep":
 		it["keep_after"] = (blk % 2 == 0)
 	elif kind == "blk_coin_keep":
@@ -16608,8 +16714,7 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 
 
 func _paint_kiss_lifelink(s: Dictionary) -> void:
-	var spec: Dictionary = MONSTER_SPECIAL.get("wraith", {})
-	var text: String = str(spec.get("text", "When I am Defeated, set your HP to my most recent HP."))
+	var text: String = str(monsters_by_id.get("wraith", {}).get("ability", "When I am Defeated, set your HP to my most recent HP."))
 	s["special_id"] = "lifelink"
 	s["special_text"] = text
 	s["ability"] = text
@@ -16747,6 +16852,8 @@ func _item_has_keep(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
 		return false
+	if kind == "recipe":
+		return ITEM_RECIPE.keeps(_ops_of(it))
 	if kind.find("keep") >= 0:
 		return true
 	if str(it.get("ability", "")).to_lower().find("keep") >= 0:
@@ -19366,7 +19473,7 @@ func _speed_demon_on_spin() -> void:
 		_log("on_spin", "Nitrous Toxide — Gain 2 Moves  →  %s" % moves_left)
 		_sync_move_ui()
 		if wheel_view and wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		await _crab_pop_move_count()
 		if sfx:
 			sfx.play_event(&"wheel.num_tick_finish")
@@ -19506,7 +19613,7 @@ func _maybe_oligarch_spawn(index: int) -> void:
 	_cube_line = "Here, I bought you something nice"
 	_refresh()
 	var pool: Array = _oligarch_gift_pool()
-	pool.shuffle()
+	_rng_shuffle(pool)
 	var n: int = mini(2, pool.size())
 	for i in range(n):
 		if _hand_cannot_admit():
@@ -20906,7 +21013,6 @@ func _store_last_faced_hp() -> void:
 	last_mob_atk = maxi(int(face.get("atk", 0)), 0)
 
 
-
 func _apply_cursed_scrolls() -> bool:
 	for it in hotbar:
 		if str(it.get("card_id", "")) != "cursed_scroll":
@@ -21085,7 +21191,6 @@ func _flip_shield_faces() -> void:
 		_set_shield_face(it, nxt)
 
 
-
 func _directed_neighbor_atk(ccw: bool) -> int:
 	if facing_index < 0:
 		return -1
@@ -21100,7 +21205,6 @@ func _directed_neighbor_atk(ccw: bool) -> int:
 	if _monster_shrouded(wheel[j]):
 		return -1
 	return int(wheel[j].get("atk", 0))
-
 
 
 ## Dire Wolf Attack always equals your HP. Quiet Bell freezes it. Net and Commander do not change it.
@@ -21223,7 +21327,6 @@ func _slay_pending_ogres() -> void:
 		await _slay_ogre_at(i)
 
 
-
 func _slay_ogre_at(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
@@ -21251,7 +21354,6 @@ func _slay_ogre_at(index: int) -> void:
 	_note_seat_removed(index)
 	_reseat_slots()
 	_refresh()
-
 
 
 func _flash_banner(msg: String, ticker_id: String = "", ticker_tex: Texture2D = null) -> void:
@@ -21610,10 +21712,8 @@ func _item_fx_dest(kind: String) -> Vector2:
 	return _hub_hp_pos()
 
 
-
 func _gain_blocked_now() -> bool:
 	return _keep_blocked_now()
-
 
 
 func _try_gain_item(id: String) -> void:
@@ -21663,7 +21763,6 @@ func _try_gain_item(id: String) -> void:
 		await _enforce_hand_cap()
 
 
-
 func _shuffle_dungeon() -> void:
 	var kept: Array = []
 	for s in wheel:
@@ -21676,7 +21775,6 @@ func _shuffle_dungeon() -> void:
 		kept[j] = tmp
 	wheel = kept
 	_reseat_slots()
-
 
 
 func _resume_facing_fight() -> void:
@@ -21838,7 +21936,7 @@ func _try_petty_king_flee(index: int, from_attack: bool = false) -> bool:
 	if pool.is_empty() or _hand_cannot_admit():
 		_log("discard", "Tyrant gift — nothing to give")
 	else:
-		pool.shuffle()
+		_rng_shuffle(pool)
 		await _oligarch_deliver_item(str(pool[0]), index, line)
 	_cube_line = ""
 	_speech_from_index = -1
@@ -22293,8 +22391,6 @@ func _apply_deck_scars(index: int, snap: Dictionary) -> void:
 	wheel[index] = s
 
 
-
-
 func _damsel_neighbors(index: int) -> Array[int]:
 	var out: Array[int] = []
 	var n: int = wheel.size()
@@ -22308,7 +22404,6 @@ func _damsel_neighbors(index: int) -> Array[int]:
 		if str(wheel[j].get("kind", "")) == "monster":
 			out.append(j)
 	return out
-
 
 
 func _damsel_incoming() -> int:
@@ -22335,7 +22430,6 @@ func _damsel_incoming_at(seat: int) -> int:
 		left_blk = int(hs.get("blk", left_blk))
 		buckler_ok = bool(hs.get("buckler_ok", buckler_ok))
 	return total
-
 
 
 func _damsel_resolve() -> void:
@@ -22406,7 +22500,6 @@ func _damsel_resolve() -> void:
 		sfx.play("open", -12.0, 1.2)
 	await _present_monster_heal(3, facing_index, true)
 	await _begin_slay()
-
 
 
 func _apply_leech_on_spin() -> void:
@@ -22971,6 +23064,8 @@ func _item_grants_block(it: Dictionary) -> bool:
 				if typeof(ov) == TYPE_DICTIONARY and (ov as Dictionary).has("blk"):
 					return true
 		return false
+	if kind == "recipe":
+		return ITEM_RECIPE.has_verb(_ops_of(it), "block")
 	return kind.begins_with("blk")
 
 
@@ -22978,6 +23073,8 @@ func _item_deals_attack(it: Dictionary) -> bool:
 	if _item_is_chakram(it):
 		return bool(_chakram_halves(it).get("atk", false))
 	var kind: String = str(_ops_of(it).get("kind", ""))
+	if kind == "recipe":
+		return ITEM_RECIPE.has_verb(_ops_of(it), "attack")
 	if kind == "shield_alt":
 		return _shield_face(it) == "atk"
 	if kind == "sling" or str(it.get("card_id", "")) == "sling":
@@ -24762,8 +24859,8 @@ func _maybe_basilisk_spawn(index: int) -> void:
 			marked.append(i)
 		else:
 			unmarked.append(i)
-	unmarked.shuffle()
-	marked.shuffle()
+	_rng_shuffle(unmarked)
+	_rng_shuffle(marked)
 	var picks: Array = []
 	for i in unmarked:
 		if picks.size() >= 3:
@@ -24866,6 +24963,9 @@ func _item_atk_score(it: Dictionary) -> int:
 		if _shield_face(it) == "atk":
 			return _atk_with_head(3)
 		return -1
+	if kind == "recipe":
+		var recipe_atk: int = ITEM_RECIPE.attack_n(ops)
+		return _atk_with_head(recipe_atk) if recipe_atk > 0 else -1
 	if kind.begins_with("atk") or kind == "choose":
 		if kind == "choose":
 			var best: int = -1
@@ -26916,7 +27016,7 @@ func _quicksand_crab_on_spin() -> void:
 	_log("on_spin", "Quicksand Crab — Gain 1 Move  →  %s" % moves_left)
 	_sync_move_ui()
 	if wheel_view and wheel_view.has_method("set_moves"):
-		wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+		wheel_view.set_moves(moves_left, _moves_max())
 	await _crab_pop_move_count()
 
 
@@ -27290,7 +27390,7 @@ func _phantom_dark_matter_on_use(it: Dictionary) -> void:
 	if cands.is_empty():
 		return
 	## Pick 1 other item, then shroud it and slide it to the right end.
-	cands.shuffle()
+	_rng_shuffle(cands)
 	var picked: Array = []
 	var pick_n: int = mini(1, cands.size())
 	for i in range(pick_n):
@@ -30335,6 +30435,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"hp_cost": "",
 	}
 	match kind:
+		"recipe":
+			var head: Dictionary = ITEM_RECIPE.headline(ops)
+			out["kind"] = str(head.get("badge", "ATK"))
+			out["n"] = int(head.get("n", 0))
+			out["number"] = str(out["n"])
+			out["note"] = ""
 		"blk":
 			out["kind"] = "BLK"
 			out["n"] = int(ops.get("n", 0))
@@ -31881,7 +31987,7 @@ func _refresh_blk(punch: bool) -> void:
 	if wheel_view:
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 		_sync_run_hero_gear()
@@ -32270,7 +32376,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	match kind:
 		"blk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["body"] = "Gain 4 block."
+			out["body"] = str(it.get("ability", ""))
 		"shield_alt":
 			var on_atk: bool = _shield_face(it) == "atk"
 			var shown: int = _atk_with_head(3) if on_atk else 3
@@ -32279,11 +32385,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			else:
 				out["value"] = _value_bb("Block", str(shown), blk_c)
 			out["equation"] = "(%s) or (%s), then the other" % [_bb(atk_c, "Attack 3"), _bb(blk_c, "Block 3")]
-			out["body"] = str(it.get("ability", "3 Attack or 3 Block. Alternates on Item Use"))
+			out["body"] = str(it.get("ability", ""))
 		"atk_alt_24":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) then (%s) then (%s)…" % [_bb(atk_c, "2"), _bb(atk_c, "4"), _bb(atk_c, "2")]
-			out["body"] = str(it.get("ability", "Flips 2 ↔ 4 after any Item is used. Keeps its number between fights."))
+			out["body"] = str(it.get("ability", ""))
 		"choose":
 			var drop_n := false
 			var spike_n := false
@@ -32307,26 +32413,26 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			blk_only_n = has_blk_n and not has_atk_n and not drop_n
 			if drop_n:
 				out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-				out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
+				out["body"] = str(it.get("ability", ""))
 				if fighting and _atk_is_always(m):
 					out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 			elif spike_n:
 				var spike_atk: int = _atk_with_head(2)
 				out["value"] = "%s    %s" % [_value_bb("Attack", str(spike_atk), atk_c), _value_bb("Block", "2", blk_c)]
 				out["equation"] = "(%s) or (%s)" % [_bb(atk_c, str(spike_atk)), _bb(blk_c, "2")]
-				out["body"] = "Deal 2 attack, or gain 2 block."
+				out["body"] = str(it.get("ability", ""))
 			elif blk_only_n:
 				out["value"] = _value_bb("Block", "2/6", blk_c)
 				out["equation"] = "(%s) or (%s and %s). %s" % [_bb(blk_c, "2"), _bb(blk_c, "6"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-				out["body"] = str(it.get("ability", "Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep."))
+				out["body"] = str(it.get("ability", ""))
 			else:
 				out["value"] = _value_bb("Attack", str(live if live > 0 else 3), atk_c)
 				out["equation"] = "(%s) or (%s and %s)" % [_bb(atk_c, str(_atk_with_head(3))), _bb(atk_c, str(_atk_with_head(1))), _bb(gold, "Keep")]
-				out["body"] = "Throw for 3 and lose it, or nick for 1 and keep it."
+				out["body"] = str(it.get("ability", ""))
 		"atk_move":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "Move → then (%s)" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Move →, then Attack 3."))
+			out["body"] = str(it.get("ability", ""))
 		"atk", "atk_flee_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			if _is_arrow_head(it) or str(it.get("card_id", "")) == "arrow_head":
@@ -32335,27 +32441,27 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["equation"] = "(%s)  Keep + Flee if live" % _bb(atk_c, "ATK 2")
 			else:
 				out["equation"] = "(%s)" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Deal Attack."))
+			out["body"] = str(it.get("ability", ""))
 		"defeat_spins":
 			out["value"] = _value_bb("Defeat", str(live), var_c)
 			out["equation"] = "(%s = %s) +1 / Spin from 0" % [_bb(hp_c, "Enemy HP"), _bb(var_c, str(live))]
-			out["body"] = str(it.get("ability", "Defeat an enemy with HP equal to this number. +1 each Spin."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no enemy HP equals this number."
 		"atk_if_enemy_atk_even":
 			out["value"] = _value_bb("Attack", str(live if fighting else 4), atk_c)
 			out["equation"] = "(%s) or (%s if %s)" % [_bb(cream, "2"), _bb(atk_c, "4"), _bb(gold, "Even ATK")]
-			out["body"] = "Attack 2, or 4 if the enemy's attack is even."
+			out["body"] = str(it.get("ability", ""))
 		"blk_from_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s − %s)" % [_bb(cream, "7"), _bb(hp_c, "HP")]
-			out["body"] = "Block equal to the HP you are missing."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and live <= 0:
 				out["warn"] = "Can't — you are not missing HP."
 		"blk_from_highest_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Highest Attack Item")
-			out["body"] = "Gain Block equal to your highest Attack Item"
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Attack item."
 		"blk_last_atk":
@@ -32364,7 +32470,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			else:
 				out["value"] = _value_bb("Block", "—", blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last attacker Attack")
-			out["body"] = str(it.get("ability", "Gain Block equal to the Attack of the last enemy that attacked you."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no enemy has Attacked you yet."
 			elif not fighting:
@@ -32372,30 +32478,30 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"heal_last_loss":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "Last HP lost")
-			out["body"] = "Heal equal to the amount of HP you most recently lose."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_hp_lost <= 0:
 				out["warn"] = "Can't — you have not lost HP yet."
 		"pacemaker_use":
 			out["value"] = ""
-			out["body"] = str(it.get("ability", "When you lose exactly 2 HP, Heal 1."))
+			out["body"] = str(it.get("ability", ""))
 		"eject_draw":
 			out["value"] = _value_bb("Eject", "", gold)
-			out["body"] = "Eject your Enemy. Draw an Item."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not in_delve:
 				out["warn"] = "Can't use this here."
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
-			out["body"] = "Turn your opponent into an exact copy of a Neighbor of your choice."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor."
 		"blk_min_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(the lower of %s and %s)" % [_bb(hp_c, "Your HP"), _bb(hp_c, "Enemy HP")]
-			out["body"] = "Block equal to whoever has less HP — you or the enemy."
+			out["body"] = str(it.get("ability", ""))
 		"defeat_hp":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s < %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, "Your HP")]
-			out["body"] = "Defeat an enemy with fewer HP than you (not equal). Combat ends immediately."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
@@ -32409,17 +32515,17 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["value"] = _value_bb("Unplayable", "", "#A8A29A")
 		"tesla_coil":
 			out["value"] = _value_bb("Defeat", "Across", var_c)
-			out["body"] = str(it.get("ability", "Defeat the monster Across from you if you are fully Blocking them."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — not fully Blocking Across."
 		"padlock_deck":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = str(it.get("ability", "Defeat the top Monster of the Dungeon Deck"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — the Dungeon Deck is empty."
 		"bag_hold":
 			out["title"] = _title_case(str(it.get("name", "Bag of Holding")))
-			out["body"] = str(it.get("ability", "Bag an enemy with less HP than you."))
+			out["body"] = str(it.get("ability", ""))
 			var cap_hp: int = int(it.get("bagged_hp", 0))
 			if cap_hp > 0:
 				out["value"] = _value_bb("Bag", str(cap_hp), hp_c)
@@ -32432,30 +32538,30 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_7_hp":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(hp_c, "missing HP")]
-			out["body"] = "1 Attack, plus 1 for each HP you are missing."
+			out["body"] = str(it.get("ability", ""))
 		"blk_neighbor":
 			out["value"] = _value_bb("Block", str(live) if live >= 0 else "—", blk_c)
 			var side_word: String = "Left" if str(_ops_of(it).get("side", "")) == "left" else "Right"
 			out["equation"] = "(%s)" % _bb(atk_c, "%s Neighbor ATK" % side_word)
-			out["body"] = "Block equal to the %s neighbor's Attack. Left is clockwise. Right is counter-clockwise." % side_word.to_lower()
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"atk_7_items", "atk_discard":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(gold, "Discarded")
-			out["body"] = "This gains +1 Attack for each Item you discard."
+			out["body"] = str(it.get("ability", ""))
 		"atk_2_kills":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "2"), _bb(var_c, "Defeat")]
-			out["body"] = "Get stronger. +1 Attack for each monster Defeated."
+			out["body"] = str(it.get("ability", ""))
 		"atk_hp_loss":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s × %s)" % [_bb(cream, "2"), _bb(hp_c, "Times you Bled")]
-			out["body"] = "Gets stronger. +2 attack each time you lose any HP."
+			out["body"] = str(it.get("ability", ""))
 		"defeat_atk":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s ≥ %s)" % [_bb(atk_c, "Enemy ATK"), _bb(cream, "6")]
-			out["body"] = "Defeat an enemy with 6 or more attack. Combat ends immediately."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
@@ -32463,77 +32569,77 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_last":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last Spun ATK")
-			out["body"] = "Attack equal to the Attack of the last monster you spun."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_mob_atk <= 0:
 				out["warn"] = "Can't — no last monster yet."
 		"atk_strong_neighbor":
 			out["value"] = _value_bb("Attack", str(live) if live >= 0 else "—", atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Highest Neighbor ATK")
-			out["body"] = "Attack equal to the attack of the strongest neighboring enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"blk_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) and %s if you Bled" % [_bb(blk_c, "2"), _bb(gold, "Keep")]
-			out["body"] = "Gain 2 block. If you lose HP this combat, keep this item."
+			out["body"] = str(it.get("ability", ""))
 		"blk_even_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s). %s if Block is even" % [_bb(blk_c, "1"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Block 1. If your Block is now Even, Keep this."))
+			out["body"] = str(it.get("ability", ""))
 		"blk_coin_keep":
 			out["value"] = _value_bb("Block", "2/6", blk_c)
 			out["equation"] = "50%% (%s) or (%s and %s). %s" % [_bb(blk_c, "2"), _bb(blk_c, "6"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep."))
+			out["body"] = str(it.get("ability", ""))
 		"smoke":
 			out["value"] = _value_bb("Reroll", "", var_c)
-			out["body"] = "Abort this fight, spin again (not the same slice), and gain a random unseen item."
+			out["body"] = str(it.get("ability", ""))
 		"fangs":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s) then %s then %s" % [_bb(hp_c, "Take their ATK"), _bb(var_c, "Defeat"), _bb(hp_c, "Heal their HP")]
-			out["body"] = "Take their hit (Block still works). They are Defeated. Then Heal equal to the HP they had."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 		"mark_poison":
 			var poison_n: int = int(view.get("n", _poison_dose(it)))
 			out["value"] = _value_bb("Poison", str(poison_n), gold)
-			out["body"] = "Mark a Neighbor with %d Poison." % poison_n
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.poison", "Can't — no neighbor you can poison.")
 		"atk_neighbor", "mark_crossbow":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) to Neighbor" % _bb(atk_c, "ATK 4")
-			out["body"] = "Deal 4 Attack to a neighboring enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"atk_cleave":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) to facing and neighbors" % _bb(atk_c, "2")
-			out["body"] = "Deal 2 attack to the enemy you face and each neighboring enemy. The same enemy is only hit once."
+			out["body"] = str(it.get("ability", ""))
 		"atk_opposite":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) opposite" % _bb(atk_c, "5")
-			out["body"] = str(it.get("ability", "Deal 5 Attack to the monster directly across from you."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — odd number of monsters on the wheel."
 		"heal_kills":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Defeat")]
-			out["body"] = "Heal 1, plus 1 for each monster you have already Defeated."
+			out["body"] = str(it.get("ability", ""))
 		"heal_full":
 			out["value"] = _value_bb("Heal", "6", hp_c)
 			out["equation"] = "(%s)" % _bb(hp_c, "6")
-			out["body"] = "Heal 6. On Spin, lose 1 HP."
+			out["body"] = str(it.get("ability", ""))
 		"napalm":
 			out["value"] = _value_bb("HP", "1", hp_c)
 			out["equation"] = "Bleed to (%s)" % _bb(hp_c, "1")
-			out["body"] = str(it.get("ability", "Set the HP of the Enemy, its Neighbors, and yourself to 1 HP"))
+			out["body"] = str(it.get("ability", ""))
 		"magnet":
 			out["value"] = _value_bb("Spin", str(view.get("number", "Off")), gold)
 			out["equation"] = "(%s) or (%s) or (%s)" % [_bb(atk_c, "Highest ATK"), _bb(atk_c, "Lowest ATK"), _bb(gold, "Off")]
-			out["body"] = str(it.get("ability", "The next Spin lands on the Highest or Lowest Attack monster, then this is discarded."))
+			out["body"] = str(it.get("ability", ""))
 		"hypnotize":
 			out["value"] = _value_bb("Hypnotize", "", gold)
-			out["body"] = str(it.get("ability", "Target any enemy. That enemy attacks the monster that is Across from them."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				var living_n: int = _living_monster_indices().size()
 				if living_n % 2 != 0:
@@ -32542,41 +32648,41 @@ func _item_rule(it: Dictionary) -> Dictionary:
 					out["warn"] = "Can't — no monster across from them."
 		"hook_swap":
 			out["value"] = _value_bb("Move", "", gold)
-			out["body"] = str(it.get("ability", "Move to Any Monster, then Draw 1 Item"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no living monster."
 		"blk_siphon":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) +2 per Lose HP" % _bb(blk_c, "BLK")
-			out["body"] = "Each time you Lose HP, this card gains +2 Block. Click it to spend that Block."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"shardplate":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) +2 per Move Left" % _bb(blk_c, "BLK")
-			out["body"] = str(it.get("ability", "+2 Block each time you Move Left"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"love_potion":
 			out["value"] = _value_bb("Defeat", "2", gold)
 			out["equation"] = "equal %s, Defeat one, gift that %s" % [_bb(hp_c, "HP"), _bb(hp_c, "HP")]
-			out["body"] = str(it.get("ability", "Select Any two enemies with Equal HP. Defeat one at random and give their HP to the other."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no two monsters share HP."
 		"atk_wheel":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "Monsters left")
-			out["body"] = "Attack equal to how many monsters are still on the wheel."
+			out["body"] = str(it.get("ability", ""))
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
-			out["body"] = "Block equal to the enemy's Attack."
+			out["body"] = str(it.get("ability", ""))
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
-			out["body"] = "The enemy's Attack becomes 0 this fight."
+			out["body"] = str(it.get("ability", ""))
 		"atk_drop":
 			out["value"] = _value_bb("Attack", "−1 / −2 / −3", atk_c)
-			out["body"] = "Click 1, 2, or 3. The enemy's Attack drops by that much after their own ability and Commander, then stays there this fight. Monsters whose Attack always equals a number ignore this."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _atk_is_always(m):
 				out["warn"] = "Their Attack Always equals that number. This will not change the plate."
 		"heal_keep":
@@ -32587,48 +32693,48 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"move2_keep":
 			out["value"] = _value_bb("Move", "2", gold)
 			out["equation"] = "(%s) one direction. %s" % [_bb(gold, "2"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Move 2 in a random direction, and Keep this."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — nowhere to move 2."
 		"exhaustion":
 			out["value"] = _value_bb("Move", "1", gold)
 			out["equation"] = "(%s). %s. %s" % [_bb(gold, "1 Move"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
-			out["body"] = str(it.get("ability", "Gain 1 Move, Lose 2 HP, and Keep this"))
+			out["body"] = str(it.get("ability", ""))
 		"heal_swap_keep":
 			out["value"] = _value_bb("Heal", "2", hp_c)
 			out["equation"] = "(%s) then Move +1 seat" % _bb(hp_c, "2")
-			out["body"] = "Heal 2. Whenever you Move, you Move an additional space in that direction."
+			out["body"] = str(it.get("ability", ""))
 		"blood_pact":
 			out["value"] = _value_bb("HP", "−2", hp_c)
-			out["body"] = "You and your Enemy lose 2 HP"
+			out["body"] = str(it.get("ability", ""))
 		"toll":
 			out["value"] = _value_bb("Toll", str(int(it.get("toll_n", 6))), var_c)
 			out["equation"] = "−1 / Item Use  Die at 0"
-			out["body"] = str(it.get("ability", "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die."))
+			out["body"] = str(it.get("ability", ""))
 		"heal":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
-			out["body"] = str(it.get("ability", "Heal 2."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_both_draw":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
-			out["body"] = str(it.get("ability", "Heal yourself and the Enemy for 3 HP. Then draw an Item."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_poison":
 			var pois_n: int = int(_ops_of(it).get("poison", 2))
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s) + Poison %s" % [_bb(hp_c, "5"), _bb(gold, str(pois_n))]
-			out["body"] = str(it.get("ability", "Heal 5. Gain %s Poison." % pois_n))
+			out["body"] = str(it.get("ability", ""))
 		"miasma":
 			out["value"] = _value_bb("Poison", "min HP", gold)
 			out["equation"] = "Poison all = min HP"
-			out["body"] = str(it.get("ability", "Apply Poison to all Monsters equal to the lowest HP on any Monster"))
+			out["body"] = str(it.get("ability", ""))
 		"bag_marbles":
 			out["value"] = _value_bb("Marbles", "10", gold)
 			out["equation"] = "Fill to 10 Marbles"
-			out["body"] = str(it.get("ability", "Fill your inventory with Marbles"))
+			out["body"] = str(it.get("ability", ""))
 		"marble":
 			var marble_n: int = int(it.get("marble_n", 0))
 			out["value"] = "%s    %s" % [_value_bb("Attack", str(marble_n), atk_c), _value_bb("Block", str(marble_n), blk_c)]
 			out["equation"] = "(N ATK or N BLK)"
-			out["body"] = str(it.get("ability", "Gain 0 Atk or 0 Block randomly. On Spin, increase these numbers by 1"))
+			out["body"] = str(it.get("ability", ""))
 		"chakram":
 			var halves_r: Dictionary = _chakram_halves(it)
 			var bits: PackedStringArray = PackedStringArray()
@@ -32644,32 +32750,32 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"signpost":
 			out["value"] = _value_bb("Block", "7", blk_c)
 			out["equation"] = "(%s) then a Neighbor Attacks you" % _bb(blk_c, "7")
-			out["body"] = str(it.get("ability", "Block 7, then choose a Neighbor to Attack you"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"chain_flee":
 			out["value"] = _value_bb("Flee", "", gold)
-			out["body"] = str(it.get("ability", "Select a Neighbor. Flee and Spin that selected monster. Draw a Card."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
 		"draw":
 			out["value"] = _value_bb("Draw", "", gold)
-			out["body"] = str(it.get("ability", "Draw a Card"))
+			out["body"] = str(it.get("ability", ""))
 		"sling":
 			out["value"] = _value_bb("Marble", "0", gold)
-			out["body"] = str(it.get("ability", "Discard any Item in your hand and create a Marble, then Draw 1 Item"))
+			out["body"] = str(it.get("ability", ""))
 		"hex":
 			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 6))), var_c)
 			out["equation"] = "Defeat at Spin 0"
-			out["body"] = str(it.get("ability", "Unplayable. Defeats the Monster 6 Spins from now."))
+			out["body"] = str(it.get("ability", ""))
 		"heal_then_flee":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s) then Flee" % _bb(hp_c, str(live))
-			out["body"] = str(it.get("ability", "Heal 3, then Flee."))
+			out["body"] = str(it.get("ability", ""))
 		"discard_blk":
 			out["value"] = _value_bb("Block", "3", blk_c)
 			out["equation"] = "up to 3 × (BLK 3)"
-			out["body"] = str(it.get("ability", "Discard up to 3 other Items. Gain 3 Block for each."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no other Items."
 		"recycle_watch":
@@ -32677,28 +32783,28 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			var rec_hex: String = "#5FD3A0" if rec_n <= 1 else gold
 			out["value"] = _value_bb("Discards", "0" if rec_n <= 1 else str(rec_n), rec_hex)
 			out["equation"] = "(%s) then copy that Item" % _bb(gold, "5 Discards")
-			out["body"] = str(it.get("ability", "The 5th Item you Discard is copied back into your hand, then Discard this"))
+			out["body"] = str(it.get("ability", ""))
 		"rust_watch":
 			out["value"] = _value_bb("Block", "2", blk_c)
-			out["body"] = str(it.get("ability", "Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust."))
+			out["body"] = str(it.get("ability", ""))
 		"blk_last":
 			out["value"] = _value_bb("Block", str(last_blk_gain), blk_c)
 			out["equation"] = "(%s)" % _bb(blk_c, "Last Block gained")
-			out["body"] = "Block equal to the last Block you gained this dungeon."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and last_blk_gain <= 0:
 				out["warn"] = "Can't — you have not gained Block yet this dungeon."
 		"quiet":
 			out["value"] = _value_bb("Quiet", "", var_c)
-			out["body"] = "Remove the enemy's unique ability for the rest of this dungeon. They use their printed Attack and HP."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"player_flee_keep":
 			out["value"] = _value_bb("Flee", "−1", hp_c)
 			out["equation"] = "You Flee, then lose 1 HP. This stays."
-			out["body"] = str(it.get("ability", "Flee. Lose 1 HP. Keep this."))
+			out["body"] = str(it.get("ability", ""))
 		"echo":
 			out["value"] = ""
-			out["body"] = str(it.get("ability", "Create a copy of the last Item you Discarded"))
+			out["body"] = str(it.get("ability", ""))
 			if last_discarded_item.is_empty():
 				out["warn"] = "Can't — you have not Discarded an Item this dungeon."
 			else:
@@ -32706,23 +32812,23 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_next_spin_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) on the next Spin. Keep if they live." % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Attack 3 to the next Monster you Spin, then Keep this if it does not Defeat them"))
+			out["body"] = str(it.get("ability", ""))
 			if bool(it.get("thrown", false)):
 				out["warn"] = "Waiting for the next Spin."
 		"atk_echo":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(atk_c, "Last Item ATK")
-			out["body"] = "Attack equal to the last item attack you used this fight."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — you have not dealt attack with an item this fight."
 		"atk_exact_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s). Keep and +1 if this Defeats them with no leftover" % _bb(atk_c, str(live))
-			out["body"] = str(it.get("ability", "Deal 2 Atk. If this perfectly Defeats the Enemy, Keep this and it Gains +1 Atk."))
+			out["body"] = str(it.get("ability", ""))
 		"atk_empty":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "cycle")
-			out["body"] = "Deal Attack 1, then 2, then 3, then 4. Every item use this dungeon advances the cycle."
+			out["body"] = str(it.get("ability", ""))
 		"blk_cycle":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s)" % _bb(var_c, "cycle")
@@ -32739,42 +32845,42 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"defeat_double_hp":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["equation"] = "(%s = %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, "Your HP")]
-			out["body"] = str(it.get("ability", "Defeat Any Monster with HP equal to yours"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monster has HP equal to yours."
 		"tithe_lantern":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = str(it.get("ability", "Defeat any three units"))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no monsters to pick."
 		"defeat_only_item":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["body"] = "If you have no playable items that Attack, Defeat the enemy."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and _hand_has_atk_item(int(it.get("uid", -1))):
 				out["warn"] = "Can't — you are holding a playable Attack item."
 		"chaos_reroll":
 			out["value"] = _value_bb("Swap", "", var_c)
-			out["body"] = "Choose 2 Items and Swap them."
+			out["body"] = str(it.get("ability", ""))
 			if fighting and _chaos_candidates(int(it.get("uid", -1))).is_empty():
 				out["warn"] = "Can't — nothing to Swap."
 		"skip_swing":
 			out["value"] = _value_bb("Skip", "", var_c)
-			out["body"] = "Skip their attack this fight. They still leave the wheel."
+			out["body"] = str(it.get("ability", ""))
 		"passive":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
 		"kiss_of_death":
 			out["value"] = _value_bb("Poison", "4", gold)
 			out["equation"] = "Neighbor + Lifelink"
-			out["body"] = str(it.get("ability", "Mark a Neighbor with 4 Poison and change their ability to Lifelink."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
 		"venom_veins":
 			var flask_live: int = _venom_veins_flask_n() if fighting else live
 			out["value"] = "%s    %s" % [_value_bb("Poison", str(maxi(0, hp) if fighting else live), gold), _value_bb("Flasks", "2×%s" % flask_live, gold)]
-			out["body"] = str(it.get("ability", "Gain Poison equal to your HP, then 2 Poison Flasks equal to your current Poison."))
+			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 		_:
@@ -34101,7 +34207,7 @@ func _refresh_hearts() -> void:
 		wheel_view.hub_poison = player_poison
 		wheel_view.set_vitals(hp, HP_MAX, _ghost_hp, blk, _ghost_blk)
 		if wheel_view.has_method("set_moves"):
-			wheel_view.set_moves(moves_left, DELVE_MOVES if in_delve else 0)
+			wheel_view.set_moves(moves_left, _moves_max())
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 	if hearts_box:
@@ -34379,6 +34485,13 @@ func _layout_play_field() -> void:
 			vp = Vector2(1680, 1040)
 		biome_ambient.setup(vp)
 		_forward_ambient_avoids()
+	if aaa_fx != null and aaa_fx.has_method("resize_field"):
+		var aaa_vp: Vector2 = vp_now
+		if aaa_vp.x < 8.0 or aaa_vp.y < 8.0:
+			aaa_vp = Vector2(1680, 1040)
+		aaa_fx.resize_field(aaa_vp)
+		if aaa_fx.has_method("bind_wheel"):
+			aaa_fx.bind_wheel(wheel_view)
 	if trophy:
 		trophy.visible = mobs_defeated > 0
 		if trophy.visible:
@@ -34978,7 +35091,7 @@ func _cue_text() -> String:
 				return ""
 			if in_delve:
 				return ""
-			return PLAYER_COPY.text("cue.ready", "Spin — the nest turns.")
+			return PLAYER_COPY.text("cue.ready", "Spin.")
 		"fighting":
 			if not pending_feed.is_empty():
 				if _cube_line != "":
@@ -35913,7 +36026,7 @@ func _jar_pick_dir() -> int:
 	var left: bool = _jar_two_ok(1)
 	var right: bool = _jar_two_ok(-1)
 	if left and right:
-		return 1 if randi_range(0, 1) == 0 else -1
+		return 1 if rng.randi_range(0, 1) == 0 else -1
 	if left:
 		return 1
 	if right:
@@ -36109,7 +36222,7 @@ func _sync_overlay() -> void:
 			## hides it when the portal is dead). Expire payout plays once.
 			if rope_exit.has_method("sync_carry_bag"):
 				rope_exit.sync_carry_bag(
-					CARRY3_UI_RULES.should_show_room_bag(_carry_limit_awaiting_commit),
+					PACK_SCREEN_RULES.should_show_room_bag(_carry_limit_awaiting_commit),
 					_carry_purse_left()
 				)
 			if _carry_expire_pending:
@@ -36872,7 +36985,7 @@ func _choice_badge_text(it: Dictionary) -> String:
 
 func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 	## Cabin blocks fight hover, but Carry-3 pack cards still use the same inspect plate.
-	if _cabin_up() and not (carry3_ui != null and carry3_ui.is_overlay_open()):
+	if _cabin_up() and not (pack_screen != null and pack_screen.is_overlay_open()):
 		return
 	_fly_card = card
 	if sfx:
@@ -37622,7 +37735,7 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 		if in_tutorial:
 			_tut_lift_item_plate()
 		## Pack overlay sits at z 130; lift the shared inspect tip above it while open.
-		if carry3_ui != null and carry3_ui.is_overlay_open():
+		if pack_screen != null and pack_screen.is_overlay_open():
 			fly_tip.z_index = 140
 		## Shrouded inspect uses a blank id so keyword/portrait panes cannot leak the real card.
 		var tip_id: String = "" if shrouded else str(it.get("card_id", ""))
