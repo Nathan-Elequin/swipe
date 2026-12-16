@@ -6,7 +6,7 @@ extends ColorRect
 signal brand_new
 signal middle_progress
 signal continue_save
-## The player chose to pick up a descent left at the packing room.
+## The player chose to pick up a descent left at the soup room.
 signal descent_wanted
 signal feedback_wanted
 signal settings_wanted
@@ -160,7 +160,7 @@ func sync_settings_toggles(sparkles_on: bool, invert_scroll: bool, reduce_motion
 		_title_screen.reduce_motion = reduce_motion
 
 
-## Set by main before the hub opens: a descent is waiting at the packing room.
+## Set by main before the hub opens: a descent is waiting at the soup room.
 var descent_waiting: bool = false
 
 

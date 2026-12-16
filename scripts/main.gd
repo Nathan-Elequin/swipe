@@ -10530,7 +10530,7 @@ func _play_coach() -> void:
 
 
 ## --- Resume after closing the tab. ---
-## The game saves at one place only: the packing room between dungeons. Closing the tab
+## The game saves at one place only: the soup room between dungeons. Closing the tab
 ## there keeps the descent; the title screen then offers to pick it up at that same
 ## room. The save is thrown away the moment the player walks on (deeper or home), so
 ## closing the tab in the middle of a dungeon still loses the run, as it always has.
@@ -10624,7 +10624,7 @@ func _descent_boot_check() -> void:
 		_campaign.write()
 
 
-## "Resume descent" on the title screen: back to the packing room, hand as it was.
+## "Resume descent" on the title screen: back to the soup room, hand as it was.
 func _playtest_resume_descent() -> void:
 	var snap: Dictionary = _descent_save_read()
 	if snap.is_empty():

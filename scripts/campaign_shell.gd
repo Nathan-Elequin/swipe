@@ -4,7 +4,7 @@ extends RefCounted
 
 
 const SAVE_PATH := "user://campaign_save.json"
-## The descent left at the packing room, so closing the tab there does not lose it.
+## The descent left at the soup room, so closing the tab there does not lose it.
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 const AREA_RULES := preload("res://scripts/area_rules.gd")
@@ -24,7 +24,7 @@ func load_all() -> void:
 	normalize_with_rules(rules, state)
 	var need_write := false
 	## A run still marked active at boot was cut short. It is thrown away unless the
-	## player left it at the packing room, where the game saves a way back in
+	## player left it at the soup room, where the game saves a way back in
 	## (DESCENT_PATH). main.gd checks that save and offers to pick the descent back up.
 	if bool(state.get("run", {}).get("active", false)) and not FileAccess.file_exists(DESCENT_PATH):
 		end_run(state)
@@ -442,7 +442,7 @@ static func next_biome_id(rules: Dictionary, state: Dictionary) -> String:
 	return str((biomes[i] as Dictionary).get("id", ""))
 
 
-## Who is waiting one area down, without dealing anything: the Bosses the packing room
+## Who is waiting one area down, without dealing anything: the Bosses the soup room
 ## can name, and how many more will be there that it cannot. `rows` is what arm_delve
 ## would pass for the next area. Mirrors consume_next_run_deal's keep-or-drop rule and
 ## changes nothing in `state`.
