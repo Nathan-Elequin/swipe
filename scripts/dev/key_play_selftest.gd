@@ -32,6 +32,7 @@ func _initialize() -> void:
 	await _loot_is_one_and_two()
 	await _arrows_move_and_z_undoes()
 	await _tab_reads_and_uses_nothing()
+	await _one_row_counts_on()
 	await _lessons_come_once()
 	await _labels_can_be_switched_off()
 	await _numbers_answer_a_question()
@@ -39,7 +40,7 @@ func _initialize() -> void:
 	await _menu_by_labels()
 	await _typing_is_left_alone()
 	await _arrows_scroll_a_long_page()
-	lib.summary("KEY_PLAY", 14)
+	lib.summary("KEY_PLAY", 15)
 	quit(1 if not lib.fails.is_empty() else 0)
 
 
@@ -60,7 +61,11 @@ func _seat_card(i: int) -> String:
 
 func _stage(items: Array) -> void:
 	keys.put_away()
+	## A real outing seats the hand in two rows of five.
+	main._dev_session = true
 	await lib.stage(["golem", "wizard", "ogre"], "golem", items)
+	main._dev_session = true
+	main._refresh()
 	lib.set_face(30, 1)
 	for i in 10:
 		await process_frame
@@ -224,6 +229,21 @@ func _tab_reads_and_uses_nothing() -> void:
 		lib.fail("read", "Tab did not close reading")
 	if lib.snapshot() != before or main.hotbar.size() != held:
 		lib.fail("read", "reading changed the fight")
+
+
+## The tutorial lays the hand in one line: the sixth item is 6, and there is no Shift row.
+func _one_row_counts_on() -> void:
+	await _stage(SEVEN)
+	main._dev_session = false
+	main._refresh()
+	for i in 4:
+		await process_frame
+	keys.refresh_targets()
+	var got: Array = keys._targets.filter(func(t): return str(t.tag) == "item").map(func(t): return str(t.key))
+	if got != ["1", "2", "3", "4", "5", "6", "7"]:
+		lib.fail("one row", "keys were %s" % str(got))
+	if not keys._second_row().is_empty():
+		lib.fail("one row", "a single row still had a Shift row")
 
 
 func _lessons_come_once() -> void:

@@ -7685,8 +7685,15 @@
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.reading.hand",
-			"text": "1-5 read an item    Shift+1-5 bottom row    W monsters    Tab back to the fight",
-			"where": "Strip over the items while Tab has the items open for reading"
+			"text": "1-{n} read an item    W monsters    Tab back to the fight",
+			"where": "Strip near the items while Tab has them open for reading"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.reading.hand2",
+			"text": "1-{n} read an item    Shift+1-5 bottom row    W monsters    Tab back to the fight",
+			"where": "The same strip when the bottom row holds items"
 		},
 		{
 			"cat": "Keys",
@@ -7705,16 +7712,30 @@
 		{
 			"cat": "Keys",
 			"draft": true,
-			"key": "keys.lesson.tutorial_wheel",
-			"text": "Press Tab to read the monsters.",
-			"where": "Tutorial, keyboard players: when Nib asks for a monster hover"
+			"key": "keys.hint.press",
+			"text": "(press {key})",
+			"where": "Tutorial, keyboard players: Nib's small hint, in place of (click the Sai)"
 		},
 		{
 			"cat": "Keys",
 			"draft": true,
-			"key": "keys.lesson.tutorial_hand",
-			"text": "Press Tab to read your items.",
-			"where": "Tutorial, keyboard players: when Nib asks for an item hover"
+			"key": "keys.hint.move",
+			"text": "(press A or D)",
+			"where": "Tutorial, keyboard players: Nib's hint for a Move"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.pick",
+			"text": "(press 1 or 2)",
+			"where": "Tutorial, keyboard players: Nib's hint at a loot pick"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.hint.choice",
+			"text": "(press a number, or Space)",
+			"where": "Tutorial, keyboard players: Nib's hint when the choice is open"
 		},
 		{
 			"cat": "Keys",

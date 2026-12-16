@@ -40,8 +40,6 @@ const CREAM := Color("f6ecd9")
 const QUIET := Color("8a7d6c")
 ## A one-time lesson the player ignores for this many Spins is dropped for good.
 const LESSON_SPINS := 4
-## Wheel size on screen, for the Tab label, the numbers while reading and the lesson's ring.
-const RIM := 287.0
 
 ## True while this script is sending its own click, so nobody mistakes it for the mouse.
 static var sending: bool = false
@@ -70,6 +68,9 @@ var _row: float = 0.0
 ## "" in play; "wheel" or "hand" while Tab has that part open for reading.
 var _reading: String = ""
 var _lesson: String = ""
+## What the tutorial line's small hint said, and what is shown in its place.
+var _hint_said: String = ""
+var _hint_shown: String = ""
 var _lesson_from: Dictionary = {}
 var _lifted: Array = []
 var _tags: Array = []
@@ -566,13 +567,49 @@ func _knows(what: String) -> bool:
 	return main.home_cabin == null or main.home_cabin.has_coach_seen("keys_" + what)
 
 
+## Nib's scoldings ("Hey, finish this first") are left alone.
+## Nib's small hint reads "(click the Sai)" for the mouse and "(press 1)" for the keyboard.
+func _sync_tutorial_hint() -> void:
+	if not main.in_tutorial or main.tut == null or not main.tut.visible:
+		return
+	var h = main.tut._hint
+	if str(h.text) != _hint_shown:
+		_hint_said = str(h.text)
+	var want := _key_hint() if keys_on and labels_on() and _hint_said.begins_with("(") else ""
+	_hint_shown = want if want != "" else _hint_said
+	if str(h.text) != _hint_shown:
+		h.text = _hint_shown
+
+
+func _key_hint() -> String:
+	var w: String = str(main.tut.wait)
+	var key := ""
+	if w.begins_with("hover"):
+		key = COPY.text("keys.tab", "Tab")
+	elif w == "choice":
+		return COPY.text("keys.hint.choice", "(press a number, or Space)")
+	elif w == "move":
+		return COPY.text("keys.hint.move", "(press A or D)")
+	elif w.begins_with("draft:"):
+		return COPY.text("keys.hint.pick", "(press 1 or 2)")
+	elif w in ["spin", "auto_spin", "done"] or _hint_said.to_lower().contains("take"):
+		key = COPY.text("keys.space", "Space")
+	elif w.begins_with("item:"):
+		for s in fight.hand():
+			var uid: int = main._control_uid(s.node)
+			for it in main.hotbar:
+				if int(it.get("uid", -1)) == uid and str(it.get("card_id", "")) == w.trim_prefix("item:"):
+					key = str(s.key).replace("S", "Shift+")
+	return "" if key == "" else COPY.fill("keys.hint.press", {"key": key}, "(press {key})")
+
+
 ## Which one-time line is due now, or "".
 func _lesson_due() -> String:
 	if not keys_on or not labels_on() or not _board or _reading != "" or _question != "" or _row > 0.0:
 		return ""
+	## The tutorial's own hint names the key there (_sync_tutorial_hint).
 	if main.in_tutorial:
-		var t: Dictionary = _tutorial_read()
-		return "" if t.is_empty() else "tutorial_" + str(t.part)
+		return ""
 	if not _can_read():
 		return ""
 	var due := ""
@@ -661,6 +698,7 @@ func _process(delta: float) -> void:
 	if _reading != "" and (not _board or not main.phase in ["ready", "fighting"]):
 		close_reading()
 	_lesson = _lesson_due()
+	_sync_tutorial_hint()
 	for t in _tags:
 		if t.visible != labels_on():
 			t.sync()
@@ -691,6 +729,8 @@ func _sync_row(shift: bool, delta: float) -> void:
 
 func _second_row() -> Array:
 	var out: Array = []
+	if fight.one_row():
+		return out
 	var s: Array = fight.seats()
 	for i in range(FIGHT.ROW, mini(s.size(), FIGHT.ROW * 2)):
 		if s[i] != null:
@@ -737,13 +777,17 @@ func _draw_ink() -> void:
 		_draw_lesson()
 
 
+func _rim() -> float:
+	return main.wheel_view.rim_radius() * main.wheel_view.get_global_transform().get_scale().x
+
+
 ## Shift beside the bottom row, and Tab beside the wheel.
 func _draw_lasting() -> void:
 	var row := _second_row()
 	if not row.is_empty() and _row <= 0.0 and not showing():
 		_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
 	if _can_read():
-		_cap_line(main.wheel_view.hub_center_global() + Vector2(214, -240), COPY.text("keys.tab", "Tab"), COPY.text("keys.read", "Read"), 14)
+		_cap_line(main.wheel_view.hub_center_global() + Vector2.from_angle(-0.84) * (_rim() + 30.0), COPY.text("keys.tab", "Tab"), COPY.text("keys.read", "Read"), 14)
 
 
 func _shift_spot() -> Vector2:
@@ -773,6 +817,8 @@ func _draw_reading() -> void:
 	var stops := _read_stops()
 	var hand_box: Rect2 = main.hotbar_wrap.get_global_rect()
 	var line: String
+	var card := _open_card()
+	var strip_at := Vector2(hand_box.get_center().x, hand_box.position.y - 14.0)
 	if _reading == "wheel":
 		_ink.draw_rect(hand_box.grow(6.0), Color(0.03, 0.025, 0.02, 0.6))
 		var hub: Vector2 = main.wheel_view.hub_center_global()
@@ -781,20 +827,45 @@ func _draw_reading() -> void:
 			var on: bool = not _cursor.is_empty() and _same(s, _cursor)
 			var at: Vector2 = _point_of(s)
 			if s.has("seat"):
-				at = hub + (at - hub).normalized() * RIM
+				at = _clear_of_card(hub, at)
 			_cap(at, str(i + 1), CREAM if on else GOLD, 20)
 		line = COPY.fill("keys.reading.wheel", {"n": stops.size()}, "1-{n} read a monster")
 	else:
 		for s in stops:
 			var r := SCAN.rect_of(s.node)
+			if card.has_point(r.position):
+				continue
 			var low: bool = str(s.key).begins_with("S")
 			_cap(r.position + Vector2(5.0, -2.0), str(s.key).trim_prefix("S"), QUIET if low and _row < 0.5 else GOLD, 15)
 		if not _second_row().is_empty() and _row <= 0.0:
 			_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
-		line = COPY.text("keys.reading.hand", "1-5 read an item")
+		line = COPY.fill("keys.reading.hand" if _second_row().is_empty() else "keys.reading.hand2", {"n": mini(stops.size(), FIGHT.ROW) if not fight.one_row() else stops.size()}, "1-{n} read an item")
+		## Beside the open card, never over it.
+		var half: float = FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5 + 24.0
+		if card.grow(8.0).intersects(Rect2(strip_at.x - half, strip_at.y - 16.0, half * 2.0, 32.0)):
+			var right: float = get_viewport().get_visible_rect().end.x - card.end.x
+			strip_at.x = card.end.x + half if right > card.position.x else card.position.x - half
 	if not _cursor.is_empty() and is_instance_valid(_cursor.node) and not _cursor.has("seat"):
 		_draw_cursor()
-	_strip(line, Vector2(hand_box.get_center().x, hand_box.position.y - 14.0))
+	_strip(line, strip_at)
+
+
+## Where the card being read is showing.
+func _open_card() -> Rect2:
+	if main.fly_tip == null or not main.fly_tip.visible:
+		return Rect2()
+	return SCAN.rect_of(main.fly_tip).grow(16.0)
+
+
+## The monster's place on the wheel's edge, slid along it if the open card is in the way.
+func _clear_of_card(hub: Vector2, at: Vector2) -> Vector2:
+	var out: Vector2 = (at - hub).normalized() * _rim()
+	var card := _open_card()
+	for deg in [0, 8, -8, 16, -16, 24, -24]:
+		var p: Vector2 = hub + out.rotated(deg_to_rad(deg))
+		if not card.has_point(p):
+			return p
+	return hub + out
 
 
 func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
@@ -812,7 +883,7 @@ func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
 
 ## The one-time line, on parchment, next to the thing it is about.
 func _draw_lesson() -> void:
-	var part := "hand" if _lesson in ["shift", "tutorial_hand"] else "wheel"
+	var part := "hand" if _lesson == "shift" else "wheel"
 	var words := COPY.text("keys.lesson." + _lesson, "Press Tab to read.")
 	var px := 20
 	var size := Vector2(FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 36.0, 44.0)
@@ -820,10 +891,10 @@ func _draw_lesson() -> void:
 	var at: Vector2
 	if part == "wheel":
 		var hub: Vector2 = main.wheel_view.hub_center_global()
-		_ink.draw_arc(hub, RIM + 18.0, 0.0, TAU, 96, GOLD, 5.0, true)
-		at = Vector2(view.end.x - size.x - 14.0, hub.y - 112.0)
+		_ink.draw_arc(hub, _rim() + 4.0, 0.0, TAU, 96, GOLD, 5.0, true)
+		at = Vector2(view.end.x - size.x - 14.0, hub.y - 78.0)
 	else:
-		var r := _union(_second_row() if _lesson == "shift" else fight.seats())
+		var r := _union(_second_row())
 		_frame(r.grow(5.0), GOLD, 3)
 		at = Vector2(maxf(view.position.x + 8.0, _shift_spot().x - 36.0 - size.x), r.get_center().y - 22.0)
 	var sb := StyleBoxFlat.new()

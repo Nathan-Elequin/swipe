@@ -69,6 +69,17 @@ func seats() -> Array:
 	return out
 
 
+## The tutorial lays every item in one line. Then the numbers just carry on past 5.
+func one_row() -> bool:
+	return main.hotbar_box.columns > ROW
+
+
+func seat_key(i: int, one: bool) -> String:
+	if i < ROW:
+		return str(i + 1)
+	return str(i + 1) if one else "S" + str(i % ROW + 1)
+
+
 ## Every key that works now: {key, node, act, live, tag}. `live` false shows a dimmed label.
 func targets() -> Array:
 	var out: Array = []
@@ -97,13 +108,14 @@ func targets() -> Array:
 			out.append({"key": str(k), "node": main.wheel_view, "seat": i, "act": main._on_slice_clicked.bind(i), "live": true, "tag": "pick"})
 		return out
 	var s := seats()
+	var one := one_row()
 	for i in mini(s.size(), ROW * 2):
 		if s[i] == null:
 			continue
 		var uid: int = main._control_uid(s[i])
-		out.append({"key": ("" if i < ROW else "S") + str(i % ROW + 1), "node": s[i], "act": main.key_use_item.bind(uid),
-				"live": hand_open(), "tag": "item", "row": int(i / float(ROW))})
-	var w := 5
+		out.append({"key": seat_key(i, one), "node": s[i], "act": main.key_use_item.bind(uid),
+				"live": hand_open(), "tag": "item", "row": 0 if one else int(i / float(ROW))})
+	var w: int = s.size() if one else ROW
 	for c in _cards(main.hotbar_overflow):
 		if main._control_uid(c) >= 0:
 			w += 1
@@ -174,10 +186,11 @@ func monsters() -> Array:
 func hand() -> Array:
 	var out: Array = []
 	var s := seats()
+	var one := one_row()
 	for i in mini(s.size(), ROW * 2):
 		if s[i] != null:
-			out.append({"node": s[i], "group": 0, "key": ("" if i < ROW else "S") + str(i % ROW + 1), "act": Callable(self, "_nothing")})
-	var w := ROW
+			out.append({"node": s[i], "group": 0, "key": seat_key(i, one), "act": Callable(self, "_nothing")})
+	var w: int = s.size() if one else ROW
 	for c in _cards(main.hotbar_overflow):
 		if main._control_uid(c) >= 0:
 			w += 1
