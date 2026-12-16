@@ -59,7 +59,23 @@ func _source_contracts() -> bool:
 		"hit_tree_leave_flushes_mid_spin",
 		_hit_tree_leave_no_spin_gate(src)
 	) or bad
+	bad = _check(
+		bad,
+		"hydra_head_before_seat_fill",
+		_hydra_head_granted_before_slay(src)
+	) or bad
 	return bad
+
+
+func _hydra_head_granted_before_slay(src: String) -> bool:
+	var i: int = src.find("func _apply_hydra_on_spin")
+	if i < 0:
+		return false
+	var nxt: int = src.find("\nfunc ", i + 10)
+	var body: String = src.substr(i, nxt - i if nxt > i else 4000)
+	var grant: int = body.find("[\"hydra_heads\"]")
+	var slay: int = body.find("await _slay_dead_after_watch()")
+	return grant >= 0 and slay >= 0 and grant < slay
 
 
 func _hit_tree_leave_no_spin_gate(src: String) -> bool:

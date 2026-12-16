@@ -690,6 +690,13 @@ func _init() -> void:
 		"hydra_flags_dev_clear",
 		not _catalog_monster_flag("hydra", "dev")
 	) or failed
+	failed = _check(
+		failed,
+		"scorpion_skips_zero_atk_blk",
+		_source_has_func("res://scripts/main.gd", "_scorpion_is_target")
+		and _source_func_calls("res://scripts/main.gd", "_scorpion_is_target", "_scorpion_value")
+		and _source_contains("res://scripts/main.gd", "_scorpion_value(it) > 0")
+	) or failed
 
 	if guide != null and is_instance_valid(guide):
 		guide.free()

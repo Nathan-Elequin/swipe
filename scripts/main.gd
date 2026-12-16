@@ -23670,9 +23670,11 @@ func _poison_dose(it: Dictionary) -> int:
 func _scorpion_is_target(it: Dictionary) -> bool:
 	if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
 		return false
-	if _item_is_chakram(it):
-		return true
-	return _item_grants_block(it) or _item_deals_attack(it)
+	var is_atk_or_blk: bool = _item_is_chakram(it) or _item_grants_block(it) or _item_deals_attack(it)
+	if not is_atk_or_blk:
+		return false
+	## 0-number Attack/Block items are not legal picks (Buckler before a hit, Bracer vs Shroud).
+	return _scorpion_value(it) > 0
 
 
 func _scorpion_value(it: Dictionary) -> int:
@@ -25330,7 +25332,7 @@ func _hydra_bite_defeated(dest_uid: int, dest_id: String, dest_fled: bool, dest_
 
 
 func _apply_hydra_on_spin() -> bool:
-	## Hungry Heads: every Spin, one random Neighbor. Every Attack (this bite and Take) uses 1 + hydra_heads. Defeat → +1 head for later Attacks.
+	## Hungry Heads: every Spin, one random Neighbor. Every Attack (this bite and Take) uses 1 + hydra_heads. Defeat → +1 head immediately, before the seat fills.
 	if phase != "fighting" or hp <= 0:
 		return false
 	var hydra_uids: Array[int] = _hydra_listener_uids()
@@ -25381,7 +25383,8 @@ func _apply_hydra_on_spin() -> bool:
 		_hide_hypno()
 		if hp <= 0:
 			return false
-		await _slay_dead_after_watch()
+		## Extra Attack is granted the moment the bite Defeats someone, before the
+		## empty seat is filled (Bodyguard refill, dungeon-deck seat, collapse).
 		var defeated: bool = _hydra_bite_defeated(dest_uid, dest_id, dest_fled, dest_hp_before, snap)
 		h_i = _index_of_seat(h_uid)
 		if defeated and h_i >= 0 and h_i < wheel.size() and str(wheel[h_i].get("card_id", "")) == "hydra":
@@ -25389,6 +25392,8 @@ func _apply_hydra_on_spin() -> bool:
 			_log("on_resolve", "Hungry Heads  +1 swing")
 			await _hydra_multiattack_pop(h_i)
 			_refresh()
+		await _slay_dead_after_watch()
+		h_i = _index_of_seat(h_uid)
 		## Facing seat left (aimed Neighbor or Bodyguard who took the hit for them).
 		var facing_gone: bool = facing_uid >= 0 and (
 			_index_of_seat(facing_uid) < 0
