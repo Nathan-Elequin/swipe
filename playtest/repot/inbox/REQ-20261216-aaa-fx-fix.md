@@ -2,6 +2,7 @@
 id: REQ-20261216-aaa-fx-fix
 status: open
 priority: high
+pr: 653
 tip_sha: 16cec0c3
 branch: cursor/aaa-fx-black-box-fix-06a6
 created: 2026-12-16T19:50:00Z
