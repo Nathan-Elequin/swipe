@@ -9,6 +9,7 @@ signal passed_swipe
 ## Legacy Look C tag click (unused by Look H overlay). Kept so old connects stay safe.
 signal mode_option_picked(opt: Dictionary)
 
+const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
@@ -3107,7 +3108,7 @@ func _on_in() -> void:
 	_lift.set_ease(Tween.EASE_OUT)
 	_lift.tween_property(self, "scale", lift_scale, 0.12)
 	var tilt: float = deg_to_rad(1.2)
-	var mouse := get_global_mouse_position()
+	var mouse := KEY_POINTER.global(self)
 	var mid := get_global_rect().get_center()
 	if mouse.x < mid.x:
 		tilt = -tilt

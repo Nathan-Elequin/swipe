@@ -20,9 +20,10 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if str(a).begins_with("--soupshots="):
 			_shots = str(a).trim_prefix("--soupshots=")
-	var appdata := OS.get_environment("APPDATA").to_lower()
-	if appdata.find("temp") < 0 and appdata.find("tmp") < 0:
-		print("SOUP_POT_FAIL refuse: APPDATA is not a temp sandbox (%s)" % appdata)
+	## Where the save really goes, on Windows and on the Linux check machines alike.
+	var saves := OS.get_user_data_dir().to_lower()
+	if saves.find("/temp/") < 0 and saves.find("/tmp") < 0:
+		print("SOUP_POT_FAIL refuse: the save folder is not a temp sandbox (%s)" % saves)
 		quit(1)
 		return
 	change_scene_to_file(MAIN_SCENE)

@@ -18,6 +18,7 @@ func setup() -> void:
 	visible = false
 	z_index = 6
 	var v := KIT.veil()
+	v.set_meta("key_space", true)
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			close()

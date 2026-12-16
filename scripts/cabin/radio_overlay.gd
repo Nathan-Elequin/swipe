@@ -76,6 +76,8 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		kn.z_index = 2
 		kn.mouse_filter = Control.MOUSE_FILTER_STOP
 		kn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		## Only the mouse wheel turns it; the keyboard uses the + and - beside it.
+		kn.set_meta("key_skip", true)
 		var idx: int = i
 		kn.gui_input.connect(func(ev: InputEvent) -> void:
 			_knob_input(idx, ev)

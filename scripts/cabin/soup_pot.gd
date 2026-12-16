@@ -190,6 +190,7 @@ func _build_vitals() -> void:
 func _build_stage() -> void:
 	_catcher = ColorRect.new()
 	_catcher.name = "SoupCatcher"
+	_catcher.set_meta("key_space", true)
 	_catcher.color = Color(0.03, 0.02, 0.02, 0.0)
 	_catcher.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -760,6 +761,7 @@ func _monster_card(row: Dictionary) -> Control:
 	card.add_theme_stylebox_override("panel", _board(edge))
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.set_meta("monster_id", str(row.get("id", "")))
+	card.set_meta("key_direct", true)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -801,6 +803,8 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	var second: Control = cards[1] if cards.size() > 1 else null
 	var second_it: Dictionary = offer[1] if offer.size() > 1 else {}
 	_draft.present("", "", cards[0], second, offer[0], second_it)
+	for c in cards:
+		c.set_meta("key_direct", true)
 	_draft.set_loot_pips(0, 0)
 	_draft.reset_size()
 	_place_draft()

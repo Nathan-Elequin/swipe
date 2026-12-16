@@ -69,6 +69,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	add_child(_book)
 	_cover = KIT.tex_rect("overlays/journal_cover.png", Vector2(float(origin[0]), float(origin[1])), Vector2(380, 240), 6)
 	_cover.name = "journal_cover"
+	_cover.set_meta("key_space", true)
 	_cover.visible = false
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cover.gui_input.connect(_on_cover)

@@ -66,6 +66,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 |---|---|
 | Almost all game logic (fights, items, monsters, tutorial rails, telemetry calls) | `scripts/main.gd`, about 39,000 lines. Two agents must not edit it at the same time. |
 | The wheel | `scripts/boss_wheel.gd` |
+| Playing by keyboard | `scripts/keys/`. `key_fight.gd` holds the fixed fight keys; `key_scan.gd` finds and letters everything clickable on any other screen, so a new screen needs no code (the optional `key_*` metas are listed at its top). Check: `key_play_selftest.gd`; `key_play_bot.gd` plays a whole outing by key presses only |
 | Campaign flow, saves, dealing monsters | `scripts/campaign_shell.gd` |
 | Home cabin, trophy boards, journal, map, rest room between dungeons | `scripts/home_cabin.gd`, `scripts/cabin/` |
 | Animation and feedback | `scripts/fx/` |

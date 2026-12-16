@@ -4548,6 +4548,9 @@ func _escape() -> void:
 		return
 	if _close_top_overlay():
 		return
+	if _cheat_modal != null and _cheat_modal.visible:
+		_cheat_modal.close()
+		return
 	if _current_room != "main":
 		## Same busy policy as arrows/hotspots. Escape→pan_to("main") mid-keyring
 		## (dialog closed, room_busy) must not steal cabin_session / orphan room_busy.
@@ -6338,6 +6341,7 @@ func _show_system_banner(text: String) -> void:
 	lab.fit()
 	box.position = Vector2((KIT.ROOM_W - box.size.x) * 0.5, KIT.ROOM_H * 0.42)
 	KIT.cue(sfx, &"sting.unlock")
+	host.set_meta("key_space", true)
 	var done := false
 	host.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:

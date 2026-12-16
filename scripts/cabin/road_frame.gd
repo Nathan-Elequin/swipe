@@ -169,11 +169,13 @@ func _build() -> void:
 	_yes.text = COPY.text("road.overlay.yes", "Yes")
 	_yes.visible = false
 	_yes.pressed.connect(func() -> void: _pick(0))
+	_yes.set_meta("key_direct", true)
 	add_child(_yes)
 	_no = KIT.plank(Rect2(880, 560, 280, 72), 8, false)
 	_no.text = COPY.text("road.overlay.no", "Skip")
 	_no.visible = false
 	_no.pressed.connect(func() -> void: _pick(1))
+	_no.set_meta("key_direct", true)
 	add_child(_no)
 	_layout()
 
