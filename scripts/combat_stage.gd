@@ -12,6 +12,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const AAA_FX := preload("res://scripts/fx/aaa_fx.gd")
 
 var art
 var card_id: String = ""
@@ -91,6 +92,9 @@ func setup(p_art) -> void:
 	visible = false
 	_outline = ShaderMaterial.new()
 	_outline.shader = OUTLINE_SHADER
+	## AAA rim folds into the outline material when the master switch is on.
+	if AAA_FX.is_active():
+		_outline = AAA_FX.combat_stage_material(Color("c08050"))
 	_sprite = TextureRect.new()
 	_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sprite.texture_filter = TEXTURE_FILTER_NEAREST
