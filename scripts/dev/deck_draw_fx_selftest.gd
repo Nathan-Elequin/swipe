@@ -230,6 +230,26 @@ func _check_sequence_on_skips_slash() -> bool:
 		and draft_src.find("ItemBackOverlay") >= 0
 		and draft_src.find("DeckDrawItemBack") >= 0
 	) or failed
+	## Whole-card flip: scale the card (back rides along), never shrink overlay
+	## over a full-width face (that reads as a curtain / face on both edges).
+	var reveal_start: int = draft_src.find("func fx_reveal_card")
+	var reveal_end: int = draft_src.find("\nfunc ", reveal_start + 10)
+	var reveal_body: String = draft_src.substr(reveal_start, maxi(0, reveal_end - reveal_start))
+	failed = _check(
+		failed,
+		"fx_reveal_card flips whole card scale.x (not overlay curtain)",
+		reveal_body.find("tween_property(ctl, \"scale:x\", 0.0") >= 0
+		and reveal_body.find("ctl.create_tween()") >= 0
+		and reveal_body.find("tween_property(back, \"scale:x\"") < 0
+		and reveal_body.find("tween_property(back, \"scale\"") < 0
+	) or failed
+	failed = _check(
+		failed,
+		"fx_reveal_card drops back at edge-on then opens face",
+		reveal_body.find("back.queue_free()") >= 0
+		and reveal_body.find("Vector2(0.0, 1.0)") >= 0
+		and reveal_body.find("TRANS_BACK") >= 0
+	) or failed
 	fx.queue_free()
 	host.queue_free()
 	return failed

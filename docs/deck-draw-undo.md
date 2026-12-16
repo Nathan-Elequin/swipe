@@ -32,7 +32,7 @@ That removes every file this PR added and restores every touched file.
 
 - `scripts/main.gd` — attach FX on SlashLayer; FX refill path; seat commit without awaiting enter-gains; panel fade; undo halt
 - `scripts/dungeon_deck.gd` — `fx_begin_draw` / `fx_flip_next` / `fx_abort` helpers (old `play_draw` unchanged)
-- `scripts/delve_draft.gd` — `present_for_fx` / `fx_plant_backs` / `fx_fade_in_panel` / `fx_reveal_card` / `fx_ready_input` / `card_global_centers`
+- `scripts/delve_draft.gd` — `present_for_fx` / `fx_plant_backs` / `fx_fade_in_panel` / `fx_reveal_card` (whole-card flip: card `scale.x` 1→0 with back on top, then face 0→1; per-card tween so left/right do not kill each other) / `fx_ready_input` / `card_global_centers`
 - `scripts/fx/juice_ui.gd` — optional `ignore_time_scale` on `process_tween`
 
 ## Hard rules this work must not break

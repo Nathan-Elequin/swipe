@@ -191,6 +191,10 @@ func fx_plant_backs() -> void:
 		ctl.pivot_offset = ctl.size * 0.5
 		ctl.scale = Vector2.ONE
 		ctl.set_meta("deck_draw_back", true)
+		if ctl.has_meta("deck_draw_flipping"):
+			ctl.remove_meta("deck_draw_flipping")
+		if ctl.has_meta("deck_draw_flipped"):
+			ctl.remove_meta("deck_draw_flipped")
 		var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
 		if back == null:
 			back = _make_item_back_overlay(_tier)
@@ -234,7 +238,9 @@ func fx_fade_in_panel(dur: float = 0.080) -> void:
 
 
 ## Deck-draw FX: flip one draft card face-up (0 = left, 1 = right).
-## SPEC: back scale.x 1→0 (80ms), face 0→1 BACK_OUT (80ms). Other side's back stays put.
+## SPEC flip (not a curtain): whole card (back on top) scale.x 1→0 (80ms QUAD_IN),
+## drop the back at edge-on, then face scale.x 0→1 (80ms BACK_OUT).
+## Face stays hidden for the entire back half. Other side is not touched.
 func fx_reveal_card(side: int) -> void:
 	var cards: Array = []
 	for c in _row.get_children():
@@ -246,6 +252,10 @@ func fx_reveal_card(side: int) -> void:
 	if side < 0 or side >= cards.size():
 		return
 	var ctl: Control = cards[side] as Control
+	## Idempotent: a side already flipping / flipped must not restart.
+	if bool(ctl.get_meta("deck_draw_flipping", false)) or bool(ctl.get_meta("deck_draw_flipped", false)):
+		return
+	ctl.set_meta("deck_draw_flipping", true)
 	if ctl.has_meta("deck_draw_back"):
 		ctl.remove_meta("deck_draw_back")
 	if ctl.has_method("set_rest_scale"):
@@ -253,30 +263,34 @@ func fx_reveal_card(side: int) -> void:
 	ctl.pivot_offset = ctl.size * 0.5
 	ctl.scale = Vector2.ONE
 	var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
-	var tw := JuiceUi.process_tween(self, true)
-	if tw == null:
-		if back != null:
-			back.queue_free()
-		ctl.scale = Vector2.ONE
-		return
 	if back != null:
 		_fit_item_back(back, ctl)
-		back.pivot_offset = back.size * 0.5
-		## Back half: narrow the overlay (face stays underneath, still covered).
-		tw.tween_property(back, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(back):
-				back.queue_free()
-			if is_instance_valid(ctl):
-				ctl.scale = Vector2(0.0, 1.0)
-		)
-	else:
-		ctl.scale = Vector2(0.0, 1.0)
-		tw.tween_interval(0.001)
-	## Face half: open the real card.
+		back.scale = Vector2.ONE
+		back.visible = true
+		back.modulate.a = 1.0
+	## Tween is owned by the card so left/right flips cannot kill each other.
+	var tw: Tween = ctl.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_ignore_time_scale(true)
+	## Back half: scale the whole card (back child rides along). Face never peeks.
+	tw.tween_property(ctl, "scale:x", 0.0, 0.080).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(back):
+			back.queue_free()
+		## Edge-on face only — still invisible until the open half.
+		if is_instance_valid(ctl):
+			ctl.scale = Vector2(0.0, 1.0)
+	)
+	## Face half: open from edge-on.
 	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.080).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ctl, "scale", Vector2.ONE, 0.040)
-	await AwaitUtil.bound_tween(self, tw, 90)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(ctl):
+			ctl.set_meta("deck_draw_flipped", true)
+			if ctl.has_meta("deck_draw_flipping"):
+				ctl.remove_meta("deck_draw_flipping")
+	)
+	await AwaitUtil.bound_tween(self, tw, 120)
 
 
 ## Deck-draw FX: unlock picks after the beat reaches input-ready.

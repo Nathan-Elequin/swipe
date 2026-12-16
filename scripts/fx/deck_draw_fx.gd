@@ -627,8 +627,12 @@ func _cue_present(on_present: Callable, out: Dictionary) -> void:
 func _cue_flip_left(opts: Dictionary) -> void:
 	if _halted or _is_stale():
 		return
+	## Guard: only once per beat.
+	if bool(opts.get("_flipped_left", false)):
+		return
+	opts["_flipped_left"] = true
 	_sfx_at(780, "card_place_2", -9.0, "hand.gain")
-	## Hide only the left flyer. Right flyer (and planted draft back) stay until right flip.
+	## Hide only the left flyer. Right flyer + planted draft back stay until right flip.
 	if _flyers.size() > 0 and _flyers[0] != null and is_instance_valid(_flyers[0]):
 		(_flyers[0] as CanvasItem).visible = false
 	## Pin right flyer on the right draft slot so it cannot drift off-panel.
@@ -645,6 +649,9 @@ func _cue_flip_left(opts: Dictionary) -> void:
 func _cue_flip_right(opts: Dictionary) -> void:
 	if _halted or _is_stale():
 		return
+	if bool(opts.get("_flipped_right", false)):
+		return
+	opts["_flipped_right"] = true
 	_sfx_at(840, "card_place_1", -10.0, "hand.gain")
 	if _flyers.size() > 1 and _flyers[1] != null and is_instance_valid(_flyers[1]):
 		(_flyers[1] as CanvasItem).visible = false
