@@ -452,6 +452,10 @@
 			}
 		},
 		{
+			"card": "barkeep",
+			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
+		},
+		{
 			"card": "anchor",
 			"name": "0 Block stays grey / unusable",
 			"says": "When you Move, Petrify this and it Gains +3 Block.",

@@ -86,6 +86,7 @@ const MEDAL_OF := {
 	"poison_frog": "droplet",
 	"rust_bucket": "ban",
 	"hired_hand": "users",
+	"barkeep": "heart",
 	"martyr": "heart",
 	"prism": "sparkles",
 	"death_bell": "skull",
