@@ -90,6 +90,7 @@ const ITEM_STRIKE := {
 	"da_boot": "da_boot_stomp",
 	"spinning_top": "spinning_top_spin",
 	"sledgehammer": "sledgehammer_swing",
+	"wrecking_ball": "wrecking_ball_swing",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",
@@ -149,6 +150,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wrecking_ball",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
@@ -200,6 +202,7 @@ const ITEM_PNG := {
 	"counting_beads": "res://assets/dungeon/items/counting_beads.png",
 	"abacus": "res://assets/dungeon/items/abacus.png",
 	"cleaver": "res://assets/dungeon/items/cleaver.png",
+	"wrecking_ball": "res://assets/dungeon/items/wrecking_ball.png",
 	"crowbar": "res://assets/dungeon/items/crowbar.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",
