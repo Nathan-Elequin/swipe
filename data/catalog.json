@@ -2637,6 +2637,44 @@
 			"type": "I"
 		},
 		{
+			"ability": "Set your HP equal to that of the lowest-HP Monster.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "heal",
+			"count": 1,
+			"defined": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Set your HP to that number, capped at 6. Heal presentation when going up; bleed (Block ignored) when going down; equal still spends the card. Used up like a normal Common.",
+			"exceptions": "",
+			"explainer": "Your HP becomes the lowest HP among living Monsters on the wheel, up to 6. Going down counts as losing HP; going up counts as healing.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Set your HP to that number, capped at 6. Heal presentation when going up; bleed (Block ignored) when going down; equal still spends the card. Used up like a normal Common.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "lollipop",
+			"log_hint": "",
+			"mode_pool": "all",
+			"name": "Lollipop",
+			"notes": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Apply via spinheritance_p1.lifelink_change. Echo freezes the number at click. Pixel delivers art separately.",
+			"ops": {
+				"kind": "lollipop"
+			},
+			"poc": false,
+			"pool": 1,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Sets your HP to the lowest living Monster HP (cap 6).",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "I"
+		},
+		{
 			"ability": "6 Atk and Lose 2 HP.",
 			"atk_base": null,
 			"atk_formula": "",

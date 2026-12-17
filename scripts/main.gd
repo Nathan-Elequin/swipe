@@ -210,6 +210,7 @@ const ITEM_OPS := {
 	"stone_wall": {"kind": "blk", "n": 9},
 	"flying_saucer": {"kind": "flee_then_blk", "n": 5},
 	"blood_chalice": {"kind": "heal_last_loss"},
+	"lollipop": {"kind": "lollipop"},
 	"grief_jar": {"kind": "blk_siphon"},
 	"longbow": {"kind": "atk_opposite", "n": 5},
 	"lantern": {"kind": "heal_keep", "n": 1},
@@ -15981,6 +15982,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 	if str(it.get("card_id", "")) == "miasma" or kind == "miasma":
 		await _use_miasma(it)
 		return
+	if str(it.get("card_id", "")) == "lollipop" or kind == "lollipop":
+		await _use_lollipop(it)
+		return
 	if str(it.get("card_id", "")) == "echo_bell":
 		# item.use.echo_bell already fired in _announce_item_use.
 		if get_tree():
@@ -16937,6 +16941,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"miasma":
 			await _use_miasma(it)
+			return
+		"lollipop":
+			await _use_lollipop(it)
 			return
 		"bag_marbles":
 			await _apply_bag_marbles(it)
@@ -19227,6 +19234,80 @@ func _miasma_min_hp() -> int:
 		if lowest <= 0 or h < lowest:
 			lowest = h
 	return lowest
+
+
+## Lollipop target: Echo-frozen absolute HP when present, else live Miasma min.
+func _lollipop_target(it: Dictionary = {}) -> int:
+	if not it.is_empty() and it.has("echo_frozen_n"):
+		return maxi(0, int(it.get("echo_frozen_n", 0)))
+	return _miasma_min_hp()
+
+
+func _use_lollipop(it: Dictionary) -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var source: int = _lollipop_target(it)
+	if source <= 0:
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	## Freeze the absolute target on the spent card so Echo's discard copy keeps it.
+	it["echo_frozen_n"] = source
+	_log("on_item_use", str(it.get("name", "Lollipop")))
+	var change: Dictionary = P1.lifelink_change(hp, source, HP_MAX)
+	var kind: String = str(change.get("kind", "none"))
+	_log("on_resolve", "Lollipop %s → %s" % [source, kind])
+	## Pixel pack: heal / drop / fizzle VFX on the hub hearts; heal/drop SFX with the matching strip.
+	## Use SFX already fired in _announce_item_use (item.use.lollipop → lollipop_use).
+	if kind == "heal":
+		_play_lollipop_fx("lollipop_heal", &"lollipop_heal")
+		await _present_player_heal(int(change.get("n", 0)), it, false)
+	elif kind == "bleed":
+		_play_lollipop_fx("lollipop_drop", &"lollipop_drop")
+		if await _bleed(int(change.get("n", 0))):
+			it["spent"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			return
+	else:
+		## Equal: still usable and spent. Fizzle VFX (use SFX already played).
+		_play_lollipop_fx("lollipop_fizzle", &"")
+		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("play_update_pulse"):
+			card.play_update_pulse("mint")
+		elif card != null and card.has_method("bounce"):
+			card.bounce()
+		if get_tree() and not _qa_instant():
+			await get_tree().create_timer(0.16).timeout
+	it["spent"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), false)
+	_sync_wheel_stats()
+
+
+## Lollipop resolve FX: 6-frame strip at 14 fps, centred on hub hearts (4x). Optional SFX cue.
+func _play_lollipop_fx(stem: String, cue: StringName) -> void:
+	var at: Vector2 = _hub_hp_pos()
+	if at == Vector2.ZERO and hearts_box != null:
+		at = hearts_box.get_global_rect().get_center()
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _item_card_global(-1)
+	if cue != &"" and sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(cue)
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty() or at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, 4.0, 14.0, false, 47)
 
 
 func _use_miasma(it: Dictionary) -> void:
@@ -22763,7 +22844,7 @@ func _item_fx_dest(kind: String) -> Vector2:
 		return _slice_hp_pos(at)
 	if kind.begins_with("blk"):
 		return _hub_blk_pos()
-	if kind.begins_with("heal") or kind == "napalm":
+	if kind.begins_with("heal") or kind == "napalm" or kind == "lollipop":
 		return _hub_hp_pos()
 	if kind == "quiet" or kind == "bola" or kind == "atk_zero" or kind == "atk_drop":
 		return _slice_from(facing_index)
@@ -25849,7 +25930,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "pain_mail":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail":
 			return true
 	return false
 
@@ -31924,6 +32005,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"miasma":
 			## Poison = lowest monster HP on the wheel → either + heart tip.
 			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
+		"lollipop":
+			## Absolute HP target = lowest monster HP on the wheel → heart + either tip.
+			return [[_fg("heart", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
 		"blood_pact":
 			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
@@ -32624,6 +32708,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"miasma":
 			out["kind"] = "MARK"
 			out["n"] = _miasma_min_hp() if fighting else 0
+			out["number"] = str(out["n"]) if fighting and int(out["n"]) > 0 else ""
+			out["note"] = ""
+			out["can_use"] = fighting and int(out["n"]) > 0
+		"lollipop":
+			out["kind"] = "HP"
+			out["n"] = _lollipop_target(it) if fighting else 0
 			out["number"] = str(out["n"]) if fighting and int(out["n"]) > 0 else ""
 			out["note"] = ""
 			out["can_use"] = fighting and int(out["n"]) > 0
@@ -33509,6 +33599,10 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					heal_n = int(ops.get("heal", view.get("n", 3)))
 				## Ghost hearts that will refill (hub draws mint when ghost > hp).
 				_ghost_hp = mini(HP_MAX, hp + heal_n)
+		"lollipop":
+			## Absolute target on the hub (mint when above current HP, otherwise the set point).
+			if bool(view.get("can_use", false)):
+				_ghost_hp = mini(HP_MAX, maxi(0, int(view.get("n", 0))))
 		"padlock_deck":
 			if bool(view.get("can_use", false)) and not delve_deck.is_empty():
 				## Telegraph the top deck monster via peek / inspect (no wheel seat).
@@ -34054,7 +34148,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	var gold := "#E8C36A"
 	var blk_c := "#6BB3D9"
 	var num_c: String = blk_c if kind.begins_with("blk") else atk_c
-	if kind == "heal" or kind == "heal_both_draw" or kind == "heal_kills" or kind == "heal_keep" or kind == "heal_swap_keep" or kind == "heal_full" or kind == "heal_poison" or kind == "heal_then_flee" or kind == "napalm" or kind == "blood_pact":
+	if kind == "heal" or kind == "heal_both_draw" or kind == "heal_kills" or kind == "heal_keep" or kind == "heal_swap_keep" or kind == "heal_full" or kind == "heal_poison" or kind == "heal_then_flee" or kind == "napalm" or kind == "blood_pact" or kind == "lollipop":
 		num_c = hp_c
 	elif kind == "discard_blk":
 		num_c = blk_c
@@ -34427,6 +34521,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Poison", "min HP", gold)
 			out["equation"] = "Poison all = min HP"
 			out["body"] = str(it.get("ability", ""))
+		"lollipop":
+			out["value"] = _value_bb("HP", str(live), hp_c)
+			out["equation"] = "(%s)" % _bb(hp_c, "lowest Monster HP")
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no living Monster."
+			elif not fighting:
+				out["warn"] = "Can't — you are not in a fight."
 		"bag_marbles":
 			out["value"] = _value_bb("Marbles", "10", gold)
 			out["equation"] = "Fill to 10 Marbles"
