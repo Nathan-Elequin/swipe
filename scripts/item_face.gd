@@ -112,6 +112,9 @@ static func _path_for(key: String) -> String:
 			return "res://assets/dungeon/items/poison_flask.png"
 		"ban":
 			return BAN
+		## Silence telegraph (Bola lethal face) — kw chip twin under icons/.
+		"silence":
+			return "res://assets/ui/icons/silence.png"
 		"copy":
 			return COPY
 		"take_hit", "take_damage", "pip_take_hit":
