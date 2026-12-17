@@ -10686,6 +10686,13 @@ func _sync_wheel_stats() -> void:
 		wheel[i]["silenced"] = _is_quiet_belled(wheel[i])
 		## Temporary Wand of Nope badge — separate from permanent Silenced.
 		wheel[i]["noped"] = _is_noped(wheel[i])
+		## Junkie wheel copy badge — last Common id for mini icon (no Texture2D on the seat).
+		if str(wheel[i].get("card_id", "")) == "junkie" and int(wheel[i].get("hp", 0)) > 0 and not _is_silenced(wheel[i]):
+			wheel[i]["junkie_copy_id"] = str(last_common_copy.get("card_id", "")) if not last_common_copy.is_empty() else ""
+			wheel[i]["junkie_aura"] = true
+		else:
+			wheel[i]["junkie_copy_id"] = ""
+			wheel[i]["junkie_aura"] = false
 		if str(wheel[i].get("card_id", "")) == "berserker":
 			wheel[i]["rage_fire"] = (not _is_silenced(wheel[i])) and int(wheel[i].get("outburst", 0)) > 0
 	_sync_plague_poison()
@@ -20610,11 +20617,33 @@ func _junkie_stamp_tex() -> Texture2D:
 
 
 func _junkie_kept_edge_tex() -> Texture2D:
-	## Kept cue B: sage bottom edge bar for Commons while Junkie lives.
-	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null
+	## Legacy edge strip — Decay-symmetry Kept chrome uses the pip instead.
+	return _junkie_pip_tex()
+
+
+func _junkie_pip_tex() -> Texture2D:
+	## 12×12 TL provenance pip (Decay slot). Prefer keyword mark, then stamp.
+	for path in [
+		"res://assets/ui/keyword/kw_junkie_mark.png",
+		"res://assets/dungeon/ui/junkie_stamp.png",
+	]:
+		if ResourceLoader.exists(path):
+			var tex: Texture2D = load(path) as Texture2D
+			if tex != null:
+				return tex
+	return _junkie_stamp_tex()
+
+
+func _junkie_preview_name() -> String:
+	if last_common_copy.is_empty():
+		return ""
+	return str(last_common_copy.get("name", "")).strip_edges()
+
+
+func _junkie_preview_tex() -> Texture2D:
+	if last_common_copy.is_empty():
+		return null
+	return _item_icon_tex(last_common_copy, str(last_common_copy.get("card_id", "")))
 
 
 func _junkie_drop_invalid_owners() -> void:
@@ -29839,6 +29868,7 @@ func _clear_hover_telegraph() -> void:
 		_hover_tele.clear()
 	if wheel_view != null and wheel_view.has_method("clear_hover_telegraph_seats"):
 		wheel_view.clear_hover_telegraph_seats()
+	_set_junkie_hover_chrome(-1, -1, false)
 
 
 func _hover_tele_arrow_pos(dir: int) -> Vector2:
@@ -29905,7 +29935,16 @@ func _present_hover_tele_spec(spec: Dictionary, target_pos: Vector2) -> void:
 		var label: String = str(e.get("label", ""))
 		var from_pos := Vector2.ZERO
 		var to_pos: Vector2 = target_pos
-		if e.has("from_seat") and e.has("seat"):
+		if e.has("from_seat") and e.has("hand_uid"):
+			## Wheel seat → hotbar card (Junkie Keep / On Spin).
+			from_pos = _hover_tele_seat_pos(int(e.get("from_seat", -1)))
+			to_pos = _hover_tele_hand_pos(int(e.get("hand_uid", -1)))
+			var ji: int = int(e.get("from_seat", -1))
+			if not seats.has(ji):
+				seats.append(ji)
+				seat_colors.append(col)
+			hand_marks.append({"pos": to_pos, "color": col, "label": label})
+		elif e.has("from_seat") and e.has("seat"):
 			from_pos = _hover_tele_seat_pos(int(e.get("from_seat", -1)))
 			to_pos = _hover_tele_seat_pos(int(e.get("seat", -1)))
 		elif e.has("seat"):
@@ -29949,6 +29988,101 @@ func _on_move_arrow_unhovered(_dir: int) -> void:
 	_clear_hover_telegraph()
 
 
+func _junkie_living_seats() -> Array:
+	var out: Array = []
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		out.append(i)
+	return out
+
+
+func _junkie_kept_uids() -> Array:
+	var out: Array = []
+	if not _junkie_aura_active():
+		return out
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if not _item_is_common(it):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid < 0 or _junkie_marked(uid):
+			continue
+		out.append(uid)
+	return out
+
+
+func _junkie_marked_uids() -> Array:
+	var out: Array = []
+	var seen := {}
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var uid: int = int(wheel[i].get("junkie_mark", -1))
+		if uid < 0 or seen.has(uid):
+			continue
+		if not _item_uid_in_hand(uid):
+			continue
+		seen[uid] = true
+		out.append(uid)
+	return out
+
+
+func _junkie_hover_spec() -> Dictionary:
+	return HOVER_TELEGRAPH.junkie_links_spec(
+		wheel,
+		_junkie_living_seats(),
+		_junkie_kept_uids(),
+		_junkie_marked_uids(),
+		_junkie_preview_name()
+	)
+
+
+func _merge_hover_specs(a: Dictionary, b: Dictionary) -> Dictionary:
+	var seats: Array = []
+	var entries: Array = []
+	for s in a.get("seats", []):
+		seats.append(int(s))
+	for s2 in b.get("seats", []):
+		var si: int = int(s2)
+		if not seats.has(si):
+			seats.append(si)
+	for e in a.get("entries", []):
+		entries.append(e)
+	for e2 in b.get("entries", []):
+		entries.append(e2)
+	return {"seats": seats, "entries": entries}
+
+
+func _set_junkie_hover_chrome(mark_uid: int = -1, kept_hint_uid: int = -1, escalate_marks: bool = false) -> void:
+	## Escalate Marked tin → WARN and/or show Kept callout while Junkie/Spin/card is hovered.
+	if hotbar_box == null:
+		return
+	for node in hotbar_box.get_children():
+		if not (node is Control):
+			continue
+		var card: Control = node
+		var uid_n: int = _control_uid(card)
+		if card.has_method("set_junkie_warn"):
+			var warn: bool = escalate_marks and (mark_uid < 0 or uid_n == mark_uid) and _junkie_marked(uid_n)
+			card.set_junkie_warn(warn)
+		if card.has_method("set_junkie_kept_hint"):
+			card.set_junkie_kept_hint(kept_hint_uid >= 0 and uid_n == kept_hint_uid)
+
+
 func _show_spin_hover_telegraph() -> void:
 	var threat: Dictionary = HOVER_TELEGRAPH.spin_threat_ids(wheel, hotbar, player_poison, moves_left)
 	var kinds: Dictionary = threat.get("kinds", {})
@@ -29967,7 +30101,12 @@ func _show_spin_hover_telegraph() -> void:
 			entries.append({"kind": id, "hand_uid": int(uid), "label": label, "color_key": col_key})
 		if bool(info.get("hub", false)):
 			entries.append({"kind": id, "hub": true, "label": label, "color_key": col_key})
-	_present_hover_tele_spec({"seats": seats, "entries": entries}, _hover_tele_spin_pos())
+	var spec: Dictionary = {"seats": seats, "entries": entries}
+	## Junkie Keep / On Spin arcs also fire when hovering Spin.
+	if _junkie_aura_active():
+		spec = _merge_hover_specs(spec, _junkie_hover_spec())
+		_set_junkie_hover_chrome(-1, -1, true)
+	_present_hover_tele_spec(spec, _hover_tele_spin_pos())
 
 
 func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
@@ -29989,6 +30128,12 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 	var spec: Dictionary = HOVER_TELEGRAPH.item_links_spec(
 		wheel, hotbar, facing_index, it, blk, _item_grants_block(it), _item_deals_attack(it), gain, target
 	)
+	var uid_n: int = int(it.get("uid", -1))
+	var is_kept: bool = _junkie_aura_active() and _item_is_common(it) and not _junkie_marked(uid_n)
+	var is_marked: bool = _junkie_marked(uid_n)
+	if is_kept or is_marked:
+		spec = _merge_hover_specs(spec, _junkie_hover_spec())
+		_set_junkie_hover_chrome(uid_n if is_marked else -1, uid_n if is_kept else -1, is_marked)
 	_present_hover_tele_spec(spec, card_pos)
 
 
@@ -30002,6 +30147,11 @@ func _show_slice_hover_telegraph(index: int) -> void:
 		_clear_hover_telegraph()
 		return
 	var spec: Dictionary = HOVER_TELEGRAPH.slice_links_spec(wheel, index)
+	## Junkie seat → Kept Commons + Marked card (Sage / Tin arcs).
+	if index >= 0 and index < wheel.size() and typeof(wheel[index]) == TYPE_DICTIONARY:
+		if str(wheel[index].get("card_id", "")) == "junkie" and int(wheel[index].get("hp", 0)) > 0 and not _is_silenced(wheel[index]):
+			spec = _merge_hover_specs(spec, _junkie_hover_spec())
+			_set_junkie_hover_chrome(-1, -1, true)
 	## Seat-to-seat: target unused; entries carry from_seat/seat.
 	_present_hover_tele_spec(spec, _hover_tele_seat_pos(index))
 
@@ -40191,12 +40341,18 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
 		if card.has_method("set_junkie_mark"):
-			card.set_junkie_mark(_junkie_marked(uid_n), _junkie_stamp_tex())
+			## Marked: stamp + tin rim + always-on transform preview (Decay-symmetry).
+			card.set_junkie_mark(
+				_junkie_marked(uid_n),
+				_junkie_stamp_tex(),
+				_junkie_preview_name(),
+				_junkie_preview_tex()
+			)
 		if card.has_method("set_junkie_kept"):
-			## Kept cue B: sage bottom edge on Commons while Junkie lives.
+			## Kept Commons: sage rim + TL pip + KEPT pill (never a plate wash).
 			card.set_junkie_kept(
-				_junkie_aura_active() and _item_is_common(it),
-				_junkie_kept_edge_tex()
+				_junkie_aura_active() and _item_is_common(it) and not _junkie_marked(uid_n),
+				_junkie_pip_tex()
 			)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
@@ -40261,8 +40417,9 @@ func _sync_hotbar() -> void:
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
 			if stoned_n or spent_n:
 				role = ""
-			elif rust_hint or _beggar_marked(uid_n) or _junkie_marked(uid_n):
+			elif rust_hint or _beggar_marked(uid_n):
 				role = "warn"
+			## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 			elif mode_starter:
 				## Look H: focused starter keeps CHOICE aura under the overlay panel.
 				role = "choice"
@@ -40909,8 +41066,9 @@ func _reapply_hotbar_aura_roles() -> void:
 		var role := ""
 		if stoned_n or spent_n:
 			role = ""
-		elif rust_hint or _beggar_marked(uid_n) or _junkie_marked(uid_n):
+		elif rust_hint or _beggar_marked(uid_n):
 			role = "warn"
+		## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 		elif _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0:
 			role = "choice"
 		elif selector_on and uid_n != starter_uid and is_legal:
