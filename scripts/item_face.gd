@@ -33,6 +33,8 @@ const PIP_DIR := "res://assets/ui/icons/pips/"
 ## Shared icons that stay at their existing paths (not redesigned here).
 const HEART := "res://assets/ui/hub/heart_full.png"
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
+## Shark-style looping Attack (starburst + cream loop arrow). Wheel / Take use the same family.
+const BURST_LOOP := "res://assets/ui/icons/atk_burst_loop_s24_2x.png"
 const SHIELD := "res://assets/ui/icons/pips/pip_block_s24_2x.png"
 const SKULL := "res://assets/ui/icons/pips/pip_skull_s24_2x.png"
 const SKULL_HP := "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png"
@@ -99,6 +101,8 @@ static func _path_for(key: String) -> String:
 			return HEART
 		"burst", "atk", "atk_burst", "impact":
 			return BURST
+		"burst_loop", "impact_loop", "atk_loop", "loop_burst":
+			return BURST_LOOP
 		"shield", "block", "blk":
 			return SHIELD
 		"skull", "defeat":
@@ -377,6 +381,8 @@ func _make_cell(g: Dictionary, offer: bool, px: int = 0) -> Control:
 	match k:
 		"impact":
 			tex_key = "burst"
+		"impact_loop":
+			tex_key = "burst_loop"
 		"shield":
 			tex_key = "shield"
 		"heart":
