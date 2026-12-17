@@ -9,6 +9,7 @@ signal reroll_wanted
 const UX := preload("res://scripts/ux_style.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
 
 var _title
 var _sub
@@ -135,6 +136,196 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	_aura_t = 0.0
 	set_process(true)
 	_play_present_juice()
+
+
+const ITEM_BACK_NAME := "DeckDrawItemBack"
+
+## Deck-draw FX: mount pick-two with faces covered by item-back overlays until each side flips.
+## When hide_until_cue is true, modulate stays 0 until the host fades the panel in at the present beat.
+func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Control, ia: Dictionary, ib: Dictionary, hide_until_cue: bool = true) -> void:
+	if _title:
+		_title.visible = false
+		_title.text = ""
+	if _sub:
+		_sub.visible = false
+		_sub.text = ""
+	left_it = ia
+	right_it = ib
+	_busy = true
+	var t: int = int(ia.get("pack_tier", ia.get("tier", 1)))
+	if t < 1:
+		t = int(ib.get("pack_tier", ib.get("tier", 1)))
+	_tier = maxi(1, t)
+	_skin_panel(_tier)
+	for c in _row.get_children():
+		_row.remove_child(c)
+		c.queue_free()
+	_mount(a, ia)
+	if b != null:
+		var rule := PickRule.new()
+		rule.ink = _metal(_tier)
+		_row.add_child(rule)
+	_mount(b, ib)
+	modulate.a = 0.0 if hide_until_cue else 1.0
+	visible = true
+	_aura_t = 0.0
+	set_process(true)
+	## Plant backs now so the right slot never reads as an empty dark panel.
+	fx_plant_backs()
+	if not hide_until_cue:
+		fx_fade_in_panel(0.080)
+
+
+## Cover each draft face with a gold-rim item back. Right back stays until its own flip.
+func fx_plant_backs() -> void:
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		var ctl := c as Control
+		if ctl.has_method("set_hover_lift"):
+			ctl.set_hover_lift(false)
+		if ctl.has_method("set_rest_scale"):
+			ctl.set_rest_scale(Vector2.ONE)
+		ctl.pivot_offset = ctl.size * 0.5
+		ctl.scale = Vector2.ONE
+		ctl.set_meta("deck_draw_back", true)
+		if ctl.has_meta("deck_draw_flipping"):
+			ctl.remove_meta("deck_draw_flipping")
+		if ctl.has_meta("deck_draw_flipped"):
+			ctl.remove_meta("deck_draw_flipped")
+		var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
+		if back == null:
+			back = _make_item_back_overlay(_tier)
+			back.name = ITEM_BACK_NAME
+			ctl.add_child(back)
+		back.visible = true
+		back.modulate.a = 1.0
+		back.scale = Vector2.ONE
+		_fit_item_back(back, ctl)
+
+
+func _make_item_back_overlay(tier: int) -> Control:
+	var back := ItemBackOverlay.new()
+	back.setup(tier, _sack)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.z_index = 40
+	return back
+
+
+func _fit_item_back(back: Control, host: Control) -> void:
+	if back == null or host == null:
+		return
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.offset_left = 0.0
+	back.offset_top = 0.0
+	back.offset_right = 0.0
+	back.offset_bottom = 0.0
+	back.pivot_offset = host.size * 0.5
+
+
+## Panel backdrop fade (SPEC 740–820 = 80 ms QUAD_OUT). Keeps planted backs visible.
+func fx_fade_in_panel(dur: float = 0.080) -> void:
+	fx_plant_backs()
+	modulate.a = 0.0
+	visible = true
+	var tw := JuiceUi.process_tween(self, true)
+	if tw == null:
+		modulate.a = 1.0
+		return
+	tw.tween_property(self, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Deck-draw FX: open one draft card face-up (0 = left, 1 = right).
+## The FX flyer owns the sack-back half (narrows while visible). This only opens the face
+## from edge-on after that flyer is gone — never shrinks an overlay over a full-width face.
+## Fallback (no prior flyer): whole-card flip with planted back so the slot never goes empty.
+func fx_reveal_card(side: int) -> void:
+	var cards: Array = []
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		cards.append(c)
+	if side < 0 or side >= cards.size():
+		return
+	var ctl: Control = cards[side] as Control
+	## Idempotent: a side already flipping / flipped must not restart.
+	if bool(ctl.get_meta("deck_draw_flipping", false)) or bool(ctl.get_meta("deck_draw_flipped", false)):
+		return
+	ctl.set_meta("deck_draw_flipping", true)
+	if ctl.has_meta("deck_draw_back"):
+		ctl.remove_meta("deck_draw_back")
+	if ctl.has_method("set_rest_scale"):
+		ctl.set_rest_scale(Vector2.ONE)
+	ctl.pivot_offset = ctl.size * 0.5
+	var back: Control = ctl.get_node_or_null(ITEM_BACK_NAME) as Control
+	## Tween is owned by the card so left/right flips cannot kill each other.
+	var tw: Tween = ctl.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_ignore_time_scale(true)
+	## Flyer path already narrowed the sack. Face-only: drop back, open from edge-on.
+	## If a planted back is still up at full width (no flyer), flip the whole card first.
+	var need_back_half: bool = back != null and ctl.scale.x > 0.5
+	if need_back_half:
+		_fit_item_back(back, ctl)
+		back.scale = Vector2.ONE
+		back.visible = true
+		back.modulate.a = 1.0
+		ctl.scale = Vector2.ONE
+		tw.tween_property(ctl, "scale:x", 0.0, 0.040).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(back):
+				back.queue_free()
+			if is_instance_valid(ctl):
+				ctl.scale = Vector2(0.0, 1.0)
+		)
+	else:
+		if is_instance_valid(back):
+			back.queue_free()
+		ctl.scale = Vector2(0.0, 1.0)
+	## Face half: open from edge-on (40ms so left is face-up by land / right done by ~940).
+	tw.tween_property(ctl, "scale", Vector2(1.06, 1.0), 0.040).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctl, "scale", Vector2.ONE, 0.020)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(ctl):
+			ctl.set_meta("deck_draw_flipped", true)
+			if ctl.has_meta("deck_draw_flipping"):
+				ctl.remove_meta("deck_draw_flipping")
+	)
+	await AwaitUtil.bound_tween(self, tw, 90)
+
+
+## Deck-draw FX: unlock picks after the beat reaches input-ready.
+func fx_ready_input() -> void:
+	_busy = false
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if c.has_meta("deck_draw_back"):
+			c.remove_meta("deck_draw_back")
+		var back: Node = c.get_node_or_null(ITEM_BACK_NAME)
+		if back != null:
+			back.queue_free()
+		if c.has_method("set_rest_scale"):
+			c.set_rest_scale(Vector2.ONE)
+		if c.has_method("set_hover_lift"):
+			c.set_hover_lift(true)
+		(c as Control).scale = Vector2.ONE
+
+
+func card_global_centers() -> Array:
+	var out: Array = []
+	for c in _row.get_children():
+		if not (c is Control) or c is PickRule:
+			continue
+		if not ("uid" in c):
+			continue
+		var ctl := c as Control
+		out.append(ctl.get_global_rect().get_center())
+	return out
 
 
 func _play_present_juice() -> void:
@@ -395,3 +586,30 @@ class PickRule extends Control:
 		var bot := Vector2(x, maxf(8.0, size.y - 2.0))
 		draw_line(top, bot, Color("100e0c"), 12.0, true)
 		draw_line(top, bot, ink, 6.0, true)
+
+
+## Gold-rim item-card back that covers a draft face until that side's flip.
+class ItemBackOverlay extends Control:
+	const _OUTLINE := Color("100e0c")
+	const _BACK_FILL := Color("1a1410")
+	const _METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+	var _tier: int = 1
+	var _sack: Texture2D
+
+	func setup(tier: int, sack: Texture2D = null) -> void:
+		_tier = clampi(tier, 1, 3)
+		_sack = sack
+		if _sack == null and ResourceLoader.exists("res://assets/dungeon/home/loot_sack_dropped.png"):
+			_sack = load("res://assets/dungeon/home/loot_sack_dropped.png")
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, _BACK_FILL, true)
+		draw_rect(r, _OUTLINE, false, 2.0)
+		var metal: Color = _METAL[clampi(_tier, 1, 3) - 1]
+		draw_rect(r.grow(-2.0), metal, false, 4.0)
+		if _sack != null:
+			var icon := Vector2(64, 64)
+			draw_texture_rect(_sack, Rect2((size - icon) * 0.5, icon), false)

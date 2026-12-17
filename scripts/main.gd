@@ -61,6 +61,7 @@ const ABILITY_FX := preload("res://scripts/ability_fx.gd")
 const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+const DECK_DRAW_FX := preload("res://scripts/fx/deck_draw_fx.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
 const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
@@ -925,6 +926,12 @@ var _hotbar_inserting: bool = false
 var _hotbar_slide_tw: Tween
 var _hotbar_sliding: Array = []
 var delve_draft_ui
+## Approved dungeon-deck draw FX (card flip → seat + pick-two). Null when switch is off at boot.
+var deck_draw_fx
+## True when deck_draw_fx already presented the pick-two; _fill_delve_hole waits instead of re-presenting.
+var _deck_draw_fx_armed_pick: bool = false
+## Scratch for deck-draw FX callbacks (seat / flip / present) — avoids multiline lambdas in dicts.
+var _deck_draw_fx_ctx: Dictionary = {}
 var hotbar_wrap: MarginContainer
 var btn_wrap: MarginContainer
 var hotbar_panel: PanelContainer
@@ -1951,6 +1958,8 @@ func _build_ui() -> void:
 	ability_slash = ABILITY_SLASH.new()
 	slash_layer.add_child(ability_slash)
 	ability_slash.setup(art)
+	if DECK_DRAW_FX.is_enabled():
+		deck_draw_fx = DECK_DRAW_FX.attach(slash_layer)
 	if ability_slash.has_signal("drain_finished"):
 		ability_slash.drain_finished.connect(_on_slash_drain_finished)
 	intent_plate = INTENT_PLATE.new()
@@ -7842,31 +7851,39 @@ func _delve_recover_stranded(reason: String) -> void:
 	await _delve_abort_to_cabin(reason)
 
 
-func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false) -> void:
+func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false) -> void:
 	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
 		return
 	var picked: Dictionary = {}
 	var flyer: Control = null
+	var reuse_presented: bool = already_presented
+	var skip_open_sfx: bool = already_presented
 	while true:
-		var pair: Array = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
-		if pair.is_empty():
-			_delve_reshuffle_items()
+		var pair: Array = []
+		if reuse_presented and not _delve_pair.is_empty():
+			pair = _delve_pair.duplicate()
+		else:
 			pair = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
-		if pair.is_empty():
-			return
-		_delve_pair = pair
+			if pair.is_empty():
+				_delve_reshuffle_items()
+				pair = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
+			if pair.is_empty():
+				return
+			_delve_pair = pair
 		if delve_draft_ui == null:
 			return
-		var a: Control = _delve_draft_card(pair[0])
-		var b: Control = Control.new()
-		var ib: Dictionary = pair[0]
-		if pair.size() > 1:
-			b = _delve_draft_card(pair[1])
-			ib = pair[1]
-		else:
-			b.custom_minimum_size = Vector2(236, 340)
-			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		delve_draft_ui.present(title, sub, a, b, pair[0], ib)
+		if not reuse_presented:
+			var a: Control = _delve_draft_card(pair[0])
+			var b: Control = Control.new()
+			var ib: Dictionary = pair[0]
+			if pair.size() > 1:
+				b = _delve_draft_card(pair[1])
+				ib = pair[1]
+			else:
+				b.custom_minimum_size = Vector2(236, 340)
+				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			delve_draft_ui.present(title, sub, a, b, pair[0], ib)
+		reuse_presented = false
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
 		var charges := _campaign_rerolls() if allow_reroll else 0
 		if delve_draft_ui.has_method("set_reroll"):
@@ -7891,9 +7908,10 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			return
 		_layout_play_field()
 		_refresh()
-		if sfx:
+		if sfx and not skip_open_sfx:
 			sfx.play("book", -10.0)
 			sfx.play("open", -14.0)
+		skip_open_sfx = false
 		var epoch: int = _loot_epoch
 		var token: int = _undo_gen
 		var decision: Dictionary = await _campaign_draft_decision()
@@ -8388,13 +8406,27 @@ func _fill_delve_hole(i: int) -> void:
 	## Hole-fill already seated them from the deck; skip the pick-2 loot draft.
 	var arriver_id: String = str(arriver.get("card_id", ""))
 	if BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
+		_deck_draw_fx_armed_pick = false
 		return
 	## Headless / Logic QA: seat the monster; skip the pick-2 wait so combat
 	## selftests can prove refill without a human draft click.
 	if _qa_busy() or _qa_instant():
+		_deck_draw_fx_armed_pick = false
 		return
 	var t: int = _tier_of(arriver)
 	var who: String = "?" if _monster_shrouded(arriver) else str(arriver.get("name", "Monster"))
+	if _deck_draw_fx_armed_pick:
+		## Deck-draw FX already presented the pair; only wait for the pick.
+		_deck_draw_fx_armed_pick = false
+		await _delve_offer_pick(
+			PLAYER_COPY.text("challenge.pick_loot", "Loot"),
+			"%s  ·  %s" % [who, PLAYER_COPY.monster_rank_name(t)],
+			t,
+			true,
+			false,
+			true
+		)
+		return
 	if sfx:
 		sfx.play("open", -8.0)
 		sfx.play("bong", -14.0, 1.1)
@@ -8532,11 +8564,250 @@ func _brick_open_until_full(origin: int) -> void:
 	_brick_flood_from = -1
 
 
+## Mid-dungeon deck draw with the approved flip FX. Wheel hole-to-top runs first; no ability_slash.
+func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
+	if delve_deck.is_empty() or index < 0 or index >= wheel.size():
+		return
+	if not bool(wheel[index].get("delve_hole", false)):
+		return
+	if wheel_view:
+		if PlaytestUx.keep_face_after_neighbor_hole() and _live_facing_seat() >= 0:
+			await wheel_view.recenter_on(_live_facing_seat(), 0.28)
+		else:
+			await wheel_view.rotate_index_to_top(index, 0.42)
+		if _undo_stale(token):
+			return
+	if delve_deck.is_empty() or index < 0 or index >= wheel.size():
+		return
+	if not bool(wheel[index].get("delve_hole", false)):
+		return
+	var was_shrouded: bool = dungeon_deck_ui != null and bool(dungeon_deck_ui.shroud_top)
+	var raw: Variant = delve_deck.pop_front()
+	var nid: String = _deck_card_id(raw)
+	## Consume the top visual card first (keeps busy so set_peek does not flash the next face).
+	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_begin_draw"):
+		dungeon_deck_ui.fx_begin_draw()
+	## Peek must show the *next* card before the FX flips the new top face-up.
+	_sync_delve_peek()
+	var mystery_draw: bool = _index_beside_active_phantom(index)
+	var tier: int = _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1)))
+	var mname: String = _title_case(str(monsters_by_id.get(nid, {}).get("name", nid)))
+	var mtex: Texture2D = null
+	if art != null and not mystery_draw:
+		mtex = art.monster_still(nid)
+	var seat_pt: Vector2 = Vector2(840, 76)
+	if wheel_view != null and wheel_view.has_method("slice_portrait_global"):
+		seat_pt = wheel_view.slice_portrait_global(index)
+	var wheel_rect := Rect2()
+	if wheel_view != null:
+		wheel_rect = wheel_view.get_global_rect()
+	## Pre-build loot pair when this arriver will open pick-two (not tokens / QA).
+	var will_loot: bool = not BucketRules.is_token(monsters_by_id.get(nid, {}))
+	if _qa_busy() or _qa_instant():
+		will_loot = false
+	var pair: Array = []
+	var item_dests: Array = []
+	if will_loot and delve_draft_ui != null:
+		pair = _delve_draw_pair(tier)
+		if pair.is_empty():
+			_delve_reshuffle_items()
+			pair = _delve_draw_pair(tier)
+		if not pair.is_empty():
+			_delve_pair = pair
+			var a: Control = _delve_draft_card(pair[0])
+			var b: Control = Control.new()
+			var ib: Dictionary = pair[0]
+			if pair.size() > 1:
+				b = _delve_draft_card(pair[1])
+				ib = pair[1]
+			else:
+				b.custom_minimum_size = Vector2(236, 340)
+				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			## Place panel so flyer targets match real card centers.
+			_layout_play_field()
+			if delve_draft_ui.has_method("present_for_fx"):
+				delve_draft_ui.present_for_fx(
+					PLAYER_COPY.text("challenge.pick_loot", "Loot"),
+					"%s  ·  %s" % ["?" if mystery_draw else mname, PLAYER_COPY.monster_rank_name(tier)],
+					a,
+					b,
+					pair[0],
+					ib,
+					true
+				)
+			else:
+				delve_draft_ui.present(
+					PLAYER_COPY.text("challenge.pick_loot", "Loot"),
+					"%s  ·  %s" % ["?" if mystery_draw else mname, PLAYER_COPY.monster_rank_name(tier)],
+					a,
+					b,
+					pair[0],
+					ib
+				)
+				delve_draft_ui.modulate.a = 0.0
+			await get_tree().process_frame
+			await get_tree().process_frame
+			## Layout may move cards — re-plant backs and re-read flyer destinations.
+			if delve_draft_ui.has_method("fx_plant_backs"):
+				delve_draft_ui.fx_plant_backs()
+			if delve_draft_ui.has_method("card_global_centers"):
+				item_dests = delve_draft_ui.card_global_centers()
+			_deck_draw_fx_armed_pick = not pair.is_empty()
+	_deck_draw_fx_ctx = {
+		"token": token,
+		"index": index,
+		"nid": nid,
+		"raw": raw,
+		"seated": false,
+	}
+	var result: Dictionary = await deck_draw_fx.play({
+		"sfx": sfx,
+		"deck": dungeon_deck_ui,
+		"host": self,
+		"wheel": wheel_view,
+		"wheel_rect": wheel_rect,
+		"seat_global": seat_pt,
+		"tier": tier,
+		"hidden": mystery_draw or was_shrouded,
+		"monster_tex": mtex,
+		"monster_name": "?" if mystery_draw else mname,
+		"item_dests": item_dests,
+		"stale": Callable(self, "_deck_draw_fx_stale"),
+		"on_present_draft": Callable(self, "_deck_draw_fx_present"),
+		"on_seat": Callable(self, "_deck_draw_fx_seat"),
+		## Per-side: left 780–860, right 860–940 (flyer back half, then face open).
+		"on_flip_item": Callable(self, "_deck_draw_fx_flip_item"),
+		"on_input_ready": Callable(self, "_deck_draw_fx_input_ready"),
+	})
+	if _undo_stale(token):
+		_deck_draw_fx_armed_pick = false
+		_deck_draw_fx_ctx.clear()
+		if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
+			dungeon_deck_ui.fx_abort()
+		if delve_draft_ui:
+			delve_draft_ui.hide_draft()
+		return
+	if dungeon_deck_ui != null and not dungeon_deck_ui.is_busy():
+		dungeon_deck_ui.set_count(delve_deck.size())
+		_sync_delve_peek()
+	if not bool(_deck_draw_fx_ctx.get("seated", false)):
+		## FX aborted before seat — fall back so the hole does not stick.
+		if index >= 0 and index < wheel.size() and bool(wheel[index].get("delve_hole", false)):
+			await _seat_opener(index, nid, "draft")
+			if typeof(raw) == TYPE_DICTIONARY:
+				_apply_deck_scars(index, raw)
+			_refresh()
+	if not bool(result.get("draft_presented", false)):
+		_deck_draw_fx_armed_pick = false
+	_deck_draw_fx_ctx.clear()
+	if phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "spinning":
+		await _maybe_leech_takeovers()
+
+
+func _deck_draw_fx_stale() -> bool:
+	return _undo_stale(int(_deck_draw_fx_ctx.get("token", -1)))
+
+
+func _deck_draw_fx_present() -> void:
+	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
+		return
+	## SPEC 740–820: fade panel in; planted item backs cover faces until each flip.
+	if delve_draft_ui.has_method("fx_fade_in_panel"):
+		delve_draft_ui.fx_fade_in_panel(0.080)
+	else:
+		if delve_draft_ui.has_method("fx_plant_backs"):
+			delve_draft_ui.fx_plant_backs()
+		delve_draft_ui.modulate.a = 1.0
+
+
+func _deck_draw_fx_seat() -> void:
+	## Commit the monster into the open hole without awaiting enter-gains.
+	## Those spawns can run after the beat; awaiting them stretched the FX tail.
+	var token: int = int(_deck_draw_fx_ctx.get("token", -1))
+	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	var raw: Variant = _deck_draw_fx_ctx.get("raw", null)
+	if _undo_stale(token):
+		return
+	if index < 0 or index >= wheel.size() or not bool(wheel[index].get("delve_hole", false)):
+		return
+	## Inline the seat commit from _seat_opener (no await on gains).
+	if _phantom_hold_enter:
+		var held: Dictionary = _make_monster(nid)
+		held["slot"] = SLOT_ORDER[index]
+		held["spin_locked"] = false
+		_stamp_pack(held, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
+		wheel[index] = held
+		_sync_wheel_stats()
+		wheel[index]["enter_pending"] = true
+		_deck_draw_fx_ctx["seated"] = true
+		_refresh()
+		return
+	var m: Dictionary = _make_monster(nid)
+	m["slot"] = SLOT_ORDER[index]
+	m["spin_locked"] = false
+	_stamp_pack(m, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
+	wheel[index] = m
+	_sync_wheel_stats()
+	if not _monster_shrouded(wheel[index]):
+		_log("on_place", "%s → %s" % [m["name"], m["slot"]])
+	if typeof(raw) == TYPE_DICTIONARY:
+		_apply_deck_scars(index, raw)
+	if wheel_view:
+		if wheel_view.slay_index == index:
+			wheel_view.clear_slay()
+		_stamp_atk_variants()
+		var keep_face: int = _live_facing_seat()
+		if PlaytestUx.keep_face_after_neighbor_hole() and keep_face >= 0:
+			wheel_view.set_slices(wheel, keep_face, "none")
+		else:
+			wheel_view.set_slices(wheel, -1, "none")
+		## Land flourish lives in the FX; skip the old pulse_arrive burst.
+	_deck_draw_fx_ctx["seated"] = true
+	_refresh()
+	## Enter-gains / phantom shuffle: fire-and-forget so the beat can settle.
+	_deck_draw_fx_enter_gains(index)
+
+
+func _deck_draw_fx_enter_gains(index: int) -> void:
+	await _maybe_enter_gains(index)
+	if index >= 0 and index < wheel.size() and str(wheel[index].get("card_id", "")) == "phantom":
+		await _phantom_shuffle_seats()
+
+
+func _deck_draw_fx_flip_item(side: int) -> void:
+	## One side only. Deck-draw FX staggers left then right so the flips overlap.
+	## Fire-and-forget from the FX cue — do not await here or left/right serialize.
+	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
+		return
+	if delve_draft_ui.has_method("fx_reveal_card"):
+		delve_draft_ui.fx_reveal_card(side)
+
+
+func _deck_draw_fx_flip_items() -> void:
+	## Legacy batch path (reduce-motion / old callers). Prefer _deck_draw_fx_flip_item.
+	if delve_draft_ui == null or not _deck_draw_fx_armed_pick:
+		return
+	if delve_draft_ui.has_method("fx_reveal_card"):
+		await delve_draft_ui.fx_reveal_card(0)
+		await delve_draft_ui.fx_reveal_card(1)
+
+
+func _deck_draw_fx_input_ready() -> void:
+	if delve_draft_ui != null and delve_draft_ui.has_method("fx_ready_input"):
+		delve_draft_ui.fx_ready_input()
+
+
 func _delve_refill_or_collapse(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
 	var token: int = _undo_gen
+	_deck_draw_fx_armed_pick = false
 	if not delve_deck.is_empty() and not _brick_blocks_entry():
+		## Approved deck-draw FX: rotate hole to top first, then flip/seat (no portrait callout).
+		if DECK_DRAW_FX.is_enabled() and deck_draw_fx != null:
+			await _delve_refill_with_deck_draw_fx(index, token)
+			return
 		if dungeon_deck_ui:
 			if wheel_view:
 				dungeon_deck_ui.entry_global = wheel_view.slice_portrait_global(index)
@@ -14970,6 +15241,11 @@ func _undo_kill_motion() -> void:
 		combat_stage.busy = false
 	if ability_slash != null and ability_slash.has_method("abort_all"):
 		ability_slash.abort_all()
+	if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
+		deck_draw_fx.halt()
+	_deck_draw_fx_armed_pick = false
+	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
+		dungeon_deck_ui.fx_abort()
 	if _courier:
 		_courier.visible = false
 		_clear_courier_gear()
