@@ -223,6 +223,7 @@ const ITEM_OPS := {
 	"echo_bell": {"kind": "echo"},
 	"boomerang": {"kind": "atk_next_spin_keep", "n": 3},
 	"quiet_bell": {"kind": "quiet"},
+	"bola": {"kind": "bola", "n": 4},
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
 	"abacus": {"kind": "blk_cycle"},
@@ -1364,6 +1365,7 @@ func _load_textures() -> void:
 		"caltrops": _tex("res://assets/icons/footprints.svg"),
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
+		"bola": _tex("res://assets/icons/ban.svg"),
 		"net": _tex("res://assets/icons/link.svg"),
 		"iron_chain": _tex("res://assets/icons/link.svg"),
 		"counting_beads": _tex("res://assets/icons/sparkles.svg"),
@@ -15944,6 +15946,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		_hero_swipe_armed = true
 	elif kind == "recipe" and ITEM_RECIPE.has_verb(ops, "attack"):
 		_hero_swipe_armed = true
+	elif kind == "bola" and _bola_outcome() == "damage":
+		_hero_swipe_armed = true
 	elif not kind.begins_with("atk"):
 		_player_play("use")
 	var fx_at: Vector2 = _item_fx_dest(kind)
@@ -15952,6 +15956,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 	if kind == "chakram":
 		fx_at = _slice_hp_pos(facing_index) if bool(chakram_h.get("atk", false)) else _hub_blk_pos()
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
+		fx_at = _slice_hp_pos(facing_index)
+	elif kind == "bola" and _bola_outcome() == "damage":
 		fx_at = _slice_hp_pos(facing_index)
 	await _announce_item_use(it, fx_at)
 	if str(it.get("card_id", "")) == "miasma" or kind == "miasma":
@@ -16558,6 +16564,37 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if sfx:
 				sfx.play("cloth", -8.0)
 				sfx.play("pluck", -10.0, 0.85)
+		"bola":
+			## Lethal → Silence (no Damage, no Bodyguard). Non-lethal → normal 4 Damage path.
+			## Already Silenced / can't Silence + lethal → noop (item still spent below).
+			var bola_out: String = _bola_outcome()
+			if bola_out == "silence":
+				await _play_bola_tangle_fx()
+				_apply_bola_silence(m)
+				_log("on_item_use", str(it["name"]))
+				_log("on_resolve", "silenced %s" % str(m.get("card_id", "")))
+				if sfx:
+					sfx.play_event(&"item.hit.bola_silence")
+			elif bola_out == "noop":
+				_log("on_item_use", str(it["name"]))
+				_log("on_resolve", "bola no effect")
+				if sfx:
+					sfx.play("glass", -8.0, 0.85)
+			else:
+				var bola_n: int = int(ops.get("n", 4))
+				last_item_atk = bola_n
+				if sfx:
+					sfx.play_event(&"item.hit.bola_dmg")
+				await _play_item_strike_fx(it)
+				var bola_ended: bool = await _deal_atk(bola_n)
+				if not bola_ended:
+					_log("on_item_use", str(it["name"]))
+					_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bola_n, wheel[facing_index]["hp"]])
+				if bola_ended:
+					it["spent"] = true
+					await _count_item_use()
+					_toss_item(int(it["uid"]), false)
+					return
 		"atk_exact_keep":
 			var chain_n: int = _chain_atk(it)
 			last_item_atk = chain_n
@@ -22633,7 +22670,7 @@ func _item_fx_dest(kind: String) -> Vector2:
 		return _hub_blk_pos()
 	if kind.begins_with("heal") or kind == "napalm":
 		return _hub_hp_pos()
-	if kind == "quiet" or kind == "atk_zero" or kind == "atk_drop":
+	if kind == "quiet" or kind == "bola" or kind == "atk_zero" or kind == "atk_drop":
 		return _slice_from(facing_index)
 	return _hub_hp_pos()
 
@@ -24946,6 +24983,105 @@ func _mark_silenced(s: Dictionary, on: bool = true) -> void:
 		silenced[key] = true
 	else:
 		silenced.erase(key)
+
+
+## Quiet Bell refuse rules (shrouded / already quiet-belled / no unique ability unless Kiss).
+func _can_silence_like_quiet(m: Dictionary) -> bool:
+	if m.is_empty() or str(m.get("kind", "")) != "monster":
+		return false
+	var qid: String = str(m.get("card_id", ""))
+	var kiss_live: bool = bool(m.get("kiss_lifelink", false))
+	if _monster_shrouded(m) or _is_quiet_belled(m):
+		return false
+	if not _has_unique_ability(qid) and not kiss_live:
+		return false
+	return true
+
+
+## Facing-enemy Damage after Attack modifiers (Arrow Head / Twins / floors / immunities).
+## Bodyguard redirect is intentionally excluded — lethal Silence checks the face only.
+func _bola_hit_total(index: int = -1) -> int:
+	var at: int = facing_index if index < 0 else index
+	if at < 0 or at >= wheel.size():
+		return 0
+	var m: Dictionary = wheel[at]
+	if _atk_immune(m) or _undying(m):
+		return 0
+	var dmg: int = _atk_with_head(4)
+	var procs: int = 2 if _twins_double_atk(at, dmg) else 1
+	var total: int = 0
+	for _p in range(procs):
+		total += _anvil_floor(m, dmg)
+	return total
+
+
+## "damage" | "silence" | "noop" — live telegraph + resolve share this.
+func _bola_outcome(index: int = -1) -> String:
+	var at: int = facing_index if index < 0 else index
+	if at < 0 or at >= wheel.size() or phase != "fighting":
+		return "noop"
+	var m: Dictionary = wheel[at]
+	if str(m.get("kind", "")) != "monster":
+		return "noop"
+	var hp_now: int = int(m.get("hp", 0))
+	if hp_now <= 0:
+		return "noop"
+	var hit: int = _bola_hit_total(at)
+	var lethal: bool = hit >= hp_now
+	if lethal:
+		## Already Silenced (Quiet Bell or Kiss) or Quiet Bell would refuse → no effect.
+		if _is_silenced(m) or not _can_silence_like_quiet(m):
+			return "noop"
+		return "silence"
+	return "damage"
+
+
+func _apply_bola_silence(m: Dictionary) -> void:
+	var qid: String = str(m.get("card_id", ""))
+	_mark_silenced(m, true)
+	m["kiss_lifelink"] = false
+	wheel[facing_index] = m
+	if qid == "zombie":
+		keep_blocked_this_fight = false
+		_decay_clear_all()
+	if qid == "beggar":
+		m["beggar_mark"] = -1
+		wheel[facing_index] = m
+	## Same Quiet Bell cleanup when Silence lands on Junkie (Hoarder).
+	if qid == "junkie":
+		m["junkie_mark"] = -1
+		wheel[facing_index] = m
+	if qid == "kobold_trapper":
+		_trapper_clear_marks(int(m.get("seat_uid", -1)))
+	_sync_wheel_stats()
+
+
+## Silence-hit impact only (bola_tangle). Damage hits keep the normal strike / hit burst.
+func _play_bola_tangle_fx() -> void:
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("bola_tangle")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("bola_tangle")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO:
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 12.0, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
 
 
 func _is_quiet_belled(who) -> bool:
@@ -29010,7 +29146,7 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if rotate_node and frames.size() > 0:
 		play_frames = [frames[0]]
 	var fps: float = 12.0
-	var loop: bool = rotate_node or cid == "shuriken"
+	var loop: bool = rotate_node or cid == "shuriken" or cid == "bola"
 	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, play_frames, start, 4.0, fps, loop, 46)
 	if spr == null:
 		return
@@ -31346,6 +31482,14 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "random"), _fg("shield", "6"), _fg("heart", "−2")]]
 		"quiet_bell":
 			return [[_fg("icon", "", "", "", "", "ban")]]
+		"bola":
+			## Live telegraph: Damage number, Silence icon, or grey no-effect.
+			var bola_face: String = _bola_outcome() if phase == "fighting" and facing_index >= 0 else "damage"
+			if bola_face == "silence":
+				return [[_fg("icon", "", "purple", "", "", "silence")]]
+			if bola_face == "noop":
+				return [[_fg("icon", "", "grey", "", "", "silence")]]
+			return [[_fg("impact", n if n != "" else "4")]]
 		"hex":
 			return [[_fg("skull", n)]]
 		"toll":
@@ -31750,6 +31894,18 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and _has_unique_ability(str(m.get("card_id", ""))) and not _is_silenced(m)
+		"bola":
+			## Always clickable in a fight; outcome swaps Damage / Silence / no-effect.
+			var bola_o: String = _bola_outcome() if fighting else "damage"
+			out["kind"] = "ATK" if bola_o == "damage" else "SKIP"
+			out["n"] = int(ops.get("n", 4))
+			out["number"] = str(out["n"]) if bola_o == "damage" else ""
+			out["note"] = "Silence" if bola_o == "silence" else ("—" if bola_o == "noop" else "")
+			out["can_use"] = fighting
+			if bola_o == "silence":
+				out["fill"] = Color("3a2450")
+			elif bola_o == "noop":
+				out["fill"] = Color("3a2a38")
 		"player_flee_keep":
 			out["kind"] = "HP"
 			out["number"] = "−1"
@@ -32739,6 +32895,23 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				if int(wheel[facing_index].get("hp", 0)) - stotal <= 0:
 					if str(wheel[facing_index].get("card_id", "")) != "wick" or _is_silenced(wheel[facing_index]):
 						p[facing_index]["kill"] = true
+		"bola":
+			if bool(view.get("can_use", false)):
+				var bola_prev: String = _bola_outcome()
+				if bola_prev == "silence":
+					## Ring the face (no HP/kill ghost) — Silence instead of Defeat.
+					var sil_slot: Dictionary = p.get(facing_index, {})
+					sil_slot["who"] = true
+					sil_slot.erase("hp")
+					sil_slot.erase("kill")
+					p[facing_index] = sil_slot
+				elif bola_prev == "damage" and not _atk_immune(wheel[facing_index]):
+					var bdmg: int = _bola_hit_total()
+					p[facing_index] = {"hp": -bdmg}
+					## Lethal Damage path never reaches here (outcome would be silence/noop).
+					if str(wheel[facing_index].get("card_id", "")) == "slime_boss":
+						p[facing_index]["atk"] = -bdmg
+				## noop: no ghost damage / kill / who ring
 		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_draw_on_defeat":
 			var drop_prev := false
 			var blk_only_prev := false
@@ -33062,6 +33235,7 @@ func _rewrite_keywords(raw: String, colored: bool, num_hex: String, with_icon: b
 		"decayed", "decay",
 		"hex", "toll", "curse", "beggar",
 		"shrouded", "shroud",
+		"silenced", "silence",
 		"spinning", "spins", "spun", "spin",
 		"random",
 		"always",
@@ -33787,6 +33961,18 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
+		"bola":
+			var bola_look: String = _bola_outcome() if fighting else "damage"
+			if bola_look == "silence":
+				out["value"] = _value_bb("Silence", "", var_c)
+				out["equation"] = "Would Defeat — Silence instead"
+			elif bola_look == "noop":
+				out["value"] = _value_bb("—", "", var_c)
+				out["equation"] = "No effect"
+				out["warn"] = "Can't Silence, and that hit would Defeat them."
+			else:
+				out["value"] = _value_bb("Damage", str(int(ops.get("n", 4))), atk_c)
+			out["body"] = str(it.get("ability", ""))
 		"player_flee_keep":
 			out["value"] = _value_bb("Flee", "−1", hp_c)
 			out["equation"] = "You Flee, then lose 1 HP. This stays."
@@ -37530,17 +37716,21 @@ func _sync_hotbar() -> void:
 		var hex_good: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
 		## Recycler armed (next discard returns): mint/green glow like Hex@1 — not gold READY.
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
+		var bola_sil: bool = str(it.get("card_id", "")) == "bola" and str(_ops_of(it).get("kind", "")) == "bola" and _bola_outcome() == "silence"
+		var bola_noop: bool = str(it.get("card_id", "")) == "bola" and str(_ops_of(it).get("kind", "")) == "bola" and _bola_outcome() == "noop"
 		if card.has_method("set_danger"):
 			card.set_danger(toll_lethal)
 		if card.has_method("set_hex_good"):
-			card.set_hex_good(hex_good or rec_ready)
+			card.set_hex_good(hex_good or rec_ready or bola_sil)
 		if card.has_method("set_num_color"):
 			if pn > 0:
 				card.set_num_color(Color("9a9a9a"))
-			elif hex_good or rec_ready:
-				card.set_num_color(Color("5FD3A0"))
+			elif hex_good or rec_ready or bola_sil:
+				card.set_num_color(Color("5FD3A0") if not bola_sil else Color("B48CFF"))
 			elif toll_lethal:
 				card.set_num_color(Color("C41E1E"))
+			elif bola_noop:
+				card.set_num_color(Color("9a9a9a"))
 			else:
 				card.set_num_color(_num_color(str(view.get("kind", "ATK"))))
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -37903,6 +38093,8 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	var toll_lethal_spawn: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
 	var hex_good_spawn: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
 	var rec_ready_spawn: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
+	var bola_sil_spawn: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
+	var bola_noop_spawn: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "noop"
 	## Recycler armed = mint glow (hex_good path), not gold READY.
 	if card.has_method("set_aura_role"):
 		card.set_aura_role("")
@@ -37927,8 +38119,12 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	if card.has_method("set_danger"):
 		card.set_danger(toll_lethal_spawn)
 	if card.has_method("set_hex_good"):
-		card.set_hex_good(hex_good_spawn or rec_ready_spawn)
-	if (hex_good_spawn or rec_ready_spawn) and card.has_method("set_num_color"):
+		card.set_hex_good(hex_good_spawn or rec_ready_spawn or bola_sil_spawn)
+	if bola_sil_spawn and card.has_method("set_num_color"):
+		card.set_num_color(Color("B48CFF"))
+	elif bola_noop_spawn and card.has_method("set_num_color"):
+		card.set_num_color(Color("9a9a9a"))
+	elif (hex_good_spawn or rec_ready_spawn) and card.has_method("set_num_color"):
 		card.set_num_color(Color("5FD3A0"))
 	elif toll_lethal_spawn and card.has_method("set_num_color"):
 		card.set_num_color(Color("C41E1E"))
@@ -38183,14 +38379,19 @@ func _reapply_hotbar_aura_roles() -> void:
 			card.set_danger(toll_lethal_re)
 		if card.has_method("set_hex_good"):
 			var hex_good_re: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
-			card.set_hex_good(hex_good_re or rec_ready)
+			var bola_sil_re: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
+			card.set_hex_good(hex_good_re or rec_ready or bola_sil_re)
 		if card.has_method("set_num_color"):
 			var cid_re: String = str(it.get("card_id", ""))
 			if cid_re == "toll" and int(it.get("toll_n", 0)) == 1:
 				card.set_num_color(Color("C41E1E"))
+			elif cid_re == "bola" and _bola_outcome() == "silence":
+				card.set_num_color(Color("B48CFF"))
+			elif cid_re == "bola" and _bola_outcome() == "noop":
+				card.set_num_color(Color("9a9a9a"))
 			elif (cid_re == "hex" and int(it.get("hex_n", 0)) == 1) or rec_ready:
 				card.set_num_color(Color("5FD3A0"))
-			elif cid_re == "spinning_top" or cid_re == "toll" or cid_re == "hex" or cid_re == "recycler":
+			elif cid_re == "spinning_top" or cid_re == "toll" or cid_re == "hex" or cid_re == "recycler" or cid_re == "bola":
 				var pn_re: int = int(it.get("petrify_n", 0))
 				if pn_re > 0:
 					card.set_num_color(Color("9a9a9a"))
