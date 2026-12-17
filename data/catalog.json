@@ -7170,7 +7170,7 @@
 			"card_color": "",
 			"count": 1,
 			"defined": "Swing count starts at 1 (Hydra-style multi-hit: each swing deals printed Attack 2, Block per swing). On every Spin while alive anywhere on the wheel and unsilenced, gain +1 swing (Flee auto-spin counts; Move and hatch do not). A swing gained this Spin applies to Take on this same landing. Immediately after a swing gain, and after any HP change to this seat (_deal_atk_at / _chip_hp / _heal_monster), if swings exactly equal current HP (not >=), full normal Defeat (HP 0, _note_death, sweep/slay, mobs_defeated). Silenced: no swing gain and no death check (_hit_count stays 1). Counter lives on the monster dict for Polymorph/undo.",
-			"exceptions": "Silence: no swing gain, no Winded death check, one swing only. Exact equal only (swings > HP does not kill). Art wired.",
+			"exceptions": "Silence: no swing gain, no Winded death check, one swing only. Exact equal only (swings > HP does not kill). Art v2 wired.",
 			"explainer": "On every Spin, gain one more Attack swing. When your swing count exactly matches your HP, you Die.",
 			"flags": {
 				"art": true,
