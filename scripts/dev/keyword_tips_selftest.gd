@@ -38,7 +38,7 @@ func _check_defs_roundtrip() -> bool:
 	var before: Dictionary = {}
 	for id in KeywordDefs.all_ids():
 		before[id] = KeywordDefs.entry(id)
-	failed = _check("defs_count_29", before.size() == 29) or failed
+	failed = _check("defs_count_30", before.size() == 30) or failed
 	failed = _check("defs_save", KeywordDefs.save_all(before)) or failed
 	KeywordDefs.reload(true)
 	for id in KeywordDefs.all_ids():
@@ -63,6 +63,7 @@ func _check_def_of_matches_json() -> bool:
 		"flee": "Spin immediately without resolving combat.",
 		"neighbor": "Adjacent on the wheel.",
 		"keep": "Stays in your hand when used (Usable once per Spin)",
+		"silence": "Loses its unique ability for the rest of this Dungeon.",
 		"attack": "",
 	}
 	for id in expect.keys():
@@ -70,7 +71,9 @@ func _check_def_of_matches_json() -> bool:
 		failed = _check("json_%s" % id, KeywordDefs.def_of(id) == str(expect[id])) or failed
 	failed = _check("title_neighbor", KeywordDefs.title_of("neighbor") == "Neighbor") or failed
 	failed = _check("title_keep", KeywordDefs.title_of("keep") == "Keep") or failed
+	failed = _check("title_silence", KeywordDefs.title_of("silence") == "Silence") or failed
 	failed = _check("title_attack", KeywordDefs.title_of("attack") == "Attack") or failed
+	failed = _check("silence_stem", UxStyle.def_id_of("Silence") == "silence" and UxStyle.def_id_of("Silenced") == "silence") or failed
 	failed = _check("attack_hidden", not KeywordDefs.player_shows("attack")) or failed
 	failed = _check("block_hidden", not KeywordDefs.player_shows("block")) or failed
 	failed = _check("spin_shown", KeywordDefs.player_shows("spin")) or failed

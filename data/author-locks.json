@@ -3672,6 +3672,21 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"item:bola": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Bola"
 		}
 	},
 	"id": "boss-rush-author-locks",

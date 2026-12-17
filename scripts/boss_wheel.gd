@@ -58,6 +58,7 @@ const MEDAL_OF := {
 	"zombie": "ban",
 	"hollow": "users",
 	"beggar": "layers",
+	"junkie": "layers",
 	"wick": "trending",
 	"anvil": "mountain",
 	"vampire": "heart",
