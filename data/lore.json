@@ -875,6 +875,12 @@
 			"status": "live",
 			"words": 34.0
 		},
+		"cloud_of_daggers": {
+			"entry": "A swarm of knives that rides the wheel like weather. Each turn it grows another cut. When the cuts equal the cloud's own strength, it tears itself apart. I have learned not to wait for that.",
+			"name_ref": "Cloud of Daggers",
+			"status": "live",
+			"words": 42.0
+		},
 		"collector": {
 			"entry": "A colleague, by the look of the white coat. When any other creature falls he has it in a sack before I have lowered my arm, and hands the sack to me. He is the worse for it each time. I have never seen him keep one. I asked what it is he collects, and he had to think.",
 			"name_ref": "Collector",
