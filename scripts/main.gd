@@ -959,7 +959,7 @@ var _hotbar_inserting: bool = false
 var _hotbar_slide_tw: Tween
 var _hotbar_sliding: Array = []
 var delve_draft_ui
-## Approved dungeon-deck draw FX (card flip → seat + pick-two). Null when switch is off at boot.
+## Approved dungeon-deck draw FX (card flip → pick-two → drop + on-enter). Null when switch is off at boot.
 var deck_draw_fx
 ## True when deck_draw_fx already presented the pick-two; _fill_delve_hole waits instead of re-presenting.
 var _deck_draw_fx_armed_pick: bool = false
@@ -7925,9 +7925,9 @@ func _delve_recover_stranded(reason: String) -> void:
 	await _delve_abort_to_cabin(reason)
 
 
-func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false) -> void:
+func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false) -> bool:
 	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
-		return
+		return false
 	var picked: Dictionary = {}
 	var flyer: Control = null
 	var reuse_presented: bool = already_presented
@@ -7942,10 +7942,10 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 				_delve_reshuffle_items()
 				pair = _campaign_draw_pair(tier) if allow_reroll else _delve_draw_pair(tier)
 			if pair.is_empty():
-				return
+				return false
 			_delve_pair = pair
 		if delve_draft_ui == null:
-			return
+			return false
 		if not reuse_presented:
 			var a: Control = _delve_draft_card(pair[0])
 			var b: Control = Control.new()
@@ -7979,7 +7979,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 		if is_inside_tree():
 			await get_tree().process_frame
 		if seq != _mill_seq:
-			return
+			return false
 		_layout_play_field()
 		_refresh()
 		if sfx and not skip_open_sfx:
@@ -7995,7 +7995,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			if delve_draft_ui:
 				delve_draft_ui.hide_draft()
 			_layout_play_field()
-			return
+			return false
 		if str(decision.get("kind", "")) == "reroll" and allow_reroll and _campaign_spend_reroll():
 			_campaign_exclude.clear()
 			for it in pair_snap:
@@ -8040,6 +8040,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 	FRAME_METRICS.span_begin("draft_to_hotbar")
 	await _delve_commit_item(picked, replace_if_full, flyer)
 	FRAME_METRICS.span_end("draft_to_hotbar")
+	return not picked.is_empty()
 
 
 func _delve_commit_item(it: Dictionary, replace_if_full: bool, flyer: Control = null) -> void:
@@ -8479,6 +8480,38 @@ func _fill_delve_hole(i: int) -> void:
 		return
 	if i < 0 or i >= wheel.size():
 		return
+	## Loot-first draw: the hole is still empty and the monster hangs until a pick.
+	if _deck_draw_pending_loot():
+		var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+		var pending: Dictionary = monsters_by_id.get(nid, {})
+		if BucketRules.is_token(pending) or _qa_busy() or _qa_instant():
+			_deck_draw_fx_armed_pick = false
+			await _deck_draw_commit_after_loot()
+			return
+		var pt: int = _pack_tier_for(nid, monsters_by_id, int(pending.get("tier", 1)))
+		var pname: String = "?"
+		if not _index_beside_active_phantom(i):
+			pname = _title_case(str(pending.get("name", nid)))
+		_deck_draw_fx_armed_pick = false
+		var took: bool = await _delve_offer_pick(
+			PLAYER_COPY.text("challenge.pick_loot", "Loot"),
+			"%s  ·  %s" % [pname, PLAYER_COPY.monster_rank_name(pt)],
+			pt,
+			true,
+			false,
+			true
+		)
+		if _undo_stale(token):
+			return
+		if not took:
+			if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
+				deck_draw_fx.halt()
+			_deck_draw_fx_ctx.clear()
+			if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
+				dungeon_deck_ui.fx_abort()
+			return
+		await _deck_draw_commit_after_loot()
+		return
 	var arriver: Dictionary = wheel[i]
 	if str(arriver.get("kind", "")) != "monster":
 		return
@@ -8740,6 +8773,7 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"nid": nid,
 		"raw": raw,
 		"seated": false,
+		"loot": will_loot,
 	}
 	var result: Dictionary = await deck_draw_fx.play({
 		"sfx": sfx,
@@ -8771,6 +8805,9 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 	if dungeon_deck_ui != null and not dungeon_deck_ui.is_busy():
 		dungeon_deck_ui.set_count(delve_deck.size())
 		_sync_delve_peek()
+	## Loot pick waits in _fill_delve_hole while the sprite hangs over the empty hole.
+	if bool(result.get("hanging", false)) or (deck_draw_fx != null and deck_draw_fx.has_method("is_awaiting_drop") and deck_draw_fx.is_awaiting_drop()):
+		return
 	if not bool(_deck_draw_fx_ctx.get("seated", false)):
 		## FX aborted before seat — fall back so the hole does not stick.
 		if index >= 0 and index < wheel.size() and bool(wheel[index].get("delve_hole", false)):
@@ -8778,6 +8815,9 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 			if typeof(raw) == TYPE_DICTIONARY:
 				_apply_deck_scars(index, raw)
 			_refresh()
+	else:
+		## Tokens / no-loot: seated during the beat; on-enter after the land.
+		await _deck_draw_fx_enter_gains(index)
 	if not bool(result.get("draft_presented", false)):
 		_deck_draw_fx_armed_pick = false
 	_deck_draw_fx_ctx.clear()
@@ -8846,8 +8886,49 @@ func _deck_draw_fx_seat() -> void:
 		## Land flourish lives in the FX; skip the old pulse_arrive burst.
 	_deck_draw_fx_ctx["seated"] = true
 	_refresh()
-	## Enter-gains / phantom shuffle: fire-and-forget so the beat can settle.
-	_deck_draw_fx_enter_gains(index)
+
+
+func _deck_draw_pending_loot() -> bool:
+	if _deck_draw_fx_ctx.is_empty():
+		return false
+	if bool(_deck_draw_fx_ctx.get("seated", false)):
+		return false
+	if str(_deck_draw_fx_ctx.get("nid", "")) == "":
+		return false
+	if deck_draw_fx != null and deck_draw_fx.has_method("is_awaiting_drop"):
+		return bool(deck_draw_fx.is_awaiting_drop())
+	return bool(_deck_draw_fx_ctx.get("loot", false))
+
+
+func _deck_draw_commit_after_loot() -> void:
+	var token: int = int(_deck_draw_fx_ctx.get("token", -1))
+	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	var raw: Variant = _deck_draw_fx_ctx.get("raw", null)
+	if _undo_stale(token):
+		if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
+			deck_draw_fx.halt()
+		_deck_draw_fx_ctx.clear()
+		return
+	if deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
+		await deck_draw_fx.finish_drop()
+	if _undo_stale(token):
+		_deck_draw_fx_ctx.clear()
+		return
+	if not bool(_deck_draw_fx_ctx.get("seated", false)):
+		if index >= 0 and index < wheel.size() and bool(wheel[index].get("delve_hole", false)):
+			await _seat_opener(index, nid, "draft")
+			if typeof(raw) == TYPE_DICTIONARY:
+				_apply_deck_scars(index, raw)
+			_refresh()
+			_deck_draw_fx_ctx["seated"] = true
+		else:
+			_deck_draw_fx_ctx.clear()
+			return
+	await _deck_draw_fx_enter_gains(index)
+	_deck_draw_fx_ctx.clear()
+	if phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "spinning":
+		await _maybe_leech_takeovers()
 
 
 func _deck_draw_fx_enter_gains(index: int) -> void:
@@ -9168,9 +9249,14 @@ func _utility_fill(ops_kind: String, family: String) -> Color:
 
 func _item_look(it: Dictionary) -> Dictionary:
 	var view: Dictionary = _item_view(it)
-	var tier: int = _tier_of(it)
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	var unplayable: bool = _kind_always_unplayable(kind) or _item_stoned(it)
+	var look_it: Dictionary = it
+	var look_view: Dictionary = view
+	var echo_look: Dictionary = _echo_copied_item(it)
+	if not echo_look.is_empty():
+		look_it = echo_look
+		look_view = _item_view(echo_look)
 	if str(it.get("card_id", "")) == "echo_bell" and last_discarded_item.is_empty():
 		unplayable = true
 	if bool(it.get("thrown", false)):
@@ -9203,12 +9289,13 @@ func _item_look(it: Dictionary) -> Dictionary:
 		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
-	var cursed: bool = _item_is_curse(it)
+	var look_tier: int = _tier_of(look_it)
+	var cursed: bool = _item_is_curse(look_it)
 	return {
-		"fill": view.get("fill", Color("5c2626")),
-		"metal": Color("100e0c") if cursed else _tier_metal(tier),
-		"tier": tier,
-		"rank": PLAYER_COPY.text("rank.curse", "Curse") if cursed else PLAYER_COPY.item_rank_name(tier),
+		"fill": look_view.get("fill", Color("5c2626")),
+		"metal": Color("100e0c") if cursed else _tier_metal(look_tier),
+		"tier": look_tier,
+		"rank": PLAYER_COPY.text("rank.curse", "Curse") if cursed else PLAYER_COPY.item_rank_name(look_tier),
 		"curse": cursed,
 		"unplayable": unplayable,
 	}
@@ -15391,6 +15478,7 @@ func _undo_kill_motion() -> void:
 	if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 		deck_draw_fx.halt()
 	_deck_draw_fx_armed_pick = false
+	_deck_draw_fx_ctx.clear()
 	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 		dungeon_deck_ui.fx_abort()
 	if _courier:
@@ -21136,6 +21224,12 @@ func _remember_discard(snap: Dictionary) -> void:
 	last_discarded_item["spent"] = false
 	last_discarded_item["keep_after"] = false
 	last_discarded_item["thrown"] = false
+	for e in hotbar:
+		if typeof(e) != TYPE_DICTIONARY:
+			continue
+		if str(e.get("card_id", "")) != "echo_bell":
+			continue
+		e["echo_copy"] = last_discarded_item.duplicate(true)
 
 
 func _clone_discarded_item(snap: Dictionary) -> Dictionary:
@@ -22342,9 +22436,20 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	var view: Dictionary = _item_view(it)
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
+	var icon_src: Dictionary = it
+	var pal: Dictionary = view
+	var pal_it: Dictionary = it
+	var echo_face: Dictionary = _echo_copied_item(it)
+	if not echo_face.is_empty():
+		show_id = str(echo_face.get("card_id", show_id))
+		show_name = str(echo_face.get("name", show_name))
+		icon_src = echo_face
+		pal_it = echo_face
+		pal = _item_view(echo_face)
 	var k: String = str(view.get("kind", "ATK"))
+	var mark: Texture2D = null if not echo_face.is_empty() else _kind_mark(k)
 	if card.has_method("adopt_identity"):
-		card.adopt_identity(str(it.get("card_id", "")), _title_case(show_name), _item_icon_tex(it, show_id), k, _kind_mark(k))
+		card.adopt_identity(str(it.get("card_id", "")), _title_case(show_name), _item_icon_tex(icon_src, show_id), k, mark)
 	if card.has_method("set_echo_mark"):
 		if str(it.get("card_id", "")) == "echo_bell" and art != null:
 			card.set_echo_mark(art.item_tex("echo_bell"))
@@ -22352,9 +22457,11 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 			card.set_echo_mark(null)
 	var pn: int = int(it.get("petrify_n", 0))
 	var shown_n: String = str(pn) if pn > 0 else str(view["number"])
-	card.set_palette(view["fill"], view["rim"], _tier_of(it))
+	if not echo_face.is_empty() and pn <= 0:
+		shown_n = ""
+	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
 	if card.has_method("set_curse"):
-		card.set_curse(_item_is_curse(it))
+		card.set_curse(_item_is_curse(pal_it))
 	if card.has_method("set_shroud"):
 		card.set_shroud(bool(it.get("shrouded", false)))
 	if card.has_method("set_num_color"):
@@ -22364,9 +22471,9 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 		card.set_formula(str(rule.get("equation", "")))
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
-		card.set_atk_pip(_number_is_atk(view, pn))
+		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
 	if card.has_method("set_hp_cost"):
-		card.set_hp_cost(str(view.get("hp_cost", "")))
+		card.set_hp_cost("" if not echo_face.is_empty() else str(view.get("hp_cost", "")))
 	if card.has_method("set_glyphs"):
 		card.set_glyphs([] if pn > 0 else _face_rows(it, view))
 	_apply_bag_look(card, it)
@@ -26842,15 +26949,25 @@ func _echo_face(it: Dictionary) -> Dictionary:
 	## Rework 2026-12-11: Echo copies the last Item Discarded, not last item used.
 	if str(it.get("card_id", "")) != "echo_bell":
 		return it
+	if typeof(last_discarded_item) == TYPE_DICTIONARY and not last_discarded_item.is_empty():
+		return last_discarded_item.duplicate(true)
 	var copy: Variant = it.get("echo_copy", {})
 	if typeof(copy) == TYPE_DICTIONARY and not (copy as Dictionary).is_empty():
 		return (copy as Dictionary).duplicate(true)
-	if typeof(last_discarded_item) == TYPE_DICTIONARY and not last_discarded_item.is_empty():
-		return last_discarded_item.duplicate(true)
 	## Legacy fallback only if nothing has been discarded this dungeon yet.
 	if typeof(last_item_copy) == TYPE_DICTIONARY and not last_item_copy.is_empty():
 		return last_item_copy.duplicate(true)
 	return {}
+
+
+func _echo_copied_item(it: Dictionary) -> Dictionary:
+	if str(it.get("card_id", "")) != "echo_bell":
+		return {}
+	var face: Dictionary = _echo_face(it)
+	var fid: String = str(face.get("card_id", ""))
+	if face.is_empty() or fid == "" or fid == "echo_bell":
+		return {}
+	return face
 
 
 func _remember_item_use(it: Dictionary) -> void:
@@ -28783,10 +28900,7 @@ func _is_arrow_head(it: Dictionary) -> bool:
 		return false
 	if str(it.get("card_id", "")) == "arrow_head":
 		return true
-	if str(it.get("card_id", "")) != "echo_bell":
-		return false
-	var copy: Variant = it.get("echo_copy", {})
-	return typeof(copy) == TYPE_DICTIONARY and str((copy as Dictionary).get("card_id", "")) == "arrow_head"
+	return str(_echo_copied_item(it).get("card_id", "")) == "arrow_head"
 
 
 func _arrow_head_bonus() -> int:
@@ -33386,10 +33500,11 @@ func _fg(k: String, t: String = "", tint: String = "", border: String = "", sup:
 func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 	var id := str(it.get("card_id", ""))
 	if id == "echo_bell" and depth < 2:
-		var copied: Dictionary = _echo_face(it)
-		if copied.is_empty() or str(copied.get("card_id", "")) == "" or str(copied.get("card_id", "")) == "echo_bell":
+		## Idle face is the copied item's sprite, not its Attack / HP glyphs.
+		## Those numbers wait for Shift (the copied item's explainer).
+		if _echo_copied_item(it).is_empty():
 			return [[_fg("icon", "", "", "", "", "bagq")]]
-		return _face_rows(copied, _item_view(copied), depth + 1)
+		return []
 	var n := str(view.get("number", ""))
 	match id:
 		"shuriken":
@@ -34355,8 +34470,15 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = false
 			out["kind"] = "PASSIVE"
 			out["number"] = ""
-		elif str(it.get("ops", {}).get("kind", "echo") if typeof(it.get("ops", {})) == TYPE_DICTIONARY else "echo") == "echo":
-			pass
+			out["n"] = 0
+			out["hp_cost"] = ""
+		else:
+			## Copied item's sprite is the icon. Do not inherit its Attack / HP digits.
+			out["kind"] = "SKIP"
+			out["n"] = 0
+			out["number"] = ""
+			out["hp_cost"] = ""
+			out["can_use"] = fighting and not last_discarded_item.is_empty()
 	if not pending_chaos.is_empty():
 		var stone_uid: int = int(pending_chaos.get("uid", -1))
 		var my_uid: int = int(it.get("uid", -1))
@@ -35329,6 +35451,9 @@ func _inspect_item(it: Dictionary, force: bool = false) -> void:
 		return
 	var rule: Dictionary = _item_rule(it)
 	var tip_id: String = "" if bool(it.get("shrouded", false)) else str(it.get("card_id", ""))
+	var echo_tip: Dictionary = _echo_copied_item(it)
+	if not echo_tip.is_empty():
+		tip_id = str(echo_tip.get("card_id", tip_id))
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), str(rule["warn"]), null, "item", tip_id, _item_look(it))
 	_place_fly(_fly_card)
 
@@ -36279,9 +36404,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		out["warn"] = "If you Use this, Keep it and Discard all other Items with Decay."
 	var ab: String = str(it.get("ability", ""))
 	if str(it.get("card_id", "")) == "echo_bell":
-		var face: Dictionary = _echo_face(it)
+		var face: Dictionary = _echo_copied_item(it)
 		if not face.is_empty():
-			ab = str(face.get("ability", ab))
+			## Hover: copied item's name (title already set) and Echo's own click line.
+			## Shift: copied item's explainer (Attack 6, Lose 2 HP, …).
 			var fex: String = str(face.get("explainer", ""))
 			if fex.find("[X]") >= 0 or fex.find("[x]") >= 0:
 				var fn: int = int(_item_view(face).get("n", live))
@@ -40289,22 +40415,35 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	var card = ITEM_CARD.new()
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
-	var icon: Texture2D = _item_icon_tex(it, show_id)
+	var icon_src: Dictionary = it
+	var pal: Dictionary = view
+	var pal_it: Dictionary = it
+	var echo_face: Dictionary = _echo_copied_item(it)
+	if not echo_face.is_empty():
+		show_id = str(echo_face.get("card_id", show_id))
+		show_name = str(echo_face.get("name", show_name))
+		icon_src = echo_face
+		pal_it = echo_face
+		pal = _item_view(echo_face)
+	var icon: Texture2D = _item_icon_tex(icon_src, show_id)
 	var k: String = str(view.get("kind", "ATK"))
 	var pn: int = int(it.get("petrify_n", 0))
 	var shown_n: String = str(pn) if pn > 0 else str(view["number"])
+	if not echo_face.is_empty() and pn <= 0:
+		shown_n = ""
 	var num_col: Color = Color("9a9a9a") if pn > 0 else _num_color(k)
+	var mark: Texture2D = null if not echo_face.is_empty() else _kind_mark(k)
 	card.setup(
 		int(it.get("uid", 0)),
 		str(it.get("card_id", "")),
 		shown_n,
 		icon,
-		view["fill"],
-		view["rim"],
+		pal["fill"],
+		pal["rim"],
 		_title_case(show_name),
 		num_col,
 		k,
-		_kind_mark(k)
+		mark
 	)
 	if card.has_method("set_echo_mark") and str(it.get("card_id", "")) == "echo_bell" and art != null:
 		card.set_echo_mark(art.item_tex("echo_bell"))
@@ -40322,7 +40461,7 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 		card.set_aura(false)
 	if card.has_method("set_passive_icons"):
 		card.set_passive_icons(null, null, false)
-	card.set_palette(view["fill"], view["rim"], _tier_of(it))
+	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
 	## Hotbar Brand New / uncollected: matte (no draft_glow). Door offer still uses phase glow.
 	if card.has_method("set_draft_glow"):
 		card.set_draft_glow(false)
@@ -40330,9 +40469,9 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	card.set_formula(str(rule.get("equation", "")))
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
-		card.set_atk_pip(_number_is_atk(view, pn))
+		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
 	if card.has_method("set_hp_cost"):
-		card.set_hp_cost(str(view.get("hp_cost", "")))
+		card.set_hp_cost("" if not echo_face.is_empty() else str(view.get("hp_cost", "")))
 	card.show_formula(_shift_held)
 	if card.has_method("set_glyphs"):
 		card.set_glyphs([] if pn > 0 else _face_rows(it, view))
@@ -41169,6 +41308,9 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 			fly_tip.z_index = 140
 		## Shrouded inspect uses a blank id so keyword/portrait panes cannot leak the real card.
 		var tip_id: String = "" if shrouded else str(it.get("card_id", ""))
+		var echo_tip: Dictionary = _echo_copied_item(it)
+		if not shrouded and not echo_tip.is_empty():
+			tip_id = str(echo_tip.get("card_id", tip_id))
 		var warn: String = str(rule["warn"])
 		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), warn, null, "item", tip_id, _item_look(it))
 	_place_fly(card)

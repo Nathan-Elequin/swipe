@@ -180,15 +180,20 @@ func _check_sequence_on_skips_slash() -> bool:
 	var dt: int = Time.get_ticks_msec() - int(_st_marks["t0"])
 	Engine.time_scale = prev_scale
 	failed = _check(failed, "ON play ok", bool(result.get("ok", false))) or failed
-	failed = _check(failed, "ON seated once", int(_st_marks["seated"]) == 1) or failed
+	failed = _check(failed, "ON hangs before loot (no seat yet)", int(_st_marks["seated"]) == 0 and bool(result.get("hanging", false))) or failed
+	failed = _check(failed, "ON awaiting drop", bool(fx.call("is_awaiting_drop"))) or failed
 	failed = _check(failed, "ON present once", int(_st_marks["present"]) == 1) or failed
 	failed = _check(failed, "ON draft_presented flag", bool(result.get("draft_presented", false))) or failed
 	failed = _check(failed, "ON skipped_slash flag", bool(result.get("skipped_slash", false))) or failed
 	failed = _check(failed, "ON no ability_slash call tracked", int(slash_calls["n"]) == 0) or failed
-	failed = _check(failed, "ON beat lasts ~1350ms wall (≥1200, ≤1600) at time_scale 0.675", dt >= 1200 and dt <= 1600) or failed
+	failed = _check(failed, "ON loot-ready beat ~1000ms wall (≥850, ≤1300) at time_scale 0.675", dt >= 850 and dt <= 1300) or failed
 	failed = _check(failed, "ON present ~740 (±120)", int(_st_marks["present_ms"]) >= 620 and int(_st_marks["present_ms"]) <= 860) or failed
-	failed = _check(failed, "ON seat ~860 (±120)", int(_st_marks["seat_ms"]) >= 740 and int(_st_marks["seat_ms"]) <= 980) or failed
 	failed = _check(failed, "ON input ~1000 (±120)", int(_st_marks["input_ms"]) >= 880 and int(_st_marks["input_ms"]) <= 1120) or failed
+	failed = _check(failed, "ON no seat before pick", int(_st_marks["seat_ms"]) < 0) or failed
+	var drop: Dictionary = await fx.finish_drop()
+	failed = _check(failed, "ON finish_drop ok", bool(drop.get("ok", false))) or failed
+	failed = _check(failed, "ON seated once after loot", int(_st_marks["seated"]) == 1) or failed
+	failed = _check(failed, "ON not hanging after drop", not bool(fx.call("is_awaiting_drop"))) or failed
 	failed = _check(
 		failed,
 		"ON flips stagger left~780 then right~860 (land)",
@@ -219,9 +224,11 @@ func _check_sequence_on_skips_slash() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"seat path does not await _seat_opener (gains off critical path)",
+		"loot click then finish_drop then enter-gains",
 		refill.find("func _deck_draw_fx_seat") >= 0
+		and refill.find("_deck_draw_commit_after_loot") >= 0
 		and refill.find("_deck_draw_fx_enter_gains") >= 0
+		and refill.find("is_awaiting_drop") >= 0
 	) or failed
 	var draft_src: String = FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
 	failed = _check(

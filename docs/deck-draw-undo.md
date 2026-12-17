@@ -1,6 +1,6 @@
 # How to undo the dungeon-deck draw FX
 
-This is the approved mid-dungeon deck-draw animation: the top card lifts, flips, ejects the monster into the open wheel seat, and flies the pick-two items into the draft panel. It replaces the old `play_draw` slide and the incoming monster's `ability_slash` portrait callout on that path only.
+This is the approved mid-dungeon deck-draw animation: the top card lifts, flips, and flies the pick-two items into the draft panel. The monster hangs over the empty hole until you click one item. Then it drops into the seat, and only then do on-enter abilities (Phantom, Oligarch, Basilisk, …) run. It replaces the old `play_draw` slide and the incoming monster's `ability_slash` portrait callout on that path only. Tokens with no loot still drop during the beat.
 
 ## Option A — flip the master switch (keeps the code)
 

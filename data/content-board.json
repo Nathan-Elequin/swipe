@@ -2499,7 +2499,7 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "(+3 Block) stored each Move; Petrify until next Spin. Click to gain it.",
-			"flow": "Each wheel Move while this is in your hand adds 3 Block onto this card and Petrifies it. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin, but further Moves still add +3 Block (re-Petrify is a no-op beyond growth). Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
+			"flow": "Each wheel Move while this is in your hand Petrifies it. Turning Petrified Gains +3 Block, once per Spin: a second Move while it is already Petrified adds nothing. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin. Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "anchor",

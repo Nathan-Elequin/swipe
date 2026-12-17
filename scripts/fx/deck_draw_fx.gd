@@ -1,5 +1,6 @@
 extends Control
-## Dungeon-deck draw: card flip that seats the monster and deals the pick-two.
+## Dungeon-deck draw: card flip, pick-two, THEN the monster drops into the hole.
+## On-enter waits until after that land. Tokens with no loot still drop in the beat.
 ## Master switch: DECK_DRAW_FX_ENABLED (or ProjectSettings deck_draw_fx/enabled).
 ## See docs/deck-draw-undo.md. Pause-safe. Does not move or resize the wheel.
 
@@ -23,6 +24,12 @@ const BACK_FILL := Color("1a1410")
 
 var _busy: bool = false
 var _halted: bool = false
+## True after loot cards are face-up: monster hangs until finish_drop().
+var _awaiting_drop: bool = false
+var _drop_seat := Vector2(840, 76)
+var _drop_on_seat: Callable = Callable()
+var _drop_metal: Color = Color("c08050")
+var _drop_tier: int = 1
 ## Live tweens. Concurrent steps share the list; halt kills them all.
 ## Sequential steps await the previous tween — they must NOT kill siblings.
 var _tweens: Array = []
@@ -79,7 +86,11 @@ static func attach(slash_layer: Node) -> Control:
 
 
 func is_busy() -> bool:
-	return _busy
+	return _busy or _awaiting_drop
+
+
+func is_awaiting_drop() -> bool:
+	return _awaiting_drop
 
 
 func did_skip_portrait_callout() -> bool:
@@ -97,6 +108,8 @@ func last_wheel_rect() -> Rect2:
 
 func halt() -> void:
 	_halted = true
+	_awaiting_drop = false
+	_drop_on_seat = Callable()
 	_kill_all_tweens()
 	_clear_actors()
 	_busy = false
@@ -116,10 +129,11 @@ func play(opts: Dictionary) -> Dictionary:
 	if not is_enabled():
 		out["skipped_slash"] = false
 		return out
-	if _busy:
+	if _busy or _awaiting_drop:
 		return out
 	_busy = true
 	_halted = false
+	_awaiting_drop = false
 	_played_slash = false
 	if has_meta("_flipping_0"):
 		remove_meta("_flipping_0")
@@ -155,6 +169,15 @@ func play(opts: Dictionary) -> Dictionary:
 		var after: Rect2 = wheel.get_global_rect()
 		_last_wheel_rect = after
 		out["wheel_rect"] = after
+	if _awaiting_drop and not _halted and not _is_stale():
+		_kill_all_tweens()
+		_clear_flyers()
+		_start_hang_idle()
+		_busy = false
+		out["hanging"] = true
+		out["seated"] = false
+		out["ok"] = true
+		return out
 	_kill_all_tweens()
 	_clear_actors()
 	_busy = false
@@ -179,9 +202,10 @@ func _play_full(
 	## Approved beat driven by wall-clock ms since lift (Time.get_ticks_msec).
 	## Do NOT chain await-tween completions — at ~11 fps each await adds a frame.
 	## 0 lift → 70 glide → 260 read → 420 flip → 530 split →
-	## 530–630 card-back fade · 530–860 monster arc · 530–780 item fly ·
-	## 740 present · 780–940 left flip · 840–1000 right flip ·
-	## 860 seat · 1000 input · 1350 settle.
+	## 530–630 card-back fade · 530–780 item fly · hang (loot) ·
+	## 740 present · 780–860 left flip · 860–1020 right flip ·
+	## 1000 input. Monster arcs to the hole only in finish_drop() after the pick.
+	## Tokens (no item_dests): 530–860 arc · 860 seat · same as before.
 	_beat0_ms = Time.get_ticks_msec()
 	var deck_center: Vector2 = _deck_top_center()
 	var stage: Vector2 = _stage_point(deck_center, opts.get("wheel_rect", Rect2()) as Rect2)
@@ -270,59 +294,56 @@ func _play_full(
 		_tethers = [_make_tether(metal), _make_tether(metal), _make_tether(metal)]
 		for t in _tethers:
 			add_child(t)
-	var feet_land: Vector2 = seat_global + Vector2(0, 54)
 	_arc_from = card_pt
 	_arc_ctrl = (card_pt + seat_global) * 0.5 + Vector2(0, -160)
 	_arc_to = seat_global
 	_fly_from = card_pt
 	_fly_p1 = p1
 	_fly_p2 = p2
-	## Absolute wall-clock cues from lift (not from split completion).
-	var arc_tw := _spawn_tween()
-	if arc_tw != null:
-		arc_tw.tween_method(_tick_monster_arc, 0.0, 1.0, _remaining_s(860)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_arm_drop(seat_global, on_seat, metal, tier)
+	if not has_items:
+		## Tokens / no loot: drop on the old beat so the hole does not sit empty.
+		var arc_tw := _spawn_tween()
+		if arc_tw != null:
+			arc_tw.tween_method(_tick_monster_arc, 0.0, 1.0, _remaining_s(860)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if has_items and _flyers.size() >= 2:
 		var fly_tw := _spawn_tween()
 		if fly_tw != null:
 			fly_tw.tween_method(_tick_item_fly, 0.0, 1.0, _remaining_s(780)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_cue_at_ms(740, Callable(self, "_cue_present").bind(on_present, out))
 	if has_items:
-		## Left flip 780–860 (back+face); right starts at land 860 so right is still
-		## a full sack while left is face-up (storyboard). Flyer owns the back half.
+		## Left flip 780–860; right starts at 860 so the right sack is still full.
 		_cue_at_ms(780, Callable(self, "_cue_flip_left").bind(opts))
 		_cue_at_ms(860, Callable(self, "_cue_flip_right").bind(opts))
+	if has_items:
+		if await _await_beat_ms(1000, out):
+			return
+		if has_items:
+			_sfx_at(960, "board_light_chime_1", -10.0, "board.light_chime_1")
+		if on_input_ready.is_valid():
+			on_input_ready.call()
+		if _vignette != null:
+			var vig := _spawn_tween()
+			if vig != null:
+				vig.tween_property(_vignette, "modulate:a", 0.0, 0.280)
+		_awaiting_drop = true
+		out["hanging"] = true
+		out["seated"] = false
+		out["ok"] = not _halted and not _is_stale()
+		return
 	if await _await_beat_ms(860, out):
 		return
-	_sfx_at(800, "drop", -7.0, "")
-	_sfx_rank_land(tier)
-	_sfx_at(860, "land", -8.0, "")
-	_spawn_dust(feet_land)
-	_spawn_ring(seat_global, metal)
-	if _monster != null and is_instance_valid(_monster):
-		_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
-		_set_monster_at(seat_global)
-		_monster.modulate = Color(1, 1, 1, 1).lerp(metal, 0.45)
-		var land_tw := _spawn_tween()
-		if land_tw != null:
-			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180)
-			land_tw.parallel().tween_property(_monster, "modulate", Color.WHITE, 0.060)
-	## Do not await seat: enter-gains must not stretch the beat.
-	if on_seat.is_valid():
-		on_seat.call()
-	out["seated"] = true
-	_hand_off_monster()
+	await _land_and_seat(out)
 	if _bail(out):
 		return
-	if has_items:
-		_sfx_at(960, "board_light_chime_1", -10.0, "board.light_chime_1")
 	if await _await_beat_ms(1000, out):
 		return
 	if on_input_ready.is_valid():
 		on_input_ready.call()
 	if _vignette != null:
-		var vig := _spawn_tween()
-		if vig != null:
-			vig.tween_property(_vignette, "modulate:a", 0.0, _remaining_s(1350))
+		var vig2 := _spawn_tween()
+		if vig2 != null:
+			vig2.tween_property(_vignette, "modulate:a", 0.0, _remaining_s(1350))
 	if await _await_beat_ms(1350, out):
 		return
 	out["ok"] = not _halted and not _is_stale()
@@ -369,8 +390,11 @@ func _play_reduce(
 	_monster.modulate.a = 0.0
 	_monster.scale = Vector2(_mon_sc_land, _mon_sc_land)
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
-	_set_monster_at(seat_global)
+	var hang_at: Vector2 = stage
+	var has_items: bool = item_dests.size() >= 1
+	_set_monster_at(hang_at if has_items else seat_global)
 	add_child(_monster)
+	_arm_drop(seat_global, on_seat, metal, tier)
 	if on_present.is_valid():
 		on_present.call()
 		out["draft_presented"] = true
@@ -380,23 +404,108 @@ func _play_reduce(
 		fade.parallel().tween_property(_drawn, "modulate:a", 0.0, 0.200)
 	await AwaitUtil.bound_tween(self, fade, 90)
 	_sfx_at(320, "card_place_1", -10.0, "hand.gain")
-	if on_seat.is_valid():
-		on_seat.call()
-	out["seated"] = true
-	_hand_off_monster()
 	_fire_flip_item(opts, 0)
 	_fire_flip_item(opts, 1)
-	## Legacy batch flip (if host only wired the old callback).
 	var flip_host: Callable = opts.get("on_flip_items", Callable()) as Callable
 	if flip_host.is_valid() and not (opts.get("on_flip_item", Callable()) as Callable).is_valid():
 		await flip_host.call()
 	if on_input_ready.is_valid():
 		on_input_ready.call()
+	if has_items:
+		_awaiting_drop = true
+		out["hanging"] = true
+		out["seated"] = false
+		out["ok"] = not _halted and not _is_stale()
+		return
+	if on_seat.is_valid():
+		on_seat.call()
+	out["seated"] = true
+	_hand_off_monster()
 	var end := _spawn_tween()
 	if end != null:
 		end.tween_interval(0.020)
 	await AwaitUtil.bound_tween(self, end, 30)
 	out["ok"] = not _halted and not _is_stale()
+
+
+func _arm_drop(seat_global: Vector2, on_seat: Callable, metal: Color, tier: int) -> void:
+	_drop_seat = seat_global
+	_drop_on_seat = on_seat
+	_drop_metal = metal
+	_drop_tier = clampi(tier, 1, 3)
+
+
+func _start_hang_idle() -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	var from: Vector2 = _monster.global_position
+	var bob := _spawn_tween()
+	if bob == null:
+		return
+	bob.set_loops()
+	bob.tween_property(_monster, "global_position", from + Vector2(0, -8), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(_monster, "global_position", from + Vector2(0, 4), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## After the loot click: arc into the empty hole, land, then on_seat (host commits + on-enter).
+func finish_drop() -> Dictionary:
+	var out := {
+		"ok": false,
+		"seated": false,
+	}
+	if not _awaiting_drop:
+		return out
+	if _halted or _is_stale():
+		halt()
+		return out
+	_awaiting_drop = false
+	_busy = true
+	_kill_all_tweens()
+	if _monster != null and is_instance_valid(_monster):
+		var half_h: float = _monster.size.y * 0.5 * absf(_monster.scale.y)
+		_arc_from = _monster.global_position + _monster.pivot_offset - Vector2(0.0, half_h)
+	_arc_to = _drop_seat
+	_arc_ctrl = (_arc_from + _arc_to) * 0.5 + Vector2(0, -160)
+	_beat0_ms = Time.get_ticks_msec()
+	var arc := _spawn_tween()
+	if arc != null:
+		arc.tween_method(_tick_monster_arc, 0.0, 1.0, 0.330).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if await _await_beat_ms(330, out):
+		_busy = false
+		return out
+	await _land_and_seat(out)
+	var settle := _spawn_tween()
+	if settle != null:
+		settle.tween_interval(0.080)
+	await AwaitUtil.bound_tween(self, settle, 30)
+	_kill_all_tweens()
+	_clear_actors()
+	_busy = false
+	visible = false
+	out["ok"] = not _halted and not _is_stale() and bool(out.get("seated", false))
+	return out
+
+
+func _land_and_seat(out: Dictionary) -> void:
+	var feet_land: Vector2 = _drop_seat + Vector2(0, 54)
+	_sfx_at(0, "drop", -7.0, "")
+	_sfx_rank_land(_drop_tier)
+	_sfx_at(0, "land", -8.0, "")
+	_spawn_dust(feet_land)
+	_spawn_ring(_drop_seat, _drop_metal)
+	if _monster != null and is_instance_valid(_monster):
+		_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
+		_set_monster_at(_drop_seat)
+		_monster.modulate = Color(1, 1, 1, 1).lerp(_drop_metal, 0.45)
+		var land_tw := _spawn_tween()
+		if land_tw != null:
+			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180)
+			land_tw.parallel().tween_property(_monster, "modulate", Color.WHITE, 0.060)
+		await AwaitUtil.bound_tween(self, land_tw, 90)
+	if _drop_on_seat.is_valid():
+		_drop_on_seat.call()
+	out["seated"] = true
+	_hand_off_monster()
 
 
 func _bail(out: Dictionary) -> bool:
@@ -869,16 +978,7 @@ func _ensure_vignette() -> void:
 	add_child(_vignette)
 
 
-func _clear_actors() -> void:
-	for n in [_drawn, _monster, _burst, _dust, _ring, _vignette]:
-		if n != null and is_instance_valid(n):
-			n.queue_free()
-	_drawn = null
-	_monster = null
-	_burst = null
-	_dust = null
-	_ring = null
-	_vignette = null
+func _clear_flyers() -> void:
 	for f in _flyers:
 		if f != null and is_instance_valid(f):
 			f.queue_free()
@@ -887,6 +987,23 @@ func _clear_actors() -> void:
 		if t != null and is_instance_valid(t):
 			t.queue_free()
 	_tethers.clear()
+	if _drawn != null and is_instance_valid(_drawn):
+		_drawn.queue_free()
+	_drawn = null
+	if _burst != null and is_instance_valid(_burst):
+		_burst.queue_free()
+	_burst = null
+
+
+func _clear_actors() -> void:
+	_clear_flyers()
+	for n in [_monster, _dust, _ring, _vignette]:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	_monster = null
+	_dust = null
+	_ring = null
+	_vignette = null
 
 
 func _sfx_at(_ms: int, legacy_id: String, db: float, event_id: String) -> void:
