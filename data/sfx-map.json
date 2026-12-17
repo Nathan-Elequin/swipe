@@ -417,6 +417,12 @@
       "left_bracer": {
         "use": "item.use.left_bracer"
       },
+      "lollipop": {
+        "use": "item.use.lollipop"
+      ,
+        "heal": "lollipop_heal",
+        "drop": "lollipop_drop"
+      },
       "longbow": {
         "use": "item.use.longbow"
       },
@@ -6684,6 +6690,48 @@
     "item.use.left_bracer": {
       "files": [
         "item_use_left_bracer"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "lollipop_drop": {
+      "files": [
+        "lollipop_drop"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "lollipop_heal": {
+      "files": [
+        "lollipop_heal"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.lollipop": {
+      "files": [
+        "lollipop_use"
       ],
       "bus": "SFX",
       "db": 0,
