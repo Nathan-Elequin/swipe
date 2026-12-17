@@ -143,6 +143,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -238,6 +239,7 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.

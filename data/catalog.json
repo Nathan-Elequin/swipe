@@ -216,7 +216,7 @@
 			"exceptions": "",
 			"explainer": "Every Block item in your hotbar becomes a Crossbow or Longbow with that much damage. Then Draw 1.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

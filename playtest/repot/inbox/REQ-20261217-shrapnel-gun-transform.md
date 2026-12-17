@@ -9,14 +9,16 @@ viewport: 1680x1040
 entry: F5 playtest hub → Brand New / Middle Progress → fight with Shrapnel Gun + a Shield in hand
 ---
 
-# Shrapnel Gun convert transform
+# Shrapnel Gun convert transform (final art wired)
 
-Cloud ship: new Rare Pool 5 item. Placeholder icon + staggered hotbar flip when Block items become Crossbow/Longbow. Pixel art hook at `_shrapnel_transform_fx`.
+Cloud ship: Rare Pool 5 item with Pixel final icon + fire/transform VFX + SFX.
+Fire beat on the gun card (6 frames @ 60 ms); then staggered transform VFX on each Block card (120 ms between starts, identity swap at f3, shortened flip).
 
 ## What to verify
 
-- Using Shrapnel Gun with a Shield in hand flips that card into a Crossbow or Longbow (number 4).
-- Multiple Block cards flip one after another (staggered), then a Draw arrives.
+- Shrapnel Gun hotbar art is the Gatling hopper gun (not the placeholder).
+- Using it with a Shield in hand plays fire VFX on the gun, then transform VFX on the Shield; card becomes Crossbow or Longbow with number 4.
+- Multiple Block cards: transforms start 120 ms apart (overlap), then a Draw arrives.
 - With no Block targets, the gun still Draws 1 and leaves.
 - No player-facing "ATK" on the new card text.
 
@@ -24,8 +26,8 @@ Cloud ship: new Rare Pool 5 item. Placeholder icon + staggered hotbar flip when 
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | fight | hand has Shield + Shrapnel Gun; use Gun | Shield seat shows bow art/name with 4; Gun gone or mid-toss | 01-convert-one.png |
-| 02 | fight | three Block items + Gun; use Gun | three bows after stagger; Draw in hand | 02-convert-three.png |
+| 01 | fight | hand has Shield + Shrapnel Gun; use Gun | fire VFX then Shield becomes bow with 4; Gun gone or mid-toss | 01-convert-one.png |
+| 02 | fight | three Block items + Gun; use Gun | staggered transforms; three bows; Draw in hand | 02-convert-three.png |
 
 ## Pass criteria
 

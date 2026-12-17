@@ -24003,9 +24003,68 @@ func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
 		it["explainer"] = "(Attack %d) opposite" % n
 
 
-## Pixel hook: swap in shrapnel burst art under assets/dungeon/anim/ when ready.
-func _shrapnel_transform_fx(uid: int) -> void:
-	await _play_item_transform(uid)
+const _SHRAPNEL_FRAME_S := 0.06 ## 60 ms/frame for fire + transform VFX.
+const _SHRAPNEL_STAGGER_S := 0.12 ## 120 ms between convert starts.
+
+
+func _shrapnel_play_sfx(cue: StringName) -> void:
+	if sfx == null or not sfx.has_method("play_event"):
+		return
+	sfx.play_event(cue)
+
+
+## Gun-card fire beat: 6 frames @ 60 ms. bolt_thunk at f1 (announce already played ratchet).
+func _shrapnel_fire_fx(gun_uid: int) -> void:
+	var at: Vector2 = _item_card_global(gun_uid)
+	if at == Vector2.ZERO:
+		at = _hub_hp_pos()
+	var frames: Array = []
+	if art != null:
+		frames = art.fx_frames("shrapnel_fire")
+	if not frames.is_empty():
+		FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 60.0, false, 48)
+	## f1 ≈ 60 ms — metal bolt leaves the muzzle.
+	if get_tree() != null:
+		await get_tree().create_timer(_SHRAPNEL_FRAME_S).timeout
+	_shrapnel_play_sfx(&"item.shrapnel.bolt_thunk")
+	## Remainder of the 6-frame fire beat.
+	if get_tree() != null:
+		await get_tree().create_timer(_SHRAPNEL_FRAME_S * 5.0).timeout
+
+
+## Per-card transform: 6 frames @ 60 ms. Identity paints at f3. Short flip (not 0.34 s).
+## `play_hopper` — hopper_crunch once on the first converted card's f0.
+func _shrapnel_transform_fx(uid: int, play_hopper: bool = false) -> void:
+	var at: Vector2 = _item_card_global(uid)
+	if at == Vector2.ZERO:
+		at = _hub_hp_pos()
+	var frames: Array = []
+	if art != null:
+		frames = art.fx_frames("shrapnel_transform")
+	if not frames.is_empty():
+		FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 60.0, false, 49)
+	if play_hopper:
+		_shrapnel_play_sfx(&"item.shrapnel.hopper_crunch")
+	## Wait to f3 (bolt pop) before swapping the card face.
+	if get_tree() != null:
+		await get_tree().create_timer(_SHRAPNEL_FRAME_S * 3.0).timeout
+	_shrapnel_play_sfx(&"item.shrapnel.bolt_thunk")
+	var card: Control = _hotbar_card_by_uid(uid)
+	var paint_uid: int = uid
+	if card != null and card.has_method("play_flip_transform"):
+		await card.play_flip_transform(func() -> void:
+			_paint_item_card_identity(card, _find_item(paint_uid))
+		, 0.05, 0.05)
+	else:
+		if card != null:
+			_paint_item_card_identity(card, _find_item(paint_uid))
+		## Cover f4–f5 so staggered starts still have room to finish.
+		if get_tree() != null:
+			await get_tree().create_timer(_SHRAPNEL_FRAME_S * 3.0).timeout
+			return
+	## Flip (~0.10 s) lands mid f3–f4; wait out the rest of the 360 ms clip.
+	if get_tree() != null:
+		await get_tree().create_timer(_SHRAPNEL_FRAME_S * 1.5).timeout
 
 
 func _apply_shrapnel_gun(it: Dictionary) -> void:
@@ -24020,6 +24079,10 @@ func _apply_shrapnel_gun(it: Dictionary) -> void:
 	for held in hotbar:
 		if _shrapnel_is_target(held, gun_uid):
 			targets.append(int(held.get("uid", -1)))
+	## Fire beat on the gun card first (ratchet already played in announce).
+	await _shrapnel_fire_fx(gun_uid)
+	## Morph all targets up front so rules are settled; paint each face at its f3.
+	var live_uids: Array = []
 	for i in targets.size():
 		var uid: int = int(targets[i])
 		var held: Dictionary = _find_item(uid)
@@ -24031,11 +24094,18 @@ func _apply_shrapnel_gun(it: Dictionary) -> void:
 		var n: int = _atk_blk_item_value(held)
 		_shrapnel_morph(held, n, force_bow)
 		_log("on_item_use", "Shrapnel  →  %s %s" % [str(held.get("name", "?")), n])
-		_hotbar_sig = ""
-		_refresh()
-		await _shrapnel_transform_fx(uid)
-		if i + 1 < targets.size() and get_tree() != null:
-			await get_tree().create_timer(0.08).timeout
+		live_uids.append(uid)
+	## Stagger starts by 120 ms (clips overlap). Do not await each fully before the next.
+	for i in live_uids.size():
+		var uid2: int = int(live_uids[i])
+		_shrapnel_transform_fx(uid2, i == 0)
+		if i + 1 < live_uids.size() and get_tree() != null:
+			await get_tree().create_timer(_SHRAPNEL_STAGGER_S).timeout
+	## Last clip ≈ 0.37 s (frames + short flip); wait it out before refresh/draw.
+	if not live_uids.is_empty() and get_tree() != null:
+		await get_tree().create_timer(0.40).timeout
+	_hotbar_sig = ""
+	_refresh()
 	_sort_hotbar()
 	_hotbar_sig = ""
 	await _draw_unseen_item()
