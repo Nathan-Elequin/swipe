@@ -13,6 +13,11 @@ const GOLD := Color("FFD84A")
 const GOLD_CORE := Color("fff8e8")
 const POISON := Color("6ebd6e")
 const POISON_CORE := Color("e8ffe8")
+## Junkie (Hoarder) Decay-symmetry telegraph colors.
+const KEEP := Color("9EC28E")
+const KEEP_CORE := Color("e8f5e0")
+const TIN := Color("C8D4E0")
+const TIN_CORE := Color("f2f6fa")
 const TRAVEL_S := 1.15
 
 ## One link: {from:Vector2, to:Vector2, color:Color, label:String, seat:int, hand_uid:int, kind:String}
@@ -150,6 +155,12 @@ func _draw() -> void:
 
 
 func _core_for(col: Color) -> Color:
+	## Sage Keep (#9EC28E) — green-dominant but softer than poison.
+	if absf(col.r - KEEP.r) < 0.08 and absf(col.g - KEEP.g) < 0.08 and absf(col.b - KEEP.b) < 0.08:
+		return KEEP_CORE
+	## Galvanized tin (#C8D4E0).
+	if absf(col.r - TIN.r) < 0.08 and absf(col.g - TIN.g) < 0.08 and absf(col.b - TIN.b) < 0.08:
+		return TIN_CORE
 	if col.g > col.r and col.g > col.b:
 		return POISON_CORE
 	if col.b > col.r and col.b >= col.g:
@@ -535,6 +546,59 @@ static func slice_links_spec(wheel: Array, index: int) -> Dictionary:
 	return {"seats": seats, "entries": entries}
 
 
+## Junkie ↔ hotbar Keep / On-Spin telegraph.
+## kept_uids: Common items Kept while Junkie lives.
+## marked_uids: items stamped for On-Spin transform.
+## last_common_name: preview label for the Marked arc (may be empty).
+static func junkie_links_spec(
+	wheel: Array,
+	junkie_seats: Array,
+	kept_uids: Array,
+	marked_uids: Array,
+	last_common_name: String = ""
+) -> Dictionary:
+	var seats: Array = []
+	var entries: Array = []
+	if junkie_seats.is_empty():
+		return {"seats": seats, "entries": entries}
+	for raw in junkie_seats:
+		var ji: int = int(raw)
+		if ji < 0 or ji >= wheel.size():
+			continue
+		if not _living(wheel[ji]):
+			continue
+		if str(wheel[ji].get("card_id", "")) != "junkie":
+			continue
+		seats.append(ji)
+		for uid_v in kept_uids:
+			var uid: int = int(uid_v)
+			if uid < 0:
+				continue
+			entries.append({
+				"kind": "junkie_keep",
+				"from_seat": ji,
+				"hand_uid": uid,
+				"label": "Keep",
+				"color_key": "keep",
+			})
+		var spin_label := "On Spin"
+		var nm: String = last_common_name.strip_edges()
+		if nm != "":
+			spin_label = "On Spin: → %s" % nm
+		for uid_m in marked_uids:
+			var mid: int = int(uid_m)
+			if mid < 0:
+				continue
+			entries.append({
+				"kind": "junkie_mark",
+				"from_seat": ji,
+				"hand_uid": mid,
+				"label": spin_label,
+				"color_key": "tin",
+			})
+	return {"seats": seats, "entries": entries}
+
+
 static func color_for_key(key: String) -> Color:
 	match key:
 		"good":
@@ -543,5 +607,25 @@ static func color_for_key(key: String) -> Color:
 			return POISON
 		"gold":
 			return GOLD
+		"keep", "sage":
+			return KEEP
+		"tin", "on_spin":
+			return TIN
 		_:
 			return WARN
+
+## Core highlight twin for Junkie colors (used by draw when available).
+static func core_for_key(key: String) -> Color:
+	match key:
+		"keep", "sage":
+			return KEEP_CORE
+		"tin", "on_spin":
+			return TIN_CORE
+		"good":
+			return GOOD_CORE
+		"poison":
+			return POISON_CORE
+		"gold":
+			return GOLD_CORE
+		_:
+			return WARN_CORE
