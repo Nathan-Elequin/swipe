@@ -50,7 +50,20 @@ func _source_contracts() -> bool:
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check(bad, "item_png_bola", art.find("\"bola\": \"res://assets/dungeon/items/bola.png\"") >= 0) or bad
 	bad = _check(bad, "item_projectile_bola_spin", art.find("\"bola\": \"bola_spin\"") >= 0) or bad
+	bad = _check(bad, "fx_frame_dir_bola", art.find("res://assets/dungeon/fx/items/bola") >= 0) or bad
 	bad = _check(bad, "silence_icon_hook", ResourceLoader.exists("res://assets/ui/icons/silence.png")) or bad
+	bad = _check(bad, "kw_silence_chip", ResourceLoader.exists("res://assets/ui/keyword/kw_silence.png")) or bad
+	bad = _check(bad, "bola_spin_f0", ResourceLoader.exists("res://assets/dungeon/fx/items/bola/bola_spin_f0.png")) or bad
+	bad = _check(bad, "bola_tangle_f0", ResourceLoader.exists("res://assets/dungeon/fx/items/bola/bola_tangle_f0.png")) or bad
+	bad = _check(bad, "sfx_bola_throw", ResourceLoader.exists("res://assets/audio/item_use_bola.ogg")) or bad
+	bad = _check(bad, "sfx_bola_hit_dmg", ResourceLoader.exists("res://assets/audio/item_hit_bola_dmg.ogg")) or bad
+	bad = _check(bad, "sfx_bola_hit_silence", ResourceLoader.exists("res://assets/audio/item_hit_bola_silence.ogg")) or bad
+	var face := FileAccess.get_file_as_string("res://scripts/item_face.gd")
+	bad = _check(bad, "face_silence_path", face.find("res://assets/ui/icons/silence.png") >= 0) or bad
+	var sfx_map := FileAccess.get_file_as_string("res://data/sfx-map.json")
+	bad = _check(bad, "sfx_map_bola_use", sfx_map.find("item.use.bola") >= 0 and sfx_map.find("item_use_bola") >= 0) or bad
+	bad = _check(bad, "sfx_map_bola_hit_dmg", sfx_map.find("item.hit.bola_dmg") >= 0) or bad
+	bad = _check(bad, "sfx_map_bola_hit_silence", sfx_map.find("item.hit.bola_silence") >= 0) or bad
 	var kd := FileAccess.get_file_as_string("res://data/keyword-defs.json")
 	bad = _check(
 		bad,

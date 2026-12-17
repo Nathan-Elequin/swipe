@@ -16515,12 +16515,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			## Already Silenced / can't Silence + lethal → noop (item still spent below).
 			var bola_out: String = _bola_outcome()
 			if bola_out == "silence":
+				await _play_bola_tangle_fx()
 				_apply_bola_silence(m)
 				_log("on_item_use", str(it["name"]))
 				_log("on_resolve", "silenced %s" % str(m.get("card_id", "")))
 				if sfx:
-					sfx.play("cloth", -8.0)
-					sfx.play("pluck", -10.0, 0.85)
+					sfx.play_event(&"item.hit.bola_silence")
 			elif bola_out == "noop":
 				_log("on_item_use", str(it["name"]))
 				_log("on_resolve", "bola no effect")
@@ -16529,6 +16529,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			else:
 				var bola_n: int = int(ops.get("n", 4))
 				last_item_atk = bola_n
+				if sfx:
+					sfx.play_event(&"item.hit.bola_dmg")
 				await _play_item_strike_fx(it)
 				var bola_ended: bool = await _deal_atk(bola_n)
 				if not bola_ended:
@@ -24617,6 +24619,34 @@ func _apply_bola_silence(m: Dictionary) -> void:
 	_sync_wheel_stats()
 
 
+## Silence-hit impact only (bola_tangle). Damage hits keep the normal strike / hit burst.
+func _play_bola_tangle_fx() -> void:
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("bola_tangle")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("bola_tangle")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO:
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 12.0, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
 func _is_quiet_belled(who) -> bool:
 	if typeof(who) == TYPE_DICTIONARY:
 		var s: Dictionary = who
@@ -28636,7 +28666,7 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if rotate_node and frames.size() > 0:
 		play_frames = [frames[0]]
 	var fps: float = 12.0
-	var loop: bool = rotate_node or cid == "shuriken"
+	var loop: bool = rotate_node or cid == "shuriken" or cid == "bola"
 	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, play_frames, start, 4.0, fps, loop, 46)
 	if spr == null:
 		return
@@ -30971,12 +31001,12 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"quiet_bell":
 			return [[_fg("icon", "", "", "", "", "ban")]]
 		"bola":
-			## Live telegraph: Damage number, Silence ban, or grey no-effect.
+			## Live telegraph: Damage number, Silence icon, or grey no-effect.
 			var bola_face: String = _bola_outcome() if phase == "fighting" and facing_index >= 0 else "damage"
 			if bola_face == "silence":
-				return [[_fg("icon", "", "purple", "", "", "ban")]]
+				return [[_fg("icon", "", "purple", "", "", "silence")]]
 			if bola_face == "noop":
-				return [[_fg("icon", "", "grey", "", "", "ban")]]
+				return [[_fg("icon", "", "grey", "", "", "silence")]]
 			return [[_fg("impact", n if n != "" else "4")]]
 		"hex":
 			return [[_fg("skull", n)]]

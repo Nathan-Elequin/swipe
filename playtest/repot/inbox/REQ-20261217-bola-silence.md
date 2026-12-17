@@ -11,13 +11,14 @@ entry: F5 playtest hub → Brand New / Middle Progress → fight with Bola in ha
 
 # Bola + Silence keyword tip
 
-Cloud ship: new item Bola (pool 3 utility) and shared Silence keyword tip for Bola + Quiet Bell. Placeholder bola / silence art until Pixel replaces it.
+Cloud ship: new item Bola (pool 3 utility) and shared Silence keyword tip for Bola + Quiet Bell. Pixel final art is wired (bola item, Silence C chip, bola_spin / bola_tangle, throw + hit SFX).
 
 ## What to verify
 
 - Hotbar Bola face shows Damage `4` when the facing enemy would survive.
-- Face swaps to Silence (ban / purple tint) when 4 Damage would Defeat the facing enemy.
-- Face shows grey no-effect when already Silenced (or Quiet Bell would refuse) and the hit would be lethal.
+- Face swaps to Silence (slashed-bell icon / purple tint) when 4 Damage would Defeat the facing enemy.
+- Face shows grey no-effect (same Silence icon, grey) when already Silenced (or Quiet Bell would refuse) and the hit would be lethal.
+- Silence hit plays bola_tangle FX (no damage number / hit burst); non-lethal hit keeps the normal hit burst + damage number.
 - Using Bola on a lethal face Silences them with HP unchanged; Bodyguard neighbor is not hit.
 - Inspect / Ability: `Silence` chips and the tip reads "Loses its unique ability for the rest of this Dungeon." Quiet Bell explainer `Silence` uses the same tip.
 - Undo after a Silence use restores ability + HP and returns Bola to hand.
