@@ -144,5 +144,8 @@
 	"collector": "Collector",
 	"hammock": "Hammock",
 	"wastebasket": "Wastebasket",
-	"shrapnel_gun": "Shrapnel Gun"
+	"shrapnel_gun": "Shrapnel Gun",
+	"barkeep": "Barkeep",
+	"pain_mail": "Pain Mail",
+	"anchor": "Anchor"
 }

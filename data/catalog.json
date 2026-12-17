@@ -4844,6 +4844,67 @@
 			"type": "I"
 		},
 		{
+			"ability": "Block 4, Keep this, and reduce Block by 1. If you lose HP, Discard this.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "blk",
+			"count": 1,
+			"defined": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Petrified. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
+			"exceptions": "Pool 2 Crystal Cavern. Uncommon tier 2 Defense. Traits Keep, Block. Hotbar shows live Block number. Placeholder art until Pixel delivers. Locked Nathan 2026-12-16.",
+			"explainer": "Starts at 4 Block. Keep and −1 each use. Discard if you lose HP.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Petrified. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "pain_mail",
+			"locked_at": "2026-12-16",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Block that shrinks; Discard on HP lost",
+			"mode_pool": "all",
+			"name": "Pain Mail",
+			"notes": "Pool 2 Crystal Cavern. Uncommon tier 2 Defense. Traits Keep, Block. Hotbar shows live Block number. Placeholder art until Pixel delivers. Locked Nathan 2026-12-16.",
+			"ops": {
+				"kind": "blk_pain_mail",
+				"n": 4
+			},
+			"poc": false,
+			"pool": 2,
+			"priority": 2,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "polish",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "I"
+		},
+		{
 			"ability": "Defeat any three Enemies",
 			"atk_base": null,
 			"atk_formula": "",
@@ -6019,6 +6080,48 @@
 				"On Draft",
 				"On Spin"
 			]
+		},
+		{
+			"ability": "When you Spin me, choose to Heal 3 or Gain 3 Poison and I will give my Neighbors the same drink.",
+			"atk": {
+				"base": 3
+			},
+			"atk_base": 3,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "A Toast!",
+			"card_color": "",
+			"count": 1,
+			"defined": "",
+			"exceptions": "",
+			"explainer": "When you Spin me: pick Heal 3 or Gain 3 Poison. My Neighbors get the same drink.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Late On Spin (same slot as Merchant / Hired Hand). If silenced, skip. Otherwise open a mandatory Merchant-style pending_feed drink pick: Heal 3 or Poison 3. No Decline / Done. Player heals 3 (cap HP_MAX 6) or gains 3 Poison (ticks next Spin). Each living Neighbor (index +-1, not empty, not self, hp>0) gets the same: Heal uses _heal_monster grow_max (can overheal like Ale Flagon); Poison uses _add_monster_poison (pays when faced). Barkeep never drinks. Not an Attack.",
+			"hp": {
+				"base": 3
+			},
+			"hp_base": 3,
+			"hp_formula": "",
+			"id": "barkeep",
+			"log_hint": "Toast: Heal 3 or Poison 3 for you and Neighbors",
+			"mode_pool": "all",
+			"name": "Barkeep",
+			"notes": "Pool 5 / b5 Shadow Abyss Minion alongside Hired Hand, Mouse, Magicat. Design traits +Heal -Bleed are matrix marks only. Art placeholder until Pixel delivers.",
+			"ops": {},
+			"poc": false,
+			"pool": 5,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "When you Spin me: pick Heal 3 or 3 Poison. My Neighbors get the same.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
 		},
 		{
 			"ability": "On Spin, raise the HP of the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
