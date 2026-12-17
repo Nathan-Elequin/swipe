@@ -2,7 +2,7 @@
 id: REQ-20261217-cloud-of-daggers
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 5e10f360
 branch: cursor/cloud-of-daggers-c733
 created: 2026-12-17T07:00:00Z
 created_by: cloud-agent
