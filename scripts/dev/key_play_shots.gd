@@ -65,7 +65,7 @@ func _initialize() -> void:
 	main._refresh()
 	await _wait(40)
 	await key(KEY_F13)
-	await key(KEY_A)
+	await key(KEY_LEFT)
 	await _wait(60)
 	await shot("10_ready")
 	quit()

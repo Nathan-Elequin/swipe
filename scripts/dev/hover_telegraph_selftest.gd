@@ -21,6 +21,7 @@ func _run() -> void:
 	failed = _check_spin_threats_only() or failed
 	failed = _check_no_engine_timescale() or failed
 	failed = _check_reduce_motion_path() or failed
+	failed = _check_take_heal_telegraph_gates() or failed
 	if failed:
 		print("hover_telegraph_selftest: FAIL")
 		quit(1)
@@ -232,4 +233,26 @@ func _check_reduce_motion_path() -> bool:
 	failed = _check(failed, "hover_telegraph honors reduce_motion", src.find("reduce_motion") >= 0) or failed
 	tele.clear()
 	tele.queue_free()
+	return failed
+
+
+func _check_take_heal_telegraph_gates() -> bool:
+	var failed := false
+	var wheel: Array = [{"kind": "monster", "card_id": "goblin", "hp": 3, "atk": 4}]
+	var hotbar: Array = [
+		{"uid": 1, "card_id": "healing_potion", "spent": false},
+		{"uid": 2, "card_id": "pacemaker", "spent": false},
+	]
+	var kinds := func(spec: Dictionary) -> Array:
+		var out: Array = []
+		for e in spec.get("entries", []):
+			out.append(str(e.get("kind", "")))
+		return out
+	var lethal: Dictionary = HOVER.take_links_spec(wheel, hotbar, 0, 3, 4)
+	failed = _check(failed, "revival Heal when Take would kill", kinds.call(lethal).has("revival_potion")) or failed
+	var survive: Dictionary = HOVER.take_links_spec(wheel, hotbar, 0, 6, 4)
+	failed = _check(failed, "no revival Heal when Take would not kill", not kinds.call(survive).has("revival_potion")) or failed
+	var exact2: Dictionary = HOVER.take_links_spec(wheel, hotbar, 0, 6, 2)
+	failed = _check(failed, "pacemaker Heal when Take is exactly 2", kinds.call(exact2).has("pacemaker")) or failed
+	failed = _check(failed, "no pacemaker Heal when Take is 4", not kinds.call(lethal).has("pacemaker")) or failed
 	return failed

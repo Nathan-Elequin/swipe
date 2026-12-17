@@ -208,9 +208,9 @@ func _tab_reads_and_uses_nothing() -> void:
 		lib.fail("read", "2 did not read the second monster")
 	if int(main._hover_slice) != seat:
 		lib.fail("read", "reading a monster did not show its card")
-	await _key(KEY_D)
+	await _key(KEY_RIGHT)
 	if int(keys._cursor.get("seat", -1)) != int(main.facing_index):
-		lib.fail("read", "D did not go back round to the first monster")
+		lib.fail("read", "Right did not go back round to the first monster")
 	await _key(KEY_S)
 	await _key(KEY_3)
 	if keys.reading() != "hand" or main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[2]):

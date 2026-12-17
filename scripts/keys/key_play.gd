@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Play the whole game from the keyboard (Nathan, 2026-12-16).
 ##
 ## In a fight the keys are fixed (scripts/keys/key_fight.gd): 1-5 use the top row of items,
-## Shift+1-5 the bottom row, arrows Move, Space Spins and then takes the hit, Z / Y undo
+## Shift+1-5 the bottom row, arrow keys Move, Space Spins and then takes the hit, Z / Y undo
 ## and redo.
 ## On every other screen, pressing a key that does nothing puts a small label on everything
 ## that can be pressed (scripts/keys/key_scan.gd finds them); pressing a label's key presses
@@ -215,12 +215,16 @@ func _press_board(key: String, shift: bool) -> bool:
 	elif key == "ENTER":
 		want = "SPACE"
 	if want in ["UP", "DOWN"]:
+		## Shift is explainer + bottom-row lift. Do not jump to the wheel while it is held.
+		if shift:
+			return true
 		if _can_read():
 			open_reading("wheel" if want == "UP" else "hand")
 		return true
 	var t := _find(want)
-	if t.is_empty() and want in ["A", "D"]:
-		t = _find("LEFT" if want == "A" else "RIGHT")
+	## A/D used to Move. They are ignored on the board so a resting left hand does not Move.
+	if want in ["A", "D"]:
+		return true
 	if not t.is_empty() and (not bool(t.get("auto", false)) or showing()):
 		if not _settling(t):
 			if want.length() == 2 and want.begins_with("S"):
@@ -228,7 +232,7 @@ func _press_board(key: String, shift: bool) -> bool:
 			_fire(t)
 		return true
 	## A command key with nothing to do right now is not a lost player: no labels.
-	if want in ["SPACE", "LEFT", "RIGHT", "A", "D", "Z", "Y", "ENTER"] or want.trim_prefix("S").is_valid_int():
+	if want in ["SPACE", "LEFT", "RIGHT", "Z", "Y", "ENTER"] or want.trim_prefix("S").is_valid_int():
 		if main.sfx and want != "SPACE":
 			main.sfx.play("error", -18.0, 1.2)
 		return true
@@ -479,6 +483,9 @@ func open_reading(part: String = "") -> void:
 	_reading = part
 	_shown_until = 0
 	_learn("read")
+	## Keyboard reading: show keyword defs at once so they do not wait 0.8s then flicker.
+	if main.fly_tip != null:
+		main.fly_tip.keyword_tips_delay = 0.0
 	var stops := _read_stops()
 	if stops.is_empty():
 		close_reading()
@@ -493,6 +500,8 @@ func open_reading(part: String = "") -> void:
 
 func close_reading() -> void:
 	_reading = ""
+	if main != null and main.fly_tip != null:
+		main.fly_tip.keyword_tips_delay = 0.8
 	_drop_cursor()
 
 
@@ -506,15 +515,19 @@ func _read_key(key: String, shift: bool) -> bool:
 		## In a lesson Space still goes on with the lesson.
 		return not (key == "SPACE" and main.in_tutorial and main.tut != null and main.tut.visible)
 	if key in ["UP", "W"]:
+		if shift:
+			return true
 		open_reading("wheel")
 		return true
 	if key in ["DOWN", "S"]:
+		if shift:
+			return true
 		open_reading("hand")
 		return true
 	var stops := _read_stops()
-	if key in ["LEFT", "RIGHT", "A", "D"]:
+	if key in ["LEFT", "RIGHT"]:
 		## The wheel counts round to the left, the way the numbers go; the hand reads rightwards.
-		var back: bool = key in ["LEFT", "A"]
+		var back: bool = key == "LEFT"
 		var dir: int = 1 if back == (_reading == "wheel") else -1
 		var i := _cursor_index(stops)
 		_aim(stops[posmod(maxi(i, 0) + dir, stops.size())])
@@ -628,6 +641,10 @@ func _lesson_due() -> String:
 
 
 func _aim(t: Dictionary) -> void:
+	## Leave the old inspect first. Going right along the hand, the open plate covers
+	## the next card's center, so a single motion event hits the plate and skips a seat.
+	if not _cursor.is_empty() and not _same(_cursor, t):
+		_send_motion(Vector2(-60, -60))
 	_cursor = t
 	_cursor_at = Vector2.INF
 	_follow_cursor()
@@ -821,6 +838,10 @@ func _draw_reading() -> void:
 	var strip_at := Vector2(hand_box.get_center().x, hand_box.position.y - 14.0)
 	if _reading == "wheel":
 		_ink.draw_rect(hand_box.grow(6.0), Color(0.03, 0.025, 0.02, 0.6))
+		## Dim wash is first; key numbers sit on top so they stay readable.
+		_draw_hand_keycaps()
+		if not _cursor.is_empty() and is_instance_valid(_cursor.node) and _cursor.has("seat"):
+			_draw_cursor()
 		var hub: Vector2 = main.wheel_view.hub_center_global()
 		for i in stops.size():
 			var s: Dictionary = stops[i]
@@ -831,12 +852,9 @@ func _draw_reading() -> void:
 			_cap(at, str(i + 1), CREAM if on else GOLD, 20)
 		line = COPY.fill("keys.reading.wheel", {"n": stops.size()}, "1-{n} read a monster")
 	else:
-		for s in stops:
-			var r := SCAN.rect_of(s.node)
-			if card.has_point(r.position):
-				continue
-			var low: bool = str(s.key).begins_with("S")
-			_cap(r.position + Vector2(5.0, -2.0), str(s.key).trim_prefix("S"), QUIET if low and _row < 0.5 else GOLD, 15)
+		if not _cursor.is_empty() and is_instance_valid(_cursor.node) and not _cursor.has("seat"):
+			_draw_cursor()
+		_draw_hand_keycaps()
 		if not _second_row().is_empty() and _row <= 0.0:
 			_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
 		line = COPY.fill("keys.reading.hand" if _second_row().is_empty() else "keys.reading.hand2", {"n": mini(stops.size(), FIGHT.ROW) if not fight.one_row() else stops.size()}, "1-{n} read an item")
@@ -845,9 +863,17 @@ func _draw_reading() -> void:
 		if card.grow(8.0).intersects(Rect2(strip_at.x - half, strip_at.y - 16.0, half * 2.0, 32.0)):
 			var right: float = get_viewport().get_visible_rect().end.x - card.end.x
 			strip_at.x = card.end.x + half if right > card.position.x else card.position.x - half
-	if not _cursor.is_empty() and is_instance_valid(_cursor.node) and not _cursor.has("seat"):
-		_draw_cursor()
 	_strip(line, strip_at)
+
+
+func _draw_hand_keycaps() -> void:
+	## Always after any dim overlay / selection frame so 1–5 stay visible.
+	for s in fight.hand():
+		if s.node == null or not is_instance_valid(s.node):
+			continue
+		var r := SCAN.rect_of(s.node)
+		var low: bool = str(s.key).begins_with("S")
+		_cap(r.position + Vector2(5.0, -2.0), str(s.key).trim_prefix("S"), QUIET if low and _row < 0.5 else GOLD, 15)
 
 
 ## Where the card being read is showing.
@@ -962,8 +988,6 @@ func _draw_label(t: Dictionary, alpha: float) -> void:
 		word = COPY.text("keys.space", "Space")
 	elif word == "ESC":
 		word = COPY.text("keys.esc", "Esc")
-	if bool(t.get("fight", false)) and word in ["LEFT", "RIGHT"]:
-		word = "A" if word == "LEFT" else "D"
 	if bool(t.get("fight", false)) and not showing():
 		## The quiet look: small, and only Space stands out.
 		bright = word == COPY.text("keys.space", "Space") or str(t.tag) == "pick" or (str(t.tag) == "item" and int(t.row) == 1)

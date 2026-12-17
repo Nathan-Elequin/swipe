@@ -10,6 +10,7 @@ func _init() -> void:
 func _run() -> void:
 	var failed := false
 	failed = _check_collect_kw_ids() or failed
+	failed = _check_stack_above_key_overlay() or failed
 	failed = _check_registry_three() or failed
 	failed = await _check_hover_delay() or failed
 	failed = await _check_plate_stack_and_input() or failed
@@ -38,6 +39,17 @@ func _check_collect_kw_ids() -> bool:
 	var ids: Array = UxStyle.collect_kw_ids(sample)
 	failed = _check("collect_order", ids.size() == 2 and str(ids[0]) == "defeated" and str(ids[1]) == "spin") or failed
 	failed = _check("collect_empty", UxStyle.collect_kw_ids("plain text").is_empty()) or failed
+	return failed
+
+
+func _check_stack_above_key_overlay() -> bool:
+	var src: String = FileAccess.get_file_as_string("res://scripts/keyword_stack.gd")
+	var failed := false
+	failed = _check("stack_layer_name", src.find("FightKeywordStackLayer") >= 0) or failed
+	failed = _check("stack_layer_above_keyplay", src.find("layer = 230") >= 0) or failed
+	var keys: String = FileAccess.get_file_as_string("res://scripts/keys/key_play.gd")
+	failed = _check("keyplay_layer_215", keys.find("layer = 215") >= 0) or failed
+	failed = _check("aim_clears_old_hover", keys.find("Vector2(-60, -60)") >= 0 and keys.find("func _aim") >= 0) or failed
 	return failed
 
 

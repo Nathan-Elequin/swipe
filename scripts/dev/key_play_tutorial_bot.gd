@@ -91,7 +91,7 @@ func _do(w: String, tries: int) -> void:
 		await key(KEY_1 if tries % 2 == 1 else KEY_2)
 		return
 	if w == "move":
-		await key(KEY_D if tries % 2 == 1 else KEY_A)
+		await key(KEY_RIGHT if tries % 2 == 1 else KEY_LEFT)
 		return
 	await key(KEY_SPACE)
 

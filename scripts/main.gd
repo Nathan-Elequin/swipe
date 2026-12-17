@@ -13385,6 +13385,8 @@ func _on_slice_hovered(index: int) -> void:
 	if in_delve and index >= 0 and index < wheel.size():
 		_coach_note("hovered")
 	if index < 0 or index >= wheel.size():
+		if _inspect_pointer_over_keywords():
+			return
 		_hover_slice = -1
 		if _deck_hovering:
 			return
@@ -27408,7 +27410,7 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 
 
 func _show_take_hover_telegraph() -> void:
-	var spec: Dictionary = HOVER_TELEGRAPH.take_links_spec(wheel, hotbar, facing_index)
+	var spec: Dictionary = HOVER_TELEGRAPH.take_links_spec(wheel, hotbar, facing_index, hp, _incoming_hit())
 	_present_hover_tele_spec(spec, _hover_tele_take_pos())
 
 
@@ -37583,7 +37585,29 @@ func _set_rust_block_hint(on: bool) -> void:
 			card.set_aura(_rust_block_hint and not spent_n)
 
 
+func _inspect_pointer_over_keywords() -> bool:
+	## Keyword cards sit on their own canvas layer. Moving onto them (or Tab-holding
+	## the inspect) must not count as leaving the item / monster, or the defs vanish.
+	var pos: Vector2 = preload("res://scripts/keys/key_pointer.gd").global(self)
+	if fly_tip != null and is_instance_valid(fly_tip) and fly_tip.visible:
+		if fly_tip.get_global_rect().grow(12.0).has_point(pos):
+			return true
+		var stack: Control = fly_tip.get("_kw_stack") as Control
+		if stack != null and stack.has_method("is_showing") and bool(stack.call("is_showing")) and stack.has_method("stack_rect"):
+			var sr: Rect2 = stack.call("stack_rect")
+			if sr.size.x > 1.0 and sr.grow(8.0).has_point(pos):
+				return true
+	for c in _hotbar_all_cards():
+		if c is Control and is_instance_valid(c) and (c as Control).get_global_rect().has_point(pos):
+			return true
+	if wheel_view != null and wheel_view.get_global_rect().has_point(pos):
+		return true
+	return false
+
+
 func _on_item_unhovered() -> void:
+	if _inspect_pointer_over_keywords():
+		return
 	_set_gaze_use_warn(-1)
 	_set_decay_partner_warn(-1)
 	_set_rust_block_hint(false)

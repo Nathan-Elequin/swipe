@@ -33,6 +33,23 @@ func setup() -> void:
 	set_process(false)
 
 
+func _ensure_tip_layer() -> CanvasLayer:
+	## KeyPlay paints at canvas layer 215 (dim overlay + key caps). Keyword defs must
+	## sit above that so they never hide behind the hotbar wash.
+	if not is_inside_tree():
+		return null
+	var root: Window = get_tree().root
+	var existing: Node = root.get_node_or_null("FightKeywordStackLayer")
+	if existing is CanvasLayer:
+		return existing as CanvasLayer
+	var layer := CanvasLayer.new()
+	layer.name = "FightKeywordStackLayer"
+	layer.layer = 230
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(layer)
+	return layer
+
+
 func current_ids() -> Array:
 	return _ids.duplicate()
 
@@ -255,7 +272,10 @@ func _prune_dead_cards() -> void:
 
 
 func _card_host() -> Node:
-	## Prefer Main so cards paint with the fight HUD and are not clipped by the plate.
+	## Own canvas layer so parchment sits above the keyboard overlay and the hotbar.
+	var layer: CanvasLayer = _ensure_tip_layer()
+	if layer != null:
+		return layer
 	if is_inside_tree():
 		var main: Node = get_tree().root.get_node_or_null("Main")
 		if main != null:
