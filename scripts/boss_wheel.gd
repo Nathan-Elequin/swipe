@@ -46,6 +46,7 @@ const MEDAL_OF := {
 	"wraith": "sparkles",
 	"mimic": "layers",
 	"spider_queen": "link",
+	"goblin_queen": "swords",
 	"commander": "swords",
 	"dragon": "wand",
 	"needleback": "link",
