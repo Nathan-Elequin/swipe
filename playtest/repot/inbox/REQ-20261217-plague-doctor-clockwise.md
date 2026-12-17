@@ -2,7 +2,7 @@
 id: REQ-20261217-plague-doctor-clockwise
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 22353315
 branch: cursor/plague-doctor-clockwise-sweep-562f
 created: 2026-12-17T06:55:00Z
 created_by: cloud-agent
