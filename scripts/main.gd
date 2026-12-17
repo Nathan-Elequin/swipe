@@ -21620,6 +21620,7 @@ func _captain_wheel_on_left_step() -> void:
 func _anchor_on_move_step() -> void:
 	## +3 stored Block and Petrify on every wheel Move (_shift_facing step).
 	## Spin and Flee do not call this. Further Moves while Petrified still grow.
+	## Petrified look uses ItemCard.set_petrified() via _apply_item_stone_look — never swap PNG.
 	var grew := false
 	var grown_uids: Array = []
 	for it in hotbar:
@@ -21651,8 +21652,28 @@ func _anchor_on_move_step() -> void:
 			continue
 		if card.has_method("play_update_pulse"):
 			card.play_update_pulse("blk")
-		if sfx:
-			sfx.play_event(&"blk.gain", {"n": 3})
+		## Grow VFX on the card (~70 ms/frame, 32→4x). SFX: clank + petrify crack.
+		_play_anchor_fx("anchor_grow", card_at)
+		if sfx and sfx.has_method("play_event"):
+			sfx.play_event(&"anchor_grow_clank")
+			sfx.play_event(&"anchor_petrify_crack")
+
+
+## Anchor item FX: 6-frame strips at ~70 ms/frame, drawn at 4x like other item FX.
+func _play_anchor_fx(stem: String, at: Vector2) -> void:
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	## 1000/70 ≈ 14.286 fps — matches Pixel's ~70 ms/frame timing.
+	FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 70.0, false, 45)
 
 
 func _shuriken_dir_of(it: Dictionary) -> int:
@@ -28625,7 +28646,9 @@ func _play_item_utility_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void:
 		at = _item_card_global(int(it.get("uid", -1)))
 	if at == Vector2.ZERO:
 		at = _hub_hp_pos()
-	FX_ONESHOT.play(self, frames, at, 4.0, 12.0, false, 45)
+	## Anchor cash-out strip is timed at ~70 ms/frame (same as grow).
+	var fps: float = 1000.0 / 70.0 if cid == "anchor" else 12.0
+	FX_ONESHOT.play(self, frames, at, 4.0, fps, false, 45)
 
 
 ## Batch B #16 — heal sparkle over hub hearts. Non-blocking.

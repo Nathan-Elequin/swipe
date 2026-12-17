@@ -117,6 +117,8 @@ const ITEM_UTILITY_FX := {
 	"smoke_bomb": "smoke_bomb_puff",
 	"bag_of_holding": "bag_of_holding_gulp",
 	"flying_saucer": "flying_saucer_zoom",
+	## Anchor cash-out on Use (grow VFX is played from _anchor_on_move_step).
+	"anchor": "anchor_cashout",
 }
 
 const FX_FRAME_DIRS := [
@@ -143,6 +145,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -238,6 +241,7 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"anchor": "res://assets/dungeon/items/anchor.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
