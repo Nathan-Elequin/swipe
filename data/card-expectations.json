@@ -431,7 +431,7 @@
 		},
 		{
 			"card": "wrecking_ball",
-			"says": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"says": "Attack 5 repeatedly until Defeating an Enemy. Overkill damage hits you.",
 			"scene": {
 				"hand": [
 					"wrecking_ball"
@@ -603,6 +603,41 @@
 			],
 			"expect": {
 				"face_gone": true
+			}
+		},
+		{
+			"card": "shrapnel_crossbow",
+			"says": "Deal 4 Attack to a Neighboring enemy.",
+			"scene": {
+				"hand": [
+					"shrapnel_crossbow"
+				]
+			},
+			"do": [
+				{
+					"use": "shrapnel_crossbow",
+					"choose": 0
+				}
+			],
+			"expect": {
+				"lacks": "shrapnel_crossbow"
+			}
+		},
+		{
+			"card": "shrapnel_longbow",
+			"says": "Deal 5 Attack to the monster directly across from you.",
+			"scene": {
+				"hand": [
+					"shrapnel_longbow"
+				]
+			},
+			"do": [
+				{
+					"use": "shrapnel_longbow"
+				}
+			],
+			"expect": {
+				"lacks": "shrapnel_longbow"
 			}
 		}
 	],

@@ -73,7 +73,7 @@ func _hydra_head_granted_before_slay(src: String) -> bool:
 		return false
 	var nxt: int = src.find("\nfunc ", i + 10)
 	var body: String = src.substr(i, nxt - i if nxt > i else 4000)
-	var grant: int = body.find("[\"hydra_heads\"]")
+	var grant: int = body.find("_hydra_gain_from_defeat")
 	var slay: int = body.find("await _slay_dead_after_watch()")
 	return grant >= 0 and slay >= 0 and grant < slay
 
@@ -165,6 +165,9 @@ func _case_neighbor_kill_refills() -> void:
 	var h2: int = _index_of("hydra")
 	if h2 < 0 or int(main.wheel[h2].get("hydra_heads", 0)) < 1:
 		_fail(label, "hydra did not gain a head after Defeat")
+		return
+	if int(main.wheel[h2].get("hydra_hp_bonus", 0)) < 2:
+		_fail(label, "hydra did not gain 2 HP after Defeat")
 		return
 	_pass(label)
 

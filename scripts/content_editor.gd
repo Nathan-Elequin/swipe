@@ -100,14 +100,14 @@ const DEFAULT_EXPLAINER := {
 	"imp": "Spin me: Move to the highest Attack enemy",
 	"huntsman": "Across Attacks you: I also Attack (once after multiattacks)",
 	"quicksand_crab": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
-	"minotaur": "Each time you Block any attack, I Gain +1 Atk",
+	"minotaur": "Each time you Block any attack, I Gain +2 Atk",
 	"snitch": "When I Attack, my Neighbors Gain +2 Attack",
-	"lurker": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have",
+	"lurker": "When you Move, Gain 1 Exhaustion",
 	"gelatinous_cube": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value",
 	"exhaustion": "Gain 1 Move, Lose 2 HP, and Keep this",
 	"phantom": "Non-Shrouded Use: Shroud one other item and move it to the end. It stays Shrouded until you use it.",
-	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP",
-	"speed_demon": "Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+	"collector": "Defeat other: Bag at pre-lethal HP. Spin me: discard Bags, deal their value",
+	"speed_demon": "On Spin, you and I both Gain Poison equal to your Moves, then you Gain 2 Moves.",
 	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
 	"barkeep": "When you Spin me: pick Heal 3 or 3 Poison. My Neighbors get the same.",
 	"mouse": "On Spin: if your HP is higher, I lose 2 HP and Flee",
@@ -398,7 +398,7 @@ func _rebuild(card: Dictionary) -> void:
 	else:
 		_add_area(_sheet, "Shift Text (the formula when holding Shift)", "explainer", _explainer_shown(card), 80, false)
 		_add_area(_sheet, "Log hover (under 6 words, on this item in the fight log)", "log_hint", str(card.get("log_hint", "")), 48, false)
-	_add_pick(_sheet, "Card color", "card_color", UX.card_color_id(str(card.get("card_color", ""))), ["auto", "atk", "blk", "heal", "defeat", "utility", "smoke", "chaos", "egg"])
+	_add_pick(_sheet, "Card color", "card_color", UX.card_color_id(str(card.get("card_color", ""))), ["auto", "atk", "blk", "heal", "defeat", "utility", "smoke", "chaos", "egg", "token"])
 	_add_area(_sheet, "Function flow / pseudocode (long)", "flow", str(card.get("flow", "")), 160, true)
 	_add_area(_sheet, "Notes for the implementer", "notes", str(card.get("notes", "")), 110, false)
 	var ops_s: String = JSON.stringify(card.get("ops", {}), "\t")

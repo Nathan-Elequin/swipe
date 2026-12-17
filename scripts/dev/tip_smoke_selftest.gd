@@ -349,24 +349,24 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", '"sling":')
 	) or failed
 
-	## 17) Collector Bags other on Defeat for −3 HP; discard tax gone.
+	## 17) Collector Bags other on Defeat; Spin discards loaded Bags into Collector.
 	failed = _check(failed, "runtime_has_collector", _runtime_has_monster("collector")) or failed
 	failed = _check(
 		failed,
-		"collector_ability_bag_lose_3",
-		_catalog_monster_ability_contains("collector", "lose 3 HP")
-		and _catalog_monster_ability_contains("collector", "Bag")
+		"collector_ability_bag_on_spin",
+		_catalog_monster_ability_contains("collector", "Bag")
+		and _catalog_monster_ability_contains("collector", "Discard")
 	) or failed
 	failed = _check(
 		failed,
-		"collector_ability_no_discard_tax",
-		not _catalog_monster_ability_contains("collector", "Discard")
+		"collector_ability_no_self_tax",
+		not _catalog_monster_ability_contains("collector", "lose 3 HP")
 	) or failed
 	failed = _check(
 		failed,
-		"collector_bag_self_cost_hook",
-		_source_has_func("res://scripts/main.gd", "_collector_bag_self_cost")
-		and _source_func_calls("res://scripts/main.gd", "_collector_bag_defeated", "_collector_bag_self_cost")
+		"collector_dump_bags_hook",
+		_source_has_func("res://scripts/main.gd", "_apply_collector_bags_on_spin")
+		and not _source_func_calls("res://scripts/main.gd", "_collector_bag_defeated", "_collector_bag_self_cost")
 	) or failed
 	failed = _check(
 		failed,
@@ -659,19 +659,20 @@ func _init() -> void:
 		and FileAccess.file_exists("res://assets/dungeon/items/padlock.png")
 	) or failed
 
-	## 24) Hydra HungryHeads — On Spin random Neighbor Attack; Defeat → extra Take swing.
+	## 24) Hydra HungryHeads — On Spin random Neighbor Attack; Defeat → +2 HP and extra Take swing.
 	failed = _check(failed, "runtime_has_hydra", _runtime_has_monster("hydra")) or failed
 	failed = _check(
 		failed,
-		"hydra_stats_10_3",
-		_catalog_monster_hp_atk("hydra", 10, 3)
+		"hydra_stats_8_4",
+		_catalog_monster_hp_atk("hydra", 8, 4)
 	) or failed
 	failed = _check(
 		failed,
-		"hydra_ability_neighbor_no_hp_gain",
+		"hydra_ability_neighbor_plus_hp",
 		_catalog_monster_ability_contains("hydra", "Neighbor")
 		and _catalog_monster_ability_contains("hydra", "On Spin")
-		and _catalog_monster_ability_contains("hydra", "extra Attack")
+		and _catalog_monster_ability_contains("hydra", "Additional Attack")
+		and _catalog_monster_ability_contains("hydra", "2 HP")
 		and not _catalog_monster_ability_contains("hydra", "Gain their HP")
 		and not _catalog_monster_ability_contains("hydra", "any other Monster")
 	) or failed
@@ -679,10 +680,13 @@ func _init() -> void:
 		failed,
 		"hydra_hungry_heads_helpers",
 		_source_has_func("res://scripts/main.gd", "_apply_hydra_on_spin")
+		and _source_has_func("res://scripts/main.gd", "_hydra_gain_from_defeat")
 		and _source_has_func("res://scripts/main.gd", "_hydra_multiattack_pop")
-		and _source_func_calls("res://scripts/main.gd", "_apply_hydra_on_spin", "_hydra_multiattack_pop")
+		and _source_func_calls("res://scripts/main.gd", "_apply_hydra_on_spin", "_hydra_gain_from_defeat")
+		and _source_func_calls("res://scripts/main.gd", "_hydra_gain_from_defeat", "_hydra_multiattack_pop")
 		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_hydra_on_spin")
 		and _source_contains("res://scripts/main.gd", "hydra_heads")
+		and _source_contains("res://scripts/main.gd", "hydra_hp_bonus")
 		and not _source_func_calls("res://scripts/main.gd", "_apply_hydra_on_spin", "_fly_stat_courier")
 	) or failed
 	failed = _check(

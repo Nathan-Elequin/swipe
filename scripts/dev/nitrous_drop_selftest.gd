@@ -80,7 +80,7 @@ func _check_source_locks() -> int:
 		"catalog ability has no Enter Moves wipe",
 		cat_txt.find("\"id\": \"speed_demon\"") >= 0
 		and cat_txt.find("When I Enter, lose all your Moves.") < 0
-		and cat_txt.find("On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.") >= 0
+		and cat_txt.find("On Spin, you and I both Gain Poison equal to your Moves, then you Gain 2 Moves.") >= 0
 	) or failed
 	return 1 if failed else 0
 

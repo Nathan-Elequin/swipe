@@ -533,7 +533,7 @@ func play_pick_stamps(chosen_uid: int) -> void:
 		elif c.has_method("show_draft_leftbehind"):
 			c.show_draft_leftbehind()
 	if get_tree() != null:
-		await get_tree().create_timer(0.40).timeout
+		await get_tree().create_timer(0.28).timeout
 
 
 func take_card(uid: int) -> Control:

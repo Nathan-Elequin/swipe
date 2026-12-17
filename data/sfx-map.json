@@ -4773,6 +4773,33 @@
       "max_voices": 1,
       "priority": 3
     },
+    "ui.draft_pick_seal": {
+      "files": [
+        "bounty_complete_stamp"
+      ],
+      "bus": "UI",
+      "db": -3,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 2,
+      "priority": 3,
+      "doc": "Soup / draft pick: red wax ribbon slam. Stamp body plus paper rustle.",
+      "layers": [
+        {
+          "cue": "item.bounty.rustle",
+          "db_offset": -1,
+          "delay_ms": 0
+        },
+        {
+          "cue": "cabin.stamp_thunk",
+          "db_offset": -4,
+          "delay_ms": 35
+        }
+      ]
+    },
     "cabin.sack_shake": {
       "files": [
         "cab_sack_shake"

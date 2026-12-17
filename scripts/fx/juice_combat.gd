@@ -299,18 +299,29 @@ const PORTRAIT_ONCE_PER_CHAIN := {
 	"shambling_mound": true,
 }
 
+## If the same follow-up animation would play more than this many times in one
+## resolution, play the slash portrait once, then skip it for the rest.
+const SLASH_FULL_REPEAT_MAX := 3
+
 
 static func portrait_once_per_chain(card_id: String) -> bool:
 	return bool(PORTRAIT_ONCE_PER_CHAIN.get(card_id, false))
 
 
+## True when a repeating follow-up (Wrecking Ball cap 10, Shambling chain, …)
+## is long enough that later slash portraits should stay off after the first.
+static func slash_once_when_long_repeat(expected_repeats: int) -> bool:
+	return expected_repeats > SLASH_FULL_REPEAT_MAX
+
+
 ## Whether a multi-hit loop should play the slash portrait for this swing index.
 ## hits <= 1 → never (single swings use their own announce path).
-## hit_i > 0 + portrait_once_per_chain → skip (hit FX only).
+## hits > 3, or a portrait_once_per_chain monster: slash on hit 0 only.
+## Hornet ×2 and Hydra ×3 still slash every swing.
 static func should_announce_multi_swing(card_id: String, hit_i: int, hits: int) -> bool:
 	if hits <= 1:
 		return false
-	if hit_i > 0 and portrait_once_per_chain(card_id):
+	if hit_i > 0 and (portrait_once_per_chain(card_id) or slash_once_when_long_repeat(hits)):
 		return false
 	return true
 

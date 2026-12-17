@@ -71,6 +71,10 @@ var _is_item: bool = false
 var log_glow: bool = false
 var card_id: String = ""
 var _slash_seen: Dictionary = {}
+## When a follow-up anim would repeat more than JuiceCombat.SLASH_FULL_REPEAT_MAX
+## times, skip later monster cut-ins of the same card_id for this resolution.
+var _long_repeat_expected: int = 0
+var _long_repeat_slash_played: Dictionary = {}
 var _gutter_size: Vector2 = Vector2(252, 200)
 var _gutter_pos: Vector2 = Vector2.ZERO
 var _cutin_active: bool = false
@@ -170,6 +174,33 @@ func warm_shader_compile() -> void:
 
 func reset_slash_seen() -> void:
 	_slash_seen.clear()
+	end_long_repeat()
+
+
+func begin_long_repeat(expected: int) -> void:
+	_long_repeat_expected = maxi(0, expected)
+	_long_repeat_slash_played.clear()
+
+
+func end_long_repeat() -> void:
+	_long_repeat_expected = 0
+	_long_repeat_slash_played.clear()
+
+
+## First monster cut-in of a long repeat plays; later ones of the same card skip.
+## Item banners are never skipped. Chains of 3 or fewer still play every slash.
+func should_skip_monster_slash(id: String, is_item: bool = false) -> bool:
+	if is_item:
+		return false
+	if not JUICE.slash_once_when_long_repeat(_long_repeat_expected):
+		return false
+	var key := str(id).strip_edges()
+	if key == "":
+		return false
+	if bool(_long_repeat_slash_played.get(key, false)):
+		return true
+	_long_repeat_slash_played[key] = true
+	return false
 
 
 func mark_slash_seen(id: String) -> void:
@@ -239,6 +270,7 @@ func _blank_banner() -> void:
 
 
 func abort_all() -> void:
+	end_long_repeat()
 	_aborted = true
 	_drop_item_show = false
 	_q.clear()
@@ -270,6 +302,8 @@ func cancel_item_vfx() -> void:
 
 func play(payload: Dictionary) -> void:
 	_aborted = false
+	if should_skip_monster_slash(str(payload.get("card_id", "")), bool(payload.get("is_item", false))):
+		return
 	# Combat (and seating cut-ins): always allow early release so resolve can click through.
 	if not bool(payload.get("release_early", false)):
 		payload = payload.duplicate()

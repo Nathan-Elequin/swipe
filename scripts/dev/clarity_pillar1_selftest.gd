@@ -126,7 +126,7 @@ func _check_tier_a_monsters() -> bool:
 		failed,
 		"Speed Demon ability text has no Enter Moves wipe",
 		main_src.find("When I Enter, lose all your") < 0
-		and main_src.find("On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.") >= 0
+		and main_src.find("_add_monster_poison(seat, n)") >= 0
 	) or failed
 	var spin := _func_body(main_src, "_speed_demon_on_spin", 2800)
 	failed = _check(

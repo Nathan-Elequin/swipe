@@ -33,7 +33,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-17",
 			"name": "Ale Flagon"
 		},
 		"item:anchor": {
@@ -2066,6 +2066,30 @@
 			"locked_at": "2026-12-11",
 			"name": "Wastebasket"
 		},
+		"item:wrecking_ball": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Wrecking Ball"
+		},
 		"monster:almighty_worm": {
 			"fields": [
 				"name",
@@ -2369,6 +2393,31 @@
 			"locked_at": "2026-11-02",
 			"name": "Clockwork Knight"
 		},
+		"monster:cloud_of_daggers": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"review"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Cloud of Daggers"
+		},
 		"monster:collector": {
 			"fields": [
 				"name",
@@ -2391,7 +2440,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-17",
 			"name": "Collector"
 		},
 		"monster:commander": {
@@ -2921,6 +2970,31 @@
 			"locked_at": "2026-12-17",
 			"name": "Hydra"
 		},
+		"monster:ice_queen": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Ice Queen"
+		},
 		"monster:imp": {
 			"fields": [
 				"name",
@@ -3064,7 +3138,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-15",
+			"locked_at": "2026-12-17",
 			"name": "Lich"
 		},
 		"monster:lurker": {
@@ -3089,7 +3163,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-17",
 			"name": "Lurker"
 		},
 		"monster:magicat": {
@@ -3210,7 +3284,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-17",
 			"name": "Minotaur"
 		},
 		"monster:mouse": {
@@ -3707,7 +3781,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-15",
+			"locked_at": "2026-12-17",
 			"name": "Speed Demon"
 		},
 		"monster:spider_queen": {

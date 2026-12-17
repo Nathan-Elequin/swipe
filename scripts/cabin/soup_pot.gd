@@ -650,6 +650,15 @@ func _token_tex(order: Dictionary) -> Texture2D:
 	return _tex("token_item_" + str(ITEM_KEYS[r]))
 
 
+func _nudge_pick() -> void:
+	if _still() or room == null:
+		return
+	var home: Vector2 = room.position
+	var tw := _tween()
+	tw.tween_property(room, "position", home + Vector2(0, 7), 0.035)
+	tw.tween_property(room, "position", home, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _shake_room() -> void:
 	var home: Vector2 = room.position
 	var tw := _tween()
@@ -1160,6 +1169,7 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	if got == null:
 		return 0
 	unhovered_item.emit()
+	_nudge_pick()
 	await _draft.play_pick_stamps(int(got))
 	if seq != _seq:
 		return 0
@@ -1167,7 +1177,7 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	_draft.hide_draft()
 	_heading.visible = false
 	_drop_token(i)
-	await _wait(0.3)
+	await _wait(0.21)
 	return int(got)
 
 
@@ -1194,7 +1204,7 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 	_fx.add_child(g)
 	g.global_position = card.global_position + card.size * 0.5 - Vector2(48, 48)
 	var tw := _tween()
-	tw.tween_property(g, "global_position", Vector2(1060, 800), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(g, "global_position", Vector2(1060, 800), 0.196).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(g.queue_free)
 
 

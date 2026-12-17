@@ -167,22 +167,11 @@ func _check_monster_hooks() -> bool:
 	var spin_i: int = main_src.find("func _apply_lurker_on_spin")
 	failed = _check(failed, "lurker spin helper", spin_i >= 0) or failed
 	if spin_i >= 0:
-		var spin_fn: String = main_src.substr(spin_i, 2200)
+		var spin_fn: String = main_src.substr(spin_i, 400)
 		failed = _check(
 			failed,
-			"lurker spin causal beam + stat count",
-			spin_fn.find("await _radiate_causal") >= 0 and spin_fn.find("await _play_stat_count") >= 0
-		) or failed
-		failed = _check(
-			failed,
-			"lurker spin announces or SFX",
-			spin_fn.find("await _announce_slice") >= 0
-			and spin_fn.find('_sfx_ability("lurker")') >= 0
-		) or failed
-		failed = _check(
-			failed,
-			"lurker spin full-speed (no 1/3-speed flag)",
-			spin_fn.find(", true, true)") < 0
+			"lurker spin no longer grows",
+			spin_fn.find("lurker_bonus") < 0 and spin_fn.find("return") >= 0
 		) or failed
 	return failed
 

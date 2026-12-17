@@ -1,8 +1,9 @@
 extends SceneTree
-## Shrapnel Gun: Block hotbar converts → Crossbow/Longbow at Block value, then Draw 1.
+## Shrapnel Gun: Block hotbar converts → Shrapnel Crossbow/Longbow tokens at Block value, then Draw 1.
 ## Run: godot --headless --path . --script res://scripts/dev/shrapnel_gun_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
+const SoupRules := preload("res://scripts/soup_rules.gd")
 
 var lib
 
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	code = maxi(code, await _zero_targets_still_draws())
 	code = maxi(code, await _full_hand_draw_behavior())
 	code = maxi(code, await _amalgam_fires_once())
+	code = maxi(code, await _created_bows_are_tokens())
 	if code != 0:
 		print("SHRAPNEL_GUN_FAIL")
 		quit(code)
@@ -42,7 +44,7 @@ func _shield_becomes_bow_4() -> int:
 		return _fail("shield4: use stuck")
 	var bow: Dictionary = _first_bow(main)
 	if bow.is_empty():
-		return _fail("shield4: expected a Crossbow or Longbow")
+		return _fail("shield4: expected a Shrapnel Crossbow or Shrapnel Longbow")
 	if int(_ops_n(bow)) != 4:
 		return _fail("shield4: bow ops.n should be 4, got %d" % int(_ops_n(bow)))
 	if _has(main, "shield") or _has(main, "shrapnel_gun"):
@@ -218,6 +220,44 @@ func _amalgam_fires_once() -> int:
 	return 0
 
 
+func _created_bows_are_tokens() -> int:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["shield", "shrapnel_gun"]):
+		return _fail("token: could not stage")
+	var main: Node = lib.main
+	_seed_pool(main, ["net"])
+	_force_bow(main, "crossbow")
+	if not await _use(main, "shrapnel_gun"):
+		return _fail("token: use stuck")
+	var bow: Dictionary = _first_bow(main)
+	if bow.is_empty():
+		return _fail("token: expected a Shrapnel Crossbow")
+	if str(bow.get("card_id", "")) != "shrapnel_crossbow":
+		return _fail("token: card_id should be shrapnel_crossbow, got %s" % str(bow.get("card_id", "")))
+	var card: Dictionary = main.items_by_id.get("shrapnel_crossbow", {})
+	if not BucketRules.is_token(card):
+		return _fail("token: catalog row should be Token-pool")
+	if bool(bow.get("curse", false)) or main._item_is_curse(bow):
+		return _fail("token: should not be a Curse")
+	var soup_row: Dictionary = bow.duplicate(true)
+	soup_row["keeps"] = false
+	soup_row["junk"] = main._item_is_curse(bow) or BucketRules.is_token(card)
+	if SoupRules.pays(soup_row) != 0:
+		return _fail("token: soup pips should be 0, got %d" % SoupRules.pays(soup_row))
+	var mill: Dictionary = main._make_item("crossbow")
+	mill["keeps"] = false
+	mill["junk"] = false
+	if SoupRules.pays(mill) < 2:
+		return _fail("token: mill Crossbow should still pay soup pips")
+	var before: int = main.hotbar.size()
+	main._drop_dungeon_tokens()
+	if _count_bows(main) != 0:
+		return _fail("token: created bows should drop at dungeon end")
+	if main.hotbar.size() >= before:
+		return _fail("token: hand should shrink after token drop")
+	print("  ok  created_bows_are_tokens")
+	return 0
+
+
 func _seed_pool(main: Node, ids: Array) -> void:
 	main.item_pool.clear()
 	for id in ids:
@@ -247,7 +287,7 @@ func _ops_n(it: Dictionary) -> int:
 func _first_bow(main: Node) -> Dictionary:
 	for it in main.hotbar:
 		var id: String = str(it.get("card_id", ""))
-		if id == "crossbow" or id == "longbow":
+		if id == "shrapnel_crossbow" or id == "shrapnel_longbow":
 			return it
 	return {}
 
@@ -256,7 +296,7 @@ func _count_bows(main: Node) -> int:
 	var n := 0
 	for it in main.hotbar:
 		var id: String = str(it.get("card_id", ""))
-		if id == "crossbow" or id == "longbow":
+		if id == "shrapnel_crossbow" or id == "shrapnel_longbow":
 			n += 1
 	return n
 
