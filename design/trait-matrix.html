@@ -2,106 +2,313 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Trait Matrix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content miller</title>
 <style>
-  body { margin: 0; background: #120e0c; color: #f0e6d8; font: 15px/1.45 "Iowan Old Style", Palatino, Georgia, serif; }
-  header { padding: 22px 28px 8px; max-width: 980px; }
-  h1 { font-size: 28px; margin: 0 0 8px; }
-  h2 { font-size: 22px; margin: 22px 28px 6px; display: flex; gap: 12px; align-items: center; }
-  p { margin: 0 0 8px; }
-  .lead { color: #d9cbb8; }
-  .save { font-size: 14px; color: #8dcb8d; }
-  .save.bad { color: #e07a7a; }
-  button, select, input, textarea { font: inherit; color: inherit; }
-  button.add { background: #2a3340; color: #f0e6d8; border: 2px solid #8eb4d4; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
-  .legend { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
-  .sw { width: 16px; height: 16px; border: 3px solid; display: inline-block; vertical-align: -3px; margin-right: 6px; }
-  .b1 { background: #24160e; border-color: #c08050; }
-  .b2 { background: #14161a; border-color: #c5cdd8; }
-  .b3 { background: #2a1c08; border-color: #e8c36a; }
-  .wrap { overflow: visible; margin: 8px 16px 36px; }
-  table { border-collapse: separate; border-spacing: 0; min-width: 2280px; }
-  th, td { padding: 6px 8px; text-align: center; white-space: nowrap; border-right: 1px dotted #6e5c4c; border-bottom: 1px dotted #6e5c4c; }
-  th { position: sticky; top: 0; background: #1c1612; z-index: 4; font-size: 12px; }
-  td.who, th:first-child { position: sticky; left: 0; z-index: 5; background: #120e0c; text-align: left; min-width: 340px; }
-  thead th:first-child, thead th:nth-child(2) { z-index: 6; background: #1c1612; }
-  td.ab { background: #120e0c; }
-  tr.over td { box-shadow: inset 0 3px 0 #e8c36a; }
-  td.ab { text-align: left; min-width: 220px; }
-  textarea.ability { width: 240px; min-height: 52px; background: transparent; border: 1px solid transparent; resize: vertical; color: #cbbba6; }
-  textarea.ability:focus { border-color: #6b5344; background: #1c1612; }
-  .card { display: flex; gap: 10px; align-items: center; border: 3px solid; padding: 6px 8px; }
-  .card.t1 { background: #24160e; border-color: #c08050; color: #f3d2b0; }
-  .card.t2 { background: #14161a; border-color: #c5cdd8; color: #eef2f8; }
-  .card.t3 { background: #2a1c08; border-color: #e8c36a; color: #ffe9a8; }
-  .sprite-wrap { position: relative; width: 52px; height: 52px; flex: 0 0 auto; cursor: grab; }
-  .sprite-wrap:active { cursor: grabbing; }
-  .px { image-rendering: pixelated; display: block; margin: auto; }
-  img.px { width: 48px; height: 48px; object-fit: contain; }
-  .atlas { background-repeat: no-repeat; }
-  .missing { width: 48px; height: 48px; background: #000; margin: 2px auto; }
-  .pips { display: none; position: absolute; inset: 0; pointer-events: none; }
-  body.shift .pips { display: block; }
-  .pip-tier { position: absolute; left: 0; bottom: 0; width: 10px; height: 10px; border: 2px solid; }
-  .pip-tier.t1 { background: #24160e; border-color: #c08050; }
-  .pip-tier.t2 { background: #14161a; border-color: #c5cdd8; }
-  .pip-tier.t3 { background: #2a1c08; border-color: #e8c36a; }
-  .pip-bucket { position: absolute; right: -2px; top: -2px; min-width: 14px; height: 14px; padding: 0 2px; font: 700 10px/14px ui-sans-serif, sans-serif; text-align: center; color: #fff; background: #2f6f9f; }
-  .fields { display: flex; flex-direction: column; gap: 4px; min-width: 210px; }
-  .nm { font-weight: 700; background: transparent; border: none; width: 100%; }
-  .row2 { display: flex; gap: 6px; align-items: center; font-size: 12px; }
-  select.mini, input.num { background: #1c1612; border: 1px solid #6b5344; color: inherit; padding: 1px 4px; }
-  input.num { width: 42px; }
-  button.link { background: none; border: none; color: #c4a574; cursor: pointer; padding: 0; font-size: 12px; }
-  td.mark { cursor: pointer; min-width: 52px; font-weight: 700; }
-  td.plus { color: #b7e0a8; background: #1a2a16; }
-  td.minus { color: #f0a0a0; background: #2a1614; }
-  td.blank { color: #3a322c; }
-  tr.sample td.who { box-shadow: inset 4px 0 0 #e8c36a; }
-  .roll-bar { display: flex; gap: 14px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-  button.roll { background: #2a3340; color: #f0e6d8; border: 2px solid #e8c36a; border-radius: 999px; padding: 6px 18px; cursor: pointer; }
+  :root {
+    --ink: #f0e6d8;
+    --muted: #cbbba6;
+    --bg: #120e0c;
+    --panel: #1c1612;
+    --line: #6b5344;
+    --gold: #e8c36a;
+    --focus: #ffd84a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.4 "Iowan Old Style", Palatino, Georgia, serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  header {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    padding: 14px 18px 10px;
+    border-bottom: 1px solid #3a322c;
+    background: #100e0c;
+  }
+  h1 { font-size: 22px; margin: 0; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  button.roll {
+    font: inherit;
+    color: inherit;
+    background: #2a3340;
+    border: 2px solid var(--gold);
+    border-radius: 999px;
+    padding: 6px 18px;
+    cursor: pointer;
+  }
   button.roll:active { transform: translateY(1px); }
-  .roll-stage { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
-  .roll-slot { box-sizing: border-box; min-height: 64px; padding: 6px 10px 8px; border: 3px solid #6b5344; background: #1c1612; display: flex; flex-direction: column; justify-content: center; gap: 1px; user-select: none; }
-  .roll-slot.kind { min-width: 118px; }
-  .roll-slot.tier { min-width: 78px; text-align: center; }
-  .roll-slot.bucket { min-width: 108px; text-align: center; }
-  .roll-slot.trait { min-width: 168px; }
-  .roll-slot.wait { opacity: 0.38; }
-  .roll-slot .k { font-size: 11px; color: #cbbba6; }
-  .roll-slot.solid .k { color: rgba(255, 255, 255, 0.86); }
-  .roll-slot .v { font-size: 22px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
-  .roll-slot .sign { display: inline-block; min-width: 0.75em; }
-  .roll-slot.plus .sign { color: #b7e0a8; }
-  .roll-slot.minus .sign { color: #f0a0a0; }
-  .roll-slot .v.tick { animation: roll-in 0.07s linear; }
-  .roll-slot.land { animation: roll-land 0.22s ease-out; }
-  @keyframes roll-in { from { transform: translateY(55%); opacity: 0.15; } to { transform: none; opacity: 1; } }
-  @keyframes roll-land { 0% { transform: translateY(-7px) scale(1.04); } 100% { transform: none; } }
+  .keys { color: #8a7a6c; font-size: 12px; margin-left: auto; }
+  .layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 0;
+  }
+  .miller {
+    overflow: auto;
+    padding: 14px 16px 24px;
+    border-right: 1px solid #3a322c;
+    background: var(--panel);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .chip {
+    min-width: 108px;
+    padding: 6px 8px 8px;
+    border: 3px solid var(--line);
+    background: #241c18;
+  }
+  .chip .k { font-size: 11px; color: var(--muted); }
+  .chip .v { font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .chip.land { animation: land 0.22s ease-out; }
+  .chip.plus .sign { color: #b7e0a8; }
+  .chip.minus .sign { color: #f0a0a0; }
+  .chip.trait { min-width: 148px; }
+  @keyframes land {
+    0% { transform: translateY(-6px) scale(1.03); }
+    100% { transform: none; }
+  }
+  label.field {
+    display: block;
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  input, select, textarea, button.copy {
+    font: inherit;
+    color: inherit;
+    width: 100%;
+  }
+  input, select, textarea {
+    background: #120e0c;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  input:focus, select:focus, textarea:focus, button.copy:focus, button.roll:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  textarea { min-height: 72px; resize: vertical; }
+  textarea.works { min-height: 140px; }
+  .row2 { display: flex; gap: 8px; }
+  .row2 > * { flex: 1; }
+  button.copy {
+    margin-top: 16px;
+    background: #2a3340;
+    border: 2px solid var(--gold);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .copied { color: #8dcb8d; font-size: 13px; margin-top: 6px; min-height: 1.2em; }
+  .preview-label { margin-top: 16px; font-size: 12px; color: var(--muted); }
+  pre.preview {
+    margin: 4px 0 0;
+    padding: 10px;
+    background: #0c0a08;
+    border: 1px solid #3a322c;
+    white-space: pre-wrap;
+    font: 13px/1.35 ui-monospace, Consolas, monospace;
+    color: #e8ddd0;
+  }
+  .gallery {
+    overflow: auto;
+    padding: 10px 12px 18px;
+  }
+  .gallery h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 650; }
+  .filters { display: flex; gap: 6px; margin-bottom: 8px; }
+  .filters button {
+    font: inherit;
+    color: inherit;
+    background: #241c18;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  .filters button.on { border-color: var(--gold); background: #2a1c08; }
+  .pools {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .pool {
+    background: #1a1512;
+    border: 1px solid #3a322c;
+    padding: 6px;
+    min-width: 0;
+  }
+  .pool h3 { margin: 0 0 2px; font-size: 13px; text-align: center; }
+  .pool .biome { margin: 0 0 6px; font-size: 11px; color: var(--muted); text-align: center; }
+  .band { margin-top: 4px; }
+  .band b { display: block; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: #8a7a6c; text-align: center; }
+  .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .tile {
+    width: 52px;
+    height: 52px;
+    background: #100e0c;
+    border: 2px solid #5a4e44;
+    padding: 2px;
+    cursor: default;
+  }
+  .tile.t1 { border-color: #c08050; }
+  .tile.t2 { border-color: #c5cdd8; }
+  .tile.t3 { border-color: #e8c36a; }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .tip {
+    position: fixed;
+    z-index: 20;
+    display: none;
+    max-width: 280px;
+    padding: 8px 10px;
+    background: #100e0c;
+    border: 1px solid var(--gold);
+    pointer-events: none;
+    font-size: 13px;
+  }
+  .tip.on { display: block; }
+  .tip b { display: block; margin-bottom: 4px; }
+  .status { color: var(--muted); font-size: 12px; }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    .miller { border-right: none; border-bottom: 1px solid #3a322c; }
+    .pools { grid-template-columns: repeat(2, 1fr); }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Trait Matrix</h1>
-  <p class="lead">Drag a sprite to move that card. Click a trait cell to step through empty, plus, and minus. Add makes a new card with tier, bucket, attack, HP, and every trait cell already on it. Hold Shift to see tier and bucket on the sprite.</p>
-  <p class="save" id="save">Loading…</p>
-  <div class="legend">
-    <span><i class="sw b1"></i>Tier 1</span>
-    <span><i class="sw b2"></i>Tier 2</span>
-    <span><i class="sw b3"></i>Tier 3</span>
-    <span>+ high number</span>
-    <span>− weak number, or it helps the player</span>
-  </div>
-  <div class="roll-bar">
-    <button class="roll" id="roll" type="button">Roll</button>
-    <div class="roll-stage" id="roll-stage" hidden></div>
-  </div>
+  <h1>Content miller</h1>
+  <button class="roll" id="roll" type="button">Roll</button>
+  <p class="lead" id="status">Loading live cards…</p>
+  <p class="keys">Tab or Up/Down between fields. Focus selects the box. Ctrl+Enter copies.</p>
 </header>
-<h2>Monsters <button class="add" id="add-monster" type="button">Add monster</button></h2>
-<div class="wrap"><table id="monsters"></table></div>
-<h2>Items <button class="add" id="add-item" type="button">Add item</button></h2>
-<div class="wrap"><table id="items"></table></div>
+<div class="layout">
+  <section class="miller" id="miller">
+    <div class="chips">
+      <div class="chip" id="chip-kind"><div class="k">Kind</div><div class="v" id="chip-kind-v">—</div></div>
+      <div class="chip" id="chip-rank"><div class="k">Rank</div><div class="v" id="chip-rank-v">—</div></div>
+      <div class="chip" id="chip-pool"><div class="k">Pool</div><div class="v" id="chip-pool-v">—</div></div>
+      <div class="chip trait" id="chip-t0"><div class="k" id="chip-t0-k">Trait</div><div class="v" id="chip-t0-v">—</div></div>
+      <div class="chip trait" id="chip-t1"><div class="k" id="chip-t1-k">Trait</div><div class="v" id="chip-t1-v">—</div></div>
+    </div>
+    <div class="row2">
+      <label class="field">Kind
+        <select id="kind" data-miller="1">
+          <option value="monster">Monster</option>
+          <option value="item">Item</option>
+        </select>
+      </label>
+      <label class="field">Rank
+        <select id="rank" data-miller="2"></select>
+      </label>
+      <label class="field">Pool
+        <select id="pool" data-miller="3">
+          <option value="1">1 — Verdant Hollow</option>
+          <option value="2">2 — Crystal Cavern</option>
+          <option value="3">3 — Ashen Crypt</option>
+          <option value="4">4 — Cinder Forge</option>
+          <option value="5">5 — Shadow Abyss</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">Traits (from the matrix — + boon / − bane for this card)
+      <input id="traits" data-miller="3.5" type="text" autocomplete="off" placeholder="+ Defeat, − Neighbor">
+    </label>
+    <label class="field">Title
+      <input id="title" data-miller="4" type="text" autocomplete="off">
+    </label>
+    <label class="field">Image
+      <textarea id="image" data-miller="5" rows="2" placeholder="What the sprite should show"></textarea>
+    </label>
+    <div class="row2 monster-only">
+      <label class="field">HP
+        <input id="hp" data-miller="6" type="text" inputmode="numeric" autocomplete="off">
+      </label>
+      <label class="field">Attack
+        <input id="atk" data-miller="7" type="text" inputmode="numeric" autocomplete="off">
+      </label>
+    </div>
+    <label class="field monster-only">Call name
+      <input id="call" data-miller="8" type="text" autocomplete="off">
+    </label>
+    <label class="field">Ability
+      <textarea id="ability" data-miller="9" rows="3" placeholder="Player-facing text"></textarea>
+    </label>
+    <label class="field item-only">Type
+      <select id="type" data-miller="10">
+        <option value="">(pick)</option>
+        <option>Attack</option>
+        <option>Defense</option>
+        <option>Cheese</option>
+        <option>Utility</option>
+      </select>
+    </label>
+    <label class="field">How it works
+      <textarea class="works" id="works" data-miller="11" placeholder="- bullet the real rule"></textarea>
+    </label>
+    <button class="copy" id="copy" type="button" data-miller="12">Copy all</button>
+    <div class="copied" id="copied"></div>
+    <div class="preview-label">What Copy all puts on the clipboard</div>
+    <pre class="preview" id="preview"></pre>
+  </section>
+  <section class="gallery">
+    <h2>Live mill — current pictures, Pools 1–5</h2>
+    <div class="filters">
+      <button type="button" class="on" data-show="both">Both</button>
+      <button type="button" data-show="item">Items</button>
+      <button type="button" data-show="monster">Monsters</button>
+    </div>
+    <div class="pools" id="pools"></div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
 <script>
+const POOLS = [
+  { n: 1, name: "Verdant Hollow" },
+  { n: 2, name: "Crystal Cavern" },
+  { n: 3, name: "Ashen Crypt" },
+  { n: 4, name: "Cinder Forge" },
+  { n: 5, name: "Shadow Abyss" },
+];
+const ITEM_RANKS = ["Common", "Uncommon", "Rare"];
+const MONSTER_RANKS = ["Minion", "Elite", "Boss"];
+const KIND_LOOK = {
+  monster: { border: "#c45c7a", bg: "#241018", color: "#f3d0d6" },
+  item: { border: "#e8c36a", bg: "#2a1c08", color: "#ffe9a8" },
+};
+const RANK_LOOK = {
+  Common: { border: "#c08050", bg: "#24160e", color: "#f3d2b0" },
+  Minion: { border: "#c08050", bg: "#24160e", color: "#f3d2b0" },
+  Uncommon: { border: "#c5cdd8", bg: "#14161a", color: "#eef2f8" },
+  Elite: { border: "#c5cdd8", bg: "#14161a", color: "#eef2f8" },
+  Rare: { border: "#e8c36a", bg: "#2a1c08", color: "#ffe9a8" },
+  Boss: { border: "#e8c36a", bg: "#2a1c08", color: "#ffe9a8" },
+};
+const POOL_COLOR = ["#5d8a45", "#2f6f9f", "#6d4c9a", "#b8860b", "#8f3048"];
 const TRAITS = ["HP","Attack","Block","Spin","Items","Defeat","Neighbor","Count","Bleed","Heal","Keep","Discard","Position","Extra swing","Silence","Pierce","Poison","Petrify","Even","Gain","Unhittable","Cap","Flee"];
 const TRAIT_COLOR = {
   HP: "#e07a7a", Attack: "#e08a4a", Block: "#6bb3d9", Spin: "#7ec8e8", Items: "#e8c36a",
@@ -110,78 +317,89 @@ const TRAIT_COLOR = {
   Pierce: "#f0a070", Poison: "#8dcb6a", Petrify: "#b8c0cc", Even: "#d4b45a", Gain: "#6ec8a0",
   Unhittable: "#e0d070", Cap: "#d08080", Flee: "#80b0c8",
 };
+const MINUS = "\u2212";
+const SIGNS = ["+", MINUS];
+
+const els = {
+  kind: document.getElementById("kind"),
+  rank: document.getElementById("rank"),
+  pool: document.getElementById("pool"),
+  traits: document.getElementById("traits"),
+  title: document.getElementById("title"),
+  image: document.getElementById("image"),
+  hp: document.getElementById("hp"),
+  atk: document.getElementById("atk"),
+  call: document.getElementById("call"),
+  ability: document.getElementById("ability"),
+  type: document.getElementById("type"),
+  works: document.getElementById("works"),
+  preview: document.getElementById("preview"),
+  copied: document.getElementById("copied"),
+  status: document.getElementById("status"),
+};
+
+let art = { items: {}, monsters: {} };
+let catalog = { items: [], monsters: [] };
+let matrix = { monsters: [], items: [] };
+let rolledPairs = { monster: new Set(), item: new Set() };
+let lastTraits = [];
+let showKind = "both";
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function ranksFor(kind) { return kind === "item" ? ITEM_RANKS : MONSTER_RANKS; }
+function mappedRank(kind, selected) {
+  const ranks = ranksFor(kind);
+  if (ranks.includes(selected)) return selected;
+  const from = kind === "item" ? MONSTER_RANKS : ITEM_RANKS;
+  const i = from.indexOf(selected);
+  return i >= 0 ? ranks[i] : ranks[0];
+}
+function fillRankOptions(kind, selected) {
+  const ranks = ranksFor(kind);
+  const want = mappedRank(kind, selected);
+  els.rank.innerHTML = ranks.map((r) => `<option${r === want ? " selected" : ""}>${r}</option>`).join("");
+}
+function paintChip(id, border, bg, color, text) {
+  const chip = document.getElementById(id);
+  chip.style.borderColor = border;
+  chip.style.background = bg;
+  chip.style.color = color;
+  chip.classList.remove("land");
+  void chip.offsetWidth;
+  chip.classList.add("land");
+  document.getElementById(id + "-v").textContent = text;
+}
 function tint(hex, alpha) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
-const BUCKET_COLORS = ["#5d8a45","#2f6f9f","#6d4c9a","#b8860b","#b85c2a","#8f3048","#1f6f6a","#4a5a8a","#7a5a2a","#3d5a32","#5a3d55","#2a4a62","#6a3a2a"];
-const CYCLE = {"+": "−", "−": "", "": "+"};
-let state = { about: "", monsters: [], items: [] };
-let dragId = "";
-let saveTimer = 0;
-
-function bucketLabel(n) {
-  return n < 0 ? "Token" : String(n);
-}
-function bucketColor(n) {
-  if (n < 0) return "#6e675c";
-  return BUCKET_COLORS[n % BUCKET_COLORS.length];
-}
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-function spriteHtml(card) {
-  const sp = card.sprite || { mode: "none" };
-  let pic = '<span class="px missing"></span>';
-  if (sp.mode === "img") pic = `<img class="px" alt="" src="${esc(sp.src)}">`;
-  else if (sp.mode === "atlas") {
-    const scale = 2;
-    pic = `<span class="px atlas" style="width:${sp.w * scale}px;height:${sp.h * scale}px;background-image:url('../assets/dungeon/atlas.png');background-position:${-sp.x * scale}px ${-sp.y * scale}px;background-size:${512 * scale}px ${512 * scale}px"></span>`;
-  }
-  const tier = Math.min(3, Math.max(1, Number(card.tier) || 1));
-  return `<div class="sprite-wrap" draggable="true" data-id="${esc(card.id)}" title="Drag to move. Hold Shift for tier and bucket.">${pic}<span class="pips"><i class="pip-tier t${tier}"></i><b class="pip-bucket" style="background:${bucketColor(card.bucket)}">${esc(bucketLabel(card.bucket))}</b></span></div>`;
-}
-function options(values, selected) {
-  return values.map((v) => `<option value="${v}"${String(v) === String(selected) ? " selected" : ""}>${v < 0 ? "Token" : v}</option>`).join("");
-}
-function find(id) {
-  return state.monsters.find((c) => c.id === id) || state.items.find((c) => c.id === id);
-}
-function listFor(kind) {
-  return kind === "item" ? state.items : state.monsters;
-}
-const MINUS = "\u2212";
-const SIGNS = ["+", MINUS];
-const BUCKETS = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const TIER_LOOK = {
-  1: { border: "#c08050", bg: "#24160e", color: "#f3d2b0" },
-  2: { border: "#c5cdd8", bg: "#14161a", color: "#eef2f8" },
-  3: { border: "#e8c36a", bg: "#2a1c08", color: "#ffe9a8" },
-};
-const KIND_LOOK = {
-  Monster: { border: "#c45c7a", bg: "#241018", color: "#f3d0d6" },
-  Item: { border: "#e8c36a", bg: "#2a1c08", color: "#ffe9a8" },
-};
-let rollToken = 0;
-function pick(list) {
-  return list[Math.floor(Math.random() * list.length)];
+function pairKey(a, b) {
+  return a < b ? a + "\0" + b : b + "\0" + a;
 }
 function marked(card, trait) {
   const v = card.marks && card.marks[trait];
   return v === "+" || v === MINUS || v === "-";
 }
-function rollTraitPair(kind) {
-  const taken = new Set();
-  for (const card of listFor(kind)) {
+function takenPairs(kind) {
+  const taken = new Set(rolledPairs[kind] || []);
+  const list = kind === "item" ? matrix.items : matrix.monsters;
+  for (const card of list || []) {
     const have = TRAITS.filter((trait) => marked(card, trait));
     for (let i = 0; i < have.length; i++) {
-      for (let j = i + 1; j < have.length; j++) taken.add(have[i] + "\0" + have[j]);
+      for (let j = i + 1; j < have.length; j++) taken.add(pairKey(have[i], have[j]));
     }
   }
+  return taken;
+}
+function rollTraitPair(kind) {
+  const taken = takenPairs(kind);
   const open = [];
   for (let i = 0; i < TRAITS.length; i++) {
     for (let j = i + 1; j < TRAITS.length; j++) {
-      if (!taken.has(TRAITS[i] + "\0" + TRAITS[j])) open.push([TRAITS[i], TRAITS[j]]);
+      if (!taken.has(pairKey(TRAITS[i], TRAITS[j]))) open.push([TRAITS[i], TRAITS[j]]);
     }
   }
   let pair;
@@ -193,294 +411,305 @@ function rollTraitPair(kind) {
     pair = [TRAITS[i], TRAITS[j]];
   }
   if (Math.random() < 0.5) pair.reverse();
-  return pair.map((trait) => ({ trait, sign: pick(SIGNS) }));
+  const rolled = pair.map((trait) => ({ trait, sign: pick(SIGNS) }));
+  rolledPairs[kind].add(pairKey(rolled[0].trait, rolled[1].trait));
+  return rolled;
 }
-function rollDesign() {
-  const kind = Math.random() < 0.5 ? "monster" : "item";
-  return {
-    kind,
-    tier: 1 + Math.floor(Math.random() * 3),
-    bucket: pick(BUCKETS),
-    traits: rollTraitPair(kind),
-  };
+function traitLine(traits) {
+  return (traits || []).map((t) => `${t.sign} ${t.trait}`).join(", ");
 }
-function paintChip(el, border, bg, color) {
-  el.style.borderColor = border;
-  el.style.background = bg;
-  el.style.color = color;
-}
-function flashText(el, text) {
-  const v = el.querySelector(".v");
-  v.classList.remove("tick");
-  void v.offsetWidth;
-  v.textContent = text;
-  v.classList.add("tick");
-}
-function showKind(el, name) {
-  const look = KIND_LOOK[name];
-  el.classList.remove("plus", "minus", "solid");
-  paintChip(el, look.border, look.bg, look.color);
-  flashText(el, name);
-}
-function showTier(el, tier) {
-  const look = TIER_LOOK[tier];
-  el.classList.remove("plus", "minus", "solid");
-  paintChip(el, look.border, look.bg, look.color);
-  flashText(el, String(tier));
-}
-function showBucket(el, n) {
-  const bg = bucketColor(n);
-  el.classList.remove("plus", "minus");
-  el.classList.add("solid");
-  paintChip(el, bg, bg, "#fff");
-  flashText(el, bucketLabel(n));
-}
-function showTrait(el, trait, sign) {
-  const color = TRAIT_COLOR[trait];
-  el.classList.toggle("plus", sign === "+");
-  el.classList.toggle("minus", sign === MINUS);
-  el.classList.remove("solid");
-  paintChip(el, color, tint(color, 0.24), color);
-  const v = el.querySelector(".v");
-  v.classList.remove("tick");
-  void v.offsetWidth;
-  v.innerHTML = `<span class="sign">${sign}</span> ${esc(trait)}`;
-  v.classList.add("tick");
-}
-function rollSlot(className, label) {
-  const el = document.createElement("div");
-  el.className = `roll-slot wait ${className}`;
-  el.innerHTML = `<div class="k">${label}</div><div class="v">·</div>`;
-  return el;
-}
-function rollPause(ms, token) {
-  return new Promise((resolve) => setTimeout(() => resolve(token === rollToken), ms));
-}
-async function tickSlot(el, token, frames, draw) {
-  el.classList.remove("wait", "land");
-  let prev = "";
-  for (let i = 0; i < frames; i++) {
-    if (token !== rollToken) return false;
-    let value = draw();
-    for (let n = 0; n < 6 && value.key === prev; n++) value = draw();
-    prev = value.key;
-    value.paint();
-    if (!(await rollPause(28 + i * 10, token))) return false;
+function parseTraits(text) {
+  const out = [];
+  const re = /([+\u2212\-])\s*([^,]+)/g;
+  let m;
+  while ((m = re.exec(text || ""))) {
+    const sign = m[1] === "+" ? "+" : MINUS;
+    const trait = m[2].trim();
+    if (trait) out.push({ trait, sign });
   }
-  return true;
+  return out;
 }
-function stamp(el) {
-  el.classList.remove("land");
-  void el.offsetWidth;
-  el.classList.add("land");
+function paintTraitChip(index, entry) {
+  const chip = document.getElementById("chip-t" + index);
+  const k = document.getElementById("chip-t" + index + "-k");
+  const v = document.getElementById("chip-t" + index + "-v");
+  if (!entry) {
+    chip.style.borderColor = "";
+    chip.style.background = "";
+    chip.style.color = "";
+    chip.classList.remove("plus", "minus");
+    k.textContent = "Trait";
+    v.textContent = "—";
+    return;
+  }
+  const color = TRAIT_COLOR[entry.trait] || "#cbbba6";
+  const boon = entry.sign === "+";
+  chip.classList.toggle("plus", boon);
+  chip.classList.toggle("minus", !boon);
+  chip.style.borderColor = color;
+  chip.style.background = tint(color, 0.24);
+  chip.style.color = color;
+  chip.classList.remove("land");
+  void chip.offsetWidth;
+  chip.classList.add("land");
+  k.textContent = boon ? "Boon" : "Bane";
+  v.innerHTML = `<span class="sign">${entry.sign}</span> ${esc(entry.trait)}`;
 }
-async function playRoll() {
-  const token = ++rollToken;
-  const roll = rollDesign();
-  const stage = document.getElementById("roll-stage");
-  stage.hidden = false;
-  const kindEl = rollSlot("kind", "Kind");
-  const tierEl = rollSlot("tier", "Tier");
-  const bucketEl = rollSlot("bucket", "Bucket");
-  const traitEl = [rollSlot("trait", "Trait"), rollSlot("trait", "Trait")];
-  stage.replaceChildren(kindEl, tierEl, bucketEl, traitEl[0], traitEl[1]);
-  const kindLabel = roll.kind === "item" ? "Item" : "Monster";
-  const steps = [
-    { el: kindEl, frames: 4, draw: () => { const name = pick(["Monster", "Item"]); return { key: name, paint: () => showKind(kindEl, name) }; }, finish: () => showKind(kindEl, kindLabel) },
-    { el: tierEl, frames: 5, draw: () => { const tier = 1 + Math.floor(Math.random() * 3); return { key: String(tier), paint: () => showTier(tierEl, tier) }; }, finish: () => showTier(tierEl, roll.tier) },
-    { el: bucketEl, frames: 6, draw: () => { const bucket = pick(BUCKETS); return { key: String(bucket), paint: () => showBucket(bucketEl, bucket) }; }, finish: () => showBucket(bucketEl, roll.bucket) },
+function syncChips() {
+  const kind = els.kind.value;
+  const rank = els.rank.value;
+  const pool = Number(els.pool.value) || 1;
+  const biome = POOLS[pool - 1].name;
+  const kLook = KIND_LOOK[kind];
+  const rLook = RANK_LOOK[rank] || RANK_LOOK.Common;
+  paintChip("chip-kind", kLook.border, kLook.bg, kLook.color, kind === "item" ? "Item" : "Monster");
+  paintChip("chip-rank", rLook.border, rLook.bg, rLook.color, rank);
+  const pc = POOL_COLOR[pool - 1];
+  paintChip("chip-pool", pc, pc, "#fff", pool + " " + biome);
+  const traits = lastTraits.length ? lastTraits : parseTraits(els.traits.value);
+  paintTraitChip(0, traits[0]);
+  paintTraitChip(1, traits[1]);
+}
+function setKindUi() {
+  const monster = els.kind.value === "monster";
+  document.querySelectorAll(".monster-only").forEach((el) => { el.style.display = monster ? "" : "none"; });
+  document.querySelectorAll(".item-only").forEach((el) => { el.style.display = monster ? "none" : ""; });
+  fillRankOptions(els.kind.value, els.rank.value);
+  syncChips();
+  refreshPreview();
+}
+function millerFields() {
+  return [...document.querySelectorAll("[data-miller]")].filter((el) => {
+    const hide = el.closest(".monster-only, .item-only");
+    return !hide || hide.style.display !== "none";
+  }).sort((a, b) => Number(a.dataset.miller) - Number(b.dataset.miller));
+}
+function focusField(el) {
+  if (!el) return;
+  el.focus();
+  if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") el.select();
+}
+function buildCopy() {
+  const kind = els.kind.value;
+  const rank = els.rank.value;
+  const pool = Number(els.pool.value) || 1;
+  const biome = POOLS[pool - 1].name;
+  const title = (els.title.value || "").trim() || "Name";
+  const image = (els.image.value || "").trim();
+  const nameLine = image ? `${title} (${image})` : title;
+  const traits = (els.traits.value || "").trim();
+  const lines = [
+    `Kind: ${kind === "item" ? "Item" : "Monster"}`,
+    `Rank: ${rank}`,
+    `Pool: ${pool} — ${biome}`,
+    traits ? `Traits: ${traits}` : "",
+    "",
+    nameLine,
   ];
-  roll.traits.forEach((picked, index) => {
-    const el = traitEl[index];
-    steps.push({
-      el,
-      frames: 7,
-      draw: () => {
-        const trait = pick(TRAITS);
-        const sign = pick(SIGNS);
-        return { key: sign + trait, paint: () => showTrait(el, trait, sign) };
-      },
-      finish: () => showTrait(el, picked.trait, picked.sign),
-    });
+  if (kind === "monster") {
+    const hp = (els.hp.value || "").trim();
+    const atk = (els.atk.value || "").trim();
+    lines.push((hp || atk) ? `${hp || "?"}/${atk || "?"}` : "");
+    const call = (els.call.value || "").trim();
+    if (call) lines.push(call);
+    lines.push((els.ability.value || "").trim());
+    lines.push("");
+    lines.push((els.works.value || "").trim());
+  } else {
+    lines.push((els.ability.value || "").trim());
+    lines.push("");
+    lines.push((els.works.value || "").trim());
+    const type = (els.type.value || "").trim();
+    if (type) lines.push(`Type: ${type}`);
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function refreshPreview() {
+  els.preview.textContent = buildCopy();
+}
+function clearWriteFields() {
+  els.title.value = "";
+  els.image.value = "";
+  els.hp.value = "";
+  els.atk.value = "";
+  els.call.value = "";
+  els.ability.value = "";
+  els.type.value = "";
+  els.works.value = "";
+}
+function applyRoll(kind, rank, pool, traits) {
+  els.kind.value = kind;
+  fillRankOptions(kind, rank);
+  els.rank.value = rank;
+  els.pool.value = String(pool);
+  lastTraits = traits || [];
+  els.traits.value = traitLine(lastTraits);
+  clearWriteFields();
+  setKindUi();
+  focusField(els.title);
+}
+function rollOnce() {
+  const kind = Math.random() < 0.5 ? "monster" : "item";
+  const rank = pick(ranksFor(kind));
+  const pool = 1 + Math.floor(Math.random() * 5);
+  applyRoll(kind, rank, pool, rollTraitPair(kind));
+}
+
+function artUrl(kind, id) {
+  const table = kind === "item" ? art.items : art.monsters;
+  return table[id] || "";
+}
+function skipCard(card) {
+  const st = card.status || "live";
+  if (st === "hold" || st === "retired") return true;
+  const b = Number(card.pool != null ? card.pool : card.bucket);
+  return !(b >= 1 && b <= 5);
+}
+function poolOf(card) {
+  const n = Number(card.pool != null ? card.pool : card.bucket);
+  return n >= 1 && n <= 5 ? n : 0;
+}
+function tierOf(card) {
+  const n = Number(card.tier);
+  return n === 2 || n === 3 ? n : 1;
+}
+
+function renderGallery() {
+  const root = document.getElementById("pools");
+  root.innerHTML = "";
+  const items = (catalog.items || []).filter((c) => !skipCard(c));
+  const monsters = (catalog.monsters || []).filter((c) => !skipCard(c));
+  for (const pool of POOLS) {
+    const col = document.createElement("div");
+    col.className = "pool";
+    col.innerHTML = `<h3>Pool ${pool.n}</h3><p class="biome">${esc(pool.name)}</p>`;
+    const addBand = (label, kind, list) => {
+      if (showKind !== "both" && showKind !== kind) return;
+      const band = document.createElement("div");
+      band.className = "band";
+      band.innerHTML = `<b>${label}</b>`;
+      const tiles = document.createElement("div");
+      tiles.className = "tiles";
+      const here = list.filter((c) => poolOf(c) === pool.n).sort((a, b) => {
+        const d = tierOf(b) - tierOf(a);
+        return d || String(a.name || a.id).localeCompare(String(b.name || b.id));
+      });
+      for (const card of here) {
+        const tile = document.createElement("div");
+        tile.className = "tile t" + tierOf(card);
+        tile.title = card.name || card.id;
+        const url = artUrl(kind, card.id);
+        if (url) {
+          const img = document.createElement("img");
+          img.alt = card.name || card.id;
+          img.src = url;
+          img.onerror = () => img.remove();
+          tile.appendChild(img);
+        }
+        tile.addEventListener("mouseenter", (e) => showTip(card, kind, e));
+        tile.addEventListener("mousemove", (e) => showTip(card, kind, e));
+        tile.addEventListener("mouseleave", () => tip.classList.remove("on"));
+        tiles.appendChild(tile);
+      }
+      band.appendChild(tiles);
+      col.appendChild(band);
+    };
+    addBand("Items", "item", items);
+    addBand("Monsters", "monster", monsters);
+    root.appendChild(col);
+  }
+}
+
+const tip = document.getElementById("tip");
+function showTip(card, kind, e) {
+  const rank = ranksFor(kind)[tierOf(card) - 1];
+  tip.innerHTML = `<b>${esc(card.name || card.id)}</b>${esc(rank)} · Pool ${poolOf(card)}${card.call_name ? "<br>" + esc(card.call_name) : ""}<br>${esc(card.ability || "")}`;
+  tip.classList.add("on");
+  tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 300) + "px";
+  tip.style.top = Math.min(e.clientY + 16, window.innerHeight - 90) + "px";
+}
+
+document.getElementById("roll").onclick = rollOnce;
+els.kind.addEventListener("change", () => {
+  fillRankOptions(els.kind.value, els.rank.value);
+  lastTraits = rollTraitPair(els.kind.value);
+  els.traits.value = traitLine(lastTraits);
+  setKindUi();
+});
+["rank", "pool", "traits", "title", "image", "hp", "atk", "call", "ability", "type", "works"].forEach((id) => {
+  els[id].addEventListener("input", () => {
+    if (id === "traits") lastTraits = parseTraits(els.traits.value);
+    syncChips();
+    refreshPreview();
   });
-  for (const step of steps) {
-    if (!(await tickSlot(step.el, token, step.frames, step.draw))) return;
-    if (token !== rollToken) return;
-    step.finish();
-    stamp(step.el);
-    if (!(await rollPause(60, token))) return;
+  els[id].addEventListener("change", () => {
+    if (id === "traits") lastTraits = parseTraits(els.traits.value);
+    syncChips();
+    refreshPreview();
+  });
+});
+document.getElementById("miller").addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") el.select();
+});
+document.getElementById("miller").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    copyAll();
+    return;
   }
-}
-function render() {
-  for (const kind of ["monsters", "items"]) {
-    const table = document.getElementById(kind);
-    const cards = state[kind];
-    const head = `<thead><tr><th>Card</th><th>Text</th>${TRAITS.map((t) => `<th style="color:${TRAIT_COLOR[t]}; border-bottom: 3px solid ${TRAIT_COLOR[t]}">${t}</th>`).join("")}</tr></thead>`;
-    const body = cards.map((card) => {
-      const tier = Math.min(3, Math.max(1, Number(card.tier) || 1));
-      const marks = TRAITS.map((trait) => {
-        const v = (card.marks && card.marks[trait]) || "";
-        const cls = v === "+" ? "plus" : v === "−" ? "minus" : "blank";
-        const wash = v ? "" : `background:${tint(TRAIT_COLOR[trait], 0.16)};`;
-        return `<td class="mark ${cls}" data-id="${esc(card.id)}" data-trait="${trait}" style="border-right-color:${TRAIT_COLOR[trait]}; ${wash}">${v}</td>`;
-      }).join("");
-      const copy = card.custom ? `<button class="link" data-remove="${esc(card.id)}" type="button">Remove</button>` : `<button class="link" data-copy="${esc(card.id)}" type="button">Copy</button>`;
-      return `<tr data-id="${esc(card.id)}" class="${card.id === "hollow" ? "sample" : ""}">
-        <td class="who"><div class="card t${tier}">
-          ${spriteHtml(card)}
-          <div class="fields">
-            <input class="nm" data-field="name" data-id="${esc(card.id)}" value="${esc(card.name)}">
-            <div class="row2">
-              <label>Tier <select class="mini" data-field="tier" data-id="${esc(card.id)}">${options([1, 2, 3], tier)}</select></label>
-              <label>Bucket <select class="mini" data-field="bucket" data-id="${esc(card.id)}">${options([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], card.bucket)}</select></label>
-            </div>
-            <div class="row2">
-              <label>Attack <input class="num" data-field="attack" data-id="${esc(card.id)}" value="${card.attack ?? ""}"></label>
-              <label>HP <input class="num" data-field="hp" data-id="${esc(card.id)}" value="${card.hp ?? ""}"></label>
-              ${copy}
-            </div>
-          </div>
-        </div></td>
-        <td class="ab"><textarea class="ability" data-field="ability" data-id="${esc(card.id)}">${esc(card.ability || "")}</textarea></td>
-        ${marks}
-      </tr>`;
-    }).join("");
-    table.innerHTML = head + `<tbody>${body}</tbody>`;
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const el = e.target;
+  if (el.tagName === "SELECT") return;
+  if (el.tagName === "TEXTAREA") {
+    const atStart = el.selectionStart === 0 && el.selectionEnd === 0;
+    const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length;
+    if (e.key === "ArrowUp" && !atStart) return;
+    if (e.key === "ArrowDown" && !atEnd) return;
   }
-}
-function scheduleSave() {
-  const el = document.getElementById("save");
-  el.textContent = "Saving…";
-  el.classList.remove("bad");
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, 250);
-}
-async function save() {
-  const el = document.getElementById("save");
-  const body = JSON.stringify(state);
-  localStorage.setItem("trait-matrix-state", body);
+  const fields = millerFields();
+  const i = fields.indexOf(el);
+  if (i < 0) return;
+  const next = e.key === "ArrowDown" ? fields[i + 1] : fields[i - 1];
+  if (!next) return;
+  e.preventDefault();
+  focusField(next);
+});
+document.getElementById("copy").onclick = copyAll;
+async function copyAll() {
+  const text = buildCopy();
   try {
-    const res = await fetch("trait-matrix-state.json", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-    if (!res.ok) throw new Error(String(res.status));
-    el.textContent = "Saved. I can read this order and these marks in design/trait-matrix-state.json.";
-    el.classList.remove("bad");
-  } catch (err) {
-    el.textContent = "This page is not on the local server, so the drag stayed in this browser only.";
-    el.classList.add("bad");
+    await navigator.clipboard.writeText(text);
+    els.copied.textContent = "Copied. Paste that block into chat.";
+  } catch {
+    els.copied.textContent = "Clipboard blocked — select the preview and copy.";
   }
 }
-function blankCard(kind) {
-  return {
-    id: "new-" + kind + "-" + Date.now(),
-    name: kind === "item" ? "New item" : "New monster",
-    kind,
-    tier: 1,
-    bucket: 0,
-    status: "custom",
-    ability: "",
-    attack: null,
-    hp: null,
-    sprite: { mode: "none" },
-    marks: {},
-    custom: true,
-  };
-}
-function addCard(kind, source) {
-  const card = source ? JSON.parse(JSON.stringify(source)) : blankCard(kind);
-  if (source) {
-    card.id = "new-" + kind + "-" + Date.now();
-    card.name = "Copy of " + source.name;
-    card.custom = true;
-    card.status = "custom";
-  }
-  listFor(kind).unshift(card);
-  render();
-  scheduleSave();
-  const input = document.querySelector(`input[data-id="${CSS.escape(card.id)}"]`);
-  if (input) { input.focus(); input.select(); }
-}
-document.getElementById("add-monster").onclick = () => addCard("monster");
-document.getElementById("add-item").onclick = () => addCard("item");
-document.getElementById("roll").onclick = () => { playRoll(); };
-document.body.addEventListener("click", (event) => {
-  const mark = event.target.closest("td.mark");
-  if (mark) {
-    const card = find(mark.dataset.id);
-    if (!card.marks) card.marks = {};
-    const next = CYCLE[card.marks[mark.dataset.trait] || ""] || "";
-    if (next) card.marks[mark.dataset.trait] = next;
-    else delete card.marks[mark.dataset.trait];
-    render();
-    scheduleSave();
-    return;
-  }
-  const copy = event.target.closest("[data-copy]");
-  if (copy) {
-    const card = find(copy.dataset.copy);
-    if (card) addCard(card.kind, card);
-    return;
-  }
-  const remove = event.target.closest("[data-remove]");
-  if (remove) {
-    for (const key of ["monsters", "items"]) state[key] = state[key].filter((c) => c.id !== remove.dataset.remove);
-    render();
-    scheduleSave();
-  }
+document.querySelector(".filters").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-show]");
+  if (!btn) return;
+  showKind = btn.dataset.show;
+  document.querySelectorAll(".filters button").forEach((b) => b.classList.toggle("on", b === btn));
+  renderGallery();
 });
-document.body.addEventListener("input", (event) => {
-  const field = event.target.dataset.field;
-  const card = field && find(event.target.dataset.id);
-  if (!card) return;
-  if (field === "tier" || field === "bucket") card[field] = Number(event.target.value);
-  else if (field === "attack" || field === "hp") card[field] = event.target.value === "" ? null : Number(event.target.value);
-  else card[field] = event.target.value;
-  if (field === "tier" || field === "bucket") render();
-  scheduleSave();
-});
-document.body.addEventListener("dragstart", (event) => {
-  const handle = event.target.closest(".sprite-wrap");
-  if (!handle) return;
-  dragId = handle.dataset.id;
-  event.dataTransfer.setData("text/plain", dragId);
-  event.dataTransfer.effectAllowed = "move";
-});
-document.body.addEventListener("dragover", (event) => {
-  const row = event.target.closest("tr[data-id]");
-  if (!row || !dragId) return;
-  event.preventDefault();
-  document.querySelectorAll("tr.over").forEach((el) => el.classList.remove("over"));
-  row.classList.add("over");
-});
-document.body.addEventListener("drop", (event) => {
-  const row = event.target.closest("tr[data-id]");
-  document.querySelectorAll("tr.over").forEach((el) => el.classList.remove("over"));
-  if (!row || !dragId || row.dataset.id === dragId) { dragId = ""; return; }
-  event.preventDefault();
-  const moving = find(dragId);
-  const target = find(row.dataset.id);
-  if (!moving || !target || moving.kind !== target.kind) { dragId = ""; return; }
-  const list = listFor(moving.kind);
-  const from = list.findIndex((c) => c.id === moving.id);
-  list.splice(from, 1);
-  const to = list.findIndex((c) => c.id === target.id);
-  const rect = row.getBoundingClientRect();
-  const after = event.clientY > rect.top + rect.height / 2;
-  list.splice(to + (after ? 1 : 0), 0, moving);
-  dragId = "";
-  render();
-  scheduleSave();
-});
-document.body.addEventListener("dragend", () => { dragId = ""; });
-window.addEventListener("keydown", (event) => { if (event.key === "Shift") document.body.classList.add("shift"); });
-window.addEventListener("keyup", (event) => { if (event.key === "Shift") document.body.classList.remove("shift"); });
-window.addEventListener("blur", () => document.body.classList.remove("shift"));
-fetch("trait-matrix-state.json").then((res) => res.json()).then((data) => {
-  state = data;
-  render();
-  document.getElementById("save").textContent = "Loaded. A drag or a click saves the file.";
-}).catch(() => {
-  document.getElementById("save").textContent = "Could not load the card list.";
-  document.getElementById("save").classList.add("bad");
+
+fillRankOptions("monster", "Minion");
+setKindUi();
+
+Promise.all([
+  fetch("/data/catalog.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("catalog " + r.status); return r.json(); }),
+  fetch("/design/buckets-art.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("art " + r.status); return r.json(); }),
+  fetch("/design/trait-matrix-state.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : { monsters: [], items: [] }),
+]).then(([cat, arts, marks]) => {
+  catalog = cat;
+  art = arts || { items: {}, monsters: {} };
+  matrix = marks || { monsters: [], items: [] };
+  const ni = (cat.items || []).filter((c) => !skipCard(c)).length;
+  const nm = (cat.monsters || []).filter((c) => !skipCard(c)).length;
+  els.status.textContent = `${ni} items and ${nm} monsters. Trait pairs skip combos already marked on the matrix.`;
+  renderGallery();
+}).catch((err) => {
+  els.status.textContent = "Could not load live cards. Keep the local server on. " + (err && err.message ? err.message : "");
 });
 </script>
 </body>
