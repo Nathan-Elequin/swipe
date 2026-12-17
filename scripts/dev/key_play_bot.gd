@@ -14,6 +14,7 @@ var deeper := false
 var through := false
 var last_sig := ""
 var same := 0
+var same_since := 0
 var steps := 0
 var log_lines: Array = []
 
@@ -38,7 +39,8 @@ func _initialize() -> void:
 		if deeper and n_fights > 4:
 			print("KEY_BOT_OK fights=%d steps=%d" % [n_fights, steps])
 			break
-		if same > 60:
+		## Some beats run by the clock, and a headless run outpaces them: allow real time too.
+		if same > 60 and Time.get_ticks_msec() - same_since > 30000:
 			print("KEY_BOT_STUCK ", last_sig)
 			_dump()
 			await _shot("stuck")
@@ -80,6 +82,7 @@ func _turn() -> void:
 		same += 1
 	else:
 		same = 0
+		same_since = Time.get_ticks_msec()
 		last_sig = sig
 		var kind: String = sig.left(60) if not board else "board " + main.phase + " " + main.key_play.fight.question() + str(through)
 		if not pics.has(kind):
