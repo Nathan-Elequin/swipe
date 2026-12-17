@@ -161,6 +161,8 @@ var _junkie_on: bool = false
 var _junkie_icon: TextureRect
 var _junkie_flash: float = 0.0
 var _junkie_punch: Tween
+var _junkie_kept_on: bool = false
+var _junkie_kept_edge: TextureRect
 var _hp_cost: HBoxContainer
 var _face: Control
 var _glyph_rows: Array = []
@@ -1542,6 +1544,22 @@ func set_junkie_mark(on: bool, tex: Texture2D = null) -> void:
 	queue_redraw()
 
 
+## Sage bottom edge bar (Kept cue B) while Junkie lives and this card is Common.
+func set_junkie_kept(on: bool, tex: Texture2D = null) -> void:
+	_junkie_kept_on = on
+	if on:
+		_ensure_junkie_kept_edge()
+		if tex != null and _junkie_kept_edge != null:
+			_junkie_kept_edge.texture = tex
+		if _junkie_kept_edge:
+			_junkie_kept_edge.visible = true
+			_junkie_kept_edge.tooltip_text = "Junkie is here — Common Items Keep"
+		_place_junkie_kept_edge()
+	elif _junkie_kept_edge != null:
+		_junkie_kept_edge.visible = false
+	queue_redraw()
+
+
 func play_junkie_pick() -> void:
 	set_junkie_mark(true)
 	_junkie_flash = 1.0
@@ -1551,7 +1569,22 @@ func play_junkie_pick() -> void:
 		_junkie_punch.kill()
 	_junkie_punch = create_tween()
 	_junkie_punch.tween_property(self, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## Lid-clank pick burst (6 frames ≈ 0.5 s at ~11 fps).
+	var frames: Array = DUNGEON_ART.new().fx_frames("junkie_pick")
+	if not frames.is_empty() and not FX_BUDGET.hold_low_priority_idles():
+		FX_ONESHOT.play(self, frames, get_global_rect().get_center(), 3.0, 11.0, false, 82)
 	queue_redraw()
+
+
+## Layer transform swirl while the card flips (Merchant-style squash).
+func play_junkie_transform(midpoint: Callable = Callable()) -> void:
+	var frames: Array = DUNGEON_ART.new().fx_frames("junkie_transform")
+	if not frames.is_empty() and not FX_BUDGET.hold_low_priority_idles():
+		FX_ONESHOT.play(self, frames, get_global_rect().get_center(), 3.0, 11.0, false, 83)
+	if has_method("play_flip_transform"):
+		await play_flip_transform(midpoint)
+	elif midpoint.is_valid():
+		midpoint.call()
 
 
 func _ensure_junkie_icon() -> void:
@@ -1567,11 +1600,11 @@ func _ensure_junkie_icon() -> void:
 	_junkie_icon.custom_minimum_size = Vector2(18, 18)
 	_junkie_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_junkie_icon.offset_left = -20
-	_junkie_icon.offset_top = 22
+	_junkie_icon.offset_top = 2
 	_junkie_icon.offset_right = -2
-	_junkie_icon.offset_bottom = 40
+	_junkie_icon.offset_bottom = 20
 	for path in [
-		"res://assets/ui/keyword/kw_junkie_mark.png",
+		"res://assets/dungeon/ui/junkie_stamp.png",
 		"res://assets/dungeon/extra/junkie.png",
 		"res://assets/dungeon/anim/facing/junkie_facing_idle_f0.png",
 	]:
@@ -1587,7 +1620,7 @@ func _ensure_junkie_icon() -> void:
 func _place_junkie_icon() -> void:
 	if _junkie_icon == null:
 		return
-	## Sit under Beggar's top-right stamp when both could show (rare).
+	## Same 18×18 top-right slot as Beggar; sit under Beggar when both show.
 	_junkie_icon.anchor_left = 1.0
 	_junkie_icon.anchor_top = 0.0
 	_junkie_icon.anchor_right = 1.0
@@ -1598,6 +1631,40 @@ func _place_junkie_icon() -> void:
 	_junkie_icon.offset_right = -2.0
 	_junkie_icon.offset_bottom = top + 18.0
 	_junkie_icon.size = Vector2(18, 18)
+
+
+func _ensure_junkie_kept_edge() -> void:
+	if _junkie_kept_edge != null:
+		return
+	_junkie_kept_edge = TextureRect.new()
+	_junkie_kept_edge.name = "JunkieKeptEdge"
+	_junkie_kept_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_kept_edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_junkie_kept_edge.stretch_mode = TextureRect.STRETCH_SCALE
+	_junkie_kept_edge.texture_filter = TEXTURE_FILTER_NEAREST
+	_junkie_kept_edge.z_index = 12
+	_junkie_kept_edge.custom_minimum_size = Vector2(16, 4)
+	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
+	if ResourceLoader.exists(path):
+		_junkie_kept_edge.texture = load(path) as Texture2D
+	_overlay_host().add_child(_junkie_kept_edge)
+	if not resized.is_connected(_place_junkie_kept_edge):
+		resized.connect(_place_junkie_kept_edge)
+	_place_junkie_kept_edge()
+
+
+func _place_junkie_kept_edge() -> void:
+	if _junkie_kept_edge == null:
+		return
+	## Thin sage strip along the card bottom (16×4 source, stretched wide).
+	_junkie_kept_edge.anchor_left = 0.0
+	_junkie_kept_edge.anchor_top = 1.0
+	_junkie_kept_edge.anchor_right = 1.0
+	_junkie_kept_edge.anchor_bottom = 1.0
+	_junkie_kept_edge.offset_left = 4.0
+	_junkie_kept_edge.offset_top = -6.0
+	_junkie_kept_edge.offset_right = -4.0
+	_junkie_kept_edge.offset_bottom = -2.0
 
 
 func _ensure_beggar_label() -> Label:

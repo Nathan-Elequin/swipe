@@ -87,9 +87,23 @@ func _source_contracts() -> bool:
 	var item := _src("res://scripts/item_card.gd")
 	bad = _check(bad, "item_card set_junkie_mark", item.find("func set_junkie_mark") >= 0) or bad
 	bad = _check(bad, "item_card play_junkie_pick", item.find("func play_junkie_pick") >= 0) or bad
+	bad = _check(bad, "item_card set_junkie_kept", item.find("func set_junkie_kept") >= 0) or bad
+	bad = _check(bad, "item_card play_junkie_transform", item.find("func play_junkie_transform") >= 0) or bad
+	bad = _check(bad, "stamp A path", item.find("junkie_stamp.png") >= 0) or bad
+	bad = _check(bad, "kept edge B path", item.find("junkie_kept_edge.png") >= 0) or bad
+	bad = _check(bad, "main play_junkie_transform", src.find("func _play_junkie_transform") >= 0) or bad
+	bad = _check(bad, "fx junkie dir", art.find("fx/monsters/junkie") >= 0) or bad
 	var sfx := _src("res://data/sfx-map.json")
 	bad = _check(bad, "sfx junkie_pick", sfx.find("junkie_pick") >= 0) or bad
 	bad = _check(bad, "sfx junkie_transform", sfx.find("junkie_transform") >= 0) or bad
+	bad = _check(bad, "audio junkie_pick.ogg", FileAccess.file_exists("res://assets/audio/junkie_pick.ogg")) or bad
+	bad = _check(bad, "audio junkie_transform.ogg", FileAccess.file_exists("res://assets/audio/junkie_transform.ogg")) or bad
+	bad = _check(bad, "art stamp", FileAccess.file_exists("res://assets/dungeon/ui/junkie_stamp.png")) or bad
+	bad = _check(bad, "art kept edge", FileAccess.file_exists("res://assets/dungeon/ui/junkie_kept_edge.png")) or bad
+	bad = _check(bad, "art pick f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/junkie/junkie_pick_f0.png")) or bad
+	bad = _check(bad, "art transform f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/junkie/junkie_transform_f0.png")) or bad
+	bad = _check(bad, "no stamp B shipped", not FileAccess.file_exists("res://assets/dungeon/ui/junkie_stamp_B.png")) or bad
+	bad = _check(bad, "no kept lock shipped", not FileAccess.file_exists("res://assets/dungeon/ui/junkie_kept_lock.png")) or bad
 	return bad
 
 

@@ -19908,8 +19908,9 @@ func _junkie_note_common_use(it: Dictionary) -> void:
 
 
 func _junkie_stamp_tex() -> Texture2D:
+	## Stamp A: 24×24 head badge, drawn at 18×18 top-right like Beggar.
 	for path in [
-		"res://assets/ui/keyword/kw_junkie_mark.png",
+		"res://assets/dungeon/ui/junkie_stamp.png",
 		"res://assets/dungeon/extra/junkie.png",
 	]:
 		if ResourceLoader.exists(path):
@@ -19921,6 +19922,14 @@ func _junkie_stamp_tex() -> Texture2D:
 		if still != null:
 			return still
 	return tex_by_monster.get("junkie", null)
+
+
+func _junkie_kept_edge_tex() -> Texture2D:
+	## Kept cue B: sage bottom edge bar for Commons while Junkie lives.
+	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
 
 
 func _junkie_drop_invalid_owners() -> void:
@@ -20125,9 +20134,7 @@ func _junkie_replace_marked(index: int) -> void:
 	_hotbar_sig = ""
 	_log("on_spin", "Junkie %s → %s" % [old_name, fresh.get("name", "?")])
 	_refresh()
-	if sfx and sfx.has_method("play_event"):
-		sfx.play_event(&"junkie_transform")
-	await _play_item_transform(int(fresh.get("uid", -1)))
+	await _play_junkie_transform(int(fresh.get("uid", -1)))
 
 
 func _apply_junkie_on_spin() -> void:
@@ -21860,6 +21867,31 @@ func _play_item_transform(uid: int) -> void:
 		await card.play_flip_transform(func() -> void:
 			_paint_item_card_identity(card, _find_item(paint_uid))
 		)
+		return
+	if card != null and card.has_method("bounce"):
+		card.bounce()
+	if get_tree():
+		await get_tree().create_timer(0.36).timeout
+
+
+## Junkie On Spin: junk-rattle SFX + swirl VFX layered on the Merchant flip.
+func _play_junkie_transform(uid: int) -> void:
+	_flash_screen(Color("3a1460"), 0.28)
+	if sfx:
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"junkie_transform")
+		else:
+			sfx.play("whoosh", -8.0, 0.9)
+			sfx.play("pluck", -6.0, 1.15)
+	var card: Control = _hotbar_card_by_uid(uid)
+	var paint_uid: int = uid
+	var mid := func() -> void:
+		_paint_item_card_identity(card, _find_item(paint_uid))
+	if card != null and card.has_method("play_junkie_transform"):
+		await card.play_junkie_transform(mid)
+		return
+	if card != null and card.has_method("play_flip_transform"):
+		await card.play_flip_transform(mid)
 		return
 	if card != null and card.has_method("bounce"):
 		card.bounce()
@@ -37399,6 +37431,12 @@ func _sync_hotbar() -> void:
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
 		if card.has_method("set_junkie_mark"):
 			card.set_junkie_mark(_junkie_marked(uid_n), _junkie_stamp_tex())
+		if card.has_method("set_junkie_kept"):
+			## Kept cue B: sage bottom edge on Commons while Junkie lives.
+			card.set_junkie_kept(
+				_junkie_aura_active() and _item_is_common(it),
+				_junkie_kept_edge_tex()
+			)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
 		if card.has_method("set_hp_cost"):

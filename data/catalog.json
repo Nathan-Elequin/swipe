@@ -7032,7 +7032,7 @@
 			"exceptions": "Quiet Bell / Bola silence stops Keep and transform and hides the mark. A Common that Defeats me is still Kept. Discards and Bag of Holding do not set last Common Used. Echo of a Common does.",
 			"explainer": "While here: Keep Commons. On Spin: marked item becomes your last Common Used.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
