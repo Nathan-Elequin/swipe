@@ -75,6 +75,7 @@ const DEFAULT_EXPLAINER := {
 	"spider_egg": "(Take ATK 1)",
 	"shuriken": "Move →, then (ATK 3).",
 	"miasma": "Poison all = min HP",
+	"lollipop": "HP = lowest Monster HP",
 	"bag_of_marbles": "Fill to 10 Marbles",
 	"marble": "(N ATK or N BLK)",
 	"hex": "Defeat at Spin 0",

@@ -149,6 +149,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/ui/wheel",
@@ -250,6 +251,7 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
 }
 
