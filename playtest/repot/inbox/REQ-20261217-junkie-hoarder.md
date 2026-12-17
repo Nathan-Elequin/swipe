@@ -2,7 +2,7 @@
 id: REQ-20261217-junkie-hoarder
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 2ae80f45
 branch: cursor/junkie-elite-monster-c852
 created: 2026-12-17T03:00:00Z
 updated: 2026-12-17T03:20:00Z
