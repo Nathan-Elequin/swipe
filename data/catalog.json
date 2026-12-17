@@ -7159,6 +7159,70 @@
 			"type": "M"
 		},
 		{
+			"ability": "On Spin, I gain 1 Additional Attack. When my number of Attacks equals my health, I Die.",
+			"atk": {
+				"base": 2
+			},
+			"atk_base": 2,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Winded",
+			"card_color": "",
+			"count": 1,
+			"defined": "Swing count starts at 1 (Hydra-style multi-hit: each swing deals printed Attack 2, Block per swing). On every Spin while alive anywhere on the wheel and unsilenced, gain +1 swing (Flee auto-spin counts; Move and hatch do not). A swing gained this Spin applies to Take on this same landing. Immediately after a swing gain, and after any HP change to this seat (_deal_atk_at / _chip_hp / _heal_monster), if swings exactly equal current HP (not >=), full normal Defeat (HP 0, _note_death, sweep/slay, mobs_defeated). Silenced: no swing gain and no death check (_hit_count stays 1). Counter lives on the monster dict for Polymorph/undo.",
+			"exceptions": "Silence: no swing gain, no Winded death check, one swing only. Exact equal only (swings > HP does not kill). Placeholder art.",
+			"explainer": "On every Spin, gain one more Attack swing. When your swing count exactly matches your HP, you Die.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Swing count starts at 1 (Hydra-style multi-hit: each swing deals printed Attack 2, Block per swing). On every Spin while alive anywhere on the wheel and unsilenced, gain +1 swing (Flee auto-spin counts; Move and hatch do not). A swing gained this Spin applies to Take on this same landing. Immediately after a swing gain, and after any HP change to this seat (_deal_atk_at / _chip_hp / _heal_monster), if swings exactly equal current HP (not >=), full normal Defeat (HP 0, _note_death, sweep/slay, mobs_defeated). Silenced: no swing gain and no death check (_hit_count stays 1). Counter lives on the monster dict for Polymorph/undo.",
+			"hp": {
+				"base": 7
+			},
+			"hp_base": 7,
+			"hp_formula": "",
+			"id": "cloud_of_daggers",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"review"
+			],
+			"log_hint": "On Spin +1 swing; swings = HP → Die",
+			"mode_pool": "all",
+			"name": "Cloud of Daggers",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt (campaign b3). Additive pool placement — no cascade. Placeholder art until Pixel delivers. Locked rulings 2026-12-17.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "On Spin: +1 swing. Swings = HP: Die.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "M"
+		},
+		{
 			"ability": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
 			"atk": {
 				"base": 5
