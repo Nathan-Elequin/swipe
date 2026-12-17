@@ -43,8 +43,26 @@ func _contracts() -> int:
 	failed += _check("helper_pain_mail_n", src.find("func _pain_mail_n(") >= 0)
 	failed += _check("helper_pain_mail_set_n", src.find("func _pain_mail_set_n(") >= 0)
 	failed += _check("helper_pain_mail_discard_all", src.find("func _pain_mail_discard_all(") >= 0)
+	failed += _check("helper_pain_mail_wear_fx", src.find("func _play_pain_mail_wear_fx(") >= 0)
+	failed += _check("helper_pain_mail_shed_fx", src.find("func _play_pain_mail_shed_fx(") >= 0)
 	failed += _check("note_hp_lost_hooks_pain_mail", src.find("await _pain_mail_discard_all()") >= 0)
 	failed += _check("prep_next_dungeon_resets", src.find('_pain_mail_set_n(it, 4)') >= 0)
+	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	failed += _check(
+		"item_png_pain_mail",
+		art_src.find('"pain_mail": "res://assets/dungeon/items/pain_mail.png"') >= 0
+	)
+	failed += _check(
+		"fx_frame_dir_pain_mail",
+		art_src.find("res://assets/dungeon/fx/items/pain_mail") >= 0
+	)
+	failed += _check("asset_icon_png", FileAccess.file_exists("res://assets/dungeon/items/pain_mail.png"))
+	failed += _check("asset_wear_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/pain_mail/pain_mail_wear_f0.png"))
+	failed += _check("asset_wear_f5", FileAccess.file_exists("res://assets/dungeon/fx/items/pain_mail/pain_mail_wear_f5.png"))
+	failed += _check("asset_shed_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/pain_mail/pain_mail_shed_f0.png"))
+	failed += _check("asset_shed_f5", FileAccess.file_exists("res://assets/dungeon/fx/items/pain_mail/pain_mail_shed_f5.png"))
+	failed += _check("asset_sfx_use", FileAccess.file_exists("res://assets/audio/pain_mail_use.ogg"))
+	failed += _check("asset_sfx_discard", FileAccess.file_exists("res://assets/audio/pain_mail_discard.ogg"))
 	var cat: Dictionary = _load_json("res://data/catalog.json")
 	var ops: Dictionary = _catalog_ops(cat, "pain_mail")
 	failed += _check("catalog_ops_kind", str(ops.get("kind", "")) == "blk_pain_mail")
@@ -53,6 +71,11 @@ func _contracts() -> int:
 	failed += _check("catalog_tier2", int(_catalog_field(cat, "pain_mail", "tier")) == 2)
 	failed += _check("catalog_rarity_uncommon", str(_catalog_field(cat, "pain_mail", "rarity")) == "uncommon")
 	failed += _check("catalog_color_blk", str(_catalog_field(cat, "pain_mail", "card_color")) == "blk")
+	var flags: Dictionary = {}
+	var flags_v: Variant = _catalog_field(cat, "pain_mail", "flags")
+	if typeof(flags_v) == TYPE_DICTIONARY:
+		flags = flags_v
+	failed += _check("catalog_art_true", bool(flags.get("art", false)))
 	var ability: String = str(_catalog_field(cat, "pain_mail", "ability"))
 	failed += _check("catalog_ability_block4", ability.find("Block 4") >= 0)
 	failed += _check("catalog_ability_keep", ability.find("Keep") >= 0)
@@ -61,6 +84,17 @@ func _contracts() -> int:
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	var live: Array = run.get("items", [])
 	failed += _check("runtime_live", live.has("pain_mail"))
+	var sfx: Dictionary = _load_json("res://data/sfx-map.json")
+	var cues: Dictionary = sfx.get("cues", {})
+	var use_cue: Dictionary = cues.get("item.use.pain_mail", {})
+	var discard_cue: Dictionary = cues.get("item.discard.pain_mail", {})
+	var use_files: Array = use_cue.get("files", [])
+	var discard_files: Array = discard_cue.get("files", [])
+	failed += _check("sfx_use_file", use_files.has("pain_mail_use"))
+	failed += _check("sfx_discard_file", discard_files.has("pain_mail_discard"))
+	var lookup: Dictionary = sfx.get("lookup", {}).get("card_id", {}).get("pain_mail", {})
+	failed += _check("sfx_lookup_use", str(lookup.get("use", "")) == "item.use.pain_mail")
+	failed += _check("sfx_lookup_discard", str(lookup.get("discard", "")) == "item.discard.pain_mail")
 	if failed == 0:
 		print("  ok  contracts")
 	return failed

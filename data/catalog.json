@@ -4757,7 +4757,7 @@
 			"exceptions": "Pool 2 Crystal Cavern. Uncommon tier 2 Defense. Traits Keep, Block. Hotbar shows live Block number. Placeholder art until Pixel delivers. Locked Nathan 2026-12-16.",
 			"explainer": "Starts at 4 Block. Keep and −1 each use. Discard if you lose HP.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

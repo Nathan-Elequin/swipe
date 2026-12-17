@@ -351,7 +351,8 @@
         "use": "item.use.breastplate"
       },
       "pain_mail": {
-        "use": "item.use.pain_mail"
+        "use": "item.use.pain_mail",
+        "discard": "item.discard.pain_mail"
       },
       "catapult": {
         "use": "item.use.catapult"
@@ -6251,7 +6252,7 @@
     },
     "item.use.pain_mail": {
       "files": [
-        "item_use_breastplate"
+        "pain_mail_use"
       ],
       "bus": "SFX",
       "db": 0,
@@ -7916,6 +7917,20 @@
     "item.hit.bola_silence": {
       "files": [
         "item_hit_bola_silence"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.discard.pain_mail": {
+      "files": [
+        "pain_mail_discard"
       ],
       "bus": "SFX",
       "db": 0,

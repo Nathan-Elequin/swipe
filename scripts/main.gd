@@ -16010,20 +16010,23 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("blk", "+%s  →  %s" % [shield_gain, blk])
 		"blk_pain_mail":
 			var pain_n: int = _pain_mail_n(it)
+			var pain_uid: int = int(it.get("uid", -1))
 			var pain_gain: int = await _gain_blk(maxi(0, pain_n))
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [pain_gain, blk])
 			it["spent"] = true
 			it["keep_after"] = true
 			var next_pain: int = maxi(0, pain_n - 1)
-			_pain_mail_set_n(it, next_pain)
+			## Wear tick as the face number drops (snap on f2 ≈ 2/14 s).
+			await _play_pain_mail_wear_fx(pain_uid, it, next_pain)
 			await _count_item_use()
 			## At 0 after this use: real Discard so Echo / Knucklers / Recycler see it.
 			if next_pain <= 0:
 				it["keep_after"] = false
-				await _discard_from_hand(int(it["uid"]))
+				await _play_pain_mail_shed_fx(pain_uid)
+				await _discard_from_hand(pain_uid)
 			else:
-				_toss_item(int(it["uid"]), true)
+				_toss_item(pain_uid, true)
 			_sync_wheel_stats()
 			await _slay_dead_after_watch()
 			return
@@ -17718,11 +17721,12 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			flyer.toss(slow)
 			## Played cards already played item.use in _announce_item_use, then
 			## this shove. A forced discard never played the card, so it gets
-			## the discard cue only.
+			## the discard cue only. Pain Mail plays item.discard.pain_mail with
+			## its shed VFX before this toss — skip the generic shove.
 			if sfx:
 				if played:
 					sfx.play_event(&"hand.toss")
-				else:
+				elif str(snap.get("card_id", "")) != "pain_mail":
 					sfx.play_event(&"chal.discard")
 	_drop_extra_item_card(lifted, flyer)
 	if not keep:
@@ -25203,6 +25207,66 @@ func _pain_mail_set_n(it: Dictionary, n: int) -> void:
 	## Ability text stays Nathan's locked line; hotbar reads pain_n live.
 
 
+func _pain_mail_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+## Wear tick on Use (~70 ms/frame, 4×). Face number snaps on f2.
+func _play_pain_mail_wear_fx(uid: int, it: Dictionary, next_n: int) -> void:
+	if it.is_empty():
+		return
+	if _qa_instant() or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)):
+		_pain_mail_set_n(it, next_n)
+		_hotbar_sig = ""
+		_refresh()
+		return
+	var frames: Array = _pain_mail_fx_frames("pain_mail_wear")
+	var center: Vector2 = _item_card_global(uid)
+	if frames.is_empty() or center == Vector2.INF or center == Vector2.ZERO:
+		_pain_mail_set_n(it, next_n)
+		_hotbar_sig = ""
+		_refresh()
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 14.0, false, 46)
+	## SPEC: number ticks on the snap frame (f2 ≈ 2/14 s).
+	await get_tree().create_timer(2.0 / 14.0).timeout
+	_pain_mail_set_n(it, next_n)
+	_hotbar_sig = ""
+	_refresh()
+	if spr == null or not is_instance_valid(spr):
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
+## Shed burst + discard SFX on Discard (HP loss or Block reaching 0).
+func _play_pain_mail_shed_fx(uid: int) -> void:
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"item.discard.pain_mail")
+	if _qa_instant() or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)):
+		return
+	var frames: Array = _pain_mail_fx_frames("pain_mail_shed")
+	var center: Vector2 = _item_card_global(uid)
+	if frames.is_empty() or center == Vector2.INF or center == Vector2.ZERO:
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 14.0, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
 func _pain_mail_discard_all() -> void:
 	## Real Discard for every Pain Mail in hand — spent, Kept, or Petrified.
 	var uids: Array = []
@@ -25224,6 +25288,7 @@ func _pain_mail_discard_all() -> void:
 		card["spent"] = true
 		card["keep_after"] = false
 		_log("discard", str(card.get("name", "Pain Mail")))
+		await _play_pain_mail_shed_fx(uid)
 		await _discard_from_hand(uid)
 
 

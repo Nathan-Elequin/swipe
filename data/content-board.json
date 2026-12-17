@@ -3796,7 +3796,12 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
-			"type": "I"
+			"type": "I",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			}
 		},
 		{
 			"ability": "Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust.",
