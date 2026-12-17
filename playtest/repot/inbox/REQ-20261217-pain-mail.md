@@ -3,7 +3,7 @@ id: REQ-20261217-pain-mail
 status: open
 priority: normal
 branch: cursor/pain-mail-b3d9
-tip_sha: e6975fee
+tip_sha: 58909695
 created: 2026-12-17T04:00:00Z
 created_by: cloud-agent
 viewport: 1680x1040
