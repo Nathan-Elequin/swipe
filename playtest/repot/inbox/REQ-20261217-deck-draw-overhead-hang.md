@@ -3,7 +3,7 @@ id: REQ-20261217-deck-draw-overhead-hang
 status: open
 priority: high
 branch: cursor/deck-draw-overhead-hang-4510
-tip_sha: 21e256aa
+tip_sha: 2e7780c2
 created: 2026-12-17T22:30:00Z
 created_by: cloud-agent
 viewport: 1680x1040
