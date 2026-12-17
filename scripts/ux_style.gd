@@ -438,6 +438,8 @@ static func def_id_of(piece: String) -> String:
 		return "hex"
 	if low == "beggar" or low.begins_with("beggar"):
 		return "beggar"
+	if low == "junkie" or low.begins_with("junkie"):
+		return "junkie"
 	if low.begins_with("neighbor"):
 		return "neighbor"
 	if low == "keep":
@@ -887,7 +889,7 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		"petrifies", "petrified", "petrify",
 		"gaze", "gazed",
 		"decayed", "decay",
-		"hex", "toll", "curse", "beggar",
+		"hex", "toll", "curse", "beggar", "junkie",
 		"shrouded", "shroud",
 		"silenced", "silence",
 		"spinning", "spins", "spun", "spin",
@@ -1093,7 +1095,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low.begins_with("petrif"):
 		return gold
-	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar"):
+	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar") or low.begins_with("junkie"):
 		return gold
 	if low == "shroud" or low.begins_with("shrouded"):
 		return gold

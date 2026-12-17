@@ -536,6 +536,11 @@
       },
       "bola": {
         "use": "item.use.bola"
+      },
+      "junkie": {
+        "ability": "mon.ability.junkie",
+        "pick": "junkie_pick",
+        "transform": "junkie_transform"
       }
     },
     "special_id": {
@@ -868,6 +873,11 @@
       },
       "lurker": {
         "ability": "mon.ability.lurker"
+      },
+      "junkie": {
+        "ability": "mon.ability.junkie",
+        "pick": "junkie_pick",
+        "transform": "junkie_transform"
       }
     },
     "ops_kind": {
@@ -7812,6 +7822,51 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.junkie": {
+      "files": [
+        "junkie_pick"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie ability activate stub → pick cue until a dedicated ability clip exists."
+    },
+    "junkie_pick": {
+      "files": [
+        "junkie_pick"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie mark pick — tin lid clank + rummage."
+    },
+    "junkie_transform": {
+      "files": [
+        "junkie_transform"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie On Spin transform — junk-rattle whoosh."
     },
     "item.use.bola": {
       "files": [
