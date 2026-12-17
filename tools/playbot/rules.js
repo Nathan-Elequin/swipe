@@ -158,6 +158,23 @@ const ITEMS = {
                       for (const m of s.wheel) if (m.hp > 0) m.poison = (m.poison || 0) + n;
                       spend(s); } },
   blood_pact:     { rank: 0, use: (s) => { chipHp(s, s.facing, 2); loseHp(s, 2); spend(s); } },   // You and the enemy lose 2 HP. (From Cultist.)
+  shrapnel_gun:   { rank: 3, use: (s) => {                                                  // Convert hotbar Block items → Crossbow/Longbow at Block value, then Draw 1.
+                      const gun = using(s);
+                      const targets = s.hand.filter(h => h && h !== gun && !h.wait && ITEMS[h.id] && ITEMS[h.id].blkItem);
+                      for (const h of targets) {
+                        let n = 0;
+                        if (ITEMS[h.id].num) n = Number(ITEMS[h.id].num(s, h)) || 0;
+                        else if (h.id === 'shield') n = 4;
+                        else if (h.id === 'stone_wall') n = 9;
+                        else if (h.id === 'breastplate') n = 2;
+                        else if (h.id === 'lucky_nickel') n = 6;
+                        if (!(n > 0)) continue;
+                        h.id = 'crossbow'; // bot: always Crossbow (game is 50/50 Crossbow/Longbow)
+                        h.n = n;
+                      }
+                      spend(s);
+                      draw(s);
+                    } },
 };
 
 // ---- Monsters -------------------------------------------------------------------

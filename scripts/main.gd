@@ -270,6 +270,7 @@ const ITEM_OPS := {
 	"kiss_of_death": {"kind": "kiss_of_death"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
 	"wastebasket": {"kind": "discard_blk", "max": 3, "n": 3},
+	"shrapnel_gun": {"kind": "shrapnel_gun"},
 }
 
 const MONSTER_SPECIAL := {
@@ -1378,6 +1379,7 @@ func _load_textures() -> void:
 		"toll": _tex("res://assets/icons/skull.svg"),
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
+		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
 		"polymorph": _tex("res://assets/icons/rotate.svg"),
 		"stone_wall": tex_shield,
 		"blood_chalice": _tex("res://assets/icons/droplet.svg"),
@@ -16793,6 +16795,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_undo_no_rewind = true
 			await _apply_catapult()
 			return
+		"shrapnel_gun":
+			await _apply_shrapnel_gun(it)
+			return
 		"napalm":
 			_log("on_item_use", str(it["name"]))
 			await _play_item_strike_fx(it)
@@ -23944,6 +23949,100 @@ func _magicat_morph(it: Dictionary) -> void:
 	it["cats_eye"] = true
 
 
+## Spent, Kept-waiting (thrown), petrified, or Decay-marked — not a Shrapnel convert.
+func _shrapnel_is_muted(it: Dictionary) -> bool:
+	if bool(it.get("spent", false)):
+		return true
+	if bool(it.get("thrown", false)):
+		return true
+	if _item_stoned(it):
+		return true
+	if bool(it.get("decay_marked", false)):
+		return true
+	return false
+
+
+func _shrapnel_is_target(it: Dictionary, gun_uid: int) -> bool:
+	if typeof(it) != TYPE_DICTIONARY:
+		return false
+	if int(it.get("uid", -1)) == gun_uid:
+		return false
+	if str(it.get("card_id", "")) == "shrapnel_gun":
+		return false
+	if _shrapnel_is_muted(it):
+		return false
+	if not _item_grants_block(it):
+		return false
+	return _atk_blk_item_value(it) > 0
+
+
+## Scorpion-style rebuild: clear, keep uid, set ops.n, rewrite Ability with the number.
+## Arrow Head still adds on use via _atk_with_head — do not bake it into ops.n.
+func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
+	var keep_uid: int = int(it.get("uid", -1))
+	var pick: String = bow_id
+	if pick != "crossbow" and pick != "longbow":
+		pick = "crossbow" if rng.randf() < 0.5 else "longbow"
+	var fresh: Dictionary = _make_item(pick)
+	it.clear()
+	for k in fresh.keys():
+		it[k] = fresh[k]
+	it["uid"] = keep_uid
+	var ops: Dictionary = it.get("ops", {})
+	if typeof(ops) != TYPE_DICTIONARY:
+		ops = {}
+	else:
+		ops = ops.duplicate(true)
+	ops["n"] = n
+	it["ops"] = ops
+	if pick == "crossbow":
+		it["ability"] = "Deal %d Attack to a Neighboring enemy." % n
+		it["explainer"] = "(Attack %d) Neighbor" % n
+	else:
+		it["ability"] = "Deal %d Attack to the monster directly across from you." % n
+		it["explainer"] = "(Attack %d) opposite" % n
+
+
+## Pixel hook: swap in shrapnel burst art under assets/dungeon/anim/ when ready.
+func _shrapnel_transform_fx(uid: int) -> void:
+	await _play_item_transform(uid)
+
+
+func _apply_shrapnel_gun(it: Dictionary) -> void:
+	_log("on_item_use", str(it.get("name", "Shrapnel Gun")))
+	it["spent"] = true
+	## One counted Use — Amalgam / Harpy / Toll fire once via _commit_after_item_use.
+	await _count_item_use()
+	var gun_uid: int = int(it.get("uid", -1))
+	## Test-only override on the gun: "crossbow" or "longbow". Production never sets it.
+	var force_bow: String = str(it.get("_force_bow", ""))
+	var targets: Array = []
+	for held in hotbar:
+		if _shrapnel_is_target(held, gun_uid):
+			targets.append(int(held.get("uid", -1)))
+	for i in targets.size():
+		var uid: int = int(targets[i])
+		var held: Dictionary = _find_item(uid)
+		if held.is_empty():
+			continue
+		## Re-check: a prior morph / mute should not convert a stale uid.
+		if not _shrapnel_is_target(held, gun_uid):
+			continue
+		var n: int = _atk_blk_item_value(held)
+		_shrapnel_morph(held, n, force_bow)
+		_log("on_item_use", "Shrapnel  →  %s %s" % [str(held.get("name", "?")), n])
+		_hotbar_sig = ""
+		_refresh()
+		await _shrapnel_transform_fx(uid)
+		if i + 1 < targets.size() and get_tree() != null:
+			await get_tree().create_timer(0.08).timeout
+	_sort_hotbar()
+	_hotbar_sig = ""
+	await _draw_unseen_item()
+	_toss_item(gun_uid, false)
+	_undo_no_rewind = true
+
+
 func _poison_dose(it: Dictionary) -> int:
 	if it.has("poison_n"):
 		return maxi(int(it.get("poison_n", 0)), 0)
@@ -30892,6 +30991,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "fill")]]
 		"catapult":
 			return [[_fg("icon", "", "", "", "", "eject"), _fg("icon", "", "", "", "", "draw")]]
+		"shrapnel_gun":
+			## Shield → random bow → Draw. Pixel can retune glyphs with the burst art.
+			return [[_fg("shield"), _fg("icon", "", "", "", "", "random"), _fg("impact"), _fg("icon", "", "", "", "", "draw")]]
 		"bag_of_holding":
 			if n != "" and n != "Bag" and n != "—":
 				return [[_fg("text", n)]]
@@ -31056,6 +31158,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Eject"
 			out["note"] = ""
 			out["can_use"] = fighting and in_delve and facing_index >= 0
+		"shrapnel_gun":
+			out["kind"] = "UTIL"
+			out["number"] = ""
+			out["note"] = ""
+			out["can_use"] = fighting
 		"draw":
 			out["kind"] = "DRAW"
 			out["number"] = ""
@@ -32990,6 +33097,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not in_delve:
 				out["warn"] = "Can't use this here."
+		"shrapnel_gun":
+			out["value"] = _value_bb("Convert", "", gold)
+			out["body"] = str(it.get("ability", ""))
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
 			out["body"] = str(it.get("ability", ""))

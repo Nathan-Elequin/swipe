@@ -93,6 +93,11 @@ a `kind` of their own.
 3. `_item_rule`: the inspect text. The card text from the catalog is shown as the body.
 4. The lists of kinds near `_item_view` that say which family it belongs to (Attack, Block).
 
+Worked example (convert + Draw, no Attack family): `shrapnel_gun` (`kind: shrapnel_gun`).
+It reuses `_item_grants_block`, `_atk_blk_item_value`, Scorpion-style `_make_item` rebuilds for
+Crossbow/Longbow, `_play_item_transform` for the staggered flip, and `_draw_unseen_item` for
+the Draw. Do not rewrite those helpers — call them.
+
 **A plain monster** (HP and Attack only) needs no code.
 
 **A monster with an ability** needs hooks in `scripts/main.gd`. Find a monster with a

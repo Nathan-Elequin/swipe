@@ -340,6 +340,7 @@ c("item.use.recycler", "Item use (recycler)", "_announce_item_use/_sfx_item_use"
 c("item.use.rust", "Item use (rust)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_rust"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.sai", "Item use (sai)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_sai"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.shield", "Item use (shield)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_shield"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
+c("item.use.shrapnel_gun", "Item use (shrapnel_gun)", "_announce_item_use/_sfx_item_use", "new", "Stub: convert Block items then Draw; placeholder whoosh until Reel", ["whoosh"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.shuriken", "Item use (shuriken)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_shuriken"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.signpost", "Item use (signpost)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_signpost"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.sledgehammer", "Item use (sledgehammer)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_sledgehammer"], "SFX", -9, (0.97, 1.03), 40, 2, 2)

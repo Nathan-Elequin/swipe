@@ -533,6 +533,10 @@
       },
       "exhaustion": {
         "use": "item.use.exhaustion"
+      },
+      "shrapnel_gun": {
+        "use": "item.use.shrapnel_gun",
+        "doc": "Stub until Reel authors item_use_shrapnel_gun. Placeholder = whoosh."
       }
     },
     "special_id": {
@@ -7809,6 +7813,21 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "item.use.shrapnel_gun": {
+      "files": [
+        "whoosh"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "TODO Reel: unique shrapnel convert oneshot. Placeholder = whoosh."
     }
   },
   "radio": {
