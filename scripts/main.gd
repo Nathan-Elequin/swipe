@@ -303,6 +303,7 @@ const MONSTER_SPECIAL := {
 	"zombie": {"id": "decay"},
 	"hollow": {"id": "even_twice"},
 	"beggar": {"id": "finders_keepers"},
+	"junkie": {"id": "hoarder"},
 	"wick": {"id": "last_hp"},
 	"anvil": {"id": "headstrong"},
 	"vampire": {"id": "bloodlust"},
@@ -396,6 +397,12 @@ var _stone_saved: int = 0
 var _stone_armed: bool = false
 var _saucer_blk_due: int = 0
 var last_item_copy: Dictionary = {}
+## Last Common (pack_tier 1) Item Used this dungeon — Junkie Hoarder transform source.
+var last_common_copy: Dictionary = {}
+## Armed at start of a Common use while a living unsilenced Junkie is on the wheel,
+## so Keep still stamps even if that Common Defeats the Junkie mid-resolve.
+var _junkie_keep_armed: bool = false
+var _junkie_keep_uid: int = -1
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
@@ -1283,6 +1290,7 @@ func _load_textures() -> void:
 		"zombie": _tex("res://assets/icons/ban.svg"),
 		"hollow": _tex("res://assets/icons/users.svg"),
 		"beggar": _tex("res://assets/icons/layers.svg"),
+		"junkie": _tex("res://assets/icons/layers.svg"),
 		"wick": _tex("res://assets/icons/trending.svg"),
 		"anvil": _tex("res://assets/icons/mountain.svg"),
 		"vampire": _tex("res://assets/icons/heart.svg"),
@@ -3459,6 +3467,9 @@ func _reset_run() -> void:
 	_stone_armed = false
 	_saucer_blk_due = 0
 	last_item_copy = {}
+	last_common_copy = {}
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
@@ -5794,6 +5805,9 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_stone_armed = false
 	_saucer_blk_due = 0
 	last_item_copy = {}
+	last_common_copy = {}
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
@@ -13820,6 +13834,8 @@ func _on_spin() -> void:
 	_beggar_hold = false
 	if beggar_spin >= 0 and beggar_spin < wheel.size() and str(wheel[beggar_spin].get("card_id", "")) == "beggar" and int(wheel[beggar_spin].get("hp", 0)) > 0 and not _is_silenced(wheel[beggar_spin]):
 		await _beggar_assign(beggar_spin, true)
+	## Junkie Hoarder: every Spin while alive anywhere, right after Beggar.
+	await _apply_junkie_on_spin()
 	_sync_plague_poison()
 	if await _apply_cursed_scrolls():
 		await _bleed_end()
@@ -14958,6 +14974,7 @@ func _capture_run() -> Dictionary:
 		"stone_armed": _stone_armed,
 		"saucer_blk_due": _saucer_blk_due,
 		"last_item_copy": last_item_copy.duplicate(true),
+		"last_common_copy": last_common_copy.duplicate(true),
 		"last_discarded_item": last_discarded_item.duplicate(true),
 		"silenced": silenced.duplicate(true),
 		"pending_feed": pending_feed.duplicate(true),
@@ -15328,6 +15345,7 @@ func _restore_run(snap: Dictionary) -> void:
 	_stone_armed = bool(snap.get("stone_armed", _stone_armed))
 	_saucer_blk_due = int(snap.get("saucer_blk_due", 0))
 	last_item_copy = _undo_dup(snap.get("last_item_copy", {}))
+	last_common_copy = _undo_dup(snap.get("last_common_copy", {}))
 	last_discarded_item = _undo_dup(snap.get("last_discarded_item", {}))
 	silenced = _undo_dup(snap.get("silenced", {}))
 	pending_feed = _undo_dup(snap.get("pending_feed", {}))
@@ -15767,6 +15785,10 @@ func _use_item(uid: int) -> void:
 	if epoch != _fight_epoch:
 		# Fight already ended inside the item (Bag, Defeat, lethal Attack).
 		# The click still counts: Toll, Beads, and items-this-combat.
+		# Junkie last-Common tracker must also update on fight-ending Uses.
+		await _junkie_note_common_use(it)
+		_junkie_keep_armed = false
+		_junkie_keep_uid = -1
 		await _flush_crab_move_tax()
 		await _flush_martyr_after_item()
 		await _commit_after_item_use()
@@ -15850,6 +15872,9 @@ func _choose_option(opt: Dictionary) -> void:
 	await _end_item_resolve()
 	if phase == "rest" or phase == "endless_clear" or phase == "victory" or phase == "defeat" or hp <= 0:
 		FRAME_METRICS.span_cancel("use_item_resolve")
+		await _junkie_note_common_use(it)
+		_junkie_keep_armed = false
+		_junkie_keep_uid = -1
 		await _commit_after_item_use()
 		_undo_finish_item()
 		return
@@ -15891,6 +15916,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 	last_atk_line = ""
 	last_atk_landed = 0
 	last_atk_hp_before = 0
+	_junkie_arm_keep_for_use(it)
 	if str(it.get("card_id", "")) != "echo_bell":
 		_pending_echo_snap = _item_echo_snapshot(it)
 	var m: Dictionary = wheel[facing_index]
@@ -16494,6 +16520,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_decay_clear_all()
 			if qid == "beggar":
 				m["beggar_mark"] = -1
+				wheel[facing_index] = m
+			if qid == "junkie":
+				m["junkie_mark"] = -1
 				wheel[facing_index] = m
 			if qid == "kobold_trapper":
 				_trapper_clear_marks(int(m.get("seat_uid", -1)))
@@ -17344,6 +17373,9 @@ func _item_has_keep(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
 	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang":
 		return true
+	## Junkie Hoarder aura: Commons read as Keep while a living unsilenced Junkie is here.
+	if _junkie_aura_active() and _item_is_common(it):
+		return true
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
 		return false
@@ -17591,6 +17623,12 @@ func _decay_draw_beam(from: Vector2, to_card: Vector2) -> void:
 func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = true, played: bool = true) -> void:
 	if not _decay_busy and _decay_claim_use(uid):
 		keep = true
+	## Junkie Hoarder: Common Used under aura Keeps even on fight-ending / early toss paths.
+	if not keep and _junkie_keep_armed and uid == _junkie_keep_uid and not _keep_blocked_now():
+		var armed_it: Dictionary = _find_item(uid)
+		if not armed_it.is_empty() and str(armed_it.get("card_id", "")) != "echo_bell":
+			keep = true
+			armed_it["keep_after"] = true
 	if keep and _keep_blocked_now():
 		keep = false
 	var snap: Dictionary = _find_item(uid).duplicate(true) if not keep else {}
@@ -17819,6 +17857,7 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 
 func _remove_item_now(uid: int) -> void:
 	_beggar_note_use(uid)
+	_junkie_note_leave(uid)
 	_note_discard_for_knucklers(uid)
 	var kept: Array = []
 	for it in hotbar:
@@ -19787,6 +19826,344 @@ func _run_beggar_fill() -> void:
 	_resume_after_beggar_marks()
 
 
+## --- Junkie (Hoarder) -------------------------------------------------------
+
+func _junkie_aura_active() -> bool:
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		return true
+	return false
+
+
+func _item_is_common(it: Dictionary) -> bool:
+	if it.is_empty():
+		return false
+	## Common = pack_tier 1 (Item Common / starter Commons).
+	return _item_rank_tier(it) == 1
+
+
+func _junkie_arm_keep_for_use(it: Dictionary) -> void:
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
+	if it.is_empty():
+		return
+	## Keep aura applies to the hotbar card Used, not an Echo face of a Common.
+	if str(it.get("card_id", "")) == "echo_bell":
+		return
+	if str(it.get("card_id", "")) == "bag_of_holding":
+		return
+	if not _item_is_common(it):
+		return
+	if not _junkie_aura_active():
+		return
+	_junkie_keep_armed = true
+	_junkie_keep_uid = int(it.get("uid", -1))
+
+
+func _junkie_use_face(it: Dictionary) -> Dictionary:
+	## Face that counts for last-Common tracking (Echo copies a Common count).
+	if str(it.get("card_id", "")) == "echo_bell":
+		var face: Dictionary = _echo_face(it)
+		if face.is_empty():
+			return {}
+		return face
+	return it
+
+
+func _junkie_note_common_use(it: Dictionary) -> void:
+	if it.is_empty():
+		return
+	if str(it.get("card_id", "")) == "bag_of_holding":
+		return
+	var face: Dictionary = _junkie_use_face(it)
+	if face.is_empty():
+		return
+	if str(face.get("card_id", "")) == "echo_bell" or str(face.get("card_id", "")) == "bag_of_holding":
+		return
+	if not _item_is_common(face):
+		return
+	var snap: Dictionary = {}
+	if str(it.get("card_id", "")) == "echo_bell":
+		snap = face.duplicate(true)
+	elif not _pending_echo_snap.is_empty() and str(_pending_echo_snap.get("card_id", "")) == str(face.get("card_id", "")):
+		snap = _pending_echo_snap.duplicate(true)
+	else:
+		snap = _item_echo_snapshot(face if str(it.get("card_id", "")) == "echo_bell" else it)
+	if snap.is_empty() or str(snap.get("card_id", "")) == "echo_bell":
+		return
+	## Ensure pack_tier stays Common for later transform copies.
+	if not snap.has("pack_tier"):
+		snap["pack_tier"] = _item_rank_tier(face)
+	last_common_copy = snap.duplicate(true)
+	last_common_copy["spent"] = false
+	last_common_copy["keep_after"] = false
+	await _junkie_remark_all(true)
+
+
+func _junkie_stamp_tex() -> Texture2D:
+	## Stamp A: 24×24 head badge, drawn at 18×18 top-right like Beggar.
+	for path in [
+		"res://assets/dungeon/ui/junkie_stamp.png",
+		"res://assets/dungeon/extra/junkie.png",
+	]:
+		if ResourceLoader.exists(path):
+			var tex: Texture2D = load(path) as Texture2D
+			if tex != null:
+				return tex
+	if art != null and art.has_method("monster_still"):
+		var still: Texture2D = art.monster_still("junkie")
+		if still != null:
+			return still
+	return tex_by_monster.get("junkie", null)
+
+
+func _junkie_kept_edge_tex() -> Texture2D:
+	## Kept cue B: sage bottom edge bar for Commons while Junkie lives.
+	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+
+func _junkie_drop_invalid_owners() -> void:
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if int(wheel[i].get("junkie_mark", -1)) < 0:
+			continue
+		var alive: bool = str(wheel[i].get("card_id", "")) == "junkie" and str(wheel[i].get("kind", "")) == "monster" and int(wheel[i].get("hp", 0)) > 0 and not _is_silenced(wheel[i])
+		if not alive or last_common_copy.is_empty():
+			wheel[i]["junkie_mark"] = -1
+
+
+func _junkie_marked(uid: int) -> bool:
+	if uid < 0 or last_common_copy.is_empty():
+		return false
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		if int(wheel[i].get("junkie_mark", -1)) == uid:
+			return true
+	return false
+
+
+func _junkie_pick_uid(owner: int) -> int:
+	## Uniform among ALL hotbar items; prefer seats not already marked by another Junkie.
+	var taken: Dictionary = {}
+	for i in wheel.size():
+		if i == owner:
+			continue
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var held: int = int(wheel[i].get("junkie_mark", -1))
+		if _item_uid_in_hand(held):
+			taken[held] = true
+	var preferred: Array = []
+	var any: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid < 0:
+			continue
+		any.append(uid)
+		if not taken.has(uid):
+			preferred.append(uid)
+	var pool: Array = preferred if not preferred.is_empty() else any
+	if pool.is_empty():
+		return -1
+	if OS.has_feature("editor") and has_meta("qa_junkie_uid"):
+		var forced: int = int(get_meta("qa_junkie_uid"))
+		remove_meta("qa_junkie_uid")
+		if pool.has(forced):
+			return forced
+	return int(pool[rng.randi_range(0, pool.size() - 1)])
+
+
+func _junkie_assign(index: int, anim: bool) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "junkie" or int(m.get("hp", 0)) <= 0 or _is_silenced(m) or last_common_copy.is_empty():
+		m["junkie_mark"] = -1
+		wheel[index] = m
+		return
+	var uid: int = _junkie_pick_uid(index)
+	m["junkie_mark"] = uid
+	wheel[index] = m
+	if uid < 0:
+		_log("on_spin", "Junkie — nothing to mark")
+		_refresh()
+		return
+	var named: Dictionary = _find_item(uid)
+	_log("on_spin", "Junkie marks %s" % named.get("name", "?"))
+	_refresh()
+	if anim:
+		await _junkie_flash(uid)
+
+
+func _junkie_flash(uid: int) -> void:
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null and card.has_method("play_junkie_pick"):
+		card.play_junkie_pick()
+	elif card != null and card.has_method("play_beggar_pick"):
+		card.play_beggar_pick()
+	if sfx:
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"junkie_pick")
+		else:
+			sfx.play("whoosh", -8.0, 1.15)
+			sfx.play("pluck", -6.0, 1.2)
+	if get_tree():
+		await get_tree().create_timer(0.28).timeout
+
+
+func _junkie_remark_all(anim: bool) -> void:
+	_junkie_drop_invalid_owners()
+	if last_common_copy.is_empty():
+		_refresh()
+		return
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			wheel[i]["junkie_mark"] = -1
+			continue
+		await _junkie_assign(i, anim)
+
+
+func _junkie_note_leave(uid: int) -> void:
+	var need_fill: bool = false
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if int(wheel[i].get("junkie_mark", -1)) == uid:
+			wheel[i]["junkie_mark"] = -1
+			need_fill = true
+	if need_fill and not last_common_copy.is_empty() and not _beggar_hold:
+		call_deferred("_junkie_fill_gaps")
+
+
+func _junkie_fill_gaps() -> void:
+	if last_common_copy.is_empty():
+		return
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		if _item_uid_in_hand(int(wheel[i].get("junkie_mark", -1))):
+			continue
+		await _junkie_assign(i, true)
+
+
+func _junkie_fresh_from_last_common() -> Dictionary:
+	if last_common_copy.is_empty():
+		return {}
+	var cid: String = str(last_common_copy.get("card_id", ""))
+	if cid == "" or not items_by_id.has(cid):
+		return {}
+	## Prefer a real mint so counters / ops match catalog, then overlay frozen echo fields.
+	var copy: Dictionary = _make_item(cid)
+	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier"]:
+		if last_common_copy.has(k):
+			copy[k] = last_common_copy[k]
+	copy["spent"] = false
+	copy["keep_after"] = false
+	if str(copy.get("card_id", "")) == "recycler":
+		copy["recycle_n"] = 5
+	if str(copy.get("card_id", "")) == "knucklers":
+		copy["knucklers_n"] = 0
+	if str(copy.get("card_id", "")) == "hex":
+		copy["hex_n"] = 6
+	if str(copy.get("card_id", "")) == "toll":
+		copy["toll_n"] = 6
+	return copy
+
+
+func _junkie_replace_marked(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "junkie" or int(m.get("hp", 0)) <= 0 or _is_silenced(m):
+		return
+	if last_common_copy.is_empty():
+		return
+	var old_uid: int = int(m.get("junkie_mark", -1))
+	if old_uid < 0 or not _item_uid_in_hand(old_uid):
+		return
+	var fresh: Dictionary = _junkie_fresh_from_last_common()
+	if fresh.is_empty():
+		return
+	var old_name: String = str(_find_item(old_uid).get("name", "?"))
+	var slot: int = -1
+	for i in hotbar.size():
+		if int(hotbar[i].get("uid", -1)) == old_uid:
+			slot = i
+			break
+	if slot < 0:
+		return
+	hotbar[slot] = fresh
+	## Retarget any other marks that pointed at the replaced uid.
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if int(wheel[i].get("junkie_mark", -1)) == old_uid:
+			wheel[i]["junkie_mark"] = int(fresh.get("uid", -1))
+		if int(wheel[i].get("beggar_mark", -1)) == old_uid:
+			wheel[i]["beggar_mark"] = int(fresh.get("uid", -1))
+	_hotbar_sig = ""
+	_log("on_spin", "Junkie %s → %s" % [old_name, fresh.get("name", "?")])
+	_refresh()
+	await _play_junkie_transform(int(fresh.get("uid", -1)))
+
+
+func _apply_junkie_on_spin() -> void:
+	if phase != "fighting" and phase != "ready" and phase != "devtest":
+		return
+	if last_common_copy.is_empty():
+		_junkie_drop_invalid_owners()
+		return
+	_junkie_drop_invalid_owners()
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		## Seat may shift after transform; re-find by seat_uid.
+		var seat_uid: int = int(wheel[i].get("seat_uid", -1))
+		await _junkie_replace_marked(i)
+		var idx: int = _index_of_seat(seat_uid) if seat_uid >= 0 else i
+		if idx < 0 or idx >= wheel.size():
+			continue
+		if str(wheel[idx].get("card_id", "")) != "junkie":
+			continue
+		if int(wheel[idx].get("hp", 0)) <= 0 or _is_silenced(wheel[idx]):
+			continue
+		await _junkie_assign(idx, true)
+
+
 func _maybe_death_bell_spawn(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
@@ -21490,6 +21867,31 @@ func _play_item_transform(uid: int) -> void:
 		await card.play_flip_transform(func() -> void:
 			_paint_item_card_identity(card, _find_item(paint_uid))
 		)
+		return
+	if card != null and card.has_method("bounce"):
+		card.bounce()
+	if get_tree():
+		await get_tree().create_timer(0.36).timeout
+
+
+## Junkie On Spin: junk-rattle SFX + swirl VFX layered on the Merchant flip.
+func _play_junkie_transform(uid: int) -> void:
+	_flash_screen(Color("3a1460"), 0.28)
+	if sfx:
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"junkie_transform")
+		else:
+			sfx.play("whoosh", -8.0, 0.9)
+			sfx.play("pluck", -6.0, 1.15)
+	var card: Control = _hotbar_card_by_uid(uid)
+	var paint_uid: int = uid
+	var mid := func() -> void:
+		_paint_item_card_identity(card, _find_item(paint_uid))
+	if card != null and card.has_method("play_junkie_transform"):
+		await card.play_junkie_transform(mid)
+		return
+	if card != null and card.has_method("play_flip_transform"):
+		await card.play_flip_transform(mid)
 		return
 	if card != null and card.has_method("bounce"):
 		card.bounce()
@@ -24986,7 +25388,10 @@ func _after_item_resolved(it: Dictionary) -> void:
 	await _commit_after_item_use()
 	if counted_use and _clicked_item_counts_as_use(it):
 		_remember_item_use(it)
+		await _junkie_note_common_use(it)
 		await _basilisk_on_gazed_use(it)
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
 		## Phantom Dark Matter: non-Shrouded Use only (reveal-use skips).
 	_phantom_skip_dark_matter = false
 	var spent_use: bool = bool(it.get("spent", false))
@@ -37024,6 +37429,14 @@ func _sync_hotbar() -> void:
 			_apply_collection_item_badge(card, it)
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
+		if card.has_method("set_junkie_mark"):
+			card.set_junkie_mark(_junkie_marked(uid_n), _junkie_stamp_tex())
+		if card.has_method("set_junkie_kept"):
+			## Kept cue B: sage bottom edge on Commons while Junkie lives.
+			card.set_junkie_kept(
+				_junkie_aura_active() and _item_is_common(it),
+				_junkie_kept_edge_tex()
+			)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
 		if card.has_method("set_hp_cost"):
@@ -37082,7 +37495,7 @@ func _sync_hotbar() -> void:
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
 			if stoned_n or spent_n:
 				role = ""
-			elif rust_hint or _beggar_marked(uid_n):
+			elif rust_hint or _beggar_marked(uid_n) or _junkie_marked(uid_n):
 				role = "warn"
 			elif mode_starter:
 				## Look H: focused starter keeps CHOICE aura under the overlay panel.
@@ -37703,7 +38116,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		var role := ""
 		if stoned_n or spent_n:
 			role = ""
-		elif rust_hint or _beggar_marked(uid_n):
+		elif rust_hint or _beggar_marked(uid_n) or _junkie_marked(uid_n):
 			role = "warn"
 		elif _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0:
 			role = "choice"
