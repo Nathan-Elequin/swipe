@@ -156,6 +156,8 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
+	"res://assets/dungeon/fx/monsters/bounty_hunter",
+	"res://assets/dungeon/fx/items/bounty",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -260,7 +262,9 @@ const ITEM_PNG := {
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
 	"bounty": "res://assets/dungeon/items/bounty.png",
-	"bounty_done": "res://assets/dungeon/items/bounty_done.png",
+	"bounty_done": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -298,6 +302,7 @@ const MONSTER_FACES := {
 	"prism": "R",
 	"plague_doctor": "R",
 	"hired_hand": "R",
+	"bounty_hunter": "R",
 	"barkeep": "R",
 	"hydra": "R",
 	"triclops": "R",
@@ -716,6 +721,17 @@ func monster_idle(card_id: String) -> Array:
 
 
 func monster_run(card_id: String) -> Array:
+	## Prefer dedicated run plates when present (Bounty Hunter courier walk).
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id != "":
+		for i in range(0, 8):
+			var t: Texture2D = _load_tex("res://assets/dungeon/anim/run/%s_run_f%d.png" % [id, i])
+			if t == null:
+				break
+			out.append(t)
+	if not out.is_empty():
+		return out
 	return monster_idle(card_id)
 
 

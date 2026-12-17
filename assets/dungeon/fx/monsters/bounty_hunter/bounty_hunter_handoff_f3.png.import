@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bk2hg0rnvhboh"
-path="res://.godot/imported/bounty_done.png-467f6430f6dcd85fbe441a2a5860c2c7.ctex"
+uid="uid://boskm4sr6pmkj"
+path="res://.godot/imported/bounty_hunter_handoff_f3.png-c84785dcddd7bad412e33a225307b77d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dungeon/items/bounty_done.png"
-dest_files=["res://.godot/imported/bounty_done.png-467f6430f6dcd85fbe441a2a5860c2c7.ctex"]
+source_file="res://assets/dungeon/fx/monsters/bounty_hunter/bounty_hunter_handoff_f3.png"
+dest_files=["res://.godot/imported/bounty_hunter_handoff_f3.png-c84785dcddd7bad412e33a225307b77d.ctex"]
 
 [params]
 

@@ -130,6 +130,7 @@ var _used: Label
 var _danger: bool = false
 var _hex_good: bool = false
 var _bag_stamp: TextureRect
+var _bounty_check: TextureRect
 var _source_stamp: TextureRect
 var _duration_band: TextureRect
 var _decay_overlay: Control
@@ -675,10 +676,12 @@ func set_decay_warn(on: bool) -> void:
 	queue_redraw()
 
 
-func set_bag_stamp(tex: Texture2D) -> void:
+func set_bag_stamp(tex: Texture2D, offsets: Variant = null) -> void:
 	if tex == null:
 		if _bag_stamp:
 			_bag_stamp.visible = false
+		if _bounty_check:
+			_bounty_check.visible = false
 		return
 	if _bag_stamp == null:
 		_bag_stamp = TextureRect.new()
@@ -687,17 +690,56 @@ func set_bag_stamp(tex: Texture2D) -> void:
 		_bag_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bag_stamp.texture_filter = TEXTURE_FILTER_NEAREST
 		_bag_stamp.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_bag_stamp.offset_left = 10
-		_bag_stamp.offset_top = 8
-		_bag_stamp.offset_right = -10
-		_bag_stamp.offset_bottom = -12
 		if _icon:
 			_icon.clip_contents = true
 			_icon.add_child(_bag_stamp)
 		else:
 			_overlay_host().add_child(_bag_stamp)
+	## Default Bag/Marble window; Bounty passes Pixel's poster offsets (15, 18, -15, -11).
+	var left: float = 10.0
+	var top: float = 8.0
+	var right: float = -10.0
+	var bottom: float = -12.0
+	if typeof(offsets) == TYPE_VECTOR4:
+		var o: Vector4 = offsets
+		left = o.x
+		top = o.y
+		right = o.z
+		bottom = o.w
+	_bag_stamp.offset_left = left
+	_bag_stamp.offset_top = top
+	_bag_stamp.offset_right = right
+	_bag_stamp.offset_bottom = bottom
 	_bag_stamp.texture = tex
 	_bag_stamp.visible = true
+
+
+func set_bounty_check(tex: Texture2D) -> void:
+	## Completed-Bounty check overlay drawn above the monster stamp.
+	if tex == null:
+		if _bounty_check:
+			_bounty_check.visible = false
+		return
+	if _bounty_check == null:
+		_bounty_check = TextureRect.new()
+		_bounty_check.name = "BountyCheck"
+		_bounty_check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_bounty_check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_bounty_check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bounty_check.texture_filter = TEXTURE_FILTER_NEAREST
+		_bounty_check.z_index = 12
+		_bounty_check.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bounty_check.offset_left = 0
+		_bounty_check.offset_top = 0
+		_bounty_check.offset_right = 0
+		_bounty_check.offset_bottom = 0
+		if _icon:
+			_icon.clip_contents = true
+			_icon.add_child(_bounty_check)
+		else:
+			_overlay_host().add_child(_bounty_check)
+	_bounty_check.texture = tex
+	_bounty_check.visible = true
 
 
 func set_source_stamp(source: String) -> void:
@@ -2049,6 +2091,8 @@ func _sync_shroud_vis() -> void:
 		_warn_chip.visible = false
 	if _bag_stamp != null:
 		_bag_stamp.visible = false
+	if _bounty_check != null:
+		_bounty_check.visible = false
 	if _source_stamp != null:
 		_source_stamp.visible = false
 	if _formula_on:

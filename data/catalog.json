@@ -5440,7 +5440,7 @@
 			"exceptions": "Token Utility tier 1. Placeholder art. Stamp via set_bag_stamp.",
 			"explainer": "Defeat the named Enemy to complete this Bounty.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"grant_only": false,
 				"hide": true
@@ -10476,7 +10476,7 @@
 			"exceptions": "Pool 5 Shadow Abyss Minion. Additive. Placeholder art until Pixel delivers.",
 			"explainer": "When you Spin me, gain a Bounty.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

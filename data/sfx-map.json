@@ -569,6 +569,12 @@
       },
       "scaredcrow": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "bounty_hunter": {
+        "ability": "mon.ability.bounty_hunter"
+      },
+      "bounty": {
+        "use": "item.use.bounty"
       }
     },
     "special_id": {
@@ -909,6 +915,9 @@
       },
       "flee_the_coop": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "gift_bounty": {
+        "ability": "mon.ability.bounty_hunter"
       }
     },
     "ops_kind": {
@@ -8243,6 +8252,76 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
+    },
+    "mon.ability.bounty_hunter": {
+      "files": [
+        "mon_ability_bounty_hunter"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.bounty_hunter_exit": {
+      "files": [
+        "mon_ability_bounty_hunter_exit"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.complete": {
+      "files": [
+        "bounty_complete_stamp"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.rustle": {
+      "files": [
+        "bounty_poster_rustle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.bounty": {
+      "files": [
+        "draw"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {

@@ -1347,7 +1347,7 @@ func _load_textures() -> void:
 		"rust_bucket": _tex("res://assets/icons/ban.svg"),
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
-		"bounty_hunter": _tex("res://assets/icons/swords.svg"),
+		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -1411,8 +1411,9 @@ func _load_textures() -> void:
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
-		"bounty": _tex("res://assets/icons/swords.svg"),
-		"bounty_done": _tex("res://assets/icons/swords.svg"),
+		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
+		"bounty_done": _tex("res://assets/dungeon/items/bounty_completed.png"),
+		"bounty_completed": _tex("res://assets/dungeon/items/bounty_completed.png"),
 		"polymorph": _tex("res://assets/icons/rotate.svg"),
 		"stone_wall": tex_shield,
 		"blood_chalice": _tex("res://assets/icons/droplet.svg"),
@@ -17217,6 +17218,9 @@ func _complete_bounties_for_name(display_name: String) -> void:
 		_bounty_sync_face_copy(it)
 		flipped.append(int(it.get("uid", -1)))
 	for uid in flipped:
+		if sfx:
+			sfx.play_event(&"item.bounty.complete")
+		await _play_bounty_complete_fx(int(uid))
 		await _play_item_transform(int(uid))
 		_log("on_resolve", "Bounty complete — %s" % nm)
 	if not flipped.is_empty():
@@ -17287,6 +17291,9 @@ func _use_bounty(it: Dictionary) -> void:
 		_log("on_item_use", str(it.get("name", "Completed Bounty")))
 		_log("on_resolve", "defeat Bounty Hunter")
 		_toss_item(int(it["uid"]), false)
+		if sfx:
+			sfx.play_event(&"mon.ability.bounty_hunter_exit")
+		await _play_bounty_hunter_action_fx("bounty_hunter_exit", 1.05)
 		_cube_line = ""
 		_speech_from_index = -1
 		if speech_box:
@@ -24732,6 +24739,9 @@ func _bounty_hunter_hand_bounty() -> void:
 	_speech_from_index = facing_index
 	_cube_line = "Here, take care of this for me"
 	_refresh()
+	if sfx:
+		sfx.play_event(&"mon.ability.bounty_hunter")
+	await _play_bounty_hunter_action_fx("bounty_hunter_handoff", 0.95)
 	var to: Vector2 = await _hotbar_future_seat_global("bounty")
 	await _announce_slice(facing_index, to)
 	var home: Vector2 = await _monster_walk_to(facing_index, "bounty_hunter", to)
@@ -25763,6 +25773,68 @@ func _play_scaredcrow_flee_fx() -> void:
 	var t0: float = Time.get_ticks_msec() / 1000.0
 	while is_instance_valid(spr) and spr.is_playing():
 		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
+func _play_bounty_hunter_action_fx(stem: String, hold_sec: float = 0.9) -> void:
+	## Handoff / exit action strips (48px plates). Additive VFX — rules unchanged.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO and facing_index >= 0:
+		center = _slice_from(facing_index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var fps: float = 7.0 if stem.find("handoff") >= 0 else 6.5
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, fps, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > hold_sec:
+			break
+		await get_tree().process_frame
+
+
+func _play_bounty_complete_fx(uid: int) -> void:
+	## Flip VFX over the hotbar card when a Bounty completes.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("bounty_complete")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("bounty_complete")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if hotbar_box != null:
+		for c in hotbar_box.get_children():
+			if _control_uid(c) == uid and c is Control:
+				center = (c as Control).get_global_rect().get_center()
+				break
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 3.0, 11.0, false, 48)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.6:
 			break
 		await get_tree().process_frame
 
@@ -32494,10 +32566,12 @@ func _apply_bounty_look(card, it: Dictionary) -> void:
 		return
 	_bounty_sync_face_copy(it)
 	var done: bool = bool(it.get("bounty_done", false))
-	var bag_id: String = "bounty_done" if done else "bounty"
+	var bag_id: String = "bounty_completed" if done else "bounty"
 	var bag_tex: Texture2D = null
 	if art != null:
 		bag_tex = art.item_tex(bag_id)
+		if bag_tex == null:
+			bag_tex = art.item_tex("bounty_done" if done else "bounty")
 		if bag_tex == null:
 			bag_tex = art.item_tex("bounty")
 	if bag_tex == null:
@@ -32507,6 +32581,8 @@ func _apply_bounty_look(card, it: Dictionary) -> void:
 	if card.has_method("set_hex_good"):
 		card.set_hex_good(done)
 	if not card.has_method("set_bag_stamp"):
+		if card.has_method("set_bounty_check"):
+			card.set_bounty_check(null)
 		return
 	var mid: String = str(it.get("bounty_target_id", ""))
 	var stamp: Texture2D = null
@@ -32514,7 +32590,13 @@ func _apply_bounty_look(card, it: Dictionary) -> void:
 		stamp = art.monster_still(mid)
 	if stamp == null:
 		stamp = tex_by_monster.get(mid, null)
-	card.set_bag_stamp(stamp)
+	## Pixel poster window offsets from bounty-hunter art SPEC.
+	card.set_bag_stamp(stamp, Vector4(15, 18, -15, -11))
+	if card.has_method("set_bounty_check"):
+		var check_tex: Texture2D = null
+		if done and art != null:
+			check_tex = art.item_tex("bounty_completed_check")
+		card.set_bounty_check(check_tex if done else null)
 
 
 func _apply_item_stone_look(card, it: Dictionary) -> void:
