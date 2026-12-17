@@ -1365,7 +1365,7 @@ func _load_textures() -> void:
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
-		"brainiac": _tex("res://assets/icons/sparkles.svg"),
+		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -14820,6 +14820,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	if incoming > 0:
 		_log("hp", "take -%s  now %s" % [incoming, hp])
 		_play_take_overlay_for(str(m.get("card_id", "")))
+		if str(m.get("card_id", "")) == "brainiac" and not _is_silenced(m):
+			_play_brainiac_fx("brainiac_attack", at if at >= 0 else facing_index, 2.0, 8.0)
 		if before_blk > 0 and blk <= 0:
 			_play_shield_crack()
 		await _play_attack_connect(swing_ds)
@@ -21261,7 +21263,9 @@ func _maybe_brainiac_spawn(index: int) -> void:
 	_speech_from_index = index
 	_cube_line = line
 	_refresh()
+	## Enter SFX: vat bubble (mon.ability.brainiac → brainiac_vat_bubble).
 	_sfx_ability("brainiac")
+	_play_brainiac_fx("brainiac_ability", index, 2.0, 8.0)
 	if _hand_cannot_admit():
 		_log("discard", "gift — hand full")
 	else:
@@ -25392,6 +25396,41 @@ func _apply_bounty_hunter_on_spin() -> void:
 	await _bounty_hunter_hand_bounty()
 
 
+func _play_brainiac_fx(stem: String, index: int = -1, scale_mul: float = 2.0, fps: float = 12.0) -> void:
+	## Ability / Countdown / hit / attack strips under fx/monsters/brainiac/.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	var at: Vector2 = Vector2.ZERO
+	if index >= 0:
+		at = _slice_from(index)
+		if at == Vector2.ZERO or not at.is_finite():
+			at = _slice_hp_pos(index)
+	if at == Vector2.ZERO and combat_stage != null and combat_stage.visible:
+		at = combat_stage.body_center_global()
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, scale_mul, fps, false, 47)
+
+
+func _sfx_brainiac_countdown() -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"mon.ability.brainiac_countdown")
+
+
+func _sfx_brainiac_hit() -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"mon.ability.brainiac_hit")
+
+
 func _apply_brainiac_on_spin() -> bool:
 	## Countdown: lose HP equal to highest hotbar Block face. Direct chip, not Attack.
 	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
@@ -25411,8 +25450,13 @@ func _apply_brainiac_on_spin() -> bool:
 	_sync_buttons()
 	_mark_on_spin_causal()
 	await _announce_slice(facing_index, _slice_hp_pos(facing_index))
-	_sfx_ability("brainiac")
+	## Countdown SFX + ability pose + rising psychic VFX, then chip + hit rattle.
+	_sfx_brainiac_countdown()
+	_play_brainiac_fx("brainiac_ability", facing_index, 2.0, 10.0)
+	_play_brainiac_fx("brainiac_countdown", facing_index, 4.0, 12.0)
 	_log("on_spin", "Countdown  →  −%s HP" % n)
+	_sfx_brainiac_hit()
+	_play_brainiac_fx("brainiac_hit", facing_index, 2.0, 8.0)
 	await _chip_hp(facing_index, n)
 	_sync_wheel_stats()
 	_refresh()

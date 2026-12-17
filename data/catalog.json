@@ -10891,10 +10891,10 @@
 			"card_color": "",
 			"count": 1,
 			"defined": "When I enter (setup or later), if not Silenced: speech Let's see who's smartest, then Gain one Abacus (Oligarch gift fly-in). That Abacus starts at 1 on its own counter. On a real Spin onto me: if not Silenced, lose HP equal to the highest Block face value among hotbar Block items (Abacus current step, Grief Jar, Shardplate, Anchor, …). Bag of Holding contents do not count. 0 Block = 0 HP lost, no chip VFX. Direct HP loss (_chip_hp), not Attack. Lethal Spin Defeats me (slay / loot / Bounty). Quiet Bell / Wand of Nope skip enter and Spin.",
-			"exceptions": "Pool 5 Shadow Abyss Elite. Additive 6th Pool 5 Elite. Design traits + Spin, - Count are matrix marks only. Art: Pixel Gemini+Neon pipeline; flags.art false until PNG lands.",
+			"exceptions": "Pool 5 Shadow Abyss Elite. Additive 6th Pool 5 Elite. Design traits + Spin, - Count are matrix marks only. Art: Pixel Gemini+Neon pipeline; Pixel art wired 2026-12-17.",
 			"explainer": "On entry: Gain an Abacus. On Spin: I lose HP equal to your highest Block item",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -10930,7 +10930,7 @@
 			"log_hint": "Enter: Abacus. Spin: lose HP = highest Block",
 			"mode_pool": "all",
 			"name": "Brainiac",
-			"notes": "Pool 5 Shadow Abyss Elite. Additive. Design traits + Spin, - Count are matrix marks only. Paper Fight locked 2026-12-17. Art from Pixel (no placeholder PNG in this PR).",
+			"notes": "Pool 5 Shadow Abyss Elite. Additive. Design traits + Spin, - Count are matrix marks only. Paper Fight locked 2026-12-17. Pixel art wired 2026-12-17.",
 			"ops": {},
 			"poc": false,
 			"pool": 5,

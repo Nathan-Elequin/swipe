@@ -9,6 +9,6 @@ Answers locked 2026-12-17 (Nathan):
 5. Full hand = Oligarch over-cap discard path.
 6. Enter speech holds through gift + readable beat (Oligarch fixed the same way).
 7. Call name Countdown is display-only (not a keyword-defs row).
-8. Pool 5 Elite additive; `flags.art=false` until Pixel PNG.
+8. Pool 5 Elite additive; Pixel art + SFX wired 2026-12-17 (`flags.art=true`).
 
 Shipped on `cursor/brainiac-countdown-c246`.

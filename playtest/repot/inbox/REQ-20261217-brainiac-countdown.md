@@ -11,7 +11,7 @@ entry: F5 playtest hub → Brand New / Middle Progress → Shadow Abyss fight wi
 
 # Brainiac Countdown + Abacus per-card + Oligarch speech hold
 
-Pool 5 Elite Brainiac enters with readable speech and an Abacus gift; On Spin he loses HP equal to highest hotbar Block. Oligarch enter speech also holds through gifts. Brainiac art is unwired (`flags.art=false`) until Pixel drops PNGs.
+Pool 5 Elite Brainiac enters with readable speech and an Abacus gift; On Spin he loses HP equal to highest hotbar Block. Oligarch enter speech also holds through gifts. Pixel art + SFX are wired (`flags.art=true`).
 
 ## What to verify
 
@@ -20,7 +20,7 @@ Pool 5 Elite Brainiac enters with readable speech and an Abacus gift; On Spin he
 - Spin onto Brainiac with a high Block face in hotbar: his HP drops by that number (direct chip). Bag of Holding contents do not count. No Block items → no HP change / no chip pop.
 - Lethal Spin Defeats him (slay / loot). Silence skips enter gift and Spin loss.
 - Oligarch enter: "Here, I bought you something nice" stays readable through both gifts (not missing / frame-0 clear).
-- Brainiac uses fallback / missing art cleanly (no crash) until Pixel wires the real PNG.
+- Brainiac shows Pixel wheel / facing / slash art; enter plays vat-bubble SFX; Spin plays psychic zap + countdown VFX.
 
 ## Screenshots required
 

@@ -66,8 +66,29 @@ func _catalog_contract() -> int:
 	var kw := FileAccess.get_file_as_string("res://data/keyword-defs.json")
 	if kw.find("\"countdown\"") >= 0:
 		return _fail("catalog: Countdown must not be a keyword-defs entry")
-	if bool(card.get("flags", {}).get("art", true)):
-		return _fail("catalog: flags.art must be false until Pixel PNG lands")
+	if not bool(card.get("flags", {}).get("art", false)):
+		return _fail("catalog: flags.art must be true (Pixel art wired)")
+	if not FileAccess.file_exists("res://assets/dungeon/extra/brainiac.png"):
+		return _fail("catalog: missing extra/brainiac.png")
+	if not FileAccess.file_exists("res://assets/dungeon/anim/wheel/brainiac_wheel_base.png"):
+		return _fail("catalog: missing wheel base")
+	if not FileAccess.file_exists("res://assets/dungeon/anim/facing/brainiac_facing_idle_f0.png"):
+		return _fail("catalog: missing facing idle")
+	if not FileAccess.file_exists("res://assets/dungeon/anim/slash/brainiac_slash_f0.png"):
+		return _fail("catalog: missing slash frames")
+	if not FileAccess.file_exists("res://assets/dungeon/fx/monsters/brainiac/brainiac_countdown_f0.png"):
+		return _fail("catalog: missing countdown VFX")
+	if not FileAccess.file_exists("res://assets/audio/brainiac_vat_bubble.wav"):
+		return _fail("catalog: missing enter SFX wav")
+	if not FileAccess.file_exists("res://assets/audio/brainiac_psychic_zap.wav"):
+		return _fail("catalog: missing countdown SFX wav")
+	if not FileAccess.file_exists("res://assets/audio/brainiac_glass_rattle.wav"):
+		return _fail("catalog: missing hit SFX wav")
+	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	if art_src.find('"brainiac": "res://assets/dungeon/extra/brainiac.png"') < 0:
+		return _fail("catalog: MONSTER_PNG missing brainiac")
+	if art_src.find('fx/monsters/brainiac') < 0:
+		return _fail("catalog: FX_FRAME_DIRS missing brainiac")
 	print("  ok  catalog_contract")
 	return 0
 
