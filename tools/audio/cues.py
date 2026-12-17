@@ -272,6 +272,8 @@ c("mon.ability.quicksand_crab", "Ability activate (quicksand_crab)", "_flush_cra
 c("mon.ability.quicksand_crab_claw", "Quicksand Crab attack claw", "_owner_attack", "new", "Optional oneshot on Quicksand Crab Attack", ["mon_ability_quicksand_crab_claw"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
 c("mon.ability.rust_bucket", "Ability activate (rust_bucket)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_rust_bucket"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
 c("mon.ability.sandbag", "Ability activate (sandbag)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_sandbag"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
+c("mon.ability.scaredcrow", "Ability activate (scaredcrow)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_scaredcrow"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
+c("mon.ability.scaredcrow_rustle", "Scaredcrow Flee rustle", "main/_play_scaredcrow_flee_fx", "new", "Straw rustle + wing flutter on Flee puff", ["mon_ability_scaredcrow_rustle"], "SFX", 0, (0.97, 1.03), 40, 2, 2)
 c("mon.ability.scorpion", "Ability activate (scorpion)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_scorpion"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
 c("mon.ability.shambling_mound", "Ability activate (shambling_mound)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_shambling_mound"], "SFX", -10, (0.97, 1.03), 40, 2, 2)
 c("mon.ability.shark", "Ability activate (shark)", "ability_slash/_sfx_ability", "new", "Unique oneshot on named ability activate", ["mon_ability_shark"], "SFX", -10, (0.97, 1.03), 40, 2, 2)

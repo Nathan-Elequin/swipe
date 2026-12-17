@@ -430,6 +430,28 @@
 			}
 		},
 		{
+			"card": "wrecking_ball",
+			"says": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"scene": {
+				"hand": [
+					"wrecking_ball"
+				],
+				"hp": 6,
+				"blk": 0,
+				"face_hp": 7,
+				"face_atk": 3
+			},
+			"do": [
+				{
+					"use": "wrecking_ball"
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"hp": 3
+			}
+		},
+		{
 			"card": "lollipop",
 			"says": "Set your HP equal to that of the lowest-HP Monster.",
 			"scene": {
@@ -536,6 +558,51 @@
 			"expect": {
 				"lacks": "shield",
 				"hand_size": 1
+			}
+		},
+		{
+			"card": "scaredcrow",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 6,
+				"face_gone": false,
+				"blk": 0
+			}
+		},
+		{
+			"card": "scaredcrow",
+			"name": "lethal Use does not trigger",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"face_hp": 3,
+				"hand": [
+					"arrow_head"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "arrow_head"
+				}
+			],
+			"expect": {
+				"face_gone": true
 			}
 		}
 	],

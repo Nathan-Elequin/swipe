@@ -73,6 +73,7 @@ const MEDAL_OF := {
 	"phoenix_egg": "sparkles",
 	"phoenix": "sparkles",
 	"amalgam": "rotate",
+	"scaredcrow": "footprints",
 	"fairy": "heart",
 	"eel": "link",
 	"druid": "heart",

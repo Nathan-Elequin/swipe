@@ -98,6 +98,12 @@ It reuses `_item_grants_block`, `_atk_blk_item_value`, Scorpion-style `_make_ite
 Crossbow/Longbow, `_play_item_transform` for the staggered flip, and `_draw_unseen_item` for
 the Draw. Do not rewrite those helpers — call them.
 
+**Multi-swing Attack items** (Wrecking Ball, `atk_wrecking`): each swing must go through
+`_deal_atk_at` so Bodyguard, Prism, immunities, and on-hit effects stay live. Cap the
+loop, apply overkill through `_player_take_atk` (not `_bleed`), fire `_count_item_use` /
+`_commit_after_item_use` once after the loop, and add a duration helper in
+`scripts/fx/juice_combat.gd` when the swing speed is not Shark's half-per-repeat.
+
 **A plain monster** (HP and Attack only) needs no code.
 
 **A monster with an ability** needs hooks in `scripts/main.gd`. Find a monster with a
@@ -107,6 +113,7 @@ similar trigger and follow its id through the file:
 |---|---|
 | When it arrives | `_maybe_enter_gains` (Rust Bucket, Death Bell) |
 | When you Spin it | the calls after the Spin lands in `_on_spin` (Harpy, Merchant) |
+| After a counted Item Use while facing it | `_commit_after_item_use` / `_amalgam_after_use` (Amalgam); Scaredcrow also arms Flee there and resolves one Spin after the item-use tail |
 | Its Attack or HP is worked out, not fixed | a `formula` on its row, read by `_try_eval_stat_formula` (Bandit, Dire Wolf) |
 | When it swings | `_owner_attack` (Hornet Swarm, Dragon) |
 | When it is beaten | `_begin_slay` and `_note_death` (Wraith, Clockwork Knight) |

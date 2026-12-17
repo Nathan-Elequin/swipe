@@ -547,6 +547,11 @@
       "exhaustion": {
         "use": "item.use.exhaustion"
       },
+      "wrecking_ball": {
+        "use": "item.use.wrecking_ball",
+        "hit": "item.hit.wrecking_ball",
+        "recoil": "item.recoil.wrecking_ball"
+      },
       "barkeep": {
         "ability": "mon.ability.barkeep"
       },
@@ -561,6 +566,9 @@
       "shrapnel_gun": {
         "use": "item.use.shrapnel_gun",
         "doc": "Announce plays ratchet_fire; hopper_crunch + bolt_thunk timed in convert VFX."
+      },
+      "scaredcrow": {
+        "ability": "mon.ability.scaredcrow"
       }
     },
     "special_id": {
@@ -898,6 +906,9 @@
         "ability": "mon.ability.junkie",
         "pick": "junkie_pick",
         "transform": "junkie_transform"
+      },
+      "flee_the_coop": {
+        "ability": "mon.ability.scaredcrow"
       }
     },
     "ops_kind": {
@@ -7955,6 +7966,51 @@
       "max_voices": 2,
       "priority": 2
     },
+    "item.use.wrecking_ball": {
+      "files": [
+        "wrecking_ball_whoosh"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Chain whoosh + rattle per Wrecking Ball swing (pitch_mul rises with swing index)."
+    },
+    "item.hit.wrecking_ball": {
+      "files": [
+        "wrecking_ball_clang"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Cast-iron clang on the enemy at swing impact (frame 3)."
+    },
+    "item.recoil.wrecking_ball": {
+      "files": [
+        "wrecking_ball_recoil"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Overkill swing-back slam on the player (recoil frame 3)."
+    },
     "mon.ability.barkeep": {
       "files": [
         "barkeep_clink"
@@ -8157,6 +8213,36 @@
       "max_voices": 4,
       "priority": 2,
       "doc": "Metal bolt thunk: fire beat f1, and each convert at f3."
+    },
+    "mon.ability.scaredcrow": {
+      "files": [
+        "mon_ability_scaredcrow"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Scaredcrow ability slash — raspy caw-squawk."
+    },
+    "mon.ability.scaredcrow_rustle": {
+      "files": [
+        "mon_ability_scaredcrow_rustle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
     }
   },
   "radio": {

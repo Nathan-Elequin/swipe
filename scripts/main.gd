@@ -229,6 +229,7 @@ const ITEM_OPS := {
 	"counting_beads": {"kind": "atk_empty"},
 	"abacus": {"kind": "blk_cycle"},
 	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
+	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
 	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
@@ -329,6 +330,7 @@ const MONSTER_SPECIAL := {
 	"phoenix_egg": {"id": "hatch"},
 	"phoenix": {"id": "rebirth"},
 	"amalgam": {"id": "adaptation"},
+	"scaredcrow": {"id": "flee_the_coop"},
 	"fairy": {"id": "buff_hp"},
 	"eel": {"id": "conductive"},
 	"druid": {"id": "cultivator"},
@@ -449,6 +451,10 @@ var last_atk_landed: int = 0
 var last_atk_hp_before: int = 0
 ## Seat that last took a lethal Attack (after Bodyguard / Prism redirect). Hungry Heads credits this.
 var _lethal_atk_seat_uid: int = -1
+## Wrecking Ball: track Defeats + overkill across one swing (Bodyguard / Prism shares included).
+var _wrecking_track: bool = false
+var _wrecking_swing_defeat: bool = false
+var _wrecking_swing_overkill: int = 0
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
 var pending_waste: Dictionary = {}
@@ -822,6 +828,8 @@ var _chain_flee_draw_pending: bool = false
 ## A seat was removed. Next refresh rebuilds hover / poison rings on the living wheel.
 var _aim_dirty: bool = false
 var _pending_item_flee: bool = false
+## Scaredcrow: slash + sticky Attack in `_commit_after_item_use`, Flee after the item-use tail.
+var _pending_scaredcrow_flee: bool = false
 var _chakram_halves_busy: bool = false
 var _fungal_stop_fight: bool = false
 ## Quicksand Crab: Move steps banked until the move / item / effect fully resolves.
@@ -1312,6 +1320,7 @@ func _load_textures() -> void:
 		"phoenix_egg": _tex("res://assets/icons/sparkles.svg"),
 		"phoenix": _tex("res://assets/icons/sparkles.svg"),
 		"amalgam": _tex("res://assets/icons/rotate.svg"),
+		"scaredcrow": _tex("res://assets/icons/footprints.svg"),
 		"fairy": _tex("res://assets/icons/heart.svg"),
 		"eel": _tex("res://assets/icons/link.svg"),
 		"druid": _tex("res://assets/icons/heart.svg"),
@@ -1376,6 +1385,7 @@ func _load_textures() -> void:
 		"counting_beads": _tex("res://assets/icons/sparkles.svg"),
 		"abacus": _tex("res://assets/icons/shield.svg"),
 		"cleaver": tex_sword,
+		"wrecking_ball": tex_sword,
 		"crowbar": tex_sword,
 		"fan_knives": tex_sword,
 		"last_match": _tex("res://assets/icons/palm.svg"),
@@ -3501,6 +3511,7 @@ func _reset_run() -> void:
 	pending_chaos.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_chain_flee_draw_pending = false
 	_magnet_seq = 0
@@ -5839,6 +5850,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	pending_chaos.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_magnet_seq = 0
 	_magnet_pending_consume = ""
@@ -9912,6 +9924,7 @@ func _make_monster(id: String) -> Dictionary:
 		"hydra_bonus": 0,
 		"minotaur_bonus": 0,
 		"snitch_bonus": 0,
+		"scaredcrow_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"hydra_heads": 0,
@@ -10182,7 +10195,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -15029,6 +15042,7 @@ func _capture_run() -> Dictionary:
 		"watch_skip_thorns": _watch_skip_thorns,
 		"defer_slay": _defer_slay,
 		"pending_item_flee": _pending_item_flee,
+		"pending_scaredcrow_flee": _pending_scaredcrow_flee,
 		"hypno_src": _hypno_src,
 		"watch_portrait": _watch_portrait,
 		"cube_line": _cube_line,
@@ -15401,6 +15415,7 @@ func _restore_run(snap: Dictionary) -> void:
 	_watch_skip_thorns = bool(snap.get("watch_skip_thorns", false))
 	_defer_slay = int(snap.get("defer_slay", 0))
 	_pending_item_flee = bool(snap.get("pending_item_flee", false))
+	_pending_scaredcrow_flee = bool(snap.get("pending_scaredcrow_flee", false))
 	_hypno_src = int(snap.get("hypno_src", -1))
 	_watch_portrait = int(snap.get("watch_portrait", -1))
 	_cube_line = str(snap.get("cube_line", ""))
@@ -16165,7 +16180,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				return
 			var hammock_n: int = int(ops.get("n", view.get("n", 3)))
 			_log("on_item_use", str(it["name"]))
-			## Heal beat always reads (even at full HP), then Flee spin with distinct beat.
+			## Heal beat always reads (even at full HP), then Flee after the item-use tail
+			## (same pending path as Shuriken) so Amalgam / Scaredcrow can still fire once.
 			await _present_player_heal(hammock_n, it, false)
 			it["spent"] = true
 			it["keep_after"] = false
@@ -16178,7 +16194,19 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play_event(&"run.knight_off")
 			if get_tree() and not _qa_instant():
 				await get_tree().create_timer(0.08).timeout
-			await _flee_spin()
+			## Defer only when Scaredcrow will also Flee this Use (one shared Spin).
+			## Without Scaredcrow: immediate Flee — same as playtest/latest.
+			var hammock_face_sc: bool = (
+				facing_index >= 0
+				and facing_index < wheel.size()
+				and str(wheel[facing_index].get("card_id", "")) == "scaredcrow"
+				and not _is_silenced(wheel[facing_index])
+				and int(wheel[facing_index].get("hp", 0)) > 0
+			)
+			if hammock_face_sc:
+				_pending_item_flee = true
+			else:
+				await _flee_spin()
 			_refresh()
 			return
 		"flee_then_blk":
@@ -16689,6 +16717,21 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				await _count_item_use()
 				_toss_item(int(it["uid"]), false)
 				return
+		"atk_wrecking":
+			var wreck_n: int = int(ops.get("n", 5))
+			var wreck_cap: int = int(ops.get("cap", 10))
+			last_item_atk = wreck_n
+			## Swing FX plays inside `_apply_wrecking_ball` (every swing, accelerating).
+			_log("on_item_use", str(it["name"]))
+			var wreck_ended: bool = await _apply_wrecking_ball(wreck_n, wreck_cap)
+			it["spent"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if wreck_ended:
+				return
+			_sync_wheel_stats()
+			await _slay_dead_after_watch()
+			return
 		"atk_draw_on_defeat":
 			var crow_n: int = int(ops.get("n", 2))
 			last_item_atk = crow_n
@@ -23154,6 +23197,32 @@ func _amalgam_after_use() -> void:
 	await _play_stat_count(seat, false, atk_before, int(s.get("atk", 0)), origin)
 
 
+func _scaredcrow_after_use() -> void:
+	## Same Use gate as Amalgam. Slash + sticky +2 here; Flee after the item-use tail.
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var s: Dictionary = wheel[facing_index]
+	if str(s.get("card_id", "")) != "scaredcrow":
+		return
+	if _is_silenced(s) or int(s.get("hp", 0)) <= 0:
+		return
+	var seat: int = facing_index
+	await _announce_slice(seat, _slice_from(seat), false, true)
+	var atk_before: int = int(s.get("atk", 0))
+	s["scaredcrow_bonus"] = int(s.get("scaredcrow_bonus", 0)) + 2
+	## Snitch-style: sticky bonus lasts while he lives; also bump live ATK when locked.
+	if bool(s.get("spin_locked", false)):
+		s["atk"] = int(s.get("atk", 0)) + 2
+		if s.has("atk_innate"):
+			s["atk_innate"] = int(s.get("atk_innate", 0)) + 2
+	wheel[seat] = s
+	_sync_wheel_stats()
+	var atk_after: int = int(wheel[seat].get("atk", 0))
+	_log("on_resolve", "Scaredcrow +2 Attack  →  %s" % atk_after)
+	await _play_stat_count(seat, false, atk_before, atk_after, _slice_from(seat))
+	_pending_scaredcrow_flee = true
+
+
 func _eel_on_blk(n: int) -> void:
 	if n <= 0 or facing_index < 0 or facing_index >= wheel.size():
 		return
@@ -25398,6 +25467,38 @@ func _apply_bola_silence(m: Dictionary) -> void:
 	_sync_wheel_stats()
 
 
+## Scaredcrow Flee puff (straw/feathers) on the facing seat + rustle SFX.
+func _play_scaredcrow_flee_fx() -> void:
+	if sfx:
+		sfx.play_event(&"mon.ability.scaredcrow_rustle")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("scaredcrow_flee")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("scaredcrow_flee")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO and facing_index >= 0:
+		center = _slice_from(facing_index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 15.0, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
 ## Silence-hit impact only (bola_tangle). Damage hits keep the normal strike / hit burst.
 func _play_bola_tangle_fx() -> void:
 	if _qa_instant():
@@ -26007,7 +26108,9 @@ func _after_item_resolved(it: Dictionary) -> void:
 	_phantom_skip_dark_matter = false
 	var spent_use: bool = bool(it.get("spent", false))
 	var magnet_use: bool = str(_ops_of(it).get("kind", "")) == "magnet"
-	if not spent_use and not magnet_use:
+	## Boomerang arm is spent=false but still a counted Use — Scaredcrow Flee must still run.
+	var flee_pending: bool = _pending_item_flee or _pending_scaredcrow_flee
+	if not spent_use and not magnet_use and not flee_pending:
 		return
 	if not counted_use:
 		return
@@ -26021,15 +26124,24 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
+		## Still clear pending Flee flags if the Use Defeated them.
+		_pending_item_flee = false
+		_pending_scaredcrow_flee = false
 		return
 	var hid: String = str(wheel[facing_index].get("card_id", ""))
-	if hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _clicked_item_counts_as_use(it):
+	if (spent_use or magnet_use) and hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _clicked_item_counts_as_use(it):
 		await _harpy_poke("item")
-	if hid == "bushido" and _clicked_item_counts_as_use(it):
+	if (spent_use or magnet_use) and hid == "bushido" and _clicked_item_counts_as_use(it):
 		await _bushido_dance_swap(facing_index)
-	if _pending_item_flee:
-		_pending_item_flee = false
+	## One Spin only: item Flee (Hammock / Shuriken) and Scaredcrow share this gate.
+	var scaredcrow_flee_due: bool = _pending_scaredcrow_flee
+	var flee_due: bool = _pending_item_flee or _pending_scaredcrow_flee
+	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
+	if flee_due:
 		if hp > 0 and phase == "fighting" and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
+			if scaredcrow_flee_due:
+				await _play_scaredcrow_flee_fx()
 			_log("on_resolve", "flee")
 			await _flee_spin()
 
@@ -27539,6 +27651,7 @@ func _commit_after_item_use() -> void:
 		if await _resolve_toll_death():
 			return
 	await _amalgam_after_use()
+	await _scaredcrow_after_use()
 	_sync_wheel_stats()
 	_sync_intent_plate()
 
@@ -28036,6 +28149,11 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		_undo_freeze_sequence()
 		_note_death(m)
 		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
+		## Wrecking Ball: any Defeat this swing (facing / Bodyguard / Prism Neighbor)
+		## stops the loop; overkill is landed Attack minus HP before the hit.
+		if _wrecking_track and not _wick_waiting(index):
+			_wrecking_swing_defeat = true
+			_wrecking_swing_overkill += maxi(0, hit_n - before_hp)
 	m["hp_locked"] = true
 	if str(m.get("card_id", "")) == "triclops" and int(m["hp"]) <= 0 and before_hp != 3:
 		m["triclops_before"] = before_hp
@@ -28142,6 +28260,7 @@ func _sandbag_after_spin() -> bool:
 
 func _resume_after_cancelled_flee() -> void:
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_hide_hypno()
 	_walker_restore(facing_index)
 	if phase == "slaying":
@@ -28168,6 +28287,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	pending_waste.clear()
 	pending_feed = {}
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_hide_hypno()
 	if wheel_view:
@@ -31769,6 +31889,231 @@ func _shark_attack_player(index: int) -> int:
 	return total
 
 
+## Wrecking Ball: Attack N repeatedly until any enemy is Defeated (cap swings).
+## Each swing uses the live Attack path. Overkill hits the player via `_player_take_atk`.
+## Returns true when the player died or the fight already left fighting.
+func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
+	var swings: int = 0
+	var stop_defeat: bool = false
+	var overkill: int = 0
+	_wrecking_track = true
+	while swings < cap and hp > 0 and phase == "fighting":
+		if facing_index < 0 or facing_index >= wheel.size():
+			break
+		_wrecking_swing_defeat = false
+		_wrecking_swing_overkill = 0
+		## Swing anim + whoosh/clang + impact VFX; speed_scale = 1.5^swings (no floor).
+		await _wrecking_play_swing(swings)
+		_hero_swipe_armed = true
+		var ended: bool = await _deal_atk(n)
+		swings += 1
+		if last_atk_line != "":
+			_log("atk", last_atk_line)
+		if ended or hp <= 0:
+			_wrecking_track = false
+			return true
+		if _wrecking_swing_defeat:
+			stop_defeat = true
+			overkill = _wrecking_swing_overkill
+			break
+	_wrecking_track = false
+	_wrecking_swing_defeat = false
+	_wrecking_swing_overkill = 0
+	if stop_defeat and overkill > 0 and hp > 0 and phase == "fighting":
+		await _wrecking_swing_back_hit()
+		if await _player_take_atk(overkill):
+			return true
+	return hp <= 0 or phase != "fighting"
+
+
+## One Wrecking Ball swing: 6 frames at base ~11 fps, speed_scale 1.5^rep (Nathan: no floor).
+## Whoosh at start (pitched); clang + impact VFX on frame 3.
+func _wrecking_play_swing(rep_index: int) -> void:
+	if _qa_instant() or combat_stage == null or not combat_stage.visible:
+		return
+	var frames: Array = []
+	if art != null and art.has_method("item_strike_frames"):
+		frames = art.item_strike_frames("wrecking_ball")
+	if frames.is_empty() and art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("wrecking_ball_swing")
+	if frames.is_empty():
+		if get_tree():
+			await get_tree().create_timer(JUICE.wrecking_beat(0.10, rep_index)).timeout
+		return
+	var speed: float = JUICE.wrecking_speed_scale(rep_index)
+	var pitch_mul: float = minf(2.0, speed)
+	if sfx:
+		sfx.play_event(&"item.use.wrecking_ball", {"pitch_mul": pitch_mul})
+	var center: Vector2 = combat_stage.body_center_global()
+	if facing_index >= 0 and facing_index < wheel.size():
+		center = _slice_hp_pos(facing_index)
+	## Base 90 ms/frame ≈ 11.11 fps (SPEC swing 1).
+	var base_fps: float = 1000.0 / 90.0
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, base_fps, false, 46)
+	if spr == null:
+		return
+	spr.speed_scale = speed
+	var did_impact := false
+	var on_impact := func() -> void:
+		if did_impact:
+			return
+		did_impact = true
+		if sfx:
+			sfx.play_event(&"item.hit.wrecking_ball", {"pitch_mul": pitch_mul})
+		var hit_frames: Array = []
+		if art != null and art.has_method("fx_frames"):
+			hit_frames = art.fx_frames("wrecking_ball_impact")
+		if not hit_frames.is_empty():
+			FX_ONESHOT.play(self, hit_frames, center, 4.0, 16.0, false, 47)
+		combat_stage.take_hit(false)
+		_shake_screen_amt(4.0)
+	spr.frame_changed.connect(func() -> void:
+		if is_instance_valid(spr) and spr.frame >= 3:
+			on_impact.call()
+	)
+	if spr.is_playing():
+		await spr.animation_finished
+	on_impact.call()
+
+
+## Overkill swing-back: recoil frames at the player, recoil SFX on slam frame.
+func _wrecking_swing_back_hit() -> void:
+	_log("on_resolve", "Wrecking Ball overkill")
+	if _qa_instant():
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("wrecking_ball_recoil")
+	var at: Vector2 = _hub_hp_pos()
+	if frames.is_empty():
+		if facing_index >= 0 and facing_index < wheel.size():
+			await _announce_slice(facing_index, at, false, true, 1.0)
+		elif get_tree():
+			await get_tree().create_timer(0.12).timeout
+		if sfx:
+			sfx.play_event(&"item.recoil.wrecking_ball")
+		return
+	## ~13 fps ≈ 450 ms for 6 frames (SPEC).
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, at, 4.0, 13.0, false, 48)
+	if spr == null:
+		if sfx:
+			sfx.play_event(&"item.recoil.wrecking_ball")
+		return
+	var did_slam := false
+	spr.frame_changed.connect(func() -> void:
+		if did_slam or not is_instance_valid(spr):
+			return
+		if spr.frame >= 3:
+			did_slam = true
+			if sfx:
+				sfx.play_event(&"item.recoil.wrecking_ball")
+			_shake_screen_amt(5.0)
+	)
+	if spr.is_playing():
+		await spr.animation_finished
+	if not did_slam and sfx:
+		sfx.play_event(&"item.recoil.wrecking_ball")
+
+
+## Cheap hover estimate: Attack N x swings (+ overkill) via redirect / Prism / immunity.
+## Falls back to a plain repeats line when the fight state is not computable.
+func _wrecking_preview(n: int = 5, cap: int = 10) -> Dictionary:
+	var out := {"swings": 0, "overkill": 0, "line": "Attack %d, repeats" % n, "ok": false}
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return out
+	var aim: int = facing_index
+	if _living_id(aim, "prism"):
+		var shares: Array = _prism_share_targets(aim)
+		if not shares.is_empty():
+			var hps: Array = []
+			var immune_all := true
+			for share in shares:
+				if typeof(share) != TYPE_DICTIONARY:
+					continue
+				var sm: Dictionary = share
+				if int(sm.get("hp", 0)) <= 0:
+					continue
+				var imm: bool = _atk_immune(sm) or _undying(sm)
+				if not imm:
+					immune_all = false
+				hps.append({"hp": int(sm.get("hp", 0)), "imm": imm, "id": str(sm.get("card_id", ""))})
+			if hps.is_empty():
+				return out
+			if immune_all:
+				out["swings"] = cap
+				out["overkill"] = 0
+				out["line"] = "Attack %d x %d" % [n, cap]
+				out["ok"] = true
+				return out
+			for swing_i in range(cap):
+				var swing_n: int = _atk_with_head(n)
+				var died := false
+				var over: int = 0
+				for row in hps:
+					if bool(row["imm"]) or int(row["hp"]) <= 0:
+						continue
+					var landed: int = _anvil_floor({"card_id": str(row.get("id", ""))}, swing_n)
+					if landed <= 0:
+						continue
+					var before: int = int(row["hp"])
+					if landed >= before:
+						over += landed - before
+						row["hp"] = 0
+						died = true
+					else:
+						row["hp"] = before - landed
+				if died:
+					out["swings"] = swing_i + 1
+					out["overkill"] = over
+					if over > 0:
+						out["line"] = "Attack %d x %d, overkill %d" % [n, out["swings"], over]
+					else:
+						out["line"] = "Attack %d x %d" % [n, out["swings"]]
+					out["ok"] = true
+					return out
+			out["swings"] = cap
+			out["overkill"] = 0
+			out["line"] = "Attack %d x %d" % [n, cap]
+			out["ok"] = true
+			return out
+	var plan: Dictionary = _plan_redirect(aim, n)
+	var seat: int = int(plan.get("final", aim))
+	var amount: int = int(plan.get("amount", n))
+	if seat < 0 or seat >= wheel.size():
+		return out
+	var m: Dictionary = wheel[seat]
+	if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+		return out
+	if _atk_immune(m) or _undying(m):
+		out["swings"] = cap
+		out["overkill"] = 0
+		out["line"] = "Attack %d x %d" % [n, cap]
+		out["ok"] = true
+		return out
+	var left: int = int(m.get("hp", 0))
+	## Each live swing re-plans redirect, so twins-on-redirect stays in `amount` every time.
+	var swing_n: int = _atk_with_head(amount)
+	for swing_i in range(cap):
+		var landed: int = _anvil_floor(m, swing_n)
+		if landed <= 0:
+			continue
+		if landed >= left:
+			out["swings"] = swing_i + 1
+			out["overkill"] = landed - left
+			if out["overkill"] > 0:
+				out["line"] = "Attack %d x %d, overkill %d" % [n, out["swings"], out["overkill"]]
+			else:
+				out["line"] = "Attack %d x %d" % [n, out["swings"]]
+			out["ok"] = true
+			return out
+		left -= landed
+	out["swings"] = cap
+	out["overkill"] = 0
+	out["line"] = "Attack %d x %d" % [n, cap]
+	out["ok"] = true
+	return out
+
+
 func _shark_net_death(index: int) -> void:
 	_cube_line = "Oh, so it's gonna be like that, huh? Wow. What a way to die."
 	_refresh()
@@ -31995,6 +32340,12 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
 		"cleaver":
 			return [[_fg("impact", n if n != "" else "4"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
+		"wrecking_ball":
+			var wreck_prev: Dictionary = _wrecking_preview(5, 10)
+			var wreck_hit: String = n if n != "" else "5"
+			if bool(wreck_prev.get("ok", false)) and int(wreck_prev.get("swings", 0)) > 0:
+				return [[_fg("impact", "%s×%d" % [wreck_hit, int(wreck_prev["swings"])])]]
+			return [[_fg("impact", wreck_hit), _fg("icon", "", "", "", "", "grow")]]
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
 		"fan_knives":
@@ -32539,6 +32890,16 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["n"] = int(ops.get("n", 4))
 			out["number"] = str(out["n"])
 			out["note"] = ""
+			out["can_use"] = fighting
+		"atk_wrecking":
+			out["n"] = int(ops.get("n", 5))
+			var wreck_view: Dictionary = _wrecking_preview(int(out["n"]), int(ops.get("cap", 10)))
+			if bool(wreck_view.get("ok", false)) and int(wreck_view.get("swings", 0)) > 0:
+				out["number"] = "%d×%d" % [int(out["n"]), int(wreck_view["swings"])]
+				out["note"] = str(wreck_view.get("line", ""))
+			else:
+				out["number"] = str(out["n"])
+				out["note"] = "Attack %d, repeats" % int(out["n"])
 			out["can_use"] = fighting
 		"atk_draw_on_defeat":
 			out["n"] = int(ops.get("n", 2))
@@ -33514,6 +33875,19 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				if int(wheel[facing_index].get("hp", 0)) - stotal <= 0:
 					if str(wheel[facing_index].get("card_id", "")) != "wick" or _is_silenced(wheel[facing_index]):
 						p[facing_index]["kill"] = true
+		"atk_wrecking":
+			if bool(view.get("can_use", false)):
+				var wreck_p: Dictionary = _wrecking_preview(int(view.get("n", 5)), int(ops.get("cap", 10)))
+				if bool(wreck_p.get("ok", false)) and int(wreck_p.get("swings", 0)) > 0:
+					## Ghost facing only when the estimate is a single-seat land (no Prism share).
+					if not _living_id(facing_index, "prism") or _prism_share_targets(facing_index).is_empty():
+						if not _atk_immune(wheel[facing_index]):
+							var face_hp: int = int(wheel[facing_index].get("hp", 0))
+							var wreck_slot: Dictionary = p.get(facing_index, {})
+							wreck_slot["hp"] = -face_hp if int(wreck_p.get("swings", 0)) < int(ops.get("cap", 10)) else -mini(int(view.get("n", 5)) * int(ops.get("cap", 10)), face_hp)
+							if int(wreck_p.get("swings", 0)) < int(ops.get("cap", 10)):
+								wreck_slot["kill"] = true
+							p[facing_index] = wreck_slot
 		"bola":
 			if bool(view.get("can_use", false)):
 				var bola_prev: String = _bola_outcome()
@@ -34650,6 +35024,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("explainer", "(1) then (2) then (3) then (4) then (5) Block"))
 		"atk_then_set_hp":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["body"] = str(it.get("ability", ""))
+		"atk_wrecking":
+			var wreck_rule: Dictionary = _wrecking_preview(int(view.get("n", 5)), int(_ops_of(it).get("cap", 10)))
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			if bool(wreck_rule.get("ok", false)):
+				out["equation"] = _bb(atk_c, str(wreck_rule.get("line", "Attack 5, repeats")))
+			else:
+				out["equation"] = _bb(atk_c, "Attack 5, repeats")
 			out["body"] = str(it.get("ability", ""))
 		"atk_draw_on_defeat":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
