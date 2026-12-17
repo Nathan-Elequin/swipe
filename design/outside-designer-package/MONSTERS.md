@@ -93,7 +93,7 @@ Player-facing UI never shows the words Tier / ATK / Weak / Tough / Deadly; those
 | 1 | `magicat` | Magicat | 3 | 3 | Cat's Eye | When you Spin me, I turn two of your Atk or Blk Items into a Marble with the same value | 1 |
 | 1 | `mouse` | Mouse | 6 | 2 | Scurry | When you Spin me, if you have more HP than me I lose 2 HP and Flee | 2 |
 | 2 | `anvil` | Anvil | 3 | 2 | Headstrong | I Always have +4 HP and +4 ATK when I am Facing you. | 1 |
-| 2 | `hydra` | Hydra | 10 | 3 | Hungry Heads | On Spin, I Attack one of my Neighbors. If I Defeat them, I gain an extra Attack | 1 |
+| 2 | `hydra` | Hydra | 10 | 3 | Hungry Heads | On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain an extra Attack. | 1 |
 | 2 | `rust_bucket` | Rust Bucket | 4 | 3 | Rust | When I enter the Dungeon, Gain 1 Rust. When I am Defeated, lose all Rust. | 1 |
 | 2 | `kobold_trapper` | Trapper | 2 | 3 | Bear Trap | When I arrive, I place a Bear Trap on top of the Dungeon Deck | 1 |
 | 3 | `clockwork_knight` | Clockwork Knight | 5 | 4 | Synchronize | When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal. | 1 |
