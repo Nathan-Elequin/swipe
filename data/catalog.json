@@ -5639,6 +5639,70 @@
 			"type": "M"
 		},
 		{
+			"ability": "When you Use an Item, I Attack ALL other Monsters. If I Defeat one, it becomes a Goblin.",
+			"atk": {
+				"base": 2
+			},
+			"atk_base": 2,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Goblin Riot",
+			"card_color": "",
+			"count": 1,
+			"defined": "After a counted Item Use fully resolves (hook after _run_dead_sweep in _after_item_resolved), every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her (index+1 walk / neighbor helpers — not raw array order from 0). Each hit uses the monster-on-monster Attack pipeline (_watch_attack / _deal_atk_at) so Goblin immunity, Bodyguard/Prism redirects, Needleback thorns, and Poison Frog poison apply as usual. Her Attack is not an Item Use (no Riot loop). If a hit would Defeat the landed target (any tier, Bosses included), transform that seat into a fresh Goblin instead (Phoenix Egg hatch style: keep slot only; reset poison/silence/marks; no mobs_defeated; no Defeat triggers; no undo freeze; no facing Flee/slay). Silenced Queen does not Riot. Two Queens: each sweeps once per Use and can hit each other.",
+			"exceptions": "",
+			"explainer": "When you Use an Item, I Attack every other Monster. A Defeat becomes a Goblin.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "After a counted Item Use fully resolves (hook after _run_dead_sweep in _after_item_resolved), every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her (index+1 walk / neighbor helpers — not raw array order from 0). Each hit uses the monster-on-monster Attack pipeline (_watch_attack / _deal_atk_at) so Goblin immunity, Bodyguard/Prism redirects, Needleback thorns, and Poison Frog poison apply as usual. Her Attack is not an Item Use (no Riot loop). If a hit would Defeat the landed target (any tier, Bosses included), transform that seat into a fresh Goblin instead (Phoenix Egg hatch style: keep slot only; reset poison/silence/marks; no mobs_defeated; no Defeat triggers; no undo freeze; no facing Flee/slay). Silenced Queen does not Riot. Two Queens: each sweeps once per Use and can hit each other.",
+			"hp": {
+				"base": 14
+			},
+			"hp_base": 14,
+			"hp_formula": "",
+			"id": "goblin_queen",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"review"
+			],
+			"log_hint": "Use → Attack all others; Defeat becomes Goblin",
+			"mode_pool": "all",
+			"name": "Goblin Queen",
+			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Unique art wired. Do not touch Plague Doctor.",
+			"ops": {},
+			"poc": false,
+			"pool": 4,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Use an Item: I Attack all others. Defeat becomes a Goblin.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 3,
+			"type": "M"
+		},
+		{
 			"ability": "I copy the HP of the last enemy you faced.",
 			"atk": {
 				"base": 3
