@@ -884,8 +884,6 @@ var _campaign_queue: Array = []
 var _campaign_starter_left: Array = []
 var _campaign_exclude: Array = []
 var _campaign_telegraph: Array = []
-## Monsters the soup sent away from this dungeon: its deck is that much shorter.
-var _campaign_sent_away: int = 0
 ## Play Latest asks for the live mode, then the next draws prefer recent cards.
 var _latest_rig: bool = false
 var _latest_monster_ids: PackedStringArray = PackedStringArray()
@@ -3390,7 +3388,6 @@ func _reset_run() -> void:
 	_campaign_starter_left.clear()
 	_campaign_exclude.clear()
 	_campaign_telegraph.clear()
-	_campaign_sent_away = 0
 	_latest_rig = false
 	_latest_monster_ids = PackedStringArray()
 	_latest_item_ids = PackedStringArray()
@@ -4529,13 +4526,13 @@ func _campaign_roll_deal() -> Dictionary:
 
 
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
-## the soup can send a monster away. Once per room: a resumed descent finds it waiting.
+## the soup can weaken some of them. Once per room: a resumed descent finds it waiting.
 func _campaign_deal_ahead() -> void:
 	if not _campaign_on or _campaign == null or not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
 	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not waiting.is_empty():
-		waiting["banished"] = []
+		waiting["swaps"] = {}
 		return
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var run: Dictionary = _campaign.state["run"]
@@ -4551,7 +4548,7 @@ func _campaign_deal_ahead() -> void:
 		"biome": biome,
 		"ids": (deal.get("ids", []) as Array).duplicate(),
 		"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
-		"banished": [],
+		"swaps": {},
 	}
 	_campaign.write()
 
@@ -4564,7 +4561,6 @@ func _campaign_arm_delve() -> void:
 	_sync_biome_ambient(biome)
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var deal: Dictionary
-	_campaign_sent_away = 0
 	var run: Dictionary = _campaign.state["run"]
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_of(_campaign.state)
 	if not ahead.is_empty() and int(ahead.get("index", -1)) == int(run.get("biome_index", 0)):
@@ -4572,7 +4568,8 @@ func _campaign_arm_delve() -> void:
 			"ids": CAMPAIGN_SHELL.ahead_left(ahead),
 			"telegraph": CAMPAIGN_SHELL.ahead_left(ahead, "telegraph"),
 		}
-		_campaign_sent_away = (ahead.get("ids", []) as Array).size() - (deal["ids"] as Array).size()
+		CAMPAIGN_SHELL.ahead_settle(_campaign.state, _campaign_rows(false))
+		run = _campaign.state["run"]
 	else:
 		deal = _campaign_roll_deal()
 	(_campaign.state["run"] as Dictionary)["ahead"] = {}
@@ -5499,18 +5496,16 @@ func _soup_take_hand() -> void:
 ## What the pot is allowed to buy right now.
 func _soup_ctx() -> Dictionary:
 	var opening: int = 6
-	var dealt := {1: 0, 2: 0, 3: 0}
-	if _campaign_on and _campaign != null:
-		for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
-			var r: int = clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3)
-			dealt[r] = int(dealt[r]) + 1
+	var weaker := {}
+	for r in SOUP_RULES.DOWNGRADE_RANKS:
+		weaker[r] = _soup_downgrade_trees(r, true).size()
 	return {
 		"hp": hp,
 		"hp_max": HP_MAX,
 		## After the soup only the Lantern is still in hand.
 		"room": HAND_LIMIT - opening - hotbar.size(),
 		"utility": _soup_utility_ids().size() >= 2,
-		"banish": dealt,
+		"downgrade": weaker,
 	}
 
 
@@ -5541,25 +5536,46 @@ func _soup_utility_pair() -> Array:
 	return out
 
 
-## Two monsters of a rank that are really dealt to the next dungeon.
-func _soup_banish_pair(r: int) -> Array:
-	var ids: Array = []
-	for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
-		if clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3) == r:
-			ids.append(str(id))
-	_rng_shuffle(ids)
+## Two monsters of a rank that are really dealt to the next dungeon, each with two weaker
+## ones it could turn into: [{from, to: [brief, brief]}]. Six different monsters, or none.
+## `count_only` asks whether there is enough to offer, without rolling anything.
+func _soup_downgrade_trees(r: int, count_only: bool = false) -> Array:
+	if not _campaign_on or _campaign == null:
+		return []
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
+	if ahead.is_empty():
+		return []
+	var made: Array = (ahead.get("swaps", {}) as Dictionary).values()
+	var from: Array = []
+	for id in CAMPAIGN_SHELL.ahead_left(ahead):
+		## One that was just weakened is left alone.
+		if int(monsters_by_id.get(id, {}).get("tier", 1)) == r and not made.has(id):
+			from.append(id)
+	var pool: Dictionary = CAMPAIGN_SHELL.ahead_weaker(_campaign.state, _campaign_rows(false), r)
+	var to: Array = pool["fresh"]
+	var met: Array = pool["met"]
+	if not count_only:
+		_rng_shuffle(from)
+		_rng_shuffle(to)
+		_rng_shuffle(met)
+	to.append_array(met)
+	if from.size() < 2 or to.size() < 4:
+		return []
 	var out: Array = []
-	for id in ids.slice(0, 2):
-		out.append(_monster_brief(id))
+	for n in 2:
+		out.append({
+			"from": _monster_brief(str(from[n])),
+			"to": [_monster_brief(str(to[n * 2])), _monster_brief(str(to[n * 2 + 1]))],
+		})
 	return out
 
 
-func _soup_banish(id: String) -> void:
+func _soup_downgrade(from_id: String, to_id: String) -> void:
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
-	if ahead.is_empty() or id == "":
+	if ahead.is_empty() or from_id == "" or to_id == "":
 		return
-	(ahead["banished"] as Array).append(id)
-	_log("var", "sent away %s" % id)
+	(ahead["swaps"] as Dictionary)[from_id] = to_id
+	_log("var", "soup turned %s into %s" % [from_id, to_id])
 
 
 ## The portal was clicked. True: walk through. False: the pot has the floor.
@@ -5615,15 +5631,10 @@ func soup_cook() -> void:
 		if not _soup_alive(seq):
 			return
 		await screen.play_burst(orders)
-	## Health and Moves land by themselves, then the monsters, then the items.
-	for want in [SOUP_RULES.KIND_HP, SOUP_RULES.KIND_MOVE, SOUP_RULES.KIND_BANISH, SOUP_RULES.KIND_UTILITY, SOUP_RULES.KIND_ITEM]:
-		for i in orders.size():
-			if not _soup_alive(seq):
-				return
-			var order: Dictionary = orders[i]
-			if str(order.get("kind", "")) != want:
-				continue
-			await _soup_serve(order, i, screen, seq)
+	for i in SOUP_RULES.serving_order(orders):
+		if not _soup_alive(seq):
+			return
+		await _soup_serve(orders[i], i, screen, seq)
 	if not _soup_alive(seq):
 		return
 	_soup_done = true
@@ -5652,15 +5663,19 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
 			await screen.play_gain(i, "move", hp, HP_MAX, moves_left)
-		SOUP_RULES.KIND_BANISH:
-			var pair: Array = _soup_banish_pair(int(order.get("rank", 1)))
-			if pair.is_empty():
+		SOUP_RULES.KIND_DOWNGRADE:
+			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
+			if trees.is_empty():
 				return
-			var gone: String = await screen.pick_monster(i, pair)
+			var got: Dictionary = await screen.pick_downgrade(i, trees, hotbar.duplicate(true))
+			if not _soup_alive(seq) or got.is_empty():
+				return
+			_on_item_unhovered()
+			_soup_downgrade(str(got["from"]), str(got["to"]))
+			_telem("soup_downgrade", got)
+			await screen.play_downgrade(i)
 			if not _soup_alive(seq):
 				return
-			_soup_banish(gone)
-			_telem("soup_banish", {"id": gone})
 			_sync_soup_room()
 		_:
 			var utility: bool = str(order.get("kind", "")) == SOUP_RULES.KIND_UTILITY
@@ -5780,9 +5795,17 @@ func _monster_brief(id: String) -> Dictionary:
 		"line": line,
 		"tex": tex,
 		"rank": clampi(int(card.get("tier", 1)), 1, 3),
-		"hp": int(card.get("hp_base", 0)) if card.get("hp_base", null) != null else -1,
-		"atk": int(card.get("atk_base", 0)) if card.get("atk_base", null) != null else -1,
+		## "?" when the number depends on something in the dungeon (Dire Wolf, Skeleton).
+		"hp": _brief_number(card, "hp"),
+		"atk": _brief_number(card, "atk"),
 	}
+
+
+func _brief_number(card: Dictionary, what: String) -> String:
+	if str(card.get(what + "_formula", "")) != "" and card.get(what + "_formula", null) != null:
+		return "?"
+	var base: Variant = card.get(what + "_base", null)
+	return str(int(base)) if base != null else "?"
 
 
 ## One-time Nib lessons said during a run (keys "nib.lesson.<id>").
@@ -7591,7 +7614,7 @@ func _delve_seat_dungeon(upgrade: bool) -> void:
 	_layout_play_field()
 	var deck_n := DELVE_DECK_N
 	if _campaign_on and _campaign != null:
-		deck_n = maxi(0, CAMPAIGN_SHELL.deck_counts(_campaign.rules).y - _campaign_sent_away)
+		deck_n = CAMPAIGN_SHELL.deck_counts(_campaign.rules).y
 	for i in DELVE_SEATS:
 		if seq != _mill_seq:
 			return

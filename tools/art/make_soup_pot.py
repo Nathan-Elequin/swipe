@@ -265,8 +265,8 @@ def token_item(name):
     return outline(im)
 
 
-def token_banish(name):
-    """A horned head with the door slammed on it."""
+def monster_head(name):
+    """A horned head in the colour of its rank: the back of a monster tile."""
     im = new(24, 24)
     skin = {"minion": RANK["common"], "elite": RANK["uncommon"], "boss": RANK["rare"]}[name]
     for y in range(24):
@@ -286,12 +286,20 @@ def token_banish(name):
                 im.putpixel((ex + dx, 12 + dy), INK)
     for x in range(9, 15):
         im.putpixel((x, 17), INK)
-    outline(im)
-    for i in range(17):
-        for t in range(3):
-            c = (224, 74, 62, 255) if t < 2 else (142, 30, 30, 255)
-            im.putpixel((min(23, 3 + i + t), 3 + i), c)
-            im.putpixel((max(0, 20 - i + t if 20 - i + t < 24 else 23), 3 + i), c)
+    return outline(im)
+
+
+def token_weaken(name):
+    """That head with a fat arrow pointing down: this one is getting weaker."""
+    im = monster_head(name)
+    arrow = new(24, 24)
+    for y in range(10, 17):
+        for x in range(16, 20):
+            arrow.putpixel((x, y), (150, 226, 92, 255) if x < 18 else (104, 178, 60, 255))
+    for i in range(5):
+        for x in range(13 + i, 23 - i):
+            arrow.putpixel((x, 17 + i), (150, 226, 92, 255) if x < 18 else (104, 178, 60, 255))
+    im.alpha_composite(outline(arrow))
     return im
 
 
@@ -319,7 +327,9 @@ def main():
     for n in RANK:
         save(token_item(n), "token_item_%s" % n)
     for n in ("minion", "elite", "boss"):
-        save(token_banish(n), "token_banish_%s" % n)
+        save(monster_head(n), "back_%s" % n)
+    for n in ("elite", "boss"):
+        save(token_weaken(n), "token_weaken_%s" % n)
 
 
 if __name__ == "__main__":

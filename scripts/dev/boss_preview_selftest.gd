@@ -104,11 +104,12 @@ func _boot() -> void:
 	var box: Rect2 = Rect2(panel.global_position, panel._panel.size)
 	_check("it hangs above the portal (bottom %.0f)" % box.end.y, box.end.y <= ROOM.GATE_PLATE.position.y + 4.0)
 	_check("it stays on screen (right %.0f)" % box.end.x, box.end.x <= 1680.0)
-	## The soup sends one home: the list and the real deal both lose it.
+	## The soup turns one into an Elite: it leaves the list, and the dungeon stays full.
 	if dealt.size() > 1:
-		main._soup_banish(str(dealt[0]))
+		var tree: Dictionary = main._soup_downgrade_trees(3)[0]
+		main._soup_downgrade(str(tree.from.id), str(tree.to[0].id))
 		main._sync_soup_room()
-		_check("a Boss sent away leaves the list", panel.shown_rows.size() == want - 1)
+		_check("a weakened Boss leaves the list", panel.shown_rows.size() == want - 1)
 	## Dead portal: no preview.
 	state["map_pieces"] = []
 	(state["run"] as Dictionary)["ahead"] = {}

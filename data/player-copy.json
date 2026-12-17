@@ -7887,23 +7887,30 @@
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.banish.title",
-			"text": "One {rank} smelled the soup and won't be coming. Which?",
-			"where": "Title over the pick of which monster leaves the next dungeon ({rank} = Minion, Elite, Boss)"
+			"key": "soup.downgrade.title",
+			"text": "One {rank} had some soup and feels funny. What does it turn into?",
+			"where": "Title over the pick of which monster in the next dungeon gets weaker, and what it becomes ({rank} = Elite, Boss)"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.banish.stats",
+			"key": "soup.downgrade.stats",
 			"text": "Attack {attack}   HP {hp}",
 			"where": "Numbers on a monster in that pick"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.banish.gone",
-			"text": "Not hungry!",
-			"where": "Stamped on the monster that leaves"
+			"key": "soup.downgrade.done",
+			"text": "Watered down!",
+			"where": "Stamped on the monster as it turns into a weaker one"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.downgrade.hand",
+			"text": "You're holding",
+			"where": "Label of the row of items in hand, under that pick"
 		},
 		{
 			"cat": "Soup",

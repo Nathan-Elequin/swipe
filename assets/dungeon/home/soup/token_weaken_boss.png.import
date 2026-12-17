@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c037ncu4bgb1i"
-path="res://.godot/imported/token_banish_minion.png-ac98dcc8dbc60ad2d0e4af06684cbe97.ctex"
+uid="uid://cs4okmd04penu"
+path="res://.godot/imported/token_weaken_boss.png-f3833dd5bd0b87a07a5680326d53ee35.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dungeon/home/soup/token_banish_minion.png"
-dest_files=["res://.godot/imported/token_banish_minion.png-ac98dcc8dbc60ad2d0e4af06684cbe97.ctex"]
+source_file="res://assets/dungeon/home/soup/token_weaken_boss.png"
+dest_files=["res://.godot/imported/token_weaken_boss.png-f3833dd5bd0b87a07a5680326d53ee35.ctex"]
 
 [params]
 
