@@ -259,6 +259,8 @@ const ITEM_PNG := {
 	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
+	"bounty": "res://assets/dungeon/items/bounty.png",
+	"bounty_done": "res://assets/dungeon/items/bounty_done.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -389,6 +391,7 @@ const MONSTER_PNG := {
 	"druid": "res://assets/dungeon/extra/druid.png",
 	"mouse": "res://assets/dungeon/extra/mouse.png",
 	"magicat": "res://assets/dungeon/extra/magicat.png",
+	"bounty_hunter": "res://assets/dungeon/extra/bounty_hunter.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",
 	"oligarch": "res://assets/dungeon/extra/oligarch.png",

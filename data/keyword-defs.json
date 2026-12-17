@@ -84,6 +84,11 @@
     "body": "Gain 1 Move, Lose 2 HP, and Keep this",
     "player_show": true
   },
+  "bounty": {
+    "title": "Bounty",
+    "body": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
+    "player_show": true
+  },
   "decay": {
     "title": "Decay",
     "body": "If you Use this, Keep it and Discard all other Items with Decay.",

@@ -763,6 +763,11 @@
 			"name_ref": "Wastebasket",
 			"status": "live",
 			"words": 49.0
+		},
+		"bounty": {
+			"journal": "A folded job slip with a face drawn on it. While it is open you cannot spend it — only finish what it asks. When the mark falls, the slip flips and either buys you a fresh item or ends the Hunter herself if she is still watching.",
+			"footnotes": [],
+			"status": "live"
 		}
 	},
 	"letters": [
@@ -1067,6 +1072,12 @@
 			"name_ref": "Mouse",
 			"status": "live",
 			"words": 51.0
+		},
+		"bounty_hunter": {
+			"entry": "She walks the wheel with a satchel of sealed jobs and a smile that never reaches her eyes. Land on her and she presses a name into your hand — someone else on the wheel she wants gone. Finish the job and the paper pays out; finish it while looking at her and she tips her hat and walks off.",
+			"name_ref": "Bounty Hunter",
+			"status": "live",
+			"words": 62.0
 		},
 		"needleback": {
 			"entry": "A hedgehog the size of a carriage. Every time you hit him, he hits back a little, out of reflex rather than malice. Pleasant company if you keep your hands in your pockets.",

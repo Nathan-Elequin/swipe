@@ -84,7 +84,8 @@
 		"abacus",
 		"cleaver",
 		"crowbar",
-		"fan_knives"
+		"fan_knives",
+		"bounty"
 	],
 	"monsters": [
 		"wizard",
@@ -158,7 +159,8 @@
 		"collector",
 		"minotaur",
 		"snitch",
-		"lurker"
+		"lurker",
+		"bounty_hunter"
 	],
 	"notes": "Full roster minus retired/hidden rows (Dagger, Bandana, old Helmet, 3-Seeker) and Cursed Scroll. Commander + Lich apply last. 3-Seeker stays out until it has its own wheel breathe and facing art."
 }
