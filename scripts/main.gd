@@ -427,6 +427,8 @@ var silenced: Dictionary = {}
 ## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
 ## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
 var nope_silenced: Dictionary = {}
+## How long the Wand of Nope finger wag holds the player before control comes back.
+const NOPE_WAG_HOLD_SEC := 1.0
 var session_log = SESSION_LOG.new()
 var pending_feed: Dictionary = {}
 var _bell_wait: bool = false
@@ -884,8 +886,6 @@ var _campaign_queue: Array = []
 var _campaign_starter_left: Array = []
 var _campaign_exclude: Array = []
 var _campaign_telegraph: Array = []
-## Monsters the soup sent away from this dungeon: its deck is that much shorter.
-var _campaign_sent_away: int = 0
 ## Play Latest asks for the live mode, then the next draws prefer recent cards.
 var _latest_rig: bool = false
 var _latest_monster_ids: PackedStringArray = PackedStringArray()
@@ -967,6 +967,8 @@ var deck_draw_fx
 var _deck_draw_fx_armed_pick: bool = false
 ## Scratch for deck-draw FX callbacks (seat / flip / present) — avoids multiline lambdas in dicts.
 var _deck_draw_fx_ctx: Dictionary = {}
+## True while finish_drop runs in parallel with the loot fly-to-hand.
+var _deck_draw_drop_inflight: bool = false
 var hotbar_wrap: MarginContainer
 var btn_wrap: MarginContainer
 var hotbar_panel: PanelContainer
@@ -2011,6 +2013,11 @@ func _build_ui() -> void:
 	ability_slash.setup(art)
 	if DECK_DRAW_FX.is_enabled():
 		deck_draw_fx = DECK_DRAW_FX.attach(slash_layer)
+		if deck_draw_fx != null:
+			if deck_draw_fx.has_signal("hang_hover_changed"):
+				deck_draw_fx.hang_hover_changed.connect(_on_deck_draw_hang_hover)
+			if deck_draw_fx.has_signal("hang_right_clicked"):
+				deck_draw_fx.hang_right_clicked.connect(_on_deck_draw_hang_right_click)
 	if ability_slash.has_signal("drain_finished"):
 		ability_slash.drain_finished.connect(_on_slash_drain_finished)
 	intent_plate = INTENT_PLATE.new()
@@ -3390,7 +3397,6 @@ func _reset_run() -> void:
 	_campaign_starter_left.clear()
 	_campaign_exclude.clear()
 	_campaign_telegraph.clear()
-	_campaign_sent_away = 0
 	_latest_rig = false
 	_latest_monster_ids = PackedStringArray()
 	_latest_item_ids = PackedStringArray()
@@ -4529,13 +4535,13 @@ func _campaign_roll_deal() -> Dictionary:
 
 
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
-## the soup can send a monster away. Once per room: a resumed descent finds it waiting.
+## the soup can weaken some of them. Once per room: a resumed descent finds it waiting.
 func _campaign_deal_ahead() -> void:
 	if not _campaign_on or _campaign == null or not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
 	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not waiting.is_empty():
-		waiting["banished"] = []
+		waiting["swaps"] = {}
 		return
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var run: Dictionary = _campaign.state["run"]
@@ -4551,7 +4557,7 @@ func _campaign_deal_ahead() -> void:
 		"biome": biome,
 		"ids": (deal.get("ids", []) as Array).duplicate(),
 		"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
-		"banished": [],
+		"swaps": {},
 	}
 	_campaign.write()
 
@@ -4564,7 +4570,6 @@ func _campaign_arm_delve() -> void:
 	_sync_biome_ambient(biome)
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var deal: Dictionary
-	_campaign_sent_away = 0
 	var run: Dictionary = _campaign.state["run"]
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_of(_campaign.state)
 	if not ahead.is_empty() and int(ahead.get("index", -1)) == int(run.get("biome_index", 0)):
@@ -4572,7 +4577,8 @@ func _campaign_arm_delve() -> void:
 			"ids": CAMPAIGN_SHELL.ahead_left(ahead),
 			"telegraph": CAMPAIGN_SHELL.ahead_left(ahead, "telegraph"),
 		}
-		_campaign_sent_away = (ahead.get("ids", []) as Array).size() - (deal["ids"] as Array).size()
+		CAMPAIGN_SHELL.ahead_settle(_campaign.state, _campaign_rows(false))
+		run = _campaign.state["run"]
 	else:
 		deal = _campaign_roll_deal()
 	(_campaign.state["run"] as Dictionary)["ahead"] = {}
@@ -5499,18 +5505,16 @@ func _soup_take_hand() -> void:
 ## What the pot is allowed to buy right now.
 func _soup_ctx() -> Dictionary:
 	var opening: int = 6
-	var dealt := {1: 0, 2: 0, 3: 0}
-	if _campaign_on and _campaign != null:
-		for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
-			var r: int = clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3)
-			dealt[r] = int(dealt[r]) + 1
+	var weaker := {}
+	for r in SOUP_RULES.DOWNGRADE_RANKS:
+		weaker[r] = _soup_downgrade_trees(r, true).size()
 	return {
 		"hp": hp,
 		"hp_max": HP_MAX,
 		## After the soup only the Lantern is still in hand.
 		"room": HAND_LIMIT - opening - hotbar.size(),
 		"utility": _soup_utility_ids().size() >= 2,
-		"banish": dealt,
+		"downgrade": weaker,
 	}
 
 
@@ -5541,25 +5545,46 @@ func _soup_utility_pair() -> Array:
 	return out
 
 
-## Two monsters of a rank that are really dealt to the next dungeon.
-func _soup_banish_pair(r: int) -> Array:
-	var ids: Array = []
-	for id in CAMPAIGN_SHELL.ahead_left(CAMPAIGN_SHELL.ahead_ready(_campaign.state)):
-		if clampi(int(monsters_by_id.get(str(id), {}).get("tier", 1)), 1, 3) == r:
-			ids.append(str(id))
-	_rng_shuffle(ids)
+## Two monsters of a rank that are really dealt to the next dungeon, each with two weaker
+## ones it could turn into: [{from, to: [brief, brief]}]. Six different monsters, or none.
+## `count_only` asks whether there is enough to offer, without rolling anything.
+func _soup_downgrade_trees(r: int, count_only: bool = false) -> Array:
+	if not _campaign_on or _campaign == null:
+		return []
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
+	if ahead.is_empty():
+		return []
+	var made: Array = (ahead.get("swaps", {}) as Dictionary).values()
+	var from: Array = []
+	for id in CAMPAIGN_SHELL.ahead_left(ahead):
+		## One that was just weakened is left alone.
+		if int(monsters_by_id.get(id, {}).get("tier", 1)) == r and not made.has(id):
+			from.append(id)
+	var pool: Dictionary = CAMPAIGN_SHELL.ahead_weaker(_campaign.state, _campaign_rows(false), r)
+	var to: Array = pool["fresh"]
+	var met: Array = pool["met"]
+	if not count_only:
+		_rng_shuffle(from)
+		_rng_shuffle(to)
+		_rng_shuffle(met)
+	to.append_array(met)
+	if from.size() < 2 or to.size() < 4:
+		return []
 	var out: Array = []
-	for id in ids.slice(0, 2):
-		out.append(_monster_brief(id))
+	for n in 2:
+		out.append({
+			"from": _monster_brief(str(from[n])),
+			"to": [_monster_brief(str(to[n * 2])), _monster_brief(str(to[n * 2 + 1]))],
+		})
 	return out
 
 
-func _soup_banish(id: String) -> void:
+func _soup_downgrade(from_id: String, to_id: String) -> void:
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
-	if ahead.is_empty() or id == "":
+	if ahead.is_empty() or from_id == "" or to_id == "":
 		return
-	(ahead["banished"] as Array).append(id)
-	_log("var", "sent away %s" % id)
+	(ahead["swaps"] as Dictionary)[from_id] = to_id
+	_log("var", "soup turned %s into %s" % [from_id, to_id])
 
 
 ## The portal was clicked. True: walk through. False: the pot has the floor.
@@ -5615,15 +5640,10 @@ func soup_cook() -> void:
 		if not _soup_alive(seq):
 			return
 		await screen.play_burst(orders)
-	## Health and Moves land by themselves, then the monsters, then the items.
-	for want in [SOUP_RULES.KIND_HP, SOUP_RULES.KIND_MOVE, SOUP_RULES.KIND_BANISH, SOUP_RULES.KIND_UTILITY, SOUP_RULES.KIND_ITEM]:
-		for i in orders.size():
-			if not _soup_alive(seq):
-				return
-			var order: Dictionary = orders[i]
-			if str(order.get("kind", "")) != want:
-				continue
-			await _soup_serve(order, i, screen, seq)
+	for i in SOUP_RULES.serving_order(orders):
+		if not _soup_alive(seq):
+			return
+		await _soup_serve(orders[i], i, screen, seq)
 	if not _soup_alive(seq):
 		return
 	_soup_done = true
@@ -5652,15 +5672,19 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
 			await screen.play_gain(i, "move", hp, HP_MAX, moves_left)
-		SOUP_RULES.KIND_BANISH:
-			var pair: Array = _soup_banish_pair(int(order.get("rank", 1)))
-			if pair.is_empty():
+		SOUP_RULES.KIND_DOWNGRADE:
+			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
+			if trees.is_empty():
 				return
-			var gone: String = await screen.pick_monster(i, pair)
+			var got: Dictionary = await screen.pick_downgrade(i, trees, hotbar.duplicate(true))
+			if not _soup_alive(seq) or got.is_empty():
+				return
+			_on_item_unhovered()
+			_soup_downgrade(str(got["from"]), str(got["to"]))
+			_telem("soup_downgrade", got)
+			await screen.play_downgrade(i)
 			if not _soup_alive(seq):
 				return
-			_soup_banish(gone)
-			_telem("soup_banish", {"id": gone})
 			_sync_soup_room()
 		_:
 			var utility: bool = str(order.get("kind", "")) == SOUP_RULES.KIND_UTILITY
@@ -5780,9 +5804,17 @@ func _monster_brief(id: String) -> Dictionary:
 		"line": line,
 		"tex": tex,
 		"rank": clampi(int(card.get("tier", 1)), 1, 3),
-		"hp": int(card.get("hp_base", 0)) if card.get("hp_base", null) != null else -1,
-		"atk": int(card.get("atk_base", 0)) if card.get("atk_base", null) != null else -1,
+		## "?" when the number depends on something in the dungeon (Dire Wolf, Skeleton).
+		"hp": _brief_number(card, "hp"),
+		"atk": _brief_number(card, "atk"),
 	}
+
+
+func _brief_number(card: Dictionary, what: String) -> String:
+	if str(card.get(what + "_formula", "")) != "" and card.get(what + "_formula", null) != null:
+		return "?"
+	var base: Variant = card.get(what + "_base", null)
+	return str(int(base)) if base != null else "?"
 
 
 ## One-time Nib lessons said during a run (keys "nib.lesson.<id>").
@@ -7591,7 +7623,7 @@ func _delve_seat_dungeon(upgrade: bool) -> void:
 	_layout_play_field()
 	var deck_n := DELVE_DECK_N
 	if _campaign_on and _campaign != null:
-		deck_n = maxi(0, CAMPAIGN_SHELL.deck_counts(_campaign.rules).y - _campaign_sent_away)
+		deck_n = CAMPAIGN_SHELL.deck_counts(_campaign.rules).y
 	for i in DELVE_SEATS:
 		if seq != _mill_seq:
 			return
@@ -7927,7 +7959,7 @@ func _delve_recover_stranded(reason: String) -> void:
 	await _delve_abort_to_cabin(reason)
 
 
-func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false) -> bool:
+func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false, on_picked: Callable = Callable()) -> bool:
 	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
 		return false
 	var picked: Dictionary = {}
@@ -8038,6 +8070,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			"kind": "item",
 			"offered": _telem_offered(pair_snap),
 		})
+		## Kick the monster fall as soon as the loot is chosen (overlaps fly-to-hand).
+		if on_picked.is_valid():
+			on_picked.call()
 		break
 	FRAME_METRICS.span_begin("draft_to_hotbar")
 	await _delve_commit_item(picked, replace_if_full, flyer)
@@ -8501,13 +8536,15 @@ func _fill_delve_hole(i: int) -> void:
 			pt,
 			true,
 			false,
-			true
+			true,
+			Callable(self, "_deck_draw_kick_drop_on_pick")
 		)
 		if _undo_stale(token):
 			return
 		if not took:
 			if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 				deck_draw_fx.halt()
+			_deck_draw_drop_inflight = false
 			_deck_draw_fx_ctx.clear()
 			if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 				dungeon_deck_ui.fx_abort()
@@ -8777,6 +8814,11 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"seated": false,
 		"loot": will_loot,
 	}
+	_deck_draw_drop_inflight = false
+	var avoid := Rect2()
+	if delve_draft_ui != null and delve_draft_ui.visible:
+		avoid = delve_draft_ui.get_global_rect()
+	var hub_c: Vector2 = wheel_rect.get_center() if wheel_rect.size.x > 1.0 else Vector2.ZERO
 	var result: Dictionary = await deck_draw_fx.play({
 		"sfx": sfx,
 		"deck": dungeon_deck_ui,
@@ -8789,15 +8831,19 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"monster_tex": mtex,
 		"monster_name": "?" if mystery_draw else mname,
 		"item_dests": item_dests,
+		"avoid_rect": avoid,
+		"wheel_center": hub_c,
 		"stale": Callable(self, "_deck_draw_fx_stale"),
 		"on_present_draft": Callable(self, "_deck_draw_fx_present"),
 		"on_seat": Callable(self, "_deck_draw_fx_seat"),
 		## Per-side: left 780–860, right 860–940 (flyer back half, then face open).
 		"on_flip_item": Callable(self, "_deck_draw_fx_flip_item"),
 		"on_input_ready": Callable(self, "_deck_draw_fx_input_ready"),
+		"on_punch": Callable(self, "_deck_draw_fx_punch_hub"),
 	})
 	if _undo_stale(token):
 		_deck_draw_fx_armed_pick = false
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 			dungeon_deck_ui.fx_abort()
@@ -8902,6 +8948,29 @@ func _deck_draw_pending_loot() -> bool:
 	return bool(_deck_draw_fx_ctx.get("loot", false))
 
 
+func _deck_draw_kick_drop_on_pick() -> void:
+	## Fire-and-forget: fall starts immediately; loot fly-to-hand continues in parallel.
+	if _deck_draw_drop_inflight:
+		return
+	if deck_draw_fx == null or not deck_draw_fx.has_method("is_awaiting_drop"):
+		return
+	if not bool(deck_draw_fx.is_awaiting_drop()):
+		return
+	_deck_draw_drop_inflight = true
+	_deck_draw_run_drop()
+
+
+func _deck_draw_run_drop() -> void:
+	if deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
+		await deck_draw_fx.finish_drop()
+	_deck_draw_drop_inflight = false
+
+
+func _deck_draw_fx_punch_hub() -> void:
+	if wheel_view != null and wheel_view.has_method("punch_hub"):
+		wheel_view.punch_hub()
+
+
 func _deck_draw_commit_after_loot() -> void:
 	var token: int = int(_deck_draw_fx_ctx.get("token", -1))
 	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
@@ -8910,11 +8979,24 @@ func _deck_draw_commit_after_loot() -> void:
 	if _undo_stale(token):
 		if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 			deck_draw_fx.halt()
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		return
-	if deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
-		await deck_draw_fx.finish_drop()
+	## Prefer the drop kicked on pick; otherwise start it now (tokens / fallback).
+	if _deck_draw_drop_inflight:
+		while _deck_draw_drop_inflight and is_instance_valid(self):
+			if _undo_stale(token):
+				_deck_draw_drop_inflight = false
+				_deck_draw_fx_ctx.clear()
+				return
+			await get_tree().process_frame
+	elif deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
+		if deck_draw_fx.has_method("is_awaiting_drop") and bool(deck_draw_fx.is_awaiting_drop()):
+			_deck_draw_drop_inflight = true
+			await deck_draw_fx.finish_drop()
+			_deck_draw_drop_inflight = false
 	if _undo_stale(token):
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		return
 	if not bool(_deck_draw_fx_ctx.get("seated", false)):
@@ -8929,6 +9011,7 @@ func _deck_draw_commit_after_loot() -> void:
 			return
 	await _deck_draw_fx_enter_gains(index)
 	_deck_draw_fx_ctx.clear()
+	_deck_draw_drop_inflight = false
 	if phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "spinning":
 		await _maybe_leech_takeovers()
 
@@ -15485,6 +15568,7 @@ func _undo_kill_motion() -> void:
 	if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 		deck_draw_fx.halt()
 	_deck_draw_fx_armed_pick = false
+	_deck_draw_drop_inflight = false
 	_deck_draw_fx_ctx.clear()
 	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 		dungeon_deck_ui.fx_abort()
@@ -17774,14 +17858,15 @@ func _play_wand_of_nope_fx(index: int) -> void:
 	var poof: Array = art_loader.fx_frames("nope_poof") if art_loader.has_method("fx_frames") else []
 	if not poof.is_empty():
 		await FX_ONESHOT.await_play(get_tree(), self, poof, at, 4.0, 14.0, 47)
-	## Wag linger ~1s (6 frames @ ~6 fps), then dissolve into the seat badge.
+	## Wag (12 frames @ 6 fps = 2 s) keeps playing, but control comes back halfway
+	## through it (Nathan 2026-12-17: about 50% faster). The badge settles after.
 	if sfx:
 		sfx.play_event(&"item.fx.wand_of_nope.wag")
 	var wag: Array = art_loader.fx_frames("nope_wag") if art_loader.has_method("fx_frames") else []
 	if not wag.is_empty():
-		await FX_ONESHOT.await_play(get_tree(), self, wag, at, 3.5, 6.0, 48)
-	elif get_tree() != null:
-		await get_tree().create_timer(1.0).timeout
+		FX_ONESHOT.play(self, wag, at, 3.5, 6.0, false, 48)
+	if get_tree() != null:
+		await get_tree().create_timer(NOPE_WAG_HOLD_SEC).timeout
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
@@ -33649,8 +33734,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Poison = lowest monster HP on the wheel → either + heart tip.
 			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
 		"lollipop":
-			## Absolute HP target = lowest monster HP on the wheel → heart + either tip.
-			return [[_fg("heart", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
+			## Sets your HP to a number, like Napalm: "you, heart =2". A bare "2" read as Heal 2.
+			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "=?")]]
 		"blood_pact":
 			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
@@ -33749,6 +33834,15 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("text", "Bag")]]
 		"sling":
 			return [[_fg("text", "0"), _fg("icon", "", "", "", "", "draw")]]
+		"bounty":
+			## Open: no face glyphs. Completed: Defeat skull vs facing her,
+			## else the same Draw-1 icon Ale Flagon / Grappling Hook use.
+			## Live switch rides bounty_face in the hotbar signature.
+			if not bool(it.get("bounty_done", false)):
+				return []
+			if _bounty_facing_hunter():
+				return [[_fg("skull")]]
+			return [[_fg("icon", "", "", "", "", "draw")]]
 	if n == "—" or n == "-":
 		## Bare dash only when no item-specific recipe owns idle Block "—".
 		return [[_fg("text", "—")]]
@@ -33934,13 +34028,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 			_bounty_sync_face_copy(it)
 			out["kind"] = "UTIL"
 			out["note"] = ""
+			## Face glyphs own the row (skull / draw) — do not put ✓ here.
+			out["number"] = ""
 			if bool(it.get("bounty_done", false)):
-				out["number"] = "✓"
 				out["can_use"] = fighting
 				out["tip"] = str(it.get("ability", "Draw 1 Item"))
 				out["fill"] = Color("243a22")
 			else:
-				out["number"] = ""
 				out["can_use"] = false
 				out["tip"] = str(it.get("ability", ""))
 				out["fill"] = Color("3a2a38")
@@ -34389,7 +34483,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"lollipop":
 			out["kind"] = "HP"
 			out["n"] = _lollipop_target(it) if fighting else 0
-			out["number"] = str(out["n"]) if fighting and int(out["n"]) > 0 else ""
+			out["number"] = "=%s" % out["n"] if fighting and int(out["n"]) > 0 else ""
 			out["note"] = ""
 			out["can_use"] = fighting and int(out["n"]) > 0
 		"bag_marbles":
@@ -36689,6 +36783,61 @@ func _fill_inspect_from_slice(index: int) -> void:
 			port = frames[0]
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", str(s.get("card_id", "")), _monster_plate_look(s, rule))
 	_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
+
+
+func _on_deck_draw_hang_hover(on: bool) -> void:
+	if on:
+		_fill_inspect_from_hanging_arriver()
+	else:
+		_idle_inspect()
+
+
+func _on_deck_draw_hang_right_click() -> void:
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	if nid == "":
+		return
+	_on_monster_right_click(nid)
+
+
+func _fill_inspect_from_hanging_arriver() -> void:
+	## Same plate as a seated monster, for the overhead hang during pick-two.
+	if _cabin_up():
+		_hide_fight_hover()
+		return
+	if not PlaytestUx.hover_inspect_allowed(phase):
+		_idle_inspect()
+		return
+	if fly_tip == null:
+		return
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
+	if nid == "":
+		_idle_inspect()
+		return
+	if inspect:
+		inspect.visible = false
+	var at: Vector2 = Vector2.INF
+	if deck_draw_fx != null and deck_draw_fx.has_method("hang_center_global"):
+		at = deck_draw_fx.hang_center_global()
+	elif wheel_view != null and index >= 0 and wheel_view.has_method("slice_portrait_global"):
+		at = wheel_view.slice_portrait_global(index)
+	if _index_beside_active_phantom(index):
+		fly_tip.show_text("?", "")
+		_place_fly(null, at)
+		return
+	var s: Dictionary = _make_monster(nid)
+	s["slot"] = SLOT_ORDER[index] if index >= 0 and index < SLOT_ORDER.size() else str(index)
+	var rule: Dictionary = _monster_rule(s)
+	var body: String = str(rule.get("speech", ""))
+	var port: Texture2D = null
+	if art != null:
+		var frames: Array = art.monster_portrait_frames(nid)
+		if frames.is_empty():
+			port = art.monster_still(nid)
+		else:
+			port = frames[0]
+	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", nid, _monster_plate_look(s, rule))
+	_place_fly(null, at)
 
 
 func _raise_tutorial_hover_plate() -> void:

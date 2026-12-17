@@ -1342,17 +1342,25 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 	return {"ids": chosen, "telegraph": telegraph, "short": chosen.size() < need}
 
 
-## Seed every biome's next-run deck once. Rank bags are spent on consume / arm_delve,
-## not here, so a Crystal start is not starved by an unused Verdant preview.
+## Seed every biome's next-run deck once. b1..b5 share ONE preview bag so Grandpa's
+## Map follows the same no-repeat-per-rank rule as live deals. The bag stays local —
+## run mill_seen is still empty until consume — so a Crystal start is not starved by
+## an unused Verdant preview. Mid-run redraws start from a copy of the live bag.
 static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, seed: int) -> void:
 	normalize(state)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed != 0 else 1
+	var bag: Dictionary = empty_mill_seen()
+	var run: Variant = state.get("run", {})
+	if typeof(run) == TYPE_DICTIONARY and bool((run as Dictionary).get("active", false)):
+		var live: Variant = (run as Dictionary).get("mill_seen_monsters", {})
+		if typeof(live) == TYPE_DICTIONARY:
+			bag = _coerce_mill_seen((live as Dictionary).duplicate(true))
 	var deals: Dictionary = {}
 	for n in range(1, 6):
 		var pool := "b%d" % n
 		var slice: Array = rows_for_biome(rules, state, rows, pool)
-		var deal: Dictionary = compose(rules, rng, slice, pool, empty_mill_seen())
+		var deal: Dictionary = compose(rules, rng, slice, pool, bag)
 		deals[pool] = {
 			"ids": (deal.get("ids", []) as Array).duplicate(),
 			"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
@@ -1820,7 +1828,9 @@ static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
 
 ## --- The next dungeon, dealt early. ---
 ## The rest room deals the next dungeon's monsters as the player walks in, so the soup
-## pot can send one away. Kept on the run as `ahead`: {index, biome, ids, telegraph, banished}.
+## pot can weaken some. Kept on the run as `ahead`: {index, biome, ids, telegraph, swaps}.
+## swaps is {id dealt: id it turned into}; the deal itself is never rewritten, so a resumed
+## descent starts again from the same ten.
 
 static func ahead_of(state: Dictionary) -> Dictionary:
 	var run: Variant = state.get("run", {})
@@ -1838,11 +1848,49 @@ static func ahead_ready(state: Dictionary) -> Dictionary:
 	return a
 
 
-## Ids still coming, in deal order (the monsters sent away are out).
+## Who is really coming, in deal order: a weakened monster's place is taken by what it
+## turned into. "telegraph" is Bosses only, so a weakened Boss just leaves it.
 static func ahead_left(a: Dictionary, key: String = "ids") -> Array:
-	var gone: Array = a.get("banished", [])
+	var raw_swaps: Variant = a.get("swaps", {})
+	var swaps: Dictionary = raw_swaps if typeof(raw_swaps) == TYPE_DICTIONARY else {}
 	var out: Array = []
 	for raw in a.get(key, []):
-		if not gone.has(str(raw)):
-			out.append(str(raw))
+		var id := str(raw)
+		if not swaps.has(id):
+			out.append(id)
+		elif key == "ids":
+			out.append(str(swaps[id]))
 	return out
+
+
+## What a monster of `rank` in the next dungeon could turn into: one rank lower, open to
+## this player, not already coming and not at odds with who is. Ones this outing has not
+## dealt yet come first; `fresh` says how many those are.
+static func ahead_weaker(state: Dictionary, rows: Array, rank: int) -> Dictionary:
+	var a := ahead_ready(state)
+	var coming: Array = ahead_left(a)
+	var dealt: Array = a.get("ids", [])
+	var used: Array = mill_seen_monsters_of(state).get(str(rank - 1), [])
+	var fresh: Array = []
+	var met: Array = []
+	for raw in rows:
+		var row: Dictionary = raw
+		var id := str(row.get("id", ""))
+		if id == "" or int(row.get("tier", 0)) != rank - 1 or coming.has(id) or dealt.has(id) or _blocked(rows, coming, row):
+			continue
+		if used.has(id):
+			met.append(id)
+		else:
+			fresh.append(id)
+	return {"fresh": fresh, "met": met}
+
+
+## Walking in: whoever the soup made counts as met this outing, like any dealt monster.
+static func ahead_settle(state: Dictionary, rows: Array) -> void:
+	var raw_swaps: Variant = ahead_of(state).get("swaps", {})
+	if typeof(raw_swaps) != TYPE_DICTIONARY or (raw_swaps as Dictionary).is_empty():
+		return
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	for to in (raw_swaps as Dictionary).values():
+		_mark_seen_id(seen, rows, str(to))
+	_write_monster_seen(state, seen)

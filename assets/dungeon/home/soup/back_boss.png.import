@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqo1ej4hgi7a8"
-path="res://.godot/imported/token_banish_boss.png-8e179829e311d4d4660063b2babfd3db.ctex"
+uid="uid://mn3kou1r0exu"
+path="res://.godot/imported/back_boss.png-a4c4ced7b6a5a2a950cbc0575588d4fc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dungeon/home/soup/token_banish_boss.png"
-dest_files=["res://.godot/imported/token_banish_boss.png-8e179829e311d4d4660063b2babfd3db.ctex"]
+source_file="res://assets/dungeon/home/soup/back_boss.png"
+dest_files=["res://.godot/imported/back_boss.png-a4c4ced7b6a5a2a950cbc0575588d4fc.ctex"]
 
 [params]
 

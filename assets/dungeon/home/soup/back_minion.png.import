@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcck866n6yni1"
-path="res://.godot/imported/token_banish_elite.png-be23e82de5ce0588612cc78f1614a1b5.ctex"
+uid="uid://buar7cri4ygf4"
+path="res://.godot/imported/back_minion.png-7be5aad79f0e2a58fe5698d90bd6faa8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dungeon/home/soup/token_banish_elite.png"
-dest_files=["res://.godot/imported/token_banish_elite.png-be23e82de5ce0588612cc78f1614a1b5.ctex"]
+source_file="res://assets/dungeon/home/soup/back_minion.png"
+dest_files=["res://.godot/imported/back_minion.png-7be5aad79f0e2a58fe5698d90bd6faa8.ctex"]
 
 [params]
 

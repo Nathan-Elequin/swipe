@@ -346,7 +346,7 @@ func _rebuild(card: Dictionary) -> void:
 	_sheet.add_child(row1)
 	var row2 := _grid(3)
 	_add_pick(row2, "Status", "status", str(card.get("status", "live")), ["live", "todo", "hold", "retired"])
-	_add_pick(row2, "Rarity", "rarity", str(card.get("rarity", "starter")), ["starter", "uncommon"])
+	_add_pick(row2, "Rarity", "rarity", str(card.get("rarity", "starter")), ["starter", "uncommon", "rare"])
 	var bucket_opts: Array = []
 	for bucket_label in BucketRules.options():
 		bucket_opts.append(bucket_label)
@@ -527,6 +527,11 @@ func _add_pick(host: Control, label: String, key: String, value: String, opts: A
 	var wrap := _cap(host, label)
 	var e := OptionButton.new()
 	e.add_theme_color_override("font_color", Color("1c120c"))
+	## A value missing from the list stays as it is. Without this, a Save quietly
+	## wrote the first choice over it (a Rare card came back as "starter").
+	if value != "" and not opts.has(value):
+		opts = opts.duplicate()
+		opts.append(value)
 	for i in opts.size():
 		e.add_item(str(opts[i]), i)
 		if str(opts[i]) == value:

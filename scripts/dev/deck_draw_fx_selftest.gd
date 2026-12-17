@@ -182,6 +182,23 @@ func _check_sequence_on_skips_slash() -> bool:
 	failed = _check(failed, "ON play ok", bool(result.get("ok", false))) or failed
 	failed = _check(failed, "ON hangs before loot (no seat yet)", int(_st_marks["seated"]) == 0 and bool(result.get("hanging", false))) or failed
 	failed = _check(failed, "ON awaiting drop", bool(fx.call("is_awaiting_drop"))) or failed
+	var seat_pt := Vector2(840, 76)
+	var hang_c: Vector2 = fx.hang_center_global()
+	var hang_sc: float = float(fx.hang_scale())
+	## Null tex defaults to 48 native; tier 3 seat is 128px → land 128/48, hang ×1.5.
+	var expect_hang: float = (128.0 / 48.0) * 1.5
+	failed = _check(
+		failed,
+		"ON hang above seat (~45px up)",
+		absf(hang_c.x - seat_pt.x) <= 24.0 and hang_c.y <= seat_pt.y - 30.0 and hang_c.y >= seat_pt.y - 70.0
+	) or failed
+	failed = _check(
+		failed,
+		"ON hang scale ~1.5× seated",
+		absf(hang_sc - expect_hang) <= 0.08
+	) or failed
+	failed = _check(failed, "ON drop_seat stored", fx.drop_seat_global() == seat_pt) or failed
+	failed = _check(failed, "ON hang shadow present", bool(fx.has_hang_shadow())) or failed
 	failed = _check(failed, "ON present once", int(_st_marks["present"]) == 1) or failed
 	failed = _check(failed, "ON draft_presented flag", bool(result.get("draft_presented", false))) or failed
 	failed = _check(failed, "ON skipped_slash flag", bool(result.get("skipped_slash", false))) or failed
@@ -190,8 +207,12 @@ func _check_sequence_on_skips_slash() -> bool:
 	failed = _check(failed, "ON present ~740 (±120)", int(_st_marks["present_ms"]) >= 620 and int(_st_marks["present_ms"]) <= 860) or failed
 	failed = _check(failed, "ON input ~1000 (±120)", int(_st_marks["input_ms"]) >= 880 and int(_st_marks["input_ms"]) <= 1120) or failed
 	failed = _check(failed, "ON no seat before pick", int(_st_marks["seat_ms"]) < 0) or failed
+	## Pick kicks finish_drop immediately (host overlaps item fly-to-hand).
+	var drop_started_ms: int = Time.get_ticks_msec()
 	var drop: Dictionary = await fx.finish_drop()
+	var drop_dt: int = Time.get_ticks_msec() - drop_started_ms
 	failed = _check(failed, "ON finish_drop ok", bool(drop.get("ok", false))) or failed
+	failed = _check(failed, "ON finish_drop starts promptly (<700ms)", drop_dt < 700) or failed
 	failed = _check(failed, "ON seated once after loot", int(_st_marks["seated"]) == 1) or failed
 	failed = _check(failed, "ON not hanging after drop", not bool(fx.call("is_awaiting_drop"))) or failed
 	failed = _check(
@@ -229,6 +250,30 @@ func _check_sequence_on_skips_slash() -> bool:
 		and refill.find("_deck_draw_commit_after_loot") >= 0
 		and refill.find("_deck_draw_fx_enter_gains") >= 0
 		and refill.find("is_awaiting_drop") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"pick kicks finish_drop before item fly completes",
+		refill.find("_deck_draw_kick_drop_on_pick") >= 0
+		and refill.find("Callable(self, \"_deck_draw_kick_drop_on_pick\")") >= 0
+		and refill.find("on_picked.call()") >= 0
+		and refill.find("on_picked.call()") < refill.find("await _delve_commit_item")
+	) or failed
+	failed = _check(
+		failed,
+		"seat to enter-gains wiring still holds",
+		refill.find("await _deck_draw_fx_enter_gains") >= 0
+		and refill.find("func _deck_draw_fx_enter_gains") >= 0
+		and refill.find("await _maybe_enter_gains") >= 0
+	) or failed
+	var src_fx2: String = FileAccess.get_file_as_string("res://scripts/fx/deck_draw_fx.gd")
+	failed = _check(
+		failed,
+		"FX hang is overhead seat pose (1.5× / 45px / shadow)",
+		src_fx2.find("HANG_SCALE_MUL := 1.5") >= 0
+		and src_fx2.find("HANG_LIFT_PX := 45.0") >= 0
+		and src_fx2.find("class FloorShadow") >= 0
+		and src_fx2.find("_tick_monster_fall") >= 0
 	) or failed
 	var draft_src: String = FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
 	failed = _check(

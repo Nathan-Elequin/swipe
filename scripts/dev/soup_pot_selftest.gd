@@ -53,6 +53,8 @@ func _initialize() -> void:
 func _campaign() -> void:
 	print("--- campaign, deeper from the first area")
 	_start(false, 2)
+	## An earlier check may have used this save: let Nib read the note again.
+	main.home_cabin.lesson_flags.erase("soup_pot")
 	main.hp = 2
 	main.moves_left = 1
 	_hand([3, 3, 2, 2, 1, 1], true)
@@ -62,6 +64,16 @@ func _campaign() -> void:
 	var ahead: Dictionary = Shell.ahead_ready(main._campaign.state)
 	_check("the next dungeon is dealt in the rest room", (ahead.get("ids", []) as Array).size() == 10)
 	_check("standing in the same area until the portal", int(run.get("biome_index", -1)) == 0)
+	## A roll with both kinds of weaker monster and something to pick, so all of it is seen.
+	for s in range(1, 5000):
+		var dice := RandomNumberGenerator.new()
+		dice.seed = s
+		var ctx: Dictionary = main._soup_ctx()
+		ctx["room"] = 3
+		var kinds: Array = R.cook(24, ctx, dice).orders.map(func(o) -> String: return "%s%d" % [o.kind, o.rank])
+		if kinds.has("downgrade2") and kinds.has("downgrade3") and kinds.has("item1"):
+			main._soup_seed = s
+			break
 	main._descent_save_write()
 	main._refresh()
 	await _frames(40)
@@ -70,7 +82,11 @@ func _campaign() -> void:
 	_check("the Boss list matches the deal", _same(_ids(main.campaign_next_bosses().rows), ahead.telegraph))
 	await _shot("1_room")
 	var told := false
-	for i in 900:
+	## By the clock, not by frames: the speech box runs on real time.
+	var i := 0
+	var note_end: int = Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < note_end:
+		i += 1
 		if not main.rope_exit.lesson_open():
 			if not main._run_lesson_unseen("nib.lesson.soup_pot"):
 				break
@@ -97,13 +113,20 @@ func _campaign() -> void:
 	_check("at most 4 in hand before the next six", main.hotbar.size() <= 4)
 	await _frames(10)
 	await _shot("5_done")
+	await _long_words()
 	main.rope_exit._on_climb()
 	await _frames(5)
 	_check("no climbing home after soup", main.rope_exit.visible and not main.rope_exit.is_busy())
 	var hp: int = main.hp
 	var moves: int = main.moves_left
 	var left: Array = Shell.ahead_left(Shell.ahead_ready(main._campaign.state))
-	_check("monsters sent away are off the list", left.size() == 10 - int(got.gone))
+	_check("one Elite and one Boss were weakened (%s)" % [got.swaps], (got.swaps as Array).size() == 2)
+	_check("the dungeon is still ten monsters, all different", left.size() == 10 and left.all(func(id) -> bool: return left.count(id) == 1))
+	_check("no item pick came after a monster pick", not bool(got.late_item))
+	for sw in got.swaps:
+		_check("%s is out and %s is in, one rank lower" % sw, not left.has(sw[0]) and left.has(sw[1]) and _tier(sw[1]) == _tier(sw[0]) - 1)
+	var bosses: Array = _ids(main.campaign_next_bosses().rows)
+	_check("the weakened Boss left the Boss list", (got.swaps as Array).all(func(sw) -> bool: return not bosses.has(sw[0])) and bosses.size() == (ahead.telegraph as Array).size() - 1)
 	## The descent saved on entering this room must come back to the same pot.
 	var snap: Dictionary = main._descent_save_read() if main.has_method("_descent_save_read") else {}
 	if not snap.is_empty():
@@ -120,9 +143,34 @@ func _campaign() -> void:
 		if typeof(m) == TYPE_DICTIONARY and not m.is_empty():
 			seated.append(str(m.get("card_id", m.get("id", ""))))
 	_check("wheel is the dealt monsters", seated.size() == 6 and seated.all(func(id) -> bool: return left.has(id)))
-	_check("deck is shorter by those sent away (%d)" % main.delve_deck.size(), main.delve_deck.size() == 4 - int(got.gone))
+	_check("the deck holds the other four (%d)" % main.delve_deck.size(), main.delve_deck.size() == 4)
+	var met: Dictionary = Shell.mill_seen_monsters_of(main._campaign.state)
+	_check("what the soup made will not be dealt again this outing", (got.swaps as Array).all(func(sw) -> bool: return (met[str(_tier(sw[1]))] as Array).has(sw[1])))
 	await _frames(30)
 	await _shot("6_next_dungeon")
+
+
+## The longest texts of every rank still leave the row of items on screen.
+func _long_words() -> void:
+	var pot = main.rope_exit.soup
+	for r in [2, 3]:
+		var by := {r: [], r - 1: []}
+		for id in main.monsters_by_id:
+			var t: int = _tier(id)
+			if by.has(t) and str(main.monsters_by_id[id].get("status", "")) == "live":
+				by[t].append(main._monster_brief(id))
+		for t in by:
+			(by[t] as Array).sort_custom(func(a, b) -> bool: return str(a.line).length() > str(b.line).length())
+		var hi: Array = by[r]
+		var lo: Array = by[r - 1]
+		pot.pick_downgrade(0, [{"from": hi[0], "to": [lo[0], lo[1]]}, {"from": hi[1], "to": [lo[2], lo[3]]}], main.hotbar)
+		await _frames(30)
+		var small: Control = pot._trees.get_child(0).get_child(0)
+		var foot: float = small.global_position.y + small.size.y
+		_check("longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, pot._held.position.y, pot._held.position.y + pot._held.size.y], foot <= pot._held.position.y and pot._held.position.y + pot._held.size.y <= 1036.0)
+		await _shot("9_long%d" % r)
+		pot.cancel()
+		await _frames(3)
 
 
 func _dead_portal() -> void:
@@ -146,6 +194,7 @@ func _endless() -> void:
 	for k in ["new_mark", "move"]:
 		main._mark_run_lesson_seen("nib.lesson." + k)
 	_start(true, 0)
+	await _calm()
 	for n in 3:
 		main.hp = 3
 		_hand([1, 2, 3, 1], false)
@@ -165,24 +214,19 @@ func _endless() -> void:
 			await _shot("8_endless")
 		main.soup_cook()
 		await _serve("")
-		var gone: Array = Shell.ahead_ready(main._campaign.state).get("banished", []).duplicate()
+		var gone: Array = Shell.ahead_ready(main._campaign.state).get("swaps", {}).keys()
 		var left: int = Shell.ahead_left(Shell.ahead_ready(main._campaign.state)).size()
 		main.rope_exit._on_deeper()
 		await _until(func() -> bool: return int(main._campaign.state["run"].biome_index) == at + 1 and _settled(), 6000)
 		_check("down to floor %d (phase %s)" % [at + 2, main.phase], main.phase in ["ready", "fighting"])
-		## A Shambling Mound may add one of its own, so count who should be missing.
+		## A Shambling Mound may add one of its own, so count who should be here.
 		_check("at least the %d dealt are here" % left, 6 + main.delve_deck.size() >= left)
 		var here: Array = main.delve_deck.duplicate()
 		for m in main.wheel:
 			here.append(str(m.get("card_id", "")))
-		_check("nobody sent away turned up (%s)" % [gone], gone.all(func(id) -> bool: return not here.has(id)))
+		_check("nobody who was weakened turned up (%s)" % [gone], gone.all(func(id) -> bool: return not here.has(id)))
 		## Let arrival effects finish: they set the phase back when they end.
-		var calm := 0
-		for i in 1500:
-			calm = calm + 1 if _settled() else 0
-			if calm > 240:
-				break
-			await process_frame
+		await _calm()
 	## An empty hand still gets through.
 	main.hotbar.clear()
 	main.phase = "endless_clear"
@@ -192,10 +236,20 @@ func _endless() -> void:
 	_check("nothing to throw in: the portal still opens", main._soup_done)
 
 
+## Nothing moving for two whole seconds.
+func _calm() -> void:
+	var since: int = Time.get_ticks_msec()
+	var end: int = since + 20000
+	while Time.get_ticks_msec() < end and Time.get_ticks_msec() - since < 2000:
+		if not _settled():
+			since = Time.get_ticks_msec()
+		await process_frame
+
+
 ## Answer every choice the pot asks until it is done.
 func _serve(shot: String) -> Dictionary:
 	var pot = main.rope_exit.soup
-	var got := {"items": 0, "gone": 0}
+	var got := {"items": 0, "swaps": [], "late_item": false}
 	var seen := {}
 	var shots := shot != "" and _shots != ""
 	pot.speed = 1.0 if shots else 40.0
@@ -213,14 +267,29 @@ func _serve(shot: String) -> Dictionary:
 				await _shot("%s_item" % shot)
 			if pot._draft.pick_card_id(str(pot._draft.left_it.card_id)):
 				got.items += 1
-		elif pot._monsters.visible and pot._picked == null and pot._monsters.get_child_count() == 2 and pot._monsters.get_child(0).mouse_filter != Control.MOUSE_FILTER_IGNORE:
-			if not seen.has("gone"):
-				seen["gone"] = true
-				await _frames(20)
-				await _shot("%s_banish" % shot)
-			pot._picked = str(pot._monsters.get_child(0).get_meta("monster_id"))
-			got.gone += 1
-			await process_frame
+				got.late_item = bool(got.late_item) or not (got.swaps as Array).is_empty()
+		elif pot._trees.visible and pot._picked == null and pot._trees.modulate.a > 0.95 and pot._tree_picked.is_empty():
+			var tree: Node = pot._trees.get_child((got.swaps as Array).size() % 2)
+			var small: Control = tree.get_child(got.swaps.size() % 2)
+			if tree.is_queued_for_deletion() or not small.has_meta("to"):
+				await process_frame
+				continue
+			var n: int = got.swaps.size()
+			if shots:
+				await _frames(50)
+				await _shot("%s_tree%d" % [shot, n])
+				small.mouse_entered.emit()
+				await _frames(8)
+				await _shot("%s_tree%d_hover" % [shot, n])
+			got.swaps.append([str(small.get_meta("from")), str(small.get_meta("to"))])
+			var press := InputEventMouseButton.new()
+			press.button_index = MOUSE_BUTTON_LEFT
+			press.pressed = true
+			small.gui_input.emit(press)
+			if shots:
+				for k in 18:
+					await _wait(0.2)
+					await _shot("%s_turn%d_%02d" % [shot, n, k])
 		await process_frame
 	return got
 
@@ -262,6 +331,14 @@ func _hand(ranks: Array, lantern: bool) -> void:
 			break
 	if lantern:
 		main.hotbar.append(main._make_item("tithe_lantern"))
+
+
+func _tier(id: String) -> int:
+	return int(main.monsters_by_id[id].get("tier", 0))
+
+
+func _wait(s: float) -> void:
+	await create_timer(s, true, false, true).timeout
 
 
 func _ids(rows: Array) -> Array:

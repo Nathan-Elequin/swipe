@@ -1,5 +1,6 @@
 extends Control
 ## Dungeon-deck draw: card flip, pick-two, THEN the monster drops into the hole.
+## Hang is forced-perspective over the empty seat (1.5×, ~45px up, hole shadow).
 ## On-enter waits until after that land. Tokens with no loot still drop in the beat.
 ## Master switch: DECK_DRAW_FX_ENABLED (or ProjectSettings deck_draw_fx/enabled).
 ## See docs/deck-draw-undo.md. Pause-safe. Does not move or resize the wheel.
@@ -21,6 +22,13 @@ const RANK_METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
 const EMPTY_FILL := Color("1c1914")
 const OUTLINE := Color("100e0c")
 const BACK_FILL := Color("1a1410")
+## Overhead hang: 1.5× seated size, 45px above the seat portrait anchor.
+const HANG_SCALE_MUL := 1.5
+const HANG_SCALE_MIN_MUL := 1.15
+const HANG_LIFT_PX := 45.0
+
+signal hang_hover_changed(on: bool)
+signal hang_right_clicked
 
 var _busy: bool = false
 var _halted: bool = false
@@ -30,6 +38,9 @@ var _drop_seat := Vector2(840, 76)
 var _drop_on_seat: Callable = Callable()
 var _drop_metal: Color = Color("c08050")
 var _drop_tier: int = 1
+var _drop_punch: Callable = Callable()
+var _avoid_rect := Rect2()
+var _wheel_center := Vector2.ZERO
 ## Live tweens. Concurrent steps share the list; halt kills them all.
 ## Sequential steps await the previous tween — they must NOT kill siblings.
 var _tweens: Array = []
@@ -45,6 +56,7 @@ var _tethers: Array = []
 var _burst: AnimatedSprite2D
 var _dust: AnimatedSprite2D
 var _ring: Node2D
+var _shadow: Control
 var _played_slash: bool = false
 var _used_reduce: bool = false
 var _last_wheel_rect := Rect2()
@@ -61,6 +73,12 @@ var _fly_p2 := Vector2.ZERO
 var _mon_sc_mid: float = 1.0
 var _mon_sc_land: float = 1.0
 var _mon_sc_squash := Vector2.ONE
+## Clamped hang scale (normally land × 1.5; may shrink to clear the draft panel).
+var _hang_sc: float = 1.0
+var _hang_center := Vector2(840, 31)
+## 0 = wide/faint hang shadow on the hole; 1 = tight/dark land shadow.
+var _shadow_t: float = 0.0
+var _hang_hover_on: bool = false
 
 
 static func is_enabled() -> bool:
@@ -93,6 +111,22 @@ func is_awaiting_drop() -> bool:
 	return _awaiting_drop
 
 
+func hang_center_global() -> Vector2:
+	return _hang_center
+
+
+func hang_scale() -> float:
+	return _hang_sc
+
+
+func drop_seat_global() -> Vector2:
+	return _drop_seat
+
+
+func has_hang_shadow() -> bool:
+	return _shadow != null and is_instance_valid(_shadow) and _shadow.visible
+
+
 func did_skip_portrait_callout() -> bool:
 	## True after a successful ON play that replaced ability_slash on this path.
 	return _played_slash == false and _busy == false
@@ -110,6 +144,8 @@ func halt() -> void:
 	_halted = true
 	_awaiting_drop = false
 	_drop_on_seat = Callable()
+	_drop_punch = Callable()
+	_set_hang_hit(false)
 	_kill_all_tweens()
 	_clear_actors()
 	_busy = false
@@ -135,6 +171,8 @@ func play(opts: Dictionary) -> Dictionary:
 	_halted = false
 	_awaiting_drop = false
 	_played_slash = false
+	_hang_hover_on = false
+	_shadow_t = 0.0
 	if has_meta("_flipping_0"):
 		remove_meta("_flipping_0")
 	if has_meta("_flipping_1"):
@@ -144,6 +182,9 @@ func play(opts: Dictionary) -> Dictionary:
 	_deck = opts.get("deck", null)
 	_host = opts.get("host", null) as Node
 	_stale = opts.get("stale", Callable()) as Callable
+	_avoid_rect = opts.get("avoid_rect", Rect2()) as Rect2
+	_wheel_center = opts.get("wheel_center", Vector2.ZERO) as Vector2
+	_drop_punch = opts.get("on_punch", Callable()) as Callable
 	var wheel: Control = opts.get("wheel", null) as Control
 	var seat_global: Vector2 = opts.get("seat_global", Vector2(840, 76))
 	var tier: int = clampi(int(opts.get("tier", 1)), 1, 3)
@@ -160,6 +201,8 @@ func play(opts: Dictionary) -> Dictionary:
 	if wheel != null and is_instance_valid(wheel):
 		_last_wheel_rect = wheel.get_global_rect()
 		out["wheel_rect"] = _last_wheel_rect
+		if _wheel_center == Vector2.ZERO:
+			_wheel_center = _last_wheel_rect.get_center()
 	visible = true
 	if reduce:
 		await _play_reduce(opts, seat_global, tier, monster_tex, monster_name, item_dests, on_present, on_seat, on_input_ready, out)
@@ -172,6 +215,7 @@ func play(opts: Dictionary) -> Dictionary:
 	if _awaiting_drop and not _halted and not _is_stale():
 		_kill_all_tweens()
 		_clear_flyers()
+		_place_hang_pose(true)
 		_start_hang_idle()
 		_busy = false
 		out["hanging"] = true
@@ -301,7 +345,15 @@ func _play_full(
 	_fly_p1 = p1
 	_fly_p2 = p2
 	_arm_drop(seat_global, on_seat, metal, tier)
-	if not has_items:
+	if has_items:
+		## Travel to overhead hang over the empty seat while loot flyers go to the panel.
+		_compute_hang_pose(seat_global)
+		_ensure_shadow()
+		_set_shadow_progress(0.0)
+		var hang_tw := _spawn_tween()
+		if hang_tw != null:
+			hang_tw.tween_method(_tick_monster_to_hang, 0.0, 1.0, _remaining_s(860)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	elif not has_items:
 		## Tokens / no loot: drop on the old beat so the hole does not sit empty.
 		var arc_tw := _spawn_tween()
 		if arc_tw != null:
@@ -326,6 +378,7 @@ func _play_full(
 			var vig := _spawn_tween()
 			if vig != null:
 				vig.tween_property(_vignette, "modulate:a", 0.0, 0.280)
+		_place_hang_pose(true)
 		_awaiting_drop = true
 		out["hanging"] = true
 		out["seated"] = false
@@ -388,13 +441,15 @@ func _play_reduce(
 	_sfx_rank_land(tier)
 	_monster = _make_monster_sprite(monster_tex, tier)
 	_monster.modulate.a = 0.0
-	_monster.scale = Vector2(_mon_sc_land, _mon_sc_land)
 	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
-	var hang_at: Vector2 = stage
 	var has_items: bool = item_dests.size() >= 1
-	_set_monster_at(hang_at if has_items else seat_global)
-	add_child(_monster)
 	_arm_drop(seat_global, on_seat, metal, tier)
+	add_child(_monster)
+	if has_items:
+		_place_hang_pose(false)
+	else:
+		_monster.scale = Vector2(_mon_sc_land, _mon_sc_land)
+		_set_monster_at(seat_global)
 	if on_present.is_valid():
 		on_present.call()
 		out["draft_presented"] = true
@@ -412,6 +467,7 @@ func _play_reduce(
 	if on_input_ready.is_valid():
 		on_input_ready.call()
 	if has_items:
+		_place_hang_pose(true)
 		_awaiting_drop = true
 		out["hanging"] = true
 		out["seated"] = false
@@ -438,16 +494,31 @@ func _arm_drop(seat_global: Vector2, on_seat: Callable, metal: Color, tier: int)
 func _start_hang_idle() -> void:
 	if _monster == null or not is_instance_valid(_monster):
 		return
-	var from: Vector2 = _monster.global_position
+	_place_hang_pose(true)
+	var bob_from: Vector2 = _hang_center
 	var bob := _spawn_tween()
 	if bob == null:
 		return
 	bob.set_loops()
-	bob.tween_property(_monster, "global_position", from + Vector2(0, -8), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(_monster, "global_position", from + Vector2(0, 4), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_method(
+		func(y: float) -> void:
+			_set_monster_at(bob_from + Vector2(0.0, y))
+			_hang_center = bob_from + Vector2(0.0, y),
+		0.0,
+		-8.0,
+		0.55
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_method(
+		func(y: float) -> void:
+			_set_monster_at(bob_from + Vector2(0.0, y))
+			_hang_center = bob_from + Vector2(0.0, y),
+		-8.0,
+		4.0,
+		0.55
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## After the loot click: arc into the empty hole, land, then on_seat (host commits + on-enter).
+## After the loot click: fall straight down from the overhead hang into the seat.
 func finish_drop() -> Dictionary:
 	var out := {
 		"ok": false,
@@ -460,23 +531,27 @@ func finish_drop() -> Dictionary:
 		return out
 	_awaiting_drop = false
 	_busy = true
+	_set_hang_hit(false)
 	_kill_all_tweens()
 	if _monster != null and is_instance_valid(_monster):
 		var half_h: float = _monster.size.y * 0.5 * absf(_monster.scale.y)
 		_arc_from = _monster.global_position + _monster.pivot_offset - Vector2(0.0, half_h)
+		_hang_sc = absf(_monster.scale.y)
+	else:
+		_arc_from = _hang_center
 	_arc_to = _drop_seat
-	_arc_ctrl = (_arc_from + _arc_to) * 0.5 + Vector2(0, -160)
 	_beat0_ms = Time.get_ticks_msec()
-	var arc := _spawn_tween()
-	if arc != null:
-		arc.tween_method(_tick_monster_arc, 0.0, 1.0, 0.330).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	if await _await_beat_ms(330, out):
+	var fall_s: float = 0.080 if _used_reduce else 0.280
+	var fall := _spawn_tween()
+	if fall != null:
+		fall.tween_method(_tick_monster_fall, 0.0, 1.0, fall_s).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if await _await_beat_ms(int(fall_s * 1000.0), out):
 		_busy = false
 		return out
 	await _land_and_seat(out)
 	var settle := _spawn_tween()
 	if settle != null:
-		settle.tween_interval(0.080)
+		settle.tween_interval(0.080 if not _used_reduce else 0.020)
 	await AwaitUtil.bound_tween(self, settle, 30)
 	_kill_all_tweens()
 	_clear_actors()
@@ -491,15 +566,19 @@ func _land_and_seat(out: Dictionary) -> void:
 	_sfx_at(0, "drop", -7.0, "")
 	_sfx_rank_land(_drop_tier)
 	_sfx_at(0, "land", -8.0, "")
+	_set_shadow_progress(1.0)
 	_spawn_dust(feet_land)
 	_spawn_ring(_drop_seat, _drop_metal)
+	if not _used_reduce and _drop_punch.is_valid():
+		_drop_punch.call()
 	if _monster != null and is_instance_valid(_monster):
 		_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
+		_monster.scale = Vector2(_mon_sc_land, _mon_sc_land)
 		_set_monster_at(_drop_seat)
 		_monster.modulate = Color(1, 1, 1, 1).lerp(_drop_metal, 0.45)
 		var land_tw := _spawn_tween()
 		if land_tw != null:
-			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180)
+			land_tw.tween_method(_tick_monster_land_squash, 0.0, 1.0, 0.180 if not _used_reduce else 0.060)
 			land_tw.parallel().tween_property(_monster, "modulate", Color.WHITE, 0.060)
 		await AwaitUtil.bound_tween(self, land_tw, 90)
 	if _drop_on_seat.is_valid():
@@ -559,6 +638,29 @@ func _tick_monster_arc(t: float) -> void:
 		_update_tether(_tethers[0], _arc_from, p)
 
 
+func _tick_monster_to_hang(t: float) -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	var p: Vector2 = _arc_from.lerp(_hang_center, t)
+	var sc: float = lerpf(_mon_sc_mid, _hang_sc, t)
+	_monster.scale = Vector2(sc, sc)
+	_set_monster_at(p)
+	_set_shadow_progress(0.0)
+	if _tethers.size() >= 1:
+		_update_tether(_tethers[0], _arc_from, p)
+
+
+func _tick_monster_fall(t: float) -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	var p: Vector2 = _arc_from.lerp(_arc_to, t)
+	var sc: float = lerpf(_hang_sc, _mon_sc_land, t)
+	var stretch: float = 1.0 + sin(t * PI) * 0.14
+	_monster.scale = Vector2(sc * (0.90 + 0.10 * (1.0 - sin(t * PI))), sc * stretch)
+	_set_monster_at(p)
+	_set_shadow_progress(t)
+
+
 func _tick_monster_land_squash(t: float) -> void:
 	## 0–0.33: squash; 0.33–1: settle to seat scale. Re-anchor each tick.
 	if _monster == null or not is_instance_valid(_monster):
@@ -572,7 +674,8 @@ func _tick_monster_land_squash(t: float) -> void:
 		var u2: float = (t - 0.33) / 0.67
 		sc = _mon_sc_squash.lerp(land, u2)
 	_monster.scale = sc
-	_set_monster_at(_arc_to)
+	_set_monster_at(_drop_seat)
+	_set_shadow_progress(1.0)
 
 
 func _tick_item_fly(t: float) -> void:
@@ -996,14 +1099,137 @@ func _clear_flyers() -> void:
 
 
 func _clear_actors() -> void:
+	_set_hang_hit(false)
 	_clear_flyers()
-	for n in [_monster, _dust, _ring, _vignette]:
+	for n in [_monster, _dust, _ring, _vignette, _shadow]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_monster = null
 	_dust = null
 	_ring = null
 	_vignette = null
+	_shadow = null
+
+
+func _compute_hang_pose(seat_global: Vector2) -> void:
+	_hang_sc = _mon_sc_land * HANG_SCALE_MUL
+	_hang_center = seat_global + Vector2(0.0, -HANG_LIFT_PX)
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	if _avoid_rect.size.x <= 1.0:
+		return
+	## Keep the overhead sprite clear of the right-hand draft panel.
+	for _i in 16:
+		var sw: float = _monster.size.x * _hang_sc
+		var sh: float = _monster.size.y * _hang_sc
+		var rect := Rect2(_hang_center - Vector2(sw, sh) * 0.5, Vector2(sw, sh))
+		if not rect.intersects(_avoid_rect):
+			return
+		var hub: Vector2 = _wheel_center
+		if hub == Vector2.ZERO:
+			hub = seat_global + Vector2(-120.0, 160.0)
+		var dir: Vector2 = (hub - _hang_center)
+		if dir.length_squared() < 1.0:
+			dir = Vector2(-1.0, 0.2)
+		_hang_center += dir.normalized() * 14.0
+	var guard: int = 0
+	while guard < 10 and _hang_sc > _mon_sc_land * HANG_SCALE_MIN_MUL:
+		guard += 1
+		var sw2: float = _monster.size.x * _hang_sc
+		var sh2: float = _monster.size.y * _hang_sc
+		var rect2 := Rect2(_hang_center - Vector2(sw2, sh2) * 0.5, Vector2(sw2, sh2))
+		if not rect2.intersects(_avoid_rect):
+			return
+		_hang_sc *= 0.92
+
+
+func _place_hang_pose(enable_hit: bool) -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	_compute_hang_pose(_drop_seat)
+	_monster.pivot_offset = _monster.size * Vector2(0.5, 1.0)
+	_monster.scale = Vector2(_hang_sc, _hang_sc)
+	_set_monster_at(_hang_center)
+	_ensure_shadow()
+	_set_shadow_progress(0.0)
+	_set_hang_hit(enable_hit)
+
+
+func _ensure_shadow() -> void:
+	if _shadow != null and is_instance_valid(_shadow):
+		return
+	_shadow = FloorShadow.new()
+	_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shadow.z_index = -1
+	add_child(_shadow)
+	_shadow.visible = true
+
+
+func _set_shadow_progress(t: float) -> void:
+	_shadow_t = clampf(t, 0.0, 1.0)
+	_ensure_shadow()
+	if _shadow == null or not is_instance_valid(_shadow):
+		return
+	var seat_w: float = (64.0 if _drop_tier >= 3 else 48.0) * 2.0
+	## Hang: wide + faint. Land: tighter + darker. Same look as UxStyle.draw_floor_shadow.
+	var width_mul: float = lerpf(1.85, 1.0, _shadow_t)
+	var alpha: float = lerpf(0.20, 0.48, _shadow_t)
+	var ry: float = lerpf(7.0, 5.0, _shadow_t)
+	var feet: Vector2 = _drop_seat + Vector2(0.0, seat_w * 0.42)
+	(_shadow as FloorShadow).configure(seat_w, width_mul, alpha, ry)
+	_shadow.size = Vector2(seat_w * width_mul * 1.2, ry * 4.0)
+	_shadow.pivot_offset = _shadow.size * 0.5
+	_shadow.global_position = feet - _shadow.pivot_offset
+	_shadow.queue_redraw()
+	_shadow.visible = true
+
+
+func _set_hang_hit(on: bool) -> void:
+	if _monster == null or not is_instance_valid(_monster):
+		return
+	if on:
+		_monster.mouse_filter = Control.MOUSE_FILTER_STOP
+		if not _monster.mouse_entered.is_connected(_on_hang_mouse_entered):
+			_monster.mouse_entered.connect(_on_hang_mouse_entered)
+		if not _monster.mouse_exited.is_connected(_on_hang_mouse_exited):
+			_monster.mouse_exited.connect(_on_hang_mouse_exited)
+		if not _monster.gui_input.is_connected(_on_hang_gui_input):
+			_monster.gui_input.connect(_on_hang_gui_input)
+	else:
+		_monster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _monster.mouse_entered.is_connected(_on_hang_mouse_entered):
+			_monster.mouse_entered.disconnect(_on_hang_mouse_entered)
+		if _monster.mouse_exited.is_connected(_on_hang_mouse_exited):
+			_monster.mouse_exited.disconnect(_on_hang_mouse_exited)
+		if _monster.gui_input.is_connected(_on_hang_gui_input):
+			_monster.gui_input.disconnect(_on_hang_gui_input)
+		if _hang_hover_on:
+			_hang_hover_on = false
+			hang_hover_changed.emit(false)
+
+
+func _on_hang_mouse_entered() -> void:
+	if not _awaiting_drop:
+		return
+	_hang_hover_on = true
+	hang_hover_changed.emit(true)
+
+
+func _on_hang_mouse_exited() -> void:
+	if not _hang_hover_on:
+		return
+	_hang_hover_on = false
+	hang_hover_changed.emit(false)
+
+
+func _on_hang_gui_input(event: InputEvent) -> void:
+	if not _awaiting_drop:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			hang_right_clicked.emit()
+			accept_event()
 
 
 func _sfx_at(_ms: int, legacy_id: String, db: float, event_id: String) -> void:
@@ -1169,3 +1395,25 @@ class RankRing extends Node2D:
 
 	func _draw() -> void:
 		draw_arc(Vector2.ZERO, 18.0, 0.0, TAU, 24, _metal, 1.0, false)
+
+
+## Soft ellipse on the empty hole under the overhead hang / fall.
+## Same shape language as UxStyle.draw_floor_shadow (code-drawn, no new art).
+class FloorShadow extends Control:
+	var _sprite_w: float = 96.0
+	var _width_mul: float = 1.85
+	var _alpha: float = 0.22
+	var _ry: float = 7.0
+
+	func configure(sprite_w: float, width_mul: float, alpha: float, ry: float) -> void:
+		_sprite_w = maxf(8.0, sprite_w)
+		_width_mul = maxf(0.5, width_mul)
+		_alpha = clampf(alpha, 0.0, 1.0)
+		_ry = maxf(3.0, ry)
+		queue_redraw()
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var rx: float = maxf(6.0, _sprite_w * 0.35 * _width_mul)
+		var col := Color(0, 0, 0, _alpha)
+		draw_colored_polygon(UxStyle._ellipse_pts(c, rx, _ry, 20), col)

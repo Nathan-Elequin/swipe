@@ -2,8 +2,8 @@ extends Control
 ## Bartleby's soup pot, in the rest room between dungeons. A child of rope_exit.
 ##
 ## This is only the show: items fly in, pips rack up, it boils, it goes off, and each
-## reward is handed over. Main owns what is true (the hand, HP, Moves, who gets sent
-## away) and calls the play_* / pick_* steps in order. A click hurries it along.
+## reward is handed over. Main owns what is true (the hand, HP, Moves, who gets weaker)
+## and calls the play_* / pick_* steps in order. A click hurries it along.
 
 signal pot_pressed
 signal hovered_item(it: Dictionary, card: Control)
@@ -13,6 +13,7 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+const SOUP_RULES := preload("res://scripts/soup_rules.gd")
 
 const ART := "res://assets/dungeon/home/soup/"
 const PX := 4.0
@@ -30,6 +31,17 @@ const TOKEN_Y := 236.0
 const TOKEN_MID_X := 840.0
 const PICK_MID := Vector2(840, 590)
 const FAST := 3.5
+## Picking a weaker monster: two trees, each a wide tile lying over the two it can become.
+const TREE_Y := 396.0
+const TREE_GAP := 64.0
+const BIG := Vector2(448, 160)
+const SMALL := Vector2(276, 256)
+const SMALL_GAP := 16.0
+const TUCK := 16.0 ## how far the small tiles sit under the big one
+const FLIP_AT := Vector2(840, 590)
+const PORTAL := Vector2(1372, 660)
+const RANK_EDGE := {1: Color("c08050"), 2: Color("c5cdd8"), 3: Color("e8c36a")}
+const RANK_FILL := {1: Color("5a3520"), 2: Color("4a5260"), 3: Color("7a5a1c")}
 const GOLD := Color("ffd84a")
 const CREAM := Color("f0e6d8")
 const INK := Color("100e0c")
@@ -70,7 +82,9 @@ var _fx: Control
 var _heading: Label
 var _caption
 var _draft
-var _monsters: HBoxContainer
+var _trees: Control ## the two trees of monsters
+var _held: PanelContainer ## what is in hand, under them
+var _tree_picked: Dictionary = {} ## {big, small, rows} of the pick, for the show after it
 var _picked: Variant = null
 
 
@@ -230,12 +244,18 @@ func _build_stage() -> void:
 	_caption.visible = false
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
-	_monsters = HBoxContainer.new()
-	_monsters.add_theme_constant_override("separation", 36)
-	_monsters.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_monsters.z_index = 34
-	_monsters.visible = false
-	add_child(_monsters)
+	_trees = Control.new()
+	_trees.name = "SoupTrees"
+	_trees.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trees.z_index = 34
+	_trees.visible = false
+	add_child(_trees)
+	_held = PanelContainer.new()
+	_held.add_theme_stylebox_override("panel", _board(Color("6b5a44")))
+	_held.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_held.z_index = 34
+	_held.visible = false
+	add_child(_held)
 	_draft = DELVE_DRAFT.new()
 	_draft.setup()
 	_draft.z_index = 34
@@ -343,11 +363,14 @@ func cancel() -> void:
 	_picked = null
 	_shown_moves = -1
 	_tokens.clear()
-	for host in [_fx, _in_pot, _monsters]:
+	_tree_picked = {}
+	for host in [_fx, _in_pot, _trees, _held]:
 		for c in host.get_children():
 			c.queue_free()
 	_draft.hide_draft()
-	_monsters.visible = false
+	_trees.visible = false
+	_held.visible = false
+	_hide_haul(false)
 	_heading.visible = false
 	_caption.visible = false
 	_catcher.visible = false
@@ -592,14 +615,8 @@ func play_burst(orders: Array) -> void:
 		_tween().tween_property(_pot, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		_splash(34, 620.0)
 		_shake_room()
-	## Shown in the order they are handed over: HP, Moves, monsters, items.
-	var turn := {"hp": 0, "move": 1, "banish": 2, "utility": 3, "item": 4}
-	var line: Array = range(orders.size())
-	line.sort_custom(func(a: int, b: int) -> bool:
-		var ka: int = turn[str(orders[a].kind)]
-		var kb: int = turn[str(orders[b].kind)]
-		return ka < kb if ka != kb else a < b
-	)
+	## Lined up in the order they are handed over.
+	var line: Array = SOUP_RULES.serving_order(orders)
 	var gap: float = minf(TOKEN + 16.0, 1320.0 / float(maxi(1, line.size())))
 	for n in line.size():
 		var t := _plate(_token_tex(orders[line[n]]), Rect2(0, 0, TOKEN, TOKEN))
@@ -628,8 +645,8 @@ func _token_tex(order: Dictionary) -> Texture2D:
 			return _tex("token_move")
 		"utility":
 			return _tex("token_item_utility")
-		"banish":
-			return _tex("token_banish_" + str(RANK_KEYS[r]))
+		"downgrade":
+			return _tex("token_weaken_" + str(RANK_KEYS[r]))
 	return _tex("token_item_" + str(ITEM_KEYS[r]))
 
 
@@ -706,99 +723,424 @@ func _head(key: String, vars: Dictionary = {}) -> void:
 	_heading.visible = true
 
 
-## Two monsters from the next dungeon. Returns the id of the one that stays home.
-func pick_monster(i: int, pair: Array) -> String:
+## Two monsters from the next dungeon, each lying over the two it could turn into. One click
+## on a small tile chooses both: which monster, and what it becomes.
+## trees: [{from: brief, to: [brief, brief]}]. held: the items in hand. Returns {from, to}.
+func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	_picked = null
+	_tree_picked = {}
 	_present_token(i)
-	var rank: int = int(pair[0].get("rank", 1))
-	_head("soup.banish.title", {"rank": KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])})
-	for c in _monsters.get_children():
-		_monsters.remove_child(c)
+	var rank: int = int(trees[0]["from"].get("rank", 2))
+	_head("soup.downgrade.title", {"rank": KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])})
+	for c in _trees.get_children():
+		_trees.remove_child(c)
 		c.queue_free()
-	var cards: Array = []
-	for row in pair:
-		var card := _monster_card(row)
-		_monsters.add_child(card)
-		cards.append(card)
-	_monsters.modulate.a = 0.0
-	_monsters.visible = true
+	_trees.position = Vector2.ZERO
+	_trees.modulate.a = 0.0
+	_trees.visible = true
+	var wide: float = SMALL.x * 2.0 + SMALL_GAP
+	var left: float = PICK_MID.x - wide - TREE_GAP * 0.5
+	var smalls: Array = []
+	var bigs: Array = []
+	var arrows: Array = []
+	var groups: Array = []
+	for n in trees.size():
+		var tree: Dictionary = trees[n]
+		var group := Control.new()
+		group.name = "Tree%d" % n
+		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		group.position = Vector2(left + (wide + TREE_GAP) * float(n), TREE_Y)
+		_trees.add_child(group)
+		groups.append(group)
+		## Small ones first, so the big one lies on top of them.
+		var mine: Array = []
+		for k in 2:
+			var small := _tile(tree["to"][k], false)
+			small.position.x = (SMALL.x + SMALL_GAP) * float(k)
+			group.add_child(small)
+			mine.append(small)
+			smalls.append(small)
+		var big := _tile(tree["from"], true)
+		big.position = Vector2((wide - BIG.x) * 0.5, 0)
+		group.add_child(big)
+		bigs.append(big)
+		for k in 2:
+			var arrow := _arrow(Vector2(wide * 0.5 + (SMALL.x + SMALL_GAP) * (float(k) - 0.5), 0), RANK_EDGE[rank - 1])
+			group.add_child(arrow)
+			arrows.append(arrow)
+			_wire_small(mine[k], tree, k, groups, group, big)
+	_show_held(held)
+	_hide_haul(true)
 	## Wrapped lines only know their height once they have been laid out.
 	var was := _seq
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if was != _seq:
-		return ""
-	_monsters.reset_size()
-	_monsters.position = Vector2(PICK_MID.x - _monsters.get_combined_minimum_size().x * 0.5, 412)
-	_tween().tween_property(_monsters, "modulate:a", 1.0, 0.12)
+		return {}
+	var top: float = BIG.y
+	for b in bigs:
+		top = maxf(top, (b as Control).get_combined_minimum_size().y)
+	for b in bigs:
+		(b as Control).size = Vector2(BIG.x, top)
+	## The arrows hang from the big tile's bottom edge, into the small tile's margin.
+	for a in arrows:
+		(a as Node2D).position.y = top - 1.0
+	var tall: float = SMALL.y
+	for s in smalls:
+		tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
+	for s in smalls:
+		(s as Control).size = Vector2(SMALL.x, tall)
+		(s as Control).position.y = top - TUCK
+	_held.reset_size()
+	_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(TREE_Y + top - TUCK + tall + 12.0, 1034.0 - _held.size.y))
+	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12)
+	if not _still():
+		## The small ones slide out from under the big one.
+		for s in smalls:
+			var home: Vector2 = s.position
+			s.position = Vector2((wide - SMALL.x) * 0.5, 0)
+			_tween().tween_property(s, "position", home, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	KIT.cue(_sfx(), &"cabin.item_pop")
 	var got: Variant = await _await_pick()
 	if got == null:
-		return ""
-	var seq := _seq
-	KIT.cue(_sfx(), &"board.poof")
-	for k in pair.size():
-		var card: Control = cards[k]
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.pivot_offset = card.size * 0.5
-		if str(pair[k].get("id", "")) == str(got):
-			var bye := _label(KIT.copy_text("soup.banish.gone"), 40, Color("ff8a76"))
-			_fx.add_child(bye)
-			bye.size = Vector2(card.size.x, 60)
-			bye.global_position = card.global_position + Vector2(0, card.size.y * 0.4)
-			var tw := _tween()
-			tw.tween_property(card, "modulate:a", 0.0, 0.3)
-			if not _still():
-				tw.parallel().tween_property(card, "scale", Vector2(0.1, 1.2), 0.3).set_ease(Tween.EASE_IN)
-			tw.tween_interval(0.35)
-			tw.tween_callback(bye.queue_free)
-		else:
-			_tween().tween_property(card, "modulate", Color(0.5, 0.5, 0.5, 0.8), 0.2)
-	_drop_token(i)
-	await _wait(0.65)
-	if seq == _seq:
-		_monsters.visible = false
-		_heading.visible = false
-	return str(got)
+		return {}
+	return {"from": str(got["from"]), "to": str(got["to"])}
 
 
-func _monster_card(row: Dictionary) -> Control:
-	var rank: int = int(row.get("rank", 1))
-	var edge: Color = [Color("c08050"), Color("c5cdd8"), Color("e8c36a")][rank - 1]
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(320, 372)
-	card.add_theme_stylebox_override("panel", _board(edge))
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.set_meta("monster_id", str(row.get("id", "")))
-	card.set_meta("key_direct", true)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(col)
-	var pic := _plate(row.get("tex", null), Rect2(0, 0, 160, 160))
-	pic.custom_minimum_size = Vector2(160, 160)
-	col.add_child(pic)
-	var title := _label(str(row.get("name", "")), 28, Color("fff3d6"), true)
-	title.custom_minimum_size = Vector2(288, 0)
-	col.add_child(title)
-	col.add_child(_label(KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank]), 18, edge))
-	if int(row.get("hp", -1)) >= 0 and int(row.get("atk", -1)) >= 0:
-		col.add_child(_label(KIT.fill_text("soup.banish.stats", {"attack": int(row.get("atk", 0)), "hp": int(row.get("hp", 0))}), 20, GOLD))
-	if str(row.get("line", "")) != "":
-		var line := _label(str(row.get("line", "")), 18, CREAM, true)
-		line.custom_minimum_size = Vector2(288, 0)
-		col.add_child(line)
-	var id := str(row.get("id", ""))
-	card.mouse_entered.connect(func() -> void:
-		card.add_theme_stylebox_override("panel", _board(Color("ff8a76"), 5))
+func _wire_small(small: Control, tree: Dictionary, k: int, groups: Array, group: Control, big: Control) -> void:
+	small.mouse_filter = Control.MOUSE_FILTER_STOP
+	small.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	small.set_meta("key_direct", true)
+	small.set_meta("to", str(tree["to"][k].get("id", "")))
+	small.set_meta("from", str(tree["from"].get("id", "")))
+	var edge: Color = RANK_EDGE[int(tree["to"][k].get("rank", 1))]
+	var top: Color = RANK_EDGE[int(tree["from"].get("rank", 2))]
+	small.mouse_entered.connect(func() -> void:
+		if _picked != null:
+			return
+		small.add_theme_stylebox_override("panel", _tile_box(Color("a6e85c"), false, 5))
+		big.add_theme_stylebox_override("panel", _tile_box(Color("a6e85c"), true, 5))
+		for g in groups:
+			(g as Control).modulate = Color.WHITE if g == group else Color(0.5, 0.5, 0.5)
 		KIT.cue(_sfx(), &"cabin.hover")
 	)
-	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", _board(edge)))
-	card.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _picked == null:
-			_picked = id
+	small.mouse_exited.connect(func() -> void:
+		if _picked != null:
+			return
+		small.add_theme_stylebox_override("panel", _tile_box(edge, false))
+		big.add_theme_stylebox_override("panel", _tile_box(top, true))
+		for g in groups:
+			(g as Control).modulate = Color.WHITE
 	)
-	return card
+	small.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _picked == null:
+			_tree_picked = {"big": big, "small": small, "from": tree["from"], "to": tree["to"][k]}
+			_picked = {"from": small.get_meta("from"), "to": small.get_meta("to")}
+	)
+
+
+func _tile_box(edge: Color, wide: bool, width: int = 3) -> StyleBoxFlat:
+	var sb := _board(edge, width)
+	if not wide:
+		sb.content_margin_top = 14.0 + TUCK
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 5)
+	return sb
+
+
+## A monster tile. Wide: picture beside the words. Narrow: picture over them.
+func _tile(row: Dictionary, wide: bool) -> PanelContainer:
+	var rank: int = clampi(int(row.get("rank", 1)), 1, 3)
+	var edge: Color = RANK_EDGE[rank]
+	var tile := PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.custom_minimum_size = BIG if wide else SMALL
+	tile.size = tile.custom_minimum_size
+	tile.add_theme_stylebox_override("panel", _tile_box(edge, wide))
+	var words: float = BIG.x - 28.0 - 128.0 if wide else SMALL.x - 28.0
+	var pic_px: float = 116.0 if wide else 88.0
+	var pic := _plate(row.get("tex", null), Rect2(0, 0, pic_px, pic_px))
+	pic.custom_minimum_size = Vector2(pic_px, pic_px)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER if wide else BoxContainer.ALIGNMENT_BEGIN
+	col.add_theme_constant_override("separation", 3)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wide:
+		var side := HBoxContainer.new()
+		side.add_theme_constant_override("separation", 12)
+		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		side.add_child(pic)
+		side.add_child(col)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_child(side)
+	else:
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(pic)
+		tile.add_child(col)
+	var title := _label(str(row.get("name", "")), 26 if wide else 24, Color("fff3d6"), true)
+	title.custom_minimum_size = Vector2(words, 0)
+	col.add_child(title)
+	var about: String = KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])
+	col.add_child(_label(about, 17, edge))
+	col.add_child(_label(KIT.fill_text("soup.downgrade.stats", {"attack": str(row.get("atk", "?")), "hp": str(row.get("hp", "?"))}), 19, GOLD))
+	if str(row.get("line", "")) != "":
+		var line := _label(str(row.get("line", "")), 17, CREAM, true)
+		line.custom_minimum_size = Vector2(words, 0)
+		col.add_child(line)
+	return tile
+
+
+## The back of a wide tile: nothing but the colour of its rank.
+func _tile_back(rank: int) -> PanelContainer:
+	var tile := PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.custom_minimum_size = BIG
+	tile.size = BIG
+	var sb := _tile_box(RANK_EDGE[rank], true, 8)
+	sb.bg_color = RANK_FILL[rank]
+	tile.add_theme_stylebox_override("panel", sb)
+	var head := _plate(_tex("back_" + str(RANK_KEYS[rank])), Rect2(0, 0, 96, 96))
+	head.custom_minimum_size = Vector2(96, 96)
+	head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_child(head)
+	return tile
+
+
+## A small arrow pointing down out of the big tile, in the colour it leads to.
+func _arrow(at: Vector2, color: Color) -> Polygon2D:
+	var a := Polygon2D.new()
+	a.polygon = PackedVector2Array([Vector2(-16, 0), Vector2(16, 0), Vector2(0, 14)])
+	a.color = color
+	a.position = at
+	return a
+
+
+## The room's own pile of items would show through behind the row of them here.
+func _hide_haul(on: bool) -> void:
+	if room._loot_grid != null and is_instance_valid(room._loot_grid):
+		room._loot_grid.modulate.a = 0.0 if on else 1.0
+
+
+## The items in hand, so the choice of monster can be made against them.
+func _show_held(held: Array) -> void:
+	for c in _held.get_children():
+		_held.remove_child(c)
+		c.queue_free()
+	_held.visible = not held.is_empty()
+	if held.is_empty():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_held.add_child(row)
+	row.add_child(_label(KIT.copy_text("soup.downgrade.hand"), 22, CREAM))
+	for it in held:
+		var pic := _plate(room.item_tex(it), Rect2(0, 0, 48, 48))
+		pic.custom_minimum_size = Vector2(48, 48)
+		pic.mouse_filter = Control.MOUSE_FILTER_STOP
+		pic.mouse_entered.connect(func() -> void: hovered_item.emit(it, pic))
+		pic.mouse_exited.connect(func() -> void: unhovered_item.emit())
+		row.add_child(pic)
+
+
+## The monster just picked turns over, its back changes colour, and it turns back as the
+## weaker one, which then flies through the portal to wait down there.
+func play_downgrade(i: int) -> void:
+	if _tree_picked.is_empty():
+		return
+	var seq := _seq
+	var big: Control = _tree_picked["big"]
+	var small: Control = _tree_picked["small"]
+	var was: Dictionary = _tree_picked["from"]
+	var now: Dictionary = _tree_picked["to"]
+	_tree_picked = {}
+	var from_at: Vector2 = big.global_position
+	var small_at: Vector2 = small.global_position
+	for s in [big, small]:
+		(s as Control).get_parent().remove_child(s)
+		_fx.add_child(s)
+		(s as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	small.global_position = small_at
+	small.pivot_offset = small.size * 0.5
+	small.add_theme_stylebox_override("panel", _tile_box(RANK_EDGE[int(now.get("rank", 1))], false))
+	_heading.visible = false
+	_held.visible = false
+	_hide_haul(false)
+	_drop_token(i)
+	_tween().tween_property(_trees, "modulate:a", 0.0, 0.18)
+	## The tile that turns: one holder, its face swapped while it is edge-on.
+	var coin := Control.new()
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face: Vector2 = big.size
+	coin.size = face
+	coin.pivot_offset = face * 0.5
+	_fx.add_child(coin)
+	coin.global_position = from_at
+	big.get_parent().remove_child(big)
+	_face(coin, big)
+	big.add_theme_stylebox_override("panel", _tile_box(RANK_EDGE[int(was.get("rank", 2))], true))
+	var mid: Vector2 = FLIP_AT - face * 0.5
+	if _still():
+		small.queue_free()
+		_face(coin, _tile(now, true))
+		coin.global_position = mid
+		KIT.cue(_sfx(), &"item.use.polymorph")
+		await _wait(1.0)
+		if seq == _seq:
+			coin.queue_free()
+			_trees.visible = false
+		return
+	## What it will be is pulled up into it.
+	var pull := _tween()
+	pull.tween_property(coin, "global_position", mid, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	pull.parallel().tween_property(small, "global_position", FLIP_AT - small.size * 0.5, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	pull.parallel().tween_property(small, "scale", Vector2(0.3, 0.3), 0.26)
+	pull.parallel().tween_property(small, "modulate:a", 0.0, 0.26).set_ease(Tween.EASE_IN)
+	pull.tween_callback(small.queue_free)
+	pull.parallel().tween_property(coin, "scale", Vector2(1.2, 1.2), 0.1)
+	await _wait(0.36)
+	if seq != _seq:
+		return
+	KIT.cue(_sfx(), &"item.use.polymorph")
+	await _flip(coin, _tile_back(int(was.get("rank", 2))))
+	if seq != _seq:
+		return
+	## It shudders, then poof: the back is a rank lower.
+	var shake := _tween()
+	for k in 6:
+		shake.tween_property(coin, "rotation", (0.05 if k % 2 == 0 else -0.05) * (0.5 + 0.2 * k), 0.04)
+	shake.tween_property(coin, "rotation", 0.0, 0.03)
+	await _wait(0.27)
+	if seq != _seq:
+		return
+	_face(coin, _tile_back(int(now.get("rank", 1))))
+	KIT.cue(_sfx(), &"board.poof")
+	_poof(FLIP_AT)
+	var stamp := _label(KIT.copy_text("soup.downgrade.done"), 44, Color("c8f58a"))
+	stamp.size = Vector2(600, 64)
+	_fx.add_child(stamp)
+	stamp.global_position = FLIP_AT + Vector2(-300, -220)
+	stamp.pivot_offset = stamp.size * 0.5
+	_pop(stamp, 1.6)
+	coin.scale = Vector2(1.45, 0.95)
+	_tween().tween_property(coin, "scale", Vector2(1.2, 1.2), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _wait(0.34)
+	if seq != _seq:
+		return
+	await _flip(coin, _tile(now, true))
+	if seq != _seq:
+		return
+	KIT.cue(_sfx(), &"cabin.shelf_chime")
+	await _wait(0.75)
+	if seq != _seq:
+		return
+	## Off it goes, to wait on the other side.
+	KIT.cue(_sfx(), &"cabin.item_whoosh")
+	var start: Vector2 = coin.global_position
+	var end: Vector2 = PORTAL - face * 0.5
+	var top: Vector2 = (start + end) * 0.5 + Vector2(0, -230)
+	var cid := coin.get_instance_id()
+	var fly := _tween()
+	fly.tween_method(func(t: float) -> void:
+		var n := instance_from_id(cid) as Control
+		if n == null:
+			return
+		var u := 1.0 - t
+		n.global_position = u * u * start + 2.0 * u * t * top + t * t * end
+		n.scale = Vector2.ONE * lerpf(1.2, 0.1, t * t)
+		n.rotation = t * t * TAU
+	, 0.0, 1.0, 0.5)
+	fly.parallel().tween_property(stamp, "modulate:a", 0.0, 0.3)
+	fly.tween_callback(coin.queue_free)
+	fly.tween_callback(stamp.queue_free)
+	await _wait(0.5)
+	if seq != _seq:
+		return
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	_ring(PORTAL, Color("8ec8f0"), 260.0)
+	await _wait(0.3)
+	if seq == _seq:
+		_trees.visible = false
+
+
+func _face(coin: Control, tile: Control) -> void:
+	for c in coin.get_children():
+		coin.remove_child(c)
+		c.queue_free()
+	coin.add_child(tile)
+	tile.position = Vector2.ZERO
+	tile.size = coin.size
+
+
+## Half a turn each way, with the other side put on while it is edge-on.
+func _flip(coin: Control, tile: Control) -> void:
+	var seq := _seq
+	_tween().tween_property(coin, "scale:x", 0.02, 0.13).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	await _wait(0.14)
+	if seq != _seq:
+		tile.queue_free()
+		return
+	_face(coin, tile)
+	_tween().tween_property(coin, "scale:x", 1.2, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	await _wait(0.17)
+
+
+## The puff a beaten monster leaves, big, with Polymorph's purple and gold in it.
+func _poof(at: Vector2) -> void:
+	_ring(at, Color("c77dff"), 420.0)
+	var sp := AnimatedSprite2D.new()
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.scale = Vector2(17, 14)
+	var sf := SpriteFrames.new()
+	sf.set_animation_speed("default", 14.0)
+	sf.set_animation_loop("default", false)
+	for f in 5:
+		sf.add_frame("default", load("res://assets/dungeon/vfx/defeat/defeat_poof_f%d.png" % f))
+	sp.sprite_frames = sf
+	sp.speed_scale = speed
+	_fx.add_child(sp)
+	sp.global_position = at
+	sp.play("default")
+	sp.animation_finished.connect(sp.queue_free)
+	var star: Texture2D = load("res://assets/dungeon/vfx/star_04.png")
+	for k in 22:
+		var s := _plate(star, Rect2(0, 0, 72, 72))
+		s.material = _glow()
+		s.modulate = [Color("c77dff"), Color("ffe08a"), Color("8ec8f0")][k % 3]
+		s.pivot_offset = Vector2(36, 36)
+		_fx.add_child(s)
+		s.global_position = at - Vector2(36, 36)
+		var way := Vector2.from_angle(TAU * float(k) / 22.0 + randf_range(-0.12, 0.12))
+		var tw := _tween()
+		tw.tween_property(s, "global_position", s.global_position + way * Vector2(1.3, 0.8) * randf_range(170, 360), 0.6).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(s, "modulate:a", 0.0, 0.6).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(s, "rotation", randf_range(-3.0, 3.0), 0.6)
+		tw.tween_callback(s.queue_free)
+
+
+## These pictures are light on black, so they are added to what is behind them.
+func _glow() -> CanvasItemMaterial:
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return m
+
+
+func _ring(at: Vector2, color: Color, wide: float) -> void:
+	var r := _plate(load("res://assets/dungeon/vfx/circle_05.png"), Rect2(0, 0, wide, wide))
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.modulate = color
+	r.material = _glow()
+	r.pivot_offset = Vector2.ONE * wide * 0.5
+	r.scale = Vector2(0.2, 0.2)
+	_fx.add_child(r)
+	r.position = at - Vector2.ONE * wide * 0.5
+	var tw := _tween()
+	tw.tween_property(r, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(r, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_callback(r.queue_free)
 
 
 ## Two items; returns the uid of the one taken.
