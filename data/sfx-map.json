@@ -580,6 +580,12 @@
       "scaredcrow": {
         "ability": "mon.ability.scaredcrow"
       },
+      "bounty_hunter": {
+        "ability": "mon.ability.bounty_hunter"
+      },
+      "bounty": {
+        "use": "item.use.bounty"
+      },
       "cloud_of_daggers": {
         "ability": "mon.ability.cloud_of_daggers",
         "shing": "mon.ability.cloud_of_daggers_shing",
@@ -936,6 +942,9 @@
       },
       "flee_the_coop": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "gift_bounty": {
+        "ability": "mon.ability.bounty_hunter"
       },
       "winded": {
         "ability": "mon.ability.cloud_of_daggers",
@@ -8414,6 +8423,76 @@
       "priority": 2,
       "doc": "Cloud of Daggers Winded death \u2014 wind dies, daggers clatter."
     },
+    "mon.ability.bounty_hunter": {
+      "files": [
+        "mon_ability_bounty_hunter"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.bounty_hunter_exit": {
+      "files": [
+        "mon_ability_bounty_hunter_exit"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.complete": {
+      "files": [
+        "bounty_complete_stamp"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.rustle": {
+      "files": [
+        "bounty_poster_rustle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.bounty": {
+      "files": [
+        "draw"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
     "mon.ability.ice_queen_crackle": {
       "files": [
         "mon_ability_ice_queen_crackle"
@@ -8488,6 +8567,7 @@
       "priority": 2,
       "doc": "Goblin Queen Riot lethal transform into Goblin."
     }
+
   },
   "radio": {
     "stations": [

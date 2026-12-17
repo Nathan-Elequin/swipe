@@ -271,6 +271,7 @@ const ITEM_OPS := {
 	"recycler": {"kind": "recycle_watch"},
 	"rust": {"kind": "blk", "n": 2},
 	"exhaustion": {"kind": "exhaustion"},
+	"bounty": {"kind": "bounty"},
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
@@ -322,6 +323,7 @@ const MONSTER_SPECIAL := {
 	"cowardly_king": {"id": "vindictive"},
 	"merchant": {"id": "fair_trade"},
 	"juggernaut": {"id": "gift_shield"},
+	"bounty_hunter": {"id": "gift_bounty"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1357,6 +1359,7 @@ func _load_textures() -> void:
 		"rust_bucket": _tex("res://assets/icons/ban.svg"),
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
+		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -1421,6 +1424,9 @@ func _load_textures() -> void:
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
+		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
+		"bounty_done": _tex("res://assets/dungeon/items/bounty_completed.png"),
+		"bounty_completed": _tex("res://assets/dungeon/items/bounty_completed.png"),
 		"polymorph": _tex("res://assets/icons/rotate.svg"),
 		"stone_wall": tex_shield,
 		"blood_chalice": _tex("res://assets/icons/droplet.svg"),
@@ -9195,6 +9201,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 			unplayable = true
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
 		unplayable = true
+	if kind == "bounty" and not bool(it.get("bounty_done", false)):
+		unplayable = true
 	var cursed: bool = _item_is_curse(it)
 	return {
 		"fill": view.get("fill", Color("5c2626")),
@@ -10027,6 +10035,9 @@ func _make_item(id: String) -> Dictionary:
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
 		"pain_n": 4 if id == "pain_mail" else 0,
+		"bounty_target_name": "",
+		"bounty_target_id": "",
+		"bounty_done": false,
 	}
 
 
@@ -13994,6 +14005,8 @@ func _on_spin() -> void:
 	if phase == "fighting":
 		await _apply_juggernaut_on_spin()
 	if phase == "fighting":
+		await _apply_bounty_hunter_on_spin()
+	if phase == "fighting":
 		await _apply_magicat_on_spin()
 	if phase == "fighting":
 		await _pause_between_on_spin_sources()
@@ -17037,6 +17050,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"shrapnel_gun":
 			await _apply_shrapnel_gun(it)
 			return
+		"bounty":
+			await _use_bounty(it)
+			return
 		"napalm":
 			_log("on_item_use", str(it["name"]))
 			await _play_item_strike_fx(it)
@@ -17255,6 +17271,119 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 		await _martyr_gift_neighbors(index)
 	elif cid == "rust_bucket" and not quiet:
 		_strip_all_hand_rust()
+	if not from_bag:
+		await _complete_bounties_for_name(str(m.get("name", "")).strip_edges())
+
+
+func _complete_bounties_for_name(display_name: String) -> void:
+	## Real Defeat path only (caller skips bag / eject / Flee). Match by display name.
+	var nm: String = display_name.strip_edges()
+	if nm == "":
+		return
+	var flipped: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "bounty":
+			continue
+		if bool(it.get("bounty_done", false)):
+			continue
+		if str(it.get("bounty_target_name", "")).strip_edges() != nm:
+			continue
+		it["bounty_done"] = true
+		it["name"] = "Completed Bounty"
+		_bounty_sync_face_copy(it)
+		flipped.append(int(it.get("uid", -1)))
+	for uid in flipped:
+		if sfx:
+			sfx.play_event(&"item.bounty.complete")
+		await _play_bounty_complete_fx(int(uid))
+		await _play_item_transform(int(uid))
+		_log("on_resolve", "Bounty complete — %s" % nm)
+	if not flipped.is_empty():
+		_hotbar_sig = ""
+		_refresh()
+
+
+func _bounty_facing_hunter() -> bool:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "bounty_hunter":
+		return false
+	if str(m.get("kind", "")) != "monster":
+		return false
+	return int(m.get("hp", 0)) > 0
+
+
+func _bounty_sync_face_copy(it: Dictionary) -> void:
+	## Completed Bounty text switches with facing: Defeat her, or Draw 1.
+	if str(it.get("card_id", "")) != "bounty":
+		return
+	if not bool(it.get("bounty_done", false)):
+		var open_nm: String = str(it.get("bounty_target_name", "?")).strip_edges()
+		it["name"] = "Bounty: %s" % open_nm
+		it["ability"] = "Defeat %s to complete this Bounty." % open_nm
+		it["explainer"] = "Defeat %s" % open_nm
+		return
+	it["name"] = "Completed Bounty"
+	if _bounty_facing_hunter():
+		it["ability"] = "Defeat the Bounty Hunter"
+		it["explainer"] = "Defeat the Bounty Hunter"
+	else:
+		it["ability"] = "Draw 1 Item"
+		it["explainer"] = "Draw 1 Item"
+
+
+func _bounty_hunter_thanks_line() -> String:
+	var lines: Array = [
+		"Good work, I'll be off then",
+		"Pleasure doing business",
+		"That's the one — I'm gone",
+		"Clean kill. Until next time",
+	]
+	return str(lines[rng.randi() % lines.size()])
+
+
+func _use_bounty(it: Dictionary) -> void:
+	if not bool(it.get("bounty_done", false)):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	if phase != "fighting":
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	_bounty_sync_face_copy(it)
+	if _bounty_facing_hunter():
+		var hunter_i: int = facing_index
+		_speech_from_index = hunter_i
+		_cube_line = _bounty_hunter_thanks_line()
+		_refresh()
+		await _play_item_strike_fx(it)
+		it["spent"] = true
+		await _count_item_use()
+		_log("on_item_use", str(it.get("name", "Completed Bounty")))
+		_log("on_resolve", "defeat Bounty Hunter")
+		_toss_item(int(it["uid"]), false)
+		if sfx:
+			sfx.play_event(&"mon.ability.bounty_hunter_exit")
+		await _play_bounty_hunter_action_fx("bounty_hunter_exit", 1.05)
+		_cube_line = ""
+		_speech_from_index = -1
+		if speech_box:
+			speech_box.hide_speech()
+		await _begin_slay()
+		return
+	await _play_item_strike_fx(it)
+	it["spent"] = true
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Completed Bounty")))
+	_log("on_resolve", "Draw 1")
+	_toss_item(int(it["uid"]), false)
+	await _draw_unseen_item()
 
 
 func _lay_phoenix_egg() -> void:
@@ -18244,6 +18373,7 @@ func _use_padlock(it: Dictionary) -> void:
 	_note_death(victim)
 	## Victory Flask (and other defeat counters) read mobs_defeated — pulse their faces.
 	_pulse_victory_flask_faces()
+	await _complete_bounties_for_name(str(victim.get("name", "")).strip_edges())
 	await _padlock_defeat_rewards(victim)
 	_show_fight_portrait()
 	_refresh()
@@ -22207,6 +22337,8 @@ func _play_item_transform_then(uid: int, left: Array) -> void:
 func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	if card == null or not is_instance_valid(card) or it.is_empty():
 		return
+	if str(it.get("card_id", "")) == "bounty":
+		_bounty_sync_face_copy(it)
 	var view: Dictionary = _item_view(it)
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
@@ -24883,6 +25015,152 @@ func _apply_juggernaut_on_spin() -> void:
 	await _juggernaut_hand_shield()
 
 
+func _apply_bounty_hunter_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "bounty_hunter":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if _is_silenced(m):
+		return
+	await _bounty_hunter_hand_bounty()
+
+
+func _bounty_owned_names() -> Dictionary:
+	## Display names the player already has a Bounty for (open or completed).
+	var out: Dictionary = {}
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "bounty":
+			continue
+		var nm: String = str(it.get("bounty_target_name", "")).strip_edges()
+		if nm != "":
+			out[nm] = true
+	return out
+
+
+func _pick_bounty_target() -> Dictionary:
+	## Random OTHER living wheel monster whose display name is not already Bountied.
+	var owned: Dictionary = _bounty_owned_names()
+	var cands: Array = []
+	for i in range(wheel.size()):
+		if i == facing_index:
+			continue
+		var s: Dictionary = wheel[i]
+		if str(s.get("kind", "")) != "monster":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		var nm: String = str(s.get("name", "")).strip_edges()
+		if nm == "" or owned.has(nm):
+			continue
+		cands.append(s)
+	if cands.is_empty():
+		return {}
+	return cands[rng.randi() % cands.size()]
+
+
+func _make_bounty_item(target: Dictionary) -> Dictionary:
+	var it: Dictionary = _make_item("bounty")
+	var nm: String = str(target.get("name", "?")).strip_edges()
+	var tid: String = str(target.get("card_id", ""))
+	it["bounty_target_name"] = nm
+	it["bounty_target_id"] = tid
+	it["bounty_done"] = false
+	it["name"] = "Bounty: %s" % nm
+	it["ability"] = "Defeat %s to complete this Bounty." % nm
+	it["explainer"] = "Defeat %s" % nm
+	return it
+
+
+func _bounty_hunter_hand_bounty() -> void:
+	var target: Dictionary = _pick_bounty_target()
+	if target.is_empty():
+		_log("on_spin", "Bounty Hunter — no target")
+		return
+	_speech_from_index = facing_index
+	_cube_line = "Here, take care of this for me"
+	_refresh()
+	if sfx:
+		sfx.play_event(&"mon.ability.bounty_hunter")
+	await _play_bounty_hunter_action_fx("bounty_hunter_handoff", 0.95)
+	var to: Vector2 = await _hotbar_future_seat_global("bounty")
+	await _announce_slice(facing_index, to)
+	var home: Vector2 = await _monster_walk_to(facing_index, "bounty_hunter", to)
+	if phase != "fighting":
+		_walker_restore(facing_index)
+		_cube_line = ""
+		_speech_from_index = -1
+		return
+	var it: Dictionary = _make_bounty_item(target)
+	await _try_gain_prepared_item(it)
+	var planted: Node = null
+	if hotbar_box:
+		for c in hotbar_box.get_children():
+			if _control_uid(c) == int(it.get("uid", -1)):
+				planted = c
+				break
+	if planted != null and planted.has_method("bounce"):
+		planted.bounce()
+	await _monster_walk_back(facing_index, "bounty_hunter", home)
+	_cube_line = ""
+	_speech_from_index = -1
+	if speech_box:
+		speech_box.hide_speech()
+	_refresh()
+
+
+func _try_gain_prepared_item(it: Dictionary) -> void:
+	## Same admit / replace / hand-cap path as `_try_gain_item`, for a pre-built card.
+	if it.is_empty():
+		return
+	var id: String = str(it.get("card_id", ""))
+	if _gain_blocked_now():
+		_abort_full_hand_gain(it)
+		return
+	if _gain_asks_replace():
+		if not _start_full_hand_replace(it):
+			return
+		var epoch: int = _loot_epoch
+		var token: int = _undo_gen
+		while _delve_loot_wait and is_instance_valid(self):
+			if epoch != _loot_epoch or _undo_stale(token):
+				_delve_loot_wait = false
+				_delve_pending_gain = {}
+				_refresh()
+				return
+			await get_tree().process_frame
+		if _find_item(int(it.get("uid", -1))).is_empty():
+			return
+		if sfx:
+			sfx.play_event(&"hand.gain", {"card_id": id})
+		await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
+		_bounce_hot_uid(int(it.get("uid", -1)))
+		return
+	if _hand_cannot_admit():
+		_abort_full_hand_gain(it)
+		return
+	if not _qa_busy():
+		await _await_hotbar_layout()
+		_begin_hotbar_insert_slide(_hotbar_gain_index(it), ITEM_DEAL_FLY_S)
+		await _await_hotbar_insert_slide()
+	hotbar.append(it)
+	_note_incoming_gain(it)
+	_sort_hotbar()
+	_log("on_draft", "gain %s" % it.get("name", id))
+	_refresh()
+	if _refresh_deferred:
+		_sync_hotbar()
+	if sfx:
+		sfx.play_event(&"hand.gain", {"card_id": id})
+	await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
+	if hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
+
+
 func _hotbar_card_global(uid: int) -> Vector2:
 	if hotbar_box:
 		for c in hotbar_box.get_children():
@@ -25840,6 +26118,68 @@ func _play_scaredcrow_flee_fx() -> void:
 	var t0: float = Time.get_ticks_msec() / 1000.0
 	while is_instance_valid(spr) and spr.is_playing():
 		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
+func _play_bounty_hunter_action_fx(stem: String, hold_sec: float = 0.9) -> void:
+	## Handoff / exit action strips (48px plates). Additive VFX — rules unchanged.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO and facing_index >= 0:
+		center = _slice_from(facing_index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var fps: float = 7.0 if stem.find("handoff") >= 0 else 6.5
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, fps, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > hold_sec:
+			break
+		await get_tree().process_frame
+
+
+func _play_bounty_complete_fx(uid: int) -> void:
+	## Flip VFX over the hotbar card when a Bounty completes.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("bounty_complete")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("bounty_complete")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if hotbar_box != null:
+		for c in hotbar_box.get_children():
+			if _control_uid(c) == uid and c is Control:
+				center = (c as Control).get_global_rect().get_center()
+				break
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 3.0, 11.0, false, 48)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.6:
 			break
 		await get_tree().process_frame
 
@@ -32882,6 +33222,9 @@ func _apply_bag_look(card, it: Dictionary) -> void:
 	if str(it.get("card_id", "")) == "marble":
 		_apply_marble_stamp(card, it)
 		return
+	if str(it.get("card_id", "")) == "bounty":
+		_apply_bounty_look(card, it)
+		return
 	if str(it.get("card_id", "")) != "bag_of_holding":
 		if card.has_method("set_bag_stamp"):
 			card.set_bag_stamp(null)
@@ -32912,6 +33255,44 @@ func _apply_bag_look(card, it: Dictionary) -> void:
 	if stamp == null:
 		stamp = tex_by_monster.get(mid, null)
 	card.set_bag_stamp(stamp)
+
+
+func _apply_bounty_look(card, it: Dictionary) -> void:
+	if card == null:
+		return
+	_bounty_sync_face_copy(it)
+	var done: bool = bool(it.get("bounty_done", false))
+	var bag_id: String = "bounty_completed" if done else "bounty"
+	var bag_tex: Texture2D = null
+	if art != null:
+		bag_tex = art.item_tex(bag_id)
+		if bag_tex == null:
+			bag_tex = art.item_tex("bounty_done" if done else "bounty")
+		if bag_tex == null:
+			bag_tex = art.item_tex("bounty")
+	if bag_tex == null:
+		bag_tex = tex_by_item.get(bag_id, tex_by_item.get("bounty", null))
+	if card.has_method("set_icon") and bag_tex != null:
+		card.set_icon(bag_tex)
+	if card.has_method("set_hex_good"):
+		card.set_hex_good(done)
+	if not card.has_method("set_bag_stamp"):
+		if card.has_method("set_bounty_check"):
+			card.set_bounty_check(null)
+		return
+	var mid: String = str(it.get("bounty_target_id", ""))
+	var stamp: Texture2D = null
+	if art != null and mid != "" and art.has_method("monster_still"):
+		stamp = art.monster_still(mid)
+	if stamp == null:
+		stamp = tex_by_monster.get(mid, null)
+	## Pixel poster window offsets from bounty-hunter art SPEC.
+	card.set_bag_stamp(stamp, Vector4(15, 18, -15, -11))
+	if card.has_method("set_bounty_check"):
+		var check_tex: Texture2D = null
+		if done and art != null:
+			check_tex = art.item_tex("bounty_completed_check")
+		card.set_bounty_check(check_tex if done else null)
 
 
 func _apply_item_stone_look(card, it: Dictionary) -> void:
@@ -33335,6 +33716,20 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = fighting
+		"bounty":
+			_bounty_sync_face_copy(it)
+			out["kind"] = "UTIL"
+			out["note"] = ""
+			if bool(it.get("bounty_done", false)):
+				out["number"] = "✓"
+				out["can_use"] = fighting
+				out["tip"] = str(it.get("ability", "Draw 1 Item"))
+				out["fill"] = Color("243a22")
+			else:
+				out["number"] = ""
+				out["can_use"] = false
+				out["tip"] = str(it.get("ability", ""))
+				out["fill"] = Color("3a2a38")
 		"draw":
 			out["kind"] = "DRAW"
 			out["number"] = ""
@@ -35362,6 +35757,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"shrapnel_gun":
 			out["value"] = _value_bb("Convert", "", gold)
 			out["body"] = str(it.get("ability", ""))
+		"bounty":
+			_bounty_sync_face_copy(it)
+			if bool(it.get("bounty_done", false)):
+				out["value"] = _value_bb("Use", "✓", gold)
+			else:
+				out["value"] = _value_bb("Unplayable", "", "#A8A29A")
+			out["body"] = str(it.get("ability", ""))
+			out["title"] = _title_case(str(it.get("name", "Bounty")))
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
 			out["body"] = str(it.get("ability", ""))
@@ -39364,7 +39767,8 @@ func _sync_hotbar() -> void:
 		elif str(it.get("card_id", "")) == "iron_chain":
 			chain_n = _chain_atk(it)
 		# marble_n is omitted so grow / swirl can play on the live card.
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false)])
+		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
@@ -39803,6 +40207,8 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 			return load(sai_path) as Texture2D
 	if sid == "bag_of_holding" and int(it.get("bagged_hp", 0)) > 0:
 		sid = "bag_of_holding_closed"
+	if sid == "bounty" and bool(it.get("bounty_done", false)):
+		sid = "bounty_done"
 	if bool(it.get("cats_eye", false)):
 		if art != null:
 			var eye: Texture2D = art.item_tex("cats_eye_marble")

@@ -642,6 +642,31 @@
 			"locked_at": "2026-12-11",
 			"name": "Exhaustion"
 		},
+		"item:bounty": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Bounty"
+		},
 		"item:fan_knives": {
 			"fields": [
 				"name",
@@ -3103,6 +3128,31 @@
 			],
 			"locked_at": "2026-12-15",
 			"name": "Mouse"
+		},
+		"monster:bounty_hunter": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Bounty Hunter"
 		},
 		"monster:needleback": {
 			"fields": [

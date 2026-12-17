@@ -157,6 +157,8 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
+	"res://assets/dungeon/fx/monsters/bounty_hunter",
+	"res://assets/dungeon/fx/items/bounty",
 	"res://assets/dungeon/vfx/blizzard",
 	"res://assets/dungeon/fx/monsters/cloud_of_daggers",
 	"res://assets/dungeon/fx/monsters/goblin_queen",
@@ -263,6 +265,10 @@ const ITEM_PNG := {
 	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
+	"bounty": "res://assets/dungeon/items/bounty.png",
+	"bounty_done": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
 	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
 }
 
@@ -302,6 +308,7 @@ const MONSTER_FACES := {
 	"prism": "R",
 	"plague_doctor": "R",
 	"hired_hand": "R",
+	"bounty_hunter": "R",
 	"barkeep": "R",
 	"hydra": "R",
 	"triclops": "R",
@@ -398,6 +405,7 @@ const MONSTER_PNG := {
 	"druid": "res://assets/dungeon/extra/druid.png",
 	"mouse": "res://assets/dungeon/extra/mouse.png",
 	"magicat": "res://assets/dungeon/extra/magicat.png",
+	"bounty_hunter": "res://assets/dungeon/extra/bounty_hunter.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",
 	"oligarch": "res://assets/dungeon/extra/oligarch.png",
@@ -722,6 +730,17 @@ func monster_idle(card_id: String) -> Array:
 
 
 func monster_run(card_id: String) -> Array:
+	## Prefer dedicated run plates when present (Bounty Hunter courier walk).
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id != "":
+		for i in range(0, 8):
+			var t: Texture2D = _load_tex("res://assets/dungeon/anim/run/%s_run_f%d.png" % [id, i])
+			if t == null:
+				break
+			out.append(t)
+	if not out.is_empty():
+		return out
 	return monster_idle(card_id)
 
 
