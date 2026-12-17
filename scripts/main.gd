@@ -23624,7 +23624,7 @@ func _goblin_queen_clockwise_others(qi: int) -> Array[int]:
 
 
 func _goblin_queen_play_riot(qi: int) -> void:
-	## Command strip on her seat before the clockwise sweep (~430 ms).
+	## Command strip on her seat before the clockwise sweep (~215 ms at 2×).
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"goblin_queen_riot_cry")
 	if _qa_instant():
@@ -23639,12 +23639,12 @@ func _goblin_queen_play_riot(qi: int) -> void:
 	var at: Vector2 = _slice_from(qi)
 	if at == Vector2.ZERO or not at.is_finite():
 		return
-	## 64 native seat art at WHEEL_SPRITE_SCALE (2x → 128px). ~14 fps ≈ 430 ms / 6.
-	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 2.0, 14.0, 48)
+	## 64 native seat art at WHEEL_SPRITE_SCALE (2x → 128px). ~28 fps ≈ 215 ms / 6.
+	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 2.0, 28.0, 48)
 
 
-func _goblin_queen_play_hit(dest: int) -> void:
-	## Glaive hit burst on the target seat (6 × 50 ms).
+func _goblin_queen_play_hit_at(at: Vector2) -> void:
+	## Glaive hit burst (6 × 25 ms at 2×).
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"goblin_queen_glaive_hit")
 	if _qa_instant():
@@ -23656,12 +23656,16 @@ func _goblin_queen_play_hit(dest: int) -> void:
 		frames = art.fx_frames("goblin_queen_hit")
 	if frames.is_empty():
 		return
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, 4.0, 40.0, false, 49)
+
+
+func _goblin_queen_play_hit(dest: int) -> void:
 	var at: Vector2 = _slice_hp_pos(dest)
 	if at == Vector2.ZERO or not at.is_finite():
 		at = _slice_from(dest)
-	if at == Vector2.ZERO or not at.is_finite():
-		return
-	FX_ONESHOT.play(self, frames, at, 4.0, 20.0, false, 49)
+	_goblin_queen_play_hit_at(at)
 
 
 func _goblin_queen_apply_goblin_swap(index: int) -> void:
@@ -23718,46 +23722,84 @@ func _goblin_queen_riot_transform(index: int) -> void:
 		await spr.animation_finished
 
 
-func _goblin_queen_sweep(qi: int) -> void:
+func _goblin_queen_still_queen(qi: int) -> bool:
+	if phase != "fighting" or hp <= 0:
+		return false
 	if qi < 0 or qi >= wheel.size():
-		return
+		return false
 	var q: Dictionary = wheel[qi]
 	if str(q.get("card_id", "")) != "goblin_queen":
-		return
+		return false
 	if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+		return false
+	return true
+
+
+func _goblin_queen_hit_seat(qi: int, dest: int) -> void:
+	if not _goblin_queen_still_queen(qi):
+		return
+	if dest < 0 or dest >= wheel.size():
+		return
+	if int(wheel[dest].get("hp", 0)) <= 0:
+		return
+	var snap: int = int(wheel[qi].get("atk", 0))
+	_watch_thorns_seat = qi
+	_goblin_riot_active = true
+	_goblin_queen_play_hit(dest)
+	await _watch_attack(qi, dest, snap, 1, {})
+	_goblin_riot_active = false
+	_watch_thorns_seat = -1
+	_hide_hypno()
+	## Next seat ~50 ms later (hit strip itself is ~150 ms and non-blocking).
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.05).timeout
+
+
+func _goblin_queen_attack_player(qi: int) -> void:
+	## Real Attack against you. Fully blocking it beats her (normal Defeat, not Goblin).
+	if not _goblin_queen_still_queen(qi):
+		return
+	var m: Dictionary = wheel[qi]
+	_goblin_queen_play_hit_at(_hub_hp_pos())
+	await _announce_slice(qi, _hub_hp_pos(), false, true)
+	if not _goblin_queen_still_queen(qi):
+		return
+	m = wheel[qi]
+	var incoming: int = await _owner_attack(m, 1, 1, qi)
+	if hp <= 0:
+		return
+	if incoming > 0:
+		return
+	if not _goblin_queen_still_queen(qi):
+		return
+	if last_attacker_atk <= 0:
+		return
+	## Full Block beat: she leaves as a Defeat, not a Goblin transform.
+	m = wheel[qi]
+	m["hp"] = 0
+	wheel[qi] = m
+	_note_death(m)
+	await _maybe_slay_down(qi)
+
+
+func _goblin_queen_sweep(qi: int) -> void:
+	if not _goblin_queen_still_queen(qi):
 		return
 	var targets: Array[int] = _goblin_queen_clockwise_others(qi)
-	if targets.is_empty():
-		return
 	_log("on_resolve", "Goblin Riot")
-	## One command beat (riot strip + callout), then clockwise hits.
+	## One command beat (riot strip + callout), then clockwise others, herself, you.
 	await _goblin_queen_play_riot(qi)
 	await _announce_slice(qi, Vector2.INF, false, true)
 	for dest in targets:
-		if phase != "fighting" or hp <= 0:
+		if not _goblin_queen_still_queen(qi):
 			return
-		if qi < 0 or qi >= wheel.size():
-			return
-		q = wheel[qi]
-		if str(q.get("card_id", "")) != "goblin_queen":
-			return
-		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
-			return
-		if dest < 0 or dest >= wheel.size():
-			continue
-		if int(wheel[dest].get("hp", 0)) <= 0:
-			continue
-		var snap: int = int(wheel[qi].get("atk", 0))
-		_watch_thorns_seat = qi
-		_goblin_riot_active = true
-		_goblin_queen_play_hit(dest)
-		await _watch_attack(qi, dest, snap, 1, {})
-		_goblin_riot_active = false
-		_watch_thorns_seat = -1
-		_hide_hypno()
-		## Next seat ~100 ms later (hit strip itself is ~300 ms and non-blocking).
-		if get_tree() and not _qa_instant():
-			await get_tree().create_timer(0.10).timeout
+		await _goblin_queen_hit_seat(qi, dest)
+	if not _goblin_queen_still_queen(qi):
+		return
+	await _goblin_queen_hit_seat(qi, qi)
+	if not _goblin_queen_still_queen(qi):
+		return
+	await _goblin_queen_attack_player(qi)
 	_show_fight_portrait()
 
 

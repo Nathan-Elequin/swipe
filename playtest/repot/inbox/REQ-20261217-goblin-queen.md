@@ -12,14 +12,14 @@ entry: F5 playtest hub → Brand New / Middle Progress → force-face Goblin Que
 
 # Goblin Queen — Goblin Riot + unique art
 
-Cloud ship: Pool 4 tier 3 Boss `goblin_queen` (14 HP / 2 Attack, call Goblin Riot) with approved v2 art (64×64 seat like Cowardly King). Verify Use → riot command strip → clockwise glaive hits, lethal → Goblin transform at f2 (no Defeat), Silence off, Move no Riot.
+Cloud ship: Pool 4 tier 3 Boss `goblin_queen` (14 HP / 2 Attack, call Goblin Riot). Riot is 2× faster. After a Use she Attacks clockwise others, then herself, then you. Lethal hits become Goblins. If she leaves mid-sequence (often her self-hit), you are skipped. Full Block on her player Attack beats her (not a Goblin).
 
 ## What to verify
 
-- Facing or not: Use Shield with Goblin Queen on the wheel — riot pose on her seat, then Attacks every other living monster clockwise from the seat next to her.
-- A monster that would die from her hit plays the transform VFX and becomes a Goblin in place (Boss included); seat count stays 6; no Defeat tally / Flee from that transform.
-- Unique art on inspect / wheel / slash (not Spider Queen).
-- A Goblin neighbor takes no Attack damage from the Riot.
+- Use a counted Item with 0 Block: riot pose (faster), clockwise glaive, then her own seat, then she Attacks you.
+- A monster that would die from her hit becomes a Goblin in place; seat count stays 6; no Defeat tally from that transform.
+- If she would Defeat herself, she becomes a Goblin and you are not Attacked.
+- Shield / enough Block: she still sweeps the wheel, then her Attack on you is fully blocked and she is beaten (leaves, not a Goblin).
 - Quiet Bell on the Queen: Use an Item — no Riot.
 - Move left/right does not trigger Riot.
 

@@ -4986,7 +4986,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "When you Use an Item, I Attack ALL other Monsters. If I Defeat one, it becomes a Goblin.",
+			"ability": "When you Use an Item, I Attack EVERYONE. If I Defeat anyone, they become a Goblin.",
 			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4994,8 +4994,8 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "When you Use an Item, I Attack every other Monster. A Defeat becomes a Goblin.",
-			"flow": "After a counted Item Use fully resolves (hook after _run_dead_sweep in _after_item_resolved), every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her (index+1 walk / neighbor helpers — not raw array order from 0). Each hit uses the monster-on-monster Attack pipeline (_watch_attack / _deal_atk_at) so Goblin immunity, Bodyguard/Prism redirects, Needleback thorns, and Poison Frog poison apply as usual. Her Attack is not an Item Use (no Riot loop). If a hit would Defeat the landed target (any tier, Bosses included), transform that seat into a fresh Goblin instead (Phoenix Egg hatch style: keep slot only; reset poison/silence/marks; no mobs_defeated; no Defeat triggers; no undo freeze; no facing Flee/slay). Silenced Queen does not Riot. Two Queens: each sweeps once per Use and can hit each other.",
+			"explainer": "When you Use an Item, I Attack everyone (clockwise, then myself, then you). A Defeat becomes a Goblin.",
+			"flow": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack beats her as a normal Defeat, not a Goblin. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose, glaive, and seat gap play at 2× speed.",
 			"hp_base": 14,
 			"hp_formula": "",
 			"id": "goblin_queen",
@@ -5027,7 +5027,7 @@
 				"card_color",
 				"review"
 			],
-			"log_hint": "Use → Attack all others; Defeat becomes Goblin",
+			"log_hint": "Use → Attack everyone; Defeat becomes Goblin",
 			"mode_pool": "all",
 			"name": "Goblin Queen",
 			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Unique art wired. Do not touch Plague Doctor.",
@@ -5035,7 +5035,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Use an Item: I Attack all others. Defeat becomes a Goblin.",
+			"reminder": "Use an Item: I Attack everyone. Defeat becomes a Goblin.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",

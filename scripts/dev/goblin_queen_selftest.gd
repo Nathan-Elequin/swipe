@@ -25,6 +25,8 @@ func _initialize() -> void:
 	await _case_lethal_transforms_boss_no_defeat()
 	await _case_silence_blocks()
 	await _case_move_does_not_trigger()
+	await _case_self_lethal_skips_player()
+	await _case_full_block_beats_queen()
 	_finish()
 
 
@@ -43,7 +45,7 @@ func _catalog_contracts() -> bool:
 		bad,
 		"catalog_ability",
 		str(row.get("ability", ""))
-		== "When you Use an Item, I Attack ALL other Monsters. If I Defeat one, it becomes a Goblin."
+		== "When you Use an Item, I Attack EVERYONE. If I Defeat anyone, they become a Goblin."
 	) or bad
 	bad = _check(bad, "catalog_no_ATK_word", str(row.get("ability", "")).find("ATK") < 0) or bad
 	bad = _check(bad, "catalog_hp", int(row.get("hp_base", 0)) == 14) or bad
@@ -79,7 +81,28 @@ func _source_contracts() -> bool:
 	bad = _check(
 		bad,
 		"uses_watch_attack",
-		_fn_contains(src, "func _goblin_queen_sweep", "await _watch_attack(")
+		_fn_contains(src, "func _goblin_queen_hit_seat", "await _watch_attack(")
+	) or bad
+	bad = _check(
+		bad,
+		"hits_self_then_player",
+		_fn_contains(src, "func _goblin_queen_sweep", "await _goblin_queen_hit_seat(qi, qi)")
+		and _fn_contains(src, "func _goblin_queen_sweep", "await _goblin_queen_attack_player(qi)")
+	) or bad
+	bad = _check(
+		bad,
+		"player_real_attack",
+		_fn_contains(src, "func _goblin_queen_attack_player", "await _owner_attack(")
+	) or bad
+	bad = _check(
+		bad,
+		"full_block_beats",
+		_fn_contains(src, "func _goblin_queen_attack_player", "await _maybe_slay_down(qi)")
+	) or bad
+	bad = _check(
+		bad,
+		"riot_2x_fps",
+		_fn_contains(src, "func _goblin_queen_play_riot", "28.0")
 	) or bad
 	bad = _check(
 		bad,
@@ -235,6 +258,15 @@ func _use(id: String) -> bool:
 	return await _await_done(done, 45.0)
 
 
+func _riot() -> bool:
+	var done := {"v": false}
+	var wrap := func() -> void:
+		await lib.main._goblin_queen_riot_after_use()
+		done["v"] = true
+	wrap.call()
+	return await _await_done(done, 45.0)
+
+
 func _case_item_use_sweeps_clockwise() -> void:
 	var label := "item_use_sweeps_clockwise"
 	## Queen at seat 3. Clockwise others: 4, 5, 0, 1, 2. Attack 1 each.
@@ -251,6 +283,8 @@ func _case_item_use_sweeps_clockwise() -> void:
 	if qi != 3:
 		_fail(label, "queen should be seat 3, got %d" % qi)
 		return
+	main.blk = 0
+	main.hp = 10
 	_lock_stats(qi, 14, 1)
 	for i in main.wheel.size():
 		if i == qi:
@@ -263,8 +297,8 @@ func _case_item_use_sweeps_clockwise() -> void:
 		return
 	var before_defeated: int = int(main.mobs_defeated)
 	Engine.time_scale = 12.0
-	if not await _use("shield"):
-		_fail(label, "Shield use timed out")
+	if not await _riot():
+		_fail(label, "Riot timed out")
 		return
 	if str(main.wheel[4].get("card_id", "")) != "goblin":
 		_fail(label, "seat 4 (first clockwise) should be Goblin, got %s" % main.wheel[4].get("card_id"))
@@ -273,8 +307,11 @@ func _case_item_use_sweeps_clockwise() -> void:
 		if int(main.wheel[i].get("hp", -1)) != 7:
 			_fail(label, "seat %d HP want 7 got %s (clockwise sweep)" % [i, main.wheel[i].get("hp")])
 			return
-	if int(main.wheel[qi].get("hp", -1)) != 14:
-		_fail(label, "Queen should not hit herself")
+	if int(main.wheel[qi].get("hp", -1)) != 13:
+		_fail(label, "Queen should hit herself for 1 (want 13, got %s)" % main.wheel[qi].get("hp"))
+		return
+	if int(main.hp) != 9:
+		_fail(label, "Queen should Attack you for 1 (want HP 9, got %s)" % main.hp)
 		return
 	if int(main.mobs_defeated) != before_defeated:
 		_fail(label, "mobs_defeated changed on transform")
@@ -297,6 +334,8 @@ func _case_goblin_immune() -> void:
 	var main: Node = lib.main
 	var qi: int = _index_of("goblin_queen")
 	var gi: int = _index_of("goblin")
+	main.blk = 0
+	main.hp = 10
 	_lock_stats(qi, 14, 2)
 	_lock_stats(gi, 1, 3)
 	for i in main.wheel.size():
@@ -305,14 +344,20 @@ func _case_goblin_immune() -> void:
 		_lock_stats(i, 9, 0)
 	main._sync_wheel_stats()
 	Engine.time_scale = 12.0
-	if not await _use("shield"):
-		_fail(label, "Shield use timed out")
+	if not await _riot():
+		_fail(label, "Riot timed out")
 		return
 	if str(main.wheel[gi].get("card_id", "")) != "goblin":
 		_fail(label, "Goblin seat changed id")
 		return
 	if int(main.wheel[gi].get("hp", -1)) != 1:
 		_fail(label, "Goblin took Attack damage (want immune at 1 HP)")
+		return
+	if int(main.wheel[qi].get("hp", -1)) != 12:
+		_fail(label, "Queen should hit herself for 2 (want 12, got %s)" % main.wheel[qi].get("hp"))
+		return
+	if int(main.hp) != 8:
+		_fail(label, "Queen should Attack you for 2 (want HP 8, got %s)" % main.hp)
 		return
 	var golem_i: int = _index_of("golem")
 	if golem_i >= 0 and int(main.wheel[golem_i].get("hp", -1)) != 7:
@@ -333,6 +378,8 @@ func _case_lethal_transforms_boss_no_defeat() -> void:
 	var main: Node = lib.main
 	var qi: int = _index_of("goblin_queen")
 	var bi: int = _index_of("slime_boss")
+	main.blk = 0
+	main.hp = 10
 	_lock_stats(qi, 14, 3)
 	_lock_stats(bi, 2, 2)
 	for i in main.wheel.size():
@@ -343,14 +390,20 @@ func _case_lethal_transforms_boss_no_defeat() -> void:
 	var before_defeated: int = int(main.mobs_defeated)
 	var before_seats: int = main.wheel.size()
 	Engine.time_scale = 12.0
-	if not await _use("shield"):
-		_fail(label, "Shield use timed out")
+	if not await _riot():
+		_fail(label, "Riot timed out")
 		return
 	if str(main.wheel[bi].get("card_id", "")) != "goblin":
 		_fail(label, "Boss should become Goblin, got %s hp=%s" % [main.wheel[bi].get("card_id"), main.wheel[bi].get("hp")])
 		return
 	if int(main.wheel[bi].get("hp", -1)) != 1:
 		_fail(label, "fresh Goblin should have 1 HP, got %s" % main.wheel[bi].get("hp"))
+		return
+	if int(main.wheel[qi].get("hp", -1)) != 11:
+		_fail(label, "Queen should hit herself for 3 (want 11, got %s)" % main.wheel[qi].get("hp"))
+		return
+	if int(main.hp) != 7:
+		_fail(label, "Queen should Attack you for 3 (want HP 7, got %s)" % main.hp)
 		return
 	if int(main.mobs_defeated) != before_defeated:
 		_fail(label, "mobs_defeated bumped (Defeat side effect)")
@@ -444,6 +497,73 @@ func _case_move_does_not_trigger() -> void:
 			main.in_delve = false
 			return
 	main.in_delve = false
+	_pass(label)
+
+
+func _case_self_lethal_skips_player() -> void:
+	var label := "self_lethal_skips_player"
+	if not _stage(
+		["goblin_queen", "golem", "wizard", "bandit", "ogre", "skeleton"],
+		"golem",
+		["shield"]
+	):
+		_fail(label, "staging failed")
+		return
+	var main: Node = lib.main
+	var qi: int = _index_of("goblin_queen")
+	main.blk = 0
+	main.hp = 10
+	_lock_stats(qi, 1, 2)
+	for i in main.wheel.size():
+		if i == qi:
+			continue
+		_lock_stats(i, 8, 0)
+	main._sync_wheel_stats()
+	Engine.time_scale = 12.0
+	if not await _use("shield"):
+		_fail(label, "Shield use timed out")
+		return
+	if str(main.wheel[qi].get("card_id", "")) != "goblin":
+		_fail(label, "Queen should become Goblin on self-hit, got %s" % main.wheel[qi].get("card_id"))
+		return
+	if int(main.hp) != 10:
+		_fail(label, "player Attack should be skipped (want HP 10, got %s)" % main.hp)
+		return
+	_pass(label)
+
+
+func _case_full_block_beats_queen() -> void:
+	var label := "full_block_beats_queen"
+	if not _stage(
+		["goblin_queen", "golem", "wizard", "bandit", "ogre", "skeleton"],
+		"goblin_queen",
+		["shield"]
+	):
+		_fail(label, "staging failed")
+		return
+	var main: Node = lib.main
+	var qi: int = _index_of("goblin_queen")
+	main.blk = 20
+	main.hp = 10
+	_lock_stats(qi, 14, 2)
+	for i in main.wheel.size():
+		if i == qi:
+			continue
+		_lock_stats(i, 8, 0)
+	main._sync_wheel_stats()
+	Engine.time_scale = 12.0
+	if not await _use("shield"):
+		_fail(label, "Shield use timed out")
+		return
+	if int(main.hp) != 10:
+		_fail(label, "full Block should soak (want HP 10, got %s)" % main.hp)
+		return
+	if qi >= 0 and qi < main.wheel.size() and str(main.wheel[qi].get("card_id", "")) == "goblin_queen" and int(main.wheel[qi].get("hp", 0)) > 0:
+		_fail(label, "full Block should beat the Queen, still living %s hp=%s" % [main.wheel[qi].get("card_id"), main.wheel[qi].get("hp")])
+		return
+	if qi >= 0 and qi < main.wheel.size() and str(main.wheel[qi].get("card_id", "")) == "goblin":
+		_fail(label, "full Block beat should not turn her into a Goblin")
+		return
 	_pass(label)
 
 
