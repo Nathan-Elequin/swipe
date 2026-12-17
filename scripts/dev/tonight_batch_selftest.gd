@@ -51,7 +51,7 @@ func _run() -> void:
 	) or failed
 	var spin_i: int = main_src.find("func _speed_demon_on_spin")
 	if spin_i >= 0:
-		var spin_fn: String = main_src.substr(spin_i, 2400)
+		var spin_fn: String = main_src.substr(spin_i, 2800)
 		failed = _check(
 			failed,
 			"spin announces slice",
@@ -65,7 +65,9 @@ func _run() -> void:
 		failed = _check(
 			failed,
 			"spin poison step when moves > 0",
-			spin_fn.find("_gain_player_poison") >= 0 and spin_fn.find("await _radiate_causal") >= 0
+			spin_fn.find("_gain_player_poison") >= 0
+			and spin_fn.find("_add_monster_poison") >= 0
+			and spin_fn.find("await _radiate_causal") >= 0
 		) or failed
 		failed = _check(
 			failed,
@@ -295,6 +297,14 @@ func _run() -> void:
 		"echo can_use reads last_discarded",
 		main_src.find("fighting and not last_discarded_item.is_empty()") >= 0
 	) or failed
+	var rows_i: int = main_src.find("func _face_rows")
+	if rows_i >= 0:
+		var rows_fn: String = main_src.substr(rows_i, 900)
+		failed = _check(
+			failed,
+			"echo hotbar does not paint copied effect glyphs",
+			rows_fn.find("return _face_rows(copied") < 0
+		) or failed
 
 	## --- Hammock: heal ghost + heal-at-cap beat ---
 	failed = _check(

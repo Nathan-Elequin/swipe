@@ -18,6 +18,7 @@ const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
 ## Hotbar plate.
 const CARD_W := 172.0
 const CARD_H := 148.0
@@ -91,6 +92,7 @@ var _steal_tex: Texture2D
 var _press_from: Vector2 = Vector2.ZERO
 var _holding: bool = false
 var _echo_mark: TextureRect
+var _token_chip: TextureRect
 var _stone: ColorRect
 var _playable: bool = false
 var _guarding: bool = false
@@ -901,6 +903,28 @@ func _clear_warn_chip_if(text: String) -> void:
 	if _warn_chip != null and _warn_chip.text == text:
 		_warn_chip.visible = false
 		_warn_chip.text = ""
+
+
+func set_token_chip(on: bool) -> void:
+	if _token_chip == null:
+		_token_chip = TextureRect.new()
+		_token_chip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_token_chip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_token_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_token_chip.texture_filter = TEXTURE_FILTER_NEAREST
+		_token_chip.custom_minimum_size = Vector2(22, 22)
+		_token_chip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_token_chip.offset_left = 3
+		_token_chip.offset_top = 3
+		_token_chip.offset_right = 25
+		_token_chip.offset_bottom = 25
+		_token_chip.z_index = 9
+		_overlay_host().add_child(_token_chip)
+		var chip: Texture2D = load("res://assets/ui/keyword/kw_chip_halo_9.png") as Texture2D
+		if chip == null:
+			chip = load("res://assets/ui/keyword/kw_curse.png") as Texture2D
+		_token_chip.texture = chip
+	_token_chip.visible = on
 
 
 func set_echo_mark(tex: Texture2D) -> void:
@@ -2742,10 +2766,30 @@ func play_draft_pick_seal() -> void:
 	## Wax press on a chosen draft card, then hold the still seal.
 	_ensure_draft_stamp_fx()
 	_draft_stamp_fx.visible = true
-	_draft_stamp_fx.play("press")
 	_place_draft_fx()
+	var sc: float = _draft_stamp_fx.scale.x
+	_draft_stamp_fx.play("press")
+	_cue_draft_pick_seal()
 	if not _draft_stamp_fx.animation_finished.is_connected(_on_draft_press_done):
 		_draft_stamp_fx.animation_finished.connect(_on_draft_press_done, CONNECT_ONE_SHOT)
+	if JUICE.reduce_motion_on(self):
+		_draft_stamp_fx.rotation = 0.0
+		_draft_stamp_fx.scale = Vector2(sc, sc)
+		return
+	_draft_stamp_fx.rotation = deg_to_rad(-16.0)
+	_draft_stamp_fx.scale = Vector2(sc * 1.7, sc * 1.7)
+	pivot_offset = size * 0.5
+	var slam := JUICE_UI.process_tween(self)
+	if slam != null:
+		slam.set_parallel(true)
+		slam.tween_property(_draft_stamp_fx, "scale", Vector2(sc, sc), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		slam.tween_property(_draft_stamp_fx, "rotation", 0.0, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var rest: Vector2 = _rest_scale if _rest_scale != Vector2.ZERO else Vector2.ONE
+	var card_tw := JUICE_UI.process_tween(self)
+	if card_tw != null:
+		card_tw.tween_property(self, "scale", Vector2(rest.x * 1.10, rest.y * 0.86), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		card_tw.tween_property(self, "scale", rest * 1.05, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		card_tw.tween_property(self, "scale", rest, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func show_draft_leftbehind() -> void:
@@ -2754,6 +2798,13 @@ func show_draft_leftbehind() -> void:
 	_draft_stamp_fx.visible = true
 	_draft_stamp_fx.play("left")
 	_place_draft_fx()
+	if JUICE.reduce_motion_on(self):
+		return
+	var sc: float = _draft_stamp_fx.scale.x
+	_draft_stamp_fx.scale = Vector2(sc * 0.55, sc * 0.55)
+	var tw := JUICE_UI.process_tween(self)
+	if tw != null:
+		tw.tween_property(_draft_stamp_fx, "scale", Vector2(sc, sc), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func play_recycle_return() -> void:
@@ -2856,10 +2907,22 @@ func _place_draft_fx() -> void:
 
 func _draft_stamp_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
-	_add_once(sf, "press", "res://assets/ui/draft/pick_seal_press_f%d.png", 4, 1.0 / 0.08)
+	## 4 frames at 0.056s each (~30% faster than the old 0.08s).
+	_add_once(sf, "press", "res://assets/ui/draft/pick_seal_press_f%d.png", 4, 1.0 / 0.056)
 	_add_still(sf, "seal", "res://assets/ui/draft/pick_seal.png")
 	_add_still(sf, "left", "res://assets/ui/draft/draft_leftbehind.png")
 	return sf
+
+
+func _cue_draft_pick_seal() -> void:
+	if not is_inside_tree():
+		return
+	var main: Node = get_tree().root.get_node_or_null("Main")
+	if main == null:
+		return
+	var sfx = main.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"ui.draft_pick_seal")
 
 
 func _recycle_return_frames() -> SpriteFrames:

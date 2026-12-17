@@ -180,13 +180,14 @@ func _check_spin_threats_only() -> bool:
 	]
 	var threat: Dictionary = HOVER.spin_threat_ids(wheel, hotbar, 3, 2)
 	var kinds: Dictionary = threat.get("kinds", {})
-	for id in ["speed_demon", "plague_doctor", "lurker", "spider_queen", "oligarch", "cursed_scroll", "player_poison"]:
+	for id in ["speed_demon", "plague_doctor", "spider_queen", "oligarch", "cursed_scroll", "player_poison"]:
 		failed = _check(failed, "spin includes %s" % id, kinds.has(id)) or failed
+	failed = _check(failed, "is_spin_threat collector", HOVER.is_spin_threat_id("collector")) or failed
+	failed = _check(failed, "spin excludes lurker", not kinds.has("lurker")) or failed
+	failed = _check(failed, "is_spin_threat rejects lurker", not HOVER.is_spin_threat_id("lurker")) or failed
 	for benign in ["cleric", "boomerang", "marble", "spinning_top", "hex"]:
 		failed = _check(failed, "spin excludes %s" % benign, not kinds.has(benign)) or failed
 		failed = _check(failed, "is_spin_threat rejects %s" % benign, not HOVER.is_spin_threat_id(benign)) or failed
-	var lurker: Dictionary = kinds.get("lurker", {})
-	failed = _check(failed, "lurker spin label uses exhaustion count", str(lurker.get("label", "")) == "+2/+2") or failed
 	return failed
 
 

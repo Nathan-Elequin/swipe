@@ -1046,6 +1046,10 @@ func sprout_anim(state: String) -> Array:
 
 
 func item_tex(card_id: String) -> Texture2D:
+	if card_id == "shrapnel_crossbow":
+		return item_tex("crossbow")
+	if card_id == "shrapnel_longbow":
+		return item_tex("longbow")
 	if extra_items.has(card_id) and extra_items[card_id] != null:
 		return extra_items[card_id]
 	var name: String = str(ITEM_STEM.get(card_id, ""))

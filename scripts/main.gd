@@ -199,6 +199,7 @@ const ITEM_OPS := {
 	"poison_flask": {"kind": "mark_poison", "n": 4},
 	"healing_potion": {"kind": "passive"},
 	"crossbow": {"kind": "atk_neighbor", "n": 4},
+	"shrapnel_crossbow": {"kind": "atk_neighbor", "n": 4},
 	"pocketwatch": {"kind": "hypnotize"},
 	"double_axe": {"kind": "atk_cleave", "n": 2},
 	"victory_flask": {"kind": "heal_kills"},
@@ -213,6 +214,7 @@ const ITEM_OPS := {
 	"lollipop": {"kind": "lollipop"},
 	"grief_jar": {"kind": "blk_siphon"},
 	"longbow": {"kind": "atk_opposite", "n": 5},
+	"shrapnel_longbow": {"kind": "atk_opposite", "n": 5},
 	"lantern": {"kind": "heal_keep", "n": 1},
 	"mirror_shard": {"kind": "blk_last"},
 	"caltrops": {"kind": "atk_zero"},
@@ -10047,6 +10049,7 @@ func _make_monster(id: String) -> Dictionary:
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"hydra_heads": 0,
+		"hydra_hp_bonus": 0,
 		"winded_swings": 1,
 		"hungry_heads_done": false,
 		"gaze_done": false,
@@ -10239,7 +10242,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust
 					s["hp"] = int(s["hp"]) + dust
 				var growth_q: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_q += int(s.get("lurker_bonus", 0))
+				growth_q += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
 				if growth_q > 0:
 					s["hp_max"] = int(s["hp_max"]) + growth_q
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre)
@@ -10276,7 +10279,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust2
 					s["hp"] = int(s["hp"]) + dust2
 				var growth_n: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_n += int(s.get("lurker_bonus", 0))
+				growth_n += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
 				if growth_n > 0:
 					s["hp_max"] = int(s["hp_max"]) + growth_n
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre2)
@@ -10327,7 +10330,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			if hold_atk != hold_hp:
 				_sfx_ability("slime_boss")
 	else:
-		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0))
+		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
 		if bonus > 0:
 			var missing: int = maxi(0, hold_max - hold_hp)
 			s["hp_max"] = int(s["hp_max"]) + bonus
@@ -14088,6 +14091,8 @@ func _on_spin() -> void:
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
+		await _apply_collector_bags_on_spin()
+	if phase == "fighting":
 		await _apply_cultist_pacts_on_spin()
 	if phase == "fighting":
 		await _apply_juggernaut_on_spin()
@@ -14548,8 +14553,8 @@ func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 
 func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 	## Hornet / Hydra heads / Mound: slash portrait + ability oneshot per swing,
-	## unless the monster is flagged portrait_once_per_chain (Shambling Mound):
-	## then slash once at hit 0 and later swings keep lunges / damage only.
+	## unless hits > 3 (or portrait_once_per_chain): slash once at hit 0,
+	## later swings keep lunges / damage only.
 	if index < 0 or index >= wheel.size():
 		return
 	var mid: String = str(wheel[index].get("card_id", ""))
@@ -14579,6 +14584,7 @@ func _apply_resolve_hits(token: int = -1) -> int:
 	# Done still takes the normal hit. Spin and items are extra swings.
 	var hits: int = _hit_count(facing_index)
 	var total: int = 0
+	_slash_long_repeat_begin(hits)
 	for h in range(hits):
 		if hp <= 0 or _undo_stale(token):
 			break
@@ -14604,6 +14610,7 @@ func _apply_resolve_hits(token: int = -1) -> int:
 			break
 		if hits > 1 and h < hits - 1:
 			await get_tree().create_timer(JUICE.scaled_beat(0.04, h + 1)).timeout
+	_slash_long_repeat_end()
 	if _undo_stale(token):
 		return total
 	if hp > 0 and not _fungal_stop_fight and (phase == "fighting" or phase == "slaying"):
@@ -20933,7 +20940,8 @@ func _speed_demon_on_spin() -> void:
 			var poison_at: Vector2 = _player_poison_pos()
 			await _radiate_causal(from_pos, poison_at, "nitrous_toxide", true, "speed_demon")
 			_gain_player_poison(n)
-			_log("on_spin", "Nitrous Toxide — Poison +%d now %d" % [n, player_poison])
+			_add_monster_poison(seat, n)
+			_log("on_spin", "Nitrous Toxide — Poison +%d now %d (you and Speed Demon)" % [n, player_poison])
 			if get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
 				await get_tree().create_timer(0.12).timeout
 		elif nitrous_drop != null and nitrous_drop.has_method("clear_fade"):
@@ -22462,6 +22470,8 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
 	if card.has_method("set_curse"):
 		card.set_curse(_item_is_curse(pal_it))
+	if card.has_method("set_token_chip"):
+		card.set_token_chip(_is_shrapnel_bow(pal_it))
 	if card.has_method("set_shroud"):
 		card.set_shroud(bool(it.get("shrouded", false)))
 	if card.has_method("set_num_color"):
@@ -23098,6 +23108,16 @@ func _sfx_item_use(item_id: String) -> void:
 	if sfx == null or not sfx.has_method("play_event"):
 		return
 	sfx.play_event(StringName("item.use.%s" % iid))
+
+
+func _slash_long_repeat_begin(expected: int) -> void:
+	if ability_slash != null and ability_slash.has_method("begin_long_repeat"):
+		ability_slash.begin_long_repeat(expected)
+
+
+func _slash_long_repeat_end() -> void:
+	if ability_slash != null and ability_slash.has_method("end_long_repeat"):
+		ability_slash.end_long_repeat()
 
 
 func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, release_early: bool = true, dur_scale: float = 1.0) -> void:
@@ -25476,13 +25496,30 @@ func _shrapnel_is_target(it: Dictionary, gun_uid: int) -> bool:
 	return _atk_blk_item_value(it) > 0
 
 
+func _is_shrapnel_bow(it: Dictionary) -> bool:
+	var id: String = str(it.get("card_id", ""))
+	return id == "shrapnel_crossbow" or id == "shrapnel_longbow"
+
+
+func _shrapnel_art_id(card_id: String) -> String:
+	if card_id == "shrapnel_crossbow":
+		return "crossbow"
+	if card_id == "shrapnel_longbow":
+		return "longbow"
+	return card_id
+
+
 ## Scorpion-style rebuild: clear, keep uid, set ops.n, rewrite Ability with the number.
 ## Arrow Head still adds on use via _atk_with_head — do not bake it into ops.n.
 func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
 	var keep_uid: int = int(it.get("uid", -1))
 	var pick: String = bow_id
-	if pick != "crossbow" and pick != "longbow":
-		pick = "crossbow" if rng.randf() < 0.5 else "longbow"
+	if pick == "crossbow":
+		pick = "shrapnel_crossbow"
+	elif pick == "longbow":
+		pick = "shrapnel_longbow"
+	if pick != "shrapnel_crossbow" and pick != "shrapnel_longbow":
+		pick = "shrapnel_crossbow" if rng.randf() < 0.5 else "shrapnel_longbow"
 	var fresh: Dictionary = _make_item(pick)
 	it.clear()
 	for k in fresh.keys():
@@ -25495,12 +25532,12 @@ func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
 		ops = ops.duplicate(true)
 	ops["n"] = n
 	it["ops"] = ops
-	if pick == "crossbow":
+	if pick == "shrapnel_crossbow":
 		it["ability"] = "Deal %d Attack to a Neighboring enemy." % n
-		it["explainer"] = "(Attack %d) Neighbor" % n
+		it["explainer"] = "(Attack %d) Neighbor. Leaves when the dungeon ends." % n
 	else:
 		it["ability"] = "Deal %d Attack to the monster directly across from you." % n
-		it["explainer"] = "(Attack %d) opposite" % n
+		it["explainer"] = "(Attack %d) opposite. Leaves when the dungeon ends." % n
 
 
 const _SHRAPNEL_FRAME_S := 0.06 ## 60 ms/frame for fire + transform VFX.
@@ -27982,15 +28019,12 @@ func _apply_hydra_on_spin() -> bool:
 		_hide_hypno()
 		if hp <= 0:
 			return false
-		## Extra Attack is granted the moment the bite Defeats someone, before the
+		## Extra Attack and +2 HP the moment the bite Defeats someone, before the
 		## empty seat is filled (Bodyguard refill, dungeon-deck seat, collapse).
 		var defeated: bool = _hydra_bite_defeated(dest_uid, dest_id, dest_fled, dest_hp_before, snap)
 		h_i = _index_of_seat(h_uid)
 		if defeated and h_i >= 0 and h_i < wheel.size() and str(wheel[h_i].get("card_id", "")) == "hydra":
-			wheel[h_i]["hydra_heads"] = int(wheel[h_i].get("hydra_heads", 0)) + 1
-			_log("on_resolve", "Hungry Heads  +1 swing")
-			await _hydra_multiattack_pop(h_i)
-			_refresh()
+			await _hydra_gain_from_defeat(h_i)
 		await _slay_dead_after_watch()
 		h_i = _index_of_seat(h_uid)
 		## Facing seat left (aimed Neighbor or Bodyguard who took the hit for them).
@@ -28007,6 +28041,28 @@ func _apply_hydra_on_spin() -> bool:
 	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
 		_show_fight_portrait()
 	return false
+
+
+func _hydra_gain_from_defeat(h_i: int) -> void:
+	## Hungry Heads: Defeat someone with Hydra's Attack → +2 HP and +1 swing.
+	if h_i < 0 or h_i >= wheel.size():
+		return
+	if str(wheel[h_i].get("card_id", "")) != "hydra":
+		return
+	if int(wheel[h_i].get("hp", 0)) <= 0:
+		return
+	var hp_before: int = int(wheel[h_i].get("hp", 0))
+	wheel[h_i]["hydra_heads"] = int(wheel[h_i].get("hydra_heads", 0)) + 1
+	wheel[h_i]["hydra_hp_bonus"] = int(wheel[h_i].get("hydra_hp_bonus", 0)) + 2
+	_log("on_resolve", "Hungry Heads  +2 HP  +1 swing")
+	_sync_wheel_stats()
+	var hp_after: int = int(wheel[h_i].get("hp", 0))
+	if wheel_view != null and wheel_view.has_method("punch_hp"):
+		wheel_view.punch_hp(h_i)
+	if hp_after != hp_before:
+		await _play_stat_count(h_i, true, hp_before, hp_after, _slice_hp_pos(h_i))
+	await _hydra_multiattack_pop(h_i)
+	_refresh()
 
 
 func _hydra_multiattack_pop(index: int) -> void:
@@ -28269,12 +28325,12 @@ func _minotaur_on_full_block() -> void:
 			dest = _slice_from(idx)
 		await _radiate_causal(shield_at, dest, "stubborn", true, "minotaur", ds)
 		var atk_before: int = int(wheel[idx].get("atk", 0))
-		wheel[idx]["minotaur_bonus"] = int(wheel[idx].get("minotaur_bonus", 0)) + 1
+		wheel[idx]["minotaur_bonus"] = int(wheel[idx].get("minotaur_bonus", 0)) + 2
 		if bool(wheel[idx].get("spin_locked", false)):
-			wheel[idx]["atk"] = int(wheel[idx].get("atk", 0)) + 1
+			wheel[idx]["atk"] = int(wheel[idx].get("atk", 0)) + 2
 			if wheel[idx].has("atk_innate"):
-				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 1
-		_log("on_resolve", "Minotaur +1 Attack")
+				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
+		_log("on_resolve", "Minotaur +2 Attack")
 		_sync_wheel_stats()
 		var atk_after: int = int(wheel[idx].get("atk", 0))
 		await _play_stat_count(idx, false, atk_before, atk_after, shield_at)
@@ -28426,58 +28482,11 @@ func _exhaustion_hand_fly_in(it: Dictionary, from: Vector2) -> void:
 
 
 func _apply_lurker_on_spin() -> void:
-	## Portrait first → beams from Exhaustion cards → HP/ATK count-up.
-	var n: int = _exhaustion_count()
-	if n <= 0:
-		return
-	var grew: Array = []
-	for i in range(wheel.size()):
-		if str(wheel[i].get("card_id", "")) != "lurker":
-			continue
-		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
-			continue
-		grew.append(i)
-	if grew.is_empty():
-		return
-	_mark_on_spin_causal()
-	var exh_from: Array = []
-	for it in hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if str(it.get("card_id", "")) != "exhaustion":
-			continue
-		var card_at: Vector2 = _item_card_global(int(it.get("uid", -1)))
-		if card_at == Vector2.ZERO:
-			card_at = _hotbar_card_global(int(it.get("uid", -1)))
-		if card_at != Vector2.ZERO:
-			exh_from.append(card_at)
-	var announced := false
-	for gi in grew:
-		var gidx: int = int(gi)
-		if ability_slash != null and not _qa_instant():
-			await _announce_slice(gidx, Vector2.INF, false, true)
-			announced = true
-		var dest: Vector2 = _slice_from(gidx)
-		if dest == Vector2.ZERO:
-			dest = _slice_atk_pos(gidx)
-		for fi in exh_from.size():
-			await _radiate_causal(exh_from[fi], dest, "drag_down", fi == 0, "lurker")
-		var hp_before: int = int(wheel[gidx].get("hp", 0))
-		var atk_before: int = int(wheel[gidx].get("atk", 0))
-		wheel[gidx]["lurker_bonus"] = int(wheel[gidx].get("lurker_bonus", 0)) + n
-		if bool(wheel[gidx].get("spin_locked", false)):
-			wheel[gidx]["atk"] = int(wheel[gidx].get("atk", 0)) + n
-			if wheel[gidx].has("atk_innate"):
-				wheel[gidx]["atk_innate"] = int(wheel[gidx].get("atk_innate", 0)) + n
-			wheel[gidx]["hp"] = int(wheel[gidx].get("hp", 0)) + n
-			wheel[gidx]["hp_max"] = int(wheel[gidx].get("hp_max", 0)) + n
-		_log("on_spin", "Lurker +%s HP and Attack (Exhaustion)" % n)
-		_sync_wheel_stats()
-		var origin: Vector2 = exh_from[0] if not exh_from.is_empty() else dest
-		await _play_stat_count(gidx, true, hp_before, int(wheel[gidx].get("hp", 0)), origin)
-		await _play_stat_count(gidx, false, atk_before, int(wheel[gidx].get("atk", 0)), origin)
-	if not announced:
-		_sfx_ability("lurker")
+	## 2026-12-17 nerf: Lurker no longer grows HP/ATK on Spin.
+	## Move still grants Exhaustion via _flush_lurker_exhaustion after each step.
+	## Quiet Bell still skips that grant. This helper stays as a no-op so Spin
+	## order and self-tests keep a named hook without a leftover growth pass.
+	return
 
 
 func _merchant_ask() -> void:
@@ -30729,7 +30738,7 @@ func _collector_alive_indices(except: int = -1) -> Array[int]:
 
 
 ## Bag a defeated OTHER enemy at pre-lethal HP (Bag of Holding peer into hotbar).
-## Each living Collector then loses 3 HP. The bag is an ordinary item gain:
+## Collector no longer loses HP or Attack. The bag is an ordinary item gain:
 ## a hand over the cap must discard down to that cap before the fight continues.
 func _collector_bag_defeated(index: int) -> void:
 	if index < 0 or index >= wheel.size():
@@ -30748,7 +30757,6 @@ func _collector_bag_defeated(index: int) -> void:
 		pre = maxi(1, int(m.get("hp_max", 1)))
 	for _ci in collectors:
 		await _collector_spawn_bag(m, pre)
-	await _collector_bag_self_cost(collectors)
 
 
 func _collector_spawn_bag(m: Dictionary, pre_hp: int) -> void:
@@ -30791,46 +30799,66 @@ func _collector_spawn_bag(m: Dictionary, pre_hp: int) -> void:
 		await _enforce_hand_cap()
 
 
-## After Bagging another Defeat, each living Collector loses 3 HP and 2 Attack.
-func _collector_bag_self_cost(collectors: Array[int]) -> void:
-	if collectors.is_empty():
+## Spin Collector: discard every loaded Bag (shown HP > 0) and chip Collector
+## that many HP, one bag at a time. Empty Bags stay. A drafted Bag that currently
+## holds a monster counts. Quiet Bell / Silence skips this.
+func _apply_collector_bags_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
 		return
-	_sfx_ability("collector_tax")
-	for ci in collectors:
-		if ci < 0 or ci >= wheel.size():
+	var face: Dictionary = wheel[facing_index]
+	if str(face.get("card_id", "")) != "collector":
+		return
+	if _is_silenced(face) or int(face.get("hp", 0)) <= 0:
+		return
+	var bag_uids: Array = []
+	var bag_vals: Array = []
+	var bag_from: Array[Vector2] = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
 			continue
-		if str(wheel[ci].get("card_id", "")) != "collector":
+		if str(it.get("card_id", "")) != "bag_of_holding":
 			continue
-		if _is_silenced(wheel[ci]) or int(wheel[ci].get("hp", 0)) <= 0:
+		if bool(it.get("spent", false)):
 			continue
-		var before_hp: int = int(wheel[ci].get("hp", 0))
-		_log("on_resolve", "Collector −3 HP (New Specimen)")
-		await _announce_slice(ci, _slice_hp_pos(ci))
-		if ci < 0 or ci >= wheel.size():
+		if not _bag_is_loaded(it):
 			continue
-		if str(wheel[ci].get("card_id", "")) != "collector":
-			continue
-		await _chip_hp(ci, 3)
-		if ci < 0 or ci >= wheel.size():
-			continue
-		var delta: int = int(wheel[ci].get("hp", 0)) - before_hp
-		if delta != 0:
-			await _play_stat_delta(ci, true, delta)
-		if ci < 0 or ci >= wheel.size():
-			continue
-		if str(wheel[ci].get("card_id", "")) != "collector":
-			continue
-		if int(wheel[ci].get("hp", 0)) <= 0:
-			continue
-		var before_atk: int = int(wheel[ci].get("atk", 0))
-		wheel[ci]["specimen_cut"] = int(wheel[ci].get("specimen_cut", 0)) + 2
-		var after_atk: int = maxi(0, before_atk - 2)
-		wheel[ci]["atk"] = after_atk
-		var atk_delta: int = after_atk - before_atk
-		if atk_delta != 0:
-			_log("on_resolve", "Collector −2 Attack (New Specimen)")
-			await _play_stat_delta(ci, false, atk_delta)
+		bag_uids.append(int(it.get("uid", -1)))
+		bag_vals.append(int(it.get("bagged_hp", 0)))
+		bag_from.append(_item_card_global(int(it.get("uid", -1))))
+	if bag_uids.is_empty():
+		return
+	_slash_long_repeat_begin(bag_uids.size())
+	var qi: int = facing_index
+	var bag_i: int = 0
+	while bag_i < bag_uids.size():
+		if qi < 0 or qi >= wheel.size():
+			break
+		if str(wheel[qi].get("card_id", "")) != "collector" or int(wheel[qi].get("hp", 0)) <= 0:
+			break
+		var uid: int = int(bag_uids[bag_i])
+		var dmg: int = maxi(0, int(bag_vals[bag_i]))
+		var from: Vector2 = bag_from[bag_i] if bag_i < bag_from.size() else Vector2.ZERO
+		_log("discard", "Bag of Holding")
+		await _toss_item(uid, false, false, false, false)
+		if dmg > 0:
+			var ds: float = JUICE.repeat_dur_scale(bag_i)
+			await _announce_slice(qi, _slice_hp_pos(qi), false, true, ds)
+			if qi < 0 or qi >= wheel.size() or str(wheel[qi].get("card_id", "")) != "collector":
+				break
+			var before_hp: int = int(wheel[qi].get("hp", 0))
+			_log("on_resolve", "Collector −%s HP (New Specimen)" % dmg)
+			_sfx_ability("collector")
+			await _chip_hp(qi, dmg)
+			if qi >= 0 and qi < wheel.size() and str(wheel[qi].get("card_id", "")) == "collector":
+				var delta: int = int(wheel[qi].get("hp", 0)) - before_hp
+				if delta != 0:
+					await _play_stat_delta(qi, true, delta, from)
+		bag_i += 1
+	_slash_long_repeat_end()
 	await _run_dead_sweep()
+	if _seat_is_dead_monster(facing_index):
+		await _force_clear_dead_facing()
+	_refresh()
 
 
 func _fight_portrait_index() -> int:
@@ -33083,6 +33111,9 @@ func _blood_threshes(index: int) -> bool:
 func _shark_attack_player(index: int) -> int:
 	var total: int = 0
 	var zeros: int = 0
+	## Blood Thresh can retry up to 5 zero-damage swings — long enough to skip
+	## later slash portraits after the first.
+	_slash_long_repeat_begin(5)
 	while hp > 0 and index >= 0 and index < wheel.size() and int(wheel[index].get("hp", 0)) > 0:
 		var m: Dictionary = wheel[index]
 		var ds: float = JUICE.repeat_dur_scale(zeros)
@@ -33090,13 +33121,16 @@ func _shark_attack_player(index: int) -> int:
 		var incoming: int = await _owner_attack(m, zeros + 1, 0, index)
 		total += incoming
 		if incoming > 0:
+			_slash_long_repeat_end()
 			return total
 		zeros += 1
 		if zeros >= 5:
 			await _shark_net_death(index)
+			_slash_long_repeat_end()
 			return total
 		if get_tree():
 			await get_tree().create_timer(JUICE.scaled_beat(0.04, zeros)).timeout
+	_slash_long_repeat_end()
 	return total
 
 
@@ -33108,6 +33142,8 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 	var stop_defeat: bool = false
 	var overkill: int = 0
 	_wrecking_track = true
+	## Cap 10 > 3: Goblin (and any other) slash portrait once, then swings only.
+	_slash_long_repeat_begin(cap)
 	while swings < cap and hp > 0 and phase == "fighting":
 		if facing_index < 0 or facing_index >= wheel.size():
 			break
@@ -33122,12 +33158,14 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 			_log("atk", last_atk_line)
 		if ended or hp <= 0:
 			_wrecking_track = false
+			_slash_long_repeat_end()
 			return true
 		if _wrecking_swing_defeat:
 			stop_defeat = true
 			overkill = _wrecking_swing_overkill
 			break
 	_wrecking_track = false
+	_slash_long_repeat_end()
 	_wrecking_swing_defeat = false
 	_wrecking_swing_overkill = 0
 	if stop_defeat and overkill > 0 and hp > 0 and phase == "fighting":
@@ -33512,11 +33550,11 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			var step := "move_l" if _shuriken_dir_of(it) == 1 else "move_r"
 			var hit := n if n.is_valid_int() else "3"
 			return [[_fg("icon", "", "", "", "", step), _fg("impact", hit)]]
-		"crossbow":
+		"crossbow", "shrapnel_crossbow":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", n)]]
 		"double_axe":
 			return [[_fg("impact", n), _fg("icon", "", "", "", "", "cleave")]]
-		"longbow":
+		"longbow", "shrapnel_longbow":
 			return [[_fg("impact", n), _fg("icon", "", "", "", "", "far")]]
 		"spiked_flail":
 			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("impact", n)]]
@@ -34825,6 +34863,9 @@ func _item_rank(it: Dictionary) -> int:
 	var view: Dictionary = _item_view(it)
 	var k: String = str(view.get("kind", ""))
 	var fill: Color = view.get("fill", Color.BLACK)
+	## Shrapnel bows: black token plates sit after Attack / yellow / Block / Defeat.
+	if _is_shrapnel_bow(it):
+		return 5
 	if _is_yellow_fill(fill):
 		return 1
 	if k == "ATK":
@@ -40396,6 +40437,7 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 		sid = "bag_of_holding_closed"
 	if sid == "bounty" and bool(it.get("bounty_done", false)):
 		sid = "bounty_done"
+	sid = _shrapnel_art_id(sid)
 	if bool(it.get("cats_eye", false)):
 		if art != null:
 			var eye: Texture2D = art.item_tex("cats_eye_marble")
@@ -40462,6 +40504,10 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	if card.has_method("set_passive_icons"):
 		card.set_passive_icons(null, null, false)
 	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
+	if card.has_method("set_token_chip"):
+		card.set_token_chip(_is_shrapnel_bow(pal_it))
+	if card.has_method("set_curse"):
+		card.set_curse(_item_is_curse(pal_it))
 	## Hotbar Brand New / uncollected: matte (no draft_glow). Door offer still uses phase glow.
 	if card.has_method("set_draft_glow"):
 		card.set_draft_glow(false)

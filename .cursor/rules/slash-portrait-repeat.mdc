@@ -1,0 +1,34 @@
+---
+description: Slash portrait plays once when the same follow-up animation would repeat more than three times
+alwaysApply: true
+---
+
+# Slash portrait on long repeats
+
+Locked **2026-12-17**. Feel / animation only. Does not change combat numbers.
+
+If an effect plays a slash portrait and then would repeat **the same following animation more than three times** in one resolution, play that slash portrait **once**, then keep it off for the rest of that resolution.
+
+## Do
+
+1. Count the follow-up (swing, lunge, miss tell, retry), not different abilities in the same fight.
+2. If that follow-up would play **4 or more** times: first slash portrait on, every later one of the same monster off until the resolution ends.
+3. If it would play **1–3** times: every slash still plays (Hornet twice, Hydra three times).
+4. The follow-up itself still plays and still speeds up. Only the slash cut-in turns off.
+
+## Worked example
+
+Wrecking Ball into Goblin: Goblin’s evasive slash portrait once, then the remaining swings with no Goblin cut-in.
+
+Same idea for Shambling Mound Self Deconstruct and Shark Blood Thresh when those chains run long.
+
+## Code
+
+- `JuiceCombat.SLASH_FULL_REPEAT_MAX` / `slash_once_when_long_repeat` / `should_announce_multi_swing`
+- `ability_slash.begin_long_repeat` / `should_skip_monster_slash` around the repeating loop
+
+## Don't
+
+- Don’t skip Hornet’s second slash or Hydra’s third.
+- Don’t skip a different monster’s first slash later in the same fight after the loop ended.
+- Don’t turn off the swing / hit / miss animation — only the repeating slash portrait.

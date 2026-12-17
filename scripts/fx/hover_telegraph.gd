@@ -297,7 +297,7 @@ static func block_would_be_full(blk_now: int, gain: int, face_atk: int, pierce: 
 static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, moves_left: int) -> Dictionary:
 	var seats: Array = []
 	var kinds: Dictionary = {} ## id -> Array of seat indices or meta
-	for id in ["speed_demon", "plague_doctor", "lurker", "cursed_scroll", "spider_queen", "oligarch"]:
+	for id in ["speed_demon", "plague_doctor", "cursed_scroll", "spider_queen", "oligarch", "collector"]:
 		var found: Array = _wheel_seats_by_id(wheel, id)
 		if id == "cursed_scroll":
 			## Cursed Scroll is an item in hand that punishes on Spin.
@@ -314,11 +314,10 @@ static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, mov
 				label = "+%d Pois" % maxi(0, moves_left) if moves_left > 0 else "Poison"
 			"plague_doctor":
 				label = "+1 Pois"
-			"lurker":
-				var n: int = _exhaustion_n(hotbar)
-				label = "+%d/+%d" % [n, n] if n > 0 else "+0/+0"
 			"spider_queen":
 				label = "+Egg"
+			"collector":
+				label = "Bags"
 			"oligarch":
 				label = "Force"
 		kinds[id] = {"seats": found, "label": label}
@@ -332,7 +331,7 @@ static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, mov
 
 static func is_spin_threat_id(card_id: String) -> bool:
 	match card_id:
-		"speed_demon", "plague_doctor", "lurker", "cursed_scroll", "spider_queen", "oligarch", "player_poison":
+		"speed_demon", "plague_doctor", "cursed_scroll", "spider_queen", "oligarch", "collector", "player_poison":
 			return true
 		_:
 			return false
@@ -391,7 +390,7 @@ static func item_links_spec(wheel: Array, hotbar: Array, facing: int, it: Dictio
 		if block_would_be_full(blk_now, block_gain, face_atk, pierce):
 			for i in _wheel_seats_by_id(wheel, "minotaur"):
 				seats.append(i)
-				entries.append({"kind": "minotaur", "seat": i, "label": "+1 ATK", "color_key": "warn"})
+				entries.append({"kind": "minotaur", "seat": i, "label": "+2 ATK", "color_key": "warn"})
 		if facing >= 0 and _living(face) and str(face.get("card_id", "")) == "eel":
 			seats.append(facing)
 			entries.append({"kind": "eel", "seat": facing, "label": "−%d" % maxi(0, block_gain), "color_key": "warn"})
@@ -453,7 +452,7 @@ static func take_links_spec(wheel: Array, hotbar: Array, facing: int, player_hp:
 			entries.append({"kind": "ogre", "seat": facing, "label": "Self", "color_key": "warn"})
 		"minotaur":
 			seats.append(facing)
-			entries.append({"kind": "minotaur", "seat": facing, "label": "+1?", "color_key": "warn"})
+			entries.append({"kind": "minotaur", "seat": facing, "label": "+2?", "color_key": "warn"})
 		"druid":
 			seats.append(facing)
 			entries.append({"kind": "druid", "seat": facing, "label": "Heal", "color_key": "good"})

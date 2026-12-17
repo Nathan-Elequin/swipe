@@ -85,9 +85,11 @@ func _check_chain_sim() -> bool:
 	failed = _check(failed, "hornet portraits == 2", int(hornet.get("portraits", -1)) == 2) or failed
 	failed = _check(failed, "hornet attacks == 2", int(hornet.get("attacks", -1)) == 2) or failed
 	failed = _check(failed, "hornet hit1 still announces", JUICE.should_announce_multi_swing("hornet_swarm", 1, 2)) or failed
-	## Hydra heads (3 swings) still per-swing.
+	## Hydra heads (3 swings) still per-swing. Four or more is slash-once.
 	var hydra: Dictionary = JUICE.sim_multi_hit_chain("hydra", 3)
 	failed = _check(failed, "hydra portraits == 3", int(hydra.get("portraits", -1)) == 3) or failed
+	var four: Dictionary = JUICE.sim_multi_hit_chain("hydra", 4)
+	failed = _check(failed, "4-hit hydra portraits == 1", int(four.get("portraits", -1)) == 1) or failed
 	return failed
 
 

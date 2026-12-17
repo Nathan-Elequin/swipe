@@ -205,6 +205,45 @@
 			"type": "I"
 		},
 		{
+			"ability": "Deal 4 Attack to a Neighboring enemy.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "token",
+			"count": 1,
+			"defined": "Same hit as mill Crossbow. Created only by Shrapnel Gun. Token: drops at dungeon end, 0 soup pips, not a Curse.",
+			"exceptions": "Token. Not a Curse. Mill Crossbow is unchanged.",
+			"explainer": "(Attack 4) Neighbor. Leaves when the dungeon ends.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": true
+			},
+			"flow": "Same hit as mill Crossbow. Created only by Shrapnel Gun. Token: drops at dungeon end, 0 soup pips, not a Curse. Black plate. Copies stay tokens.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "shrapnel_crossbow",
+			"log_hint": "Shrapnel Crossbow",
+			"mode_pool": "all",
+			"name": "Shrapnel Crossbow",
+			"notes": "Token Common (rank 1). Not drafted. Shrapnel Gun creates it. Reuses Crossbow art plus a chip overlay until unique art lands.",
+			"ops": {
+				"kind": "atk_neighbor",
+				"n": 4
+			},
+			"poc": false,
+			"pool": -1,
+			"priority": 3,
+			"rarity": "common",
+			"reminder": "Does not feed the soup pot.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "I"
+		},
+		{
 			"ability": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
 			"atk_base": null,
 			"atk_formula": "",
@@ -240,6 +279,45 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
+			"type": "I"
+		},
+		{
+			"ability": "Deal 5 Attack to the monster directly across from you.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "token",
+			"count": 1,
+			"defined": "Same hit as mill Longbow. Created only by Shrapnel Gun. Token: drops at dungeon end, 0 soup pips, not a Curse.",
+			"exceptions": "Token. Not a Curse. Mill Longbow is unchanged.",
+			"explainer": "(Attack 5) opposite. Leaves when the dungeon ends.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": true
+			},
+			"flow": "Same hit as mill Longbow. Created only by Shrapnel Gun. Token: drops at dungeon end, 0 soup pips, not a Curse. Black plate. Copies stay tokens.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "shrapnel_longbow",
+			"log_hint": "Shrapnel Longbow",
+			"mode_pool": "all",
+			"name": "Shrapnel Longbow",
+			"notes": "Token Common (rank 1). Not drafted. Shrapnel Gun creates it. Reuses Longbow art plus a chip overlay until unique art lands.",
+			"ops": {
+				"kind": "atk_opposite",
+				"n": 5
+			},
+			"poc": false,
+			"pool": -1,
+			"priority": 3,
+			"rarity": "common",
+			"reminder": "Does not feed the soup pot.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
 			"type": "I"
 		},
 		{
@@ -3183,7 +3261,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "ale_flagon",
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3220,7 +3298,7 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -5191,7 +5269,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"ability": "Attack 5 repeatedly until Defeating an Enemy. Overkill damage hits you.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": false,
@@ -5981,7 +6059,7 @@
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "lich",
-			"locked_at": "2026-12-15",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6010,7 +6088,7 @@
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 5,
+			"pool": 4,
 			"priority": 4,
 			"rarity": "starter",
 			"reminder": "Defeat chips 1. No other HP loss.",
@@ -8341,29 +8419,29 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain an extra Attack.",
+			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain 2 HP and an Additional Attack.",
 			"atk": {
-				"base": 3
+				"base": 4
 			},
-			"atk_base": 3,
+			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Hungry Heads",
 			"card_color": "",
 			"count": 1,
-			"defined": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. Whenever that Attack Defeats someone (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
-			"exceptions": "Pool 5. Hungry Heads 2026-11-12. Every Spin. Random Neighbor. Every Attack uses 1 + hydra_heads. Defeat adds a head for later Attacks. Art existing.",
-			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain an extra Take swing.",
+			"defined": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head and no HP. Whenever that Attack Defeats someone (dead, fled, Egg), I gain 2 HP (hydra_hp_bonus, no printed cap) and +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing or HP. Quiet Bell: I do not bite; swings and HP I already gained stay. No living Neighbor: skip. Printed Attack 4. Printed HP 8. Pool 5 Boss.",
+			"exceptions": "Pool 5 Boss. Hungry Heads 2026-12-17: Defeat also +2 HP. Every Attack uses 1 + hydra_heads. Defeat adds a head and 2 HP immediately. Art existing.",
+			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and an extra Take swing.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. Whenever that Attack Defeats someone (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
+			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head and no HP. Whenever that Attack Defeats someone (dead, fled, Egg), I gain 2 HP (hydra_hp_bonus, no printed cap) and +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing or HP. Quiet Bell: I do not bite; swings and HP I already gained stay. No living Neighbor: skip. Printed Attack 4. Printed HP 8. Pool 5 Boss.",
 			"hp": {
-				"base": 10
+				"base": 8
 			},
-			"hp_base": 10,
+			"hp_base": 8,
 			"hp_formula": "",
 			"id": "hydra",
 			"locked_at": "2026-12-17",
@@ -8388,20 +8466,20 @@
 				"log_hint",
 				"review"
 			],
-			"log_hint": "On Spin: Attack a random Neighbor. Defeat: +1 Take swing",
+			"log_hint": "On Spin: Attack a random Neighbor. Defeat: +2 HP and +1 Take swing",
 			"mode_pool": "all",
 			"name": "Hydra",
-			"notes": "Pool 5. Hungry Heads 2026-11-12. Every Spin. Random Neighbor. Every Attack uses 1 + hydra_heads. Defeat adds a head immediately, before the seat fills. Art existing.",
+			"notes": "Pool 5 Boss. Hungry Heads 2026-12-17: Defeat also +2 HP. Every Attack uses 1 + hydra_heads. Defeat adds a head and 2 HP immediately, before the seat fills. Art existing.",
 			"ops": {},
 			"poc": false,
 			"pool": 5,
-			"priority": 3,
+			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "On Spin, Attack a Neighbor. Defeats someone: extra Take swing.",
+			"reminder": "On Spin, Attack a Neighbor. Defeats someone: +2 HP and an extra Take swing.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
+			"tier": 3,
 			"type": "M"
 		},
 		{
@@ -10248,7 +10326,7 @@
 			"notes": "Rework 2026-11-12 — 6 HP / 6 ATK. Dark Matter covers neighbors and the dungeon-deck top. Item Shroud is gone.",
 			"ops": {},
 			"poc": false,
-			"pool": 4,
+			"pool": 5,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -10259,32 +10337,32 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.",
+			"ability": "When you Defeat any other enemy, I Bag it for you. When you Spin me, Discard all Bags and deal Damage equal to their value.",
 			"atk": {
-				"base": 10
+				"base": 9
 			},
-			"atk_base": 10,
+			"atk_base": 9,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "New Specimen",
 			"card_color": "",
 			"count": 1,
-			"defined": "Bag any other defeated enemy at pre-lethal HP (Bag of Holding–style into hotbar); Defeat still resolves; never Bags self. After Bagging, I lose 3 HP and 2 Attack (Attack stops at 0). Quiet Bell turns this off. Discard without Use no longer harms me.",
+			"defined": "Bag any other defeated enemy at pre-lethal HP (Bag of Holding–style into hotbar); Defeat still resolves; never Bags self. Collector does not lose HP or Attack. Spinning me discards every loaded Bag (shown HP on the hotbar, including a drafted Bag that currently holds a monster) one by one and deals that number to me. Empty Bags stay. Quiet Bell skips On Spin.",
 			"exceptions": "Monster4 2026-11-06 Pixel art (still C + facing A 64×64; idle = facing plate duplicated f0–f3, gens deferred). Combat live 2026-11-06 — New Specimen Bag-on-Defeat (pre-lethal). Balance Nov8 — Bag costs Collector −3 HP; discard tax removed. 2026-11-12 — base Attack 10; each Bag also costs 2 Attack.",
-			"explainer": "Defeat other: Bag at pre-lethal HP; I lose 3 HP and 2 Attack",
+			"explainer": "Defeat other: Bag at pre-lethal HP. Spin me: discard Bags one by one and deal each bag's shown value.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Bag any other defeated enemy at pre-lethal HP (Bag of Holding–style into hotbar); Defeat still resolves; never Bags self. After Bagging, I lose 3 HP and 2 Attack (Attack stops at 0). Quiet Bell turns this off. Discard without Use no longer harms me.",
+			"flow": "Bag any other defeated enemy at pre-lethal HP (Bag of Holding–style into hotbar); Defeat still resolves; never Bags self. Collector does not lose HP or Attack. Spinning me discards every loaded Bag (shown HP on the hotbar, including a drafted Bag that currently holds a monster) one by one and deals that number to me. Empty Bags stay. Quiet Bell skips On Spin.",
 			"hp": {
-				"base": 15
+				"base": 14
 			},
-			"hp_base": 15,
+			"hp_base": 14,
 			"hp_formula": "",
 			"id": "collector",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10306,7 +10384,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Defeat other→Bag; Collector −3 HP and −2 Attack",
+			"log_hint": "Defeat other→Bag. Spin me: discard Bags, deal their value",
 			"mode_pool": "all",
 			"name": "Collector",
 			"notes": "Monster4 2026-11-06 Pixel art (still C + facing A 64×64; idle = facing plate duplicated f0–f3, gens deferred). Combat live 2026-11-06 — New Specimen Bag-on-Defeat (pre-lethal). Balance Nov8 — Bag costs Collector −3 HP; discard tax removed. 2026-11-12 — base Attack 10; each Bag also costs 2 Attack.",
@@ -10323,7 +10401,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"ability": "On Spin, you and I both Gain Poison equal to your Moves, then you Gain 2 Moves.",
 			"atk": {
 				"base": 7
 			},
@@ -10333,22 +10411,22 @@
 			"call_name": "Nitrous Toxide",
 			"card_color": "",
 			"count": 1,
-			"defined": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
+			"defined": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you and this Speed Demon both Gain Poison equal to current Moves. Player Poison and his Poison both bill on a later Spin (Glass Asp / facing Poison). Then you Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
 			"exceptions": "Pool 4 T3. Every-Spin player Poison = Moves, then +2 Moves. Art pending (convertible demon).",
-			"explainer": "Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
+			"explainer": "Each Spin: you and I both Gain Poison equal to your Moves, then you Gain 2 Moves.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you Gain player Poison equal to current Moves. That Poison bills on a later Spin (Glass Asp). Then Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
+			"flow": "Quiet Bell skips On Spin. On every real Spin while he is alive (Smoke, Flee, auto-spin, landing — not Grappling Hook), if not silenced: you and this Speed Demon both Gain Poison equal to current Moves. Player Poison and his Poison both bill on a later Spin (Glass Asp / facing Poison). Then you Gain 2 Moves. Two demons each fire in wheel order (the second reads Moves after the first's +2).",
 			"hp": {
 				"base": 6
 			},
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "speed_demon",
-			"locked_at": "2026-12-15",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10516,7 +10594,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "Each time you Block any attack, I Gain +1 Atk",
+			"ability": "Each time you Block any attack, I Gain +2 Atk",
 			"atk": {
 				"base": 3
 			},
@@ -10527,23 +10605,23 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +1 Attack until that Minotaur is Defeated. Hornet: +1 per fully blocked swing. Net 0 Attack still counts if you had Block.",
+			"defined": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +2 Attack until that Minotaur is Defeated. Hornet: +2 per fully blocked swing. Net 0 Attack still counts if you had Block.",
 			"exceptions": "Art: minotaur. Paper Fight 2026-12-11. Pool after answers.",
-			"explainer": "Each full Block of an attack: I Gain +1 Atk",
+			"explainer": "Each full Block of an attack: I Gain +2 Atk",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +1 Attack until that Minotaur is Defeated. Hornet: +1 per fully blocked swing. Net 0 Attack still counts if you had Block.",
+			"flow": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +2 Attack until that Minotaur is Defeated. Hornet: +2 per fully blocked swing. Net 0 Attack still counts if you had Block.",
 			"hp": {
-				"base": 6
+				"base": 5
 			},
-			"hp_base": 6,
+			"hp_base": 5,
 			"hp_formula": "",
 			"id": "minotaur",
 			"kind": "monster",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10650,7 +10728,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Move, Gain Exhaustion. On Spin, I Gain +1 HP and ATK for each Exhaustion you have",
+			"ability": "When you Move, Gain 1 Exhaustion",
 			"atk": {
 				"base": 5
 			},
@@ -10661,15 +10739,15 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Each spent Move step (same as Crab; Gain Move is not Move): each living unsilenced Lurker grants 1 Exhaustion (Rust-style copies) after the move/item resolves. Every Spin while Lurker is alive: Lurker Gains +1 HP and +1 Attack per Exhaustion in hand. Quiet Bell skips.",
-			"exceptions": "Art: eldritch lanky slenderman abomination. Paper Fight 2026-12-11. Pool after answers.",
-			"explainer": "Move: Gain Exhaustion. Spin: +1 HP and ATK per Exhaustion",
+			"defined": "Each spent Move step (same as Crab; Gain Move is not Move): each living unsilenced Lurker grants 1 Exhaustion (Rust-style copies) after the move/item resolves. Quiet Bell skips. No Spin growth.",
+			"exceptions": "Pool 5 Elite. Nerf 2026-12-17: Move Exhaustion only; no Spin HP/ATK growth. Art: eldritch lanky slenderman abomination.",
+			"explainer": "When you Move, Gain 1 Exhaustion",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Each spent Move step (same as Crab; Gain Move is not Move): each living unsilenced Lurker grants 1 Exhaustion (Rust-style copies) after the move/item resolves. Every Spin while Lurker is alive: Lurker Gains +1 HP and +1 Attack per Exhaustion in hand. Quiet Bell skips.",
+			"flow": "Each spent Move step (same as Crab; Gain Move is not Move): each living unsilenced Lurker grants 1 Exhaustion (Rust-style copies) after the move/item resolves. Quiet Bell skips. Lurker does not grow on Spin.",
 			"hp": {
 				"base": 5
 			},
@@ -10677,7 +10755,7 @@
 			"hp_formula": "",
 			"id": "lurker",
 			"kind": "monster",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10699,21 +10777,21 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Move grants Exhaustion; grows on Spin per Exhaustion",
+			"log_hint": "Move: Gain 1 Exhaustion",
 			"mode_pool": "all",
 			"name": "Lurker",
-			"notes": "Art: eldritch lanky slenderman abomination. Paper Fight 2026-12-11. Pool after answers.",
+			"notes": "Pool 5 Elite. Nerf 2026-12-17: Move Exhaustion only; no Spin HP/ATK growth. Art: eldritch lanky slenderman abomination.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
 			"pool": 5,
-			"priority": 2,
+			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 3,
+			"tier": 2,
 			"type": "M"
 		},
 		{

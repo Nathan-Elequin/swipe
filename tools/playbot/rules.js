@@ -62,6 +62,9 @@ const ITEMS = {
   crossbow:       { rank: 2, atk: true, num: () => 4,                                      // 4 Atk to a Neighbor.
                     target: (s, i) => s.wheel[i].hp > 0 && !atkImmune(s.wheel[i]),
                     onTarget: (s, i) => { hitAt(s, i, 4); spend(s); } },
+  shrapnel_crossbow: { rank: 1, atk: true, num: (s, h) => h.n || 4,
+                    target: (s, i) => s.wheel[i].hp > 0 && !atkImmune(s.wheel[i]),
+                    onTarget: (s, i, h) => { hitAt(s, i, (h && h.n) || 4); spend(s); } },
   victory_flask:  { rank: 2, num: (s) => 1 + s.mobsDefeated,                               // Heal 1 + monsters Defeated this dungeon.
                     use: (s) => { heal(s, 1 + s.mobsDefeated); spend(s); } },
   breastplate:    { rank: 3, blkItem: true, use: (s) => { gainBlk(s, 2); keep(s); } },     // Block 2; Keep if you lose HP this fight.
@@ -88,6 +91,9 @@ const ITEMS = {
                     use: (s, h) => { gainBlk(s, h.jar || 0); spend(s); } },
   longbow:        { rank: 2, atk: true, own: true, num: () => 5, can: (s) => opposite(s) >= 0,           // 5 Atk to the monster directly across.
                     use: (s) => { const i = opposite(s); hitAt(s, i, 5); spend(s);
+                      if (!s.dead && s.wheel[i] && s.wheel[i].hp <= 0) slayDown(s, i); } },
+  shrapnel_longbow: { rank: 1, atk: true, own: true, num: (s, h) => h.n || 5, can: (s) => opposite(s) >= 0,
+                    use: (s, h) => { const i = opposite(s); hitAt(s, i, (h && h.n) || 5); spend(s);
                       if (!s.dead && s.wheel[i] && s.wheel[i].hp <= 0) slayDown(s, i); } },
   lantern:        { rank: 3, num: (s, h) => h.n || 1, use: (s, h) => {                      // Heal N, then N+1. Keep if still missing HP.
                       heal(s, h.n || 1);
@@ -197,7 +203,7 @@ const ITEMS = {
                         else if (h.id === 'breastplate') n = 2;
                         else if (h.id === 'lucky_nickel') n = 6;
                         if (!(n > 0)) continue;
-                        h.id = 'crossbow'; // bot: always Crossbow (game is 50/50 Crossbow/Longbow)
+                        h.id = 'shrapnel_crossbow'; // bot: always Shrapnel Crossbow (game is 50/50)
                         h.n = n;
                       }
                       spend(s);
