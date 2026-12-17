@@ -33595,11 +33595,11 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"cleaver":
 			return [[_fg("impact", n if n != "" else "4"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
 		"wrecking_ball":
-			var wreck_prev: Dictionary = _wrecking_preview(5, 10)
-			var wreck_hit: String = n if n != "" else "5"
-			if bool(wreck_prev.get("ok", false)) and int(wreck_prev.get("swings", 0)) > 0:
-				return [[_fg("impact", "%s×%d" % [wreck_hit, int(wreck_prev["swings"])])]]
-			return [[_fg("impact", wreck_hit), _fg("icon", "", "", "", "", "grow")]]
+			## Shark loop-burst language: Attack N on atk_burst_loop (not swing-count text in one pip).
+			var wreck_hit: String = str(int(view.get("n", 5)))
+			if wreck_hit == "0":
+				wreck_hit = "5"
+			return [[_fg("impact_loop", wreck_hit)]]
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
 		"fan_knives":

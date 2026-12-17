@@ -27,6 +27,17 @@ func _run() -> void:
 	failed = _check("ban_pip_wired", FACE.path_for("ban").find("pip_ban") >= 0) or failed
 	failed = _check("copy_pip_wired", FACE.path_for("copy").find("pip_copy") >= 0) or failed
 	failed = _check("heal_not_poison", FACE.path_for("heal").find("heart_full") >= 0) or failed
+	## Wrecking Ball: Shark loop-burst (atk_burst_loop), Attack N only — no "5×swings" pip.
+	failed = _check("impact_loop_png", FACE.path_for("impact_loop").find("atk_burst_loop") >= 0) or failed
+	failed = _check("impact_loop_exists", ResourceLoader.exists(FACE.path_for("impact_loop"))) or failed
+	var wreck_arm := _face_arm(main_src, "wrecking_ball")
+	failed = _check("wrecking_face_arm", wreck_arm != "") or failed
+	failed = _check("wrecking_impact_loop", wreck_arm.find("impact_loop") >= 0) or failed
+	failed = _check(
+		"wrecking_no_times_pip",
+		wreck_arm.find("%s×%d") < 0 and wreck_arm.find("%d×%d") < 0 and wreck_arm.find("×%d") < 0
+	) or failed
+	failed = _check("wrecking_no_grow_fallback", wreck_arm.find("grow") < 0) or failed
 
 	## Stat-read tips (Dec 11): Bracers read neighbor Attack → burst tip, not red ring.
 	failed = _check("read_atk_right_png", FACE.path_for("read_atk_right").ends_with("read_atk_right.png")) or failed
