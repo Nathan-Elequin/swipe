@@ -965,6 +965,8 @@ var deck_draw_fx
 var _deck_draw_fx_armed_pick: bool = false
 ## Scratch for deck-draw FX callbacks (seat / flip / present) — avoids multiline lambdas in dicts.
 var _deck_draw_fx_ctx: Dictionary = {}
+## True while finish_drop runs in parallel with the loot fly-to-hand.
+var _deck_draw_drop_inflight: bool = false
 var hotbar_wrap: MarginContainer
 var btn_wrap: MarginContainer
 var hotbar_panel: PanelContainer
@@ -2009,6 +2011,11 @@ func _build_ui() -> void:
 	ability_slash.setup(art)
 	if DECK_DRAW_FX.is_enabled():
 		deck_draw_fx = DECK_DRAW_FX.attach(slash_layer)
+		if deck_draw_fx != null:
+			if deck_draw_fx.has_signal("hang_hover_changed"):
+				deck_draw_fx.hang_hover_changed.connect(_on_deck_draw_hang_hover)
+			if deck_draw_fx.has_signal("hang_right_clicked"):
+				deck_draw_fx.hang_right_clicked.connect(_on_deck_draw_hang_right_click)
 	if ability_slash.has_signal("drain_finished"):
 		ability_slash.drain_finished.connect(_on_slash_drain_finished)
 	intent_plate = INTENT_PLATE.new()
@@ -7925,7 +7932,7 @@ func _delve_recover_stranded(reason: String) -> void:
 	await _delve_abort_to_cabin(reason)
 
 
-func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false) -> bool:
+func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false, on_picked: Callable = Callable()) -> bool:
 	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
 		return false
 	var picked: Dictionary = {}
@@ -8036,6 +8043,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			"kind": "item",
 			"offered": _telem_offered(pair_snap),
 		})
+		## Kick the monster fall as soon as the loot is chosen (overlaps fly-to-hand).
+		if on_picked.is_valid():
+			on_picked.call()
 		break
 	FRAME_METRICS.span_begin("draft_to_hotbar")
 	await _delve_commit_item(picked, replace_if_full, flyer)
@@ -8499,13 +8509,15 @@ func _fill_delve_hole(i: int) -> void:
 			pt,
 			true,
 			false,
-			true
+			true,
+			Callable(self, "_deck_draw_kick_drop_on_pick")
 		)
 		if _undo_stale(token):
 			return
 		if not took:
 			if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 				deck_draw_fx.halt()
+			_deck_draw_drop_inflight = false
 			_deck_draw_fx_ctx.clear()
 			if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 				dungeon_deck_ui.fx_abort()
@@ -8775,6 +8787,11 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"seated": false,
 		"loot": will_loot,
 	}
+	_deck_draw_drop_inflight = false
+	var avoid := Rect2()
+	if delve_draft_ui != null and delve_draft_ui.visible:
+		avoid = delve_draft_ui.get_global_rect()
+	var hub_c: Vector2 = wheel_rect.get_center() if wheel_rect.size.x > 1.0 else Vector2.ZERO
 	var result: Dictionary = await deck_draw_fx.play({
 		"sfx": sfx,
 		"deck": dungeon_deck_ui,
@@ -8787,15 +8804,19 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		"monster_tex": mtex,
 		"monster_name": "?" if mystery_draw else mname,
 		"item_dests": item_dests,
+		"avoid_rect": avoid,
+		"wheel_center": hub_c,
 		"stale": Callable(self, "_deck_draw_fx_stale"),
 		"on_present_draft": Callable(self, "_deck_draw_fx_present"),
 		"on_seat": Callable(self, "_deck_draw_fx_seat"),
 		## Per-side: left 780–860, right 860–940 (flyer back half, then face open).
 		"on_flip_item": Callable(self, "_deck_draw_fx_flip_item"),
 		"on_input_ready": Callable(self, "_deck_draw_fx_input_ready"),
+		"on_punch": Callable(self, "_deck_draw_fx_punch_hub"),
 	})
 	if _undo_stale(token):
 		_deck_draw_fx_armed_pick = false
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 			dungeon_deck_ui.fx_abort()
@@ -8900,6 +8921,29 @@ func _deck_draw_pending_loot() -> bool:
 	return bool(_deck_draw_fx_ctx.get("loot", false))
 
 
+func _deck_draw_kick_drop_on_pick() -> void:
+	## Fire-and-forget: fall starts immediately; loot fly-to-hand continues in parallel.
+	if _deck_draw_drop_inflight:
+		return
+	if deck_draw_fx == null or not deck_draw_fx.has_method("is_awaiting_drop"):
+		return
+	if not bool(deck_draw_fx.is_awaiting_drop()):
+		return
+	_deck_draw_drop_inflight = true
+	_deck_draw_run_drop()
+
+
+func _deck_draw_run_drop() -> void:
+	if deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
+		await deck_draw_fx.finish_drop()
+	_deck_draw_drop_inflight = false
+
+
+func _deck_draw_fx_punch_hub() -> void:
+	if wheel_view != null and wheel_view.has_method("punch_hub"):
+		wheel_view.punch_hub()
+
+
 func _deck_draw_commit_after_loot() -> void:
 	var token: int = int(_deck_draw_fx_ctx.get("token", -1))
 	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
@@ -8908,11 +8952,24 @@ func _deck_draw_commit_after_loot() -> void:
 	if _undo_stale(token):
 		if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 			deck_draw_fx.halt()
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		return
-	if deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
-		await deck_draw_fx.finish_drop()
+	## Prefer the drop kicked on pick; otherwise start it now (tokens / fallback).
+	if _deck_draw_drop_inflight:
+		while _deck_draw_drop_inflight and is_instance_valid(self):
+			if _undo_stale(token):
+				_deck_draw_drop_inflight = false
+				_deck_draw_fx_ctx.clear()
+				return
+			await get_tree().process_frame
+	elif deck_draw_fx != null and deck_draw_fx.has_method("finish_drop"):
+		if deck_draw_fx.has_method("is_awaiting_drop") and bool(deck_draw_fx.is_awaiting_drop()):
+			_deck_draw_drop_inflight = true
+			await deck_draw_fx.finish_drop()
+			_deck_draw_drop_inflight = false
 	if _undo_stale(token):
+		_deck_draw_drop_inflight = false
 		_deck_draw_fx_ctx.clear()
 		return
 	if not bool(_deck_draw_fx_ctx.get("seated", false)):
@@ -8927,6 +8984,7 @@ func _deck_draw_commit_after_loot() -> void:
 			return
 	await _deck_draw_fx_enter_gains(index)
 	_deck_draw_fx_ctx.clear()
+	_deck_draw_drop_inflight = false
 	if phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "spinning":
 		await _maybe_leech_takeovers()
 
@@ -15478,6 +15536,7 @@ func _undo_kill_motion() -> void:
 	if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
 		deck_draw_fx.halt()
 	_deck_draw_fx_armed_pick = false
+	_deck_draw_drop_inflight = false
 	_deck_draw_fx_ctx.clear()
 	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_abort"):
 		dungeon_deck_ui.fx_abort()
@@ -36648,6 +36707,61 @@ func _fill_inspect_from_slice(index: int) -> void:
 			port = frames[0]
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", str(s.get("card_id", "")), _monster_plate_look(s, rule))
 	_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
+
+
+func _on_deck_draw_hang_hover(on: bool) -> void:
+	if on:
+		_fill_inspect_from_hanging_arriver()
+	else:
+		_idle_inspect()
+
+
+func _on_deck_draw_hang_right_click() -> void:
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	if nid == "":
+		return
+	_on_monster_right_click(nid)
+
+
+func _fill_inspect_from_hanging_arriver() -> void:
+	## Same plate as a seated monster, for the overhead hang during pick-two.
+	if _cabin_up():
+		_hide_fight_hover()
+		return
+	if not PlaytestUx.hover_inspect_allowed(phase):
+		_idle_inspect()
+		return
+	if fly_tip == null:
+		return
+	var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
+	var index: int = int(_deck_draw_fx_ctx.get("index", -1))
+	if nid == "":
+		_idle_inspect()
+		return
+	if inspect:
+		inspect.visible = false
+	var at: Vector2 = Vector2.INF
+	if deck_draw_fx != null and deck_draw_fx.has_method("hang_center_global"):
+		at = deck_draw_fx.hang_center_global()
+	elif wheel_view != null and index >= 0 and wheel_view.has_method("slice_portrait_global"):
+		at = wheel_view.slice_portrait_global(index)
+	if _index_beside_active_phantom(index):
+		fly_tip.show_text("?", "")
+		_place_fly(null, at)
+		return
+	var s: Dictionary = _make_monster(nid)
+	s["slot"] = SLOT_ORDER[index] if index >= 0 and index < SLOT_ORDER.size() else str(index)
+	var rule: Dictionary = _monster_rule(s)
+	var body: String = str(rule.get("speech", ""))
+	var port: Texture2D = null
+	if art != null:
+		var frames: Array = art.monster_portrait_frames(nid)
+		if frames.is_empty():
+			port = art.monster_still(nid)
+		else:
+			port = frames[0]
+	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", nid, _monster_plate_look(s, rule))
+	_place_fly(null, at)
 
 
 func _raise_tutorial_hover_plate() -> void:
