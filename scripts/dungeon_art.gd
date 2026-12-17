@@ -157,6 +157,8 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
+	"res://assets/dungeon/fx/monsters/cloud_of_daggers",
+	"res://assets/dungeon/fx/monsters/goblin_queen",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -268,6 +270,7 @@ const ITEM_PNG := {
 const MONSTER_FACES := {
 	"wizard": "R",
 	"goblin": "R",
+	"goblin_queen": "R",
 	"ogre": "R",
 	"dragon": "R",
 	"shark": "L",
@@ -331,6 +334,7 @@ const MONSTER_FACES := {
 
 const MONSTER_PNG := {
 	"goblin": "res://assets/dungeon/extra/goblin.png",
+	"goblin_queen": "res://assets/dungeon/extra/goblin_queen.png",
 	"kobold_trapper": "res://assets/dungeon/extra/kobold_trapper.png",
 	"bear_trap": "res://assets/dungeon/anim/facing/bear_trap_facing_idle_f0.png",
 	"hornet_swarm": "res://assets/dungeon/extra/hornet_swarm.png",
@@ -362,6 +366,7 @@ const MONSTER_PNG := {
 	"harpy": "res://assets/dungeon/extra/harpy.png",
 	"gargoyle": "res://assets/dungeon/extra/gargoyle.png",
 	"clockwork_knight": "res://assets/dungeon/extra/clockwork_knight.png",
+	"cloud_of_daggers": "res://assets/dungeon/extra/cloud_of_daggers.png",
 	"golem": "res://assets/dungeon/extra/golem.png",
 	"ogre": "res://assets/dungeon/extra/ogre.png",
 	"dragon": "res://assets/dungeon/extra/dragon.png",
@@ -944,6 +949,20 @@ func monster_toast_frames(card_id: String) -> Array:
 		return out
 	for i in 8:
 		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_toast_f%d.png" % [id, i])
+		if t == null:
+			break
+		out.append(t)
+	return out
+
+
+## Goblin Queen Riot command strip on her seat (f0..f5). Empty → no-op.
+func monster_riot_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_riot_f%d.png" % [id, i])
 		if t == null:
 			break
 		out.append(t)

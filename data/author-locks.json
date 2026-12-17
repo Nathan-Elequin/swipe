@@ -3767,6 +3767,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"monster:goblin_queen": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"review"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Goblin Queen"
 		}
 	},
 	"id": "boss-rush-author-locks",

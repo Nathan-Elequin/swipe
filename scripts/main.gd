@@ -282,6 +282,7 @@ const ITEM_OPS := {
 
 const MONSTER_SPECIAL := {
 	"goblin": {"id": "no_atk_dmg"},
+	"goblin_queen": {"id": "goblin_riot"},
 	"skeleton": {"id": "last_hp"},
 	"hornet_swarm": {"id": "double_hit"},
 	"lich": {"id": "undying"},
@@ -307,6 +308,7 @@ const MONSTER_SPECIAL := {
 	"kobold_trapper": {"id": "hunter_mark"},
 	"bear_trap": {"id": "bear_trap"},
 	"clockwork_knight": {"id": "synchronize"},
+	"cloud_of_daggers": {"id": "winded"},
 	"basilisk": {"id": "petrify_gaze"},
 	"zombie": {"id": "decay"},
 	"hollow": {"id": "even_twice"},
@@ -520,6 +522,8 @@ var hypno_stage
 var hypno_box
 var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
+## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
+var _goblin_riot_active: bool = false
 ## Nested Attack packets (Prism Refract, cleave, Pocketwatch). HP applies now; deaths wait until 0.
 var _defer_slay: int = 0
 var _hypno_src: int = -1
@@ -1284,6 +1288,7 @@ func _load_textures() -> void:
 		"wizard": _tex("res://assets/icons/wand.svg"),
 		"golem": _tex("res://assets/icons/mountain.svg"),
 		"goblin": _tex("res://assets/icons/users.svg"),
+		"goblin_queen": _tex("res://assets/icons/swords.svg"),
 		"skeleton": _tex("res://assets/ui/icons/pips/pip_skull_s24_2x.png"),
 		"hornet_swarm": _tex("res://assets/icons/sparkles.svg"),
 		"lich": _tex("res://assets/icons/droplet.svg"),
@@ -1305,6 +1310,7 @@ func _load_textures() -> void:
 		"harpy": _tex("res://assets/icons/sparkles.svg"),
 		"kobold_trapper": _tex("res://assets/icons/users.svg"),
 		"clockwork_knight": _tex("res://assets/icons/rotate.svg"),
+		"cloud_of_daggers": _tex("res://assets/icons/swords.svg"),
 		"basilisk": _tex("res://assets/icons/mountain.svg"),
 		"zombie": _tex("res://assets/icons/ban.svg"),
 		"hollow": _tex("res://assets/icons/users.svg"),
@@ -9944,6 +9950,7 @@ func _make_monster(id: String) -> Dictionary:
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"hydra_heads": 0,
+		"winded_swings": 1,
 		"hungry_heads_done": false,
 		"gaze_done": false,
 		"gaze_i": 0,
@@ -13899,6 +13906,11 @@ func _on_spin() -> void:
 	await _pause_between_on_spin_sources()
 	await _speed_demon_on_spin()
 	await _flush_poison_sides()
+	## Winded before Hungry Heads so an early Hydra return cannot skip the swing gain.
+	if await _apply_cloud_of_daggers_on_spin():
+		_undo_arm()
+		await _unlock_if_fighting()
+		return
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
@@ -14441,6 +14453,9 @@ func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 		return
 	var ds: float = JUICE.repeat_dur_scale(hit_i)
 	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
+	## Cloud of Daggers: one dagger-slash VFX per swing (after the portrait beat).
+	if mid == "cloud_of_daggers" and index >= 0 and index < wheel.size() and int(wheel[index].get("hp", 0)) > 0:
+		await _play_cloud_slash_vfx(index)
 
 
 func _apply_resolve_hits(token: int = -1) -> int:
@@ -19205,6 +19220,8 @@ func _chip_hp(index: int, n: int) -> bool:
 			pass
 		elif await _martyr_after_hp_loss(index, before, int(m["hp"])):
 			return true
+	if await _check_winded(index):
+		return true
 	return false
 
 
@@ -23437,6 +23454,191 @@ func _try_phoenix_cycle(index: int) -> bool:
 	return true
 
 
+## Goblin Queen — Goblin Riot after a counted Item Use.
+## TRUE clockwise from the seat next to her (index+1); not raw 0..n-1 array order.
+func _goblin_queen_clockwise_others(qi: int) -> Array[int]:
+	var out: Array[int] = []
+	var n: int = wheel.size()
+	if n < 2 or qi < 0 or qi >= n:
+		return out
+	for off in range(1, n):
+		var j: int = (qi + off) % n
+		if str(wheel[j].get("kind", "")) != "monster":
+			continue
+		if int(wheel[j].get("hp", 0)) <= 0:
+			continue
+		out.append(j)
+	return out
+
+
+func _goblin_queen_play_riot(qi: int) -> void:
+	## Command strip on her seat before the clockwise sweep (~430 ms).
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_riot_cry")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("monster_riot_frames"):
+		frames = art.monster_riot_frames("goblin_queen")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_from(qi)
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	## 64 native seat art at WHEEL_SPRITE_SCALE (2x → 128px). ~14 fps ≈ 430 ms / 6.
+	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 2.0, 14.0, 48)
+
+
+func _goblin_queen_play_hit(dest: int) -> void:
+	## Glaive hit burst on the target seat (6 × 50 ms).
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_glaive_hit")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("goblin_queen_hit")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_hp_pos(dest)
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _slice_from(dest)
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, 4.0, 20.0, false, 49)
+
+
+func _goblin_queen_apply_goblin_swap(index: int) -> void:
+	## Phoenix Egg hatch style: keep slot only. Fresh Goblin. No Defeat side effects.
+	if index < 0 or index >= wheel.size():
+		return
+	if not monsters_by_id.has("goblin"):
+		return
+	var s: Dictionary = wheel[index]
+	var from_name: String = str(s.get("name", s.get("card_id", "?")))
+	var nxt: Dictionary = _make_monster("goblin")
+	nxt["slot"] = str(s.get("slot", ""))
+	wheel[index] = nxt
+	_sync_wheel_stats()
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, facing_index, "none")
+		wheel_view.hit_feedback(index, 0, 0)
+	_log("on_resolve", "%s becomes Goblin" % from_name)
+	if combat_stage and index == facing_index:
+		_stage_show(nxt)
+		_tune_combat_stage()
+	## No Flee spin, no defeat counter, no owner-defeated hooks, no undo freeze.
+
+
+func _goblin_queen_riot_transform(index: int) -> void:
+	## Transform VFX: swap into Goblin at the start of f2 (after f0+f1 = 120 ms).
+	if index < 0 or index >= wheel.size():
+		return
+	var at: Vector2 = _slice_from(index)
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _slice_hp_pos(index)
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("goblin_queen_transform")
+	var skip_fx: bool = _qa_instant() \
+		or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)) \
+		or frames.is_empty() \
+		or at == Vector2.ZERO \
+		or not at.is_finite()
+	if skip_fx:
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"goblin_queen_transform_pop")
+		_goblin_queen_apply_goblin_swap(index)
+		return
+	## 6 × 60 ms ≈ 16.7 fps. Swap at the start of f2.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 60.0, false, 50)
+	if get_tree():
+		await get_tree().create_timer(0.12).timeout
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_transform_pop")
+	_goblin_queen_apply_goblin_swap(index)
+	if spr != null and is_instance_valid(spr) and spr.is_playing():
+		await spr.animation_finished
+
+
+func _goblin_queen_sweep(qi: int) -> void:
+	if qi < 0 or qi >= wheel.size():
+		return
+	var q: Dictionary = wheel[qi]
+	if str(q.get("card_id", "")) != "goblin_queen":
+		return
+	if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+		return
+	var targets: Array[int] = _goblin_queen_clockwise_others(qi)
+	if targets.is_empty():
+		return
+	_log("on_resolve", "Goblin Riot")
+	## One command beat (riot strip + callout), then clockwise hits.
+	await _goblin_queen_play_riot(qi)
+	await _announce_slice(qi, Vector2.INF, false, true)
+	for dest in targets:
+		if phase != "fighting" or hp <= 0:
+			return
+		if qi < 0 or qi >= wheel.size():
+			return
+		q = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			return
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			return
+		if dest < 0 or dest >= wheel.size():
+			continue
+		if int(wheel[dest].get("hp", 0)) <= 0:
+			continue
+		var snap: int = int(wheel[qi].get("atk", 0))
+		_watch_thorns_seat = qi
+		_goblin_riot_active = true
+		_goblin_queen_play_hit(dest)
+		await _watch_attack(qi, dest, snap, 1, {})
+		_goblin_riot_active = false
+		_watch_thorns_seat = -1
+		_hide_hypno()
+		## Next seat ~100 ms later (hit strip itself is ~300 ms and non-blocking).
+		if get_tree() and not _qa_instant():
+			await get_tree().create_timer(0.10).timeout
+	_show_fight_portrait()
+
+
+func _goblin_queen_riot_after_use() -> void:
+	if phase != "fighting":
+		return
+	var queens: Array[int] = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		queens.append(i)
+	if queens.is_empty():
+		return
+	## Stable pass order when two Queens share a wheel.
+	var ordered: Array[int] = _order_clockwise(queens)
+	for qi in ordered:
+		if phase != "fighting":
+			return
+		if qi < 0 or qi >= wheel.size():
+			continue
+		var q: Dictionary = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			continue
+		await _goblin_queen_sweep(qi)
+
+
 func _try_triclops_bail(index: int) -> bool:
 	if index < 0 or index >= wheel.size():
 		return false
@@ -26317,6 +26519,10 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	await _run_dead_sweep()
+	## Goblin Queen Riot: after the item's own effects and slays fully resolve.
+	## Runs even if the faced seat already died — she Riots wherever she sits.
+	if _clicked_item_counts_as_use(it):
+		await _goblin_queen_riot_after_use()
 	if phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
@@ -26938,6 +27144,180 @@ func _hydra_bite_defeated(dest_uid: int, dest_id: String, dest_fled: bool, dest_
 		if dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
 			return true
 	return false
+
+
+func _apply_cloud_of_daggers_on_spin() -> bool:
+	## Winded: every Spin, each living unsilenced Cloud of Daggers gains +1 swing.
+	## Exact swings == HP Defeat runs immediately after the gain (same landing Take sees it).
+	if phase != "fighting" or hp <= 0:
+		return false
+	var facing_uid: int = -1
+	if facing_index >= 0 and facing_index < wheel.size():
+		facing_uid = int(wheel[facing_index].get("seat_uid", -1))
+	var cloud_uids: Array[int] = []
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "cloud_of_daggers":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var uid: int = int(wheel[i].get("seat_uid", -1))
+		if uid >= 0:
+			cloud_uids.append(uid)
+	if cloud_uids.is_empty():
+		return false
+	var any_died: bool = false
+	for c_uid in cloud_uids:
+		if hp <= 0 or phase != "fighting":
+			break
+		var c_i: int = _index_of_seat(c_uid)
+		if c_i < 0 or c_i >= wheel.size():
+			continue
+		if str(wheel[c_i].get("card_id", "")) != "cloud_of_daggers":
+			continue
+		if int(wheel[c_i].get("hp", 0)) <= 0 or _is_silenced(wheel[c_i]):
+			continue
+		wheel[c_i]["winded_swings"] = maxi(1, int(wheel[c_i].get("winded_swings", 1))) + 1
+		_log("on_spin", "Winded  +1 swing")
+		await _play_cloud_windup_fx(c_i)
+		await _hydra_multiattack_pop(c_i)
+		_stamp_atk_variants()
+		_refresh()
+		if await _check_winded(c_i):
+			any_died = true
+	if not any_died:
+		return false
+	await _run_dead_sweep()
+	await _force_clear_dead_facing()
+	var facing_gone: bool = facing_uid >= 0 and (
+		_index_of_seat(facing_uid) < 0
+		or (facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0)
+	)
+	if facing_gone and not _facing_can_act():
+		return true
+	return false
+
+
+func _cloud_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+func _cloud_seat_center(index: int) -> Vector2:
+	var center: Vector2 = Vector2.ZERO
+	if index == facing_index and combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if (center == Vector2.ZERO or not center.is_finite()) and wheel_view != null and wheel_view.has_method("slice_portrait_global"):
+		center = wheel_view.slice_portrait_global(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		center = _slice_from(index)
+	return center
+
+
+func _await_cloud_fx(spr: AnimatedSprite2D, max_s: float) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > max_s:
+			break
+		await get_tree().process_frame
+
+
+## Wind-up on +1 swing (before Hydra-style ×N pop). ~70 ms/frame × 6.
+func _play_cloud_windup_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.ability.cloud_of_daggers")
+		sfx.play_event(&"mon.ability.cloud_of_daggers_shing")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_windup")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	## 48×48 seat art at wheel 2×.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 2.0, 1000.0 / 70.0, false, 47)
+	await _await_cloud_fx(spr, 0.55)
+
+
+## Fast dagger slash VFX once per swing. ~50 ms/frame × 6.
+func _play_cloud_slash_vfx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_slash")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_slash")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 20.0, false, 48)
+	await _await_cloud_fx(spr, 0.4)
+
+
+## Winded collapse VFX before normal Defeat vacate. ~80 ms/frame × 6.
+func _play_cloud_collapse_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_collapse")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_collapse")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 12.5, false, 49)
+	await _await_cloud_fx(spr, 0.6)
+
+
+func _check_winded(index: int) -> bool:
+	## Winded death: swings exactly equal current HP → full normal Defeat.
+	## Silence skips the check. swings > HP does not kill.
+	if index < 0 or index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "cloud_of_daggers":
+		return false
+	if int(m.get("hp", 0)) <= 0:
+		return false
+	if _is_silenced(m):
+		return false
+	var swings: int = maxi(1, int(m.get("winded_swings", 1)))
+	var cur_hp: int = int(m.get("hp", 0))
+	if swings != cur_hp:
+		return false
+	await _play_cloud_collapse_fx(index)
+	if index < 0 or index >= wheel.size():
+		return false
+	m = wheel[index]
+	if str(m.get("card_id", "")) != "cloud_of_daggers" or int(m.get("hp", 0)) <= 0:
+		return false
+	m["hp_pre_hit"] = cur_hp
+	m["hp"] = 0
+	_note_death(m)
+	m["hp_locked"] = true
+	wheel[index] = m
+	_log("on_resolve", "Winded  swings = HP  →  Die")
+	if wheel_view:
+		wheel_view.punch_hp(index)
+	_stamp_atk_variants()
+	_refresh()
+	return true
 
 
 func _apply_hydra_on_spin() -> bool:
@@ -28330,6 +28710,12 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	var before_atk: int = int(m.get("atk", 0))
 	last_atk_hp_before = before_hp
 	last_atk_landed = hit_n
+	## Goblin Queen Riot: a lethal hit is not a Defeat — become a Goblin in place.
+	if _goblin_riot_active and before_hp - hit_n <= 0:
+		if _monster_shrouded(m):
+			await _shroud_reveal_before_defeat(index)
+		await _goblin_queen_riot_transform(index)
+		return false
 	if before_hp - hit_n <= 0 and _monster_shrouded(m):
 		await _shroud_reveal_before_defeat(index)
 		m = wheel[index]
@@ -28394,6 +28780,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		if await _martyr_after_hp_loss(index, before_hp, int(m["hp"])):
 			return true
 	if await _check_triclops_three(index):
+		return true
+	if await _check_winded(index):
 		return true
 	return false
 
@@ -30868,6 +31256,9 @@ func _heal_monster(index: int, n: int, grow_max: bool = false, from_pos: Vector2
 	if gained > 0:
 		_log("hp", "heal +%s  →  %s HP %s" % [gained, wheel[index].get("name", "?"), wheel[index].get("hp", 0)])
 	_refresh_face()
+	if await _check_winded(index):
+		await _run_dead_sweep()
+		await _force_clear_dead_facing()
 
 
 func _apply_spinning_top(index: int, it: Dictionary, token: int) -> void:
@@ -31919,6 +32310,8 @@ func _hit_count(index: int) -> int:
 		return 2
 	if id == "hydra":
 		return 1 + maxi(0, int(wheel[index].get("hydra_heads", 0)))
+	if id == "cloud_of_daggers":
+		return maxi(1, int(wheel[index].get("winded_swings", 1)))
 	if id == "shambling_mound":
 		return maxi(0, int(wheel[index].get("hp", 0)))
 	return 1
