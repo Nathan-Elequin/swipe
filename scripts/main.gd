@@ -304,6 +304,7 @@ const MONSTER_SPECIAL := {
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
 	"gargoyle": {"id": "petrify"},
+	"ice_queen": {"id": "blizzard"},
 	"harpy": {"id": "interrupt"},
 	"kobold_trapper": {"id": "hunter_mark"},
 	"bear_trap": {"id": "bear_trap"},
@@ -1307,6 +1308,7 @@ func _load_textures() -> void:
 		"needleback": _tex("res://assets/icons/link.svg"),
 		"gelatinous_cube": _tex("res://assets/icons/layers.svg"),
 		"gargoyle": _tex("res://assets/icons/mountain.svg"),
+		"ice_queen": _tex("res://assets/icons/mountain.svg"),
 		"harpy": _tex("res://assets/icons/sparkles.svg"),
 		"kobold_trapper": _tex("res://assets/icons/users.svg"),
 		"clockwork_knight": _tex("res://assets/icons/rotate.svg"),
@@ -13967,6 +13969,8 @@ func _on_spin() -> void:
 			return
 		if str(m.get("card_id", "")) == "gargoyle":
 			await _petrify_best_atk()
+		if str(m.get("card_id", "")) == "ice_queen":
+			await _blizzard_petrify_attacks()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -26646,6 +26650,7 @@ func _clear_petrify() -> void:
 		if card != null and card.has_method("petrify_shatter"):
 			await card.petrify_shatter()
 		it["petrified"] = false
+		it.erase("petrify_source")
 		cleared = true
 	_refresh_if(cleared)
 
@@ -27050,6 +27055,93 @@ func _petrify_best_atk() -> void:
 	if sfx:
 		sfx.play_event(&"status.petrify")
 	_refresh()
+
+
+## Ice Queen Blizzard: Attack Item classifier for petrify-all.
+## Bola is Attack only while `_bola_outcome()` is "damage" (not Defeat/Silence/noop).
+func _item_is_blizzard_attack(it: Dictionary) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if _item_stoned(it) or bool(it.get("spent", false)):
+		return false
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	if kind == "bola" or str(it.get("card_id", "")) == "bola":
+		return _bola_outcome() == "damage"
+	return _item_atk_score(it) >= 0
+
+
+## Ice Queen On-Spin: petrify every current Attack Item, beam + stone VFX each.
+func _blizzard_petrify_attacks() -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "ice_queen" or _is_silenced(m):
+		return
+	var picks: Array = []
+	for it in hotbar:
+		if _item_is_blizzard_attack(it):
+			picks.append(it)
+	if picks.is_empty():
+		_log("on_spin", "blizzard none")
+		return
+	var first_dest: Vector2 = _item_card_global(int(picks[0].get("uid", -1)))
+	# Slash portrait once, Blizzard cast toward the hand, then beam + icy stone each.
+	await _announce_slice(facing_index, first_dest, false, false)
+	await _play_blizzard_cast_fx(first_dest)
+	for it in picks:
+		if _item_stoned(it):
+			continue
+		it["petrified"] = true
+		it["petrify_source"] = "ice_queen"
+		_log("on_spin", "blizzard %s" % str(it.get("name", "?")))
+		var dest: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		await _petrify_beam(dest, 0.28)
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "ice_queen")
+		if sfx:
+			sfx.play_event(&"mon.ability.ice_queen_crackle")
+	_refresh()
+
+
+## Blizzard VFX: swirl at her hands, then travel toward the hotbar (~420 ms).
+## Whoosh SFX comes from `_announce_slice` (mon.ability.ice_queen).
+func _play_blizzard_cast_fx(hand_dest: Vector2) -> void:
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("ice_queen_blizzard")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("ice_queen_blizzard")
+	if frames.is_empty():
+		return
+	var from: Vector2 = _petrify_beam_from()
+	if from == Vector2.ZERO and facing_index >= 0:
+		from = _slice_from(facing_index)
+	var to: Vector2 = hand_dest
+	if to == Vector2.ZERO:
+		to = _hotbar_empty_slot_global()
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	## 6 frames @ 70 ms ≈ 14.3 fps; scale 2× (32 native → 64 UI).
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, 2.0, 14.3, false, 48)
+	if spr == null:
+		return
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_SINE)
+	tw.set_ease(Tween.EASE_IN)
+	## f0–f1 linger near her hands; f2–f5 travel toward the hand row.
+	tw.tween_interval(0.14)
+	tw.tween_property(spr, "global_position", to, 0.28)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr) and spr.is_playing():
+		await spr.animation_finished
+	if is_instance_valid(spr):
+		FX_ONESHOT.release(spr)
 
 
 func _note_hydra_survive_loss(_index: int, _before: int, _after: int) -> void:
@@ -32827,13 +32919,14 @@ func _apply_item_stone_look(card, it: Dictionary) -> void:
 		return
 	var pn: int = int(it.get("petrify_n", 0))
 	var basilisk_stone: bool = bool(it.get("basilisk_stone", false))
-	var gargoyle_stone: bool = bool(it.get("petrified", false)) and not basilisk_stone and pn <= 0
+	var petrified: bool = bool(it.get("petrified", false)) and not basilisk_stone and pn <= 0
 	if _item_stoned(it):
 		var source := ""
 		if basilisk_stone:
 			source = "basilisk"
-		elif gargoyle_stone or bool(it.get("petrified", false)):
-			source = "gargoyle"
+		elif petrified or bool(it.get("petrified", false)):
+			var tagged: String = str(it.get("petrify_source", ""))
+			source = tagged if tagged != "" else "gargoyle"
 		card.set_petrified(true, false, pn, false, source)
 	else:
 		card.set_petrified(false, false, 0, false, "")

@@ -36,6 +36,7 @@ NEW_IDS = (
 	"minotaur",
 	"snitch",
 	"lurker",
+	"ice_queen",
 )
 
 # Established controls that must keep multi-frame wheel strips.
