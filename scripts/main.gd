@@ -274,6 +274,7 @@ const ITEM_OPS := {
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
+	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
 	"wastebasket": {"kind": "discard_blk", "max": 3, "n": 3},
 	"shrapnel_gun": {"kind": "shrapnel_gun"},
@@ -418,6 +419,9 @@ var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
 var silenced: Dictionary = {}
+## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
+## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
+var nope_silenced: Dictionary = {}
 var session_log = SESSION_LOG.new()
 var pending_feed: Dictionary = {}
 var _bell_wait: bool = false
@@ -1385,6 +1389,7 @@ func _load_textures() -> void:
 		"caltrops": _tex("res://assets/icons/footprints.svg"),
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
+		"wand_of_nope": _tex("res://assets/icons/wand.svg"),
 		"bola": _tex("res://assets/icons/ban.svg"),
 		"net": _tex("res://assets/icons/link.svg"),
 		"iron_chain": _tex("res://assets/icons/link.svg"),
@@ -3501,6 +3506,7 @@ func _reset_run() -> void:
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
+	nope_silenced = {}
 	pending_feed = {}
 	_bell_wait = false
 	_toll_death_armed = false
@@ -3807,6 +3813,7 @@ func _endless_descend() -> void:
 	_sync_dungeon_biome(biome_id)
 	_sync_biome_ambient(biome_id)
 	silenced = {}
+	nope_silenced = {}
 	phase = "draft"
 	draft_action = "busy"
 	_prep_next_dungeon(false)
@@ -5380,6 +5387,7 @@ func _delve_continue() -> void:
 			sfx.music_biome_dungeon(biome_id)
 	await _reveal_new_buckets()
 	silenced = {}
+	nope_silenced = {}
 	phase = "draft"
 	draft_action = "busy"
 	_refresh()
@@ -5840,6 +5848,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
+	nope_silenced = {}
 	pending_feed = {}
 	_bell_wait = false
 	_toll_death_armed = false
@@ -10146,6 +10155,36 @@ func _apply_formulas_to(s: Dictionary) -> void:
 		s["reminder"] = ""
 		s["log_hint"] = ""
 		return
+	## Wand of Nope: freeze printed ATK/HP like Quiet Bell while active, but keep
+	## kiss_lifelink and seat text — UI shows "Nope'd" via the noped flag.
+	if _is_noped(s):
+		if id != "vampire":
+			if not bool(s.get("atk_locked", false)):
+				var atk_n2: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
+				if id == "kobold_trapper":
+					atk_n2 += int(s.get("trapper_growth", 0))
+				atk_n2 += _sticky_atk_bonus(s)
+				s["atk"] = atk_n2
+			if not bool(s.get("hp_locked", false)):
+				var missing_pre2: int = 0
+				if id == "kobold_trapper":
+					missing_pre2 = maxi(0, int(s.get("hp_max", int(s.get("hp", 0)))) - int(s.get("hp", 0)))
+				s["hp"] = _card_base_hp(id)
+				s["hp_max"] = int(s["hp"])
+				var dust2: int = int(s.get("fairy_dust", 0))
+				if dust2 > 0:
+					s["hp_max"] = int(s["hp_max"]) + dust2
+					s["hp"] = int(s["hp"]) + dust2
+				var growth_n: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
+				growth_n += int(s.get("lurker_bonus", 0))
+				if growth_n > 0:
+					s["hp_max"] = int(s["hp_max"]) + growth_n
+					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre2)
+			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
+		if not bool(s.get("atk_locked", false)):
+			_apply_sandbag_cut(s)
+			_apply_specimen_cut(s)
+		return
 	# Kiss of Death replaced the printed ability. Keep the HP and Attack already
 	# on the seat. Do not run the old formula, and do not show the old call.
 	if bool(s.get("kiss_lifelink", false)) and id != "wraith":
@@ -10462,6 +10501,8 @@ func _sync_wheel_stats() -> void:
 			continue
 		# The seat flag is Quiet Bell only. Kiss still shows the Lifelink call.
 		wheel[i]["silenced"] = _is_quiet_belled(wheel[i])
+		## Temporary Wand of Nope badge — separate from permanent Silenced.
+		wheel[i]["noped"] = _is_noped(wheel[i])
 		if str(wheel[i].get("card_id", "")) == "berserker":
 			wheel[i]["rage_fire"] = (not _is_silenced(wheel[i])) and int(wheel[i].get("outburst", 0)) > 0
 	_sync_plague_poison()
@@ -13464,7 +13505,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "atk_pick_n":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -13789,6 +13830,8 @@ func _on_spin() -> void:
 	_berserk_line = ""
 	_berserk_talk_index = -1
 	await _clear_petrify()
+	## Wand of Nope: temporary Silence ends on ANY Spin, before On-Spin fires.
+	await _clear_nope_silenced()
 	await _tick_gaze_petrify()
 	num_items_at_combat = hotbar.size()
 	lost_hp_this_combat = false
@@ -15039,6 +15082,7 @@ func _capture_run() -> Dictionary:
 		"last_common_copy": last_common_copy.duplicate(true),
 		"last_discarded_item": last_discarded_item.duplicate(true),
 		"silenced": silenced.duplicate(true),
+		"nope_silenced": nope_silenced.duplicate(true),
 		"pending_feed": pending_feed.duplicate(true),
 		"skip_swing_this_fight": skip_swing_this_fight,
 		"keep_blocked_this_fight": keep_blocked_this_fight,
@@ -15411,6 +15455,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_common_copy = _undo_dup(snap.get("last_common_copy", {}))
 	last_discarded_item = _undo_dup(snap.get("last_discarded_item", {}))
 	silenced = _undo_dup(snap.get("silenced", {}))
+	nope_silenced = _undo_dup(snap.get("nope_silenced", {}))
 	pending_feed = _undo_dup(snap.get("pending_feed", {}))
 	skip_swing_this_fight = bool(snap.get("skip_swing_this_fight", false))
 	keep_blocked_this_fight = bool(snap.get("keep_blocked_this_fight", false))
@@ -15761,7 +15806,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern" or kind == "atk_pick_n":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "nope_silence" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -17037,6 +17082,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if sfx:
 				sfx.play("error", -10.0)
 			return
+		"nope_silence":
+			## Neighbor mark path owns resolve — never instant-facing.
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
 		"venom_veins":
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 			if sfx:
@@ -17187,9 +17238,9 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 			m["egg_laid"] = true
 			wheel[index] = m
 			_lay_phoenix_egg()
-	elif _special_id_of(m) == "lifelink" and not _is_quiet_belled(m):
+	elif _special_id_of(m) == "lifelink" and not _is_quiet_belled(m) and not _is_noped(m):
 		# Kiss counts as silenced for the old ability. Lifelink is the replacement, so it still resolves.
-		# Quiet Bell is the one that turns Lifelink off.
+		# Quiet Bell and Wand of Nope both turn Lifelink off (Nope is temporary).
 		await _apply_lifelink(m, index)
 		if hp <= 0:
 			return
@@ -17435,6 +17486,74 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 		return
 	_undo_finish_item()
 	call_deferred("_refresh")
+
+
+func _apply_wand_of_nope_mark(index: int) -> void:
+	## Neighbor: temporary Silence until next Spin, then Keep the Wand.
+	if not _can_mark(index, "nope_silence"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	pending_mark.clear()
+	if it.is_empty() or bool(it.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), true)
+	var token: int = _undo_gen
+	_bleed_begin()
+	## item.use.wand_of_nope (swish) already fired in _announce_item_use.
+	await _play_wand_of_nope_fx(index)
+	var m: Dictionary = wheel[index]
+	_mark_noped(m, true)
+	wheel[index] = m
+	_sync_wheel_stats()
+	if wheel_view != null and wheel_view.has_method("nope_badge_gain"):
+		wheel_view.nope_badge_gain(index)
+	_log("on_item_use", str(it.get("name", "Wand of Nope")))
+	_log("on_resolve", "Nope'd %s until next Spin" % str(m.get("name", "?")))
+	it["spent"] = true
+	it["keep_after"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), true)
+	_sync_wheel_stats()
+	await _after_item_resolved(it)
+	await _bleed_end()
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
+func _play_wand_of_nope_fx(index: int) -> void:
+	## Pixel pack: wand_wave → nope_poof → nope_wag (~1s) → badge settles after.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var at: Vector2 = _slice_from(index) if index >= 0 else _hub_hp_pos()
+	if wheel_view != null and wheel_view.has_method("slice_portrait_global") and index >= 0:
+		at = wheel_view.slice_portrait_global(index)
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	## Wave (swish already played on announce).
+	var wave: Array = art_loader.fx_frames("wand_wave") if art_loader.has_method("fx_frames") else []
+	if not wave.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wave, at, 4.0, 16.0, 46)
+	## Poof on target.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.poof")
+	var poof: Array = art_loader.fx_frames("nope_poof") if art_loader.has_method("fx_frames") else []
+	if not poof.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, poof, at, 4.0, 14.0, 47)
+	## Wag linger ~1s (6 frames @ ~6 fps), then dissolve into the seat badge.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.wag")
+	var wag: Array = art_loader.fx_frames("nope_wag") if art_loader.has_method("fx_frames") else []
+	if not wag.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wag, at, 3.5, 6.0, 48)
+	elif get_tree() != null:
+		await get_tree().create_timer(1.0).timeout
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
@@ -20838,7 +20957,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "sling" or kind == "choose" or kind == "magnet" or kind == "chaos_reroll" or kind == "discard_blk":
 		return true
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death" or kind == "nope_silence":
 		return true
 	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		return true
@@ -25774,9 +25893,68 @@ func _is_quiet_belled(who) -> bool:
 	return false
 
 
+func _is_noped(who) -> bool:
+	## Temporary Silence from Wand of Nope (seat_uid keys in nope_silenced).
+	if typeof(who) == TYPE_DICTIONARY:
+		var s: Dictionary = who
+		var key: String = _silence_key(s)
+		if key != "":
+			return bool(nope_silenced.get(key, false))
+		return false
+	if typeof(who) == TYPE_INT:
+		var idx: int = int(who)
+		if idx >= 0 and idx < wheel.size():
+			return _is_noped(wheel[idx])
+		return bool(nope_silenced.get("seat:%s" % idx, false))
+	var key2 := str(who)
+	if key2.begins_with("seat:"):
+		return bool(nope_silenced.get(key2, false))
+	if facing_index >= 0 and facing_index < wheel.size():
+		var face: Dictionary = wheel[facing_index]
+		if str(face.get("card_id", "")) == key2:
+			return _is_noped(face)
+	return false
+
+
+func _mark_noped(s: Dictionary, on: bool = true) -> void:
+	## Temporary Silence only — never touches permanent `silenced` / `_mark_silenced`.
+	var key: String = _silence_key(s)
+	if key == "":
+		return
+	if on:
+		nope_silenced[key] = true
+	else:
+		nope_silenced.erase(key)
+
+
+func _clear_nope_silenced() -> void:
+	if nope_silenced.is_empty():
+		return
+	var had: Dictionary = nope_silenced.duplicate(true)
+	nope_silenced.clear()
+	## Clear-on-Spin: nope_clear VFX + SFX, then badge fade on each Nope'd seat.
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	var clear_frames: Array = art_loader.fx_frames("nope_clear") if art_loader.has_method("fx_frames") else []
+	for i in range(wheel.size()):
+		var key: String = _silence_key(wheel[i])
+		if key == "" or not bool(had.get(key, false)):
+			continue
+		if not _qa_instant() and not clear_frames.is_empty() and wheel_view != null:
+			var at: Vector2 = wheel_view.slice_portrait_global(i) if wheel_view.has_method("slice_portrait_global") else _slice_from(i)
+			if sfx:
+				sfx.play_event(&"item.fx.wand_of_nope.clear")
+			FX_ONESHOT.play(self, clear_frames, at, 4.0, 14.0, false, 46)
+		if wheel_view != null and wheel_view.has_method("nope_badge_clear"):
+			wheel_view.nope_badge_clear(i)
+	_sync_wheel_stats()
+	_refresh()
+
+
 func _is_silenced(who) -> bool:
-	# Quiet Bell, or Kiss of Death. Kiss leaves Lifelink in place of the printed ability.
+	# Quiet Bell, Wand of Nope, or Kiss of Death. Kiss leaves Lifelink in place of the printed ability.
 	# Wraith's printed ability already is Lifelink, so the kiss flag does not turn it off.
+	if _is_noped(who):
+		return true
 	if _is_quiet_belled(who):
 		return true
 	if typeof(who) == TYPE_DICTIONARY:
@@ -30803,6 +30981,16 @@ func _can_mark(index: int, kind: String) -> bool:
 		return not bool(wheel[index].get("crossbowed", false))
 	if kind == "kiss_of_death":
 		return int(wheel[index].get("hp", 0)) > 0
+	if kind == "nope_silence":
+		## Neighbor only (facing already excluded above). Living, silence-able,
+		## not permanently Silenced, not already Nope'd on this seat.
+		if int(wheel[index].get("hp", 0)) <= 0:
+			return false
+		if _is_quiet_belled(wheel[index]):
+			return false
+		if _is_noped(wheel[index]):
+			return false
+		return _can_silence_like_quiet(wheel[index])
 	if kind == "mark_crossbow" or kind == "atk_neighbor":
 		if _atk_immune(wheel[index]):
 			return false
@@ -30854,6 +31042,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "kiss_of_death":
 		await _apply_kiss_of_death_mark(index)
+		return
+	if kind == "nope_silence":
+		await _apply_wand_of_nope_mark(index)
 		return
 	if kind == "tithe_lantern":
 		await _apply_tithe_lantern_mark(index)
@@ -32786,6 +32977,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [row]
 		"kiss_of_death":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", "4"), _fg("heart")]]
+		"wand_of_nope":
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
 			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "target_either"), _fg("drop")]]
 		"tesla_coil":
@@ -33468,6 +33661,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "4"
 			out["note"] = ""
 			out["can_use"] = fighting and not _mark_targets("kiss_of_death").is_empty()
+		"nope_silence":
+			out["kind"] = "MARK"
+			out["n"] = 0
+			out["number"] = ""
+			out["note"] = "Keep"
+			out["can_use"] = fighting and not _mark_targets("nope_silence").is_empty()
 		"love_potion":
 			out["kind"] = "MARK"
 			out["number"] = ""
@@ -34117,6 +34316,8 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 			slot = _preview_stamp_fairy_save(i, slot)
 		else:
 			slot["mark"] = true
+			if kind == "nope_silence":
+				slot["nope"] = true
 			if kind == "mark_poison" or kind == "kiss_of_death":
 				var dose: int = 4
 				if not it.is_empty() and kind == "mark_poison":
@@ -34480,6 +34681,13 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 						pslot["kill"] = true
 						pslot["hp"] = 1 - int(wheel[pi].get("hp", 0)) if _fairy_dust_covers(pi) else -int(wheel[pi].get("hp", 0))
 					p[pi] = pslot
+		"nope_silence":
+			if bool(view.get("can_use", false)):
+				for ni in _mark_targets("nope_silence"):
+					var nslot: Dictionary = p.get(ni, {})
+					nslot["mark"] = true
+					nslot["nope"] = true
+					p[ni] = nslot
 		"atk_neighbor", "mark_crossbow":
 			if bool(view.get("can_use", false)):
 				var nd: int = _atk_with_head(int(view.get("n", 4)))
@@ -35487,6 +35695,12 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
+		"nope_silence":
+			out["value"] = _value_bb("Silence", "", var_c)
+			out["equation"] = "Neighbor until next Spin · Keep"
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no Neighbor you can Nope."
 		"venom_veins":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
@@ -35567,6 +35781,15 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		out["reminder"] = ""
 		out["hint"] = ""
 		out["call"] = sil
+		return out
+	if _is_noped(s):
+		var nope_lab: String = "Nope'd"
+		out["speech"] = ""
+		out["equation"] = ""
+		out["call_chip"] = nope_lab
+		out["reminder"] = ""
+		out["hint"] = ""
+		out["call"] = nope_lab
 		return out
 	if id == "gargoyle" and _shift_held:
 		out["warn"] = "Petrify — becomes Unplayable until your next Spin."
@@ -37611,7 +37834,7 @@ func _refresh() -> void:
 				wheel[i]["across"] = -1
 		## Keep neighbor aim ghosts on while picking (never the facing kill ghost).
 		_aim_dirty = false
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize" or mk == "atk_pick_n":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, _hover_slice))
 	else:
 		for i2 in wheel.size():
