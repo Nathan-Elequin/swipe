@@ -25,6 +25,7 @@ func _initialize() -> void:
 	code = maxi(code, await _use_facing_her_defeats())
 	code = maxi(code, await _use_elsewhere_draws())
 	code = maxi(code, await _persists_after_she_dies())
+	code = maxi(code, await _completed_hotbar_icons())
 	if code != 0:
 		print("BOUNTY_HUNTER_FAIL")
 		quit(code)
@@ -302,6 +303,104 @@ func _use_elsewhere_draws() -> int:
 		return _fail("draw: unexpected hand shrink")
 	print("  ok  use_elsewhere_draws")
 	return 0
+
+
+func _completed_hotbar_icons() -> int:
+	## Completed Bounty face: Defeat skull vs Bounty Hunter, Draw-1 icon otherwise.
+	## Hotbar sig already includes bounty_face so facing changes re-paint glyphs.
+	if not lib.stage(
+		["bounty_hunter", "golem", "wizard", "golem", "wizard", "golem"],
+		"bounty_hunter",
+		[]
+	):
+		return _fail("icons: could not stage facing hunter")
+	var main: Node = lib.main
+	if not main._bounty_facing_hunter():
+		return _fail("icons: expected to face Bounty Hunter")
+	var it: Dictionary = main._make_item("bounty")
+	it["bounty_target_name"] = "Golem"
+	it["bounty_target_id"] = "golem"
+	it["bounty_done"] = true
+	it["name"] = "Completed Bounty"
+	main.hotbar.append(it)
+	main._bounty_sync_face_copy(it)
+	var rows_her: Array = main._face_rows(it, main._item_view(it))
+	if not _rows_are_only_skull(rows_her):
+		return _fail("icons: facing Bounty Hunter should show only Defeat skull, got %s" % str(rows_her))
+	## Face a non-hunter — same Draw glyph as Ale Flagon / Grappling Hook.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		[]
+	):
+		return _fail("icons: could not stage facing golem")
+	main = lib.main
+	if main._bounty_facing_hunter():
+		return _fail("icons: expected not to face Bounty Hunter")
+	it = main._make_item("bounty")
+	it["bounty_target_name"] = "Wizard"
+	it["bounty_target_id"] = "wizard"
+	it["bounty_done"] = true
+	it["name"] = "Completed Bounty"
+	main.hotbar.append(it)
+	main._bounty_sync_face_copy(it)
+	var rows_else: Array = main._face_rows(it, main._item_view(it))
+	if not _rows_are_only_draw(rows_else):
+		return _fail("icons: not facing her should show only Draw icon, got %s" % str(rows_else))
+	## Open (incomplete) bounty: no face glyphs.
+	it["bounty_done"] = false
+	main._bounty_sync_face_copy(it)
+	var rows_open: Array = main._face_rows(it, main._item_view(it))
+	if not rows_open.is_empty():
+		return _fail("icons: open Bounty should have empty face rows, got %s" % str(rows_open))
+	## Ale Flagon / Grappling Hook Draw cell uses the same icon id.
+	var ale: Dictionary = main._make_item("ale_flagon")
+	var ale_rows: Array = main._face_rows(ale, main._item_view(ale))
+	if not _row_has_draw(ale_rows):
+		return _fail("icons: Ale Flagon reference missing draw glyph")
+	var hook: Dictionary = main._make_item("grappling_hook")
+	var hook_rows: Array = main._face_rows(hook, main._item_view(hook))
+	if not _row_has_draw(hook_rows):
+		return _fail("icons: Grappling Hook reference missing draw glyph")
+	var lantern: Dictionary = main._make_item("tithe_lantern")
+	var lantern_rows: Array = main._face_rows(lantern, main._item_view(lantern))
+	if not _rows_are_only_skull(lantern_rows):
+		return _fail("icons: Grandpa's Lantern reference should be only skull")
+	print("  ok  completed_hotbar_icons")
+	return 0
+
+
+func _rows_are_only_skull(rows: Array) -> bool:
+	if rows.size() != 1:
+		return false
+	var row: Variant = rows[0]
+	if typeof(row) != TYPE_ARRAY or (row as Array).size() != 1:
+		return false
+	var g: Dictionary = (row as Array)[0]
+	return str(g.get("k", "")) == "skull"
+
+
+func _rows_are_only_draw(rows: Array) -> bool:
+	if rows.size() != 1:
+		return false
+	var row: Variant = rows[0]
+	if typeof(row) != TYPE_ARRAY or (row as Array).size() != 1:
+		return false
+	var g: Dictionary = (row as Array)[0]
+	return str(g.get("k", "")) == "icon" and str(g.get("id", "")) == "draw"
+
+
+func _row_has_draw(rows: Array) -> bool:
+	for row_v in rows:
+		if typeof(row_v) != TYPE_ARRAY:
+			continue
+		for cell_v in (row_v as Array):
+			if typeof(cell_v) != TYPE_DICTIONARY:
+				continue
+			var g: Dictionary = cell_v
+			if str(g.get("k", "")) == "icon" and str(g.get("id", "")) == "draw":
+				return true
+	return false
 
 
 func _persists_after_she_dies() -> int:

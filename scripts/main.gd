@@ -33796,6 +33796,15 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("text", "Bag")]]
 		"sling":
 			return [[_fg("text", "0"), _fg("icon", "", "", "", "", "draw")]]
+		"bounty":
+			## Open: no face glyphs. Completed: Defeat skull vs facing her,
+			## else the same Draw-1 icon Ale Flagon / Grappling Hook use.
+			## Live switch rides bounty_face in the hotbar signature.
+			if not bool(it.get("bounty_done", false)):
+				return []
+			if _bounty_facing_hunter():
+				return [[_fg("skull")]]
+			return [[_fg("icon", "", "", "", "", "draw")]]
 	if n == "—" or n == "-":
 		## Bare dash only when no item-specific recipe owns idle Block "—".
 		return [[_fg("text", "—")]]
@@ -33981,13 +33990,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 			_bounty_sync_face_copy(it)
 			out["kind"] = "UTIL"
 			out["note"] = ""
+			## Face glyphs own the row (skull / draw) — do not put ✓ here.
+			out["number"] = ""
 			if bool(it.get("bounty_done", false)):
-				out["number"] = "✓"
 				out["can_use"] = fighting
 				out["tip"] = str(it.get("ability", "Draw 1 Item"))
 				out["fill"] = Color("243a22")
 			else:
-				out["number"] = ""
 				out["can_use"] = false
 				out["tip"] = str(it.get("ability", ""))
 				out["fill"] = Color("3a2a38")
