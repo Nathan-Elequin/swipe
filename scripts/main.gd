@@ -281,6 +281,7 @@ const ITEM_OPS := {
 
 const MONSTER_SPECIAL := {
 	"goblin": {"id": "no_atk_dmg"},
+	"goblin_queen": {"id": "goblin_riot"},
 	"skeleton": {"id": "last_hp"},
 	"hornet_swarm": {"id": "double_hit"},
 	"lich": {"id": "undying"},
@@ -516,6 +517,8 @@ var hypno_stage
 var hypno_box
 var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
+## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
+var _goblin_riot_active: bool = false
 ## Nested Attack packets (Prism Refract, cleave, Pocketwatch). HP applies now; deaths wait until 0.
 var _defer_slay: int = 0
 var _hypno_src: int = -1
@@ -1280,6 +1283,7 @@ func _load_textures() -> void:
 		"wizard": _tex("res://assets/icons/wand.svg"),
 		"golem": _tex("res://assets/icons/mountain.svg"),
 		"goblin": _tex("res://assets/icons/users.svg"),
+		"goblin_queen": _tex("res://assets/icons/swords.svg"),
 		"skeleton": _tex("res://assets/ui/icons/pips/pip_skull_s24_2x.png"),
 		"hornet_swarm": _tex("res://assets/icons/sparkles.svg"),
 		"lich": _tex("res://assets/icons/droplet.svg"),
@@ -23298,6 +23302,116 @@ func _try_phoenix_cycle(index: int) -> bool:
 	return true
 
 
+## Goblin Queen — Goblin Riot after a counted Item Use.
+## TRUE clockwise from the seat next to her (index+1); not raw 0..n-1 array order.
+func _goblin_queen_clockwise_others(qi: int) -> Array[int]:
+	var out: Array[int] = []
+	var n: int = wheel.size()
+	if n < 2 or qi < 0 or qi >= n:
+		return out
+	for off in range(1, n):
+		var j: int = (qi + off) % n
+		if str(wheel[j].get("kind", "")) != "monster":
+			continue
+		if int(wheel[j].get("hp", 0)) <= 0:
+			continue
+		out.append(j)
+	return out
+
+
+func _goblin_queen_riot_transform(index: int) -> void:
+	## Phoenix Egg hatch style: keep slot only. Fresh Goblin. No Defeat side effects.
+	if index < 0 or index >= wheel.size():
+		return
+	if not monsters_by_id.has("goblin"):
+		return
+	var s: Dictionary = wheel[index]
+	var from_name: String = str(s.get("name", s.get("card_id", "?")))
+	var nxt: Dictionary = _make_monster("goblin")
+	nxt["slot"] = str(s.get("slot", ""))
+	wheel[index] = nxt
+	_sync_wheel_stats()
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, facing_index, "none")
+		wheel_view.hit_feedback(index, 0, 0)
+	_log("on_resolve", "%s becomes Goblin" % from_name)
+	_sfx_ability("goblin_queen")
+	if combat_stage and index == facing_index:
+		_stage_show(nxt)
+		_tune_combat_stage()
+	## No Flee spin, no defeat counter, no owner-defeated hooks, no undo freeze.
+
+
+func _goblin_queen_sweep(qi: int) -> void:
+	if qi < 0 or qi >= wheel.size():
+		return
+	var q: Dictionary = wheel[qi]
+	if str(q.get("card_id", "")) != "goblin_queen":
+		return
+	if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+		return
+	var targets: Array[int] = _goblin_queen_clockwise_others(qi)
+	if targets.is_empty():
+		return
+	_log("on_resolve", "Goblin Riot")
+	for dest in targets:
+		if phase != "fighting" or hp <= 0:
+			return
+		if qi < 0 or qi >= wheel.size():
+			return
+		q = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			return
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			return
+		if dest < 0 or dest >= wheel.size():
+			continue
+		if int(wheel[dest].get("hp", 0)) <= 0:
+			continue
+		var snap: int = int(wheel[qi].get("atk", 0))
+		_watch_thorns_seat = qi
+		_goblin_riot_active = true
+		await _announce_slice(qi, _slice_hp_pos(dest))
+		await _watch_attack(qi, dest, snap, 1, {})
+		_goblin_riot_active = false
+		_watch_thorns_seat = -1
+		_hide_hypno()
+		if get_tree() and not _qa_instant():
+			await get_tree().create_timer(0.06).timeout
+	_show_fight_portrait()
+
+
+func _goblin_queen_riot_after_use() -> void:
+	if phase != "fighting":
+		return
+	var queens: Array[int] = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		queens.append(i)
+	if queens.is_empty():
+		return
+	## Stable pass order when two Queens share a wheel.
+	var ordered: Array[int] = _order_clockwise(queens)
+	for qi in ordered:
+		if phase != "fighting":
+			return
+		if qi < 0 or qi >= wheel.size():
+			continue
+		var q: Dictionary = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			continue
+		await _goblin_queen_sweep(qi)
+
+
 func _try_triclops_bail(index: int) -> bool:
 	if index < 0 or index >= wheel.size():
 		return false
@@ -26119,6 +26233,10 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	await _run_dead_sweep()
+	## Goblin Queen Riot: after the item's own effects and slays fully resolve.
+	## Runs even if the faced seat already died — she Riots wherever she sits.
+	if _clicked_item_counts_as_use(it):
+		await _goblin_queen_riot_after_use()
 	if phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
@@ -28132,6 +28250,12 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	var before_atk: int = int(m.get("atk", 0))
 	last_atk_hp_before = before_hp
 	last_atk_landed = hit_n
+	## Goblin Queen Riot: a lethal hit is not a Defeat — become a Goblin in place.
+	if _goblin_riot_active and before_hp - hit_n <= 0:
+		if _monster_shrouded(m):
+			await _shroud_reveal_before_defeat(index)
+		await _goblin_queen_riot_transform(index)
+		return false
 	if before_hp - hit_n <= 0 and _monster_shrouded(m):
 		await _shroud_reveal_before_defeat(index)
 		m = wheel[index]

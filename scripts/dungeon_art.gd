@@ -266,6 +266,7 @@ const ITEM_PNG := {
 const MONSTER_FACES := {
 	"wizard": "R",
 	"goblin": "R",
+	"goblin_queen": "R",
 	"ogre": "R",
 	"dragon": "R",
 	"shark": "L",
@@ -329,6 +330,8 @@ const MONSTER_FACES := {
 
 const MONSTER_PNG := {
 	"goblin": "res://assets/dungeon/extra/goblin.png",
+	## Placeholder until Pixel delivers goblin_queen art (reuse boss sprite).
+	"goblin_queen": "res://assets/dungeon/extra/spider_queen.png",
 	"kobold_trapper": "res://assets/dungeon/extra/kobold_trapper.png",
 	"bear_trap": "res://assets/dungeon/anim/facing/bear_trap_facing_idle_f0.png",
 	"hornet_swarm": "res://assets/dungeon/extra/hornet_swarm.png",
