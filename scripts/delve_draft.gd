@@ -26,6 +26,9 @@ var _sack: Texture2D
 var left_it: Dictionary = {}
 var right_it: Dictionary = {}
 var _busy: bool = false
+## A pick made before the game began waiting for one (the deck-draw beat opens the cards
+## a moment early). Kept here, or the choice is lost and the fight freezes.
+var _early_pick: Array = []
 var _reroll: Button
 
 
@@ -118,6 +121,7 @@ func present(_title_text: String, _sub_text: String, a: Control, b: Control, ia:
 	left_it = ia
 	right_it = ib
 	_busy = false
+	_early_pick.clear()
 	var t: int = int(ia.get("pack_tier", ia.get("tier", 1)))
 	if t < 1:
 		t = int(ib.get("pack_tier", ib.get("tier", 1)))
@@ -152,6 +156,7 @@ func present_for_fx(_title_text: String, _sub_text: String, a: Control, b: Contr
 	left_it = ia
 	right_it = ib
 	_busy = true
+	_early_pick.clear()
 	var t: int = int(ia.get("pack_tier", ia.get("tier", 1)))
 	if t < 1:
 		t = int(ib.get("pack_tier", ib.get("tier", 1)))
@@ -485,6 +490,21 @@ func draft_cards() -> Array:
 	return out
 
 
+func _choose(uid: int) -> void:
+	_busy = true
+	if chosen.get_connections().is_empty():
+		_early_pick = [uid]
+	else:
+		chosen.emit(uid)
+
+
+## The pick made before anyone was listening, as [uid], or empty. Handed over once.
+func take_early_pick() -> Array:
+	var out := _early_pick
+	_early_pick = []
+	return out
+
+
 func pick_card_id(id: String) -> bool:
 	if _busy or not visible:
 		return false
@@ -492,8 +512,7 @@ func pick_card_id(id: String) -> bool:
 	for it in [left_it, right_it]:
 		if str(it.get("card_id", "")) != want:
 			continue
-		_busy = true
-		chosen.emit(int(it.get("uid", 0)))
+		_choose(int(it.get("uid", 0)))
 		return true
 	return false
 
@@ -539,6 +558,7 @@ func take_card(uid: int) -> Control:
 
 func hide_draft() -> void:
 	visible = false
+	_early_pick.clear()
 	scale = Vector2.ONE
 	left_it = {}
 	right_it = {}
@@ -559,8 +579,7 @@ func _mount(card: Control, it: Dictionary) -> void:
 		card.picked.connect(func() -> void:
 			if _busy:
 				return
-			_busy = true
-			chosen.emit(int(it.get("uid", 0)))
+			_choose(int(it.get("uid", 0)))
 		)
 	if card.has_signal("hovered"):
 		card.hovered.connect(func() -> void:

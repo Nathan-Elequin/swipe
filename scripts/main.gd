@@ -4729,6 +4729,10 @@ func _campaign_draft_decision() -> Dictionary:
 	if delve_draft_ui == null:
 		return box
 	delve_draft_ui.chosen.connect(on_pick)
+	## A quick pick lands while the cards are still settling.
+	var early: Array = delve_draft_ui.take_early_pick()
+	if not early.is_empty():
+		on_pick.call(int(early[0]))
 	if delve_draft_ui.has_signal("reroll_wanted"):
 		delve_draft_ui.reroll_wanted.connect(on_roll)
 	while str(box["kind"]) == "" and is_instance_valid(self):
