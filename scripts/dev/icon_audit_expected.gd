@@ -44,6 +44,8 @@ static func recipes() -> Dictionary:
 		"counting_beads": [_c("impact", "1"), _c("icon", "", "swap")],
 		"abacus": [_c("shield", "1"), _c("icon", "", "swap")],
 		"cleaver": [_c("impact", "4"), _c("icon", "", "you"), _c("heart")],
+		## Shark loop-burst (atk_burst_loop) with Attack N — never swing-count text in one pip.
+		"wrecking_ball": [_c("impact_loop", "5")],
 		"crowbar": [_c("impact", "2"), _c("skull"), _c("icon", "", "draw")],
 		"fan_knives": [_c("icon", "", "target_either"), _c("impact", "1")],
 		"quiet_bell": [_c("icon", "", "ban")],
@@ -82,6 +84,7 @@ static func required_keys() -> Dictionary:
 		"fan_knives": ["target_either"],
 		"crowbar": ["draw"],
 		"cleaver": ["you"],
+		"wrecking_ball": ["impact_loop"],
 		"abacus": ["swap"],
 		"polymorph": ["target_either"],
 		"ball_and_chain": ["target_either", "flee", "draw"],
