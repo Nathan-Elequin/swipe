@@ -102,6 +102,7 @@ similar trigger and follow its id through the file:
 |---|---|
 | When it arrives | `_maybe_enter_gains` (Rust Bucket, Death Bell) |
 | When you Spin it | the calls after the Spin lands in `_on_spin` (Harpy, Merchant) |
+| After a counted Item Use while facing it | `_commit_after_item_use` / `_amalgam_after_use` (Amalgam); Scaredcrow also arms Flee there and resolves one Spin after the item-use tail |
 | Its Attack or HP is worked out, not fixed | a `formula` on its row, read by `_try_eval_stat_formula` (Bandit, Dire Wolf) |
 | When it swings | `_owner_attack` (Hornet Swarm, Dragon) |
 | When it is beaten | `_begin_slay` and `_note_death` (Wraith, Clockwork Knight) |

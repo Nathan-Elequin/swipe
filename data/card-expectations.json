@@ -517,6 +517,51 @@
 				"has": "anchor",
 				"hand_size": 1
 			}
+		},
+		{
+			"card": "scaredcrow",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 6,
+				"face_gone": false,
+				"blk": 0
+			}
+		},
+		{
+			"card": "scaredcrow",
+			"name": "lethal Use does not trigger",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"face_hp": 3,
+				"hand": [
+					"arrow_head"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "arrow_head"
+				}
+			],
+			"expect": {
+				"face_gone": true
+			}
 		}
 	],
 	"doc": [
