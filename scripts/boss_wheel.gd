@@ -339,6 +339,10 @@ var _who_locked: Texture2D
 var _who_locked_deadly: Texture2D
 var _poison_badge_scale: Dictionary = {}
 var _poison_clear_t: Dictionary = {}
+## Wand of Nope temporary seat badge (placeholder scale juice).
+var _nope_badge_scale: Dictionary = {}
+var _nope_clear_t: Dictionary = {}
+var _nope_finger_t: Dictionary = {}
 var _aura_glyphs: Dictionary = {}
 var _bond_anim: Dictionary = {}
 var _bond_prev: Dictionary = {}
@@ -2618,6 +2622,8 @@ func _call_of_slice(i: int) -> String:
 	var s: Dictionary = slices[i]
 	if bool(s.get("silenced", false)):
 		return ""
+	if bool(s.get("noped", false)):
+		return "Nope'd"
 	var call_s: String = str(s.get("call_name", "")).strip_edges()
 	if call_s == "":
 		return ""
@@ -3592,16 +3598,27 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		rw = 3.0
 	elif highlight == "mark" and bool(s.get("markable", false)):
 		var mark_pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * 7.0))
+		var pv_mark: Dictionary = preview.get(i, preview.get(str(i), {}))
+		if typeof(pv_mark) != TYPE_DICTIONARY:
+			pv_mark = {}
+		## Wand of Nope telegraph: violet intent ring (distinct from green Neighbor mark).
+		var nope_aim: bool = bool(pv_mark.get("nope", false))
 		if is_hover and int(s.get("across", -1)) >= 0:
 			rim = Color("ffd84a")
 			rw = 4.2 + mark_pulse * 1.6
 		elif is_hover:
-			rim = Color("ffd84a")
+			rim = Color("ffd84a") if not nope_aim else Color("c9a0ff")
 			rw = 4.6 + mark_pulse * 1.8
+		elif nope_aim:
+			rim = Color("9b6ad6").lerp(Color("c9a0ff"), mark_pulse)
+			rw = 4.2 + mark_pulse * 2.0
 		else:
 			rim = Color("e8c36a").lerp(Color("8dcb8d"), 0.35)
 			rw = 4.0 + mark_pulse * 2.2
-		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, Color(1.0, 0.90, 0.40, 0.28 + 0.42 * mark_pulse), 3.5 + mark_pulse * 2.0, true)
+		var glow_col: Color = Color(1.0, 0.90, 0.40, 0.28 + 0.42 * mark_pulse)
+		if nope_aim:
+			glow_col = Color(0.72, 0.45, 0.95, 0.30 + 0.40 * mark_pulse)
+		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, glow_col, 3.5 + mark_pulse * 2.0, true)
 	elif str(s.get("kind", "")) == "monster":
 		var t: int = _plate_tier(s)
 		rim = Color("c08050")
@@ -3712,6 +3729,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 		var dust := Color(0.62, 0.58, 0.52, 0.55 * dim)
 		draw_circle(port_pos + Vector2(plate_r * 0.55, -plate_r * 0.55), 7.0, dust)
 		draw_arc(port_pos, plate_r + 4.0, 0.2, 1.4, 8, Color(0.78, 0.74, 0.68, 0.7 * dim), 2.0, true)
+	## Wand of Nope temporary badge (placeholder until Pixel art).
+	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
+		_draw_nope_badge(port_pos, plate_r, dim, i)
 	var sid: String = str(s.get("special_id", ""))
 	if sid != "" and tex_special.has(sid) and _wheel_tex(i) == null:
 		var st: Texture2D = tex_special[sid]
@@ -4072,6 +4092,113 @@ func poison_badge_clear(index: int) -> void:
 		0.0,
 		0.12
 	)
+
+
+func _draw_nope_badge(port_pos: Vector2, plate_r: float, dim: float, i: int) -> void:
+	## Placeholder: purple ban disc + wagging finger stick until Pixel art lands.
+	var sc: float = float(_nope_badge_scale.get(i, 1.0))
+	var clear_t: float = float(_nope_clear_t.get(i, 0.0))
+	var finger_t: float = float(_nope_finger_t.get(i, 0.0))
+	var a: float = dim * (1.0 - clear_t)
+	if a <= 0.02:
+		return
+	var badge_pos: Vector2 = port_pos + Vector2(plate_r * 0.55, -plate_r * 0.62)
+	var rad: float = 11.0 * sc
+	draw_circle(badge_pos, rad + 2.0, Color(0.12, 0.08, 0.16, 0.85 * a))
+	draw_circle(badge_pos, rad, Color(0.55, 0.28, 0.78, 0.92 * a))
+	draw_arc(badge_pos, rad * 0.55, 0.0, TAU, 16, Color(1.0, 0.92, 0.98, 0.95 * a), 2.4, true)
+	## Cross bar (ban)
+	draw_line(badge_pos + Vector2(-rad * 0.55, 0), badge_pos + Vector2(rad * 0.55, 0), Color(1.0, 0.95, 1.0, 0.95 * a), 2.6, true)
+	if finger_t > 0.02:
+		var wag: float = sin(_glow_t * 14.0) * 10.0 * finger_t
+		var tip: Vector2 = badge_pos + Vector2(wag, -rad * 2.2 * finger_t)
+		draw_line(badge_pos, tip, Color(1.0, 0.88, 0.55, 0.9 * a * finger_t), 3.0, true)
+		draw_circle(tip, 4.5, Color(1.0, 0.85, 0.4, 0.95 * a * finger_t))
+
+
+func nope_badge_gain(index: int) -> void:
+	_nope_badge_scale[index] = 1.85
+	_nope_clear_t.erase(index)
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_badge_scale[index] = v
+			queue_redraw(),
+		1.85,
+		1.0,
+		0.22
+	)
+
+
+func nope_badge_clear(index: int) -> void:
+	_nope_clear_t[index] = 1.0
+	_nope_finger_t.erase(index)
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_clear_t[index] = v
+			queue_redraw(),
+		1.0,
+		0.0,
+		0.18
+	)
+	tw.tween_callback(func() -> void:
+		_nope_badge_scale.erase(index)
+		_nope_clear_t.erase(index)
+	)
+
+
+func nope_wand_wave(index: int) -> void:
+	## Placeholder sequence: short wave → poof → wagging finger ~1s → settle badge.
+	_nope_finger_t[index] = 0.0
+	_nope_badge_scale[index] = 0.2
+	_nope_clear_t.erase(index)
+	queue_redraw()
+	var tw := create_tween()
+	## Wave / charge
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_badge_scale[index] = 0.2 + v * 0.6
+			queue_redraw(),
+		0.0,
+		1.0,
+		0.18
+	)
+	## Poof pop
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_badge_scale[index] = 0.8 + v * 1.4
+			queue_redraw(),
+		0.0,
+		1.0,
+		0.16
+	)
+	## Finger linger ~1s
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_finger_t[index] = v
+			_nope_badge_scale[index] = 1.2
+			queue_redraw(),
+		1.0,
+		1.0,
+		0.05
+	)
+	tw.tween_interval(1.0)
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_finger_t[index] = v
+			_nope_badge_scale[index] = lerpf(1.2, 1.0, 1.0 - v)
+			queue_redraw(),
+		1.0,
+		0.0,
+		0.2
+	)
+	await tw.finished
+	_nope_finger_t.erase(index)
+	_nope_badge_scale[index] = 1.0
+	queue_redraw()
 
 
 func hub_poison_badge_global() -> Vector2:
@@ -4780,6 +4907,8 @@ func _title_metrics(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, cr
 	var call_s: String = str(s.get("call_name", "")).strip_edges()
 	if bool(s.get("silenced", false)):
 		call_s = COPY.text("status.silenced", "Silenced")
+	elif bool(s.get("noped", false)):
+		call_s = "Nope'd"
 	elif show_shift and str(s.get("card_id", "")) != "golem" and str(s.get("card_id", "")) != "wizard":
 		var shift_s: String = str(s.get("reminder", "")).strip_edges()
 		if shift_s == "" or shift_s == "---":

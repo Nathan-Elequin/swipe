@@ -249,6 +249,21 @@
 			"locked_at": "2026-11-12",
 			"name": "Bloody Wraps"
 		},
+		"item:bola": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Bola"
+		},
 		"item:boomerang": {
 			"fields": [
 				"name",
@@ -1305,6 +1320,31 @@
 			"locked_at": "2026-12-11",
 			"name": "Padlock"
 		},
+		"item:pain_mail": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-16",
+			"name": "Pain Mail"
+		},
 		"item:pocketwatch": {
 			"fields": [
 				"name",
@@ -1926,6 +1966,21 @@
 			],
 			"locked_at": "2026-10-11",
 			"name": "Victory Flask"
+		},
+		"item:wand_of_nope": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Wand of Nope"
 		},
 		"item:wastebasket": {
 			"fields": [
@@ -3712,46 +3767,6 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
-		},
-		"item:bola": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"tier",
-				"count",
-				"card_color",
-				"ops",
-				"pool",
-				"rarity"
-			],
-			"locked_at": "2026-12-17",
-			"name": "Bola"
-		},
-		"item:pain_mail": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-16",
-			"name": "Pain Mail"
 		}
 	},
 	"id": "boss-rush-author-locks",
