@@ -9,6 +9,11 @@
     "body": "Remove from the wheel and shuffle into the Dungeon Deck",
     "player_show": true
   },
+  "enter": {
+    "title": "Enter",
+    "body": "When the Monster joins the Wheel",
+    "player_show": true
+  },
   "across": {
     "title": "Across",
     "body": "Opposite side of the wheel.",
@@ -74,6 +79,11 @@
     "body": "(Item) - On Use, Gain 2 Block and Lose 1 HP. \nPassive: Whenever you Gain Block, Gain 1 Rust.",
     "player_show": true
   },
+  "exhaustion": {
+    "title": "Exhaustion",
+    "body": "Gain 1 Move, Lose 2 HP, and Keep this",
+    "player_show": true
+  },
   "decay": {
     "title": "Decay",
     "body": "If you Use this, Keep it and Discard all other Items with Decay.",
@@ -97,6 +107,11 @@
   "shroud": {
     "title": "Shroud",
     "body": "Hidden until Defeated, or until you resolve combat while facing them.",
+    "player_show": true
+  },
+  "silence": {
+    "title": "Silence",
+    "body": "Loses its unique ability for the rest of this Dungeon.",
     "player_show": true
   },
   "toll": {
@@ -133,15 +148,5 @@
     "title": "Block",
     "body": "",
     "player_show": false
-  },
-  "enter": {
-    "title": "Enter",
-    "body": "When the Monster joins the Wheel",
-    "player_show": true
-  },
-  "exhaustion": {
-    "title": "Exhaustion",
-    "body": "Gain 1 Move, Lose 2 HP, and Keep this",
-    "player_show": true
   }
 }
