@@ -278,9 +278,9 @@ const UNPLAYABLE := "#C8C2BA"
 ## Same color the wheel uses for a monster's call name (the subtitle under the name).
 static func call_color(special_id: String) -> Color:
 	match special_id:
-		"item_atk", "two_items", "gift", "eat_item", "petrify", "petrify_gaze", "no_keep", "item_swings", "hunter_mark", "bear_trap", "wickrise", "fair_trade", "gift_shield", "insure", "triple_threat", "hunger_pains", "dance_swap", "hatch", "rebirth", "adaptation", "fairy_dust", "fairy_bottle", "cats_eye", "toxic_skin", "rust", "decay":
+		"item_atk", "two_items", "gift", "eat_item", "petrify", "petrify_gaze", "no_keep", "item_swings", "hunter_mark", "bear_trap", "wickrise", "fair_trade", "gift_shield", "gift_bounty", "insure", "triple_threat", "hunger_pains", "dance_swap", "hatch", "rebirth", "adaptation", "fairy_dust", "fairy_bottle", "cats_eye", "toxic_skin", "rust", "decay":
 			return GOLD
-		"no_atk_dmg", "double_hit", "self_deconstruct", "atk_spin", "copy_atk", "buff_atk", "pierce", "thorns", "queen_hits", "interrupt", "even_twice", "left_atk", "pass_right", "coward", "blood_thresh", "conductive":
+		"no_atk_dmg", "double_hit", "self_deconstruct", "atk_spin", "copy_atk", "buff_atk", "pierce", "thorns", "queen_hits", "interrupt", "even_twice", "left_atk", "pass_right", "coward", "blood_thresh", "conductive", "winded", "hungry_heads":
 			return CALL_ATK
 		"last_hp", "buff_hp", "undying", "hp_spin", "pack_hp", "leech_lowest", "one_chip", "headstrong", "take_instead", "blood_pact", "three_hp", "cultivator", "lifelink":
 			return CALL_HP
@@ -420,6 +420,8 @@ static func def_id_of(piece: String) -> String:
 		return "rust"
 	if low == "exhaustion":
 		return "exhaustion"
+	if low == "bounty" or low.begins_with("bounty"):
+		return "bounty"
 	if low == "decay" or low.begins_with("decayed"):
 		return "decay"
 	if low == "gaze" or low.begins_with("gaze") or low == "gazed":
@@ -898,6 +900,8 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		"eject",
 		"unplayable",
 		"rust",
+		"exhaustion",
+		"bounty",
 		"evasive",
 		"facing",
 		"immediately",
@@ -1088,6 +1092,8 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 	if low == "unplayable":
 		return UNPLAYABLE
 	if low == "rust":
+		return gold
+	if low == "exhaustion" or low == "bounty":
 		return gold
 	if low == "decay" or low == "decayed":
 		return gold

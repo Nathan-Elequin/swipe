@@ -84,12 +84,14 @@
 		"abacus",
 		"cleaver",
 		"crowbar",
-		"fan_knives"
+		"fan_knives",
+		"bounty"
 	],
 	"monsters": [
 		"wizard",
 		"golem",
 		"goblin",
+		"goblin_queen",
 		"shadow_puppet",
 		"skeleton",
 		"hornet_swarm",
@@ -114,6 +116,7 @@
 		"harpy",
 		"kobold_trapper",
 		"clockwork_knight",
+		"cloud_of_daggers",
 		"hollow",
 		"beggar",
 		"junkie",
@@ -158,7 +161,9 @@
 		"collector",
 		"minotaur",
 		"snitch",
-		"lurker"
+		"lurker",
+		"bounty_hunter",
+		"ice_queen"
 	],
 	"notes": "Full roster minus retired/hidden rows (Dagger, Bandana, old Helmet, 3-Seeker) and Cursed Scroll. Commander + Lich apply last. 3-Seeker stays out until it has its own wheel breathe and facing art."
 }

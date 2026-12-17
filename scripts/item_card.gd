@@ -130,6 +130,7 @@ var _used: Label
 var _danger: bool = false
 var _hex_good: bool = false
 var _bag_stamp: TextureRect
+var _bounty_check: TextureRect
 var _source_stamp: TextureRect
 var _duration_band: TextureRect
 var _decay_overlay: Control
@@ -144,7 +145,7 @@ var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
 var _gaze_entry: bool = false
-var _petrify_source: String = "" # "" | "gargoyle" | "basilisk"
+var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen"
 var _aura_pulse_tw: Tween
 var _or: RichTextLabel
 var _choice_badge: Label
@@ -675,10 +676,12 @@ func set_decay_warn(on: bool) -> void:
 	queue_redraw()
 
 
-func set_bag_stamp(tex: Texture2D) -> void:
+func set_bag_stamp(tex: Texture2D, offsets: Variant = null) -> void:
 	if tex == null:
 		if _bag_stamp:
 			_bag_stamp.visible = false
+		if _bounty_check:
+			_bounty_check.visible = false
 		return
 	if _bag_stamp == null:
 		_bag_stamp = TextureRect.new()
@@ -687,17 +690,56 @@ func set_bag_stamp(tex: Texture2D) -> void:
 		_bag_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bag_stamp.texture_filter = TEXTURE_FILTER_NEAREST
 		_bag_stamp.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_bag_stamp.offset_left = 10
-		_bag_stamp.offset_top = 8
-		_bag_stamp.offset_right = -10
-		_bag_stamp.offset_bottom = -12
 		if _icon:
 			_icon.clip_contents = true
 			_icon.add_child(_bag_stamp)
 		else:
 			_overlay_host().add_child(_bag_stamp)
+	## Default Bag/Marble window; Bounty passes Pixel's poster offsets (15, 18, -15, -11).
+	var left: float = 10.0
+	var top: float = 8.0
+	var right: float = -10.0
+	var bottom: float = -12.0
+	if typeof(offsets) == TYPE_VECTOR4:
+		var o: Vector4 = offsets
+		left = o.x
+		top = o.y
+		right = o.z
+		bottom = o.w
+	_bag_stamp.offset_left = left
+	_bag_stamp.offset_top = top
+	_bag_stamp.offset_right = right
+	_bag_stamp.offset_bottom = bottom
 	_bag_stamp.texture = tex
 	_bag_stamp.visible = true
+
+
+func set_bounty_check(tex: Texture2D) -> void:
+	## Completed-Bounty check overlay drawn above the monster stamp.
+	if tex == null:
+		if _bounty_check:
+			_bounty_check.visible = false
+		return
+	if _bounty_check == null:
+		_bounty_check = TextureRect.new()
+		_bounty_check.name = "BountyCheck"
+		_bounty_check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_bounty_check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_bounty_check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bounty_check.texture_filter = TEXTURE_FILTER_NEAREST
+		_bounty_check.z_index = 12
+		_bounty_check.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bounty_check.offset_left = 0
+		_bounty_check.offset_top = 0
+		_bounty_check.offset_right = 0
+		_bounty_check.offset_bottom = 0
+		if _icon:
+			_icon.clip_contents = true
+			_icon.add_child(_bounty_check)
+		else:
+			_overlay_host().add_child(_bounty_check)
+	_bounty_check.texture = tex
+	_bounty_check.visible = true
 
 
 func set_source_stamp(source: String) -> void:
@@ -906,6 +948,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		modulate = Color.WHITE
 		_sync_petrify_content()
 		set_source_stamp("")
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		if _shimmer_mat != null:
 			material = _shimmer_mat
 		_sync_lock_shade()
@@ -917,6 +960,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		material = null
 		if _icon != null:
 			_icon.material = null
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		_show_stone_overlay(true)
 		if _stone != null:
 			_stone.modulate = Color(0.82, 0.78, 0.70, 0.42)
@@ -933,6 +977,11 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
+	## Ice Queen Blizzard only — Gargoyle/Basilisk keep the default grey tint.
+	if src == "ice_queen":
+		_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
+	else:
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 	set_aura_role(AURA_OFF)
 	if _icon != null and _petrify_mat != null:
 		_icon.material = _petrify_mat
@@ -1136,6 +1185,7 @@ func _ensure_stone() -> void:
 		if stone_tex != null:
 			mat.set_shader_parameter("stone_tex", stone_tex)
 		mat.set_shader_parameter("amount", 0.52)
+		mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 		_stone.material = mat
 	_stone.visible = false
 	_overlay_host().add_child(_stone)
@@ -1147,6 +1197,8 @@ func _sync_petrify_content() -> void:
 	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
 	var on: bool = _petrified and not _petrify_dummy
 	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
+	if on and _petrify_source == "ice_queen":
+		tint = Color(0.55, 0.78, 0.92, 1.0)
 	if _face != null:
 		_face.modulate = tint
 	if _title != null:
@@ -1157,6 +1209,15 @@ func _sync_petrify_content() -> void:
 		_num.modulate = tint
 	if _or != null:
 		_or.modulate = tint
+
+
+func _apply_stone_tint(tint: Vector3) -> void:
+	if _petrify_mat != null:
+		_petrify_mat.set_shader_parameter("stone_tint", tint)
+	if _stone != null:
+		var mat: ShaderMaterial = _stone.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("stone_tint", tint)
 
 
 func _show_stone_overlay(on: bool) -> void:
@@ -1187,6 +1248,7 @@ func _ensure_petrify_shader() -> void:
 		_petrify_mat.set_shader_parameter("stone_tex", stone)
 	_petrify_mat.set_shader_parameter("creep", 0.0)
 	_petrify_mat.set_shader_parameter("mix_amt", 1.0)
+	_petrify_mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 
 
 func _ensure_shatter() -> void:
@@ -2049,6 +2111,8 @@ func _sync_shroud_vis() -> void:
 		_warn_chip.visible = false
 	if _bag_stamp != null:
 		_bag_stamp.visible = false
+	if _bounty_check != null:
+		_bounty_check.visible = false
 	if _source_stamp != null:
 		_source_stamp.visible = false
 	if _formula_on:

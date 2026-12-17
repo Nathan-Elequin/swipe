@@ -151,13 +151,21 @@
 		"monster:vampire": 1794006248,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
-		"monster:zombie": 1794599918.52554
+		"monster:zombie": 1794599918.52554,
+		"monster:goblin_queen": 1797490517
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
 	"item:sling": 1797055538.13005,
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
-	"stamps": {},
-	"updated": "2026-12-17T06:49:00"
+	"stamps": {
+		"monster:ice_queen": "2026-12-17"
+	},
+	"updated": "2026-12-17T06:49:00",
+	"monster:ice_queen": {
+		"id": "ice_queen",
+		"at": "2026-12-17",
+		"note": "Ice Queen Blizzard locked 2026-12-17"
+	}
 }

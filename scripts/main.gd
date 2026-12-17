@@ -271,9 +271,11 @@ const ITEM_OPS := {
 	"recycler": {"kind": "recycle_watch"},
 	"rust": {"kind": "blk", "n": 2},
 	"exhaustion": {"kind": "exhaustion"},
+	"bounty": {"kind": "bounty"},
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
+	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
 	"wastebasket": {"kind": "discard_blk", "max": 3, "n": 3},
 	"shrapnel_gun": {"kind": "shrapnel_gun"},
@@ -281,6 +283,7 @@ const ITEM_OPS := {
 
 const MONSTER_SPECIAL := {
 	"goblin": {"id": "no_atk_dmg"},
+	"goblin_queen": {"id": "goblin_riot"},
 	"skeleton": {"id": "last_hp"},
 	"hornet_swarm": {"id": "double_hit"},
 	"lich": {"id": "undying"},
@@ -302,10 +305,12 @@ const MONSTER_SPECIAL := {
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
 	"gargoyle": {"id": "petrify"},
+	"ice_queen": {"id": "blizzard"},
 	"harpy": {"id": "interrupt"},
 	"kobold_trapper": {"id": "hunter_mark"},
 	"bear_trap": {"id": "bear_trap"},
 	"clockwork_knight": {"id": "synchronize"},
+	"cloud_of_daggers": {"id": "winded"},
 	"basilisk": {"id": "petrify_gaze"},
 	"zombie": {"id": "decay"},
 	"hollow": {"id": "even_twice"},
@@ -318,6 +323,7 @@ const MONSTER_SPECIAL := {
 	"cowardly_king": {"id": "vindictive"},
 	"merchant": {"id": "fair_trade"},
 	"juggernaut": {"id": "gift_shield"},
+	"bounty_hunter": {"id": "gift_bounty"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -416,6 +422,9 @@ var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
 var silenced: Dictionary = {}
+## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
+## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
+var nope_silenced: Dictionary = {}
 var session_log = SESSION_LOG.new()
 var pending_feed: Dictionary = {}
 var _bell_wait: bool = false
@@ -516,6 +525,8 @@ var hypno_stage
 var hypno_box
 var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
+## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
+var _goblin_riot_active: bool = false
 ## Nested Attack packets (Prism Refract, cleave, Pocketwatch). HP applies now; deaths wait until 0.
 var _defer_slay: int = 0
 var _hypno_src: int = -1
@@ -1280,6 +1291,7 @@ func _load_textures() -> void:
 		"wizard": _tex("res://assets/icons/wand.svg"),
 		"golem": _tex("res://assets/icons/mountain.svg"),
 		"goblin": _tex("res://assets/icons/users.svg"),
+		"goblin_queen": _tex("res://assets/icons/swords.svg"),
 		"skeleton": _tex("res://assets/ui/icons/pips/pip_skull_s24_2x.png"),
 		"hornet_swarm": _tex("res://assets/icons/sparkles.svg"),
 		"lich": _tex("res://assets/icons/droplet.svg"),
@@ -1298,9 +1310,11 @@ func _load_textures() -> void:
 		"needleback": _tex("res://assets/icons/link.svg"),
 		"gelatinous_cube": _tex("res://assets/icons/layers.svg"),
 		"gargoyle": _tex("res://assets/icons/mountain.svg"),
+		"ice_queen": _tex("res://assets/icons/mountain.svg"),
 		"harpy": _tex("res://assets/icons/sparkles.svg"),
 		"kobold_trapper": _tex("res://assets/icons/users.svg"),
 		"clockwork_knight": _tex("res://assets/icons/rotate.svg"),
+		"cloud_of_daggers": _tex("res://assets/icons/swords.svg"),
 		"basilisk": _tex("res://assets/icons/mountain.svg"),
 		"zombie": _tex("res://assets/icons/ban.svg"),
 		"hollow": _tex("res://assets/icons/users.svg"),
@@ -1345,6 +1359,7 @@ func _load_textures() -> void:
 		"rust_bucket": _tex("res://assets/icons/ban.svg"),
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
+		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -1379,6 +1394,7 @@ func _load_textures() -> void:
 		"caltrops": _tex("res://assets/icons/footprints.svg"),
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
+		"wand_of_nope": _tex("res://assets/icons/wand.svg"),
 		"bola": _tex("res://assets/icons/ban.svg"),
 		"net": _tex("res://assets/icons/link.svg"),
 		"iron_chain": _tex("res://assets/icons/link.svg"),
@@ -1408,6 +1424,9 @@ func _load_textures() -> void:
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
+		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
+		"bounty_done": _tex("res://assets/dungeon/items/bounty_completed.png"),
+		"bounty_completed": _tex("res://assets/dungeon/items/bounty_completed.png"),
 		"polymorph": _tex("res://assets/icons/rotate.svg"),
 		"stone_wall": tex_shield,
 		"blood_chalice": _tex("res://assets/icons/droplet.svg"),
@@ -3495,6 +3514,7 @@ func _reset_run() -> void:
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
+	nope_silenced = {}
 	pending_feed = {}
 	_bell_wait = false
 	_toll_death_armed = false
@@ -3801,6 +3821,7 @@ func _endless_descend() -> void:
 	_sync_dungeon_biome(biome_id)
 	_sync_biome_ambient(biome_id)
 	silenced = {}
+	nope_silenced = {}
 	phase = "draft"
 	draft_action = "busy"
 	_prep_next_dungeon(false)
@@ -5374,6 +5395,7 @@ func _delve_continue() -> void:
 			sfx.music_biome_dungeon(biome_id)
 	await _reveal_new_buckets()
 	silenced = {}
+	nope_silenced = {}
 	phase = "draft"
 	draft_action = "busy"
 	_refresh()
@@ -5834,6 +5856,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
+	nope_silenced = {}
 	pending_feed = {}
 	_bell_wait = false
 	_toll_death_armed = false
@@ -8252,18 +8275,25 @@ func _clockwise_to_top(index: int) -> float:
 	return fposmod(target - wheel_view.rot, TAU)
 
 
-func _order_clockwise(idxs: Array) -> Array[int]:
+## Order seat indices clockwise around the wheel.
+## When `from_seat` is < 0, start at the seat in `idxs` nearest the top (legacy hole order).
+## When `from_seat` >= 0, start walking at that seat index (wraps), keeping only members of `idxs`.
+func _order_clockwise(idxs: Array, from_seat: int = -1) -> Array[int]:
 	var out: Array[int] = []
 	if idxs.is_empty():
 		return out
-	var start: int = int(idxs[0])
-	var best: float = _clockwise_to_top(start)
-	for raw in idxs:
-		var i: int = int(raw)
-		var dist: float = _clockwise_to_top(i)
-		if dist < best - 0.0001 or (absf(dist - best) <= 0.0001 and i < start):
-			best = dist
-			start = i
+	var start: int
+	if from_seat >= 0:
+		start = from_seat
+	else:
+		start = int(idxs[0])
+		var best: float = _clockwise_to_top(start)
+		for raw in idxs:
+			var i: int = int(raw)
+			var dist: float = _clockwise_to_top(i)
+			if dist < best - 0.0001 or (absf(dist - best) <= 0.0001 and i < start):
+				best = dist
+				start = i
 	var n: int = wheel.size()
 	if n <= 0:
 		out.append(start)
@@ -9171,6 +9201,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 			unplayable = true
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
 		unplayable = true
+	if kind == "bounty" and not bool(it.get("bounty_done", false)):
+		unplayable = true
 	var cursed: bool = _item_is_curse(it)
 	return {
 		"fill": view.get("fill", Color("5c2626")),
@@ -9928,6 +9960,7 @@ func _make_monster(id: String) -> Dictionary:
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"hydra_heads": 0,
+		"winded_swings": 1,
 		"hungry_heads_done": false,
 		"gaze_done": false,
 		"gaze_i": 0,
@@ -10002,6 +10035,9 @@ func _make_item(id: String) -> Dictionary:
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
 		"pain_n": 4 if id == "pain_mail" else 0,
+		"bounty_target_name": "",
+		"bounty_target_id": "",
+		"bounty_done": false,
 	}
 
 
@@ -10131,6 +10167,36 @@ func _apply_formulas_to(s: Dictionary) -> void:
 		s["call_name"] = ""
 		s["reminder"] = ""
 		s["log_hint"] = ""
+		return
+	## Wand of Nope: freeze printed ATK/HP like Quiet Bell while active, but keep
+	## kiss_lifelink and seat text — UI shows "Nope'd" via the noped flag.
+	if _is_noped(s):
+		if id != "vampire":
+			if not bool(s.get("atk_locked", false)):
+				var atk_n2: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
+				if id == "kobold_trapper":
+					atk_n2 += int(s.get("trapper_growth", 0))
+				atk_n2 += _sticky_atk_bonus(s)
+				s["atk"] = atk_n2
+			if not bool(s.get("hp_locked", false)):
+				var missing_pre2: int = 0
+				if id == "kobold_trapper":
+					missing_pre2 = maxi(0, int(s.get("hp_max", int(s.get("hp", 0)))) - int(s.get("hp", 0)))
+				s["hp"] = _card_base_hp(id)
+				s["hp_max"] = int(s["hp"])
+				var dust2: int = int(s.get("fairy_dust", 0))
+				if dust2 > 0:
+					s["hp_max"] = int(s["hp_max"]) + dust2
+					s["hp"] = int(s["hp"]) + dust2
+				var growth_n: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
+				growth_n += int(s.get("lurker_bonus", 0))
+				if growth_n > 0:
+					s["hp_max"] = int(s["hp_max"]) + growth_n
+					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre2)
+			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
+		if not bool(s.get("atk_locked", false)):
+			_apply_sandbag_cut(s)
+			_apply_specimen_cut(s)
 		return
 	# Kiss of Death replaced the printed ability. Keep the HP and Attack already
 	# on the seat. Do not run the old formula, and do not show the old call.
@@ -10448,6 +10514,8 @@ func _sync_wheel_stats() -> void:
 			continue
 		# The seat flag is Quiet Bell only. Kiss still shows the Lifelink call.
 		wheel[i]["silenced"] = _is_quiet_belled(wheel[i])
+		## Temporary Wand of Nope badge — separate from permanent Silenced.
+		wheel[i]["noped"] = _is_noped(wheel[i])
 		if str(wheel[i].get("card_id", "")) == "berserker":
 			wheel[i]["rage_fire"] = (not _is_silenced(wheel[i])) and int(wheel[i].get("outburst", 0)) > 0
 	_sync_plague_poison()
@@ -13450,7 +13518,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "atk_pick_n":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -13775,6 +13843,8 @@ func _on_spin() -> void:
 	_berserk_line = ""
 	_berserk_talk_index = -1
 	await _clear_petrify()
+	## Wand of Nope: temporary Silence ends on ANY Spin, before On-Spin fires.
+	await _clear_nope_silenced()
 	await _tick_gaze_petrify()
 	num_items_at_combat = hotbar.size()
 	lost_hp_this_combat = false
@@ -13849,6 +13919,11 @@ func _on_spin() -> void:
 	await _pause_between_on_spin_sources()
 	await _speed_demon_on_spin()
 	await _flush_poison_sides()
+	## Winded before Hungry Heads so an early Hydra return cannot skip the swing gain.
+	if await _apply_cloud_of_daggers_on_spin():
+		_undo_arm()
+		await _unlock_if_fighting()
+		return
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
@@ -13905,6 +13980,8 @@ func _on_spin() -> void:
 			return
 		if str(m.get("card_id", "")) == "gargoyle":
 			await _petrify_best_atk()
+		if str(m.get("card_id", "")) == "ice_queen":
+			await _blizzard_petrify_attacks()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -13927,6 +14004,8 @@ func _on_spin() -> void:
 		await _apply_cultist_pacts_on_spin()
 	if phase == "fighting":
 		await _apply_juggernaut_on_spin()
+	if phase == "fighting":
+		await _apply_bounty_hunter_on_spin()
 	if phase == "fighting":
 		await _apply_magicat_on_spin()
 	if phase == "fighting":
@@ -14391,6 +14470,9 @@ func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 		return
 	var ds: float = JUICE.repeat_dur_scale(hit_i)
 	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
+	## Cloud of Daggers: one dagger-slash VFX per swing (after the portrait beat).
+	if mid == "cloud_of_daggers" and index >= 0 and index < wheel.size() and int(wheel[index].get("hp", 0)) > 0:
+		await _play_cloud_slash_vfx(index)
 
 
 func _apply_resolve_hits(token: int = -1) -> int:
@@ -15017,6 +15099,7 @@ func _capture_run() -> Dictionary:
 		"last_common_copy": last_common_copy.duplicate(true),
 		"last_discarded_item": last_discarded_item.duplicate(true),
 		"silenced": silenced.duplicate(true),
+		"nope_silenced": nope_silenced.duplicate(true),
 		"pending_feed": pending_feed.duplicate(true),
 		"skip_swing_this_fight": skip_swing_this_fight,
 		"keep_blocked_this_fight": keep_blocked_this_fight,
@@ -15389,6 +15472,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_common_copy = _undo_dup(snap.get("last_common_copy", {}))
 	last_discarded_item = _undo_dup(snap.get("last_discarded_item", {}))
 	silenced = _undo_dup(snap.get("silenced", {}))
+	nope_silenced = _undo_dup(snap.get("nope_silenced", {}))
 	pending_feed = _undo_dup(snap.get("pending_feed", {}))
 	skip_swing_this_fight = bool(snap.get("skip_swing_this_fight", false))
 	keep_blocked_this_fight = bool(snap.get("keep_blocked_this_fight", false))
@@ -15739,7 +15823,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "tithe_lantern" or kind == "atk_pick_n":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "nope_silence" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -16966,6 +17050,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"shrapnel_gun":
 			await _apply_shrapnel_gun(it)
 			return
+		"bounty":
+			await _use_bounty(it)
+			return
 		"napalm":
 			_log("on_item_use", str(it["name"]))
 			await _play_item_strike_fx(it)
@@ -17011,6 +17098,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"kiss_of_death":
 			## Mark-target Neighbor path owns resolve — never instant-random.
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
+		"nope_silence":
+			## Neighbor mark path owns resolve — never instant-facing.
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 			if sfx:
 				sfx.play("error", -10.0)
@@ -17165,9 +17258,9 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 			m["egg_laid"] = true
 			wheel[index] = m
 			_lay_phoenix_egg()
-	elif _special_id_of(m) == "lifelink" and not _is_quiet_belled(m):
+	elif _special_id_of(m) == "lifelink" and not _is_quiet_belled(m) and not _is_noped(m):
 		# Kiss counts as silenced for the old ability. Lifelink is the replacement, so it still resolves.
-		# Quiet Bell is the one that turns Lifelink off.
+		# Quiet Bell and Wand of Nope both turn Lifelink off (Nope is temporary).
 		await _apply_lifelink(m, index)
 		if hp <= 0:
 			return
@@ -17178,6 +17271,119 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 		await _martyr_gift_neighbors(index)
 	elif cid == "rust_bucket" and not quiet:
 		_strip_all_hand_rust()
+	if not from_bag:
+		await _complete_bounties_for_name(str(m.get("name", "")).strip_edges())
+
+
+func _complete_bounties_for_name(display_name: String) -> void:
+	## Real Defeat path only (caller skips bag / eject / Flee). Match by display name.
+	var nm: String = display_name.strip_edges()
+	if nm == "":
+		return
+	var flipped: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "bounty":
+			continue
+		if bool(it.get("bounty_done", false)):
+			continue
+		if str(it.get("bounty_target_name", "")).strip_edges() != nm:
+			continue
+		it["bounty_done"] = true
+		it["name"] = "Completed Bounty"
+		_bounty_sync_face_copy(it)
+		flipped.append(int(it.get("uid", -1)))
+	for uid in flipped:
+		if sfx:
+			sfx.play_event(&"item.bounty.complete")
+		await _play_bounty_complete_fx(int(uid))
+		await _play_item_transform(int(uid))
+		_log("on_resolve", "Bounty complete — %s" % nm)
+	if not flipped.is_empty():
+		_hotbar_sig = ""
+		_refresh()
+
+
+func _bounty_facing_hunter() -> bool:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "bounty_hunter":
+		return false
+	if str(m.get("kind", "")) != "monster":
+		return false
+	return int(m.get("hp", 0)) > 0
+
+
+func _bounty_sync_face_copy(it: Dictionary) -> void:
+	## Completed Bounty text switches with facing: Defeat her, or Draw 1.
+	if str(it.get("card_id", "")) != "bounty":
+		return
+	if not bool(it.get("bounty_done", false)):
+		var open_nm: String = str(it.get("bounty_target_name", "?")).strip_edges()
+		it["name"] = "Bounty: %s" % open_nm
+		it["ability"] = "Defeat %s to complete this Bounty." % open_nm
+		it["explainer"] = "Defeat %s" % open_nm
+		return
+	it["name"] = "Completed Bounty"
+	if _bounty_facing_hunter():
+		it["ability"] = "Defeat the Bounty Hunter"
+		it["explainer"] = "Defeat the Bounty Hunter"
+	else:
+		it["ability"] = "Draw 1 Item"
+		it["explainer"] = "Draw 1 Item"
+
+
+func _bounty_hunter_thanks_line() -> String:
+	var lines: Array = [
+		"Good work, I'll be off then",
+		"Pleasure doing business",
+		"That's the one — I'm gone",
+		"Clean kill. Until next time",
+	]
+	return str(lines[rng.randi() % lines.size()])
+
+
+func _use_bounty(it: Dictionary) -> void:
+	if not bool(it.get("bounty_done", false)):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	if phase != "fighting":
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	_bounty_sync_face_copy(it)
+	if _bounty_facing_hunter():
+		var hunter_i: int = facing_index
+		_speech_from_index = hunter_i
+		_cube_line = _bounty_hunter_thanks_line()
+		_refresh()
+		await _play_item_strike_fx(it)
+		it["spent"] = true
+		await _count_item_use()
+		_log("on_item_use", str(it.get("name", "Completed Bounty")))
+		_log("on_resolve", "defeat Bounty Hunter")
+		_toss_item(int(it["uid"]), false)
+		if sfx:
+			sfx.play_event(&"mon.ability.bounty_hunter_exit")
+		await _play_bounty_hunter_action_fx("bounty_hunter_exit", 1.05)
+		_cube_line = ""
+		_speech_from_index = -1
+		if speech_box:
+			speech_box.hide_speech()
+		await _begin_slay()
+		return
+	await _play_item_strike_fx(it)
+	it["spent"] = true
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Completed Bounty")))
+	_log("on_resolve", "Draw 1")
+	_toss_item(int(it["uid"]), false)
+	await _draw_unseen_item()
 
 
 func _lay_phoenix_egg() -> void:
@@ -17413,6 +17619,74 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 		return
 	_undo_finish_item()
 	call_deferred("_refresh")
+
+
+func _apply_wand_of_nope_mark(index: int) -> void:
+	## Neighbor: temporary Silence until next Spin, then Keep the Wand.
+	if not _can_mark(index, "nope_silence"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	pending_mark.clear()
+	if it.is_empty() or bool(it.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), true)
+	var token: int = _undo_gen
+	_bleed_begin()
+	## item.use.wand_of_nope (swish) already fired in _announce_item_use.
+	await _play_wand_of_nope_fx(index)
+	var m: Dictionary = wheel[index]
+	_mark_noped(m, true)
+	wheel[index] = m
+	_sync_wheel_stats()
+	if wheel_view != null and wheel_view.has_method("nope_badge_gain"):
+		wheel_view.nope_badge_gain(index)
+	_log("on_item_use", str(it.get("name", "Wand of Nope")))
+	_log("on_resolve", "Nope'd %s until next Spin" % str(m.get("name", "?")))
+	it["spent"] = true
+	it["keep_after"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), true)
+	_sync_wheel_stats()
+	await _after_item_resolved(it)
+	await _bleed_end()
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
+func _play_wand_of_nope_fx(index: int) -> void:
+	## Pixel pack: wand_wave → nope_poof → nope_wag (~1s) → badge settles after.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var at: Vector2 = _slice_from(index) if index >= 0 else _hub_hp_pos()
+	if wheel_view != null and wheel_view.has_method("slice_portrait_global") and index >= 0:
+		at = wheel_view.slice_portrait_global(index)
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	## Wave (swish already played on announce).
+	var wave: Array = art_loader.fx_frames("wand_wave") if art_loader.has_method("fx_frames") else []
+	if not wave.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wave, at, 4.0, 16.0, 46)
+	## Poof on target.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.poof")
+	var poof: Array = art_loader.fx_frames("nope_poof") if art_loader.has_method("fx_frames") else []
+	if not poof.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, poof, at, 4.0, 14.0, 47)
+	## Wag linger ~1s (6 frames @ ~6 fps), then dissolve into the seat badge.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.wag")
+	var wag: Array = art_loader.fx_frames("nope_wag") if art_loader.has_method("fx_frames") else []
+	if not wag.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wag, at, 3.5, 6.0, 48)
+	elif get_tree() != null:
+		await get_tree().create_timer(1.0).timeout
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
@@ -18099,6 +18373,7 @@ func _use_padlock(it: Dictionary) -> void:
 	_note_death(victim)
 	## Victory Flask (and other defeat counters) read mobs_defeated — pulse their faces.
 	_pulse_victory_flask_faces()
+	await _complete_bounties_for_name(str(victim.get("name", "")).strip_edges())
 	await _padlock_defeat_rewards(victim)
 	_show_fight_portrait()
 	_refresh()
@@ -19079,6 +19354,8 @@ func _chip_hp(index: int, n: int) -> bool:
 			pass
 		elif await _martyr_after_hp_loss(index, before, int(m["hp"])):
 			return true
+	if await _check_winded(index):
+		return true
 	return false
 
 
@@ -19205,6 +19482,23 @@ func _plague_doctor_indices() -> Array[int]:
 	return out
 
 
+## Living monster seats for Outbreak, clockwise from the seat after `pd`.
+## Same targets as the old 0..n-1 scan; only the hit / VFX order changes.
+func _plague_doctor_sweep_indices(pd: int) -> Array[int]:
+	var targets: Array = []
+	for i in wheel.size():
+		if str(wheel[i].get("kind", "")) != "monster":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		targets.append(i)
+	var n: int = wheel.size()
+	if n <= 0 or pd < 0:
+		return []
+	## Next index is clockwise on the wheel (same convention as Left / neighbors).
+	return _order_clockwise(targets, (pd + 1) % n)
+
+
 func _sync_plague_poison() -> void:
 	for i in wheel.size():
 		if str(wheel[i].get("kind", "")) != "monster":
@@ -19235,11 +19529,7 @@ func _apply_plague_doctor_on_spin() -> void:
 		await _radiate_line(origin, _hub_hp_pos(), col, 0.06, false, false, out_step)
 		out_step += 1
 		_gain_player_poison(1)
-		for i in wheel.size():
-			if str(wheel[i].get("kind", "")) != "monster":
-				continue
-			if int(wheel[i].get("hp", 0)) <= 0:
-				continue
+		for i in _plague_doctor_sweep_indices(pd):
 			await _radiate_line(origin, _slice_hp_pos(i), col, 0.06, false, false, out_step)
 			out_step += 1
 			_add_monster_poison(i, 1)
@@ -20801,7 +21091,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "sling" or kind == "choose" or kind == "magnet" or kind == "chaos_reroll" or kind == "discard_blk":
 		return true
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death" or kind == "nope_silence":
 		return true
 	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		return true
@@ -22047,6 +22337,8 @@ func _play_item_transform_then(uid: int, left: Array) -> void:
 func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	if card == null or not is_instance_valid(card) or it.is_empty():
 		return
+	if str(it.get("card_id", "")) == "bounty":
+		_bounty_sync_face_copy(it)
 	var view: Dictionary = _item_view(it)
 	var show_id: String = str(it.get("card_id", ""))
 	var show_name: String = str(it.get("name", "?"))
@@ -23298,6 +23590,191 @@ func _try_phoenix_cycle(index: int) -> bool:
 	return true
 
 
+## Goblin Queen — Goblin Riot after a counted Item Use.
+## TRUE clockwise from the seat next to her (index+1); not raw 0..n-1 array order.
+func _goblin_queen_clockwise_others(qi: int) -> Array[int]:
+	var out: Array[int] = []
+	var n: int = wheel.size()
+	if n < 2 or qi < 0 or qi >= n:
+		return out
+	for off in range(1, n):
+		var j: int = (qi + off) % n
+		if str(wheel[j].get("kind", "")) != "monster":
+			continue
+		if int(wheel[j].get("hp", 0)) <= 0:
+			continue
+		out.append(j)
+	return out
+
+
+func _goblin_queen_play_riot(qi: int) -> void:
+	## Command strip on her seat before the clockwise sweep (~430 ms).
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_riot_cry")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("monster_riot_frames"):
+		frames = art.monster_riot_frames("goblin_queen")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_from(qi)
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	## 64 native seat art at WHEEL_SPRITE_SCALE (2x → 128px). ~14 fps ≈ 430 ms / 6.
+	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 2.0, 14.0, 48)
+
+
+func _goblin_queen_play_hit(dest: int) -> void:
+	## Glaive hit burst on the target seat (6 × 50 ms).
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_glaive_hit")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("goblin_queen_hit")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_hp_pos(dest)
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _slice_from(dest)
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, 4.0, 20.0, false, 49)
+
+
+func _goblin_queen_apply_goblin_swap(index: int) -> void:
+	## Phoenix Egg hatch style: keep slot only. Fresh Goblin. No Defeat side effects.
+	if index < 0 or index >= wheel.size():
+		return
+	if not monsters_by_id.has("goblin"):
+		return
+	var s: Dictionary = wheel[index]
+	var from_name: String = str(s.get("name", s.get("card_id", "?")))
+	var nxt: Dictionary = _make_monster("goblin")
+	nxt["slot"] = str(s.get("slot", ""))
+	wheel[index] = nxt
+	_sync_wheel_stats()
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, facing_index, "none")
+		wheel_view.hit_feedback(index, 0, 0)
+	_log("on_resolve", "%s becomes Goblin" % from_name)
+	if combat_stage and index == facing_index:
+		_stage_show(nxt)
+		_tune_combat_stage()
+	## No Flee spin, no defeat counter, no owner-defeated hooks, no undo freeze.
+
+
+func _goblin_queen_riot_transform(index: int) -> void:
+	## Transform VFX: swap into Goblin at the start of f2 (after f0+f1 = 120 ms).
+	if index < 0 or index >= wheel.size():
+		return
+	var at: Vector2 = _slice_from(index)
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _slice_hp_pos(index)
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("goblin_queen_transform")
+	var skip_fx: bool = _qa_instant() \
+		or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)) \
+		or frames.is_empty() \
+		or at == Vector2.ZERO \
+		or not at.is_finite()
+	if skip_fx:
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"goblin_queen_transform_pop")
+		_goblin_queen_apply_goblin_swap(index)
+		return
+	## 6 × 60 ms ≈ 16.7 fps. Swap at the start of f2.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 60.0, false, 50)
+	if get_tree():
+		await get_tree().create_timer(0.12).timeout
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"goblin_queen_transform_pop")
+	_goblin_queen_apply_goblin_swap(index)
+	if spr != null and is_instance_valid(spr) and spr.is_playing():
+		await spr.animation_finished
+
+
+func _goblin_queen_sweep(qi: int) -> void:
+	if qi < 0 or qi >= wheel.size():
+		return
+	var q: Dictionary = wheel[qi]
+	if str(q.get("card_id", "")) != "goblin_queen":
+		return
+	if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+		return
+	var targets: Array[int] = _goblin_queen_clockwise_others(qi)
+	if targets.is_empty():
+		return
+	_log("on_resolve", "Goblin Riot")
+	## One command beat (riot strip + callout), then clockwise hits.
+	await _goblin_queen_play_riot(qi)
+	await _announce_slice(qi, Vector2.INF, false, true)
+	for dest in targets:
+		if phase != "fighting" or hp <= 0:
+			return
+		if qi < 0 or qi >= wheel.size():
+			return
+		q = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			return
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			return
+		if dest < 0 or dest >= wheel.size():
+			continue
+		if int(wheel[dest].get("hp", 0)) <= 0:
+			continue
+		var snap: int = int(wheel[qi].get("atk", 0))
+		_watch_thorns_seat = qi
+		_goblin_riot_active = true
+		_goblin_queen_play_hit(dest)
+		await _watch_attack(qi, dest, snap, 1, {})
+		_goblin_riot_active = false
+		_watch_thorns_seat = -1
+		_hide_hypno()
+		## Next seat ~100 ms later (hit strip itself is ~300 ms and non-blocking).
+		if get_tree() and not _qa_instant():
+			await get_tree().create_timer(0.10).timeout
+	_show_fight_portrait()
+
+
+func _goblin_queen_riot_after_use() -> void:
+	if phase != "fighting":
+		return
+	var queens: Array[int] = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		queens.append(i)
+	if queens.is_empty():
+		return
+	## Stable pass order when two Queens share a wheel.
+	var ordered: Array[int] = _order_clockwise(queens)
+	for qi in ordered:
+		if phase != "fighting":
+			return
+		if qi < 0 or qi >= wheel.size():
+			continue
+		var q: Dictionary = wheel[qi]
+		if str(q.get("card_id", "")) != "goblin_queen":
+			continue
+		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
+			continue
+		await _goblin_queen_sweep(qi)
+
+
 func _try_triclops_bail(index: int) -> bool:
 	if index < 0 or index >= wheel.size():
 		return false
@@ -24538,6 +25015,152 @@ func _apply_juggernaut_on_spin() -> void:
 	await _juggernaut_hand_shield()
 
 
+func _apply_bounty_hunter_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "bounty_hunter":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if _is_silenced(m):
+		return
+	await _bounty_hunter_hand_bounty()
+
+
+func _bounty_owned_names() -> Dictionary:
+	## Display names the player already has a Bounty for (open or completed).
+	var out: Dictionary = {}
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "bounty":
+			continue
+		var nm: String = str(it.get("bounty_target_name", "")).strip_edges()
+		if nm != "":
+			out[nm] = true
+	return out
+
+
+func _pick_bounty_target() -> Dictionary:
+	## Random OTHER living wheel monster whose display name is not already Bountied.
+	var owned: Dictionary = _bounty_owned_names()
+	var cands: Array = []
+	for i in range(wheel.size()):
+		if i == facing_index:
+			continue
+		var s: Dictionary = wheel[i]
+		if str(s.get("kind", "")) != "monster":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		var nm: String = str(s.get("name", "")).strip_edges()
+		if nm == "" or owned.has(nm):
+			continue
+		cands.append(s)
+	if cands.is_empty():
+		return {}
+	return cands[rng.randi() % cands.size()]
+
+
+func _make_bounty_item(target: Dictionary) -> Dictionary:
+	var it: Dictionary = _make_item("bounty")
+	var nm: String = str(target.get("name", "?")).strip_edges()
+	var tid: String = str(target.get("card_id", ""))
+	it["bounty_target_name"] = nm
+	it["bounty_target_id"] = tid
+	it["bounty_done"] = false
+	it["name"] = "Bounty: %s" % nm
+	it["ability"] = "Defeat %s to complete this Bounty." % nm
+	it["explainer"] = "Defeat %s" % nm
+	return it
+
+
+func _bounty_hunter_hand_bounty() -> void:
+	var target: Dictionary = _pick_bounty_target()
+	if target.is_empty():
+		_log("on_spin", "Bounty Hunter — no target")
+		return
+	_speech_from_index = facing_index
+	_cube_line = "Here, take care of this for me"
+	_refresh()
+	if sfx:
+		sfx.play_event(&"mon.ability.bounty_hunter")
+	await _play_bounty_hunter_action_fx("bounty_hunter_handoff", 0.95)
+	var to: Vector2 = await _hotbar_future_seat_global("bounty")
+	await _announce_slice(facing_index, to)
+	var home: Vector2 = await _monster_walk_to(facing_index, "bounty_hunter", to)
+	if phase != "fighting":
+		_walker_restore(facing_index)
+		_cube_line = ""
+		_speech_from_index = -1
+		return
+	var it: Dictionary = _make_bounty_item(target)
+	await _try_gain_prepared_item(it)
+	var planted: Node = null
+	if hotbar_box:
+		for c in hotbar_box.get_children():
+			if _control_uid(c) == int(it.get("uid", -1)):
+				planted = c
+				break
+	if planted != null and planted.has_method("bounce"):
+		planted.bounce()
+	await _monster_walk_back(facing_index, "bounty_hunter", home)
+	_cube_line = ""
+	_speech_from_index = -1
+	if speech_box:
+		speech_box.hide_speech()
+	_refresh()
+
+
+func _try_gain_prepared_item(it: Dictionary) -> void:
+	## Same admit / replace / hand-cap path as `_try_gain_item`, for a pre-built card.
+	if it.is_empty():
+		return
+	var id: String = str(it.get("card_id", ""))
+	if _gain_blocked_now():
+		_abort_full_hand_gain(it)
+		return
+	if _gain_asks_replace():
+		if not _start_full_hand_replace(it):
+			return
+		var epoch: int = _loot_epoch
+		var token: int = _undo_gen
+		while _delve_loot_wait and is_instance_valid(self):
+			if epoch != _loot_epoch or _undo_stale(token):
+				_delve_loot_wait = false
+				_delve_pending_gain = {}
+				_refresh()
+				return
+			await get_tree().process_frame
+		if _find_item(int(it.get("uid", -1))).is_empty():
+			return
+		if sfx:
+			sfx.play_event(&"hand.gain", {"card_id": id})
+		await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
+		_bounce_hot_uid(int(it.get("uid", -1)))
+		return
+	if _hand_cannot_admit():
+		_abort_full_hand_gain(it)
+		return
+	if not _qa_busy():
+		await _await_hotbar_layout()
+		_begin_hotbar_insert_slide(_hotbar_gain_index(it), ITEM_DEAL_FLY_S)
+		await _await_hotbar_insert_slide()
+	hotbar.append(it)
+	_note_incoming_gain(it)
+	_sort_hotbar()
+	_log("on_draft", "gain %s" % it.get("name", id))
+	_refresh()
+	if _refresh_deferred:
+		_sync_hotbar()
+	if sfx:
+		sfx.play_event(&"hand.gain", {"card_id": id})
+	await _echo_bandits(_item_card_global(int(it.get("uid", -1))))
+	if hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
+
+
 func _hotbar_card_global(uid: int) -> Vector2:
 	if hotbar_box:
 		for c in hotbar_box.get_children():
@@ -25499,6 +26122,68 @@ func _play_scaredcrow_flee_fx() -> void:
 		await get_tree().process_frame
 
 
+func _play_bounty_hunter_action_fx(stem: String, hold_sec: float = 0.9) -> void:
+	## Handoff / exit action strips (48px plates). Additive VFX — rules unchanged.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO and facing_index >= 0:
+		center = _slice_from(facing_index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var fps: float = 7.0 if stem.find("handoff") >= 0 else 6.5
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, fps, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > hold_sec:
+			break
+		await get_tree().process_frame
+
+
+func _play_bounty_complete_fx(uid: int) -> void:
+	## Flip VFX over the hotbar card when a Bounty completes.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("bounty_complete")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("bounty_complete")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if hotbar_box != null:
+		for c in hotbar_box.get_children():
+			if _control_uid(c) == uid and c is Control:
+				center = (c as Control).get_global_rect().get_center()
+				break
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 3.0, 11.0, false, 48)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.6:
+			break
+		await get_tree().process_frame
+
+
 ## Silence-hit impact only (bola_tangle). Damage hits keep the normal strike / hit burst.
 func _play_bola_tangle_fx() -> void:
 	if _qa_instant():
@@ -25552,9 +26237,68 @@ func _is_quiet_belled(who) -> bool:
 	return false
 
 
+func _is_noped(who) -> bool:
+	## Temporary Silence from Wand of Nope (seat_uid keys in nope_silenced).
+	if typeof(who) == TYPE_DICTIONARY:
+		var s: Dictionary = who
+		var key: String = _silence_key(s)
+		if key != "":
+			return bool(nope_silenced.get(key, false))
+		return false
+	if typeof(who) == TYPE_INT:
+		var idx: int = int(who)
+		if idx >= 0 and idx < wheel.size():
+			return _is_noped(wheel[idx])
+		return bool(nope_silenced.get("seat:%s" % idx, false))
+	var key2 := str(who)
+	if key2.begins_with("seat:"):
+		return bool(nope_silenced.get(key2, false))
+	if facing_index >= 0 and facing_index < wheel.size():
+		var face: Dictionary = wheel[facing_index]
+		if str(face.get("card_id", "")) == key2:
+			return _is_noped(face)
+	return false
+
+
+func _mark_noped(s: Dictionary, on: bool = true) -> void:
+	## Temporary Silence only — never touches permanent `silenced` / `_mark_silenced`.
+	var key: String = _silence_key(s)
+	if key == "":
+		return
+	if on:
+		nope_silenced[key] = true
+	else:
+		nope_silenced.erase(key)
+
+
+func _clear_nope_silenced() -> void:
+	if nope_silenced.is_empty():
+		return
+	var had: Dictionary = nope_silenced.duplicate(true)
+	nope_silenced.clear()
+	## Clear-on-Spin: nope_clear VFX + SFX, then badge fade on each Nope'd seat.
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	var clear_frames: Array = art_loader.fx_frames("nope_clear") if art_loader.has_method("fx_frames") else []
+	for i in range(wheel.size()):
+		var key: String = _silence_key(wheel[i])
+		if key == "" or not bool(had.get(key, false)):
+			continue
+		if not _qa_instant() and not clear_frames.is_empty() and wheel_view != null:
+			var at: Vector2 = wheel_view.slice_portrait_global(i) if wheel_view.has_method("slice_portrait_global") else _slice_from(i)
+			if sfx:
+				sfx.play_event(&"item.fx.wand_of_nope.clear")
+			FX_ONESHOT.play(self, clear_frames, at, 4.0, 14.0, false, 46)
+		if wheel_view != null and wheel_view.has_method("nope_badge_clear"):
+			wheel_view.nope_badge_clear(i)
+	_sync_wheel_stats()
+	_refresh()
+
+
 func _is_silenced(who) -> bool:
-	# Quiet Bell, or Kiss of Death. Kiss leaves Lifelink in place of the printed ability.
+	# Quiet Bell, Wand of Nope, or Kiss of Death. Kiss leaves Lifelink in place of the printed ability.
 	# Wraith's printed ability already is Lifelink, so the kiss flag does not turn it off.
+	if _is_noped(who):
+		return true
 	if _is_quiet_belled(who):
 		return true
 	if typeof(who) == TYPE_DICTIONARY:
@@ -26119,6 +26863,10 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	await _run_dead_sweep()
+	## Goblin Queen Riot: after the item's own effects and slays fully resolve.
+	## Runs even if the faced seat already died — she Riots wherever she sits.
+	if _clicked_item_counts_as_use(it):
+		await _goblin_queen_riot_after_use()
 	if phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
@@ -26242,6 +26990,7 @@ func _clear_petrify() -> void:
 		if card != null and card.has_method("petrify_shatter"):
 			await card.petrify_shatter()
 		it["petrified"] = false
+		it.erase("petrify_source")
 		cleared = true
 	_refresh_if(cleared)
 
@@ -26648,6 +27397,93 @@ func _petrify_best_atk() -> void:
 	_refresh()
 
 
+## Ice Queen Blizzard: Attack Item classifier for petrify-all.
+## Bola is Attack only while `_bola_outcome()` is "damage" (not Defeat/Silence/noop).
+func _item_is_blizzard_attack(it: Dictionary) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if _item_stoned(it) or bool(it.get("spent", false)):
+		return false
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	if kind == "bola" or str(it.get("card_id", "")) == "bola":
+		return _bola_outcome() == "damage"
+	return _item_atk_score(it) >= 0
+
+
+## Ice Queen On-Spin: petrify every current Attack Item, beam + stone VFX each.
+func _blizzard_petrify_attacks() -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "ice_queen" or _is_silenced(m):
+		return
+	var picks: Array = []
+	for it in hotbar:
+		if _item_is_blizzard_attack(it):
+			picks.append(it)
+	if picks.is_empty():
+		_log("on_spin", "blizzard none")
+		return
+	var first_dest: Vector2 = _item_card_global(int(picks[0].get("uid", -1)))
+	# Slash portrait once, Blizzard cast toward the hand, then beam + icy stone each.
+	await _announce_slice(facing_index, first_dest, false, false)
+	await _play_blizzard_cast_fx(first_dest)
+	for it in picks:
+		if _item_stoned(it):
+			continue
+		it["petrified"] = true
+		it["petrify_source"] = "ice_queen"
+		_log("on_spin", "blizzard %s" % str(it.get("name", "?")))
+		var dest: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		await _petrify_beam(dest, 0.28)
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "ice_queen")
+		if sfx:
+			sfx.play_event(&"mon.ability.ice_queen_crackle")
+	_refresh()
+
+
+## Blizzard VFX: swirl at her hands, then travel toward the hotbar (~420 ms).
+## Whoosh SFX comes from `_announce_slice` (mon.ability.ice_queen).
+func _play_blizzard_cast_fx(hand_dest: Vector2) -> void:
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("ice_queen_blizzard")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("ice_queen_blizzard")
+	if frames.is_empty():
+		return
+	var from: Vector2 = _petrify_beam_from()
+	if from == Vector2.ZERO and facing_index >= 0:
+		from = _slice_from(facing_index)
+	var to: Vector2 = hand_dest
+	if to == Vector2.ZERO:
+		to = _hotbar_empty_slot_global()
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	## 6 frames @ 70 ms ≈ 14.3 fps; scale 2× (32 native → 64 UI).
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, 2.0, 14.3, false, 48)
+	if spr == null:
+		return
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_SINE)
+	tw.set_ease(Tween.EASE_IN)
+	## f0–f1 linger near her hands; f2–f5 travel toward the hand row.
+	tw.tween_interval(0.14)
+	tw.tween_property(spr, "global_position", to, 0.28)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr) and spr.is_playing():
+		await spr.animation_finished
+	if is_instance_valid(spr):
+		FX_ONESHOT.release(spr)
+
+
 func _note_hydra_survive_loss(_index: int, _before: int, _after: int) -> void:
 	## Old ≤3 devour removed (Hungry Heads 2026-11-12). Call sites kept.
 	return
@@ -26740,6 +27576,180 @@ func _hydra_bite_defeated(dest_uid: int, dest_id: String, dest_fled: bool, dest_
 		if dest_id == "triclops" and dest_hp_before > 0 and dest_hp_before <= snap and int(after.get("hp", 0)) > 0:
 			return true
 	return false
+
+
+func _apply_cloud_of_daggers_on_spin() -> bool:
+	## Winded: every Spin, each living unsilenced Cloud of Daggers gains +1 swing.
+	## Exact swings == HP Defeat runs immediately after the gain (same landing Take sees it).
+	if phase != "fighting" or hp <= 0:
+		return false
+	var facing_uid: int = -1
+	if facing_index >= 0 and facing_index < wheel.size():
+		facing_uid = int(wheel[facing_index].get("seat_uid", -1))
+	var cloud_uids: Array[int] = []
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "cloud_of_daggers":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var uid: int = int(wheel[i].get("seat_uid", -1))
+		if uid >= 0:
+			cloud_uids.append(uid)
+	if cloud_uids.is_empty():
+		return false
+	var any_died: bool = false
+	for c_uid in cloud_uids:
+		if hp <= 0 or phase != "fighting":
+			break
+		var c_i: int = _index_of_seat(c_uid)
+		if c_i < 0 or c_i >= wheel.size():
+			continue
+		if str(wheel[c_i].get("card_id", "")) != "cloud_of_daggers":
+			continue
+		if int(wheel[c_i].get("hp", 0)) <= 0 or _is_silenced(wheel[c_i]):
+			continue
+		wheel[c_i]["winded_swings"] = maxi(1, int(wheel[c_i].get("winded_swings", 1))) + 1
+		_log("on_spin", "Winded  +1 swing")
+		await _play_cloud_windup_fx(c_i)
+		await _hydra_multiattack_pop(c_i)
+		_stamp_atk_variants()
+		_refresh()
+		if await _check_winded(c_i):
+			any_died = true
+	if not any_died:
+		return false
+	await _run_dead_sweep()
+	await _force_clear_dead_facing()
+	var facing_gone: bool = facing_uid >= 0 and (
+		_index_of_seat(facing_uid) < 0
+		or (facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0)
+	)
+	if facing_gone and not _facing_can_act():
+		return true
+	return false
+
+
+func _cloud_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+func _cloud_seat_center(index: int) -> Vector2:
+	var center: Vector2 = Vector2.ZERO
+	if index == facing_index and combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if (center == Vector2.ZERO or not center.is_finite()) and wheel_view != null and wheel_view.has_method("slice_portrait_global"):
+		center = wheel_view.slice_portrait_global(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		center = _slice_from(index)
+	return center
+
+
+func _await_cloud_fx(spr: AnimatedSprite2D, max_s: float) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > max_s:
+			break
+		await get_tree().process_frame
+
+
+## Wind-up on +1 swing (before Hydra-style ×N pop). ~70 ms/frame × 6.
+func _play_cloud_windup_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.ability.cloud_of_daggers")
+		sfx.play_event(&"mon.ability.cloud_of_daggers_shing")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_windup")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	## 48×48 seat art at wheel 2×.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 2.0, 1000.0 / 70.0, false, 47)
+	await _await_cloud_fx(spr, 0.55)
+
+
+## Fast dagger slash VFX once per swing. ~50 ms/frame × 6.
+func _play_cloud_slash_vfx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_slash")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_slash")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 20.0, false, 48)
+	await _await_cloud_fx(spr, 0.4)
+
+
+## Winded collapse VFX before normal Defeat vacate. ~80 ms/frame × 6.
+func _play_cloud_collapse_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_collapse")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_collapse")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 12.5, false, 49)
+	await _await_cloud_fx(spr, 0.6)
+
+
+func _check_winded(index: int) -> bool:
+	## Winded death: swings exactly equal current HP → full normal Defeat.
+	## Silence skips the check. swings > HP does not kill.
+	if index < 0 or index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "cloud_of_daggers":
+		return false
+	if int(m.get("hp", 0)) <= 0:
+		return false
+	if _is_silenced(m):
+		return false
+	var swings: int = maxi(1, int(m.get("winded_swings", 1)))
+	var cur_hp: int = int(m.get("hp", 0))
+	if swings != cur_hp:
+		return false
+	await _play_cloud_collapse_fx(index)
+	if index < 0 or index >= wheel.size():
+		return false
+	m = wheel[index]
+	if str(m.get("card_id", "")) != "cloud_of_daggers" or int(m.get("hp", 0)) <= 0:
+		return false
+	m["hp_pre_hit"] = cur_hp
+	m["hp"] = 0
+	_note_death(m)
+	m["hp_locked"] = true
+	wheel[index] = m
+	_log("on_resolve", "Winded  swings = HP  →  Die")
+	if wheel_view:
+		wheel_view.punch_hp(index)
+	_stamp_atk_variants()
+	_refresh()
+	return true
 
 
 func _apply_hydra_on_spin() -> bool:
@@ -28132,6 +29142,12 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	var before_atk: int = int(m.get("atk", 0))
 	last_atk_hp_before = before_hp
 	last_atk_landed = hit_n
+	## Goblin Queen Riot: a lethal hit is not a Defeat — become a Goblin in place.
+	if _goblin_riot_active and before_hp - hit_n <= 0:
+		if _monster_shrouded(m):
+			await _shroud_reveal_before_defeat(index)
+		await _goblin_queen_riot_transform(index)
+		return false
 	if before_hp - hit_n <= 0 and _monster_shrouded(m):
 		await _shroud_reveal_before_defeat(index)
 		m = wheel[index]
@@ -28196,6 +29212,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		if await _martyr_after_hp_loss(index, before_hp, int(m["hp"])):
 			return true
 	if await _check_triclops_three(index):
+		return true
+	if await _check_winded(index):
 		return true
 	return false
 
@@ -30395,6 +31413,16 @@ func _can_mark(index: int, kind: String) -> bool:
 		return not bool(wheel[index].get("crossbowed", false))
 	if kind == "kiss_of_death":
 		return int(wheel[index].get("hp", 0)) > 0
+	if kind == "nope_silence":
+		## Neighbor only (facing already excluded above). Living, silence-able,
+		## not permanently Silenced, not already Nope'd on this seat.
+		if int(wheel[index].get("hp", 0)) <= 0:
+			return false
+		if _is_quiet_belled(wheel[index]):
+			return false
+		if _is_noped(wheel[index]):
+			return false
+		return _can_silence_like_quiet(wheel[index])
 	if kind == "mark_crossbow" or kind == "atk_neighbor":
 		if _atk_immune(wheel[index]):
 			return false
@@ -30446,6 +31474,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "kiss_of_death":
 		await _apply_kiss_of_death_mark(index)
+		return
+	if kind == "nope_silence":
+		await _apply_wand_of_nope_mark(index)
 		return
 	if kind == "tithe_lantern":
 		await _apply_tithe_lantern_mark(index)
@@ -30657,6 +31688,9 @@ func _heal_monster(index: int, n: int, grow_max: bool = false, from_pos: Vector2
 	if gained > 0:
 		_log("hp", "heal +%s  →  %s HP %s" % [gained, wheel[index].get("name", "?"), wheel[index].get("hp", 0)])
 	_refresh_face()
+	if await _check_winded(index):
+		await _run_dead_sweep()
+		await _force_clear_dead_facing()
 
 
 func _apply_spinning_top(index: int, it: Dictionary, token: int) -> void:
@@ -31708,6 +32742,8 @@ func _hit_count(index: int) -> int:
 		return 2
 	if id == "hydra":
 		return 1 + maxi(0, int(wheel[index].get("hydra_heads", 0)))
+	if id == "cloud_of_daggers":
+		return maxi(1, int(wheel[index].get("winded_swings", 1)))
 	if id == "shambling_mound":
 		return maxi(0, int(wheel[index].get("hp", 0)))
 	return 1
@@ -32186,6 +33222,9 @@ func _apply_bag_look(card, it: Dictionary) -> void:
 	if str(it.get("card_id", "")) == "marble":
 		_apply_marble_stamp(card, it)
 		return
+	if str(it.get("card_id", "")) == "bounty":
+		_apply_bounty_look(card, it)
+		return
 	if str(it.get("card_id", "")) != "bag_of_holding":
 		if card.has_method("set_bag_stamp"):
 			card.set_bag_stamp(null)
@@ -32218,18 +33257,57 @@ func _apply_bag_look(card, it: Dictionary) -> void:
 	card.set_bag_stamp(stamp)
 
 
+func _apply_bounty_look(card, it: Dictionary) -> void:
+	if card == null:
+		return
+	_bounty_sync_face_copy(it)
+	var done: bool = bool(it.get("bounty_done", false))
+	var bag_id: String = "bounty_completed" if done else "bounty"
+	var bag_tex: Texture2D = null
+	if art != null:
+		bag_tex = art.item_tex(bag_id)
+		if bag_tex == null:
+			bag_tex = art.item_tex("bounty_done" if done else "bounty")
+		if bag_tex == null:
+			bag_tex = art.item_tex("bounty")
+	if bag_tex == null:
+		bag_tex = tex_by_item.get(bag_id, tex_by_item.get("bounty", null))
+	if card.has_method("set_icon") and bag_tex != null:
+		card.set_icon(bag_tex)
+	if card.has_method("set_hex_good"):
+		card.set_hex_good(done)
+	if not card.has_method("set_bag_stamp"):
+		if card.has_method("set_bounty_check"):
+			card.set_bounty_check(null)
+		return
+	var mid: String = str(it.get("bounty_target_id", ""))
+	var stamp: Texture2D = null
+	if art != null and mid != "" and art.has_method("monster_still"):
+		stamp = art.monster_still(mid)
+	if stamp == null:
+		stamp = tex_by_monster.get(mid, null)
+	## Pixel poster window offsets from bounty-hunter art SPEC.
+	card.set_bag_stamp(stamp, Vector4(15, 18, -15, -11))
+	if card.has_method("set_bounty_check"):
+		var check_tex: Texture2D = null
+		if done and art != null:
+			check_tex = art.item_tex("bounty_completed_check")
+		card.set_bounty_check(check_tex if done else null)
+
+
 func _apply_item_stone_look(card, it: Dictionary) -> void:
 	if card == null or not card.has_method("set_petrified"):
 		return
 	var pn: int = int(it.get("petrify_n", 0))
 	var basilisk_stone: bool = bool(it.get("basilisk_stone", false))
-	var gargoyle_stone: bool = bool(it.get("petrified", false)) and not basilisk_stone and pn <= 0
+	var petrified: bool = bool(it.get("petrified", false)) and not basilisk_stone and pn <= 0
 	if _item_stoned(it):
 		var source := ""
 		if basilisk_stone:
 			source = "basilisk"
-		elif gargoyle_stone or bool(it.get("petrified", false)):
-			source = "gargoyle"
+		elif petrified or bool(it.get("petrified", false)):
+			var tagged: String = str(it.get("petrify_source", ""))
+			source = tagged if tagged != "" else "gargoyle"
 		card.set_petrified(true, false, pn, false, source)
 	else:
 		card.set_petrified(false, false, 0, false, "")
@@ -32373,6 +33451,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [row]
 		"kiss_of_death":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("drop", "4"), _fg("heart")]]
+		"wand_of_nope":
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
 			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "target_either"), _fg("drop")]]
 		"tesla_coil":
@@ -32636,6 +33716,20 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = fighting
+		"bounty":
+			_bounty_sync_face_copy(it)
+			out["kind"] = "UTIL"
+			out["note"] = ""
+			if bool(it.get("bounty_done", false)):
+				out["number"] = "✓"
+				out["can_use"] = fighting
+				out["tip"] = str(it.get("ability", "Draw 1 Item"))
+				out["fill"] = Color("243a22")
+			else:
+				out["number"] = ""
+				out["can_use"] = false
+				out["tip"] = str(it.get("ability", ""))
+				out["fill"] = Color("3a2a38")
 		"draw":
 			out["kind"] = "DRAW"
 			out["number"] = ""
@@ -33055,6 +34149,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "4"
 			out["note"] = ""
 			out["can_use"] = fighting and not _mark_targets("kiss_of_death").is_empty()
+		"nope_silence":
+			out["kind"] = "MARK"
+			out["n"] = 0
+			out["number"] = ""
+			out["note"] = "Keep"
+			out["can_use"] = fighting and not _mark_targets("nope_silence").is_empty()
 		"love_potion":
 			out["kind"] = "MARK"
 			out["number"] = ""
@@ -33704,6 +34804,8 @@ func _preview_mark_aim(kind: String, hover: int) -> Dictionary:
 			slot = _preview_stamp_fairy_save(i, slot)
 		else:
 			slot["mark"] = true
+			if kind == "nope_silence":
+				slot["nope"] = true
 			if kind == "mark_poison" or kind == "kiss_of_death":
 				var dose: int = 4
 				if not it.is_empty() and kind == "mark_poison":
@@ -34067,6 +35169,13 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 						pslot["kill"] = true
 						pslot["hp"] = 1 - int(wheel[pi].get("hp", 0)) if _fairy_dust_covers(pi) else -int(wheel[pi].get("hp", 0))
 					p[pi] = pslot
+		"nope_silence":
+			if bool(view.get("can_use", false)):
+				for ni in _mark_targets("nope_silence"):
+					var nslot: Dictionary = p.get(ni, {})
+					nslot["mark"] = true
+					nslot["nope"] = true
+					p[ni] = nslot
 		"atk_neighbor", "mark_crossbow":
 			if bool(view.get("can_use", false)):
 				var nd: int = _atk_with_head(int(view.get("n", 4)))
@@ -34648,6 +35757,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"shrapnel_gun":
 			out["value"] = _value_bb("Convert", "", gold)
 			out["body"] = str(it.get("ability", ""))
+		"bounty":
+			_bounty_sync_face_copy(it)
+			if bool(it.get("bounty_done", false)):
+				out["value"] = _value_bb("Use", "✓", gold)
+			else:
+				out["value"] = _value_bb("Unplayable", "", "#A8A29A")
+			out["body"] = str(it.get("ability", ""))
+			out["title"] = _title_case(str(it.get("name", "Bounty")))
 		"polymorph":
 			out["value"] = _value_bb("Copy", "", gold)
 			out["body"] = str(it.get("ability", ""))
@@ -35074,6 +36191,12 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can mark."
+		"nope_silence":
+			out["value"] = _value_bb("Silence", "", var_c)
+			out["equation"] = "Neighbor until next Spin · Keep"
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no Neighbor you can Nope."
 		"venom_veins":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
@@ -35154,6 +36277,15 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		out["reminder"] = ""
 		out["hint"] = ""
 		out["call"] = sil
+		return out
+	if _is_noped(s):
+		var nope_lab: String = "Nope'd"
+		out["speech"] = ""
+		out["equation"] = ""
+		out["call_chip"] = nope_lab
+		out["reminder"] = ""
+		out["hint"] = ""
+		out["call"] = nope_lab
 		return out
 	if id == "gargoyle" and _shift_held:
 		out["warn"] = "Petrify — becomes Unplayable until your next Spin."
@@ -37198,7 +38330,7 @@ func _refresh() -> void:
 				wheel[i]["across"] = -1
 		## Keep neighbor aim ghosts on while picking (never the facing kill ghost).
 		_aim_dirty = false
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize" or mk == "atk_pick_n":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "hypnotize" or mk == "atk_pick_n":
 			_apply_preview(_preview_mark_aim(mk, _hover_slice))
 	else:
 		for i2 in wheel.size():
@@ -38635,7 +39767,8 @@ func _sync_hotbar() -> void:
 		elif str(it.get("card_id", "")) == "iron_chain":
 			chain_n = _chain_atk(it)
 		# marble_n is omitted so grow / swirl can play on the live card.
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false)])
+		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
@@ -39074,6 +40207,8 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 			return load(sai_path) as Texture2D
 	if sid == "bag_of_holding" and int(it.get("bagged_hp", 0)) > 0:
 		sid = "bag_of_holding_closed"
+	if sid == "bounty" and bool(it.get("bounty_done", false)):
+		sid = "bounty_done"
 	if bool(it.get("cats_eye", false)):
 		if art != null:
 			var eye: Texture2D = art.item_tex("cats_eye_marble")

@@ -151,11 +151,17 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wand_of_nope",
 	"res://assets/dungeon/fx/items/wrecking_ball",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
+	"res://assets/dungeon/fx/monsters/bounty_hunter",
+	"res://assets/dungeon/fx/items/bounty",
+	"res://assets/dungeon/vfx/blizzard",
+	"res://assets/dungeon/fx/monsters/cloud_of_daggers",
+	"res://assets/dungeon/fx/monsters/goblin_queen",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -259,6 +265,11 @@ const ITEM_PNG := {
 	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
+	"bounty": "res://assets/dungeon/items/bounty.png",
+	"bounty_done": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
+	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -266,6 +277,7 @@ const ITEM_PNG := {
 const MONSTER_FACES := {
 	"wizard": "R",
 	"goblin": "R",
+	"goblin_queen": "R",
 	"ogre": "R",
 	"dragon": "R",
 	"shark": "L",
@@ -296,6 +308,7 @@ const MONSTER_FACES := {
 	"prism": "R",
 	"plague_doctor": "R",
 	"hired_hand": "R",
+	"bounty_hunter": "R",
 	"barkeep": "R",
 	"hydra": "R",
 	"triclops": "R",
@@ -329,6 +342,7 @@ const MONSTER_FACES := {
 
 const MONSTER_PNG := {
 	"goblin": "res://assets/dungeon/extra/goblin.png",
+	"goblin_queen": "res://assets/dungeon/extra/goblin_queen.png",
 	"kobold_trapper": "res://assets/dungeon/extra/kobold_trapper.png",
 	"bear_trap": "res://assets/dungeon/anim/facing/bear_trap_facing_idle_f0.png",
 	"hornet_swarm": "res://assets/dungeon/extra/hornet_swarm.png",
@@ -359,7 +373,9 @@ const MONSTER_PNG := {
 	"merchant": "res://assets/dungeon/extra/merchant.png",
 	"harpy": "res://assets/dungeon/extra/harpy.png",
 	"gargoyle": "res://assets/dungeon/extra/gargoyle.png",
+	"ice_queen": "res://assets/dungeon/extra/ice_queen.png",
 	"clockwork_knight": "res://assets/dungeon/extra/clockwork_knight.png",
+	"cloud_of_daggers": "res://assets/dungeon/extra/cloud_of_daggers.png",
 	"golem": "res://assets/dungeon/extra/golem.png",
 	"ogre": "res://assets/dungeon/extra/ogre.png",
 	"dragon": "res://assets/dungeon/extra/dragon.png",
@@ -389,6 +405,7 @@ const MONSTER_PNG := {
 	"druid": "res://assets/dungeon/extra/druid.png",
 	"mouse": "res://assets/dungeon/extra/mouse.png",
 	"magicat": "res://assets/dungeon/extra/magicat.png",
+	"bounty_hunter": "res://assets/dungeon/extra/bounty_hunter.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",
 	"oligarch": "res://assets/dungeon/extra/oligarch.png",
@@ -713,6 +730,17 @@ func monster_idle(card_id: String) -> Array:
 
 
 func monster_run(card_id: String) -> Array:
+	## Prefer dedicated run plates when present (Bounty Hunter courier walk).
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id != "":
+		for i in range(0, 8):
+			var t: Texture2D = _load_tex("res://assets/dungeon/anim/run/%s_run_f%d.png" % [id, i])
+			if t == null:
+				break
+			out.append(t)
+	if not out.is_empty():
+		return out
 	return monster_idle(card_id)
 
 
@@ -942,6 +970,20 @@ func monster_toast_frames(card_id: String) -> Array:
 		return out
 	for i in 8:
 		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_toast_f%d.png" % [id, i])
+		if t == null:
+			break
+		out.append(t)
+	return out
+
+
+## Goblin Queen Riot command strip on her seat (f0..f5). Empty → no-op.
+func monster_riot_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_riot_f%d.png" % [id, i])
 		if t == null:
 			break
 		out.append(t)

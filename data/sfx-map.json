@@ -205,6 +205,11 @@
       "gargoyle": {
         "ability": "mon.ability.gargoyle"
       },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
+      },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
       },
@@ -418,8 +423,7 @@
         "use": "item.use.left_bracer"
       },
       "lollipop": {
-        "use": "item.use.lollipop"
-      ,
+        "use": "item.use.lollipop",
         "heal": "lollipop_heal",
         "drop": "lollipop_drop"
       },
@@ -558,6 +562,12 @@
       "bola": {
         "use": "item.use.bola"
       },
+      "wand_of_nope": {
+        "use": "item.use.wand_of_nope",
+        "poof": "item.fx.wand_of_nope.poof",
+        "wag": "item.fx.wand_of_nope.wag",
+        "clear": "item.fx.wand_of_nope.clear"
+      },
       "junkie": {
         "ability": "mon.ability.junkie",
         "pick": "junkie_pick",
@@ -569,6 +579,24 @@
       },
       "scaredcrow": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "bounty_hunter": {
+        "ability": "mon.ability.bounty_hunter"
+      },
+      "bounty": {
+        "use": "item.use.bounty"
+      },
+      "cloud_of_daggers": {
+        "ability": "mon.ability.cloud_of_daggers",
+        "shing": "mon.ability.cloud_of_daggers_shing",
+        "slash": "mon.cloud_of_daggers_slash",
+        "collapse": "mon.cloud_of_daggers_collapse"
+      },
+      "goblin_queen": {
+        "ability": "mon.ability.goblin_queen",
+        "riot_cry": "goblin_queen_riot_cry",
+        "glaive_hit": "goblin_queen_glaive_hit",
+        "transform": "goblin_queen_transform_pop"
       }
     },
     "special_id": {
@@ -635,6 +663,11 @@
         "special": "status.petrify",
         "ability": "mon.ability.gargoyle"
       },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
+      },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
       },
@@ -671,7 +704,7 @@
         "second_swing": "mon.ability.shambling_mound",
         "ability": "mon.ability.shambling_mound"
       },
-      "_note": "Keys = monster ids; confirm against MONSTER_SPECIAL (main.gd:126–160).",
+      "_note": "Keys = monster ids; confirm against MONSTER_SPECIAL (main.gd:126\u2013160).",
       "no_atk_dmg": {},
       "last_hp": {},
       "double_hit": {
@@ -909,6 +942,18 @@
       },
       "flee_the_coop": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "gift_bounty": {
+        "ability": "mon.ability.bounty_hunter"
+      },
+      "winded": {
+        "ability": "mon.ability.cloud_of_daggers",
+        "shing": "mon.ability.cloud_of_daggers_shing",
+        "slash": "mon.cloud_of_daggers_slash",
+        "collapse": "mon.cloud_of_daggers_collapse"
+      },
+      "goblin_queen": {
+        "ability": "mon.ability.goblin_queen"
       }
     },
     "ops_kind": {
@@ -1084,7 +1129,7 @@
         "gain_db": 0.0,
         "loop": true,
         "loop_offset": 26.281,
-        "note": "Nathan, Dungeon Quest, 2026-11-16. Title menu / credits only. Intro 0–26.281 s once, then loop 26.281–173.413 (exactly 147.132 s). 0.25 s equal-power crossfade baked into the tail. File is −14.0 LUFS / −1.7 dBTP; engine gain_db 0. No resume_position — returning to the title replays the intro. loop_offset must stay 26.281."
+        "note": "Nathan, Dungeon Quest, 2026-11-16. Title menu / credits only. Intro 0\u201326.281 s once, then loop 26.281\u2013173.413 (exactly 147.132 s). 0.25 s equal-power crossfade baked into the tail. File is \u221214.0 LUFS / \u22121.7 dBTP; engine gain_db 0. No resume_position \u2014 returning to the title replays the intro. loop_offset must stay 26.281."
       },
       "combat": {
         "file": "music_combat",
@@ -1110,7 +1155,7 @@
         "loop": false,
         "resume_position": false,
         "next": "verdant_hollow",
-        "note": "Verdant Hollow (b1) one-shot intro; finished → verdant_hollow loop"
+        "note": "Verdant Hollow (b1) one-shot intro; finished \u2192 verdant_hollow loop"
       },
       "verdant_hollow": {
         "file": "music_verdant_hollow_loop",
@@ -1128,7 +1173,7 @@
         "outro_style": "crossfade",
         "out_frac": 0.8,
         "in_frac": 0.5,
-        "note": "Verdant Hollow (b1) dungeon-clear one-shot; bar-synced linear dual-crossfade (out 0.8× / in 0.5× bar), then soft 0.8s → between_dungeons"
+        "note": "Verdant Hollow (b1) dungeon-clear one-shot; bar-synced linear dual-crossfade (out 0.8\u00d7 / in 0.5\u00d7 bar), then soft 0.8s \u2192 between_dungeons"
       },
       "between_dungeons": {
         "file": "music_between_dungeons",
@@ -1167,7 +1212,7 @@
         "outro_style": "splice",
         "lead_in_frac": 0.5,
         "splice_out_s": 0.04,
-        "note": "Cinder Forge (b4) dungeon-clear one-shot; splice style. Clip has baked 0.992s linear fade-in (half of 1.983s bar); loudness-matched to boss-combat mix. gain_db +3.5 (2026-11-17, Nathan: outro too quiet): clip short-term body ~-23.7 LUFS vs forge A+B loop ~-16.2, so +7.5 dB over the old -4 matches the loop as heard. Finished → between_dungeons soft 0.8s."
+        "note": "Cinder Forge (b4) dungeon-clear one-shot; splice style. Clip has baked 0.992s linear fade-in (half of 1.983s bar); loudness-matched to boss-combat mix. gain_db +3.5 (2026-11-17, Nathan: outro too quiet): clip short-term body ~-23.7 LUFS vs forge A+B loop ~-16.2, so +7.5 dB over the old -4 matches the loop as heard. Finished \u2192 between_dungeons soft 0.8s."
       },
       "crystal_cavern": {
         "file": "music_crystal_cavern_a",
@@ -1176,7 +1221,7 @@
         "resume_position": true,
         "bar_period_s": 2.016027777777778,
         "bar_phase_s": -0.020229166666667,
-        "note": "Crystal Cavern (b2, was sunken_mire) Approach F layer A bed. Always on during the delve. bar_period_s = 72.577/36 (36 bars wrap). bar_phase_s = measured bar-15 kick − 15×bar (downbeats early of t=0 grid). Victory splice uses this phase so engine T at mid-loop equals the measured kick."
+        "note": "Crystal Cavern (b2, was sunken_mire) Approach F layer A bed. Always on during the delve. bar_period_s = 72.577/36 (36 bars wrap). bar_phase_s = measured bar-15 kick \u2212 15\u00d7bar (downbeats early of t=0 grid). Victory splice uses this phase so engine T at mid-loop equals the measured kick."
       },
       "crystal_cavern_b": {
         "file": "music_crystal_cavern_b",
@@ -1201,7 +1246,7 @@
         "outro_lead_s": 0.03,
         "loop_out_start": "bar",
         "loop_out_frac": 0.024801245573667,
-        "note": "Crystal Cavern (b2) dungeon-clear one-shot. Clip has baked 30 ms linear fade-in + −9.7 dB; engine gain_db 0. Splice hybrid: start at T−0.030 at full gain; hold A/B/C through the lead; linear 1→0 over loop_out_frac×bar (~50 ms) from T. Do not use lead_in_frac or splice_out_s. Finished → between_dungeons soft 0.8s. Timing: design/audio/demo_report_crystal_cavern_victory.json."
+        "note": "Crystal Cavern (b2) dungeon-clear one-shot. Clip has baked 30 ms linear fade-in + \u22129.7 dB; engine gain_db 0. Splice hybrid: start at T\u22120.030 at full gain; hold A/B/C through the lead; linear 1\u21920 over loop_out_frac\u00d7bar (~50 ms) from T. Do not use lead_in_frac or splice_out_s. Finished \u2192 between_dungeons soft 0.8s. Timing: design/audio/demo_report_crystal_cavern_victory.json."
       },
       "ashen_crypt": {
         "file": "music_ashen_crypt_a",
@@ -1234,7 +1279,7 @@
         "outro_lead_s": 0.1659375,
         "loop_out_start": "bar",
         "loop_out_frac": 1.0,
-        "note": "Ashen Crypt (b3) dungeon-clear one-shot (v4). Clip has baked linear fade-in + −5.70 dB; engine gain_db 0. Splice hybrid: start at T−0.1659375 (preroll+1/64) at full gain; hold A/B/C through the lead; linear 1→0 over 1.0×bar from T. Finished → between_dungeons soft 0.8s. Timing: design/audio/demo_report_ashen_crypt_victory_v4.json."
+        "note": "Ashen Crypt (b3) dungeon-clear one-shot (v4). Clip has baked linear fade-in + \u22125.70 dB; engine gain_db 0. Splice hybrid: start at T\u22120.1659375 (preroll+1/64) at full gain; hold A/B/C through the lead; linear 1\u21920 over 1.0\u00d7bar from T. Finished \u2192 between_dungeons soft 0.8s. Timing: design/audio/demo_report_ashen_crypt_victory_v4.json."
       },
       "shadow_abyss": {
         "file": "music_shadow_abyss_a",
@@ -1266,7 +1311,7 @@
         "outro_style": "crossfade",
         "out_frac": 0.8,
         "in_frac": 0.5,
-        "note": "Shadow Abyss (b5) dungeon-clear one-shot; clip loudness-matched to A-2/B-2/C+6 combat mix so gain_db matches shadow_abyss A (-2). Bar-synced linear dual-crossfade; finished → between_dungeons soft 0.8s."
+        "note": "Shadow Abyss (b5) dungeon-clear one-shot; clip loudness-matched to A-2/B-2/C+6 combat mix so gain_db matches shadow_abyss A (-2). Bar-synced linear dual-crossfade; finished \u2192 between_dungeons soft 0.8s."
       },
       "intro": {
         "file": "music_intro",
@@ -5563,6 +5608,20 @@
       "max_voices": 2,
       "priority": 2
     },
+    "mon.ability.ice_queen": {
+      "files": [
+        "mon_ability_ice_queen"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
     "mon.ability.gelatinous_cube": {
       "files": [
         "mon_ability_gelatinous_cube"
@@ -7374,7 +7433,7 @@
       "cooldown_ms": 400,
       "max_voices": 1,
       "priority": 0,
-      "doc": "Rising shimmer (0.50 s). Bus is SFX per ASSETS.md (placeholder had been UI via cabin.glint). pitch ±5%."
+      "doc": "Rising shimmer (0.50 s). Bus is SFX per ASSETS.md (placeholder had been UI via cabin.glint). pitch \u00b15%."
     },
     "board.whoosh": {
       "files": [
@@ -7419,7 +7478,7 @@
       "cooldown_ms": 90,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Bell chime C5 (523.25 Hz), 0.8 s, −16 dBFS peak. Play for light 1; do not also pitch-shift."
+      "doc": "Bell chime C5 (523.25 Hz), 0.8 s, \u221216 dBFS peak. Play for light 1; do not also pitch-shift."
     },
     "board.light_chime_2": {
       "files": [
@@ -7494,7 +7553,7 @@
       "cooldown_ms": 90,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Fallback for the existing board.light_chime cue (homecoming.gd currently plays this with chromatic pitch_mul +1 semitone per light). That path will not land on the pentatonic C–D–E–G–A set. Prefer board.light_chime_1..5 with pitch [1,1]. File here is chime 1 (C5) only, so leftover pitch_mul does not double-pitch a pre-tuned D/E/G/A file."
+      "doc": "Fallback for the existing board.light_chime cue (homecoming.gd currently plays this with chromatic pitch_mul +1 semitone per light). That path will not land on the pentatonic C\u2013D\u2013E\u2013G\u2013A set. Prefer board.light_chime_1..5 with pitch [1,1]. File here is chime 1 (C5) only, so leftover pitch_mul does not double-pitch a pre-tuned D/E/G/A file."
     },
     "board.lever_ready": {
       "files": [
@@ -7544,7 +7603,7 @@
         "attack_s": 0.05,
         "release_s": 0.6
       },
-      "doc": "Deep earth/stone rumble with mid grit, debris trickle and beam groans (2.40 s). Swells in, peaks through the 1.4 s shake, settles into sting.portal_open. File leveled to about -14.5 LUFS momentary at peak, true peak -2.6 dBTP; keep db 0 (defaults.db is -8). duck_music -12 (attack 0.05 s, release 0.6 s). board_sequences.gd no longer calls sfx.duck_music manually — only this cue flag ducks."
+      "doc": "Deep earth/stone rumble with mid grit, debris trickle and beam groans (2.40 s). Swells in, peaks through the 1.4 s shake, settles into sting.portal_open. File leveled to about -14.5 LUFS momentary at peak, true peak -2.6 dBTP; keep db 0 (defaults.db is -8). duck_music -12 (attack 0.05 s, release 0.6 s). board_sequences.gd no longer calls sfx.duck_music manually \u2014 only this cue flag ducks."
     },
     "sting.portal_open": {
       "files": [
@@ -7564,7 +7623,7 @@
         "attack_s": 0.05,
         "release_s": 0.6
       },
-      "doc": "Portal stinger 3.60 s at −20 LUFS with a mid scoop for Nib lines. Unresolved open chord; no melody peak after 1.5 s. duck_music −8."
+      "doc": "Portal stinger 3.60 s at \u221220 LUFS with a mid scoop for Nib lines. Unresolved open chord; no melody peak after 1.5 s. duck_music \u22128."
     },
     "board.complete_chime": {
       "files": [
@@ -7599,7 +7658,7 @@
         "attack_s": 0.05,
         "release_s": 0.6
       },
-      "doc": "Playful secret-found pluck figure and a door-creak tail (2.40 s). duck_music −8."
+      "doc": "Playful secret-found pluck figure and a door-creak tail (2.40 s). duck_music \u22128."
     },
     "board.path_draw": {
       "files": [
@@ -7689,7 +7748,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 1,
-      "doc": "Small soft whoosh for Weak/bronze unpack flight (0.25 s, ~−14 dBFS peak). Sit alongside or replace board.whoosh in the unpack sequence."
+      "doc": "Small soft whoosh for Weak/bronze unpack flight (0.25 s, ~\u221214 dBFS peak). Sit alongside or replace board.whoosh in the unpack sequence."
     },
     "board.whoosh.silver": {
       "files": [
@@ -7704,7 +7763,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 1,
-      "doc": "Medium, slightly brighter whoosh for Tough/silver unpack flight (0.30 s, ~−14 dBFS peak)."
+      "doc": "Medium, slightly brighter whoosh for Tough/silver unpack flight (0.30 s, ~\u221214 dBFS peak)."
     },
     "board.whoosh.gold": {
       "files": [
@@ -7719,7 +7778,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 1,
-      "doc": "Bigger swoosh with a little sparkle for Deadly/gold unpack flight (0.40 s, ~−14 dBFS peak). Pitch range is slightly tighter so the baked E6–G6 sparkle does not wander."
+      "doc": "Bigger swoosh with a little sparkle for Deadly/gold unpack flight (0.40 s, ~\u221214 dBFS peak). Pitch range is slightly tighter so the baked E6\u2013G6 sparkle does not wander."
     },
     "board.land.bronze": {
       "files": [
@@ -7736,7 +7795,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 2,
-      "doc": "Soft dull wooden tock for Weak/bronze land (0.18–0.22 s, −14 dBFS peak). files[] random-picks three slight pitch/timbre variants so a 5–15 run does not machine-gun. Keep the pitch range tight; the variants already supply the variation."
+      "doc": "Soft dull wooden tock for Weak/bronze land (0.18\u20130.22 s, \u221214 dBFS peak). files[] random-picks three slight pitch/timbre variants so a 5\u201315 run does not machine-gun. Keep the pitch range tight; the variants already supply the variation."
     },
     "board.land.silver": {
       "files": [
@@ -7753,7 +7812,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 2,
-      "doc": "Brighter metallic clink for Tough/silver land (0.28–0.32 s, −13 dBFS peak). files[] random-picks three variants. Pitch range is tight for the same reason as bronze."
+      "doc": "Brighter metallic clink for Tough/silver land (0.28\u20130.32 s, \u221213 dBFS peak). files[] random-picks three variants. Pitch range is tight for the same reason as bronze."
     },
     "board.land.gold": {
       "files": [
@@ -7768,7 +7827,7 @@
       "cooldown_ms": 60,
       "max_voices": 3,
       "priority": 3,
-      "doc": "Shimmering C-major chime (E5–G5–C6) plus a socket thunk at ~0.28 s for Deadly/gold land (0.72 s, −11 dBFS peak). Payoff of the unpack sequence. Pitch is locked so the chime stays in tune. max_voices 3 because 0.72 s tails can overlap at ~0.35 s item spacing."
+      "doc": "Shimmering C-major chime (E5\u2013G5\u2013C6) plus a socket thunk at ~0.28 s for Deadly/gold land (0.72 s, \u221211 dBFS peak). Payoff of the unpack sequence. Pitch is locked so the chime stays in tune. max_voices 3 because 0.72 s tails can overlap at ~0.35 s item spacing."
     },
     "mon.ability.speed_demon": {
       "files": [
@@ -8066,7 +8125,7 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Junkie ability activate stub → pick cue until a dedicated ability clip exists."
+      "doc": "Junkie ability activate stub \u2192 pick cue until a dedicated ability clip exists."
     },
     "junkie_pick": {
       "files": [
@@ -8081,7 +8140,7 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Junkie mark pick — tin lid clank + rummage."
+      "doc": "Junkie mark pick \u2014 tin lid clank + rummage."
     },
     "junkie_transform": {
       "files": [
@@ -8096,7 +8155,7 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Junkie On Spin transform — junk-rattle whoosh."
+      "doc": "Junkie On Spin transform \u2014 junk-rattle whoosh."
     },
     "item.use.bola": {
       "files": [
@@ -8139,6 +8198,66 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "item.use.wand_of_nope": {
+      "files": [
+        "wand_of_nope_swish"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Wand of Nope announce / wand wave swish."
+    },
+    "item.fx.wand_of_nope.poof": {
+      "files": [
+        "wand_of_nope_poof"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Wand of Nope purple poof on the target seat."
+    },
+    "item.fx.wand_of_nope.wag": {
+      "files": [
+        "wand_of_nope_wag"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Wand of Nope wagging-finger linger (~1s) before the badge settles."
+    },
+    "item.fx.wand_of_nope.clear": {
+      "files": [
+        "wand_of_nope_clear"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Wand of Nope clear-on-Spin badge dissolve."
     },
     "item.discard.pain_mail": {
       "files": [
@@ -8227,7 +8346,7 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Scaredcrow ability slash — raspy caw-squawk."
+      "doc": "Scaredcrow ability slash \u2014 raspy caw-squawk."
     },
     "mon.ability.scaredcrow_rustle": {
       "files": [
@@ -8242,8 +8361,213 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
+      "doc": "Scaredcrow Flee hay/feather puff \u2014 straw rustle + wing flutter."
+    },
+    "mon.ability.cloud_of_daggers": {
+      "files": [
+        "mon_ability_cloud_of_daggers_wind"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Cloud of Daggers Winded \u2014 wind howl on ability announce / wind-up."
+    },
+    "mon.ability.cloud_of_daggers_shing": {
+      "files": [
+        "mon_ability_cloud_of_daggers_shing"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 30,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Cloud of Daggers +1 swing metallic ring."
+    },
+    "mon.cloud_of_daggers_slash": {
+      "files": [
+        "mon_cloud_of_daggers_slash"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.05
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Cloud of Daggers per-swing air slash."
+    },
+    "mon.cloud_of_daggers_collapse": {
+      "files": [
+        "mon_cloud_of_daggers_collapse"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Cloud of Daggers Winded death \u2014 wind dies, daggers clatter."
+    },
+    "mon.ability.bounty_hunter": {
+      "files": [
+        "mon_ability_bounty_hunter"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.bounty_hunter_exit": {
+      "files": [
+        "mon_ability_bounty_hunter_exit"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.complete": {
+      "files": [
+        "bounty_complete_stamp"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.bounty.rustle": {
+      "files": [
+        "bounty_poster_rustle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.bounty": {
+      "files": [
+        "draw"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.ice_queen_crackle": {
+      "files": [
+        "mon_ability_ice_queen_crackle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.goblin_queen": {
+      "files": [
+        "goblin_queen_riot_cry"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot command cry."
+    },
+    "goblin_queen_riot_cry": {
+      "files": [
+        "goblin_queen_riot_cry"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot command strip."
+    },
+    "goblin_queen_glaive_hit": {
+      "files": [
+        "goblin_queen_glaive_hit"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot glaive hit on a seat."
+    },
+    "goblin_queen_transform_pop": {
+      "files": [
+        "goblin_queen_transform_pop"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot lethal transform into Goblin."
     }
+
   },
   "radio": {
     "stations": [
