@@ -2111,6 +2111,57 @@
 			"type": "I"
 		},
 		{
+			"ability": "Deal 4 Damage. If this would Defeat the target, Silence them instead.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "utility",
+			"count": 1,
+			"defined": "Click during a fight. Targets the facing Enemy only. Compute 4 Damage after Attack modifiers (Arrow Head, Twins, floors, immunities). If that amount would Defeat them: deal no Damage, Silence them for the rest of this Dungeon (same as Quiet Bell), and Bodyguard/redirect never fires. If they are already Silenced or cannot be Silenced (shrouded / no unique ability) and the hit would be lethal: nothing happens; the item is still used. Otherwise deal 4 Damage through the normal Attack path. Used up.",
+			"exceptions": "Lethal Silence skips Bodyguard and Defeat triggers. Quiet Bell refuse rules apply for Silence.",
+			"explainer": "Deal 4 Damage to your facing Enemy. If that would Defeat it, Silence it instead.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Click during a fight. Targets the facing Enemy only. Compute 4 Damage after Attack modifiers (Arrow Head, Twins, floors, immunities). If that amount would Defeat them: deal no Damage, Silence them for the rest of this Dungeon (same as Quiet Bell), and Bodyguard/redirect never fires. If they are already Silenced or cannot be Silenced (shrouded / no unique ability) and the hit would be lethal: nothing happens; the item is still used. Otherwise deal 4 Damage through the normal Attack path. Used up.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "bola",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"log_hint": "4 Damage, or Silence if that would Defeat",
+			"mode_pool": "all",
+			"name": "Bola",
+			"notes": "Placeholder art until Pixel. Shared Silence keyword tip with Quiet Bell.",
+			"ops": {
+				"kind": "bola",
+				"n": 4
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "I"
+		},
+		{
 			"ability": "Reduce the enemy's Attack by 1, 2, or 3.",
 			"atk_base": null,
 			"atk_formula": "",
@@ -3073,6 +3124,66 @@
 			"status": "live",
 			"tier": 1,
 			"type": "I"
+		},
+		{
+			"ability": "When you Move, Petrify this and it Gains +3 Block.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "blk",
+			"count": 1,
+			"defined": "Each wheel Move while this is in your hand adds 3 Block onto this card and Petrifies it. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin, but further Moves still add +3 Block (re-Petrify is a no-op beyond growth). Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
+			"exceptions": "Traits Petrify + Pierce (Pierce tag only). No player-facing ATK. Starts 0 Block.",
+			"explainer": "(+3 Block) stored each Move; Petrify until next Spin. Click to gain it.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Each wheel Move while this is in your hand adds 3 Block onto this card and Petrifies it. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin, but further Moves still add +3 Block (re-Petrify is a no-op beyond growth). Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "anchor",
+			"log_hint": "+3 Block stored each Move; Petrify",
+			"mode_pool": "all",
+			"name": "Anchor",
+			"notes": "2026-12-16 Nathan locked. Uncommon / tier 2 / Pool 3 Ashen Crypt / Defense. Traits: Petrify, Pierce (Pierce is a design tag only; no Pierce mechanic). Art pack lands later in /cursor/stores/bot/anchor-art/; placeholder until then.",
+			"ops": {
+				"kind": "anchor"
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "I",
+			"locked_at": "2026-12-16",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			]
 		},
 		{
 			"ability": "Set the HP of the Enemy, its Neighbors, and yourself to 1 HP",
@@ -5198,7 +5309,8 @@
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
 		"petrify": "Makes an Item Unplayable until its source ends.",
 		"spin": "The wheel lands on a random living monster.",
-		"toll": "Unplayable. −1 on each Item Use. At 0, you Die."
+		"toll": "Unplayable. −1 on each Item Use. At 0, you Die.",
+		"junkie": "While here: Keep Commons. On Spin: marked item becomes your last Common Used."
 	},
 	"monsters": [
 		{
@@ -7055,6 +7167,69 @@
 			"type": "M"
 		},
 		{
+			"ability": "While I am here, You Keep all Common Items. On Spin, I transform one of your items into a copy of the last Common Item you Used.",
+			"atk": {
+				"base": 6
+			},
+			"atk_base": 6,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Hoarder",
+			"card_color": "",
+			"count": 1,
+			"defined": "While I am alive anywhere on the wheel and not silenced, every Common Item you Use is Kept (usable once per Spin). On every Spin, I replace my marked Item with a fresh copy of the last Common Item you Used this dungeon. I mark one Item at random among your hotbar after you Use a Common; Silence stops Keep, transform, and the mark.",
+			"exceptions": "Quiet Bell / Bola silence stops Keep and transform and hides the mark. A Common that Defeats me is still Kept. Discards and Bag of Holding do not set last Common Used. Echo of a Common does.",
+			"explainer": "While here: Keep Commons. On Spin: marked item becomes your last Common Used.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
+			"hp": {
+				"base": 5
+			},
+			"hp_base": 5,
+			"hp_formula": "",
+			"id": "junkie",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"log_hint"
+			],
+			"log_hint": "Commons Keep; On Spin transforms marked item",
+			"mode_pool": "all",
+			"name": "Junkie",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Mark is uniform among all hotbar items once a Common has been Used.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Marks after you Use a Common.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "M"
+		},
+		{
 			"ability": "I Lose 2 HP each time a Neighbor is Defeated",
 			"atk": {
 				"base": 6
@@ -7732,7 +7907,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I Attack one of my Neighbors. If I Defeat them, I gain an extra Attack",
+			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain an extra Attack.",
 			"atk": {
 				"base": 3
 			},
@@ -7742,22 +7917,22 @@
 			"call_name": "Hungry Heads",
 			"card_color": "",
 			"count": 1,
-			"defined": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. If that Neighbor is Defeated (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks. A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Bodyguard: extra swing only if the Neighbor I chose is Defeated. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
+			"defined": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. Whenever that Attack Defeats someone (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
 			"exceptions": "Pool 5. Hungry Heads 2026-11-12. Every Spin. Random Neighbor. Every Attack uses 1 + hydra_heads. Defeat adds a head for later Attacks. Art existing.",
-			"explainer": "On every Spin, Attack one random Neighbor. If that Defeats them, gain an extra Take swing.",
+			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain an extra Take swing.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. If that Neighbor is Defeated (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks. A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Bodyguard: extra swing only if the Neighbor I chose is Defeated. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
+			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head. Whenever that Attack Defeats someone (dead, fled, Egg), I gain +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing. Quiet Bell: I do not bite; swings I already gained stay. No living Neighbor: skip. Replaces the old Neighbor-survives-at-3 devour. Printed Attack 3. Printed HP 10.",
 			"hp": {
 				"base": 10
 			},
 			"hp_base": 10,
 			"hp_formula": "",
 			"id": "hydra",
-			"locked_at": "2026-12-16",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7788,7 +7963,7 @@
 			"pool": 5,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On Spin, Attack one Neighbor. Defeat them: extra Take swing.",
+			"reminder": "On Spin, Attack a Neighbor. Defeats someone: extra Take swing.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
