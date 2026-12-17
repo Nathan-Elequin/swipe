@@ -270,6 +270,9 @@
       "oligarch": {
         "ability": "mon.ability.oligarch"
       },
+      "brainiac": {
+        "ability": "mon.ability.brainiac"
+      },
       "phantom": {
         "ability": "mon.ability.phantom",
         "sting": "mon.ability.phantom_sting"
@@ -872,6 +875,9 @@
       },
       "oligarch": {
         "ability": "mon.ability.oligarch"
+      },
+      "brainiac": {
+        "ability": "mon.ability.brainiac"
       },
       "phantom": {
         "ability": "mon.ability.phantom",
@@ -5901,6 +5907,21 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.brainiac": {
+      "files": [
+        "mon_ability_oligarch"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Brainiac Countdown / enter gift. Stand-in clip until dedicated VO."
     },
     "mon.ability.phantom": {
       "files": [

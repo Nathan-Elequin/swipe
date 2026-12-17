@@ -324,6 +324,7 @@ const MONSTER_SPECIAL := {
 	"merchant": {"id": "fair_trade"},
 	"juggernaut": {"id": "gift_shield"},
 	"bounty_hunter": {"id": "gift_bounty"},
+	"brainiac": {"id": "countdown"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1362,6 +1363,7 @@ func _load_textures() -> void:
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
+		"brainiac": _tex("res://assets/icons/sparkles.svg"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -10195,6 +10197,8 @@ func _make_item(id: String) -> Dictionary:
 		"marble_n": 0,
 		"marble_monster": "",
 		"cats_eye": false,
+		## Each Abacus tracks its own 1–5. New instances always start at 1.
+		"abacus_step": 1 if id == "abacus" else 0,
 		"toll_n": 6 if id == "toll" else 0,
 		"recycle_n": 5 if id == "recycler" else 0,
 		"rust_n": 0,
@@ -14177,6 +14181,13 @@ func _on_spin() -> void:
 	if phase == "fighting":
 		await _apply_bounty_hunter_on_spin()
 	if phase == "fighting":
+		if await _apply_brainiac_on_spin():
+			await _bleed_end()
+			_store_last_faced_hp()
+			_undo_arm()
+			await _unlock_if_fighting()
+			return
+	if phase == "fighting":
 		await _apply_magicat_on_spin()
 	if phase == "fighting":
 		await _pause_between_on_spin_sources()
@@ -16950,7 +16961,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
 		"blk_cycle":
-			var abacus_n: int = beads_step
+			var abacus_n: int = _abacus_step_of(it)
 			var abacus_at: Vector2 = _hub_blk_pos()
 			if abacus_at == Vector2.ZERO:
 				abacus_at = _item_card_global(int(it.get("uid", -1)))
@@ -20192,7 +20203,15 @@ func _maybe_enter_gains(index: int) -> void:
 	await _maybe_death_bell_spawn(index)
 	await _maybe_rust_bucket_spawn(index)
 	await _maybe_oligarch_spawn(index)
+	await _maybe_brainiac_spawn(index)
 	await _maybe_basilisk_spawn(index)
+
+
+## Hold enter speech long enough to read (Bounty Hunter style). Never clear on frame 0.
+func _await_enter_speech_hold() -> void:
+	if _qa_instant() or get_tree() == null:
+		return
+	await get_tree().create_timer(0.65).timeout
 
 
 func _item_uid_in_hand(uid: int) -> bool:
@@ -21171,6 +21190,7 @@ func _maybe_oligarch_spawn(index: int) -> void:
 	_speech_from_index = index
 	_cube_line = "Here, I bought you something nice"
 	_refresh()
+	_sfx_ability("oligarch")
 	var pool: Array = _oligarch_gift_pool()
 	_rng_shuffle(pool)
 	var n: int = mini(2, pool.size())
@@ -21179,6 +21199,37 @@ func _maybe_oligarch_spawn(index: int) -> void:
 			_log("discard", "gift — hand full")
 			break
 		await _oligarch_deliver_item(str(pool[i]), index)
+	## Hold through gift (or blocked hand) so the line is readable — never clear on frame 0.
+	await _await_enter_speech_hold()
+	_cube_line = ""
+	_speech_from_index = -1
+	if speech_box:
+		speech_box.hide_speech()
+	_refresh()
+
+
+func _maybe_brainiac_spawn(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "brainiac":
+		return
+	if _is_silenced(m):
+		return
+	if bool(m.get("brainiac_gifted", false)):
+		return
+	m["brainiac_gifted"] = true
+	wheel[index] = m
+	var line: String = "Let's see who's smartest"
+	_speech_from_index = index
+	_cube_line = line
+	_refresh()
+	_sfx_ability("brainiac")
+	if _hand_cannot_admit():
+		_log("discard", "gift — hand full")
+	else:
+		await _oligarch_deliver_item("abacus", index, line)
+	await _await_enter_speech_hold()
 	_cube_line = ""
 	_speech_from_index = -1
 	if speech_box:
@@ -23643,6 +23694,20 @@ func _highest_hand_atk() -> int:
 	return best
 
 
+func _highest_hand_blk() -> int:
+	## Hotbar Block faces only (not Bag of Holding contents). Live face value.
+	var best: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if _item_verb_muted(it):
+			continue
+		if not _item_grants_block(it):
+			continue
+		best = maxi(best, _atk_blk_item_value(it))
+	return best
+
+
 func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	# n is the size of the HP-loss event (incoming after Block), not hearts
 	# actually removed. Overkill of 5 into 2 HP is a loss of 5, not 2.
@@ -25276,6 +25341,38 @@ func _apply_bounty_hunter_on_spin() -> void:
 	if _is_silenced(m):
 		return
 	await _bounty_hunter_hand_bounty()
+
+
+func _apply_brainiac_on_spin() -> bool:
+	## Countdown: lose HP equal to highest hotbar Block face. Direct chip, not Attack.
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "brainiac":
+		return false
+	if int(m.get("hp", 0)) <= 0:
+		return false
+	if _is_silenced(m):
+		return false
+	var n: int = _highest_hand_blk()
+	if n <= 0:
+		## Quiet — no chip VFX when there is nothing to measure.
+		return false
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	await _announce_slice(facing_index, _slice_hp_pos(facing_index))
+	_sfx_ability("brainiac")
+	_log("on_spin", "Countdown  →  −%s HP" % n)
+	await _chip_hp(facing_index, n)
+	_sync_wheel_stats()
+	_refresh()
+	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+		await _begin_slay()
+		return true
+	_walker_busy = false
+	_refresh()
+	return false
 
 
 func _bounty_owned_names() -> Dictionary:
@@ -28909,7 +29006,9 @@ func _commit_after_item_use() -> void:
 		return
 	_after_item_use_armed = false
 	items_used_this_combat += 1
+	## Counting Beads (retired) still share beads_step. Live Abacus advances per card.
 	beads_step = (beads_step % BEADS_CYCLE) + 1
+	_advance_abacus_steps()
 	_pulse_abacus_bead_clack()
 	_log("var", "items this combat %s" % items_used_this_combat)
 	_flip_alt_sais()
@@ -31395,8 +31494,24 @@ func _crowbar_defeat_draw(from: Vector2) -> void:
 		card.bounce()
 
 
+func _abacus_step_of(it: Dictionary) -> int:
+	return clampi(int(it.get("abacus_step", 1)), 1, BEADS_CYCLE)
+
+
+func _advance_abacus_steps() -> void:
+	## Every counted item use advances each Abacus in hand on its own 1–5 counter.
+	for held in hotbar:
+		if typeof(held) != TYPE_DICTIONARY:
+			continue
+		if str(held.get("card_id", "")) != "abacus":
+			continue
+		if bool(held.get("spent", false)):
+			continue
+		held["abacus_step"] = (_abacus_step_of(held) % BEADS_CYCLE) + 1
+
+
 func _pulse_abacus_bead_clack() -> void:
-	## Any item use advances beads_step — Abacus in hand gets a bead-clack tick.
+	## After each Abacus counter ticks — bead-clack on every Abacus face in hand.
 	for held in hotbar:
 		if typeof(held) != TYPE_DICTIONARY:
 			continue
@@ -34246,7 +34361,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = fighting
 		"blk_cycle":
 			out["kind"] = "BLK"
-			out["n"] = beads_step
+			out["n"] = _abacus_step_of(it)
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
