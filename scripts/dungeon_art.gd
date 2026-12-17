@@ -151,6 +151,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wand_of_nope",
 	"res://assets/dungeon/fx/items/wrecking_ball",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
@@ -259,6 +260,7 @@ const ITEM_PNG := {
 	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
+	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.

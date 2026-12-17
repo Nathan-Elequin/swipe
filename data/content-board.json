@@ -1685,7 +1685,7 @@
 			"log_hint": "Silence a Neighbor until next Spin, Keep",
 			"mode_pool": "all",
 			"name": "Wand of Nope",
-			"notes": "Pool 3 Ashen Crypt Rare Utility. Design traits Gain + Silence (not keywords). Temporary run dict nope_silenced keyed by seat_uid — do not reuse permanent silenced / _mark_silenced. Placeholder art until Pixel handoff.",
+			"notes": "Pool 3 Ashen Crypt Rare Utility. Design traits Gain + Silence (not keywords). Temporary run dict nope_silenced keyed by seat_uid — do not reuse permanent silenced / _mark_silenced. Art: wand_of_nope.png + nope_badge / wave / poof / wag / clear FX.",
 			"ops": {
 				"kind": "nope_silence"
 			},

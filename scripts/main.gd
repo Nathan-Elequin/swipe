@@ -17488,6 +17488,7 @@ func _apply_wand_of_nope_mark(index: int) -> void:
 	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), true)
 	var token: int = _undo_gen
 	_bleed_begin()
+	## item.use.wand_of_nope (swish) already fired in _announce_item_use.
 	await _play_wand_of_nope_fx(index)
 	var m: Dictionary = wheel[index]
 	_mark_noped(m, true)
@@ -17497,10 +17498,6 @@ func _apply_wand_of_nope_mark(index: int) -> void:
 		wheel_view.nope_badge_gain(index)
 	_log("on_item_use", str(it.get("name", "Wand of Nope")))
 	_log("on_resolve", "Nope'd %s until next Spin" % str(m.get("name", "?")))
-	if sfx:
-		sfx.play("cloth", -8.0)
-		sfx.play("pluck", -10.0, 0.85)
-		sfx.play("confirm", -6.0, 1.05)
 	it["spent"] = true
 	it["keep_after"] = true
 	await _count_item_use()
@@ -17515,18 +17512,33 @@ func _apply_wand_of_nope_mark(index: int) -> void:
 
 
 func _play_wand_of_nope_fx(index: int) -> void:
-	## Placeholder juice: wand wave → poof on target → wagging finger ~1s → badge.
+	## Pixel pack: wand_wave → nope_poof → nope_wag (~1s) → badge settles after.
 	if _qa_instant():
 		return
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
-	if wheel_view != null and wheel_view.has_method("nope_wand_wave"):
-		await wheel_view.nope_wand_wave(index)
-		return
-	## Fallback when the wheel has no FX hooks yet.
-	if get_tree() == null:
-		return
-	await get_tree().create_timer(0.35).timeout
+	var at: Vector2 = _slice_from(index) if index >= 0 else _hub_hp_pos()
+	if wheel_view != null and wheel_view.has_method("slice_portrait_global") and index >= 0:
+		at = wheel_view.slice_portrait_global(index)
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	## Wave (swish already played on announce).
+	var wave: Array = art_loader.fx_frames("wand_wave") if art_loader.has_method("fx_frames") else []
+	if not wave.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wave, at, 4.0, 16.0, 46)
+	## Poof on target.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.poof")
+	var poof: Array = art_loader.fx_frames("nope_poof") if art_loader.has_method("fx_frames") else []
+	if not poof.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, poof, at, 4.0, 14.0, 47)
+	## Wag linger ~1s (6 frames @ ~6 fps), then dissolve into the seat badge.
+	if sfx:
+		sfx.play_event(&"item.fx.wand_of_nope.wag")
+	var wag: Array = art_loader.fx_frames("nope_wag") if art_loader.has_method("fx_frames") else []
+	if not wag.is_empty():
+		await FX_ONESHOT.await_play(get_tree(), self, wag, at, 3.5, 6.0, 48)
+	elif get_tree() != null:
+		await get_tree().create_timer(1.0).timeout
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
@@ -25718,12 +25730,20 @@ func _clear_nope_silenced() -> void:
 		return
 	var had: Dictionary = nope_silenced.duplicate(true)
 	nope_silenced.clear()
-	## Badge poof placeholders on seats that were Nope'd.
-	if wheel_view != null and wheel_view.has_method("nope_badge_clear"):
-		for i in range(wheel.size()):
-			var key: String = _silence_key(wheel[i])
-			if key != "" and bool(had.get(key, false)):
-				wheel_view.nope_badge_clear(i)
+	## Clear-on-Spin: nope_clear VFX + SFX, then badge fade on each Nope'd seat.
+	var art_loader = art if art != null else DUNGEON_ART.new()
+	var clear_frames: Array = art_loader.fx_frames("nope_clear") if art_loader.has_method("fx_frames") else []
+	for i in range(wheel.size()):
+		var key: String = _silence_key(wheel[i])
+		if key == "" or not bool(had.get(key, false)):
+			continue
+		if not _qa_instant() and not clear_frames.is_empty() and wheel_view != null:
+			var at: Vector2 = wheel_view.slice_portrait_global(i) if wheel_view.has_method("slice_portrait_global") else _slice_from(i)
+			if sfx:
+				sfx.play_event(&"item.fx.wand_of_nope.clear")
+			FX_ONESHOT.play(self, clear_frames, at, 4.0, 14.0, false, 46)
+		if wheel_view != null and wheel_view.has_method("nope_badge_clear"):
+			wheel_view.nope_badge_clear(i)
 	_sync_wheel_stats()
 	_refresh()
 

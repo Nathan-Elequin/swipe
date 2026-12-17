@@ -12,7 +12,7 @@ entry: F5 playtest hub → Middle Progress / Continue → start a fight in Ashen
 
 # Wand of Nope — temporary Neighbor Silence
 
-New Pool 3 Rare Utility: click a living Neighbor to Silence them until your next Spin, then Keep the Wand. Distinct temporary seat badge ("Nope'd"), not the permanent Quiet Bell Silenced look. Placeholder art until Pixel.
+New Pool 3 Rare Utility: click a living Neighbor to Silence them until your next Spin, then Keep the Wand. Distinct temporary seat badge ("Nope'd"), not the permanent Quiet Bell Silenced look. Pixel art wired: wand face, 4-frame wag badge, wave→poof→wag resolve, clear-on-Spin.
 
 ## What to verify
 

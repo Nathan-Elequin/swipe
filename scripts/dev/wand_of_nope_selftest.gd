@@ -70,7 +70,21 @@ func _source_contracts() -> bool:
 		) or bad
 		bad = _check(bad, "catalog_pool3_tier3", int(card.get("pool", -1)) == 3 and int(card.get("tier", -1)) == 3) or bad
 		bad = _check(bad, "catalog_utility_rare", str(card.get("card_color", "")) == "utility" and str(card.get("rarity", "")) == "rare") or bad
-		bad = _check(bad, "catalog_art_false", not bool(card.get("flags", {}).get("art", true))) or bad
+		bad = _check(bad, "catalog_art_true", bool(card.get("flags", {}).get("art", false))) or bad
+	bad = _check(bad, "item_png", FileAccess.file_exists("res://assets/dungeon/items/wand_of_nope.png")) or bad
+	bad = _check(bad, "badge_f0", FileAccess.file_exists("res://assets/ui/anim/nope_badge_f0.png")) or bad
+	bad = _check(bad, "wave_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/wand_of_nope/wand_wave_f0.png")) or bad
+	bad = _check(bad, "poof_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/wand_of_nope/nope_poof_f0.png")) or bad
+	bad = _check(bad, "wag_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/wand_of_nope/nope_wag_f0.png")) or bad
+	bad = _check(bad, "clear_f0", FileAccess.file_exists("res://assets/dungeon/fx/items/wand_of_nope/nope_clear_f0.png")) or bad
+	bad = _check(bad, "sfx_swish", FileAccess.file_exists("res://assets/audio/wand_of_nope_swish.ogg")) or bad
+	bad = _check(bad, "sfx_poof", FileAccess.file_exists("res://assets/audio/wand_of_nope_poof.ogg")) or bad
+	bad = _check(bad, "sfx_wag", FileAccess.file_exists("res://assets/audio/wand_of_nope_wag.ogg")) or bad
+	bad = _check(bad, "sfx_clear", FileAccess.file_exists("res://assets/audio/wand_of_nope_clear.ogg")) or bad
+	var sfx_map := FileAccess.get_file_as_string("res://data/sfx-map.json")
+	bad = _check(bad, "sfx_map_use", sfx_map.find("item.use.wand_of_nope") >= 0 and sfx_map.find("wand_of_nope_swish") >= 0) or bad
+	var dung := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	bad = _check(bad, "dungeon_art_png", dung.find("\"wand_of_nope\": \"res://assets/dungeon/items/wand_of_nope.png\"") >= 0) or bad
 	return bad
 
 
