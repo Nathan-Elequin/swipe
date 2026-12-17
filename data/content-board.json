@@ -8211,7 +8211,7 @@
 			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
 			"explainer": "Petrify all Attack Items",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -8245,7 +8245,7 @@
 			"log_hint": "Petrifies all Attack Items",
 			"mode_pool": "all",
 			"name": "Ice Queen",
-			"notes": "Placeholder art reuses the Gargoyle sprite until Pixel delivers Ice Queen (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
+			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
 			"ops": {},
 			"pending_fields": {},
 			"pool": 2,
@@ -8256,7 +8256,7 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
-			"exceptions": "Placeholder art reuses the Gargoyle sprite until Pixel delivers Ice Queen (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face."
+			"exceptions": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face."
 		},
 		{
 			"ability": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",

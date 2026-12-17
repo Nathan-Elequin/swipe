@@ -207,7 +207,8 @@
       },
       "ice_queen": {
         "special": "status.petrify",
-        "ability": "mon.ability.ice_queen"
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
       },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
@@ -640,7 +641,8 @@
       },
       "ice_queen": {
         "special": "status.petrify",
-        "ability": "mon.ability.ice_queen"
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
       },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
@@ -5572,7 +5574,7 @@
     },
     "mon.ability.ice_queen": {
       "files": [
-        "mon_ability_gargoyle"
+        "mon_ability_ice_queen"
       ],
       "bus": "SFX",
       "db": 0,
@@ -5582,8 +5584,7 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2,
-      "note": "Placeholder: reuse Gargoyle ability until Ice Queen SFX ships."
+      "priority": 2
     },
     "mon.ability.gelatinous_cube": {
       "files": [
@@ -8265,6 +8266,20 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
+    },
+    "mon.ability.ice_queen_crackle": {
+      "files": [
+        "mon_ability_ice_queen_crackle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {

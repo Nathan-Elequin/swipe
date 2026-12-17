@@ -59,6 +59,9 @@ func _catalog_contracts() -> int:
 		return _fail("catalog: pool")
 	if str(row.get("status", "")) != "live":
 		return _fail("catalog: status")
+	var flags: Dictionary = row.get("flags", {})
+	if not bool(flags.get("art", false)):
+		return _fail("catalog: flags.art must be true")
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	if not (run.get("monsters", []) as Array).has("ice_queen"):
 		return _fail("runtime: ice_queen not live")
@@ -66,6 +69,16 @@ func _catalog_contracts() -> int:
 	var lore_row: Dictionary = (lore.get("monsters", {}) as Dictionary).get("ice_queen", {})
 	if lore_row.is_empty():
 		return _fail("lore: missing ice_queen")
+	if not FileAccess.file_exists("res://assets/dungeon/extra/ice_queen.png"):
+		return _fail("art: missing extra/ice_queen.png")
+	if not FileAccess.file_exists("res://assets/dungeon/anim/wheel/ice_queen_wheel_idle_f0.png"):
+		return _fail("art: missing wheel idle f0")
+	if not FileAccess.file_exists("res://assets/dungeon/vfx/blizzard/ice_queen_blizzard_f0.png"):
+		return _fail("art: missing blizzard f0")
+	if not FileAccess.file_exists("res://assets/audio/mon_ability_ice_queen.ogg"):
+		return _fail("sfx: missing mon_ability_ice_queen.ogg")
+	if not FileAccess.file_exists("res://assets/audio/mon_ability_ice_queen_crackle.ogg"):
+		return _fail("sfx: missing mon_ability_ice_queen_crackle.ogg")
 	print("  ok  catalog_contracts")
 	return 0
 
@@ -87,11 +100,29 @@ func _source_wired() -> int:
 	if body.find("_item_atk_score(it) >= 0") < 0:
 		return _fail("source: Attack Items use _item_atk_score")
 	var bliz_i: int = src.find("func _blizzard_petrify_attacks(")
-	var bliz: String = src.substr(bliz_i, 1200)
+	var bliz: String = src.substr(bliz_i, 1800)
 	if bliz.find("_is_silenced(m)") < 0:
 		return _fail("source: Silence must stop Blizzard")
 	if bliz.find('await _petrify_beam(') < 0:
 		return _fail("source: must fire petrify beam")
+	if bliz.find('await _play_blizzard_cast_fx(') < 0:
+		return _fail("source: must play blizzard cast VFX")
+	if bliz.find('set_petrified(true, false, 0, true, "ice_queen")') < 0:
+		return _fail("source: petrify source must be ice_queen")
+	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	if art_src.find('"ice_queen": "res://assets/dungeon/extra/ice_queen.png"') < 0:
+		return _fail("art: MONSTER_PNG must point at ice_queen.png")
+	if art_src.find('"res://assets/dungeon/vfx/blizzard"') < 0:
+		return _fail("art: FX_FRAME_DIRS must include vfx/blizzard")
+	var sh := FileAccess.get_file_as_string("res://shaders/petrify.gdshader")
+	if sh.find("stone_tint") < 0 or sh.find("stone_col *= stone_tint") < 0:
+		return _fail("shader: petrify.gdshader missing stone_tint")
+	var sh2 := FileAccess.get_file_as_string("res://shaders/petrify_overlay.gdshader")
+	if sh2.find("stone_tint") < 0:
+		return _fail("shader: petrify_overlay.gdshader missing stone_tint")
+	var card := FileAccess.get_file_as_string("res://scripts/item_card.gd")
+	if card.find('Vector3(0.70, 1.00, 1.45)') < 0:
+		return _fail("item_card: missing Ice Queen icy stone_tint")
 	print("  ok  source_wired")
 	return 0
 
@@ -111,6 +142,8 @@ func _petrifies_attack_skips_boot() -> int:
 	var shield: Dictionary = _hot_by_id(main, "shield")
 	if longbow.is_empty() or not bool(longbow.get("petrified", false)):
 		return _fail("attack: longbow should petrify")
+	if str(longbow.get("petrify_source", "")) != "ice_queen":
+		return _fail("attack: longbow petrify_source must be ice_queen")
 	if boot.is_empty() or bool(boot.get("petrified", false)):
 		return _fail("attack: da_boot must stay free")
 	if shield.is_empty() or bool(shield.get("petrified", false)):
