@@ -46,13 +46,19 @@ func _alive(id: String) -> bool:
 
 
 func _initialize() -> void:
-	## Scale helper first (no boot needed).
-	if not is_equal_approx(JUICE.wrecking_dur_scale(0), 1.0):
-		_fail("wrecking_dur_scale(0) should be 1.0")
+	## Scale helper first (no boot needed). speed_scale 1.5^n; duration = 1/speed; no floor.
+	if not is_equal_approx(JUICE.wrecking_speed_scale(0), 1.0):
+		_fail("wrecking_speed_scale(0) should be 1.0")
+	elif not is_equal_approx(JUICE.wrecking_speed_scale(1), 1.5):
+		_fail("wrecking_speed_scale(1) should be 1.5")
+	elif not is_equal_approx(JUICE.wrecking_speed_scale(2), 2.25):
+		_fail("wrecking_speed_scale(2) should be 2.25")
 	elif not is_equal_approx(JUICE.wrecking_dur_scale(1), 2.0 / 3.0):
 		_fail("wrecking_dur_scale(1) should be 2/3")
 	elif not is_equal_approx(JUICE.wrecking_dur_scale(2), 4.0 / 9.0):
 		_fail("wrecking_dur_scale(2) should be 4/9")
+	elif JUICE.wrecking_dur_scale(9) >= 0.05:
+		_fail("wrecking_dur_scale(9) must have no floor (got %s)" % str(JUICE.wrecking_dur_scale(9)))
 	else:
 		_ok("wrecking_dur_scale math")
 

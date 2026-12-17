@@ -16638,7 +16638,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var wreck_n: int = int(ops.get("n", 5))
 			var wreck_cap: int = int(ops.get("cap", 10))
 			last_item_atk = wreck_n
-			await _play_item_strike_fx(it)
+			## Swing FX plays inside `_apply_wrecking_ball` (every swing, accelerating).
 			_log("on_item_use", str(it["name"]))
 			var wreck_ended: bool = await _apply_wrecking_ball(wreck_n, wreck_cap)
 			it["spent"] = true
@@ -31162,10 +31162,9 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 			break
 		_wrecking_swing_defeat = false
 		_wrecking_swing_overkill = 0
-		## Each swing 50% faster (duration × 2/3). Hero swipe per hit; Pixel swaps art later.
+		## Swing anim + whoosh/clang + impact VFX; speed_scale = 1.5^swings (no floor).
+		await _wrecking_play_swing(swings)
 		_hero_swipe_armed = true
-		if not _qa_instant() and get_tree():
-			await get_tree().create_timer(JUICE.wrecking_beat(0.10, swings)).timeout
 		var ended: bool = await _deal_atk(n)
 		swings += 1
 		if last_atk_line != "":
@@ -31177,8 +31176,6 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 			stop_defeat = true
 			overkill = _wrecking_swing_overkill
 			break
-		if get_tree() and not _qa_instant():
-			await get_tree().create_timer(JUICE.wrecking_beat(0.04, swings)).timeout
 	_wrecking_track = false
 	_wrecking_swing_defeat = false
 	_wrecking_swing_overkill = 0
@@ -31189,15 +31186,93 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 	return hp <= 0 or phase != "fighting"
 
 
-## Placeholder swing-back beat when overkill returns to the player. Pixel swaps art/SFX later.
+## One Wrecking Ball swing: 6 frames at base ~11 fps, speed_scale 1.5^rep (Nathan: no floor).
+## Whoosh at start (pitched); clang + impact VFX on frame 3.
+func _wrecking_play_swing(rep_index: int) -> void:
+	if _qa_instant() or combat_stage == null or not combat_stage.visible:
+		return
+	var frames: Array = []
+	if art != null and art.has_method("item_strike_frames"):
+		frames = art.item_strike_frames("wrecking_ball")
+	if frames.is_empty() and art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("wrecking_ball_swing")
+	if frames.is_empty():
+		if get_tree():
+			await get_tree().create_timer(JUICE.wrecking_beat(0.10, rep_index)).timeout
+		return
+	var speed: float = JUICE.wrecking_speed_scale(rep_index)
+	var pitch_mul: float = minf(2.0, speed)
+	if sfx:
+		sfx.play_event(&"item.use.wrecking_ball", {"pitch_mul": pitch_mul})
+	var center: Vector2 = combat_stage.body_center_global()
+	if facing_index >= 0 and facing_index < wheel.size():
+		center = _slice_hp_pos(facing_index)
+	## Base 90 ms/frame ≈ 11.11 fps (SPEC swing 1).
+	var base_fps: float = 1000.0 / 90.0
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, base_fps, false, 46)
+	if spr == null:
+		return
+	spr.speed_scale = speed
+	var did_impact := false
+	var on_impact := func() -> void:
+		if did_impact:
+			return
+		did_impact = true
+		if sfx:
+			sfx.play_event(&"item.hit.wrecking_ball", {"pitch_mul": pitch_mul})
+		var hit_frames: Array = []
+		if art != null and art.has_method("fx_frames"):
+			hit_frames = art.fx_frames("wrecking_ball_impact")
+		if not hit_frames.is_empty():
+			FX_ONESHOT.play(self, hit_frames, center, 4.0, 16.0, false, 47)
+		combat_stage.take_hit(false)
+		_shake_screen_amt(4.0)
+	spr.frame_changed.connect(func() -> void:
+		if is_instance_valid(spr) and spr.frame >= 3:
+			on_impact.call()
+	)
+	if spr.is_playing():
+		await spr.animation_finished
+	on_impact.call()
+
+
+## Overkill swing-back: recoil frames at the player, recoil SFX on slam frame.
 func _wrecking_swing_back_hit() -> void:
 	_log("on_resolve", "Wrecking Ball overkill")
-	if facing_index >= 0 and facing_index < wheel.size():
-		await _announce_slice(facing_index, _hub_hp_pos(), false, true, 1.0)
-	elif get_tree() and not _qa_instant():
-		await get_tree().create_timer(0.12).timeout
-	if sfx:
-		sfx.play("scratch", -10.0, 0.9)
+	if _qa_instant():
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("wrecking_ball_recoil")
+	var at: Vector2 = _hub_hp_pos()
+	if frames.is_empty():
+		if facing_index >= 0 and facing_index < wheel.size():
+			await _announce_slice(facing_index, at, false, true, 1.0)
+		elif get_tree():
+			await get_tree().create_timer(0.12).timeout
+		if sfx:
+			sfx.play_event(&"item.recoil.wrecking_ball")
+		return
+	## ~13 fps ≈ 450 ms for 6 frames (SPEC).
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, at, 4.0, 13.0, false, 48)
+	if spr == null:
+		if sfx:
+			sfx.play_event(&"item.recoil.wrecking_ball")
+		return
+	var did_slam := false
+	spr.frame_changed.connect(func() -> void:
+		if did_slam or not is_instance_valid(spr):
+			return
+		if spr.frame >= 3:
+			did_slam = true
+			if sfx:
+				sfx.play_event(&"item.recoil.wrecking_ball")
+			_shake_screen_amt(5.0)
+	)
+	if spr.is_playing():
+		await spr.animation_finished
+	if not did_slam and sfx:
+		sfx.play_event(&"item.recoil.wrecking_ball")
 
 
 ## Cheap hover estimate: Attack N x swings (+ overkill) via redirect / Prism / immunity.

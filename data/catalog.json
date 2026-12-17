@@ -4945,7 +4945,7 @@
 			"exceptions": "",
 			"explainer": "Attack 5 again and again until any enemy is Defeated (max 10 swings). Damage past their HP hits you.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

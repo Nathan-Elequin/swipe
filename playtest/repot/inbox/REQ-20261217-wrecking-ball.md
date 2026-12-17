@@ -10,25 +10,25 @@ viewport: 1680x1040
 entry: F5 playtest hub → Middle Progress or Brand New → fight with Wrecking Ball in hand (dev grant / pool 3 Ashen Crypt)
 ---
 
-# Wrecking Ball item (placeholder art + swing loop)
+# Wrecking Ball item (Pixel art wired)
 
-New Attack item: swings Attack 5 repeatedly until any enemy is Defeated (cap 10). Overkill hits the player via Attack damage (Block absorbs). Animation uses accelerating hero swipes (×2/3 per swing) and a swing-back beat on overkill. Art/SFX are placeholders until Pixel delivers.
+New Attack item: swings Attack 5 repeatedly until any enemy is Defeated (cap 10). Overkill hits the player via Attack damage (Block absorbs). Each swing plays `wrecking_ball_swing` f0–f5 with `speed_scale = 1.5^(n-1)` (no floor), impact VFX on landing, recoil frames on overkill.
 
 ## What to verify
 
 - Hover shows `Attack 5 x N` (and overkill when cheap to estimate), otherwise `Attack 5, repeats`.
-- Using the card swings until a Defeat, then discards; no Take swing after mid-loop Defeat.
-- Overkill visibly hits the player (Block can soak it).
-- Against Goblin, 10 swings then stop with 0 player damage from the ball.
-- Placeholder `?` art is fine; do not treat missing Pixel art as a fail.
+- Card icon is the black wrecking ball + chain (not Ball & Chain, not magenta placeholder).
+- Using the card: accelerating swing anims into the face, clang + impact burst each land, then discard.
+- Overkill: recoil swing-back on the player (Block can soak).
+- Against Goblin, 10 swings then stop, 0 ball damage to you; late swings look very fast (no floor).
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | dungeon fight | Grant Wrecking Ball; face a 7 HP Golem; hover the card | Face glyphs / tip read Attack 5×2 (or similar); ability text matches locked card text | 01-hover-preview.png |
-| 02 | dungeon fight | Use Wrecking Ball on that Golem with 0 Block | Golem Defeated; player took overkill; card left the hand | 02-kill-overkill.png |
-| 03 | dungeon fight | Face Goblin; use Wrecking Ball | Goblin still up; player HP unchanged by the ball | 03-goblin-cap.png |
+| 01 | dungeon fight | Grant Wrecking Ball; face a 7 HP Golem; hover the card | Icon + tip Attack 5×2 (or similar); ability matches locked text | 01-hover-preview.png |
+| 02 | dungeon fight | Use Wrecking Ball on that Golem with 0 Block | Swing/impact readable; Golem Defeated; overkill recoil; card gone | 02-kill-overkill.png |
+| 03 | dungeon fight | Face Goblin; use Wrecking Ball | Ten fast swings; Goblin still up; player HP unchanged by the ball | 03-goblin-cap.png |
 
 ## Pass criteria
 

@@ -269,12 +269,18 @@ static func repeat_dur_scale(rep_index: int, floor_scale: float = 0.125) -> floa
 	return maxf(floor_scale, pow(0.5, float(rep_index)))
 
 
-## Wrecking Ball swing scale: each swing is 50% faster than the previous (duration × 2/3),
-## not Shark's half-per-repeat. rep 0 → 1.0x, rep 1 → 2/3, rep 2 → 4/9, …
-static func wrecking_dur_scale(rep_index: int, floor_scale: float = 0.05) -> float:
+## Wrecking Ball: each swing is 50% faster than the previous (AnimatedSprite2D
+## speed_scale = 1.5^rep). Duration scale is the inverse (× 2/3 per swing).
+## Nathan: no minimum frame-time floor — late swings may blur.
+static func wrecking_speed_scale(rep_index: int) -> float:
+	return pow(1.5, float(maxi(0, rep_index)))
+
+
+## Duration multiplier for timers between swings: 1 / speed_scale. No floor.
+static func wrecking_dur_scale(rep_index: int, _floor_scale: float = 0.0) -> float:
 	if rep_index <= 0:
 		return 1.0
-	return maxf(floor_scale, pow(2.0 / 3.0, float(rep_index)))
+	return 1.0 / wrecking_speed_scale(rep_index)
 
 
 ## Scale a base beat by `repeat_dur_scale`, never below `min_s`.
@@ -282,9 +288,9 @@ static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> f
 	return maxf(min_s, base_s * repeat_dur_scale(rep_index))
 
 
-## Scale a base beat by `wrecking_dur_scale`, never below `min_s`.
-static func wrecking_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
-	return maxf(min_s, base_s * wrecking_dur_scale(rep_index))
+## Scale a base beat by `wrecking_dur_scale`. No minimum floor (Nathan).
+static func wrecking_beat(base_s: float, rep_index: int, _min_s: float = 0.0) -> float:
+	return base_s * wrecking_dur_scale(rep_index)
 
 
 ## Per-monster presentation: slash portrait once at chain start, then hit beats only.

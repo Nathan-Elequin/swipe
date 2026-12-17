@@ -4326,7 +4326,7 @@
 			"status": "live",
 			"tier": 2,
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			}

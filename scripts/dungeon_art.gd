@@ -90,6 +90,7 @@ const ITEM_STRIKE := {
 	"da_boot": "da_boot_stomp",
 	"spinning_top": "spinning_top_spin",
 	"sledgehammer": "sledgehammer_swing",
+	"wrecking_ball": "wrecking_ball_swing",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",
@@ -146,6 +147,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wrecking_ball",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",

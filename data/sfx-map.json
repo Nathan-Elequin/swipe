@@ -535,7 +535,9 @@
         "use": "item.use.exhaustion"
       },
       "wrecking_ball": {
-        "use": "item.use.wrecking_ball"
+        "use": "item.use.wrecking_ball",
+        "hit": "item.hit.wrecking_ball",
+        "recoil": "item.recoil.wrecking_ball"
       },
       "bola": {
         "use": "item.use.bola"
@@ -7828,7 +7830,37 @@
     },
     "item.use.wrecking_ball": {
       "files": [
-        "item_use_cleaver"
+        "wrecking_ball_whoosh"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Chain whoosh + rattle per Wrecking Ball swing (pitch_mul rises with swing index)."
+    },
+    "item.hit.wrecking_ball": {
+      "files": [
+        "wrecking_ball_clang"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Cast-iron clang on the enemy at swing impact (frame 3)."
+    },
+    "item.recoil.wrecking_ball": {
+      "files": [
+        "wrecking_ball_recoil"
       ],
       "bus": "SFX",
       "db": 0,
@@ -7839,8 +7871,7 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "stub": true,
-      "note": "Placeholder until Pixel delivers wrecking_ball SFX"
+      "doc": "Overkill swing-back slam on the player (recoil frame 3)."
     },
     "mon.ability.junkie": {
       "files": [
