@@ -563,6 +563,10 @@
         "pick": "junkie_pick",
         "transform": "junkie_transform"
       },
+      "shrapnel_gun": {
+        "use": "item.use.shrapnel_gun",
+        "doc": "Announce plays ratchet_fire; hopper_crunch + bolt_thunk timed in convert VFX."
+      },
       "scaredcrow": {
         "ability": "mon.ability.scaredcrow"
       }
@@ -8149,6 +8153,66 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "item.use.shrapnel_gun": {
+      "files": [
+        "shrapnel_ratchet_fire"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Gatling ratchet on Use announce; bolt_thunk / hopper_crunch play in convert VFX."
+    },
+    "item.shrapnel.hopper_crunch": {
+      "files": [
+        "shrapnel_hopper_crunch"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Hopper grind once at first Block card transform f0."
+    },
+    "item.shrapnel.ratchet_fire": {
+      "files": [
+        "shrapnel_ratchet_fire"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Gatling ratchet (same stem as item.use.shrapnel_gun)."
+    },
+    "item.shrapnel.bolt_thunk": {
+      "files": [
+        "shrapnel_bolt_thunk"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Metal bolt thunk: fire beat f1, and each convert at f3."
     },
     "mon.ability.scaredcrow": {
       "files": [

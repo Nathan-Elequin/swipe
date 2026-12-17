@@ -2950,16 +2950,19 @@ func play_transform() -> void:
 
 
 ## Horizontal card flip. `on_mid` runs while the card is edge-on so the back
-## can already be the new item.
-func play_flip_transform(on_mid: Callable = Callable()) -> void:
+## can already be the new item. Optional durations shorten the default 0.34s
+## flip (e.g. Shrapnel Gun convert VFX).
+func play_flip_transform(on_mid: Callable = Callable(), dur_in: float = 0.16, dur_out: float = 0.18) -> void:
 	if has_meta("tossing"):
 		if on_mid.is_valid():
 			on_mid.call()
 		return
+	var tin: float = maxf(dur_in, 0.01)
+	var tout: float = maxf(dur_out, 0.01)
 	pivot_offset = size * 0.5
 	z_index = 48
 	var tw := create_tween()
-	tw.tween_property(self, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale:x", 0.0, tin).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await _await_bound_tween(tw)
 	if on_mid.is_valid():
 		on_mid.call()
@@ -2967,7 +2970,7 @@ func play_flip_transform(on_mid: Callable = Callable()) -> void:
 		return
 	pivot_offset = size * 0.5
 	tw = create_tween()
-	tw.tween_property(self, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale:x", 1.0, tout).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await _await_bound_tween(tw)
 	if not is_instance_valid(self):
 		return

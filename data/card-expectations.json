@@ -541,6 +541,26 @@
 			}
 		},
 		{
+			"card": "shrapnel_gun",
+			"says": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
+			"scene": {
+				"hand": [
+					"shield",
+					"shrapnel_gun"
+				],
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "shrapnel_gun"
+				}
+			],
+			"expect": {
+				"lacks": "shield",
+				"hand_size": 1
+			}
+		},
+		{
 			"card": "scaredcrow",
 			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
 			"scene": {

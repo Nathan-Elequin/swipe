@@ -148,6 +148,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
 	"res://assets/dungeon/fx/items/wrecking_ball",
@@ -255,6 +256,7 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
 	"lollipop": "res://assets/dungeon/items/lollipop.png",
 	"anchor": "res://assets/dungeon/items/anchor.png",
 }

@@ -116,6 +116,37 @@
 			"tier": 1
 		},
 		{
+			"ability": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "utility",
+			"contradiction_ids": [],
+			"count": 1,
+			"explainer": "Every Block item in your hotbar becomes a Crossbow or Longbow with that much damage. Then Draw 1.",
+			"flow": "Use once: count as one Item Use, convert every hotbar Block item into Crossbow or Longbow (50/50) with damage = that item's Block value, play staggered transform, then Draw 1. Usable with 0 targets.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "shrapnel_gun",
+			"kind": "item",
+			"log_hint": "Shrapnel Gun",
+			"mode_pool": "all",
+			"name": "Shrapnel Gun",
+			"notes": "Pool 5 Shadow Abyss Rare. Traits Defeat/Block are design tags only. Converts via _item_grants_block + _atk_blk_item_value (Scorpion-style rebuild to Crossbow/Longbow). Then _draw_unseen_item.",
+			"ops": {
+				"kind": "shrapnel_gun"
+			},
+			"pool": 5,
+			"priority": 3,
+			"rarity": "rare",
+			"reminder": "Hotbar Block items only. Spiked Shield counts on its Block face. Then Draw 1.",
+			"review": "refined",
+			"review_note": "",
+			"status": "live",
+			"tier": 3
+		},
+		{
 			"ability": "Flips 2 ↔ 4 after each Item used.",
 			"atk_base": null,
 			"atk_formula": "",
