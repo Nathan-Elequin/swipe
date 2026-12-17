@@ -7921,6 +7921,21 @@
         "mon_ability_scaredcrow"
       ],
       "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Scaredcrow ability slash — raspy caw-squawk."
+    },
+    "mon.ability.scaredcrow_rustle": {
+      "files": [
+        "mon_ability_scaredcrow_rustle"
+      ],
+      "bus": "SFX",
       "db": 0,
       "pitch": [
         0.97,
@@ -7928,7 +7943,8 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2
+      "priority": 2,
+      "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
     }
   },
   "radio": {

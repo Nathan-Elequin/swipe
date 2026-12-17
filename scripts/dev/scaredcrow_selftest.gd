@@ -111,6 +111,11 @@ func _source_contracts() -> bool:
 	) or failed
 	failed = _check(
 		failed,
+		"hammock_immediate_without_scaredcrow",
+		_hammock_immediate_without_scaredcrow(src)
+	) or failed
+	failed = _check(
+		failed,
 		"boomerang_flee_path",
 		src.find("var flee_pending: bool = _pending_item_flee or _pending_scaredcrow_flee") >= 0
 	) or failed
@@ -133,13 +138,54 @@ func _source_contracts() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"placeholder_png_exists",
+		"monster_png_exists",
 		FileAccess.file_exists("res://assets/dungeon/extra/scaredcrow.png")
+	) or failed
+	failed = _check(
+		failed,
+		"facing_idle_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/facing/scaredcrow_facing_idle_f0.png")
+	) or failed
+	failed = _check(
+		failed,
+		"slash_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/slash/scaredcrow_slash_f0.png")
+	) or failed
+	failed = _check(
+		failed,
+		"flee_fx_f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/monsters/scaredcrow/scaredcrow_flee_f0.png")
+	) or failed
+	failed = _check(
+		failed,
+		"fx_dir_wired",
+		art.find('"res://assets/dungeon/fx/monsters/scaredcrow"') >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"flee_fx_player",
+		src.find("func _play_scaredcrow_flee_fx") >= 0
+		and src.find('fx_frames("scaredcrow_flee")') >= 0
 	) or failed
 	var sfx: Dictionary = _load_json("res://data/sfx-map.json")
 	var look: Dictionary = sfx.get("lookup", {}).get("card_id", {})
 	failed = _check(failed, "sfx_card_id", look.has("scaredcrow")) or failed
 	failed = _check(failed, "sfx_cue", sfx.get("cues", {}).has("mon.ability.scaredcrow")) or failed
+	failed = _check(
+		failed,
+		"sfx_rustle_cue",
+		sfx.get("cues", {}).has("mon.ability.scaredcrow_rustle")
+	) or failed
+	failed = _check(
+		failed,
+		"sfx_caw_ogg",
+		FileAccess.file_exists("res://assets/audio/mon_ability_scaredcrow.ogg")
+	) or failed
+	failed = _check(
+		failed,
+		"sfx_rustle_ogg",
+		FileAccess.file_exists("res://assets/audio/mon_ability_scaredcrow_rustle.ogg")
+	) or failed
 	return failed
 
 
@@ -162,12 +208,31 @@ func _fn_contains(src: String, sig: String, needle: String) -> bool:
 
 
 func _apply_hammock_sets_pending(src: String) -> bool:
+	## Facing live Scaredcrow: Hammock defers Flee so Scaredcrow shares one Spin.
 	var i: int = src.find('"heal_then_flee":')
 	if i < 0:
 		return false
 	var j: int = src.find('"flee_then_blk":', i)
-	var block: String = src.substr(i, j - i if j > i else 1200)
-	return block.find("_pending_item_flee = true") >= 0 and block.find("await _flee_spin()") < 0
+	var block: String = src.substr(i, j - i if j > i else 1600)
+	return (
+		block.find("_pending_item_flee = true") >= 0
+		and block.find('"scaredcrow"') >= 0
+		and block.find("hammock_face_sc") >= 0
+	)
+
+
+func _hammock_immediate_without_scaredcrow(src: String) -> bool:
+	## No Scaredcrow: Hammock still calls await _flee_spin() in its own case (no visible change).
+	var i: int = src.find('"heal_then_flee":')
+	if i < 0:
+		return false
+	var j: int = src.find('"flee_then_blk":', i)
+	var block: String = src.substr(i, j - i if j > i else 1600)
+	return (
+		block.find("await _flee_spin()") >= 0
+		and block.find("if hammock_face_sc:") >= 0
+		and block.find("else:") >= 0
+	)
 
 
 func _check(failed: bool, name: String, ok: bool) -> bool:

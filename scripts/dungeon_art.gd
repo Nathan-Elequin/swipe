@@ -147,6 +147,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/bola",
 	"res://assets/dungeon/fx/monsters/junkie",
+	"res://assets/dungeon/fx/monsters/scaredcrow",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",

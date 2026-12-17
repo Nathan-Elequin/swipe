@@ -16138,7 +16138,19 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play_event(&"run.knight_off")
 			if get_tree() and not _qa_instant():
 				await get_tree().create_timer(0.08).timeout
-			_pending_item_flee = true
+			## Defer only when Scaredcrow will also Flee this Use (one shared Spin).
+			## Without Scaredcrow: immediate Flee — same as playtest/latest.
+			var hammock_face_sc: bool = (
+				facing_index >= 0
+				and facing_index < wheel.size()
+				and str(wheel[facing_index].get("card_id", "")) == "scaredcrow"
+				and not _is_silenced(wheel[facing_index])
+				and int(wheel[facing_index].get("hp", 0)) > 0
+			)
+			if hammock_face_sc:
+				_pending_item_flee = true
+			else:
+				await _flee_spin()
 			_refresh()
 			return
 		"flee_then_blk":
@@ -25061,6 +25073,38 @@ func _apply_bola_silence(m: Dictionary) -> void:
 	_sync_wheel_stats()
 
 
+## Scaredcrow Flee puff (straw/feathers) on the facing seat + rustle SFX.
+func _play_scaredcrow_flee_fx() -> void:
+	if sfx:
+		sfx.play_event(&"mon.ability.scaredcrow_rustle")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("scaredcrow_flee")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("scaredcrow_flee")
+	if frames.is_empty():
+		return
+	var center: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if center == Vector2.ZERO and facing_index >= 0:
+		center = _slice_from(facing_index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 15.0, false, 46)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
 ## Silence-hit impact only (bola_tangle). Damage hits keep the normal strike / hit burst.
 func _play_bola_tangle_fx() -> void:
 	if _qa_instant():
@@ -25594,11 +25638,14 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if (spent_use or magnet_use) and hid == "bushido" and _clicked_item_counts_as_use(it):
 		await _bushido_dance_swap(facing_index)
 	## One Spin only: item Flee (Hammock / Shuriken) and Scaredcrow share this gate.
+	var scaredcrow_flee_due: bool = _pending_scaredcrow_flee
 	var flee_due: bool = _pending_item_flee or _pending_scaredcrow_flee
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
 	if flee_due:
 		if hp > 0 and phase == "fighting" and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
+			if scaredcrow_flee_due:
+				await _play_scaredcrow_flee_fx()
 			_log("on_resolve", "flee")
 			await _flee_spin()
 
