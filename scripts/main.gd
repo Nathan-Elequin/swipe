@@ -8252,18 +8252,25 @@ func _clockwise_to_top(index: int) -> float:
 	return fposmod(target - wheel_view.rot, TAU)
 
 
-func _order_clockwise(idxs: Array) -> Array[int]:
+## Order seat indices clockwise around the wheel.
+## When `from_seat` is < 0, start at the seat in `idxs` nearest the top (legacy hole order).
+## When `from_seat` >= 0, start walking at that seat index (wraps), keeping only members of `idxs`.
+func _order_clockwise(idxs: Array, from_seat: int = -1) -> Array[int]:
 	var out: Array[int] = []
 	if idxs.is_empty():
 		return out
-	var start: int = int(idxs[0])
-	var best: float = _clockwise_to_top(start)
-	for raw in idxs:
-		var i: int = int(raw)
-		var dist: float = _clockwise_to_top(i)
-		if dist < best - 0.0001 or (absf(dist - best) <= 0.0001 and i < start):
-			best = dist
-			start = i
+	var start: int
+	if from_seat >= 0:
+		start = from_seat
+	else:
+		start = int(idxs[0])
+		var best: float = _clockwise_to_top(start)
+		for raw in idxs:
+			var i: int = int(raw)
+			var dist: float = _clockwise_to_top(i)
+			if dist < best - 0.0001 or (absf(dist - best) <= 0.0001 and i < start):
+				best = dist
+				start = i
 	var n: int = wheel.size()
 	if n <= 0:
 		out.append(start)
@@ -19205,6 +19212,23 @@ func _plague_doctor_indices() -> Array[int]:
 	return out
 
 
+## Living monster seats for Outbreak, clockwise from the seat after `pd`.
+## Same targets as the old 0..n-1 scan; only the hit / VFX order changes.
+func _plague_doctor_sweep_indices(pd: int) -> Array[int]:
+	var targets: Array = []
+	for i in wheel.size():
+		if str(wheel[i].get("kind", "")) != "monster":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		targets.append(i)
+	var n: int = wheel.size()
+	if n <= 0 or pd < 0:
+		return []
+	## Next index is clockwise on the wheel (same convention as Left / neighbors).
+	return _order_clockwise(targets, (pd + 1) % n)
+
+
 func _sync_plague_poison() -> void:
 	for i in wheel.size():
 		if str(wheel[i].get("kind", "")) != "monster":
@@ -19235,11 +19259,7 @@ func _apply_plague_doctor_on_spin() -> void:
 		await _radiate_line(origin, _hub_hp_pos(), col, 0.06, false, false, out_step)
 		out_step += 1
 		_gain_player_poison(1)
-		for i in wheel.size():
-			if str(wheel[i].get("kind", "")) != "monster":
-				continue
-			if int(wheel[i].get("hp", 0)) <= 0:
-				continue
+		for i in _plague_doctor_sweep_indices(pd):
 			await _radiate_line(origin, _slice_hp_pos(i), col, 0.06, false, false, out_step)
 			out_step += 1
 			_add_monster_poison(i, 1)
