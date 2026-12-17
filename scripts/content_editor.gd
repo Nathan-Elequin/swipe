@@ -109,6 +109,7 @@ const DEFAULT_EXPLAINER := {
 	"collector": "Defeat other: Bag at pre-lethal HP; I lose 3 HP",
 	"speed_demon": "Each Spin: you Gain Poison equal to your Moves, then Gain 2 Moves.",
 	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
+	"barkeep": "When you Spin me: pick Heal 3 or 3 Poison. My Neighbors get the same.",
 	"mouse": "On Spin: if your HP is higher, I lose 2 HP and Flee",
 	"blood_pact": "−2 HP you and Enemy",
 	"swift_sneaks": "Move 2 in a random direction, and Keep this.",
