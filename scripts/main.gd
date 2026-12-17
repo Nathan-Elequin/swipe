@@ -318,6 +318,7 @@ const MONSTER_SPECIAL := {
 	"prism": {"id": "refract"},
 	"plague_doctor": {"id": "time_bomb"},
 	"hired_hand": {"id": "bribe"},
+	"barkeep": {"id": "a_toast"},
 	"hydra": {"id": "hungry_heads"},
 	"three_seeker": {"id": "triple_threat"},
 	"triclops": {"id": "three_hp"},
@@ -1322,6 +1323,7 @@ func _load_textures() -> void:
 		"imp": _tex("res://assets/icons/footprints.svg"),
 		"huntsman": _tex("res://assets/icons/swords.svg"),
 		"hired_hand": _tex("res://assets/icons/users.svg"),
+		"barkeep": _tex("res://assets/icons/heart.svg"),
 		"quicksand_crab": _tex("res://assets/icons/footprints.svg"),
 		"phantom": _tex("res://assets/icons/sparkles.svg"),
 		"collector": _tex("res://assets/icons/layers.svg"),
@@ -6820,11 +6822,17 @@ func _toss_pick_mode() -> bool:
 		return true
 	if pending_feed.is_empty():
 		return false
-	return str(pending_feed.get("kind", "")) != "upgrade"
+	var kind: String = str(pending_feed.get("kind", ""))
+	## Merchant upgrade + Barkeep toast highlight choices; they are not discard/toss picks.
+	return kind != "upgrade" and kind != "barkeep_toast"
 
 
 func _merchant_upgrade_open() -> bool:
 	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "upgrade"
+
+
+func _barkeep_toast_open() -> bool:
+	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "barkeep_toast"
 
 
 func _cube_feed_open() -> bool:
@@ -13736,6 +13744,7 @@ func _on_spin() -> void:
 	_lurker_pending_steps = 0
 	_phantom_skip_dark_matter = false
 	pending_feed = {}
+	_barkeep_clear_drinks()
 	_bell_wait = false
 	_cube_line = ""
 	_speech_from_index = -1
@@ -13920,6 +13929,9 @@ func _on_spin() -> void:
 			_merchant_ask()
 		elif face_id == "hired_hand":
 			_hired_ask_bribe()
+			_refresh()
+		elif face_id == "barkeep":
+			_barkeep_ask()
 			_refresh()
 		elif face_id == "almighty_worm":
 			_worm_ask_hunger()
@@ -26804,6 +26816,172 @@ func _merchant_ask() -> void:
 	_refresh()
 
 
+func _barkeep_living_neighbors(index: int) -> Array[int]:
+	## Same living-neighbor read as Hired Hand: index +-1, skip empty / self / hp<=0.
+	return _hired_living_neighbors(index)
+
+
+func _barkeep_make_drink(drink: String) -> Dictionary:
+	## Temporary hotbar tiles for the Merchant-style pending_feed click. Not mill items.
+	uid_seq += 1
+	var heal: bool = drink == "heal"
+	return {
+		"uid": uid_seq,
+		"card_id": "icon_drink_heal" if heal else "icon_drink_poison",
+		"name": "Heal 3" if heal else "Poison 3",
+		"barkeep_drink": drink,
+		"ops": {"kind": "heal", "n": 3} if heal else {"kind": "mark_poison", "n": 3},
+		"ability": "",
+		"explainer": "",
+		"log_hint": "",
+		"card_color": "",
+		"spent": false,
+		"keep_after": false,
+		"siphon_blk": 0,
+		"shard_blk": 0,
+		"pack_tier": 1,
+		"pack_kind": "toast",
+		"petrified": false,
+		"petrify_n": 0,
+		"gaze_ids": [],
+		"basilisk_stone": false,
+		"echo_copy": {},
+		"thrown": false,
+		"alt_n": 0,
+		"move_dir": 0,
+		"shield_face": "",
+		"magnet_mode": "off",
+		"magnet_seq": 0,
+		"hex_n": 0,
+		"tesla_n": 0,
+		"spinning_top_n": 0,
+		"marble_n": 0,
+		"marble_monster": "",
+		"cats_eye": false,
+		"toll_n": 0,
+		"recycle_n": 0,
+		"rust_n": 0,
+		"rust_seen": false,
+		"bagged": {},
+		"bagged_hp": 0,
+		"bagged_name": "",
+		"knucklers_n": 0,
+		"chain_atk": 0,
+	}
+
+
+func _barkeep_clear_drinks() -> void:
+	var kept: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("barkeep_drink", "")) != "":
+			continue
+		kept.append(it)
+	hotbar = kept
+
+
+func _barkeep_play_toast() -> void:
+	## One-shot mug raise over the facing seat (Pixel toast strip). Non-blocking.
+	if art == null or not art.has_method("monster_toast_frames"):
+		return
+	var frames: Array = art.monster_toast_frames("barkeep")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_from(facing_index)
+	if at == Vector2.ZERO:
+		at = _hub_hp_pos()
+	FX_ONESHOT.play(self, frames, at, 4.0, 7.5, false, 48)
+
+
+func _barkeep_play_splash(drink: String, seat: int) -> void:
+	## Neighbour splash VFX (heal or poison). Stem lives under assets/dungeon/fx/.
+	var stem: String = "barkeep_heal_splash" if drink == "heal" else "barkeep_poison_splash"
+	var at: Vector2 = _slice_from(seat)
+	if at == Vector2.ZERO:
+		return
+	JUICE.play_fx_or_fallback(self, art, stem, at, Callable(), 4.0, 12.0, 46)
+
+
+func _barkeep_ask() -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	if str(wheel[facing_index].get("card_id", "")) != "barkeep":
+		return
+	if _is_silenced(wheel[facing_index]):
+		return
+	_barkeep_clear_drinks()
+	var heal_it: Dictionary = _barkeep_make_drink("heal")
+	var poison_it: Dictionary = _barkeep_make_drink("poison")
+	hotbar.append(heal_it)
+	hotbar.append(poison_it)
+	pending_feed = {
+		"uids": [int(heal_it.get("uid", -1)), int(poison_it.get("uid", -1))],
+		"kind": "barkeep_toast",
+	}
+	_cube_line = "Pick a drink. Heal 3, or Gain 3 Poison — my Neighbors get the same."
+	_log("on_spin", "barkeep toast")
+	_sfx_ability("barkeep")
+	_barkeep_play_toast()
+	if sfx:
+		sfx.play("question", -8.0)
+		sfx.play("pluck", -10.0)
+	_refresh()
+
+
+func _barkeep_pick(uid: int) -> void:
+	if pending_feed.is_empty() or str(pending_feed.get("kind", "")) != "barkeep_toast":
+		return
+	var allowed: Array = pending_feed.get("uids", [])
+	if not _uid_in(allowed, uid):
+		if sfx:
+			sfx.play("error", -12.0)
+		return
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty():
+		if sfx:
+			sfx.play("error", -12.0)
+		return
+	var drink: String = str(it.get("barkeep_drink", ""))
+	if drink != "heal" and drink != "poison":
+		if sfx:
+			sfx.play("error", -12.0)
+		return
+	var keep_seat: int = facing_index
+	pending_feed = {}
+	_cube_line = ""
+	if speech_box:
+		speech_box.hide_speech()
+	_barkeep_clear_drinks()
+	_log("on_spin", "barkeep %s" % drink)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(StringName("mon.ability.barkeep.%s" % drink))
+	var nbs: Array[int] = _barkeep_living_neighbors(keep_seat)
+	if drink == "heal":
+		## Player: HP_MAX 6 cap. Neighbors: grow_max like Ale Flagon (can overheal).
+		await _heal(3)
+		for j in nbs:
+			if j < 0 or j >= wheel.size():
+				continue
+			if int(wheel[j].get("hp", 0)) <= 0:
+				continue
+			_barkeep_play_splash(drink, j)
+			await _heal_monster(j, 3, true)
+	else:
+		## Player Poison waits for the next Spin. Neighbors keep stacks until faced.
+		_gain_player_poison(3)
+		for j in nbs:
+			if j < 0 or j >= wheel.size():
+				continue
+			if int(wheel[j].get("hp", 0)) <= 0:
+				continue
+			_barkeep_play_splash(drink, j)
+			_add_monster_poison(j, 3)
+		_sync_plague_poison()
+	_refresh()
+	_undo_arm()
+
+
 func _stored_item_tier(it: Dictionary) -> int:
 	if _item_is_curse(it):
 		return 0
@@ -26901,6 +27079,9 @@ func _feed_cube(uid: int) -> void:
 		return
 	if str(pending_feed.get("kind", "")) == "hired_bribe":
 		await _pay_hired_hand(uid)
+		return
+	if str(pending_feed.get("kind", "")) == "barkeep_toast":
+		await _barkeep_pick(uid)
 		return
 	if str(pending_feed.get("kind", "")) == "worm_hunger":
 		await _feed_worm(uid)
@@ -31566,6 +31747,24 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"tip": str(it.get("ability", "")),
 		"hp_cost": "",
 	}
+	## Barkeep toast drinks: face shows Heal 3 / Poison 3 (not Potion / Flask rules).
+	var toast_drink: String = str(it.get("barkeep_drink", ""))
+	if toast_drink == "heal":
+		out["kind"] = "HEAL"
+		out["n"] = 3
+		out["number"] = "3"
+		out["fill"] = Color("2f5a3a")
+		out["can_use"] = _barkeep_toast_open()
+		out["tip"] = "Heal 3"
+		return out
+	if toast_drink == "poison":
+		out["kind"] = "POISON"
+		out["n"] = 3
+		out["number"] = "3"
+		out["fill"] = Color("2e4a32")
+		out["can_use"] = _barkeep_toast_open()
+		out["tip"] = "Poison 3"
+		return out
 	match kind:
 		"recipe":
 			var head: Dictionary = ITEM_RECIPE.headline(ops)
@@ -36214,7 +36413,7 @@ func _refresh() -> void:
 		wheel_view.set_slices(wheel, facing_index, mode)
 		wheel_view.draft_glow = phase == "draft"
 		wheel_view.closed_empties = in_tutorial and PlaytestUx.closed_empty_in_tutorial() and mode != "place"
-		if _merchant_upgrade_open():
+		if _merchant_upgrade_open() or _barkeep_toast_open():
 			wheel_view.modulate = Color(0.28, 0.26, 0.24, 1.0)
 		elif _toss_pick_mode():
 			wheel_view.modulate = Color(0.42, 0.40, 0.38, 1.0)
@@ -37755,8 +37954,9 @@ func _sync_hotbar() -> void:
 		_apply_bag_look(card, it)
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
-		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice
+		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
 		var rust_hint: bool = _rust_block_hint and str(it.get("card_id", "")) == "rust" and not spent_n
 		var armed_ready: bool = in_fight and not spent_n and str(it.get("card_id", "")) == "healing_potion"
 		var decay_on: bool = bool(it.get("decay_marked", false)) and not spent_n
@@ -37789,7 +37989,7 @@ func _sync_hotbar() -> void:
 				role = "choice"
 			elif cube_offer and is_snack:
 				role = "choice"
-			elif upgrade_choice or (_toss_pick_mode() and can_click):
+			elif upgrade_choice or toast_choice or (_toss_pick_mode() and can_click):
 				role = "choice"
 			## Recycler armed uses mint hex_good glow, not gold READY ring.
 			elif snack_ready or armed_ready or (mag_on and (phase == "fighting" or phase == "ready") and not selector_on):
@@ -38374,8 +38574,9 @@ func _reapply_hotbar_aura_roles() -> void:
 		var feed_uids: Array = pending_feed.get("uids", []) if not pending_feed.is_empty() else []
 		var is_snack: bool = _uid_in(feed_uids, uid_n)
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
-		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice
+		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
 		var in_fight: bool = phase == "fighting"
@@ -38420,7 +38621,7 @@ func _reapply_hotbar_aura_roles() -> void:
 			role = "choice"
 		elif cube_offer and is_snack:
 			role = "choice"
-		elif upgrade_choice or can_click_toss:
+		elif upgrade_choice or toast_choice or can_click_toss:
 			role = "choice"
 		## Recycler armed keeps mint hex_good glow; gold READY is for snacks/magnet/potion.
 		elif snack_ready or armed_ready or (mag_on and (phase == "fighting" or phase == "ready") and not selector_on):

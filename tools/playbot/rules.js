@@ -195,6 +195,7 @@ const MONSTERS = {
   harpy: {},                                           // I Attack when you Spin me and after each item you use.
   commander: {},                                       // My Neighbors have +2 Attack. First time I would be Defeated, I Flee and gain 3 HP.
   sandbag: {},                                         // When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack.
+  barkeep: {},                                         // Toast: Heal 3 or Poison 3 for you and Neighbors.
   mouse: {},                                           // When you Spin me, if you have more HP than me, I lose 2 HP and Flee.
   cultist: {},                                         // When you Spin me or my Neighbor, gain a Blood Pact.
   shadow_puppet: { always: true, atkFn: (s, m) => {    // Attack = Attack of the monster Across from me.
