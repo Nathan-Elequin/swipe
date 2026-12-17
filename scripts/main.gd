@@ -22523,8 +22523,9 @@ func _captain_wheel_on_left_step() -> void:
 
 
 func _anchor_on_move_step() -> void:
-	## +3 stored Block and Petrify on every wheel Move (_shift_facing step).
-	## Spin and Flee do not call this. Further Moves while Petrified still grow.
+	## Every wheel Move (_shift_facing step) Petrifies Anchor, and turning Petrified is
+	## what grows it: a Move while it is already Petrified adds nothing.
+	## Spin and Flee do not call this.
 	## Petrified look uses ItemCard.set_petrified() via _apply_item_stone_look — never swap PNG.
 	var grew := false
 	var grown_uids: Array = []
@@ -22535,10 +22536,10 @@ func _anchor_on_move_step() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		it["anchor_blk"] = int(it.get("anchor_blk", 0)) + 3
+		if not _anchor_grow_on_petrify(it):
+			continue
 		it["petrified"] = true
 		it["petrify_n"] = 0
-		_log("var", "Anchor BLK %s (Petrify)" % it["anchor_blk"])
 		grew = true
 		grown_uids.append(int(it.get("uid", -1)))
 	if not grew:
@@ -22555,13 +22556,28 @@ func _anchor_on_move_step() -> void:
 			await _radiate_causal(from_move, card_at, "gift_shield", true, "")
 		if card == null:
 			continue
-		if card.has_method("play_update_pulse"):
-			card.play_update_pulse("blk")
-		## Grow VFX on the card (~70 ms/frame, 32→4x). SFX: clank + petrify crack.
-		_play_anchor_fx("anchor_grow", card_at)
-		if sfx and sfx.has_method("play_event"):
-			sfx.play_event(&"anchor_grow_clank")
-			sfx.play_event(&"anchor_petrify_crack")
+		_anchor_grow_show(card, card_at)
+
+
+## "When this is Petrified, it Gains +3 Block." Call just BEFORE marking an item
+## Petrified. True if it was an Anchor that turned Petrified now and grew. Gargoyle, Ice
+## Queen and Hydra never pick Anchor, so only a Move and Basilisk call this today.
+func _anchor_grow_on_petrify(it: Dictionary) -> bool:
+	if str(it.get("card_id", "")) != "anchor" or bool(it.get("spent", false)) or _item_stoned(it):
+		return false
+	it["anchor_blk"] = int(it.get("anchor_blk", 0)) + 3
+	_log("var", "Anchor BLK %s (Petrify)" % it["anchor_blk"])
+	return true
+
+
+## Grow VFX on the card (~70 ms/frame, 32→4x). SFX: clank + petrify crack.
+func _anchor_grow_show(card: Control, card_at: Vector2) -> void:
+	if card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("blk")
+	_play_anchor_fx("anchor_grow", card_at)
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"anchor_grow_clank")
+		sfx.play_event(&"anchor_petrify_crack")
 
 
 ## Anchor item FX: 6-frame strips at ~70 ms/frame, drawn at 4x like other item FX.
@@ -27283,6 +27299,7 @@ func _basilisk_on_gazed_use(it: Dictionary) -> void:
 	var from: Vector2 = _petrify_beam_from()
 	for ti in targets:
 		var slot: int = int(ti)
+		var anchor_grew: bool = _anchor_grow_on_petrify(hotbar[slot])
 		hotbar[slot]["basilisk_stone"] = true
 		hotbar[slot]["petrified"] = true
 		hotbar[slot]["petrify_n"] = 0
@@ -27291,6 +27308,8 @@ func _basilisk_on_gazed_use(it: Dictionary) -> void:
 		var card = _hotbar_card_by_uid(int(hotbar[slot].get("uid", -1)))
 		if card != null and card.has_method("set_petrified"):
 			await card.set_petrified(true, false, 0, true, "basilisk")
+		if anchor_grew:
+			_anchor_grow_show(card, dest)
 		if card != null and card.has_method("set_gaze_mark"):
 			card.set_gaze_mark(_basilisk_tex(), false)
 	if sfx:

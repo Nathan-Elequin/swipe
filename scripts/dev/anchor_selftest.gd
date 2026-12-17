@@ -1,5 +1,6 @@
 extends SceneTree
-## Anchor: Move grows +3 Block and Petrifies; Petrified blocks Use; Spin clears;
+## Anchor: Move Petrifies it, which grows +3 Block, once per Spin (a Move while it is
+## already Petrified adds nothing); Petrified blocks Use; Spin clears;
 ## Use cashes stored Block and spends; 0 is greyed; dungeon reset; Spin/Flee do not grow.
 ## Run: godot --headless --path . --script res://scripts/dev/anchor_selftest.gd
 
@@ -22,6 +23,7 @@ func _initialize() -> void:
 	code = maxi(code, await _zero_is_unusable())
 	code = maxi(code, await _dungeon_reset_clears_store())
 	code = maxi(code, await _spin_and_flee_do_not_grow())
+	code = maxi(code, await _monster_petrify_grows_once())
 	code = maxi(code, _contracts())
 	if code != 0:
 		print("ANCHOR_SELFTEST_FAIL")
@@ -66,17 +68,17 @@ func _move_grows_and_petrifies() -> int:
 	if stuck != "":
 		return _fail("grow: Move Right stuck (%s)" % stuck)
 	it = _anchor(main)
-	if int(it.get("anchor_blk", 0)) != 6:
-		return _fail("grow: second Move should store 6, got %d" % int(it.get("anchor_blk", 0)))
+	if int(it.get("anchor_blk", 0)) != 3:
+		return _fail("grow: second Move while Petrified should stay at 3, got %d" % int(it.get("anchor_blk", 0)))
 	if not bool(it.get("petrified", false)):
 		return _fail("grow: still Petrified after second Move")
 	var view: Dictionary = main._item_view(it)
-	if int(view.get("n", -1)) != 6:
-		return _fail("grow: hotbar number should show 6")
+	if int(view.get("n", -1)) != 3:
+		return _fail("grow: hotbar number should show 3")
 	if not main._item_grants_block(it):
 		return _fail("grow: should grant Block for helpers")
-	if main._atk_blk_item_value(it) != 6:
-		return _fail("grow: _atk_blk_item_value should read 6")
+	if main._atk_blk_item_value(it) != 3:
+		return _fail("grow: _atk_blk_item_value should read 3")
 	print("  ok  move_grows_and_petrifies")
 	return 0
 
@@ -114,6 +116,10 @@ func _spin_clears_then_use_cashes() -> int:
 	var stuck: String = await lib.act(func() -> void: await main._try_move(1))
 	if stuck != "":
 		return _fail("cash: Move stuck (%s)" % stuck)
+	## The store adds up across Spins: clear the stone, then Move again.
+	stuck = await lib.act(func() -> void: await main._clear_petrify())
+	if stuck != "":
+		return _fail("cash: first clear stuck (%s)" % stuck)
 	stuck = await lib.act(func() -> void: await main._try_move(1))
 	if stuck != "":
 		return _fail("cash: second Move stuck (%s)" % stuck)
@@ -213,6 +219,35 @@ func _spin_and_flee_do_not_grow() -> int:
 	return 0
 
 
+## A monster turning it to stone counts too: Basilisk Petrifies the other Gazed items.
+func _monster_petrify_grows_once() -> int:
+	for already in [false, true]:
+		if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["anchor", "shield"]):
+			return _fail("gaze: could not stage")
+		var main: Node = lib.main
+		_open_delve_moves(main)
+		var stuck := ""
+		if already:
+			stuck = await lib.act(func() -> void: await main._try_move(1))
+			if stuck != "":
+				return _fail("gaze: Move stuck (%s)" % stuck)
+		var used: Dictionary = {}
+		for it in main.hotbar:
+			it["gaze_ids"] = [77]
+			if str(it.get("card_id", "")) == "shield":
+				used = it
+		stuck = await lib.act(func() -> void: await main._basilisk_on_gazed_use(used))
+		if stuck != "":
+			return _fail("gaze: Petrify stuck (%s)" % stuck)
+		var a: Dictionary = _anchor(main)
+		if not bool(a.get("petrified", false)):
+			return _fail("gaze: Anchor should be Petrified")
+		if int(a.get("anchor_blk", 0)) != 3:
+			return _fail("gaze: should store 3 (already stone: %s), got %d" % [already, int(a.get("anchor_blk", 0))])
+	print("  ok  monster_petrify_grows_once")
+	return 0
+
+
 func _contracts() -> int:
 	var failed := 0
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
@@ -237,7 +272,7 @@ func _contracts() -> int:
 			if int(row.get("pool", -1)) != 3 or int(row.get("tier", -1)) != 2:
 				print("  FAIL contract: pool/tier")
 				failed = 1
-			if str(row.get("ability", "")) != "When you Move, Petrify this and it Gains +3 Block.":
+			if str(row.get("ability", "")) != "When you Move, Petrify this. When this is Petrified, it Gains +3 Block.":
 				print("  FAIL contract: ability text")
 				failed = 1
 			break

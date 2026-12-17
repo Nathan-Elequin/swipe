@@ -2533,23 +2533,13 @@
 			"ops": {
 				"kind": "anchor"
 			},
-			"pending_fields": {
-				"ability": {
-					"from": "When you Move, Petrify this and it Gains +3 Block.",
-					"to": "When you Move, Petrify this. When this is Petrified, it Gains +3 Block."
-				},
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Changed the language - When you Move, Petrify this. When this is Petrified, it Gains +3 Block. This can only be buffed once per spin now.",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2
 		},
 		{
