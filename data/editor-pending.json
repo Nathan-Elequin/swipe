@@ -1,6 +1,23 @@
 {
-	"cards": {},
+	"cards": {
+		"item:anchor": {
+			"fields": {
+				"ability": {
+					"from": "When you Move, Petrify this and it Gains +3 Block.",
+					"to": "When you Move, Petrify this. When this is Petrified, it Gains +3 Block."
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
+			"id": "anchor",
+			"kind": "item",
+			"name": "Anchor",
+			"saved_at": "2026-12-17T06:49:00"
+		}
+	},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
-	"updated": "2026-12-16T21:55:00"
+	"updated": "2026-12-17T06:49:00"
 }

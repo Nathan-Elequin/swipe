@@ -2,6 +2,7 @@
 	"cards": {
 		"item:abacus": 1796972035.76,
 		"item:ale_flagon": 1792690698.16532,
+		"item:anchor": 1797490140,
 		"item:arrow_head": 1792510000,
 		"item:bag_of_holding": 1792479000,
 		"item:bag_of_marbles": 1792478000,
@@ -9,6 +10,7 @@
 		"item:blood_chalice": 1792470000,
 		"item:blood_pact": 1792438800,
 		"item:bloody_gauntlets": 1794469647,
+		"item:bola": 1797475763.01983,
 		"item:boomerang": 1797048000,
 		"item:breastplate": 1792694529,
 		"item:catapult": 1792976852,
@@ -40,8 +42,8 @@
 		"item:lantern": 1792694472,
 		"item:last_match": 1793043200,
 		"item:left_bracer": 1792136735.68746,
-		"item:longbow": 1793775553,
 		"item:lollipop": 1797478648,
+		"item:longbow": 1793775553,
 		"item:love_potion": 1794131534.56647,
 		"item:lucky_nickel": 1794129975.90906,
 		"item:marble": 1792479900,
@@ -55,6 +57,7 @@
 		"item:orb": 1796849442,
 		"item:pacemaker": 1793684587,
 		"item:padlock": 1797049200,
+		"item:pain_mail": 1797479771,
 		"item:pocketwatch": 1792700700,
 		"item:poison_flask": 1793347200,
 		"item:polymorph": 1792470000,
@@ -148,9 +151,7 @@
 		"monster:vampire": 1794006248,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
-		"monster:zombie": 1794599918.52554,
-		"item:bola": 1797475763.01983,
-		"item:pain_mail": 1797479771
+		"monster:zombie": 1794599918.52554
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
@@ -158,5 +159,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {},
-	"updated": "2026-12-16T20:59:09"
+	"updated": "2026-12-17T06:49:00"
 }

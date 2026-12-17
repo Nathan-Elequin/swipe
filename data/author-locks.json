@@ -58,7 +58,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-16",
+			"locked_at": "2026-12-17",
 			"name": "Anchor"
 		},
 		"item:arrow_head": {
@@ -248,6 +248,21 @@
 			],
 			"locked_at": "2026-11-12",
 			"name": "Bloody Wraps"
+		},
+		"item:bola": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Bola"
 		},
 		"item:boomerang": {
 			"fields": [
@@ -1304,6 +1319,31 @@
 			],
 			"locked_at": "2026-12-11",
 			"name": "Padlock"
+		},
+		"item:pain_mail": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-16",
+			"name": "Pain Mail"
 		},
 		"item:pocketwatch": {
 			"fields": [
@@ -2807,6 +2847,30 @@
 			"locked_at": "2026-10-28",
 			"name": "Juggernaut"
 		},
+		"monster:junkie": {
+			"fields": [
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"log_hint"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Junkie"
+		},
 		"monster:kobold_trapper": {
 			"fields": [
 				"name",
@@ -3712,46 +3776,6 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
-		},
-		"item:bola": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"tier",
-				"count",
-				"card_color",
-				"ops",
-				"pool",
-				"rarity"
-			],
-			"locked_at": "2026-12-17",
-			"name": "Bola"
-		},
-		"item:pain_mail": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-16",
-			"name": "Pain Mail"
 		}
 	},
 	"id": "boss-rush-author-locks",
@@ -5529,5 +5553,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-16"
+	"updated": "2026-12-17"
 }
