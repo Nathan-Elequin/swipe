@@ -7209,7 +7209,7 @@
 			"log_hint": "On Spin +1 swing; swings = HP → Die",
 			"mode_pool": "all",
 			"name": "Cloud of Daggers",
-			"notes": "Elite (tier 2), pool 3 Ashen Crypt (campaign b3). Additive pool placement — no cascade. Art wired 2026-12-17. Locked rulings 2026-12-17.",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt (campaign b3). Additive pool placement — no cascade. Art v2 (Gemini NB3) wired 2026-12-17; v1 hand-pixel replaced. Locked rulings 2026-12-17.",
 			"ops": {},
 			"poc": false,
 			"pool": 3,

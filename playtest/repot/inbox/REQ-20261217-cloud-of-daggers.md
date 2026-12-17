@@ -12,11 +12,11 @@ entry: F5 playtest hub → Brand New / Middle Progress → fight with Cloud of D
 
 # Cloud of Daggers (Winded)
 
-New Elite monster: multi-swing like Hydra, +1 swing every Spin, dies when swings exactly equal HP. Nathan-approved Pixel art wired (extra / facing / wheel / slash / windup / VFX / SFX).
+New Elite monster: multi-swing like Hydra, +1 swing every Spin, dies when swings exactly equal HP. Nathan-approved v2 Gemini NB3 art wired (extra / facing / wheel / slash / windup / VFX / SFX); v1 hand-pixel replaced.
 
 ## What to verify
 
-- Cloud of Daggers shows the funnel+daggers sprite (not the magenta placeholder tile).
+- Cloud of Daggers shows the v2 funnel+daggers sprite (full 64×64 density extra; not v1 hand-pixel or magenta placeholder).
 - Call name reads Winded; Ability shows Additional Attack / Die language with no player-facing "ATK".
 - After a Spin while he is alive: wind-up strip plays, then Hydra-style ×N pip / pop.
 - Take with 2+ swings: portrait slash + dagger VFX per swing.
