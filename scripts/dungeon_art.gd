@@ -110,6 +110,7 @@ const ITEM_PROJECTILE := {
 	"shuriken": "shuriken_spin",
 	"chakram": "chakram_spin",
 	"double_axe": "double_axe_spin",
+	"bola": "bola_spin",
 }
 
 ## Item id → utility moment stem played at announce (batch B #19).
@@ -144,6 +145,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/bola",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
@@ -184,6 +186,7 @@ const ITEM_PNG := {
 	"net": "res://assets/dungeon/items/net.png",
 	"echo_bell": "res://assets/dungeon/items/echo_bell.png",
 	"quiet_bell": "res://assets/dungeon/items/quiet_bell.png",
+	"bola": "res://assets/dungeon/items/bola.png",
 	"iron_chain": "res://assets/dungeon/items/iron_chain.png",
 	"counting_beads": "res://assets/dungeon/items/counting_beads.png",
 	"abacus": "res://assets/dungeon/items/abacus.png",

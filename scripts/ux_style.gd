@@ -430,6 +430,8 @@ static func def_id_of(piece: String) -> String:
 		return "curse"
 	if low == "shroud" or low.begins_with("shrouded"):
 		return "shroud"
+	if low == "silence" or low.begins_with("silenced") or low.begins_with("silence"):
+		return "silence"
 	if low == "toll":
 		return "toll"
 	if low == "hex":
@@ -889,6 +891,7 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		"decayed", "decay",
 		"hex", "toll", "curse", "beggar", "junkie",
 		"shrouded", "shroud",
+		"silenced", "silence",
 		"spinning", "spins", "spun", "spin",
 		"losing", "loses", "lost", "lose",
 		"always",

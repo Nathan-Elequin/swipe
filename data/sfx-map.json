@@ -534,6 +534,9 @@
       "exhaustion": {
         "use": "item.use.exhaustion"
       },
+      "bola": {
+        "use": "item.use.bola"
+      },
       "junkie": {
         "ability": "mon.ability.junkie",
         "pick": "junkie_pick",
@@ -7864,6 +7867,48 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Junkie On Spin transform — junk-rattle whoosh."
+    },
+    "item.use.bola": {
+      "files": [
+        "item_use_bola"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.hit.bola_dmg": {
+      "files": [
+        "item_hit_bola_dmg"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.hit.bola_silence": {
+      "files": [
+        "item_hit_bola_silence"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {
