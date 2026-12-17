@@ -5653,7 +5653,7 @@
 			"exceptions": "",
 			"explainer": "When you Use an Item, I Attack every other Monster. A Defeat becomes a Goblin.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -5689,7 +5689,7 @@
 			"log_hint": "Use → Attack all others; Defeat becomes Goblin",
 			"mode_pool": "all",
 			"name": "Goblin Queen",
-			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Placeholder art until Pixel delivers. Do not touch Plague Doctor.",
+			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Unique art wired. Do not touch Plague Doctor.",
 			"ops": {},
 			"poc": false,
 			"pool": 4,

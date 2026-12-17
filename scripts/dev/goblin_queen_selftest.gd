@@ -51,6 +51,8 @@ func _catalog_contracts() -> bool:
 	bad = _check(bad, "catalog_tier", int(row.get("tier", 0)) == 3) or bad
 	bad = _check(bad, "catalog_pool", int(row.get("pool", 0)) == 4) or bad
 	bad = _check(bad, "catalog_live", str(row.get("status", "")) == "live") or bad
+	var flags: Dictionary = row.get("flags", {}) as Dictionary
+	bad = _check(bad, "catalog_art_flag", bool(flags.get("art", false))) or bad
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	bad = _check(bad, "runtime_live", (run.get("monsters", []) as Array).has("goblin_queen")) or bad
 	return bad
@@ -87,20 +89,77 @@ func _source_contracts() -> bool:
 	bad = _check(
 		bad,
 		"transform_make_goblin",
-		_fn_contains(src, "func _goblin_queen_riot_transform", '_make_monster("goblin")')
+		_fn_contains(src, "func _goblin_queen_apply_goblin_swap", '_make_monster("goblin")')
 	) or bad
 	bad = _check(
 		bad,
 		"transform_no_flee",
-		not _fn_contains(src, "func _goblin_queen_riot_transform", "await _flee_spin()")
+		not _fn_contains(src, "func _goblin_queen_apply_goblin_swap", "await _flee_spin()")
 	) or bad
 	bad = _check(
 		bad,
 		"transform_no_owner_defeated",
-		not _fn_contains(src, "func _goblin_queen_riot_transform", "_on_owner_defeated")
+		not _fn_contains(src, "func _goblin_queen_apply_goblin_swap", "_on_owner_defeated")
 	) or bad
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
-	bad = _check(bad, "monster_png_placeholder", art.find('"goblin_queen":') >= 0) or bad
+	bad = _check(
+		bad,
+		"monster_png_unique",
+		art.find('"goblin_queen": "res://assets/dungeon/extra/goblin_queen.png"') >= 0
+	) or bad
+	bad = _check(bad, "riot_frames_fn", art.find("func monster_riot_frames") >= 0) or bad
+	bad = _check(
+		bad,
+		"fx_dir_registered",
+		art.find('"res://assets/dungeon/fx/monsters/goblin_queen"') >= 0
+	) or bad
+	bad = _check(
+		bad,
+		"extra_png",
+		FileAccess.file_exists("res://assets/dungeon/extra/goblin_queen.png")
+	) or bad
+	bad = _check(
+		bad,
+		"facing_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/facing/goblin_queen_facing_idle_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"wheel_base_64",
+		FileAccess.file_exists("res://assets/dungeon/anim/wheel/goblin_queen_wheel_base.png")
+	) or bad
+	bad = _check(
+		bad,
+		"riot_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/goblin_queen_riot_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"hit_f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/monsters/goblin_queen/goblin_queen_hit_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"transform_f0",
+		FileAccess.file_exists(
+			"res://assets/dungeon/fx/monsters/goblin_queen/goblin_queen_transform_f0.png"
+		)
+	) or bad
+	bad = _check(
+		bad,
+		"sfx_riot_cry",
+		FileAccess.file_exists("res://assets/audio/goblin_queen_riot_cry.ogg")
+	) or bad
+	bad = _check(
+		bad,
+		"play_riot_fn",
+		src.find("func _goblin_queen_play_riot") >= 0
+	) or bad
+	bad = _check(
+		bad,
+		"transform_swap_at_f2",
+		_fn_contains(src, "func _goblin_queen_riot_transform", "create_timer(0.12)")
+	) or bad
 	return bad
 
 

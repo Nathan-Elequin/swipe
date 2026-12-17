@@ -4903,6 +4903,11 @@
 			"hp_formula": "",
 			"id": "goblin_queen",
 			"kind": "monster",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
 			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
@@ -4928,7 +4933,7 @@
 			"log_hint": "Use → Attack all others; Defeat becomes Goblin",
 			"mode_pool": "all",
 			"name": "Goblin Queen",
-			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Placeholder art until Pixel delivers. Do not touch Plague Doctor.",
+			"notes": "Pool 4 (Cinder Forge) tier 3 Boss. Unique art wired. Do not touch Plague Doctor.",
 			"ops": {},
 			"pool": 4,
 			"priority": 3,
