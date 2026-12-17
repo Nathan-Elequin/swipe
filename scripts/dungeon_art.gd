@@ -166,6 +166,8 @@ const ITEM_PNG := {
 	"pocketwatch": "res://assets/dungeon/items/pocketwatch.png",
 	"healing_potion": "res://assets/dungeon/items/healing_potion.png",
 	"poison_flask": "res://assets/dungeon/items/poison_flask.png",
+	"icon_drink_heal": "res://assets/dungeon/items/icon_drink_heal.png",
+	"icon_drink_poison": "res://assets/dungeon/items/icon_drink_poison.png",
 	"smoke_bomb": "res://assets/dungeon/items/smoke_bomb.png",
 	"throwing_knife": "res://assets/dungeon/items/throwing_knife.png",
 	"spiked_flail": "res://assets/dungeon/items/spiked_flail.png",
@@ -903,6 +905,20 @@ func monster_snap_frames(card_id: String) -> Array:
 		return out
 	for i in 4:
 		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_snap_f%d.png" % [id, i])
+		if t == null:
+			break
+		out.append(t)
+	return out
+
+
+## Barkeep "A Toast!" one-shot (mug raise + clink). Empty → no-op.
+func monster_toast_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_toast_f%d.png" % [id, i])
 		if t == null:
 			break
 		out.append(t)

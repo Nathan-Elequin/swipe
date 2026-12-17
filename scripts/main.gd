@@ -26209,7 +26209,7 @@ func _barkeep_make_drink(drink: String) -> Dictionary:
 	var heal: bool = drink == "heal"
 	return {
 		"uid": uid_seq,
-		"card_id": "healing_potion" if heal else "poison_flask",
+		"card_id": "icon_drink_heal" if heal else "icon_drink_poison",
 		"name": "Heal 3" if heal else "Poison 3",
 		"barkeep_drink": drink,
 		"ops": {"kind": "heal", "n": 3} if heal else {"kind": "mark_poison", "n": 3},
@@ -26263,6 +26263,28 @@ func _barkeep_clear_drinks() -> void:
 	hotbar = kept
 
 
+func _barkeep_play_toast() -> void:
+	## One-shot mug raise over the facing seat (Pixel toast strip). Non-blocking.
+	if art == null or not art.has_method("monster_toast_frames"):
+		return
+	var frames: Array = art.monster_toast_frames("barkeep")
+	if frames.is_empty():
+		return
+	var at: Vector2 = _slice_from(facing_index)
+	if at == Vector2.ZERO:
+		at = _hub_hp_pos()
+	FX_ONESHOT.play(self, frames, at, 4.0, 7.5, false, 48)
+
+
+func _barkeep_play_splash(drink: String, seat: int) -> void:
+	## Neighbour splash VFX (heal or poison). Stem lives under assets/dungeon/fx/.
+	var stem: String = "barkeep_heal_splash" if drink == "heal" else "barkeep_poison_splash"
+	var at: Vector2 = _slice_from(seat)
+	if at == Vector2.ZERO:
+		return
+	JUICE.play_fx_or_fallback(self, art, stem, at, Callable(), 4.0, 12.0, 46)
+
+
 func _barkeep_ask() -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
@@ -26282,6 +26304,7 @@ func _barkeep_ask() -> void:
 	_cube_line = "Pick a drink. Heal 3, or Gain 3 Poison — my Neighbors get the same."
 	_log("on_spin", "barkeep toast")
 	_sfx_ability("barkeep")
+	_barkeep_play_toast()
 	if sfx:
 		sfx.play("question", -8.0)
 		sfx.play("pluck", -10.0)
@@ -26313,7 +26336,8 @@ func _barkeep_pick(uid: int) -> void:
 		speech_box.hide_speech()
 	_barkeep_clear_drinks()
 	_log("on_spin", "barkeep %s" % drink)
-	_sfx_ability("barkeep")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(StringName("mon.ability.barkeep.%s" % drink))
 	var nbs: Array[int] = _barkeep_living_neighbors(keep_seat)
 	if drink == "heal":
 		## Player: HP_MAX 6 cap. Neighbors: grow_max like Ale Flagon (can overheal).
@@ -26323,6 +26347,7 @@ func _barkeep_pick(uid: int) -> void:
 				continue
 			if int(wheel[j].get("hp", 0)) <= 0:
 				continue
+			_barkeep_play_splash(drink, j)
 			await _heal_monster(j, 3, true)
 	else:
 		## Player Poison waits for the next Spin. Neighbors keep stacks until faced.
@@ -26332,6 +26357,7 @@ func _barkeep_pick(uid: int) -> void:
 				continue
 			if int(wheel[j].get("hp", 0)) <= 0:
 				continue
+			_barkeep_play_splash(drink, j)
 			_add_monster_poison(j, 3)
 		_sync_plague_poison()
 	_refresh()
