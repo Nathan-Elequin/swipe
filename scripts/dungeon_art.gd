@@ -34,6 +34,7 @@ const MONSTER_STEM := {
 	"basilisk": "lizard_f",
 	"hollow": "tiny_zombie",
 	"beggar": "dwarf_f",
+	"junkie": "dwarf_m",
 	"wick": "wizzard_f",
 	"anvil": "knight_f",
 	"juggernaut": "knight_f",
@@ -109,6 +110,7 @@ const ITEM_PROJECTILE := {
 	"shuriken": "shuriken_spin",
 	"chakram": "chakram_spin",
 	"double_axe": "double_axe_spin",
+	"bola": "bola_spin",
 }
 
 ## Item id → utility moment stem played at announce (batch B #19).
@@ -146,6 +148,8 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/anchor",
+	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -185,6 +189,7 @@ const ITEM_PNG := {
 	"net": "res://assets/dungeon/items/net.png",
 	"echo_bell": "res://assets/dungeon/items/echo_bell.png",
 	"quiet_bell": "res://assets/dungeon/items/quiet_bell.png",
+	"bola": "res://assets/dungeon/items/bola.png",
 	"iron_chain": "res://assets/dungeon/items/iron_chain.png",
 	"counting_beads": "res://assets/dungeon/items/counting_beads.png",
 	"abacus": "res://assets/dungeon/items/abacus.png",
@@ -269,6 +274,7 @@ const MONSTER_FACES := {
 	"kobold_trapper": "R",
 	"clockwork_knight": "R",
 	"beggar": "R",
+	"junkie": "R",
 	"anvil": "R",
 	"bodyguard": "R",
 	"cowardly_king": "R",
@@ -334,6 +340,7 @@ const MONSTER_PNG := {
 	"juggernaut": "res://assets/dungeon/extra/juggernaut.png",
 	"damsel_in_distress": "res://assets/dungeon/extra/damsel.png",
 	"beggar": "res://assets/dungeon/extra/beggar.png",
+	"junkie": "res://assets/dungeon/extra/junkie.png",
 	"cowardly_king": "res://assets/dungeon/extra/cowardly_king.png",
 	"merchant": "res://assets/dungeon/extra/merchant.png",
 	"harpy": "res://assets/dungeon/extra/harpy.png",
