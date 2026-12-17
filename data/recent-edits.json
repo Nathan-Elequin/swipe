@@ -41,6 +41,7 @@
 		"item:last_match": 1793043200,
 		"item:left_bracer": 1792136735.68746,
 		"item:longbow": 1793775553,
+		"item:lollipop": 1797478648,
 		"item:love_potion": 1794131534.56647,
 		"item:lucky_nickel": 1794129975.90906,
 		"item:marble": 1792479900,
@@ -146,8 +147,7 @@
 		"monster:vampire": 1794006248,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
-		"monster:zombie": 1794599918.52554,
-		"item:lollipop": 1797478648.6932309
+		"monster:zombie": 1794599918.52554
 	},
 	"id": "boss-rush-recent-edits",
 	"item:signpost": 1792450564.02935,
@@ -155,6 +155,5 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {},
-	"updated": "2026-12-17T03:37:28",
-	"item:lollipop": 1797478648
+	"updated": "2026-12-16T20:59:09"
 }

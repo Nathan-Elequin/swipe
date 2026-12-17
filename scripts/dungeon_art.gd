@@ -238,6 +238,7 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"lollipop": "res://assets/dungeon/items/lollipop.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
