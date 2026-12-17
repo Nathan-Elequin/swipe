@@ -329,6 +329,9 @@
       "ale_flagon": {
         "use": "item.use.ale_flagon"
       },
+      "anchor": {
+        "use": "item.use.anchor"
+      },
       "arrow_head": {
         "use": "item.use.arrow_head"
       },
@@ -2643,6 +2646,48 @@
       "cooldown_ms": 60,
       "max_voices": 2,
       "priority": 1
+    },
+    "anchor_grow_clank": {
+      "files": [
+        "anchor_grow_clank"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "anchor_petrify_crack": {
+      "files": [
+        "anchor_petrify_crack"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "anchor_use_thunk": {
+      "files": [
+        "anchor_use_thunk"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     },
     "blk.gain": {
       "files": [
@@ -6114,6 +6159,20 @@
     "item.use.ale_flagon": {
       "files": [
         "item_use_ale_flagon"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.anchor": {
+      "files": [
+        "anchor_use_thunk"
       ],
       "bus": "SFX",
       "db": 0,
