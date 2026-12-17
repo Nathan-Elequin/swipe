@@ -933,7 +933,7 @@ func _flash_family(id: String) -> String:
 			return "fire"
 		"triclops", "goblin", "mouse":
 			return "flee"
-		"bandit", "mimic", "merchant", "beggar", "gelatinous_cube", "hired_hand":
+		"bandit", "mimic", "merchant", "beggar", "gelatinous_cube", "hired_hand", "barkeep":
 			return "loot"
 		_:
 			return "damage"

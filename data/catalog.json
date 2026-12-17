@@ -5871,6 +5871,48 @@
 			]
 		},
 		{
+			"ability": "When you Spin me, choose to Heal 3 or Gain 3 Poison and I will give my Neighbors the same drink.",
+			"atk": {
+				"base": 3
+			},
+			"atk_base": 3,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "A Toast!",
+			"card_color": "",
+			"count": 1,
+			"defined": "",
+			"exceptions": "",
+			"explainer": "When you Spin me: pick Heal 3 or Gain 3 Poison. My Neighbors get the same drink.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Late On Spin (same slot as Merchant / Hired Hand). If silenced, skip. Otherwise open a mandatory Merchant-style pending_feed drink pick: Heal 3 or Poison 3. No Decline / Done. Player heals 3 (cap HP_MAX 6) or gains 3 Poison (ticks next Spin). Each living Neighbor (index +-1, not empty, not self, hp>0) gets the same: Heal uses _heal_monster grow_max (can overheal like Ale Flagon); Poison uses _add_monster_poison (pays when faced). Barkeep never drinks. Not an Attack.",
+			"hp": {
+				"base": 3
+			},
+			"hp_base": 3,
+			"hp_formula": "",
+			"id": "barkeep",
+			"log_hint": "Toast: Heal 3 or Poison 3 for you and Neighbors",
+			"mode_pool": "all",
+			"name": "Barkeep",
+			"notes": "Pool 5 / b5 Shadow Abyss Minion alongside Hired Hand, Mouse, Magicat. Design traits +Heal -Bleed are matrix marks only. Art placeholder until Pixel delivers.",
+			"ops": {},
+			"poc": false,
+			"pool": 5,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "When you Spin me: pick Heal 3 or 3 Poison. My Neighbors get the same.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
+		},
+		{
 			"ability": "On Spin, raise the HP of the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
 			"atk": {
 				"base": 4

@@ -533,6 +533,9 @@
       },
       "exhaustion": {
         "use": "item.use.exhaustion"
+      },
+      "barkeep": {
+        "ability": "mon.ability.barkeep"
       }
     },
     "special_id": {
@@ -7799,6 +7802,20 @@
     "item.use.exhaustion": {
       "files": [
         "item_use_exhaustion"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.barkeep": {
+      "files": [
+        "mon_ability_merchant"
       ],
       "bus": "SFX",
       "db": 0,

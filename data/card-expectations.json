@@ -428,6 +428,10 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "barkeep",
+			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
 		}
 	],
 	"doc": [
