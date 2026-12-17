@@ -5,7 +5,8 @@ extends SceneTree
 ## Expect PLACEHOLDER_ART_OK.
 
 ## Live cards known to have no picture yet. Shrink this list, never grow it quietly.
-const KNOWN_MISSING := ["fairy_in_a_bottle"]
+## lollipop: Common shipped with "?" stand-in; Pixel/Cursor art agent draws the PNG next.
+const KNOWN_MISSING := ["fairy_in_a_bottle", "lollipop"]
 
 var failed := false
 

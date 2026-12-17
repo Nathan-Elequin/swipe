@@ -320,6 +320,7 @@ c("item.use.knucklers", "Item use (knucklers)", "_announce_item_use/_sfx_item_us
 c("item.use.lantern", "Item use (lantern)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_lantern"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.last_match", "Item use (last_match)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_last_match"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.left_bracer", "Item use (left_bracer)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_left_bracer"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
+c("item.use.lollipop", "Item use (lollipop)", "_announce_item_use/_sfx_item_use", "new", "Stub: reuses blood_chalice oneshot until unique audio", ["item_use_blood_chalice"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.longbow", "Item use (longbow)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_longbow"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.lucky_nickel", "Item use (lucky_nickel)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_lucky_nickel"], "SFX", -9, (0.97, 1.03), 40, 2, 2)
 c("item.use.marble", "Item use (marble)", "_announce_item_use/_sfx_item_use", "new", "Unique oneshot on item use", ["item_use_marble"], "SFX", -9, (0.97, 1.03), 40, 2, 2)

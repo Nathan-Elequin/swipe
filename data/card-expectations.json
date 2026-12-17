@@ -428,6 +428,69 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "lollipop",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 1,
+				"blk": 0,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"lacks": "lollipop"
+			}
+		},
+		{
+			"card": "lollipop",
+			"name": "bleed ignores Block",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 6,
+				"blk": 4,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"blk": 4,
+				"lacks": "lollipop"
+			}
+		},
+		{
+			"card": "lollipop",
+			"name": "equal still spent",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 2,
+				"blk": 0,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"lacks": "lollipop"
+			}
 		}
 	],
 	"doc": [

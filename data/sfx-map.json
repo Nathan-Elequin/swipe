@@ -410,6 +410,9 @@
       "left_bracer": {
         "use": "item.use.left_bracer"
       },
+      "lollipop": {
+        "use": "item.use.lollipop"
+      },
       "longbow": {
         "use": "item.use.longbow"
       },
@@ -6586,6 +6589,20 @@
     "item.use.left_bracer": {
       "files": [
         "item_use_left_bracer"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.lollipop": {
+      "files": [
+        "item_use_blood_chalice"
       ],
       "bus": "SFX",
       "db": 0,

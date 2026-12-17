@@ -112,6 +112,16 @@ const ITEMS = {
                       spend(s); } },
   blood_chalice:  { rank: 1, can: (s) => s.lastHpLost > 0, num: (s) => s.lastHpLost || 0,       // Heal = the HP you most recently lost.
                     use: (s) => { heal(s, s.lastHpLost); spend(s); } },
+  lollipop:       { rank: 1, can: (s) => s.wheel.some(m => m.hp > 0), num: (s) => {            // Set your HP to the lowest living Monster HP (cap 6).
+                      const live = s.wheel.filter(m => m.hp > 0).map(m => m.hp);
+                      return live.length ? Math.min(...live) : 0; },
+                    use: (s) => {
+                      const live = s.wheel.filter(m => m.hp > 0).map(m => m.hp);
+                      if (!live.length) return;
+                      const want = Math.min(HP_MAX, Math.min(...live));
+                      if (want > s.hp) heal(s, want - s.hp);
+                      else if (want < s.hp) loseHp(s, s.hp - want);
+                      spend(s); } },
   double_buckler: { rank: 1, blkItem: true, can: (s) => s.bucklerSeen, num: (s) => s.bucklerSeen ? s.lastAttackerAtk : 0,   // Block = Attack of the last enemy that attacked you.
                     use: (s) => { gainBlk(s, s.lastAttackerAtk); spend(s); } },
   cursed_scroll:  { rank: 1, num: () => 6, use: (s) => { heal(s, 6); spend(s); } },          // Heal 6. On Spin, lose 1 HP (while held).
