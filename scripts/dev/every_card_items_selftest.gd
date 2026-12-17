@@ -33,6 +33,8 @@ const SCENES := {
 	"padlock": {"deck": true},
 	"spinning_top": {"item": {"spinning_top_n": 2}},
 	"shardplate": {"deck": true, "move_left_first": true},
+	## Seed stored Block so Use can cash out; Move+Petrify covered by anchor_selftest.
+	"anchor": {"item": {"anchor_blk": 3}},
 }
 
 var lib

@@ -430,6 +430,28 @@
 			}
 		},
 		{
+			"card": "anchor",
+			"name": "0 Block stays grey / unusable",
+			"says": "When you Move, Petrify this and it Gains +3 Block.",
+			"scene": {
+				"hand": [
+					"anchor"
+				],
+				"blk": 0,
+				"hp": 6
+			},
+			"do": [
+				{
+					"use": "anchor"
+				}
+			],
+			"expect": {
+				"blk": 0,
+				"has": "anchor",
+				"hand_size": 1
+			}
+		},
+		{
 			"card": "shrapnel_gun",
 			"says": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
 			"scene": {
