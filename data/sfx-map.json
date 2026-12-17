@@ -63,6 +63,9 @@
         "empty": "chaos.echo_empty",
         "use": "item.use.echo_bell"
       },
+      "scaredcrow": {
+        "ability": "mon.ability.scaredcrow"
+      },
       "smoke_bomb": {
         "use": "item.use.smoke_bomb"
       },
@@ -865,6 +868,9 @@
       },
       "lurker": {
         "ability": "mon.ability.lurker"
+      },
+      "flee_the_coop": {
+        "ability": "mon.ability.scaredcrow"
       }
     },
     "ops_kind": {
@@ -7799,6 +7805,20 @@
     "item.use.exhaustion": {
       "files": [
         "item_use_exhaustion"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.scaredcrow": {
+      "files": [
+        "mon_ability_scaredcrow"
       ],
       "bus": "SFX",
       "db": 0,

@@ -117,7 +117,7 @@ const ITEMS = {
   cursed_scroll:  { rank: 1, num: () => 6, use: (s) => { heal(s, 6); spend(s); } },          // Heal 6. On Spin, lose 1 HP (while held).
   last_match:     { rank: 2, own: true, can: (s, h) => !handHasAtk(s, h),                  // Defeat the enemy if you hold no other item that Attacks.
                     use: (s) => { spend(s); beginSlay(s); } },
-  hammock:        { rank: 1, own: true, use: (s) => { heal(s, 3); spend(s); flee(s); } },   // Heal 3, then Flee.
+  hammock:        { rank: 1, own: true, use: (s) => { heal(s, 3); spend(s); s.fight.itemFlee = true; } },   // Heal 3, then Flee after tail.
   flying_saucer:  { rank: 2, own: true, use: (s) => {                                      // Flee, then gain 5 Block (it arrives after the next Spin).
                       spend(s);
                       if (enemy(s).hp <= 0) { beginSlay(s); return; }
@@ -191,6 +191,7 @@ const MONSTERS = {
   minotaur: {},                                        // Each time you fully Block an Attack, I gain +1 Attack.
   anvil: {},                                           // +4 HP and +4 Attack while I am facing you.
   amalgam: {},                                         // After any item you use while facing me, double my HP and Attack.
+  scaredcrow: {},                                      // After you Use an Item while facing me, I Flee and gain +2 Attack.
   bushido: {},                                         // After each item you use while facing me, swap my HP and Attack.
   harpy: {},                                           // I Attack when you Spin me and after each item you use.
   commander: {},                                       // My Neighbors have +2 Attack. First time I would be Defeated, I Flee and gain 3 HP.
@@ -781,6 +782,10 @@ function commit(s) {
     m.hp *= 2;
     setShownAtk(s, s.facing, shown * 2);
   }
+  if (is(m, 'scaredcrow') && m.hp > 0) {                              // Scaredcrow: +2 Attack, Flee after the item-use tail
+    setShownAtk(s, s.facing, enemyAtk(s) + 2);
+    s.fight.scaredcrowFlee = true;
+  }
 }
 
 function afterItem(s, h) {
@@ -799,6 +804,8 @@ function afterItem(s, h) {
       m.hp = shown; setShownAtk(s, s.facing, hpNow);
     }
   }
+  if (s.dead || s.facing < 0) return;
+  if (s.fight.scaredcrowFlee || s.fight.itemFlee) { s.fight.scaredcrowFlee = false; s.fight.itemFlee = false; flee(s); } // one Flee Spin
   if (s.dead || s.facing < 0) return;
   deadSweep(s);
 }

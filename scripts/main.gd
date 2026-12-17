@@ -321,6 +321,7 @@ const MONSTER_SPECIAL := {
 	"phoenix_egg": {"id": "hatch"},
 	"phoenix": {"id": "rebirth"},
 	"amalgam": {"id": "adaptation"},
+	"scaredcrow": {"id": "flee_the_coop"},
 	"fairy": {"id": "buff_hp"},
 	"eel": {"id": "conductive"},
 	"druid": {"id": "cultivator"},
@@ -808,6 +809,8 @@ var _chain_flee_draw_pending: bool = false
 ## A seat was removed. Next refresh rebuilds hover / poison rings on the living wheel.
 var _aim_dirty: bool = false
 var _pending_item_flee: bool = false
+## Scaredcrow: slash + sticky Attack in `_commit_after_item_use`, Flee after the item-use tail.
+var _pending_scaredcrow_flee: bool = false
 var _chakram_halves_busy: bool = false
 var _fungal_stop_fight: bool = false
 ## Quicksand Crab: Move steps banked until the move / item / effect fully resolves.
@@ -1297,6 +1300,7 @@ func _load_textures() -> void:
 		"phoenix_egg": _tex("res://assets/icons/sparkles.svg"),
 		"phoenix": _tex("res://assets/icons/sparkles.svg"),
 		"amalgam": _tex("res://assets/icons/rotate.svg"),
+		"scaredcrow": _tex("res://assets/icons/footprints.svg"),
 		"fairy": _tex("res://assets/icons/heart.svg"),
 		"eel": _tex("res://assets/icons/link.svg"),
 		"druid": _tex("res://assets/icons/heart.svg"),
@@ -3478,6 +3482,7 @@ func _reset_run() -> void:
 	pending_chaos.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_chain_flee_draw_pending = false
 	_magnet_seq = 0
@@ -5813,6 +5818,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	pending_chaos.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_magnet_seq = 0
 	_magnet_pending_consume = ""
@@ -9877,6 +9883,7 @@ func _make_monster(id: String) -> Dictionary:
 		"hydra_bonus": 0,
 		"minotaur_bonus": 0,
 		"snitch_bonus": 0,
+		"scaredcrow_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"hydra_heads": 0,
@@ -10145,7 +10152,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -14985,6 +14992,7 @@ func _capture_run() -> Dictionary:
 		"watch_skip_thorns": _watch_skip_thorns,
 		"defer_slay": _defer_slay,
 		"pending_item_flee": _pending_item_flee,
+		"pending_scaredcrow_flee": _pending_scaredcrow_flee,
 		"hypno_src": _hypno_src,
 		"watch_portrait": _watch_portrait,
 		"cube_line": _cube_line,
@@ -15356,6 +15364,7 @@ func _restore_run(snap: Dictionary) -> void:
 	_watch_skip_thorns = bool(snap.get("watch_skip_thorns", false))
 	_defer_slay = int(snap.get("defer_slay", 0))
 	_pending_item_flee = bool(snap.get("pending_item_flee", false))
+	_pending_scaredcrow_flee = bool(snap.get("pending_scaredcrow_flee", false))
 	_hypno_src = int(snap.get("hypno_src", -1))
 	_watch_portrait = int(snap.get("watch_portrait", -1))
 	_cube_line = str(snap.get("cube_line", ""))
@@ -16083,7 +16092,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				return
 			var hammock_n: int = int(ops.get("n", view.get("n", 3)))
 			_log("on_item_use", str(it["name"]))
-			## Heal beat always reads (even at full HP), then Flee spin with distinct beat.
+			## Heal beat always reads (even at full HP), then Flee after the item-use tail
+			## (same pending path as Shuriken) so Amalgam / Scaredcrow can still fire once.
 			await _present_player_heal(hammock_n, it, false)
 			it["spent"] = true
 			it["keep_after"] = false
@@ -16096,7 +16106,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play_event(&"run.knight_off")
 			if get_tree() and not _qa_instant():
 				await get_tree().create_timer(0.08).timeout
-			await _flee_spin()
+			_pending_item_flee = true
 			_refresh()
 			return
 		"flee_then_blk":
@@ -22508,6 +22518,32 @@ func _amalgam_after_use() -> void:
 	await _play_stat_count(seat, false, atk_before, int(s.get("atk", 0)), origin)
 
 
+func _scaredcrow_after_use() -> void:
+	## Same Use gate as Amalgam. Slash + sticky +2 here; Flee after the item-use tail.
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var s: Dictionary = wheel[facing_index]
+	if str(s.get("card_id", "")) != "scaredcrow":
+		return
+	if _is_silenced(s) or int(s.get("hp", 0)) <= 0:
+		return
+	var seat: int = facing_index
+	await _announce_slice(seat, _slice_from(seat), false, true)
+	var atk_before: int = int(s.get("atk", 0))
+	s["scaredcrow_bonus"] = int(s.get("scaredcrow_bonus", 0)) + 2
+	## Snitch-style: sticky bonus lasts while he lives; also bump live ATK when locked.
+	if bool(s.get("spin_locked", false)):
+		s["atk"] = int(s.get("atk", 0)) + 2
+		if s.has("atk_innate"):
+			s["atk_innate"] = int(s.get("atk_innate", 0)) + 2
+	wheel[seat] = s
+	_sync_wheel_stats()
+	var atk_after: int = int(wheel[seat].get("atk", 0))
+	_log("on_resolve", "Scaredcrow +2 Attack  →  %s" % atk_after)
+	await _play_stat_count(seat, false, atk_before, atk_after, _slice_from(seat))
+	_pending_scaredcrow_flee = true
+
+
 func _eel_on_blk(n: int) -> void:
 	if n <= 0 or facing_index < 0 or facing_index >= wheel.size():
 		return
@@ -24991,7 +25027,9 @@ func _after_item_resolved(it: Dictionary) -> void:
 	_phantom_skip_dark_matter = false
 	var spent_use: bool = bool(it.get("spent", false))
 	var magnet_use: bool = str(_ops_of(it).get("kind", "")) == "magnet"
-	if not spent_use and not magnet_use:
+	## Boomerang arm is spent=false but still a counted Use — Scaredcrow Flee must still run.
+	var flee_pending: bool = _pending_item_flee or _pending_scaredcrow_flee
+	if not spent_use and not magnet_use and not flee_pending:
 		return
 	if not counted_use:
 		return
@@ -25005,14 +25043,20 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
+		## Still clear pending Flee flags if the Use Defeated them.
+		_pending_item_flee = false
+		_pending_scaredcrow_flee = false
 		return
 	var hid: String = str(wheel[facing_index].get("card_id", ""))
-	if hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _clicked_item_counts_as_use(it):
+	if (spent_use or magnet_use) and hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _clicked_item_counts_as_use(it):
 		await _harpy_poke("item")
-	if hid == "bushido" and _clicked_item_counts_as_use(it):
+	if (spent_use or magnet_use) and hid == "bushido" and _clicked_item_counts_as_use(it):
 		await _bushido_dance_swap(facing_index)
-	if _pending_item_flee:
-		_pending_item_flee = false
+	## One Spin only: item Flee (Hammock / Shuriken) and Scaredcrow share this gate.
+	var flee_due: bool = _pending_item_flee or _pending_scaredcrow_flee
+	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
+	if flee_due:
 		if hp > 0 and phase == "fighting" and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
 			_log("on_resolve", "flee")
 			await _flee_spin()
@@ -26354,6 +26398,7 @@ func _commit_after_item_use() -> void:
 		if await _resolve_toll_death():
 			return
 	await _amalgam_after_use()
+	await _scaredcrow_after_use()
 	_sync_wheel_stats()
 	_sync_intent_plate()
 
@@ -26957,6 +27002,7 @@ func _sandbag_after_spin() -> bool:
 
 func _resume_after_cancelled_flee() -> void:
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_hide_hypno()
 	_walker_restore(facing_index)
 	if phase == "slaying":
@@ -26983,6 +27029,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	pending_waste.clear()
 	pending_feed = {}
 	_pending_item_flee = false
+	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
 	_hide_hypno()
 	if wheel_view:

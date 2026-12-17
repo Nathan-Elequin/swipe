@@ -3672,6 +3672,21 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"monster:scaredcrow": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"atk_base",
+				"hp_base",
+				"tier",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Scaredcrow"
 		}
 	},
 	"id": "boss-rush-author-locks",
