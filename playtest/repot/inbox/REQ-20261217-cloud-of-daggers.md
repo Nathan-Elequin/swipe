@@ -12,21 +12,22 @@ entry: F5 playtest hub → Brand New / Middle Progress → fight with Cloud of D
 
 # Cloud of Daggers (Winded)
 
-New Elite monster: multi-swing like Hydra, +1 swing every Spin, dies when swings exactly equal HP. Placeholder art until Pixel delivers.
+New Elite monster: multi-swing like Hydra, +1 swing every Spin, dies when swings exactly equal HP. Nathan-approved Pixel art wired (extra / facing / wheel / slash / windup / VFX / SFX).
 
 ## What to verify
 
-- Cloud of Daggers appears on the wheel with placeholder art (loud stand-in tile is OK).
+- Cloud of Daggers shows the funnel+daggers sprite (not the magenta placeholder tile).
 - Call name reads Winded; Ability shows Additional Attack / Die language with no player-facing "ATK".
-- After a Spin while he is alive, Hydra-style ×N pip / pop shows the new swing count.
-- Take while facing him with 2+ swings hits that many times at Attack 2 (Block per swing).
+- After a Spin while he is alive: wind-up strip plays, then Hydra-style ×N pip / pop.
+- Take with 2+ swings: portrait slash + dagger VFX per swing.
+- Winded death (swings = HP): collapse VFX, then normal Defeat.
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | fight | Stage or draft Cloud of Daggers; Spin once while he is on the wheel (facing or neighbor) | ×N swing pop or double/×N pip visible; portrait/placeholder readable | 01-winded-swings.png |
-| 02 | fight | Face Cloud of Daggers with 2+ swings; open inspect / callout | Ability text exact; no "ATK"; call name Winded | 02-winded-inspect.png |
+| 01 | fight | Stage or draft Cloud of Daggers; Spin once while he is on the wheel | Real art on seat; ×N pip/pop after wind-up | 01-winded-swings.png |
+| 02 | fight | Face Cloud of Daggers with 2+ swings; open inspect / callout | Ability text exact; no "ATK"; call name Winded; funnel portrait | 02-winded-inspect.png |
 
 ## Pass criteria
 

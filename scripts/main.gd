@@ -14399,6 +14399,9 @@ func _announce_multi_swing(index: int, hit_i: int, hits: int) -> void:
 		return
 	var ds: float = JUICE.repeat_dur_scale(hit_i)
 	await _announce_slice(index, _hub_hp_pos(), false, true, ds)
+	## Cloud of Daggers: one dagger-slash VFX per swing (after the portrait beat).
+	if mid == "cloud_of_daggers" and index >= 0 and index < wheel.size() and int(wheel[index].get("hp", 0)) > 0:
+		await _play_cloud_slash_vfx(index)
 
 
 func _apply_resolve_hits(token: int = -1) -> int:
@@ -19087,7 +19090,7 @@ func _chip_hp(index: int, n: int) -> bool:
 			pass
 		elif await _martyr_after_hp_loss(index, before, int(m["hp"])):
 			return true
-	if _check_winded(index):
+	if await _check_winded(index):
 		return true
 	return false
 
@@ -26786,10 +26789,11 @@ func _apply_cloud_of_daggers_on_spin() -> bool:
 			continue
 		wheel[c_i]["winded_swings"] = maxi(1, int(wheel[c_i].get("winded_swings", 1))) + 1
 		_log("on_spin", "Winded  +1 swing")
+		await _play_cloud_windup_fx(c_i)
 		await _hydra_multiattack_pop(c_i)
 		_stamp_atk_variants()
 		_refresh()
-		if _check_winded(c_i):
+		if await _check_winded(c_i):
 			any_died = true
 	if not any_died:
 		return false
@@ -26802,6 +26806,92 @@ func _apply_cloud_of_daggers_on_spin() -> bool:
 	if facing_gone and not _facing_can_act():
 		return true
 	return false
+
+
+func _cloud_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+func _cloud_seat_center(index: int) -> Vector2:
+	var center: Vector2 = Vector2.ZERO
+	if index == facing_index and combat_stage != null and combat_stage.visible:
+		center = combat_stage.body_center_global()
+	if (center == Vector2.ZERO or not center.is_finite()) and wheel_view != null and wheel_view.has_method("slice_portrait_global"):
+		center = wheel_view.slice_portrait_global(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		center = _slice_from(index)
+	return center
+
+
+func _await_cloud_fx(spr: AnimatedSprite2D, max_s: float) -> void:
+	if spr == null or not is_instance_valid(spr):
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > max_s:
+			break
+		await get_tree().process_frame
+
+
+## Wind-up on +1 swing (before Hydra-style ×N pop). ~70 ms/frame × 6.
+func _play_cloud_windup_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.ability.cloud_of_daggers")
+		sfx.play_event(&"mon.ability.cloud_of_daggers_shing")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_windup")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	## 48×48 seat art at wheel 2×.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 2.0, 1000.0 / 70.0, false, 47)
+	await _await_cloud_fx(spr, 0.55)
+
+
+## Fast dagger slash VFX once per swing. ~50 ms/frame × 6.
+func _play_cloud_slash_vfx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_slash")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_slash")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 20.0, false, 48)
+	await _await_cloud_fx(spr, 0.4)
+
+
+## Winded collapse VFX before normal Defeat vacate. ~80 ms/frame × 6.
+func _play_cloud_collapse_fx(index: int) -> void:
+	if sfx:
+		sfx.play_event(&"mon.cloud_of_daggers_collapse")
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = _cloud_fx_frames("cloud_of_daggers_collapse")
+	if frames.is_empty():
+		return
+	var center: Vector2 = _cloud_seat_center(index)
+	if center == Vector2.ZERO or not center.is_finite():
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 12.5, false, 49)
+	await _await_cloud_fx(spr, 0.6)
 
 
 func _check_winded(index: int) -> bool:
@@ -26819,6 +26909,12 @@ func _check_winded(index: int) -> bool:
 	var swings: int = maxi(1, int(m.get("winded_swings", 1)))
 	var cur_hp: int = int(m.get("hp", 0))
 	if swings != cur_hp:
+		return false
+	await _play_cloud_collapse_fx(index)
+	if index < 0 or index >= wheel.size():
+		return false
+	m = wheel[index]
+	if str(m.get("card_id", "")) != "cloud_of_daggers" or int(m.get("hp", 0)) <= 0:
 		return false
 	m["hp_pre_hit"] = cur_hp
 	m["hp"] = 0
@@ -28288,7 +28384,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			return true
 	if await _check_triclops_three(index):
 		return true
-	if _check_winded(index):
+	if await _check_winded(index):
 		return true
 	return false
 
@@ -30750,7 +30846,7 @@ func _heal_monster(index: int, n: int, grow_max: bool = false, from_pos: Vector2
 	if gained > 0:
 		_log("hp", "heal +%s  →  %s HP %s" % [gained, wheel[index].get("name", "?"), wheel[index].get("hp", 0)])
 	_refresh_face()
-	if _check_winded(index):
+	if await _check_winded(index):
 		await _run_dead_sweep()
 		await _force_clear_dead_facing()
 

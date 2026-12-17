@@ -418,8 +418,7 @@
         "use": "item.use.left_bracer"
       },
       "lollipop": {
-        "use": "item.use.lollipop"
-      ,
+        "use": "item.use.lollipop",
         "heal": "lollipop_heal",
         "drop": "lollipop_drop"
       },
@@ -569,6 +568,12 @@
       },
       "scaredcrow": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "cloud_of_daggers": {
+        "ability": "mon.ability.cloud_of_daggers",
+        "shing": "mon.ability.cloud_of_daggers_shing",
+        "slash": "mon.cloud_of_daggers_slash",
+        "collapse": "mon.cloud_of_daggers_collapse"
       }
     },
     "special_id": {
@@ -909,6 +914,12 @@
       },
       "flee_the_coop": {
         "ability": "mon.ability.scaredcrow"
+      },
+      "winded": {
+        "ability": "mon.ability.cloud_of_daggers",
+        "shing": "mon.ability.cloud_of_daggers_shing",
+        "slash": "mon.cloud_of_daggers_slash",
+        "collapse": "mon.cloud_of_daggers_collapse"
       }
     },
     "ops_kind": {
@@ -8243,6 +8254,66 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Scaredcrow Flee hay/feather puff — straw rustle + wing flutter."
+    },
+    "mon.ability.cloud_of_daggers": {
+      "files": [
+        "mon_ability_cloud_of_daggers_wind"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Cloud of Daggers Winded — wind howl on ability announce / wind-up."
+    },
+    "mon.ability.cloud_of_daggers_shing": {
+      "files": [
+        "mon_ability_cloud_of_daggers_shing"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 30,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Cloud of Daggers +1 swing metallic ring."
+    },
+    "mon.cloud_of_daggers_slash": {
+      "files": [
+        "mon_cloud_of_daggers_slash"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.05
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Cloud of Daggers per-swing air slash."
+    },
+    "mon.cloud_of_daggers_collapse": {
+      "files": [
+        "mon_cloud_of_daggers_collapse"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Cloud of Daggers Winded death — wind dies, daggers clatter."
     }
   },
   "radio": {

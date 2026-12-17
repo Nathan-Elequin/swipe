@@ -85,6 +85,82 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "deal_atk hooks check", _fn_contains(src, "func _deal_atk_at", "_check_winded(")) or bad
 	bad = _check(bad, "chip_hp hooks check", _fn_contains(src, "func _chip_hp", "_check_winded(")) or bad
 	bad = _check(bad, "heal hooks check", _fn_contains(src, "func _heal_monster", "_check_winded(")) or bad
+	bad = _check(bad, "windup before pop", _fn_contains(src, "func _apply_cloud_of_daggers_on_spin", "await _play_cloud_windup_fx(")) or bad
+	bad = _check(bad, "collapse on death", _fn_contains(src, "func _check_winded", "await _play_cloud_collapse_fx(")) or bad
+	bad = _check(bad, "slash vfx per swing", _fn_contains(src, "func _announce_multi_swing", "await _play_cloud_slash_vfx(")) or bad
+	var art := _src("res://scripts/dungeon_art.gd")
+	bad = _check(
+		bad,
+		"MONSTER_PNG",
+		art.find('"cloud_of_daggers": "res://assets/dungeon/extra/cloud_of_daggers.png"') >= 0
+	) or bad
+	bad = _check(
+		bad,
+		"FX dir",
+		art.find('"res://assets/dungeon/fx/monsters/cloud_of_daggers"') >= 0
+	) or bad
+	bad = _check(bad, "extra png", FileAccess.file_exists("res://assets/dungeon/extra/cloud_of_daggers.png")) or bad
+	bad = _check(
+		bad,
+		"facing f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/facing/cloud_of_daggers_facing_idle_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"wheel base",
+		FileAccess.file_exists("res://assets/dungeon/anim/wheel/cloud_of_daggers_wheel_base.png")
+	) or bad
+	bad = _check(
+		bad,
+		"slash base",
+		FileAccess.file_exists("res://assets/dungeon/anim/slash/cloud_of_daggers_slash_base.png")
+	) or bad
+	bad = _check(
+		bad,
+		"windup f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/monsters/cloud_of_daggers/cloud_of_daggers_windup_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"vfx slash f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/monsters/cloud_of_daggers/cloud_of_daggers_slash_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"vfx collapse f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/monsters/cloud_of_daggers/cloud_of_daggers_collapse_f0.png")
+	) or bad
+	bad = _check(
+		bad,
+		"sfx wind",
+		FileAccess.file_exists("res://assets/audio/mon_ability_cloud_of_daggers_wind.ogg")
+	) or bad
+	bad = _check(
+		bad,
+		"sfx shing",
+		FileAccess.file_exists("res://assets/audio/mon_ability_cloud_of_daggers_shing.ogg")
+	) or bad
+	bad = _check(
+		bad,
+		"sfx slash",
+		FileAccess.file_exists("res://assets/audio/mon_cloud_of_daggers_slash.ogg")
+	) or bad
+	bad = _check(
+		bad,
+		"sfx collapse",
+		FileAccess.file_exists("res://assets/audio/mon_cloud_of_daggers_collapse.ogg")
+	) or bad
+	var sfx: Dictionary = {}
+	var sfx_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx-map.json"))
+	if typeof(sfx_v) == TYPE_DICTIONARY:
+		sfx = sfx_v
+	var look: Dictionary = sfx.get("lookup", {}).get("card_id", {})
+	bad = _check(bad, "sfx card_id", look.has("cloud_of_daggers")) or bad
+	var cues: Dictionary = sfx.get("cues", {})
+	bad = _check(bad, "sfx cue ability", cues.has("mon.ability.cloud_of_daggers")) or bad
+	bad = _check(bad, "sfx cue shing", cues.has("mon.ability.cloud_of_daggers_shing")) or bad
+	bad = _check(bad, "sfx cue slash", cues.has("mon.cloud_of_daggers_slash")) or bad
+	bad = _check(bad, "sfx cue collapse", cues.has("mon.cloud_of_daggers_collapse")) or bad
 	return bad
 
 
@@ -316,7 +392,7 @@ func _case_no_death_when_swings_gt_hp() -> void:
 	main.wheel[ci]["hp"] = 3
 	main.wheel[ci]["hp_max"] = 7
 	main.wheel[ci]["hp_locked"] = true
-	if main._check_winded(ci):
+	if await main._check_winded(ci):
 		_fail(label, "swings > HP must not kill")
 		return
 	if int(main.wheel[ci].get("hp", 0)) != 3:
@@ -340,7 +416,7 @@ func _case_silence_blocks_gain_and_check() -> void:
 	if main._hit_count(ci) != 1:
 		_fail(label, "silenced hit_count should be 1")
 		return
-	if main._check_winded(ci):
+	if await main._check_winded(ci):
 		_fail(label, "silenced must skip death check even when equal")
 		return
 	await _winded_spin_once()
