@@ -192,6 +192,8 @@ const ITEM_OPS := {
 	"sledgehammer": {"kind": "defeat_atk"},
 	"grimoire": {"kind": "atk_last"},
 	"breastplate": {"kind": "blk_keep", "n": 2},
+	## Pain Mail: live Block counter (starts 4), Keep + −1 each use; Discard on HP lost.
+	"pain_mail": {"kind": "blk_pain_mail", "n": 4},
 	"smoke_bomb": {"kind": "smoke"},
 	"fangs": {"kind": "fangs"},
 	"poison_flask": {"kind": "mark_poison", "n": 4},
@@ -1344,6 +1346,7 @@ func _load_textures() -> void:
 		"sledgehammer": _tex("res://assets/icons/mountain.svg"),
 		"grimoire": _tex("res://assets/icons/wand.svg"),
 		"breastplate": _tex("res://assets/ui/icons/pips/pip_block_s24_2x.png"),
+		"pain_mail": _tex("res://assets/ui/icons/pips/pip_block_s24_2x.png"),
 		"smoke_bomb": _tex("res://assets/icons/sparkles.svg"),
 		"fangs": _tex("res://assets/icons/skull.svg"),
 		"poison_flask": _tex("res://assets/icons/droplet.svg"),
@@ -5861,6 +5864,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 			it["knucklers_n"] = 0
 		if str(it.get("card_id", "")) == "iron_chain":
 			it["chain_atk"] = 2
+		if str(it.get("card_id", "")) == "pain_mail":
+			_pain_mail_set_n(it, 4)
 		if str(it.get("card_id", "")) == "boomerang":
 			it["thrown"] = false
 	_drop_dungeon_tokens()
@@ -9966,6 +9971,7 @@ func _make_item(id: String) -> Dictionary:
 		"bagged_name": "",
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
+		"pain_n": 4 if id == "pain_mail" else 0,
 	}
 
 
@@ -15996,6 +16002,25 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var shield_gain: int = await _gain_blk(3)
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [shield_gain, blk])
+		"blk_pain_mail":
+			var pain_n: int = _pain_mail_n(it)
+			var pain_gain: int = await _gain_blk(maxi(0, pain_n))
+			_log("on_item_use", str(it["name"]))
+			_log("blk", "+%s  →  %s" % [pain_gain, blk])
+			it["spent"] = true
+			it["keep_after"] = true
+			var next_pain: int = maxi(0, pain_n - 1)
+			_pain_mail_set_n(it, next_pain)
+			await _count_item_use()
+			## At 0 after this use: real Discard so Echo / Knucklers / Recycler see it.
+			if next_pain <= 0:
+				it["keep_after"] = false
+				await _discard_from_hand(int(it["uid"]))
+			else:
+				_toss_item(int(it["uid"]), true)
+			_sync_wheel_stats()
+			await _slay_dead_after_watch()
+			return
 		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "blk_coin_keep":
 			var n: int = int(view.get("n", ops.get("n", 0)))
 			if kind == "blk_coin_keep":
@@ -20084,7 +20109,7 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		return {}
 	## Prefer a real mint so counters / ops match catalog, then overlay frozen echo fields.
 	var copy: Dictionary = _make_item(cid)
-	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier"]:
+	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n"]:
 		if last_common_copy.has(k):
 			copy[k] = last_common_copy[k]
 	copy["spent"] = false
@@ -20097,6 +20122,8 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		copy["hex_n"] = 6
 	if str(copy.get("card_id", "")) == "toll":
 		copy["toll_n"] = 6
+	if str(copy.get("card_id", "")) == "pain_mail":
+		_pain_mail_set_n(copy, int(copy.get("pain_n", 4)))
 	return copy
 
 
@@ -21113,6 +21140,8 @@ func _resolve_toll_death() -> bool:
 		wheel_view.hub_hp = 0
 	_refresh_hearts()
 	_log("hp", "Toll set HP to 0")
+	## Toll sets HP directly (skips _note_hp_lost) — still Discard Pain Mail.
+	await _pain_mail_discard_all()
 	if wheel_view and wheel_view.has_method("play_hero"):
 		wheel_view.play_hero("death", 1, true)
 	_player_play("defeat")
@@ -22875,6 +22904,8 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	_grief_jar_on_hp_lost()
 	if hearts > 0:
 		_venom_veins_on_hp_lost(hearts)
+	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
+	await _pain_mail_discard_all()
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
 
 
@@ -25021,6 +25052,45 @@ func _lantern_set_n(it: Dictionary, n: int) -> void:
 	it["log_hint"] = "Heal %d, keep if still hurt" % shown
 
 
+func _pain_mail_n(it: Dictionary) -> int:
+	if it.has("pain_n"):
+		return maxi(0, int(it.get("pain_n", 4)))
+	return maxi(0, int(_ops_of(it).get("n", 4)))
+
+
+func _pain_mail_set_n(it: Dictionary, n: int) -> void:
+	var shown: int = maxi(0, n)
+	it["pain_n"] = shown
+	var live_ops: Variant = it.get("ops", {})
+	if typeof(live_ops) == TYPE_DICTIONARY:
+		(live_ops as Dictionary)["n"] = shown
+	## Ability text stays Nathan's locked line; hotbar reads pain_n live.
+
+
+func _pain_mail_discard_all() -> void:
+	## Real Discard for every Pain Mail in hand — spent, Kept, or Petrified.
+	var uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "pain_mail":
+			continue
+		uids.append(int(it.get("uid", -1)))
+	if uids.is_empty():
+		return
+	for uid_v in uids:
+		var uid: int = int(uid_v)
+		if uid < 0:
+			continue
+		var card: Dictionary = _find_item(uid)
+		if card.is_empty():
+			continue
+		card["spent"] = true
+		card["keep_after"] = false
+		_log("discard", str(card.get("name", "Pain Mail")))
+		await _discard_from_hand(uid)
+
+
 func _maybe_pacemaker_heal(event_hp_lost: int) -> void:
 	# Lethal is death. Pacemaker is not a save; only Revival Potion is.
 	# event_hp_lost is this event's incoming after Block (same number _note_hp_lost
@@ -25260,7 +25330,7 @@ func _echo_flatten_kind(kind: String, shield_face: String) -> String:
 	match kind:
 		"atk_hp_loss", "atk_alt_24", "atk_echo", "atk_discard", "atk_7_items", "atk_exact_keep":
 			return "atk"
-		"blk_siphon", "blk_from_hp", "blk_from_highest_atk", "blk_last_atk", "blk_from_atk", "blk_keep", "blk_even_keep", "blk_min_hp", "blk_neighbor", "shardplate":
+		"blk_siphon", "blk_from_hp", "blk_from_highest_atk", "blk_last_atk", "blk_from_atk", "blk_keep", "blk_even_keep", "blk_min_hp", "blk_neighbor", "blk_pain_mail", "shardplate":
 			return "blk"
 		"heal_keep", "heal_kills", "heal_swap_keep":
 			return "heal"
@@ -25297,6 +25367,7 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		"shield_face": str(it.get("shield_face", "")),
 		"siphon_blk": frozen_n if kind == "blk_siphon" else int(it.get("siphon_blk", 0)),
 		"shard_blk": frozen_n if kind == "shardplate" else int(it.get("shard_blk", 0)),
+		"pain_n": frozen_n if oid == "pain_mail" else int(it.get("pain_n", 0)),
 		"move_dir": int(it.get("move_dir", -1)),
 		"echo_silent": true,
 		"echo_frozen_n": frozen_n,
@@ -25319,7 +25390,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "pain_mail":
 			return true
 	return false
 
@@ -31200,6 +31271,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("impact", n if n != "" else "0"), _fg("icon", "", "", "", "", "grow")]]
 		"breastplate":
 			return [[_fg("shield", n if n != "" else "2"), _fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "hand")]]
+		"pain_mail":
+			return [[_fg("shield", n if n != "" else "4"), _fg("icon", "", "", "", "", "hand"), _fg("icon", "", "", "", "", "when_hurt")]]
 		"lantern":
 			return [[_fg("heart", n if n != "" else "1"), _fg("icon", "", "", "", "", "grow")]]
 		"counting_beads":
@@ -31559,6 +31632,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["n"] = int(ops.get("n", 2))
 			out["number"] = str(out["n"])
 			out["note"] = ""
+		"blk_pain_mail":
+			out["kind"] = "BLK"
+			out["n"] = _pain_mail_n(it)
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
 		"blk_even_keep":
 			out["kind"] = "BLK"
 			out["n"] = int(ops.get("n", 1))
@@ -32603,7 +32682,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 	var view: Dictionary = _item_view(it)
 	var n: int = int(view.get("n", 0))
 	match kind:
-		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate":
+		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_pain_mail", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate":
 			if bool(view.get("can_use", false)):
 				var gain_n: int = maxi(0, n)
 				if _twins_double_blk(gain_n):
@@ -33487,6 +33566,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"blk_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) and %s if you Bled" % [_bb(blk_c, "2"), _bb(gold, "Keep")]
+			out["body"] = str(it.get("ability", ""))
+		"blk_pain_mail":
+			out["value"] = _value_bb("Block", str(live), blk_c)
+			out["equation"] = "(%s). %s, then −1. Discard if you lose HP" % [_bb(blk_c, str(live)), _bb(gold, "Keep")]
 			out["body"] = str(it.get("ability", ""))
 		"blk_even_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)

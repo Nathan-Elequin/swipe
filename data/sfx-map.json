@@ -350,6 +350,9 @@
       "breastplate": {
         "use": "item.use.breastplate"
       },
+      "pain_mail": {
+        "use": "item.use.pain_mail"
+      },
       "catapult": {
         "use": "item.use.catapult"
       },
@@ -6230,6 +6233,20 @@
       "priority": 2
     },
     "item.use.breastplate": {
+      "files": [
+        "item_use_breastplate"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.pain_mail": {
       "files": [
         "item_use_breastplate"
       ],
