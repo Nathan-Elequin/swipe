@@ -158,6 +158,13 @@
 	"item:sling": 1797055538.13005,
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
-	"stamps": {},
-	"updated": "2026-12-16T20:59:09"
+	"stamps": {
+		"monster:ice_queen": "2026-12-17"
+	},
+	"updated": "2026-12-17",
+	"monster:ice_queen": {
+		"id": "ice_queen",
+		"at": "2026-12-17",
+		"note": "Ice Queen Blizzard locked 2026-12-17"
+	}
 }

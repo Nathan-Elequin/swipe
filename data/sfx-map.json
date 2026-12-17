@@ -205,6 +205,11 @@
       "gargoyle": {
         "ability": "mon.ability.gargoyle"
       },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
+      },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
       },
@@ -657,6 +662,11 @@
       "gargoyle": {
         "special": "status.petrify",
         "ability": "mon.ability.gargoyle"
+      },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen",
+        "crackle": "mon.ability.ice_queen_crackle"
       },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
@@ -5598,6 +5608,20 @@
       "max_voices": 2,
       "priority": 2
     },
+    "mon.ability.ice_queen": {
+      "files": [
+        "mon_ability_ice_queen"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
     "mon.ability.gelatinous_cube": {
       "files": [
         "mon_ability_gelatinous_cube"
@@ -8458,6 +8482,20 @@
     "item.use.bounty": {
       "files": [
         "draw"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "mon.ability.ice_queen_crackle": {
+      "files": [
+        "mon_ability_ice_queen_crackle"
       ],
       "bus": "SFX",
       "db": 0,

@@ -10063,6 +10063,73 @@
 			"type": "M"
 		},
 		{
+			"ability": "When you Spin me, I Petrify all of your Attack Items.",
+			"atk": {
+				"base": 5
+			},
+			"atk_base": 5,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Blizzard",
+			"card_color": "",
+			"contradiction_ids": [],
+			"count": 1,
+			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
+			"exceptions": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
+			"explainer": "Petrify all Attack Items",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
+			"hp": {
+				"base": 2
+			},
+			"hp_base": 2,
+			"hp_formula": "",
+			"id": "ice_queen",
+			"kind": "monster",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Petrifies all Attack Items",
+			"mode_pool": "all",
+			"name": "Ice Queen",
+			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
+			"ops": {},
+			"pending_fields": {},
+			"poc": false,
+			"pool": 2,
+			"priority": 2,
+			"rarity": "uncommon",
+			"reminder": "When you Spin me, I Petrify all Attack Items.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
+		},
+		{
 			"ability": "When you Move, I lose 2 HP. When you Spin me, you Gain 1 Move.",
 			"atk": {
 				"base": 5

@@ -145,7 +145,7 @@ var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
 var _gaze_entry: bool = false
-var _petrify_source: String = "" # "" | "gargoyle" | "basilisk"
+var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen"
 var _aura_pulse_tw: Tween
 var _or: RichTextLabel
 var _choice_badge: Label
@@ -948,6 +948,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		modulate = Color.WHITE
 		_sync_petrify_content()
 		set_source_stamp("")
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		if _shimmer_mat != null:
 			material = _shimmer_mat
 		_sync_lock_shade()
@@ -959,6 +960,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		material = null
 		if _icon != null:
 			_icon.material = null
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		_show_stone_overlay(true)
 		if _stone != null:
 			_stone.modulate = Color(0.82, 0.78, 0.70, 0.42)
@@ -975,6 +977,11 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
+	## Ice Queen Blizzard only — Gargoyle/Basilisk keep the default grey tint.
+	if src == "ice_queen":
+		_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
+	else:
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 	set_aura_role(AURA_OFF)
 	if _icon != null and _petrify_mat != null:
 		_icon.material = _petrify_mat
@@ -1178,6 +1185,7 @@ func _ensure_stone() -> void:
 		if stone_tex != null:
 			mat.set_shader_parameter("stone_tex", stone_tex)
 		mat.set_shader_parameter("amount", 0.52)
+		mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 		_stone.material = mat
 	_stone.visible = false
 	_overlay_host().add_child(_stone)
@@ -1189,6 +1197,8 @@ func _sync_petrify_content() -> void:
 	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
 	var on: bool = _petrified and not _petrify_dummy
 	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
+	if on and _petrify_source == "ice_queen":
+		tint = Color(0.55, 0.78, 0.92, 1.0)
 	if _face != null:
 		_face.modulate = tint
 	if _title != null:
@@ -1199,6 +1209,15 @@ func _sync_petrify_content() -> void:
 		_num.modulate = tint
 	if _or != null:
 		_or.modulate = tint
+
+
+func _apply_stone_tint(tint: Vector3) -> void:
+	if _petrify_mat != null:
+		_petrify_mat.set_shader_parameter("stone_tint", tint)
+	if _stone != null:
+		var mat: ShaderMaterial = _stone.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("stone_tint", tint)
 
 
 func _show_stone_overlay(on: bool) -> void:
@@ -1229,6 +1248,7 @@ func _ensure_petrify_shader() -> void:
 		_petrify_mat.set_shader_parameter("stone_tex", stone)
 	_petrify_mat.set_shader_parameter("creep", 0.0)
 	_petrify_mat.set_shader_parameter("mix_amt", 1.0)
+	_petrify_mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 
 
 func _ensure_shatter() -> void:
