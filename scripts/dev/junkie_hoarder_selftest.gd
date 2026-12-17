@@ -26,6 +26,7 @@ func _initialize() -> void:
 	await _case_spin_transforms_marked()
 	await _case_two_junkies()
 	await _case_undo_restores_tracker_and_mark()
+	await _case_decay_symmetry_layout()
 	_finish()
 
 
@@ -89,17 +90,32 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "item_card play_junkie_pick", item.find("func play_junkie_pick") >= 0) or bad
 	bad = _check(bad, "item_card set_junkie_kept", item.find("func set_junkie_kept") >= 0) or bad
 	bad = _check(bad, "item_card play_junkie_transform", item.find("func play_junkie_transform") >= 0) or bad
+	bad = _check(bad, "item_card set_junkie_warn", item.find("func set_junkie_warn") >= 0) or bad
+	bad = _check(bad, "Decay-symmetry sage", item.find("COL_JUNKIE_SAGE") >= 0) or bad
+	bad = _check(bad, "Decay-symmetry tin", item.find("COL_JUNKIE_TIN") >= 0) or bad
+	bad = _check(bad, "junkie pip slot", item.find("JunkiePip") >= 0) or bad
+	bad = _check(bad, "junkie kept badge", item.find("JunkieKeptBadge") >= 0) or bad
+	bad = _check(bad, "junkie preview chip", item.find("JunkiePreview") >= 0) or bad
 	bad = _check(bad, "stamp A path", item.find("junkie_stamp.png") >= 0) or bad
-	bad = _check(bad, "kept edge B path", item.find("junkie_kept_edge.png") >= 0) or bad
+	bad = _check(bad, "kw junkie mark path", item.find("kw_junkie_mark.png") >= 0) or bad
 	bad = _check(bad, "main play_junkie_transform", src.find("func _play_junkie_transform") >= 0) or bad
+	bad = _check(bad, "main junkie_pip_tex", src.find("func _junkie_pip_tex") >= 0) or bad
+	bad = _check(bad, "main junkie hover chrome", src.find("func _set_junkie_hover_chrome") >= 0) or bad
 	bad = _check(bad, "fx junkie dir", art.find("fx/monsters/junkie") >= 0) or bad
+	var tele := _src("res://scripts/fx/hover_telegraph.gd")
+	bad = _check(bad, "telegraph junkie_links_spec", tele.find("func junkie_links_spec") >= 0) or bad
+	bad = _check(bad, "telegraph KEEP color", tele.find("9EC28E") >= 0) or bad
+	bad = _check(bad, "telegraph TIN color", tele.find("C8D4E0") >= 0) or bad
+	var wheel_src := _src("res://scripts/boss_wheel.gd")
+	bad = _check(bad, "wheel junkie seat chrome", wheel_src.find("func _draw_junkie_seat_chrome") >= 0) or bad
+	bad = _check(bad, "wheel junkie_aura flag", wheel_src.find("junkie_aura") >= 0) or bad
 	var sfx := _src("res://data/sfx-map.json")
 	bad = _check(bad, "sfx junkie_pick", sfx.find("junkie_pick") >= 0) or bad
 	bad = _check(bad, "sfx junkie_transform", sfx.find("junkie_transform") >= 0) or bad
 	bad = _check(bad, "audio junkie_pick.ogg", FileAccess.file_exists("res://assets/audio/junkie_pick.ogg")) or bad
 	bad = _check(bad, "audio junkie_transform.ogg", FileAccess.file_exists("res://assets/audio/junkie_transform.ogg")) or bad
 	bad = _check(bad, "art stamp", FileAccess.file_exists("res://assets/dungeon/ui/junkie_stamp.png")) or bad
-	bad = _check(bad, "art kept edge", FileAccess.file_exists("res://assets/dungeon/ui/junkie_kept_edge.png")) or bad
+	bad = _check(bad, "art kw junkie mark", FileAccess.file_exists("res://assets/ui/keyword/kw_junkie_mark.png")) or bad
 	bad = _check(bad, "art pick f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/junkie/junkie_pick_f0.png")) or bad
 	bad = _check(bad, "art transform f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/junkie/junkie_transform_f0.png")) or bad
 	bad = _check(bad, "no stamp B shipped", not FileAccess.file_exists("res://assets/dungeon/ui/junkie_stamp_B.png")) or bad
@@ -399,6 +415,106 @@ func _case_two_junkies() -> void:
 	## Prefer distinct marks when enough items exist.
 	if marks.size() < 2 and main.hotbar.size() >= 2:
 		_fail(label, "two Junkies shared a mark with free items available")
+		return
+	_pass(label)
+
+
+func _case_decay_symmetry_layout() -> void:
+	## Layout: Kept pip/badge and Marked stamp stay clear of the title band.
+	var label := "decay_symmetry_layout"
+	var staged: String = _stage(["junkie", "goblin"], "junkie", ["shield", "spiked_flail", "helmet"])
+	if not str(staged).begins_with("ok"):
+		_fail(label, "staging failed: %s" % staged)
+		return
+	main.last_common_copy = main._item_echo_snapshot(main._find_item(_find_uid("shield")))
+	main.last_common_copy["pack_tier"] = 1
+	main.last_common_copy["name"] = "Shield"
+	var mark_uid: int = _find_uid("spiked_flail")
+	var ji: int = _index_of("junkie")
+	main.wheel[ji]["junkie_mark"] = mark_uid
+	main._sync_wheel_stats()
+	main._refresh()
+	for _i in 12:
+		await process_frame
+	if main.hotbar_box == null:
+		_fail(label, "no hotbar_box")
+		return
+	## Title band is the top ~22px of the idle card face.
+	const TITLE_BAND := 22.0
+	var kept_ok := false
+	var mark_ok := false
+	for node in main.hotbar_box.get_children():
+		if not (node is Control):
+			continue
+		var card: Control = node
+		var uid_n: int = main._control_uid(card)
+		if uid_n < 0:
+			continue
+		var pip: Control = card.find_child("JunkiePip", true, false) as Control
+		var badge: Control = card.find_child("JunkieKeptBadge", true, false) as Control
+		var stamp: Control = card.find_child("JunkieIcon", true, false) as Control
+		var preview: Control = card.find_child("JunkiePreview", true, false) as Control
+		if main._junkie_aura_active() and main._item_is_common(main._find_item(uid_n)) and not main._junkie_marked(uid_n):
+			if pip == null or not pip.visible:
+				_fail(label, "Kept Common missing TL pip uid=%s" % uid_n)
+				return
+			if badge == null or not badge.visible:
+				_fail(label, "Kept Common missing KEPT badge uid=%s" % uid_n)
+				return
+			if absf(pip.offset_left - 2.0) > 0.5 or absf(pip.offset_top - 2.0) > 0.5:
+				_fail(label, "Kept pip not at Decay slot +2,+2 uid=%s" % uid_n)
+				return
+			if badge.position.y < card.size.y * 0.55:
+				_fail(label, "KEPT badge not bottom-anchored uid=%s" % uid_n)
+				return
+			kept_ok = true
+		if main._junkie_marked(uid_n):
+			if stamp == null or not stamp.visible:
+				_fail(label, "Marked card missing stamp uid=%s" % uid_n)
+				return
+			if stamp.position.y < TITLE_BAND:
+				_fail(label, "Marked stamp still in title band uid=%s y=%s" % [uid_n, stamp.position.y])
+				return
+			if preview == null or not preview.visible:
+				_fail(label, "Marked card missing transform preview uid=%s" % uid_n)
+				return
+			var lab_n: Label = preview.find_child("Lab", true, false) as Label
+			if lab_n == null or (lab_n.text.find("Shield") < 0 and lab_n.text.find("→") < 0):
+				_fail(label, "preview chip missing arrow/name uid=%s" % uid_n)
+				return
+			mark_ok = true
+	if not kept_ok:
+		_fail(label, "no Kept Common chrome found")
+		return
+	if not mark_ok:
+		_fail(label, "no Marked transform chrome found")
+		return
+	if not bool(main.wheel[ji].get("junkie_aura", false)):
+		_fail(label, "Junkie seat missing junkie_aura")
+		return
+	if str(main.wheel[ji].get("junkie_copy_id", "")) != "shield":
+		_fail(label, "Junkie seat copy id want shield got %s" % main.wheel[ji].get("junkie_copy_id", ""))
+		return
+	var tele = load("res://scripts/fx/hover_telegraph.gd")
+	var spec: Dictionary = tele.junkie_links_spec(
+		main.wheel,
+		[ji],
+		main._junkie_kept_uids(),
+		main._junkie_marked_uids(),
+		"Shield"
+	)
+	if (spec.get("entries", []) as Array).is_empty():
+		_fail(label, "junkie_links_spec empty")
+		return
+	var has_keep := false
+	var has_mark := false
+	for e in spec.get("entries", []):
+		if str(e.get("kind", "")) == "junkie_keep":
+			has_keep = true
+		if str(e.get("kind", "")) == "junkie_mark":
+			has_mark = true
+	if not has_keep or not has_mark:
+		_fail(label, "junkie_links_spec missing keep/mark kinds")
 		return
 	_pass(label)
 

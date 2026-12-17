@@ -110,6 +110,9 @@ const COL_READY := Color("F2A93B")
 const COL_WARN := Color("E8553E")
 const COL_CHOICE := Color("7CC8F0")
 const COL_LINK := Color("8E72F2")
+## Junkie (Hoarder) Decay-symmetry palette — sage rim / galvanized tin mark.
+const COL_JUNKIE_SAGE := Color("9EC28E")
+const COL_JUNKIE_TIN := Color("C8D4E0")
 const COL_HEX_GOOD := Color("5FD3A0")
 const COL_TOLL_LETHAL := Color("C41E1E")
 const COL_GARGOYLE := Color("B9A58A")
@@ -165,7 +168,15 @@ var _junkie_icon: TextureRect
 var _junkie_flash: float = 0.0
 var _junkie_punch: Tween
 var _junkie_kept_on: bool = false
+## Legacy bottom strip — hidden once Decay-symmetry chrome is on.
 var _junkie_kept_edge: TextureRect
+var _junkie_pip: TextureRect
+var _junkie_kept_badge: Label
+var _junkie_warn: bool = false
+var _junkie_preview: Control
+var _junkie_preview_icon: TextureRect
+var _junkie_preview_lab: Label
+var _junkie_overlay: Control
 var _hp_cost: HBoxContainer
 var _face: Control
 var _glyph_rows: Array = []
@@ -632,7 +643,7 @@ func set_gaze_warn(on: bool) -> void:
 		_set_warn_chip("Will be Petrified.")
 	else:
 		_clear_warn_chip_if("Will be Petrified.")
-		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_on:
+		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_warn:
 			# Caller re-applies READY/CHOICE/off after clearing.
 			pass
 	queue_redraw()
@@ -1613,42 +1624,76 @@ func play_beggar_pick() -> void:
 	queue_redraw()
 
 
-func set_junkie_mark(on: bool, tex: Texture2D = null) -> void:
+## Marked transform target — tin dashed rim + bottom-right stamp + always-on preview chip.
+## preview_name / preview_tex: last Common copy face (empty → "Spin → Last Common").
+func set_junkie_mark(on: bool, tex: Texture2D = null, preview_name: String = "", preview_tex: Texture2D = null) -> void:
 	_junkie_on = on
 	if on:
+		## Mark chrome wins over Kept (same card can be both).
+		_sync_junkie_kept_markers(false)
 		_ensure_junkie_icon()
 		if tex != null and _junkie_icon != null:
 			_junkie_icon.texture = tex
 		if _junkie_icon:
 			_junkie_icon.visible = true
 			_junkie_icon.tooltip_text = "On Spin, Junkie turns this Item into your last Common Used"
+		_place_junkie_icon()
+		_set_junkie_preview(preview_name, preview_tex)
+		## Rest state is galvanized tin — WARN only on hover escalation / pick flash.
+		if not _junkie_warn and _aura_role == AURA_WARN and not _beggar_on and not _decay_warn and not _gaze_warn:
+			set_aura_role(AURA_OFF)
+	else:
+		if _junkie_icon != null:
+			_junkie_icon.visible = false
+		_clear_junkie_preview()
+		_junkie_warn = false
+	_apply_style(_hot)
+	queue_redraw()
+
+
+## Hover Junkie / Spin / this Marked card → escalate tin rim to AURA_WARN red.
+func set_junkie_warn(on: bool) -> void:
+	_junkie_warn = on and _junkie_on
+	if _junkie_warn:
 		if _aura_role != AURA_WARN:
 			set_aura_role(AURA_WARN)
-		_place_junkie_icon()
-	elif _junkie_icon != null:
-		_junkie_icon.visible = false
+	elif _junkie_on and _aura_role == AURA_WARN and not _beggar_on and not _decay_warn and not _gaze_warn:
+		set_aura_role(AURA_OFF)
 	queue_redraw()
 
 
-## Sage bottom edge bar (Kept cue B) while Junkie lives and this card is Common.
-func set_junkie_kept(on: bool, tex: Texture2D = null) -> void:
-	_junkie_kept_on = on
-	if on:
-		_ensure_junkie_kept_edge()
-		if tex != null and _junkie_kept_edge != null:
-			_junkie_kept_edge.texture = tex
-		if _junkie_kept_edge:
-			_junkie_kept_edge.visible = true
-			_junkie_kept_edge.tooltip_text = "Junkie is here — Common Items Keep"
-		_place_junkie_kept_edge()
-	elif _junkie_kept_edge != null:
+## Kept Common while Junkie aura is live — sage rim + TL pip + KEPT pill (never a plate wash).
+## pip_tex: kw_junkie_mark / stamp scaled into the Decay pip slot. Edge strip stays hidden.
+func set_junkie_kept(on: bool, pip_tex: Texture2D = null) -> void:
+	_junkie_kept_on = on and not _junkie_on
+	if _junkie_kept_edge != null:
 		_junkie_kept_edge.visible = false
+	if _junkie_kept_on:
+		_ensure_junkie_pip()
+		if pip_tex != null and _junkie_pip != null:
+			_junkie_pip.texture = pip_tex
+		_ensure_junkie_kept_badge()
+		_sync_junkie_kept_markers(true)
+	else:
+		_sync_junkie_kept_markers(false)
+	_apply_style(_hot)
 	queue_redraw()
+
+
+## Hover callout on a Kept Common ("Kept by Junkie.").
+func set_junkie_kept_hint(on: bool) -> void:
+	if on and _junkie_kept_on and not _junkie_on:
+		_set_warn_chip("Kept by Junkie.")
+	else:
+		_clear_warn_chip_if("Kept by Junkie.")
 
 
 func play_junkie_pick() -> void:
 	set_junkie_mark(true)
 	_junkie_flash = 1.0
+	_junkie_warn = true
+	if _aura_role != AURA_WARN:
+		set_aura_role(AURA_WARN)
 	pivot_offset = size * 0.5
 	scale = Vector2(1.2, 1.2)
 	if _junkie_punch != null:
@@ -1673,9 +1718,102 @@ func play_junkie_transform(midpoint: Callable = Callable()) -> void:
 		midpoint.call()
 
 
+func _ensure_junkie_overlay() -> void:
+	## Plain Control host so PanelContainer does not stretch pip / stamp children.
+	if _junkie_overlay != null:
+		return
+	_junkie_overlay = Control.new()
+	_junkie_overlay.name = "JunkieOverlay"
+	_junkie_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_overlay.clip_contents = false
+	_junkie_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_junkie_overlay.z_index = 9
+	add_child(_junkie_overlay)
+
+
+func _ensure_junkie_pip() -> void:
+	if _junkie_pip != null:
+		return
+	_ensure_junkie_overlay()
+	_junkie_pip = TextureRect.new()
+	_junkie_pip.name = "JunkiePip"
+	_junkie_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_junkie_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_junkie_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_pip.texture_filter = TEXTURE_FILTER_NEAREST
+	_junkie_pip.z_index = 9
+	_junkie_pip.custom_minimum_size = Vector2(12, 12)
+	_junkie_pip.modulate = Color(1, 1, 1, 0.95)
+	## Exact Decay pip slot — never collides with centered titles.
+	_junkie_pip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_junkie_pip.offset_left = 2
+	_junkie_pip.offset_top = 2
+	_junkie_pip.offset_right = 14
+	_junkie_pip.offset_bottom = 14
+	for path in [
+		"res://assets/ui/keyword/kw_junkie_mark.png",
+		"res://assets/dungeon/ui/junkie_stamp.png",
+	]:
+		if ResourceLoader.exists(path):
+			_junkie_pip.texture = load(path) as Texture2D
+			break
+	_junkie_pip.tooltip_text = "Kept by Junkie."
+	_junkie_pip.visible = false
+	_junkie_overlay.add_child(_junkie_pip)
+
+
+func _ensure_junkie_kept_badge() -> void:
+	if _junkie_kept_badge != null:
+		return
+	_ensure_junkie_overlay()
+	_junkie_kept_badge = Label.new()
+	_junkie_kept_badge.name = "JunkieKeptBadge"
+	_junkie_kept_badge.text = "KEPT"
+	_junkie_kept_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_junkie_kept_badge.add_theme_font_size_override("font_size", 9)
+	_junkie_kept_badge.add_theme_color_override("font_color", Color("f0e6d8"))
+	_junkie_kept_badge.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_junkie_kept_badge.add_theme_constant_override("outline_size", 3)
+	_junkie_kept_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_kept_badge.z_index = 11
+	_junkie_kept_badge.tooltip_text = "Kept by Junkie."
+	_junkie_kept_badge.visible = false
+	_junkie_overlay.add_child(_junkie_kept_badge)
+	if not resized.is_connected(_place_junkie_kept_badge):
+		resized.connect(_place_junkie_kept_badge)
+	_place_junkie_kept_badge()
+
+
+func _place_junkie_kept_badge() -> void:
+	if _junkie_kept_badge == null:
+		return
+	## Compact bottom-right pill, clear of face stat pips / New! star.
+	var face_w: float = size.x if size.x > 1.0 else (SHOW_W if _showcase else CARD_W)
+	var face_h: float = size.y if size.y > 1.0 else (SHOW_H if _showcase else CARD_H)
+	var font: Font = _junkie_kept_badge.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var w: float = 28.0
+	if font:
+		w = font.get_string_size("KEPT", HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 4.0
+	_junkie_kept_badge.size = Vector2(w, 12.0)
+	_junkie_kept_badge.position = Vector2(maxf(4.0, face_w - w - 4.0), face_h - 16.0)
+
+
+func _sync_junkie_kept_markers(show: bool) -> void:
+	var on: bool = show and _junkie_kept_on and not _junkie_on and not spent
+	if _junkie_pip != null:
+		_junkie_pip.visible = on
+	if _junkie_kept_badge != null:
+		_junkie_kept_badge.visible = on
+		if on:
+			_place_junkie_kept_badge()
+
+
 func _ensure_junkie_icon() -> void:
 	if _junkie_icon != null:
 		return
+	_ensure_junkie_overlay()
 	_junkie_icon = TextureRect.new()
 	_junkie_icon.name = "JunkieIcon"
 	_junkie_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1684,11 +1822,6 @@ func _ensure_junkie_icon() -> void:
 	_junkie_icon.texture_filter = TEXTURE_FILTER_NEAREST
 	_junkie_icon.z_index = 17
 	_junkie_icon.custom_minimum_size = Vector2(18, 18)
-	_junkie_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_junkie_icon.offset_left = -20
-	_junkie_icon.offset_top = 2
-	_junkie_icon.offset_right = -2
-	_junkie_icon.offset_bottom = 20
 	for path in [
 		"res://assets/dungeon/ui/junkie_stamp.png",
 		"res://assets/dungeon/extra/junkie.png",
@@ -1697,7 +1830,7 @@ func _ensure_junkie_icon() -> void:
 		if ResourceLoader.exists(path):
 			_junkie_icon.texture = load(path) as Texture2D
 			break
-	_overlay_host().add_child(_junkie_icon)
+	_junkie_overlay.add_child(_junkie_icon)
 	if not resized.is_connected(_place_junkie_icon):
 		resized.connect(_place_junkie_icon)
 	_place_junkie_icon()
@@ -1706,19 +1839,92 @@ func _ensure_junkie_icon() -> void:
 func _place_junkie_icon() -> void:
 	if _junkie_icon == null:
 		return
-	## Same 18×18 top-right slot as Beggar; sit under Beggar when both show.
-	_junkie_icon.anchor_left = 1.0
+	## Bottom-right, above the transform preview chip — clear of title + face stats.
+	var face_w: float = size.x if size.x > 1.0 else (SHOW_W if _showcase else CARD_W)
+	var face_h: float = size.y if size.y > 1.0 else (SHOW_H if _showcase else CARD_H)
+	var chip_h: float = 16.0 if (_junkie_preview != null and _junkie_preview.visible) else 0.0
+	var top: float = face_h - 20.0 - chip_h
+	_junkie_icon.anchor_left = 0.0
 	_junkie_icon.anchor_top = 0.0
-	_junkie_icon.anchor_right = 1.0
+	_junkie_icon.anchor_right = 0.0
 	_junkie_icon.anchor_bottom = 0.0
-	var top: float = 22.0 if _beggar_on else 2.0
-	_junkie_icon.offset_left = -20.0
-	_junkie_icon.offset_top = top
-	_junkie_icon.offset_right = -2.0
-	_junkie_icon.offset_bottom = top + 18.0
+	_junkie_icon.position = Vector2(face_w - 20.0, top)
 	_junkie_icon.size = Vector2(18, 18)
 
 
+func _ensure_junkie_preview() -> void:
+	if _junkie_preview != null:
+		return
+	_ensure_junkie_overlay()
+	_junkie_preview = HBoxContainer.new()
+	_junkie_preview.name = "JunkiePreview"
+	_junkie_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_preview.z_index = 12
+	_junkie_preview.add_theme_constant_override("separation", 2)
+	_junkie_preview_icon = TextureRect.new()
+	_junkie_preview_icon.name = "Icon"
+	_junkie_preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_junkie_preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_junkie_preview_icon.texture_filter = TEXTURE_FILTER_NEAREST
+	_junkie_preview_icon.custom_minimum_size = Vector2(12, 12)
+	_junkie_preview_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_junkie_preview.add_child(_junkie_preview_icon)
+	_junkie_preview_lab = Label.new()
+	_junkie_preview_lab.name = "Lab"
+	_junkie_preview_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_junkie_preview_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_junkie_preview_lab.add_theme_font_size_override("font_size", 9)
+	_junkie_preview_lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	_junkie_preview_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_junkie_preview_lab.add_theme_constant_override("outline_size", 3)
+	_junkie_preview_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_preview_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_junkie_preview_lab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_junkie_preview_lab.clip_text = true
+	_junkie_preview.add_child(_junkie_preview_lab)
+	_junkie_overlay.add_child(_junkie_preview)
+	if not resized.is_connected(_place_junkie_preview):
+		resized.connect(_place_junkie_preview)
+	_place_junkie_preview()
+
+
+func _place_junkie_preview() -> void:
+	if _junkie_preview == null:
+		return
+	## Same bottom band as WarnChip — single-line, never overflows the card.
+	var face_w: float = size.x if size.x > 1.0 else (SHOW_W if _showcase else CARD_W)
+	var face_h: float = size.y if size.y > 1.0 else (SHOW_H if _showcase else CARD_H)
+	_junkie_preview.position = Vector2(3.0, face_h - 16.0)
+	_junkie_preview.size = Vector2(maxf(24.0, face_w - 6.0), 14.0)
+
+
+func _set_junkie_preview(preview_name: String, preview_tex: Texture2D = null) -> void:
+	_ensure_junkie_preview()
+	var shown: String = preview_name.strip_edges()
+	if shown == "":
+		_junkie_preview_icon.visible = false
+		_junkie_preview_icon.texture = null
+		_junkie_preview_lab.text = "Spin → Last Common"
+	else:
+		_junkie_preview_icon.texture = preview_tex
+		_junkie_preview_icon.visible = preview_tex != null
+		_junkie_preview_lab.text = "→ %s" % shown
+	_junkie_preview.visible = true
+	_place_junkie_preview()
+	_place_junkie_icon()
+
+
+func _clear_junkie_preview() -> void:
+	if _junkie_preview != null:
+		_junkie_preview.visible = false
+	if _junkie_preview_lab != null:
+		_junkie_preview_lab.text = ""
+	if _junkie_preview_icon != null:
+		_junkie_preview_icon.texture = null
+		_junkie_preview_icon.visible = false
+
+
+## Legacy API retained for callers / selftests — edge strip stays unused under Decay chrome.
 func _ensure_junkie_kept_edge() -> void:
 	if _junkie_kept_edge != null:
 		return
@@ -1733,24 +1939,14 @@ func _ensure_junkie_kept_edge() -> void:
 	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
 	if ResourceLoader.exists(path):
 		_junkie_kept_edge.texture = load(path) as Texture2D
+	_junkie_kept_edge.visible = false
 	_overlay_host().add_child(_junkie_kept_edge)
-	if not resized.is_connected(_place_junkie_kept_edge):
-		resized.connect(_place_junkie_kept_edge)
-	_place_junkie_kept_edge()
 
 
 func _place_junkie_kept_edge() -> void:
 	if _junkie_kept_edge == null:
 		return
-	## Thin sage strip along the card bottom (16×4 source, stretched wide).
-	_junkie_kept_edge.anchor_left = 0.0
-	_junkie_kept_edge.anchor_top = 1.0
-	_junkie_kept_edge.anchor_right = 1.0
-	_junkie_kept_edge.anchor_bottom = 1.0
-	_junkie_kept_edge.offset_left = 4.0
-	_junkie_kept_edge.offset_top = -6.0
-	_junkie_kept_edge.offset_right = -4.0
-	_junkie_kept_edge.offset_bottom = -2.0
+	_junkie_kept_edge.visible = false
 
 
 func _ensure_beggar_label() -> Label:
@@ -2580,7 +2776,7 @@ func _process(delta: float) -> void:
 	# compete with the banner. Active sai/marble item FX still tick.
 	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
-	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry:
+	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on:
 		_glow_t += delta
 		_style_wait -= delta
 		if _style_wait <= 0.0:
@@ -3192,6 +3388,13 @@ func _apply_style(hot: bool) -> void:
 		# Subtle plate border tint only — icon art must stay readable (Doop LINK).
 		metal = metal.lerp(COL_LINK, 0.28)
 		modulate = Color.WHITE
+	elif _junkie_kept_on and not _junkie_on and not spent and _aura_role != AURA_WARN:
+		## Sage border tint only — never a sage wash over the card interior.
+		metal = metal.lerp(COL_JUNKIE_SAGE, 0.28)
+		modulate = Color.WHITE
+	elif _junkie_on and not spent and not _junkie_warn and _aura_role != AURA_WARN:
+		metal = metal.lerp(COL_JUNKIE_TIN, 0.22)
+		modulate = Color.WHITE
 	elif _log_focus:
 		pulse = 0.55 + 0.45 * absf(sin(_glow_t * TAU / 0.8))
 		var gold := Color("fff0c0")
@@ -3232,6 +3435,10 @@ func _apply_style(hot: bool) -> void:
 		# LINK stays thin — no purple plate halo (READY keeps its pulse shadow).
 		sb.shadow_size = 0
 		sb.shadow_color = Color(0, 0, 0, 0)
+	elif ((_junkie_kept_on and not _junkie_on) or (_junkie_on and not _junkie_warn)) and not spent and _aura_role != AURA_WARN:
+		## Junkie Keep / Mark rest chrome — thin outer rings only, no plate halo.
+		sb.shadow_size = 0
+		sb.shadow_color = Color(0, 0, 0, 0)
 	if _showcase:
 		sb.content_margin_left = 6
 		sb.content_margin_right = 6
@@ -3268,9 +3475,13 @@ func _draw() -> void:
 		# Thin WARNING dashed outline (Direction A) — flash still punches the mark.
 		var flash: float = clampf(_beggar_flash, 0.0, 1.0)
 		_draw_dashed_ring(COL_WARN.lerp(Color("ffe08a"), flash * 0.35), 2.0 + flash * 1.5, 0.0)
-	elif _junkie_on:
+	elif _junkie_on and (_junkie_warn or _junkie_flash > 0.05):
+		## Marked hover / pick escalation — AURA_WARN red, distinct from rest tin.
 		var jflash: float = clampf(_junkie_flash, 0.0, 1.0)
-		_draw_dashed_ring(COL_WARN.lerp(Color("c8a0ff"), jflash * 0.35), 2.0 + jflash * 1.5, 0.0)
+		_draw_dashed_ring(COL_WARN.lerp(Color("ffe08a"), jflash * 0.35), 3.0 + jflash * 1.0, 0.0)
+	elif _junkie_on:
+		## Rest Marked rim: galvanized tin dashed (not Beggar/Gaze generic red).
+		_draw_dashed_ring(COL_JUNKIE_TIN, 3.0, 0.0)
 	if _glow:
 		var period: float = 1.45 if _tier <= 1 else (1.05 if _tier == 2 else 0.72)
 		var pulse: float = 0.50 + 0.50 * absf(sin(_glow_t * TAU / period))
@@ -3306,6 +3517,9 @@ func _draw() -> void:
 		_draw_solid_ring(COL_READY, 3.0, pulse_r)
 	elif show_aura and (_decay_link or _decay_solo):
 		_draw_link_ring(COL_LINK)
+	elif show_aura and _junkie_kept_on and not _junkie_on:
+		## Kept Common — 2px sage outer rim (Decay LINK geometry, Junkie palette).
+		_draw_link_ring(COL_JUNKIE_SAGE)
 	elif show_aura and _gaze_entry:
 		# Phase A: thin Basilisk rim on gazed eligible items.
 		_draw_solid_ring(COL_BASILISK, 2.0, 0.0)

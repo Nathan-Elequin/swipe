@@ -3731,6 +3731,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 		var dust := Color(0.62, 0.58, 0.52, 0.55 * dim)
 		draw_circle(port_pos + Vector2(plate_r * 0.55, -plate_r * 0.55), 7.0, dust)
 		draw_arc(port_pos, plate_r + 4.0, 0.2, 1.4, 8, Color(0.78, 0.74, 0.68, 0.7 * dim), 2.0, true)
+	## Junkie (Hoarder) — Sage-Tin aura ring + last-Common copy badge (layout invariant).
+	if bool(s.get("junkie_aura", false)) and str(s.get("card_id", "")) == "junkie":
+		_draw_junkie_seat_chrome(port_pos, plate_r, dim, s)
 	## Wand of Nope temporary seat badge (same footprint as poison drip).
 	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
 		_draw_nope_badge(port_pos, plate_r, dim, i, s)
@@ -4115,6 +4118,30 @@ func _nope_badge_local(i: int, big: bool = false, has_poison: bool = false) -> V
 	if has_poison:
 		base.x -= 24.0 if big else 20.0
 	return base
+
+
+func _draw_junkie_seat_chrome(port_pos: Vector2, plate_r: float, dim: float, s: Dictionary) -> void:
+	## Sage outer aura (matches hotbar Keep rim) — never resizes the wheel.
+	var sage := Color("9EC28E")
+	var pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * 5.5))
+	var rr: float = plate_r + 10.0 + 3.0 * pulse
+	draw_arc(port_pos, rr, 0.0, TAU, 28, Color(sage.r, sage.g, sage.b, (0.55 + 0.30 * pulse) * dim), 2.6, true)
+	draw_arc(port_pos, rr * 0.72, 0.0, TAU, 20, Color(sage.r, sage.g, sage.b, 0.22 * dim), 1.6, true)
+	var copy_id: String = str(s.get("junkie_copy_id", "")).strip_edges()
+	if copy_id == "":
+		return
+	var tex: Texture2D = null
+	if _art != null and _art.has_method("item_tex"):
+		tex = _art.item_tex(copy_id)
+	if tex == null:
+		return
+	## Compact last-Common mini icon — top-right of the portrait plate.
+	var sz := Vector2(18, 18)
+	var badge_pos: Vector2 = port_pos + Vector2(plate_r * 0.52, -plate_r * 0.62)
+	var tin := Color("C8D4E0")
+	draw_circle(badge_pos, 12.0, Color("100e0c", 0.75 * dim))
+	draw_arc(badge_pos, 11.0, 0.0, TAU, 16, Color(tin.r, tin.g, tin.b, 0.95 * dim), 1.8, true)
+	draw_texture_rect(tex, Rect2(badge_pos - sz * 0.5, sz), false, Color(1, 1, 1, dim))
 
 
 func _draw_nope_badge(port_pos: Vector2, plate_r: float, dim: float, i: int, s: Dictionary = {}) -> void:
