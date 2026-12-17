@@ -13,7 +13,7 @@ static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
 		"poison", "spin", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "decay",
-		"gaze", "petrify", "curse", "shroud", "toll", "hex", "beggar",
+		"gaze", "petrify", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
 	])
 
