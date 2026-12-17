@@ -341,6 +341,10 @@ var _who_locked: Texture2D
 var _who_locked_deadly: Texture2D
 var _poison_badge_scale: Dictionary = {}
 var _poison_clear_t: Dictionary = {}
+## Wand of Nope temporary seat badge (Pixel 4-frame wag loop).
+var _nope_badge_scale: Dictionary = {}
+var _nope_clear_t: Dictionary = {}
+var _nope_badge_frames: Array = []
 var _aura_glyphs: Dictionary = {}
 var _bond_anim: Dictionary = {}
 var _bond_prev: Dictionary = {}
@@ -2620,6 +2624,8 @@ func _call_of_slice(i: int) -> String:
 	var s: Dictionary = slices[i]
 	if bool(s.get("silenced", false)):
 		return ""
+	if bool(s.get("noped", false)):
+		return "Nope'd"
 	var call_s: String = str(s.get("call_name", "")).strip_edges()
 	if call_s == "":
 		return ""
@@ -3594,16 +3600,27 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		rw = 3.0
 	elif highlight == "mark" and bool(s.get("markable", false)):
 		var mark_pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * 7.0))
+		var pv_mark: Dictionary = preview.get(i, preview.get(str(i), {}))
+		if typeof(pv_mark) != TYPE_DICTIONARY:
+			pv_mark = {}
+		## Wand of Nope telegraph: violet intent ring (distinct from green Neighbor mark).
+		var nope_aim: bool = bool(pv_mark.get("nope", false))
 		if is_hover and int(s.get("across", -1)) >= 0:
 			rim = Color("ffd84a")
 			rw = 4.2 + mark_pulse * 1.6
 		elif is_hover:
-			rim = Color("ffd84a")
+			rim = Color("ffd84a") if not nope_aim else Color("c9a0ff")
 			rw = 4.6 + mark_pulse * 1.8
+		elif nope_aim:
+			rim = Color("9b6ad6").lerp(Color("c9a0ff"), mark_pulse)
+			rw = 4.2 + mark_pulse * 2.0
 		else:
 			rim = Color("e8c36a").lerp(Color("8dcb8d"), 0.35)
 			rw = 4.0 + mark_pulse * 2.2
-		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, Color(1.0, 0.90, 0.40, 0.28 + 0.42 * mark_pulse), 3.5 + mark_pulse * 2.0, true)
+		var glow_col: Color = Color(1.0, 0.90, 0.40, 0.28 + 0.42 * mark_pulse)
+		if nope_aim:
+			glow_col = Color(0.72, 0.45, 0.95, 0.30 + 0.40 * mark_pulse)
+		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, glow_col, 3.5 + mark_pulse * 2.0, true)
 	elif str(s.get("kind", "")) == "monster":
 		var t: int = _plate_tier(s)
 		rim = Color("c08050")
@@ -3714,6 +3731,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 		var dust := Color(0.62, 0.58, 0.52, 0.55 * dim)
 		draw_circle(port_pos + Vector2(plate_r * 0.55, -plate_r * 0.55), 7.0, dust)
 		draw_arc(port_pos, plate_r + 4.0, 0.2, 1.4, 8, Color(0.78, 0.74, 0.68, 0.7 * dim), 2.0, true)
+	## Wand of Nope temporary seat badge (same footprint as poison drip).
+	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
+		_draw_nope_badge(port_pos, plate_r, dim, i, s)
 	var sid: String = str(s.get("special_id", ""))
 	if sid != "" and tex_special.has(sid) and _wheel_tex(i) == null:
 		var st: Texture2D = tex_special[sid]
@@ -4073,6 +4093,90 @@ func poison_badge_clear(index: int) -> void:
 		1.0,
 		0.0,
 		0.12
+	)
+
+
+func _ensure_nope_badge() -> void:
+	if not _nope_badge_frames.is_empty():
+		return
+	for i in 4:
+		var p := "res://assets/ui/anim/nope_badge_f%s.png" % i
+		if ResourceLoader.exists(p):
+			_nope_badge_frames.append(load(p) as Texture2D)
+
+
+func _nope_badge_local(i: int, big: bool = false, has_poison: bool = false) -> Vector2:
+	## Same top-right footprint as the poison drip; sit left of the drip when both show.
+	if i < 0 or i >= slices.size():
+		return Vector2.ZERO
+	var sp: Dictionary = _spoke(i)
+	var hp_pos: Vector2 = sp.get("hp", sp.get("port", Vector2.ZERO))
+	var base: Vector2 = hp_pos + Vector2(26.0 if big else 22.0, -16.0 if big else -14.0)
+	if has_poison:
+		base.x -= 24.0 if big else 20.0
+	return base
+
+
+func _draw_nope_badge(port_pos: Vector2, plate_r: float, dim: float, i: int, s: Dictionary = {}) -> void:
+	var sc: float = float(_nope_badge_scale.get(i, 1.0))
+	var clear_t: float = float(_nope_clear_t.get(i, 0.0))
+	var a: float = dim * (1.0 - clear_t)
+	if a <= 0.02:
+		return
+	_ensure_nope_badge()
+	var big: bool = i == facing_index
+	var has_poison: bool = _poison_n(s) > 0 if not s.is_empty() else false
+	var badge_pos: Vector2 = _nope_badge_local(i, big, has_poison)
+	if badge_pos == Vector2.ZERO:
+		badge_pos = port_pos + Vector2(plate_r * 0.55, -plate_r * 0.62)
+	var bob: float = 2.0 * sin(_glow_t * 4.0)
+	badge_pos.y += bob
+	var base_sz := Vector2(32, 32) if big else Vector2(28, 28)
+	var sz: Vector2 = base_sz * sc
+	var art_col := Color(1, 1, 1, a)
+	var ci := _d()
+	if not _nope_badge_frames.is_empty():
+		var fi: int = int(floor(_glow_t / 0.15)) % _nope_badge_frames.size()
+		var tex: Texture2D = _nope_badge_frames[fi]
+		var ink := Color("100e0c", a)
+		var rim: Vector2 = sz + Vector2(5, 5)
+		ci.draw_texture_rect(tex, Rect2(badge_pos - rim * 0.5, rim), false, ink)
+		ci.draw_texture_rect(tex, Rect2(badge_pos - sz * 0.5, sz), false, art_col)
+	else:
+		## Fallback circle if art failed to load.
+		draw_circle(badge_pos, 11.0 * sc, Color(0.55, 0.28, 0.78, 0.92 * a))
+
+
+func nope_badge_gain(index: int) -> void:
+	_nope_badge_scale[index] = 1.85
+	_nope_clear_t.erase(index)
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_badge_scale[index] = v
+			queue_redraw(),
+		1.85,
+		1.0,
+		0.22
+	)
+
+
+func nope_badge_clear(index: int) -> void:
+	_nope_clear_t[index] = 1.0
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_nope_clear_t[index] = v
+			queue_redraw(),
+		1.0,
+		0.0,
+		0.18
+	)
+	tw.tween_callback(func() -> void:
+		_nope_badge_scale.erase(index)
+		_nope_clear_t.erase(index)
 	)
 
 
@@ -4560,12 +4664,16 @@ func _who_ring_from_preview(i: int) -> bool:
 func shift_seat_fx(removed: int) -> void:
 	_poison_badge_scale = _shift_index_dict(_poison_badge_scale, removed)
 	_poison_clear_t = _shift_index_dict(_poison_clear_t, removed)
+	_nope_badge_scale = _shift_index_dict(_nope_badge_scale, removed)
+	_nope_clear_t = _shift_index_dict(_nope_clear_t, removed)
 	queue_redraw()
 
 
 func shift_seat_fx_insert(inserted: int) -> void:
 	_poison_badge_scale = _shift_index_dict_insert(_poison_badge_scale, inserted)
 	_poison_clear_t = _shift_index_dict_insert(_poison_clear_t, inserted)
+	_nope_badge_scale = _shift_index_dict_insert(_nope_badge_scale, inserted)
+	_nope_clear_t = _shift_index_dict_insert(_nope_clear_t, inserted)
 	queue_redraw()
 
 
@@ -4782,6 +4890,8 @@ func _title_metrics(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, cr
 	var call_s: String = str(s.get("call_name", "")).strip_edges()
 	if bool(s.get("silenced", false)):
 		call_s = COPY.text("status.silenced", "Silenced")
+	elif bool(s.get("noped", false)):
+		call_s = "Nope'd"
 	elif show_shift and str(s.get("card_id", "")) != "golem" and str(s.get("card_id", "")) != "wizard":
 		var shift_s: String = str(s.get("reminder", "")).strip_edges()
 		if shift_s == "" or shift_s == "---":

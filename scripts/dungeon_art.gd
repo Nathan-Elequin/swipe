@@ -151,6 +151,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
 	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wand_of_nope",
 	"res://assets/dungeon/fx/items/wrecking_ball",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
@@ -267,6 +268,7 @@ const ITEM_PNG := {
 	"bounty_done": "res://assets/dungeon/items/bounty_completed.png",
 	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
 	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
+	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
