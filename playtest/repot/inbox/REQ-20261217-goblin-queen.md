@@ -3,6 +3,7 @@ id: REQ-20261217-goblin-queen
 status: open
 priority: normal
 branch: cursor/goblin-queen-boss-98ab
+tip_sha: e2533ae6
 created: 2026-12-17T07:00:00Z
 created_by: cloud-agent
 viewport: 1680x1040
