@@ -110,6 +110,24 @@ const ITEMS = {
                         if (want > s.hp) heal(s, want - s.hp); else if (want < s.hp) loseHp(s, s.hp - want);
                       }
                       spend(s); } },
+  wrecking_ball:  { rank: 2, atk: true, num: () => 5, use: (s) => {                         // Attack 5 until any Defeat; overkill hits you. Cap 10.
+                      let over = 0;
+                      for (let swing = 0; swing < 10 && !s.dead; swing++) {
+                        const m = enemy(s);
+                        if (!m || m.hp <= 0) break;
+                        const before = m.hp;
+                        hit(s, 5);
+                        if (s.dead) { spend(s); return; }
+                        const landed = (s.fight.lastHit && s.fight.lastHit.landed) || 0;
+                        const now = s.wheel[s.facing];
+                        if (now && now.hp <= 0 && before > 0) {
+                          over = Math.max(0, landed - before);
+                          break;
+                        }
+                        if (atkImmune(m) || landed <= 0) continue;
+                      }
+                      if (!s.dead && over > 0) takeAtk(s, over);
+                      spend(s); } },
   blood_chalice:  { rank: 1, can: (s) => s.lastHpLost > 0, num: (s) => s.lastHpLost || 0,       // Heal = the HP you most recently lost.
                     use: (s) => { heal(s, s.lastHpLost); spend(s); } },
   double_buckler: { rank: 1, blkItem: true, can: (s) => s.bucklerSeen, num: (s) => s.bucklerSeen ? s.lastAttackerAtk : 0,   // Block = Attack of the last enemy that attacked you.

@@ -269,9 +269,22 @@ static func repeat_dur_scale(rep_index: int, floor_scale: float = 0.125) -> floa
 	return maxf(floor_scale, pow(0.5, float(rep_index)))
 
 
+## Wrecking Ball swing scale: each swing is 50% faster than the previous (duration × 2/3),
+## not Shark's half-per-repeat. rep 0 → 1.0x, rep 1 → 2/3, rep 2 → 4/9, …
+static func wrecking_dur_scale(rep_index: int, floor_scale: float = 0.05) -> float:
+	if rep_index <= 0:
+		return 1.0
+	return maxf(floor_scale, pow(2.0 / 3.0, float(rep_index)))
+
+
 ## Scale a base beat by `repeat_dur_scale`, never below `min_s`.
 static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
 	return maxf(min_s, base_s * repeat_dur_scale(rep_index))
+
+
+## Scale a base beat by `wrecking_dur_scale`, never below `min_s`.
+static func wrecking_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
+	return maxf(min_s, base_s * wrecking_dur_scale(rep_index))
 
 
 ## Per-monster presentation: slash portrait once at chain start, then hit beats only.

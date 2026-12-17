@@ -93,6 +93,12 @@ a `kind` of their own.
 3. `_item_rule`: the inspect text. The card text from the catalog is shown as the body.
 4. The lists of kinds near `_item_view` that say which family it belongs to (Attack, Block).
 
+**Multi-swing Attack items** (Wrecking Ball, `atk_wrecking`): each swing must go through
+`_deal_atk_at` so Bodyguard, Prism, immunities, and on-hit effects stay live. Cap the
+loop, apply overkill through `_player_take_atk` (not `_bleed`), fire `_count_item_use` /
+`_commit_after_item_use` once after the loop, and add a duration helper in
+`scripts/fx/juice_combat.gd` when the swing speed is not Shark's half-per-repeat.
+
 **A plain monster** (HP and Attack only) needs no code.
 
 **A monster with an ability** needs hooks in `scripts/main.gd`. Find a monster with a

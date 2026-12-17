@@ -428,6 +428,28 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "wrecking_ball",
+			"says": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"scene": {
+				"hand": [
+					"wrecking_ball"
+				],
+				"hp": 6,
+				"blk": 0,
+				"face_hp": 7,
+				"face_atk": 3
+			},
+			"do": [
+				{
+					"use": "wrecking_ball"
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"hp": 3
+			}
 		}
 	],
 	"doc": [

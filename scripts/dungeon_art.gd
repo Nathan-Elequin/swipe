@@ -186,6 +186,7 @@ const ITEM_PNG := {
 	"counting_beads": "res://assets/dungeon/items/counting_beads.png",
 	"abacus": "res://assets/dungeon/items/abacus.png",
 	"cleaver": "res://assets/dungeon/items/cleaver.png",
+	"wrecking_ball": "res://assets/dungeon/items/wrecking_ball.png",
 	"crowbar": "res://assets/dungeon/items/crowbar.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",

@@ -4883,6 +4883,46 @@
 			"type": "I"
 		},
 		{
+			"ability": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "atk",
+			"count": 1,
+			"defined": "",
+			"exceptions": "",
+			"explainer": "Attack 5 again and again until any enemy is Defeated (max 10 swings). Damage past their HP hits you.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Each swing is a normal 5 Attack on the facing enemy through the live Attack path (Bodyguard, Prism, immunities, on-hit). Stop when any enemy is Defeated. Overkill (landed Attack minus HP before the hit) hits the player via Attack damage (Block absorbs). Cap 10 swings. Item-use triggers fire once after the loop. Consumed on use.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "wrecking_ball",
+			"log_hint": "Attack 5, repeats until Defeat",
+			"mode_pool": "all",
+			"name": "Wrecking Ball",
+			"notes": "Wrecking Ball locked spec 2026-12-17. Design traits -Even -Cap are matrix marks only.",
+			"ops": {
+				"kind": "atk_wrecking",
+				"n": 5,
+				"cap": 10
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Repeats until a Defeat. Overkill hits you.",
+			"review": "polish",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "I"
+		},
+		{
 			"ability": "Attack 4, then set your HP equal to the Enemy's HP",
 			"atk_base": null,
 			"atk_formula": "",
