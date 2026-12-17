@@ -283,6 +283,7 @@ const MONSTER_FACES := {
 	"needleback": "R",
 	"gelatinous_cube": "R",
 	"gargoyle": "R",
+	"ice_queen": "R",
 	"kobold_trapper": "R",
 	"clockwork_knight": "R",
 	"beggar": "R",
@@ -359,6 +360,8 @@ const MONSTER_PNG := {
 	"merchant": "res://assets/dungeon/extra/merchant.png",
 	"harpy": "res://assets/dungeon/extra/harpy.png",
 	"gargoyle": "res://assets/dungeon/extra/gargoyle.png",
+	## Placeholder until Pixel ships Ice Queen art (Gemini + Neon). Reuses Gargoyle sprite.
+	"ice_queen": "res://assets/dungeon/extra/gargoyle.png",
 	"clockwork_knight": "res://assets/dungeon/extra/clockwork_knight.png",
 	"golem": "res://assets/dungeon/extra/golem.png",
 	"ogre": "res://assets/dungeon/extra/ogre.png",

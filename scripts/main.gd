@@ -302,6 +302,7 @@ const MONSTER_SPECIAL := {
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
 	"gargoyle": {"id": "petrify"},
+	"ice_queen": {"id": "blizzard"},
 	"harpy": {"id": "interrupt"},
 	"kobold_trapper": {"id": "hunter_mark"},
 	"bear_trap": {"id": "bear_trap"},
@@ -1298,6 +1299,7 @@ func _load_textures() -> void:
 		"needleback": _tex("res://assets/icons/link.svg"),
 		"gelatinous_cube": _tex("res://assets/icons/layers.svg"),
 		"gargoyle": _tex("res://assets/icons/mountain.svg"),
+		"ice_queen": _tex("res://assets/icons/mountain.svg"),
 		"harpy": _tex("res://assets/icons/sparkles.svg"),
 		"kobold_trapper": _tex("res://assets/icons/users.svg"),
 		"clockwork_knight": _tex("res://assets/icons/rotate.svg"),
@@ -13912,6 +13914,8 @@ func _on_spin() -> void:
 			return
 		if str(m.get("card_id", "")) == "gargoyle":
 			await _petrify_best_atk()
+		if str(m.get("card_id", "")) == "ice_queen":
+			await _blizzard_petrify_attacks()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -26665,6 +26669,52 @@ func _petrify_best_atk() -> void:
 		await card.set_petrified(true, false, 0, true, "gargoyle")
 	if sfx:
 		sfx.play_event(&"status.petrify")
+	_refresh()
+
+
+## Ice Queen Blizzard: Attack Item classifier for petrify-all.
+## Bola is Attack only while `_bola_outcome()` is "damage" (not Defeat/Silence/noop).
+func _item_is_blizzard_attack(it: Dictionary) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if _item_stoned(it) or bool(it.get("spent", false)):
+		return false
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	if kind == "bola" or str(it.get("card_id", "")) == "bola":
+		return _bola_outcome() == "damage"
+	return _item_atk_score(it) >= 0
+
+
+## Ice Queen On-Spin: petrify every current Attack Item, beam + stone VFX each.
+func _blizzard_petrify_attacks() -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "ice_queen" or _is_silenced(m):
+		return
+	var picks: Array = []
+	for it in hotbar:
+		if _item_is_blizzard_attack(it):
+			picks.append(it)
+	if picks.is_empty():
+		_log("on_spin", "blizzard none")
+		return
+	var first_dest: Vector2 = _item_card_global(int(picks[0].get("uid", -1)))
+	# Slash portrait once, then beam + stone creep on each Attack Item.
+	await _announce_slice(facing_index, first_dest, false, false)
+	for it in picks:
+		if _item_stoned(it):
+			continue
+		it["petrified"] = true
+		_log("on_spin", "blizzard %s" % str(it.get("name", "?")))
+		var dest: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		await _petrify_beam(dest, 0.28)
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "gargoyle")
+		if sfx:
+			sfx.play_event(&"status.petrify")
 	_refresh()
 
 

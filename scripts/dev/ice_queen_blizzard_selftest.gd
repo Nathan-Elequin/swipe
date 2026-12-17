@@ -1,0 +1,213 @@
+extends SceneTree
+## Ice Queen Blizzard — catalog + On-Spin petrify-all Attack Items; Bola only on damage face.
+## Run: godot --headless --path . --script res://scripts/dev/ice_queen_blizzard_selftest.gd
+
+const LIB := preload("res://scripts/dev/every_card_lib.gd")
+const OK_MARK := "ICE_QUEEN_BLIZZARD_OK"
+const FAIL_MARK := "ICE_QUEEN_BLIZZARD_FAIL"
+
+var lib
+
+
+func _initialize() -> void:
+	lib = LIB.new()
+	if not await lib.boot(self):
+		print("FAIL main did not boot")
+		print(FAIL_MARK)
+		quit(1)
+		return
+	var code := 0
+	code = maxi(code, _catalog_contracts())
+	code = maxi(code, _source_wired())
+	code = maxi(code, await _petrifies_attack_skips_boot())
+	code = maxi(code, await _bola_damage_yes_silence_no())
+	code = maxi(code, await _silence_stops_blizzard())
+	if code != 0:
+		print(FAIL_MARK)
+		quit(code)
+		return
+	print(OK_MARK)
+	quit(0)
+
+
+func _catalog_contracts() -> int:
+	var cat: Dictionary = _load_json("res://data/catalog.json")
+	var row: Dictionary = {}
+	for m in cat.get("monsters", []):
+		if str(m.get("id", "")) == "ice_queen":
+			row = m
+			break
+	if row.is_empty():
+		return _fail("catalog: missing ice_queen")
+	if str(row.get("name", "")) != "Ice Queen":
+		return _fail("catalog: name")
+	if str(row.get("call_name", "")) != "Blizzard":
+		return _fail("catalog: call_name")
+	if str(row.get("ability", "")) != "When you Spin me, I Petrify all of your Attack Items.":
+		return _fail("catalog: ability text")
+	if str(row.get("ability", "")).find("ATK") >= 0:
+		return _fail("catalog: ability must not say ATK")
+	if str(row.get("explainer", "")).find("ATK") >= 0:
+		return _fail("catalog: explainer must not say ATK")
+	if int(row.get("hp_base", 0)) != 2:
+		return _fail("catalog: hp_base")
+	if int(row.get("atk_base", 0)) != 5:
+		return _fail("catalog: atk_base")
+	if int(row.get("tier", 0)) != 1:
+		return _fail("catalog: tier")
+	if int(row.get("pool", 0)) != 2:
+		return _fail("catalog: pool")
+	if str(row.get("status", "")) != "live":
+		return _fail("catalog: status")
+	var run: Dictionary = _load_json("res://data/runtime.json")
+	if not (run.get("monsters", []) as Array).has("ice_queen"):
+		return _fail("runtime: ice_queen not live")
+	var lore: Dictionary = _load_json("res://data/lore.json")
+	var lore_row: Dictionary = (lore.get("monsters", {}) as Dictionary).get("ice_queen", {})
+	if lore_row.is_empty():
+		return _fail("lore: missing ice_queen")
+	print("  ok  catalog_contracts")
+	return 0
+
+
+func _source_wired() -> int:
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	if src.find('"ice_queen": {"id": "blizzard"}') < 0:
+		return _fail("source: MONSTER_SPECIAL blizzard")
+	if src.find("func _blizzard_petrify_attacks(") < 0:
+		return _fail("source: missing _blizzard_petrify_attacks")
+	if src.find("func _item_is_blizzard_attack(") < 0:
+		return _fail("source: missing _item_is_blizzard_attack")
+	if src.find('await _blizzard_petrify_attacks()') < 0:
+		return _fail("source: On-Spin must call Blizzard")
+	var fn_i: int = src.find("func _item_is_blizzard_attack(")
+	var body: String = src.substr(fn_i, 700)
+	if body.find('_bola_outcome() == "damage"') < 0:
+		return _fail("source: Bola must gate on damage outcome")
+	if body.find("_item_atk_score(it) >= 0") < 0:
+		return _fail("source: Attack Items use _item_atk_score")
+	var bliz_i: int = src.find("func _blizzard_petrify_attacks(")
+	var bliz: String = src.substr(bliz_i, 1200)
+	if bliz.find("_is_silenced(m)") < 0:
+		return _fail("source: Silence must stop Blizzard")
+	if bliz.find('await _petrify_beam(') < 0:
+		return _fail("source: must fire petrify beam")
+	print("  ok  source_wired")
+	return 0
+
+
+func _petrifies_attack_skips_boot() -> int:
+	## Longbow is Attack; Da Boot is Defeat Cheese — only Longbow stones.
+	if not lib.stage(
+		["ice_queen", "goblin", "skeleton", "bandit", "wizard", "ogre"],
+		"ice_queen",
+		["longbow", "da_boot", "shield"]
+	):
+		return _fail("attack: could not stage")
+	var main: Node = lib.main
+	await main._blizzard_petrify_attacks()
+	var longbow: Dictionary = _hot_by_id(main, "longbow")
+	var boot: Dictionary = _hot_by_id(main, "da_boot")
+	var shield: Dictionary = _hot_by_id(main, "shield")
+	if longbow.is_empty() or not bool(longbow.get("petrified", false)):
+		return _fail("attack: longbow should petrify")
+	if boot.is_empty() or bool(boot.get("petrified", false)):
+		return _fail("attack: da_boot must stay free")
+	if shield.is_empty() or bool(shield.get("petrified", false)):
+		return _fail("attack: block shield must stay free")
+	print("  ok  petrifies_attack_skips_boot")
+	return 0
+
+
+func _bola_damage_yes_silence_no() -> int:
+	## Damage face (Ice Queen HP > bola hit) → petrify. Lethal/Silence face → leave alone.
+	if not lib.stage(
+		["ice_queen", "goblin", "skeleton", "bandit", "wizard", "ogre"],
+		"ice_queen",
+		["bola"]
+	):
+		return _fail("bola_dmg: could not stage")
+	var main: Node = lib.main
+	var iq: int = _find_id(main, "ice_queen")
+	if iq < 0:
+		return _fail("bola_dmg: missing ice_queen")
+	## Force a non-lethal damage telegraph.
+	main.wheel[iq]["hp"] = 99
+	main.wheel[iq]["spin_locked"] = true
+	if str(main._bola_outcome()) != "damage":
+		return _fail("bola_dmg: expected damage outcome at high HP")
+	await main._blizzard_petrify_attacks()
+	var bola: Dictionary = _hot_by_id(main, "bola")
+	if bola.is_empty() or not bool(bola.get("petrified", false)):
+		return _fail("bola_dmg: Bola should petrify on damage face")
+
+	if not lib.stage(
+		["ice_queen", "goblin", "skeleton", "bandit", "wizard", "ogre"],
+		"ice_queen",
+		["bola", "longbow"]
+	):
+		return _fail("bola_sil: could not stage")
+	main = lib.main
+	iq = _find_id(main, "ice_queen")
+	## Lethal → Silence/Defeat telegraph (HP 1, bola hits for 4).
+	main.wheel[iq]["hp"] = 1
+	main.wheel[iq]["spin_locked"] = true
+	var face: String = str(main._bola_outcome())
+	if face == "damage":
+		return _fail("bola_sil: expected non-damage outcome at HP 1, got damage")
+	await main._blizzard_petrify_attacks()
+	bola = _hot_by_id(main, "bola")
+	var longbow: Dictionary = _hot_by_id(main, "longbow")
+	if bola.is_empty() or bool(bola.get("petrified", false)):
+		return _fail("bola_sil: Bola must stay free on Defeat/Silence face (got %s)" % face)
+	if longbow.is_empty() or not bool(longbow.get("petrified", false)):
+		return _fail("bola_sil: longbow should still petrify")
+	print("  ok  bola_damage_yes_silence_no")
+	return 0
+
+
+func _silence_stops_blizzard() -> int:
+	if not lib.stage(
+		["ice_queen", "goblin", "skeleton", "bandit", "wizard", "ogre"],
+		"ice_queen",
+		["longbow"]
+	):
+		return _fail("silence: could not stage")
+	var main: Node = lib.main
+	var iq: int = _find_id(main, "ice_queen")
+	if iq < 0:
+		return _fail("silence: missing ice_queen")
+	main._mark_silenced(main.wheel[iq], true)
+	await main._blizzard_petrify_attacks()
+	var longbow: Dictionary = _hot_by_id(main, "longbow")
+	if longbow.is_empty() or bool(longbow.get("petrified", false)):
+		return _fail("silence: Blizzard must not petrify while silenced")
+	print("  ok  silence_stops_blizzard")
+	return 0
+
+
+func _hot_by_id(main: Node, id: String) -> Dictionary:
+	for it in main.hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == id:
+			return it
+	return {}
+
+
+func _find_id(main: Node, id: String) -> int:
+	for i in main.wheel.size():
+		if str(main.wheel[i].get("card_id", "")) == id:
+			return i
+	return -1
+
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+func _fail(msg: String) -> int:
+	print("FAIL %s" % msg)
+	return 1

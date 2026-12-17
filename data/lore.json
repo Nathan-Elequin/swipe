@@ -1235,8 +1235,14 @@
 			"name_ref": "Zombie",
 			"status": "live",
 			"words": 54.0
+		},
+		"ice_queen": {
+			"entry": "A frost crown and a gaze that hates anything sharp. When the wheel turns onto her, every Attack Item in your belt goes to stone until you Spin again. I once kept a butter knife. She left it alone. That felt personal.",
+			"name_ref": "Ice Queen",
+			"status": "live",
+			"words": 48.0
 		}
 	},
 	"status": "DRAFT for Nathan (Jam-reviewed 2026-10-17)",
-	"updated": "2026-12-15"
+	"updated": "2026-12-17"
 }

@@ -205,6 +205,10 @@
       "gargoyle": {
         "ability": "mon.ability.gargoyle"
       },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen"
+      },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
       },
@@ -418,8 +422,7 @@
         "use": "item.use.left_bracer"
       },
       "lollipop": {
-        "use": "item.use.lollipop"
-      ,
+        "use": "item.use.lollipop",
         "heal": "lollipop_heal",
         "drop": "lollipop_drop"
       },
@@ -634,6 +637,10 @@
       "gargoyle": {
         "special": "status.petrify",
         "ability": "mon.ability.gargoyle"
+      },
+      "ice_queen": {
+        "special": "status.petrify",
+        "ability": "mon.ability.ice_queen"
       },
       "glass_asp": {
         "ability": "mon.ability.glass_asp"
@@ -5562,6 +5569,21 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.ice_queen": {
+      "files": [
+        "mon_ability_gargoyle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Placeholder: reuse Gargoyle ability until Ice Queen SFX ships."
     },
     "mon.ability.gelatinous_cube": {
       "files": [
