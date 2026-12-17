@@ -2610,7 +2610,7 @@
 			"exceptions": "",
 			"explainer": "Your HP becomes the lowest HP among living Monsters on the wheel, up to 6. Going down counts as losing HP; going up counts as healing.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

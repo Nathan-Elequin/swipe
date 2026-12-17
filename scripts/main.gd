@@ -19215,30 +19215,53 @@ func _use_lollipop(it: Dictionary) -> void:
 	var change: Dictionary = P1.lifelink_change(hp, source, HP_MAX)
 	var kind: String = str(change.get("kind", "none"))
 	_log("on_resolve", "Lollipop %s → %s" % [source, kind])
+	## Pixel pack: heal / drop / fizzle VFX on the hub hearts; heal/drop SFX with the matching strip.
+	## Use SFX already fired in _announce_item_use (item.use.lollipop → lollipop_use).
 	if kind == "heal":
+		_play_lollipop_fx("lollipop_heal", &"lollipop_heal")
 		await _present_player_heal(int(change.get("n", 0)), it, false)
 	elif kind == "bleed":
+		_play_lollipop_fx("lollipop_drop", &"lollipop_drop")
 		if await _bleed(int(change.get("n", 0))):
 			it["spent"] = true
 			await _count_item_use()
 			_toss_item(int(it["uid"]), false)
 			return
 	else:
-		## Equal: still usable and spent. Small fizzle (same beat as at-cap heal).
+		## Equal: still usable and spent. Fizzle VFX (use SFX already played).
+		_play_lollipop_fx("lollipop_fizzle", &"")
 		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("play_update_pulse"):
 			card.play_update_pulse("mint")
 		elif card != null and card.has_method("bounce"):
 			card.bounce()
-		_play_heal_sparkle()
-		if sfx:
-			sfx.play_event(&"heal.gain", {"n": 0})
 		if get_tree() and not _qa_instant():
 			await get_tree().create_timer(0.16).timeout
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
 	_sync_wheel_stats()
+
+
+## Lollipop resolve FX: 6-frame strip at 14 fps, centred on hub hearts (4x). Optional SFX cue.
+func _play_lollipop_fx(stem: String, cue: StringName) -> void:
+	var at: Vector2 = _hub_hp_pos()
+	if at == Vector2.ZERO and hearts_box != null:
+		at = hearts_box.get_global_rect().get_center()
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _item_card_global(-1)
+	if cue != &"" and sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(cue)
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty() or at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, 4.0, 14.0, false, 47)
 
 
 func _use_miasma(it: Dictionary) -> void:

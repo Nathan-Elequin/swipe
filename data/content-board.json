@@ -507,7 +507,10 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1
+			"tier": 1,
+			"flags": {
+				"art": true
+			}
 		},
 		{
 			"ability": "This gains +1 Attack for each Item you discard.",
