@@ -256,6 +256,7 @@ const ITEM_OPS := {
 	"blood_pact": {"kind": "blood_pact", "n": 2},
 	"swift_sneaks": {"kind": "move2_keep", "n": 2},
 	"shardplate": {"kind": "shardplate"},
+	"anchor": {"kind": "anchor"},
 	"love_potion": {"kind": "love_potion"},
 	"tesla_coil": {"kind": "tesla_coil"},
 	"padlock": {"kind": "padlock_deck"},
@@ -1385,6 +1386,7 @@ func _load_textures() -> void:
 		"blood_pact": _tex("res://assets/icons/droplet.svg"),
 		"swift_sneaks": _tex("res://assets/icons/sparkles.svg"),
 		"shardplate": _tex("res://assets/icons/shield.svg"),
+		"anchor": _tex("res://assets/icons/shield.svg"),
 		"love_potion": _tex("res://assets/icons/heart.svg"),
 		"tesla_coil": _tex("res://assets/icons/trending.svg"),
 		"padlock": _tex("res://assets/icons/ban.svg"),
@@ -5847,6 +5849,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 		it["keep_after"] = false
 		it["siphon_blk"] = 0
 		it["shard_blk"] = 0
+		it["anchor_blk"] = 0
 		if str(it.get("card_id", "")) == "lantern":
 			_lantern_set_n(it, 1)
 		if str(it.get("card_id", "")) == "echo_bell":
@@ -9945,6 +9948,7 @@ func _make_item(id: String) -> Dictionary:
 		"keep_after": false,
 		"siphon_blk": 0,
 		"shard_blk": 0,
+		"anchor_blk": 0,
 		"pack_tier": int(card.get("tier", 0)),
 		"pack_kind": "starter" if str(card.get("rarity", "starter")) == "starter" else "draft",
 		"petrified": false,
@@ -16395,6 +16399,17 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _gain_blk(sn)
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [sn, blk])
+		"anchor":
+			## Cash stored Block on play; discarded after (no Keep). Same shape as Captain's Wheel.
+			var an: int = int(it.get("anchor_blk", 0))
+			if an <= 0:
+				_log("on_item_use", "cannot")
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			await _gain_blk(an)
+			_log("on_item_use", str(it["name"]))
+			_log("blk", "+%s  →  %s" % [an, blk])
 		"smoke":
 			# item.use.smoke_bomb already fired in _announce_item_use.
 			it["spent"] = true
@@ -22074,6 +22089,65 @@ func _captain_wheel_on_left_step() -> void:
 			sfx.play_event(&"blk.gain", {"n": 2})
 
 
+func _anchor_on_move_step() -> void:
+	## +3 stored Block and Petrify on every wheel Move (_shift_facing step).
+	## Spin and Flee do not call this. Further Moves while Petrified still grow.
+	## Petrified look uses ItemCard.set_petrified() via _apply_item_stone_look — never swap PNG.
+	var grew := false
+	var grown_uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "anchor":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		it["anchor_blk"] = int(it.get("anchor_blk", 0)) + 3
+		it["petrified"] = true
+		it["petrify_n"] = 0
+		_log("var", "Anchor BLK %s (Petrify)" % it["anchor_blk"])
+		grew = true
+		grown_uids.append(int(it.get("uid", -1)))
+	if not grew:
+		return
+	_hotbar_sig = ""
+	_refresh()
+	var from_move: Vector2 = _moves_count_pos()
+	for uid in grown_uids:
+		var card: Control = _hotbar_card_by_uid(int(uid))
+		var card_at: Vector2 = _item_card_global(int(uid))
+		if card_at == Vector2.ZERO and card != null:
+			card_at = _card_center(card)
+		if from_move != Vector2.ZERO and card_at != Vector2.ZERO:
+			await _radiate_causal(from_move, card_at, "gift_shield", true, "")
+		if card == null:
+			continue
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse("blk")
+		## Grow VFX on the card (~70 ms/frame, 32→4x). SFX: clank + petrify crack.
+		_play_anchor_fx("anchor_grow", card_at)
+		if sfx and sfx.has_method("play_event"):
+			sfx.play_event(&"anchor_grow_clank")
+			sfx.play_event(&"anchor_petrify_crack")
+
+
+## Anchor item FX: 6-frame strips at ~70 ms/frame, drawn at 4x like other item FX.
+func _play_anchor_fx(stem: String, at: Vector2) -> void:
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	## 1000/70 ≈ 14.286 fps — matches Pixel's ~70 ms/frame timing.
+	FX_ONESHOT.play(self, frames, at, 4.0, 1000.0 / 70.0, false, 45)
+
+
 func _shuriken_dir_of(it: Dictionary) -> int:
 	var src: Dictionary = it
 	if str(it.get("card_id", "")) == "echo_bell":
@@ -24029,6 +24103,8 @@ func _item_grants_block(it: Dictionary) -> bool:
 		return true
 	if kind == "shardplate":
 		return true
+	if kind == "anchor":
+		return true
 	if kind == "choose":
 		var opts: Variant = _ops_of(it).get("options", [])
 		if typeof(opts) == TYPE_ARRAY:
@@ -25531,7 +25607,7 @@ func _echo_flatten_kind(kind: String, shield_face: String) -> String:
 	match kind:
 		"atk_hp_loss", "atk_alt_24", "atk_echo", "atk_discard", "atk_7_items", "atk_exact_keep":
 			return "atk"
-		"blk_siphon", "blk_from_hp", "blk_from_highest_atk", "blk_last_atk", "blk_from_atk", "blk_keep", "blk_even_keep", "blk_min_hp", "blk_neighbor", "blk_pain_mail", "shardplate":
+		"blk_siphon", "blk_from_hp", "blk_from_highest_atk", "blk_last_atk", "blk_from_atk", "blk_keep", "blk_even_keep", "blk_min_hp", "blk_neighbor", "blk_pain_mail", "shardplate", "anchor":
 			return "blk"
 		"heal_keep", "heal_kills", "heal_swap_keep":
 			return "heal"
@@ -25569,6 +25645,7 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		"siphon_blk": frozen_n if kind == "blk_siphon" else int(it.get("siphon_blk", 0)),
 		"shard_blk": frozen_n if kind == "shardplate" else int(it.get("shard_blk", 0)),
 		"pain_n": frozen_n if oid == "pain_mail" else int(it.get("pain_n", 0)),
+		"anchor_blk": frozen_n if kind == "anchor" else int(it.get("anchor_blk", 0)),
 		"move_dir": int(it.get("move_dir", -1)),
 		"echo_silent": true,
 		"echo_frozen_n": frozen_n,
@@ -25591,7 +25668,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "pain_mail":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "pain_mail":
 			return true
 	return false
 
@@ -29246,7 +29323,9 @@ func _play_item_utility_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void:
 		at = _item_card_global(int(it.get("uid", -1)))
 	if at == Vector2.ZERO:
 		at = _hub_hp_pos()
-	FX_ONESHOT.play(self, frames, at, 4.0, 12.0, false, 45)
+	## Anchor cash-out strip is timed at ~70 ms/frame (same as grow).
+	var fps: float = 1000.0 / 70.0 if cid == "anchor" else 12.0
+	FX_ONESHOT.play(self, frames, at, 4.0, fps, false, 45)
 
 
 ## Batch B #16 — heal sparkle over hub hearts. Non-blocking.
@@ -31459,6 +31538,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"shardplate":
 			## Captain's Wheel — grows when you move left.
 			return [[_fg("icon", "", "", "", "", "when_move_left"), _fg("shield", n)]]
+		"anchor":
+			## Grows +3 Block and Petrifies on every wheel Move.
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("shield", n)]]
 		"love_potion":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "random"), _fg("heart")]]
 		"sai":
@@ -32129,6 +32211,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting and int(it.get("shard_blk", 0)) > 0
+		"anchor":
+			out["kind"] = "BLK"
+			out["n"] = int(it.get("anchor_blk", 0))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and int(it.get("anchor_blk", 0)) > 0
 		"passive":
 			out["kind"] = "PASSIVE"
 			out["number"] = ""
@@ -32903,7 +32991,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 	var view: Dictionary = _item_view(it)
 	var n: int = int(view.get("n", 0))
 	match kind:
-		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_pain_mail", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate":
+		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_pain_mail", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate", "anchor":
 			if bool(view.get("can_use", false)):
 				var gain_n: int = maxi(0, n)
 				if _twins_double_blk(gain_n):
@@ -33888,6 +33976,12 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"shardplate":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s) +2 per Move Left" % _bb(blk_c, "BLK")
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no block stored yet."
+		"anchor":
+			out["value"] = _value_bb("Block", str(live), blk_c)
+			out["equation"] = "(%s) +3 per Move" % _bb(blk_c, "BLK")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
@@ -37345,6 +37439,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	await _headstrong_on_face(dest)
 	if dir == 1:
 		await _captain_wheel_on_left_step()
+	await _anchor_on_move_step()
 	return true
 
 
