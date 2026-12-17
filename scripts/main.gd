@@ -425,6 +425,8 @@ var silenced: Dictionary = {}
 ## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
 ## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
 var nope_silenced: Dictionary = {}
+## How long the Wand of Nope finger wag holds the player before control comes back.
+const NOPE_WAG_HOLD_SEC := 1.0
 var session_log = SESSION_LOG.new()
 var pending_feed: Dictionary = {}
 var _bell_wait: bool = false
@@ -17767,14 +17769,15 @@ func _play_wand_of_nope_fx(index: int) -> void:
 	var poof: Array = art_loader.fx_frames("nope_poof") if art_loader.has_method("fx_frames") else []
 	if not poof.is_empty():
 		await FX_ONESHOT.await_play(get_tree(), self, poof, at, 4.0, 14.0, 47)
-	## Wag linger ~1s (6 frames @ ~6 fps), then dissolve into the seat badge.
+	## Wag (12 frames @ 6 fps = 2 s) keeps playing, but control comes back halfway
+	## through it (Nathan 2026-12-17: about 50% faster). The badge settles after.
 	if sfx:
 		sfx.play_event(&"item.fx.wand_of_nope.wag")
 	var wag: Array = art_loader.fx_frames("nope_wag") if art_loader.has_method("fx_frames") else []
 	if not wag.is_empty():
-		await FX_ONESHOT.await_play(get_tree(), self, wag, at, 3.5, 6.0, 48)
-	elif get_tree() != null:
-		await get_tree().create_timer(1.0).timeout
+		FX_ONESHOT.play(self, wag, at, 3.5, 6.0, false, 48)
+	if get_tree() != null:
+		await get_tree().create_timer(NOPE_WAG_HOLD_SEC).timeout
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
@@ -33611,8 +33614,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Poison = lowest monster HP on the wheel → either + heart tip.
 			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
 		"lollipop":
-			## Absolute HP target = lowest monster HP on the wheel → heart + either tip.
-			return [[_fg("heart", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
+			## Sets your HP to a number, like Napalm: "you, heart =2". A bare "2" read as Heal 2.
+			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "=?")]]
 		"blood_pact":
 			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
@@ -34351,7 +34354,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"lollipop":
 			out["kind"] = "HP"
 			out["n"] = _lollipop_target(it) if fighting else 0
-			out["number"] = str(out["n"]) if fighting and int(out["n"]) > 0 else ""
+			out["number"] = "=%s" % out["n"] if fighting and int(out["n"]) > 0 else ""
 			out["note"] = ""
 			out["can_use"] = fighting and int(out["n"]) > 0
 		"bag_marbles":
