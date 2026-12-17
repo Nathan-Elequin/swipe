@@ -110,14 +110,42 @@ const ITEMS = {
                         if (want > s.hp) heal(s, want - s.hp); else if (want < s.hp) loseHp(s, s.hp - want);
                       }
                       spend(s); } },
+  wrecking_ball:  { rank: 2, atk: true, num: () => 5, use: (s) => {                         // Attack 5 until any Defeat; overkill hits you. Cap 10.
+                      let over = 0;
+                      for (let swing = 0; swing < 10 && !s.dead; swing++) {
+                        const m = enemy(s);
+                        if (!m || m.hp <= 0) break;
+                        const before = m.hp;
+                        hit(s, 5);
+                        if (s.dead) { spend(s); return; }
+                        const landed = (s.fight.lastHit && s.fight.lastHit.landed) || 0;
+                        const now = s.wheel[s.facing];
+                        if (now && now.hp <= 0 && before > 0) {
+                          over = Math.max(0, landed - before);
+                          break;
+                        }
+                        if (atkImmune(m) || landed <= 0) continue;
+                      }
+                      if (!s.dead && over > 0) takeAtk(s, over);
+                      spend(s); } },
   blood_chalice:  { rank: 1, can: (s) => s.lastHpLost > 0, num: (s) => s.lastHpLost || 0,       // Heal = the HP you most recently lost.
                     use: (s) => { heal(s, s.lastHpLost); spend(s); } },
+  lollipop:       { rank: 1, can: (s) => s.wheel.some(m => m.hp > 0), num: (s) => {            // Set your HP to the lowest living Monster HP (cap 6).
+                      const live = s.wheel.filter(m => m.hp > 0).map(m => m.hp);
+                      return live.length ? Math.min(...live) : 0; },
+                    use: (s) => {
+                      const live = s.wheel.filter(m => m.hp > 0).map(m => m.hp);
+                      if (!live.length) return;
+                      const want = Math.min(HP_MAX, Math.min(...live));
+                      if (want > s.hp) heal(s, want - s.hp);
+                      else if (want < s.hp) loseHp(s, s.hp - want);
+                      spend(s); } },
   double_buckler: { rank: 1, blkItem: true, can: (s) => s.bucklerSeen, num: (s) => s.bucklerSeen ? s.lastAttackerAtk : 0,   // Block = Attack of the last enemy that attacked you.
                     use: (s) => { gainBlk(s, s.lastAttackerAtk); spend(s); } },
   cursed_scroll:  { rank: 1, num: () => 6, use: (s) => { heal(s, 6); spend(s); } },          // Heal 6. On Spin, lose 1 HP (while held).
   last_match:     { rank: 2, own: true, can: (s, h) => !handHasAtk(s, h),                  // Defeat the enemy if you hold no other item that Attacks.
                     use: (s) => { spend(s); beginSlay(s); } },
-  hammock:        { rank: 1, own: true, use: (s) => { heal(s, 3); spend(s); flee(s); } },   // Heal 3, then Flee.
+  hammock:        { rank: 1, own: true, use: (s) => { heal(s, 3); spend(s); s.fight.itemFlee = true; } },   // Heal 3, then Flee after tail.
   flying_saucer:  { rank: 2, own: true, use: (s) => {                                      // Flee, then gain 5 Block (it arrives after the next Spin).
                       spend(s);
                       if (enemy(s).hp <= 0) { beginSlay(s); return; }
@@ -158,6 +186,23 @@ const ITEMS = {
                       for (const m of s.wheel) if (m.hp > 0) m.poison = (m.poison || 0) + n;
                       spend(s); } },
   blood_pact:     { rank: 0, use: (s) => { chipHp(s, s.facing, 2); loseHp(s, 2); spend(s); } },   // You and the enemy lose 2 HP. (From Cultist.)
+  shrapnel_gun:   { rank: 3, use: (s) => {                                                  // Convert hotbar Block items → Crossbow/Longbow at Block value, then Draw 1.
+                      const gun = using(s);
+                      const targets = s.hand.filter(h => h && h !== gun && !h.wait && ITEMS[h.id] && ITEMS[h.id].blkItem);
+                      for (const h of targets) {
+                        let n = 0;
+                        if (ITEMS[h.id].num) n = Number(ITEMS[h.id].num(s, h)) || 0;
+                        else if (h.id === 'shield') n = 4;
+                        else if (h.id === 'stone_wall') n = 9;
+                        else if (h.id === 'breastplate') n = 2;
+                        else if (h.id === 'lucky_nickel') n = 6;
+                        if (!(n > 0)) continue;
+                        h.id = 'crossbow'; // bot: always Crossbow (game is 50/50 Crossbow/Longbow)
+                        h.n = n;
+                      }
+                      spend(s);
+                      draw(s);
+                    } },
 };
 
 // ---- Monsters -------------------------------------------------------------------
@@ -191,10 +236,12 @@ const MONSTERS = {
   minotaur: {},                                        // Each time you fully Block an Attack, I gain +1 Attack.
   anvil: {},                                           // +4 HP and +4 Attack while I am facing you.
   amalgam: {},                                         // After any item you use while facing me, double my HP and Attack.
+  scaredcrow: {},                                      // After you Use an Item while facing me, I Flee and gain +2 Attack.
   bushido: {},                                         // After each item you use while facing me, swap my HP and Attack.
   harpy: {},                                           // I Attack when you Spin me and after each item you use.
   commander: {},                                       // My Neighbors have +2 Attack. First time I would be Defeated, I Flee and gain 3 HP.
   sandbag: {},                                         // When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack.
+  barkeep: {},                                         // Toast: Heal 3 or Poison 3 for you and Neighbors.
   mouse: {},                                           // When you Spin me, if you have more HP than me, I lose 2 HP and Flee.
   cultist: {},                                         // When you Spin me or my Neighbor, gain a Blood Pact.
   shadow_puppet: { always: true, atkFn: (s, m) => {    // Attack = Attack of the monster Across from me.
@@ -781,6 +828,10 @@ function commit(s) {
     m.hp *= 2;
     setShownAtk(s, s.facing, shown * 2);
   }
+  if (is(m, 'scaredcrow') && m.hp > 0) {                              // Scaredcrow: +2 Attack, Flee after the item-use tail
+    setShownAtk(s, s.facing, enemyAtk(s) + 2);
+    s.fight.scaredcrowFlee = true;
+  }
 }
 
 function afterItem(s, h) {
@@ -799,6 +850,8 @@ function afterItem(s, h) {
       m.hp = shown; setShownAtk(s, s.facing, hpNow);
     }
   }
+  if (s.dead || s.facing < 0) return;
+  if (s.fight.scaredcrowFlee || s.fight.itemFlee) { s.fight.scaredcrowFlee = false; s.fight.itemFlee = false; flee(s); } // one Flee Spin
   if (s.dead || s.facing < 0) return;
   deadSweep(s);
 }

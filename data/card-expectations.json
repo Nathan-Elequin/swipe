@@ -407,6 +407,203 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "venom_veins",
+			"do": [
+				{
+					"use": "blood_pact"
+				}
+			],
+			"expect": {
+				"hp": 4,
+				"lacks": "venom_veins"
+			},
+			"name": "lose 2 HP, then leave",
+			"says": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
+			"scene": {
+				"hand": [
+					"venom_veins",
+					"blood_pact"
+				],
+				"hp": 6
+			}
+		},
+		{
+			"card": "wrecking_ball",
+			"says": "Attack 5 repeatedly until any enemy is Defeated. Overkill damage hits you.",
+			"scene": {
+				"hand": [
+					"wrecking_ball"
+				],
+				"hp": 6,
+				"blk": 0,
+				"face_hp": 7,
+				"face_atk": 3
+			},
+			"do": [
+				{
+					"use": "wrecking_ball"
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"hp": 3
+			}
+		},
+		{
+			"card": "lollipop",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 1,
+				"blk": 0,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"lacks": "lollipop"
+			}
+		},
+		{
+			"card": "lollipop",
+			"name": "bleed ignores Block",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 6,
+				"blk": 4,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"blk": 4,
+				"lacks": "lollipop"
+			}
+		},
+		{
+			"card": "lollipop",
+			"name": "equal still spent",
+			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"scene": {
+				"hp": 2,
+				"blk": 0,
+				"hand": [
+					"lollipop"
+				]
+			},
+			"do": [
+				{
+					"use": "lollipop"
+				}
+			],
+			"expect": {
+				"hp": 2,
+				"lacks": "lollipop"
+			}
+		},
+		{
+			"card": "barkeep",
+			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
+		},
+		{
+			"card": "anchor",
+			"name": "0 Block stays grey / unusable",
+			"says": "When you Move, Petrify this. When this is Petrified, it Gains +3 Block.",
+			"scene": {
+				"hand": [
+					"anchor"
+				],
+				"blk": 0,
+				"hp": 6
+			},
+			"do": [
+				{
+					"use": "anchor"
+				}
+			],
+			"expect": {
+				"blk": 0,
+				"has": "anchor",
+				"hand_size": 1
+			}
+		},
+		{
+			"card": "shrapnel_gun",
+			"says": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
+			"scene": {
+				"hand": [
+					"shield",
+					"shrapnel_gun"
+				],
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "shrapnel_gun"
+				}
+			],
+			"expect": {
+				"lacks": "shield",
+				"hand_size": 1
+			}
+		},
+		{
+			"card": "scaredcrow",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 6,
+				"face_gone": false,
+				"blk": 0
+			}
+		},
+		{
+			"card": "scaredcrow",
+			"name": "lethal Use does not trigger",
+			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
+			"scene": {
+				"face": "scaredcrow",
+				"face_hp": 3,
+				"hand": [
+					"arrow_head"
+				],
+				"hp": 6,
+				"blk": 0
+			},
+			"do": [
+				{
+					"use": "arrow_head"
+				}
+			],
+			"expect": {
+				"face_gone": true
+			}
 		}
 	],
 	"doc": [

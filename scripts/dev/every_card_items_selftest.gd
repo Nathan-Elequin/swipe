@@ -33,6 +33,19 @@ const SCENES := {
 	"padlock": {"deck": true},
 	"spinning_top": {"item": {"spinning_top_n": 2}},
 	"shardplate": {"deck": true, "move_left_first": true},
+	## Seed stored Block so Use can cash out; Move+Petrify covered by anchor_selftest.
+	"anchor": {"item": {"anchor_blk": 3}},
+	## Open Bounty is Unplayable; seed a Completed Bounty facing her so Use defeats her.
+	"bounty": {
+		"face": "bounty_hunter",
+		"item": {
+			"bounty_done": true,
+			"bounty_target_name": "Golem",
+			"bounty_target_id": "golem",
+			"name": "Completed Bounty",
+			"ability": "Defeat the Bounty Hunter",
+		},
+	},
 }
 
 var lib

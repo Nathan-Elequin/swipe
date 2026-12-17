@@ -14,6 +14,7 @@ var deeper := false
 var through := false
 var last_sig := ""
 var same := 0
+var same_since := 0
 var steps := 0
 var log_lines: Array = []
 
@@ -38,7 +39,8 @@ func _initialize() -> void:
 		if deeper and n_fights > 4:
 			print("KEY_BOT_OK fights=%d steps=%d" % [n_fights, steps])
 			break
-		if same > 60:
+		## Some beats run by the clock, and a headless run outpaces them: allow real time too.
+		if same > 60 and Time.get_ticks_msec() - same_since > 30000:
 			print("KEY_BOT_STUCK ", last_sig)
 			_dump()
 			await _shot("stuck")
@@ -80,6 +82,7 @@ func _turn() -> void:
 		same += 1
 	else:
 		same = 0
+		same_since = Time.get_ticks_msec()
 		last_sig = sig
 		var kind: String = sig.left(60) if not board else "board " + main.phase + " " + main.key_play.fight.question() + str(through)
 		if not pics.has(kind):
@@ -122,18 +125,18 @@ func _fight(ls: Array) -> void:
 					done = true
 					break
 			if not done:
-				await key(KEY_ESCAPE if q != "pending_feed" else KEY_E)
+				await key(KEY_ESCAPE if q != "pending_feed" else KEY_SPACE)
 		await _wait(20)
 		return
-	if _has(ls, "SPACE"):
+	if _has(ls, "SPACE") and main.phase == "ready":
 		await key(KEY_SPACE)
 		await _wait(60)
 		return
-	if main.phase == "fighting" and _has(ls, "E") and not main._item_hold:
+	if main.phase == "fighting" and main.key_play.fight.space_node() == main.take_arc and not main._item_hold:
 		var hp_foe: int = int(main.wheel[main.facing_index].get("hp", 0)) if main.facing_index >= 0 else 0
 		if main.take_arc != null and main._incoming_hit() <= 0:
 			n_fights += 1
-			await key(KEY_E)
+			await key(KEY_SPACE)
 			await _wait(30)
 			return
 		for t in ls:
@@ -143,7 +146,7 @@ func _fight(ls: Array) -> void:
 				return
 		if hp_foe >= 0:
 			n_fights += 1
-			await key(KEY_E)
+			await key(KEY_SPACE)
 			await _wait(30)
 			return
 	await _wait(10)

@@ -130,6 +130,7 @@ var _used: Label
 var _danger: bool = false
 var _hex_good: bool = false
 var _bag_stamp: TextureRect
+var _bounty_check: TextureRect
 var _source_stamp: TextureRect
 var _duration_band: TextureRect
 var _decay_overlay: Control
@@ -144,7 +145,7 @@ var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
 var _gaze_entry: bool = false
-var _petrify_source: String = "" # "" | "gargoyle" | "basilisk"
+var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen"
 var _aura_pulse_tw: Tween
 var _or: RichTextLabel
 var _choice_badge: Label
@@ -157,6 +158,12 @@ var _beggar_lab: Label
 var _beggar_icon: TextureRect
 var _beggar_flash: float = 0.0
 var _beggar_punch: Tween
+var _junkie_on: bool = false
+var _junkie_icon: TextureRect
+var _junkie_flash: float = 0.0
+var _junkie_punch: Tween
+var _junkie_kept_on: bool = false
+var _junkie_kept_edge: TextureRect
 var _hp_cost: HBoxContainer
 var _face: Control
 var _glyph_rows: Array = []
@@ -623,7 +630,7 @@ func set_gaze_warn(on: bool) -> void:
 		_set_warn_chip("Will be Petrified.")
 	else:
 		_clear_warn_chip_if("Will be Petrified.")
-		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on:
+		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_on:
 			# Caller re-applies READY/CHOICE/off after clearing.
 			pass
 	queue_redraw()
@@ -669,10 +676,12 @@ func set_decay_warn(on: bool) -> void:
 	queue_redraw()
 
 
-func set_bag_stamp(tex: Texture2D) -> void:
+func set_bag_stamp(tex: Texture2D, offsets: Variant = null) -> void:
 	if tex == null:
 		if _bag_stamp:
 			_bag_stamp.visible = false
+		if _bounty_check:
+			_bounty_check.visible = false
 		return
 	if _bag_stamp == null:
 		_bag_stamp = TextureRect.new()
@@ -681,17 +690,56 @@ func set_bag_stamp(tex: Texture2D) -> void:
 		_bag_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bag_stamp.texture_filter = TEXTURE_FILTER_NEAREST
 		_bag_stamp.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_bag_stamp.offset_left = 10
-		_bag_stamp.offset_top = 8
-		_bag_stamp.offset_right = -10
-		_bag_stamp.offset_bottom = -12
 		if _icon:
 			_icon.clip_contents = true
 			_icon.add_child(_bag_stamp)
 		else:
 			_overlay_host().add_child(_bag_stamp)
+	## Default Bag/Marble window; Bounty passes Pixel's poster offsets (15, 18, -15, -11).
+	var left: float = 10.0
+	var top: float = 8.0
+	var right: float = -10.0
+	var bottom: float = -12.0
+	if typeof(offsets) == TYPE_VECTOR4:
+		var o: Vector4 = offsets
+		left = o.x
+		top = o.y
+		right = o.z
+		bottom = o.w
+	_bag_stamp.offset_left = left
+	_bag_stamp.offset_top = top
+	_bag_stamp.offset_right = right
+	_bag_stamp.offset_bottom = bottom
 	_bag_stamp.texture = tex
 	_bag_stamp.visible = true
+
+
+func set_bounty_check(tex: Texture2D) -> void:
+	## Completed-Bounty check overlay drawn above the monster stamp.
+	if tex == null:
+		if _bounty_check:
+			_bounty_check.visible = false
+		return
+	if _bounty_check == null:
+		_bounty_check = TextureRect.new()
+		_bounty_check.name = "BountyCheck"
+		_bounty_check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_bounty_check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_bounty_check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bounty_check.texture_filter = TEXTURE_FILTER_NEAREST
+		_bounty_check.z_index = 12
+		_bounty_check.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bounty_check.offset_left = 0
+		_bounty_check.offset_top = 0
+		_bounty_check.offset_right = 0
+		_bounty_check.offset_bottom = 0
+		if _icon:
+			_icon.clip_contents = true
+			_icon.add_child(_bounty_check)
+		else:
+			_overlay_host().add_child(_bounty_check)
+	_bounty_check.texture = tex
+	_bounty_check.visible = true
 
 
 func set_source_stamp(source: String) -> void:
@@ -900,6 +948,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		modulate = Color.WHITE
 		_sync_petrify_content()
 		set_source_stamp("")
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		if _shimmer_mat != null:
 			material = _shimmer_mat
 		_sync_lock_shade()
@@ -911,6 +960,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		material = null
 		if _icon != null:
 			_icon.material = null
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		_show_stone_overlay(true)
 		if _stone != null:
 			_stone.modulate = Color(0.82, 0.78, 0.70, 0.42)
@@ -927,6 +977,11 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
+	## Ice Queen Blizzard only — Gargoyle/Basilisk keep the default grey tint.
+	if src == "ice_queen":
+		_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
+	else:
+		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 	set_aura_role(AURA_OFF)
 	if _icon != null and _petrify_mat != null:
 		_icon.material = _petrify_mat
@@ -1130,6 +1185,7 @@ func _ensure_stone() -> void:
 		if stone_tex != null:
 			mat.set_shader_parameter("stone_tex", stone_tex)
 		mat.set_shader_parameter("amount", 0.52)
+		mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 		_stone.material = mat
 	_stone.visible = false
 	_overlay_host().add_child(_stone)
@@ -1141,6 +1197,8 @@ func _sync_petrify_content() -> void:
 	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
 	var on: bool = _petrified and not _petrify_dummy
 	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
+	if on and _petrify_source == "ice_queen":
+		tint = Color(0.55, 0.78, 0.92, 1.0)
 	if _face != null:
 		_face.modulate = tint
 	if _title != null:
@@ -1151,6 +1209,15 @@ func _sync_petrify_content() -> void:
 		_num.modulate = tint
 	if _or != null:
 		_or.modulate = tint
+
+
+func _apply_stone_tint(tint: Vector3) -> void:
+	if _petrify_mat != null:
+		_petrify_mat.set_shader_parameter("stone_tint", tint)
+	if _stone != null:
+		var mat: ShaderMaterial = _stone.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("stone_tint", tint)
 
 
 func _show_stone_overlay(on: bool) -> void:
@@ -1181,6 +1248,7 @@ func _ensure_petrify_shader() -> void:
 		_petrify_mat.set_shader_parameter("stone_tex", stone)
 	_petrify_mat.set_shader_parameter("creep", 0.0)
 	_petrify_mat.set_shader_parameter("mix_amt", 1.0)
+	_petrify_mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
 
 
 func _ensure_shatter() -> void:
@@ -1519,6 +1587,146 @@ func play_beggar_pick() -> void:
 	_beggar_punch = create_tween()
 	_beggar_punch.tween_property(self, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	queue_redraw()
+
+
+func set_junkie_mark(on: bool, tex: Texture2D = null) -> void:
+	_junkie_on = on
+	if on:
+		_ensure_junkie_icon()
+		if tex != null and _junkie_icon != null:
+			_junkie_icon.texture = tex
+		if _junkie_icon:
+			_junkie_icon.visible = true
+			_junkie_icon.tooltip_text = "On Spin, Junkie turns this Item into your last Common Used"
+		if _aura_role != AURA_WARN:
+			set_aura_role(AURA_WARN)
+		_place_junkie_icon()
+	elif _junkie_icon != null:
+		_junkie_icon.visible = false
+	queue_redraw()
+
+
+## Sage bottom edge bar (Kept cue B) while Junkie lives and this card is Common.
+func set_junkie_kept(on: bool, tex: Texture2D = null) -> void:
+	_junkie_kept_on = on
+	if on:
+		_ensure_junkie_kept_edge()
+		if tex != null and _junkie_kept_edge != null:
+			_junkie_kept_edge.texture = tex
+		if _junkie_kept_edge:
+			_junkie_kept_edge.visible = true
+			_junkie_kept_edge.tooltip_text = "Junkie is here — Common Items Keep"
+		_place_junkie_kept_edge()
+	elif _junkie_kept_edge != null:
+		_junkie_kept_edge.visible = false
+	queue_redraw()
+
+
+func play_junkie_pick() -> void:
+	set_junkie_mark(true)
+	_junkie_flash = 1.0
+	pivot_offset = size * 0.5
+	scale = Vector2(1.2, 1.2)
+	if _junkie_punch != null:
+		_junkie_punch.kill()
+	_junkie_punch = create_tween()
+	_junkie_punch.tween_property(self, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## Lid-clank pick burst (6 frames ≈ 0.5 s at ~11 fps).
+	var frames: Array = DUNGEON_ART.new().fx_frames("junkie_pick")
+	if not frames.is_empty() and not FX_BUDGET.hold_low_priority_idles():
+		FX_ONESHOT.play(self, frames, get_global_rect().get_center(), 3.0, 11.0, false, 82)
+	queue_redraw()
+
+
+## Layer transform swirl while the card flips (Merchant-style squash).
+func play_junkie_transform(midpoint: Callable = Callable()) -> void:
+	var frames: Array = DUNGEON_ART.new().fx_frames("junkie_transform")
+	if not frames.is_empty() and not FX_BUDGET.hold_low_priority_idles():
+		FX_ONESHOT.play(self, frames, get_global_rect().get_center(), 3.0, 11.0, false, 83)
+	if has_method("play_flip_transform"):
+		await play_flip_transform(midpoint)
+	elif midpoint.is_valid():
+		midpoint.call()
+
+
+func _ensure_junkie_icon() -> void:
+	if _junkie_icon != null:
+		return
+	_junkie_icon = TextureRect.new()
+	_junkie_icon.name = "JunkieIcon"
+	_junkie_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_junkie_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_junkie_icon.texture_filter = TEXTURE_FILTER_NEAREST
+	_junkie_icon.z_index = 17
+	_junkie_icon.custom_minimum_size = Vector2(18, 18)
+	_junkie_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_junkie_icon.offset_left = -20
+	_junkie_icon.offset_top = 2
+	_junkie_icon.offset_right = -2
+	_junkie_icon.offset_bottom = 20
+	for path in [
+		"res://assets/dungeon/ui/junkie_stamp.png",
+		"res://assets/dungeon/extra/junkie.png",
+		"res://assets/dungeon/anim/facing/junkie_facing_idle_f0.png",
+	]:
+		if ResourceLoader.exists(path):
+			_junkie_icon.texture = load(path) as Texture2D
+			break
+	_overlay_host().add_child(_junkie_icon)
+	if not resized.is_connected(_place_junkie_icon):
+		resized.connect(_place_junkie_icon)
+	_place_junkie_icon()
+
+
+func _place_junkie_icon() -> void:
+	if _junkie_icon == null:
+		return
+	## Same 18×18 top-right slot as Beggar; sit under Beggar when both show.
+	_junkie_icon.anchor_left = 1.0
+	_junkie_icon.anchor_top = 0.0
+	_junkie_icon.anchor_right = 1.0
+	_junkie_icon.anchor_bottom = 0.0
+	var top: float = 22.0 if _beggar_on else 2.0
+	_junkie_icon.offset_left = -20.0
+	_junkie_icon.offset_top = top
+	_junkie_icon.offset_right = -2.0
+	_junkie_icon.offset_bottom = top + 18.0
+	_junkie_icon.size = Vector2(18, 18)
+
+
+func _ensure_junkie_kept_edge() -> void:
+	if _junkie_kept_edge != null:
+		return
+	_junkie_kept_edge = TextureRect.new()
+	_junkie_kept_edge.name = "JunkieKeptEdge"
+	_junkie_kept_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_junkie_kept_edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_junkie_kept_edge.stretch_mode = TextureRect.STRETCH_SCALE
+	_junkie_kept_edge.texture_filter = TEXTURE_FILTER_NEAREST
+	_junkie_kept_edge.z_index = 12
+	_junkie_kept_edge.custom_minimum_size = Vector2(16, 4)
+	var path := "res://assets/dungeon/ui/junkie_kept_edge.png"
+	if ResourceLoader.exists(path):
+		_junkie_kept_edge.texture = load(path) as Texture2D
+	_overlay_host().add_child(_junkie_kept_edge)
+	if not resized.is_connected(_place_junkie_kept_edge):
+		resized.connect(_place_junkie_kept_edge)
+	_place_junkie_kept_edge()
+
+
+func _place_junkie_kept_edge() -> void:
+	if _junkie_kept_edge == null:
+		return
+	## Thin sage strip along the card bottom (16×4 source, stretched wide).
+	_junkie_kept_edge.anchor_left = 0.0
+	_junkie_kept_edge.anchor_top = 1.0
+	_junkie_kept_edge.anchor_right = 1.0
+	_junkie_kept_edge.anchor_bottom = 1.0
+	_junkie_kept_edge.offset_left = 4.0
+	_junkie_kept_edge.offset_top = -6.0
+	_junkie_kept_edge.offset_right = -4.0
+	_junkie_kept_edge.offset_bottom = -2.0
 
 
 func _ensure_beggar_label() -> Label:
@@ -1903,6 +2111,8 @@ func _sync_shroud_vis() -> void:
 		_warn_chip.visible = false
 	if _bag_stamp != null:
 		_bag_stamp.visible = false
+	if _bounty_check != null:
+		_bounty_check.visible = false
 	if _source_stamp != null:
 		_source_stamp.visible = false
 	if _formula_on:
@@ -2336,13 +2546,15 @@ func _place_cancel_mark() -> void:
 func _process(delta: float) -> void:
 	if _beggar_flash > 0.0:
 		_beggar_flash = maxf(0.0, _beggar_flash - delta * 1.6)
+	if _junkie_flash > 0.0:
+		_junkie_flash = maxf(0.0, _junkie_flash - delta * 1.6)
 		queue_redraw()
 	_shimmer_clock += delta
 	if _waiting_entry:
 		_tick_waiting_hover()
 	# Attack/slash heavy: pause shimmer and breathe so the hotbar does not
 	# compete with the banner. Active sai/marble item FX still tick.
-	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and not _waiting_entry:
+	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
 	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry:
 		_glow_t += delta
@@ -2802,16 +3014,19 @@ func play_transform() -> void:
 
 
 ## Horizontal card flip. `on_mid` runs while the card is edge-on so the back
-## can already be the new item.
-func play_flip_transform(on_mid: Callable = Callable()) -> void:
+## can already be the new item. Optional durations shorten the default 0.34s
+## flip (e.g. Shrapnel Gun convert VFX).
+func play_flip_transform(on_mid: Callable = Callable(), dur_in: float = 0.16, dur_out: float = 0.18) -> void:
 	if has_meta("tossing"):
 		if on_mid.is_valid():
 			on_mid.call()
 		return
+	var tin: float = maxf(dur_in, 0.01)
+	var tout: float = maxf(dur_out, 0.01)
 	pivot_offset = size * 0.5
 	z_index = 48
 	var tw := create_tween()
-	tw.tween_property(self, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale:x", 0.0, tin).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await _await_bound_tween(tw)
 	if on_mid.is_valid():
 		on_mid.call()
@@ -2819,7 +3034,7 @@ func play_flip_transform(on_mid: Callable = Callable()) -> void:
 		return
 	pivot_offset = size * 0.5
 	tw = create_tween()
-	tw.tween_property(self, "scale:x", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale:x", 1.0, tout).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await _await_bound_tween(tw)
 	if not is_instance_valid(self):
 		return
@@ -2990,6 +3205,9 @@ func _draw() -> void:
 		# Thin WARNING dashed outline (Direction A) — flash still punches the mark.
 		var flash: float = clampf(_beggar_flash, 0.0, 1.0)
 		_draw_dashed_ring(COL_WARN.lerp(Color("ffe08a"), flash * 0.35), 2.0 + flash * 1.5, 0.0)
+	elif _junkie_on:
+		var jflash: float = clampf(_junkie_flash, 0.0, 1.0)
+		_draw_dashed_ring(COL_WARN.lerp(Color("c8a0ff"), jflash * 0.35), 2.0 + jflash * 1.5, 0.0)
 	if _glow:
 		var period: float = 1.45 if _tier <= 1 else (1.05 if _tier == 2 else 0.72)
 		var pulse: float = 0.50 + 0.50 * absf(sin(_glow_t * TAU / period))

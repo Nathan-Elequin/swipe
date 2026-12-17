@@ -260,6 +260,48 @@ func play_draw() -> void:
 	draw_finished.emit()
 
 
+## Deck-draw FX path: consume the top card without the old slide. Count drops now; next face waits for fx_flip_next.
+func fx_begin_draw() -> void:
+	if count <= 0:
+		return
+	_busy = true
+	_depth_hold = depth_for(count - 1)
+	count = maxi(0, count - 1)
+	_face_up = false
+	_out = {}
+	_slide_t = 0.0
+	_awaiting_face = false
+	set_process(true)
+	queue_redraw()
+
+
+## Deck-draw FX path: flip the new top face-up (or leave face-down when shrouded / empty peek).
+func fx_flip_next() -> void:
+	if count <= 0:
+		_busy = false
+		_depth_hold = -1
+		queue_redraw()
+		return
+	if shroud_top or peek_name == "" or not auto_flip:
+		_face_up = false
+		_awaiting_face = peek_name != ""
+		_busy = false
+		_depth_hold = -1
+		queue_redraw()
+		return
+	_busy = false
+	_flip_up()
+
+
+## Deck-draw FX path: release busy if the beat was halted mid-flight.
+func fx_abort() -> void:
+	_busy = false
+	_out = {}
+	_slide_t = 0.0
+	_depth_hold = -1
+	queue_redraw()
+
+
 ## Tutorial Back/Next restores a staged board. Drop a slide that is still in the air.
 func _begin_motion() -> Tween:
 	if _motion != null and is_instance_valid(_motion):

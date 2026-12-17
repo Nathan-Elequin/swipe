@@ -231,6 +231,8 @@ func show_in_stack(id: String, anchor: Control = null, source: String = "") -> v
 		t = KeywordDefs.title_of(kid)
 	_reveal(t, kid, false)
 	modulate.a = 1.0
+	## Receive hover so moving from the inspect onto the def does not dismiss it.
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	## Stack owns docking; stop self-_place.
 	set_process(false)
 
@@ -961,7 +963,10 @@ func _on_card_unhover() -> void:
 	if _pinned or _teach_dismiss_pending:
 		return
 	## Close shortly after leaving both chip and card — chip unhover already calls hide_def.
-	pass
+	if stack_mode and is_inside_tree():
+		var main: Node = get_tree().root.get_node_or_null("Main")
+		if main != null and main.has_method("_on_item_unhovered"):
+			main.call_deferred("_on_item_unhovered")
 
 
 func _on_seal_gui(event: InputEvent) -> void:

@@ -42,11 +42,14 @@ static func reduce_motion_enabled(host: Node = null) -> bool:
 
 
 ## create_tween + TWEEN_PAUSE_PROCESS so paused menus still animate.
-static func process_tween(host: Node) -> Tween:
+## Optional ignore_time_scale: wall-clock beats (deck-draw FX) must not stretch under Engine.time_scale.
+static func process_tween(host: Node, ignore_time_scale: bool = false) -> Tween:
 	if host == null or not is_instance_valid(host):
 		return null
 	var tw: Tween = host.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if ignore_time_scale:
+		tw.set_ignore_time_scale(true)
 	return tw
 
 

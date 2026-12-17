@@ -94,6 +94,7 @@
 "wraith": "../assets/dungeon/anim/facing/wraith_facing_idle_f0.png",
 "berserker": "../assets/dungeon/anim/facing/berserker_facing_idle_f0.png",
 "bandit": "../assets/dungeon/anim/facing/bandit_facing_idle_f0.png",
+"barkeep": "../assets/dungeon/anim/facing/barkeep_facing_idle_f0.png",
 "commander": "../assets/dungeon/anim/facing/commander_facing_idle_f0.png",
 "bodyguard": "../assets/dungeon/anim/facing/bodyguard_facing_idle_f0.png",
 "juggernaut": "../assets/dungeon/anim/facing/juggernaut_facing_idle_f0.png",

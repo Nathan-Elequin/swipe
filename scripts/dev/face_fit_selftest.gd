@@ -41,9 +41,9 @@ func _run() -> void:
 		"arrow_head": [_fg("impact", "6"), _fg("heart", "−2")],
 		"rust": [_fg("shield", "2"), _fg("heart", "−1")],
 		"venom_veins": [
-			_fg("drop", "6"),
-			_fg("icon", "4", "", "", "", "flask"),
-			_fg("icon", "4", "", "", "", "flask"),
+			_fg("icon", "", "", "", "", "when_hurt"),
+			_fg("icon", "", "", "", "", "target_either"),
+			_fg("drop"),
 		],
 		"swift_sneaks": [
 			_fg("icon", "", "", "", "", "move_rand"),

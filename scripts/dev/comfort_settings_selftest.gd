@@ -48,6 +48,15 @@ func _run() -> void:
 	_check("one press turns large on", bool(sfx.hover_text_large) and str(panel._btn_hover_text.text).to_lower().find("large") >= 0)
 	_check("large is bigger than normal", float(sfx.hover_text_scale()) > 1.05)
 
+	panel.show_page("video")
+	_check("Key labels row shows on the video page and starts on", panel._btn_key_labels.visible and str(panel._btn_key_labels.text).to_lower().find("on") >= 0)
+	panel._btn_key_labels.pressed.emit()
+	_check("one press turns key labels off", not bool(sfx.key_labels) and str(panel._btn_key_labels.text).to_lower().find("off") >= 0)
+	sfx.key_labels = true
+	sfx._load_save()
+	_check("key labels stay off after a reload", not bool(sfx.key_labels))
+	sfx.set_key_labels(true)
+
 	## Saved and loaded with the other settings.
 	sfx.hover_text_large = false
 	sfx._load_save()

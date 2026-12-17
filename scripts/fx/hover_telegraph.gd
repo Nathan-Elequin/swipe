@@ -433,7 +433,7 @@ static func item_links_spec(wheel: Array, hotbar: Array, facing: int, it: Dictio
 
 
 ## Take button hover — monsters / hand items that trigger on Take.
-static func take_links_spec(wheel: Array, hotbar: Array, facing: int) -> Dictionary:
+static func take_links_spec(wheel: Array, hotbar: Array, facing: int, player_hp: int = -1, incoming: int = -1) -> Dictionary:
 	var seats: Array = []
 	var hand_uids: Array = []
 	var entries: Array = []
@@ -485,10 +485,15 @@ static func take_links_spec(wheel: Array, hotbar: Array, facing: int) -> Diction
 		hand_uids.append(uid)
 		entries.append({"kind": "grief_jar", "hand_uid": uid, "label": "Grow", "color_key": "warn"})
 	for uid in _hand_uids_by_id(hotbar, "pacemaker"):
+		## Pacemaker heals only when this Take would cost exactly 2 HP.
+		if incoming >= 0 and incoming != 2:
+			continue
 		hand_uids.append(uid)
 		entries.append({"kind": "pacemaker", "hand_uid": uid, "label": "Heal", "color_key": "good"})
-	## Revival Potion ships as healing_potion.
+	## Revival Potion ships as healing_potion. Telegraph Heal only when this Take would kill.
 	for uid in _hand_uids_by_id(hotbar, "healing_potion"):
+		if player_hp >= 0 and (incoming <= 0 or incoming < player_hp):
+			continue
 		hand_uids.append(uid)
 		entries.append({"kind": "revival_potion", "hand_uid": uid, "label": "Heal", "color_key": "good"})
 	## Any living Vampire elsewhere also grows on HP loss.

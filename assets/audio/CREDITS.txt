@@ -367,6 +367,10 @@ mon_ability_skeleton.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_skeleton.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
 mon_ability_slime_boss.ogg (0.50 s)
     <- Kenney CC0 beds (ability activate bake 2026-11-04) / mon_ability_slime_boss.ogg — Kenney (kenney.nl) / Swipe bake — CC0 1.0 — https://kenney.nl
+mon_ability_ice_queen.ogg (0.62 s, -10.0 dBFS peak)
+    <- original synth (noise sweep + glassy shimmer) — CC0 / original (Pixel Ice Queen art 2026-12-17)
+mon_ability_ice_queen_crackle.ogg (0.55 s, -10.0 dBFS peak)
+    <- original synth (ice ticks + glassy tinks + low crunch) — CC0 / original (Pixel Ice Queen art 2026-12-17)
 mon_ability_snitch.ogg (0.50 s, -26.8 LUFS)
     <- original synth (high-passed "psst" + rising two-note whistle) + Kenney Impact Sounds impactGeneric_light_001.ogg (pitched snap) — CC0 1.0 — https://kenney.nl/assets/impact-sounds (Pixel new-8 batch 2026-12-11)
 mon_ability_speed_demon.ogg (0.68 s, -27.1 LUFS)

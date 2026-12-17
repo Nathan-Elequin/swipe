@@ -34,6 +34,7 @@ const MONSTER_STEM := {
 	"basilisk": "lizard_f",
 	"hollow": "tiny_zombie",
 	"beggar": "dwarf_f",
+	"junkie": "dwarf_m",
 	"wick": "wizzard_f",
 	"anvil": "knight_f",
 	"juggernaut": "knight_f",
@@ -89,6 +90,7 @@ const ITEM_STRIKE := {
 	"da_boot": "da_boot_stomp",
 	"spinning_top": "spinning_top_spin",
 	"sledgehammer": "sledgehammer_swing",
+	"wrecking_ball": "wrecking_ball_swing",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",
@@ -109,6 +111,7 @@ const ITEM_PROJECTILE := {
 	"shuriken": "shuriken_spin",
 	"chakram": "chakram_spin",
 	"double_axe": "double_axe_spin",
+	"bola": "bola_spin",
 }
 
 ## Item id → utility moment stem played at announce (batch B #19).
@@ -117,6 +120,8 @@ const ITEM_UTILITY_FX := {
 	"smoke_bomb": "smoke_bomb_puff",
 	"bag_of_holding": "bag_of_holding_gulp",
 	"flying_saucer": "flying_saucer_zoom",
+	## Anchor cash-out on Use (grow VFX is played from _anchor_on_move_step).
+	"anchor": "anchor_cashout",
 }
 
 const FX_FRAME_DIRS := [
@@ -143,6 +148,20 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/shrapnel_gun",
+	"res://assets/dungeon/fx/items/anchor",
+	"res://assets/dungeon/fx/items/bola",
+	"res://assets/dungeon/fx/items/wand_of_nope",
+	"res://assets/dungeon/fx/items/wrecking_ball",
+	"res://assets/dungeon/fx/items/lollipop",
+	"res://assets/dungeon/fx/items/pain_mail",
+	"res://assets/dungeon/fx/monsters/junkie",
+	"res://assets/dungeon/fx/monsters/scaredcrow",
+	"res://assets/dungeon/fx/monsters/bounty_hunter",
+	"res://assets/dungeon/fx/items/bounty",
+	"res://assets/dungeon/vfx/blizzard",
+	"res://assets/dungeon/fx/monsters/cloud_of_daggers",
+	"res://assets/dungeon/fx/monsters/goblin_queen",
 	"res://assets/ui/wheel",
 	"res://assets/ui/wheel/fx",
 	"res://assets/ui/hub",
@@ -156,6 +175,7 @@ const ITEM_PNG := {
 	"shield": "res://assets/dungeon/items/shield.png",
 	"helmet": "res://assets/dungeon/items/helmet.png",
 	"breastplate": "res://assets/dungeon/items/breastplate.png",
+	"pain_mail": "res://assets/dungeon/items/pain_mail.png",
 	"medallion": "res://assets/dungeon/items/medallion.png",
 	"da_boot": "res://assets/dungeon/items/boot.png",
 	"bloody_gauntlets": "res://assets/dungeon/items/bloody_gauntlets.png",
@@ -166,6 +186,8 @@ const ITEM_PNG := {
 	"pocketwatch": "res://assets/dungeon/items/pocketwatch.png",
 	"healing_potion": "res://assets/dungeon/items/healing_potion.png",
 	"poison_flask": "res://assets/dungeon/items/poison_flask.png",
+	"icon_drink_heal": "res://assets/dungeon/items/icon_drink_heal.png",
+	"icon_drink_poison": "res://assets/dungeon/items/icon_drink_poison.png",
 	"smoke_bomb": "res://assets/dungeon/items/smoke_bomb.png",
 	"throwing_knife": "res://assets/dungeon/items/throwing_knife.png",
 	"spiked_flail": "res://assets/dungeon/items/spiked_flail.png",
@@ -182,10 +204,12 @@ const ITEM_PNG := {
 	"net": "res://assets/dungeon/items/net.png",
 	"echo_bell": "res://assets/dungeon/items/echo_bell.png",
 	"quiet_bell": "res://assets/dungeon/items/quiet_bell.png",
+	"bola": "res://assets/dungeon/items/bola.png",
 	"iron_chain": "res://assets/dungeon/items/iron_chain.png",
 	"counting_beads": "res://assets/dungeon/items/counting_beads.png",
 	"abacus": "res://assets/dungeon/items/abacus.png",
 	"cleaver": "res://assets/dungeon/items/cleaver.png",
+	"wrecking_ball": "res://assets/dungeon/items/wrecking_ball.png",
 	"crowbar": "res://assets/dungeon/items/crowbar.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",
@@ -238,6 +262,14 @@ const ITEM_PNG := {
 	"wastebasket": "res://assets/dungeon/items/wastebasket.png",
 	"boomerang": "res://assets/dungeon/items/boomerang.png",
 	"exhaustion": "res://assets/dungeon/items/exhaustion.png",
+	"shrapnel_gun": "res://assets/dungeon/items/shrapnel_gun.png",
+	"lollipop": "res://assets/dungeon/items/lollipop.png",
+	"anchor": "res://assets/dungeon/items/anchor.png",
+	"bounty": "res://assets/dungeon/items/bounty.png",
+	"bounty_done": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
+	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
+	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
@@ -245,6 +277,7 @@ const ITEM_PNG := {
 const MONSTER_FACES := {
 	"wizard": "R",
 	"goblin": "R",
+	"goblin_queen": "R",
 	"ogre": "R",
 	"dragon": "R",
 	"shark": "L",
@@ -265,6 +298,7 @@ const MONSTER_FACES := {
 	"kobold_trapper": "R",
 	"clockwork_knight": "R",
 	"beggar": "R",
+	"junkie": "R",
 	"anvil": "R",
 	"bodyguard": "R",
 	"cowardly_king": "R",
@@ -274,6 +308,8 @@ const MONSTER_FACES := {
 	"prism": "R",
 	"plague_doctor": "R",
 	"hired_hand": "R",
+	"bounty_hunter": "R",
+	"barkeep": "R",
 	"hydra": "R",
 	"triclops": "R",
 	"shambling_mound": "R",
@@ -284,6 +320,7 @@ const MONSTER_FACES := {
 	"phoenix_egg": "R",
 	"phoenix": "R",
 	"amalgam": "R",
+	"scaredcrow": "R",
 	"fairy": "R",
 	"eel": "R",
 	"druid": "R",
@@ -305,6 +342,7 @@ const MONSTER_FACES := {
 
 const MONSTER_PNG := {
 	"goblin": "res://assets/dungeon/extra/goblin.png",
+	"goblin_queen": "res://assets/dungeon/extra/goblin_queen.png",
 	"kobold_trapper": "res://assets/dungeon/extra/kobold_trapper.png",
 	"bear_trap": "res://assets/dungeon/anim/facing/bear_trap_facing_idle_f0.png",
 	"hornet_swarm": "res://assets/dungeon/extra/hornet_swarm.png",
@@ -330,11 +368,14 @@ const MONSTER_PNG := {
 	"juggernaut": "res://assets/dungeon/extra/juggernaut.png",
 	"damsel_in_distress": "res://assets/dungeon/extra/damsel.png",
 	"beggar": "res://assets/dungeon/extra/beggar.png",
+	"junkie": "res://assets/dungeon/extra/junkie.png",
 	"cowardly_king": "res://assets/dungeon/extra/cowardly_king.png",
 	"merchant": "res://assets/dungeon/extra/merchant.png",
 	"harpy": "res://assets/dungeon/extra/harpy.png",
 	"gargoyle": "res://assets/dungeon/extra/gargoyle.png",
+	"ice_queen": "res://assets/dungeon/extra/ice_queen.png",
 	"clockwork_knight": "res://assets/dungeon/extra/clockwork_knight.png",
+	"cloud_of_daggers": "res://assets/dungeon/extra/cloud_of_daggers.png",
 	"golem": "res://assets/dungeon/extra/golem.png",
 	"ogre": "res://assets/dungeon/extra/ogre.png",
 	"dragon": "res://assets/dungeon/extra/dragon.png",
@@ -345,6 +386,7 @@ const MONSTER_PNG := {
 	"prism": "res://assets/dungeon/extra/prism.png",
 	"plague_doctor": "res://assets/dungeon/extra/plague_doctor.png",
 	"hired_hand": "res://assets/dungeon/extra/hired_hand.png",
+	"barkeep": "res://assets/dungeon/extra/barkeep.png",
 	"hydra": "res://assets/dungeon/extra/hydra.png",
 	"zombie": "res://assets/dungeon/extra/zombie.png",
 	"shambling_mound": "res://assets/dungeon/extra/shambling_mound.png",
@@ -357,11 +399,13 @@ const MONSTER_PNG := {
 	"phoenix_egg": "res://assets/dungeon/extra/phoenix_egg.png",
 	"phoenix": "res://assets/dungeon/extra/phoenix.png",
 	"amalgam": "res://assets/dungeon/extra/amalgam.png",
+	"scaredcrow": "res://assets/dungeon/extra/scaredcrow.png",
 	"fairy": "res://assets/dungeon/extra/fairy.png",
 	"eel": "res://assets/dungeon/extra/eel.png",
 	"druid": "res://assets/dungeon/extra/druid.png",
 	"mouse": "res://assets/dungeon/extra/mouse.png",
 	"magicat": "res://assets/dungeon/extra/magicat.png",
+	"bounty_hunter": "res://assets/dungeon/extra/bounty_hunter.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",
 	"oligarch": "res://assets/dungeon/extra/oligarch.png",
@@ -686,6 +730,17 @@ func monster_idle(card_id: String) -> Array:
 
 
 func monster_run(card_id: String) -> Array:
+	## Prefer dedicated run plates when present (Bounty Hunter courier walk).
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id != "":
+		for i in range(0, 8):
+			var t: Texture2D = _load_tex("res://assets/dungeon/anim/run/%s_run_f%d.png" % [id, i])
+			if t == null:
+				break
+			out.append(t)
+	if not out.is_empty():
+		return out
 	return monster_idle(card_id)
 
 
@@ -901,6 +956,34 @@ func monster_snap_frames(card_id: String) -> Array:
 		return out
 	for i in 4:
 		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_snap_f%d.png" % [id, i])
+		if t == null:
+			break
+		out.append(t)
+	return out
+
+
+## Barkeep "A Toast!" one-shot (mug raise + clink). Empty → no-op.
+func monster_toast_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_toast_f%d.png" % [id, i])
+		if t == null:
+			break
+		out.append(t)
+	return out
+
+
+## Goblin Queen Riot command strip on her seat (f0..f5). Empty → no-op.
+func monster_riot_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/%s_riot_f%d.png" % [id, i])
 		if t == null:
 			break
 		out.append(t)
