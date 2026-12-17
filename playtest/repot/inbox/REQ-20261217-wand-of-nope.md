@@ -2,7 +2,7 @@
 id: REQ-20261217-wand-of-nope
 status: open
 priority: normal
-tip_sha: c6b656b4d02880bbd19e67dec3b469073e71886a
+tip_sha: 9447528cb59a8e8bd59a72ec04d4c8242fef3daa
 branch: cursor/wand-of-nope-7392
 created: 2026-12-17T07:50:00Z
 created_by: cloud-agent
