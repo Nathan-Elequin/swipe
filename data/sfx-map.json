@@ -219,6 +219,12 @@
       "goblin": {
         "ability": "mon.ability.goblin"
       },
+      "goblin_queen": {
+        "ability": "mon.ability.goblin_queen",
+        "riot_cry": "goblin_queen_riot_cry",
+        "glaive_hit": "goblin_queen_glaive_hit",
+        "transform": "goblin_queen_transform_pop"
+      },
       "harpy": {
         "ability": "mon.ability.harpy"
       },
@@ -812,6 +818,9 @@
       },
       "goblin": {
         "ability": "mon.ability.goblin"
+      },
+      "goblin_queen": {
+        "ability": "mon.ability.goblin_queen"
       },
       "hired_hand": {
         "ability": "mon.ability.hired_hand"
@@ -8280,6 +8289,66 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.goblin_queen": {
+      "files": [
+        "goblin_queen_riot_cry"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot command cry."
+    },
+    "goblin_queen_riot_cry": {
+      "files": [
+        "goblin_queen_riot_cry"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot command strip."
+    },
+    "goblin_queen_glaive_hit": {
+      "files": [
+        "goblin_queen_glaive_hit"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot glaive hit on a seat."
+    },
+    "goblin_queen_transform_pop": {
+      "files": [
+        "goblin_queen_transform_pop"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goblin Queen Riot lethal transform into Goblin."
     }
   },
   "radio": {
