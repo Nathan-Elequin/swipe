@@ -5160,7 +5160,8 @@
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
 		"petrify": "Makes an Item Unplayable until its source ends.",
 		"spin": "The wheel lands on a random living monster.",
-		"toll": "Unplayable. −1 on each Item Use. At 0, you Die."
+		"toll": "Unplayable. −1 on each Item Use. At 0, you Die.",
+		"junkie": "While here: Keep Commons. On Spin: marked item becomes your last Common Used."
 	},
 	"monsters": [
 		{
@@ -7014,6 +7015,69 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
+			"type": "M"
+		},
+		{
+			"ability": "While I am here, You Keep all Common Items. On Spin, I transform one of your items into a copy of the last Common Item you Used.",
+			"atk": {
+				"base": 6
+			},
+			"atk_base": 6,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Hoarder",
+			"card_color": "",
+			"count": 1,
+			"defined": "While I am alive anywhere on the wheel and not silenced, every Common Item you Use is Kept (usable once per Spin). On every Spin, I replace my marked Item with a fresh copy of the last Common Item you Used this dungeon. I mark one Item at random among your hotbar after you Use a Common; Silence stops Keep, transform, and the mark.",
+			"exceptions": "Quiet Bell / Bola silence stops Keep and transform and hides the mark. A Common that Defeats me is still Kept. Discards and Bag of Holding do not set last Common Used. Echo of a Common does.",
+			"explainer": "While here: Keep Commons. On Spin: marked item becomes your last Common Used.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
+			"hp": {
+				"base": 5
+			},
+			"hp_base": 5,
+			"hp_formula": "",
+			"id": "junkie",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"log_hint"
+			],
+			"log_hint": "Commons Keep; On Spin transforms marked item",
+			"mode_pool": "all",
+			"name": "Junkie",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Mark is uniform among all hotbar items once a Common has been Used.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Marks after you Use a Common.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
 			"type": "M"
 		},
 		{

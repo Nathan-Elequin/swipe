@@ -533,6 +533,11 @@
       },
       "exhaustion": {
         "use": "item.use.exhaustion"
+      },
+      "junkie": {
+        "ability": "mon.ability.junkie",
+        "pick": "junkie_pick",
+        "transform": "junkie_transform"
       }
     },
     "special_id": {
@@ -865,6 +870,11 @@
       },
       "lurker": {
         "ability": "mon.ability.lurker"
+      },
+      "junkie": {
+        "ability": "mon.ability.junkie",
+        "pick": "junkie_pick",
+        "transform": "junkie_transform"
       }
     },
     "ops_kind": {
@@ -7809,6 +7819,53 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.junkie": {
+      "files": [
+        "whoosh"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie Hoarder stub — replace with mon_ability_junkie when art lands."
+    },
+    "junkie_pick": {
+      "files": [
+        "whoosh",
+        "pluck"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        1.1,
+        1.25
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie mark pick stub."
+    },
+    "junkie_transform": {
+      "files": [
+        "whoosh",
+        "confirm"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.85,
+        0.95
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Junkie On Spin transform stub."
     }
   },
   "radio": {
