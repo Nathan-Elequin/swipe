@@ -436,7 +436,7 @@ static func item_links_spec(wheel: Array, hotbar: Array, facing: int, it: Dictio
 					entries.append({"kind": "bodyguard", "seat": bg, "from_seat": aim, "label": "Intercept", "color_key": "warn"})
 	## Self-cost items.
 	if cid == "cleaver":
-		entries.append({"kind": "cleaver", "hub": true, "label": "HP=", "color_key": "warn"})
+		entries.append({"kind": "cleaver", "hub": true, "label": "until ≤ HP", "color_key": "warn"})
 	if cid == "exhaustion":
 		entries.append({"kind": "exhaustion", "hub": true, "label": "−2 HP / +1", "color_key": "warn"})
 	return {"seats": seats, "entries": entries}

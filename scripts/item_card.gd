@@ -3801,6 +3801,34 @@ func set_shuriken_facing(points_left: bool) -> void:
 	_icon.flip_h = points_left
 
 
+func set_left_turn_mark(on: bool) -> void:
+	## Captain's Wheel: same left-turn glyph as the face pip, on the sprite (Shuriken-style tell).
+	if _icon == null:
+		return
+	var arc: Node = _icon.get_node_or_null("MoveArc")
+	if not on:
+		if arc != null:
+			arc.queue_free()
+		return
+	if arc == null:
+		var tr := TextureRect.new()
+		tr.name = "MoveArc"
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture_filter = TEXTURE_FILTER_NEAREST
+		tr.position = Vector2(0, 0)
+		tr.size = Vector2(16, 16)
+		tr.custom_minimum_size = Vector2(16, 16)
+		var tex: Texture2D = ItemFace.tex_for("when_move_left")
+		if tex == null:
+			return
+		tr.texture = tex
+		_icon.add_child(tr)
+	else:
+		(arc as TextureRect).visible = true
+
+
 func set_sai_static(pair: bool) -> void:
 	_sai_busy = false
 	var path: String = "res://assets/dungeon/anim/sai_pair.png" if pair else "res://assets/dungeon/anim/sai_single.png"

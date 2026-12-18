@@ -231,7 +231,7 @@ const ITEM_OPS := {
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
 	"abacus": {"kind": "blk_cycle"},
-	"cleaver": {"kind": "atk_then_set_hp", "n": 5},
+	"cleaver": {"kind": "atk_cleave_until", "n": 3, "cap": 10},
 	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
 	## Ofuda: Lose 1 HP → Attack 2 both living Neighbors → used up; Defeat → Heal 2 once.
@@ -10236,6 +10236,8 @@ func _make_item(id: String) -> Dictionary:
 
 func _card_base_atk(id: String) -> int:
 	var card: Dictionary = monsters_by_id.get(id, {})
+	if card.get("atk_base") != null and str(card.get("atk_base", "")).strip_edges() != "":
+		return int(card.get("atk_base", 0))
 	var a: Variant = card.get("atk", {})
 	if typeof(a) == TYPE_DICTIONARY and (a as Dictionary).has("base"):
 		return int((a as Dictionary)["base"])
@@ -10244,6 +10246,8 @@ func _card_base_atk(id: String) -> int:
 
 func _card_base_hp(id: String) -> int:
 	var card: Dictionary = monsters_by_id.get(id, {})
+	if card.get("hp_base") != null and str(card.get("hp_base", "")).strip_edges() != "":
+		return int(card.get("hp_base", 6))
 	var h: Variant = card.get("hp", {})
 	if typeof(h) == TYPE_DICTIONARY and (h as Dictionary).has("base"):
 		return int((h as Dictionary)["base"])
@@ -10481,17 +10485,39 @@ func _atk_is_always(who) -> bool:
 		if _is_silenced(s):
 			return false
 		var sid: String = str(s.get("card_id", ""))
-		return sid == "slime_boss" or sid == "dire_wolf" or sid == "shadow_puppet"
+		return sid == "slime_boss" or sid == "dire_wolf" or sid == "shadow_puppet" or sid == "anvil"
 	if _is_silenced(who):
 		return false
 	var id: String = str(who)
-	return id == "slime_boss" or id == "dire_wolf" or id == "shadow_puppet"
+	return id == "slime_boss" or id == "dire_wolf" or id == "shadow_puppet" or id == "anvil"
+
+
+func _anvil_craft_count() -> int:
+	var n: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if _item_is_curse(it):
+			continue
+		if _item_rank_tier(it) >= 2:
+			n += 1
+	return n
 
 
 func _refresh_live_atk(s: Dictionary) -> void:
+	var id: String = str(s.get("card_id", ""))
+	if id == "anvil":
+		if _is_silenced(s):
+			s["atk"] = _card_base_atk("anvil")
+			s["atk_innate"] = int(s["atk"])
+			return
+		s["atk"] = 2 * _anvil_craft_count()
+		s["atk_innate"] = int(s["atk"])
+		return
 	if _is_silenced(s):
 		return
-	var id: String = str(s.get("card_id", ""))
 	match id:
 		"bandit":
 			s["atk"] = _live_item_count()
@@ -10612,6 +10638,8 @@ func _apply_always_atk() -> void:
 			wheel[i]["atk"] = int(wheel[i].get("hp", 0))
 		elif id == "dire_wolf":
 			wheel[i]["atk"] = hp
+		elif id == "anvil":
+			wheel[i]["atk"] = 2 * _anvil_craft_count()
 		var innate: int = int(wheel[i].get("atk", 0))
 		if not _atk_is_always(wheel[i]):
 			innate = maxi(0, innate - int(wheel[i].get("sync_atk", 0)))
@@ -10804,10 +10832,10 @@ func _mark_vars() -> void:
 		var id: String = str(wheel[i].get("card_id", ""))
 		var kissed: bool = bool(wheel[i].get("kiss_lifelink", false)) and id != "wraith"
 		if kissed:
-			wheel[i]["atk_variable"] = cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = cmd_touch.has(i) or id == "anvil" or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = bool(wheel[i].get("headstrong_up", false))
 		else:
-			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "shadow_puppet" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "shadow_puppet" or id == "anvil" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or bool(wheel[i].get("headstrong_up", false))
 		wheel[i]["cmd_buff"] = cmd_touch.has(i)
 		wheel[i]["lich_buff"] = false
@@ -14139,6 +14167,7 @@ func _on_spin() -> void:
 	await _pause_between_on_spin_sources()
 	await _quicksand_crab_on_spin()
 	await _apply_plague_doctor_on_spin()
+	await _apply_fungal_spore_on_spin()
 	var beggar_spin: int = -1
 	if facing_index >= 0 and facing_index < wheel.size():
 		var face_now: Dictionary = wheel[facing_index]
@@ -17007,20 +17036,33 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [abacus_gain, blk])
 		"atk_then_set_hp":
-			var cleaver_n: int = int(ops.get("n", 5))
+			## Retired Cleaver set-HP path. Still spends so old snapshots cannot hang.
+			var cleaver_n: int = int(ops.get("n", 3))
 			last_item_atk = cleaver_n
-			var cleaver_at: Vector2 = _cleaver_strike_pos()
-			await JUICE_ITEMS.cleaver_chop(self, cleaver_at, art)
-			var cleaver_ended: bool = await _deal_atk(cleaver_n)
-			if not cleaver_ended:
-				_log("on_item_use", str(it["name"]))
-				_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [cleaver_n, wheel[facing_index]["hp"]])
-				await _cleaver_set_hp_after_hit()
-			if cleaver_ended:
-				it["spent"] = true
-				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+			_log("on_item_use", str(it["name"]))
+			var old_ended: bool = await _apply_cleaver_until(cleaver_n, int(ops.get("cap", 10)))
+			it["spent"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if old_ended:
 				return
+			_sync_wheel_stats()
+			await _slay_dead_after_watch()
+			return
+		"atk_cleave_until":
+			var cleave_n: int = int(ops.get("n", 3))
+			var cleave_cap: int = int(ops.get("cap", 10))
+			last_item_atk = cleave_n
+			_log("on_item_use", str(it["name"]))
+			var cleave_ended: bool = await _apply_cleaver_until(cleave_n, cleave_cap)
+			it["spent"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if cleave_ended:
+				return
+			_sync_wheel_stats()
+			await _slay_dead_after_watch()
+			return
 		"atk_wrecking":
 			var wreck_n: int = int(ops.get("n", 5))
 			var wreck_cap: int = int(ops.get("cap", 10))
@@ -19667,16 +19709,9 @@ func _headstrong_raise(index: int) -> bool:
 	return true
 
 
-func _headstrong_on_face(index: int) -> void:
-	if phase != "fighting" and phase != "spinning":
-		return
-	if not _headstrong_raise(index):
-		return
-	_refresh()
-	if wheel_view:
-		wheel_view.punch_hp(index)
-		wheel_view.punch_atk(index)
-	await _announce_slice(index, _slice_atk_pos(index))
+func _headstrong_on_face(_index: int) -> void:
+	## Rare Craftsmanship replaced facing +4/+4. Drop leftover Headstrong if any.
+	_headstrong_clear_unfaced()
 
 
 func _poison_of(m: Dictionary) -> int:
@@ -20062,6 +20097,8 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	var killed: bool = await _chip_hp(i, dose)
 	if i < 0 or i >= wheel.size():
 		return false
+	if killed or int(wheel[i].get("hp", 0)) <= 0:
+		_fungal_inherit_poison(dose)
 	_clear_monster_poison(i)
 	var m: Dictionary = wheel[i]
 	_log("on_spin", "poison  →  %s HP" % m.get("hp", 0))
@@ -24433,37 +24470,59 @@ func _fungal_infect(src_i: int, dst_i: int) -> void:
 		await get_tree().create_timer(0.28).timeout
 
 
-func _fungal_on_damage(seat: int, attacker: Dictionary) -> void:
-	if str(attacker.get("card_id", "")) != "fungal_colony":
+func _fungal_spore_alive() -> bool:
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "fungal_colony":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		return true
+	return false
+
+
+func _fungal_inherit_poison(dose: int) -> void:
+	if dose <= 0:
 		return
-	if seat < 0 or seat >= wheel.size():
+	if not _fungal_spore_alive():
 		return
-	if _is_silenced(wheel[seat]):
+	_gain_player_poison(dose)
+
+
+func _apply_fungal_spore_on_spin() -> void:
+	if phase != "fighting":
 		return
-	var body: Dictionary = wheel[seat]
-	if str(body.get("card_id", "")) != "fungal_colony":
-		return
-	if int(body.get("hp", 0)) <= 0:
-		var shown_fungus: int = int(body.get("hp", 0))
-		_restore_flee_stats(body, 0)
-		wheel[seat] = body
-		await _show_flee_stat_snap(seat, shown_fungus)
-		if wheel_view and wheel_view.slay_index == seat:
-			wheel_view.clear_slay()
+	var sprayed := false
+	var n: int = wheel.size()
+	for i in n:
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "fungal_colony":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		for j in _damsel_neighbors(i):
+			if j < 0 or j >= n:
+				continue
+			if str(wheel[j].get("kind", "")) != "monster":
+				continue
+			if int(wheel[j].get("hp", 0)) <= 0:
+				continue
+			_add_monster_poison(j, 2)
+			sprayed = true
+	if sprayed:
+		_log("on_spin", "Spore Outbreak")
 		_refresh()
-	var host: int = _fungal_host(seat)
-	if host >= 0:
-		await _fungal_infect(seat, host)
-	else:
-		_log("on_resolve", "Cordycepticide — no host")
-	if seat != facing_index:
-		return
-	_fungal_stop_fight = true
-	if await _flee_spin():
-		return
-	phase = "fighting"
-	_walker_busy = false
-	_refresh()
+
+
+func _fungal_on_damage(_seat: int, _attacker: Dictionary) -> void:
+	## Infect-on-hit retired. Spore Outbreak is On Spin + poison inherit.
+	return
 
 
 func _apply_polymorph(index: int, it: Dictionary) -> void:
@@ -34346,6 +34405,63 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 	return hp <= 0 or phase != "fighting"
 
 
+## Cleaver: Attack N while facing HP is greater than yours. Cap swings. No overkill onto you.
+func _apply_cleaver_until(n: int, cap: int = 10) -> bool:
+	var swings: int = 0
+	_slash_long_repeat_begin(cap)
+	while swings < cap and hp > 0 and phase == "fighting":
+		if facing_index < 0 or facing_index >= wheel.size():
+			break
+		var face: Dictionary = wheel[facing_index]
+		if str(face.get("kind", "")) != "monster" or int(face.get("hp", 0)) <= 0:
+			break
+		if int(face.get("hp", 0)) <= hp:
+			break
+		await _wrecking_play_swing(swings)
+		_hero_swipe_armed = true
+		await _deal_atk(n)
+		swings += 1
+		if last_atk_line != "":
+			_log("atk", last_atk_line)
+		if hp <= 0 or phase != "fighting":
+			_slash_long_repeat_end()
+			return true
+		if facing_index < 0 or facing_index >= wheel.size():
+			break
+		if int(wheel[facing_index].get("hp", 0)) <= 0:
+			break
+	_slash_long_repeat_end()
+	return hp <= 0 or phase != "fighting"
+
+
+func _cleaver_preview(n: int = 3, cap: int = 10) -> Dictionary:
+	var out := {"swings": 0, "line": "Attack %d until their HP ≤ yours" % n, "ok": false}
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return out
+	var face: Dictionary = wheel[facing_index]
+	if str(face.get("kind", "")) != "monster":
+		return out
+	var eh: int = int(face.get("hp", 0))
+	if eh <= 0:
+		return out
+	out["ok"] = true
+	if _atk_immune(face) or _undying(face):
+		if eh > hp:
+			out["swings"] = cap
+			out["line"] = "Attack %d x %d" % [n, cap]
+		return out
+	var swings: int = 0
+	while swings < cap and eh > hp:
+		eh -= n
+		swings += 1
+		if eh <= 0:
+			break
+	out["swings"] = swings
+	if swings > 0:
+		out["line"] = "Attack %d x %d" % [n, swings]
+	return out
+
+
 ## One Wrecking Ball swing: 6 frames at base ~11 fps, speed_scale 1.5^rep (Nathan: no floor).
 ## Whoosh at start (pitched); clang + impact VFX on frame 3.
 func _wrecking_play_swing(rep_index: int) -> void:
@@ -34805,7 +34921,10 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"abacus":
 			return [[_fg("shield", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
 		"cleaver":
-			return [[_fg("impact", n if n != "" else "5"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
+			var cleave_hit: String = str(int(view.get("n", 3)))
+			if cleave_hit == "0":
+				cleave_hit = "3"
+			return [[_fg("impact_loop", cleave_hit)]]
 		"wrecking_ball":
 			## Shark loop-burst language: Attack N on atk_burst_loop (not swing-count text in one pip).
 			var wreck_hit: String = str(int(view.get("n", 5)))
@@ -35397,9 +35516,19 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = fighting
 		"atk_then_set_hp":
-			out["n"] = int(ops.get("n", 4))
+			out["n"] = int(ops.get("n", 3))
 			out["number"] = str(out["n"])
 			out["note"] = ""
+			out["can_use"] = fighting
+		"atk_cleave_until":
+			out["n"] = int(ops.get("n", 3))
+			var cleave_view: Dictionary = _cleaver_preview(int(out["n"]), int(ops.get("cap", 10)))
+			if bool(cleave_view.get("ok", false)) and int(cleave_view.get("swings", 0)) > 0:
+				out["number"] = "%d×%d" % [int(out["n"]), int(cleave_view["swings"])]
+				out["note"] = str(cleave_view.get("line", ""))
+			else:
+				out["number"] = str(out["n"])
+				out["note"] = "Attack %d until their HP ≤ yours" % int(out["n"])
 			out["can_use"] = fighting
 		"atk_wrecking":
 			out["n"] = int(ops.get("n", 5))
@@ -36441,7 +36570,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					if str(wheel[facing_index].get("card_id", "")) == "slime_boss":
 						p[facing_index]["atk"] = -bdmg
 				## noop: no ghost damage / kill / who ring
-		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_draw_on_defeat":
+		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_cleave_until", "atk_draw_on_defeat":
 			var drop_prev := false
 			var blk_only_prev := false
 			if kind == "choose":
@@ -37607,6 +37736,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("explainer", "(1) then (2) then (3) then (4) then (5) Block"))
 		"atk_then_set_hp":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["body"] = str(it.get("ability", ""))
+		"atk_cleave_until":
+			var cleave_rule: Dictionary = _cleaver_preview(int(view.get("n", 3)), int(_ops_of(it).get("cap", 10)))
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			if bool(cleave_rule.get("ok", false)):
+				out["equation"] = _bb(atk_c, str(cleave_rule.get("line", "Attack 3 until their HP ≤ yours")))
+			else:
+				out["equation"] = _bb(atk_c, "Attack 3 until their HP ≤ yours")
 			out["body"] = str(it.get("ability", ""))
 		"atk_wrecking":
 			var wreck_rule: Dictionary = _wrecking_preview(int(view.get("n", 5)), int(_ops_of(it).get("cap", 10)))
@@ -44237,6 +44374,8 @@ func _sync_card_pass5(card: Control, it: Dictionary, _can_click: bool, in_fight:
 			card.set_icon(_item_icon_tex(it))
 			if cid == "shuriken" and card.has_method("set_shuriken_facing"):
 				card.set_shuriken_facing(_shuriken_dir_of(it) == 1)
+			if cid == "shardplate" and card.has_method("set_left_turn_mark"):
+				card.set_left_turn_mark(true)
 	if cid == "marble" and card.has_method("start_marble_idle") and not marble_busy:
 		card.start_marble_idle(bool(it.get("cats_eye", false)))
 	elif cid != "marble" and card.has_method("stop_marble_idle"):

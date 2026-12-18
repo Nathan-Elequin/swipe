@@ -259,13 +259,8 @@ func _check_item_wiring() -> bool:
 	var main_src := _src("res://scripts/main.gd")
 	failed = _check(
 		failed,
-		"cleaver uses cleaver_chop",
-		main_src.find("JUICE_ITEMS.cleaver_chop") >= 0
-	) or failed
-	failed = _check(
-		failed,
-		"cleaver uses hp_mirror",
-		main_src.find("JUICE_ITEMS.cleaver_hp_mirror") >= 0
+		"cleaver uses loop swings",
+		main_src.find("func _apply_cleaver_until") >= 0 and main_src.find("atk_cleave_until") >= 0
 	) or failed
 	failed = _check(
 		failed,

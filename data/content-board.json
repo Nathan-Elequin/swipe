@@ -213,7 +213,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "medallion",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -232,7 +232,8 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Block for missing HP",
 			"mode_pool": "all",
@@ -245,7 +246,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -264,7 +265,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "helmet",
-			"locked_at": "2026-10-19",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -283,7 +284,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Block equal to lower HP",
 			"mode_pool": "all",
@@ -296,7 +298,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -367,7 +369,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bloody_gauntlets",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -386,7 +388,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "1 Attack + 1 per missing HP",
 			"mode_pool": "all",
@@ -399,7 +402,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -575,7 +578,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "knucklers",
-			"locked_at": "2026-11-19",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -591,7 +594,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "+1 Attack per discard while held",
 			"mode_pool": "all",
@@ -604,7 +608,7 @@
 			"priority": 3,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -728,7 +732,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "grimoire",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -747,7 +751,8 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Copy last spun Attack",
 			"mode_pool": "all",
@@ -758,7 +763,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2
@@ -981,7 +986,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "healing_potion",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -997,7 +1002,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Save you from death",
 			"mode_pool": "all",
@@ -1008,7 +1014,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "todo",
 			"tier": 3
@@ -1128,7 +1134,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "double_axe",
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1144,7 +1150,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Hit them and both neighbors",
 			"mode_pool": "all",
@@ -1158,7 +1165,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2
@@ -1376,7 +1383,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "longbow",
-			"locked_at": "2026-11-04",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1395,7 +1402,8 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "5 damage across the wheel",
 			"mode_pool": "all",
@@ -1409,7 +1417,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2
@@ -1428,7 +1436,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "lantern",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1447,7 +1455,8 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Heal 2, keep if still hurt",
 			"mode_pool": "all",
@@ -1461,7 +1470,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "refined",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3
@@ -1776,13 +1785,14 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "last_match",
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"tier",
 				"count",
 				"priority",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Win if you have no Attack",
 			"mode_pool": "all",
@@ -1795,7 +1805,7 @@
 			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2
@@ -1814,7 +1824,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "measuring_tape",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"ability",
 				"name",
@@ -1833,7 +1843,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Kill at equal HP",
 			"mode_pool": "all",
@@ -1846,7 +1857,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3
@@ -2038,7 +2049,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "shuriken",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2057,7 +2068,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Move →, then Attack 3",
 			"mode_pool": "all",
@@ -2071,7 +2083,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -2192,7 +2204,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bag_of_marbles",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2211,7 +2223,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Fill to 10 Marbles",
 			"mode_pool": "all",
@@ -2224,7 +2237,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3
@@ -2314,7 +2327,8 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"review_note"
+				"review_note",
+				"review"
 			],
 			"log_hint": "Countdown Defeat",
 			"mode_pool": "all",
@@ -2327,7 +2341,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "polish",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -2450,7 +2464,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "napalm",
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2469,7 +2483,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Bleed enemy, neighbors, you to 1",
 			"mode_pool": "all",
@@ -2482,7 +2497,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3
@@ -2501,7 +2516,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "lucky_nickel",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2524,7 +2539,7 @@
 			],
 			"log_hint": "50% 2 Block, or 6 Block and Lose 2 HP. Keep.",
 			"mode_pool": "all",
-			"name": "{lucky} Nickel",
+			"name": "Lucky Nickel",
 			"notes": "Bucket 7. Coin with Grandpa goblin's face. Not Attack.",
 			"ops": {
 				"hi": 6,
@@ -2678,7 +2693,8 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review"
 			],
 			"log_hint": "Move 2 random. Keep.",
 			"mode_pool": "all",
@@ -2692,7 +2708,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "todo",
 			"tier": 3
@@ -2851,7 +2867,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "Turn your opponent into an exact copy of a Neighbor of your choice.",
+			"ability": "Turn the Enemy into an exact copy of a Neighbor of your choice.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2864,7 +2880,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "polymorph",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2883,7 +2899,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Facing enemy becomes a copy of a chosen Neighbor",
 			"mode_pool": "all",
@@ -2896,7 +2913,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3
@@ -3071,7 +3088,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "signpost",
-			"locked_at": "2026-10-19",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3090,7 +3107,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Block 7, then a Neighbor Attacks you",
 			"mode_pool": "all",
@@ -3104,7 +3122,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -3123,7 +3141,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "sling",
-			"locked_at": "2026-12-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3156,7 +3174,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "change",
+			"review": "rough",
 			"review_note": "",
 			"status": "live",
 			"tier": 1
@@ -3213,7 +3231,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "Select a Neighbor. Flee and Spin that selected monster. Draw a Card.",
+			"ability": "Select a Neighbor. Flee and Spin onto that selected monster. Draw a Card.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3226,7 +3244,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "ball_and_chain",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3328,7 +3346,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "flying_saucer",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3347,7 +3365,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Gain 5 Block and Flee",
 			"mode_pool": "all",
@@ -3361,7 +3380,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2
@@ -3431,7 +3450,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
-			"locked_at": "2026-12-16",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3451,7 +3470,8 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review_note"
 			],
 			"log_hint": "Unplayable. Next HP lost: Neighbors gain that Poison, then discard",
 			"mode_pool": "all",
@@ -3465,7 +3485,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "REWORK: \"Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.\"\n\nThis counts as a 'Keep' item with respect to the soup pips credits (only counts for 1 point)",
 			"status": "live",
 			"tier": 2
 		},
@@ -3569,8 +3589,8 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
-			"review_note": "This needs a hotbar icon to show it only grows when you turn left (similar icon to shuriken)",
+			"review": "refined",
+			"review_note": "",
 			"status": "live",
 			"tier": 1
 		},
@@ -4073,8 +4093,8 @@
 			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On Spin: Attack 7 to the highest HP Enemy, then Discard.",
-			"flow": "Passive / unclickable. On Spin (after Boomerang, before Oligarch): for each The Boulder in hotbar order, pick highest living monster HP (facing + neighbors; random tiebreak). If none, Keep that Boulder. Else sky-drop FX, _deal_atk_at(target, 7), Discard. If facing dies from any boulder this Spin, skip Oligarch Wealth Tax. Counts as Attack damage for Prism, Bodyguard, Needleback, Goblin, Lich, Undo freeze, deferred Bounty.",
+			"explainer": "On Spin: Attack 8 to the highest HP Enemy, then Discard.",
+			"flow": "Passive / unclickable. On Spin (after Boomerang, before Oligarch): for each The Boulder in hotbar order, pick highest living monster HP (facing + neighbors; random tiebreak). If none, Keep that Boulder. Else sky-drop FX, _deal_atk_at(target, 8), Discard. If facing dies from any boulder this Spin, skip Oligarch Wealth Tax. Counts as Attack damage for Prism, Bodyguard, Needleback, Goblin, Lich, Undo freeze, deferred Bounty.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "big_boulder",
@@ -4083,20 +4103,20 @@
 				"review_note",
 				"ability"
 			],
-			"log_hint": "On Spin Attack 7 highest HP, Discard",
+			"log_hint": "On Spin Attack 8 highest HP, Discard",
 			"mode_pool": "all",
 			"name": "The Boulder",
 			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art + FX + SFX wired.",
 			"ops": {
 				"kind": "passive",
-				"n": 7
+				"n": 8
 			},
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
-			"review_note": "Buff this to 8 atk",
+			"review": "refined",
+			"review_note": "",
 			"status": "live",
 			"tier": 2
 		},
@@ -4140,7 +4160,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "Attack 4. If the Enemy lives, set your HP equal to theirs.",
+			"ability": "Attack 3 repeatedly until the Enemy's HP is less than or equal to your HP.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4148,8 +4168,8 @@
 			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "(Attack 4). If they live, your HP = their HP",
-			"flow": "Click during a fight. Deal 4 Attack to the facing enemy. Then set your HP to that enemy's HP after the hit, cap 6. If this Attack Defeats them, skip the set. Used up. Counts as an item use.",
+			"explainer": "(Attack 3) until their HP is less than or equal to yours",
+			"flow": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "cleaver",
@@ -4175,22 +4195,24 @@
 				"hp_formula",
 				"review_note"
 			],
-			"log_hint": "Attack 4. If they live, your HP = theirs",
+			"log_hint": "Attack 3 until their HP is yours or less",
 			"mode_pool": "all",
 			"name": "Cleaver",
 			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
 			"ops": {
-				"kind": "atk_then_set_hp",
-				"n": 4
+				"kind": "atk_cleave_until",
+				"n": 3,
+				"cap": 10
 			},
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
-			"review_note": "REWORK: \"Attack 3 repeatedly until the Enemy's HP is less than or equal to your HP.\" Should have an icon and a similar animation to Wrecking Ball. Example, then enemy has 6 hp and I have 2 hp - this should Defeat them (they go down to 3, then to 0). If the enemy has 6 hp and I have 3 hp, then it should attack them once and leave them with 3 hp (since it is equal to mine).",
+			"review": "refined",
+			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you."
 		},
 		{
 			"ability": "Attack 2. If this Defeats the Enemy, Draw 1 Item.",
@@ -5267,12 +5289,12 @@
 			"tier": 1
 		},
 		{
-			"ability": "When you use Defeat Items against me, they fail, reduce my HP by 1, and are Kept. I cannot lose HP in any other way.",
+			"ability": "Defeat Items fail against me, reduce my HP by 1, and are Kept. I cannot lose HP in any other way.",
 			"atk_base": 7,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Undying",
-			"card_color": "",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 2,
 			"explainer": "Legal Defeat items chip 1 HP and stay Kept. Nothing else lowers my HP.",
@@ -5280,7 +5302,7 @@
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "lich",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6048,8 +6070,8 @@
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Gel Into You",
-			"card_color": "",
+			"call_name": "Pocket Monster",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
 			"defined": "On Enter: if cube_entered is false, grant Curse Token Item Gelatinous Cube at current Attack/HP, vacate seat, refill from dungeon deck. Quiet Bell skips. Reseating from the item sets cube_entered true and skips Enter.",
@@ -6589,7 +6611,7 @@
 			"rarity": "uncommon",
 			"reminder": "Use a Common: Keep it, Petrify the rest.",
 			"review": "rough",
-			"review_note": "REWORK: \"When you Use a Common Item, Keep it and Petrify all non-Common Items.\" As long as Junkie is in play (in the dungeon), if a Common Item is used (Tier 1) it is Kept and all Items that are not Tier 1 (including curses) are Petrified (meaning unplayable until the next spin). Change or remove the 'beggar' style indicators since there is no transformation part of this monster anymore.",
+			"review_note": "",
 			"status": "live",
 			"tier": 2
 		},
@@ -6643,20 +6665,20 @@
 			"tier": 2
 		},
 		{
-			"ability": "I Always have +4 HP and +4 ATK when I am Facing you.",
-			"atk_base": 2,
+			"ability": "I Always have +2 Atk for each Uncommon or Rare Item you have.",
+			"atk_base": 0,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Headstrong",
-			"card_color": "",
+			"call_name": "Rare Craftsmanship",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Always +4/+4 while Facing (no carry after Move)",
-			"flow": "While I am Facing you, my HP and Attack are each 4 higher than my base (base HP 3 and ATK 2 → 7 HP and 6 ATK while facing). When I Move away or you Move away so I am no longer Facing, the +4/+4 ends immediately (Fairy-style no-carry: HP/ATK snap back to base; damage taken while facing does not leave a residual after Move). Ranged Attack can kill me. Poison that resolves before Facing fires can kill me before the buff applies. Quiet Bell strips this. Defeat still works.",
-			"hp_base": 3,
+			"explainer": "Always +2 Attack per Uncommon or Rare in your hand",
+			"flow": "Always Attack = 2 times the number of Uncommon and Rare items in your hand (pack rank 2 and 3). Commons, tokens, curses, and spent cards do not count. Updates whenever the hand changes. Quiet Bell sets Attack to 0. Not a facing buff.",
+			"hp_base": 6,
 			"hp_formula": "",
 			"id": "anvil",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"tier",
 				"count",
@@ -6676,9 +6698,10 @@
 				"hp_formula",
 				"card_color",
 				"pool",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"log_hint": "Facing: +4/+4",
+			"log_hint": "Always +2 Attack per Uncommon or Rare",
 			"mode_pool": "all",
 			"name": "Anvil",
 			"notes": "Batch-2 2026-11-06 Headstrong rework. Replaces Steady Steel min-3. Fairy no-carry. flags.dev until facing +4/+4 buff is wired. Still art reused; facing from Pixel lock B duplicated to idle f0–f3.",
@@ -6688,10 +6711,11 @@
 			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "Always Attack = 2 times the number of Uncommon and Rare items in your hand (pack rank 2 and 3). Commons, tokens, curses, and spent cards do not count. Updates whenever the hand changes. Quiet Bell sets Attack to 0. Not a facing buff."
 		},
 		{
 			"ability": "When my Neighbors would take Attack Damage, I take it instead",
@@ -6975,15 +6999,15 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Refract Damage",
-			"card_color": "",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Neighbors take my Attack damage",
 			"flow": "When Attack would hit me, I take 0. Living neighbors take that Attack as if you attacked them, left (clockwise) first, then right. One living neighbor takes the full hit once. Zero living neighbors: I take it. A loop (two Prisms) fizzles that share. Needleback, Twins, Bodyguard, Goblin, Anvil apply on the one who actually takes it. Poison, Boot, Sledgehammer still hit me. Quiet Bell turns this off.",
-			"hp_base": 6,
+			"hp_base": 8,
 			"hp_formula": "",
 			"id": "prism",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7583,7 +7607,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "TWEAK: the token 'Toll' created by Death Bell should add a line that says: \"When Discarded or Transformed, gain a copy of this.\" It's a workaround to ensure that players can't just cheese the Toll part of this monster.",
+			"review_note": "",
 			"status": "live",
 			"tier": 3
 		},
@@ -8094,27 +8118,32 @@
 			"tier": 2
 		},
 		{
-			"ability": "When I deal any Atk damage to you, I replace the weakest monster in the dungeon with a Copy of myself, then I Flee.",
+			"ability": "On Spin, I give 2 Poison to my Neighbors. When any Monster dies to Poison, you gain the Poison they had.",
 			"atk_base": 3,
 			"atk_formula": "",
-			"author_lock": false,
-			"call_name": "Cordycepticide",
-			"card_color": "",
+			"author_lock": true,
+			"call_name": "Spore Outbreak",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "When I deal Attack damage to you: replace the weakest other monster with a Copy of me, then Flee",
+			"explainer": "On Spin: 2 Poison to Neighbors. If a monster dies to Poison, you gain that Poison",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After I deal any Attack damage that gets past Block (incoming > 0), while I am not Quiet Bell silenced: pick a living non-fungal host of the lowest tier below Tier 3; replace that seat with a Copy of me (same HP / Attack / Poison as my current body); then Flee from the fight. If no legal host, log Cordycepticide — no host and still Flee. If the same hit would have dropped me to 0, restore pre-hit HP / Attack / Poison before Flee (see flee-keeps-pre-hit-stats). Infect needs this id in catalog so monsters_by_id.has works.",
+			"flow": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "fungal_colony",
-			"locked_at": "",
-			"locked_fields": [],
-			"log_hint": "On Attack damage: infect weakest host, then Flee",
+			"locked_at": "2026-12-18",
+			"locked_fields": [
+				"review_note",
+				"ability",
+				"call_name",
+				"card_color"
+			],
+			"log_hint": "On Spin: 2 Poison to Neighbors. Poison death: you gain it",
 			"mode_pool": "all",
 			"name": "Fungal Colony",
 			"notes": "Pool 3, tier 2. Live 2026-11-04. Cordycepticide was already in main.gd. HP 6 / ATK 3 stay the stub numbers. Myconid sprite is the card art.",
@@ -8124,10 +8153,11 @@
 			"priority": 1,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "rough",
+			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone."
 		},
 		{
 			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
