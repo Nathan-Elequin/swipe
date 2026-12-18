@@ -13,6 +13,8 @@ const COIN_COPPER := Color("c27a3a")
 const COIN_GOLD := Color("ffd84a")
 const ICE_TEAR := Color("9fd3ff")
 const BELL_PURPLE := Color("9a5cff")
+const BOULDER_INK := Color("100e0c")
+const BOULDER_ROCK := Color("5a5348")
 
 const COIN_PATHS := [
 	"res://assets/dungeon/home/fx/coin_f0.png",
@@ -484,3 +486,128 @@ static func _make_knife_streak(host: Node, at: Vector2) -> Sprite2D:
 	host.add_child(spr)
 	spr.global_position = at
 	return spr
+
+
+## Big Boulder sky-drop (PR #675 hang/shadow language): large shadow appears first
+## on the target seat ("blotting out the sun"), boulder falls from board center
+## overhead (not the hotbar), then slam. Prefers Pixel stems `big_boulder_rubble`
+## / item tex when present; otherwise procedural rock + ellipse shadow.
+## Returns true when the impact callback ran.
+static func big_boulder_sky_drop(
+	host: Node,
+	dest: Vector2,
+	board_center: Vector2,
+	boulder_tex: Texture2D = null,
+	art = null,
+	on_impact: Callable = Callable()
+) -> bool:
+	if host == null or not is_instance_valid(host) or dest == Vector2.ZERO:
+		return false
+	if JUICE.reduce_motion_on(host):
+		JUICE.spawn_dust_puff(host, art, dest, "land_burst")
+		if on_impact.is_valid():
+			on_impact.call()
+		return true
+	var shadow := _make_boulder_shadow(host, dest)
+	var rock := Sprite2D.new()
+	rock.name = "JuiceBoulderRock"
+	rock.centered = true
+	rock.z_as_relative = false
+	rock.z_index = 46
+	rock.top_level = true
+	if boulder_tex != null:
+		rock.texture = boulder_tex
+	else:
+		rock.texture = _procedural_boulder_tex()
+	rock.scale = Vector2(3.2, 3.2)
+	var start: Vector2 = board_center + Vector2(0.0, -220.0)
+	if start == Vector2.ZERO:
+		start = dest + Vector2(0.0, -280.0)
+	rock.global_position = start
+	rock.modulate.a = 0.0
+	host.add_child(rock)
+	var state := {"did": false}
+	## Shadow blooms / darkens while boulder is still high.
+	var shadow_tw := host.create_tween()
+	shadow_tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(shadow):
+				return
+			shadow.scale = Vector2(lerpf(1.35, 0.72, t), lerpf(1.2, 0.85, t))
+			shadow.modulate.a = lerpf(0.22, 0.78, t),
+		0.0,
+		1.0,
+		0.42
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	## Boulder fades in overhead, then falls onto the seat.
+	var fall_tw := host.create_tween()
+	fall_tw.tween_property(rock, "modulate:a", 1.0, 0.12)
+	fall_tw.tween_property(rock, "global_position", dest, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall_tw.parallel().tween_property(rock, "scale", Vector2(4.2, 3.4), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, fall_tw, 90)
+	if is_instance_valid(rock):
+		rock.global_position = dest
+		rock.scale = Vector2(4.4, 3.1)
+	if not bool(state["did"]):
+		state["did"] = true
+		JUICE.play_fx_or_fallback(host, art, "big_boulder_rubble", dest, func() -> void:
+			JUICE.spawn_dust_puff(host, art, dest, "land_burst")
+			_spawn_ring(host, dest, BOULDER_INK, 0.18)
+		, 4.0, 14.0, 48)
+		if on_impact.is_valid():
+			on_impact.call()
+	var settle := host.create_tween()
+	if is_instance_valid(rock):
+		settle.tween_property(rock, "scale", Vector2(3.6, 3.6), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle.tween_property(rock, "modulate:a", 0.0, 0.16)
+	if is_instance_valid(shadow):
+		settle.parallel().tween_property(shadow, "modulate:a", 0.0, 0.2)
+	await AwaitUtil.bound_tween(host, settle, 60)
+	if is_instance_valid(rock):
+		rock.queue_free()
+	if is_instance_valid(shadow):
+		shadow.queue_free()
+	return bool(state["did"])
+
+
+static func _make_boulder_shadow(host: Node, dest: Vector2) -> Sprite2D:
+	## Soft ellipse under the land point (deck_draw_fx / UxStyle floor-shadow language).
+	var spr := Sprite2D.new()
+	spr.name = "JuiceBoulderShadow"
+	spr.centered = true
+	spr.z_as_relative = false
+	spr.z_index = 38
+	spr.top_level = true
+	var img := Image.create(64, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(32, 12)
+	for y in 24:
+		for x in 64:
+			var nx: float = (float(x) - c.x) / 30.0
+			var ny: float = (float(y) - c.y) / 10.0
+			var d2: float = nx * nx + ny * ny
+			if d2 <= 1.0:
+				img.set_pixel(x, y, Color(0, 0, 0, clampf(0.55 * (1.0 - d2), 0.0, 0.55)))
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(3.2, 2.4)
+	spr.modulate.a = 0.22
+	spr.global_position = dest + Vector2(0, 10)
+	host.add_child(spr)
+	return spr
+
+
+static func _procedural_boulder_tex() -> Texture2D:
+	## Temporary silhouette until Pixel wires big_boulder.png — not a catalog PNG.
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(16, 17)
+	for y in 32:
+		for x in 32:
+			var d: float = Vector2(x, y).distance_to(c)
+			if d <= 12.5:
+				var edge: float = clampf((12.5 - d) / 3.0, 0.0, 1.0)
+				var col: Color = BOULDER_ROCK.lerp(BOULDER_INK, 1.0 - edge * 0.55)
+				if d > 11.0:
+					col = BOULDER_INK
+				img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)

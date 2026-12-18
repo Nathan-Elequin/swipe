@@ -524,6 +524,11 @@
       "wastebasket": {
         "use": "item.use.wastebasket"
       },
+      "big_boulder": {
+        "use": "item.use.big_boulder",
+        "fall": "item.fall.big_boulder",
+        "hit": "item.hit.big_boulder"
+      },
       "boomerang": {
         "use": "item.use.boomerang"
       },
@@ -7921,6 +7926,51 @@
       "pitch": [
         0.97,
         1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.fall.big_boulder": {
+      "files": [
+        "cabin_rock_1",
+        "cabin_rock_2",
+        "cabin_rock_3"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.85,
+        1.0
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.hit.big_boulder": {
+      "files": [
+        "drop",
+        "land"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.9,
+        1.05
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 3,
+      "priority": 3
+    },
+    "item.use.big_boulder": {
+      "files": [
+        "item_use_stone_wall"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.9,
+        1.05
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
