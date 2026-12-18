@@ -33,6 +33,14 @@ func _alive(id: String) -> bool:
 	return int(main.wheel[i].get("hp", 0)) > 0
 
 
+## True if that card is still a monster seat (including a 0 HP corpse).
+func _monster_seat_open(id: String) -> bool:
+	var i: int = _seat(id)
+	if i < 0 or i >= main.wheel.size():
+		return false
+	return str(main.wheel[i].get("kind", "")) == "monster"
+
+
 func _count_boulders() -> int:
 	var n: int = 0
 	for it in main.hotbar:
@@ -115,6 +123,7 @@ func _initialize() -> void:
 
 	await _case_passive_unclickable()
 	await _case_highest_hp_and_discard()
+	await _case_neighbor_kill_closes_seat()
 	await _case_random_tiebreak()
 	await _case_bodyguard_redirect()
 	await _case_prism_share()
@@ -175,6 +184,9 @@ func _case_highest_hp_and_discard() -> void:
 	if _alive("golem"):
 		_fail("highest: golem 7 HP should take 7 and die")
 		return
+	if _monster_seat_open("golem"):
+		_fail("highest: golem corpse should leave the wheel")
+		return
 	if not _alive("wizard"):
 		_fail("highest: wizard should still live")
 		return
@@ -182,6 +194,25 @@ func _case_highest_hp_and_discard() -> void:
 		_fail("highest: boulder should be Discarded")
 		return
 	_ok("highest_hp_and_discard")
+
+
+func _case_neighbor_kill_closes_seat() -> void:
+	## Same as a live Spin: `_spin_inflight` is on when the boulder lands.
+	if not lib.stage(["wizard", "golem", "skeleton", "bandit", "ogre", "zombie"], "wizard", ["big_boulder"]):
+		_fail("close: stage")
+		return
+	_pin_hp({"wizard": 2, "golem": 7})
+	main.phase = "fighting"
+	main._spin_inflight = true
+	await _fire_boulders()
+	main._spin_inflight = false
+	if _monster_seat_open("golem"):
+		_fail("close: golem should leave the wheel even mid-Spin")
+		return
+	if not _alive("wizard"):
+		_fail("close: facing wizard should still live")
+		return
+	_ok("neighbor_kill_closes_seat")
 
 
 func _case_random_tiebreak() -> void:
@@ -217,6 +248,9 @@ func _case_bodyguard_redirect() -> void:
 	await _fire_boulders()
 	if _alive("bodyguard"):
 		_fail("bodyguard: should take the redirected 7 and die")
+		return
+	if _monster_seat_open("bodyguard"):
+		_fail("bodyguard: Bodyguard corpse should leave the wheel")
 		return
 	if not _alive("wizard"):
 		_fail("bodyguard: wizard should live")
@@ -328,6 +362,9 @@ func _case_facing_kill_skips_oligarch() -> void:
 		return
 	if _alive("oligarch"):
 		_fail("oligarch: facing Oligarch should be Defeated")
+		return
+	if _monster_seat_open("oligarch"):
+		_fail("oligarch: facing corpse should leave the wheel")
 		return
 	if lib.uid_of("catapult") < 0:
 		_fail("oligarch: Catapult missing before Wealth Tax check")

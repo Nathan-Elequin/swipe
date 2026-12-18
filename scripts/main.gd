@@ -14298,8 +14298,12 @@ func _on_spin() -> void:
 		_unspin_armed = false
 		_store_last_faced_hp()
 		_refresh()
-		await _begin_slay()
+		## `_begin_slay` can return while this Spin is still marked busy and leave
+		## the corpse in the fight (Bear Trap Snap). Take the seat off.
+		_spin_inflight = false
+		await _force_clear_dead_facing()
 		_undo_arm()
+		await _unlock_if_fighting()
 		return
 	_store_last_faced_hp()
 	await _echo_skeletons()
@@ -21691,7 +21695,27 @@ func _apply_big_boulder_on_spin() -> bool:
 		if ended:
 			return killed_facing
 		_sync_wheel_stats()
+		## `_deal_atk_at` leaves 0 HP seats in place. Close them now so the wheel
+		## collapses and the dungeon deck can sit a replacement (same as Sling /
+		## Hungry Heads), not after Unlock while a corpse is still "open".
+		await _boulder_close_kills()
+		if phase != "fighting":
+			return killed_facing
 	return killed_facing
+
+
+## Vacate 0-HP neighbors, fill holes, and take a dead facing seat off the wheel.
+func _boulder_close_kills() -> void:
+	var i: int = wheel.size() - 1
+	while i >= 0:
+		if i != facing_index and str(wheel[i].get("kind", "")) == "monster":
+			if int(wheel[i].get("hp", 0)) <= 0 and not _wick_waiting(i):
+				await _maybe_slay_down(i)
+		i -= 1
+	if _item_resolve_depth <= 0:
+		await _flush_midfight_holes(true, true)
+	if _seat_is_dead_monster(facing_index):
+		await _force_clear_dead_facing()
 
 
 ## Sky-drop: blot-out shadow → fall frames from board center → impact burst + punch + shake.
