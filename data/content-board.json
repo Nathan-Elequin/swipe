@@ -4707,7 +4707,7 @@
 			"log_hint": "Lose 1 HP. Attack 2 random Neighbor. Keep. Defeat → Heal 3",
 			"mode_pool": "all",
 			"name": "Ofuda",
-			"notes": "Paper Fight 2026-12-17 Ofuda. flags.art false until Pixel wires talisman art. Traits −HP/+Count are design notes only.",
+			"notes": "Paper Fight 2026-12-17 Ofuda. flags.art true — Pixel talisman art/FX/SFX wired. Traits −HP/+Count are design notes only.",
 			"ops": {
 				"kind": "atk_random_neighbor_keep",
 				"n": 2,
@@ -4722,7 +4722,10 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1
+			"tier": 1,
+			"flags": {
+				"art": true
+			}
 		},
 		{
 			"ability": "(1), (2), (3), (4) or (5) Block. Changes on Item use",

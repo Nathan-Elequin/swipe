@@ -363,19 +363,65 @@ static func crowbar_defeat_spark(host: Node, at: Vector2, art = null) -> void:
 	_spawn_ring(host, at, CROWBAR_GOLD, 0.18)
 
 
-## Ofuda: two paper talismans fan out; one snaps onto the chosen Neighbor.
-## Geometric fallback only — Pixel wires real talisman sprites later. No card PNG.
+## Ofuda: two talismans fan out (ofuda_fan_f*), 0.32s QUAD ease-in flight to Neighbor,
+## then mystic seal radiate (ofuda_seal_f*) + item.hit.ofuda. Geometric fallback if frames missing.
 static func ofuda_fan_snap(host: Node, from: Vector2, to: Vector2, art = null, dur_scale: float = 1.0) -> void:
 	if host == null or not is_instance_valid(host):
 		return
 	if from == Vector2.ZERO or to == Vector2.ZERO:
 		return
 	if JUICE.reduce_motion_on(host):
-		JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+		JUICE.play_fx_or_fallback(host, art, "ofuda_seal", to, func() -> void:
 			_spawn_ring(host, to, COIN_GOLD, 0.1)
-		, 3.0, 16.0, 47)
+		, 4.0, 12.0, 47)
+		_ofuda_play_seal_hit(host)
 		return
 	var ds: float = maxf(0.125, dur_scale)
+	var flight: float = maxf(0.04, 0.32 * ds)
+	var fan_frames: Array = JUICE.fx_frames(art, "ofuda_fan")
+	var seal_frames: Array = JUICE.fx_frames(art, "ofuda_seal")
+	if not fan_frames.is_empty():
+		## Match double_axe: 12 fps, scale 4, QUAD / EASE_IN flight to the chosen Neighbor.
+		var spr: AnimatedSprite2D = FX_ONESHOT.play(host, fan_frames, from, 4.0, 12.0, false, 46)
+		if spr != null:
+			var ang: float = (to - from).angle()
+			spr.rotation = ang
+			var tw: Tween = host.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(spr, "global_position", to, flight).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await AwaitUtil.bound_tween(host, tw)
+			if is_instance_valid(spr):
+				spr.queue_free()
+		else:
+			await _ofuda_geometric_fan(host, from, to, ds)
+	else:
+		await _ofuda_geometric_fan(host, from, to, ds)
+	if not is_instance_valid(host):
+		return
+	_ofuda_play_seal_hit(host)
+	if not seal_frames.is_empty():
+		FX_ONESHOT.play(host, seal_frames, to, 4.0, 12.0, false, 47)
+		var tree := host.get_tree()
+		if tree != null:
+			## 5 frames @ 12 fps ≈ 0.42s seal burst.
+			await tree.create_timer(0.42 * ds, true).timeout
+	else:
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+			_spawn_burst(host, to, COIN_GOLD, 0.14)
+			_spawn_ring(host, to, COIN_GOLD, 0.12)
+		, 3.5, 16.0, 47)
+
+
+static func _ofuda_play_seal_hit(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var sfx = host.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"item.hit.ofuda")
+
+
+## Procedural two-talisman fan when Pixel frames are missing.
+static func _ofuda_geometric_fan(host: Node, from: Vector2, to: Vector2, ds: float) -> void:
 	var fan_dur: float = maxf(0.04, 0.12 * ds)
 	var snap_dur: float = maxf(0.04, 0.14 * ds)
 	var miss: Sprite2D = _make_ofuda_talisman(host, from)
@@ -411,12 +457,6 @@ static func ofuda_fan_snap(host: Node, from: Vector2, to: Vector2, art = null, d
 		await AwaitUtil.bound_tween(host, tw_snap)
 		if is_instance_valid(hit):
 			hit.queue_free()
-	if not is_instance_valid(host):
-		return
-	JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
-		_spawn_burst(host, to, COIN_GOLD, 0.14)
-		_spawn_ring(host, to, COIN_GOLD, 0.12)
-	, 3.5, 16.0, 47)
 
 
 ## Fan Knives: one spinning knife streak from card → target + hit spark on arrival.
@@ -542,7 +582,7 @@ static func _make_knife_streak(host: Node, at: Vector2) -> Sprite2D:
 	return spr
 
 
-## Procedural paper talisman (FX only). Not card art — Pixel replaces with real sprites.
+## Procedural paper talisman fallback when ofuda_fan frames are missing.
 static func _make_ofuda_talisman(host: Node, at: Vector2) -> Sprite2D:
 	var spr := Sprite2D.new()
 	spr.name = "JuiceOfudaTalisman"

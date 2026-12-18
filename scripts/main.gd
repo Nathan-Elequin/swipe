@@ -31275,6 +31275,9 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
 	var cid: String = str(it.get("card_id", "")).strip_edges()
+	## Ofuda flies after bleed to a random Neighbor — custom path in _use_ofuda / ofuda_fan_snap.
+	if cid == "ofuda":
+		return
 	var frames: Array = []
 	if art != null and art.has_method("item_projectile_frames"):
 		frames = art.item_projectile_frames(cid)
@@ -31816,8 +31819,9 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 	if to_pos == Vector2.ZERO:
 		to_pos = _slice_from(pick)
 	await JUICE_ITEMS.ofuda_fan_snap(self, from_pos, to_pos, art)
+	## Seal radiate is in ofuda_fan_snap (ofuda_seal_f*); keep a thin beam for the flight path.
 	if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
-		await _radiate_line(from_pos, to_pos, Color("e8c36a"), 0.05, false, false, 0)
+		await _radiate_line(from_pos, to_pos, Color("c23a3a"), 0.05, false, false, 0)
 	## 4) Flat Attack 2 through redirect (Bodyguard / Thorns / immunity / Undying).
 	last_item_atk = atk_n
 	var plan: Dictionary = _plan_redirect(pick, atk_n)

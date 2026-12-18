@@ -5434,10 +5434,10 @@
 			"card_color": "atk",
 			"count": 1,
 			"defined": "Click during a fight with at least one living Neighbor. Lose 1 HP first (direct bleed, ignores Block; lethal bleed ends the use before Attack/Heal). Then pick a random living Neighbor via rng, animate two talismans fanning with one snapping onto the target, deal Attack 2 through redirect (Bodyguard/Thorns/immunity apply). If that Attack Defeats them, Heal 3 (cap at max HP). Keep: spent until next Spin. Unplayable with 0 living Neighbors (same gate as Crossbow).",
-			"exceptions": "Paper Fight 2026-12-17. Art pending Pixel.",
+			"exceptions": "Paper Fight 2026-12-17. Pixel art/FX/SFX wired.",
 			"explainer": "Lose 1 HP. (Attack 2) random Neighbor. Keep. Defeat → Heal 3.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -5463,7 +5463,7 @@
 			"log_hint": "Lose 1 HP. Attack 2 random Neighbor. Keep. Defeat → Heal 3",
 			"mode_pool": "all",
 			"name": "Ofuda",
-			"notes": "Paper Fight 2026-12-17 Ofuda. flags.art false until Pixel wires talisman art. Traits −HP/+Count are design notes only.",
+			"notes": "Paper Fight 2026-12-17 Ofuda. flags.art true — Pixel talisman art/FX/SFX wired. Traits −HP/+Count are design notes only.",
 			"ops": {
 				"kind": "atk_random_neighbor_keep",
 				"n": 2,
