@@ -413,6 +413,9 @@ var last_blk_gain: int = 0
 var _rust_spawn_queue: int = 0
 var _rust_listen_lock: bool = false
 var _rust_block_hint: bool = false
+## Uids Wastebasket is throwing away this resolve. Those copies must not spawn
+## more Rust from the Block this same use grants.
+var _rust_skip_uids: Array = []
 var _incoming_gain_uids: Array = []
 var last_hp_lost: int = 0
 var _stone_saved: int = 0
@@ -15357,6 +15360,8 @@ func _capture_run() -> Dictionary:
 		"await_first_spin": _await_first_spin,
 		"delve_seat_tiers": delve_seat_tiers.duplicate(true),
 		"moves_left": moves_left,
+		"rust_spawn_queue": _rust_spawn_queue,
+		"rust_listen_lock": _rust_listen_lock,
 	}
 
 
@@ -15384,6 +15389,7 @@ func _undo_invalidate_inflight() -> void:
 	_spin_inflight = false
 	_slay_busy = false
 	_item_resolve_depth = 0
+	_rust_skip_uids.clear()
 	_clear_resolving = false
 	_flushing_holes = false
 	_move_busy = false
@@ -15733,6 +15739,9 @@ func _restore_run(snap: Dictionary) -> void:
 	_await_first_spin = bool(snap.get("await_first_spin", _await_first_spin))
 	delve_seat_tiers = _undo_dup(snap.get("delve_seat_tiers", delve_seat_tiers))
 	moves_left = int(snap.get("moves_left", moves_left))
+	_rust_spawn_queue = int(snap.get("rust_spawn_queue", 0))
+	_rust_listen_lock = bool(snap.get("rust_listen_lock", false))
+	_rust_skip_uids.clear()
 	if wheel_view:
 		wheel_view.selected_index = delve_aim if phase == "ready" else -1
 	if dungeon_deck_ui:
@@ -22516,12 +22525,14 @@ func _waste_pick(uid: int) -> void:
 
 
 func _finish_waste() -> void:
+	var token: int = _undo_gen
 	var basket_uid: int = int(pending_waste.get("uid", -1))
 	var picks: Array = pending_waste.get("picks", [])
 	var per: int = int(pending_waste.get("n", 3))
 	var basket: Dictionary = _find_item(basket_uid)
 	pending_waste.clear()
 	if basket.is_empty() or bool(basket.get("spent", false)):
+		_rust_skip_uids.clear()
 		_undo_abort()
 		call_deferred("_refresh")
 		return
@@ -22532,9 +22543,20 @@ func _finish_waste() -> void:
 		call_deferred("_refresh")
 		return
 	_log("on_item_use", str(basket.get("name", "Wastebasket")))
+	_abort_hotbar_insert_slide()
+	_rust_skip_uids.clear()
+	for uid_v in picks:
+		var dump: Dictionary = _find_item(int(uid_v))
+		if dump.is_empty() or bool(dump.get("spent", false)):
+			continue
+		_rust_skip_uids.append(int(uid_v))
 	var dumped: int = 0
 	## Real-time sequential per-discard beats: each card bins, then +Block pop.
+	## Rust copies in this pick list do not multiply from this same Block.
 	for uid_v in picks:
+		if _undo_stale(token):
+			_rust_skip_uids.clear()
+			return
 		var dump: Dictionary = _find_item(int(uid_v))
 		if dump.is_empty() or bool(dump.get("spent", false)):
 			continue
@@ -22542,24 +22564,49 @@ func _finish_waste() -> void:
 		if sfx:
 			sfx.play_event(&"item.use.wastebasket")
 		await _discard_from_hand(int(uid_v), true, true)
+		if _undo_stale(token):
+			_rust_skip_uids.clear()
+			return
+		_rebuild_hotbar_after_waste_discard()
 		var one: int = await _gain_blk(per)
+		if _undo_stale(token):
+			_rust_skip_uids.clear()
+			return
 		_log("blk", "+%s  →  %s" % [one if one > 0 else per, blk])
 		_punch_blk()
 		if get_tree() and not _qa_instant():
 			await get_tree().create_timer(0.08).timeout
+	_rust_skip_uids.clear()
+	if _undo_stale(token):
+		return
 	if dumped <= 0:
 		_undo_abort()
 		call_deferred("_refresh")
+		return
+	await _flush_rust_from_block()
+	if _undo_stale(token):
 		return
 	basket = _find_item(basket_uid)
 	if not basket.is_empty():
 		basket["spent"] = true
 		basket["keep_after"] = false
 		await _count_item_use()
+		if _undo_stale(token):
+			return
 		_toss_item(basket_uid, false)
 		await _after_item_resolved(basket)
+	if _undo_stale(token):
+		return
 	_undo_finish_item()
+	await _unlock_after_item_body(true)
 	call_deferred("_refresh")
+
+
+func _rebuild_hotbar_after_waste_discard() -> void:
+	_abort_hotbar_insert_slide()
+	_hotbar_sig = ""
+	_sync_hotbar()
+	_sync_buttons()
 
 
 func _begin_chaos(uid: int) -> void:
@@ -25123,6 +25170,9 @@ func _count_hand_rust() -> int:
 			continue
 		if bool(it.get("spent", false)):
 			continue
+		var uid_n: int = int(it.get("uid", -1))
+		if _rust_skip_uids.has(uid_n):
+			continue
 		n += 1
 	return n
 
@@ -26179,7 +26229,7 @@ func _apply_magicat_on_spin() -> void:
 		return
 	var pool: Array = _magicat_pool_uids()
 	var picks: Array = []
-	while picks.size() < 2 and not pool.is_empty():
+	while picks.size() < 1 and not pool.is_empty():
 		var at: int = rng.randi() % pool.size()
 		picks.append(int(pool[at]))
 		pool.remove_at(at)
@@ -41449,6 +41499,9 @@ func _take_hotbar_cards_by_uid() -> Dictionary:
 		for c in host.get_children():
 			host.remove_child(c)
 			if c.has_meta("tossing"):
+				var win: Node = get_tree().root if get_tree() else null
+				if win != null and c.get_parent() != win:
+					win.add_child(c)
 				continue
 			var u: int = _control_uid(c)
 			if u < 0 or keep.has(u) or not c.has_method("set_live"):
