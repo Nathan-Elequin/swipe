@@ -11,6 +11,8 @@ const LIB := preload("res://scripts/dev/every_card_lib.gd")
 ## an item belongs here only when "nothing happens" is the rule, not a bug.
 const NOTHING_EXPECTED := {
 	"recycler": "It counts the items you discard. Clicking it does nothing.",
+	## Passive On-Spin — click is refused; fires from Spin only (same idea as Pacemaker's Unplayable line).
+	"big_boulder": "The Boulder is passive. Clicking it does nothing; it fires on Spin.",
 }
 
 ## The fight an item is used in when the plain one does not suit it.

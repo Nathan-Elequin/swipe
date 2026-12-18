@@ -136,18 +136,25 @@ func _run() -> void:
 
 func _face_arm(src: String, id: String) -> String:
 	## Prefer the quoted match label inside _face_rows.
+	## Also match multi-id arms like `"crossbow", "shrapnel_crossbow":`.
 	var markers: Array = [
 		'"%s":' % id,
 		"\"%s\":" % id,
+		'"%s",' % id,
+		"\"%s\"," % id,
 	]
 	var start := -1
+	var fn: int = src.find("func _face_rows")
 	for m in markers:
 		var i: int = 0
 		while true:
 			var hit: int = src.find(m, i)
 			if hit < 0:
 				break
-			## Prefer the arm that sits near _face_rows (glyph recipes).
+			## Prefer arms inside _face_rows (glyph recipes).
+			if fn >= 0 and hit < fn:
+				i = hit + m.length()
+				continue
 			var window: String = src.substr(maxi(0, hit - 80), 120)
 			if window.find("_fg(") >= 0 or src.find("_fg(", hit) < hit + 400:
 				## Confirm a return [[_fg nearby.
@@ -160,7 +167,6 @@ func _face_arm(src: String, id: String) -> String:
 			break
 	if start < 0:
 		## Fallback: first occurrence after func _face_rows.
-		var fn: int = src.find("func _face_rows")
 		if fn < 0:
 			return ""
 		for m2 in markers:
