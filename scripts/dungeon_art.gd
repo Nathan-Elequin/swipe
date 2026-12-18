@@ -112,6 +112,7 @@ const ITEM_PROJECTILE := {
 	"chakram": "chakram_spin",
 	"double_axe": "double_axe_spin",
 	"bola": "bola_spin",
+	"ofuda": "ofuda_fan",
 }
 
 ## Item id → utility moment stem played at announce (batch B #19).
@@ -135,6 +136,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/shuriken",
 	"res://assets/dungeon/fx/items/chakram",
 	"res://assets/dungeon/fx/items/double_axe",
+	"res://assets/dungeon/fx/items/ofuda",
 	"res://assets/dungeon/fx/items/tesla_coil",
 	"res://assets/dungeon/fx/items/napalm",
 	"res://assets/dungeon/fx/items/catapult",
@@ -214,6 +216,7 @@ const ITEM_PNG := {
 	"wrecking_ball": "res://assets/dungeon/items/wrecking_ball.png",
 	"big_boulder": "res://assets/dungeon/items/big_boulder.png",
 	"crowbar": "res://assets/dungeon/items/crowbar.png",
+	"ofuda": "res://assets/dungeon/items/ofuda.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",
 	"last_match": "res://assets/dungeon/items/last_match.png",
