@@ -222,10 +222,10 @@
 				}
 			],
 			"expect": {
-				"face_hp": 3,
-				"hp": 3
+				"face_hp": 2,
+				"hp": 2
 			},
-			"says": "Attack 4, then set your HP equal to the Enemy's HP",
+			"says": "Attack 5. If the Enemy lives, set your HP equal to theirs.",
 			"scene": {
 				"hand": [
 					"cleaver"
@@ -453,7 +453,7 @@
 		},
 		{
 			"card": "lollipop",
-			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
 				"hp": 1,
 				"blk": 0,
@@ -473,10 +473,10 @@
 		},
 		{
 			"card": "lollipop",
-			"name": "bleed ignores Block",
-			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"name": "heal ignores Block",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
-				"hp": 6,
+				"hp": 1,
 				"blk": 4,
 				"hand": [
 					"lollipop"
@@ -488,7 +488,7 @@
 				}
 			],
 			"expect": {
-				"hp": 2,
+				"hp": 3,
 				"blk": 4,
 				"lacks": "lollipop"
 			}
@@ -496,9 +496,9 @@
 		{
 			"card": "lollipop",
 			"name": "equal still spent",
-			"says": "Set your HP equal to that of the lowest-HP Monster.",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
-				"hp": 2,
+				"hp": 6,
 				"blk": 0,
 				"hand": [
 					"lollipop"
@@ -510,7 +510,7 @@
 				}
 			],
 			"expect": {
-				"hp": 2,
+				"hp": 6,
 				"lacks": "lollipop"
 			}
 		},

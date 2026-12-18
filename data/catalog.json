@@ -96,7 +96,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "throwing_knife",
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -112,7 +112,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "3 damage, or nick 1",
 			"mode_pool": "all",
@@ -140,7 +141,7 @@
 			"priority": 1,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -167,7 +168,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "shield",
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -183,7 +184,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Gain 4 Block",
 			"mode_pool": "all",
@@ -198,7 +200,7 @@
 			"priority": 1,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -346,7 +348,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "sai",
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -365,7 +367,8 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Attack flips 2 or 4",
 			"mode_pool": "all",
@@ -379,7 +382,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -531,7 +534,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "da_boot",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -550,7 +553,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Kill if they have less HP",
 			"mode_pool": "all",
@@ -564,7 +568,7 @@
 			"priority": 2,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -711,7 +715,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "breastplate",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -730,7 +734,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "2 Block, keep if hurt",
 			"mode_pool": "all",
@@ -742,7 +747,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
@@ -771,7 +776,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bracers",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -787,7 +792,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"pool"
+				"pool",
+				"review"
 			],
 			"log_hint": "Block from right neighbor",
 			"mode_pool": "all",
@@ -801,7 +807,7 @@
 			"priority": 3,
 			"rarity": "starter",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -809,7 +815,7 @@
 			"updated": "2022-04-24"
 		},
 		{
-			"ability": "Spin again and gain a Random Item.",
+			"ability": "Flee and gain a Random Item.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -828,7 +834,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "smoke_bomb",
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -847,7 +853,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Spin again, random item",
 			"mode_pool": "adventure",
@@ -862,7 +869,7 @@
 			"review": "polish",
 			"review_note": "",
 			"status": "todo",
-			"tier": 2,
+			"tier": 1,
 			"type": "I"
 		},
 		{
@@ -948,7 +955,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "fangs",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -967,7 +974,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Let them hit, then kill",
 			"mode_pool": "all",
@@ -979,7 +987,7 @@
 			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
@@ -1005,7 +1013,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "poison_flask",
-			"locked_at": "2026-10-30",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1023,7 +1031,8 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Mark a neighbor for 4",
 			"mode_pool": "all",
@@ -1038,7 +1047,7 @@
 			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
@@ -1285,7 +1294,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "crossbow",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1303,7 +1312,8 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "4 damage to a neighbor",
 			"mode_pool": "all",
@@ -1318,7 +1328,7 @@
 			"priority": 4,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
@@ -1344,7 +1354,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "sledgehammer",
-			"locked_at": "2026-11-13",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1363,7 +1373,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
 			"log_hint": "Kill 6+ Attack enemies",
 			"mode_pool": "all",
@@ -1377,7 +1388,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
@@ -1518,7 +1529,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "victory_flask",
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1534,7 +1545,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Heal 1 per kill",
 			"mode_pool": "all",
@@ -1548,7 +1560,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "polish",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
@@ -2327,7 +2339,7 @@
 			],
 			"log_hint": "Silence a Neighbor until next Spin, Keep",
 			"mode_pool": "all",
-			"name": "Wand Of Nope",
+			"name": "Wand of Nope",
 			"notes": "Pool 3 Ashen Crypt Rare Utility. Design traits Gain + Silence (not keywords). Temporary run dict nope_silenced keyed by seat_uid — do not reuse permanent silenced / _mark_silenced. Art: wand_of_nope.png + nope_badge / wave / poof / wag / clear FX.",
 			"ops": {
 				"kind": "nope_silence"
@@ -2363,7 +2375,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "net",
-			"locked_at": "2026-10-16",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2379,7 +2391,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "Cut their Attack by 1-3",
 			"mode_pool": "all",
@@ -2409,7 +2422,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "refined",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -2781,26 +2794,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Set your HP equal to that of the lowest-HP Monster.",
+			"ability": "Heal equal to the HP of the lowest-HP Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "heal",
 			"count": 1,
-			"defined": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Set your HP to that number, capped at 6. Heal presentation when going up; bleed (Block ignored) when going down; equal still spends the card. Used up like a normal Common.",
-			"exceptions": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Apply via spinheritance_p1.lifelink_change. Echo freezes the number at click. Pixel delivers art separately.",
-			"explainer": "Your HP becomes the lowest HP among living Monsters on the wheel, up to 6. Going down counts as losing HP; going up counts as healing.",
+			"defined": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Heal that much, capped so your HP cannot go above 6. At full HP the Heal is 0 and the card is still spent. Used up like a normal Common.",
+			"exceptions": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Heal, not set. Echo freezes the Heal amount at click.",
+			"explainer": "Heal equal to the lowest HP among living Monsters on the wheel. You cannot go above 6.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Set your HP to that number, capped at 6. Heal presentation when going up; bleed (Block ignored) when going down; equal still spends the card. Used up like a normal Common.",
+			"flow": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Heal that much. Cap 6. Still spent at full HP. Used up like a normal Common.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "lollipop",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2819,12 +2832,14 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review_note",
+				"review"
 			],
 			"log_hint": "",
 			"mode_pool": "all",
 			"name": "Lollipop",
-			"notes": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Apply via spinheritance_p1.lifelink_change. Echo freezes the number at click. Pixel delivers art separately.",
+			"notes": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Heal, not set. Echo freezes the Heal amount at click.",
 			"ops": {
 				"kind": "lollipop"
 			},
@@ -2832,8 +2847,8 @@
 			"pool": 1,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Sets your HP to the lowest living Monster HP (cap 6).",
-			"review": "rough",
+			"reminder": "Heal equal to the lowest living Monster HP (cap 6).",
+			"review": "polish",
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
@@ -2859,7 +2874,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "arrow_head",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2878,7 +2893,8 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
 			"log_hint": "6 Attack, Lose 2 HP",
 			"mode_pool": "all",
@@ -2893,7 +2909,7 @@
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "refined",
+			"review": "finished",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
@@ -3048,7 +3064,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Read current HP of every living monster, take the lowest, add that much Poison to every living monster. Plague Doctor neighbors stay at 2. Nothing is paid when you play this. On the next Spin, every monster with Poison loses that much HP, wherever they sit, then the mark clears. Fight only. Used up.",
+			"flow": "Click during a fight. Read current HP of every living monster, take the lowest, add that much Poison to every living monster. Nothing is paid when you play this. Each mark stays until you Spin that monster, then they lose that much HP and the mark clears. Player Poison pays first. Other marked monsters keep their stacks. Fight only. Used up.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "miasma",
@@ -3134,7 +3150,7 @@
 			],
 			"log_hint": "Fill to 10 Marbles",
 			"mode_pool": "all",
-			"name": "Bag Of Marbles",
+			"name": "Bag of Marbles",
 			"notes": "Bucket 3. Marble is a Token, not drafted.",
 			"ops": {
 				"kind": "bag_marbles"
@@ -3210,14 +3226,14 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. Defeats the Monster 6 Spins from now.",
+			"ability": "Unplayable. Defeats the Monster 4 Spins from now.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 6. Used up when it fires.",
+			"defined": "Unplayable. Starts at 4. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 4. Used up when it fires. Louder fire: Hex SFX, hotbar pop, Hex mark on the enemy, then strike.",
 			"exceptions": "Bucket 6. Skull + number on the card.",
 			"explainer": "Defeat at Spin 0",
 			"flags": {
@@ -3225,11 +3241,11 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 6. Used up when it fires.",
+			"flow": "Unplayable. Starts at 4. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 4. Used up when it fires. Louder fire: Hex SFX, hotbar pop, Hex mark on the enemy, then strike.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "hex",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3248,7 +3264,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Countdown Defeat",
 			"mode_pool": "all",
@@ -3649,7 +3666,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "swift_sneaks",
-			"locked_at": "2026-12-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3687,11 +3704,11 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "todo",
-			"tier": 2,
+			"tier": 3,
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
+			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die. When Discarded or Transformed, gain a copy of this.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3699,15 +3716,15 @@
 			"card_color": "egg",
 			"count": 0,
 			"curse": true,
-			"defined": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
+			"defined": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
 			"exceptions": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",
-			"explainer": "−1 / Item Use  Die at 0",
+			"explainer": "−1 / Item Use  Die at 0. Discard/Transform: copy.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": true
 			},
-			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
+			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "toll",
@@ -3732,7 +3749,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Unplayable countdown. 0 = Die.",
+			"log_hint": "Unplayable countdown. 0 = Die. Discard/Transform copies.",
 			"mode_pool": "all",
 			"name": "Toll",
 			"notes": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",
@@ -4270,7 +4287,7 @@
 			],
 			"log_hint": "Bag if less HP; they come back at the end",
 			"mode_pool": "all",
-			"name": "Bag Of Holding",
+			"name": "Bag of Holding",
 			"notes": "Shopping-list hole 01. Pixel: open burlap sack with purple portal; closed sack with room for a monster stamp.",
 			"ops": {
 				"kind": "bag_hold"
@@ -4489,7 +4506,7 @@
 			"locked_fields": [],
 			"log_hint": "Heal 2",
 			"mode_pool": "all",
-			"name": "Fairy In A Bottle",
+			"name": "Fairy in a Bottle",
 			"notes": "Token. Not drafted. Fairy creates it. Needs art.",
 			"ops": {
 				"kind": "heal",
@@ -4788,7 +4805,7 @@
 			],
 			"log_hint": "Neighbor: 4 Poison + Lifelink",
 			"mode_pool": "all",
-			"name": "Kiss Of Death",
+			"name": "Kiss of Death",
 			"notes": "Scale-four 2026-11-05 Pixel art. Balance Nov8 Slice M: Neighbor choose (not random); Ability starts Mark a Neighbor with 4 Poison and…; Lifelink = Wraith text + cap/Quiet Bell; louder apply anim. Reminder/subtooltip points at Wraith.",
 			"ops": {
 				"kind": "kiss_of_death"
@@ -4824,7 +4841,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "shardplate",
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4844,7 +4861,8 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review_note"
 			],
 			"log_hint": "+2 Block stored each Move Left",
 			"mode_pool": "all",
@@ -4859,7 +4877,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "This needs a hotbar icon to show it only grows when you turn left (similar icon to shuriken)",
 			"status": "live",
 			"tier": 1,
 			"type": "I"
@@ -5335,7 +5353,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "On Spin, Attack 7 to the highest HP Enemy and Discard this.",
+			"ability": "On Spin, Attack 8 to the highest HP Enemy and Discard this.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5354,8 +5372,11 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "big_boulder",
-			"locked_at": "",
-			"locked_fields": [],
+			"locked_at": "2026-12-18",
+			"locked_fields": [
+				"review_note",
+				"ability"
+			],
 			"log_hint": "On Spin Attack 7 highest HP, Discard",
 			"mode_pool": "all",
 			"name": "The Boulder",
@@ -5370,7 +5391,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "Buff this to 8 atk",
 			"status": "live",
 			"tier": 2,
 			"type": "I"
@@ -5395,7 +5416,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "cleaver",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5414,7 +5435,8 @@
 				"atk_base",
 				"hp_base",
 				"atk_formula",
-				"hp_formula"
+				"hp_formula",
+				"review_note"
 			],
 			"log_hint": "Attack 4. If they live, your HP = theirs",
 			"mode_pool": "all",
@@ -5430,7 +5452,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "REWORK: \"Attack 3 repeatedly until the Enemy's HP is less than or equal to your HP.\" Should have an icon and a similar animation to Wrecking Ball. Example, then enemy has 6 hp and I have 2 hp - this should Defeat them (they go down to 3, then to 0). If the enemy has 6 hp and I have 3 hp, then it should attack them once and leave them with 3 hp (since it is equal to mine).",
 			"status": "live",
 			"tier": 2,
 			"type": "I"
@@ -5491,8 +5513,8 @@
 			"call_name": "",
 			"card_color": "atk",
 			"count": 1,
-			"defined": "Click during a fight with at least one living Neighbor. Lose 1 HP first (direct bleed, ignores Block; lethal bleed ends the use before Attack/Heal). Snapshot both living Neighbor monsters at click, then Attack 2 each through redirect (Bodyguard/Thorns/immunity apply), even if the first death moves seats. Empty Neighbor seats are skipped. If this use Defeats any enemy (including a redirected Bodyguard), Heal 2 once (cap at max HP), even if two or more die. Used up. Unplayable with 0 living Neighbors (same gate as Crossbow).",
-			"exceptions": "Paper Fight 2026-12-18. Pixel art/FX/SFX wired.",
+			"defined": "Click during a fight with at least one living Neighbor. Lose 1 HP first (direct bleed, ignores Block; lethal bleed ends the use before Attack/Heal). Then pick a random living Neighbor via rng, animate two talismans fanning with one snapping onto the target, deal Attack 2 through redirect (Bodyguard/Thorns/immunity apply). If that Attack Defeats them, Heal 3 (cap at max HP). Keep: spent until next Spin. Unplayable with 0 living Neighbors (same gate as Crossbow).",
+			"exceptions": "Paper Fight 2026-12-18 Ofuda rework in CURRENT.md. Inspect Ability is the new text; live hit is still the old random-Neighbor Keep until collisions are answered.",
 			"explainer": "Lose 1 HP. Attack 2 both Neighbors. Defeat → Heal 2 once. Used up.",
 			"flags": {
 				"art": true,
@@ -5655,7 +5677,6 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "exhaustion",
-			"kind": "item",
 			"locked_at": "2026-12-11",
 			"locked_fields": [
 				"name",
@@ -5718,7 +5739,6 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bounty",
-			"kind": "item",
 			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
@@ -5781,7 +5801,6 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "gelatinous_cube_curse",
-			"kind": "item",
 			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
@@ -5871,7 +5890,14 @@
 			"review_note": "",
 			"status": "todo",
 			"tier": 1,
-			"type": "I"
+			"type": "I",
+			"card_color": "",
+			"atk_base": 0,
+			"hp_base": 4,
+			"atk_formula": "",
+			"hp_formula": "",
+			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
+			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1."
 		}
 	],
 	"keywords": {
@@ -5890,13 +5916,13 @@
 		"flee": "If you are facing them, Spin the wheel at random.",
 		"gaze": "Marks up to three Items. Using one Petrifies the others while the Basilisk remains.",
 		"hex": "Unplayable. −1 each Spin. At 0, Defeat the landed enemy.",
-		"junkie": "While here: Keep Commons. On Spin: marked item becomes your last Common Used.",
+		"junkie": "When you Use a Common Item, Keep it and Petrify all non-Common Items.",
 		"keep": "This item stays in your hand after you use it.",
 		"kill": "Reduce HP to 0 with ATK damage.",
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
 		"petrify": "Makes an Item Unplayable until its source ends.",
 		"spin": "The wheel lands on a random living monster.",
-		"toll": "Unplayable. −1 on each Item Use. At 0, you Die."
+		"toll": "Unplayable. −1 on each Item Use. At 0, you Die. When Discarded or Transformed, gain a copy of this."
 	},
 	"monsters": [
 		{
@@ -6914,19 +6940,19 @@
 			"updated": "2022-04-20"
 		},
 		{
-			"ability": "My Neighbors will attack you (Left, then Right), then I will Heal you for 3 HP.",
+			"ability": "When I Attack, my Neighbors also attack you (Left, then Right), then I will Heal you for 3 HP.",
 			"atk": {
 				"base": 0
 			},
-			"atk_base": 0,
+			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Guarded by Monsters",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "",
 			"exceptions": "",
-			"explainer": "Neighbors attack, then Heal 3",
+			"explainer": "I Attack, then Left, then Right, then Heal 3.",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -6939,7 +6965,7 @@
 			"hp_base": 9,
 			"hp_formula": "",
 			"id": "damsel_in_distress",
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6957,11 +6983,12 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review_note"
 			],
-			"log_hint": "Neighbors hit, then it heals",
+			"log_hint": "Self, Left, Right, then Heal 3",
 			"mode_pool": "all",
-			"name": "Damsel In Distress",
+			"name": "Damsel in Distress",
 			"notes": "",
 			"ops": {},
 			"poc": false,
@@ -7669,7 +7696,8 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
-			"type": "M"
+			"type": "M",
+			"card_color": ""
 		},
 		{
 			"ability": "On Spin, I gain 1 Additional Attack. When my number of Attacks equals my health, I Die.",
@@ -7721,7 +7749,7 @@
 			],
 			"log_hint": "On Spin +1 swing; swings = HP → Die",
 			"mode_pool": "all",
-			"name": "Cloud Of Daggers",
+			"name": "Cloud of Daggers",
 			"notes": "Elite (tier 2), pool 3 Ashen Crypt (campaign b3). Additive pool placement — no cascade. Art v2 (Gemini NB3) wired 2026-12-17; v1 hand-pixel replaced. Locked rulings 2026-12-17.",
 			"ops": {},
 			"poc": false,
@@ -7925,7 +7953,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "While I am here, You Keep all Common Items. On Spin, I transform one of your items into a copy of the last Common Item you Used.",
+			"ability": "When you Use a Common Item, Keep it and Petrify all non-Common Items.",
 			"atk": {
 				"base": 6
 			},
@@ -7933,24 +7961,24 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Hoarder",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
 			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt. Mark is uniform among all hotbar items once a Common has been Used.",
-			"explainer": "While here: Keep Commons. On Spin: marked item becomes your last Common Used.",
+			"explainer": "Use a Common: Keep it. Petrify everything else until the next Spin.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
+			"flow": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept (keep_after). A Common that Defeats me is still Kept. Echo and Bag of Holding are not Commons. After that Use, every non-Common in hand (including curses) is Petrified until the next Spin (clears with other petrify). No transform marks. Silence turns the aura off.",
 			"hp": {
 				"base": 5
 			},
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "junkie",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"tier",
 				"count",
@@ -7969,20 +7997,21 @@
 				"atk_formula",
 				"hp_formula",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"log_hint": "Commons Keep; On Spin transforms marked item",
+			"log_hint": "Use Common: Keep it. Petrify the rest until Spin.",
 			"mode_pool": "all",
 			"name": "Junkie",
-			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Mark is uniform among all hotbar items once a Common has been Used.",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Petrify uses existing Spin clear. No transform.",
 			"ops": {},
 			"poc": false,
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Marks after you Use a Common.",
+			"reminder": "Use a Common: Keep it, Petrify the rest.",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "REWORK: \"When you Use a Common Item, Keep it and Petrify all non-Common Items.\" As long as Junkie is in play (in the dungeon), if a Common Item is used (Tier 1) it is Kept and all Items that are not Tier 1 (including curses) are Petrified (meaning unplayable until the next spin). Change or remove the 'beggar' style indicators since there is no transformation part of this monster anymore.",
 			"status": "live",
 			"tier": 2,
 			"type": "M"
@@ -8557,7 +8586,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "SP-28 (2026-10-28). On every Spin while I live unsilenced: each living Neighbor Gains 2 Poison and Heals 2 (cap at their max HP). Poison stacks keep growing. While I live unsilenced, Poison NEVER activates — monster poison and the player's poison both stay frozen. On the first Spin after I die (or Quiet Bell silences every living Plague Doctor), stored Poison activates normally. When Poison would activate but is blocked, show my slash portrait and the dissolving line 'Poison does not activate'.",
+			"flow": "SP-30 (2026-10-30). On every real Spin (Smoke, Flee, auto-spin, landing — not Grappling Hook or Damsel) while I live unsilenced: after player Poison and the landed monster's Poison pay, you Gain 1 Poison and every living monster Gains 1 Poison, including me. Amounts add. Two of me each give +1. The new 1s do not pay on this Spin. Quiet Bell turns this off. No freeze. No Heal.",
 			"hp": {
 				"base": 3
 			},
@@ -8588,7 +8617,7 @@
 			"log_hint": "Each Spin: +1 Poison to you and every monster",
 			"mode_pool": "all",
 			"name": "Plague Doctor",
-			"notes": "SP-28. Bucket 5. Freeze-all poison while alive (player + monsters). Quiet Bell turns this off.",
+			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
 			"ops": {},
 			"poc": false,
 			"pool": 4,
@@ -9238,11 +9267,11 @@
 			"atk": {
 				"base": 8
 			},
-			"atk_base": 8,
+			"atk_base": 7,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Death Knell",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test), Gain 1 Toll at 6 even if Zombie would block Gain. If the hand is full, the player clicks one item to throw away, then Toll lands. A second Death Bell grants a second Toll at 6. On Spin of this monster, if it is not silenced, it loses 2 HP (Anvil still max 1). Quiet Bell: skip the -2 HP and skip the Defeat discard; Tolls already in hand still tick. Item uses that already increment Beads (including Bushido's dummy throw) tick every Toll by 1. Potion auto, Buckler auto, and Cube/Worm/overlay picks do not tick. At Toll 1 the card pulses. At 0 they Die; Revival Potion can save. If the killing item ticks Toll from 1 to 0 while this Bell is the one being Defeated, the Defeat discard overlay happens first so they can throw Toll away and live. Defeat overlay: must click one item (Ability as the line), then the Bell rings and leaves with loot. Empty hand: skip discard, still ring. Toll is T0, black like Egg, Unplayable, not drafted.",
 			"exceptions": "Bucket 9. Giant evil church bell. 12 HP 8 ATK.",
@@ -9259,7 +9288,7 @@
 			"hp_base": 12,
 			"hp_formula": "",
 			"id": "death_bell",
-			"locked_at": "2026-11-19",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -9278,7 +9307,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Spawn Toll. Spin -2 HP. Defeat: Discard 1 Item.",
 			"mode_pool": "all",
@@ -9292,7 +9322,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "TWEAK: the token 'Toll' created by Death Bell should add a line that says: \"When Discarded or Transformed, gain a copy of this.\" It's a workaround to ensure that players can't just cheese the Toll part of this monster.",
 			"status": "live",
 			"tier": 3,
 			"type": "M"
@@ -10392,11 +10422,11 @@
 			"atk": {
 				"base": 5
 			},
-			"atk_base": 5,
+			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Blizzard",
-			"card_color": "",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
@@ -10414,8 +10444,7 @@
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "ice_queen",
-			"kind": "monster",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10867,7 +10896,6 @@
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "minotaur",
-			"kind": "monster",
 			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
@@ -10934,7 +10962,6 @@
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "snitch",
-			"kind": "monster",
 			"locked_at": "2026-12-11",
 			"locked_fields": [
 				"name",
@@ -11001,7 +11028,6 @@
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "lurker",
-			"kind": "monster",
 			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",

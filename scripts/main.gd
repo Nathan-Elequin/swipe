@@ -207,7 +207,7 @@ const ITEM_OPS := {
 	"grappling_hook": {"kind": "hook_swap"},
 	"spiked_shield": {"kind": "shield_alt"},
 	"pacemaker": {"kind": "passive"},
-	"big_boulder": {"kind": "passive", "n": 7},
+	"big_boulder": {"kind": "passive", "n": 8},
 	"catapult": {"kind": "eject_draw"},
 	"polymorph": {"kind": "polymorph"},
 	"stone_wall": {"kind": "blk", "n": 9},
@@ -232,7 +232,7 @@ const ITEM_OPS := {
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
 	"abacus": {"kind": "blk_cycle"},
-	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
+	"cleaver": {"kind": "atk_then_set_hp", "n": 5},
 	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
 	## Ofuda: Lose 1 HP → Attack 2 both living Neighbors → used up; Defeat → Heal 2 once.
@@ -846,6 +846,9 @@ var _skip_item_use_count: bool = false
 var _after_item_use_armed: bool = false
 ## Gelatinous Cube Curse: skip copy-on-Discard during play / triumphant rest discard.
 var _cube_curse_suppress_copy: bool = false
+## Toll: skip copy-on-Discard when dying at 0 (the Die toss).
+var _toll_suppress_copy: bool = false
+var _toll_copy_depth: int = 0
 ## Gelatinous Cube Curse: skip +1/+1 grow when the counted use was Cube play itself.
 var _skip_cube_curse_grow: bool = false
 ## Non-reentrant copy depth (Discard/Transform → grant copy).
@@ -5955,7 +5958,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 		if str(_ops_of(it).get("kind", "")) == "shield_alt":
 			_set_shield_face(it, "atk")
 		if str(it.get("card_id", "")) == "hex":
-			it["hex_n"] = 6
+			it["hex_n"] = 4
 		if str(it.get("card_id", "")) == "spinning_top":
 			it["spinning_top_n"] = 0
 		if str(it.get("card_id", "")) == "knucklers":
@@ -10214,7 +10217,7 @@ func _make_item(id: String) -> Dictionary:
 		"shield_face": "atk" if str(ops.get("kind", "")) == "shield_alt" else "",
 		"magnet_mode": "off",
 		"magnet_seq": 0,
-		"hex_n": 6 if id == "hex" else 0,
+		"hex_n": 4 if id == "hex" else 0,
 		"tesla_n": 0,
 		"spinning_top_n": 0,
 		"marble_n": 0,
@@ -17013,7 +17016,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [abacus_gain, blk])
 		"atk_then_set_hp":
-			var cleaver_n: int = int(ops.get("n", 4))
+			var cleaver_n: int = int(ops.get("n", 5))
 			last_item_atk = cleaver_n
 			var cleaver_at: Vector2 = _cleaver_strike_pos()
 			await JUICE_ITEMS.cleaver_chop(self, cleaver_at, art)
@@ -18327,6 +18330,7 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 				_remember_discard(snap)
 			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
 			_cube_curse_note_left(snap)
+			_toll_note_left(snap)
 			_recycle_after_gone(snap)
 		_sync_wheel_stats()
 	if formula_fx:
@@ -19823,26 +19827,16 @@ func _use_lollipop(it: Dictionary) -> void:
 		if sfx:
 			sfx.play("error", -10.0)
 		return
-	## Freeze the absolute target on the spent card so Echo's discard copy keeps it.
+	## Freeze the Heal amount so Echo's discard copy keeps the number from click.
 	it["echo_frozen_n"] = source
 	_log("on_item_use", str(it.get("name", "Lollipop")))
-	var change: Dictionary = P1.lifelink_change(hp, source, HP_MAX)
-	var kind: String = str(change.get("kind", "none"))
-	_log("on_resolve", "Lollipop %s → %s" % [source, kind])
-	## Pixel pack: heal / drop / fizzle VFX on the hub hearts; heal/drop SFX with the matching strip.
-	## Use SFX already fired in _announce_item_use (item.use.lollipop → lollipop_use).
-	if kind == "heal":
+	var before: int = hp
+	var gained: int = mini(HP_MAX, hp + source) - before
+	_log("on_resolve", "Lollipop Heal %s → %s" % [source, gained])
+	if gained > 0:
 		_play_lollipop_fx("lollipop_heal", &"lollipop_heal")
-		await _present_player_heal(int(change.get("n", 0)), it, false)
-	elif kind == "bleed":
-		_play_lollipop_fx("lollipop_drop", &"lollipop_drop")
-		if await _bleed(int(change.get("n", 0))):
-			it["spent"] = true
-			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
-			return
+		await _present_player_heal(gained, it, false)
 	else:
-		## Equal: still usable and spent. Fizzle VFX (use SFX already played).
 		_play_lollipop_fx("lollipop_fizzle", &"")
 		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("play_update_pulse"):
@@ -20051,7 +20045,7 @@ func _tick_hex_countdowns() -> void:
 			continue
 		if bool(it.get("petrified", false)):
 			continue
-		var n: int = int(it.get("hex_n", 6))
+		var n: int = int(it.get("hex_n", 4))
 		if n > 0:
 			n -= 1
 			it["hex_n"] = n
@@ -20633,31 +20627,39 @@ func _junkie_use_face(it: Dictionary) -> Dictionary:
 func _junkie_note_common_use(it: Dictionary) -> void:
 	if it.is_empty():
 		return
-	if str(it.get("card_id", "")) == "bag_of_holding":
+	if str(it.get("card_id", "")) == "echo_bell" or str(it.get("card_id", "")) == "bag_of_holding":
 		return
-	var face: Dictionary = _junkie_use_face(it)
-	if face.is_empty():
+	if not _item_is_common(it):
 		return
-	if str(face.get("card_id", "")) == "echo_bell" or str(face.get("card_id", "")) == "bag_of_holding":
+	if not _junkie_aura_active():
 		return
-	if not _item_is_common(face):
-		return
-	var snap: Dictionary = {}
-	if str(it.get("card_id", "")) == "echo_bell":
-		snap = face.duplicate(true)
-	elif not _pending_echo_snap.is_empty() and str(_pending_echo_snap.get("card_id", "")) == str(face.get("card_id", "")):
-		snap = _pending_echo_snap.duplicate(true)
-	else:
-		snap = _item_echo_snapshot(face if str(it.get("card_id", "")) == "echo_bell" else it)
-	if snap.is_empty() or str(snap.get("card_id", "")) == "echo_bell":
-		return
-	## Ensure pack_tier stays Common for later transform copies.
-	if not snap.has("pack_tier"):
-		snap["pack_tier"] = _item_rank_tier(face)
-	last_common_copy = snap.duplicate(true)
-	last_common_copy["spent"] = false
-	last_common_copy["keep_after"] = false
-	await _junkie_remark_all(true)
+	await _junkie_petrify_non_commons()
+
+
+func _junkie_petrify_non_commons() -> void:
+	var any := false
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if _item_is_common(it):
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("basilisk_stone", false)):
+			continue
+		if _item_stoned(it):
+			continue
+		it["petrified"] = true
+		it["petrify_source"] = "junkie"
+		any = true
+		_log("on_item_use", "Junkie petrify %s" % str(it.get("name", "?")))
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "junkie")
+	if any and sfx:
+		sfx.play_event(&"hand.petrified")
+	if any:
+		_refresh()
 
 
 func _junkie_stamp_tex() -> Texture2D:
@@ -20869,7 +20871,7 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 	if str(copy.get("card_id", "")) == "knucklers":
 		copy["knucklers_n"] = 0
 	if str(copy.get("card_id", "")) == "hex":
-		copy["hex_n"] = 6
+		copy["hex_n"] = 4
 	if str(copy.get("card_id", "")) == "toll":
 		copy["toll_n"] = 6
 	if str(copy.get("card_id", "")) == "pain_mail":
@@ -20915,30 +20917,13 @@ func _junkie_replace_marked(index: int) -> void:
 
 
 func _apply_junkie_on_spin() -> void:
-	if phase != "fighting" and phase != "ready" and phase != "devtest":
-		return
-	if last_common_copy.is_empty():
-		_junkie_drop_invalid_owners()
-		return
-	_junkie_drop_invalid_owners()
+	## Transform retired. Petrify from a Common Use already clears on this Spin via `_clear_petrify`.
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
-		if str(wheel[i].get("card_id", "")) != "junkie":
-			continue
-		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
-			continue
-		## Seat may shift after transform; re-find by seat_uid.
-		var seat_uid: int = int(wheel[i].get("seat_uid", -1))
-		await _junkie_replace_marked(i)
-		var idx: int = _index_of_seat(seat_uid) if seat_uid >= 0 else i
-		if idx < 0 or idx >= wheel.size():
-			continue
-		if str(wheel[idx].get("card_id", "")) != "junkie":
-			continue
-		if int(wheel[idx].get("hp", 0)) <= 0 or _is_silenced(wheel[idx]):
-			continue
-		await _junkie_assign(idx, true)
+		wheel[i]["junkie_mark"] = -1
+		if str(wheel[i].get("card_id", "")) == "junkie":
+			wheel[i]["junkie_copy_id"] = ""
 
 
 func _maybe_death_bell_spawn(index: int) -> void:
@@ -21632,7 +21617,7 @@ func _pick_highest_hp_enemy() -> int:
 	return int(tied[rng.randi() % tied.size()])
 
 
-## The Boulder On-Spin: Attack 7 to highest HP, Discard. Returns true when the
+## The Boulder On-Spin: Attack 8 to highest HP, Discard. Returns true when the
 ## facing enemy was Defeated by any boulder this Spin (skip Oligarch Wealth Tax).
 func _apply_big_boulder_on_spin() -> bool:
 	if phase != "fighting":
@@ -21666,13 +21651,13 @@ func _apply_big_boulder_on_spin() -> bool:
 		if target < 0:
 			_log("on_spin", "%s — Keep" % str(it.get("name", "The Boulder")))
 			continue
-		last_item_atk = 7
+		last_item_atk = 8
 		_hero_swipe_armed = true
 		await _play_big_boulder_sky_drop(it, target)
-		var ended: bool = await _deal_atk_at(target, 7)
+		var ended: bool = await _deal_atk_at(target, 8)
 		if not ended:
 			_log("on_spin", str(it.get("name", "The Boulder")))
-			_log("atk", last_atk_line if last_atk_line != "" else "7  →  enemy HP ?")
+			_log("atk", last_atk_line if last_atk_line != "" else "8  →  enemy HP ?")
 		it["spent"] = true
 		it["keep_after"] = false
 		_toss_item(uid, false)
@@ -22041,6 +22026,7 @@ func _resolve_toll_death() -> bool:
 	if zeros.is_empty():
 		return false
 	await _play_toll_zero_sequence(zeros)
+	_toll_suppress_copy = true
 	hp = 0
 	if wheel_view:
 		wheel_view.hub_hp = 0
@@ -22071,6 +22057,7 @@ func _resolve_toll_death() -> bool:
 		break
 	for uid in zeros:
 		_toss_item(int(uid), false)
+	_toll_suppress_copy = false
 	_cube_line = ""
 	_speech_from_index = -1
 	if speech_box:
@@ -22773,6 +22760,7 @@ func _roll_item_same_tier(uid: int) -> bool:
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
 	_cube_curse_note_transformed(before)
+	_toll_note_transformed(before)
 	return true
 
 
@@ -24688,11 +24676,27 @@ func _damsel_resolve() -> void:
 	_refresh()
 	_bleed_begin()
 	if facing_index >= 0:
-		var neigh: Array[int] = _damsel_neighbors(facing_index)
-		var aim: Vector2 = _hub_hp_pos()
-		if not neigh.is_empty():
-			aim = _slice_from(neigh[0])
-		await _announce_slice(facing_index, aim)
+		await _announce_slice(facing_index, _hub_hp_pos())
+		if combat_stage:
+			_stage_show(wheel[facing_index])
+		var self_hits: int = _hit_count(facing_index)
+		for h in range(self_hits):
+			if hp <= 0:
+				break
+			if h > 0:
+				await _announce_multi_swing(facing_index, h, self_hits)
+			await _owner_attack(wheel[facing_index], h + 1, self_hits, facing_index)
+			await _after_self_deconstruct(facing_index)
+			if hp <= 0:
+				break
+			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+				break
+			if self_hits > 1 and h < self_hits - 1:
+				await get_tree().create_timer(JUICE.scaled_beat(0.08, h + 1)).timeout
+		if hp <= 0:
+			await _bleed_end()
+			_player_down()
+			return
 		var damsel_step: int = 0
 		for j in _damsel_neighbors(facing_index):
 			var nm: Dictionary = wheel[j]
@@ -25119,7 +25123,7 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("petrified", false)):
 			continue
-		if int(it.get("hex_n", 6)) <= 0:
+		if int(it.get("hex_n", 4)) <= 0:
 			fired.append(int(it.get("uid", -1)))
 	if fired.is_empty():
 		return false
@@ -25128,7 +25132,7 @@ func _step_hexs() -> bool:
 			var kept_hex: Dictionary = _find_item(int(uid))
 			if kept_hex.is_empty():
 				continue
-			kept_hex["hex_n"] = 6
+			kept_hex["hex_n"] = 4
 			kept_hex["spent"] = true
 			kept_hex["keep_after"] = true
 			_log("keep", str(kept_hex.get("name", "Hex")))
@@ -25152,13 +25156,80 @@ func _step_hexs() -> bool:
 		var hex: Dictionary = _find_item(int(uid))
 		if hex.is_empty():
 			continue
-		await _play_item_strike_fx(hex)
+		_sfx_item_use("hex")
+		await _play_hex_trigger(hex)
 		hex["spent"] = true
 		_toss_item(int(uid), false)
 	_log("on_resolve", "defeat")
-	_sfx_item_use("hex")
 	await _begin_slay()
 	return true
+
+
+func _play_hex_trigger(hex: Dictionary) -> void:
+	## Louder fire: hotbar card pops, Hex mark on the enemy, then strike flare.
+	if hex.is_empty():
+		return
+	var uid: int = int(hex.get("uid", -1))
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null:
+		card.z_index = maxi(card.z_index, 28)
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse("gold")
+		elif card.has_method("bounce"):
+			card.bounce()
+		if not _qa_instant() and get_tree():
+			var tw := card.create_tween()
+			tw.tween_property(card, "scale", Vector2(1.32, 1.32), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await tw.finished
+	await _play_hex_mark_on_enemy()
+	await _play_item_strike_fx(hex)
+
+
+func _play_hex_mark_on_enemy() -> void:
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var at: Vector2 = Vector2.ZERO
+	if combat_stage != null and combat_stage.visible and combat_stage.has_method("body_center_global"):
+		at = combat_stage.body_center_global()
+	if at == Vector2.ZERO:
+		at = _hub_hp_pos()
+	var host: Node2D = _petrify_fx_host()
+	if host == null:
+		return
+	var stamp := TextureRect.new()
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	stamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	stamp.custom_minimum_size = Vector2(96, 96)
+	stamp.size = Vector2(96, 96)
+	var tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/ui/keyword/kw_hex.png"):
+		tex = load("res://assets/ui/keyword/kw_hex.png") as Texture2D
+	if tex != null:
+		stamp.texture = tex
+	stamp.position = at - stamp.size * 0.5
+	stamp.z_index = 48
+	host.add_child(stamp)
+	var lab := Label.new()
+	lab.text = "Hex"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 22)
+	lab.add_theme_color_override("font_color", Color("f4d36a"))
+	lab.position = Vector2(at.x - 40.0, at.y + 44.0)
+	lab.size = Vector2(80, 28)
+	lab.z_index = 49
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(lab)
+	if get_tree():
+		await get_tree().create_timer(0.38).timeout
+	if is_instance_valid(stamp):
+		stamp.queue_free()
+	if is_instance_valid(lab):
+		lab.queue_free()
 
 
 func _count_hand_rust() -> int:
@@ -28804,6 +28875,47 @@ func _cube_curse_note_transformed(before: Dictionary) -> void:
 	_cube_curse_grant_copy(before)
 
 
+func _is_toll_item(it: Dictionary) -> bool:
+	return str(it.get("card_id", "")) == "toll"
+
+
+func _toll_grant_copy(src: Dictionary) -> void:
+	if not _is_toll_item(src):
+		return
+	if _toll_copy_depth > 0 or _toll_suppress_copy:
+		return
+	_toll_copy_depth += 1
+	var copy: Dictionary = _make_item("toll")
+	copy["toll_n"] = maxi(0, int(src.get("toll_n", 6)))
+	hotbar.append(copy)
+	_note_incoming_gain(copy)
+	_sort_hotbar()
+	_dump_incoming_over_cap()
+	_log("on_draft", "Toll copy %s" % int(copy.get("toll_n", 6)))
+	_hotbar_sig = ""
+	_refresh()
+	var card: Control = _hotbar_card_by_uid(int(copy.get("uid", -1)))
+	if card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("gold")
+	_toll_copy_depth = maxi(0, _toll_copy_depth - 1)
+
+
+func _toll_note_left(snap: Dictionary) -> void:
+	if _toll_suppress_copy:
+		return
+	if not _is_toll_item(snap):
+		return
+	_toll_grant_copy(snap)
+
+
+func _toll_note_transformed(before: Dictionary) -> void:
+	if _toll_suppress_copy:
+		return
+	if not _is_toll_item(before):
+		return
+	_toll_grant_copy(before)
+
+
 func _cube_curse_grow_on_item_use() -> void:
 	if _skip_cube_curse_grow:
 		_skip_cube_curse_grow = false
@@ -29601,6 +29713,7 @@ func _upgrade_item(uid: int) -> void:
 			hotbar[i] = fresh
 			break
 	_cube_curse_note_transformed(before)
+	_toll_note_transformed(before)
 	_log("on_spin", "upgrade %s → %s" % [str(it.get("name", "?")), str(fresh.get("name", new_id))])
 	_refresh()
 	await _play_item_transform(int(fresh.get("uid", uid)))
@@ -34667,8 +34780,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"pacemaker":
 			return [[_fg("icon", "2", "", "", "", "when_hurt"), _fg("heart", "+1")]]
 		"big_boulder":
-			## On Spin Attack 7 to highest HP, then Discard.
-			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", "7")]]
+			## On Spin Attack 8 to highest HP, then Discard.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", "8")]]
 		"cursed_scroll":
 			return [[_fg("heart", "6"), _fg("icon", "", "", "", "", "bar"), _fg("icon", "", "", "", "", "spin"), _fg("heart", "−1")]]
 		"grief_jar":
@@ -34701,7 +34814,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"abacus":
 			return [[_fg("shield", n if n != "" else "1"), _fg("icon", "", "", "", "", "swap")]]
 		"cleaver":
-			return [[_fg("impact", n if n != "" else "4"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
+			return [[_fg("impact", n if n != "" else "5"), _fg("icon", "", "", "", "", "you"), _fg("heart")]]
 		"wrecking_ball":
 			## Shark loop-burst language: Attack N on atk_burst_loop (not swing-count text in one pip).
 			var wreck_hit: String = str(int(view.get("n", 5)))
@@ -34729,8 +34842,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Poison = lowest monster HP on the wheel → either + heart tip.
 			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
 		"lollipop":
-			## Sets your HP to a number, like Napalm: "you, heart =2". A bare "2" read as Heal 2.
-			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "=?")]]
+			## Heal equal to lowest Monster HP: you + heart 2 (not "=2", which read as set).
+			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "0")]]
 		"blood_pact":
 			return [[_fg("icon", "", "", "", "", "you"), _fg("heart", n if n != "" else "−2")]]
 		"chakram":
@@ -35493,7 +35606,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"lollipop":
 			out["kind"] = "HP"
 			out["n"] = _lollipop_target(it) if fighting else 0
-			out["number"] = "=%s" % out["n"] if fighting and int(out["n"]) > 0 else ""
+			out["number"] = str(out["n"]) if fighting and int(out["n"]) > 0 else ""
 			out["note"] = ""
 			out["can_use"] = fighting and int(out["n"]) > 0
 		"bag_marbles":
@@ -35509,7 +35622,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = fighting
 		"hex":
 			out["kind"] = "DEFEAT"
-			out["n"] = int(it.get("hex_n", 6))
+			out["n"] = int(it.get("hex_n", 4))
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = false
@@ -37375,8 +37488,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "Poison all = min HP"
 			out["body"] = str(it.get("ability", ""))
 		"lollipop":
-			out["value"] = _value_bb("HP", str(live), hp_c)
-			out["equation"] = "(%s)" % _bb(hp_c, "lowest Monster HP")
+			out["value"] = _value_bb("Heal", str(live), hp_c)
+			out["equation"] = "Heal %s" % _bb(hp_c, "lowest Monster HP")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no living Monster."
@@ -37421,7 +37534,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Marble", "0", gold)
 			out["body"] = str(it.get("ability", ""))
 		"hex":
-			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 6))), var_c)
+			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 4))), var_c)
 			out["equation"] = "Defeat at Spin 0"
 			out["body"] = str(it.get("ability", ""))
 		"heal_then_flee":
@@ -41273,13 +41386,8 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
 		if card.has_method("set_junkie_mark"):
-			## Marked: stamp + tin rim + always-on transform preview (Decay-symmetry).
-			card.set_junkie_mark(
-				_junkie_marked(uid_n),
-				_junkie_stamp_tex(),
-				_junkie_preview_name(),
-				_junkie_preview_tex()
-			)
+			## Transform marks retired. Keep pip still shows on Commons.
+			card.set_junkie_mark(false, null, "", null)
 		if card.has_method("set_junkie_kept"):
 			## Kept Commons: sage rim + TL pip + KEPT pill (never a plate wash).
 			card.set_junkie_kept(

@@ -121,7 +121,7 @@
   },
   "toll": {
     "title": "Toll",
-    "body": "Unplayable. −1 on each Item Use. At 0, you Die.",
+    "body": "Unplayable. −1 on each Item Use. At 0, you Die. When Discarded or Transformed, gain a copy of this.",
     "player_show": true
   },
   "hex": {

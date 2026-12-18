@@ -81,8 +81,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var ops: Dictionary = main.items_by_id["big_boulder"].get("ops", {})
-	if str(ops.get("kind", "")) != "passive" or int(ops.get("n", 0)) != 7:
-		_fail("ops should be passive n=7, got %s" % str(ops))
+	if str(ops.get("kind", "")) != "passive" or int(ops.get("n", 0)) != 8:
+		_fail("ops should be passive n=8, got %s" % str(ops))
 	var display_name: String = str(main.items_by_id["big_boulder"].get("name", ""))
 	if display_name != "The Boulder":
 		_fail("display name should be The Boulder, got %s" % display_name)
@@ -100,7 +100,7 @@ func _initialize() -> void:
 	var ability: String = str(main.items_by_id["big_boulder"].get("ability", ""))
 	if ability.find("ATK") >= 0 or ability.find("atk") >= 0:
 		_fail("ability must not show ATK/atk: %s" % ability)
-	if ability.strip_edges() != "On Spin, Attack 7 to the highest HP Enemy and Discard this.":
+	if ability.strip_edges() != "On Spin, Attack 8 to the highest HP Enemy and Discard this.":
 		_fail("ability text mismatch: %s" % ability)
 
 	## Source lock: hook sits after Boomerang, before Oligarch.
@@ -253,15 +253,15 @@ func _case_needleback_thorns() -> void:
 	if not lib.stage(["needleback", "wizard", "skeleton", "bandit", "ogre", "zombie"], "needleback", ["big_boulder"]):
 		_fail("needle: stage")
 		return
-	_pin_hp({"needleback": 8})
+	_pin_hp({"needleback": 9})
 	main.hp = 6
 	main.blk = 0
 	main._refresh()
 	await _fire_boulders()
 	var nb_hp: int = int(main.wheel[main.facing_index].get("hp", -1))
-	## 8 − 7 = 1: Needleback lives; Thorns 2 still poke the player.
+	## 9 − 8 = 1: Needleback lives; Thorns 2 still poke the player.
 	if nb_hp != 1:
-		_fail("needle: expected HP 1 after Attack 7, got %d" % nb_hp)
+		_fail("needle: expected HP 1 after Attack 8, got %d" % nb_hp)
 		return
 	if main.hp != 4:
 		_fail("needle: thorns 2 should leave HP 4, got %d" % main.hp)

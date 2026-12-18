@@ -28,7 +28,7 @@ static func recipes() -> Dictionary:
 		"grimoire": [_c("impact", "0"), _c("icon", "", "read_atk_either")],
 		"double_buckler": [_c("shield", "—"), _c("icon", "", "read_atk_either")],
 		"miasma": [_c("drop", "0"), _c("icon", "", "read_hp_either")],
-		"lollipop": [_c("icon", "", "you"), _c("heart", "=?")],
+		"lollipop": [_c("icon", "", "you"), _c("heart", "0")],
 		"smoke_bomb": [_c("icon", "", "spin"), _c("icon", "", "random"), _c("icon", "", "draw")],
 		"marble": [_c("impact", "0"), _c("icon", "", "random"), _c("shield", "0")],
 		"toll": [_c("icon", "", "you"), _c("skull", "6")],
@@ -43,7 +43,7 @@ static func recipes() -> Dictionary:
 		"lantern": [_c("heart", "1"), _c("icon", "", "grow")],
 		"counting_beads": [_c("impact", "1"), _c("icon", "", "swap")],
 		"abacus": [_c("shield", "1"), _c("icon", "", "swap")],
-		"cleaver": [_c("impact", "4"), _c("icon", "", "you"), _c("heart")],
+		"cleaver": [_c("impact", "5"), _c("icon", "", "you"), _c("heart")],
 		## Shark loop-burst (atk_burst_loop) with Attack N — never swing-count text in one pip.
 		"wrecking_ball": [_c("impact_loop", "5")],
 		"crowbar": [_c("impact", "2"), _c("skull"), _c("icon", "", "draw")],

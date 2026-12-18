@@ -1,33 +1,14 @@
-# Paper Fight — template
+# Paper Fight — Lollipop heal, Damsel order, Junkie petrify, Toll copy, Hex feel
 
-Fill this into `CURRENT.md`. Delete the hints.
+**Pitch (Nathan’s words):** See gold boxes on Lollipop, Damsel, Junkie, Death Bell/Toll, Hex.
 
-**Pitch (Nathan’s words):**
+**Restate:** He said go / build it. No second question round.
 
-**Restate (what the player does):**
+**Generous readings used:**
+- Lollipop Heals the lowest living Monster HP (not set). Cap 6. Still spent at full HP.
+- Damsel Attacks first, then Left, then Right, then Heal 3. Stop if you die mid-sequence.
+- Junkie Keep is only the used Common card itself. Petrify every non-Common (including curses) until the next Spin. No transform marks.
+- Toll copies on Discard/Transform with the same countdown. Dying at 0 does not copy.
+- Hex: louder cut-in only; fire rules unchanged.
 
-**Where it happens in a round:** phase / used up or kept / must they click a target? / is the number copied once or does it keep updating?
-
-**Which existing cards this touches:**
-- 
-- 
-
-**Generous reading:**
-
-**Stingy reading:**
-
-**Ways it can fail (crash, stuck game, card text that does not match the hit):**
-- 
-- 
-
-**What the player sees:**
-
-**If we skip this:**
-
-**If we take the strongest reading:**
-
-**Questions for Nathan:**
-1. 
-2. 
-
-**Self-audit:** restated as what the player does · named a live collision · both readings · questions would change the code · not implementing this turn
+**Questions for Nathan:** none
