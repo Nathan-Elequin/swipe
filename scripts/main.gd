@@ -30185,7 +30185,6 @@ func _commit_after_item_use() -> void:
 	## Counting Beads (retired) still share beads_step. Live Abacus advances per card.
 	beads_step = (beads_step % BEADS_CYCLE) + 1
 	_advance_abacus_steps()
-	_pulse_abacus_bead_clack()
 	_log("var", "items this combat %s" % items_used_this_combat)
 	_flip_alt_sais()
 	_flip_shuriken_dirs()
@@ -30195,6 +30194,8 @@ func _commit_after_item_use() -> void:
 	_apply_sai_static()
 	if hotbar_box != null:
 		_sync_hotbar()
+	## Clack after the seat is laid out so a tween cannot yank the plate off-cell.
+	_pulse_abacus_bead_clack()
 	if _toll_death_armed and not _bell_kill_this_use():
 		if await _resolve_toll_death():
 			return
@@ -42111,6 +42112,8 @@ func _reuse_or_spawn_item_card(keep: Dictionary, it: Dictionary) -> Control:
 		keep.erase(u)
 		if reused != null and is_instance_valid(reused):
 			reused.set_as_top_level(false)
+			if reused.has_method("cancel_hotbar_motion"):
+				reused.cancel_hotbar_motion()
 			reused.scale = Vector2.ONE
 			var stoned_reuse: bool = bool(it.get("petrified", false)) or int(it.get("petrify_n", 0)) > 0 or bool(it.get("basilisk_stone", false))
 			if not stoned_reuse:

@@ -18,6 +18,7 @@ func _initialize() -> void:
 	code = maxi(code, _catalog_contract())
 	code = maxi(code, _source_speech_hold())
 	code = maxi(code, await _per_card_abacus_starts_at_one())
+	code = maxi(code, await _abacus_stays_seated_after_other_use())
 	code = maxi(code, await _on_spin_highest_block())
 	code = maxi(code, await _zero_block_quiet())
 	code = maxi(code, await _lethal_spin_defeats_and_bounty())
@@ -150,6 +151,61 @@ func _per_card_abacus_starts_at_one() -> int:
 	if after != [2, 4]:
 		return _fail("abacus: after one use steps want [2,4] got %s" % after)
 	print("  ok  per_card_abacus_starts_at_one")
+	return 0
+
+
+func _abacus_stays_seated_after_other_use() -> int:
+	## Using Lantern (or any counted item) used to tween Abacus off its grid cell
+	## so the plate vanished and the click landed on empty wood.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		["abacus", "lantern"]
+	):
+		return _fail("abacus seat: could not stage")
+	var main: Node = lib.main
+	main.phase = "fighting"
+	main._hotbar_sig = ""
+	main._sync_hotbar()
+	var uid: int = -1
+	var step0: int = -1
+	for it in main.hotbar:
+		if str(it.get("card_id", "")) != "abacus":
+			continue
+		uid = int(it.get("uid", -1))
+		step0 = int(it.get("abacus_step", 1))
+		break
+	if uid < 0:
+		return _fail("abacus seat: no Abacus in hand")
+	var card: Control = main._hotbar_card_by_uid(uid)
+	if card == null:
+		return _fail("abacus seat: no hotbar card before use")
+	main._after_item_use_armed = true
+	await main._commit_after_item_use()
+	await main.get_tree().process_frame
+	await main.get_tree().process_frame
+	var still: Dictionary = {}
+	for it2 in main.hotbar:
+		if int(it2.get("uid", -1)) == uid:
+			still = it2
+			break
+	if still.is_empty() or str(still.get("card_id", "")) != "abacus":
+		return _fail("abacus seat: Abacus left the hand")
+	if int(still.get("abacus_step", 0)) != ((step0 % 5) + 1):
+		return _fail("abacus seat: step want %s got %s" % [(step0 % 5) + 1, still.get("abacus_step")])
+	card = main._hotbar_card_by_uid(uid)
+	if card == null or not is_instance_valid(card):
+		return _fail("abacus seat: card node gone after other item use")
+	if not card.visible or card.modulate.a < 0.5:
+		return _fail("abacus seat: card hidden after other item use")
+	if int(card.mouse_filter) != int(Control.MOUSE_FILTER_STOP):
+		return _fail("abacus seat: card not clickable")
+	var host: Control = main.hotbar_box
+	if host != null:
+		var grown: Rect2 = host.get_global_rect().grow(12.0)
+		if not grown.intersects(card.get_global_rect()):
+			return _fail("abacus seat: plate left the hotbar (%s vs %s)" % [card.get_global_rect(), host.get_global_rect()])
+	print("  ok  abacus_stays_seated_after_other_use")
 	return 0
 
 

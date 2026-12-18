@@ -78,6 +78,7 @@ var _edge_on: bool = false
 var _edge_old: String = ""
 var _edge_new: String = ""
 var _pulse_tw: Tween
+var _abacus_clack_tw: Tween
 var _legal_known: bool = false
 var _legal_now: bool = false
 var _lift: Tween
@@ -3324,26 +3325,50 @@ func play_recycle_tick() -> void:
 	)
 
 
+func cancel_hotbar_motion() -> void:
+	## Grid seats own layout. Kill in-flight lift/pulse/clack before reparent.
+	if _abacus_clack_tw != null and is_instance_valid(_abacus_clack_tw):
+		_abacus_clack_tw.kill()
+	_abacus_clack_tw = null
+	if _pulse_tw != null and is_instance_valid(_pulse_tw):
+		_pulse_tw.kill()
+	_pulse_tw = null
+	scale = Vector2.ONE
+	rotation = 0.0
+
+
 func play_abacus_bead_clack() -> void:
-	## Tiny bead-clack when the dungeon cycle advances while Abacus sits in hand.
+	## Bead tick while Abacus sits in a hotbar cell.
+	## Never tween position or pivot: `_sync_hotbar` reparents on the same
+	## item-use, and a live position tween slides the plate off its seat.
 	if _showcase or _shrouded or _waiting_entry:
 		return
-	pivot_offset = size * 0.5
+	if _abacus_clack_tw != null and is_instance_valid(_abacus_clack_tw):
+		_abacus_clack_tw.kill()
+	scale = Vector2.ONE
 	var ice := Color(0.62, 0.82, 1.0)
 	if JUICE.reduce_motion_on(self):
 		if _num != null and _num.visible:
 			var ntw := create_tween()
+			_abacus_clack_tw = ntw
 			ntw.tween_property(_num, "modulate", ice, 0.04)
 			ntw.tween_property(_num, "modulate", Color.WHITE, 0.08)
 		return
-	var base := position
 	var tw := create_tween()
+	_abacus_clack_tw = tw
 	tw.tween_property(self, "scale", Vector2(1.08, 1.08), 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(self, "modulate", ice, 0.05)
-	tw.parallel().tween_property(self, "position", base + Vector2(0, -3), 0.06)
+	if _num != null and _num.visible:
+		tw.parallel().tween_property(_num, "modulate", ice, 0.05)
 	tw.tween_property(self, "scale", Vector2.ONE, 0.10)
-	tw.parallel().tween_property(self, "modulate", Color.WHITE, 0.10)
-	tw.parallel().tween_property(self, "position", base, 0.10)
+	if _num != null and _num.visible:
+		tw.parallel().tween_property(_num, "modulate", Color.WHITE, 0.10)
+	tw.finished.connect(func() -> void:
+		if not is_instance_valid(self):
+			return
+		scale = Vector2.ONE
+		if _num != null:
+			_num.modulate = Color.WHITE
+	, CONNECT_ONE_SHOT)
 
 
 func play_exhaustion_fatigue() -> void:
