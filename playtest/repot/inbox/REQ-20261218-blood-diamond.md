@@ -2,7 +2,7 @@
 id: REQ-20261218-blood-diamond
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 8d7ad731
 branch: cursor/blood-diamond-9c94
 created: 2026-12-18T21:55:00Z
 created_by: cloud-agent
