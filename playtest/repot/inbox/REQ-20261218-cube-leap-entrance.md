@@ -2,7 +2,7 @@
 id: REQ-20261218-cube-leap-entrance
 status: open
 priority: normal
-tip_sha: 88dea412
+tip_sha: ed6b9509
 branch: playtest/latest
 created: 2026-12-18T21:50:00Z
 created_by: cursor-cloud
