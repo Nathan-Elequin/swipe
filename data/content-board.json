@@ -5025,6 +5025,69 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 1
+		},
+		{
+			"id": "gelatinous_cube_curse",
+			"kind": "item",
+			"name": "Gelatinous Cube",
+			"ability": "Defeat the enemy if it has less HP than this, and replace it with me. On Item use, this Gains +1 Attack and HP. When Discarded or Transformed, gain a copy of this.",
+			"explainer": "Defeat if their HP is less than mine, then I take that seat. Other Item uses: +1 Attack and HP. Discard or Transform: gain a copy.",
+			"flow": "Token Curse. Facing only, strict less-than HP. Defeat like Boot (Lich chips). Replace seat in place with Cube Boss at current Attack/HP, cube_entered true, no deck draw. Every other Item use: each Cube Curse in hand Gains +1 Attack and +1 HP (not on Cube play). External Discard/Transform grants a scaled copy (not play, not triumphant rest discard).",
+			"defined": "Token Curse. Facing only, strict less-than HP. Defeat like Boot (Lich chips). Replace seat in place with Cube Boss at current Attack/HP, cube_entered true, no deck draw. Every other Item use: each Cube Curse in hand Gains +1 Attack and +1 HP (not on Cube play). External Discard/Transform grants a scaled copy (not play, not triumphant rest discard).",
+			"notes": "Token Curse. Same sprite as Gelatinous Cube. Paper Fight 2026-12-18.",
+			"exceptions": "Copy not on play or triumphant rest discard. +1/+1 not on Cube play.",
+			"call_name": "",
+			"reminder": "",
+			"log_hint": "Devour if less HP; replace with me. +1/+1 on Item use. Copy on Discard/Transform.",
+			"ops": {
+				"kind": "cube_devour"
+			},
+			"pool": -1,
+			"tier": 0,
+			"count": 0,
+			"priority": 9,
+			"rarity": "uncommon",
+			"status": "live",
+			"mode_pool": "all",
+			"curse": true,
+			"card_color": "egg",
+			"atk_base": null,
+			"hp_base": null,
+			"atk_formula": "",
+			"hp_formula": "",
+			"review": "refined",
+			"review_note": "",
+			"author_lock": true,
+			"locked_at": "2026-12-18",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": true,
+				"grant_only": false
+			},
+			"contradiction_ids": [],
+			"pending_fields": {}
 		}
 	],
 	"monsters": [
@@ -6106,22 +6169,22 @@
 			"tier": 2
 		},
 		{
-			"ability": "When you Spin me, I eat your highest Attack or Block item and gain Attack equal to its value",
-			"atk_base": 2,
+			"ability": "When I Enter, I become a special Item you own.",
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Devour Item",
+			"call_name": "Gel Into You",
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "On Spin me: auto-eat the Attack or Block item with the highest current value (Magicat/Scorpion helper: Signpost 7, Lucky Nickel 6, Throwing Knife 3, Marble marble_n). Ties random. Curses with Attack or Block can be eaten. Empty or no Attack/Block: skip. Gain Attack equal to that value (cube_bonus, until Defeat). Discard is not an item use. Quiet Bell skips.",
-			"exceptions": "Not an item use. Auto highest Attack/Block value. Curses allowed. Ties random.",
-			"explainer": "On Spin: eat highest Attack or Block item. Gain that much Attack.",
-			"flow": "On Spin me: auto-eat the Attack or Block item with the highest current value (Magicat/Scorpion helper: Signpost 7, Lucky Nickel 6, Throwing Knife 3, Marble marble_n). Ties random. Curses with Attack or Block can be eaten. Empty or no Attack/Block: skip. Gain Attack equal to that value (cube_bonus, until Defeat). Discard is not an item use. Quiet Bell skips.",
-			"hp_base": 4,
+			"defined": "On Enter: if cube_entered is false, grant Curse Token Item Gelatinous Cube at current Attack/HP, vacate seat, refill from dungeon deck. Quiet Bell skips. Reseating from the item sets cube_entered true and skips Enter.",
+			"exceptions": "Enter skips when cube_entered. Quiet Bell skips Enter.",
+			"explainer": "When I Enter, become a Curse Item with my Attack and HP.",
+			"flow": "On Enter: if cube_entered is false, grant Curse Token Item Gelatinous Cube at current Attack/HP, vacate seat, refill from dungeon deck. Quiet Bell skips. Reseating from the item sets cube_entered true and skips Enter.",
+			"hp_base": 5,
 			"hp_formula": "",
 			"id": "gelatinous_cube",
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6143,19 +6206,25 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Eats highest Attack or Block item; Gains that Attack",
+			"log_hint": "Enters as a Curse Item",
 			"mode_pool": "all",
 			"name": "Gelatinous Cube",
-			"notes": "Not an item use. Auto highest Attack/Block value. Curses allowed. Ties random.",
+			"notes": "Boss rework Paper Fight 2026-12-18. Enter becomes Curse item. Play replaces seat.",
 			"ops": {},
-			"pool": 3,
-			"priority": 3,
-			"rarity": "uncommon",
-			"reminder": "eat your highest Attack or Block item",
+			"pool": 4,
+			"priority": 1,
+			"rarity": "rare",
+			"reminder": "Enter: become a special Item",
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 3,
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"kind": "monster"
 		},
 		{
 			"ability": "I petrify your highest Attack item until you Spin again.",
@@ -9260,5 +9329,5 @@
 			"contradiction_ids": []
 		}
 	],
-	"updated": "2026-12-17"
+	"updated": "2026-12-18"
 }

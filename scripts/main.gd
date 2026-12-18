@@ -184,6 +184,7 @@ const ITEM_OPS := {
 	"da_boot": {"kind": "defeat_hp"},
 	"orb": {"kind": "orb"},
 	"bag_of_holding": {"kind": "bag_hold"},
+	"gelatinous_cube_curse": {"kind": "cube_devour"},
 	"bloody_gauntlets": {"kind": "atk_7_hp"},
 	"bracers": {"kind": "blk_neighbor", "side": "right"},
 	"left_bracer": {"kind": "blk_neighbor", "side": "left"},
@@ -305,7 +306,7 @@ const MONSTER_SPECIAL := {
 	"commander": {"id": "buff_atk"},
 	"dragon": {"id": "pierce"},
 	"needleback": {"id": "thorns"},
-	"gelatinous_cube": {"id": "eat_item"},
+	"gelatinous_cube": {"id": "gel_into_you"},
 	"minotaur": {"id": "stubborn"},
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
@@ -840,6 +841,12 @@ var _hero_swipe_armed: bool = false
 var _sling_aim: int = -1
 var _skip_item_use_count: bool = false
 var _after_item_use_armed: bool = false
+## Gelatinous Cube Curse: skip copy-on-Discard during play / triumphant rest discard.
+var _cube_curse_suppress_copy: bool = false
+## Gelatinous Cube Curse: skip +1/+1 grow when the counted use was Cube play itself.
+var _skip_cube_curse_grow: bool = false
+## Non-reentrant copy depth (Discard/Transform → grant copy).
+var _cube_curse_copy_depth: int = 0
 var _flee_random_spin: bool = false
 var _spin_land_uid: int = -1
 ## Ball & Chain: after Flee+Spin lands on the selected Neighbor, Draw one Item once.
@@ -3754,6 +3761,8 @@ func _commit_dungeon_clear() -> void:
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	if not visual_only:
+		## Rest entry: triumphant Cube Curse discard (not Bag auto-play; no copy).
+		_cube_triumph_discard_at_rest()
 		_descent_save_write()
 	_refresh()
 
@@ -3806,6 +3815,7 @@ func _endless_continue() -> void:
 	_reset_soup_for_rest()
 	if rope_exit != null:
 		rope_exit.open_instant = true
+	_cube_triumph_discard_at_rest()
 	_delve_busy = false
 	_refresh()
 	await _biome_dissolve_reveal(0.28)
@@ -6844,7 +6854,7 @@ func _item_is_curse(it: Dictionary) -> bool:
 	if bool(card.get("curse", false)):
 		return true
 	## cursed_scroll is an ordinary Tier 1 heal item — not a Curse rank.
-	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact" or id == "exhaustion":
+	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact" or id == "exhaustion" or id == "gelatinous_cube_curse":
 		return true
 	if id == "bag_of_holding" and (int(it.get("bagged_hp", 0)) > 0 or bool(it.get("collector_specimen", false))):
 		return true
@@ -10139,6 +10149,7 @@ func _make_monster(id: String) -> Dictionary:
 		"scaredcrow_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
+		"cube_entered": false,
 		"hydra_heads": 0,
 		"hydra_hp_bonus": 0,
 		"winded_swings": 1,
@@ -10215,6 +10226,8 @@ func _make_item(id: String) -> Dictionary:
 		"bagged": {},
 		"bagged_hp": 0,
 		"bagged_name": "",
+		"cube_atk": 5 if id == "gelatinous_cube_curse" else 0,
+		"cube_hp": 5 if id == "gelatinous_cube_curse" else 0,
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
 		"pain_n": 4 if id == "pain_mail" else 0,
@@ -14221,11 +14234,7 @@ func _on_spin() -> void:
 		await _fairy_after_spin()
 	if phase == "fighting" and _facing_can_act():
 		var face_id: String = str(wheel[facing_index].get("card_id", ""))
-		if face_id == "gelatinous_cube":
-			await _pause_between_on_spin_sources()
-			await _cube_eat_highest()
-			_refresh()
-		elif face_id == "merchant":
+		if face_id == "merchant":
 			_merchant_ask()
 		elif face_id == "hired_hand":
 			_hired_ask_bribe()
@@ -17206,6 +17215,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"bag_hold":
 			await _use_bag_hold(it)
 			return
+		"cube_devour":
+			await _use_cube_devour(it)
+			return
 		"defeat_atk":
 			if _monster_shrouded(m) or _defeat_blocked(m):
 				_log("on_item_use", "cannot")
@@ -18305,6 +18317,8 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 		if not snap.is_empty():
 			if not _echo_resolving:
 				_remember_discard(snap)
+			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
+			_cube_curse_note_left(snap)
 			_recycle_after_gone(snap)
 		_sync_wheel_stats()
 	if formula_fx:
@@ -20234,6 +20248,7 @@ func _maybe_enter_gains(index: int) -> void:
 	await _maybe_oligarch_spawn(index)
 	await _maybe_brainiac_spawn(index)
 	await _maybe_basilisk_spawn(index)
+	await _maybe_cube_enter_become_item(index)
 
 
 ## Hold enter speech long enough to read (Bounty Hunter style). Never clear on frame 0.
@@ -22707,12 +22722,14 @@ func _roll_item_same_tier(uid: int) -> bool:
 		item_pool.erase(nid)
 		if old_id != "":
 			item_pool.append(old_id)
+	var before: Dictionary = it.duplicate(true)
 	var fresh: Dictionary = _make_item(nid)
 	var keep_uid: int = int(it.get("uid", uid))
 	it.clear()
 	for k in fresh.keys():
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
+	_cube_curse_note_transformed(before)
 	return true
 
 
@@ -22779,6 +22796,11 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
 		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
+	if card.has_method("set_cube_stats"):
+		if str(it.get("card_id", "")) == "gelatinous_cube_curse" and echo_face.is_empty():
+			card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+		else:
+			card.set_cube_stats(-1, -1)
 	if card.has_method("set_hp_cost"):
 		card.set_hp_cost("" if not echo_face.is_empty() else str(view.get("hp_cost", "")))
 	if card.has_method("set_glyphs"):
@@ -28615,6 +28637,395 @@ func _hydra_even_killer() -> void:
 	_refresh()
 
 
+func _is_cube_curse_item(it: Dictionary) -> bool:
+	return str(it.get("card_id", "")) == "gelatinous_cube_curse"
+
+
+func _cube_curse_atk(it: Dictionary) -> int:
+	return maxi(0, int(it.get("cube_atk", 5)))
+
+
+func _cube_curse_hp(it: Dictionary) -> int:
+	return maxi(0, int(it.get("cube_hp", 5)))
+
+
+func _cube_curse_set_stats(it: Dictionary, atk_n: int, hp_n: int) -> void:
+	it["cube_atk"] = maxi(0, atk_n)
+	it["cube_hp"] = maxi(0, hp_n)
+	it["explainer"] = "Defeat if their HP is less than %s, then I take that seat. Other Item uses: +1 Attack and HP. Discard or Transform: gain a copy." % _cube_curse_hp(it)
+
+
+func _make_cube_curse_item(atk_n: int, hp_n: int) -> Dictionary:
+	var it: Dictionary = _make_item("gelatinous_cube_curse")
+	_mark_item_curse(it)
+	_cube_curse_set_stats(it, atk_n, hp_n)
+	return it
+
+
+func _maybe_cube_enter_become_item(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "gelatinous_cube":
+		return
+	if bool(m.get("cube_entered", false)):
+		return
+	if _is_silenced(m):
+		_log("on_place", "Gelatinous Cube silenced")
+		return
+	## One-shot Enter: grant Curse item at current Attack/HP, leave the seat.
+	## Not a Defeat — do not use `_delve_vacate` / loot draft (that stuck soup_pot in phase draft).
+	m["cube_entered"] = true
+	wheel[index] = m
+	var atk_n: int = maxi(0, int(m.get("atk", 5)))
+	var hp_n: int = maxi(0, int(m.get("hp", 5)))
+	var it: Dictionary = _make_cube_curse_item(atk_n, hp_n)
+	_log("on_place", "Gelatinous Cube becomes an Item (%s/%s)" % [atk_n, hp_n])
+	_sfx_ability("gelatinous_cube")
+	hotbar.append(it)
+	_note_incoming_gain(it)
+	_sort_hotbar()
+	_dump_incoming_over_cap()
+	_hotbar_sig = ""
+	var seat: int = index
+	var slot: String = str(m.get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
+	if facing_index == seat:
+		facing_index = -1
+		if wheel_view:
+			wheel_view.selected_index = -1
+			wheel_view.facing_index = -1
+	## Quiet leave: empty seat, then (in delve) pull the next deck monster with starter seating.
+	wheel[seat] = {"kind": "empty", "slot": slot}
+	_sync_wheel_stats()
+	_refresh()
+	if in_delve and not delve_deck.is_empty() and not _brick_blocks_entry():
+		var raw: Variant = delve_deck.pop_front()
+		var nid: String = _deck_card_id(raw)
+		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
+			dungeon_deck_ui.set_count(delve_deck.size())
+		if nid != "":
+			await _seat_opener(seat, nid, "starter")
+			if typeof(raw) == TYPE_DICTIONARY:
+				_apply_deck_scars(seat, raw)
+			if wheel_view and not _phantom_hold_enter:
+				_stamp_atk_variants()
+				wheel_view.set_slices(wheel, facing_index if facing_index >= 0 else -1, "none")
+				wheel_view.pulse_arrive(seat)
+	if _monsters_left() == 0:
+		if await _try_release_bag():
+			_refresh()
+			if in_delve:
+				await _maybe_auto_spin()
+			return
+		_enter_dungeon_clear()
+		return
+	_refresh()
+
+
+func _cube_curse_grant_copy(src: Dictionary) -> void:
+	if not _is_cube_curse_item(src):
+		return
+	if _cube_curse_copy_depth > 0 or _cube_curse_suppress_copy:
+		return
+	_cube_curse_copy_depth += 1
+	var copy: Dictionary = _make_cube_curse_item(_cube_curse_atk(src), _cube_curse_hp(src))
+	hotbar.append(copy)
+	_note_incoming_gain(copy)
+	_sort_hotbar()
+	_dump_incoming_over_cap()
+	_log("on_draft", "Cube copy %s/%s" % [_cube_curse_atk(copy), _cube_curse_hp(copy)])
+	_hotbar_sig = ""
+	_refresh()
+	var card: Control = _hotbar_card_by_uid(int(copy.get("uid", -1)))
+	if card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("mint")
+	_cube_curse_copy_depth = maxi(0, _cube_curse_copy_depth - 1)
+
+
+func _cube_curse_note_left(snap: Dictionary) -> void:
+	if _cube_curse_suppress_copy:
+		return
+	if not _is_cube_curse_item(snap):
+		return
+	_cube_curse_grant_copy(snap)
+
+
+func _cube_curse_note_transformed(before: Dictionary) -> void:
+	if _cube_curse_suppress_copy:
+		return
+	if not _is_cube_curse_item(before):
+		return
+	_cube_curse_grant_copy(before)
+
+
+func _cube_curse_grow_on_item_use() -> void:
+	if _skip_cube_curse_grow:
+		_skip_cube_curse_grow = false
+		return
+	var grew: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _is_cube_curse_item(it):
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var atk_n: int = _cube_curse_atk(it) + 1
+		var hp_n: int = _cube_curse_hp(it) + 1
+		_cube_curse_set_stats(it, atk_n, hp_n)
+		grew.append(int(it.get("uid", -1)))
+		_log("var", "Cube %s/%s" % [atk_n, hp_n])
+	if grew.is_empty():
+		return
+	_hotbar_sig = ""
+	_refresh()
+	for uidv in grew:
+		var card: Control = _hotbar_card_by_uid(int(uidv))
+		if card == null:
+			continue
+		if card.has_method("play_cube_stat_pop"):
+			card.play_cube_stat_pop()
+		elif card.has_method("play_update_pulse"):
+			card.play_update_pulse("mint")
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.08).timeout
+
+
+func _use_cube_devour(it: Dictionary) -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("kind", "")) != "monster" or _monster_shrouded(m):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	if _defeat_blocked(m):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+			sfx.play("metal_latch", -14.0)
+		return
+	var cube_hp: int = _cube_curse_hp(it)
+	var cube_atk: int = _cube_curse_atk(it)
+	if int(m.get("hp", 99)) >= cube_hp:
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	_skip_cube_curse_grow = true
+	if _undying(m):
+		## Same as Boot: Keep the Defeat item, chip 1 HP; lethal → normal slay (no replace).
+		_log("on_item_use", str(it["name"]))
+		_log("on_resolve", "undying")
+		await _lich_keep_defeat_item(it)
+		if await _lich_chip_defeat(facing_index):
+			await _begin_slay()
+		return
+	await _cube_devour_replace_facing(it, cube_atk, cube_hp)
+
+
+func _cube_devour_replace_facing(it: Dictionary, cube_atk: int, cube_hp: int) -> void:
+	var seat: int = facing_index
+	if seat < 0 or seat >= wheel.size():
+		return
+	var token: int = _undo_gen
+	await _play_cube_devour_fx(it, seat)
+	if _undo_stale(token) or hp <= 0:
+		return
+	## On Defeat rewards, skip Collector second bag (same as Bag remove).
+	await _on_owner_defeated(seat, true)
+	if _undo_stale(token) or hp <= 0:
+		return
+	if await _try_phoenix_cycle(seat):
+		## Phoenix rewrote the seat — still overwrite with Cube after cycle settles.
+		pass
+	if _undo_stale(token) or hp <= 0:
+		return
+	if seat < 0 or seat >= wheel.size():
+		return
+	## Play onto the wheel: discard without copy.
+	_cube_curse_suppress_copy = true
+	it["spent"] = true
+	it["keep_after"] = false
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Gelatinous Cube")))
+	_log("on_resolve", "cube devour replace")
+	var uid: int = int(it.get("uid", -1))
+	await _toss_item(uid, false, false, true, true)
+	_cube_curse_suppress_copy = false
+	if _undo_stale(token) or hp <= 0:
+		return
+	var slot: String = str(wheel[seat].get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
+	var seated: Dictionary = _make_monster("gelatinous_cube")
+	seated["slot"] = slot
+	seated["atk"] = cube_atk
+	seated["hp"] = cube_hp
+	seated["hp_max"] = maxi(int(seated.get("hp_max", cube_hp)), cube_hp)
+	seated["cube_entered"] = true
+	seated["spin_locked"] = false
+	seated["delve_hole"] = false
+	seated["defeat_rewards_done"] = false
+	wheel[seat] = seated
+	facing_index = seat
+	_sync_wheel_stats()
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, seat, "none")
+		if wheel_view.has_method("pulse_arrive"):
+			wheel_view.pulse_arrive(seat)
+	phase = "fighting"
+	_show_fight_portrait()
+	_refresh()
+	_undo_arm()
+
+
+func _cube_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+func _play_cube_devour_fx(it: Dictionary, seat: int) -> void:
+	## Pixel pack: cube_devour_f0..f6 @ ~12 FPS. Leap arc is tweened (frames are centered).
+	## f1–f2 rise, f3 dive onto seat, f4–f6 settle; hide/swap target when f4 lands.
+	var from: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if from == Vector2.ZERO:
+		from = _hotbar_card_global(int(it.get("uid", -1)))
+	var to: Vector2 = _slice_from(seat)
+	if to == Vector2.ZERO:
+		to = _cloud_seat_center(seat)
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"item.cube_devour")
+	else:
+		_sfx_ability("gelatinous_cube")
+	await _announce_slice(seat, from if from != Vector2.ZERO else Vector2.INF, false, false)
+	var frames: Array = _cube_fx_frames("cube_devour")
+	if frames.is_empty() or from == Vector2.ZERO or to == Vector2.ZERO or _qa_instant():
+		## Fallback: live Cube sprite arc + flash.
+		var tex: Texture2D = null
+		if art != null and art.has_method("monster_still"):
+			tex = art.monster_still("gelatinous_cube")
+		if tex == null:
+			tex = tex_by_monster.get("gelatinous_cube", null)
+		if tex == null:
+			tex = _item_icon_tex(it)
+		if tex != null and from != Vector2.ZERO and to != Vector2.ZERO and not _qa_instant():
+			await _fly_courier(tex, from, to, 0.42, -1.0, 0.35)
+		_flash_screen(Color("6ec6a0"), 0.22)
+		if wheel_view != null and wheel_view.has_method("punch_hp"):
+			wheel_view.punch_hp(seat)
+		return
+	## 7 frames @ 12 FPS ≈ 580 ms. Arc lands by f3 (~250 ms); f4 hide at ~333 ms.
+	const FPS := 12.0
+	const SCALE := 3.5
+	var frame_s: float = 1.0 / FPS
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, SCALE, FPS, false, 52)
+	if spr == null:
+		_flash_screen(Color("6ec6a0"), 0.22)
+		return
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -72.0)
+	var tw := create_tween()
+	## Rise through f1–f2, dive to seat by f3.
+	tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(spr):
+				return
+			var p: Vector2 = JUICE.bezier2(from, mid, to, t)
+			spr.global_position = p,
+		0.0,
+		1.0,
+		frame_s * 3.0
+	)
+	## Hide the facing enemy once f4 lands (splat / engulf).
+	tw.tween_callback(func() -> void:
+		if wheel_view != null:
+			if wheel_view.has_method("play_slay"):
+				wheel_view.play_slay(seat, true)
+			elif wheel_view.has_method("punch_hp"):
+				wheel_view.punch_hp(seat)
+	)
+	## Hold on seat through f4–f6.
+	tw.tween_interval(frame_s * 4.0)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr) and spr.is_playing():
+		var t0: float = Time.get_ticks_msec() / 1000.0
+		while is_instance_valid(spr) and spr.is_playing():
+			if (Time.get_ticks_msec() / 1000.0) - t0 > 0.25:
+				break
+			await get_tree().process_frame
+	_flash_screen(Color("6ec6a0"), 0.16)
+
+
+func _cube_triumph_discard_at_rest() -> void:
+	## Rest entry: discard leftover Cube Curses without spawning copies. Not Bag auto-play.
+	var snaps: Array = []
+	var centers: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _is_cube_curse_item(it):
+			continue
+		snaps.append(it.duplicate(true))
+		var uid: int = int(it.get("uid", -1))
+		var at: Vector2 = _item_card_global(uid)
+		if at == Vector2.ZERO:
+			at = _hotbar_card_global(uid)
+		centers.append(at)
+	if snaps.is_empty():
+		return
+	_cube_curse_suppress_copy = true
+	_log("discard", "Cube triumphant")
+	_play_cube_triumph_fx(centers)
+	for snap_v in snaps:
+		if typeof(snap_v) != TYPE_DICTIONARY:
+			continue
+		var snap: Dictionary = snap_v
+		var uid2: int = int(snap.get("uid", -1))
+		if uid2 < 0:
+			continue
+		_remove_item_now(uid2)
+		if not _echo_resolving:
+			_remember_discard(snap)
+		## Suppress Cube copy; Recycler / Echo still see the leave.
+		_recycle_after_gone(snap)
+	_cube_curse_suppress_copy = false
+	_hotbar_sig = ""
+	_refresh()
+
+
+func _play_cube_triumph_fx(centers: Array = []) -> void:
+	## Pixel pack: cube_triumph_f0..f4 @ ~12 FPS / ~415 ms + cube_triumph_discard.ogg
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"item.cube_triumph")
+	elif sfx:
+		sfx.play("confirm_big", -6.0)
+		sfx.play("pluck", -8.0, 1.2)
+	_flash_screen(Color("e8c36a"), 0.34)
+	if _qa_instant():
+		return
+	var frames: Array = _cube_fx_frames("cube_triumph")
+	if frames.is_empty():
+		return
+	var spots: Array = []
+	for c in centers:
+		if typeof(c) == TYPE_VECTOR2 and (c as Vector2) != Vector2.ZERO and (c as Vector2).is_finite():
+			spots.append(c)
+	if spots.is_empty():
+		spots.append(_hotbar_empty_slot_global() if has_method("_hotbar_empty_slot_global") else Vector2.ZERO)
+	for at_v in spots:
+		var at: Vector2 = at_v
+		if at == Vector2.ZERO or not at.is_finite():
+			continue
+		FX_ONESHOT.play(self, frames, at, 4.0, 12.0, false, 50)
+
+
 func _cube_ask_feed() -> void:
 	await _cube_eat_highest()
 
@@ -29137,11 +29548,13 @@ func _upgrade_item(uid: int) -> void:
 	var new_id: String = str(pool[rng.randi() % pool.size()])
 	pending_feed = {}
 	_cube_line = ""
+	var before: Dictionary = it.duplicate(true)
 	var fresh: Dictionary = _make_item(new_id)
 	for i in hotbar.size():
 		if int(hotbar[i].get("uid", -1)) == uid:
 			hotbar[i] = fresh
 			break
+	_cube_curse_note_transformed(before)
 	_log("on_spin", "upgrade %s → %s" % [str(it.get("name", "?")), str(fresh.get("name", new_id))])
 	_refresh()
 	await _play_item_transform(int(fresh.get("uid", uid)))
@@ -29234,6 +29647,7 @@ func _commit_after_item_use() -> void:
 			return
 	await _amalgam_after_use()
 	await _scaredcrow_after_use()
+	await _cube_curse_grow_on_item_use()
 	_sync_wheel_stats()
 	_sync_intent_plate()
 
@@ -34604,6 +35018,15 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Defeat"
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < hp
+		"cube_devour":
+			out["kind"] = "DEFEAT"
+			out["number"] = ""
+			out["note"] = ""
+			out["n"] = _cube_curse_hp(it)
+			out["cube_atk"] = _cube_curse_atk(it)
+			out["cube_hp"] = _cube_curse_hp(it)
+			out["tip"] = str(it.get("explainer", it.get("ability", "")))
+			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < _cube_curse_hp(it)
 		"orb":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -35992,7 +36415,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					p[oi]["kill"] = true
 				if str(wheel[oi].get("card_id", "")) == "slime_boss":
 					p[oi]["atk"] = -od
-		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold":
+		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold", "cube_devour":
 			if bool(view.get("can_use", false)):
 				p[facing_index] = {"hp": -int(wheel[facing_index].get("hp", 0)), "kill": true}
 		"defeat_spins":
@@ -36111,7 +36534,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			var cur3: Dictionary = p.get(i2, {})
 			cur3["atk"] = int(cur3.get("atk", 0)) - 1
 			p[i2] = cur3
-	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
+	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "cube_devour" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
 		for pk in p.keys():
 			if typeof(p[pk]) != TYPE_DICTIONARY:
 				continue
@@ -36662,6 +37085,16 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.boot", "Can't — this enemy has as much HP as you, or more.")
+		"cube_devour":
+			var cube_atk_v: int = _cube_curse_atk(it)
+			var cube_hp_v: int = _cube_curse_hp(it)
+			out["value"] = _value_bb("Defeat", "%s/%s" % [cube_atk_v, cube_hp_v], var_c)
+			out["equation"] = "(%s < %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, str(cube_hp_v))]
+			out["body"] = str(it.get("ability", ""))
+			if fighting and _defeat_blocked(m if fighting else {}):
+				out["warn"] = "Can't — this enemy cannot be Defeated."
+			elif fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — this enemy has as much HP as this, or more."
 		"orb":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["body"] = str(it.get("ability", ""))
@@ -40806,6 +41239,11 @@ func _sync_hotbar() -> void:
 			)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
+		if card.has_method("set_cube_stats"):
+			if str(it.get("card_id", "")) == "gelatinous_cube_curse":
+				card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+			else:
+				card.set_cube_stats(-1, -1)
 		if card.has_method("set_hp_cost"):
 			card.set_hp_cost(str(view.get("hp_cost", "")))
 		if card.has_method("set_glyphs"):
@@ -41148,6 +41586,15 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 		var sai_path: String = "res://assets/dungeon/anim/sai_pair.png" if pair else "res://assets/dungeon/anim/sai_single.png"
 		if ResourceLoader.exists(sai_path):
 			return load(sai_path) as Texture2D
+	## Curse Cube reuses the live Gelatinous Cube monster sprite (no separate item PNG).
+	if sid == "gelatinous_cube_curse":
+		if art != null and art.has_method("monster_still"):
+			var cube_tex: Texture2D = art.monster_still("gelatinous_cube")
+			if cube_tex != null:
+				return cube_tex
+		var mon: Texture2D = tex_by_monster.get("gelatinous_cube", null)
+		if mon != null:
+			return mon
 	if sid == "bag_of_holding" and int(it.get("bagged_hp", 0)) > 0:
 		sid = "bag_of_holding_closed"
 	if sid == "bounty" and bool(it.get("bounty_done", false)):
@@ -41202,6 +41649,11 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 		k,
 		mark
 	)
+	if card.has_method("set_cube_stats"):
+		if str(it.get("card_id", "")) == "gelatinous_cube_curse" and echo_face.is_empty():
+			card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+		else:
+			card.set_cube_stats(-1, -1)
 	if card.has_method("set_echo_mark") and str(it.get("card_id", "")) == "echo_bell" and art != null:
 		card.set_echo_mark(art.item_tex("echo_bell"))
 	_apply_bag_look(card, it)
