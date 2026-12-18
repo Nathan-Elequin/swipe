@@ -46,6 +46,8 @@ const SCENES := {
 			"ability": "Defeat the Bounty Hunter",
 		},
 	},
+	## Cube Curse needs facing HP strictly below its HP (default 5); plain Golem is 7.
+	"gelatinous_cube_curse": {"face_hp": 4},
 }
 
 var lib
