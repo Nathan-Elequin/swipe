@@ -26,7 +26,7 @@ func _initialize() -> void:
 	await _case_silence_blocks()
 	await _case_move_does_not_trigger()
 	await _case_self_lethal_skips_player()
-	await _case_full_block_beats_queen()
+	await _case_full_block_queen_stays()
 	_finish()
 
 
@@ -96,8 +96,13 @@ func _source_contracts() -> bool:
 	) or bad
 	bad = _check(
 		bad,
-		"full_block_beats",
-		_fn_contains(src, "func _goblin_queen_attack_player", "await _maybe_slay_down(qi)")
+		"full_block_does_not_slay",
+		not _fn_contains(src, "func _goblin_queen_attack_player", "await _maybe_slay_down(qi)")
+	) or bad
+	bad = _check(
+		bad,
+		"glaive_80_faster",
+		_fn_contains(src, "func _goblin_queen_play_hit_at", "72.0")
 	) or bad
 	bad = _check(
 		bad,
@@ -532,8 +537,8 @@ func _case_self_lethal_skips_player() -> void:
 	_pass(label)
 
 
-func _case_full_block_beats_queen() -> void:
-	var label := "full_block_beats_queen"
+func _case_full_block_queen_stays() -> void:
+	var label := "full_block_queen_stays"
 	if not _stage(
 		["goblin_queen", "golem", "wizard", "bandit", "ogre", "skeleton"],
 		"goblin_queen",
@@ -558,11 +563,20 @@ func _case_full_block_beats_queen() -> void:
 	if int(main.hp) != 10:
 		_fail(label, "full Block should soak (want HP 10, got %s)" % main.hp)
 		return
-	if qi >= 0 and qi < main.wheel.size() and str(main.wheel[qi].get("card_id", "")) == "goblin_queen" and int(main.wheel[qi].get("hp", 0)) > 0:
-		_fail(label, "full Block should beat the Queen, still living %s hp=%s" % [main.wheel[qi].get("card_id"), main.wheel[qi].get("hp")])
+	if str(main.phase) != "fighting":
+		_fail(label, "should stay in the fight (phase=%s)" % main.phase)
 		return
-	if qi >= 0 and qi < main.wheel.size() and str(main.wheel[qi].get("card_id", "")) == "goblin":
-		_fail(label, "full Block beat should not turn her into a Goblin")
+	if qi < 0 or qi >= main.wheel.size():
+		_fail(label, "Queen seat gone")
+		return
+	if str(main.wheel[qi].get("card_id", "")) != "goblin_queen":
+		_fail(label, "Queen should stay a Queen, got %s" % main.wheel[qi].get("card_id"))
+		return
+	if int(main.wheel[qi].get("hp", 0)) <= 0:
+		_fail(label, "full Block should not beat her (hp=%s)" % main.wheel[qi].get("hp"))
+		return
+	if int(main.facing_index) != qi:
+		_fail(label, "should still face the Queen (facing=%s qi=%s)" % [main.facing_index, qi])
 		return
 	_pass(label)
 

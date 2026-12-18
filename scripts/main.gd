@@ -537,6 +537,8 @@ var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
 ## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
 var _goblin_riot_active: bool = false
+## Riot glaive / lunge playback (80% faster). Separate from the transform flag.
+var _goblin_riot_anim: bool = false
 ## Nested Attack packets (Prism Refract, cleave, Pocketwatch). HP applies now; deaths wait until 0.
 var _defer_slay: int = 0
 var _hypno_src: int = -1
@@ -14811,7 +14813,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	elif swing_id == "phantom":
 		_sfx_ability("phantom_sting")
 	var rep: int = maxi(0, hit_n - 1)
-	var swing_ds: float = JUICE.repeat_dur_scale(rep)
+	var swing_ds: float = _goblin_queen_attack_dur(JUICE.repeat_dur_scale(rep))
 	if combat_stage:
 		if sfx:
 			var pitch_mul: float = 1.0 + minf(float(rep) * 0.06, 0.36)
@@ -24179,8 +24181,15 @@ func _goblin_queen_play_riot(qi: int) -> void:
 	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 2.0, 28.0, 48)
 
 
+func _goblin_queen_attack_dur(base: float = 1.0) -> float:
+	## 80% faster = duration / 1.8.
+	if _goblin_riot_anim or _goblin_riot_active:
+		return maxf(0.125, base / 1.8)
+	return base
+
+
 func _goblin_queen_play_hit_at(at: Vector2) -> void:
-	## Glaive hit burst (6 × 25 ms at 2×).
+	## Glaive hit burst. Was 6 × 25 ms (40 fps); 80% faster → ~72 fps.
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"goblin_queen_glaive_hit")
 	if _qa_instant():
@@ -24194,7 +24203,7 @@ func _goblin_queen_play_hit_at(at: Vector2) -> void:
 		return
 	if at == Vector2.ZERO or not at.is_finite():
 		return
-	FX_ONESHOT.play(self, frames, at, 4.0, 40.0, false, 49)
+	FX_ONESHOT.play(self, frames, at, 4.0, 72.0, false, 49)
 
 
 func _goblin_queen_play_hit(dest: int) -> void:
@@ -24286,36 +24295,24 @@ func _goblin_queen_hit_seat(qi: int, dest: int) -> void:
 	_goblin_riot_active = false
 	_watch_thorns_seat = -1
 	_hide_hypno()
-	## Next seat ~50 ms later (hit strip itself is ~150 ms and non-blocking).
+	## Next seat ~28 ms later (80% faster than the old 50 ms gap).
 	if get_tree() and not _qa_instant():
-		await get_tree().create_timer(0.05).timeout
+		await get_tree().create_timer(0.028).timeout
 
 
 func _goblin_queen_attack_player(qi: int) -> void:
-	## Real Attack against you. Fully blocking it beats her (normal Defeat, not Goblin).
+	## Real Attack against you. Block soaks like any other monster Attack.
+	## She stays on the wheel; full Block does not beat her. Take or HP 0 does.
 	if not _goblin_queen_still_queen(qi):
 		return
-	var m: Dictionary = wheel[qi]
 	_goblin_queen_play_hit_at(_hub_hp_pos())
 	await _announce_slice(qi, _hub_hp_pos(), false, true)
 	if not _goblin_queen_still_queen(qi):
 		return
-	m = wheel[qi]
-	var incoming: int = await _owner_attack(m, 1, 1, qi)
-	if hp <= 0:
-		return
-	if incoming > 0:
-		return
-	if not _goblin_queen_still_queen(qi):
-		return
-	if last_attacker_atk <= 0:
-		return
-	## Full Block beat: she leaves as a Defeat, not a Goblin transform.
-	m = wheel[qi]
-	m["hp"] = 0
-	wheel[qi] = m
-	_note_death(m)
-	await _maybe_slay_down(qi)
+	var m: Dictionary = wheel[qi]
+	_goblin_riot_anim = true
+	await _owner_attack(m, 1, 1, qi)
+	_goblin_riot_anim = false
 
 
 func _goblin_queen_sweep(qi: int) -> void:
@@ -33796,7 +33793,7 @@ func _watch_hits(src: int, dest: int, atk: int, hits: int) -> void:
 		while dest >= 0 and dest < wheel.size() and int(wheel[dest].get("hp", 0)) > 0 and hp > 0:
 			var before: int = int(wheel[dest].get("hp", 0))
 			if hypno_stage:
-				await hypno_stage.lunge()
+				await hypno_stage.lunge(false, _goblin_queen_attack_dur())
 			if await _deal_atk_at(dest, atk, false, false, true):
 				await _after_self_deconstruct(src)
 				if hp <= 0:
@@ -33815,7 +33812,7 @@ func _watch_hits(src: int, dest: int, atk: int, hits: int) -> void:
 		if hp <= 0:
 			return
 		if hypno_stage:
-			await hypno_stage.lunge()
+			await hypno_stage.lunge(false, _goblin_queen_attack_dur())
 		if await _deal_atk_at(dest, atk, false, false, true):
 			await _after_self_deconstruct(src)
 			if hp <= 0:
