@@ -16,6 +16,7 @@ func _initialize() -> void:
 		_fail("boot", "main did not boot")
 		_finish()
 		return
+	await _case_choice_ui_matches_hired_hand()
 	await _case_heal_path()
 	await _case_poison_path()
 	await _case_skip_dead_neighbor()
@@ -83,6 +84,120 @@ func _seat(id: String) -> int:
 		if str(main.wheel[i].get("card_id", "")) == id:
 			return i
 	return -1
+
+
+func _await_layout_frames(n: int = 4) -> void:
+	## Tree + layout/process frames so hotbar CHOICE / toss-pick paint settles.
+	for _i in n:
+		await process_frame
+	if main != null and main.get_tree() != null:
+		await main.get_tree().process_frame
+
+
+func _drink_uids() -> Dictionary:
+	var out := {"heal": -1, "poison": -1}
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var drink: String = str(it.get("barkeep_drink", ""))
+		if drink == "heal" or drink == "poison":
+			out[drink] = int(it.get("uid", -1))
+	return out
+
+
+func _hotbar_card(uid: int) -> Control:
+	if main.has_method("_hotbar_card_by_uid"):
+		return main._hotbar_card_by_uid(uid)
+	return null
+
+
+func _case_choice_ui_matches_hired_hand() -> void:
+	## After ask + layout frames: same pending_feed / toss-pick CHOICE path as Hired Hand bribe.
+	var label := "choice_ui_hired_hand"
+	var st: String = await _stage_toast(["goblin", "barkeep", "ogre"], ["shield", "net"])
+	if not st.begins_with("ok"):
+		_fail(label, "staging failed: %s" % st)
+		return
+	_run_ask()
+	await _await_layout_frames(6)
+	if not main._barkeep_toast_open():
+		_fail(label, "toast prompt did not open")
+		return
+	if not main._toss_pick_mode():
+		_fail(label, "Barkeep toast must use Hired Hand toss-pick mode")
+		return
+	if str(main.pending_feed.get("kind", "")) != "barkeep_toast":
+		_fail(label, "pending_feed kind should be barkeep_toast")
+		return
+	var drinks: Dictionary = _drink_uids()
+	if int(drinks.heal) < 0 or int(drinks.poison) < 0:
+		_fail(label, "Heal 3 and Poison 3 tiles missing from hotbar")
+		return
+	var allowed: Array = main.pending_feed.get("uids", [])
+	if not main._uid_in(allowed, int(drinks.heal)) or not main._uid_in(allowed, int(drinks.poison)):
+		_fail(label, "pending_feed uids must list both drinks")
+		return
+	## Real hand items stay; drinks get CHOICE / toss-pick glow like Hired Hand pay tiles.
+	var shield_uid: int = -1
+	for it in main.hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == "shield":
+			shield_uid = int(it.get("uid", -1))
+			break
+	if shield_uid < 0:
+		_fail(label, "shield missing from staged hand")
+		return
+	var heal_card: Control = _hotbar_card(int(drinks.heal))
+	var poison_card: Control = _hotbar_card(int(drinks.poison))
+	var shield_card: Control = _hotbar_card(shield_uid)
+	if heal_card == null or poison_card == null:
+		_fail(label, "drink ItemCards missing after layout frames")
+		return
+	if "_toss_pick" in heal_card and not bool(heal_card.get("_toss_pick")):
+		_fail(label, "Heal 3 must paint toss-pick CHOICE like Hired Hand")
+		return
+	if "_toss_pick" in poison_card and not bool(poison_card.get("_toss_pick")):
+		_fail(label, "Poison 3 must paint toss-pick CHOICE like Hired Hand")
+		return
+	if shield_card != null and "_toss_pick" in shield_card and bool(shield_card.get("_toss_pick")):
+		_fail(label, "non-drink hand items must not be toss-pick targets")
+		return
+	## Green Merchant plate hack is gone — toast drinks keep the default hotbar fill.
+	var heal_view: Dictionary = main._item_view(main._find_item(int(drinks.heal)))
+	var poison_view: Dictionary = main._item_view(main._find_item(int(drinks.poison)))
+	if Color(heal_view.get("fill", Color.BLACK)).is_equal_approx(Color("2f5a3a")):
+		_fail(label, "Heal 3 still uses the old green Merchant plate fill")
+		return
+	if Color(poison_view.get("fill", Color.BLACK)).is_equal_approx(Color("2e4a32")):
+		_fail(label, "Poison 3 still uses the old green Merchant plate fill")
+		return
+	if str(heal_view.get("kind", "")) != "HEAL" or str(poison_view.get("kind", "")) != "POISON":
+		_fail(label, "drink faces must stay Heal / Poison labels")
+		return
+	## Soft Hired Hand wheel dim (not Merchant-black).
+	if main.wheel_view != null:
+		var mod: Color = main.wheel_view.modulate
+		if mod.is_equal_approx(Color(0.28, 0.26, 0.24, 1.0)):
+			_fail(label, "wheel still uses Merchant dim; want Hired Hand soft dim")
+			return
+		if not mod.is_equal_approx(Color(0.42, 0.40, 0.38, 1.0)):
+			_fail(label, "wheel modulate should match Hired Hand soft dim, got %s" % mod)
+			return
+	## Pick cleans up the shared choice UI.
+	if not await _pick_drink("heal"):
+		_fail(label, "could not resolve Heal 3")
+		return
+	await _await_layout_frames(4)
+	if main._barkeep_toast_open() or main._toss_pick_mode():
+		_fail(label, "choice UI must clear after pick")
+		return
+	var leftover := 0
+	for it in main.hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("barkeep_drink", "")) != "":
+			leftover += 1
+	if leftover != 0:
+		_fail(label, "drink tiles must leave the hotbar after pick (%s left)" % leftover)
+		return
+	_pass(label)
 
 
 func _case_heal_path() -> void:

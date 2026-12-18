@@ -6920,8 +6920,9 @@ func _toss_pick_mode() -> bool:
 	if pending_feed.is_empty():
 		return false
 	var kind: String = str(pending_feed.get("kind", ""))
-	## Merchant upgrade + Barkeep toast highlight choices; they are not discard/toss picks.
-	return kind != "upgrade" and kind != "barkeep_toast"
+	## Merchant upgrade keeps its own gold offer glow. Barkeep toast uses the same
+	## Hired Hand CHOICE / toss-pick language (cyan double-ring + dim non-picks).
+	return kind != "upgrade"
 
 
 func _merchant_upgrade_open() -> bool:
@@ -29584,7 +29585,8 @@ func _barkeep_living_neighbors(index: int) -> Array[int]:
 
 
 func _barkeep_make_drink(drink: String) -> Dictionary:
-	## Temporary hotbar tiles for the Merchant-style pending_feed click. Not mill items.
+	## Temporary hotbar tiles for the Hired Hand–style pending_feed click. Not mill items.
+	## Painted with toss-pick CHOICE glow (not Merchant green plates).
 	uid_seq += 1
 	var heal: bool = drink == "heal"
 	return {
@@ -35171,12 +35173,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"hp_cost": "",
 	}
 	## Barkeep toast drinks: face shows Heal 3 / Poison 3 (not Potion / Flask rules).
+	## Same plate fill as other hotbar cards — CHOICE / toss-pick glow carries the pick UI
+	## (Hired Hand bribe language), not a green Merchant plate.
 	var toast_drink: String = str(it.get("barkeep_drink", ""))
 	if toast_drink == "heal":
 		out["kind"] = "HEAL"
 		out["n"] = 3
 		out["number"] = "3"
-		out["fill"] = Color("2f5a3a")
 		out["can_use"] = _barkeep_toast_open()
 		out["tip"] = "Heal 3"
 		return out
@@ -35184,7 +35187,6 @@ func _item_view(it: Dictionary) -> Dictionary:
 		out["kind"] = "POISON"
 		out["n"] = 3
 		out["number"] = "3"
-		out["fill"] = Color("2e4a32")
 		out["can_use"] = _barkeep_toast_open()
 		out["tip"] = "Poison 3"
 		return out
@@ -39411,6 +39413,9 @@ func _num_color(kind: String) -> Color:
 		return Color("e06c75")
 	if kind == "HEAL" or kind == "HP":
 		return Color("8fd18f") if kind == "HEAL" else Color("e8a0a0")
+	if kind == "POISON":
+		## Barkeep Poison 3 toast face — readable without a green Merchant plate.
+		return Color("9ad27a")
 	if kind == "DEFEAT" or kind == "FANGS" or kind == "BAG":
 		return Color("f0e6d8")
 	if kind == "SKIP":
@@ -40071,9 +40076,10 @@ func _refresh() -> void:
 		wheel_view.set_slices(wheel, facing_index, mode)
 		wheel_view.draft_glow = phase == "draft"
 		wheel_view.closed_empties = in_tutorial and PlaytestUx.closed_empty_in_tutorial() and mode != "place"
-		if _merchant_upgrade_open() or _barkeep_toast_open():
+		if _merchant_upgrade_open():
 			wheel_view.modulate = Color(0.28, 0.26, 0.24, 1.0)
-		elif _toss_pick_mode():
+		elif _toss_pick_mode() or _barkeep_toast_open():
+			## Hired Hand bribe + Barkeep toast: soft dim, wheel stays fixed size/place.
 			wheel_view.modulate = Color(0.42, 0.40, 0.38, 1.0)
 		else:
 			wheel_view.modulate = Color.WHITE
@@ -41619,6 +41625,7 @@ func _sync_hotbar() -> void:
 		_apply_bag_look(card, it)
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		## Barkeep toast rides Hired Hand toss-pick CHOICE (not a separate green plate mode).
 		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
@@ -41684,6 +41691,7 @@ func _sync_hotbar() -> void:
 			card.set_aura((not stoned_n) and (snack_ready or (mag_on and (phase == "fighting" or phase == "ready"))))
 		if card.has_method("set_toss_pick"):
 			## Cube uses offer_pick / offer_dim instead of the shared toss-all CHOICE tint.
+			## Barkeep toast + Hired Hand bribe both use this CHOICE / toss-pick language.
 			card.set_toss_pick(_toss_pick_mode() and can_click and not cube_offer)
 		if card.has_method("set_offer_pick"):
 			card.set_offer_pick(cube_offer and is_snack)
@@ -42277,6 +42285,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		var feed_uids: Array = pending_feed.get("uids", []) if not pending_feed.is_empty() else []
 		var is_snack: bool = _uid_in(feed_uids, uid_n)
 		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		## Barkeep toast rides Hired Hand toss-pick CHOICE (not a separate green plate mode).
 		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
@@ -42345,6 +42354,7 @@ func _reapply_hotbar_aura_roles() -> void:
 				dim_re = true
 			card.set_selector_dim(dim_re)
 		if card.has_method("set_toss_pick"):
+			## Hired Hand bribe + Barkeep toast share this CHOICE / toss-pick language.
 			card.set_toss_pick(can_click_toss)
 		if card.has_method("set_offer_pick"):
 			card.set_offer_pick(cube_offer and is_snack)
