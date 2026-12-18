@@ -3,7 +3,7 @@ id: REQ-20261218-draft-card-overlap
 status: open
 priority: high
 branch: cursor/draft-card-desc-overlap-5604
-tip_sha: fa29e34f
+tip_sha: c47eebfc
 created: 2026-12-18T22:10:00Z
 created_by: cloud-agent
 viewport: 1680x1040
