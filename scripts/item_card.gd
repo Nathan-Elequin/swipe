@@ -23,7 +23,9 @@ const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
 const CARD_W := 172.0
 const CARD_H := 148.0
 const SHOW_W := 236.0
-const SHOW_H := 340.0
+## Draft / soup pick plates: tall enough for the longest catalog Ability lines
+## (keyword icons + wrap) at 1680×1040 without clipping past the gold rim.
+const SHOW_H := 400.0
 ## Idle stack retune (2026-11-02 Nathan F5 after #297). On the hotbar plate:
 ## title ~+50% vs post-#297 idle (font 14→21, title_h 16→24), sprite stays 58
 ## but nudged lower (IDLE_SPRITE_NUDGE) to close the gap above effect icons,
@@ -1333,6 +1335,22 @@ func set_ability_bb(bb: String) -> void:
 	var raw: String = COPY.apply_names(bb.strip_edges())
 	_ability.text = "[center]%s[/center]" % raw
 	_ability.visible = _showcase and raw != ""
+	## Showcase already prints the full Ability. Never also show the Shift equation.
+	if _showcase and _ability.visible and _formula_on:
+		show_formula(false)
+	_fit_showcase_height()
+
+
+func is_showcase() -> bool:
+	return _showcase
+
+
+## True when this plate already shows the draft Ability line (icons + words).
+func has_showcase_ability() -> bool:
+	if not _showcase or _ability == null or not _ability.visible:
+		return false
+	var raw: String = _ability.text.strip_edges()
+	return raw != "" and raw != "[center][/center]"
 
 
 func set_steal_cursor(tex: Texture2D) -> void:
@@ -1419,8 +1437,31 @@ func set_showcase(on: bool) -> void:
 		_ability.add_theme_font_size_override("normal_font_size", 15 if on else 13)
 		_ability.add_theme_font_size_override("bold_font_size", 15 if on else 13)
 		_ability.visible = on and _ability.text.strip_edges() != "" and _ability.text != "[center][/center]"
+		## Draft plates keep one Ability line; never stack the Shift equation under it.
+		if on and _ability.visible and _formula_on:
+			show_formula(false)
+	_fit_showcase_height()
 	_sync_lock_shade()
 	_apply_style(_hot)
+
+
+## Grow the draft plate when Ability wraps taller than SHOW_H (never clip the rim).
+func _fit_showcase_height() -> void:
+	if not _showcase:
+		return
+	if not is_inside_tree():
+		call_deferred("_fit_showcase_height")
+		return
+	custom_minimum_size = Vector2(SHOW_W, SHOW_H)
+	## RichTextLabel fit_content needs a laid-out width before min height is real.
+	if _ability != null and _ability.visible:
+		_ability.custom_minimum_size = Vector2(196, 0)
+		_ability.size = Vector2(196, 0)
+	reset_size()
+	var need: float = get_combined_minimum_size().y
+	if need > SHOW_H + 0.5:
+		custom_minimum_size = Vector2(SHOW_W, need)
+		size = Vector2(SHOW_W, need)
 
 
 func set_live(number_text: String, _note: String = "", can_use: bool = true) -> void:
@@ -2973,6 +3014,10 @@ func show_formula(on: bool) -> void:
 			_eq.visible = false
 		_sync_shroud_vis()
 		return
+	## Draft / soup showcase already shows Ability under the face glyphs.
+	## Hover / Shift must not inject a second text block (explainer) on top.
+	if on and has_showcase_ability():
+		on = false
 	_formula_on = on and _formula != ""
 	if _eq == null:
 		return
