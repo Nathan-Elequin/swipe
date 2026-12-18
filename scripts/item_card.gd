@@ -50,8 +50,9 @@ var _eq: RichTextLabel
 var _mark: TextureRect
 var _atk_pip: TextureRect
 var _atk_pip_on: bool = false
-## Gelatinous Cube Curse: live Attack + HP pips on the face.
-var _cube_row: HBoxContainer
+## Gelatinous Cube Curse: live ATK/HP corner pips on the sprite + clean [skull] N face.
+var _cube_atk_host: Control
+var _cube_hp_host: Control
 var _cube_atk_lab: Label
 var _cube_hp_lab: Label
 var _cube_atk_pip: TextureRect
@@ -340,6 +341,7 @@ func setup(
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_icon)
+	_ensure_cube_corner_pips()
 
 	var num_host := Control.new()
 	num_host.custom_minimum_size = Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
@@ -396,56 +398,7 @@ func setup(
 		_atk_pip.texture = load("res://assets/ui/icons/atk_burst_18.png")
 	num_host.add_child(_atk_pip)
 
-	_cube_row = HBoxContainer.new()
-	_cube_row.name = "CubeStats"
-	_cube_row.visible = false
-	_cube_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cube_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cube_row.add_theme_constant_override("separation", 6)
-	_cube_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	num_host.add_child(_cube_row)
-	_cube_atk_pip = TextureRect.new()
-	_cube_atk_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cube_atk_pip.texture_filter = TEXTURE_FILTER_NEAREST
-	_cube_atk_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cube_atk_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_cube_atk_pip.custom_minimum_size = Vector2(18, 18)
-	if _atk_pip != null and _atk_pip.texture != null:
-		_cube_atk_pip.texture = _atk_pip.texture
-	elif ResourceLoader.exists("res://assets/ui/icons/atk_burst_18.png"):
-		_cube_atk_pip.texture = load("res://assets/ui/icons/atk_burst_18.png")
-	_cube_row.add_child(_cube_atk_pip)
-	_cube_atk_lab = Label.new()
-	_cube_atk_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cube_atk_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cube_atk_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cube_atk_lab.add_theme_font_size_override("font_size", 22)
-	_cube_atk_lab.add_theme_color_override("font_color", Color("f0e6d8"))
-	_cube_atk_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_cube_atk_lab.add_theme_constant_override("outline_size", 2)
-	_cube_row.add_child(_cube_atk_lab)
-	_cube_hp_pip = TextureRect.new()
-	_cube_hp_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cube_hp_pip.texture_filter = TEXTURE_FILTER_NEAREST
-	_cube_hp_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cube_hp_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_cube_hp_pip.custom_minimum_size = Vector2(18, 18)
-	if ResourceLoader.exists("res://assets/ui/icons/heart_18.png"):
-		_cube_hp_pip.texture = load("res://assets/ui/icons/heart_18.png")
-	elif ResourceLoader.exists("res://assets/ui/icons/hp_heart_18.png"):
-		_cube_hp_pip.texture = load("res://assets/ui/icons/hp_heart_18.png")
-	elif _atk_pip != null and _atk_pip.texture != null:
-		_cube_hp_pip.texture = _atk_pip.texture
-	_cube_row.add_child(_cube_hp_pip)
-	_cube_hp_lab = Label.new()
-	_cube_hp_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cube_hp_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cube_hp_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cube_hp_lab.add_theme_font_size_override("font_size", 22)
-	_cube_hp_lab.add_theme_color_override("font_color", Color("f0e6d8"))
-	_cube_hp_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_cube_hp_lab.add_theme_constant_override("outline_size", 2)
-	_cube_row.add_child(_cube_hp_lab)
+	## Cube corner pips are parented under `_icon` once the icon exists (see `_ensure_cube_corner_pips`).
 
 	_or = RichTextLabel.new()
 	_or.bbcode_enabled = true
@@ -1555,7 +1508,8 @@ func set_glyphs(rows: Array) -> void:
 
 
 func _apply_glyph_vis() -> void:
-	var on := not _glyph_rows.is_empty() and not _formula_on and not _mode_tags_on and not _shrouded
+	## Cube curse owns the face band ([skull] N) — never stack ItemFace glyphs over it.
+	var on := not _glyph_rows.is_empty() and not _formula_on and not _mode_tags_on and not _shrouded and not _cube_stats_on
 	if _face != null:
 		_face.visible = on
 	if not on:
@@ -2421,47 +2375,149 @@ func set_cube_stats(atk_n: int, hp_n: int) -> void:
 	_cube_atk_n = atk_n
 	_cube_hp_n = hp_n
 	_cube_stats_on = atk_n >= 0 and hp_n >= 0
+	_ensure_cube_corner_pips()
 	_layout_cube_stats()
 	if _cube_stats_on:
 		_atk_pip_on = false
 		_layout_atk_pip()
+	## Boss-meld plate whenever this is the Cube curse (even if stats refresh).
+	_apply_style(_hot)
 
 
 func play_cube_stat_pop() -> void:
-	## Pulse both Attack/HP numbers when the Cube Curse grows +1/+1.
+	## Pulse corner ATK/HP numbers when the Cube Curse grows +1/+1.
 	if not _cube_stats_on:
 		play_update_pulse("mint")
 		return
 	play_update_pulse("mint")
-	for lab in [_cube_atk_lab, _cube_hp_lab]:
+	for lab in [_cube_atk_lab, _cube_hp_lab, _num]:
 		if lab == null or not is_instance_valid(lab):
 			continue
+		lab.pivot_offset = lab.size * 0.5
 		var tw := create_tween()
 		tw.tween_property(lab, "scale", Vector2(1.28, 1.28), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(lab, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 
+func _ensure_cube_corner_pips() -> void:
+	## Live monster-style ATK (BL) + HP (BR) pips on the Cube sprite, like wheel bosses.
+	if _icon == null:
+		return
+	if _cube_atk_host != null and is_instance_valid(_cube_atk_host):
+		return
+	_icon.clip_contents = false
+	const PIP := 22.0
+	_cube_atk_host = Control.new()
+	_cube_atk_host.name = "CubeAtkPip"
+	_cube_atk_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_atk_host.visible = false
+	_cube_atk_host.z_index = 4
+	_icon.add_child(_cube_atk_host)
+	_cube_atk_pip = TextureRect.new()
+	_cube_atk_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_atk_pip.texture_filter = TEXTURE_FILTER_NEAREST
+	_cube_atk_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cube_atk_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_cube_atk_pip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if ResourceLoader.exists("res://assets/ui/icons/atk_burst_single_s24_2x.png"):
+		_cube_atk_pip.texture = load("res://assets/ui/icons/atk_burst_single_s24_2x.png")
+	elif _atk_pip != null and _atk_pip.texture != null:
+		_cube_atk_pip.texture = _atk_pip.texture
+	_cube_atk_host.add_child(_cube_atk_pip)
+	_cube_atk_lab = Label.new()
+	_cube_atk_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_atk_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cube_atk_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cube_atk_lab.add_theme_font_size_override("font_size", 14)
+	_cube_atk_lab.add_theme_color_override("font_color", Color.WHITE)
+	_cube_atk_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_cube_atk_lab.add_theme_constant_override("outline_size", 3)
+	_cube_atk_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cube_atk_host.add_child(_cube_atk_lab)
+
+	_cube_hp_host = Control.new()
+	_cube_hp_host.name = "CubeHpPip"
+	_cube_hp_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_hp_host.visible = false
+	_cube_hp_host.z_index = 4
+	_icon.add_child(_cube_hp_host)
+	_cube_hp_pip = TextureRect.new()
+	_cube_hp_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_hp_pip.texture_filter = TEXTURE_FILTER_NEAREST
+	_cube_hp_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cube_hp_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_cube_hp_pip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if ResourceLoader.exists("res://assets/ui/hub/heart_full.png"):
+		_cube_hp_pip.texture = load("res://assets/ui/hub/heart_full.png")
+	elif ResourceLoader.exists("res://assets/icons/heart_full.png"):
+		_cube_hp_pip.texture = load("res://assets/icons/heart_full.png")
+	_cube_hp_host.add_child(_cube_hp_pip)
+	_cube_hp_lab = Label.new()
+	_cube_hp_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_hp_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cube_hp_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cube_hp_lab.add_theme_font_size_override("font_size", 14)
+	_cube_hp_lab.add_theme_color_override("font_color", Color.WHITE)
+	_cube_hp_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_cube_hp_lab.add_theme_constant_override("outline_size", 3)
+	_cube_hp_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cube_hp_host.add_child(_cube_hp_lab)
+	## Default corner slots; `_layout_cube_stats` repositions from live icon size.
+	_cube_atk_host.position = Vector2(0.0, IDLE_ICON - PIP)
+	_cube_atk_host.size = Vector2(PIP, PIP)
+	_cube_hp_host.position = Vector2(IDLE_ICON - PIP, IDLE_ICON - PIP)
+	_cube_hp_host.size = Vector2(PIP, PIP)
+
+
 func _layout_cube_stats() -> void:
-	if _cube_row == null:
-		return
+	_ensure_cube_corner_pips()
 	var on: bool = _cube_stats_on and not _formula_on and not _mode_tags_on and not _shrouded
-	_cube_row.visible = on
+	if _cube_atk_host != null:
+		_cube_atk_host.visible = on
+	if _cube_hp_host != null:
+		_cube_hp_host.visible = on
 	if not on:
+		_apply_glyph_vis()
 		return
-	if _num != null:
-		_num.visible = false
+	## Face band: Bag-like [skull] + bold HP only — hide stacked glyphs / dual row clutter.
+	if _face != null:
+		_face.visible = false
 	if _ghost != null:
 		_ghost.visible = false
 	if _or != null:
 		_or.visible = false
 	if _atk_pip != null:
 		_atk_pip.visible = false
+	if _num != null:
+		_num.visible = true
+		_num.text = str(maxi(0, _cube_hp_n))
+		_num.add_theme_font_size_override("font_size", 32 if not _showcase else 48)
+		_num.add_theme_color_override("font_color", Color("f0e6d8"))
+		_num.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_num.add_theme_constant_override("outline_size", 3)
+		_shown = _num.text
+	if _mark != null:
+		## Prefer Defeat skull pip; fall back to whatever kind mark was supplied.
+		if ResourceLoader.exists("res://assets/ui/icons/pips/pip_skull_s24_2x.png"):
+			_mark.texture = load("res://assets/ui/icons/pips/pip_skull_s24_2x.png")
+		_mark.visible = _mark.texture != null
+		_mark.modulate.a = 0.95
+		_layout_mark(_num.text if _num != null else str(maxi(0, _cube_hp_n)))
 	if _cube_atk_lab != null:
 		_cube_atk_lab.text = str(maxi(0, _cube_atk_n))
 		_cube_atk_lab.pivot_offset = _cube_atk_lab.size * 0.5
 	if _cube_hp_lab != null:
 		_cube_hp_lab.text = str(maxi(0, _cube_hp_n))
 		_cube_hp_lab.pivot_offset = _cube_hp_lab.size * 0.5
+	## Pin pips to the sprite's lower corners (wheel-boss language).
+	if _icon != null and _cube_atk_host != null and _cube_hp_host != null:
+		var iw: float = maxf(_icon.size.x, IDLE_ICON)
+		var ih: float = maxf(_icon.size.y, IDLE_ICON)
+		var pip: float = 22.0 if not _showcase else 28.0
+		_cube_atk_host.position = Vector2(-1.0, ih - pip + 1.0)
+		_cube_atk_host.size = Vector2(pip, pip)
+		_cube_hp_host.position = Vector2(iw - pip + 1.0, ih - pip + 1.0)
+		_cube_hp_host.size = Vector2(pip, pip)
 
 
 func _layout_atk_pip() -> void:
@@ -2893,6 +2949,12 @@ func _process(delta: float) -> void:
 		if _style_wait <= 0.0:
 			_style_wait = 0.05
 			_apply_style(_hot)
+	elif _cube_boss_plate():
+		## Keep the outer Boss danger rim breathing without rewriting the plate every frame.
+		_style_wait -= delta
+		if _style_wait <= 0.0:
+			_style_wait = 0.08
+			queue_redraw()
 	_tick_shimmer()
 	_tick_breathe()
 	_place_fx()
@@ -2928,6 +2990,7 @@ func show_formula(on: bool) -> void:
 		var beside: bool = kind == "DEFEAT" and _shown.is_valid_int()
 		_mark.visible = (not _formula_on) and _mark.texture != null and (_shown == "" or beside)
 	_layout_atk_pip()
+	_layout_cube_stats()
 	_apply_glyph_vis()
 
 
@@ -3437,11 +3500,23 @@ func adopt_identity(p_id: String, title: String, icon: Texture2D, p_kind: String
 		_mark.texture = mark
 
 
+func _cube_boss_plate() -> bool:
+	## Gelatinous Cube curse: meld wheel Boss wedge with cursed-item plate.
+	return card_id == "gelatinous_cube_curse" or _cube_stats_on
+
+
 func _apply_style(hot: bool) -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = _fill.lightened(0.10) if hot else _fill
 	var metal: Color = _rim.lightened(0.18) if hot else _rim
-	if _curse:
+	if _cube_boss_plate():
+		## Wheel Boss pack_tier-3 fill (dark crimson/obsidian) + gold Boss rim.
+		## Distinct from flat plum curse plates so the hotbar Cube reads as a boss in hand.
+		var boss_fill := Color(0.14, 0.05, 0.06) ## near Color(0.58,0.16,0.08) darkened
+		var boss_gold := Color("e8c36a")
+		sb.bg_color = boss_fill.lightened(0.08) if hot else boss_fill
+		metal = boss_gold.lightened(0.12) if hot else boss_gold
+	elif _curse:
 		metal = Color("100e0c")
 		sb.bg_color = Color("241014")
 	var pulse := 0.0
@@ -3518,7 +3593,10 @@ func _apply_style(hot: bool) -> void:
 		sb.bg_color = sb.bg_color.lightened(pulse * 0.08)
 	sb.border_color = metal
 	var bw: int = 3
-	if _tier == 2:
+	if _cube_boss_plate():
+		## Boss-weight gold frame (matches pack_tier-3 wedge rim weight).
+		bw = 5
+	elif _tier == 2:
 		bw = 4
 	elif _tier >= 3:
 		bw = 5
@@ -3532,7 +3610,13 @@ func _apply_style(hot: bool) -> void:
 	sb.set_corner_radius_all(8 if _showcase else 6)
 	if _showcase:
 		bw += 1
-	if _glow:
+	if _cube_boss_plate() and not _glow:
+		## Soft gold boss halo — ominous, not the flat curse plate.
+		sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.48 if hot else 0.36)
+		sb.shadow_size = 14 if hot else 10
+		if _showcase:
+			sb.shadow_size += 4
+	elif _glow:
 		sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.42 + pulse * (0.18 + 0.12 * float(_tier)))
 		sb.shadow_size = (6 if _tier <= 1 else (12 if _tier == 2 else 20)) + int(pulse * (4 + _tier * 6)) + (4 if _showcase else 0)
 	else:
@@ -3577,7 +3661,20 @@ func _apply_style(hot: bool) -> void:
 
 
 func _draw() -> void:
-	if _curse:
+	if _cube_boss_plate():
+		## Inner dark-gold sheen + outer orange Boss danger rim (wheel pack_tier-3 language).
+		_draw_dashed_ring(Color("c9a04a"), 2.0, 0.42)
+		var t_sec: float = float(Time.get_ticks_msec()) * 0.001
+		var boss_pulse: float = 0.18 + 0.10 * absf(sin(t_sec * (TAU / 2.2)))
+		var pad: float = 3.5
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.bg_color = Color(0, 0, 0, 0)
+		ring.border_color = Color(0.910, 0.341, 0.165, 0.22 + boss_pulse)
+		ring.set_border_width_all(2)
+		ring.set_corner_radius_all(10 if _showcase else 8)
+		ring.draw(get_canvas_item(), Rect2(Vector2(-pad, -pad), size + Vector2(pad, pad) * 2.0))
+	elif _curse:
 		_draw_dashed_ring(Color("100e0c"), 3.0, 0.35)
 	## Shroud emphasis sits on top of the curse rim — void rim so it is not "just a dark card".
 	if _shrouded:

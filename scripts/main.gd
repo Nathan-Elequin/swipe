@@ -29076,7 +29076,12 @@ func _cube_devour_replace_facing(it: Dictionary, cube_atk: int, cube_hp: int) ->
 	seated["slot"] = slot
 	seated["atk"] = cube_atk
 	seated["hp"] = cube_hp
-	seated["hp_max"] = maxi(int(seated.get("hp_max", cube_hp)), cube_hp)
+	seated["hp_max"] = cube_hp
+	## Keep scaled stats through `_sync_wheel_stats` / `_apply_formulas_to`
+	## (same lock pattern as Bag of Holding kept monsters).
+	seated["hp_locked"] = true
+	seated["atk_locked"] = true
+	seated["atk_innate"] = cube_atk
 	seated["cube_entered"] = true
 	seated["spin_locked"] = false
 	seated["delve_hole"] = false
@@ -35051,6 +35056,10 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			if n != "" and n != "Bag" and n != "—":
 				return [[_fg("text", n)]]
 			return [[_fg("text", "Bag")]]
+		"gelatinous_cube_curse":
+			## Corner ATK/HP pips + [skull] N bottom row come from set_cube_stats /
+			## DEFEAT mark+number — never stack ItemFace glyphs on top.
+			return []
 		"sling":
 			return [[_fg("text", "0"), _fg("icon", "", "", "", "", "draw")]]
 		"bounty":
@@ -35284,8 +35293,10 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < hp
 		"cube_devour":
+			## Bottom face: clean [skull] HP (Defeat threshold). Live ATK/HP pips
+			## sit on the Cube sprite corners via item_card.set_cube_stats.
 			out["kind"] = "DEFEAT"
-			out["number"] = ""
+			out["number"] = str(_cube_curse_hp(it))
 			out["note"] = ""
 			out["n"] = _cube_curse_hp(it)
 			out["cube_atk"] = _cube_curse_atk(it)
