@@ -691,6 +691,7 @@ func _hero_tick(delta: float) -> void:
 
 func _start_blk_punch() -> void:
 	# PR-A #32: block pip pop 1.0→1.25→1.0 + block_forge sparks; number slam 6px; ice-blue only.
+	# H3-B2: Block pip lives on the Take arc — forge there, not the old hub badge.
 	_blk_punch_t = 0.18
 	hub_flash = 1.0
 	_blk_pip_scale = 1.0
@@ -706,7 +707,13 @@ func _start_blk_punch() -> void:
 	var art = get("art") if "art" in self else null
 	if art == null and host != null and "art" in host:
 		art = host.get("art")
-	var at: Vector2 = _center() + _badge_xy("blk", "number_anchor_from_c", Vector2(42, 41))
+	var at: Vector2 = Vector2.ZERO
+	if host != null and host.has_method("_hub_blk_pos"):
+		at = host._hub_blk_pos()
+	if at == Vector2.ZERO and has_method("hub_blk_global"):
+		at = hub_blk_global()
+	if at == Vector2.ZERO:
+		at = _center() + _badge_xy("blk", "number_anchor_from_c", Vector2(42, 41))
 	JUICE.play_fx_or_fallback(host, art, "block_forge", at, func() -> void:
 		JUICE.spawn_ice_ring(host, at, 6)
 	, 3.0, 14.0, 48)
@@ -1301,6 +1308,9 @@ func _await_bound_tween(tw: Tween) -> void:
 	await AwaitUtil.bound_tween(self, tw)
 
 
+## SLAIN stamp on the defeated seat. Always cleared when the tween ends —
+## same contract as play_block — so it cannot linger over a replaced Cube
+## (or any other follow-up occupant) after release_early returns.
 func play_slay(index: int, release_early: bool = false) -> void:
 	busy = true
 	slay_kind = "slay"
@@ -1308,12 +1318,19 @@ func play_slay(index: int, release_early: bool = false) -> void:
 	slay_t = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "slay_t", 1.0, SLAY_DURATION)
+	tw.finished.connect(_clear_slay_stamp.bind(index), CONNECT_ONE_SHOT)
 	if release_early:
 		await get_tree().create_timer(SLAY_RELEASE).timeout
 		busy = false
 		return
 	await _await_bound_tween(tw)
+	_clear_slay_stamp(index)
 	busy = false
+
+
+func _clear_slay_stamp(index: int) -> void:
+	if slay_kind == "slay" and slay_index == index:
+		clear_slay()
 
 
 func play_escape(index: int) -> void:
@@ -1618,6 +1635,9 @@ func spin_to(index: int) -> void:
 		_spin_tween.kill()
 	if slay_index >= 0:
 		clear_slay()
+	## New Spin: drop any frozen Block forge / ice ring over the Take arc.
+	var host: Node = get_tree().current_scene if get_tree() != null else self
+	JUICE.clear_block_ring_fx(host)
 	spinning = true
 	FX_BUDGET.set_spinning(true)
 	facing_index = -1
