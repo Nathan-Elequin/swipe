@@ -1427,7 +1427,7 @@ func _load_textures() -> void:
 		"padlock": _tex("res://assets/icons/ban.svg"),
 		"toll": _tex("res://assets/icons/skull.svg"),
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
-		"big_boulder": _tex("res://assets/icons/layers.svg"),
+		"big_boulder": _tex("res://assets/dungeon/items/big_boulder.png"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
 		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
@@ -21606,8 +21606,7 @@ func _apply_big_boulder_on_spin() -> bool:
 	return killed_facing
 
 
-## Sky-drop: shadow first, boulder from board center (not hotbar), slam + punch + shake.
-## Pixel wires big_boulder.png / rubble frames later — hooks prefer those when present.
+## Sky-drop: blot-out shadow → fall frames from board center → impact burst + punch + shake.
 func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
 	if it.is_empty() or _qa_instant():
 		return
@@ -21622,8 +21621,9 @@ func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
 		if wr.size.x > 8.0 and wr.size.y > 8.0:
 			board_c = wr.get_center()
 	var tex: Texture2D = _item_icon_tex(it)
+	## Fall whistle starts with the shadow swell (use + fall share the same OGG cue).
 	if sfx:
-		sfx.play_event(&"item.fall.big_boulder")
+		sfx.play_event(&"item.use.big_boulder")
 	var landed: bool = await JUICE_ITEMS.big_boulder_sky_drop(
 		self,
 		dest,

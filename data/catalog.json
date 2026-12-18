@@ -5338,10 +5338,10 @@
 			"card_color": "atk",
 			"count": 1,
 			"defined": "Unplayable. After Boomerang On-Spin and before Oligarch Wealth Tax, every The Boulder in hand Attacks 7 at the highest living HP enemy (ties random), then Discards. Zero living enemies: Keep. Facing Defeat that Spin skips Oligarch Wealth Tax. Uses the live Attack path.",
-			"exceptions": "Paper Fight 2026-12-17. flags.art false until Pixel wires big_boulder.png + rubble + SFX.",
+			"exceptions": "Paper Fight 2026-12-17. Pixel art + sky-drop FX + SFX wired.",
 			"explainer": "On Spin: Attack 7 to the highest HP Enemy, then Discard.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -5364,7 +5364,7 @@
 			"log_hint": "On Spin Attack 7 highest HP, Discard",
 			"mode_pool": "all",
 			"name": "The Boulder",
-			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art pending.",
+			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art + FX + SFX wired.",
 			"ops": {
 				"kind": "passive",
 				"n": 7

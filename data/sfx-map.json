@@ -7933,30 +7933,27 @@
     },
     "item.fall.big_boulder": {
       "files": [
-        "cabin_rock_1",
-        "cabin_rock_2",
-        "cabin_rock_3"
+        "item_use_big_boulder"
       ],
       "bus": "SFX",
-      "db": -6,
+      "db": -2,
       "pitch": [
-        0.85,
-        1.0
+        0.97,
+        1.03
       ],
-      "cooldown_ms": 20,
+      "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
     },
     "item.hit.big_boulder": {
       "files": [
-        "drop",
-        "land"
+        "big_boulder_impact"
       ],
       "bus": "SFX",
       "db": 0,
       "pitch": [
-        0.9,
-        1.05
+        0.97,
+        1.03
       ],
       "cooldown_ms": 20,
       "max_voices": 3,
@@ -7964,13 +7961,13 @@
     },
     "item.use.big_boulder": {
       "files": [
-        "item_use_stone_wall"
+        "item_use_big_boulder"
       ],
       "bus": "SFX",
       "db": -2,
       "pitch": [
-        0.9,
-        1.05
+        0.97,
+        1.03
       ],
       "cooldown_ms": 40,
       "max_voices": 2,

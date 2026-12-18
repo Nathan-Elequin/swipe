@@ -4604,7 +4604,7 @@
 			"count": 1,
 			"explainer": "On Spin: Attack 7 to the highest HP Enemy, then Discard.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},
@@ -4616,7 +4616,7 @@
 			"log_hint": "On Spin Attack 7 highest HP, Discard",
 			"mode_pool": "all",
 			"name": "The Boulder",
-			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art pending.",
+			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art + FX + SFX wired.",
 			"ops": {
 				"kind": "passive",
 				"n": 7

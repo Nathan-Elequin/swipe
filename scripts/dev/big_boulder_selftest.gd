@@ -86,6 +86,17 @@ func _initialize() -> void:
 	var display_name: String = str(main.items_by_id["big_boulder"].get("name", ""))
 	if display_name != "The Boulder":
 		_fail("display name should be The Boulder, got %s" % display_name)
+	var flags: Dictionary = main.items_by_id["big_boulder"].get("flags", {})
+	if not bool(flags.get("art", false)):
+		_fail("flags.art should be true once Pixel art is wired")
+	if not ResourceLoader.exists("res://assets/dungeon/items/big_boulder.png"):
+		_fail("missing assets/dungeon/items/big_boulder.png")
+	var art_loader = main.art if main.art != null else null
+	if art_loader != null and art_loader.has_method("fx_frames"):
+		for stem in ["big_boulder_shadow", "big_boulder_fall", "big_boulder_impact"]:
+			var fr: Array = art_loader.fx_frames(stem)
+			if fr.is_empty():
+				_fail("missing FX frames for stem %s" % stem)
 	var ability: String = str(main.items_by_id["big_boulder"].get("ability", ""))
 	if ability.find("ATK") >= 0 or ability.find("atk") >= 0:
 		_fail("ability must not show ATK/atk: %s" % ability)

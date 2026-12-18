@@ -22,7 +22,7 @@ New Uncommon Pool 3 item (`big_boulder`): unclickable. On Spin (after Boomerang,
 - Two copies: both fire; second re-picks after the first lands.
 - Empty wheel / 0 living: The Boulder stays in hand.
 - Killing the facing enemy that Spin: Oligarch Wealth Tax does not fire afterward.
-- After Pixel wires art: icon is the boulder (not layers.svg / "?" tile); rubble burst reads on land.
+- Icon is the wired boulder PNG (not layers.svg / "?" tile); blot-out shadow → fall streaks → rubble impact + shake; fall/impact SFX fire.
 
 ## Screenshots required
 
