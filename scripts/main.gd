@@ -28613,61 +28613,114 @@ func _cube_devour_replace_facing(it: Dictionary, cube_atk: int, cube_hp: int) ->
 	_undo_arm()
 
 
+func _cube_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
 func _play_cube_devour_fx(it: Dictionary, seat: int) -> void:
-	## Hook for Pixel pack: assets/dungeon/fx/items/gelatinous_cube/cube_devour_f0..f5 + cube_devour.ogg
+	## Pixel pack: cube_devour_f0..f6 @ ~12 FPS. Leap arc is tweened (frames are centered).
+	## f1–f2 rise, f3 dive onto seat, f4–f6 settle; hide/swap target when f4 lands.
 	var from: Vector2 = _item_card_global(int(it.get("uid", -1)))
 	if from == Vector2.ZERO:
 		from = _hotbar_card_global(int(it.get("uid", -1)))
 	var to: Vector2 = _slice_from(seat)
 	if to == Vector2.ZERO:
 		to = _cloud_seat_center(seat)
-	var tex: Texture2D = null
-	if art != null and art.has_method("monster_still"):
-		tex = art.monster_still("gelatinous_cube")
-	if tex == null:
-		tex = tex_by_monster.get("gelatinous_cube", null)
-	if tex == null:
-		tex = _item_icon_tex(it)
 	if sfx and sfx.has_method("play_event"):
-		## Prefer Pixel cue when wired; fall back to ability SFX.
-		if ResourceLoader.exists("res://assets/audio/cube_devour.ogg"):
-			sfx.play_event(&"item.cube_devour")
-		else:
-			_sfx_ability("gelatinous_cube")
+		sfx.play_event(&"item.cube_devour")
 	else:
 		_sfx_ability("gelatinous_cube")
 	await _announce_slice(seat, from if from != Vector2.ZERO else Vector2.INF, false, false)
-	if tex != null and from != Vector2.ZERO and to != Vector2.ZERO and not _qa_instant():
-		await _fly_courier(tex, from, to, 0.42, -1.0, 0.35)
-	_flash_screen(Color("6ec6a0"), 0.22)
-	if wheel_view != null and wheel_view.has_method("punch_hp"):
-		wheel_view.punch_hp(seat)
-	if get_tree() and not _qa_instant():
-		await get_tree().create_timer(0.12).timeout
+	var frames: Array = _cube_fx_frames("cube_devour")
+	if frames.is_empty() or from == Vector2.ZERO or to == Vector2.ZERO or _qa_instant():
+		## Fallback: live Cube sprite arc + flash.
+		var tex: Texture2D = null
+		if art != null and art.has_method("monster_still"):
+			tex = art.monster_still("gelatinous_cube")
+		if tex == null:
+			tex = tex_by_monster.get("gelatinous_cube", null)
+		if tex == null:
+			tex = _item_icon_tex(it)
+		if tex != null and from != Vector2.ZERO and to != Vector2.ZERO and not _qa_instant():
+			await _fly_courier(tex, from, to, 0.42, -1.0, 0.35)
+		_flash_screen(Color("6ec6a0"), 0.22)
+		if wheel_view != null and wheel_view.has_method("punch_hp"):
+			wheel_view.punch_hp(seat)
+		return
+	## 7 frames @ 12 FPS ≈ 580 ms. Arc lands by f3 (~250 ms); f4 hide at ~333 ms.
+	const FPS := 12.0
+	const SCALE := 3.5
+	var frame_s: float = 1.0 / FPS
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, SCALE, FPS, false, 52)
+	if spr == null:
+		_flash_screen(Color("6ec6a0"), 0.22)
+		return
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -72.0)
+	var tw := create_tween()
+	## Rise through f1–f2, dive to seat by f3.
+	tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(spr):
+				return
+			var p: Vector2 = JUICE.bezier2(from, mid, to, t)
+			spr.global_position = p,
+		0.0,
+		1.0,
+		frame_s * 3.0
+	)
+	## Hide the facing enemy once f4 lands (splat / engulf).
+	tw.tween_callback(func() -> void:
+		if wheel_view != null:
+			if wheel_view.has_method("play_slay"):
+				wheel_view.play_slay(seat, true)
+			elif wheel_view.has_method("punch_hp"):
+				wheel_view.punch_hp(seat)
+	)
+	## Hold on seat through f4–f6.
+	tw.tween_interval(frame_s * 4.0)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr) and spr.is_playing():
+		var t0: float = Time.get_ticks_msec() / 1000.0
+		while is_instance_valid(spr) and spr.is_playing():
+			if (Time.get_ticks_msec() / 1000.0) - t0 > 0.25:
+				break
+			await get_tree().process_frame
+	_flash_screen(Color("6ec6a0"), 0.16)
 
 
 func _cube_triumph_discard_at_rest() -> void:
 	## Rest entry: discard leftover Cube Curses without spawning copies. Not Bag auto-play.
 	var snaps: Array = []
+	var centers: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		if not _is_cube_curse_item(it):
 			continue
 		snaps.append(it.duplicate(true))
+		var uid: int = int(it.get("uid", -1))
+		var at: Vector2 = _item_card_global(uid)
+		if at == Vector2.ZERO:
+			at = _hotbar_card_global(uid)
+		centers.append(at)
 	if snaps.is_empty():
 		return
 	_cube_curse_suppress_copy = true
 	_log("discard", "Cube triumphant")
-	_play_cube_triumph_fx()
+	_play_cube_triumph_fx(centers)
 	for snap_v in snaps:
 		if typeof(snap_v) != TYPE_DICTIONARY:
 			continue
 		var snap: Dictionary = snap_v
-		var uid: int = int(snap.get("uid", -1))
-		if uid < 0:
+		var uid2: int = int(snap.get("uid", -1))
+		if uid2 < 0:
 			continue
-		_remove_item_now(uid)
+		_remove_item_now(uid2)
 		if not _echo_resolving:
 			_remember_discard(snap)
 		## Suppress Cube copy; Recycler / Echo still see the leave.
@@ -28677,18 +28730,30 @@ func _cube_triumph_discard_at_rest() -> void:
 	_refresh()
 
 
-func _play_cube_triumph_fx() -> void:
-	## Hook for Pixel: cube_triumph_f0..f4 + cube_triumph_discard.ogg
-	_flash_screen(Color("e8c36a"), 0.34)
+func _play_cube_triumph_fx(centers: Array = []) -> void:
+	## Pixel pack: cube_triumph_f0..f4 @ ~12 FPS / ~415 ms + cube_triumph_discard.ogg
 	if sfx and sfx.has_method("play_event"):
-		if ResourceLoader.exists("res://assets/audio/cube_triumph_discard.ogg"):
-			sfx.play_event(&"item.cube_triumph")
-		else:
-			sfx.play("confirm_big", -6.0)
-			sfx.play("pluck", -8.0, 1.2)
+		sfx.play_event(&"item.cube_triumph")
 	elif sfx:
 		sfx.play("confirm_big", -6.0)
 		sfx.play("pluck", -8.0, 1.2)
+	_flash_screen(Color("e8c36a"), 0.34)
+	if _qa_instant():
+		return
+	var frames: Array = _cube_fx_frames("cube_triumph")
+	if frames.is_empty():
+		return
+	var spots: Array = []
+	for c in centers:
+		if typeof(c) == TYPE_VECTOR2 and (c as Vector2) != Vector2.ZERO and (c as Vector2).is_finite():
+			spots.append(c)
+	if spots.is_empty():
+		spots.append(_hotbar_empty_slot_global() if has_method("_hotbar_empty_slot_global") else Vector2.ZERO)
+	for at_v in spots:
+		var at: Vector2 = at_v
+		if at == Vector2.ZERO or not at.is_finite():
+			continue
+		FX_ONESHOT.play(self, frames, at, 4.0, 12.0, false, 50)
 
 
 func _cube_ask_feed() -> void:

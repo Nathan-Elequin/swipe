@@ -11,7 +11,7 @@ entry: F5 playtest hub → Middle Progress → any dungeon with Gelatinous Cube 
 
 # Gelatinous Cube Boss rework — hotbar dual stats + devour replace
 
-Cloud ship: Cube Enter→Curse Token Item with live Attack/HP pips; devour arc replace; triumphant rest discard. Pixel FX/SFX pack (`cube_devour` / `cube_triumph`) may land on this PR after — shoot with engine tween fallbacks if pack not yet wired.
+Cloud ship: Cube Enter→Curse Token Item with live Attack/HP pips; devour arc replace; triumphant rest discard. Pixel FX/SFX pack is wired (`cube_devour_f0..f6`, `cube_triumph_f0..f4`, `cube_devour.ogg`, `cube_triumph_discard.ogg`).
 
 ## What to verify
 

@@ -68,11 +68,31 @@ func _contracts() -> bool:
 	bad = _check("ITEM_OPS cube_devour", src.find('"gelatinous_cube_curse": {"kind": "cube_devour"}') >= 0) or bad
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check("ITEM_PNG reuses cube sprite", art.find('"gelatinous_cube_curse": "res://assets/dungeon/extra/gelatinous_cube.png"') >= 0) or bad
-	bad = _check("FX hook dir", art.find("fx/items/gelatinous_cube") >= 0) or bad
+	bad = _check("FX hook dir", art.find("fx/monsters/gelatinous_cube") >= 0) or bad
 	var card := FileAccess.get_file_as_string("res://scripts/item_card.gd")
 	bad = _check("item_card set_cube_stats", card.find("func set_cube_stats(") >= 0) or bad
 	bad = _check("item_card play_cube_stat_pop", card.find("func play_cube_stat_pop(") >= 0) or bad
 	bad = _check("live cube png", FileAccess.file_exists("res://assets/dungeon/extra/gelatinous_cube.png")) or bad
+	bad = _check("devour f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_devour_f0.png")) or bad
+	bad = _check("devour f6", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_devour_f6.png")) or bad
+	bad = _check("triumph f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_triumph_f0.png")) or bad
+	bad = _check("triumph f4", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_triumph_f4.png")) or bad
+	bad = _check("sfx cube_devour.ogg", FileAccess.file_exists("res://assets/audio/cube_devour.ogg")) or bad
+	bad = _check("sfx cube_triumph_discard.ogg", FileAccess.file_exists("res://assets/audio/cube_triumph_discard.ogg")) or bad
+	var sfx: Dictionary = _load_json("res://data/sfx-map.json")
+	var cues: Dictionary = sfx.get("cues", {})
+	bad = _check("sfx cue item.cube_devour", cues.has("item.cube_devour")) or bad
+	bad = _check("sfx cue item.cube_triumph", cues.has("item.cube_triumph")) or bad
+	var flags_c: Dictionary = {}
+	var flags_v: Variant = curse.get("flags", {})
+	if typeof(flags_v) == TYPE_DICTIONARY:
+		flags_c = flags_v
+	bad = _check("curse flags.art", bool(flags_c.get("art", false))) or bad
+	var flags_m: Dictionary = {}
+	var flags_mv: Variant = mon.get("flags", {})
+	if typeof(flags_mv) == TYPE_DICTIONARY:
+		flags_m = flags_mv
+	bad = _check("monster flags.art", bool(flags_m.get("art", false))) or bad
 	return bad
 
 
