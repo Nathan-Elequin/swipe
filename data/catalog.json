@@ -2254,26 +2254,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Deal 4 Damage. If this would Defeat the target, Silence them instead.",
+			"ability": "Attack 3, then if the Enemy has less HP than you, Silence them.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "utility",
 			"count": 1,
-			"defined": "Click during a fight. Targets the facing Enemy only. Compute 4 Damage after Attack modifiers (Arrow Head, Twins, floors, immunities). If that amount would Defeat them: deal no Damage, Silence them for the rest of this Dungeon (same as Quiet Bell), and Bodyguard/redirect never fires. If they are already Silenced or cannot be Silenced (shrouded / no unique ability) and the hit would be lethal: nothing happens; the item is still used. Otherwise deal 4 Damage through the normal Attack path. Used up.",
+			"defined": "Click during a fight. Always deal Attack 3 through the normal Attack path (Bodyguard, Prism, immunities). If they still live after that hit and their remaining HP is less than yours (strictly less), Silence them for the rest of this Dungeon the same way Quiet Bell does. If the 3 Defeats them, skip Silence. Already Silenced or cannot be Silenced: still deal the 3, skip Silence. Used up.",
 			"exceptions": "Placeholder art until Pixel. Shared Silence keyword tip with Quiet Bell.",
-			"explainer": "Deal 4 Damage to your facing Enemy. If that would Defeat it, Silence it instead.",
+			"explainer": "Attack 3. If they still have less HP than you, Silence them.",
 			"flags": {
 				"art": false,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Targets the facing Enemy only. Compute 4 Damage after Attack modifiers (Arrow Head, Twins, floors, immunities). If that amount would Defeat them: deal no Damage, Silence them for the rest of this Dungeon (same as Quiet Bell), and Bodyguard/redirect never fires. If they are already Silenced or cannot be Silenced (shrouded / no unique ability) and the hit would be lethal: nothing happens; the item is still used. Otherwise deal 4 Damage through the normal Attack path. Used up.",
+			"flow": "Click during a fight. Always deal Attack 3 through the normal Attack path (Bodyguard, Prism, immunities). If they still live after that hit and their remaining HP is less than yours (strictly less), Silence them for the rest of this Dungeon the same way Quiet Bell does. If the 3 Defeats them, skip Silence. Already Silenced or cannot be Silenced: still deal the 3, skip Silence. Used up.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bola",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2283,15 +2283,16 @@
 				"card_color",
 				"ops",
 				"pool",
-				"rarity"
+				"rarity",
+				"review_note"
 			],
-			"log_hint": "4 Damage, or Silence if that would Defeat",
+			"log_hint": "Attack 3, then Silence if remaining HP is less than yours",
 			"mode_pool": "all",
 			"name": "Bola",
-			"notes": "Placeholder art until Pixel. Shared Silence keyword tip with Quiet Bell.",
+			"notes": "Placeholder art until Pixel. Attack 3 then Silence if remaining HP is less than yours.",
 			"ops": {
 				"kind": "bola",
-				"n": 4
+				"n": 3
 			},
 			"poc": false,
 			"pool": 3,
@@ -4721,22 +4722,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
+			"ability": "Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Unplayable. You never click this. The next time your HP actually goes down, if at least one Neighbor of the facing enemy is alive, both living Neighbors gain Poison equal to the hearts you lost (not overkill). Then this is discarded. Empty seats are skipped. If both seats are empty, this stays. Every copy fires on the same hit. Fully blocking does nothing.",
-			"exceptions": "2026-12-16: any real HP drop; Poison = hearts removed; wait if no living Neighbor; both copies fire.",
-			"explainer": "When you lose HP, both Neighbors get that Poison, then this leaves",
+			"defined": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost, then this is discarded. If no living monster is on the wheel, this waits. Fully blocking does nothing. While still in hand at soup, it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"exceptions": "2026-12-18: random living monster; soup Keep 1 pip. Not player-facing Keep.",
+			"explainer": "When you lose HP, Poison a random Monster, then this leaves",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Unplayable. You never click this. The next time your HP actually goes down, if at least one Neighbor of the facing enemy is alive, both living Neighbors gain Poison equal to the hearts you lost (not overkill). Then this is discarded. Empty seats are skipped. If both seats are empty, this stays. Every copy fires on the same hit. Fully blocking does nothing.",
+			"flow": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost, then this is discarded. If no living monster is on the wheel, this waits. Fully blocking does nothing. While still in hand at soup, it pays 1 pip like Keep; the player never sees Keep on this card.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
@@ -4763,10 +4764,10 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Unplayable. Next HP lost: Neighbors gain that Poison, then discard",
+			"log_hint": "Unplayable. On HP lost: Poison a random Monster, then discard",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-12-16: any real HP drop; Poison = hearts removed; wait if no living Neighbor; both copies fire.",
+			"notes": "2026-12-18: random living monster; soup Keep 1 pip. Not player-facing Keep.",
 			"ops": {
 				"kind": "venom_veins"
 			},
@@ -4776,7 +4777,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "REWORK: \"Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.\"\n\nThis counts as a 'Keep' item with respect to the soup pips credits (only counts for 1 point)",
+			"review_note": "",
 			"status": "live",
 			"tier": 2,
 			"type": "I"
@@ -7568,7 +7569,7 @@
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "kobold_trapper",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7598,7 +7599,7 @@
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
-			"review": "change",
+			"review": "rough",
 			"review_note": "",
 			"status": "live",
 			"tier": 2,

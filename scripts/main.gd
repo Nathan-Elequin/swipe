@@ -227,7 +227,7 @@ const ITEM_OPS := {
 	"echo_bell": {"kind": "echo"},
 	"boomerang": {"kind": "atk_next_spin_keep", "n": 3},
 	"quiet_bell": {"kind": "quiet"},
-	"bola": {"kind": "bola", "n": 4},
+	"bola": {"kind": "bola", "n": 3},
 	"iron_chain": {"kind": "atk_exact_keep", "n": 2},
 	"counting_beads": {"kind": "atk_empty"},
 	"abacus": {"kind": "blk_cycle"},
@@ -16313,7 +16313,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		_hero_swipe_armed = true
 	elif kind == "recipe" and ITEM_RECIPE.has_verb(ops, "attack"):
 		_hero_swipe_armed = true
-	elif kind == "bola" and _bola_outcome() == "damage":
+	elif kind == "bola":
 		_hero_swipe_armed = true
 	elif not kind.begins_with("atk"):
 		_player_play("use")
@@ -16324,7 +16324,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		fx_at = _slice_hp_pos(facing_index) if bool(chakram_h.get("atk", false)) else _hub_blk_pos()
 	elif kind == "shield_alt" and _shield_face(it) == "atk":
 		fx_at = _slice_hp_pos(facing_index)
-	elif kind == "bola" and _bola_outcome() == "damage":
+	elif kind == "bola":
 		fx_at = _slice_hp_pos(facing_index)
 	await _announce_item_use(it, fx_at)
 	if str(it.get("card_id", "")) == "miasma" or kind == "miasma":
@@ -16962,36 +16962,30 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play("cloth", -8.0)
 				sfx.play("pluck", -10.0, 0.85)
 		"bola":
-			## Lethal → Silence (no Damage, no Bodyguard). Non-lethal → normal 4 Damage path.
-			## Already Silenced / can't Silence + lethal → noop (item still spent below).
-			var bola_out: String = _bola_outcome()
-			if bola_out == "silence":
-				await _play_bola_tangle_fx()
-				_apply_bola_silence(m)
+			## Attack 3, then Silence if they still live with HP less than yours.
+			var bola_n: int = int(ops.get("n", 3))
+			last_item_atk = bola_n
+			if sfx:
+				sfx.play_event(&"item.hit.bola_dmg")
+			await _play_item_strike_fx(it)
+			var bola_ended: bool = await _deal_atk(bola_n)
+			if not bola_ended:
 				_log("on_item_use", str(it["name"]))
-				_log("on_resolve", "silenced %s" % str(m.get("card_id", "")))
-				if sfx:
-					sfx.play_event(&"item.hit.bola_silence")
-			elif bola_out == "noop":
-				_log("on_item_use", str(it["name"]))
-				_log("on_resolve", "bola no effect")
-				if sfx:
-					sfx.play("glass", -8.0, 0.85)
-			else:
-				var bola_n: int = int(ops.get("n", 4))
-				last_item_atk = bola_n
-				if sfx:
-					sfx.play_event(&"item.hit.bola_dmg")
-				await _play_item_strike_fx(it)
-				var bola_ended: bool = await _deal_atk(bola_n)
-				if not bola_ended:
-					_log("on_item_use", str(it["name"]))
-					_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bola_n, wheel[facing_index]["hp"]])
-				if bola_ended:
-					it["spent"] = true
-					await _count_item_use()
-					_toss_item(int(it["uid"]), false)
-					return
+				_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bola_n, wheel[facing_index]["hp"]])
+			if bola_ended:
+				it["spent"] = true
+				await _count_item_use()
+				_toss_item(int(it["uid"]), false)
+				return
+			if facing_index >= 0 and facing_index < wheel.size() and hp > 0 and phase == "fighting":
+				var after: Dictionary = wheel[facing_index]
+				if str(after.get("kind", "")) == "monster" and int(after.get("hp", 0)) > 0 and int(after.get("hp", 0)) < hp:
+					if not _is_silenced(after) and _can_silence_like_quiet(after):
+						await _play_bola_tangle_fx()
+						_apply_bola_silence(after)
+						_log("on_resolve", "silenced %s" % str(after.get("card_id", "")))
+						if sfx:
+							sfx.play_event(&"item.hit.bola_silence")
 		"atk_exact_keep":
 			var chain_n: int = _chain_atk(it)
 			last_item_atk = chain_n
@@ -17959,9 +17953,13 @@ func _play_wand_of_nope_fx(index: int) -> void:
 
 
 func _venom_veins_neighbor_seats() -> Array[int]:
+	return _venom_living_monster_seats()
+
+
+func _venom_living_monster_seats() -> Array[int]:
 	var out: Array[int] = []
-	for j in _napalm_neighbor_seats():
-		if j < 0 or j >= wheel.size():
+	for j in wheel.size():
+		if typeof(wheel[j]) != TYPE_DICTIONARY:
 			continue
 		if str(wheel[j].get("kind", "")) != "monster":
 			continue
@@ -17972,11 +17970,10 @@ func _venom_veins_neighbor_seats() -> Array[int]:
 
 
 func _venom_veins_on_hp_lost(hearts: int) -> void:
-	## Passive: first real HP drop with at least one living Neighbor sprays both
-	## living Neighbors, then discards every copy. Hearts = hearts actually removed.
+	## Unplayable: each real HP drop, each copy Poisons one random living monster, then leaves.
 	if hearts <= 0:
 		return
-	var seats: Array[int] = _venom_veins_neighbor_seats()
+	var seats: Array[int] = _venom_living_monster_seats()
 	if seats.is_empty():
 		return
 	var uids: Array = []
@@ -17993,9 +17990,12 @@ func _venom_veins_on_hp_lost(hearts: int) -> void:
 	if uids.is_empty():
 		return
 	for uid_v in uids:
-		for seat in seats:
-			_add_monster_poison(int(seat), hearts)
-		_log("on_resolve", "Venom Veins → Neighbors Poison +%d, discard" % hearts)
+		seats = _venom_living_monster_seats()
+		if seats.is_empty():
+			break
+		var seat: int = int(seats[rng.randi_range(0, seats.size() - 1)])
+		_add_monster_poison(seat, hearts)
+		_log("on_resolve", "Venom Veins → Poison +%d, discard" % hearts)
 		var uid: int = int(uid_v)
 		var card: Dictionary = _find_item(uid)
 		if card.is_empty():
@@ -18061,7 +18061,7 @@ func _gain_token_item(id: String) -> void:
 
 func _item_has_keep(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
-	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang":
+	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang" or id == "venom_veins":
 		return true
 	## Junkie Hoarder aura: Commons read as Keep while a living unsilenced Junkie is here.
 	if _junkie_aura_active() and _item_is_common(it):
@@ -26807,7 +26807,6 @@ func _can_silence_like_quiet(m: Dictionary) -> bool:
 
 
 ## Facing-enemy Damage after Attack modifiers (Arrow Head / Twins / floors / immunities).
-## Bodyguard redirect is intentionally excluded — lethal Silence checks the face only.
 func _bola_hit_total(index: int = -1) -> int:
 	var at: int = facing_index if index < 0 else index
 	if at < 0 or at >= wheel.size():
@@ -26815,7 +26814,7 @@ func _bola_hit_total(index: int = -1) -> int:
 	var m: Dictionary = wheel[at]
 	if _atk_immune(m) or _undying(m):
 		return 0
-	var dmg: int = _atk_with_head(4)
+	var dmg: int = _atk_with_head(3)
 	var procs: int = 2 if _twins_double_atk(at, dmg) else 1
 	var total: int = 0
 	for _p in range(procs):
@@ -26823,23 +26822,28 @@ func _bola_hit_total(index: int = -1) -> int:
 	return total
 
 
-## "damage" | "silence" | "noop" — live telegraph + resolve share this.
-func _bola_outcome(index: int = -1) -> String:
+## After Attack 3 lands (preview, no Bodyguard): remaining HP would be less than yours.
+func _bola_will_silence_after(index: int = -1) -> bool:
 	var at: int = facing_index if index < 0 else index
 	if at < 0 or at >= wheel.size() or phase != "fighting":
-		return "noop"
+		return false
 	var m: Dictionary = wheel[at]
 	if str(m.get("kind", "")) != "monster":
-		return "noop"
+		return false
 	var hp_now: int = int(m.get("hp", 0))
 	if hp_now <= 0:
-		return "noop"
-	var hit: int = _bola_hit_total(at)
-	var lethal: bool = hit >= hp_now
-	if lethal:
-		## Already Silenced (Quiet Bell or Kiss) or Quiet Bell would refuse → no effect.
-		if _is_silenced(m) or not _can_silence_like_quiet(m):
-			return "noop"
+		return false
+	if _is_silenced(m) or not _can_silence_like_quiet(m):
+		return false
+	var remain: int = maxi(0, hp_now - _bola_hit_total(at))
+	if remain <= 0:
+		return false
+	return remain < hp
+
+
+## "damage" | "silence" | "noop" — live telegraph. Always Attacks; silence means it will also Silence after.
+func _bola_outcome(index: int = -1) -> String:
+	if _bola_will_silence_after(index):
 		return "silence"
 	return "damage"
 
@@ -28185,7 +28189,7 @@ func _petrify_best_atk() -> void:
 
 
 ## Ice Queen Blizzard: Attack Item classifier for petrify-all.
-## Bola is Attack only while `_bola_outcome()` is "damage" (not Defeat/Silence/noop).
+## Bola always Attacks, so it always counts.
 func _item_is_blizzard_attack(it: Dictionary) -> bool:
 	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
 		return false
@@ -28194,7 +28198,7 @@ func _item_is_blizzard_attack(it: Dictionary) -> bool:
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
 	if kind == "bola" or str(it.get("card_id", "")) == "bola":
-		return _bola_outcome() == "damage"
+		return true
 	return _item_atk_score(it) >= 0
 
 
@@ -34971,7 +34975,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"wand_of_nope":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
-			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "target_either"), _fg("drop")]]
+			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "random"), _fg("drop")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":
@@ -35012,13 +35016,10 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"quiet_bell":
 			return [[_fg("icon", "", "", "", "", "ban")]]
 		"bola":
-			## Live telegraph: Damage number, Silence icon, or grey no-effect.
-			var bola_face: String = _bola_outcome() if phase == "fighting" and facing_index >= 0 else "damage"
-			if bola_face == "silence":
-				return [[_fg("icon", "", "purple", "", "", "silence")]]
-			if bola_face == "noop":
-				return [[_fg("icon", "", "grey", "", "", "silence")]]
-			return [[_fg("impact", n if n != "" else "4")]]
+			var bola_hit: String = n if n != "" else "3"
+			if _bola_will_silence_after():
+				return [[_fg("impact", bola_hit), _fg("icon", "", "purple", "", "", "silence")]]
+			return [[_fg("impact", bola_hit)]]
 		"hex":
 			return [[_fg("skull", n)]]
 		"toll":
@@ -35482,17 +35483,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and _has_unique_ability(str(m.get("card_id", ""))) and not _is_silenced(m)
 		"bola":
-			## Always clickable in a fight; outcome swaps Damage / Silence / no-effect.
-			var bola_o: String = _bola_outcome() if fighting else "damage"
-			out["kind"] = "ATK" if bola_o == "damage" else "SKIP"
-			out["n"] = int(ops.get("n", 4))
-			out["number"] = str(out["n"]) if bola_o == "damage" else ""
-			out["note"] = "Silence" if bola_o == "silence" else ("—" if bola_o == "noop" else "")
+			out["kind"] = "ATK"
+			out["n"] = int(ops.get("n", 3))
+			out["number"] = str(out["n"])
+			out["note"] = "Silence" if fighting and _bola_will_silence_after() else ""
 			out["can_use"] = fighting
-			if bola_o == "silence":
+			if fighting and _bola_will_silence_after():
 				out["fill"] = Color("3a2450")
-			elif bola_o == "noop":
-				out["fill"] = Color("3a2a38")
 		"player_flee_keep":
 			out["kind"] = "HP"
 			out["number"] = "−1"
@@ -36555,21 +36552,15 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 							p[facing_index] = wreck_slot
 		"bola":
 			if bool(view.get("can_use", false)):
-				var bola_prev: String = _bola_outcome()
-				if bola_prev == "silence":
-					## Ring the face (no HP/kill ghost) — Silence instead of Defeat.
-					var sil_slot: Dictionary = p.get(facing_index, {})
-					sil_slot["who"] = true
-					sil_slot.erase("hp")
-					sil_slot.erase("kill")
-					p[facing_index] = sil_slot
-				elif bola_prev == "damage" and not _atk_immune(wheel[facing_index]):
+				var bola_slot: Dictionary = p.get(facing_index, {})
+				if not _atk_immune(wheel[facing_index]):
 					var bdmg: int = _bola_hit_total()
-					p[facing_index] = {"hp": -bdmg}
-					## Lethal Damage path never reaches here (outcome would be silence/noop).
+					bola_slot["hp"] = -bdmg
 					if str(wheel[facing_index].get("card_id", "")) == "slime_boss":
-						p[facing_index]["atk"] = -bdmg
-				## noop: no ghost damage / kill / who ring
+						bola_slot["atk"] = -bdmg
+				if _bola_will_silence_after():
+					bola_slot["who"] = true
+				p[facing_index] = bola_slot
 		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_cleave_until", "atk_draw_on_defeat":
 			var drop_prev := false
 			var blk_only_prev := false
@@ -37688,16 +37679,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
 		"bola":
-			var bola_look: String = _bola_outcome() if fighting else "damage"
-			if bola_look == "silence":
-				out["value"] = _value_bb("Silence", "", var_c)
-				out["equation"] = "Would Defeat — Silence instead"
-			elif bola_look == "noop":
-				out["value"] = _value_bb("—", "", var_c)
-				out["equation"] = "No effect"
-				out["warn"] = "Can't Silence, and that hit would Defeat them."
+			out["value"] = _value_bb("Damage", str(int(ops.get("n", 3))), atk_c)
+			if fighting and _bola_will_silence_after():
+				out["equation"] = "Then Silence — remaining HP less than yours"
 			else:
-				out["value"] = _value_bb("Damage", str(int(ops.get("n", 4))), atk_c)
+				out["equation"] = "Then Silence if remaining HP is less than yours"
 			out["body"] = str(it.get("ability", ""))
 		"player_flee_keep":
 			out["value"] = _value_bb("Flee", "−1", hp_c)

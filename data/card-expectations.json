@@ -420,7 +420,7 @@
 				"lacks": "venom_veins"
 			},
 			"name": "lose 2 HP, then leave",
-			"says": "Unplayable. The next time you lose HP, both Neighbors gain Poison equal to your HP lost, then Discard this.",
+			"says": "Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.",
 			"scene": {
 				"hand": [
 					"venom_veins",

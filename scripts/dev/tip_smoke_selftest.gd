@@ -220,20 +220,20 @@ func _init() -> void:
 	failed = _check(failed, "venom_hp_lost_hook", _source_has_func("res://scripts/main.gd", "_venom_veins_on_hp_lost")) or failed
 	failed = _check(
 		failed,
-		"venom_passive_neighbor_poison",
+		"venom_passive_random_poison",
 		_source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_add_monster_poison")
-		and _source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_venom_veins_neighbor_seats")
-		and _source_has_func("res://scripts/main.gd", "_venom_veins_neighbor_seats")
+		and _source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_venom_living_monster_seats")
+		and _source_has_func("res://scripts/main.gd", "_venom_living_monster_seats")
 		and _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
 		and not _source_contains("res://scripts/main.gd", "_venom_veins_flask_n")
 		and not _source_contains("res://scripts/main.gd", "_apply_venom_veins")
-		and _source_contains("res://scripts/main.gd", "Venom Veins → Neighbors Poison +%d, discard")
+		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d, discard")
 	) or failed
 	failed = _check(
 		failed,
 		"venom_shift_on_hp_lost",
 		_source_contains("res://scripts/main.gd", '_venom_veins_on_hp_lost')
-		and _catalog_item_explainer_contains("venom_veins", "Neighbors")
+		and _catalog_item_explainer_contains("venom_veins", "random Monster")
 	) or failed
 	failed = _check(
 		failed,
