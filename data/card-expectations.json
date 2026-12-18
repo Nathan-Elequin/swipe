@@ -639,6 +639,11 @@
 			"expect": {
 				"lacks": "shrapnel_longbow"
 			}
+		},
+		{
+			"card": "blood_diamond",
+			"says": "If you ever lose HP, I become immune to Attack and Defeat effects.",
+			"todo": "Reactive Immune flip, silence, Defeat immunity — scripts/dev/blood_diamond_selftest.gd"
 		}
 	],
 	"doc": [

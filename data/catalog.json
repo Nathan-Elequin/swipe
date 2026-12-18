@@ -11162,6 +11162,71 @@
 			"type": "M"
 		},
 		{
+			"ability": "If you ever lose HP, I become immune to Attack and Defeat effects.",
+			"atk": {
+				"base": 2
+			},
+			"atk_base": 2,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Uncut Gems",
+			"card_color": "",
+			"contradiction_ids": [],
+			"count": 1,
+			"defined": "Listens for player HP loss while on the wheel only (Bag of Holding / Undo seat snapshot). Triggers on any real HP loss after Block (combat damage past Block, Bleed, Poison, self-cost — not 0-damage fully-blocked hits). On trigger: portrait slash cut-in, immune FX + SFX, ability becomes Immune, Immune badge on wheel sprite. Immune blocks Attack and Defeat items only (full immunity / fizzle, no chip). Poison, direct HP chip (non-Attack), Bag of Holding, Polymorph, and Catapult still work. Quiet Bell / Wand of Nope silences both the Uncut Gems trigger and active Immune protection (Goblin/Lich pattern).",
+			"exceptions": "Pool 5 Shadow Abyss Minion. Traits: + Defeat, + Bleed. Locked 2026-12-17 Nathan. Art pack verified.",
+			"explainer": "If you lose real HP while I am on the wheel, I become Immune to Attack and Defeat.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Listens for player HP loss while on the wheel only (Bag of Holding / Undo seat snapshot). Triggers on any real HP loss after Block (combat damage past Block, Bleed, Poison, self-cost — not 0-damage fully-blocked hits). On trigger: portrait slash cut-in, immune FX + SFX, ability becomes Immune, Immune badge on wheel sprite. Immune blocks Attack and Defeat items only (full immunity / fizzle, no chip). Poison, direct HP chip (non-Attack), Bag of Holding, Polymorph, and Catapult still work. Quiet Bell / Wand of Nope silences both the Uncut Gems trigger and active Immune protection (Goblin/Lich pattern).",
+			"hp": {
+				"base": 4
+			},
+			"hp_base": 4,
+			"hp_formula": "",
+			"id": "blood_diamond",
+			"locked_at": "2026-12-17",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Lose HP → Immune to Attack and Defeat",
+			"mode_pool": "all",
+			"name": "Blood Diamond",
+			"notes": "Pool 5 Shadow Abyss Minion. Traits: + Defeat, + Bleed. Locked 2026-12-17 Nathan. Art pack verified.",
+			"ops": {},
+			"poc": false,
+			"pool": 5,
+			"priority": 1,
+			"rarity": "starter",
+			"reminder": "If you ever lose HP, I become immune to Attack and Defeat effects.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
+		},
+		{
 			"ability": "When I enter, Gain an Abacus. When you Spin me, I lose HP equal to your highest-Block item.",
 			"atk": {
 				"base": 8

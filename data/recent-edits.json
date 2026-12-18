@@ -159,7 +159,22 @@
 		"monster:vampire": 1794006248,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
-		"monster:zombie": 1794599918.52554
+		"monster:zombie": 1794599918.52554,
+		"monster:blood_diamond": {
+			"at": "2026-12-17",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"explainer",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"name": "Blood Diamond"
+		}
 	},
 	"id": "boss-rush-recent-edits",
 	"item:gelatinous_cube_curse": 1797553263,
@@ -176,5 +191,20 @@
 	"stamps": {
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-18T21:18:58"
+	"updated": "2026-12-18T21:18:58",
+	"monster:blood_diamond": {
+		"at": "2026-12-17",
+		"fields": [
+			"name",
+			"ability",
+			"call_name",
+			"explainer",
+			"atk_base",
+			"hp_base",
+			"pool",
+			"tier",
+			"status"
+		],
+		"name": "Blood Diamond"
+	}
 }

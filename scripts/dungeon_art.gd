@@ -416,6 +416,7 @@ const MONSTER_PNG := {
 	"mouse": "res://assets/dungeon/extra/mouse.png",
 	"magicat": "res://assets/dungeon/extra/magicat.png",
 	"bounty_hunter": "res://assets/dungeon/extra/bounty_hunter.png",
+	"blood_diamond": "res://assets/dungeon/extra/blood_diamond.png",
 	"brainiac": "res://assets/dungeon/extra/brainiac.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",
