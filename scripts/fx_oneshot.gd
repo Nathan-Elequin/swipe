@@ -20,7 +20,8 @@ static func play(
 	fps: float = 14.0,
 	loop: bool = false,
 	z: int = 40,
-	centered: bool = true
+	centered: bool = true,
+	flip_h: bool = false
 ) -> AnimatedSprite2D:
 	if parent == null or frames.is_empty():
 		return null
@@ -36,7 +37,7 @@ static func play(
 		spr = _acquire()
 	if spr == null:
 		spr = _alloc_fresh(true)
-	_configure(spr, sf, draw_scale, z, centered)
+	_configure(spr, sf, draw_scale, z, centered, flip_h)
 	## Parent first so global_position is in the parent's space. Setting it before
 	## add_child treats the position as root-local, which offsets wheel-parented FX.
 	if spr.get_parent() != parent:
@@ -58,9 +59,10 @@ static func await_play(
 	draw_scale: float = 4.0,
 	fps: float = 14.0,
 	z: int = 40,
-	centered: bool = true
+	centered: bool = true,
+	flip_h: bool = false
 ) -> void:
-	var spr: AnimatedSprite2D = play(parent, frames, global_pos, draw_scale, fps, false, z, centered)
+	var spr: AnimatedSprite2D = play(parent, frames, global_pos, draw_scale, fps, false, z, centered, flip_h)
 	if spr == null:
 		return
 	if not is_instance_valid(spr):
@@ -122,7 +124,8 @@ static func _configure(
 	sf: SpriteFrames,
 	draw_scale: float,
 	z: int,
-	centered: bool
+	centered: bool,
+	flip_h: bool = false
 ) -> void:
 	spr.name = "FxOneShot"
 	spr.centered = centered
@@ -130,7 +133,7 @@ static func _configure(
 	spr.z_index = z
 	spr.sprite_frames = sf
 	spr.scale = Vector2(draw_scale, draw_scale)
-	spr.flip_h = false
+	spr.flip_h = flip_h
 	spr.flip_v = false
 	spr.rotation = 0.0
 	spr.modulate = Color(1, 1, 1, 1)

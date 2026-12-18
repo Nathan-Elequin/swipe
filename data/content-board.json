@@ -4169,7 +4169,7 @@
 			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
+			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Dedicated repeated cleaver-chop animation, without leftover damage hitting you.",
 			"explainer": "(Attack 3) until their HP is less than or equal to yours",
 			"flow": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
 			"hp_base": null,
