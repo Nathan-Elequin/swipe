@@ -14046,6 +14046,8 @@ func _on_spin() -> void:
 		_stone_saved = 0
 	else:
 		blk = 0
+	## New fight: never leave a frozen Block forge ring from the prior Block gain.
+	JUICE.clear_block_ring_fx(self)
 	# A killing or fleeing use can land the next Spin before the click's
 	# follow-ons. Commit first so Sai, Spiked Shield, Toll, and Beads carry.
 	# Do not drop the arm flag without that commit.
@@ -15150,6 +15152,7 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	_discard_spent_items()
 	_bank_stone_wall()
 	blk = 0
+	JUICE.clear_block_ring_fx(self)
 	mobs_defeated += 1
 	_log("var", "BLK 0")
 	_log("var", "defeated %s" % mobs_defeated)
@@ -15634,6 +15637,8 @@ func _undo_kill_motion() -> void:
 		if wheel_view.has_method("kill_spin"):
 			wheel_view.kill_spin()
 		wheel_view.busy = false
+		if wheel_view.has_method("clear_slay"):
+			wheel_view.clear_slay()
 	if combat_stage != null:
 		combat_stage.busy = false
 	if ability_slash != null and ability_slash.has_method("abort_all"):
@@ -15648,10 +15653,13 @@ func _undo_kill_motion() -> void:
 	if _courier:
 		_courier.visible = false
 		_clear_courier_gear()
+	## Kill tweens first, then free Block-ring VFX — killed tweens can strand
+	## the ice-blue forge / particles visible over the Take arc Block pip.
 	if get_tree() != null:
 		for tw in get_tree().get_processed_tweens():
 			if tw != null and tw.is_valid():
 				tw.kill()
+	JUICE.clear_block_ring_fx(self)
 	_undo_clear_stray_cards()
 
 
@@ -29104,6 +29112,10 @@ func _cube_devour_replace_facing(it: Dictionary, cube_atk: int, cube_hp: int) ->
 	facing_index = seat
 	_sync_wheel_stats()
 	if wheel_view:
+		## Devour FX may have started a release_early SLAIN stamp — clear it the
+		## moment the live Cube takes the seat so the stamp cannot cover the Cube.
+		if wheel_view.has_method("clear_slay"):
+			wheel_view.clear_slay()
 		_stamp_atk_variants()
 		wheel_view.set_slices(wheel, seat, "none")
 		if wheel_view.has_method("pulse_arrive"):
@@ -32080,7 +32092,8 @@ func _play_block_clang_hub() -> void:
 		var c: Vector2 = wheel_view.get_global_rect().get_center()
 		at = c
 	if not frames.is_empty():
-		FX_ONESHOT.play(self, frames, at, 4.0, 16.0, false, 48)
+		## Route through Juice so block_clang is tracked + safety-freed.
+		JUICE.play_fx_or_fallback(self, art, "block_clang", at, Callable(), 4.0, 16.0, 48)
 	if take_arc != null and is_instance_valid(take_arc) and not JUICE.reduce_motion_on(self):
 		var base := take_arc.position
 		var tw := create_tween()
@@ -34957,15 +34970,20 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
 		"ofuda":
-			## Lose 1 → Attack 2 both Neighbors → Defeat Heal 2 once. Used up.
-			return [[
-				_fg("heart", "−1"),
-				_fg("icon", "", "", "", "", "nw"),
-				_fg("icon", "", "", "", "", "ne"),
-				_fg("impact", n if n != "" else "2"),
-				_fg("skull"),
-				_fg("heart", "2"),
-			]]
+			## Two compact rows so the recipe fits inside the hotbar plate:
+			## Row 1 Attack 2 both Neighbors; Row 2 Lose 1 + Defeat Heal 2 once.
+			return [
+				[
+					_fg("icon", "", "", "", "", "nw"),
+					_fg("icon", "", "", "", "", "ne"),
+					_fg("impact", n if n != "" else "2"),
+				],
+				[
+					_fg("heart", "−1"),
+					_fg("skull"),
+					_fg("heart", "2"),
+				],
+			]
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
@@ -36847,6 +36865,9 @@ func _refresh_blk(punch: bool) -> void:
 		if wheel_view.has_method("set_hub_pierce"):
 			wheel_view.set_hub_pierce(_hand_pierce() and phase == "fighting")
 		_sync_run_hero_gear()
+	## Block spent / cracked to 0 — drop any lingering forge ring over the pip.
+	if blk <= 0 and _blk_shown > 0:
+		JUICE.clear_block_ring_fx(self)
 	if punch and _ghost_blk < 0 and blk > _blk_shown and _blk_shown >= 0:
 		_punch_blk()
 	if _ghost_blk < 0:
