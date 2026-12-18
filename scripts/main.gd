@@ -14091,9 +14091,12 @@ func _on_spin() -> void:
 		if await _tick_player_poison():
 			_undo_arm()
 			return
-	_step_marbles()
-	_step_spinning_tops()
 	_on_spin_causal_armed = false
+	# Hex fires after Poison, never on a corpse Poison already Defeated.
+	if await _step_hexs():
+		await _bleed_end()
+		await _unlock_if_fighting()
+		return
 	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
 	await _apply_glass_asp_on_spin()
 	await _pause_between_on_spin_sources()
@@ -14167,10 +14170,6 @@ func _on_spin() -> void:
 			await _bleed_end()
 			_store_last_faced_hp()
 			_undo_arm()
-			await _unlock_if_fighting()
-			return
-		if await _step_hexs():
-			await _bleed_end()
 			await _unlock_if_fighting()
 			return
 	_refresh()
@@ -19973,11 +19972,11 @@ func _facing_can_act() -> bool:
 func _pay_facing_poison_then_count_spin() -> bool:
 	var i: int = facing_index
 	var ended: bool = await _tick_facing_monster_poison(false)
+	## A Spin still happened, even if Poison already Defeated the landing.
+	_tick_spin_count_items()
+	_refresh()
 	if not ended:
 		return false
-	_step_marbles()
-	_step_spinning_tops()
-	await _count_hexs_on_facing_poison_kill()
 	if _seat_is_dead_monster(facing_index):
 		await _force_clear_dead_facing()
 	elif i >= 0 and i < wheel.size() and _seat_is_dead_monster(i):
@@ -19985,9 +19984,15 @@ func _pay_facing_poison_then_count_spin() -> bool:
 	return true
 
 
-## Hex still counts this Spin after a facing Poison Defeat. Do not slay again.
-func _count_hexs_on_facing_poison_kill() -> void:
-	var spent_uids: Array = []
+## Marble, Spinning Top, and Hex countdown. Never fires Hex (Poison may have
+## already taken the seat). Call once per Spin.
+func _tick_spin_count_items() -> void:
+	_step_marbles()
+	_step_spinning_tops()
+	_tick_hex_countdowns()
+
+
+func _tick_hex_countdowns() -> void:
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -19997,20 +20002,11 @@ func _count_hexs_on_facing_poison_kill() -> void:
 			continue
 		if bool(it.get("petrified", false)):
 			continue
-		var n: int = int(it.get("hex_n", 6)) - 1
-		it["hex_n"] = n
-		_log("var", "Hex %s" % n)
-		if n <= 0:
-			spent_uids.append(int(it.get("uid", -1)))
-	for uid in spent_uids:
-		var hex: Dictionary = _find_item(int(uid))
-		if hex.is_empty():
-			continue
-		await _play_item_strike_fx(hex)
-		hex["spent"] = true
-		_toss_item(int(uid), false)
-		_log("on_resolve", "hex counted — facing already Defeated")
-		_sfx_item_use("hex")
+		var n: int = int(it.get("hex_n", 6))
+		if n > 0:
+			n -= 1
+			it["hex_n"] = n
+			_log("var", "Hex %s" % n)
 
 
 func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
@@ -24844,6 +24840,9 @@ func _use_tesla_coil(it: Dictionary) -> void:
 
 
 func _step_hexs() -> bool:
+	## Fire only. Countdown already ran in `_tick_spin_count_items` after Poison.
+	if not _facing_can_act():
+		return false
 	var fired: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -24854,10 +24853,7 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("petrified", false)):
 			continue
-		var n: int = int(it.get("hex_n", 6)) - 1
-		it["hex_n"] = n
-		_log("var", "Hex %s" % n)
-		if n <= 0:
+		if int(it.get("hex_n", 6)) <= 0:
 			fired.append(int(it.get("uid", -1)))
 	if fired.is_empty():
 		return false

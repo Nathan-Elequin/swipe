@@ -473,10 +473,14 @@ func _init() -> void:
 		failed,
 		"poison_kill_counts_hex_marble_top",
 		_source_has_func("res://scripts/main.gd", "_pay_facing_poison_then_count_spin")
-		and _source_has_func("res://scripts/main.gd", "_count_hexs_on_facing_poison_kill")
-		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_step_marbles")
-		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_step_spinning_tops")
-		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_count_hexs_on_facing_poison_kill")
+		and _source_has_func("res://scripts/main.gd", "_tick_spin_count_items")
+		and _source_has_func("res://scripts/main.gd", "_tick_hex_countdowns")
+		and _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_tick_spin_count_items")
+		and _source_func_calls("res://scripts/main.gd", "_tick_spin_count_items", "_step_marbles")
+		and _source_func_calls("res://scripts/main.gd", "_tick_spin_count_items", "_step_spinning_tops")
+		and _source_func_calls("res://scripts/main.gd", "_tick_spin_count_items", "_tick_hex_countdowns")
+		and not _source_func_calls("res://scripts/main.gd", "_tick_hex_countdowns", "_toss_item")
+		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_step_hexs")
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_tick_player_poison")
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_hydra_on_spin")
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_poison_frog_on_spin")

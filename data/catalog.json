@@ -3211,7 +3211,7 @@
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1. At 1 it flashes red. On the Spin that hits 0, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Player Poison, then the landed monster's Poison, then Hex. If that poison already killed the monster you landed on, Hex does not count down and does not Defeat. New dungeon resets to 6. Used up when it fires.",
+			"defined": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. If Poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 6. Used up when it fires.",
 			"exceptions": "Bucket 6. Skull + number on the card.",
 			"explainer": "Defeat at Spin 0",
 			"flags": {
@@ -3219,11 +3219,11 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1. At 1 it flashes red. On the Spin that hits 0, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex. If that poison already killed the monster you landed on, Hex does not count down and does not Defeat. New dungeon resets to 6. Used up when it fires.",
+			"flow": "Unplayable. Starts at 6. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 6. Used up when it fires.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "hex",
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-17",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3259,7 +3259,7 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
+			"tier": 1,
 			"type": "I"
 		},
 		{
