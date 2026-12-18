@@ -1,5 +1,5 @@
 extends SceneTree
-## Venom Veins: unplayable, Poison one random living monster on real HP lost, then discard.
+## Venom Veins: unplayable Keep. Poison one random living monster on real HP lost, and stay.
 ## Run: godot --headless --path . --script res://scripts/dev/venom_veins_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
@@ -16,6 +16,7 @@ func _initialize() -> void:
 		return
 	var code := 0
 	code = maxi(code, await _spray_one_random())
+	code = maxi(code, await _fires_again())
 	code = maxi(code, await _overkill_uses_hearts())
 	code = maxi(code, await _wait_if_no_living())
 	code = maxi(code, await _both_copies())
@@ -56,9 +57,28 @@ func _spray_one_random() -> int:
 		return _fail("spray: total Poison should be 2, got %d" % _poison_total(main))
 	if _poisoned_seats(main) != 1:
 		return _fail("spray: exactly one monster should be poisoned, got %d" % _poisoned_seats(main))
-	if _has(main, "venom_veins"):
-		return _fail("spray: Venom Veins should have left")
+	if not _has(main, "venom_veins"):
+		return _fail("spray: Venom Veins should stay")
 	print("  ok  spray_one_random")
+	return 0
+
+
+func _fires_again() -> int:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["venom_veins"]):
+		return _fail("again: could not stage")
+	var main: Node = lib.main
+	main.hp = 6
+	main.blk = 0
+	main._refresh()
+	if not await lib.run(func() -> void: await main._bleed(1)):
+		return _fail("again: first bleed stuck")
+	if not await lib.run(func() -> void: await main._bleed(1)):
+		return _fail("again: second bleed stuck")
+	if _poison_total(main) != 2:
+		return _fail("again: two hits should Poison 2 total, got %d" % _poison_total(main))
+	if not _has(main, "venom_veins"):
+		return _fail("again: should still be in hand")
+	print("  ok  fires_again")
 	return 0
 
 
@@ -73,6 +93,8 @@ func _overkill_uses_hearts() -> int:
 		return _fail("overkill: hook stuck")
 	if _poison_total(main) != 2:
 		return _fail("overkill: Poison should be hearts removed (2), got %d" % _poison_total(main))
+	if not _has(main, "venom_veins"):
+		return _fail("overkill: should stay")
 	print("  ok  overkill_uses_hearts")
 	return 0
 
@@ -106,8 +128,8 @@ func _both_copies() -> int:
 		return _fail("copies: bleed stuck")
 	if _poison_total(main) != 6:
 		return _fail("copies: both should fire, total Poison 6, got %d" % _poison_total(main))
-	if _has(main, "venom_veins"):
-		return _fail("copies: both cards should have left")
+	if _count(main, "venom_veins") != 2:
+		return _fail("copies: both cards should stay, got %d" % _count(main, "venom_veins"))
 	print("  ok  both_copies")
 	return 0
 
@@ -133,10 +155,15 @@ func _poison(main: Node, seat: int) -> int:
 
 
 func _has(main: Node, id: String) -> bool:
+	return _count(main, id) > 0
+
+
+func _count(main: Node, id: String) -> int:
+	var n := 0
 	for it in main.hotbar:
 		if str(it.get("card_id", "")) == id:
-			return true
-	return false
+			n += 1
+	return n
 
 
 func _fail(msg: String) -> int:

@@ -417,9 +417,9 @@
 			],
 			"expect": {
 				"hp": 4,
-				"lacks": "venom_veins"
+				"has": "venom_veins"
 			},
-			"name": "lose 2 HP, then leave",
+			"name": "lose 2 HP, still in hand",
 			"says": "Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.",
 			"scene": {
 				"hand": [

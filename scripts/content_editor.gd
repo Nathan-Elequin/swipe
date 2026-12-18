@@ -93,7 +93,7 @@ const DEFAULT_EXPLAINER := {
 	"rust_bucket": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 	"rust": "Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust.",
 	"poison_frog": "On Spin and when I take Attack damage: you Gain 2 Poison",
-	"venom_veins": "When you lose HP, Poison a random Monster, then this leaves",
+	"venom_veins": "When you lose HP, Poison a random Monster",
 	"kiss_of_death": "Neighbor: 4 Poison + Lifelink",
 	"tesla_coil": "Defeat Across if fully Blocking them",
 	"glass_asp": "Spin me: you Gain 4 Poison. When I lose HP, that much leaves your Poison.",

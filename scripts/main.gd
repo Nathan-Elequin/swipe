@@ -17970,13 +17970,13 @@ func _venom_living_monster_seats() -> Array[int]:
 
 
 func _venom_veins_on_hp_lost(hearts: int) -> void:
-	## Unplayable: each real HP drop, each copy Poisons one random living monster, then leaves.
+	## Unplayable Keep: each real HP drop, each copy Poisons one random living monster and stays.
 	if hearts <= 0:
 		return
 	var seats: Array[int] = _venom_living_monster_seats()
 	if seats.is_empty():
 		return
-	var uids: Array = []
+	var copies: int = 0
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -17986,23 +17986,16 @@ func _venom_veins_on_hp_lost(hearts: int) -> void:
 			continue
 		if bool(it.get("petrified", false)) or _item_stoned(it):
 			continue
-		uids.append(int(it.get("uid", -1)))
-	if uids.is_empty():
+		copies += 1
+	if copies <= 0:
 		return
-	for uid_v in uids:
+	for _i in copies:
 		seats = _venom_living_monster_seats()
 		if seats.is_empty():
 			break
 		var seat: int = int(seats[rng.randi_range(0, seats.size() - 1)])
 		_add_monster_poison(seat, hearts)
-		_log("on_resolve", "Venom Veins → Poison +%d, discard" % hearts)
-		var uid: int = int(uid_v)
-		var card: Dictionary = _find_item(uid)
-		if card.is_empty():
-			continue
-		card["spent"] = true
-		card["keep_after"] = false
-		_toss_item(uid, false)
+		_log("on_resolve", "Venom Veins → Poison +%d" % hearts)
 
 
 func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
@@ -34980,7 +34973,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"wand_of_nope":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
-			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "random"), _fg("drop")]]
+			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "random")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":

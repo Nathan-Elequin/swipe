@@ -3446,8 +3446,8 @@
 			"card_color": "defeat",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "When you lose HP, Poison a random Monster, then this leaves",
-			"flow": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost, then this is discarded. If no living monster is on the wheel, this waits. Fully blocking does nothing. While still in hand at soup, it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"explainer": "When you lose HP, Poison a random Monster",
+			"flow": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost. The card stays. If no living monster is on the wheel, this waits. Fully blocking does nothing. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
@@ -3474,10 +3474,10 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Unplayable. On HP lost: Poison a random Monster, then discard",
+			"log_hint": "Unplayable. On HP lost: Poison a random Monster",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-12-18: random living monster; soup Keep 1 pip. Not player-facing Keep.",
+			"notes": "2026-12-18: random living monster; stays; soup Keep 1 pip. Not player-facing Keep.",
 			"ops": {
 				"kind": "venom_veins"
 			},

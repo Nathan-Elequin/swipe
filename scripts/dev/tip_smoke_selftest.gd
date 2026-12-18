@@ -227,7 +227,8 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
 		and not _source_contains("res://scripts/main.gd", "_venom_veins_flask_n")
 		and not _source_contains("res://scripts/main.gd", "_apply_venom_veins")
-		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d, discard")
+		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d")
+		and not _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d, discard")
 	) or failed
 	failed = _check(
 		failed,

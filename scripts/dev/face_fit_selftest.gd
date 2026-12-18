@@ -42,8 +42,7 @@ func _run() -> void:
 		"rust": [_fg("shield", "2"), _fg("heart", "−1")],
 		"venom_veins": [
 			_fg("icon", "", "", "", "", "when_hurt"),
-			_fg("icon", "", "", "", "", "target_either"),
-			_fg("drop"),
+			_fg("icon", "", "", "", "", "random"),
 		],
 		"swift_sneaks": [
 			_fg("icon", "", "", "", "", "move_rand"),
