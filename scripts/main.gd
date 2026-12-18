@@ -206,6 +206,7 @@ const ITEM_OPS := {
 	"grappling_hook": {"kind": "hook_swap"},
 	"spiked_shield": {"kind": "shield_alt"},
 	"pacemaker": {"kind": "passive"},
+	"big_boulder": {"kind": "passive", "n": 7},
 	"catapult": {"kind": "eject_draw"},
 	"polymorph": {"kind": "polymorph"},
 	"stone_wall": {"kind": "blk", "n": 9},
@@ -1430,6 +1431,7 @@ func _load_textures() -> void:
 		"padlock": _tex("res://assets/icons/ban.svg"),
 		"toll": _tex("res://assets/icons/skull.svg"),
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
+		"big_boulder": _tex("res://assets/dungeon/items/big_boulder.png"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
 		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
@@ -14241,7 +14243,11 @@ func _on_spin() -> void:
 		return
 	if phase == "fighting":
 		await _apply_boomerang_on_spin()
+	## The Boulder (id big_boulder): after Boomerang Thrown, before Oligarch Wealth Tax.
+	var skip_oligarch_tax: bool = false
 	if phase == "fighting":
+		skip_oligarch_tax = await _apply_big_boulder_on_spin()
+	if phase == "fighting" and not skip_oligarch_tax:
 		await _apply_oligarch_on_spin()
 	## Wealth Tax Catapult (or any forced item that ends the fight) must hand
 	## off like a player Catapult: fill holes and auto-spin. Do not fall into
@@ -21580,6 +21586,121 @@ func _boomerang_keep_pop(it: Dictionary) -> void:
 		sfx.play("pluck", -8.0, 1.05)
 	if get_tree() and not _qa_instant():
 		await get_tree().create_timer(0.1).timeout
+
+
+## Highest living monster HP on the wheel (facing + non-facing). Ties → random.
+## Returns -1 when no living enemy remains.
+func _pick_highest_hp_enemy() -> int:
+	var best_hp: int = -1
+	var tied: Array = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		if str(s.get("kind", "")) != "monster":
+			continue
+		var hp_n: int = int(s.get("hp", 0))
+		if hp_n <= 0:
+			continue
+		if hp_n > best_hp:
+			best_hp = hp_n
+			tied = [i]
+		elif hp_n == best_hp:
+			tied.append(i)
+	if tied.is_empty():
+		return -1
+	return int(tied[rng.randi() % tied.size()])
+
+
+## The Boulder On-Spin: Attack 7 to highest HP, Discard. Returns true when the
+## facing enemy was Defeated by any boulder this Spin (skip Oligarch Wealth Tax).
+func _apply_big_boulder_on_spin() -> bool:
+	if phase != "fighting":
+		return false
+	var uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "big_boulder":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			uids.append(uid)
+	if uids.is_empty():
+		return false
+	var killed_facing: bool = false
+	var face_uid: int = _seat_uid_at(facing_index) if facing_index >= 0 else -1
+	for uid_v in uids:
+		if phase != "fighting":
+			break
+		var uid: int = int(uid_v)
+		var it: Dictionary = _find_item(uid)
+		if it.is_empty() or bool(it.get("spent", false)):
+			continue
+		if str(it.get("card_id", "")) != "big_boulder":
+			continue
+		var target: int = _pick_highest_hp_enemy()
+		## 0 living enemies: Keep (same as Boomerang with no target).
+		if target < 0:
+			_log("on_spin", "%s — Keep" % str(it.get("name", "The Boulder")))
+			continue
+		last_item_atk = 7
+		_hero_swipe_armed = true
+		await _play_big_boulder_sky_drop(it, target)
+		var ended: bool = await _deal_atk_at(target, 7)
+		if not ended:
+			_log("on_spin", str(it.get("name", "The Boulder")))
+			_log("atk", last_atk_line if last_atk_line != "" else "7  →  enemy HP ?")
+		it["spent"] = true
+		it["keep_after"] = false
+		_toss_item(uid, false)
+		if face_uid >= 0:
+			var face_now: int = _index_of_seat(face_uid)
+			if face_now < 0 or (face_now < wheel.size() and int(wheel[face_now].get("hp", 0)) <= 0):
+				killed_facing = true
+		elif facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+			killed_facing = true
+		if ended:
+			return killed_facing
+		_sync_wheel_stats()
+	return killed_facing
+
+
+## Sky-drop: blot-out shadow → fall frames from board center → impact burst + punch + shake.
+func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
+	if it.is_empty() or _qa_instant():
+		return
+	var dest: Vector2 = _slice_hp_pos(target)
+	if dest == Vector2.ZERO and combat_stage != null and combat_stage.visible:
+		dest = combat_stage.body_center_global()
+	if dest == Vector2.ZERO:
+		return
+	var board_c: Vector2 = Vector2(840, 420)
+	if wheel_view != null and wheel_view.has_method("get_global_rect"):
+		var wr: Rect2 = wheel_view.get_global_rect()
+		if wr.size.x > 8.0 and wr.size.y > 8.0:
+			board_c = wr.get_center()
+	var tex: Texture2D = _item_icon_tex(it)
+	## Fall whistle starts with the shadow swell (use + fall share the same OGG cue).
+	if sfx:
+		sfx.play_event(&"item.use.big_boulder")
+	var landed: bool = await JUICE_ITEMS.big_boulder_sky_drop(
+		self,
+		dest,
+		board_c,
+		tex,
+		art,
+		func() -> void:
+			if wheel_view != null and wheel_view.has_method("punch_hub"):
+				wheel_view.punch_hub()
+			_shake_screen_amt(10.0)
+			if sfx:
+				sfx.play_event(&"item.hit.big_boulder")
+	)
+	if not landed and sfx:
+		sfx.play_event(&"item.hit.big_boulder")
 
 
 func _apply_oligarch_on_spin() -> void:
@@ -34090,6 +34211,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "you"), _fg("skull"), _fg("icon", "", "", "", "", "east"), _fg("heart", "3")]]
 		"pacemaker":
 			return [[_fg("icon", "2", "", "", "", "when_hurt"), _fg("heart", "+1")]]
+		"big_boulder":
+			## On Spin Attack 7 to highest HP, then Discard.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", "7")]]
 		"cursed_scroll":
 			return [[_fg("heart", "6"), _fg("icon", "", "", "", "", "bar"), _fg("icon", "", "", "", "", "spin"), _fg("heart", "−1")]]
 		"grief_jar":

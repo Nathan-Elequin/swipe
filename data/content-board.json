@@ -4594,6 +4594,44 @@
 			"tier": 2
 		},
 		{
+			"ability": "On Spin, Attack 7 to the highest HP Enemy and Discard this.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "atk",
+			"contradiction_ids": [],
+			"count": 1,
+			"explainer": "On Spin: Attack 7 to the highest HP Enemy, then Discard.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Passive / unclickable. On Spin (after Boomerang, before Oligarch): for each The Boulder in hotbar order, pick highest living monster HP (facing + neighbors; random tiebreak). If none, Keep that Boulder. Else sky-drop FX, _deal_atk_at(target, 7), Discard. If facing dies from any boulder this Spin, skip Oligarch Wealth Tax. Counts as Attack damage for Prism, Bodyguard, Needleback, Goblin, Lich, Undo freeze, deferred Bounty.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "big_boulder",
+			"kind": "item",
+			"log_hint": "On Spin Attack 7 highest HP, Discard",
+			"mode_pool": "all",
+			"name": "The Boulder",
+			"notes": "Pool 3 Ashen Crypt T2 Uncommon, additive. Display name The Boulder; id stays big_boulder. Design traits +Attack -Spin are matrix marks only. Pixel art + FX + SFX wired.",
+			"ops": {
+				"kind": "passive",
+				"n": 7
+			},
+			"pending_fields": {},
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2
+		},
+		{
 			"ability": "Attack 4, then set your HP equal to the Enemy's HP",
 			"atk_base": null,
 			"atk_formula": "",

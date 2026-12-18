@@ -13,6 +13,8 @@ const COIN_COPPER := Color("c27a3a")
 const COIN_GOLD := Color("ffd84a")
 const ICE_TEAR := Color("9fd3ff")
 const BELL_PURPLE := Color("9a5cff")
+const BOULDER_INK := Color("100e0c")
+const BOULDER_ROCK := Color("5a5348")
 
 const COIN_PATHS := [
 	"res://assets/dungeon/home/fx/coin_f0.png",
@@ -613,3 +615,172 @@ static func _make_ofuda_talisman(host: Node, at: Vector2) -> Sprite2D:
 	host.add_child(spr)
 	spr.global_position = at
 	return spr
+
+
+## The Boulder sky-drop: Pixel blot-out shadow → fall strip from board center
+## (not the hotbar) → seismic impact burst. Timing from art MANIFEST.
+## Returns true when the impact callback ran.
+static func big_boulder_sky_drop(
+	host: Node,
+	dest: Vector2,
+	board_center: Vector2,
+	boulder_tex: Texture2D = null,
+	art = null,
+	on_impact: Callable = Callable()
+) -> bool:
+	if host == null or not is_instance_valid(host) or dest == Vector2.ZERO:
+		return false
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "big_boulder_impact", dest, func() -> void:
+			JUICE.spawn_dust_puff(host, art, dest, "land_burst")
+		, 3.0, 12.0, 48)
+		if on_impact.is_valid():
+			on_impact.call()
+		return true
+	var shadow_frames: Array = JUICE.fx_frames(art, "big_boulder_shadow")
+	var fall_frames: Array = JUICE.fx_frames(art, "big_boulder_fall")
+	var impact_frames: Array = JUICE.fx_frames(art, "big_boulder_impact")
+	var shadow_pos: Vector2 = dest + Vector2(0.0, 10.0)
+	## 1) Blotting-out shadow: grow 1.0 → 1.9 while stepping f0→f3 (~480 ms).
+	var shadow: CanvasItem = null
+	if not shadow_frames.is_empty():
+		shadow = _play_boulder_strip(host, shadow_frames, shadow_pos, 3.0, 8.0, 38, true)
+		if shadow != null:
+			shadow.modulate.a = 0.8
+			shadow.scale = Vector2(1.0, 1.0)
+			var sh_tw := host.create_tween()
+			sh_tw.tween_property(shadow, "scale", Vector2(1.9, 1.9), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			await AwaitUtil.bound_tween(host, sh_tw, 90)
+	else:
+		shadow = _make_boulder_shadow(host, dest)
+		var sh_tw2 := host.create_tween()
+		sh_tw2.tween_method(
+			func(t: float) -> void:
+				if not is_instance_valid(shadow):
+					return
+				shadow.scale = Vector2(lerpf(1.0, 1.9, t), lerpf(1.0, 1.9, t))
+				shadow.modulate.a = lerpf(0.35, 0.8, t),
+			0.0,
+			1.0,
+			0.48
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		await AwaitUtil.bound_tween(host, sh_tw2, 90)
+	## 2) Falling boulder with speed-streak frames (~320 ms, accelerating).
+	var start: Vector2 = board_center + Vector2(0.0, -220.0)
+	if start == Vector2.ZERO:
+		start = dest + Vector2(0.0, -280.0)
+	var rock: Node2D = null
+	if not fall_frames.is_empty():
+		rock = _play_boulder_strip(host, fall_frames, start, 3.0, 12.5, 46, true)
+	else:
+		var spr := Sprite2D.new()
+		spr.name = "JuiceBoulderRock"
+		spr.centered = true
+		spr.z_as_relative = false
+		spr.z_index = 46
+		spr.top_level = true
+		spr.texture = boulder_tex if boulder_tex != null else _procedural_boulder_tex()
+		spr.scale = Vector2(3.0, 3.0)
+		spr.global_position = start
+		host.add_child(spr)
+		rock = spr
+	if rock != null:
+		var fall_tw := host.create_tween()
+		fall_tw.tween_property(rock, "global_position", dest, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall_tw.parallel().tween_property(rock, "scale", Vector2(3.4, 2.8), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await AwaitUtil.bound_tween(host, fall_tw, 90)
+		if is_instance_valid(rock):
+			rock.global_position = dest
+	## 3) Impact burst + callback (punch / shake / hit SFX live in the caller).
+	var did := false
+	if not impact_frames.is_empty():
+		FX_ONESHOT.play(host, impact_frames, dest, 3.0, 12.0, false, 48)
+		did = true
+	else:
+		JUICE.play_fx_or_fallback(host, art, "land_burst", dest, func() -> void:
+			JUICE.spawn_dust_puff(host, art, dest, "land_burst")
+			_spawn_ring(host, dest, BOULDER_INK, 0.18)
+		, 4.0, 14.0, 48)
+		did = true
+	if on_impact.is_valid():
+		on_impact.call()
+	## Fade the falling sprite + shadow while impact plays.
+	var settle := host.create_tween()
+	if rock != null and is_instance_valid(rock):
+		settle.tween_property(rock, "modulate:a", 0.0, 0.18)
+	if shadow != null and is_instance_valid(shadow):
+		settle.parallel().tween_property(shadow, "modulate:a", 0.0, 0.22)
+	await AwaitUtil.bound_tween(host, settle, 60)
+	if rock != null and is_instance_valid(rock):
+		if rock is AnimatedSprite2D:
+			FX_ONESHOT.release(rock as AnimatedSprite2D)
+		else:
+			rock.queue_free()
+	if shadow != null and is_instance_valid(shadow):
+		if shadow is AnimatedSprite2D:
+			FX_ONESHOT.release(shadow as AnimatedSprite2D)
+		else:
+			shadow.queue_free()
+	return did
+
+
+## Hold an AnimatedSprite strip at a board point (looping) so Tween can move it.
+static func _play_boulder_strip(
+	host: Node,
+	frames: Array,
+	at: Vector2,
+	draw_scale: float,
+	fps: float,
+	z: int,
+	loop: bool
+) -> AnimatedSprite2D:
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(host, frames, at, draw_scale, fps, loop, z)
+	if spr == null:
+		return null
+	spr.z_as_relative = false
+	spr.top_level = true
+	spr.global_position = at
+	return spr
+
+
+static func _make_boulder_shadow(host: Node, dest: Vector2) -> Sprite2D:
+	## Fallback ellipse when Pixel shadow frames are missing.
+	var spr := Sprite2D.new()
+	spr.name = "JuiceBoulderShadow"
+	spr.centered = true
+	spr.z_as_relative = false
+	spr.z_index = 38
+	spr.top_level = true
+	var img := Image.create(64, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(32, 12)
+	for y in 24:
+		for x in 64:
+			var nx: float = (float(x) - c.x) / 30.0
+			var ny: float = (float(y) - c.y) / 10.0
+			var d2: float = nx * nx + ny * ny
+			if d2 <= 1.0:
+				img.set_pixel(x, y, Color(0, 0, 0, clampf(0.55 * (1.0 - d2), 0.0, 0.55)))
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(1.0, 1.0)
+	spr.modulate.a = 0.35
+	spr.global_position = dest + Vector2(0, 10)
+	host.add_child(spr)
+	return spr
+
+
+static func _procedural_boulder_tex() -> Texture2D:
+	## Fallback silhouette when icon + fall frames are both missing.
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(16, 17)
+	for y in 32:
+		for x in 32:
+			var d: float = Vector2(x, y).distance_to(c)
+			if d <= 12.5:
+				var edge: float = clampf((12.5 - d) / 3.0, 0.0, 1.0)
+				var col: Color = BOULDER_ROCK.lerp(BOULDER_INK, 1.0 - edge * 0.55)
+				if d > 11.0:
+					col = BOULDER_INK
+				img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
