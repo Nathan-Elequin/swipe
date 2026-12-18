@@ -5425,7 +5425,7 @@
 			"call_name": "",
 			"card_color": "atk",
 			"count": 1,
-			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
+			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Dedicated repeated cleaver-chop animation, without leftover damage hitting you.",
 			"exceptions": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
 			"explainer": "(Attack 3) until their HP is less than or equal to yours",
 			"flags": {

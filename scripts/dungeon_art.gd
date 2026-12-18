@@ -91,6 +91,7 @@ const ITEM_STRIKE := {
 	"spinning_top": "spinning_top_spin",
 	"sledgehammer": "sledgehammer_swing",
 	"wrecking_ball": "wrecking_ball_swing",
+	"cleaver": "cleaver_chop",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",
@@ -157,6 +158,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/bola",
 	"res://assets/dungeon/fx/items/wand_of_nope",
 	"res://assets/dungeon/fx/items/wrecking_ball",
+	"res://assets/dungeon/fx/items/cleaver",
 	"res://assets/dungeon/fx/items/big_boulder",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",

@@ -34862,7 +34862,7 @@ func _apply_cleaver_until(n: int, cap: int = 10) -> bool:
 			break
 		if int(face.get("hp", 0)) <= hp:
 			break
-		await _wrecking_play_swing(swings)
+		await _cleaver_play_chop(swings)
 		_hero_swipe_armed = true
 		await _deal_atk(n)
 		swings += 1
@@ -34905,6 +34905,57 @@ func _cleaver_preview(n: int = 3, cap: int = 10) -> Dictionary:
 	if swings > 0:
 		out["line"] = "Attack %d x %d" % [n, swings]
 	return out
+
+
+## One Cleaver chop: same accelerating repeat rhythm as Wrecking Ball, dedicated frames/SFX.
+## Whoosh at start (pitched); hit SFX + impact VFX on frame 3. Odd chops flip horizontally.
+func _cleaver_play_chop(rep_index: int) -> void:
+	if _qa_instant() or combat_stage == null or not combat_stage.visible:
+		return
+	var frames: Array = []
+	if art != null and art.has_method("item_strike_frames"):
+		frames = art.item_strike_frames("cleaver")
+	if frames.is_empty() and art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("cleaver_chop")
+	if frames.is_empty():
+		if get_tree():
+			await get_tree().create_timer(JUICE.wrecking_beat(0.10, rep_index)).timeout
+		return
+	var speed: float = JUICE.wrecking_speed_scale(rep_index)
+	var pitch_mul: float = minf(2.0, speed)
+	var flip: bool = (rep_index % 2) == 1
+	if sfx:
+		sfx.play_event(&"item.swing.cleaver", {"pitch_mul": pitch_mul})
+	var center: Vector2 = combat_stage.body_center_global()
+	if facing_index >= 0 and facing_index < wheel.size():
+		center = _slice_hp_pos(facing_index)
+	## Base 90 ms/frame ≈ 11.11 fps (same rhythm as Wrecking Ball).
+	var base_fps: float = 1000.0 / 90.0
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, base_fps, false, 46, true, flip)
+	if spr == null:
+		return
+	spr.speed_scale = speed
+	var did_impact := false
+	var on_impact := func() -> void:
+		if did_impact:
+			return
+		did_impact = true
+		if sfx:
+			sfx.play_event(&"item.hit.cleaver", {"pitch_mul": pitch_mul})
+		var hit_frames: Array = []
+		if art != null and art.has_method("fx_frames"):
+			hit_frames = art.fx_frames("cleaver_impact")
+		if not hit_frames.is_empty():
+			FX_ONESHOT.play(self, hit_frames, center, 4.0, 16.0, false, 47, true, flip)
+		combat_stage.take_hit(false)
+		_shake_screen_amt(4.0)
+	spr.frame_changed.connect(func() -> void:
+		if is_instance_valid(spr) and spr.frame >= 3:
+			on_impact.call()
+	)
+	if spr.is_playing():
+		await spr.animation_finished
+	on_impact.call()
 
 
 ## One Wrecking Ball swing: 6 frames at base ~11 fps, speed_scale 1.5^rep (Nathan: no floor).
