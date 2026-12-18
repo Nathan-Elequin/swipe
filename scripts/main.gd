@@ -28545,7 +28545,8 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 	if _is_silenced(m):
 		_log("on_place", "Gelatinous Cube silenced")
 		return
-	## One-shot Enter: grant Curse item at current Attack/HP, vacate, refill.
+	## One-shot Enter: grant Curse item at current Attack/HP, leave the seat.
+	## Not a Defeat — do not use `_delve_vacate` / loot draft (that stuck soup_pot in phase draft).
 	m["cube_entered"] = true
 	wheel[index] = m
 	var atk_n: int = maxi(0, int(m.get("atk", 5)))
@@ -28553,43 +28554,43 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 	var it: Dictionary = _make_cube_curse_item(atk_n, hp_n)
 	_log("on_place", "Gelatinous Cube becomes an Item (%s/%s)" % [atk_n, hp_n])
 	_sfx_ability("gelatinous_cube")
-	if _hand_cannot_admit() and not _item_blocks_hand_tax(it):
-		## Force like Rust / Toll: still own the Curse even over a full non-curse hand.
-		pass
-	if in_delve and _gain_asks_replace() and not _hand_cannot_admit():
-		pass
 	hotbar.append(it)
 	_note_incoming_gain(it)
 	_sort_hotbar()
 	_dump_incoming_over_cap()
 	_hotbar_sig = ""
 	var seat: int = index
-	if in_delve:
-		_delve_vacate(seat)
-		if facing_index == seat:
-			facing_index = -1
-			if wheel_view:
-				wheel_view.selected_index = -1
-				wheel_view.facing_index = -1
-		_refresh()
-		await _delve_resolve_holes(seat)
-		if _monsters_left() == 0:
-			if await _try_release_bag():
-				_refresh()
+	var slot: String = str(m.get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
+	if facing_index == seat:
+		facing_index = -1
+		if wheel_view:
+			wheel_view.selected_index = -1
+			wheel_view.facing_index = -1
+	## Quiet leave: empty seat, then (in delve) pull the next deck monster with starter seating.
+	wheel[seat] = {"kind": "empty", "slot": slot}
+	_sync_wheel_stats()
+	_refresh()
+	if in_delve and not delve_deck.is_empty() and not _brick_blocks_entry():
+		var raw: Variant = delve_deck.pop_front()
+		var nid: String = _deck_card_id(raw)
+		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
+			dungeon_deck_ui.set_count(delve_deck.size())
+		if nid != "":
+			await _seat_opener(seat, nid, "starter")
+			if typeof(raw) == TYPE_DICTIONARY:
+				_apply_deck_scars(seat, raw)
+			if wheel_view and not _phantom_hold_enter:
+				_stamp_atk_variants()
+				wheel_view.set_slices(wheel, facing_index if facing_index >= 0 else -1, "none")
+				wheel_view.pulse_arrive(seat)
+	if _monsters_left() == 0:
+		if await _try_release_bag():
+			_refresh()
+			if in_delve:
 				await _maybe_auto_spin()
-				return
-			_enter_dungeon_clear()
-	else:
-		var slot: String = str(m.get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
-		wheel[seat] = {"kind": "empty", "slot": slot}
-		if facing_index == seat:
-			facing_index = -1
-		_sync_wheel_stats()
-		if _monsters_left() == 0:
-			if await _try_release_bag():
-				_refresh()
-				return
-			_enter_dungeon_clear()
+			return
+		_enter_dungeon_clear()
+		return
 	_refresh()
 
 
