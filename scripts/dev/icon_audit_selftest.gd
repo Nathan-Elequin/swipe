@@ -136,46 +136,30 @@ func _run() -> void:
 
 func _face_arm(src: String, id: String) -> String:
 	## Prefer the quoted match label inside _face_rows.
-	## Also match multi-id arms like `"crossbow", "shrapnel_crossbow":`.
-	var markers: Array = [
-		'"%s":' % id,
-		"\"%s\":" % id,
-		'"%s",' % id,
-		"\"%s\"," % id,
-	]
-	var start := -1
+	## Also matches multi-label arms like `"crossbow", "shrapnel_crossbow":`.
 	var fn: int = src.find("func _face_rows")
-	for m in markers:
-		var i: int = 0
-		while true:
-			var hit: int = src.find(m, i)
-			if hit < 0:
-				break
-			## Prefer arms inside _face_rows (glyph recipes).
-			if fn >= 0 and hit < fn:
-				i = hit + m.length()
-				continue
-			var window: String = src.substr(maxi(0, hit - 80), 120)
-			if window.find("_fg(") >= 0 or src.find("_fg(", hit) < hit + 400:
-				## Confirm a return [[_fg nearby.
-				var slice: String = src.substr(hit, 500)
-				if slice.find("_fg(") >= 0 or slice.find("return") >= 0:
-					start = hit
-					break
-			i = hit + m.length()
-		if start >= 0:
-			break
-	if start < 0:
-		## Fallback: first occurrence after func _face_rows.
-		if fn < 0:
-			return ""
-		for m2 in markers:
-			var hit2: int = src.find(m2, fn)
-			if hit2 >= 0:
-				start = hit2
-				break
-	if start < 0:
+	if fn < 0:
 		return ""
+	var fn_end: int = src.find("\nfunc ", fn + 10)
+	if fn_end < 0:
+		fn_end = src.length()
+	var body: String = src.substr(fn, fn_end - fn)
+	var needle: String = '"%s"' % id
+	var start_in_body := -1
+	var i: int = 0
+	while true:
+		var hit: int = body.find(needle, i)
+		if hit < 0:
+			break
+		var slice: String = body.substr(hit, 500)
+		## Arm must open with `:` and return glyph rows via `_fg(`.
+		if slice.find(":") >= 0 and slice.find("_fg(") >= 0:
+			start_in_body = hit
+			break
+		i = hit + needle.length()
+	if start_in_body < 0:
+		return ""
+	var start: int = fn + start_in_body
 	var end: int = src.find("\n\t\t\"", start + 4)
 	var end2: int = src.find("\n\tif n ==", start)
 	if end < 0 or (end2 >= 0 and end2 < end):

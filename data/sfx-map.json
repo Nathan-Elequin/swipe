@@ -270,6 +270,11 @@
       "oligarch": {
         "ability": "mon.ability.oligarch"
       },
+      "brainiac": {
+        "ability": "mon.ability.brainiac",
+        "countdown": "mon.ability.brainiac_countdown",
+        "hit": "mon.ability.brainiac_hit"
+      },
       "phantom": {
         "ability": "mon.ability.phantom",
         "sting": "mon.ability.phantom_sting"
@@ -877,6 +882,11 @@
       },
       "oligarch": {
         "ability": "mon.ability.oligarch"
+      },
+      "brainiac": {
+        "ability": "mon.ability.brainiac",
+        "countdown": "mon.ability.brainiac_countdown",
+        "hit": "mon.ability.brainiac_hit"
       },
       "phantom": {
         "ability": "mon.ability.phantom",
@@ -5933,6 +5943,51 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "mon.ability.brainiac": {
+      "files": [
+        "brainiac_vat_bubble"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Brainiac enter / Abacus gift — vat bubble."
+    },
+    "mon.ability.brainiac_countdown": {
+      "files": [
+        "brainiac_psychic_zap"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Brainiac Countdown On-Spin psychic drain."
+    },
+    "mon.ability.brainiac_hit": {
+      "files": [
+        "brainiac_glass_rattle"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Brainiac hit / Countdown chip glass rattle."
     },
     "mon.ability.phantom": {
       "files": [
