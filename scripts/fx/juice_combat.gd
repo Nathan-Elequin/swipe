@@ -79,6 +79,11 @@ static func fx_frames(art, stem: String) -> Array:
 	return frames
 
 
+## Active Block-ring VFX instance ids (block_forge / block_clang / JuiceIceRing).
+## Cleared on Spin / Undo / Block→0 so a killed tween cannot leave a frozen ring.
+static var _block_ring_ids: Array = []
+
+
 ## Play stem via FxOneShot, or call procedural fallback when frames are empty.
 static func play_fx_or_fallback(
 	parent: Node,
@@ -95,13 +100,114 @@ static func play_fx_or_fallback(
 		if fallback.is_valid():
 			fallback.call()
 		return null
-	return FX_ONESHOT.play(parent, frames, at, draw_scale, fps, false, z)
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(parent, frames, at, draw_scale, fps, false, z)
+	if spr != null and (stem == "block_forge" or stem == "block_clang"):
+		_track_block_ring(spr, parent, 1.2)
+	return spr
 
 
 ## Quadratic bezier (start → control → end) at t in [0,1].
 static func bezier2(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
 	var u: float = 1.0 - t
 	return u * u * a + 2.0 * u * t * b + t * t * c
+
+
+## Track a Block-ring node; safety-free if animation_finished / particle finished never fires.
+static func _track_block_ring(node: Node, parent: Node, safety_s: float = 0.8) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is AnimatedSprite2D:
+		(node as AnimatedSprite2D).name = "JuiceBlockForge"
+	var nid: int = node.get_instance_id()
+	_scrub_block_ring_ids()
+	if not _block_ring_ids.has(nid):
+		_block_ring_ids.append(nid)
+	var tree: SceneTree = parent.get_tree() if parent != null and is_instance_valid(parent) else null
+	if tree == null and node.is_inside_tree():
+		tree = node.get_tree()
+	if tree == null:
+		return
+	tree.create_timer(maxf(0.2, safety_s), true).timeout.connect(func() -> void:
+		_release_block_ring_id(nid)
+	, CONNECT_ONE_SHOT)
+
+
+static func _scrub_block_ring_ids() -> void:
+	var kept: Array = []
+	for raw in _block_ring_ids:
+		var n := instance_from_id(int(raw))
+		if n is Node and is_instance_valid(n):
+			kept.append(int(raw))
+	_block_ring_ids = kept
+
+
+static func _release_block_ring_id(nid: int) -> void:
+	var n := instance_from_id(nid)
+	_block_ring_ids.erase(nid)
+	if n is AnimatedSprite2D and is_instance_valid(n):
+		## Prefer pool release so we do not leak / leave a visible last frame.
+		FX_ONESHOT.release(n as AnimatedSprite2D)
+		return
+	queue_free_id(nid)
+
+
+## Hide/free every active Block ring (forge / clang / ice particles). Call on
+## Spin, Undo, fight reset, and whenever Block drops to 0.
+static func clear_block_ring_fx(host: Node = null) -> void:
+	_scrub_block_ring_ids()
+	var ids: Array = _block_ring_ids.duplicate()
+	_block_ring_ids.clear()
+	for raw in ids:
+		_release_block_ring_id(int(raw))
+	## Also sweep named leftovers under host (and its scene) in case tracking missed one.
+	var roots: Array = []
+	if host != null and is_instance_valid(host):
+		roots.append(host)
+		if host.get_tree() != null and host.get_tree().current_scene != null:
+			var scene: Node = host.get_tree().current_scene
+			if scene != host:
+				roots.append(scene)
+	for root in roots:
+		_sweep_block_ring_names(root as Node)
+
+
+static func _sweep_block_ring_names(root: Node) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	for child in root.get_children():
+		if child == null or not is_instance_valid(child):
+			continue
+		var nm: String = str(child.name)
+		if nm == "JuiceIceRing" or nm == "JuiceBlockForge":
+			if child is AnimatedSprite2D:
+				FX_ONESHOT.release(child as AnimatedSprite2D)
+			else:
+				child.queue_free()
+			continue
+		## FxOneShot mid-block_forge can keep the default name when not tracked.
+		if child is AnimatedSprite2D and nm == "FxOneShot":
+			var spr := child as AnimatedSprite2D
+			if spr.visible and _sprite_looks_like_block_ring(spr):
+				FX_ONESHOT.release(spr)
+				continue
+		_sweep_block_ring_names(child)
+
+
+static func _sprite_looks_like_block_ring(spr: AnimatedSprite2D) -> bool:
+	if spr == null or spr.sprite_frames == null:
+		return false
+	var sf: SpriteFrames = spr.sprite_frames
+	if not sf.has_animation(&"fx"):
+		return false
+	var n: int = sf.get_frame_count(&"fx")
+	for i in mini(n, 3):
+		var tex: Texture2D = sf.get_frame_texture(&"fx", i)
+		if tex == null:
+			continue
+		var path: String = tex.resource_path
+		if path.find("block_forge") >= 0 or path.find("block_clang") >= 0:
+			return true
+	return false
 
 
 ## One-shot ice-blue ring particles for block clang.
@@ -128,16 +234,12 @@ static func spawn_ice_ring(parent: Node, at: Vector2, count: int = 8) -> void:
 	parent.add_child(parts)
 	parts.global_position = at
 	parts.emitting = true
+	_track_block_ring(parts, parent, 0.7)
 	var pid: int = parts.get_instance_id()
 	parts.finished.connect(func() -> void:
+		_block_ring_ids.erase(pid)
 		queue_free_id(pid)
 	, CONNECT_ONE_SHOT)
-	# Safety free if finished never fires.
-	var tree := parent.get_tree()
-	if tree != null:
-		tree.create_timer(0.6, true).timeout.connect(func() -> void:
-			queue_free_id(pid)
-		)
 
 
 ## Tiny dust puff via land_burst / card_land frames, or a soft circle burst.

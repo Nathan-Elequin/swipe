@@ -258,10 +258,20 @@ func _case_play_replace() -> void:
 	_check("cube_entered true", bool(main.wheel[seat].get("cube_entered", false)))
 	_check("no curse left after play", _count_id("gelatinous_cube_curse") == 0)
 	_check("turn continues fighting", main.phase == "fighting" or main.phase == "ready")
+	## Slain stamp must not cover the newly seated Cube.
+	if main.wheel_view != null:
+		_check("slain cleared after replace", int(main.wheel_view.slay_index) < 0 or float(main.wheel_view.slay_t) <= 0.001)
+		_check(
+			"slain not drawing over cube",
+			int(main.wheel_view.slay_index) < 0
+			or str(main.wheel_view.slay_kind) != "slay"
+		)
 	## Lich Defeat guard: Keep + chip path exists (source contract + undying gate).
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var body := _func_body(src, "_use_cube_devour", 1200)
 	_check("lich guard in devour", body.find("_undying") >= 0 and body.find("_lich_keep_defeat_item") >= 0)
+	var replace_body := _func_body(src, "_cube_devour_replace_facing", 2200)
+	_check("replace clears slain stamp", replace_body.find("clear_slay") >= 0)
 
 
 func _case_play_replace_scaled_8() -> void:

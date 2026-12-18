@@ -83,6 +83,17 @@ func _run() -> void:
 		"bag_of_marbles": [
 			_fg("icon", "", "", "", "", "fill"),
 		],
+		## Ofuda: two rows (neighbors / bleed+heal) — each row must fit alone.
+		"ofuda_r1": [
+			_fg("icon", "", "", "", "", "nw"),
+			_fg("icon", "", "", "", "", "ne"),
+			_fg("impact", "2"),
+		],
+		"ofuda_r2": [
+			_fg("heart", "−1"),
+			_fg("skull"),
+			_fg("heart", "2"),
+		],
 	}
 
 	for id in dense.keys():
