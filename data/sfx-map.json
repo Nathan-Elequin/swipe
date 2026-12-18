@@ -542,6 +542,9 @@
       "crowbar": {
         "use": "item.use.crowbar"
       },
+      "ofuda": {
+        "use": "item.use.ofuda"
+      },
       "abacus": {
         "use": "item.use.abacus"
       },
@@ -6532,6 +6535,20 @@
       "priority": 2
     },
     "item.use.double_axe": {
+      "files": [
+        "item_use_double_axe"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.ofuda": {
       "files": [
         "item_use_double_axe"
       ],

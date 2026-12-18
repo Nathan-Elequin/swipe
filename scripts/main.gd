@@ -233,6 +233,8 @@ const ITEM_OPS := {
 	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
 	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
+	## Ofuda: Lose 1 HP → random living Neighbor Attack 2 → Keep; Defeat → Heal 3.
+	"ofuda": {"kind": "atk_random_neighbor_keep", "n": 2, "bleed": 1, "heal": 3},
 	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
@@ -9305,7 +9307,7 @@ func _tier_metal(tier: int) -> Color:
 
 
 func _utility_fill(ops_kind: String, family: String) -> Color:
-	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite":
+	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_random_neighbor_keep":
 		return FILL_YELLOW
 	if ops_kind == "hook_swap":
 		return FILL_YELLOW
@@ -9371,6 +9373,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 		if phase == "fighting" and _mark_targets("chain_flee").is_empty():
 			unplayable = true
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
+		unplayable = true
+	if kind == "atk_random_neighbor_keep" and phase == "fighting" and not bool(view.get("can_use", false)):
 		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
@@ -17026,6 +17030,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				await JUICE_ITEMS.crowbar_defeat_spark(self, kill_at, art)
 				await _crowbar_defeat_draw(kill_at)
 			_sync_wheel_stats()
+			return
+		"atk_random_neighbor_keep":
+			await _use_ofuda(it, ops)
 			return
 		"atk_pick_n":
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -31754,6 +31761,90 @@ func _neighbor_indices() -> Array[int]:
 	return out
 
 
+## Ofuda / Crossbow living gate: Neighbors with hp > 0.
+func _ofuda_living_neighbors() -> Array[int]:
+	var out: Array[int] = []
+	for i in _neighbor_indices():
+		if i < 0 or i >= wheel.size():
+			continue
+		if int(wheel[i].get("hp", 0)) > 0:
+			out.append(i)
+	return out
+
+
+## Ofuda: bleed 1 → rng living Neighbor → talisman FX → flat Attack 2 → Heal 3 on Defeat → Keep.
+func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
+	var living: Array[int] = _ofuda_living_neighbors()
+	if living.is_empty():
+		_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	var bleed_n: int = maxi(1, int(ops.get("bleed", 1)))
+	var atk_n: int = maxi(0, int(ops.get("n", 2)))
+	var heal_n: int = maxi(0, int(ops.get("heal", 3)))
+	## 1) Lose HP first. Lethal bleed / potion path owns the outcome — no Attack/Heal after.
+	if await _bleed(bleed_n):
+		it["spent"] = true
+		it["keep_after"] = true
+		await _count_item_use()
+		_toss_item(int(it["uid"]), true)
+		return
+	## 2) Pick a random living Neighbor (force keys for selftests).
+	var pick: int = -1
+	if it.has("_force_neighbor"):
+		pick = int(it.get("_force_neighbor", -1))
+		it.erase("_force_neighbor")
+	elif it.has("_force_neighbor_index"):
+		pick = int(it.get("_force_neighbor_index", -1))
+		it.erase("_force_neighbor_index")
+	elif it.has("_force_neighbor_id"):
+		var want_id: String = str(it.get("_force_neighbor_id", ""))
+		it.erase("_force_neighbor_id")
+		for li in living:
+			if str(wheel[li].get("card_id", "")) == want_id:
+				pick = li
+				break
+	if pick < 0 or not living.has(pick):
+		pick = living[rng.randi() % living.size()]
+	## 3) Two talismans fan; one snaps onto the chosen seat + radiate beam.
+	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if from_pos == Vector2.ZERO:
+		from_pos = _hub_hp_pos()
+	var to_pos: Vector2 = _slice_hp_pos(pick)
+	if to_pos == Vector2.ZERO:
+		to_pos = _slice_from(pick)
+	await JUICE_ITEMS.ofuda_fan_snap(self, from_pos, to_pos, art)
+	if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
+		await _radiate_line(from_pos, to_pos, Color("e8c36a"), 0.05, false, false, 0)
+	## 4) Flat Attack 2 through redirect (Bodyguard / Thorns / immunity / Undying).
+	last_item_atk = atk_n
+	var plan: Dictionary = _plan_redirect(pick, atk_n)
+	if bool(plan.get("fizzle", false)) or bool(plan.get("moved", false)):
+		await _telegraph_pass(plan.get("path", []))
+	var landed: int = int(plan.get("final", pick))
+	var amount: int = int(plan.get("amount", atk_n))
+	## head_done=true → flat 2 (no Arrow Head). skip_redirect=true → plan already applied.
+	var ended: bool = await _deal_atk_at(landed, amount, true, true, true)
+	var defeated: bool = _last_atk_defeated()
+	if not ended:
+		_log("on_item_use", str(it.get("name", "Ofuda")))
+		_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [amount, int(wheel[landed].get("hp", 0)) if landed >= 0 and landed < wheel.size() else 0])
+	## 5) Defeat → Heal 3 (capped at HP_MAX). Skip if the hit already ended the player.
+	if not ended and defeated and heal_n > 0:
+		await _present_player_heal(heal_n, it, false)
+	## 6) Standard once-per-Spin Keep.
+	it["spent"] = true
+	it["keep_after"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), true)
+	if ended:
+		return
+	_sync_wheel_stats()
+	await _slay_dead_after_watch()
+
+
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
 	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
@@ -33875,6 +33966,16 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("impact_loop", wreck_hit)]]
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
+		"ofuda":
+			## Lose 1 → random Neighbor Attack 2 → Keep; Defeat → Heal 3.
+			return [[
+				_fg("heart", "−1"),
+				_fg("icon", "", "", "", "", "random"),
+				_fg("impact", n if n != "" else "2"),
+				_fg("text", "Keep"),
+				_fg("skull"),
+				_fg("heart", "3"),
+			]]
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
@@ -34458,6 +34559,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"atk_random_neighbor_keep":
+			out["n"] = int(ops.get("n", 2))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and not _ofuda_living_neighbors().is_empty()
+			out["hp_cost"] = "−1"
 		"atk_pick_n":
 			out["n"] = int(ops.get("n", 1))
 			out["number"] = str(out["n"])
@@ -35657,6 +35764,19 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					if str(wheel[ni].get("card_id", "")) == "slime_boss":
 						nslot["atk"] = int(nslot.get("atk", 0)) - nd
 					p[ni] = nslot
+		"atk_random_neighbor_keep":
+			## Ghost every living Neighbor at flat Attack 2 (random pick resolves on use).
+			if bool(view.get("can_use", false)):
+				_ghost_hp = maxi(0, hp - 1)
+				var ofuda_n: int = int(view.get("n", 2))
+				for oi in _ofuda_living_neighbors():
+					if _atk_immune(wheel[oi]):
+						continue
+					var oslot: Dictionary = p.get(oi, {})
+					oslot["hp"] = int(oslot.get("hp", 0)) - ofuda_n
+					if int(wheel[oi].get("hp", 0)) + int(oslot.get("hp", 0)) <= 0:
+						oslot["kill"] = true
+					p[oi] = oslot
 		"atk_zero", "atk_drop":
 			if bool(view.get("can_use", false)) and not _atk_is_always(wheel[facing_index]):
 				var curz: Dictionary = p.get(facing_index, {})
