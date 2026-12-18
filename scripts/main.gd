@@ -45,7 +45,6 @@ const RUN_COACH := preload("res://scripts/run_coach.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
-const AAA_FX := preload("res://scripts/fx/aaa_fx.gd")
 const COMBAT_STAGE := preload("res://scripts/combat_stage.gd")
 const PLAYER_STAGE := preload("res://scripts/player_stage.gd")
 const MOVE_ARROW := preload("res://scripts/ui/move_arrow.gd")
@@ -502,7 +501,6 @@ var tex_special: Dictionary = {}
 var art
 var dungeon_bg
 var biome_ambient
-var aaa_fx
 var combat_stage
 var player_stage
 ## hub, leaving, entering, stage, returning, hub_in
@@ -1585,9 +1583,6 @@ func _build_ui() -> void:
 	add_child(biome_ambient)
 	biome_ambient.setup(Vector2(1680, 1040))
 	biome_ambient.set_enabled(_ambient_cli_default())
-	## AAA 2D look mockup FX. Master switch AAA_FX.AAA_FX_ENABLED / aaa_fx/enabled.
-	## When off, attach returns null and the dungeon matches the pre-PR look.
-	aaa_fx = AAA_FX.attach(self, Vector2(1680, 1040), dungeon_bg)
 
 	var root := MarginContainer.new()
 	_ui_root = root
@@ -1690,8 +1685,6 @@ func _build_ui() -> void:
 			heart_empty = art.tile("ui_heart_empty")
 	wheel_view.set_hub_hearts(heart_full, heart_empty)
 	wheel_view.z_index = 0
-	if aaa_fx != null and aaa_fx.has_method("bind_wheel"):
-		aaa_fx.bind_wheel(wheel_view)
 	dungeon_deck_ui = DUNGEON_DECK.new()
 	dungeon_deck_ui.setup()
 	dungeon_deck_ui.visible = false
@@ -1964,8 +1957,6 @@ func _build_ui() -> void:
 	add_child(combat_stage)
 	combat_stage.setup(art)
 	combat_stage.z_index = 15
-	if aaa_fx != null and aaa_fx.has_method("bind_combat_stage"):
-		aaa_fx.bind_combat_stage(combat_stage)
 	combat_stage.frame_source = func() -> int:
 		if wheel_view == null or not wheel_view.has_method("seat_frame_index"):
 			return -1
@@ -39342,13 +39333,6 @@ func _layout_play_field() -> void:
 			vp = Vector2(1680, 1040)
 		biome_ambient.setup(vp)
 		_forward_ambient_avoids()
-	if aaa_fx != null and aaa_fx.has_method("resize_field"):
-		var aaa_vp: Vector2 = vp_now
-		if aaa_vp.x < 8.0 or aaa_vp.y < 8.0:
-			aaa_vp = Vector2(1680, 1040)
-		aaa_fx.resize_field(aaa_vp)
-		if aaa_fx.has_method("bind_wheel"):
-			aaa_fx.bind_wheel(wheel_view)
 	if trophy:
 		trophy.visible = mobs_defeated > 0
 		if trophy.visible:
