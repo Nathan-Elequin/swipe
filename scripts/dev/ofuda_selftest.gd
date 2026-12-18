@@ -1,13 +1,13 @@
 extends SceneTree
-## Ofuda: bleed → random living Neighbor Attack 2 → Keep; Defeat → Heal 3.
-## Covers disabled gate, bleed ignores Block, lethal bleed stops before Heal,
-## Keep until Spin, Defeat Heal cap, Bodyguard redirect.
+## Ofuda: bleed → Attack 2 both living Neighbors → used up; Defeat → Heal 2 once.
+## Covers disabled gate, bleed ignores Block, lethal bleed stops before Attack,
+## used up, Heal 2 once even if two die, Bodyguard redirect still Heals.
 ## Run: godot --headless --path . --script res://scripts/dev/ofuda_selftest.gd
 ## Expect OFUDA_OK.
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 
-const ABILITY := "Lose 1 HP and Attack 2 to a random Neighbor, and Keep this. If this Defeats an enemy, Heal 3."
+const ABILITY := "Lose 1 HP, then Attack 2 to both Neighbors. Heal 2 if you Defeat an Enemy."
 
 var lib
 
@@ -22,10 +22,12 @@ func _initialize() -> void:
 	var code := 0
 	code = maxi(code, _contracts())
 	code = maxi(code, await _disabled_no_living_neighbors())
+	code = maxi(code, await _one_living_neighbor_playable())
 	code = maxi(code, await _bleed_ignores_block())
 	code = maxi(code, await _lethal_bleed_stops_before_heal())
-	code = maxi(code, await _attack_keep_and_spin_refresh())
-	code = maxi(code, await _defeat_heals_capped())
+	code = maxi(code, await _used_up())
+	code = maxi(code, await _defeat_heals_once())
+	code = maxi(code, await _two_defeats_heal_once())
 	code = maxi(code, await _bodyguard_redirect())
 	if code != 0:
 		print("OFUDA_FAIL")
@@ -40,12 +42,12 @@ func _contracts() -> int:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	failed += _check(
 		"item_ops_ofuda",
-		src.find('"ofuda": {"kind": "atk_random_neighbor_keep"') >= 0
-		or src.find("\"ofuda\": {\"kind\": \"atk_random_neighbor_keep\"") >= 0
+		src.find('"ofuda": {"kind": "atk_both_neighbors"') >= 0
+		or src.find("\"ofuda\": {\"kind\": \"atk_both_neighbors\"") >= 0
 	)
 	failed += _check("helper_living", src.find("func _ofuda_living_neighbors(") >= 0)
 	failed += _check("helper_use", src.find("func _use_ofuda(") >= 0)
-	failed += _check("match_arm", src.find('"atk_random_neighbor_keep"') >= 0)
+	failed += _check("match_arm", src.find('"atk_both_neighbors"') >= 0)
 	var juice := FileAccess.get_file_as_string("res://scripts/fx/juice_items.gd")
 	failed += _check("fx_ofuda_fan_snap", juice.find("static func ofuda_fan_snap(") >= 0)
 	failed += _check("fx_seal_hit_helper", juice.find("static func _ofuda_play_seal_hit(") >= 0)
@@ -60,16 +62,17 @@ func _contracts() -> int:
 	failed += _check("fx_dir", art_src.find("res://assets/dungeon/fx/items/ofuda") >= 0)
 	var cat: Dictionary = _load_json("res://data/catalog.json")
 	var ops: Dictionary = _catalog_ops(cat, "ofuda")
-	failed += _check("catalog_ops_kind", str(ops.get("kind", "")) == "atk_random_neighbor_keep")
+	failed += _check("catalog_ops_kind", str(ops.get("kind", "")) == "atk_both_neighbors")
 	failed += _check("catalog_ops_n2", int(ops.get("n", -1)) == 2)
 	failed += _check("catalog_ops_bleed1", int(ops.get("bleed", -1)) == 1)
-	failed += _check("catalog_ops_heal3", int(ops.get("heal", -1)) == 3)
+	failed += _check("catalog_ops_heal2", int(ops.get("heal", -1)) == 2)
 	failed += _check("catalog_pool4", int(_catalog_field(cat, "ofuda", "pool")) == 4)
-	failed += _check("catalog_tier1", int(_catalog_field(cat, "ofuda", "tier")) == 1)
+	failed += _check("catalog_tier2", int(_catalog_field(cat, "ofuda", "tier")) == 2)
 	failed += _check("catalog_count1", int(_catalog_field(cat, "ofuda", "count")) == 1)
 	failed += _check("catalog_atk_color", str(_catalog_field(cat, "ofuda", "card_color")) == "atk")
 	failed += _check("catalog_ability", str(_catalog_field(cat, "ofuda", "ability")) == ABILITY)
 	failed += _check("catalog_no_atk_token", str(_catalog_field(cat, "ofuda", "ability")).find("ATK") < 0)
+	failed += _check("catalog_no_keep", str(_catalog_field(cat, "ofuda", "ability")).find("Keep") < 0)
 	var flags: Dictionary = {}
 	var flags_v: Variant = _catalog_field(cat, "ofuda", "flags")
 	if typeof(flags_v) == TYPE_DICTIONARY:
@@ -99,6 +102,11 @@ func _lock_hp(main: Node, index: int, hp_n: int) -> void:
 	main.wheel[index]["hp_max"] = maxi(hp_n, int(main.wheel[index].get("hp_max", hp_n)))
 	main.wheel[index]["hp_locked"] = true
 	main.wheel[index]["spin_locked"] = true
+
+
+func _lock_living_neighbors(main: Node, hp_n: int) -> void:
+	for i in main._ofuda_living_neighbors():
+		_lock_hp(main, int(i), hp_n)
 
 
 func _seat(main: Node, card_id: String) -> int:
@@ -133,6 +141,33 @@ func _disabled_no_living_neighbors() -> int:
 	return 0
 
 
+func _one_living_neighbor_playable() -> int:
+	if not lib.stage(["ogre", "wizard", "golem", "bandit", "skeleton", "wizard"], "ogre", ["ofuda"]):
+		return _fail("one: stage")
+	var main: Node = lib.main
+	var nbs: Array = main._ofuda_living_neighbors()
+	if nbs.size() < 2:
+		return _fail("one: need two Neighbor seats")
+	_lock_hp(main, int(nbs[0]), 0)
+	_lock_hp(main, int(nbs[1]), 8)
+	main.hp = 6
+	main.blk = 0
+	main._refresh()
+	if main._ofuda_living_neighbors().size() != 1:
+		return _fail("one: want 1 living Neighbor, got %s" % str(main._ofuda_living_neighbors()))
+	var view: Dictionary = main._item_view(_find(main, "ofuda"))
+	if not bool(view.get("can_use", false)):
+		return _fail("one: can_use must be true with 1 living Neighbor")
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
+	var live_id: String = str(main.wheel[int(nbs[1])].get("card_id", ""))
+	if not await lib.run(func() -> void: await main._use_item(uid)):
+		return _fail("one: use stuck")
+	if _hp_of(main, live_id) != 6:
+		return _fail("one: living Neighbor should take Attack 2 (8→6), got %d" % _hp_of(main, live_id))
+	print("  ok  one_living_neighbor_playable")
+	return 0
+
+
 func _bleed_ignores_block() -> int:
 	if not lib.stage(["ogre", "wizard", "golem", "bandit", "skeleton", "wizard"], "ogre", ["ofuda"]):
 		return _fail("bleed: stage")
@@ -142,24 +177,21 @@ func _bleed_ignores_block() -> int:
 	var nbs: Array = main._ofuda_living_neighbors()
 	if nbs.is_empty():
 		return _fail("bleed: need living Neighbors")
-	var target: int = int(nbs[0])
-	## High HP so Attack 2 does not Defeat (Defeat Heal would mask the bleed assert).
-	_lock_hp(main, target, 8)
+	_lock_living_neighbors(main, 8)
 	main._refresh()
-	var it: Dictionary = _find(main, "ofuda")
-	it["_force_neighbor"] = target
-	var uid: int = int(it.get("uid", -1))
+	var before: Dictionary = {}
+	for i in main._ofuda_living_neighbors():
+		before[str(main.wheel[i].get("card_id", ""))] = int(main.wheel[i].get("hp", 0))
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("bleed: use stuck")
 	if int(main.hp) != 5:
 		return _fail("bleed: HP should be 5 after Lose 1 (no Defeat Heal), got %d" % int(main.hp))
 	if int(main.blk) != 4:
 		return _fail("bleed: Block must stay 4, got %d" % int(main.blk))
-	if int(main.last_atk_index) < 0:
-		return _fail("bleed: Attack never landed")
-	it = _find(main, "ofuda")
-	if it.is_empty() or not bool(it.get("spent", false)) or not bool(it.get("keep_after", false)):
-		return _fail("bleed: should Keep (spent + keep_after)")
+	for cid in before.keys():
+		if _hp_of(main, str(cid)) != int(before[cid]) - 2:
+			return _fail("bleed: %s should take Attack 2, got %d" % [cid, _hp_of(main, str(cid))])
 	print("  ok  bleed_ignores_block")
 	return 0
 
@@ -181,83 +213,81 @@ func _lethal_bleed_stops_before_heal() -> int:
 	var nbs: Array = main._ofuda_living_neighbors()
 	if nbs.is_empty():
 		return _fail("lethal: need living Neighbors")
-	var target: int = int(nbs[0])
-	_lock_hp(main, target, 8)
+	_lock_living_neighbors(main, 8)
 	main._refresh()
-	var before: int = int(main.wheel[target].get("hp", 0))
-	var it: Dictionary = _find(main, "ofuda")
-	it["_force_neighbor"] = target
-	var uid: int = int(it.get("uid", -1))
+	var before: Dictionary = {}
+	for i in nbs:
+		before[int(i)] = int(main.wheel[i].get("hp", 0))
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("lethal: use stuck")
 	if int(main.hp) > 0:
 		return _fail("lethal: player should be down after bleed at 1 HP, got %d" % int(main.hp))
-	## Target seat may still be present (no Attack ran).
-	if target < main.wheel.size() and int(main.wheel[target].get("hp", 0)) != before:
-		return _fail("lethal: Neighbor HP must be unchanged when bleed kills first")
+	for i in before.keys():
+		var idx: int = int(i)
+		if idx < main.wheel.size() and int(main.wheel[idx].get("hp", 0)) != int(before[idx]):
+			return _fail("lethal: Neighbor HP must be unchanged when bleed kills first")
 	print("  ok  lethal_bleed_stops_before_heal")
 	return 0
 
 
-func _attack_keep_and_spin_refresh() -> int:
+func _used_up() -> int:
 	if not lib.stage(["ogre", "bandit", "golem", "wizard", "skeleton", "bandit"], "ogre", ["ofuda"]):
-		return _fail("keep: stage")
+		return _fail("spent: stage")
 	var main: Node = lib.main
 	main.hp = 6
 	main.blk = 0
-	var nbs: Array = main._ofuda_living_neighbors()
-	if nbs.is_empty():
-		return _fail("keep: need living Neighbors")
-	var target: int = int(nbs[0])
-	_lock_hp(main, target, 8)
+	_lock_living_neighbors(main, 8)
 	main._refresh()
-	var it: Dictionary = _find(main, "ofuda")
-	it["_force_neighbor"] = target
-	var uid: int = int(it.get("uid", -1))
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
-		return _fail("keep: use stuck")
-	it = _find(main, "ofuda")
-	if it.is_empty():
-		return _fail("keep: card should remain in hand")
-	if not bool(it.get("spent", false)) or not bool(it.get("keep_after", false)):
-		return _fail("keep: spent+keep_after after use")
-	main._discard_spent_items()
-	it = _find(main, "ofuda")
-	if it.is_empty():
-		return _fail("keep: discarded instead of Keep refresh")
-	if bool(it.get("spent", false)) or bool(it.get("keep_after", false)):
-		return _fail("keep: should clear spent/keep_after on Spin refresh")
-	print("  ok  attack_keep_and_spin_refresh")
+		return _fail("spent: use stuck")
+	if not _find(main, "ofuda").is_empty():
+		return _fail("spent: card should leave the hand (not Keep)")
+	print("  ok  used_up")
 	return 0
 
 
-func _defeat_heals_capped() -> int:
+func _defeat_heals_once() -> int:
 	if not lib.stage(["ogre", "wizard", "golem", "bandit", "skeleton", "wizard"], "ogre", ["ofuda"]):
 		return _fail("heal: stage")
 	var main: Node = lib.main
-	main.hp = 5
+	main.hp = 4
 	main.blk = 0
 	var nbs: Array = main._ofuda_living_neighbors()
-	if nbs.is_empty():
-		return _fail("heal: need living Neighbors")
-	var target: int = -1
-	for i in nbs:
-		if str(main.wheel[i].get("card_id", "")) == "wizard":
-			target = int(i)
-			break
-	if target < 0:
-		target = int(nbs[0])
-	_lock_hp(main, target, 2)
+	if nbs.size() < 2:
+		return _fail("heal: need two Neighbors")
+	_lock_hp(main, int(nbs[0]), 2)
+	_lock_hp(main, int(nbs[1]), 8)
 	main._refresh()
-	var it: Dictionary = _find(main, "ofuda")
-	it["_force_neighbor"] = target
-	var uid: int = int(it.get("uid", -1))
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("heal: use stuck")
-	## Bleed 1 → HP 4, Defeat Heal 3 → cap at 6.
-	if int(main.hp) != 6:
-		return _fail("heal: want HP 6 after bleed+Defeat Heal (cap), got %d" % int(main.hp))
-	print("  ok  defeat_heals_capped")
+	## Bleed 1 → HP 3, Defeat Heal 2 → 5.
+	if int(main.hp) != 5:
+		return _fail("heal: want HP 5 after bleed+Defeat Heal 2, got %d" % int(main.hp))
+	print("  ok  defeat_heals_once")
+	return 0
+
+
+func _two_defeats_heal_once() -> int:
+	if not lib.stage(["ogre", "wizard", "golem", "bandit", "skeleton", "wizard"], "ogre", ["ofuda"]):
+		return _fail("twice: stage")
+	var main: Node = lib.main
+	main.hp = 3
+	main.blk = 0
+	var nbs: Array = main._ofuda_living_neighbors()
+	if nbs.size() < 2:
+		return _fail("twice: need two Neighbors")
+	_lock_living_neighbors(main, 2)
+	main._refresh()
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_item(uid)):
+		return _fail("twice: use stuck")
+	## Bleed 1 → 2. Two Defeats still Heal 2 once → 4. Heal 4 would be 6.
+	if int(main.hp) != 4:
+		return _fail("twice: want HP 4 (Heal 2 once), got %d" % int(main.hp))
+	print("  ok  two_defeats_heal_once")
 	return 0
 
 
@@ -270,27 +300,29 @@ func _bodyguard_redirect() -> int:
 	main.blk = 0
 	var bandit: int = _seat(main, "bandit")
 	var bg: int = _seat(main, "bodyguard")
+	var wiz: int = _seat(main, "wizard")
 	if bandit < 0 or bg < 0:
 		return _fail("bg: missing bandit/bodyguard")
 	if not main._ofuda_living_neighbors().has(bandit):
 		return _fail("bg: bandit must be a living Neighbor of facing (nbs=%s face=%s)" % [str(main._ofuda_living_neighbors()), main.facing_index])
 	_lock_hp(main, bandit, 5)
 	_lock_hp(main, bg, 5)
+	var wiz_was_nb: bool = wiz >= 0 and main._ofuda_living_neighbors().has(wiz)
+	if wiz_was_nb:
+		_lock_hp(main, wiz, 8)
 	main._refresh()
-	## Confirm plan redirects before use.
 	var plan: Dictionary = main._plan_redirect(bandit, 2)
 	if int(plan.get("final", -1)) != bg:
 		return _fail("bg: plan should redirect bandit→bodyguard, got %s" % str(plan))
-	var it: Dictionary = _find(main, "ofuda")
-	it["_force_neighbor"] = bandit
-	var uid: int = int(it.get("uid", -1))
+	var uid: int = int(_find(main, "ofuda").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("bg: use stuck")
-	## Look up by id — seats may shift if anything died.
 	if _hp_of(main, "bandit") != 5:
 		return _fail("bg: bandit HP should stay 5 after redirect, got %d" % _hp_of(main, "bandit"))
 	if _hp_of(main, "bodyguard") != 3:
 		return _fail("bg: Bodyguard should take Attack 2 (5→3), got %d" % _hp_of(main, "bodyguard"))
+	if wiz_was_nb and _hp_of(main, "wizard") != 6:
+		return _fail("bg: wizard Neighbor should take Attack 2 (8→6), got %d" % _hp_of(main, "wizard"))
 	print("  ok  bodyguard_redirect")
 	return 0
 
@@ -330,7 +362,7 @@ func _catalog_field(cat: Dictionary, card_id: String, field: String) -> Variant:
 
 
 func _catalog_ops(cat: Dictionary, card_id: String) -> Dictionary:
-	var ops_v: Variant = _catalog_field(cat, card_id, "ops")
+	var ops_v: Variant = _catalog_field(cat, "ofuda", "ops") if card_id == "ofuda" else _catalog_field(cat, card_id, "ops")
 	if typeof(ops_v) == TYPE_DICTIONARY:
 		return ops_v
 	return {}

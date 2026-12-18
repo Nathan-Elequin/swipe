@@ -177,6 +177,11 @@
 			"locked_at": "2026-10-07",
 			"name": "Bandana"
 		},
+		"item:big_boulder": {
+			"fields": [],
+			"locked_at": "",
+			"name": "The Boulder"
+		},
 		"item:blood_chalice": {
 			"fields": [
 				"name",
@@ -421,9 +426,21 @@
 				"explainer",
 				"tier",
 				"count",
-				"card_color"
+				"card_color",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-17",
 			"name": "Cleaver"
 		},
 		"item:counting_beads": {
@@ -726,6 +743,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Flying Saucer"
+		},
+		"item:gelatinous_cube_curse": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-18",
+			"name": "Gelatinous Cube"
 		},
 		"item:grappling_hook": {
 			"fields": [
@@ -1295,6 +1337,21 @@
 			],
 			"locked_at": "2026-10-16",
 			"name": "Net"
+		},
+		"item:ofuda": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"flow",
+				"ops",
+				"pool"
+			],
+			"locked_at": "2026-12-18",
+			"name": "Ofuda"
 		},
 		"item:orb": {
 			"fields": [
@@ -2038,7 +2095,7 @@
 				"atk_formula",
 				"hp_formula"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Wand of Nope"
 		},
 		"item:wastebasket": {
@@ -2065,30 +2122,6 @@
 			],
 			"locked_at": "2026-12-11",
 			"name": "Wastebasket"
-		},
-		"item:wrecking_ball": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"call_name",
-				"reminder",
-				"log_hint",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"card_color"
-			],
-			"locked_at": "2026-12-17",
-			"name": "Wrecking Ball"
 		},
 		"monster:almighty_worm": {
 			"fields": [
@@ -2295,6 +2328,31 @@
 			],
 			"locked_at": "2026-12-17",
 			"name": "Bounty Hunter"
+		},
+		"monster:brainiac": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Brainiac"
 		},
 		"monster:brick": {
 			"fields": [
@@ -3187,7 +3245,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-10-19",
+			"locked_at": "2026-12-17",
 			"name": "Magicat"
 		},
 		"monster:martyr": {
@@ -3974,31 +4032,6 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
-		},
-		"item:gelatinous_cube_curse": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-18",
-			"name": "Gelatinous Cube"
 		}
 	},
 	"id": "boss-rush-author-locks",

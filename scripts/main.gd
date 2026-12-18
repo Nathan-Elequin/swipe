@@ -235,8 +235,8 @@ const ITEM_OPS := {
 	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
 	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
-	## Ofuda: Lose 1 HP → random living Neighbor Attack 2 → Keep; Defeat → Heal 3.
-	"ofuda": {"kind": "atk_random_neighbor_keep", "n": 2, "bleed": 1, "heal": 3},
+	## Ofuda: Lose 1 HP → Attack 2 both living Neighbors → used up; Defeat → Heal 2 once.
+	"ofuda": {"kind": "atk_both_neighbors", "n": 2, "bleed": 1, "heal": 2},
 	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
@@ -9324,7 +9324,7 @@ func _tier_metal(tier: int) -> Color:
 
 
 func _utility_fill(ops_kind: String, family: String) -> Color:
-	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_random_neighbor_keep":
+	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_both_neighbors":
 		return FILL_YELLOW
 	if ops_kind == "hook_swap":
 		return FILL_YELLOW
@@ -9391,7 +9391,7 @@ func _item_look(it: Dictionary) -> Dictionary:
 			unplayable = true
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
 		unplayable = true
-	if kind == "atk_random_neighbor_keep" and phase == "fighting" and not bool(view.get("can_use", false)):
+	if kind == "atk_both_neighbors" and phase == "fighting" and not bool(view.get("can_use", false)):
 		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
@@ -17067,7 +17067,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				await _crowbar_defeat_draw(kill_at)
 			_sync_wheel_stats()
 			return
-		"atk_random_neighbor_keep":
+		"atk_both_neighbors":
 			await _use_ofuda(it, ops)
 			return
 		"atk_pick_n":
@@ -31999,7 +31999,7 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
 	var cid: String = str(it.get("card_id", "")).strip_edges()
-	## Ofuda flies after bleed to a random Neighbor — custom path in _use_ofuda / ofuda_fan_snap.
+	## Ofuda flies after bleed to both Neighbors — custom path in _use_ofuda / ofuda_fan_snap.
 	if cid == "ofuda":
 		return
 	var frames: Array = []
@@ -32515,7 +32515,7 @@ func _ofuda_living_neighbors() -> Array[int]:
 	return out
 
 
-## Ofuda: bleed 1 → rng living Neighbor → talisman FX → flat Attack 2 → Heal 3 on Defeat → Keep.
+## Ofuda: bleed 1 → snapshot living Neighbors → talisman FX + flat Attack 2 each → Heal 2 once if any Defeat. Used up.
 func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 	var living: Array[int] = _ofuda_living_neighbors()
 	if living.is_empty():
@@ -32526,65 +32526,60 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 		return
 	var bleed_n: int = maxi(1, int(ops.get("bleed", 1)))
 	var atk_n: int = maxi(0, int(ops.get("n", 2)))
-	var heal_n: int = maxi(0, int(ops.get("heal", 3)))
+	var heal_n: int = maxi(0, int(ops.get("heal", 2)))
 	## 1) Lose HP first. Lethal bleed / potion path owns the outcome — no Attack/Heal after.
 	if await _bleed(bleed_n):
 		it["spent"] = true
-		it["keep_after"] = true
+		it["keep_after"] = false
 		await _count_item_use()
-		_toss_item(int(it["uid"]), true)
+		_toss_item(int(it["uid"]), false)
 		return
-	## 2) Pick a random living Neighbor (force keys for selftests).
-	var pick: int = -1
-	if it.has("_force_neighbor"):
-		pick = int(it.get("_force_neighbor", -1))
-		it.erase("_force_neighbor")
-	elif it.has("_force_neighbor_index"):
-		pick = int(it.get("_force_neighbor_index", -1))
-		it.erase("_force_neighbor_index")
-	elif it.has("_force_neighbor_id"):
-		var want_id: String = str(it.get("_force_neighbor_id", ""))
-		it.erase("_force_neighbor_id")
-		for li in living:
-			if str(wheel[li].get("card_id", "")) == want_id:
-				pick = li
-				break
-	if pick < 0 or not living.has(pick):
-		## Split index from array access so tip_smoke Kiss wiring stays green.
-		var ofuda_ri: int = rng.randi() % living.size()
-		pick = living[ofuda_ri]
-	## 3) Two talismans fan; one snaps onto the chosen seat + radiate beam.
+	## 2) Remember both living Neighbor monsters now, then hit those seats even if the first death moves the wheel.
+	var snap_uids: Array[int] = []
+	for li in living:
+		var su: int = _seat_uid_at(int(li))
+		if su >= 0:
+			snap_uids.append(su)
 	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
 	if from_pos == Vector2.ZERO:
 		from_pos = _hub_hp_pos()
-	var to_pos: Vector2 = _slice_hp_pos(pick)
-	if to_pos == Vector2.ZERO:
-		to_pos = _slice_from(pick)
-	await JUICE_ITEMS.ofuda_fan_snap(self, from_pos, to_pos, art)
-	## Seal radiate is in ofuda_fan_snap (ofuda_seal_f*); keep a thin beam for the flight path.
-	if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
-		await _radiate_line(from_pos, to_pos, Color("c23a3a"), 0.05, false, false, 0)
-	## 4) Flat Attack 2 through redirect (Bodyguard / Thorns / immunity / Undying).
+	var ended: bool = false
+	var defeated_any: bool = false
 	last_item_atk = atk_n
-	var plan: Dictionary = _plan_redirect(pick, atk_n)
-	if bool(plan.get("fizzle", false)) or bool(plan.get("moved", false)):
-		await _telegraph_pass(plan.get("path", []))
-	var landed: int = int(plan.get("final", pick))
-	var amount: int = int(plan.get("amount", atk_n))
-	## head_done=true → flat 2 (no Arrow Head). skip_redirect=true → plan already applied.
-	var ended: bool = await _deal_atk_at(landed, amount, true, true, true)
-	var defeated: bool = _last_atk_defeated()
+	for su in snap_uids:
+		var pick: int = _index_of_seat(su)
+		if pick < 0 or pick >= wheel.size():
+			continue
+		if int(wheel[pick].get("hp", 0)) <= 0:
+			continue
+		var to_pos: Vector2 = _slice_hp_pos(pick)
+		if to_pos == Vector2.ZERO:
+			to_pos = _slice_from(pick)
+		await JUICE_ITEMS.ofuda_fan_snap(self, from_pos, to_pos, art)
+		if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
+			await _radiate_line(from_pos, to_pos, Color("c23a3a"), 0.05, false, false, 0)
+		var plan: Dictionary = _plan_redirect(pick, atk_n)
+		if bool(plan.get("fizzle", false)) or bool(plan.get("moved", false)):
+			await _telegraph_pass(plan.get("path", []))
+		var landed: int = int(plan.get("final", pick))
+		var amount: int = int(plan.get("amount", atk_n))
+		## head_done=true → flat 2 (no Arrow Head). skip_redirect=true → plan already applied.
+		ended = await _deal_atk_at(landed, amount, true, true, true)
+		if _last_atk_defeated() or (last_atk_hp_before > 0 and last_atk_landed > 0 and last_atk_hp_before - last_atk_landed <= 0 and (last_atk_index < 0 or last_atk_index >= wheel.size() or (int(wheel[last_atk_index].get("hp", 0)) <= 0 and not _wick_waiting(last_atk_index)))):
+			defeated_any = true
+		if not ended:
+			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [amount, int(wheel[landed].get("hp", 0)) if landed >= 0 and landed < wheel.size() else 0])
+		if ended:
+			break
 	if not ended:
 		_log("on_item_use", str(it.get("name", "Ofuda")))
-		_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [amount, int(wheel[landed].get("hp", 0)) if landed >= 0 and landed < wheel.size() else 0])
-	## 5) Defeat → Heal 3 (capped at HP_MAX). Skip if the hit already ended the player.
-	if not ended and defeated and heal_n > 0:
+	## 3) Defeat → Heal 2 once (capped at HP_MAX), even if two Neighbors died. Skip if a hit ended the player.
+	if not ended and defeated_any and heal_n > 0:
 		await _present_player_heal(heal_n, it, false)
-	## 6) Standard once-per-Spin Keep.
 	it["spent"] = true
-	it["keep_after"] = true
+	it["keep_after"] = false
 	await _count_item_use()
-	_toss_item(int(it["uid"]), true)
+	_toss_item(int(it["uid"]), false)
 	if ended:
 		return
 	_sync_wheel_stats()
@@ -34716,14 +34711,14 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
 		"ofuda":
-			## Lose 1 → random Neighbor Attack 2 → Keep; Defeat → Heal 3.
+			## Lose 1 → Attack 2 both Neighbors → Defeat Heal 2 once. Used up.
 			return [[
 				_fg("heart", "−1"),
-				_fg("icon", "", "", "", "", "random"),
+				_fg("icon", "", "", "", "", "nw"),
+				_fg("icon", "", "", "", "", "ne"),
 				_fg("impact", n if n != "" else "2"),
-				_fg("text", "Keep"),
 				_fg("skull"),
-				_fg("heart", "3"),
+				_fg("heart", "2"),
 			]]
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
@@ -35317,7 +35312,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
-		"atk_random_neighbor_keep":
+		"atk_both_neighbors":
 			out["n"] = int(ops.get("n", 2))
 			out["number"] = str(out["n"])
 			out["note"] = ""
@@ -36238,6 +36233,8 @@ func _kind_previews_facing_kill(kind: String) -> bool:
 		return false
 	if kind == "atk_opposite" or kind == "atk_cleave" or kind == "defeat_double_hp" or kind == "sling_any" or kind == "atk_pick_n":
 		return false
+	if kind == "atk_both_neighbors":
+		return false
 	if kind == "atk_move" or kind == "atk_next_spin_keep":
 		return false
 	return _kind_deals_atk(kind)
@@ -36522,8 +36519,8 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					if str(wheel[ni].get("card_id", "")) == "slime_boss":
 						nslot["atk"] = int(nslot.get("atk", 0)) - nd
 					p[ni] = nslot
-		"atk_random_neighbor_keep":
-			## Ghost every living Neighbor at flat Attack 2 (random pick resolves on use).
+		"atk_both_neighbors":
+			## Ghost every living Neighbor at flat Attack 2.
 			if bool(view.get("can_use", false)):
 				_ghost_hp = maxi(0, hp - 1)
 				var ofuda_n: int = int(view.get("n", 2))
@@ -37247,6 +37244,12 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_neighbor", "mark_crossbow":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s) to Neighbor" % _bb(atk_c, "ATK 4")
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
+		"atk_both_neighbors":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			out["equation"] = "Lose 1 HP, then (%s) to both Neighbors" % _bb(atk_c, "2")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
