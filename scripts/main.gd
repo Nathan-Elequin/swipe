@@ -886,6 +886,11 @@ var _shroud_seq: int = 0
 var _drink_hp_due: bool = false
 var _gate_line: String = ""
 var _cube_line: String = ""
+## Hotbar mouth for Gelatinous Cube Enter leap speech (overrides wheel mouth).
+var _cube_enter_mouth: Vector2 = Vector2.ZERO
+var _cube_enter_speech_on: bool = false
+## Leap / impact FX nodes so Undo / exit can free orphans.
+var _cube_enter_fx_nodes: Array = []
 var _speech_from_index: int = -1
 var _cleric_line: String = ""
 var _cleric_talk_index: int = -1
@@ -15422,6 +15427,9 @@ func _undo_invalidate_inflight() -> void:
 	_abort_open_loot()
 	_undo_kill_motion()
 	_clear_fx_banners()
+	_cube_enter_cleanup_fx()
+	_cube_enter_mouth = Vector2.ZERO
+	_cube_enter_speech_on = false
 	_item_hold = false
 	_queued_click_uid = -1
 	_beggar_hold = false
@@ -28885,6 +28893,238 @@ func _make_cube_curse_item(atk_n: int, hp_n: int) -> Dictionary:
 	return it
 
 
+func _cube_enter_from_deck(index: int) -> bool:
+	## True while deck-draw FX still has this seat armed (enter-gains runs before ctx clear).
+	if _deck_draw_fx_ctx.is_empty():
+		return false
+	return int(_deck_draw_fx_ctx.get("index", -1)) == index and bool(_deck_draw_fx_ctx.get("seated", false))
+
+
+func _cube_enter_origin(index: int) -> Vector2:
+	## Deck-draw: leap from the dungeon deck pile. Starting wheel: leap from the seat portrait.
+	if _cube_enter_from_deck(index) and dungeon_deck_ui != null:
+		var deck_at: Vector2 = dungeon_deck_ui.get_global_rect().get_center()
+		if deck_at != Vector2.ZERO and deck_at.is_finite():
+			return deck_at
+	if wheel_view != null and index >= 0 and index < wheel.size():
+		var port: Vector2 = wheel_view.slice_portrait_global(index)
+		if port != Vector2.ZERO and port.is_finite():
+			return port
+	var seat_at: Vector2 = _cloud_seat_center(index)
+	if seat_at != Vector2.ZERO and seat_at.is_finite():
+		return seat_at
+	return _slice_from(index)
+
+
+func _cube_enter_facing_tex() -> Texture2D:
+	if art != null and art.has_method("monster_facing_idle"):
+		var frames: Array = art.monster_facing_idle("gelatinous_cube")
+		if not frames.is_empty() and frames[0] is Texture2D:
+			return frames[0]
+	if art != null and art.has_method("monster_still"):
+		var still: Texture2D = art.monster_still("gelatinous_cube")
+		if still != null:
+			return still
+	return tex_by_monster.get("gelatinous_cube", null)
+
+
+func _cube_enter_track_fx(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	_cube_enter_fx_nodes.append(node)
+
+
+func _cube_enter_cleanup_fx() -> void:
+	for n in _cube_enter_fx_nodes:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	_cube_enter_fx_nodes.clear()
+
+
+func _cube_enter_clear_speech() -> void:
+	_cube_line = ""
+	_cube_enter_mouth = Vector2.ZERO
+	_cube_enter_speech_on = false
+	_speech_from_index = -1
+	if speech_box != null and speech_box.has_method("hide_speech"):
+		speech_box.hide_speech()
+
+
+func _cube_enter_slash_cutin(index: int) -> void:
+	## Phantom-style slash portrait: existing gelatinous_cube_slash_f0..f4 via ability_slash.
+	if index < 0 or index >= wheel.size() or ability_slash == null:
+		_sfx_ability("gelatinous_cube")
+		return
+	var s: Dictionary = wheel[index]
+	var mid: String = str(s.get("card_id", "gelatinous_cube"))
+	var tex: Texture2D = null
+	if art != null:
+		tex = art.monster_still(mid)
+	await ability_slash.play({
+		"title": str(s.get("name", "Gelatinous Cube")),
+		"call": str(s.get("call_name", "")),
+		"tex": tex,
+		"is_item": false,
+		"card_id": mid,
+		"fast": false,
+		"release_early": false,
+	})
+
+
+func _cube_enter_leap_arc(from: Vector2, to: Vector2) -> void:
+	## High anticipation → stretch launch → slam into the hotbar slot.
+	if from == Vector2.ZERO or to == Vector2.ZERO or not from.is_finite() or not to.is_finite():
+		return
+	if _qa_instant() or JUICE.reduce_motion_on(self):
+		return
+	var tex: Texture2D = _cube_enter_facing_tex()
+	if tex == null:
+		return
+	_cube_enter_cleanup_fx()
+	var spr := Sprite2D.new()
+	spr.name = "CubeEnterLeap"
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	spr.z_index = 80
+	spr.top_level = true
+	spr.global_position = from
+	## Facing plates are small; punch them up so the leap reads across the board.
+	var base_sc: float = 3.6
+	spr.scale = Vector2(base_sc, base_sc)
+	add_child(spr)
+	_cube_enter_track_fx(spr)
+	if sfx:
+		sfx.play("whoosh", -6.0, 0.85)
+	## Peak sits well above both ends so the arc reads as a jump, not a toss.
+	var peak_y: float = minf(from.y, to.y) - 220.0
+	var mid: Vector2 = Vector2((from.x + to.x) * 0.5, peak_y)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	## Anticipation squash.
+	tw.tween_property(spr, "scale", Vector2(base_sc * 1.22, base_sc * 0.72), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	## Launch stretch + rise into the high apex, then dive to the hotbar.
+	tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(spr):
+				return
+			var p: Vector2 = JUICE.bezier2(from, mid, to, t)
+			spr.global_position = p
+			## Stretch on the way up, compress on the dive; slight wobble.
+			var stretch: float = 1.0 + 0.28 * sin(t * PI)
+			var squash: float = 1.0 - 0.16 * sin(t * PI)
+			if t > 0.55:
+				var u: float = (t - 0.55) / 0.45
+				stretch = lerpf(stretch, 0.82, u * u)
+				squash = lerpf(squash, 1.18, u)
+			spr.scale = Vector2(base_sc * squash, base_sc * stretch)
+			spr.rotation = deg_to_rad(14.0) * sin(t * PI * 1.6),
+		0.0,
+		1.0,
+		0.55
+	)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr):
+		spr.global_position = to
+		spr.rotation = 0.0
+
+
+func _cube_enter_impact_ring(at: Vector2) -> void:
+	if _qa_instant() or JUICE.reduce_motion_on(self) or at == Vector2.ZERO:
+		return
+	var ring := ColorRect.new()
+	ring.name = "CubeEnterRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.color = Color("6ec6a0", 0.42)
+	ring.size = Vector2(96, 96)
+	ring.pivot_offset = ring.size * 0.5
+	ring.z_index = 79
+	ring.top_level = true
+	ring.global_position = at - ring.pivot_offset
+	add_child(ring)
+	_cube_enter_track_fx(ring)
+	var tw := ring.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(ring, "scale", Vector2(2.1, 2.1), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(ring, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	)
+
+
+func _cube_enter_land_thud(card: Control, at: Vector2) -> void:
+	## Reveal the hotbar card with squash + shake + slime ring + layered SFX.
+	_cube_enter_impact_ring(at)
+	if sfx:
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"atk.hit_heavy")
+			sfx.play_event(&"mon.cube_gulp")
+			sfx.play_event(&"item.cube_devour")
+		else:
+			sfx.play("drop", -4.0, 0.75)
+			sfx.play("confirm_big", -8.0)
+	_flash_screen(Color("6ec6a0"), 0.18, 0.22)
+	_shake_screen_amt(7.0)
+	## Free the leap sprite the moment the card takes over.
+	_cube_enter_cleanup_fx()
+	if card == null or not is_instance_valid(card):
+		return
+	card.modulate.a = 1.0
+	card.visible = true
+	if _qa_instant() or JUICE.reduce_motion_on(self):
+		card.scale = Vector2.ONE
+		return
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2(1.35, 0.55)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(card, "scale", Vector2(0.88, 1.18), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "scale", Vector2(1.08, 0.94), 0.07)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _await_bound_tween(tw)
+	if card != null and is_instance_valid(card):
+		card.scale = Vector2.ONE
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse("mint")
+
+
+func _cube_enter_speech_quip() -> String:
+	var lines: Array = [
+		"I like it in here — it's cozy!",
+		"I'm hungry for more...",
+	]
+	if rng != null:
+		return str(lines[rng.randi() % lines.size()])
+	return str(lines[0])
+
+
+func _cube_enter_speech_at(card: Control, look_src: Dictionary) -> void:
+	## Speech bubble above the Cube's hotbar seat; hold long enough to read, then clean up.
+	var mouth: Vector2 = Vector2.ZERO
+	if card != null and is_instance_valid(card):
+		mouth = _card_center(card) + Vector2(0.0, -card.size.y * 0.42)
+	if mouth == Vector2.ZERO or not mouth.is_finite():
+		return
+	var line: String = _cube_enter_speech_quip()
+	_cube_enter_mouth = mouth
+	_cube_enter_speech_on = true
+	_cube_line = line
+	var look: Dictionary = _monster_look(look_src if not look_src.is_empty() else {"tier": 3})
+	## Slime-accented rim so the bubble reads as the Cube, not a random speaker.
+	look["metal"] = Color("6ec6a0")
+	if speech_box != null:
+		speech_box.present(mouth, line, look, true)
+		_maybe_speak_monster(line, look_src)
+	if _qa_instant() or get_tree() == null:
+		_cube_enter_clear_speech()
+		return
+	await get_tree().create_timer(2.2).timeout
+	## Only clear if this entrance line is still showing (a later speaker may have replaced it).
+	if _cube_enter_speech_on and _cube_line == line:
+		_cube_enter_clear_speech()
+
+
 func _maybe_cube_enter_become_item(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
@@ -28896,20 +29136,22 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 	if _is_silenced(m):
 		_log("on_place", "Gelatinous Cube silenced")
 		return
-	## One-shot Enter: grant Curse item at current Attack/HP, leave the seat.
+	## One-shot Enter: Phantom-style slash → high leap into hotbar → thud + speech.
 	## Not a Defeat — do not use `_delve_vacate` / loot draft (that stuck soup_pot in phase draft).
+	var from: Vector2 = _cube_enter_origin(index)
+	var look_snap: Dictionary = m.duplicate(true)
 	m["cube_entered"] = true
 	wheel[index] = m
 	var atk_n: int = maxi(0, int(m.get("atk", 5)))
 	var hp_n: int = maxi(0, int(m.get("hp", 5)))
 	var it: Dictionary = _make_cube_curse_item(atk_n, hp_n)
 	_log("on_place", "Gelatinous Cube becomes an Item (%s/%s)" % [atk_n, hp_n])
-	_sfx_ability("gelatinous_cube")
-	hotbar.append(it)
-	_note_incoming_gain(it)
-	_sort_hotbar()
-	_dump_incoming_over_cap()
-	_hotbar_sig = ""
+	var play_fx: bool = not _qa_instant() and not JUICE.reduce_motion_on(self)
+	if play_fx:
+		## Slash while still seated so the portrait cut-in has a live Cube to name.
+		await _cube_enter_slash_cutin(index)
+	else:
+		_sfx_ability("gelatinous_cube")
 	var seat: int = index
 	var slot: String = str(m.get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
 	if facing_index == seat:
@@ -28917,10 +29159,45 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		if wheel_view:
 			wheel_view.selected_index = -1
 			wheel_view.facing_index = -1
-	## Quiet leave: empty seat, then (in delve) pull the next deck monster with starter seating.
+	## Leave the seat as the leap begins so the Cube visibly vacates the wheel / deck.
 	wheel[seat] = {"kind": "empty", "slot": slot}
 	_sync_wheel_stats()
-	_refresh()
+	if play_fx:
+		await _await_hotbar_layout()
+		var gain_seat: int = _hotbar_gain_index(it)
+		var to: Vector2 = _hotbar_wait_slot_global() if hotbar.size() >= HAND_LIMIT else _hotbar_deal_slot_global(gain_seat)
+		if to == Vector2.ZERO or not to.is_finite():
+			to = from
+		## Keep the eventual card invisible until impact: append after the leap lands.
+		_refresh()
+		await _cube_enter_leap_arc(from, to)
+		hotbar.append(it)
+		_note_incoming_gain(it)
+		_sort_hotbar()
+		_dump_incoming_over_cap()
+		_hotbar_sig = ""
+		_refresh()
+		await _await_hotbar_layout()
+		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		var land_at: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		if land_at == Vector2.ZERO:
+			land_at = _hotbar_card_global(int(it.get("uid", -1)))
+		if land_at == Vector2.ZERO:
+			land_at = to
+		## Hide until thud so the leaping sprite *is* the card until impact.
+		if card != null:
+			card.modulate.a = 0.0
+		await _cube_enter_land_thud(card, land_at)
+		await _cube_enter_speech_at(card, look_snap)
+	else:
+		hotbar.append(it)
+		_note_incoming_gain(it)
+		_sort_hotbar()
+		_dump_incoming_over_cap()
+		_hotbar_sig = ""
+		_refresh()
+		_cube_enter_cleanup_fx()
+	## Quiet leave refill: (in delve) pull the next deck monster with starter seating.
 	if in_delve and not delve_deck.is_empty() and not _brick_blocks_entry():
 		var raw: Variant = delve_deck.pop_front()
 		var nid: String = _deck_card_id(raw)
@@ -38398,6 +38675,20 @@ func _place_speech() -> void:
 			cube_look = _monster_look(wheel[facing_index])
 			cube_mon = wheel[facing_index]
 		var mouth: Vector2 = Vector2.ZERO
+		## Cube Enter leap: bubble stays glued to the hotbar seat, not a wheel portrait.
+		var enter_quip: bool = _cube_line.find("cozy") >= 0 or _cube_line.find("hungry for more") >= 0
+		if _cube_enter_speech_on and enter_quip and _cube_enter_mouth != Vector2.ZERO and _cube_enter_mouth.is_finite():
+			mouth = _cube_enter_mouth
+			if cube_look.is_empty():
+				cube_look = _monster_look({"tier": 3, "card_id": "gelatinous_cube"})
+				cube_look["metal"] = Color("6ec6a0")
+			speech_box.present(mouth, _cube_line, cube_look, true)
+			_maybe_speak_monster(_cube_line, cube_mon)
+			return
+		## A different speaker took `_cube_line` — drop the Enter hotbar glue.
+		if _cube_enter_speech_on and not enter_quip:
+			_cube_enter_speech_on = false
+			_cube_enter_mouth = Vector2.ZERO
 		var talk_i: int = _speech_from_index if _speech_from_index >= 0 and _speech_from_index < wheel.size() else facing_index
 		if talk_i >= 0 and talk_i < wheel.size():
 			cube_look = _monster_look(wheel[talk_i])

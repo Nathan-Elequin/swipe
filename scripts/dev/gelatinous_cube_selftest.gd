@@ -1,5 +1,5 @@
 extends SceneTree
-## Gelatinous Cube Boss rework — Enter→Curse Item, +1/+1, copy, devour replace, triumph, undo.
+## Gelatinous Cube Boss rework — Enter→Curse Item (slash/leap/thud/speech), +1/+1, copy, devour, triumph, undo.
 ## Run: godot --headless --path . --script res://scripts/dev/gelatinous_cube_selftest.gd
 ## Expect: GELATINOUS_CUBE_OK
 
@@ -22,6 +22,7 @@ func _initialize() -> void:
 	main = lib.main
 	failed = _contracts() or failed
 	await _case_enter_becomes_item()
+	await _case_enter_leap_from_wheel_and_deck()
 	await _case_grow_on_item_use()
 	await _case_discard_and_transform_copy()
 	await _case_play_replace()
@@ -63,10 +64,22 @@ func _contracts() -> bool:
 	bad = _check("catalog curse is curse", bool(curse.get("curse", false))) or bad
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	bad = _check("enter helper", src.find("func _maybe_cube_enter_become_item(") >= 0) or bad
+	bad = _check("enter leap origin helper", src.find("func _cube_enter_origin(") >= 0) or bad
+	bad = _check("enter leap arc helper", src.find("func _cube_enter_leap_arc(") >= 0) or bad
+	bad = _check("enter slash cutin helper", src.find("func _cube_enter_slash_cutin(") >= 0) or bad
+	bad = _check("enter land thud helper", src.find("func _cube_enter_land_thud(") >= 0) or bad
+	bad = _check("enter speech helper", src.find("func _cube_enter_speech_at(") >= 0) or bad
+	bad = _check("enter cleanup helper", src.find("func _cube_enter_cleanup_fx(") >= 0) or bad
+	bad = _check("enter from-deck helper", src.find("func _cube_enter_from_deck(") >= 0) or bad
 	bad = _check("devour helper", src.find("func _use_cube_devour(") >= 0) or bad
 	bad = _check("grow helper", src.find("func _cube_curse_grow_on_item_use(") >= 0) or bad
 	bad = _check("triumph helper", src.find("func _cube_triumph_discard_at_rest(") >= 0) or bad
 	bad = _check("ITEM_OPS cube_devour", src.find('"gelatinous_cube_curse": {"kind": "cube_devour"}') >= 0) or bad
+	bad = _check("slash portrait f0", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f0.png")) or bad
+	bad = _check("slash portrait f4", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f4.png")) or bad
+	bad = _check("facing idle f0", FileAccess.file_exists("res://assets/dungeon/anim/facing/gelatinous_cube_facing_idle_f0.png")) or bad
+	bad = _check("sfx mon_ability_gelatinous_cube.ogg", FileAccess.file_exists("res://assets/audio/mon_ability_gelatinous_cube.ogg")) or bad
+	bad = _check("sfx mon_cube_gulp.ogg", FileAccess.file_exists("res://assets/audio/mon_cube_gulp.ogg")) or bad
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check("ITEM_PNG reuses cube sprite", art.find('"gelatinous_cube_curse": "res://assets/dungeon/extra/gelatinous_cube.png"') >= 0) or bad
 	bad = _check("FX hook dir", art.find("fx/monsters/gelatinous_cube") >= 0) or bad
@@ -134,6 +147,78 @@ func _case_enter_becomes_item() -> void:
 	var before2: int = _count_id("gelatinous_cube_curse")
 	await main._maybe_cube_enter_become_item(seat)
 	_check("reseat suppresses Enter", _count_id("gelatinous_cube_curse") == before2)
+
+
+func _case_enter_leap_from_wheel_and_deck() -> void:
+	## Both entry paths (starting wheel + deck-draw ctx) seat the Cube curse and leave no orphan FX.
+	if not lib.stage(["gelatinous_cube", "golem", "wizard", "golem", "wizard", "golem"], "gelatinous_cube", ["shield"]):
+		_check("leap wheel stage", false)
+		return
+	var seat: int = lib.seat_of("gelatinous_cube")
+	if seat < 0:
+		_check("leap wheel seat", false)
+		return
+	main.wheel[seat]["cube_entered"] = false
+	main.wheel[seat]["atk"] = 5
+	main.wheel[seat]["hp"] = 5
+	main._deck_draw_fx_ctx.clear()
+	var origin_wheel: Vector2 = main._cube_enter_origin(seat)
+	_check("wheel path not treated as deck", not main._cube_enter_from_deck(seat))
+	_check("wheel origin finite or zero-ok under qa", origin_wheel.is_finite())
+	await main._maybe_cube_enter_become_item(seat)
+	_check("wheel enter grants curse", _count_id("gelatinous_cube_curse") >= 1)
+	_check("wheel enter cleans leap fx", main._cube_enter_fx_nodes.is_empty())
+	_check("wheel enter speech cleared under qa", not bool(main._cube_enter_speech_on) and str(main._cube_line) == "")
+	_check("wheel enter no orphan CubeEnterLeap", _count_named_descendants(main, "CubeEnterLeap") == 0)
+	_check("wheel enter no orphan CubeEnterRing", _count_named_descendants(main, "CubeEnterRing") == 0)
+
+	## Deck-draw entry: arm the same ctx `_deck_draw_fx_enter_gains` leaves during enter.
+	if not lib.stage(["gelatinous_cube", "golem", "wizard", "golem", "wizard", "golem"], "gelatinous_cube", ["shield"]):
+		_check("leap deck stage", false)
+		return
+	seat = lib.seat_of("gelatinous_cube")
+	if seat < 0:
+		_check("leap deck seat", false)
+		return
+	main.wheel[seat]["cube_entered"] = false
+	main.wheel[seat]["atk"] = 5
+	main.wheel[seat]["hp"] = 5
+	main._deck_draw_fx_ctx = {
+		"token": int(main._undo_gen),
+		"index": seat,
+		"nid": "gelatinous_cube",
+		"seated": true,
+	}
+	_check("deck path detected", main._cube_enter_from_deck(seat))
+	var origin_deck: Vector2 = main._cube_enter_origin(seat)
+	_check("deck origin finite", origin_deck.is_finite())
+	## With a live dungeon_deck_ui, deck origin should prefer the pile center when available.
+	if main.dungeon_deck_ui != null:
+		var deck_c: Vector2 = main.dungeon_deck_ui.get_global_rect().get_center()
+		if deck_c != Vector2.ZERO and deck_c.is_finite():
+			_check("deck origin uses pile when available", origin_deck == deck_c)
+	await main._maybe_cube_enter_become_item(seat)
+	main._deck_draw_fx_ctx.clear()
+	_check("deck enter grants curse", _count_id("gelatinous_cube_curse") >= 1)
+	_check("deck enter cleans leap fx", main._cube_enter_fx_nodes.is_empty())
+	_check("deck enter speech cleared under qa", not bool(main._cube_enter_speech_on))
+	_check("deck enter no orphan CubeEnterLeap", _count_named_descendants(main, "CubeEnterLeap") == 0)
+	_check("deck enter no orphan CubeEnterRing", _count_named_descendants(main, "CubeEnterRing") == 0)
+	## Cleanup must be safe to call repeatedly (Undo / spin / exit).
+	main._cube_enter_cleanup_fx()
+	main._cube_enter_clear_speech()
+	_check("cleanup idempotent", main._cube_enter_fx_nodes.is_empty())
+
+
+func _count_named_descendants(root: Node, nm: String) -> int:
+	var n := 0
+	if root == null:
+		return 0
+	for c in root.get_children():
+		if str(c.name) == nm:
+			n += 1
+		n += _count_named_descendants(c, nm)
+	return n
 
 
 func _case_grow_on_item_use() -> void:
