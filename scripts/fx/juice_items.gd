@@ -363,6 +363,102 @@ static func crowbar_defeat_spark(host: Node, at: Vector2, art = null) -> void:
 	_spawn_ring(host, at, CROWBAR_GOLD, 0.18)
 
 
+## Ofuda: two talismans fan out (ofuda_fan_f*), 0.32s QUAD ease-in flight to Neighbor,
+## then mystic seal radiate (ofuda_seal_f*) + item.hit.ofuda. Geometric fallback if frames missing.
+static func ofuda_fan_snap(host: Node, from: Vector2, to: Vector2, art = null, dur_scale: float = 1.0) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host):
+		JUICE.play_fx_or_fallback(host, art, "ofuda_seal", to, func() -> void:
+			_spawn_ring(host, to, COIN_GOLD, 0.1)
+		, 4.0, 12.0, 47)
+		_ofuda_play_seal_hit(host)
+		return
+	var ds: float = maxf(0.125, dur_scale)
+	var flight: float = maxf(0.04, 0.32 * ds)
+	var fan_frames: Array = JUICE.fx_frames(art, "ofuda_fan")
+	var seal_frames: Array = JUICE.fx_frames(art, "ofuda_seal")
+	if not fan_frames.is_empty():
+		## Match double_axe: 12 fps, scale 4, QUAD / EASE_IN flight to the chosen Neighbor.
+		var spr: AnimatedSprite2D = FX_ONESHOT.play(host, fan_frames, from, 4.0, 12.0, false, 46)
+		if spr != null:
+			var ang: float = (to - from).angle()
+			spr.rotation = ang
+			var tw: Tween = host.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(spr, "global_position", to, flight).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await AwaitUtil.bound_tween(host, tw)
+			if is_instance_valid(spr):
+				spr.queue_free()
+		else:
+			await _ofuda_geometric_fan(host, from, to, ds)
+	else:
+		await _ofuda_geometric_fan(host, from, to, ds)
+	if not is_instance_valid(host):
+		return
+	_ofuda_play_seal_hit(host)
+	if not seal_frames.is_empty():
+		FX_ONESHOT.play(host, seal_frames, to, 4.0, 12.0, false, 47)
+		var tree := host.get_tree()
+		if tree != null:
+			## 5 frames @ 12 fps ≈ 0.42s seal burst.
+			await tree.create_timer(0.42 * ds, true).timeout
+	else:
+		JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+			_spawn_burst(host, to, COIN_GOLD, 0.14)
+			_spawn_ring(host, to, COIN_GOLD, 0.12)
+		, 3.5, 16.0, 47)
+
+
+static func _ofuda_play_seal_hit(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var sfx = host.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"item.hit.ofuda")
+
+
+## Procedural two-talisman fan when Pixel frames are missing.
+static func _ofuda_geometric_fan(host: Node, from: Vector2, to: Vector2, ds: float) -> void:
+	var fan_dur: float = maxf(0.04, 0.12 * ds)
+	var snap_dur: float = maxf(0.04, 0.14 * ds)
+	var miss: Sprite2D = _make_ofuda_talisman(host, from)
+	var hit: Sprite2D = _make_ofuda_talisman(host, from)
+	if miss == null or hit == null:
+		return
+	var mid: Vector2 = from.lerp(to, 0.45)
+	var side: Vector2 = (to - from).orthogonal().normalized() * 36.0
+	var miss_end: Vector2 = mid + side
+	var hit_mid: Vector2 = mid - side * 0.55
+	var tw_fan: Tween = host.create_tween()
+	tw_fan.set_parallel(true)
+	tw_fan.tween_property(miss, "global_position", miss_end, fan_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_fan.tween_property(miss, "rotation", -0.55, fan_dur)
+	tw_fan.tween_property(hit, "global_position", hit_mid, fan_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_fan.tween_property(hit, "rotation", 0.35, fan_dur)
+	await AwaitUtil.bound_tween(host, tw_fan)
+	if not is_instance_valid(host):
+		return
+	if is_instance_valid(miss):
+		var tw_fade: Tween = host.create_tween()
+		tw_fade.tween_property(miss, "modulate:a", 0.0, snap_dur * 0.85)
+		tw_fade.tween_callback(func() -> void:
+			if is_instance_valid(miss):
+				miss.queue_free()
+		)
+	if is_instance_valid(hit):
+		var tw_snap: Tween = host.create_tween()
+		tw_snap.set_parallel(true)
+		tw_snap.tween_property(hit, "global_position", to, snap_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw_snap.tween_property(hit, "rotation", 0.0, snap_dur)
+		tw_snap.tween_property(hit, "scale", Vector2(3.6, 3.6), snap_dur * 0.55)
+		await AwaitUtil.bound_tween(host, tw_snap)
+		if is_instance_valid(hit):
+			hit.queue_free()
+
+
 ## Fan Knives: one spinning knife streak from card → target + hit spark on arrival.
 static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null, dur_scale: float = 1.0) -> void:
 	if host == null or not is_instance_valid(host):
@@ -479,6 +575,39 @@ static func _make_knife_streak(host: Node, at: Vector2) -> Sprite2D:
 		for y in 6:
 			if y >= 1 and y <= 4:
 				img.set_pixel(x, y, FAN_STEEL)
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(3, 3)
+	host.add_child(spr)
+	spr.global_position = at
+	return spr
+
+
+## Procedural paper talisman fallback when ofuda_fan frames are missing.
+static func _make_ofuda_talisman(host: Node, at: Vector2) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.name = "JuiceOfudaTalisman"
+	spr.centered = true
+	spr.z_index = 46
+	spr.top_level = true
+	var img := Image.create(10, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var paper := Color("f4e6c0")
+	var ink := Color("100e0c")
+	var seal := Color("c23a3a")
+	for x in 10:
+		for y in 16:
+			var edge: bool = x == 0 or x == 9 or y == 0 or y == 15
+			if edge:
+				img.set_pixel(x, y, ink)
+			else:
+				img.set_pixel(x, y, paper)
+	## Vertical ink stroke + red seal square — reads as a charm, not a knife.
+	for y in range(3, 12):
+		img.set_pixel(4, y, ink)
+		img.set_pixel(5, y, ink)
+	for x in range(3, 7):
+		for y in range(11, 14):
+			img.set_pixel(x, y, seal)
 	spr.texture = ImageTexture.create_from_image(img)
 	spr.scale = Vector2(3, 3)
 	host.add_child(spr)
