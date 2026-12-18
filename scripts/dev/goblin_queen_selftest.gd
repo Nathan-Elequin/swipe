@@ -106,6 +106,11 @@ func _source_contracts() -> bool:
 	) or bad
 	bad = _check(
 		bad,
+		"attack_dur_80_faster",
+		_fn_contains(src, "func _goblin_queen_attack_dur", "base / 1.8")
+	) or bad
+	bad = _check(
+		bad,
 		"riot_2x_fps",
 		_fn_contains(src, "func _goblin_queen_play_riot", "28.0")
 	) or bad

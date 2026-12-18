@@ -4729,8 +4729,8 @@
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost. The card stays. If no living monster is on the wheel, this waits. Fully blocking does nothing. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
-			"exceptions": "2026-12-18: random living monster; stays on HP lost; soup Keep 1 pip. Not player-facing Keep.",
+			"defined": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost, then this is discarded. If no living monster is on the wheel, this waits. Fully blocking does nothing. While still in hand at soup, it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"exceptions": "2026-12-18: random living monster; soup Keep 1 pip. Not player-facing Keep.",
 			"explainer": "When you lose HP, Poison a random Monster",
 			"flags": {
 				"art": true,
@@ -5464,9 +5464,9 @@
 			"name": "Cleaver",
 			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
 			"ops": {
+				"cap": 10,
 				"kind": "atk_cleave_until",
-				"n": 3,
-				"cap": 10
+				"n": 3
 			},
 			"poc": false,
 			"pool": 3,
@@ -5865,8 +5865,11 @@
 		},
 		{
 			"ability": "My Attack Always equals the Attack of the Monster Across from me",
+			"atk_base": 0,
+			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Phantom Pains",
+			"card_color": "",
 			"count": 1,
 			"defined": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
 			"exceptions": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
@@ -5876,6 +5879,9 @@
 				"dev": false,
 				"hide": false
 			},
+			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
+			"hp_base": 4,
+			"hp_formula": "",
 			"id": "shadow_puppet",
 			"locked_at": "2026-12-11",
 			"locked_fields": [
@@ -5902,6 +5908,7 @@
 			"log_hint": "Attack Always equals Across",
 			"mode_pool": "all",
 			"name": "Shadow Puppet",
+			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"poc": false,
 			"pool": 0,
@@ -5912,14 +5919,7 @@
 			"review_note": "",
 			"status": "todo",
 			"tier": 1,
-			"type": "I",
-			"card_color": "",
-			"atk_base": 0,
-			"hp_base": 4,
-			"atk_formula": "",
-			"hp_formula": "",
-			"flow": "Always live Attack equals the living Across monster's current Attack number (Huntsman geometry). Number only: one swing, Block still works, no Hornet extra hits, no Dragon pierce. Nobody Across (odd living count): printed 0. Across another Shadow Puppet: printed 0. Quiet Bell: printed 0. Commander +2 on Puppet himself does not stack; Across's buffed plate is what we copy. Sprite is Across's live animation, fully opaque black; shrug silhouette when nobody Across.",
-			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1."
+			"type": "I"
 		}
 	],
 	"keywords": {
@@ -6144,7 +6144,7 @@
 			"call_name": "Goblin Riot",
 			"card_color": "",
 			"count": 1,
-			"defined": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack beats her as a normal Defeat, not a Goblin. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose, glaive, and seat gap play at 2× speed.",
+			"defined": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack does not beat her; she stays on the wheel and the fight continues. She leaves only if you Take, or if her HP hits 0 from your Attacks. A lethal Riot hit on any monster including herself becomes a Goblin in place. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose plays at 2× speed. Glaive hits, lunges, and seat gaps play 80% faster than that 2× strip.",
 			"exceptions": "Pool 4 (Cinder Forge) tier 3 Boss. Unique art wired. Do not touch Plague Doctor.",
 			"explainer": "When you Use an Item, I Attack everyone (clockwise, then myself, then you). A Defeat becomes a Goblin.",
 			"flags": {
@@ -6152,7 +6152,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack beats her as a normal Defeat, not a Goblin. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose, glaive, and seat gap play at 2× speed.",
+			"flow": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack does not beat her; she stays on the wheel and the fight continues. She leaves only if you Take, or if her HP hits 0 from your Attacks. A lethal Riot hit on any monster including herself becomes a Goblin in place. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose plays at 2× speed. Glaive hits, lunges, and seat gaps play 80% faster than that 2× strip.",
 			"hp": {
 				"base": 14
 			},
@@ -7416,7 +7416,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "I petrify your highest Attack item until you Spin again.",
+			"ability": "When you Spin me, I Petrify your highest Attack item.",
 			"atk": {
 				"base": 5
 			},
@@ -7424,7 +7424,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Petrify",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "After spin numbers, the highest Attack item in hand becomes Unplayable until the next Spin. Tie is random. No Attack items: nothing. Longbow and Spiked Shield count. Boot and Poison Flask do not. Smoke is a new Spin, so it clears. Attack still works. Cannot be Defeated unless Quiet Bell has silenced me.",
 			"exceptions": "Petrify tooltip: Unplayable until your next Spin.",
@@ -7441,7 +7441,7 @@
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "gargoyle",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7461,7 +7461,8 @@
 				"reminder",
 				"card_color",
 				"pool",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Petrifies your best Attack",
 			"mode_pool": "all",
@@ -7475,7 +7476,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "refined",
-			"review_note": "",
+			"review_note": "'Petrify' should show the tooltip: 'Petrify' - Unplayable until your next Spin",
 			"status": "todo",
 			"tier": 2,
 			"type": "M"
@@ -7665,6 +7666,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Synchronize",
+			"card_color": "",
 			"count": 1,
 			"defined": "5 HP and 4 Attack. When I am Defeated (HP to 0, a defeat item, or Block), the two living neighbors match. The lower HP is healed 1 at a time up to the higher, and that max stays. Then the lower Attack is raised 1 at a time up to the higher. One pass on the numbers showing at that moment. Lich and Commander may change them again on the usual refresh. Dire Wolf's Attack then returns to your HP. Slime Boss's Attack then becomes its HP, even if that raises it. If that changes the number, \"Reset due to ability\" shows over that monster. Wick loses 2 HP after this match. Quiet Bell turns this off. Eject, Polymorph, and Flee do not count. If I live, nothing replaces me.",
 			"exceptions": "Quiet Bell turns Synchronize off. Eject, Polymorph, and Flee do not count.",
@@ -7718,8 +7720,7 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
-			"type": "M",
-			"card_color": ""
+			"type": "M"
 		},
 		{
 			"ability": "On Spin, I gain 1 Additional Attack. When my number of Attacks equals my health, I Die.",
@@ -9231,7 +9232,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Blood Thresh",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "On any Attack this monster makes (Done, Damsel neighbor, Pocketwatch), it keeps swinging until you lose any HP this Attack. Prior HP loss this fight does not count. Quiet Bell: one swing even if leftover is 0. Net leftover 0: Attack 5 times for 0, then unique dialogue 'Oh, so it's gonna be like that, huh? Wow. What a way to die.' then SLAIN (not BLOCKED), with loot. Pocketwatch: keep hitting the facing enemy until that enemy loses HP; Goblin and unhittable: one swing and stop, Shark is not slain. Plate badge is a loop mark, not ∞.",
 			"exceptions": "Bucket 4. Shark. Loop until you bleed; Net 5 zeros then slain.",
@@ -9248,7 +9249,7 @@
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "shark",
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -9267,7 +9268,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Attacks until you lose HP",
 			"mode_pool": "all",
@@ -9280,7 +9282,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "Slash portrait is cropped strangely (his body/face is cut off), should be recentered so we can see him",
 			"status": "live",
 			"tier": 2,
 			"type": "M"
@@ -10448,13 +10450,13 @@
 		{
 			"ability": "When you Spin me, I Petrify all of your Attack Items.",
 			"atk": {
-				"base": 5
+				"base": 4
 			},
 			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Blizzard",
-			"card_color": "auto",
+			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
@@ -10499,15 +10501,24 @@
 			"name": "Ice Queen",
 			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
 			"ops": {},
-			"pending_fields": {},
+			"pending_fields": {
+				"card_color": {
+					"from": "auto",
+					"to": ""
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "When you Spin me, I Petrify all Attack Items.",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "Speed up her animation by 100%",
+			"status": "todo",
 			"tier": 1,
 			"type": "M"
 		},

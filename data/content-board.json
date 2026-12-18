@@ -4169,6 +4169,7 @@
 			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
+			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
 			"explainer": "(Attack 3) until their HP is less than or equal to yours",
 			"flow": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
 			"hp_base": null,
@@ -4201,9 +4202,9 @@
 			"name": "Cleaver",
 			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
 			"ops": {
+				"cap": 10,
 				"kind": "atk_cleave_until",
-				"n": 3,
-				"cap": 10
+				"n": 3
 			},
 			"pool": 3,
 			"priority": 3,
@@ -4212,8 +4213,7 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
-			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you."
+			"tier": 2
 		},
 		{
 			"ability": "Attack 2. If this Defeats the Enemy, Draw 1 Item.",
@@ -5153,7 +5153,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack beats her as a normal Defeat, not a Goblin. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose, glaive, and seat gap play at 2× speed.",
+			"flow": "After a counted Item Use fully resolves, every living non-Silenced Goblin Queen sweeps once. TRUE clockwise from the seat next to her: Attack each other living monster, then Attack her own seat (Bodyguard/Prism may redirect), then Attack you as a real monster Attack (Block applies). If a hit would Defeat a monster, that seat becomes a Goblin instead (Phoenix Egg hatch style). If she is no longer a living Goblin Queen before the player hit, you are skipped. Fully blocking her player Attack does not beat her; she stays on the wheel and the fight continues. She leaves only if you Take, or if her HP hits 0 from your Attacks. A lethal Riot hit on any monster including herself becomes a Goblin in place. Her Attack is not an Item Use. Two Queens: each sweeps once per Use, and each Attacks you if she still lives at the end of her sweep. Riot pose plays at 2× speed. Glaive hits, lunges, and seat gaps play 80% faster than that 2× strip.",
 			"hp_base": 14,
 			"hp_formula": "",
 			"id": "goblin_queen",
@@ -6124,12 +6124,12 @@
 			"tier": 3
 		},
 		{
-			"ability": "I petrify your highest Attack item until you Spin again.",
+			"ability": "When you Spin me, I Petrify your highest Attack item.",
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Petrify",
-			"card_color": "",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Petrify highest Attack",
@@ -6137,7 +6137,7 @@
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "gargoyle",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6157,7 +6157,8 @@
 				"reminder",
 				"card_color",
 				"pool",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Petrifies your best Attack",
 			"mode_pool": "all",
@@ -6170,7 +6171,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "refined",
-			"review_note": "",
+			"review_note": "'Petrify' should show the tooltip: 'Petrify' - Unplayable until your next Spin",
 			"status": "todo",
 			"tier": 2
 		},
@@ -6674,6 +6675,7 @@
 			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
+			"defined": "Always Attack = 2 times the number of Uncommon and Rare items in your hand (pack rank 2 and 3). Commons, tokens, curses, and spent cards do not count. Updates whenever the hand changes. Quiet Bell sets Attack to 0. Not a facing buff.",
 			"explainer": "Always +2 Attack per Uncommon or Rare in your hand",
 			"flow": "Always Attack = 2 times the number of Uncommon and Rare items in your hand (pack rank 2 and 3). Commons, tokens, curses, and spent cards do not count. Updates whenever the hand changes. Quiet Bell sets Attack to 0. Not a facing buff.",
 			"hp_base": 6,
@@ -6715,8 +6717,7 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
-			"defined": "Always Attack = 2 times the number of Uncommon and Rare items in your hand (pack rank 2 and 3). Commons, tokens, curses, and spent cards do not count. Updates whenever the hand changes. Quiet Bell sets Attack to 0. Not a facing buff."
+			"tier": 2
 		},
 		{
 			"ability": "When my Neighbors would take Attack Damage, I take it instead",
@@ -7513,7 +7514,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Blood Thresh",
-			"card_color": "",
+			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "I Attack until you lose HP",
@@ -7526,7 +7527,7 @@
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "shark",
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-18",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7545,7 +7546,8 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
 			"log_hint": "Attacks until you lose HP",
 			"mode_pool": "all",
@@ -7557,7 +7559,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "Slash portrait is cropped strangely (his body/face is cut off), should be recentered so we can see him",
 			"status": "live",
 			"tier": 2
 		},
@@ -8127,6 +8129,7 @@
 			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
+			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
 			"explainer": "On Spin: 2 Poison to Neighbors. If a monster dies to Poison, you gain that Poison",
 			"flags": {
 				"art": true,
@@ -8157,8 +8160,7 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
-			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone."
+			"tier": 2
 		},
 		{
 			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
@@ -8552,17 +8554,10 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Blizzard",
-			"card_color": "auto",
+			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
-			"exceptions": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
 			"explainer": "Petrify all Attack Items",
-			"flags": {
-				"art": true,
-				"dev": true,
-				"hide": false
-			},
 			"flow": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
 			"hp_base": 2,
 			"hp_formula": "",
@@ -8594,14 +8589,23 @@
 			"name": "Ice Queen",
 			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
 			"ops": {},
-			"pending_fields": {},
+			"pending_fields": {
+				"card_color": {
+					"from": "auto",
+					"to": ""
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "When you Spin me, I Petrify all Attack Items.",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "Speed up her animation by 100%",
+			"status": "todo",
 			"tier": 1
 		},
 		{
