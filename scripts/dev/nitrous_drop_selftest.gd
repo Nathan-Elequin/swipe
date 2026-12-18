@@ -71,7 +71,9 @@ func _check_source_locks() -> int:
 	failed = _check(
 		failed,
 		"resolve tween_method has no trailing comma after lambda close",
-		drop_src.find("t),\n\t\t0.0") < 0 and drop_src.find("scale = Vector2.ONE.lerp(Vector2(1.25, 1.25), t),") >= 0
+		## Bad: comma alone on its own line after the lambda body. Good: trailing comma on the last statement.
+		drop_src.find("\n\t\t,\n\t\t0.0") < 0
+		and drop_src.find("scale = Vector2.ONE.lerp(Vector2(1.25, 1.25), t),") >= 0
 	) or failed
 	## Catalog ability matches.
 	var cat_txt := FileAccess.get_file_as_string("res://data/catalog.json")

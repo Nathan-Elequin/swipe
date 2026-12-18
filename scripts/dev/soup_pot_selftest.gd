@@ -218,15 +218,22 @@ func _endless() -> void:
 		var left: int = Shell.ahead_left(Shell.ahead_ready(main._campaign.state)).size()
 		main.rope_exit._on_deeper()
 		await _until(func() -> bool: return int(main._campaign.state["run"].biome_index) == at + 1 and _settled(), 6000)
+		## Arrival Enter (Gelatinous Cube → Curse Item) finishes before we assert phase / counts.
+		await _calm()
 		_check("down to floor %d (phase %s)" % [at + 2, main.phase], main.phase in ["ready", "fighting"])
-		## A Shambling Mound may add one of its own, so count who should be here.
-		_check("at least the %d dealt are here" % left, 6 + main.delve_deck.size() >= left)
+		## A Shambling Mound may add one of its own. Cube Enter moves one dealt Boss into the hand.
+		var cube_in_hand: int = 0
+		for it in main.hotbar:
+			if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == "gelatinous_cube_curse":
+				cube_in_hand += 1
+		_check(
+			"at least the %d dealt are here" % left,
+			6 + main.delve_deck.size() + cube_in_hand >= left
+		)
 		var here: Array = main.delve_deck.duplicate()
 		for m in main.wheel:
 			here.append(str(m.get("card_id", "")))
 		_check("nobody who was weakened turned up (%s)" % [gone], gone.all(func(id) -> bool: return not here.has(id)))
-		## Let arrival effects finish: they set the phase back when they end.
-		await _calm()
 	## An empty hand still gets through.
 	main.hotbar.clear()
 	main.phase = "endless_clear"

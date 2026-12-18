@@ -50,6 +50,15 @@ var _eq: RichTextLabel
 var _mark: TextureRect
 var _atk_pip: TextureRect
 var _atk_pip_on: bool = false
+## Gelatinous Cube Curse: live Attack + HP pips on the face.
+var _cube_row: HBoxContainer
+var _cube_atk_lab: Label
+var _cube_hp_lab: Label
+var _cube_atk_pip: TextureRect
+var _cube_hp_pip: TextureRect
+var _cube_stats_on: bool = false
+var _cube_atk_n: int = -1
+var _cube_hp_n: int = -1
 var _icon: TextureRect
 var _title
 var _rank: Label
@@ -386,6 +395,57 @@ func setup(
 	elif ResourceLoader.exists("res://assets/ui/icons/atk_burst_18.png"):
 		_atk_pip.texture = load("res://assets/ui/icons/atk_burst_18.png")
 	num_host.add_child(_atk_pip)
+
+	_cube_row = HBoxContainer.new()
+	_cube_row.name = "CubeStats"
+	_cube_row.visible = false
+	_cube_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_cube_row.add_theme_constant_override("separation", 6)
+	_cube_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	num_host.add_child(_cube_row)
+	_cube_atk_pip = TextureRect.new()
+	_cube_atk_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_atk_pip.texture_filter = TEXTURE_FILTER_NEAREST
+	_cube_atk_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cube_atk_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_cube_atk_pip.custom_minimum_size = Vector2(18, 18)
+	if _atk_pip != null and _atk_pip.texture != null:
+		_cube_atk_pip.texture = _atk_pip.texture
+	elif ResourceLoader.exists("res://assets/ui/icons/atk_burst_18.png"):
+		_cube_atk_pip.texture = load("res://assets/ui/icons/atk_burst_18.png")
+	_cube_row.add_child(_cube_atk_pip)
+	_cube_atk_lab = Label.new()
+	_cube_atk_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_atk_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cube_atk_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cube_atk_lab.add_theme_font_size_override("font_size", 22)
+	_cube_atk_lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	_cube_atk_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_cube_atk_lab.add_theme_constant_override("outline_size", 2)
+	_cube_row.add_child(_cube_atk_lab)
+	_cube_hp_pip = TextureRect.new()
+	_cube_hp_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_hp_pip.texture_filter = TEXTURE_FILTER_NEAREST
+	_cube_hp_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cube_hp_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_cube_hp_pip.custom_minimum_size = Vector2(18, 18)
+	if ResourceLoader.exists("res://assets/ui/icons/heart_18.png"):
+		_cube_hp_pip.texture = load("res://assets/ui/icons/heart_18.png")
+	elif ResourceLoader.exists("res://assets/ui/icons/hp_heart_18.png"):
+		_cube_hp_pip.texture = load("res://assets/ui/icons/hp_heart_18.png")
+	elif _atk_pip != null and _atk_pip.texture != null:
+		_cube_hp_pip.texture = _atk_pip.texture
+	_cube_row.add_child(_cube_hp_pip)
+	_cube_hp_lab = Label.new()
+	_cube_hp_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cube_hp_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cube_hp_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cube_hp_lab.add_theme_font_size_override("font_size", 22)
+	_cube_hp_lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	_cube_hp_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_cube_hp_lab.add_theme_constant_override("outline_size", 2)
+	_cube_row.add_child(_cube_hp_lab)
 
 	_or = RichTextLabel.new()
 	_or.bbcode_enabled = true
@@ -1479,6 +1539,7 @@ func set_live(number_text: String, _note: String = "", can_use: bool = true) -> 
 		_mark.modulate.a = 0.95
 		_layout_mark(number_text)
 	_layout_atk_pip()
+	_layout_cube_stats()
 	_apply_glyph_vis()
 	if _shrouded:
 		_sync_shroud_vis()
@@ -2352,12 +2413,62 @@ func _want_process() -> bool:
 
 
 func set_atk_pip(on: bool) -> void:
-	_atk_pip_on = on and kind == "ATK"
+	_atk_pip_on = on and kind == "ATK" and not _cube_stats_on
 	_layout_atk_pip()
+
+
+func set_cube_stats(atk_n: int, hp_n: int) -> void:
+	_cube_atk_n = atk_n
+	_cube_hp_n = hp_n
+	_cube_stats_on = atk_n >= 0 and hp_n >= 0
+	_layout_cube_stats()
+	if _cube_stats_on:
+		_atk_pip_on = false
+		_layout_atk_pip()
+
+
+func play_cube_stat_pop() -> void:
+	## Pulse both Attack/HP numbers when the Cube Curse grows +1/+1.
+	if not _cube_stats_on:
+		play_update_pulse("mint")
+		return
+	play_update_pulse("mint")
+	for lab in [_cube_atk_lab, _cube_hp_lab]:
+		if lab == null or not is_instance_valid(lab):
+			continue
+		var tw := create_tween()
+		tw.tween_property(lab, "scale", Vector2(1.28, 1.28), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(lab, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+
+func _layout_cube_stats() -> void:
+	if _cube_row == null:
+		return
+	var on: bool = _cube_stats_on and not _formula_on and not _mode_tags_on and not _shrouded
+	_cube_row.visible = on
+	if not on:
+		return
+	if _num != null:
+		_num.visible = false
+	if _ghost != null:
+		_ghost.visible = false
+	if _or != null:
+		_or.visible = false
+	if _atk_pip != null:
+		_atk_pip.visible = false
+	if _cube_atk_lab != null:
+		_cube_atk_lab.text = str(maxi(0, _cube_atk_n))
+		_cube_atk_lab.pivot_offset = _cube_atk_lab.size * 0.5
+	if _cube_hp_lab != null:
+		_cube_hp_lab.text = str(maxi(0, _cube_hp_n))
+		_cube_hp_lab.pivot_offset = _cube_hp_lab.size * 0.5
 
 
 func _layout_atk_pip() -> void:
 	if _atk_pip == null or _num == null or _num_host == null:
+		return
+	if _cube_stats_on:
+		_atk_pip.visible = false
 		return
 	var show: bool = _atk_pip_on and _atk_pip.texture != null and not _formula_on and _num.visible and _num.text.strip_edges() != "" and _num.text != "—" and (_or == null or not _or.visible)
 	_atk_pip.visible = show

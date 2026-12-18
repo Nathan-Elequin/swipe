@@ -2730,7 +2730,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-18",
 			"name": "Gelatinous Cube"
 		},
 		"monster:glass_asp": {
@@ -3974,6 +3974,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"item:gelatinous_cube_curse": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-18",
+			"name": "Gelatinous Cube"
 		}
 	},
 	"id": "boss-rush-author-locks",
@@ -5751,5 +5776,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-17"
+	"updated": "2026-12-18"
 }

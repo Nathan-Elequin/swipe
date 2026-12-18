@@ -184,6 +184,7 @@ const ITEM_OPS := {
 	"da_boot": {"kind": "defeat_hp"},
 	"orb": {"kind": "orb"},
 	"bag_of_holding": {"kind": "bag_hold"},
+	"gelatinous_cube_curse": {"kind": "cube_devour"},
 	"bloody_gauntlets": {"kind": "atk_7_hp"},
 	"bracers": {"kind": "blk_neighbor", "side": "right"},
 	"left_bracer": {"kind": "blk_neighbor", "side": "left"},
@@ -206,6 +207,7 @@ const ITEM_OPS := {
 	"grappling_hook": {"kind": "hook_swap"},
 	"spiked_shield": {"kind": "shield_alt"},
 	"pacemaker": {"kind": "passive"},
+	"big_boulder": {"kind": "passive", "n": 7},
 	"catapult": {"kind": "eject_draw"},
 	"polymorph": {"kind": "polymorph"},
 	"stone_wall": {"kind": "blk", "n": 9},
@@ -233,6 +235,8 @@ const ITEM_OPS := {
 	"cleaver": {"kind": "atk_then_set_hp", "n": 4},
 	"wrecking_ball": {"kind": "atk_wrecking", "n": 5, "cap": 10},
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
+	## Ofuda: Lose 1 HP → random living Neighbor Attack 2 → Keep; Defeat → Heal 3.
+	"ofuda": {"kind": "atk_random_neighbor_keep", "n": 2, "bleed": 1, "heal": 3},
 	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
@@ -302,7 +306,7 @@ const MONSTER_SPECIAL := {
 	"commander": {"id": "buff_atk"},
 	"dragon": {"id": "pierce"},
 	"needleback": {"id": "thorns"},
-	"gelatinous_cube": {"id": "eat_item"},
+	"gelatinous_cube": {"id": "gel_into_you"},
 	"minotaur": {"id": "stubborn"},
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
@@ -326,6 +330,7 @@ const MONSTER_SPECIAL := {
 	"merchant": {"id": "fair_trade"},
 	"juggernaut": {"id": "gift_shield"},
 	"bounty_hunter": {"id": "gift_bounty"},
+	"brainiac": {"id": "countdown"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -836,6 +841,12 @@ var _hero_swipe_armed: bool = false
 var _sling_aim: int = -1
 var _skip_item_use_count: bool = false
 var _after_item_use_armed: bool = false
+## Gelatinous Cube Curse: skip copy-on-Discard during play / triumphant rest discard.
+var _cube_curse_suppress_copy: bool = false
+## Gelatinous Cube Curse: skip +1/+1 grow when the counted use was Cube play itself.
+var _skip_cube_curse_grow: bool = false
+## Non-reentrant copy depth (Discard/Transform → grant copy).
+var _cube_curse_copy_depth: int = 0
 var _flee_random_spin: bool = false
 var _spin_land_uid: int = -1
 ## Ball & Chain: after Flee+Spin lands on the selected Neighbor, Draw one Item once.
@@ -1364,6 +1375,7 @@ func _load_textures() -> void:
 		"sandbag": _tex("res://assets/icons/footprints.svg"),
 		"oligarch": _tex("res://assets/icons/layers.svg"),
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
+		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -1426,6 +1438,7 @@ func _load_textures() -> void:
 		"padlock": _tex("res://assets/icons/ban.svg"),
 		"toll": _tex("res://assets/icons/skull.svg"),
 		"pacemaker": _tex("res://assets/icons/heart.svg"),
+		"big_boulder": _tex("res://assets/dungeon/items/big_boulder.png"),
 		"catapult": _tex("res://assets/icons/footprints.svg"),
 		"shrapnel_gun": _tex("res://assets/icons/swords.svg"),
 		"bounty": _tex("res://assets/dungeon/items/bounty.png"),
@@ -3748,6 +3761,8 @@ func _commit_dungeon_clear() -> void:
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	if not visual_only:
+		## Rest entry: triumphant Cube Curse discard (not Bag auto-play; no copy).
+		_cube_triumph_discard_at_rest()
 		_descent_save_write()
 	_refresh()
 
@@ -3800,6 +3815,7 @@ func _endless_continue() -> void:
 	_reset_soup_for_rest()
 	if rope_exit != null:
 		rope_exit.open_instant = true
+	_cube_triumph_discard_at_rest()
 	_delve_busy = false
 	_refresh()
 	await _biome_dissolve_reveal(0.28)
@@ -6838,7 +6854,7 @@ func _item_is_curse(it: Dictionary) -> bool:
 	if bool(card.get("curse", false)):
 		return true
 	## cursed_scroll is an ordinary Tier 1 heal item — not a Curse rank.
-	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact" or id == "exhaustion":
+	if id == "spider_egg" or id == "toll" or id == "rust" or id == "blood_pact" or id == "exhaustion" or id == "gelatinous_cube_curse":
 		return true
 	if id == "bag_of_holding" and (int(it.get("bagged_hp", 0)) > 0 or bool(it.get("collector_specimen", false))):
 		return true
@@ -9305,7 +9321,7 @@ func _tier_metal(tier: int) -> Color:
 
 
 func _utility_fill(ops_kind: String, family: String) -> Color:
-	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite":
+	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_random_neighbor_keep":
 		return FILL_YELLOW
 	if ops_kind == "hook_swap":
 		return FILL_YELLOW
@@ -9371,6 +9387,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 		if phase == "fighting" and _mark_targets("chain_flee").is_empty():
 			unplayable = true
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
+		unplayable = true
+	if kind == "atk_random_neighbor_keep" and phase == "fighting" and not bool(view.get("can_use", false)):
 		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
@@ -10131,6 +10149,7 @@ func _make_monster(id: String) -> Dictionary:
 		"scaredcrow_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
+		"cube_entered": false,
 		"hydra_heads": 0,
 		"hydra_hp_bonus": 0,
 		"winded_swings": 1,
@@ -10198,6 +10217,8 @@ func _make_item(id: String) -> Dictionary:
 		"marble_n": 0,
 		"marble_monster": "",
 		"cats_eye": false,
+		## Each Abacus tracks its own 1–5. New instances always start at 1.
+		"abacus_step": 1 if id == "abacus" else 0,
 		"toll_n": 6 if id == "toll" else 0,
 		"recycle_n": 5 if id == "recycler" else 0,
 		"rust_n": 0,
@@ -10205,6 +10226,8 @@ func _make_item(id: String) -> Dictionary:
 		"bagged": {},
 		"bagged_hp": 0,
 		"bagged_name": "",
+		"cube_atk": 5 if id == "gelatinous_cube_curse" else 0,
+		"cube_hp": 5 if id == "gelatinous_cube_curse" else 0,
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
 		"pain_n": 4 if id == "pain_mail" else 0,
@@ -14188,6 +14211,13 @@ func _on_spin() -> void:
 	if phase == "fighting":
 		await _apply_bounty_hunter_on_spin()
 	if phase == "fighting":
+		if await _apply_brainiac_on_spin():
+			await _bleed_end()
+			_store_last_faced_hp()
+			_undo_arm()
+			await _unlock_if_fighting()
+			return
+	if phase == "fighting":
 		await _apply_magicat_on_spin()
 	if phase == "fighting":
 		await _pause_between_on_spin_sources()
@@ -14203,11 +14233,7 @@ func _on_spin() -> void:
 		await _fairy_after_spin()
 	if phase == "fighting" and _facing_can_act():
 		var face_id: String = str(wheel[facing_index].get("card_id", ""))
-		if face_id == "gelatinous_cube":
-			await _pause_between_on_spin_sources()
-			await _cube_eat_highest()
-			_refresh()
-		elif face_id == "merchant":
+		if face_id == "merchant":
 			_merchant_ask()
 		elif face_id == "hired_hand":
 			_hired_ask_bribe()
@@ -14225,7 +14251,11 @@ func _on_spin() -> void:
 		return
 	if phase == "fighting":
 		await _apply_boomerang_on_spin()
+	## The Boulder (id big_boulder): after Boomerang Thrown, before Oligarch Wealth Tax.
+	var skip_oligarch_tax: bool = false
 	if phase == "fighting":
+		skip_oligarch_tax = await _apply_big_boulder_on_spin()
+	if phase == "fighting" and not skip_oligarch_tax:
 		await _apply_oligarch_on_spin()
 	## Wealth Tax Catapult (or any forced item that ends the fight) must hand
 	## off like a player Catapult: fill holes and auto-spin. Do not fall into
@@ -14808,6 +14838,8 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	if incoming > 0:
 		_log("hp", "take -%s  now %s" % [incoming, hp])
 		_play_take_overlay_for(str(m.get("card_id", "")))
+		if str(m.get("card_id", "")) == "brainiac" and not _is_silenced(m):
+			_play_brainiac_fx("brainiac_attack", at if at >= 0 else facing_index, 2.0, 8.0)
 		if before_blk > 0 and blk <= 0:
 			_play_shield_crack()
 		await _play_attack_connect(swing_ds)
@@ -16963,7 +16995,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
 		"blk_cycle":
-			var abacus_n: int = beads_step
+			var abacus_n: int = _abacus_step_of(it)
 			var abacus_at: Vector2 = _hub_blk_pos()
 			if abacus_at == Vector2.ZERO:
 				abacus_at = _item_card_global(int(it.get("uid", -1)))
@@ -17025,6 +17057,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				await JUICE_ITEMS.crowbar_defeat_spark(self, kill_at, art)
 				await _crowbar_defeat_draw(kill_at)
 			_sync_wheel_stats()
+			return
+		"atk_random_neighbor_keep":
+			await _use_ofuda(it, ops)
 			return
 		"atk_pick_n":
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -17178,6 +17213,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"bag_hold":
 			await _use_bag_hold(it)
+			return
+		"cube_devour":
+			await _use_cube_devour(it)
 			return
 		"defeat_atk":
 			if _monster_shrouded(m) or _defeat_blocked(m):
@@ -18278,6 +18316,8 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 		if not snap.is_empty():
 			if not _echo_resolving:
 				_remember_discard(snap)
+			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
+			_cube_curse_note_left(snap)
 			_recycle_after_gone(snap)
 		_sync_wheel_stats()
 	if formula_fx:
@@ -20202,7 +20242,16 @@ func _maybe_enter_gains(index: int) -> void:
 	await _maybe_death_bell_spawn(index)
 	await _maybe_rust_bucket_spawn(index)
 	await _maybe_oligarch_spawn(index)
+	await _maybe_brainiac_spawn(index)
 	await _maybe_basilisk_spawn(index)
+	await _maybe_cube_enter_become_item(index)
+
+
+## Hold enter speech long enough to read (Bounty Hunter style). Never clear on frame 0.
+func _await_enter_speech_hold() -> void:
+	if _qa_instant() or get_tree() == null:
+		return
+	await get_tree().create_timer(0.65).timeout
 
 
 func _item_uid_in_hand(uid: int) -> bool:
@@ -21204,6 +21253,7 @@ func _maybe_oligarch_spawn(index: int) -> void:
 	_speech_from_index = index
 	_cube_line = "Here, I bought you something nice"
 	_refresh()
+	_sfx_ability("oligarch")
 	var pool: Array = _oligarch_gift_pool()
 	_rng_shuffle(pool)
 	var n: int = mini(2, pool.size())
@@ -21212,6 +21262,39 @@ func _maybe_oligarch_spawn(index: int) -> void:
 			_log("discard", "gift — hand full")
 			break
 		await _oligarch_deliver_item(str(pool[i]), index)
+	## Hold through gift (or blocked hand) so the line is readable — never clear on frame 0.
+	await _await_enter_speech_hold()
+	_cube_line = ""
+	_speech_from_index = -1
+	if speech_box:
+		speech_box.hide_speech()
+	_refresh()
+
+
+func _maybe_brainiac_spawn(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "brainiac":
+		return
+	if _is_silenced(m):
+		return
+	if bool(m.get("brainiac_gifted", false)):
+		return
+	m["brainiac_gifted"] = true
+	wheel[index] = m
+	var line: String = "Let's see who's smartest"
+	_speech_from_index = index
+	_cube_line = line
+	_refresh()
+	## Enter SFX: vat bubble (mon.ability.brainiac → brainiac_vat_bubble).
+	_sfx_ability("brainiac")
+	_play_brainiac_fx("brainiac_ability", index, 2.0, 8.0)
+	if _hand_cannot_admit():
+		_log("discard", "gift — hand full")
+	else:
+		await _oligarch_deliver_item("abacus", index, line)
+	await _await_enter_speech_hold()
 	_cube_line = ""
 	_speech_from_index = -1
 	if speech_box:
@@ -21514,6 +21597,121 @@ func _boomerang_keep_pop(it: Dictionary) -> void:
 		sfx.play("pluck", -8.0, 1.05)
 	if get_tree() and not _qa_instant():
 		await get_tree().create_timer(0.1).timeout
+
+
+## Highest living monster HP on the wheel (facing + non-facing). Ties → random.
+## Returns -1 when no living enemy remains.
+func _pick_highest_hp_enemy() -> int:
+	var best_hp: int = -1
+	var tied: Array = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		if str(s.get("kind", "")) != "monster":
+			continue
+		var hp_n: int = int(s.get("hp", 0))
+		if hp_n <= 0:
+			continue
+		if hp_n > best_hp:
+			best_hp = hp_n
+			tied = [i]
+		elif hp_n == best_hp:
+			tied.append(i)
+	if tied.is_empty():
+		return -1
+	return int(tied[rng.randi() % tied.size()])
+
+
+## The Boulder On-Spin: Attack 7 to highest HP, Discard. Returns true when the
+## facing enemy was Defeated by any boulder this Spin (skip Oligarch Wealth Tax).
+func _apply_big_boulder_on_spin() -> bool:
+	if phase != "fighting":
+		return false
+	var uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "big_boulder":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			uids.append(uid)
+	if uids.is_empty():
+		return false
+	var killed_facing: bool = false
+	var face_uid: int = _seat_uid_at(facing_index) if facing_index >= 0 else -1
+	for uid_v in uids:
+		if phase != "fighting":
+			break
+		var uid: int = int(uid_v)
+		var it: Dictionary = _find_item(uid)
+		if it.is_empty() or bool(it.get("spent", false)):
+			continue
+		if str(it.get("card_id", "")) != "big_boulder":
+			continue
+		var target: int = _pick_highest_hp_enemy()
+		## 0 living enemies: Keep (same as Boomerang with no target).
+		if target < 0:
+			_log("on_spin", "%s — Keep" % str(it.get("name", "The Boulder")))
+			continue
+		last_item_atk = 7
+		_hero_swipe_armed = true
+		await _play_big_boulder_sky_drop(it, target)
+		var ended: bool = await _deal_atk_at(target, 7)
+		if not ended:
+			_log("on_spin", str(it.get("name", "The Boulder")))
+			_log("atk", last_atk_line if last_atk_line != "" else "7  →  enemy HP ?")
+		it["spent"] = true
+		it["keep_after"] = false
+		_toss_item(uid, false)
+		if face_uid >= 0:
+			var face_now: int = _index_of_seat(face_uid)
+			if face_now < 0 or (face_now < wheel.size() and int(wheel[face_now].get("hp", 0)) <= 0):
+				killed_facing = true
+		elif facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+			killed_facing = true
+		if ended:
+			return killed_facing
+		_sync_wheel_stats()
+	return killed_facing
+
+
+## Sky-drop: blot-out shadow → fall frames from board center → impact burst + punch + shake.
+func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
+	if it.is_empty() or _qa_instant():
+		return
+	var dest: Vector2 = _slice_hp_pos(target)
+	if dest == Vector2.ZERO and combat_stage != null and combat_stage.visible:
+		dest = combat_stage.body_center_global()
+	if dest == Vector2.ZERO:
+		return
+	var board_c: Vector2 = Vector2(840, 420)
+	if wheel_view != null and wheel_view.has_method("get_global_rect"):
+		var wr: Rect2 = wheel_view.get_global_rect()
+		if wr.size.x > 8.0 and wr.size.y > 8.0:
+			board_c = wr.get_center()
+	var tex: Texture2D = _item_icon_tex(it)
+	## Fall whistle starts with the shadow swell (use + fall share the same OGG cue).
+	if sfx:
+		sfx.play_event(&"item.use.big_boulder")
+	var landed: bool = await JUICE_ITEMS.big_boulder_sky_drop(
+		self,
+		dest,
+		board_c,
+		tex,
+		art,
+		func() -> void:
+			if wheel_view != null and wheel_view.has_method("punch_hub"):
+				wheel_view.punch_hub()
+			_shake_screen_amt(10.0)
+			if sfx:
+				sfx.play_event(&"item.hit.big_boulder")
+	)
+	if not landed and sfx:
+		sfx.play_event(&"item.hit.big_boulder")
 
 
 func _apply_oligarch_on_spin() -> void:
@@ -22520,12 +22718,14 @@ func _roll_item_same_tier(uid: int) -> bool:
 		item_pool.erase(nid)
 		if old_id != "":
 			item_pool.append(old_id)
+	var before: Dictionary = it.duplicate(true)
 	var fresh: Dictionary = _make_item(nid)
 	var keep_uid: int = int(it.get("uid", uid))
 	it.clear()
 	for k in fresh.keys():
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
+	_cube_curse_note_transformed(before)
 	return true
 
 
@@ -22592,6 +22792,11 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
 		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
+	if card.has_method("set_cube_stats"):
+		if str(it.get("card_id", "")) == "gelatinous_cube_curse" and echo_face.is_empty():
+			card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+		else:
+			card.set_cube_stats(-1, -1)
 	if card.has_method("set_hp_cost"):
 		card.set_hp_cost("" if not echo_face.is_empty() else str(view.get("hp_cost", "")))
 	if card.has_method("set_glyphs"):
@@ -23685,6 +23890,20 @@ func _highest_hand_atk() -> int:
 		var sc: int = _item_atk_score(it)
 		if sc > best:
 			best = sc
+	return best
+
+
+func _highest_hand_blk() -> int:
+	## Hotbar Block faces only (not Bag of Holding contents). Live face value.
+	var best: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if _item_verb_muted(it):
+			continue
+		if not _item_grants_block(it):
+			continue
+		best = maxi(best, _atk_blk_item_value(it))
 	return best
 
 
@@ -25321,6 +25540,78 @@ func _apply_bounty_hunter_on_spin() -> void:
 	if _is_silenced(m):
 		return
 	await _bounty_hunter_hand_bounty()
+
+
+func _play_brainiac_fx(stem: String, index: int = -1, scale_mul: float = 2.0, fps: float = 12.0) -> void:
+	## Ability / Countdown / hit / attack strips under fx/monsters/brainiac/.
+	if _qa_instant():
+		return
+	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	if frames.is_empty():
+		return
+	var at: Vector2 = Vector2.ZERO
+	if index >= 0:
+		at = _slice_from(index)
+		if at == Vector2.ZERO or not at.is_finite():
+			at = _slice_hp_pos(index)
+	if at == Vector2.ZERO and combat_stage != null and combat_stage.visible:
+		at = combat_stage.body_center_global()
+	if at == Vector2.ZERO or not at.is_finite():
+		return
+	FX_ONESHOT.play(self, frames, at, scale_mul, fps, false, 47)
+
+
+func _sfx_brainiac_countdown() -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"mon.ability.brainiac_countdown")
+
+
+func _sfx_brainiac_hit() -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"mon.ability.brainiac_hit")
+
+
+func _apply_brainiac_on_spin() -> bool:
+	## Countdown: lose HP equal to highest hotbar Block face. Direct chip, not Attack.
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "brainiac":
+		return false
+	if int(m.get("hp", 0)) <= 0:
+		return false
+	if _is_silenced(m):
+		return false
+	var n: int = _highest_hand_blk()
+	if n <= 0:
+		## Quiet — no chip VFX when there is nothing to measure.
+		return false
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	await _announce_slice(facing_index, _slice_hp_pos(facing_index))
+	## Countdown SFX + ability pose + rising psychic VFX, then chip + hit rattle.
+	_sfx_brainiac_countdown()
+	_play_brainiac_fx("brainiac_ability", facing_index, 2.0, 10.0)
+	_play_brainiac_fx("brainiac_countdown", facing_index, 4.0, 12.0)
+	_log("on_spin", "Countdown  →  −%s HP" % n)
+	_sfx_brainiac_hit()
+	_play_brainiac_fx("brainiac_hit", facing_index, 2.0, 8.0)
+	await _chip_hp(facing_index, n)
+	_sync_wheel_stats()
+	_refresh()
+	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
+		await _begin_slay()
+		return true
+	_walker_busy = false
+	_refresh()
+	return false
 
 
 func _bounty_owned_names() -> Dictionary:
@@ -28342,6 +28633,395 @@ func _hydra_even_killer() -> void:
 	_refresh()
 
 
+func _is_cube_curse_item(it: Dictionary) -> bool:
+	return str(it.get("card_id", "")) == "gelatinous_cube_curse"
+
+
+func _cube_curse_atk(it: Dictionary) -> int:
+	return maxi(0, int(it.get("cube_atk", 5)))
+
+
+func _cube_curse_hp(it: Dictionary) -> int:
+	return maxi(0, int(it.get("cube_hp", 5)))
+
+
+func _cube_curse_set_stats(it: Dictionary, atk_n: int, hp_n: int) -> void:
+	it["cube_atk"] = maxi(0, atk_n)
+	it["cube_hp"] = maxi(0, hp_n)
+	it["explainer"] = "Defeat if their HP is less than %s, then I take that seat. Other Item uses: +1 Attack and HP. Discard or Transform: gain a copy." % _cube_curse_hp(it)
+
+
+func _make_cube_curse_item(atk_n: int, hp_n: int) -> Dictionary:
+	var it: Dictionary = _make_item("gelatinous_cube_curse")
+	_mark_item_curse(it)
+	_cube_curse_set_stats(it, atk_n, hp_n)
+	return it
+
+
+func _maybe_cube_enter_become_item(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var m: Dictionary = wheel[index]
+	if str(m.get("card_id", "")) != "gelatinous_cube":
+		return
+	if bool(m.get("cube_entered", false)):
+		return
+	if _is_silenced(m):
+		_log("on_place", "Gelatinous Cube silenced")
+		return
+	## One-shot Enter: grant Curse item at current Attack/HP, leave the seat.
+	## Not a Defeat — do not use `_delve_vacate` / loot draft (that stuck soup_pot in phase draft).
+	m["cube_entered"] = true
+	wheel[index] = m
+	var atk_n: int = maxi(0, int(m.get("atk", 5)))
+	var hp_n: int = maxi(0, int(m.get("hp", 5)))
+	var it: Dictionary = _make_cube_curse_item(atk_n, hp_n)
+	_log("on_place", "Gelatinous Cube becomes an Item (%s/%s)" % [atk_n, hp_n])
+	_sfx_ability("gelatinous_cube")
+	hotbar.append(it)
+	_note_incoming_gain(it)
+	_sort_hotbar()
+	_dump_incoming_over_cap()
+	_hotbar_sig = ""
+	var seat: int = index
+	var slot: String = str(m.get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
+	if facing_index == seat:
+		facing_index = -1
+		if wheel_view:
+			wheel_view.selected_index = -1
+			wheel_view.facing_index = -1
+	## Quiet leave: empty seat, then (in delve) pull the next deck monster with starter seating.
+	wheel[seat] = {"kind": "empty", "slot": slot}
+	_sync_wheel_stats()
+	_refresh()
+	if in_delve and not delve_deck.is_empty() and not _brick_blocks_entry():
+		var raw: Variant = delve_deck.pop_front()
+		var nid: String = _deck_card_id(raw)
+		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
+			dungeon_deck_ui.set_count(delve_deck.size())
+		if nid != "":
+			await _seat_opener(seat, nid, "starter")
+			if typeof(raw) == TYPE_DICTIONARY:
+				_apply_deck_scars(seat, raw)
+			if wheel_view and not _phantom_hold_enter:
+				_stamp_atk_variants()
+				wheel_view.set_slices(wheel, facing_index if facing_index >= 0 else -1, "none")
+				wheel_view.pulse_arrive(seat)
+	if _monsters_left() == 0:
+		if await _try_release_bag():
+			_refresh()
+			if in_delve:
+				await _maybe_auto_spin()
+			return
+		_enter_dungeon_clear()
+		return
+	_refresh()
+
+
+func _cube_curse_grant_copy(src: Dictionary) -> void:
+	if not _is_cube_curse_item(src):
+		return
+	if _cube_curse_copy_depth > 0 or _cube_curse_suppress_copy:
+		return
+	_cube_curse_copy_depth += 1
+	var copy: Dictionary = _make_cube_curse_item(_cube_curse_atk(src), _cube_curse_hp(src))
+	hotbar.append(copy)
+	_note_incoming_gain(copy)
+	_sort_hotbar()
+	_dump_incoming_over_cap()
+	_log("on_draft", "Cube copy %s/%s" % [_cube_curse_atk(copy), _cube_curse_hp(copy)])
+	_hotbar_sig = ""
+	_refresh()
+	var card: Control = _hotbar_card_by_uid(int(copy.get("uid", -1)))
+	if card != null and card.has_method("play_update_pulse"):
+		card.play_update_pulse("mint")
+	_cube_curse_copy_depth = maxi(0, _cube_curse_copy_depth - 1)
+
+
+func _cube_curse_note_left(snap: Dictionary) -> void:
+	if _cube_curse_suppress_copy:
+		return
+	if not _is_cube_curse_item(snap):
+		return
+	_cube_curse_grant_copy(snap)
+
+
+func _cube_curse_note_transformed(before: Dictionary) -> void:
+	if _cube_curse_suppress_copy:
+		return
+	if not _is_cube_curse_item(before):
+		return
+	_cube_curse_grant_copy(before)
+
+
+func _cube_curse_grow_on_item_use() -> void:
+	if _skip_cube_curse_grow:
+		_skip_cube_curse_grow = false
+		return
+	var grew: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _is_cube_curse_item(it):
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var atk_n: int = _cube_curse_atk(it) + 1
+		var hp_n: int = _cube_curse_hp(it) + 1
+		_cube_curse_set_stats(it, atk_n, hp_n)
+		grew.append(int(it.get("uid", -1)))
+		_log("var", "Cube %s/%s" % [atk_n, hp_n])
+	if grew.is_empty():
+		return
+	_hotbar_sig = ""
+	_refresh()
+	for uidv in grew:
+		var card: Control = _hotbar_card_by_uid(int(uidv))
+		if card == null:
+			continue
+		if card.has_method("play_cube_stat_pop"):
+			card.play_cube_stat_pop()
+		elif card.has_method("play_update_pulse"):
+			card.play_update_pulse("mint")
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.08).timeout
+
+
+func _use_cube_devour(it: Dictionary) -> void:
+	if facing_index < 0 or facing_index >= wheel.size():
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("kind", "")) != "monster" or _monster_shrouded(m):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	if _defeat_blocked(m):
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+			sfx.play("metal_latch", -14.0)
+		return
+	var cube_hp: int = _cube_curse_hp(it)
+	var cube_atk: int = _cube_curse_atk(it)
+	if int(m.get("hp", 99)) >= cube_hp:
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	_skip_cube_curse_grow = true
+	if _undying(m):
+		## Same as Boot: Keep the Defeat item, chip 1 HP; lethal → normal slay (no replace).
+		_log("on_item_use", str(it["name"]))
+		_log("on_resolve", "undying")
+		await _lich_keep_defeat_item(it)
+		if await _lich_chip_defeat(facing_index):
+			await _begin_slay()
+		return
+	await _cube_devour_replace_facing(it, cube_atk, cube_hp)
+
+
+func _cube_devour_replace_facing(it: Dictionary, cube_atk: int, cube_hp: int) -> void:
+	var seat: int = facing_index
+	if seat < 0 or seat >= wheel.size():
+		return
+	var token: int = _undo_gen
+	await _play_cube_devour_fx(it, seat)
+	if _undo_stale(token) or hp <= 0:
+		return
+	## On Defeat rewards, skip Collector second bag (same as Bag remove).
+	await _on_owner_defeated(seat, true)
+	if _undo_stale(token) or hp <= 0:
+		return
+	if await _try_phoenix_cycle(seat):
+		## Phoenix rewrote the seat — still overwrite with Cube after cycle settles.
+		pass
+	if _undo_stale(token) or hp <= 0:
+		return
+	if seat < 0 or seat >= wheel.size():
+		return
+	## Play onto the wheel: discard without copy.
+	_cube_curse_suppress_copy = true
+	it["spent"] = true
+	it["keep_after"] = false
+	await _count_item_use()
+	_log("on_item_use", str(it.get("name", "Gelatinous Cube")))
+	_log("on_resolve", "cube devour replace")
+	var uid: int = int(it.get("uid", -1))
+	await _toss_item(uid, false, false, true, true)
+	_cube_curse_suppress_copy = false
+	if _undo_stale(token) or hp <= 0:
+		return
+	var slot: String = str(wheel[seat].get("slot", SLOT_ORDER[seat] if seat < SLOT_ORDER.size() else str(seat)))
+	var seated: Dictionary = _make_monster("gelatinous_cube")
+	seated["slot"] = slot
+	seated["atk"] = cube_atk
+	seated["hp"] = cube_hp
+	seated["hp_max"] = maxi(int(seated.get("hp_max", cube_hp)), cube_hp)
+	seated["cube_entered"] = true
+	seated["spin_locked"] = false
+	seated["delve_hole"] = false
+	seated["defeat_rewards_done"] = false
+	wheel[seat] = seated
+	facing_index = seat
+	_sync_wheel_stats()
+	if wheel_view:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, seat, "none")
+		if wheel_view.has_method("pulse_arrive"):
+			wheel_view.pulse_arrive(seat)
+	phase = "fighting"
+	_show_fight_portrait()
+	_refresh()
+	_undo_arm()
+
+
+func _cube_fx_frames(stem: String) -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames(stem)
+	else:
+		frames = DUNGEON_ART.new().fx_frames(stem)
+	return frames
+
+
+func _play_cube_devour_fx(it: Dictionary, seat: int) -> void:
+	## Pixel pack: cube_devour_f0..f6 @ ~12 FPS. Leap arc is tweened (frames are centered).
+	## f1–f2 rise, f3 dive onto seat, f4–f6 settle; hide/swap target when f4 lands.
+	var from: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if from == Vector2.ZERO:
+		from = _hotbar_card_global(int(it.get("uid", -1)))
+	var to: Vector2 = _slice_from(seat)
+	if to == Vector2.ZERO:
+		to = _cloud_seat_center(seat)
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"item.cube_devour")
+	else:
+		_sfx_ability("gelatinous_cube")
+	await _announce_slice(seat, from if from != Vector2.ZERO else Vector2.INF, false, false)
+	var frames: Array = _cube_fx_frames("cube_devour")
+	if frames.is_empty() or from == Vector2.ZERO or to == Vector2.ZERO or _qa_instant():
+		## Fallback: live Cube sprite arc + flash.
+		var tex: Texture2D = null
+		if art != null and art.has_method("monster_still"):
+			tex = art.monster_still("gelatinous_cube")
+		if tex == null:
+			tex = tex_by_monster.get("gelatinous_cube", null)
+		if tex == null:
+			tex = _item_icon_tex(it)
+		if tex != null and from != Vector2.ZERO and to != Vector2.ZERO and not _qa_instant():
+			await _fly_courier(tex, from, to, 0.42, -1.0, 0.35)
+		_flash_screen(Color("6ec6a0"), 0.22)
+		if wheel_view != null and wheel_view.has_method("punch_hp"):
+			wheel_view.punch_hp(seat)
+		return
+	## 7 frames @ 12 FPS ≈ 580 ms. Arc lands by f3 (~250 ms); f4 hide at ~333 ms.
+	const FPS := 12.0
+	const SCALE := 3.5
+	var frame_s: float = 1.0 / FPS
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, SCALE, FPS, false, 52)
+	if spr == null:
+		_flash_screen(Color("6ec6a0"), 0.22)
+		return
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -72.0)
+	var tw := create_tween()
+	## Rise through f1–f2, dive to seat by f3.
+	tw.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(spr):
+				return
+			var p: Vector2 = JUICE.bezier2(from, mid, to, t)
+			spr.global_position = p,
+		0.0,
+		1.0,
+		frame_s * 3.0
+	)
+	## Hide the facing enemy once f4 lands (splat / engulf).
+	tw.tween_callback(func() -> void:
+		if wheel_view != null:
+			if wheel_view.has_method("play_slay"):
+				wheel_view.play_slay(seat, true)
+			elif wheel_view.has_method("punch_hp"):
+				wheel_view.punch_hp(seat)
+	)
+	## Hold on seat through f4–f6.
+	tw.tween_interval(frame_s * 4.0)
+	await _await_bound_tween(tw)
+	if is_instance_valid(spr) and spr.is_playing():
+		var t0: float = Time.get_ticks_msec() / 1000.0
+		while is_instance_valid(spr) and spr.is_playing():
+			if (Time.get_ticks_msec() / 1000.0) - t0 > 0.25:
+				break
+			await get_tree().process_frame
+	_flash_screen(Color("6ec6a0"), 0.16)
+
+
+func _cube_triumph_discard_at_rest() -> void:
+	## Rest entry: discard leftover Cube Curses without spawning copies. Not Bag auto-play.
+	var snaps: Array = []
+	var centers: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _is_cube_curse_item(it):
+			continue
+		snaps.append(it.duplicate(true))
+		var uid: int = int(it.get("uid", -1))
+		var at: Vector2 = _item_card_global(uid)
+		if at == Vector2.ZERO:
+			at = _hotbar_card_global(uid)
+		centers.append(at)
+	if snaps.is_empty():
+		return
+	_cube_curse_suppress_copy = true
+	_log("discard", "Cube triumphant")
+	_play_cube_triumph_fx(centers)
+	for snap_v in snaps:
+		if typeof(snap_v) != TYPE_DICTIONARY:
+			continue
+		var snap: Dictionary = snap_v
+		var uid2: int = int(snap.get("uid", -1))
+		if uid2 < 0:
+			continue
+		_remove_item_now(uid2)
+		if not _echo_resolving:
+			_remember_discard(snap)
+		## Suppress Cube copy; Recycler / Echo still see the leave.
+		_recycle_after_gone(snap)
+	_cube_curse_suppress_copy = false
+	_hotbar_sig = ""
+	_refresh()
+
+
+func _play_cube_triumph_fx(centers: Array = []) -> void:
+	## Pixel pack: cube_triumph_f0..f4 @ ~12 FPS / ~415 ms + cube_triumph_discard.ogg
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"item.cube_triumph")
+	elif sfx:
+		sfx.play("confirm_big", -6.0)
+		sfx.play("pluck", -8.0, 1.2)
+	_flash_screen(Color("e8c36a"), 0.34)
+	if _qa_instant():
+		return
+	var frames: Array = _cube_fx_frames("cube_triumph")
+	if frames.is_empty():
+		return
+	var spots: Array = []
+	for c in centers:
+		if typeof(c) == TYPE_VECTOR2 and (c as Vector2) != Vector2.ZERO and (c as Vector2).is_finite():
+			spots.append(c)
+	if spots.is_empty():
+		spots.append(_hotbar_empty_slot_global() if has_method("_hotbar_empty_slot_global") else Vector2.ZERO)
+	for at_v in spots:
+		var at: Vector2 = at_v
+		if at == Vector2.ZERO or not at.is_finite():
+			continue
+		FX_ONESHOT.play(self, frames, at, 4.0, 12.0, false, 50)
+
+
 func _cube_ask_feed() -> void:
 	await _cube_eat_highest()
 
@@ -28864,11 +29544,13 @@ func _upgrade_item(uid: int) -> void:
 	var new_id: String = str(pool[rng.randi() % pool.size()])
 	pending_feed = {}
 	_cube_line = ""
+	var before: Dictionary = it.duplicate(true)
 	var fresh: Dictionary = _make_item(new_id)
 	for i in hotbar.size():
 		if int(hotbar[i].get("uid", -1)) == uid:
 			hotbar[i] = fresh
 			break
+	_cube_curse_note_transformed(before)
 	_log("on_spin", "upgrade %s → %s" % [str(it.get("name", "?")), str(fresh.get("name", new_id))])
 	_refresh()
 	await _play_item_transform(int(fresh.get("uid", uid)))
@@ -28943,7 +29625,9 @@ func _commit_after_item_use() -> void:
 		return
 	_after_item_use_armed = false
 	items_used_this_combat += 1
+	## Counting Beads (retired) still share beads_step. Live Abacus advances per card.
 	beads_step = (beads_step % BEADS_CYCLE) + 1
+	_advance_abacus_steps()
 	_pulse_abacus_bead_clack()
 	_log("var", "items this combat %s" % items_used_this_combat)
 	_flip_alt_sais()
@@ -28959,6 +29643,7 @@ func _commit_after_item_use() -> void:
 			return
 	await _amalgam_after_use()
 	await _scaredcrow_after_use()
+	await _cube_curse_grow_on_item_use()
 	_sync_wheel_stats()
 	_sync_intent_plate()
 
@@ -31264,6 +31949,9 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
 	var cid: String = str(it.get("card_id", "")).strip_edges()
+	## Ofuda flies after bleed to a random Neighbor — custom path in _use_ofuda / ofuda_fan_snap.
+	if cid == "ofuda":
+		return
 	var frames: Array = []
 	if art != null and art.has_method("item_projectile_frames"):
 		frames = art.item_projectile_frames(cid)
@@ -31569,8 +32257,24 @@ func _crowbar_defeat_draw(from: Vector2) -> void:
 		card.bounce()
 
 
+func _abacus_step_of(it: Dictionary) -> int:
+	return clampi(int(it.get("abacus_step", 1)), 1, BEADS_CYCLE)
+
+
+func _advance_abacus_steps() -> void:
+	## Every counted item use advances each Abacus in hand on its own 1–5 counter.
+	for held in hotbar:
+		if typeof(held) != TYPE_DICTIONARY:
+			continue
+		if str(held.get("card_id", "")) != "abacus":
+			continue
+		if bool(held.get("spent", false)):
+			continue
+		held["abacus_step"] = (_abacus_step_of(held) % BEADS_CYCLE) + 1
+
+
 func _pulse_abacus_bead_clack() -> void:
-	## Any item use advances beads_step — Abacus in hand gets a bead-clack tick.
+	## After each Abacus counter ticks — bead-clack on every Abacus face in hand.
 	for held in hotbar:
 		if typeof(held) != TYPE_DICTIONARY:
 			continue
@@ -31748,6 +32452,93 @@ func _neighbor_indices() -> Array[int]:
 		if str(wheel[j].get("kind", "")) == "monster":
 			out.append(j)
 	return out
+
+
+## Ofuda / Crossbow living gate: Neighbors with hp > 0.
+func _ofuda_living_neighbors() -> Array[int]:
+	var out: Array[int] = []
+	for i in _neighbor_indices():
+		if i < 0 or i >= wheel.size():
+			continue
+		if int(wheel[i].get("hp", 0)) > 0:
+			out.append(i)
+	return out
+
+
+## Ofuda: bleed 1 → rng living Neighbor → talisman FX → flat Attack 2 → Heal 3 on Defeat → Keep.
+func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
+	var living: Array[int] = _ofuda_living_neighbors()
+	if living.is_empty():
+		_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	var bleed_n: int = maxi(1, int(ops.get("bleed", 1)))
+	var atk_n: int = maxi(0, int(ops.get("n", 2)))
+	var heal_n: int = maxi(0, int(ops.get("heal", 3)))
+	## 1) Lose HP first. Lethal bleed / potion path owns the outcome — no Attack/Heal after.
+	if await _bleed(bleed_n):
+		it["spent"] = true
+		it["keep_after"] = true
+		await _count_item_use()
+		_toss_item(int(it["uid"]), true)
+		return
+	## 2) Pick a random living Neighbor (force keys for selftests).
+	var pick: int = -1
+	if it.has("_force_neighbor"):
+		pick = int(it.get("_force_neighbor", -1))
+		it.erase("_force_neighbor")
+	elif it.has("_force_neighbor_index"):
+		pick = int(it.get("_force_neighbor_index", -1))
+		it.erase("_force_neighbor_index")
+	elif it.has("_force_neighbor_id"):
+		var want_id: String = str(it.get("_force_neighbor_id", ""))
+		it.erase("_force_neighbor_id")
+		for li in living:
+			if str(wheel[li].get("card_id", "")) == want_id:
+				pick = li
+				break
+	if pick < 0 or not living.has(pick):
+		## Split index from array access so tip_smoke Kiss wiring stays green.
+		var ofuda_ri: int = rng.randi() % living.size()
+		pick = living[ofuda_ri]
+	## 3) Two talismans fan; one snaps onto the chosen seat + radiate beam.
+	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if from_pos == Vector2.ZERO:
+		from_pos = _hub_hp_pos()
+	var to_pos: Vector2 = _slice_hp_pos(pick)
+	if to_pos == Vector2.ZERO:
+		to_pos = _slice_from(pick)
+	await JUICE_ITEMS.ofuda_fan_snap(self, from_pos, to_pos, art)
+	## Seal radiate is in ofuda_fan_snap (ofuda_seal_f*); keep a thin beam for the flight path.
+	if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
+		await _radiate_line(from_pos, to_pos, Color("c23a3a"), 0.05, false, false, 0)
+	## 4) Flat Attack 2 through redirect (Bodyguard / Thorns / immunity / Undying).
+	last_item_atk = atk_n
+	var plan: Dictionary = _plan_redirect(pick, atk_n)
+	if bool(plan.get("fizzle", false)) or bool(plan.get("moved", false)):
+		await _telegraph_pass(plan.get("path", []))
+	var landed: int = int(plan.get("final", pick))
+	var amount: int = int(plan.get("amount", atk_n))
+	## head_done=true → flat 2 (no Arrow Head). skip_redirect=true → plan already applied.
+	var ended: bool = await _deal_atk_at(landed, amount, true, true, true)
+	var defeated: bool = _last_atk_defeated()
+	if not ended:
+		_log("on_item_use", str(it.get("name", "Ofuda")))
+		_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [amount, int(wheel[landed].get("hp", 0)) if landed >= 0 and landed < wheel.size() else 0])
+	## 5) Defeat → Heal 3 (capped at HP_MAX). Skip if the hit already ended the player.
+	if not ended and defeated and heal_n > 0:
+		await _present_player_heal(heal_n, it, false)
+	## 6) Standard once-per-Spin Keep.
+	it["spent"] = true
+	it["keep_after"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), true)
+	if ended:
+		return
+	_sync_wheel_stats()
+	await _slay_dead_after_watch()
 
 
 func _mark_targets(kind: String) -> Array[int]:
@@ -33830,6 +34621,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "you"), _fg("skull"), _fg("icon", "", "", "", "", "east"), _fg("heart", "3")]]
 		"pacemaker":
 			return [[_fg("icon", "2", "", "", "", "when_hurt"), _fg("heart", "+1")]]
+		"big_boulder":
+			## On Spin Attack 7 to highest HP, then Discard.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", "7")]]
 		"cursed_scroll":
 			return [[_fg("heart", "6"), _fg("icon", "", "", "", "", "bar"), _fg("icon", "", "", "", "", "spin"), _fg("heart", "−1")]]
 		"grief_jar":
@@ -33871,6 +34665,16 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("impact_loop", wreck_hit)]]
 		"crowbar":
 			return [[_fg("impact", n if n != "" else "2"), _fg("skull"), _fg("icon", "", "", "", "", "draw")]]
+		"ofuda":
+			## Lose 1 → random Neighbor Attack 2 → Keep; Defeat → Heal 3.
+			return [[
+				_fg("heart", "−1"),
+				_fg("icon", "", "", "", "", "random"),
+				_fg("impact", n if n != "" else "2"),
+				_fg("text", "Keep"),
+				_fg("skull"),
+				_fg("heart", "3"),
+			]]
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
@@ -34210,6 +35014,15 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = "Defeat"
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < hp
+		"cube_devour":
+			out["kind"] = "DEFEAT"
+			out["number"] = ""
+			out["note"] = ""
+			out["n"] = _cube_curse_hp(it)
+			out["cube_atk"] = _cube_curse_atk(it)
+			out["cube_hp"] = _cube_curse_hp(it)
+			out["tip"] = str(it.get("explainer", it.get("ability", "")))
+			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < _cube_curse_hp(it)
 		"orb":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -34430,7 +35243,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = fighting
 		"blk_cycle":
 			out["kind"] = "BLK"
-			out["n"] = beads_step
+			out["n"] = _abacus_step_of(it)
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
@@ -34454,6 +35267,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"atk_random_neighbor_keep":
+			out["n"] = int(ops.get("n", 2))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and not _ofuda_living_neighbors().is_empty()
+			out["hp_cost"] = "−1"
 		"atk_pick_n":
 			out["n"] = int(ops.get("n", 1))
 			out["number"] = str(out["n"])
@@ -35592,7 +36411,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					p[oi]["kill"] = true
 				if str(wheel[oi].get("card_id", "")) == "slime_boss":
 					p[oi]["atk"] = -od
-		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold":
+		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold", "cube_devour":
 			if bool(view.get("can_use", false)):
 				p[facing_index] = {"hp": -int(wheel[facing_index].get("hp", 0)), "kill": true}
 		"defeat_spins":
@@ -35653,6 +36472,19 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					if str(wheel[ni].get("card_id", "")) == "slime_boss":
 						nslot["atk"] = int(nslot.get("atk", 0)) - nd
 					p[ni] = nslot
+		"atk_random_neighbor_keep":
+			## Ghost every living Neighbor at flat Attack 2 (random pick resolves on use).
+			if bool(view.get("can_use", false)):
+				_ghost_hp = maxi(0, hp - 1)
+				var ofuda_n: int = int(view.get("n", 2))
+				for oi in _ofuda_living_neighbors():
+					if _atk_immune(wheel[oi]):
+						continue
+					var oslot: Dictionary = p.get(oi, {})
+					oslot["hp"] = int(oslot.get("hp", 0)) - ofuda_n
+					if int(wheel[oi].get("hp", 0)) + int(oslot.get("hp", 0)) <= 0:
+						oslot["kill"] = true
+					p[oi] = oslot
 		"atk_zero", "atk_drop":
 			if bool(view.get("can_use", false)) and not _atk_is_always(wheel[facing_index]):
 				var curz: Dictionary = p.get(facing_index, {})
@@ -35698,7 +36530,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			var cur3: Dictionary = p.get(i2, {})
 			cur3["atk"] = int(cur3.get("atk", 0)) - 1
 			p[i2] = cur3
-	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
+	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "cube_devour" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
 		for pk in p.keys():
 			if typeof(p[pk]) != TYPE_DICTIONARY:
 				continue
@@ -36249,6 +37081,16 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.boot", "Can't — this enemy has as much HP as you, or more.")
+		"cube_devour":
+			var cube_atk_v: int = _cube_curse_atk(it)
+			var cube_hp_v: int = _cube_curse_hp(it)
+			out["value"] = _value_bb("Defeat", "%s/%s" % [cube_atk_v, cube_hp_v], var_c)
+			out["equation"] = "(%s < %s)" % [_bb(hp_c, "Enemy HP"), _bb(hp_c, str(cube_hp_v))]
+			out["body"] = str(it.get("ability", ""))
+			if fighting and _defeat_blocked(m if fighting else {}):
+				out["warn"] = "Can't — this enemy cannot be Defeated."
+			elif fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — this enemy has as much HP as this, or more."
 		"orb":
 			out["value"] = _value_bb("Defeat", "", var_c)
 			out["body"] = str(it.get("ability", ""))
@@ -40393,6 +41235,11 @@ func _sync_hotbar() -> void:
 			)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
+		if card.has_method("set_cube_stats"):
+			if str(it.get("card_id", "")) == "gelatinous_cube_curse":
+				card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+			else:
+				card.set_cube_stats(-1, -1)
 		if card.has_method("set_hp_cost"):
 			card.set_hp_cost(str(view.get("hp_cost", "")))
 		if card.has_method("set_glyphs"):
@@ -40735,6 +41582,15 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 		var sai_path: String = "res://assets/dungeon/anim/sai_pair.png" if pair else "res://assets/dungeon/anim/sai_single.png"
 		if ResourceLoader.exists(sai_path):
 			return load(sai_path) as Texture2D
+	## Curse Cube reuses the live Gelatinous Cube monster sprite (no separate item PNG).
+	if sid == "gelatinous_cube_curse":
+		if art != null and art.has_method("monster_still"):
+			var cube_tex: Texture2D = art.monster_still("gelatinous_cube")
+			if cube_tex != null:
+				return cube_tex
+		var mon: Texture2D = tex_by_monster.get("gelatinous_cube", null)
+		if mon != null:
+			return mon
 	if sid == "bag_of_holding" and int(it.get("bagged_hp", 0)) > 0:
 		sid = "bag_of_holding_closed"
 	if sid == "bounty" and bool(it.get("bounty_done", false)):
@@ -40789,6 +41645,11 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 		k,
 		mark
 	)
+	if card.has_method("set_cube_stats"):
+		if str(it.get("card_id", "")) == "gelatinous_cube_curse" and echo_face.is_empty():
+			card.set_cube_stats(_cube_curse_atk(it), _cube_curse_hp(it))
+		else:
+			card.set_cube_stats(-1, -1)
 	if card.has_method("set_echo_mark") and str(it.get("card_id", "")) == "echo_bell" and art != null:
 		card.set_echo_mark(art.item_tex("echo_bell"))
 	_apply_bag_look(card, it)

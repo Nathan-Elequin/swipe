@@ -23,7 +23,7 @@ func _initialize() -> void:
 	await _feed_case("hired_hand", "hired_bribe", func(uid: int) -> void: await main._pay_hired_hand(uid))
 	await _feed_case("almighty_worm", "worm_hunger", func(uid: int) -> void: await main._feed_worm(uid))
 	await _spin_case("beggar", "shield")
-	await _spin_case("gelatinous_cube", "longbow")
+	## Gelatinous Cube no longer eats an Item on Spin (Boss Enter → Curse Item rework).
 	if failed:
 		print("ECHO_FORCED_DISCARD_FAIL")
 		quit(1)
