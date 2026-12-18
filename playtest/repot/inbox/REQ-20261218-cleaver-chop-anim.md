@@ -2,7 +2,7 @@
 id: REQ-20261218-cleaver-chop-anim
 status: open
 priority: normal
-tip_sha: b59a9ffa
+tip_sha: 01875f62
 branch: cursor/cleaver-chop-anim-cebb
 created: 2026-12-18T21:55:00Z
 created_by: cursor-cloud
