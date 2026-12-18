@@ -7461,7 +7461,7 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	if start_sz.x < 8.0:
 		start_sz = flyer.get_combined_minimum_size()
 	if start_sz.x < 8.0:
-		start_sz = Vector2(236.0, 340.0)
+		start_sz = Vector2(ITEM_CARD.SHOW_W, ITEM_CARD.SHOW_H)
 	var from_c: Vector2 = flyer.global_position + start_sz * 0.5
 	var end_sc := Vector2(dest_sz.x / start_sz.x, dest_sz.y / start_sz.y)
 	if flyer.has_method("lock_flight_look"):
@@ -43155,8 +43155,15 @@ func _tut_lift_item_plate() -> void:
 func _present_item_plate(it: Dictionary, card: Control) -> void:
 	var rule: Dictionary = _item_rule(it)
 	var shrouded: bool = bool(it.get("shrouded", false))
+	## Hotbar hover swaps face glyphs for the Shift equation. Draft / soup
+	## showcase cards already print Ability on the plate — do not also force
+	## the equation on (that stacked two description blocks and overlapped).
+	var showcase_ability: bool = card != null and is_instance_valid(card) and (
+		(card.has_method("has_showcase_ability") and bool(card.call("has_showcase_ability")))
+		or (card.has_method("is_showcase") and bool(card.call("is_showcase")))
+	)
 	if card != null and is_instance_valid(card) and card.has_method("set_formula") and card.has_method("show_formula"):
-		if shrouded:
+		if shrouded or showcase_ability:
 			card.show_formula(false)
 		else:
 			card.set_formula(str(rule.get("equation", "")))
