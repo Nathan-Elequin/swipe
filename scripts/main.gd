@@ -329,6 +329,7 @@ const MONSTER_SPECIAL := {
 	"merchant": {"id": "fair_trade"},
 	"juggernaut": {"id": "gift_shield"},
 	"bounty_hunter": {"id": "gift_bounty"},
+	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -10146,6 +10147,7 @@ func _make_monster(id: String) -> Dictionary:
 		"rage_step": 0,
 		"outburst": 0,
 		"rage_fire": false,
+		"blood_diamond_immune": false,
 		"silenced": false,
 		"wick_bonus": 0,
 		"egg_atk": 0,
@@ -10436,6 +10438,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	## Kiss of Death keeps Wraith Lifelink text after formula refresh.
 	if str(s.get("special_id", "")) == "lifelink" and id != "wraith":
 		_paint_kiss_lifelink(s)
+	## Blood Diamond keeps Immune title/text after Uncut Gems flips.
+	if id == "blood_diamond":
+		_paint_blood_diamond_ability(s)
 	if id == "skeleton":
 		## Echo is the only Spin overwrite. Keep the current number through
 		## refreshes so Martyr/Fairy gifts stay until the next Spin replaces them.
@@ -10759,6 +10764,11 @@ func _sync_wheel_stats() -> void:
 			wheel[i]["junkie_aura"] = false
 		if str(wheel[i].get("card_id", "")) == "berserker":
 			wheel[i]["rage_fire"] = (not _is_silenced(wheel[i])) and int(wheel[i].get("outburst", 0)) > 0
+		## Blood Diamond Immune badge — hide while Silenced / Nope'd (ability off).
+		if str(wheel[i].get("card_id", "")) == "blood_diamond":
+			wheel[i]["immune_badge"] = _blood_diamond_immune_active(wheel[i])
+		else:
+			wheel[i]["immune_badge"] = false
 	_sync_plague_poison()
 	_mark_vars()
 	_phantom_paint_covers()
@@ -18613,9 +18623,9 @@ func _note_discard_for_knucklers(leaving_uid: int, also_leaving: Dictionary = {}
 		it["knucklers_n"] = _knucklers_n(it) + 1
 
 
-func _defeat_blocked(_m: Dictionary) -> bool:
-	# Gargoyle only petrifies; Defeat items (Boot, Orb, …) work like any other monster.
-	return false
+func _defeat_blocked(m: Dictionary) -> bool:
+	# Blood Diamond Immune: Defeat items fizzle (Boot, Orb, Hex, …). Gargoyle is separate.
+	return _blood_diamond_immune_active(m)
 
 
 func _bag_threshold(it: Dictionary) -> int:
@@ -24037,6 +24047,10 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 		_venom_veins_on_hp_lost(hearts)
 	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
 	await _pain_mail_discard_all()
+	## Blood Diamond Uncut Gems: any real hearts lost while it is on the wheel.
+	var did_lose_hearts: bool = (hearts > 0) if hearts >= 0 else (n > 0)
+	if did_lose_hearts:
+		await _blood_diamond_on_hp_lost()
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
 
 
@@ -27140,7 +27154,92 @@ func _is_silenced(who) -> bool:
 
 func _atk_immune(s: Dictionary) -> bool:
 	# Goblin's printed rule. Quiet Bell and Kiss both remove it.
-	return str(s.get("card_id", "")) == "goblin" and not _is_silenced(s)
+	# Blood Diamond Immune also blocks Attack once Uncut Gems has flipped.
+	if str(s.get("card_id", "")) == "goblin" and not _is_silenced(s):
+		return true
+	return _blood_diamond_immune_active(s)
+
+
+func _blood_diamond_immune_active(s: Dictionary) -> bool:
+	return (
+		str(s.get("card_id", "")) == "blood_diamond"
+		and bool(s.get("blood_diamond_immune", false))
+		and not _is_silenced(s)
+	)
+
+
+func _paint_blood_diamond_ability(s: Dictionary) -> void:
+	if str(s.get("card_id", "")) != "blood_diamond":
+		return
+	if _is_quiet_belled(s):
+		return
+	if bool(s.get("blood_diamond_immune", false)) and not _is_silenced(s):
+		s["call_name"] = "Immune"
+		s["ability"] = "Immune to Attack and Defeat effects."
+		s["special_text"] = "Immune to Attack and Defeat effects."
+		s["explainer"] = "Immune to Attack and Defeat effects."
+		s["reminder"] = "Immune to Attack and Defeat effects."
+		s["special_id"] = "uncut_gems"
+		s["log_hint"] = "Immune to Attack and Defeat"
+	else:
+		var card: Dictionary = monsters_by_id.get("blood_diamond", {})
+		s["call_name"] = MONSTER_LINES.call_of("blood_diamond", card)
+		s["ability"] = str(card.get("ability", ""))
+		s["special_text"] = str(card.get("ability", ""))
+		s["explainer"] = str(card.get("explainer", ""))
+		s["reminder"] = MONSTER_LINES.reminder_of("blood_diamond", card)
+		s["special_id"] = "uncut_gems"
+		s["log_hint"] = str(card.get("log_hint", ""))
+
+
+## Real player HP loss while Blood Diamond is on the wheel flips Uncut Gems → Immune.
+func _blood_diamond_on_hp_lost() -> void:
+	var flipped: Array[int] = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "blood_diamond":
+			continue
+		if str(s.get("kind", "")) != "monster":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if bool(s.get("blood_diamond_immune", false)):
+			continue
+		if _is_silenced(s):
+			continue
+		s["blood_diamond_immune"] = true
+		_paint_blood_diamond_ability(s)
+		wheel[i] = s
+		flipped.append(i)
+	if flipped.is_empty():
+		return
+	_sync_wheel_stats()
+	for i in flipped:
+		await _blood_diamond_present_immune(i)
+	_refresh()
+
+
+func _blood_diamond_present_immune(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	if str(wheel[index].get("card_id", "")) != "blood_diamond":
+		return
+	await _announce_slice(index, _slice_from(index))
+	var at: Vector2 = _slice_from(index)
+	if at == Vector2.ZERO or not at.is_finite():
+		at = _slice_hp_pos(index)
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("blood_diamond_immune")
+	var skip_fx: bool = _qa_instant() \
+		or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)) \
+		or frames.is_empty() \
+		or at == Vector2.ZERO \
+		or not at.is_finite()
+	if skip_fx:
+		return
+	## 6 frames @ ~12 FPS (~83 ms).
+	await FX_ONESHOT.await_play(get_tree(), self, frames, at, 4.0, 12.0, 50)
 
 
 func _has_unique_ability(id: String) -> bool:

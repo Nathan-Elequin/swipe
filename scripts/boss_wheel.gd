@@ -344,6 +344,7 @@ var _poison_clear_t: Dictionary = {}
 var _nope_badge_scale: Dictionary = {}
 var _nope_clear_t: Dictionary = {}
 var _nope_badge_frames: Array = []
+var _immune_badge_tex: Texture2D = null
 var _aura_glyphs: Dictionary = {}
 var _bond_anim: Dictionary = {}
 var _bond_prev: Dictionary = {}
@@ -3756,6 +3757,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	## Wand of Nope temporary seat badge (same footprint as poison drip).
 	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
 		_draw_nope_badge(port_pos, plate_r, dim, i, s)
+	## Blood Diamond Immune badge (top-right of wheel sprite once Uncut Gems flips).
+	if bool(s.get("immune_badge", false)) and str(s.get("card_id", "")) == "blood_diamond":
+		_draw_immune_badge(port_pos, plate_r, dim)
 	var sid: String = str(s.get("special_id", ""))
 	if sid != "" and tex_special.has(sid) and _wheel_tex(i) == null:
 		var st: Texture2D = tex_special[sid]
@@ -4191,6 +4195,19 @@ func _draw_nope_badge(port_pos: Vector2, plate_r: float, dim: float, i: int, s: 
 	else:
 		## Fallback circle if art failed to load.
 		draw_circle(badge_pos, 11.0 * sc, Color(0.55, 0.28, 0.78, 0.92 * a))
+
+
+func _draw_immune_badge(port_pos: Vector2, plate_r: float, dim: float) -> void:
+	if _immune_badge_tex == null:
+		_immune_badge_tex = load("res://assets/ui/icons/immune_badge.png") as Texture2D
+	## Native 24×24 at top-right of the seated sprite (Pixel mockup: badge beside 2x seat).
+	var badge_pos: Vector2 = port_pos + Vector2(plate_r * 0.58, -plate_r * 0.62)
+	var sz := Vector2(24, 24)
+	if _immune_badge_tex != null:
+		draw_texture_rect(_immune_badge_tex, Rect2(badge_pos - sz * 0.5, sz), false, Color(1, 1, 1, dim))
+	else:
+		draw_circle(badge_pos, 10.0, Color(0.75, 0.92, 1.0, 0.9 * dim))
+		draw_arc(badge_pos, 10.0, 0.0, TAU, 16, Color("100e0c", dim), 1.5, true)
 
 
 func nope_badge_gain(index: int) -> void:
