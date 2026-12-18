@@ -1,5 +1,5 @@
 extends SceneTree
-## Big Boulder locked cases: passive/unclickable, highest-HP + random tiebreak,
+## The Boulder (id big_boulder) locked cases: passive/unclickable, highest-HP + random tiebreak,
 ## _deal_atk_at hooks (Prism / Needleback / Bodyguard), Keep when 0 living,
 ## 2+ boulders sequential re-pick, facing Defeat skips Oligarch Wealth Tax,
 ## Discard after fire.
@@ -83,6 +83,9 @@ func _initialize() -> void:
 	var ops: Dictionary = main.items_by_id["big_boulder"].get("ops", {})
 	if str(ops.get("kind", "")) != "passive" or int(ops.get("n", 0)) != 7:
 		_fail("ops should be passive n=7, got %s" % str(ops))
+	var display_name: String = str(main.items_by_id["big_boulder"].get("name", ""))
+	if display_name != "The Boulder":
+		_fail("display name should be The Boulder, got %s" % display_name)
 	var ability: String = str(main.items_by_id["big_boulder"].get("ability", ""))
 	if ability.find("ATK") >= 0 or ability.find("atk") >= 0:
 		_fail("ability must not show ATK/atk: %s" % ability)
@@ -95,7 +98,7 @@ func _initialize() -> void:
 	var boulder_i: int = src.find("await _apply_big_boulder_on_spin()")
 	var olig_i: int = src.find("await _apply_oligarch_on_spin()")
 	if boom_i < 0 or boulder_i < 0 or olig_i < 0 or not (boom_i < boulder_i and boulder_i < olig_i):
-		_fail("On-Spin order must be Boomerang → Big Boulder → Oligarch")
+		_fail("On-Spin order must be Boomerang → The Boulder → Oligarch")
 	else:
 		_ok("on_spin_order")
 

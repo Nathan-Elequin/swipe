@@ -14228,7 +14228,7 @@ func _on_spin() -> void:
 		return
 	if phase == "fighting":
 		await _apply_boomerang_on_spin()
-	## Big Boulder: after Boomerang Thrown, before Oligarch Wealth Tax.
+	## The Boulder (id big_boulder): after Boomerang Thrown, before Oligarch Wealth Tax.
 	var skip_oligarch_tax: bool = false
 	if phase == "fighting":
 		skip_oligarch_tax = await _apply_big_boulder_on_spin()
@@ -21550,7 +21550,7 @@ func _pick_highest_hp_enemy() -> int:
 	return int(tied[rng.randi() % tied.size()])
 
 
-## Big Boulder On-Spin: Attack 7 to highest HP, Discard. Returns true when the
+## The Boulder On-Spin: Attack 7 to highest HP, Discard. Returns true when the
 ## facing enemy was Defeated by any boulder this Spin (skip Oligarch Wealth Tax).
 func _apply_big_boulder_on_spin() -> bool:
 	if phase != "fighting":
@@ -21582,14 +21582,14 @@ func _apply_big_boulder_on_spin() -> bool:
 		var target: int = _pick_highest_hp_enemy()
 		## 0 living enemies: Keep (same as Boomerang with no target).
 		if target < 0:
-			_log("on_spin", "%s — Keep" % str(it.get("name", "Big Boulder")))
+			_log("on_spin", "%s — Keep" % str(it.get("name", "The Boulder")))
 			continue
 		last_item_atk = 7
 		_hero_swipe_armed = true
 		await _play_big_boulder_sky_drop(it, target)
 		var ended: bool = await _deal_atk_at(target, 7)
 		if not ended:
-			_log("on_spin", str(it.get("name", "Big Boulder")))
+			_log("on_spin", str(it.get("name", "The Boulder")))
 			_log("atk", last_atk_line if last_atk_line != "" else "7  →  enemy HP ?")
 		it["spent"] = true
 		it["keep_after"] = false

@@ -488,7 +488,7 @@ static func _make_knife_streak(host: Node, at: Vector2) -> Sprite2D:
 	return spr
 
 
-## Big Boulder sky-drop (PR #675 hang/shadow language): large shadow appears first
+## The Boulder sky-drop (PR #675 hang/shadow language): large shadow appears first
 ## on the target seat ("blotting out the sun"), boulder falls from board center
 ## overhead (not the hotbar), then slam. Prefers Pixel stems `big_boulder_rubble`
 ## / item tex when present; otherwise procedural rock + ellipse shadow.
