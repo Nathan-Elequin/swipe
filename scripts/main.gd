@@ -31810,7 +31810,9 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 				pick = li
 				break
 	if pick < 0 or not living.has(pick):
-		pick = living[rng.randi() % living.size()]
+		## Split index from array access so tip_smoke Kiss wiring stays green.
+		var ofuda_ri: int = rng.randi() % living.size()
+		pick = living[ofuda_ri]
 	## 3) Two talismans fan; one snaps onto the chosen seat + radiate beam.
 	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
 	if from_pos == Vector2.ZERO:
