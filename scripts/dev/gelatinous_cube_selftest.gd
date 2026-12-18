@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await _case_grow_on_item_use()
 	await _case_discard_and_transform_copy()
 	await _case_play_replace()
+	await _case_play_replace_scaled_8()
 	await _case_triumph_no_copy()
 	await _case_undo_roundtrip()
 	if failed:
@@ -72,7 +73,14 @@ func _contracts() -> bool:
 	var card := FileAccess.get_file_as_string("res://scripts/item_card.gd")
 	bad = _check("item_card set_cube_stats", card.find("func set_cube_stats(") >= 0) or bad
 	bad = _check("item_card play_cube_stat_pop", card.find("func play_cube_stat_pop(") >= 0) or bad
+	bad = _check("item_card corner pips", card.find("CubeAtkPip") >= 0 and card.find("heart_full.png") >= 0) or bad
+	bad = _check("item_card boss plate", card.find("func _cube_boss_plate(") >= 0) or bad
+	bad = _check("item_card hides face on cube", card.find("not _cube_stats_on") >= 0) or bad
+	bad = _check("devour locks scaled stats", src.find('seated["hp_locked"] = true') >= 0 and src.find('seated["atk_locked"] = true') >= 0 and src.find('seated["atk_innate"] = cube_atk') >= 0) or bad
 	bad = _check("live cube png", FileAccess.file_exists("res://assets/dungeon/extra/gelatinous_cube.png")) or bad
+	bad = _check("atk burst pip art", FileAccess.file_exists("res://assets/ui/icons/atk_burst_single_s24_2x.png")) or bad
+	bad = _check("hp heart art", FileAccess.file_exists("res://assets/ui/hub/heart_full.png")) or bad
+	bad = _check("skull pip art", FileAccess.file_exists("res://assets/ui/icons/pips/pip_skull_s24_2x.png")) or bad
 	bad = _check("devour f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_devour_f0.png")) or bad
 	bad = _check("devour f6", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_devour_f6.png")) or bad
 	bad = _check("triumph f0", FileAccess.file_exists("res://assets/dungeon/fx/monsters/gelatinous_cube/cube_triumph_f0.png")) or bad
@@ -254,6 +262,61 @@ func _case_play_replace() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var body := _func_body(src, "_use_cube_devour", 1200)
 	_check("lich guard in devour", body.find("_undying") >= 0 and body.find("_lich_keep_defeat_item") >= 0)
+
+
+func _case_play_replace_scaled_8() -> void:
+	## Grow 5/5 → 8/8 via three other item uses, then devour: seated Cube stays 8/8 after sync.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
+		_check("scaled8 stage", false)
+		return
+	lib.set_face(3, 3)
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 5, 5)
+	main.hp = 12
+	main._refresh()
+	for i in range(3):
+		var shield: Dictionary = _find_id("shield")
+		if shield.is_empty():
+			main.hotbar.append(main._make_item("shield"))
+			main._refresh()
+			shield = _find_id("shield")
+		if shield.is_empty():
+			_check("scaled8 missing shield #%d" % (i + 1), false)
+			return
+		shield["spent"] = false
+		var ouid: int = int(shield.get("uid", -1))
+		if not await lib.run(func() -> void: await main._use_item(ouid)):
+			_check("scaled8 use shield #%d" % (i + 1), false)
+			return
+		cube = _find_id("gelatinous_cube_curse")
+		if cube.is_empty():
+			_check("scaled8 cube still in hand after use #%d" % (i + 1), false)
+			return
+	cube = _find_id("gelatinous_cube_curse")
+	_check("scaled8 curse is 8/8", int(cube.get("cube_atk", 0)) == 8 and int(cube.get("cube_hp", 0)) == 8)
+	lib.set_face(3, 3)
+	cube = _find_id("gelatinous_cube_curse")
+	main._refresh()
+	var view: Dictionary = main._item_view(cube)
+	_check("scaled8 playable vs hp 3", bool(view.get("can_use", false)))
+	_check("scaled8 face number is HP", str(view.get("number", "")) == "8")
+	var seat: int = main.facing_index
+	var uid: int = int(cube.get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_item(uid)):
+		_check("scaled8 play use", false)
+		return
+	_check("scaled8 facing defeated / replaced", str(main.wheel[seat].get("card_id", "")) == "gelatinous_cube")
+	_check("scaled8 atk 8", int(main.wheel[seat].get("atk", 0)) == 8)
+	_check("scaled8 hp 8", int(main.wheel[seat].get("hp", 0)) == 8)
+	_check("scaled8 hp_max 8", int(main.wheel[seat].get("hp_max", 0)) == 8)
+	_check("scaled8 hp_locked", bool(main.wheel[seat].get("hp_locked", false)))
+	_check("scaled8 atk_locked", bool(main.wheel[seat].get("atk_locked", false)))
+	_check("scaled8 atk_innate 8", int(main.wheel[seat].get("atk_innate", 0)) == 8)
+	## Formula refresh must not snap Boss catalog 5/5 back onto the seated Cube.
+	main._sync_wheel_stats()
+	_check("scaled8 after sync atk 8", int(main.wheel[seat].get("atk", 0)) == 8)
+	_check("scaled8 after sync hp 8", int(main.wheel[seat].get("hp", 0)) == 8)
+	_check("scaled8 after sync hp_max 8", int(main.wheel[seat].get("hp_max", 0)) == 8)
 
 
 func _case_triumph_no_copy() -> void:
