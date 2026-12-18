@@ -950,6 +950,11 @@ func monster_slash_frames(card_id: String) -> Array:
 	## PNG-only ships left cut-ins on frozen facing). Else facing, then wheel.
 	## Empty → caller uses monster_still punch-in.
 	var id: String = str(card_id).strip_edges()
+	## Shark slash plates crop through the head. Facing idle is the full fish.
+	if id == "shark":
+		var shark_face: Array = _facing_strip(id)
+		if not shark_face.is_empty():
+			return shark_face
 	var slash: Array = _slash_strip(id)
 	if not slash.is_empty():
 		return slash

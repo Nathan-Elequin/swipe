@@ -38152,11 +38152,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 	# Spin-locked hotbar strings (Direction A aura kit) — exact; do not rewrite.
 	if bool(it.get("basilisk_stone", false)):
-		out["warn"] = "Petrified while the Basilisk remains"
+		out["warn"] = UxStyle.paint("Petrified while the Basilisk remains")
 	elif int(it.get("petrify_n", 0)) > 0:
-		out["warn"] = "Petrify — Unplayable."
+		out["warn"] = UxStyle.paint("Petrify — Unplayable.")
 	elif bool(it.get("petrified", false)):
-		out["warn"] = "Petrify — Unplayable until your next Spin."
+		out["warn"] = UxStyle.paint("Petrify — Unplayable until your next Spin.")
 	elif _item_is_gazed(it):
 		out["warn"] = "Gazed. Using this Petrifies the others."
 	elif bool(it.get("decay_marked", false)):
@@ -38234,7 +38234,7 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		out["call"] = nope_lab
 		return out
 	if id == "gargoyle" and _shift_held:
-		out["warn"] = "Petrify — becomes Unplayable until your next Spin."
+		out["warn"] = UxStyle.paint("Petrify — Unplayable until your next Spin.")
 	var hide_owner_math: bool = id == "golem" or id == "wizard"
 	if hide_owner_math:
 		out["reminder"] = ""

@@ -7476,7 +7476,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "refined",
-			"review_note": "'Petrify' should show the tooltip: 'Petrify' - Unplayable until your next Spin",
+			"review_note": "",
 			"status": "todo",
 			"tier": 2,
 			"type": "M"
@@ -9282,7 +9282,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Slash portrait is cropped strangely (his body/face is cut off), should be recentered so we can see him",
+			"review_note": "",
 			"status": "live",
 			"tier": 2,
 			"type": "M"

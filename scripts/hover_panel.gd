@@ -301,18 +301,24 @@ func show_rule(
 		col.add_child(b)
 	_pin_always = false
 	if warn != "":
-		var w := Label.new()
-		w.text = warn
-		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var w := RichTextLabel.new()
+		w.bbcode_enabled = true
+		w.fit_content = true
+		w.scroll_active = false
 		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		w.add_theme_font_size_override("font_size", 15)
+		w.meta_underlined = false
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		w.add_theme_font_size_override("normal_font_size", 15)
+		w.add_theme_font_size_override("bold_font_size", 15)
 		var flee_def: bool = warn.strip_edges().to_lower().begins_with("flee")
 		if flee_def:
-			w.add_theme_color_override("font_color", Color("e8c36a"))
+			w.add_theme_color_override("default_color", Color("e8c36a"))
 		else:
-			w.add_theme_color_override("font_color", Color("f0a0a0") if _on_dark else Color("8b1e1e"))
+			w.add_theme_color_override("default_color", Color("f0a0a0") if _on_dark else Color("8b1e1e"))
+		w.text = UxStyle.paint(warn)
 		w.custom_minimum_size = Vector2(216, 0)
-		w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wire_kw(w)
 		col.add_child(w)
 	var hint: String = str(look.get("hint", ""))
 	if hint != "":
@@ -384,6 +390,13 @@ func _autoshow_keywords(look: Dictionary = {}) -> void:
 	var ids: Array = _collect_plate_kw_ids()
 	if bool(look.get("unplayable", false)) and not ids.has("unplayable"):
 		ids.append("unplayable")
+	## Call name on the pill is a Label, not a kw: url. If that name is a keyword
+	## (Gargoyle "Petrify"), still stack its tooltip.
+	var call_chip: String = str(look.get("call_chip", "")).strip_edges()
+	if call_chip != "":
+		var call_id: String = UxStyle.def_id_of(call_chip)
+		if call_id != "" and KeywordDefs.player_shows(call_id) and not ids.has(call_id):
+			ids.append(call_id)
 	var src: String = edit_kind if edit_kind != "" else "item"
 	if ids.is_empty():
 		_kw_stack.hide_stack()
