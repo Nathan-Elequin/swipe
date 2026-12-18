@@ -1,0 +1,314 @@
+extends SceneTree
+## Gelatinous Cube Boss rework — Enter→Curse Item, +1/+1, copy, devour replace, triumph, undo.
+## Run: godot --headless --path . --script res://scripts/dev/gelatinous_cube_selftest.gd
+## Expect: GELATINOUS_CUBE_OK
+
+const LIB := preload("res://scripts/dev/every_card_lib.gd")
+const OK_MARK := "GELATINOUS_CUBE_OK"
+const FAIL_MARK := "GELATINOUS_CUBE_FAIL"
+
+var lib
+var main: Node
+var failed := false
+
+
+func _initialize() -> void:
+	lib = LIB.new()
+	if not await lib.boot(self):
+		print("FAIL main did not boot")
+		print(FAIL_MARK)
+		quit(1)
+		return
+	main = lib.main
+	failed = _contracts() or failed
+	await _case_enter_becomes_item()
+	await _case_grow_on_item_use()
+	await _case_discard_and_transform_copy()
+	await _case_play_replace()
+	await _case_triumph_no_copy()
+	await _case_undo_roundtrip()
+	if failed:
+		print(FAIL_MARK)
+		quit(1)
+		return
+	print(OK_MARK)
+	quit(0)
+
+
+func _check(label: String, ok: bool) -> bool:
+	if ok:
+		print("  ok  ", label)
+		return false
+	print("  FAIL ", label)
+	failed = true
+	return true
+
+
+func _contracts() -> bool:
+	var bad := false
+	var cat: Dictionary = _load_json("res://data/catalog.json")
+	var mon: Dictionary = _card(cat, "monsters", "gelatinous_cube")
+	var curse: Dictionary = _card(cat, "items", "gelatinous_cube_curse")
+	bad = _check("catalog cube pool4", int(mon.get("pool", -99)) == 4) or bad
+	bad = _check("catalog cube tier3", int(mon.get("tier", -99)) == 3) or bad
+	var atk: Variant = mon.get("atk", {})
+	var hp: Variant = mon.get("hp", {})
+	var atk_n: int = int(atk.get("base", -1)) if typeof(atk) == TYPE_DICTIONARY else -1
+	var hp_n: int = int(hp.get("base", -1)) if typeof(hp) == TYPE_DICTIONARY else -1
+	bad = _check("catalog cube 5/5", atk_n == 5 and hp_n == 5) or bad
+	bad = _check("catalog cube Enter ability", str(mon.get("ability", "")).find("Enter") >= 0) or bad
+	bad = _check("catalog curse pool -1", int(curse.get("pool", 0)) == -1) or bad
+	bad = _check("catalog curse ops", str((curse.get("ops", {}) as Dictionary).get("kind", "")) == "cube_devour") or bad
+	bad = _check("catalog curse is curse", bool(curse.get("curse", false))) or bad
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	bad = _check("enter helper", src.find("func _maybe_cube_enter_become_item(") >= 0) or bad
+	bad = _check("devour helper", src.find("func _use_cube_devour(") >= 0) or bad
+	bad = _check("grow helper", src.find("func _cube_curse_grow_on_item_use(") >= 0) or bad
+	bad = _check("triumph helper", src.find("func _cube_triumph_discard_at_rest(") >= 0) or bad
+	bad = _check("ITEM_OPS cube_devour", src.find('"gelatinous_cube_curse": {"kind": "cube_devour"}') >= 0) or bad
+	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
+	bad = _check("ITEM_PNG reuses cube sprite", art.find('"gelatinous_cube_curse": "res://assets/dungeon/extra/gelatinous_cube.png"') >= 0) or bad
+	bad = _check("FX hook dir", art.find("fx/items/gelatinous_cube") >= 0) or bad
+	var card := FileAccess.get_file_as_string("res://scripts/item_card.gd")
+	bad = _check("item_card set_cube_stats", card.find("func set_cube_stats(") >= 0) or bad
+	bad = _check("item_card play_cube_stat_pop", card.find("func play_cube_stat_pop(") >= 0) or bad
+	bad = _check("live cube png", FileAccess.file_exists("res://assets/dungeon/extra/gelatinous_cube.png")) or bad
+	return bad
+
+
+func _case_enter_becomes_item() -> void:
+	if not lib.stage(["gelatinous_cube", "golem", "wizard", "golem", "wizard", "golem"], "gelatinous_cube", ["shield"]):
+		_check("enter stage", false)
+		return
+	var seat: int = lib.seat_of("gelatinous_cube")
+	if seat < 0:
+		_check("enter seat", false)
+		return
+	main.wheel[seat]["cube_entered"] = false
+	main.wheel[seat]["atk"] = 5
+	main.wheel[seat]["hp"] = 5
+	var before_hand: int = main.hotbar.size()
+	await main._maybe_cube_enter_become_item(seat)
+	var curse_n: int = _count_id("gelatinous_cube_curse")
+	var still_on_wheel: bool = lib.seat_of("gelatinous_cube") >= 0 and bool(main.wheel[lib.seat_of("gelatinous_cube")].get("cube_entered", false)) == false
+	## After Enter the original seat vacates; a refill may seat a different monster.
+	var vacated_or_refilled: bool = str(main.wheel[seat].get("card_id", "")) != "gelatinous_cube" or bool(main.wheel[seat].get("cube_entered", false))
+	_check("enter grants curse item", curse_n >= 1 and main.hotbar.size() >= before_hand)
+	_check("enter vacates / does not loop", vacated_or_refilled or not still_on_wheel)
+	var it: Dictionary = _find_id("gelatinous_cube_curse")
+	_check("enter stats 5/5", int(it.get("cube_atk", 0)) == 5 and int(it.get("cube_hp", 0)) == 5)
+	## Reseat with cube_entered skips Enter→item.
+	if not lib.stage(["gelatinous_cube", "golem", "wizard", "golem", "wizard", "golem"], "gelatinous_cube", ["shield"]):
+		_check("reseat stage", false)
+		return
+	seat = lib.seat_of("gelatinous_cube")
+	main.wheel[seat]["cube_entered"] = true
+	var before2: int = _count_id("gelatinous_cube_curse")
+	await main._maybe_cube_enter_become_item(seat)
+	_check("reseat suppresses Enter", _count_id("gelatinous_cube_curse") == before2)
+
+
+func _case_grow_on_item_use() -> void:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
+		_check("grow stage", false)
+		return
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 5, 5)
+	main.hp = 10
+	main._refresh()
+	var shield_uid: int = lib.uid_of("shield")
+	if not await lib.run(func() -> void: await main._use_item(shield_uid)):
+		_check("grow: shield use", false)
+		return
+	cube = _find_id("gelatinous_cube_curse")
+	_check("grow 5/5 → 6/6", int(cube.get("cube_atk", 0)) == 6 and int(cube.get("cube_hp", 0)) == 6)
+	cube["spent"] = false
+	## Keep items also grow the Cube.
+	var shield2: Dictionary = _find_id("shield")
+	if not shield2.is_empty():
+		shield2["spent"] = false
+		shield_uid = int(shield2.get("uid", -1))
+	else:
+		## Shield discarded — grant another Attack/Block item use via longbow if needed.
+		main.hotbar.append(main._make_item("longbow"))
+		main._refresh()
+		shield_uid = lib.uid_of("longbow")
+	if not await lib.run(func() -> void: await main._use_item(shield_uid)):
+		_check("grow: second use", false)
+		return
+	cube = _find_id("gelatinous_cube_curse")
+	_check("grow → 7/7", int(cube.get("cube_atk", 0)) == 7 and int(cube.get("cube_hp", 0)) == 7)
+	## Cube's own play must not grow itself (skip flag).
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse"]):
+		_check("grow skip stage", false)
+		return
+	lib.set_face(3, 3)
+	cube = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 5, 5)
+	var cube_uid: int = int(cube.get("uid", -1))
+	var before_atk: int = 5
+	if not await lib.run(func() -> void: await main._use_item(cube_uid)):
+		_check("grow skip: cube play", false)
+		return
+	## After replace there should be no curse left to grow; if Keep somehow, stats stay.
+	var left: Dictionary = _find_id("gelatinous_cube_curse")
+	if not left.is_empty():
+		_check("cube play does not +1 itself", int(left.get("cube_atk", 0)) == before_atk)
+	else:
+		_check("cube play consumes for replace", true)
+
+
+func _case_discard_and_transform_copy() -> void:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "longbow"]):
+		_check("discard stage", false)
+		return
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 8, 8)
+	var uid: int = int(cube.get("uid", -1))
+	var before: int = _count_id("gelatinous_cube_curse")
+	await main._discard_from_hand(uid, false, false)
+	_check("discard grants scaled copy", _count_id("gelatinous_cube_curse") == before)
+	var copy: Dictionary = _find_id("gelatinous_cube_curse")
+	_check("discard copy keeps 8/8", int(copy.get("cube_atk", 0)) == 8 and int(copy.get("cube_hp", 0)) == 8)
+	## Transform grants a copy of the pre-transform Cube (Merchant upgrade / same-tier swap hooks).
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse"]):
+		_check("transform stage", false)
+		return
+	cube = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 9, 9)
+	uid = int(cube.get("uid", -1))
+	## Token tier 0 has an empty same-tier pool — bump pack_tier so Chaos/swap can transform it.
+	cube["pack_tier"] = 1
+	before = _count_id("gelatinous_cube_curse")
+	var rolled: bool = main._roll_item_same_tier(uid)
+	var scaled_copy: bool = false
+	for row in main.hotbar:
+		if str(row.get("card_id", "")) == "gelatinous_cube_curse":
+			if int(row.get("cube_atk", 0)) == 9 and int(row.get("cube_hp", 0)) == 9:
+				scaled_copy = true
+	## If the live mill has no tier-1 swap targets, still verify the transform hook directly.
+	if not rolled:
+		var snap9: Dictionary = cube.duplicate(true)
+		main._cube_curse_note_transformed(snap9)
+		scaled_copy = false
+		for row2 in main.hotbar:
+			if str(row2.get("card_id", "")) == "gelatinous_cube_curse":
+				if int(row2.get("cube_atk", 0)) == 9 and int(row2.get("cube_hp", 0)) == 9:
+					scaled_copy = true
+		_check("transform grants scaled copy", scaled_copy and _count_id("gelatinous_cube_curse") > before)
+	else:
+		_check("transform grants scaled copy", scaled_copy)
+	## Non-reentrant: granting a copy does not infinite-loop.
+	_check("copy depth settled", main._cube_curse_copy_depth == 0)
+
+
+func _case_play_replace() -> void:
+	## Unplayable when facing HP >= cube HP.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse"]):
+		_check("play stage", false)
+		return
+	lib.set_face(9, 3)
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 5, 5)
+	main._refresh()
+	var view: Dictionary = main._item_view(cube)
+	_check("unplayable when hp >= cube", not bool(view.get("can_use", true)))
+	## Playable + replace when facing HP < cube HP.
+	lib.set_face(3, 3)
+	cube = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 5, 5)
+	main._refresh()
+	view = main._item_view(cube)
+	_check("playable when hp < cube", bool(view.get("can_use", false)))
+	var seat: int = main.facing_index
+	var uid: int = int(cube.get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_item(uid)):
+		_check("play use", false)
+		return
+	_check("replaced seat is Cube", str(main.wheel[seat].get("card_id", "")) == "gelatinous_cube")
+	_check("replaced stats scaled", int(main.wheel[seat].get("atk", 0)) == 5 and int(main.wheel[seat].get("hp", 0)) == 5)
+	_check("cube_entered true", bool(main.wheel[seat].get("cube_entered", false)))
+	_check("no curse left after play", _count_id("gelatinous_cube_curse") == 0)
+	_check("turn continues fighting", main.phase == "fighting" or main.phase == "ready")
+	## Lich Defeat guard: Keep + chip path exists (source contract + undying gate).
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var body := _func_body(src, "_use_cube_devour", 1200)
+	_check("lich guard in devour", body.find("_undying") >= 0 and body.find("_lich_keep_defeat_item") >= 0)
+
+
+func _case_triumph_no_copy() -> void:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
+		_check("triumph stage", false)
+		return
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 6, 6)
+	_check("triumph starts with curse", _count_id("gelatinous_cube_curse") == 1)
+	main._cube_triumph_discard_at_rest()
+	_check("triumph removes curse", _count_id("gelatinous_cube_curse") == 0)
+	_check("triumph no copy", _count_id("gelatinous_cube_curse") == 0)
+	_check("triumph does not seat Cube", lib.seat_of("gelatinous_cube") < 0)
+
+
+func _case_undo_roundtrip() -> void:
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
+		_check("undo stage", false)
+		return
+	lib.set_face(2, 2)
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 7, 7)
+	main._undo_arm()
+	var snap: Dictionary = main._capture_run()
+	var hot: Array = snap.get("hotbar", [])
+	var found := false
+	for it in hot:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "gelatinous_cube_curse":
+			continue
+		found = int(it.get("cube_atk", 0)) == 7 and int(it.get("cube_hp", 0)) == 7
+	_check("undo capture scales cube_atk/hp", found)
+	var uid: int = int(cube.get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_item(uid)):
+		_check("undo: play before restore", false)
+		return
+	main._restore_run(snap)
+	var restored: Dictionary = _find_id("gelatinous_cube_curse")
+	_check("undo restores scaled curse", int(restored.get("cube_atk", 0)) == 7 and int(restored.get("cube_hp", 0)) == 7)
+	_check("undo restores no seated cube from play", lib.seat_of("gelatinous_cube") < 0 or not bool(main.wheel[lib.seat_of("gelatinous_cube")].get("cube_entered", false)) or str(main.wheel[main.facing_index].get("card_id", "")) != "gelatinous_cube")
+
+
+func _count_id(card_id: String) -> int:
+	var n := 0
+	for it in main.hotbar:
+		if str(it.get("card_id", "")) == card_id:
+			n += 1
+	return n
+
+
+func _find_id(card_id: String) -> Dictionary:
+	for it in main.hotbar:
+		if str(it.get("card_id", "")) == card_id:
+			return it
+	return {}
+
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+func _card(cat: Dictionary, kind: String, id: String) -> Dictionary:
+	for row in cat.get(kind, []):
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == id:
+			return row
+	return {}
+
+
+func _func_body(src: String, fname: String, lim: int) -> String:
+	var start: int = src.find("func %s(" % fname)
+	if start < 0:
+		return ""
+	return src.substr(start, lim)

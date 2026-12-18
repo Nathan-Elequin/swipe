@@ -119,6 +119,7 @@ const ITEM_UTILITY_FX := {
 	"net": "net_throw",
 	"smoke_bomb": "smoke_bomb_puff",
 	"bag_of_holding": "bag_of_holding_gulp",
+	"gelatinous_cube_curse": "cube_devour",
 	"flying_saucer": "flying_saucer_zoom",
 	## Anchor cash-out on Use (grow VFX is played from _anchor_on_move_step).
 	"anchor": "anchor_cashout",
@@ -147,6 +148,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/net",
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
+	"res://assets/dungeon/fx/items/gelatinous_cube",
 	"res://assets/dungeon/fx/items/flying_saucer",
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
@@ -248,6 +250,8 @@ const ITEM_PNG := {
 	"rust": "res://assets/dungeon/items/rust.png",
 	"bag_of_holding": "res://assets/dungeon/items/bag_of_holding.png",
 	"bag_of_holding_closed": "res://assets/dungeon/items/bag_of_holding_closed.png",
+	## Reuse live Cube monster sprite for the Curse Token Item (Pixel FX pack hooks separately).
+	"gelatinous_cube_curse": "res://assets/dungeon/extra/gelatinous_cube.png",
 	"ball_and_chain": "res://assets/dungeon/items/ball_and_chain.png",
 	"recycler": "res://assets/dungeon/items/recycler.png",
 	"orb": "res://assets/dungeon/items/orb.png",
