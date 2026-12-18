@@ -10501,23 +10501,14 @@
 			"name": "Ice Queen",
 			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
 			"ops": {},
-			"pending_fields": {
-				"card_color": {
-					"from": "auto",
-					"to": ""
-				},
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "When you Spin me, I Petrify all Attack Items.",
 			"review": "rough",
-			"review_note": "Speed up her animation by 100%",
+			"review_note": "",
 			"status": "todo",
 			"tier": 1,
 			"type": "M"

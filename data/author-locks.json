@@ -80,9 +80,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Arrow Head"
 		},
 		"item:bag_of_holding": {
@@ -128,9 +129,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Bag of Marbles"
 		},
 		"item:ball_and_chain": {
@@ -154,7 +156,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"name": "Ball & Chain"
 		},
 		"item:bandana": {
@@ -178,8 +180,11 @@
 			"name": "Bandana"
 		},
 		"item:big_boulder": {
-			"fields": [],
-			"locked_at": "",
+			"fields": [
+				"review_note",
+				"ability"
+			],
+			"locked_at": "2026-12-18",
 			"name": "The Boulder"
 		},
 		"item:blood_chalice": {
@@ -249,9 +254,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"name": "Bloody Wraps"
 		},
 		"item:bola": {
@@ -264,9 +270,10 @@
 				"card_color",
 				"ops",
 				"pool",
-				"rarity"
+				"rarity",
+				"review_note"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Bola"
 		},
 		"item:boomerang": {
@@ -322,9 +329,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"pool"
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"name": "Right Bracer"
 		},
 		"item:breastplate": {
@@ -346,9 +354,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Breastplate"
 		},
 		"item:caltrops": {
@@ -438,9 +447,10 @@
 				"atk_base",
 				"hp_base",
 				"atk_formula",
-				"hp_formula"
+				"hp_formula",
+				"review_note"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Cleaver"
 		},
 		"item:counting_beads": {
@@ -485,9 +495,10 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Crossbow"
 		},
 		"item:crowbar": {
@@ -544,9 +555,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"name": "The Boot"
 		},
 		"item:dagger": {
@@ -609,9 +621,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"name": "Great Axe"
 		},
 		"item:double_buckler": {
@@ -715,9 +728,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Fangs"
 		},
 		"item:flying_saucer": {
@@ -739,9 +753,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Flying Saucer"
 		},
 		"item:gelatinous_cube_curse": {
@@ -833,9 +848,10 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Grimoire"
 		},
 		"item:hammock": {
@@ -879,9 +895,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"name": "Revival Potion"
 		},
 		"item:helmet": {
@@ -903,9 +920,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-10-19",
+			"locked_at": "2026-12-18",
 			"name": "Helmet"
 		},
 		"item:helmet_hidden": {
@@ -947,7 +965,9 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note",
+				"review"
 			],
 			"locked_at": "2026-12-18",
 			"name": "Hex"
@@ -1006,9 +1026,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-11-19",
+			"locked_at": "2026-12-18",
 			"name": "Knucklers"
 		},
 		"item:lantern": {
@@ -1030,9 +1051,10 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Lantern"
 		},
 		"item:last_match": {
@@ -1041,9 +1063,10 @@
 				"tier",
 				"count",
 				"priority",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"name": "Paci-Fist"
 		},
 		"item:left_bracer": {
@@ -1088,9 +1111,11 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review_note",
+				"review"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Lollipop"
 		},
 		"item:longbow": {
@@ -1112,9 +1137,10 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-04",
+			"locked_at": "2026-12-18",
 			"name": "Longbow"
 		},
 		"item:love_potion": {
@@ -1163,8 +1189,8 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-11-08",
-			"name": "{lucky} Nickel"
+			"locked_at": "2026-12-18",
+			"name": "Lucky Nickel"
 		},
 		"item:marble": {
 			"fields": [
@@ -1209,9 +1235,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-18",
 			"name": "Scythe"
 		},
 		"item:medallion": {
@@ -1233,9 +1260,10 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"name": "Medallion"
 		},
 		"item:miasma": {
@@ -1312,9 +1340,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-18",
 			"name": "Napalm"
 		},
 		"item:net": {
@@ -1333,9 +1362,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-16",
+			"locked_at": "2026-12-18",
 			"name": "Net"
 		},
 		"item:ofuda": {
@@ -1493,9 +1523,10 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-30",
+			"locked_at": "2026-12-18",
 			"name": "Poison Flask"
 		},
 		"item:polymorph": {
@@ -1517,9 +1548,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"name": "Polymorph"
 		},
 		"item:quiet_bell": {
@@ -1612,9 +1644,10 @@
 				"card_color",
 				"call_name",
 				"reminder",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-10-22",
+			"locked_at": "2026-12-18",
 			"name": "Sai"
 		},
 		"item:shadow_puppet": {
@@ -1662,9 +1695,10 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review_note"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"name": "Captain's Wheel"
 		},
 		"item:shield": {
@@ -1683,9 +1717,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"name": "Shield"
 		},
 		"item:shuriken": {
@@ -1707,9 +1742,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"name": "Shuriken"
 		},
 		"item:signpost": {
@@ -1731,9 +1767,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-10-19",
+			"locked_at": "2026-12-18",
 			"name": "Signpost"
 		},
 		"item:sledgehammer": {
@@ -1755,9 +1792,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-11-13",
+			"locked_at": "2026-12-18",
 			"name": "Sledgehammer"
 		},
 		"item:sling": {
@@ -1782,7 +1820,7 @@
 				"log_hint",
 				"review"
 			],
-			"locked_at": "2026-12-12",
+			"locked_at": "2026-12-18",
 			"name": "Sling"
 		},
 		"item:smoke_bomb": {
@@ -1804,9 +1842,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"name": "Smoke Bomb"
 		},
 		"item:spiked_flail": {
@@ -1925,9 +1964,10 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-12-12",
+			"locked_at": "2026-12-18",
 			"name": "Swift Sneaks"
 		},
 		"item:tesla_coil": {
@@ -1971,9 +2011,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"name": "Throwing Knife"
 		},
 		"item:tithe_lantern": {
@@ -2047,9 +2088,10 @@
 				"reminder",
 				"card_color",
 				"log_hint",
-				"pool"
+				"pool",
+				"review_note"
 			],
-			"locked_at": "2026-12-16",
+			"locked_at": "2026-12-18",
 			"name": "Venom Veins"
 		},
 		"item:victory_flask": {
@@ -2068,9 +2110,10 @@
 				"hp_base",
 				"atk_formula",
 				"hp_formula",
-				"card_color"
+				"card_color",
+				"review"
 			],
-			"locked_at": "2026-10-11",
+			"locked_at": "2026-12-18",
 			"name": "Victory Flask"
 		},
 		"item:wand_of_nope": {
@@ -2191,9 +2234,10 @@
 				"hp_formula",
 				"card_color",
 				"pool",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"locked_at": "2026-11-12",
+			"locked_at": "2026-12-18",
 			"name": "Anvil"
 		},
 		"monster:bandit": {
@@ -2592,9 +2636,10 @@
 				"hp_formula",
 				"call_name",
 				"reminder",
-				"card_color"
+				"card_color",
+				"review_note"
 			],
-			"locked_at": "2026-10-17",
+			"locked_at": "2026-12-18",
 			"name": "Damsel in Distress"
 		},
 		"monster:death_bell": {
@@ -2616,9 +2661,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"locked_at": "2026-11-19",
+			"locked_at": "2026-12-18",
 			"name": "Death Bell"
 		},
 		"monster:dire_wolf": {
@@ -2740,6 +2786,16 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Fairy"
+		},
+		"monster:fungal_colony": {
+			"fields": [
+				"review_note",
+				"ability",
+				"call_name",
+				"card_color"
+			],
+			"locked_at": "2026-12-18",
+			"name": "Fungal Colony"
 		},
 		"monster:gargoyle": {
 			"fields": [
@@ -3050,7 +3106,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Ice Queen"
 		},
 		"monster:imp": {
@@ -3122,9 +3178,10 @@
 				"atk_formula",
 				"hp_formula",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Junkie"
 		},
 		"monster:kobold_trapper": {
@@ -3147,7 +3204,7 @@
 				"review",
 				"pool"
 			],
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"name": "Trapper"
 		},
 		"monster:leech_league": {
@@ -3196,7 +3253,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-18",
 			"name": "Lich"
 		},
 		"monster:lurker": {
@@ -3569,7 +3626,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-18",
 			"name": "Prism"
 		},
 		"monster:quicksand_crab": {

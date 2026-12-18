@@ -100,8 +100,8 @@
     "player_show": true
   },
   "petrify": {
-    "title": "Petrified",
-    "body": "Unplayable until the next Spin.",
+    "title": "Petrify",
+    "body": "Unplayable until your next Spin.",
     "player_show": true
   },
   "curse": {

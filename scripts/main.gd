@@ -454,6 +454,9 @@ var _spin_inflight: bool = false
 var _auto_spin_lock: bool = false
 var _auto_spin_again: bool = false
 var _harpy_did_spin_hit: bool = false
+## True only after a real hotbar click (or Oligarch forcing one). On-Spin auto
+## items and forced discards must not arm Harpy Impatient.
+var _harpy_player_click: bool = false
 var _oligarch_forcing: bool = false
 var _sandbag_streak: int = 0
 var _wick_collapsing: bool = false
@@ -3520,6 +3523,7 @@ func _reset_run() -> void:
 	last_attacker_atk = 0
 	buckler_seen = false
 	items_used_this_combat = 0
+	_harpy_player_click = false
 	_after_item_use_armed = false
 	last_item_atk = 0
 	last_blk_gain = 0
@@ -5891,6 +5895,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	last_attacker_atk = 0
 	buckler_seen = false
 	items_used_this_combat = 0
+	_harpy_player_click = false
 	_after_item_use_armed = false
 	last_item_atk = 0
 	last_blk_gain = 0
@@ -14054,6 +14059,7 @@ func _on_spin() -> void:
 	if _after_item_use_armed:
 		await _commit_after_item_use()
 	items_used_this_combat = 0
+	_harpy_player_click = false
 	if _item_resolve_depth <= 0:
 		_after_item_use_armed = false
 	last_item_atk = 0
@@ -15338,6 +15344,7 @@ func _capture_run() -> Dictionary:
 		"last_attacker_atk": last_attacker_atk,
 		"buckler_seen": buckler_seen,
 		"items_used_this_combat": items_used_this_combat,
+		"harpy_player_click": _harpy_player_click,
 		"after_item_use_armed": _after_item_use_armed,
 		"last_item_atk": last_item_atk,
 		"last_blk_gain": last_blk_gain,
@@ -15721,6 +15728,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_attacker_atk = int(snap.get("last_attacker_atk", last_attacker_atk))
 	buckler_seen = bool(snap.get("buckler_seen", buckler_seen))
 	items_used_this_combat = int(snap.get("items_used_this_combat", items_used_this_combat))
+	_harpy_player_click = bool(snap.get("harpy_player_click", false))
 	_after_item_use_armed = bool(snap.get("after_item_use_armed", false))
 	last_item_atk = int(snap.get("last_item_atk", last_item_atk))
 	last_blk_gain = int(snap.get("last_blk_gain", last_blk_gain))
@@ -16110,6 +16118,7 @@ func _use_item(uid: int) -> void:
 			_undo_abort()
 			return
 		_log_begin_item(it)
+		_harpy_player_click = true
 		_pending_echo_snap = _item_echo_snapshot(it)
 		if kind == "signpost":
 			await _gain_blk(7)
@@ -16134,6 +16143,7 @@ func _use_item(uid: int) -> void:
 					auto_uids.append(_seat_uid_at(fi))
 					if auto_uids.size() >= fan_need:
 						break
+				_harpy_player_click = true
 				await _announce_item_use(it, _item_card_global(uid))
 				await _resolve_fan_knives(auto_uids, it)
 				return
@@ -16166,6 +16176,7 @@ func _use_item(uid: int) -> void:
 		_lock_item_fx()
 	_arm_item_hold()
 	_beggar_hold = true
+	_harpy_player_click = true
 	FRAME_METRICS.span_begin("use_item_resolve")
 	var epoch: int = _fight_epoch
 	_item_resolve_depth += 1
@@ -16247,6 +16258,7 @@ func _choose_option(opt: Dictionary) -> void:
 	_bleed_begin()
 	_lock_item_fx()
 	_arm_item_hold()
+	_harpy_player_click = true
 	FRAME_METRICS.span_begin("use_item_resolve")
 	_item_resolve_depth += 1
 	if int(opt.get("atk_drop", 0)) > 0:
@@ -27635,6 +27647,21 @@ func _clicked_item_counts_as_use(it: Dictionary) -> bool:
 	return not _kind_always_unplayable(str(_ops_of(it).get("kind", "")))
 
 
+## Harpy Impatient: only a click you made (or Oligarch forcing one). Boulder,
+## Recycler, and other self-firing cards would otherwise make her unwinnable.
+func _harpy_counts_item_use(it: Dictionary) -> bool:
+	if it.is_empty():
+		return false
+	if not _clicked_item_counts_as_use(it):
+		return false
+	if not _harpy_player_click and not _oligarch_forcing:
+		return false
+	match str(it.get("card_id", "")):
+		"big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins":
+			return false
+	return true
+
+
 func _after_item_resolved(it: Dictionary) -> void:
 	if not it.is_empty():
 		_beggar_note_use(int(it.get("uid", -1)))
@@ -27687,7 +27714,7 @@ func _after_item_resolved(it: Dictionary) -> void:
 		_pending_scaredcrow_flee = false
 		return
 	var hid: String = str(wheel[facing_index].get("card_id", ""))
-	if (spent_use or magnet_use) and hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _clicked_item_counts_as_use(it):
+	if (spent_use or magnet_use) and hid == "harpy" and facing_index >= 0 and facing_index < wheel.size() and not _is_silenced(wheel[facing_index]) and _harpy_counts_item_use(it):
 		await _harpy_poke("item")
 	if (spent_use or magnet_use) and hid == "bushido" and _clicked_item_counts_as_use(it):
 		await _bushido_dance_swap(facing_index)
@@ -27715,6 +27742,9 @@ func _harpy_poke(why: String = "spin") -> void:
 	# Impatient's own slash is not an item use.
 	if why == "item" and items_used_this_combat <= 0 and not _oligarch_forcing:
 		_trace_resolve("harpy skip item poke; no counted use")
+		return
+	if why == "item" and not _harpy_player_click and not _oligarch_forcing:
+		_trace_resolve("harpy skip item poke; not a player click")
 		return
 	var m: Dictionary = wheel[facing_index]
 	if str(m.get("card_id", "")) != "harpy" or _is_silenced(m):
@@ -28258,7 +28288,7 @@ func _blizzard_petrify_attacks() -> void:
 	_refresh()
 
 
-## Blizzard VFX: swirl at her hands, then travel toward the hotbar (~420 ms).
+## Blizzard VFX: swirl at her hands, then travel toward the hotbar (~210 ms).
 ## Whoosh SFX comes from `_announce_slice` (mon.ability.ice_queen).
 func _play_blizzard_cast_fx(hand_dest: Vector2) -> void:
 	if _qa_instant():
@@ -28280,16 +28310,16 @@ func _play_blizzard_cast_fx(hand_dest: Vector2) -> void:
 		to = _hotbar_empty_slot_global()
 	if from == Vector2.ZERO or to == Vector2.ZERO:
 		return
-	## 6 frames @ 70 ms ≈ 14.3 fps; scale 2× (32 native → 64 UI).
-	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, 2.0, 14.3, false, 48)
+	## 6 frames @ 35 ms ≈ 28.6 fps (2× the old 14.3); scale 2× (32 native → 64 UI).
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, from, 2.0, 28.6, false, 48)
 	if spr == null:
 		return
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_SINE)
 	tw.set_ease(Tween.EASE_IN)
 	## f0–f1 linger near her hands; f2–f5 travel toward the hand row.
-	tw.tween_interval(0.14)
-	tw.tween_property(spr, "global_position", to, 0.28)
+	tw.tween_interval(0.07)
+	tw.tween_property(spr, "global_position", to, 0.14)
 	await _await_bound_tween(tw)
 	if is_instance_valid(spr) and spr.is_playing():
 		await spr.animation_finished

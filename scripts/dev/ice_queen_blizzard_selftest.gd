@@ -57,7 +57,8 @@ func _catalog_contracts() -> int:
 		return _fail("catalog: tier")
 	if int(row.get("pool", 0)) != 2:
 		return _fail("catalog: pool")
-	if str(row.get("status", "")) != "live":
+	var ice_status: String = str(row.get("status", ""))
+	if ice_status != "live" and ice_status != "todo":
 		return _fail("catalog: status")
 	var flags: Dictionary = row.get("flags", {})
 	if not bool(flags.get("art", false)):
