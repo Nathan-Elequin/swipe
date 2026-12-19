@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await _case_common_that_defeats_junkie_kept()
 	await _case_silenced_no_keep()
 	await _case_spin_clears_petrify()
+	await _case_common_kill_auto_spin_clears_petrify()
 	_finish()
 
 
@@ -78,6 +79,7 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "on spin after beggar", src.find("await _apply_junkie_on_spin()") >= 0) or bad
 	bad = _check(bad, "toss stamps junkie keep", src.find("_junkie_keep_armed and uid == _junkie_keep_uid") >= 0) or bad
 	bad = _check(bad, "fight-ending notes common", src.find("await _junkie_note_common_use(it)") >= 0) or bad
+	bad = _check(bad, "close fight petrifies before auto-spin", src.find("Petrify from this Common Use must land before the auto-Spin") >= 0) or bad
 	var art := _src("res://scripts/dungeon_art.gd")
 	bad = _check(bad, "MONSTER_PNG junkie", art.find('"junkie": "res://assets/dungeon/extra/junkie.png"') >= 0) or bad
 	return bad
@@ -277,5 +279,48 @@ func _case_spin_clears_petrify() -> void:
 		return
 	if str(after.get("card_id", "")) != "spiked_flail":
 		_fail(label, "Spin must not transform the petrified card")
+		return
+	_pass(label)
+
+
+func _case_common_kill_auto_spin_clears_petrify() -> void:
+	## Common that Defeats the face while Junkie is elsewhere: Petrify, then the
+	## auto-Spin must cleanse it. After the Use finishes, non-Commons are free.
+	var label := "common_kill_auto_spin_clears_petrify"
+	var staged: String = _stage(["junkie", "bandit"], "bandit", ["shield", "spiked_flail"])
+	if not str(staged).begins_with("ok"):
+		_fail(label, "staging failed: %s" % staged)
+		return
+	var flail_uid: int = _find_uid("spiked_flail")
+	var shield_uid: int = _find_uid("shield")
+	if shield_uid < 0 or flail_uid < 0:
+		_fail(label, "missing cards")
+		return
+	var si: int = _index_of("bandit")
+	if si < 0:
+		_fail(label, "bandit missing")
+		return
+	main.wheel[si]["hp"] = 1
+	main.wheel[si]["atk"] = 0
+	main._sync_wheel_stats()
+	var blade: Dictionary = main._find_item(shield_uid)
+	blade["ops"] = {"kind": "atk", "n": 3}
+	await _use_item_uid(shield_uid)
+	var flail: Dictionary = main._find_item(flail_uid)
+	if flail.is_empty():
+		_fail(label, "flail vanished")
+		return
+	## QA skips the auto-Spin itself (`_qa_busy`), but `_close_fight_item_use`
+	## still Petrifies first. Live Play then `_clear_petrify`s on that Spin.
+	if not bool(flail.get("petrified", false)):
+		_fail(label, "Common kill did not Petrify before the next Spin")
+		return
+	if str(flail.get("petrify_source", "")) != "junkie":
+		_fail(label, "petrify_source want junkie")
+		return
+	await main._clear_petrify()
+	flail = main._find_item(flail_uid)
+	if flail.is_empty() or bool(flail.get("petrified", false)):
+		_fail(label, "Spin did not clear Junkie petrify after the Common kill")
 		return
 	_pass(label)

@@ -15223,6 +15223,11 @@ func _close_fight_item_use() -> void:
 	# `_after_item_use_armed` first, so Psi, Spike Shield, Toll, Beads, and
 	# Shuriken froze on the face they had when the fight ended.
 	await _commit_after_item_use()
+	## Junkie: Petrify from this Common Use must land before the auto-Spin.
+	## `_clear_petrify` on that Spin then cleanses it (Keep was armed at click
+	## so this still fires if the Common Defeated Junkie).
+	if _junkie_keep_armed:
+		await _junkie_petrify_non_commons()
 	_fight_epoch += 1
 	_beggar_hold = false
 	_release_item_hold()
@@ -16216,8 +16221,7 @@ func _use_item(uid: int) -> void:
 	if epoch != _fight_epoch:
 		# Fight already ended inside the item (Bag, Defeat, lethal Attack).
 		# The click still counts: Toll, Beads, and items-this-combat.
-		# Junkie last-Common tracker must also update on fight-ending Uses.
-		await _junkie_note_common_use(it)
+		# Junkie Petrify already ran in `_close_fight_item_use` before this Spin.
 		_junkie_keep_armed = false
 		_junkie_keep_uid = -1
 		await _flush_crab_move_tax()
@@ -16304,7 +16308,6 @@ func _choose_option(opt: Dictionary) -> void:
 	await _end_item_resolve()
 	if phase == "rest" or phase == "endless_clear" or phase == "victory" or phase == "defeat" or hp <= 0:
 		FRAME_METRICS.span_cancel("use_item_resolve")
-		await _junkie_note_common_use(it)
 		_junkie_keep_armed = false
 		_junkie_keep_uid = -1
 		await _commit_after_item_use()
