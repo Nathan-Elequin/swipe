@@ -480,6 +480,9 @@
       "sai": {
         "use": "item.use.sai"
       },
+      "scary_mask": {
+        "use": "item.use.scary_mask"
+      },
       "shield": {
         "use": "item.use.shield"
       },
@@ -621,6 +624,9 @@
       },
       "blood_diamond": {
         "ability": "mon.ability.blood_diamond"
+      },
+      "blight_flight": {
+        "use": "item.use.blight_flight"
       },
       "glass_cannon": {
         "use": "item.use.glass_cannon",
@@ -7228,6 +7234,20 @@
       "max_voices": 2,
       "priority": 2
     },
+    "item.use.scary_mask": {
+      "files": [
+        "item_use_scary_mask"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
     "item.use.shield": {
       "files": [
         "item_use_shield"
@@ -8822,6 +8842,20 @@
     "mon.ability.blood_diamond": {
       "files": [
         "blood_diamond_immune"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.blight_flight": {
+      "files": [
+        "item_use_blight_flight"
       ],
       "bus": "SFX",
       "db": 0,

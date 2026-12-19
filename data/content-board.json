@@ -3,6 +3,68 @@
 	"instructions": "Player-facing prose: Jam owns data/player-copy.json; keep board in sync on Save.",
 	"items": [
 		{
+			"ability": "Apply 5 Poison and Flee. Keep and Reduce this by 1.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "defeat",
+			"count": 1,
+			"defined": "Click during a fight while facing a valid enemy. Apply this copy's current Poison (starts at 5) as a live Poison mark on the facing enemy (stacks, ignores Bodyguard, ticks via _chip_hp when that seat is Spun — same mark_poison system as Poison Flask). Then Flee (_flee_spin). Keep the item and reduce Poison by 1 (5→4→3→2→1). After playing at 1 (reduces to 0), real Discard so Echo / Knucklers / Recycler see it. Number carries across fights in the same dungeon; resets to 5 on a new dungeon (_prep_next_dungeon). Solo monster: Flee spins back onto them and the Poison mark triggers immediately. Undo and copies preserve blight_n like Pain Mail pain_n.",
+			"exceptions": "Pool 2 Crystal Cavern. Rare tier 3 Cheese. Traits Poison + Flee. Art/VFX/SFX from Pixel blight-flight-art-final.",
+			"explainer": "Poison the facing enemy, Flee, Keep, −1 each use",
+			"flags": {
+				"art": true,
+				"dev": false,
+				"hide": false
+			},
+			"flow": "Click during a fight while facing a valid enemy. Apply current Poison amount (starts at 5) via _add_monster_poison on the facing seat. Immediately Flee via _flee_spin(). Keep and reduce Poison by 1. At 0 after use, Discard through the real Discard path (_discard_from_hand) so Discard synergies fire. Resets to 5 in _prep_next_dungeon. Solo: Flee lands back on the same monster and poison ticks immediately.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "blight_flight",
+			"locked_at": "2026-12-19",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Poison facing, Flee, Keep −1",
+			"mode_pool": "all",
+			"name": "Blight Flight",
+			"notes": "Pool 2 Crystal Cavern. Rare tier 3 Cheese. Traits Poison, Flee. Locked Nathan 2026-12-19.",
+			"ops": {
+				"kind": "blight_flight",
+				"n": 5
+			},
+			"poc": false,
+			"pool": 2,
+			"priority": 3,
+			"rarity": "rare",
+			"reminder": "",
+			"review": "polish",
+			"review_note": "",
+			"status": "live",
+			"tier": 3,
+			"type": "I",
+			"contradiction_ids": []
+		},
+		{
 			"ability": "Atk 3, or Atk 1 and Keep this item",
 			"atk_base": null,
 			"atk_formula": "",
@@ -4995,6 +5057,49 @@
 			"tier": 3
 		},
 		{
+			"ability": "Flee. Lose 1 HP if you were facing lethal damage. Keep.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "utility",
+			"contradiction_ids": [],
+			"count": 1,
+			"explainer": "Flee. −1 HP if lethal. Keep.",
+			"flow": "Click during a fight while facing a living enemy. If Take would kill you right now (same math as the Take button: Block, Damsel neighbors, Huntsman extras, multi-hit; ignores Revival Potion), lose 1 HP first (direct HP loss, bypasses Block, fires HP-lost listeners). If that loss kills you and Revival Potion does not save you, stop. Otherwise Flee (including the last living monster). Keep this.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "scary_mask",
+			"locked_at": "2026-12-19",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity",
+				"review_note"
+			],
+			"log_hint": "Flee. −1 HP if lethal. Keep.",
+			"mode_pool": "all",
+			"name": "Scary Mask",
+			"notes": "Pool 3 Ashen Crypt. Uncommon Utility. Traits: − Flee, − HP. Pixel art + 6-frame FX + use SFX wired.",
+			"ops": {
+				"kind": "scary_mask"
+			},
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2
+		},
+		{
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -9489,5 +9594,5 @@
 			"type": "M"
 		}
 	],
-	"updated": "2026-12-18"
+	"updated": "2026-12-19"
 }

@@ -175,6 +175,8 @@
 			],
 			"name": "Blood Diamond"
 		},
+		"item:blight_flight": 1797653858.232212,
+		"item:scary_mask": 1797654207.4284935,
 		"item:glass_cannon": 1797655564.804115,
 		"item:big_shard": 1797655564.804115,
 		"item:medium_shard": 1797655564.804115,
@@ -193,7 +195,8 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {
-		"monster:ice_queen": "2026-12-17"
+		"monster:ice_queen": "2026-12-17",
+		"item:blight_flight": "2026-12-19"
 	},
 	"updated": "2026-12-18T21:18:58",
 	"monster:blood_diamond": {
@@ -210,5 +213,7 @@
 			"status"
 		],
 		"name": "Blood Diamond"
-	}
+	},
+	"item:scary_mask": 1797654207.4284935,
+	"item:blight_flight": 1797653858.232212
 }

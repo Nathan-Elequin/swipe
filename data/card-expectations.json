@@ -646,6 +646,38 @@
 			"todo": "Reactive Immune flip, silence, Defeat immunity — scripts/dev/blood_diamond_selftest.gd"
 		},
 		{
+			"card": "blight_flight",
+			"todo": "Covered by scripts/dev/blight_flight_selftest.gd (shrink Keep Discard, solo Flee+Poison tick, multi mark, dungeon reset, assets)."
+		},
+		{
+			"card": "scary_mask",
+			"name": "nonlethal flee keeps and costs no HP",
+			"says": "Flee. Lose 1 HP if you were facing lethal damage. Keep.",
+			"scene": {
+				"hp": 6,
+				"blk": 10,
+				"hand": [
+					"scary_mask"
+				],
+				"wheel": [
+					"goblin",
+					"skeleton"
+				],
+				"face": "goblin"
+			},
+			"do": [
+				{
+					"use": "scary_mask"
+				}
+			],
+			"expect": {
+				"hp": 6,
+				"hand_has": [
+					"scary_mask"
+				]
+			}
+		},
+		{
 			"card": "glass_cannon",
 			"do": [
 				{

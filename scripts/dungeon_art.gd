@@ -123,6 +123,7 @@ const ITEM_UTILITY_FX := {
 	"bag_of_holding": "bag_of_holding_gulp",
 	"gelatinous_cube_curse": "cube_devour",
 	"flying_saucer": "flying_saucer_zoom",
+	"scary_mask": "scary_mask_fx",
 	## Anchor cash-out on Use (grow VFX is played from _anchor_on_move_step).
 	"anchor": "anchor_cashout",
 }
@@ -152,6 +153,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/scary_mask",
 	"res://assets/dungeon/fx/monsters/gelatinous_cube",
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
@@ -162,6 +164,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/big_boulder",
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
+	"res://assets/dungeon/fx/items/blight_flight",
 	"res://assets/dungeon/fx/items/glass_cannon",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
@@ -185,6 +188,7 @@ const ITEM_PNG := {
 	"helmet": "res://assets/dungeon/items/helmet.png",
 	"breastplate": "res://assets/dungeon/items/breastplate.png",
 	"pain_mail": "res://assets/dungeon/items/pain_mail.png",
+	"blight_flight": "res://assets/dungeon/items/blight_flight.png",
 	"glass_cannon": "res://assets/dungeon/items/glass_cannon.png",
 	"big_shard": "res://assets/dungeon/items/big_shard.png",
 	"medium_shard": "res://assets/dungeon/items/medium_shard.png",
@@ -287,6 +291,7 @@ const ITEM_PNG := {
 	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
 	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
 	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
+	"scary_mask": "res://assets/dungeon/items/scary_mask.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.

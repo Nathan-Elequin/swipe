@@ -1,5 +1,6 @@
 {
 	"items": [
+		"blight_flight",
 		"throwing_knife",
 		"shield",
 		"shrapnel_gun",
@@ -89,7 +90,8 @@
 		"ofuda",
 		"fan_knives",
 		"bounty",
-		"gelatinous_cube_curse"
+		"gelatinous_cube_curse",
+		"scary_mask"
 	],
 	"monsters": [
 		"wizard",
