@@ -23091,8 +23091,23 @@ func _store_last_faced_hp() -> void:
 
 
 func _apply_cursed_scrolls() -> bool:
+	## Snapshot uids first. Bleed can split Glass Cannon / shards and insert
+	## into `hotbar`; iterating that array live would re-visit the same scroll
+	## until the player is dead.
+	var scroll_uids: Array = []
 	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
 		if str(it.get("card_id", "")) != "cursed_scroll":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			scroll_uids.append(uid)
+	for uid_v in scroll_uids:
+		var it: Dictionary = _find_item(int(uid_v))
+		if it.is_empty() or str(it.get("card_id", "")) != "cursed_scroll":
 			continue
 		if bool(it.get("spent", false)):
 			continue

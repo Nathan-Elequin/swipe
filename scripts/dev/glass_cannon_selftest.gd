@@ -22,6 +22,7 @@ func _initialize() -> void:
 	code = maxi(code, await _full_block_no_split())
 	code = maxi(code, await _multi_hit_multiplicative())
 	code = maxi(code, await _hotbar_overflow_forced_discard())
+	code = maxi(code, await _cursed_scroll_one_bleed_per_spin())
 	code = maxi(code, await _dungeon_end_drops_shards())
 	code = maxi(code, _tier_commons())
 	code = maxi(code, _assets_load())
@@ -45,6 +46,7 @@ func _contracts() -> int:
 	failed += _check("helper_break_small", src.find("func _glass_cannon_break_small(") >= 0)
 	failed += _check("helper_morph_slot", src.find("func _glass_cannon_morph_slot(") >= 0)
 	failed += _check("note_hp_lost_hooks", src.find("await _glass_cannon_on_hp_lost()") >= 0)
+	failed += _check("cursed_scroll_snapshots_uids", src.find("var scroll_uids: Array = []") >= 0)
 	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed += _check("item_png_glass", art_src.find('"glass_cannon": "res://assets/dungeon/items/glass_cannon.png"') >= 0)
 	failed += _check("item_png_big", art_src.find('"big_shard": "res://assets/dungeon/items/big_shard.png"') >= 0)
@@ -274,6 +276,39 @@ func _hotbar_overflow_forced_discard() -> int:
 		## Both shards could have been tossed if dump path ran oddly — still OK if under cap.
 		pass
 	print("  ok  hotbar_overflow_forced_discard")
+	return 0
+
+
+func _cursed_scroll_one_bleed_per_spin() -> int:
+	## Glass Cannon sorts before Cursed Scroll (Attack vs heal). Bleed inserts a
+	## shard at index 1 and used to make the for-loop hit the same scroll again
+	## until HP hit 0.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		["glass_cannon", "cursed_scroll"]
+	):
+		return _fail("scroll: could not stage")
+	var main: Node = lib.main
+	main.hp = 6
+	main.blk = 0
+	main._refresh()
+	if _count(main, "glass_cannon") != 1 or _count(main, "cursed_scroll") != 1:
+		return _fail("scroll: need glass + cursed_scroll")
+	var died := {"v": false}
+	if not await lib.run(func() -> void: died["v"] = await main._apply_cursed_scrolls()):
+		return _fail("scroll: _apply_cursed_scrolls stuck")
+	if bool(died["v"]) or main.hp <= 0:
+		return _fail("scroll: Cursed Scroll looped until death (hp=%s)" % main.hp)
+	if main.hp != 5:
+		return _fail("scroll: expected one bleed (hp 5), got %s" % main.hp)
+	if _count(main, "glass_cannon") != 0 or _count(main, "big_shard") != 2:
+		return _fail("scroll: one bleed should split glass to 2 big (big=%d glass=%d)" % [_count(main, "big_shard"), _count(main, "glass_cannon")])
+	if _count(main, "medium_shard") != 0 or _count(main, "small_shard") != 0:
+		return _fail("scroll: shards from this hit must not split again on the same Spin")
+	if _count(main, "cursed_scroll") != 1:
+		return _fail("scroll: Cursed Scroll should still be in hand")
+	print("  ok  cursed_scroll_one_bleed_per_spin")
 	return 0
 
 
