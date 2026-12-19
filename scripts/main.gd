@@ -194,6 +194,11 @@ const ITEM_OPS := {
 	"breastplate": {"kind": "blk_keep", "n": 2},
 	## Pain Mail: live Block counter (starts 4), Keep + −1 each use; Discard on HP lost.
 	"pain_mail": {"kind": "blk_pain_mail", "n": 4},
+	## Glass Cannon + shards: Attack N; on real HP loss, split (morph) or break (Discard).
+	"glass_cannon": {"kind": "atk", "n": 8},
+	"big_shard": {"kind": "atk", "n": 4},
+	"medium_shard": {"kind": "atk", "n": 2},
+	"small_shard": {"kind": "atk", "n": 1},
 	"smoke_bomb": {"kind": "smoke"},
 	"fangs": {"kind": "fangs"},
 	"poison_flask": {"kind": "mark_poison", "n": 4},
@@ -24051,6 +24056,8 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 		_venom_veins_on_hp_lost(hearts)
 	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
 	await _pain_mail_discard_all()
+	## Glass Cannon / shards: snapshot then split or break (morph-only until Small).
+	await _glass_cannon_on_hp_lost()
 	## Blood Diamond Uncut Gems: any real hearts lost while it is on the wheel.
 	var did_lose_hearts: bool = (hearts > 0) if hearts >= 0 else (n > 0)
 	if did_lose_hearts:
@@ -27427,6 +27434,144 @@ func _pain_mail_discard_all() -> void:
 		_log("discard", str(card.get("name", "Pain Mail")))
 		await _play_pain_mail_shed_fx(uid)
 		await _discard_from_hand(uid)
+
+
+## Glass Cannon chain: glass_cannon → big → medium → small → real Discard.
+## Morph-only splits (no Echo / Knucklers / Recycler). Small Shard breaks for real.
+const _GLASS_CANNON_SPLIT_INTO := {
+	"glass_cannon": "big_shard",
+	"big_shard": "medium_shard",
+	"medium_shard": "small_shard",
+}
+
+
+func _glass_cannon_family(cid: String) -> bool:
+	return cid == "glass_cannon" or cid == "big_shard" or cid == "medium_shard" or cid == "small_shard"
+
+
+func _glass_cannon_fx_frames() -> Array:
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("glass_cannon_shatter")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("glass_cannon_shatter")
+	return frames
+
+
+func _play_glass_cannon_shatter_fx(uid: int, breaking: bool) -> void:
+	if sfx and sfx.has_method("play_event"):
+		if breaking:
+			sfx.play_event(&"item.break.glass_cannon")
+		else:
+			sfx.play_event(&"item.split.glass_cannon")
+	if _qa_instant() or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)):
+		return
+	var frames: Array = _glass_cannon_fx_frames()
+	var center: Vector2 = _item_card_global(uid)
+	if frames.is_empty() or center == Vector2.INF or center == Vector2.ZERO:
+		return
+	## Manifest: ~12–14 fps, 4× on the item card.
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 13.0, false, 47)
+	if spr == null:
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.6:
+			break
+		await get_tree().process_frame
+
+
+## Morph slot in place to `child_id` (keep uid). No Discard / Echo / Knucklers / Recycler.
+func _glass_cannon_morph_slot(it: Dictionary, child_id: String) -> void:
+	var keep_uid: int = int(it.get("uid", -1))
+	var fresh: Dictionary = _make_item(child_id)
+	it.clear()
+	for k in fresh.keys():
+		it[k] = fresh[k]
+	it["uid"] = keep_uid
+
+
+func _glass_cannon_split_one(uid: int, child_id: String) -> void:
+	var idx: int = -1
+	for i in hotbar.size():
+		if typeof(hotbar[i]) != TYPE_DICTIONARY:
+			continue
+		if int(hotbar[i].get("uid", -1)) == uid:
+			idx = i
+			break
+	if idx < 0:
+		return
+	var it: Dictionary = hotbar[idx]
+	var from_name: String = str(it.get("name", it.get("card_id", "?")))
+	await _play_glass_cannon_shatter_fx(uid, false)
+	## Re-find: VFX wait can interleave; uid must still be present.
+	idx = -1
+	for i2 in hotbar.size():
+		if typeof(hotbar[i2]) != TYPE_DICTIONARY:
+			continue
+		if int(hotbar[i2].get("uid", -1)) == uid:
+			idx = i2
+			break
+	if idx < 0:
+		return
+	it = hotbar[idx]
+	_glass_cannon_morph_slot(it, child_id)
+	var shard2: Dictionary = _make_item(child_id)
+	_note_incoming_gain(shard2)
+	## Replace slot i with shard #1; insert shard #2 right after → net +1 seat.
+	if idx + 1 >= hotbar.size():
+		hotbar.append(shard2)
+	else:
+		hotbar.insert(idx + 1, shard2)
+	_hotbar_sig = ""
+	_log("on_resolve", "%s splits  →  2× %s" % [from_name, str(it.get("name", child_id))])
+	_refresh()
+
+
+func _glass_cannon_break_small(uid: int) -> void:
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty() or str(it.get("card_id", "")) != "small_shard":
+		return
+	_log("discard", str(it.get("name", "Small Shard")))
+	await _play_glass_cannon_shatter_fx(uid, true)
+	## Real Discard so Echo / Knucklers / Recycler see it.
+	await _discard_from_hand(uid)
+
+
+func _glass_cannon_on_hp_lost() -> void:
+	## Snapshot uids at the start of this HP-loss event so shards created mid-hit
+	## do not also split on the same hit (they will on the next swing).
+	var snap_uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var cid: String = str(it.get("card_id", ""))
+		if not _glass_cannon_family(cid):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			snap_uids.append(uid)
+	if snap_uids.is_empty():
+		return
+	var touched: bool = false
+	for uid_v in snap_uids:
+		var uid: int = int(uid_v)
+		var card: Dictionary = _find_item(uid)
+		if card.is_empty():
+			continue
+		var cid: String = str(card.get("card_id", ""))
+		if cid == "small_shard":
+			await _glass_cannon_break_small(uid)
+			touched = true
+		elif _GLASS_CANNON_SPLIT_INTO.has(cid):
+			await _glass_cannon_split_one(uid, str(_GLASS_CANNON_SPLIT_INTO[cid]))
+			touched = true
+	if not touched:
+		return
+	## Overflow after this hit (Hornets / Shambling Mound): force discards before
+	## the next swing resolves.
+	if hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
 
 
 func _maybe_pacemaker_heal(event_hp_lost: int) -> void:

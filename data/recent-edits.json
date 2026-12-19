@@ -174,7 +174,11 @@
 				"status"
 			],
 			"name": "Blood Diamond"
-		}
+		},
+		"item:glass_cannon": 1797655564.804115,
+		"item:big_shard": 1797655564.804115,
+		"item:medium_shard": 1797655564.804115,
+		"item:small_shard": 1797655564.804115
 	},
 	"id": "boss-rush-recent-edits",
 	"item:gelatinous_cube_curse": 1797553263,

@@ -644,6 +644,27 @@
 			"card": "blood_diamond",
 			"says": "If you ever lose HP, I become immune to Attack and Defeat effects.",
 			"todo": "Reactive Immune flip, silence, Defeat immunity — scripts/dev/blood_diamond_selftest.gd"
+		},
+		{
+			"card": "glass_cannon",
+			"do": [
+				{
+					"use": "glass_cannon"
+				}
+			],
+			"expect": {
+				"face_gone": true,
+				"lacks": "glass_cannon"
+			},
+			"name": "Attack 8 facing",
+			"says": "Attack 8. If you lose HP, I split in half.",
+			"scene": {
+				"blk": 0,
+				"hand": [
+					"glass_cannon"
+				],
+				"hp": 6
+			}
 		}
 	],
 	"doc": [
