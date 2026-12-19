@@ -381,6 +381,7 @@ const MONSTER_PNG := {
 	"cleric": "res://assets/dungeon/extra/cleric.png",
 	"skeleton": "res://assets/dungeon/extra/skeleton.png",
 	"lich": "res://assets/dungeon/extra/lich.png",
+	"living_armor": "res://assets/dungeon/extra/living_armor.png",
 	"vampire": "res://assets/dungeon/extra/vampire.png",
 	"wraith": "res://assets/dungeon/extra/wraith.png",
 	"berserker": "res://assets/dungeon/extra/berserker.png",

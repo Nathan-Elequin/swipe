@@ -300,6 +300,7 @@ const MONSTER_SPECIAL := {
 	"skeleton": {"id": "last_hp"},
 	"hornet_swarm": {"id": "double_hit"},
 	"lich": {"id": "undying"},
+	"living_armor": {"id": "harmaments"},
 	"ogre": {"id": "hp_spin"},
 	"berserker": {"id": "kill_scale"},
 	"dire_wolf": {"id": "atk_spin"},
@@ -1333,6 +1334,7 @@ func _load_textures() -> void:
 		"skeleton": _tex("res://assets/ui/icons/pips/pip_skull_s24_2x.png"),
 		"hornet_swarm": _tex("res://assets/icons/sparkles.svg"),
 		"lich": _tex("res://assets/icons/droplet.svg"),
+		"living_armor": _tex("res://assets/ui/icons/pips/pip_block_s24_2x.png"),
 		"ogre": _tex("res://assets/icons/hammer.svg"),
 		"berserker": _tex("res://assets/icons/swords.svg"),
 		"dire_wolf": _tex("res://assets/icons/footprints.svg"),
@@ -10355,10 +10357,11 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	var id: String = str(s.get("card_id", ""))
 	if _is_quiet_belled(s):
 		# Quiet Bell freezes Vampire at the HP and Attack it already gained.
+		# Living Armor keeps its most recent Harmaments Attack (Vampire-style freeze).
 		# Queen eggs already eaten stay on the number.
 		# Kiss Lifelink is gone too: the bell turns the replacement off.
 		s["kiss_lifelink"] = false
-		if id != "vampire":
+		if id != "vampire" and id != "living_armor":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -10395,7 +10398,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	## Wand of Nope: freeze printed ATK/HP like Quiet Bell while active, but keep
 	## kiss_lifelink and seat text — UI shows "Nope'd" via the noped flag.
 	if _is_noped(s):
-		if id != "vampire":
+		if id != "vampire" and id != "living_armor":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n2: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -10474,6 +10477,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			s["hp"] = maxi(0, int(s["hp_max"]) - missing)
 	if id == "vampire":
 		s["atk"] = _card_base_atk(id) + int(s.get("bloodlust", 0))
+	elif id == "living_armor" and s.has("harmaments_atk"):
+		## One-shot overwrite from the last Block gain this fight — do not reset to printed 3.
+		s["atk"] = int(s.get("harmaments_atk", 0))
 	elif atk_locked and id != "slime_boss":
 		s["atk"] = hold_atk
 	if not _atk_is_always(s):
@@ -10553,6 +10559,9 @@ func _refresh_live_atk(s: Dictionary) -> void:
 			s["atk"] = _live_item_count()
 		"vampire":
 			s["atk"] = _card_base_atk(id) + int(s.get("bloodlust", 0))
+		"living_armor":
+			if s.has("harmaments_atk"):
+				s["atk"] = int(s.get("harmaments_atk", 0))
 		"spider_queen":
 			s["atk"] = _card_base_atk(id) + int(s.get("egg_atk", 0))
 		"hydra":
@@ -10870,7 +10879,7 @@ func _mark_vars() -> void:
 			wheel[i]["atk_variable"] = cmd_touch.has(i) or id == "anvil" or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = bool(wheel[i].get("headstrong_up", false))
 		else:
-			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "shadow_puppet" or id == "anvil" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "living_armor" or id == "shadow_puppet" or id == "anvil" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or bool(wheel[i].get("headstrong_up", false))
 		wheel[i]["cmd_buff"] = cmd_touch.has(i)
 		wheel[i]["lich_buff"] = false
@@ -14119,6 +14128,7 @@ func _on_spin() -> void:
 	pending_mark.clear()
 	pending_chaos.clear()
 	pending_waste.clear()
+	_living_armor_reset_fight()
 	_sync_wheel_stats()
 	var m: Dictionary = wheel[facing_index]
 	m["spin_locked"] = true
@@ -27382,14 +27392,20 @@ func _has_unique_ability(id: String) -> bool:
 
 
 func _gain_blk(n: int, skip_twins: bool = false) -> int:
-	if n <= 0:
-		_refresh_blk(false)
-		return 0
+	## Twins: two inner gains, then one Harmaments pulse for the doubled total.
 	if not skip_twins and n > 0 and n % 2 == 0 and _twins_facing():
 		await _twins_causal_fx(facing_index, true)
 		var a: int = await _gain_blk(n, true)
 		var b: int = await _gain_blk(n, true)
+		await _living_armor_on_blk(a + b)
 		return a + b
+	if n <= 0:
+		## Real 0-Block plays still fire Harmaments (Attack → 0). Non-Block items
+		## never call _gain_blk, so this path is Block-resolution only.
+		_refresh_blk(false)
+		if not skip_twins:
+			await _living_armor_on_blk(0)
+		return 0
 	last_blk_gain = n
 	blk += n
 	_coach_note("blocked")
@@ -27403,7 +27419,63 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 			sfx.play_event(&"blk.gain", {"n": n})
 	if not skip_twins:
 		await _eel_on_blk(n)
+		await _living_armor_on_blk(n)
 	return n
+
+
+func _living_armor_reset_fight() -> void:
+	## Printed 3 Attack each fight until Block is gained in that fight.
+	## Do not copy leftover last_blk_gain from an earlier fight.
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "living_armor":
+			continue
+		wheel[i].erase("harmaments_atk")
+		wheel[i]["atk_mod"] = 0
+		wheel[i]["atk_zeroed"] = false
+		var base_atk: int = _card_base_atk("living_armor")
+		wheel[i]["atk"] = base_atk
+		wheel[i]["atk_innate"] = base_atk
+
+
+func _living_armor_on_blk(n: int) -> void:
+	## Harmaments: every living, unsilenced Living Armor overwrites Attack to n.
+	var idxs: Array[int] = []
+	for i in range(wheel.size()):
+		var s0: Dictionary = wheel[i]
+		if str(s0.get("card_id", "")) != "living_armor":
+			continue
+		if str(s0.get("kind", "")) != "monster":
+			continue
+		if _is_silenced(s0):
+			continue
+		if int(s0.get("hp", 0)) <= 0:
+			continue
+		idxs.append(i)
+	if idxs.is_empty():
+		return
+	var rep: int = 0
+	for i in idxs:
+		if i < 0 or i >= wheel.size():
+			continue
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "living_armor":
+			continue
+		if _is_silenced(s) or int(s.get("hp", 0)) <= 0:
+			continue
+		var before: int = int(s.get("atk", 0))
+		var ds: float = JUICE.repeat_dur_scale(rep)
+		await _announce_slice(i, _slice_atk_pos(i), true, true, ds)
+		s["harmaments_atk"] = n
+		s["atk"] = n
+		s["atk_innate"] = n
+		s["atk_mod"] = 0
+		s["atk_zeroed"] = false
+		wheel[i] = s
+		await _play_stat_delta(i, false, n - before, _hub_blk_pos())
+		_log("var", "Living Armor Harmaments  →  Attack %s" % n)
+		rep += 1
+	_sync_wheel_stats()
+	_refresh()
 
 
 func _lantern_ability(n: int) -> String:
