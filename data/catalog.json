@@ -6763,6 +6763,70 @@
 			"when_updates": "On Item Use"
 		},
 		{
+			"ability": "My Attack equals the last Block you gained.",
+			"atk": {
+				"base": 3
+			},
+			"atk_base": 3,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Harmaments",
+			"card_color": "",
+			"count": 1,
+			"defined": "Printed 3 Attack each fight until you gain Block that fight. Whenever a Block gain resolves (including 0 Block), every living unsilenced Living Armor on the wheel overwrites its Attack to that Block amount (Twins: once for the doubled total). Later Attack drops/buffs modify that number until the next Block gain. Quiet Bell / Bola / Wand of Nope Silence freezes the most recent Attack and skips further Harmaments updates. Does not read leftover last_blk_gain from an earlier fight.",
+			"exceptions": "Pool 1 Verdant Hollow Minion. Design traits − Attack, + Block are matrix marks only. Pixel art + idle + slash + SFX wired.",
+			"explainer": "Attack = last Block gained this fight",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Printed 3 Attack each fight until you gain Block that fight. Whenever a Block gain resolves (including 0 Block), every living unsilenced Living Armor on the wheel overwrites its Attack to that Block amount (Twins: once for the doubled total). Later Attack drops/buffs modify that number until the next Block gain. Quiet Bell / Bola / Wand of Nope Silence freezes the most recent Attack and skips further Harmaments updates. Does not read leftover last_blk_gain from an earlier fight.",
+			"hp": {
+				"base": 3
+			},
+			"hp_base": 3,
+			"hp_formula": "",
+			"id": "living_armor",
+			"locked_at": "2026-12-19",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Attack = last Block gained",
+			"mode_pool": "all",
+			"name": "Living Armor",
+			"notes": "Pool 1 Verdant Hollow Minion. Design traits − Attack, + Block are matrix marks only. Pixel art + idle + slash + SFX wired.",
+			"ops": {},
+			"poc": false,
+			"pool": 1,
+			"priority": 3,
+			"rarity": "starter",
+			"reminder": "Attack = last Block this fight",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
+		},
+		{
 			"ability": "When you lose HP, I lose equal HP.",
 			"atk": {
 				"base": 5

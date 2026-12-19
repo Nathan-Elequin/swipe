@@ -697,6 +697,33 @@
 				],
 				"hp": 6
 			}
+		},
+		{
+			"card": "living_armor",
+			"do": [
+				{
+					"use": "shield"
+				}
+			],
+			"expect": {
+				"face_atk": 4
+			},
+			"says": "My Attack equals the last Block you gained.",
+			"scene": {
+				"face": "living_armor",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"living_armor",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			}
 		}
 	],
 	"doc": [

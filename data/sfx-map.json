@@ -644,6 +644,9 @@
         "use": "item.use.small_shard",
         "break": "item.break.glass_cannon",
         "discard": "item.break.glass_cannon"
+      },
+      "living_armor": {
+        "ability": "mon.ability.living_armor"
       }
     },
     "special_id": {
@@ -1009,6 +1012,12 @@
       },
       "uncut_gems": {
         "ability": "mon.ability.blood_diamond"
+      },
+      "living_armor": {
+        "ability": "mon.ability.living_armor"
+      },
+      "harmaments": {
+        "ability": "mon.ability.living_armor"
       }
     },
     "ops_kind": {
@@ -8950,6 +8959,20 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 3
+    },
+    "mon.ability.living_armor": {
+      "files": [
+        "mon_ability_living_armor"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {
