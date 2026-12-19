@@ -4139,6 +4139,21 @@
 			],
 			"locked_at": "2026-12-19",
 			"name": "Blight Flight"
+		},
+		"item:scary_mask": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Scary Mask"
 		}
 	},
 	"id": "boss-rush-author-locks",

@@ -284,6 +284,7 @@ const ITEM_OPS := {
 	"kiss_of_death": {"kind": "kiss_of_death"},
 	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
+	"scary_mask": {"kind": "scary_mask"},
 	"wastebasket": {"kind": "discard_blk", "max": 3, "n": 3},
 	"shrapnel_gun": {"kind": "shrapnel_gun"},
 }
@@ -16703,6 +16704,34 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_drink_hp_due = true
 			_refresh()
 			return
+		"scary_mask":
+			## Flee + Keep. If Take would kill you now, lose 1 HP first (direct bleed).
+			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size() or hp <= 0:
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			var face_m: Dictionary = wheel[facing_index]
+			if str(face_m.get("kind", "")) != "monster" or int(face_m.get("hp", 0)) <= 0:
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			_log("on_item_use", str(it["name"]))
+			it["spent"] = true
+			it["keep_after"] = true
+			await _count_item_use()
+			_toss_item(int(it["uid"]), true)
+			## Lethal uses the exact Take-button math (`_incoming_hit() >= hp`).
+			if _scary_mask_lethal():
+				if await _bleed(1):
+					## Died without Revival — do not Flee.
+					return
+			await _flee_spin()
+			_refresh()
+			return
 		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "atk_wheel", "atk_echo":
 			var n2: int = int(ops["n"]) if ops.has("n") else int(view.get("n", 0))
 			if kind == "atk_echo" and n2 <= 0:
@@ -31011,6 +31040,18 @@ func _sandbag_would_kill() -> bool:
 	return _incoming_hit() >= hp
 
 
+## Scary Mask −1 HP face: same lethal math as Take / Sandbag (`_incoming_hit() >= hp`).
+func _scary_mask_lethal() -> bool:
+	if hp <= 0 or phase != "fighting":
+		return false
+	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+		return false
+	return _incoming_hit() >= hp
+
+
 func _sandbag_lose_atk() -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
@@ -35662,6 +35703,11 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			if _bola_will_silence_after():
 				return [[_fg("impact", bola_hit), _fg("icon", "", "purple", "", "", "silence")]]
 			return [[_fg("impact", bola_hit)]]
+		"scary_mask":
+			## Flee + Keep always. −1 HP glyph only while Take would kill you now.
+			if _scary_mask_lethal():
+				return [[_fg("icon", "", "", "", "", "flee"), _fg("heart", "−1"), _fg("icon", "", "", "", "", "retain")]]
+			return [[_fg("icon", "", "", "", "", "flee"), _fg("icon", "", "", "", "", "retain")]]
 		"hex":
 			return [[_fg("skull", n)]]
 		"toll":
@@ -36150,6 +36196,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["fill"] = Color("4a3d14")
 			out["can_use"] = fighting and hp > 0
+		"scary_mask":
+			out["kind"] = "UTIL"
+			out["number"] = ""
+			out["note"] = ""
+			out["fill"] = Color("4a3d14")
+			out["can_use"] = fighting and hp > 0 and str(m.get("kind", "")) == "monster" and int(m.get("hp", 0)) > 0
 		"atk_exact_keep":
 			out["n"] = _chain_atk(it)
 			out["number"] = str(out["n"])
@@ -42088,7 +42140,9 @@ func _sync_hotbar() -> void:
 			chain_n = _chain_atk(it)
 		# marble_n is omitted so grow / swirl can play on the live card.
 		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face])
+		## Scary Mask −1 HP glyph tracks Take-lethal live (Block / HP / facing / commanded attacks).
+		var scary_lethal: int = 1 if (str(it.get("card_id", "")) == "scary_mask" and _scary_mask_lethal()) else 0
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0

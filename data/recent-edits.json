@@ -175,7 +175,8 @@
 			],
 			"name": "Blood Diamond"
 		},
-		"item:blight_flight": 1797653858.232212
+		"item:blight_flight": 1797653858.232212,
+		"item:scary_mask": 1797654207.4284935
 	},
 	"id": "boss-rush-recent-edits",
 	"item:gelatinous_cube_curse": 1797553263,
@@ -208,5 +209,7 @@
 			"status"
 		],
 		"name": "Blood Diamond"
-	}
+	},
+	"item:scary_mask": 1797654207.4284935,
+	"item:blight_flight": 1797653858.232212
 }

@@ -123,6 +123,7 @@ const ITEM_UTILITY_FX := {
 	"bag_of_holding": "bag_of_holding_gulp",
 	"gelatinous_cube_curse": "cube_devour",
 	"flying_saucer": "flying_saucer_zoom",
+	"scary_mask": "scary_mask_fx",
 	## Anchor cash-out on Use (grow VFX is played from _anchor_on_move_step).
 	"anchor": "anchor_cashout",
 }
@@ -152,6 +153,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/smoke_bomb",
 	"res://assets/dungeon/fx/items/bag_of_holding",
 	"res://assets/dungeon/fx/items/flying_saucer",
+	"res://assets/dungeon/fx/items/scary_mask",
 	"res://assets/dungeon/fx/monsters/gelatinous_cube",
 	"res://assets/dungeon/fx/items/shrapnel_gun",
 	"res://assets/dungeon/fx/items/anchor",
@@ -284,6 +286,7 @@ const ITEM_PNG := {
 	"bounty_completed": "res://assets/dungeon/items/bounty_completed.png",
 	"bounty_completed_check": "res://assets/dungeon/items/bounty_completed_check.png",
 	"wand_of_nope": "res://assets/dungeon/items/wand_of_nope.png",
+	"scary_mask": "res://assets/dungeon/items/scary_mask.png",
 }
 
 ## Art facing before any mirror. R = drawn looking right, L = drawn looking left.
