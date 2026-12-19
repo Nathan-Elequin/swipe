@@ -21061,7 +21061,8 @@ func _junkie_replace_marked(index: int) -> void:
 	var fresh: Dictionary = _junkie_fresh_from_last_common()
 	if fresh.is_empty():
 		return
-	var old_name: String = str(_find_item(old_uid).get("name", "?"))
+	var old_item: Dictionary = _find_item(old_uid)
+	var old_name: String = str(old_item.get("name", "?"))
 	var slot: int = -1
 	for i in hotbar.size():
 		if int(hotbar[i].get("uid", -1)) == old_uid:
@@ -21069,7 +21070,9 @@ func _junkie_replace_marked(index: int) -> void:
 			break
 	if slot < 0:
 		return
+	var before: Dictionary = old_item.duplicate(true)
 	hotbar[slot] = fresh
+	_toll_note_transformed(before, fresh)
 	## Retarget any other marks that pointed at the replaced uid.
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
@@ -22952,7 +22955,7 @@ func _roll_item_same_tier(uid: int) -> bool:
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
 	_cube_curse_note_transformed(before)
-	_toll_note_transformed(before)
+	_toll_note_transformed(before, it)
 	return true
 
 
@@ -26221,6 +26224,7 @@ func _magicat_pool_uids() -> Array:
 
 
 func _magicat_morph(it: Dictionary) -> void:
+	var before: Dictionary = it.duplicate(true)
 	var n: int = _atk_blk_item_value(it)
 	var keep_uid: int = int(it.get("uid", -1))
 	var fresh: Dictionary = _make_item("marble")
@@ -26230,6 +26234,7 @@ func _magicat_morph(it: Dictionary) -> void:
 	it["uid"] = keep_uid
 	it["marble_n"] = n
 	it["cats_eye"] = true
+	_toll_note_transformed(before, it)
 
 
 ## Spent, Kept-waiting (thrown), petrified, or Decay-marked — not a Shrapnel convert.
@@ -26275,6 +26280,7 @@ func _shrapnel_art_id(card_id: String) -> String:
 ## Scorpion-style rebuild: clear, keep uid, set ops.n, rewrite Ability with the number.
 ## Arrow Head still adds on use via _atk_with_head — do not bake it into ops.n.
 func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
+	var before: Dictionary = it.duplicate(true)
 	var keep_uid: int = int(it.get("uid", -1))
 	var pick: String = bow_id
 	if pick == "crossbow":
@@ -26301,6 +26307,7 @@ func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
 	else:
 		it["ability"] = "Deal %d Attack to the monster directly across from you." % n
 		it["explainer"] = "(Attack %d) opposite. Leaves when the dungeon ends." % n
+	_toll_note_transformed(before, it)
 
 
 const _SHRAPNEL_FRAME_S := 0.06 ## 60 ms/frame for fire + transform VFX.
@@ -26460,6 +26467,7 @@ func _atk_blk_item_value(it: Dictionary) -> int:
 
 
 func _scorpion_morph(it: Dictionary) -> void:
+	var before: Dictionary = it.duplicate(true)
 	var n: int = _scorpion_value(it)
 	var keep_uid: int = int(it.get("uid", -1))
 	var fresh: Dictionary = _make_item("poison_flask")
@@ -26474,6 +26482,7 @@ func _scorpion_morph(it: Dictionary) -> void:
 	it["ops"] = ops
 	it["ability"] = "Mark a Neighbor with %d Poison." % n
 	it["explainer"] = "Neighbor gets %d Poison" % n
+	_toll_note_transformed(before, it)
 
 
 func _apply_scorpion_on_spin() -> void:
@@ -29782,12 +29791,37 @@ func _toll_note_left(snap: Dictionary) -> void:
 	_toll_grant_copy(snap)
 
 
-func _toll_note_transformed(before: Dictionary) -> void:
+func _toll_restore_into(live: Dictionary, before: Dictionary) -> void:
+	if live.is_empty() or before.is_empty():
+		return
+	var uid: int = int(live.get("uid", before.get("uid", -1)))
+	var n: int = maxi(0, int(before.get("toll_n", 6)))
+	var fresh: Dictionary = _make_item("toll")
+	live.clear()
+	for k in fresh.keys():
+		live[k] = fresh[k]
+	live["uid"] = uid
+	live["toll_n"] = n
+	_mark_item_curse(live)
+	_hotbar_sig = ""
+
+
+## Transform must not leave a new item plus Toll. Snap the same seat back to Toll
+## (same countdown). If the seat is gone, grant a copy like Discard.
+func _toll_note_transformed(before: Dictionary, live: Dictionary = {}) -> void:
 	if _toll_suppress_copy:
 		return
 	if not _is_toll_item(before):
 		return
-	_toll_grant_copy(before)
+	var slot: Dictionary = live
+	if slot.is_empty():
+		slot = _find_item(int(before.get("uid", -1)))
+	if slot.is_empty():
+		_toll_grant_copy(before)
+		return
+	if _is_toll_item(slot):
+		return
+	_toll_restore_into(slot, before)
 
 
 func _cube_curse_grow_on_item_use() -> void:
@@ -30598,7 +30632,7 @@ func _upgrade_item(uid: int) -> void:
 			hotbar[i] = fresh
 			break
 	_cube_curse_note_transformed(before)
-	_toll_note_transformed(before)
+	_toll_note_transformed(before, fresh)
 	_log("on_spin", "upgrade %s → %s" % [str(it.get("name", "?")), str(fresh.get("name", new_id))])
 	_refresh()
 	await _play_item_transform(int(fresh.get("uid", uid)))
