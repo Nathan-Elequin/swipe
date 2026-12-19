@@ -174,7 +174,8 @@
 				"status"
 			],
 			"name": "Blood Diamond"
-		}
+		},
+		"item:scary_mask": 1797654207.4284935
 	},
 	"id": "boss-rush-recent-edits",
 	"item:gelatinous_cube_curse": 1797553263,
@@ -206,5 +207,6 @@
 			"status"
 		],
 		"name": "Blood Diamond"
-	}
+	},
+	"item:scary_mask": 1797654207.4284935
 }

@@ -4993,6 +4993,49 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3
+		},
+		{
+			"ability": "Flee. Lose 1 HP if you were facing lethal damage. Keep.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "utility",
+			"contradiction_ids": [],
+			"count": 1,
+			"explainer": "Flee. −1 HP if lethal. Keep.",
+			"flow": "Click during a fight while facing a living enemy. If Take would kill you right now (same math as the Take button: Block, Damsel neighbors, Huntsman extras, multi-hit; ignores Revival Potion), lose 1 HP first (direct HP loss, bypasses Block, fires HP-lost listeners). If that loss kills you and Revival Potion does not save you, stop. Otherwise Flee (including the last living monster). Keep this.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "scary_mask",
+			"locked_at": "2026-12-19",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity",
+				"review_note"
+			],
+			"log_hint": "Flee. −1 HP if lethal. Keep.",
+			"mode_pool": "all",
+			"name": "Scary Mask",
+			"notes": "Pool 3 Ashen Crypt. Uncommon Utility. Traits: − Flee, − HP. Pixel art + 6-frame FX + use SFX wired.",
+			"ops": {
+				"kind": "scary_mask"
+			},
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2
 		}
 	],
 	"monsters": [
@@ -9253,5 +9296,5 @@
 			"type": "M"
 		}
 	],
-	"updated": "2026-12-18"
+	"updated": "2026-12-19"
 }
