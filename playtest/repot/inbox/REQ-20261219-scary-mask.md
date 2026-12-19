@@ -2,7 +2,7 @@
 id: REQ-20261219-scary-mask
 status: open
 priority: normal
-tip_sha: pending-commit
+tip_sha: 117f8b97
 branch: cursor/scary-mask-item-ef71
 created: 2026-12-19T04:30:00Z
 created_by: cloud-agent
