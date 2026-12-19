@@ -621,6 +621,9 @@
       },
       "blood_diamond": {
         "ability": "mon.ability.blood_diamond"
+      },
+      "blight_flight": {
+        "use": "item.use.blight_flight"
       }
     },
     "special_id": {
@@ -8805,6 +8808,20 @@
     "mon.ability.blood_diamond": {
       "files": [
         "blood_diamond_immune"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.use.blight_flight": {
+      "files": [
+        "item_use_blight_flight"
       ],
       "bus": "SFX",
       "db": 0,

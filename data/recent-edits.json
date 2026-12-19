@@ -174,7 +174,8 @@
 				"status"
 			],
 			"name": "Blood Diamond"
-		}
+		},
+		"item:blight_flight": 1797653858.232212
 	},
 	"id": "boss-rush-recent-edits",
 	"item:gelatinous_cube_curse": 1797553263,
@@ -189,7 +190,8 @@
 	"monster:mouse": 1794125579.34569,
 	"monster:plague_doctor": 1793347200,
 	"stamps": {
-		"monster:ice_queen": "2026-12-17"
+		"monster:ice_queen": "2026-12-17",
+		"item:blight_flight": "2026-12-19"
 	},
 	"updated": "2026-12-18T21:18:58",
 	"monster:blood_diamond": {

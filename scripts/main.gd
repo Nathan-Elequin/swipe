@@ -194,6 +194,8 @@ const ITEM_OPS := {
 	"breastplate": {"kind": "blk_keep", "n": 2},
 	## Pain Mail: live Block counter (starts 4), Keep + −1 each use; Discard on HP lost.
 	"pain_mail": {"kind": "blk_pain_mail", "n": 4},
+	## Blight Flight: live Poison counter (starts 5), apply facing Poison + Flee, Keep + −1; Discard at 0.
+	"blight_flight": {"kind": "blight_flight", "n": 5},
 	"smoke_bomb": {"kind": "smoke"},
 	"fangs": {"kind": "fangs"},
 	"poison_flask": {"kind": "mark_poison", "n": 4},
@@ -1408,6 +1410,7 @@ func _load_textures() -> void:
 		"grimoire": _tex("res://assets/icons/wand.svg"),
 		"breastplate": _tex("res://assets/ui/icons/pips/pip_block_s24_2x.png"),
 		"pain_mail": _tex("res://assets/ui/icons/pips/pip_block_s24_2x.png"),
+		"blight_flight": _tex("res://assets/icons/droplet.svg"),
 		"smoke_bomb": _tex("res://assets/icons/sparkles.svg"),
 		"fangs": _tex("res://assets/icons/skull.svg"),
 		"poison_flask": _tex("res://assets/icons/droplet.svg"),
@@ -5971,6 +5974,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 			it["chain_atk"] = 2
 		if str(it.get("card_id", "")) == "pain_mail":
 			_pain_mail_set_n(it, 4)
+		if str(it.get("card_id", "")) == "blight_flight":
+			_blight_flight_set_n(it, 5)
 		if str(it.get("card_id", "")) == "boomerang":
 			it["thrown"] = false
 	_drop_dungeon_tokens()
@@ -10243,6 +10248,7 @@ func _make_item(id: String) -> Dictionary:
 		"knucklers_n": 0,
 		"chain_atk": 2 if id == "iron_chain" else 0,
 		"pain_n": 4 if id == "pain_mail" else 0,
+		"blight_n": 5 if id == "blight_flight" else 0,
 		"bounty_target_name": "",
 		"bounty_target_id": "",
 		"bounty_done": false,
@@ -16445,6 +16451,53 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_sync_wheel_stats()
 			await _slay_dead_after_watch()
 			return
+		"blight_flight":
+			## Poison facing (mark_poison system) → Flee → Keep & shrink (Pain Mail lifetime).
+			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			if str(wheel[facing_index].get("kind", "")) != "monster" or int(wheel[facing_index].get("hp", 0)) <= 0:
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			var blight_n: int = _blight_flight_n(it)
+			var blight_uid: int = int(it.get("uid", -1))
+			var blight_face: int = facing_index
+			_log("on_item_use", str(it["name"]))
+			_add_monster_poison(blight_face, blight_n)
+			_log(
+				"on_item_use",
+				"poisoned %s (+%s → %s)" % [
+					wheel[blight_face].get("name", "?"),
+					blight_n,
+					_poison_of(wheel[blight_face]),
+				]
+			)
+			if sfx:
+				sfx.play_event(&"status.poison")
+			it["spent"] = true
+			it["keep_after"] = true
+			var next_blight: int = maxi(0, blight_n - 1)
+			await _play_blight_flight_fx(blight_uid, it, next_blight)
+			await _count_item_use()
+			## At 0 after this use: real Discard so Echo / Knucklers / Recycler see it.
+			if next_blight <= 0:
+				it["keep_after"] = false
+				await _discard_from_hand(blight_uid)
+			else:
+				_toss_item(blight_uid, true)
+			_sync_wheel_stats()
+			if blight_face >= 0 and blight_face < wheel.size() and int(wheel[blight_face].get("hp", 0)) <= 0 and not _wick_waiting(blight_face):
+				await _begin_slay()
+				return
+			await _flee_spin()
+			_refresh()
+			return
 		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "blk_coin_keep":
 			var n: int = int(view.get("n", ops.get("n", 0)))
 			if kind == "blk_coin_keep":
@@ -20927,7 +20980,7 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		return {}
 	## Prefer a real mint so counters / ops match catalog, then overlay frozen echo fields.
 	var copy: Dictionary = _make_item(cid)
-	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n"]:
+	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n", "blight_n"]:
 		if last_common_copy.has(k):
 			copy[k] = last_common_copy[k]
 	copy["spent"] = false
@@ -20942,6 +20995,8 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		copy["toll_n"] = 6
 	if str(copy.get("card_id", "")) == "pain_mail":
 		_pain_mail_set_n(copy, int(copy.get("pain_n", 4)))
+	if str(copy.get("card_id", "")) == "blight_flight":
+		_blight_flight_set_n(copy, int(copy.get("blight_n", 5)))
 	return copy
 
 
@@ -23764,6 +23819,8 @@ func _item_fx_dest(kind: String) -> Vector2:
 		return _hub_blk_pos()
 	if kind.begins_with("heal") or kind == "napalm" or kind == "lollipop":
 		return _hub_hp_pos()
+	if kind == "blight_flight":
+		return _slice_from(facing_index)
 	if kind == "quiet" or kind == "bola" or kind == "atk_zero" or kind == "atk_drop":
 		return _slice_from(facing_index)
 	return _hub_hp_pos()
@@ -27429,6 +27486,56 @@ func _pain_mail_discard_all() -> void:
 		await _discard_from_hand(uid)
 
 
+func _blight_flight_n(it: Dictionary) -> int:
+	if it.has("blight_n"):
+		return maxi(0, int(it.get("blight_n", 5)))
+	return maxi(0, int(_ops_of(it).get("n", 5)))
+
+
+func _blight_flight_set_n(it: Dictionary, n: int) -> void:
+	var shown: int = maxi(0, n)
+	it["blight_n"] = shown
+	var live_ops: Variant = it.get("ops", {})
+	if typeof(live_ops) == TYPE_DICTIONARY:
+		(live_ops as Dictionary)["n"] = shown
+	## Ability text stays Nathan's locked line; hotbar reads blight_n live.
+
+
+## Activation burst on Use (~70 ms/frame, 4×). Face number snaps on f2.
+func _play_blight_flight_fx(uid: int, it: Dictionary, next_n: int) -> void:
+	if it.is_empty():
+		return
+	if _qa_instant() or (OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)):
+		_blight_flight_set_n(it, next_n)
+		_hotbar_sig = ""
+		_refresh()
+		return
+	var frames: Array = []
+	if art != null and art.has_method("fx_frames"):
+		frames = art.fx_frames("blight_flight_fx")
+	else:
+		frames = DUNGEON_ART.new().fx_frames("blight_flight_fx")
+	var center: Vector2 = _item_card_global(uid)
+	if frames.is_empty() or center == Vector2.INF or center == Vector2.ZERO:
+		_blight_flight_set_n(it, next_n)
+		_hotbar_sig = ""
+		_refresh()
+		return
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, 14.0, false, 46)
+	## Same snap timing as Pain Mail wear (f2 ≈ 2/14 s).
+	await get_tree().create_timer(2.0 / 14.0).timeout
+	_blight_flight_set_n(it, next_n)
+	_hotbar_sig = ""
+	_refresh()
+	if spr == null or not is_instance_valid(spr):
+		return
+	var t0: float = Time.get_ticks_msec() / 1000.0
+	while is_instance_valid(spr) and spr.is_playing():
+		if (Time.get_ticks_msec() / 1000.0) - t0 > 0.55:
+			break
+		await get_tree().process_frame
+
+
 func _maybe_pacemaker_heal(event_hp_lost: int) -> void:
 	# Lethal is death. Pacemaker is not a save; only Revival Potion is.
 	# event_hp_lost is this event's incoming after Block (same number _note_hp_lost
@@ -27706,6 +27813,7 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		"siphon_blk": frozen_n if kind == "blk_siphon" else int(it.get("siphon_blk", 0)),
 		"shard_blk": frozen_n if kind == "shardplate" else int(it.get("shard_blk", 0)),
 		"pain_n": frozen_n if oid == "pain_mail" else int(it.get("pain_n", 0)),
+		"blight_n": frozen_n if oid == "blight_flight" else int(it.get("blight_n", 0)),
 		"anchor_blk": frozen_n if kind == "anchor" else int(it.get("anchor_blk", 0)),
 		"move_dir": int(it.get("move_dir", -1)),
 		"echo_silent": true,
@@ -27729,7 +27837,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight":
 			return true
 	return false
 
@@ -35445,6 +35553,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", n if n != "" else "2"), _fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "hand")]]
 		"pain_mail":
 			return [[_fg("shield", n if n != "" else "4"), _fg("icon", "", "", "", "", "hand"), _fg("icon", "", "", "", "", "when_hurt")]]
+		"blight_flight":
+			return [[_fg("drop", n if n != "" else "5"), _fg("icon", "", "", "", "", "flee"), _fg("icon", "", "", "", "", "hand")]]
 		"lantern":
 			return [[_fg("heart", n if n != "" else "1"), _fg("icon", "", "", "", "", "grow")]]
 		"counting_beads":
@@ -35905,6 +36015,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"blk_pain_mail":
 			out["kind"] = "BLK"
 			out["n"] = _pain_mail_n(it)
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"blight_flight":
+			out["kind"] = "POISON"
+			out["n"] = _blight_flight_n(it)
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
@@ -37983,6 +38099,13 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s). %s, then −1. Discard if you lose HP" % [_bb(blk_c, str(live)), _bb(gold, "Keep")]
 			out["body"] = str(it.get("ability", ""))
+		"blight_flight":
+			var blight_live: int = _blight_flight_n(it)
+			out["value"] = _value_bb("Poison", str(blight_live), gold)
+			out["equation"] = "(%s) + %s. %s, then −1" % [_bb(gold, str(blight_live)), _bb(gold, "Flee"), _bb(gold, "Keep")]
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no enemy to face."
 		"blk_even_keep":
 			out["value"] = _value_bb("Block", str(live), blk_c)
 			out["equation"] = "(%s). %s if Block is even" % [_bb(blk_c, "1"), _bb(gold, "Keep")]

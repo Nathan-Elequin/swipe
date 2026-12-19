@@ -644,6 +644,10 @@
 			"card": "blood_diamond",
 			"says": "If you ever lose HP, I become immune to Attack and Defeat effects.",
 			"todo": "Reactive Immune flip, silence, Defeat immunity — scripts/dev/blood_diamond_selftest.gd"
+		},
+		{
+			"card": "blight_flight",
+			"todo": "Covered by scripts/dev/blight_flight_selftest.gd (shrink Keep Discard, solo Flee+Poison tick, multi mark, dungeon reset, assets)."
 		}
 	],
 	"doc": [

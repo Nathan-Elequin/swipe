@@ -4114,6 +4114,31 @@
 			],
 			"locked_at": "2026-12-17",
 			"name": "Blood Diamond"
+		},
+		"item:blight_flight": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Blight Flight"
 		}
 	},
 	"id": "boss-rush-author-locks",
@@ -5891,5 +5916,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-18"
+	"updated": "2026-12-19"
 }
