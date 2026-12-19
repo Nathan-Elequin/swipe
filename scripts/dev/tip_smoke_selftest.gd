@@ -456,6 +456,7 @@ func _init() -> void:
 		and _source_func_calls("res://scripts/main.gd", "_chip_hp", "_glass_asp_after_hp_loss")
 		and _source_func_calls("res://scripts/main.gd", "_deal_atk_at", "_glass_asp_after_hp_loss")
 		and _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_lose_player_poison")
+		and _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_radiate_causal")
 		and not _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_announce_slice")
 	) or failed
 	failed = _check(

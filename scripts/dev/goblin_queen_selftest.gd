@@ -96,6 +96,12 @@ func _source_contracts() -> bool:
 	) or bad
 	bad = _check(
 		bad,
+		"riot_slash_once_at_start",
+		_fn_contains(src, "func _goblin_queen_sweep", "await _announce_slice(qi, Vector2.INF, false, true)")
+		and not _fn_contains(src, "func _goblin_queen_attack_player", "await _announce_slice")
+	) or bad
+	bad = _check(
+		bad,
 		"full_block_does_not_slay",
 		not _fn_contains(src, "func _goblin_queen_attack_player", "await _maybe_slay_down(qi)")
 	) or bad

@@ -21002,6 +21002,7 @@ func _maybe_death_bell_spawn(index: int) -> void:
 		return
 	m["toll_granted"] = true
 	wheel[index] = m
+	await _announce_slice(index, Vector2.INF, false, true)
 	await _force_gain_toll()
 
 
@@ -21015,6 +21016,7 @@ func _maybe_rust_bucket_spawn(index: int) -> void:
 		return
 	m["rust_granted"] = true
 	wheel[index] = m
+	await _announce_slice(index, Vector2.INF, false, true)
 	_sfx_ability("rust_bucket")
 	await _force_gain_rust()
 
@@ -21953,8 +21955,10 @@ func _apply_death_bell_on_spin() -> void:
 		if bell_rep > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
 			await get_tree().create_timer(JUICE.scaled_beat(0.12, bell_rep)).timeout
 		var bell_before: int = int(wheel[i].get("hp", 0))
+		_sfx_ability("death_bell")
 		if sfx:
 			sfx.play("bong", -6.0, 0.7 + minf(float(bell_rep) * 0.06, 0.36))
+			sfx.play_event(&"hurt", {"monster_id": "death_bell", "tier": _tier_of(wheel[i])})
 		await _chip_hp(i, 2)
 		_log("on_spin", "Death Bell -2 HP")
 		await _show_hp_loss_pips(i, bell_before)
@@ -24169,6 +24173,11 @@ func _try_phoenix_cycle(index: int) -> bool:
 		return false
 	if not monsters_by_id.has(to_id):
 		return false
+	await _announce_slice(index, _slice_from(index), false, true)
+	if index < 0 or index >= wheel.size():
+		return false
+	if str(wheel[index].get("card_id", "")) != "phoenix_egg":
+		return false
 	var nxt: Dictionary = _make_monster(to_id)
 	nxt["slot"] = str(s.get("slot", ""))
 	wheel[index] = nxt
@@ -24349,7 +24358,6 @@ func _goblin_queen_attack_player(qi: int) -> void:
 	if not _goblin_queen_still_queen(qi):
 		return
 	_goblin_queen_play_hit_at(_hub_hp_pos())
-	await _announce_slice(qi, _hub_hp_pos(), false, true)
 	if not _goblin_queen_still_queen(qi):
 		return
 	var m: Dictionary = wheel[qi]
@@ -26502,6 +26510,12 @@ func _glass_asp_after_hp_loss(index: int, before: int) -> void:
 	if lost <= 0:
 		return
 	_glass_asp_reacting = true
+	var would: int = mini(maxi(0, player_poison), lost)
+	if would <= 0:
+		_glass_asp_reacting = false
+		return
+	_sfx_ability("glass_asp")
+	await _radiate_causal(_slice_from(index), _player_poison_pos(), "bitter_blood", false, "glass_asp")
 	var dropped: int = _lose_player_poison(lost)
 	if dropped > 0:
 		_log("on_resolve", "Bitter Blood  →  poison -%s  now %s" % [dropped, player_poison])
@@ -29965,6 +29979,7 @@ func _merchant_ask() -> void:
 	if ids.is_empty():
 		_log("on_spin", "merchant no upgrade")
 		return
+	await _announce_slice(facing_index, Vector2.INF, false, true)
 	pending_feed = {"uids": ids, "kind": "upgrade"}
 	_cube_line = "Pick an item. I will swap it for one from a higher rarity."
 	_log("on_spin", "merchant offers an upgrade")
