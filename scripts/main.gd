@@ -20136,7 +20136,7 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	if i < 0 or i >= wheel.size():
 		return false
 	if killed or int(wheel[i].get("hp", 0)) <= 0:
-		_fungal_inherit_poison(dose)
+		await _fungal_inherit_poison(dose)
 	_clear_monster_poison(i)
 	var m: Dictionary = wheel[i]
 	_log("on_spin", "poison  →  %s HP" % m.get("hp", 0))
@@ -24527,7 +24527,7 @@ func _fungal_infect(src_i: int, dst_i: int) -> void:
 		await get_tree().create_timer(0.28).timeout
 
 
-func _fungal_spore_alive() -> bool:
+func _fungal_first_alive_seat() -> int:
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
@@ -24537,15 +24537,22 @@ func _fungal_spore_alive() -> bool:
 			continue
 		if _is_silenced(wheel[i]):
 			continue
-		return true
-	return false
+		return i
+	return -1
+
+
+func _fungal_spore_alive() -> bool:
+	return _fungal_first_alive_seat() >= 0
 
 
 func _fungal_inherit_poison(dose: int) -> void:
 	if dose <= 0:
 		return
-	if not _fungal_spore_alive():
+	var seat: int = _fungal_first_alive_seat()
+	if seat < 0:
 		return
+	## Same tell as Plague Doctor: slash, then the Poison lands.
+	await _announce_slice(seat, _player_poison_pos(), false, true)
 	_gain_player_poison(dose)
 
 
@@ -24563,6 +24570,7 @@ func _apply_fungal_spore_on_spin() -> void:
 			continue
 		if _is_silenced(wheel[i]):
 			continue
+		var targets: Array[int] = []
 		for j in _damsel_neighbors(i):
 			if j < 0 or j >= n:
 				continue
@@ -24570,8 +24578,20 @@ func _apply_fungal_spore_on_spin() -> void:
 				continue
 			if int(wheel[j].get("hp", 0)) <= 0:
 				continue
-			_add_monster_poison(j, 2)
-			sprayed = true
+			targets.append(j)
+		if targets.is_empty():
+			continue
+		sprayed = true
+		await _announce_slice(i, _slice_hp_pos(targets[0]))
+		var origin: Vector2 = _slice_from(i)
+		var col: Color = _link_color("cordyceps")
+		var out_step: int = 0
+		for t_i in targets.size():
+			var dest: int = targets[t_i]
+			if t_i > 0:
+				await _radiate_line(origin, _slice_hp_pos(dest), col, 0.06, false, false, out_step)
+				out_step += 1
+			_add_monster_poison(dest, 1)
 	if sprayed:
 		_log("on_spin", "Spore Outbreak")
 		_refresh()

@@ -8121,7 +8121,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "On Spin, I give 2 Poison to my Neighbors. When any Monster dies to Poison, you gain the Poison they had.",
+			"ability": "On Spin, I give 1 Poison to my Neighbors. When any Monster dies to Poison, you gain the Poison they had.",
 			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
@@ -8129,14 +8129,14 @@
 			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
-			"explainer": "On Spin: 2 Poison to Neighbors. If a monster dies to Poison, you gain that Poison",
+			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"explainer": "On Spin: 1 Poison to Neighbors. If a monster dies to Poison, you gain that Poison",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 2 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"flow": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "fungal_colony",
@@ -8147,7 +8147,7 @@
 				"call_name",
 				"card_color"
 			],
-			"log_hint": "On Spin: 2 Poison to Neighbors. Poison death: you gain it",
+			"log_hint": "On Spin: 1 Poison to Neighbors. Poison death: you gain it",
 			"mode_pool": "all",
 			"name": "Fungal Colony",
 			"notes": "Pool 3, tier 2. Live 2026-11-04. Cordycepticide was already in main.gd. HP 6 / ATK 3 stay the stub numbers. Myconid sprite is the card art.",
