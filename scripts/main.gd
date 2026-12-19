@@ -24488,6 +24488,10 @@ func _goblin_queen_attack_player(qi: int) -> void:
 	_goblin_riot_anim = true
 	await _owner_attack(m, 1, 1, qi)
 	_goblin_riot_anim = false
+	## Same as Harpy / Bear Trap / Take: a lethal Attack must open defeat.
+	## Riot lives in the item-use tail, so nothing else calls `_player_down`.
+	if hp <= 0:
+		_player_down()
 
 
 func _goblin_queen_sweep(qi: int) -> void:
@@ -24508,6 +24512,8 @@ func _goblin_queen_sweep(qi: int) -> void:
 	if not _goblin_queen_still_queen(qi):
 		return
 	await _goblin_queen_attack_player(qi)
+	if hp <= 0 or phase != "fighting":
+		return
 	_show_fight_portrait()
 
 
@@ -28227,7 +28233,7 @@ func _after_item_resolved(it: Dictionary) -> void:
 	## Runs even if the faced seat already died — she Riots wherever she sits.
 	if _clicked_item_counts_as_use(it):
 		await _goblin_queen_riot_after_use()
-	if phase != "fighting":
+	if hp <= 0 or phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
 		return

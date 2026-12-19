@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await _case_move_does_not_trigger()
 	await _case_self_lethal_skips_player()
 	await _case_full_block_queen_stays()
+	await _case_player_lethal_opens_defeat()
 	_finish()
 
 
@@ -93,6 +94,11 @@ func _source_contracts() -> bool:
 		bad,
 		"player_real_attack",
 		_fn_contains(src, "func _goblin_queen_attack_player", "await _owner_attack(")
+	) or bad
+	bad = _check(
+		bad,
+		"player_lethal_calls_down",
+		_fn_contains(src, "func _goblin_queen_attack_player", "_player_down()")
 	) or bad
 	bad = _check(
 		bad,
@@ -588,6 +594,39 @@ func _case_full_block_queen_stays() -> void:
 		return
 	if int(main.facing_index) != qi:
 		_fail(label, "should still face the Queen (facing=%s qi=%s)" % [main.facing_index, qi])
+		return
+	_pass(label)
+
+
+func _case_player_lethal_opens_defeat() -> void:
+	var label := "player_lethal_opens_defeat"
+	if not _stage(
+		["goblin_queen", "golem", "wizard", "bandit", "ogre", "skeleton"],
+		"goblin_queen",
+		["shield"]
+	):
+		_fail(label, "staging failed")
+		return
+	var main: Node = lib.main
+	var qi: int = _index_of("goblin_queen")
+	## Shield grants 4 Block before Riot. Queen Attack must still leak through.
+	main.blk = 0
+	main.hp = 1
+	_lock_stats(qi, 14, 8)
+	for i in main.wheel.size():
+		if i == qi:
+			continue
+		_lock_stats(i, 9, 0)
+	main._sync_wheel_stats()
+	Engine.time_scale = 12.0
+	if not await _use("shield"):
+		_fail(label, "Shield use timed out (Riot lethal freeze)")
+		return
+	if int(main.hp) > 0:
+		_fail(label, "Riot should drop you to 0 HP (got %s)" % main.hp)
+		return
+	if str(main.phase) != "defeat":
+		_fail(label, "lethal Riot should open defeat (phase=%s)" % main.phase)
 		return
 	_pass(label)
 
