@@ -57,7 +57,7 @@ func _init() -> void:
 			_check("line has words: " + k, line.length() > 12)
 			_check("line fits Nib's box: " + k, line.length() <= 150)
 			_check("line has no long dash: " + k, line.find("—") < 0)
-			_check("target is known: " + k, COACH.target(k) in ["hand", "spin", "rules", "moves", "undo", "wheel"])
+			_check("target is known: " + k, COACH.target(k) in ["hand", "spin", "rules", "moves", "undo", "wheel", "way_out"])
 	_check("ten is the number in the full-hand line", COACH.fallback("nib.coach.hand_full").find("Ten") >= 0)
 	_check("three Moves in the Move line", COACH.fallback("nib.coach.no_move").find("Three") >= 0)
 	_boot.call_deferred()

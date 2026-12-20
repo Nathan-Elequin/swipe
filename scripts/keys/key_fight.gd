@@ -126,6 +126,7 @@ func targets() -> Array:
 		_button(out, "SPACE", go, main._on_hub_spin_pressed if go == main.btn_spin else main._on_done)
 	_button(out, "LEFT", main.btn_move_left, main._on_move_left)
 	_button(out, "RIGHT", main.btn_move_right, main._on_move_right)
+	_button(out, "X", main.btn_way_out, main._on_way_out)
 	_button(out, "Z", main.btn_undo, main._on_undo)
 	_button(out, "Y", main.btn_redo, main._on_redo)
 	return out
@@ -212,6 +213,9 @@ func point(t: Dictionary) -> Vector2:
 		return t.node.get_global_transform_with_canvas() * t.node._head_tip(t.node._arc_pts())
 	if t.node == main.take_arc:
 		return main._hover_tele_take_pos()
+	## The label sits on the button's top left corner, clear of its words.
+	if t.node == main.btn_way_out:
+		return t.node.get_global_transform_with_canvas() * Vector2(6.0, 0.0)
 	if t.node == main.btn_spin:
 		return t.node.get_global_transform_with_canvas() * Vector2(t.node.size.x * 0.5, t.node.size.y - 4.0)
 	var c: Control = t.node

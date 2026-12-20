@@ -84,6 +84,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Campaign layout and unlock rules | `data/campaign.json` |
 | Nib's one-time lessons during a run (which hint is due, and its words) | `scripts/run_coach.gd`. `main.gd` gathers the facts and shows the line; the cabin save remembers what was said |
 | The "?" rules card (how a fight works, keyword list) | `scripts/ui/rules_card.gd` |
+| Send away: 2 Moves put the monster you face on the bottom of the deck, no fight and no loot | Rule: `scripts/way_out_rules.gd` (pure). Button, lesson and play-data event: the `_way_out_*` functions in `scripts/main.gd`. The monster leaves through Catapult's `_apply_catapult` |
 | The short tutorial (the full one's own lines, cut after the Goblin fight) | `short_beats()` in `scripts/tutorial_guide.gd` |
 | Resume after closing the tab (one save, written in the rest room, thrown away the moment the player walks on) | `DESCENT_PATH` in `scripts/campaign_shell.gd`; `_descent_save_*` and `_playtest_resume_descent` in `scripts/main.gd`. A run left mid-dungeon still ends at boot, on purpose |
 | The outing record (journal's Outings tab, the postcard) and Grandpa's dares | `scripts/run_record.gd`, `scripts/run_dares.gd` (both pure, no scene needed), `scripts/ui/postcard_card.gd`; `main.gd` keeps the tally in `_outing` |
