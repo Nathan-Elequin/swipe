@@ -3,6 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://audio.json"
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
+const KEY_BINDS := preload("res://scripts/keys/key_binds.gd")
 const MAP_PATH := "res://data/sfx-map.json"
 const LEGACY_UI_IDS := ["hover", "click", "click2", "select", "question", "error", "switch", "confirm", "confirm_big"]
 const LOOP_FILES := ["music_combat", "music_deadly", "music_cabin", "cabin_fire_loop", "cabin_cat_purr_loop", "music", "music_intro", "music_ending", "music_station_inn", "music_station_rag", "music_station_harp", "music_verdant_hollow_loop", "music_cinder_forge_a", "music_cinder_forge_b", "music_cinder_forge_c", "music_crystal_cavern_a", "music_crystal_cavern_b", "music_crystal_cavern_c", "music_ashen_crypt_a", "music_ashen_crypt_b", "music_ashen_crypt_c", "music_shadow_abyss_a", "music_shadow_abyss_b", "music_shadow_abyss_c"]
@@ -36,6 +37,8 @@ var ff_hint_shown: int = 0
 var hover_text_large: bool = false
 ## Show which key does what, on the things themselves (scripts/keys/).
 var key_labels: bool = true
+## The fight keys the player chose (Settings, Keys page). Empty means the defaults.
+var fight_keys: Dictionary = {}
 const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
@@ -2018,6 +2021,12 @@ func set_key_labels(on: bool) -> void:
 	_save()
 
 
+func set_fight_keys(map: Dictionary) -> void:
+	fight_keys = KEY_BINDS.clean(map)
+	KEY_BINDS.use(fight_keys)
+	_save()
+
+
 func hover_text_scale() -> float:
 	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
 
@@ -2073,6 +2082,8 @@ func _load_save() -> void:
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
 	key_labels = bool(d.get("key_labels", true))
+	fight_keys = KEY_BINDS.clean(d.get("fight_keys", {}))
+	KEY_BINDS.use(fight_keys)
 
 
 func _save() -> void:
@@ -2091,4 +2102,5 @@ func _save() -> void:
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,
 		"key_labels": key_labels,
+		"fight_keys": KEY_BINDS.clean(fight_keys),
 	}))

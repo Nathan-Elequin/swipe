@@ -193,6 +193,8 @@ func _apply_settings_plaque() -> void:
 			plaque.text = COPY.text("settings.sound", "Sound Settings")
 		"video":
 			plaque.text = COPY.text("settings.video", "Video Settings")
+		"keys":
+			plaque.text = COPY.text("settings.keys", "Key Settings")
 		_:
 			plaque.text = COPY.text("pause.settings", "Settings")
 
