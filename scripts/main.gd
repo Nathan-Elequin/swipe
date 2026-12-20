@@ -741,6 +741,9 @@ var _face_atk_shown: String = ""
 var _face_hp_shown: String = ""
 var _slain_shown: int = -1
 var _hover_slice: int = -2
+## Which monster the hover plate is showing ("card_id#uid"), so a monster that leaves
+## the wheel takes its plate with it. "" when the plate is not a seated monster's.
+var _tip_monster_key: String = ""
 var _deck_hovering: bool = false
 var _peek_slice: Dictionary = {}
 var _shift_held: bool = false
@@ -10976,6 +10979,8 @@ func _process(delta: float) -> void:
 			else:
 				_hide_fight_hover()
 		return
+	if _tip_monster_key != "":
+		_drop_gone_monster_tip()
 	# Fight portrait/gutter place is dirty/deferred only — not every process frame.
 	# (Per-frame calls flooded place_calls and mis-tagged Scorecard spikes as place.)
 	_sync_move_hint()
@@ -39066,7 +39071,27 @@ func _refresh_gate_owner() -> void:
 	)
 
 
+func _monster_tip_key(s: Dictionary) -> String:
+	return "%s#%d" % [str(s.get("card_id", "")), int(s.get("uid", -1))]
+
+
+## The hover plate of a monster that has left (defeated, fled, turned into an item,
+## or its seat taken by another) closes, even if the pointer never moved.
+func _drop_gone_monster_tip() -> void:
+	var i: int = _hover_slice
+	if i >= 0 and i < wheel.size():
+		var s: Dictionary = wheel[i]
+		if str(s.get("kind", "")) == "monster" and _monster_tip_key(s) == _tip_monster_key:
+			return
+	_tip_monster_key = ""
+	if i < 0:
+		return
+	_hover_slice = -1
+	_idle_inspect()
+
+
 func _idle_inspect() -> void:
+	_tip_monster_key = ""
 	if inspect:
 		inspect.visible = false
 	if _fly_card != null and is_instance_valid(_fly_card):
@@ -39120,6 +39145,7 @@ func _fill_inspect_from_slice(index: int) -> void:
 			port = frames[0]
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", str(s.get("card_id", "")), _monster_plate_look(s, rule))
 	_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
+	_tip_monster_key = _monster_tip_key(s)
 
 
 func _on_deck_draw_hang_hover(on: bool) -> void:
