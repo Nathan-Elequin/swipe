@@ -84,6 +84,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Campaign layout and unlock rules | `data/campaign.json` |
 | Nib's one-time lessons during a run (which hint is due, and its words) | `scripts/run_coach.gd`. `main.gd` gathers the facts and shows the line; the cabin save remembers what was said |
 | The "?" rules card (how a fight works, keyword list) | `scripts/ui/rules_card.gd` |
+| What the next Spin does for certain (the "Next Spin" strip beside the wheel, the Spin hover's marks, and the wheel waiting when that Spin alone would take the last HP) | Rules: `scripts/next_spin.gd` (pure). Strip: `scripts/ui/next_spin_strip.gd`. `_sync_next_spin` and `_next_spin_hold` in `main.gd` show it and hold the wheel by handing Spin back, the same way a new dungeon does |
 | The short tutorial (the full one's own lines, cut after the Goblin fight) | `short_beats()` in `scripts/tutorial_guide.gd` |
 | Resume after closing the tab (one save, written in the rest room, thrown away the moment the player walks on) | `DESCENT_PATH` in `scripts/campaign_shell.gd`; `_descent_save_*` and `_playtest_resume_descent` in `scripts/main.gd`. A run left mid-dungeon still ends at boot, on purpose |
 | The outing record (journal's Outings tab, the postcard) and Grandpa's dares | `scripts/run_record.gd`, `scripts/run_dares.gd` (both pure, no scene needed), `scripts/ui/postcard_card.gd`; `main.gd` keeps the tally in `_outing` |

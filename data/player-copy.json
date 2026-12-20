@@ -1109,6 +1109,76 @@
 			"where": "Wheel full, combat"
 		},
 		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.lead",
+			"text": "Next Spin:",
+			"where": "Next Spin strip beside the wheel: how the line starts"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.poison",
+			"text": "Poison {n}",
+			"where": "Next Spin strip: HP your own Poison takes"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.item",
+			"text": "{name} {n}",
+			"where": "Next Spin strip: HP an item in hand takes (Cursed Scroll)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.total",
+			"text": "That is {n} HP.",
+			"where": "Next Spin strip: the HP lost, added up"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.total_last",
+			"text": "That is all your HP.",
+			"where": "Next Spin strip: the HP lost would finish you"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.then",
+			"text": "Then {list}.",
+			"where": "Next Spin strip: what you are handed after the HP loss"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.gain_poison",
+			"text": "+{n} Poison",
+			"where": "Next Spin strip: Poison handed to you (Speed Demon, Plague Doctor)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.gain_item",
+			"text": "+{n} {name}",
+			"where": "Next Spin strip: items handed to you (Spider Egg)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.forced",
+			"text": "{name} plays an item",
+			"where": "Next Spin strip: Oligarch will use one of your items"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.hold",
+			"text": "That Spin will finish you. Spin anyway?",
+			"where": "Cue under the wheel when the wheel stops itself before a Spin that would take your last HP"
+		},
+		{
 			"author_lock": true,
 			"cat": "Cues",
 			"key": "cue.seat",

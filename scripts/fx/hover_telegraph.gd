@@ -4,6 +4,8 @@ extends Node2D
 ## Never touches Straight Shot / Huntsman always-on beam. Clears on unhover.
 
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+## What is certain on any Spin lives in one place; the Spin hover only draws it.
+const NextSpinRules := preload("res://scripts/next_spin.gd")
 
 const WARN := Color("e07a7a")
 const WARN_CORE := Color("fff0f0")
@@ -189,13 +191,7 @@ func _draw_delta_chip(at: Vector2, text: String, col: Color, core: Color) -> voi
 # --- Pure rule builders (selftest-friendly; no Engine.time_scale / wheel spin) ---
 
 static func _silenced(m: Dictionary) -> bool:
-	if bool(m.get("silenced", false)):
-		return true
-	if bool(m.get("quiet_bell", false)) or bool(m.get("quiet", false)):
-		return true
-	if bool(m.get("kiss_lifelink", false)) and str(m.get("card_id", "")) != "wraith":
-		return true
-	return false
+	return NextSpinRules.silenced(m)
 
 
 static func _living(m: Dictionary) -> bool:
@@ -308,11 +304,14 @@ static func block_would_be_full(blk_now: int, gain: int, face_atk: int, pierce: 
 static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, moves_left: int) -> Dictionary:
 	var seats: Array = []
 	var kinds: Dictionary = {} ## id -> Array of seat indices or meta
+	## Everything here but Collector happens whichever monster the wheel lands on.
+	var sure: Dictionary = NextSpinRules.facts(wheel, hotbar, player_poison, moves_left)
+	var sure_seats: Dictionary = sure.get("seats", {})
 	for id in ["speed_demon", "plague_doctor", "cursed_scroll", "spider_queen", "oligarch", "collector"]:
-		var found: Array = _wheel_seats_by_id(wheel, id)
+		var found: Array = _wheel_seats_by_id(wheel, id) if id == "collector" else sure_seats.get(id, [])
 		if id == "cursed_scroll":
 			## Cursed Scroll is an item in hand that punishes on Spin.
-			var uids: Array = _hand_uids_by_id(hotbar, "cursed_scroll")
+			var uids: Array = sure.get("scroll_uids", [])
 			if not uids.is_empty():
 				kinds[id] = {"seats": [], "hand_uids": uids, "label": "−1"}
 			continue
@@ -332,7 +331,7 @@ static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, mov
 			"oligarch":
 				label = "Force"
 		kinds[id] = {"seats": found, "label": label}
-	if player_poison > 0:
+	if int(sure.get("poison", 0)) > 0:
 		kinds["player_poison"] = {"seats": [], "label": "−%d" % player_poison, "hub": true}
 	## Benign spin counters must NEVER appear here.
 	for benign in ["cleric", "boomerang", "marble", "spinning_top", "hex"]:
