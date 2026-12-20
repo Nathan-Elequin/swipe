@@ -764,6 +764,20 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "whats_new.you_asked.title",
+			"text": "You asked. I changed it.",
+			"where": "What's new note: heading over the changes that came from playtest feedback"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "whats_new.you_asked.line",
+			"text": "You said {from}. {change}",
+			"where": "What's new note: one change that came from feedback. {from} is the kind of feedback, {change} is what changed"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.room.main",
 			"text": "The Front Room",
 			"where": "Room-name sign that drops in on room change"

@@ -16,7 +16,7 @@ If two files disagree about a card, `catalog.json` is right.
 | `script-names.json` | Names that text can refer to by tag (Nib, Grandpa, the village...) | By hand | The game's text filler |
 | `lore.json` | Grandpa's journal entries, monster entries, letters | By hand (Jam and Nathan) | The journal and the trophy hall |
 | `keyword-defs.json` | Keyword pop-ups | The keyword editor | The game, the rules card |
-| `whats-new.json` | The "What's new" note at the cabin. Add a note with a new id at the top; every line must be true of the build | By hand | The cabin |
+| `whats-new.json` | The "What's new" note at the cabin. Add a note with a new id at the top; every line must be true of the build. Optional `you_asked`: changes that came from feedback, each `{"change", "from"}` | By hand | The cabin |
 | `sfx-map.json` | Which sound plays for which event or card | Audio tools; by hand | The sound player |
 | `cabin-layout.json` | Where things sit in the cabin rooms | The cabin layout editor | The cabin |
 | `tutorial-desk.json` | Tutorial desk settings | The tutorial desk tool | The tutorial |
