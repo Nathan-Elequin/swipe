@@ -2,9 +2,9 @@
 id: REQ-20261220-intro-art-A
 status: blocked
 fulfilled_by: cursor-cloud
-fulfilled_at: 2026-12-20T21:55:00Z
+fulfilled_at: 2026-12-20T22:35:00Z
 machine: cloud-xvfb
-tip_sha: cc9acbbf
+tip_sha: 2a5fb3c4
 godot: xvfb-run Godot 4.7.2 llvmpipe (preview only — Cherry should re-shoot on F5)
 ---
 
