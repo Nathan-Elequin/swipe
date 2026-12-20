@@ -277,6 +277,7 @@ check_gd force_aspect_letterbox_selftest.gd         # force design aspect + lett
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint
 check_gd web_music_loop_selftest.gd WEB_MUSIC_LOOP_OK                         # web biome music uses Stream playback
 check_gd cheat_codes_selftest.gd                    # cabin 3-digit cheat codes
+check_gd item_record_selftest.gd ITEM_RECORD_OK strict   # journal: your history with each item
 check_gd fx_oneshot_pool_selftest.gd                # FxOneShot recycle pool
 check_gd web_slash_reaction_budget_selftest.gd WEB_SLASH_REACTION_BUDGET_OK   # refresh coalescing under slash/reactions
 check_gd held_map_web_budget_selftest.gd HELD_MAP_WEB_BUDGET_OK               # Grandpa's Map web budget (4.7 can abort after OK)

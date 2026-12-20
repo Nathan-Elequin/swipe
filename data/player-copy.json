@@ -2036,6 +2036,13 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.record.item",
+			"text": "Used {used} · Home {home}",
+			"where": "Curiosities page, under each item's name: times used, times brought home"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.tab.bestiary",
 			"text": "Bestiary",
 			"where": "Journal bookmark tab"

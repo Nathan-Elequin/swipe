@@ -482,7 +482,8 @@ func _refresh() -> void:
 		cell.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		cell.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		cell.size = Vector2(48, 48) * PX
-		cell.position = Vector2(float(i % 3) * 56.0, float(int(i / 3)) * 64.0) * PX
+		## Rows leave room for the name and, under it, your history with the item.
+		cell.position = Vector2(float(i % 3) * 56.0, float(int(i / 3)) * 76.0) * PX
 		if art and art.has_method("item_tex"):
 			cell.texture = art.item_tex(iid)
 		cell.modulate = Color.WHITE if seen else Color("100e0c")
@@ -493,6 +494,12 @@ func _refresh() -> void:
 			lab.size = Vector2(48, 12) * PX
 			lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_item_grid.add_child(lab)
+			if cabin != null and cabin.has_method("item_record_line"):
+				var hist = KIT.raw_label(cabin.item_record_line(iid), 12, KIT.MUTED_INK)
+				hist.position = cell.position + Vector2(-4, 61) * PX
+				hist.size = Vector2(56, 10) * PX
+				hist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				_item_grid.add_child(hist)
 	if cabin:
 		var p: Vector2i = cabin.cabinet_progress()
 		_footer.text = KIT.fill_text("cabin.hall.gauge", {"n": p.x, "total": p.y})
