@@ -7050,6 +7050,20 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.tier.notice.telemetry_off",
+			"text": "You can turn it off in Settings.",
+			"where": "Commitment picker footer, after the play data line"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.tier.notice.telemetry_is_off",
+			"text": "Play data is off. Nothing is sent.",
+			"where": "Commitment picker footer when the player turned Play data off"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.tier.notice.save",
 			"text": "Your progress lives in this browser. Clearing site data resets it.",
 			"where": "Commitment picker footer"
@@ -7487,6 +7501,27 @@
 			"text": "Video Settings",
 			"where": "Settings: opens sparkles, invert scroll, reduce motion",
 			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.on",
+			"text": "Play data: on",
+			"where": "Settings switch (playtest builds): quiet fight, pick and run-end data is sent"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.off",
+			"text": "Play data: off",
+			"where": "Settings switch (playtest builds): nothing is sent but notes the player writes"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.tip",
+			"text": "Off sends nothing but the notes you write.",
+			"where": "Hover on the Play data switch"
 		},
 		{
 			"cat": "Playtest",

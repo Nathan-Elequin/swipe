@@ -14,6 +14,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 const PX := 4.0
 
 const ROW_W := 512.0
@@ -35,6 +36,8 @@ var _btn_key_labels: Button
 var _btn_fullscreen: Button
 var _btn_sound: Button
 var _btn_video: Button
+## Playtest builds only: the switch for quiet play data (fights, picks, run ends).
+var _btn_play_data: Button
 var _sliders: Dictionary = {} ## which -> VolumeSlider
 var _btn_back: Button
 var _rows: VBoxContainer
@@ -78,6 +81,17 @@ func _build() -> void:
 	_btn_video.pressed.connect(_on_video)
 	_rows.add_child(_btn_video)
 	_hook_hover(_btn_video)
+
+	if PlaytestFlag.on():
+		_btn_play_data = KIT.choice_tag("pause.resume", Vector2(128, 16))
+		_btn_play_data.name = "PlayData"
+		_btn_play_data.custom_minimum_size = Vector2(ROW_W, ROW_H)
+		_btn_play_data.size = Vector2(ROW_W, ROW_H)
+		_btn_play_data.text = _play_data_text()
+		_btn_play_data.tooltip_text = COPY.text("settings.play_data.tip", "")
+		_btn_play_data.pressed.connect(_on_play_data)
+		_rows.add_child(_btn_play_data)
+		_hook_hover(_btn_play_data)
 
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -206,6 +220,8 @@ func _apply_page() -> void:
 		_btn_sound.visible = on_main
 	if _btn_video:
 		_btn_video.visible = on_main
+	if _btn_play_data:
+		_btn_play_data.visible = on_main
 	if _btn_sparkles:
 		_btn_sparkles.visible = on_video
 	if _btn_invert:
@@ -324,6 +340,8 @@ func apply_toggle_labels() -> void:
 		_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
 	if _btn_video:
 		_btn_video.text = COPY.text("settings.video", "Video Settings")
+	if _btn_play_data:
+		_btn_play_data.text = _play_data_text()
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -412,6 +430,17 @@ func _key_labels_text() -> String:
 func _on_key_labels() -> void:
 	if _audio != null and _audio.has_method("set_key_labels"):
 		_audio.set_key_labels(not key_labels())
+	apply_toggle_labels()
+
+
+func _play_data_text() -> String:
+	if TELEMETRY.sharing_on():
+		return COPY.text("settings.play_data.on", "Play data: on")
+	return COPY.text("settings.play_data.off", "Play data: off")
+
+
+func _on_play_data() -> void:
+	TELEMETRY.set_sharing(not TELEMETRY.sharing_on())
 	apply_toggle_labels()
 
 
