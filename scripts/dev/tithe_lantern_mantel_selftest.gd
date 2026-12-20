@@ -119,10 +119,16 @@ func _ceremony_pan_point_copy() -> bool:
 		failed = _check(failed, "copy.%s" % k, found.has(k)) or failed
 	## Nathan's wording (light polish ok) — spot-check anchors.
 	var t1 := _copy_text(copy, "nib.cabin.tithe.1")
-	var t2 := _copy_text(copy, "nib.cabin.tithe.2")
+	## Line 2 is told in six short lines (2, 2b to 2f); the anchors may sit in any of them.
+	var t2 := ""
+	for k2 in ["nib.cabin.tithe.2", "nib.cabin.tithe.2b", "nib.cabin.tithe.2c", "nib.cabin.tithe.2d", "nib.cabin.tithe.2e", "nib.cabin.tithe.2f"]:
+		failed = _check(failed, "copy.%s" % k2, found.has(k2)) or failed
+		failed = _check(failed, "ceremony.says.%s" % k2, home.find('"%s"' % k2) >= 0) or failed
+		t2 += " " + _copy_text(copy, k2)
 	var t3 := _copy_text(copy, "nib.cabin.tithe.3")
 	failed = _check(failed, "copy.1.hey", t1.find("Hey, I found something for you") >= 0) or failed
 	failed = _check(failed, "copy.2.luck", t2.find("source of his luck") >= 0) or failed
+	failed = _check(failed, "copy.2.lantern.not.torch", t2.find("torch") < 0 and t2.find("lantern") >= 0) or failed
 	failed = _check(failed, "copy.2.grumble", t2.find("Grumble") >= 0) or failed
 	failed = _check(failed, "copy.2.bartleby", t2.find("Bartleby") >= 0) or failed
 	failed = _check(failed, "copy.3.already.lit", t3.find("already lit the lantern") >= 0) or failed
