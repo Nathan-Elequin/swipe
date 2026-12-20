@@ -27,6 +27,7 @@ func _initialize() -> void:
 		return
 	await _numbers_use_the_top_row()
 	await _shift_uses_the_bottom_row()
+	await _e_explains_and_shift_does_not()
 	await _stray_key_shows_labels_and_does_nothing()
 	await _space_takes_the_hit_but_not_at_once()
 	await _loot_is_one_and_two()
@@ -40,7 +41,7 @@ func _initialize() -> void:
 	await _menu_by_labels()
 	await _typing_is_left_alone()
 	await _arrows_scroll_a_long_page()
-	lib.summary("KEY_PLAY", 15)
+	lib.summary("KEY_PLAY", 16)
 	quit(1 if not lib.fails.is_empty() else 0)
 
 
@@ -124,6 +125,30 @@ func _shift_uses_the_bottom_row() -> void:
 		lib.fail("shift", "Shift+1 did not use the first bottom item (%s)" % want)
 	if top != "" and not _has(top):
 		lib.fail("shift", "Shift+1 used the top row")
+
+
+## Explain has its own key (Nathan, 2026-12-20). Shift only lifts the bottom row.
+func _e_explains_and_shift_does_not() -> void:
+	await _stage(SEVEN)
+	var before: String = lib.snapshot()
+	await _send(KEY_SHIFT, true)
+	for i in 5:
+		await process_frame
+	if main._shift_held:
+		lib.fail("explain", "holding Shift still explains")
+	await _send(KEY_SHIFT, false)
+	await _send(KEY_E, true)
+	for i in 5:
+		await process_frame
+	if not main._shift_held:
+		lib.fail("explain", "holding E did not explain")
+	await _send(KEY_E, false)
+	for i in 5:
+		await process_frame
+	if main._shift_held:
+		lib.fail("explain", "letting go of E did not stop explaining")
+	if lib.snapshot() != before:
+		lib.fail("explain", "E changed the fight")
 
 
 func _stray_key_shows_labels_and_does_nothing() -> void:

@@ -7677,6 +7677,20 @@
 		{
 			"cat": "Keys",
 			"draft": true,
+			"key": "keys.explain",
+			"text": "E",
+			"where": "Key cap under Tab beside the wheel: hold it to explain a card"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.explain_word",
+			"text": "Hold to explain",
+			"where": "After the E key cap, beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
 			"key": "keys.reading.wheel",
 			"text": "1-{n} read a monster    A / D go round    S items    Tab back to the fight",
 			"where": "Strip over the items while Tab has the wheel open for reading"

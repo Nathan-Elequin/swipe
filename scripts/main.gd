@@ -743,6 +743,7 @@ var _slain_shown: int = -1
 var _hover_slice: int = -2
 var _deck_hovering: bool = false
 var _peek_slice: Dictionary = {}
+## True while the explain key (E) is held. Kept under its old name; Shift no longer explains.
 var _shift_held: bool = false
 var tut
 var in_tutorial: bool = false
@@ -10979,7 +10980,8 @@ func _process(delta: float) -> void:
 	# Fight portrait/gutter place is dirty/deferred only — not every process frame.
 	# (Per-frame calls flooded place_calls and mis-tagged Scorecard spikes as place.)
 	_sync_move_hint()
-	var sh: bool = Input.is_key_pressed(KEY_SHIFT)
+	## Explain has its own key, E (scripts/keys/key_play.gd). Shift lifts the bottom row and hurries.
+	var sh: bool = key_play != null and key_play.explain_held()
 	if sh != _shift_held:
 		_shift_held = sh
 		_sync_hotbar_formulas()

@@ -3,7 +3,8 @@ extends CanvasLayer
 ##
 ## In a fight the keys are fixed (scripts/keys/key_fight.gd): 1-5 use the top row of items,
 ## Shift+1-5 the bottom row, arrow keys Move, Space Spins and then takes the hit, Z / Y undo
-## and redo.
+## and redo. Holding E explains: cards show their short formula (Nathan, 2026-12-20: Shift
+## only lifts the bottom row and hurries a fight).
 ## On every other screen, pressing a key that does nothing puts a small label on everything
 ## that can be pressed (scripts/keys/key_scan.gd finds them); pressing a label's key presses
 ## that thing. Tab steps through everything, showing what hovering would show; Enter picks.
@@ -40,6 +41,9 @@ const CREAM := Color("f6ecd9")
 const QUIET := Color("8a7d6c")
 ## A one-time lesson the player ignores for this many Spins is dropped for good.
 const LESSON_SPINS := 4
+
+## Hold this to explain a card (its short formula). Not in LETTERS, so no label ever uses it.
+const EXPLAIN_KEY := KEY_E
 
 ## True while this script is sending its own click, so nobody mistakes it for the mouse.
 static var sending: bool = false
@@ -214,8 +218,11 @@ func _press_board(key: String, shift: bool) -> bool:
 		want = "S" + key
 	elif key == "ENTER":
 		want = "SPACE"
+	## E explains while held (main.gd reads it each frame). Nothing else, and no labels.
+	if want == "E":
+		return true
 	if want in ["UP", "DOWN"]:
-		## Shift is explainer + bottom-row lift. Do not jump to the wheel while it is held.
+		## Shift lifts the bottom row. Do not jump to the wheel while it is held.
 		if shift:
 			return true
 		if _can_read():
@@ -287,6 +294,11 @@ func put_away() -> void:
 	_shown_until = 0
 	_reading = ""
 	_drop_cursor(false)
+
+
+## True while the explain key is held, and nobody is typing into a box.
+func explain_held() -> bool:
+	return Input.is_key_pressed(EXPLAIN_KEY) and not _typing()
 
 
 func _typing() -> bool:
@@ -798,13 +810,15 @@ func _rim() -> float:
 	return main.wheel_view.rim_radius() * main.wheel_view.get_global_transform().get_scale().x
 
 
-## Shift beside the bottom row, and Tab beside the wheel.
+## Shift beside the bottom row, and Tab and E beside the wheel.
 func _draw_lasting() -> void:
 	var row := _second_row()
 	if not row.is_empty() and _row <= 0.0 and not showing():
 		_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
 	if _can_read():
-		_cap_line(main.wheel_view.hub_center_global() + Vector2.from_angle(-0.84) * (_rim() + 30.0), COPY.text("keys.tab", "Tab"), COPY.text("keys.read", "Read"), 14)
+		var tab_at: Vector2 = main.wheel_view.hub_center_global() + Vector2.from_angle(-0.84) * (_rim() + 30.0)
+		_cap_line(tab_at, COPY.text("keys.tab", "Tab"), COPY.text("keys.read", "Read"), 14)
+		_cap_line(tab_at + Vector2(0, 36), COPY.text("keys.explain", "E"), COPY.text("keys.explain_word", "Hold to explain"), 14)
 
 
 func _shift_spot() -> Vector2:
