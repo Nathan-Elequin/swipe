@@ -56,6 +56,7 @@ func _campaign() -> void:
 	_start(false, 2)
 	## An earlier check may have used this save: let Nib read the note again.
 	main.home_cabin.lesson_flags.erase("soup_pot")
+	main.home_cabin.lesson_flags.erase("soup_ladles")
 	main.hp = 2
 	main.moves_left = 1
 	_hand([3, 3, 2, 2, 1, 1], true)
@@ -69,11 +70,13 @@ func _campaign() -> void:
 	_check("the next dungeon is dealt in the rest room", (ahead.get("ids", []) as Array).size() == 10)
 	_check("standing in the same area until the portal", int(run.get("biome_index", -1)) == 0)
 	## A roll with both kinds of weaker monster and something to pick, so all of it is seen.
+	## The Thin ladle is picked below, so look for the roll under that ladle.
 	for s in range(1, 5000):
 		var dice := RandomNumberGenerator.new()
 		dice.seed = s
 		var ctx: Dictionary = main._soup_ctx()
 		ctx["room"] = 3
+		ctx["ladle"] = "thin"
 		var kinds: Array = R.cook(24, ctx, dice).orders.map(func(o) -> String: return "%s%d" % [o.kind, o.rank])
 		if kinds.has("downgrade2") and kinds.has("downgrade3") and kinds.has("item1"):
 			main._soup_seed = s
@@ -121,8 +124,13 @@ func _campaign() -> void:
 	main.rope_exit._on_deeper()
 	_check("portal click starts the soup instead of walking", main._soup_cooking)
 	_check("hand is gone but the Lantern stays", main.hotbar.size() == 1 and str(main.hotbar[0].card_id) == "tithe_lantern")
-	var got: Dictionary = await _serve("2")
+	var got: Dictionary = await _serve("2", "thin")
 	_check("soup finished", main._soup_done and not main._soup_cooking)
+	_check("three ladles were held out, all of them live (%s)" % [got.live], (got.live as Array).size() == 3)
+	_check("the Thin ladle was taken and remembered", str(got.ladle) == "thin" and main._soup_ladle == "thin")
+	_check("Nib explained the ladles, once", bool(got.told) and not main._run_lesson_unseen("nib.lesson.soup_ladles"))
+	var sums: String = str(pot._caption.text)
+	_check("the sums are read out: 24 in, an Elite and a Boss watered down (%s)" % sums, pot._caption.visible and sums.contains("24") and sums.contains("Thin") and sums.contains("Elite") and sums.contains("Boss") and not sums.contains("{"))
 	_check("HP only went up, never past 6 (%d)" % main.hp, main.hp >= 3 and main.hp <= 6)
 	_check("items taken = picks made", main.hotbar.size() == 1 + int(got.items))
 	_check("at most 4 in hand before the next six", main.hotbar.size() <= 4)
@@ -146,6 +154,7 @@ func _campaign() -> void:
 	var snap: Dictionary = main._descent_save_read() if main.has_method("_descent_save_read") else {}
 	if not snap.is_empty():
 		_check("saved descent remembers HP, Moves and the pot", int(snap.get("hp", 0)) == 3 and int(snap.get("moves", -1)) == 2 and int(snap.get("soup_seed", 0)) != 0)
+		_check("saved descent remembers the ladle and still holds the hand", str(snap.get("soup_ladle", "")) == "thin" and (snap.get("hotbar", []) as Array).size() == 7)
 	main.rope_exit._on_deeper()
 	await _until(func() -> bool: return main.dungeon_index == 2 and _settled(), 6000)
 	_check("walked into dungeon 2 (phase %s)" % main.phase, main.dungeon_index == 2)
@@ -230,7 +239,10 @@ func _endless() -> void:
 			await _shot("8_endless")
 		await _topped()
 		main.soup_cook()
-		await _serve("")
+		var served: Dictionary = await _serve("")
+		if n == 0:
+			_check("Endless holds the ladles out too (%s)" % [served.live], (served.live as Array).has("hearty") and (served.live as Array).has("chunky"))
+			_check("Endless: the play-through took Hearty", str(served.ladle) == "hearty" and main._soup_ladle == "hearty")
 		var gone: Array = Shell.ahead_ready(main._campaign.state).get("swaps", {}).keys()
 		var left: int = Shell.ahead_left(Shell.ahead_ready(main._campaign.state)).size()
 		main.rope_exit._on_deeper()
@@ -257,8 +269,9 @@ func _endless() -> void:
 	await main._endless_continue()
 	await _topped()
 	main.soup_cook()
-	await _serve("")
+	var bare: Dictionary = await _serve("")
 	_check("nothing to throw in: the portal still opens", main._soup_done)
+	_check("nothing to throw in: no ladle is asked for", str(bare.ladle) == "" and main._soup_ladle == "none")
 
 
 ## Nothing moving for two whole seconds.
@@ -316,10 +329,11 @@ func _top_up_rules() -> void:
 		main.rope_exit._dialog.dismiss()
 
 
-## Answer every choice the pot asks until it is done.
-func _serve(shot: String) -> Dictionary:
+## Answer every choice the pot asks until it is done. `want`: the ladle to take when the
+## three are held out (the first live one if that one is greyed).
+func _serve(shot: String, want: String = "hearty") -> Dictionary:
 	var pot = main.rope_exit.soup
-	var got := {"items": 0, "swaps": [], "late_item": false}
+	var got := {"items": 0, "swaps": [], "late_item": false, "ladle": "", "live": [], "told": false}
 	var seen := {}
 	var shots := shot != "" and _shots != ""
 	pot.speed = 1.0 if shots else 40.0
@@ -330,7 +344,35 @@ func _serve(shot: String) -> Dictionary:
 		tick += 1
 		if shots and tick in [40, 130, 175, 195, 215]:
 			await _shot("%s_t%03d" % [shot, tick])
-		if pot._draft.visible and pot._picked == null and not pot._draft._busy and not pot._draft.left_it.is_empty():
+		if main.rope_exit.lesson_open():
+			## Nib, about the ladles. By the clock: the speech box runs on real time.
+			got.told = true
+			var nib_end: int = Time.get_ticks_msec() + 20000
+			var nib_i := 0
+			while main.rope_exit.lesson_open() and Time.get_ticks_msec() < nib_end:
+				nib_i += 1
+				if nib_i > 30 and nib_i % 5 == 0:
+					main.rope_exit._dialog.advance_or_pick()
+				await process_frame
+		elif pot._ladles.visible and pot._picked == null and pot._ladles.modulate.a > 0.95 and str(got.ladle) == "":
+			var live: Array = []
+			var mine: Control = null
+			for c in pot._ladles.get_children():
+				if c.has_meta("ladle") and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+					live.append(str(c.get_meta("ladle")))
+					if mine == null or str(c.get_meta("ladle")) == want:
+						mine = c
+			if mine != null:
+				if shots:
+					await _frames(30)
+					await _shot("%s_ladles" % shot)
+				got.live = live
+				got.ladle = str(mine.get_meta("ladle"))
+				var tap := InputEventMouseButton.new()
+				tap.button_index = MOUSE_BUTTON_LEFT
+				tap.pressed = true
+				mine.gui_input.emit(tap)
+		elif pot._draft.visible and pot._picked == null and not pot._draft._busy and not pot._draft.left_it.is_empty():
 			if not seen.has("item"):
 				seen["item"] = true
 				await _frames(30)

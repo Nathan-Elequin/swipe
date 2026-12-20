@@ -950,6 +950,8 @@ var _delve_busy: bool = false
 var _soup_done: bool = false
 var _soup_cooking: bool = false
 var _soup_seed: int = 0
+## The ladle picked in this rest room: "" not asked yet, "none" when the pot was too small to ask.
+var _soup_ladle: String = ""
 var _soup_lesson_queued: bool = false
 ## {hp, moves} you walked into the rest room with, until the free top-up has played.
 var _topup: Dictionary = {}
@@ -5502,6 +5504,7 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_done = false
 	_soup_cooking = false
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
+	_soup_ladle = ""
 	_campaign_deal_ahead()
 	_rest_top_up()
 
@@ -5703,21 +5706,37 @@ func soup_cook() -> void:
 		})
 	var pips: int = SOUP_RULES.total(hand)
 	_soup_take_hand()
-	## The picks come from the same roll, so coming back to this room deals them again.
-	rng.seed = _soup_seed
-	var dice := RandomNumberGenerator.new()
-	dice.seed = _soup_seed
-	var pot: Dictionary = SOUP_RULES.cook(pips, _soup_ctx(), dice)
-	var orders: Array = pot.get("orders", [])
-	_telem("soup", {
-		"pips": pips, "items": toss.size(), "hp": hp, "moves": moves_left,
-		"orders": _telem_soup(orders), "left": int(pot.get("left", 0)),
-	})
 	screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	await screen.play_toss(toss)
 	if not _soup_alive(seq):
 		return
 	_refresh()
+	## The one thing the player steers: a ladle, asked once per pot. A descent picked up
+	## again keeps the ladle it had, so closing the tab is not a way to choose again.
+	var ctx: Dictionary = _soup_ctx()
+	if _soup_ladle == "":
+		var ladle: String = SOUP_RULES.LADLE_NONE
+		if SOUP_RULES.ladles_matter(pips, ctx):
+			_play_ladle_lesson.call_deferred()
+			ladle = await screen.pick_ladle(pips, SOUP_RULES.ladle_offer(pips, ctx))
+			if not _soup_alive(seq):
+				return
+			if ladle == "":
+				_soup_cooking = false
+				return
+		_soup_ladle = ladle
+		_descent_save_ladle()
+	ctx["ladle"] = _soup_ladle
+	## The picks come from the same roll, so coming back to this room deals them again.
+	rng.seed = _soup_seed
+	var dice := RandomNumberGenerator.new()
+	dice.seed = _soup_seed
+	var pot: Dictionary = SOUP_RULES.cook(pips, ctx, dice)
+	var orders: Array = pot.get("orders", [])
+	_telem("soup", {
+		"pips": pips, "items": toss.size(), "hp": hp, "moves": moves_left,
+		"orders": _telem_soup(orders), "left": int(pot.get("left", 0)), "ladle": _soup_ladle,
+	})
 	if orders.is_empty():
 		await screen.play_nothing()
 	else:
@@ -5739,7 +5758,7 @@ func soup_cook() -> void:
 		fly_tip.z_index = 110
 	_sort_hotbar()
 	_refresh()
-	await screen.play_done()
+	await screen.play_done(pips, orders, int(pot.get("left", 0)), _soup_ladle)
 
 
 func _soup_alive(seq: int) -> bool:
@@ -5833,6 +5852,15 @@ func _play_soup_lesson() -> void:
 		await get_tree().process_frame
 	_mark_run_lesson_seen("nib.lesson.soup_pot")
 	await rope_exit.say_lesson(["nib.lesson.soup_pot", "nib.lesson.soup_pot.2"])
+
+
+## The first time the three ladles are held out, Nib says what they are for. The pot is
+## waiting and nothing is moving; a ladle cannot be picked until he has finished.
+func _play_ladle_lesson() -> void:
+	if rope_exit == null or not rope_exit.visible or not _soup_cooking or not _run_lesson_unseen("nib.lesson.soup_ladles"):
+		return
+	_mark_run_lesson_seen("nib.lesson.soup_ladles")
+	await rope_exit.say_lesson(["nib.lesson.soup_ladles"])
 
 
 ## The next area's Bosses for the rest room: {area, rows:[{id,name,line,tex}], more}.
@@ -11287,9 +11315,24 @@ func _descent_save_write() -> void:
 		"hp": hp,
 		"moves": moves_left,
 		"soup_seed": _soup_seed,
+		"soup_ladle": _soup_ladle,
 		"recycle_keep": _recycle_keep_uids.keys(),
 		"outing": _outing.duplicate(true),
 	}
+	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var(snap)
+	f.close()
+
+
+## A ladle was picked: note it on the saved descent, and nothing else. By now the hand is
+## in the pot, so the save must keep the hand it was written with.
+func _descent_save_ladle() -> void:
+	var snap: Dictionary = _descent_save_read()
+	if snap.is_empty():
+		return
+	snap["soup_ladle"] = _soup_ladle
 	var f := FileAccess.open(CAMPAIGN_SHELL.DESCENT_PATH, FileAccess.WRITE)
 	if f == null:
 		return
@@ -11411,6 +11454,7 @@ func _playtest_resume_descent() -> void:
 	phase = "rest"
 	facing_index = -1
 	_reset_soup_for_rest(int(snap.get("soup_seed", 0)))
+	_soup_ladle = str(snap.get("soup_ladle", ""))
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	_log("on_click", "Resume descent")

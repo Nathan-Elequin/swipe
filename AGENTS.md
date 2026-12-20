@@ -24,8 +24,10 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
   Grandpa's Lantern. Common 2 / Uncommon 4 / Rare 6 pips, anything with Keep 1, tokens and
   curses 0. The pot spends every pip by itself: +1 HP or +1 Move (1 pip), a pick of two
   items (2/4/6 by rank), a utility pick (4), or one Elite (4) or Boss (6) turned into a
-  monster one rank lower. Items are always picked before monsters. Nothing is
-  saved. Climbing home still takes everything home, but not once the soup is made. The old
+  monster one rank lower. Items are always picked before monsters. The player steers
+  once: after the items go in, three ladles are held out (Hearty leans to HP and Moves,
+  Chunky to item picks, Thin to watering down monsters; a pot under 4 pips is not asked).
+  Nothing is saved. Climbing home still takes everything home, but not once the soup is made. The old
   pip purse, packing screen and "last trip" are gone. It looks like a cauldron; Grandpa
   insists it is soup, and the text must never admit otherwise.
 - **Five areas:** Verdant Hollow, Crystal Cavern, Ashen Crypt, Cinder Forge, Shadow Abyss

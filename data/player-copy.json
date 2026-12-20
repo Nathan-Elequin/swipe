@@ -7948,6 +7948,146 @@
 			"where": "Monster rank"
 		},
 		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.title",
+			"text": "Pick a ladle. {n} in the pot.",
+			"where": "Heading over the three ladles, before the pot spends its pips"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.hearty",
+			"text": "Hearty",
+			"where": "Ladle name"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.hearty.sub",
+			"text": "Sticks to your ribs. More HP and Moves.",
+			"where": "Hearty ladle, what it leans to"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.hearty.off",
+			"text": "Nothing in there to thicken.",
+			"where": "Hearty ladle when it would change nothing"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.chunky",
+			"text": "Chunky",
+			"where": "Ladle name"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.chunky.sub",
+			"text": "Full of bits. More items to pick.",
+			"where": "Chunky ladle, what it leans to"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.chunky.off",
+			"text": "Your hands are full. No room for bits.",
+			"where": "Chunky ladle when no more items fit in hand"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.thin",
+			"text": "Thin",
+			"where": "Ladle name"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.thin.sub",
+			"text": "Mostly water. Waters down the monsters below.",
+			"where": "Thin ladle, what it leans to"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.ladle.thin.off",
+			"text": "Nobody below worth watering down.",
+			"where": "Thin ladle when no Elite or Boss below can be made weaker"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums",
+			"text": "{n} in. {got}. Down you go.",
+			"where": "Line under the pot once it is empty: pips in, what they bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.ladle",
+			"text": "{ladle} ladle, {n} in. {got}. Down you go.",
+			"where": "Same line when a ladle was picked"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.hp",
+			"text": "{n} HP",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.move",
+			"text": "1 Move",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.moves",
+			"text": "{n} Moves",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pick",
+			"text": "1 pick",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.picks",
+			"text": "{n} picks",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.elite",
+			"text": "an Elite watered down",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.boss",
+			"text": "a Boss watered down",
+			"where": "Part of the sums line"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.left",
+			"text": "{n} boiled away",
+			"where": "Part of the sums line: pips nothing could use"
+		},
+		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot",
@@ -7960,6 +8100,13 @@
 			"key": "nib.lesson.soup_pot.2",
 			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.soup_ladles",
+			"text": "Three ladles! Pick one and the soup leans that way. It still does all the cooking.",
+			"where": "Nib, the first time the three ladles are held out"
 		}
 	],
 	"updated": "2026-11-17"

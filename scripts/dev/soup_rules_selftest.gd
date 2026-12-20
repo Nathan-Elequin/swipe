@@ -22,11 +22,14 @@ func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var bad := ""
-	for n in 6000:
+	for n in 12000:
 		var pips: int = rng.randi_range(0, 40)
 		var hp: int = rng.randi_range(1, 6)
 		var room: int = rng.randi_range(0, 4)
 		var ctx := {"hp": hp, "hp_max": 6, "room": room, "utility": rng.randf() < 0.5, "downgrade": DEALT}
+		## Half with no ladle at all, half with one of the four: the same promises either way.
+		if n % 2 == 1:
+			ctx["ladle"] = ["none", "hearty", "chunky", "thin"][(n / 2) % 4]
 		var pot: Dictionary = R.cook(pips, ctx, rng)
 		var c := _count(pot)
 		if int(c.cost) + int(pot.left) != pips:
@@ -59,7 +62,7 @@ func _init() -> void:
 			last = place
 		if line.size() != (pot2.orders as Array).size():
 			bad = "a reward was never served"
-	_check("6000 random pots are legal%s" % ("" if bad == "" else ": " + bad), bad == "")
+	_check("12000 random pots are legal, with and without a ladle%s" % ("" if bad == "" else ": " + bad), bad == "")
 	var one: Dictionary = R.cook(9, {"hp": 6, "hp_max": 6, "room": 0, "downgrade": {2: 1, 3: 1}}, rng)
 	_check("no pick of two from a single monster", int(_count(one).downgrade) == 0)
 
@@ -70,6 +73,48 @@ func _init() -> void:
 	_check("one short of full: HP and Moves about even", absf(R.hp_weight(5, 6) - R.move_weight(5, 6)) < 0.2)
 	_check("full health never buys HP", R.hp_weight(6, 6) == 0.0)
 	_check("at 1 HP a Move is at least 50 times less likely than HP", R.hp_weight(1, 6) > 50.0 * R.move_weight(1, 6))
+
+	## --- The ladles. ---
+	var base := {"hp": 3, "hp_max": 6, "room": 4, "utility": true, "downgrade": DEALT}
+	var same := true
+	for s in range(1, 400):
+		var a := RandomNumberGenerator.new()
+		a.seed = s
+		var b := RandomNumberGenerator.new()
+		b.seed = s
+		var with_none: Dictionary = base.duplicate()
+		with_none["ladle"] = "none"
+		if str(R.cook(s % 37, base, a)) != str(R.cook(s % 37, with_none, b)) or a.state != b.state:
+			same = false
+	_check("no ladle and the 'none' ladle cook the very same pot", same)
+	_check("a ladle pulls 3 on its own kinds and a half on the rest", R.ladle_pull("hearty", "hp") == 3.0 and R.ladle_pull("hearty", "item") == 0.5 and R.ladle_pull("thin", "downgrade") == 3.0 and R.ladle_pull("chunky", "utility") == 3.0 and R.ladle_pull("none", "hp") == 1.0 and R.ladle_pull("", "move") == 1.0)
+	for pips in [8, 14, 24]:
+		var avg := {}
+		for ladle in ["none", "hearty", "chunky", "thin"]:
+			var t := {"hearty": 0.0, "chunky": 0.0, "thin": 0.0}
+			var ctx2: Dictionary = base.duplicate()
+			ctx2["ladle"] = ladle
+			for s in range(1, 3001):
+				var dice := RandomNumberGenerator.new()
+				dice.seed = s
+				## Pips spent on each ladle's own kinds.
+				for o in R.cook(pips, ctx2, dice).orders:
+					for l in R.LADLES:
+						if (R.LADLE_KINDS[l] as Array).has(str(o.kind)):
+							t[l] += float(o.cost) / 3000.0
+			avg[ladle] = t
+		for l in R.LADLES:
+			var others: bool = R.LADLES.all(func(o) -> bool: return o == l or float(avg[l][l]) > float(avg[o][l]))
+			_check("%d pips: %s spends more its own way (%.1f) than no ladle (%.1f) or the other two" % [pips, l, avg[l][l], avg["none"][l]], float(avg[l][l]) > float(avg["none"][l]) + 0.5 and others)
+	var offer: Dictionary = R.ladle_offer(12, base)
+	_check("a full room below: all three ladles do something", bool(offer.hearty) and bool(offer.chunky) and bool(offer.thin))
+	_check("nobody to water down: Thin is off", not bool(R.ladle_offer(12, {"hp": 3, "hp_max": 6, "room": 4, "downgrade": {2: 1, 3: 0}}).thin))
+	_check("no room in hand: Chunky is off", not bool(R.ladle_offer(12, {"hp": 3, "hp_max": 6, "room": 0, "downgrade": DEALT}).chunky))
+	_check("Thin needs 4 pips after the promised pick", not bool(R.ladle_offer(5, base).thin) and bool(R.ladle_offer(6, base).thin))
+	_check("under 4 pips nobody is asked", not R.ladles_matter(3, base) and R.ladles_matter(4, base))
+	_check("one useful ladle is no choice", not R.ladles_matter(12, {"hp": 3, "hp_max": 6, "room": 0, "downgrade": {}}))
+	var bought: Dictionary = R.sums([{"kind": "hp"}, {"kind": "hp"}, {"kind": "move"}, {"kind": "item", "rank": 2}, {"kind": "utility"}, {"kind": "downgrade", "rank": 3}])
+	_check("the sums count what was bought", bought == {"hp": 2, "move": 1, "pick": 2, "elite": 0, "boss": 1})
 
 	if OS.get_environment("SOUP_TABLE") != "":
 		for pips in [4, 10, 18, 28]:
