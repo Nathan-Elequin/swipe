@@ -7556,6 +7556,48 @@
 			"where": "Title menu Start over (alias)"
 		},
 		{
+			"cat": "Title",
+			"draft": true,
+			"key": "title.menu.credits",
+			"text": "Credits",
+			"where": "Title screen, small link bottom left"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.title",
+			"text": "Credits",
+			"where": "Credits card headline (title screen)"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.note",
+			"text": "Hi, I'm Nathan. I made this game.\nThanks for playing it this early.\nI also playtest and review other people's games.\nMade something? I'd love to play it.\nTell me with the Feedback button on this screen.\nIt comes straight to me.",
+			"where": "Credits card, Nathan's note at the top (DRAFT for Nathan)"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.signed",
+			"text": "Nathan",
+			"where": "Credits card, signature under the note"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.playtested.title",
+			"text": "Playtested by",
+			"where": "Credits card, heading over the playtester names"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.playtested.empty",
+			"text": "Your names go here soon.",
+			"where": "Credits card, shown while the playtester list is empty"
+		},
+		{
 			"key": "title.start_over.ask",
 			"text": "Start over from scratch?",
 			"where": "Start-over confirm ask (alias)"
