@@ -7246,6 +7246,20 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.follow.line",
+			"text": "Follow on itch to hear when there is more.",
+			"where": "Goodbye screen (after I'm done for now): line over the follow button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.follow.button",
+			"text": "Follow on itch",
+			"where": "Goodbye screen: button that opens the itch page"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.offramp.retry",
 			"text": "Could not send. Your answers are still here — try Send again.",
 			"where": "Commitment offramp send failure"
