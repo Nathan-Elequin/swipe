@@ -13,19 +13,25 @@ const SHELL := preload("res://scripts/campaign_shell.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 
-## Loom-free held plate (Doop w8wF4MIkv8 → ChatGPT Grandpa plate 2026-10-30).
-## Fall back to the older inked plate.
-const HELD_PLATE := "map/held/map_in_hands_living.png"
-const HELD_PLATE_FALLBACK := "map/held/map_in_hands.png"
+## Map v3 plate (wax badges + curved names on separate sprites). Fall back to the
+## living plate, then the older inked plate.
+const HELD_PLATE := "map/held/map_in_hands_v3.png"
+const HELD_PLATE_FALLBACK := "map/held/map_in_hands_living.png"
+const HELD_PLATE_FALLBACK_INK := "map/held/map_in_hands.png"
 const SHEET := Vector2(1680, 1040)
+## Wax badge sprites (seal + dashed ring + curved name). Centre = seal centre.
+const BADGE_SIZE := Vector2(176, 176)
+const BADGE_HALF := 88.0
+## Route ink stops just outside each badge's dashed ring.
+const ROUTE_TRIM := 86.0
+## Cabin→Verdant trail starts lower on the v3 plate (no START HERE banner).
+const ROUTE_CABIN_Y := 332.0
 ## Where the one-line note about the Lantern's road sits on the sheet.
 const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
 ## Stamp hit centres on the held plate (1680×1040 screen space).
 ## Cabin → Verdant → Crystal Cavern → Ashen → Cinder → Shadow.
-## ChatGPT plate feel-test 2026-10-30: kept Doop centres for b1–b4 / START;
-## nudged Shadow + Endless only (>~40px miss vs painted badges).
 const TRAIL: Array[Vector2] = [
-	Vector2(816, 236),
+	Vector2(816, ROUTE_CABIN_Y),
 	Vector2(962, 363),
 	Vector2(648, 473),
 	Vector2(998, 567),
@@ -62,13 +68,16 @@ const POOL_SLUG := {
 ## Spin COPY-FINALS map chrome (verbatim stubs until Jam keys land).
 const TIP_CLICK := "click to set off"
 const TIP_START := "START HERE"
-## Bright-red banner measured on map_in_hands_living.png (1680×1040).
+## Retired living-plate START HERE banner rect (v3 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
 const TIP_ENDLESS_SEALED := "ENDLESS · SEALED"
 const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the last lever"
 const LABEL_UNMAPPED := "%s · unmapped"
 const KNOWN_MODULATE := Color(0.62, 0.58, 0.52)
 const START_BANNER_BOTTOM := Vector2(945, 217)
+## Endless badge clear zone (seal centre ± half). Labels sit to the right / below.
+const ENDLESS_LABEL_RIGHT := Vector2(505, 820)
+const ENDLESS_BEST_AT := Vector2(340, 956)
 
 var _sheet: Control
 var _ink: RouteInk
@@ -90,6 +99,8 @@ var _lane_rng := RandomNumberGenerator.new()
 ## Living/ChatGPT plate already paints biome names, START HERE, and Endless sealed.
 ## Skip always-on code name Labels that would smear over that paint.
 var _plate_paints_names: bool = false
+## v3 wax badges already carry curved biome names — never draw code names beside seals.
+var _badges_carry_names: bool = false
 var _reveal_pool: String = ""
 var _shortcut_reveal: String = ""
 var _reduce_motion: bool = false
@@ -132,13 +143,18 @@ func setup() -> void:
 	add_child(_sheet)
 	var paper := TextureRect.new()
 	paper.name = "HeldPlate"
-	var living_tex: Texture2D = KIT.ui_tex(HELD_PLATE)
-	paper.texture = living_tex
-	## Living plate (ChatGPT Grandpa art) paints title, badge names, START HERE,
-	## and Endless sealed note — hide duplicate always-on code Labels.
-	_plate_paints_names = living_tex != null
+	var plate_tex: Texture2D = KIT.ui_tex(HELD_PLATE)
+	paper.texture = plate_tex
+	## v3 plate: badges carry names; no painted START HERE / trails / scribbles.
+	_badges_carry_names = plate_tex != null
+	## Living fallback still paints names — hide duplicate always-on code Labels.
+	_plate_paints_names = false
 	if paper.texture == null:
 		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK)
+		_plate_paints_names = paper.texture != null
+		_badges_carry_names = false
+	if paper.texture == null:
+		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK_INK)
 	if paper.texture == null:
 		paper.texture = KIT.ui_tex("map/map_close_v2.png")
 	paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -148,11 +164,12 @@ func setup() -> void:
 	paper.position = Vector2.ZERO
 	paper.size = SHEET
 	_sheet.add_child(paper)
-	## Route ink stays for pencil-fresh segments; plate already has printed trails.
+	## Route ink draws the dashed trails (v3 plate has none printed).
 	_ink = RouteInk.new()
 	_ink.size = SHEET
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ink.modulate = Color(1, 1, 1, 0.35)
+	_ink.modulate = Color(1, 1, 1, 0.9 if _badges_carry_names else 0.35)
+	_ink.trim_radius = ROUTE_TRIM if _badges_carry_names else 0.0
 	_sheet.add_child(_ink)
 	_lantern_trail = LanternTrail.new()
 	_lantern_trail.name = "LanternTrail"
@@ -452,6 +469,7 @@ func _rebuild() -> void:
 	_ink.pts = PackedVector2Array(TRAIL)
 	_ink.solid = solid
 	_ink.fresh = fresh_segs
+	_ink.trim_radius = ROUTE_TRIM if _badges_carry_names else 0.0
 	_ink.queue_redraw()
 	var biomes: Array = SHELL.biomes_of(_rules)
 	for i in mini(5, biomes.size()):
@@ -472,6 +490,8 @@ func _rebuild() -> void:
 			_add_stamp(spot, str(b.get("name", pool)), pool, WAX.get(pool, KIT.INK), i, false, false)
 			_spawn_pool_monsters(pool, spot)
 	var endless_name := str(_rules.get("endless", {}).get("name", "Endless"))
+	## Badge under seal for both sealed and unlocked Endless.
+	_add_badge(ENDLESS_AT, "endless")
 	if bool(_state.get("endless_unlocked", false)):
 		_add_stamp(ENDLESS_AT, endless_name, "endless", WAX["endless"], 0, true, true)
 		var best: int = int(_state.get("endless_best", 0))
@@ -479,26 +499,26 @@ func _rebuild() -> void:
 			var best_txt: String = KIT.fill_text("endless.best", {"n": best})
 			if best_txt.strip_edges() == "":
 				best_txt = "Deepest: %s" % best
-			## High score sits next to the Endless seal (always-on, even on the living plate).
-			_add_endless_best(ENDLESS_AT + Vector2(-70, 52), best_txt)
-		var open_tip: String = KIT.copy_text("map.endless.open")
-		if open_tip.strip_edges() != "":
-			## Open/unlocked status is not painted — keep as always-on.
-			_add_name(ENDLESS_AT + Vector2(-110, -56), open_tip, true, true)
+			## Below the Endless badge so the score never covers the wax disc.
+			_add_endless_best(ENDLESS_BEST_AT, best_txt)
+		## v3 badge already says ENDLESS — skip the always-on open tip (copy question
+		## for Spin: keep map.endless.open as hover-only, or retire it).
+		if not _badges_carry_names:
+			var open_tip: String = KIT.copy_text("map.endless.open")
+			if open_tip.strip_edges() != "":
+				_add_name(ENDLESS_LABEL_RIGHT, open_tip, true, true)
 	else:
 		var sealed: String = KIT.copy_text("map.endless.sealed")
 		if sealed.strip_edges() == "":
 			sealed = TIP_ENDLESS_SEALED
 		_add_locked(ENDLESS_AT, sealed, "endless")
-		## Plate paints "ENDLESS - SEALED / opens when…"; skip duplicate always-on.
+		## Sealed sub stays on hover tip for v3; always-on line only on ink fallback.
 		var sealed_sub: String = KIT.copy_text("map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
-		if sealed_sub.strip_edges() != "" and not _plate_paints_names:
-			_add_name(ENDLESS_AT + Vector2(-110, 28), sealed_sub, false)
-	## Painted red "START HERE" banner (living plate). Launches the earliest
-	## startable biome (Verdant, or a lever-opened floor).
-	_add_start_banner()
+		if sealed_sub.strip_edges() != "" and not _plate_paints_names and not _badges_carry_names:
+			_add_name(ENDLESS_LABEL_RIGHT + Vector2(0, 36), sealed_sub, false, true)
+	## v3 plate has no START HERE banner — players start from the Verdant seal.
 
 
 ## Earliest biome the shell will actually start (Verdant, then lever-open floors).
@@ -508,28 +528,6 @@ func _first_launchable_index() -> int:
 		if SHELL.can_start(_rules, _state, i):
 			return i
 	return -1
-
-
-## Same launch as the first playable stamp. The painted banner had no hit of its own.
-func _add_start_banner() -> void:
-	if _read_only or _pins == null:
-		return
-	var idx := _first_launchable_index()
-	if idx < 0:
-		return
-	var hit := _hit_button(START_BANNER)
-	hit.name = "LaunchHit_start"
-	hit.z_index = 8
-	hit.mouse_entered.connect(func() -> void:
-		_show_tip_at(START_BANNER.position + Vector2(START_BANNER.size.x * 0.5, -8), TIP_START)
-	)
-	hit.mouse_exited.connect(func() -> void:
-		_hide_tip()
-	)
-	hit.pressed.connect(func() -> void:
-		await _launch_first_available()
-	)
-	_pins.add_child(hit)
 
 
 func _launch_first_available() -> void:
@@ -626,6 +624,28 @@ func _find_stamp_for_pool(pool: String) -> WaxStamp:
 	return _pins.get_node_or_null("Stamp_%s" % pool) as WaxStamp
 
 
+func _add_badge(spot: Vector2, slug: String, fogged: bool = false) -> void:
+	if _pins == null or slug == "":
+		return
+	var stem := slug
+	if fogged and slug == "shadow_abyss":
+		stem = "shadow_abyss_fogged"
+	var tex: Texture2D = KIT.ui_tex("map/badges/badge_%s.png" % stem)
+	if tex == null:
+		return
+	var badge := TextureRect.new()
+	badge.name = "Badge_%s" % slug
+	badge.texture = tex
+	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = BADGE_SIZE
+	badge.position = spot - Vector2(BADGE_HALF, BADGE_HALF)
+	badge.z_index = 0
+	_pins.add_child(badge)
+
+
 func _add_stamp(
 	spot: Vector2,
 	biome_name: String,
@@ -635,10 +655,14 @@ func _add_stamp(
 	endless: bool,
 	launchable: bool = true
 ) -> void:
+	var slug := str(POOL_SLUG.get(pool, pool))
+	## Endless badge is added once in _rebuild before sealed/unlocked branches.
+	if not endless:
+		_add_badge(spot, slug)
 	var seal := WaxStamp.new()
 	seal.name = "Stamp_%s" % pool
 	seal.wax = wax
-	seal.pool_slug = str(POOL_SLUG.get(pool, pool))
+	seal.pool_slug = slug
 	seal.set_stamp_state("idle")
 	seal.position = spot + Vector2(-28, -28)
 	seal.size = Vector2(56, 56)
@@ -685,20 +709,37 @@ func _add_stamp(
 
 func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 	var endless := pool == "endless"
-	var blob := ColorRect.new()
-	blob.name = "Locked_%s" % pool
-	blob.color = Color("2a2218")
-	blob.size = Vector2(36, 28)
-	blob.position = spot + Vector2(-18, -14)
-	blob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	blob.set_meta("pool_id", pool)
-	blob.set_meta("destination_visible", false)
-	blob.set_meta("launchable", false)
-	_pins.add_child(blob)
+	if endless:
+		## Sealed stamp sits on top of badge_endless.png (same badge for both states).
+		var seal := WaxStamp.new()
+		seal.name = "Locked_%s" % pool
+		seal.wax = WAX.get(pool, KIT.INK)
+		seal.pool_slug = "endless"
+		seal.sealed = true
+		seal.set_stamp_state("idle")
+		seal.position = spot + Vector2(-28, -28)
+		seal.size = Vector2(56, 56)
+		seal.pivot_offset = Vector2(28, 28)
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal.set_meta("pool_id", pool)
+		seal.set_meta("destination_visible", false)
+		seal.set_meta("launchable", false)
+		_pins.add_child(seal)
+	else:
+		var blob := ColorRect.new()
+		blob.name = "Locked_%s" % pool
+		blob.color = Color("2a2218")
+		blob.size = Vector2(36, 28)
+		blob.position = spot + Vector2(-18, -14)
+		blob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blob.set_meta("pool_id", pool)
+		blob.set_meta("destination_visible", false)
+		blob.set_meta("launchable", false)
+		_pins.add_child(blob)
 	var label := biome_name
 	if endless:
 		label = TIP_ENDLESS_SEALED
-	## Biome / Endless sealed names are painted on the living plate — skip always-on.
+	## Biome / Endless sealed names: badges or living plate carry them — skip always-on.
 	_add_name(spot + Vector2(28, -8) if not endless else spot + Vector2(-90, 36), label, false)
 	if endless and not _read_only:
 		var hit := _hit_button(Rect2(spot + Vector2(-100, -40), Vector2(220, 130)))
@@ -706,7 +747,10 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 		var sealed_sub: String = KIT.copy_text("map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
-		var sealed_tip := TIP_ENDLESS_SEALED if _plate_paints_names else sealed_sub
+		## Badge already names Endless; hover tip is the sealed sub line.
+		var sealed_tip := sealed_sub if (_badges_carry_names or not _plate_paints_names) else TIP_ENDLESS_SEALED
+		if sealed_tip.strip_edges() == "":
+			sealed_tip = TIP_ENDLESS_SEALED
 		hit.mouse_entered.connect(func() -> void:
 			_show_tip_at(spot + Vector2(0, -48), sealed_tip)
 		)
@@ -719,6 +763,8 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 ## Unknown biome: fog bank, no hit, no hover.
 func _add_fog_unknown(spot: Vector2, biome_name: String, pool: String) -> void:
 	var slug := str(POOL_SLUG.get(pool, pool))
+	## Badge under fog; Shadow Abyss uses the fogged badge art.
+	_add_badge(spot, slug, pool == "b5")
 	## ASSETS D1 uses crystal/ashen/cinder/shadow — map from pool.
 	var fog_slug: String = str({
 		"b2": "crystal", "b3": "ashen", "b4": "cinder", "b5": "shadow",
@@ -1025,8 +1071,10 @@ func _add_endless_best(at: Vector2, txt: String) -> void:
 
 
 func _add_name(at: Vector2, biome_name: String, ink: bool, keep_on_painted: bool = false) -> void:
-	## Living/ChatGPT plate already paints biome names + Endless sealed note.
-	## State-only lines (depth record, open tip) pass keep_on_painted=true.
+	## v3 badges carry curved biome names; living plate paints names + sealed note.
+	## State-only lines (depth record, open tip, sealed sub) pass keep_on_painted=true.
+	if _badges_carry_names and not keep_on_painted:
+		return
 	if _plate_paints_names and not keep_on_painted:
 		return
 	var lab: FitLabelBox = KIT.fit_label(
@@ -1756,6 +1804,8 @@ class RouteInk extends Control:
 	var solid: int = 1
 	## Trail segment indices drawn as grey pencil (just stamped) instead of solid ink.
 	var fresh: Array = []
+	## Shorten each segment end so dashes stop outside wax-badge rings (0 = off).
+	var trim_radius: float = 0.0
 
 	func _draw() -> void:
 		if pts.size() < 2:
@@ -1763,25 +1813,53 @@ class RouteInk extends Control:
 		for i in pts.size() - 1:
 			var a: Vector2 = pts[i]
 			var b: Vector2 = pts[i + 1]
+			var trimmed: PackedVector2Array = _trim_segment(a, b, i == 0)
+			if trimmed.size() < 2:
+				continue
+			a = trimmed[0]
+			b = trimmed[1]
 			if fresh.has(i):
 				_pencil(a, b)
 			elif i < solid:
-				draw_line(a, b, Color("3a2414"), 8.0, false)
+				## Traveled route: same dash language as the mock, slightly darker.
+				_dash(a, b, Color("5a3c20"), 5.0, 14.0, 12.0)
 			else:
-				_dash(a, b)
+				_dash(a, b, Color("5a3c20"), 5.0, 14.0, 12.0)
 
 
-	func _dash(a: Vector2, b: Vector2) -> void:
+	func _trim_segment(a: Vector2, b: Vector2, cabin_leg: bool) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		if trim_radius <= 0.0:
+			out.append(a)
+			out.append(b)
+			return out
+		var dir := b - a
+		var dist := dir.length()
+		if dist < 1.0:
+			return out
+		dir /= dist
+		## Cabin leg: keep the mountain-side start; only pull back from Verdant.
+		var start_trim := 0.0 if cabin_leg else trim_radius
+		var end_trim := trim_radius
+		if dist <= start_trim + end_trim + 2.0:
+			return out
+		out.append(a + dir * start_trim)
+		out.append(b - dir * end_trim)
+		return out
+
+
+	func _dash(a: Vector2, b: Vector2, col: Color = Color("5a3c20"), width: float = 5.0, dash: float = 14.0, gap: float = 12.0) -> void:
 		var dir := b - a
 		var dist := dir.length()
 		if dist < 1.0:
 			return
 		dir /= dist
 		var t := 0.0
+		var step: float = dash + gap
 		while t < dist:
-			var t2: float = minf(t + 14.0, dist)
-			draw_line(a + dir * t, a + dir * t2, Color("8a7048"), 5.0, false)
-			t += 26.0
+			var t2: float = minf(t + dash, dist)
+			draw_line(a + dir * t, a + dir * t2, col, width, false)
+			t += step
 
 
 	func _pencil(a: Vector2, b: Vector2) -> void:

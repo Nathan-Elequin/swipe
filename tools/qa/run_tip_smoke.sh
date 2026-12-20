@@ -280,6 +280,9 @@ check_gd cheat_codes_selftest.gd                    # cabin 3-digit cheat codes
 check_gd fx_oneshot_pool_selftest.gd                # FxOneShot recycle pool
 check_gd web_slash_reaction_budget_selftest.gd WEB_SLASH_REACTION_BUDGET_OK   # refresh coalescing under slash/reactions
 check_gd held_map_web_budget_selftest.gd HELD_MAP_WEB_BUDGET_OK               # Grandpa's Map web budget (4.7 can abort after OK)
+check_gd held_map_v3_selftest.gd HELD_MAP_V3_OK                               # Map v3 wax badges (4.7 can abort after OK)
+check_gd held_map_hover_selftest.gd HELD_MAP_HOVER_OK                         # Map slips off + walker hover capsule
+check_gd held_map_launch_selftest.gd HELD_MAP_LAUNCH_OK                       # Map launch hits / no START HERE
 check_gd export_exclude_preload_selftest.gd         # shipped scripts must not preload export-excluded paths
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
