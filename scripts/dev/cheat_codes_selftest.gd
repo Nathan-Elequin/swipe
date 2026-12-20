@@ -59,8 +59,32 @@ func _source_locks() -> bool:
 	failed = _check(failed, "room.hover.key", room.find("cabin.dev.code_box") >= 0) or failed
 	failed = _check(failed, "main.invincible.clamp", main.find("_apply_hp_damage") >= 0) or failed
 	failed = _check(failed, "tip_smoke.wired", smoke.find("cheat_codes_selftest.gd") >= 0) or failed
-	failed = _check(failed, "table.has.000", CHEAT.find_row("000").get("id", "") == "fresh") or failed
-	failed = _check(failed, "table.has.999", CHEAT.find_row("999").get("id", "") == "everything") or failed
+	failed = _check(failed, "table.has.fresh", CHEAT.row_for_id("fresh").get("id", "") == "fresh") or failed
+	failed = _check(failed, "table.has.everything", CHEAT.row_for_id("everything").get("id", "") == "everything") or failed
+	failed = _five_digit_codes() or failed
+	return failed
+
+
+## Codes are five digits and kept out of the repo: the table holds only their SHA-256.
+## Try every five-digit number; each row must open with exactly one of them. Old
+## three-digit codes and anything not five digits open nothing.
+func _five_digit_codes() -> bool:
+	var failed := false
+	var ids: Dictionary = {}
+	for raw in CHEAT.table():
+		var sha := str(raw.get("sha", ""))
+		failed = _check(failed, "sha.%s.shape" % str(raw.get("id", "")), sha.length() == 64 and not raw.has("code")) or failed
+		failed = _check(failed, "id.%s.unique" % str(raw.get("id", "")), not ids.has(str(raw.get("id", "")))) or failed
+		ids[str(raw.get("id", ""))] = 0
+	for old in ["000", "111", "600", "999", "0000", "123456", "abcde", ""]:
+		failed = _check(failed, "opens.nothing.%s" % old, CHEAT.find_row(old).is_empty()) or failed
+	for n in range(0, 100000):
+		var row: Dictionary = CHEAT.find_row("%05d" % n)
+		if not row.is_empty():
+			var id := str(row.get("id", ""))
+			ids[id] = int(ids.get(id, 0)) + 1
+	for id in ids.keys():
+		failed = _check(failed, "code.%s.opens.once" % str(id), int(ids[id]) == 1) or failed
 	return failed
 
 
@@ -106,7 +130,7 @@ func _code_fresh(rules: Dictionary) -> bool:
 	state["migrated_board_v1"] = true
 	SHELL.debug_bank_matching(rules, state, _entries(), 3, "b1")
 	state["tithe_lantern_owned"] = true
-	var res: Dictionary = CHEAT.apply("000", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("fresh", _ctx(rules, state))
 	failed = _check(failed, "000.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "000.fresh.bank", (state.get("banked", {}) as Dictionary).is_empty()) or failed
 	failed = _check(failed, "000.fresh.lantern", not bool(state.get("tithe_lantern_owned", false))) or failed
@@ -118,7 +142,7 @@ func _code_verdant(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("111", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("verdant_clear", _ctx(rules, state))
 	failed = _check(failed, "111.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "111.cabinet", SHELL.cabinet_count(state, "b1") >= SHELL.quota_of(rules)) or failed
 	failed = _check(failed, "111.crystal.locked", not SHELL.is_biome_startable(rules, state, 1)) or failed
@@ -130,7 +154,7 @@ func _code_crystal(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("222", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("crystal_clear", _ctx(rules, state))
 	failed = _check(failed, "222.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "222.crystal.start", SHELL.is_biome_startable(rules, state, 1)) or failed
 	failed = _check(failed, "222.ashen.locked", not SHELL.is_biome_startable(rules, state, 2)) or failed
@@ -142,7 +166,7 @@ func _code_abyss_normal(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("333", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("abyss_clear_normal", _ctx(rules, state))
 	failed = _check(failed, "333.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "333.final", bool(state.get("final_dungeon_cleared", false))) or failed
 	failed = _check(failed, "333.no.lantern", not bool(state.get("tithe_lantern_owned", false))) or failed
@@ -154,7 +178,7 @@ func _code_everything(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("999", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("everything", _ctx(rules, state))
 	failed = _check(failed, "999.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "999.abyss.start", SHELL.is_biome_startable(rules, state, 4)) or failed
 	failed = _check(failed, "999.lantern", bool(state.get("tithe_lantern_owned", false))) or failed
@@ -173,10 +197,10 @@ func _code_backup_restore(rules: Dictionary) -> bool:
 	SHELL.normalize_with_rules(rules, state)
 	state["banked"] = {"marker_pre": "b1"}
 	state["tithe_lantern_owned"] = false
-	var first: Dictionary = CHEAT.apply("111", _ctx(rules, state))
+	var first: Dictionary = CHEAT.apply_id("verdant_clear", _ctx(rules, state))
 	failed = _check(failed, "bak.first.ok", bool(first.get("ok", false))) or failed
 	failed = _check(failed, "bak.after.111", SHELL.cabinet_count(state, "b1") >= SHELL.quota_of(rules)) or failed
-	var rest: Dictionary = CHEAT.apply("998", _ctx(rules, state))
+	var rest: Dictionary = CHEAT.apply_id("restore_backup", _ctx(rules, state))
 	failed = _check(failed, "998.ok", bool(rest.get("ok", false))) or failed
 	var banked: Dictionary = state.get("banked", {})
 	failed = _check(failed, "998.restored.marker", banked.has("marker_pre")) or failed
@@ -188,7 +212,7 @@ func _code_cinder_short(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("555", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("cinder_four", _ctx(rules, state))
 	failed = _check(failed, "555.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "555.count", SHELL.cabinet_count(state, "b4") == 4) or failed
 	failed = _check(failed, "555.abyss.no", not SHELL.is_biome_startable(rules, state, 4)) or failed
@@ -199,7 +223,7 @@ func _code_ceremony(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("556", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("cinder_five_ceremony", _ctx(rules, state))
 	failed = _check(failed, "556.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "556.count", SHELL.cabinet_count(state, "b4") >= SHELL.quota_of(rules)) or failed
 	failed = _check(failed, "556.pending", bool(state.get("tithe_ceremony_pending", false))) or failed
@@ -212,7 +236,7 @@ func _code_migration(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("601", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("legacy_migration", _ctx(rules, state))
 	failed = _check(failed, "601.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "601.v2", bool(state.get("migrated_board_v2", false))) or failed
 	failed = _check(failed, "601.no.shortcuts", not state.has("shortcuts")) or failed
@@ -227,10 +251,10 @@ func _code_invincible() -> bool:
 	failed = _check(failed, "600.off.start", not CHEAT.invincible) or failed
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
 	var state: Dictionary = SHELL.fresh_state()
-	var on: Dictionary = CHEAT.apply("600", _ctx(rules, state))
+	var on: Dictionary = CHEAT.apply_id("invincible_toggle", _ctx(rules, state))
 	failed = _check(failed, "600.on.ok", bool(on.get("ok", false))) or failed
 	failed = _check(failed, "600.on.flag", CHEAT.invincible) or failed
-	var off: Dictionary = CHEAT.apply("600", _ctx(rules, state))
+	var off: Dictionary = CHEAT.apply_id("invincible_toggle", _ctx(rules, state))
 	failed = _check(failed, "600.off.flag", not CHEAT.invincible) or failed
 	failed = _check(failed, "600.off.ok", bool(off.get("ok", false))) or failed
 	return failed
@@ -241,7 +265,7 @@ func _code_700_skipped() -> bool:
 	CHEAT.clear_session()
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("700", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("win_fight", _ctx(rules, state))
 	failed = _check(failed, "700.not.ok", not bool(res.get("ok", false))) or failed
 	failed = _check(failed, "700.skipped", bool(res.get("skipped", false))) or failed
 	return failed
@@ -251,7 +275,7 @@ func _code_true_ending(rules: Dictionary) -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var state: Dictionary = SHELL.fresh_state()
-	var res: Dictionary = CHEAT.apply("777", _ctx(rules, state))
+	var res: Dictionary = CHEAT.apply_id("true_ending", _ctx(rules, state))
 	failed = _check(failed, "777.ok", bool(res.get("ok", false))) or failed
 	failed = _check(failed, "777.lantern", bool(state.get("tithe_lantern_owned", false))) or failed
 	failed = _check(failed, "777.held", SHELL.tithe_loadout_lit(state)) or failed

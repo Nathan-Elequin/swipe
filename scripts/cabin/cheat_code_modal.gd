@@ -1,10 +1,11 @@
 extends Control
-## SPI-8: Grandfather's combination — 3-digit cabin cheat entry (public itch).
+## SPI-8: Grandfather's combination: 5-digit tester code entry in the cabin.
 
 signal submitted(code: String)
 signal closed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const CHEATS := preload("res://scripts/cabin/cheat_codes.gd")
 const PX := 4.0
 
 var _box: NinePatchRect
@@ -44,9 +45,9 @@ func setup() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(_hint)
 	_field = LineEdit.new()
-	_field.max_length = 3
+	_field.max_length = CHEATS.CODE_DIGITS
 	_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_field.placeholder_text = "•••"
+	_field.placeholder_text = "•••••"
 	_field.position = Vector2(50, 54) * PX
 	_field.size = Vector2(80, 22) * PX
 	_field.add_theme_font_size_override("font_size", 28)
@@ -126,7 +127,7 @@ func _on_text_changed(t: String) -> void:
 
 func _try_submit() -> void:
 	var code := _field.text.strip_edges()
-	if code.length() != 3:
+	if code.length() != CHEATS.CODE_DIGITS:
 		show_wrong()
 		return
 	submitted.emit(code)

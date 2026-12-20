@@ -156,10 +156,10 @@ func _portal_save_states_land_hall() -> bool:
 		{"id": "fresh_tutorial_open", "cheat": "", "tutorial_done": false, "fill_b1": true},
 		{"id": "fresh_tutorial_done", "cheat": "", "tutorial_done": true, "fill_b1": true},
 		{"id": "cheat_000_then_111", "cheat": "000+111", "tutorial_done": false, "fill_b1": false},
-		{"id": "cheat_111", "cheat": "111", "tutorial_done": true, "fill_b1": false},
-		{"id": "cheat_222", "cheat": "222", "tutorial_done": true, "fill_b1": false, "face": 1},
-		{"id": "cheat_333", "cheat": "333", "tutorial_done": true, "fill_b1": false, "face": 4},
-		{"id": "cheat_999", "cheat": "999", "tutorial_done": true, "fill_b1": false, "face": 0},
+		{"id": "cheat_111", "cheat": "verdant_clear", "tutorial_done": true, "fill_b1": false},
+		{"id": "cheat_222", "cheat": "crystal_clear", "tutorial_done": true, "fill_b1": false, "face": 1},
+		{"id": "cheat_333", "cheat": "abyss_clear_normal", "tutorial_done": true, "fill_b1": false, "face": 4},
+		{"id": "cheat_999", "cheat": "everything", "tutorial_done": true, "fill_b1": false, "face": 0},
 	]
 	Engine.time_scale = 8.0
 	for raw in cases:
@@ -177,12 +177,12 @@ func _portal_save_states_land_hall() -> bool:
 		if cheat == "000+111":
 			## 000 wipes progress; 111 rebuilds Verdant cabinet / Crystal lever ready.
 			## Cabin tutorial flags stay false (separate home_cabin.json) — gate soft-lock case.
-			CHEATS.apply("000", ctx)
+			CHEATS.apply_id("fresh", ctx)
 			state = ctx["state"]
-			CHEATS.apply("111", ctx)
+			CHEATS.apply_id("verdant_clear", ctx)
 			state = ctx["state"]
 		elif cheat != "":
-			CHEATS.apply(cheat, ctx)
+			CHEATS.apply_id(cheat, ctx)
 			state = ctx["state"]
 		if bool(case.get("fill_b1", false)):
 			_fill(state, "b1", 5)
@@ -207,14 +207,14 @@ func _portal_save_states_land_hall() -> bool:
 		seq.set_campaign_map(cmap)
 		var face := int(case.get("face", 0))
 		## 222 leaves Ashen lever ready (face 1); others use Verdant/Crystal face 0 when ready.
-		if cheat == "222":
+		if cheat == "crystal_clear":
 			face = 1
-		elif cheat == "999":
+		elif cheat == "everything":
 			## Portals already open — pull is spent; still exercise land helper via portal face 0 path
 			## by forcing a portal call (open_portal is idempotent for land checks).
 			face = 0
 			_fill(state, "b1", 5)
-		elif cheat == "333":
+		elif cheat == "abyss_clear_normal":
 			## 333 fills Abyss and leaves the last lever READY (Endless). That pull
 			## must land hall — never start an Endless / Verdant-looking run.
 			face = 4
