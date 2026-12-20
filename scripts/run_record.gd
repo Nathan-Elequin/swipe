@@ -212,6 +212,8 @@ static func lines(rec: Dictionary) -> Array[String]:
 
 ## "The mountain of 15 December." when the outing was that day's shared mountain.
 static func daily_text(rec: Dictionary) -> String:
+	if not DAILY.on:
+		return ""
 	var day: String = DAILY.label(str(rec.get("daily", "")))
 	if day == "":
 		return ""
