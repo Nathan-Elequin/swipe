@@ -7,6 +7,7 @@ signal copied(text: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const RECORD := preload("res://scripts/run_record.gd")
+const HAUL := preload("res://scripts/haul_score.gd")
 const CARD_SIZE := Vector2(860, 780)
 
 var _btn_copy: Button
@@ -31,15 +32,29 @@ func open_postcard(rec: Dictionary) -> void:
 	_rec = rec
 	_title.text = RECORD.title(rec)
 	var rows: Array[String] = RECORD.lines(rec)
+	var score: String = HAUL.line(rec)
 	var out: PackedStringArray = []
 	for i in rows.size():
 		## The parting word is set apart in italics.
-		out.append("[i]%s[/i]" % rows[i] if i == rows.size() - 1 else rows[i])
+		if i == rows.size() - 1:
+			out.append("[i]%s[/i]" % rows[i])
+		elif rows[i] == score:
+			## Hover the haul score to see how it adds up.
+			out.append(score_hint(rec))
+		else:
+			out.append(rows[i])
 	_body.text = "\n\n".join(out)
 	set_foot(str(rec.get("when", "")))
 	_btn_copy.text = COPY.text("postcard.copy", "Copy to share")
 	_btn_close.text = COPY.text("postcard.close", "Close")
 	show_card()
+
+
+## The haul score, underlined, with how it adds up as its hover text.
+static func score_hint(rec: Dictionary) -> String:
+	var how: String = COPY.text("postcard.score.how", "How it adds up:") + "\n" + HAUL.breakdown(rec)
+	how = how.replace("\"", "'").replace("]", ")").replace("[", "(")
+	return "[hint=\"%s\"][u]%s[/u][/hint]" % [how, HAUL.line(rec)]
 
 
 func share_text() -> String:

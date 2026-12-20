@@ -272,6 +272,7 @@ check_gd tithe_ceremony_selftest.gd                 # Abyss-open ceremony + pegb
 check_gd tithe_lantern_mantel_selftest.gd           # TITHE_LANTERN_MANTEL_SMOKE: mantel lantern always present
 check_gd tithe_throw_ending_selftest.gd             # Lantern throw ending vs normal Abyss victory
 check_gd lever_flow_chain_selftest.gd               # full lever-unlock chain
+check_gd haul_score_selftest.gd HAUL_SCORE_OK strict   # postcard haul score and its hover
 check_gd spi7_hud_layout_selftest.gd                # fight HUD layout, no overlap
 check_gd force_aspect_letterbox_selftest.gd         # force design aspect + letterbox
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint

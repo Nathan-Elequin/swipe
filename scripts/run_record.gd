@@ -6,6 +6,7 @@ extends RefCounted
 ## right if a card is renamed later.
 
 const COPY := preload("res://scripts/player_copy.gd")
+const HAUL := preload("res://scripts/haul_score.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 
@@ -206,6 +207,8 @@ static func lines(rec: Dictionary) -> Array[String]:
 			out.append(COPY.text("postcard.quip.dare.%d" % (dq + 1), str(DARE_QUIPS[dq])))
 		else:
 			out.append(COPY.fill("postcard.dare.missed", {"dare": words}, "Grandpa's dare: {dare} Not this time."))
+	## One number for the whole outing; the postcard shows how it adds up on hover.
+	out.append(HAUL.line(rec))
 	out.append(quip(rec))
 	return out
 
@@ -231,6 +234,7 @@ static func share_text(rec: Dictionary) -> String:
 	var bosses: Array = rec.get("bosses", [])
 	if not bosses.is_empty():
 		bits.append(COPY.fill("postcard.bosses", {"bosses": ", ".join(PackedStringArray(bosses))}, "Bosses beaten: {bosses}"))
+	bits.append(HAUL.line(rec))
 	out.append(" · ".join(bits))
 	var items: Array = rec.get("items", [])
 	var fresh: Array = rec.get("new", [])
