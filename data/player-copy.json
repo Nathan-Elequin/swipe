@@ -3909,8 +3909,8 @@
 		{
 			"cat": "Splash",
 			"key": "splash.chrome.delves",
-			"where": "Biome-enter splash · top-left stat",
-			"text": "Delves: {n}"
+			"where": "Biome-enter splash · top-left stat (editor only, hidden for players)",
+			"text": "Trips down: {n}"
 		},
 		{
 			"cat": "Splash",

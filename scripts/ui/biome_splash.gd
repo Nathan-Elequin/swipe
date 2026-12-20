@@ -8,6 +8,7 @@ signal play_in_done
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const DEV := preload("res://scripts/dev_flag.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
@@ -636,12 +637,24 @@ func _build() -> void:
 	_chrome_box.z_index = CHROME_Z
 	_root.add_child(_chrome_box)
 
+	## One wood plate: the area name, with "Dungeon N" written small under it.
+	## (Two loose boxes in the corner read like test readouts.)
+	var plate_col := VBoxContainer.new()
+	plate_col.name = "TitleCol"
+	plate_col.add_theme_constant_override("separation", 0)
+	plate_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chrome_biome = _chrome_label(true)
-	_chrome_box.add_child(_wrap_plate(_chrome_biome, true))
+	plate_col.add_child(_chrome_biome)
 	_chrome_dungeon = _chrome_label(false)
-	_chrome_box.add_child(_wrap_plate(_chrome_dungeon, false))
+	_chrome_dungeon.name = "DungeonLine"
+	plate_col.add_child(_chrome_dungeon)
+	_chrome_box.add_child(_wrap_plate(plate_col, true))
+	## Trip count: author-only readout. Hidden in player builds, kept for the editor.
 	_chrome_delves = _chrome_label(false)
-	_chrome_box.add_child(_wrap_plate(_chrome_delves, false))
+	var count_plate := _wrap_plate(_chrome_delves, false)
+	count_plate.name = "TripCountPlate"
+	count_plate.visible = DEV.on()
+	_chrome_box.add_child(count_plate)
 
 	_narration_bar = Panel.new()
 	_narration_bar.name = "NarrationBar"
@@ -737,7 +750,7 @@ func _apply_copy() -> void:
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
 	if _chrome_delves:
-		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Delves: %s" % delves_n)
+		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Trips down: %s" % delves_n)
 	if _cue_label:
 		_cue_label.text = PLAYER_COPY.text("splash.chrome.continue", "click anytime")
 	## Package D portal/shortcut: explicit Nib keys. Else biome .p1/.p2/.p3 pages.
@@ -862,7 +875,7 @@ func _chrome_label(plate: bool) -> Label:
 	return lab
 
 
-func _wrap_plate(lab: Label, plate: bool) -> PanelContainer:
+func _wrap_plate(lab: Control, plate: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
