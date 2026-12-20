@@ -42,6 +42,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const WAY_OUT := preload("res://scripts/way_out_rules.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -943,6 +944,10 @@ var move_box: Control
 var move_count: Label
 var btn_move_left: Button
 var btn_move_right: Button
+## One costly way out (scripts/way_out_rules.gd): the "Send away (2 Moves)" button.
+var btn_way_out: Button
+var _way_out_taught: bool = false
+var _way_out_teach_queued: bool = false
 var delve_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
 var _delve_busy: bool = false
 ## The soup pot in this rest room: cooked already, cooking right now, and the roll it
@@ -3902,7 +3907,7 @@ func _endless_descend() -> void:
 
 func _hide_clear_resolve_chrome() -> void:
 	## Spin / move arrows / counter / Take arc / cue stay gone for the whole resolve.
-	for n in [btn_spin, btn_move_left, btn_move_right, move_count, take_arc, hub_cue]:
+	for n in [btn_spin, btn_move_left, btn_move_right, btn_way_out, move_count, take_arc, hub_cue]:
 		if n != null and is_instance_valid(n):
 			n.visible = false
 			if n is CanvasItem:
@@ -3918,7 +3923,7 @@ func _restore_clear_resolve_chrome() -> void:
 	## stayed invisible for the rest of the Play session.
 	if _clear_resolving or _dungeon_clear_pending:
 		return
-	for n in [btn_spin, btn_move_left, btn_move_right, move_count, take_arc, hub_cue]:
+	for n in [btn_spin, btn_move_left, btn_move_right, btn_way_out, move_count, take_arc, hub_cue]:
 		if n == null or not is_instance_valid(n) or not (n is CanvasItem):
 			continue
 		var m: Color = (n as CanvasItem).modulate
@@ -8591,6 +8596,8 @@ func _fill_delve_hole(i: int) -> void:
 		return
 	var token: int = _undo_gen
 	var hole: Dictionary = wheel[i]
+	## A monster sent away for 2 Moves pays nothing: whoever steps in brings no loot.
+	var no_loot: bool = bool(hole.get("no_loot", false))
 	if bool(hole.get("mimic_gift", false)):
 		await _grant_mimic_gift(i)
 		if _undo_stale(token):
@@ -8615,7 +8622,7 @@ func _fill_delve_hole(i: int) -> void:
 	if _deck_draw_pending_loot():
 		var nid: String = str(_deck_draw_fx_ctx.get("nid", ""))
 		var pending: Dictionary = monsters_by_id.get(nid, {})
-		if BucketRules.is_token(pending) or _qa_busy() or _qa_instant():
+		if BucketRules.is_token(pending) or no_loot or _qa_busy() or _qa_instant():
 			_deck_draw_fx_armed_pick = false
 			await _deck_draw_commit_after_loot()
 			return
@@ -8652,7 +8659,7 @@ func _fill_delve_hole(i: int) -> void:
 	## marks them — not `tier` (Bear Trap still has tier 2 for stats/art chrome).
 	## Hole-fill already seated them from the deck; skip the pick-2 loot draft.
 	var arriver_id: String = str(arriver.get("card_id", ""))
-	if BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
+	if no_loot or BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
 		_deck_draw_fx_armed_pick = false
 		return
 	## Headless / Logic QA: seat the monster; skip the pick-2 wait so combat
@@ -8850,7 +8857,7 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 		wheel_rect = wheel_view.get_global_rect()
 	## Pre-build loot pair when this arriver will open pick-two (not tokens / QA).
 	var will_loot: bool = not BucketRules.is_token(monsters_by_id.get(nid, {}))
-	if _qa_busy() or _qa_instant():
+	if _qa_busy() or _qa_instant() or bool(wheel[index].get("no_loot", false)):
 		will_loot = false
 	var pair: Array = []
 	var item_dests: Array = []
@@ -11205,6 +11212,8 @@ func _coach_target(kind: String) -> Control:
 			node = btn_move_left
 		"undo":
 			node = btn_undo
+		"way_out":
+			node = btn_way_out
 	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
 		return null
 	return node
@@ -24868,7 +24877,8 @@ func _apply_polymorph(index: int, it: Dictionary) -> void:
 	_refresh()
 
 
-func _apply_catapult() -> void:
+## `no_loot` (the 2-Move way out): the card that fills this seat brings no loot.
+func _apply_catapult(no_loot: bool = false) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	await _shroud_reveal_before_defeat(facing_index)
@@ -24902,6 +24912,7 @@ func _apply_catapult() -> void:
 		"hole_id": _hole_serial,
 		"died_seq": int(s.get("died_seq", 0)),
 		"died_batch": int(s.get("died_batch", 0)),
+		"no_loot": no_loot,
 	}
 	_log("on_resolve", "%s Ejected" % s.get("name", "?"))
 	_walker_busy = true
@@ -41471,6 +41482,7 @@ func _build_move_ui() -> void:
 	take_arc.button_down.connect(_on_done_press.bind(true))
 	take_arc.button_up.connect(_on_done_press.bind(false))
 	move_box.add_child(take_arc)
+	_way_out_build()
 	move_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
@@ -41677,6 +41689,7 @@ func _sync_move_ui() -> void:
 		btn_move_left.visible = show_arrows
 	if btn_move_right:
 		btn_move_right.visible = show_arrows
+	_way_out_sync(show_arrows)
 	if not show_arrows and not show_take:
 		return
 	var tut_move: bool = in_tutorial and _tut_moves_on and tut != null and tut.wait == "move"
@@ -41703,6 +41716,7 @@ func _sync_move_ui() -> void:
 			btn_move_right.disabled = not _can_move(1)
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
+	_way_out_place()
 	if wheel_view and wheel_view.has_method("set_moves"):
 		wheel_view.set_moves(moves_left, maxi(DELVE_MOVES, moves_left))
 	_nitrous_drop_sync_amount()
@@ -41716,6 +41730,141 @@ func _on_move_left() -> void:
 func _on_move_right() -> void:
 	_clear_hover_telegraph()
 	_try_move(-1)
+
+
+## --- One costly way out: 2 Moves send the monster you face to the bottom of the deck. ---
+## The rule is scripts/way_out_rules.gd. The monster leaves through Catapult's Eject, so
+## it keeps its wounds, nothing counts as a Defeat, and the wheel Spins on as after a fight.
+## Like Catapult it cannot be undone: the next card is already face up.
+
+func _way_out_build() -> void:
+	btn_way_out = _pill(PLAYER_COPY.text("combat.way_out", "Send away (2 Moves)"), Color("2a2622"), Color("6a5f52"), _on_way_out)
+	btn_way_out.name = "WayOut"
+	btn_way_out.visible = false
+	btn_way_out.focus_mode = Control.FOCUS_NONE
+	move_box.add_child(btn_way_out)
+
+
+func _way_out_facts() -> Dictionary:
+	var facing: bool = in_delve and not in_tutorial and _moves_window_open() and not _cap_discard_open()
+	if facing:
+		facing = facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster" \
+				and int(wheel[facing_index].get("hp", 0)) > 0
+	return {"facing": facing, "moves": moves_left, "deck": delve_deck.size()}
+
+
+func _way_out_sync(show_arrows: bool) -> void:
+	if btn_way_out == null:
+		return
+	var show: bool = show_arrows and in_delve and not in_tutorial
+	btn_way_out.visible = show
+	if not show:
+		return
+	var why: String = WAY_OUT.why_not(_way_out_facts())
+	btn_way_out.disabled = why != WAY_OUT.OK
+	var tip: String = PLAYER_COPY.fill(WAY_OUT.tip_key(why), {"n": moves_left})
+	if btn_way_out.tooltip_text != tip:
+		btn_way_out.tooltip_text = tip
+	if why == WAY_OUT.OK:
+		_way_out_maybe_teach()
+
+
+## Left of where Undo sits, under the left Move arrow. Same row, same height.
+func _way_out_place() -> void:
+	if btn_way_out == null or not btn_way_out.visible:
+		return
+	var anchors: Dictionary = _combat_pill_anchors()
+	if anchors.is_empty():
+		return
+	var sz: Vector2 = _combat_pill_size(btn_way_out)
+	var undo_tl: Vector2 = anchors["left"]
+	var undo_sz: Vector2 = anchors["undo"]
+	btn_way_out.size = sz
+	btn_way_out.global_position = Vector2(maxf(8.0, undo_tl.x - COMBAT_PILL_GAP - sz.x), undo_tl.y + (undo_sz.y - sz.y) * 0.5)
+
+
+func _on_way_out() -> void:
+	_clear_hover_telegraph()
+	if not WAY_OUT.can_use(_way_out_facts()):
+		if sfx:
+			sfx.play("error", -12.0)
+		return
+	var m: Dictionary = wheel[facing_index]
+	var hit: int = _incoming_hit()
+	moves_left = WAY_OUT.moves_after(moves_left)
+	for _i in WAY_OUT.COST:
+		_outing_bump("moves")
+	_log("on_item_use", "Send away %s" % str(m.get("name", "?")))
+	_telem("way_out", {
+		"id": str(m.get("card_id", "")),
+		"rank": _tier_of(m),
+		"monster_hp": int(m.get("hp", 0)),
+		"hit": hit,
+		"hp": hp,
+		"blk": blk,
+		"would_die": hit > 0 and hit >= hp,
+		"moves_left": moves_left,
+		"deck": delve_deck.size(),
+		"hand": hotbar.size(),
+	})
+	if sfx:
+		sfx.play("whoosh", -10.0, 0.8)
+	## Lock the board, send the monster to the bottom of the deck, then let the deck fill
+	## the seat and the wheel Spin, the same tail an item that ends a fight runs.
+	_lock_item_fx()
+	await _apply_catapult(true)
+	await _flush_midfight_holes(true, true)
+
+
+## Nib's one-time lesson, said in the middle of a fight: the wheel is still and the
+## player is looking at a hit that would end the run. Nothing is waiting on a Spin here.
+func _way_out_maybe_teach() -> void:
+	if _way_out_taught or _way_out_teach_queued:
+		return
+	if not _way_out_lesson_ok():
+		return
+	_way_out_teach_queued = true
+	call_deferred("_way_out_teach")
+
+
+func _way_out_lesson_ok() -> bool:
+	if not _campaign_on or home_cabin == null or not home_cabin.has_method("needs_lesson"):
+		return false
+	## A run with no screen (bots, the fuzzer, self-tests) has nobody to click the line away.
+	if _qa_instant() or _qa_busy() or DisplayServer.get_name() == "headless":
+		return false
+	if _spin_inflight or _auto_spin_lock or _item_hold or _item_resolve_depth > 0 or _undo_busy:
+		return false
+	var facts: Dictionary = _way_out_facts()
+	facts["said"] = not home_cabin.needs_lesson("coach.way_out")
+	if bool(facts["said"]):
+		_way_out_taught = true
+		return false
+	if not WAY_OUT.can_use(facts):
+		return false
+	facts["hit"] = _incoming_hit()
+	facts["hp"] = hp
+	return WAY_OUT.lesson_due(facts)
+
+
+func _way_out_teach() -> void:
+	_way_out_teach_queued = false
+	if _way_out_taught or not _way_out_lesson_ok():
+		return
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog) and _run_lesson_dialog.is_open():
+		return
+	if rules_card != null and rules_card.is_open():
+		return
+	_way_out_taught = true
+	home_cabin.mark_lesson_said("coach.way_out")
+	_coach_last_hint_spin = _coach_spins
+	_telem("coach_hint", {"hint": "way_out", "spins": _coach_spins})
+	var ks: Array = RUN_COACH.keys("way_out")
+	_coach_line_kinds.clear()
+	for key in ks:
+		_coach_line_kinds.append(RUN_COACH.target(str(key)))
+	await _say_run_lesson(ks, _coach_target("way_out"), false, RUN_COACH.fallbacks("way_out"))
+	_coach_line_kinds.clear()
 
 
 func _apply_face_lock(leave_i: int, arrive_i: int) -> void:

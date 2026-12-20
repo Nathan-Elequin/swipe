@@ -1053,6 +1053,34 @@
 			"where": "Spent item overlay on a hand card"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "combat.way_out",
+			"text": "Send away (2 Moves)",
+			"where": "Button beside the Move arrows: send the faced monster to the bottom of the deck"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "combat.way_out_no_deck",
+			"text": "The deck is empty. This monster has nowhere to go.",
+			"where": "Hover on Send away when the dungeon deck is empty"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "combat.way_out_no_moves",
+			"text": "Sending a monster away costs 2 Moves. You have {n}.",
+			"where": "Hover on Send away with fewer than 2 Moves. {n} is 0 or 1"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "combat.way_out_tip",
+			"text": "Spend 2 Moves. This monster goes to the bottom of the deck.",
+			"where": "Hover on Send away"
+		},
+		{
 			"author_lock": true,
 			"cat": "Cues",
 			"key": "cue.ask",
@@ -1885,6 +1913,13 @@
 			"key": "howto.move",
 			"text": "Spend a Move to walk to a neighboring monster before you press Done.",
 			"where": "One-line How to Play mention for walking during a fight"
+		},
+		{
+			"cat": "How to Play",
+			"draft": true,
+			"key": "rules.way_out",
+			"text": "No answer? Spend 2 Moves to send the enemy to the bottom of the deck. No fight, no loot, and it comes back.",
+			"where": "Rules card (the ? button), The basics, after the Moves line"
 		},
 		{
 			"author_lock": true,
@@ -7617,6 +7652,13 @@
 			"author_lock": true,
 			"locked_at": "2026-11-17",
 			"cat": "Title"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.coach.way_out",
+			"text": "That hit would finish you. This button costs 2 Moves. It sends the monster to the bottom of the deck. It will be back.",
+			"where": "Nib, once, mid-fight: the first time the hit would end the run and Send away can be used"
 		},
 		{
 			"cat": "Nib",

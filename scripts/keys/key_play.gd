@@ -330,7 +330,7 @@ func refresh_targets() -> void:
 	## The hand and the wheel answer to the fight's keys only, so once a fight is over they
 	## get no labels of their own.
 	taken.append_array(fight._cards(main.hotbar_box) + fight._cards(main.hotbar_overflow))
-	taken.append_array([main.wheel_view, main.take_arc, main.btn_move_left, main.btn_move_right, main.btn_undo, main.btn_redo, main.btn_spin, main.dungeon_deck_ui])
+	taken.append_array([main.wheel_view, main.take_arc, main.btn_move_left, main.btn_move_right, main.btn_way_out, main.btn_undo, main.btn_redo, main.btn_spin, main.dungeon_deck_ui])
 	var live_ids := {}
 	var loose: Array = []
 	for t in all:

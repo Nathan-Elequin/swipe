@@ -5,7 +5,7 @@ extends RefCounted
 ## about. Someone who already blocks, Moves, Undoes and hovers never sees any of them.
 ## main.gd keeps the facts and shows the line; this file only decides.
 
-const HINTS: Array[String] = ["skip_basics", "hand_full", "late_chain", "late_boss", "late_moves", "no_hover", "no_block", "no_move", "no_undo"]
+const HINTS: Array[String] = ["skip_basics", "hand_full", "late_chain", "late_boss", "late_moves", "no_hover", "no_block", "no_move", "no_undo", "way_out"]
 
 ## Spins this session before each "you have never..." hint can fire.
 const SPINS_NO_HOVER := 2
@@ -14,6 +14,8 @@ const SPINS_NO_MOVE := 5
 const SPINS_NO_UNDO := 6
 ## Spins to leave between two hints, so Nib never talks two fights running.
 const GAP_SPINS := 2
+## "way_out" is never picked by due(): it is said in the middle of a fight, the first time
+## the hit on show would end the run and the way out is open (scripts/way_out_rules.gd).
 
 
 ## facts:
@@ -68,7 +70,7 @@ static func keys(hint: String) -> Array[String]:
 	return []
 
 
-## What each line points at: "hand", "spin", "rules", "moves", "undo", "wheel" or "".
+## What each line points at: "hand", "spin", "rules", "moves", "undo", "wheel", "way_out" or "".
 static func target(key: String) -> String:
 	match key:
 		"nib.coach.skip_basics.1":
@@ -89,6 +91,8 @@ static func target(key: String) -> String:
 			return "moves"
 		"nib.coach.no_undo":
 			return "undo"
+		"nib.coach.way_out":
+			return "way_out"
 	return ""
 
 
@@ -116,6 +120,8 @@ static func fallback(key: String) -> String:
 			return "See those arrows? A Move steps you to a neighbor without a Spin. Three per dungeon, and you haven't spent one."
 		"nib.coach.no_undo":
 			return "Used the wrong thing? Undo takes it back, right up until something is Defeated."
+		"nib.coach.way_out":
+			return "That hit would finish you. This button costs 2 Moves. It sends the monster to the bottom of the deck. It will be back."
 	return ""
 
 
