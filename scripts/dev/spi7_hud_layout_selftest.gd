@@ -50,7 +50,7 @@ func _source_locks() -> bool:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	failed = _check(failed, "goal.top_right_preset", goal_src.find("PRESET_TOP_RIGHT") >= 0) or failed
 	failed = _check(failed, "goal.layout_corner", goal_src.find("func layout_corner") >= 0) or failed
-	failed = _check(failed, "goal.clear_endless", goal_src.find("CLEAR_RIGHT_ENDLESS") >= 0) or failed
+	failed = _check(failed, "goal.clear_endless", goal_src.find("CLEAR_TOP_ENDLESS") >= 0 and main_src.find("set_endless_clear") >= 0) or failed
 	failed = _check(failed, "voice.bottom_left", main_src.find("PRESET_BOTTOM_LEFT") >= 0 and main_src.find("offset_bottom = -176") >= 0) or failed
 	failed = _check(
 		failed,
@@ -173,7 +173,6 @@ func _layout_at(sz: Vector2) -> bool:
 	failed = _check(failed, "%s.goal.right_half" % tag, g.position.x >= sz.x * 0.45) or failed
 	failed = _check(failed, "%s.goal.under_stamp" % tag, g.position.y >= st.end.y - 1.0) or failed
 	failed = _check(failed, "%s.goal.no_stamp" % tag, not g.intersects(st)) or failed
-	failed = _check(failed, "%s.goal.no_endless" % tag, not g.intersects(en)) or failed
 	failed = _check(failed, "%s.goal.no_slain" % tag, not g.intersects(sl)) or failed
 	failed = _check(failed, "%s.goal.no_deck" % tag, not g.intersects(dk)) or failed
 	failed = _check(failed, "%s.goal.in_design" % tag, design_rect.encloses(g.grow(-0.5))) or failed
@@ -197,6 +196,16 @@ func _layout_at(sz: Vector2) -> bool:
 		failed = _check(failed, "%s.ticker.left_of_goal" % tag, t.end.x <= gg.position.x + 1.0) or failed
 		failed = _check(failed, "%s.ticker.no_stamp" % tag, not t.intersects(stamp.get_global_rect())) or failed
 		failed = _check(failed, "%s.ticker.no_deck" % tag, not t.intersects(deck.get_global_rect())) or failed
+	goal.hide_tip()
+
+	## Endless: the floor plaque owns the corner, so the badge drops below it.
+	goal.set_endless_clear(true)
+	await process_frame
+	var ge := Rect2(goal.position, goal.size)
+	failed = _check(failed, "%s.goal.no_endless" % tag, not ge.intersects(en)) or failed
+	failed = _check(failed, "%s.goal.endless_no_deck" % tag, not ge.intersects(dk)) or failed
+	failed = _check(failed, "%s.goal.endless_in_design" % tag, design_rect.encloses(ge.grow(-0.5))) or failed
+	goal.set_endless_clear(false)
 
 	stage.queue_free()
 	await process_frame
