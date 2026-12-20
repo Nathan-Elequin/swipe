@@ -354,6 +354,23 @@ if wanted "card_data"; then
 	fi
 fi
 
+# The devlog tool turns the "What's new" notes into post drafts. Check it still makes a
+# full draft from the notes as they are today. It writes to a temp folder only.
+if wanted "devlog"; then
+	PY_BIN=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY_BIN="$c"; break; fi
+	done
+	if [[ -n "$PY_BIN" ]]; then
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/devlog/test_make_devlog.py >"$LOG_DIR/devlog.log" 2>&1
+		DL=$?
+		grep -E '^DEVLOG_TEST_' "$LOG_DIR/devlog.log" || true
+		if [[ "$DL" -eq 0 ]]; then record devlog 1; else record devlog 0 "the devlog tool cannot make a draft from the What's new notes"; fi
+	else
+		echo "Note: no Python found; devlog tool check skipped."
+	fi
+fi
+
 # ---------------------------------------------------------------- 5. summary
 PASS=0; FAILED=0; KNOWN=0; FIXED=0
 for s in "${STATES[@]}"; do
