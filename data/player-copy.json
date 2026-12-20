@@ -81,6 +81,126 @@
 			"where": "Hover, unseen trophy slot"
 		},
 		{
+			"cat": "Combat",
+			"key": "boss_rule.almighty_worm",
+			"text": "Almighty Worm: each item you feed it costs it 3 HP and 3 Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.amalgam",
+			"text": "Amalgam: each item you use on it doubles its HP and Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.clockwork_knight",
+			"text": "Clockwork Knight: beat it and its Neighbors even up.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.collector",
+			"text": "Collector: bags what you beat. Spin it to throw the bags at it.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.commander",
+			"text": "Commander: Neighbors get +2 Attack. He flees once.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.cowardly_king",
+			"text": "Tyrant: when he hits you, you get an item and Flee.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.damsel_in_distress",
+			"text": "Damsel in Distress: her Neighbors hit you too. Then she heals 3.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.death_bell",
+			"text": "Death Bell: loses 2 HP every Spin. Beating it costs an item.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.dragon",
+			"text": "Dragon: Block does nothing.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.gelatinous_cube",
+			"text": "Gelatinous Cube: it jumps into your hand as a curse.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.goblin_queen",
+			"text": "Goblin Queen: each item you use, she hits everyone.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.hydra",
+			"text": "Hydra: every Spin, it bites a random Neighbor.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.leech_league",
+			"text": "Leech League: each Spin, the lowest HP monster catches up.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.lich",
+			"text": "Lich: only Defeat items hurt him, 1 HP at a time.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.phantom",
+			"text": "Phantom: its Neighbors and the deck stay hidden.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.phoenix_egg",
+			"text": "Phoenix Egg: beat it and a Phoenix hatches.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.prism",
+			"text": "Prism: hit it and its Neighbors take the damage.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.slime_boss",
+			"text": "Slime Boss: hurt him and his Attack drops too.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.spider_queen",
+			"text": "Spider Queen: every Spin puts an egg in your hand.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.vampire",
+			"text": "Vampire: each time you lose HP, he gains 1 HP and 1 Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
 			"cat": "Title",
 			"key": "bucket.foes",
 			"text": "Foes",

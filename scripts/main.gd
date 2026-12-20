@@ -42,6 +42,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const BOSS_RULES := preload("res://scripts/boss_rules.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -11186,6 +11187,40 @@ func _maybe_queue_coach() -> void:
 		return
 	_coach_queued = true
 	call_deferred("_play_coach")
+
+
+## The first time each Boss is on the wheel, a short banner says the rule it breaks.
+## Once per Boss per save, kept by name with the lessons. A banner, not Nib: it never
+## holds the Spin. Bosses the Phantom hides wait until they are uncovered.
+func _maybe_boss_rule_banner() -> void:
+	if in_tutorial or not _campaign_on or not in_delve or _qa_instant():
+		return
+	if home_cabin == null or not home_cabin.has_method("needs_lesson") or _cabin_up():
+		return
+	if moment_callout != null and moment_callout.is_showing():
+		return
+	var seen: Array = []
+	var said: Dictionary = {}
+	for m in wheel:
+		if typeof(m) != TYPE_DICTIONARY or str(m.get("kind", "")) != "monster":
+			continue
+		if int(m.get("hp", 0)) <= 0 or _monster_shrouded(m):
+			continue
+		var id: String = str(m.get("card_id", ""))
+		seen.append(id)
+		if not home_cabin.needs_lesson(BOSS_RULES.lesson_flag(id)):
+			said[id] = true
+	var due: String = BOSS_RULES.due(seen, said)
+	if due == "":
+		return
+	home_cabin.mark_lesson_said(BOSS_RULES.lesson_flag(due))
+	var line: String = BOSS_RULES.line(due)
+	_log("var", line)
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(line, BOSS_RULES.HOLD_S)
 
 
 func _coach_target(kind: String) -> Control:
@@ -42730,6 +42765,7 @@ func _sync_hotbar() -> void:
 	## New! badge lesson: only between fights (ready), never mid-combat freeze.
 	_maybe_queue_new_mark_lesson()
 	_maybe_queue_coach()
+	_maybe_boss_rule_banner()
 
 
 ## Gold star on unique items that are not on the trophy cabinet yet.
