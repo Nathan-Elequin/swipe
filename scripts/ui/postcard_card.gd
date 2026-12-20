@@ -1,15 +1,20 @@
 extends "res://scripts/ui/parchment_card.gd"
 ## The outing postcard: where the trip got to, what came home, the Bosses beaten, the
-## best moment, the dare and a parting word, with a Copy button for pasting to a friend.
+## best moment, the dare and a parting word, with a Copy button for pasting to a friend
+## and a Save picture button (scripts/ui/postcard_picture.gd) for sharing as an image.
 ## Everything on it comes from one outing record (scripts/run_record.gd).
 
 signal copied(text: String)
+signal picture_saved(where: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const RECORD := preload("res://scripts/run_record.gd")
+const PICTURE := preload("res://scripts/ui/postcard_picture.gd")
 const CARD_SIZE := Vector2(860, 780)
 
 var _btn_copy: Button
+var _btn_picture: Button
+var _saving: bool = false
 var _btn_close: Button
 var _rec: Dictionary = {}
 
@@ -21,6 +26,7 @@ func setup() -> void:
 	_body.add_theme_font_size_override("normal_font_size", 20)
 	_body.add_theme_font_size_override("italics_font_size", 20)
 	_btn_copy = add_button("", _on_copy)
+	_btn_picture = add_button("", _on_picture)
 	_btn_close = add_button("", close_card)
 
 
@@ -38,6 +44,7 @@ func open_postcard(rec: Dictionary) -> void:
 	_body.text = "\n\n".join(out)
 	set_foot(str(rec.get("when", "")))
 	_btn_copy.text = COPY.text("postcard.copy", "Copy to share")
+	_btn_picture.text = COPY.text("postcard.picture", "Save picture")
 	_btn_close.text = COPY.text("postcard.close", "Close")
 	show_card()
 
@@ -51,6 +58,23 @@ func _on_copy() -> void:
 	put_on_clipboard(text)
 	_btn_copy.text = COPY.text("postcard.copied", "Copied!")
 	copied.emit(text)
+
+
+func _on_picture() -> void:
+	if _saving or _rec.is_empty():
+		return
+	_saving = true
+	var img: Image = await PICTURE.render(self, _rec)
+	var where: String = PICTURE.save(img)
+	_saving = false
+	if where == "":
+		_btn_picture.text = COPY.text("postcard.picture.failed", "Could not save it")
+		return
+	if OS.has_feature("web"):
+		_btn_picture.text = COPY.text("postcard.picture.downloaded", "Saved to downloads")
+	else:
+		_btn_picture.text = COPY.text("postcard.picture.saved", "Saved to Pictures")
+	picture_saved.emit(where)
 
 
 ## Works in the desktop build and in a browser tab (where the page must do the copy).
