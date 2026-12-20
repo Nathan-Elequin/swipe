@@ -131,6 +131,8 @@ var lesson_loot_reroll_said: bool = false
 ## Lessons added after the fixed ones above keep their "said" flag here, by id, so a new
 ## one needs no new variable. "*" means every lesson counts as said (completed saves).
 var lesson_flags: Dictionary = {}
+## Set by main at boot when a run left mid-dungeon was ended. Nib says so once. Not saved.
+var run_left_behind: bool = false
 ## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
 ## run coaching reads these so it only speaks to someone who has never done the thing.
 var coach_seen: Dictionary = {}
@@ -1162,6 +1164,13 @@ func show_menu(room: String = "main") -> void:
 	if _first_speech_ready():
 		await _say_first_speech()
 		await _point_map_after_first_speech()
+	if run_left_behind and _dialog != null and not _gate_on():
+		run_left_behind = false
+		_dialog.say(["nib.run_left_behind.1", "nib.run_left_behind.2"], [], {}, {
+			"nib.run_left_behind.1": "You walked off in the middle of a dungeon. Whatever you were carrying stayed down there.",
+			"nib.run_left_behind.2": "Quit in a rest room next time. I'll hold your spot.",
+		})
+		await _dialog.finished
 	_apply_gate()
 	## First-cabin / menu entry: player has control — unpause (main paused on open).
 	_release_cabin_tree_pause()
@@ -4040,6 +4049,7 @@ func _load_save() -> void:
 
 
 func _apply_defaults() -> void:
+	run_left_behind = false
 	intro_seen = false
 	intro_pack = 1
 	nib_first_done = false

@@ -2579,6 +2579,20 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.run_left_behind.1",
+			"text": "You walked off in the middle of a dungeon. Whatever you were carrying stayed down there.",
+			"where": "Cabin, first visit after the game was closed in the middle of a dungeon (that run ended at boot)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.run_left_behind.2",
+			"text": "Quit in a rest room next time. I'll hold your spot.",
+			"where": "Cabin, line after nib.run_left_behind.1 (a rest room keeps your descent)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.portal.1",
 			"text": "I left you the levers for a reason.",
 			"where": "Portal splash line 1 (generic grandfather letter)"
