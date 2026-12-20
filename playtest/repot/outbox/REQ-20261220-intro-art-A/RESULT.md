@@ -4,7 +4,7 @@ status: blocked
 fulfilled_by: cursor-cloud
 fulfilled_at: 2026-12-20T21:55:00Z
 machine: cloud-xvfb
-tip_sha: 8b30f88d
+tip_sha: cc9acbbf
 godot: xvfb-run Godot 4.7.2 llvmpipe (preview only — Cherry should re-shoot on F5)
 ---
 
