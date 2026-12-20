@@ -4129,11 +4129,11 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
-	## Grandpa's dare for the next outing, pinned to the sheet.
+	## Grandpa's dare for the next outing (armed here; map no longer pins a slip).
 	if home_cabin != null and home_cabin.has_method("current_dare"):
 		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
 		map_opts["dare"] = RUN_DARES.text_of(dare_id)
-	## Today's mountain, while its deal is the one waiting.
+	## Today's mountain while its deal is waiting (map no longer pins a slip).
 	if home_cabin != null and str(home_cabin.get("daily_armed")) == DAILY_MOUNTAIN.today_key():
 		map_opts["daily"] = DAILY_MOUNTAIN.label(str(home_cabin.get("daily_armed")))
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).

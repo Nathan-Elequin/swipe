@@ -20,12 +20,6 @@ const HELD_PLATE_FALLBACK := "map/held/map_in_hands.png"
 const SHEET := Vector2(1680, 1040)
 ## Where the one-line note about the Lantern's road sits on the sheet.
 const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
-## Where the dare slip is pinned: the empty stretch left of the first road.
-const DARE_SLIP_POS := Vector2(262, 306)
-const DARE_SLIP_W := 280.0
-## Today's mountain: a second, smaller slip under Grandpa's dare.
-const DAILY_SLIP_POS := Vector2(270, 444)
-const DAILY_SLIP_W := 250.0
 ## Stamp hit centres on the held plate (1680×1040 screen space).
 ## Cabin → Verdant → Crystal Cavern → Ashen → Cinder → Shadow.
 ## ChatGPT plate feel-test 2026-10-30: kept Doop centres for b1–b4 / START;
@@ -82,13 +76,6 @@ var _ink: RouteInk
 ## where the Lantern must go.
 var _lantern_trail: LanternTrail
 var _lantern_note: Label
-## Grandpa's dare for the next outing, on a slip pinned to the sheet.
-var _dare_slip: PanelContainer
-var _dare_label: Label
-var _dare_text: String = ""
-var _daily_slip: PanelContainer
-var _daily_label: Label
-var _daily_text: String = ""
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -188,69 +175,7 @@ func setup() -> void:
 	_lantern_note.position = LANTERN_NOTE_R.position
 	_lantern_note.size = LANTERN_NOTE_R.size
 	_sheet.add_child(_lantern_note)
-	_dare_slip = PanelContainer.new()
-	_dare_slip.name = "DareSlip"
-	var slip_sb := StyleBoxFlat.new()
-	slip_sb.bg_color = Color("f3ead2")
-	slip_sb.border_color = Color("8a7048")
-	slip_sb.set_border_width_all(2)
-	slip_sb.set_content_margin_all(12)
-	slip_sb.content_margin_top = 18
-	slip_sb.shadow_color = Color(0, 0, 0, 0.25)
-	slip_sb.shadow_size = 4
-	slip_sb.shadow_offset = Vector2(2, 3)
-	_dare_slip.add_theme_stylebox_override("panel", slip_sb)
-	_dare_slip.position = DARE_SLIP_POS
-	_dare_slip.custom_minimum_size = Vector2(DARE_SLIP_W, 0)
-	_dare_slip.rotation = deg_to_rad(-2.5)
-	_dare_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dare_slip.z_index = 6
-	_dare_slip.visible = false
-	_dare_label = Label.new()
-	_dare_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dare_label.custom_minimum_size = Vector2(DARE_SLIP_W - 24.0, 0)
-	_dare_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dare_label.add_theme_font_size_override("font_size", 19)
-	_dare_label.add_theme_color_override("font_color", KIT.INK)
-	_dare_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dare_slip.add_child(_dare_label)
-	var pin := ColorRect.new()
-	pin.name = "Pin"
-	pin.color = Color("b23a2e")
-	pin.size = Vector2(10, 10)
-	## On the label, not the panel: a panel would stretch it to fill.
-	pin.position = Vector2((DARE_SLIP_W - 24.0) * 0.5 - 5.0, -14.0)
-	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dare_label.add_child(pin)
-	_sheet.add_child(_dare_slip)
-	_daily_slip = PanelContainer.new()
-	_daily_slip.name = "DailySlip"
-	var day_sb := slip_sb.duplicate() as StyleBoxFlat
-	day_sb.bg_color = Color("e4ecd8")
-	day_sb.border_color = Color("5d7048")
-	_daily_slip.add_theme_stylebox_override("panel", day_sb)
-	_daily_slip.position = DAILY_SLIP_POS
-	_daily_slip.custom_minimum_size = Vector2(DAILY_SLIP_W, 0)
-	_daily_slip.rotation = deg_to_rad(1.8)
-	_daily_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_daily_slip.z_index = 6
-	_daily_slip.visible = false
-	_daily_label = Label.new()
-	_daily_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_daily_label.custom_minimum_size = Vector2(DAILY_SLIP_W - 24.0, 0)
-	_daily_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_daily_label.add_theme_font_size_override("font_size", 17)
-	_daily_label.add_theme_color_override("font_color", KIT.INK)
-	_daily_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_daily_slip.add_child(_daily_label)
-	var day_pin := ColorRect.new()
-	day_pin.name = "Pin"
-	day_pin.color = Color("3f6a8a")
-	day_pin.size = Vector2(10, 10)
-	day_pin.position = Vector2((DAILY_SLIP_W - 24.0) * 0.5 - 5.0, -14.0)
-	day_pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_daily_label.add_child(day_pin)
-	_sheet.add_child(_daily_slip)
+	## Dare / daily note slips retired from the map (logic still runs in cabin/main).
 	## Living Deadlies sit above route ink. Higher z than pins so monster hover
 	## wins when a lane overlaps a stamp hit rect; tip stays above both.
 	_monsters = Control.new()
@@ -404,6 +329,33 @@ func set_map_monster_stats(on: bool) -> void:
 		_rebuild()
 
 
+## Tests / staged shots: lift a walker and show (or hide) its hover capsule.
+func force_living_hover(monster_id: String, on: bool = true) -> bool:
+	if _monsters == null or monster_id == "":
+		return false
+	var want := "MapMonster_%s" % monster_id
+	for c in _monsters.get_children():
+		if c.name != want:
+			continue
+		if c.has_method("_on_hover"):
+			c.call("_on_hover", on)
+			return true
+	return false
+
+
+## True when that walker's hover capsule is built and visible.
+func living_hover_tag_visible(monster_id: String) -> bool:
+	if _monsters == null or monster_id == "":
+		return false
+	var want := "MapMonster_%s" % monster_id
+	for c in _monsters.get_children():
+		if c.name != want:
+			continue
+		var tag: Control = c.get_node_or_null("Tag") as Control
+		return tag != null and tag.visible
+	return false
+
+
 ## Destination stamp is on the parchment (unlocked), even when not a start floor.
 func destination_visible(pool: String) -> bool:
 	return _pin_with_meta(pool, "destination_visible") != null
@@ -443,8 +395,6 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_monsters_by_id = monsters_by_id
 	_read_only = bool(opts.get("read_only", false))
 	_reveal_pool = str(opts.get("reveal", ""))
-	_dare_text = str(opts.get("dare", "")).strip_edges()
-	_daily_text = str(opts.get("daily", "")).strip_edges()
 	## Slice 3: shortcut_reveal / badge / path chrome retired.
 	_shortcut_reveal = ""
 	_reduce_motion = bool(opts.get("reduce_motion", false))
@@ -499,8 +449,6 @@ func _rebuild() -> void:
 					fresh_segs.append(bi)
 					break
 	_refresh_lantern_trail()
-	_refresh_dare_slip()
-	_refresh_daily_slip()
 	_ink.pts = PackedVector2Array(TRAIL)
 	_ink.solid = solid
 	_ink.fresh = fresh_segs
@@ -860,42 +808,14 @@ func _maybe_add_static_path(_pool: String, _index: int) -> void:
 	return
 
 
-## The words on the dare slip, or "" when no slip is pinned. (For tests.)
+## Retired map slips: always empty. Dare / daily logic still runs off the map.
 func dare_slip_text() -> String:
-	return _dare_label.text if _dare_slip != null and _dare_slip.visible else ""
+	return ""
 
 
-func _refresh_dare_slip() -> void:
-	if _dare_slip == null:
-		return
-	_dare_slip.visible = _dare_text != ""
-	if _dare_text == "":
-		return
-	var head: String = KIT.fill_text("map.dare.head", {})
-	if head.strip_edges() == "":
-		head = "Grandpa's dare"
-	_dare_label.text = "%s\n%s" % [head, _dare_text]
-
-
-## The words on the "today's mountain" slip, or "" when it is not pinned. (For tests.)
+## Retired map slips: always empty. Dare / daily logic still runs off the map.
 func daily_slip_text() -> String:
-	return _daily_label.text if _daily_slip != null and _daily_slip.visible else ""
-
-
-## Pinned only while today's shared deal is the one waiting on this map.
-func _refresh_daily_slip() -> void:
-	if _daily_slip == null:
-		return
-	_daily_slip.visible = _daily_text != "" and not _read_only
-	if not _daily_slip.visible:
-		return
-	var head: String = KIT.fill_text("map.daily.head", {})
-	if head.strip_edges() == "":
-		head = "Today's mountain"
-	var body: String = KIT.fill_text("map.daily.body", {"day": _daily_text})
-	if body.strip_edges() == "":
-		body = "%s. Everyone with the same areas open is dealt this one today." % _daily_text
-	_daily_label.text = "%s\n%s" % [head, body]
+	return ""
 
 
 ## Is the Lantern's road on the map right now? (For tests.)
@@ -1067,7 +987,15 @@ func _spawn_pool_monsters(pool: String, spot: Vector2) -> void:
 		if not card.is_empty():
 			display = str(card.get("name", mid))
 		var monster := MapMonster.new()
-		monster.setup(mid, display, spot + (lane.get("at", Vector2.ZERO) as Vector2), float(lane.get("dx", 40.0)), _lane_rng, card)
+		monster.setup(
+			mid,
+			display,
+			spot + (lane.get("at", Vector2.ZERO) as Vector2),
+			float(lane.get("dx", 40.0)),
+			_lane_rng,
+			card,
+			spot
+		)
 		_monsters.add_child(monster)
 		## Start paused if the plate is not visible yet (present() resumes).
 		if not is_visible_in_tree():
@@ -1345,7 +1273,7 @@ class MapStatBadge extends Control:
 		draw_string(font, p, num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("f0e6d8"))
 
 
-## Tiny full-color Deadly on the parchment. Hover lifts + compact callout; click does nothing.
+## Tiny full-color Deadly on the parchment. Hover lifts + dark inspect capsule; click does nothing.
 class MapMonster extends Control:
 	const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 	const LINES := preload("res://scripts/monster_lines.gd")
@@ -1354,8 +1282,11 @@ class MapMonster extends Control:
 	const HIT := Vector2(36, 36)
 	const SHADOW_IDLE := Vector2(22, 5)
 	const SHADOW_HOVER := Vector2(26, 5)
-	const TAG_W := 152.0
+	const TAG_W := 168.0
 	const TITLE_RED := Color("6E181E")
+	## Wax stamp hit is 56×56 centered on TRAIL spot — keep the capsule clear of it.
+	const SEAL_HALF := 28.0
+	const SEAL_PAD := 10.0
 	## Flip for the two hover reads Nathan asked to see. True = name + call + HP/Attack + ability.
 	static var include_stats: bool = true
 	## Web idle: no bob `_process`; slower facing strip (desktop unchanged).
@@ -1372,6 +1303,8 @@ class MapMonster extends Control:
 	var _show_stats: bool = true
 	var _anchor: Vector2 = Vector2.ZERO
 	var _dx: float = 40.0
+	## Seal centre in sheet space (same parent as this walker).
+	var _seal_center: Vector2 = Vector2.ZERO
 	var _body: AnimatedSprite2D
 	var _shadow: ColorRect
 	var _tag: PanelContainer
@@ -1399,7 +1332,15 @@ class MapMonster extends Control:
 		return _facing_frames[id] as SpriteFrames
 
 
-	func setup(id: String, name_text: String, foot: Vector2, dx: float, rng: RandomNumberGenerator, card: Dictionary = {}) -> void:
+	func setup(
+		id: String,
+		name_text: String,
+		foot: Vector2,
+		dx: float,
+		rng: RandomNumberGenerator,
+		card: Dictionary = {},
+		seal_center: Vector2 = Vector2.ZERO
+	) -> void:
 		monster_id = id
 		display_name = name_text if name_text != "" else id
 		_call_name = LINES.call_of(id, card)
@@ -1411,6 +1352,7 @@ class MapMonster extends Control:
 		_show_stats = include_stats
 		_anchor = foot
 		_dx = dx
+		_seal_center = seal_center
 		_lane_rng = rng
 		name = "MapMonster_%s" % id
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1442,8 +1384,7 @@ class MapMonster extends Control:
 			return
 		_body.sprite_frames = frames
 		add_child(_body)
-		## Next-run mill monsters stay unlabeled (hover plaque retired). Skip tag
-		## tree + badge crop work on every open.
+		## Hover capsule is built lazily on first hover (web open budget).
 		mouse_entered.connect(_on_hover.bind(true))
 		mouse_exited.connect(_on_hover.bind(false))
 		gui_input.connect(_on_gui_input)
@@ -1575,6 +1516,12 @@ class MapMonster extends Control:
 		pill.reset_size()
 
 
+	func _ensure_tag() -> void:
+		if _tag != null and is_instance_valid(_tag):
+			return
+		_build_tag()
+
+
 	func _build_tag() -> void:
 		_tag = PanelContainer.new()
 		_tag.name = "Tag"
@@ -1583,18 +1530,19 @@ class MapMonster extends Control:
 		_tag.z_index = 20
 		_tag.z_as_relative = true
 		var sb := StyleBoxFlat.new()
-		## Square plaque: cream on parchment. Ability wraps to about three lines.
-		sb.bg_color = Color("FFF6DE")
-		sb.border_color = Color("1A120E")
+		## Dark inspect capsule (same family as hover_panel compact monster fill).
+		## Keeps HP / name / Attack + ability — combat compact omits seat stats.
+		sb.bg_color = Color("1a1410f5")
+		sb.border_color = Color("e8c36a")
 		sb.set_border_width_all(2)
-		sb.shadow_size = 3
+		sb.shadow_size = 4
 		sb.shadow_offset = Vector2(0, 3)
-		sb.shadow_color = Color(0.102, 0.071, 0.055, 0.85)
+		sb.shadow_color = Color(0.05, 0.02, 0.06, 0.45)
 		sb.content_margin_left = 10
 		sb.content_margin_right = 10
 		sb.content_margin_top = 8
 		sb.content_margin_bottom = 10
-		sb.set_corner_radius_all(0)
+		sb.set_corner_radius_all(8)
 		_tag.add_theme_stylebox_override("panel", sb)
 		var col := VBoxContainer.new()
 		col.name = "Col"
@@ -1608,13 +1556,13 @@ class MapMonster extends Control:
 		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		head.alignment = BoxContainer.ALIGNMENT_CENTER
 		col.add_child(head)
-		if _hp_n > 0 or _atk_n > 0:
+		if _show_stats and (_hp_n > 0 or _atk_n > 0):
 			var hp := _stat_badge(true, _hp_n)
 			hp.name = "Hp"
 			hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			head.add_child(hp)
 		head.add_child(_title_pill())
-		if _hp_n > 0 or _atk_n > 0:
+		if _show_stats and (_hp_n > 0 or _atk_n > 0):
 			var atk := _stat_badge(false, _atk_n)
 			atk.name = "Atk"
 			atk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1627,20 +1575,20 @@ class MapMonster extends Control:
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			body.max_lines_visible = 4
 			body.custom_minimum_size = Vector2(TAG_W, 0)
-			body.add_theme_font_size_override("font_size", 11)
-			body.add_theme_color_override("font_color", Color("2A1C14"))
+			body.add_theme_font_size_override("font_size", 12)
+			body.add_theme_color_override("font_color", Color("e8dcc8"))
 			body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			col.add_child(body)
 		var tip := Polygon2D.new()
 		tip.name = "Pointer"
-		tip.color = Color("1A120E")
+		tip.color = Color("e8c36a")
 		tip.polygon = PackedVector2Array([
 			Vector2(0, 0), Vector2(10, 0), Vector2(5, 5),
 		])
 		tip.set_meta("is_pointer", true)
 		_tag.add_child(tip)
 		add_child(_tag)
-		call_deferred("_place_tag")
+		_place_tag()
 
 
 	func _place_tag() -> void:
@@ -1657,7 +1605,8 @@ class MapMonster extends Control:
 		else:
 			_tag.size = tag_sz
 		var foot_local := Vector2(HIT.x * 0.5, HIT.y - 8.0)
-		var at := foot_local + Vector2(-tag_sz.x * 0.5, -tag_sz.y - 48.0)
+		## Prefer above the walker, shifted left so the seal to the right stays free.
+		var at := foot_local + Vector2(-tag_sz.x * 0.65, -tag_sz.y - 48.0)
 		## Clamp to the sheet in parent space.
 		var parent_sz := Vector2(1680, 1040)
 		if get_parent() is Control:
@@ -1667,6 +1616,22 @@ class MapMonster extends Control:
 		var world := position + at
 		world.x = clampf(world.x, 8.0, maxf(8.0, parent_sz.x - tag_sz.x - 8.0))
 		world.y = clampf(world.y, 8.0, maxf(8.0, parent_sz.y - tag_sz.y - 8.0))
+		## Nudge clear of the wax seal the player still needs to click.
+		if _seal_center != Vector2.ZERO:
+			var seal := Rect2(
+				_seal_center - Vector2(SEAL_HALF + SEAL_PAD, SEAL_HALF + SEAL_PAD),
+				Vector2((SEAL_HALF + SEAL_PAD) * 2.0, (SEAL_HALF + SEAL_PAD) * 2.0)
+			)
+			var tag_r := Rect2(world, tag_sz)
+			if tag_r.intersects(seal):
+				## Prefer left of the seal; if that clips, try above the seal.
+				var left_x: float = seal.position.x - tag_sz.x - 4.0
+				if left_x >= 8.0:
+					world.x = left_x
+				else:
+					world.y = minf(world.y, seal.position.y - tag_sz.y - 4.0)
+				world.x = clampf(world.x, 8.0, maxf(8.0, parent_sz.x - tag_sz.x - 8.0))
+				world.y = clampf(world.y, 8.0, maxf(8.0, parent_sz.y - tag_sz.y - 8.0))
 		_tag.position = world - position
 		for child in _tag.get_children():
 			if child is Polygon2D and child.has_meta("is_pointer"):
@@ -1709,11 +1674,41 @@ class MapMonster extends Control:
 		_body.position.y = _body_base_y + (-3.0 if _bob_on else 0.0)
 
 
-	func _on_hover(_on: bool) -> void:
-		## Next-run mill monsters are unfought. Do not lift them or open the
-		## name / HP / ability plaque — that read as collected / unlocked.
-		if _tag:
-			_tag.visible = false
+	func _on_hover(on: bool) -> void:
+		if _body == null:
+			return
+		_hovered = on
+		if _patrol:
+			if on:
+				_patrol.pause()
+			else:
+				_patrol.play()
+		if _lift:
+			_lift.kill()
+		_lift = create_tween()
+		_lift.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_lift.set_trans(Tween.TRANS_QUAD)
+		_lift.set_ease(Tween.EASE_OUT)
+		if on:
+			_ensure_tag()
+			_bob_on = false
+			_bob_acc = 0.0
+			_lift.tween_property(_body, "position:y", _body_base_y - 14.0, 0.12)
+			_lift.parallel().tween_property(_body, "scale", Vector2(0.85, 0.85), 0.12)
+			_shadow.size = SHADOW_HOVER
+			_shadow.position = Vector2((HIT.x - SHADOW_HOVER.x) * 0.5, HIT.y - 10.0)
+			_shadow.color.a = 0.45
+			_place_tag()
+			if _tag:
+				_tag.visible = true
+		else:
+			_lift.tween_property(_body, "position:y", _body_base_y, 0.10)
+			_lift.parallel().tween_property(_body, "scale", Vector2(0.75, 0.75), 0.10)
+			_shadow.size = SHADOW_IDLE
+			_shadow.position = Vector2((HIT.x - SHADOW_IDLE.x) * 0.5, HIT.y - 10.0)
+			_shadow.color.a = 0.32
+			if _tag:
+				_tag.visible = false
 
 
 	func _on_gui_input(event: InputEvent) -> void:
