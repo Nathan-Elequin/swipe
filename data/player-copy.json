@@ -7405,6 +7405,48 @@
 			"where": "Pause menu re-view victory code"
 		},
 		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "pause.nickname",
+			"text": "Nickname: {name}",
+			"where": "Pause menu: change the playtester nickname"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "pause.nickname_none",
+			"text": "Pick a nickname",
+			"where": "Pause menu: nickname entry when none is set"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.title",
+			"text": "What should I call you?",
+			"where": "Nickname card title (asked once on picking a longer goal)"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.body",
+			"text": "I'll put it on the board and in the credits. And on anything we design together. You can change it in Settings.",
+			"where": "Nickname card body"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.save",
+			"text": "Save",
+			"where": "Nickname card save button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.skip",
+			"text": "Skip",
+			"where": "Nickname card skip button"
+		},
+		{
 			"cat": "Title",
 			"key": "title.start_over.yes",
 			"text": "Wipe it",
