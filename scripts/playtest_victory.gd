@@ -7,6 +7,8 @@ signal send_wanted(payload: Dictionary)
 signal action_wanted(action: String) ## keep | done | skip | close_code
 signal copy_wanted(code: String)
 signal discord_wanted(url: String)
+## "Where can I reach you?": the code and the answer go to Nathan's inbox.
+signal claim_wanted(payload: Dictionary)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
@@ -71,6 +73,14 @@ var _fx_host: Control
 var _spark_loop: bool = false
 var _spark_tw: Tween = null
 var _open_tw: Tween = null
+var _claim_edit: LineEdit
+var _claim_send: Button
+var _claim_status: Label
+var _claim_edit_compact: LineEdit
+var _claim_send_compact: Button
+var _claim_status_compact: Label
+var _claim_busy: bool = false
+var _claimed: String = ""
 
 
 func setup() -> void:
@@ -104,6 +114,7 @@ func open_victory(code: String, context: Dictionary = {}) -> void:
 	_paint_rating()
 	_clear_edits()
 	_code_label.text = _code
+	_sync_claim_rows()
 	_full.visible = true
 	_thanks.visible = false
 	_code_card.visible = false
@@ -125,6 +136,7 @@ func open_code_card(code: String, context: Dictionary = {}) -> void:
 	_arm = 0.15
 	_load_links()
 	_code_compact.text = _code
+	_sync_claim_rows()
 	_apply_code_card_copy()
 	_refresh_discord_buttons()
 	_full.visible = false
@@ -198,6 +210,7 @@ func build_payload() -> Dictionary:
 		"answers": answers,
 		"else": else_text,
 		"victory_code": _code,
+		"contact": _claim_edit.text.strip_edges() if _claim_edit else "",
 		"anon_id": str(_ctx.get("anon_id", "")),
 		"build_id": str(_ctx.get("build_id", "")),
 		"run_count": int(_ctx.get("run_count", 0)),
@@ -402,6 +415,11 @@ func _build() -> void:
 	_email_lab.visible = false
 	_full.add_child(_email_lab)
 
+	var claim_full: Array = _build_claim_row(_full)
+	_claim_edit = claim_full[0]
+	_claim_send = claim_full[1]
+	_claim_status = claim_full[2]
+
 	var rate_lab := Label.new()
 	rate_lab.name = "RatingLabel"
 	rate_lab.add_theme_font_size_override("font_size", 16)
@@ -525,6 +543,89 @@ func _build() -> void:
 	cc_actions.add_child(_btn_discord_compact)
 	cc_actions.add_child(_btn_code_close)
 
+	var claim_cc: Array = _build_claim_row(_code_card)
+	_claim_edit_compact = claim_cc[0]
+	_claim_send_compact = claim_cc[1]
+	_claim_status_compact = claim_cc[2]
+
+
+## Label, a box and Send. Returns [LineEdit, Button, status Label].
+func _build_claim_row(parent: Control) -> Array:
+	var lab := Label.new()
+	lab.name = "ClaimLabel"
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 16)
+	lab.add_theme_color_override("font_color", COL_TITLE)
+	lab.text = COPY.text("playtest.victory.reach", "Where can I reach you?")
+	parent.add_child(lab)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var edit := LineEdit.new()
+	edit.custom_minimum_size = Vector2(PANEL_W - 220, 36)
+	edit.max_length = 160
+	edit.add_theme_font_size_override("font_size", 14)
+	edit.add_theme_color_override("font_color", COL_BODY)
+	row.add_child(edit)
+	var btn := _chrome_btn(COPY.text("playtest.offramp.send", "Send"), func() -> void: _on_claim_send(edit), 120)
+	row.add_child(btn)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size", 14)
+	status.add_theme_color_override("font_color", COL_OK)
+	parent.add_child(status)
+	return [edit, btn, status]
+
+
+func _on_claim_send(edit: LineEdit) -> void:
+	## One send at a time: the inbox drops a second one while busy.
+	if _claim_busy or _busy or edit == null:
+		return
+	var where := edit.text.strip_edges()
+	if where == "":
+		return
+	_claim_busy = true
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).text = ""
+	claim_wanted.emit(build_claim_payload(where))
+
+
+## The code and where to reach the winner, for the inbox.
+func build_claim_payload(where: String) -> Dictionary:
+	return {
+		"type": "victory_claim",
+		"kind": "victory_claim",
+		"title": "victory claim %s" % _code,
+		"note": "Victory claim\ncode: %s\nreach me at: %s" % [_code, where],
+		"victory_code": _code,
+		"contact": where,
+		"milestone": C.M_BIG,
+		"anon_id": str(_ctx.get("anon_id", "")),
+		"build_id": str(_ctx.get("build_id", "")),
+	}
+
+
+func show_claim_result(ok: bool, detail: String) -> void:
+	_claim_busy = false
+	var msg := detail
+	if ok:
+		var edit: LineEdit = _claim_edit_compact if _mode == "code" else _claim_edit
+		_claimed = edit.text.strip_edges() if edit else ""
+		msg = COPY.text("playtest.victory.reach_sent", "Got it. I'll be in touch.")
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
+		(st as Label).text = msg
+
+
+func _sync_claim_rows() -> void:
+	for edit in [_claim_edit, _claim_edit_compact]:
+		(edit as LineEdit).text = _claimed
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).text = ""
+
 
 func _chrome_btn(label: String, cb: Callable, width: float) -> Button:
 	var b := Button.new()
@@ -552,7 +653,7 @@ func _apply_copy() -> void:
 	_line.text = line
 	_instructions.text = COPY.text(
 		"playtest.victory.instructions",
-		"Screenshot this screen and post it in my Discord to claim your spot."
+		"Tell me where to reach you. Your code goes with it."
 	)
 	var prompts: Array = _question_fallbacks()
 	var keys: Array = _question_keys()
@@ -633,7 +734,7 @@ func _on_rate(n: int) -> void:
 
 
 func _on_send() -> void:
-	if _busy or _mode != "full":
+	if _busy or _claim_busy or _mode != "full":
 		return
 	_busy = true
 	_status.text = ""
