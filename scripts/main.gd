@@ -11463,15 +11463,6 @@ func _outing_bump(what: String) -> void:
 		_outing[what] = int(_outing.get(what, 0)) + 1
 
 
-## Another area cleared with Grandpa's Lantern still in hand, unlit (the Brag-o-Meter).
-func _outing_note_lantern() -> void:
-	if not _outing_open() or not _hotbar_has_tithe_lantern():
-		return
-	_outing_bump("lantern")
-	if home_cabin != null and home_cabin.has_method("note_lantern_carry"):
-		home_cabin.note_lantern_carry(int(_outing.get("lantern", 0)))
-
-
 func _outing_note_beaten(m: Dictionary) -> void:
 	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
 		return
@@ -12752,6 +12743,15 @@ func _hotbar_has_tithe_lantern() -> bool:
 		if str((raw as Dictionary).get("card_id", "")) == "tithe_lantern":
 			return true
 	return false
+
+
+## Another area cleared with Grandpa's Lantern still in hand, unlit (the Brag-o-Meter).
+func _outing_note_lantern() -> void:
+	if not _outing_open() or not _hotbar_has_tithe_lantern():
+		return
+	_outing_bump("lantern")
+	if home_cabin != null and home_cabin.has_method("note_lantern_carry"):
+		home_cabin.note_lantern_carry(int(_outing.get("lantern", 0)))
 
 
 ## Slice 10: Grandfather throw ending (reuse ending frames, dark tint). Skippable.
