@@ -917,7 +917,7 @@
 				"review"
 			],
 			"log_hint": "Spin again, random item",
-			"mode_pool": "adventure",
+			"mode_pool": "all",
 			"name": "Smoke Bomb",
 			"notes": "",
 			"ops": {},
@@ -927,7 +927,7 @@
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
-			"status": "todo",
+			"status": "live",
 			"tier": 1
 		},
 		{

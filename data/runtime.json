@@ -91,7 +91,9 @@
 		"fan_knives",
 		"bounty",
 		"gelatinous_cube_curse",
-		"scary_mask"
+		"scary_mask",
+		"wand_of_nope",
+		"boomerang"
 	],
 	"monsters": [
 		"wizard",

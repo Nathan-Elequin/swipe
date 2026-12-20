@@ -6,7 +6,8 @@ const ASIDE := 0
 const TOKEN := "Token"
 const ASIDE_LABEL := "Aside"
 const TOKEN_COLOR := Color("6e675c")
-const ALWAYS_STARTER_ITEMS: PackedStringArray = ["smoke_bomb"]
+## Empty since 2026-12-20: Smoke Bomb is dealt like every other item (Nathan).
+const ALWAYS_STARTER_ITEMS: PackedStringArray = []
 ## Second card of a pair. Same bucket as its partner; does not fill the 10/5.
 const PAIR_EXTRA_ITEMS: PackedStringArray = ["bracers"]
 const WANT_ZERO := 10
