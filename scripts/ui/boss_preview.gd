@@ -13,12 +13,9 @@ const PARCH_EDGE := Color("6a5f52")
 const CREAM := Color("f0e6d8")
 const TITLE_CREAM := Color("fff3d6")
 const BOSS_RED := Color("e07a7a")
-const ELITE_SILVER := Color("c5cdd8")
-const UP_GOLD := Color("ffd84a")
-## More than this many names, or any promoted one, and the list goes to two short columns
-## (portrait and name only) so it still ends above the portal.
-const FULL_ROWS := 3
-const SMALL_PORTRAIT := 30.0
+## At most this many Bosses get a full row, so the list still ends above the portal.
+## Deep Endless can deal up to 5; the rest go in the "And {n} more Bosses" line.
+const MAX_NAMED := 3
 
 var _col: VBoxContainer
 var _panel: PanelContainer
@@ -26,9 +23,6 @@ var _panel: PanelContainer
 var shown_rows: Array = []
 var shown_more: int = 0
 var shown_area: String = ""
-## Endless: how many of the names were promoted a rank this loop (they wear an up-arrow).
-var shown_up: int = 0
-var shown_small: bool = false
 
 
 func _ready() -> void:
@@ -58,7 +52,6 @@ func _build() -> void:
 
 ## rows: [{name: String, line: String, tex: Texture2D or null}]. more: Bosses that
 ## will be there but cannot be named yet. Hides itself when there is nothing to say.
-## Endless adds `up: true` on a monster promoted this loop, and `rank` (2 is an Elite).
 func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	_build()
 	for c in _col.get_children():
@@ -67,15 +60,12 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	shown_rows = []
 	shown_more = maxi(0, more)
 	shown_area = area
-	shown_up = 0
-	shown_small = false
 	if rows.is_empty() and shown_more <= 0:
 		visible = false
 		return
 	visible = true
 	var head := _label(COPY.fill("pack.bosses.title", {"area": area}, "Waiting in {area}"), 20, TITLE_CREAM)
 	_col.add_child(head)
-	var named: Array = []
 	for raw in rows:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
@@ -83,33 +73,12 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 		var nm: String = str(row.get("name", "")).strip_edges()
 		if nm == "":
 			continue
+		if shown_rows.size() >= MAX_NAMED:
+			shown_more += 1
+			continue
 		var line: String = str(row.get("line", "")).strip_edges()
 		shown_rows.append({"name": nm, "line": line})
-		named.append(row)
-		if bool(row.get("up", false)):
-			shown_up += 1
-	shown_small = shown_up > 0 or named.size() > FULL_ROWS
-	if shown_small:
-		var grid := GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 3)
-		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_col.add_child(grid)
-		for row2 in named:
-			grid.add_child(_small_row(row2))
-	else:
-		for row3 in named:
-			_col.add_child(_boss_row(str(row3.get("name", "")).strip_edges(), str(row3.get("line", "")).strip_edges(), row3.get("tex", null)))
-	if shown_up > 0:
-		var up_key := "pack.bosses.meaner_one" if shown_up == 1 else "pack.bosses.meaner_many"
-		var up_fb := "1 of these got meaner." if shown_up == 1 else "{n} of these got meaner."
-		var note := HBoxContainer.new()
-		note.add_theme_constant_override("separation", 6)
-		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		note.add_child(_up_mark(true))
-		note.add_child(_label(COPY.fill(up_key, {"n": shown_up}, up_fb), 16, UP_GOLD))
-		_col.add_child(note)
+		_col.add_child(_boss_row(nm, line, row.get("tex", null)))
 	if shown_more > 0:
 		var key := "pack.bosses.more_one" if shown_more == 1 else "pack.bosses.more_many"
 		var fb := "And one more Boss. No telling who." if shown_more == 1 else "And {n} more Bosses. No telling who."
@@ -139,49 +108,6 @@ func _boss_row(nm: String, line: String, tex: Variant) -> Control:
 	if line != "":
 		words.add_child(_label(line, 14, CREAM))
 	return top
-
-
-## A short row for the two-column list: up-arrow (or its gap), portrait, name.
-func _small_row(row: Dictionary) -> Control:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_up_mark(bool(row.get("up", false))))
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(SMALL_PORTRAIT, SMALL_PORTRAIT)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if row.get("tex", null) is Texture2D:
-		pic.texture = row["tex"]
-	box.add_child(pic)
-	var elite: bool = int(row.get("rank", 3)) == 2
-	var nm := _label(str(row.get("name", "")).strip_edges(), 14, ELITE_SILVER if elite else BOSS_RED)
-	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nm.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	nm.max_lines_visible = 2
-	box.add_child(nm)
-	return box
-
-
-## The small up-arrow a promoted monster wears. `on` false leaves the same gap empty,
-## so portraits line up.
-func _up_mark(on: bool) -> Control:
-	var mark := Control.new()
-	mark.custom_minimum_size = Vector2(12, 16)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if on:
-		var arrow := Polygon2D.new()
-		arrow.polygon = PackedVector2Array([
-			Vector2(6, 0), Vector2(12, 7), Vector2(8, 7), Vector2(8, 16),
-			Vector2(4, 16), Vector2(4, 7), Vector2(0, 7),
-		])
-		arrow.color = UP_GOLD
-		mark.add_child(arrow)
-	return mark
 
 
 func _label(text: String, px: int, color: Color) -> Label:

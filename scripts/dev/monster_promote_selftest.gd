@@ -1,12 +1,13 @@
 extends SceneTree
 ## Promoting dealt monsters a rank (Endless gets harder each loop): lowest ranks first,
 ## one step each, never a Boss, no repeats while there is a choice, and the Endless caps.
-## Also the save side: the loop is recorded beside the depth, and old saves still load.
+## The promotion is silent: no marks, no loop label, no new save field.
 ## Run: godot --headless --path . --script res://scripts/dev/monster_promote_selftest.gd
 ## Expect MONSTER_PROMOTE_OK.
 
 const P := preload("res://scripts/monster_promote.gd")
 const Shell := preload("res://scripts/campaign_shell.gd")
+const PREVIEW := preload("res://scripts/ui/boss_preview.gd")
 
 var failed := false
 
@@ -156,37 +157,31 @@ func _init() -> void:
 	var camp: Dictionary = Shell.endless_promote(rules, state, rows, base, rng)
 	_check("the campaign deal is left alone", camp.ids == dealt and not camp.has("promoted"))
 
-	## --- What the rest room names, and what the soup can take back. ---
-	var ahead := {"ids": l5.ids, "telegraph": l5.telegraph, "promoted": l5.promoted, "swaps": {}}
-	_check("all 4 promoted are still coming", Shell.ahead_promoted(ahead).size() == 4)
-	_check("the room names 5 Bosses and 2 promoted Elites", Shell.ahead_named(ahead).size() == 7)
-	var up_elite := ""
+	## --- Silent: nothing says who was promoted (Nathan, 2026-12-20). ---
+	## The rest room names Bosses only, a promoted Boss among them like any other, and
+	## the list never grows past three full rows (the rest go in the "more" line).
+	var panel = PREVIEW.new()
+	var boss_rows: Array = []
+	for id in l5.telegraph:
+		boss_rows.append({"name": str(id), "line": "a rule", "up": true})
+	panel.show_bosses("Shadow Abyss", boss_rows, 0)
+	_check("5 Bosses: 3 named rows and 2 more", panel.shown_rows.size() == 3 and panel.shown_more == 2)
+	_check("no extra line or mark for a promoted one", panel._col.get_child_count() == 1 + 3 + 1)
+	panel.show_bosses("Shadow Abyss", boss_rows.slice(0, 3), 0)
+	_check("3 Bosses: all named, nothing more", panel.shown_rows.size() == 3 and panel.shown_more == 0)
+	panel.free()
+	## The soup can still water down a promoted Boss: it is a plain Boss in the deal.
+	var ahead := {"ids": l5.ids, "telegraph": l5.telegraph, "swaps": {}}
+	var up_boss := ""
 	for id in l5.promoted:
-		if _rank(str(id)) == 2:
-			up_elite = str(id)
-	(ahead["swaps"] as Dictionary)[up_elite] = "m11"
-	_check("one the soup watered down loses its mark", Shell.ahead_promoted(ahead).size() == 3 and not Shell.ahead_named(ahead).has(up_elite))
-	_check("an old rest room (no promoted list) names its Bosses", Shell.ahead_named({"ids": dealt, "telegraph": ["b0", "b1", "b2"], "swaps": {}}) == ["b0", "b1", "b2"])
-	_check("and marks nobody", Shell.ahead_promoted({"ids": dealt, "telegraph": ["b0"]}).is_empty())
-
-	## --- Best loop sits beside best depth; an old save works it out. ---
+		if _rank(str(id)) == 3:
+			up_boss = str(id)
+	_check("a promoted Boss is on the Boss list", up_boss != "" and Shell.ahead_left(ahead, "telegraph").has(up_boss))
+	(ahead["swaps"] as Dictionary)[up_boss] = "e11"
+	_check("watered down, it leaves the Boss list like any other", not Shell.ahead_left(ahead, "telegraph").has(up_boss))
+	## Nothing new in the save: the record is still the best depth alone.
 	var fresh: Dictionary = Shell.fresh_state()
-	_check("a fresh save has no best loop", int(fresh.get("endless_best_loop", -1)) == 0)
-	var old := {"endless_best": 12, "endless_unlocked": true}
-	Shell.normalize(old)
-	_check("an old save with depth 12 reads as loop 3", int(old.get("endless_best_loop", 0)) == 3)
-	var never := {"endless_best": 0}
-	Shell.normalize(never)
-	_check("never played Endless: loop 0", int(never.get("endless_best_loop", -1)) == 0)
-	var live: Dictionary = Shell.fresh_state()
-	live["endless_unlocked"] = true
-	Shell.begin_run(live, 0, false, true)
-	_check("starting Endless is loop 1", int(live.get("endless_best_loop", 0)) == 1)
-	Shell.note_endless_depth(live, 6)
-	_check("reaching dungeon 6 is loop 2", int(live.get("endless_best", 0)) == 6 and int(live.get("endless_best_loop", 0)) == 2)
-	Shell.end_run(live)
-	Shell.normalize(live)
-	_check("the best loop is kept at home", int(live.get("endless_best_loop", 0)) == 2)
+	_check("the save has no loop record", not fresh.has("endless_best_loop"))
 
 	print("MONSTER_PROMOTE_FAIL" if failed else "MONSTER_PROMOTE_OK")
 	quit(1 if failed else 0)
