@@ -286,6 +286,7 @@ check_gd held_map_launch_selftest.gd HELD_MAP_LAUNCH_OK                       # 
 check_gd export_exclude_preload_selftest.gd         # shipped scripts must not preload export-excluded paths
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
+check_gd monster_record_selftest.gd MONSTER_RECORD_OK strict   # journal: your record against each monster
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless

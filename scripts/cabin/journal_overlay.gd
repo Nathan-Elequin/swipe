@@ -450,7 +450,8 @@ func _refresh() -> void:
 		if shown == "":
 			shown = str(row.get("name", id))
 		_left_name.text = shown if met else ""
-		_left_grade.text = ""
+		## Your record against it: met, beaten, beat you.
+		_left_grade.text = cabin.monster_record_line(id) if met and cabin.has_method("monster_record_line") else ""
 		_left_ability.text = ""
 		var entry: Dictionary = lore.get("monsters", {}).get(id, {})
 		_right.bbcode_enabled = true

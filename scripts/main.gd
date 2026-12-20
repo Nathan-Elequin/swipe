@@ -42,6 +42,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const MONSTER_RECORD := preload("res://scripts/monster_record.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -8306,6 +8307,7 @@ func _delve_vacate(index: int) -> void:
 	})
 	mobs_defeated += 1
 	_outing_note_beaten(m)
+	_outing_note_monster("beaten", m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -11469,6 +11471,18 @@ func _outing_note_beaten(m: Dictionary) -> void:
 		_outing["boss_id"] = str(m.get("card_id", ""))
 
 
+## Your record against each monster (its journal page): met once per seat faced on a
+## Spin, and beaten. Kept on the outing; the cabin adds it up when the outing ends.
+func _outing_note_monster(what: String, m: Dictionary) -> void:
+	if not _outing_open():
+		return
+	if what == "met":
+		if bool(m.get("record_met", false)):
+			return
+		m["record_met"] = true
+	MONSTER_RECORD.bump(_outing, str(m.get("card_id", "")), what)
+
+
 func _outing_note_moment(kind: String) -> void:
 	if not _outing_open() or kind == "":
 		return
@@ -11579,6 +11593,10 @@ func _outing_close(outcome: String) -> void:
 		"daily": str(_outing.get("daily", "")),
 	})
 	if home_cabin != null:
+		if not home and str(down.get("by_id", "")) != "":
+			MONSTER_RECORD.bump(_outing, str(down.get("by_id", "")), "lost")
+		if home_cabin.has_method("note_monster_record"):
+			home_cabin.note_monster_record(_outing)
 		home_cabin.add_run_record(rec)
 	_postcard_pending = rec
 	_telem("outing_end", {
@@ -14201,6 +14219,7 @@ func _on_spin() -> void:
 	_log_user_hid = false
 	_sync_log_panel()
 	_log("on_spin", str(m["name"]))
+	_outing_note_monster("met", m)
 	_telem("fight_start", {
 		"id": str(m.get("card_id", "")),
 		"hp": int(m.get("hp", 0)),

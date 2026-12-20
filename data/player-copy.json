@@ -2036,6 +2036,13 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.record.monster",
+			"text": "Met {met} · Beaten {beaten} · Beat you {lost}",
+			"where": "Bestiary page, under the monster's name: your record against it"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.tab.bestiary",
 			"text": "Bestiary",
 			"where": "Journal bookmark tab"
