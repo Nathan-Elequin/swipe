@@ -141,7 +141,7 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.bed.yes",
-			"text": "Sleep (Quit)",
+			"text": "Quit game",
 			"where": "Bed choice (desktop) = Quit"
 		},
 		{
