@@ -1,4 +1,5 @@
 import { summarizeTelemetry } from "./telemetry-summary.js";
+import { BOARD_EVENT, BOARD_ROWS, buildBoard } from "./board.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -307,6 +308,20 @@ async function telemetrySummary(env, includeTest, wanted) {
   return summarizeTelemetry(rows.results || [], { includeTest, limit });
 }
 
+// The public board of playtesters. Reads only the game's "board_progress" events and
+// hands back nickname and progress for players who set a nickname. No token needed:
+// nothing in it is private, and the board page is public.
+async function playtesterBoard(env) {
+  await ensureTelemetry(env);
+  const rows = await env.TIER_DB.prepare(
+    `SELECT anon_id, payload FROM telemetry_events
+     WHERE name = ? AND is_test = 0 ORDER BY id DESC LIMIT ${BOARD_ROWS}`
+  )
+    .bind(BOARD_EVENT)
+    .all();
+  return buildBoard(rows.results || []);
+}
+
 async function setDiscard(env, listId, discarded) {
   const id = Number(listId);
   if (!id) return { error: "list_id" };
@@ -351,11 +366,15 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors(request) });
     }
+    const url = new URL(request.url);
+    const view = url.searchParams.get("view") || "";
+    if (request.method === "GET" && view === "board") {
+      if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
+      return json(await playtesterBoard(env), 200, request);
+    }
     if (!authorized(request, env)) {
       return json({ error: "unauthorized" }, 401, request);
     }
-    const url = new URL(request.url);
-    const view = url.searchParams.get("view") || "";
 
     if (request.method === "GET") {
       if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);

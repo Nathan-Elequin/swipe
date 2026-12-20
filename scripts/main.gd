@@ -154,6 +154,7 @@ const BIOME_PROGRESS := preload("res://scripts/ui/biome_progress.gd")
 const PLAYTEST_OFFRAMP := preload("res://scripts/playtest_offramp.gd")
 const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
 const PLAYTEST_NICK := preload("res://scripts/playtest_nickname.gd")
+const PLAYTEST_BOARD := preload("res://scripts/playtest_board.gd")
 const NICKNAME_CARD := preload("res://scripts/ui/nickname_card.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
@@ -12998,6 +12999,7 @@ func _telem(event_name: String, props: Dictionary = {}) -> void:
 
 func _on_cabin_arrive_settled(kind: String) -> void:
 	_sync_playtest_chrome()
+	_send_board_progress()
 	if playtest_commitment == null:
 		return
 	playtest_commitment.note_homecoming_settled(str(kind))
@@ -13434,7 +13436,21 @@ func _on_nickname_saved(nickname: String) -> void:
 	var nick := PLAYTEST_NICK.clean(nickname)
 	_save_playtest_meta({PLAYTEST_NICK.META_NAME: nick, PLAYTEST_NICK.META_ASKED: true})
 	_telem("nickname_set", {"has_name": nick != ""})
+	_send_board_progress(true)
 	_sync_commitment_pause_entry()
+
+
+## B03: the player's line on the public board of playtesters. Sent on each cabin arrival
+## while a nickname is set, and every time the nickname changes (an empty one takes the
+## player off the board).
+func _send_board_progress(force: bool = false) -> void:
+	var nick := _playtest_nickname()
+	if nick == "" and not force:
+		return
+	if _campaign == null:
+		return
+	var has_code := playtest_commitment != null and str(playtest_commitment.victory_code).strip_edges() != ""
+	_telem(PLAYTEST_BOARD.EVENT, PLAYTEST_BOARD.progress(_campaign.rules, _campaign.state, nick, has_code))
 
 
 func _load_playtest_preset() -> void:
