@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import worker from "./worker.js";
-import { summarizeTelemetry } from "./telemetry-summary.js";
+import { summarizeTelemetry, feedbackAnswers } from "./telemetry-summary.js";
 import { fakeDb, SAMPLE } from "./sample-events.js";
 
 const TOKEN = "test-token";
@@ -247,4 +247,49 @@ test("a run left by closing the tab is recorded when the game next opens", () =>
   assert.equal(soon.runs.closed_tab, 1);
   assert.equal(soon.runs.where_end[0].stopped, 1);
   assert.equal(soon.players.with_run, 1);
+});
+
+test("first look and the monster and item tables, from the sample", async () => {
+  const db = await loadedDb();
+  const data = (await call(db, "GET", "?view=telemetry")).data;
+  assert.deepEqual(data.first_look, { loaded: 4, tutorial_done: 1, started_run: 2, finished_run: 2, second_run: 1 });
+  // Goblin was met in three finished runs and ended one; Dragon ended the one it was in.
+  assert.deepEqual(data.monster_ends, [
+    { id: "goblin", tier: 1, met: 3, ended: 1, end_rate: 33.3 },
+    { id: "dragon", tier: 3, met: 1, ended: 1, end_rate: 100 },
+    { id: "skeleton", tier: 0, met: 1, ended: 0, end_rate: 0 },
+  ]);
+  // Only pairings seen at least three times are listed.
+  assert.deepEqual(data.pairs, [{ item: "shield", monster: "goblin", n: 3, lived: 2, survive_rate: 66.7 }]);
+  assert.deepEqual(data.feedback, { sent: 0, answered: 0, buy_tally: [], answers: [] });
+});
+
+test("feedback Sends keep a copy of the buying answers for the dashboard", async () => {
+  const db = await loadedDb();
+  const send = (body) => call(db, "POST", "", body);
+  // No GitHub settings in the test: the Send fails, but the copy is kept first.
+  await send({ kind: "offramp", type: "offramp", milestone: "quick", rating: 4, anon_id: "aaaaaa-player", source: "export",
+    answers: { would_you_buy: "Yes", why_this_over_others: "The soup.", fun: "Lots" } });
+  await send({ kind: "offramp", type: "offramp", milestone: "quick", anon_id: "bbbbbb-player", source: "export",
+    answers: { buy_price: "maybe", over_others: "Short runs" } });
+  await send({ kind: "item", card_id: "net", note: "Net is great", source: "export" });
+  await send({ kind: "item", note: "Editor test", source: "editor", would_buy: "yes" });
+  const data = (await call(db, "GET", "?view=telemetry")).data;
+  assert.equal(data.feedback.sent, 3);
+  assert.equal(data.feedback.answered, 2);
+  assert.deepEqual(data.feedback.answers.map((a) => [a.anon, a.buy, a.why]), [
+    ["bbbbbb", "maybe", "Short runs"],
+    ["aaaaaa", "Yes", "The soup."],
+  ]);
+  assert.deepEqual(data.feedback.buy_tally, [{ answer: "maybe", n: 1 }, { answer: "yes", n: 1 }]);
+  // Feedback is not play: no new players or sessions.
+  assert.equal(data.players.total, 4);
+  assert.equal(data.sessions, 5);
+});
+
+test("buying answers are found under any key that mentions them", () => {
+  assert.deepEqual(feedbackAnswers({ answers: { q_buy: "No", q_why: "Art" } }), { buy: "No", why: "Art" });
+  assert.deepEqual(feedbackAnswers({ price_ok: "$5", why_over_others: "Fast" }), { buy: "$5", why: "Fast" });
+  assert.deepEqual(feedbackAnswers({ answers: { fun: "yes" } }), { buy: "", why: "" });
+  assert.deepEqual(feedbackAnswers({}), { buy: "", why: "" });
 });

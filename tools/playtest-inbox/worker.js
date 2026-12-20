@@ -307,6 +307,61 @@ async function telemetrySummary(env, includeTest, wanted) {
   return summarizeTelemetry(rows.results || [], { includeTest, limit });
 }
 
+// What of a feedback Send is kept for the dashboard: its kind, goal, rating, and the
+// typed answers, each cut to a readable length so the stored JSON stays whole. The
+// GitHub Issue still gets everything.
+const ANSWER_CAP = 600;
+const ANSWER_KEY = /buy|price|pay|why|over/i;
+
+export function feedbackProps(payload) {
+  const out = { kind: clip(payload.kind || payload.type, 40) || "note" };
+  if (payload.milestone != null) out.milestone = clip(payload.milestone, 40);
+  if (payload.rating != null && typeof payload.rating !== "object") out.rating = clip(payload.rating, 40);
+  const answers = {};
+  if (payload.answers && typeof payload.answers === "object" && !Array.isArray(payload.answers)) {
+    for (const [k, v] of Object.entries(payload.answers).slice(0, 12)) {
+      if (v == null || typeof v === "object") continue;
+      answers[clip(k, 60)] = clip(v, ANSWER_CAP);
+    }
+  }
+  out.answers = answers;
+  // The buying questions may also arrive as top-level fields.
+  for (const [k, v] of Object.entries(payload)) {
+    if (k === "answers" || v == null || typeof v === "object") continue;
+    if (ANSWER_KEY.test(k)) out[clip(k, 60)] = clip(v, ANSWER_CAP);
+  }
+  return out;
+}
+
+// Keeps a copy of a feedback Send in the events table, so the dashboard can read the
+// answers. Never stops the Send: a database hiccup only loses the copy.
+async function storeFeedback(env, payload) {
+  if (!env.TIER_DB) return;
+  try {
+    await ensureTelemetry(env);
+    const source = clip(payload.source, 40) || "unknown";
+    const isTest = payload.is_test === true || payload.is_test === 1 || source === "editor";
+    await env.TIER_DB.prepare(
+      `INSERT INTO telemetry_events (received_at, anon_id, session_id, source, build, is_test, name, t_client, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        new Date().toISOString(),
+        clip(payload.anon_id, 80) || "anon",
+        "feedback",
+        source,
+        clip(payload.build, 120),
+        isTest ? 1 : 0,
+        "feedback",
+        0,
+        JSON.stringify(feedbackProps(payload))
+      )
+      .run();
+  } catch (e) {
+    // Keep going: the GitHub Issue is the record that matters.
+  }
+}
+
 async function setDiscard(env, listId, discarded) {
   const id = Number(listId);
   if (!id) return { error: "list_id" };
@@ -417,6 +472,7 @@ export default {
       return json(result, 200, request);
     }
 
+    await storeFeedback(env, payload);
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) {
       return json({ error: "server" }, 500, request);
     }
