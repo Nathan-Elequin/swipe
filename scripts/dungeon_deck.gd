@@ -31,7 +31,7 @@ const STACK_STEP := Vector2(3, 3)               # 1 native px down-right per car
 const WINDOW_N := Rect2i(7, 7, 18, 17)          # monster window interior
 const LOWER_N := Rect2i(5, 28, 22, 11)          # plain lower third: name + Minion/Elite/Boss plate
 const PLATE_FILL := [Color("24160e"), Color("14161a"), Color("2a1c08")]
-const PLATE_RIM := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+const PLATE_RIM := preload("res://scripts/ui/rank_colors.gd").METALS
 
 const SLIDE_S := 0.25
 const FLIP_HALF_S := 0.08

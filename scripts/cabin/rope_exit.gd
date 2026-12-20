@@ -12,6 +12,7 @@ signal push_home
 signal map_pressed
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 const GATE_PORTAL_SCR := preload("res://scripts/cabin/gate_portal.gd")
 const SOUP_POT := preload("res://scripts/cabin/soup_pot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
@@ -667,12 +668,7 @@ func _rank_key(tier: int) -> String:
 
 
 func _rank_color(tier: int) -> Color:
-	var t: int = clampi(tier, 1, 3)
-	if t >= 3:
-		return Color("e8c36a")
-	if t == 2:
-		return Color("c5cdd8")
-	return Color("c08050")
+	return RANK_COLORS.metal(clampi(tier, 1, 3))
 
 
 func hide_exit() -> void:

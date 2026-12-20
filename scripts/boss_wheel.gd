@@ -11,6 +11,8 @@ signal stat_style_changed(style: int)
 
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
+const HEARTS := preload("res://scripts/ui/hearts.gd")
 const SHOW_STAT_LAYOUT := false
 
 var show_shift: bool = false
@@ -1026,10 +1028,10 @@ func set_player(frames: Array) -> void:
 func set_hub_hearts(full: Texture2D, empty: Texture2D) -> void:
 	tex_heart_full = full
 	tex_heart_empty = empty
-	if ResourceLoader.exists("res://assets/ui/hub/heart_full.png"):
-		tex_heart_full = load("res://assets/ui/hub/heart_full.png") as Texture2D
-	if ResourceLoader.exists("res://assets/ui/hub/heart_empty.png"):
-		tex_heart_empty = load("res://assets/ui/hub/heart_empty.png") as Texture2D
+	if HEARTS.full() != null:
+		tex_heart_full = HEARTS.full()
+	if HEARTS.empty() != null:
+		tex_heart_empty = HEARTS.empty()
 	queue_redraw()
 
 
@@ -3643,13 +3645,11 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, glow_col, 3.5 + mark_pulse * 2.0, true)
 	elif str(s.get("kind", "")) == "monster":
 		var t: int = _plate_tier(s)
-		rim = Color("c08050")
+		rim = RANK_COLORS.metal(t)
 		rw = 2.6
 		if t == 2:
-			rim = Color("c5cdd8")
 			rw = 3.2
 		elif t >= 3:
-			rim = Color("e8c36a")
 			rw = 3.8
 		if is_hover:
 			rim = rim.lightened(0.18)
@@ -4024,12 +4024,7 @@ func _draw_portrait_window(center: Vector2, rad: float, s: Dictionary, tex: Text
 	var box := Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side))
 	var dest := _native_feet_rect(tex, box)
 	var mod := Color(dim, dim, dim, 1.0)
-	var glow: Color = Color("c08050")
-	var t: int = _plate_tier(s)
-	if t == 2:
-		glow = Color("c5cdd8")
-	elif t >= 3:
-		glow = Color("e8c36a")
+	var glow: Color = RANK_COLORS.metal(_plate_tier(s))
 	glow.a = dim
 	if absf(face_ang) > 0.01:
 		draw_set_transform(center, face_ang, Vector2.ONE)

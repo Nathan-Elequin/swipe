@@ -43,7 +43,8 @@ const SMALL_GAP := 16.0
 const TUCK := 16.0 ## how far the small tiles sit under the big one
 const FLIP_AT := Vector2(840, 590)
 const PORTAL := Vector2(1372, 660)
-const RANK_EDGE := {1: Color("c08050"), 2: Color("c5cdd8"), 3: Color("e8c36a")}
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
+const RANK_EDGE := {1: RANK_COLORS.MINION, 2: RANK_COLORS.ELITE, 3: RANK_COLORS.BOSS}
 const RANK_FILL := {1: Color("5a3520"), 2: Color("4a5260"), 3: Color("7a5a1c")}
 const GOLD := Color("ffd84a")
 const CREAM := Color("f0e6d8")
@@ -367,7 +368,7 @@ func set_vitals(hp: int, hp_max: int, moves: int, moves_max: int = 4) -> void:
 
 
 func _heart(i: int, full: bool) -> void:
-	_hearts[i].texture = load("res://assets/icons/heart_full.png" if full else "res://assets/icons/heart_empty.png")
+	_hearts[i].texture = preload("res://scripts/ui/hearts.gd").of(full)
 
 
 func _foot(i: int, full: bool) -> void:

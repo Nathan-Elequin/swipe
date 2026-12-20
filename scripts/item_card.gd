@@ -14,6 +14,7 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
+const HEARTS := preload("res://scripts/ui/hearts.gd")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
@@ -1601,8 +1602,7 @@ func set_hp_cost(text: String) -> void:
 		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		heart.texture_filter = TEXTURE_FILTER_NEAREST
 		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if ResourceLoader.exists("res://assets/icons/heart.svg"):
-			heart.texture = load("res://assets/icons/heart.svg")
+		heart.texture = HEARTS.full()
 		_hp_cost.add_child(heart)
 		var lab := Label.new()
 		lab.name = "Cost"
@@ -2489,10 +2489,7 @@ func _ensure_cube_corner_pips() -> void:
 	_cube_hp_pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_cube_hp_pip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_cube_hp_pip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if ResourceLoader.exists("res://assets/ui/hub/heart_full.png"):
-		_cube_hp_pip.texture = load("res://assets/ui/hub/heart_full.png")
-	elif ResourceLoader.exists("res://assets/icons/heart_full.png"):
-		_cube_hp_pip.texture = load("res://assets/icons/heart_full.png")
+	_cube_hp_pip.texture = HEARTS.full()
 	_cube_hp_host.add_child(_cube_hp_pip)
 	_cube_hp_lab = Label.new()
 	_cube_hp_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE

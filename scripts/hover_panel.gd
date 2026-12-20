@@ -1090,9 +1090,9 @@ class WheelStatBadge extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var path := "res://assets/ui/hub/heart_full.png" if is_heart else "res://assets/ui/icons/atk_burst.png"
-		if not ResourceLoader.exists(path):
-			path = "res://assets/icons/heart_full.png" if is_heart else "res://assets/icons/sword.svg"
+		var path := preload("res://scripts/ui/hearts.gd").FULL if is_heart else "res://assets/ui/icons/atk_burst.png"
+		if not ResourceLoader.exists(path) and not is_heart:
+			path = "res://assets/icons/sword.svg"
 		if ResourceLoader.exists(path):
 			_tex = load(path) as Texture2D
 		if _tex != null:

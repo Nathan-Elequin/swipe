@@ -7,6 +7,7 @@ signal refuse_pressed
 const COPY := preload("res://scripts/player_copy.gd")
 const HOVER_PANEL := preload("res://scripts/hover_panel.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
 var art
@@ -165,7 +166,7 @@ func setup(p_art, p_sfx = null) -> void:
 	for _n in range(3):
 		var d := ColorRect.new()
 		d.custom_minimum_size = Vector2(18, 18)
-		d.color = Color("c08050")
+		d.color = RANK_COLORS.MINION
 		d.mouse_filter = Control.MOUSE_FILTER_STOP
 		d.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		d.gui_input.connect(func(ev: InputEvent) -> void:
@@ -694,7 +695,7 @@ func _process(delta: float) -> void:
 
 
 class GlowFrame extends Control:
-	var metal: Color = Color("c08050")
+	var metal: Color = preload("res://scripts/ui/rank_colors.gd").MINION
 	var pulse: float = 0.5
 
 	func _draw() -> void:
@@ -710,11 +711,7 @@ class TierStamp extends Control:
 	var loom: bool = false
 
 	func _metal() -> Color:
-		if tier >= 3:
-			return Color("e8c36a")
-		if tier == 2:
-			return Color("c5cdd8")
-		return Color("c08050")
+		return preload("res://scripts/ui/rank_colors.gd").metal(tier)
 
 	func _draw() -> void:
 		if loom:
@@ -818,11 +815,7 @@ class Actor extends Control:
 	var shake: float = 0.0
 
 	func _metal() -> Color:
-		if tier >= 3:
-			return Color("e8c36a")
-		if tier == 2:
-			return Color("c5cdd8")
-		return Color("c08050")
+		return preload("res://scripts/ui/rank_colors.gd").metal(tier)
 
 	func _draw() -> void:
 		var sz: Vector2 = size
