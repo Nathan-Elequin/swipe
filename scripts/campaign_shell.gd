@@ -11,6 +11,9 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
+## The run that was cut short (tab closed mid-dungeon) and ended by load_all, as it was
+## saved. main.gd sends it to the playtest board once, then clears it. Empty otherwise.
+var cut_short_run: Dictionary = {}
 
 
 func load_all() -> void:
@@ -27,6 +30,7 @@ func load_all() -> void:
 	## player left it at the soup room, where the game saves a way back in
 	## (DESCENT_PATH). main.gd checks that save and offers to pick the descent back up.
 	if bool(state.get("run", {}).get("active", false)) and not FileAccess.file_exists(DESCENT_PATH):
+		cut_short_run = (state.get("run", {}) as Dictionary).duplicate()
 		end_run(state)
 		need_write = true
 	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.

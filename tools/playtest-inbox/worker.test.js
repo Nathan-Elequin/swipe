@@ -118,10 +118,13 @@ test("the worker counts the events the game sends today", async (t) => {
       { n: 1, reached: 4, cleared: 2, dead: 1, leave: 1, win: 0, stopped: 1, clear_rate: 50 },
       { n: 2, reached: 1, cleared: 0, dead: 1, leave: 0, win: 0, stopped: 0, clear_rate: 0 },
     ]);
+    // The sample is from builds that did not say what killed the player: the fight counts.
     assert.deepEqual(data.runs.defeated_by, [
-      { id: "dragon", tier: 3, n: 1 },
-      { id: "goblin", tier: 1, n: 1 },
+      { id: "dragon", cause: "monster", tier: 3, n: 1 },
+      { id: "goblin", cause: "monster", tier: 1, n: 1 },
     ]);
+    assert.equal(data.runs.closed_tab, 0);
+    assert.deepEqual(data.runs.no_out, { checked: 0, none_left: 0, rate: null });
   });
 
   await t.test("runs per player and second runs", () => {
@@ -190,4 +193,58 @@ test("an empty database gives an empty but well-formed summary", () => {
   assert.deepEqual(empty.items, []);
   assert.deepEqual(empty.runs.where_end, []);
   assert.equal(empty.session_length.median_min, null);
+});
+
+// Rows as the worker stores them, for one player, oldest first.
+function rowsOf(list, at = "2026-12-01T12:00:00.000Z") {
+  return list.map(([name, props, session], i) => ({
+    id: i + 1, received_at: at, anon_id: "p", session_id: session || "s1", is_test: 0, name, t_client: 1000 * i,
+    payload: JSON.stringify(props || {}),
+  }));
+}
+const LATER = Date.parse("2026-12-01T12:00:00.000Z") + 3 * 60 * 60 * 1000;
+
+test("a defeat names what did it: a monster, Poison, an item's cost or a Curse", () => {
+  const run = (end) => [
+    ["run_start", { mode: "latest", hp: 6 }],
+    ["fight_start", { id: "goblin" }],
+    ["run_end", { outcome: "dead", dungeons: 0, hp: 0, ...end }],
+  ];
+  const rows = rowsOf([
+    ...run({ cause: "monster", killer: "goblin", fight: "goblin", playable_left: 2 }),
+    ...run({ cause: "poison", killer: "", fight: "goblin", playable_left: 0 }),
+    ...run({ cause: "item_cost", killer: "blood_pact", fight: "goblin", playable_left: 1 }),
+    ...run({ cause: "curse", killer: "toll", fight: "goblin", playable_left: 0 }),
+    ...run({ cause: "monster", killer: "wraith", fight: "goblin" }),
+  ]);
+  const out = summarizeTelemetry(rows, { now: LATER });
+  assert.equal(out.runs.outcomes.dead, 5);
+  const by = Object.fromEntries(out.runs.defeated_by.map((r) => [r.cause + ":" + r.id, r.n]));
+  assert.deepEqual(by, {
+    "monster:goblin": 1, "monster:wraith": 1, "poison:": 1, "item_cost:blood_pact": 1, "curse:toll": 1,
+  });
+  // Four defeats said how many items were still playable; two had none.
+  assert.deepEqual(out.runs.no_out, { checked: 4, none_left: 2, rate: 50 });
+});
+
+test("a run left by closing the tab is recorded when the game next opens", () => {
+  const rows = rowsOf([
+    ["session_start", {}, "s1"],
+    ["run_start", { mode: "latest", hp: 6 }, "s1"],
+    ["funnel", { step: "dungeon_enter", n: 1 }, "s1"],
+    ["fight_start", { id: "goblin" }, "s1"],
+    // The tab closes. Next visit, the game ends that run at boot and says so.
+    ["session_start", {}, "s2"],
+    ["run_end", { outcome: "closed", at_boot: true, area: 0, endless: false }, "s2"],
+    // A second boot record with no open run behind it is not a run of its own.
+    ["run_end", { outcome: "closed", at_boot: true, area: 0, endless: false }, "s2"],
+  ]);
+  // Even minutes later it is known to be over, not "still being played".
+  const soon = summarizeTelemetry(rows, { now: Date.parse("2026-12-01T12:05:00.000Z") });
+  assert.equal(soon.runs.in_progress, 0);
+  assert.equal(soon.runs.total, 1);
+  assert.deepEqual(soon.runs.outcomes, { dead: 0, leave: 0, win: 0, stopped: 1 });
+  assert.equal(soon.runs.closed_tab, 1);
+  assert.equal(soon.runs.where_end[0].stopped, 1);
+  assert.equal(soon.players.with_run, 1);
 });

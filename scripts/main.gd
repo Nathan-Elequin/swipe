@@ -147,6 +147,7 @@ const PLAYTEST_FEEDBACK := preload("res://scripts/playtest_feedback.gd")
 const PLAYTEST_TIER := preload("res://scripts/playtest_tier_list.gd")
 const PLAYTEST_INBOX := preload("res://scripts/playtest_inbox.gd")
 const PLAYTEST_TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
+const RUN_END_CAUSE := preload("res://scripts/run_end_cause.gd")
 const PLAYTEST_COMMITMENT := preload("res://scripts/playtest_commitment.gd")
 const PLAYTEST_COMMITMENT_PICKER := preload("res://scripts/playtest_commitment_picker.gd")
 const PLAYTEST_GOAL_ICON := preload("res://scripts/playtest_goal_icon.gd")
@@ -464,6 +465,8 @@ var _beggar_hold: bool = false
 var _beggar_intro_running: bool = false
 var _beggar_fill_running: bool = false
 var _spin_inflight: bool = false
+## The last item used this fight, so an HP cost that kills can name it (run_end telemetry).
+var _last_used_item_id: String = ""
 var _auto_spin_lock: bool = false
 var _auto_spin_again: bool = false
 var _harpy_did_spin_hit: bool = false
@@ -2257,6 +2260,7 @@ func _build_ui() -> void:
 			add_child(text_audit)
 			text_audit.setup(self)
 	_build_playtest()
+	_telem_cut_short_run()
 	call_deferred("_layout_play_field")
 
 
@@ -11349,8 +11353,17 @@ func _descent_boot_check() -> void:
 		return
 	if _descent_save_read().is_empty():
 		_descent_save_clear()
+		_campaign.cut_short_run = (_campaign.state.get("run", {}) as Dictionary).duplicate()
 		CAMPAIGN_SHELL.end_run(_campaign.state)
 		_campaign.write()
+
+
+## A run left by closing the tab is ended at boot. Tell the playtest board, once.
+func _telem_cut_short_run() -> void:
+	if _campaign == null or _campaign.cut_short_run.is_empty():
+		return
+	_telem("run_end", RUN_END_CAUSE.closed_props(_campaign.cut_short_run))
+	_campaign.cut_short_run = {}
 
 
 ## "Resume descent" on the title screen: back to the soup room, hand as it was.
@@ -14201,6 +14214,7 @@ func _on_spin() -> void:
 	_log_user_hid = false
 	_sync_log_panel()
 	_log("on_spin", str(m["name"]))
+	_last_used_item_id = ""
 	_telem("fight_start", {
 		"id": str(m.get("card_id", "")),
 		"hp": int(m.get("hp", 0)),
@@ -15099,7 +15113,10 @@ func _play_attack_blocked(src: int = -1) -> void:
 	await wheel_view.play_block(stamp_i, not wait_full)
 
 
-func _player_down(skip_pose: bool = false) -> void:
+func _player_down(skip_pose: bool = false, cause: String = "") -> void:
+	## What did it, and whether any item in hand was still playable. Read first: the
+	## facing seat and the hand are cleared further down.
+	var down_facts: Dictionary = _down_facts(cause)
 	_spin_inflight = false
 	_nitrous_drop_clear()
 	## Fight ended before a Spin — clear armed Boomerang Thrown.
@@ -15125,6 +15142,10 @@ func _player_down(skip_pose: bool = false) -> void:
 		"hp": 0,
 		"hand": hotbar.size(),
 		"tutorial": in_tutorial,
+		"cause": str(down_facts.get("cause", "")),
+		"killer": str(down_facts.get("killer", "")),
+		"fight": str(down_facts.get("fight", "")),
+		"playable_left": int(down_facts.get("playable_left", 0)),
 	})
 	# Spotlight sequence owns the blackout — no red flash over it.
 	if sfx:
@@ -15147,6 +15168,29 @@ func _player_down(skip_pose: bool = false) -> void:
 	facing_index = -1
 	_refresh()
 	_kick_defeat_spotlight(skip_pose)
+
+
+## For run_end: what ended the run (scripts/run_end_cause.gd) and how many items in hand
+## could still have been used. A cheap look, not a search: unspent, not a Curse, and not
+## shown as Unplayable right now. 0 means the player had nothing left to try.
+func _down_facts(cause: String) -> Dictionary:
+	var facing_id: String = ""
+	if facing_index >= 0 and facing_index < wheel.size():
+		var m: Dictionary = wheel[facing_index]
+		if str(m.get("kind", "monster")) == "monster":
+			facing_id = str(m.get("card_id", ""))
+	var item_id: String = RUN_END_CAUSE.item_of(cause)
+	var curse: bool = item_id != "" and _item_is_curse({"card_id": item_id})
+	var out: Dictionary = RUN_END_CAUSE.describe(cause, facing_id, curse)
+	var playable: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
+			continue
+		if _item_is_curse(it) or bool(_item_look(it).get("unplayable", false)):
+			continue
+		playable += 1
+	out["playable_left"] = playable
+	return out
 
 
 ## Facts for the defeat screen's report (see scripts/defeat_report.gd).
@@ -18023,7 +18067,8 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 	if kind == "heal":
 		await _present_monster_heal(int(change.get("n", 0)), seat, true)
 	elif kind == "bleed":
-		await _bleed(int(change.get("n", 0)))
+		var by: String = str(wheel[seat].get("card_id", "")) if seat >= 0 and seat < wheel.size() else ""
+		await _bleed(int(change.get("n", 0)), "monster:" + by)
 
 
 func _paint_kiss_lifelink(s: Dictionary) -> void:
@@ -20398,7 +20443,7 @@ func _tick_player_poison() -> bool:
 		await _grow_vampires()
 	await _maybe_pacemaker_heal(n if hp < before else 0)
 	if hp <= 0 and not await _try_potion():
-		_player_down()
+		_player_down(false, "poison")
 		return true
 	if hp != before and hp > 0:
 		await _sync_dire_wolves()
@@ -22316,7 +22361,7 @@ func _resolve_toll_death() -> bool:
 	if saved:
 		_refresh()
 		return false
-	_player_down(true)
+	_player_down(true, "item:toll")
 	return true
 
 
@@ -28014,7 +28059,9 @@ func _heal(n: int) -> int:
 	return gained
 
 
-func _bleed(n: int) -> bool:
+## `cause`: who to blame if this kills (see scripts/run_end_cause.gd). Left empty, it is
+## the last item used this fight (most Bleed is an item's cost), or plain bleed.
+func _bleed(n: int, cause: String = "") -> bool:
 	if n <= 0:
 		return false
 	var before: int = hp
@@ -28040,7 +28087,10 @@ func _bleed(n: int) -> bool:
 		await _grow_vampires()
 	await _maybe_pacemaker_heal(n if hp < before else 0)
 	if hp <= 0 and not await _try_potion():
-		_player_down()
+		var why: String = cause
+		if why == "":
+			why = ("item:" + _last_used_item_id) if _last_used_item_id != "" else "bleed"
+		_player_down(false, why)
 		return true
 	if hp != before and hp > 0:
 		await _sync_dire_wolves()
@@ -37159,6 +37209,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 			"phase": phase,
 			"hp": hp,
 		})
+		_last_used_item_id = str(it.get("card_id", ""))
 		## Seen/used ledger only. The gold star stays until the unique is on the cabinet.
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
