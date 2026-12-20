@@ -465,6 +465,10 @@ func _talk_btn(label: String, cb: Callable) -> Button:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", 18)
 	b.add_theme_color_override("font_color", Color("1c120c"))
+	## The game theme turns button words white on hover. On this cream button that hid the
+	## label under the mouse, so every state keeps the same dark ink.
+	for key in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(key, Color("1c120c"))
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("fff3d6")
 	s.border_color = Color("3a2414")
@@ -478,5 +482,9 @@ func _talk_btn(label: String, cb: Callable) -> Button:
 	var h := s.duplicate() as StyleBoxFlat
 	h.bg_color = Color("fff3d6").lightened(0.16)
 	b.add_theme_stylebox_override("hover", h)
+	var p := s.duplicate() as StyleBoxFlat
+	p.bg_color = Color("fff3d6").darkened(0.1)
+	b.add_theme_stylebox_override("pressed", p)
+	b.add_theme_stylebox_override("hover_pressed", p)
 	b.pressed.connect(cb)
 	return b
