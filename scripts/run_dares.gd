@@ -7,6 +7,11 @@ extends RefCounted
 
 const COPY := preload("res://scripts/player_copy.gd")
 
+## Dropped for now (Nathan, 2026-12-20): with the map slip gone the player could not see
+## a dare until the postcard. Dares are still chosen, judged and stamped in the save, but
+## nothing the player reads mentions them while this is false. Set true to bring them back.
+static var shown: bool = false
+
 ## id, the words on the slip, and whether it needs a second area to be reachable.
 const DARES := [
 	["clean_clear", "Clear a dungeon without losing any HP.", false],

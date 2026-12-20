@@ -197,7 +197,7 @@ static func lines(rec: Dictionary) -> Array[String]:
 	var mt: String = moment_text(str(rec.get("moment", "")))
 	if mt != "":
 		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
-	var dare: String = str(rec.get("dare", ""))
+	var dare: String = str(rec.get("dare", "")) if DARES.shown else ""
 	if dare != "":
 		var words: String = DARES.text_of(dare)
 		if bool(rec.get("dare_done", false)):
@@ -241,6 +241,6 @@ static func share_text(rec: Dictionary) -> String:
 	var mt: String = moment_text(str(rec.get("moment", "")))
 	if mt != "":
 		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
-	if str(rec.get("dare", "")) != "" and bool(rec.get("dare_done", false)):
+	if DARES.shown and str(rec.get("dare", "")) != "" and bool(rec.get("dare_done", false)):
 		out.append(COPY.fill("postcard.share.dare", {"dare": DARES.text_of(str(rec.get("dare", "")))}, "Did Grandpa's dare: {dare}"))
 	return "\n".join(out)

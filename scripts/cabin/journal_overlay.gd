@@ -531,9 +531,11 @@ func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
 	return l
 
 
-## How many pages the Outings tab has: one per outing kept, plus the dare sheet.
+## How many pages the Outings tab has: one per outing kept, plus the dare sheet when
+## dares are shown (never fewer than one, so an empty journal still opens).
 func outing_pages() -> int:
-	return (cabin.run_history.size() if cabin else 0) + 1
+	var n: int = cabin.run_history.size() if cabin else 0
+	return n + 1 if RUN_DARES.shown else maxi(1, n)
 
 
 ## The Outings tab. Left page: the list, with the open one marked. Right page: that
@@ -541,7 +543,7 @@ func outing_pages() -> int:
 func _refresh_outings() -> void:
 	var history: Array = cabin.run_history if cabin else []
 	var stamps: Dictionary = cabin.dare_stamps if cabin else {}
-	var pages: int = history.size() + 1
+	var pages: int = outing_pages()
 	page = clampi(page, 0, pages - 1)
 	var soft: String = KIT.MUTED_INK.to_html(false)
 	var left: PackedStringArray = []
@@ -550,13 +552,14 @@ func _refresh_outings() -> void:
 	for i in history.size():
 		var head: String = "%d. %s" % [i + 1, RUN_RECORD.headline(history[i])]
 		left.append("[b]%s[/b]" % head if i == page else "[color=#%s]%s[/color]" % [soft, head])
-	var done: int = 0
-	for id in RUN_DARES.all_ids():
-		if int(stamps.get(id, 0)) > 0:
-			done += 1
-	var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
-	left.append("")
-	left.append("[b]%s[/b]" % dare_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, dare_head])
+	if RUN_DARES.shown:
+		var done: int = 0
+		for id in RUN_DARES.all_ids():
+			if int(stamps.get(id, 0)) > 0:
+				done += 1
+		var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
+		left.append("")
+		left.append("[b]%s[/b]" % dare_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, dare_head])
 	_out_left.text = "\n".join(left)
 	## The picture in the frame: who beat you, the last Boss you beat, or a find.
 	_portrait.visible = false
@@ -581,6 +584,8 @@ func _refresh_outings() -> void:
 		for i in rows.size():
 			right.append("[i]%s[/i]" % rows[i] if i == rows.size() - 1 else rows[i])
 		_out_right.text = "\n\n".join(right)
+	elif not RUN_DARES.shown:
+		_out_right.text = ""
 	else:
 		right.append("[b]%s[/b]" % COPY.text("journal.dares.title", "Grandpa's dares"))
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.dares.about", "One is pinned to the map each outing. They pay in bragging rights only.")])
