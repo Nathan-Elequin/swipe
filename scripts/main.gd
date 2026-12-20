@@ -15601,6 +15601,7 @@ func _sync_undo_why(shown: bool) -> void:
 			"shroud": _shroud_blocks_undo,
 			"area_lock": AREA_RULES.no_undo(_area_rule()),
 			"used": items_used_this_combat,
+			"spun": not _await_first_spin,
 		})
 	btn_undo.self_modulate = Color(0.55, 0.55, 0.55, 0.9) if key != "" else Color.WHITE
 	var lab: Label = btn_undo.get_node_or_null("UndoWhy") as Label

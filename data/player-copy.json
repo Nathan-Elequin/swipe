@@ -7577,6 +7577,13 @@
 		{
 			"cat": "Combat",
 			"draft": true,
+			"key": "undo.why.none",
+			"text": "Nothing to undo yet.",
+			"where": "Under a grey Undo: the dungeon has just begun"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
 			"key": "undo.why.shroud",
 			"text": "You've seen it now.",
 			"where": "Under a grey Undo: a hidden enemy was revealed, and Undo can't hide it again"
