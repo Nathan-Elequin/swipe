@@ -51,10 +51,10 @@ func _check_defs_roundtrip() -> bool:
 
 func _check_def_of_matches_json() -> bool:
 	var failed := false
-	## Seed strings that must stay verbatim (including ATK in bear_trap).
+	## Seed strings that must stay verbatim (Bear Trap now says Attack, audit D02).
 	## Marked, Poison, Swap, Silence: audit D02 (2026-12-20) brought them up to date.
 	var expect := {
-		"bear_trap": "A 2 HP 3 ATK monster that Attacks you when you Move or Spin onto it.",
+		"bear_trap": "A 2 HP 3 Attack monster that Attacks you when you Move or Spin onto it.",
 		"marked": "Picked out by a card. That card says what happens to it.",
 		## Nathan Save 2026-11-14 (Cherry checkpoint): new Poison body.
 		"poison": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison. If you have Poison, you lose that much HP on your next Spin, then lose all Poison.",

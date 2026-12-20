@@ -21,7 +21,7 @@
   },
   "bear_trap": {
     "title": "Bear Trap",
-    "body": "A 2 HP 3 ATK monster that Attacks you when you Move or Spin onto it.",
+    "body": "A 2 HP 3 Attack monster that Attacks you when you Move or Spin onto it.",
     "player_show": true
   },
   "move": {
