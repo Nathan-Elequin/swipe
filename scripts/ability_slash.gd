@@ -9,6 +9,8 @@ const CIRCLE_TEX := preload("res://assets/dungeon/vfx/circle.png")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+## One table for each ability family's colour, wheel icon, movement and sound (audit C05).
+const FAMILIES := preload("res://scripts/fx/ability_families.gd")
 
 const VIEW_W := 1680.0
 const VIEW_H := 1040.0
@@ -19,6 +21,8 @@ const HOLD_MS := 120.0
 const FIRST_HOLD_BONUS_MS := 0.0
 const OUT_MS := 160.0
 const PORTRAIT_TRAIL_MS := 40.0
+## Family movement on the portrait: runs through the hold and into the slash-out.
+const FAMILY_MOTION_MS := 260.0
 ## Item gutter banner (seconds). Shorter than the old 0.12/0.38/0.16 chain so
 ## use→resolve does not sit on a padded hold before numbers change.
 const ITEM_IN_S := 0.09
@@ -54,6 +58,7 @@ var _aborted: bool = false
 ## Ticket currently in `_show`. Marked done on early release while hold/fade continues.
 var _active_ticket: Dictionary = {}
 var _tw: Tween
+var _motion_tw: Tween
 var _life: float = 0.0:
 	set(v):
 		if is_equal_approx(_life, v):
@@ -279,6 +284,7 @@ func abort_all() -> void:
 	if _tw != null and is_instance_valid(_tw):
 		_tw.kill()
 	_tw = null
+	_stop_family_motion()
 	_blank_banner()
 
 
@@ -488,6 +494,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_cutin_active = true
 	size = Vector2(VIEW_W, VIEW_H)
 	global_position = Vector2.ZERO
+	_stop_family_motion()
 	_set_cutin_visible(true)
 	_life = 1.0
 	_prepare_band()
@@ -581,6 +588,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	if release_early and not ticket.is_empty():
 		ticket["done"] = true
 		ticket_finished.emit(ticket)
+	_start_family_motion(fast, dur_scale)
 	var hold_ms: float = (COMPACT_HOLD_MS if compact else HOLD_MS) + (FIRST_HOLD_BONUS_MS if first else 0.0)
 	if _line != "" and _line_host:
 		hold_ms = maxf(hold_ms, LINE_DISSOLVE_MS)
@@ -596,6 +604,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		var impact: Color = _flash_color(card_id)
 		impact.a = 1.0
 		_flash.modulate = impact
+	_play_family_sound()
 	await get_tree().process_frame
 	_split_band_halves()
 	var perp: Vector2 = Vector2(-axis.y, axis.x) * 60.0
@@ -936,45 +945,67 @@ func _prepare_flash() -> void:
 
 
 func _flash_color(id: String) -> Color:
-	## PR-A #21: family-specific full-colour impact (poison green / fire orange / steel white).
-	var family: String = _flash_family(id)
-	match family:
-		"heal":
-			return Color("8dcb8d")
-		"poison":
-			return JUICE.POISON_GREEN
-		"stone":
-			return JUICE.STEEL_WHITE
-		"fire":
-			return JUICE.FIRE_ORANGE
-		"flee":
-			return Color("a8c8e8")
-		"loot":
-			return Color("e8c36a")
-		_:
-			return Color("8b1e1e")
+	## The family's one colour (audit C05; groups from C12). Table: ability_families.gd.
+	return FAMILIES.color_of(id)
 
 
 func _flash_family(id: String) -> String:
-	## Grouped by what the ability really does (audit C12, 2026-12-20):
-	## heal = something gains HP, poison = Poison is handed out, stone = items Petrify,
-	## fire = the fire creatures, flee = a monster (or you) leaves the face, loot = your
-	## hand changes (items given, taken, swapped or turned). Anything else is damage red.
-	match id:
-		"cleric", "martyr", "fairy", "druid", "damsel_in_distress", "leech_league", "clockwork_knight", "barkeep", "pacemaker":
-			return "heal"
-		"plague_doctor", "poison_frog", "fungal_colony", "glass_asp", "scorpion", "speed_demon":
-			return "poison"
-		"gargoyle", "basilisk", "junkie", "ice_queen":
-			return "stone"
-		"dragon", "imp", "phoenix":
-			return "fire"
-		"triclops", "mouse", "commander", "hired_hand", "sandbag", "scaredcrow", "cowardly_king", "phoenix_egg":
-			return "flee"
-		"mimic", "merchant", "beggar", "gelatinous_cube", "oligarch", "magicat", "zombie", "almighty_worm", "cultist", "bounty_hunter", "juggernaut", "lurker", "rust_bucket":
-			return "loot"
-		_:
-			return "damage"
+	return FAMILIES.family_of(id)
+
+
+## The family sound lands with the coloured flash, under the card's own sound
+## (which played at snap-in). Skipped where the card's own cue is held back.
+func _play_family_sound() -> void:
+	if card_id == "" or _aborted or _mute_snap_sfx or card_id == "leech_league":
+		return
+	if sfx == null or not sfx.has_method("play_event"):
+		return
+	var cue: String = FAMILIES.sound_of(card_id)
+	if cue == "":
+		return
+	sfx.play_event(StringName(cue), {"db_offset": FAMILIES.SOUND_DB_OFFSET})
+
+
+## The family movement on the cut-in portrait (lunge, swell, rise, wobble...). Poses
+## are relative to where the portrait rests and keep its middle in place.
+func _start_family_motion(fast: bool, dur_scale: float) -> void:
+	_stop_family_motion()
+	if _portrait == null or card_id == "" or _aborted:
+		return
+	var motion: String = FAMILIES.motion_of(card_id)
+	if motion == "none" or JUICE.reduce_motion_on(self):
+		return
+	var tex: Texture2D = _portrait.texture
+	if tex == null:
+		return
+	var base_pos: Vector2 = _portrait.position
+	var base_scale: Vector2 = _portrait.scale
+	var half: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 0.5
+	var centre: Vector2 = base_pos + base_scale * half
+	var facing: float = -1.0 if _portrait_faces_left() else 1.0
+	_motion_tw = create_tween()
+	_motion_tw.tween_method(_apply_family_pose.bind(motion, centre, base_scale, half, facing), 0.0, 1.0, _dur(FAMILY_MOTION_MS, fast, dur_scale))
+
+
+func _apply_family_pose(t: float, motion: String, centre: Vector2, base_scale: Vector2, half: Vector2, facing: float) -> void:
+	if _portrait == null or not is_instance_valid(_portrait):
+		return
+	var pose: Dictionary = FAMILIES.motion_pose(motion, t, facing)
+	var k: float = float(pose.get("scale", 1.0))
+	var sc := Vector2(base_scale.x * k * float(pose.get("squash_x", 1.0)), base_scale.y * k)
+	var rot: float = float(pose.get("rot", 0.0))
+	var off: Vector2 = pose.get("offset", Vector2.ZERO)
+	_portrait.scale = sc
+	_portrait.rotation = rot
+	_portrait.position = centre - (sc * half).rotated(rot) + off
+
+
+func _stop_family_motion() -> void:
+	if _motion_tw != null and is_instance_valid(_motion_tw):
+		_motion_tw.kill()
+	_motion_tw = null
+	if _portrait != null and is_instance_valid(_portrait):
+		_portrait.rotation = 0.0
 
 
 func _prepare_labels() -> void:

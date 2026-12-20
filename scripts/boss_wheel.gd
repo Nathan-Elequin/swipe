@@ -28,73 +28,9 @@ const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
 const OUTLINE_PX := Color("100e0c")
-const MEDAL_OF := {
-	"wizard": "wand",
-	"golem": "mountain",
-	"goblin": "users",
-	"skeleton": "skull",
-	"hornet_swarm": "sparkles",
-	"lich": "droplet",
-	"ogre": "hammer",
-	"berserker": "swords",
-	"dire_wolf": "footprints",
-	"bandit": "trending",
-	"damsel_in_distress": "link",
-	"slime_boss": "copy",
-	"leech_league": "users",
-	"wraith": "sparkles",
-	"mimic": "layers",
-	"spider_queen": "link",
-	"goblin_queen": "swords",
-	"commander": "swords",
-	"dragon": "wand",
-	"needleback": "link",
-	"gelatinous_cube": "layers",
-	"gargoyle": "mountain",
-	"harpy": "sparkles",
-	"kobold_trapper": "users",
-	"clockwork_knight": "rotate",
-	"basilisk": "mountain",
-	"zombie": "ban",
-	"hollow": "users",
-	"beggar": "layers",
-	"junkie": "layers",
-	"wick": "trending",
-	"anvil": "mountain",
-	"vampire": "heart",
-	"bodyguard": "shield",
-	"cowardly_king": "users",
-	"merchant": "layers",
-	"oligarch": "layers",
-	"juggernaut": "shield",
-	"cleric": "heart",
-	"hydra": "users",
-	"cloud_of_daggers": "swords",
-	"triclops": "users",
-	"phoenix_egg": "sparkles",
-	"phoenix": "sparkles",
-	"amalgam": "rotate",
-	"scaredcrow": "footprints",
-	"fairy": "heart",
-	"eel": "link",
-	"druid": "heart",
-	"shambling_mound": "swords",
-	"almighty_worm": "layers",
-	"cultist": "droplet",
-	"bushido": "rotate",
-	"shark": "swords",
-	"mouse": "footprints",
-	"magicat": "sparkles",
-	"poison_frog": "droplet",
-	"rust_bucket": "ban",
-	"hired_hand": "users",
-	"barkeep": "heart",
-	"martyr": "heart",
-	"prism": "sparkles",
-	"death_bell": "skull",
-	"plague_doctor": "droplet",
-	"shadow_puppet": "copy",
-}
+## Medallion beside each name tag: the ability family's icon (audit C11). One table for
+## family colour, icon, movement and sound: scripts/fx/ability_families.gd.
+const FAMILIES := preload("res://scripts/fx/ability_families.gd")
 
 const SIX := PI / 2.0
 const EMPTY_FILL := Color("1c1914")
@@ -2467,14 +2403,14 @@ func _load_wheel_ui() -> void:
 	if ResourceLoader.exists("res://assets/ui/wheel/wheel_pointer.png"):
 		tex_pointer = load("res://assets/ui/wheel/wheel_pointer.png") as Texture2D
 	_ensure_hub_fx_frames()
-	for key in MEDAL_OF.values():
-		var path := "res://assets/ui/wheel/medallion_%s.png" % str(key)
+	for key in FAMILIES.all_icons():
+		var path: String = FAMILIES.icon_path(key)
 		if ResourceLoader.exists(path):
-			tex_medals[str(key)] = load(path) as Texture2D
+			tex_medals[key] = load(path) as Texture2D
 
 
 func _medal_key(id: String) -> String:
-	return str(MEDAL_OF.get(id, "sparkles"))
+	return FAMILIES.icon_of(id)
 
 
 func _medal_tex(id: String) -> Texture2D:

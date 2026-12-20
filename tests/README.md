@@ -165,3 +165,4 @@ dozen seeds and is not wired into the Tip smoke CI job.
 - `scripts/dev/collection_journey_selftest.gd` — Journey A seen/carried/banked projection (offer→seen, provisional distinct, 4+1 gate, milestones). Run: `./tools/qa/run_collection_journey.sh`
 - `tools/dev/godot-check.ps1` — import + parse only (not tip rails)
 - `scripts/dev/combat_log_cap_selftest.gd` — combat log keeps the last 200 lines (oldest drop, open capsule kept, node count flat). In Tip smoke; expect `COMBAT_LOG_CAP_OK`.
+- `scripts/dev/ability_families_selftest.gd` — every live monster has an ability family (one colour, wheel icon, movement and sound each, table in `scripts/fx/ability_families.gd`); no two families share an icon or colour. In Tip smoke; expect `ABILITY_FAMILIES_OK`.
