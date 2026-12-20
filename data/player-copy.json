@@ -7960,6 +7960,27 @@
 			"key": "nib.lesson.soup_pot.2",
 			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.title",
+			"text": "A note from Nathan",
+			"where": "Card shown once when every trophy board is full"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.body",
+			"text": "Every board is full. You found it all.\nThat is everything, for now. There is no more yet.\nI am still making this game, a bit at a time.\nYou can help me make the next part.\nClick Feedback in the corner, or press F2.\nTell me what was fun, and what was a slog.\nTell me what you want to find down there next.\nI read every note.\nThanks for playing all of it.\nNathan",
+			"where": "Card shown once when every trophy board is full"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.close",
+			"text": "Will do",
+			"where": "Card shown once when every trophy board is full"
 		}
 	],
 	"updated": "2026-11-17"

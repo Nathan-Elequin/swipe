@@ -3411,6 +3411,23 @@ func _maybe_run_board_complete_sequences() -> void:
 			seen = state.get("board_complete_seen", [])
 			if typeof(seen) != TYPE_ARRAY:
 				seen = []
+	await _maybe_show_all_done_note(state, faces)
+
+
+## Every trophy board is full: once, a short note from Nathan. There is no more yet,
+## and the Feedback button is how to help make the next part.
+func _maybe_show_all_done_note(state: Dictionary, faces: Array) -> void:
+	if faces.is_empty() or has_coach_seen("all_done_note"):
+		return
+	for face in faces:
+		if not TrophyBoardModel.is_complete(state, face):
+			return
+	if _card == null:
+		return
+	note_coach_seen("all_done_note")
+	_overlay_name = "all_done"
+	_card.open_card("cabin.all_done.title", KIT.copy_text("cabin.all_done.body"), "cabin.all_done.close")
+	await _card.closed
 
 
 func _hall_banked_dict() -> Dictionary:
