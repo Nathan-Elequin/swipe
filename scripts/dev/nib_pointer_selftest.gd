@@ -378,6 +378,24 @@ func _run() -> void:
 	if dialog.get("_typing") == true:
 		dialog.advance()
 	dialog.advance()
+	dialog.clear_lift_above()
+
+	## In-run lessons: small side box on the right, clear of the hand and the wheel's middle.
+	dialog.set_side_dock(true)
+	dialog.say(["nib.lesson.new_mark"], [], {}, {"nib.lesson.new_mark": "star line"})
+	await process_frame
+	await process_frame
+	var side_bar: Rect2 = dialog.talk_bar_global_rect()
+	var view_w: float = dialog.get_viewport_rect().size.x
+	failed = _check(rows, failed, "side.right_half", side_bar.position.x >= view_w * 0.5) or failed
+	failed = _check(rows, failed, "side.clear_of_hand", not side_bar.intersects(fake_hot.get_global_rect())) or failed
+	failed = _check(rows, failed, "side.small", side_bar.size.x <= 440.0) or failed
+	var side_from: Vector2 = dialog.talk_bar_anchor_toward(Vector2(840, 520))
+	failed = _check(rows, failed, "side.arrow_from_left_edge", absf(side_from.x - side_bar.position.x) <= 1.0) or failed
+	if dialog.get("_typing") == true:
+		dialog.advance()
+	dialog.advance()
+	dialog.set_side_dock(false)
 
 	_finish(failed, rows)
 
