@@ -930,6 +930,188 @@
 			"where": "Cue after a monster on the wheel must be clicked"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.cost",
+			"text": "Costs you {n} HP.",
+			"where": "Item hover, the item's own HP cost (Arrow Head, Rust, Exhaustion, Ofuda)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.set_hp",
+			"text": "Leaves you at {n} HP.",
+			"where": "Item hover, Napalm"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.lifelink",
+			"text": "{name} goes down and sets your HP to {n}.",
+			"where": "Item hover, the item defeats a monster with Lifelink"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill",
+			"text": "The leftover {hit} swings back. You lose {n} HP.",
+			"where": "Item hover, Wrecking Ball's leftover damage"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill_part",
+			"text": "The leftover {hit} swings back. Block leaves {n}.",
+			"where": "Item hover, Wrecking Ball's leftover, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill_blocked",
+			"text": "The leftover {hit} swings back. Block stops it.",
+			"where": "Item hover, Wrecking Ball's leftover, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick",
+			"text": "Pick {name}: it hits for {hit}. You lose {n} HP.",
+			"where": "Item hover, Signpost, one line per Neighbor you could pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick_blocked",
+			"text": "Pick {name}: it hits for {hit}. Block stops it.",
+			"where": "Item hover, Signpost, the pick is fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick_raw",
+			"text": "Pick {name}: it attacks you.",
+			"where": "Item hover, Signpost, when the damage cannot be worked out"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.coin",
+			"text": "Coin flip: {lo} Block, or {hi} Block and lose {n} HP.",
+			"where": "Item hover, Lucky Nickel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.double",
+			"text": "{name} doubles to {hp} HP and Attack {hit}.",
+			"where": "Item hover while facing Amalgam"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot",
+			"text": "{name} riots and hits you for {n}.",
+			"where": "Item hover with a Goblin Queen on the wheel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_part",
+			"text": "{name} riots for {hit}. Block leaves {n}.",
+			"where": "Item hover, Goblin Queen, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_blocked",
+			"text": "{name} riots for {hit}. Block stops it.",
+			"where": "Item hover, Goblin Queen, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_raw",
+			"text": "{name} riots for {hit}.",
+			"where": "Item hover, Goblin Queen, after a coin flip or a pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_self",
+			"text": "{name} riots, hits herself, and turns into a Goblin.",
+			"where": "Item hover, Goblin Queen's own hit would defeat her"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit",
+			"text": "{name} hits you for {n} after.",
+			"where": "Item hover while facing Harpy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_part",
+			"text": "{name} hits for {hit} after. Block leaves {n}.",
+			"where": "Item hover, Harpy, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_blocked",
+			"text": "{name} hits for {hit} after. Block stops it.",
+			"where": "Item hover, Harpy, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_raw",
+			"text": "{name} hits for {hit} after.",
+			"where": "Item hover, Harpy, after a coin flip or a pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.flee",
+			"text": "{name} gains {n} Attack and runs. The wheel Spins.",
+			"where": "Item hover while facing Scaredcrow"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.bribe",
+			"text": "{name} takes it, hits a Neighbor, and leaves.",
+			"where": "Item hover while Hired Hand asks for an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.potion",
+			"text": "Healing Potion catches you at {n} HP.",
+			"where": "Item hover, the use would kill you but a Healing Potion is in hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.glass",
+			"text": "Losing HP splits your Glass Cannon.",
+			"where": "Item hover, you lose HP with a Glass Cannon in hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.kills",
+			"text": "This kills you.",
+			"where": "Item hover, last line, red: the list ends with you at 0 HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.may_kill",
+			"text": "This might kill you.",
+			"where": "Item hover, last line, red: a coin flip or a pick could end with you at 0 HP"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.blocked",

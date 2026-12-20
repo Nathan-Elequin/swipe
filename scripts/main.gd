@@ -26,6 +26,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const ITEM_CONSEQUENCES := preload("res://scripts/item_consequences.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
@@ -721,6 +722,7 @@ var btn_place: Button
 var btn_bribe: Button
 var _fly_card: Control
 var _ghost_hp: int = -1
+var _conseq_hp: int = -1 ## Where the hovered item leaves your HP; -1 when it does not move it.
 var _hover_preview_tw: Tween
 var _hover_ghost_on: bool = false
 var _hp_shown: int = HP_MAX
@@ -37868,6 +37870,99 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 	return p
 
 
+## --- What an item use sets off (rules live in scripts/item_consequences.gd) ---
+
+## The lines under the item pop-up. Also notes where the use leaves your HP, for the hearts.
+func _item_consequence_lines(it: Dictionary) -> Array:
+	_conseq_hp = -1
+	if in_tutorial or phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return []
+	if bool(it.get("shrouded", false)) or bool(it.get("spent", false)) or bool(it.get("thrown", false)) or _item_stoned(it) or _hotbar_card_by_uid(int(it.get("uid", -1))) == null:
+		return []
+	var bribe: bool = str(pending_feed.get("kind", "")) == "hired_bribe"
+	if not bribe and (not pending_feed.is_empty() or not bool(_item_view(it).get("can_use", false))):
+		return []
+	_ghost_hp = -1
+	var res: Dictionary = ITEM_CONSEQUENCES.list(_item_consequence_snap(it, _preview_from_item(it), bribe))
+	if not (res.get("facts", []) as Array).is_empty() and int(res.get("hp", hp)) != hp:
+		_conseq_hp = clampi(int(res.get("hp", hp)), 0, HP_MAX)
+	return ITEM_CONSEQUENCES.lines(res)
+
+
+func _item_consequence_hearts() -> void:
+	if _conseq_hp >= 0:
+		_ghost_hp = _conseq_hp
+
+
+## The fight as the rules script wants it. `p` is the item's own preview on the wheel.
+func _item_consequence_snap(it: Dictionary, p: Dictionary, bribe: bool) -> Dictionary:
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	var picks: Array = _mark_targets("signpost") if kind == "signpost" else []
+	var rows: Array = []
+	for i in range(wheel.size()):
+		var m: Dictionary = wheel[i]
+		rows.append({
+			"id": str(m.get("card_id", "")),
+			"name": str(m.get("name", "")),
+			"hp": int(m.get("hp", 0)) if str(m.get("kind", "")) == "monster" else 0,
+			"atk": int(m.get("atk", 0)),
+			"quiet": _is_silenced(m),
+			"immune": _atk_immune(m),
+			"pierce": bool(_swing(m, 0).get("pierce", false)),
+			"hits": _hit_count(i),
+			"take": _incoming_total_at(i) if picks.has(i) else -1,
+			"lifelink": _special_id_of(m) == "lifelink" and not _is_quiet_belled(m) and not _is_noped(m),
+		})
+	var hits: Dictionary = {}
+	var kills: Array = []
+	## Poison marks and a skipped swing draw a kill marker, but nothing is Defeated by the click.
+	if kind != "mark_poison" and kind != "kiss_of_death" and kind != "skip_swing":
+		for pk in p.keys():
+			if typeof(p[pk]) != TYPE_DICTIONARY:
+				continue
+			if bool(p[pk].get("kill", false)):
+				kills.append(int(pk))
+			elif int(p[pk].get("hp", 0)) < 0:
+				hits[int(pk)] = int(p[pk].get("hp", 0))
+	var glass: int = 0
+	var potion := false
+	for held in hotbar:
+		if typeof(held) != TYPE_DICTIONARY or bool(held.get("spent", false)) or int(held.get("uid", -1)) == int(it.get("uid", -2)):
+			continue
+		if str(held.get("card_id", "")) == "glass_cannon":
+			glass += 1
+		elif str(held.get("card_id", "")) == "healing_potion":
+			potion = true
+	var wreck: Dictionary = _wrecking_preview(int(_item_view(it).get("n", 5)), int(ops.get("cap", 10))) if kind == "atk_wrecking" else {}
+	## Lifelink reads the HP before the last swing, not the HP it has now.
+	var kill_hp: Dictionary = {}
+	var per_swing: int = _anvil_floor(wheel[facing_index], _atk_with_head(int(_item_view(it).get("n", 5)))) if kind == "atk_wrecking" else 0
+	if per_swing > 0 and int(wreck.get("swings", 0)) > 1:
+		kill_hp[facing_index] = maxi(1, int(wheel[facing_index].get("hp", 0)) - (int(wreck.get("swings", 0)) - 1) * per_swing)
+	var used: bool = _clicked_item_counts_as_use(it)
+	var heal_to: int = _ghost_hp if kind != "atk_both_neighbors" and kind != "napalm" else -1
+	return {
+		"hp": hp,
+		"hp_max": HP_MAX,
+		"blk": blk,
+		"facing": facing_index,
+		"wheel": rows,
+		"item": {"id": "arrow_head" if _is_arrow_head(it) else _echo_played_id(it), "kind": kind, "used": used, "loud": used},
+		"blk_gain": maxi(0, _ghost_blk - blk) if _ghost_blk >= 0 else 0,
+		"heal_to": heal_to,
+		"hits": hits,
+		"kills": kills,
+		"kill_hp": kill_hp,
+		"overkill": int(wreck.get("overkill", 0)),
+		"picks": picks,
+		"coin": {"lo": int(ops.get("lo", 2)), "hi": int(ops.get("hi", 6)), "hp": int(ops.get("hp", 2))} if kind == "blk_coin_keep" else {},
+		"bribe": bribe,
+		"potion": potion,
+		"glass": glass,
+	}
+
+
 func _punch_blk() -> void:
 	if wheel_view:
 		wheel_view.punch_hub()
@@ -43116,6 +43211,7 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 		_clear_hover_telegraph()
 	else:
 		_apply_preview(_preview_from_item(it))
+		_item_consequence_hearts()
 		## Padlock: show the top-deck monster on the crate peek + inspect plate.
 		if str(_ops_of(it).get("kind", "")) == "padlock_deck" and _padlock_can_play():
 			_sync_delve_peek()
@@ -43237,6 +43333,10 @@ func _on_item_unhovered() -> void:
 	_set_rust_block_hint(false)
 	_fly_card = null
 	_ghost_blk = -1
+	if _conseq_hp >= 0:
+		_conseq_hp = -1
+		_ghost_hp = -1
+		_refresh_hearts()
 	## Clear heal / padlock hover telegraphs.
 	if _ghost_hp > hp or (_ghost_hp >= 0 and _hover_ghost_on):
 		_ghost_hp = -1
@@ -43895,7 +43995,9 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 		if not shrouded and not echo_tip.is_empty():
 			tip_id = str(echo_tip.get("card_id", tip_id))
 		var warn: String = str(rule["warn"])
-		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), warn, null, "item", tip_id, _item_look(it))
+		var plate_look: Dictionary = _item_look(it)
+		plate_look["consequences"] = _item_consequence_lines(it)
+		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), warn, null, "item", tip_id, plate_look)
 	_place_fly(card)
 
 
@@ -45600,6 +45702,7 @@ func _run_hover_preview(it: Dictionary, card: Control) -> void:
 	if intent_plate:
 		intent_plate.ghost(hits)
 	_apply_preview(p)
+	_item_consequence_hearts()
 	_refresh_blk(false)
 
 
