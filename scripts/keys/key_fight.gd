@@ -164,7 +164,11 @@ func _turn(i: int, mid: Vector2) -> float:
 func picks() -> Array:
 	var out: Array = []
 	for t in targets():
-		out.append({"node": t.node, "group": 0, "act": t.act})
+		var p := {"node": t.node, "group": 0, "act": t.act}
+		## A mark choice is a seat on the wheel: keep which one, so the cursor can find it.
+		if t.has("seat"):
+			p["seat"] = t.seat
+		out.append(p)
 	return out
 
 
