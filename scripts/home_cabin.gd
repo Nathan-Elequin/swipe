@@ -39,6 +39,7 @@ const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
+const BRAG := preload("res://scripts/cabin/brag_meter.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
@@ -95,6 +96,8 @@ var board_pulse_id: String = ""
 var portal_cold_said: bool = false
 var ending_seen: bool = false
 var deepest_belly: int = 0
+## Most areas cleared in one outing with Grandpa's Lantern still in hand, unlit.
+var lantern_best: int = 0
 ## Lifetime dungeon clears across runs (Nathan lock). Drives Rope Exit wall tallies.
 ## Not the same as deepest_belly (best depth) or main.dungeons_cleared (per-run).
 var lifetime_dungeons_cleared: int = 0
@@ -818,6 +821,13 @@ func mark_keyword_seen(id: String) -> void:
 func note_belly(n: int) -> void:
 	if n > deepest_belly:
 		deepest_belly = n
+		_save()
+
+
+## Another area cleared with Grandpa's Lantern carried unlit; n is this outing's run of them.
+func note_lantern_carry(n: int) -> void:
+	if n > lantern_best:
+		lantern_best = n
 		_save()
 
 
@@ -4058,6 +4068,7 @@ func _apply_defaults() -> void:
 	portal_cold_said = false
 	ending_seen = false
 	deepest_belly = 0
+	lantern_best = 0
 	lifetime_dungeons_cleared = 0
 	last_route = ""
 	radio_station = 0
@@ -4173,6 +4184,7 @@ func _read_v2(parsed: Dictionary) -> void:
 			board_viewed[str(k2)] = true
 	ending_seen = bool(parsed.get("ending_seen", false))
 	deepest_belly = int(parsed.get("deepest_belly", 0))
+	lantern_best = maxi(0, int(parsed.get("lantern_best", 0)))
 	lifetime_dungeons_cleared = int(parsed.get("lifetime_dungeons_cleared", 0))
 	for m in parsed.get("met_monsters", []):
 		met_monsters[str(m)] = true
@@ -4246,6 +4258,9 @@ func _read_v2(parsed: Dictionary) -> void:
 		for k in (ds as Dictionary).keys():
 			if RUN_DARES.exists(str(k)) and int((ds as Dictionary)[k]) > 0:
 				dare_stamps[str(k)] = int((ds as Dictionary)[k])
+	## "Deepest dungeon" was only written on some walks through the portal. A save from
+	## before that was fixed starts from the deepest area its outings name.
+	deepest_belly = maxi(deepest_belly, BRAG.deepest_from_history(run_history, _area_names()))
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4283,6 +4298,7 @@ func _save() -> void:
 	data["board_viewed"] = board_viewed.keys()
 	data["ending_seen"] = ending_seen
 	data["deepest_belly"] = deepest_belly
+	data["lantern_best"] = lantern_best
 	data["lifetime_dungeons_cleared"] = lifetime_dungeons_cleared
 	data["met_monsters"] = met_monsters.keys()
 	data["last_route"] = last_route
@@ -6645,19 +6661,30 @@ func _play_dummy_tilt() -> void:
 func _open_brag() -> void:
 	KIT.cue(sfx, &"cabin.brag")
 	var p: Vector2i = cabinet_progress()
-	## A row shows once it has something in it (Nathan, 2026-12-20: hide the empty rows
-	## until they are filled). The outing count always shows, so the card is never blank.
-	## "Deepest dungeon" stays hidden for now: it is only written when walking through the
-	## portal, one too high, and never when an outing starts in a later area.
-	var lines: Array = [KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)})]
-	if int(counters.get("hauls", 0)) > 0:
-		lines.append(KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}))
-	if p.x > 0:
-		lines.append(KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}))
-	if met_monsters.size() > 0:
-		lines.append(KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": 35}))
+	## A row shows once it has something in it (Nathan, 2026-12-20). The counting lives in
+	## scripts/cabin/brag_meter.gd.
+	var lines: Array[String] = BRAG.rows({
+		"delves": int(counters.get("delves", 0)),
+		"hauls": int(counters.get("hauls", 0)),
+		"deepest": deepest_belly,
+		"home": p.x,
+		"home_total": p.y,
+		"met": met_monsters.size(),
+		"met_total": BRAG.monster_pool(catalog.get("monsters", []), CAMPAIGN_SHELL.read_json("res://data/runtime.json").get("monsters", []), met_monsters),
+		"lantern": lantern_best,
+	})
 	_overlay_name = "brag"
-	_card.open_card("cabin.brag.title", "\n".join(lines), "cabin.brag.close")
+	_card.open_card("cabin.brag.title", "\n".join(PackedStringArray(lines)), "cabin.brag.close")
+
+
+## The areas' names in mountain order.
+func _area_names() -> Array:
+	var out: Array = []
+	var rules: Dictionary = _biome_rules()
+	for raw in CAMPAIGN_SHELL.biomes_of(rules):
+		if typeof(raw) == TYPE_DICTIONARY:
+			out.append(CAMPAIGN_SHELL.biome_name(rules, str((raw as Dictionary).get("id", ""))))
+	return out
 
 
 func _open_patents() -> void:

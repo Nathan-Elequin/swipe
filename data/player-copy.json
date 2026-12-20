@@ -175,6 +175,20 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.brag.lantern",
+			"text": "Lantern carried unlit: {n} areas",
+			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.brag.lantern_one",
+			"text": "Lantern carried unlit: 1 area",
+			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.brag.met",
 			"text": "Monsters met: {n} of {total}",
 			"where": "Brag-o-Meter card"
