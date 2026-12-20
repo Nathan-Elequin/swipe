@@ -6645,13 +6645,17 @@ func _play_dummy_tilt() -> void:
 func _open_brag() -> void:
 	KIT.cue(sfx, &"cabin.brag")
 	var p: Vector2i = cabinet_progress()
-	var lines := [
-		KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)}),
-		KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}),
-		KIT.fill_text("cabin.brag.deepest", {"n": deepest_belly}),
-		KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}),
-		KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": 35}),
-	]
+	## A row shows once it has something in it (Nathan, 2026-12-20: hide the empty rows
+	## until they are filled). The outing count always shows, so the card is never blank.
+	## "Deepest dungeon" stays hidden for now: it is only written when walking through the
+	## portal, one too high, and never when an outing starts in a later area.
+	var lines: Array = [KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)})]
+	if int(counters.get("hauls", 0)) > 0:
+		lines.append(KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}))
+	if p.x > 0:
+		lines.append(KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}))
+	if met_monsters.size() > 0:
+		lines.append(KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": 35}))
 	_overlay_name = "brag"
 	_card.open_card("cabin.brag.title", "\n".join(lines), "cabin.brag.close")
 
