@@ -26,6 +26,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const PX := 4.0
 const ARRIVE_WALK_SPEED := 32.0
 const ARRIVE_INT_SPEED := 51.2
@@ -6088,6 +6089,8 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			_open_brag()
 		"Patents":
 			_open_patents()
+		"DesignedWith":
+			_open_designed_with()
 		"Ladder":
 			pan_to("loft")
 		"Bed":
@@ -6660,6 +6663,13 @@ func _open_patents() -> void:
 	KIT.cue(sfx, &"cabin.scroll")
 	_overlay_name = "patents"
 	_card.open_card("cabin.credits.title", KIT.copy_text("cabin.credits.body"), "cabin.credits.close")
+
+
+## B04: the workshop's small cabinet of cards made with playtesters.
+func _open_designed_with() -> void:
+	KIT.cue(sfx, &"cabin.scroll")
+	_overlay_name = "designed_with"
+	_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
 
 
 func _on_bed() -> void:

@@ -659,6 +659,41 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.hot.designed_with",
+			"text": "Designed with friends",
+			"where": "Hover label for the small Designed with cabinet in the workshop"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.title",
+			"text": "Designed with Friends",
+			"where": "Designed with cabinet card headline"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.empty",
+			"text": "Nothing on these shelves yet.\nClear the Shadow Abyss. Then we design one together.",
+			"where": "Designed with cabinet card, while no card has been made with a playtester"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.row",
+			"text": "{card}, designed with {name}",
+			"where": "Designed with cabinet card: one line per card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "journal.designed_with",
+			"text": "Designed with {name}.",
+			"where": "Journal: last line of a card's entry when it was made with a playtester (their nickname)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.hot.portrait_big",
 			"text": "{grandpa}, Looking Important",
 			"where": "Hover label for the portrait_big hotspot"

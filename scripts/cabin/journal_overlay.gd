@@ -11,6 +11,7 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const PX := 4.0
 
 var cabin
@@ -455,6 +456,10 @@ func _refresh() -> void:
 		var entry: Dictionary = lore.get("monsters", {}).get(id, {})
 		_right.bbcode_enabled = true
 		_right.text = "[i]%s[/i]" % KIT.named(str(entry.get("entry", ""))) if met else ""
+		## B04: a monster made with a playtester says so under its entry.
+		var dw: String = DESIGNED_WITH.journal_line(row)
+		if met and dw != "":
+			_right.text += ("\n\n" if _right.text != "" else "") + dw.replace("[", "[lb]")
 		_right.visible = met and _right.text != ""
 		if _scribble:
 			_scribble.visible = not met and _scribble.texture != null

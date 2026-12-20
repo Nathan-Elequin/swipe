@@ -288,6 +288,7 @@ check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the c
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
+check_gd designed_with_selftest.gd DESIGNED_WITH_OK              # "Designed with": card field, journal line, cabinet list
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
