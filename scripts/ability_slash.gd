@@ -36,6 +36,14 @@ const COMPACT_ITEM_OUT_S := 0.06
 const COMPACT_BAND_SCALE := 0.82
 ## Extra cut-in line (Plague Doctor freeze tell): white on black, 1s dissolve.
 const LINE_DISSOLVE_MS := 1000.0
+
+## Reading floor. However fast the fight runs (Shift speeds it up), an ability's name
+## stays up at least this long in real seconds; a repeat of the same ability may be
+## quicker but never under the repeat floor. Speeds of 4x and up are test and bench runs
+## and are left alone.
+const READ_FLOOR_S := 0.30
+const READ_FLOOR_REPEAT_S := 0.18
+const READ_FLOOR_OFF_AT_SCALE := 4.0
 ## Native canvases are 32/48/64/80. Show at 4x unless that exceeds 64px@4x (band fit).
 const PORTRAIT_SCALE := 4.0
 const PORTRAIT_MAX_DISPLAY := 256.0
@@ -370,6 +378,15 @@ func _drain() -> void:
 	drain_finished.emit()
 
 
+## A hold in game seconds, lifted so it lasts at least the reading floor in real time
+## at the given time scale.
+static func read_hold(game_s: float, repeat: bool, time_scale: float) -> float:
+	if time_scale <= 0.0 or time_scale >= READ_FLOOR_OFF_AT_SCALE:
+		return game_s
+	var floor_real: float = READ_FLOOR_REPEAT_S if repeat else READ_FLOOR_S
+	return maxf(game_s, floor_real * time_scale)
+
+
 func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
 	var sec: float = ms / 1000.0
 	if fast:
@@ -475,7 +492,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 		ticket["done"] = true
 		ticket_finished.emit(ticket)
 	_tw = create_tween()
-	_tw.tween_interval(hold)
+	_tw.tween_interval(read_hold(hold, compact or fast, Engine.time_scale))
 	_tw.tween_property(self, "_life", 0.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _tw.is_running():
 		await _await_bound_tween(_tw)
@@ -586,7 +603,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		hold_ms = maxf(hold_ms, LINE_DISSOLVE_MS)
 		var line_tw := create_tween()
 		line_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(LINE_DISSOLVE_MS, fast, dur_scale)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(_dur(hold_ms, fast, dur_scale), false).timeout
+	await get_tree().create_timer(read_hold(_dur(hold_ms, fast, dur_scale), compact or fast, Engine.time_scale), false).timeout
 	# Slash out.
 	_prepare_cut_line()
 	_cut.visible = true

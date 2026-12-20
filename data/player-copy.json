@@ -2603,6 +2603,34 @@
 		{
 			"cat": "Combat",
 			"draft": true,
+			"key": "chain.step",
+			"text": "{name}: {what}",
+			"where": "Chain strip row: an ability and what it did. {name} is the ability, {what} is the fight log line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_bare",
+			"text": "{name}.",
+			"where": "Chain strip row: an ability that did nothing worth a line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_repeat",
+			"text": "{name}, {n} times: {what}",
+			"where": "Chain strip row: the same ability firing again and again. {what} is what the last one did"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_repeat_bare",
+			"text": "{name}, {n} times.",
+			"where": "Chain strip row: the same ability firing again, nothing worth a line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
 			"key": "log.take_none",
 			"text": "You take no damage.",
 			"where": "Fight log line. A hit cost you nothing"
