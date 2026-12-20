@@ -36,3 +36,4 @@ _tmp/selftest-sync-*/
 _tmp/ship-*-logs/
 _tmp/parse-sync-*.txt
 _tmp/diff-*.txt
+_tmp/clips/
