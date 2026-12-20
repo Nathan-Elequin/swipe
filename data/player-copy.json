@@ -7777,7 +7777,7 @@
 			"draft": true,
 			"key": "photo.stamp",
 			"text": "Spinheritance",
-			"where": "Photo key (E): game name in the corner, only if the logo picture is missing"
+			"where": "Photo key (backtick): game name in the corner, only if the logo picture is missing"
 		},
 		{
 			"cat": "Soup",

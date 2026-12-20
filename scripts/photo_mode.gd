@@ -1,12 +1,12 @@
 extends CanvasLayer
-## Photo key (E): hides every button on screen, the keyboard labels and the build number,
-## and stamps the game's name in the bottom-right corner, for clean pictures. E again (or
+## Photo key (` backtick, the key left of 1): hides every button on screen, the keyboard labels and the build number,
+## and stamps the game's name in the bottom-right corner, for clean pictures. The key again (or
 ## Esc) puts everything back exactly as it was. Nothing in the game changes while it is on;
 ## it only hides things. scripts/keys/key_play.gd hands the key here.
 
 const LOGO_PATH := "res://assets/dungeon/title/logo.png"
 const COPY := preload("res://scripts/player_copy.gd")
-const KEY := KEY_E
+const KEY := KEY_QUOTELEFT
 ## Layers hidden as a whole (keyboard labels, build number).
 const HIDE_LAYERS := ["KeyPlay", "BuildStamp"]
 

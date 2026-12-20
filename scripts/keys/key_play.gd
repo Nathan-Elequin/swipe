@@ -75,7 +75,7 @@ var _hint_shown: String = ""
 var _lesson_from: Dictionary = {}
 var _lifted: Array = []
 var _tags: Array = []
-## The photo key (E): scripts/photo_mode.gd.
+## The photo key (` backtick): scripts/photo_mode.gd.
 var photo = null
 
 
@@ -128,7 +128,7 @@ func _input(event: InputEvent) -> void:
 		if key != "TAB":
 			return
 		get_viewport().gui_get_focus_owner().release_focus()
-	if key == "E" and photo != null:
+	if key == "PHOTO" and photo != null:
 		if not event.echo:
 			photo.toggle()
 		_eat()
@@ -171,6 +171,7 @@ static func key_name(e: InputEventKey) -> String:
 		KEY_RIGHT: return "RIGHT"
 		KEY_UP: return "UP"
 		KEY_DOWN: return "DOWN"
+		KEY_QUOTELEFT: return "PHOTO"
 		KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_SCROLLLOCK, KEY_PRINT, KEY_PAUSE, KEY_INSERT, KEY_MENU, KEY_UNKNOWN, KEY_NONE: return ""
 		KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN: return "PAGE"
 	if code >= KEY_F1 and code <= KEY_F35 or code >= KEY_VOLUMEDOWN and code <= KEY_LAUNCHF:
