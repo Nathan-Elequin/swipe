@@ -39313,6 +39313,17 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		candidates = [under, off_wheel, below, left]
 	var blocks: Array = [anchor]
 	blocks.append_array(_log_block_rects())
+	## Resting on an item in the hand: the pop-up goes above the hand and never sits on
+	## the items beside it. Every card in the hand is something it must not cover.
+	if near != null and is_instance_valid(near) and hotbar_box != null and hotbar_box.is_ancestor_of(near):
+		var hand_top: float = anchor.position.y
+		for c in hotbar_box.get_children():
+			if c is Control and (c as Control).visible:
+				var cr: Rect2 = (c as Control).get_global_rect()
+				blocks.append(cr)
+				hand_top = minf(hand_top, cr.position.y)
+		var over_hand := Vector2(anchor.get_center().x - sz.x * 0.5, hand_top - sz.y - gap)
+		candidates = [over_hand, above, right, left, below]
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var take_r: Rect2 = take_arc.arc_global_rect()
 		if take_r.size.x >= 8.0 and take_r.size.y >= 8.0:
