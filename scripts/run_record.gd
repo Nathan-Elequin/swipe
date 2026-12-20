@@ -128,7 +128,7 @@ static func _area(rec: Dictionary) -> String:
 static func moment_text(kind: String) -> String:
 	match kind:
 		"last_heart":
-			return COPY.text("outing.moment.last_heart", "cleared a dungeon on the last heart")
+			return COPY.text("outing.moment.last_heart", "cleared a dungeon on 1 HP")
 		"boss_blocked":
 			return COPY.text("outing.moment.boss_blocked", "blocked a Boss's whole attack")
 		"overkill":
