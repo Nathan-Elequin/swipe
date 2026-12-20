@@ -8,6 +8,7 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
+const SHELF := preload("res://scripts/shelf_rules.gd")
 
 const KEEP := 10
 ## Best first: the rarer the moment, the more it is worth remembering.
@@ -50,6 +51,9 @@ static func build(f: Dictionary) -> Dictionary:
 		"by": str(f.get("by", "")),
 		"items": _names(f.get("items", [])),
 		"new": _names(f.get("new", [])),
+		## New finds that came home by being used, not carried (see shelf_rules.gd).
+		## They are also in "items" and "new". Nothing used comes home from a lost outing.
+		"used": _names(f.get("used", [])) if outcome == "home" else [],
 		"bosses": _names(f.get("bosses", [])),
 		"moment": best_moment(str(f.get("moment", "")), ""),
 		"dare": str(f.get("dare", "")),
@@ -138,15 +142,24 @@ static func moment_text(kind: String) -> String:
 	return ""
 
 
-## "Shield, Sai (new), Fangs". New finds are marked.
+## "Shield, Sai (new), Net (used), Fangs". New finds are marked; one that earned its
+## place by being used says so.
 static func item_list(rec: Dictionary) -> String:
 	var fresh: Array = rec.get("new", [])
 	var left: Array = fresh.duplicate()
+	var used_raw: Variant = rec.get("used", [])
+	var used_left: Array = (used_raw as Array).duplicate() if typeof(used_raw) == TYPE_ARRAY else []
 	var parts: PackedStringArray = []
 	for nm in rec.get("items", []):
 		var s: String = str(nm)
 		var i: int = left.find(s)
-		if i >= 0:
+		var u: int = used_left.find(s)
+		if u >= 0:
+			used_left.remove_at(u)
+			if i >= 0:
+				left.remove_at(i)
+			s = SHELF.used_name(s)
+		elif i >= 0:
 			left.remove_at(i)
 			s = COPY.fill("outing.item.new", {"name": s}, "{name} (new)")
 		parts.append(s)
