@@ -64,7 +64,14 @@ func _check_words(rows: Array, failed: bool) -> bool:
 	failed = _check(rows, failed, "words.big.code", big.find("victory code") >= 0, big) or failed
 	failed = _check(rows, failed, "words.big.design", big.find("design a new monster or item") >= 0, big) or failed
 	failed = _check(rows, failed, "words.big.no_discord", big.to_lower().find("discord") < 0, big) or failed
-	failed = _check(rows, failed, "words.big.still_reach", big.begins_with("Make it to the Shadow Abyss"), big) or failed
+	## Nathan, 2026-12-20: clearing the Abyss earns the code, not just reaching it.
+	failed = _check(rows, failed, "words.big.clear", big.begins_with("Clear the Shadow Abyss"), big) or failed
+	failed = _check(rows, failed, "words.big.no_make_it", big.find("Make it to") < 0, big) or failed
+	## The goal line above the prize must not repeat the prize line's opening.
+	var big_goal := COPY.text("playtest.tier.big.goal", "")
+	var goal_first: String = big_goal.split("\n")[0]
+	failed = _check(rows, failed, "words.big.goal_not_doubled", goal_first != "" and big.find(goal_first.trim_suffix(".")) < 0, big_goal) or failed
+	failed = _check(rows, failed, "words.big.goal_two_lines", big_goal.split("\n").size() == 2, big_goal) or failed
 	return failed
 
 

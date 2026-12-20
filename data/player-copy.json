@@ -7023,8 +7023,8 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.line",
-			"text": "Make it to the Shadow Abyss and you get a victory code, and we'll design a new monster or item for the game together.",
-			"where": "Commitment picker card face, beside the mystery card. No Discord here until it exists"
+			"text": "Clear the Shadow Abyss and you get a victory code, and we'll design a new monster or item for the game together.",
+			"where": "Commitment picker card face, beside the mystery card. Clearing the Abyss earns the code. No Discord here until it exists"
 		},
 		{
 			"cat": "Playtest",
@@ -7526,7 +7526,7 @@
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.big.goal",
-			"text": "Make it to the Shadow Abyss.\nSeveral hours.",
+			"text": "Get there, then get through it.\nSeveral hours.",
 			"where": "Commitment picker goal+time (up to 2 lines)",
 			"draft": true
 		},
