@@ -271,13 +271,13 @@ check_gd tithe_lantern_grant_selftest.gd            # TITHE_LANTERN_GRANT_SMOKE:
 check_gd tithe_ceremony_selftest.gd                 # Abyss-open ceremony + pegboard loadout
 check_gd tithe_lantern_mantel_selftest.gd           # TITHE_LANTERN_MANTEL_SMOKE: mantel lantern always present
 check_gd tithe_throw_ending_selftest.gd             # Lantern throw ending vs normal Abyss victory
+check_gd item_record_selftest.gd ITEM_RECORD_OK strict   # journal: your history with each item
 check_gd lever_flow_chain_selftest.gd               # full lever-unlock chain
 check_gd spi7_hud_layout_selftest.gd                # fight HUD layout, no overlap
 check_gd force_aspect_letterbox_selftest.gd         # force design aspect + letterbox
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint
 check_gd web_music_loop_selftest.gd WEB_MUSIC_LOOP_OK                         # web biome music uses Stream playback
 check_gd cheat_codes_selftest.gd                    # cabin 3-digit cheat codes
-check_gd item_record_selftest.gd ITEM_RECORD_OK strict   # journal: your history with each item
 check_gd fx_oneshot_pool_selftest.gd                # FxOneShot recycle pool
 check_gd web_slash_reaction_budget_selftest.gd WEB_SLASH_REACTION_BUDGET_OK   # refresh coalescing under slash/reactions
 check_gd held_map_web_budget_selftest.gd HELD_MAP_WEB_BUDGET_OK               # Grandpa's Map web budget (4.7 can abort after OK)
