@@ -969,7 +969,7 @@ func _token_vars(face: Dictionary, next_name: String, biome_or_prev: String) -> 
 		"biome": str(face.get("name", biome_or_prev)),
 		"prev": biome_or_prev,
 		"next": next_name,
-		"the_grumble": "the Grumble",
+		"the_grumble": "Mount Grumblegut",
 		"grandpa|poss": "Grandpa's",
 	}
 
