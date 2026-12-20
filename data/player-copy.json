@@ -7773,6 +7773,111 @@
 			"where": "Key label on the map's close button"
 		},
 		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.button",
+			"text": "Copy my hand",
+			"where": "Fight: corner tag over Feedback (also Ctrl+C)"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.done",
+			"text": "Copied!",
+			"where": "Fight: the Copy my hand tag for a moment after copying"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.head",
+			"text": "Spinheritance. What would you do here?",
+			"where": "Copied hand text: first line"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.me",
+			"text": "Me: {hp} HP, {moves} Moves",
+			"where": "Copied hand text: my HP and Moves"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.wheel",
+			"text": "On the wheel:",
+			"where": "Copied hand text: heading over the monsters"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.monster",
+			"text": "{name}: {hp} HP, {attack} Attack",
+			"where": "Copied hand text: one monster"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.facing",
+			"text": "{line} (facing me)",
+			"where": "Copied hand text: the enemy facing you"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.hand",
+			"text": "In my hand:",
+			"where": "Copied hand text: heading over the items"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.attack",
+			"text": "Attack",
+			"where": "Copied hand text: before an Attack item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.block",
+			"text": "Block",
+			"where": "Copied hand text: before a Block item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.heal",
+			"text": "Heal",
+			"where": "Copied hand text: before a healing item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.spent",
+			"text": "{item}, used",
+			"where": "Copied hand text: an item already used this fight"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.hidden",
+			"text": "Something hidden",
+			"where": "Copied hand text: an item under a shroud"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.none",
+			"text": "Nothing",
+			"where": "Copied hand text: an empty wheel or hand"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.where",
+			"text": "nathan-elequin.itch.io/spinheritance-playtest",
+			"where": "Copied hand text: last line, where to play"
+		},
+		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",
