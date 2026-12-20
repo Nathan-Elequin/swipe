@@ -54,6 +54,16 @@
     "body": "The wheel lands on a monster.",
     "player_show": true
   },
+  "on_spin": {
+    "title": "On Spin",
+    "body": "Happens on every Spin while this card is in play, whichever monster the wheel lands on.",
+    "player_show": true
+  },
+  "spin_me": {
+    "title": "When you Spin me",
+    "body": "Happens only when a Spin lands on this monster.",
+    "player_show": true
+  },
   "always": {
     "title": "Always",
     "body": "Passive ability (cannot be changed)",

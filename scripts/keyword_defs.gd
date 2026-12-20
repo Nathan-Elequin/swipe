@@ -12,7 +12,7 @@ static var _mtime: int = -1
 static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
-		"poison", "spin", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
+		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
 		"gaze", "petrify", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
@@ -35,6 +35,9 @@ const WORDS := {
 	"marked": ["mark", "marks", "marked"],
 	"poison": ["poison", "poisons", "poisoned"],
 	"spin": ["spin", "spins", "spun", "spinning"],
+	## Audit D08: "On Spin" is any Spin; "When you Spin me" is a Spin that lands on this monster.
+	"on_spin": ["on spin"],
+	"spin_me": ["when you spin me", "spin me"],
 	"always": ["always"],
 	"swap": ["swap", "swaps", "swapped"],
 	"loaded": ["loaded"],

@@ -61,6 +61,9 @@ func _check_word_lookup() -> bool:
 		"Exhaustion": "exhaustion",
 		"Defeated": "defeated",
 		"Spun": "spin",
+		"On Spin": "on_spin",
+		"When you Spin me": "spin_me",
+		"Spin me": "spin_me",
 		"Blockhead": "",
 		"Atk": "",
 		"phoenix": "phoenix",
@@ -103,4 +106,10 @@ func _check_new_popups_on_card_text() -> bool:
 	failed = _check("sling_draw", sling.has("draw")) or failed
 	var ball: Array = UxStyle.collect_kw_ids(UxStyle.paint("Attack 5 repeatedly until Defeating an Enemy. Overkill damage hits you."))
 	failed = _check("wrecking_overkill", ball.has("overkill")) or failed
+	## Audit D08: the two Spin triggers each get their own pop-up.
+	var frog: Array = UxStyle.collect_kw_ids(UxStyle.paint("When you Spin me and when I take Attack damage, you Gain 2 Poison"))
+	failed = _check("frog_spin_me", frog.has("spin_me")) or failed
+	var plague: Array = UxStyle.collect_kw_ids(UxStyle.paint("On Spin, I give all You and all Monsters 1 Poison."))
+	failed = _check("plague_on_spin", plague.has("on_spin")) or failed
+	failed = _check("plague_not_spin_me", not plague.has("spin_me")) or failed
 	return failed
