@@ -83,7 +83,7 @@
 		{
 			"cat": "Title",
 			"key": "bucket.foes",
-			"text": "Foes",
+			"text": "Monsters",
 			"where": "New bucket reveal foes heading"
 		},
 		{
@@ -95,7 +95,7 @@
 		{
 			"cat": "Title",
 			"key": "bucket.loot",
-			"text": "Loot",
+			"text": "Items",
 			"where": "New bucket reveal loot heading"
 		},
 		{
@@ -113,7 +113,7 @@
 		{
 			"cat": "Title",
 			"key": "bucket.title",
-			"text": "As you venture deeper, new Loot and Foes reveal themselves.",
+			"text": "New items and monsters can turn up now.",
 			"where": "New bucket reveal headline"
 		},
 		{
@@ -162,14 +162,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.brag.delves",
-			"text": "Delves: {n}",
+			"text": "Outings: {n}",
 			"where": "Brag-o-Meter card"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.brag.homecomings",
-			"text": "Hauls brought home: {n}",
+			"text": "Climbed home: {n}",
 			"where": "Brag-o-Meter card"
 		},
 		{
@@ -702,14 +702,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.locked",
-			"text": "Locked. Bring a haul home first and {nib} will hunt for the keys.",
+			"text": "Locked. Climb home with some items and {nib} will find the keys.",
 			"where": "Clicking a locked door before the key ring"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "cabin.locked.first",
-			"text": "That door stays shut until you bring a haul home. Try the map again?",
+			"text": "That door stays shut until you climb home with items. Try the map again?",
 			"where": ""
 		},
 		{
@@ -1714,7 +1714,7 @@
 			"cat": "Ending",
 			"draft": true,
 			"key": "ending.continue",
-			"text": "Keep delving",
+			"text": "Keep going",
 			"where": "Ending button (play continues)"
 		},
 		{
@@ -1768,7 +1768,7 @@
 		{
 			"cat": "Campaign",
 			"key": "endless.complete.body",
-			"text": "Twenty-five uniques on the shelves. Something below them clicks.",
+			"text": "Twenty-five different items on the shelves. Something below them clicks.",
 			"where": "Campaign-complete panel body"
 		},
 		{
@@ -1840,7 +1840,7 @@
 		{
 			"cat": "Extract",
 			"key": "extract.banner",
-			"text": "Extracted · {biome}",
+			"text": "Cleared · {biome}",
 			"where": "Campaign two-door extract banner"
 		},
 		{
@@ -1858,13 +1858,13 @@
 		{
 			"cat": "Extract",
 			"key": "extract.haul",
-			"text": "Your haul · {n} on the wheel",
+			"text": "Your items · {n} on the wheel",
 			"where": "Haul list header on extract"
 		},
 		{
 			"cat": "Extract",
 			"key": "extract.new_unique",
-			"text": "NEW UNIQUE",
+			"text": "NEW",
 			"where": "Haul chip marker for an item not yet banked"
 		},
 		{
@@ -2360,7 +2360,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.home.nothing_new",
-			"text": "Nothing new, but a good haul's a good haul. His things like being held.",
+			"text": "Nothing new this time. His things still like being held.",
 			"where": "Win homecoming with no new items"
 		},
 		{
@@ -2443,7 +2443,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.interrupt.2",
-			"text": "First delve's on me. I'll walk you through it. What do you say?",
+			"text": "First trip down's on me. I'll walk you through it. What do you say?",
 			"where": "Run door interrupt, offer"
 		},
 		{
@@ -2492,7 +2492,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.return.continue_mission",
-			"text": "Found the keys, and every room's open! Now keep the mission going: bring home unique finds for the trophy cabinet. The map's waiting.",
+			"text": "Found the keys, and every room's open! Now keep going: bring home new items for the trophy cabinet. The map's waiting.",
 			"where": "First return after keys/room unlock; Nib gestures at the map (return flow v2)"
 		},
 		{
@@ -2860,14 +2860,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.lit",
-			"text": "Grandpa's Lantern — bring on the next delve",
+			"text": "Grandpa's Lantern: comes with you next time",
 			"where": "Slice 9 pegboard hover when lit"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.dim",
-			"text": "Grandpa's Lantern — leave it home",
+			"text": "Grandpa's Lantern: stays home",
 			"where": "Slice 9 pegboard hover when dim"
 		},
 		{
@@ -3589,7 +3589,7 @@
 		{
 			"cat": "Rope",
 			"key": "rope.campaign.bank",
-			"text": "Bank home",
+			"text": "Climb home",
 			"where": "Campaign extract left door title"
 		},
 		{
@@ -3604,7 +3604,7 @@
 			"cat": "Campaign",
 			"key": "rope.campaign.bank_sub",
 			"where": "Extract Bank home sub",
-			"text": "End the run and keep what you extracted.",
+			"text": "End the outing and keep what you hold.",
 			"owner": "Spin",
 			"stub": true
 		},
@@ -3665,7 +3665,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.deeper",
-			"text": "Delve deeper",
+			"text": "Go deeper",
 			"where": "Hole button / hole hover"
 		},
 		{
@@ -3699,7 +3699,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "rope.loot_tip",
-			"text": "Go deeper for rarer items and worse foes. What you hold goes in the soup. Die, and none of it comes home.",
+			"text": "Go deeper for rarer items and worse monsters. What you hold goes in the soup. Die, and none of it comes home.",
 			"where": ""
 		},
 		{
@@ -3910,7 +3910,7 @@
 			"cat": "Splash",
 			"key": "splash.chrome.delves",
 			"where": "Biome-enter splash · top-left stat",
-			"text": "Delves: {n}"
+			"text": "Outings: {n}"
 		},
 		{
 			"cat": "Splash",

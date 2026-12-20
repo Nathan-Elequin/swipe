@@ -121,7 +121,7 @@ func _build() -> void:
 	var loot_side := _half()
 	halves.add_child(loot_side["side"])
 	_loot_head = loot_side["head"]
-	_loot_head.set_plain(COPY.text("bucket.loot", "Loot"))
+	_loot_head.set_plain(COPY.text("bucket.loot", "Items"))
 	_loot_grids = loot_side["grids"]
 	var split := ColorRect.new()
 	split.custom_minimum_size = Vector2(2, 0)
@@ -132,7 +132,7 @@ func _build() -> void:
 	var foe_side := _half()
 	halves.add_child(foe_side["side"])
 	_foe_head = foe_side["head"]
-	_foe_head.set_plain(COPY.text("bucket.foes", "Foes"))
+	_foe_head.set_plain(COPY.text("bucket.foes", "Monsters"))
 	_foe_grids = foe_side["grids"]
 
 	var bar := CenterContainer.new()
@@ -243,7 +243,7 @@ func force_continue() -> void:
 ## Tutorial / plain bucket reveal keeps the shared bucket.title / bucket.sub lines.
 func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
 	if portal_ctx.is_empty():
-		_title.text = COPY.text("bucket.title", "As you venture deeper, new Loot and Foes reveal themselves.")
+		_title.text = COPY.text("bucket.title", "New items and monsters can turn up now.")
 		_sub.text = COPY.text("bucket.sub", "Hover a shadow to see what it is. From now on, these can show up in every dungeon.")
 		if _cabinet_progress != null:
 			_cabinet_progress.visible = false
@@ -253,7 +253,7 @@ func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
 	if biome_name != "":
 		_title.text = biome_name
 	else:
-		_title.text = COPY.text("bucket.title", "As you venture deeper, new Loot and Foes reveal themselves.")
+		_title.text = COPY.text("bucket.title", "New items and monsters can turn up now.")
 	var reminder := str(portal_ctx.get("reminder", "")).strip_edges()
 	if reminder != "":
 		_sub.text = reminder

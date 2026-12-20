@@ -56,11 +56,11 @@ static func lines(ctx: Dictionary) -> Array[String]:
 	var would: int = int(ctx.get("board_would", 0))
 	if area != "" and quota > 0 and have < quota and would > have:
 		if would >= quota:
-			out.append(COPY.fill("defeat.report.board_full", {"area": area}, "That haul would have finished the {area} board."))
+			out.append(COPY.fill("defeat.report.board_full", {"area": area}, "Those items would have finished the {area} board."))
 		else:
 			out.append(COPY.fill(
 				"defeat.report.board_near",
 				{"area": area, "would": would, "quota": quota},
-				"That haul would have put the {area} board at {would} of {quota}."
+				"Those items would have put the {area} board at {would} of {quota}."
 			))
 	return out

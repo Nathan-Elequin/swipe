@@ -737,7 +737,7 @@ func _apply_copy() -> void:
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
 	if _chrome_delves:
-		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Delves: %s" % delves_n)
+		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Outings: %s" % delves_n)
 	if _cue_label:
 		_cue_label.text = PLAYER_COPY.text("splash.chrome.continue", "click anytime")
 	## Package D portal/shortcut: explicit Nib keys. Else biome .p1/.p2/.p3 pages.
