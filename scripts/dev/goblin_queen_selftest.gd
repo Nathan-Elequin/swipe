@@ -28,6 +28,7 @@ func _initialize() -> void:
 	await _case_self_lethal_skips_player()
 	await _case_full_block_queen_stays()
 	await _case_player_lethal_opens_defeat()
+	await _case_spin_does_not_trigger()
 	_finish()
 
 
@@ -120,6 +121,23 @@ func _source_contracts() -> bool:
 		bad,
 		"attack_dur_80_faster",
 		_fn_contains(src, "func _goblin_queen_attack_dur", "base / 1.8")
+	) or bad
+	bad = _check(
+		bad,
+		"riot_uses_player_click_gate",
+		_fn_contains(src, "func _after_item_resolved", "_harpy_counts_item_use(it)")
+		and _fn_contains(src, "func _after_item_resolved", "await _goblin_queen_riot_after_use()")
+	) or bad
+	bad = _check(
+		bad,
+		"riot_evasive_accel_per_goblin",
+		_fn_contains(src, "func _goblin_queen_hit_seat", "goblin_riot_evasive_dur_scale")
+		and _fn_contains(src, "func _goblin_queen_riot_after_use", "_goblin_riot_evasive_n = 0")
+	) or bad
+	bad = _check(
+		bad,
+		"riot_slash_once_on_many_goblins",
+		_fn_contains(src, "func _goblin_queen_riot_after_use", "_slash_long_repeat_begin(goblin_hits)")
 	) or bad
 	bad = _check(
 		bad,
@@ -628,6 +646,49 @@ func _case_player_lethal_opens_defeat() -> void:
 	if str(main.phase) != "defeat":
 		_fail(label, "lethal Riot should open defeat (phase=%s)" % main.phase)
 		return
+	_pass(label)
+
+
+func _case_spin_does_not_trigger() -> void:
+	var label := "spin_does_not_trigger"
+	if not _stage(
+		["golem", "goblin_queen", "wizard", "bandit", "ogre", "skeleton"],
+		"golem",
+		[]
+	):
+		_fail(label, "staging failed")
+		return
+	var main: Node = lib.main
+	var qi: int = _index_of("goblin_queen")
+	_lock_stats(qi, 14, 2)
+	for i in main.wheel.size():
+		if i == qi:
+			continue
+		_lock_stats(i, 8, 0)
+	main._harpy_player_click = false
+	main._after_item_use_armed = false
+	main._sync_wheel_stats()
+	Engine.time_scale = 12.0
+	var stuck: String = await lib.spin_onto("goblin_queen", 25.0)
+	if stuck != "":
+		_fail(label, "Spin stuck: %s" % stuck)
+		return
+	if str(main.wheel[main.facing_index].get("card_id", "")) != "goblin_queen":
+		_fail(label, "should face Queen after Spin, got %s" % main.wheel[main.facing_index].get("card_id"))
+		return
+	if int(main.wheel[qi].get("hp", -1)) < 14:
+		_fail(label, "Queen hit herself on Spin (hp=%s)" % main.wheel[qi].get("hp"))
+		return
+	if int(main.hp) < 10:
+		_fail(label, "Spin Riot hit you (hp=%s)" % main.hp)
+		return
+	if int(main.items_used_this_combat) != 0:
+		_fail(label, "Spin counted a Use (%s)" % main.items_used_this_combat)
+		return
+	for i in main.wheel.size():
+		if str(main.wheel[i].get("card_id", "")) == "goblin":
+			_fail(label, "Spin Riot transformed seat %d" % i)
+			return
 	_pass(label)
 
 
