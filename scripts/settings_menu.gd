@@ -58,6 +58,10 @@ var invert_scroll: bool = false
 var reduce_motion: bool = false
 var show_go_deeper: bool = false
 var show_victory_code: bool = false
+## One line under the board: how close the next trophy-board lever is. Set by the
+## caller before open_menu ("" hides it). See scripts/lever_progress.gd.
+var lever_note: String = ""
+var _lever_label: FitLabelBox
 ## "How to play" row. Main turns it off during the tutorial.
 var show_rules: bool = true
 ## Set by the cabin before opening: true when Nib is free to run the tutorial again.
@@ -135,6 +139,21 @@ func setup(audio) -> void:
 	_hint = Label.new()
 	_hint.visible = false
 	_board.add_child(_hint)
+
+	_lever_label = KIT.raw_label("", 22, KIT.INK, true)
+	_lever_label.name = "PauseLeverNote"
+	_lever_label.show_frame = true
+	_lever_label.frame_texture = KIT.load_tex("ui/tooltip_parchment_9.png")
+	_lever_label.patch_margin_left = 32
+	_lever_label.patch_margin_right = 32
+	_lever_label.patch_margin_top = 16
+	_lever_label.patch_margin_bottom = 16
+	_lever_label.padding = 12
+	_lever_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lever_label.position = Vector2(48, 728)
+	_lever_label.size = Vector2(_BOARD_W - 96.0, 72)
+	_lever_label.visible = false
+	_board.add_child(_lever_label)
 
 	_btn_resume = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_resume.pressed.connect(_on_resume)
@@ -437,6 +456,10 @@ func _layout_buttons() -> void:
 		_btn_buckets.visible = false
 	if _btn_dev_back:
 		_btn_dev_back.visible = on_dev
+	if _lever_label:
+		_lever_label.visible = (not on_dev) and (not on_sub) and lever_note != ""
+		if lever_note != "":
+			_lever_label.set_plain(lever_note)
 	if _master:
 		_master.visible = on_sub and _settings_panel != null and str(_settings_panel.page()) == "sound"
 	var shown_top: Array = []

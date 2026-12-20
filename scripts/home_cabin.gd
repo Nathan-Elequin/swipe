@@ -37,6 +37,7 @@ const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const LEVER_PROGRESS := preload("res://scripts/lever_progress.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
@@ -4653,6 +4654,10 @@ func _open_pause() -> void:
 			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
 		if settings_ui.has_signal("tutorial_short_pressed") and not settings_ui.tutorial_short_pressed.is_connected(_on_pause_tutorial_short):
 			settings_ui.tutorial_short_pressed.connect(_on_pause_tutorial_short)
+	## How close the next lever is, once there has been an outing to count from.
+	if "lever_note" in settings_ui:
+		var lever_on: bool = int(counters.get("delves", 0)) > 0
+		settings_ui.lever_note = LEVER_PROGRESS.pause_line(_biome_rules(), _campaign_shell_live_state(), LEVER_PROGRESS.faces_for(_biome_rules(), items_by_id)) if lever_on else ""
 	settings_ui.open_menu(false)
 
 

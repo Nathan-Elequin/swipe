@@ -7960,6 +7960,69 @@
 			"key": "nib.lesson.soup_pot.2",
 			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need",
+			"text": "{board} lever: {have} of {quota} finds home. {left} more new finds light it.",
+			"where": "Escape menu, under the board: progress to the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need_one",
+			"text": "{board} lever: {have} of {quota} finds home. 1 more new find lights it.",
+			"where": "Escape menu, under the board: one find from the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.ready",
+			"text": "The {board} lever is lit. Pull it at home to open {next}.",
+			"where": "Escape menu, under the board: lever lit, not pulled"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.done",
+			"text": "Every lever is pulled.",
+			"where": "Escape menu, under the board: all levers pulled"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.none",
+			"text": "No new finds in your hand.",
+			"where": "Rope exit, Head home hover: climbing now adds nothing new"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.one",
+			"text": "1 new find.",
+			"where": "Rope exit, Head home hover: one new find in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.many",
+			"text": "{n} new finds.",
+			"where": "Rope exit, Head home hover: new finds in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.lights",
+			"text": "That lights the {board} lever.",
+			"where": "Rope exit, Head home hover: climbing now lights a lever"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.short",
+			"text": "The {board} lever still needs {left}.",
+			"where": "Rope exit, Head home hover: still short of the next lever"
 		}
 	],
 	"updated": "2026-11-17"
