@@ -2029,16 +2029,16 @@
 		{
 			"cat": "Journal",
 			"draft": true,
-			"key": "journal.page",
-			"text": "{n} / {total}",
-			"where": "Journal page counter"
+			"key": "journal.record.item",
+			"text": "Used {used} · Home {home}",
+			"where": "Curiosities page, under each item's name: times used, times brought home"
 		},
 		{
 			"cat": "Journal",
 			"draft": true,
-			"key": "journal.record.item",
-			"text": "Used {used} · Home {home}",
-			"where": "Curiosities page, under each item's name: times used, times brought home"
+			"key": "journal.page",
+			"text": "{n} / {total}",
+			"where": "Journal page counter"
 		},
 		{
 			"cat": "Journal",
