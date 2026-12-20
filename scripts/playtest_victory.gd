@@ -14,6 +14,8 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const VC := preload("res://scripts/playtest_victory_code.gd")
 const LINKS_PATH := "res://data/playtest-links.json"
+## The one shared line that says what the Abyss prize is.
+const PRIZE_KEY := "playtest.prize"
 
 const COL_BG := Color("100e0ce8")
 const COL_PANEL := Color("1a1410f5")
@@ -226,6 +228,14 @@ static func payload_shape_ok(payload: Dictionary) -> bool:
 		if not payload.has(k):
 			return false
 	return true
+
+
+## One wording for the prize. The goal card and the talk should read this key too.
+static func prize_line() -> String:
+	return COPY.text(
+		PRIZE_KEY,
+		"Your prize: a victory code. Then you and I design a new monster or item for the game."
+	).strip_edges()
 
 
 static func load_discord_url() -> String:
@@ -539,8 +549,12 @@ func _apply_copy() -> void:
 	_title.text = COPY.text("playtest.victory.title", "You reached the Shadow Abyss!")
 	var line: String = COPY.text(
 		"playtest.victory.line",
-		"You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together."
+		"You made it further than almost anyone."
 	)
+	## The prize, said the same way everywhere it is promised.
+	var prize: String = prize_line()
+	if prize != "":
+		line = "%s\n\n%s" % [line, prize]
 	## Slice 10: Abyss clear without the Tithe true ending — one-line missing hint.
 	if bool(_ctx.get("tithe_hint", false)):
 		var hint: String = COPY.text(
