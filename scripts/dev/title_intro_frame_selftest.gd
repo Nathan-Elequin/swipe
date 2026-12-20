@@ -110,6 +110,31 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 
 	var host_sv: SubViewportContainer = intro.find_child("IntroPreviewHost", true, false) as SubViewportContainer
 	failed = _check(rows, failed, "subviewport.host", host_sv != null, "") or failed
+	if host_sv != null:
+		failed = _check(
+			rows,
+			failed,
+			"subviewport.half_size",
+			absf(host_sv.size.x - 840.0) <= 8.0 and absf(host_sv.size.y - 520.0) <= 8.0,
+			str(host_sv.size)
+		) or failed
+		failed = _check(
+			rows,
+			failed,
+			"subviewport.nearest",
+			host_sv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			str(host_sv.texture_filter)
+		) or failed
+		failed = _check(rows, failed, "subviewport.stretch", host_sv.stretch, "") or failed
+		var want_x: float = (1176.0 - 840.0) * 0.5
+		var want_y: float = (736.0 - 520.0) * 0.5
+		failed = _check(
+			rows,
+			failed,
+			"subviewport.centered",
+			absf(host_sv.position.x - want_x) <= 8.0 and absf(host_sv.position.y - want_y) <= 8.0,
+			str(host_sv.position)
+		) or failed
 
 	intro.queue_free()
 	await process_frame

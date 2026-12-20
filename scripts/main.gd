@@ -44793,7 +44793,7 @@ func _road_finish_to_cabin(declined: bool) -> void:
 	if sfx and sfx.has_method("music_cabin"):
 		sfx.music_cabin()
 	if home_cabin and home_cabin.has_method("play_arrive_splash"):
-		## Arrive cutscene: assets/dungeon/home/cutscenes/intro_p5.png (fade/dissolve after tutorial wrap).
+		## Arrive splash: live cabin_exterior + Sprout/Nib at the door (after tutorial wrap).
 		await home_cabin.play_arrive_splash()
 	## Arrive splash already played — land on cabin main without a second walk-in.
 	## Tutorial items do not credit collection (empty new_ids).

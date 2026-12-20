@@ -20,7 +20,10 @@ const FRAME_H := 736.0
 const WELL_W := 1168.0
 const WELL_H := 728.0
 const STILL_H := 730.0
-const TITLE_SCALE := 0.6952 ## 1168 / 1680
+## Half-size title preview, nearest-neighbor, centered in the gold frame (Nathan 2026-12-20).
+const TITLE_PREVIEW_SCALE := 0.5
+const TITLE_PREVIEW_W := 1680.0 * TITLE_PREVIEW_SCALE
+const TITLE_PREVIEW_H := 1040.0 * TITLE_PREVIEW_SCALE
 
 var step: int = -1
 var sfx
@@ -318,11 +321,16 @@ func _build_title_panel() -> void:
 
 	_preview_host = SubViewportContainer.new()
 	_preview_host.name = "IntroPreviewHost"
-	_preview_host.stretch = false
-	_preview_host.texture_filter = TEXTURE_FILTER_LINEAR
+	## Stretch the full 1680×1040 title into an 840×520 host with nearest filtering.
+	_preview_host.stretch = true
+	_preview_host.texture_filter = TEXTURE_FILTER_NEAREST
 	_preview_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview_host.position = Vector2(4.0, 4.0)
-	_preview_host.size = Vector2(WELL_W, WELL_H)
+	_preview_host.custom_minimum_size = Vector2(TITLE_PREVIEW_W, TITLE_PREVIEW_H)
+	_preview_host.size = Vector2(TITLE_PREVIEW_W, TITLE_PREVIEW_H)
+	_preview_host.position = Vector2(
+		(FRAME_W - TITLE_PREVIEW_W) * 0.5,
+		(FRAME_H - TITLE_PREVIEW_H) * 0.5
+	)
 	_frame.add_child(_preview_host)
 
 	var sv := SubViewport.new()
@@ -336,7 +344,7 @@ func _build_title_panel() -> void:
 	var title = TITLE_SCENE.instantiate()
 	title.name = "TitlePreview"
 	title.preview_mode = true
-	title.scale = Vector2(TITLE_SCALE, TITLE_SCALE)
+	title.scale = Vector2.ONE
 	sv.add_child(title)
 	_title_preview = title as Control
 
