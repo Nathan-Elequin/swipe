@@ -29,7 +29,7 @@ static func playtester_names(path: String = NAMES_PATH) -> Array:
 
 
 ## The whole card body as plain lines (BBCode only for the two headings).
-static func body_text(names: Array) -> String:
+static func compose_body(names: Array) -> String:
 	var parts: Array = []
 	parts.append(COPY.text("credits.note", ""))
 	parts.append("[i]%s[/i]" % COPY.text("credits.signed", "Nathan"))
@@ -57,6 +57,6 @@ func setup() -> void:
 func open_card() -> void:
 	setup()
 	_title.text = COPY.text("credits.title", "Credits")
-	_body.text = body_text(playtester_names())
+	_body.text = compose_body(playtester_names())
 	_btn_close.text = COPY.text("cabin.credits.close", "Close")
 	show_card()
