@@ -16,6 +16,7 @@ If two files disagree about a card, `catalog.json` is right.
 | `script-names.json` | Names that text can refer to by tag (Nib, Grandpa, the village...) | By hand | The game's text filler |
 | `lore.json` | Grandpa's journal entries, monster entries, letters | By hand (Jam and Nathan) | The journal and the trophy hall |
 | `keyword-defs.json` | Keyword pop-ups | The keyword editor | The game, the rules card |
+| `deal-answers.json` | The dealer's check: `traps` lists each rule-breaking monster with the item tags that answer it (`answers`: one item is enough; `pair`: two items are enough). `kinds` and `items` say which tags an item has, by its ability kind or by its id (`attack:N` and `block:N` mean N or more) | By hand | `scripts/deal_check.gd`, at the start of every dungeon |
 | `whats-new.json` | The "What's new" note at the cabin. Add a note with a new id at the top; every line must be true of the build | By hand | The cabin |
 | `sfx-map.json` | Which sound plays for which event or card | Audio tools; by hand | The sound player |
 | `cabin-layout.json` | Where things sit in the cabin rooms | The cabin layout editor | The cabin |

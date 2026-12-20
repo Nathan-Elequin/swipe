@@ -26,6 +26,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const DEAL_CHECK := preload("res://scripts/deal_check.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
@@ -7398,6 +7399,7 @@ func _campaign_grant_starter_six() -> void:
 			queue.append(lantern.duplicate(true))
 	if queue.is_empty():
 		return
+	_campaign_check_deal(queue)
 	if _qa_busy():
 		for it_qa in queue:
 			if hotbar.size() >= HAND_LIMIT:
@@ -7407,6 +7409,54 @@ func _campaign_grant_starter_six() -> void:
 		_sort_hotbar()
 		return
 	await _deal_opening_hand(queue)
+
+
+## The dealer checks the deal (scripts/deal_check.gd, data/deal-answers.json): a trap
+## monster with no answer in the opening hand quietly gets one, same rank, from the bag.
+## Never shown to the player; counted in play data so the real rate can be read.
+func _campaign_check_deal(queue: Array) -> void:
+	if _campaign == null or _latest_rig:
+		return
+	var table: Dictionary = DEAL_CHECK.load_table()
+	if table.is_empty():
+		return
+	var dealt: Array = []
+	for raw_q in queue:
+		dealt.append(str((raw_q as Dictionary).get("card_id", "")))
+	var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_items_of(_campaign.state)
+	var pool := {1: [], 2: [], 3: []}
+	for raw_id in item_pool:
+		var pid := str(raw_id)
+		var rank: int = DEAL_CHECK.rank_of(pid, items_by_id)
+		if pid == "smoke_bomb" or not pool.has(rank):
+			continue
+		var used: Variant = seen.get(str(rank), [])
+		if typeof(used) == TYPE_ARRAY and (used as Array).has(pid):
+			continue
+		(pool[rank] as Array).append(pid)
+	var monsters: Array = _delve_dungeon_ids().keys()
+	## Its own dice, so the game's random stream is the same with or without a swap.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([dealt, monsters])
+	var res: Dictionary = DEAL_CHECK.fix(
+		monsters, dealt, pool, table, items_by_id, _delve_held_counts().keys(), dice
+	)
+	var swaps: Array = res.get("swaps", [])
+	for raw_s in swaps:
+		var s: Dictionary = raw_s
+		var into := str(s.get("in", ""))
+		var made: Dictionary = _make_item(into)
+		_stamp_pack(made, _pack_tier_for(into, items_by_id, int(s.get("rank_in", 1))), "draft")
+		queue[int(s.get("index", 0))] = made.duplicate(true)
+	if not swaps.is_empty():
+		DEAL_CHECK.settle_bag(swaps, item_pool, seen)
+		_campaign.write()
+	_telem("deal_check", {
+		"area": CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state),
+		"acted": not swaps.is_empty(),
+		"swaps": swaps,
+		"left": res.get("left", []),
+	})
 
 
 func _sync_item_deal_deck() -> void:
