@@ -2082,7 +2082,7 @@ func _load_save() -> void:
 	hover_text_large = bool(d.get("hover_text_large", false))
 	key_labels = bool(d.get("key_labels", true))
 	item_words = str(d.get("item_words", "auto"))
-	if not item_words in ["auto", "on", "off"]:
+	if not (item_words in ["auto", "on", "off"]):
 		item_words = "auto"
 
 
