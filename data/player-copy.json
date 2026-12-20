@@ -2519,6 +2519,13 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.coach.big_choice",
+			"text": "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone.",
+			"where": "Rest room, first one of a real outing, once per save: what climbing home, going deeper and falling do to your items. Easy to retire: remove big_choice from the rest hints in the run coach."
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.milestone.25",
 			"text": "A quarter of his shelves! He'd have thrown a party. Then knocked something over at it.",
 			"where": "Homecoming that crosses 25% of the cabinet"
@@ -3513,6 +3520,27 @@
 			"key": "radio.title",
 			"text": "The {radio}",
 			"where": "Radio close-up headline"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.home",
+			"text": "Climb home from a rest room and every item in your hand comes with you.",
+			"where": "Rules card, The basics: climbing home"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.deeper",
+			"text": "Go deeper and your whole hand goes in the soup pot. Grandpa's Lantern stays.",
+			"where": "Rules card, The basics: going deeper"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.fall",
+			"text": "Fall in a fight and the items in your hand are lost.",
+			"where": "Rules card, The basics: falling in a fight"
 		},
 		{
 			"cat": "Extract",

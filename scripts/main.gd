@@ -951,6 +951,8 @@ var _soup_done: bool = false
 var _soup_cooking: bool = false
 var _soup_seed: int = 0
 var _soup_lesson_queued: bool = false
+## Nib's rest-room lesson (keep, soup, or lose the hand) is waiting for the room to go quiet.
+var _rest_lesson_queued: bool = false
 ## {hp, moves} you walked into the rest room with, until the free top-up has played.
 var _topup: Dictionary = {}
 var _topup_playing: bool = false
@@ -3422,6 +3424,7 @@ func _reset_run() -> void:
 	_soup_done = false
 	_soup_cooking = false
 	_soup_lesson_queued = false
+	_rest_lesson_queued = false
 	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
 		ability_slash.reset_slash_seen()
 	_rug_secret_in_run = false
@@ -5819,6 +5822,39 @@ func _sync_soup_room() -> void:
 	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot"):
 		_soup_lesson_queued = true
 		_play_soup_lesson.call_deferred()
+	if not _rest_lesson_queued and _rest_lesson_due() != "":
+		_rest_lesson_queued = true
+		_play_rest_lesson.call_deferred()
+
+
+func _rest_lesson_due() -> String:
+	if not _campaign_on or phase != "rest" or home_cabin == null or not home_cabin.has_method("needs_lesson"):
+		return ""
+	var said := {}
+	for hint in RUN_COACH.REST_HINTS:
+		if not home_cabin.needs_lesson("coach." + hint):
+			said[hint] = true
+	return RUN_COACH.rest_due({"said": said, "endless": _endless_run(), "in_tutorial": in_tutorial})
+
+
+## Once the room is quiet (the pot's own lesson, the top-up and any other line done).
+func _play_rest_lesson() -> void:
+	var quiet := false
+	for i in 3600:
+		if phase != "rest" or rope_exit == null or not rope_exit.visible:
+			_rest_lesson_queued = false
+			return
+		var pot_first: bool = _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot")
+		if i > 60 and not pot_first and not _topup_playing and not _soup_cooking and not rope_exit.lesson_open():
+			quiet = true
+			break
+		await get_tree().process_frame
+	var hint: String = _rest_lesson_due()
+	if not quiet or hint == "":
+		_rest_lesson_queued = false
+		return
+	home_cabin.mark_lesson_said("coach." + hint)
+	await rope_exit.say_lesson(RUN_COACH.keys(hint))
 
 
 ## The first time the portal is awake, Nib reads out what the pot is for. Waits for any

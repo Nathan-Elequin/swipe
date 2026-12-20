@@ -7,6 +7,10 @@ extends RefCounted
 
 const HINTS: Array[String] = ["skip_basics", "hand_full", "late_chain", "late_boss", "late_moves", "no_hover", "no_block", "no_move", "no_undo"]
 
+## Said in the rest room, not on the wheel, so kept apart from HINTS. Remove the id here
+## to retire it; nothing else depends on it.
+const REST_HINTS: Array[String] = ["big_choice"]
+
 ## Spins this session before each "you have never..." hint can fire.
 const SPINS_NO_HOVER := 2
 const SPINS_NO_BLOCK := 3
@@ -59,11 +63,24 @@ static func due(facts: Dictionary) -> String:
 	return ""
 
 
+## The first rest room of a real outing: what climbing home, going deeper and falling
+## do to the items in hand. Once per save; never in Endless or the tutorial.
+## facts: said: Dictionary (hint id -> true), endless: bool, in_tutorial: bool
+static func rest_due(facts: Dictionary) -> String:
+	if bool(facts.get("endless", false)) or bool(facts.get("in_tutorial", false)):
+		return ""
+	var said: Dictionary = facts.get("said", {})
+	for hint in REST_HINTS:
+		if not said.has(hint):
+			return hint
+	return ""
+
+
 ## Copy keys for a hint, in the order Nib says them.
 static func keys(hint: String) -> Array[String]:
 	if hint == "skip_basics":
 		return ["nib.coach.skip_basics.1", "nib.coach.skip_basics.2", "nib.coach.skip_basics.3"]
-	if HINTS.has(hint):
+	if HINTS.has(hint) or REST_HINTS.has(hint):
 		return ["nib.coach." + hint]
 	return []
 
@@ -116,6 +133,8 @@ static func fallback(key: String) -> String:
 			return "See those arrows? A Move steps you to a neighbor without a Spin. Three per dungeon, and you haven't spent one."
 		"nib.coach.no_undo":
 			return "Used the wrong thing? Undo takes it back, right up until something is Defeated."
+		"nib.coach.big_choice":
+			return "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone."
 	return ""
 
 
