@@ -70,13 +70,10 @@ func open_hub(can_continue: bool, _see_through: bool = false) -> void:
 	call_deferred("_focus_default")
 
 
-## Exported playtest build only — editor F5 still shows Middle Progress.
+## Test saves are for the authors: editor play only, never in any exported build
+## (Nathan, 2026-12-20). Was hidden only in the playtest export before.
 static func middle_progress_allowed() -> bool:
-	if OS.has_feature("editor"):
-		return true
-	if OS.has_feature("playtest"):
-		return false
-	return true
+	return DevFlag.on()
 
 
 ## Pure menu-visibility contract for selftests (no node tree required).
