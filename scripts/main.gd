@@ -10844,6 +10844,7 @@ func _sync_wheel_stats() -> void:
 			wheel[i]["immune_badge"] = _blood_diamond_immune_active(wheel[i])
 		else:
 			wheel[i]["immune_badge"] = false
+	_mark_imp_aims()
 	_sync_plague_poison()
 	_mark_vars()
 	_phantom_paint_covers()
@@ -41566,6 +41567,39 @@ func _imp_highest_targets() -> Array[int]:
 	return ties
 
 
+## Where this Imp will send you. Ties are rolled once and kept on the Imp
+## (by seat_uid) so the wheel's arrow and the real Move always agree.
+func _imp_aim_seat(imp: Dictionary) -> int:
+	var ties: Array[int] = _imp_highest_targets()
+	if ties.is_empty():
+		return -1
+	var want: int = int(imp.get("imp_aim_uid", -1))
+	for t in ties:
+		if want >= 0 and int(wheel[t].get("seat_uid", -1)) == want:
+			return t
+	var pick: int = ties[0]
+	if ties.size() > 1:
+		pick = ties[rng.randi_range(0, ties.size() - 1)]
+	imp["imp_aim_uid"] = int(wheel[pick].get("seat_uid", -1))
+	return pick
+
+
+## Show where each living Imp will send you, before you Spin onto it.
+func _mark_imp_aims() -> void:
+	for i in wheel.size():
+		if typeof(wheel[i]) == TYPE_DICTIONARY:
+			wheel[i]["imp_aim"] = false
+	for i in wheel.size():
+		var m: Dictionary = wheel[i]
+		if str(m.get("kind", "")) != "monster" or str(m.get("card_id", "")) != "imp":
+			continue
+		if int(m.get("hp", 0)) <= 0 or _is_silenced(m) or _monster_shrouded(m):
+			continue
+		var t: int = _imp_aim_seat(m)
+		if t >= 0 and t != i:
+			wheel[t]["imp_aim"] = true
+
+
 ## Real Spin only. Grappling Hook and a Damsel neighbor attack do not call this.
 ## Quiet Bell (silence) turns it off. Does not spend a Move.
 ## Returns true when the walk ended the fight (Bear Trap, death, or a corpse).
@@ -41583,12 +41617,10 @@ func _apply_imp_on_spin() -> bool:
 		return false
 	if _is_silenced(wheel[imp_i]) or int(wheel[imp_i].get("hp", 0)) <= 0:
 		return false
-	var ties: Array[int] = _imp_highest_targets()
-	if ties.is_empty():
+	## Same seat the wheel has been pointing at (see _mark_imp_aims).
+	var target: int = _imp_aim_seat(wheel[imp_i])
+	if target < 0:
 		return false
-	var target: int = ties[0]
-	if ties.size() > 1:
-		target = ties[rng.randi_range(0, ties.size() - 1)]
 	if target == imp_i:
 		return false
 	var dir: int = _imp_walk_dir(target)
