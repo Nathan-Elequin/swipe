@@ -96,7 +96,8 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 	var still: TextureRect = intro.find_child("IntroStill", true, false) as TextureRect
 	failed = _check(rows, failed, "still.exists", still != null, "") or failed
 	if still != null:
-		failed = _check(rows, failed, "still.visible", still.is_visible_in_tree(), "") or failed
+		## Hidden during title beats — dark frame letterbox matches the mockup.
+		failed = _check(rows, failed, "still.hidden", not still.visible, str(still.visible)) or failed
 		var sz: Vector2 = still.size
 		var w_ok: bool = absf(sz.x - 1176.0) <= 24.0
 		var h_ok: bool = absf(sz.y - 736.0) <= 24.0 or absf(sz.y - 730.0) <= 24.0
@@ -108,32 +109,49 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 	var preview_ok := title != null and bool(title.get("preview_mode"))
 	failed = _check(rows, failed, "subviewport.preview_mode", preview_ok, "") or failed
 
-	var host_sv: SubViewportContainer = intro.find_child("IntroPreviewHost", true, false) as SubViewportContainer
-	failed = _check(rows, failed, "subviewport.host", host_sv != null, "") or failed
-	if host_sv != null:
+	var host_tr: TextureRect = intro.find_child("IntroPreviewHost", true, false) as TextureRect
+	failed = _check(rows, failed, "subviewport.host", host_tr != null, "") or failed
+	var sv: SubViewport = intro.find_child("IntroPreviewViewport", true, false) as SubViewport
+	failed = _check(rows, failed, "subviewport.node", sv != null, "") or failed
+	if sv != null:
 		failed = _check(
 			rows,
 			failed,
-			"subviewport.half_size",
-			absf(host_sv.size.x - 840.0) <= 8.0 and absf(host_sv.size.y - 520.0) <= 8.0,
-			str(host_sv.size)
+			"subviewport.full_size",
+			sv.size.x == 1680 and sv.size.y == 1040,
+			str(sv.size)
+		) or failed
+	if host_tr != null:
+		## Half-size blit of the full-res viewport (840×520, nearest).
+		failed = _check(
+			rows,
+			failed,
+			"subviewport.half_blit",
+			absf(host_tr.size.x - 840.0) <= 8.0 and absf(host_tr.size.y - 520.0) <= 8.0,
+			str(host_tr.size)
 		) or failed
 		failed = _check(
 			rows,
 			failed,
 			"subviewport.nearest",
-			host_sv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
-			str(host_sv.texture_filter)
+			host_tr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			str(host_tr.texture_filter)
 		) or failed
-		failed = _check(rows, failed, "subviewport.stretch", host_sv.stretch, "") or failed
+		failed = _check(
+			rows,
+			failed,
+			"subviewport.has_texture",
+			host_tr.texture != null,
+			""
+		) or failed
 		var want_x: float = (1176.0 - 840.0) * 0.5
 		var want_y: float = (736.0 - 520.0) * 0.5
 		failed = _check(
 			rows,
 			failed,
 			"subviewport.centered",
-			absf(host_sv.position.x - want_x) <= 8.0 and absf(host_sv.position.y - want_y) <= 8.0,
-			str(host_sv.position)
+			absf(host_tr.position.x - want_x) <= 8.0 and absf(host_tr.position.y - want_y) <= 8.0,
+			str(host_tr.position)
 		) or failed
 
 	intro.queue_free()

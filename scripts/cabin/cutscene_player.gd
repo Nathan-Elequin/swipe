@@ -359,9 +359,10 @@ func _make_panels(p_kind: String, opts: Dictionary = {}) -> Array:
 		]
 	var panels: Array = [
 		## Direction A: characters baked into the still. No candle full-panel swap (old frames
-		## are pre-A art). Rain overlays still read on the loft window / open doorway.
-		{"tex": "cutscenes/intro_p1.png", "lines": [{"key": "intro.p1", "nib": false}], "hold": 6.0, "fx": "rain_window", "motion": "push_in"},
-		{"tex": "cutscenes/intro_p2.png", "lines": [{"key": "intro.p2", "nib": false}, {"key": "intro.p2_nib", "nib": true}], "hold": 6.0, "fx": "rain_full", "motion": "", "knock": true},
+		## are pre-A art). Rain overlays off — new window/doorway openings do not align with
+		## the old rain sprite (streaks landed on the wall). p2 already has rain in the art.
+		{"tex": "cutscenes/intro_p1.png", "lines": [{"key": "intro.p1", "nib": false}], "hold": 6.0, "fx": "", "motion": "push_in"},
+		{"tex": "cutscenes/intro_p2.png", "lines": [{"key": "intro.p2", "nib": false}, {"key": "intro.p2_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": "", "knock": true},
 		{"tex": "cutscenes/intro_p3.png", "anim": "cutscenes/intro_p3_seal", "lines": [{"key": "intro.p3", "nib": false}, {"key": "intro.p3_nib", "nib": true}], "hold": 7.0, "fx": "", "motion": "nudge_up", "sting": "sting.intro", "will_text": true},
 	]
 	## First-run road frame owns p4 approach + ambush. Replay keeps walk-home + live arrive.

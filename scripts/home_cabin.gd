@@ -1423,13 +1423,16 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	_hero.z_index = 6
 	_hero.flip_h = false
 	_hero.visible = true
-	## Porch left of the closed door (door native origin 236,134).
-	_place_hero(Vector2(208, 175))
+	## Both on the doorstep in front of the closed door (matched to fixed_arrive).
+	## Door native origin 236,134 size 52×66. Sprout idle sheet faces right (profile);
+	## Nib idle faces the viewer — same sheets as the approved mockup placement.
+	_place_hero(Vector2(225, 156))
 	_set_hero_frame("hero_idle_blink", 0)
 	_ensure_arrive_nib()
 	_arrive_nib.visible = true
 	_arrive_nib.z_index = 6
-	_arrive_nib.position = _pt(248, 168)
+	_arrive_nib.scale = Vector2.ONE
+	_arrive_nib.position = _pt(270, 156)
 	if _arrive_nib.sprite_frames and _arrive_nib.sprite_frames.has_animation("idle"):
 		_arrive_nib.play("idle")
 
