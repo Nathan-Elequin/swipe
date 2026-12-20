@@ -555,6 +555,10 @@ var _watch_skip_thorns: bool = false
 var _goblin_riot_active: bool = false
 ## Riot glaive / lunge playback (80% faster). Separate from the transform flag.
 var _goblin_riot_anim: bool = false
+## Goblin Evasive hits inside the current Riot (reset each Riot, not each Queen).
+var _goblin_riot_evasive_n: int = 0
+## Duration scale for the current Riot seat when it is a Goblin (1.0 otherwise).
+var _goblin_riot_evasive_ds: float = 1.0
 ## Nested Attack packets (Prism Refract, cleave, Pocketwatch). HP applies now; deaths wait until 0.
 var _defer_slay: int = 0
 var _hypno_src: int = -1
@@ -4131,11 +4135,11 @@ func _open_campaign_map() -> void:
 		var focus_pool: String = str(home_cabin.consume_map_focus_pool())
 		if focus_pool != "":
 			map_opts["focus_pool"] = focus_pool
-	## Grandpa's dare for the next outing, pinned to the sheet.
+	## Grandpa's dare for the next outing (armed here; map no longer pins a slip).
 	if home_cabin != null and home_cabin.has_method("current_dare"):
 		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
 		map_opts["dare"] = RUN_DARES.text_of(dare_id)
-	## Today's mountain, while its deal is the one waiting.
+	## Today's mountain while its deal is waiting (map no longer pins a slip).
 	if home_cabin != null and str(home_cabin.get("daily_armed")) == DAILY_MOUNTAIN.today_key():
 		map_opts["daily"] = DAILY_MOUNTAIN.label(str(home_cabin.get("daily_armed")))
 	## Web: freeze cabin fire/lantern/pulses under the map scrim (idle CPU).
@@ -14147,6 +14151,8 @@ func _on_spin() -> void:
 		await _commit_after_item_use()
 	items_used_this_combat = 0
 	_harpy_player_click = false
+	_goblin_riot_evasive_n = 0
+	_goblin_riot_evasive_ds = 1.0
 	if _item_resolve_depth <= 0:
 		_after_item_use_armed = false
 	last_item_atk = 0
@@ -24408,10 +24414,12 @@ func _goblin_queen_play_riot(qi: int) -> void:
 
 
 func _goblin_queen_attack_dur(base: float = 1.0) -> float:
-	## 80% faster = duration / 1.8.
+	## 80% faster = duration / 1.8. Goblin Evasive seats also stack Riot accel.
+	var d: float = base
 	if _goblin_riot_anim or _goblin_riot_active:
-		return maxf(0.125, base / 1.8)
-	return base
+		d = maxf(0.125, base / 1.8)
+	d *= _goblin_riot_evasive_ds
+	return maxf(0.04, d)
 
 
 func _goblin_queen_play_hit_at(at: Vector2) -> void:
@@ -24514,16 +24522,24 @@ func _goblin_queen_hit_seat(qi: int, dest: int) -> void:
 	if int(wheel[dest].get("hp", 0)) <= 0:
 		return
 	var snap: int = int(wheel[qi].get("atk", 0))
+	var evasive: bool = str(wheel[dest].get("card_id", "")) == "goblin" and _atk_immune(wheel[dest])
+	var evasive_ds: float = 1.0
+	if evasive:
+		evasive_ds = JUICE.goblin_riot_evasive_dur_scale(_goblin_riot_evasive_n)
 	_watch_thorns_seat = qi
 	_goblin_riot_active = true
+	_goblin_riot_evasive_ds = evasive_ds
 	_goblin_queen_play_hit(dest)
 	await _watch_attack(qi, dest, snap, 1, {})
+	_goblin_riot_evasive_ds = 1.0
 	_goblin_riot_active = false
 	_watch_thorns_seat = -1
 	_hide_hypno()
-	## Next seat ~28 ms later (80% faster than the old 50 ms gap).
+	if evasive:
+		_goblin_riot_evasive_n += 1
+	## Next seat ~28 ms later (80% faster than the old 50 ms gap), then Evasive accel.
 	if get_tree() and not _qa_instant():
-		await get_tree().create_timer(0.028).timeout
+		await get_tree().create_timer(0.028 * evasive_ds).timeout
 
 
 func _goblin_queen_attack_player(qi: int) -> void:
@@ -24570,9 +24586,14 @@ func _goblin_queen_sweep(qi: int) -> void:
 func _goblin_queen_riot_after_use() -> void:
 	if phase != "fighting":
 		return
+	_goblin_riot_evasive_n = 0
+	_goblin_riot_evasive_ds = 1.0
 	var queens: Array[int] = []
+	var goblin_hits: int = 0
 	for i in range(wheel.size()):
 		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) == "goblin" and int(s.get("hp", 0)) > 0:
+			goblin_hits += 1
 		if str(s.get("card_id", "")) != "goblin_queen":
 			continue
 		if int(s.get("hp", 0)) <= 0:
@@ -24582,10 +24603,12 @@ func _goblin_queen_riot_after_use() -> void:
 		queens.append(i)
 	if queens.is_empty():
 		return
+	_slash_long_repeat_begin(goblin_hits)
 	## Stable pass order when two Queens share a wheel.
 	var ordered: Array[int] = _order_clockwise(queens)
 	for qi in ordered:
 		if phase != "fighting":
+			_slash_long_repeat_end()
 			return
 		if qi < 0 or qi >= wheel.size():
 			continue
@@ -24595,6 +24618,7 @@ func _goblin_queen_riot_after_use() -> void:
 		if int(q.get("hp", 0)) <= 0 or _is_silenced(q):
 			continue
 		await _goblin_queen_sweep(qi)
+	_slash_long_repeat_end()
 
 
 func _try_triclops_bail(index: int) -> bool:
@@ -28279,9 +28303,10 @@ func _after_item_resolved(it: Dictionary) -> void:
 	if facing_index < 0 or facing_index >= wheel.size():
 		return
 	await _run_dead_sweep()
-	## Goblin Queen Riot: after the item's own effects and slays fully resolve.
-	## Runs even if the faced seat already died — she Riots wherever she sits.
-	if _clicked_item_counts_as_use(it):
+	## Goblin Queen Riot: after a player (or Oligarch) counted Use fully resolves.
+	## Same click gate as Harpy Impatient — Spin / Move / Boulder / leftover
+	## `_after_item_resolved` from a prior fight must not start a Riot.
+	if _harpy_counts_item_use(it):
 		await _goblin_queen_riot_after_use()
 	if hp <= 0 or phase != "fighting":
 		return
@@ -31257,7 +31282,10 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			return false
 		if immune:
 			_log("var", "no HP loss" if immune_lich else "no ATK dmg")
-			await _announce_slice(index, _slice_hp_pos(index))
+			var immune_ds: float = 1.0
+			if _goblin_riot_active and immune_goblin:
+				immune_ds = _goblin_riot_evasive_ds
+			await _announce_slice(index, _slice_hp_pos(index), false, true, immune_ds)
 			if immune_lich:
 				last_atk_line = "0  →  %s HP %s" % [m.get("name", "Lich"), m.get("hp", 0)]
 			else:

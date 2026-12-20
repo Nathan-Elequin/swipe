@@ -385,6 +385,18 @@ static func wrecking_dur_scale(rep_index: int, _floor_scale: float = 0.0) -> flo
 	return 1.0 / wrecking_speed_scale(rep_index)
 
 
+## Goblin Queen Riot vs Goblin Evasive: first Goblin in this Riot is 1.0x,
+## then each later Goblin is 150% faster than the previous (speed × 2.5).
+static func goblin_riot_evasive_speed_scale(rep_index: int) -> float:
+	return pow(2.5, float(maxi(0, rep_index)))
+
+
+static func goblin_riot_evasive_dur_scale(rep_index: int) -> float:
+	if rep_index <= 0:
+		return 1.0
+	return 1.0 / goblin_riot_evasive_speed_scale(rep_index)
+
+
 ## Scale a base beat by `repeat_dur_scale`, never below `min_s`.
 static func scaled_beat(base_s: float, rep_index: int, min_s: float = 0.04) -> float:
 	return maxf(min_s, base_s * repeat_dur_scale(rep_index))

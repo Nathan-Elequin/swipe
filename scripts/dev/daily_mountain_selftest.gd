@@ -53,15 +53,17 @@ func _initialize() -> void:
 	main.in_delve = false
 	cabin.daily_armed = ""
 	cabin.daily_last = ""
-	## Opening the map on a new day rolls that day's deal and pins the slip.
+	## Opening the map on a new day rolls that day's deal (no map slip anymore).
 	main._open_campaign_map()
 	for i in 20:
 		await process_frame
 	if cabin.daily_armed != "2026-12-15":
 		_fail("opening the map did not set out today's mountain (armed '%s')" % cabin.daily_armed)
-	var slip: String = main.campaign_map.held_map().daily_slip_text()
-	if slip.find("15 December") < 0:
-		_fail("the map slip does not name the day: '%s'" % slip)
+	var held_map = main.campaign_map.held_map()
+	if held_map.daily_slip_text().strip_edges() != "":
+		_fail("the map still shows a today's-mountain slip: '%s'" % held_map.daily_slip_text())
+	if held_map.get_node_or_null("Sheet/DailySlip") != null:
+		_fail("DailySlip node is still on the map sheet")
 	var first: String = _deal_text()
 	if first.length() < 8:
 		_fail("no deal was rolled")

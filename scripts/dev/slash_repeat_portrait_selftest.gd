@@ -80,5 +80,6 @@ func _check_wiring() -> bool:
 	failed = _check(failed, "wrecking begins long repeat", main_src.find("_slash_long_repeat_begin(cap)") >= 0) or failed
 	failed = _check(failed, "shark begins long repeat", main_src.find("_slash_long_repeat_begin(5)") >= 0) or failed
 	failed = _check(failed, "resolve hits begin long repeat", main_src.find("_slash_long_repeat_begin(hits)") >= 0) or failed
+	failed = _check(failed, "goblin riot begins long repeat", main_src.find("_slash_long_repeat_begin(goblin_hits)") >= 0) or failed
 	failed = _check(failed, "play() skips long-repeat slashes", slash_src.find("should_skip_monster_slash(") >= 0) or failed
 	return failed

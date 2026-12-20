@@ -57,6 +57,10 @@ func _check_scale_math() -> bool:
 	failed = _check(failed, "JuiceCombat instance has repeat_dur_scale", juice_inst.has_method("repeat_dur_scale")) or failed
 	failed = _check(failed, "JuiceCombat instance has scaled_beat", juice_inst.has_method("scaled_beat")) or failed
 	failed = _check(failed, "JuiceCombat instance has should_announce_multi_swing", juice_inst.has_method("should_announce_multi_swing")) or failed
+	failed = _check(failed, "goblin_riot_evasive_dur_scale(0) == 1.0", is_equal_approx(JUICE.goblin_riot_evasive_dur_scale(0), 1.0)) or failed
+	failed = _check(failed, "goblin_riot_evasive_dur_scale(1) == 0.4", is_equal_approx(JUICE.goblin_riot_evasive_dur_scale(1), 0.4)) or failed
+	failed = _check(failed, "goblin_riot_evasive_dur_scale(2) == 0.16", is_equal_approx(JUICE.goblin_riot_evasive_dur_scale(2), 0.16)) or failed
+	failed = _check(failed, "goblin_riot_evasive_speed_scale(1) == 2.5", is_equal_approx(JUICE.goblin_riot_evasive_speed_scale(1), 2.5)) or failed
 	return failed
 
 
