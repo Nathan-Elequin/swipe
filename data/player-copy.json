@@ -11,6 +11,48 @@
 			"where": "Line when the next dungeon holds more dangerous monsters"
 		},
 		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.clean",
+			"text": "Most dungeons with no HP lost: {n}",
+			"where": "Personal best: dungeons cleared in one outing without losing HP (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.dungeons",
+			"text": "Most dungeons in one outing: {n}",
+			"where": "Personal best: dungeons cleared in one outing (journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.endless",
+			"text": "Deepest Endless dungeon: {n}",
+			"where": "Personal best: deepest dungeon reached in Endless (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.items",
+			"text": "Most items brought home: {n}",
+			"where": "Personal best: items brought home in one outing (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.spins",
+			"text": "Fewest Spins, {area}: {n}",
+			"where": "Personal best: fewest Spins to clear a dungeon in an area (journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.streak",
+			"text": "Most homecomings in a row: {n}",
+			"where": "Personal best: outings in a row that came home (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "board.continue",
@@ -178,6 +220,13 @@
 			"key": "cabin.brag.met",
 			"text": "Monsters met: {n} of {total}",
 			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.brag.more",
+			"text": "Fewest Spins are in the journal, under Outings.",
+			"where": "Brag-o-Meter card, last line, once a fewest-Spins best is on file"
 		},
 		{
 			"cat": "Cabin",
@@ -2008,6 +2057,27 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.bests.about",
+			"text": "Kept for good. Beat one and the postcard says so.",
+			"where": "Journal, Outings tab, Bests page, under the title"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.bests.none",
+			"text": "No bests yet. Clear a dungeon and come back.",
+			"where": "Journal, Outings tab, Bests page, nothing on file"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.bests.title",
+			"text": "Bests",
+			"where": "Journal, Outings tab: the Bests page title and its line in the list"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.close",
 			"text": "Close the book",
 			"where": "Journal close button"
@@ -3435,6 +3505,20 @@
 			"author_lock": true,
 			"locked_at": "2026-11-05",
 			"where": "Playtest chip"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "postcard.best",
+			"text": "New best: {best}",
+			"where": "Postcard line when one personal best was broken this outing"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "postcard.bests",
+			"text": "New bests: {bests}",
+			"where": "Postcard line when several personal bests were broken this outing"
 		},
 		{
 			"cat": "Radio",

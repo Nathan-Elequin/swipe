@@ -8,6 +8,7 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
+const BESTS := preload("res://scripts/run_bests.gd")
 
 const KEEP := 10
 ## Best first: the rarer the moment, the more it is worth remembering.
@@ -61,6 +62,8 @@ static func build(f: Dictionary) -> Dictionary:
 		"face_kind": "item" if str(f.get("face_kind", "")) == "item" else "monster",
 		## The day, when this outing was that day's shared mountain ("" otherwise).
 		"daily": str(f.get("daily", "")) if DAILY.is_key(str(f.get("daily", ""))) else "",
+		## Personal bests broken on this outing (scripts/run_bests.gd), best first.
+		"bests": BESTS.sort_broken(f.get("bests", [])),
 	}
 	if not DARES.exists(str(rec["dare"])):
 		rec["dare"] = ""
@@ -197,6 +200,9 @@ static func lines(rec: Dictionary) -> Array[String]:
 	var mt: String = moment_text(str(rec.get("moment", "")))
 	if mt != "":
 		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
+	var best: String = BESTS.postcard_line(rec.get("bests", []))
+	if best != "":
+		out.append(best)
 	var dare: String = str(rec.get("dare", ""))
 	if dare != "":
 		var words: String = DARES.text_of(dare)

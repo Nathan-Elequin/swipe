@@ -1,6 +1,7 @@
 extends Control
 ## Bestiary / Curiosities / Will / Outings. Never prints the word Tier.
-## Outings: the last ten trips, one per page turn, then the sheet of Grandpa's dares.
+## Outings: the last ten trips, one per page turn, then the sheet of Grandpa's dares,
+## then the Bests page (personal bests, kept for good).
 
 signal closed
 signal replay_intro
@@ -11,6 +12,7 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const PX := 4.0
 
 var cabin
@@ -542,17 +544,17 @@ func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
 	return l
 
 
-## How many pages the Outings tab has: one per outing kept, plus the dare sheet.
+## How many pages the Outings tab has: one per outing kept, the dare sheet, the Bests.
 func outing_pages() -> int:
-	return (cabin.run_history.size() if cabin else 0) + 1
+	return (cabin.run_history.size() if cabin else 0) + 2
 
 
 ## The Outings tab. Left page: the list, with the open one marked. Right page: that
-## outing as its postcard reads, or the dare sheet on the last page.
+## outing as its postcard reads, then the dare sheet, then the Bests on the last page.
 func _refresh_outings() -> void:
 	var history: Array = cabin.run_history if cabin else []
 	var stamps: Dictionary = cabin.dare_stamps if cabin else {}
-	var pages: int = history.size() + 1
+	var pages: int = history.size() + 2
 	page = clampi(page, 0, pages - 1)
 	var soft: String = KIT.MUTED_INK.to_html(false)
 	var left: PackedStringArray = []
@@ -567,7 +569,9 @@ func _refresh_outings() -> void:
 			done += 1
 	var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
 	left.append("")
-	left.append("[b]%s[/b]" % dare_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, dare_head])
+	left.append("[b]%s[/b]" % dare_head if page == history.size() else "[color=#%s]%s[/color]" % [soft, dare_head])
+	var bests_head: String = COPY.text("journal.bests.title", "")
+	left.append("[b]%s[/b]" % bests_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, bests_head])
 	_out_left.text = "\n".join(left)
 	## The picture in the frame: who beat you, the last Boss you beat, or a find.
 	_portrait.visible = false
@@ -592,6 +596,15 @@ func _refresh_outings() -> void:
 		for i in rows.size():
 			right.append("[i]%s[/i]" % rows[i] if i == rows.size() - 1 else rows[i])
 		_out_right.text = "\n\n".join(right)
+	elif page == pages - 1:
+		right.append("[b]%s[/b]" % bests_head)
+		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.about", "")])
+		right.append("")
+		var rows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
+		if rows.is_empty():
+			right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.none", "")])
+		right.append_array(PackedStringArray(rows))
+		_out_right.text = "\n".join(right)
 	else:
 		right.append("[b]%s[/b]" % COPY.text("journal.dares.title", "Grandpa's dares"))
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.dares.about", "One is pinned to the map each outing. They pay in bragging rights only.")])
