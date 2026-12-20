@@ -6,6 +6,7 @@ const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 signal continued
 signal backed
@@ -1143,7 +1144,7 @@ func _process(delta: float) -> void:
 	_arm = maxf(0.0, _arm - delta)
 	_idle += delta
 	if _typing:
-		_type_acc += delta * TYPE_CPS
+		_type_acc += delta * COMFORT.talk_cps_for(self, TYPE_CPS)
 		while _type_acc >= 1.0 and _type_shown < _type_full.length():
 			_type_acc -= 1.0
 			_type_shown += 1

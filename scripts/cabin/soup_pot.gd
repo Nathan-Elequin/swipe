@@ -14,6 +14,7 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 const ART := "res://assets/dungeon/home/soup/"
 const PX := 4.0
@@ -777,6 +778,8 @@ func _nudge_pick() -> void:
 
 
 func _shake_room() -> void:
+	if not COMFORT.screen_shake_on(self):
+		return
 	var home: Vector2 = room.position
 	var tw := _tween()
 	for k in 7:

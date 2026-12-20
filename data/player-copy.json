@@ -7489,6 +7489,83 @@
 			"draft": true
 		},
 		{
+			"cat": "Settings",
+			"key": "settings.mute.off",
+			"text": "Mute all sound: off",
+			"where": "Settings toggle: one switch for all sound",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.mute.on",
+			"text": "Mute all sound: on",
+			"where": "Settings toggle: one switch for all sound",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.normal",
+			"text": "Text size: Normal",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.large",
+			"text": "Text size: Large",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.larger",
+			"text": "Text size: Larger",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.slow",
+			"text": "Talk speed: Slow",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.normal",
+			"text": "Talk speed: Normal",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.fast",
+			"text": "Talk speed: Fast",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.instant",
+			"text": "Talk speed: Instant",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.screen_shake.on",
+			"text": "Screen shake: on",
+			"where": "Settings toggle. Reduce motion also stops it",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.screen_shake.off",
+			"text": "Screen shake: off",
+			"where": "Settings toggle. Reduce motion also stops it",
+			"draft": true
+		},
+		{
 			"cat": "Playtest",
 			"key": "playtest.tier.quick.biome",
 			"text": "Verdant Hollow",

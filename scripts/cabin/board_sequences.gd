@@ -15,6 +15,7 @@ const SPLASH := preload("res://scripts/ui/biome_splash.gd")
 const PATH_LINE := preload("res://scripts/cabin/map_path_line.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const PORTAL_VIS := preload("res://scripts/cabin/portal_visuals.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 const RUMBLE_S := 1.4
 const START_BANNER_BOTTOM := Vector2(945, 217)
@@ -251,7 +252,8 @@ func _play_rumble() -> void:
 		shake_target = cabin.get("_int_root")
 	elif cabin != null and cabin is Node2D:
 		shake_target = cabin
-	if reduce_motion:
+	## Screen shake off works like Reduce motion here: the room dims instead of shaking.
+	if reduce_motion or not COMFORT.screen_shake_on(cabin if cabin is Node else self):
 		## Dim pulse instead of shake / dust.
 		var tween_host: Node = self
 		if cabin is Node and (cabin as Node).is_inside_tree():

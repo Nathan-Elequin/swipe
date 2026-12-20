@@ -8,6 +8,7 @@ signal tally_finished
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const GOLD := Color("e8c36a")
 const CREAM := Color("f0e6d8")
 const INK := Color("100e0c")
@@ -473,6 +474,8 @@ func _quad_bezier(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
 
 
 func _shake_screen(px: float, dur: float) -> void:
+	if not COMFORT.screen_shake_on(self):
+		return
 	if _shake_tw:
 		_shake_tw.kill()
 	_shake_host.position = Vector2.ZERO

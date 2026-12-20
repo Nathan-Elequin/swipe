@@ -7,6 +7,7 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
 const PX := 4.0
 const CPS := 40.0
+const COMFORT := preload("res://scripts/comfort.gd")
 const FADE_S := 0.35
 const SKIP_FADE_S := 0.3
 
@@ -626,7 +627,7 @@ func _tick_panel_anim(delta: float) -> void:
 func _tick_typing(delta: float) -> void:
 	if not _typing or _web_wait:
 		return
-	_acc += delta * CPS
+	_acc += delta * COMFORT.talk_cps_for(self, CPS)
 	var add: int = int(_acc)
 	if add <= 0:
 		return

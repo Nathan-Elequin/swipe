@@ -14,6 +14,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const PX := 4.0
 
 const ROW_W := 512.0
@@ -33,6 +34,10 @@ var _btn_speed: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
 var _btn_fullscreen: Button
+var _btn_mute: Button
+var _btn_text_size: Button
+var _btn_talk_speed: Button
+var _btn_shake: Button
 var _btn_sound: Button
 var _btn_video: Button
 var _sliders: Dictionary = {} ## which -> VolumeSlider
@@ -78,6 +83,9 @@ func _build() -> void:
 	_btn_video.pressed.connect(_on_video)
 	_rows.add_child(_btn_video)
 	_hook_hover(_btn_video)
+
+	## One switch for all sound, on the first page so it is one click from Esc.
+	_btn_mute = _toggle_row(_mute_text(), _on_mute)
 
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -140,6 +148,13 @@ func _build() -> void:
 	_rows.add_child(_btn_fullscreen)
 	_hook_hover(_btn_fullscreen)
 
+	## Comfort: every word in the game larger (scripts/ui/text_size.gd).
+	_btn_text_size = _toggle_row(_text_size_text(), _on_text_size)
+	## Comfort: how fast Nib's lines type out.
+	_btn_talk_speed = _toggle_row(_talk_speed_text(), _on_talk_speed)
+	## Comfort: whole-screen shakes, apart from Reduce motion.
+	_btn_shake = _toggle_row(_shake_text(), _on_shake)
+
 	for pair in [
 		["Master", "pause.master"],
 		["Music", "pause.music"],
@@ -165,6 +180,17 @@ func _build() -> void:
 	add_child(_btn_back)
 	_hook_hover(_btn_back)
 	_apply_page()
+
+
+func _toggle_row(text: String, cb: Callable) -> Button:
+	var b: Button = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	b.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	b.size = Vector2(ROW_W, ROW_H)
+	b.text = text
+	b.pressed.connect(cb)
+	_rows.add_child(b)
+	_hook_hover(b)
+	return b
 
 
 func page() -> String:
@@ -206,6 +232,8 @@ func _apply_page() -> void:
 		_btn_sound.visible = on_main
 	if _btn_video:
 		_btn_video.visible = on_main
+	if _btn_mute:
+		_btn_mute.visible = on_main
 	if _btn_sparkles:
 		_btn_sparkles.visible = on_video
 	if _btn_invert:
@@ -220,12 +248,16 @@ func _apply_page() -> void:
 		_btn_key_labels.visible = on_video
 	if _btn_fullscreen:
 		_btn_fullscreen.visible = on_video
+	for b in [_btn_text_size, _btn_talk_speed, _btn_shake]:
+		if b:
+			b.visible = on_video
 	for sl in _sliders.values():
 		if sl is Control:
 			(sl as Control).visible = on_sound
 	if _btn_back:
 		_btn_back.visible = on_sound or on_video or show_back
 		_layout_back()
+	_fit_above_back()
 
 
 func _layout_back() -> void:
@@ -242,6 +274,24 @@ func set_back_position(pos: Vector2) -> void:
 	_custom_back_pos = true
 	if _btn_back:
 		_btn_back.position = pos
+	_fit_above_back()
+
+
+## The title screen pins Back to one spot. A long page squeezes its rows to stay above it.
+## (The Esc menu lays the rows out itself with layout_rows.)
+func _fit_above_back() -> void:
+	if not _custom_back_pos or _btn_back == null:
+		return
+	var n: int = visible_row_count()
+	if n <= 0:
+		return
+	var avail: float = _btn_back.position.y - 12.0
+	var gap: float = ROW_SEP
+	var h: float = minf(ROW_H, (avail - gap * float(n - 1)) / float(n))
+	if h < 40.0:
+		gap = 2.0
+		h = maxf(40.0, (avail - gap * float(n - 1)) / float(n))
+	layout_rows(h, gap)
 
 
 func layout_rows(row_h: float, gap: float) -> void:
@@ -293,7 +343,7 @@ func volume_slider(which: String) -> VolumeSlider:
 
 
 func toggle_buttons() -> Array:
-	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_fullscreen]
+	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_fullscreen, _btn_text_size, _btn_talk_speed, _btn_shake]
 
 
 func apply_toggle_labels() -> void:
@@ -320,6 +370,14 @@ func apply_toggle_labels() -> void:
 		_btn_key_labels.text = _key_labels_text()
 	if _btn_fullscreen:
 		_btn_fullscreen.text = _fullscreen_text()
+	if _btn_mute:
+		_btn_mute.text = _mute_text()
+	if _btn_text_size:
+		_btn_text_size.text = _text_size_text()
+	if _btn_talk_speed:
+		_btn_talk_speed.text = _talk_speed_text()
+	if _btn_shake:
+		_btn_shake.text = _shake_text()
 	if _btn_sound:
 		_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
 	if _btn_video:
@@ -428,6 +486,72 @@ func _hover_text_text() -> String:
 func _on_hover_text() -> void:
 	if _audio != null and _audio.has_method("set_hover_text_large"):
 		_audio.set_hover_text_large(not hover_text_large())
+	apply_toggle_labels()
+
+
+func muted() -> bool:
+	return _audio != null and "muted" in _audio and bool(_audio.muted)
+
+
+func _mute_text() -> String:
+	if muted():
+		return COPY.text("settings.mute.on", "Mute all sound: on")
+	return COPY.text("settings.mute.off", "Mute all sound: off")
+
+
+func _on_mute() -> void:
+	if _audio != null and _audio.has_method("set_muted"):
+		_audio.set_muted(not muted())
+	apply_toggle_labels()
+
+
+func text_size() -> int:
+	if _audio != null and "text_size" in _audio:
+		return COMFORT.clean_text_size(int(_audio.text_size))
+	return 0
+
+
+func _text_size_text() -> String:
+	var i: int = text_size()
+	return COPY.text(COMFORT.TEXT_KEYS[i], COMFORT.TEXT_WORDS[i])
+
+
+func _on_text_size() -> void:
+	if _audio != null and _audio.has_method("set_text_size"):
+		_audio.set_text_size(COMFORT.next_text_size(text_size()))
+	apply_toggle_labels()
+
+
+func talk_speed() -> int:
+	if _audio != null and "talk_speed" in _audio:
+		return COMFORT.clean_talk_speed(int(_audio.talk_speed))
+	return COMFORT.TALK_NORMAL
+
+
+func _talk_speed_text() -> String:
+	var i: int = talk_speed()
+	return COPY.text(COMFORT.TALK_KEYS[i], COMFORT.TALK_WORDS[i])
+
+
+func _on_talk_speed() -> void:
+	if _audio != null and _audio.has_method("set_talk_speed"):
+		_audio.set_talk_speed(COMFORT.next_talk_speed(talk_speed()))
+	apply_toggle_labels()
+
+
+func screen_shake() -> bool:
+	return _audio == null or not ("screen_shake" in _audio) or bool(_audio.screen_shake)
+
+
+func _shake_text() -> String:
+	if screen_shake():
+		return COPY.text("settings.screen_shake.on", "Screen shake: on")
+	return COPY.text("settings.screen_shake.off", "Screen shake: off")
+
+
+func _on_shake() -> void:
+	if _audio != null and _audio.has_method("set_screen_shake"):
+		_audio.set_screen_shake(not screen_shake())
 	apply_toggle_labels()
 
 
