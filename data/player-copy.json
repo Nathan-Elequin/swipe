@@ -2287,6 +2287,307 @@
 			"locked_at": "2026-11-05"
 		},
 		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.exact",
+			"text": "Exact!",
+			"where": "Banner: a hit that leaves a monster with exactly 0 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.overkill",
+			"text": "Overkill!",
+			"where": "Banner: a hit 5 or more past what the monster needed"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_blocked",
+			"text": "Boss blocked!",
+			"where": "Banner: Block stops every hit of a Boss's swing"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.last_heart",
+			"text": "Cleared on your last heart!",
+			"where": "Banner: a dungeon cleared on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.combo",
+			"text": "Combo!",
+			"where": "Banner: the third item used in one fight makes the kill"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.big_combo",
+			"text": "Big combo!",
+			"where": "Banner: the fourth or later item used in one fight makes the kill"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.two_for_one",
+			"text": "Two for one!",
+			"where": "Banner: one item use defeats two monsters"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.clean_sweep",
+			"text": "Clean sweep!",
+			"where": "Banner: one item use defeats three or more monsters"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.friendly_fire",
+			"text": "Friendly fire!",
+			"where": "Banner: another monster's rule finishes a monster during the Spin"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.slow_steady",
+			"text": "Slow and steady.",
+			"where": "Banner: Poison finishes a monster your Attack never touched"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.old_faithful",
+			"text": "Old faithful.",
+			"where": "Banner: a Keep item used for the third time in one fight"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_exact",
+			"text": "Exact, on a Boss!",
+			"where": "Banner: an exact kill on a Boss"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.one_hit",
+			"text": "One hit!",
+			"where": "Banner: a Boss defeated by the only item that ever hit it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.fresh_pot",
+			"text": "Fresh from the pot!",
+			"where": "Banner: a kill with an item picked from the soup pot"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.last_item",
+			"text": "Last one counted.",
+			"where": "Banner: a kill with the last item in your hand"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.whisker",
+			"text": "By a whisker!",
+			"where": "Banner: a kill while you are on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.way_too_much",
+			"text": "Way too much!",
+			"where": "Banner: a hit 10 or more past what the monster needed"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.didnt_budge",
+			"text": "Didn't budge.",
+			"where": "Banner: a dungeon cleared without spending a Move"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.wall",
+			"text": "Wall!",
+			"where": "Banner: Block stops a hit of 8 or more"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.perfect_block",
+			"text": "Perfect block!",
+			"where": "Banner: Block stops a hit with none left over"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.still_standing",
+			"text": "Still standing!",
+			"where": "Banner: a hit leaves you on exactly 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.brink",
+			"text": "Back from the brink!",
+			"where": "Banner: healed back to full after dropping to 1 HP in the same dungeon"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.untouched",
+			"text": "Untouched!",
+			"where": "Banner: a dungeon cleared without losing any HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.nothing_touched",
+			"text": "Nothing touched you!",
+			"where": "Banner: a dungeon cleared without losing HP or needing Block"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_whisker",
+			"text": "Boss down, one heart left!",
+			"where": "Banner: a Boss beaten while you are on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.close_one",
+			"text": "Close one!",
+			"where": "Banner: your last Move walks you away from a hit that would have knocked you out"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.didnt_need",
+			"text": "Didn't need them.",
+			"where": "Banner: a dungeon cleared with no Move spent and at least 4 left"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.fumes",
+			"text": "Ran on fumes.",
+			"where": "Banner: a dungeon cleared with every Move spent"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.again",
+			"text": "Again?!",
+			"where": "Banner: the Spin lands on the same monster three times in a row"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.full_pockets",
+			"text": "Full pockets!",
+			"where": "Banner: coming home with 10 items"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.haul",
+			"text": "Haul!",
+			"where": "Banner: coming home with three or more new finds"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.shiny",
+			"text": "Shiny!",
+			"where": "Banner: coming home with a Rare that is a new find"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.no_shield",
+			"text": "Didn't need a shield.",
+			"where": "Banner: the Dragon beaten with no Block item in your hand"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.straight_point",
+			"text": "Straight to the point.",
+			"where": "Banner: a Boss beaten in the same Spin you first face it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.not_so_fast",
+			"text": "Not so fast!",
+			"where": "Banner: Scaredcrow beaten before it can Flee, or Commander after his one Flee"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.poison_whisker",
+			"text": "Running on poison.",
+			"where": "Banner: a kill while you are Poisoned and on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_parade",
+			"text": "Boss parade!",
+			"where": "Banner: a dungeon cleared after beating three Bosses in it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.watered_down",
+			"text": "Watered down!",
+			"where": "Banner: beating an Elite the soup pot made out of a Boss"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.tough_boots",
+			"text": "Hard as old boots.",
+			"where": "Banner: a second dungeon in a row cleared with no healing in the rest room"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.all_the_way",
+			"text": "All the way down!",
+			"where": "Banner: all five dungeons cleared in one run"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.steady_hands",
+			"text": "Steady hands.",
+			"where": "Banner: Grandpa's Lantern carried unused through three areas"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.abyss_clear",
+			"text": "You did it!",
+			"where": "Banner: the Shadow Abyss cleared"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.no_takebacks",
+			"text": "No take-backs.",
+			"where": "Banner: a dungeon cleared without pressing Undo"
+		},
+		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.chair",

@@ -8,6 +8,7 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
+const CHEERS := preload("res://scripts/cheer_rules.gd")
 
 const KEEP := 10
 ## Best first: the rarer the moment, the more it is worth remembering.
@@ -81,15 +82,7 @@ static func _names(raw: Variant) -> Array:
 
 ## The better of two moments ("" when neither is one).
 static func best_moment(a: String, b: String) -> String:
-	var ia: int = MOMENT_ORDER.find(a)
-	var ib: int = MOMENT_ORDER.find(b)
-	if ia < 0 and ib < 0:
-		return ""
-	if ia < 0:
-		return b
-	if ib < 0:
-		return a
-	return a if ia <= ib else b
+	return CHEERS.better(a, b)
 
 
 ## Newest first, never more than KEEP.
@@ -135,6 +128,9 @@ static func moment_text(kind: String) -> String:
 			return COPY.text("outing.moment.overkill", "a big overkill")
 		"exact":
 			return COPY.text("outing.moment.exact", "an exact kill")
+	## Any other cheer: its banner line.
+	if CHEERS.exists(kind):
+		return COPY.text(CHEERS.copy_key(kind), "")
 	return ""
 
 
