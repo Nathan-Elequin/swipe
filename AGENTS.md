@@ -30,8 +30,12 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
   insists it is soup, and the text must never admit otherwise.
 - **Five areas:** Verdant Hollow, Crystal Cavern, Ashen Crypt, Cinder Forge, Shadow Abyss
   (`data/campaign.json`). Difficulty rises only through the mix of monster ranks.
-- **HP and Moves carry over between dungeons** (Nathan, 2026-12-15): 6 HP and 3 Moves at
+- **HP and Moves carry over between dungeons** (Nathan, 2026-12-15): 6 HP and 4 Moves at
   the start of an outing, then only what is left plus what the soup gives.
+  Every rest room first tops you up for free to half, 3 HP and 2 Moves, before the pot
+  can be used (Nathan, 2026-12-19); above half, nothing happens. The rest room shows that
+  half as a soup-green bowl behind the first 3 hearts and 2 feet; more Moves than fit
+  become one foot and a count.
 - **Fully blocking a monster counts as beating it.** On purpose.
 
 ## Words

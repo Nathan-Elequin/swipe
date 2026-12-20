@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "2026-12-19",
+      "title": "A free bowl",
+      "lines": [
+        "You now start with 4 Moves instead of 3.",
+        "Every rest room tops you up for free to 3 HP and 2 Moves before the soup. Already above that? Nothing changes.",
+        "The green bowl on the health board shows how far it fills."
+      ]
+    },
+    {
       "id": "2026-12-16",
       "title": "Soup's on",
       "lines": [

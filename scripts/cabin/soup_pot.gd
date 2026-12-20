@@ -24,6 +24,9 @@ const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
 const VITALS := Rect2(392, 192, 300, 132)
+const SLOTS := 6 ## hearts and feet that fit across the health board
+const HEART_Y := 38.0
+const FOOT_Y := 84.0
 const BOSSES_AT := Vector2(1172, 168)
 const CAPTION := Rect2(24, 904, 700, 64) ## under the pot, clear of the haul
 const TOKEN := 96.0
@@ -71,7 +74,11 @@ var _heat: float = 0.0
 var _t: float = 0.0
 var _vitals: Panel
 var _hearts: Array[TextureRect] = []
-var _feet_box: HBoxContainer
+var _feet: Array[TextureRect] = []
+var _feet_count: Label
+var _bowl_hp: Panel
+var _bowl_moves: Panel
+var _topping := false
 var _shown_hp: int = -1
 var _shown_moves: int = -1
 var _bosses
@@ -188,16 +195,49 @@ func _build_vitals() -> void:
 	head.position = Vector2(8, 6)
 	head.size = Vector2(VITALS.size.x - 16, 26)
 	_vitals.add_child(head)
-	for i in 6:
-		var h := _plate(null, Rect2(18 + i * 44, 38, 40, 40))
+	## The soup bowl: the first half of each row. Every rest room fills it for free.
+	_bowl_hp = _bowl()
+	_bowl_moves = _bowl()
+	for i in SLOTS:
+		var h := _plate(null, Rect2(_slot_x(i), HEART_Y, 40, 40))
 		h.pivot_offset = Vector2(20, 20)
 		_vitals.add_child(h)
 		_hearts.append(h)
-	_feet_box = HBoxContainer.new()
-	_feet_box.position = Vector2(18, 84)
-	_feet_box.add_theme_constant_override("separation", 4)
-	_feet_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vitals.add_child(_feet_box)
+	for i in SLOTS:
+		var f := _plate(_tex("token_move"), Rect2(_slot_x(i), FOOT_Y, 40, 40))
+		f.pivot_offset = Vector2(20, 20)
+		_vitals.add_child(f)
+		_feet.append(f)
+	_feet_count = _label("", 30, CREAM)
+	_feet_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_feet_count.position = Vector2(_slot_x(1) - 2, FOOT_Y - 2)
+	_feet_count.size = Vector2(160, 44)
+	_vitals.add_child(_feet_count)
+
+
+func _slot_x(i: int) -> float:
+	return 18.0 + float(i) * 44.0
+
+
+func _bowl() -> Panel:
+	var b := Panel.new()
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.42, 0.62, 0.18, 0.34)
+	box.border_color = Color("a6d65a")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(12)
+	box.corner_radius_top_left = 4
+	box.corner_radius_top_right = 4
+	b.add_theme_stylebox_override("panel", box)
+	_vitals.add_child(b)
+	return b
+
+
+func _fit_bowl(b: Panel, y: float, n: int) -> void:
+	b.visible = n > 0
+	b.position = Vector2(_slot_x(0) - 6.0, y - 4.0)
+	b.size = Vector2(44.0 * float(n) + 8.0, 48.0)
 
 
 ## Everything that covers the room while the pot is cooking.
@@ -308,28 +348,104 @@ func sync(open: bool, done: bool, cooking: bool) -> void:
 		_count.visible = false
 
 
-func set_vitals(hp: int, hp_max: int, moves: int) -> void:
+## moves_max: the usual Moves (4). More than that are shown as extra feet; more than
+## fit on the row become one foot and a count.
+func set_vitals(hp: int, hp_max: int, moves: int, moves_max: int = 4) -> void:
 	_shown_hp = hp
+	_shown_moves = moves
+	_fit_bowl(_bowl_hp, HEART_Y, hp_max / 2)
 	for i in _hearts.size():
 		_hearts[i].visible = i < hp_max
-		_hearts[i].texture = load("res://assets/icons/heart_full.png" if i < hp else "res://assets/icons/heart_empty.png")
-	if moves == _shown_moves:
-		return
-	_shown_moves = moves
-	for c in _feet_box.get_children():
-		_feet_box.remove_child(c)
-		c.queue_free()
-	var feet: int = clampi(moves, 1, 6)
-	if moves > 6:
-		feet = 1
-	for i in feet:
-		var f := _plate(_tex("token_move"), Rect2(0, 0, 40, 40))
-		f.custom_minimum_size = Vector2(40, 40)
-		if moves <= 0:
-			f.modulate = Color(0.35, 0.33, 0.32, 0.7)
-		_feet_box.add_child(f)
-	if moves > 6 or moves <= 0:
-		_feet_box.add_child(_label("x%d" % maxi(0, moves), 28, CREAM))
+		_heart(i, i < hp)
+	var many: bool = moves > SLOTS
+	_fit_bowl(_bowl_moves, FOOT_Y, 0 if many else moves_max / 2)
+	_feet_count.visible = many
+	_feet_count.text = KIT.fill_text("soup.moves.many", {"n": moves})
+	for i in _feet.size():
+		_feet[i].visible = i == 0 if many else i < maxi(moves_max, moves)
+		_foot(i, many or i < moves)
+
+
+func _heart(i: int, full: bool) -> void:
+	_hearts[i].texture = load("res://assets/icons/heart_full.png" if full else "res://assets/icons/heart_empty.png")
+
+
+func _foot(i: int, full: bool) -> void:
+	_feet[i].modulate = Color.WHITE if full else Color(0.22, 0.2, 0.19, 0.8)
+
+
+## Walking in tops the bowl up: a drop of soup jumps out of the pot into each empty
+## spot in the bowl, which fills with a pop. The pot can't be used until it is done.
+func play_topup(hp0: int, hp1: int, mv0: int, mv1: int, hp_max: int, moves_max: int) -> void:
+	_topping = true
+	var seq := _seq
+	set_vitals(hp0, hp_max, mv0, moves_max)
+	var spots: Array = []
+	for i in range(hp0, hp1):
+		spots.append(["hp", i])
+	for i in range(clampi(mv0, 0, SLOTS), clampi(mv1, 0, SLOTS)):
+		spots.append(["move", i])
+	if not _still() and not spots.is_empty():
+		_pop(_bowl_hp, 1.0)
+		KIT.cue(_sfx(), &"item.use.healing_potion")
+		_splash(4, 160.0)
+		var k := 0
+		for s in spots:
+			_drop_into(str(s[0]), int(s[1]), k)
+			k += 1
+			await _wait(0.16)
+			if seq != _seq:
+				_topping = false
+				return
+		await _wait(0.5)
+	if seq == _seq:
+		set_vitals(hp1, hp_max, mv1, moves_max)
+		if not spots.is_empty():
+			_float_text_wide(KIT.copy_text("soup.topup"), _vitals.global_position + Vector2(VITALS.size.x * 0.5, VITALS.size.y + 26.0))
+			await _wait(0.45)
+	_topping = false
+
+
+func _drop_into(kind: String, i: int, k: int) -> void:
+	var to: Vector2 = _vitals.global_position + Vector2(_slot_x(i) + 20.0, (HEART_Y if kind == "hp" else FOOT_Y) + 20.0)
+	var from: Vector2 = MOUTH + Vector2(randf_range(-40, 40), -10)
+	var d := _plate(_tex("soup_drop"), Rect2(0, 0, 32, 32))
+	d.pivot_offset = Vector2(16, 16)
+	_fx.add_child(d)
+	d.global_position = from - Vector2(16, 16)
+	var top: Vector2 = (from + to) * 0.5 + Vector2(-60, -260)
+	var did := d.get_instance_id()
+	var tw := _tween()
+	tw.tween_method(func(t: float) -> void:
+		var n := instance_from_id(did) as Control
+		if n != null:
+			var u := 1.0 - t
+			n.global_position = u * u * from + 2.0 * u * t * top + t * t * to - Vector2(16, 16)
+			n.scale = Vector2.ONE * (1.0 + 0.4 * sin(t * PI))
+	, 0.0, 1.0, 0.42)
+	tw.tween_callback(func() -> void:
+		d.queue_free()
+		if kind == "hp":
+			_heart(i, true)
+			_pop(_hearts[i], 1.7)
+		else:
+			_foot(i, true)
+			_pop(_feet[i], 1.7)
+		KIT.cue(_sfx(), &"heal.gain" if kind == "hp" else &"cabin.shelf_chime")
+	)
+
+
+func _float_text_wide(text: String, at: Vector2) -> void:
+	var l := _label(text, 28, Color("c8f08a"))
+	l.size = Vector2(360, 40)
+	_fx.add_child(l)
+	l.global_position = at - Vector2(180, 20)
+	l.pivot_offset = Vector2(180, 20)
+	_pop(l, 1.3)
+	var tw := _tween()
+	tw.tween_interval(0.7)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
 
 
 func show_bosses(area: String, rows: Array, more: int) -> void:
@@ -362,6 +478,7 @@ func cancel() -> void:
 	_live.clear()
 	_picked = null
 	_shown_moves = -1
+	_topping = false
 	_tokens.clear()
 	_tree_picked = {}
 	for host in [_fx, _in_pot, _trees, _held]:
@@ -399,7 +516,7 @@ func _on_pot_hover(on: bool) -> void:
 func _on_pot_input(ev: InputEvent) -> void:
 	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _cooking or _done or not _awake or room.is_busy():
+	if _cooking or _done or not _awake or _topping or room.is_busy():
 		return
 	room._hide_exit_tip()
 	pot_pressed.emit()
@@ -669,11 +786,11 @@ func _shake_room() -> void:
 
 
 ## +1 HP or +1 Move: the token flies to the board it belongs on.
-func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int) -> void:
+func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int, moves_max: int = 4) -> void:
 	var t := _tokens.get(i, null) as TextureRect
 	_tokens.erase(i)
 	var seq := _seq
-	var to := VITALS.position + (Vector2(18 + (hp - 1) * 44 + 20, 58) if kind == "hp" else Vector2(38 + 44 * clampi(moves - 1, 0, 5), 104))
+	var to := VITALS.position + (Vector2(_slot_x(hp - 1) + 20, HEART_Y + 20) if kind == "hp" else Vector2(_slot_x(0 if moves > SLOTS else moves - 1) + 20, FOOT_Y + 20))
 	if t != null and not _still():
 		var tw := _tween()
 		tw.tween_property(t, "position", to - Vector2(TOKEN, TOKEN) * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -683,10 +800,12 @@ func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int) -> void:
 			return
 	if t != null and is_instance_valid(t):
 		t.queue_free()
-	set_vitals(hp, hp_max, moves)
+	set_vitals(hp, hp_max, moves, moves_max)
 	KIT.cue(_sfx(), &"heal.gain" if kind == "hp" else &"cabin.shelf_chime")
 	if kind == "hp":
 		_pop(_hearts[clampi(hp - 1, 0, 5)], 1.7)
+	else:
+		_pop(_feet[0 if moves > SLOTS else clampi(moves - 1, 0, SLOTS - 1)], 1.7)
 	_float_text(KIT.copy_text("soup.gain.hp" if kind == "hp" else "soup.gain.move"), to + Vector2(0, -30))
 	await _wait(0.2)
 

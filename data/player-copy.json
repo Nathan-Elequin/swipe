@@ -7873,6 +7873,20 @@
 		{
 			"cat": "Soup",
 			"draft": true,
+			"key": "soup.topup",
+			"text": "On the house!",
+			"where": "Floats under the health board when walking into a rest room fills HP to 3 and Moves to 2"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.moves.many",
+			"text": "×{n}",
+			"where": "Next to one foot on the health board when there are too many Moves to draw"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
 			"key": "soup.pick.item",
 			"text": "{rank} helping. Take one.",
 			"where": "Title over an item pick from the soup ({rank} = Common, Uncommon, Rare)"
