@@ -78,11 +78,11 @@ func leave() -> void:
 	_show_stamp(false)
 
 
-func _show_stamp(show: bool) -> void:
+func _show_stamp(on_screen: bool) -> void:
 	if _stamp == null:
 		_stamp = _build_stamp()
 		add_child(_stamp)
-	_stamp.visible = show
+	_stamp.visible = on_screen
 
 
 func _build_stamp() -> Control:
