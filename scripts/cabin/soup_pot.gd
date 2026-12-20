@@ -14,6 +14,7 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const SOUP_RECEIPT := preload("res://scripts/soup_receipt.gd")
 
 const ART := "res://assets/dungeon/home/soup/"
 const PX := 4.0
@@ -1328,7 +1329,8 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 
 
 ## The stage clears and the portal is the only thing left to do.
-func play_done() -> void:
+## With items >= 0, a second line gives the sums: what went in and what it bought.
+func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	_cooking = false
 	_done = true
 	_heat = 0.0
@@ -1337,6 +1339,10 @@ func play_done() -> void:
 	for k in _tokens.keys():
 		_drop_token(k)
 	_say("soup.done")
+	var sums: String = ""
+	if items >= 0:
+		sums = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
+		_caption.set_plain(KIT.fill_text("soup.done", {}) + "\n" + sums)
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq
 	_catcher.visible = true
@@ -1346,6 +1352,6 @@ func play_done() -> void:
 	_catcher.visible = false
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	speed = 1.0 if speed <= FAST else speed
-	await _wait(3.0)
+	await _wait(7.0 if sums != "" else 3.0)
 	if seq == _seq:
 		_caption.visible = false

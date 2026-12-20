@@ -7859,6 +7859,118 @@
 		{
 			"cat": "Soup",
 			"draft": true,
+			"key": "soup.sums",
+			"text": "{in} Bought {bought}.",
+			"where": "The soup's sums, shown under the pot when it is done ({in} = what went in, {bought} = what it bought)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.nothing",
+			"text": "{in} Not enough for a bowl.",
+			"where": "The soup's sums when the pot bought nothing"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.in",
+			"text": "{items} in, {pips}.",
+			"where": "What went in the pot ({items} = item count words, {pips} = pip count words)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.item",
+			"text": "1 item",
+			"where": "Item count in the soup's sums, one item"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.items",
+			"text": "{n} items",
+			"where": "Item count in the soup's sums"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pip",
+			"text": "1 pip",
+			"where": "Pip count in the soup's sums, one pip"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pips",
+			"text": "{n} pips",
+			"where": "Pip count in the soup's sums"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.hp",
+			"text": "+{n} HP",
+			"where": "Soup's sums: HP bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.move",
+			"text": "+1 Move",
+			"where": "Soup's sums: one Move bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.moves",
+			"text": "+{n} Moves",
+			"where": "Soup's sums: Moves bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pick",
+			"text": "1 {rank} pick",
+			"where": "Soup's sums: one item pick ({rank} = Common, Uncommon, Rare)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.picks",
+			"text": "{n} {rank} picks",
+			"where": "Soup's sums: item picks of one rank"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.utility",
+			"text": "1 useful pick",
+			"where": "Soup's sums: the utility pick"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.weaker",
+			"text": "1 {rank} watered down",
+			"where": "Soup's sums: one monster made weaker ({rank} = Elite, Boss)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.weakers",
+			"text": "{n} {rank} monsters watered down",
+			"where": "Soup's sums: monsters of one rank made weaker"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.and",
+			"text": "and",
+			"where": "Joins the last two things in the soup's sums"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
 			"key": "soup.gain.hp",
 			"text": "+1 HP",
 			"where": "Floats off the HP board when the soup heals"
