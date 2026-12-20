@@ -7556,6 +7556,11 @@
 			"where": "Title menu Start over (alias)"
 		},
 		{
+			"key": "title.menu.tutorial",
+			"text": "Replay tutorial",
+			"where": "Title menu small link under Start over (only with a save): plays Nib's tutorial again"
+		},
+		{
 			"key": "title.start_over.ask",
 			"text": "Start over from scratch?",
 			"where": "Start-over confirm ask (alias)"

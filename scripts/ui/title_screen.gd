@@ -39,6 +39,9 @@ var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
 var _start_over: Button
 var _start_underline: ColorRect
+## Small link under Start over: plays Nib's tutorial again (only with a save).
+var _replay_tut: Button
+var _replay_underline: ColorRect
 var _nib: TextureRect
 var _nib_halo: CanvasItem
 var _nib_base_y: float = 624.0
@@ -90,11 +93,15 @@ func set_options(ids: Array) -> void:
 	if not _built:
 		return
 	var show_start := false
+	var show_tut := false
 	## Exactly 3 menu rows from the first three non-start_over ids.
 	var row_ids: Array[StringName] = []
 	for id in _option_ids:
 		if id == &"start_over":
 			show_start = true
+			continue
+		if id == &"tutorial":
+			show_tut = true
 			continue
 		if id == &"continue" or id == &"descent":
 			show_start = true
@@ -107,6 +114,9 @@ func set_options(ids: Array) -> void:
 	if _start_over:
 		_start_over.visible = show_start and not preview_mode
 		_start_underline.visible = false
+	if _replay_tut:
+		_replay_tut.visible = show_tut and not preview_mode
+		_replay_underline.visible = false
 
 
 func set_progress(p: Dictionary) -> void:
@@ -205,6 +215,7 @@ func _build() -> void:
 	_add_title_word()
 	_add_menu()
 	_add_start_over()
+	_add_replay_tutorial()
 	_add_nib()
 	_add_settings_screen()
 	_add_confirm()
@@ -533,6 +544,50 @@ func _add_start_over() -> void:
 	_start_underline.visible = false
 	_start_underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_start_underline)
+
+
+## Same quiet link style as Start over, one line below it.
+func _add_replay_tutorial() -> void:
+	_replay_tut = Button.new()
+	_replay_tut.name = "ReplayTutorial"
+	_replay_tut.flat = true
+	_replay_tut.focus_mode = Control.FOCUS_ALL
+	_replay_tut.position = Vector2(1210, 736)
+	_replay_tut.size = Vector2(240, 26)
+	_replay_tut.add_theme_font_override("font", _font(FONT_REG))
+	_replay_tut.add_theme_font_size_override("font_size", 17)
+	_replay_tut.add_theme_color_override("font_color", Color("9c8f7d"))
+	_replay_tut.add_theme_color_override("font_hover_color", CREAM)
+	_replay_tut.add_theme_color_override("font_focus_color", CREAM)
+	_replay_tut.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_replay_tut.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	_replay_tut.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	_replay_tut.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_replay_tut.text = COPY.text("title.menu.tutorial", "Replay tutorial")
+	_replay_tut.visible = false
+	_replay_tut.pressed.connect(func() -> void:
+		if preview_mode:
+			return
+		if _audio and _audio.has_method("play_event"):
+			_audio.play_event(&"ui.title_select")
+		option_activated.emit(&"tutorial")
+	)
+	_replay_tut.mouse_entered.connect(func() -> void:
+		_replay_underline.visible = _replay_tut.visible
+		option_focused.emit(&"tutorial")
+	)
+	_replay_tut.mouse_exited.connect(func() -> void:
+		_replay_underline.visible = false
+	)
+	add_child(_replay_tut)
+	_replay_underline = ColorRect.new()
+	_replay_underline.name = "ReplayTutorialUnderline"
+	_replay_underline.color = CREAM
+	_replay_underline.position = Vector2(1210, 758)
+	_replay_underline.size = Vector2(240, 1)
+	_replay_underline.visible = false
+	_replay_underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_replay_underline)
 
 
 func _add_nib() -> void:
@@ -985,6 +1040,8 @@ func _apply_preview_mode() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _start_over:
 		_start_over.visible = false
+	if _replay_tut:
+		_replay_tut.visible = false
 	if _settings_host:
 		_settings_host.visible = false
 	if _confirm_layer:

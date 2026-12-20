@@ -234,7 +234,7 @@ func _run() -> void:
 	## Editor may still show Middle Progress; playtest export hides it via middle_progress_allowed().
 	failed = _check(rows, failed, "hub.ui.no_save.ids",
 		ids_new.has("new_game") and ids_new.has("settings") and ids_new.has("feedback")
-		and not ids_new.has("continue") and not ids_new.has("start_over"),
+		and not ids_new.has("continue") and not ids_new.has("start_over") and not ids_new.has("tutorial"),
 		"%s" % str(ids_new)) or failed
 	failed = _check(rows, failed, "hub.ui.no_save.focus",
 		str(hub_ui.call("default_focus_id")) == "new_game", "") or failed
@@ -242,7 +242,7 @@ func _run() -> void:
 	var ids_save: Array = hub_ui.call("visible_action_ids")
 	failed = _check(rows, failed, "hub.ui.save.ids",
 		ids_save.has("continue") and ids_save.has("start_over") and ids_save.has("settings")
-		and ids_save.has("feedback") and not ids_save.has("new_game"),
+		and ids_save.has("feedback") and ids_save.has("tutorial") and not ids_save.has("new_game"),
 		"%s" % str(ids_save)) or failed
 	failed = _check(rows, failed, "hub.ui.save.focus",
 		str(hub_ui.call("default_focus_id")) == "continue", "") or failed
