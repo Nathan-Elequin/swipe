@@ -93,7 +93,7 @@ func _boot() -> void:
 	cabin.dare_current = ""
 	var state: Dictionary = main._campaign.state
 
-	## --- The dare is on the map before the outing, and the outing takes the same one. ---
+	## --- Opening the map arms a dare; the map no longer pins a slip. ---
 	main._open_home_cabin(false, "win", [], [])
 	for i in 40:
 		await process_frame
@@ -101,14 +101,11 @@ func _boot() -> void:
 	for i in 20:
 		await process_frame
 	var held = main.campaign_map._held
-	var slip: String = held.dare_slip_text()
-	_check("a dare is pinned to the map", slip.strip_edges() != "" and cabin.dare_current != "")
-	_check("the slip shows the dare's words", slip.contains(Dares.text_of(cabin.dare_current)))
-	var slip_box: Rect2 = Rect2(held._dare_slip.position, held._dare_slip.size)
-	for p in held.TRAIL:
-		_check("the slip does not cover a stamp at %s" % str(p), not slip_box.grow(50.0).has_point(p))
-	_check("the slip is on the sheet", Rect2(Vector2.ZERO, held.SHEET).encloses(slip_box))
+	_check("opening the map chooses a dare", cabin.dare_current != "")
+	_check("the map no longer shows a dare slip", held.dare_slip_text().strip_edges() == "")
+	_check("no DareSlip node on the sheet", held.get_node_or_null("Sheet/DareSlip") == null)
 	var promised: String = cabin.dare_current
+	_check("the chosen dare has words", Dares.text_of(promised).strip_edges() != "")
 	main._close_campaign_map()
 	for i in 10:
 		await process_frame
@@ -119,7 +116,7 @@ func _boot() -> void:
 	main.in_delve = true
 	main._hide_cabin_for_run()
 	main._outing_begin()
-	_check("the outing takes the dare from the map", str(main._outing.get("dare", "")) == promised)
+	_check("the outing takes the dare chosen at the map", str(main._outing.get("dare", "")) == promised)
 	_check("the outing knows where it started", str(main._outing.get("start", "")) == Shell.biome_name(main._campaign.rules, "b1"))
 	main.qa_staging_fight(["goblin", "ogre"], "goblin", ["shield", "sai"], false)
 	## Staging a fight by hand drops the "in a dungeon" mark; a real outing keeps it.
