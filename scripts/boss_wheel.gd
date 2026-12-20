@@ -5230,6 +5230,8 @@ func _draw_atk_stat(font: Font, pos: Vector2, s: Dictionary, pv: Dictionary, big
 		ci.draw_string(font, pos + Vector2(icon_sz * 0.28, -icon_sz * 0.38), _delta_text(atk_d), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dc)
 	if atk_kind == "double" and atk_n >= 3:
 		UxStyle.draw_multi_tag(ci, drawn, "×%d" % atk_n, font)
+	elif atk_kind == "loop" and atk_n >= 2:
+		UxStyle.draw_multi_tag(ci, drawn, "×%d" % atk_n, font)
 
 
 func _draw_atk_badge(pos: Vector2, rad: float, fill: Color) -> void:
