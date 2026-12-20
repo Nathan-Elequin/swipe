@@ -29,6 +29,7 @@ const SOUP_RULES := preload("res://scripts/soup_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
+const DEFEAT_RECAP := preload("res://scripts/defeat_recap.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
@@ -1061,6 +1062,10 @@ var btn_undo: Button
 var btn_redo: Button
 var overlay_undo: Button
 var defeat_spotlight
+## The last few HP changes, for the defeat screen (scripts/defeat_recap.gd).
+var _recap = DEFEAT_RECAP.new()
+var _recap_item: Dictionary = {}
+var _recap_ctx: Dictionary = {}
 var playtest_hub
 var playtest_feedback
 var playtest_tier
@@ -2350,6 +2355,7 @@ func _build_overlay() -> void:
 	add_child(defeat_spotlight)
 	defeat_spotlight.home_pressed.connect(_on_defeat_limp_home)
 	defeat_spotlight.quick_pressed.connect(_on_defeat_quick_start)
+	defeat_spotlight.fair_answered.connect(_on_defeat_fair)
 	endless_hud = ENDLESS_HUD.new()
 	add_child(endless_hud)
 	if endless_hud.has_method("bind_sfx"):
@@ -3574,6 +3580,7 @@ func _reset_run() -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
 	lost_hp_this_combat = false
@@ -5990,6 +5997,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
 	lost_hp_this_combat = false
@@ -14956,6 +14964,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap.note_loss(DEFEAT_RECAP.by_monster(_recap_monster(m), incoming if pierce else incoming + maxi(0, before_blk - blk), before_blk, pierce), incoming, hp)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -15023,6 +15032,7 @@ func _apply_egg_hurt(n: int) -> void:
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap_loss({}, incoming)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -15142,6 +15152,7 @@ func _player_down(skip_pose: bool = false) -> void:
 	## Gather the run report before the hand and the facing seat are cleared.
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
+		defeat_spotlight.configure_recap(_recap.lines(), _recap.ends_on_killer())
 	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1
@@ -15191,7 +15202,28 @@ func _defeat_report_ctx() -> Dictionary:
 			ctx["board_quota"] = CAMPAIGN_SHELL.quota_of(_campaign.rules)
 			ctx["board_have"] = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
 			ctx["board_would"] = CAMPAIGN_SHELL.project_cabinet_count(_campaign.state, pool, haul_ids, haul_pools)
+	## What really took the last HP, when the recap knows (scripts/defeat_recap.gd).
+	ctx["blame"] = _recap.blame()
+	_recap_ctx = ctx
 	return ctx
+
+
+## The name the recap uses for a monster: never the name of one still hidden.
+func _recap_monster(m: Dictionary) -> String:
+	if _monster_shrouded(m):
+		return PLAYER_COPY.text("defeat.report.unseen", "Something you never saw")
+	return str(m.get("name", "")).strip_edges()
+
+
+## An HP loss for the recap. An empty `why` names the item being used.
+func _recap_loss(why: Dictionary, amount: int, atk: int = 0, blk_before: int = 0) -> void:
+	var cause: Dictionary = why if not why.is_empty() else DEFEAT_RECAP.by_item(str(_recap_item.get("name", "")))
+	_recap.note_loss(cause, amount, hp, atk, blk_before)
+
+
+## The "Was that fair?" answer on the defeat screen, sent with the play data.
+func _on_defeat_fair(answer: String) -> void:
+	_telem("defeat_fair", _recap.fair_props(answer, str(_recap_ctx.get("area", "")), int(_recap_ctx.get("dungeon", dungeon_index)), str(_recap_ctx.get("monster", ""))))
 
 
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
@@ -15462,6 +15494,7 @@ func _capture_run() -> Dictionary:
 		"num_items_at_combat": num_items_at_combat,
 		"mobs_defeated": mobs_defeated,
 		"hp_loss_events": hp_loss_events,
+		"recap": _recap.snapshot(),
 		"outing": _outing.duplicate(true),
 		"bleed_hold": _bleed_hold,
 		"bleed_losses": _bleed_losses,
@@ -15849,6 +15882,8 @@ func _restore_run(snap: Dictionary) -> void:
 	num_items_at_combat = int(snap.get("num_items_at_combat", num_items_at_combat))
 	mobs_defeated = int(snap.get("mobs_defeated", mobs_defeated))
 	hp_loss_events = int(snap.get("hp_loss_events", hp_loss_events))
+	if snap.has("recap"):
+		_recap.restore(snap["recap"])
 	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
 		_outing = (snap["outing"] as Dictionary).duplicate(true)
 	_bleed_hold = int(snap.get("bleed_hold", 0))
@@ -16413,6 +16448,7 @@ func _ops_of(it: Dictionary) -> Dictionary:
 
 
 func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
+	_recap_item = it
 	last_atk_index = -1
 	last_atk_line = ""
 	last_atk_landed = 0
@@ -18023,7 +18059,7 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 	if kind == "heal":
 		await _present_monster_heal(int(change.get("n", 0)), seat, true)
 	elif kind == "bleed":
-		await _bleed(int(change.get("n", 0)))
+		await _bleed(int(change.get("n", 0)), DEFEAT_RECAP.by_link(_recap_monster(m)))
 
 
 func _paint_kiss_lifelink(s: Dictionary) -> void:
@@ -20384,6 +20420,7 @@ func _tick_player_poison() -> bool:
 	var before: int = hp
 	_apply_hp_damage(n)
 	if hp < before:
+		_recap.note_loss(DEFEAT_RECAP.by_poison(), n, hp)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -22278,6 +22315,7 @@ func _resolve_toll_death() -> bool:
 		return false
 	await _play_toll_zero_sequence(zeros)
 	_toll_suppress_copy = true
+	_recap.note_loss(DEFEAT_RECAP.by_curse(str(items_by_id.get("toll", {}).get("name", ""))), hp, 0)
 	hp = 0
 	if wheel_view:
 		wheel_view.hub_hp = 0
@@ -23169,7 +23207,7 @@ func _apply_cursed_scrolls() -> bool:
 			continue
 		_log("on_spin", "Cursed Scroll")
 		await _announce_item_use(it, _hub_hp_pos())
-		if await _bleed(1):
+		if await _bleed(1, DEFEAT_RECAP.by_item(str(it.get("name", "")))):
 			return true
 	return false
 
@@ -27976,7 +28014,7 @@ func _present_player_heal(n: int, it: Dictionary, announce: bool = false) -> int
 		if get_tree() and not _qa_instant():
 			await get_tree().create_timer(0.16).timeout
 		return 0
-	return await _heal(n)
+	return await _heal(n, str(it.get("name", "")))
 
 
 func _present_monster_heal(n: int, index: int, announce: bool = true) -> int:
@@ -27988,10 +28026,11 @@ func _present_monster_heal(n: int, index: int, announce: bool = true) -> int:
 	return await _heal(n)
 
 
-func _heal(n: int) -> int:
+func _heal(n: int, by: String = "") -> int:
 	var before: int = hp
 	hp = mini(HP_MAX, hp + maxi(0, n))
 	var gained: int = hp - before
+	_recap.note_heal(by, gained, hp)
 	_log("hp", "heal +%s  now %s" % [gained, hp])
 	if gained <= 0:
 		return 0
@@ -28014,12 +28053,15 @@ func _heal(n: int) -> int:
 	return gained
 
 
-func _bleed(n: int) -> bool:
+## `why` is who to name on the defeat screen (a DEFEAT_RECAP.by_* cause); left empty,
+## the item being used is named.
+func _bleed(n: int, why: Dictionary = {}) -> bool:
 	if n <= 0:
 		return false
 	var before: int = hp
 	_apply_hp_damage(n)
 	if hp < before:
+		_recap_loss(why, n)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -31366,7 +31408,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 				return true
 		else:
 			await _announce_slice(index, _hub_hp_pos())
-			if await _player_take_atk(2):
+			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
 	if before_hp > int(m["hp"]):
 		await _glass_asp_after_hp_loss(index, before_hp)
@@ -31534,7 +31576,7 @@ func _tut_note_hp_change() -> void:
 		_tut_try_trigger("hp_low")
 
 
-func _player_take_atk(n: int) -> bool:
+func _player_take_atk(n: int, why: Dictionary = {}) -> bool:
 	var dummy := {"atk": n, "card_id": ""}
 	var before_blk: int = blk
 	var swing: Dictionary = _swing(dummy, blk)
@@ -31543,6 +31585,7 @@ func _player_take_atk(n: int) -> bool:
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap_loss(why, incoming, n, before_blk)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true

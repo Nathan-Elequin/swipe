@@ -1556,6 +1556,150 @@
 			"locked_at": "2026-11-05"
 		},
 		{
+			"cat": "Defeat",
+			"key": "defeat.fair.ask",
+			"text": "Was that fair?",
+			"where": "Defeat screen, under the recap: one-tap question sent with the play data"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.no",
+			"text": "No",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.thanks",
+			"text": "Thanks, noted.",
+			"where": "Defeat screen, shown once a 'Was that fair?' answer is tapped"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.unsure",
+			"text": "Not sure",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.yes",
+			"text": "Yes",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.curse",
+			"text": "The {who} curse",
+			"where": "Defeat screen headline, in place of the monster's name, when a curse took the last HP. {who} = curse name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.item",
+			"text": "Your own {who}",
+			"where": "Defeat screen headline, in place of the monster's name, when an item's HP cost took the last HP. {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.poison",
+			"text": "Poison",
+			"where": "Defeat screen headline, in place of the monster's name, when your Poison took the last HP"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.curse",
+			"text": "{who} ran out and took {n}.",
+			"where": "Defeat recap line: a curse (Toll) took all the HP left. {n} = HP it took"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.heal",
+			"text": "{who} healed {n}. {hp} HP now.",
+			"where": "Defeat recap line: an item healed you. {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.heal_plain",
+			"text": "You healed {n}. {hp} HP now.",
+			"where": "Defeat recap line: a heal with no item to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit",
+			"text": "{who} hit you for {n}. {hp} HP left.",
+			"where": "Defeat recap line: a monster's Attack landed. {who} = monster name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_block",
+			"text": "{who} hit for {hit}. {n} got past Block.",
+			"where": "Defeat recap line: Block stopped part of a monster's Attack. {hit} = the Attack, {n} = what got through"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_last",
+			"text": "{who} hit you for {n}.",
+			"where": "Defeat recap, the killing line: a monster's Attack"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_pierce",
+			"text": "{who} hit you for {n}. Block did nothing.",
+			"where": "Defeat recap line: a monster's Attack ignored the Block you held"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.item",
+			"text": "{who} cost you {n}. {hp} HP left.",
+			"where": "Defeat recap line: an item's own HP cost (Arrow Head, Wrecking Ball's leftover, Napalm). {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.item_last",
+			"text": "{who} cost you {n}.",
+			"where": "Defeat recap, the killing line: an item's own HP cost"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.link",
+			"text": "{who} dragged you down to {hp} HP.",
+			"where": "Defeat recap line: a beaten monster set your HP to its own (Wraith)"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.link_last",
+			"text": "{who} dragged you down to 0 HP.",
+			"where": "Defeat recap, the killing line: a beaten monster set your HP to its own (Wraith)"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.other",
+			"text": "You lost {n}. {hp} HP left.",
+			"where": "Defeat recap line: an HP loss with nothing to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.other_last",
+			"text": "You lost your last {n}.",
+			"where": "Defeat recap, the killing line: an HP loss with nothing to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.poison",
+			"text": "Your Poison took {n}. {hp} HP left.",
+			"where": "Defeat recap line: your own Poison on a Spin"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.poison_last",
+			"text": "Your Poison took {n}.",
+			"where": "Defeat recap, the killing line: your own Poison on a Spin"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.title",
+			"text": "How it went",
+			"where": "Defeat screen: heading over the last five HP changes"
+		},
+		{
 			"cat": "Door",
 			"key": "door.guard",
 			"text": "Guarded by a {tier} monster",
