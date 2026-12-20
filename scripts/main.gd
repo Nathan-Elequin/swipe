@@ -14875,6 +14875,8 @@ func _apply_resolve_hits(token: int = -1) -> int:
 ## Returns HP lost on this swing.
 func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int = -1, token: int = -1) -> int:
 	_cancel_spent_item_vfx()
+	## The hit's number carries the attacker's picture. A hidden one stays hidden.
+	_floater_source(null if _monster_shrouded(m) or art == null else art.monster_still(str(m.get("card_id", ""))))
 	enemy_attacked = true
 	# Buckler snapshot: buffed ATK at this Attack event (once per swing value, not hit-sum).
 	# Commanded swings (Fangs, Damsel neighbors) come through here too.
@@ -16413,6 +16415,7 @@ func _ops_of(it: Dictionary) -> Dictionary:
 
 
 func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
+	_floater_source(_item_icon_tex(it))
 	last_atk_index = -1
 	last_atk_line = ""
 	last_atk_landed = 0
@@ -20366,6 +20369,7 @@ func _tick_player_poison() -> bool:
 	var n: int = player_poison
 	if n <= 0:
 		return false
+	_floater_source(null)
 	_ticker_push_poison("player_poison")
 	_refresh_hearts()
 	if hearts_box:
@@ -23753,6 +23757,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 	if call_n == "" and str(s.get("name", "")).strip_edges() == "":
 		return
 	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
+	_floater_source(art.monster_still(mid) if art != null else null)
 	if ability_slash:
 		var tex: Texture2D = null
 		if art != null:
@@ -23903,6 +23908,7 @@ func _announce_item_use(it: Dictionary, to: Vector2 = Vector2.INF, release_early
 	_play_item_utility_fx(it, to)
 	# Projectile + banner together; return on arrival so damage applies then.
 	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
+	_floater_source(_item_icon_tex(it))
 	if ability_slash:
 		var tex: Texture2D = _item_icon_tex(it)
 		var ticket_i: int = -1
@@ -37052,6 +37058,12 @@ func _place_log_overlay() -> void:
 		log_label.position = next_pos
 	if log_label.size != next_sz:
 		log_label.size = next_sz
+
+
+## The picture floating numbers carry next (see boss_wheel.set_floater_source). null clears.
+func _floater_source(tex: Texture2D) -> void:
+	if wheel_view != null and wheel_view.has_method("set_floater_source"):
+		wheel_view.set_floater_source(tex)
 
 
 func _log_flush() -> void:

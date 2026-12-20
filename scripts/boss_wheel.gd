@@ -224,6 +224,14 @@ var _tick_last_rot: float = 0.0
 var _peak_omega: float = 0.0
 var _lift: Dictionary = {}
 var _floaters: Array = []
+## The small picture of what caused the next floating numbers (an item or a monster).
+## main sets it as an item or monster acts; numbers made within the hold carry it.
+var _floater_src: Texture2D = null
+var _floater_src_until: int = 0
+const FLOATER_SRC_HOLD_MS := 1500
+const FLOATER_ICON_PX := 24.0
+## Floating numbers stay readable this long (seconds) before they finish fading.
+const FLOATER_LIFE := 1.6
 var _flash: Dictionary = {}
 var _burn: Dictionary = {}
 var _tex_fire: Texture2D
@@ -1253,12 +1261,12 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 		play_hero("hit")
 		if amount > 0:
 			var hp_anchor: Vector2 = _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
-			_floaters.append({
+			_add_floater({
 				"pos": c + hp_anchor,
 				"text": "-%s" % amount,
 				"col": DOWN_COL,
 				"t": 0.0,
-				"life": 0.7,
+				"life": FLOATER_LIFE,
 			})
 			_start_hp_punch()
 			var htw := create_tween()
@@ -1488,13 +1496,13 @@ func hit_feedback(index: int, hp_lost: int, atk_delta: int = 0) -> void:
 	_flash[index] = 0.5
 	var pos: Vector2 = _hp_pos(index)
 	if hp_lost > 0:
-		_floaters.append({"pos": pos, "text": "-%s" % hp_lost, "col": DOWN_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": pos, "text": "-%s" % hp_lost, "col": DOWN_COL, "t": 0.0, "life": FLOATER_LIFE})
 	elif hp_lost < 0:
-		_floaters.append({"pos": pos, "text": "+%s" % -hp_lost, "col": UP_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": pos, "text": "+%s" % -hp_lost, "col": UP_COL, "t": 0.0, "life": FLOATER_LIFE})
 	if atk_delta < 0:
-		_floaters.append({"pos": _atk_pos(index), "text": "%s" % atk_delta, "col": DOWN_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": _atk_pos(index), "text": "%s" % atk_delta, "col": DOWN_COL, "t": 0.0, "life": FLOATER_LIFE})
 	elif atk_delta > 0:
-		_floaters.append({"pos": _atk_pos(index), "text": "+%s" % atk_delta, "col": UP_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": _atk_pos(index), "text": "+%s" % atk_delta, "col": UP_COL, "t": 0.0, "life": FLOATER_LIFE})
 	queue_redraw()
 
 
@@ -5406,15 +5414,41 @@ func _delta_text(d: int) -> String:
 	return str(d)
 
 
+## What caused the numbers that follow (an item's or a monster's picture). null clears it.
+func set_floater_source(tex: Texture2D, hold_ms: int = FLOATER_SRC_HOLD_MS) -> void:
+	_floater_src = tex
+	_floater_src_until = Time.get_ticks_msec() + hold_ms if tex != null else 0
+
+
+func floater_source_now() -> Texture2D:
+	if _floater_src != null and Time.get_ticks_msec() <= _floater_src_until:
+		return _floater_src
+	return null
+
+
+## A floating number. It carries the picture of its cause when one is known.
+func _add_floater(f: Dictionary) -> void:
+	var src: Texture2D = floater_source_now()
+	if src != null and not f.has("icon"):
+		f["icon"] = src
+	_floaters.append(f)
+
+
 func _draw_floaters(font: Font) -> void:
 	for f in _floaters:
 		var t: float = float(f["t"])
 		var life: float = float(f["life"])
-		var a: float = 1.0 - t / life
-		var pos: Vector2 = f["pos"] + Vector2(0.0, -36.0 * t)
+		## Full strength for the first half, then fade, so the number can be read.
+		var a: float = clampf(2.0 - 2.0 * t / life, 0.0, 1.0)
+		var pos: Vector2 = f["pos"] + Vector2(0.0, -22.0 * t)
 		var col: Color = f["col"]
 		col.a = a
 		var fs: int = int(f.get("fs", 26))
+		var icon: Variant = f.get("icon", null)
+		if icon is Texture2D:
+			var ic := FLOATER_ICON_PX
+			var r := Rect2(pos + Vector2(-ic - 4.0, -ic * 0.5 - float(fs) * 0.35), Vector2(ic, ic))
+			draw_texture_rect(icon as Texture2D, r, false, Color(1, 1, 1, a))
 		draw_string(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	for g in _pt_ghosts:
 		var t2: float = float(g["t"])
