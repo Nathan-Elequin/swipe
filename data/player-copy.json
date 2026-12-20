@@ -2006,6 +2006,13 @@
 			"where": "Intro skip button (top right)"
 		},
 		{
+			"cat": "Intro",
+			"draft": true,
+			"key": "intro.hold_skip",
+			"text": "Hold to skip",
+			"where": "Story scenes (opening and ending panels, area arrival pages): small ring label, top right. Holding Space, Enter, the mouse or a finger skips the whole scene."
+		},
+		{
 			"cat": "Journal",
 			"draft": true,
 			"key": "journal.close",
