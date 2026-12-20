@@ -72,15 +72,15 @@ func _initialize() -> void:
 	## Off: 3 Moves, Undo in scope, no rule line anywhere.
 	if not main._area_rule().is_empty():
 		_fail("a rule is in force while switched off")
-	if main._moves_max() != 3:
+	if main._moves_max() != 4:
 		_fail("Moves are %d while switched off" % main._moves_max())
 	## On, in Verdant Hollow: one more Move, Undo untouched.
 	RULES.set_for_test(_table(true))
 	_go_to(0)
-	if main._moves_max() != 4:
-		_fail("Verdant Hollow's rule gives %d Moves, not 4" % main._moves_max())
+	if main._moves_max() != 5:
+		_fail("Verdant Hollow's rule gives %d Moves, not 5" % main._moves_max())
 	main._reset_moves()
-	if main.moves_left != 4:
+	if main.moves_left != 5:
 		_fail("a new dungeon in Verdant Hollow starts with %d Moves" % main.moves_left)
 	if RULES.no_undo(main._area_rule()):
 		_fail("Undo is off in Verdant Hollow")
@@ -88,7 +88,7 @@ func _initialize() -> void:
 		_fail("the rule's line reads '%s'" % RULES.line(main._area_rule()))
 	## On, in Crystal Cavern: no Undo, one more reroll on entering, 3 Moves.
 	_go_to(1)
-	if main._moves_max() != 3:
+	if main._moves_max() != 4:
 		_fail("Crystal Cavern changed Moves to %d" % main._moves_max())
 	var phase_was: String = main.phase
 	main.phase = "fighting"
@@ -101,12 +101,12 @@ func _initialize() -> void:
 		_fail("entering Crystal Cavern gave %d rerolls, not 1" % (main._campaign_rerolls() - before))
 	## An area whose own switch is off has no rule.
 	_go_to(2)
-	if not main._area_rule().is_empty() or main._moves_max() != 3:
+	if not main._area_rule().is_empty() or main._moves_max() != 4:
 		_fail("an area switched off on its own still has a rule")
 	## The master switch wins.
 	RULES.set_for_test(_table(false))
 	_go_to(0)
-	if main._moves_max() != 3 or not main._area_rule().is_empty():
+	if main._moves_max() != 4 or not main._area_rule().is_empty():
 		_fail("the master switch did not turn everything off")
 	## The rules card names the rule when there is one.
 	RULES.set_for_test(_table(true))

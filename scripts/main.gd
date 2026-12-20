@@ -91,7 +91,10 @@ const DELVE_DECK_N := 6
 const HAND_LIMIT := 10
 const BEADS_CYCLE := 5
 const DEV_ITEM_MAX := HAND_LIMIT
-const DELVE_MOVES := 3
+const DELVE_MOVES := 4
+## Every rest room tops you up for free to half: 3 of the 6 hearts, 2 of the 4 Moves.
+const REST_HP := 3
+const REST_MOVES := 2
 const MARBLE_FILL := 10
 ## 1.0 = original speed. Wheel spin ignores this.
 ## 0.675 = 35% faster than the previous 0.5 setting.
@@ -948,6 +951,9 @@ var _soup_done: bool = false
 var _soup_cooking: bool = false
 var _soup_seed: int = 0
 var _soup_lesson_queued: bool = false
+## {hp, moves} you walked into the rest room with, until the free top-up has played.
+var _topup: Dictionary = {}
+var _topup_playing: bool = false
 ## Dungeon-clear resolve: re-entry + soft-lock guards (SCREEN-dungeon-clear-resolve).
 var _clear_resolving: bool = false
 var _clear_committed: bool = false
@@ -5497,6 +5503,45 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_cooking = false
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
 	_campaign_deal_ahead()
+	_rest_top_up()
+
+
+## Walking into a rest room fills HP to half and Moves to half before anything else.
+## Above half, nothing happens. The room plays it from `_topup` (what you had before).
+func _rest_top_up() -> void:
+	_topup = {}
+	_topup_playing = false
+	if not in_delve or in_tutorial:
+		return
+	var had_hp: int = hp
+	var had_moves: int = moves_left
+	hp = clampi(maxi(hp, REST_HP), 0, HP_MAX)
+	moves_left = maxi(moves_left, REST_MOVES)
+	_hp_shown = hp
+	if hp == had_hp and moves_left == had_moves:
+		return
+	_topup = {"hp": had_hp, "moves": had_moves}
+	_telem("rest_topup", {"hp": had_hp, "moves": had_moves, "to_hp": hp, "to_moves": moves_left})
+	_log("var", "Rest: topped up to %d HP and %d Moves" % [hp, moves_left])
+
+
+## Play the top-up once the room is on screen and nobody is talking. The pot waits.
+func _play_topup() -> void:
+	var seq: int = _mill_seq
+	for i in 1200:
+		if seq != _mill_seq or phase != "rest" or rope_exit == null:
+			break
+		if rope_exit.visible and not rope_exit.lesson_open() and i > 20:
+			break
+		await get_tree().process_frame
+	var here: bool = seq == _mill_seq and phase == "rest" and rope_exit != null and rope_exit.visible
+	if here and not _topup.is_empty():
+		await rope_exit.soup.play_topup(int(_topup["hp"]), hp, int(_topup["moves"]), moves_left, HP_MAX, DELVE_MOVES)
+	if seq != _mill_seq:
+		return
+	_topup = {}
+	_topup_playing = false
+	_sync_soup_room()
 
 
 ## Can the player walk on from this room at all?
@@ -5508,7 +5553,7 @@ func _way_down_open() -> bool:
 
 ## The pot is there, full of water, and nobody has thrown anything in yet.
 func soup_waiting() -> bool:
-	return phase == "rest" and in_delve and not _soup_done and not _soup_cooking and _way_down_open()
+	return phase == "rest" and in_delve and not _soup_done and not _soup_cooking and _topup.is_empty() and _way_down_open()
 
 
 func soup_done() -> bool:
@@ -5668,7 +5713,7 @@ func soup_cook() -> void:
 		"pips": pips, "items": toss.size(), "hp": hp, "moves": moves_left,
 		"orders": _telem_soup(orders), "left": int(pot.get("left", 0)),
 	})
-	screen.set_vitals(hp, HP_MAX, moves_left)
+	screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	await screen.play_toss(toss)
 	if not _soup_alive(seq):
 		return
@@ -5708,10 +5753,10 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 	match str(order.get("kind", "")):
 		SOUP_RULES.KIND_HP:
 			hp = mini(HP_MAX, hp + 1)
-			await screen.play_gain(i, "hp", hp, HP_MAX, moves_left)
+			await screen.play_gain(i, "hp", hp, HP_MAX, moves_left, DELVE_MOVES)
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
-			await screen.play_gain(i, "move", hp, HP_MAX, moves_left)
+			await screen.play_gain(i, "move", hp, HP_MAX, moves_left, DELVE_MOVES)
 		SOUP_RULES.KIND_DOWNGRADE:
 			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
 			if trees.is_empty():
@@ -5762,8 +5807,13 @@ func _sync_soup_room() -> void:
 	var screen = rope_exit.soup
 	var open: bool = _way_down_open()
 	screen.sync(open, _soup_done, _soup_cooking)
-	if not _soup_cooking:
-		screen.set_vitals(hp, HP_MAX, moves_left)
+	if not _topup.is_empty():
+		if not _topup_playing:
+			_topup_playing = true
+			screen.set_vitals(int(_topup["hp"]), HP_MAX, int(_topup["moves"]), DELVE_MOVES)
+			_play_topup.call_deferred()
+	elif not _soup_cooking:
+		screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	var info: Dictionary = campaign_next_bosses() if open else {}
 	screen.show_bosses(str(info.get("area", "")), info.get("rows", []), int(info.get("more", 0)))
 	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot"):

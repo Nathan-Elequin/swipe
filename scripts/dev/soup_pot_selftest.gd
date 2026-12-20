@@ -44,6 +44,7 @@ func _initialize() -> void:
 	main.descent_save_headless = true
 	await _campaign()
 	if OS.get_environment("SOUP_ONLY") == "":
+		await _top_up_rules()
 		await _dead_portal()
 		await _endless()
 	print("SOUP_POT_FAIL" if _failed else "SOUP_POT_OK")
@@ -60,6 +61,9 @@ func _campaign() -> void:
 	_hand([3, 3, 2, 2, 1, 1], true)
 	main.phase = "rest"
 	main._reset_soup_for_rest()
+	_check("walking in tops up to 3 HP and 2 Moves (%d, %d)" % [main.hp, main.moves_left], main.hp == 3 and main.moves_left == 2)
+	_check("the room remembers it walked in with 2 HP and 1 Move", int(main._topup.get("hp", -1)) == 2 and int(main._topup.get("moves", -1)) == 1)
+	_check("the pot waits for the top-up", not main.soup_waiting())
 	var run: Dictionary = main._campaign.state["run"]
 	var ahead: Dictionary = Shell.ahead_ready(main._campaign.state)
 	_check("the next dungeon is dealt in the rest room", (ahead.get("ids", []) as Array).size() == 10)
@@ -76,7 +80,18 @@ func _campaign() -> void:
 			break
 	main._descent_save_write()
 	main._refresh()
-	await _frames(40)
+	## The extract lesson may speak first; the top-up waits for it.
+	for i in 600:
+		if main.rope_exit.lesson_open() and i % 20 == 0:
+			main.rope_exit._dialog.advance_or_pick()
+		if main.rope_exit.soup._topping:
+			break
+		await process_frame
+	for k in 8:
+		await _frames(7)
+		await _shot("1t_%d" % k)
+	await _topped()
+	_check("after the top-up the pot is ready", main.soup_waiting() and not main.rope_exit.soup._topping)
 	var pot = main.rope_exit.soup
 	_check("room and pot on screen", main.rope_exit.visible and pot.is_visible_in_tree())
 	_check("the Boss list matches the deal", _same(_ids(main.campaign_next_bosses().rows), ahead.telegraph))
@@ -108,7 +123,7 @@ func _campaign() -> void:
 	_check("hand is gone but the Lantern stays", main.hotbar.size() == 1 and str(main.hotbar[0].card_id) == "tithe_lantern")
 	var got: Dictionary = await _serve("2")
 	_check("soup finished", main._soup_done and not main._soup_cooking)
-	_check("HP only went up, never past 6 (%d)" % main.hp, main.hp >= 2 and main.hp <= 6)
+	_check("HP only went up, never past 6 (%d)" % main.hp, main.hp >= 3 and main.hp <= 6)
 	_check("items taken = picks made", main.hotbar.size() == 1 + int(got.items))
 	_check("at most 4 in hand before the next six", main.hotbar.size() <= 4)
 	await _frames(10)
@@ -130,7 +145,7 @@ func _campaign() -> void:
 	## The descent saved on entering this room must come back to the same pot.
 	var snap: Dictionary = main._descent_save_read() if main.has_method("_descent_save_read") else {}
 	if not snap.is_empty():
-		_check("saved descent remembers HP, Moves and the pot", int(snap.get("hp", 0)) == 2 and int(snap.get("moves", -1)) == 1 and int(snap.get("soup_seed", 0)) != 0)
+		_check("saved descent remembers HP, Moves and the pot", int(snap.get("hp", 0)) == 3 and int(snap.get("moves", -1)) == 2 and int(snap.get("soup_seed", 0)) != 0)
 	main.rope_exit._on_deeper()
 	await _until(func() -> bool: return main.dungeon_index == 2 and _settled(), 6000)
 	_check("walked into dungeon 2 (phase %s)" % main.phase, main.dungeon_index == 2)
@@ -181,6 +196,7 @@ func _dead_portal() -> void:
 	main._reset_soup_for_rest()
 	main._refresh()
 	await _frames(30)
+	await _topped()
 	main.rope_exit._on_deeper()
 	main.soup_cook()
 	_check("a cold pot cooks nothing", not main._soup_cooking and main.hotbar.size() == 2)
@@ -212,6 +228,7 @@ func _endless() -> void:
 			await process_frame
 		if n == 0:
 			await _shot("8_endless")
+		await _topped()
 		main.soup_cook()
 		await _serve("")
 		var gone: Array = Shell.ahead_ready(main._campaign.state).get("swaps", {}).keys()
@@ -238,6 +255,7 @@ func _endless() -> void:
 	main.hotbar.clear()
 	main.phase = "endless_clear"
 	await main._endless_continue()
+	await _topped()
 	main.soup_cook()
 	await _serve("")
 	_check("nothing to throw in: the portal still opens", main._soup_done)
@@ -251,6 +269,51 @@ func _calm() -> void:
 		if not _settled():
 			since = Time.get_ticks_msec()
 		await process_frame
+
+
+## The free top-up in the rest room has played.
+func _topped() -> void:
+	var end: int = Time.get_ticks_msec() + 15000
+	var i := 0
+	while not main._topup.is_empty() and Time.get_ticks_msec() < end:
+		## It waits for Bartleby: click through him like a player.
+		i += 1
+		if main.rope_exit.lesson_open() and i % 20 == 0:
+			main.rope_exit._dialog.advance_or_pick()
+		await process_frame
+
+
+## Above half there is nothing to top up; lots of Moves become one foot and a count.
+func _top_up_rules() -> void:
+	print("--- top-up rules")
+	_start(false, 0)
+	main.hp = 4
+	main.moves_left = 3
+	main.phase = "rest"
+	main._reset_soup_for_rest()
+	_check("4 HP and 3 Moves: nothing happens (%d, %d)" % [main.hp, main.moves_left], main.hp == 4 and main.moves_left == 3 and main._topup.is_empty())
+	main.hp = 1
+	main.moves_left = 9
+	main._reset_soup_for_rest()
+	_check("1 HP and 9 Moves: HP to 3, Moves stay 9 (%d, %d)" % [main.hp, main.moves_left], main.hp == 3 and main.moves_left == 9)
+	main._refresh()
+	await _topped()
+	await _frames(20)
+	var pot = main.rope_exit.soup
+	_check("9 Moves show as one foot and a count", pot._feet_count.visible and pot._feet_count.text.contains("9") and pot._feet[0].visible and not pot._feet[1].visible)
+	await _shot("7b_many_moves")
+	main.moves_left = 6
+	main._sync_soup_room()
+	await _frames(5)
+	_check("6 Moves fit as six feet", not pot._feet_count.visible and pot._feet[5].visible)
+	await _shot("7c_six_moves")
+	main.moves_left = 0
+	main.hp = 6
+	main._sync_soup_room()
+	await _frames(5)
+	_check("0 Moves show four empty spots", pot._feet[3].visible and not pot._feet[4].visible and pot._feet[0].modulate.v < 0.5)
+	if main.rope_exit.lesson_open():
+		main.rope_exit._dialog.dismiss()
 
 
 ## Answer every choice the pot asks until it is done.
