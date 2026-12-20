@@ -24,6 +24,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const CUES := preload("res://scripts/ui/colour_cues.gd")
 const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
@@ -3666,6 +3667,11 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		rim = Color("c42828")
 		rw = 4.6
 	draw_arc(origin, r, a0, a1, 26, rim, rw, true)
+	## Rank pips just inside the rim: the slice's colour is not the only way to tell.
+	if str(s.get("kind", "")) == "monster" and not bool(s.get("phantom_shroud", false)) and absf(a1 - a0) > 0.2:
+		var mid: float = (a0 + a1) * 0.5
+		var pip_a: float = 1.0 - collapse * 0.85 if i == slay_index else 1.0
+		CUES.draw_pips(self, origin + Vector2.from_angle(mid) * (r - 11.0), Vector2.from_angle(mid + PI * 0.5), _plate_tier(s), UxStyle.metal(_plate_tier(s)), 3.6, pip_a)
 	# R2-B #78: boss (pack_tier==3) outer danger rim when not facing. Internal tier only.
 	if str(s.get("kind", "")) == "monster" and not is_face:
 		var pt: int = int(s.get("pack_tier", 0))
