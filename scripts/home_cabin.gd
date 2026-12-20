@@ -770,7 +770,8 @@ func daily_take() -> String:
 	return key
 
 
-## Write an outing into the journal: newest first, ten kept. A dare that was done gets
+## Write an outing into the journal: newest first, thirty kept, personal bests never
+## dropped (scripts/run_record.gd). A dare that was done gets
 ## its stamp, and the next outing gets a new slip.
 func add_run_record(rec: Dictionary) -> void:
 	var clean: Dictionary = RUN_RECORD.build(rec)
