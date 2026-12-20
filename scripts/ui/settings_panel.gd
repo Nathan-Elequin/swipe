@@ -32,6 +32,7 @@ var _btn_reduce: Button
 var _btn_speed: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
+var _btn_manual_spin: Button
 var _btn_fullscreen: Button
 var _btn_sound: Button
 var _btn_video: Button
@@ -130,6 +131,15 @@ func _build() -> void:
 	_rows.add_child(_btn_key_labels)
 	_hook_hover(_btn_key_labels)
 
+	## Pace: press every Spin yourself instead of the wheel Spinning after each fight. Off by default.
+	_btn_manual_spin = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_manual_spin.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_manual_spin.size = Vector2(ROW_W, ROW_H)
+	_btn_manual_spin.text = _manual_spin_text()
+	_btn_manual_spin.pressed.connect(_on_manual_spin)
+	_rows.add_child(_btn_manual_spin)
+	_hook_hover(_btn_manual_spin)
+
 	## Comfort: fill the screen. The label reads the real window state, because a browser
 	## can refuse the request or the player can leave fullscreen with Esc.
 	_btn_fullscreen = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -218,6 +228,8 @@ func _apply_page() -> void:
 		_btn_hover_text.visible = on_video
 	if _btn_key_labels:
 		_btn_key_labels.visible = on_video
+	if _btn_manual_spin:
+		_btn_manual_spin.visible = on_video
 	if _btn_fullscreen:
 		_btn_fullscreen.visible = on_video
 	for sl in _sliders.values():
@@ -318,6 +330,8 @@ func apply_toggle_labels() -> void:
 		_btn_hover_text.text = _hover_text_text()
 	if _btn_key_labels:
 		_btn_key_labels.text = _key_labels_text()
+	if _btn_manual_spin:
+		_btn_manual_spin.text = _manual_spin_text()
 	if _btn_fullscreen:
 		_btn_fullscreen.text = _fullscreen_text()
 	if _btn_sound:
@@ -412,6 +426,20 @@ func _key_labels_text() -> String:
 func _on_key_labels() -> void:
 	if _audio != null and _audio.has_method("set_key_labels"):
 		_audio.set_key_labels(not key_labels())
+	apply_toggle_labels()
+
+
+func manual_spin() -> bool:
+	return _audio != null and "manual_spin" in _audio and bool(_audio.manual_spin)
+
+
+func _manual_spin_text() -> String:
+	return COPY.text("settings.manual_spin.on" if manual_spin() else "settings.manual_spin.off")
+
+
+func _on_manual_spin() -> void:
+	if _audio != null and _audio.has_method("set_manual_spin"):
+		_audio.set_manual_spin(not manual_spin())
 	apply_toggle_labels()
 
 
