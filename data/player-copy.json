@@ -1015,6 +1015,13 @@
 			"where": "Moves remaining when one is left"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "challenge.reroll",
+			"text": "Reroll ({n} left)",
+			"where": "Button on an item offer that swaps both items for a fresh pair (key R). {n} is Rerolls left"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.safe",
@@ -7869,6 +7876,13 @@
 			"key": "soup.gain.move",
 			"text": "+1 Move",
 			"where": "Floats off the Moves board"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.gain.reroll",
+			"text": "+1 Reroll",
+			"where": "Floats off the token when the soup buys a Reroll (2 pips)"
 		},
 		{
 			"cat": "Soup",

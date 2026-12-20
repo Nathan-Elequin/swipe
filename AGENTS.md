@@ -22,7 +22,7 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
 - **Nothing is carried between dungeons: it all goes in the soup pot** (Nathan,
   2026-12-15; `scripts/soup_rules.gd`). Going deeper tips the whole hand in, except
   Grandpa's Lantern. Common 2 / Uncommon 4 / Rare 6 pips, anything with Keep 1, tokens and
-  curses 0. The pot spends every pip by itself: +1 HP or +1 Move (1 pip), a pick of two
+  curses 0. The pot spends every pip by itself: +1 HP or +1 Move (1 pip), +1 Reroll (2 pips), a pick of two
   items (2/4/6 by rank), a utility pick (4), or one Elite (4) or Boss (6) turned into a
   monster one rank lower. Items are always picked before monsters. Nothing is
   saved. Climbing home still takes everything home, but not once the soup is made. The old
@@ -36,6 +36,10 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
   can be used (Nathan, 2026-12-19); above half, nothing happens. The rest room shows that
   half as a soup-green bowl behind the first 3 hearts and 2 feet; more Moves than fit
   become one foot and a count.
+- **Rerolls are a run resource like Moves** (Nathan, 2026-12-20): an outing starts with 1,
+  unspent ones carry over, the soup sells them, and one swaps any item offer in the campaign
+  (opening picks and the loot pick when a monster enters) for a fresh pair. The count sits on
+  the right Move arrow, across from the Moves badge.
 - **Fully blocking a monster counts as beating it.** On purpose.
 
 ## Words

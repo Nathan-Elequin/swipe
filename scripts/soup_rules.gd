@@ -17,20 +17,25 @@ const KEEP_PIPS := 1
 ## What the pot can buy, in pips.
 const COST_HP := 1
 const COST_MOVE := 1
+## A Reroll costs two Moves' worth (Nathan, 2026-12-20) and comes up about as often as a Move.
+const COST_REROLL := 2
 const COST_BY_RANK := {1: 2, 2: 4, 3: 6} ## an item pick or a monster made weaker, by rank
 const COST_UTILITY := 4
 const MAX_MOVES_PER_POT := 3
+const MAX_REROLLS_PER_POT := 3
 
 const KIND_HP := "hp"
 const KIND_MOVE := "move"
 const KIND_ITEM := "item"
 const KIND_UTILITY := "utility"
 const KIND_DOWNGRADE := "downgrade"
+const KIND_REROLL := "reroll"
 
 ## How often each kind of reward comes up, next to the HP and Move curves below.
 const W_ITEM := 4.0
 const W_UTILITY := 1.0
 const W_DOWNGRADE := 2.0
+const W_REROLL_NUDGE := 1.5
 
 ## Monsters that can be watered down one rank: Elites and Bosses. A Minion has no lower rank.
 const DOWNGRADE_RANKS := [2, 3]
@@ -85,6 +90,7 @@ static func move_weight(hp: int, hp_max: int) -> float:
 ##   room            how many items fit beside the next dungeon's opening hand
 ##   utility         true when a utility pick has two items to offer
 ##   downgrade       {2: n, 3: n} Elites and Bosses in the next dungeon that could be made weaker
+##   reroll          false to leave Rerolls off the menu (default on)
 ## Returns {orders: [{kind, rank, cost}], left: pips nothing could use}.
 static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var left: int = maxi(0, pips)
@@ -94,6 +100,8 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 	var utility: bool = bool(ctx.get("utility", false))
 	var dealt: Dictionary = ctx.get("downgrade", {})
 	var moves := 0
+	var rerolls := 0
+	var reroll_on: bool = bool(ctx.get("reroll", true))
 	var weakened := {}
 	var orders: Array = []
 	## One item pick is promised whenever it can be paid for.
@@ -108,6 +116,10 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 			picks.append([hp_weight(hp, hp_max), _order(KIND_HP, 0, COST_HP)])
 		if moves < MAX_MOVES_PER_POT:
 			picks.append([move_weight(hp, hp_max), _order(KIND_MOVE, 0, COST_MOVE)])
+		## A Move's pull, nudged up because a Reroll needs 2 pips free and a Move only 1:
+		## per pot they come out at about the same rate (the self-test checks it).
+		if reroll_on and rerolls < MAX_REROLLS_PER_POT and left >= COST_REROLL:
+			picks.append([move_weight(hp, hp_max) * W_REROLL_NUDGE, _order(KIND_REROLL, 0, COST_REROLL)])
 		if room > 0 and left >= int(COST_BY_RANK[1]):
 			var r: int = _item_rank(left, room, rng)
 			picks.append([W_ITEM, _order(KIND_ITEM, r, int(COST_BY_RANK[r]))])
@@ -128,6 +140,8 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 				hp += 1
 			KIND_MOVE:
 				moves += 1
+			KIND_REROLL:
+				rerolls += 1
 			KIND_ITEM:
 				room -= 1
 			KIND_UTILITY:
@@ -142,7 +156,7 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 ## themselves, then the items, and the monsters last: the player should know what is in
 ## hand before choosing what to face. Elites before Bosses.
 static func serving_order(orders: Array) -> Array:
-	var turn := [KIND_HP, KIND_MOVE, KIND_UTILITY, KIND_ITEM, KIND_DOWNGRADE]
+	var turn := [KIND_HP, KIND_MOVE, KIND_REROLL, KIND_UTILITY, KIND_ITEM, KIND_DOWNGRADE]
 	var line: Array = range(orders.size())
 	line.sort_custom(func(a: int, b: int) -> bool:
 		var oa: Dictionary = orders[a]

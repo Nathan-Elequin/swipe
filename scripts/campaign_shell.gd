@@ -584,17 +584,23 @@ static func clear_pencil_fresh(state: Dictionary) -> void:
 	state["pencil_fresh"] = []
 
 
+## Rerolls are a run resource like Moves (Nathan, 2026-12-20): an outing starts with
+## `rerolls_at_start` (1), unspent ones carry into the next dungeon, and the soup can
+## add more. Granted once per outing; going deeper does not add any.
 static func grant_delve_reroll(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	var run: Dictionary = state["run"]
 	if bool(run.get("delve_granted", false)):
 		return
-	var add: int = maxi(1, int(rules.get("rerolls_per_delve", 1)))
-	# +1 reroll perk per stamped map piece (Doop H). Rules key defaults to 1.
-	var per_piece: int = maxi(0, int(rules.get("rerolls_per_map_piece", 1)))
-	add += map_piece_count(state) * per_piece
-	run["rerolls"] = int(run.get("rerolls", 0)) + add
+	run["rerolls"] = int(run.get("rerolls", 0)) + maxi(0, int(rules.get("rerolls_at_start", 1)))
 	run["delve_granted"] = true
+
+
+## The soup bought a Reroll.
+static func add_reroll(state: Dictionary, n: int = 1) -> void:
+	normalize(state)
+	var run: Dictionary = state["run"]
+	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)) + n)
 
 
 static func spend_reroll(state: Dictionary) -> bool:
@@ -612,7 +618,6 @@ static func push_deeper(rules: Dictionary, state: Dictionary) -> bool:
 	var run: Dictionary = state["run"]
 	run["biome_index"] = int(run.get("biome_index", 0)) + 1
 	run["shortcut"] = false
-	run["delve_granted"] = false
 	if bool(run.get("endless", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), depth)
@@ -1081,14 +1086,9 @@ static func _sanitize_optional_loadout(state: Dictionary) -> void:
 	state["mudroom_loadout"] = clean
 
 
-static func preview_rerolls(rules: Dictionary, state: Dictionary) -> int:
-	## What the jar shows before a delve starts: base + map-piece perk.
-	var add: int = maxi(1, int(rules.get("rerolls_per_delve", 1)))
-	var per_piece: int = maxi(0, int(rules.get("rerolls_per_map_piece", 1)))
-	var pieces: Array = state.get("map_pieces", [])
-	if per_piece > 0 and typeof(pieces) == TYPE_ARRAY:
-		add += per_piece * pieces.size()
-	return add
+static func preview_rerolls(rules: Dictionary, _state: Dictionary) -> int:
+	## Rerolls an outing starts with. Map pieces no longer add any.
+	return maxi(0, int(rules.get("rerolls_at_start", 1)))
 
 
 static func take_pair(rng: RandomNumberGenerator, items: Array, tier: int, exclude: Array) -> Array:

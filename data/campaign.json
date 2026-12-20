@@ -7,8 +7,7 @@
     2,
     1
   ],
-  "rerolls_per_delve": 1,
-  "rerolls_per_map_piece": 1,
+  "rerolls_at_start": 1,
   "deck": {
     "wheel": 6,
     "reserve": 4
