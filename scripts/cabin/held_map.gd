@@ -499,6 +499,12 @@ func _rebuild() -> void:
 			var best_txt: String = KIT.fill_text("endless.best", {"n": best})
 			if best_txt.strip_edges() == "":
 				best_txt = "Deepest: %s" % best
+			## Past the first five dungeons the record names its loop too.
+			var best_loop: int = int(_state.get("endless_best_loop", 0))
+			if best_loop > 1:
+				var loop_txt: String = KIT.fill_text("endless.best_loop", {"n": best, "loop": best_loop})
+				if loop_txt.strip_edges() != "":
+					best_txt = loop_txt
 			## Below the Endless badge so the score never covers the wax disc.
 			_add_endless_best(ENDLESS_BEST_AT, best_txt)
 		## v3 badge already says ENDLESS — skip the always-on open tip (copy question

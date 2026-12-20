@@ -4574,7 +4574,11 @@ func _campaign_roll_deal() -> Dictionary:
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
-		return CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
+		## Each time round, Endless promotes one more monster a rank.
+		return CAMPAIGN_SHELL.endless_promote(
+			_campaign.rules, _campaign.state, rows,
+			CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen), rng
+		)
 	return CAMPAIGN_SHELL.consume_next_run_deal(
 		_campaign.rules, _campaign.state, rows, biome, rng
 	)
@@ -4603,6 +4607,7 @@ func _campaign_deal_ahead() -> void:
 		"biome": biome,
 		"ids": (deal.get("ids", []) as Array).duplicate(),
 		"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
+		"promoted": (deal.get("promoted", []) as Array).duplicate(),
 		"swaps": {},
 	}
 	_campaign.write()
@@ -5845,9 +5850,12 @@ func campaign_next_bosses() -> Dictionary:
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not ahead.is_empty():
 		out["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(ahead.get("biome", "")))
-		for aid in CAMPAIGN_SHELL.ahead_left(ahead, "telegraph"):
+		## Endless: a monster promoted this loop is named too, and marked.
+		var meaner: Array = CAMPAIGN_SHELL.ahead_promoted(ahead)
+		for aid in CAMPAIGN_SHELL.ahead_named(ahead):
 			var row: Dictionary = _monster_brief(str(aid))
 			if not row.is_empty():
+				row["up"] = meaner.has(str(aid))
 				(out["rows"] as Array).append(row)
 		return out
 	if _endless_run():

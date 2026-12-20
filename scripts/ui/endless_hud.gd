@@ -1,12 +1,18 @@
 extends CanvasLayer
 ## Top-right Endless dungeon counter. Current floor is large; best is faint.
+## The loop ("Loop 3") sits on the left of the plaque: every five dungeons is one loop,
+## and each loop promotes one more monster a rank.
 
 const COPY := preload("res://scripts/player_copy.gd")
+const PROMOTE := preload("res://scripts/monster_promote.gd")
 const GOLD := Color("e8c36a")
 const MUTED := Color("a8946c")
 
 var _n: Label
 var _best: Label
+var _loop: Label
+## Dungeons in one loop: the five areas.
+var loop_size: int = 5
 var _sfx
 var _shown_n: int = 0
 var _tick_count: int = 0
@@ -49,6 +55,20 @@ func _ready() -> void:
 	_n.pivot_offset = Vector2(260, 40)
 	_n.z_index = 1
 	root.add_child(_n)
+	_loop = Label.new()
+	_loop.name = "Loop"
+	_loop.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_loop.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_loop.add_theme_font_override("font", ThemeDB.fallback_font)
+	_loop.add_theme_font_size_override("font_size", 22)
+	_loop.add_theme_color_override("font_color", GOLD)
+	_loop.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_loop.add_theme_constant_override("outline_size", 5)
+	_loop.position = Vector2(1346, 48)
+	_loop.size = Vector2(150, 32)
+	_loop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loop.z_index = 1
+	root.add_child(_loop)
 	var skull_sf := SpriteFrames.new()
 	skull_sf.add_animation("flip")
 	skull_sf.set_animation_speed("flip", 10.0)
@@ -105,6 +125,18 @@ func tick_count() -> int:
 	return _tick_count
 
 
+## The loop the counter's dungeon is in, for tests.
+func shown_loop() -> int:
+	return PROMOTE.loop_of(_shown_n, loop_size) if _shown_n > 0 else 0
+
+
+func _sync_loop(n: int) -> void:
+	if _loop == null:
+		return
+	var loop: int = PROMOTE.loop_of(n, loop_size)
+	_loop.text = COPY.fill("endless.hud.loop", {"n": loop}, "Loop %s" % loop)
+
+
 func counter_global_center() -> Vector2:
 	if _n == null:
 		return Vector2(1510, 68)
@@ -120,10 +152,12 @@ func hold_floor(n: int, best: int) -> void:
 	_n.scale = Vector2.ONE
 	_n.modulate = Color(GOLD.r, GOLD.g, GOLD.b, 1.0)
 	_shown_n = n
+	_sync_loop(n)
 
 
 func show_floor(n: int, best: int, fly: bool) -> void:
 	visible = true
+	_sync_loop(n)
 	## If the tally already applied this value, do not re-fly or re-tick.
 	if n == _shown_n and _n.text == COPY.fill("endless.hud.n", {"n": n}, str(n)):
 		var best_n: int = maxi(best, n)
@@ -145,6 +179,7 @@ func receive_tally(n: int, best: int, new_best: bool, reduce_motion: bool = fals
 	_n.text = COPY.fill("endless.hud.n", {"n": n}, str(n))
 	_best.text = COPY.fill("endless.hud.best", {"n": best}, "best %s" % best)
 	_shown_n = n
+	_sync_loop(n)
 	_tick_count += 1
 	_bump_counter(reduce_motion)
 	if new_best:

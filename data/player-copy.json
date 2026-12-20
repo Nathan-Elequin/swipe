@@ -1767,6 +1767,13 @@
 		},
 		{
 			"cat": "Campaign",
+			"draft": true,
+			"key": "endless.best_loop",
+			"text": "Deepest: {n}, Loop {loop}",
+			"where": "Endless deepest record on the map once the best run got past dungeon 5 (loop 2 or more)"
+		},
+		{
+			"cat": "Campaign",
 			"key": "endless.complete.body",
 			"text": "Twenty-five uniques on the shelves. Something below them clicks.",
 			"where": "Campaign-complete panel body"
@@ -1824,6 +1831,27 @@
 			"key": "endless.hud.best",
 			"text": "best {n}",
 			"where": "Endless in-run high score under the counter"
+		},
+		{
+			"cat": "Campaign",
+			"draft": true,
+			"key": "endless.hud.loop",
+			"text": "Loop {n}",
+			"where": "Endless in-run plaque, left of the dungeon counter: which time round the five areas this is"
+		},
+		{
+			"cat": "Campaign",
+			"draft": true,
+			"key": "pack.bosses.meaner_one",
+			"text": "1 of these got meaner.",
+			"where": "Endless rest room, under the list of who waits below, when one monster was promoted a rank (it wears an up-arrow)"
+		},
+		{
+			"cat": "Campaign",
+			"draft": true,
+			"key": "pack.bosses.meaner_many",
+			"text": "{n} of these got meaner.",
+			"where": "Endless rest room, under the list of who waits below, when several monsters were promoted a rank"
 		},
 		{
 			"cat": "Campaign",

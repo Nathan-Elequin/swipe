@@ -8,6 +8,7 @@ const SAVE_PATH := "user://campaign_save.json"
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 const AREA_RULES := preload("res://scripts/area_rules.gd")
+const PROMOTE := preload("res://scripts/monster_promote.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
@@ -60,6 +61,8 @@ static func fresh_state() -> Dictionary:
 		"map_pieces": [],
 		"endless_unlocked": false,
 		"endless_best": 0,
+		## The furthest Endless loop reached (dungeons 1-5 are loop 1). Kept beside the depth.
+		"endless_best_loop": 0,
 		"won": false,
 		"drawer_seen": false,
 		## Durable after Leave that follows a real tip-dungeon clear (not mere return).
@@ -161,6 +164,15 @@ static func normalize(state: Dictionary) -> void:
 	if bool(run.get("endless", false)) and bool(run.get("active", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), depth)
+	_sync_best_loop(state)
+
+
+## The best loop follows the best depth. A save from before loops had a name gets its
+## loop worked out from the depth it already holds.
+static func _sync_best_loop(state: Dictionary) -> void:
+	var best: int = maxi(0, int(state.get("endless_best", 0)))
+	var from_depth: int = PROMOTE.loop_of(best) if best > 0 else 0
+	state["endless_best_loop"] = maxi(maxi(0, int(state.get("endless_best_loop", 0))), from_depth)
 
 
 ## Call after load with live rules so old saves keep portals and start floors.
@@ -524,6 +536,7 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 	state["seen_deadly"] = []
 	if endless:
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), 1)
+		_sync_best_loop(state)
 
 
 static func map_piece_count(state: Dictionary) -> int:
@@ -616,6 +629,7 @@ static func push_deeper(rules: Dictionary, state: Dictionary) -> bool:
 	if bool(run.get("endless", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), depth)
+		_sync_best_loop(state)
 	return true
 
 
@@ -1375,6 +1389,7 @@ static func seed_next_run(rules: Dictionary, state: Dictionary, rows: Array, see
 static func note_endless_depth(state: Dictionary, dungeon_n: int) -> void:
 	normalize(state)
 	state["endless_best"] = maxi(int(state.get("endless_best", 0)), maxi(1, dungeon_n))
+	_sync_best_loop(state)
 
 
 ## Consume a seeded biome deal for arm_delve. Drops names already in this outing's
@@ -1477,6 +1492,7 @@ func _copy_state(disk: Dictionary) -> void:
 		state["next_run"] = {}
 	state["endless_unlocked"] = bool(disk.get("endless_unlocked", false))
 	state["endless_best"] = maxi(0, int(disk.get("endless_best", 0)))
+	state["endless_best_loop"] = maxi(0, int(disk.get("endless_best_loop", 0)))
 	state["won"] = bool(disk.get("won", false))
 	state["drawer_seen"] = bool(disk.get("drawer_seen", false))
 	state["final_dungeon_cleared"] = bool(disk.get("final_dungeon_cleared", false))
@@ -1883,6 +1899,65 @@ static func ahead_weaker(state: Dictionary, rows: Array, rank: int) -> Dictionar
 		else:
 			fresh.append(id)
 	return {"fresh": fresh, "met": met}
+
+
+## Endless gets harder each time round the five areas: loop L promotes L - 1 of the
+## dealt monsters one rank (scripts/monster_promote.gd), up to 5 Bosses and down to 2
+## Minions. Stats never change. `deal` is {ids, telegraph}; it comes back with the
+## meaner ids, the Bosses among them, and `promoted` (who is new). The no-repeats bag
+## is kept true: the newcomer counts as dealt, the one sent away goes back in.
+## Does nothing outside Endless, and nothing in loop 1.
+static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var run: Dictionary = state.get("run", {})
+	if not bool(run.get("endless", false)):
+		return deal
+	var per_loop: int = maxi(1, biomes_of(rules).size())
+	var count: int = PROMOTE.endless_count(int(run.get("biome_index", 0)) + 1, per_loop)
+	if count <= 0:
+		return deal
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	var got: Dictionary = PROMOTE.promote(deal.get("ids", []), count, rng, PROMOTE.pool_from_rows(rows), {
+		"used": seen,
+		"contra": PROMOTE.contra_from_rows(rows),
+		"max_boss": PROMOTE.ENDLESS_MAX_BOSS,
+		"min_minion": PROMOTE.ENDLESS_MIN_MINION,
+	})
+	var from: Dictionary = got["from"]
+	for new_id in from.keys():
+		var old_id := str(from[new_id])
+		var old_bag: Variant = seen.get(str(maxi(1, _tier_of_id(rows, old_id))), [])
+		if typeof(old_bag) == TYPE_ARRAY:
+			(old_bag as Array).erase(old_id)
+		_mark_seen_id(seen, rows, str(new_id))
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = got["list"]
+	var telegraph: Array = []
+	for id in got["list"]:
+		if _tier_of_id(rows, str(id)) == 3:
+			telegraph.append(str(id))
+	out["telegraph"] = telegraph
+	out["promoted"] = got["promoted"]
+	return out
+
+
+## Promoted monsters that are still coming (the soup may have watered one down again).
+static func ahead_promoted(a: Dictionary) -> Array:
+	var coming: Array = ahead_left(a)
+	var out: Array = []
+	for raw in a.get("promoted", []):
+		if coming.has(str(raw)) and not out.has(str(raw)):
+			out.append(str(raw))
+	return out
+
+
+## Who the rest room names: every Boss that is coming, then any promoted monster that
+## is not a Boss. Outside Endless nothing is promoted, so this is the Bosses alone.
+static func ahead_named(a: Dictionary) -> Array:
+	var out: Array = ahead_left(a, "telegraph")
+	for id in ahead_promoted(a):
+		if not out.has(id):
+			out.append(id)
+	return out
 
 
 ## Walking in: whoever the soup made counts as met this outing, like any dealt monster.
