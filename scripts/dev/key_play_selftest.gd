@@ -171,6 +171,23 @@ func _loot_is_one_and_two() -> void:
 	var picks: Array = keys.fight.targets().filter(func(t: Dictionary) -> bool: return str(t.tag) == "pick")
 	if picks.size() != 2 or str(picks[0].key) != "1" or str(picks[1].key) != "2":
 		lib.fail("loot", "two items of loot have %d numbers" % picks.size())
+	## A number picks the item out first; only the same key again (or Enter) takes it.
+	var taken := [0]
+	var spy := func(_uid: int) -> void: taken[0] += 1
+	main.delve_draft_ui.chosen.connect(spy)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < keys.SETTLE_MS + 100:
+		await process_frame
+	await _key(KEY_1)
+	if taken[0] != 0 or not main.delve_draft_ui.visible:
+		lib.fail("loot", "one press of 1 took the loot without asking")
+	elif keys._cursor.is_empty() or picks.size() < 2 or keys._cursor.node != picks[0].node:
+		lib.fail("loot", "1 did not pick out the first item")
+	await _key(KEY_2)
+	if taken[0] != 0 or keys._cursor.is_empty() or picks.size() < 2 or keys._cursor.node != picks[1].node:
+		lib.fail("loot", "2 did not move the pick to the second item")
+	main.delve_draft_ui.chosen.disconnect(spy)
+	keys.put_away()
 	main.delve_draft_ui.visible = false
 	await process_frame
 
