@@ -10,6 +10,7 @@ signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KEYWORD_DEFS := preload("res://scripts/keyword_defs.gd")
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 
 const CARD_SIZE := Vector2(940.0, 836.0)
 const PARCH := Color("e9dcc0")
@@ -46,6 +47,8 @@ var _page: String = "basics"
 var house_rule: String = ""
 var _was_paused: bool = false
 var _built: bool = false
+## True from the moment it is asked to close until the close tween hides it.
+var _closing: bool = false
 
 
 static func basics_lines() -> Array[String]:
@@ -174,7 +177,7 @@ func _make_button() -> Button:
 
 
 func is_open() -> bool:
-	return visible
+	return visible and not _closing
 
 
 func page() -> String:
@@ -187,19 +190,25 @@ func body_text() -> String:
 
 func open_card(start_page: String = "basics") -> void:
 	setup()
-	if visible:
+	if visible and not _closing:
 		return
-	_was_paused = get_tree().paused
+	if not _closing:
+		_was_paused = get_tree().paused
+	_closing = false
 	get_tree().paused = true
 	visible = true
 	move_to_front()
 	show_page(start_page)
+	SCREEN_FADE.pop_open(self, self, _panel)
 
 
 func close_card() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
-	visible = false
+	_closing = true
+	SCREEN_FADE.pop_close(self, self, _panel, func() -> void:
+		_closing = false
+	)
 	get_tree().paused = _was_paused
 	closed.emit()
 
@@ -235,7 +244,7 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _closing:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

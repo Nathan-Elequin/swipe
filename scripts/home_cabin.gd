@@ -23,6 +23,7 @@ var _persist_writes: bool = true
 ## Optional override for isolated QA. Empty → SAVE_PATH. Never set this to the live profile path from tests.
 var _save_path_override: String = ""
 const COPY := preload("res://scripts/player_copy.gd")
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
@@ -2726,11 +2727,11 @@ func _fade_to_interior(target: String = "main") -> void:
 	_hero.visible = false
 	_set_idle_hero_visible(false)
 	_fade.visible = true
-	_fade.color = Color(0, 0, 0, 0)
-	_play_iris_wipe_overlay(0.2)
+	_fade.color = Color(SCREEN_FADE.COLOR, 0.0)
+	_play_iris_wipe_overlay(SCREEN_FADE.SECONDS)
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(_fade, "color:a", 1.0, 0.2)
+	tw.tween_property(_fade, "color:a", 1.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_ext_root.visible = false
 	_int_root.visible = true
@@ -2743,10 +2744,10 @@ func _fade_to_interior(target: String = "main") -> void:
 		var main_room = _rooms.get("main", null)
 		if main_room:
 			_host_hero(main_room)
-	_play_iris_wipe_overlay(0.2)
+	_play_iris_wipe_overlay(SCREEN_FADE.SECONDS)
 	tw = create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(_fade, "color:a", 0.0, 0.2)
+	tw.tween_property(_fade, "color:a", 0.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_fade.visible = false
 
