@@ -13,6 +13,7 @@ func _init() -> void:
 	## What items cost.
 	_check("Arrow Head costs 2", D.item_hp_cost("atk", "arrow_head", {}) == 2)
 	_check("Rust costs 1", D.item_hp_cost("blk", "rust", {}) == 1)
+	_check("Energy Drink costs 1", D.item_hp_cost("player_flee_keep", "energy_drink", {}) == 1)
 	_check("Exhaustion costs 2", D.item_hp_cost("exhaustion", "exhaustion", {}) == 2)
 	_check("Blood Pact costs its n", D.item_hp_cost("blood_pact", "blood_pact", {"n": 3}) == 3)
 	_check("Ofuda costs its bleed", D.item_hp_cost("atk_both_neighbors", "ofuda", {"bleed": 1}) == 1)

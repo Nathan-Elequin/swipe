@@ -24,7 +24,7 @@ static func item_hp_cost(kind: String, played_id: String, ops: Dictionary, take_
 			return maxi(0, int(ops.get("n", 2)))
 		"atk_both_neighbors":
 			return maxi(1, int(ops.get("bleed", 1)))
-		"atk_move":
+		"player_flee_keep":
 			return 1
 		"scary_mask":
 			return 1 if take_lethal else 0
