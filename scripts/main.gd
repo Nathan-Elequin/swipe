@@ -3783,6 +3783,7 @@ func _commit_dungeon_clear() -> void:
 		if _campaign_on and _campaign != null:
 			CAMPAIGN_SHELL.note_tip_dungeon_cleared(_campaign.rules, _campaign.state)
 			_campaign.write()
+			_commitment_note_abyss_clear()
 	phase = "rest"
 	facing_index = -1
 	## Carry-3: bag starts empty each transition; room bag only if over cap.
@@ -11379,6 +11380,7 @@ func _playtest_resume_descent() -> void:
 	if playtest_commitment != null:
 		playtest_commitment.note_run_start(false, biome_i)
 		playtest_commitment.note_biome(biome_i)
+		_commitment_note_abyss_clear()
 	hotbar = (snap["hotbar"] as Array).duplicate(true)
 	uid_seq = maxi(uid_seq, int(snap.get("uid_seq", 0)))
 	for it in hotbar:
@@ -12763,6 +12765,15 @@ func _play_tithe_throw_ending() -> void:
 		}
 		home_cabin._dialog.say(keys, [], {}, fb)
 		await home_cabin._dialog.finished
+
+
+## The victory code is earned by clearing the Shadow Abyss in a run, not by entering it.
+func _commitment_note_abyss_clear() -> void:
+	if playtest_commitment == null or not _campaign_on or _campaign == null:
+		return
+	var run: Variant = _campaign.state.get("run", {})
+	if typeof(run) == TYPE_DICTIONARY and bool((run as Dictionary).get("abyss_cleared", false)):
+		playtest_commitment.note_abyss_cleared()
 
 
 func _open_commitment_victory_code_card() -> void:

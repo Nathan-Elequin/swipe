@@ -120,8 +120,13 @@ func _run() -> void:
 	var d_again: Array = c.note_homecoming_settled("loss")
 	failed = _check(rows, failed, "deeper.no_refire", not d_again.has(C.M_DEEPER), "%s" % str(d_again)) or failed
 
-	## Big: enter b5 then end.
+	## Big: entering b5 is not enough; clearing the Shadow Abyss is.
 	c.note_run_start(false, 4)
+	c.note_run_end("dead")
+	var big_entered: Array = c.note_homecoming_settled("loss")
+	failed = _check(rows, failed, "big.not_for_entering", not big_entered.has(C.M_BIG) and not c.reached_big, "%s" % str(big_entered)) or failed
+	c.note_run_start(false, 4)
+	c.note_abyss_cleared()
 	c.note_run_end("leave")
 	var big_fired: Array = c.note_homecoming_settled("win")
 	failed = _check(rows, failed, "big.fires", big_fired.has(C.M_BIG) and c.reached_big, "%s" % str(big_fired)) or failed
