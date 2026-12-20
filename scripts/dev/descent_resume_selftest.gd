@@ -105,6 +105,9 @@ func _boot() -> void:
 	main.hp = 3
 	main.moves_left = 2
 	main._descent_save_write()
+	## A ladle was picked before the tab was closed. Noting it must not touch the saved hand.
+	main._soup_ladle = "chunky"
+	main._descent_save_ladle()
 	var soup_before: int = main._soup_seed
 	var deal_before: Array = Shell.ahead_ready(main._campaign.state).get("ids", []).duplicate()
 	var cleared_before: int = main.dungeons_cleared
@@ -138,6 +141,7 @@ func _boot() -> void:
 	_check("dungeons cleared is remembered", main.dungeons_cleared == cleared_before)
 	_check("HP and Moves are as they were (%d, %d)" % [main.hp, main.moves_left], main.hp == 3 and main.moves_left == 2)
 	_check("the soup is the same roll", main._soup_seed == soup_before and soup_before != 0 and main.soup_waiting())
+	_check("the ladle picked before is still picked, so it cannot be chosen again", main._soup_ladle == "chunky")
 	_check("the same monsters are waiting below", deal_before.size() == 10 and Shell.ahead_ready(main._campaign.state).get("ids", []) == deal_before)
 	_check("the outing's tally came back", main._outing_open() and int(main._outing.get("moves", 0)) == 1 and str(main._outing.get("dare", "")) == dare_before)
 	_check("the rope room is on screen", main.rope_exit != null and main.rope_exit.visible)

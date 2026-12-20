@@ -49,6 +49,17 @@ const GOLD := Color("ffd84a")
 const CREAM := Color("f0e6d8")
 const INK := Color("100e0c")
 const RANK_KEYS := {1: "minion", 2: "elite", 3: "boss"}
+## The three ladles, in a row to the right of the pot and under the Boss list, so the pot,
+## its count and who is waiting below all stay in view while choosing.
+const LADLE_AT := Vector2(728, 560)
+const LADLE_SIZE := Vector2(248, 236)
+const LADLE_GAP := 16.0
+const LADLE_EDGE := {"hearty": Color("e8785a"), "chunky": Color("e8c36a"), "thin": Color("8ec8f0")}
+const LADLE_ICONS := {
+	"hearty": ["token_hp", "token_move"],
+	"chunky": ["token_item_common", "token_item_rare"],
+	"thin": ["token_weaken_elite", "token_weaken_boss"],
+}
 const ITEM_KEYS := {1: "common", 2: "uncommon", 3: "rare"}
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
@@ -91,6 +102,7 @@ var _caption
 var _draft
 var _trees: Control ## the two trees of monsters
 var _held: PanelContainer ## what is in hand, under them
+var _ladles: Control ## the three ladles, while the pot waits to be told which
 var _tree_picked: Dictionary = {} ## {big, small, rows} of the pick, for the show after it
 var _picked: Variant = null
 
@@ -290,6 +302,12 @@ func _build_stage() -> void:
 	_trees.z_index = 34
 	_trees.visible = false
 	add_child(_trees)
+	_ladles = Control.new()
+	_ladles.name = "SoupLadles"
+	_ladles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ladles.z_index = 34
+	_ladles.visible = false
+	add_child(_ladles)
 	_held = PanelContainer.new()
 	_held.add_theme_stylebox_override("panel", _board(Color("6b5a44")))
 	_held.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -460,6 +478,9 @@ func is_cooking() -> bool:
 func hurry() -> void:
 	if not _cooking or speed >= FAST:
 		return
+	## A stray click beside the ladles is not a wish to rush the rest.
+	if _ladles.visible and _picked == null:
+		return
 	speed = FAST
 	for tw in _live:
 		if tw != null and tw.is_valid():
@@ -481,11 +502,12 @@ func cancel() -> void:
 	_topping = false
 	_tokens.clear()
 	_tree_picked = {}
-	for host in [_fx, _in_pot, _trees, _held]:
+	for host in [_fx, _in_pot, _trees, _held, _ladles]:
 		for c in host.get_children():
 			c.queue_free()
 	_draft.hide_draft()
 	_trees.visible = false
+	_ladles.visible = false
 	_held.visible = false
 	_hide_haul(false)
 	_heading.visible = false
@@ -686,6 +708,119 @@ func _splash(n: int, power: float) -> void:
 				b.global_position = start + v * t + Vector2(0, 900.0 * t * t)
 		, 0.0, 0.9, 0.9)
 		tw.tween_callback(d.queue_free)
+
+
+## The one thing the player steers. Three ladles beside the pot; one click picks, and the
+## pot then spends the same way it always does, leaning that way.
+## pips: what is in the pot. offer: ladle -> does it change anything here (the others are
+## shown greyed, with why). Returns the ladle's name, or "" when the room was left.
+func pick_ladle(pips: int, offer: Dictionary) -> String:
+	_picked = null
+	var seq := _seq
+	for c in _ladles.get_children():
+		_ladles.remove_child(c)
+		c.queue_free()
+	_caption.visible = false
+	## The pot settles while it waits: nothing moves but the spoon.
+	_heat = 0.05
+	_pot.position = POT.position
+	_count_n = pips
+	_count.text = str(pips)
+	_count.rotation = 0.0
+	var wide: float = LADLE_SIZE.x * 3.0 + LADLE_GAP * 2.0
+	var head := _label(KIT.fill_text("soup.ladle.title", {"n": pips}), 34, Color("fff3d6"))
+	head.position = Vector2(0, -60)
+	head.size = Vector2(wide, 48)
+	_ladles.add_child(head)
+	var tiles: Array = []
+	for n in SOUP_RULES.LADLES.size():
+		var id: String = SOUP_RULES.LADLES[n]
+		var tile := _ladle_tile(id, bool(offer.get(id, false)))
+		tile.position = Vector2((LADLE_SIZE.x + LADLE_GAP) * float(n), 0)
+		_ladles.add_child(tile)
+		tiles.append(tile)
+	_ladles.position = LADLE_AT
+	_ladles.modulate.a = 0.0
+	_ladles.visible = true
+	_tween().tween_property(_ladles, "modulate:a", 1.0, 0.15)
+	_tween().tween_property(_catcher, "color:a", 0.3, 0.15)
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	var got: Variant = await _await_pick()
+	if got == null:
+		return ""
+	KIT.cue(_sfx(), &"cabin.shelf_chime")
+	for t in tiles:
+		var tile: Control = t
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if str(tile.get_meta("ladle")) == str(got):
+			tile.add_theme_stylebox_override("panel", _tile_box(Color("a6e85c"), true, 5))
+			_pop(tile, 1.12)
+		else:
+			_tween().tween_property(tile, "modulate:a", 0.0, 0.15)
+	await _wait(0.45)
+	if seq != _seq:
+		return ""
+	_tween().tween_property(_ladles, "modulate:a", 0.0, 0.15)
+	await _wait(0.15)
+	if seq != _seq:
+		return ""
+	_ladles.visible = false
+	return str(got)
+
+
+## One ladle: what it leans to as two small pictures, its name, and one line.
+## on: false when it would change nothing in this pot; then it says why and cannot be picked.
+func _ladle_tile(id: String, on: bool) -> PanelContainer:
+	var edge: Color = LADLE_EDGE[id] if on else Color("5a544c")
+	var tile := PanelContainer.new()
+	tile.name = "Ladle" + id.capitalize()
+	tile.custom_minimum_size = LADLE_SIZE
+	tile.size = LADLE_SIZE
+	tile.pivot_offset = LADLE_SIZE * 0.5
+	tile.set_meta("ladle", id)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_theme_stylebox_override("panel", _tile_box(edge, true))
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(col)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(row)
+	for file in LADLE_ICONS[id]:
+		var pic := _plate(_tex(str(file)), Rect2(0, 0, 64, 64))
+		pic.custom_minimum_size = Vector2(64, 64)
+		row.add_child(pic)
+	col.add_child(_label(KIT.copy_text("soup.ladle." + id), 32, Color("fff3d6")))
+	var line := _label(KIT.copy_text("soup.ladle.%s.%s" % [id, "sub" if on else "off"]), 19, CREAM, true)
+	line.custom_minimum_size = Vector2(LADLE_SIZE.x - 28.0, 0)
+	col.add_child(line)
+	if not on:
+		tile.modulate = Color(0.55, 0.55, 0.55)
+		return tile
+	tile.mouse_filter = Control.MOUSE_FILTER_STOP
+	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tile.set_meta("key_direct", true)
+	tile.mouse_entered.connect(func() -> void:
+		if _picked != null:
+			return
+		tile.add_theme_stylebox_override("panel", _tile_box(Color("a6e85c"), true, 5))
+		KIT.cue(_sfx(), &"cabin.hover")
+	)
+	tile.mouse_exited.connect(func() -> void:
+		if _picked != null:
+			return
+		tile.add_theme_stylebox_override("panel", _tile_box(edge, true))
+	)
+	tile.gui_input.connect(func(ev: InputEvent) -> void:
+		## Not while Nib is still explaining them.
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _picked == null and not room.lesson_open():
+			_picked = id
+	)
+	return tile
 
 
 ## Nothing in the hand was worth a pip.
@@ -1327,8 +1462,36 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 	tw.tween_callback(g.queue_free)
 
 
-## The stage clears and the portal is the only thing left to do.
-func play_done() -> void:
+## The one line of sums once the pot is empty: what went in and what it bought.
+## "" when the pot bought nothing.
+func _sums_text(pips: int, orders: Array, left: int, ladle: String) -> String:
+	if orders.is_empty():
+		return ""
+	var got: Dictionary = SOUP_RULES.sums(orders)
+	var parts: PackedStringArray = []
+	if int(got["hp"]) > 0:
+		parts.append(KIT.fill_text("soup.sums.hp", {"n": got["hp"]}))
+	if int(got["move"]) > 0:
+		parts.append(KIT.fill_text("soup.sums.move" if int(got["move"]) == 1 else "soup.sums.moves", {"n": got["move"]}))
+	if int(got["pick"]) > 0:
+		parts.append(KIT.fill_text("soup.sums.pick" if int(got["pick"]) == 1 else "soup.sums.picks", {"n": got["pick"]}))
+	if int(got["elite"]) > 0:
+		parts.append(KIT.copy_text("soup.sums.elite"))
+	if int(got["boss"]) > 0:
+		parts.append(KIT.copy_text("soup.sums.boss"))
+	if left > 0:
+		parts.append(KIT.fill_text("soup.sums.left", {"n": left}))
+	var vars := {"n": pips, "got": ", ".join(parts)}
+	if SOUP_RULES.LADLES.has(ladle):
+		vars["ladle"] = KIT.copy_text("soup.ladle." + ladle)
+		return KIT.fill_text("soup.sums.ladle", vars)
+	return KIT.fill_text("soup.sums", vars)
+
+
+## The stage clears and the portal is the only thing left to do. With the pot's sums
+## (pips in, what was bought, pips nothing could use, the ladle) the line under the pot
+## reads them out and stays up until the player walks on.
+func play_done(pips: int = 0, orders: Array = [], left: int = 0, ladle: String = "") -> void:
 	_cooking = false
 	_done = true
 	_heat = 0.0
@@ -1336,7 +1499,12 @@ func play_done() -> void:
 	_count.visible = false
 	for k in _tokens.keys():
 		_drop_token(k)
-	_say("soup.done")
+	var sums: String = _sums_text(pips, orders, left, ladle)
+	if sums == "":
+		_say("soup.done")
+	else:
+		_caption.set_plain(sums)
+		_caption.visible = true
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq
 	_catcher.visible = true
@@ -1347,5 +1515,5 @@ func play_done() -> void:
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	speed = 1.0 if speed <= FAST else speed
 	await _wait(3.0)
-	if seq == _seq:
+	if seq == _seq and sums == "":
 		_caption.visible = false

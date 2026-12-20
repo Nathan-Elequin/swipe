@@ -4,8 +4,8 @@ class_name SoupRules
 ##
 ## Going deeper tips the whole hand into Bartleby's pot (Grandpa's Lantern stays out).
 ## Every item turns into pips, then the pot spends every pip by itself on things for the
-## next dungeon. Nothing is saved and nothing is chosen, except inside a reward that
-## asks "which of these two".
+## next dungeon. Nothing is saved. The player steers once, by picking a ladle before the
+## pot spends, and then chooses inside any reward that asks "which of these two".
 ##
 ## Pure rules: no nodes, no catalog. Hand rows are item dictionaries with card_id and
 ## pack_tier; main stamps `keeps` (has the Keep keyword) and `junk` (token or curse).
@@ -31,6 +31,23 @@ const KIND_DOWNGRADE := "downgrade"
 const W_ITEM := 4.0
 const W_UTILITY := 1.0
 const W_DOWNGRADE := 2.0
+
+## The three ladles. Each leans the same spend toward its own kinds of reward and away
+## from the rest. `none` (or no ladle at all) is the pot left to itself.
+const LADLE_NONE := "none"
+const LADLE_HEARTY := "hearty"
+const LADLE_CHUNKY := "chunky"
+const LADLE_THIN := "thin"
+const LADLES := [LADLE_HEARTY, LADLE_CHUNKY, LADLE_THIN]
+const LADLE_KINDS := {
+	LADLE_HEARTY: [KIND_HP, KIND_MOVE],
+	LADLE_CHUNKY: [KIND_ITEM, KIND_UTILITY],
+	LADLE_THIN: [KIND_DOWNGRADE],
+}
+const LADLE_FAVOUR := 3.0
+const LADLE_OTHER := 0.5
+## Below this many pips the ladle could not change anything worth asking about.
+const LADLE_MIN_PIPS := 4
 
 ## Monsters that can be watered down one rank: Elites and Bosses. A Minion has no lower rank.
 const DOWNGRADE_RANKS := [2, 3]
@@ -80,11 +97,62 @@ static func move_weight(hp: int, hp_max: int) -> float:
 	return 1.2 * pow(clampf(well, 0.0, 1.2), 2.2)
 
 
+## How hard a ladle pulls on one kind of reward: 3 for its own, a half for the others.
+static func ladle_pull(ladle: String, kind: String) -> float:
+	if not LADLE_KINDS.has(ladle):
+		return 1.0
+	return LADLE_FAVOUR if (LADLE_KINDS[ladle] as Array).has(kind) else LADLE_OTHER
+
+
+## Which ladles would change this pot: {hearty, chunky, thin} -> bool. Same ctx as cook.
+## Hearty always can (a Move is always for sale). Chunky needs room for an item. Thin
+## needs two Elites or two Bosses below and the pips to pay for one after the promised pick.
+static func ladle_offer(pips: int, ctx: Dictionary) -> Dictionary:
+	var room: int = maxi(0, int(ctx.get("room", 0)))
+	var dealt: Dictionary = ctx.get("downgrade", {})
+	var promised: bool = room > 0 and pips >= int(COST_BY_RANK[1])
+	var after: int = pips - (int(COST_BY_RANK[1]) if promised else 0)
+	var thin := false
+	for br in DOWNGRADE_RANKS:
+		if int(dealt.get(br, 0)) >= 2 and after >= int(COST_BY_RANK[br]):
+			thin = true
+	return {LADLE_HEARTY: pips > 0, LADLE_CHUNKY: promised, LADLE_THIN: thin}
+
+
+## Is the choice worth showing? Enough pips, and at least two ladles that do something.
+static func ladles_matter(pips: int, ctx: Dictionary) -> bool:
+	if pips < LADLE_MIN_PIPS:
+		return false
+	var n := 0
+	for ok in ladle_offer(pips, ctx).values():
+		if bool(ok):
+			n += 1
+	return n >= 2
+
+
+## What a pot bought, counted for the one line of sums after it: HP, Moves, picks (item
+## and utility together), and whether an Elite or a Boss was watered down.
+static func sums(orders: Array) -> Dictionary:
+	var out := {"hp": 0, "move": 0, "pick": 0, "elite": 0, "boss": 0}
+	for o in orders:
+		match str(o.get("kind", "")):
+			KIND_HP:
+				out["hp"] += 1
+			KIND_MOVE:
+				out["move"] += 1
+			KIND_ITEM, KIND_UTILITY:
+				out["pick"] += 1
+			KIND_DOWNGRADE:
+				out["boss" if int(o.get("rank", 2)) >= 3 else "elite"] += 1
+	return out
+
+
 ## What the pot hands over, in the order it was bought. ctx:
 ##   hp, hp_max      health now
 ##   room            how many items fit beside the next dungeon's opening hand
 ##   utility         true when a utility pick has two items to offer
 ##   downgrade       {2: n, 3: n} Elites and Bosses in the next dungeon that could be made weaker
+##   ladle           hearty / chunky / thin / none: which way the player leaned it (optional)
 ## Returns {orders: [{kind, rank, cost}], left: pips nothing could use}.
 static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var left: int = maxi(0, pips)
@@ -93,31 +161,33 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 	var room: int = maxi(0, int(ctx.get("room", 0)))
 	var utility: bool = bool(ctx.get("utility", false))
 	var dealt: Dictionary = ctx.get("downgrade", {})
+	var ladle: String = str(ctx.get("ladle", LADLE_NONE))
 	var moves := 0
 	var weakened := {}
 	var orders: Array = []
 	## One item pick is promised whenever it can be paid for.
 	if room > 0 and left >= int(COST_BY_RANK[1]):
-		var first: int = _item_rank(left, room, rng)
+		## Hearty and Thin keep the promise as cheaply as it can be kept, so more is left to lean.
+		var first: int = 1 if ladle == LADLE_HEARTY or ladle == LADLE_THIN else _item_rank(left, room, rng)
 		orders.append(_order(KIND_ITEM, first, int(COST_BY_RANK[first])))
 		left -= int(COST_BY_RANK[first])
 		room -= 1
 	while left > 0:
 		var picks: Array = []
 		if hp < hp_max:
-			picks.append([hp_weight(hp, hp_max), _order(KIND_HP, 0, COST_HP)])
+			picks.append([hp_weight(hp, hp_max) * ladle_pull(ladle, KIND_HP), _order(KIND_HP, 0, COST_HP)])
 		if moves < MAX_MOVES_PER_POT:
-			picks.append([move_weight(hp, hp_max), _order(KIND_MOVE, 0, COST_MOVE)])
+			picks.append([move_weight(hp, hp_max) * ladle_pull(ladle, KIND_MOVE), _order(KIND_MOVE, 0, COST_MOVE)])
 		if room > 0 and left >= int(COST_BY_RANK[1]):
 			var r: int = _item_rank(left, room, rng)
-			picks.append([W_ITEM, _order(KIND_ITEM, r, int(COST_BY_RANK[r]))])
+			picks.append([W_ITEM * ladle_pull(ladle, KIND_ITEM), _order(KIND_ITEM, r, int(COST_BY_RANK[r]))])
 			if utility and left >= COST_UTILITY:
-				picks.append([W_UTILITY, _order(KIND_UTILITY, 0, COST_UTILITY)])
+				picks.append([W_UTILITY * ladle_pull(ladle, KIND_UTILITY), _order(KIND_UTILITY, 0, COST_UTILITY)])
 		for br in DOWNGRADE_RANKS:
 			## Two to choose between, and once per rank.
 			if weakened.has(br) or int(dealt.get(br, 0)) < 2 or left < int(COST_BY_RANK[br]):
 				continue
-			picks.append([W_DOWNGRADE / float(DOWNGRADE_RANKS.size()), _order(KIND_DOWNGRADE, br, int(COST_BY_RANK[br]))])
+			picks.append([W_DOWNGRADE / float(DOWNGRADE_RANKS.size()) * ladle_pull(ladle, KIND_DOWNGRADE), _order(KIND_DOWNGRADE, br, int(COST_BY_RANK[br]))])
 		if picks.is_empty():
 			break
 		var got: Dictionary = _weighted(picks, rng)
