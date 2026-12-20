@@ -1455,9 +1455,13 @@ func _load_beats() -> Array:
 		var scripted: Array = _parse_nib_script(raw)
 		if scripted.size() >= 8:
 			return scripted
-	return _legacy_beats()
+	## The old thief-story tutorial (BEATS) is never shown any more (Nathan, 2026-12-20).
+	## With no tutorial lines at all, the guide has nothing to say and finishes at once.
+	push_warning("tutorial_guide: no tutorial lines in player-copy; nothing to show")
+	return []
 
 
+## Retired: the spare tutorial from the thief story. Kept, not called.
 func _legacy_beats() -> Array:
 	var out: Array = []
 	for i in BEATS.size():
@@ -1718,6 +1722,7 @@ func _flush_beat(out: Array, cur: Dictionary) -> void:
 	out.append(cur.duplicate(true))
 
 
+## Retired spare tutorial from the old thief story. Nothing reads it; kept as history.
 const BEATS := [
 	{
 		"text": "Name's Nib. You're the sticky-fingered one. You stole a pile and stuffed it in this round room. Get through three fights and I'll pretend this was always the plan.",
