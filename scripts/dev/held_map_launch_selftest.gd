@@ -33,13 +33,9 @@ func _initialize() -> void:
 		got_fresh.size() == 3 and int(got_fresh[0]) == 0 and bool(got_fresh[1]) == true and bool(got_fresh[2]) == false
 	) or failed
 	map.show_map(rules, fresh, _stub_monsters(), {})
-	failed = _check(failed, "fresh.start_banner", _has_start_banner(map)) or failed
-	var got_banner: Array = await _press_start_banner(map)
-	failed = _check(
-		failed,
-		"fresh.banner.emits_first",
-		got_banner.size() == 3 and int(got_banner[0]) == 0 and bool(got_banner[1]) == true and bool(got_banner[2]) == false
-	) or failed
+	## v3 plate: no START HERE hit — launch from Verdant seal only.
+	failed = _check(failed, "fresh.no_start_banner", not _has_start_banner(map)) or failed
+	failed = _check(failed, "fresh.badge.b1", _has_badge(map, "verdant_hollow")) or failed
 	failed = _check(failed, "fresh.b2.no_hit", (await _press_launch(map, "b2")).is_empty()) or failed
 
 	# --- D2 portal open → immediately launchable (Slice 2) ---
@@ -180,21 +176,14 @@ func _has_start_banner(map: Control) -> bool:
 	return pins.get_node_or_null("LaunchHit_start") != null
 
 
-func _press_start_banner(map: Control) -> Array:
+func _has_badge(map: Control, slug: String) -> bool:
 	var held := _held(map)
 	if held == null:
-		return []
-	held.set("_going", false)
-	if not _has_start_banner(map):
-		return []
-	var box: Dictionary = {"got": []}
-	var cb := func(i: int, shortcut: bool, end: bool) -> void:
-		box["got"] = [i, shortcut, end]
-	map.start_asked.connect(cb, CONNECT_ONE_SHOT)
-	await held._launch_first_available()
-	if map.start_asked.is_connected(cb):
-		map.start_asked.disconnect(cb)
-	return box["got"] as Array
+		return false
+	var pins: Node = held.get_node_or_null("Sheet/Pins")
+	if pins == null:
+		return false
+	return pins.get_node_or_null("Badge_%s" % slug) != null
 
 
 func _press_launch(map: Control, pool: String) -> Array:
