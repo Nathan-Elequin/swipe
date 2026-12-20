@@ -289,6 +289,7 @@ check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # 
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
+check_gd deal_check_selftest.gd DEAL_CHECK_OK strict            # the dealer checks the deal: a trap monster gets an answer
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

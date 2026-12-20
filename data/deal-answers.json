@@ -1,0 +1,112 @@
+{
+	"about": "The dealer checks the deal. For each trap monster, the kinds of item that count as an answer. If a dungeon holds a trap and the opening hand holds no answer, one item of the hand is quietly swapped for an answer of the same rank. Edit freely; the game reads this at the start of every dungeon.",
+	"how_to_read": {
+		"attack:N": "one item that deals at least N Attack in one use",
+		"block:N": "one item that gives at least N Block in one use",
+		"defeat": "any Defeat item",
+		"defeat_small": "a Defeat item for monsters with less HP than you",
+		"defeat_big": "a Defeat item for monsters with 6 or more Attack",
+		"defeat_after_hit": "defeats, but the monster attacks first",
+		"kill": "kills whatever the HP",
+		"away": "takes you off the monster, or the monster off you",
+		"silence": "removes the monster's ability",
+		"poison": "poisons the monster",
+		"weaken": "lowers the monster's Attack",
+		"bag": "bags the monster",
+		"answers": "one item with any of these is enough",
+		"pair": "two different items with any of these are also enough"
+	},
+	"kinds": {
+		"atk": ["attack:n"],
+		"atk_draw_on_defeat": ["attack:n"],
+		"atk_exact_keep": ["attack:n"],
+		"atk_cleave": ["attack:n"],
+		"atk_neighbor": ["attack:n"],
+		"atk_opposite": ["attack:n"],
+		"atk_cleave_until": ["attack:n"],
+		"bola": ["attack:n"],
+		"atk_wrecking": ["attack:n", "kill"],
+		"blk": ["block:n"],
+		"blk_pain_mail": ["block:n"],
+		"signpost": ["block:n"],
+		"defeat_hp": ["defeat", "defeat_small"],
+		"defeat_atk": ["defeat", "defeat_big"],
+		"defeat_spins": ["defeat"],
+		"defeat_only_item": ["defeat"],
+		"defeat_double_hp": ["defeat"],
+		"hex": ["defeat"],
+		"chain_flee": ["away"],
+		"hook_swap": ["away"],
+		"heal_then_flee": ["away"],
+		"flee_then_blk": ["away"],
+		"scary_mask": ["away"],
+		"eject_draw": ["away"],
+		"polymorph": ["away"],
+		"atk_move": ["away"],
+		"blight_flight": ["away", "poison"],
+		"quiet": ["silence"],
+		"mark_poison": ["poison"],
+		"kiss_of_death": ["poison"],
+		"miasma": ["poison"],
+		"bag_hold": ["bag"],
+		"tithe_lantern": ["defeat", "defeat_small", "defeat_big", "kill"]
+	},
+	"items": {
+		"throwing_knife": ["attack:3"],
+		"sai": ["attack:2"],
+		"spiked_shield": ["attack:3", "block:3"],
+		"chakram": ["attack:3", "block:3"],
+		"bloody_gauntlets": ["attack:1"],
+		"breastplate": ["block:2"],
+		"lucky_nickel": ["block:2"],
+		"net": ["weaken"],
+		"fangs": ["defeat_after_hit"]
+	},
+	"traps": {
+		"dragon": {
+			"trap": "Attack 6 ignores Block, so a hand of Block has no defence.",
+			"answers": ["attack:3", "kill", "defeat_big", "away", "silence", "poison", "weaken"]
+		},
+		"lich": {
+			"trap": "Only Defeat items hurt it, 1 HP each.",
+			"answers": ["defeat", "block:7", "away", "silence", "weaken"]
+		},
+		"dire_wolf": {
+			"trap": "Its Attack always equals your HP: kill it, block it all, or step aside.",
+			"answers": ["attack:4", "kill", "defeat_small", "block:6", "away", "weaken", "poison"],
+			"pair": ["attack:2"]
+		},
+		"slime_boss": {
+			"trap": "Attack 10 with 10 HP: a big hit shrinks it, a small one does nothing useful.",
+			"answers": ["attack:5", "kill", "defeat_big", "away"],
+			"pair": ["attack:3"]
+		},
+		"ice_queen": {
+			"trap": "Spinning her turns every Attack item to stone.",
+			"answers": ["defeat_small", "defeat_after_hit", "block:4", "away", "silence", "poison", "weaken"],
+			"pair": ["block:2"]
+		},
+		"gargoyle": {
+			"trap": "Spinning him turns your highest Attack item to stone.",
+			"answers": ["block:5", "away", "silence", "poison", "weaken"],
+			"pair": ["attack:3", "block:3"]
+		},
+		"junkie": {
+			"trap": "Using a Common turns every other rank to stone.",
+			"answers": ["attack:5", "kill", "defeat_small", "defeat_big", "block:6", "away", "silence", "poison", "weaken"],
+			"pair": ["attack:3"]
+		},
+		"blood_diamond": {
+			"trap": "Once you have lost HP, Attack and Defeat items do nothing to it.",
+			"answers": ["block:2", "poison", "away", "silence", "bag", "weaken"]
+		},
+		"goblin_queen": {
+			"trap": "14 HP, and every item you use makes her hit everyone, you included.",
+			"answers": ["attack:6", "kill", "defeat_after_hit", "block:2", "away", "silence", "poison", "weaken"]
+		},
+		"amalgam": {
+			"trap": "It doubles after every item, so the first one has to settle it.",
+			"answers": ["attack:6", "kill", "defeat_after_hit", "block:5", "away", "silence"]
+		}
+	}
+}
