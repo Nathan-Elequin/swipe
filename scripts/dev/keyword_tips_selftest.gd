@@ -38,7 +38,7 @@ func _check_defs_roundtrip() -> bool:
 	var before: Dictionary = {}
 	for id in KeywordDefs.all_ids():
 		before[id] = KeywordDefs.entry(id)
-	failed = _check("defs_count_31", before.size() == 31) or failed
+	failed = _check("defs_count_39", before.size() == 39) or failed
 	failed = _check("defs_save", KeywordDefs.save_all(before)) or failed
 	KeywordDefs.reload(true)
 	for id in KeywordDefs.all_ids():

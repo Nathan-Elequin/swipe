@@ -153,5 +153,45 @@
     "title": "Block",
     "body": "",
     "player_show": false
+  },
+  "bag": {
+    "title": "Bag",
+    "body": "A bag Item holds a monster and shows the HP it had. A bagged monster is off the wheel.",
+    "player_show": true
+  },
+  "marble": {
+    "title": "Marble",
+    "body": "A token Item with a number. Use it for that much Attack or Block, picked at random. Every Spin, each Marble's number goes up by 1.",
+    "player_show": true
+  },
+  "draw": {
+    "title": "Draw",
+    "body": "Add a random Item from this Dungeon's Item pile to your hand.",
+    "player_show": true
+  },
+  "transform": {
+    "title": "Transform",
+    "body": "An Item turns into a different Item. It was not Discarded.",
+    "player_show": true
+  },
+  "lifelink": {
+    "title": "Lifelink",
+    "body": "When this monster is Defeated, your HP becomes its HP from just before. That can Heal you or hurt you.",
+    "player_show": true
+  },
+  "thorns": {
+    "title": "Thorns",
+    "body": "When this monster takes Attack damage, it Attacks you for its Thorns number. Block works.",
+    "player_show": true
+  },
+  "overkill": {
+    "title": "Overkill",
+    "body": "Attack damage past the HP the enemy had left.",
+    "player_show": true
+  },
+  "fully_blocking": {
+    "title": "Fully Blocking",
+    "body": "Your Block covers a monster's whole Attack, so it would cost you 0 HP.",
+    "player_show": true
   }
 }
