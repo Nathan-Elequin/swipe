@@ -4900,6 +4900,9 @@ func _run_defeat_spotlight(skip_pose: bool = false) -> void:
 		if str(wheel_view.hero_anim) != "death":
 			wheel_view.play_hero("death", 1, true)
 	await defeat_spotlight.play_sequence(wheel_view, art)
+	## The blackout hides the log panel; offer its rows on the defeat screen instead.
+	if not in_tutorial and log_label != null and log_label.has_method("shown_lines") and defeat_spotlight.has_method("offer_log"):
+		defeat_spotlight.offer_log(log_label.shown_lines())
 
 
 func _on_defeat_limp_home() -> void:

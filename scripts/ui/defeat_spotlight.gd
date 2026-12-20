@@ -10,6 +10,7 @@ signal sequence_ready
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const DEFEAT_LOG_VIEW := preload("res://scripts/ui/defeat_log_view.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const QUOTE_FADE_S := 2.0
@@ -56,6 +57,8 @@ var _report: Label
 var _report_lines: Array = []
 
 const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
+## "Fight log" corner button and its panel (scripts/ui/defeat_log_view.gd). Made on first use.
+var _log_view = null
 
 
 func _ready() -> void:
@@ -95,6 +98,23 @@ func _apply_report() -> void:
 	_report.visible = not parts.is_empty()
 
 
+## Offer the fight log once the buttons can be pressed. `lines` is the combat log's
+## `shown_lines()`. Does nothing if the screen was dismissed before it settled.
+func offer_log(lines: Array) -> void:
+	if not _buttons_live or not visible:
+		return
+	if _log_view == null:
+		_log_view = DEFEAT_LOG_VIEW.new()
+		add_child(_log_view)
+	move_child(_log_view, get_child_count() - 1)
+	_log_view.configure(lines)
+	_log_view.set_live(true)
+
+
+func log_view() -> Node:
+	return _log_view
+
+
 func configure_endless(dungeon_n: int) -> void:
 	_endless = true
 	_endless_n = maxi(1, dungeon_n)
@@ -130,6 +150,9 @@ func dismiss() -> void:
 		_btn_quick.disabled = true
 	if _input_lock:
 		_input_lock.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _log_view != null:
+		_log_view.configure([])
+		_log_view.set_live(false)
 
 
 ## Audit / shot harness: skip anim waits and show the settled D3 state.
