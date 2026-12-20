@@ -4,7 +4,7 @@ extends Node
 const CFG_PATH := "res://data/playtest-inbox.json"
 const COPY := preload("res://scripts/player_copy.gd")
 ## Answers outside the free-text questions. The worker prints the same list.
-const PLAYER_FIELDS := ["pick_over", "would_buy", "tell_friend", "email", "contact", "nickname", "victory_code"]
+const PLAYER_FIELDS := ["why_this_over_others", "buy_price", "tell_friend", "email", "contact", "nickname", "victory_code"]
 
 signal finished(ok: bool, detail: String)
 

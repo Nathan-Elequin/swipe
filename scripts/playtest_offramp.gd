@@ -216,9 +216,9 @@ func build_payload() -> Dictionary:
 	var email := _email_edit.text.strip_edges() if _email_edit else ""
 	var note := _compose_note(answers, else_text)
 	if pick_text != "":
-		note += "\npick_over: %s" % pick_text
+		note += "\nwhy_this_over_others: %s" % pick_text
 	if price != "":
-		note += "\nwould_buy: %s" % price
+		note += "\nbuy_price: %s" % price
 	if friend != "":
 		note += "\ntell_friend: %s" % friend
 	if email != "":
@@ -233,8 +233,8 @@ func build_payload() -> Dictionary:
 		"rating": _rating,
 		"answers": answers,
 		"else": else_text,
-		"pick_over": pick_text,
-		"would_buy": price,
+		"why_this_over_others": pick_text,
+		"buy_price": price,
 		"tell_friend": friend,
 		"email": email,
 		"anon_id": str(_ctx.get("anon_id", "")),
@@ -267,7 +267,7 @@ func answers_signature() -> String:
 	var answers: Dictionary = p.get("answers", {})
 	for k in answers.keys():
 		parts.append("%s=%s" % [k, answers[k]])
-	for k in ["else", "pick_over", "would_buy", "tell_friend", "email"]:
+	for k in ["else", "why_this_over_others", "buy_price", "tell_friend", "email"]:
 		var v := str(p.get(k, ""))
 		if v != "":
 			parts.append("%s=%s" % [k, v])

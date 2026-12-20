@@ -54,9 +54,9 @@ const PLAYER_FIELDS = [
   ["contact", "reach me at"],
   ["victory_code", "victory code"],
   ["rating", "fun (1-5)"],
-  ["would_buy", "would buy at"],
+  ["buy_price", "would buy at"],
   ["tell_friend", "tell a friend"],
-  ["pick_over", "pick this over others because"],
+  ["why_this_over_others", "pick this over others because"],
 ];
 
 function playerLines(payload) {

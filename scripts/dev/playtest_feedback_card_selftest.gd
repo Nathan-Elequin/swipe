@@ -52,11 +52,11 @@ func _run() -> void:
 	(card.get("_email_edit") as LineEdit).text = "me@example.com"
 	var p: Dictionary = card.call("build_payload")
 	failed = _check(rows, failed, "payload.shape", OFFRAMP.payload_shape_ok(p), str(p.keys())) or failed
-	failed = _check(rows, failed, "payload.buy", str(p.get("would_buy", "")) == "10", str(p.get("would_buy"))) or failed
+	failed = _check(rows, failed, "payload.buy", str(p.get("buy_price", "")) == "10", str(p.get("buy_price"))) or failed
 	failed = _check(rows, failed, "payload.friend", str(p.get("tell_friend", "")) == "yes", "") or failed
-	failed = _check(rows, failed, "payload.pick", str(p.get("pick_over", "")) == "the wheel", "") or failed
+	failed = _check(rows, failed, "payload.pick", str(p.get("why_this_over_others", "")) == "the wheel", "") or failed
 	failed = _check(rows, failed, "payload.email", str(p.get("email", "")) == "me@example.com", "") or failed
-	failed = _check(rows, failed, "payload.note_has_buy", str(p.get("note", "")).find("would_buy: 10") >= 0, "") or failed
+	failed = _check(rows, failed, "payload.note_has_buy", str(p.get("note", "")).find("buy_price: 10") >= 0, "") or failed
 	## Second tap on the same price clears it.
 	card.call("_on_price", "10")
 	failed = _check(rows, failed, "buy.retap_clears", str(card.get("_price")) == "", "") or failed
