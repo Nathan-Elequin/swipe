@@ -73,14 +73,6 @@ var _fx_host: Control
 var _spark_loop: bool = false
 var _spark_tw: Tween = null
 var _open_tw: Tween = null
-var _claim_edit: LineEdit
-var _claim_send: Button
-var _claim_status: Label
-var _claim_edit_compact: LineEdit
-var _claim_send_compact: Button
-var _claim_status_compact: Label
-var _claim_busy: bool = false
-var _claimed: String = ""
 
 
 func setup() -> void:
@@ -548,6 +540,15 @@ func _build() -> void:
 	_claim_send_compact = claim_cc[1]
 	_claim_status_compact = claim_cc[2]
 
+
+var _claim_edit: LineEdit
+var _claim_send: Button
+var _claim_status: Label
+var _claim_edit_compact: LineEdit
+var _claim_send_compact: Button
+var _claim_status_compact: Label
+var _claim_busy: bool = false
+var _claimed: String = ""
 
 ## Label, a box and Send. Returns [LineEdit, Button, status Label].
 func _build_claim_row(parent: Control) -> Array:

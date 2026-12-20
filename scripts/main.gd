@@ -1082,7 +1082,6 @@ var _settings_z_restore: int = 120
 var _dev_progress_dumping: bool = false
 var _offramp_send_pending: bool = false
 var _victory_send_pending: bool = false
-var _victory_claim_pending: bool = false
 ## Slice 10: guard double-deferred BIG / Tithe ending opens in one settle.
 var _commitment_victory_busy: bool = false
 var _playtest_preset: String = ""
@@ -12878,6 +12877,8 @@ func _on_victory_send(payload: Dictionary) -> void:
 	var body: Dictionary = _playtest_payload(payload)
 	playtest_inbox.send(body)
 
+
+var _victory_claim_pending: bool = false
 
 ## B07: "Where can I reach you?" on the code screen. Code + answer go to the inbox.
 func _on_victory_claim(payload: Dictionary) -> void:
