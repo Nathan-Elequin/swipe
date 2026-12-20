@@ -1942,12 +1942,12 @@ func _build_ui() -> void:
 		_build_dev_panel()
 
 	log_btn = _pill("Log", Color("2a2622"), Color("6a5f52"), _toggle_log)
-	log_btn.custom_minimum_size = Vector2(88, 34)
+	log_btn.custom_minimum_size = Vector2(88, VIEW_FRAME.TOUCH_MIN)
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
 	play_field.add_child(log_btn)
 	rules_btn = _pill("?", Color("2a2622"), Color("6a5f52"), _open_rules_card)
-	rules_btn.custom_minimum_size = Vector2(34, 34)
+	rules_btn.custom_minimum_size = Vector2(VIEW_FRAME.TOUCH_MIN, VIEW_FRAME.TOUCH_MIN)
 	rules_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rules_btn.z_index = 8
 	rules_btn.visible = false
@@ -37032,6 +37032,7 @@ func _place_log_overlay() -> void:
 	log_btn.reset_size()
 	var bsz: Vector2 = log_btn.get_combined_minimum_size()
 	bsz.x = maxf(bsz.x, 88.0)
+	bsz.y = maxf(bsz.y, VIEW_FRAME.TOUCH_MIN)
 	var btn_x: float = VIEW_FRAME.LOG_BTN_GAP
 	if trophy != null and trophy.visible:
 		btn_x = maxf(btn_x, trophy.position.x + trophy.size.x + VIEW_FRAME.LOG_BTN_GAP)
@@ -37040,7 +37041,7 @@ func _place_log_overlay() -> void:
 	if rules_btn:
 		rules_btn.visible = log_btn.visible
 		rules_btn.position = log_btn.position + Vector2(bsz.x + 6.0, 0.0)
-		rules_btn.size = Vector2(34.0, bsz.y)
+		rules_btn.size = Vector2(maxf(VIEW_FRAME.TOUCH_MIN, bsz.y), bsz.y)
 	if log_label == null:
 		return
 	var log_y: float = VIEW_FRAME.LOG_Y
