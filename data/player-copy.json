@@ -7773,6 +7773,13 @@
 			"where": "Key label on the map's close button"
 		},
 		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "photo.stamp",
+			"text": "Spinheritance",
+			"where": "Photo key (E): game name in the corner, only if the logo picture is missing"
+		},
+		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",

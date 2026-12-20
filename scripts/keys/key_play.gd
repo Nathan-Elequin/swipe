@@ -20,6 +20,7 @@ const FIGHT := preload("res://scripts/keys/key_fight.gd")
 const POINTER := preload("res://scripts/keys/key_pointer.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const TAG := preload("res://scripts/keys/key_tag.gd")
+const PHOTO := preload("res://scripts/photo_mode.gd")
 const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
 
 const SHOW_MS := 4000
@@ -74,6 +75,8 @@ var _hint_shown: String = ""
 var _lesson_from: Dictionary = {}
 var _lifted: Array = []
 var _tags: Array = []
+## The photo key (E): scripts/photo_mode.gd.
+var photo = null
 
 
 func setup(p_main) -> void:
@@ -88,6 +91,8 @@ func setup(p_main) -> void:
 	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ink.draw.connect(_draw_ink)
 	add_child(_ink)
+	photo = PHOTO.new()
+	main.add_child.call_deferred(photo)
 	_tags = [TAG.put_on(main.btn_undo, "Z", Color("6bb3d9"), main.sfx), TAG.put_on(main.btn_redo, "Y", Color("c4a574"), main.sfx)]
 
 
@@ -123,6 +128,11 @@ func _input(event: InputEvent) -> void:
 		if key != "TAB":
 			return
 		get_viewport().gui_get_focus_owner().release_focus()
+	if key == "E" and photo != null:
+		if not event.echo:
+			photo.toggle()
+		_eat()
+		return
 	if event.echo:
 		## Holding a key must not fire twice, but a screen may want the repeat (sliders).
 		if key.length() <= 2 and _find(key).size() > 0:
