@@ -1133,6 +1133,48 @@
 			"where": "Draft choice, no passes left"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.back",
+			"text": "Go back",
+			"where": "Deadly click question, button that cancels"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.foot",
+			"text": "Y does it anyway. Settings can switch this off.",
+			"where": "Deadly click question, small line under the text"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.go",
+			"text": "Do it anyway",
+			"where": "Deadly click question, button that goes ahead"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.item",
+			"text": "{item} costs {n} HP. You have {hp}.",
+			"where": "Deadly click question, an item's HP cost is all your HP. {item} name, {n} cost, {hp} your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.take",
+			"text": "This hit takes {n} HP. You have {hp}.",
+			"where": "Deadly click question, Take will finish you. {n} the hit, {hp} your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.title",
+			"text": "This will kill you. Do it anyway?",
+			"where": "Deadly click question, title"
+		},
+		{
 			"cat": "Defeat",
 			"draft": true,
 			"key": "defeat.home",
@@ -7487,6 +7529,20 @@
 			"text": "Video Settings",
 			"where": "Settings: opens sparkles, invert scroll, reduce motion",
 			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.death_ask.on",
+			"text": "Ask before a deadly click: on",
+			"where": "Settings toggle, the deadly click question is on"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.death_ask.off",
+			"text": "Ask before a deadly click: off",
+			"where": "Settings toggle, the deadly click question is off"
 		},
 		{
 			"cat": "Playtest",
