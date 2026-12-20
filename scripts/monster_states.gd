@@ -2,7 +2,7 @@ extends RefCounted
 ## Every state a monster on the wheel can be in, as one short line for its hover plate.
 ## Pure: main.gd hands in the seat and the two facts the seat may not carry yet.
 ## The words live in data/player-copy.json under "state.<key>".
-## Poison and the Bounty Hunter's mark already have their own hover; they are not here.
+## Poison and the trap mark already have their own hover; they are not here.
 
 const COPY := preload("res://scripts/player_copy.gd")
 
