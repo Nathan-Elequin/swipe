@@ -42,6 +42,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const MONSTER_STATES := preload("res://scripts/monster_states.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -38930,7 +38931,7 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 	out["call"] = call_n
 	if _is_quiet_belled(s):
 		var sil: String = PLAYER_COPY.text("status.silenced", "Silenced")
-		out["speech"] = ""
+		out["speech"] = _monster_state_lines(s)
 		out["equation"] = ""
 		out["call_chip"] = sil
 		out["reminder"] = ""
@@ -38939,7 +38940,7 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		return out
 	if _is_noped(s):
 		var nope_lab: String = "Nope'd"
-		out["speech"] = ""
+		out["speech"] = _monster_state_lines(s)
 		out["equation"] = ""
 		out["call_chip"] = nope_lab
 		out["reminder"] = ""
@@ -38964,7 +38965,19 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		speech = str(s.get("special_text", "")).strip_edges()
 	if speech != "":
 		out["speech"] = _rewrite_keywords(speech, true, "#E8C36A", false)
+	var states: String = _monster_state_lines(s)
+	if states != "":
+		out["speech"] = states if str(out["speech"]) == "" else "%s\n%s" % [out["speech"], states]
 	return out
+
+
+## One short line per state the seat is in (Silenced, Nope'd, Kissed, Immune...), so a
+## greyed or glowing monster always says why on hover. Words: "state.*" in player copy.
+func _monster_state_lines(s: Dictionary) -> String:
+	var lines: PackedStringArray = MONSTER_STATES.lines_for(s, {"silenced": _is_quiet_belled(s), "noped": _is_noped(s)})
+	if lines.is_empty():
+		return ""
+	return "[color=#c9bcd6]%s[/color]" % "\n".join(lines)
 
 
 func keyword_monster_callout(id: String) -> Dictionary:
@@ -39098,7 +39111,7 @@ func _fill_inspect_from_slice(index: int) -> void:
 		return
 	var s: Dictionary = wheel[index]
 	if str(s.get("kind", "")) == "monster" and _monster_shrouded(s):
-		fly_tip.show_text("?", "")
+		fly_tip.show_text("?", MONSTER_STATES.line("shrouded"))
 		_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
 		return
 	if str(s.get("kind", "")) != "monster":

@@ -3925,6 +3925,54 @@
 			"where": "Map-piece ceremony beat 2"
 		},
 		{
+			"cat": "Combat",
+			"key": "state.commanded",
+			"text": "The Commander next door gives it +2 Attack.",
+			"where": "Monster hover plate: a Commander Neighbor is adding to its Attack"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.fired_up",
+			"text": "Fired up. Its Attack is above normal.",
+			"where": "Monster hover plate: Berserker rolled its Attack up"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.fled_once",
+			"text": "It already fled once. The next Defeat sticks.",
+			"where": "Monster hover plate: Commander has used his one Flee"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.immune",
+			"text": "Immune. Attacks and Defeat items do nothing to it.",
+			"where": "Monster hover plate: Blood Diamond has turned Immune"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.kissed",
+			"text": "Kissed. Its ability is now Lifelink.",
+			"where": "Monster hover plate: Kiss of Death swapped its ability"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.noped",
+			"text": "Nope'd. Its ability is off until your next Spin.",
+			"where": "Monster hover plate: Wand of Nope, until the next Spin"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.shrouded",
+			"text": "The Phantom hides this one. Face it to see.",
+			"where": "Monster hover plate: a seat covered by the Phantom"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.silenced",
+			"text": "Silenced. Its ability does nothing now.",
+			"where": "Monster hover plate: why a Silenced monster is greyed"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "status.silenced",
