@@ -44,6 +44,31 @@ Self-tests apply effects by id (`CheatCodes.apply_id`), never by code.
 
 - **win_fight**: Instant win current fight / clear dungeon. Combat win paths are tied to wheel empty, loot, draft, and leave sequences; there is no safe existing one-shot entry. Skipped rather than inventing a parallel path.
 
+## Handed-out codes (G14)
+
+The same lockbox also takes codes Nathan hands out to one player, such as a winner. The
+lockbox tries the tester codes above first, then this list.
+
+- List: `data/handout-codes.json` (ships empty). Each row: `sha` (the code's SHA-256),
+  `reward`, `card`, `note`. No code is ever written in the repo.
+- Rule: `scripts/cabin/handout_codes.gd`. Self-test: `scripts/dev/handout_codes_selftest.gd`.
+- Rewards today: `unlock_card` puts one item card in its area's cabinet, the same way
+  taking it home does. The cabinet counts it, so it can fill a cabinet.
+- The save remembers which codes it opened (`handout_codes_used`, fingerprints only).
+  Typing the code again says the card was already in the cabinet.
+- A code for a card that is not live yet (not made, on hold or retired) does nothing
+  and the lockbox says the card is not built yet. The code stays unused and works once
+  the card is live. Only item cards: monsters have no cabinet.
+
+### Adding a code for a winner
+
+1. Pick five digits. Write down privately who gets them.
+2. Run `py tools/codes/add_handout_code.py 12345 <item id>` (add `--note "Dec winner"`
+   if you like; the note is public, so no real names or emails).
+   The tool refuses digits that are already a tester code or already handed out.
+   `py tools/codes/add_handout_code.py --list` shows the rows.
+3. Commit `data/handout-codes.json` and ship a build. Send the player the five digits.
+
 ## Headless check
 
 ```bash

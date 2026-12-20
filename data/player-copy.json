@@ -203,6 +203,27 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.code.handout.already",
+			"text": "Click. {name} was already in your cabinet.",
+			"where": "Lockbox: handed-out card code, card already banked"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.code.handout.card",
+			"text": "Click. {name} is in your cabinet now.",
+			"where": "Lockbox: handed-out card code worked"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.code.handout.not_ready",
+			"text": "Right code. That card isn't built yet. Try again later.",
+			"where": "Lockbox status: handed-out code for a card not in this build yet"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.credits.body",
 			"text": "{game_title}, by Nathan Elequin.\nArt: 0x72, Kenney, Shade, HomoHikka, Jetrel, Flare/AntumDeluge (all CC0).\nSounds: Kenney, Mjorlaja, Aureolus_Omicron, iamoneabe, Eldritch Grim, Trex0n, PagDev, Kerzoven, and yd (all CC0).\nPatent No. 1: The Self-Buttering Biscuit (pending).",
 			"where": "Patents (credits) card body (Jam/Nathan to confirm names)"
