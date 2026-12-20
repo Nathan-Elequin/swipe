@@ -2188,7 +2188,7 @@
 		{
 			"cat": "Campaign",
 			"key": "map.endless.sealed_sub",
-			"text": "Opens when all five cabinets are full",
+			"text": "Opens when you pull the Shadow Abyss lever",
 			"where": "Held map Endless sealed sub"
 		},
 		{

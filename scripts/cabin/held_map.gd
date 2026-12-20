@@ -71,7 +71,7 @@ const TIP_START := "START HERE"
 ## Retired living-plate START HERE banner rect (v3 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
 const TIP_ENDLESS_SEALED := "ENDLESS · SEALED"
-const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the last lever"
+const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the Shadow Abyss lever"
 const LABEL_UNMAPPED := "%s · unmapped"
 const KNOWN_MODULATE := Color(0.62, 0.58, 0.52)
 const START_BANNER_BOTTOM := Vector2(945, 217)
