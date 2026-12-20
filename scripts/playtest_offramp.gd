@@ -3,7 +3,7 @@ extends ColorRect
 ## Quick / deeper milestones only. Big victory screen is slice 4.
 
 signal send_wanted(payload: Dictionary)
-signal action_wanted(action: String) ## keep | deeper | done | skip
+signal action_wanted(action: String) ## keep | deeper | done | skip | tier
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
@@ -46,6 +46,7 @@ var _btn_keep: Button
 var _btn_deeper: Button
 var _btn_done: Button
 var _btn_skip: Button
+var _btn_tier: Button
 var _btn_thanks_ok: Button
 var _thanks_body: Label
 var _thanks_carrot: Label
@@ -87,6 +88,9 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_btn_send.disabled = false
 	visible = true
 	move_to_front()
+	## The ranking maker is offered here, at the Cavern, not to every visitor at the start.
+	_btn_tier.visible = _milestone == C.M_DEEPER
+	_btn_tier.text = COPY.text("playtest.offramp.rank", "Rank the items and monsters")
 
 
 func close_panel() -> void:
@@ -305,6 +309,9 @@ func _build() -> void:
 	actions.add_child(_btn_keep)
 	actions.add_child(_btn_deeper)
 	actions.add_child(_btn_done)
+	_btn_tier = _chrome_btn(COPY.text("playtest.offramp.rank", "Rank the items and monsters"), func() -> void: _emit_action("tier"), 240)
+	_btn_tier.visible = false
+	actions.add_child(_btn_tier)
 
 	_thanks = VBoxContainer.new()
 	_thanks.add_theme_constant_override("separation", 14)

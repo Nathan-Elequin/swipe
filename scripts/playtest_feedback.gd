@@ -7,6 +7,7 @@ signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
+const C := preload("res://scripts/playtest_commitment.gd")
 
 var _title: Label
 var _attach: Label
@@ -22,6 +23,8 @@ var _tier: Button
 var _close: Button
 var _panel: PanelContainer
 var _wrap: CenterContainer
+## The ranking maker button shows only once a playtester has reached the Crystal Cavern.
+var _tier_offered: bool = false
 
 
 func setup() -> void:
@@ -85,6 +88,7 @@ func setup() -> void:
 	_tier.offset_right = 0.0
 	_tier.offset_bottom = 40.0
 	head.add_child(_tier)
+	_tier.visible = _tier_offered
 	var hint := Label.new()
 	hint.text = COPY.text("playtest.f2_hint", "F2 also opens this.")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -119,6 +123,17 @@ func setup() -> void:
 	_close = _btn(COPY.text("playtest.close", "Close"), func() -> void: close_box())
 	row.add_child(_send)
 	row.add_child(_close)
+
+
+## B20: the ranking maker is for the playtester track, from the Cavern milestone on.
+static func tier_list_open(tier: int, reached_cavern: bool) -> bool:
+	return tier >= C.TIER_DEEPER and reached_cavern
+
+
+func set_tier_list_offered(on: bool) -> void:
+	_tier_offered = on
+	if _tier:
+		_tier.visible = on
 
 
 func send_button() -> Control:
