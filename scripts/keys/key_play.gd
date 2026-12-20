@@ -92,7 +92,7 @@ func setup(p_main) -> void:
 	_tags = [TAG.put_on(main.btn_undo, "Z", Color("6bb3d9"), main.sfx), TAG.put_on(main.btn_redo, "Y", Color("c4a574"), main.sfx)]
 	## A controller drives the same keys (scripts/keys/key_pad.gd). It sits last under the
 	## root so it hears the pad first, and goes when this does.
-	var pad: Node = PAD.new()
+	var pad = PAD.new()
 	pad.keys = self
 	main.get_tree().root.add_child.call_deferred(pad)
 
