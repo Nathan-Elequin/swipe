@@ -26,6 +26,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const FORCED_USE_RULES := preload("res://scripts/forced_use_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
@@ -21593,10 +21594,29 @@ func _oligarch_playable_uids() -> Array:
 			continue
 		if not bool(_item_view(it).get("can_use", false)):
 			continue
+		## Never a pick that would end the run (Nathan, 2026-12-20).
+		if _forced_use_kills(it):
+			continue
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			out.append(uid)
 	return out
+
+
+## Would a forced use of this item drop you to 0 HP? See scripts/forced_use_rules.gd.
+func _forced_use_kills(it: Dictionary) -> bool:
+	var toll_at_one: bool = false
+	for t in hotbar:
+		if typeof(t) == TYPE_DICTIONARY and str(t.get("card_id", "")) == "toll" and int(t.get("toll_n", 6)) <= 1:
+			toll_at_one = true
+			break
+	var facts: Dictionary = {
+		"scary_lethal": _scary_mask_lethal(),
+		"arrow_head": _is_arrow_head(it),
+	}
+	var ops: Dictionary = _ops_of(it)
+	var cost: int = FORCED_USE_RULES.self_hp_cost(_echo_played_id(it), str(ops.get("kind", "")), ops, facts)
+	return FORCED_USE_RULES.would_kill(cost, hp, toll_at_one)
 
 
 func _item_opens_use_pick(it: Dictionary) -> bool:

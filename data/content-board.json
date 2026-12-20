@@ -8760,7 +8760,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick.",
+			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick. Never an item whose use would drop you to 0 HP (HP cost, Lucky Nickel's bad side, Scary Mask facing lethal, or any Toll at 1); if every item would, she uses none (scripts/forced_use_rules.gd).",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "oligarch",
