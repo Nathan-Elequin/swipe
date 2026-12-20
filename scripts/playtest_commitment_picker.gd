@@ -21,6 +21,24 @@ const COL_TITLE := Color("e8c36a")
 const COL_BODY := Color("f4ede3")
 const COL_MUTED := Color("b6a78e")
 const COL_DIM := Color(0.45, 0.4, 0.35, 1.0)
+const COL_PRIZE_BG := Color("2a2014")
+const COL_PAPER := Color("f0e6d8")
+const COL_PAPER_BACK := Color("b89a66")
+const COL_INK := Color("3a2414")
+
+## Card box at the 1680x1040 base size. The face holds, top to bottom: picture,
+## goal ring, title, area name, goal and time, the designer's line, Pick.
+const CARD_SIZE := Vector2(440, 714)
+const CARD_TOP := 180.0
+## The designer's line sits in this band on every card face.
+const FACE_Y := 528.0
+const FACE_H := 104.0
+const FACE_W := 380.0
+## The Abyss card keeps its line beside the mystery card, so it is narrower.
+const PRIZE_TEXT_X := 108.0
+const PRIZE_TEXT_W := 298.0
+## Largest first. The line drops a size until it fits the band.
+const FACE_SIZES: Array[int] = [17, 16, 15, 14]
 
 var _upgrade: bool = false
 var _min_enabled: int = C.TIER_QUICK
@@ -79,7 +97,7 @@ func card_icon_center(tier: int) -> Vector2:
 	var r: Rect2 = card_global_rect(tier)
 	if r.size.x < 4.0:
 		return get_viewport_rect().size * 0.5
-	## GoalMark centre roughly at card-local (181+39, 290+39).
+	## GoalMark centre at card-local (181+39, 290+39).
 	return r.position + Vector2(220.0, 329.0)
 
 
@@ -187,7 +205,7 @@ func _build() -> void:
 	_back.name = "Back"
 	_back.flat = true
 	_back.focus_mode = Control.FOCUS_ALL
-	_back.position = Vector2(56, 830)
+	_back.position = Vector2(56, CARD_TOP + CARD_SIZE.y + 38.0)
 	_back.size = Vector2(250, 32)
 	_back.add_theme_font_override("font", _font(FONT_REG))
 	_back.add_theme_font_size_override("font_size", 18)
@@ -208,16 +226,16 @@ func _build() -> void:
 
 func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.position = Vector2(124 + 500 * index, 206)
-	card.custom_minimum_size = Vector2(440, 586)
-	card.size = Vector2(440, 586)
+	card.position = Vector2(124 + 500 * index, CARD_TOP)
+	card.custom_minimum_size = CARD_SIZE
+	card.size = CARD_SIZE
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.focus_mode = Control.FOCUS_ALL
 	card.set_meta("tier", int(spec.get("tier", 0)))
 	card.set_meta("spec", spec)
 	card.set_meta("id", str(spec.get("id", "")))
-	card.pivot_offset = Vector2(220, 293)
+	card.pivot_offset = CARD_SIZE * 0.5
 	card.gui_input.connect(_on_card_gui.bind(card))
 	card.focus_entered.connect(func() -> void:
 		_focus_i = _index_of_card(card)
@@ -250,8 +268,8 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	card.set_meta("style", sb)
 
 	var root := Control.new()
-	root.custom_minimum_size = Vector2(440, 586)
-	root.size = Vector2(440, 586)
+	root.custom_minimum_size = CARD_SIZE
+	root.size = CARD_SIZE
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.clip_contents = true
 	card.add_child(root)
@@ -284,7 +302,7 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	var fade := TextureRect.new()
 	fade.name = "Fade"
 	fade.position = Vector2(0, 240)
-	fade.size = Vector2(432, 346)
+	fade.size = Vector2(432, CARD_SIZE.y - 240.0)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var grad := GradientTexture2D.new()
 	grad.width = 4
@@ -293,7 +311,8 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	grad.fill_to = Vector2(0.5, 1.0)
 	var g := Gradient.new()
 	g.colors = PackedColorArray([Color(0.0627, 0.0549, 0.0471, 0.0), Color("100e0c")])
-	g.offsets = PackedFloat32Array([0.0, 0.24])
+	## Solid by card-local y 323, the same place as before the card grew taller.
+	g.offsets = PackedFloat32Array([0.0, 83.0 / (CARD_SIZE.y - 240.0)])
 	grad.gradient = g
 	fade.texture = grad
 	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -345,7 +364,7 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	biome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(biome)
 
-	## Short goal (includes time). Longer .line text is the card tooltip.
+	## Short goal (includes time). The designer's longer line is printed under it.
 	var goal := Label.new()
 	goal.name = "Goal"
 	goal.position = Vector2(30, 470)
@@ -357,15 +376,29 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	goal.add_theme_color_override("font_color", COL_MUTED)
 	goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(goal)
+	## The Abyss card shows what is in it for the player: a framed prize with a
+	## mystery card, and the line beside it. The other two print the line plain.
+	var has_prize: bool = int(spec.get("tier", 0)) == C.TIER_BIG
+	if has_prize:
+		root.add_child(_make_prize_box())
 	var line := Label.new()
 	line.name = "Line"
-	line.visible = false
+	var line_x: float = PRIZE_TEXT_X if has_prize else 30.0
+	var line_w: float = PRIZE_TEXT_W if has_prize else FACE_W
+	line.position = Vector2(line_x, FACE_Y)
+	line.size = Vector2(line_w, FACE_H)
+	line.set_meta("face_w", line_w)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER if has_prize else VERTICAL_ALIGNMENT_TOP
+	line.add_theme_font_override("font", _font(FONT_REG))
+	line.add_theme_font_size_override("font_size", FACE_SIZES[0])
+	line.add_theme_color_override("font_color", COL_BODY)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(line)
 
 	var pick := KIT.choice_tag(str(spec.get("pick_key", "picker.pick.quick")), Vector2(88, 14))
 	pick.name = "Pick"
-	pick.position = Vector2(44, 518)
+	pick.position = Vector2(44, FACE_Y + FACE_H + 16.0)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
 	pick.pressed.connect(func() -> void:
@@ -375,6 +408,67 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	root.add_child(pick)
 
 	return card
+
+
+## Gold-edged box with a blank card and a question mark: the monster or item
+## nobody has designed yet. Drawn from plain boxes, no picture file.
+func _make_prize_box() -> Control:
+	var box := Panel.new()
+	box.name = "Prize"
+	box.position = Vector2(20, FACE_Y - 8.0)
+	box.size = Vector2(400, FACE_H + 16.0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_PRIZE_BG
+	sb.border_color = COL_TITLE
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(0)
+	box.add_theme_stylebox_override("panel", sb)
+	box.add_child(_mystery_card("MysteryBack", COL_PAPER_BACK, 8.0, false))
+	box.add_child(_mystery_card("Mystery", COL_PAPER, -6.0, true))
+	return box
+
+
+func _mystery_card(node_name: String, paper: Color, tilt_deg: float, marked: bool) -> Panel:
+	var c := Panel.new()
+	c.name = node_name
+	c.position = Vector2(18, 20)
+	c.size = Vector2(54, 76)
+	c.pivot_offset = c.size * 0.5
+	c.rotation_degrees = tilt_deg
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = paper
+	sb.border_color = COL_INK
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(0)
+	c.add_theme_stylebox_override("panel", sb)
+	if marked:
+		var q := Label.new()
+		q.name = "Mark"
+		q.text = "?"
+		q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q.add_theme_font_override("font", _font(FONT_TITLE))
+		q.add_theme_font_size_override("font_size", 48)
+		q.add_theme_color_override("font_color", COL_INK)
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(q)
+	return c
+
+
+## Biggest size from FACE_SIZES at which `text` wraps inside width x max_h.
+## Leaves room for the small gap a Label puts between lines.
+static func face_font_size(font: Font, text: String, width: float, max_h: float) -> int:
+	if font == null or text == "":
+		return FACE_SIZES[0]
+	for s in FACE_SIZES:
+		var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, s).y
+		var lines: int = maxi(1, int(round(h / maxf(1.0, font.get_height(s)))))
+		if h + 3.0 * float(lines - 1) <= max_h:
+			return s
+	return FACE_SIZES[FACE_SIZES.size() - 1]
 
 
 func _presenter_frames(monster: String) -> SpriteFrames:
@@ -413,6 +507,8 @@ func _refresh_cards() -> void:
 		_title.text = COPY.text(key, "")
 	if _back:
 		_back.visible = _upgrade
+	## One size for all three lines: the biggest that fits the longest of them.
+	var face_px: int = FACE_SIZES[0]
 	for i in range(_card_nodes.size()):
 		var card: PanelContainer = _card_nodes[i]
 		var spec: Dictionary = _cards[i]
@@ -437,15 +533,19 @@ func _refresh_cards() -> void:
 		if goal_l:
 			goal_l.text = goal_txt
 		if line_l:
-			line_l.text = COPY.text(str(spec.get("time_key", "")), "")
+			line_l.text = line_txt
+			var face_w: float = float(line_l.get_meta("face_w", FACE_W))
+			face_px = mini(face_px, face_font_size(_font(FONT_REG), line_txt, face_w, FACE_H))
 		if pick_b:
 			pick_b.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
 			pick_b.disabled = not enabled
-		## Longer .line copy lives on the card tooltip (hover / focus).
-		card.tooltip_text = line_txt
 		card.modulate = Color.WHITE if enabled else COL_DIM
 		card.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+	for card in _card_nodes:
+		var face_l: Label = card.find_child("Line", true, false) as Label
+		if face_l:
+			face_l.add_theme_font_size_override("font_size", face_px)
 	_paint_focus()
 
 

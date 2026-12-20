@@ -7023,8 +7023,8 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.line",
-			"text": "Make it to the Shadow Abyss and you get a victory code, a spot in my Discord, and we'll design a new monster or item for the game together.",
-			"where": "Commitment picker card line"
+			"text": "Make it to the Shadow Abyss and you get a victory code, and we'll design a new monster or item for the game together.",
+			"where": "Commitment picker card face, beside the mystery card. No Discord here until it exists"
 		},
 		{
 			"cat": "Playtest",

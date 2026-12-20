@@ -390,8 +390,10 @@ func _run() -> void:
 		and panel_src.find("settings.back") >= 0
 		and panel_src.find("settings.sound") >= 0
 		and panel_src.find("settings.video") >= 0, "") or failed
-	failed = _check(rows, failed, "picker.goal_tooltip_src",
-		FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("tooltip_text") >= 0
+	## The longer line is printed on the card face now, not left in a hover tip.
+	failed = _check(rows, failed, "picker.goal_face_src",
+		FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("tooltip_text") < 0
+		and FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("line_key") >= 0
 		and FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("biome_key") >= 0
 		and FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("goal_key") >= 0, "") or failed
 
