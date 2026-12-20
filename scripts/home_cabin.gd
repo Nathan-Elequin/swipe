@@ -201,6 +201,8 @@ var _lantern: AnimatedSprite2D
 var _smoke: AnimatedSprite2D
 var _cat: TextureRect
 var _hero: Sprite2D
+## Temporary Nib on the exterior porch during the arrive splash only.
+var _arrive_nib: AnimatedSprite2D
 var _sack: Sprite2D
 var _fire: AnimatedSprite2D
 var _rock: AnimatedSprite2D
@@ -1375,18 +1377,93 @@ func _hide_cabin_under_road() -> void:
 
 
 func play_arrive_splash() -> void:
-	## B55 arrive cutscene (intro_p5). Live cabin BG stays cabin_exterior via walk-in.
+	## B55 arrive: full-screen cabin_exterior + closed door/glows + Sprout/Nib at the door.
+	## Caption uses intro.p5_nib on the cutscene dialog band (not the old framed intro_p5).
 	## Cabin theme may already be started by main._road_finish_to_cabin before this.
 	if _cutscene == null:
 		return
-	## Keep live cabin rooms hidden under the arrive splash (same as road).
-	_hide_cabin_under_road()
 	_beat = "arrive"
+	## Exterior cast is armed by cutscene_player when the live_exterior panel opens.
 	_cutscene.play("arrive", {})
 	_sync_playtest_fab()
 	await _cutscene.finished
 	_sync_playtest_fab()
+	set_arrive_splash_exterior(false)
 	_beat = "idle"
+
+
+## Cutscene arrive / replay p5: show live exterior under the caption band. Door is not clickable.
+func set_arrive_splash_exterior(on: bool) -> void:
+	visible = true
+	_menu_on = true
+	if not on:
+		if _arrive_nib != null and is_instance_valid(_arrive_nib):
+			_arrive_nib.visible = false
+		if _hero != null and is_instance_valid(_hero):
+			_hero.visible = false
+		if _door_hit != null:
+			_door_hit.disabled = false
+		return
+	if _int_root:
+		_int_root.visible = false
+	if _ext_root == null:
+		return
+	_ext_root.visible = true
+	_ext_root.position = Vector2.ZERO
+	if _door != null:
+		_door.texture = _home("cabin_door_closed")
+	_door_glow_open = false
+	if _door_hit != null:
+		_door_hit.disabled = true
+	if _lantern != null and is_instance_valid(_lantern) and _lantern.sprite_frames:
+		_lantern.play("swing")
+	if _smoke != null and is_instance_valid(_smoke) and _smoke.sprite_frames:
+		_smoke.play("puff")
+	_host_hero(_ext_root)
+	_hero.z_index = 6
+	_hero.flip_h = false
+	_hero.visible = true
+	## Both on the doorstep in front of the closed door (matched to fixed_arrive).
+	## Door native origin 236,134 size 52×66. Sprout idle sheet faces right (profile);
+	## Nib idle faces the viewer — same sheets as the approved mockup placement.
+	_place_hero(Vector2(225, 156))
+	_set_hero_frame("hero_idle_blink", 0)
+	_ensure_arrive_nib()
+	_arrive_nib.visible = true
+	_arrive_nib.z_index = 6
+	_arrive_nib.scale = Vector2.ONE
+	_arrive_nib.position = _pt(270, 156)
+	if _arrive_nib.sprite_frames and _arrive_nib.sprite_frames.has_animation("idle"):
+		_arrive_nib.play("idle")
+
+
+func _ensure_arrive_nib() -> void:
+	if _arrive_nib != null and is_instance_valid(_arrive_nib):
+		if _arrive_nib.get_parent() != _ext_root and _ext_root != null:
+			var p: Node = _arrive_nib.get_parent()
+			if p:
+				p.remove_child(_arrive_nib)
+			_ext_root.add_child(_arrive_nib)
+		return
+	_arrive_nib = AnimatedSprite2D.new()
+	_arrive_nib.name = "ArriveNib"
+	_arrive_nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_arrive_nib.centered = false
+	_arrive_nib.z_index = 6
+	_arrive_nib.visible = false
+	var sf := SpriteFrames.new()
+	sf.add_animation("idle")
+	sf.set_animation_speed("idle", 1.0)
+	sf.set_animation_loop("idle", true)
+	for stem in ["nib/nib_idle_f0.png", "nib/nib_idle_f1.png"]:
+		var tex: Texture2D = _home(stem)
+		if tex == null:
+			tex = KIT.load_tex(stem)
+		if tex:
+			sf.add_frame("idle", tex)
+	_arrive_nib.sprite_frames = sf
+	if _ext_root:
+		_ext_root.add_child(_arrive_nib)
 
 
 func play_key_ring() -> void:

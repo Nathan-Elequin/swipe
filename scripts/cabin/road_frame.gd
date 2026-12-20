@@ -198,30 +198,26 @@ func _layout() -> void:
 	_no.position = Vector2(view.x * 0.5 + 20.0, view.y * 0.52)
 
 
-func _set_sprite_overlay(key: String) -> void:
+func _set_sprite_overlay(_key: String) -> void:
+	## Direction A road art already includes Sprout and the monsters.
 	if _sprites == null:
 		return
-	var path := "res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_%s.png" % key
-	if ResourceLoader.exists(path):
-		_sprites.texture = load(path) as Texture2D
-		_sprites.visible = _sprites.texture != null
-	else:
-		_sprites.texture = null
-		_sprites.visible = false
+	_sprites.texture = null
+	_sprites.visible = false
 
 
 func _show_approach() -> void:
-	## Approach: assets/dungeon/home/cutscenes/intro_p4.png
+	## Approach: assets/dungeon/home/cutscenes/intro_p4.png (Direction A / road_approach_A).
 	_panel.texture = KIT.load_tex("cutscenes/intro_p4.png")
-	_set_sprite_overlay("p4")
+	_set_sprite_overlay("")
 	_panel.position = KIT.pt(50, 40)
 	_set_caption("")
 
 
 func _play_ambush() -> void:
-	## Ambush: assets/dungeon/home/cutscenes/intro_ambush.png (Pixel #363 @ baf0ab09).
+	## Ambush: assets/dungeon/home/cutscenes/intro_ambush.png (Direction A / road_ambush_A).
 	_panel.texture = KIT.load_tex("cutscenes/intro_ambush.png")
-	_set_sprite_overlay("ambush")
+	_set_sprite_overlay("")
 	if cabin and cabin.sfx:
 		if cabin.sfx.has_method("play_event"):
 			cabin.sfx.play_event(&"sting.intro")

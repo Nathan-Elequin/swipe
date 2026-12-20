@@ -353,19 +353,22 @@ func _make_panels(p_kind: String, opts: Dictionary = {}) -> Array:
 			{"tex": "cutscenes/keyring_p1.png", "lines": [{"key": "keyring.1", "nib": true}, {"key": "keyring.2", "nib": true}], "hold": 8.0, "fx": "", "motion": ""},
 		]
 	if p_kind == "arrive":
-		## Post-reveal cabin arrive splash. Live cabin BG after this is cabin_exterior.png.
+		## Post-reveal splash: live cabin_exterior + Sprout/Nib at the door (not framed intro_p5).
 		return [
-			{"tex": "cutscenes/intro_p5.png", "lines": [{"key": "intro.p5_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": ""},
+			{"live_exterior": true, "lines": [{"key": "intro.p5_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": ""},
 		]
 	var panels: Array = [
-		{"tex": "cutscenes/intro_p1.png", "anim": "cutscenes/intro_p1_candle", "lines": [{"key": "intro.p1", "nib": false}], "hold": 6.0, "fx": "rain_window", "motion": "push_in"},
-		{"tex": "cutscenes/intro_p2.png", "lines": [{"key": "intro.p2", "nib": false}, {"key": "intro.p2_nib", "nib": true}], "hold": 6.0, "fx": "rain_full", "motion": "", "knock": true},
+		## Direction A: characters baked into the still. No candle full-panel swap (old frames
+		## are pre-A art). Rain overlays off — new window/doorway openings do not align with
+		## the old rain sprite (streaks landed on the wall). p2 already has rain in the art.
+		{"tex": "cutscenes/intro_p1.png", "lines": [{"key": "intro.p1", "nib": false}], "hold": 6.0, "fx": "", "motion": "push_in"},
+		{"tex": "cutscenes/intro_p2.png", "lines": [{"key": "intro.p2", "nib": false}, {"key": "intro.p2_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": "", "knock": true},
 		{"tex": "cutscenes/intro_p3.png", "anim": "cutscenes/intro_p3_seal", "lines": [{"key": "intro.p3", "nib": false}, {"key": "intro.p3_nib", "nib": true}], "hold": 7.0, "fx": "", "motion": "nudge_up", "sting": "sting.intro", "will_text": true},
 	]
-	## First-run road frame owns p4 approach + ambush. Replay keeps full walk-home + arrive.
+	## First-run road frame owns p4 approach + ambush. Replay keeps walk-home + live arrive.
 	if not bool(opts.get("road_frame", false)):
 		panels.append({"tex": "cutscenes/intro_p4.png", "lines": [{"key": "intro.p4", "nib": false}], "hold": 5.0, "fx": "", "motion": "pan_x"})
-		panels.append({"tex": "cutscenes/intro_p5.png", "lines": [{"key": "intro.p5_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": ""})
+		panels.append({"live_exterior": true, "lines": [{"key": "intro.p5_nib", "nib": true}], "hold": 6.0, "fx": "", "motion": ""})
 	return panels
 
 
@@ -403,11 +406,24 @@ func _show_panel(i: int, instant: bool) -> void:
 	_drip_t = 0.0
 	_clear_glints()
 	_deed.visible = str(spec.get("fx", "")) == "deed"
+	var live_ext: bool = bool(spec.get("live_exterior", false))
+	_set_live_exterior(live_ext)
+	if live_ext:
+		_panel_anim = []
+		_will_title.visible = false
+		_will_sign.visible = false
+		_set_sprite_overlay(_sprites_a, "")
+		_set_sprite_overlay(_sprites_b, "")
+		_apply_fx(spec)
+		_start_motion(spec)
+		_start_line()
+		return
 	var tex: Texture2D = KIT.load_tex(str(spec.get("tex", "")))
 	var tint: Color = _panel_tint(spec)
 	if instant:
 		_panel_a.texture = tex
-		_set_sprite_overlay(_sprites_a, str(spec.get("tex", "")))
+		## Direction A panels already include Sprout/Nib/monsters — never stack cs_sprites_*.
+		_set_sprite_overlay(_sprites_a, "")
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
@@ -422,7 +438,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	_will_sign.visible = false
 	_panel_anim = []
 	_panel_b.texture = tex
-	_set_sprite_overlay(_sprites_b, str(spec.get("tex", "")))
+	_set_sprite_overlay(_sprites_b, "")
 	_panel_b.position = KIT.pt(50, 40)
 	_panel_b.scale = Vector2.ONE
 	_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
@@ -432,7 +448,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	tw.tween_property(_panel_b, "modulate:a", 1.0, FADE_S)
 	tw.tween_callback(func() -> void:
 		_panel_a.texture = tex
-		_set_sprite_overlay(_sprites_a, str(spec.get("tex", "")))
+		_set_sprite_overlay(_sprites_a, "")
 		_panel_a.position = KIT.pt(50, 40)
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
@@ -640,7 +656,8 @@ func _autoplay_caption() -> String:
 func _sync_autoplay_btn() -> void:
 	if _autoplay == null:
 		return
-	_autoplay.visible = playing
+	## Arrive splash is caption-only over the live exterior — no Autoplay/Skip chrome.
+	_autoplay.visible = playing and skippable
 	_autoplay.text = _autoplay_caption()
 	var skip_x: float = KIT.ROOM_W - 32.0
 	if _skip != null:
@@ -744,38 +761,38 @@ func _make_sprite_overlay() -> TextureRect:
 	return tr
 
 
-func _sprite_overlay_path(tex_rel: String) -> String:
-	var rel := tex_rel.replace("\\", "/")
-	if rel.ends_with(".png"):
-		rel = rel.substr(0, rel.length() - 4)
-	var stem := rel.get_file()
-	var key := ""
-	match stem:
-		"intro_p1":
-			key = "p1"
-		"intro_p2":
-			key = "p2"
-		"intro_p4":
-			key = "p4"
-		"intro_p5":
-			key = "p5"
-		"intro_ambush":
-			key = "ambush"
-		_:
-			return ""
-	return "res://assets/ui/mj_v2/cutscene_sprites/cs_sprites_%s.png" % key
+func _sprite_overlay_path(_tex_rel: String) -> String:
+	## Direction A intro/road art bakes Sprout, Nib, and monsters into the still.
+	## Old cs_sprites_* overlays would double the characters — never load them.
+	return ""
 
 
-func _set_sprite_overlay(node: TextureRect, tex_rel: String) -> void:
+func _set_sprite_overlay(node: TextureRect, _tex_rel: String) -> void:
 	if node == null:
 		return
-	var path := _sprite_overlay_path(tex_rel)
-	if path == "" or not ResourceLoader.exists(path):
-		node.texture = null
-		node.visible = false
-		return
-	node.texture = load(path) as Texture2D
-	node.visible = node.texture != null
+	node.texture = null
+	node.visible = false
+
+
+func _set_live_exterior(on: bool) -> void:
+	## Arrive splash: caption band over the live cabin exterior (door closed, glows on).
+	if cabin != null and cabin.has_method("set_arrive_splash_exterior"):
+		cabin.set_arrive_splash_exterior(on)
+	if _frame:
+		_frame.visible = not on
+	if _panel_a:
+		_panel_a.visible = not on
+		if on:
+			_panel_a.texture = null
+	if _panel_b:
+		_panel_b.visible = not on
+		if on:
+			_panel_b.texture = null
+	if _black:
+		_black.modulate.a = 0.0 if on else 1.0
+	if on:
+		_rain.visible = false
+		_drip.visible = false
 
 
 func _track_fx(node: CanvasItem) -> void:
@@ -885,6 +902,7 @@ func _finish(skipped: bool) -> void:
 		_motion.kill()
 		_motion = null
 	_clear_glints()
+	_set_live_exterior(false)
 	_rain.visible = false
 	_drip.visible = false
 	_bust.visible = false

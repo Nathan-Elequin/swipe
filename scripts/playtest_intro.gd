@@ -20,7 +20,10 @@ const FRAME_H := 736.0
 const WELL_W := 1168.0
 const WELL_H := 728.0
 const STILL_H := 730.0
-const TITLE_SCALE := 0.6952 ## 1168 / 1680
+## Half-size title preview, nearest-neighbor, centered in the gold frame (Nathan 2026-12-20).
+const TITLE_PREVIEW_SCALE := 0.5
+const TITLE_PREVIEW_W := 1680.0 * TITLE_PREVIEW_SCALE
+const TITLE_PREVIEW_H := 1040.0 * TITLE_PREVIEW_SCALE
 
 var step: int = -1
 var sfx
@@ -38,7 +41,9 @@ var _ring: Panel
 var _panel: Control
 var _frame: Panel
 var _intro_still: TextureRect
-var _preview_host: SubViewportContainer
+## Half-size blit of the live title SubViewport (TextureRect, not stretched container).
+var _preview_host: TextureRect
+var _preview_viewport: SubViewport
 var _title_preview: Control
 var _caption: Label
 var _beats: Array = []
@@ -304,7 +309,9 @@ func _build_title_panel() -> void:
 	_frame.add_theme_stylebox_override("panel", frame_sb)
 	_panel.add_child(_frame)
 
-	## Painted hall still behind the live SubViewport (letterbox / fallback cover).
+	## Painted hall still kept as a fallback cover only. Mockup letterbox is the
+	## dark frame fill around the half-size title blit — showing the still in the
+	## margins put side chrome (leaf rail / blank bars) beside the preview.
 	_intro_still = TextureRect.new()
 	_intro_still.name = "IntroStill"
 	_intro_still.texture = INTRO_FRAME
@@ -314,31 +321,42 @@ func _build_title_panel() -> void:
 	_intro_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro_still.position = Vector2(0.0, (FRAME_H - STILL_H) * 0.5)
 	_intro_still.size = Vector2(FRAME_W, STILL_H)
+	_intro_still.visible = false
 	_frame.add_child(_intro_still)
 
-	_preview_host = SubViewportContainer.new()
-	_preview_host.name = "IntroPreviewHost"
-	_preview_host.stretch = false
-	_preview_host.texture_filter = TEXTURE_FILTER_LINEAR
-	_preview_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview_host.position = Vector2(4.0, 4.0)
-	_preview_host.size = Vector2(WELL_W, WELL_H)
-	_frame.add_child(_preview_host)
-
-	var sv := SubViewport.new()
-	sv.name = "IntroPreviewViewport"
-	sv.size = Vector2i(1680, 1040)
-	sv.transparent_bg = true
-	sv.handle_input_locally = false
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_preview_host.add_child(sv)
+	## Full-res title lives in a SubViewport; we blit it through a half-size
+	## TextureRect. SubViewportContainer.stretch=true would resize the viewport
+	## to 840×520 and crop/blank the menu; scaling a 1680 host blows the VBox.
+	_preview_viewport = SubViewport.new()
+	_preview_viewport.name = "IntroPreviewViewport"
+	_preview_viewport.size = Vector2i(1680, 1040)
+	_preview_viewport.transparent_bg = true
+	_preview_viewport.handle_input_locally = false
+	_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	## Keep the viewport in-tree (required to render) but out of the panel layout.
+	add_child(_preview_viewport)
 
 	var title = TITLE_SCENE.instantiate()
 	title.name = "TitlePreview"
 	title.preview_mode = true
-	title.scale = Vector2(TITLE_SCALE, TITLE_SCALE)
-	sv.add_child(title)
+	title.scale = Vector2.ONE
+	_preview_viewport.add_child(title)
 	_title_preview = title as Control
+
+	_preview_host = TextureRect.new()
+	_preview_host.name = "IntroPreviewHost"
+	_preview_host.texture = _preview_viewport.get_texture()
+	_preview_host.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_host.stretch_mode = TextureRect.STRETCH_SCALE
+	_preview_host.texture_filter = TEXTURE_FILTER_NEAREST
+	_preview_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_host.custom_minimum_size = Vector2(TITLE_PREVIEW_W, TITLE_PREVIEW_H)
+	_preview_host.size = Vector2(TITLE_PREVIEW_W, TITLE_PREVIEW_H)
+	_preview_host.position = Vector2(
+		(FRAME_W - TITLE_PREVIEW_W) * 0.5,
+		(FRAME_H - TITLE_PREVIEW_H) * 0.5
+	)
+	_frame.add_child(_preview_host)
 
 	_caption = Label.new()
 	_caption.name = "IntroCaption"
