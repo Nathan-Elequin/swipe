@@ -40,6 +40,9 @@ const IDLE_ICON := 58.0
 ## Extra px under the title so the sprite sits closer to the face band.
 const IDLE_SPRITE_NUDGE := 4
 const IDLE_FACE_HOST_MIN_H := 46.0
+## New-player words under the picture (scripts/item_words.gd). The picture gives up
+## this much height so the card stays the same size in the hand.
+const WORDS_H := 16.0
 
 var uid: int = 0
 var card_id: String = ""
@@ -63,6 +66,8 @@ var _cube_stats_on: bool = false
 var _cube_atk_n: int = -1
 var _cube_hp_n: int = -1
 var _icon: TextureRect
+var _words: Label
+var _words_text: String = ""
 var _title
 var _rank: Label
 var _fill: Color
@@ -1415,7 +1420,7 @@ func set_showcase(on: bool) -> void:
 		_rank.add_theme_font_size_override("font_size", 15 if on else 12)
 		_rank.custom_minimum_size = Vector2(196 if on else CARD_W - 14.0, 0)
 	if _icon:
-		_icon.custom_minimum_size = Vector2(128, 128) if on else Vector2(IDLE_ICON, IDLE_ICON)
+		_icon.custom_minimum_size = Vector2(128, 128) if on else _idle_icon_size()
 	if _num_host:
 		_num_host.custom_minimum_size = Vector2(196, 58) if on else Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
 		_num_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER if on else Control.SIZE_EXPAND_FILL
@@ -1440,6 +1445,7 @@ func set_showcase(on: bool) -> void:
 		## Draft plates keep one Ability line; never stack the Shift equation under it.
 		if on and _ability.visible and _formula_on:
 			show_formula(false)
+	_sync_words()
 	_fit_showcase_height()
 	_sync_lock_shade()
 	_apply_style(_hot)
@@ -2217,6 +2223,7 @@ func set_shroud(on: bool) -> void:
 		_shroud_mark.visible = on
 		_shroud_mark.modulate = Color.WHITE
 	_sync_shroud_vis()
+	_sync_words()
 	queue_redraw()
 
 
@@ -2907,7 +2914,7 @@ func set_mode_tags(_rows: Array = []) -> void:
 		_mode_tag_box.visible = false
 		_mode_tag_box.custom_minimum_size = Vector2.ZERO
 	if _icon != null and not _showcase:
-		_icon.custom_minimum_size = Vector2(IDLE_ICON, IDLE_ICON)
+		_icon.custom_minimum_size = _idle_icon_size()
 	if _num_host != null and not _showcase:
 		_num_host.visible = true
 		_num_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3000,6 +3007,50 @@ func _process(delta: float) -> void:
 	_tick_shimmer()
 	_tick_breathe()
 	_place_fx()
+
+
+## A few plain words under the picture for new players ("3 Attack, or 1 and Keep").
+## "" hides them. Never on draft or soup plates (they show the full Ability) or while
+## the card is shrouded (the words would name it).
+func set_words(text: String) -> void:
+	_words_text = text.strip_edges()
+	_sync_words()
+
+
+func _words_on() -> bool:
+	return _words_text != "" and not _showcase and not _shrouded
+
+
+func _idle_icon_size() -> Vector2:
+	var side: float = IDLE_ICON - WORDS_H if _words_on() else IDLE_ICON
+	return Vector2(side, side)
+
+
+func _sync_words() -> void:
+	if _col == null or _icon == null:
+		return
+	var on: bool = _words_on()
+	if on and _words == null:
+		_words = Label.new()
+		_words.name = "NewPlayerWords"
+		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_words.clip_text = true
+		_words.custom_minimum_size = Vector2(CARD_W - 14.0, WORDS_H)
+		_words.add_theme_font_size_override("font_size", 11)
+		_words.add_theme_color_override("font_color", Color("f0e6d8"))
+		_words.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_words.add_theme_constant_override("outline_size", 3)
+		_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_col.add_child(_words)
+		_col.move_child(_words, _icon.get_index() + 1)
+	if _words != null:
+		_words.text = _words_text
+		_words.visible = on
+	if not _showcase:
+		_icon.custom_minimum_size = _idle_icon_size()
 
 
 func set_formula(bb: String) -> void:

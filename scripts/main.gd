@@ -42,6 +42,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const ITEM_WORDS := preload("res://scripts/item_words.gd")
 const SP_DALLAS := preload("res://scripts/sp_dallas_pack.gd")
 const DUNGEON_BG := preload("res://scripts/dungeon_bg.gd")
 const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
@@ -11728,6 +11729,20 @@ func _open_rules_card(start_page: String = "basics") -> void:
 		sfx.play("open", -12.0)
 
 
+## Words under item pictures for new players: on for the first few outings, or as
+## Settings says. Built from the card's own data (scripts/item_words.gd).
+func _item_card_words(it: Dictionary) -> String:
+	if in_tutorial or home_cabin == null or it.is_empty():
+		return ""
+	var mode: String = "auto"
+	if sfx != null and "item_words" in sfx:
+		mode = str(sfx.item_words)
+	var outings: int = int(home_cabin.counters.get("delves", 0)) if "counters" in home_cabin else 0
+	if not ITEM_WORDS.shown(mode, outings):
+		return ""
+	return ITEM_WORDS.line(items_by_id.get(str(it.get("card_id", "")), {}))
+
+
 func _hover_text_scale() -> float:
 	if in_tutorial or sfx == null or not sfx.has_method("hover_text_scale"):
 		return 1.0
@@ -23087,6 +23102,8 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 		card.set_hp_cost("" if not echo_face.is_empty() else str(view.get("hp_cost", "")))
 	if card.has_method("set_glyphs"):
 		card.set_glyphs([] if pn > 0 else _face_rows(it, view))
+	if card.has_method("set_words"):
+		card.set_words(_item_card_words(it))
 	_apply_bag_look(card, it)
 	_apply_item_stone_look(card, it)
 
@@ -43048,6 +43065,8 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	card.show_formula(_shift_held)
 	if card.has_method("set_glyphs"):
 		card.set_glyphs([] if pn > 0 else _face_rows(it, view))
+	if card.has_method("set_words"):
+		card.set_words(_item_card_words(it))
 	if card.has_method("set_danger"):
 		card.set_danger(toll_lethal_spawn)
 	if card.has_method("set_hex_good"):

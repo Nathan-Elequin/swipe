@@ -32,6 +32,7 @@ var _btn_reduce: Button
 var _btn_speed: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
+var _btn_item_words: Button
 var _btn_fullscreen: Button
 var _btn_sound: Button
 var _btn_video: Button
@@ -130,6 +131,15 @@ func _build() -> void:
 	_rows.add_child(_btn_key_labels)
 	_hook_hover(_btn_key_labels)
 
+	## Words under item pictures: first few outings, always, or never.
+	_btn_item_words = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_item_words.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_item_words.size = Vector2(ROW_W, ROW_H)
+	_btn_item_words.text = _item_words_text()
+	_btn_item_words.pressed.connect(_on_item_words)
+	_rows.add_child(_btn_item_words)
+	_hook_hover(_btn_item_words)
+
 	## Comfort: fill the screen. The label reads the real window state, because a browser
 	## can refuse the request or the player can leave fullscreen with Esc.
 	_btn_fullscreen = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -218,6 +228,8 @@ func _apply_page() -> void:
 		_btn_hover_text.visible = on_video
 	if _btn_key_labels:
 		_btn_key_labels.visible = on_video
+	if _btn_item_words:
+		_btn_item_words.visible = on_video
 	if _btn_fullscreen:
 		_btn_fullscreen.visible = on_video
 	for sl in _sliders.values():
@@ -293,7 +305,7 @@ func volume_slider(which: String) -> VolumeSlider:
 
 
 func toggle_buttons() -> Array:
-	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_fullscreen]
+	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_item_words, _btn_fullscreen]
 
 
 func apply_toggle_labels() -> void:
@@ -318,6 +330,8 @@ func apply_toggle_labels() -> void:
 		_btn_hover_text.text = _hover_text_text()
 	if _btn_key_labels:
 		_btn_key_labels.text = _key_labels_text()
+	if _btn_item_words:
+		_btn_item_words.text = _item_words_text()
 	if _btn_fullscreen:
 		_btn_fullscreen.text = _fullscreen_text()
 	if _btn_sound:
@@ -412,6 +426,23 @@ func _key_labels_text() -> String:
 func _on_key_labels() -> void:
 	if _audio != null and _audio.has_method("set_key_labels"):
 		_audio.set_key_labels(not key_labels())
+	apply_toggle_labels()
+
+
+func item_words_mode() -> String:
+	if _audio == null or not ("item_words" in _audio):
+		return "auto"
+	return str(_audio.item_words)
+
+
+func _item_words_text() -> String:
+	var mode: String = item_words_mode()
+	return COPY.text("settings.item_words.%s" % mode, "")
+
+
+func _on_item_words() -> void:
+	if _audio != null and _audio.has_method("set_item_words"):
+		_audio.set_item_words(preload("res://scripts/item_words.gd").next_mode(item_words_mode()))
 	apply_toggle_labels()
 
 
