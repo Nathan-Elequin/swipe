@@ -191,3 +191,40 @@ test("an empty database gives an empty but well-formed summary", () => {
   assert.deepEqual(empty.runs.where_end, []);
   assert.equal(empty.session_length.median_min, null);
 });
+
+test("feedback answers outside the free-text questions reach the issue", async () => {
+  const realFetch = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response(JSON.stringify({ number: 7, html_url: "https://x/7" }), { status: 201 });
+  };
+  try {
+    const res = await worker.fetch(
+      new Request(URL_BASE, {
+        method: "POST",
+        headers: { "X-Swipe-Playtest": TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "offramp",
+          title: "offramp quick",
+          note: "Off-ramp (quick) rating=4",
+          rating: 4,
+          would_buy: "10",
+          tell_friend: "yes",
+          pick_over: "the wheel",
+          email: "a@b.c",
+          nickname: "Pip",
+          contact: "@pip on bluesky",
+          victory_code: "ABYSS-AAAA-BBBB",
+        }),
+      }),
+      { PLAYTEST_TOKEN: TOKEN, GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" }
+    );
+    assert.equal(res.status, 201);
+    for (const want of ["would buy at:** 10", "tell a friend:** yes", "the wheel", "a@b.c", "Pip", "@pip on bluesky", "ABYSS-AAAA-BBBB", "fun (1-5):** 4"]) {
+      assert.ok(sent.body.includes(want), `issue body is missing ${want}`);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -71,6 +71,11 @@ var _fx_host: Control
 var _spark_loop: bool = false
 var _spark_tw: Tween = null
 var _open_tw: Tween = null
+## Typed answers are never thrown away: Keep playing / I'm done send them first.
+var _after_send: String = ""
+var _sent_sig: String = ""
+var _failed_sig: String = ""
+var _busy_t: float = 0.0
 
 
 func setup() -> void:
@@ -95,6 +100,9 @@ func open_victory(code: String, context: Dictionary = {}) -> void:
 	_ctx = context.duplicate(true) if typeof(context) == TYPE_DICTIONARY else {}
 	_rating = 0
 	_busy = false
+	_after_send = ""
+	_sent_sig = ""
+	_failed_sig = ""
 	_mode = "full"
 	_arm = 0.25
 	_status.text = ""
@@ -143,10 +151,46 @@ func close_panel() -> void:
 
 func show_result(ok: bool, detail: String) -> void:
 	_busy = false
+	var sig := answers_signature()
+	var then := _after_send
+	_after_send = ""
+	if ok:
+		_sent_sig = sig
+		_failed_sig = ""
+		_btn_send.disabled = true
+		if then != "":
+			action_wanted.emit(then)
+			return
+	else:
+		_failed_sig = sig
+		if then != "":
+			## The inbox already put the answers on the clipboard. A second press goes on.
+			detail = COPY.text(
+				"playtest.offramp.left_failed",
+				"Could not send. Your answers are on the clipboard. Press again to go on."
+			)
 	_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
 	_status.text = detail
-	if ok:
-		_btn_send.disabled = true
+
+
+## Everything the player typed or tapped, as one string. Empty when nothing was given.
+func answers_signature() -> String:
+	var p: Dictionary = build_payload()
+	var parts: Array = []
+	if int(p.get("rating", 0)) > 0:
+		parts.append("r=%d" % int(p.get("rating", 0)))
+	var answers: Dictionary = p.get("answers", {})
+	for k in answers.keys():
+		parts.append("%s=%s" % [k, answers[k]])
+	if str(p.get("else", "")) != "":
+		parts.append("else=%s" % str(p.get("else", "")))
+	return "\n".join(parts)
+
+
+## True when there is something typed or tapped that has not gone out yet.
+func has_unsent_answers() -> bool:
+	var sig := answers_signature()
+	return sig != "" and sig != _sent_sig and sig != _failed_sig
 
 
 func show_thanks() -> void:
@@ -643,6 +687,17 @@ func _on_send() -> void:
 func _emit_action(action: String) -> void:
 	if _arm > 0.0 and (action == "skip" or action == "close_code"):
 		return
+	if _busy and (action == "keep" or action == "done"):
+		return
+	## Keep playing / I'm done never throw away typed answers: send them first,
+	## then go on once the send comes back (see show_result).
+	if _mode == "full" and (action == "keep" or action == "done") and has_unsent_answers():
+		_busy = true
+		_after_send = str(action)
+		_status.add_theme_color_override("font_color", COL_OK)
+		_status.text = COPY.text("playtest.offramp.sending", "Sending your answers first.")
+		send_wanted.emit(build_payload())
+		return
 	action_wanted.emit(str(action))
 
 
@@ -776,6 +831,14 @@ func _process(delta: float) -> void:
 		return
 	if _arm > 0.0:
 		_arm -= delta
+	## A send that never answers must not lock the card.
+	if _busy:
+		_busy_t += delta
+		if _busy_t > 20.0:
+			_busy = false
+			_after_send = ""
+	else:
+		_busy_t = 0.0
 
 
 func _input(event: InputEvent) -> void:

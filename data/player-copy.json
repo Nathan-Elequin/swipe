@@ -7253,6 +7253,104 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.offramp.sending",
+			"text": "Sending your answers first.",
+			"where": "Feedback card: Keep playing / I'm done pressed with answers typed"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.left_failed",
+			"text": "Could not send. Your answers are on the clipboard. Press again to go on.",
+			"where": "Feedback card: send-first failed"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.pick_over",
+			"text": "What would make you pick this over other games like it?",
+			"where": "First-run feedback card question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy",
+			"text": "If this were a full game, would you buy it?",
+			"where": "First-run feedback card price question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.no",
+			"text": "No",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.5",
+			"text": "$5",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.10",
+			"text": "$10",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.15",
+			"text": "$15",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.20+",
+			"text": "$20 or more",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend",
+			"text": "Would you tell a friend?",
+			"where": "First-run feedback card one-tap question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.yes",
+			"text": "Yes",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.maybe",
+			"text": "Maybe",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.no",
+			"text": "No",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.email",
+			"text": "Want me to tell you when there's more? Leave an email. Optional.",
+			"where": "Feedback card and goodbye email box label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.victory.title",
 			"text": "You reached the Shadow Abyss!",
 			"where": "BIG victory screen title"

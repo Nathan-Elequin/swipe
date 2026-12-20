@@ -13332,8 +13332,13 @@ func _playtest_log_text() -> String:
 
 
 func _on_playtest_sent(ok: bool, detail: String) -> void:
-	if _offramp_send_pending and playtest_offramp != null and playtest_offramp.visible:
+	if _offramp_send_pending and playtest_offramp != null:
 		_offramp_send_pending = false
+		if not playtest_offramp.visible:
+			## Card already closed (Skip while sending): the inbox copied a failed send.
+			if ok and playtest_commitment != null:
+				playtest_commitment.mark_feedback_sent(playtest_offramp.current_milestone())
+			return
 		if ok:
 			if playtest_commitment != null:
 				playtest_commitment.mark_feedback_sent(playtest_offramp.current_milestone())
@@ -13350,8 +13355,12 @@ func _on_playtest_sent(ok: bool, detail: String) -> void:
 			)
 			playtest_offramp.show_result(false, retry if retry != "" else detail)
 		return
-	if _victory_send_pending and playtest_victory != null and playtest_victory.visible:
+	if _victory_send_pending and playtest_victory != null:
 		_victory_send_pending = false
+		if not playtest_victory.visible:
+			if ok and playtest_commitment != null:
+				playtest_commitment.mark_feedback_sent(PlaytestCommitment.M_BIG)
+			return
 		if ok:
 			if playtest_commitment != null:
 				playtest_commitment.mark_feedback_sent(PlaytestCommitment.M_BIG)
