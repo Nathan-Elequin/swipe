@@ -10,6 +10,8 @@ signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KEYWORD_DEFS := preload("res://scripts/keyword_defs.gd")
+## The shared pop-up look: paper in a wooden frame, plank buttons.
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
 
 const CARD_SIZE := Vector2(940.0, 836.0)
 const PARCH := Color("e9dcc0")
@@ -90,13 +92,8 @@ func setup() -> void:
 	add_child(_dim)
 
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PARCH
-	sb.border_color = PARCH_EDGE
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(28)
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", PARCHMENT.paper_style())
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.custom_minimum_size = CARD_SIZE
 	_panel.offset_left = -CARD_SIZE.x * 0.5
@@ -153,23 +150,9 @@ func setup() -> void:
 
 func _make_button() -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 46)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 20)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("8a5a2e") if state != "hover" else Color("a06c38")
-		if state == "disabled":
-			sb.bg_color = Color("4a341c")
-		sb.border_color = Color("3a2414")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.set_content_margin_all(8)
-		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", Color("f6ead0"))
-	b.add_theme_color_override("font_hover_color", Color("fff6dc"))
-	b.add_theme_color_override("font_disabled_color", Color("f3dc9a"))
+	## The tab you are on is disabled: the plank shows pressed in.
+	PARCHMENT.dress_button(b, 200.0)
 	return b
 
 
