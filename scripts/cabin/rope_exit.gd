@@ -147,6 +147,7 @@ const LADDER_HOT_FPS := 1000.0 / 110.0
 const WIPE_COLOR := Color("080605")
 const UNIQUE_STAR := Vector2(28, 28)
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
+const EARNED_TICK := preload("res://scripts/ui/earned_tick.gd")
 
 
 func setup(p_cabin, p_extra: Dictionary) -> void:
@@ -786,7 +787,13 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		spr.size = Vector2(SATCHEL_ITEM, SATCHEL_ITEM)
 		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(spr)
-		if bool(row.get("is_new", false)):
+		if bool(row.get("earned", false)):
+			## Earned its place by being used: a tick where the star would be.
+			var tick: Control = EARNED_TICK.new()
+			tick.position = Vector2(SATCHEL_CELL - 24.0, -4.0)
+			tick.z_index = 2
+			cell.add_child(tick)
+		elif bool(row.get("is_new", false)):
 			_add_gold_star(cell, Vector2(SATCHEL_CELL - 24.0, -4.0))
 		cell.set_meta("uid", int(row.get("uid", -1)))
 		var cid := str(row.get("id", ""))

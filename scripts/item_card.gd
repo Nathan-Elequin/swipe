@@ -19,6 +19,7 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
+const EARNED_TICK := preload("res://scripts/ui/earned_tick.gd")
 ## Hotbar plate.
 const CARD_W := 172.0
 const CARD_H := 148.0
@@ -171,6 +172,8 @@ var _cabinet_badge: Label
 var _new_star: TextureRect
 ## Plain Control host so PanelContainer stretches the holder, not the 28×28 star.
 var _new_star_holder: Control
+## Takes the star's corner once a new item has earned its place by being used.
+var _earned_tick: Control
 var _beggar_on: bool = false
 var _beggar_lab: Label
 var _beggar_icon: TextureRect
@@ -2134,6 +2137,35 @@ func set_new_star(on: bool) -> void:
 			set_cabinet_badge(true, "*", "")
 			if _cabinet_badge:
 				_cabinet_badge.position = Vector2(host_w - 16.0, 2.0)
+
+
+## The "New!" star's corner, as a green tick: this item has earned its place on the
+## trophy board by being used. Main shows one or the other, never both.
+func set_earned_tick(on: bool) -> void:
+	if not on:
+		if _earned_tick != null:
+			_earned_tick.visible = false
+		return
+	var host: Control = _new_star_host()
+	if _earned_tick == null:
+		_earned_tick = EARNED_TICK.new()
+		_earned_tick.z_index = 14
+		host.add_child(_earned_tick)
+		if not resized.is_connected(_place_earned_tick):
+			resized.connect(_place_earned_tick)
+	_earned_tick.visible = true
+	_place_earned_tick()
+
+
+func _place_earned_tick() -> void:
+	if _earned_tick == null or not is_instance_valid(_earned_tick) or not _earned_tick.visible:
+		return
+	var host_w: float = SHOW_W if _showcase else (size.x if size.x > 8.0 else CARD_W)
+	var inset := Vector2.ZERO
+	var sb: StyleBox = get_theme_stylebox("panel")
+	if sb != null:
+		inset = Vector2(sb.get_margin(SIDE_LEFT), sb.get_margin(SIDE_TOP))
+	_earned_tick.position = Vector2(host_w - 24.0, -4.0) - inset
 
 
 ## PanelContainer stretches this host to the stylebox content rect; the star keeps 28×28.

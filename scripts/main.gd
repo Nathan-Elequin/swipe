@@ -37,6 +37,7 @@ const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const SHELF_RULES := preload("res://scripts/shelf_rules.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
@@ -3771,6 +3772,7 @@ func _commit_dungeon_clear() -> void:
 	var visual_only: bool = _clear_commit_visual_only
 	if not visual_only:
 		dungeons_cleared += 1
+		_shelf_note_cleared()
 		if hp_loss_events == 0:
 			_outing_bump("clean_clears")
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
@@ -3817,6 +3819,7 @@ func _endless_hud_hide() -> void:
 
 func _commit_dungeon_clear_endless() -> void:
 	dungeons_cleared += 1
+	_shelf_note_cleared()
 	_log("end", "dungeon %s" % dungeons_cleared)
 	_telem("dungeon_cleared", {"n": dungeons_cleared, "hp": hp, "hand": hotbar.size(), "endless": true})
 	phase = "endless_clear"
@@ -3975,6 +3978,7 @@ func _delve_leave() -> void:
 		var cid: String = str(it.get("card_id", ""))
 		if cid != "":
 			ids.append(cid)
+	ids.append_array(_shelf_extra_ids(ids))
 	var news: Array = []
 	if home_cabin:
 		news = home_cabin.swipe_ids(ids)
@@ -4024,6 +4028,7 @@ func _push_interrupt_home() -> void:
 		var cid: String = str(it.get("card_id", ""))
 		if cid != "":
 			ids.append(cid)
+	ids.append_array(_shelf_extra_ids(ids))
 	var news: Array = []
 	if home_cabin:
 		# Flag before swipe_ids — deferred bank can run during the dissolve.
@@ -4084,6 +4089,7 @@ func _classic_swipe_home() -> void:
 		var cid: String = str(it.get("card_id", ""))
 		if cid != "":
 			ids.append(cid)
+	ids.append_array(_shelf_extra_ids(ids))
 	var news: Array = []
 	if home_cabin:
 		news = home_cabin.swipe_ids(ids)
@@ -4747,6 +4753,10 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 			continue
 		ids.append(id)
 		pools[id] = _campaign_pool_of_item(id)
+	## New items that earned their place by being used come home too (shelf_rules.gd).
+	for eid in _shelf_extra_ids(ids):
+		ids.append(eid)
+		pools[eid] = _campaign_pool_of_item(str(eid))
 	var before: Dictionary = _campaign.state.duplicate(true)
 	var result: Dictionary = CAMPAIGN_SHELL.bank(_campaign.rules, _campaign.state, ids, pools)
 	## Final-dungeon clear: Leave AFTER a real tip clear commit (run.final_clear_eligible).
@@ -4976,6 +4986,7 @@ func _rope_loot_rows() -> Array:
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
 			"is_new": not owned,
+			"earned": SHELF_RULES.is_earned(_outing, id),
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
 		})
@@ -4986,6 +4997,7 @@ func _rope_loot_rows() -> Array:
 			return an > bn
 		return int(a.get("tier", 1)) > int(b.get("tier", 1))
 	)
+	_shelf_add_loot_rows(rows)
 	return rows
 
 
@@ -5108,7 +5120,7 @@ func _play_new_mark_lesson() -> void:
 		_lesson_new_mark_queued = false
 		return
 	home_cabin.mark_lesson_said("new_mark")
-	await _say_run_lesson(["nib.lesson.new_mark"], _first_hotbar_new_star(), true)
+	await _say_run_lesson(["nib.lesson.new_mark", "nib.lesson.new_mark.2"], _first_hotbar_new_star(), true)
 
 
 ## Spin lesson 2: first extract with NEW UNIQUE rows. Verdant copy only on b1.
@@ -8306,6 +8318,7 @@ func _delve_vacate(index: int) -> void:
 	})
 	mobs_defeated += 1
 	_outing_note_beaten(m)
+	_shelf_note_beaten(m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -11490,7 +11503,7 @@ func _outing_note_used(it: Dictionary) -> void:
 ## What is in the hand right now, as the journal will remember it: names, which are new
 ## finds, how many, and whether a Rare is still untouched. Tokens never come home.
 func _outing_hand() -> Dictionary:
-	var out := {"items": [], "new": [], "rare_unused": false, "face_item": ""}
+	var out := {"items": [], "new": [], "rare_unused": false, "face_item": "", "ids": []}
 	var used: Dictionary = _outing.get("used", {})
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -11505,6 +11518,7 @@ func _outing_hand() -> Dictionary:
 			nm = str(items_by_id.get(cid, {}).get("name", cid))
 		nm = _title_case(nm)
 		(out["items"] as Array).append(nm)
+		(out["ids"] as Array).append(cid)
 		var on_board: bool = home_cabin != null and home_cabin.has_method("is_cabinet_claimed") and home_cabin.is_cabinet_claimed(cid)
 		if not on_board:
 			(out["new"] as Array).append(nm)
@@ -11560,6 +11574,9 @@ func _outing_close(outcome: String) -> void:
 		"hand": (hand["items"] as Array).size(),
 		"rare_unused": bool(hand.get("rare_unused", false)),
 	}
+	## Home: new items that earned their place by being used are listed with what was
+	## carried, marked "(used)". Lost: they stay in the mountain with everything else.
+	var used_names: Array = _shelf_close(home, hand)
 	var rec: Dictionary = RUN_RECORD.build({
 		"when": Time.get_date_string_from_system(),
 		"outcome": "home" if home else "lost",
@@ -11569,6 +11586,7 @@ func _outing_close(outcome: String) -> void:
 		"by": str(down.get("by", "")) if not home else "",
 		"items": hand["items"],
 		"new": hand["new"],
+		"used": used_names,
 		"bosses": _outing.get("bosses", []),
 		"moment": str(_outing.get("moment", "")),
 		"dare": dare,
@@ -11588,7 +11606,104 @@ func _outing_close(outcome: String) -> void:
 		"dare": dare,
 		"dare_done": bool(rec["dare_done"]),
 		"daily": str(rec.get("daily", "")) != "",
+		"used_finds": used_names.size(),
 	})
+
+
+## --- Used items count: a new item earns its place on the trophy board by being
+## used. The rule and the list are in shelf_rules.gd; these only gather the facts. ---
+
+func _shelf_name(id: String) -> String:
+	return _title_case(str(items_by_id.get(id, {}).get("name", id)))
+
+
+func _shelf_note_used(it: Dictionary) -> void:
+	if not _outing_open():
+		return
+	var cid: String = str(it.get("card_id", ""))
+	SHELF_RULES.note_used(_outing, {
+		"id": cid,
+		"junk": cid == "spider_egg" or _item_is_curse(it) or BucketRules.is_token(items_by_id.get(cid, {})),
+		"on_shelf": home_cabin != null and home_cabin.is_swiped(cid),
+	})
+
+
+## A Boss beaten while an item is still resolving fell to that item.
+func _shelf_note_beaten(m: Dictionary) -> void:
+	if not _outing_open() or _item_resolve_depth <= 0 or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
+		return
+	var id: String = SHELF_RULES.boss_beaten(_outing)
+	if id != "":
+		_shelf_announce([id], SHELF_RULES.HOW_BOSS, 1.6)
+
+
+func _shelf_note_cleared() -> void:
+	if _outing_open():
+		_shelf_announce(SHELF_RULES.dungeon_cleared(_outing), SHELF_RULES.HOW_CLEAR, 0.6)
+
+
+## Play data, the tick on the cards, and a short banner once the screen is calm.
+func _shelf_announce(ids: Array, how: String, wait_s: float) -> void:
+	if ids.is_empty():
+		return
+	var names: Array = []
+	for id in ids:
+		names.append(_shelf_name(str(id)))
+		_telem("find_earned", {"id": str(id), "how": how, "dungeon": dungeons_cleared, "hp": hp})
+	_hotbar_sig = ""
+	if in_tutorial or _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	await get_tree().create_timer(wait_s, true, false, true).timeout
+	## Undone, lost or over in the meantime: say nothing.
+	if not _outing_open() or not SHELF_RULES.is_earned(_outing, str(ids[0])):
+		return
+	if moment_callout == null:
+		moment_callout = MOMENT_CALLOUT.new()
+		add_child(moment_callout)
+		moment_callout.setup()
+	moment_callout.show_moment(SHELF_RULES.toast(names))
+
+
+## Earned ids that are not already in `carried`.
+func _shelf_extra_ids(carried: Array) -> Array:
+	return SHELF_RULES.extra(_outing, carried)
+
+
+## The rest room's list of what goes home: earned items that are no longer in the hand.
+func _shelf_add_loot_rows(rows: Array) -> void:
+	var in_hand: Array = []
+	for row in rows:
+		in_hand.append(str((row as Dictionary).get("id", "")))
+	for raw in _shelf_extra_ids(in_hand):
+		var eid: String = str(raw)
+		rows.append({
+			"id": eid,
+			"name": SHELF_RULES.used_name(_shelf_name(eid)),
+			"tier": int(items_by_id.get(eid, {}).get("tier", 1)),
+			"is_new": false,
+			"earned": true,
+			"tex": tex_by_item.get(eid, null),
+			"uid": -2,
+		})
+
+
+## The end of the outing. Home: add the earned names to the record's hand and return
+## them. Lost: forget the list.
+func _shelf_close(home: bool, hand: Dictionary) -> Array:
+	var names: Array = []
+	if not home:
+		SHELF_RULES.lost(_outing)
+		return names
+	var items: Array = (hand["items"] as Array).duplicate()
+	var fresh: Array = (hand["new"] as Array).duplicate()
+	for raw in _shelf_extra_ids(hand.get("ids", [])):
+		var nm: String = _shelf_name(str(raw))
+		items.append(nm)
+		fresh.append(nm)
+		names.append(nm)
+	hand["items"] = items
+	hand["new"] = fresh
+	return names
 
 
 func _build_postcard_btn() -> void:
@@ -37163,6 +37278,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
 		_outing_note_used(it)
+		_shelf_note_used(it)
 	var id: String = str(it.get("card_id", ""))
 	var cat: Dictionary = items_by_id.get(id, {})
 	var hint: String = _log_hint_of(it)
@@ -42232,6 +42348,9 @@ func _sync_overlay() -> void:
 							continue
 						haul_ids.append(hid)
 						haul_pools[hid] = _campaign_pool_of_item(hid)
+					for eid in _shelf_extra_ids(haul_ids):
+						haul_ids.append(eid)
+						haul_pools[eid] = _campaign_pool_of_item(str(eid))
 					var projected: int = CAMPAIGN_SHELL.project_cabinet_count(
 						_campaign.state, pool, haul_ids, haul_pools
 					)
@@ -42747,8 +42866,12 @@ func _apply_collection_item_badge(card: Control, it: Dictionary, _as_offer: bool
 		else:
 			on_cabinet = home_cabin.is_swiped(cid)
 	var fresh: bool = not token and not on_cabinet
+	## Earned by being used this outing: the star turns into a tick (shelf_rules.gd).
+	var earned: bool = fresh and SHELF_RULES.is_earned(_outing, cid)
+	if card.has_method("set_earned_tick"):
+		card.set_earned_tick(earned)
 	if card.has_method("set_new_star"):
-		card.set_new_star(fresh)
+		card.set_new_star(fresh and not earned)
 	elif card.has_method("set_cabinet_badge"):
 		## Fallback only if star helper missing — still no shimmer text preference.
 		card.set_cabinet_badge(fresh, "*", "")

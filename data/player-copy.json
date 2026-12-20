@@ -7960,6 +7960,34 @@
 			"key": "nib.lesson.soup_pot.2",
 			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.new_mark.2",
+			"text": "Or use a 'New!' item and clear the dungeon. That counts too, if you make it home.",
+			"where": "Nib, second line of the New! mark lesson: a new item also counts when it is used and the dungeon is cleared"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "shelf.earned.one",
+			"text": "{name} earned its shelf.",
+			"where": "Short banner when one new item earns its place on the trophy board by being used (Boss kill, or used and the dungeon cleared)"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "shelf.earned.many",
+			"text": "{n} used items earned a shelf.",
+			"where": "Short banner when several new items earn their place at one dungeon clear"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "outing.item.used",
+			"text": "{name} (used)",
+			"where": "Postcard, outing record and rest room list: a new find that came home by being used, not carried"
 		}
 	],
 	"updated": "2026-11-17"
