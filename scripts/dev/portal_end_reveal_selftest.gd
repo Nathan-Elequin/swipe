@@ -77,7 +77,7 @@ func _source_locks() -> bool:
 	failed = _check(
 		failed,
 		"copy.shadow.cabinet",
-		COPY.text("nib.portal.shadow.reveal.cabinet", "").to_lower().find("cinder") >= 0
+		COPY.text("nib.portal.shadow.reveal.cabinet", "").to_lower().find("shadow abyss") >= 0
 	) or failed
 	failed = _check(
 		failed,
