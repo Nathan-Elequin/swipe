@@ -22,9 +22,14 @@ export function fakeDb() {
         const wanted = rows.filter((r) => r.name === args[0] && !r.is_test);
         return { results: wanted.reverse().slice(0, Number(b[1])) };
       }
-      const m = /FROM telemetry_events ORDER BY id DESC LIMIT (\d+)/i.exec(sql);
+      const m = /FROM telemetry_events WHERE (.+) ORDER BY id DESC LIMIT (\d+)/i.exec(sql);
       if (!m) throw new Error("fake db: unexpected query: " + sql);
-      return { results: rows.slice().reverse().slice(0, Number(m[1])) };
+      const keep = {
+        "is_test = 0": (r) => !r.is_test,
+        "NOT (is_test = 1 AND name = 'session_start')": (r) => !(r.is_test && r.name === "session_start"),
+      }[m[1]];
+      if (!keep) throw new Error("fake db: unexpected filter: " + m[1]);
+      return { results: rows.filter(keep).reverse().slice(0, Number(m[2])) };
     },
   });
   return {
