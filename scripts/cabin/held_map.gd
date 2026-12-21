@@ -517,7 +517,7 @@ func _rebuild() -> void:
 			sealed = TIP_ENDLESS_SEALED
 		_add_locked(ENDLESS_AT, sealed, "endless")
 		## Sealed sub stays on hover tip for v3; always-on line only on ink fallback.
-		var sealed_sub: String = KIT.copy_text("map.endless.sealed_sub")
+		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if preload("res://scripts/will_rules.gd").is_on(_rules) else "map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
 		if sealed_sub.strip_edges() != "" and not _plate_paints_names and not _badges_carry_names:
@@ -689,6 +689,15 @@ func _add_stamp(
 	_add_name(name_at, biome_name, true)
 	## Visible destination without a fresh-start floor: keep the stamp, skip launch hit.
 	if _read_only or not launchable:
+		## Grandpa's Will: the Shadow Abyss is open, but not to start from. Say why.
+		if not _read_only and preload("res://scripts/will_rules.gd").is_on(_rules):
+			var why := _hit_button(Rect2(spot + Vector2(-40, -40), Vector2(280, 110)))
+			why.name = "WhyNot_%s" % pool
+			why.mouse_entered.connect(func() -> void:
+				_show_tip_at(spot + Vector2(0, -48), KIT.copy_text("map.abyss.from_top"))
+			)
+			why.mouse_exited.connect(_hide_tip)
+			_pins.add_child(why)
 		return
 	var hit_rect := Rect2(spot + Vector2(-100, -40), Vector2(220, 130)) if endless else Rect2(spot + Vector2(-40, -40), Vector2(280, 110))
 	var hit := _hit_button(hit_rect)
@@ -750,7 +759,7 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 	if endless and not _read_only:
 		var hit := _hit_button(Rect2(spot + Vector2(-100, -40), Vector2(220, 130)))
 		## Reworded away from cabinets (Package D).
-		var sealed_sub: String = KIT.copy_text("map.endless.sealed_sub")
+		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if preload("res://scripts/will_rules.gd").is_on(_rules) else "map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
 		## Badge already names Endless; hover tip is the sealed sub line.

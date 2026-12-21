@@ -4678,7 +4678,7 @@ func _campaign_roll_deal() -> Dictionary:
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
 ## the soup can weaken some of them. Once per room: a resumed descent finds it waiting.
 func _campaign_deal_ahead() -> void:
-	if not _campaign_on or _campaign == null or not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
+	if not _campaign_on or _campaign == null or not _campaign_can_push():
 		return
 	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not waiting.is_empty():
@@ -5051,7 +5051,7 @@ func _rope_deeper() -> void:
 	if _endless_run():
 		_endless_descend()
 		return
-	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
+	if _campaign_on and _campaign != null and not _campaign_can_push():
 		return
 	_delve_continue()
 	if _campaign_on and _campaign != null and bool(_campaign.state.get("run", {}).get("endless", false)):
@@ -5531,7 +5531,7 @@ func _on_biome_splash_tree_exiting() -> void:
 func _delve_continue() -> void:
 	if not in_delve or phase != "rest" or _delve_busy:
 		return
-	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
+	if _campaign_on and _campaign != null and not _campaign_can_push():
 		return
 	_delve_busy = true
 	## Past this door the only way back is to win through: no save to fall back on.
@@ -5665,11 +5665,17 @@ func _play_topup() -> void:
 	_sync_soup_room()
 
 
+## Is the way down open? The Shadow Abyss also wants Grandpa's Lantern in hand.
+func _campaign_can_push() -> bool:
+	(_campaign.state["run"] as Dictionary)["lantern"] = _hotbar_has_tithe_lantern()
+	return CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state)
+
+
 ## Can the player walk on from this room at all?
 func _way_down_open() -> bool:
 	if not _campaign_on or _campaign == null:
 		return true
-	return CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state)
+	return _campaign_can_push()
 
 
 ## The pot is there, full of water, and nobody has thrown anything in yet.
@@ -11904,6 +11910,10 @@ func _will_reveal() -> void:
 	var due: Array = WILL_RULES.reveal_due(_outing["will"], _will_plan())
 	if due.is_empty():
 		return
+	for notch in due:
+		## The map at home draws the road to a new area in fresh pencil once.
+		if str(notch["opens"]) != "" and not (_campaign.state["pencil_fresh"] as Array).has(str(notch["opens"])):
+			(_campaign.state["pencil_fresh"] as Array).append(str(notch["opens"]))
 	_will_save()
 	for notch in due:
 		_log("var", "Grandpa's Will: %s, %s" % [str(notch["items"]), str(notch["monsters"])])
@@ -12036,6 +12046,13 @@ func _will_face(points: int) -> Dictionary:
 		"item": tex_by_item.get(str(notch["items"][0]), null) if not (notch["items"] as Array).is_empty() else null,
 		"monster": _monster_brief(str(notch["monsters"][0])).get("tex", null) if not (notch["monsters"] as Array).is_empty() else null,
 	}
+
+
+## The area below this one, opened or not.
+func _will_next_area() -> String:
+	var biomes: Array = CAMPAIGN_SHELL.biomes_of(_campaign.rules)
+	var i: int = int((_campaign.state.get("run", {}) as Dictionary).get("biome_index", 0)) + 1
+	return str(biomes[i].get("name", "")) if i < biomes.size() else ""
 
 
 ## Portal lights in the rest room: how far the Will is toward the next gold seal, in fifths.
@@ -13184,7 +13201,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	_sync_commitment_pause_entry()
 	settings_ui.show_rules = not in_tutorial
 	settings_ui.show_tutorial = false
-	settings_ui.lever_note = LEVER_PROGRESS.pause_line(_campaign.rules, _campaign.state, LEVER_PROGRESS.faces_for(_campaign.rules, items_by_id)) if _campaign_on and _campaign != null and not in_tutorial else ""
+	settings_ui.lever_note = LEVER_PROGRESS.pause_line(_campaign.rules, _campaign.state, LEVER_PROGRESS.faces_for(_campaign.rules, items_by_id)) if _campaign_on and _campaign != null and not in_tutorial and not _will_on() else ""
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -43731,7 +43748,7 @@ func _sync_overlay() -> void:
 				var push_interrupt := false
 				var chip := {}
 				if _campaign_on and _campaign != null:
-					can_push = CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state)
+					can_push = _campaign_can_push()
 					var pool := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 					var quota: int = CAMPAIGN_SHELL.quota_of(_campaign.rules)
 					var n: int = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
@@ -43786,6 +43803,7 @@ func _sync_overlay() -> void:
 						chip["hidden"] = true
 						chip["show_proj"] = false
 						chip["haul_line"] = ""
+						chip["next_area"] = _will_next_area()
 						chip["lights_lit"] = 5 if can_push else _will_lights()
 					## Kept for API compat; rope_exit no longer blocks on this.
 					push_interrupt = CAMPAIGN_SHELL.push_needs_nib(_campaign.rules, _campaign.state)

@@ -4355,6 +4355,34 @@
 		},
 		{
 			"cat": "Nib",
+			"draft": true,
+			"key": "nib.push_block.will",
+			"text": "Whoa, whoa. Not down there. Grandpa's Will hasn't opened {area} yet. Let me take you home?",
+			"where": "Hover the way down before Grandpa's Will has opened the next area"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.push_block.lantern",
+			"text": "That's the {area}. Only Grandpa's Lantern opens that door, and it has to come all the way down from Verdant Hollow. Let me take you home?",
+			"where": "Hover the way down to the Shadow Abyss without Grandpa's Lantern in hand"
+		},
+		{
+			"cat": "Map",
+			"draft": true,
+			"key": "map.abyss.from_top",
+			"text": "Start from Verdant Hollow. Grandpa's Lantern opens this door.",
+			"where": "Held map: hovering the Shadow Abyss once Grandpa's Will has opened it"
+		},
+		{
+			"cat": "Map",
+			"draft": true,
+			"key": "map.endless.sealed_will",
+			"text": "Opens when you clear the Shadow Abyss",
+			"where": "Held map: Endless still sealed, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Nib",
 			"key": "nib.push_block.1",
 			"text": "Whoa, whoa. Not down there. Your {biome} board only has {n} lights. You're not ready for what's below. Let me take you home?",
 			"where": "Hover Push deeper while biome board under 5 lights"

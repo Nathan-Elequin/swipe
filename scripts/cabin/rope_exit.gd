@@ -60,6 +60,8 @@ var _chip_biome_name: String = ""
 var _chip_n: int = 0
 ## Grandpa's Will stands in the cabinet counter's corner while it is on.
 var _chip_hidden: bool = false
+## The area below, for Nib's line at a shut door.
+var _next_area: String = ""
 var _chip_quota: int = 5
 var _push_block_key: String = "nib.push_block.1"
 var _chip_show_proj: bool = false
@@ -1259,6 +1261,7 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	_chip_biome_name = "" if endless else str(chip.get("biome", ""))
 	_chip_n = int(chip.get("n", 0))
 	_chip_hidden = bool(chip.get("hidden", false))
+	_next_area = str(chip.get("next_area", ""))
 	_chip_quota = int(chip.get("quota", 5))
 	_push_block_key = str(chip.get("push_block_key", ""))
 	if _push_block_key == "":
@@ -1511,6 +1514,7 @@ func _show_nib_interrupt() -> void:
 	var vars := {
 		"biome": _chip_biome_name,
 		"n": _chip_n,
+		"area": _next_area,
 	}
 	## Package D: at 5 lights with the lever still unpulled, use the lever line.
 	_dialog.say([_push_block_key], ["nib.push_block.yes"], vars)
