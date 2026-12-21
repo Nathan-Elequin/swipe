@@ -1,0 +1,5 @@
+{
+	"id": "spinheritance-cheers-v1",
+	"instructions": "Cheers are the gold banners for clever plays. Put a cheer's id in off to switch it off: it never shows and never reaches the postcard. The ids and what earns each one are listed in scripts/cheer_rules.gd; the words are the moment.<id> lines in player-copy.json.",
+	"off": []
+}

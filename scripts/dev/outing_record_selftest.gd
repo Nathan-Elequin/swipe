@@ -175,7 +175,8 @@ func _boot() -> void:
 		var rec: Dictionary = cabin.run_history[0]
 		_check("it came home", Record.came_home(rec))
 		_check("it kept the area and the count", str(rec["area"]) == Shell.biome_name(main._campaign.rules, "b1") and int(rec["dungeons"]) == 1)
-		_check("it kept the Boss and the moment", (rec["bosses"] as Array).size() == 1 and str(rec["moment"]) == "exact")
+		## Coming home can earn a rarer cheer (a haul of new finds); the record keeps the best.
+		_check("it kept the Boss and the moment", (rec["bosses"] as Array).size() == 1 and str(rec["moment"]) != "" and Record.best_moment("exact", str(rec["moment"])) == str(rec["moment"]))
 		_check("it kept what came home (%d)" % carried, (rec["items"] as Array).size() == carried)
 		_check("it kept the dare", str(rec["dare"]) == promised)
 		if promised == "clean_clear":

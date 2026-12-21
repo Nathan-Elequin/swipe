@@ -4,6 +4,7 @@ extends RefCounted
 ## (scripts/run_record.gd) and nothing else, so old records score too.
 
 const COPY := preload("res://scripts/player_copy.gd")
+const CHEERS := preload("res://scripts/cheer_rules.gd")
 
 const PER_ITEM := 1
 const PER_NEW := 2 ## on top of PER_ITEM: a new find is worth 3 in all
@@ -27,9 +28,25 @@ static func parts(rec: Dictionary) -> Array:
 	if not bosses.is_empty():
 		out.append({"key": "bosses", "n": bosses.size(), "pts": bosses.size() * PER_BOSS})
 	var moment: String = str(rec.get("moment", ""))
-	if MOMENT.has(moment):
-		out.append({"key": "moment", "n": 1, "pts": int(MOMENT[moment])})
+	var pts: int = moment_points(moment)
+	if pts > 0:
+		out.append({"key": "moment", "n": 1, "pts": pts})
 	return out
+
+
+## The four in MOMENT have their own number. Any other cheer is worth as much as the
+## rarest of those four that it outranks, and 1 if it outranks none. 0 = no such cheer.
+static func moment_points(kind: String) -> int:
+	if MOMENT.has(kind):
+		return int(MOMENT[kind])
+	if not CHEERS.exists(kind):
+		return 0
+	var rank: int = int(CHEERS.CHEERS[kind][0])
+	var best := 1
+	for known in MOMENT:
+		if CHEERS.exists(known) and int(CHEERS.CHEERS[known][0]) <= rank:
+			best = maxi(best, int(MOMENT[known]))
+	return best
 
 
 static func total(rec: Dictionary) -> int:

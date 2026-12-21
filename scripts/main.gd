@@ -32,6 +32,7 @@ const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const DEFEAT_RECAP := preload("res://scripts/defeat_recap.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const CHEER_RULES := preload("res://scripts/cheer_rules.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
@@ -586,6 +587,14 @@ var _moment_used_fight: bool = false
 ## True once any hit of the current multi-hit swing got through, so a Boss that lands its
 ## second hit is not celebrated as "blocked" on its first.
 var _moment_swing_leak: bool = false
+## Cheers (scripts/cheer_rules.gd): the counters that earn them, the ones waiting for the
+## item that earned them to finish, the killing hit being dealt, and a poison tick.
+var _cheer_tally = CHEER_RULES.Tally.new()
+var _cheer_wait: Array = []
+var _cheer_hit: Dictionary = {}
+var _cheer_poison_tick: bool = false
+## Above 0 while one monster attacks another (Hydra's bite, a bribed Hired Hand).
+var _cheer_watch: int = 0
 ## Phases where the player's Fight speed setting (and fast-forward) apply.
 const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
 ## The last engine time scale this script set. Outside a cascade we only re-sync the
@@ -3665,6 +3674,8 @@ func _drop_dungeon_tokens() -> void:
 
 func _end_item_resolve() -> void:
 	_item_resolve_depth = maxi(0, _item_resolve_depth - 1)
+	if _item_resolve_depth == 0:
+		_cheer_use_end()
 	if _item_resolve_depth > 0 or not _dungeon_clear_pending:
 		return
 	_dungeon_clear_pending = false
@@ -3684,8 +3695,8 @@ func _enter_dungeon_clear() -> void:
 	if _clear_resolving or _clear_enter_depth > 0:
 		return
 	_clear_enter_depth += 1
-	if in_delve and MOMENT_RULES.last_heart_clear(hp):
-		_moment("last_heart")
+	if in_delve:
+		_cheer_dungeon_clear()
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
 	## Spent finisher still in hand: copy it now, before tokens drop and the parade.
@@ -5542,6 +5553,8 @@ func _rest_top_up() -> void:
 	hp = clampi(maxi(hp, REST_HP), 0, HP_MAX)
 	moves_left = maxi(moves_left, REST_MOVES)
 	_hp_shown = hp
+	if hp > had_hp:
+		_cheer_tally.note_rest_heal()
 	if hp == had_hp and moves_left == had_moves:
 		return
 	_topup = {"hp": had_hp, "moves": had_moves}
@@ -5693,6 +5706,8 @@ func _soup_downgrade(from_id: String, to_id: String) -> void:
 	if ahead.is_empty() or from_id == "" or to_id == "":
 		return
 	(ahead["swaps"] as Dictionary)[from_id] = to_id
+	if int(monsters_by_id.get(from_id, {}).get("tier", 1)) >= MOMENT_RULES.BOSS_RANK:
+		_cheer_tally.note_watered(to_id)
 	_log("var", "soup turned %s into %s" % [from_id, to_id])
 
 
@@ -5777,6 +5792,7 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 	match str(order.get("kind", "")):
 		SOUP_RULES.KIND_HP:
 			hp = mini(HP_MAX, hp + 1)
+			_cheer_tally.note_rest_heal()
 			await screen.play_gain(i, "hp", hp, HP_MAX, moves_left, DELVE_MOVES)
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
@@ -5816,6 +5832,7 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 			for it in offer:
 				if int(it.get("uid", 0)) == uid:
 					hotbar.append((it as Dictionary).duplicate(true))
+					_cheer_tally.note_soup_item(uid)
 					_log("on_draft", "gain %s" % str(it.get("name", "?")))
 					_telem("draft_picked", {"id": str(it.get("card_id", "")), "kind": "item", "offered": _telem_offered(offer)})
 			_hotbar_sig = ""
@@ -6008,6 +6025,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	if fresh_hp:
 		hp = HP_MAX
 	player_poison = 0
+	_cheer_tally.begin_dungeon()
 	_nitrous_drop_clear()
 	blk = 0
 	facing_index = -1
@@ -8377,6 +8395,7 @@ func _delve_vacate(index: int) -> void:
 	})
 	mobs_defeated += 1
 	_outing_note_beaten(m)
+	_cheer_on_beaten(m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -8405,6 +8424,7 @@ func _note_death(m: Dictionary) -> void:
 	_death_seq += 1
 	m["died_seq"] = _death_seq
 	m["died_batch"] = _death_batch
+	_cheer_on_death(m)
 
 
 func _arm_item_hold() -> void:
@@ -11512,6 +11532,7 @@ func _playtest_resume_descent() -> void:
 func _outing_begin() -> void:
 	_postcard_pending = {}
 	_outing = {}
+	_cheer_tally.begin_outing()
 	if _campaign == null or in_tutorial:
 		return
 	var deeper: bool = CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2")
@@ -11578,7 +11599,7 @@ func _outing_note_used(it: Dictionary) -> void:
 ## What is in the hand right now, as the journal will remember it: names, which are new
 ## finds, how many, and whether a Rare is still untouched. Tokens never come home.
 func _outing_hand() -> Dictionary:
-	var out := {"items": [], "new": [], "rare_unused": false, "face_item": ""}
+	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": ""}
 	var used: Dictionary = _outing.get("used", {})
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -11601,6 +11622,8 @@ func _outing_hand() -> Dictionary:
 			out["face_item"] = cid
 		if _item_rank_tier(it) >= 3 and not used.has(str(int(it.get("uid", -1)))):
 			out["rare_unused"] = true
+		if _item_rank_tier(it) >= 3 and not on_board:
+			out["rare_new"] = true
 	return out
 
 
@@ -11622,9 +11645,11 @@ func _outing_note_down() -> void:
 func _outing_close(outcome: String) -> void:
 	if not _outing_open() or _campaign == null:
 		return
-	_outing["open"] = false
 	var home: bool = outcome == "home"
 	var hand: Dictionary = _outing_hand()
+	if home:
+		_cheer_home(hand)
+	_outing["open"] = false
 	var down: Dictionary = _outing.get("down", {}) if typeof(_outing.get("down", null)) == TYPE_DICTIONARY else {}
 	if not home and not down.is_empty():
 		hand["items"] = down.get("items", [])
@@ -11831,13 +11856,36 @@ func _fly_tip_rect() -> Rect2:
 	return Rect2(fly_tip.global_position, fly_tip.size * fly_tip.scale)
 
 
-## Show a moment banner. At most one per fight; the last-heart clear always shows, since
-## it belongs to the dungeon, not the fight. Never waits and never blocks input.
+## Show a moment banner. At most one per fight; dungeon and home cheers (the last-heart
+## clear among them) always show, since they belong to the dungeon, not the fight.
+## Never waits and never blocks input.
 func _moment(kind: String) -> void:
-	_outing_note_moment(kind)
-	if kind == "" or in_tutorial or _qa_instant():
+	_cheer([kind])
+
+
+## Offer cheers earned at the same instant. Each switched-on one counts for the outing's
+## best; the banner shows only the rarest. While an item is still resolving they wait for
+## it to finish, so one use that earns several shows just its best.
+func _cheer(kinds: Array) -> void:
+	var live: Array = []
+	for raw in kinds:
+		var k: String = str(raw)
+		if k != "" and CHEER_RULES.is_on(k) and not live.has(k):
+			live.append(k)
+			_outing_note_moment(k)
+	if live.is_empty() or in_tutorial or _qa_instant():
 		return
-	if _moment_used_fight and kind != "last_heart":
+	if _item_resolve_depth > 0:
+		_cheer_wait.append_array(live)
+		return
+	_moment_show(CHEER_RULES.best(live))
+
+
+func _moment_show(kind: String) -> void:
+	if kind == "":
+		return
+	var fight_only: bool = CHEER_RULES.scope(kind) == CHEER_RULES.FIGHT
+	if _moment_used_fight and fight_only:
 		return
 	var line: String = PLAYER_COPY.text(MOMENT_RULES.copy_key(kind), MOMENT_RULES.fallback(kind))
 	if line.strip_edges() == "":
@@ -11848,9 +11896,154 @@ func _moment(kind: String) -> void:
 		add_child(moment_callout)
 		moment_callout.setup()
 	moment_callout.show_moment(line)
-	## The dungeon-clear fanfare already plays for a last-heart clear.
-	if sfx and kind != "last_heart":
+	## The dungeon-clear fanfare already plays for a dungeon cheer.
+	if sfx and CHEER_RULES.scope(kind) != CHEER_RULES.DUNGEON:
 		sfx.play("confirm_big", -10.0, 1.2)
+
+
+## --- Cheer facts. Each hook below is one line where it happens; the rules decide. ---
+
+## The item use is over: how many fell to it, then the best of what it earned.
+func _cheer_use_end() -> void:
+	var kills: int = _cheer_tally.close_use()
+	if not in_tutorial:
+		_cheer(CHEER_RULES.use_end_cheers(kills))
+	if _cheer_wait.is_empty():
+		return
+	var best: String = CHEER_RULES.best(_cheer_wait)
+	_cheer_wait.clear()
+	_moment_show(best)
+
+
+func _cheer_note_use(it: Dictionary) -> void:
+	if in_tutorial:
+		return
+	var left := 0
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("spent", false)):
+			left += 1
+	var times: int = _cheer_tally.note_use(int(it.get("uid", -1)), left)
+	if times > 0:
+		_cheer(CHEER_RULES.use_cheers(times))
+
+
+func _cheer_spin_land(m: Dictionary) -> void:
+	if in_tutorial:
+		return
+	_cheer(CHEER_RULES.spin_cheers(_cheer_tally.land(int(m.get("seat_uid", -1)))))
+
+
+## A monster's HP reached 0 (`_note_death`), or it was beaten with HP left (a full block,
+## from `_delve_vacate`). The killing hit, if any, is in `_cheer_hit`.
+func _cheer_on_death(m: Dictionary, beaten_alive: bool = false) -> void:
+	if in_tutorial or str(m.get("kind", "monster")) != "monster":
+		return
+	if not beaten_alive and int(m.get("hp", 0)) > 0:
+		return
+	var uid: int = int(m.get("seat_uid", -1))
+	var cause := "other"
+	if _cheer_poison_tick:
+		cause = "poison"
+	elif _cheer_watch > 0:
+		cause = "monster"
+	elif _item_resolve_depth > 0:
+		cause = "item"
+		_cheer_tally.note_item_kill(uid)
+	elif beaten_alive:
+		cause = "block"
+	var block_items := 0
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("spent", false)) and str(_ops_of(raw as Dictionary).get("kind", "")).contains("blk"):
+			block_items += 1
+	_cheer(CHEER_RULES.kill_cheers({
+		"cause": cause,
+		"rank": _tier_of(m),
+		"card_id": str(m.get("card_id", "")),
+		"hp_before": int(_cheer_hit.get("hp_before", -1)),
+		"dmg": int(_cheer_hit.get("dmg", -1)),
+		"player_hp": hp,
+		"player_poison": player_poison,
+		"fight_uses": _cheer_tally.fight_uses,
+		"last_item": _cheer_tally.use_last,
+		"from_soup": _cheer_tally.use_soup,
+		"uses_on_it": _cheer_tally.uses_on(uid),
+		"ever_hit": _cheer_tally.ever_hit(uid),
+		"first_spin": _cheer_tally.first_spin(uid),
+		"fled_once": bool(m.get("fled_once", false)),
+		"block_items": block_items,
+		"watered": _cheer_tally.watered.has(str(m.get("card_id", ""))),
+	}))
+
+
+## Off the wheel for good: count Bosses, and cheer a monster beaten with HP left.
+func _cheer_on_beaten(m: Dictionary) -> void:
+	if in_tutorial:
+		return
+	if _tier_of(m) >= MOMENT_RULES.BOSS_RANK:
+		_cheer_tally.bosses += 1
+	if int(m.get("hp", 0)) > 0 and int(m.get("died_seq", 0)) <= 0:
+		_cheer_on_death(m, true)
+
+
+func _cheer_after_swing(attack: int, incoming: int, pierce: bool, block_before: int) -> void:
+	if in_tutorial:
+		return
+	if attack > 0 and block_before > 0 and not pierce:
+		_cheer_tally.blocked = true
+	_cheer(CHEER_RULES.swing_cheers(attack, incoming, pierce, block_before, blk))
+
+
+func _cheer_hp_lost() -> void:
+	if in_tutorial or hp <= 0:
+		return
+	_cheer_tally.note_hp(hp)
+	_cheer(CHEER_RULES.hp_lost_cheers(hp))
+
+
+func _cheer_healed() -> void:
+	if in_tutorial or not in_delve or phase == "rest":
+		return
+	if hp >= HP_MAX and _cheer_tally.take_brink():
+		_cheer(CHEER_RULES.heal_cheers(hp, HP_MAX, 1))
+
+
+## A Move walked you away from the monster at `leave`.
+func _cheer_moved(leave: int) -> void:
+	_cheer_tally.moves_spent += 1
+	if in_tutorial or leave < 0 or leave >= wheel.size():
+		return
+	var m: Dictionary = wheel[leave]
+	if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+		return
+	var pierce: bool = str(m.get("card_id", "")) == "dragon"
+	_cheer(CHEER_RULES.move_cheers(moves_left, int(m.get("atk", 0)), hp, blk, pierce))
+
+
+func _cheer_dungeon_clear() -> void:
+	if in_tutorial:
+		return
+	var lantern := false
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("card_id", "")) == "tithe_lantern" and not bool((raw as Dictionary).get("spent", false)):
+			lantern = true
+	var final_area := false
+	if _campaign_on and _campaign != null and not _endless_run():
+		var here: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		final_area = here != "" and here == CAMPAIGN_SHELL.last_tip_biome_id(_campaign.rules)
+	var f: Dictionary = _cheer_tally.clear(lantern, final_area)
+	f["hp"] = hp
+	f["moves_left"] = moves_left
+	f["full_moves"] = DELVE_MOVES
+	f["hp_lost"] = hp_loss_events
+	f["dungeons"] = dungeons_cleared + 1
+	_cheer(CHEER_RULES.clear_cheers(f))
+
+
+## Coming home with the hand that `_outing_hand` read.
+func _cheer_home(hand: Dictionary) -> void:
+	if in_tutorial:
+		return
+	_cheer(CHEER_RULES.home_cheers((hand.get("items", []) as Array).size(), (hand.get("new", []) as Array).size(), bool(hand.get("rare_new", false))))
 
 
 ## Called every frame from `_sync_cascade_ff`. Teaches fast-forward the first few times a
@@ -14189,6 +14382,11 @@ func _on_spin() -> void:
 		_unspin_armed = false
 	_await_first_spin = false
 	_moment_used_fight = false
+	## A killing use can land the next Spin before it finishes: show what it earned now.
+	_cheer_use_end()
+	_cheer_watch = 0
+	_cheer_poison_tick = false
+	_cheer_tally.begin_fight()
 	if in_delve and not in_tutorial:
 		_coach_spins += 1
 	RUN_BESTS.note_spin(_outing)
@@ -14295,6 +14493,7 @@ func _on_spin() -> void:
 	_sync_log_panel()
 	_log("on_spin", str(m["name"]))
 	_last_used_item_id = ""
+	_cheer_spin_land(m)
 	_telem("fight_start", {
 		"id": str(m.get("card_id", "")),
 		"hp": int(m.get("hp", 0)),
@@ -15045,6 +15244,7 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	## Only on the swing's last hit, and only if every hit of it was stopped.
 	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
 		_moment("boss_blocked")
+	_cheer_after_swing(last_attacker_atk, incoming, pierce, before_blk)
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
 	var before_hp: int = hp
@@ -16102,6 +16302,7 @@ func _on_undo() -> void:
 		return
 	_undo_busy = true
 	_coach_note("undone")
+	_cheer_tally.undos += 1
 	_session("undo", "Undo")
 	if _undo_inflight:
 		if _undo_live.is_empty():
@@ -20441,7 +20642,9 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 		await poison_pop.burst_slice(i, dose)
 	if i < 0 or i >= wheel.size() or i != facing_index:
 		return false
+	_cheer_poison_tick = true
 	var killed: bool = await _chip_hp(i, dose)
+	_cheer_poison_tick = false
 	if i < 0 or i >= wheel.size():
 		return false
 	if killed or int(wheel[i].get("hp", 0)) <= 0:
@@ -24373,6 +24576,7 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	if n <= 0:
 		return
 	last_hp_lost = n
+	_cheer_hp_lost()
 	bled.emit(n)
 	_shake_screen_amt(clampf(float(n), 1.0, 8.0) * 1.5)
 	JUICE.pulse_hurt_vignette(self, 0.25)
@@ -28151,6 +28355,7 @@ func _heal(n: int, by: String = "") -> int:
 	_log("hp", "heal +%s  now %s" % [gained, hp])
 	if gained <= 0:
 		return 0
+	_cheer_healed()
 	if wheel_view and wheel_view.has_method("play_hero"):
 		# Hit still outranks Heal. Force so a nested heal can replace the leftover hurt pose.
 		# Rate first so _player_play sees the same oneshot and does not restart at 1×.
@@ -31478,6 +31683,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		m = wheel[index]
 	_stamp_flee_before(m, hit_n)
 	m["hp_pre_hit"] = before_hp
+	if _item_resolve_depth > 0:
+		_cheer_tally.note_hit(int(m.get("seat_uid", -1)))
 	m["hp"] = maxi(0, before_hp - hit_n)
 	wheel[index] = m
 	await _fairy_floor_after_loss(index, before_hp)
@@ -31488,8 +31695,9 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		## redirect, Prism share land, …), not only the aimed Neighbor.
 		_lethal_atk_seat_uid = int(m.get("seat_uid", -1))
 		_undo_freeze_sequence()
+		_cheer_hit = {"hp_before": before_hp, "dmg": hit_n}
 		_note_death(m)
-		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
+		_cheer_hit = {}
 		## Wrecking Ball: any Defeat this swing (facing / Bodyguard / Prism Neighbor)
 		## stops the loop; overkill is landed Attack minus HP before the hit.
 		if _wrecking_track and not _wick_waiting(index):
@@ -34877,7 +35085,9 @@ func _sling_slay_if_dead() -> void:
 
 func _watch_attack(src: int, dest: int, snap: int, hits: int, used_damsels: Dictionary) -> void:
 	_hit_tree_enter()
+	_cheer_watch += 1
 	await _watch_attack_run(src, dest, snap, hits, used_damsels)
+	_cheer_watch = maxi(0, _cheer_watch - 1)
 	await _hit_tree_leave()
 
 
@@ -37329,6 +37539,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
 		_outing_note_used(it)
+		_cheer_note_use(it)
 	var id: String = str(it.get("card_id", ""))
 	var cat: Dictionary = items_by_id.get(id, {})
 	var hint: String = _log_hint_of(it)
@@ -42333,6 +42544,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	if spend_move:
 		moves_left = maxi(0, moves_left - 1)
 		_outing_bump("moves")
+		_cheer_moved(leave)
 	_note_crab_move_step()
 	_log("on_item_use", "Move %s" % str(wheel[dest].get("name", "?")))
 	_show_faced_monster()

@@ -18,6 +18,8 @@ func _init() -> void:
 	var lost: Dictionary = Record.build({"outcome": "lost", "area": "Ashen Crypt", "by": "Dragon", "items": ["Shield", "Sai"], "new": ["Sai"], "bosses": ["Ogre"], "moment": "last_heart"})
 	_check("items left behind do not count (%d)" % H.total(lost), H.total(lost) == 5 + 5)
 	_check("an empty outing scores 0", H.total(Record.build({"outcome": "lost"})) == 0)
+	_check("every cheer is worth something", H.CHEERS.CHEERS.keys().all(func(k): return H.moment_points(str(k)) > 0) and H.moment_points("nonsense") == 0)
+	_check("a rarer cheer never scores less than overkill", H.moment_points("way_too_much") >= H.MOMENT["overkill"])
 	_check("a rarer moment is worth more", H.MOMENT["last_heart"] > H.MOMENT["boss_blocked"] and H.MOMENT["boss_blocked"] > H.MOMENT["overkill"] and H.MOMENT["overkill"] > H.MOMENT["exact"])
 	_check("an old record with no lists still scores", H.total({"outcome": "home"}) == 0)
 

@@ -100,7 +100,7 @@ func _in_game() -> void:
 	_check("a new Spin re-arms the banner", src.find("_await_first_spin = false\r\n\t_moment_used_fight = false") >= 0 or src.find("_await_first_spin = false\n\t_moment_used_fight = false") >= 0)
 	_check("Boss block is hooked", src.find("_moment(\"boss_blocked\")") >= 0)
 	_check("Boss block waits for the last hit of a swing", src.find("hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(") >= 0)
-	_check("last-heart clear is hooked", src.find("_moment(\"last_heart\")") >= 0)
+	_check("dungeon-clear cheers (last heart among them) are hooked", src.find("if in_delve:\r\n\t\t_cheer_dungeon_clear()") >= 0 or src.find("if in_delve:\n\t\t_cheer_dungeon_clear()") >= 0)
 
 
 func _check(label: String, ok: bool) -> void:
