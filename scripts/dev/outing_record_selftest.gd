@@ -18,6 +18,9 @@ func _init() -> void:
 
 
 func _rules() -> void:
+	## Dares are hidden from players for now (Nathan, 2026-12-20). Most checks below are
+	## about how they read when shown; the hidden checks switch them off.
+	Dares.shown = true
 	## --- Dares. ---
 	var ids: Array = Dares.all_ids()
 	_check("there are dares", ids.size() >= 6)
@@ -61,6 +64,12 @@ func _rules() -> void:
 	_check("a lost outing never counts its dare", not bool(lost["dare_done"]))
 	var ltext: String = "\n".join(PackedStringArray(Record.lines(lost)))
 	_check("a loss says who did it and what was left", ltext.contains("Dragon") and ltext.contains("Left behind") and Record.headline(lost).contains("Dragon"))
+	Dares.shown = false
+	var hidden_text: String = "\n".join(PackedStringArray(Record.lines(home)))
+	_check("hidden: the postcard never mentions a dare", not hidden_text.contains(Dares.text_of("two_deep")) and not hidden_text.contains("dare"))
+	_check("hidden: the share text never mentions a dare", not Record.share_text(home).contains("dare"))
+	_check("hidden: the dare is still judged and kept", str(home["dare"]) == "two_deep" and bool(home["dare_done"]))
+	Dares.shown = true
 	var quit_rec: Dictionary = Record.build({"outcome": "lost", "area": "Verdant Hollow"})
 	_check("turning back has its own headline", not Record.headline(quit_rec).contains("Lost to") and Record.headline(quit_rec).contains("Verdant Hollow"))
 	var hist: Array = []
@@ -236,6 +245,14 @@ func _boot() -> void:
 	var sheet: String = journal.outings_right_text()
 	for id in Dares.all_ids():
 		_check("the dare sheet lists %s" % id, sheet.contains(Dares.text_of(id)))
+	## Hidden: no dare sheet, no dare count, one page per outing.
+	Dares.shown = false
+	journal.page = 1
+	journal._refresh()
+	_check("hidden: no dare sheet page", journal.outing_pages() == 1 and journal.page == 0)
+	_check("hidden: the list has no dare count", not journal.outings_left_text().contains("dares"))
+	_check("hidden: the trip still shows", journal.outings_right_text().contains("Dungeons cleared"))
+	Dares.shown = true
 	journal.close()
 	for i in 30:
 		await process_frame

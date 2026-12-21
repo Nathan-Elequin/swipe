@@ -533,17 +533,22 @@ func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
 	return l
 
 
-## How many pages the Outings tab has: one per outing kept, the dare sheet, the Bests.
+## How many pages the Outings tab has: one per outing kept, the dare sheet when
+## dares are shown, then the Bests (never fewer than one, so an empty journal still opens).
 func outing_pages() -> int:
-	return (cabin.run_history.size() if cabin else 0) + 2
+	var n: int = cabin.run_history.size() if cabin else 0
+	var extra: int = 1  ## Bests page
+	if RUN_DARES.shown:
+		extra += 1
+	return maxi(1, n + extra)
 
 
 ## The Outings tab. Left page: the list, with the open one marked. Right page: that
-## outing as its postcard reads, then the dare sheet, then the Bests on the last page.
+## outing as its postcard reads, then the dare sheet when shown, then the Bests.
 func _refresh_outings() -> void:
 	var history: Array = cabin.run_history if cabin else []
 	var stamps: Dictionary = cabin.dare_stamps if cabin else {}
-	var pages: int = history.size() + 2
+	var pages: int = outing_pages()
 	page = clampi(page, 0, pages - 1)
 	var soft: String = KIT.MUTED_INK.to_html(false)
 	var left: PackedStringArray = []
@@ -552,13 +557,14 @@ func _refresh_outings() -> void:
 	for i in history.size():
 		var head: String = "%d. %s" % [i + 1, RUN_RECORD.headline(history[i])]
 		left.append("[b]%s[/b]" % head if i == page else "[color=#%s]%s[/color]" % [soft, head])
-	var done: int = 0
-	for id in RUN_DARES.all_ids():
-		if int(stamps.get(id, 0)) > 0:
-			done += 1
-	var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
-	left.append("")
-	left.append("[b]%s[/b]" % dare_head if page == history.size() else "[color=#%s]%s[/color]" % [soft, dare_head])
+	if RUN_DARES.shown:
+		var done: int = 0
+		for id in RUN_DARES.all_ids():
+			if int(stamps.get(id, 0)) > 0:
+				done += 1
+		var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
+		left.append("")
+		left.append("[b]%s[/b]" % dare_head if page == history.size() else "[color=#%s]%s[/color]" % [soft, dare_head])
 	var bests_head: String = COPY.text("journal.bests.title", "")
 	left.append("[b]%s[/b]" % bests_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, bests_head])
 	_out_left.text = "\n".join(left)
@@ -589,12 +595,12 @@ func _refresh_outings() -> void:
 		right.append("[b]%s[/b]" % bests_head)
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.about", "")])
 		right.append("")
-		var rows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
-		if rows.is_empty():
+		var brows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
+		if brows.is_empty():
 			right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.none", "")])
-		right.append_array(PackedStringArray(rows))
+		right.append_array(PackedStringArray(brows))
 		_out_right.text = "\n".join(right)
-	else:
+	elif RUN_DARES.shown:
 		right.append("[b]%s[/b]" % COPY.text("journal.dares.title", "Grandpa's dares"))
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.dares.about", "One is pinned to the map each outing. They pay in bragging rights only.")])
 		right.append("")
@@ -605,6 +611,8 @@ func _refresh_outings() -> void:
 			else:
 				right.append("[color=#%s]%s[/color]" % [soft, RUN_DARES.text_of(id)])
 		_out_right.text = "\n".join(right)
+	else:
+		_out_right.text = ""
 	_footer.text = KIT.fill_text("journal.page", {"n": page + 1, "total": pages})
 
 
