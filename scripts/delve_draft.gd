@@ -103,6 +103,10 @@ func setup() -> void:
 	_reroll.visible = false
 	_reroll.text = "Reroll"
 	_reroll.custom_minimum_size = Vector2(220, 36)
+	## Same rotate icon as the Rerolls badge by the wheel.
+	if ResourceLoader.exists("res://assets/icons/rotate.svg"):
+		_reroll.icon = load("res://assets/icons/rotate.svg")
+		_reroll.expand_icon = false
 	_reroll.pressed.connect(func() -> void:
 		if not _busy:
 			reroll_wanted.emit()

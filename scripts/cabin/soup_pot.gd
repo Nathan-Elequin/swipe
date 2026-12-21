@@ -50,6 +50,7 @@ const CREAM := Color("f0e6d8")
 const INK := Color("100e0c")
 const RANK_KEYS := {1: "minion", 2: "elite", 3: "boss"}
 const ITEM_KEYS := {1: "common", 2: "uncommon", 3: "rare"}
+const REROLL_ICON := "res://assets/icons/rotate.svg"
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
 var speed: float = 1.0
@@ -760,6 +761,12 @@ func _token_tex(order: Dictionary) -> Texture2D:
 			return _tex("token_hp")
 		"move":
 			return _tex("token_move")
+		"reroll":
+			## Stand-in until a token_reroll picture exists (art brief in the G06 PR).
+			var own := _tex("token_reroll")
+			if own != null:
+				return own
+			return load(REROLL_ICON) as Texture2D if ResourceLoader.exists(REROLL_ICON) else null
 		"utility":
 			return _tex("token_item_utility")
 		"downgrade":
@@ -808,6 +815,26 @@ func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int, moves_max
 		_pop(_feet[0 if moves > SLOTS else clampi(moves - 1, 0, SLOTS - 1)], 1.7)
 	_float_text(KIT.copy_text("soup.gain.hp" if kind == "hp" else "soup.gain.move"), to + Vector2(0, -30))
 	await _wait(0.2)
+
+
+## +1 Reroll: no board for it here, so the token pops where it stands and is counted.
+func play_reroll_gain(i: int) -> void:
+	var t := _tokens.get(i, null) as TextureRect
+	_tokens.erase(i)
+	var at: Vector2 = VITALS.position + VITALS.size * 0.5
+	if t != null and is_instance_valid(t):
+		at = t.global_position + t.size * 0.5
+	KIT.cue(_sfx(), &"item.use.mute_stone")
+	_float_text_wide(KIT.copy_text("soup.gain.reroll"), at + Vector2(0, -40))
+	if t != null and is_instance_valid(t):
+		if _still():
+			t.queue_free()
+		else:
+			var tw := _tween()
+			tw.tween_property(t, "scale", Vector2.ONE * 1.3, 0.12)
+			tw.tween_property(t, "scale", Vector2.ZERO, 0.18)
+			tw.tween_callback(t.queue_free)
+	await _wait(0.4)
 
 
 ## Lift this reward's token over the choice it opens.

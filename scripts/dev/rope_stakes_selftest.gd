@@ -30,7 +30,7 @@ func _init() -> void:
 		_check("cabin save knows the lesson: " + needle, cabin_src.find(needle) >= 0)
 
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_check("lesson fires on an offer with a Reroll", main_src.find("allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen(\"nib.lesson.loot_reroll\")") >= 0)
+	_check("lesson fires on an offer with a Reroll", main_src.find("reroll_ok and charges > 0 and not _qa_instant() and _run_lesson_unseen(\"nib.lesson.loot_reroll\")") >= 0)
 	_check("the offer never waits on Nib", main_src.find("await _say_run_lesson([\"nib.lesson.loot_reroll\"])") < 0)
 
 	_finish.call_deferred()

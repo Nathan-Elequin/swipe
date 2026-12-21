@@ -49,6 +49,7 @@ const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
 const COMBAT_STAGE := preload("res://scripts/combat_stage.gd")
 const PLAYER_STAGE := preload("res://scripts/player_stage.gd")
 const MOVE_ARROW := preload("res://scripts/ui/move_arrow.gd")
+const REROLL_BADGE := preload("res://scripts/ui/reroll_badge.gd")
 const TAKE_ARC := preload("res://scripts/ui/take_arc.gd")
 const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 const ARROW_GLYPHS := preload("res://scripts/ui/arrow_glyphs.gd")
@@ -944,6 +945,8 @@ var move_box: Control
 var move_count: Label
 var btn_move_left: Button
 var btn_move_right: Button
+## Rerolls left, across the wheel from the Moves badge.
+var reroll_badge: Control
 var delve_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
 var _delve_busy: bool = false
 ## The soup pot in this rest room: cooked already, cooking right now, and the roll it
@@ -5771,6 +5774,11 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
 			await screen.play_gain(i, "move", hp, HP_MAX, moves_left, DELVE_MOVES)
+		SOUP_RULES.KIND_REROLL:
+			if _campaign != null:
+				CAMPAIGN_SHELL.add_reroll(_campaign.state)
+				_campaign.write()
+			await screen.play_reroll_gain(i)
 		SOUP_RULES.KIND_DOWNGRADE:
 			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
 			if trees.is_empty():
@@ -8108,6 +8116,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 	var flyer: Control = null
 	var reuse_presented: bool = already_presented
 	var skip_open_sfx: bool = already_presented
+	## Rerolls work on every item offer of the campaign, the loot picks when a monster
+	## enters included (Nathan, 2026-12-20). `allow_reroll` still picks the opening draw.
+	var reroll_ok: bool = allow_reroll or (_campaign_on and not in_tutorial)
 	while true:
 		var pair: Array = []
 		if reuse_presented and not _delve_pair.is_empty():
@@ -8120,6 +8131,8 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			if pair.is_empty():
 				return false
 			_delve_pair = pair
+			## A reroll's "not these two again" lasts one draw.
+			_campaign_exclude.clear()
 		if delve_draft_ui == null:
 			return false
 		if not reuse_presented:
@@ -8135,9 +8148,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			delve_draft_ui.present(title, sub, a, b, pair[0], ib)
 		reuse_presented = false
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
-		var charges := _campaign_rerolls() if allow_reroll else 0
+		var charges := _campaign_rerolls() if reroll_ok else 0
 		if delve_draft_ui.has_method("set_reroll"):
-			delve_draft_ui.set_reroll(charges > 0, "Reroll (%s left)" % charges)
+			delve_draft_ui.set_reroll(charges > 0, PLAYER_COPY.fill("challenge.reroll", {"n": charges}, "Reroll (%s left)" % charges))
 		_sync_loot_pips()
 		var last_loot: bool = delve_deck.is_empty() and draft_action != "delve_pick"
 		if draft_action == "delve_pick":
@@ -8149,7 +8162,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 		var seq: int = _mill_seq
 		## One-time Nib line on the first offer that has a Reroll (never taught elsewhere).
 		## Not awaited, like the other run lessons: the offer never waits on Nib.
-		if allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
+		if reroll_ok and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
 			_mark_run_lesson_seen("nib.lesson.loot_reroll")
 			_say_run_lesson(["nib.lesson.loot_reroll"])
 		if is_inside_tree():
@@ -8172,7 +8185,10 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 				delve_draft_ui.hide_draft()
 			_layout_play_field()
 			return false
-		if str(decision.get("kind", "")) == "reroll" and allow_reroll and _campaign_spend_reroll():
+		if str(decision.get("kind", "")) == "reroll" and reroll_ok and _campaign_spend_reroll():
+			if sfx:
+				sfx.play_event(&"item.use.mute_stone")
+			_sync_reroll_badge()
 			_campaign_exclude.clear()
 			for it in pair_snap:
 				var back := str(it.get("card_id", ""))
@@ -41544,6 +41560,10 @@ func _build_move_ui() -> void:
 		btn_move_right.arrow_hovered.connect(_on_move_arrow_hovered)
 		btn_move_right.arrow_unhovered.connect(_on_move_arrow_unhovered)
 	move_box.add_child(btn_move_right)
+	reroll_badge = REROLL_BADGE.new()
+	reroll_badge.name = "RerollBadge"
+	reroll_badge.visible = false
+	move_box.add_child(reroll_badge)
 	take_arc = TAKE_ARC.new()
 	take_arc.name = "TakeArc"
 	take_arc.visible = false
@@ -42050,6 +42070,7 @@ func _place_move_arrows() -> void:
 	if take_arc != null and take_arc.visible:
 		_place_take_arc()
 	if not show:
+		_sync_reroll_badge()
 		return
 	var c: Vector2 = wheel_view.rim_global() if wheel_view.has_method("rim_global") else wheel_view.get_global_rect().get_center()
 	var rad: float = wheel_view.rim_radius() if wheel_view.has_method("rim_radius") else wheel_view.size.x * 0.4
@@ -42090,6 +42111,19 @@ func _place_move_arrows() -> void:
 			btn_move_left.set_guide(local_c, rad, moves_left, true, pad, sweep, start_off)
 			btn_move_right.set_guide(local_r, rad, moves_left, false, pad, sweep, start_off)
 			tries += 1
+	_sync_reroll_badge()
+
+
+## Rerolls left, on the right arrow where the Moves badge rides the left one.
+func _sync_reroll_badge() -> void:
+	if reroll_badge == null:
+		return
+	var show: bool = _campaign_on and not in_tutorial and btn_move_right != null and btn_move_right.visible
+	reroll_badge.visible = show
+	if not show:
+		return
+	reroll_badge.set_count(_campaign_rerolls())
+	reroll_badge.place_at(btn_move_right.count_global_pos())
 
 
 func _sync_move_hint() -> void:
