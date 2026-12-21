@@ -172,4 +172,5 @@ dozen seeds and is not wired into the Tip smoke CI job.
 - `scripts/dev/banking_contract_selftest.gd` — ARC2 banking contract (held / duplicate / carry-in / threshold / persist / attribution). Run: `./tools/qa/run_banking_contract.sh`. Report: `tools/qa/ARC2_banking_contract_report.md`
 - `scripts/dev/collection_journey_selftest.gd` — Journey A seen/carried/banked projection (offer→seen, provisional distinct, 4+1 gate, milestones). Run: `./tools/qa/run_collection_journey.sh`
 - `tools/dev/godot-check.ps1` — import + parse only (not tip rails)
+- `scripts/dev/next_spin_selftest.gd` — what the next Spin does for certain (`scripts/next_spin.gd`): HP taken by your own Poison and Cursed Scroll, when that would finish you (potion and Pacemaker counted), what the wheel hands you, the strip's line, and that the Spin hover still marks the same threats. In Tip smoke; expect `NEXT_SPIN_OK`.
 - `scripts/dev/combat_log_cap_selftest.gd` — combat log keeps the last 200 lines (oldest drop, open capsule kept, node count flat). In Tip smoke; expect `COMBAT_LOG_CAP_OK`.

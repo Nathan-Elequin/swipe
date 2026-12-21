@@ -144,6 +144,8 @@ const NITROUS_DROP := preload("res://scripts/fx/nitrous_drop.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
 const HOVER_TELEGRAPH := preload("res://scripts/fx/hover_telegraph.gd")
+const NEXT_SPIN := preload("res://scripts/next_spin.gd")
+const NEXT_SPIN_STRIP := preload("res://scripts/ui/next_spin_strip.gd")
 const ABILITY_LINK := preload("res://scripts/fx/ability_link.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYTEST_HUB := preload("res://scripts/playtest_hub.gd")
@@ -684,6 +686,11 @@ var _coach_last_hint_spin: int = -100
 var _coach_line_kinds: Array = []
 ## Only for tests of the wait itself. See _coach_before_auto_spin.
 var coach_hold_headless: bool = false
+## The "Next Spin" strip beside the wheel, and whether the warning under the wheel is up.
+var next_spin_strip = null
+var _next_spin_warned: bool = false
+## Only for tests of the hold itself. See _next_spin_hold.
+var next_spin_hold_headless: bool = false
 ## Which tutorial is running, and which one the next start should be.
 var _tut_short: bool = false
 var _tut_short_next: bool = false
@@ -11325,6 +11332,59 @@ func _coach_before_auto_spin() -> void:
 	await _play_coach()
 
 
+## --- What the next Spin will do (scripts/next_spin.gd holds the rules). ---
+
+func _next_spin_facts() -> Dictionary:
+	return NEXT_SPIN.facts(wheel, hotbar, player_poison, moves_left, hp, HP_MAX)
+
+
+func _next_spin_name(card_id: String) -> String:
+	var src: Dictionary = items_by_id if items_by_id.has(card_id) else monsters_by_id
+	return str(src.get(card_id, {}).get("name", card_id))
+
+
+## Called where the wheel is about to Spin by itself. If that Spin alone would take the
+## last HP, hand it back to the player instead: Spin shows again, exactly as it does at
+## the start of a dungeon, so Space and a click both work and nothing can lock up.
+func _next_spin_hold() -> bool:
+	if in_tutorial or not in_delve or _qa_instant() or CHEAT_CODES.invincible:
+		return false
+	## Nobody is there to press Spin in a run with no screen. Tests of the hold opt in.
+	if DisplayServer.get_name() == "headless" and not next_spin_hold_headless:
+		return false
+	if not bool(_next_spin_facts().get("lethal", false)):
+		return false
+	_await_first_spin = true
+	_refresh()
+	## A refresh can be put off while a banner plays; Spin must be back on screen now.
+	_sync_buttons()
+	return true
+
+
+func _sync_next_spin() -> void:
+	var live: bool = in_delve and not in_tutorial and wheel_view != null and play_field != null and _monsters_left() > 0
+	## Between fights the wheel is already on its way round, so only a waiting wheel counts.
+	live = live and ((phase == "ready" and _await_first_spin) or (phase == "fighting" and not _spin_inflight))
+	live = live and not (_clear_resolving or _dungeon_clear_pending) and not (overlay != null and overlay.visible)
+	var facts: Dictionary = _next_spin_facts() if live else {}
+	var line: String = NEXT_SPIN.line(facts, _next_spin_name) if live else ""
+	var lethal: bool = bool(facts.get("lethal", false))
+	if next_spin_strip == null and line != "":
+		next_spin_strip = NEXT_SPIN_STRIP.new()
+		next_spin_strip.name = "NextSpinStrip"
+		play_field.add_child(next_spin_strip)
+	if next_spin_strip != null:
+		var left_edge: float = play_field.global_position.x + 8.0
+		if trophy != null and trophy.visible:
+			left_edge = trophy.global_position.x + trophy.size.x + 8.0
+		next_spin_strip.show_line(line, lethal, wheel_view.get_global_rect() if wheel_view != null else Rect2(), left_edge)
+	## The warning under the wheel is only for a wheel that is standing still, waiting.
+	var warn: bool = lethal and phase == "ready" and _await_first_spin
+	if warn != _next_spin_warned:
+		_next_spin_warned = warn
+		_sync_hub_cue()
+
+
 func _play_coach() -> void:
 	_coach_queued = false
 	if in_tutorial or not _campaign_on or not in_delve or phase != "ready" or home_cabin == null:
@@ -15704,6 +15764,9 @@ func _maybe_auto_spin() -> void:
 			if phase != "ready" or _monsters_left() <= 0:
 				break
 			if _wheel_busy() or _beggar_mark_busy() or _cap_discard_open():
+				break
+			## This Spin would take the last HP by itself: the wheel waits for the player.
+			if _next_spin_hold():
 				break
 			_auto_spin_lock = true
 			_auto_spin_again = false
@@ -23980,6 +24043,9 @@ func _sync_hub_cue() -> void:
 		return
 	if delve_draft_ui != null and delve_draft_ui.visible and _draft_final_item:
 		hub_cue.show_hold(PLAYER_COPY.text("challenge.final_item", "Final Item"), "final_item")
+		return
+	if _next_spin_warned:
+		hub_cue.show_hold(PLAYER_COPY.text("next_spin.hold"), "next_spin")
 		return
 	hub_cue.clear_hold()
 
@@ -41795,6 +41861,7 @@ func _sync_buttons() -> void:
 		if btn_spin.visible:
 			btn_spin.modulate = Color.WHITE
 	_place_hub_spin()
+	_sync_next_spin()
 	if feed_kind == "worm_hunger" or feed_kind == "hired_bribe":
 		btn_done.visible = false
 		_hide_take_burst()
