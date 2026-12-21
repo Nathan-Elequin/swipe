@@ -2465,7 +2465,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-21",
 			"name": "Berserker"
 		},
 		"monster:blood_diamond": {
@@ -4348,13 +4348,13 @@
 		"combat.knife_nick": {
 			"cat": "Combat",
 			"locked_at": "2026-11-05",
-			"text": "ATK 1, keep",
+			"text": "Attack 1, keep",
 			"where": "Throwing Knife choice B"
 		},
 		"combat.knife_throw": {
 			"cat": "Combat",
 			"locked_at": "2026-11-05",
-			"text": "ATK 3, discard",
+			"text": "Attack 3, discard",
 			"where": "Throwing Knife choice A"
 		},
 		"combat.safe": {

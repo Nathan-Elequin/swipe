@@ -6930,7 +6930,7 @@
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "berserker",
-			"locked_at": "2026-11-06",
+			"locked_at": "2026-12-21",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6952,19 +6952,25 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "On Spin: 50% +4 Attack, otherwise −3",
+			"log_hint": "Every Spin: 50% +4 Attack, otherwise −3",
 			"mode_pool": "all",
 			"name": "Berserker",
 			"notes": "SP-22. Every Spin. Stacks. Attack clamps at 0.",
 			"ops": {},
+			"pending_fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"poc": false,
 			"pool": 1,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "refined",
-			"review_note": "",
-			"status": "live",
+			"review_note": "This should be a 50/50 between Gaining +4Atk, or Losing 3 Atk. It should never do nothing (gain +0 atk)",
+			"status": "todo",
 			"tier": 2,
 			"type": "M",
 			"updated": "2022-04-28"
