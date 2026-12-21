@@ -912,6 +912,9 @@ func _on_deeper() -> void:
 	if _campaign_mode and not _can_push:
 		## Dead portal: fizzle + shake. No dialogue, no progress block.
 		_fizzle_dead_portal()
+		var main_scene = get_parent()
+		if main_scene != null and main_scene.has_method("will_dead_portal"):
+			main_scene.will_dead_portal()
 		return
 	## Everything goes in the soup pot before anyone walks through.
 	var host = get_parent()
@@ -1231,7 +1234,10 @@ func say_lesson(keys: Array) -> void:
 	_dialog.say(keys)
 	if point_haul:
 		_show_haul_pointers()
-	await _dialog.finished
+	## Gone however it went: read to the end, or cut off by giving up the run. `finished`
+	## never comes in the second case, and whoever waits here would wait for good.
+	while is_inside_tree() and lesson_open():
+		await get_tree().process_frame
 	_hide_haul_pointers()
 
 

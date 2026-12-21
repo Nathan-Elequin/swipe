@@ -98,6 +98,24 @@ func _initialize() -> void:
 	main._will_soup_served()
 	_check("walking on puts the scroll away", main.will_strip.dock() == "off")
 
+	## --- Giving up while Nib explains the scroll must not leave the Will waiting. ---
+	main.home_cabin.lesson_flags.erase("will")
+	_check("Nib would explain again", main._run_lesson_unseen("nib.lesson.will"))
+	main._will_room_done = false
+	main._soup_done = false
+	main.phase = "rest"
+	main._reset_soup_for_rest()
+	main._refresh()
+	var end: int = Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < end and main._run_lesson_unseen("nib.lesson.will"):
+		await process_frame
+	await _wait(5)
+	_check("Nib is talking", main.rope_exit.lesson_open() and main._will_busy)
+	main.rope_exit.hide_exit()
+	main.phase = "title"
+	await _wait(30)
+	_check("nothing waits once the run is given up", not main._will_busy)
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://will_screen_selftest.json"))
 	print("WILL_SCREEN_FAIL" if failed else "WILL_SCREEN_OK")
 	quit(1 if failed else 0)
