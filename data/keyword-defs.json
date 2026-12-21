@@ -21,7 +21,7 @@
   },
   "bear_trap": {
     "title": "Bear Trap",
-    "body": "A 2 HP 3 ATK monster that Attacks you when you Move or Spin onto it.",
+    "body": "A 2 HP 3 Attack monster that Attacks you when you Move or Spin onto it.",
     "player_show": true
   },
   "move": {
@@ -41,12 +41,12 @@
   },
   "marked": {
     "title": "Marked",
-    "body": "Upon Defeat, Trapper gains +2 HP and ATK",
+    "body": "Picked out by a card. That card says what happens to it.",
     "player_show": true
   },
   "poison": {
     "title": "Poison",
-    "body": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison.",
+    "body": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison. If you have Poison, you lose that much HP on your next Spin, then lose all Poison.",
     "player_show": true
   },
   "spin": {
@@ -61,7 +61,7 @@
   },
   "swap": {
     "title": "Swap",
-    "body": "Trade it for a random item of the same rarity (Common, Uncommon or Rare).",
+    "body": "Trade one thing for another, as the card says. An Item becomes a random Item of the same or a higher rarity (Common, Uncommon or Rare). HP and Attack trade numbers.",
     "player_show": true
   },
   "loaded": {
@@ -96,7 +96,7 @@
   },
   "gaze": {
     "title": "Gaze",
-    "body": "Marks up to three Items. Using one Petrifies the others while the Basilisk remains.",
+    "body": "Marks up to three Items. Using one Petrifies the others until the monster that Gazed is Defeated.",
     "player_show": true
   },
   "petrify": {
@@ -116,7 +116,7 @@
   },
   "silence": {
     "title": "Silence",
-    "body": "Loses its unique ability for the rest of this Dungeon.",
+    "body": "Loses its unique ability for the rest of this Dungeon, unless the card gives a shorter time.",
     "player_show": true
   },
   "toll": {
