@@ -7758,7 +7758,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3.",
+			"ability": "When you Spin me, you may Discard Items. Each sacrifice reduces my Attack and HP by 3.",
 			"atk_base": 12,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7766,7 +7766,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3.",
+			"explainer": "When you Spin me, you may Discard Items. Each sacrifice reduces my Attack and HP by 3.",
 			"flow": "After Spin, overlay like Hired Hand. Click any card in hand (Hex, Potion, Egg, Marble, petrified) one at a time to Discard it; that is not an item use. Each Discard: I lose 3 Attack and 3 HP, and those numbers stay on this slice for later Spins. Continue ends the overlay and you fight at the numbers left. If HP hits 0 from a Discard, I am Defeated (loot, empty seat) and combat ends. Empty hand: Continue only, then 9/9. Quiet Bell: no overlay. Grappling Hook and Damsel neighbors are not a Spin. Commander +2 still applies after the −3.",
 			"hp_base": 12,
 			"hp_formula": "",
