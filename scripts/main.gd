@@ -5814,7 +5814,7 @@ func soup_cook() -> void:
 		fly_tip.z_index = 110
 	_sort_hotbar()
 	_refresh()
-	await screen.play_done()
+	await screen.play_done(toss.size(), pips, orders)
 
 
 func _soup_alive(seq: int) -> bool:
