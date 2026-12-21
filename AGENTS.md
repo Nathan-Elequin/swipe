@@ -79,6 +79,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Campaign flow, saves, dealing monsters | `scripts/campaign_shell.gd` |
 | Home cabin, trophy boards, journal, map, rest room between dungeons | `scripts/home_cabin.gd`, `scripts/cabin/` |
 | Animation and feedback | `scripts/fx/` |
+| How a monster's ability looks and sounds: its family's flash colour, wheel medallion, cut-in movement and sound, and which family each monster is in | `scripts/fx/ability_families.gd` (one table). A new monster goes in a family there; `ability_families_selftest` fails until it does |
 | Cards: stats, text, ability data | `data/catalog.json` (the game reads this; the in-game editor writes it) |
 | Saving any file under `data/` from the game | `scripts/stable_json.gd` (whole numbers stay whole, so a Save with no change is no diff) |
 | Which cards are live, and in which pool | `data/runtime.json` |

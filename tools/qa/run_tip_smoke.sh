@@ -307,6 +307,7 @@ check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kil
 check_gd undo_why_selftest.gd UNDO_WHY_OK strict                # the word under a grey Undo
 check_gd lever_progress_selftest.gd LEVER_PROGRESS_OK strict      # next lever: finds still needed, what climbing home adds
 check_gd playtest_board_selftest.gd PLAYTEST_BOARD_OK strict      # public board of playtesters: one player's line
+check_gd ability_families_selftest.gd ABILITY_FAMILIES_OK strict   # every monster has an ability family; no shared family icon
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do
