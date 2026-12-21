@@ -23719,7 +23719,7 @@ func _worm_ask_hunger() -> void:
 		return
 	var uids: Array = _hand_discard_uids()
 	pending_feed = {"uids": uids, "kind": "worm_hunger"}
-	_cube_line = "When you Spin me, you may Discard Items. Each sacrifice reduces my Atk and HP by 3."
+	_cube_line = "When you Spin me, you may Discard Items. Each sacrifice reduces my Attack and HP by 3."
 	_log("on_spin", "almighty worm hunger")
 	_sfx_ability("almighty_worm")
 	if sfx:
