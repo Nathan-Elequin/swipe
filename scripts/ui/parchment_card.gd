@@ -3,6 +3,10 @@ extends Control
 ## line under it, and a row of buttons. The "What's new" note and the outing postcard
 ## are both one of these. While it is up it takes clicks and the keyboard, so nothing
 ## behind it reacts; Esc, Space, Enter or a click outside closes it.
+##
+## This is also the one look for every pop-up: paper in a wooden frame (paper_style) and
+## wooden plank buttons with ink lettering (dress_button). Pop-ups that build their own
+## layout (the rules card, the feedback box) still call these two, so they match.
 
 signal closed
 
@@ -12,6 +16,14 @@ const PARCH := Color("e9dcc0")
 const PARCH_EDGE := Color("5a3d22")
 const INK := Color("3a2414")
 const INK_SOFT := Color("6b4a2c")
+## Paper in a wooden frame with brass corners (the cabin's dialog box).
+const PAPER_TEX := "res://assets/dungeon/home/ui/dialog_box_9.png"
+const PAPER_EDGE_PX := 48
+const PAPER_PAD_PX := 56
+## Wooden plank buttons, plain and primary.
+const PLANK := "res://assets/ui/button/btn_plank_%s.png"
+const PLANK_PRIMARY := "res://assets/ui/button/btn_plank_primary_%s.png"
+const PLANK_WOOD := Color("5a3a24")
 
 var _panel: PanelContainer
 var _title: Label
@@ -42,13 +54,8 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 	add_child(dim)
 
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PARCH
-	sb.border_color = PARCH_EDGE
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(28)
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", paper_style())
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.custom_minimum_size = card_size
 	_panel.offset_left = -card_size.x * 0.5
@@ -101,23 +108,75 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 func add_button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(200, 46)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 20)
-	for state in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("8a5a2e") if state != "hover" else Color("a06c38")
-		sb.border_color = Color("3a2414")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.set_content_margin_all(8)
-		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", Color("f6ead0"))
-	b.add_theme_color_override("font_hover_color", Color("fff6dc"))
+	dress_button(b, 200.0)
 	b.pressed.connect(on_press)
 	_buttons.add_child(b)
 	return b
+
+
+## The pop-up paper: a wooden frame round parchment. Falls back to flat paper if the
+## picture is missing.
+static func paper_style() -> StyleBox:
+	if ResourceLoader.exists(PAPER_TEX):
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(PAPER_TEX) as Texture2D
+		sb.texture_margin_left = PAPER_EDGE_PX
+		sb.texture_margin_top = PAPER_EDGE_PX
+		sb.texture_margin_right = PAPER_EDGE_PX
+		sb.texture_margin_bottom = PAPER_EDGE_PX
+		sb.set_content_margin_all(PAPER_PAD_PX)
+		return sb
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = PARCH
+	flat.border_color = PARCH_EDGE
+	flat.set_border_width_all(4)
+	flat.set_corner_radius_all(10)
+	flat.set_content_margin_all(28)
+	return flat
+
+
+static func _plank_style(pattern: String, state: String) -> StyleBox:
+	var path := pattern % state
+	if not ResourceLoader.exists(path):
+		var flat := StyleBoxFlat.new()
+		flat.bg_color = Color("8a5a2e") if state != "hover" else Color("a06c38")
+		flat.border_color = INK
+		flat.set_border_width_all(2)
+		flat.set_corner_radius_all(6)
+		flat.set_content_margin_all(8)
+		return flat
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(path) as Texture2D
+	sb.texture_margin_left = 16
+	sb.texture_margin_top = 16
+	sb.texture_margin_right = 16
+	sb.texture_margin_bottom = 20
+	sb.content_margin_left = 18
+	sb.content_margin_top = 8
+	sb.content_margin_right = 18
+	sb.content_margin_bottom = 12
+	return sb
+
+
+## The one pop-up button: a wooden plank with ink lettering (the cabin's plank).
+## The tab or choice you are on can be shown with `disabled`, which reads as pressed-in.
+static func dress_button(b: Button, min_width: float = 0.0, primary: bool = false, font_px: int = 20) -> void:
+	if b == null:
+		return
+	var pattern: String = PLANK_PRIMARY if primary else PLANK
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, _plank_style(pattern, state))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.custom_minimum_size = Vector2(maxf(min_width, b.custom_minimum_size.x), maxf(48.0, b.custom_minimum_size.y))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.add_theme_font_size_override("font_size", font_px)
+	b.add_theme_color_override("font_color", INK)
+	b.add_theme_color_override("font_hover_color", INK)
+	b.add_theme_color_override("font_pressed_color", INK)
+	b.add_theme_color_override("font_focus_color", INK)
+	b.add_theme_color_override("font_disabled_color", PLANK_WOOD)
 
 
 func set_foot(text: String) -> void:
