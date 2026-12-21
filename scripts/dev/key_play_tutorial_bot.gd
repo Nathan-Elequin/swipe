@@ -114,24 +114,49 @@ func _layout_warn(tag: String) -> void:
 			var a: Vector2 = pair[0]
 			ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
 		var pr: Rect2 = ptr as Rect2
-		## Only flag covering real chrome (Nib / chips / plates / cards) — not the
-		## teach ring the finger is allowed to kiss on the rim.
-		if tr.size.x > 8.0 and pr.intersects(tr):
+		## Shrink the glove AABB so mere proximity to a neighbor card does not warn;
+		## require real coverage of chrome (center or ≥35% of a small element).
+		var core: Rect2 = pr.grow(-10.0)
+		if core.size.x < 8.0 or core.size.y < 8.0:
+			core = pr
+		if tr.size.x > 8.0 and _finger_covers_chrome(core, tr):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps Nib talk")
 		var tip_r: Rect2 = Rect2()
 		if main.fly_tip != null and main.fly_tip.visible and main.has_method("_fly_tip_rect"):
 			tip_r = main._fly_tip_rect()
-		if tip_r.size.x > 8.0 and pr.intersects(tip_r):
+		if tip_r.size.x > 8.0 and _finger_covers_chrome(core, tip_r):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/plate")
 		## Top-right Tab/Read + goal strip.
 		var chip := Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0)
-		if pr.intersects(chip):
+		if _finger_covers_chrome(core, chip):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/chip")
-		## Hand cards: glove body parked on a hotbar card (B43 Breastplate).
+		## Individual hand cards — not the whole hotbar AABB (neighbor proximity).
 		if main.hotbar_box != null and main.hotbar_box.visible:
-			var hb: Rect2 = main.hotbar_box.get_global_rect().grow_individual(4.0, 36.0, 4.0, 4.0)
-			if pr.intersects(hb):
-				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps card")
+			for child in main.hotbar_box.get_children():
+				if not (child is Control):
+					continue
+				var card: Control = child as Control
+				if not card.visible:
+					continue
+				var cr: Rect2 = card.get_global_rect()
+				if cr.size.x < 8.0:
+					continue
+				## Skip the teach target the finger is allowed to aim at.
+				var teach: Rect2 = Rect2()
+				if typeof(meta.get("target", null)) == TYPE_RECT2:
+					teach = meta.get("target")
+				if teach.size.x > 4.0 and cr.grow(8.0).has_point(teach.get_center()):
+					continue
+				if _finger_covers_chrome(core, cr):
+					print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps card")
+					break
+		## Wheel monsters + labels (B10 Goblin / B30 Shark).
+		if main.wheel_view != null and main.wheel_view.visible and main.wheel_view.has_method("slice_teach_rect"):
+			for i in main.wheel.size():
+				var mon: Rect2 = main.wheel_view.slice_teach_rect(i)
+				if mon.size.x >= 8.0 and _finger_covers_chrome(core, mon):
+					print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps monster")
+					break
 		## Long shaft across the play area.
 		if pair.size() >= 2:
 			var a2: Vector2 = pair[0]
@@ -204,6 +229,28 @@ func _do(w: String, tries: int) -> void:
 		return
 	await _wait_typing_done()
 	await key(KEY_SPACE)
+
+
+## True when the finger core covers a chrome rect (center inside, or ≥35% of a
+## small label/card). Mere edge proximity to a neighbor does not count.
+func _finger_covers_chrome(finger: Rect2, chrome: Rect2) -> bool:
+	if finger.size.x < 4.0 or chrome.size.x < 4.0:
+		return false
+	if chrome.has_point(finger.get_center()):
+		return true
+	if finger.has_point(chrome.get_center()):
+		return true
+	var overlap: Rect2 = finger.intersection(chrome)
+	if overlap.size.x <= 0.0 or overlap.size.y <= 0.0:
+		return false
+	var chrome_area: float = maxf(1.0, chrome.size.x * chrome.size.y)
+	var finger_area: float = maxf(1.0, finger.size.x * finger.size.y)
+	var ov: float = overlap.size.x * overlap.size.y
+	## Small chrome (chip / label / card): need meaningful cover of that element.
+	if chrome_area < 40000.0:
+		return ov / chrome_area >= 0.35
+	## Large chrome (Nib / face plate): need a real bite of the finger.
+	return ov / finger_area >= 0.45
 
 
 func _card_of(n: Control) -> String:
