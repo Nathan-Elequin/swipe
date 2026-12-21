@@ -93,11 +93,14 @@ var _tut_pointer_ready: bool = false
 ## Item-teach beats: the hotbar still receives hover while Nib is talking.
 var item_hover_open: bool = false
 var _type_full: String = ""
+## Visible-character budget for the typewriter (parsed RTL count), not raw BBCode length.
+var _type_total: int = 0
 var _type_shown: int = 0
 var _typing: bool = false
 var _type_acc: float = 0.0
 var _body_lock_h: float = 48.0
 var _body_lock_key: String = ""
+var _body_font_px: int = 20
 var _note_teach: String = ""
 var _note_deny: String = ""
 var _desk_visuals: Dictionary = {}
@@ -769,6 +772,7 @@ func _apply_beat(b: Dictionary) -> void:
 	var spoken: String = COPY.apply_names(str(b.get("text", "")))
 	_type_full = spoken
 	_type_shown = 0
+	_type_total = 0
 	_type_acc = 0.0
 	_typing = spoken != ""
 	## A deleted line that only exists to spin should not flash an empty bubble.
@@ -778,6 +782,12 @@ func _apply_beat(b: Dictionary) -> void:
 		visible = true
 	_body.clear()
 	_body.append_text(_paint_on_paper(spoken))
+	## Count parsed glyphs (incl. one per keyword [img]), never raw BBCode length.
+	## Counting tags made long Move lines stay "typing" past the shot, and mid-tag
+	## visible_characters scrambled chips onto letters (B40 / B41).
+	_type_total = maxi(0, int(_body.get_total_character_count()))
+	if _type_total <= 0 and spoken != "":
+		_type_total = _bbcode_plain(spoken).length()
 	_body.visible_characters = 0 if _typing else -1
 	_wire_body_keywords()
 	_idle = 0.0
@@ -946,7 +956,7 @@ func set_lift(on: bool) -> void:
 
 func _finish_type() -> void:
 	_typing = false
-	_type_shown = _type_full.length()
+	_type_shown = _type_total if _type_total > 0 else _bbcode_plain(_type_full).length()
 	_body.visible_characters = -1
 	_sync_next_slot()
 
@@ -1050,8 +1060,37 @@ func _paint_on_paper(spoken: String) -> String:
 	## Tutorial prose: keyword highlights only — never Mad-Libs chrome on "this one".
 	## Only stems this beat is teaching. "always" in ordinary English stays plain.
 	## Direction A: paper inks + icon chips (hoverable via _wire_body_keywords).
-	var bb: String = UxStyle.paint(spoken, true, "#7a2408", "", false, true, true, _taught_keyword_ids(), _denied_keyword_ids(_note_deny), true)
+	## Strip author [color]/[b] wrappers first so paint can attach chips once.
+	## Leaving Jam's [color] tags in made paint early-return, then the typewriter
+	## still counted those tags and scrambled the line mid-reveal.
+	var plain_spoken: String = _strip_author_paint(spoken)
+	var bb: String = UxStyle.paint(plain_spoken, true, "#7a2408", "", false, true, true, _taught_keyword_ids(), _denied_keyword_ids(_note_deny), true)
+	## Match chip icons to the body font so a 24px glyph cannot sit on 16px letters.
+	bb = _scale_paper_kw_icons(bb, _body_font_px if _body_font_px > 0 else 20)
 	return bb
+
+
+## Author desk sometimes bakes [color]/[b] onto tutorial lines. Unwrap to words.
+func _strip_author_paint(raw: String) -> String:
+	var t: String = raw
+	if t.find("[") < 0:
+		return t
+	var rx := RegEx.new()
+	## Drop only style wrappers. Keep [br] / urls if any already exist.
+	if rx.compile("\\[/(?:color|b|i|u|outline_size|outline_color)\\]|\\[(?:color|outline_size|outline_color)=[^\\]]*\\]|\\[(?:b|i|u)\\]") == OK:
+		t = rx.sub(t, "", true)
+	return t
+
+
+## [img=24x24] on a 16px line overlaps glyphs. Retarget to font_px (+4 for the chip).
+func _scale_paper_kw_icons(bb: String, font_px: int) -> String:
+	if bb.find("[img=") < 0:
+		return bb
+	var side: int = clampi(font_px + 4, 14, 22)
+	var rx := RegEx.new()
+	if rx.compile("\\[img=\\d+x\\d+") != OK:
+		return bb
+	return rx.sub(bb, "[img=%dx%d" % [side, side], true)
 
 
 func _wire_body_keywords() -> void:
@@ -1097,6 +1136,8 @@ func _add_focus_keywords(allow: Dictionary) -> void:
 			fam = "attack"
 		"hp", "hp_math", "hearts":
 			fam = "hp"
+		"move_arrow":
+			fam = "move"
 		_:
 			fam = ""
 	if fam != "":
@@ -1173,12 +1214,13 @@ func _process(delta: float) -> void:
 	_arm = maxf(0.0, _arm - delta)
 	_idle += delta
 	if _typing:
+		var budget: int = _type_total if _type_total > 0 else maxi(1, _bbcode_plain(_type_full).length())
 		_type_acc += delta * COMFORT.talk_cps_for(self, TYPE_CPS)
-		while _type_acc >= 1.0 and _type_shown < _type_full.length():
+		while _type_acc >= 1.0 and _type_shown < budget:
 			_type_acc -= 1.0
 			_type_shown += 1
 		_body.visible_characters = _type_shown
-		if _type_shown >= _type_full.length():
+		if _type_shown >= budget:
 			_finish_type()
 	_sync_next_slot()
 	var host: Node = get_tree().root.get_node_or_null("Main")
@@ -1231,11 +1273,10 @@ func _layout() -> void:
 	var ts: Vector2 = _talk.get_combined_minimum_size()
 	var outer: float = _talk_outer_width(vp)
 	ts.x = maxf(ts.x, outer)
-	## Keep the body column locked to the wrap width we measured, so letters never
-	## paint past the parchment edge (mid-line "cut off" look with empty space below).
+	## Lock the wrap width via custom_minimum_size only. Forcing size.x every frame
+	## fought RichTextLabel's img chip advance and stacked glyphs on icons (B41).
 	if _body != null:
 		var col_w: float = _talk_text_width(vp)
-		_body.size.x = col_w
 		_body.custom_minimum_size.x = col_w
 	_talk.size = ts
 	if ts.y < 8.0:
@@ -1261,10 +1302,13 @@ func _layout() -> void:
 func _talk_outer_width(vp: Vector2) -> float:
 	## Long keyword-dense lines (Move teach, Fangs explain) need a wider parchment
 	## so the finished sentence wraps inside the box instead of clipping mid-word.
+	## Chip icons add ~font_px horizontal each; pad so "Movement" stays on one line.
 	var base: float = clampf(vp.x * 0.28, TALK_W, vp.x * 0.38) + 80.0 * nib_close
-	var plain: String = _bbcode_plain(_type_full)
+	var plain: String = _bbcode_plain(_strip_author_paint(_type_full))
 	if plain.length() > 90:
-		base = maxf(base, clampf(vp.x * 0.34, TALK_W + 40.0, vp.x * 0.44))
+		base = maxf(base, clampf(vp.x * 0.36, TALK_W + 60.0, vp.x * 0.46))
+	elif plain.length() > 60:
+		base = maxf(base, clampf(vp.x * 0.32, TALK_W + 24.0, vp.x * 0.42))
 	return maxf(TALK_W, base)
 
 
@@ -1277,11 +1321,14 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 	if not _hits_spot(trial):
 		return pos
 	## Prefer left (away from right-side arcs), then up, then down.
+	## Move-arc rings are tall — need larger steps than the first-pass deltas.
 	var deltas: Array = [
-		Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0),
-		Vector2(0.0, -40.0), Vector2(0.0, -80.0),
-		Vector2(0.0, 40.0), Vector2(0.0, 80.0),
-		Vector2(-72.0, -48.0), Vector2(-72.0, 48.0),
+		Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0), Vector2(-200.0, 0.0),
+		Vector2(-240.0, 0.0), Vector2(-280.0, 0.0),
+		Vector2(0.0, -40.0), Vector2(0.0, -80.0), Vector2(0.0, -120.0), Vector2(0.0, -160.0),
+		Vector2(0.0, 40.0), Vector2(0.0, 80.0), Vector2(0.0, 120.0),
+		Vector2(-120.0, -80.0), Vector2(-160.0, -100.0), Vector2(-200.0, -60.0),
+		Vector2(-120.0, 60.0), Vector2(-180.0, 80.0),
 	]
 	for d in deltas:
 		var next: Vector2 = pos + d
@@ -1289,6 +1336,17 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 		next.y = clampf(next.y, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
 		if not _hits_spot(Rect2(next, box.size)):
 			return next
+	## Last resort: park just left of every spot that intersects the default seat.
+	var clear_x: float = pos.x
+	for s in _spots:
+		if s is Rect2 and trial.intersects(s):
+			clear_x = minf(clear_x, (s as Rect2).position.x - box.size.x - 16.0)
+	if clear_x < pos.x - 4.0:
+		var forced := Vector2(clampf(clear_x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0)), pos.y)
+		if not _hits_spot(Rect2(forced, box.size)):
+			return forced
+		forced.y = clampf(forced.y - 100.0, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+		return forced
 	return pos
 
 
@@ -1345,20 +1403,27 @@ func _lock_talk_body(vp: Vector2) -> void:
 		return
 	var font_px: int = 12 if _tiny else 20
 	var col_w: float = _talk_text_width(vp)
+	## Keep font ≥ 18 when keyword chips are present so img chips cannot crush letters.
+	_body_font_px = font_px
 	var painted: String = _paint_on_paper(_type_full)
+	var has_chip: bool = painted.find("[img=") >= 0
 	var est: float = _bbcode_wrap_height(painted, col_w, font_px) if _type_full != "" else 0.0
 	var cap: float = maxf(160.0, vp.y - 28.0)
 	var chrome: float = 28.0 + 28.0 + 24.0 + 18.0
 	if _wait_shows_next(wait):
 		chrome += 64.0
 	var room: float = maxf(48.0, cap - chrome)
-	## Prefer a slightly smaller font over a scroll box that looks like clipped text.
-	if not _tiny and est > room and font_px > 16:
-		font_px = 16
+	## Prefer a wider column (already in _talk_outer_width) over shrinking past chip size.
+	var min_font: int = 18 if has_chip else 16
+	if not _tiny and est > room and font_px > min_font:
+		font_px = min_font
+		_body_font_px = font_px
 		_body.add_theme_font_size_override("normal_font_size", font_px)
 		_body.add_theme_font_size_override("bold_font_size", font_px)
+		painted = _paint_on_paper(_type_full)
 		est = _bbcode_wrap_height(painted, col_w, font_px) if _type_full != "" else 0.0
 	elif not _tiny:
+		_body_font_px = 20
 		_body.add_theme_font_size_override("normal_font_size", 20)
 		_body.add_theme_font_size_override("bold_font_size", 20)
 	var key: String = "%s|%d|%d|%s" % [_type_full, int(col_w), font_px, str(_wait_shows_next(wait))]
