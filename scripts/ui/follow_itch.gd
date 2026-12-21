@@ -53,6 +53,25 @@ static func make_row(width: float, line_color: Color, on_open: Callable = Callab
 	b.text = COPY.text("playtest.follow.button", "Follow on itch")
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UX.dress_small_button(b, 180)
+	## Polish: Follow button on the shared plank (half size for the 32 px row) instead of the dark rounded button.
+	const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
+	PLANK_CARD.dress_button(b, 180.0, false, 15)
+	b.custom_minimum_size = Vector2(180, 32)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := b.get_theme_stylebox(state)
+		if sb is StyleBoxTexture:
+			var hp: String = (sb.texture.resource_path as String).replace(".png", "_half.png")
+			if ResourceLoader.exists(hp):
+				sb.texture = load(hp) as Texture2D
+				sb.texture_margin_left = 8
+				sb.texture_margin_right = 8
+				sb.texture_margin_top = 8
+				sb.texture_margin_bottom = 10
+			sb.content_margin_left = 10
+			sb.content_margin_right = 10
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 6
+	b.add_theme_constant_override("outline_size", 0)
 	b.pressed.connect(func() -> void:
 		open()
 		if on_open.is_valid():

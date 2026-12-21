@@ -53,6 +53,17 @@ func setup() -> void:
 	_field.add_theme_font_size_override("font_size", 28)
 	_field.add_theme_color_override("font_color", KIT.INK)
 	_field.add_theme_color_override("font_placeholder_color", KIT.MUTED)
+	## Polish: code field in the journal search-box look (cream paper, square ink border) instead of the default grey box.
+	_field.add_theme_color_override("caret_color", KIT.INK)
+	for state in ["normal", "focus", "read_only"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("f3e6c8")
+		sb.border_color = KIT.MUTED_INK if state == "normal" else Color("8a5a2e")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(0)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		_field.add_theme_stylebox_override(state, sb)
 	_field.text_changed.connect(_on_text_changed)
 	_field.text_submitted.connect(func(_t: String) -> void:
 		_try_submit()

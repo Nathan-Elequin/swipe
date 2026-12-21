@@ -16,6 +16,9 @@ const MEASURE_PX := 18
 const CALM := Color(0.0, 0.0, 0.0, 0.82)
 ## The next Spin would take the last HP.
 const ALARM := Color(0.42, 0.06, 0.06, 0.92)
+## Polish: the Next Spin strip sits on the shared tooltip parchment, like the chain strip.
+const PAPER := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+var _paper: StyleBoxTexture = null
 
 
 ## `wheel` is the wheel's rect on screen; `left_edge` is the first free x in that gutter.
@@ -29,6 +32,31 @@ func show_line(line: String, alarm: bool, wheel: Rect2, left_edge: float) -> voi
 	if _style != null:
 		_style.bg_color = ALARM if alarm else CALM
 	show_hold(line, "alarm" if alarm else "calm")
+	_dress_paper(alarm)
+
+
+func _dress_paper(alarm: bool) -> void:
+	if not ResourceLoader.exists(PAPER):
+		return
+	if _paper == null:
+		_paper = StyleBoxTexture.new()
+		_paper.texture = load(PAPER) as Texture2D
+		_paper.texture_margin_left = 12
+		_paper.texture_margin_right = 12
+		_paper.texture_margin_top = 12
+		_paper.texture_margin_bottom = 12
+		_paper.content_margin_left = 28
+		_paper.content_margin_right = 28
+		_paper.content_margin_top = 10
+		_paper.content_margin_bottom = 10
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	## Alarm: the paper turns warm red, ink stays dark.
+	_paper.modulate_color = Color(1.0, 0.62, 0.55) if alarm else Color.WHITE
+	add_theme_stylebox_override("panel", _paper)
+	if _label != null:
+		_label.font_color = Color("3a2414")
+		if _label.has_method("set_outline"):
+			_label.set_outline(Color("100e0c"), 0)
 
 
 func place(line: String, wheel: Rect2, left_edge: float) -> void:

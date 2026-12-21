@@ -380,6 +380,13 @@ func _build_talk(art) -> void:
 
 
 func _style_btn(b: Button, fill: Color, rim: Color) -> void:
+	## Polish: talk-box Next / Back on the shared plank instead of the cream pill.
+	const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
+	if ResourceLoader.exists("res://assets/ui/button/btn_plank_normal.png"):
+		PLANK_CARD.dress_button(b, b.custom_minimum_size.x, false, 26)
+		b.custom_minimum_size = Vector2(210, 58)
+		b.add_theme_constant_override("outline_size", 0)
+		return
 	b.add_theme_color_override("font_color", Color("1c120c"))
 	b.add_theme_color_override("font_hover_color", Color("100e0c"))
 	b.add_theme_color_override("font_outline_color", Color("fff3d6"))

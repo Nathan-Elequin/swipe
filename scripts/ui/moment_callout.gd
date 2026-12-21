@@ -14,6 +14,7 @@ var _plate: ColorRect
 var _rim: ColorRect
 var _label: Label
 var _tw: Tween = null
+var _paper: bool = false
 
 
 func setup() -> void:
@@ -37,13 +38,34 @@ func setup() -> void:
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
 	add_child(_plate)
+	## Polish: moment / Boss rule / cheer banner on the shared tooltip parchment instead of flat rects.
+	const PAPER := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+	if ResourceLoader.exists(PAPER):
+		_rim.visible = false
+		_plate.visible = false
+		var paper := NinePatchRect.new()
+		paper.name = "Paper"
+		paper.texture = load(PAPER) as Texture2D
+		paper.patch_margin_left = 12
+		paper.patch_margin_right = 12
+		paper.patch_margin_top = 12
+		paper.patch_margin_bottom = 12
+		paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(paper)
+		_paper = true
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", 24)
 	_label.add_theme_color_override("font_color", Color("f3dc9a"))
 	_label.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_label.add_theme_constant_override("outline_size", 3)
+	if _paper:
+		_label.add_theme_color_override("font_color", Color("3a2414"))
+		_label.add_theme_constant_override("outline_size", 0)
+	else:
+		_label.add_theme_constant_override("outline_size", 3)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_label)

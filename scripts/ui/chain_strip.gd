@@ -18,6 +18,7 @@ const TOP_Y := 58.0
 var steps = CHAIN_STEPS.new()
 var _box: PanelContainer
 var _rows: VBoxContainer
+var _paper: bool = false
 var _rail: Control = null
 var _lingering: bool = false
 var _tw: Tween = null
@@ -38,7 +39,19 @@ func setup(rail: Control = null) -> void:
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(PAD)
-	_box.add_theme_stylebox_override("panel", sb)
+	## Polish: chain strip on the shared tooltip parchment instead of a flat dark box.
+	const PAPER := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+	if ResourceLoader.exists(PAPER):
+		var pb := StyleBoxTexture.new()
+		pb.texture = load(PAPER) as Texture2D
+		for m in ["left", "right", "top", "bottom"]:
+			pb.set("texture_margin_" + m, 12)
+		pb.set_content_margin_all(PAD)
+		_box.add_theme_stylebox_override("panel", pb)
+		_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_paper = true
+	else:
+		_box.add_theme_stylebox_override("panel", sb)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
 	_rows = VBoxContainer.new()
@@ -99,9 +112,9 @@ func _refresh() -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(WIDTH - PAD * 2.0, 0)
 		l.add_theme_font_size_override("font_size", ROW_FONT)
-		l.add_theme_color_override("font_color", Color("f0e6d8"))
+		l.add_theme_color_override("font_color", Color("3a2414") if _paper else Color("f0e6d8"))
 		l.add_theme_color_override("font_outline_color", Color("100e0c"))
-		l.add_theme_constant_override("outline_size", 3)
+		l.add_theme_constant_override("outline_size", 0 if _paper else 3)
 		_rows.add_child(l)
 	while _rows.get_child_count() > texts.size():
 		var extra: Node = _rows.get_child(_rows.get_child_count() - 1)
