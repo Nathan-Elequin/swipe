@@ -26,6 +26,9 @@ const MIN_HIGHLIGHT_PX := 48.0
 const MAX_HIGHLIGHT_W := 280.0
 const MAX_HIGHLIGHT_H := 220.0
 const SCREEN_MARGIN := 10.0
+## Tutorial ink grows the drawn ring by up to 24px — reserve that so the
+## visible gold edge stays on-screen after clamp (B11 deck top bleed).
+const RING_DRAW_PAD := 24.0
 const AVOID_CLEAR_PX := 8.0
 ## Leader / dashed shafts: keep short beside the target unless the beat opts in.
 const LEADER_MAX_LEN := 160.0
@@ -84,6 +87,10 @@ static func place_hand(
 	var tip_local := fingertip_offset
 	if tip_local.length() < 0.5:
 		tip_local = FINGERTIP_LOCAL
+	## Skip avoids that wrap the teach target (e.g. full Take arc when teaching
+	## the Take word) — otherwise every seat hard-rejects and the glove falls
+	## onto a hand card (B43.2).
+	var avoids: Array = _avoids_foreign_to_target(avoid_rects, target)
 	var side_key := _normalize_side(prefer_side)
 	var candidates: Array = []
 	if side_key != "":
@@ -103,7 +110,7 @@ static func place_hand(
 		var bob_amp: float = 0.0 if reduce_motion else bob_travel
 		bob_amp = _safe_bob_amp(pos, rot, tip_local, psize, target, approach, bob_amp)
 		var ptr_rect := pointer_rect_at(pos, psize, rot, bob_amp, approach)
-		var score := _score_hand(ptr_rect, tip, target, view, avoid_rects, approach, view_center, s == side_key)
+		var score := _score_hand(ptr_rect, tip, target, view, avoids, approach, view_center, s == side_key)
 		if score > best_score:
 			best_score = score
 			best = {
@@ -130,7 +137,7 @@ static func place_hand(
 			"pointer_rect": pointer_rect_at(pos2, psize, rot2, 0.0, fallback_approach),
 		}
 	## Last resort: if every scored seat was rejected, still nudge the winner on-screen.
-	best = _nudge_hand_on_screen(best, psize, tip_local, target, view, avoid_rects)
+	best = _nudge_hand_on_screen(best, psize, tip_local, target, view, avoids)
 	return best
 
 
@@ -438,6 +445,9 @@ static func _score_hand(
 			score += 28.0
 		else:
 			score -= 18.0
+	## Targets just above the hand row: never prefer "below" (parks on cards).
+	if target.end.y > view.end.y - 280.0 and approach.y < -0.35:
+		score -= 55.0
 	## Free space: distance from pointer to viewport edges.
 	score += minf(ptr_rect.position.x - view.position.x, view.end.x - ptr_rect.end.x) * 0.15
 	score += minf(ptr_rect.position.y - view.position.y, view.end.y - ptr_rect.end.y) * 0.15
@@ -447,7 +457,7 @@ static func _score_hand(
 		var ar: Rect2 = a
 		if ar.size.x < 4.0 or ar.size.y < 4.0:
 			continue
-		## Hard reject: never park the hand on Nib's panel, chips, or labels.
+		## Hard reject: never park the hand on Nib's panel, chips, cards, or labels.
 		if ptr_rect.intersects(ar):
 			return -85000.0
 		if ar.has_point(tip):
@@ -473,6 +483,12 @@ static func _hug_target(target: Rect2, max_w: float, max_h: float) -> Rect2:
 	var r := _valid_target(target)
 	if r.size.x <= max_w and r.size.y <= max_h:
 		return r
+	## Wide short bars (hotbar row): never center-crop into a single-card box.
+	## Keep the full width; only clamp height. Screen clamp happens in fit.
+	if r.size.x > max_w * 1.25 and r.size.y <= max_h * 1.15:
+		var h_bar: float = minf(r.size.y, max_h)
+		var cy_bar: float = r.get_center().y
+		return Rect2(r.position.x, cy_bar - h_bar * 0.5, r.size.x, h_bar)
 	var cx: float = r.get_center().x
 	var cy: float = r.get_center().y
 	var w: float = minf(r.size.x, max_w)
@@ -491,48 +507,177 @@ static func _hug_target(target: Rect2, max_w: float, max_h: float) -> Rect2:
 	return Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
 
 
-static func _nudge_highlight_clear_of_avoids(hi: Rect2, view: Rect2, avoid_rects: Array) -> Rect2:
-	var out: Rect2 = hi
-	for _pass in 4:
-		var moved := false
-		for a in avoid_rects:
-			if typeof(a) != TYPE_RECT2:
+## Avoids that wrap the teach target are not "foreign" — do not shove the box
+## off a hand card just because the hotbar contains it.
+static func _avoids_foreign_to_target(avoid_rects: Array, target: Rect2) -> Array:
+	var out: Array = []
+	var core: Rect2 = _valid_target(target)
+	var center: Vector2 = core.get_center()
+	for a in avoid_rects:
+		if typeof(a) != TYPE_RECT2:
+			continue
+		var ar: Rect2 = a
+		if ar.size.x < 8.0 or ar.size.y < 8.0:
+			continue
+		if ar.has_point(center):
+			continue
+		## Heavy overlap with the teach target → treat as the same surface.
+		var overlap: Rect2 = ar.intersection(core)
+		if overlap.size.x > 0.0 and overlap.size.y > 0.0:
+			var cover: float = (overlap.size.x * overlap.size.y) / maxf(1.0, core.size.x * core.size.y)
+			if cover >= 0.45:
 				continue
-			var ar: Rect2 = a
-			if ar.size.x < 8.0 or ar.size.y < 8.0:
-				continue
-			if not out.intersects(ar):
-				continue
-			## Slide the smaller highlight clear; prefer the axis with more room.
-			var clear: float = AVOID_CLEAR_PX
-			var left: float = ar.position.x - out.size.x - clear
-			var right: float = ar.end.x + clear
-			var up: float = ar.position.y - out.size.y - clear
-			var down: float = ar.end.y + clear
-			var options: Array = [
-				Vector2(left, out.position.y),
-				Vector2(right, out.position.y),
-				Vector2(out.position.x, up),
-				Vector2(out.position.x, down),
-			]
-			var best_pos: Vector2 = out.position
-			var best_pen := INF
-			for opt in options:
-				var trial := Rect2(opt, out.size)
-				trial = clamp_rect_on_screen(trial, view, SCREEN_MARGIN)
-				var pen: float = 0.0
-				if trial.intersects(ar):
-					pen += 1000.0
-				pen += absf(trial.position.x - out.position.x) + absf(trial.position.y - out.position.y)
-				if pen < best_pen:
-					best_pen = pen
-					best_pos = trial.position
-			if best_pos != out.position:
-				out.position = best_pos
-				moved = true
-		if not moved:
-			break
+		out.append(ar)
 	return out
+
+
+static func _highlight_covers_target(hi: Rect2, target: Rect2) -> bool:
+	var core: Rect2 = _valid_target(target)
+	if hi.size.x < 4.0 or hi.size.y < 4.0:
+		return false
+	if hi.has_point(core.get_center()):
+		return true
+	var overlap: Rect2 = hi.intersection(core)
+	if overlap.size.x <= 0.0 or overlap.size.y <= 0.0:
+		return false
+	var cover: float = (overlap.size.x * overlap.size.y) / maxf(1.0, core.size.x * core.size.y)
+	return cover >= 0.55
+
+
+## Clamp on-screen while keeping the teach target covered. Prefer shrinking from
+## the far edges over translating the box onto a different element.
+static func _anchor_highlight_on_screen(hi: Rect2, target: Rect2, view: Rect2, margin: float) -> Rect2:
+	var core: Rect2 = _valid_target(target)
+	var out: Rect2 = hi
+	var m: float = maxf(0.0, margin)
+	var safe := Rect2(view.position + Vector2(m, m), view.size - Vector2(m, m) * 2.0)
+	if safe.size.x < 32.0 or safe.size.y < 32.0:
+		return clamp_rect_on_screen(out, view, SCREEN_MARGIN)
+	## First: if the box sticks out, shrink toward the target center.
+	if out.position.x < safe.position.x:
+		var cut: float = safe.position.x - out.position.x
+		out.position.x = safe.position.x
+		out.size.x = maxf(min_px_for_anchor(core), out.size.x - cut)
+	if out.position.y < safe.position.y:
+		var cut_y: float = safe.position.y - out.position.y
+		out.position.y = safe.position.y
+		out.size.y = maxf(min_px_for_anchor(core), out.size.y - cut_y)
+	if out.end.x > safe.end.x:
+		out.size.x = maxf(min_px_for_anchor(core), safe.end.x - out.position.x)
+	if out.end.y > safe.end.y:
+		out.size.y = maxf(min_px_for_anchor(core), safe.end.y - out.position.y)
+	## Keep covering the on-screen part of the target.
+	var visible_core: Rect2 = core.intersection(safe)
+	if visible_core.size.x < 4.0 or visible_core.size.y < 4.0:
+		## Target itself is off-screen — park a small box on the nearest safe edge
+		## that still faces the target (deck face clipped by the top).
+		visible_core = Rect2(
+			Vector2(
+				clampf(core.get_center().x - 40.0, safe.position.x, safe.end.x - 80.0),
+				clampf(core.get_center().y - 40.0, safe.position.y, safe.end.y - 80.0)
+			),
+			Vector2(80.0, 80.0)
+		)
+	if not out.encloses(visible_core) and not out.has_point(visible_core.get_center()):
+		## Expand/shift minimally so the visible core is inside, then re-clamp size.
+		out = out.merge(visible_core)
+		if out.size.x > MAX_HIGHLIGHT_W:
+			var cx: float = visible_core.get_center().x
+			out.position.x = cx - MAX_HIGHLIGHT_W * 0.5
+			out.size.x = MAX_HIGHLIGHT_W
+		if out.size.y > MAX_HIGHLIGHT_H:
+			var cy: float = visible_core.get_center().y
+			out.position.y = cy - MAX_HIGHLIGHT_H * 0.5
+			out.size.y = MAX_HIGHLIGHT_H
+		out = clamp_rect_on_screen(out, view, m)
+		## Ensure center still lands inside after clamp.
+		if not out.has_point(visible_core.get_center()):
+			out.position = visible_core.get_center() - out.size * 0.5
+			out = clamp_rect_on_screen(out, view, m)
+	return out
+
+
+static func min_px_for_anchor(target: Rect2) -> float:
+	return maxf(32.0, minf(MIN_HIGHLIGHT_PX, minf(target.size.x, target.size.y)))
+
+
+## Clip overlapping edges of foreign avoids (Nib talk) without leaving the target.
+static func _clip_highlight_clear_of_avoids(
+	hi: Rect2,
+	target: Rect2,
+	view: Rect2,
+	avoid_rects: Array,
+	margin: float
+) -> Rect2:
+	var out: Rect2 = hi
+	var core: Rect2 = _valid_target(target)
+	for a in avoid_rects:
+		if typeof(a) != TYPE_RECT2:
+			continue
+		var ar: Rect2 = a
+		if ar.size.x < 8.0 or ar.size.y < 8.0:
+			continue
+		if not out.intersects(ar):
+			continue
+		## Try each edge clip; keep the first that clears the avoid and still covers target.
+		var trials: Array = []
+		## Clip bottom of hi (avoid is below).
+		if ar.position.y < out.end.y and ar.end.y >= out.end.y - 2.0:
+			var h: float = maxf(min_px_for_anchor(core), ar.position.y - AVOID_CLEAR_PX - out.position.y)
+			trials.append(Rect2(out.position, Vector2(out.size.x, h)))
+		## Clip top of hi (avoid is above).
+		if ar.end.y > out.position.y and ar.position.y <= out.position.y + 2.0:
+			var top: float = ar.end.y + AVOID_CLEAR_PX
+			var h2: float = maxf(min_px_for_anchor(core), out.end.y - top)
+			trials.append(Rect2(Vector2(out.position.x, top), Vector2(out.size.x, h2)))
+		## Clip right.
+		if ar.position.x < out.end.x and ar.end.x >= out.end.x - 2.0:
+			var w: float = maxf(min_px_for_anchor(core), ar.position.x - AVOID_CLEAR_PX - out.position.x)
+			trials.append(Rect2(out.position, Vector2(w, out.size.y)))
+		## Clip left.
+		if ar.end.x > out.position.x and ar.position.x <= out.position.x + 2.0:
+			var left: float = ar.end.x + AVOID_CLEAR_PX
+			var w2: float = maxf(min_px_for_anchor(core), out.end.x - left)
+			trials.append(Rect2(Vector2(left, out.position.y), Vector2(w2, out.size.y)))
+		## Small translate options that still cover the target center.
+		var center: Vector2 = core.get_center()
+		for delta in [
+			Vector2(-(out.end.x - ar.position.x + AVOID_CLEAR_PX), 0.0),
+			Vector2(ar.end.x + AVOID_CLEAR_PX - out.position.x, 0.0),
+			Vector2(0.0, -(out.end.y - ar.position.y + AVOID_CLEAR_PX)),
+			Vector2(0.0, ar.end.y + AVOID_CLEAR_PX - out.position.y),
+		]:
+			var shifted := Rect2(out.position + delta, out.size)
+			shifted = clamp_rect_on_screen(shifted, view, margin)
+			trials.append(shifted)
+		var best: Rect2 = out
+		var found := false
+		for trial in trials:
+			var t: Rect2 = trial
+			if t.size.x < 8.0 or t.size.y < 8.0:
+				continue
+			if not _highlight_covers_target(t, core):
+				continue
+			if t.intersects(ar):
+				continue
+			## Prefer the trial closest to the original (minimal move/shrink).
+			if not found or _rect_shift_cost(t, out) < _rect_shift_cost(best, out):
+				best = t
+				found = true
+		if found:
+			out = best
+		## If nothing clears the avoid while covering the target, keep covering
+		## the target — Nib can slide via talk placement instead.
+	return out
+
+
+static func _rect_shift_cost(a: Rect2, b: Rect2) -> float:
+	return (
+		absf(a.position.x - b.position.x)
+		+ absf(a.position.y - b.position.y)
+		+ absf(a.size.x - b.size.x)
+		+ absf(a.size.y - b.size.y)
+	)
 
 
 static func _nudge_hand_on_screen(
@@ -560,19 +705,58 @@ static func _nudge_hand_on_screen(
 		dy = view.position.y + SCREEN_MARGIN - ptr.position.y
 	elif ptr.end.y > view.end.y - SCREEN_MARGIN:
 		dy = view.end.y - SCREEN_MARGIN - ptr.end.y
-	if dx == 0.0 and dy == 0.0:
-		return out
-	pos += Vector2(dx, dy)
-	ptr = pointer_rect_at(pos, psize, rot, bob, approach)
+	if dx != 0.0 or dy != 0.0:
+		pos += Vector2(dx, dy)
+		ptr = pointer_rect_at(pos, psize, rot, bob, approach)
 	## If the nudge put the glove on the target, step back along approach.
 	if ptr.intersects(target) and approach.length() > 0.001:
 		pos -= approach.normalized() * maxf(12.0, _edge_gap_for(target) + 8.0)
 		ptr = pointer_rect_at(pos, psize, rot, bob, approach)
+	## If every scored seat still hit an avoid (common above the hand row), try
+	## short steps in cardinal directions until the glove clears cards / Nib.
+	if _hand_hits_avoids(ptr, fingertip_world(pos, rot, tip_local), avoid_rects):
+		var best_pos: Vector2 = pos
+		var best_ptr: Rect2 = ptr
+		var cleared := false
+		for dir in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-0.7, -0.7), Vector2(0.7, -0.7)]:
+			var trial_pos: Vector2 = pos
+			var trial_ptr: Rect2 = ptr
+			for _i in 14:
+				trial_pos += dir.normalized() * 10.0
+				trial_ptr = pointer_rect_at(trial_pos, psize, rot, bob, approach)
+				## Stay on-screen and outside the teach target.
+				if not view.encloses(trial_ptr.grow(-1.0)) and not view.intersects(trial_ptr):
+					break
+				if trial_ptr.intersects(target):
+					continue
+				if _hand_hits_avoids(trial_ptr, fingertip_world(trial_pos, rot, tip_local), avoid_rects):
+					continue
+				best_pos = trial_pos
+				best_ptr = trial_ptr
+				cleared = true
+				break
+			if cleared:
+				break
+		if cleared:
+			pos = best_pos
+			ptr = best_ptr
 	out["position"] = pos
 	out["tip"] = fingertip_world(pos, rot, tip_local)
 	out["pointer_rect"] = ptr
 	out["bob_amp"] = _safe_bob_amp(pos, rot, tip_local, psize, target, approach, bob)
 	return out
+
+
+static func _hand_hits_avoids(ptr: Rect2, tip: Vector2, avoid_rects: Array) -> bool:
+	for a in avoid_rects:
+		if typeof(a) != TYPE_RECT2:
+			continue
+		var ar: Rect2 = a
+		if ar.size.x < 4.0 or ar.size.y < 4.0:
+			continue
+		if ptr.intersects(ar) or ar.has_point(tip):
+			return true
+	return false
 
 
 static func _segment_crosses_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
@@ -701,9 +885,9 @@ static func highlight_rect(target: Rect2, pad: float = HIGHLIGHT_PAD, min_px: fl
 
 
 ## Shared teach-box rule for every tutorial beat and Nib lesson:
-## - fully on screen with SCREEN_MARGIN
-## - hugs the target (caps oversized wheel / panel rects)
-## - nudged clear of Nib talk, hand row, and other avoid rects when possible
+## - hugs the teach target (never relocates onto a different element)
+## - fully on screen including the drawn ring grow (RING_DRAW_PAD)
+## - may shrink / clip to clear Nib, but only while still covering the target
 static func fit_highlight(
 	target: Rect2,
 	viewport_rect: Rect2 = Rect2(),
@@ -716,11 +900,22 @@ static func fit_highlight(
 	var view := viewport_rect
 	if view.size.x < 8.0 or view.size.y < 8.0:
 		view = Rect2(Vector2.ZERO, DESIGN_VIEW)
-	var hug: Rect2 = _hug_target(target, max_w, max_h)
+	var core: Rect2 = _valid_target(target)
+	var hug: Rect2 = _hug_target(core, max_w, max_h)
 	var hi: Rect2 = highlight_rect(hug, pad, min_px)
-	hi = clamp_rect_on_screen(hi, view, SCREEN_MARGIN)
-	hi = _nudge_highlight_clear_of_avoids(hi, view, avoid_rects)
-	hi = clamp_rect_on_screen(hi, view, SCREEN_MARGIN)
+	## Edge reserve covers the ink ring grow so the visible gold stays on-screen.
+	var edge: float = SCREEN_MARGIN + RING_DRAW_PAD
+	hi = _anchor_highlight_on_screen(hi, core, view, edge)
+	## Only avoid foreign chrome (e.g. Nib). Skip avoids that contain the target
+	## itself (hand row when teaching a hand card, etc.).
+	var foreign: Array = _avoids_foreign_to_target(avoid_rects, core)
+	hi = _clip_highlight_clear_of_avoids(hi, core, view, foreign, edge)
+	hi = _anchor_highlight_on_screen(hi, core, view, edge)
+	## Absolute rule: if we somehow lost the target, fall back to a padded
+	## on-screen cover of the target alone — never a relocated empty box.
+	if not _highlight_covers_target(hi, core):
+		hi = highlight_rect(_hug_target(core, max_w, max_h), pad, min_px)
+		hi = _anchor_highlight_on_screen(hi, core, view, edge)
 	return hi
 
 
@@ -749,6 +944,11 @@ static func clamp_rect_on_screen(r: Rect2, viewport_rect: Rect2, margin: float =
 	out.position.x = clampf(out.position.x, view.position.x + m, maxf(view.position.x + m, view.end.x - m - out.size.x))
 	out.position.y = clampf(out.position.y, view.position.y + m, maxf(view.position.y + m, view.end.y - m - out.size.y))
 	return out
+
+
+## True when the highlight still teaches `target` (center inside, or most of it covered).
+static func highlight_covers_target(hi: Rect2, target: Rect2) -> bool:
+	return _highlight_covers_target(hi, target)
 
 
 ## True when a leader / dashed shaft from→to is short enough and does not cross
