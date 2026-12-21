@@ -2328,6 +2328,17 @@ func slice_rect(i: int) -> Rect2:
 	return _slice_global_rect(i)
 
 
+## Tight teach target for a monster seat: sprite + name tag + badges, not the
+## whole pie-slice AABB that also covers the hub / player (tutorial B23…).
+func slice_teach_rect(i: int) -> Rect2:
+	var hug: Rect2 = slice_avoid_global(i)
+	if hug.size.x >= 8.0 and hug.size.y >= 8.0:
+		return hug.grow(6.0)
+	## Fallback: a small box around the portrait when spoke data is missing.
+	var port: Vector2 = slice_portrait_global(i)
+	return Rect2(port - Vector2(56.0, 72.0), Vector2(112.0, 144.0))
+
+
 ## Ability sentence on the hover plate for this seat, or the call name on the name tag.
 func callout_ability_rect(i: int) -> Rect2:
 	for card in _ability_cards:

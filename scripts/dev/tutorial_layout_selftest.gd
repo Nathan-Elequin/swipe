@@ -1,6 +1,6 @@
 extends SceneTree
-## Tutorial layout helpers: gold rings must not bisect Nib's talk box, and ATK
-## must never be the player-facing keyword form.
+## Shared tutorial / Nib placement rules: gold rings stay on-screen and clear of
+## Nib; fingers stay off labels; long leaders across the play area are rejected.
 ## Run: godot --headless --path . --script res://scripts/dev/tutorial_layout_selftest.gd
 ## Expect: TUTORIAL_LAYOUT_OK
 
@@ -17,6 +17,7 @@ func _init() -> void:
 func _run() -> void:
 	var failed := false
 	var rows: Array = []
+	var view := Rect2(Vector2.ZERO, Vector2(1680.0, 1040.0))
 
 	## Keyword paint: "Atk" / "atk" become "Attack", never "ATK".
 	var painted: String = UxStyle.paint("Atk 3, or Atk 1 and Keep this item", true)
@@ -33,10 +34,11 @@ func _run() -> void:
 	var move_paint: String = UxStyle.paint(unwrapped, true, "#7a2408", "", false, true, true, PackedStringArray(["move", "spin"]), PackedStringArray(), true)
 	failed = _check(rows, failed, "paint.move_after_strip", move_paint.find("Move") >= 0) or failed
 
-	## Highlight pad on a wheel-sized rect stays readable but not enormous.
+	## Wheel-sized raw rect hugs down to the shared max (not a tall pie AABB).
 	var wheel := Rect2(400, 80, 880, 880)
-	var hi: Rect2 = P.highlight_rect(wheel, 2.0)
-	failed = _check(rows, failed, "wheel.highlight_finite", hi.size.x > 8.0 and hi.size.y > 8.0) or failed
+	var hi: Rect2 = P.fit_highlight(wheel, view, [])
+	failed = _check(rows, failed, "wheel.highlight_hugs", hi.size.x <= P.MAX_HIGHLIGHT_W + 1.0 and hi.size.y <= P.MAX_HIGHLIGHT_H + 1.0) or failed
+	failed = _check(rows, failed, "wheel.highlight_on_screen", view.encloses(hi.grow(-0.5))) or failed
 
 	## Talk box vs move-arc overlap: a right-side arc through Nib must be detectable.
 	var talk := Rect2(1200, 240, 80, 180)
@@ -73,13 +75,43 @@ func _run() -> void:
 	failed = _check(rows, failed, "plate.clip_clears_hand", clipped.end.y <= hand_top + 0.01) or failed
 
 	## Deck teach near the top edge must clamp fully on-screen (B11).
-	var view := Rect2(Vector2.ZERO, Vector2(1680.0, 1040.0))
 	var deck_face := Rect2(1420, -8.0, 180.0, 120.0)
-	var pad := 8.0
-	var m_top: float = maxf(10.0, pad + 4.0)
-	if deck_face.position.y < view.position.y + m_top:
-		deck_face.position.y = view.position.y + m_top
-	failed = _check(rows, failed, "deck_clamp.on_screen", deck_face.position.y >= view.position.y + m_top - 0.01) or failed
+	var deck_hi: Rect2 = P.fit_highlight(deck_face, view, [nib])
+	failed = _check(rows, failed, "deck_clamp.on_screen", deck_hi.position.y >= view.position.y + P.SCREEN_MARGIN - 0.01) or failed
+	failed = _check(rows, failed, "deck_clamp.clears_nib", not deck_hi.intersects(nib)) or failed
+
+	## Finger beside a small Take box must not cover the box (label).
+	var take_hi: Rect2 = P.fit_highlight(take_box, view, [hand, nib])
+	var hand_place: Dictionary = P.place_hand(
+		take_hi,
+		P.default_glove_size(),
+		P.default_fingertip(),
+		view,
+		[hand, nib],
+		"left",
+		true,
+		0.0
+	)
+	var ptr: Rect2 = hand_place.get("pointer_rect", Rect2())
+	failed = _check(rows, failed, "take_finger.on_screen", view.encloses(ptr.grow(-0.5))) or failed
+	failed = _check(rows, failed, "take_finger.clear_of_label", not ptr.intersects(take_hi)) or failed
+
+	## Long diagonal across the play area is rejected (bot_06 Nib lesson).
+	var nib_edge := Vector2(1200.0, 520.0)
+	var knife := Vector2(420.0, 860.0)
+	failed = _check(rows, failed, "leader.reject_cross_play", not P.leader_path_ok(nib_edge, knife, view)) or failed
+	## Short glove→tip beside a card is allowed.
+	var near_a := Vector2(500.0, 880.0)
+	var near_b := Vector2(540.0, 900.0)
+	failed = _check(rows, failed, "leader.allow_short", P.leader_path_ok(near_a, near_b, view)) or failed
+
+	## Spotlight with allow_leader=false leaves from_line unset (no cross-wheel shaft).
+	var spot: Dictionary = P.place_spotlight(card, view, nib, [hand], "", true, false)
+	var fl = spot.get("from_line", Vector2.INF)
+	failed = _check(rows, failed, "spotlight.no_default_leader", typeof(fl) != TYPE_VECTOR2 or fl.x > 100000.0) or failed
+	var spot_hi: Rect2 = spot.get("highlight", Rect2())
+	failed = _check(rows, failed, "spotlight.highlight_on_screen", view.encloses(spot_hi.grow(-0.5))) or failed
+	failed = _check(rows, failed, "spotlight.highlight_clears_nib", not spot_hi.intersects(nib)) or failed
 
 	for line in rows:
 		print(line)
