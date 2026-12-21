@@ -8756,8 +8756,15 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.victory.line",
-			"text": "You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together.",
+			"text": "You made it further than almost anyone.",
 			"where": "BIG victory Nathan line"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.prize",
+			"text": "Your prize: a victory code. Then you and I design a new monster or item for the game.",
+			"where": "The Abyss prize, one wording for every place that promises it (victory screen; meant for the Abyss goal card and the intro talk too)"
 		},
 		{
 			"cat": "Playtest",
