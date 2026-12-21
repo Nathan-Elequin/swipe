@@ -287,6 +287,7 @@ check_gd held_map_launch_selftest.gd HELD_MAP_LAUNCH_OK                       # 
 check_gd export_exclude_preload_selftest.gd         # shipped scripts must not preload export-excluded paths
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
+check_gd log_words_selftest.gd LOG_WORDS_OK strict            # fight log lines read as plain sentences
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd next_spin_selftest.gd NEXT_SPIN_OK strict              # what the next Spin does for certain, and when it would finish you
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys

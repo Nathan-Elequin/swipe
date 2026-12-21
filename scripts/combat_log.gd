@@ -5,6 +5,7 @@ signal hover_changed(highlight: Dictionary)
 
 const UX := preload("res://scripts/ux_style.gd")
 const KEYWORD_STACK := preload("res://scripts/keyword_stack.gd")
+const LOG_WORDS := preload("res://scripts/ui/log_words.gd")
 
 const TAG := {
 	"on_click": {"hex": "#E8C36A", "tag": "You"},
@@ -16,8 +17,8 @@ const TAG := {
 	"on_place": {"hex": "#A3BE8C", "tag": "Placed"},
 	"on_bribe": {"hex": "#D19A66", "tag": "Bribe"},
 	"var": {"hex": "#C9A0FF", "tag": ""},
-	"atk": {"hex": "#E06C75", "tag": "ATK"},
-	"blk": {"hex": "#6BB3D9", "tag": "BLK"},
+	"atk": {"hex": "#E06C75", "tag": "Hit"},
+	"blk": {"hex": "#6BB3D9", "tag": "Block"},
 	"hp": {"hex": "#E8A0A0", "tag": "HP"},
 	"discard": {"hex": "#8A8178", "tag": "Gone"},
 	"keep": {"hex": "#A3BE8C", "tag": "Kept"},
@@ -121,6 +122,13 @@ func begin_proc(data: Dictionary) -> void:
 
 
 func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
+	## Players read plain sentences. The plain-text record (`_plain`, read by F2 feedback
+	## and the self-tests) keeps the game's own shorthand line.
+	var raw: String = _web_safe(msg)
+	msg = LOG_WORDS.plain(kind, msg)
+	if msg == "":
+		_plain.append(raw)
+		return
 	msg = _web_safe(msg)
 	if kind == "on_item_use" and not _stack.is_empty():
 		var host: VBoxContainer = _host()
@@ -133,7 +141,7 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 	_trim()
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
-	var line: String = ("%s %s" % [tag, _strip_bb(msg)]).strip_edges()
+	var line: String = ("%s %s" % [tag, _strip_bb(raw)]).strip_edges()
 	if line != "":
 		_plain.append(line)
 	# PR-A #38: new row slides 12px from left + 0.12 fade + 0.2s gold flash on key words.

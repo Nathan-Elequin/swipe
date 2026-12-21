@@ -2647,6 +2647,489 @@
 			"where": "Keyword tip body for Swap"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.bag_opens",
+			"text": "The bag opens.",
+			"where": "Fight log line. Bag item opens"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.bleed_hurts",
+			"text": "Bleed takes {1} HP. {2} left.",
+			"where": "Fight log line. Bleed hurts you. {1} lost, {2} HP left"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.block_gain",
+			"text": "You gain {1} Block. Now {2}.",
+			"where": "Fight log line. Your Block goes up. {1} gained, {2} total"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.block_now",
+			"text": "Your Block is {1}.",
+			"where": "Fight log line. Your Block right now"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cancel",
+			"text": "Cancelled.",
+			"where": "Fight log line. You backed out of an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cannot",
+			"text": "That can't be used right now.",
+			"where": "Fight log line. An item click did nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cannot_named",
+			"text": "{1} can't be used right now.",
+			"where": "Fight log line. A named item click did nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.choose_named",
+			"text": "Choose what {1} does.",
+			"where": "Fight log line. An item asks you to choose"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.copy",
+			"text": "You get a copy of {1}.",
+			"where": "Fight log line. An item copied into your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cut",
+			"text": "You bribe {1} off the wheel.",
+			"where": "Fight log line. A monster removed by a bribe"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.defeat",
+			"text": "The enemy is defeated.",
+			"where": "Fight log line. An item defeats the enemy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.defeated_count",
+			"text": "Monsters defeated so far: {1}.",
+			"where": "Fight log line. Running count of monsters defeated"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.draft_done",
+			"text": "The wheel is set.",
+			"where": "Fight log line. Drafting is over and the fight can start"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.draw_one",
+			"text": "You Draw 1.",
+			"where": "Fight log line. Completed Bounty draws one"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.dungeon_start",
+			"text": "Dungeon {1} begins.",
+			"where": "Fight log line. A dungeon starts. {1} is its number"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.dungeons_ended",
+			"text": "Dungeons finished: {1}.",
+			"where": "Fight log line. Running count of dungeons finished"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_cleared",
+			"text": "Dungeon cleared.",
+			"where": "Fight log line. The tutorial dungeon is won"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_dead",
+			"text": "You are out of HP.",
+			"where": "Fight log line. The run ends in defeat"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_drop_tokens",
+			"text": "{1} tokens are left behind.",
+			"where": "Fight log line. Tokens dropped on leaving"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_dungeon",
+			"text": "Dungeons cleared: {1}.",
+			"where": "Fight log line. A dungeon is won. {1} is the count"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_leave",
+			"text": "You climb home.",
+			"where": "Fight log line. You leave the mountain"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_attack_down",
+			"text": "The enemy loses {1} Attack. Now {2}.",
+			"where": "Fight log line. The enemy's Attack goes down"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_attack_zero",
+			"text": "The enemy's Attack drops to 0.",
+			"where": "Fight log line. The enemy's Attack is now 0"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_stats",
+			"text": "The enemy has {1} Attack and {2} HP.",
+			"where": "Fight log line. The enemy you face, its numbers"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.flee",
+			"text": "It Flees.",
+			"where": "Fight log line. The enemy Flees"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.gain",
+			"text": "You get {1}.",
+			"where": "Fight log line. An item joins your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.gain_marbles",
+			"text": "You get {1} Marbles.",
+			"where": "Fight log line. Marbles join your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hand_full",
+			"text": "Your hand is full. {1} is lost.",
+			"where": "Fight log line. An item could not fit in your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.heal_monster",
+			"text": "{2} heals {1}. Now {3} HP.",
+			"where": "Fight log line. A monster heals"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.heal_you",
+			"text": "You heal {1}. Now {2} HP.",
+			"where": "Fight log line. You heal"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hex_now",
+			"text": "Hex is now {1}.",
+			"where": "Fight log line. Hex count changes"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hidden",
+			"text": "-",
+			"where": "Fight log line. Bookkeeping lines a player never sees. Keep this a single dash"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_enemy",
+			"text": "You hit for {1}. The enemy has {2} HP left.",
+			"where": "Fight log line. Your hit on the enemy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_immune",
+			"text": "{1} shrugs it off.",
+			"where": "Fight log line. Your hit did nothing to this monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_named",
+			"text": "You hit {2} for {1}. {3} HP left.",
+			"where": "Fight log line. Your hit on a named monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_nothing",
+			"text": "Nothing there to hit.",
+			"where": "Fight log line. Your hit found no target"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_zero_named",
+			"text": "No damage to {1}.",
+			"where": "Fight log line. Your hit did no damage"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hp_now",
+			"text": "You have {1} HP.",
+			"where": "Fight log line. Your HP right now"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.into_soup",
+			"text": "{1} goes in the soup.",
+			"where": "Fight log line. An item goes in the soup pot"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.item_block",
+			"text": "{1}: {2} Block.",
+			"where": "Fight log line. An item's Block number"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.items_this_fight",
+			"text": "Items used this fight: {1}.",
+			"where": "Fight log line. Running count of items used"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.marble_made",
+			"text": "A Marble worth {1} rolls in.",
+			"where": "Fight log line. A Marble token joins your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.monster_hit",
+			"text": "Swing {1}: it attacks for {2}. Your Block soaks it first.",
+			"where": "Fight log line. The enemy swings at you. {1} is which swing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.monster_hit_pierce",
+			"text": "Swing {1}: it attacks for {2}. Block does not help.",
+			"where": "Fight log line. The enemy swings past your Block"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.no_attack_damage",
+			"text": "Its Attack does no damage.",
+			"where": "Fight log line. The enemy's Attack is ignored"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.no_hp_loss",
+			"text": "You lose no HP.",
+			"where": "Fight log line. A hit cost you nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.nothing_happens",
+			"text": "Nothing happens.",
+			"where": "Fight log line. A Spin effect found nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pass",
+			"text": "You pass on {1}.",
+			"where": "Fight log line. You turned down an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.petrified",
+			"text": "That item is Petrified.",
+			"where": "Fight log line. Clicked a Petrified item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pick",
+			"text": "Pick {1}.",
+			"where": "Fight log line. An item asks you to pick targets"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pick_items_named",
+			"text": "Pick items for {1}.",
+			"where": "Fight log line. An item asks you to pick items"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.poison_all",
+			"text": "Every monster gets {1} Poison.",
+			"where": "Fight log line. Poison on the whole wheel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.poison_hurts",
+			"text": "Poison takes {1} HP. {2} left.",
+			"where": "Fight log line. Your Poison hurts you"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pool_empty",
+			"text": "No items left to offer.",
+			"where": "Fight log line. The draft ran out of items"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.relic",
+			"text": "You find {1}.",
+			"where": "Fight log line. A found item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.revealed",
+			"text": "{1} is revealed.",
+			"where": "Fight log line. A hidden monster shows itself"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.rust_wave",
+			"text": "{1} more Rust shows up.",
+			"where": "Fight log line. Rust copies arrive"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.skip",
+			"text": "You skip {1}.",
+			"where": "Fight log line. You skipped a monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.skip_swing",
+			"text": "It skips this swing.",
+			"where": "Fight log line. The enemy misses a swing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.soup_turned",
+			"text": "-",
+			"where": "Fight log line. Soup made a monster weaker (ids, hidden)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.take_hit",
+			"text": "You lose {1} HP. {2} left.",
+			"where": "Fight log line. You take a hit"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.take_none",
+			"text": "You take no damage.",
+			"where": "Fight log line. A hit cost you nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.toll_now",
+			"text": "Toll is now {1}.",
+			"where": "Fight log line. Toll count changes"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.toll_zero",
+			"text": "Toll takes all your HP.",
+			"where": "Fight log line. Toll empties your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.undying",
+			"text": "Undying. It refuses to go down.",
+			"where": "Fight log line. An Undying monster stays up"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.waiting_named",
+			"text": "{1} is waiting.",
+			"where": "Fight log line. An item is waiting for its moment"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.waiting_spin",
+			"text": "Waiting for the next Spin.",
+			"where": "Fight log line. Something waits for the Spin"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.your_poison_down",
+			"text": "Your Poison drops by {1}. Now {2}.",
+			"where": "Fight log line. Your Poison goes down"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.your_poison_now",
+			"text": "Your Poison is now {1}.",
+			"where": "Fight log line. Your Poison count"
+		},
+		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
 			"text": "Endless",

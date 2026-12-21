@@ -25,8 +25,8 @@ func _initialize() -> void:
 	_check("flat.count", lg.line_count() == cap)
 	_check("flat.rows", lg._col.get_child_count() == cap)
 	_check("flat.recount", _recount(lg) == cap)
-	_check("flat.newest", _row_text(lg._col.get_child(lg._col.get_child_count() - 1)).find("line %d" % (cap + 149)) >= 0)
-	_check("flat.oldest", _row_text(lg._col.get_child(0)).find("line 150") >= 0)
+	_check("flat.newest", _row_text(lg._col.get_child(lg._col.get_child_count() - 1)).to_lower().find("line %d" % (cap + 149)) >= 0)
+	_check("flat.oldest", _row_text(lg._col.get_child(0)).to_lower().find("line 150") >= 0)
 	_check("flat.plain_untouched", lg.dump_plain().split("\n").size() == cap + 150)
 
 	# 2) clear_all resets.
