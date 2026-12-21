@@ -12704,6 +12704,7 @@ func _build_playtest() -> void:
 	playtest_victory.setup()
 	playtest_victory.send_wanted.connect(_on_victory_send)
 	playtest_victory.action_wanted.connect(_on_victory_action)
+	playtest_victory.claim_wanted.connect(_on_victory_claim)
 	if playtest_goal_icon != null and playtest_goal_icon.has_signal("victory_code_wanted"):
 		playtest_goal_icon.victory_code_wanted.connect(_open_commitment_victory_code_card)
 	_sync_commitment_goal_icon()
@@ -13238,6 +13239,20 @@ func _on_victory_send(payload: Dictionary) -> void:
 	playtest_inbox.send(body)
 
 
+var _victory_claim_pending: bool = false
+
+## B07: "Where can I reach you?" on the code screen. Code + answer go to the inbox.
+func _on_victory_claim(payload: Dictionary) -> void:
+	if playtest_inbox == null:
+		return
+	_victory_claim_pending = true
+	_telem("victory_claim", {
+		"anon_id": playtest_commitment.anon_id if playtest_commitment else "",
+		"victory_code": str(payload.get("victory_code", "")),
+	})
+	playtest_inbox.send(_playtest_payload(payload))
+
+
 func _on_victory_action(action: String) -> void:
 	var act := str(action).strip_edges().to_lower()
 	_telem("offramp_action", {
@@ -13753,6 +13768,10 @@ func _on_playtest_sent(ok: bool, detail: String) -> void:
 				"Could not send. Your answers are still here — try Send again."
 			)
 			playtest_victory.show_result(false, retry_v if retry_v != "" else detail)
+		return
+	if _victory_claim_pending and playtest_victory != null:
+		_victory_claim_pending = false
+		playtest_victory.show_claim_result(ok, detail)
 		return
 	if playtest_tier != null and playtest_tier.visible:
 		playtest_tier.show_result(ok, detail)

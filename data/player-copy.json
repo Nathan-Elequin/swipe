@@ -8805,8 +8805,22 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.victory.instructions",
-			"text": "Screenshot this screen and post it in my Discord to claim your spot.",
+			"text": "Tell me where to reach you. Your code goes with it.",
 			"where": "BIG victory screenshot instructions"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.victory.reach",
+			"text": "Where can I reach you?",
+			"where": "Victory code screen: claim box label (full screen and the code card)"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.victory.reach_sent",
+			"text": "Got it. I'll be in touch.",
+			"where": "Victory code screen: claim box after a good send"
 		},
 		{
 			"cat": "Playtest",
