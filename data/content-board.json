@@ -9,6 +9,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
+			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Click during a fight while facing a valid enemy. Apply this copy's current Poison (starts at 5) as a live Poison mark on the facing enemy (stacks, ignores Bodyguard, ticks via _chip_hp when that seat is Spun — same mark_poison system as Poison Flask). Then Flee (_flee_spin). Keep the item and reduce Poison by 1 (5→4→3→2→1). After playing at 1 (reduces to 0), real Discard so Echo / Knucklers / Recycler see it. Number carries across fights in the same dungeon; resets to 5 on a new dungeon (_prep_next_dungeon). Solo monster: Flee spins back onto them and the Poison mark triggers immediately. Undo and copies preserve blight_n like Pain Mail pain_n.",
 			"exceptions": "Pool 2 Crystal Cavern. Rare tier 3 Cheese. Traits Poison + Flee. Art/VFX/SFX from Pixel blight-flight-art-final.",
@@ -61,8 +62,7 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
-			"type": "I",
-			"contradiction_ids": []
+			"type": "I"
 		},
 		{
 			"ability": "Atk 3, or Atk 1 and Keep this item",
@@ -2790,7 +2790,8 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "toll",
-			"locked_at": "2026-10-18",
+			"kind": "item",
+			"locked_at": "2026-12-21",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2818,13 +2819,19 @@
 			"ops": {
 				"kind": "toll"
 			},
+			"pending_fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": -1,
 			"priority": 9,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "CHANGE THIS - this should NOT create a copy on dicard/transform, revert it to its old version from like a week ago",
+			"status": "todo",
 			"tier": 0
 		},
 		{
@@ -5100,72 +5107,83 @@
 			"tier": 2
 		},
 		{
+			"ability": "Attack 8. If you lose HP, I split in half.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
-			"count": 1,
-			"hp_base": null,
-			"hp_formula": "",
-			"locked_at": "2026-12-19",
-			"locked_fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool",
-				"review"
-			],
-			"mode_pool": "all",
-			"priority": 3,
-			"reminder": "",
-			"review": "refined",
-			"review_note": "",
-			"status": "live",
-			"id": "glass_cannon",
-			"name": "Glass Cannon",
-			"ability": "Attack 8. If you lose HP, I split in half.",
-			"explainer": "(Attack 8). If you lose HP, I split in half.",
-			"log_hint": "Attack 8; split on HP lost",
 			"card_color": "atk",
-			"pool": 1,
-			"tier": 3,
-			"rarity": "rare",
+			"contradiction_ids": [],
+			"count": 1,
+			"explainer": "(Attack 8). If you lose HP, I split in half.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
+			"flow": "Click during a fight. Deal 8 Attack to the facing monster. Keep in hand until you lose HP (lost > 0 after Block). On any real HP loss, morph into 2 Big Shards in place (no Discard triggers). Full Block (lost == 0) does not split. Multi-hit swings each fire once; snapshot the hotbar so new shards from this hit do not also split on this hit. Design traits: − Extra swing, − Silence (not keywords).",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "glass_cannon",
+			"locked_at": "2026-12-19",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"log_hint": "Attack 8; split on HP lost",
+			"mode_pool": "all",
+			"name": "Glass Cannon",
+			"notes": "Pool 1 Verdant Hollow Rare T3 Attack. Locked Nathan 2026-12-19. Split chain: Glass Cannon → 2 Big → 2 Medium each → 2 Small each → real Discard on Small. Morph-only until Small. Shatter VFX + split/break SFX.",
 			"ops": {
 				"kind": "atk",
 				"n": 8
 			},
-			"flow": "Click during a fight. Deal 8 Attack to the facing monster. Keep in hand until you lose HP (lost > 0 after Block). On any real HP loss, morph into 2 Big Shards in place (no Discard triggers). Full Block (lost == 0) does not split. Multi-hit swings each fire once; snapshot the hotbar so new shards from this hit do not also split on this hit. Design traits: − Extra swing, − Silence (not keywords).",
-			"notes": "Pool 1 Verdant Hollow Rare T3 Attack. Locked Nathan 2026-12-19. Split chain: Glass Cannon → 2 Big → 2 Medium each → 2 Small each → real Discard on Small. Morph-only until Small. Shatter VFX + split/break SFX.",
-			"contradiction_ids": []
+			"pool": 1,
+			"priority": 3,
+			"rarity": "rare",
+			"reminder": "",
+			"review": "refined",
+			"review_note": "",
+			"status": "live",
+			"tier": 3
 		},
 		{
+			"ability": "Attack 4. If you lose HP, I split in half.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
+			"card_color": "token",
+			"contradiction_ids": [],
 			"count": 1,
+			"explainer": "(Attack 4). If you lose HP, I split in half.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": true
+			},
+			"flow": "Token from Glass Cannon split. Attack 4. On real HP loss, morph into 2 Medium Shards (no Discard triggers). Drops at dungeon end.",
 			"hp_base": null,
 			"hp_formula": "",
+			"id": "big_shard",
 			"locked_at": "2026-12-19",
 			"locked_fields": [
 				"name",
@@ -5189,42 +5207,42 @@
 				"pool",
 				"review"
 			],
-			"mode_pool": "all",
-			"priority": 0,
-			"reminder": "Does not feed the soup pot.",
-			"review": "refined",
-			"review_note": "",
-			"status": "live",
-			"id": "big_shard",
-			"name": "Big Shard",
-			"ability": "Attack 4. If you lose HP, I split in half.",
-			"explainer": "(Attack 4). If you lose HP, I split in half.",
 			"log_hint": "Attack 4; split on HP lost",
-			"card_color": "token",
-			"pool": -1,
-			"tier": 2,
-			"rarity": "starter",
-			"flags": {
-				"art": true,
-				"dev": true,
-				"hide": true
-			},
+			"mode_pool": "all",
+			"name": "Big Shard",
+			"notes": "Token Uncommon (tier 2 / pack_tier 2). hide. Created only by Glass Cannon split.",
 			"ops": {
 				"kind": "atk",
 				"n": 4
 			},
-			"flow": "Token from Glass Cannon split. Attack 4. On real HP loss, morph into 2 Medium Shards (no Discard triggers). Drops at dungeon end.",
-			"notes": "Token Uncommon (tier 2 / pack_tier 2). hide. Created only by Glass Cannon split.",
-			"contradiction_ids": []
+			"pool": -1,
+			"priority": 0,
+			"rarity": "starter",
+			"reminder": "Does not feed the soup pot.",
+			"review": "refined",
+			"review_note": "",
+			"status": "live",
+			"tier": 2
 		},
 		{
+			"ability": "Attack 2. If you lose HP, I split in half.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
+			"card_color": "token",
+			"contradiction_ids": [],
 			"count": 1,
+			"explainer": "(Attack 2). If you lose HP, I split in half.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": true
+			},
+			"flow": "Token from Big Shard split. Attack 2. On real HP loss, morph into 2 Small Shards (no Discard triggers). Tier 1 Common for Junkie. Drops at dungeon end.",
 			"hp_base": null,
 			"hp_formula": "",
+			"id": "medium_shard",
 			"locked_at": "2026-12-19",
 			"locked_fields": [
 				"name",
@@ -5248,42 +5266,42 @@
 				"pool",
 				"review"
 			],
-			"mode_pool": "all",
-			"priority": 0,
-			"reminder": "Does not feed the soup pot.",
-			"review": "refined",
-			"review_note": "",
-			"status": "live",
-			"id": "medium_shard",
-			"name": "Medium Shard",
-			"ability": "Attack 2. If you lose HP, I split in half.",
-			"explainer": "(Attack 2). If you lose HP, I split in half.",
 			"log_hint": "Attack 2; split on HP lost",
-			"card_color": "token",
-			"pool": -1,
-			"tier": 1,
-			"rarity": "starter",
-			"flags": {
-				"art": true,
-				"dev": true,
-				"hide": true
-			},
+			"mode_pool": "all",
+			"name": "Medium Shard",
+			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Big Shard split.",
 			"ops": {
 				"kind": "atk",
 				"n": 2
 			},
-			"flow": "Token from Big Shard split. Attack 2. On real HP loss, morph into 2 Small Shards (no Discard triggers). Tier 1 Common for Junkie. Drops at dungeon end.",
-			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Big Shard split.",
-			"contradiction_ids": []
+			"pool": -1,
+			"priority": 0,
+			"rarity": "starter",
+			"reminder": "Does not feed the soup pot.",
+			"review": "refined",
+			"review_note": "",
+			"status": "live",
+			"tier": 1
 		},
 		{
+			"ability": "Attack 1. If you lose HP, I break.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
+			"card_color": "token",
+			"contradiction_ids": [],
 			"count": 1,
+			"explainer": "(Attack 1). If you lose HP, I break.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": true
+			},
+			"flow": "Token from Medium Shard split. Attack 1. On real HP loss, real Discard (Echo, Knucklers, Recycler see it) with break SFX + shatter VFX. Tier 1 Common for Junkie. Drops at dungeon end.",
 			"hp_base": null,
 			"hp_formula": "",
+			"id": "small_shard",
 			"locked_at": "2026-12-19",
 			"locked_fields": [
 				"name",
@@ -5307,33 +5325,22 @@
 				"pool",
 				"review"
 			],
-			"mode_pool": "all",
-			"priority": 0,
-			"reminder": "Does not feed the soup pot.",
-			"review": "refined",
-			"review_note": "",
-			"status": "live",
-			"id": "small_shard",
-			"name": "Small Shard",
-			"ability": "Attack 1. If you lose HP, I break.",
-			"explainer": "(Attack 1). If you lose HP, I break.",
 			"log_hint": "Attack 1; break on HP lost",
-			"card_color": "token",
-			"pool": -1,
-			"tier": 1,
-			"rarity": "starter",
-			"flags": {
-				"art": true,
-				"dev": true,
-				"hide": true
-			},
+			"mode_pool": "all",
+			"name": "Small Shard",
+			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Medium Shard split. Breaking is a real Discard.",
 			"ops": {
 				"kind": "atk",
 				"n": 1
 			},
-			"flow": "Token from Medium Shard split. Attack 1. On real HP loss, real Discard (Echo, Knucklers, Recycler see it) with break SFX + shatter VFX. Tier 1 Common for Junkie. Drops at dungeon end.",
-			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Medium Shard split. Breaking is a real Discard.",
-			"contradiction_ids": []
+			"pool": -1,
+			"priority": 0,
+			"rarity": "starter",
+			"reminder": "Does not feed the soup pot.",
+			"review": "refined",
+			"review_note": "",
+			"status": "live",
+			"tier": 1
 		}
 	],
 	"monsters": [
@@ -7545,7 +7552,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain 2 HP and an Additional Attack.",
+			"ability": "On Spin, I Attack a random Neighbor. Whenever that Attack Defeats someone, I gain 2 HP and hit one more time with every Attack.",
 			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7553,7 +7560,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and an extra Take swing.",
+			"explainer": "On Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and one more hit with every Attack.",
 			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head and no HP. Whenever that Attack Defeats someone (dead, fled, Egg), I gain 2 HP (hydra_hp_bonus, no printed cap) and +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing or HP. Quiet Bell: I do not bite; swings and HP I already gained stay. No living Neighbor: skip. Printed Attack 4. Printed HP 8. Pool 5 Boss.",
 			"hp_base": 8,
 			"hp_formula": "",
@@ -9649,5 +9656,5 @@
 			"type": "M"
 		}
 	],
-	"updated": "2026-12-19"
+	"updated": "2026-12-21"
 }
