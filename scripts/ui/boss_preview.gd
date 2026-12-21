@@ -34,12 +34,16 @@ func _build() -> void:
 	if _panel != null:
 		return
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PARCH
-	sb.border_color = PARCH_EDGE
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(8)
+	## Landscape wooden board (9-slice, same wood as the pause board). Same 400 px width,
+	## same 8 px content margin as before, so the rows stay where they were.
+	var sb := StyleBoxTexture.new()
+	sb.texture = load("res://assets/dungeon/home/soup/boss_board_9.png")
+	sb.texture_margin_left = 12.0
+	sb.texture_margin_top = 12.0
+	sb.texture_margin_right = 12.0
+	sb.texture_margin_bottom = 12.0
+	sb.set_content_margin_all(8.0)
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.custom_minimum_size = Vector2(WIDTH, 0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

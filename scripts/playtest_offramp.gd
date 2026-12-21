@@ -8,6 +8,13 @@ signal action_wanted(action: String) ## keep | deeper | done | skip | tier
 const COPY := preload("res://scripts/player_copy.gd")
 const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+## Polish: shared pop-up look (wood-framed parchment + plank buttons). Colours only, no copy change.
+const INK := Color("3a2414")
+const INK_SOFT := Color("6b4a2c")
+const INK_GOLD := Color("6e4a12")
+const OK_INK := Color("3d6b3d")
+const ERR_INK := Color("9a3f14")
 const C := preload("res://scripts/playtest_commitment.gd")
 
 const COL_BG := Color("100e0ce8")
@@ -110,7 +117,7 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_mode = "form"
 	_arm = 0.2
 	_status.text = ""
-	_status.add_theme_color_override("font_color", COL_OK)
+	_status.add_theme_color_override("font_color", OK_INK)
 	_apply_copy()
 	_paint_rating()
 	_paint_choices()
@@ -139,7 +146,7 @@ func show_result(ok: bool, detail: String) -> void:
 	_busy = false
 	if _mode == "thanks":
 		## The goodbye's email box.
-		_thanks_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
+		_thanks_status.add_theme_color_override("font_color", OK_INK if ok else ERR_INK)
 		_thanks_status.text = detail
 		var then_t := _after_send
 		_after_send = ""
@@ -170,7 +177,7 @@ func show_result(ok: bool, detail: String) -> void:
 				"playtest.offramp.left_failed",
 				"Could not send. Your answers are on the clipboard. Press again to go on."
 			)
-	_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
+	_status.add_theme_color_override("font_color", OK_INK if ok else ERR_INK)
 	_status.text = detail
 
 
@@ -326,16 +333,10 @@ func _build() -> void:
 	add_child(_wrap)
 
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_PANEL
-	sb.border_color = COL_BORDER
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 22
-	sb.content_margin_right = 22
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
+	var sb := PARCHMENT.paper_style()
+	sb.set_content_margin_all(PARCHMENT.PAPER_PAD_PX)
 	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.custom_minimum_size = Vector2(PANEL_W, 0)
 	_wrap.add_child(_panel)
 
@@ -365,9 +366,9 @@ func _build() -> void:
 	_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_header.add_theme_font_size_override("font_size", 28)
-	_header.add_theme_color_override("font_color", COL_TITLE)
+	_header.add_theme_color_override("font_color", INK_GOLD)
 	_header.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_header.add_theme_constant_override("outline_size", 3)
+	_header.add_theme_constant_override("outline_size", 0)
 	head_row.add_child(_header)
 
 	_btn_skip = _chrome_btn(COPY.text("playtest.offramp.skip", "Skip"), func() -> void: _emit_action("skip"), 96)
@@ -376,13 +377,13 @@ func _build() -> void:
 	_line = Label.new()
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.add_theme_font_size_override("font_size", 15)
-	_line.add_theme_color_override("font_color", COL_BODY)
+	_line.add_theme_color_override("font_color", INK)
 	_form.add_child(_line)
 
 	var rate_lab := Label.new()
 	rate_lab.name = "RatingLabel"
 	rate_lab.add_theme_font_size_override("font_size", 16)
-	rate_lab.add_theme_color_override("font_color", COL_TITLE)
+	rate_lab.add_theme_color_override("font_color", INK_GOLD)
 	rate_lab.text = COPY.text("playtest.offramp.rating", "How fun was it?")
 	_form.add_child(rate_lab)
 
@@ -406,7 +407,7 @@ func _build() -> void:
 		var ql := Label.new()
 		ql.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ql.add_theme_font_size_override("font_size", 14)
-		ql.add_theme_color_override("font_color", COL_MUTED)
+		ql.add_theme_color_override("font_color", INK_SOFT)
 		_form.add_child(ql)
 		_q_labels.append(ql)
 		var qe := TextEdit.new()
@@ -414,7 +415,8 @@ func _build() -> void:
 		qe.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 		qe.scroll_fit_content_height = true
 		qe.add_theme_font_size_override("font_size", 14)
-		qe.add_theme_color_override("font_color", COL_BODY)
+		qe.add_theme_color_override("font_color", INK)
+		_ink_field(qe)
 		_form.add_child(qe)
 		_q_edits.append(qe)
 
@@ -422,14 +424,15 @@ func _build() -> void:
 	else_lab.name = "ElseLabel"
 	else_lab.text = COPY.text("playtest.offramp.else", "Anything else?")
 	else_lab.add_theme_font_size_override("font_size", 14)
-	else_lab.add_theme_color_override("font_color", COL_MUTED)
+	else_lab.add_theme_color_override("font_color", INK_SOFT)
 	_form.add_child(else_lab)
 
 	_else_edit = TextEdit.new()
 	_else_edit.custom_minimum_size = Vector2(PANEL_W - 48, 64)
 	_else_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_else_edit.add_theme_font_size_override("font_size", 14)
-	_else_edit.add_theme_color_override("font_color", COL_BODY)
+	_else_edit.add_theme_color_override("font_color", INK)
+	_ink_field(_else_edit)
 	_form.add_child(_else_edit)
 
 	## First-run card only.
@@ -443,7 +446,8 @@ func _build() -> void:
 	_pick_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_pick_edit.scroll_fit_content_height = true
 	_pick_edit.add_theme_font_size_override("font_size", 14)
-	_pick_edit.add_theme_color_override("font_color", COL_BODY)
+	_pick_edit.add_theme_color_override("font_color", INK)
+	_ink_field(_pick_edit)
 	_extra_box.add_child(_pick_edit)
 	_extra_box.add_child(_muted_label("BuyLabel"))
 	var price_row := HBoxContainer.new()
@@ -472,7 +476,7 @@ func _build() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 14)
-	_status.add_theme_color_override("font_color", COL_OK)
+	_status.add_theme_color_override("font_color", OK_INK)
 	_form.add_child(_status)
 
 	var actions := HBoxContainer.new()
@@ -502,7 +506,7 @@ func _build() -> void:
 	_thanks_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_thanks_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thanks_body.add_theme_font_size_override("font_size", 20)
-	_thanks_body.add_theme_color_override("font_color", COL_BODY)
+	_thanks_body.add_theme_color_override("font_color", INK)
 	_thanks_body.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_body)
 
@@ -510,7 +514,7 @@ func _build() -> void:
 	_thanks_carrot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_thanks_carrot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thanks_carrot.add_theme_font_size_override("font_size", 15)
-	_thanks_carrot.add_theme_color_override("font_color", COL_MUTED)
+	_thanks_carrot.add_theme_color_override("font_color", INK_SOFT)
 	_thanks_carrot.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_carrot)
 
@@ -530,10 +534,10 @@ func _build() -> void:
 	_thanks_status = Label.new()
 	_thanks_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_thanks_status.add_theme_font_size_override("font_size", 14)
-	_thanks_status.add_theme_color_override("font_color", COL_OK)
+	_thanks_status.add_theme_color_override("font_color", OK_INK)
 	_thanks_email_row.add_child(_thanks_status)
 	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
-	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, COL_MUTED, func() -> void: _emit_action("follow"))
+	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, INK_SOFT, func() -> void: _emit_action("follow"))
 	if follow != null:
 		_thanks.add_child(follow)
 
@@ -544,11 +548,25 @@ func _build() -> void:
 	thanks_row.add_child(_btn_thanks_ok)
 
 
+## Light paper writing fields with brown-ink text, like the feedback box.
+func _ink_field(e: Control) -> void:
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color("f4ead2")
+	field.border_color = INK_SOFT
+	field.set_border_width_all(2)
+	field.set_corner_radius_all(4)
+	field.set_content_margin_all(8)
+	for st in ["normal", "focus", "read_only"]:
+		e.add_theme_stylebox_override(st, field)
+	e.add_theme_color_override("caret_color", INK)
+	e.add_theme_color_override("font_placeholder_color", INK_SOFT)
+
+
 func _chrome_btn(label: String, cb: Callable, width: float) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UX.dress_small_button(b, width)
+	PARCHMENT.dress_button(b, width, false, 16)
 	b.pressed.connect(cb)
 	return b
 
@@ -558,7 +576,7 @@ func _muted_label(node_name: String) -> Label:
 	l.name = node_name
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 14)
-	l.add_theme_color_override("font_color", COL_MUTED)
+	l.add_theme_color_override("font_color", INK_SOFT)
 	return l
 
 
@@ -567,7 +585,8 @@ func _email_line() -> LineEdit:
 	e.custom_minimum_size = Vector2(PANEL_W - 48, 36)
 	e.max_length = 120
 	e.add_theme_font_size_override("font_size", 14)
-	e.add_theme_color_override("font_color", COL_BODY)
+	e.add_theme_color_override("font_color", INK)
+	_ink_field(e)
 	return e
 
 
@@ -677,8 +696,8 @@ func _paint_choices() -> void:
 
 func _paint_choice(b: Button, on: bool) -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_RATE_ON if on else COL_RATE_OFF
-	sb.border_color = COL_BORDER
+	sb.bg_color = Color("e8c36a") if on else Color("f4ead2")
+	sb.border_color = INK_SOFT
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(8)
 	sb.content_margin_left = 8
@@ -688,7 +707,7 @@ func _paint_choice(b: Button, on: bool) -> void:
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sb)
-	b.add_theme_color_override("font_color", Color("100e0c") if on else COL_BODY)
+	b.add_theme_color_override("font_color", INK)
 
 
 func _on_price(id: String) -> void:
@@ -717,8 +736,8 @@ func _paint_rating() -> void:
 		var b: Button = _rate_btns[i]
 		var on: bool = (i + 1) == _rating
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = COL_RATE_ON if on else COL_RATE_OFF
-		sb.border_color = COL_BORDER
+		sb.bg_color = Color("e8c36a") if on else Color("f4ead2")
+		sb.border_color = INK_SOFT
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(8)
 		sb.content_margin_left = 8
@@ -728,7 +747,7 @@ func _paint_rating() -> void:
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
-		b.add_theme_color_override("font_color", Color("100e0c") if on else COL_BODY)
+		b.add_theme_color_override("font_color", INK)
 
 
 func _on_rate(n: int) -> void:
@@ -754,7 +773,7 @@ func _emit_action(action: String) -> void:
 	if _mode == "form" and (action == "keep" or action == "done") and has_unsent_answers():
 		_busy = true
 		_after_send = str(action)
-		_status.add_theme_color_override("font_color", COL_OK)
+		_status.add_theme_color_override("font_color", OK_INK)
 		_status.text = COPY.text("playtest.offramp.sending", "Sending your answers first.")
 		send_wanted.emit(build_payload())
 		return

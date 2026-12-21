@@ -8,6 +8,7 @@ signal wants_f2(on: bool)
 signal wants_fab(on: bool)
 
 const COPY := preload("res://scripts/player_copy.gd")
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
 const TITLE_SCENE := preload("res://scenes/ui/title_screen.tscn")
 const INTRO_FRAME := preload("res://assets/ui/title/intro/intro_frame.png")
 
@@ -411,16 +412,14 @@ func _build_talk() -> void:
 	_talk.top_level = true
 	_talk.z_index = 150
 	_talk.gui_input.connect(_on_talk_gui)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1a1410f5")
-	sb.border_color = Color("e8c36a")
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
+	## Polish: Nib's intro talk box uses the cabin speech box (dialog_box_9) with ink text.
+	var sb := PARCHMENT.paper_style()
+	sb.content_margin_left = 56
+	sb.content_margin_right = 56
+	sb.content_margin_top = 48
+	sb.content_margin_bottom = 48
 	_talk.add_theme_stylebox_override("panel", sb)
+	_talk.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_talk)
 	var wrap := VBoxContainer.new()
 	wrap.add_theme_constant_override("separation", 10)
@@ -449,7 +448,7 @@ func _build_talk() -> void:
 	_name.padding = 0
 	_name.max_font_size = 18
 	_name.min_font_size = 12
-	_name.font_color = Color("e8c36a")
+	_name.font_color = Color("6e4a12")
 	_name.custom_minimum_size = Vector2(320, 24)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_name)
@@ -458,7 +457,7 @@ func _build_talk() -> void:
 	_body.fit_content = true
 	_body.scroll_active = false
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.add_theme_color_override("default_color", Color("f4ede3"))
+	_body.add_theme_color_override("default_color", Color("3a2414"))
 	_body.add_theme_font_size_override("normal_font_size", 18)
 	_body.custom_minimum_size = Vector2(320, 48)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -487,22 +486,7 @@ func _talk_btn(label: String, cb: Callable) -> Button:
 	## label under the mouse, so every state keeps the same dark ink.
 	for key in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(key, Color("1c120c"))
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color("fff3d6")
-	s.border_color = Color("3a2414")
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(999)
-	s.content_margin_left = 14
-	s.content_margin_right = 14
-	s.content_margin_top = 6
-	s.content_margin_bottom = 6
-	b.add_theme_stylebox_override("normal", s)
-	var h := s.duplicate() as StyleBoxFlat
-	h.bg_color = Color("fff3d6").lightened(0.16)
-	b.add_theme_stylebox_override("hover", h)
-	var p := s.duplicate() as StyleBoxFlat
-	p.bg_color = Color("fff3d6").darkened(0.1)
-	b.add_theme_stylebox_override("pressed", p)
-	b.add_theme_stylebox_override("hover_pressed", p)
+	## Polish: plank buttons, like every shared pop-up.
+	PARCHMENT.dress_button(b, 108.0, false, 18)
 	b.pressed.connect(cb)
 	return b

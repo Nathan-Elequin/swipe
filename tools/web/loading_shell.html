@@ -266,7 +266,31 @@ body {
 	#load-nib-face, #load-bar.unpacking #load-fill { animation: none; }
 	#load-fill, #load-line, #status { transition: none; }
 }
-		</style>
+		
+/* Polish: loading-page buttons use the game's plank buttons (assets/ui/button/btn_plank_*), pixel-scaled. Look only. */
+#small-screen button, #full-screen, #rotate-ask button {
+	border: 16px solid transparent;
+	border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABWklEQVR4nO3dMWoCQRhA4WywsAjiCWy0ThnibTxBTpETiKWlh/AAQkKqkMrGQDpDmiWk19b5LZZRB43vfd0suzDg499FWK1ugm7nbhOP6XrUv3/V7vr2XBvRZTAAOAOAq+I9f72cnGsvKmA+mybr0fN7snYCwBkAnAHAtXIvqFdvJfahE+n2H7LOdwLAGQCcAcA1PgPEe367/1RsMzpevRpnne8EgDMAOAOAy/4e4PtrUWIfOtDP5zJZD3p51zsB4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgst8NjO+i6X9zAsAZAJwBwDU+A7y+fCTrx+F9sc3oePHzauIEgDMAOAOA23sGiL8vH+XeY3TZnABwBgBnAHAGAGcAcAYAZwBwVTzgfwdfN/87WAkDgDMAuC2rqCoOv72/AQAAAABJRU5ErkJggg==);
+	border-image-slice: 16 fill;
+	border-image-width: 16px;
+	border-image-repeat: stretch;
+	border-radius: 0;
+	background: none;
+	color: #3a2414;
+	padding: 0.3em 1.0em;
+	image-rendering: pixelated;
+}
+#rotate-ask #rotate-skip {
+	border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABZklEQVR4nO3doU5CURyAca8jEJzzKchGHsHgI5BNjET0EUjMRPYBKJoNjkQwGEhMGo7CnF0r5+/mGV7PuOP7fu3cXbaz8e1/T7lQnQQX52df8ZqOx/bjs9pdnx5qI2oGA4AzALgqPvOnt9eH2osKmEznyfrxdZ2snQBwBgBnAHCt3A3d3lWyHg/vim1G9Q1G/WQdzwCREwDOAOAMAC57BojP/JvRfbHNqL7xsLfX/U4AOAOAMwC47Bkgel89l9iH/mizXNT6vBMAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDADOAOAMAM4A4AwAzgDgDABu73cD676LpmZxAsAZAJwBwGXPAJ3LdrKePTyV2ov+Qfy+Xt5+v98JAGcAcAYA9+MMkPttWTVb7pkfOQHgDADOAOAMAM4A4AwAzgDgqnjB/w4+bv53sBIGAGcAcN8fryp0iLTYIAAAAABJRU5ErkJggg==);
+	color: #3a2414;
+	background: none;
+	border-color: transparent;
+}
+#small-screen button:hover, #full-screen:hover, #rotate-ask #rotate-full:hover { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABVElEQVR4nO3dsWrCUBhA4aY4inQQHys4ORZfoHsfwMHB0bGT9AGKU9eCD+DYtZtuRdzt2vsLhksMCTnn264kcIfDnyAkKR6Cp9HwEn9Tf/yezsX/9WNbG1E3GACcAcAV8Zp/+F63tRc14PP9LVnPF/tk7QSAMwA4A4Ab5J6wKZdN7EN38rx9zTreCQBnAHAGAFd5DxCv+bPtR1N70R1symmynszGN493AsAZAJwBwGX/D6BuOf7sap3vBIAzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgMt+NrDus2jqFicAnAHAGQBc5T1AfMfM18uqsc2ovqp3AkVOADgDgDMAuKt7gPh++Sj3GqNucwLAGQCcAcAZAJwBwBkAnAHAFfEHvx3cb347WAkDgDMAuD8fFSHxXUm58gAAAABJRU5ErkJggg==); }
+#rotate-ask #rotate-skip:hover { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABV0lEQVR4nO3dMWoCQRhAYVcsUgS1tLDzDqJNDhJyBg9iaSnWniNFIMEqpLcQ0qRbJL22zm8xLGZd43tfN8MKAz5mp1mmaAX97uMhzul+lPvf4nTcbmohug0GAGcAcEV8538uX5pai2owX70m4/XmOxm7A8AZAJwBwHVyDwyeJsm43G5qW4wu1x+N04lwBojcAeAMAM4A4LJngPjOfxjNaluMLlduF5WedweAMwA4A4DLngF02352b8m4V/H37gBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHAGAGcAcAYAZwBwBgBnAHCVvw2M36Lpf3MHgDMAOAOAy54BPt6/kvFkWtta9Afi/5XjDgBnAHAGAHd2X8DzeNjUWnQF3heghAHAGQCcAcAZAJwBwBkAXBEnvDv4vnl3sBIGAGcAcEdCxyiwIicMuAAAAABJRU5ErkJggg==); }
+#small-screen button:active, #full-screen:active, #rotate-ask #rotate-full:active { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABS0lEQVR4nO3dsY4BQRyAcS4KhVy8g8oL6PQe4nJReBa9XiVeQSLiIZQq1eUaBRERHZVihmSzmNvj+37dbFYyiS//nWYplSRJElE5vlD/rJ2K2Ij+xna3D77zj6I2ov/BAOAMAK4cP/OXk++i9qIE+oN5sB7NfoO1EwDOAOAMAK6SdUO90QrW0/Ew2Wb0uM5XL7oyv3nfhRMAzgDgDAAu8wwQP/Ob7W6qvegJ8p7RnABwBgBnAHCZZ4DYerVMsQ/d6WdzDNbVnJ93AsAZAJwBwBkAnAHAGQCcAcAZAJwBwBkAnAHAGQCcAcAZAJwBwBkAnAHAGQCcAcAZAJwBwBkAnAHAGQCcAcAZAJwBwOV+NzB+F02vzQkAZwBwBgCX+wxQPSwSbENFcQLAGQCcAcBdnQHi35fXe3MCwBkAnAHA+b+BMP5voAIGAGcAcGfHUCRmco/L+wAAAABJRU5ErkJggg==); }
+#rotate-ask #rotate-skip:active { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABZUlEQVR4nO3doWpCURyAcR3GMRYMPoJhz2EYi+aF5eFgGMbqDIaxh1g0mQxjD2FYMIlhQVhQZMHmwtI54i7ucLzC9/3akSv84X6ce8vlVCqSJImoGv9wfna6KWMQHcZy9R3c85OyBtFxMAA4A4Crxs/8x6tmWbMog/FsGaxHH/Ng7Q4AZwBwBgBXK7qg83wbrO+v+9mGUbqX14dgfdPu/Xm9OwCcAcAZAFzhO0D8zL976mYbRun2fUdzB4AzADgDgCt8B4h9TSc55tA/fS7WSf93B4AzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgDMAOAOAMwA4A4AzADgDgNv728DUb9F0XNwB4AwAzgDgCt8BWq16sH4bvmcbRuni+zUYzndc+csdAM4A4AwAbuu8gMuLRlmz6AA8L0ABA4AzADjPDYTx3EAFDADOAOB+ACnlK2ZumYOiAAAAAElFTkSuQmCC); }
+</style>
 		$GODOT_HEAD_INCLUDE
 	</head>
 	<body>

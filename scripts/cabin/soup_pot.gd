@@ -19,8 +19,10 @@ const COMFORT := preload("res://scripts/comfort.gd")
 
 const ART := "res://assets/dungeon/home/soup/"
 const PX := 4.0
-## Pot art is 76×80, drawn at 4×.
-const POT := Rect2(380, 562, 304, 320)
+## Pot art is 88×84 (was 76×80), drawn at 4×. Same centre x (532) and same bottom (882),
+## so the pot stands where it did; the extra pixels are margin for steam and drips.
+const POT := Rect2(356, 546, 352, 336)
+const POT_ART := Vector2(88, 84)
 const POT_HIT := Rect2(392, 600, 280, 280)
 const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
@@ -80,6 +82,9 @@ var _soup: AnimatedSprite2D
 var _spoon: TextureRect
 var _in_pot: Control ## between the soup and the front of the pot
 var _front: TextureRect
+var _steam: AnimatedSprite2D ## bubble / boil steam, hidden at rest
+var _drips: AnimatedSprite2D ## boil-over drips, hidden before boil
+var _steam_state := ""
 var _pot_hit: Control
 var _count: Label
 var _count_n: int = 0
@@ -131,6 +136,30 @@ func _tex(file: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
+## A 4-frame horizontal strip (bubble / boil extras), drawn like the pot layers.
+func _strip(file: String, fps: float) -> AnimatedSprite2D:
+	var sp := AnimatedSprite2D.new()
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.centered = false
+	sp.scale = Vector2(PX, PX)
+	sp.sprite_frames = _strip_frames(file, fps)
+	sp.play("default")
+	return sp
+
+
+func _strip_frames(file: String, fps: float) -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	sf.set_animation_speed("default", fps)
+	var t := _tex(file)
+	if t != null:
+		for i in 4:
+			var at := AtlasTexture.new()
+			at.atlas = t
+			at.region = Rect2(POT_ART.x * i, 0, POT_ART.x, POT_ART.y)
+			sf.add_frame("default", at)
+	return sf
+
+
 func _plate(tex: Texture2D, r: Rect2) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = tex
@@ -170,8 +199,12 @@ func _build_pot() -> void:
 	_pot.add_child(_plate(_tex("pot_back"), whole))
 	_soup = _loop("pot_soup", 5.0)
 	_pot.add_child(_soup)
-	_spoon = _plate(_tex("pot_spoon"), Rect2(SPOON_REST - POT.position, Vector2(56, 184)))
-	_spoon.pivot_offset = Vector2(28, 170)
+	## The ladle is its own layer on the full pot canvas, so it lines up with the pot.
+	_spoon = _plate(_tex("pot_spoon"), whole)
+	_spoon.pivot_offset = Vector2(34, 27) * PX
+	_steam = _strip("pot_steam_bubble", 5.0)
+	_steam.visible = false
+	_pot.add_child(_steam)
 	_pot.add_child(_spoon)
 	_in_pot = Control.new()
 	_in_pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -180,6 +213,9 @@ func _build_pot() -> void:
 	_pot.add_child(_fire)
 	_front = _plate(_tex("pot_front"), whole)
 	_pot.add_child(_front)
+	_drips = _strip("pot_drips_boil", 5.0)
+	_drips.visible = false
+	_pot.add_child(_drips)
 	_count = _label("", 56, GOLD)
 	_count.position = COUNT_RECT.position
 	_count.size = COUNT_RECT.size
@@ -328,7 +364,17 @@ func _build_stage() -> void:
 	_trees.visible = false
 	add_child(_trees)
 	_held = PanelContainer.new()
-	_held.add_theme_stylebox_override("panel", _board(Color("6b5a44")))
+	## "You're holding" strip: wooden board (same 9-slice as the Boss list) instead of the flat dark box.
+	## Same 14 px content margin, so the strip keeps its size.
+	var held_sb := StyleBoxTexture.new()
+	held_sb.texture = load("res://assets/dungeon/home/soup/boss_board_9.png")
+	held_sb.texture_margin_left = 12.0
+	held_sb.texture_margin_top = 12.0
+	held_sb.texture_margin_right = 12.0
+	held_sb.texture_margin_bottom = 12.0
+	held_sb.set_content_margin_all(14.0)
+	_held.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_held.add_theme_stylebox_override("panel", held_sb)
 	_held.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_held.z_index = 34
 	_held.visible = false
@@ -602,10 +648,25 @@ func _process(delta: float) -> void:
 	var a := _t * 1.6
 	var reach: float = 26.0 + 30.0 * _heat
 	if _awake and not _done and not _still():
-		_spoon.position = SPOON_REST - POT.position + Vector2(cos(a) * reach - 20.0, sin(a) * 8.0)
+		## The ladle is drawn on the full pot canvas, so it stirs around (0, 0) instead of SPOON_REST.
+		_spoon.position = Vector2(cos(a) * 3.0, sin(a) * 2.0)
 		_spoon.rotation = cos(a) * 0.10
 	_soup.speed_scale = 1.0 + _heat * 3.0
 	_fire.speed_scale = 1.0 + _heat * 1.5
+	## Three looks on one pot: rest (no steam), bubble (steam), boil (more steam + drips).
+	var st := ""
+	if _soup.visible and _heat >= 0.66:
+		st = "boil"
+	elif _soup.visible and _heat >= 0.3:
+		st = "bubble"
+	if st != _steam_state:
+		_steam_state = st
+		if st != "":
+			_steam.sprite_frames = _strip_frames("pot_steam_" + st, 5.0)
+			_steam.play("default")
+	_steam.visible = st != ""
+	_drips.visible = st == "boil"
+
 	if _heat > 0.0 and not _still():
 		var amp: float = _heat * _heat * 9.0
 		_pot.position = POT.position + Vector2(randf_range(-amp, amp), randf_range(-amp, amp) * 0.5)
