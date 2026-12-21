@@ -76,19 +76,56 @@ func _wait_typing_done(max_frames: int = 480) -> void:
 
 
 func _layout_warn(tag: String) -> void:
-	## Soft check: gold rings intersecting Nib's text area, or unfinished typewriter text.
+	## Soft check for every beat: off-screen boxes, Nib overlap, finger on labels,
+	## unfinished typewriter text. Uses the shared PointerPlacement constants.
 	if main == null or main.tut == null:
 		return
+	var PointerPlacement = preload("res://scripts/ui/pointer_placement.gd")
 	var talk: Control = main.tut.get("_talk") as Control
 	var body: Control = main.tut.get("_body") as Control
-	if talk == null or not talk.visible:
-		return
-	var tr: Rect2 = talk.get_global_rect()
+	var view: Rect2 = main.get_viewport_rect() if main.has_method("get_viewport_rect") else Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	var margin: float = float(PointerPlacement.SCREEN_MARGIN)
 	var spots: Array = main.tut.get("_spots") if main.tut.get("_spots") != null else []
+	var arrows: Array = main.tut.get("_arrows") if main.tut.get("_arrows") != null else []
+	var tr := Rect2()
+	if talk != null and talk.visible:
+		tr = talk.get_global_rect()
 	for s in spots:
-		if s is Rect2 and (s as Rect2).intersects(tr):
+		if not (s is Rect2):
+			continue
+		var sr: Rect2 = s as Rect2
+		if sr.size.x < 4.0 or sr.size.y < 4.0:
+			continue
+		if sr.position.x < view.position.x + margin - 0.5 or sr.position.y < view.position.y + margin - 0.5:
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " highlight off-screen (top/left)")
+		if sr.end.x > view.end.x - margin + 0.5 or sr.end.y > view.end.y - margin + 0.5:
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " highlight off-screen (bottom/right)")
+		if tr.size.x > 8.0 and sr.intersects(tr):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " highlight overlaps Nib talk")
-			break
+	for pair in arrows:
+		if typeof(pair) != TYPE_ARRAY or pair.size() < 3:
+			continue
+		var meta = pair[2]
+		if typeof(meta) != TYPE_DICTIONARY:
+			continue
+		var ptr = meta.get("pointer_rect", null)
+		if not (ptr is Rect2):
+			## Rebuild a rough glove AABB from the shaft start.
+			var a: Vector2 = pair[0]
+			ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
+		var pr: Rect2 = ptr as Rect2
+		for s2 in spots:
+			if s2 is Rect2 and pr.intersects(s2 as Rect2):
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps highlight/label")
+				break
+		if tr.size.x > 8.0 and pr.intersects(tr):
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps Nib talk")
+		## Long shaft across the play area.
+		if pair.size() >= 2:
+			var a2: Vector2 = pair[0]
+			var b2: Vector2 = pair[1]
+			if a2.distance_to(b2) > float(PointerPlacement.LEADER_MAX_LEN) + 1.0:
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " leader too long across play area")
 	if body != null and body.has_method("get_content_height"):
 		## visible_characters still typing → incomplete line in the shot.
 		if main.tut.has_method("is_typing") and bool(main.tut.is_typing()):

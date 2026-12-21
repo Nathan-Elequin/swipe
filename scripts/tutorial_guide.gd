@@ -1320,14 +1320,14 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 	var trial := Rect2(pos, box.size)
 	if not _hits_spot(trial):
 		return pos
-	## Top-right deck teaches (B11): prefer down/left so Nib clears the deck face
-	## instead of overlapping the lower edge of a near-top highlight.
-	var spot_top_right: bool = false
+	## Any near-top teach (deck, goal strip): prefer sliding Nib down/left so the
+	## talk box clears the highlight — shared rule, not a B11-only branch.
+	var spot_top: bool = false
 	for s in _spots:
 		if s is Rect2:
 			var sr: Rect2 = s as Rect2
-			if sr.position.y < vp.y * 0.28 and sr.get_center().x > vp.x * 0.55:
-				spot_top_right = true
+			if sr.position.y < vp.y * 0.32:
+				spot_top = true
 				break
 	## Prefer left (away from right-side arcs), then up, then down.
 	## Move-arc rings are tall — need larger steps than the first-pass deltas.
@@ -1339,7 +1339,7 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 		Vector2(-120.0, -80.0), Vector2(-160.0, -100.0), Vector2(-200.0, -60.0),
 		Vector2(-120.0, 60.0), Vector2(-180.0, 80.0),
 	]
-	if spot_top_right:
+	if spot_top:
 		deltas = [
 			Vector2(0.0, 80.0), Vector2(0.0, 120.0), Vector2(0.0, 160.0), Vector2(0.0, 200.0),
 			Vector2(-80.0, 100.0), Vector2(-140.0, 120.0), Vector2(-200.0, 140.0),
@@ -1360,16 +1360,16 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 		if s is Rect2 and trial.intersects(s):
 			var hit: Rect2 = s as Rect2
 			clear_x = minf(clear_x, hit.position.x - box.size.x - 16.0)
-			if spot_top_right:
+			if spot_top:
 				clear_y = maxf(clear_y, hit.end.y + 16.0)
-	if clear_x < pos.x - 4.0 or (spot_top_right and clear_y > pos.y + 4.0):
+	if clear_x < pos.x - 4.0 or (spot_top and clear_y > pos.y + 4.0):
 		var forced := Vector2(
 			clampf(clear_x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0)),
-			clampf(clear_y if spot_top_right else pos.y, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+			clampf(clear_y if spot_top else pos.y, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
 		)
 		if not _hits_spot(Rect2(forced, box.size)):
 			return forced
-		forced.y = clampf(forced.y + (80.0 if spot_top_right else -100.0), 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+		forced.y = clampf(forced.y + (80.0 if spot_top else -100.0), 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
 		return forced
 	return pos
 
@@ -2167,9 +2167,13 @@ class SpotInk extends Control:
 						travel = minf(0.0, travel)
 			var seg_from: Vector2 = a + dir * travel
 			var seg_len: float = seg_from.distance_to(b)
-			## Shaft always — glove/arrowhead alone were too sparse to read on the dim.
-			_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, Color("100e0c"), 9.0)
-			_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, gold, 5.0)
+			## Short shaft beside the target only — never a long leader across the wheel/hand.
+			var draw_shaft: bool = seg_len >= 8.0 and seg_len <= PointerPlacement.LEADER_MAX_LEN
+			if draw_shaft and not PointerPlacement.leader_path_ok(a_global + dir * travel, b_global):
+				draw_shaft = false
+			if draw_shaft:
+				_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, Color("100e0c"), 9.0)
+				_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, gold, 5.0)
 			if use_sprites:
 				var glove: Texture2D = gloves[bob_i]
 				var glove_at: Vector2 = seg_from

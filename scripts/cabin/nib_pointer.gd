@@ -250,30 +250,36 @@ func _recompute() -> void:
 		clear()
 		return
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	## Shared placement rule: hug the target, stay on-screen, clear of Nib.
+	## No long leader across the wheel/hand unless the path is short and safe
+	## (allow_leader stays false here — glove sits beside the target).
 	var spot: Dictionary = PointerPlacement.place_spotlight(
 		_target,
 		view,
 		_dialog_rect,
 		[],
 		_prefer_side,
-		reduce
+		reduce,
+		false
 	)
 	## If the helper could not keep the hand off the dialog, hide rather than park on it.
 	var ptr_r: Rect2 = spot.get("pointer_rect", Rect2())
 	if _dialog_rect.size.x > 8.0 and ptr_r.intersects(_dialog_rect):
 		clear()
 		return
-	_highlight = spot.get("highlight", PointerPlacement.highlight_rect(_target))
+	_highlight = spot.get("highlight", PointerPlacement.fit_highlight(_target, view, [_dialog_rect] if _dialog_rect.size.x > 8.0 else []))
 	_hand_pos = spot.get("position", _highlight.get_center())
 	_hand_rot = float(spot.get("rotation", 0.0))
 	_approach = spot.get("approach", Vector2.UP)
 	_bob_amp = float(spot.get("bob_amp", 0.0))
 	_to = spot.get("tip", _highlight.get_center())
+	## Leader lines only when place_spotlight approved a short clear path.
 	var fl = spot.get("from_line", Vector2.INF)
 	if typeof(fl) == TYPE_VECTOR2 and fl.x < 100000.0:
 		_from = fl
-	elif _dialog_rect.size.x > 8.0:
-		_from = PointerPlacement.panel_edge_toward(_dialog_rect, _to)
+	else:
+		## No shaft — glove alone beside the target (bot_06 style lessons).
+		_from = _hand_pos
 	## Never leave the hand at the dialog edge — hand lives at _hand_pos only.
 	_place_ring(_highlight, reduce)
 	_push_dim(view, float(spot.get("dim_alpha", PointerPlacement.DIM_ALPHA)))
@@ -390,8 +396,8 @@ func _draw_pointer() -> void:
 	if not _active or _ink == null:
 		return
 	var origin: Vector2 = _ink.global_position
-	## Thin glowing line from Nib's panel edge to the highlight ring (never over the target).
-	if _from.distance_to(_to) >= 12.0:
+	## Thin glowing line only for short clear shafts (never across the play area).
+	if _from.distance_to(_to) >= 12.0 and PointerPlacement.leader_path_ok(_from, _to, get_viewport_rect()):
 		var a: Vector2 = _from - origin
 		var b: Vector2 = _to - origin
 		_ink.draw_line(a, b, PointerPlacement.OUTLINE, 7.0, true)
