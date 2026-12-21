@@ -9586,6 +9586,12 @@
 			"draft": true
 		},
 		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.play_chip_touch",
+			"text": "Tap a monster or an item to read it. Tap an item again to use it. Hold a finger down for the exact numbers.",
+			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"		},
+		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
 			"text": "Item sparkles: on",

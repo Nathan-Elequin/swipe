@@ -41,6 +41,7 @@ const CHEER_RULES := preload("res://scripts/cheer_rules.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
+const TOUCH := preload("res://scripts/ui/touch_assist.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
@@ -1191,6 +1192,10 @@ func _ready() -> void:
 	key_play.setup(self)
 	add_child(key_play.make_tail())
 	move_child(get_node("KeyPlayTail"), 0)
+	## Phones and tablets: tap to read, hold for exact numbers, wider small buttons.
+	var touch = TOUCH.new()
+	touch.main = self
+	add_child(touch)
 	_empty_wheel()
 	phase = "title"
 	_load_playtest_preset()
@@ -11141,8 +11146,7 @@ func _process(delta: float) -> void:
 	# Fight portrait/gutter place is dirty/deferred only — not every process frame.
 	# (Per-frame calls flooded place_calls and mis-tagged Scorecard spikes as place.)
 	_sync_move_hint()
-	## Explain has its own key, E (scripts/keys/key_play.gd). Shift lifts the bottom row and hurries.
-	var sh: bool = key_play != null and key_play.explain_held()
+	var sh: bool = Input.is_key_pressed(KEY_SHIFT) or TOUCH.holding
 	if sh != _shift_held:
 		_shift_held = sh
 		_sync_hotbar_formulas()

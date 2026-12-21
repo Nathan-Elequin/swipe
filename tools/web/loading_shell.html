@@ -194,7 +194,75 @@ body {
 	z-index: 1;
 }
 
+/* Phones and tablets: ask for landscape, offer full screen. */
+#full-screen {
+	display: none;
+	margin-top: 1em;
+	padding: 0.6em 1.4em;
+	font: 15px Verdana, Arial, sans-serif;
+	color: #1a1714;
+	background-color: #e2c079;
+	border: 2px solid #8a6a2c;
+	border-radius: 6px;
+}
+
+#rotate-ask {
+	display: none;
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 20;
+	box-sizing: border-box;
+	padding: 2em;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	background-color: rgba(26, 23, 20, 0.96);
+	color: #e9dcc0;
+	font-family: Verdana, Arial, sans-serif;
+	font-size: 17px;
+	line-height: 1.45;
+	text-align: center;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+	body:not(.upright-ok) #rotate-ask { display: flex; }
+}
+
+#rotate-phone {
+	width: 56px;
+	height: 92px;
+	margin-bottom: 1.2em;
+	border: 4px solid #e2c079;
+	border-radius: 12px;
+	animation: rotate-hint 2.4s ease-in-out infinite;
+}
+
+@keyframes rotate-hint {
+	0%, 25% { transform: rotate(0deg); }
+	55%, 100% { transform: rotate(-90deg); }
+}
+
+#rotate-ask button {
+	margin: 0.5em;
+	padding: 0.7em 1.6em;
+	font: inherit;
+	color: #1a1714;
+	background-color: #e2c079;
+	border: 2px solid #8a6a2c;
+	border-radius: 6px;
+}
+
+#rotate-ask #rotate-skip {
+	color: #e9dcc0;
+	background-color: transparent;
+	border-color: #6e5434;
+}
+
 @media (prefers-reduced-motion: reduce) {
+	#rotate-phone { animation: none; transform: rotate(-90deg); }
 	#load-nib-face, #load-bar.unpacking #load-fill { animation: none; }
 	#load-fill, #load-line, #status { transition: none; }
 }
@@ -225,11 +293,57 @@ body {
 				<p>This looks like a phone. Spinheritance is made for a computer or a tablet: the items are small to read here, and the download is about 120 MB.</p>
 				<button id="small-screen-go" type="button">Play anyway</button>
 			</div>
+			<button id="full-screen" type="button">Full screen</button>
 			<div id="status-notice"></div>
+		</div>
+
+		<div id="rotate-ask" role="dialog" aria-live="polite">
+			<div id="rotate-phone" aria-hidden="true"></div>
+			<p>Turn your phone sideways. The mountain is wide.</p>
+			<div>
+				<button id="rotate-full" type="button">Full screen</button>
+				<button id="rotate-skip" type="button">Stay upright</button>
+			</div>
 		</div>
 
 		<script src="$GODOT_URL"></script>
 		<script>
+// Phones and tablets: full screen (and landscape, where the browser allows it) from a tap.
+// The game itself also has a Fullscreen switch in Video Settings.
+(function () {
+	const touchFirst = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+	const root = document.documentElement;
+	const ask = root.requestFullscreen || root.webkitRequestFullscreen;
+	const full = document.getElementById('full-screen');
+	const rotateFull = document.getElementById('rotate-full');
+	function isFull() {
+		return !!(document.fullscreenElement || document.webkitFullscreenElement);
+	}
+	window.spinFullScreen = function () {
+		if (!ask || isFull()) {
+			return;
+		}
+		Promise.resolve(ask.call(root)).then(() => {
+			if (screen.orientation && screen.orientation.lock) {
+				screen.orientation.lock('landscape').catch(() => {});
+			}
+		}).catch(() => {});
+	};
+	function sync() {
+		const show = touchFirst && !!ask && !isFull();
+		full.style.display = show ? 'inline-block' : 'none';
+		rotateFull.style.display = show ? 'inline-block' : 'none';
+	}
+	full.addEventListener('click', window.spinFullScreen);
+	rotateFull.addEventListener('click', window.spinFullScreen);
+	document.getElementById('rotate-skip').addEventListener('click', () => {
+		document.body.classList.add('upright-ok');
+	});
+	document.addEventListener('fullscreenchange', sync);
+	document.addEventListener('webkitfullscreenchange', sync);
+	sync();
+}());
+
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
@@ -452,6 +566,7 @@ const NIB_LINE_MS = 4200;
 		numRow.style.display = 'none';
 		document.getElementById('small-screen-go').addEventListener('click', () => {
 			ask.style.display = 'none';
+			window.spinFullScreen();
 			beginGame();
 		}, { once: true });
 	}
