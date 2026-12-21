@@ -8,6 +8,7 @@ const SAVE_PATH := "user://campaign_save.json"
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 const AREA_RULES := preload("res://scripts/area_rules.gd")
+const PROMOTE := preload("res://scripts/monster_promote.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
@@ -1883,6 +1884,47 @@ static func ahead_weaker(state: Dictionary, rows: Array, rank: int) -> Dictionar
 		else:
 			fresh.append(id)
 	return {"fresh": fresh, "met": met}
+
+
+## Endless gets harder each time round the five areas: loop L promotes L - 1 of the
+## dealt monsters one rank (scripts/monster_promote.gd), up to 5 Bosses and down to 2
+## Minions. Stats never change. `deal` is {ids, telegraph}; it comes back with the
+## meaner ids, the Bosses among them, and `promoted` (who is new). The no-repeats bag
+## is kept true: the newcomer counts as dealt, the one sent away goes back in.
+## Does nothing outside Endless, and nothing in loop 1. Silent: nothing on screen says
+## who was promoted. A promoted Elite or Boss is just one more Elite or Boss, and the
+## soup can water it down like any other.
+static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var run: Dictionary = state.get("run", {})
+	if not bool(run.get("endless", false)):
+		return deal
+	var per_loop: int = maxi(1, biomes_of(rules).size())
+	var count: int = PROMOTE.endless_count(int(run.get("biome_index", 0)) + 1, per_loop)
+	if count <= 0:
+		return deal
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	var got: Dictionary = PROMOTE.promote(deal.get("ids", []), count, rng, PROMOTE.pool_from_rows(rows), {
+		"used": seen,
+		"contra": PROMOTE.contra_from_rows(rows),
+		"max_boss": PROMOTE.ENDLESS_MAX_BOSS,
+		"min_minion": PROMOTE.ENDLESS_MIN_MINION,
+	})
+	var from: Dictionary = got["from"]
+	for new_id in from.keys():
+		var old_id := str(from[new_id])
+		var old_bag: Variant = seen.get(str(maxi(1, _tier_of_id(rows, old_id))), [])
+		if typeof(old_bag) == TYPE_ARRAY:
+			(old_bag as Array).erase(old_id)
+		_mark_seen_id(seen, rows, str(new_id))
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = got["list"]
+	var telegraph: Array = []
+	for id in got["list"]:
+		if _tier_of_id(rows, str(id)) == 3:
+			telegraph.append(str(id))
+	out["telegraph"] = telegraph
+	out["promoted"] = got["promoted"]
+	return out
 
 
 ## Walking in: whoever the soup made counts as met this outing, like any dealt monster.

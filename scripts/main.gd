@@ -4581,7 +4581,11 @@ func _campaign_roll_deal() -> Dictionary:
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
-		return CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
+		## Each time round, Endless quietly promotes one more monster a rank (no mark on screen).
+		return CAMPAIGN_SHELL.endless_promote(
+			_campaign.rules, _campaign.state, rows,
+			CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen), rng
+		)
 	return CAMPAIGN_SHELL.consume_next_run_deal(
 		_campaign.rules, _campaign.state, rows, biome, rng
 	)
