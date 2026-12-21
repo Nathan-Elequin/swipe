@@ -10763,7 +10763,7 @@
 			"call_name": "Execution Escort",
 			"card_color": "",
 			"count": 1,
-			"defined": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off.",
+			"defined": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off. While I live, a purple arrow over the target seat shows where I will send you; a tie is rolled once and kept, so the arrow and the Move agree.",
 			"exceptions": "Scale-four 2026-11-05 Pixel art (still B + facing C + idle). Combat follow-up: forced Move to highest live/buffed ATK; ties random; shortest path else clockwise; Bear Trap/arrival. flags.dev until combat wired.",
 			"explainer": "Spin me: Move to the highest Attack enemy",
 			"flags": {
@@ -10771,7 +10771,7 @@
 				"dev": false,
 				"hide": false
 			},
-			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off.",
+			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off. While I live, a purple arrow over the target seat shows where I will send you; a tie is rolled once and kept, so the arrow and the Move agree.",
 			"hp": {
 				"base": 2
 			},

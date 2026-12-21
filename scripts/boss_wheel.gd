@@ -3735,6 +3735,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	_draw_who_ring(i, sp)
 	if bool(s.get("hunter_mark", false)):
 		_draw_hunter_mark(sprite_rect.grow(8.0), dim)
+	## Imp: this is where Spinning onto the Imp will send you.
+	if bool(s.get("imp_aim", false)):
+		_draw_imp_aim(sprite_rect, dim)
 	var burn: float = float(_burn.get(i, 0.0))
 	if burn > 0.02:
 		var fire: Texture2D = _fire_tex()
@@ -3983,6 +3986,24 @@ func _draw_tier_num(_font: Font, _pos: Vector2, _s: Dictionary, _is_face: bool, 
 
 func _draw_tier_rim(_center: Vector2, _rad: float, _s: Dictionary) -> void:
 	pass
+
+
+## Bobbing arrow over the seat the Imp will move you to. Drawn shape, no art yet.
+func _draw_imp_aim(rect: Rect2, dim: float) -> void:
+	var bob: float = 4.0 * sin(_glow_t * 4.0)
+	var tip := Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y - 4.0 + bob)
+	var w: float = 13.0
+	var h: float = 15.0
+	var head := PackedVector2Array([tip, tip + Vector2(-w, -h), tip + Vector2(w, -h)])
+	var stem := Rect2(tip + Vector2(-4.5, -h - 12.0), Vector2(9.0, 13.0))
+	var ink := Color("100e0c")
+	ink.a = 0.92 * dim
+	var fill := Color("c86bff")
+	fill.a = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
+	draw_rect(stem.grow(2.0), ink, true)
+	draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 3.0), tip + Vector2(-w - 3.0, -h - 1.5), tip + Vector2(w + 3.0, -h - 1.5)]), ink)
+	draw_rect(stem, fill, true)
+	draw_colored_polygon(head, fill)
 
 
 func _draw_hunter_mark(rect: Rect2, dim: float) -> void:
