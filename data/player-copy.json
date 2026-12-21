@@ -4446,8 +4446,43 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.2",
-			"text": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+			"text": "Your grandpa said this lantern was the source of his luck.",
 			"where": "SPI-14 PR2 mantel unlock — Nib line 2 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2b",
+			"text": "Now I think it was a curse.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 2 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2c",
+			"text": "Something at the bottom of Mount Grumblegut wants it back.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 3 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2d",
+			"text": "Start in Verdant Hollow, and keep it lit ALL the way down.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 4 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2e",
+			"text": "You can use it to save your skin. Then it is gone for this trip.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 5 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2f",
+			"text": "May the luck of Bartleby go with you.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 6 of 6 (arrow at mantel)"
 		},
 		{
 			"cat": "Nib",

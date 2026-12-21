@@ -6060,6 +6060,17 @@ func _queue_tithe_ceremony_from_cabin() -> void:
 		_campaign_shell.write()
 
 
+## Nib's lantern speech: the story in six short lines, all said with the arrow on the mantel.
+const TITHE_MISSION_KEYS := [
+	"nib.cabin.tithe.2",
+	"nib.cabin.tithe.2b",
+	"nib.cabin.tithe.2c",
+	"nib.cabin.tithe.2d",
+	"nib.cabin.tithe.2e",
+	"nib.cabin.tithe.2f",
+]
+
+
 ## Slice 9 / SPI-14 PR2: one-time Nib letter when Abyss becomes startable (Cinder 5/5).
 ## Pan to entryway, point at mantel lantern, skippable click-through.
 func _maybe_play_tithe_ceremony() -> void:
@@ -6094,7 +6105,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_refresh_tithe_mantel()
 	var fallbacks := {
 		"nib.cabin.tithe.1": "Hey, I found something for you.",
-		"nib.cabin.tithe.2": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+		"nib.cabin.tithe.2": "Your grandpa said this lantern was the source of his luck.",
 		"nib.cabin.tithe.3": "I've already lit the lantern here for you.",
 		"nib.cabin.tithe.4": "It waits on the mantel. Start from Verdant Hollow — keep it lit the whole way down.",
 	}
@@ -6104,13 +6115,13 @@ func _maybe_play_tithe_ceremony() -> void:
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
-	## Line 2: spotlight the mantel lantern while Nib explains the mission.
+	## Line 2: spotlight the mantel lantern while Nib explains the mission, in six short lines.
 	var mantel_hit := _tithe_mantel_hit()
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("point"):
 		main_room.nib.play("point")
-	_dialog.say(["nib.cabin.tithe.2"], [], {}, fallbacks)
+	_dialog.say(TITHE_MISSION_KEYS, [], {}, fallbacks)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if mantel_hit != null and is_instance_valid(mantel_hit):
