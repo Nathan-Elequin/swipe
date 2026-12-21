@@ -110,7 +110,9 @@ F2 **Send** on the ranking board posts `kind: "ranks"`. The Worker stores that i
 
 ## Silent telemetry (picks, fights, wins)
 
-The same Worker also stores quiet events (`kind: "telemetry"`) in D1. The game only sends them when `data/playtest-inbox.json` has `"telemetry": true`. F5 is marked test and stays out of the live tables. Friends never see a prompt.
+The same Worker also stores quiet events (`kind: "telemetry"`) in D1. The game only sends them when `data/playtest-inbox.json` has `"telemetry": true`. F5 is marked test and stays out of the live tables. Self-tests, the play-test bot and anything else run headless or with `--script` send nothing. Friends never see a prompt.
+
+The read side changes only when the Worker is deployed again (`npx wrangler deploy` in this folder). If the dashboard shows nothing but `session_start`, or ignores the row count you pick, the deployed Worker is older than this folder.
 
 Open `playtest/telemetry.html` in Zen, paste the Worker URL and the shared token, Load live.
 
@@ -122,6 +124,7 @@ What the dashboard shows:
 - **Survive / Popularity / Keep** — one bar per card, grouped by rank (items Common / Uncommon / Rare, monsters Minion / Elite / Boss).
 - **Where runs end** — how runs ended (defeated, left for home, quit mid-run), which dungeon number they ended in, how often each dungeon is cleared, what ended each defeat (a monster, Poison, an item's own cost, or a Curse), and the share of defeats with no item left to try. A run left by closing the tab is reported by the game the next time it opens (`run_end` with `outcome: "closed"`).
 - **Players** — runs started per player, how many started a second run, how many came back another time, session length.
+- **Minutes** — typical minutes to clear each dungeon, in the soup room, and per outing. A silence over 5 minutes counts as 5. Worked out in `play-minutes.js`.
 
 The Worker reads these event names: `run_start`, `run_end`, `dungeon_cleared`, `funnel` (step `dungeon_enter`), `draft_offered`, `draft_picked`, `fight_start`, `item_used`, plus the older `draft_trial` and `dungeon_end` so stored history still counts. The counting lives in `telemetry-summary.js`; the full list of events and their fields is at the top of that file.
 

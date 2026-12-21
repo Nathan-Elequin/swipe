@@ -322,6 +322,9 @@ async function insertTelemetry(env, payload) {
 // The dashboard reads the newest events only. One long run is a few hundred
 // events, so the default is roughly the last twenty runs. The dashboard can ask
 // for more with ?rows=; the cap keeps one load inside the worker's time budget.
+// The filter runs in the database, before the limit: self-tests once stored thousands
+// of editor "session_start" rows in a row, and filtering afterwards left nothing real.
+// So editor rows are skipped unless asked for, and an editor start on its own never counts.
 const TELEMETRY_ROWS_DEFAULT = 4000;
 const TELEMETRY_ROWS_MAX = 20000;
 
@@ -331,9 +334,12 @@ async function telemetrySummary(env, includeTest, wanted) {
     100,
     Math.min(TELEMETRY_ROWS_MAX, Math.floor(Number(wanted)) || TELEMETRY_ROWS_DEFAULT)
   );
+  const keep = includeTest
+    ? "NOT (is_test = 1 AND name = 'session_start')"
+    : "is_test = 0";
   const rows = await env.TIER_DB.prepare(
     `SELECT id, received_at, anon_id, session_id, source, is_test, name, t_client, payload
-     FROM telemetry_events ORDER BY id DESC LIMIT ${limit}`
+     FROM telemetry_events WHERE ${keep} ORDER BY id DESC LIMIT ${limit}`
   ).all();
   return summarizeTelemetry(rows.results || [], { includeTest, limit });
 }
@@ -391,6 +397,8 @@ async function storeFeedback(env, payload) {
   } catch (e) {
     // Keep going: the GitHub Issue is the record that matters.
   }
+}
+
 // The public board of playtesters. Reads only the game's "board_progress" events and
 // hands back nickname and progress for players who set a nickname. No token needed:
 // nothing in it is private, and the board page is public.
