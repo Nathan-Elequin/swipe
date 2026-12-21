@@ -9,7 +9,8 @@ const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 const PX := 4.0
 const CPS := 40.0
 const FADE_S := 0.35
-const SKIP_FADE_S := 0.3
+## Skipping fades to black with the one shared screen fade.
+const SKIP_FADE_S := preload("res://scripts/fx/screen_fade.gd").SECONDS
 
 var cabin
 var playing: bool = false

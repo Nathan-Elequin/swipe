@@ -6,6 +6,8 @@ extends Control
 
 signal closed
 
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
+
 const PARCH := Color("e9dcc0")
 const PARCH_EDGE := Color("5a3d22")
 const INK := Color("3a2414")
@@ -17,6 +19,8 @@ var _body: RichTextLabel
 var _foot: Label
 var _buttons: HBoxContainer
 var _built: bool = false
+## True from the moment it is asked to close until the close tween hides it.
+var _closing: bool = false
 
 
 func build_card(card_name: String, card_size: Vector2) -> void:
@@ -122,7 +126,7 @@ func set_foot(text: String) -> void:
 
 
 func is_open() -> bool:
-	return visible
+	return visible and not _closing
 
 
 func title_text() -> String:
@@ -138,14 +142,23 @@ func foot_text() -> String:
 
 
 func show_card() -> void:
+	_closing = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	move_to_front()
+	SCREEN_FADE.pop_open(self, self, _panel)
 
 
 func close_card() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
-	visible = false
+	## Closed at once for everything that asks; the card just takes a moment to fold away.
+	_closing = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	SCREEN_FADE.pop_close(self, self, _panel, func() -> void:
+		_closing = false
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	)
 	closed.emit()
 
 
@@ -155,7 +168,7 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _closing:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		get_viewport().set_input_as_handled()

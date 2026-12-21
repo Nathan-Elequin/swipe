@@ -16,6 +16,7 @@ const PATH_LINE := preload("res://scripts/cabin/map_path_line.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const PORTAL_VIS := preload("res://scripts/cabin/portal_visuals.gd")
 
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 const RUMBLE_S := 1.4
 const START_BANNER_BOTTOM := Vector2(945, 217)
 
@@ -912,9 +913,8 @@ func _fade(seconds: float, to_black: bool) -> void:
 	wipe.visible = true
 	wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wipe.modulate.a = 0.0 if to_black else 1.0
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(wipe, "modulate:a", 1.0 if to_black else 0.0, seconds / maxf(0.001, Engine.time_scale))
+	## One fade for every screen change: the shared length and curve, not `seconds`.
+	var tw: Tween = SCREEN_FADE.tween_wipe(self, wipe, to_black)
 	## Guaranteed cleanup if the tween is killed mid-crossfade (music interrupt / skip).
 	var finished_ok := false
 	tw.finished.connect(func() -> void: finished_ok = true, CONNECT_ONE_SHOT)

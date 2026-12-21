@@ -4,6 +4,8 @@ extends Control
 signal bled(n: int)
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
+## The one fade to black (length, colour, curve) and the one pop-up open/close.
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 const CATALOG_PATH := "res://data/catalog.json"
 const RUNTIME_PATH := "res://data/runtime.json"
 const WHEEL_SCRIPT := preload("res://scripts/boss_wheel.gd")
@@ -2174,7 +2176,7 @@ func _build_ui() -> void:
 	fx_flash.z_index = 60
 	add_child(fx_flash)
 	_hall_wipe = ColorRect.new()
-	_hall_wipe.color = Color("080605")
+	_hall_wipe.color = SCREEN_FADE.COLOR
 	_hall_wipe.modulate.a = 0.0
 	_hall_wipe.visible = false
 	_hall_wipe.set_anchors_preset(PRESET_FULL_RECT)
@@ -4122,7 +4124,7 @@ func _push_interrupt_home() -> void:
 	_delve_busy = false
 
 
-func _dissolve_to_black(seconds: float = 0.6) -> void:
+func _dissolve_to_black(seconds: float = SCREEN_FADE.SECONDS) -> void:
 	if _hall_wipe == null:
 		await get_tree().create_timer(seconds).timeout
 		return
@@ -4133,7 +4135,7 @@ func _dissolve_to_black(seconds: float = 0.6) -> void:
 	var tw := create_tween()
 	tw.tween_property(_hall_wipe, "modulate:a", 1.0, seconds)
 	await _await_bound_tween(tw)
-func _fade_from_black(seconds: float = 0.35) -> void:
+func _fade_from_black(seconds: float = SCREEN_FADE.SECONDS) -> void:
 	if _hall_wipe == null:
 		return
 	# PR-A #41: iris TRANS_CUBIC; alpha tail offset 0.08s so image arrives under iris.
@@ -4371,7 +4373,7 @@ func _ensure_biome_wipe() -> ColorRect:
 		return _biome_wipe
 	_biome_wipe = ColorRect.new()
 	_biome_wipe.name = "BiomeWipe"
-	_biome_wipe.color = Color("0B0706")
+	_biome_wipe.color = SCREEN_FADE.COLOR
 	_biome_wipe.modulate.a = 0.0
 	_biome_wipe.visible = false
 	_biome_wipe.set_anchors_preset(PRESET_FULL_RECT)
@@ -4381,31 +4383,25 @@ func _ensure_biome_wipe() -> ColorRect:
 	return _biome_wipe
 
 
-## Leave-biome soft dissolve (no splash). Fade to #0B0706 over 0.35s TRANS_SINE.
-## Caller swaps the scene, then calls `_biome_dissolve_reveal()`.
-func _biome_dissolve_out(seconds: float = 0.35) -> void:
+## Leave-biome soft dissolve (no splash): the one shared fade to black.
+## Caller swaps the scene, then calls `_biome_dissolve_reveal()`. The length argument is
+## kept for old callers and ignored: every screen change uses SCREEN_FADE.SECONDS.
+func _biome_dissolve_out(_seconds: float = SCREEN_FADE.SECONDS) -> void:
 	var wipe := _ensure_biome_wipe()
 	wipe.visible = true
 	wipe.mouse_filter = Control.MOUSE_FILTER_STOP
 	wipe.modulate.a = 0.0
-	var tw := create_tween()
-	## Give-up / limp-home can leave the tree paused around this fade; keep it moving.
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(wipe, "modulate:a", 1.0, seconds)
+	## Give-up / limp-home can leave the tree paused around this fade; the shared
+	## tween runs with TWEEN_PAUSE_PROCESS so it keeps moving.
+	var tw: Tween = SCREEN_FADE.tween_wipe(self, wipe, true)
 	await _await_bound_tween(tw)
-func _biome_dissolve_reveal(seconds: float = 0.35) -> void:
+func _biome_dissolve_reveal(_seconds: float = SCREEN_FADE.SECONDS) -> void:
 	var wipe := _ensure_biome_wipe()
 	if not wipe.visible:
 		return
-	var tw := create_tween()
 	# Push-home pauses the tree around this fade. A bound tween does not
-	# advance while paused, so the wipe never hid and kept stealing clicks.
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(wipe, "modulate:a", 0.0, seconds)
+	# advance while paused, so the shared tween uses TWEEN_PAUSE_PROCESS.
+	var tw: Tween = SCREEN_FADE.tween_wipe(self, wipe, false)
 	await _await_bound_tween(tw)
 	wipe.visible = false
 	wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6204,7 +6200,7 @@ func _play_hall_wipe() -> void:
 		tw_pan.tween_property(dungeon_bg, "pan", dungeon_bg.pan + 520.0, 0.45)
 	if _hall_wipe:
 		var tw := create_tween()
-		tw.tween_property(_hall_wipe, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(_hall_wipe, "modulate:a", 1.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await _await_bound_tween(tw)
 	if dungeon_bg:
 		dungeon_bg.bump_hall()
@@ -6230,7 +6226,7 @@ func _play_hall_wipe() -> void:
 		sfx.play_event(&"run.knight_off")
 	if _hall_wipe:
 		var tw2 := create_tween()
-		tw2.tween_property(_hall_wipe, "modulate:a", 0.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(_hall_wipe, "modulate:a", 0.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await _await_bound_tween(tw2)
 		_hall_wipe.visible = false
 		_hall_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
