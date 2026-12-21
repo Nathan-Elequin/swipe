@@ -3,6 +3,8 @@ extends Object
 ## 100% is the campaign cabinet quota (5 unique banked items for that pool).
 
 
+const WILL := preload("res://scripts/will_rules.gd")
+const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
 
 const SLUGS: Array[String] = [
@@ -73,6 +75,9 @@ static func snapshot_from(
 			if bid != "":
 				pool = bid
 		var filled: int = SHELL.cabinet_count(state, pool, items_by_id, rules)
+		if WILL.is_on(rules) and not items_by_id.is_empty():
+			## No quota with Grandpa's Will: how much of the area's set is home.
+			quota = maxi(1, MODEL.board_ids(rules, items_by_id, pool).size())
 		var pct: int = 0
 		if quota > 0:
 			pct = clampi(int(round(100.0 * float(filled) / float(quota))), 0, 100)
@@ -85,6 +90,11 @@ static func snapshot_from(
 			state_name = &"entered"
 		out[slug] = {"state": state_name, "pct": pct, "filled": filled, "quota": quota}
 	return out
+
+
+## Is Grandpa's Will switched on? For screens that hold no rules of their own.
+static func will_on() -> bool:
+	return WILL.is_on(SHELL.read_json(SHELL.DATA_PATH))
 
 
 static func full_slug(slug: String) -> String:

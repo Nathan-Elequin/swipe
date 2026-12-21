@@ -533,6 +533,8 @@ func _update_chrome() -> void:
 	var complete: bool = MODEL.is_complete(_campaign_state, face)
 	_trim.visible = complete
 	for i in _dots.size():
+		(_dots[i] as Control).visible = i < _faces_data.size()
+		(_dots[i] as Control).position.x = 712.0 + (5 - _faces_data.size()) * 28.0 + i * 56.0 - MODEL.BOARD_OUTER.position.x - 8.0
 		var locked_face := false
 		if i < _faces_data.size():
 			locked_face = MODEL.is_face_locked(_rules, _campaign_state, _faces_data[i])
@@ -741,7 +743,7 @@ func _on_slot_hover(card_id: String, st: StringName) -> void:
 	var slot = (_face_nodes[_current] as TrophyBoardFace).slot_node(card_id) if _current < _face_nodes.size() else null
 	if slot == null:
 		return
-	if MODEL.is_face_locked(_rules, _campaign_state, face) or st == &"unseen":
+	if MODEL.is_face_locked(_rules, _campaign_state, face) or st == &"unseen" or st == &"hidden":
 		hover_tip.emit(COPY.text("board.tip.unseen", "Yet to be seen."), slot)
 		return
 	## Unclaimed / claimed: name only on hover (full parchment is click).
@@ -753,7 +755,7 @@ func _on_slot_hover(card_id: String, st: StringName) -> void:
 
 func _on_slot_click(card_id: String, st: StringName) -> void:
 	var face: Dictionary = _faces_data[_current] if _current < _faces_data.size() else {}
-	if MODEL.is_face_locked(_rules, _campaign_state, face) or st == &"unseen":
+	if MODEL.is_face_locked(_rules, _campaign_state, face) or st == &"unseen" or st == &"hidden":
 		hide_item_tag()
 		if _current < _face_nodes.size():
 			(_face_nodes[_current] as TrophyBoardFace).trigger_locked_click()
@@ -1059,6 +1061,9 @@ func _on_dot_hover(idx: int, hit: Control) -> void:
 	if idx >= _faces_data.size():
 		return
 	var face: Dictionary = _faces_data[idx]
+	if bool(face.get("by_rank", false)):
+		hover_tip.emit(COPY.text("board.%s" % str(face["pool_id"]), str(face["name"])), hit)
+		return
 	var tip := COPY.fill(
 		"board.dot.tip",
 		{"biome": str(face.get("name", ""))},
@@ -1081,10 +1086,21 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 	if _plaque == null:
 		return
 	var pid := pool_id if pool_id != "" else "b1"
-	var ptex: Texture2D = KIT.ui_tex("trophy_board/placard_%s" % pid)
+	var ranked: bool = pid.begins_with("rank")
+	var ptex: Texture2D = KIT.ui_tex("trophy_board/placard_rank" if ranked else "trophy_board/placard_%s" % pid)
 	if _plaque_lab != null:
-		_plaque_lab.text = face_name
-		_plaque_lab.visible = false
+		_plaque_lab.text = COPY.text("board.%s" % pid, face_name) if ranked else face_name
+		_plaque_lab.visible = ranked
+		if ranked:
+			## Blank sign: the name is lettered on, not painted.
+			_plaque_lab.position = Vector2(840.0 - 176.0, 40.0) - MODEL.BOARD_OUTER.position
+			_plaque_lab.size = Vector2(352, 48)
+			_plaque_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_plaque_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_plaque_lab.add_theme_font_size_override("font_size", 34)
+			_plaque_lab.add_theme_color_override("font_color", Color("ffd84a"))
+			_plaque_lab.add_theme_color_override("font_outline_color", Color("1a100a"))
+			_plaque_lab.add_theme_constant_override("outline_size", 6)
 	if _plaque is TextureRect:
 		var tr := _plaque as TextureRect
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

@@ -91,6 +91,8 @@ static func move_weight(hp: int, hp_max: int) -> float:
 ##   utility         true when a utility pick has two items to offer
 ##   downgrade       {2: n, 3: n} Elites and Bosses in the next dungeon that could be made weaker
 ##   reroll          false to leave Rerolls off the menu (default on)
+##   news            rank of a new item from Grandpa's Will, or 0. It is always the first
+##                   thing bought, and costs only what the pot has if that is not enough.
 ## Returns {orders: [{kind, rank, cost}], left: pips nothing could use}.
 static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var left: int = maxi(0, pips)
@@ -104,8 +106,16 @@ static func cook(pips: int, ctx: Dictionary, rng: RandomNumberGenerator) -> Dict
 	var reroll_on: bool = bool(ctx.get("reroll", true))
 	var weakened := {}
 	var orders: Array = []
+	var news: int = clampi(int(ctx.get("news", 0)), 0, 3)
+	if room > 0 and news > 0:
+		var pay: int = mini(left, int(COST_BY_RANK[news]))
+		var gift: Dictionary = _order(KIND_ITEM, news, pay)
+		gift["news"] = true
+		orders.append(gift)
+		left -= pay
+		room -= 1
 	## One item pick is promised whenever it can be paid for.
-	if room > 0 and left >= int(COST_BY_RANK[1]):
+	elif room > 0 and left >= int(COST_BY_RANK[1]):
 		var first: int = _item_rank(left, room, rng)
 		orders.append(_order(KIND_ITEM, first, int(COST_BY_RANK[first])))
 		left -= int(COST_BY_RANK[first])

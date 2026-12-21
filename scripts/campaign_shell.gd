@@ -259,7 +259,22 @@ static func biome_unlocked(rules: Dictionary, state: Dictionary, index: int) -> 
 	if index >= biomes.size():
 		return false
 	var biome: Dictionary = biomes[index]
+	if WILL.is_on(rules):
+		return WILL.area_open(rules, _will_of(state), str(biome.get("id", "")))
 	return portal_opened(state, str(biome.get("id", "")))
+
+
+static func _will_of(state: Dictionary) -> Dictionary:
+	var w: Variant = state.get("will", {})
+	return w if typeof(w) == TYPE_DICTIONARY else {}
+
+
+## Can this card be dealt to this player? Grandpa's Will opens cards one by one, the same
+## in Endless; without it a card is open when its whole area is.
+static func card_open(rules: Dictionary, state: Dictionary, id: String, pool: String) -> bool:
+	if WILL.is_on(rules):
+		return pool != "" and WILL.card_open(rules, _will_of(state), id, pool)
+	return mill_pool_open(rules, state, pool)
 
 
 static func pool_unlocked(rules: Dictionary, state: Dictionary, pool: String) -> bool:
@@ -291,7 +306,7 @@ static func rows_for_biome(rules: Dictionary, state: Dictionary, rows: Array, bi
 		var p := str(row.get("pool", ""))
 		if p != "":
 			tagged = true
-		if p == "" or mill_pool_open(rules, state, p):
+		if p == "" or card_open(rules, state, str(row.get("id", "")), p):
 			out.append(row)
 	if not tagged:
 		return rows
@@ -321,6 +336,10 @@ static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int)
 	var id := str((biomes[index] as Dictionary).get("id", ""))
 	if id == "":
 		return false
+	## Grandpa's Will: any area it has opened, but never the last one. Its door only opens
+	## for the Lantern, which is only given at the top.
+	if WILL.is_on(rules):
+		return index < biomes.size() - 1 and biome_unlocked(rules, state, index)
 	## Last tip biome (Shadow Abyss): cabinet quota on the previous pool.
 	if index == biomes.size() - 1:
 		var prev_id := str((biomes[index - 1] as Dictionary).get("id", ""))
@@ -341,7 +360,17 @@ static func can_push(rules: Dictionary, state: Dictionary) -> bool:
 	if bool(run.get("endless", false)):
 		return true
 	var nxt: int = int(run.get("biome_index", 0)) + 1
-	return biome_unlocked(rules, state, nxt)
+	return biome_unlocked(rules, state, nxt) and not lantern_door_shut(rules, state)
+
+
+## The area below is the Shadow Abyss, Grandpa's Will has opened it, and the Lantern is not
+## in hand. main.gd keeps run.lantern true to the hand.
+static func lantern_door_shut(rules: Dictionary, state: Dictionary) -> bool:
+	if not WILL.is_on(rules):
+		return false
+	var run: Dictionary = state.get("run", {})
+	var nxt: int = int(run.get("biome_index", 0)) + 1
+	return nxt == biomes_of(rules).size() - 1 and biome_unlocked(rules, state, nxt) and not bool(run.get("lantern", false))
 
 
 ## Nib blocks Push while the next portal is still shut — including 5 lights lit
@@ -351,7 +380,7 @@ static func push_needs_nib(rules: Dictionary, state: Dictionary) -> bool:
 	if not bool(run.get("active", false)) or bool(run.get("endless", false)):
 		return false
 	var nxt: int = int(run.get("biome_index", 0)) + 1
-	return not biome_unlocked(rules, state, nxt)
+	return not biome_unlocked(rules, state, nxt) or lantern_door_shut(rules, state)
 
 
 ## Player-facing push-block key. Lever line when this board is at quota but the
@@ -359,6 +388,8 @@ static func push_needs_nib(rules: Dictionary, state: Dictionary) -> bool:
 static func push_block_key(rules: Dictionary, state: Dictionary) -> String:
 	if not push_needs_nib(rules, state):
 		return ""
+	if WILL.is_on(rules):
+		return "nib.push_block.lantern" if lantern_door_shut(rules, state) else "nib.push_block.will"
 	var pool := current_biome_id(rules, state)
 	if cabinet_count(state, pool) >= quota_of(rules):
 		return "nib.push_block.lever"
@@ -837,6 +868,10 @@ static func recognize_final_dungeon_clear(
 	if played_pool == endless_id:
 		return {}
 	state["final_dungeon_cleared"] = true
+	## With Grandpa's Will there is no last cabinet to fill: clearing the Abyss is what
+	## opens Endless.
+	if WILL.is_on(rules):
+		state["endless_unlocked"] = true
 	return {
 		"kind": "final_clear",
 		"pool": played_pool,
@@ -1066,9 +1101,14 @@ static func queue_tithe_ceremony_if_needed(rules: Dictionary, state: Dictionary)
 	if bool(state.get("tithe_ceremony_seen", false)) or bool(state.get("tithe_lantern_owned", false)):
 		state["tithe_ceremony_pending"] = false
 		return false
-	var gate := abyss_gate_pool_id(rules)
-	if gate == "" or cabinet_count(state, gate) < quota_of(rules):
-		return false
+	if WILL.is_on(rules):
+		## The Lantern comes with the gold seal that opens the last area.
+		if not WILL.area_open(rules, _will_of(state), last_tip_biome_id(rules)):
+			return false
+	else:
+		var gate := abyss_gate_pool_id(rules)
+		if gate == "" or cabinet_count(state, gate) < quota_of(rules):
+			return false
 	state["tithe_ceremony_pending"] = true
 	return true
 
@@ -1933,6 +1973,27 @@ static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, d
 			telegraph.append(str(id))
 	out["telegraph"] = telegraph
 	out["promoted"] = got["promoted"]
+	return out
+
+
+## New Minions and Elites from Grandpa's Will take a place in this deal (will_rules.gd).
+## Keeps the no-repeats bag true, like endless_promote.
+static func will_rig(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary) -> Dictionary:
+	if not WILL.is_on(rules):
+		return deal
+	var got: Dictionary = WILL.rig_deal(_will_of(state), deal.get("ids", []), rows)
+	var swaps: Dictionary = got["swaps"]
+	if swaps.is_empty():
+		return deal
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	for new_id in swaps:
+		var bag: Variant = seen.get(str(_tier_of_id(rows, str(new_id))), [])
+		if typeof(bag) == TYPE_ARRAY:
+			(bag as Array).erase(swaps[new_id])
+		_mark_seen_id(seen, rows, str(new_id))
+	_write_monster_seen(state, seen)
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = got["ids"]
 	return out
 
 

@@ -5,6 +5,7 @@ extends RefCounted
 
 
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
+const WILL := preload("res://scripts/will_rules.gd")
 
 const STATUS_UNKNOWN := "unknown"
 const STATUS_SEEN := "seen"
@@ -75,7 +76,48 @@ static func board_ids(rules: Dictionary, items_by_id: Dictionary, pool_id: Strin
 	return out
 
 
+## With Grandpa's Will the cabinet is a collection: one face for each rank, every item of
+## every area on it, nothing to open. Backdrops are borrowed from the areas.
+const RANK_FACES := [
+	{"rank": 1, "pool_id": "rank1", "name": "Commons", "slug": "ashen"},
+	{"rank": 2, "pool_id": "rank2", "name": "Uncommons", "slug": "crystal"},
+	{"rank": 3, "pool_id": "rank3", "name": "Rares", "slug": "shadow"},
+]
+
+
+static func by_rank(rules: Dictionary) -> bool:
+	return WILL.is_on(rules)
+
+
+static func _rank_faces(rules: Dictionary, items_by_id: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var all: Array[String] = []
+	for raw in CAMPAIGN_SHELL.biomes_of(rules):
+		all.append_array(board_ids(rules, items_by_id, str((raw as Dictionary).get("id", ""))))
+	for i in RANK_FACES.size():
+		var f: Dictionary = RANK_FACES[i].duplicate()
+		## Area by area, so the shelf fills from the left as the mountain opens.
+		var ids: Array = all.filter(func(id: String) -> bool:
+			return clampi(BucketRules.tier_of(items_by_id.get(id, {})), 1, 3) == int(f["rank"]))
+		f["index"] = i
+		f["by_rank"] = true
+		f["ids"] = ids
+		f["rows"] = {int(f["rank"]): ids}
+		out.append(f)
+	return out
+
+
+## What a slot shows: brought home, revealed, or still only an outline.
+static func will_slot_state(rules: Dictionary, state: Dictionary, card: Dictionary, held := []) -> StringName:
+	var id := str(card.get("id", ""))
+	if slot_state({}, state, id, held) == &"claimed":
+		return &"claimed"
+	return &"revealed" if CAMPAIGN_SHELL.card_open(rules, state, id, _pool_of(rules, card)) else &"hidden"
+
+
 static func faces(rules: Dictionary, items_by_id: Dictionary) -> Array[Dictionary]:
+	if by_rank(rules):
+		return _rank_faces(rules, items_by_id)
 	var out: Array[Dictionary] = []
 	var biomes: Array = CAMPAIGN_SHELL.biomes_of(rules)
 	var i := 0
@@ -116,6 +158,16 @@ static func faces(rules: Dictionary, items_by_id: Dictionary) -> Array[Dictionar
 
 ## Face-local pixel layout for the pyramid slots.
 static func layout(face: Dictionary) -> Dictionary:
+	if bool(face.get("by_rank", false)):
+		## One rank, wrapped over as few even lines as fit.
+		var all: Array = face["ids"]
+		var most: int = MAX_PER_LINE_NORMAL if all.size() <= MAX_PER_LINE_NORMAL * 3 else MAX_PER_LINE_COMPACT
+		var n_lines: int = maxi(1, ceili(all.size() / float(most)))
+		var per: int = maxi(1, ceili(all.size() / float(n_lines)))
+		var lines: Array = []
+		for i in range(0, all.size(), per):
+			lines.append({"ids": all.slice(i, i + per)})
+		return _layout_normal(lines) if most == MAX_PER_LINE_NORMAL else _layout_compact(lines)
 	var rows: Dictionary = face.get("rows", {3: [], 2: [], 1: []})
 	var tiers: Array = []
 	for t in [3, 2, 1]:
@@ -150,6 +202,8 @@ static func claimed_unique(state: Dictionary, face: Dictionary) -> int:
 ## Prefer `landed` (ids that finished presentation). Legacy callers without `landed`
 ## fall back to banked − held (held = still in the satchel queue).
 static func lights_lit(rules: Dictionary, state: Dictionary, face: Dictionary, held := [], landed = null) -> int:
+	if bool(face.get("by_rank", false)):
+		return 0
 	var quota: int = CAMPAIGN_SHELL.quota_of(rules)
 	if _portal_opened_for_next(rules, state, face):
 		return quota
@@ -168,6 +222,8 @@ static func lever_state(rules, state, face) -> StringName:
 	var rules_d: Dictionary = rules if typeof(rules) == TYPE_DICTIONARY else {}
 	var state_d: Dictionary = state if typeof(state) == TYPE_DICTIONARY else {}
 	var face_d: Dictionary = face if typeof(face) == TYPE_DICTIONARY else {}
+	if bool(face_d.get("by_rank", false)):
+		return &"locked"
 	var quota: int = CAMPAIGN_SHELL.quota_of(rules_d)
 	var lit: int = lights_lit(rules_d, state_d, face_d, [])
 	if lit < quota:
@@ -185,6 +241,8 @@ static func is_complete(state, face) -> bool:
 
 
 static func is_face_locked(rules: Dictionary, state: Dictionary, face: Dictionary) -> bool:
+	if bool(face.get("by_rank", false)):
+		return false
 	var idx := int(face.get("index", 0))
 	if idx <= 0:
 		return false

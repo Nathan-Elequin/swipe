@@ -32,11 +32,14 @@ static func blank() -> Dictionary:
 	return {
 		"points": 0,
 		"notches": 0,
+		"shown": 0, ## how many of those the player has watched being revealed
 		"revealed": [], ## card ids, oldest first
 		"fresh": [], ## revealed but not faced (monster) or used or brought home (item) yet
 		"met": [], ## monsters met
 		"used": [], ## items used
 		"homed": {}, ## item id: "full" or "half"
+		"areas": [], ## areas a gold seal has opened
+		"served": [], ## new items the soup has already offered
 	}
 
 
@@ -46,11 +49,11 @@ static func clean(raw: Variant) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return out
 	var d: Dictionary = raw
-	for k in ["points", "notches"]:
+	for k in ["points", "notches", "shown"]:
 		var v: Variant = d.get(k, 0)
 		if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
 			out[k] = maxi(0, int(v))
-	for k in ["revealed", "fresh", "met", "used"]:
+	for k in ["revealed", "fresh", "met", "used", "areas", "served"]:
 		if typeof(d.get(k, null)) != TYPE_ARRAY:
 			continue
 		for id in d[k]:
@@ -247,8 +250,20 @@ static func reveal_due(will: Dictionary, plan: Array) -> Array:
 		for id in (notch["items"] as Array) + (notch["monsters"] as Array):
 			if _add(will["revealed"], str(id)):
 				_add(will["fresh"], str(id))
+		_add(will["areas"], str(notch["opens"]))
 		out.append(notch)
 	return out
+
+
+## Notches already passed, checked against today's plan: a card moved or added into one
+## since is opened quietly, so nobody is locked out of it. Returns true if anything changed.
+static func catch_up(will: Dictionary, plan: Array) -> bool:
+	var changed := false
+	for i in mini(int(will["notches"]), plan.size()):
+		for id in (plan[i]["items"] as Array) + (plan[i]["monsters"] as Array):
+			changed = _add(will["revealed"], str(id)) or changed
+		changed = _add(will["areas"], str(plan[i]["opens"])) or changed
+	return changed
 
 
 ## The first notch is a promise: after the first dungeon, however it went, it is due.
@@ -277,17 +292,9 @@ static func progress(will: Dictionary, plan: Array) -> float:
 
 ## --- What is open. ---
 
-## A card of a trickled set is open once revealed. Notches already passed count too, so a
-## card moved or added into one later is not lost to a player who is past it.
-static func card_open(rules: Dictionary, will: Dictionary, plan: Array, id: String, pool: String) -> bool:
-	if not _is_trickled(rules, pool):
-		return true
-	if (will["revealed"] as Array).has(id):
-		return true
-	for i in mini(int(will["notches"]), plan.size()):
-		if (plan[i]["items"] as Array).has(id) or (plan[i]["monsters"] as Array).has(id):
-			return true
-	return false
+## A card of a trickled set is open once revealed; the opening set always is.
+static func card_open(rules: Dictionary, will: Dictionary, id: String, pool: String) -> bool:
+	return not _is_trickled(rules, pool) or (will.get("revealed", []) as Array).has(id)
 
 
 static func _is_trickled(rules: Dictionary, pool: String) -> bool:
@@ -298,10 +305,63 @@ static func _is_trickled(rules: Dictionary, pool: String) -> bool:
 
 
 ## Areas opened by gold notches. Areas no notch opens (the first) are always open.
-static func area_open(rules: Dictionary, will: Dictionary, plan: Array, area: String) -> bool:
-	if not _is_trickled(rules, area):
-		return true
-	for i in mini(int(will["notches"]), plan.size()):
-		if str(plan[i]["opens"]) == area:
+static func area_open(rules: Dictionary, will: Dictionary, area: String) -> bool:
+	return not _is_trickled(rules, area) or (will.get("areas", []) as Array).has(area)
+
+
+## --- New cards on their way to the player. ---
+
+## New Minions and Elites go straight into the next deal, each in the place of a dealt
+## monster of its rank. `rows` are the monsters open to this player ({id, tier, contra}).
+## Bosses are left to chance. Returns {"ids": the deal, "swaps": {new id: id it replaced}}.
+static func rig_deal(will: Dictionary, ids: Array, rows: Array) -> Dictionary:
+	var by_id := {}
+	for r in rows:
+		by_id[str(r.get("id", ""))] = r
+	var fresh: Array = will.get("fresh", [])
+	var out: Array = ids.duplicate()
+	var swaps := {}
+	for raw in fresh:
+		var id := str(raw)
+		var rank: int = int(by_id.get(id, {}).get("tier", 0))
+		if rank < 1 or rank > 2 or out.has(id):
+			continue
+		for i in out.size():
+			var old := str(out[i])
+			if int(by_id.get(old, {}).get("tier", 0)) != rank or fresh.has(old) or _clashes(by_id, out, id, i):
+				continue
+			swaps[id] = old
+			out[i] = id
+			break
+	return {"ids": out, "swaps": swaps}
+
+
+## Would `id` meet a monster it may not share a dungeon with, once it stands at `at`?
+static func _clashes(by_id: Dictionary, ids: Array, id: String, at: int) -> bool:
+	for i in ids.size():
+		var other := str(ids[i])
+		if i == at or not by_id.has(other):
+			continue
+		if (by_id[id].get("contra", []) as Array).has(other) or (by_id[other].get("contra", []) as Array).has(id):
 			return true
 	return false
+
+
+## New items the soup should offer first: up to two of one rank, oldest first. `ranks` is
+## {item id: rank} for the items that can be handed out right now.
+static func soup_news(will: Dictionary, ranks: Dictionary) -> Array:
+	var out: Array = []
+	for raw in will.get("fresh", []):
+		var id := str(raw)
+		if not ranks.has(id) or (will.get("served", []) as Array).has(id):
+			continue
+		if out.is_empty() or int(ranks[id]) == int(ranks[out[0]]):
+			out.append(id)
+		if out.size() == 2:
+			break
+	return out
+
+
+static func mark_served(will: Dictionary, ids: Array) -> void:
+	for id in ids:
+		_add(will["served"], str(id))

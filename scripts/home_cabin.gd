@@ -4844,7 +4844,7 @@ func _open_pause() -> void:
 	## How close the next lever is, once there has been an outing to count from.
 	if "lever_note" in settings_ui:
 		var lever_on: bool = int(counters.get("delves", 0)) > 0
-		settings_ui.lever_note = LEVER_PROGRESS.pause_line(_biome_rules(), _campaign_shell_live_state(), LEVER_PROGRESS.faces_for(_biome_rules(), items_by_id)) if lever_on else ""
+		settings_ui.lever_note = LEVER_PROGRESS.pause_line(_biome_rules(), _campaign_shell_live_state(), LEVER_PROGRESS.faces_for(_biome_rules(), items_by_id)) if lever_on and not _will_on() else ""
 	settings_ui.open_menu(false)
 
 
@@ -6081,6 +6081,10 @@ func _tithe_mantel_hit() -> Control:
 	if _tithe_mantel != null and is_instance_valid(_tithe_mantel) and _tithe_mantel.has_method("lantern_hit"):
 		return _tithe_mantel.lantern_hit()
 	return _tithe_mantel
+
+
+func _will_on() -> bool:
+	return preload("res://scripts/will_rules.gd").is_on(_biome_rules())
 
 
 func _queue_tithe_ceremony_from_cabin() -> void:

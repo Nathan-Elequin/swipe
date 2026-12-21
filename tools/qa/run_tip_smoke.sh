@@ -305,6 +305,10 @@ check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen:
 check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
 check_gd will_rules_selftest.gd WILL_RULES_OK strict            # Grandpa's Will: points, notches, reveal order, save
 check_gd will_points_selftest.gd WILL_POINTS_OK                 # Grandpa's Will: points earned in the real game, Undo, home and fall
+check_gd will_reveals_selftest.gd WILL_REVEALS_OK             # Grandpa's Will: cards open one by one, new ones reach the next deal and the soup
+check_gd will_screen_selftest.gd WILL_SCREEN_OK               # Grandpa's Will on screen: the scroll, the cards it turns over, the pot waits for them
+check_gd will_areas_selftest.gd WILL_AREAS_OK                 # Grandpa's Will: which areas open, the Abyss wants the Lantern, clearing it opens Endless
+check_gd will_cabinets_selftest.gd WILL_CABINETS_OK           # Grandpa's Will: three shelves by rank, every item once, outline / revealed / brought home
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules

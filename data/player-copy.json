@@ -4188,6 +4188,76 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.lesson.will",
+			"text": "That scroll is Grandpa's Will! It fills a little with every monster we beat. When it's full, we get something new.",
+			"where": "Rest room, once: the first time the Will has points in it"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.extract_haul_will",
+			"text": "See those? They're new. Get them home and Grandpa's Will fills up faster. Use one first and it only counts for half.",
+			"where": "Rest room, once: arrows point at the new items in hand, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.strip.title",
+			"text": "Grandpa's Will",
+			"where": "On the small scroll in the top-right corner"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.title",
+			"text": "Something new in the mountain",
+			"where": "Title of the card that turns over a new item and a new monster"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.area",
+			"text": "{area} is open!",
+			"where": "Title of the same card when it also opens an area"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.stats",
+			"text": "{hp} HP, {attack} Attack",
+			"where": "Under a new monster's picture"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.monster",
+			"text": "In your next dungeon: {names}.",
+			"where": "Foot of the card: new Minions and Elites"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.boss",
+			"text": "Now somewhere in the mountain: {names}.",
+			"where": "Foot of the card: a new Boss"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.item",
+			"text": "Next out of the soup: {names}.",
+			"where": "Foot of the card: new items"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.close",
+			"text": "Got it",
+			"where": "Closes the card"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.lesson.extract_haul",
 			"text": "See those? They go on the board when you get home. Five different finds from Verdant Hollow open the way deeper. They don't all have to come home together.",
 			"where": "First campaign extract with NEW UNIQUE preview; arrows point at each haul icon; Verdant/b1 only"
@@ -4282,6 +4352,76 @@
 			"key": "nib.prompt",
 			"text": "Psst. {hero}. Over here.",
 			"where": "Bubble over Nib while the tutorial is not done"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.push_block.will",
+			"text": "Whoa, whoa. Not down there. Grandpa's Will hasn't opened {area} yet. Let me take you home?",
+			"where": "Hover the way down before Grandpa's Will has opened the next area"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.push_block.lantern",
+			"text": "That's the {area}. Only Grandpa's Lantern opens that door, and it has to come all the way down from Verdant Hollow. Let me take you home?",
+			"where": "Hover the way down to the Shadow Abyss without Grandpa's Lantern in hand"
+		},
+		{
+			"cat": "Map",
+			"draft": true,
+			"key": "map.abyss.from_top",
+			"text": "Start from Verdant Hollow. Grandpa's Lantern opens this door.",
+			"where": "Held map: hovering the Shadow Abyss once Grandpa's Will has opened it"
+		},
+		{
+			"cat": "Map",
+			"draft": true,
+			"key": "map.endless.sealed_will",
+			"text": "Opens when you clear the Shadow Abyss",
+			"where": "Held map: Endless still sealed, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank1",
+			"text": "Commons",
+			"where": "Sign over the cabinet's first face, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank2",
+			"text": "Uncommons",
+			"where": "Sign over the cabinet's second face"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank3",
+			"text": "Rares",
+			"where": "Sign over the cabinet's third face"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank.count",
+			"text": "{n} of {all} brought home",
+			"where": "Under the sign on each cabinet face"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.tier.deeper.line.will",
+			"text": "Beat monsters and bring new items home to fill Grandpa's Will. A gold seal opens the Crystal Cavern, and new monsters and items join every dungeon along the way.",
+			"where": "Commitment picker, the second goal, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.goal.deeper.will",
+			"text": "Goal: Open the Crystal Cavern and finish a run in it.",
+			"where": "Goal chip for the second goal, while Grandpa's Will is on"
 		},
 		{
 			"cat": "Nib",

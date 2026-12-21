@@ -45,7 +45,11 @@ func open_postcard(rec: Dictionary) -> void:
 			out.append("[i]%s[/i]" % rows[i])
 		elif rows[i] == score:
 			## Hover the score to see how it adds up.
-			out.append(score_hint(rec))
+			if rec.has("will"):
+				## Grandpa's Will: the sum is the count-up, so it is written out.
+				out.append("[b]%s[/b]\n%s" % [score, RECORD.score_breakdown(rec)])
+			else:
+				out.append(score_hint(rec))
 		else:
 			out.append(rows[i])
 	_body.text = "\n\n".join(out)
