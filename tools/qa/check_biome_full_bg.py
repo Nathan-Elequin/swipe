@@ -98,6 +98,37 @@ def main() -> int:
 			print(f"FAIL {full.name}: color type {ctype}, want 2 (RGB opaque)")
 			failed += 1
 
+	# Tutorial ambush plate (wired while in_tutorial). No quiet-tint twin required.
+	tut = FULL_DIR / "bg_wheel_tutorial.png"
+	tut_imp = FULL_DIR / "bg_wheel_tutorial.png.import"
+	if not tut.is_file():
+		print(f"FAIL missing {tut.relative_to(ROOT)}")
+		failed += 1
+	else:
+		try:
+			w, h, ctype = _png_ihdr(tut)
+		except ValueError as err:
+			print(f"FAIL {err}")
+			failed += 1
+		else:
+			if (w, h) != (1680, 1040):
+				print(f"FAIL {tut.name}: size {w}x{h}, want 1680x1040")
+				failed += 1
+			if ctype not in (2, 6):
+				print(f"FAIL {tut.name}: color type {ctype}, want 2 (RGB) or 6 (RGBA)")
+				failed += 1
+	if not tut_imp.is_file():
+		print(f"FAIL missing import {tut_imp.relative_to(ROOT)}")
+		failed += 1
+	else:
+		tut_imp_text = tut_imp.read_text(encoding="utf-8")
+		if "compress/mode=0" not in tut_imp_text:
+			print("FAIL bg_wheel_tutorial.png.import: compress/mode should be 0 (lossless)")
+			failed += 1
+		if "mipmaps/generate=false" not in tut_imp_text:
+			print("FAIL bg_wheel_tutorial.png.import: mipmaps must be off")
+			failed += 1
+
 	if failed:
 		print(f"FAILED {failed} check(s)")
 		return 1

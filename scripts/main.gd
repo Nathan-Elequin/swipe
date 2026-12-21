@@ -3574,9 +3574,13 @@ func _reset_run() -> void:
 	if speech_box:
 		speech_box.hide_speech()
 	if not _tut_boot:
+		var was_tutorial: bool = in_tutorial
 		in_tutorial = false
 		if tut:
 			tut.close()
+		## Leaving tutorial rails: restore the campaign plate (or plain floor).
+		if was_tutorial:
+			_sync_dungeon_biome()
 	if wheel_view != null:
 		wheel_view.portrait_away = -1
 		wheel_view.kill_spin()
@@ -5113,6 +5117,11 @@ func _hide_fight_hover() -> void:
 
 func _sync_dungeon_biome(biome_id: String = "") -> void:
 	if dungeon_bg == null or not dungeon_bg.has_method("set_biome"):
+		return
+	## Tutorial ambush plate (bg_wheel_tutorial.png). Only while rails run —
+	## never keys ambient FX / splash / campaign ids off "tutorial".
+	if in_tutorial:
+		dungeon_bg.set_biome("tutorial")
 		return
 	var id := str(biome_id).strip_edges()
 	if id == "" and _campaign_on and _campaign != null:
@@ -41247,6 +41256,7 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 		play_field.visible = true
 	in_delve = false
 	in_tutorial = false
+	_sync_dungeon_biome()
 	wheel.clear()
 	for mid in monsters:
 		var id := str(mid)
@@ -46076,6 +46086,8 @@ func _start_tutorial() -> void:
 		sfx.play("door_open", -8.0)
 	if tut:
 		tut.open()
+	## Ambush night-hill plate behind the wheel for the whole tutorial.
+	_sync_dungeon_biome()
 	_refresh()
 	_tut_refresh_focus()
 
@@ -46324,9 +46336,11 @@ func _tut_skip() -> void:
 		## Jump straight to finish path so Skip never stalls.
 		tut.close()
 		in_tutorial = false
+		_sync_dungeon_biome()
 		await _road_finish_to_cabin(true)
 		return
 	in_tutorial = false
+	_sync_dungeon_biome()
 	if tut:
 		tut.close()
 	await _road_finish_to_cabin(true)
@@ -46347,6 +46361,7 @@ func _tut_finished() -> void:
 
 func _tutorial_finish_async() -> void:
 	in_tutorial = false
+	_sync_dungeon_biome()
 	_tut_moves_on = false
 	_tut_hold_slay = false
 	if tut:
