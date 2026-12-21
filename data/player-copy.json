@@ -1419,7 +1419,7 @@
 			"cat": "Combat",
 			"key": "combat.knife_nick",
 			"locked_at": "2026-11-05",
-			"text": "ATK 1, keep",
+			"text": "Attack 1, keep",
 			"where": "Throwing Knife choice B"
 		},
 		{
@@ -1427,7 +1427,7 @@
 			"cat": "Combat",
 			"key": "combat.knife_throw",
 			"locked_at": "2026-11-05",
-			"text": "ATK 3, discard",
+			"text": "Attack 3, discard",
 			"where": "Throwing Knife choice A"
 		},
 		{

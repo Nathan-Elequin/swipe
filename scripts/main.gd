@@ -17519,8 +17519,8 @@ func _use_item(uid: int) -> void:
 				]
 			else:
 				opts = [
-					{"id": "throw", "label": PLAYER_COPY.text("combat.knife_throw", "ATK 3, discard"), "atk": 3, "keep": false},
-					{"id": "nick", "label": PLAYER_COPY.text("combat.knife_nick", "ATK 1, keep"), "atk": 1, "keep": true},
+					{"id": "throw", "label": PLAYER_COPY.text("combat.knife_throw", "Attack 3, discard"), "atk": 3, "keep": false},
+					{"id": "nick", "label": PLAYER_COPY.text("combat.knife_nick", "Attack 1, keep"), "atk": 1, "keep": true},
 				]
 		pending_choice = {"uid": uid, "options": opts}
 		_log_begin_item(it)
@@ -39817,7 +39817,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if _is_arrow_head(it) or str(it.get("card_id", "")) == "arrow_head":
 				out["equation"] = "(%s) then Lose %s" % [_bb(atk_c, "6"), _bb(hp_c, "2 HP")]
 			elif kind == "atk_flee_keep":
-				out["equation"] = "(%s)  Keep + Flee if live" % _bb(atk_c, "ATK 2")
+				out["equation"] = "(%s)  Keep + Flee if live" % _bb(atk_c, "Attack 2")
 			else:
 				out["equation"] = "(%s)" % _bb(atk_c, str(live))
 			out["body"] = str(it.get("ability", ""))
@@ -40006,7 +40006,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"fangs":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["equation"] = "(%s) then %s then %s" % [_bb(hp_c, "Take their ATK"), _bb(var_c, "Defeat"), _bb(hp_c, "Heal their HP")]
+			out["equation"] = "(%s) then %s then %s" % [_bb(hp_c, "Enemy Attack"), _bb(var_c, "Defeat"), _bb(hp_c, "Heal their HP")]
 			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
@@ -40018,7 +40018,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = PLAYER_COPY.text("warn.poison", "Can't — no neighbor you can poison.")
 		"atk_neighbor", "mark_crossbow":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s) to Neighbor" % _bb(atk_c, "ATK 4")
+			out["equation"] = "(%s) to Neighbor" % _bb(atk_c, "Attack 4")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
@@ -46436,11 +46436,18 @@ func _tut_refresh_focus() -> void:
 	elif tut.wait == "free":
 		tut.set_spots([], [])
 		return
-	## Optional safety: required Breastplate beats cannot soft-lock if Keep discarded it.
+	## Optional safety: required item beats cannot soft-lock if the card was spent/missing.
 	if tut.wait == "item:breastplate":
 		_tut_ensure_usable("breastplate")
+	elif tut.wait == "item:sai":
+		_tut_ensure_usable("sai")
 	var spots: Array = []
 	var arrows: Array = []
+	## Desk note "don't highlight anything" (B44): talk only, no gold rings or finger.
+	if tut.has_method("wants_no_highlight") and bool(tut.wants_no_highlight()):
+		tut.set_spots([], [])
+		_tut_inspect_focused_item()
+		return
 	if wheel_view != null:
 		var pin := -1
 		if str(tut.focus_tag) == "callout_ability":
@@ -46549,14 +46556,37 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 	var r: Rect2 = node.get_global_rect()
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
+	## Large panels (whole wheel / draft sheet) keep a tight pad so the gold ring
+	## does not cut through Nib's talk box and the goal banner.
+	var pad: float = 8.0
+	if r.size.x >= 420.0 or r.size.y >= 420.0:
+		pad = 2.0
+		r = _tut_shrink_large_spot(r)
 	## Min highlight size so badges like the New! star still read at 1680×1040.
-	spots.append(PointerPlacement.highlight_rect(r, 8.0))
+	spots.append(PointerPlacement.highlight_rect(r, pad))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	spots.append(PointerPlacement.highlight_rect(r, 6.0))
+	var pad: float = 6.0
+	if r.size.x >= 420.0 or r.size.y >= 420.0:
+		pad = 2.0
+		r = _tut_shrink_large_spot(r)
+	spots.append(PointerPlacement.highlight_rect(r, pad))
+
+
+## Cap huge teach rects so a wheel-sized hole cannot bisect Nib or the goal banner.
+func _tut_shrink_large_spot(r: Rect2) -> Rect2:
+	var max_w: float = 520.0
+	var max_h: float = 520.0
+	if r.size.x <= max_w and r.size.y <= max_h:
+		return r
+	var cx: float = r.get_center().x
+	var cy: float = r.get_center().y
+	var w: float = minf(r.size.x, max_w)
+	var h: float = minf(r.size.y, max_h)
+	return Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
 
 
 ## Avoid rects the hand must not cover (Nib talk, hotbar text, wheel labels).
@@ -46610,23 +46640,44 @@ func _tut_pack_arrow(guide: Dictionary) -> Array:
 
 
 ## When a spotlight hole exists but no teach-arrow was wired, seat the glove beside
-## the first readable hole (fingertip on the rim) via PointerPlacement.
+## the teach target (fingertip on the rim) via PointerPlacement.
 func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	if not arrows.is_empty() or spots.is_empty():
 		return
+	## Prefer the focused control's ungrown rect. Fall back to the *smallest*
+	## readable hole so a wheel-sized ring does not park the finger on empty space.
 	var tip_rect := Rect2()
-	for s in spots:
-		if s is Rect2 and (s as Rect2).size.x >= 8.0 and (s as Rect2).size.y >= 8.0:
-			tip_rect = s as Rect2
-			break
-	if tip_rect.size.x < 8.0:
-		return
-	## Prefer the ungrown control rect when we can resolve the focused node.
 	var focus_node: Control = _tut_focus()
 	if focus_node != null and is_instance_valid(focus_node) and focus_node.is_visible_in_tree():
 		var fr: Rect2 = focus_node.get_global_rect()
-		if fr.size.x >= 4.0 and fr.size.y >= 4.0:
+		if fr.size.x >= 4.0 and fr.size.y >= 4.0 and fr.size.x < 420.0 and fr.size.y < 420.0:
 			tip_rect = fr
+	if tip_rect.size.x < 8.0:
+		var best_area: float = INF
+		for s in spots:
+			if not (s is Rect2):
+				continue
+			var cand: Rect2 = s as Rect2
+			if cand.size.x < 8.0 or cand.size.y < 8.0:
+				continue
+			var area: float = cand.size.x * cand.size.y
+			if area < best_area:
+				best_area = area
+				tip_rect = cand
+	if tip_rect.size.x < 8.0:
+		return
+	## Item / draft teaches: seat the glove on the card rim, not a Nib-edge shaft
+	## that lands in empty space under a giant wheel hole.
+	var tag: String = str(tut.focus_tag) if tut != null else ""
+	if tag.begins_with("item:") and focus_node != null:
+		arrows.append(_tut_arrow_above_card(focus_node))
+		return
+	if tag == "draft" and focus_node != null and tip_rect.size.x < 420.0:
+		arrows.append(_tut_arrow_above_card(focus_node))
+		return
+	## Continue / talk-only lines with a leftover giant hole: no finger.
+	if str(tut.wait) == "continue" and tip_rect.size.x >= 360.0 and tip_rect.size.y >= 360.0:
+		return
 	var from_hint := Vector2.INF
 	if tut != null:
 		var talk: Control = tut.get("_talk") as Control
@@ -46634,14 +46685,15 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
 				var tip_c: Vector2 = tip_rect.get_center()
-				if tip_c.x < tr.position.x - 12.0:
+				## Only draw a shaft from Nib when the tip is clearly outside the talk box.
+				if tip_c.x < tr.position.x - 24.0:
 					from_hint = Vector2(tr.position.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
-				elif tip_c.x > tr.end.x + 12.0:
+				elif tip_c.x > tr.end.x + 24.0:
 					from_hint = Vector2(tr.end.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
-				elif tr.end.y < tip_c.y - 20.0:
+				elif tr.end.y < tip_c.y - 28.0:
 					from_hint = Vector2(clampf(tip_c.x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
 				else:
-					from_hint = Vector2(tr.position.x + 12.0, tip_c.y)
+					from_hint = Vector2.INF
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
 	var guide: Dictionary = PointerPlacement.place_guide(
 		tip_rect,
@@ -46731,7 +46783,26 @@ func _tut_add_hover_plate_spot(spots: Array) -> void:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return
+	## Ring the plate alone — do not also keep a second gold box on the hotbar card
+	## for the same teach (B29 Fangs read was a stack of plate + card + keyword tips).
 	_tut_add_rect(spots, _fly_tip_rect())
+
+
+## Draft UI card Control for a named pick (shield, fangs, …), or null.
+func _tut_draft_card(want_id: String) -> Control:
+	if want_id == "" or delve_draft_ui == null or not delve_draft_ui.visible:
+		return null
+	if not delve_draft_ui.has_method("draft_cards"):
+		return null
+	var cards: Array = delve_draft_ui.draft_cards()
+	for c in cards:
+		if c == null or not is_instance_valid(c):
+			continue
+		if c.get("card_id") == null:
+			continue
+		if str(c.card_id) == want_id:
+			return c as Control
+	return null
 
 
 func _tut_add_breastplate_plate_spot(spots: Array) -> void:
@@ -46752,6 +46823,10 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	if _tut_line_highlights_plate():
 		_tut_add_hover_plate_spot(spots)
+		## When the callout plate is up, that is the teach target — skip a second
+		## gold ring + finger on the hotbar card (B29 Fangs read clutter).
+		if fly_tip != null and fly_tip.visible and tag.begins_with("item:"):
+			return
 	if waiting == "choice":
 		## Goblin: Boot | Breastplate | Take only (Shield stays unused for Harpy B).
 		if _tut_goblin_block_item:
@@ -46867,8 +46942,14 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_control(spots, face_box)
 		return
 	if tag == "wheel_deck":
-		_tut_add_control(spots, wheel_view)
+		## Ring the deck (and the incoming seat) — never the whole wheel panel.
+		## A wheel-sized gold frame cut through Nib, the goal banner, and portraits.
 		_tut_add_control(spots, dungeon_deck_ui)
+		var wd_seat: int = _tut_index_of_tag("golem_1")
+		if wd_seat < 0:
+			wd_seat = facing_index
+		if wd_seat >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
+			_tut_add_rect(spots, wheel_view.slice_rect(wd_seat))
 		return
 	if tag == "deck_count" and dungeon_deck_ui != null and dungeon_deck_ui.has_method("count_global_rect"):
 		_tut_add_rect(spots, dungeon_deck_ui.count_global_rect())
@@ -46900,10 +46981,34 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			_tut_add_rect(spots, wheel_view.slice_rect(deck_seat))
 		return
 	if tag == "draft":
-		_tut_add_control(spots, delve_draft_ui)
+		## Prefer the named pick (Shield / Fangs) so the finger sits on that card,
+		## not the bottom edge of the whole draft panel.
+		var draft_want: String = ""
+		if str(waiting).begins_with("draft:"):
+			draft_want = str(waiting).substr("draft:".length())
+		var draft_card: Control = _tut_draft_card(draft_want)
+		if draft_card != null:
+			_tut_add_control(spots, draft_card)
+			arrows.append(_tut_arrow_above_card(draft_card))
+		else:
+			_tut_add_control(spots, delve_draft_ui)
 		return
 	if tag == "hotbar":
 		_tut_add_control(spots, hotbar_box)
+		return
+	if tag == "wheel":
+		## Hover-a-monster teaches: ring the forced / facing slice, not the whole wheel.
+		var wheel_i: int = facing_index
+		if str(tut.force_id) != "":
+			var forced_i: int = _tut_index_of_tag(str(tut.force_id).trim_prefix("tag:"))
+			if forced_i < 0:
+				forced_i = _index_of_monster(str(tut.force_id))
+			if forced_i >= 0:
+				wheel_i = forced_i
+		if wheel_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
+			_tut_add_rect(spots, wheel_view.slice_rect(wheel_i))
+		elif wheel_view != null:
+			_tut_add_rect(spots, wheel_view.focus_rect("face"))
 		return
 	if tag == "callout_ability" and wheel_view != null:
 		var call_i: int = int(wheel_view.tutorial_pin_slice)
@@ -46917,14 +47022,22 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	if tag == "move_arrow":
 		## Arrows only. The destination slice's box was a shifting rectangle over that half of the wheel.
+		## After the move lands (continue), keep one quiet ring — not both arcs through Nib.
+		if waiting == "continue":
+			if btn_move_right != null and btn_move_right.has_method("arc_global_rect"):
+				_tut_add_rect(spots, btn_move_right.arc_global_rect())
+			elif btn_move_left != null and btn_move_left.has_method("arc_global_rect"):
+				_tut_add_rect(spots, btn_move_left.arc_global_rect())
+			return
 		if btn_move_left != null and btn_move_left.has_method("arc_global_rect"):
 			_tut_add_rect(spots, btn_move_left.arc_global_rect())
 		if btn_move_right != null and btn_move_right.has_method("arc_global_rect"):
 			_tut_add_rect(spots, btn_move_right.arc_global_rect())
 		return
 	if _tut_d2_focus == "seat":
-		_tut_add_control(spots, wheel_view)
 		_tut_add_control(spots, dungeon_deck_ui)
+		if facing_index >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
+			_tut_add_rect(spots, wheel_view.slice_rect(facing_index))
 		return
 	if _tut_d2_focus == "upgrade":
 		_tut_add_upgrade_slices(spots)
@@ -46941,6 +47054,11 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	var node: Control = _tut_focus()
 	_tut_add_control(spots, node)
+	## Item teach: seat the glove on the card now so we do not also get a
+	## first-spot auto finger on a padded hole.
+	if tag.begins_with("item:") and node != null and node.is_visible_in_tree() and waiting != "continue":
+		if waiting.begins_with("item:") or waiting == "hover_item":
+			arrows.append(_tut_arrow_above_card(node))
 	if tag == "" and _tut_is_intro_beat():
 		_tut_fight_open(spots)
 
@@ -46978,6 +47096,9 @@ func _tut_focus() -> Control:
 		return null
 	var tag: String = tut.focus_tag
 	match tag:
+		"wheel_deck":
+			## Prefer the deck Control over the giant wheel panel for the finger tip.
+			return dungeon_deck_ui if dungeon_deck_ui != null else wheel_view
 		"wheel", "empty", "atk", "hp":
 			return wheel_view
 		"block":
@@ -46993,7 +47114,11 @@ func _tut_focus() -> Control:
 		"deck":
 			return dungeon_deck_ui
 		"draft":
-			return delve_draft_ui
+			var draft_id: String = ""
+			if tut != null and str(tut.wait).begins_with("draft:"):
+				draft_id = str(tut.wait).substr("draft:".length())
+			var pick: Control = _tut_draft_card(draft_id)
+			return pick if pick != null else delve_draft_ui
 		"move_arrow":
 			return btn_move_left
 		"done":

@@ -946,8 +946,13 @@ static func _format_keyword_token(tok: String) -> String:
 	if core == "":
 		return tok
 	var low: String = core.to_lower()
-	if low == "atk" or low == "blk" or low == "hp":
-		return prefix + low.to_upper() + suffix
+	## Players never see the shorthand "ATK". Show the full word.
+	if low == "atk":
+		return prefix + "Attack" + suffix
+	if low == "blk":
+		return prefix + "Block" + suffix
+	if low == "hp":
+		return prefix + "HP" + suffix
 	if low == "always":
 		return prefix + "Always" + suffix
 	if low == "unplayable":
