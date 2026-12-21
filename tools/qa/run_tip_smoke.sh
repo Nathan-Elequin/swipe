@@ -274,6 +274,7 @@ check_gd tithe_throw_ending_selftest.gd             # Lantern throw ending vs no
 check_gd lever_flow_chain_selftest.gd               # full lever-unlock chain
 check_gd haul_score_selftest.gd HAUL_SCORE_OK strict   # postcard haul score and its hover
 check_gd spi7_hud_layout_selftest.gd                # fight HUD layout, no overlap
+check_gd story_caption_layout_selftest.gd STORY_CAPTION_LAYOUT_OK   # story caption bar below the picture
 check_gd force_aspect_letterbox_selftest.gd         # force design aspect + letterbox
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint
 check_gd web_music_loop_selftest.gd WEB_MUSIC_LOOP_OK                         # web biome music uses Stream playback

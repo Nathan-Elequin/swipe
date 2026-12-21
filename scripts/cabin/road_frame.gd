@@ -110,14 +110,14 @@ func _build() -> void:
 	_black.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_black)
-	_frame = KIT.tex_rect("cutscenes/panel_frame.png", Vector2(42, 32), Vector2(336, 196), 4)
+	_frame = KIT.tex_rect("cutscenes/panel_frame.png", KIT.STORY_FRAME_NATIVE, Vector2(336, 196), 4)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frame)
 	_panel = TextureRect.new()
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_panel.stretch_mode = TextureRect.STRETCH_KEEP
-	_panel.position = KIT.pt(50, 40)
+	_panel.position = KIT.story_panel_pos()
 	_panel.size = Vector2(320, 180) * PX
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,7 +184,7 @@ func _layout() -> void:
 	var view := Vector2(KIT.ROOM_W, KIT.ROOM_H)
 	if is_inside_tree():
 		view = get_viewport_rect().size
-	var L: Dictionary = KIT.dialog_bar(view)
+	var L: Dictionary = KIT.story_bar(view)
 	var bar: Rect2 = L["bar"]
 	_bar.position = bar.position
 	_bar.size = bar.size
@@ -210,7 +210,7 @@ func _show_approach() -> void:
 	## Approach: assets/dungeon/home/cutscenes/intro_p4.png (Direction A / road_approach_A).
 	_panel.texture = KIT.load_tex("cutscenes/intro_p4.png")
 	_set_sprite_overlay("")
-	_panel.position = KIT.pt(50, 40)
+	_panel.position = KIT.story_panel_pos()
 	_set_caption("")
 
 
@@ -225,7 +225,7 @@ func _play_ambush() -> void:
 			cabin.sfx.play("scratch", -8.0)
 		if cabin.sfx.has_method("set_combat_music"):
 			cabin.sfx.set_combat_music(true)
-	var base: Vector2 = KIT.pt(50, 40)
+	var base: Vector2 = KIT.story_panel_pos()
 	_panel.position = base
 	if _shake and is_instance_valid(_shake):
 		_shake.kill()

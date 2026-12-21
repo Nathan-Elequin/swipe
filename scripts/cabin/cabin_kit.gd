@@ -28,6 +28,16 @@ const DIALOG_GAP := 12.0
 const DIALOG_PROMPT_H := 56.0
 const DIALOG_FONT := 34
 const DIALOG_PATCH_NATIVE := 12.0
+## Story stills (opening panels, road, other cutscenes): framed picture and its caption bar.
+## The picture sits high and the caption bar low and a little shorter, so the bar meets
+## the frame's bottom rim instead of covering the bottom of the picture, where the
+## characters stand. Native pixels (x PX on screen). Picture 320x180 inside an 8px rim.
+const STORY_PANEL_NATIVE := Vector2(50, 24)
+const STORY_FRAME_NATIVE := Vector2(42, 16)
+const STORY_BAR_TRIM := -16.0
+const STORY_BAR_BOTTOM := 8.0
+## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
+const STORY_CHROME_TOP := 8.0
 const BUBBLE_PATCH_NATIVE := 8.0
 const BUBBLE_FONT := 26
 const BUBBLE_MAX_W_NATIVE := 140.0
@@ -323,6 +333,16 @@ static func dialog_bar(view: Vector2, extra_h: float = 0.0, safe_bottom: float =
 		"prompt_h": DIALOG_PROMPT_H,
 		"gap": DIALOG_GAP,
 	}
+
+
+## Caption bar for story stills. Same parts as dialog_bar(), seated lower and a little
+## shorter so it never covers the picture (see STORY_PANEL_NATIVE).
+static func story_bar(view: Vector2) -> Dictionary:
+	return dialog_bar(view, STORY_BAR_TRIM, STORY_BAR_BOTTOM)
+
+
+static func story_panel_pos() -> Vector2:
+	return STORY_PANEL_NATIVE * PX
 
 
 ## Cabin-only Nib talk bar: centered 1356×212, wood 9-slice patch inset, masked portrait well.
