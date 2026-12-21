@@ -470,16 +470,31 @@ func _make_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Diction
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if extra:
 		slot.modulate = Color(0.78, 0.78, 0.78, 1)
+	## Polish: each hidden card sits in the cabin's wooden hotbar slot frame instead of a rounded
+	## code-drawn box. The bucket colour still tints the frame. Look only.
+	const SLOT_TEX := "res://assets/ui/slot/reveal_slot_9.png"
+	var use_wood: bool = ResourceLoader.exists(SLOT_TEX)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("100c0a")
 	sb.border_color = BucketRules.color_of(bucket_n).darkened(0.35)
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(12)
+	if use_wood:
+		var wood := StyleBoxTexture.new()
+		wood.texture = load(SLOT_TEX) as Texture2D
+		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
+			wood.set(side, 8)
+		wood.set_content_margin_all(8)
+		wood.modulate_color = Color.WHITE
+		slot.add_theme_stylebox_override("panel", wood)
+		slot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		slot.set_meta("wood", wood)
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
-	slot.add_theme_stylebox_override("panel", sb)
+	if not use_wood:
+		slot.add_theme_stylebox_override("panel", sb)
 	slot.set_meta("edge", sb)
 	slot.set_meta("open", false)
 	var tex_rect := TextureRect.new()
@@ -521,9 +536,12 @@ func _make_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Diction
 func _on_card_enter(slot: PanelContainer, tex_rect: TextureRect, name: Label, entry: Dictionary) -> void:
 	_mark_revealed(slot)
 	var edge: StyleBoxFlat = slot.get_meta("edge")
-	edge.border_color = Color("f0d78a")
-	edge.bg_color = Color("1c1612")
-	slot.add_theme_stylebox_override("panel", edge)
+	if slot.has_meta("wood"):
+		(slot.get_meta("wood") as StyleBoxTexture).modulate_color = Color("f0d78a")
+	else:
+		edge.border_color = Color("f0d78a")
+		edge.bg_color = Color("1c1612")
+		slot.add_theme_stylebox_override("panel", edge)
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(tex_rect, "modulate", Color.WHITE, 0.16)
@@ -540,8 +558,11 @@ func _on_card_enter(slot: PanelContainer, tex_rect: TextureRect, name: Label, en
 func _on_card_exit(slot: PanelContainer, bucket_n: int) -> void:
 	if bool(slot.get_meta("open", false)):
 		var edge: StyleBoxFlat = slot.get_meta("edge")
-		edge.border_color = BucketRules.color_of(bucket_n)
-		slot.add_theme_stylebox_override("panel", edge)
+		if slot.has_meta("wood"):
+			(slot.get_meta("wood") as StyleBoxTexture).modulate_color = BucketRules.color_of(bucket_n).lightened(0.3)
+		else:
+			edge.border_color = BucketRules.color_of(bucket_n)
+			slot.add_theme_stylebox_override("panel", edge)
 	card_unhovered.emit()
 
 

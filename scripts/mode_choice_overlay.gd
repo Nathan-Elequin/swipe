@@ -165,6 +165,7 @@ func _build_chrome() -> void:
 	_panel.name = "Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.add_theme_stylebox_override("panel", _panel_style())
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel_host.add_child(_panel)
 
 	_body = VBoxContainer.new()
@@ -219,7 +220,20 @@ func _ensure_built() -> void:
 		_build_chrome()
 
 
-func _panel_style() -> StyleBoxFlat:
+## Polish: the mode choice sits on the cabin parchment panel (wood rim, pixel corners) instead of a
+## rounded cream CSS-like card. Look only.
+func _panel_style() -> StyleBox:
+	const PANEL_TEX := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+	if ResourceLoader.exists(PANEL_TEX):
+		var tx := StyleBoxTexture.new()
+		tx.texture = load(PANEL_TEX) as Texture2D
+		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
+			tx.set(side, 14)
+		tx.content_margin_left = PAD + 6.0
+		tx.content_margin_right = PAD + 6.0
+		tx.content_margin_top = 16.0
+		tx.content_margin_bottom = 16.0
+		return tx
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_CREAM
 	sb.border_color = COL_PANEL_RIM

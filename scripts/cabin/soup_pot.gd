@@ -27,6 +27,7 @@ const POT_HIT := Rect2(392, 600, 280, 280)
 const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
+const COUNT_PLATE := Rect2(452, 406, 160, 68)
 const VITALS := Rect2(392, 192, 300, 132)
 ## The sign frame is drawn this far outside VITALS (plank border 20 px, bottom lip 28 px).
 const SIGN_GROW_TL := Vector2(20, 16)
@@ -68,6 +69,7 @@ const REROLL_ICON := "res://assets/icons/rotate.svg"
 var speed: float = 1.0
 var _holding: bool = false
 var _hurry_hint ## "Hold Space to hurry", while the show runs at its slow pace
+var _hurry_chip: NinePatchRect
 var room ## rope_exit
 var cabin
 
@@ -87,6 +89,7 @@ var _drips: AnimatedSprite2D ## boil-over drips, hidden before boil
 var _steam_state := ""
 var _pot_hit: Control
 var _count: Label
+var _count_plate: NinePatchRect
 var _count_n: int = 0
 var _heat: float = 0.0
 var _t: float = 0.0
@@ -222,6 +225,16 @@ func _build_pot() -> void:
 	_count.pivot_offset = COUNT_RECT.size * 0.5
 	_count.visible = false
 	add_child(_count)
+	## Polish: the pip count sits on a small brass nameplate, like the cabin's speaker plate.
+	_count_plate = KIT.nine("ui/nameplate_9.png", Vector2(6, 4))
+	_count_plate.name = "SoupCountPlate"
+	_count_plate.z_index = _count.z_index - 1
+	_count_plate.visible = false
+	_count_plate.pivot_offset = COUNT_PLATE.size * 0.5
+	add_child(_count_plate)
+	move_child(_count_plate, _count.get_index())
+	_count.add_theme_color_override("font_color", KIT.INK)
+	_count.add_theme_constant_override("outline_size", 0)
 	_pot_hit = Control.new()
 	_pot_hit.name = "PotHit"
 	_pot_hit.position = POT_HIT.position
@@ -328,6 +341,24 @@ func _build_stage() -> void:
 	_hurry_hint.z_index = 34
 	_hurry_hint.visible = false
 	add_child(_hurry_hint)
+	## Polish: the hurry hint sits on a parchment chip, like the caption strip.
+	_hurry_chip = NinePatchRect.new()
+	_hurry_chip.name = "SoupHurryChip"
+	_hurry_chip.texture = KIT.load_tex("ui/tooltip_parchment_9.png")
+	_hurry_chip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for m in ["patch_margin_left", "patch_margin_right"]:
+		_hurry_chip.set(m, 32)
+	for m in ["patch_margin_top", "patch_margin_bottom"]:
+		_hurry_chip.set(m, 16)
+	_hurry_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurry_chip.z_index = 33
+	_hurry_chip.visible = false
+	add_child(_hurry_chip)
+	move_child(_hurry_chip, _hurry_hint.get_index())
+	_hurry_hint.font_color = KIT.INK
+	var hl = _hurry_hint.get_node_or_null("Label")
+	if hl is Label:
+		(hl as Label).add_theme_color_override("font_color", KIT.INK)
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.z_index = 30
@@ -574,6 +605,19 @@ func _check_hold() -> void:
 	if _hurry_hint != null:
 		## Not while a pick is up: that waits for the player anyway.
 		_hurry_hint.visible = _cooking and speed < FAST and not _trees.visible and not _draft.visible
+		if _hurry_chip != null:
+			_hurry_chip.visible = _hurry_hint.visible
+			if _hurry_chip.visible:
+				var inner = _hurry_hint.get_node_or_null("Label")
+				var src: Control = inner if inner is Label else _hurry_hint
+				var f2: Font = src.get_theme_font("font")
+				var px2: int = src.get_theme_font_size("font_size")
+				var tw: float = 300.0
+				if f2 != null and px2 > 0:
+					tw = f2.get_string_size(_hurry_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px2).x
+				var right: float = get_viewport_rect().size.x - 12.0
+				_hurry_chip.size = Vector2(tw + 80.0, _hurry_hint.size.y + 20.0)
+				_hurry_chip.position = Vector2(right + 20.0 - _hurry_chip.size.x, _hurry_hint.position.y - 10.0)
 
 
 ## Leaving the room: stop at the next step and clear the stage.
@@ -639,7 +683,25 @@ func _sfx():
 	return cabin.sfx if cabin else null
 
 
+func _sync_count_plate() -> void:
+	if _count_plate == null or _count == null:
+		return
+	_count_plate.visible = _count.visible and _count.modulate.a > 0.01 and _count.text.strip_edges() != ""
+	_count_plate.modulate.a = _count.modulate.a
+	var f: Font = _count.get_theme_font("font")
+	var px: int = _count.get_theme_font_size("font_size")
+	var w: float = 160.0
+	if f != null and px > 0:
+		w = maxf(160.0, f.get_string_size(_count.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 72.0)
+	var c: Vector2 = COUNT_RECT.position + COUNT_RECT.size * 0.5
+	_count_plate.size = Vector2(w, COUNT_PLATE.size.y)
+	_count_plate.pivot_offset = _count_plate.size * 0.5
+	_count_plate.scale = _count.scale
+	_count_plate.position = c - _count_plate.size * 0.5
+
+
 func _process(delta: float) -> void:
+	_sync_count_plate()
 	if not is_visible_in_tree():
 		return
 	_check_hold()
@@ -694,7 +756,35 @@ func _tween() -> Tween:
 	return tw
 
 
+## Polish: with the sums line the caption strip widens (and grows taller) so the line is not cut off.
+func _fit_sums_caption(sums: String) -> void:
+	if _caption == null:
+		return
+	var f: Font = _caption.get_theme_font("font") if _caption.has_theme_font_override("font") else ThemeDB.fallback_font
+	var lab = _caption.get_node_or_null("Label")
+	if lab != null and lab is Label:
+		f = (lab as Label).get_theme_font("font")
+	var px: int = int(_caption.max_font_size)
+	var wide: float = 0.0
+	for line in (KIT.fill_text("soup.done", {}) + "\n" + sums).split("
+"):
+		wide = maxf(wide, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	var pad: float = float(_caption.patch_margin_left + _caption.patch_margin_right) + 24.0
+	var w: float = clampf(wide + pad, CAPTION.size.x, 1180.0)
+	_caption.position = CAPTION.position
+	_caption.size = Vector2(w, CAPTION.size.y + 16.0)
+	_caption.fit()
+
+
+func _reset_caption_rect() -> void:
+	if _caption == null:
+		return
+	_caption.position = CAPTION.position
+	_caption.size = CAPTION.size
+
+
 func _say(key: String, vars: Dictionary = {}) -> void:
+	_reset_caption_rect()
 	_caption.set_plain(KIT.fill_text(key, vars))
 	_caption.visible = true
 
@@ -1532,6 +1622,7 @@ func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	if items >= 0:
 		sums = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
 		_caption.set_plain(KIT.fill_text("soup.done", {}) + "\n" + sums)
+		_fit_sums_caption(sums)
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq
 	_catcher.visible = true

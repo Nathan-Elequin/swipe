@@ -8,6 +8,7 @@ signal card_unhovered
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
+const PARCH := preload("res://scripts/ui/parchment_card.gd")
 const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const TIERS: PackedInt32Array = [1, 2, 3]
 
@@ -188,7 +189,7 @@ func _rebuild_bucket_toggles() -> void:
 		btn.button_pressed = bool(_bucket_on.get(n, false))
 		btn.text = str(n)
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		UX.dress_title_button(btn, 52)
+		PARCH.dress_button(btn, 52, false, 18)
 		btn.custom_minimum_size = Vector2(52, 40)
 		btn.toggled.connect(func(on: bool) -> void:
 			if not on:
@@ -220,16 +221,30 @@ func _kanban_col(title: String, row_id: String, bank: bool) -> PanelContainer:
 		pan.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	else:
 		pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1c1814")
-	sb.border_color = Color("c4a574") if bank else Color("3a322b")
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	pan.add_theme_stylebox_override("panel", sb)
+	## Polish: ranking columns on the dark wooden board (carried_strip_9), Unranked lit brass.
+	## Look only.
+	const BOARD_TEX := "res://assets/ui/trophy_board/rank_board_9.png"
+	if ResourceLoader.exists(BOARD_TEX):
+		var wb := StyleBoxTexture.new()
+		wb.texture = load(BOARD_TEX) as Texture2D
+		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
+			wb.set(side, 16)
+		wb.set_content_margin_all(18)
+		if not bank:
+			wb.modulate_color = Color(0.86, 0.84, 0.82)
+		pan.add_theme_stylebox_override("panel", wb)
+		pan.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1c1814")
+		sb.border_color = Color("c4a574") if bank else Color("3a322b")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		pan.add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
@@ -357,7 +372,7 @@ func _toggle(text: String, cb: Callable) -> Button:
 	b.text = text
 	b.toggle_mode = true
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UX.dress_title_button(b, 160)
+	PARCH.dress_button(b, 160, false, 18)
 	b.pressed.connect(cb)
 	return b
 
@@ -373,7 +388,7 @@ func _btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UX.dress_title_button(b, 180)
+	PARCH.dress_button(b, 180, false, 18)
 	b.pressed.connect(cb)
 	return b
 
