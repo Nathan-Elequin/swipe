@@ -780,8 +780,8 @@ func _add_confirm() -> void:
 	ask.name = "Ask"
 	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ask.add_theme_font_override("font", _font(FONT_SEMI))
-	ask.add_theme_font_size_override("font_size", 22)
+	ask.add_theme_font_override("font", _font(FONT_TITLE))  # Polish: pop-up title in EB Garamond SemiBold
+	ask.add_theme_font_size_override("font_size", 28)  # Garamond reads small at 22
 	ask.add_theme_color_override("font_color", Color("6e4a12"))
 	ask.text = COPY.text("title.start_over.ask", "Start over from scratch?")
 	col.add_child(ask)
