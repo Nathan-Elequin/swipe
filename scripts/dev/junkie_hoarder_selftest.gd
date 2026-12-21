@@ -102,7 +102,7 @@ func _catalog_contracts() -> bool:
 	if found.is_empty():
 		return bad
 	bad = _check(bad, "name Junkie", str(found.get("name", "")) == "Junkie") or bad
-	bad = _check(bad, "call_name Hoarder", str(found.get("call_name", "")) == "Hoarder") or bad
+	bad = _check(bad, "call_name Cheap Habit", str(found.get("call_name", "")) == "Cheap Habit") or bad
 	bad = _check(bad, "tier 2 Elite", int(found.get("tier", 0)) == 2) or bad
 	bad = _check(bad, "pool 3", int(found.get("pool", 0)) == 3) or bad
 	bad = _check(bad, "hp 5", int(found.get("hp_base", 0)) == 5) or bad

@@ -8417,7 +8417,7 @@
 			"atk_base": 6,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Hoarder",
+			"call_name": "Cheap Habit",
 			"card_color": "auto",
 			"count": 1,
 			"defined": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
