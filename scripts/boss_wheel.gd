@@ -340,6 +340,9 @@ var _scale_note: Dictionary = {}
 var _ability_avoids: Array = []
 var hub_poison: int = 0
 var hub_poison_locked: bool = false
+## The line under the Poison drop ("Next Spin: -3 HP"), kept until the numbers change.
+var _poison_cap_key: String = ""
+var _poison_cap: String = ""
 var _poison_drip: Array = []
 var _poison_lock_tex: Texture2D
 var _who_ghost: Array = []
@@ -838,6 +841,15 @@ func _draw_hub_poison_badge(font: Font, dim: float) -> void:
 	_draw_bold_num(font, anchor, str(hub_poison), 14, Color("d8f0d0", dim))
 	if hub_poison_locked and _poison_lock_tex != null:
 		draw_texture_rect(_poison_lock_tex, Rect2(anchor + Vector2(10, 8), Vector2(12, 12)), false, Color(1, 1, 1, dim))
+	## Say what it will take: your Poison is all paid at the next Spin. Red when that is all your HP.
+	var all_of_it: bool = hub_hp > 0 and hub_poison >= hub_hp
+	var cap_key: String = "%s|%d" % ["all" if all_of_it else "some", hub_poison]
+	if cap_key != _poison_cap_key:
+		_poison_cap_key = cap_key
+		_poison_cap = COPY.fill("hub.poison_next_all" if all_of_it else "hub.poison_next", {"n": hub_poison})
+	var cap: String = _poison_cap
+	if cap != "":
+		_draw_bold_num(font, anchor + Vector2(0, 30), cap, 12, Color("e07a7a", dim) if all_of_it else Color("bfe3b4", dim))
 
 
 func _draw_hub_heart_arc(dim: float) -> void:

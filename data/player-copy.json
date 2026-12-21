@@ -2543,6 +2543,20 @@
 			"where": "One-line How to Play mention for walking during a fight"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "hub.poison_next",
+			"text": "Next Spin: -{n} HP",
+			"where": "Under your Poison drop by your hearts. {n} is your Poison, all paid at the next Spin"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "hub.poison_next_all",
+			"text": "Next Spin: -{n} HP. All of it.",
+			"where": "Same line, in red, when your Poison is all the HP you have"
+		},
+		{
 			"author_lock": true,
 			"cat": "Inspect",
 			"key": "inspect.empty",
