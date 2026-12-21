@@ -31,7 +31,7 @@ func _run() -> void:
 
 	var state: Dictionary = SHELL.fresh_state()
 	_seed_telegraphs(state, {"b1": ["goblin"]})
-	map.show_map(rules, state, _stub_monsters(), {"dare": "Land two exact kills in one outing.", "daily": "20 December"})
+	map.show_map(rules, state, _stub_monsters(), {"dare": "Twice in one outing, hit a monster for exactly its HP.", "daily": "20 December"})
 	await process_frame
 	await process_frame
 	var held: Control = map.held_map()

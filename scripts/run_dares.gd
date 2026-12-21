@@ -17,10 +17,10 @@ const DARES := [
 	["clean_clear", "Clear a dungeon without losing any HP.", false],
 	["no_moves", "Come home without spending a single Move.", false],
 	["boss_block", "Stop a Boss's whole attack with Block.", false],
-	["exact_two", "Land two exact kills in one outing.", false],
+	["exact_two", "Twice in one outing, hit a monster for exactly its HP.", false],
 	["rare_unused", "Bring a Rare item home without using it once.", false],
 	["full_hand", "Come home carrying ten items.", false],
-	["last_heart", "Clear a dungeon on your last heart.", false],
+	["last_heart", "Clear a dungeon with just 1 HP left.", false],
 	["two_deep", "Clear two dungeons in one outing and come home.", true],
 	["two_bosses", "Beat two Bosses in one outing.", true],
 ]
