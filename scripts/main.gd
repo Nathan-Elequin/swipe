@@ -35751,6 +35751,24 @@ func _martyr_after_hp_loss(index: int, before: int, after: int) -> bool:
 	return true
 
 
+## How many times the Shark will swing at the Block you hold now: until a swing
+## costs you HP, or 5 misses (then the net takes it). Only the facing Shark sees
+## your Block; any other Shark counts from none.
+func _shark_swing_count(index: int) -> int:
+	if index < 0 or index >= wheel.size():
+		return 1
+	var m: Dictionary = wheel[index]
+	var left: int = blk if index == facing_index else 0
+	var n: int = 1
+	while n < 5:
+		var sw: Dictionary = _preview_swing(m, left, true)
+		if int(sw.get("dmg", 0)) > 0:
+			return n
+		left = int(sw.get("blk", left))
+		n += 1
+	return n
+
+
 func _blood_threshes(index: int) -> bool:
 	if index < 0 or index >= wheel.size():
 		return false
@@ -40623,6 +40641,8 @@ func _sync_intent_plate() -> void:
 	if intent_plate.visible:
 		intent_plate.clear()
 	var preview_on: bool = phase == "fighting" and facing_index >= 0 and _incoming_hit() > 0
+	if _blood_threshes(facing_index):
+		wheel[facing_index]["atk_n"] = _shark_swing_count(facing_index)
 	if wheel_view:
 		wheel_view.hurt_preview = preview_on
 		wheel_view.queue_redraw()
@@ -40698,6 +40718,8 @@ func _intent_hits() -> Array[Dictionary]:
 		if chosen.is_empty():
 			chosen = _preview_swing(m, blk, true)
 			chosen_raw = int(m.get("atk", 0))
+		## Swings Blood Thresh will make: until one lands, or the fifth miss nets it.
+		var shark_n: int = mini(zeros + 1, 5)
 		var c_dmg: int = int(chosen.get("dmg", 0))
 		out.append({
 			"n_raw": chosen_raw,
@@ -40709,7 +40731,7 @@ func _intent_hits() -> Array[Dictionary]:
 			"chip": "",
 			"lethal": c_dmg > 0 and c_dmg >= hp_left,
 		})
-		out.append({"n_raw": 0, "soaked": false, "pierce": false, "src_index": facing_index, "poison": false, "loop": true, "chip": "", "lethal": false})
+		out.append({"n_raw": 0, "soaked": false, "pierce": false, "src_index": facing_index, "poison": false, "loop": true, "loop_n": shark_n, "chip": "", "lethal": false})
 		_append_huntsman_intent(out, facing_index, int(chosen.get("blk", blk)), true)
 		return out
 	var left3: int = blk
@@ -41714,7 +41736,9 @@ func _cue_text() -> String:
 
 
 func _atk_variant(index: int) -> Dictionary:
-	if _blood_threshes(index) or _self_deconstructs(index):
+	if _blood_threshes(index):
+		return {"kind": "loop", "n": _shark_swing_count(index)}
+	if _self_deconstructs(index):
 		return {"kind": "loop", "n": 1}
 	var n: int = _hit_count(index)
 	if n >= 2:
