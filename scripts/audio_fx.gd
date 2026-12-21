@@ -38,6 +38,9 @@ var ff_hint_shown: int = 0
 var hover_text_large: bool = false
 ## Show which key does what, on the things themselves (scripts/keys/).
 var key_labels: bool = true
+## Words under item pictures in the hand: "auto" (first few outings), "on" or "off".
+## See scripts/item_words.gd.
+var item_words: String = "auto"
 const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
@@ -2025,6 +2028,11 @@ func set_key_labels(on: bool) -> void:
 	_save()
 
 
+func set_item_words(mode: String) -> void:
+	item_words = mode if mode in ["auto", "on", "off"] else "auto"
+	_save()
+
+
 func hover_text_scale() -> float:
 	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
 
@@ -2081,6 +2089,9 @@ func _load_save() -> void:
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
 	key_labels = bool(d.get("key_labels", true))
+	item_words = str(d.get("item_words", "auto"))
+	if not (item_words in ["auto", "on", "off"]):
+		item_words = "auto"
 
 
 func _save() -> void:
@@ -2100,4 +2111,5 @@ func _save() -> void:
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,
 		"key_labels": key_labels,
+		"item_words": item_words,
 	}))

@@ -8556,6 +8556,36 @@
 			"where": "First-ever board light — lever gesture"
 		},
 		{
+			"cat": "Combat",
+			"key": "item_words.atk",
+			"text": "{n} Attack",
+			"where": "Words under an item picture (new players): an Attack number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.blk",
+			"text": "{n} Block",
+			"where": "Words under an item picture (new players): a Block number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.heal",
+			"text": "Heal {n}",
+			"where": "Words under an item picture (new players): a Heal number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.keep",
+			"text": "{what} and Keep",
+			"where": "Words under an item picture (new players): a choice that stays in hand"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.or",
+			"text": "or {n}",
+			"where": "Words under an item picture (new players): the next choice of hit"
+		},
+		{
 			"cat": "Door",
 			"key": "item.rank.1.name",
 			"text": "Common",
@@ -9607,6 +9637,24 @@
 			"key": "settings.key_labels.off",
 			"text": "Key labels: off",
 			"where": "Settings toggle"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.item_words.auto",
+			"text": "Words on items: first outings",
+			"where": "Settings toggle: words under item pictures for the first few outings"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.item_words.on",
+			"text": "Words on items: on",
+			"where": "Settings toggle: words under item pictures always"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.item_words.off",
+			"text": "Words on items: off",
+			"where": "Settings toggle: no words under item pictures"
 		},
 		{
 			"cat": "Keys",

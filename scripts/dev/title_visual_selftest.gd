@@ -304,7 +304,7 @@ func _check_settings(rows: Array, failed: bool) -> bool:
 	if panel_title:
 		panel_title._audio = audio
 		var toggles: Array = panel_title.toggle_buttons() if panel_title.has_method("toggle_buttons") else []
-		failed = _check(rows, failed, "settings.toggles", toggles.size() == 7, str(toggles.size())) or failed
+		failed = _check(rows, failed, "settings.toggles", toggles.size() == 8, str(toggles.size())) or failed
 		var count_sliders := 0
 		for which in ["Master", "Music", "Ambience", "SFX", "UI"]:
 			var sl = panel_title.volume_slider(which) if panel_title.has_method("volume_slider") else null
