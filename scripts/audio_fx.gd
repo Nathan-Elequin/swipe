@@ -47,6 +47,17 @@ var manual_spin: bool = false
 ## The fight keys the player chose (Settings, Keys page). Empty means the defaults.
 var fight_keys: Dictionary = {}
 const HOVER_TEXT_LARGE_SCALE := 1.2
+## One switch for all sound. The five sliders keep their places underneath.
+var muted: bool = false
+## Text size for the whole game: 0 Normal, 1 Large, 2 Larger (scripts/comfort.gd).
+var text_size: int = 0
+## How fast spoken lines type out: 0 Slow, 1 Normal, 2 Fast, 3 Instant.
+var talk_speed: int = 1
+## Whole-screen shakes. Reduce motion turns them off too.
+var screen_shake: bool = true
+const COMFORT := preload("res://scripts/comfort.gd")
+const TEXT_SIZE := preload("res://scripts/ui/text_size.gd")
+var _text_size_node = null
 
 var _map: Dictionary = {}
 var _cues: Dictionary = {}
@@ -119,6 +130,7 @@ func setup() -> void:
 	_bind_legacy()
 	_load_beds()
 	apply_levels()
+	_apply_text_size()
 	_hook_music_finished()
 	_hook_web_audio()
 	log_audio("setup", "boot")
@@ -2051,6 +2063,46 @@ func hover_text_scale() -> float:
 	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
 
 
+func set_muted(on: bool) -> void:
+	muted = on
+	apply_levels()
+	_save()
+
+
+func set_text_size(i: int) -> void:
+	text_size = COMFORT.clean_text_size(i)
+	_apply_text_size()
+	_save()
+
+
+func text_scale() -> float:
+	return COMFORT.text_scale(text_size)
+
+
+## The node that grows every label and button. Made on first need, so a store with
+## Normal text never touches a single font.
+func _apply_text_size() -> void:
+	if not is_inside_tree():
+		return
+	if _text_size_node == null and is_equal_approx(text_scale(), 1.0):
+		return
+	if _text_size_node == null:
+		_text_size_node = TEXT_SIZE.new()
+		_text_size_node.name = "TextSize"
+		add_child(_text_size_node)
+	_text_size_node.set_scale_factor(text_scale())
+
+
+func set_talk_speed(i: int) -> void:
+	talk_speed = COMFORT.clean_talk_speed(i)
+	_save()
+
+
+func set_screen_shake(on: bool) -> void:
+	screen_shake = on
+	_save()
+
+
 func note_ff_hint_shown() -> void:
 	ff_hint_shown += 1
 	_save()
@@ -2063,7 +2115,7 @@ func set_ui(lin: float) -> void:
 
 
 func apply_levels() -> void:
-	_set_bus("Master", master_lin)
+	_set_bus("Master", 0.0 if muted else master_lin)
 	_set_bus("Music", music_lin * MUSIC_PRE_SLIDER_LIN)
 	_set_bus("Stings", music_lin)
 	_set_bus("Ambience", ambience_lin)
@@ -2109,6 +2161,10 @@ func _load_save() -> void:
 	manual_spin = bool(d.get("manual_spin", false))
 	fight_keys = KEY_BINDS.clean(d.get("fight_keys", {}))
 	KEY_BINDS.use(fight_keys)
+	muted = bool(d.get("muted", false))
+	text_size = COMFORT.clean_text_size(int(d.get("text_size", 0)))
+	talk_speed = COMFORT.clean_talk_speed(int(d.get("talk_speed", COMFORT.TALK_NORMAL)))
+	screen_shake = bool(d.get("screen_shake", true))
 
 
 func _save() -> void:
@@ -2131,4 +2187,8 @@ func _save() -> void:
 		"item_words": item_words,
 		"manual_spin": manual_spin,
 		"fight_keys": KEY_BINDS.clean(fight_keys),
+		"muted": muted,
+		"text_size": text_size,
+		"talk_speed": talk_speed,
+		"screen_shake": screen_shake,
 	}))

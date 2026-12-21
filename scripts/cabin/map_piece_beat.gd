@@ -4,6 +4,7 @@ extends Node
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 var cabin
 var _busy: bool = false
@@ -103,7 +104,7 @@ func _flash_scrap() -> void:
 
 
 func _shake(sec: float, amp: float) -> void:
-	if cabin == null or not cabin is Control:
+	if cabin == null or not cabin is Control or not COMFORT.screen_shake_on(cabin):
 		await _pause(sec)
 		return
 	var host := cabin as Control

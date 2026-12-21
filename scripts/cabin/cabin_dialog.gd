@@ -10,6 +10,7 @@ signal closed
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const PX := 4.0
 
 var cabin
@@ -656,7 +657,7 @@ func _close(choice: int) -> void:
 
 func _process(delta: float) -> void:
 	if _open and _typing:
-		_acc += delta * _cps
+		_acc += delta * COMFORT.talk_cps_for(self, _cps)
 		while _acc >= 1.0 and _shown < _full.length():
 			_acc -= 1.0
 			_shown += 1

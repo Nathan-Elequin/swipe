@@ -23,6 +23,7 @@ const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
@@ -41327,7 +41328,7 @@ func _shake_screen() -> void:
 
 ## PR-A #34: amplitude in px with decay. Never touches Engine.time_scale.
 func _shake_screen_amt(amp: float) -> void:
-	if JUICE.reduce_motion_on(self):
+	if not COMFORT.screen_shake_on(self):
 		return
 	if not _shaking:
 		_shake_base = position
