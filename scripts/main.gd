@@ -11905,6 +11905,8 @@ func _will_plan() -> Array:
 ## Tester codes and developer jumps: put Grandpa's Will at a gold seal.
 func _dev_will_jump(opens: String, short: bool) -> void:
 	_campaign.state["will"] = WILL_RULES.jump(_will_plan(), opens, short)
+	if opens == "":
+		_campaign.state["endless_unlocked"] = true
 	_will_seen = int(_campaign.state["will"]["points"])
 	_will_stars()
 
