@@ -9,6 +9,7 @@ const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEV := preload("res://scripts/dev_flag.gd")
+const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
@@ -42,6 +43,8 @@ var _ambient_host: Node2D
 var _narration: Label
 var _cue_leaf: TextureRect
 var _cue_label: Label
+## Hold to skip every page at once (top-right ring). A tap still turns one page.
+var _hold_skip
 var _chrome_biome: Label
 var _chrome_dungeon: Label
 var _chrome_delves: Label
@@ -97,6 +100,8 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_page_index = 0
 	_page_swap_busy = false
 	_build()
+	if _hold_skip != null:
+		_hold_skip.arm()
 	_root.modulate.a = 0.0
 	visible = true
 	_prepare_letterbox_in()
@@ -437,6 +442,8 @@ func _dismiss_from_input() -> void:
 		return
 	_skipped = true
 	_dismissed_emitted = true
+	if _hold_skip != null:
+		_hold_skip.disarm()
 	if _in_tween != null and is_instance_valid(_in_tween):
 		_in_tween.kill()
 		_in_tween = null
@@ -730,6 +737,18 @@ func _build() -> void:
 	_cue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_cue_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cue_row.add_child(_cue_label)
+
+	_hold_skip = HOLD_SKIP.new()
+	_hold_skip.name = "HoldSkip"
+	_hold_skip.z_as_relative = false
+	_hold_skip.z_index = CHROME_Z
+	_root.add_child(_hold_skip)
+	_hold_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_hold_skip.offset_left = -CUE_RIGHT - HOLD_SKIP.SIZE.x
+	_hold_skip.offset_right = -CUE_RIGHT
+	_hold_skip.offset_top = 20.0
+	_hold_skip.offset_bottom = 20.0 + HOLD_SKIP.SIZE.y
+	_hold_skip.completed.connect(_dismiss_from_input)
 
 	_apply_copy()
 	_layout_narration_bar()

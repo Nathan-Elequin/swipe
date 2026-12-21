@@ -5,6 +5,7 @@ signal finished(skipped: bool)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
+const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 const PX := 4.0
 const CPS := 40.0
 const FADE_S := 0.35
@@ -36,6 +37,8 @@ var _will_title
 var _will_sign
 var _skip: Button
 var _autoplay: Button
+## Hold Space, Enter, the mouse or a finger to skip the whole scene (ring under Skip).
+var _hold_skip
 var _next
 var _bar: Control
 var _bar_bg: Panel
@@ -105,6 +108,11 @@ func play(p_kind: String, opts: Dictionary = {}) -> void:
 	panel_index = 0
 	_skip.visible = skippable
 	_sync_autoplay_btn()
+	if _hold_skip != null:
+		if skippable:
+			_hold_skip.arm()
+		else:
+			_hold_skip.disarm()
 	_black.modulate.a = 1.0
 	_panel_b.modulate.a = 0.0
 	_start_audio()
@@ -133,6 +141,12 @@ func skip() -> void:
 
 func set_held(on: bool) -> void:
 	_held = on
+	## Paused (the pause menu is up): a held click there must not skip the scene.
+	if _hold_skip != null:
+		if on:
+			_hold_skip.disarm()
+		elif playing and skippable:
+			_hold_skip.arm()
 	set_process(playing and not _held)
 	if _motion:
 		if on:
@@ -286,6 +300,12 @@ func _build() -> void:
 	_autoplay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_autoplay.pressed.connect(_toggle_autoplay)
 	add_child(_autoplay)
+	_hold_skip = HOLD_SKIP.new()
+	_hold_skip.name = "HoldSkip"
+	_hold_skip.z_index = 7
+	add_child(_hold_skip)
+	_hold_skip.position = Vector2(KIT.ROOM_W - 32.0 - HOLD_SKIP.SIZE.x, 32.0 + _skip.size.y + 8.0)
+	_hold_skip.completed.connect(skip)
 	_sync_autoplay_btn()
 	gui_input.connect(_on_gui)
 
@@ -914,6 +934,8 @@ func _finish(skipped: bool) -> void:
 		_autoplay.visible = false
 	if _skip:
 		_skip.visible = false
+	if _hold_skip != null:
+		_hold_skip.disarm()
 	_will_title.visible = false
 	_will_sign.visible = false
 	if _panel_a:
