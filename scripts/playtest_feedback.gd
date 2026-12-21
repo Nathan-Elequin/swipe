@@ -61,6 +61,10 @@ func setup() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 28)
+	## Polish: pop-up title in EB Garamond SemiBold.
+	const TITLE_FONT := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
+	if ResourceLoader.exists(TITLE_FONT):
+		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	_title.add_theme_color_override("font_color", PARCHMENT.INK)
 	_title.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
