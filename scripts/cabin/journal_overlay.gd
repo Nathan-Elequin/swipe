@@ -258,7 +258,7 @@ func _build_search() -> void:
 		sb.bg_color = Color("f3e6c8")
 		sb.border_color = KIT.MUTED_INK if state == "normal" else Color("8a5a2e")
 		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
+		sb.set_corner_radius_all(0)  # polish batch 4: square ink corners like the journal's plank tags
 		sb.content_margin_left = 12
 		sb.content_margin_right = 8
 		_search.add_theme_stylebox_override(state, sb)
