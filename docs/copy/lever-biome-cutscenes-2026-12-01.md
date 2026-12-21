@@ -8,7 +8,7 @@ Short sentences. Concrete objects. Never explains the joke.
 
 **Lore thread (hint only, never stated outright):** Grandfather’s luck and loot came from a deal in the deep; the Abyss is where it comes due; the true bottom wants the long road from the beginning; something small and bright will matter later. Do not name the lantern. Do not name the deal.
 
-**Tease escalation**
+**Tease escalation** (retired 2026-12-20, "Nib at the portals": line 1 now says what opened, line 2 how to get there, and the reminder names the next lever. The true-end tease stays on the Abyss reminder.)
 
 | Lever opens | Slug keys | Abyss tease level |
 |---|---|---|
@@ -16,7 +16,7 @@ Short sentences. Concrete objects. Never explains the joke.
 | Ashen Crypt | `ashen` | Clearer warning — “true bottom,” long memory |
 | Cinder Forge | `cinder` | Near-certain dread — Abyss named; unfinished debt; thin light |
 
-Verdant Hollow is always open (no unlock cutscene). Shadow Abyss has no lever; opening it from the Cinder lever uses `shadow.*` keys. Only `shadow.reveal.cabinet` is rewritten here for the cabinet reminder.
+Verdant Hollow is always open (no unlock cutscene). Shadow Abyss needs no lever to start there (Cinder Forge's cabinet is enough), but it has its own lever, which opens Endless; the Cinder lever plays the `shadow.*` keys. Only `shadow.reveal.cabinet` is rewritten here for the cabinet reminder.
 
 ---
 
@@ -24,13 +24,13 @@ Verdant Hollow is always open (no unlock cutscene). Shadow Abyss has no lever; o
 
 | Key | Line |
 |---|---|
-| `nib.portal.crystal.1` | I left you the levers for a reason. |
-| `nib.portal.crystal.2` | Crystal Cavern sits past Verdant Hollow. Cold stone. Pretty light. Some nights I still hear talk of a blacker place farther down — only talk, mind you. |
+| `nib.portal.crystal.1` | Clunk! Crystal Cavern is open. Cold, but pretty. |
+| `nib.portal.crystal.2` | Clear Verdant Hollow and go deeper to reach it. |
 | `nib.portal.crystal.rumble_wake` | Hear that chime? The cavern has woken. |
-| `nib.portal.crystal.map` | Crystal Cavern is on the map. You may start there now. Verdant Hollow still opens if you want the long walk down. |
+| `nib.portal.crystal.map` | Crystal Cavern is on the map. You can start there now. |
 | `nib.portal.crystal.reveal.1` | These grow in Crystal Cavern. Look them over. |
 | `nib.portal.crystal.reveal.2` | Any of them may turn up on your way down. Cold to the touch. |
-| `nib.portal.crystal.reveal.cabinet` | Bring five unique finds home to Crystal Cavern's cabinet. That opens the way to Ashen Crypt. |
+| `nib.portal.crystal.reveal.cabinet` | Bring home five different items from Crystal Cavern. Its lever opens Ashen Crypt. |
 
 **Tease:** faint rumor of a blacker place; dismissed as “only talk.”
 
@@ -40,13 +40,13 @@ Verdant Hollow is always open (no unlock cutscene). Shadow Abyss has no lever; o
 
 | Key | Line |
 |---|---|
-| `nib.portal.ashen.1` | Another door. I hoped you would not need this one so soon. |
-| `nib.portal.ashen.2` | Ashen Crypt lies past the crystals. Dust and old wax. Whatever waits at the true bottom does not like company — and it keeps a longer memory than I do. |
+| `nib.portal.ashen.1` | Clunk! Ashen Crypt is open. Mind the dust. |
+| `nib.portal.ashen.2` | Clear Crystal Cavern and go deeper to reach it. |
 | `nib.portal.ashen.rumble_wake` | A lid sliding. Something in the crypt sat up. |
-| `nib.portal.ashen.map` | Ashen Crypt is marked. You may begin there. Or start in Verdant Hollow and earn every step. |
+| `nib.portal.ashen.map` | Ashen Crypt is on the map. You can start there now. |
 | `nib.portal.ashen.reveal.1` | These were left in Ashen Crypt. Not all of them kindly. |
 | `nib.portal.ashen.reveal.2` | Any of them may turn up on your way down. Wipe the ash first. |
-| `nib.portal.ashen.reveal.cabinet` | Bring five unique finds home to Ashen Crypt's cabinet. That opens the way to Cinder Forge. |
+| `nib.portal.ashen.reveal.cabinet` | Bring home five different items from Ashen Crypt. Its lever opens Cinder Forge. |
 
 **Tease:** “true bottom” + long memory — clearer warning, still no deal spelled out.
 
@@ -56,13 +56,13 @@ Verdant Hollow is always open (no unlock cutscene). Shadow Abyss has no lever; o
 
 | Key | Line |
 |---|---|
-| `nib.portal.cinder.1` | The heat reaches even here. I left this door for last. |
-| `nib.portal.cinder.2` | Cinder Forge burns past the crypt. The Abyss is close now — I feel it in the floorboards. I started a debt down there I never finished. You will understand when the light runs thin. |
+| `nib.portal.cinder.1` | Clunk! Cinder Forge is open. The Abyss is close now. |
+| `nib.portal.cinder.2` | Clear Ashen Crypt and go deeper to reach it. |
 | `nib.portal.cinder.rumble_wake` | Hammers. The Forge is lit again. |
-| `nib.portal.cinder.map` | Cinder Forge sits on the map. Start there if you are ready. The Hollow will still take you the long way, if your knees prefer it. |
+| `nib.portal.cinder.map` | Cinder Forge is on the map. You can start there now. |
 | `nib.portal.cinder.reveal.1` | These come out of Cinder Forge. Still warm. |
 | `nib.portal.cinder.reveal.2` | Any of them may turn up on your way down. Let them cool in your hand. |
-| `nib.portal.cinder.reveal.cabinet` | Bring five unique finds home to Cinder Forge's cabinet. That opens the way to the Abyss. |
+| `nib.portal.cinder.reveal.cabinet` | Bring home five different items from Cinder Forge. Its lever opens the Abyss. |
 
 **Tease:** Abyss named; unfinished debt; “when the light runs thin” (small bright thing — not named).
 
@@ -74,7 +74,7 @@ Played when the portal reveal next floor is Shadow Abyss (slug `shadow`). Abyss 
 
 | Key | Line |
 |---|---|
-| `nib.portal.shadow.reveal.cabinet` | Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — you may begin at the bottom once those five are home. The true end still wants the long road from Verdant Hollow, something bright held the whole way. |
+| `nib.portal.shadow.reveal.cabinet` | Five different items from Shadow Abyss light the last lever. The true end still wants the long road from Verdant Hollow. |
 
 ---
 
@@ -82,13 +82,13 @@ Played when the portal reveal next floor is Shadow Abyss (slug `shadow`). Abyss 
 
 | Key | Line |
 |---|---|
-| `nib.portal.1` | I left you the levers for a reason. |
-| `nib.portal.2` | Past {prev}, the way opens into {next}. Mind your footing. |
+| `nib.portal.1` | Clunk! A new dungeon is open. |
+| `nib.portal.2` | Clear {prev} and go deeper to reach {next}. |
 | `nib.portal.rumble_wake` | That rumble? Something below has taken notice. |
-| `nib.portal.map` | {next} is on the map now. You may begin there — or walk the long road from Verdant Hollow, if that suits you. |
+| `nib.portal.map` | {next} is on the map. You can start there now. |
 | `nib.portal.reveal.1` | These wait in {next}. Look closely. |
 | `nib.portal.reveal.2` | Any of them may turn up on your way down. Keep your pockets ready. |
-| `nib.portal.reveal.cabinet` | Bring five unique finds home to {cabinet}'s cabinet. That opens the way to {next}. |
+| `nib.portal.reveal.cabinet` | Bring home five different items from {cabinet}. Its lever opens {next}. |
 
 Tokens used by the sequence: `{hero}`, `{biome}`, `{prev}`, `{next}`, `{cabinet}`, `{quota}`, `{count}`.
 

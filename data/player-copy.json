@@ -2738,14 +2738,14 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.1",
-			"text": "I left you the levers for a reason.",
+			"text": "Clunk! A new dungeon is open.",
 			"where": "Portal splash line 1 (generic grandfather letter)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.2",
-			"text": "Past {prev}, the way opens into {next}. Mind your footing.",
+			"text": "Clear {prev} and go deeper to reach {next}.",
 			"where": "Portal splash line 2 (generic grandfather letter)"
 		},
 		{
@@ -2759,7 +2759,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.map",
-			"text": "{next} is on the map now. You may begin there — or walk the long road from Verdant Hollow, if that suits you.",
+			"text": "{next} is on the map. You can start there now.",
 			"where": "Portal map beat (generic)"
 		},
 		{
@@ -2780,7 +2780,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.reveal.cabinet",
-			"text": "Bring five unique finds home to {cabinet}'s cabinet. That opens the way to {next}.",
+			"text": "Bring home five different items from {cabinet}. Its lever opens {next}.",
 			"where": "Portal unlock reveal — cabinet reminder (generic)"
 		},
 		{
@@ -2794,14 +2794,14 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.1",
-			"text": "I left you the levers for a reason.",
+			"text": "Clunk! Crystal Cavern is open. Cold, but pretty.",
 			"where": "Crystal Cavern portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.2",
-			"text": "Crystal Cavern sits past Verdant Hollow. Cold stone. Pretty light. Some nights I still hear talk of a blacker place farther down — only talk, mind you.",
+			"text": "Clear Verdant Hollow and go deeper to reach it.",
 			"where": "Crystal Cavern portal splash line 2 — faint Abyss tease"
 		},
 		{
@@ -2815,7 +2815,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.map",
-			"text": "Crystal Cavern is on the map. You may start there now. Verdant Hollow still opens if you want the long walk down.",
+			"text": "Crystal Cavern is on the map. You can start there now.",
 			"where": "Crystal Cavern portal map beat"
 		},
 		{
@@ -2836,21 +2836,21 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.reveal.cabinet",
-			"text": "Bring five unique finds home to Crystal Cavern's cabinet. That opens the way to Ashen Crypt.",
+			"text": "Bring home five different items from Crystal Cavern. Its lever opens Ashen Crypt.",
 			"where": "Crystal portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.1",
-			"text": "Another door. I hoped you would not need this one so soon.",
+			"text": "Clunk! Ashen Crypt is open. Mind the dust.",
 			"where": "Ashen Crypt portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.2",
-			"text": "Ashen Crypt lies past the crystals. Dust and old wax. Whatever waits at the true bottom does not like company — and it keeps a longer memory than I do.",
+			"text": "Clear Crystal Cavern and go deeper to reach it.",
 			"where": "Ashen Crypt portal splash line 2 — clearer Abyss warning"
 		},
 		{
@@ -2864,7 +2864,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.map",
-			"text": "Ashen Crypt is marked. You may begin there. Or start in Verdant Hollow and earn every step.",
+			"text": "Ashen Crypt is on the map. You can start there now.",
 			"where": "Ashen Crypt portal map beat"
 		},
 		{
@@ -2885,21 +2885,21 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.reveal.cabinet",
-			"text": "Bring five unique finds home to Ashen Crypt's cabinet. That opens the way to Cinder Forge.",
+			"text": "Bring home five different items from Ashen Crypt. Its lever opens Cinder Forge.",
 			"where": "Ashen portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.1",
-			"text": "The heat reaches even here. I left this door for last.",
+			"text": "Clunk! Cinder Forge is open. The Abyss is close now.",
 			"where": "Cinder Forge portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.2",
-			"text": "Cinder Forge burns past the crypt. The Abyss is close now — I feel it in the floorboards. I started a debt down there I never finished. You will understand when the light runs thin.",
+			"text": "Clear Ashen Crypt and go deeper to reach it.",
 			"where": "Cinder Forge portal splash line 2 — Abyss dread + unfinished; lantern hinted only as thin light"
 		},
 		{
@@ -2913,7 +2913,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.map",
-			"text": "Cinder Forge sits on the map. Start there if you are ready. The Hollow will still take you the long way, if your knees prefer it.",
+			"text": "Cinder Forge is on the map. You can start there now.",
 			"where": "Cinder Forge portal map beat"
 		},
 		{
@@ -2934,7 +2934,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.reveal.cabinet",
-			"text": "Bring five unique finds home to Cinder Forge's cabinet. That opens the way to the Abyss.",
+			"text": "Bring home five different items from Cinder Forge. Its lever opens the Abyss.",
 			"where": "Cinder portal unlock reveal — cabinet reminder (opens Abyss)"
 		},
 		{
@@ -2948,7 +2948,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.2",
-			"text": "Past Cinder Forge the light just stops. That's Shadow Abyss.",
+			"text": "That's Shadow Abyss. Clear Cinder Forge and go deeper to reach it.",
 			"where": "Shadow Abyss portal splash line 2"
 		},
 		{
@@ -2962,7 +2962,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.map",
-			"text": "Shadow Abyss is on his map. He drew it all in black. You still start in Verdant Hollow, so you'll need every step to get ready.",
+			"text": "Shadow Abyss is on his map. He drew it all in black. You can start there now.",
 			"where": "Shadow Abyss portal map beat"
 		},
 		{
@@ -2983,7 +2983,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.reveal.cabinet",
-			"text": "Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — you may begin at the bottom once those five are home. The true end still wants the long road from Verdant Hollow, something bright held the whole way.",
+			"text": "Five different items from Shadow Abyss light the last lever. The true end still wants the long road from Verdant Hollow.",
 			"where": "Abyss portal unlock reveal — Cinder cabinet opens Abyss (Slice 6 letter voice; Slice 11 true-end tease)"
 		},
 		{
@@ -3046,7 +3046,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.endless.2",
-			"text": "Past Shadow Abyss there's no floor. Just more down.",
+			"text": "Endless is open. Past Shadow Abyss there's just more down.",
 			"where": "Endless portal splash line 2"
 		},
 		{
