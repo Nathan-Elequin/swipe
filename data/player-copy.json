@@ -1878,6 +1878,27 @@
 		},
 		{
 			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.close",
+			"text": "Hide log",
+			"where": "Defeat screen, corner button while the fight log is open"
+		},
+		{
+			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.open",
+			"text": "Fight log",
+			"where": "Defeat screen, corner button that opens the fight log"
+		},
+		{
+			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.title",
+			"text": "The fight, line by line",
+			"where": "Defeat screen, title over the fight log"
+		},
+		{
+			"cat": "Defeat",
 			"key": "defeat.quick",
 			"text": "Quick start",
 			"where": "Defeat spotlight button: new Verdant Hollow run, skip splash, deal hotbar",

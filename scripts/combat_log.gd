@@ -645,3 +645,42 @@ func _scroll_end() -> void:
 	tw.tween_method(func(v: float) -> void:
 		_set_scroll(int(round(v)))
 	, float(scroll_vertical), float(target), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The rows as players see them, oldest first: [{"text", "depth", "head"}]. A capsule's
+## title is a head row; its nested rows sit one depth deeper. The defeat screen reads this
+## so the fight can be read after the blackout. `max_n` > 0 keeps only the newest rows.
+func shown_lines(max_n: int = 0) -> Array:
+	var out: Array = []
+	if _col != null:
+		for c in _col.get_children():
+			_collect_shown(c, 0, out)
+	if max_n > 0 and out.size() > max_n:
+		out = out.slice(out.size() - max_n)
+	return out
+
+
+func _collect_shown(n: Node, depth: int, out: Array) -> void:
+	if n == null or n.is_queued_for_deletion():
+		return
+	if n.has_meta("kids"):
+		var kids: Variant = n.get_meta("kids")
+		if kids is Node and is_instance_valid(kids):
+			var title: String = str((kids as Node).get_meta("title", "")).strip_edges()
+			if title != "":
+				out.append({"text": title, "depth": depth, "head": true})
+			for ch in (kids as Node).get_children():
+				_collect_shown(ch, depth + 1, out)
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for ch in n.get_children():
+		if ch is Label:
+			var t: String = (ch as Label).text.strip_edges()
+			if t != "" and t != ">":
+				parts.append(t)
+		elif ch is RichTextLabel:
+			var b: String = (ch as RichTextLabel).get_parsed_text().strip_edges()
+			if b != "":
+				parts.append(b)
+	if not parts.is_empty():
+		out.append({"text": " ".join(parts), "depth": depth, "head": false})
