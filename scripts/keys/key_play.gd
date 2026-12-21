@@ -23,6 +23,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const TAG := preload("res://scripts/keys/key_tag.gd")
 const PHOTO := preload("res://scripts/photo_mode.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
+const PAD := preload("res://scripts/keys/key_pad.gd")
 const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
 
 const SHOW_MS := 4000
@@ -99,6 +100,11 @@ func setup(p_main) -> void:
 	photo = PHOTO.new()
 	main.add_child.call_deferred(photo)
 	_tags = [TAG.put_on(main.btn_undo, "Z", Color("6bb3d9"), main.sfx), TAG.put_on(main.btn_redo, "Y", Color("c4a574"), main.sfx)]
+	## A controller drives the same keys (scripts/keys/key_pad.gd). It sits last under the
+	## root so it hears the pad first, and goes when this does.
+	var pad = PAD.new()
+	pad.keys = self
+	main.get_tree().root.add_child.call_deferred(pad)
 
 
 func _exit_tree() -> void:
@@ -487,6 +493,28 @@ func _step(dir: int) -> bool:
 		return false
 	var i := _cursor_index(stops)
 	_aim(stops[(0 if dir > 0 else stops.size() - 1) if i < 0 else posmod(i + dir, stops.size())])
+	return true
+
+
+## A controller's d-pad or stick: the cursor goes to the nearest thing that way.
+## Returns false when there is nothing to step to.
+func pad_step(dir: Vector2) -> bool:
+	_mouse_travel = 0.0
+	keys_on = true
+	refresh_targets()
+	var stops := _stops()
+	if stops.is_empty():
+		return false
+	var i := _cursor_index(stops)
+	if i < 0:
+		_aim(stops[0])
+		return true
+	var pts: Array = []
+	for t in stops:
+		pts.append(_point_of(t) if is_instance_valid(t.node) else Vector2.INF)
+	var n := PAD.nearest(pts[i], dir, pts)
+	if n >= 0:
+		_aim(stops[n])
 	return true
 
 
