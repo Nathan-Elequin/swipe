@@ -46648,8 +46648,9 @@ func _tut_add_rect(spots: Array, r: Rect2) -> void:
 
 
 ## One path for every teach box — PointerPlacement.fit_highlight.
-## Highlight avoids Nib + hand only. Tab/goal chips are finger avoids, not box avoids
-## (otherwise a top-right deck teach would be shoved off its own card).
+## Highlight avoids Nib talk only. The hand row is a FINGER avoid, never a box
+## avoid — treating the hotbar as a highlight avoid shoved hand-card / Take
+## rings up onto the wheel (B10 / B15 / B17 / B30 / B31 / B36).
 func _tut_fit_highlight(r: Rect2, pad: float = 6.0) -> Rect2:
 	return PointerPlacement.fit_highlight(
 		r,
@@ -46667,10 +46668,6 @@ func _tut_highlight_avoid_rects() -> Array:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
 				out.append(tr)
-	if hotbar_box != null and hotbar_box.visible:
-		var hb: Rect2 = hotbar_box.get_global_rect()
-		if hb.size.x > 8.0:
-			out.append(hb)
 	return out
 
 
@@ -46706,7 +46703,8 @@ func _tut_move_arrow_spot_rect(arrow: Control) -> Rect2:
 	return arrow.get_global_rect()
 
 
-## Avoid rects the hand / highlight must not cover (Nib talk, hand, chips, labels).
+## Avoid rects the hand must not cover (Nib talk, hand, chips, labels).
+## Highlight boxes use `_tut_highlight_avoid_rects` (Nib only).
 func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	var out: Array = []
 	if tut != null:
@@ -46718,7 +46716,9 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	if hotbar_box != null and hotbar_box.visible:
 		var hb: Rect2 = hotbar_box.get_global_rect()
 		if hb.size.x > 8.0:
-			out.append(hb)
+			## Card art often sticks above the grid AABB — grow so Take fingers
+			## cannot park on Breastplate / Sai while "clear" of the box (B43.2).
+			out.append(hb.grow_individual(4.0, 36.0, 4.0, 4.0))
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var arc_r: Rect2 = take_arc.arc_global_rect()
 		if arc_r.size.x > 8.0:
@@ -46858,12 +46858,11 @@ func _tut_arrow_above_card(card: Control) -> Array:
 	return _tut_pack_arrow(guide)
 
 
-## Draft teach: seat the glove on the top-left of the pick so it misses the
-## "Press 1 again, or Enter" hint under the card (B12.3).
+## Draft teach: seat the glove beside the pick (left/right) so it misses the
+## "Press 1 again, or Enter" hint under the card and does not draw a shaft
+## across the art (B12.3 / B21.2). Top-edge cards cannot use "above".
 func _tut_arrow_clear_of_draft_hint(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
-	## Aim at the upper third so the wrist never covers the confirm hint below.
-	var aim := Rect2(r.position.x, r.position.y, r.size.x, maxf(48.0, r.size.y * 0.45))
 	var avoid: Array = _tut_pointer_avoid_rects(r)
 	## Treat the strip under the card as forbidden (hint + draft tooltip).
 	avoid.append(Rect2(r.position.x - 8.0, r.end.y - 4.0, r.size.x + 16.0, 120.0))
@@ -46873,10 +46872,10 @@ func _tut_arrow_clear_of_draft_hint(card: Control) -> Array:
 			avoid.append(tip_r.grow(8.0))
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
 	var side: String = _tut_pointer_side_override()
-	if side == "":
-		side = "above"
+	if side == "" or side.begins_with("above") or side == "below":
+		side = "right"
 	var guide: Dictionary = PointerPlacement.place_guide(
-		aim,
+		r,
 		_tut_pointer_view_rect(),
 		avoid,
 		side,
@@ -47387,12 +47386,13 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_upgrade_slices(spots)
 		return
 	if _tut_d2_focus == "draft":
-		_tut_add_control(spots, hotbar_box)
+		## Draft picks only — never ring the whole hotbar (hug would crop to one
+		## middle card and look like a second teach target).
 		_tut_add_control(spots, delve_draft_ui)
 		if draft_gate != null and draft_gate.visible and draft_gate.has_method("gate_rect"):
 			var gate: Rect2 = draft_gate.gate_rect()
 			if gate.size.x > 4.0:
-				spots.append(gate.grow(12.0))
+				_tut_add_rect(spots, gate)
 		return
 	if _tut_d2_focus == "arrive":
 		return
