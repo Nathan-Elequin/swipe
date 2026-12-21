@@ -6,6 +6,7 @@ signal send_wanted(payload: Dictionary)
 signal action_wanted(action: String) ## keep | deeper | done | skip | tier
 
 const COPY := preload("res://scripts/player_copy.gd")
+const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 
@@ -531,6 +532,10 @@ func _build() -> void:
 	_thanks_status.add_theme_font_size_override("font_size", 14)
 	_thanks_status.add_theme_color_override("font_color", COL_OK)
 	_thanks_email_row.add_child(_thanks_status)
+	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
+	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, COL_MUTED, func() -> void: _emit_action("follow"))
+	if follow != null:
+		_thanks.add_child(follow)
 
 	var thanks_row := HBoxContainer.new()
 	thanks_row.alignment = BoxContainer.ALIGNMENT_CENTER

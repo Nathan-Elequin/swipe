@@ -11,6 +11,7 @@ signal discord_wanted(url: String)
 signal claim_wanted(payload: Dictionary)
 
 const COPY := preload("res://scripts/player_copy.gd")
+const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
@@ -550,6 +551,11 @@ func _build() -> void:
 	_thanks_body.add_theme_color_override("font_color", COL_BODY)
 	_thanks_body.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_body)
+
+	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
+	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, COL_MUTED, func() -> void: _emit_action("follow"))
+	if follow != null:
+		_thanks.add_child(follow)
 
 	var thanks_row := HBoxContainer.new()
 	thanks_row.alignment = BoxContainer.ALIGNMENT_CENTER
