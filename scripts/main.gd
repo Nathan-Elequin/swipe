@@ -5456,6 +5456,8 @@ func _campaign_splash_ctx(biome_id: String, dungeon_n: int) -> Dictionary:
 		"biome_name": biome_name,
 		"dungeon_index": dungeon_n,
 		"delves": delves_n,
+		## Shown once already: one page, and a click (or a short wait) goes straight in.
+		"seen_before": home_cabin != null and home_cabin.has_coach_seen("arrival." + biome_id),
 	}
 
 
@@ -5478,6 +5480,8 @@ func _present_campaign_splash(biome_id: String, dungeon_n: int) -> Node:
 	if splash.has_method("attach_ambient") and biome_ambient != null:
 		splash.attach_ambient(biome_ambient)
 	await splash.play_in(biome_id, _campaign_splash_ctx(biome_id, dungeon_n))
+	if home_cabin != null and not in_tutorial:
+		home_cabin.note_coach_seen("arrival." + biome_id)
 	return splash
 
 

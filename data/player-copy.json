@@ -5544,6 +5544,13 @@
 		},
 		{
 			"cat": "Splash",
+			"draft": true,
+			"key": "splash.chrome.again",
+			"text": "click to go in",
+			"where": "Biome-enter splash · leaf cue, on an area you have arrived in before"
+		},
+		{
+			"cat": "Splash",
 			"key": "splash.chrome.delves",
 			"where": "Biome-enter splash · top-left stat (editor only, hidden for players)",
 			"text": "Trips down: {n}"
@@ -9830,6 +9837,13 @@
 			"key": "soup.toss",
 			"text": "In it goes. All of it.",
 			"where": "Line while items fly into the pot"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.hurry",
+			"text": "Click, or hold Space, to hurry the soup.",
+			"where": "Small hint, bottom right, while the soup show runs slow"
 		},
 		{
 			"cat": "Soup",

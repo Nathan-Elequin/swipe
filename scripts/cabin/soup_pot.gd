@@ -35,6 +35,8 @@ const TOKEN_Y := 236.0
 const TOKEN_MID_X := 840.0
 const PICK_MID := Vector2(840, 590)
 const FAST := 3.5
+## Holding Space or Shift runs the show faster still, for as long as it is held.
+const HOLD := 7.0
 ## Picking a weaker monster: two trees, each a wide tile lying over the two it can become.
 const TREE_Y := 396.0
 const TREE_GAP := 64.0
@@ -55,6 +57,8 @@ const REROLL_ICON := "res://assets/icons/rotate.svg"
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
 var speed: float = 1.0
+var _holding: bool = false
+var _hurry_hint ## "Hold Space to hurry", while the show runs at its slow pace
 var room ## rope_exit
 var cabin
 
@@ -257,6 +261,14 @@ func _build_stage() -> void:
 			hurry()
 	)
 	add_child(_catcher)
+	_hurry_hint = KIT.raw_label(KIT.copy_text("soup.hurry"), 20, Color("fff3d6"))
+	_hurry_hint.name = "SoupHurryHint"
+	_hurry_hint.position = Vector2(1240, 996)
+	_hurry_hint.size = Vector2(420, 32)
+	_hurry_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hurry_hint.z_index = 34
+	_hurry_hint.visible = false
+	add_child(_hurry_hint)
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.z_index = 30
@@ -462,10 +474,32 @@ func is_cooking() -> bool:
 func hurry() -> void:
 	if not _cooking or speed >= FAST:
 		return
-	speed = FAST
+	_set_speed(FAST)
+
+
+func _set_speed(v: float) -> void:
+	speed = v
 	for tw in _live:
 		if tw != null and tw.is_valid():
 			tw.set_speed_scale(speed)
+
+
+## Space or Shift held while the soup cooks: faster while held. Letting go keeps the
+## click's pace, so it never slows back down. Tests that set a higher speed keep it.
+func _check_hold() -> void:
+	if not _cooking:
+		_holding = false
+	else:
+		var down: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
+		if down != _holding:
+			_holding = down
+			if down:
+				_set_speed(maxf(speed, HOLD))
+			elif speed <= HOLD:
+				_set_speed(FAST)
+	if _hurry_hint != null:
+		## Not while a pick is up: that waits for the player anyway.
+		_hurry_hint.visible = _cooking and speed < FAST and not _trees.visible and not _draft.visible
 
 
 ## Leaving the room: stop at the next step and clear the stage.
@@ -473,6 +507,9 @@ func cancel() -> void:
 	_seq += 1
 	_cooking = false
 	speed = 1.0
+	_holding = false
+	if _hurry_hint != null:
+		_hurry_hint.visible = false
 	_heat = 0.0
 	for tw in _live:
 		if tw != null and tw.is_valid():
@@ -531,6 +568,7 @@ func _sfx():
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_check_hold()
 	## The spoon stirs by itself, faster as it heats up.
 	_t += delta * (0.9 + _heat * 9.0) * (speed if _cooking else 1.0)
 	var a := _t * 1.6
@@ -579,6 +617,7 @@ func play_toss(toss: Array) -> void:
 	_cooking = true
 	_done = false
 	speed = maxf(1.0, speed) if speed > FAST else 1.0
+	_holding = false ## a key still held picks the pace up again next frame
 	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.modulate = Color.WHITE
 	_catcher.color.a = 0.0
