@@ -320,6 +320,28 @@ func show_rule(
 		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_wire_kw(w)
 		col.add_child(w)
+	## What using this item sets off, one plain line each. The verdict line is red.
+	var conseq: Array = look.get("consequences", [])
+	last_shown["consequences"] = conseq
+	if not conseq.is_empty():
+		var c_rule := ColorRect.new()
+		c_rule.custom_minimum_size = Vector2(216, 1)
+		c_rule.color = Color("a8946c")
+		c_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(c_rule)
+		for c_row in conseq:
+			var c_red: bool = bool((c_row as Dictionary).get("red", false))
+			var cl := Label.new()
+			cl.text = str((c_row as Dictionary).get("text", ""))
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl.add_theme_font_size_override("font_size", 15 if c_red else 14)
+			if c_red:
+				cl.add_theme_color_override("font_color", Color("ff6b6b") if _on_dark else Color("b01818"))
+			else:
+				cl.add_theme_color_override("font_color", body_col)
+			cl.custom_minimum_size = Vector2(216, 0)
+			cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(cl)
 	var hint: String = str(look.get("hint", ""))
 	if hint != "":
 		var h := RichTextLabel.new()
