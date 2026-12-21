@@ -15,18 +15,26 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 ## Title and badge names printed as text, for the unlettered map (off until it exists).
 const MAP_WORDS := preload("res://scripts/cabin/map_words.gd")
 
-## Map v3 plate (wax badges + curved names on separate sprites). Fall back to the
+## Map v4 B plate (lettered parchment + goblin fists). Fall back to v3, then the
 ## living plate, then the older inked plate.
-const HELD_PLATE := "map/held/map_in_hands_v3.png"
-const HELD_PLATE_FALLBACK := "map/held/map_in_hands_living.png"
-const HELD_PLATE_FALLBACK_INK := "map/held/map_in_hands.png"
+const HELD_PLATE := "map/held/map_in_hands_v4b.png"
+const HELD_PLATE_FALLBACK := "map/held/map_in_hands_v3.png"
+const HELD_PLATE_FALLBACK_INK := "map/held/map_in_hands_living.png"
+const HELD_PLATE_FALLBACK_OLD := "map/held/map_in_hands.png"
 const SHEET := Vector2(1680, 1040)
 ## Wax badge sprites (seal + dashed ring + curved name). Centre = seal centre.
-const BADGE_SIZE := Vector2(176, 176)
-const BADGE_HALF := 88.0
-## Route ink stops just outside each badge's dashed ring.
-const ROUTE_TRIM := 86.0
-## Cabin→Verdant trail starts lower on the v3 plate (no START HERE banner).
+## Source PNGs are 176×176; drawn at 220 with Nearest (mock_v4_b / compose_v4).
+const BADGE_SIZE := Vector2(220, 220)
+const BADGE_HALF := 110.0
+## Route ink stops just outside each badge's dashed ring (86 × 220/176 ≈ 108).
+const ROUTE_TRIM := 108.0
+## Wax stamp draw/hit size (was 56; +25% with the bigger badges).
+const STAMP_SIZE := 70.0
+const STAMP_HALF := 35.0
+## Current-seal glow under a launchable stamp (160 × 220/176 = 200).
+const GLOW_SIZE := 200.0
+const GLOW_HALF := 100.0
+## Cabin→Verdant trail starts lower on the v3/v4 plate (no START HERE banner).
 const ROUTE_CABIN_Y := 332.0
 ## Where the one-line note about the Lantern's road sits on the sheet.
 const LANTERN_NOTE_R := Rect2(1096, 318, 330, 110)
@@ -41,17 +49,17 @@ const TRAIL: Array[Vector2] = [
 	Vector2(1020, 798),
 ]
 ## Per-biome Deadly patrol lanes (offsets from TRAIL[i+1]). Slot k = k-th telegraph id.
-## Feet sit left of the wax stamp (names live to the right). Average rest is
-## about twice as far from the seal as the first pass, with a longer patrol.
+## Feet sit left of the wax stamp (names live to the right). Offsets ×1.15 so
+## walkers clear the bigger v4 B badges (compose_v4 lane_push).
 const LANES := {
-	"b1": [{"at": Vector2(-104, 32), "dx": 36.0}],
-	"b2": [{"at": Vector2(-108, 16), "dx": 40.0}, {"at": Vector2(-84, 88), "dx": 36.0}],
-	"b3": [{"at": Vector2(-108, 16), "dx": 40.0}, {"at": Vector2(-84, 88), "dx": 36.0}],
-	"b4": [{"at": Vector2(-108, 16), "dx": 40.0}, {"at": Vector2(-84, 88), "dx": 36.0}],
+	"b1": [{"at": Vector2(-120, 37), "dx": 41.0}],
+	"b2": [{"at": Vector2(-124, 18), "dx": 46.0}, {"at": Vector2(-97, 101), "dx": 41.0}],
+	"b3": [{"at": Vector2(-124, 18), "dx": 46.0}, {"at": Vector2(-97, 101), "dx": 41.0}],
+	"b4": [{"at": Vector2(-124, 18), "dx": 46.0}, {"at": Vector2(-97, 101), "dx": 41.0}],
 	"b5": [
-		{"at": Vector2(-108, 8), "dx": 40.0},
-		{"at": Vector2(-136, 76), "dx": 36.0},
-		{"at": Vector2(-48, 100), "dx": 32.0},
+		{"at": Vector2(-124, 9), "dx": 46.0},
+		{"at": Vector2(-156, 87), "dx": 41.0},
+		{"at": Vector2(-55, 115), "dx": 37.0},
 	],
 }
 const ENDLESS_AT := Vector2(410, 856)
@@ -70,7 +78,7 @@ const POOL_SLUG := {
 ## Spin COPY-FINALS map chrome (verbatim stubs until Jam keys land).
 const TIP_CLICK := "click to set off"
 const TIP_START := "START HERE"
-## Retired living-plate START HERE banner rect (v3 plate has no painted banner).
+## Retired living-plate START HERE banner rect (v3/v4 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
 const TIP_ENDLESS_SEALED := "ENDLESS · SEALED"
 const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the Shadow Abyss lever"
@@ -78,8 +86,10 @@ const LABEL_UNMAPPED := "%s · unmapped"
 const KNOWN_MODULATE := Color(0.62, 0.58, 0.52)
 const START_BANNER_BOTTOM := Vector2(945, 217)
 ## Endless badge clear zone (seal centre ± half). Labels sit to the right / below.
-const ENDLESS_LABEL_RIGHT := Vector2(505, 820)
-const ENDLESS_BEST_AT := Vector2(340, 956)
+## Badge right edge ≈ 520 at 220 px; keep side copy clear of the disc.
+const ENDLESS_LABEL_RIGHT := Vector2(540, 820)
+## Deepest score sits below the Endless badge (badge bottom ≈ 966).
+const ENDLESS_BEST_AT := Vector2(290, 978)
 
 var _sheet: Control
 var _ink: RouteInk
@@ -147,16 +157,21 @@ func setup() -> void:
 	paper.name = "HeldPlate"
 	var plate_tex: Texture2D = KIT.ui_tex(HELD_PLATE)
 	paper.texture = plate_tex
-	## v3 plate: badges carry names; no painted START HERE / trails / scribbles.
+	## v4 B / v3 plates: badges carry names; trails are code-drawn.
 	_badges_carry_names = plate_tex != null
-	## Living fallback still paints names — hide duplicate always-on code Labels.
+	## Living / older inked fallbacks still paint names — hide duplicate Labels.
 	_plate_paints_names = false
 	if paper.texture == null:
 		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK)
+		_badges_carry_names = paper.texture != null
+	if paper.texture == null:
+		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK_INK)
 		_plate_paints_names = paper.texture != null
 		_badges_carry_names = false
 	if paper.texture == null:
-		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK_INK)
+		paper.texture = KIT.ui_tex(HELD_PLATE_FALLBACK_OLD)
+		_plate_paints_names = paper.texture != null
+		_badges_carry_names = false
 	if paper.texture == null:
 		paper.texture = KIT.ui_tex("map/map_close_v2.png")
 	paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -168,7 +183,7 @@ func setup() -> void:
 	_sheet.add_child(paper)
 	if MAP_WORDS.on() and _badges_carry_names:
 		_sheet.add_child(MAP_WORDS.make_title(KIT.copy_text(MAP_WORDS.TITLE_COPY_KEY)))
-	## Route ink draws the dashed trails (v3 plate has none printed).
+	## Route ink draws the dashed trails (lettered plates have none printed).
 	_ink = RouteInk.new()
 	_ink.size = SHEET
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -591,7 +606,7 @@ func _pulse_focus_stamp(pool: String) -> void:
 	if JuiceUi.reduce_motion_enabled(self) or _reduce_motion:
 		stamp.scale = Vector2.ONE
 		return
-	stamp.pivot_offset = Vector2(28, 28)
+	stamp.pivot_offset = Vector2(STAMP_HALF, STAMP_HALF)
 	var tw := JuiceUi.process_tween(self)
 	tw.tween_property(stamp, "scale", Vector2.ONE * 0.9, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(stamp, "scale", Vector2.ONE * 1.06, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -603,7 +618,7 @@ func _spawn_ink_ring(center: Vector2) -> void:
 	var ring := ColorRect.new()
 	ring.name = "InkRingRipple"
 	ring.color = Color(0.16, 0.10, 0.08, 0.55)
-	ring.size = Vector2(56, 56)
+	ring.size = Vector2(STAMP_SIZE, STAMP_SIZE)
 	ring.position = center - ring.size * 0.5
 	ring.pivot_offset = ring.size * 0.5
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -642,7 +657,8 @@ func _add_badge(spot: Vector2, slug: String, fogged: bool = false, ring_name: St
 	badge.texture = tex
 	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	badge.stretch_mode = TextureRect.STRETCH_KEEP
+	## 176 source → BADGE_SIZE with Nearest (v4 B is 220).
+	badge.stretch_mode = TextureRect.STRETCH_SCALE
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size = BADGE_SIZE
 	badge.position = spot - Vector2(BADGE_HALF, BADGE_HALF)
@@ -670,9 +686,9 @@ func _add_stamp(
 	seal.wax = wax
 	seal.pool_slug = slug
 	seal.set_stamp_state("idle")
-	seal.position = spot + Vector2(-28, -28)
-	seal.size = Vector2(56, 56)
-	seal.pivot_offset = Vector2(28, 56)
+	seal.position = spot + Vector2(-STAMP_HALF, -STAMP_HALF)
+	seal.size = Vector2(STAMP_SIZE, STAMP_SIZE)
+	seal.pivot_offset = Vector2(STAMP_HALF, STAMP_SIZE)
 	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seal.set_meta("pool_id", pool)
 	seal.set_meta("destination_visible", true)
@@ -732,9 +748,9 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 		seal.pool_slug = "endless"
 		seal.sealed = true
 		seal.set_stamp_state("idle")
-		seal.position = spot + Vector2(-28, -28)
-		seal.size = Vector2(56, 56)
-		seal.pivot_offset = Vector2(28, 28)
+		seal.position = spot + Vector2(-STAMP_HALF, -STAMP_HALF)
+		seal.size = Vector2(STAMP_SIZE, STAMP_SIZE)
+		seal.pivot_offset = Vector2(STAMP_HALF, STAMP_HALF)
 		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		seal.set_meta("pool_id", pool)
 		seal.set_meta("destination_visible", false)
@@ -836,9 +852,9 @@ func _add_node_glow(spot: Vector2, pool: String) -> void:
 	glow.texture = KIT.ui_tex("map/trophy/node_glow_f0.png")
 	glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_KEEP
-	glow.size = Vector2(160, 160)
-	glow.position = spot + Vector2(-80, -80)
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.size = Vector2(GLOW_SIZE, GLOW_SIZE)
+	glow.position = spot + Vector2(-GLOW_HALF, -GLOW_HALF)
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glow.z_index = -1
 	glow.modulate = Color(1, 1, 1, 0.75)
@@ -849,7 +865,7 @@ func _add_node_glow(spot: Vector2, pool: String) -> void:
 		return
 	var stamp := _find_stamp_for_pool(pool)
 	if stamp != null:
-		stamp.pivot_offset = Vector2(28, 28)
+		stamp.pivot_offset = Vector2(STAMP_HALF, STAMP_HALF)
 		var breath_tw := JuiceUi.breath_scale_loop(self, stamp, 1.0, 1.04, 1.6)
 		if breath_tw != null:
 			stamp.set_meta("loop_tw", breath_tw)
@@ -939,7 +955,7 @@ func _play_reveal_fog(pool: String) -> void:
 		await get_tree().process_frame
 		stamp = _find_stamp_for_pool(pool)
 	if stamp != null:
-		stamp.pivot_offset = Vector2(28, 56)
+		stamp.pivot_offset = Vector2(STAMP_HALF, STAMP_SIZE)
 		stamp.scale = Vector2.ONE * 1.3
 		var thunk := JuiceUi.process_tween(self)
 		thunk.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1343,13 +1359,17 @@ class MapMonster extends Control:
 	const UX := preload("res://scripts/ux_style.gd")
 	const FACING := "res://assets/dungeon/anim/facing/%s_facing_idle_f%d.png"
 	const HIT := Vector2(36, 36)
-	const SHADOW_IDLE := Vector2(22, 5)
-	const SHADOW_HOVER := Vector2(26, 5)
+	## Shadow scales with walker body (was sized for 0.75; ×4/3 at full size).
+	const SHADOW_IDLE := Vector2(29, 7)
+	const SHADOW_HOVER := Vector2(35, 7)
 	const TAG_W := 168.0
 	const TITLE_RED := Color("6E181E")
-	## Wax stamp hit is 56×56 centered on TRAIL spot — keep the capsule clear of it.
-	const SEAL_HALF := 28.0
+	## Wax stamp hit is STAMP_SIZE×STAMP_SIZE centered on TRAIL spot — keep capsule clear.
+	const SEAL_HALF := 35.0
 	const SEAL_PAD := 10.0
+	## Idle / hover body scales (64 px source at 1.0 = full size on the v4 B map).
+	const BODY_SCALE_IDLE := Vector2(1.0, 1.0)
+	const BODY_SCALE_HOVER := Vector2(1.13, 1.13)
 	## Flip for the two hover reads Nathan asked to see. True = name + call + HP/Attack + ability.
 	static var include_stats: bool = true
 	## Web idle: no bob `_process`; slower facing strip (desktop unchanged).
@@ -1438,7 +1458,7 @@ class MapMonster extends Control:
 		_body.offset = Vector2(0, -32)
 		_body.position = Vector2(HIT.x * 0.5, HIT.y - 8.0)
 		_body_base_y = _body.position.y
-		_body.scale = Vector2(0.75, 0.75)
+		_body.scale = BODY_SCALE_IDLE
 		_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var frames := _build_frames(id)
 		if frames == null:
@@ -1757,7 +1777,7 @@ class MapMonster extends Control:
 			_bob_on = false
 			_bob_acc = 0.0
 			_lift.tween_property(_body, "position:y", _body_base_y - 14.0, 0.12)
-			_lift.parallel().tween_property(_body, "scale", Vector2(0.85, 0.85), 0.12)
+			_lift.parallel().tween_property(_body, "scale", BODY_SCALE_HOVER, 0.12)
 			_shadow.size = SHADOW_HOVER
 			_shadow.position = Vector2((HIT.x - SHADOW_HOVER.x) * 0.5, HIT.y - 10.0)
 			_shadow.color.a = 0.45
@@ -1766,7 +1786,7 @@ class MapMonster extends Control:
 				_tag.visible = true
 		else:
 			_lift.tween_property(_body, "position:y", _body_base_y, 0.10)
-			_lift.parallel().tween_property(_body, "scale", Vector2(0.75, 0.75), 0.10)
+			_lift.parallel().tween_property(_body, "scale", BODY_SCALE_IDLE, 0.10)
 			_shadow.size = SHADOW_IDLE
 			_shadow.position = Vector2((HIT.x - SHADOW_IDLE.x) * 0.5, HIT.y - 10.0)
 			_shadow.color.a = 0.32
@@ -1804,7 +1824,7 @@ class LanternTrail extends Control:
 			## stamps at each end of a leg.
 			var side := Vector2(-dir.y, dir.x) * 13.0
 			var t := 62.0
-			while t < dist - 56.0:
+			while t < dist - 70.0:
 				var p: Vector2 = a + dir * t + side
 				draw_circle(p, 12.0, Color(core.r, core.g, core.b, a_halo))
 				draw_circle(p, 5.5, Color("5a3a14") if lit else Color("6a6258"))
@@ -1930,7 +1950,7 @@ class WaxStamp extends Control:
 		if _tex == null:
 			_reload_tex()
 		if _tex:
-			## 112×112 source drawn into the 56×56 control (0.5 scale), Nearest.
+			## 112×112 source drawn into the STAMP_SIZE control, Nearest.
 			draw_texture_rect(_tex, Rect2(Vector2.ZERO, size), false)
 			return
 		if sealed:
