@@ -4066,12 +4066,26 @@
 			"where": "Playtest intro beat 06"
 		},
 		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.intro.06_touch",
+			"text": "Spot something? Tap **Feedback** and type me a note. It lands straight in my dev console.",
+			"where": "Playtest intro beat 06 on a phone or tablet (no right-click, no F2)"
+		},
+		{
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.intro.07",
 			"locked_at": "2026-11-17",
 			"text": "Want to give the BEST feedback? Run a voice memo on your phone while you play and think out loud. Then email me the file at nathan.elequin@gmail.com.",
 			"where": "Playtest intro beat 07"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.intro.07_note",
+			"text": "Want to give the BEST feedback? Think out loud while you play, and type it into the note box. Every little note helps.",
+			"where": "Playtest intro beat 07 (points at the note box instead of an email address)"
 		},
 		{
 			"author_lock": true,

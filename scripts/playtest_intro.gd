@@ -117,10 +117,28 @@ func _beats_of() -> Array:
 		{"key": "playtest.intro.03", "fallback": "Be honest and picky. I want YOUR take. And have fun: break the game, find cool combos, and dream big with your requests."},
 		{"key": "playtest.intro.04", "fallback": "This is the title screen. **Continue** always picks up where you left off. Your progress saves right here in your browser.", "focus": "title"},
 		{"key": "playtest.intro.05", "fallback": "Starting fresh? **New Game** lets you pick how deep you want to go: a quick taste, a deeper run, or all the way to the Shadow Abyss. Reach the Abyss and I'll hop on a call with you and we'll design a monster or item together.", "focus": "title"},
-		{"key": "playtest.intro.06", "fallback": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight in my dev console.", "focus": "fab"},
-		{"key": "playtest.intro.07", "fallback": "Want to give the BEST feedback? Run a voice memo on your phone while you play and think out loud. Then email me the file at nathan.elequin@gmail.com.", "focus": "send"},
+		_note_beat(),
+		## Beat 07 used to give an email address. It now points at the note box (the locked
+		## line stays in player-copy, unshown). Draft text for Nathan to edit.
+		{"key": "playtest.intro.07_note", "fallback": "Want to give the BEST feedback? Think out loud while you play, and type it into the note box. Every little note helps.", "focus": "send"},
 		{"key": "playtest.intro.08", "fallback": "So thank you again for playtesting. If you have any questions, you can always reach out to me. Now enjoy!", "go": "done"},
 	]
+
+
+## Beat 06. Phones and tablets cannot right-click or press F2, so they get the tap line.
+func _note_beat() -> Dictionary:
+	if touch_first():
+		return {"key": "playtest.intro.06_touch", "fallback": "Spot something? Tap **Feedback** and type me a note. It lands straight in my dev console.", "focus": "fab"}
+	return {"key": "playtest.intro.06", "fallback": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight in my dev console.", "focus": "fab"}
+
+
+## True on a phone or tablet: a mobile build, or the web build on Android, iOS, or an
+## iPad (which reports itself as a Mac with a touch screen). Touch laptops keep the
+## mouse words, since they can still right-click.
+static func touch_first() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	return OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available()
 
 
 func _tag() -> String:
