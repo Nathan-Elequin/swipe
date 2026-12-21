@@ -38,6 +38,8 @@ const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
+const WILL_RULES := preload("res://scripts/will_rules.gd")
+const WILL_TALLY := preload("res://scripts/will_tally.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
@@ -11490,6 +11492,7 @@ func _playtest_resume_descent() -> void:
 		_recycle_keep_uids[int(k)] = true
 	_outing = (snap.get("outing", {}) as Dictionary).duplicate(true) if typeof(snap.get("outing", null)) == TYPE_DICTIONARY else {}
 	_postcard_pending = {}
+	_will_resume()
 	hp = clampi(int(snap.get("hp", HP_MAX)), 1, HP_MAX)
 	_hp_shown = hp
 	moves_left = maxi(0, int(snap.get("moves", DELVE_MOVES)))
@@ -11550,6 +11553,7 @@ func _outing_begin() -> void:
 		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
 		"daily": _daily_key_now,
 	}
+	_will_begin()
 
 
 func _outing_open() -> bool:
@@ -11567,9 +11571,11 @@ func _outing_note_clear() -> void:
 		return
 	var area_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	RUN_BESTS.note_clear(_outing, area_id, CAMPAIGN_SHELL.biome_name(_campaign.rules, area_id), _endless_run())
+	_will_dungeon_clear()
 
 
 func _outing_note_beaten(m: Dictionary) -> void:
+	_will_beaten(m)
 	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
 		return
 	var nm: String = _title_case(str(m.get("name", ""))).strip_edges()
@@ -11594,6 +11600,7 @@ func _outing_note_moment(kind: String) -> void:
 func _outing_note_used(it: Dictionary) -> void:
 	if _outing_open() and int(it.get("uid", -1)) >= 0:
 		(_outing["used"] as Dictionary)[str(int(it.get("uid", -1)))] = true
+	_will_used(it)
 
 
 ## What is in the hand right now, as the journal will remember it: names, which are new
@@ -11640,6 +11647,120 @@ func _outing_note_down() -> void:
 	_outing["down"] = {"by": str(ctx.get("monster", "")), "by_id": by_id, "items": hand["items"], "new": hand["new"], "face_item": hand.get("face_item", "")}
 
 
+## --- Grandpa's Will: points in play (scripts/will_rules.gd). While it is off, `_outing`
+## has no "will" and every hook below returns at once. ---
+## The outing holds the working copy, so Undo takes points back with everything else.
+## Each change is copied to the campaign's state, which is what gets saved.
+
+var _will_plan_cache: Array = []
+
+
+## Every notch, made once from the cards the campaign can really deal.
+func _will_plan() -> Array:
+	if not _will_plan_cache.is_empty() or _campaign == null:
+		return _will_plan_cache
+	var cards: Array = []
+	for pair in [["item", items_by_id], ["monster", monsters_by_id]]:
+		for id in pair[1]:
+			var card: Dictionary = pair[1][id]
+			if _campaign_card_seed_ok(card):
+				cards.append({"id": str(id), "kind": pair[0], "rank": int(card.get("tier", 1)), "pool": CAMPAIGN_SHELL.pool_for_bucket(_campaign.rules, BucketRules.of_card(card))})
+	_will_plan_cache = WILL_RULES.schedule(_campaign.rules, WILL_RULES.read_order(), cards)
+	return _will_plan_cache
+
+
+func _will_begin() -> void:
+	if not WILL_RULES.is_on(_campaign.rules):
+		return
+	_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
+	_outing["will_from"] = {}
+	_outing["will_used"] = [] ## items used in this dungeon
+	_outing["will_blocks"] = [] ## monsters already paid for a full Block
+
+
+## Back from a closed tab: the campaign's save has the newest points.
+func _will_resume() -> void:
+	if _outing_open() and _outing.has("will"):
+		_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
+
+
+func _will_live() -> bool:
+	return _outing_open() and _campaign != null and _outing.has("will")
+
+
+func _will_save() -> void:
+	if _will_live():
+		_campaign.state["will"] = (_outing["will"] as Dictionary).duplicate(true)
+
+
+func _will_note(source: String, points: int) -> void:
+	WILL_TALLY.add(_outing["will_from"], source, points)
+	_will_save()
+
+
+func _will_beaten(m: Dictionary) -> void:
+	if _will_live() and str(m.get("kind", "monster")) == "monster":
+		_will_note("beaten", WILL_RULES.beaten(_campaign.rules, _outing["will"], _tier_of(m)))
+
+
+func _will_clever() -> void:
+	if _will_live():
+		_will_note("clever", WILL_RULES.clever(_campaign.rules, _outing["will"]))
+
+
+## Once per monster, so standing behind Block pays no more than beating it does.
+func _will_blocked(m: Dictionary) -> void:
+	var uid: int = int(m.get("seat_uid", -1))
+	if not _will_live() or (_outing["will_blocks"] as Array).has(uid):
+		return
+	(_outing["will_blocks"] as Array).append(uid)
+	_will_clever()
+
+
+func _will_met(m: Dictionary) -> void:
+	if _will_live():
+		_will_note("news", WILL_RULES.meet(_campaign.rules, _outing["will"], str(m.get("card_id", ""))))
+
+
+func _will_used(it: Dictionary) -> void:
+	var id: String = str(it.get("card_id", ""))
+	if not _will_live() or _will_item_rank(id) == 0:
+		return
+	if not (_outing["will_used"] as Array).has(id):
+		(_outing["will_used"] as Array).append(id)
+	_will_note("news", WILL_RULES.use(_campaign.rules, _outing["will"], id))
+
+
+## An item's rank, or 0 for one the Will does not count (tokens, Curses, the Lantern).
+func _will_item_rank(id: String) -> int:
+	var card: Dictionary = items_by_id.get(id, {})
+	return int(card.get("tier", 1)) if _campaign_card_seed_ok(card) else 0
+
+
+func _will_dungeon_clear() -> void:
+	if not _will_live():
+		return
+	for id in _outing["will_used"]:
+		_will_note("used", WILL_RULES.use_and_clear(_campaign.rules, _outing["will"], str(id), _will_item_rank(str(id))))
+	_outing["will_used"] = []
+	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
+
+
+## The outing is over. Points stay whether it ended at home or not; items only pay if
+## they came home, and in full only if they were never used.
+func _will_close(home: bool) -> void:
+	if not _will_live():
+		return
+	if home:
+		var used: Dictionary = _outing.get("used", {})
+		for it in hotbar:
+			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)) or used.has(str(int(it.get("uid", -1)))):
+				continue
+			var id: String = str(it.get("card_id", ""))
+			_will_note("home", WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id)))
+	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
+
+
 ## Write the outing into the journal. Runs once per outing, from the two places every
 ## outing ends: banking the haul (home) or abandoning the run (lost).
 func _outing_close(outcome: String) -> void:
@@ -11649,6 +11770,7 @@ func _outing_close(outcome: String) -> void:
 	var hand: Dictionary = _outing_hand()
 	if home:
 		_cheer_home(hand)
+	_will_close(home)
 	_outing["open"] = false
 	var down: Dictionary = _outing.get("down", {}) if typeof(_outing.get("down", null)) == TYPE_DICTIONARY else {}
 	if not home and not down.is_empty():
@@ -11694,6 +11816,7 @@ func _outing_close(outcome: String) -> void:
 		"face_kind": face_kind,
 		"daily": str(_outing.get("daily", "")),
 		"bests": broken,
+		"will": _outing.get("will_from", null),
 	})
 	if home_cabin != null:
 		home_cabin.add_run_record(rec)
@@ -11951,6 +12074,8 @@ func _cheer_on_death(m: Dictionary, beaten_alive: bool = false) -> void:
 		_cheer_tally.note_item_kill(uid)
 	elif beaten_alive:
 		cause = "block"
+	if MOMENT_RULES.kill_kind(int(_cheer_hit.get("hp_before", -1)), int(_cheer_hit.get("dmg", -1))) == "exact":
+		_will_clever()
 	var block_items := 0
 	for raw in hotbar:
 		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("spent", false)) and str(_ops_of(raw as Dictionary).get("kind", "")).contains("blk"):
@@ -14494,6 +14619,7 @@ func _on_spin() -> void:
 	_log("on_spin", str(m["name"]))
 	_last_used_item_id = ""
 	_cheer_spin_land(m)
+	_will_met(m)
 	_telem("fight_start", {
 		"id": str(m.get("card_id", "")),
 		"hp": int(m.get("hp", 0)),
@@ -15244,6 +15370,9 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	## Only on the swing's last hit, and only if every hit of it was stopped.
 	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
 		_moment("boss_blocked")
+	## The same test at any rank: a full Block feeds the Will.
+	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(MOMENT_RULES.BOSS_RANK, last_attacker_atk, incoming, pierce, before_blk):
+		_will_blocked(m)
 	_cheer_after_swing(last_attacker_atk, incoming, pierce, before_blk)
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
@@ -16202,6 +16331,7 @@ func _restore_run(snap: Dictionary) -> void:
 		_recap.restore(snap["recap"])
 	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
 		_outing = (snap["outing"] as Dictionary).duplicate(true)
+		_will_save()
 	_bleed_hold = int(snap.get("bleed_hold", 0))
 	_bleed_losses = int(snap.get("bleed_losses", 0))
 	lost_hp_this_combat = bool(snap.get("lost_hp_this_combat", false))

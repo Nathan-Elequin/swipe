@@ -4015,6 +4015,55 @@
 			"where": "Postcard: the haul score and its hover"
 		},
 		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will",
+			"text": "Grandpa's Will: +{n}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.beaten",
+			"text": "Monsters beaten ({n}): {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.clever",
+			"text": "Exact kills and full Blocks ({n}): {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.first",
+			"text": "A head start: {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.home",
+			"text": "New items brought home ({n}): {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.news",
+			"text": "New cards met or used ({n}): {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.will.used",
+			"text": "New items used, dungeon cleared ({n}): {pts}",
+			"where": "Postcard: what the outing added to Grandpa's Will"
+		},
+		{
 			"cat": "Journal",
 			"draft": true,
 			"key": "postcard.best",
