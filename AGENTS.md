@@ -83,6 +83,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | Saving any file under `data/` from the game | `scripts/stable_json.gd` (whole numbers stay whole, so a Save with no change is no diff) |
 | Which cards are live, and in which pool | `data/runtime.json` |
 | Every line of player-facing text, tutorial lines included | `data/player-copy.json` |
+| Grandpa's Will, the bar that will replace the cabinet gate (being built, switched off by `will.on` in `data/campaign.json`) | Rules: `scripts/will_rules.gd`. Reveal order: `data/will-order.json`. Save: `state.will` in `scripts/campaign_shell.gd` |
 | Journal and letters | `data/lore.json` |
 | Keyword pop-ups | `data/keyword-defs.json` |
 | Campaign layout and unlock rules | `data/campaign.json` |

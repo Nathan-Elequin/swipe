@@ -292,6 +292,7 @@ check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen: last five HP changes, right blame, "Was that fair?"
 check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
+check_gd will_rules_selftest.gd WILL_RULES_OK strict            # Grandpa's Will: points, notches, reveal order, save
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 

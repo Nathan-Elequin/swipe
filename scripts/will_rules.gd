@@ -1,0 +1,307 @@
+extends RefCounted
+## Grandpa's Will: the bar that reveals new cards as the player plays. Pure rules, loaded
+## with preload: what earns points, what each notch costs, which cards it reveals and when
+## an area opens. No scene, no save writing. Settings live under "will" in
+## data/campaign.json; the order cards come out in is data/will-order.json.
+##
+## While "on" is false nothing in the game reads this and the cabinets work as before.
+##
+## The first set (Verdant Hollow) is always open. The later sets come out one at a time,
+## Minions with Commons first, then Elites with Uncommons, then Bosses with Rares. Every
+## notch shows at least one item and one monster of the same rank; when a rank has more of
+## one kind than the other, the extras ride along instead of coming out alone.
+
+const ORDER_PATH := "res://data/will-order.json"
+## A notch never shows more than this many items, or this many monsters.
+const MOST_PER_KIND := 3
+const RANKS := [1, 2, 3]
+
+
+static func settings(rules: Dictionary) -> Dictionary:
+	var raw: Variant = rules.get("will", {})
+	return raw if typeof(raw) == TYPE_DICTIONARY else {}
+
+
+static func is_on(rules: Dictionary) -> bool:
+	return bool(settings(rules).get("on", false))
+
+
+## --- The save. ---
+
+static func blank() -> Dictionary:
+	return {
+		"points": 0,
+		"notches": 0,
+		"revealed": [], ## card ids, oldest first
+		"fresh": [], ## revealed but not faced (monster) or used or brought home (item) yet
+		"met": [], ## monsters met
+		"used": [], ## items used
+		"homed": {}, ## item id: "full" or "half"
+	}
+
+
+## Whatever was saved, in a shape the rest of this file can trust.
+static func clean(raw: Variant) -> Dictionary:
+	var out: Dictionary = blank()
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	var d: Dictionary = raw
+	for k in ["points", "notches"]:
+		var v: Variant = d.get(k, 0)
+		if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
+			out[k] = maxi(0, int(v))
+	for k in ["revealed", "fresh", "met", "used"]:
+		if typeof(d.get(k, null)) != TYPE_ARRAY:
+			continue
+		for id in d[k]:
+			_add(out[k], str(id))
+	if typeof(d.get("homed", null)) == TYPE_DICTIONARY:
+		for id in d["homed"]:
+			out["homed"][str(id)] = "half" if str(d["homed"][id]) == "half" else "full"
+	return out
+
+
+static func _add(list: Array, id: String) -> bool:
+	if id == "" or list.has(id):
+		return false
+	list.append(id)
+	return true
+
+
+## --- Points. Each of these adds to the will and returns how many points it added. ---
+
+static func _by_rank(rules: Dictionary, key: String, rank: int) -> int:
+	var row: Variant = settings(rules).get(key, [])
+	if typeof(row) != TYPE_ARRAY or rank < 1 or rank > (row as Array).size():
+		return 0
+	return int(row[rank - 1])
+
+
+static func _earn(will: Dictionary, n: int) -> int:
+	will["points"] = int(will.get("points", 0)) + n
+	return n
+
+
+static func beaten(rules: Dictionary, will: Dictionary, rank: int) -> int:
+	return _earn(will, _by_rank(rules, "beaten", rank))
+
+
+static func bonus_points(rules: Dictionary) -> int:
+	return int(settings(rules).get("bonus", 0))
+
+
+## An exact kill or a full Block.
+static func clever(rules: Dictionary, will: Dictionary) -> int:
+	return _earn(will, bonus_points(rules))
+
+
+## Facing a monster. It stops being "New". Pays the first time, for monsters the Will
+## revealed: the opening set is not news.
+static func meet(rules: Dictionary, will: Dictionary, id: String) -> int:
+	(will["fresh"] as Array).erase(id)
+	if not _add(will["met"], id) or not (will["revealed"] as Array).has(id):
+		return 0
+	return _earn(will, bonus_points(rules))
+
+
+## Using an item, the same way.
+static func use(rules: Dictionary, will: Dictionary, id: String) -> int:
+	(will["fresh"] as Array).erase(id)
+	if not _add(will["used"], id) or not (will["revealed"] as Array).has(id):
+		return 0
+	return _earn(will, bonus_points(rules))
+
+
+## Climbing home with an item still unused.
+static func bring_home(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
+	return _home(rules, will, id, rank, "full")
+
+
+## Clearing the dungeon an item was used in: half as much.
+static func use_and_clear(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
+	return _home(rules, will, id, rank, "half")
+
+
+## Either way an item pays once, ever.
+static func _home(rules: Dictionary, will: Dictionary, id: String, rank: int, how: String) -> int:
+	(will["fresh"] as Array).erase(id)
+	var worth: int = _by_rank(rules, "home", rank)
+	if id == "" or worth <= 0 or (will["homed"] as Dictionary).has(id):
+		return 0
+	will["homed"][id] = how
+	return _earn(will, worth if how == "full" else int(worth / 2.0))
+
+
+## --- The notches. ---
+
+static func read_order(path: String = ORDER_PATH) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("sets", null)) != TYPE_DICTIONARY:
+		return {}
+	return parsed["sets"]
+
+
+## Every notch, in order. `cards` holds the cards that can really be dealt, as
+## {"id", "kind": "item" | "monster", "rank", "pool"}. Each notch:
+##   {"pool", "rank", "cost", "at", "items": [ids], "monsters": [ids], "opens"}
+## "at" is the points total that reaches it; "opens" is an area id on a gold notch.
+static func schedule(rules: Dictionary, order: Dictionary, cards: Array) -> Array:
+	var out: Array = []
+	var at := 0
+	for raw in settings(rules).get("sets", []):
+		var s: Dictionary = raw
+		var pool: String = str(s.get("pool", ""))
+		var listed: Dictionary = order.get(pool, {}) if typeof(order.get(pool, null)) == TYPE_DICTIONARY else {}
+		var rows: Array = []
+		for rank in RANKS:
+			var items: Array = _ordered(cards, "item", pool, rank, listed.get("items", []))
+			var monsters: Array = _ordered(cards, "monster", pool, rank, listed.get("monsters", []))
+			var n: int = notches_for(items.size(), monsters.size(), int(s.get("size", 1)))
+			var a: Array = _deal_out(items, n)
+			var b: Array = _deal_out(monsters, n)
+			for i in n:
+				rows.append({"pool": pool, "rank": rank, "items": a[i], "monsters": b[i], "opens": ""})
+		var costs: Array = rising(rows.size(), int(s.get("points", 0)), int(s.get("first", 1)))
+		for i in rows.size():
+			at += int(costs[i])
+			rows[i]["cost"] = int(costs[i])
+			rows[i]["at"] = at
+		if not rows.is_empty():
+			rows[clampi(int(s.get("opens_at", 1)), 1, rows.size()) - 1]["opens"] = pool
+		out.append_array(rows)
+	return out
+
+
+## Cards of one set and rank: first as the order file lists them, then any it does not
+## know (a card added since), so a new card is never left out.
+static func _ordered(cards: Array, kind: String, pool: String, rank: int, listed: Variant) -> Array:
+	var have: Array = []
+	for c in cards:
+		if str(c.get("kind", "")) == kind and str(c.get("pool", "")) == pool and int(c.get("rank", 0)) == rank:
+			_add(have, str(c.get("id", "")))
+	have.sort()
+	var out: Array = []
+	if typeof(listed) == TYPE_ARRAY:
+		for id in listed:
+			if have.has(str(id)):
+				_add(out, str(id))
+	for id in have:
+		_add(out, id)
+	return out
+
+
+## How many notches a rank is split into, so that each has about `size` of each kind,
+## never none of one kind, and no more than MOST_PER_KIND where the numbers allow it.
+static func notches_for(items: int, monsters: int, size: int) -> int:
+	var fewer: int = mini(items, monsters)
+	var more: int = maxi(items, monsters)
+	if more == 0:
+		return 0
+	if fewer == 0:
+		return ceili(more / float(MOST_PER_KIND))
+	var n: int = maxi(ceili(fewer / float(maxi(1, size))), ceili(more / float(MOST_PER_KIND)))
+	return clampi(n, 1, fewer)
+
+
+## `ids` split into `n` runs, in order. Extras go to the last runs, so the first
+## thing a new player is shown stays small.
+static func _deal_out(ids: Array, n: int) -> Array:
+	var out: Array = []
+	var from := 0
+	for i in n:
+		var take: int = int(ids.size() / float(n)) + (1 if i >= n - ids.size() % n else 0)
+		out.append(ids.slice(from, from + take))
+		from += take
+	return out
+
+
+## `n` whole costs that start at `first`, climb evenly and add up to exactly `total`.
+static func rising(n: int, total: int, first: int) -> Array:
+	var out: Array = []
+	if n <= 0:
+		return out
+	if n == 1:
+		return [maxi(1, total)]
+	var step: float = 2.0 * (total - first * n) / float(n * (n - 1))
+	var due := 0.0
+	var paid := 0
+	for i in n:
+		due += first + step * i
+		var cost: int = maxi(1, roundi(due) - paid)
+		out.append(cost)
+		paid += cost
+	return out
+
+
+## --- Reaching notches. ---
+
+## Every notch the points now cover and the player has not seen yet, oldest first. Their
+## cards become open and "New". Call it only where a reveal can be shown.
+static func reveal_due(will: Dictionary, plan: Array) -> Array:
+	var out: Array = []
+	while int(will["notches"]) < plan.size() and int(will["points"]) >= int(plan[int(will["notches"])]["at"]):
+		var notch: Dictionary = plan[int(will["notches"])]
+		will["notches"] = int(will["notches"]) + 1
+		for id in (notch["items"] as Array) + (notch["monsters"] as Array):
+			if _add(will["revealed"], str(id)):
+				_add(will["fresh"], str(id))
+		out.append(notch)
+	return out
+
+
+## The first notch is a promise: after the first dungeon, however it went, it is due.
+## Returns the points given.
+static func keep_first_promise(will: Dictionary, plan: Array) -> int:
+	if plan.is_empty() or int(will["notches"]) > 0:
+		return 0
+	var short: int = int(plan[0]["at"]) - int(will["points"])
+	return _earn(will, short) if short > 0 else 0
+
+
+## The next notch, for its outlines ({} once everything is out).
+static func next_notch(will: Dictionary, plan: Array) -> Dictionary:
+	var i: int = int(will["notches"])
+	return plan[i] if i < plan.size() else {}
+
+
+## How far along the bar is toward the next notch, 0 to 1 (1 once everything is out).
+static func progress(will: Dictionary, plan: Array) -> float:
+	var notch: Dictionary = next_notch(will, plan)
+	if notch.is_empty():
+		return 1.0
+	var from: int = int(notch["at"]) - int(notch["cost"])
+	return clampf((int(will["points"]) - from) / float(notch["cost"]), 0.0, 1.0)
+
+
+## --- What is open. ---
+
+## A card of a trickled set is open once revealed. Notches already passed count too, so a
+## card moved or added into one later is not lost to a player who is past it.
+static func card_open(rules: Dictionary, will: Dictionary, plan: Array, id: String, pool: String) -> bool:
+	if not _is_trickled(rules, pool):
+		return true
+	if (will["revealed"] as Array).has(id):
+		return true
+	for i in mini(int(will["notches"]), plan.size()):
+		if (plan[i]["items"] as Array).has(id) or (plan[i]["monsters"] as Array).has(id):
+			return true
+	return false
+
+
+static func _is_trickled(rules: Dictionary, pool: String) -> bool:
+	for s in settings(rules).get("sets", []):
+		if str(s.get("pool", "")) == pool:
+			return true
+	return false
+
+
+## Areas opened by gold notches. Areas no notch opens (the first) are always open.
+static func area_open(rules: Dictionary, will: Dictionary, plan: Array, area: String) -> bool:
+	if not _is_trickled(rules, area):
+		return true
+	for i in mini(int(will["notches"]), plan.size()):
+		if str(plan[i]["opens"]) == area:
+			return true
+	return false
