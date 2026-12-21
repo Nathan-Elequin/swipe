@@ -465,9 +465,26 @@ func _mystery_card(node_name: String, paper: Color, tilt_deg: float, marked: boo
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(0)
 	c.add_theme_stylebox_override("panel", sb)
+	## Art: pixel blank ? card picture replaces the plain boxes. Same rect and tilt. Look only.
+	const MYSTERY_TEX := "res://assets/ui/cards/mystery_card.png"
+	if ResourceLoader.exists(MYSTERY_TEX):
+		c.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var pic := TextureRect.new()
+		pic.name = "Picture"
+		pic.texture = load(MYSTERY_TEX) as Texture2D
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_SCALE
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not marked:
+			pic.modulate = Color(0.78, 0.72, 0.64)
+		c.add_child(pic)
 	if marked:
 		var q := Label.new()
 		q.name = "Mark"
+		if c.find_child("Picture", false, false) != null:
+			q.visible = false  # the picture carries the ?; kept for the self-test
 		q.text = "?"
 		q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

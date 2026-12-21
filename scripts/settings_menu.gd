@@ -302,16 +302,31 @@ func setup(audio) -> void:
 	_confirm.z_index = 3
 	_confirm.position = Vector2(12, 28) * PX
 	_confirm.size = Vector2(176, 124) * PX
-	var confirm_sb := StyleBoxFlat.new()
-	confirm_sb.bg_color = Color("100e0ce8")
-	confirm_sb.border_color = Color("e8c36a")
-	confirm_sb.set_border_width_all(2)
-	confirm_sb.set_corner_radius_all(8)
-	confirm_sb.content_margin_left = 16
-	confirm_sb.content_margin_right = 16
-	confirm_sb.content_margin_top = 12
-	confirm_sb.content_margin_bottom = 12
-	_confirm.add_theme_stylebox_override("panel", confirm_sb)
+	## Polish: give-up confirm on the cabin parchment panel so it reads apart from the dark board.
+	## Same rect. Look only.
+	const CONFIRM_TEX := "res://assets/ui/panel/parchment_panel_9.png"
+	if ResourceLoader.exists(CONFIRM_TEX):
+		var confirm_tx := StyleBoxTexture.new()
+		confirm_tx.texture = load(CONFIRM_TEX) as Texture2D
+		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
+			confirm_tx.set(side, 20)
+		confirm_tx.content_margin_left = 20
+		confirm_tx.content_margin_right = 20
+		confirm_tx.content_margin_top = 16
+		confirm_tx.content_margin_bottom = 16
+		_confirm.add_theme_stylebox_override("panel", confirm_tx)
+		_confirm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	else:
+		var confirm_sb := StyleBoxFlat.new()
+		confirm_sb.bg_color = Color("100e0ce8")
+		confirm_sb.border_color = Color("e8c36a")
+		confirm_sb.set_border_width_all(2)
+		confirm_sb.set_corner_radius_all(8)
+		confirm_sb.content_margin_left = 16
+		confirm_sb.content_margin_right = 16
+		confirm_sb.content_margin_top = 12
+		confirm_sb.content_margin_bottom = 12
+		_confirm.add_theme_stylebox_override("panel", confirm_sb)
 	_board.add_child(_confirm)
 	var ask := VBoxContainer.new()
 	ask.add_theme_constant_override("separation", 10)
