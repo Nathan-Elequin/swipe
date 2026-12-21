@@ -171,6 +171,7 @@ const NICKNAME_CARD := preload("res://scripts/ui/nickname_card.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const DEATH_ASK := preload("res://scripts/death_ask.gd")
 const DEATH_ASK_CARD := preload("res://scripts/ui/death_ask_card.gd")
+const UNDO_WHY := preload("res://scripts/undo_why.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
 const TITLE_TEASER := preload("res://scripts/title_teaser.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
@@ -16220,6 +16221,43 @@ func _undo_can_undo() -> bool:
 	if _undo_inflight:
 		return true
 	return not _undo_stack.is_empty()
+
+
+## Grey Undo with a word of why when it has nothing to take back (scripts/undo_why.gd).
+## It stays clickable: a click on an empty Undo still clears a stuck effect.
+func _sync_undo_why(shown: bool) -> void:
+	if btn_undo == null:
+		return
+	var key: String = ""
+	if shown:
+		key = UNDO_WHY.why({
+			"inflight": _undo_inflight,
+			"stack": _undo_stack.size(),
+			"shroud": _shroud_blocks_undo,
+			"area_lock": AREA_RULES.no_undo(_area_rule()),
+			"used": items_used_this_combat,
+			"spun": not _await_first_spin,
+		})
+	btn_undo.self_modulate = Color(0.55, 0.55, 0.55, 0.9) if key != "" else Color.WHITE
+	var lab: Label = btn_undo.get_node_or_null("UndoWhy") as Label
+	if key == "":
+		if lab != null:
+			lab.visible = false
+		return
+	if lab == null:
+		lab = Label.new()
+		lab.name = "UndoWhy"
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.add_theme_font_size_override("font_size", 13)
+		lab.add_theme_color_override("font_color", Color("c9b9a8"))
+		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		lab.add_theme_constant_override("outline_size", 3)
+		btn_undo.add_child(lab)
+	lab.text = PLAYER_COPY.text(key)
+	lab.visible = true
+	lab.reset_size()
+	lab.position = Vector2((btn_undo.size.x - lab.size.x) * 0.5, btn_undo.size.y + 2.0)
 
 
 func _undo_can_redo() -> bool:
@@ -42228,6 +42266,7 @@ func _sync_buttons() -> void:
 		btn_undo.visible = undo_show
 		## Stay the blue pill even with an empty stack so it does not vanish into the dungeon.
 		btn_undo.disabled = false
+		_sync_undo_why(undo_show)
 	if btn_redo:
 		var redo_on: bool = _undo_in_scope() and (phase == "fighting" or phase == "ready" or phase == "slaying") and not busy and _undo_can_redo()
 		btn_redo.visible = redo_on

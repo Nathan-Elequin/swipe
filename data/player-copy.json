@@ -9469,6 +9469,41 @@
 			"where": "Start-over confirm ask (alias)"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.area",
+			"text": "No Undo here.",
+			"where": "Under a grey Undo: this area's rule switches Undo off"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.locked",
+			"text": "Locked in.",
+			"where": "Under a grey Undo: an effect since the Spin can't be taken back (a shuffle, a forced use)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.none",
+			"text": "Nothing to undo yet.",
+			"where": "Under a grey Undo: the dungeon has just begun"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.shroud",
+			"text": "You've seen it now.",
+			"where": "Under a grey Undo: a hidden enemy was revealed, and Undo can't hide it again"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.spin",
+			"text": "Nothing since the Spin.",
+			"where": "Under a grey Undo: nothing done since the last Spin, and a Spin can't be undone"
+		},
+		{
 			"key": "biome.name.verdant",
 			"text": "Verdant Hollow",
 			"where": "Title board biome name (verdant)"
