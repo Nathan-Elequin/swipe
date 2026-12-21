@@ -311,7 +311,16 @@ func _top_up_rules() -> void:
 	main.hp = 6
 	main._sync_soup_room()
 	await _frames(5)
-	_check("0 Moves show four empty spots", pot._feet[3].visible and not pot._feet[4].visible and pot._feet[0].modulate.v < 0.5)
+	## Empty boots use token_move_empty.png (white modulate), not the old near-black tint.
+	var empty_boot: Texture2D = pot._tex("token_move_empty")
+	_check(
+		"0 Moves show four empty spots",
+		pot._feet[3].visible
+		and not pot._feet[4].visible
+		and empty_boot != null
+		and pot._feet[0].texture == empty_boot
+		and pot._feet[0].modulate == Color.WHITE
+	)
 	if main.rope_exit.lesson_open():
 		main.rope_exit._dialog.dismiss()
 
