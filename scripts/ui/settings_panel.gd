@@ -15,6 +15,8 @@ const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
+const BINDS := preload("res://scripts/keys/key_binds.gd")
+const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const PX := 4.0
 
 const ROW_W := 512.0
@@ -41,6 +43,12 @@ var _btn_sound: Button
 var _btn_video: Button
 ## Playtest builds only: the switch for quiet play data (fights, picks, run ends).
 var _btn_play_data: Button
+var _btn_keys: Button
+## Keys page: one row per fight key, then the reset row.
+var _key_rows: Dictionary = {} ## action -> Button
+var _btn_keys_reset: Button
+## The action waiting for a key, or "".
+var _listen: String = ""
 var _sliders: Dictionary = {} ## which -> VolumeSlider
 var _btn_back: Button
 var _rows: VBoxContainer
@@ -95,6 +103,11 @@ func _build() -> void:
 		_btn_play_data.pressed.connect(_on_play_data)
 		_rows.add_child(_btn_play_data)
 		_hook_hover(_btn_play_data)
+	## Keys page: change the fight keys. Phones have no keys, so no button there.
+	_btn_keys = _row_button(COPY.text("settings.keys", "Key Settings"), _on_keys_page)
+	for a in BINDS.ACTIONS:
+		_key_rows[a] = _row_button(_key_row_text(a), _on_key_row.bind(a))
+	_btn_keys_reset = _row_button(COPY.text("settings.keys.reset", "Put the keys back"), _on_keys_reset)
 
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -210,6 +223,17 @@ func _build() -> void:
 	_apply_page()
 
 
+func _row_button(text: String, act: Callable) -> Button:
+	var b: Button = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	b.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	b.size = Vector2(ROW_W, ROW_H)
+	b.text = text
+	b.pressed.connect(act)
+	_rows.add_child(b)
+	_hook_hover(b)
+	return b
+
+
 func page() -> String:
 	return _page
 
@@ -225,13 +249,14 @@ func visible_row_count() -> int:
 
 
 func is_subpage() -> bool:
-	return _page == "sound" or _page == "video"
+	return _page == "sound" or _page == "video" or _page == "keys"
 
 
 func show_page(p_page: String, emit_change: bool = true) -> void:
 	var next: String = p_page
-	if next != "sound" and next != "video":
+	if next != "sound" and next != "video" and next != "keys":
 		next = "main"
+	_stop_listening()
 	if _page == next:
 		_apply_page()
 		return
@@ -244,13 +269,20 @@ func show_page(p_page: String, emit_change: bool = true) -> void:
 func _apply_page() -> void:
 	var on_sound: bool = _page == "sound"
 	var on_video: bool = _page == "video"
-	var on_main: bool = not on_sound and not on_video
+	var on_keys: bool = _page == "keys"
+	var on_main: bool = not on_sound and not on_video and not on_keys
 	if _btn_sound:
 		_btn_sound.visible = on_main
 	if _btn_video:
 		_btn_video.visible = on_main
 	if _btn_play_data:
 		_btn_play_data.visible = on_main
+	if _btn_keys:
+		_btn_keys.visible = on_main and has_keys()
+	for b in _key_rows.values():
+		(b as Control).visible = on_keys
+	if _btn_keys_reset:
+		_btn_keys_reset.visible = on_keys
 	if _btn_sparkles:
 		_btn_sparkles.visible = on_video
 	if _btn_invert:
@@ -275,7 +307,7 @@ func _apply_page() -> void:
 		if sl is Control:
 			(sl as Control).visible = on_sound
 	if _btn_back:
-		_btn_back.visible = on_sound or on_video or show_back
+		_btn_back.visible = on_sound or on_video or on_keys or show_back
 		_layout_back()
 
 
@@ -383,6 +415,12 @@ func apply_toggle_labels() -> void:
 		_btn_video.text = COPY.text("settings.video", "Video Settings")
 	if _btn_play_data:
 		_btn_play_data.text = _play_data_text()
+	if _btn_keys:
+		_btn_keys.text = COPY.text("settings.keys", "Key Settings")
+	for a in _key_rows.keys():
+		(_key_rows[a] as Button).text = _key_row_text(a)
+	if _btn_keys_reset:
+		_btn_keys_reset.text = COPY.text("settings.keys.reset", "Put the keys back")
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -583,8 +621,89 @@ func _on_video() -> void:
 func _on_back() -> void:
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.resume")
-	if _page == "sound" or _page == "video":
+	if is_subpage():
 		show_page("main")
 		return
 	back_pressed.emit()
 	closed.emit()
+
+
+## --- Keys page ---
+
+## Phones and tablets have no keys to change.
+static func has_keys() -> bool:
+	return not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+
+
+func _on_keys_page() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	show_page("keys")
+
+
+func _key_row_text(action: String) -> String:
+	if action == _listen:
+		return COPY.fill("settings.keys.listen", {"action": BINDS.action_label(action)}, "Press a key for {action}")
+	return COPY.fill("settings.keys.row", {"action": BINDS.action_label(action), "key": BINDS.label(BINDS.key(action))}, "{action}: {key}")
+
+
+func listening() -> String:
+	return _listen
+
+
+func _on_key_row(action: String) -> void:
+	_listen = "" if _listen == action else action
+	BINDS.listening = _listen != ""
+	apply_toggle_labels()
+
+
+func _stop_listening() -> void:
+	if _listen == "":
+		return
+	_listen = ""
+	BINDS.listening = false
+	apply_toggle_labels()
+
+
+func _on_keys_reset() -> void:
+	_stop_listening()
+	_store_keys({})
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.resume")
+
+
+func _store_keys(map: Dictionary) -> void:
+	if _audio != null and _audio.has_method("set_fight_keys"):
+		_audio.set_fight_keys(map)
+	else:
+		BINDS.use(map)
+	apply_toggle_labels()
+
+
+## The next key press goes to the row that is waiting. Esc keeps the old key.
+func _input(event: InputEvent) -> void:
+	if _listen == "" or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if not is_visible_in_tree():
+		_stop_listening()
+		return
+	var k := KEY_PLAY.key_name(event as InputEventKey)
+	if k == "":
+		return
+	get_viewport().set_input_as_handled()
+	if k == "ESC":
+		_stop_listening()
+		return
+	if not BINDS.allowed(k):
+		if _audio and _audio.has_method("play"):
+			_audio.play("error", -18.0, 1.2)
+		return
+	var action := _listen
+	_listen = ""
+	BINDS.listening = false
+	_store_keys(BINDS.with_key(BINDS.current(), action, k))
+
+
+func _exit_tree() -> void:
+	if _listen != "":
+		BINDS.listening = false

@@ -9554,9 +9554,23 @@
 		{
 			"cat": "Settings",
 			"draft": true,
+			"key": "settings.keys",
+			"text": "Key Settings",
+			"where": "Settings: opens the page that changes the fight keys"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
 			"key": "settings.death_ask.on",
 			"text": "Ask before a deadly click: on",
 			"where": "Settings toggle, the deadly click question is on"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.row",
+			"text": "{action}: {key}",
+			"where": "Keys page: one row per fight key"
 		},
 		{
 			"cat": "Settings",
@@ -9568,6 +9582,13 @@
 		{
 			"cat": "Settings",
 			"draft": true,
+			"key": "settings.keys.listen",
+			"text": "Press a key for {action}",
+			"where": "Keys page: the row waiting for a key (Esc keeps the old one)"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
 			"key": "settings.play_data.tip",
 			"text": "Off sends nothing but the notes you write.",
 			"where": "Hover on the Play data switch"
@@ -9575,9 +9596,79 @@
 		{
 			"cat": "Settings",
 			"draft": true,
+			"key": "settings.keys.reset",
+			"text": "Put the keys back",
+			"where": "Keys page: back to Space, arrows, Z and Y"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
 			"key": "settings.death_ask.off",
 			"text": "Ask before a deadly click: off",
 			"where": "Settings toggle, the deadly click question is off"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.spin",
+			"text": "Spin and Take",
+			"where": "Keys page: the Spin and Take key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.move_left",
+			"text": "Move left",
+			"where": "Keys page: the Move left key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.move_right",
+			"text": "Move right",
+			"where": "Keys page: the Move right key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.undo",
+			"text": "Undo",
+			"where": "Keys page: the Undo key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.redo",
+			"text": "Redo",
+			"where": "Keys page: the Redo key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.left",
+			"text": "Left arrow",
+			"where": "Name of the left arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.right",
+			"text": "Right arrow",
+			"where": "Name of the right arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.up",
+			"text": "Up arrow",
+			"where": "Name of the up arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.down",
+			"text": "Down arrow",
+			"where": "Name of the down arrow key"
 		},
 		{
 			"cat": "Playtest",

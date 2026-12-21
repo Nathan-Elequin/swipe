@@ -3,6 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://audio.json"
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
+const KEY_BINDS := preload("res://scripts/keys/key_binds.gd")
 const MAP_PATH := "res://data/sfx-map.json"
 const LEGACY_UI_IDS := ["hover", "click", "click2", "select", "question", "error", "switch", "confirm", "confirm_big"]
 const LOOP_FILES := ["music_combat", "music_deadly", "music_cabin", "cabin_fire_loop", "cabin_cat_purr_loop", "music", "music_intro", "music_ending", "music_station_inn", "music_station_rag", "music_station_harp", "music_verdant_hollow_loop", "music_cinder_forge_a", "music_cinder_forge_b", "music_cinder_forge_c", "music_crystal_cavern_a", "music_crystal_cavern_b", "music_crystal_cavern_c", "music_ashen_crypt_a", "music_ashen_crypt_b", "music_ashen_crypt_c", "music_shadow_abyss_a", "music_shadow_abyss_b", "music_shadow_abyss_c"]
@@ -43,6 +44,8 @@ var key_labels: bool = true
 var item_words: String = "auto"
 ## Press every Spin yourself: the wheel waits after each fight instead of Spinning by itself.
 var manual_spin: bool = false
+## The fight keys the player chose (Settings, Keys page). Empty means the defaults.
+var fight_keys: Dictionary = {}
 const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
@@ -2032,8 +2035,15 @@ func set_key_labels(on: bool) -> void:
 
 func set_item_words(mode: String) -> void:
 	item_words = mode if mode in ["auto", "on", "off"] else "auto"
+
+
 func set_manual_spin(on: bool) -> void:
 	manual_spin = on
+
+
+func set_fight_keys(map: Dictionary) -> void:
+	fight_keys = KEY_BINDS.clean(map)
+	KEY_BINDS.use(fight_keys)
 	_save()
 
 
@@ -2097,6 +2107,8 @@ func _load_save() -> void:
 	if not (item_words in ["auto", "on", "off"]):
 		item_words = "auto"
 	manual_spin = bool(d.get("manual_spin", false))
+	fight_keys = KEY_BINDS.clean(d.get("fight_keys", {}))
+	KEY_BINDS.use(fight_keys)
 
 
 func _save() -> void:
@@ -2118,4 +2130,5 @@ func _save() -> void:
 		"key_labels": key_labels,
 		"item_words": item_words,
 		"manual_spin": manual_spin,
+		"fight_keys": KEY_BINDS.clean(fight_keys),
 	}))

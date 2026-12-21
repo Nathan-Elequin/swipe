@@ -22,6 +22,7 @@ const POINTER := preload("res://scripts/keys/key_pointer.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const TAG := preload("res://scripts/keys/key_tag.gd")
 const PHOTO := preload("res://scripts/photo_mode.gd")
+const BINDS := preload("res://scripts/keys/key_binds.gd")
 const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
 
 const SHOW_MS := 4000
@@ -111,7 +112,7 @@ func showing() -> bool:
 ## --- keys in ---
 
 func _input(event: InputEvent) -> void:
-	if sending or main == null:
+	if sending or main == null or BINDS.listening:
 		return
 	if event is InputEventMouseMotion:
 		_mouse_travel += (event as InputEventMouseMotion).relative.length()
@@ -127,6 +128,10 @@ func _input(event: InputEvent) -> void:
 	var key := key_name(event as InputEventKey)
 	if key == "" or _desk_open():
 		return
+	## Ctrl+Z and Ctrl+Y undo and redo, wherever the player put Undo and Redo.
+	var ke := event as InputEventKey
+	if (ke.ctrl_pressed or ke.meta_pressed) and key in ["Z", "Y"]:
+		key = BINDS.key("undo" if key == "Z" else "redo")
 	if _typing():
 		## Tab steps out of a text box; everything else is writing.
 		if key != "TAB":
@@ -223,17 +228,17 @@ func _press_board(key: String, shift: bool) -> bool:
 	if key in ["SPACE", "ENTER"] and main.in_tutorial and main.tut != null and main.tut.visible:
 		return false
 	var want := key
-	if shift and key == "Z":
-		want = "Y"
+	if shift and key == BINDS.key("undo"):
+		want = BINDS.key("redo")
 	elif shift and key.is_valid_int() and fight.question() not in ["draft", "mode", "pending_mark"]:
 		want = "S" + key
 	elif key == "ENTER":
-		want = "SPACE"
+		want = BINDS.key("spin")
 	## E explains while held (main.gd reads it each frame). Nothing else, and no labels.
 	if want == "E":
 		return true
-	if want in ["UP", "DOWN"]:
-		## Shift lifts the bottom row. Do not jump to the wheel while it is held.
+	if want in ["UP", "DOWN"] and not BINDS.is_bound(want):
+		## Shift is explainer + bottom-row lift. Do not jump to the wheel while it is held.
 		if shift:
 			return true
 		if _can_read():
@@ -241,7 +246,7 @@ func _press_board(key: String, shift: bool) -> bool:
 		return true
 	var t := _find(want)
 	## A/D used to Move. They are ignored on the board so a resting left hand does not Move.
-	if want in ["A", "D"]:
+	if want in ["A", "D"] and not BINDS.is_bound(want):
 		return true
 	if not t.is_empty() and (not bool(t.get("auto", false)) or showing()):
 		if not _settling(t):
@@ -250,8 +255,8 @@ func _press_board(key: String, shift: bool) -> bool:
 			_fire(t)
 		return true
 	## A command key with nothing to do right now is not a lost player: no labels.
-	if want in ["SPACE", "LEFT", "RIGHT", "Z", "Y", "ENTER"] or want.trim_prefix("S").is_valid_int():
-		if main.sfx and want != "SPACE":
+	if BINDS.is_bound(want) or want == "ENTER" or want.trim_prefix("S").is_valid_int():
+		if main.sfx and want != BINDS.key("spin"):
 			main.sfx.play("error", -18.0, 1.2)
 		return true
 	if key == "M" and main._can_peek_campaign_map():
@@ -261,7 +266,7 @@ func _press_board(key: String, shift: bool) -> bool:
 
 func _settling(t: Dictionary) -> bool:
 	var now := Time.get_ticks_msec()
-	if str(t.key) == "SPACE":
+	if str(t.get("bind", "")) == "spin":
 		_note_space()
 		if now - _space_at < SPACE_SETTLE_MS:
 			return true
@@ -391,7 +396,7 @@ func _hand_out_keys(loose: Array) -> void:
 		for d in "123456789":
 			pool.append(d)
 	for l in LETTERS:
-		if not (_board and l in ["A", "D", "R"]):
+		if not (_board and (l in ["A", "D", "R"] or BINDS.is_bound(l))):
 			pool.append(l)
 	for v in _keys.values():
 		pool.erase(v)
@@ -629,7 +634,7 @@ func _key_hint() -> String:
 	elif w.begins_with("draft:"):
 		return COPY.text("keys.hint.pick", "(press 1 or 2)")
 	elif w in ["spin", "auto_spin", "done"] or _hint_said.to_lower().contains("take"):
-		key = COPY.text("keys.space", "Space")
+		key = BINDS.label(BINDS.key("spin"))
 	elif w.begins_with("item:"):
 		for s in fight.hand():
 			var uid: int = main._control_uid(s.node)
@@ -739,8 +744,11 @@ func _process(delta: float) -> void:
 		close_reading()
 	_lesson = _lesson_due()
 	_sync_tutorial_hint()
-	for t in _tags:
-		if t.visible != labels_on():
+	for i in _tags.size():
+		var t = _tags[i]
+		var word: String = BINDS.key("undo" if i == 0 else "redo")
+		if t.visible != labels_on() or t.word != word:
+			t.word = word
 			t.sync()
 	if keys_on or showing() or _row > 0.0 or not _cursor.is_empty():
 		_ink.visible = true
@@ -796,7 +804,7 @@ func _draw_ink() -> void:
 			continue
 		var bottom: bool = str(t.tag) == "item" and int(t.row) == 1
 		## Undo and Redo wear their own key all the time.
-		if bool(t.get("fight", false)) and t.key in ["Z", "Y"] and labels_on():
+		if bool(t.get("fight", false)) and str(t.get("bind", "")) in ["undo", "redo"] and labels_on():
 			continue
 		var stays: bool = keys_on and bool(t.get("direct", false)) or lasting and bool(t.get("fight", false)) and not bottom
 		if bottom and _row > 0.0:
@@ -1015,7 +1023,7 @@ func _draw_label(t: Dictionary, alpha: float) -> void:
 		word = COPY.text("keys.esc", "Esc")
 	if bool(t.get("fight", false)) and not showing():
 		## The quiet look: small, and only Space stands out.
-		bright = word == COPY.text("keys.space", "Space") or str(t.tag) == "pick" or (str(t.tag) == "item" and int(t.row) == 1)
+		bright = str(t.get("bind", "")) == "spin" or str(t.tag) == "pick" or (str(t.tag) == "item" and int(t.row) == 1)
 	var px := 17 if showing() or str(t.tag) == "pick" else 15
 	var arrow: bool = word in ["LEFT", "RIGHT"]
 	var w: float = 12.0 if arrow else FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

@@ -350,6 +350,8 @@ func apply_copy() -> void:
 					_title.text = COPY.text("settings.sound", "Sound Settings")
 				"video":
 					_title.text = COPY.text("settings.video", "Video Settings")
+				"keys":
+					_title.text = COPY.text("settings.keys", "Key Settings")
 				_:
 					_title.text = COPY.text("pause.settings", "Settings")
 		else:
