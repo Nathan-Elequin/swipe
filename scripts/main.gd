@@ -42,6 +42,7 @@ const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
+const RUN_LEAVE_GUARD := preload("res://scripts/run_leave_guard.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
@@ -11071,6 +11072,7 @@ func _on_bribe_mode() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	_sync_leave_warning()
 	if _queued_click_uid >= 0:
 		_poll_queued_click()
 	if hub_cue != null and hub_cue.visible:
@@ -11518,6 +11520,17 @@ func _descent_boot_check() -> void:
 		_campaign.cut_short_run = (_campaign.state.get("run", {}) as Dictionary).duplicate()
 		CAMPAIGN_SHELL.end_run(_campaign.state)
 		_campaign.write()
+		## Nib says so once the player is back in the cabin.
+		if home_cabin != null and "run_left_behind" in home_cabin:
+			home_cabin.run_left_behind = true
+
+
+## Web: ask before the tab closes while a run would be ended by it (see the boot check
+## above). A rest room with a saved descent is safe to leave; an Endless rest room is not.
+func _sync_leave_warning() -> void:
+	var live: bool = _campaign != null and not in_tutorial and bool(_campaign.state.get("run", {}).get("active", false))
+	var parked: bool = phase == "rest" and not _endless_run()
+	RUN_LEAVE_GUARD.sync(live and not parked)
 
 
 ## A run left by closing the tab is ended at boot. Tell the playtest board, once.
