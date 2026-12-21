@@ -23,7 +23,7 @@ const FAMILIES := {
 	"heal": {"label": "Heals", "color": Color("8dcb8d"), "icon": "heart", "motion": "rise", "sound": "heal.gain"},
 	"poison": {"label": "Poison", "color": Color("7ecf6a"), "icon": "droplet", "motion": "wobble", "sound": "status.poison"},
 	"stone": {"label": "Turns items to stone", "color": Color("f0e6d8"), "icon": "mountain", "motion": "thud", "sound": "status.petrify"},
-	"fire": {"label": "Fire", "color": Color("ff7a28"), "icon": "sparkles", "motion": "flicker", "sound": "item.use.napalm"},
+	"fire": {"label": "Fire", "color": Color("ff7a28"), "icon": "fire", "motion": "flicker", "sound": "item.use.napalm"},
 	"flee": {"label": "Runs away", "color": Color("a8c8e8"), "icon": "footprints", "motion": "dash", "sound": "mon.commander_flee"},
 	"give": {"label": "Gives you an item", "color": Color("e8c36a"), "icon": "layers", "motion": "drop", "sound": "hand.gain"},
 	"take": {"label": "Takes an item", "color": Color("e05ab4"), "icon": "palm", "motion": "snatch", "sound": "cabin.gear_take"},
