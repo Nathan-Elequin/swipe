@@ -2839,6 +2839,47 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.search",
+			"text": "Search by name",
+			"where": "Journal: the empty search box on the monster and item pages"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.search.none",
+			"text": "Nothing by that name in here.",
+			"where": "Journal footer when the search finds nothing"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.book",
+			"text": "Sort: book order",
+			"where": "Journal sort button: the book's own order"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.name",
+			"text": "Sort: name",
+			"where": "Journal sort button: A to Z"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.rank",
+			"text": "Sort: rank",
+			"where": "Journal sort button: Minion to Boss, Common to Rare"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.seen",
+			"text": "Sort: newest first",
+			"where": "Journal sort button: the last one met or found comes first"		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.tab.bestiary",
 			"text": "Bestiary",
 			"where": "Journal bookmark tab"

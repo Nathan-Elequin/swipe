@@ -4731,6 +4731,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if settings_ui and settings_ui.visible:
 		return
+	## Typing in the journal's search box: Space and the arrows are letters, not cabin keys.
+	if _journal and _journal.has_method("typing") and _journal.typing() and not (event is InputEventKey and event.keycode == KEY_ESCAPE):
+		return
 	if _cutscene and _cutscene.is_playing():
 		if event.is_action_pressed("ui_cancel"):
 			_open_pause()
