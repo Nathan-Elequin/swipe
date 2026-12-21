@@ -8,11 +8,17 @@ const COPY := preload("res://scripts/player_copy.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
 
-const SIZE := Vector2(78, 78)
-## SPI-7: top-right under BuildStamp; leave a right band for Endless plaque / skull flag.
+const RING_SIZE := Vector2(78, 78)
+## Words beside the ring: the goal the player picked on the New Game goal cards.
+const WORDS_W := 250.0
+const WORDS_GAP := 8.0
+const SIZE := Vector2(WORDS_W + WORDS_GAP + 78.0, 78.0)
+## Docked in the top-right corner, just under the BuildStamp.
 const CORNER_MARGIN := 16.0
 const CLEAR_TOP := 28.0 ## BuildStamp occupies ≈ y 4..22
-const CLEAR_RIGHT_ENDLESS := 360.0 ## plaque ~320px + pad (design 1680)
+## In Endless the floor plaque and skull coin take the corner (design y 16..~140).
+## The badge then drops below them, still flush right.
+const CLEAR_TOP_ENDLESS := 150.0
 const TICKER_SIZE := Vector2(436, 100)
 const COL_GOLD := Color("e8c36a")
 const COL_PANEL := Color("1a1410f5")
@@ -24,6 +30,9 @@ var _done: bool = false
 var _progress: String = ""
 var _offramp_shown_big: bool = false
 var _ring: TextureRect
+var _words_panel: PanelContainer
+var _words: Label
+var _endless_clear: bool = false
 var _tip: PanelContainer
 var _tip_body: Label
 var _ticker: PanelContainer
@@ -49,16 +58,24 @@ func setup() -> void:
 	_build()
 
 
-## SPI-7: anchor to the top-right so the slain trophy stays free top-left.
-## Clears BuildStamp above and the Endless plaque / flag band to the right.
+## Docked flush in the top-right corner so the slain trophy stays free top-left and the
+## badge no longer floats over headlines or the deck card. Clears BuildStamp above.
 func layout_corner() -> void:
 	set_anchors_preset(PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	var right_pad: float = CORNER_MARGIN + CLEAR_RIGHT_ENDLESS
-	offset_right = -right_pad
-	offset_left = -right_pad - SIZE.x
-	offset_top = CLEAR_TOP
-	offset_bottom = CLEAR_TOP + SIZE.y
+	var top: float = CLEAR_TOP_ENDLESS if _endless_clear else CLEAR_TOP
+	offset_right = -CORNER_MARGIN
+	offset_left = -CORNER_MARGIN - SIZE.x
+	offset_top = top
+	offset_bottom = top + SIZE.y
+
+
+## Endless shows its floor plaque in the same corner. Main calls this as it shows or hides it.
+func set_endless_clear(on: bool) -> void:
+	if _endless_clear == on:
+		return
+	_endless_clear = on
+	layout_corner()
 
 
 func apply_state(
@@ -89,6 +106,8 @@ func apply_state(
 
 
 func icon_global_center() -> Vector2:
+	if _ring:
+		return _ring.global_position + _ring.size * 0.5
 	return global_position + size * 0.5
 
 
@@ -118,9 +137,40 @@ func set_progress_snapshot(p: Dictionary) -> void:
 
 
 func _build() -> void:
+	_words_panel = PanelContainer.new()
+	_words_panel.name = "GoalWords"
+	_words_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words_panel.position = Vector2(0.0, 8.0)
+	_words_panel.size = Vector2(WORDS_W, SIZE.y - 16.0)
+	_words_panel.custom_minimum_size = _words_panel.size
+	var wsb := StyleBoxFlat.new()
+	wsb.bg_color = COL_PANEL
+	wsb.border_color = COL_GOLD
+	wsb.set_border_width_all(2)
+	wsb.set_corner_radius_all(8)
+	wsb.content_margin_left = 12
+	wsb.content_margin_right = 12
+	wsb.content_margin_top = 4
+	wsb.content_margin_bottom = 4
+	_words_panel.add_theme_stylebox_override("panel", wsb)
+	add_child(_words_panel)
+	_words = Label.new()
+	_words.name = "GoalWordsLabel"
+	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_words.max_lines_visible = 2
+	_words.add_theme_font_size_override("font_size", 14)
+	_words.add_theme_color_override("font_color", COL_BODY)
+	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(FONT_SEMI):
+		_words.add_theme_font_override("font", load(FONT_SEMI) as Font)
+	_words_panel.add_child(_words)
+
 	_ring = TextureRect.new()
 	_ring.name = "GoalRing"
-	_ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_ring.position = Vector2(SIZE.x - RING_SIZE.x, 0.0)
+	_ring.size = RING_SIZE
 	_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ring.stretch_mode = TextureRect.STRETCH_SCALE
 	_ring.texture_filter = TEXTURE_FILTER_NEAREST
@@ -221,6 +271,9 @@ func _build() -> void:
 func _refresh() -> void:
 	if _ring:
 		_ring.texture = _ring_tex_for(_tier)
+	if _words:
+		_words.text = words_text()
+		_words_panel.visible = _words.text != ""
 	if _tip_body:
 		_tip_body.text = _tip_text()
 	if _hover:
@@ -273,6 +326,28 @@ func _paint_ticker(p: Dictionary) -> void:
 			_ticker_pcts[i].visible = show_pct
 			if show_pct:
 				_ticker_pcts[i].text = "%d%%" % pct
+
+
+## The goal in words, beside the ring. Same words as the goal card the player picked.
+func words_text() -> String:
+	if _done:
+		return COPY.text("playtest.goal.badge_done", "Goal done!")
+	var key := ""
+	match _tier:
+		C.TIER_QUICK:
+			key = "playtest.tier.quick.goal"
+		C.TIER_DEEPER:
+			key = "playtest.tier.deeper.goal"
+		C.TIER_BIG:
+			key = "playtest.tier.big.goal"
+		_:
+			return ""
+	## The card's first line is the goal; its second line is the time it takes.
+	var goal: String = COPY.text(key, "").split("\n")[0].strip_edges()
+	if goal == "":
+		return ""
+	goal = goal.substr(0, 1).to_lower() + goal.substr(1)
+	return COPY.fill("playtest.goal.ticker_line", {"goal": goal}, "Your goal: %s" % goal)
 
 
 func _tip_text() -> String:

@@ -8802,6 +8802,13 @@
 			"draft": true
 		},
 		{
+			"cat": "Playtest",
+			"key": "playtest.goal.badge_done",
+			"text": "Goal done!",
+			"where": "Goal badge words beside the ring, after the goal is reached",
+			"draft": true
+		},
+		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
 			"text": "Item sparkles: on",

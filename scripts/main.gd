@@ -3845,11 +3845,15 @@ func _endless_hud_show(fly: bool) -> void:
 		return
 	var best: int = int(_campaign.state.get("endless_best", 0))
 	endless_hud.show_floor(dungeon_index, best, fly)
+	if playtest_goal_icon != null and playtest_goal_icon.has_method("set_endless_clear"):
+		playtest_goal_icon.set_endless_clear(true)
 
 
 func _endless_hud_hide() -> void:
 	if endless_hud and endless_hud.has_method("hide_hud"):
 		endless_hud.hide_hud()
+	if playtest_goal_icon != null and playtest_goal_icon.has_method("set_endless_clear"):
+		playtest_goal_icon.set_endless_clear(false)
 	if endless_clear_menu:
 		endless_clear_menu.hide_menu()
 
