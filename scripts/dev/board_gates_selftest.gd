@@ -131,6 +131,7 @@ func _init() -> void:
 	if failed:
 		print("BOARD_GATES_FAIL")
 		quit(1)
+		return
 	print("BOARD_GATES_OK")
 	quit(0)
 

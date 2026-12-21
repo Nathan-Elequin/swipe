@@ -117,7 +117,8 @@ func _run() -> void:
 	seq.last_shake_created = false
 	await seq._play_rumble()
 	failed = _check(rows, failed, "rm.no_shake", seq.last_shake_created == false) or failed
-	seq.reduce_motion = false
+	## Through the cabin, as Settings does it: the shake also asks the cabin (scripts/comfort.gd).
+	cabin.set_reduce_motion(false)
 	seq.last_shake_created = false
 	await seq._play_rumble()
 	failed = _check(rows, failed, "full.shake_flag", seq.last_shake_created == true) or failed

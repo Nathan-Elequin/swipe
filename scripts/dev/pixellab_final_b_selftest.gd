@@ -147,8 +147,8 @@ func _run() -> void:
 		await process_frame
 		failed = _check(
 			failed,
-			"land_burst FxOneShot freed after finish",
-			not is_instance_valid(spr) or spr.is_queued_for_deletion()
+			"land_burst FxOneShot put away after finish",
+			_put_away(spr)
 		) or failed
 
 	var heal: Array = art.fx_frames("heal_sparkle")
@@ -162,8 +162,8 @@ func _run() -> void:
 		await process_frame
 		failed = _check(
 			failed,
-			"heal_sparkle freed after finish",
-			not is_instance_valid(hspr) or hspr.is_queued_for_deletion()
+			"heal_sparkle put away after finish",
+			_put_away(hspr)
 		) or failed
 
 	var wheel = BOSS_WHEEL.new()
@@ -244,6 +244,7 @@ func _run() -> void:
 	if failed:
 		print("PIXELLAB_FINAL_B_SELFTEST failed")
 		quit(1)
+		return
 	print("PIXELLAB_FINAL_B_SELFTEST ok")
 	quit(0)
 
@@ -263,3 +264,9 @@ func _check(failed: bool, label: String, ok: bool) -> bool:
 		return failed
 	print("  FAIL ", label)
 	return true
+
+
+## Finished one-shots go back to a small pool to be used again (scripts/fx_oneshot.gd), so
+## "gone" means off the screen, not deleted.
+func _put_away(spr: Variant) -> bool:
+	return not is_instance_valid(spr) or spr.is_queued_for_deletion() or (not spr.visible and spr.get_parent() == null)

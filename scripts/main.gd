@@ -11196,7 +11196,9 @@ func _process(delta: float) -> void:
 	# Fight portrait/gutter place is dirty/deferred only — not every process frame.
 	# (Per-frame calls flooded place_calls and mis-tagged Scorecard spikes as place.)
 	_sync_move_hint()
-	var sh: bool = Input.is_key_pressed(KEY_SHIFT) or TOUCH.holding
+	## Explain has its own key, E (scripts/keys/key_play.gd); on a touch screen, a held finger.
+	## Shift lifts the bottom row and hurries.
+	var sh: bool = (key_play != null and key_play.explain_held()) or TOUCH.holding
 	if sh != _shift_held:
 		_shift_held = sh
 		_sync_hotbar_formulas()

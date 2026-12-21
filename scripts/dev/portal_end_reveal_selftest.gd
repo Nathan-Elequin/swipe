@@ -24,6 +24,7 @@ func _run() -> void:
 	if failed:
 		print("PORTAL_END_REVEAL_FAIL")
 		quit(1)
+		return
 	print("PORTAL_END_REVEAL_OK")
 	quit(0)
 

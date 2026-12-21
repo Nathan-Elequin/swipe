@@ -244,7 +244,7 @@ func _press_board(key: String, shift: bool) -> bool:
 	if want == "E":
 		return true
 	if want in ["UP", "DOWN"] and not BINDS.is_bound(want):
-		## Shift is explainer + bottom-row lift. Do not jump to the wheel while it is held.
+		## Shift lifts the bottom row. Do not jump to the wheel while it is held.
 		if shift:
 			return true
 		if _can_read():

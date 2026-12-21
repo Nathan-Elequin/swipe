@@ -314,7 +314,12 @@ func _case_zero_living_keeps() -> void:
 	for i in range(main.wheel.size()):
 		if str(main.wheel[i].get("kind", "")) == "monster":
 			main.wheel[i]["hp"] = 0
+			## Without the lock a refresh works the HP out afresh and brings them back.
+			main.wheel[i]["spin_locked"] = true
 	main._refresh()
+	if main._pick_highest_hp_enemy() >= 0:
+		_fail("keep: the wheel still has a living enemy, so this case tests nothing")
+		return
 	var skip: bool = await _fire_boulders()
 	if skip:
 		## Facing already dead before fire — skip flag may or may not set; Keep is the assert.
