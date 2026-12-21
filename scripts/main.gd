@@ -5324,12 +5324,16 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 			_run_lesson_dialog.closed.connect(_clear_run_lesson_pointer)
 		if _run_lesson_dialog.has_signal("line_changed") and not _run_lesson_dialog.line_changed.is_connected(_on_run_lesson_line_changed):
 			_run_lesson_dialog.line_changed.connect(_on_run_lesson_line_changed)
+	## Small box at the right side, like the tutorial's, so it never covers the wheel or hand.
+	var side: bool = _run_lesson_dialog.has_method("set_side_dock")
+	if side:
+		_run_lesson_dialog.set_side_dock(true)
 	_run_lesson_dialog.say(keys, [], {}, fallbacks)
 	if lift_hotbar or point_at != null:
 		## Hotbar rect is wrong on the first frame after a refresh — wait, then lift.
 		await get_tree().process_frame
 		await get_tree().process_frame
-		if _run_lesson_dialog.has_method("set_lift_above_global"):
+		if not side and _run_lesson_dialog.has_method("set_lift_above_global"):
 			_run_lesson_dialog.set_lift_above_global(_hotbar_lift_rect(), 12.0)
 	if point_at != null:
 		await get_tree().process_frame
