@@ -13,6 +13,9 @@ const PARCH_EDGE := Color("6a5f52")
 const CREAM := Color("f0e6d8")
 const TITLE_CREAM := Color("fff3d6")
 const BOSS_RED := Color("e07a7a")
+## At most this many Bosses get a full row, so the list still ends above the portal.
+## Deep Endless can deal up to 5; the rest go in the "And {n} more Bosses" line.
+const MAX_NAMED := 3
 
 var _col: VBoxContainer
 var _panel: PanelContainer
@@ -69,6 +72,9 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 		var row: Dictionary = raw
 		var nm: String = str(row.get("name", "")).strip_edges()
 		if nm == "":
+			continue
+		if shown_rows.size() >= MAX_NAMED:
+			shown_more += 1
 			continue
 		var line: String = str(row.get("line", "")).strip_edges()
 		shown_rows.append({"name": nm, "line": line})

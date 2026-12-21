@@ -60,6 +60,16 @@ func _init() -> void:
 			_check("target is known: " + k, COACH.target(k) in ["hand", "spin", "rules", "moves", "undo", "wheel"])
 	_check("ten is the number in the full-hand line", COACH.fallback("nib.coach.hand_full").find("Ten") >= 0)
 	_check("three Moves in the Move line", COACH.fallback("nib.coach.no_move").find("Three") >= 0)
+	## The rest-room lesson: keep, soup, or lose the hand. Once, never in Endless or the tutorial.
+	_check("rest lesson at the first rest room", COACH.rest_due({}) == "big_choice")
+	_check("rest lesson once", COACH.rest_due({"said": {"big_choice": true}}) == "")
+	_check("no rest lesson in Endless", COACH.rest_due({"endless": true}) == "")
+	_check("no rest lesson in the tutorial", COACH.rest_due({"in_tutorial": true}) == "")
+	var rest_keys: Array = COACH.keys("big_choice")
+	_check("rest lesson has one line", rest_keys.size() == 1 and str(rest_keys[0]) == "nib.coach.big_choice")
+	_check("rest lesson fits Nib's box", COACH.fallback("nib.coach.big_choice").length() <= 150)
+	_check("rest lesson is in the copy file", COPY.text("nib.coach.big_choice", "") != "")
+	_check("the rest lesson is not a wheel hint", not COACH.HINTS.has("big_choice"))
 	_boot.call_deferred()
 
 

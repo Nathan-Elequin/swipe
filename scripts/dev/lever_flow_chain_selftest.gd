@@ -131,7 +131,8 @@ func _copy_and_source_locks() -> bool:
 	var failed := false
 	var cab: String = COPY.text("nib.portal.shadow.reveal.cabinet", "")
 	var low := cab.to_lower()
-	failed = _check(failed, "copy.may_begin", low.find("you may begin") >= 0) or failed
+	## 2026-12-20: the Abyss does have a lever (it opens Endless); never say otherwise.
+	failed = _check(failed, "copy.no_false_no_lever", low.find("no lever") < 0) or failed
 	failed = _check(failed, "copy.not_only_road", low.find("only the long road") < 0) or failed
 	failed = _check(failed, "copy.true_end", low.find("true end") >= 0) or failed
 

@@ -6,8 +6,11 @@ extends RefCounted
 ## right if a card is renamed later.
 
 const COPY := preload("res://scripts/player_copy.gd")
+const HAUL := preload("res://scripts/haul_score.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
+const BESTS := preload("res://scripts/run_bests.gd")
+const CHEERS := preload("res://scripts/cheer_rules.gd")
 
 const KEEP := 10
 ## Best first: the rarer the moment, the more it is worth remembering.
@@ -61,6 +64,8 @@ static func build(f: Dictionary) -> Dictionary:
 		"face_kind": "item" if str(f.get("face_kind", "")) == "item" else "monster",
 		## The day, when this outing was that day's shared mountain ("" otherwise).
 		"daily": str(f.get("daily", "")) if DAILY.is_key(str(f.get("daily", ""))) else "",
+		## Personal bests broken on this outing (scripts/run_bests.gd), best first.
+		"bests": BESTS.sort_broken(f.get("bests", [])),
 	}
 	if not DARES.exists(str(rec["dare"])):
 		rec["dare"] = ""
@@ -81,15 +86,7 @@ static func _names(raw: Variant) -> Array:
 
 ## The better of two moments ("" when neither is one).
 static func best_moment(a: String, b: String) -> String:
-	var ia: int = MOMENT_ORDER.find(a)
-	var ib: int = MOMENT_ORDER.find(b)
-	if ia < 0 and ib < 0:
-		return ""
-	if ia < 0:
-		return b
-	if ib < 0:
-		return a
-	return a if ia <= ib else b
+	return CHEERS.better(a, b)
 
 
 ## Newest first, never more than KEEP.
@@ -135,6 +132,9 @@ static func moment_text(kind: String) -> String:
 			return COPY.text("outing.moment.overkill", "a big overkill")
 		"exact":
 			return COPY.text("outing.moment.exact", "an exact kill")
+	## Any other cheer: its banner line.
+	if CHEERS.exists(kind):
+		return COPY.text(CHEERS.copy_key(kind), "")
 	return ""
 
 
@@ -197,6 +197,9 @@ static func lines(rec: Dictionary) -> Array[String]:
 	var mt: String = moment_text(str(rec.get("moment", "")))
 	if mt != "":
 		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
+	var best: String = BESTS.postcard_line(rec.get("bests", []))
+	if best != "":
+		out.append(best)
 	var dare: String = str(rec.get("dare", ""))
 	if dare != "":
 		var words: String = DARES.text_of(dare)
@@ -206,6 +209,8 @@ static func lines(rec: Dictionary) -> Array[String]:
 			out.append(COPY.text("postcard.quip.dare.%d" % (dq + 1), str(DARE_QUIPS[dq])))
 		else:
 			out.append(COPY.fill("postcard.dare.missed", {"dare": words}, "Grandpa's dare: {dare} Not this time."))
+	## One number for the whole outing; the postcard shows how it adds up on hover.
+	out.append(HAUL.line(rec))
 	out.append(quip(rec))
 	return out
 
@@ -231,6 +236,7 @@ static func share_text(rec: Dictionary) -> String:
 	var bosses: Array = rec.get("bosses", [])
 	if not bosses.is_empty():
 		bits.append(COPY.fill("postcard.bosses", {"bosses": ", ".join(PackedStringArray(bosses))}, "Bosses beaten: {bosses}"))
+	bits.append(HAUL.line(rec))
 	out.append(" · ".join(bits))
 	var items: Array = rec.get("items", [])
 	var fresh: Array = rec.get("new", [])

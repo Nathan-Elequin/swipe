@@ -8,9 +8,13 @@ const SAVE_PATH := "user://campaign_save.json"
 const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 const AREA_RULES := preload("res://scripts/area_rules.gd")
+const PROMOTE := preload("res://scripts/monster_promote.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
+## The run that was cut short (tab closed mid-dungeon) and ended by load_all, as it was
+## saved. main.gd sends it to the playtest board once, then clears it. Empty otherwise.
+var cut_short_run: Dictionary = {}
 
 
 func load_all() -> void:
@@ -27,6 +31,7 @@ func load_all() -> void:
 	## player left it at the soup room, where the game saves a way back in
 	## (DESCENT_PATH). main.gd checks that save and offers to pick the descent back up.
 	if bool(state.get("run", {}).get("active", false)) and not FileAccess.file_exists(DESCENT_PATH):
+		cut_short_run = (state.get("run", {}) as Dictionary).duplicate()
 		end_run(state)
 		need_write = true
 	## Persist Slice 4 migration so disk drops retired shortcut fields on next write.
@@ -584,17 +589,23 @@ static func clear_pencil_fresh(state: Dictionary) -> void:
 	state["pencil_fresh"] = []
 
 
+## Rerolls are a run resource like Moves (Nathan, 2026-12-20): an outing starts with
+## `rerolls_at_start` (1), unspent ones carry into the next dungeon, and the soup can
+## add more. Granted once per outing; going deeper does not add any.
 static func grant_delve_reroll(rules: Dictionary, state: Dictionary) -> void:
 	normalize(state)
 	var run: Dictionary = state["run"]
 	if bool(run.get("delve_granted", false)):
 		return
-	var add: int = maxi(1, int(rules.get("rerolls_per_delve", 1)))
-	# +1 reroll perk per stamped map piece (Doop H). Rules key defaults to 1.
-	var per_piece: int = maxi(0, int(rules.get("rerolls_per_map_piece", 1)))
-	add += map_piece_count(state) * per_piece
-	run["rerolls"] = int(run.get("rerolls", 0)) + add
+	run["rerolls"] = int(run.get("rerolls", 0)) + maxi(0, int(rules.get("rerolls_at_start", 1)))
 	run["delve_granted"] = true
+
+
+## The soup bought a Reroll.
+static func add_reroll(state: Dictionary, n: int = 1) -> void:
+	normalize(state)
+	var run: Dictionary = state["run"]
+	run["rerolls"] = maxi(0, int(run.get("rerolls", 0)) + n)
 
 
 static func spend_reroll(state: Dictionary) -> bool:
@@ -612,7 +623,6 @@ static func push_deeper(rules: Dictionary, state: Dictionary) -> bool:
 	var run: Dictionary = state["run"]
 	run["biome_index"] = int(run.get("biome_index", 0)) + 1
 	run["shortcut"] = false
-	run["delve_granted"] = false
 	if bool(run.get("endless", false)):
 		var depth: int = maxi(1, int(run.get("biome_index", 0)) + 1)
 		state["endless_best"] = maxi(int(state.get("endless_best", 0)), depth)
@@ -1081,14 +1091,9 @@ static func _sanitize_optional_loadout(state: Dictionary) -> void:
 	state["mudroom_loadout"] = clean
 
 
-static func preview_rerolls(rules: Dictionary, state: Dictionary) -> int:
-	## What the jar shows before a delve starts: base + map-piece perk.
-	var add: int = maxi(1, int(rules.get("rerolls_per_delve", 1)))
-	var per_piece: int = maxi(0, int(rules.get("rerolls_per_map_piece", 1)))
-	var pieces: Array = state.get("map_pieces", [])
-	if per_piece > 0 and typeof(pieces) == TYPE_ARRAY:
-		add += per_piece * pieces.size()
-	return add
+static func preview_rerolls(rules: Dictionary, _state: Dictionary) -> int:
+	## Rerolls an outing starts with. Map pieces no longer add any.
+	return maxi(0, int(rules.get("rerolls_at_start", 1)))
 
 
 static func take_pair(rng: RandomNumberGenerator, items: Array, tier: int, exclude: Array) -> Array:
@@ -1883,6 +1888,47 @@ static func ahead_weaker(state: Dictionary, rows: Array, rank: int) -> Dictionar
 		else:
 			fresh.append(id)
 	return {"fresh": fresh, "met": met}
+
+
+## Endless gets harder each time round the five areas: loop L promotes L - 1 of the
+## dealt monsters one rank (scripts/monster_promote.gd), up to 5 Bosses and down to 2
+## Minions. Stats never change. `deal` is {ids, telegraph}; it comes back with the
+## meaner ids, the Bosses among them, and `promoted` (who is new). The no-repeats bag
+## is kept true: the newcomer counts as dealt, the one sent away goes back in.
+## Does nothing outside Endless, and nothing in loop 1. Silent: nothing on screen says
+## who was promoted. A promoted Elite or Boss is just one more Elite or Boss, and the
+## soup can water it down like any other.
+static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var run: Dictionary = state.get("run", {})
+	if not bool(run.get("endless", false)):
+		return deal
+	var per_loop: int = maxi(1, biomes_of(rules).size())
+	var count: int = PROMOTE.endless_count(int(run.get("biome_index", 0)) + 1, per_loop)
+	if count <= 0:
+		return deal
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	var got: Dictionary = PROMOTE.promote(deal.get("ids", []), count, rng, PROMOTE.pool_from_rows(rows), {
+		"used": seen,
+		"contra": PROMOTE.contra_from_rows(rows),
+		"max_boss": PROMOTE.ENDLESS_MAX_BOSS,
+		"min_minion": PROMOTE.ENDLESS_MIN_MINION,
+	})
+	var from: Dictionary = got["from"]
+	for new_id in from.keys():
+		var old_id := str(from[new_id])
+		var old_bag: Variant = seen.get(str(maxi(1, _tier_of_id(rows, old_id))), [])
+		if typeof(old_bag) == TYPE_ARRAY:
+			(old_bag as Array).erase(old_id)
+		_mark_seen_id(seen, rows, str(new_id))
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = got["list"]
+	var telegraph: Array = []
+	for id in got["list"]:
+		if _tier_of_id(rows, str(id)) == 3:
+			telegraph.append(str(id))
+	out["telegraph"] = telegraph
+	out["promoted"] = got["promoted"]
+	return out
 
 
 ## Walking in: whoever the soup made counts as met this outing, like any dealt monster.

@@ -11,22 +11,22 @@ const BIOMES := [
 	{
 		"slug": "crystal",
 		"parts": ["1", "2", "rumble_wake", "map", "reveal.1", "reveal.2", "reveal.cabinet"],
-		## Faint Abyss rumor.
-		"tease_needles": ["blacker", "talk"],
+		"opened_needle": "Crystal Cavern",
+		"from_needle": "Verdant Hollow",
 		"cabinet_needle": "Ashen Crypt",
 	},
 	{
 		"slug": "ashen",
 		"parts": ["1", "2", "rumble_wake", "map", "reveal.1", "reveal.2", "reveal.cabinet"],
-		## Clearer warning.
-		"tease_needles": ["true bottom", "memory"],
+		"opened_needle": "Ashen Crypt",
+		"from_needle": "Crystal Cavern",
 		"cabinet_needle": "Cinder Forge",
 	},
 	{
 		"slug": "cinder",
 		"parts": ["1", "2", "rumble_wake", "map", "reveal.1", "reveal.2", "reveal.cabinet"],
-		## Near-certain dread + unfinished.
-		"tease_needles": ["Abyss", "debt"],
+		"opened_needle": "Cinder Forge",
+		"from_needle": "Ashen Crypt",
 		"cabinet_needle": "Abyss",
 	},
 ]
@@ -59,14 +59,15 @@ func _check_biomes() -> bool:
 			var low := text.to_lower()
 			for bad in FORBIDDEN_LOWER:
 				failed = _check(failed, "no_%s.%s" % [bad, key], low.find(bad) < 0) or failed
-		## Tease lives on splash line 2.
+		## 2026-12-20 (Nib at the portals): line 1 says what opened, line 2 how to get there.
+		var line1: String = COPY.text("nib.portal.%s.1" % slug, "")
 		var line2: String = COPY.text("nib.portal.%s.2" % slug, "")
-		for needle in row["tease_needles"]:
-			failed = _check(
-				failed,
-				"tease.%s.%s" % [slug, str(needle).replace(" ", "_")],
-				line2.find(str(needle)) >= 0
-			) or failed
+		failed = _check(failed, "opened.%s" % slug, line1.find(str(row["opened_needle"])) >= 0) or failed
+		failed = _check(
+			failed,
+			"next_step.%s" % slug,
+			line2.find("go deeper") >= 0 and line2.find(str(row["from_needle"])) >= 0
+		) or failed
 		var cab: String = COPY.text("nib.portal.%s.reveal.cabinet" % slug, "")
 		failed = _check(
 			failed,
@@ -103,11 +104,11 @@ func _check_abyss_reminder() -> bool:
 	var text: String = COPY.text(key, "")
 	var low := text.to_lower()
 	failed = _check(failed, "exists.%s" % key, text.strip_edges() != "") or failed
-	failed = _check(failed, "abyss.cinder", text.find("Cinder") >= 0) or failed
-	failed = _check(failed, "abyss.no_lever", low.find("no lever") >= 0) or failed
+	## 2026-12-20: shown right after the Cinder lever opens the Abyss. Say what comes next:
+	## the Abyss's own lever (to Endless) and the true-end tease. Never "no lever".
+	failed = _check(failed, "abyss.own_lever", text.find("Shadow Abyss") >= 0 and low.find("lever") >= 0) or failed
+	failed = _check(failed, "abyss.no_false_no_lever", low.find("no lever") < 0) or failed
 	failed = _check(failed, "abyss.no_lantern", low.find("lantern") < 0) or failed
-	## Slice 11: Abyss is directly startable; tease true end without locking the door.
-	failed = _check(failed, "abyss.may_begin", low.find("you may begin") >= 0) or failed
 	failed = _check(failed, "abyss.true_end_tease", low.find("true end") >= 0 and low.find("verdant") >= 0) or failed
 	failed = _check(
 		failed,

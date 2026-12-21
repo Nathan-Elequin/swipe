@@ -7,6 +7,8 @@ extends RefCounted
 ##
 ## ctx keys (all optional):
 ##   monster: String   name of the monster being fought ("" when none)
+##   blame: String     what really took the last HP, when known ("Poison", "Your own
+##                     Arrow Head", a monster off to the side); named in place of monster
 ##   area: String      area name
 ##   dungeon: int      dungeon number in this outing
 ##   items: Array      [{name: String, new: bool}] in hand at defeat
@@ -23,6 +25,9 @@ static func lines(ctx: Dictionary) -> Array[String]:
 	var area: String = str(ctx.get("area", "")).strip_edges()
 	var n: int = maxi(1, int(ctx.get("dungeon", 1)))
 	var monster: String = str(ctx.get("monster", "")).strip_edges()
+	var blame: String = str(ctx.get("blame", "")).strip_edges()
+	if blame != "":
+		monster = blame
 	var where := {"monster": monster, "area": area, "n": n}
 	if monster != "" and area != "":
 		out.append(COPY.fill("defeat.report.by", where, "{monster} got you in {area}, dungeon {n}."))

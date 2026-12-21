@@ -35,6 +35,8 @@ func _init() -> void:
 			bad = "healed past full"
 		if int(c.move) > R.MAX_MOVES_PER_POT:
 			bad = "too many Moves"
+		if int(c.reroll) > R.MAX_REROLLS_PER_POT:
+			bad = "too many Rerolls"
 		if int(c.item) + int(c.utility) > room:
 			bad = "more items than fit"
 		if int(c.utility) > 1 or (int(c.utility) > 0 and not bool(ctx.utility)):
@@ -53,7 +55,7 @@ func _init() -> void:
 			var o: Dictionary = pot2.orders[i]
 			if str(o.kind) == "downgrade" and int(o.rank) < 2:
 				bad = "a Minion was weakened"
-			var place: int = ["hp", "move", "utility", "item", "downgrade"].find(str(o.kind)) * 10 + (int(o.rank) if str(o.kind) == "downgrade" else 0)
+			var place: int = ["hp", "move", "reroll", "utility", "item", "downgrade"].find(str(o.kind)) * 10 + (int(o.rank) if str(o.kind) == "downgrade" else 0)
 			if place < last:
 				bad = "served out of order"
 			last = place
@@ -62,6 +64,20 @@ func _init() -> void:
 	_check("6000 random pots are legal%s" % ("" if bad == "" else ": " + bad), bad == "")
 	var one: Dictionary = R.cook(9, {"hp": 6, "hp_max": 6, "room": 0, "downgrade": {2: 1, 3: 1}}, rng)
 	_check("no pick of two from a single monster", int(_count(one).downgrade) == 0)
+
+	## --- Rerolls: 2 pips each, about as often as a Move. ---
+	_check("a Reroll costs 2 pips", R.COST_REROLL == 2)
+	var mv := 0
+	var rr := 0
+	for n in 4000:
+		var c3 := _count(R.cook(rng.randi_range(4, 20), {"hp": 5, "hp_max": 6, "room": 3, "utility": false, "downgrade": {}}, rng))
+		mv += int(c3.move)
+		rr += int(c3.reroll)
+	var ratio: float = float(rr) / float(maxi(1, mv))
+	print("  Rerolls per Move bought: %.2f" % ratio)
+	_check("Rerolls come up about as often as Moves", ratio > 0.75 and ratio < 1.33)
+	var off: Dictionary = R.cook(20, {"hp": 6, "hp_max": 6, "room": 0, "reroll": false}, rng)
+	_check("no Rerolls when they are off", int(_count(off).reroll) == 0)
 
 	## --- The health curve. ---
 	for hp in range(1, 5):
@@ -74,7 +90,7 @@ func _init() -> void:
 	if OS.get_environment("SOUP_TABLE") != "":
 		for pips in [4, 10, 18, 28]:
 			for hp in [1, 2, 3, 5, 6]:
-				var s := {"hp": 0, "move": 0, "item": 0, "utility": 0, "downgrade": 0}
+				var s := {"hp": 0, "move": 0, "reroll": 0, "item": 0, "utility": 0, "downgrade": 0}
 				var none := 0
 				for n in 4000:
 					var c2 := _count(R.cook(pips, {"hp": hp, "hp_max": 6, "room": 4, "utility": true, "downgrade": DEALT}, rng))
@@ -93,7 +109,7 @@ func _it(r: int, keeps: bool = false) -> Dictionary:
 
 
 func _count(pot: Dictionary) -> Dictionary:
-	var c := {"hp": 0, "move": 0, "item": 0, "utility": 0, "downgrade": 0, "cost": 0}
+	var c := {"hp": 0, "move": 0, "reroll": 0, "item": 0, "utility": 0, "downgrade": 0, "cost": 0}
 	for o in pot.orders:
 		c[str(o.kind)] += 1
 		c["cost"] += int(o.cost)

@@ -129,20 +129,26 @@ func _init() -> void:
 	Shell.begin_run(under, 0, false, true)
 	failed = _check(failed, "no nib in endless", Shell.push_needs_nib(rules, under) == false) or failed
 	Shell.begin_run(state, 0, false, false)
-	# One piece stamped → base 1 + rerolls_per_map_piece 1.
+	# An outing starts with 1 Reroll; map pieces add none.
 	Shell.grant_delve_reroll(rules, state)
-	failed = _check(failed, "reroll plus map piece", int(state["run"]["rerolls"]) == 2) or failed
+	failed = _check(failed, "outing starts with one reroll", int(state["run"]["rerolls"]) == 1) or failed
 	Shell.grant_delve_reroll(rules, state)
-	failed = _check(failed, "grant once", int(state["run"]["rerolls"]) == 2) or failed
+	failed = _check(failed, "grant once", int(state["run"]["rerolls"]) == 1) or failed
 	failed = _check(failed, "push", Shell.push_deeper(rules, state)) or failed
-	failed = _check(failed, "carried the reroll", int(state["run"]["rerolls"]) == 2) or failed
+	failed = _check(failed, "carried the reroll", int(state["run"]["rerolls"]) == 1) or failed
 	Shell.grant_delve_reroll(rules, state)
-	failed = _check(failed, "next delve adds with piece", int(state["run"]["rerolls"]) == 4) or failed
+	failed = _check(failed, "going deeper adds none", int(state["run"]["rerolls"]) == 1) or failed
+	Shell.add_reroll(state)
+	failed = _check(failed, "soup adds one", int(state["run"]["rerolls"]) == 2) or failed
+	failed = _check(failed, "spend one", Shell.spend_reroll(state) and int(state["run"]["rerolls"]) == 1) or failed
+	failed = _check(failed, "spend last", Shell.spend_reroll(state) and int(state["run"]["rerolls"]) == 0) or failed
+	failed = _check(failed, "cannot spend at zero", not Shell.spend_reroll(state) and int(state["run"]["rerolls"]) == 0) or failed
 	Shell.begin_run(state, 1, true, false)
 	failed = _check(failed, "mid_start clears rerolls", int(state["run"]["rerolls"]) == 0 and bool(state["run"]["shortcut"])) or failed
 	Shell.end_run(state)
 	failed = _check(failed, "home clears rerolls", int(state["run"]["rerolls"]) == 0 and not bool(state["run"]["active"])) or failed
-	failed = _check(failed, "rules key rerolls_per_map_piece", int(rules.get("rerolls_per_map_piece", -1)) == 1) or failed
+	failed = _check(failed, "rules key rerolls_at_start", int(rules.get("rerolls_at_start", -1)) == 1) or failed
+	failed = _check(failed, "map-piece reroll promise gone", not rules.has("rerolls_per_map_piece")) or failed
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var tiers: Array = Shell.starter_tiers(rules, rng)
@@ -289,13 +295,12 @@ func _init() -> void:
 	failed = _check(failed, "endless depth includes death floor", int(full.get("endless_best", 0)) >= 6) or failed
 	Shell.end_run(full)
 	failed = _check(failed, "endless best kept at home", int(full.get("endless_best", 0)) >= 6) or failed
-	## Map pieces add delve rerolls when rerolls_per_map_piece is set.
+	## Map pieces no longer add rerolls: every outing starts with the same one.
 	var piece_state: Dictionary = Shell.fresh_state()
 	piece_state["map_pieces"] = ["b2", "b3"]
 	Shell.begin_run(piece_state, 0, false, false)
 	Shell.grant_delve_reroll(rules, piece_state)
-	var want_rolls: int = 1 + int(rules.get("rerolls_per_map_piece", 1)) * 2
-	failed = _check(failed, "map piece rerolls", int(piece_state["run"]["rerolls"]) == want_rolls) or failed
+	failed = _check(failed, "map pieces add no rerolls", int(piece_state["run"]["rerolls"]) == 1) or failed
 	var hooks: Array = Shell.roll_mudroom_hooks(rules, rng, [
 		{"id": "a", "tier": 1}, {"id": "b", "tier": 1}, {"id": "c", "tier": 1}, {"id": "d", "tier": 1},
 		{"id": "e", "tier": 2}, {"id": "f", "tier": 2}, {"id": "g", "tier": 2},

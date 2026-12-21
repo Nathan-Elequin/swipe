@@ -7,6 +7,8 @@ extends CanvasLayer
 signal home_pressed
 signal quick_pressed
 signal sequence_ready
+## "Was that fair?" was answered: "yes", "no" or "unsure". Once per defeat.
+signal fair_answered(answer: String)
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
@@ -54,7 +56,19 @@ var _depth: Label
 ## Plain run report under the quote (see scripts/defeat_report.gd). Empty = hidden.
 var _report: Label
 var _report_lines: Array = []
+## "How it went": the last few HP changes, oldest first (see scripts/defeat_recap.gd),
+## with "Was that fair?" under them. Sits left of the quote, clear of the report.
+var _recap_box: VBoxContainer
+var _recap_title: Label
+var _recap_list: VBoxContainer
+var _recap_lines: Array = []
+var _recap_killer: bool = false
+var _fair_ask: Label
+var _fair_row: HBoxContainer
+var _fair_btns: Array = []
+var _fair_done: bool = false
 
+const RECAP_W := 420.0
 const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
 
 
@@ -95,6 +109,77 @@ func _apply_report() -> void:
 	_report.visible = not parts.is_empty()
 
 
+## The recap lines, oldest first. `ends_on_killer` marks the last one as the thing that
+## took the last HP, so it is drawn larger and brighter. Call before play_sequence.
+func configure_recap(lines: Array, ends_on_killer: bool = false) -> void:
+	_recap_lines = lines.duplicate()
+	_recap_killer = ends_on_killer
+	_fair_done = false
+	_apply_recap()
+
+
+func recap_texts() -> Array[String]:
+	var out: Array[String] = []
+	if _recap_list != null:
+		for c in _recap_list.get_children():
+			if c is Label and not c.is_queued_for_deletion():
+				out.append((c as Label).text)
+	return out
+
+
+func fair_buttons() -> Array:
+	return _fair_btns
+
+
+func _apply_recap() -> void:
+	if _recap_box == null:
+		return
+	for c in _recap_list.get_children():
+		_recap_list.remove_child(c)
+		c.queue_free()
+	var n: int = 0
+	for l in _recap_lines:
+		var t: String = str(l).strip_edges()
+		if t != "":
+			n += 1
+	var i: int = 0
+	for l in _recap_lines:
+		var t: String = str(l).strip_edges()
+		if t == "":
+			continue
+		i += 1
+		var last: bool = _recap_killer and i == n
+		var lab := Label.new()
+		lab.text = t
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.custom_minimum_size = Vector2(RECAP_W, 0)
+		lab.add_theme_font_override("font", ThemeDB.fallback_font)
+		lab.add_theme_font_size_override("font_size", 24 if last else 19)
+		lab.add_theme_color_override("font_color", Color("ffd98a") if last else Color("cdbb96"))
+		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		lab.add_theme_constant_override("outline_size", 4 if last else 3)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_recap_list.add_child(lab)
+	_recap_title.visible = n > 0
+	_recap_list.visible = n > 0
+	_fair_ask.text = PLAYER_COPY.text("defeat.fair.thanks" if _fair_done else "defeat.fair.ask")
+	_fair_row.visible = not _fair_done
+
+
+func _on_fair(answer: String) -> void:
+	if not _buttons_live or _fair_done:
+		return
+	_fair_done = true
+	_fair_row.visible = false
+	_fair_ask.text = PLAYER_COPY.text("defeat.fair.thanks")
+	fair_answered.emit(answer)
+
+
+func _set_fair_live(on: bool) -> void:
+	for b in _fair_btns:
+		(b as Button).disabled = not on
+
+
 func configure_endless(dungeon_n: int) -> void:
 	_endless = true
 	_endless_n = maxi(1, dungeon_n)
@@ -107,6 +192,13 @@ func dismiss() -> void:
 	_endless = false
 	_report_lines = []
 	_apply_report()
+	_recap_lines = []
+	_recap_killer = false
+	_fair_done = false
+	_apply_recap()
+	_set_fair_live(false)
+	if _recap_box:
+		_recap_box.modulate.a = 0.0
 	visible = false
 	_wheel = null
 	if _death_plate != null:
@@ -152,6 +244,9 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_quote_box.modulate.a = 1.0
 	_apply_report()
 	_report.modulate.a = 1.0
+	_apply_recap()
+	_recap_box.modulate.a = 1.0
+	_set_fair_live(true)
 	_reset_seal(true)
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
@@ -195,6 +290,9 @@ func play_sequence(wheel: Node, art) -> void:
 	_quote_box.modulate.a = 0.0
 	_apply_report()
 	_report.modulate.a = 0.0
+	_apply_recap()
+	_recap_box.modulate.a = 0.0
+	_set_fair_live(false)
 	_reset_seal(false)
 	_btn_row.visible = false
 	_btn_row.modulate.a = 0.0
@@ -248,6 +346,8 @@ func play_sequence(wheel: Node, art) -> void:
 	if _report.visible:
 		var rep_tw := JuiceUi.process_tween(self)
 		rep_tw.tween_property(_report, "modulate:a", 1.0, BUTTON_FADE_S)
+	var recap_tw := JuiceUi.process_tween(self)
+	recap_tw.tween_property(_recap_box, "modulate:a", 1.0, BUTTON_FADE_S)
 	# Buttons rise in staggered.
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
@@ -266,6 +366,7 @@ func play_sequence(wheel: Node, art) -> void:
 	_btn_home.disabled = false
 	_btn_quick.disabled = false
 	_buttons_live = true
+	_set_fair_live(true)
 	_input_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sequence_ready.emit()
 
@@ -457,6 +558,54 @@ func _build() -> void:
 	_report.visible = false
 	_root.add_child(_report)
 
+	_recap_box = VBoxContainer.new()
+	_recap_box.name = "Recap"
+	_recap_box.add_theme_constant_override("separation", 8)
+	_recap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.modulate.a = 0.0
+	_root.add_child(_recap_box)
+
+	_recap_title = _recap_label(PLAYER_COPY.text("defeat.recap.title"), 17, Color("8a6a3a"))
+	_recap_box.add_child(_recap_title)
+
+	_recap_list = VBoxContainer.new()
+	_recap_list.name = "Lines"
+	_recap_list.add_theme_constant_override("separation", 6)
+	_recap_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(_recap_list)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(gap)
+
+	_fair_ask = _recap_label(PLAYER_COPY.text("defeat.fair.ask"), 19, Color("e8d6b0"))
+	_fair_ask.name = "FairAsk"
+	_recap_box.add_child(_fair_ask)
+
+	_fair_row = HBoxContainer.new()
+	_fair_row.name = "FairButtons"
+	_fair_row.add_theme_constant_override("separation", 12)
+	_fair_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(_fair_row)
+	for pair in [["yes", "defeat.fair.yes"], ["no", "defeat.fair.no"], ["unsure", "defeat.fair.unsure"]]:
+		var answer: String = str(pair[0])
+		var fb := _make_btn(PLAYER_COPY.text(str(pair[1])), false, _on_fair.bind(answer))
+		fb.name = "Fair_" + answer
+		fb.custom_minimum_size = Vector2(96, 40)
+		fb.add_theme_font_size_override("font_size", 18)
+		for st in ["normal", "hover", "focus", "pressed", "disabled"]:
+			var box := fb.get_theme_stylebox(st).duplicate() as StyleBoxFlat
+			if box != null:
+				box.content_margin_left = 16
+				box.content_margin_right = 16
+				box.content_margin_top = 6
+				box.content_margin_bottom = 6
+				box.set_corner_radius_all(9)
+				fb.add_theme_stylebox_override(st, box)
+		_fair_row.add_child(fb)
+		_fair_btns.append(fb)
+
 	_btn_row = HBoxContainer.new()
 	_btn_row.name = "Buttons"
 	_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -548,6 +697,20 @@ func _make_btn(label: String, primary: bool, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	b.disabled = true
 	return b
+
+
+func _recap_label(text: String, font_size: int, color: Color) -> Label:
+	var lab := Label.new()
+	lab.text = text
+	lab.custom_minimum_size = Vector2(RECAP_W, 0)
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.add_theme_font_override("font", ThemeDB.fallback_font)
+	lab.add_theme_font_size_override("font_size", font_size)
+	lab.add_theme_color_override("font_color", color)
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 3)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lab
 
 
 func _apply_shadow_tex() -> void:
@@ -768,6 +931,10 @@ func _layout() -> void:
 		var r_w := 820.0
 		_report.size = Vector2(r_w, 120.0)
 		_report.position = Vector2((sz.x - r_w) * 0.5, _quote_home_y() + 204.0)
+	# Recap and "Was that fair?": a left-hand column, below the report's height.
+	if _recap_box:
+		_recap_box.position = Vector2(maxf(40.0, sz.x * 0.5 - 780.0), sz.y * 0.53)
+		_recap_box.size = Vector2(RECAP_W, 0.0)
 	# Buttons near floor of the cone.
 	_btn_row.size = Vector2(520, 64)
 	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, sz.y * 0.86)

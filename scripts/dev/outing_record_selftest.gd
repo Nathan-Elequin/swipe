@@ -8,6 +8,7 @@ extends SceneTree
 const Shell := preload("res://scripts/campaign_shell.gd")
 const Record := preload("res://scripts/run_record.gd")
 const Dares := preload("res://scripts/run_dares.gd")
+const Bests := preload("res://scripts/run_bests.gd")
 
 var failed := false
 
@@ -89,6 +90,7 @@ func _boot() -> void:
 		main.playtest_intro.visible = false
 	var cabin = main.home_cabin
 	cabin.run_history = []
+	cabin.bests = Bests.clean({})
 	cabin.dare_stamps = {}
 	cabin.dare_current = ""
 	var state: Dictionary = main._campaign.state
@@ -143,6 +145,13 @@ func _boot() -> void:
 	_check("tally moved on", int(main._outing["moves"]) == 2 and bool(main._outing["boss_blocked"]))
 	await main._restore_run(snap)
 	_check("Undo takes the tally back", int(main._outing["moves"]) == 1 and not bool(main._outing["boss_blocked"]))
+	## Spins and HP lost are counted for the bests, dungeon by dungeon.
+	for i in 3:
+		Bests.note_spin(main._outing)
+	var hp_was: int = main.hp
+	main._apply_hp_damage(1)
+	_check("HP lost goes on the tally", int(main._outing.get("spins", 0)) == 3 and int(main._outing.get("hp_lost", 0)) == hp_was - main.hp)
+	main.hp = hp_was
 	## Clear the dungeon and stand at the rope.
 	main.hp_loss_events = 0
 	main.dungeons_cleared = 0
@@ -153,6 +162,8 @@ func _boot() -> void:
 		await process_frame
 	_check("the dungeon counts as cleared without a scratch", main.dungeons_cleared == 1 and int(main._outing.get("clean_clears", 0)) == 1)
 	_check("at the rope", main.phase == "rest")
+	var rooms: Array = main._outing.get("rooms", [])
+	_check("the cleared dungeon is written down with its Spins", rooms.size() == 1 and int(rooms[0]["spins"]) == 3 and str(rooms[0]["area"]) == "b1" and int(main._outing.get("spins", 0)) == 0)
 	var carried: int = main._outing_hand()["items"].size()
 	_check("the hand is read before it is banked", carried >= 1)
 	main._delve_busy = false
@@ -164,11 +175,14 @@ func _boot() -> void:
 		var rec: Dictionary = cabin.run_history[0]
 		_check("it came home", Record.came_home(rec))
 		_check("it kept the area and the count", str(rec["area"]) == Shell.biome_name(main._campaign.rules, "b1") and int(rec["dungeons"]) == 1)
-		_check("it kept the Boss and the moment", (rec["bosses"] as Array).size() == 1 and str(rec["moment"]) == "exact")
+		## Coming home can earn a rarer cheer (a haul of new finds); the record keeps the best.
+		_check("it kept the Boss and the moment", (rec["bosses"] as Array).size() == 1 and str(rec["moment"]) != "" and Record.best_moment("exact", str(rec["moment"])) == str(rec["moment"]))
 		_check("it kept what came home (%d)" % carried, (rec["items"] as Array).size() == carried)
 		_check("it kept the dare", str(rec["dare"]) == promised)
 		if promised == "clean_clear":
 			_check("the dare was done and stamped", bool(rec["dare_done"]) and int(cabin.dare_stamps.get(promised, 0)) == 1)
+		_check("first marks are kept quietly: no \"New best\" on the first postcard", (rec["bests"] as Array).is_empty())
+	_check("the bests are kept in the cabin", int(cabin.bests["spins"].get("b1", {}).get("n", 0)) == 3 and int(cabin.bests["dungeons"]) == 1 and int(cabin.bests["items"]) == carried and int(cabin.bests["streak_now"]) == 1)
 	_check("the slip is taken down for the next outing", cabin.dare_current == "")
 	_check("the outing is closed", not main._outing_open())
 
@@ -213,7 +227,10 @@ func _boot() -> void:
 		await process_frame
 	_check("the Outings page lists the trip", journal.tab == "outings" and journal.outings_left_text().contains("Came home from"))
 	_check("and shows it in full", journal.outings_right_text().contains("Dungeons cleared"))
-	_check("the last page is the dare sheet", journal.outing_pages() == 2)
+	_check("then the dare sheet, then the Bests", journal.outing_pages() == 3 and journal.outings_left_text().contains("Bests"))
+	journal.page = 2
+	journal._refresh()
+	_check("the Bests page lists the fewest Spins by area", journal.outings_right_text().contains("Fewest Spins, %s: 3" % Shell.biome_name(main._campaign.rules, "b1")))
 	journal.page = 1
 	journal._refresh()
 	var sheet: String = journal.outings_right_text()
@@ -250,6 +267,7 @@ func _boot() -> void:
 		_check("it says who did it", str(lrec["by"]).to_lower().contains("ogre") and Record.headline(lrec).contains("Lost to"))
 		_check("it lists what was left behind", (lrec["items"] as Array).size() >= 1)
 		_check("no dare is stamped for a loss", not bool(lrec["dare_done"]))
+	_check("a loss ends the row of homecomings, the best row stays", int(cabin.bests["streak_now"]) == 0 and int(cabin.bests["streak"]) == 1)
 
 	## --- Giving up is written down as turning back. ---
 	Shell.begin_run(state, 0, false, false)
@@ -265,9 +283,12 @@ func _boot() -> void:
 	cabin._save()
 	var kept: int = cabin.run_history.size()
 	var kept_stamps: int = cabin.dare_stamps.size()
+	var kept_bests: Dictionary = cabin.bests.duplicate(true)
 	cabin.run_history = []
+	cabin.bests = Bests.clean({})
 	cabin.dare_stamps = {}
 	cabin._load_save()
+	_check("the bests survive a save and load", cabin.bests == kept_bests and int(cabin.bests["spins"].get("b1", {}).get("n", 0)) == 3)
 	_check("the journal survives a save and load", cabin.run_history.size() == kept and cabin.dare_stamps.size() == kept_stamps)
 	_done()
 

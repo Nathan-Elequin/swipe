@@ -31,6 +31,10 @@ const BASICS: Array = [
 	["rules.undo", "Undo takes back the items you used this turn. It stops working once a monster is Defeated."],
 	["rules.loot", "Each monster that enters brings loot. Bigger monsters bring better loot."],
 	["rules.hover", "Hover any monster or item to read what it does."],
+	## The big choice in the rest room. Three rows; delete them together to retire.
+	["rules.home", "Climb home from a rest room and every item in your hand comes with you."],
+	["rules.deeper", "Go deeper and your whole hand goes in the soup pot. Grandpa's Lantern stays."],
+	["rules.fall", "Fall in a fight and the items in your hand are lost."],
 ]
 
 var _dim: ColorRect

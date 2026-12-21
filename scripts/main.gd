@@ -29,14 +29,17 @@ const SOUP_RULES := preload("res://scripts/soup_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
+const DEFEAT_RECAP := preload("res://scripts/defeat_recap.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const CHEER_RULES := preload("res://scripts/cheer_rules.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
@@ -48,6 +51,7 @@ const BIOME_AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
 const COMBAT_STAGE := preload("res://scripts/combat_stage.gd")
 const PLAYER_STAGE := preload("res://scripts/player_stage.gd")
 const MOVE_ARROW := preload("res://scripts/ui/move_arrow.gd")
+const REROLL_BADGE := preload("res://scripts/ui/reroll_badge.gd")
 const TAKE_ARC := preload("res://scripts/ui/take_arc.gd")
 const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 const ARROW_GLYPHS := preload("res://scripts/ui/arrow_glyphs.gd")
@@ -147,6 +151,7 @@ const PLAYTEST_FEEDBACK := preload("res://scripts/playtest_feedback.gd")
 const PLAYTEST_TIER := preload("res://scripts/playtest_tier_list.gd")
 const PLAYTEST_INBOX := preload("res://scripts/playtest_inbox.gd")
 const PLAYTEST_TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
+const RUN_END_CAUSE := preload("res://scripts/run_end_cause.gd")
 const PLAYTEST_COMMITMENT := preload("res://scripts/playtest_commitment.gd")
 const PLAYTEST_COMMITMENT_PICKER := preload("res://scripts/playtest_commitment_picker.gd")
 const PLAYTEST_GOAL_ICON := preload("res://scripts/playtest_goal_icon.gd")
@@ -464,6 +469,8 @@ var _beggar_hold: bool = false
 var _beggar_intro_running: bool = false
 var _beggar_fill_running: bool = false
 var _spin_inflight: bool = false
+## The last item used this fight, so an HP cost that kills can name it (run_end telemetry).
+var _last_used_item_id: String = ""
 var _auto_spin_lock: bool = false
 var _auto_spin_again: bool = false
 var _harpy_did_spin_hit: bool = false
@@ -580,6 +587,14 @@ var _moment_used_fight: bool = false
 ## True once any hit of the current multi-hit swing got through, so a Boss that lands its
 ## second hit is not celebrated as "blocked" on its first.
 var _moment_swing_leak: bool = false
+## Cheers (scripts/cheer_rules.gd): the counters that earn them, the ones waiting for the
+## item that earned them to finish, the killing hit being dealt, and a poison tick.
+var _cheer_tally = CHEER_RULES.Tally.new()
+var _cheer_wait: Array = []
+var _cheer_hit: Dictionary = {}
+var _cheer_poison_tick: bool = false
+## Above 0 while one monster attacks another (Hydra's bite, a bribed Hired Hand).
+var _cheer_watch: int = 0
 ## Phases where the player's Fight speed setting (and fast-forward) apply.
 const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
 ## The last engine time scale this script set. Outside a cascade we only re-sync the
@@ -943,6 +958,8 @@ var move_box: Control
 var move_count: Label
 var btn_move_left: Button
 var btn_move_right: Button
+## Rerolls left, across the wheel from the Moves badge.
+var reroll_badge: Control
 var delve_seat_tiers: Array = [1, 1, 1, 1, 1, 1]
 var _delve_busy: bool = false
 ## The soup pot in this rest room: cooked already, cooking right now, and the roll it
@@ -951,6 +968,8 @@ var _soup_done: bool = false
 var _soup_cooking: bool = false
 var _soup_seed: int = 0
 var _soup_lesson_queued: bool = false
+## Nib's rest-room lesson (keep, soup, or lose the hand) is waiting for the room to go quiet.
+var _rest_lesson_queued: bool = false
 ## {hp, moves} you walked into the rest room with, until the free top-up has played.
 var _topup: Dictionary = {}
 var _topup_playing: bool = false
@@ -1061,6 +1080,10 @@ var btn_undo: Button
 var btn_redo: Button
 var overlay_undo: Button
 var defeat_spotlight
+## The last few HP changes, for the defeat screen (scripts/defeat_recap.gd).
+var _recap = DEFEAT_RECAP.new()
+var _recap_item: Dictionary = {}
+var _recap_ctx: Dictionary = {}
 var playtest_hub
 var playtest_feedback
 var playtest_tier
@@ -2257,6 +2280,7 @@ func _build_ui() -> void:
 			add_child(text_audit)
 			text_audit.setup(self)
 	_build_playtest()
+	_telem_cut_short_run()
 	call_deferred("_layout_play_field")
 
 
@@ -2350,6 +2374,7 @@ func _build_overlay() -> void:
 	add_child(defeat_spotlight)
 	defeat_spotlight.home_pressed.connect(_on_defeat_limp_home)
 	defeat_spotlight.quick_pressed.connect(_on_defeat_quick_start)
+	defeat_spotlight.fair_answered.connect(_on_defeat_fair)
 	endless_hud = ENDLESS_HUD.new()
 	add_child(endless_hud)
 	if endless_hud.has_method("bind_sfx"):
@@ -3422,6 +3447,7 @@ func _reset_run() -> void:
 	_soup_done = false
 	_soup_cooking = false
 	_soup_lesson_queued = false
+	_rest_lesson_queued = false
 	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
 		ability_slash.reset_slash_seen()
 	_rug_secret_in_run = false
@@ -3574,6 +3600,7 @@ func _reset_run() -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
 	lost_hp_this_combat = false
@@ -3647,6 +3674,8 @@ func _drop_dungeon_tokens() -> void:
 
 func _end_item_resolve() -> void:
 	_item_resolve_depth = maxi(0, _item_resolve_depth - 1)
+	if _item_resolve_depth == 0:
+		_cheer_use_end()
 	if _item_resolve_depth > 0 or not _dungeon_clear_pending:
 		return
 	_dungeon_clear_pending = false
@@ -3666,8 +3695,8 @@ func _enter_dungeon_clear() -> void:
 	if _clear_resolving or _clear_enter_depth > 0:
 		return
 	_clear_enter_depth += 1
-	if in_delve and MOMENT_RULES.last_heart_clear(hp):
-		_moment("last_heart")
+	if in_delve:
+		_cheer_dungeon_clear()
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
 	## Spent finisher still in hand: copy it now, before tokens drop and the parade.
@@ -3773,6 +3802,7 @@ func _commit_dungeon_clear() -> void:
 		dungeons_cleared += 1
 		if hp_loss_events == 0:
 			_outing_bump("clean_clears")
+		_outing_note_clear()
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
 			home_cabin.note_dungeon_clear()
 		_advance_bucket_counter()
@@ -3817,6 +3847,7 @@ func _endless_hud_hide() -> void:
 
 func _commit_dungeon_clear_endless() -> void:
 	dungeons_cleared += 1
+	_outing_note_clear()
 	_log("end", "dungeon %s" % dungeons_cleared)
 	_telem("dungeon_cleared", {"n": dungeons_cleared, "hp": hp, "hand": hotbar.size(), "endless": true})
 	phase = "endless_clear"
@@ -4574,7 +4605,11 @@ func _campaign_roll_deal() -> Dictionary:
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
-		return CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen)
+		## Each time round, Endless quietly promotes one more monster a rank (no mark on screen).
+		return CAMPAIGN_SHELL.endless_promote(
+			_campaign.rules, _campaign.state, rows,
+			CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen), rng
+		)
 	return CAMPAIGN_SHELL.consume_next_run_deal(
 		_campaign.rules, _campaign.state, rows, biome, rng
 	)
@@ -5518,6 +5553,8 @@ func _rest_top_up() -> void:
 	hp = clampi(maxi(hp, REST_HP), 0, HP_MAX)
 	moves_left = maxi(moves_left, REST_MOVES)
 	_hp_shown = hp
+	if hp > had_hp:
+		_cheer_tally.note_rest_heal()
 	if hp == had_hp and moves_left == had_moves:
 		return
 	_topup = {"hp": had_hp, "moves": had_moves}
@@ -5669,6 +5706,8 @@ func _soup_downgrade(from_id: String, to_id: String) -> void:
 	if ahead.is_empty() or from_id == "" or to_id == "":
 		return
 	(ahead["swaps"] as Dictionary)[from_id] = to_id
+	if int(monsters_by_id.get(from_id, {}).get("tier", 1)) >= MOMENT_RULES.BOSS_RANK:
+		_cheer_tally.note_watered(to_id)
 	_log("var", "soup turned %s into %s" % [from_id, to_id])
 
 
@@ -5753,10 +5792,16 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 	match str(order.get("kind", "")):
 		SOUP_RULES.KIND_HP:
 			hp = mini(HP_MAX, hp + 1)
+			_cheer_tally.note_rest_heal()
 			await screen.play_gain(i, "hp", hp, HP_MAX, moves_left, DELVE_MOVES)
 		SOUP_RULES.KIND_MOVE:
 			moves_left += 1
 			await screen.play_gain(i, "move", hp, HP_MAX, moves_left, DELVE_MOVES)
+		SOUP_RULES.KIND_REROLL:
+			if _campaign != null:
+				CAMPAIGN_SHELL.add_reroll(_campaign.state)
+				_campaign.write()
+			await screen.play_reroll_gain(i)
 		SOUP_RULES.KIND_DOWNGRADE:
 			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
 			if trees.is_empty():
@@ -5787,6 +5832,7 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 			for it in offer:
 				if int(it.get("uid", 0)) == uid:
 					hotbar.append((it as Dictionary).duplicate(true))
+					_cheer_tally.note_soup_item(uid)
 					_log("on_draft", "gain %s" % str(it.get("name", "?")))
 					_telem("draft_picked", {"id": str(it.get("card_id", "")), "kind": "item", "offered": _telem_offered(offer)})
 			_hotbar_sig = ""
@@ -5819,6 +5865,39 @@ func _sync_soup_room() -> void:
 	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot"):
 		_soup_lesson_queued = true
 		_play_soup_lesson.call_deferred()
+	if not _rest_lesson_queued and _rest_lesson_due() != "":
+		_rest_lesson_queued = true
+		_play_rest_lesson.call_deferred()
+
+
+func _rest_lesson_due() -> String:
+	if not _campaign_on or phase != "rest" or home_cabin == null or not home_cabin.has_method("needs_lesson"):
+		return ""
+	var said := {}
+	for hint in RUN_COACH.REST_HINTS:
+		if not home_cabin.needs_lesson("coach." + hint):
+			said[hint] = true
+	return RUN_COACH.rest_due({"said": said, "endless": _endless_run(), "in_tutorial": in_tutorial})
+
+
+## Once the room is quiet (the pot's own lesson, the top-up and any other line done).
+func _play_rest_lesson() -> void:
+	var quiet := false
+	for i in 3600:
+		if phase != "rest" or rope_exit == null or not rope_exit.visible:
+			_rest_lesson_queued = false
+			return
+		var pot_first: bool = _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot")
+		if i > 60 and not pot_first and not _topup_playing and not _soup_cooking and not rope_exit.lesson_open():
+			quiet = true
+			break
+		await get_tree().process_frame
+	var hint: String = _rest_lesson_due()
+	if not quiet or hint == "":
+		_rest_lesson_queued = false
+		return
+	home_cabin.mark_lesson_said("coach." + hint)
+	await rope_exit.say_lesson(RUN_COACH.keys(hint))
 
 
 ## The first time the portal is awake, Nib reads out what the pot is for. Waits for any
@@ -5946,6 +6025,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	if fresh_hp:
 		hp = HP_MAX
 	player_poison = 0
+	_cheer_tally.begin_dungeon()
 	_nitrous_drop_clear()
 	blk = 0
 	facing_index = -1
@@ -5990,6 +6070,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
 	lost_hp_this_combat = false
@@ -8060,6 +8141,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 	var flyer: Control = null
 	var reuse_presented: bool = already_presented
 	var skip_open_sfx: bool = already_presented
+	## Rerolls work on every item offer of the campaign, the loot picks when a monster
+	## enters included (Nathan, 2026-12-20). `allow_reroll` still picks the opening draw.
+	var reroll_ok: bool = allow_reroll or (_campaign_on and not in_tutorial)
 	while true:
 		var pair: Array = []
 		if reuse_presented and not _delve_pair.is_empty():
@@ -8072,6 +8156,8 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			if pair.is_empty():
 				return false
 			_delve_pair = pair
+			## A reroll's "not these two again" lasts one draw.
+			_campaign_exclude.clear()
 		if delve_draft_ui == null:
 			return false
 		if not reuse_presented:
@@ -8087,9 +8173,9 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			delve_draft_ui.present(title, sub, a, b, pair[0], ib)
 		reuse_presented = false
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
-		var charges := _campaign_rerolls() if allow_reroll else 0
+		var charges := _campaign_rerolls() if reroll_ok else 0
 		if delve_draft_ui.has_method("set_reroll"):
-			delve_draft_ui.set_reroll(charges > 0, "Reroll (%s left)" % charges)
+			delve_draft_ui.set_reroll(charges > 0, PLAYER_COPY.fill("challenge.reroll", {"n": charges}, "Reroll (%s left)" % charges))
 		_sync_loot_pips()
 		var last_loot: bool = delve_deck.is_empty() and draft_action != "delve_pick"
 		if draft_action == "delve_pick":
@@ -8101,7 +8187,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 		var seq: int = _mill_seq
 		## One-time Nib line on the first offer that has a Reroll (never taught elsewhere).
 		## Not awaited, like the other run lessons: the offer never waits on Nib.
-		if allow_reroll and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
+		if reroll_ok and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
 			_mark_run_lesson_seen("nib.lesson.loot_reroll")
 			_say_run_lesson(["nib.lesson.loot_reroll"])
 		if is_inside_tree():
@@ -8124,7 +8210,10 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 				delve_draft_ui.hide_draft()
 			_layout_play_field()
 			return false
-		if str(decision.get("kind", "")) == "reroll" and allow_reroll and _campaign_spend_reroll():
+		if str(decision.get("kind", "")) == "reroll" and reroll_ok and _campaign_spend_reroll():
+			if sfx:
+				sfx.play_event(&"item.use.mute_stone")
+			_sync_reroll_badge()
 			_campaign_exclude.clear()
 			for it in pair_snap:
 				var back := str(it.get("card_id", ""))
@@ -8306,6 +8395,7 @@ func _delve_vacate(index: int) -> void:
 	})
 	mobs_defeated += 1
 	_outing_note_beaten(m)
+	_cheer_on_beaten(m)
 	if int(m.get("died_seq", 0)) <= 0:
 		_note_death(m)
 	_hole_serial += 1
@@ -8334,6 +8424,7 @@ func _note_death(m: Dictionary) -> void:
 	_death_seq += 1
 	m["died_seq"] = _death_seq
 	m["died_batch"] = _death_batch
+	_cheer_on_death(m)
 
 
 func _arm_item_hold() -> void:
@@ -11349,8 +11440,17 @@ func _descent_boot_check() -> void:
 		return
 	if _descent_save_read().is_empty():
 		_descent_save_clear()
+		_campaign.cut_short_run = (_campaign.state.get("run", {}) as Dictionary).duplicate()
 		CAMPAIGN_SHELL.end_run(_campaign.state)
 		_campaign.write()
+
+
+## A run left by closing the tab is ended at boot. Tell the playtest board, once.
+func _telem_cut_short_run() -> void:
+	if _campaign == null or _campaign.cut_short_run.is_empty():
+		return
+	_telem("run_end", RUN_END_CAUSE.closed_props(_campaign.cut_short_run))
+	_campaign.cut_short_run = {}
 
 
 ## "Resume descent" on the title screen: back to the soup room, hand as it was.
@@ -11432,6 +11532,7 @@ func _playtest_resume_descent() -> void:
 func _outing_begin() -> void:
 	_postcard_pending = {}
 	_outing = {}
+	_cheer_tally.begin_outing()
 	if _campaign == null or in_tutorial:
 		return
 	var deeper: bool = CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2")
@@ -11458,6 +11559,14 @@ func _outing_open() -> bool:
 func _outing_bump(what: String) -> void:
 	if _outing_open():
 		_outing[what] = int(_outing.get(what, 0)) + 1
+
+
+## A dungeon was cleared: its Spins and HP lost go on the tally for the bests.
+func _outing_note_clear() -> void:
+	if _campaign == null:
+		return
+	var area_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	RUN_BESTS.note_clear(_outing, area_id, CAMPAIGN_SHELL.biome_name(_campaign.rules, area_id), _endless_run())
 
 
 func _outing_note_beaten(m: Dictionary) -> void:
@@ -11490,7 +11599,7 @@ func _outing_note_used(it: Dictionary) -> void:
 ## What is in the hand right now, as the journal will remember it: names, which are new
 ## finds, how many, and whether a Rare is still untouched. Tokens never come home.
 func _outing_hand() -> Dictionary:
-	var out := {"items": [], "new": [], "rare_unused": false, "face_item": ""}
+	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": ""}
 	var used: Dictionary = _outing.get("used", {})
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -11513,6 +11622,8 @@ func _outing_hand() -> Dictionary:
 			out["face_item"] = cid
 		if _item_rank_tier(it) >= 3 and not used.has(str(int(it.get("uid", -1)))):
 			out["rare_unused"] = true
+		if _item_rank_tier(it) >= 3 and not on_board:
+			out["rare_new"] = true
 	return out
 
 
@@ -11534,9 +11645,11 @@ func _outing_note_down() -> void:
 func _outing_close(outcome: String) -> void:
 	if not _outing_open() or _campaign == null:
 		return
-	_outing["open"] = false
 	var home: bool = outcome == "home"
 	var hand: Dictionary = _outing_hand()
+	if home:
+		_cheer_home(hand)
+	_outing["open"] = false
 	var down: Dictionary = _outing.get("down", {}) if typeof(_outing.get("down", null)) == TYPE_DICTIONARY else {}
 	if not home and not down.is_empty():
 		hand["items"] = down.get("items", [])
@@ -11560,6 +11673,9 @@ func _outing_close(outcome: String) -> void:
 		"hand": (hand["items"] as Array).size(),
 		"rare_unused": bool(hand.get("rare_unused", false)),
 	}
+	var broken: Array = []
+	if home_cabin != null and home_cabin.has_method("note_outing_bests"):
+		broken = home_cabin.note_outing_bests(RUN_BESTS.tally(_outing, home, dungeons_cleared, int(tally["hand"]), dungeon_index if _endless_run() else 0))
 	var rec: Dictionary = RUN_RECORD.build({
 		"when": Time.get_date_string_from_system(),
 		"outcome": "home" if home else "lost",
@@ -11577,6 +11693,7 @@ func _outing_close(outcome: String) -> void:
 		"face": face,
 		"face_kind": face_kind,
 		"daily": str(_outing.get("daily", "")),
+		"bests": broken,
 	})
 	if home_cabin != null:
 		home_cabin.add_run_record(rec)
@@ -11739,13 +11856,36 @@ func _fly_tip_rect() -> Rect2:
 	return Rect2(fly_tip.global_position, fly_tip.size * fly_tip.scale)
 
 
-## Show a moment banner. At most one per fight; the last-heart clear always shows, since
-## it belongs to the dungeon, not the fight. Never waits and never blocks input.
+## Show a moment banner. At most one per fight; dungeon and home cheers (the last-heart
+## clear among them) always show, since they belong to the dungeon, not the fight.
+## Never waits and never blocks input.
 func _moment(kind: String) -> void:
-	_outing_note_moment(kind)
-	if kind == "" or in_tutorial or _qa_instant():
+	_cheer([kind])
+
+
+## Offer cheers earned at the same instant. Each switched-on one counts for the outing's
+## best; the banner shows only the rarest. While an item is still resolving they wait for
+## it to finish, so one use that earns several shows just its best.
+func _cheer(kinds: Array) -> void:
+	var live: Array = []
+	for raw in kinds:
+		var k: String = str(raw)
+		if k != "" and CHEER_RULES.is_on(k) and not live.has(k):
+			live.append(k)
+			_outing_note_moment(k)
+	if live.is_empty() or in_tutorial or _qa_instant():
 		return
-	if _moment_used_fight and kind != "last_heart":
+	if _item_resolve_depth > 0:
+		_cheer_wait.append_array(live)
+		return
+	_moment_show(CHEER_RULES.best(live))
+
+
+func _moment_show(kind: String) -> void:
+	if kind == "":
+		return
+	var fight_only: bool = CHEER_RULES.scope(kind) == CHEER_RULES.FIGHT
+	if _moment_used_fight and fight_only:
 		return
 	var line: String = PLAYER_COPY.text(MOMENT_RULES.copy_key(kind), MOMENT_RULES.fallback(kind))
 	if line.strip_edges() == "":
@@ -11756,9 +11896,154 @@ func _moment(kind: String) -> void:
 		add_child(moment_callout)
 		moment_callout.setup()
 	moment_callout.show_moment(line)
-	## The dungeon-clear fanfare already plays for a last-heart clear.
-	if sfx and kind != "last_heart":
+	## The dungeon-clear fanfare already plays for a dungeon cheer.
+	if sfx and CHEER_RULES.scope(kind) != CHEER_RULES.DUNGEON:
 		sfx.play("confirm_big", -10.0, 1.2)
+
+
+## --- Cheer facts. Each hook below is one line where it happens; the rules decide. ---
+
+## The item use is over: how many fell to it, then the best of what it earned.
+func _cheer_use_end() -> void:
+	var kills: int = _cheer_tally.close_use()
+	if not in_tutorial:
+		_cheer(CHEER_RULES.use_end_cheers(kills))
+	if _cheer_wait.is_empty():
+		return
+	var best: String = CHEER_RULES.best(_cheer_wait)
+	_cheer_wait.clear()
+	_moment_show(best)
+
+
+func _cheer_note_use(it: Dictionary) -> void:
+	if in_tutorial:
+		return
+	var left := 0
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("spent", false)):
+			left += 1
+	var times: int = _cheer_tally.note_use(int(it.get("uid", -1)), left)
+	if times > 0:
+		_cheer(CHEER_RULES.use_cheers(times))
+
+
+func _cheer_spin_land(m: Dictionary) -> void:
+	if in_tutorial:
+		return
+	_cheer(CHEER_RULES.spin_cheers(_cheer_tally.land(int(m.get("seat_uid", -1)))))
+
+
+## A monster's HP reached 0 (`_note_death`), or it was beaten with HP left (a full block,
+## from `_delve_vacate`). The killing hit, if any, is in `_cheer_hit`.
+func _cheer_on_death(m: Dictionary, beaten_alive: bool = false) -> void:
+	if in_tutorial or str(m.get("kind", "monster")) != "monster":
+		return
+	if not beaten_alive and int(m.get("hp", 0)) > 0:
+		return
+	var uid: int = int(m.get("seat_uid", -1))
+	var cause := "other"
+	if _cheer_poison_tick:
+		cause = "poison"
+	elif _cheer_watch > 0:
+		cause = "monster"
+	elif _item_resolve_depth > 0:
+		cause = "item"
+		_cheer_tally.note_item_kill(uid)
+	elif beaten_alive:
+		cause = "block"
+	var block_items := 0
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("spent", false)) and str(_ops_of(raw as Dictionary).get("kind", "")).contains("blk"):
+			block_items += 1
+	_cheer(CHEER_RULES.kill_cheers({
+		"cause": cause,
+		"rank": _tier_of(m),
+		"card_id": str(m.get("card_id", "")),
+		"hp_before": int(_cheer_hit.get("hp_before", -1)),
+		"dmg": int(_cheer_hit.get("dmg", -1)),
+		"player_hp": hp,
+		"player_poison": player_poison,
+		"fight_uses": _cheer_tally.fight_uses,
+		"last_item": _cheer_tally.use_last,
+		"from_soup": _cheer_tally.use_soup,
+		"uses_on_it": _cheer_tally.uses_on(uid),
+		"ever_hit": _cheer_tally.ever_hit(uid),
+		"first_spin": _cheer_tally.first_spin(uid),
+		"fled_once": bool(m.get("fled_once", false)),
+		"block_items": block_items,
+		"watered": _cheer_tally.watered.has(str(m.get("card_id", ""))),
+	}))
+
+
+## Off the wheel for good: count Bosses, and cheer a monster beaten with HP left.
+func _cheer_on_beaten(m: Dictionary) -> void:
+	if in_tutorial:
+		return
+	if _tier_of(m) >= MOMENT_RULES.BOSS_RANK:
+		_cheer_tally.bosses += 1
+	if int(m.get("hp", 0)) > 0 and int(m.get("died_seq", 0)) <= 0:
+		_cheer_on_death(m, true)
+
+
+func _cheer_after_swing(attack: int, incoming: int, pierce: bool, block_before: int) -> void:
+	if in_tutorial:
+		return
+	if attack > 0 and block_before > 0 and not pierce:
+		_cheer_tally.blocked = true
+	_cheer(CHEER_RULES.swing_cheers(attack, incoming, pierce, block_before, blk))
+
+
+func _cheer_hp_lost() -> void:
+	if in_tutorial or hp <= 0:
+		return
+	_cheer_tally.note_hp(hp)
+	_cheer(CHEER_RULES.hp_lost_cheers(hp))
+
+
+func _cheer_healed() -> void:
+	if in_tutorial or not in_delve or phase == "rest":
+		return
+	if hp >= HP_MAX and _cheer_tally.take_brink():
+		_cheer(CHEER_RULES.heal_cheers(hp, HP_MAX, 1))
+
+
+## A Move walked you away from the monster at `leave`.
+func _cheer_moved(leave: int) -> void:
+	_cheer_tally.moves_spent += 1
+	if in_tutorial or leave < 0 or leave >= wheel.size():
+		return
+	var m: Dictionary = wheel[leave]
+	if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+		return
+	var pierce: bool = str(m.get("card_id", "")) == "dragon"
+	_cheer(CHEER_RULES.move_cheers(moves_left, int(m.get("atk", 0)), hp, blk, pierce))
+
+
+func _cheer_dungeon_clear() -> void:
+	if in_tutorial:
+		return
+	var lantern := false
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("card_id", "")) == "tithe_lantern" and not bool((raw as Dictionary).get("spent", false)):
+			lantern = true
+	var final_area := false
+	if _campaign_on and _campaign != null and not _endless_run():
+		var here: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		final_area = here != "" and here == CAMPAIGN_SHELL.last_tip_biome_id(_campaign.rules)
+	var f: Dictionary = _cheer_tally.clear(lantern, final_area)
+	f["hp"] = hp
+	f["moves_left"] = moves_left
+	f["full_moves"] = DELVE_MOVES
+	f["hp_lost"] = hp_loss_events
+	f["dungeons"] = dungeons_cleared + 1
+	_cheer(CHEER_RULES.clear_cheers(f))
+
+
+## Coming home with the hand that `_outing_hand` read.
+func _cheer_home(hand: Dictionary) -> void:
+	if in_tutorial:
+		return
+	_cheer(CHEER_RULES.home_cheers((hand.get("items", []) as Array).size(), (hand.get("new", []) as Array).size(), bool(hand.get("rare_new", false))))
 
 
 ## Called every frame from `_sync_cascade_ff`. Teaches fast-forward the first few times a
@@ -14097,8 +14382,14 @@ func _on_spin() -> void:
 		_unspin_armed = false
 	_await_first_spin = false
 	_moment_used_fight = false
+	## A killing use can land the next Spin before it finishes: show what it earned now.
+	_cheer_use_end()
+	_cheer_watch = 0
+	_cheer_poison_tick = false
+	_cheer_tally.begin_fight()
 	if in_delve and not in_tutorial:
 		_coach_spins += 1
+	RUN_BESTS.note_spin(_outing)
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -14201,6 +14492,8 @@ func _on_spin() -> void:
 	_log_user_hid = false
 	_sync_log_panel()
 	_log("on_spin", str(m["name"]))
+	_last_used_item_id = ""
+	_cheer_spin_land(m)
 	_telem("fight_start", {
 		"id": str(m.get("card_id", "")),
 		"hp": int(m.get("hp", 0)),
@@ -14951,11 +15244,13 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	## Only on the swing's last hit, and only if every hit of it was stopped.
 	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(_tier_of(m), last_attacker_atk, incoming, pierce, before_blk):
 		_moment("boss_blocked")
+	_cheer_after_swing(last_attacker_atk, incoming, pierce, before_blk)
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap.note_loss(DEFEAT_RECAP.by_monster(_recap_monster(m), incoming if pierce else incoming + maxi(0, before_blk - blk), before_blk, pierce), incoming, hp)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -15023,6 +15318,7 @@ func _apply_egg_hurt(n: int) -> void:
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap_loss({}, incoming)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -15099,7 +15395,10 @@ func _play_attack_blocked(src: int = -1) -> void:
 	await wheel_view.play_block(stamp_i, not wait_full)
 
 
-func _player_down(skip_pose: bool = false) -> void:
+func _player_down(skip_pose: bool = false, cause: String = "") -> void:
+	## What did it, and whether any item in hand was still playable. Read first: the
+	## facing seat and the hand are cleared further down.
+	var down_facts: Dictionary = _down_facts(cause)
 	_spin_inflight = false
 	_nitrous_drop_clear()
 	## Fight ended before a Spin — clear armed Boomerang Thrown.
@@ -15125,6 +15424,10 @@ func _player_down(skip_pose: bool = false) -> void:
 		"hp": 0,
 		"hand": hotbar.size(),
 		"tutorial": in_tutorial,
+		"cause": str(down_facts.get("cause", "")),
+		"killer": str(down_facts.get("killer", "")),
+		"fight": str(down_facts.get("fight", "")),
+		"playable_left": int(down_facts.get("playable_left", 0)),
 	})
 	# Spotlight sequence owns the blackout — no red flash over it.
 	if sfx:
@@ -15142,6 +15445,7 @@ func _player_down(skip_pose: bool = false) -> void:
 	## Gather the run report before the hand and the facing seat are cleared.
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
+		defeat_spotlight.configure_recap(_recap.lines(), _recap.ends_on_killer())
 	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1
@@ -15191,7 +15495,51 @@ func _defeat_report_ctx() -> Dictionary:
 			ctx["board_quota"] = CAMPAIGN_SHELL.quota_of(_campaign.rules)
 			ctx["board_have"] = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
 			ctx["board_would"] = CAMPAIGN_SHELL.project_cabinet_count(_campaign.state, pool, haul_ids, haul_pools)
+	## What really took the last HP, when the recap knows (scripts/defeat_recap.gd).
+	ctx["blame"] = _recap.blame()
+	_recap_ctx = ctx
 	return ctx
+
+
+## For run_end: what ended the run (scripts/run_end_cause.gd) and how many items in hand
+## could still have been used. A cheap look, not a search: unspent, not a Curse, and not
+## shown as Unplayable right now. 0 means the player had nothing left to try.
+func _down_facts(cause: String) -> Dictionary:
+	var facing_id: String = ""
+	if facing_index >= 0 and facing_index < wheel.size():
+		var m: Dictionary = wheel[facing_index]
+		if str(m.get("kind", "monster")) == "monster":
+			facing_id = str(m.get("card_id", ""))
+	var item_id: String = RUN_END_CAUSE.item_of(cause)
+	var curse: bool = item_id != "" and _item_is_curse({"card_id": item_id})
+	var out: Dictionary = RUN_END_CAUSE.describe(cause, facing_id, curse)
+	var playable: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
+			continue
+		if _item_is_curse(it) or bool(_item_look(it).get("unplayable", false)):
+			continue
+		playable += 1
+	out["playable_left"] = playable
+	return out
+
+
+## The name the recap uses for a monster: never the name of one still hidden.
+func _recap_monster(m: Dictionary) -> String:
+	if _monster_shrouded(m):
+		return PLAYER_COPY.text("defeat.report.unseen", "Something you never saw")
+	return str(m.get("name", "")).strip_edges()
+
+
+## An HP loss for the recap. An empty `why` names the item being used.
+func _recap_loss(why: Dictionary, amount: int, atk: int = 0, blk_before: int = 0) -> void:
+	var cause: Dictionary = why if not why.is_empty() else DEFEAT_RECAP.by_item(str(_recap_item.get("name", "")))
+	_recap.note_loss(cause, amount, hp, atk, blk_before)
+
+
+## The "Was that fair?" answer on the defeat screen, sent with the play data.
+func _on_defeat_fair(answer: String) -> void:
+	_telem("defeat_fair", _recap.fair_props(answer, str(_recap_ctx.get("area", "")), int(_recap_ctx.get("dungeon", dungeon_index)), str(_recap_ctx.get("monster", ""))))
 
 
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
@@ -15462,6 +15810,7 @@ func _capture_run() -> Dictionary:
 		"num_items_at_combat": num_items_at_combat,
 		"mobs_defeated": mobs_defeated,
 		"hp_loss_events": hp_loss_events,
+		"recap": _recap.snapshot(),
 		"outing": _outing.duplicate(true),
 		"bleed_hold": _bleed_hold,
 		"bleed_losses": _bleed_losses,
@@ -15849,6 +16198,8 @@ func _restore_run(snap: Dictionary) -> void:
 	num_items_at_combat = int(snap.get("num_items_at_combat", num_items_at_combat))
 	mobs_defeated = int(snap.get("mobs_defeated", mobs_defeated))
 	hp_loss_events = int(snap.get("hp_loss_events", hp_loss_events))
+	if snap.has("recap"):
+		_recap.restore(snap["recap"])
 	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
 		_outing = (snap["outing"] as Dictionary).duplicate(true)
 	_bleed_hold = int(snap.get("bleed_hold", 0))
@@ -15951,6 +16302,7 @@ func _on_undo() -> void:
 		return
 	_undo_busy = true
 	_coach_note("undone")
+	_cheer_tally.undos += 1
 	_session("undo", "Undo")
 	if _undo_inflight:
 		if _undo_live.is_empty():
@@ -16413,6 +16765,7 @@ func _ops_of(it: Dictionary) -> Dictionary:
 
 
 func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
+	_recap_item = it
 	last_atk_index = -1
 	last_atk_line = ""
 	last_atk_landed = 0
@@ -18023,7 +18376,8 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 	if kind == "heal":
 		await _present_monster_heal(int(change.get("n", 0)), seat, true)
 	elif kind == "bleed":
-		await _bleed(int(change.get("n", 0)))
+		var by: String = str(wheel[seat].get("card_id", "")) if seat >= 0 and seat < wheel.size() else ""
+		await _bleed(int(change.get("n", 0)), DEFEAT_RECAP.by_link(_recap_monster(m)), "monster:" + by)
 
 
 func _paint_kiss_lifelink(s: Dictionary) -> void:
@@ -20288,7 +20642,9 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 		await poison_pop.burst_slice(i, dose)
 	if i < 0 or i >= wheel.size() or i != facing_index:
 		return false
+	_cheer_poison_tick = true
 	var killed: bool = await _chip_hp(i, dose)
+	_cheer_poison_tick = false
 	if i < 0 or i >= wheel.size():
 		return false
 	if killed or int(wheel[i].get("hp", 0)) <= 0:
@@ -20384,6 +20740,7 @@ func _tick_player_poison() -> bool:
 	var before: int = hp
 	_apply_hp_damage(n)
 	if hp < before:
+		_recap.note_loss(DEFEAT_RECAP.by_poison(), n, hp)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -20398,7 +20755,7 @@ func _tick_player_poison() -> bool:
 		await _grow_vampires()
 	await _maybe_pacemaker_heal(n if hp < before else 0)
 	if hp <= 0 and not await _try_potion():
-		_player_down()
+		_player_down(false, "poison")
 		return true
 	if hp != before and hp > 0:
 		await _sync_dire_wolves()
@@ -22278,6 +22635,7 @@ func _resolve_toll_death() -> bool:
 		return false
 	await _play_toll_zero_sequence(zeros)
 	_toll_suppress_copy = true
+	_recap.note_loss(DEFEAT_RECAP.by_curse(str(items_by_id.get("toll", {}).get("name", ""))), hp, 0)
 	hp = 0
 	if wheel_view:
 		wheel_view.hub_hp = 0
@@ -22316,7 +22674,7 @@ func _resolve_toll_death() -> bool:
 	if saved:
 		_refresh()
 		return false
-	_player_down(true)
+	_player_down(true, "item:toll")
 	return true
 
 
@@ -23169,7 +23527,7 @@ func _apply_cursed_scrolls() -> bool:
 			continue
 		_log("on_spin", "Cursed Scroll")
 		await _announce_item_use(it, _hub_hp_pos())
-		if await _bleed(1):
+		if await _bleed(1, DEFEAT_RECAP.by_item(str(it.get("name", "")))):
 			return true
 	return false
 
@@ -24218,6 +24576,7 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	if n <= 0:
 		return
 	last_hp_lost = n
+	_cheer_hp_lost()
 	bled.emit(n)
 	_shake_screen_amt(clampf(float(n), 1.0, 8.0) * 1.5)
 	JUICE.pulse_hurt_vignette(self, 0.25)
@@ -27976,7 +28335,7 @@ func _present_player_heal(n: int, it: Dictionary, announce: bool = false) -> int
 		if get_tree() and not _qa_instant():
 			await get_tree().create_timer(0.16).timeout
 		return 0
-	return await _heal(n)
+	return await _heal(n, str(it.get("name", "")))
 
 
 func _present_monster_heal(n: int, index: int, announce: bool = true) -> int:
@@ -27988,13 +28347,15 @@ func _present_monster_heal(n: int, index: int, announce: bool = true) -> int:
 	return await _heal(n)
 
 
-func _heal(n: int) -> int:
+func _heal(n: int, by: String = "") -> int:
 	var before: int = hp
 	hp = mini(HP_MAX, hp + maxi(0, n))
 	var gained: int = hp - before
+	_recap.note_heal(by, gained, hp)
 	_log("hp", "heal +%s  now %s" % [gained, hp])
 	if gained <= 0:
 		return 0
+	_cheer_healed()
 	if wheel_view and wheel_view.has_method("play_hero"):
 		# Hit still outranks Heal. Force so a nested heal can replace the leftover hurt pose.
 		# Rate first so _player_play sees the same oneshot and does not restart at 1×.
@@ -28014,12 +28375,17 @@ func _heal(n: int) -> int:
 	return gained
 
 
-func _bleed(n: int) -> bool:
+## `why` is who to name on the defeat screen (a DEFEAT_RECAP.by_* cause); left empty,
+## the item being used is named. `cause` is what the playtest board is told if this kills
+## (see scripts/run_end_cause.gd); left empty, it is the last item used this fight, or
+## plain bleed.
+func _bleed(n: int, why: Dictionary = {}, cause: String = "") -> bool:
 	if n <= 0:
 		return false
 	var before: int = hp
 	_apply_hp_damage(n)
 	if hp < before:
+		_recap_loss(why, n)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -28040,7 +28406,10 @@ func _bleed(n: int) -> bool:
 		await _grow_vampires()
 	await _maybe_pacemaker_heal(n if hp < before else 0)
 	if hp <= 0 and not await _try_potion():
-		_player_down()
+		var told: String = cause
+		if told == "":
+			told = ("item:" + _last_used_item_id) if _last_used_item_id != "" else "bleed"
+		_player_down(false, told)
 		return true
 	if hp != before and hp > 0:
 		await _sync_dire_wolves()
@@ -31314,6 +31683,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		m = wheel[index]
 	_stamp_flee_before(m, hit_n)
 	m["hp_pre_hit"] = before_hp
+	if _item_resolve_depth > 0:
+		_cheer_tally.note_hit(int(m.get("seat_uid", -1)))
 	m["hp"] = maxi(0, before_hp - hit_n)
 	wheel[index] = m
 	await _fairy_floor_after_loss(index, before_hp)
@@ -31324,8 +31695,9 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		## redirect, Prism share land, …), not only the aimed Neighbor.
 		_lethal_atk_seat_uid = int(m.get("seat_uid", -1))
 		_undo_freeze_sequence()
+		_cheer_hit = {"hp_before": before_hp, "dmg": hit_n}
 		_note_death(m)
-		_moment(MOMENT_RULES.kill_kind(before_hp, hit_n))
+		_cheer_hit = {}
 		## Wrecking Ball: any Defeat this swing (facing / Bodyguard / Prism Neighbor)
 		## stops the loop; overkill is landed Attack minus HP before the hit.
 		if _wrecking_track and not _wick_waiting(index):
@@ -31366,7 +31738,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 				return true
 		else:
 			await _announce_slice(index, _hub_hp_pos())
-			if await _player_take_atk(2):
+			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
 	if before_hp > int(m["hp"]):
 		await _glass_asp_after_hp_loss(index, before_hp)
@@ -31534,7 +31906,7 @@ func _tut_note_hp_change() -> void:
 		_tut_try_trigger("hp_low")
 
 
-func _player_take_atk(n: int) -> bool:
+func _player_take_atk(n: int, why: Dictionary = {}) -> bool:
 	var dummy := {"atk": n, "card_id": ""}
 	var before_blk: int = blk
 	var swing: Dictionary = _swing(dummy, blk)
@@ -31543,6 +31915,7 @@ func _player_take_atk(n: int) -> bool:
 	var before_hp: int = hp
 	var lost: int = _apply_hp_damage(incoming)
 	if lost > 0:
+		_recap_loss(why, incoming, n, before_blk)
 		hp_loss_events += 1
 		_bleed_losses += 1
 		lost_hp_this_combat = true
@@ -34712,7 +35085,9 @@ func _sling_slay_if_dead() -> void:
 
 func _watch_attack(src: int, dest: int, snap: int, hits: int, used_damsels: Dictionary) -> void:
 	_hit_tree_enter()
+	_cheer_watch += 1
 	await _watch_attack_run(src, dest, snap, hits, used_damsels)
+	_cheer_watch = maxi(0, _cheer_watch - 1)
 	await _hit_tree_leave()
 
 
@@ -37159,10 +37534,12 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 			"phase": phase,
 			"hp": hp,
 		})
+		_last_used_item_id = str(it.get("card_id", ""))
 		## Seen/used ledger only. The gold star stays until the unique is on the cabinet.
 		if home_cabin != null and home_cabin.has_method("note_used"):
 			home_cabin.note_used(str(it.get("card_id", "")))
 		_outing_note_used(it)
+		_cheer_note_use(it)
 	var id: String = str(it.get("card_id", ""))
 	var cat: Dictionary = items_by_id.get(id, {})
 	var hint: String = _log_hint_of(it)
@@ -40253,6 +40630,7 @@ func _apply_hp_damage(amount: int) -> int:
 	hp = maxi(0, hp - amount)
 	if CHEAT_CODES.invincible and hp < 1:
 		hp = 1
+	RUN_BESTS.note_hp_lost(_outing, before - hp)
 	return before - hp
 
 
@@ -41461,6 +41839,10 @@ func _build_move_ui() -> void:
 		btn_move_right.arrow_hovered.connect(_on_move_arrow_hovered)
 		btn_move_right.arrow_unhovered.connect(_on_move_arrow_unhovered)
 	move_box.add_child(btn_move_right)
+	reroll_badge = REROLL_BADGE.new()
+	reroll_badge.name = "RerollBadge"
+	reroll_badge.visible = false
+	move_box.add_child(reroll_badge)
 	take_arc = TAKE_ARC.new()
 	take_arc.name = "TakeArc"
 	take_arc.visible = false
@@ -41967,6 +42349,7 @@ func _place_move_arrows() -> void:
 	if take_arc != null and take_arc.visible:
 		_place_take_arc()
 	if not show:
+		_sync_reroll_badge()
 		return
 	var c: Vector2 = wheel_view.rim_global() if wheel_view.has_method("rim_global") else wheel_view.get_global_rect().get_center()
 	var rad: float = wheel_view.rim_radius() if wheel_view.has_method("rim_radius") else wheel_view.size.x * 0.4
@@ -42007,6 +42390,19 @@ func _place_move_arrows() -> void:
 			btn_move_left.set_guide(local_c, rad, moves_left, true, pad, sweep, start_off)
 			btn_move_right.set_guide(local_r, rad, moves_left, false, pad, sweep, start_off)
 			tries += 1
+	_sync_reroll_badge()
+
+
+## Rerolls left, on the right arrow where the Moves badge rides the left one.
+func _sync_reroll_badge() -> void:
+	if reroll_badge == null:
+		return
+	var show: bool = _campaign_on and not in_tutorial and btn_move_right != null and btn_move_right.visible
+	reroll_badge.visible = show
+	if not show:
+		return
+	reroll_badge.set_count(_campaign_rerolls())
+	reroll_badge.place_at(btn_move_right.count_global_pos())
 
 
 func _sync_move_hint() -> void:
@@ -42148,6 +42544,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	if spend_move:
 		moves_left = maxi(0, moves_left - 1)
 		_outing_bump("moves")
+		_cheer_moved(leave)
 	_note_crab_move_step()
 	_log("on_item_use", "Move %s" % str(wheel[dest].get("name", "?")))
 	_show_faced_monster()

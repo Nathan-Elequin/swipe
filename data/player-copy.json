@@ -11,6 +11,48 @@
 			"where": "Line when the next dungeon holds more dangerous monsters"
 		},
 		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.clean",
+			"text": "Most dungeons with no HP lost: {n}",
+			"where": "Personal best: dungeons cleared in one outing without losing HP (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.dungeons",
+			"text": "Most dungeons in one outing: {n}",
+			"where": "Personal best: dungeons cleared in one outing (journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.endless",
+			"text": "Deepest Endless dungeon: {n}",
+			"where": "Personal best: deepest dungeon reached in Endless (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.items",
+			"text": "Most items brought home: {n}",
+			"where": "Personal best: items brought home in one outing (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.spins",
+			"text": "Fewest Spins, {area}: {n}",
+			"where": "Personal best: fewest Spins to clear a dungeon in an area (journal Bests page, postcard)"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "best.streak",
+			"text": "Most homecomings in a row: {n}",
+			"where": "Personal best: outings in a row that came home (Brag-o-Meter, journal Bests page, postcard)"
+		},
+		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "board.continue",
@@ -178,6 +220,13 @@
 			"key": "cabin.brag.met",
 			"text": "Monsters met: {n} of {total}",
 			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.brag.more",
+			"text": "Fewest Spins are in the journal, under Outings.",
+			"where": "Brag-o-Meter card, last line, once a fewest-Spins best is on file"
 		},
 		{
 			"cat": "Cabin",
@@ -1015,6 +1064,13 @@
 			"where": "Moves remaining when one is left"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "challenge.reroll",
+			"text": "Reroll ({n} left)",
+			"where": "Button on an item offer that swaps both items for a fresh pair (key R). {n} is Rerolls left"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.safe",
@@ -1556,6 +1612,150 @@
 			"locked_at": "2026-11-05"
 		},
 		{
+			"cat": "Defeat",
+			"key": "defeat.fair.ask",
+			"text": "Was that fair?",
+			"where": "Defeat screen, under the recap: one-tap question sent with the play data"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.no",
+			"text": "No",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.thanks",
+			"text": "Thanks, noted.",
+			"where": "Defeat screen, shown once a 'Was that fair?' answer is tapped"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.unsure",
+			"text": "Not sure",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.fair.yes",
+			"text": "Yes",
+			"where": "Defeat screen, 'Was that fair?' answer"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.curse",
+			"text": "The {who} curse",
+			"where": "Defeat screen headline, in place of the monster's name, when a curse took the last HP. {who} = curse name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.item",
+			"text": "Your own {who}",
+			"where": "Defeat screen headline, in place of the monster's name, when an item's HP cost took the last HP. {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.blame.poison",
+			"text": "Poison",
+			"where": "Defeat screen headline, in place of the monster's name, when your Poison took the last HP"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.curse",
+			"text": "{who} ran out and took {n}.",
+			"where": "Defeat recap line: a curse (Toll) took all the HP left. {n} = HP it took"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.heal",
+			"text": "{who} healed {n}. {hp} HP now.",
+			"where": "Defeat recap line: an item healed you. {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.heal_plain",
+			"text": "You healed {n}. {hp} HP now.",
+			"where": "Defeat recap line: a heal with no item to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit",
+			"text": "{who} hit you for {n}. {hp} HP left.",
+			"where": "Defeat recap line: a monster's Attack landed. {who} = monster name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_block",
+			"text": "{who} hit for {hit}. {n} got past Block.",
+			"where": "Defeat recap line: Block stopped part of a monster's Attack. {hit} = the Attack, {n} = what got through"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_last",
+			"text": "{who} hit you for {n}.",
+			"where": "Defeat recap, the killing line: a monster's Attack"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.hit_pierce",
+			"text": "{who} hit you for {n}. Block did nothing.",
+			"where": "Defeat recap line: a monster's Attack ignored the Block you held"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.item",
+			"text": "{who} cost you {n}. {hp} HP left.",
+			"where": "Defeat recap line: an item's own HP cost (Arrow Head, Wrecking Ball's leftover, Napalm). {who} = item name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.item_last",
+			"text": "{who} cost you {n}.",
+			"where": "Defeat recap, the killing line: an item's own HP cost"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.link",
+			"text": "{who} dragged you down to {hp} HP.",
+			"where": "Defeat recap line: a beaten monster set your HP to its own (Wraith)"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.link_last",
+			"text": "{who} dragged you down to 0 HP.",
+			"where": "Defeat recap, the killing line: a beaten monster set your HP to its own (Wraith)"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.other",
+			"text": "You lost {n}. {hp} HP left.",
+			"where": "Defeat recap line: an HP loss with nothing to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.other_last",
+			"text": "You lost your last {n}.",
+			"where": "Defeat recap, the killing line: an HP loss with nothing to name"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.poison",
+			"text": "Your Poison took {n}. {hp} HP left.",
+			"where": "Defeat recap line: your own Poison on a Spin"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.poison_last",
+			"text": "Your Poison took {n}.",
+			"where": "Defeat recap, the killing line: your own Poison on a Spin"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.recap.title",
+			"text": "How it went",
+			"where": "Defeat screen: heading over the last five HP changes"
+		},
+		{
 			"cat": "Door",
 			"key": "door.guard",
 			"text": "Guarded by a {tier} monster",
@@ -2008,6 +2208,27 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.bests.about",
+			"text": "Kept for good. Beat one and the postcard says so.",
+			"where": "Journal, Outings tab, Bests page, under the title"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.bests.none",
+			"text": "No bests yet. Clear a dungeon and come back.",
+			"where": "Journal, Outings tab, Bests page, nothing on file"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.bests.title",
+			"text": "Bests",
+			"where": "Journal, Outings tab: the Bests page title and its line in the list"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.close",
 			"text": "Close the book",
 			"where": "Journal close button"
@@ -2287,6 +2508,307 @@
 			"locked_at": "2026-11-05"
 		},
 		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.exact",
+			"text": "Exact!",
+			"where": "Banner: a hit that leaves a monster with exactly 0 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.overkill",
+			"text": "Overkill!",
+			"where": "Banner: a hit 5 or more past what the monster needed"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_blocked",
+			"text": "Boss blocked!",
+			"where": "Banner: Block stops every hit of a Boss's swing"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.last_heart",
+			"text": "Cleared on your last heart!",
+			"where": "Banner: a dungeon cleared on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.combo",
+			"text": "Combo!",
+			"where": "Banner: the third item used in one fight makes the kill"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.big_combo",
+			"text": "Big combo!",
+			"where": "Banner: the fourth or later item used in one fight makes the kill"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.two_for_one",
+			"text": "Two for one!",
+			"where": "Banner: one item use defeats two monsters"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.clean_sweep",
+			"text": "Clean sweep!",
+			"where": "Banner: one item use defeats three or more monsters"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.friendly_fire",
+			"text": "Friendly fire!",
+			"where": "Banner: another monster's rule finishes a monster during the Spin"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.slow_steady",
+			"text": "Slow and steady.",
+			"where": "Banner: Poison finishes a monster your Attack never touched"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.old_faithful",
+			"text": "Old faithful.",
+			"where": "Banner: a Keep item used for the third time in one fight"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_exact",
+			"text": "Exact, on a Boss!",
+			"where": "Banner: an exact kill on a Boss"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.one_hit",
+			"text": "One hit!",
+			"where": "Banner: a Boss defeated by the only item that ever hit it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.fresh_pot",
+			"text": "Fresh from the pot!",
+			"where": "Banner: a kill with an item picked from the soup pot"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.last_item",
+			"text": "Last one counted.",
+			"where": "Banner: a kill with the last item in your hand"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.whisker",
+			"text": "By a whisker!",
+			"where": "Banner: a kill while you are on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.way_too_much",
+			"text": "Way too much!",
+			"where": "Banner: a hit 10 or more past what the monster needed"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.didnt_budge",
+			"text": "Didn't budge.",
+			"where": "Banner: a dungeon cleared without spending a Move"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.wall",
+			"text": "Wall!",
+			"where": "Banner: Block stops a hit of 8 or more"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.perfect_block",
+			"text": "Perfect block!",
+			"where": "Banner: Block stops a hit with none left over"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.still_standing",
+			"text": "Still standing!",
+			"where": "Banner: a hit leaves you on exactly 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.brink",
+			"text": "Back from the brink!",
+			"where": "Banner: healed back to full after dropping to 1 HP in the same dungeon"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.untouched",
+			"text": "Untouched!",
+			"where": "Banner: a dungeon cleared without losing any HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.nothing_touched",
+			"text": "Nothing touched you!",
+			"where": "Banner: a dungeon cleared without losing HP or needing Block"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_whisker",
+			"text": "Boss down, one heart left!",
+			"where": "Banner: a Boss beaten while you are on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.close_one",
+			"text": "Close one!",
+			"where": "Banner: your last Move walks you away from a hit that would have knocked you out"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.didnt_need",
+			"text": "Didn't need them.",
+			"where": "Banner: a dungeon cleared with no Move spent and at least 4 left"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.fumes",
+			"text": "Ran on fumes.",
+			"where": "Banner: a dungeon cleared with every Move spent"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.again",
+			"text": "Again?!",
+			"where": "Banner: the Spin lands on the same monster three times in a row"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.full_pockets",
+			"text": "Full pockets!",
+			"where": "Banner: coming home with 10 items"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.haul",
+			"text": "Haul!",
+			"where": "Banner: coming home with three or more new finds"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.shiny",
+			"text": "Shiny!",
+			"where": "Banner: coming home with a Rare that is a new find"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.no_shield",
+			"text": "Didn't need a shield.",
+			"where": "Banner: the Dragon beaten with no Block item in your hand"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.straight_point",
+			"text": "Straight to the point.",
+			"where": "Banner: a Boss beaten in the same Spin you first face it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.not_so_fast",
+			"text": "Not so fast!",
+			"where": "Banner: Scaredcrow beaten before it can Flee, or Commander after his one Flee"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.poison_whisker",
+			"text": "Running on poison.",
+			"where": "Banner: a kill while you are Poisoned and on 1 HP"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.boss_parade",
+			"text": "Boss parade!",
+			"where": "Banner: a dungeon cleared after beating three Bosses in it"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.watered_down",
+			"text": "Watered down!",
+			"where": "Banner: beating an Elite the soup pot made out of a Boss"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.tough_boots",
+			"text": "Hard as old boots.",
+			"where": "Banner: a second dungeon in a row cleared with no healing in the rest room"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.all_the_way",
+			"text": "All the way down!",
+			"where": "Banner: all five dungeons cleared in one run"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.steady_hands",
+			"text": "Steady hands.",
+			"where": "Banner: Grandpa's Lantern carried unused through three areas"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.abyss_clear",
+			"text": "You did it!",
+			"where": "Banner: the Shadow Abyss cleared"
+		},
+		{
+			"cat": "Cheers",
+			"draft": true,
+			"key": "moment.no_takebacks",
+			"text": "No take-backs.",
+			"where": "Banner: a dungeon cleared without pressing Undo"
+		},
+		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.chair",
@@ -2519,6 +3041,13 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.coach.big_choice",
+			"text": "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone.",
+			"where": "Rest room, first one of a real outing, once per save: what climbing home, going deeper and falling do to your items. Easy to retire: remove big_choice from the rest hints in the run coach."
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.milestone.25",
 			"text": "A quarter of his shelves! He'd have thrown a party. Then knocked something over at it.",
 			"where": "Homecoming that crosses 25% of the cabinet"
@@ -2580,14 +3109,14 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.1",
-			"text": "I left you the levers for a reason.",
+			"text": "Clunk! A new dungeon is open.",
 			"where": "Portal splash line 1 (generic grandfather letter)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.2",
-			"text": "Past {prev}, the way opens into {next}. Mind your footing.",
+			"text": "Clear {prev} and go deeper to reach {next}.",
 			"where": "Portal splash line 2 (generic grandfather letter)"
 		},
 		{
@@ -2601,7 +3130,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.map",
-			"text": "{next} is on the map now. You may begin there — or walk the long road from Verdant Hollow, if that suits you.",
+			"text": "{next} is on the map. You can start there now.",
 			"where": "Portal map beat (generic)"
 		},
 		{
@@ -2622,7 +3151,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.reveal.cabinet",
-			"text": "Bring five unique finds home to {cabinet}'s cabinet. That opens the way to {next}.",
+			"text": "Bring home five different items from {cabinet}. Its lever opens {next}.",
 			"where": "Portal unlock reveal — cabinet reminder (generic)"
 		},
 		{
@@ -2636,14 +3165,14 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.1",
-			"text": "I left you the levers for a reason.",
+			"text": "Clunk! Crystal Cavern is open. Cold, but pretty.",
 			"where": "Crystal Cavern portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.2",
-			"text": "Crystal Cavern sits past Verdant Hollow. Cold stone. Pretty light. Some nights I still hear talk of a blacker place farther down — only talk, mind you.",
+			"text": "Clear Verdant Hollow and go deeper to reach it.",
 			"where": "Crystal Cavern portal splash line 2 — faint Abyss tease"
 		},
 		{
@@ -2657,7 +3186,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.map",
-			"text": "Crystal Cavern is on the map. You may start there now. Verdant Hollow still opens if you want the long walk down.",
+			"text": "Crystal Cavern is on the map. You can start there now.",
 			"where": "Crystal Cavern portal map beat"
 		},
 		{
@@ -2678,21 +3207,21 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.crystal.reveal.cabinet",
-			"text": "Bring five unique finds home to Crystal Cavern's cabinet. That opens the way to Ashen Crypt.",
+			"text": "Bring home five different items from Crystal Cavern. Its lever opens Ashen Crypt.",
 			"where": "Crystal portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.1",
-			"text": "Another door. I hoped you would not need this one so soon.",
+			"text": "Clunk! Ashen Crypt is open. Mind the dust.",
 			"where": "Ashen Crypt portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.2",
-			"text": "Ashen Crypt lies past the crystals. Dust and old wax. Whatever waits at the true bottom does not like company — and it keeps a longer memory than I do.",
+			"text": "Clear Crystal Cavern and go deeper to reach it.",
 			"where": "Ashen Crypt portal splash line 2 — clearer Abyss warning"
 		},
 		{
@@ -2706,7 +3235,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.map",
-			"text": "Ashen Crypt is marked. You may begin there. Or start in Verdant Hollow and earn every step.",
+			"text": "Ashen Crypt is on the map. You can start there now.",
 			"where": "Ashen Crypt portal map beat"
 		},
 		{
@@ -2727,21 +3256,21 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.ashen.reveal.cabinet",
-			"text": "Bring five unique finds home to Ashen Crypt's cabinet. That opens the way to Cinder Forge.",
+			"text": "Bring home five different items from Ashen Crypt. Its lever opens Cinder Forge.",
 			"where": "Ashen portal unlock reveal — cabinet reminder"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.1",
-			"text": "The heat reaches even here. I left this door for last.",
+			"text": "Clunk! Cinder Forge is open. The Abyss is close now.",
 			"where": "Cinder Forge portal splash line 1 — grandfather letter"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.2",
-			"text": "Cinder Forge burns past the crypt. The Abyss is close now — I feel it in the floorboards. I started a debt down there I never finished. You will understand when the light runs thin.",
+			"text": "Clear Ashen Crypt and go deeper to reach it.",
 			"where": "Cinder Forge portal splash line 2 — Abyss dread + unfinished; lantern hinted only as thin light"
 		},
 		{
@@ -2755,7 +3284,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.map",
-			"text": "Cinder Forge sits on the map. Start there if you are ready. The Hollow will still take you the long way, if your knees prefer it.",
+			"text": "Cinder Forge is on the map. You can start there now.",
 			"where": "Cinder Forge portal map beat"
 		},
 		{
@@ -2776,7 +3305,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cinder.reveal.cabinet",
-			"text": "Bring five unique finds home to Cinder Forge's cabinet. That opens the way to the Abyss.",
+			"text": "Bring home five different items from Cinder Forge. Its lever opens the Abyss.",
 			"where": "Cinder portal unlock reveal — cabinet reminder (opens Abyss)"
 		},
 		{
@@ -2790,7 +3319,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.2",
-			"text": "Past Cinder Forge the light just stops. That's Shadow Abyss.",
+			"text": "That's Shadow Abyss. Clear Cinder Forge and go deeper to reach it.",
 			"where": "Shadow Abyss portal splash line 2"
 		},
 		{
@@ -2804,7 +3333,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.map",
-			"text": "Shadow Abyss is on his map. He drew it all in black. You still start in Verdant Hollow, so you'll need every step to get ready.",
+			"text": "Shadow Abyss is on his map. He drew it all in black. You can start there now.",
 			"where": "Shadow Abyss portal map beat"
 		},
 		{
@@ -2825,7 +3354,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.shadow.reveal.cabinet",
-			"text": "Five unique finds from Cinder Forge open the Abyss. There is no lever waiting there — you may begin at the bottom once those five are home. The true end still wants the long road from Verdant Hollow, something bright held the whole way.",
+			"text": "Five different items from Shadow Abyss light the last lever. The true end still wants the long road from Verdant Hollow.",
 			"where": "Abyss portal unlock reveal — Cinder cabinet opens Abyss (Slice 6 letter voice; Slice 11 true-end tease)"
 		},
 		{
@@ -2888,7 +3417,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.endless.2",
-			"text": "Past Shadow Abyss there's no floor. Just more down.",
+			"text": "Endless is open. Past Shadow Abyss there's just more down.",
 			"where": "Endless portal splash line 2"
 		},
 		{
@@ -3437,6 +3966,69 @@
 			"where": "Playtest chip"
 		},
 		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score",
+			"text": "Haul score: {n}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.bosses",
+			"text": "Bosses beaten ({n}): {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.how",
+			"text": "How it adds up:",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.items",
+			"text": "Items home ({n}): {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.moment",
+			"text": "Best moment: {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.new",
+			"text": "New finds ({n}): +{pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.none",
+			"text": "Nothing to count this time.",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "postcard.best",
+			"text": "New best: {best}",
+			"where": "Postcard line when one personal best was broken this outing"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "postcard.bests",
+			"text": "New bests: {bests}",
+			"where": "Postcard line when several personal bests were broken this outing"
+		},
+		{
 			"cat": "Radio",
 			"draft": true,
 			"key": "radio.close",
@@ -3513,6 +4105,27 @@
 			"key": "radio.title",
 			"text": "The {radio}",
 			"where": "Radio close-up headline"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.home",
+			"text": "Climb home from a rest room and every item in your hand comes with you.",
+			"where": "Rules card, The basics: climbing home"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.deeper",
+			"text": "Go deeper and your whole hand goes in the soup pot. Grandpa's Lantern stays.",
+			"where": "Rules card, The basics: going deeper"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.fall",
+			"text": "Fall in a fight and the items in your hand are lost.",
+			"where": "Rules card, The basics: falling in a fight"
 		},
 		{
 			"cat": "Extract",
@@ -7023,8 +7636,8 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.line",
-			"text": "Make it to the Shadow Abyss and you get a victory code, a spot in my Discord, and we'll design a new monster or item for the game together.",
-			"where": "Commitment picker card line"
+			"text": "Clear the Shadow Abyss and you get a victory code, and we'll design a new monster or item for the game together.",
+			"where": "Commitment picker card face, beside the mystery card. Clearing the Abyss earns the code. No Discord here until it exists"
 		},
 		{
 			"cat": "Playtest",
@@ -7526,7 +8139,7 @@
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.big.goal",
-			"text": "Make it to the Shadow Abyss.\nSeveral hours.",
+			"text": "Get there, then get through it.\nSeveral hours.",
 			"where": "Commitment picker goal+time (up to 2 lines)",
 			"draft": true
 		},
@@ -7869,6 +8482,13 @@
 			"key": "soup.gain.move",
 			"text": "+1 Move",
 			"where": "Floats off the Moves board"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.gain.reroll",
+			"text": "+1 Reroll",
+			"where": "Floats off the token when the soup buys a Reroll (2 pips)"
 		},
 		{
 			"cat": "Soup",

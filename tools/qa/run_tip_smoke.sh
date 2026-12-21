@@ -272,6 +272,7 @@ check_gd tithe_ceremony_selftest.gd                 # Abyss-open ceremony + pegb
 check_gd tithe_lantern_mantel_selftest.gd           # TITHE_LANTERN_MANTEL_SMOKE: mantel lantern always present
 check_gd tithe_throw_ending_selftest.gd             # Lantern throw ending vs normal Abyss victory
 check_gd lever_flow_chain_selftest.gd               # full lever-unlock chain
+check_gd haul_score_selftest.gd HAUL_SCORE_OK strict   # postcard haul score and its hover
 check_gd spi7_hud_layout_selftest.gd                # fight HUD layout, no overlap
 check_gd force_aspect_letterbox_selftest.gd         # force design aspect + letterbox
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint
@@ -289,6 +290,10 @@ check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # 
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
+check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen: last five HP changes, right blame, "Was that fair?"
+check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
+check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
+check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

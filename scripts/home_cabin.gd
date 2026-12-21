@@ -37,6 +37,7 @@ const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
@@ -140,6 +141,8 @@ var run_history: Array = []
 ## and how many times each dare has been done.
 var dare_current: String = ""
 var dare_stamps: Dictionary = {}
+## Personal bests, kept for good (scripts/run_bests.gd).
+var bests: Dictionary = RUN_BESTS.clean({})
 ## Today's mountain (see scripts/daily_mountain.gd). `daily_armed` is the day the deal
 ## now waiting on the map was rolled for ("" when it is an ordinary deal); `daily_last`
 ## is the last day whose mountain was set out on.
@@ -780,6 +783,48 @@ func add_run_record(rec: Dictionary) -> void:
 		dare_stamps[dare] = int(dare_stamps.get(dare, 0)) + 1
 	dare_current = ""
 	_save()
+
+
+## An outing has ended: keep any new personal best. Returns the records just broken.
+func note_outing_bests(tally: Dictionary) -> Array:
+	var got: Dictionary = RUN_BESTS.update(bests, tally)
+	bests = got["bests"]
+	## The "Deepest" dial and the telescope read this; nothing else was feeding it.
+	deepest_belly = maxi(deepest_belly, int(bests.get("dungeons", 0)))
+	_save()
+	return got["broken"]
+
+
+## The areas in the order the mountain has them, for listing bests.
+func area_order() -> Array:
+	var out: Array = []
+	for raw in CAMPAIGN_SHELL.biomes_of(_biome_rules()):
+		if typeof(raw) == TYPE_DICTIONARY:
+			out.append(str((raw as Dictionary).get("id", "")))
+	return out
+
+
+## How many different monsters can turn up on the wheel in the campaign. One met some
+## other way (called in by another monster, say) is counted too, so "met" never passes it.
+func monsters_total() -> int:
+	var can: Dictionary = {}
+	var live: Variant = CAMPAIGN_SHELL.read_json("res://data/runtime.json").get("monsters", [])
+	var mons: Variant = catalog.get("monsters", [])
+	if typeof(live) == TYPE_ARRAY and typeof(mons) == TYPE_ARRAY:
+		for raw in mons:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var card: Dictionary = raw
+			var mid: String = str(card.get("id", ""))
+			var st: String = str(card.get("status", "live"))
+			if mid == "" or st == "retired" or st == "hold" or not (live as Array).has(mid):
+				continue
+			if BucketRules.of_card(card) < 1 or not ModePool.allows(card, ModePool.ADVENTURE):
+				continue
+			can[mid] = true
+	for id in met_monsters.keys():
+		can[str(id)] = true
+	return can.size()
 
 
 ## Record that the player has done `what` at least once. Saves only the first time.
@@ -4085,6 +4130,7 @@ func _apply_defaults() -> void:
 	lesson_flags = {}
 	coach_seen = {}
 	run_history = []
+	bests = RUN_BESTS.clean({})
 	dare_current = ""
 	dare_stamps = {}
 	tutorial_short = false
@@ -4231,6 +4277,8 @@ func _read_v2(parsed: Dictionary) -> void:
 		for raw_rec in rh:
 			if typeof(raw_rec) == TYPE_DICTIONARY and run_history.size() < RUN_RECORD.KEEP:
 				run_history.append(RUN_RECORD.build(raw_rec))
+	## A save from before bests were kept starts from what its last outings show.
+	bests = RUN_BESTS.clean(parsed.get("bests")) if parsed.has("bests") else RUN_BESTS.seed_from_history(run_history)
 	daily_armed = str(parsed.get("daily_armed", ""))
 	daily_last = str(parsed.get("daily_last", ""))
 	if not DAILY.is_key(daily_armed):
@@ -4311,6 +4359,7 @@ func _save() -> void:
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
 	data["run_history"] = run_history
+	data["bests"] = bests
 	data["daily_armed"] = daily_armed
 	data["daily_last"] = daily_last
 	data["dare_current"] = dare_current
@@ -6648,10 +6697,14 @@ func _open_brag() -> void:
 	var lines := [
 		KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)}),
 		KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}),
-		KIT.fill_text("cabin.brag.deepest", {"n": deepest_belly}),
+		KIT.fill_text("cabin.brag.deepest", {"n": maxi(deepest_belly, int(bests.get("dungeons", 0)))}),
 		KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}),
-		KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": 35}),
+		KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": monsters_total()}),
 	]
+	## The bests that fit on the dial. Fewest Spins fills a page: that one is in the journal.
+	lines.append_array(RUN_BESTS.number_lines(bests, ["items", "clean", "streak", "endless"]))
+	if not RUN_BESTS.spin_lines(bests).is_empty():
+		lines.append(KIT.copy_text("cabin.brag.more"))
 	_overlay_name = "brag"
 	_card.open_card("cabin.brag.title", "\n".join(lines), "cabin.brag.close")
 
