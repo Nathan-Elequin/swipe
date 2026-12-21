@@ -9769,6 +9769,20 @@
 			"where": "Settings toggle: no words under item pictures"
 		},
 		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.manual_spin.off",
+			"text": "Press every Spin yourself: off",
+			"where": "Settings toggle. Off: after each fight the wheel Spins by itself"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.manual_spin.on",
+			"text": "Press every Spin yourself: on",
+			"where": "Settings toggle. On: after each fight the wheel waits for Spin"
+		},
+		{
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.legend.menu",

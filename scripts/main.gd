@@ -11389,6 +11389,12 @@ func _coach_target(kind: String) -> Control:
 	return node
 
 
+func _manual_spin_on() -> bool:
+	if in_tutorial or not in_delve or _qa_instant() or DisplayServer.get_name() == "headless":
+		return false
+	return sfx != null and "manual_spin" in sfx and bool(sfx.manual_spin)
+
+
 func _coach_before_auto_spin() -> void:
 	if in_tutorial or not _campaign_on or not in_delve or phase != "ready":
 		return
@@ -15974,6 +15980,13 @@ func _maybe_auto_spin() -> void:
 	## now and the Spin waits for her. With nothing due this returns at once.
 	await _coach_before_auto_spin()
 	if phase != "ready" or _monsters_left() <= 0:
+		return
+	## Settings "Press every Spin yourself": the wheel waits and Spin comes back in the hub,
+	## exactly as at the start of a dungeon. Never in a run with no screen.
+	if _manual_spin_on():
+		_await_first_spin = true
+		_refresh()
+		_sync_buttons()
 		return
 	_trace_resolve("auto-spin wait n=%s" % _monsters_left())
 	# One process frame so hotbar/layout from the draft commit paints; no 0.15s

@@ -6789,24 +6789,8 @@ func _play_dummy_tilt() -> void:
 func _open_brag() -> void:
 	KIT.cue(sfx, &"cabin.brag")
 	var p: Vector2i = cabinet_progress()
-	## A row shows once it has something in it (Nathan, 2026-12-20: hide the empty rows
-	## until they are filled). The outing count always shows, so the card is never blank.
-	## "Deepest dungeon" stays hidden for now: it is only written when walking through the
-	## portal, one too high, and never when an outing starts in a later area.
-	var lines: Array = [KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)})]
-	if int(counters.get("hauls", 0)) > 0:
-		lines.append(KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}))
-	if p.x > 0:
-		lines.append(KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}))
-	if met_monsters.size() > 0:
-		lines.append(KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": monsters_total()}))
-	## The bests that fit on the dial. Fewest Spins fills a page: that one is in the journal.
-	## number_lines already skips zeros, so empty bests stay hidden with the #746 rule.
-	lines.append_array(RUN_BESTS.number_lines(bests, ["items", "clean", "streak", "endless"]))
-	if not RUN_BESTS.spin_lines(bests).is_empty():
-		lines.append(KIT.copy_text("cabin.brag.more"))
 	## A row shows once it has something in it (Nathan, 2026-12-20). The counting lives in
-	## scripts/cabin/brag_meter.gd.
+	## scripts/cabin/brag_meter.gd (#771), including Lantern carry. Hide-empty is there too.
 	var lines: Array[String] = BRAG.rows({
 		"delves": int(counters.get("delves", 0)),
 		"hauls": int(counters.get("hauls", 0)),
@@ -6817,6 +6801,10 @@ func _open_brag() -> void:
 		"met_total": BRAG.monster_pool(catalog.get("monsters", []), CAMPAIGN_SHELL.read_json("res://data/runtime.json").get("monsters", []), met_monsters),
 		"lantern": lantern_best,
 	})
+	## Personal bests from #704 that fit on the dial. Fewest Spins fills a journal page.
+	lines.append_array(RUN_BESTS.number_lines(bests, ["items", "clean", "streak", "endless"]))
+	if not RUN_BESTS.spin_lines(bests).is_empty():
+		lines.append(KIT.copy_text("cabin.brag.more"))
 	_overlay_name = "brag"
 	_card.open_card("cabin.brag.title", "\n".join(PackedStringArray(lines)), "cabin.brag.close")
 

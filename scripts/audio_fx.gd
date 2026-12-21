@@ -41,6 +41,8 @@ var key_labels: bool = true
 ## Words under item pictures in the hand: "auto" (first few outings), "on" or "off".
 ## See scripts/item_words.gd.
 var item_words: String = "auto"
+## Press every Spin yourself: the wheel waits after each fight instead of Spinning by itself.
+var manual_spin: bool = false
 const HOVER_TEXT_LARGE_SCALE := 1.2
 
 var _map: Dictionary = {}
@@ -2030,6 +2032,8 @@ func set_key_labels(on: bool) -> void:
 
 func set_item_words(mode: String) -> void:
 	item_words = mode if mode in ["auto", "on", "off"] else "auto"
+func set_manual_spin(on: bool) -> void:
+	manual_spin = on
 	_save()
 
 
@@ -2092,6 +2096,7 @@ func _load_save() -> void:
 	item_words = str(d.get("item_words", "auto"))
 	if not (item_words in ["auto", "on", "off"]):
 		item_words = "auto"
+	manual_spin = bool(d.get("manual_spin", false))
 
 
 func _save() -> void:
@@ -2112,4 +2117,5 @@ func _save() -> void:
 		"hover_text_large": hover_text_large,
 		"key_labels": key_labels,
 		"item_words": item_words,
+		"manual_spin": manual_spin,
 	}))
