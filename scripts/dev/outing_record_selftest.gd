@@ -73,9 +73,14 @@ func _rules() -> void:
 	var quit_rec: Dictionary = Record.build({"outcome": "lost", "area": "Verdant Hollow"})
 	_check("turning back has its own headline", not Record.headline(quit_rec).contains("Lost to") and Record.headline(quit_rec).contains("Verdant Hollow"))
 	var hist: Array = []
-	for i in 14:
+	for i in Record.KEEP + 4:
 		hist = Record.push(hist, Record.build({"outcome": "home", "area": "A%d" % i}))
-	_check("ten outings are kept, newest first", hist.size() == Record.KEEP and str(hist[0]["area"]) == "A13" and str(hist[9]["area"]) == "A4")
+	_check("more than ten outings are kept, newest first", Record.KEEP > 10 and hist.size() == Record.KEEP and str(hist[0]["area"]) == "A%d" % (Record.KEEP + 3) and str(hist[Record.KEEP - 1]["area"]) == "A4")
+	## A personal best is never pushed off the end.
+	hist = Record.push([], Record.build({"outcome": "home", "area": "Best", "dungeons": 5, "items": ["A", "B", "C", "D"], "bosses": ["X", "Y"]}))
+	for i in Record.KEEP + 4:
+		hist = Record.push(hist, Record.build({"outcome": "home", "area": "B%d" % i, "dungeons": 1, "items": ["A"]}))
+	_check("a personal best stays on the list", hist.size() == Record.KEEP and str(hist[Record.KEEP - 1]["area"]) == "Best" and str(hist[Record.KEEP - 2]["area"]) == "B5")
 
 
 func _boot() -> void:

@@ -576,6 +576,9 @@ func _refresh_outings() -> void:
 	var bests_head: String = COPY.text("journal.bests.title", "")
 	left.append("[b]%s[/b]" % bests_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, bests_head])
 	_out_left.text = "\n".join(left)
+	## The list can run past the page now that thirty outings are kept: keep the open one
+	## in view (each outing is one paragraph, the dare sheet comes after a blank one).
+	_out_left.scroll_to_paragraph.call_deferred(maxi(0, mini(page, history.size() + 1) - 4))
 	## The picture in the frame: who beat you, the last Boss you beat, or a find.
 	_portrait.visible = false
 	if page < history.size():
