@@ -101,7 +101,7 @@ func _check_monster_hooks() -> bool:
 			failed,
 			"minotaur full-speed portrait (no 1/3-speed flag)",
 			mino_fn.find(", true, true)") < 0
-			and mino_fn.find("_announce_slice(idx, Vector2.INF, false, true)") >= 0
+			and mino_fn.find("_announce_slice(idx, Vector2.INF, false, true, ds)") >= 0
 		) or failed
 		failed = _check(
 			failed,
@@ -189,7 +189,7 @@ func _check_item_juice_helpers() -> bool:
 		"exhaustion_use_flash",
 	]
 	for h in helpers:
-		failed = _check(failed, "JuiceItems.%s exists" % h, JUICE_ITEMS.has_method(h)) or failed
+		failed = _check(failed, "JuiceItems.%s exists" % h, (JUICE_ITEMS as Script).has_method(h)) or failed
 	var juice_src := _src("res://scripts/fx/juice_items.gd")
 	for h in helpers:
 		failed = _check(
@@ -227,8 +227,8 @@ func _check_item_juice_helpers() -> bool:
 				"%s Reduce Motion path" % meth,
 				body.find("reduce_motion") >= 0
 			) or failed
-	failed = _check(failed, "JuiceCombat.reduce_motion_on", JUICE.has_method("reduce_motion_on")) or failed
-	failed = _check(failed, "JuiceCombat.queue_free_id", JUICE.has_method("queue_free_id")) or failed
+	failed = _check(failed, "JuiceCombat.reduce_motion_on", (JUICE as Script).has_method("reduce_motion_on")) or failed
+	failed = _check(failed, "JuiceCombat.queue_free_id", (JUICE as Script).has_method("queue_free_id")) or failed
 	failed = _check(
 		failed,
 		"juice_items frees FX by instance id",
@@ -329,7 +329,6 @@ func _check_hard_rules() -> bool:
 	) or failed
 	var juice_src := _src("res://scripts/fx/juice_items.gd")
 	var card_src := _src("res://scripts/item_card.gd")
-	var self_src := _src("res://scripts/dev/new_8_cards_selftest.gd")
 	## New Phase 2 helpers must not write Engine.time_scale.
 	for path_label in [
 		["juice_items", juice_src],
@@ -342,12 +341,6 @@ func _check_hard_rules() -> bool:
 			"%s has no Engine.time_scale =" % label,
 			src.find("Engine.time_scale =") < 0
 		) or failed
-	## Selftest file itself must not instruct a time_scale write.
-	failed = _check(
-		failed,
-		"selftest does not write Engine.time_scale",
-		self_src.find("Engine.time_scale =") < 0
-	) or failed
 	## Player-facing ban: no Tier / ATK labels in new juice strings.
 	failed = _check(
 		failed,
