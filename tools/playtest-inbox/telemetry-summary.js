@@ -13,16 +13,26 @@
 //   item_used       { id, phase, hp }
 //   carry_portal    { kept, saved, fizzled, expired }
 //   dungeon_cleared { n, hp, hand, endless? }
-//   run_end         { outcome: "win" | "leave" | "dead", dungeons?, hp, hand?, tutorial?, mode? }
+//   run_end         { outcome: "win" | "leave" | "dead", dungeons?, hp, hand?, tutorial?, mode?,
+//                     cause?, killer?, fight?, playable_left? }   (the last four on a defeat)
+//   run_end         { outcome: "closed", at_boot: true, area, endless }   sent when the game opens
+//                     and ends a run the player left by closing the tab mid-dungeon
 //   tier_chosen / tier_upgraded / victory_shown / offramp_shown / offramp_action / offramp_sent
 //
 // Older builds sent `draft_trial` { id, tier, taken } and
 // `dungeon_end` { outcome, held[], claimed[], monsters[] }. Those are still counted
 // so stored history keeps feeding the same bars.
+//
+// A defeat's `cause` is one of: monster (killer = monster id), poison, item_cost (killer =
+// the item whose cost did it), curse (killer = the Curse), bleed, unknown. Builds before it
+// was sent only tell us the fight the player was in; those count as "monster" by that fight.
+// `playable_left` is how many items in hand could still have been used when they fell.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STILL_PLAYING_MS = 30 * 60 * 1000;
 const MAX_DUNGEON = 60;
+
+const KNOWN_CAUSES = new Set(["monster", "poison", "item_cost", "curse", "bleed", "unknown"]);
 
 const RUN_EVENTS = new Set([
   "draft_offered",
@@ -140,6 +150,9 @@ function newRun(row, started, mode) {
     outcome: "",
     tutorial: false,
     defeated_by: "",
+    cause: "",
+    playable_left: null,
+    closed_tab: false,
   };
 }
 
@@ -210,13 +223,38 @@ function collectRuns(rows) {
       closeDungeon(run, true);
     } else if (name === "run_end") {
       const outcome = cleanId(props.outcome);
+      if (outcome === "closed") {
+        // Sent when the game next opens. Only closes a run we saw still open; a stray one
+        // (the run was already counted, or history starts later) is not a run of its own.
+        if (!run.started && !run.offers.length && !run.entered && !run.fighting && !run.dungeons.length && !run.items.size && !run.monsters.size) {
+          st.run = null;
+          continue;
+        }
+        run.outcome = "stopped";
+        run.closed_tab = true;
+        runs.push(run);
+        st.run = null;
+        st.offer = null;
+        continue;
+      }
       run.outcome = outcome === "win" || outcome === "leave" || outcome === "dead" ? outcome : "other";
       run.tutorial = props.tutorial === true;
       if (!run.mode) run.mode = cleanId(props.mode);
       const told = Number(props.dungeons);
       if (Number.isFinite(told)) run.cleared = Math.max(run.cleared, told);
       if (run.outcome === "dead") {
-        run.defeated_by = run.fighting;
+        const cause = cleanId(props.cause);
+        run.cause = KNOWN_CAUSES.has(cause) ? cause : "";
+        const killer = cleanId(props.killer);
+        if (run.cause === "monster") run.defeated_by = killer || cleanId(props.fight) || run.fighting;
+        else if (run.cause === "item_cost" || run.cause === "curse") run.defeated_by = killer;
+        else if (run.cause) run.defeated_by = "";
+        else {
+          run.cause = "monster";
+          run.defeated_by = run.fighting;
+        }
+        const left = Number(props.playable_left);
+        run.playable_left = props.playable_left == null || !Number.isFinite(left) ? null : left;
         closeDungeon(run, false);
       } else if (run.outcome === "win") {
         closeDungeon(run, true);
@@ -350,6 +388,8 @@ export function summarizeTelemetry(allRows, opts = {}) {
   const depth = {};
   const defeatedBy = {};
   const tutorial = { win: 0, dead: 0, other: 0 };
+  let closedTab = 0;
+  const noOut = { checked: 0, none_left: 0 };
   const drafts = { offers: 0, picked: 0, passed: 0 };
   let inProgress = 0;
   let partial = 0;
@@ -411,6 +451,7 @@ export function summarizeTelemetry(allRows, opts = {}) {
     }
     total += 1;
     outcomes[end] += 1;
+    if (run.closed_tab) closedTab += 1;
     if (end === "dead") p.defeats += 1;
     else if (end === "leave") p.left += 1;
     else if (end === "stopped") p.stopped += 1;
@@ -426,8 +467,13 @@ export function summarizeTelemetry(allRows, opts = {}) {
     depthRow(endN)[end] += 1;
 
     if (end === "dead") {
-      const key = run.defeated_by || "";
+      const cause = run.cause || "monster";
+      const key = cause + "|" + (run.defeated_by || "");
       defeatedBy[key] = (defeatedBy[key] || 0) + 1;
+      if (run.playable_left != null) {
+        noOut.checked += 1;
+        if (run.playable_left <= 0) noOut.none_left += 1;
+      }
     }
   }
 
@@ -469,9 +515,22 @@ export function summarizeTelemetry(allRows, opts = {}) {
       where_end: Object.values(depth)
         .sort((a, b) => a.n - b.n)
         .map((d) => ({ ...d, clear_rate: pct(d.cleared, d.reached) })),
+      // One row per thing that ended runs: a monster, an item's cost, a Curse, Poison, or bleed.
       defeated_by: Object.entries(defeatedBy)
-        .map(([id, n]) => ({ id, tier: (monsters[id] && monsters[id].tier) || 0, n }))
-        .sort((a, b) => b.n - a.n || a.id.localeCompare(b.id)),
+        .map(([key, n]) => {
+          const bar = key.indexOf("|");
+          const cause = key.slice(0, bar);
+          const id = key.slice(bar + 1);
+          const tier = cause === "monster" ? (monsters[id] && monsters[id].tier) || 0 : 0;
+          return { id, cause, tier, n };
+        })
+        .sort((a, b) => b.n - a.n || a.cause.localeCompare(b.cause) || a.id.localeCompare(b.id)),
+      // Runs ended by closing the tab mid-dungeon, as reported the next time the game opened.
+      // Also counted in outcomes.stopped.
+      closed_tab: closedTab,
+      // Defeats where the game said how many items in hand could still be used, and how
+      // many of those had none: no item left to try.
+      no_out: { ...noOut, rate: pct(noOut.none_left, noOut.checked) },
     },
     players: {
       total: allPlayers.length,

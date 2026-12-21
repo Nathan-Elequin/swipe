@@ -131,7 +131,7 @@ function esc(s) {
 const OUTCOMES = [
   { key: "dead", label: "Defeated", cls: "o-dead", tip: "The player died in this dungeon." },
   { key: "leave", label: "Left for home", cls: "o-leave", tip: "The player took their loot home after clearing this dungeon." },
-  { key: "stopped", label: "Quit mid-run", cls: "o-stopped", tip: "The player closed the game or started over with the run unfinished." },
+  { key: "stopped", label: "Quit mid-run", cls: "o-stopped", tip: "The player closed the game or started over with the run unfinished. Newer builds say so the next time the game opens; older ones are counted after half an hour of silence." },
   { key: "win", label: "Won", cls: "o-win", tip: "The run ended in a win." },
 ];
 const HINT = {
@@ -177,11 +177,14 @@ const EXAMPLE = {
       { n: 4, reached: 1, cleared: 0, clear_rate: 0, dead: 1, leave: 0, win: 0, stopped: 0 },
     ],
     defeated_by: [
-      { id: "dragon", tier: 3, n: 3 },
-      { id: "hornet_swarm", tier: 2, n: 2 },
-      { id: "golem", tier: 2, n: 2 },
-      { id: "skeleton", tier: 1, n: 1 },
+      { id: "dragon", cause: "monster", tier: 3, n: 3 },
+      { id: "hornet_swarm", cause: "monster", tier: 2, n: 2 },
+      { id: "", cause: "poison", tier: 0, n: 1 },
+      { id: "golem", cause: "monster", tier: 2, n: 1 },
+      { id: "blood_pact", cause: "item_cost", tier: 0, n: 1 },
     ],
+    closed_tab: 3,
+    no_out: { checked: 8, none_left: 3, rate: 37.5 },
   },
   players: {
     total: 9,
@@ -449,6 +452,19 @@ function drawCards() {
   }
 }
 
+// What a "What ended the run" row is called. `cause` is missing on summaries from an older worker.
+function causeLabel(m) {
+  const item = m.id ? nameOf(m.id, "item") : "";
+  switch (m.cause) {
+    case "poison": return { label: "Poison", tip: "Poison ticked the last HP away." };
+    case "item_cost": return { label: "Cost of " + (item || "an item"), tip: "Using this item cost the last HP." };
+    case "curse": return { label: "Curse: " + (item || "?"), tip: "A Curse in hand did it." };
+    case "bleed": return { label: "Lost HP, no source named", tip: "HP lost outside an attack, with no item or monster to name." };
+    case "unknown": return { label: "Not in a fight", tip: "The game could not say." };
+    default: return { label: m.id ? nameOf(m.id, "monster") : "Not in a fight", tip: "The monster that took the last HP." };
+  }
+}
+
 function drawEnds() {
   const board = $("board");
   board.className = "board wide";
@@ -464,6 +480,8 @@ function drawEnds() {
     if (o.key === "win" && !out.win) continue;
     tiles.appendChild(tile(String(out[o.key] || 0), o.label.toLowerCase(), total ? fmt((100 * (out[o.key] || 0)) / total) + " of runs" : ""));
   }
+  const noOut = runs.no_out || {};
+  if (tiles.children.length < 5 && noOut.checked) tiles.appendChild(tile(fmt(noOut.rate), "defeats with no item left to try", noOut.none_left + " of " + noOut.checked));
   if (tiles.children.length < 5) tiles.appendChild(tile(String(tutN), "tutorial plays", "not counted as runs"));
 
   const where = runs.where_end || [];
@@ -516,24 +534,29 @@ function drawEnds() {
   clear.appendChild(clearRows);
   board.appendChild(clear);
 
-  const foes = panel("Fighting when defeated", "The monster the player was fighting when the run ended in defeat. The game does not report the killing blow yet, so this is the fight they were in.");
+  const foes = panel("What ended the run", "What took the last HP: a monster, Poison, an item's own cost, or a Curse. Plays from older builds only said which fight the player was in, so those count as that monster.");
   const foeRows = el("div", "srows");
   const by = runs.defeated_by || [];
   const top = Math.max(1, ...by.map((m) => m.n));
   for (const m of by) {
-    const rank = MONSTER_TIER_NAME[rankOf(m, "monster")] || "";
-    const label = m.id ? nameOf(m.id, "monster") : "Not in a fight";
+    const what = causeLabel(m);
+    const rank = m.cause === "monster" || !m.cause ? MONSTER_TIER_NAME[rankOf(m, "monster")] || "" : "";
     foeRows.appendChild(simpleRow(
-      label, m.n, top, count(m.n, "defeat", "defeats"),
-      `<b>${esc(label)}${rank ? " (" + rank + ")" : ""}</b><br>${count(m.n, "run", "runs")} ended in defeat during this fight.`,
-      ART[m.id]
+      what.label, m.n, top, count(m.n, "defeat", "defeats"),
+      `<b>${esc(what.label)}${rank ? " (" + rank + ")" : ""}</b><br>${count(m.n, "run", "runs")} ended this way. ${what.tip}`,
+      m.id ? ART[m.id] : ""
     ));
   }
   if (!by.length) foes.appendChild(el("p", "empty", "No defeats yet."));
   foes.appendChild(foeRows);
+  const no = runs.no_out || {};
+  if (no.checked) {
+    foes.appendChild(el("p", "note", "No item left to try: " + fmt(no.rate) + " of defeats (" + no.none_left + " of " + no.checked + "). Every item in hand was spent, a Curse, or Unplayable when they fell. A cheap look, not a search: an item still in hand does not mean it could have saved them."));
+    foes.appendChild(el("p", "note", " "));
+  }
   board.appendChild(foes);
 
-  const how = panel("How runs ended", "All finished runs. Quit mid-run means the game was closed, or a new run started, with the run unfinished.");
+  const how = panel("How runs ended", "All finished runs. Quit mid-run means the game was closed, or a new run started, with the run unfinished." + (runs.closed_tab ? " " + count(runs.closed_tab, "run was", "runs were") + " left by closing the tab, as the game reported the next time it opened." : ""));
   const howRows = el("div", "srows");
   for (const o of OUTCOMES) {
     const n = out[o.key] || 0;

@@ -117,7 +117,7 @@ Open `playtest/telemetry.html` in Zen, paste the Worker URL and the shared token
 What the dashboard shows:
 
 - **Survive / Popularity / Keep** — one bar per card, grouped by rank (items Common / Uncommon / Rare, monsters Minion / Elite / Boss).
-- **Where runs end** — how runs ended (defeated, left for home, quit mid-run), which dungeon number they ended in, how often each dungeon is cleared, and the monster the player was fighting when defeated.
+- **Where runs end** — how runs ended (defeated, left for home, quit mid-run), which dungeon number they ended in, how often each dungeon is cleared, what ended each defeat (a monster, Poison, an item's own cost, or a Curse), and the share of defeats with no item left to try. A run left by closing the tab is reported by the game the next time it opens (`run_end` with `outcome: "closed"`).
 - **Players** — runs started per player, how many started a second run, how many came back another time, session length.
 
 The Worker reads these event names: `run_start`, `run_end`, `dungeon_cleared`, `funnel` (step `dungeon_enter`), `draft_offered`, `draft_picked`, `fight_start`, `item_used`, plus the older `draft_trial` and `dungeon_end` so stored history still counts. The counting lives in `telemetry-summary.js`; the full list of events and their fields is at the top of that file.
