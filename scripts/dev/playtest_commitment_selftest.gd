@@ -199,11 +199,10 @@ func _run() -> void:
 	## --- Hub public-build hide contract (source) ---
 	var hub_src := FileAccess.get_file_as_string("res://scripts/playtest_hub.gd")
 	failed = _check(rows, failed, "hub.hide_middle_src",
-		hub_src.find("has_feature(\"playtest\")") >= 0
-		and hub_src.find("has_feature(\"editor\")") >= 0
+		hub_src.find("return DevFlag.on()") >= 0
 		and hub_src.find("_btn_mid") >= 0
 		and hub_src.find("middle_progress_allowed") >= 0,
-		"open_hub must hide Middle Progress in exported playtest") or failed
+		"open_hub must hide Middle Progress in every exported build") or failed
 
 	## --- Title menu states (no save / save / after start-over) ---
 	var vis_new: Dictionary = HUB.menu_visibility(false, false)

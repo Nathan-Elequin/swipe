@@ -9834,7 +9834,9 @@ func _upgrade_two_openers() -> void:
 
 
 func _open_petitioner() -> void:
-	if _empty_count() <= 0:
+	## The old draft's door (THE DOOR, passes, the four freeloaders) is not part of the
+	## campaign. No campaign path opens it; outside editor play it never can.
+	if _empty_count() <= 0 or not DevFlag.on():
 		_finish_mill()
 		return
 	_draw_offer()
