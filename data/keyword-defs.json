@@ -86,7 +86,7 @@
   },
   "bounty": {
     "title": "Bounty",
-    "body": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
+    "body": "An Item that asks you to Defeat a named Enemy. Once done, Use it to Draw 1 Item, or to Defeat the Bounty Hunter while you face them.",
     "player_show": true
   },
   "decay": {

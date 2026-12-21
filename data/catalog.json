@@ -5801,7 +5801,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
+			"ability": "Defeat the named Enemy to complete this Bounty. Then Use it to Draw 1 Item. If you face the Bounty Hunter, it Defeats the Bounty Hunter instead.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7768,7 +7768,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Deals you 2 Atk dmg you when it takes Atk dmg",
+			"log_hint": "When I take Attack damage, I Attack you for 2",
 			"mode_pool": "all",
 			"name": "Needleback",
 			"notes": "Portrait is a 0x72 wogol stand-in until a porcupine/toad tile exists.",
@@ -8899,7 +8899,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I lose HP, I die. When I am Defeated. My Neighbors gain HP equal to my remaining HP.",
+			"ability": "When I lose HP, I die. When I die or am Defeated, my Neighbors gain HP equal to my remaining HP.",
 			"atk": {
 				"base": 0
 			},
@@ -9269,7 +9269,7 @@
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "If you Use this, Keep it and Discard all other Items with Decay.",
+			"reminder": "When you Spin me, I Decay up to two of your Items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
