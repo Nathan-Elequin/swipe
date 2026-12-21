@@ -303,6 +303,7 @@ check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every 
 check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules
 check_gd undo_why_selftest.gd UNDO_WHY_OK strict                # the word under a grey Undo
 check_gd lever_progress_selftest.gd LEVER_PROGRESS_OK strict      # next lever: finds still needed, what climbing home adds
+check_gd playtest_board_selftest.gd PLAYTEST_BOARD_OK strict      # public board of playtesters: one player's line
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

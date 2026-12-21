@@ -17,6 +17,11 @@ export function fakeDb() {
       throw new Error("fake db: unexpected statement: " + sql);
     },
     async all() {
+      const b = /WHERE name = \? AND is_test = 0 ORDER BY id DESC LIMIT (\d+)/i.exec(sql);
+      if (b) {
+        const wanted = rows.filter((r) => r.name === args[0] && !r.is_test);
+        return { results: wanted.reverse().slice(0, Number(b[1])) };
+      }
       const m = /FROM telemetry_events ORDER BY id DESC LIMIT (\d+)/i.exec(sql);
       if (!m) throw new Error("fake db: unexpected query: " + sql);
       return { results: rows.slice().reverse().slice(0, Number(m[1])) };

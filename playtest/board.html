@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spinheritance playtesters</title>
+<style>
+  :root {
+    --bg: #1a1612;
+    --ink: #f3e6c8;
+    --muted: #b9a88a;
+    --card: #241e18;
+    --slot: #3a3027;
+    --full: #d9b25a;
+    --code: #b6e0c0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 Georgia, "Times New Roman", serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 24px 8px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p { margin: 0; color: var(--muted); max-width: 52em; }
+  a { color: var(--full); }
+  .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding: 16px 24px 32px; align-items: start; }
+  .card { background: var(--card); border-radius: 10px; padding: 12px 14px; border-left: 4px solid #7b93d6; }
+  .card.has-code { border-left-color: #6fbf80; }
+  .name { font-size: 19px; font-weight: bold; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .code { color: var(--code); font-size: 14px; margin: 0 0 6px; }
+  .areas { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 2px 0; }
+  .row .area { width: 9.5em; color: var(--muted); }
+  .row.locked .area { opacity: 0.5; }
+  .pips { display: flex; gap: 3px; }
+  .pip { width: 14px; height: 14px; border-radius: 3px; background: var(--slot); }
+  .pip.on { background: var(--full); }
+  .empty { color: var(--muted); font-style: italic; padding: 8px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spinheritance playtesters</h1>
+  <p>Everyone helping test the game who picked a nickname. You show up here once you pick one in the game's Settings. Clear it and you are gone again.</p>
+  <p><a href="https://nathan-elequin.itch.io/spinheritance-playtest">Play the playtest on itch</a></p>
+</header>
+<p class="empty" id="status">Loading the board...</p>
+<div class="board" id="board"></div>
+<script>
+// Reads the playtest inbox's public board: nickname and progress only, and only for
+// players who set a nickname. Add ?worker=https://... to point at another inbox.
+const WORKER = new URLSearchParams(location.search).get("worker")
+  || "https://swipe-playtest-inbox.vaelequin.workers.dev";
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function card(p) {
+  const c = el("section", "card" + (p.has_code ? " has-code" : ""));
+  c.appendChild(el("h2", "name", p.nickname));
+  if (p.has_code) c.appendChild(el("p", "code", "Cleared the Shadow Abyss. Holds a victory code."));
+  const opened = p.areas.length;
+  c.appendChild(el("p", "areas", opened === 1 ? "1 area opened" : opened + " areas opened"));
+  for (const cab of p.cabinets) {
+    const row = el("div", "row" + (p.areas.includes(cab.area) ? "" : " locked"));
+    row.appendChild(el("span", "area", cab.area));
+    const pips = el("span", "pips");
+    for (let i = 0; i < cab.of; i++) pips.appendChild(el("span", "pip" + (i < cab.have ? " on" : "")));
+    row.appendChild(pips);
+    row.appendChild(el("span", "", cab.have + " of " + cab.of));
+    row.title = cab.area + " cabinet: " + cab.have + " of " + cab.of;
+    c.appendChild(row);
+  }
+  return c;
+}
+
+async function load() {
+  const status = document.getElementById("status");
+  const board = document.getElementById("board");
+  try {
+    const res = await fetch(WORKER.replace(/\/$/, "") + "/?view=board");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const players = Array.isArray(data.players) ? data.players : [];
+    board.replaceChildren(...players.map(card));
+    status.textContent = players.length
+      ? players.length + (players.length === 1 ? " playtester" : " playtesters")
+      : "Nobody here yet. Pick a nickname in the game and you will be the first.";
+  } catch (e) {
+    status.textContent = "The board could not load right now. Try again in a bit.";
+  }
+}
+load();
+</script>
+</body>
+</html>

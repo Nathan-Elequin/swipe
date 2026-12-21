@@ -329,4 +329,83 @@ test("buying answers are found under any key that mentions them", () => {
   assert.deepEqual(feedbackAnswers({ price_ok: "$5", why_over_others: "Fast" }), { buy: "$5", why: "Fast" });
   assert.deepEqual(feedbackAnswers({ answers: { fun: "yes" } }), { buy: "", why: "" });
   assert.deepEqual(feedbackAnswers({}), { buy: "", why: "" });
+
+// The public board of playtesters: only nickname and progress, only for players with a
+// nickname, newest line per player, no token needed to read it.
+async function board(db) {
+  const res = await worker.fetch(new Request(URL_BASE + "?view=board"), { PLAYTEST_TOKEN: TOKEN, TIER_DB: db });
+  return { status: res.status, data: await res.json() };
+}
+
+const progress = (nickname, areas, filled, hasCode, extra = {}) => ({
+  nickname,
+  areas,
+  cabinets: ["Verdant Hollow", "Crystal Cavern"].map((area, i) => ({ area, have: filled[i] || 0, of: 5 })),
+  has_code: hasCode,
+  ...extra,
+});
+
+const sendBoard = (db, anon, props, opts = {}) =>
+  call(db, "POST", "", {
+    kind: "telemetry",
+    anon_id: anon,
+    session_id: "s-" + anon,
+    source: opts.editor ? "editor" : "export",
+    is_test: Boolean(opts.editor),
+    build: "Web wasm32",
+    events: [{ t: 1, name: "board_progress", props }],
+  });
+
+test("the board shows only nicknamed players, and only their progress", async () => {
+  const db = await loadedDb();
+  await sendBoard(db, "anon-pip", progress("Pip", ["Verdant Hollow"], [3], false));
+  await sendBoard(db, "anon-pip", progress("Pip", ["Verdant Hollow", "Crystal Cavern"], [5, 1], false, { secret: "x" }));
+  await sendBoard(db, "anon-quiet", progress("", ["Verdant Hollow"], [5], false));
+  await sendBoard(db, "anon-gone", progress("Gone", ["Verdant Hollow"], [2], false));
+  await sendBoard(db, "anon-gone", progress("", ["Verdant Hollow"], [2], false));
+  await sendBoard(db, "anon-hero", progress("Hero", ["Verdant Hollow", "Crystal Cavern"], [5, 5], true));
+  await sendBoard(db, "anon-nathan", progress("Nathan", ["Verdant Hollow"], [5], true), { editor: true });
+
+  const res = await worker.fetch(new Request(URL_BASE + "?view=board"), { PLAYTEST_TOKEN: TOKEN, TIER_DB: db });
+  assert.equal(res.status, 200, "no token needed");
+  const { players } = await res.json();
+  assert.deepEqual(players.map((p) => p.nickname), ["Hero", "Pip"]);
+  assert.deepEqual(players[1], {
+    nickname: "Pip",
+    areas: ["Verdant Hollow", "Crystal Cavern"],
+    cabinets: [
+      { area: "Verdant Hollow", have: 5, of: 5 },
+      { area: "Crystal Cavern", have: 1, of: 5 },
+    ],
+    has_code: false,
+  });
+  assert.equal(players[0].has_code, true);
+  const text = JSON.stringify(players);
+  assert.ok(!text.includes("anon-"), "no player ids leak");
+  assert.ok(!text.includes("secret"), "no other fields leak");
+});
+
+test("the board cleans what it is sent", async () => {
+  const db = fakeDb();
+  await sendBoard(db, "anon-x", {
+    nickname: "  A\nvery   long nickname that goes on and on  ",
+    areas: ["Verdant Hollow", 7, ""],
+    cabinets: [{ area: "Verdant Hollow", have: 500, of: "5" }, null],
+    has_code: "yes",
+  });
+  const { status, data } = await board(db);
+  assert.equal(status, 200);
+  assert.equal(data.players.length, 1);
+  const p = data.players[0];
+  assert.ok(p.nickname.length <= 24);
+  assert.ok(!p.nickname.includes("\n"));
+  assert.deepEqual(p.areas, ["Verdant Hollow", "7"]);
+  assert.deepEqual(p.cabinets, [{ area: "Verdant Hollow", have: 99, of: 5 }]);
+  assert.equal(p.has_code, false);
+});
+
+test("an empty board is an empty list", async () => {
+  const { status, data } = await board(fakeDb());
+  assert.equal(status, 200);
+  assert.deepEqual(data, { players: [] });
 });
