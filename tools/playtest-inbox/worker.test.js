@@ -167,6 +167,24 @@ test("the worker counts the events the game sends today", async (t) => {
   });
 });
 
+test("a flood of automated editor starts does not hide real plays", async () => {
+  const db = await loadedDb();
+  const before = (await call(db, "GET", "?view=telemetry")).data;
+  const beforeTest = (await call(db, "GET", "?view=telemetry&test=1")).data;
+  for (let i = 0; i < 5000; i += 1) {
+    db.rows.push({
+      id: db.rows.length + 1, received_at: new Date().toISOString(), anon_id: "bot" + i, session_id: "bot" + i,
+      source: "editor", build: "", is_test: 1, name: "session_start", t_client: 1, payload: "{}",
+    });
+  }
+  const live = (await call(db, "GET", "?view=telemetry")).data;
+  assert.deepEqual(live.counts, before.counts);
+  assert.equal(live.runs.total, before.runs.total);
+  const withTest = (await call(db, "GET", "?view=telemetry&test=1")).data;
+  assert.deepEqual(withTest.counts, beforeTest.counts);
+  assert.ok(withTest.counts.fight_start > 0);
+});
+
 test("a run whose last event is minutes old counts as still being played", () => {
   const at = "2026-12-01T12:00:00.000Z";
   const rows = [

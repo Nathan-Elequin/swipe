@@ -1274,7 +1274,12 @@ func _tex(path: String) -> Texture2D:
 
 
 func _authoring() -> bool:
-	return DevFlag.on() or SHOT_CLI.enabled(OS.get_cmdline_user_args()) or _covering_cli_ids() != "" or _scenarios_cli_ids() != ""
+	return DevFlag.on() or _staged_run()
+
+
+## Started from the command line to pose cards or take pictures: nobody is playing.
+func _staged_run() -> bool:
+	return SHOT_CLI.enabled(OS.get_cmdline_user_args()) or _covering_cli_ids() != "" or _scenarios_cli_ids() != ""
 
 
 ## Any card that is not retired and has no picture of any kind gets the stand-in tile,
@@ -4430,6 +4435,9 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	_area_rule_enter()
 	dungeon_index = 1 if endless else index + 1
 	dungeons_cleared = 0
+	_telem("run_start", {"mode": "endless" if endless else "campaign", "hp": hp, "n": dungeon_index})
+	## Later dungeons send this from _delve_continue; the first one has to send its own.
+	_telem("funnel", {"step": "dungeon_enter", "n": dungeon_index, "endless": endless})
 	if endless:
 		_endless_hud_show(true)
 	else:
@@ -12982,7 +12990,9 @@ func _playtest_intro_fab(on: bool) -> void:
 func _telem(event_name: String, props: Dictionary = {}) -> void:
 	if playtest_telemetry == null:
 		return
-	if phase == "devtest" or _authoring():
+	## Not _authoring(): that is always true in the editor, and it threw away every event of
+	## an F5 play except the session start. F5 plays are sent, marked as test plays.
+	if phase == "devtest" or _staged_run():
 		return
 	playtest_telemetry.capture(event_name, props)
 

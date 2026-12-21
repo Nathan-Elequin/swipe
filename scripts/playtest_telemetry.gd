@@ -27,6 +27,7 @@ func setup() -> void:
 	_load_cfg()
 	_enabled = (
 		PlaytestFlag.on()
+		and not automated()
 		and bool(_cfg.get("telemetry", false))
 		and str(_cfg.get("url", "")).strip_edges() != ""
 	)
@@ -100,6 +101,16 @@ func _notification(what: int) -> void:
 		_beacon_flush()
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		flush()
+
+
+## True when a script or a windowless process started the game, not a person. Each of those
+## starts used to report a session, thousands of them, and they buried the real plays.
+static func automated() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return true
+	## `godot --script x.gd` runs its own main loop, which carries that script.
+	var loop := Engine.get_main_loop()
+	return loop != null and loop.get_script() != null
 
 
 func _load_cfg() -> void:

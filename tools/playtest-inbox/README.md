@@ -110,7 +110,9 @@ F2 **Send** on the ranking board posts `kind: "ranks"`. The Worker stores that i
 
 ## Silent telemetry (picks, fights, wins)
 
-The same Worker also stores quiet events (`kind: "telemetry"`) in D1. The game only sends them when `data/playtest-inbox.json` has `"telemetry": true`. F5 is marked test and stays out of the live tables. Friends never see a prompt.
+The same Worker also stores quiet events (`kind: "telemetry"`) in D1. The game only sends them when `data/playtest-inbox.json` has `"telemetry": true`. F5 is marked test and stays out of the live tables. Self-tests, the play-test bot and anything else run headless or with `--script` send nothing. Friends never see a prompt.
+
+The read side changes only when the Worker is deployed again (`npx wrangler deploy` in this folder). If the dashboard shows nothing but `session_start`, or ignores the row count you pick, the deployed Worker is older than this folder.
 
 Open `playtest/telemetry.html` in Zen, paste the Worker URL and the shared token, Load live.
 

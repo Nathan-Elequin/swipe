@@ -4,7 +4,7 @@
 // Events the game sends today (scripts/main.gd `_telem(` calls):
 //   session_start   { web, editor }
 //   mode            { step, kind }
-//   run_start       { mode, hp }
+//   run_start       { mode: "campaign" | "endless" | "latest", hp, n? }   n is the dungeon the outing starts in
 //   funnel          { step, n?, endless?, kind?, walk_in? }   step "dungeon_enter" carries the dungeon number
 //   draft_offered   { kind: "challenge" | "starter" | "mill", offered: [card ids] }
 //   draft_picked    { id, kind: "item" | "monster", offered: [card ids], slot? }
