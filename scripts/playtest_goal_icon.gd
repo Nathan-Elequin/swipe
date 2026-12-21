@@ -152,7 +152,8 @@ func _build() -> void:
 	wsb.content_margin_right = 12
 	wsb.content_margin_top = 4
 	wsb.content_margin_bottom = 4
-	_words_panel.add_theme_stylebox_override("panel", wsb)
+	_words_panel.add_theme_stylebox_override("panel", _paper_or(wsb))
+	_words_panel.texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(_words_panel)
 	_words = Label.new()
 	_words.name = "GoalWordsLabel"
@@ -161,7 +162,7 @@ func _build() -> void:
 	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_words.max_lines_visible = 2
 	_words.add_theme_font_size_override("font_size", 14)
-	_words.add_theme_color_override("font_color", COL_BODY)
+	_words.add_theme_color_override("font_color", _ink_or(COL_BODY))
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists(FONT_SEMI):
 		_words.add_theme_font_override("font", load(FONT_SEMI) as Font)
@@ -195,7 +196,8 @@ func _build() -> void:
 	tsb.content_margin_right = 18
 	tsb.content_margin_top = 14
 	tsb.content_margin_bottom = 14
-	_ticker.add_theme_stylebox_override("panel", tsb)
+	_ticker.add_theme_stylebox_override("panel", _paper_or(tsb))
+	_ticker.texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(_ticker)
 
 	var hbox := HBoxContainer.new()
@@ -244,13 +246,13 @@ func _build() -> void:
 	tip_sb.content_margin_right = 12
 	tip_sb.content_margin_top = 8
 	tip_sb.content_margin_bottom = 8
-	_tip.add_theme_stylebox_override("panel", tip_sb)
+	_tip.add_theme_stylebox_override("panel", _paper_or(tip_sb))
 	add_child(_tip)
 	_tip_body = Label.new()
 	_tip_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip_body.custom_minimum_size = Vector2(412, 0)
 	_tip_body.add_theme_font_size_override("font_size", 14)
-	_tip_body.add_theme_color_override("font_color", COL_BODY)
+	_tip_body.add_theme_color_override("font_color", _ink_or(COL_BODY))
 	_tip_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.add_child(_tip_body)
 
@@ -448,3 +450,26 @@ func _process(delta: float) -> void:
 		_ring.modulate = Color(a, a, a, 1.0)
 	elif _ring:
 		_ring.modulate = Color.WHITE
+
+
+## Polish (batch 4): goal words plate and progress ticker on the shared wood-framed parchment.
+## Same rects. Look only.
+const GOAL_PAPER := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+
+func _paper_or(flat: StyleBox) -> StyleBox:
+	if not ResourceLoader.exists(GOAL_PAPER):
+		return flat
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(GOAL_PAPER) as Texture2D
+	sb.texture_margin_left = 12
+	sb.texture_margin_right = 12
+	sb.texture_margin_top = 12
+	sb.texture_margin_bottom = 12
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+func _ink_or(c: Color) -> Color:
+	return Color("3a2414") if ResourceLoader.exists(GOAL_PAPER) else c
