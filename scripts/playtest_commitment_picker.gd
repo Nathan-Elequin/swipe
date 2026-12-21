@@ -313,7 +313,7 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	var vignette := TextureRect.new()
 	vignette.name = "Vignette"
 	vignette.texture = _tex("res://assets/ui/title/picker/card_vignette_%s.png" % str(spec.get("id", "quick")))
-	vignette.texture_filter = TEXTURE_FILTER_NEAREST
+	vignette.texture_filter = TEXTURE_FILTER_LINEAR  # art batch 4: 800x448 painted vignettes shown at half size
 	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	vignette.position = Vector2(20, 12)

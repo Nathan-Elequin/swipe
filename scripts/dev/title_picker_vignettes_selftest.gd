@@ -82,7 +82,7 @@ func _check_assets(rows: Array, failed: bool) -> bool:
 	for id in ["quick", "deeper", "big"]:
 		var p: String = VIGNETTE_PATHS[id]
 		var sz := _tex_size(p)
-		failed = _check(rows, failed, "asset.size.%s" % id, sz == Vector2i(200, 112), str(sz)) or failed
+		failed = _check(rows, failed, "asset.size.%s" % id, sz == Vector2i(800, 448), str(sz)) or failed
 		failed = _check(rows, failed, "asset.filter.%s" % id, _import_filter_off(p), "") or failed
 		failed = _check(rows, failed, "asset.opaque.%s" % id, _opaque_bbox_nonempty(p), "") or failed
 	return failed
