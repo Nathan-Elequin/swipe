@@ -48,6 +48,7 @@ const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
+const ITEM_RECORD := preload("res://scripts/item_record.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const MONSTER_STATES := preload("res://scripts/monster_states.gd")
 const BOSS_RULES := preload("res://scripts/boss_rules.gd")
@@ -11765,12 +11766,21 @@ func _outing_note_moment(kind: String) -> void:
 func _outing_note_used(it: Dictionary) -> void:
 	if _outing_open() and int(it.get("uid", -1)) >= 0:
 		(_outing["used"] as Dictionary)[str(int(it.get("uid", -1)))] = true
+		## Counted for the item's journal page once the use really goes through.
+		_outing["use_id"] = str(it.get("card_id", ""))
+
+
+## An item use went through (the same moment "items this fight" counts it).
+func _outing_note_use_done() -> void:
+	if _outing_open() and str(_outing.get("use_id", "")) != "":
+		ITEM_RECORD.bump(_outing, str(_outing.get("use_id", "")), "used")
+		_outing.erase("use_id")
 
 
 ## What is in the hand right now, as the journal will remember it: names, which are new
 ## finds, how many, and whether a Rare is still untouched. Tokens never come home.
 func _outing_hand() -> Dictionary:
-	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": ""}
+	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": "", "ids": []}
 	var used: Dictionary = _outing.get("used", {})
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -11785,6 +11795,7 @@ func _outing_hand() -> Dictionary:
 			nm = str(items_by_id.get(cid, {}).get("name", cid))
 		nm = _title_case(nm)
 		(out["items"] as Array).append(nm)
+		(out["ids"] as Array).append(cid)
 		var on_board: bool = home_cabin != null and home_cabin.has_method("is_cabinet_claimed") and home_cabin.is_cabinet_claimed(cid)
 		if not on_board:
 			(out["new"] as Array).append(nm)
@@ -11873,6 +11884,12 @@ func _outing_close(outcome: String) -> void:
 			home_cabin.note_monster_record(_outing)
 		home_cabin.add_run_record(rec)
 	_postcard_pending = rec
+	## Each item's journal page: uses this outing, and what came home.
+	if home:
+		for cid in hand.get("ids", []):
+			ITEM_RECORD.bump(_outing, str(cid), "home")
+	if home_cabin != null and home_cabin.has_method("note_item_record"):
+		home_cabin.note_item_record(_outing)
 	_telem("outing_end", {
 		"outcome": str(rec["outcome"]),
 		"dungeons": dungeons_cleared,
@@ -31509,6 +31526,7 @@ func _commit_after_item_use() -> void:
 	if not _after_item_use_armed:
 		return
 	_after_item_use_armed = false
+	_outing_note_use_done()
 	items_used_this_combat += 1
 	## Counting Beads (retired) still share beads_step. Live Abacus advances per card.
 	beads_step = (beads_step % BEADS_CYCLE) + 1

@@ -45,6 +45,7 @@ const BRAG := preload("res://scripts/cabin/brag_meter.gd")
 const HANDOUT_CODES := preload("res://scripts/cabin/handout_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
+const ITEM_RECORD := preload("res://scripts/item_record.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const MONSTER_RECORD := preload("res://scripts/monster_record.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
@@ -66,6 +67,8 @@ var swiped: Dictionary = {}
 var new_unseen: Dictionary = {}
 ## Card ids the player has actually used in combat. Clears the hotbar new-star.
 var used: Dictionary = {}
+## Your history with each item: times used, times brought home (scripts/item_record.gd).
+var item_record: Dictionary = {}
 var intro_seen: bool = false
 var intro_pack: int = 1
 var nib_first_done: bool = false
@@ -367,6 +370,17 @@ func note_used(id: String) -> void:
 	## Seen/used data stay compatible — using an item also counts as seen.
 	seen[sid] = true
 	_save()
+
+
+## An outing has ended: add its uses and items brought home.
+func note_item_record(tally: Dictionary) -> void:
+	item_record = ITEM_RECORD.merge(item_record, tally)
+	_save()
+
+
+## The line under an item in the journal: times used, times brought home.
+func item_record_line(item_id: String) -> String:
+	return ITEM_RECORD.line(item_record, item_id)
 
 
 func is_used(id: String) -> bool:
@@ -4234,6 +4248,7 @@ func _apply_defaults() -> void:
 	bests = RUN_BESTS.clean({})
 	dare_current = ""
 	dare_stamps = {}
+	item_record = {}
 	tutorial_short = false
 
 
@@ -4395,6 +4410,11 @@ func _read_v2(parsed: Dictionary) -> void:
 	dare_current = str(parsed.get("dare_current", ""))
 	if not RUN_DARES.exists(dare_current):
 		dare_current = ""
+	## A save from before the item history was kept starts from what its outings show.
+	if parsed.has("item_record"):
+		item_record = ITEM_RECORD.clean(parsed.get("item_record"))
+	else:
+		item_record = ITEM_RECORD.seed_from_history(run_history, catalog.get("items", []))
 	dare_stamps = {}
 	var ds: Variant = parsed.get("dare_stamps", {})
 	if typeof(ds) == TYPE_DICTIONARY:
@@ -4476,6 +4496,7 @@ func _save() -> void:
 	data["daily_last"] = daily_last
 	data["dare_current"] = dare_current
 	data["dare_stamps"] = dare_stamps
+	data["item_record"] = item_record
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
