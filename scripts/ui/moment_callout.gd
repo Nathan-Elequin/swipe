@@ -60,11 +60,12 @@ func setup() -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", 24)
 	_label.add_theme_color_override("font_color", Color("f3dc9a"))
+	_label.add_theme_color_override("font_outline_color", Color("100e0c"))
 	if _paper:
 		_label.add_theme_color_override("font_color", Color("3a2414"))
 		_label.add_theme_constant_override("outline_size", 0)
-	_label.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_label.add_theme_constant_override("outline_size", 3)
+	else:
+		_label.add_theme_constant_override("outline_size", 3)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_label)
