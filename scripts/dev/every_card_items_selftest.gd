@@ -16,7 +16,7 @@ const NOTHING_EXPECTED := {
 }
 
 ## The fight an item is used in when the plain one does not suit it.
-## Keys: hp, blk, face (monster to face), face_hp, face_atk, hand (the other items held),
+## Keys: hp, blk, face (monster to face), side (the monsters beside it), face_hp, face_atk, hand (the other items held),
 ## deck (fight inside a dungeon with monsters still waiting), use_first (items used
 ## before it), move_left_first, last_spun_atk, item (values set on the item itself).
 const SCENES := {
@@ -50,6 +50,8 @@ const SCENES := {
 	},
 	## Cube Curse needs facing HP strictly below its HP (default 5); plain Golem is 7.
 	"gelatinous_cube_curse": {"face_hp": 4},
+	## It Silences a Neighbor, so a Neighbor needs an ability to Silence. The plain ones have none.
+	"wand_of_nope": {"side": "bandit"},
 }
 
 var lib
@@ -88,7 +90,8 @@ func _one(id: String) -> void:
 	hand.append_array(scene.get("hand", ["shield", "double_axe"]))
 	hand.append(id)
 	var face: String = str(scene.get("face", LIB.PLAIN_A))
-	if not lib.stage([face, LIB.PLAIN_B, LIB.PLAIN_A, LIB.PLAIN_B, LIB.PLAIN_A, LIB.PLAIN_B], face, hand):
+	var side: String = str(scene.get("side", LIB.PLAIN_B))
+	if not lib.stage([face, side, LIB.PLAIN_A, LIB.PLAIN_B, LIB.PLAIN_A, side], face, hand):
 		lib.fail(id, "the fight could not be staged")
 		return
 	main.hp = int(scene.get("hp", 4))

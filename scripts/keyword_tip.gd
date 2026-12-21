@@ -761,7 +761,9 @@ func _pulse_then_open_star() -> void:
 	if _tween:
 		_tween.kill()
 	if not is_inside_tree():
-		call_deferred("_pulse_then_open_star")
+		## Wait to be put on screen; asking again with call_deferred would never end.
+		if not tree_entered.is_connected(_pulse_then_open_star):
+			tree_entered.connect(_pulse_then_open_star, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 		return
 	modulate.a = 0.0
 	visible = true

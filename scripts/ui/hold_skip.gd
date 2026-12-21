@@ -68,6 +68,9 @@ func is_armed() -> bool:
 
 ## 0..1 ring fill for a hold of `held_s` seconds. Pure, for the self-test.
 static func hold_progress(held_s: float) -> float:
+	## Said outright: (0.25 + 0.9 - 0.25) / 0.9 comes out a hair under 1.
+	if held_s >= GRACE_S + FILL_S:
+		return 1.0
 	return clampf((held_s - GRACE_S) / FILL_S, 0.0, 1.0)
 
 

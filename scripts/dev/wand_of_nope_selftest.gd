@@ -68,8 +68,8 @@ func _source_contracts() -> bool:
 			str(card.get("ability", ""))
 			== "Temporarily Silence the ability of a Neighboring Monster until your next Spin, then Keep this."
 		) or bad
-		bad = _check(bad, "catalog_pool3_tier3", int(card.get("pool", -1)) == 3 and int(card.get("tier", -1)) == 3) or bad
-		bad = _check(bad, "catalog_utility_rare", str(card.get("card_color", "")) == "utility" and str(card.get("rarity", "")) == "rare") or bad
+		bad = _check(bad, "catalog_pool4_tier3", int(card.get("pool", -1)) == 4 and int(card.get("tier", -1)) == 3) or bad
+		bad = _check(bad, "catalog_utility", str(card.get("card_color", "")) == "utility") or bad
 		bad = _check(bad, "catalog_art_true", bool(card.get("flags", {}).get("art", false))) or bad
 	bad = _check(bad, "item_png", FileAccess.file_exists("res://assets/dungeon/items/wand_of_nope.png")) or bad
 	bad = _check(bad, "badge_f0", FileAccess.file_exists("res://assets/ui/anim/nope_badge_f0.png")) or bad

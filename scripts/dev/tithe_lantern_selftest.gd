@@ -24,6 +24,7 @@ func _run() -> void:
 	if failed:
 		print("TITHE_LANTERN_FAIL")
 		quit(1)
+		return
 	print("TITHE_LANTERN_OK")
 	quit(0)
 

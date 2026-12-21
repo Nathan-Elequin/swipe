@@ -22,6 +22,7 @@ func _run() -> void:
 	if failed:
 		print("TITHE_THROW_ENDING_FAIL")
 		quit(1)
+		return
 	print("TITHE_THROW_ENDING_OK")
 	quit(0)
 

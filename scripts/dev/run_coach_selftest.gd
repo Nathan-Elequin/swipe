@@ -59,7 +59,9 @@ func _init() -> void:
 			_check("line has no long dash: " + k, line.find("—") < 0)
 			_check("target is known: " + k, COACH.target(k) in ["hand", "spin", "rules", "moves", "undo", "wheel"])
 	_check("ten is the number in the full-hand line", COACH.fallback("nib.coach.hand_full").find("Ten") >= 0)
-	_check("three Moves in the Move line", COACH.fallback("nib.coach.no_move").find("Three") >= 0)
+	## Moves carry over between dungeons (Nathan, 2026-12-15), so no line may promise a number per dungeon.
+	for move_line in ["nib.coach.no_move", "nib.coach.late_moves"]:
+		_check("no Moves-per-dungeon promise: " + move_line, COACH.fallback(move_line).find("Move") >= 0 and COACH.fallback(move_line).findn("per dungeon") < 0 and COPY.text(move_line, "").findn("per dungeon") < 0)
 	## The rest-room lesson: keep, soup, or lose the hand. Once, never in Endless or the tutorial.
 	_check("rest lesson at the first rest room", COACH.rest_due({}) == "big_choice")
 	_check("rest lesson once", COACH.rest_due({"said": {"big_choice": true}}) == "")

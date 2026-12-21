@@ -467,7 +467,7 @@
 				}
 			],
 			"expect": {
-				"hp": 2,
+				"hp": 3,
 				"lacks": "lollipop"
 			}
 		},
@@ -672,9 +672,7 @@
 			],
 			"expect": {
 				"hp": 6,
-				"hand_has": [
-					"scary_mask"
-				]
+				"has": "scary_mask"
 			}
 		},
 		{

@@ -250,11 +250,16 @@ func _boot() -> void:
 	var sheet: String = journal.outings_right_text()
 	for id in Dares.all_ids():
 		_check("the dare sheet lists %s" % id, sheet.contains(Dares.text_of(id)))
-	## Hidden: no dare sheet, no dare count, one page per outing.
+	## Hidden: no dare sheet, no dare count. One page per outing, then the Bests.
 	Dares.shown = false
 	journal.page = 1
 	journal._refresh()
-	_check("hidden: no dare sheet page", journal.outing_pages() == 1 and journal.page == 0)
+	var after_trip: String = journal.outings_right_text()
+	_check("hidden: no dare sheet page", journal.outing_pages() == 2 and after_trip.contains("Fewest Spins"))
+	for id in Dares.all_ids():
+		_check("hidden: %s is not listed" % id, not after_trip.contains(Dares.text_of(id)))
+	journal.page = 0
+	journal._refresh()
 	_check("hidden: the list has no dare count", not journal.outings_left_text().contains("dares"))
 	_check("hidden: the trip still shows", journal.outings_right_text().contains("Dungeons cleared"))
 	Dares.shown = true

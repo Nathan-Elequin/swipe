@@ -71,6 +71,10 @@ KNOWN_FILE="$ROOT/tools/qa/smoke_known_failing.txt"
 ONLY="${SMOKE_ONLY:-}"
 CHECK_TIMEOUT="${SMOKE_CHECK_SEC:-300}"
 ERROR_RE='SCRIPT ERROR|Parse Error'
+# How a self-test says "this went wrong", whichever of the house styles it uses:
+# "THING_FAIL ...", "FAIL name", "  FAIL  name", "thing_selftest: FAIL", with or without
+# Godot's own "ERROR: " in front when the test used push_error.
+FAIL_LINE_RE='^[[:space:]]*(USER )?(ERROR: )?([a-z0-9_]+: )?([A-Z0-9_]+_)?FAIL([^A-Za-z0-9_]|$)'
 
 NAMES=()
 STATES=()   # pass | FAIL | known | fixed
@@ -135,7 +139,7 @@ check_gd() {
 	elif [[ "$code" -eq 0 ]]; then
 		ok=1
 	elif [[ "$code" -eq 134 || "$code" -eq 139 ]] \
-		&& grep -qE '^[A-Z0-9_]+_OK\b' "$log" && ! grep -qE '_FAIL\b|^ *FAIL\b' "$log"; then
+		&& grep -qE '^[A-Z0-9_]+_OK\b' "$log" && ! grep -qE "$FAIL_LINE_RE" "$log"; then
 		# Godot 4.7.2 can crash while quitting after the test printed its OK line.
 		ok=1
 		note="exit $code after its OK line, known late crash"
@@ -150,6 +154,12 @@ check_gd() {
 	if [[ "$ok" -eq 1 ]] && grep -qE '^SCRIPT ERROR' "$log"; then
 		ok=0
 		note="a script crashed mid-test ($(grep -cE '^SCRIPT ERROR' "$log") in the log), so its OK line cannot be trusted"
+	fi
+	# Exit code 0 is not enough either: some tests print their own FAIL line and then quit
+	# with 0 (or quit before the code is set). Believe the line, not the exit code.
+	if [[ "$ok" -eq 1 ]] && grep -qE "$FAIL_LINE_RE" "$log"; then
+		ok=0
+		note="exit $code, but the test printed $(grep -cE "$FAIL_LINE_RE" "$log") FAIL line(s) of its own"
 	fi
 	record "$name" "$ok" "$note"
 }
@@ -166,7 +176,13 @@ check_sh() {
 	chmod +x "$script" 2>/dev/null || true
 	run_capped "$log" "$script"
 	code=$?
-	if [[ "$code" -eq 0 ]]; then record "$name" 1; else record "$name" 0 "exit $code"; fi
+	if [[ "$code" -ne 0 ]]; then
+		record "$name" 0 "exit $code"
+	elif grep -qE "$FAIL_LINE_RE" "$log"; then
+		record "$name" 0 "exit 0, but it printed $(grep -cE "$FAIL_LINE_RE" "$log") FAIL line(s) of its own"
+	else
+		record "$name" 1
+	fi
 }
 
 # ---------------------------------------------------------------- 1. import

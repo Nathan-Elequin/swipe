@@ -27,7 +27,7 @@ MONSTER_RANK = {0: "Token", 1: "Minion", 2: "Elite", 3: "Boss"}
 ITEM_RANK = {0: "Token", 1: "Common", 2: "Uncommon", 3: "Rare"}
 
 # Cards in play that are allowed to fail --check for now. Shrink, never grow quietly.
-KNOWN_NO_PICTURE = {"fairy_in_a_bottle"}
+KNOWN_NO_PICTURE = set()
 
 
 def load(rel: str):

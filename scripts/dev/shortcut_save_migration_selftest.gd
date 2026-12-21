@@ -124,6 +124,7 @@ func _run() -> void:
 	if failed:
 		print(FAIL_MARK)
 		quit(1)
+		return
 	print(OK_MARK)
 	quit(0)
 

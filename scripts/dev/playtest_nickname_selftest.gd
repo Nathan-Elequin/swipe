@@ -64,7 +64,12 @@ func _run() -> void:
 	(card.get("_edit") as LineEdit).text = "  Nib's  pal "
 	card.call("_on_save")
 	failed = _check(rows, failed, "card.saves_clean", _saved == ["Nib's pal"], str(_saved)) or failed
-	failed = _check(rows, failed, "card.closes", not bool(card.visible), "") or failed
+	## Every pop-up now shrinks away over a moment, so "closed" is asked at once and "gone" after it.
+	failed = _check(rows, failed, "card.closes", not bool(card.call("is_open")), "") or failed
+	var t0 := Time.get_ticks_msec()
+	while bool(card.visible) and Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	failed = _check(rows, failed, "card.gone", not bool(card.visible), "") or failed
 	card.call("open_card", "")
 	card.call("close_card")
 	failed = _check(rows, failed, "card.skip_saves_nothing", _saved.size() == 1, str(_saved)) or failed

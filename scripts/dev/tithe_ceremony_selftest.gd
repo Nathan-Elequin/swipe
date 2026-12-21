@@ -23,6 +23,7 @@ func _run() -> void:
 	if failed:
 		print("TITHE_CEREMONY_FAIL")
 		quit(1)
+		return
 	print("TITHE_CEREMONY_OK")
 	quit(0)
 

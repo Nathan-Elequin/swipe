@@ -17,6 +17,7 @@ func _init() -> void:
 	if failed:
 		print("PORTAL_FADE_FAIL")
 		quit(1)
+		return
 	print("PORTAL_FADE_OK")
 	quit(0)
 
@@ -105,8 +106,10 @@ func _test_no_orphan_wipe_after_land() -> bool:
 	host.add_child(seq)
 	seq.setup(cabin, null, null, null, null)
 	seq.reduce_motion = false
-	## Simulate the old bug: anonymous full-screen ColorRect left opaque.
+	## Simulate the old bug: a second full-screen fade left opaque. The sweep only takes
+	## things named as a fade or wipe: taking any full-screen rectangle hid the trophy hall.
 	var orphan := ColorRect.new()
+	orphan.name = "StrayFadeWipe"
 	orphan.color = Color("0B0706")
 	orphan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	orphan.size = Vector2(1680, 1040)

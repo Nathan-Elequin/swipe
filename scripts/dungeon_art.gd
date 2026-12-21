@@ -261,6 +261,7 @@ const ITEM_PNG := {
 	"stone_wall": "res://assets/dungeon/items/stone_wall.png",
 	"blood_chalice": "res://assets/dungeon/items/blood_chalice.png",
 	"chakram": "res://assets/dungeon/items/chakram.png",
+	"fairy_in_a_bottle": "res://assets/dungeon/items/fairy_in_a_bottle.png",
 	"signpost": "res://assets/dungeon/items/signpost.png",
 	"sling": "res://assets/dungeon/items/sling.png",
 	"spinning_top": "res://assets/dungeon/items/spinning_top.png",

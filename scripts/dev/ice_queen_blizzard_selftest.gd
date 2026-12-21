@@ -1,5 +1,6 @@
 extends SceneTree
-## Ice Queen Blizzard — catalog + On-Spin petrify-all Attack Items; Bola only on damage face.
+## Ice Queen Blizzard — catalog + On-Spin petrify-all Attack Items. Bola always Attacks
+## (reworked 2026-12-18), so it always turns to stone too.
 ## Run: godot --headless --path . --script res://scripts/dev/ice_queen_blizzard_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
@@ -20,7 +21,7 @@ func _initialize() -> void:
 	code = maxi(code, _catalog_contracts())
 	code = maxi(code, _source_wired())
 	code = maxi(code, await _petrifies_attack_skips_boot())
-	code = maxi(code, await _bola_damage_yes_silence_no())
+	code = maxi(code, await _bola_always_petrifies())
 	code = maxi(code, await _silence_stops_blizzard())
 	if code != 0:
 		print(FAIL_MARK)
@@ -51,7 +52,7 @@ func _catalog_contracts() -> int:
 		return _fail("catalog: explainer must not say ATK")
 	if int(row.get("hp_base", 0)) != 2:
 		return _fail("catalog: hp_base")
-	if int(row.get("atk_base", 0)) != 5:
+	if int(row.get("atk_base", 0)) != 4:
 		return _fail("catalog: atk_base")
 	if int(row.get("tier", 0)) != 1:
 		return _fail("catalog: tier")
@@ -96,8 +97,8 @@ func _source_wired() -> int:
 		return _fail("source: On-Spin must call Blizzard")
 	var fn_i: int = src.find("func _item_is_blizzard_attack(")
 	var body: String = src.substr(fn_i, 700)
-	if body.find('_bola_outcome() == "damage"') < 0:
-		return _fail("source: Bola must gate on damage outcome")
+	if body.find('kind == "bola"') < 0:
+		return _fail("source: Bola always counts as an Attack Item")
 	if body.find("_item_atk_score(it) >= 0") < 0:
 		return _fail("source: Attack Items use _item_atk_score")
 	var bliz_i: int = src.find("func _blizzard_petrify_attacks(")
@@ -153,8 +154,8 @@ func _petrifies_attack_skips_boot() -> int:
 	return 0
 
 
-func _bola_damage_yes_silence_no() -> int:
-	## Damage face (Ice Queen HP > bola hit) → petrify. Lethal/Silence face → leave alone.
+func _bola_always_petrifies() -> int:
+	## Bola Attacks whether or not it will also Silence her, so both faces petrify.
 	if not lib.stage(
 		["ice_queen", "goblin", "skeleton", "bandit", "wizard", "ogre"],
 		"ice_queen",
@@ -183,20 +184,21 @@ func _bola_damage_yes_silence_no() -> int:
 		return _fail("bola_sil: could not stage")
 	main = lib.main
 	iq = _find_id(main, "ice_queen")
-	## Lethal → Silence/Defeat telegraph (HP 1, bola hits for 4).
-	main.wheel[iq]["hp"] = 1
+	## She lives through Attack 3 with less HP than you: Bola also Silences.
+	main.hp = 6
+	main.wheel[iq]["hp"] = 4
 	main.wheel[iq]["spin_locked"] = true
 	var face: String = str(main._bola_outcome())
-	if face == "damage":
-		return _fail("bola_sil: expected non-damage outcome at HP 1, got damage")
+	if face != "silence":
+		return _fail("bola_sil: expected a Silence at HP 4, got %s" % face)
 	await main._blizzard_petrify_attacks()
 	bola = _hot_by_id(main, "bola")
 	var longbow: Dictionary = _hot_by_id(main, "longbow")
-	if bola.is_empty() or bool(bola.get("petrified", false)):
-		return _fail("bola_sil: Bola must stay free on Defeat/Silence face (got %s)" % face)
+	if bola.is_empty() or not bool(bola.get("petrified", false)):
+		return _fail("bola_sil: Bola should petrify when it would Silence too")
 	if longbow.is_empty() or not bool(longbow.get("petrified", false)):
 		return _fail("bola_sil: longbow should still petrify")
-	print("  ok  bola_damage_yes_silence_no")
+	print("  ok  bola_always_petrifies")
 	return 0
 
 

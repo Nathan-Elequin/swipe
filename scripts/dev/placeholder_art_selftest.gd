@@ -5,7 +5,7 @@ extends SceneTree
 ## Expect PLACEHOLDER_ART_OK.
 
 ## Live cards known to have no picture yet. Shrink this list, never grow it quietly.
-const KNOWN_MISSING := ["fairy_in_a_bottle"]
+const KNOWN_MISSING := []
 
 var failed := false
 
