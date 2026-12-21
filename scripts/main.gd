@@ -6570,6 +6570,10 @@ func _dev_apply_progress_dump(kind: String) -> void:
 			CAMPAIGN_SHELL.debug_unlock_all_pools(_campaign.rules, _campaign.state, _campaign_item_entries())
 		elif k == "deeper":
 			CAMPAIGN_SHELL.debug_unlock_deeper_path(_campaign.rules, _campaign.state, _campaign_item_entries())
+		if k == "complete" or k == "big":
+			_dev_will_jump("", false)
+		elif k == "deeper":
+			_dev_will_jump("b2", false)
 		_campaign.write()
 	if home_cabin:
 		home_cabin.items_by_id = items_by_id
@@ -11896,6 +11900,13 @@ func _will_plan() -> Array:
 				cards.append({"id": str(id), "kind": pair[0], "rank": int(card.get("tier", 1)), "pool": CAMPAIGN_SHELL.pool_for_bucket(_campaign.rules, BucketRules.of_card(card))})
 	_will_plan_cache = WILL_RULES.schedule(_campaign.rules, WILL_RULES.read_order(), cards)
 	return _will_plan_cache
+
+
+## Tester codes and developer jumps: put Grandpa's Will at a gold seal.
+func _dev_will_jump(opens: String, short: bool) -> void:
+	_campaign.state["will"] = WILL_RULES.jump(_will_plan(), opens, short)
+	_will_seen = int(_campaign.state["will"]["points"])
+	_will_stars()
 
 
 ## New items the pot in this rest room offers first.

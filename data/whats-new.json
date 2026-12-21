@@ -1,6 +1,19 @@
 {
   "notes": [
     {
+      "id": "2026-12-21",
+      "title": "Grandpa's Will",
+      "lines": [
+        "There's a scroll in the corner now. It fills a little with every monster you beat, and a lot when you bring something new home.",
+        "Each time it fills up, you get a new monster in your next dungeon and a new item in your next soup.",
+        "A gold seal opens the next area. The levers have retired.",
+        "The cabinet is a collection now: Commons, Uncommons and Rares.",
+        "You can start from any open area, except the Shadow Abyss. Its door only opens for Grandpa's Lantern, all the way from the top.",
+        "Everyone starts over for this one, so your opened areas and your cabinet are empty again. Your journal and records are safe."
+      ],
+      "you_asked": []
+    },
+    {
       "id": "2026-12-19",
       "title": "A free bowl",
       "lines": [

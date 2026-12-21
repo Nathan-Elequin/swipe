@@ -23,6 +23,14 @@ func load_all() -> void:
 	var disk: Dictionary = read_json(SAVE_PATH)
 	state = fresh_state()
 	var from_disk := not disk.is_empty()
+	## Everyone starts Grandpa's Will from nothing. A save from before it is set aside,
+	## not thrown away.
+	if from_disk and WILL.is_on(rules) and not bool(disk.get("will_started", false)):
+		_store(SAVE_PATH.get_basename() + "_before_will.json", disk)
+		state["endless_best"] = maxi(0, int(disk.get("endless_best", 0)))
+		from_disk = false
+		normalize_with_rules(rules, state)
+		write()
 	if from_disk:
 		_copy_state(disk)
 	var had_v2 := bool(state.get("migrated_board_v2", false))
@@ -44,10 +52,14 @@ func load_all() -> void:
 
 func write() -> void:
 	normalize_with_rules(rules, state)
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify(state))
+	state["will_started"] = WILL.is_on(rules)
+	_store(SAVE_PATH, state)
+
+
+static func _store(path: String, data: Dictionary) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
 
 
 static func read_json(path: String) -> Dictionary:

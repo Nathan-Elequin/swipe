@@ -4187,6 +4187,9 @@ func _load_save() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		_apply_defaults()
 		return
+	var before_will: bool = _will_on() and not bool(parsed.get("will_started", false))
+	if before_will:
+		_set_aside_for_will(parsed)
 	_raw_save = (parsed as Dictionary).duplicate(true)
 	for id in parsed.get("seen", []):
 		seen[str(id)] = true
@@ -4197,6 +4200,20 @@ func _load_save() -> void:
 		_migrate_v1()
 		return
 	_read_v2(parsed)
+
+
+## Everyone starts Grandpa's Will from nothing: an older save keeps its journal, records
+## and rooms, and loses its collection. The old file is copied next to it first.
+func _set_aside_for_will(parsed: Dictionary) -> void:
+	if _persist_writes:
+		var f := FileAccess.open(_effective_save_path().get_basename() + "_before_will.json", FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify(parsed))
+	for key in ["swiped", "used", "new_unseen", "bank_pending", "board_viewed"]:
+		parsed.erase(key)
+	parsed["board_face"] = 0
+	parsed["board_pulse_id"] = ""
+	parsed["lesson_extract_haul_said"] = false
 
 
 func _apply_defaults() -> void:
@@ -4437,6 +4454,7 @@ func _save() -> void:
 		return
 	var data: Dictionary = _raw_save.duplicate(true)
 	data["version"] = 2
+	data["will_started"] = _will_on()
 	data["seen"] = seen.keys()
 	data["swiped"] = swiped.keys()
 	data["new_unseen"] = new_unseen.keys()
@@ -5907,6 +5925,12 @@ func _on_cheat_code_submitted(code: String) -> void:
 			else:
 				_cheat_modal.show_wrong()
 		return
+	## The codes were written for cabinets; put Grandpa's Will at the matching place.
+	var at: Variant = CHEAT_CODES.WILL_AT.get(str(res.get("id", "")), null)
+	if _will_on() and at != null and _main_ref() != null:
+		_main_ref()._dev_will_jump(str(at[0]), bool(at[1]))
+		if str(res.get("action", "")) == "portal":
+			res["action"] = "reload_cabin" ## there is no lever to pull
 	if _campaign_shell.has_method("write"):
 		_campaign_shell.write()
 	sync_swiped_from_banked()

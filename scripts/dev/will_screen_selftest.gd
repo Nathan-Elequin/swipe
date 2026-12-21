@@ -41,7 +41,7 @@ func _initialize() -> void:
 	_fight(lib)
 	main._outing_note_beaten(main._make_monster("ogre"))
 	await _wait(60)
-	_check("off: no scroll", main.will_strip == null)
+	_check("off: no scroll", main.will_strip == null or main.will_strip.dock() == "off")
 	_check("off: the star still means not collected", main._item_uncollected_in_hand(main.hotbar[0]) == not main.home_cabin.is_swiped("shield"))
 
 	## --- Between fights. ---
