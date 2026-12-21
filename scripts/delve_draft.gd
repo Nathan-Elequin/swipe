@@ -104,10 +104,29 @@ func setup() -> void:
 	_reroll.visible = false
 	_reroll.text = "Reroll"
 	_reroll.custom_minimum_size = Vector2(220, 36)
-	## Same rotate icon as the Rerolls badge by the wheel.
-	if ResourceLoader.exists("res://assets/icons/rotate.svg"):
+	## Same rotate icon as the Rerolls badge by the wheel. Polish batch 4: pixel reroll token first.
+	if ResourceLoader.exists("res://assets/dungeon/home/soup/token_reroll.png"):
+		_reroll.icon = load("res://assets/dungeon/home/soup/token_reroll.png")
+		_reroll.expand_icon = false
+		_reroll.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	elif ResourceLoader.exists("res://assets/icons/rotate.svg"):
 		_reroll.icon = load("res://assets/icons/rotate.svg")
 		_reroll.expand_icon = false
+	## Polish batch 4: Reroll on the shared wooden plank. Same size. Look only.
+	if ResourceLoader.exists("res://assets/ui/button/btn_plank_normal_half.png"):
+		var keep := _reroll.custom_minimum_size
+		(load("res://scripts/ui/parchment_card.gd") as GDScript).dress_button(_reroll, 0.0, false, _reroll.get_theme_font_size("font_size"))
+		_reroll.custom_minimum_size = keep
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var psb := _reroll.get_theme_stylebox(st)
+			if psb is StyleBoxTexture:
+				psb.texture = load((psb.texture.resource_path as String).replace(".png", "_half.png")) as Texture2D
+				psb.texture_margin_left = 8
+				psb.texture_margin_right = 8
+				psb.texture_margin_top = 8
+				psb.texture_margin_bottom = 10
+				psb.content_margin_top = 4
+				psb.content_margin_bottom = 6
 	_reroll.pressed.connect(func() -> void:
 		if not _busy:
 			reroll_wanted.emit()
