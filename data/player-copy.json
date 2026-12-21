@@ -450,6 +450,13 @@
 			"where": "Training dummy choice"
 		},
 		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.lesson_again.ask",
+			"text": "We got cut off in the middle of my lesson. Want to run through it again?",
+			"where": "Continue after closing the game mid-tutorial: Nib offers the lesson again (Sure / No Thanks; No plays the first-items reveal)"
+		},
+		{
 			"author_lock": true,
 			"cat": "Cabin",
 			"draft": true,

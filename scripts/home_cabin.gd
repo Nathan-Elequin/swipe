@@ -185,6 +185,8 @@ var _dialog
 var _cutscene
 var _road_frame
 var _story_seq: int = 0
+## Nib offers an unfinished lesson again once per visit to the game, not on every room change.
+var _lesson_offer_asked: bool = false
 var _radio
 var _journal
 var _will
@@ -1204,6 +1206,9 @@ func show_menu(room: String = "main") -> void:
 		_chair_hit.mouse_filter = Control.MOUSE_FILTER_STOP
 	_hide_limp_sack()
 	_clear_stuck_cabin_fades()
+	if _lesson_cut_short():
+		if await _offer_lesson_again():
+			return
 	if _first_speech_ready():
 		await _say_first_speech()
 		await _point_map_after_first_speech()
@@ -1216,6 +1221,40 @@ func show_menu(room: String = "main") -> void:
 		call_deferred("_resume_pending_bank_if_idle")
 	else:
 		call_deferred("_maybe_play_tithe_ceremony")
+
+
+## The game was closed partway through Nib's lesson (or the road scene before it): the
+## opening has played, but the tutorial was neither finished nor skipped.
+func _lesson_cut_short() -> bool:
+	if _lesson_offer_asked or not intro_seen or not _gate_on():
+		return false
+	return visible and _dialog != null and not cutscene_playing()
+
+
+## Offer the lesson again. Yes runs the tutorial from the top; No takes the same road as
+## Skip (first items reveal, then the walk in). True when the cabin handed off.
+func _offer_lesson_again() -> bool:
+	_lesson_offer_asked = true
+	var session: int = _cabin_session
+	_dialog.say(["cabin.lesson_again.ask"], ["cabin.dummy.yes", "cabin.dummy.no"], {}, {
+		"cabin.lesson_again.ask": "We got cut off in the middle of my lesson. Want to run through it again?",
+		"cabin.dummy.yes": "Sure (Start Tutorial)",
+		"cabin.dummy.no": "No Thanks",
+	})
+	var ch: int = await _dialog.finished
+	if session != _cabin_session or not visible:
+		return true
+	if ch == 0:
+		return_room = "main"
+		tutorial_wanted.emit()
+		return true
+	if ch == 1:
+		tutorial_declined = true
+		_save()
+		road_skip_wanted.emit()
+		return true
+	## Closed without a choice: leave the cabin as it was; ask again next visit.
+	return false
 
 
 func _resume_pending_bank_if_idle() -> void:
@@ -6242,6 +6281,12 @@ func _open_will() -> void:
 func _on_nib() -> void:
 	## Road overlay owns the first-run tutorial ask. Dummy still offers tip replay.
 	## After Package E relocation, the hall hotspot also lands here.
+	## "Psst. Over here." while a lesson was cut short: clicking Nib offers it again.
+	if intro_seen and _gate_on() and _dialog != null:
+		_lesson_offer_asked = false
+		if _lesson_cut_short():
+			await _offer_lesson_again()
+			return
 	var keys := ["nib.idle.1", "nib.idle.2", "nib.idle.3", "nib.idle.4", "nib.idle.5", "nib.idle.6"]
 	var k: String = str(keys[nib_idle_index % keys.size()])
 	nib_idle_index = (nib_idle_index + 1) % keys.size()
