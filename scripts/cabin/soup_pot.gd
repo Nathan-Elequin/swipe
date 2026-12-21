@@ -26,6 +26,11 @@ const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
 const VITALS := Rect2(392, 192, 300, 132)
+## The sign frame is drawn this far outside VITALS (plank border 20 px, bottom lip 28 px).
+const SIGN_GROW_TL := Vector2(20, 16)
+const SIGN_GROW_BR := Vector2(20, 24)
+const SIGN_INK := Color("3a2414")
+const POOL_NATIVE := Vector2(46, 20)
 const SLOTS := 6 ## hearts and feet that fit across the health board
 const HEART_Y := 38.0
 const FOOT_Y := 84.0
@@ -81,11 +86,12 @@ var _count_n: int = 0
 var _heat: float = 0.0
 var _t: float = 0.0
 var _vitals: Panel
+var _vitals_sign: NinePatchRect ## the hanging sign frame behind the board (same art as the room's signs)
 var _hearts: Array[TextureRect] = []
 var _feet: Array[TextureRect] = []
 var _feet_count: Label
-var _bowl_hp: Panel
-var _bowl_moves: Panel
+var _bowl_hp: TextureRect
+var _bowl_moves: TextureRect
 var _topping := false
 var _shown_hp: int = -1
 var _shown_moves: int = -1
@@ -197,9 +203,18 @@ func _build_vitals() -> void:
 	_vitals.position = VITALS.position
 	_vitals.size = VITALS.size
 	_vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vitals.add_theme_stylebox_override("panel", _board(Color("6a5f52")))
+	## Look: a hanging wooden sign like the room's other signs. The frame grows outside
+	## VITALS so the hearts, boots and title keep their places.
+	_vitals_sign = KIT.ui_nine("rope/rope_sign_9.png", 24, 24, 24, 28)
+	_vitals_sign.name = "VitalsSign"
+	_vitals_sign.position = VITALS.position - SIGN_GROW_TL
+	_vitals_sign.size = VITALS.size + SIGN_GROW_TL + SIGN_GROW_BR
+	_vitals_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_vitals_sign)
+	_vitals.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(_vitals)
-	var head := _label(KIT.copy_text("soup.vitals"), 20, Color("fff3d6"))
+	var head := _label(KIT.copy_text("soup.vitals"), 20, SIGN_INK)
+	head.add_theme_constant_override("outline_size", 0)
 	head.position = Vector2(8, 6)
 	head.size = Vector2(VITALS.size.x - 16, 26)
 	_vitals.add_child(head)
@@ -212,11 +227,13 @@ func _build_vitals() -> void:
 		_vitals.add_child(h)
 		_hearts.append(h)
 	for i in SLOTS:
-		var f := _plate(_tex("token_move"), Rect2(_slot_x(i), FOOT_Y, 40, 40))
-		f.pivot_offset = Vector2(20, 20)
+		## Boots drawn at 2x native (48 px), the same 2 px screen pixel as the hearts.
+		var f := _plate(_tex("token_move"), Rect2(_slot_x(i) - 4.0, FOOT_Y - 4.0, 48, 48))
+		f.pivot_offset = Vector2(24, 24)
 		_vitals.add_child(f)
 		_feet.append(f)
-	_feet_count = _label("", 30, CREAM)
+	_feet_count = _label("", 30, SIGN_INK)
+	_feet_count.add_theme_constant_override("outline_size", 0)
 	_feet_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_feet_count.position = Vector2(_slot_x(1) - 2, FOOT_Y - 2)
 	_feet_count.size = Vector2(160, 44)
@@ -227,25 +244,29 @@ func _slot_x(i: int) -> float:
 	return 18.0 + float(i) * 44.0
 
 
-func _bowl() -> Panel:
-	var b := Panel.new()
+func _bowl() -> TextureRect:
+	## A shallow pixel-art soup bowl under the first half of the row.
+	var b := TextureRect.new()
+	b.texture = _tex("soup_pool")
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	b.stretch_mode = TextureRect.STRETCH_SCALE
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.42, 0.62, 0.18, 0.34)
-	box.border_color = Color("a6d65a")
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(12)
-	box.corner_radius_top_left = 4
-	box.corner_radius_top_right = 4
-	b.add_theme_stylebox_override("panel", box)
 	_vitals.add_child(b)
 	return b
 
 
-func _fit_bowl(b: Panel, y: float, n: int) -> void:
+func _fit_bowl(b: TextureRect, y: float, n: int) -> void:
 	b.visible = n > 0
-	b.position = Vector2(_slot_x(0) - 6.0, y - 4.0)
-	b.size = Vector2(44.0 * float(n) + 8.0, 48.0)
+	if n <= 0:
+		return
+	## Whole-number scale only: 3x for the three hearts, 2x for the two boots.
+	var k := 3.0 if n >= 3 else 2.0
+	var sz := POOL_NATIVE * k
+	var cx := _slot_x(0) + (44.0 * float(n - 1) + 40.0) * 0.5
+	b.size = sz
+	b.position = Vector2(cx - sz.x * 0.5, y + 40.0 - sz.y + 10.0).round()
+	b.pivot_offset = sz * 0.5
 
 
 ## Everything that covers the room while the pot is cooking.
@@ -387,7 +408,12 @@ func _heart(i: int, full: bool) -> void:
 
 
 func _foot(i: int, full: bool) -> void:
-	_feet[i].modulate = Color.WHITE if full else Color(0.22, 0.2, 0.19, 0.8)
+	## Empty slots show the outline-only boot, like the empty hearts.
+	_feet[i].modulate = Color.WHITE
+	var t := _tex("token_move") if full else _tex("token_move_empty")
+	_feet[i].texture = t if t != null else _tex("token_move")
+	if t == null and not full:
+		_feet[i].modulate = Color(0.22, 0.2, 0.19, 0.8)
 
 
 ## Walking in tops the bowl up: a drop of soup jumps out of the pot into each empty
