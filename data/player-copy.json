@@ -401,7 +401,7 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.dev.code.hint",
-			"text": "Three digits",
+			"text": "Five digits",
 			"where": "Cheat modal hint"
 		},
 		{
