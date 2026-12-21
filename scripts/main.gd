@@ -153,6 +153,8 @@ const ABILITY_SLASH := preload("res://scripts/ability_slash.gd")
 const INTENT_PLATE := preload("res://scripts/intent_plate.gd")
 const BLEED_PULSE := preload("res://scripts/bleed_pulse.gd")
 const CASCADE_TICKER := preload("res://scripts/cascade_ticker.gd")
+## "What just happened": one plain line per step of a chain (scripts/chain_steps.gd).
+const CHAIN_STRIP := preload("res://scripts/ui/chain_strip.gd")
 const POISON_POP := preload("res://scripts/poison_pop.gd")
 const NITROUS_DROP := preload("res://scripts/fx/nitrous_drop.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
@@ -603,6 +605,7 @@ var ability_slash
 var intent_plate
 var bleed_pulse
 var cascade_ticker
+var chain_strip = null
 var poison_pop
 var nitrous_drop
 var hook_fx
@@ -2136,6 +2139,9 @@ func _build_ui() -> void:
 	add_child(cascade_ticker)
 	cascade_ticker.setup()
 	ability_slash.cascade_ticker = cascade_ticker
+	chain_strip = CHAIN_STRIP.new()
+	add_child(chain_strip)
+	chain_strip.setup(cascade_ticker)
 	poison_pop = POISON_POP.new()
 	add_child(poison_pop)
 	poison_pop.setup(self)
@@ -14922,6 +14928,8 @@ func _on_spin() -> void:
 	if cascade_ticker != null:
 		_dock_cascade_ticker()
 		cascade_ticker.begin()
+	if chain_strip != null:
+		chain_strip.begin()
 	# Facing Poison first, then player Poison, then other On Spin. Neighbors
 	# never pay Poison until they are facing. A facing Poison Defeat skips
 	# player Poison and other On Spin (Hydra, Frog, Plague, …). Hex / Marble /
@@ -15166,6 +15174,8 @@ func _unlock_if_fighting(item_tail: bool = false) -> void:
 	await _flush_midfight_holes(not item_tail, _item_resolve_depth <= 0)
 	if cascade_ticker != null and cascade_ticker.has_method("end"):
 		cascade_ticker.end()
+	if chain_strip != null:
+		chain_strip.finish()
 	_restore_cascade_time_scale()
 	_clear_fight_input_lock(not item_tail)
 
@@ -16593,6 +16603,8 @@ func _abort_open_loot() -> void:
 
 
 func _clear_fx_banners() -> void:
+	if chain_strip != null:
+		chain_strip.hide_now()
 	if play_field == null:
 		return
 	for child in play_field.get_children():
@@ -37938,6 +37950,8 @@ func _session(kind: String, msg: String, extra: Dictionary = {}) -> void:
 
 func _log(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 	_session(kind, msg, highlight)
+	if chain_strip != null:
+		chain_strip.note(kind, msg)
 	if log_label == null:
 		return
 	if kind == "on_place":
@@ -37985,6 +37999,8 @@ func _log_begin_monster(index: int) -> void:
 	var title: String = str(s.get("call_name", "")).strip_edges()
 	if title == "":
 		title = str(s.get("name", "?"))
+	if chain_strip != null:
+		chain_strip.step(title)
 	var hint: String = _log_hint_of(s)
 	if hint == "":
 		hint = _log_hint_of(monsters_by_id.get(str(s.get("card_id", "")), {}))
