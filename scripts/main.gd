@@ -165,6 +165,8 @@ const PLAYTEST_GOAL_ICON := preload("res://scripts/playtest_goal_icon.gd")
 const BIOME_PROGRESS := preload("res://scripts/ui/biome_progress.gd")
 const PLAYTEST_OFFRAMP := preload("res://scripts/playtest_offramp.gd")
 const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
+const PLAYTEST_NICK := preload("res://scripts/playtest_nickname.gd")
+const NICKNAME_CARD := preload("res://scripts/ui/nickname_card.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const DEATH_ASK := preload("res://scripts/death_ask.gd")
 const DEATH_ASK_CARD := preload("res://scripts/ui/death_ask_card.gd")
@@ -637,6 +639,7 @@ var rules_card = null
 ## Keyboard play: see scripts/keys/key_play.gd.
 var key_play = null
 var whats_new_card = null
+var nickname_card = null
 ## The outing in hand: a running tally from the first step to the trip home (or the
 ## fall). Written into the journal when the outing ends. It rides in the Undo snapshot,
 ## so anything Undo takes back is taken back here too.
@@ -2190,6 +2193,7 @@ func _build_ui() -> void:
 	settings_ui.go_deeper_pressed.connect(_open_commitment_upgrade)
 	settings_ui.rules_pressed.connect(_open_rules_card)
 	settings_ui.victory_code_pressed.connect(_open_commitment_victory_code_card)
+	settings_ui.nickname_pressed.connect(_open_nickname_card)
 	settings_ui.quit_pressed.connect(_quit_game)
 	home_cabin = HOME_CABIN.new()
 	add_child(home_cabin)
@@ -12967,6 +12971,7 @@ func _on_commitment_picked(tier: int, upgrade: bool) -> void:
 	if playtest_commitment_picker:
 		playtest_commitment_picker.close_picker()
 	_sync_commitment_goal_icon()
+	await _maybe_ask_nickname(tier)
 	_commitment_picker_from_new_game = false
 	if _commitment_picker_from_pause:
 		_commitment_picker_from_pause = false
@@ -13054,6 +13059,10 @@ func _sync_commitment_pause_entry() -> void:
 		show_code = playtest_commitment.offramp_shown_big and str(playtest_commitment.victory_code).strip_edges() != ""
 	settings_ui.show_go_deeper = show
 	settings_ui.show_victory_code = show_code
+	var nick := _playtest_nickname()
+	settings_ui.nickname_text = nick
+	settings_ui.show_nickname = PLAYTEST_FLAG.on() and playtest_commitment != null \
+		and PLAYTEST_NICK.shows_in_settings(playtest_commitment.tier, nick)
 
 
 func _layout_playtest_voice_for_goal() -> void:
@@ -13774,6 +13783,9 @@ func _playtest_payload(extra: Dictionary) -> Dictionary:
 	}
 	if session_log:
 		out["session_log"] = session_log.dump()
+	var nick := _playtest_nickname()
+	if nick != "":
+		out["nickname"] = nick
 	for k in extra.keys():
 		out[k] = extra[k]
 	return out
@@ -13866,6 +13878,39 @@ func _save_playtest_meta(patch: Dictionary) -> void:
 	var f := FileAccess.open(PLAYTEST_META_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
+
+
+## B16: the playtester nickname, kept in playtest_meta. Empty when never given.
+func _playtest_nickname() -> String:
+	return PLAYTEST_NICK.from_meta(_playtest_meta())
+
+
+## Asked once, the first time a player picks a goal longer than one run.
+func _maybe_ask_nickname(tier: int) -> void:
+	if not PLAYTEST_FLAG.on():
+		return
+	if not PLAYTEST_NICK.should_ask(tier, PLAYTEST_NICK.asked_in_meta(_playtest_meta())):
+		return
+	_save_playtest_meta({PLAYTEST_NICK.META_ASKED: true})
+	_open_nickname_card()
+	if nickname_card != null and nickname_card.visible:
+		await nickname_card.closed
+
+
+func _open_nickname_card() -> void:
+	if nickname_card == null:
+		nickname_card = NICKNAME_CARD.new()
+		add_child(nickname_card)
+		nickname_card.setup()
+		nickname_card.saved.connect(_on_nickname_saved)
+	nickname_card.open_card(_playtest_nickname())
+
+
+func _on_nickname_saved(nickname: String) -> void:
+	var nick := PLAYTEST_NICK.clean(nickname)
+	_save_playtest_meta({PLAYTEST_NICK.META_NAME: nick, PLAYTEST_NICK.META_ASKED: true})
+	_telem("nickname_set", {"has_name": nick != ""})
+	_sync_commitment_pause_entry()
 
 
 func _load_playtest_preset() -> void:
