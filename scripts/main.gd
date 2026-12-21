@@ -11920,6 +11920,7 @@ func _open_postcard(rec: Dictionary = {}) -> void:
 		add_child(postcard_card)
 		postcard_card.setup()
 		postcard_card.copied.connect(func(_t: String) -> void: _telem("postcard_copy", {}))
+		postcard_card.picture_saved.connect(func(_w: String) -> void: _telem("postcard_picture", {}))
 	postcard_card.open_postcard(show)
 	if rec.is_empty():
 		_postcard_pending = {}

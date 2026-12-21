@@ -9757,6 +9757,48 @@
 			"where": "Commitment picker back"
 		},
 		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture",
+			"text": "Save picture",
+			"where": "Postcard card button: save the postcard as a picture"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.saved",
+			"text": "Saved to Pictures",
+			"where": "Postcard picture button after saving (desktop)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.downloaded",
+			"text": "Saved to downloads",
+			"where": "Postcard picture button after saving (browser)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.failed",
+			"text": "Could not save it",
+			"where": "Postcard picture button when saving failed"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.address",
+			"text": "nathan-elequin.itch.io/spinheritance-playtest",
+			"where": "Printed along the bottom of the postcard picture: where to play"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.name",
+			"text": "Spinheritance",
+			"where": "Postcard picture: game name, only if the logo picture is missing"
+		},
+		{
 			"key": "title.start_over.body",
 			"text": "This wipes your progress, your trophies, and your goal.",
 			"where": "Start-over confirm body (optional)"
