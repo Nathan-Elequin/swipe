@@ -1130,6 +1130,7 @@ var _settings_z_restore: int = 120
 var _dev_progress_dumping: bool = false
 var _offramp_send_pending: bool = false
 var _victory_send_pending: bool = false
+var _tier_from_offramp: bool = false
 ## Slice 10: guard double-deferred BIG / Tithe ending opens in one settle.
 var _commitment_victory_busy: bool = false
 var _playtest_preset: String = ""
@@ -12765,6 +12766,7 @@ func _build_playtest() -> void:
 	playtest_tier.card_hovered.connect(_dev_bucket_hovered)
 	playtest_tier.card_unhovered.connect(_dev_bucket_unhovered)
 	playtest_tier.closed.connect(_on_playtest_tier_closed)
+	_sync_tier_list_offer()
 	playtest_commitment_picker = PLAYTEST_COMMITMENT_PICKER.new()
 	add_child(playtest_commitment_picker)
 	playtest_commitment_picker.setup()
@@ -13050,6 +13052,7 @@ func _play_commitment_fly(tier: int) -> void:
 
 
 func _sync_commitment_goal_icon() -> void:
+	_sync_tier_list_offer()
 	if playtest_goal_icon == null or playtest_commitment == null:
 		_sync_commitment_pause_entry()
 		return
@@ -13064,6 +13067,16 @@ func _sync_commitment_goal_icon() -> void:
 		playtest_goal_icon.set_progress_snapshot(BIOME_PROGRESS.snapshot())
 	_sync_commitment_pause_entry()
 	_layout_playtest_voice_for_goal()
+
+
+## B20: the ranking maker shows in the feedback box only for playtesters past the Cavern.
+func _sync_tier_list_offer() -> void:
+	if playtest_feedback == null:
+		return
+	var open := false
+	if playtest_commitment != null:
+		open = PLAYTEST_FEEDBACK.tier_list_open(playtest_commitment.tier, playtest_commitment.reached_deeper)
+	playtest_feedback.set_tier_list_offered(open)
 
 
 func _sync_commitment_pause_entry() -> void:
@@ -13325,6 +13338,12 @@ func _on_offramp_action(action: String) -> void:
 		"done":
 			if playtest_offramp:
 				playtest_offramp.show_thanks()
+		"tier":
+			## Ranking maker over the Cavern card; closing it brings the card back as typed.
+			if playtest_offramp:
+				playtest_offramp.visible = false
+			_tier_from_offramp = true
+			_open_playtest_tier()
 		_:
 			pass
 
@@ -13739,6 +13758,13 @@ func _open_playtest_tier() -> void:
 
 
 func _on_playtest_tier_closed() -> void:
+	if _tier_from_offramp:
+		_tier_from_offramp = false
+		if playtest_offramp != null:
+			playtest_offramp.visible = true
+			playtest_offramp.move_to_front()
+		_sync_playtest_chrome()
+		return
 	if playtest_feedback == null:
 		return
 	playtest_feedback.show_again()
