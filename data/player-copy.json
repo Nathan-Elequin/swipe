@@ -8503,7 +8503,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.carrot",
-			"text": "Reach the Shadow Abyss and you'll help me design part of this game. You can always go deeper later.",
+			"text": "Clear the Shadow Abyss and you'll help me design part of this game. You can always go deeper later.",
 			"where": "Commitment picker shared carrot"
 		},
 		{
@@ -8566,7 +8566,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.goal.big",
-			"text": "Goal: Finish a run that reaches the Shadow Abyss.",
+			"text": "Goal: Clear the Shadow Abyss in one run.",
 			"where": "Goal icon tooltip"
 		},
 		{
@@ -8832,7 +8832,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.victory.title",
-			"text": "You reached the Shadow Abyss!",
+			"text": "You cleared the Shadow Abyss!",
 			"where": "BIG victory screen title"
 		},
 		{
@@ -8993,7 +8993,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.goal.done_big",
-			"text": "Shadow Abyss reached! Click for your victory code.",
+			"text": "Shadow Abyss cleared! Click for your victory code.",
 			"where": "Goal icon tooltip after BIG victory"
 		},
 		{

@@ -49,6 +49,8 @@ var _run_tutorial: bool = false
 var _run_max_biome: int = 0
 var _run_outcome: String = ""
 var _awaiting_homecoming: bool = false
+## The Shadow Abyss dungeon was cleared (survived) in this run. Earns the victory code.
+var _run_abyss_cleared: bool = false
 
 ## Optional telem hook: Callable(name: String, props: Dictionary).
 var telem: Callable = Callable()
@@ -106,7 +108,7 @@ func should_offramp(milestone: String) -> bool:
 		return false
 	if _offramp_shown(id):
 		return false
-	## BIG carrot is open to every playtester who reaches Shadow Abyss —
+	## BIG carrot is open to every playtester who clears Shadow Abyss —
 	## tier gate does not apply (slice 4). Quick / deeper still need their tier.
 	if id == M_BIG:
 		return true
@@ -176,6 +178,7 @@ func note_run_start(tutorial: bool, biome_index: int = 0) -> void:
 	_run_max_biome = maxi(0, int(biome_index))
 	_run_outcome = ""
 	_awaiting_homecoming = false
+	_run_abyss_cleared = false
 
 
 ## Call when the run enters a biome (start or Push deeper). Index 0=b1 … 4=b5.
@@ -183,6 +186,21 @@ func note_biome(biome_index: int) -> void:
 	if not _run_active:
 		return
 	_run_max_biome = maxi(_run_max_biome, maxi(0, int(biome_index)))
+
+
+## Call when the Shadow Abyss dungeon is cleared in this run (also on resuming a run
+## that already cleared it). Clearing it is what earns the victory code.
+func note_abyss_cleared() -> void:
+	if not _run_active:
+		return
+	_run_abyss_cleared = true
+
+
+## What earns the victory code (Nathan, 2026-12-20): clearing the Abyss, meaning
+## surviving the Shadow Abyss dungeon (which is also how all five dungeons are
+## completed in one run). Only entering the Abyss, or dying in it, does not.
+static func earns_big(abyss_cleared: bool) -> bool:
+	return abyss_cleared
 
 
 ## Call just before going home after a real run end.
@@ -215,18 +233,20 @@ func note_homecoming_settled(kind: String) -> Array:
 	run_count = maxi(0, run_count) + 1
 	var outcome := _run_outcome
 	var max_biome := _run_max_biome
+	var abyss_cleared := _run_abyss_cleared
 	_clear_run_ephemeral()
 
 	## quick: first non-tutorial run that ends via rope leave OR death.
 	if not reached_quick and (outcome == "leave" or outcome == "dead"):
 		if _mark_reached(M_QUICK):
 			fired.append(M_QUICK)
-	## deeper / big: first run that entered that biome and ended (win or lose).
+	## deeper: first run that entered Crystal Cavern and ended (win or lose).
+	## big: first run that CLEARED the Shadow Abyss, however it ended afterwards.
 	if k == "win" or k == "loss":
 		if not reached_deeper and max_biome >= 1:
 			if _mark_reached(M_DEEPER):
 				fired.append(M_DEEPER)
-		if not reached_big and max_biome >= 4:
+		if not reached_big and earns_big(abyss_cleared):
 			if _mark_reached(M_BIG):
 				fired.append(M_BIG)
 
@@ -455,6 +475,7 @@ func _clear_run_ephemeral() -> void:
 	_run_max_biome = 0
 	_run_outcome = ""
 	_awaiting_homecoming = false
+	_run_abyss_cleared = false
 
 
 func _reached(id: String) -> bool:
