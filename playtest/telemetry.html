@@ -73,6 +73,9 @@
   .scroll { max-height: 26em; overflow: auto; }
   .o-dead { background: #eb6263; } .o-leave { background: #338ced; } .o-stopped { background: #d28e05; } .o-win { background: #00a888; }
   .plain { background: #c4a574; }
+  table.names td:first-child, table.names td:nth-child(2) { text-align: left; font-family: inherit; }
+  table.names th:nth-child(2) { text-align: left; }
+  table.words td, table.words th { text-align: left; white-space: normal; }
 </style>
 </head>
 <body>
@@ -92,11 +95,13 @@
   <p class="status" id="status"></p>
 </header>
 <div class="tabs">
-  <button type="button" class="tab on" data-sec="survive" title="Of dungeons that included this card, how often the player lived. Items and monsters. Compared only inside the same rank band (Common/Uncommon/Rare or Minion/Elite/Boss).">Survive</button>
+  <button type="button" class="tab on" data-sec="first" title="How far players get, and their answers to the two buying questions.">First look</button>
+  <button type="button" class="tab" data-sec="survive" title="Of dungeons that included this card, how often the player lived. Items and monsters. Compared only inside the same rank band (Common/Uncommon/Rare or Minion/Elite/Boss).">Survive</button>
   <button type="button" class="tab" data-sec="popularity" title="When this item was one of two pick-two cards, how often they took it. Rerolls count as a miss. Opening six do not count.">Popularity</button>
   <button type="button" class="tab" data-sec="keep" title="Of wins where they had this item, how often it was still in a hotbar seat. Spent still counts.">Keep</button>
   <button type="button" class="tab" data-sec="ends" title="How runs ended, which dungeon they ended in, and which monster the player was fighting when defeated.">Where runs end</button>
   <button type="button" class="tab" data-sec="players" title="How many runs each player started, how many came back for a second run, and how long they played.">Players</button>
+  <button type="button" class="tab" data-sec="table" title="Each monster against how often it ends a run, each item against how often its holder lives, and the worst item and monster pairings.">Monsters and items</button>
 </div>
 <p class="hint" id="hint"></p>
 <div class="tiles" id="tiles"></div>
@@ -135,6 +140,8 @@ const OUTCOMES = [
   { key: "win", label: "Won", cls: "o-win", tip: "The run ended in a win." },
 ];
 const HINT = {
+  first: "First look — each player is one anonymous code. Every step counts players who got that far at least once. Answers come from the feedback card; only the two buying questions are read here.",
+  table: "Monsters and items — plain numbers to spot unfair pairings. Grey rows have fewer than 8 runs or dungeons behind them. A pairing is an item held and a monster met in the same dungeon.",
   survive: "Survive — lived the dungeon. Grey until 8 samples in that rank. Red is worse for the player than the rest of this column. An item counts for a dungeon when the player picked it or used it there; an item carried in and never used is not seen yet.",
   popularity: "Popularity — took it when it was one of the two items on offer. A reroll counts as a miss for both. Items that arrive with a monster are not here. Grey until 8 offers.",
   keep: "Keep — still in a hotbar seat when they won. Spent still counts. Grey until 8 wins with it. The game no longer reports what was in the hand at a win, so only plays from older builds show here.",
@@ -155,10 +162,36 @@ $("example").onclick = showExample;
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setSec(b.dataset.sec));
 
 let DATA = null;
-let SEC = "survive";
+let SEC = "first";
 
 const EXAMPLE = {
   counted: "invented example",
+  first_look: { loaded: 14, tutorial_done: 10, started_run: 9, finished_run: 7, second_run: 5 },
+  feedback: {
+    sent: 9,
+    answered: 4,
+    buy_tally: [{ answer: "yes", n: 2 }, { answer: "maybe", n: 1 }],
+    answers: [
+      { anon: "3fa9c1", at: "2026-12-18T20:10:00Z", buy: "Yes", why: "The soup pot. I keep wanting one more dungeon." },
+      { anon: "b07e22", at: "2026-12-17T18:00:00Z", buy: "Maybe", why: "Short runs, and every item feels like a choice." },
+      { anon: "91d4aa", at: "2026-12-16T21:30:00Z", buy: "Yes", why: "" },
+      { anon: "c2e810", at: "2026-12-15T12:00:00Z", buy: "If it was under five dollars", why: "Nothing else spins." },
+    ],
+  },
+  monster_ends: [
+    { id: "goblin", tier: 1, met: 17, ended: 1, end_rate: 5.9 },
+    { id: "skeleton", tier: 1, met: 12, ended: 1, end_rate: 8.3 },
+    { id: "hornet_swarm", tier: 2, met: 9, ended: 2, end_rate: 22.2 },
+    { id: "golem", tier: 2, met: 8, ended: 1, end_rate: 12.5 },
+    { id: "dragon", tier: 3, met: 8, ended: 3, end_rate: 37.5 },
+    { id: "lich", tier: 3, met: 6, ended: 0, end_rate: 0 },
+  ],
+  pairs: [
+    { item: "da_boot", monster: "dragon", n: 4, lived: 0, survive_rate: 0 },
+    { item: "net", monster: "hornet_swarm", n: 5, lived: 2, survive_rate: 40 },
+    { item: "grimoire", monster: "golem", n: 3, lived: 2, survive_rate: 66.7 },
+    { item: "healing_potion", monster: "goblin", n: 11, lived: 10, survive_rate: 90.9 },
+  ],
   sessions: 12,
   events: 90,
   dungeons: { win: 14, dead: 8 },
@@ -626,10 +659,122 @@ function drawPlayers() {
   board.appendChild(each);
 }
 
+function drawFirst() {
+  const board = $("board");
+  board.className = "board wide";
+  const f = DATA.first_look;
+  const tiles = $("tiles");
+  if (!f) {
+    board.appendChild(el("p", "empty", "This worker is older than the First look page. Deploy the newest worker to fill it."));
+    return;
+  }
+  const steps = [
+    ["loaded", "opened the game"],
+    ["tutorial_done", "finished the tutorial"],
+    ["finished_run", "finished a run"],
+    ["second_run", "started a second run"],
+  ];
+  const loaded = f.loaded || 0;
+  for (const [key, what] of steps) {
+    tiles.appendChild(tile(String(f[key] || 0), what, key === "loaded" ? "players" : loaded ? fmt((100 * (f[key] || 0)) / loaded) + " of players" : ""));
+  }
+
+  const funnel = panel("How far players get", "Players who reached each step at least once. A finished run ended in defeat, a trip home or a win; a run left open does not count.");
+  const fRows = el("div", "srows");
+  for (const [key, what] of [["loaded", "Opened the game"], ["tutorial_done", "Finished the tutorial"], ["started_run", "Started a run"], ["finished_run", "Finished a run"], ["second_run", "Started a second run"]]) {
+    const n = f[key] || 0;
+    fRows.appendChild(simpleRow(what, n, Math.max(1, loaded), n + " · " + (loaded ? fmt((100 * n) / loaded) : "—"), `<b>${what}: ${count(n, "player", "players")}</b><br>Of ${count(loaded, "player", "players")} who opened the game.`));
+  }
+  funnel.appendChild(fRows);
+  board.appendChild(funnel);
+
+  const fb = DATA.feedback || { sent: 0, answered: 0, buy_tally: [], answers: [] };
+  const buy = panel("Would you buy it?", count(fb.answered || 0, "player answered", "players answered") + " of " + count(fb.sent || 0, "feedback Send", "feedback Sends") + ". Short answers are counted; every answer is listed below.");
+  const bRows = el("div", "srows");
+  const tally = fb.buy_tally || [];
+  const mostB = Math.max(1, ...tally.map((t) => t.n));
+  for (const t of tally) bRows.appendChild(simpleRow(t.answer, t.n, mostB, count(t.n, "answer", "answers")));
+  if (!tally.length) buy.appendChild(el("p", "empty", "No answers yet."));
+  buy.appendChild(bRows);
+  board.appendChild(buy);
+
+  const list = panel("Their words", "Newest first. Would you buy it, and why this over other games.");
+  list.style.gridColumn = "1 / -1";
+  const wrap = el("div", "scroll");
+  const table = el("table", "pl words");
+  const head = el("tr");
+  for (const h of ["Player", "When", "Would you buy it?", "Why this over others?"]) head.appendChild(el("th", "", h));
+  table.appendChild(head);
+  for (const a of fb.answers || []) {
+    const tr = el("tr");
+    for (const v of [a.anon, day(a.at), a.buy || "—", a.why || "—"]) tr.appendChild(el("td", "", String(v)));
+    table.appendChild(tr);
+  }
+  wrap.appendChild(table);
+  if (!(fb.answers || []).length) list.appendChild(el("p", "empty", "No answers yet."));
+  else list.appendChild(wrap);
+  board.appendChild(list);
+}
+
+// F11: one table of monsters against how often they end a run, one of items against how
+// often their holder lives, and the worst pairings of the two.
+function drawTable() {
+  const board = $("board");
+  board.className = "board wide";
+  const grey = (n) => (n < N_MIN ? "color: var(--muted)" : "");
+  const makeTable = (heads, rows) => {
+    const wrap = el("div", "scroll");
+    const table = el("table", "pl names");
+    const head = el("tr");
+    for (const h of heads) head.appendChild(el("th", "", h));
+    table.appendChild(head);
+    for (const r of rows) {
+      const tr = el("tr");
+      for (const v of r.cells) tr.appendChild(el("td", "", String(v)));
+      if (r.style) tr.style.cssText = r.style;
+      table.appendChild(tr);
+    }
+    wrap.appendChild(table);
+    return wrap;
+  };
+
+  const mons = (DATA.monster_ends || []).slice().sort((a, b) => (b.end_rate || 0) - (a.end_rate || 0) || b.met - a.met);
+  const mPanel = panel("Monsters: how often each ends a run", "Of finished runs where the player met this monster, the share it ended. Highest first.");
+  if (!DATA.monster_ends) mPanel.appendChild(el("p", "empty", "This worker is older than this table. Deploy the newest worker to fill it."));
+  else if (!mons.length) mPanel.appendChild(el("p", "empty", "No finished runs yet."));
+  else mPanel.appendChild(makeTable(["Monster", "Rank", "Runs met", "Ended", "Share"], mons.map((m) => ({
+    cells: [nameOf(m.id, "monster"), MONSTER_TIER_NAME[rankOf(m, "monster")] || "", m.met, m.ended, fmt(m.end_rate)],
+    style: grey(m.met),
+  }))));
+  board.appendChild(mPanel);
+
+  const items = (DATA.items || []).filter((r) => r.held).slice().sort((a, b) => (a.win_rate || 0) - (b.win_rate || 0) || b.held - a.held);
+  const iPanel = panel("Items: how often the holder lives", "Of dungeons where the player picked or used this item, the share they lived. Lowest first.");
+  if (!items.length) iPanel.appendChild(el("p", "empty", "No dungeons yet."));
+  else iPanel.appendChild(makeTable(["Item", "Rank", "Dungeons", "Lived", "Share"], items.map((r) => ({
+    cells: [nameOf(r.id, "item"), ITEM_TIER_NAME[rankOf(r, "item")] || "", r.held, r.held_win, fmt(r.win_rate)],
+    style: grey(r.held),
+  }))));
+  board.appendChild(iPanel);
+
+  const pairs = DATA.pairs || [];
+  const pPanel = panel("Worst pairings", "An item held and a monster met in the same dungeon, and how often the player lived. Lowest first; pairings seen fewer than 3 times are left out.");
+  pPanel.style.gridColumn = "1 / -1";
+  if (!DATA.pairs) pPanel.appendChild(el("p", "empty", "This worker is older than this table. Deploy the newest worker to fill it."));
+  else if (!pairs.length) pPanel.appendChild(el("p", "empty", "No pairing seen 3 times yet."));
+  else pPanel.appendChild(makeTable(["Item", "Monster", "Dungeons", "Lived", "Share"], pairs.map((p) => ({
+    cells: [nameOf(p.item, "item"), nameOf(p.monster, "monster"), p.n, p.lived, fmt(p.survive_rate)],
+    style: grey(p.n),
+  }))));
+  board.appendChild(pPanel);
+}
+
 function draw() {
   $("board").innerHTML = "";
   $("tiles").innerHTML = "";
-  if (SEC === "ends") drawEnds();
+  if (SEC === "first") drawFirst();
+  else if (SEC === "table") drawTable();
+  else if (SEC === "ends") drawEnds();
   else if (SEC === "players") drawPlayers();
   else drawCards();
 }
@@ -678,7 +823,7 @@ function showExample() {
   $("status").textContent = "Example. Invented numbers. In the card tabs the gold dash is that column's average. Load live to see real plays.";
 }
 
-setSec("survive");
+setSec("first");
 showExample();
 </script>
 </body>
