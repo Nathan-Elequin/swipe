@@ -86,7 +86,8 @@ func _contracts() -> bool:
 	var card := FileAccess.get_file_as_string("res://scripts/item_card.gd")
 	bad = _check("item_card set_cube_stats", card.find("func set_cube_stats(") >= 0) or bad
 	bad = _check("item_card play_cube_stat_pop", card.find("func play_cube_stat_pop(") >= 0) or bad
-	bad = _check("item_card corner pips", card.find("CubeAtkPip") >= 0 and card.find("heart_full.png") >= 0) or bad
+	## #784 One heart: HP pip uses HEARTS.full(), not a hard-coded heart_full.png path.
+	bad = _check("item_card corner pips", card.find("CubeAtkPip") >= 0 and card.find("HEARTS.full()") >= 0) or bad
 	bad = _check("item_card boss plate", card.find("func _cube_boss_plate(") >= 0) or bad
 	bad = _check("item_card hides face on cube", card.find("not _cube_stats_on") >= 0) or bad
 	bad = _check("devour locks scaled stats", src.find('seated["hp_locked"] = true') >= 0 and src.find('seated["atk_locked"] = true') >= 0 and src.find('seated["atk_innate"] = cube_atk') >= 0) or bad

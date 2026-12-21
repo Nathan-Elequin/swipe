@@ -7545,7 +7545,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain 2 HP and an Additional Attack.",
+			"ability": "On Spin, I Attack a random Neighbor. Whenever that Attack Defeats someone, I gain 2 HP and hit one more time with every Attack.",
 			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7553,7 +7553,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and an extra Take swing.",
+			"explainer": "On Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and one more hit with every Attack.",
 			"flow": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head and no HP. Whenever that Attack Defeats someone (dead, fled, Egg), I gain 2 HP (hydra_hp_bonus, no printed cap) and +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing or HP. Quiet Bell: I do not bite; swings and HP I already gained stay. No living Neighbor: skip. Printed Attack 4. Printed HP 8. Pool 5 Boss.",
 			"hp_base": 8,
 			"hp_formula": "",
