@@ -1250,7 +1250,7 @@
 			"draft": true,
 			"key": "combat.moves_n",
 			"text": "{n} Moves",
-			"where": "Moves remaining. {n} is 2 or 3"
+			"where": "Moves remaining. {n} is 2 or more"
 		},
 		{
 			"cat": "Combat",
@@ -9597,7 +9597,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot.2",
-			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
+			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it all goes in, and a bowl can add to your HP and Moves.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
 		}
 	],

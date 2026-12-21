@@ -25,7 +25,7 @@ const BASICS: Array = [
 	["rules.block", "Block lasts until your next Spin, then it is gone."],
 	["rules.leave", "A monster that has Attacked is Defeated and leaves, the same as one you killed."],
 	["rules.next_spin", "Defeating a monster triggers the next Spin right away. Check who is left first."],
-	["rules.moves", "You get 3 Moves per dungeon. A Move steps to a neighbor without a Spin."],
+	["rules.moves", "You start with 4 Moves. Unspent Moves come with you. A Move steps to a neighbor without a Spin."],
 	["rules.keep", "A Kept item is spent for now and comes back after your next Spin."],
 	["rules.hand", "Your hand holds 10 items."],
 	["rules.undo", "Undo takes back the items you used this turn. It stops working once a monster is Defeated."],
