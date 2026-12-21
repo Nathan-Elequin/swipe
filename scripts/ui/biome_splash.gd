@@ -755,7 +755,9 @@ func _build() -> void:
 	_hold_skip = HOLD_SKIP.new()
 	_hold_skip.name = "HoldSkip"
 	_hold_skip.z_as_relative = false
-	_hold_skip.z_index = CHROME_Z
+	## Polish: the top letterbox bar sits at z 60, so the hold-to-skip cue at CHROME_Z (50)
+	## was hidden behind it. Draw it on the bar, like the other top chrome.
+	_hold_skip.z_index = 61
 	_root.add_child(_hold_skip)
 	_hold_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_hold_skip.offset_left = -CUE_RIGHT - HOLD_SKIP.SIZE.x
