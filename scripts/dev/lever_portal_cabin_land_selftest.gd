@@ -115,6 +115,8 @@ func _portal_fn(seq_src: String) -> String:
 func _portal_ends_cabin_not_run() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var host := Control.new()
 	host.size = Vector2(1680, 1040)
 	root.add_child(host)
@@ -152,6 +154,8 @@ func _portal_ends_cabin_not_run() -> bool:
 func _portal_save_states_land_hall() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var cases: Array = [
 		{"id": "fresh_tutorial_open", "cheat": "", "tutorial_done": false, "fill_b1": true},
 		{"id": "fresh_tutorial_done", "cheat": "", "tutorial_done": true, "fill_b1": true},

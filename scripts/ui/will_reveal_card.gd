@@ -16,6 +16,8 @@ const RANK_EDGE := {1: Color("a4683a"), 2: Color("b9c2cc"), 3: Color("e8c36a")}
 var _row: HBoxContainer
 var _banner: TextureRect
 var _seal: TextureRect
+## Counts the notches shown, so a closed one stops playing.
+var _showing: int = 0
 var _btn: Button
 
 
@@ -53,6 +55,8 @@ func setup() -> void:
 ## notch, else {}. `where` says where to meet them. `cue` plays a sound by name.
 func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
 	setup()
+	_showing += 1
+	var mine: int = _showing
 	var gold: bool = not area.is_empty()
 	_title.text = COPY.fill("will.reveal.area", {"area": str(area.get("name", ""))}, "The {area} is open!") if gold else COPY.text("will.reveal.title", "Something new in the mountain")
 	_banner.visible = gold
@@ -86,9 +90,10 @@ func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
 	show_card()
 	cue.call("cab_scroll")
 	if gold:
-		await _stamp(still, cue)
+		await _stamp(still, cue, mine)
 	for i in tiles.size():
-		if not is_open():
+		## Closed early, and maybe already showing the next notch.
+		if not is_open() or mine != _showing:
 			return
 		if still:
 			continue
@@ -97,10 +102,10 @@ func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
 		await _wait(0.16)
 
 
-func _stamp(still: bool, cue: Callable) -> void:
+func _stamp(still: bool, cue: Callable, mine: int) -> void:
 	if not still:
 		await _wait(0.35)
-	if not is_open():
+	if not is_open() or mine != _showing:
 		return
 	_seal.position = Vector2(_banner.size.x * 0.5, 105.0) - _seal.size * 0.5
 	_seal.visible = true
@@ -113,6 +118,8 @@ func _stamp(still: bool, cue: Callable) -> void:
 	tw.tween_property(_seal, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_seal, "modulate:a", 1.0, 0.12)
 	await _wait(0.22)
+	if not is_open() or mine != _showing:
+		return
 	cue.call("cab_seal_stamp")
 	JUICE.shake_offset(self, _panel)
 	await _wait(0.4)

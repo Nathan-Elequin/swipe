@@ -22,6 +22,8 @@ func _run() -> void:
 	var failed := false
 	var rows: Array = []
 	var rules: Dictionary = Shell.read_json(Shell.DATA_PATH)
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var catalog: Dictionary = Shell.read_json("res://data/catalog.json")
 	var runtime: Dictionary = Shell.read_json("res://data/runtime.json")
 	var runtime_mons: Array = runtime.get("monsters", [])
@@ -116,6 +118,8 @@ func _roll_like_main() -> int:
 func _campaign_seed_roster(catalog: Dictionary) -> Array:
 	var rows: Array = []
 	var rules: Dictionary = Shell.read_json(Shell.DATA_PATH)
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var mons: Variant = catalog.get("monsters", [])
 	if typeof(mons) != TYPE_ARRAY:
 		return rows

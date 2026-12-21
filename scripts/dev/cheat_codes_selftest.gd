@@ -19,6 +19,8 @@ func _run() -> void:
 	CHEAT.clear_session()
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 	failed = _source_locks() or failed
 	failed = _copy_keys() or failed
@@ -250,6 +252,8 @@ func _code_invincible() -> bool:
 	CHEAT.clear_session()
 	failed = _check(failed, "600.off.start", not CHEAT.invincible) or failed
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var state: Dictionary = SHELL.fresh_state()
 	var on: Dictionary = CHEAT.apply_id("invincible_toggle", _ctx(rules, state))
 	failed = _check(failed, "600.on.ok", bool(on.get("ok", false))) or failed
@@ -264,6 +268,8 @@ func _code_700_skipped() -> bool:
 	var failed := false
 	CHEAT.clear_session()
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var state: Dictionary = SHELL.fresh_state()
 	var res: Dictionary = CHEAT.apply_id("win_fight", _ctx(rules, state))
 	failed = _check(failed, "700.not.ok", not bool(res.get("ok", false))) or failed
