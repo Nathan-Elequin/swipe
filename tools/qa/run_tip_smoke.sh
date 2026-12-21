@@ -297,6 +297,7 @@ check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen:
 check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
+check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

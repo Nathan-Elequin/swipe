@@ -28,6 +28,8 @@ var sfx_lin: float = 1.0
 var ui_lin: float = 0.9
 var music_state: StringName = &"boot"
 var cutscene_autoplay: bool = true
+## Ask "This will kill you. Do it anyway?" before a click that ends the run (scripts/death_ask.gd).
+var death_ask: bool = true
 ## Fight speed the player picked in Settings (1, 1.5 or 2). See scripts/game_speed.gd.
 var game_speed: float = 1.0
 ## How many times the "hold to speed up" hint has been shown (it stops after a few).
@@ -2003,6 +2005,11 @@ func set_cutscene_autoplay(on: bool) -> void:
 	_save()
 
 
+func set_death_ask(on: bool) -> void:
+	death_ask = on
+	_save()
+
+
 func set_game_speed(mult: float) -> void:
 	game_speed = GAME_SPEED.clean(mult)
 	_save()
@@ -2069,6 +2076,7 @@ func _load_save() -> void:
 	sfx_lin = clampf(float(d.get("sfx", 1.0)), 0.0, 1.0)
 	ui_lin = clampf(float(d.get("ui", 0.9)), 0.0, 1.0)
 	cutscene_autoplay = bool(d.get("cutscene_autoplay", true))
+	death_ask = bool(d.get("death_ask", true))
 	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
@@ -2087,6 +2095,7 @@ func _save() -> void:
 		"sfx": sfx_lin,
 		"ui": ui_lin,
 		"cutscene_autoplay": cutscene_autoplay,
+		"death_ask": death_ask,
 		"game_speed": game_speed,
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,

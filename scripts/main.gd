@@ -166,6 +166,8 @@ const BIOME_PROGRESS := preload("res://scripts/ui/biome_progress.gd")
 const PLAYTEST_OFFRAMP := preload("res://scripts/playtest_offramp.gd")
 const PLAYTEST_VICTORY := preload("res://scripts/playtest_victory.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
+const DEATH_ASK := preload("res://scripts/death_ask.gd")
+const DEATH_ASK_CARD := preload("res://scripts/ui/death_ask_card.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
 const TITLE_TEASER := preload("res://scripts/title_teaser.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
@@ -485,6 +487,11 @@ var _harpy_did_spin_hit: bool = false
 ## items and forced discards must not arm Harpy Impatient.
 var _harpy_player_click: bool = false
 var _oligarch_forcing: bool = false
+## "This will kill you. Do it anyway?" (scripts/death_ask.gd): the card, and the click the
+## player already said yes to (an item uid, or Take), so the repeated click goes through.
+var _death_ask_card = null
+var _death_ask_ok_uid: int = -1
+var _death_ask_ok_take: bool = false
 var _sandbag_streak: int = 0
 var _wick_collapsing: bool = false
 var _share_seq: int = 0
@@ -14998,6 +15005,8 @@ func _on_done() -> void:
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
+	if _death_ask_take():
+		return
 	_walker_busy = true
 	_undo_freeze_sequence()
 	_sync_buttons()
@@ -16657,6 +16666,8 @@ func _use_item(uid: int) -> void:
 		if _shroud_blocks_undo:
 			_shroud_blocks_undo = false
 			_sync_buttons()
+		return
+	if _death_ask_item(it):
 		return
 	if sfx:
 		sfx.play("select", -10.0)
@@ -31905,6 +31916,75 @@ func _scary_mask_lethal() -> bool:
 	if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
 		return false
 	return _incoming_hit() >= hp
+
+
+## Ask before an item whose HP cost takes your last HP. True = the question is open and
+## this click stops here; "Do it anyway" repeats the click.
+func _death_ask_item(it: Dictionary) -> bool:
+	var uid: int = int(it.get("uid", -1))
+	if uid >= 0 and _death_ask_ok_uid == uid:
+		_death_ask_ok_uid = -1
+		return false
+	_death_ask_ok_uid = -1
+	if not _death_ask_on():
+		return false
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	var cost: int = DEATH_ASK.item_hp_cost(kind, _echo_played_id(it), ops, kind == "scary_mask" and _scary_mask_lethal())
+	if not DEATH_ASK.kills(cost, hp):
+		return false
+	var body: String = PLAYER_COPY.fill("death_ask.item", {"item": str(it.get("name", "?")), "n": cost, "hp": hp})
+	_death_ask_open(body, func() -> void:
+		_death_ask_ok_uid = uid
+		_use_item(uid))
+	return true
+
+
+## Ask before a Take that ends the run. True = the question is open; "Do it anyway" repeats Take.
+func _death_ask_take() -> bool:
+	if _death_ask_ok_take:
+		_death_ask_ok_take = false
+		return false
+	if not _death_ask_on() or skip_swing_this_fight:
+		return false
+	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var m: Dictionary = wheel[facing_index]
+	## A hidden enemy stays hidden: the question would give its Attack away.
+	if int(m.get("hp", 0)) <= 0 or _monster_shrouded(m):
+		return false
+	var incoming: int = _incoming_hit()
+	if not DEATH_ASK.take_kills(incoming, hp):
+		return false
+	var body: String = PLAYER_COPY.fill("death_ask.take", {"n": incoming, "hp": hp})
+	_death_ask_open(body, func() -> void:
+		_death_ask_ok_take = true
+		_on_done())
+	return true
+
+
+func _death_ask_on() -> bool:
+	if in_tutorial or _oligarch_forcing or CHEAT_CODES.invincible or phase != "fighting":
+		return false
+	## A run with no screen (play-test bot, fuzzer, self-tests) has nobody to answer.
+	if DisplayServer.get_name() == "headless" or _qa_instant() or _qa_busy():
+		return false
+	return sfx == null or not ("death_ask" in sfx) or bool(sfx.death_ask)
+
+
+func _death_ask_open(body: String, on_go: Callable) -> void:
+	if _death_ask_card == null:
+		_death_ask_card = DEATH_ASK_CARD.new()
+		add_child(_death_ask_card)
+		_death_ask_card.setup()
+	if _death_ask_card.is_open():
+		return
+	_death_ask_card.ask(body)
+	if sfx:
+		sfx.play("question", -10.0)
+	var go: bool = await _death_ask_card.answered
+	if go and phase == "fighting":
+		on_go.call()
 
 
 func _sandbag_lose_atk() -> void:

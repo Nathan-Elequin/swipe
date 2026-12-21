@@ -31,6 +31,7 @@ var _btn_sparkles: Button
 var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_speed: Button
+var _btn_death_ask: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
 var _btn_fullscreen: Button
@@ -125,6 +126,15 @@ func _build() -> void:
 	_btn_speed.pressed.connect(_on_speed)
 	_rows.add_child(_btn_speed)
 	_hook_hover(_btn_speed)
+
+	## Safety: ask before a click that ends the run (scripts/death_ask.gd). On by default.
+	_btn_death_ask = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_death_ask.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_death_ask.size = Vector2(ROW_W, ROW_H)
+	_btn_death_ask.text = _death_ask_text()
+	_btn_death_ask.pressed.connect(_on_death_ask)
+	_rows.add_child(_btn_death_ask)
+	_hook_hover(_btn_death_ask)
 
 	## Comfort: a larger hover box for items and monsters.
 	_btn_hover_text = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -230,6 +240,8 @@ func _apply_page() -> void:
 		_btn_reduce.visible = on_video
 	if _btn_speed:
 		_btn_speed.visible = on_video
+	if _btn_death_ask:
+		_btn_death_ask.visible = on_video
 	if _btn_hover_text:
 		_btn_hover_text.visible = on_video
 	if _btn_key_labels:
@@ -330,6 +342,8 @@ func apply_toggle_labels() -> void:
 		)
 	if _btn_speed:
 		_btn_speed.text = _speed_text()
+	if _btn_death_ask:
+		_btn_death_ask.text = _death_ask_text()
 	if _btn_hover_text:
 		_btn_hover_text.text = _hover_text_text()
 	if _btn_key_labels:
@@ -414,6 +428,20 @@ func _speed_text() -> String:
 func _on_speed() -> void:
 	if _audio != null and _audio.has_method("set_game_speed"):
 		_audio.set_game_speed(GAME_SPEED.next(game_speed()))
+	apply_toggle_labels()
+
+
+func death_ask() -> bool:
+	return _audio == null or not ("death_ask" in _audio) or bool(_audio.death_ask)
+
+
+func _death_ask_text() -> String:
+	return COPY.text("settings.death_ask.on" if death_ask() else "settings.death_ask.off")
+
+
+func _on_death_ask() -> void:
+	if _audio != null and _audio.has_method("set_death_ask"):
+		_audio.set_death_ask(not death_ask())
 	apply_toggle_labels()
 
 
