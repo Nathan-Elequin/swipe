@@ -291,6 +291,7 @@ check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen: last five HP changes, right blame, "Was that fair?"
+check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

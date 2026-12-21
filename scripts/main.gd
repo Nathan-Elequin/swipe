@@ -38,6 +38,7 @@ const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
+const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
@@ -3786,6 +3787,7 @@ func _commit_dungeon_clear() -> void:
 		dungeons_cleared += 1
 		if hp_loss_events == 0:
 			_outing_bump("clean_clears")
+		_outing_note_clear()
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
 			home_cabin.note_dungeon_clear()
 		_advance_bucket_counter()
@@ -3830,6 +3832,7 @@ func _endless_hud_hide() -> void:
 
 func _commit_dungeon_clear_endless() -> void:
 	dungeons_cleared += 1
+	_outing_note_clear()
 	_log("end", "dungeon %s" % dungeons_cleared)
 	_telem("dungeon_cleared", {"n": dungeons_cleared, "hp": hp, "hand": hotbar.size(), "endless": true})
 	phase = "endless_clear"
@@ -11524,6 +11527,14 @@ func _outing_bump(what: String) -> void:
 		_outing[what] = int(_outing.get(what, 0)) + 1
 
 
+## A dungeon was cleared: its Spins and HP lost go on the tally for the bests.
+func _outing_note_clear() -> void:
+	if _campaign == null:
+		return
+	var area_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+	RUN_BESTS.note_clear(_outing, area_id, CAMPAIGN_SHELL.biome_name(_campaign.rules, area_id), _endless_run())
+
+
 func _outing_note_beaten(m: Dictionary) -> void:
 	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
 		return
@@ -11624,6 +11635,9 @@ func _outing_close(outcome: String) -> void:
 		"hand": (hand["items"] as Array).size(),
 		"rare_unused": bool(hand.get("rare_unused", false)),
 	}
+	var broken: Array = []
+	if home_cabin != null and home_cabin.has_method("note_outing_bests"):
+		broken = home_cabin.note_outing_bests(RUN_BESTS.tally(_outing, home, dungeons_cleared, int(tally["hand"]), dungeon_index if _endless_run() else 0))
 	var rec: Dictionary = RUN_RECORD.build({
 		"when": Time.get_date_string_from_system(),
 		"outcome": "home" if home else "lost",
@@ -11641,6 +11655,7 @@ func _outing_close(outcome: String) -> void:
 		"face": face,
 		"face_kind": face_kind,
 		"daily": str(_outing.get("daily", "")),
+		"bests": broken,
 	})
 	if home_cabin != null:
 		home_cabin.add_run_record(rec)
@@ -14163,6 +14178,7 @@ func _on_spin() -> void:
 	_moment_used_fight = false
 	if in_delve and not in_tutorial:
 		_coach_spins += 1
+	RUN_BESTS.note_spin(_outing)
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
@@ -40352,6 +40368,7 @@ func _apply_hp_damage(amount: int) -> int:
 	hp = maxi(0, hp - amount)
 	if CHEAT_CODES.invincible and hp < 1:
 		hp = 1
+	RUN_BESTS.note_hp_lost(_outing, before - hp)
 	return before - hp
 
 
