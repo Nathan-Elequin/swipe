@@ -2,7 +2,7 @@
 id: REQ-20261221-tutorial-visual-repair-2
 status: open
 priority: high
-tip_sha: 1951513bc
+tip_sha: 3a0684fe5
 branch: playtest/latest
 created: 2026-12-21T20:40:00Z
 created_by: cursor-cloud
