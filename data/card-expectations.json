@@ -265,7 +265,7 @@
 				"lacks": "throwing_knife"
 			},
 			"name": "the first choice",
-			"says": "Atk 3, or Atk 1 and Keep this item",
+			"says": "Attack 3, or Attack 1 and Keep this item",
 			"scene": {
 				"hand": [
 					"throwing_knife"
@@ -285,7 +285,7 @@
 				"has": "throwing_knife"
 			},
 			"name": "the second choice",
-			"says": "Atk 3, or Atk 1 and Keep this item",
+			"says": "Attack 3, or Attack 1 and Keep this item",
 			"scene": {
 				"hand": [
 					"throwing_knife"
