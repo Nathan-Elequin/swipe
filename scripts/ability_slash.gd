@@ -956,18 +956,22 @@ func _flash_color(id: String) -> Color:
 
 
 func _flash_family(id: String) -> String:
+	## Grouped by what the ability really does (audit C12, 2026-12-20):
+	## heal = something gains HP, poison = Poison is handed out, stone = items Petrify,
+	## fire = the fire creatures, flee = a monster (or you) leaves the face, loot = your
+	## hand changes (items given, taken, swapped or turned). Anything else is damage red.
 	match id:
-		"lich", "cleric", "martyr", "fairy", "pacemaker":
+		"cleric", "martyr", "fairy", "druid", "damsel_in_distress", "leech_league", "clockwork_knight", "barkeep", "pacemaker":
 			return "heal"
-		"plague_doctor", "poison_frog", "eel":
+		"plague_doctor", "poison_frog", "fungal_colony", "glass_asp", "scorpion", "speed_demon":
 			return "poison"
-		"gargoyle", "basilisk", "hydra":
+		"gargoyle", "basilisk", "junkie", "ice_queen":
 			return "stone"
 		"dragon", "imp", "phoenix":
 			return "fire"
-		"triclops", "goblin", "mouse":
+		"triclops", "mouse", "commander", "hired_hand", "sandbag", "scaredcrow", "cowardly_king", "phoenix_egg":
 			return "flee"
-		"bandit", "mimic", "merchant", "beggar", "gelatinous_cube", "hired_hand", "barkeep":
+		"mimic", "merchant", "beggar", "gelatinous_cube", "oligarch", "magicat", "zombie", "almighty_worm", "cultist", "bounty_hunter", "juggernaut", "lurker", "rust_bucket":
 			return "loot"
 		_:
 			return "damage"
