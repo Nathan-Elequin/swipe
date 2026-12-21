@@ -11,6 +11,8 @@ signal descent_wanted
 signal feedback_wanted
 signal settings_wanted
 signal start_over_confirmed
+## "Replay tutorial" under Start over: Nib's full tutorial, then the cabin.
+signal tutorial_wanted
 
 const COPY := preload("res://scripts/player_copy.gd")
 const TITLE_SCREEN_SCENE := preload("res://scenes/ui/title_screen.tscn")
@@ -85,6 +87,7 @@ static func menu_visibility(has_save: bool, allow_middle: bool = false) -> Dicti
 		"new_game": not has_save,
 		"continue": has_save,
 		"start_over": has_save,
+		"tutorial": has_save,
 		"middle": bool(allow_middle),
 		"settings": true,
 		"feedback": true,
@@ -179,6 +182,9 @@ func _apply_menu_state(has_save: bool) -> void:
 	_option_ids.append(&"feedback")
 	if has_save:
 		_option_ids.append(&"start_over")
+	## Not while a descent waits at the soup room: the tutorial would end that run.
+	if has_save and not descent_waiting:
+		_option_ids.append(&"tutorial")
 	if _title_screen and _title_screen.has_method("set_options"):
 		_title_screen.set_options(_option_ids.duplicate())
 	if _btn_mid:
@@ -243,6 +249,8 @@ func _on_option_activated(id: StringName) -> void:
 			pass
 		"start_over_wipe":
 			start_over_confirmed.emit()
+		"tutorial":
+			tutorial_wanted.emit()
 		_:
 			pass
 

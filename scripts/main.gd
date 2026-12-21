@@ -12656,6 +12656,8 @@ func _build_playtest() -> void:
 	playtest_hub.feedback_wanted.connect(func() -> void: _open_playtest_comment("", ""))
 	playtest_hub.settings_wanted.connect(_playtest_open_title_settings)
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
+	if playtest_hub.has_signal("tutorial_wanted"):
+		playtest_hub.tutorial_wanted.connect(_playtest_title_tutorial)
 	playtest_feedback = PLAYTEST_FEEDBACK.new()
 	add_child(playtest_feedback)
 	playtest_feedback.setup()
@@ -13565,6 +13567,21 @@ func _playtest_continue() -> void:
 	_open_home_from_title()
 	_sync_playtest_chrome()
 	_refresh()
+
+
+## Title "Replay tutorial": the same full tutorial the cabin's pause menu offers. It
+## closes the title itself and lands in the cabin when done or skipped.
+func _playtest_title_tutorial() -> void:
+	_telem("funnel", {"step": "hub_tutorial"})
+	_close_playtest_teaser()
+	if _playtest_preset == "":
+		_set_playtest_preset("continue")
+	if settings_ui:
+		settings_ui.close_menu()
+	if home_cabin:
+		home_cabin.return_room = "main"
+	_start_tutorial()
+	_sync_playtest_chrome()
 
 
 func _toggle_playtest_feedback() -> void:
