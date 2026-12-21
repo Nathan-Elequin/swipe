@@ -929,7 +929,26 @@ func _wrap_plate(lab: Control, plate: bool) -> PanelContainer:
 	else:
 		style.border_color = Color("4A2F1F")
 	panel.add_theme_stylebox_override("panel", style)
+	## Polish (batch 4): corner plates on the cabin parchment chip. Look only.
+	const PLATE_TEX := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+	if ResourceLoader.exists(PLATE_TEX):
+		var tx := StyleBoxTexture.new()
+		tx.texture = load(PLATE_TEX) as Texture2D
+		tx.texture_margin_left = 14
+		tx.texture_margin_right = 14
+		tx.texture_margin_top = 12
+		tx.texture_margin_bottom = 12
+		tx.content_margin_left = 14
+		tx.content_margin_right = 14
+		tx.content_margin_top = 6
+		tx.content_margin_bottom = 6
+		panel.add_theme_stylebox_override("panel", tx)
+		panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		panel.set_meta("parchment_plate", true)
 	panel.add_child(lab)
+	if panel.has_meta("parchment_plate"):
+		for l in lab.find_children("*", "Label", true, false) + ([lab] if lab is Label else []):
+			(l as Label).add_theme_color_override("font_color", Color("3a2414"))
 	return panel
 
 
