@@ -7,6 +7,9 @@ extends Node
 const HOMECOMING_STEP := 2.0
 ## First-return unpack pace (Nathan lock 2026-11-14). Normal returns stay at 2.0s.
 const FIRST_RETURN_STEP := 1.2
+## Every return after the first unpacks quicker: the same show, all of it at this
+## share of its time (a player who has seen it once does not need it slow).
+const REPEAT_PACE := 0.6
 ## Satchel / skip chrome from SCREEN §2. Slot fly targets come from TrophyBoard at runtime.
 const SATCHEL_RECT := Rect2(744, 872, 192, 160)
 const SATCHEL_OFF_Y := 1040.0
@@ -68,6 +71,8 @@ var _active_tweens: Array = []
 var _fx_nodes: Array = []
 var _running: bool = false
 var _step_s: float = HOMECOMING_STEP
+## 1.0 until a first unpack has been seen, REPEAT_PACE after. Every timed step uses _dur.
+var _pace: float = 1.0
 var _lever_ring: Control = null
 ## Snapshot of face readiness before this haul's claims (banked minus haul ids).
 var _ready_before: Dictionary = {}
@@ -136,6 +141,8 @@ func _run() -> void:
 		_apply_haul_to_cabin(haul)
 	is_first_return = _detect_first_return()
 	_step_s = FIRST_RETURN_STEP if is_first_return else HOMECOMING_STEP
+	## Quicker only once a full first unpack has been seen (not the tutorial walk-in).
+	_pace = REPEAT_PACE if _cabin_flag("first_return_homecoming_done") else 1.0
 	var pending: Array = _ordered_pending()
 	_snapshot_ready_before(pending)
 	## Open on first pending face (instant — satchel rise is the first motion).
@@ -1389,7 +1396,7 @@ func _quad_bez(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
 
 func _dur(sec: float) -> float:
 	## Respect Engine.time_scale: higher scale → shorter wall time.
-	return sec / maxf(Engine.time_scale, 0.001)
+	return sec * _pace / maxf(Engine.time_scale, 0.001)
 
 
 func _wait_step(sec: float) -> void:

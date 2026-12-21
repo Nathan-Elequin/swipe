@@ -3,6 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://audio.json"
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
+const KEY_BINDS := preload("res://scripts/keys/key_binds.gd")
 const MAP_PATH := "res://data/sfx-map.json"
 const LEGACY_UI_IDS := ["hover", "click", "click2", "select", "question", "error", "switch", "confirm", "confirm_big"]
 const LOOP_FILES := ["music_combat", "music_deadly", "music_cabin", "cabin_fire_loop", "cabin_cat_purr_loop", "music", "music_intro", "music_ending", "music_station_inn", "music_station_rag", "music_station_harp", "music_verdant_hollow_loop", "music_cinder_forge_a", "music_cinder_forge_b", "music_cinder_forge_c", "music_crystal_cavern_a", "music_crystal_cavern_b", "music_crystal_cavern_c", "music_ashen_crypt_a", "music_ashen_crypt_b", "music_ashen_crypt_c", "music_shadow_abyss_a", "music_shadow_abyss_b", "music_shadow_abyss_c"]
@@ -28,6 +29,8 @@ var sfx_lin: float = 1.0
 var ui_lin: float = 0.9
 var music_state: StringName = &"boot"
 var cutscene_autoplay: bool = true
+## Ask "This will kill you. Do it anyway?" before a click that ends the run (scripts/death_ask.gd).
+var death_ask: bool = true
 ## Fight speed the player picked in Settings (1, 1.5 or 2). See scripts/game_speed.gd.
 var game_speed: float = 1.0
 ## How many times the "hold to speed up" hint has been shown (it stops after a few).
@@ -36,7 +39,25 @@ var ff_hint_shown: int = 0
 var hover_text_large: bool = false
 ## Show which key does what, on the things themselves (scripts/keys/).
 var key_labels: bool = true
+## Words under item pictures in the hand: "auto" (first few outings), "on" or "off".
+## See scripts/item_words.gd.
+var item_words: String = "auto"
+## Press every Spin yourself: the wheel waits after each fight instead of Spinning by itself.
+var manual_spin: bool = false
+## The fight keys the player chose (Settings, Keys page). Empty means the defaults.
+var fight_keys: Dictionary = {}
 const HOVER_TEXT_LARGE_SCALE := 1.2
+## One switch for all sound. The five sliders keep their places underneath.
+var muted: bool = false
+## Text size for the whole game: 0 Normal, 1 Large, 2 Larger (scripts/comfort.gd).
+var text_size: int = 0
+## How fast spoken lines type out: 0 Slow, 1 Normal, 2 Fast, 3 Instant.
+var talk_speed: int = 1
+## Whole-screen shakes. Reduce motion turns them off too.
+var screen_shake: bool = true
+const COMFORT := preload("res://scripts/comfort.gd")
+const TEXT_SIZE := preload("res://scripts/ui/text_size.gd")
+var _text_size_node = null
 
 var _map: Dictionary = {}
 var _cues: Dictionary = {}
@@ -109,6 +130,7 @@ func setup() -> void:
 	_bind_legacy()
 	_load_beds()
 	apply_levels()
+	_apply_text_size()
 	_hook_music_finished()
 	_hook_web_audio()
 	log_audio("setup", "boot")
@@ -2003,6 +2025,11 @@ func set_cutscene_autoplay(on: bool) -> void:
 	_save()
 
 
+func set_death_ask(on: bool) -> void:
+	death_ask = on
+	_save()
+
+
 func set_game_speed(mult: float) -> void:
 	game_speed = GAME_SPEED.clean(mult)
 	_save()
@@ -2018,8 +2045,62 @@ func set_key_labels(on: bool) -> void:
 	_save()
 
 
+func set_item_words(mode: String) -> void:
+	item_words = mode if mode in ["auto", "on", "off"] else "auto"
+
+
+func set_manual_spin(on: bool) -> void:
+	manual_spin = on
+
+
+func set_fight_keys(map: Dictionary) -> void:
+	fight_keys = KEY_BINDS.clean(map)
+	KEY_BINDS.use(fight_keys)
+	_save()
+
+
 func hover_text_scale() -> float:
 	return HOVER_TEXT_LARGE_SCALE if hover_text_large else 1.0
+
+
+func set_muted(on: bool) -> void:
+	muted = on
+	apply_levels()
+	_save()
+
+
+func set_text_size(i: int) -> void:
+	text_size = COMFORT.clean_text_size(i)
+	_apply_text_size()
+	_save()
+
+
+func text_scale() -> float:
+	return COMFORT.text_scale(text_size)
+
+
+## The node that grows every label and button. Made on first need, so a store with
+## Normal text never touches a single font.
+func _apply_text_size() -> void:
+	if not is_inside_tree():
+		return
+	if _text_size_node == null and is_equal_approx(text_scale(), 1.0):
+		return
+	if _text_size_node == null:
+		_text_size_node = TEXT_SIZE.new()
+		_text_size_node.name = "TextSize"
+		add_child(_text_size_node)
+	_text_size_node.set_scale_factor(text_scale())
+
+
+func set_talk_speed(i: int) -> void:
+	talk_speed = COMFORT.clean_talk_speed(i)
+	_save()
+
+
+func set_screen_shake(on: bool) -> void:
+	screen_shake = on
+	_save()
 
 
 func note_ff_hint_shown() -> void:
@@ -2034,7 +2115,7 @@ func set_ui(lin: float) -> void:
 
 
 func apply_levels() -> void:
-	_set_bus("Master", master_lin)
+	_set_bus("Master", 0.0 if muted else master_lin)
 	_set_bus("Music", music_lin * MUSIC_PRE_SLIDER_LIN)
 	_set_bus("Stings", music_lin)
 	_set_bus("Ambience", ambience_lin)
@@ -2069,10 +2150,21 @@ func _load_save() -> void:
 	sfx_lin = clampf(float(d.get("sfx", 1.0)), 0.0, 1.0)
 	ui_lin = clampf(float(d.get("ui", 0.9)), 0.0, 1.0)
 	cutscene_autoplay = bool(d.get("cutscene_autoplay", true))
+	death_ask = bool(d.get("death_ask", true))
 	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
 	key_labels = bool(d.get("key_labels", true))
+	item_words = str(d.get("item_words", "auto"))
+	if not (item_words in ["auto", "on", "off"]):
+		item_words = "auto"
+	manual_spin = bool(d.get("manual_spin", false))
+	fight_keys = KEY_BINDS.clean(d.get("fight_keys", {}))
+	KEY_BINDS.use(fight_keys)
+	muted = bool(d.get("muted", false))
+	text_size = COMFORT.clean_text_size(int(d.get("text_size", 0)))
+	talk_speed = COMFORT.clean_talk_speed(int(d.get("talk_speed", COMFORT.TALK_NORMAL)))
+	screen_shake = bool(d.get("screen_shake", true))
 
 
 func _save() -> void:
@@ -2087,8 +2179,16 @@ func _save() -> void:
 		"sfx": sfx_lin,
 		"ui": ui_lin,
 		"cutscene_autoplay": cutscene_autoplay,
+		"death_ask": death_ask,
 		"game_speed": game_speed,
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,
 		"key_labels": key_labels,
+		"item_words": item_words,
+		"manual_spin": manual_spin,
+		"fight_keys": KEY_BINDS.clean(fight_keys),
+		"muted": muted,
+		"text_size": text_size,
+		"talk_speed": talk_speed,
+		"screen_shake": screen_shake,
 	}))

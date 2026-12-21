@@ -9,6 +9,11 @@ extends RefCounted
 ##
 ## The day is counted in UTC, so friends in different time zones share one mountain.
 
+## Hidden for now (Nathan, 2026-12-20): while this is false every outing is dealt as
+## usual and nothing the player reads mentions a day's mountain. Old saves and old
+## journal pages keep their day; it is just not shown. Set true to bring it back.
+static var on: bool = false
+
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 

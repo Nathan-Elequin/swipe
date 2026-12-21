@@ -14,7 +14,7 @@ It is what CI runs on every PR and push to `playtest/latest`. In order:
 2. **Load gate.** `tools/qa/parse_gate.gd` loads every script that ships (everything under `scripts/` except `scripts/dev/`, plus `addons/`), then the main scene boots for a few seconds. A script that does not parse, or a script error while starting, stops the run here with the error. This is the "F5 will not load" class of break.
 3. **Every self-test**, to the end. The curated list runs first, then every other `scripts/dev/*selftest*.gd` on disk. A new self-test needs no wiring: drop the file in and it runs. One failure no longer hides the rest.
 4. **Banned words** in text players read (`tools/qa/check_banned_words.py`, see below).
-5. **Web loading page** (`tools/qa/check_web_shell.py`, see below).
+5. **Web loading page** (`tools/qa/check_web_shell.py`, see below), **card data**, and the **devlog tool** (`tools/devlog/test_make_devlog.py`, see below).
 5. **One summary** listing everything that failed. Exit `1` if anything failed that is not in `tools/qa/smoke_known_failing.txt`.
 
 Logs for each check are in `build/smoke/<name>.log` (uploaded as a CI artifact).
@@ -45,6 +45,14 @@ python3 tools/qa/check_web_shell.py build/web-playtest/index.html # also an expo
 ```
 
 The page a player sees while the web build downloads is `tools/web/loading_shell.html`: the game's name, Nib with a rotating line, and a bar showing real megabytes. Godot fills in its `$GODOT_...` placeholders at export, and both web presets point at it. The check fails if a placeholder or an element the page's script needs goes missing, since that gives a page that never starts the game. Nib's lines are the `NIB_LINES` list near the bottom of the file; each must be true of the game.
+
+## Devlog drafts
+
+```bash
+python3 tools/devlog/test_make_devlog.py
+```
+
+`tools/devlog/make_devlog.py` turns a "What's new" note into a devlog post draft under `playtest/itch/devlog/` (see `tools/devlog/README.md`). The check makes a draft from every note in `data/whats-new.json` and looks for each section, then tries the optional extra fields in a temp folder. It posts nothing and writes nothing into the repo. Tip smoke runs it as `devlog`.
 
 ## Speed scoreboard
 
@@ -164,4 +172,6 @@ dozen seeds and is not wired into the Tip smoke CI job.
 - `scripts/dev/banking_contract_selftest.gd` — ARC2 banking contract (held / duplicate / carry-in / threshold / persist / attribution). Run: `./tools/qa/run_banking_contract.sh`. Report: `tools/qa/ARC2_banking_contract_report.md`
 - `scripts/dev/collection_journey_selftest.gd` — Journey A seen/carried/banked projection (offer→seen, provisional distinct, 4+1 gate, milestones). Run: `./tools/qa/run_collection_journey.sh`
 - `tools/dev/godot-check.ps1` — import + parse only (not tip rails)
+- `scripts/dev/next_spin_selftest.gd` — what the next Spin does for certain (`scripts/next_spin.gd`): HP taken by your own Poison and Cursed Scroll, when that would finish you (potion and Pacemaker counted), what the wheel hands you, the strip's line, and that the Spin hover still marks the same threats. In Tip smoke; expect `NEXT_SPIN_OK`.
 - `scripts/dev/combat_log_cap_selftest.gd` — combat log keeps the last 200 lines (oldest drop, open capsule kept, node count flat). In Tip smoke; expect `COMBAT_LOG_CAP_OK`.
+- `scripts/dev/ability_families_selftest.gd` — every live monster has an ability family (one colour, wheel icon, movement and sound each, table in `scripts/fx/ability_families.gd`); no two families share an icon or colour. In Tip smoke; expect `ABILITY_FAMILIES_OK`.

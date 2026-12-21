@@ -14,6 +14,8 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BOSS_PREVIEW := preload("res://scripts/ui/boss_preview.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const SOUP_RECEIPT := preload("res://scripts/soup_receipt.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 const ART := "res://assets/dungeon/home/soup/"
 const PX := 4.0
@@ -34,6 +36,8 @@ const TOKEN_Y := 236.0
 const TOKEN_MID_X := 840.0
 const PICK_MID := Vector2(840, 590)
 const FAST := 3.5
+## Holding Space or Shift runs the show faster still, for as long as it is held.
+const HOLD := 7.0
 ## Picking a weaker monster: two trees, each a wide tile lying over the two it can become.
 const TREE_Y := 396.0
 const TREE_GAP := 64.0
@@ -43,7 +47,8 @@ const SMALL_GAP := 16.0
 const TUCK := 16.0 ## how far the small tiles sit under the big one
 const FLIP_AT := Vector2(840, 590)
 const PORTAL := Vector2(1372, 660)
-const RANK_EDGE := {1: Color("c08050"), 2: Color("c5cdd8"), 3: Color("e8c36a")}
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
+const RANK_EDGE := {1: RANK_COLORS.MINION, 2: RANK_COLORS.ELITE, 3: RANK_COLORS.BOSS}
 const RANK_FILL := {1: Color("5a3520"), 2: Color("4a5260"), 3: Color("7a5a1c")}
 const GOLD := Color("ffd84a")
 const CREAM := Color("f0e6d8")
@@ -54,6 +59,8 @@ const REROLL_ICON := "res://assets/icons/rotate.svg"
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
 var speed: float = 1.0
+var _holding: bool = false
+var _hurry_hint ## "Hold Space to hurry", while the show runs at its slow pace
 var room ## rope_exit
 var cabin
 
@@ -256,6 +263,14 @@ func _build_stage() -> void:
 			hurry()
 	)
 	add_child(_catcher)
+	_hurry_hint = KIT.raw_label(KIT.copy_text("soup.hurry"), 20, Color("fff3d6"))
+	_hurry_hint.name = "SoupHurryHint"
+	_hurry_hint.position = Vector2(1240, 996)
+	_hurry_hint.size = Vector2(420, 32)
+	_hurry_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hurry_hint.z_index = 34
+	_hurry_hint.visible = false
+	add_child(_hurry_hint)
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.z_index = 30
@@ -368,7 +383,7 @@ func set_vitals(hp: int, hp_max: int, moves: int, moves_max: int = 4) -> void:
 
 
 func _heart(i: int, full: bool) -> void:
-	_hearts[i].texture = load("res://assets/icons/heart_full.png" if full else "res://assets/icons/heart_empty.png")
+	_hearts[i].texture = preload("res://scripts/ui/hearts.gd").of(full)
 
 
 func _foot(i: int, full: bool) -> void:
@@ -461,10 +476,32 @@ func is_cooking() -> bool:
 func hurry() -> void:
 	if not _cooking or speed >= FAST:
 		return
-	speed = FAST
+	_set_speed(FAST)
+
+
+func _set_speed(v: float) -> void:
+	speed = v
 	for tw in _live:
 		if tw != null and tw.is_valid():
 			tw.set_speed_scale(speed)
+
+
+## Space or Shift held while the soup cooks: faster while held. Letting go keeps the
+## click's pace, so it never slows back down. Tests that set a higher speed keep it.
+func _check_hold() -> void:
+	if not _cooking:
+		_holding = false
+	else:
+		var down: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
+		if down != _holding:
+			_holding = down
+			if down:
+				_set_speed(maxf(speed, HOLD))
+			elif speed <= HOLD:
+				_set_speed(FAST)
+	if _hurry_hint != null:
+		## Not while a pick is up: that waits for the player anyway.
+		_hurry_hint.visible = _cooking and speed < FAST and not _trees.visible and not _draft.visible
 
 
 ## Leaving the room: stop at the next step and clear the stage.
@@ -472,6 +509,9 @@ func cancel() -> void:
 	_seq += 1
 	_cooking = false
 	speed = 1.0
+	_holding = false
+	if _hurry_hint != null:
+		_hurry_hint.visible = false
 	_heat = 0.0
 	for tw in _live:
 		if tw != null and tw.is_valid():
@@ -530,6 +570,7 @@ func _sfx():
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_check_hold()
 	## The spoon stirs by itself, faster as it heats up.
 	_t += delta * (0.9 + _heat * 9.0) * (speed if _cooking else 1.0)
 	var a := _t * 1.6
@@ -578,6 +619,7 @@ func play_toss(toss: Array) -> void:
 	_cooking = true
 	_done = false
 	speed = maxf(1.0, speed) if speed > FAST else 1.0
+	_holding = false ## a key still held picks the pace up again next frame
 	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.modulate = Color.WHITE
 	_catcher.color.a = 0.0
@@ -784,6 +826,8 @@ func _nudge_pick() -> void:
 
 
 func _shake_room() -> void:
+	if not COMFORT.screen_shake_on(self):
+		return
 	var home: Vector2 = room.position
 	var tw := _tween()
 	for k in 7:
@@ -938,7 +982,38 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 		(s as Control).size = Vector2(SMALL.x, tall)
 		(s as Control).position.y = top - TUCK
 	_held.reset_size()
-	_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(TREE_Y + top - TUCK + tall + 12.0, 1034.0 - _held.size.y))
+	## Long Ability lines can make the trees taller than the gap above the item row.
+	## Slide the whole tree block up (keep full wording) so tiles still clear `_held`.
+	## Re-measure after a couple of frames: wrapped labels often grow once fonts settle.
+	var gap := 12.0
+	var floor_y := 1034.0
+	var cap_held := floor_y - _held.size.y
+	var tree_y := TREE_Y
+	for _pass in 3:
+		await get_tree().process_frame
+		if was != _seq:
+			return {}
+		top = BIG.y
+		for b in bigs:
+			top = maxf(top, (b as Control).get_combined_minimum_size().y)
+		for b in bigs:
+			(b as Control).size = Vector2(BIG.x, top)
+		for a in arrows:
+			(a as Node2D).position.y = top - 1.0
+		tall = SMALL.y
+		for s in smalls:
+			tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
+		for s in smalls:
+			(s as Control).size = Vector2(SMALL.x, tall)
+			(s as Control).position.y = top - TUCK
+		var stack_bottom := tree_y + top - TUCK + tall
+		if stack_bottom + gap > cap_held:
+			## Extra 24px slack — labels sometimes grow another line after open.
+			tree_y = maxf(80.0, tree_y - (stack_bottom + gap - cap_held) - 24.0)
+			for g in groups:
+				(g as Control).position.y = tree_y
+			stack_bottom = tree_y + top - TUCK + tall
+		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(stack_bottom + gap, cap_held))
 	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12)
 	if not _still():
 		## The small ones slide out from under the big one.
@@ -1302,6 +1377,7 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	_draft.present("", "", cards[0], second, offer[0], second_it)
 	for c in cards:
 		c.set_meta("key_direct", true)
+		c.set_meta("key_confirm", true)
 	_draft.set_loot_pips(0, 0)
 	_draft.reset_size()
 	_place_draft()
@@ -1355,7 +1431,8 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 
 
 ## The stage clears and the portal is the only thing left to do.
-func play_done() -> void:
+## With items >= 0, a second line gives the sums: what went in and what it bought.
+func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	_cooking = false
 	_done = true
 	_heat = 0.0
@@ -1364,6 +1441,10 @@ func play_done() -> void:
 	for k in _tokens.keys():
 		_drop_token(k)
 	_say("soup.done")
+	var sums: String = ""
+	if items >= 0:
+		sums = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
+		_caption.set_plain(KIT.fill_text("soup.done", {}) + "\n" + sums)
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq
 	_catcher.visible = true
@@ -1373,6 +1454,6 @@ func play_done() -> void:
 	_catcher.visible = false
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	speed = 1.0 if speed <= FAST else speed
-	await _wait(3.0)
+	await _wait(7.0 if sums != "" else 3.0)
 	if seq == _seq:
 		_caption.visible = false

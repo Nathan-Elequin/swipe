@@ -271,13 +271,18 @@ check_gd tithe_lantern_grant_selftest.gd            # TITHE_LANTERN_GRANT_SMOKE:
 check_gd tithe_ceremony_selftest.gd                 # Abyss-open ceremony + pegboard loadout
 check_gd tithe_lantern_mantel_selftest.gd           # TITHE_LANTERN_MANTEL_SMOKE: mantel lantern always present
 check_gd tithe_throw_ending_selftest.gd             # Lantern throw ending vs normal Abyss victory
+check_gd item_record_selftest.gd ITEM_RECORD_OK strict   # journal: your history with each item
 check_gd lever_flow_chain_selftest.gd               # full lever-unlock chain
 check_gd haul_score_selftest.gd HAUL_SCORE_OK strict   # postcard haul score and its hover
 check_gd spi7_hud_layout_selftest.gd                # fight HUD layout, no overlap
+check_gd story_caption_layout_selftest.gd STORY_CAPTION_LAYOUT_OK   # story caption bar below the picture
 check_gd force_aspect_letterbox_selftest.gd         # force design aspect + letterbox
 check_gd biome_hud_title_color_selftest.gd          # biome splash title tint
 check_gd web_music_loop_selftest.gd WEB_MUSIC_LOOP_OK                         # web biome music uses Stream playback
+check_gd cheat_codes_selftest.gd                    # cabin 5-digit cheat codes
 check_gd cheat_codes_selftest.gd                    # cabin 3-digit cheat codes
+check_gd brag_meter_selftest.gd BRAG_METER_OK strict   # Brag-o-Meter rows, real monster pool, Lantern
+check_gd handout_codes_selftest.gd HANDOUT_CODES_OK  # lockbox codes Nathan hands out (a card early)
 check_gd fx_oneshot_pool_selftest.gd                # FxOneShot recycle pool
 check_gd web_slash_reaction_budget_selftest.gd WEB_SLASH_REACTION_BUDGET_OK   # refresh coalescing under slash/reactions
 check_gd held_map_web_budget_selftest.gd HELD_MAP_WEB_BUDGET_OK               # Grandpa's Map web budget (4.7 can abort after OK)
@@ -287,13 +292,24 @@ check_gd held_map_launch_selftest.gd HELD_MAP_LAUNCH_OK                       # 
 check_gd export_exclude_preload_selftest.gd         # shipped scripts must not preload export-excluded paths
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
+check_gd log_words_selftest.gd LOG_WORDS_OK strict            # fight log lines read as plain sentences
+check_gd monster_record_selftest.gd MONSTER_RECORD_OK strict   # journal: your record against each monster
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
+check_gd next_spin_selftest.gd NEXT_SPIN_OK strict              # what the next Spin does for certain, and when it would finish you
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
+check_gd postcard_picture_selftest.gd POSTCARD_PICTURE_OK        # postcard picture: file name, lines that fit
+check_gd hand_text_selftest.gd HAND_TEXT_OK                    # "Copy my hand": the words a friend gets
+check_gd designed_with_selftest.gd DESIGNED_WITH_OK              # "Designed with": card field, journal line, cabinet list
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen: last five HP changes, right blame, "Was that fair?"
 check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
+check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules
+check_gd undo_why_selftest.gd UNDO_WHY_OK strict                # the word under a grey Undo
+check_gd lever_progress_selftest.gd LEVER_PROGRESS_OK strict      # next lever: finds still needed, what climbing home adds
+check_gd playtest_board_selftest.gd PLAYTEST_BOARD_OK strict      # public board of playtesters: one player's line
+check_gd ability_families_selftest.gd ABILITY_FAMILIES_OK strict   # every monster has an ability family; no shared family icon
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do
@@ -356,6 +372,23 @@ if wanted "card_data"; then
 		if [[ "$CD1" -eq 0 && "$CD2" -eq 0 ]]; then record card_data 1; else record card_data 0 "card text is duplicated in code, or a card in play has no picture or text"; fi
 	else
 		echo "Note: no Python found; card data checks skipped."
+	fi
+fi
+
+# The devlog tool turns the "What's new" notes into post drafts. Check it still makes a
+# full draft from the notes as they are today. It writes to a temp folder only.
+if wanted "devlog"; then
+	PY_BIN=""
+	for c in python3 py python; do
+		if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY_BIN="$c"; break; fi
+	done
+	if [[ -n "$PY_BIN" ]]; then
+		PYTHONIOENCODING=utf-8 "$PY_BIN" tools/devlog/test_make_devlog.py >"$LOG_DIR/devlog.log" 2>&1
+		DL=$?
+		grep -E '^DEVLOG_TEST_' "$LOG_DIR/devlog.log" || true
+		if [[ "$DL" -eq 0 ]]; then record devlog 1; else record devlog 0 "the devlog tool cannot make a draft from the What's new notes"; fi
+	else
+		echo "Note: no Python found; devlog tool check skipped."
 	fi
 fi
 

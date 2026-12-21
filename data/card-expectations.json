@@ -453,7 +453,7 @@
 		},
 		{
 			"card": "lollipop",
-			"says": "Heal equal to the HP of the lowest-HP Monster.",
+			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
 			"scene": {
 				"hp": 1,
 				"blk": 0,
@@ -474,7 +474,7 @@
 		{
 			"card": "lollipop",
 			"name": "heal ignores Block",
-			"says": "Heal equal to the HP of the lowest-HP Monster.",
+			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
 			"scene": {
 				"hp": 1,
 				"blk": 4,
@@ -496,7 +496,7 @@
 		{
 			"card": "lollipop",
 			"name": "equal still spent",
-			"says": "Heal equal to the HP of the lowest-HP Monster.",
+			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
 			"scene": {
 				"hp": 6,
 				"blk": 0,
@@ -542,7 +542,7 @@
 		},
 		{
 			"card": "shrapnel_gun",
-			"says": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
+			"says": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, dealing damage equal to its Block. Then Draw 1 Item.",
 			"scene": {
 				"hand": [
 					"shield",

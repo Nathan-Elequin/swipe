@@ -309,7 +309,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Convert ALL your items that Block into Crossbows and Longbows dealing damage equal to their Block. Then Draw 1 Item.",
+			"ability": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, dealing damage equal to its Block. Then Draw 1 Item.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": false,
@@ -390,7 +390,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Flips 2 ↔ 4 after each Item used.",
+			"ability": "Attack 2. After each Item you use, this flips between Attack 2 and Attack 4.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -639,7 +639,7 @@
 			"usable_when": "enemy_hp < player_hp"
 		},
 		{
-			"ability": "Attack equal to the Attack of the last monster you spun.",
+			"ability": "Attack equal to the Attack your enemy had when your last Spin landed on them.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -892,7 +892,7 @@
 			"explainer": "Spin + 1 Item",
 			"flags": {
 				"art": true,
-				"dev": false,
+				"dev": true,
 				"hide": false
 			},
 			"flow": "End combat without resolving. Spin again, not the same slice. Draw 1 unseen item, tier-agnostic.",
@@ -922,7 +922,7 @@
 				"review"
 			],
 			"log_hint": "Spin again, random item",
-			"mode_pool": "adventure",
+			"mode_pool": "all",
 			"name": "Smoke Bomb",
 			"notes": "",
 			"ops": {},
@@ -933,7 +933,7 @@
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
-			"status": "todo",
+			"status": "live",
 			"tier": 1,
 			"type": "I"
 		},
@@ -1675,7 +1675,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Swap in a neighbor",
+			"log_hint": "Move to any monster, then Draw 1",
 			"mode_pool": "all",
 			"name": "Grappling Hook",
 			"notes": "",
@@ -1694,7 +1694,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "3 Attack or 3 Block. Alternates on Item Use",
+			"ability": "Attack 3 first. After each Item you use, this flips between Attack 3 and Block 3.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -1703,7 +1703,7 @@
 			"count": 1,
 			"defined": "Click during a fight. The card is already showing Attack 3 or Block 3. You do not pick. Attack 3 hits the monster you face, then the card is used up. Block 3 adds 3 Block, then the card is used up. Every item use flips the face, including this click and including a different item used while this card is still in hand. An unspent card keeps that face into the next fight. A new dungeon starts it on Attack 3. While it shows Attack, it counts as an Attack item. While it shows Block, it counts as a Block item.",
 			"exceptions": "Art is a stand-in until a spiked shield tile exists.",
-			"explainer": "(Attack 3) or (Block 3), then the other after each Item",
+			"explainer": "(Attack 3) first, then (Block 3), flipping after each Item",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -2038,7 +2038,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Heal 2, cap 6. If HP is still below 6, keep the card. If you are already at 6, heal 0 and the card is used up. Counts as an item use.",
 			"exceptions": "Breastplate keeps if you bled. This keeps if you are still hurt after the heal.",
-			"explainer": "(HEAL 1 → 2) Keep if still missing HP",
+			"explainer": "(HEAL 1, then 2, then 3…) Keep if still missing HP",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -2070,7 +2070,7 @@
 				"log_hint",
 				"review"
 			],
-			"log_hint": "Heal 2, keep if still hurt",
+			"log_hint": "Heal 1 and grow by 1, keep if still hurt",
 			"mode_pool": "all",
 			"name": "Lantern",
 			"notes": "Breastplate keeps if you bled. This keeps if you are still hurt after the heal.",
@@ -2763,7 +2763,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Choose 2 Items and Swap them.",
+			"ability": "Choose 2 other Items. Swap each for a random Item of the same rarity.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2867,7 +2867,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Heal equal to the HP of the lowest-HP Monster.",
+			"ability": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3242,7 +3242,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Gain 0 Atk or 0 Block randomly. On Spin, increase these numbers by 1",
+			"ability": "Gain Attack or Block equal to this number, picked at random when you Use it. On Spin, this number goes up by 1.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3301,7 +3301,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. Defeats the Monster 4 Spins from now.",
+			"ability": "Unplayable. Counts down 1 each Spin from 4. At 0, Defeat the Monster that Spin lands on.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3542,7 +3542,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep.",
+			"ability": "Flip a coin: Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3551,7 +3551,7 @@
 			"count": 1,
 			"defined": "Click during a fight. 50% Gain 2 Block, or 50% Gain 6 Block and Lose 2 HP. Always Keep (spent this fight, still in your hand for later fights, same as Lantern). Fight only. Not Attack. Coin flip — not a player choice.",
 			"exceptions": "Bucket 7. Coin with Grandpa goblin's face. Not Attack.",
-			"explainer": "+2 BLK OR +6 BLK -2 HP",
+			"explainer": "Coin flip: +2 Block, or +6 Block and -2 HP",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -3786,7 +3786,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die. When Discarded or Transformed, gain a copy of this.",
+			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3794,15 +3794,15 @@
 			"card_color": "egg",
 			"count": 0,
 			"curse": true,
-			"defined": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
+			"defined": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
 			"exceptions": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",
-			"explainer": "−1 / Item Use  Die at 0. Discard/Transform: copy.",
+			"explainer": "−1 / Item Use  Die at 0",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": true
 			},
-			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
+			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "toll",
@@ -3827,7 +3827,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Unplayable countdown. 0 = Die. Discard/Transform copies.",
+			"log_hint": "Unplayable countdown. 0 = Die.",
 			"mode_pool": "all",
 			"name": "Toll",
 			"notes": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",
@@ -4030,7 +4030,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Block 9. Retain leftover block from this combat.",
+			"ability": "Block 9. Your leftover Block from this fight stays for the next fight instead of clearing on Spin.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4149,7 +4149,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Block 3 if you have no playable Items that Block. Attack 3 if you have no playable Items that Attack.",
+			"ability": "Block 3 if no other playable Item in your hand Blocks. Attack 3 if no other playable Item Attacks. Both can happen.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5807,7 +5807,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
+			"ability": "Defeat the named Enemy to complete this Bounty. Then Use it to Draw 1 Item. If you face the Bounty Hunter, it Defeats the Bounty Hunter instead.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -6320,7 +6320,7 @@
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
 		"petrify": "Makes an Item Unplayable until its source ends.",
 		"spin": "The wheel lands on a random living monster.",
-		"toll": "Unplayable. −1 on each Item Use. At 0, you Die. When Discarded or Transformed, gain a copy of this."
+		"toll": "Unplayable. −1 on each Item Use. At 0, you Die."
 	},
 	"monsters": [
 		{
@@ -7010,7 +7010,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Every Spin: 50% +4 Attack, otherwise −3",
+			"log_hint": "On Spin: 50% +4 Attack, otherwise −3",
 			"mode_pool": "all",
 			"name": "Berserker",
 			"notes": "SP-22. Every Spin. Stacks. Attack clamps at 0.",
@@ -7203,7 +7203,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, raise the HP of the Lowest HP Monster until it equals the HP of another Monster. When I spawn, I take over another Monster.",
+			"ability": "On Spin, the Lowest HP Monster gains HP until it equals the next-lowest Monster's HP. When I spawn, I turn the lowest-rank other Monster into another Leech League.",
 			"atk": {
 				"base": 4
 			},
@@ -7258,7 +7258,7 @@
 			"pool": 3,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "Lowest HP Monster = 2nd Lowest HP Monster",
+			"reminder": "Lowest HP Monster rises to the next-lowest HP",
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
@@ -7529,7 +7529,7 @@
 			"when_updated": "On Enemy HP Change"
 		},
 		{
-			"ability": "Each time you Spin, Gain 1 Spider Egg. Spinning me discards those eggs; I gain +2 HP and +2 Attack for each.",
+			"ability": "On Spin, Gain 1 Spider Egg. When you Spin me, I discard those eggs; I gain +2 HP and +2 Attack for each.",
 			"atk": {
 				"base": 3
 			},
@@ -7575,7 +7575,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Gives you an Egg each Spin",
+			"log_hint": "On Spin: gives you an Egg",
 			"mode_pool": "all",
 			"name": "Spider Queen",
 			"notes": "",
@@ -7774,7 +7774,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Deals you 2 Atk dmg you when it takes Atk dmg",
+			"log_hint": "When I take Attack damage, I Attack you for 2",
 			"mode_pool": "all",
 			"name": "Needleback",
 			"notes": "Portrait is a 0x72 wogol stand-in until a porcupine/toad tile exists.",
@@ -8098,7 +8098,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I am Defeated, my Neighbors gain HP until they are equal, and then gain Attack until they are equal.",
+			"ability": "When I am Defeated, my lower-HP Neighbor gains HP up to the other's HP, then the lower-Attack Neighbor gains Attack up to the other's Attack.",
 			"atk": {
 				"base": 4
 			},
@@ -8175,7 +8175,7 @@
 			"count": 1,
 			"defined": "Swing count starts at 1 (Hydra-style multi-hit: each swing deals printed Attack 2, Block per swing). On every Spin while alive anywhere on the wheel and unsilenced, gain +1 swing (Flee auto-spin counts; Move and hatch do not). A swing gained this Spin applies to Take on this same landing. Immediately after a swing gain, and after any HP change to this seat (_deal_atk_at / _chip_hp / _heal_monster), if swings exactly equal current HP (not >=), full normal Defeat (HP 0, _note_death, sweep/slay, mobs_defeated). Silenced: no swing gain and no death check (_hit_count stays 1). Counter lives on the monster dict for Polymorph/undo.",
 			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt (campaign b3). Additive pool placement — no cascade. Art v2 (Gemini NB3) wired 2026-12-17; v1 hand-pixel replaced. Locked rulings 2026-12-17.",
-			"explainer": "On every Spin, gain one more Attack swing. When your swing count exactly matches your HP, you Die.",
+			"explainer": "On Spin, I gain one more Attack swing. When my swing count exactly matches my HP, I Die.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -8219,7 +8219,7 @@
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On Spin: +1 swing. Swings = HP: Die.",
+			"reminder": "On Spin: +1 swing. My swings = my HP: I Die.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -8291,7 +8291,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "Attack or Block values that are Even happen twice against me.",
+			"ability": "Even Attack numbers hit me twice. While you face me, even Block you gain is gained twice.",
 			"atk": {
 				"base": 6
 			},
@@ -8365,7 +8365,7 @@
 			"count": 1,
 			"defined": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, petrified cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
 			"exceptions": "Keep does not save the item. Curses and unplayable items can be marked. A Decay link on the discarded item does not also discard the partner.",
-			"explainer": "Marks a random item. Spin this Beggar: that item is discarded.",
+			"explainer": "Marks a random item. When you Spin me, that item is discarded.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -8423,7 +8423,7 @@
 			"atk_base": 6,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Hoarder",
+			"call_name": "Cheap Habit",
 			"card_color": "auto",
 			"count": 1,
 			"defined": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
@@ -8843,7 +8843,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "After you Spin, if you are missing at least 3 HP I will Heal you for 3 and take your worst Item",
+			"ability": "On Spin, if you are missing at least 3 HP I will Heal you for 3 and take your worst Item",
 			"atk": {
 				"base": 4
 			},
@@ -8855,7 +8855,7 @@
 			"count": 1,
 			"defined": "After every Spin while a living unsilenced Cleric is on the wheel. Automatic On Spin first (Cursed Scroll, Grief Jar, Harpy, poison, leech, Queen eggs, Juggernaut). Then if you are still alive and missing at least 3 HP, each Cleric in seat order: if still missing 3, Heal 3 and delete the lowest-tier item (ties random, Egg tier 0). Empty hand still Heals 3. Then Merchant or Cube may ask. Take, Done, and fight chips do not trigger this. Quiet Bell turns this off.",
 			"exceptions": "Bucket 6. Spider Egg is Tier 0. Missing 3 HP means 3 hearts or fewer. Two Clerics: the second only pays if you are still missing 3 after the first Heal 3.",
-			"explainer": "After Spin: if missing 3 HP, Heal 3 and take worst item",
+			"explainer": "On Spin: if missing 3 HP, Heal 3 and take worst item",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -8897,7 +8897,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "After you Spin, if missing 3 HP, Heal 3 and I take your worst item.",
+			"reminder": "On Spin, if missing 3 HP, Heal 3 and I take your worst item.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -8905,7 +8905,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I lose HP, I die. When I am Defeated. My Neighbors gain HP equal to my remaining HP.",
+			"ability": "When I lose HP, I die. When I die or am Defeated, my Neighbors gain HP equal to my remaining HP.",
 			"atk": {
 				"base": 0
 			},
@@ -9032,7 +9032,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On each Spin, I give all You and all Monsters 1 Poison.",
+			"ability": "On Spin, I give all You and all Monsters 1 Poison.",
 			"atk": {
 				"base": 1
 			},
@@ -9044,7 +9044,7 @@
 			"count": 1,
 			"defined": "SP-30 (2026-10-30). On every real Spin (Smoke, Flee, auto-spin, landing — not Grappling Hook or Damsel) while I live unsilenced: after player Poison and the landed monster's Poison pay, you Gain 1 Poison and every living monster Gains 1 Poison, including me. Amounts add. Two of me each give +1. The new 1s do not pay on this Spin. Quiet Bell turns this off. No freeze. No Heal.",
 			"exceptions": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
-			"explainer": "Each Spin: you and every monster Gain 1 Poison",
+			"explainer": "On Spin: you and every monster Gain 1 Poison",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -9078,7 +9078,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Each Spin: +1 Poison to you and every monster",
+			"log_hint": "On Spin: +1 Poison to you and every monster",
 			"mode_pool": "all",
 			"name": "Plague Doctor",
 			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
@@ -9087,7 +9087,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On each Spin, I give all You and all Monsters 1 Poison",
+			"reminder": "On Spin, I give all You and all Monsters 1 Poison",
 			"review": "rough",
 			"review_note": "",
 			"status": "todo",
@@ -9158,7 +9158,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I Attack a Neighbor. Whenever my Attack Defeats someone, I gain 2 HP and an Additional Attack.",
+			"ability": "On Spin, I Attack a random Neighbor. Whenever that Attack Defeats someone, I gain 2 HP and hit one more time with every Attack.",
 			"atk": {
 				"base": 4
 			},
@@ -9170,7 +9170,7 @@
 			"count": 1,
 			"defined": "Every Spin while I live unsilenced on the wheel: Attack one random living Neighbor (including the monster you just landed on). That bite uses every current swing (1 + hydra_heads), and so does every other time I Attack, including Take while you face me. Goblin and other immune seats still get each swing; 0 damage; no extra head and no HP. Whenever that Attack Defeats someone (dead, fled, Egg), I gain 2 HP (hydra_hp_bonus, no printed cap) and +1 swing (hydra_heads) immediately, before the empty seat is filled, for later Attacks — credit goes to whichever seat the Attack lands lethally on (e.g. a Bodyguard that took the redirect and died). A head gained on this bite is included in Take this landing if you face me, and in the next Spin. Prism: I chose Prism, so no extra swing or HP. Quiet Bell: I do not bite; swings and HP I already gained stay. No living Neighbor: skip. Printed Attack 4. Printed HP 8. Pool 5 Boss.",
 			"exceptions": "Pool 5 Boss. Hungry Heads 2026-12-17: Defeat also +2 HP. Every Attack uses 1 + hydra_heads. Defeat adds a head and 2 HP immediately, before the seat fills. Art existing.",
-			"explainer": "On every Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and an extra Take swing.",
+			"explainer": "On Spin, Attack one random Neighbor. Whenever that Attack Defeats someone, gain 2 HP and one more hit with every Attack.",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -9205,7 +9205,7 @@
 				"log_hint",
 				"review"
 			],
-			"log_hint": "On Spin: Attack a random Neighbor. Defeat: +2 HP and +1 Take swing",
+			"log_hint": "On Spin: Attack a random Neighbor. Defeat: +2 HP and +1 hit on every Attack",
 			"mode_pool": "all",
 			"name": "Hydra",
 			"notes": "Pool 5 Boss. Hungry Heads 2026-12-17: Defeat also +2 HP. Every Attack uses 1 + hydra_heads. Defeat adds a head and 2 HP immediately, before the seat fills. Art existing.",
@@ -9214,7 +9214,7 @@
 			"pool": 5,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "On Spin, Attack a Neighbor. Defeats someone: +2 HP and an extra Take swing.",
+			"reminder": "On Spin, Attack a random Neighbor. Defeats someone: +2 HP and +1 hit on every Attack.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -9275,7 +9275,7 @@
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "If you Use this, Keep it and Discard all other Items with Decay.",
+			"reminder": "When you Spin me, I Decay up to two of your Items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -10111,7 +10111,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "After I Attack, I Heal you for double the HP I cause you to lose.",
+			"ability": "After I Attack, if you are still alive, I Heal you for double the HP I caused you to lose.",
 			"atk": {
 				"base": 7
 			},
@@ -10123,7 +10123,7 @@
 			"count": 1,
 			"defined": "When I Attack, death is checked first. If you still live, Heal twice the HP you actually lost from that Attack. Fully blocked: Heal 0. Quiet Bell turns this off.",
 			"exceptions": "Bucket 3. Needs art.",
-			"explainer": "Attack: Heal you 2× HP lost, after death check",
+			"explainer": "Attack: if you survive, Heal you 2× HP lost",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10187,7 +10187,7 @@
 			"count": 2,
 			"defined": "On Spin, before the fight: if the player current HP is greater than this unit current HP, this unit loses 2 HP and Flee. Quiet Bell skips Scurry. Paper Fight: what happens if the -2 drops them to 0.",
 			"exceptions": "Tier 1. Small mouse. Paper Fight before special.",
-			"explainer": "On Spin: if your HP is higher, I lose 2 HP and Flee",
+			"explainer": "When you Spin me: if your HP is higher, I lose 2 HP and Flee",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10250,7 +10250,7 @@
 			"count": 1,
 			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Atk or Blk: unspent, not petrified, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"exceptions": "Bucket 8. Cat with celestial sparkles and a wizard hat. In-place morph. Chakram Atk/Blk pool. Unique cat's-eye marble sprite.",
-			"explainer": "On Spin: 1 Atk or Blk Item becomes a Marble with that number",
+			"explainer": "When you Spin me: 1 Atk or Blk Item becomes a Marble with that number",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10428,7 +10428,7 @@
 			"count": 1,
 			"defined": "On a real Spin onto me, if I am not silenced: you Gain 2 player Poison. Whenever an Attack lands on this slice from any path (Boot, Crossbow, Prism bounce, Pocketwatch, Hired Hand, Cleave), you Gain 2 Poison even if the hit is 0. Two hits pay twice. Quiet Bell before the Spin: I am a 4 HP / 2 ATK golem. Quiet Bell after the Spin: you already got the Spin +2; further hits do not poison. Grappling Hook and Damsel neighbors do not pay the Spin trigger.",
 			"exceptions": "Bucket 8 T2. Poison frog. Art missing.",
-			"explainer": "On Spin and when I take Attack damage: you Gain 2 Poison",
+			"explainer": "When you Spin me and when I take Attack damage: you Gain 2 Poison",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10463,7 +10463,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Spin and Attack damage: you Gain 2 Poison",
+			"log_hint": "Spin me and Attack damage: you Gain 2 Poison",
 			"mode_pool": "all",
 			"name": "Poison Frog",
 			"notes": "Bucket 8 T2. Poison frog. Art missing.",
@@ -10480,7 +10480,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Spin me, if my Attack would kill you, I Flee and lose 2 Attack",
+			"ability": "When you Spin me, if Take would drop you to 0 HP, I lose 2 Attack and Flee instead of hitting you",
 			"atk": {
 				"base": 6
 			},
@@ -10597,7 +10597,7 @@
 			"count": 1,
 			"defined": "On a real Spin onto me, after Cleric and the other On Spin changes, if I am not silenced and poison did not already drop me to 0: pick one Attack or Block item still in hand at random among those whose current Attack or Block number is greater than 0. Skip 0 (Buckler before you have been hit, Left Bracer when that neighbor is Shrouded, Chain when Block is 0, Grimoire before a stored Attack). Chakram counts once and its number is 3. Chain uses Block already restored this Spin, including Stone Wall. Arrow Head is 6 and does not copy the HP loss. Helmet and Spiked Shield use the hand after Cleric's take. If none remain, do nothing this Spin. The number is copied once. Change that card in place into a Poison Flask with that poison number. Not an item use. Recycler does not tick. Plague Doctor uses the live poison rules.",
 			"exceptions": "Pool 2, tier 1. Pool 2 already had Beggar, Eel, and Lich at tier 1; no other card was moved.",
-			"explainer": "On Spin: one Attack or Block Item becomes a Poison Flask of that number",
+			"explainer": "When you Spin me: one Attack or Block Item becomes a Poison Flask of that number",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10631,7 +10631,7 @@
 				"hp_formula",
 				"card_color"
 			],
-			"log_hint": "On Spin: one Attack or Block Item becomes a Poison Flask",
+			"log_hint": "Spin me: one Attack or Block Item becomes a Poison Flask",
 			"mode_pool": "all",
 			"name": "Scorpion",
 			"notes": "Pool 2, tier 1. Pool 2 already had Beggar, Eel, and Lich at tier 1; no other card was moved.",
@@ -10648,7 +10648,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"ability": "When I Enter, Gain 2 Items. On Spin, I force you to use a random Item",
 			"atk": {
 				"base": 5
 			},
@@ -10658,7 +10658,7 @@
 			"call_name": "Wealth Tax",
 			"card_color": "",
 			"count": 1,
-			"defined": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick.",
+			"defined": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick. Never an item whose use would drop you to 0 HP (HP cost, Lucky Nickel's bad side, Scary Mask facing lethal, or any Toll at 1); if every item would, she uses none (scripts/forced_use_rules.gd).",
 			"exceptions": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
 			"explainer": "On entry: Gain 2 Items. After each Spin's choices: one playable Item is used",
 			"flags": {
@@ -10666,7 +10666,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick.",
+			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick. Never an item whose use would drop you to 0 HP (HP cost, Lucky Nickel's bad side, Scary Mask facing lethal, or any Toll at 1); if every item would, she uses none (scripts/forced_use_rules.gd).",
 			"hp": {
 				"base": 6
 			},
@@ -10677,7 +10677,7 @@
 			"locked_fields": [
 				"pool"
 			],
-			"log_hint": "Gives 2 Items, then forces one Item on every Spin",
+			"log_hint": "Gives 2 Items, then forces one Item On Spin",
 			"mode_pool": "all",
 			"name": "Oligarch",
 			"notes": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
@@ -10686,7 +10686,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"reminder": "When I Enter, Gain 2 Items. On Spin, I force you to use a random Item",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -10706,7 +10706,7 @@
 			"count": 1,
 			"defined": "On a real Spin onto me, if I am alive and not silenced: you Gain 4 player Poison after this Spin's Poison already paid, so those 4 wait for a later Spin. Grappling Hook and Damsel neighbors do not pay this. Whenever I actually lose HP from any seat, that many Poison leave your droplet without paying them as HP. A hit bigger than my remaining HP strips only the HP that left the bar. Floor at 0. Quiet Bell turns both clauses off.",
 			"exceptions": "Scale-four 2026-11-05 Pixel art (still B2 + facing A + idle). 2026-11-19 rework: 6 HP / 2 Attack. Spin me: +4 player Poison after this land's payment. Any HP I actually lose, any seat, strips that much Poison. Self-Poison and Attack gain are gone.",
-			"explainer": "Spin me: you Gain 4 Poison. When I lose HP, that much leaves your Poison.",
+			"explainer": "When you Spin me, you Gain 4 Poison. When I lose HP, that much leaves your Poison.",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -10769,15 +10769,15 @@
 			"call_name": "Execution Escort",
 			"card_color": "",
 			"count": 1,
-			"defined": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off.",
+			"defined": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off. While I live, a purple arrow over the target seat shows where I will send you; a tie is rolled once and kept, so the arrow and the Move agree.",
 			"exceptions": "Scale-four 2026-11-05 Pixel art (still B + facing C + idle). Combat follow-up: forced Move to highest live/buffed ATK; ties random; shortest path else clockwise; Bear Trap/arrival. flags.dev until combat wired.",
-			"explainer": "Spin me: Move to the highest Attack enemy",
+			"explainer": "When you Spin me: Move to the highest Attack enemy",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off.",
+			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off. While I live, a purple arrow over the target seat shows where I will send you; a tie is rolled once and kept, so the arrow and the Move agree.",
 			"hp": {
 				"base": 2
 			},
@@ -10806,7 +10806,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Spin: Move to highest Attack",
+			"log_hint": "Spin me: Move to highest Attack",
 			"mode_pool": "all",
 			"name": "Imp",
 			"notes": "Scale-four 2026-11-05 Pixel art (still B + facing C + idle). Combat follow-up: forced Move to highest live/buffed ATK; ties random; shortest path else clockwise; Bear Trap/arrival. flags.dev until combat wired.",
@@ -10966,7 +10966,7 @@
 			"count": 1,
 			"defined": "Each Move step counts (Swift Sneaks Move2 = −4 HP; Grappling Hook can be multiple steps). All Crab HP loss AFTER the movement and the current item/effect fully resolves (e.g. Shuriken: move → attack → then Crab loses HP). Spinning me Grants 1 Move charge. Quiet Bell turns this off.",
 			"exceptions": "Monster4 2026-11-06 Pixel art (still B + facing A 64×64 + idle). Combat live 2026-11-06 — Move −2 HP/step after resolve; Spin → +1 adventure Move charge.",
-			"explainer": "Move: I lose 2 HP per step after resolve. Spin me: Gain 1 Move.",
+			"explainer": "Move: I lose 2 HP per step after resolve. When you Spin me: Gain 1 Move.",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -11001,7 +11001,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Move: −2 HP/step; Spin: +1 Move charge",
+			"log_hint": "Move: −2 HP/step; Spin me: +1 Move",
 			"mode_pool": "all",
 			"name": "Quicksand Crab",
 			"notes": "Monster4 2026-11-06 Pixel art (still B + facing A 64×64 + idle). Combat live 2026-11-06 — Move −2 HP/step after resolve; Spin → +1 adventure Move charge.",
@@ -11340,7 +11340,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "Each time you Block any attack, I Gain +2 Atk",
+			"ability": "Each time you fully Block any attack, I Gain +2 Attack",
 			"atk": {
 				"base": 3
 			},
@@ -11679,7 +11679,7 @@
 			"count": 1,
 			"defined": "Enter: if not silenced, speech Let's see who's smartest, hold through gift + readable beat, _oligarch_deliver_item(abacus). Campaign full hand: append then forced discard. On Spin facing: _highest_hand_blk then _chip_hp; 0 quiet; lethal _begin_slay.",
 			"exceptions": "Pool 5 Shadow Abyss Elite. Additive. Design traits + Spin, - Count are matrix marks only. Paper Fight locked 2026-12-17. Pixel art wired 2026-12-17.",
-			"explainer": "On entry: Gain an Abacus. On Spin: I lose HP equal to your highest Block item",
+			"explainer": "On entry: Gain an Abacus. When you Spin me: I lose HP equal to your highest Block item",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -11714,7 +11714,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Enter: Abacus. Spin: lose HP = highest Block",
+			"log_hint": "Enter: Abacus. Spin me: lose HP = highest Block",
 			"mode_pool": "all",
 			"name": "Brainiac",
 			"notes": "Pool 5 Shadow Abyss Elite. Additive. Design traits + Spin, - Count are matrix marks only. Paper Fight locked 2026-12-17. Pixel art wired 2026-12-17.",

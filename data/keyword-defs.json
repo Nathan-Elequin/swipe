@@ -21,7 +21,7 @@
   },
   "bear_trap": {
     "title": "Bear Trap",
-    "body": "A 2 HP 3 ATK monster that Attacks you when you Move or Spin onto it.",
+    "body": "A 2 HP 3 Attack monster that Attacks you when you Move or Spin onto it.",
     "player_show": true
   },
   "move": {
@@ -41,17 +41,27 @@
   },
   "marked": {
     "title": "Marked",
-    "body": "Upon Defeat, Trapper gains +2 HP and ATK",
+    "body": "Picked out by a card. That card says what happens to it.",
     "player_show": true
   },
   "poison": {
     "title": "Poison",
-    "body": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison.",
+    "body": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison. If you have Poison, you lose that much HP on your next Spin, then lose all Poison.",
     "player_show": true
   },
   "spin": {
     "title": "Spin",
     "body": "The wheel lands on a monster.",
+    "player_show": true
+  },
+  "on_spin": {
+    "title": "On Spin",
+    "body": "Happens on every Spin while this card is in play, whichever monster the wheel lands on.",
+    "player_show": true
+  },
+  "spin_me": {
+    "title": "When you Spin me",
+    "body": "Happens only when a Spin lands on this monster.",
     "player_show": true
   },
   "always": {
@@ -61,7 +71,7 @@
   },
   "swap": {
     "title": "Swap",
-    "body": "Trade it for a random item of the same rarity (Common, Uncommon or Rare).",
+    "body": "Trade one thing for another, as the card says. An Item becomes a random Item of the same or a higher rarity (Common, Uncommon or Rare). HP and Attack trade numbers.",
     "player_show": true
   },
   "loaded": {
@@ -86,7 +96,7 @@
   },
   "bounty": {
     "title": "Bounty",
-    "body": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
+    "body": "An Item that asks you to Defeat a named Enemy. Once done, Use it to Draw 1 Item, or to Defeat the Bounty Hunter while you face them.",
     "player_show": true
   },
   "decay": {
@@ -96,7 +106,7 @@
   },
   "gaze": {
     "title": "Gaze",
-    "body": "Marks up to three Items. Using one Petrifies the others while the Basilisk remains.",
+    "body": "Marks up to three Items. Using one Petrifies the others until the monster that Gazed is Defeated.",
     "player_show": true
   },
   "petrify": {
@@ -116,12 +126,12 @@
   },
   "silence": {
     "title": "Silence",
-    "body": "Loses its unique ability for the rest of this Dungeon.",
+    "body": "Loses its unique ability for the rest of this Dungeon, unless the card gives a shorter time.",
     "player_show": true
   },
   "toll": {
     "title": "Toll",
-    "body": "Unplayable. −1 on each Item Use. At 0, you Die. When Discarded or Transformed, gain a copy of this.",
+    "body": "Unplayable. −1 on each Item Use. At 0, you Die.",
     "player_show": true
   },
   "hex": {
@@ -153,5 +163,45 @@
     "title": "Block",
     "body": "",
     "player_show": false
+  },
+  "bag": {
+    "title": "Bag",
+    "body": "A bag Item holds a monster and shows the HP it had. A bagged monster is off the wheel.",
+    "player_show": true
+  },
+  "marble": {
+    "title": "Marble",
+    "body": "A token Item with a number. Use it for that much Attack or Block, picked at random. Every Spin, each Marble's number goes up by 1.",
+    "player_show": true
+  },
+  "draw": {
+    "title": "Draw",
+    "body": "Add a random Item from this Dungeon's Item pile to your hand.",
+    "player_show": true
+  },
+  "transform": {
+    "title": "Transform",
+    "body": "An Item turns into a different Item. It was not Discarded.",
+    "player_show": true
+  },
+  "lifelink": {
+    "title": "Lifelink",
+    "body": "When this monster is Defeated, your HP becomes its HP from just before. That can Heal you or hurt you.",
+    "player_show": true
+  },
+  "thorns": {
+    "title": "Thorns",
+    "body": "When this monster takes Attack damage, it Attacks you for its Thorns number. Block works.",
+    "player_show": true
+  },
+  "overkill": {
+    "title": "Overkill",
+    "body": "Attack damage past the HP the enemy had left.",
+    "player_show": true
+  },
+  "fully_blocking": {
+    "title": "Fully Blocking",
+    "body": "Your Block covers a monster's whole Attack, so it would cost you 0 HP.",
+    "player_show": true
   }
 }

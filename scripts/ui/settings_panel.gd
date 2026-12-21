@@ -14,6 +14,10 @@ const COPY := preload("res://scripts/player_copy.gd")
 const GAME_SPEED := preload("res://scripts/game_speed.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
+const BINDS := preload("res://scripts/keys/key_binds.gd")
+const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const PX := 4.0
 
 const ROW_W := 512.0
@@ -30,11 +34,26 @@ var _btn_sparkles: Button
 var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_speed: Button
+var _btn_death_ask: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
+var _btn_item_words: Button
+var _btn_manual_spin: Button
 var _btn_fullscreen: Button
+var _btn_mute: Button
+var _btn_text_size: Button
+var _btn_talk_speed: Button
+var _btn_shake: Button
 var _btn_sound: Button
 var _btn_video: Button
+## Playtest builds only: the switch for quiet play data (fights, picks, run ends).
+var _btn_play_data: Button
+var _btn_keys: Button
+## Keys page: one row per fight key, then the reset row.
+var _key_rows: Dictionary = {} ## action -> Button
+var _btn_keys_reset: Button
+## The action waiting for a key, or "".
+var _listen: String = ""
 var _sliders: Dictionary = {} ## which -> VolumeSlider
 var _btn_back: Button
 var _rows: VBoxContainer
@@ -79,6 +98,24 @@ func _build() -> void:
 	_rows.add_child(_btn_video)
 	_hook_hover(_btn_video)
 
+	if PlaytestFlag.on():
+		_btn_play_data = KIT.choice_tag("pause.resume", Vector2(128, 16))
+		_btn_play_data.name = "PlayData"
+		_btn_play_data.custom_minimum_size = Vector2(ROW_W, ROW_H)
+		_btn_play_data.size = Vector2(ROW_W, ROW_H)
+		_btn_play_data.text = _play_data_text()
+		_btn_play_data.tooltip_text = COPY.text("settings.play_data.tip", "")
+		_btn_play_data.pressed.connect(_on_play_data)
+		_rows.add_child(_btn_play_data)
+		_hook_hover(_btn_play_data)
+	## Keys page: change the fight keys. Phones have no keys, so no button there.
+	_btn_keys = _row_button(COPY.text("settings.keys", "Key Settings"), _on_keys_page)
+	for a in BINDS.ACTIONS:
+		_key_rows[a] = _row_button(_key_row_text(a), _on_key_row.bind(a))
+	_btn_keys_reset = _row_button(COPY.text("settings.keys.reset", "Put the keys back"), _on_keys_reset)
+	## One switch for all sound, on the first page so it is one click from Esc.
+	_btn_mute = _toggle_row(_mute_text(), _on_mute)
+
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
 	_btn_sparkles.size = Vector2(ROW_W, ROW_H)
@@ -112,6 +149,15 @@ func _build() -> void:
 	_rows.add_child(_btn_speed)
 	_hook_hover(_btn_speed)
 
+	## Safety: ask before a click that ends the run (scripts/death_ask.gd). On by default.
+	_btn_death_ask = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_death_ask.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_death_ask.size = Vector2(ROW_W, ROW_H)
+	_btn_death_ask.text = _death_ask_text()
+	_btn_death_ask.pressed.connect(_on_death_ask)
+	_rows.add_child(_btn_death_ask)
+	_hook_hover(_btn_death_ask)
+
 	## Comfort: a larger hover box for items and monsters.
 	_btn_hover_text = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_hover_text.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -130,6 +176,23 @@ func _build() -> void:
 	_rows.add_child(_btn_key_labels)
 	_hook_hover(_btn_key_labels)
 
+	## Words under item pictures: first few outings, always, or never.
+	_btn_item_words = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_item_words.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_item_words.size = Vector2(ROW_W, ROW_H)
+	_btn_item_words.text = _item_words_text()
+	_btn_item_words.pressed.connect(_on_item_words)
+	_rows.add_child(_btn_item_words)
+	_hook_hover(_btn_item_words)
+	## Pace: press every Spin yourself instead of the wheel Spinning after each fight. Off by default.
+	_btn_manual_spin = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_manual_spin.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_manual_spin.size = Vector2(ROW_W, ROW_H)
+	_btn_manual_spin.text = _manual_spin_text()
+	_btn_manual_spin.pressed.connect(_on_manual_spin)
+	_rows.add_child(_btn_manual_spin)
+	_hook_hover(_btn_manual_spin)
+
 	## Comfort: fill the screen. The label reads the real window state, because a browser
 	## can refuse the request or the player can leave fullscreen with Esc.
 	_btn_fullscreen = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -139,6 +202,13 @@ func _build() -> void:
 	_btn_fullscreen.pressed.connect(_on_fullscreen)
 	_rows.add_child(_btn_fullscreen)
 	_hook_hover(_btn_fullscreen)
+
+	## Comfort: every word in the game larger (scripts/ui/text_size.gd).
+	_btn_text_size = _toggle_row(_text_size_text(), _on_text_size)
+	## Comfort: how fast Nib's lines type out.
+	_btn_talk_speed = _toggle_row(_talk_speed_text(), _on_talk_speed)
+	## Comfort: whole-screen shakes, apart from Reduce motion.
+	_btn_shake = _toggle_row(_shake_text(), _on_shake)
 
 	for pair in [
 		["Master", "pause.master"],
@@ -167,6 +237,21 @@ func _build() -> void:
 	_apply_page()
 
 
+func _toggle_row(text: String, cb: Callable) -> Button:
+	return _row_button(text, cb)
+
+
+func _row_button(text: String, act: Callable) -> Button:
+	var b: Button = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	b.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	b.size = Vector2(ROW_W, ROW_H)
+	b.text = text
+	b.pressed.connect(act)
+	_rows.add_child(b)
+	_hook_hover(b)
+	return b
+
+
 func page() -> String:
 	return _page
 
@@ -182,13 +267,14 @@ func visible_row_count() -> int:
 
 
 func is_subpage() -> bool:
-	return _page == "sound" or _page == "video"
+	return _page == "sound" or _page == "video" or _page == "keys"
 
 
 func show_page(p_page: String, emit_change: bool = true) -> void:
 	var next: String = p_page
-	if next != "sound" and next != "video":
+	if next != "sound" and next != "video" and next != "keys":
 		next = "main"
+	_stop_listening()
 	if _page == next:
 		_apply_page()
 		return
@@ -201,11 +287,22 @@ func show_page(p_page: String, emit_change: bool = true) -> void:
 func _apply_page() -> void:
 	var on_sound: bool = _page == "sound"
 	var on_video: bool = _page == "video"
-	var on_main: bool = not on_sound and not on_video
+	var on_keys: bool = _page == "keys"
+	var on_main: bool = not on_sound and not on_video and not on_keys
 	if _btn_sound:
 		_btn_sound.visible = on_main
 	if _btn_video:
 		_btn_video.visible = on_main
+	if _btn_play_data:
+		_btn_play_data.visible = on_main
+	if _btn_keys:
+		_btn_keys.visible = on_main and has_keys()
+	for b in _key_rows.values():
+		(b as Control).visible = on_keys
+	if _btn_keys_reset:
+		_btn_keys_reset.visible = on_keys
+	if _btn_mute:
+		_btn_mute.visible = on_main
 	if _btn_sparkles:
 		_btn_sparkles.visible = on_video
 	if _btn_invert:
@@ -214,18 +311,28 @@ func _apply_page() -> void:
 		_btn_reduce.visible = on_video
 	if _btn_speed:
 		_btn_speed.visible = on_video
+	if _btn_death_ask:
+		_btn_death_ask.visible = on_video
 	if _btn_hover_text:
 		_btn_hover_text.visible = on_video
 	if _btn_key_labels:
 		_btn_key_labels.visible = on_video
+	if _btn_item_words:
+		_btn_item_words.visible = on_video
+	if _btn_manual_spin:
+		_btn_manual_spin.visible = on_video
 	if _btn_fullscreen:
 		_btn_fullscreen.visible = on_video
+	for b in [_btn_text_size, _btn_talk_speed, _btn_shake]:
+		if b:
+			b.visible = on_video
 	for sl in _sliders.values():
 		if sl is Control:
 			(sl as Control).visible = on_sound
 	if _btn_back:
-		_btn_back.visible = on_sound or on_video or show_back
+		_btn_back.visible = on_sound or on_video or on_keys or show_back
 		_layout_back()
+	_fit_above_back()
 
 
 func _layout_back() -> void:
@@ -242,6 +349,24 @@ func set_back_position(pos: Vector2) -> void:
 	_custom_back_pos = true
 	if _btn_back:
 		_btn_back.position = pos
+	_fit_above_back()
+
+
+## The title screen pins Back to one spot. A long page squeezes its rows to stay above it.
+## (The Esc menu lays the rows out itself with layout_rows.)
+func _fit_above_back() -> void:
+	if not _custom_back_pos or _btn_back == null:
+		return
+	var n: int = visible_row_count()
+	if n <= 0:
+		return
+	var avail: float = _btn_back.position.y - 12.0
+	var gap: float = ROW_SEP
+	var h: float = minf(ROW_H, (avail - gap * float(n - 1)) / float(n))
+	if h < 40.0:
+		gap = 2.0
+		h = maxf(40.0, (avail - gap * float(n - 1)) / float(n))
+	layout_rows(h, gap)
 
 
 func layout_rows(row_h: float, gap: float) -> void:
@@ -293,7 +418,7 @@ func volume_slider(which: String) -> VolumeSlider:
 
 
 func toggle_buttons() -> Array:
-	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_fullscreen]
+	return [_btn_sparkles, _btn_invert, _btn_reduce, _btn_speed, _btn_hover_text, _btn_key_labels, _btn_item_words, _btn_fullscreen, _btn_text_size, _btn_talk_speed, _btn_shake]
 
 
 func apply_toggle_labels() -> void:
@@ -314,16 +439,38 @@ func apply_toggle_labels() -> void:
 		)
 	if _btn_speed:
 		_btn_speed.text = _speed_text()
+	if _btn_death_ask:
+		_btn_death_ask.text = _death_ask_text()
 	if _btn_hover_text:
 		_btn_hover_text.text = _hover_text_text()
 	if _btn_key_labels:
 		_btn_key_labels.text = _key_labels_text()
+	if _btn_item_words:
+		_btn_item_words.text = _item_words_text()
+	if _btn_manual_spin:
+		_btn_manual_spin.text = _manual_spin_text()
 	if _btn_fullscreen:
 		_btn_fullscreen.text = _fullscreen_text()
+	if _btn_mute:
+		_btn_mute.text = _mute_text()
+	if _btn_text_size:
+		_btn_text_size.text = _text_size_text()
+	if _btn_talk_speed:
+		_btn_talk_speed.text = _talk_speed_text()
+	if _btn_shake:
+		_btn_shake.text = _shake_text()
 	if _btn_sound:
 		_btn_sound.text = COPY.text("settings.sound", "Sound Settings")
 	if _btn_video:
 		_btn_video.text = COPY.text("settings.video", "Video Settings")
+	if _btn_play_data:
+		_btn_play_data.text = _play_data_text()
+	if _btn_keys:
+		_btn_keys.text = COPY.text("settings.keys", "Key Settings")
+	for a in _key_rows.keys():
+		(_key_rows[a] as Button).text = _key_row_text(a)
+	if _btn_keys_reset:
+		_btn_keys_reset.text = COPY.text("settings.keys.reset", "Put the keys back")
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -399,6 +546,20 @@ func _on_speed() -> void:
 	apply_toggle_labels()
 
 
+func death_ask() -> bool:
+	return _audio == null or not ("death_ask" in _audio) or bool(_audio.death_ask)
+
+
+func _death_ask_text() -> String:
+	return COPY.text("settings.death_ask.on" if death_ask() else "settings.death_ask.off")
+
+
+func _on_death_ask() -> void:
+	if _audio != null and _audio.has_method("set_death_ask"):
+		_audio.set_death_ask(not death_ask())
+	apply_toggle_labels()
+
+
 func key_labels() -> bool:
 	return _audio == null or not ("key_labels" in _audio) or bool(_audio.key_labels)
 
@@ -415,6 +576,47 @@ func _on_key_labels() -> void:
 	apply_toggle_labels()
 
 
+func _play_data_text() -> String:
+	if TELEMETRY.sharing_on():
+		return COPY.text("settings.play_data.on", "Play data: on")
+	return COPY.text("settings.play_data.off", "Play data: off")
+
+
+func _on_play_data() -> void:
+	TELEMETRY.set_sharing(not TELEMETRY.sharing_on())
+
+
+func item_words_mode() -> String:
+	if _audio == null or not ("item_words" in _audio):
+		return "auto"
+	return str(_audio.item_words)
+
+
+func _item_words_text() -> String:
+	var mode: String = item_words_mode()
+	return COPY.text("settings.item_words.%s" % mode, "")
+
+
+func _on_item_words() -> void:
+	if _audio != null and _audio.has_method("set_item_words"):
+		_audio.set_item_words(preload("res://scripts/item_words.gd").next_mode(item_words_mode()))
+	apply_toggle_labels()
+
+
+func manual_spin() -> bool:
+	return _audio != null and "manual_spin" in _audio and bool(_audio.manual_spin)
+
+
+func _manual_spin_text() -> String:
+	return COPY.text("settings.manual_spin.on" if manual_spin() else "settings.manual_spin.off")
+
+
+func _on_manual_spin() -> void:
+	if _audio != null and _audio.has_method("set_manual_spin"):
+		_audio.set_manual_spin(not manual_spin())
+	apply_toggle_labels()
+
+
 func hover_text_large() -> bool:
 	return _audio != null and "hover_text_large" in _audio and bool(_audio.hover_text_large)
 
@@ -428,6 +630,72 @@ func _hover_text_text() -> String:
 func _on_hover_text() -> void:
 	if _audio != null and _audio.has_method("set_hover_text_large"):
 		_audio.set_hover_text_large(not hover_text_large())
+	apply_toggle_labels()
+
+
+func muted() -> bool:
+	return _audio != null and "muted" in _audio and bool(_audio.muted)
+
+
+func _mute_text() -> String:
+	if muted():
+		return COPY.text("settings.mute.on", "Mute all sound: on")
+	return COPY.text("settings.mute.off", "Mute all sound: off")
+
+
+func _on_mute() -> void:
+	if _audio != null and _audio.has_method("set_muted"):
+		_audio.set_muted(not muted())
+	apply_toggle_labels()
+
+
+func text_size() -> int:
+	if _audio != null and "text_size" in _audio:
+		return COMFORT.clean_text_size(int(_audio.text_size))
+	return 0
+
+
+func _text_size_text() -> String:
+	var i: int = text_size()
+	return COPY.text(COMFORT.TEXT_KEYS[i], COMFORT.TEXT_WORDS[i])
+
+
+func _on_text_size() -> void:
+	if _audio != null and _audio.has_method("set_text_size"):
+		_audio.set_text_size(COMFORT.next_text_size(text_size()))
+	apply_toggle_labels()
+
+
+func talk_speed() -> int:
+	if _audio != null and "talk_speed" in _audio:
+		return COMFORT.clean_talk_speed(int(_audio.talk_speed))
+	return COMFORT.TALK_NORMAL
+
+
+func _talk_speed_text() -> String:
+	var i: int = talk_speed()
+	return COPY.text(COMFORT.TALK_KEYS[i], COMFORT.TALK_WORDS[i])
+
+
+func _on_talk_speed() -> void:
+	if _audio != null and _audio.has_method("set_talk_speed"):
+		_audio.set_talk_speed(COMFORT.next_talk_speed(talk_speed()))
+	apply_toggle_labels()
+
+
+func screen_shake() -> bool:
+	return _audio == null or not ("screen_shake" in _audio) or bool(_audio.screen_shake)
+
+
+func _shake_text() -> String:
+	if screen_shake():
+		return COPY.text("settings.screen_shake.on", "Screen shake: on")
+	return COPY.text("settings.screen_shake.off", "Screen shake: off")
+
+
+func _on_shake() -> void:
+	if _audio != null and _audio.has_method("set_screen_shake"):
+		_audio.set_screen_shake(not screen_shake())
 	apply_toggle_labels()
 
 
@@ -469,8 +737,89 @@ func _on_video() -> void:
 func _on_back() -> void:
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.resume")
-	if _page == "sound" or _page == "video":
+	if is_subpage():
 		show_page("main")
 		return
 	back_pressed.emit()
 	closed.emit()
+
+
+## --- Keys page ---
+
+## Phones and tablets have no keys to change.
+static func has_keys() -> bool:
+	return not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+
+
+func _on_keys_page() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	show_page("keys")
+
+
+func _key_row_text(action: String) -> String:
+	if action == _listen:
+		return COPY.fill("settings.keys.listen", {"action": BINDS.action_label(action)}, "Press a key for {action}")
+	return COPY.fill("settings.keys.row", {"action": BINDS.action_label(action), "key": BINDS.label(BINDS.key(action))}, "{action}: {key}")
+
+
+func listening() -> String:
+	return _listen
+
+
+func _on_key_row(action: String) -> void:
+	_listen = "" if _listen == action else action
+	BINDS.listening = _listen != ""
+	apply_toggle_labels()
+
+
+func _stop_listening() -> void:
+	if _listen == "":
+		return
+	_listen = ""
+	BINDS.listening = false
+	apply_toggle_labels()
+
+
+func _on_keys_reset() -> void:
+	_stop_listening()
+	_store_keys({})
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.resume")
+
+
+func _store_keys(map: Dictionary) -> void:
+	if _audio != null and _audio.has_method("set_fight_keys"):
+		_audio.set_fight_keys(map)
+	else:
+		BINDS.use(map)
+	apply_toggle_labels()
+
+
+## The next key press goes to the row that is waiting. Esc keeps the old key.
+func _input(event: InputEvent) -> void:
+	if _listen == "" or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if not is_visible_in_tree():
+		_stop_listening()
+		return
+	var k := KEY_PLAY.key_name(event as InputEventKey)
+	if k == "":
+		return
+	get_viewport().set_input_as_handled()
+	if k == "ESC":
+		_stop_listening()
+		return
+	if not BINDS.allowed(k):
+		if _audio and _audio.has_method("play"):
+			_audio.play("error", -18.0, 1.2)
+		return
+	var action := _listen
+	_listen = ""
+	BINDS.listening = false
+	_store_keys(BINDS.with_key(BINDS.current(), action, k))
+
+
+func _exit_tree() -> void:
+	if _listen != "":
+		BINDS.listening = false

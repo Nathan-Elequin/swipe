@@ -6,6 +6,7 @@ const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 signal continued
 signal backed
@@ -493,6 +494,10 @@ func _close_finalize() -> void:
 	_anim_track_beat = ""
 	_show_chrome_skip(false)
 	_set_talk_on(false)
+	## Skip and finish both land here: wipe the last hand and gold ring off the screen.
+	if _ink:
+		_ink.on_spots_changed()
+		_ink.queue_redraw()
 
 
 func _show_chrome_skip(on: bool) -> void:
@@ -690,6 +695,10 @@ func _on_talk_gui(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		_apply_chrome_visibility()
+		## The hand and gold ring live on their own layer, which does not hide with us.
+		## Redraw it so a closed or hidden guide leaves nothing on screen.
+		if _ink:
+			_ink.queue_redraw()
 
 
 func _layout_chrome_skip() -> void:
@@ -1143,7 +1152,7 @@ func _process(delta: float) -> void:
 	_arm = maxf(0.0, _arm - delta)
 	_idle += delta
 	if _typing:
-		_type_acc += delta * TYPE_CPS
+		_type_acc += delta * COMFORT.talk_cps_for(self, TYPE_CPS)
 		while _type_acc >= 1.0 and _type_shown < _type_full.length():
 			_type_acc -= 1.0
 			_type_shown += 1
@@ -1455,9 +1464,13 @@ func _load_beats() -> Array:
 		var scripted: Array = _parse_nib_script(raw)
 		if scripted.size() >= 8:
 			return scripted
-	return _legacy_beats()
+	## The old thief-story tutorial (BEATS) is never shown any more (Nathan, 2026-12-20).
+	## With no tutorial lines at all, the guide has nothing to say and finishes at once.
+	push_warning("tutorial_guide: no tutorial lines in player-copy; nothing to show")
+	return []
 
 
+## Retired: the spare tutorial from the thief story. Kept, not called.
 func _legacy_beats() -> Array:
 	var out: Array = []
 	for i in BEATS.size():
@@ -1718,6 +1731,7 @@ func _flush_beat(out: Array, cur: Dictionary) -> void:
 	out.append(cur.duplicate(true))
 
 
+## Retired spare tutorial from the old thief story. Nothing reads it; kept as history.
 const BEATS := [
 	{
 		"text": "Name's Nib. You're the sticky-fingered one. You stole a pile and stuffed it in this round room. Get through three fights and I'll pretend this was always the plan.",
@@ -1901,6 +1915,10 @@ class SpotInk extends Control:
 
 	func _draw() -> void:
 		if host == null:
+			return
+		## This layer does not hide with the guide. Draw nothing while the guide is away,
+		## or the last hand and ring stay stuck over the reveal, the cabin and the map.
+		if not host.visible:
 			return
 		_ensure_tut_tex()
 		var origin: Vector2 = global_position

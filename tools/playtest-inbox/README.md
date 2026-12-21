@@ -116,6 +116,9 @@ Open `playtest/telemetry.html` in Zen, paste the Worker URL and the shared token
 
 What the dashboard shows:
 
+- **First look** (opens first) — players who opened the game, finished the tutorial, started a run, finished a run, and started a second run; then the answers to "would you buy it" and "why this over others". Every feedback Send also leaves a copy of its typed answers in D1 (as a `feedback` row), so the board can read them. The answers are found by field name: any key containing `buy`, `price` or `pay` is the first question, any containing `why` or `over` the second.
+- **Monsters and items** — each monster against how often it ends a run it appears in, each item against how often its holder lives, and the worst item and monster pairings (seen at least 3 times).
+
 - **Survive / Popularity / Keep** — one bar per card, grouped by rank (items Common / Uncommon / Rare, monsters Minion / Elite / Boss).
 - **Where runs end** — how runs ended (defeated, left for home, quit mid-run), which dungeon number they ended in, how often each dungeon is cleared, what ended each defeat (a monster, Poison, an item's own cost, or a Curse), and the share of defeats with no item left to try. A run left by closing the tab is reported by the game the next time it opens (`run_end` with `outcome: "closed"`).
 - **Players** — runs started per player, how many started a second run, how many came back another time, session length.

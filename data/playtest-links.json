@@ -1,5 +1,6 @@
 {
   "discord_url": "",
   "contact_email": "",
-  "_doc": "Playtest external links. Empty discord_url disables the Discord button (copy: playtest.victory.discord_soon). Empty contact_email hides the email row."
+  "itch_url": "https://nathan-elequin.itch.io/spinheritance-playtest",
+  "_doc": "Playtest external links. Empty discord_url disables the Discord button (copy: playtest.victory.discord_soon). Empty contact_email hides the email row. itch_url is the Follow on itch button on the goodbye screens; empty hides it."
 }

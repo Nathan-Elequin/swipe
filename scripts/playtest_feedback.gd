@@ -7,6 +7,9 @@ signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const UX := preload("res://scripts/ux_style.gd")
+const C := preload("res://scripts/playtest_commitment.gd")
+## The shared pop-up look: paper in a wooden frame, plank buttons, ink lettering.
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
 
 var _title: Label
 var _attach: Label
@@ -22,6 +25,8 @@ var _tier: Button
 var _close: Button
 var _panel: PanelContainer
 var _wrap: CenterContainer
+## The ranking maker button shows only once a playtester has reached the Crystal Cavern.
+var _tier_offered: bool = false
 
 
 func setup() -> void:
@@ -40,16 +45,8 @@ func setup() -> void:
 	var wrap := _wrap
 	_panel = PanelContainer.new()
 	var panel := _panel
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1c140e")
-	sb.border_color = Color("e8c36a")
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 28
-	sb.content_margin_right = 28
-	sb.content_margin_top = 22
-	sb.content_margin_bottom = 22
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", PARCHMENT.paper_style())
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	wrap.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -64,9 +61,7 @@ func setup() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", Color("e8c36a"))
-	_title.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_title.add_theme_constant_override("outline_size", 3)
+	_title.add_theme_color_override("font_color", PARCHMENT.INK)
 	_title.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(_title)
@@ -74,7 +69,7 @@ func setup() -> void:
 	_tier.text = COPY.text("playtest.make_tier_list", "Make An Item/Monster Tier List")
 	_tier.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tier.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UX.dress_small_button(_tier, 248)
+	PARCHMENT.dress_button(_tier, 248.0, false, 14)
 	_tier.pressed.connect(_on_tier)
 	_tier.anchor_left = 1.0
 	_tier.anchor_top = 0.0
@@ -83,18 +78,19 @@ func setup() -> void:
 	_tier.offset_left = -248.0
 	_tier.offset_top = 0.0
 	_tier.offset_right = 0.0
-	_tier.offset_bottom = 40.0
+	_tier.offset_bottom = 48.0
 	head.add_child(_tier)
+	_tier.visible = _tier_offered
 	var hint := Label.new()
 	hint.text = COPY.text("playtest.f2_hint", "F2 also opens this.")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 14)
-	hint.add_theme_color_override("font_color", Color("c4a574"))
+	hint.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
 	col.add_child(hint)
 	_attach = Label.new()
 	_attach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_attach.add_theme_font_size_override("font_size", 16)
-	_attach.add_theme_color_override("font_color", Color("f0e6d8"))
+	_attach.add_theme_color_override("font_color", PARCHMENT.INK)
 	_attach.visible = false
 	col.add_child(_attach)
 	_edit = TextEdit.new()
@@ -102,13 +98,23 @@ func setup() -> void:
 	_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_edit.placeholder_text = COPY.text("playtest.comment_placeholder", "What happened?")
 	_edit.add_theme_font_size_override("font_size", 16)
-	_edit.add_theme_color_override("font_color", Color("f4ede3"))
+	_edit.add_theme_color_override("font_color", PARCHMENT.INK)
+	_edit.add_theme_color_override("font_placeholder_color", PARCHMENT.INK_SOFT)
+	_edit.add_theme_color_override("caret_color", PARCHMENT.INK)
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color("f4ead2")
+	field.border_color = PARCHMENT.INK_SOFT
+	field.set_border_width_all(2)
+	field.set_corner_radius_all(4)
+	field.set_content_margin_all(10)
+	_edit.add_theme_stylebox_override("normal", field)
+	_edit.add_theme_stylebox_override("focus", field)
 	col.add_child(_edit)
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 14)
-	_status.add_theme_color_override("font_color", Color("8dcb8d"))
+	_status.add_theme_color_override("font_color", Color("3d6b3d"))
 	_status.custom_minimum_size = Vector2(580, 0)
 	col.add_child(_status)
 	var row := HBoxContainer.new()
@@ -119,6 +125,17 @@ func setup() -> void:
 	_close = _btn(COPY.text("playtest.close", "Close"), func() -> void: close_box())
 	row.add_child(_send)
 	row.add_child(_close)
+
+
+## B20: the ranking maker is for the playtester track, from the Cavern milestone on.
+static func tier_list_open(tier: int, reached_cavern: bool) -> bool:
+	return tier >= C.TIER_DEEPER and reached_cavern
+
+
+func set_tier_list_offered(on: bool) -> void:
+	_tier_offered = on
+	if _tier:
+		_tier.visible = on
 
 
 func send_button() -> Control:
@@ -183,7 +200,8 @@ func force_close() -> void:
 
 func show_result(ok: bool, detail: String) -> void:
 	_busy = false
-	_status.add_theme_color_override("font_color", Color("8dcb8d") if ok else Color("e07a3d"))
+	## Dark green / dark red: readable on the paper.
+	_status.add_theme_color_override("font_color", Color("3d6b3d") if ok else Color("8b1e1e"))
 	_status.text = detail
 	if ok:
 		_edit.text = ""
@@ -215,6 +233,6 @@ func _btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UX.dress_title_button(b, 180)
+	PARCHMENT.dress_button(b, 180.0)
 	b.pressed.connect(cb)
 	return b

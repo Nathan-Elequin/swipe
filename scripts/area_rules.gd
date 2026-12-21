@@ -2,6 +2,8 @@ extends RefCounted
 ## Area house rules: one standing twist per area, so areas play differently without any
 ## monster's numbers going up. EVERYTHING HERE IS OFF until data/area-rules.json says
 ## otherwise: the file's own "enabled" switch, then each area's "on".
+## The file is left out of exported builds (export_presets.cfg), so players never get the
+## parked wording; with no file, every rule is off.
 ##
 ## A rule is built from a few safe levers only:
 ##   "moves":    how many more (or fewer) Moves you get in each dungeon of the area

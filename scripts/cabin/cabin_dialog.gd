@@ -10,6 +10,7 @@ signal closed
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 const PX := 4.0
 
 var cabin
@@ -60,6 +61,9 @@ var _dock_top: bool = false
 ## Combat lessons: sit the bar above this many pixels from the view bottom (hotbar clearance).
 ## -1 = default cabin safe. Does not top-dock — keeps a short arrow to the hotbar star.
 var _lift_bottom: float = -1.0
+## In-run lessons (Nib's coaching in a dungeon): small box at the right side, like the
+## tutorial's, so it never covers the wheel or the hand he is talking about.
+var _side_dock: bool = false
 
 
 func setup(p_cabin) -> void:
@@ -204,6 +208,20 @@ func set_lift_above_global(target_global: Rect2, gap: float = 16.0) -> void:
 	_dock_top = false
 	if _open:
 		_layout_talk(_choices.visible)
+
+
+## Seat the talk as a small box on the right side (tutorial-sized), away from the wheel
+## and the hand. Stays on until turned off.
+func set_side_dock(on: bool) -> void:
+	if _side_dock == on:
+		return
+	_side_dock = on
+	if _open:
+		_layout_talk(_choices.visible)
+
+
+func is_side_docked() -> bool:
+	return _side_dock
 
 
 func clear_lift_above() -> void:
@@ -370,6 +388,9 @@ func _layout_talk(with_choices: bool) -> void:
 	if _tutorial_chrome:
 		_layout_tutorial_talk(view, with_choices)
 		return
+	if _side_dock:
+		_layout_tutorial_talk(view, with_choices, true)
+		return
 	## Cabin Nib path: forked bar (do not touch shared dialog_bar used by intro stills).
 	## Top-dock when a pointer target would sit under the bottom bar.
 	_refresh_dock_for_avoid()
@@ -457,8 +478,9 @@ func _relax_body() -> void:
 		guard += 1
 
 
-func _layout_tutorial_talk(view: Vector2, with_choices: bool) -> void:
+func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool = false) -> void:
 	## Match tutorial_guide's small talk block: bottom-left, ~420 wide, no full-width cover.
+	## side_right: the tutorial's own spot in fights, right edge, a little above middle.
 	var pad: float = 16.0
 	var bust_sz := Vector2(64.0, 64.0)
 	var prompt_h: float = 28.0 if with_choices else 0.0
@@ -466,6 +488,11 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool) -> void:
 	var box_w: float = minf(TUTORIAL_BOX_W, maxf(280.0, view.x * 0.35))
 	var box_h: float = 132.0 + prompt_h
 	var bar := Rect2(pad, maxf(pad, view.y - pad - box_h - 48.0), box_w, box_h)
+	if side_right:
+		bar.position = Vector2(
+			view.x - pad - box_w,
+			clampf((view.y - box_h) * 0.28, pad, maxf(pad, view.y - box_h - pad))
+		)
 	var inner := Rect2(Vector2(12.0, 12.0), bar.size - Vector2(24.0, 24.0))
 	_box.position = bar.position
 	_box.size = bar.size
@@ -566,6 +593,10 @@ func talk_bar_anchor_toward(target_center: Vector2) -> Vector2:
 	if _box == null or not is_instance_valid(_box):
 		return talk_bar_anchor()
 	var g: Rect2 = _box.get_global_rect()
+	## Side box: leave from the side that faces the target.
+	if _side_dock and (target_center.x < g.position.x or target_center.x > g.end.x):
+		var side_x: float = g.position.x if target_center.x < g.position.x else g.end.x
+		return Vector2(side_x, clampf(target_center.y, g.position.y + 24.0, g.end.y - 24.0))
 	var x: float = clampf(target_center.x, g.position.x + 24.0, g.end.x - 24.0)
 	if target_center.y < g.get_center().y:
 		return Vector2(x, g.position.y)
@@ -626,7 +657,7 @@ func _close(choice: int) -> void:
 
 func _process(delta: float) -> void:
 	if _open and _typing:
-		_acc += delta * _cps
+		_acc += delta * COMFORT.talk_cps_for(self, _cps)
 		while _acc >= 1.0 and _shown < _full.length():
 			_acc -= 1.0
 			_shown += 1

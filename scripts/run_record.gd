@@ -1,7 +1,8 @@
 extends RefCounted
 ## One outing, written down when it ends: where it got to, what came home or was left
 ## behind, the Bosses beaten, the best moment and the dare. The journal keeps the last
-## ten; the postcard and the "copy" text are both made from the same record.
+## thirty, and never drops a personal best to make room; the postcard and the "copy"
+## text are both made from the same record.
 ## Pure rules, loaded with preload. Records hold display names, so they still read
 ## right if a card is renamed later.
 
@@ -12,7 +13,7 @@ const DAILY := preload("res://scripts/daily_mountain.gd")
 const BESTS := preload("res://scripts/run_bests.gd")
 const CHEERS := preload("res://scripts/cheer_rules.gd")
 
-const KEEP := 10
+const KEEP := 30
 ## Best first: the rarer the moment, the more it is worth remembering.
 const MOMENT_ORDER := ["last_heart", "boss_blocked", "overkill", "exact"]
 const HOME_QUIPS := [
@@ -89,12 +90,55 @@ static func best_moment(a: String, b: String) -> String:
 	return CHEERS.better(a, b)
 
 
-## Newest first, never more than KEEP.
+## Newest first, never more than KEEP. When the list is full the oldest outing goes,
+## unless it holds a personal best: then the oldest one that does not goes instead.
 static func push(history: Array, rec: Dictionary) -> Array:
 	var out: Array = [rec]
 	for raw in history:
-		if typeof(raw) == TYPE_DICTIONARY and out.size() < KEEP:
+		if typeof(raw) == TYPE_DICTIONARY:
 			out.append(raw)
+	while out.size() > KEEP:
+		var keep: Dictionary = best_indexes(out)
+		var drop: int = out.size() - 1
+		while drop > 0 and keep.has(drop):
+			drop -= 1
+		if drop <= 0:
+			drop = out.size() - 1
+		out.remove_at(drop)
+	return out
+
+
+## What an outing is measured by for a personal best. Items only count when they came home.
+const BEST_BY := ["dungeons", "items", "bosses"]
+
+
+static func best_value(rec: Dictionary, what: String) -> int:
+	match what:
+		"dungeons":
+			return int(rec.get("dungeons", 0))
+		"items":
+			return (rec.get("items", []) as Array).size() if came_home(rec) and typeof(rec.get("items", null)) == TYPE_ARRAY else 0
+		"bosses":
+			return (rec.get("bosses", []) as Array).size() if typeof(rec.get("bosses", null)) == TYPE_ARRAY else 0
+	return 0
+
+
+## The places in `history` (newest first) of the outings that set a personal best: for
+## each measure, the first outing to reach the highest number. Zero is never a best.
+static func best_indexes(history: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for what in BEST_BY:
+		var best := 0
+		var at := -1
+		for i in range(history.size() - 1, -1, -1):
+			if typeof(history[i]) != TYPE_DICTIONARY:
+				continue
+			var v: int = best_value(history[i], str(what))
+			if v > best:
+				best = v
+				at = i
+		if at >= 0:
+			out[at] = true
 	return out
 
 
@@ -125,7 +169,7 @@ static func _area(rec: Dictionary) -> String:
 static func moment_text(kind: String) -> String:
 	match kind:
 		"last_heart":
-			return COPY.text("outing.moment.last_heart", "cleared a dungeon on the last heart")
+			return COPY.text("outing.moment.last_heart", "cleared a dungeon on 1 HP")
 		"boss_blocked":
 			return COPY.text("outing.moment.boss_blocked", "blocked a Boss's whole attack")
 		"overkill":
@@ -200,7 +244,7 @@ static func lines(rec: Dictionary) -> Array[String]:
 	var best: String = BESTS.postcard_line(rec.get("bests", []))
 	if best != "":
 		out.append(best)
-	var dare: String = str(rec.get("dare", ""))
+	var dare: String = str(rec.get("dare", "")) if DARES.shown else ""
 	if dare != "":
 		var words: String = DARES.text_of(dare)
 		if bool(rec.get("dare_done", false)):
@@ -217,6 +261,8 @@ static func lines(rec: Dictionary) -> Array[String]:
 
 ## "The mountain of 15 December." when the outing was that day's shared mountain.
 static func daily_text(rec: Dictionary) -> String:
+	if not DAILY.on:
+		return ""
 	var day: String = DAILY.label(str(rec.get("daily", "")))
 	if day == "":
 		return ""
@@ -247,6 +293,6 @@ static func share_text(rec: Dictionary) -> String:
 	var mt: String = moment_text(str(rec.get("moment", "")))
 	if mt != "":
 		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
-	if str(rec.get("dare", "")) != "" and bool(rec.get("dare_done", false)):
+	if DARES.shown and str(rec.get("dare", "")) != "" and bool(rec.get("dare_done", false)):
 		out.append(COPY.fill("postcard.share.dare", {"dare": DARES.text_of(str(rec.get("dare", "")))}, "Did Grandpa's dare: {dare}"))
 	return "\n".join(out)

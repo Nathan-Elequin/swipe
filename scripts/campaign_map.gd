@@ -178,7 +178,7 @@ func show_drawer() -> void:
 	var COPY := preload("res://scripts/player_copy.gd")
 	var eyebrow := COPY.text("endless.complete.eyebrow", "Campaign complete")
 	var headline := COPY.text("endless.complete.headline", "Every cabinet is full.")
-	var body := COPY.text("endless.complete.body", "Twenty-five uniques on the shelves. Something below them clicks.")
+	var body := COPY.text("endless.complete.body", "Twenty-five different items on the shelves. Something below them clicks.")
 	var unlocked := COPY.text("endless.complete.unlocked", "Endless unlocked")
 	var toast := COPY.text("endless.unlock_toast", "The deep opens.")
 	var cta := COPY.text("endless.complete.enter", "Enter Endless")

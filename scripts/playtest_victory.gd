@@ -7,13 +7,18 @@ signal send_wanted(payload: Dictionary)
 signal action_wanted(action: String) ## keep | done | skip | close_code
 signal copy_wanted(code: String)
 signal discord_wanted(url: String)
+## "Where can I reach you?": the code and the answer go to Nathan's inbox.
+signal claim_wanted(payload: Dictionary)
 
 const COPY := preload("res://scripts/player_copy.gd")
+const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const VC := preload("res://scripts/playtest_victory_code.gd")
 const LINKS_PATH := "res://data/playtest-links.json"
+## The one shared line that says what the Abyss prize is.
+const PRIZE_KEY := "playtest.prize"
 
 const COL_BG := Color("100e0ce8")
 const COL_PANEL := Color("1a1410f5")
@@ -71,6 +76,11 @@ var _fx_host: Control
 var _spark_loop: bool = false
 var _spark_tw: Tween = null
 var _open_tw: Tween = null
+## Typed answers are never thrown away: Keep playing / I'm done send them first.
+var _after_send: String = ""
+var _sent_sig: String = ""
+var _failed_sig: String = ""
+var _busy_t: float = 0.0
 
 
 func setup() -> void:
@@ -95,6 +105,9 @@ func open_victory(code: String, context: Dictionary = {}) -> void:
 	_ctx = context.duplicate(true) if typeof(context) == TYPE_DICTIONARY else {}
 	_rating = 0
 	_busy = false
+	_after_send = ""
+	_sent_sig = ""
+	_failed_sig = ""
 	_mode = "full"
 	_arm = 0.25
 	_status.text = ""
@@ -104,6 +117,7 @@ func open_victory(code: String, context: Dictionary = {}) -> void:
 	_paint_rating()
 	_clear_edits()
 	_code_label.text = _code
+	_sync_claim_rows()
 	_full.visible = true
 	_thanks.visible = false
 	_code_card.visible = false
@@ -125,6 +139,7 @@ func open_code_card(code: String, context: Dictionary = {}) -> void:
 	_arm = 0.15
 	_load_links()
 	_code_compact.text = _code
+	_sync_claim_rows()
 	_apply_code_card_copy()
 	_refresh_discord_buttons()
 	_full.visible = false
@@ -143,10 +158,46 @@ func close_panel() -> void:
 
 func show_result(ok: bool, detail: String) -> void:
 	_busy = false
+	var sig := answers_signature()
+	var then := _after_send
+	_after_send = ""
+	if ok:
+		_sent_sig = sig
+		_failed_sig = ""
+		_btn_send.disabled = true
+		if then != "":
+			action_wanted.emit(then)
+			return
+	else:
+		_failed_sig = sig
+		if then != "":
+			## The inbox already put the answers on the clipboard. A second press goes on.
+			detail = COPY.text(
+				"playtest.offramp.left_failed",
+				"Could not send. Your answers are on the clipboard. Press again to go on."
+			)
 	_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
 	_status.text = detail
-	if ok:
-		_btn_send.disabled = true
+
+
+## Everything the player typed or tapped, as one string. Empty when nothing was given.
+func answers_signature() -> String:
+	var p: Dictionary = build_payload()
+	var parts: Array = []
+	if int(p.get("rating", 0)) > 0:
+		parts.append("r=%d" % int(p.get("rating", 0)))
+	var answers: Dictionary = p.get("answers", {})
+	for k in answers.keys():
+		parts.append("%s=%s" % [k, answers[k]])
+	if str(p.get("else", "")) != "":
+		parts.append("else=%s" % str(p.get("else", "")))
+	return "\n".join(parts)
+
+
+## True when there is something typed or tapped that has not gone out yet.
+func has_unsent_answers() -> bool:
+	var sig := answers_signature()
+	return sig != "" and sig != _sent_sig and sig != _failed_sig
 
 
 func show_thanks() -> void:
@@ -198,6 +249,7 @@ func build_payload() -> Dictionary:
 		"answers": answers,
 		"else": else_text,
 		"victory_code": _code,
+		"contact": _claim_edit.text.strip_edges() if _claim_edit else "",
 		"anon_id": str(_ctx.get("anon_id", "")),
 		"build_id": str(_ctx.get("build_id", "")),
 		"run_count": int(_ctx.get("run_count", 0)),
@@ -226,6 +278,14 @@ static func payload_shape_ok(payload: Dictionary) -> bool:
 		if not payload.has(k):
 			return false
 	return true
+
+
+## One wording for the prize. The goal card and the talk should read this key too.
+static func prize_line() -> String:
+	return COPY.text(
+		PRIZE_KEY,
+		"Your prize: a victory code. Then you and I design a new monster or item for the game."
+	).strip_edges()
 
 
 static func load_discord_url() -> String:
@@ -402,6 +462,11 @@ func _build() -> void:
 	_email_lab.visible = false
 	_full.add_child(_email_lab)
 
+	var claim_full: Array = _build_claim_row(_full)
+	_claim_edit = claim_full[0]
+	_claim_send = claim_full[1]
+	_claim_status = claim_full[2]
+
 	var rate_lab := Label.new()
 	rate_lab.name = "RatingLabel"
 	rate_lab.add_theme_font_size_override("font_size", 16)
@@ -487,6 +552,11 @@ func _build() -> void:
 	_thanks_body.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_body)
 
+	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
+	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, COL_MUTED, func() -> void: _emit_action("follow"))
+	if follow != null:
+		_thanks.add_child(follow)
+
 	var thanks_row := HBoxContainer.new()
 	thanks_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_thanks.add_child(thanks_row)
@@ -525,6 +595,98 @@ func _build() -> void:
 	cc_actions.add_child(_btn_discord_compact)
 	cc_actions.add_child(_btn_code_close)
 
+	var claim_cc: Array = _build_claim_row(_code_card)
+	_claim_edit_compact = claim_cc[0]
+	_claim_send_compact = claim_cc[1]
+	_claim_status_compact = claim_cc[2]
+
+
+var _claim_edit: LineEdit
+var _claim_send: Button
+var _claim_status: Label
+var _claim_edit_compact: LineEdit
+var _claim_send_compact: Button
+var _claim_status_compact: Label
+var _claim_busy: bool = false
+var _claimed: String = ""
+
+## Label, a box and Send. Returns [LineEdit, Button, status Label].
+func _build_claim_row(parent: Control) -> Array:
+	var lab := Label.new()
+	lab.name = "ClaimLabel"
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 16)
+	lab.add_theme_color_override("font_color", COL_TITLE)
+	lab.text = COPY.text("playtest.victory.reach", "Where can I reach you?")
+	parent.add_child(lab)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var edit := LineEdit.new()
+	edit.custom_minimum_size = Vector2(PANEL_W - 220, 36)
+	edit.max_length = 160
+	edit.add_theme_font_size_override("font_size", 14)
+	edit.add_theme_color_override("font_color", COL_BODY)
+	row.add_child(edit)
+	var btn := _chrome_btn(COPY.text("playtest.offramp.send", "Send"), func() -> void: _on_claim_send(edit), 120)
+	row.add_child(btn)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size", 14)
+	status.add_theme_color_override("font_color", COL_OK)
+	parent.add_child(status)
+	return [edit, btn, status]
+
+
+func _on_claim_send(edit: LineEdit) -> void:
+	## One send at a time: the inbox drops a second one while busy.
+	if _claim_busy or _busy or edit == null:
+		return
+	var where := edit.text.strip_edges()
+	if where == "":
+		return
+	_claim_busy = true
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).text = ""
+	claim_wanted.emit(build_claim_payload(where))
+
+
+## The code and where to reach the winner, for the inbox.
+func build_claim_payload(where: String) -> Dictionary:
+	return {
+		"type": "victory_claim",
+		"kind": "victory_claim",
+		"title": "victory claim %s" % _code,
+		"note": "Victory claim\ncode: %s\nreach me at: %s" % [_code, where],
+		"victory_code": _code,
+		"contact": where,
+		"milestone": C.M_BIG,
+		"anon_id": str(_ctx.get("anon_id", "")),
+		"build_id": str(_ctx.get("build_id", "")),
+	}
+
+
+func show_claim_result(ok: bool, detail: String) -> void:
+	_claim_busy = false
+	var msg := detail
+	if ok:
+		var edit: LineEdit = _claim_edit_compact if _mode == "code" else _claim_edit
+		_claimed = edit.text.strip_edges() if edit else ""
+		msg = COPY.text("playtest.victory.reach_sent", "Got it. I'll be in touch.")
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
+		(st as Label).text = msg
+
+
+func _sync_claim_rows() -> void:
+	for edit in [_claim_edit, _claim_edit_compact]:
+		(edit as LineEdit).text = _claimed
+	for st in [_claim_status, _claim_status_compact]:
+		(st as Label).text = ""
+
 
 func _chrome_btn(label: String, cb: Callable, width: float) -> Button:
 	var b := Button.new()
@@ -539,8 +701,12 @@ func _apply_copy() -> void:
 	_title.text = COPY.text("playtest.victory.title", "You reached the Shadow Abyss!")
 	var line: String = COPY.text(
 		"playtest.victory.line",
-		"You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together."
+		"You made it further than almost anyone."
 	)
+	## The prize, said the same way everywhere it is promised.
+	var prize: String = prize_line()
+	if prize != "":
+		line = "%s\n\n%s" % [line, prize]
 	## Slice 10: Abyss clear without the Tithe true ending — one-line missing hint.
 	if bool(_ctx.get("tithe_hint", false)):
 		var hint: String = COPY.text(
@@ -552,7 +718,7 @@ func _apply_copy() -> void:
 	_line.text = line
 	_instructions.text = COPY.text(
 		"playtest.victory.instructions",
-		"Screenshot this screen and post it in my Discord to claim your spot."
+		"Tell me where to reach you. Your code goes with it."
 	)
 	var prompts: Array = _question_fallbacks()
 	var keys: Array = _question_keys()
@@ -633,7 +799,7 @@ func _on_rate(n: int) -> void:
 
 
 func _on_send() -> void:
-	if _busy or _mode != "full":
+	if _busy or _claim_busy or _mode != "full":
 		return
 	_busy = true
 	_status.text = ""
@@ -642,6 +808,17 @@ func _on_send() -> void:
 
 func _emit_action(action: String) -> void:
 	if _arm > 0.0 and (action == "skip" or action == "close_code"):
+		return
+	if _busy and (action == "keep" or action == "done"):
+		return
+	## Keep playing / I'm done never throw away typed answers: send them first,
+	## then go on once the send comes back (see show_result).
+	if _mode == "full" and (action == "keep" or action == "done") and has_unsent_answers():
+		_busy = true
+		_after_send = str(action)
+		_status.add_theme_color_override("font_color", COL_OK)
+		_status.text = COPY.text("playtest.offramp.sending", "Sending your answers first.")
+		send_wanted.emit(build_payload())
 		return
 	action_wanted.emit(str(action))
 
@@ -669,11 +846,14 @@ static func _read_links() -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
+## No link in playtest-links.json: no Discord button at all. The day a link is put
+## there, the button simply appears.
 func _refresh_discord_buttons() -> void:
 	var has_url: bool = _discord_url != ""
 	for b in [_btn_discord, _btn_discord_compact]:
 		if b == null:
 			continue
+		b.visible = has_url
 		if has_url:
 			b.disabled = false
 			b.text = COPY.text("playtest.victory.discord", "Join the Discord")
@@ -776,6 +956,14 @@ func _process(delta: float) -> void:
 		return
 	if _arm > 0.0:
 		_arm -= delta
+	## A send that never answers must not lock the card.
+	if _busy:
+		_busy_t += delta
+		if _busy_t > 20.0:
+			_busy = false
+			_after_send = ""
+	else:
+		_busy_t = 0.0
 
 
 func _input(event: InputEvent) -> void:

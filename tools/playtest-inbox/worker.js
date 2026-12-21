@@ -1,4 +1,5 @@
 import { summarizeTelemetry } from "./telemetry-summary.js";
+import { BOARD_EVENT, BOARD_ROWS, buildBoard } from "./board.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -47,6 +48,30 @@ function issueTitle(payload) {
   return "[playtest] general";
 }
 
+// Answers that are not free text. The game's clipboard fallback prints the same list.
+const PLAYER_FIELDS = [
+  ["nickname", "nickname"],
+  ["email", "email"],
+  ["contact", "reach me at"],
+  ["victory_code", "victory code"],
+  ["rating", "fun (1-5)"],
+  ["buy_price", "would buy at"],
+  ["tell_friend", "tell a friend"],
+  ["why_this_over_others", "pick this over others because"],
+];
+
+function playerLines(payload) {
+  const out = [];
+  for (const [key, label] of PLAYER_FIELDS) {
+    const raw = payload[key];
+    if (raw === undefined || raw === null) continue;
+    const v = clip(String(raw), 1000);
+    if (!v || (key === "rating" && v === "0")) continue;
+    out.push(`- **${label}:** ${v}`);
+  }
+  return out;
+}
+
 function issueBody(payload) {
   const lines = [];
   const cardId = String(payload.card_id || "").trim();
@@ -64,6 +89,12 @@ function issueBody(payload) {
   if (note) {
     lines.push("");
     lines.push(note);
+  }
+  const player = playerLines(payload);
+  if (player.length) {
+    lines.push("");
+    lines.push("### Player");
+    lines.push(...player);
   }
   const fightLog = String(payload.log || "").trim();
   if (fightLog) {
@@ -307,6 +338,73 @@ async function telemetrySummary(env, includeTest, wanted) {
   return summarizeTelemetry(rows.results || [], { includeTest, limit });
 }
 
+// What of a feedback Send is kept for the dashboard: its kind, goal, rating, and the
+// typed answers, each cut to a readable length so the stored JSON stays whole. The
+// GitHub Issue still gets everything.
+const ANSWER_CAP = 600;
+const ANSWER_KEY = /buy|price|pay|why|over/i;
+
+export function feedbackProps(payload) {
+  const out = { kind: clip(payload.kind || payload.type, 40) || "note" };
+  if (payload.milestone != null) out.milestone = clip(payload.milestone, 40);
+  if (payload.rating != null && typeof payload.rating !== "object") out.rating = clip(payload.rating, 40);
+  const answers = {};
+  if (payload.answers && typeof payload.answers === "object" && !Array.isArray(payload.answers)) {
+    for (const [k, v] of Object.entries(payload.answers).slice(0, 12)) {
+      if (v == null || typeof v === "object") continue;
+      answers[clip(k, 60)] = clip(v, ANSWER_CAP);
+    }
+  }
+  out.answers = answers;
+  // The buying questions may also arrive as top-level fields.
+  for (const [k, v] of Object.entries(payload)) {
+    if (k === "answers" || v == null || typeof v === "object") continue;
+    if (ANSWER_KEY.test(k)) out[clip(k, 60)] = clip(v, ANSWER_CAP);
+  }
+  return out;
+}
+
+// Keeps a copy of a feedback Send in the events table, so the dashboard can read the
+// answers. Never stops the Send: a database hiccup only loses the copy.
+async function storeFeedback(env, payload) {
+  if (!env.TIER_DB) return;
+  try {
+    await ensureTelemetry(env);
+    const source = clip(payload.source, 40) || "unknown";
+    const isTest = payload.is_test === true || payload.is_test === 1 || source === "editor";
+    await env.TIER_DB.prepare(
+      `INSERT INTO telemetry_events (received_at, anon_id, session_id, source, build, is_test, name, t_client, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        new Date().toISOString(),
+        clip(payload.anon_id, 80) || "anon",
+        "feedback",
+        source,
+        clip(payload.build, 120),
+        isTest ? 1 : 0,
+        "feedback",
+        0,
+        JSON.stringify(feedbackProps(payload))
+      )
+      .run();
+  } catch (e) {
+    // Keep going: the GitHub Issue is the record that matters.
+  }
+// The public board of playtesters. Reads only the game's "board_progress" events and
+// hands back nickname and progress for players who set a nickname. No token needed:
+// nothing in it is private, and the board page is public.
+async function playtesterBoard(env) {
+  await ensureTelemetry(env);
+  const rows = await env.TIER_DB.prepare(
+    `SELECT anon_id, payload FROM telemetry_events
+     WHERE name = ? AND is_test = 0 ORDER BY id DESC LIMIT ${BOARD_ROWS}`
+  )
+    .bind(BOARD_EVENT)
+    .all();
+  return buildBoard(rows.results || []);
+}
+
 async function setDiscard(env, listId, discarded) {
   const id = Number(listId);
   if (!id) return { error: "list_id" };
@@ -351,11 +449,15 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors(request) });
     }
+    const url = new URL(request.url);
+    const view = url.searchParams.get("view") || "";
+    if (request.method === "GET" && view === "board") {
+      if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
+      return json(await playtesterBoard(env), 200, request);
+    }
     if (!authorized(request, env)) {
       return json({ error: "unauthorized" }, 401, request);
     }
-    const url = new URL(request.url);
-    const view = url.searchParams.get("view") || "";
 
     if (request.method === "GET") {
       if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
@@ -417,6 +519,7 @@ export default {
       return json(result, 200, request);
     }
 
+    await storeFeedback(env, payload);
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) {
       return json({ error: "server" }, 500, request);
     }

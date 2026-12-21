@@ -44,6 +44,8 @@ func setup() -> void:
 	_body.add_theme_color_override("default_color", KIT.INK)
 	_box.add_child(_body)
 	_close = KIT.choice_tag("cabin.brag.close", Vector2(80, 16))
+	## Same plank as every other pop-up button.
+	preload("res://scripts/ui/parchment_card.gd").dress_button(_close, 0.0, false, 22)
 	_close.position = Vector2(60, 126) * PX
 	_close.pressed.connect(close)
 	_box.add_child(_close)

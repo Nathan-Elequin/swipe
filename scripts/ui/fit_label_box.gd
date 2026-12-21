@@ -10,6 +10,9 @@ const SCENE_PATH := "res://scenes/ui/FitLabelBox.tscn"
 const WORD_BREAK := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 
 static var _scene: PackedScene
+## Settings > Text size. Every fit grows its top size by this (scripts/ui/text_size.gd).
+static var grow: float = 1.0
+const COMFORT := preload("res://scripts/comfort.gd")
 
 @export var copy_key: String = ""
 @export var padding: int = 12
@@ -166,6 +169,7 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 		lab.remove_theme_font_override("font")
 	lab.clip_text = true
 	lab.max_lines_visible = lines
+	max_px = grown(lab, max_px)
 	var p: Dictionary = plan(font, lab.text, box, max_px, min_px, lines)
 	var sz: int = int(p.get("size", min_px))
 	lab.add_theme_font_size_override("font_size", sz)
@@ -196,6 +200,7 @@ static func fit_button(b: Button, max_px: int = 22, min_px: int = 16) -> Diction
 		inner.x = maxf(8.0, inner.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT))
 		inner.y = maxf(8.0, inner.y - sb.get_margin(SIDE_TOP) - sb.get_margin(SIDE_BOTTOM))
 	var font: Font = theme_font(b)
+	max_px = grown(b, max_px)
 	var p: Dictionary = plan(font, b.text, inner, max_px, min_px, 2)
 	var sz: int = int(p.get("size", min_px))
 	b.add_theme_font_size_override("font_size", sz)
@@ -210,6 +215,13 @@ static func fit_button(b: Button, max_px: int = 22, min_px: int = 16) -> Diction
 	b.set_meta("fit_min", min_px)
 	b.set_meta("fit_plan", p)
 	return p
+
+
+## The top size for `n` at the player's text size. Item cards and editors keep theirs.
+static func grown(n: Node, px: int) -> int:
+	if is_equal_approx(grow, 1.0) or COMFORT.text_fixed(n):
+		return px
+	return COMFORT.scaled_px(px, grow)
 
 
 static func dress_label(lab: Label, max_px: int = 16, min_px: int = 16) -> void:
@@ -337,16 +349,17 @@ func _grow_then_fit() -> void:
 	var font: Font = theme_font(_label)
 	var cap: float = max_width if max_width > 0.0 else 420.0
 	var pad: float = float(padding) * 2.0
-	var sz: Vector2 = measure(font, _label.text, max_font_size, -1.0, false)
+	var top: int = grown(self, max_font_size)
+	var sz: Vector2 = measure(font, _label.text, top, -1.0, false)
 	var w: float = minf(cap, sz.x + pad + 8.0)
-	var h: float = maxf(sz.y + pad, float(max_font_size) + pad)
+	var h: float = maxf(sz.y + pad, float(top) + pad)
 	if sz.x + pad > cap:
-		h = maxf(h, float(max_font_size) * 2.4 + pad)
+		h = maxf(h, float(top) * 2.4 + pad)
 	if grow_tall:
 		var edge: float = float(patch_margin_top + patch_margin_bottom) if show_frame else 0.0
 		var side: float = float(patch_margin_left + patch_margin_right) if show_frame else 0.0
 		w = minf(cap, sz.x + pad + side + 8.0)
-		h = measure(font, _label.text, max_font_size, w - pad - side, true).y + pad + edge + 4.0
+		h = measure(font, _label.text, top, w - pad - side, true).y + pad + edge + 4.0
 	## Minimum first, or a box that was taller a moment ago cannot shrink.
 	custom_minimum_size = Vector2(w, h)
 	size = custom_minimum_size

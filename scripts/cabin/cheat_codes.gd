@@ -3,41 +3,59 @@ class_name CheatCodes
 ## SPI-8: tester combination codes. One table; apply via existing CampaignShell APIs.
 ## Context keys: rules, state, entries, shell (CampaignShell instance or null),
 ## main (Node), cabin (Node), report (Dictionary out).
+##
+## Codes are five digits (Nathan, 2026-12-20). The repo is public, so the table keeps
+## only each code's SHA-256; Nathan holds the list of codes outside the repo. To add or
+## change one, hash the five digits (`"12345".sha256_text()`) and put that in "sha".
 
 
 const SHELL := preload("res://scripts/campaign_shell.gd")
+const CODE_DIGITS := 5
 const BACKUP_PATH := "user://campaign_save_cheat_backup.json"
 
 ## Session: first cheat that writes takes one backup; later cheats keep it.
 static var backup_taken: bool = false
-## Session-only invincible (code 600); not written to save.
+## Session-only invincible (invincible_toggle); not written to save.
 static var invincible: bool = false
 
 
 static func table() -> Array:
 	return [
-		{"code": "000", "id": "fresh", "description": "Brand-new save (fresh player)."},
-		{"code": "998", "id": "restore_backup", "description": "Restore pre-cheat backup."},
-		{"code": "111", "id": "verdant_clear", "description": "Verdant cleared; Crystal lever ready."},
-		{"code": "222", "id": "crystal_clear", "description": "Crystal cleared; Ashen lever ready."},
-		{"code": "333", "id": "abyss_clear_normal", "description": "Abyss cleared without lantern (normal path)."},
-		{"code": "411", "id": "lever_crystal", "description": "Play Crystal lever cutscene now."},
-		{"code": "412", "id": "lever_ashen", "description": "Play Ashen lever cutscene now."},
-		{"code": "413", "id": "lever_cinder", "description": "Play Cinder lever cutscene now."},
-		{"code": "555", "id": "cinder_four", "description": "Cinder cabinet 4/5 (one short of Abyss)."},
-		{"code": "556", "id": "cinder_five_ceremony", "description": "Cinder 5/5; Tithe ceremony pending."},
-		{"code": "600", "id": "invincible_toggle", "description": "Toggle session invincible (HP floor 1)."},
-		{"code": "601", "id": "legacy_migration", "description": "Synthetic legacy shortcuts[] → migration."},
-		{"code": "700", "id": "win_fight", "description": "Instant win current fight (if in-run)."},
-		{"code": "777", "id": "true_ending", "description": "Verdant-origin Abyss clear holding Tithe Lantern."},
-		{"code": "999", "id": "everything", "description": "All cabinets, levers, biomes, lantern, Abyss cleared."},
+		{"sha": "a4be643eedbb2f9f329efe2f5d95d437e890ac87d1ace205a3abc9bc61656864", "id": "fresh", "description": "Brand-new save (fresh player)."},
+		{"sha": "aa9423430ea87e6398ca364caf8f14ac8da370981ea7a5d5b654e750b44374b6", "id": "restore_backup", "description": "Restore pre-cheat backup."},
+		{"sha": "ef13603f8dc038ac5bae37fb66d178b7253681ef73676666b7e4c3b73e4db0fc", "id": "verdant_clear", "description": "Verdant cleared; Crystal lever ready."},
+		{"sha": "ea2ab1216b37844d27710e6ba52b861a100e2761c7e0edd4e2462314126fbe3e", "id": "crystal_clear", "description": "Crystal cleared; Ashen lever ready."},
+		{"sha": "3cb83f22f47fa8c00f28a9f6efe5a9a9efbf376112131edb4dd435dc631d6b4f", "id": "abyss_clear_normal", "description": "Abyss cleared without lantern (normal path)."},
+		{"sha": "3cf54ec50de85afe038e8b70a7a352cec99e216f327ead678052fb07bde1d731", "id": "lever_crystal", "description": "Play Crystal lever cutscene now."},
+		{"sha": "d60967806d802e03bbc53ea7fc6c89ef8989e4c914f7cd0c34227d170c67670c", "id": "lever_ashen", "description": "Play Ashen lever cutscene now."},
+		{"sha": "381e3b7597f6f35b37b944492397ae92690e90c8a53e9a4d304d529c0588c8b3", "id": "lever_cinder", "description": "Play Cinder lever cutscene now."},
+		{"sha": "59f8b08435e672256689101928203cbacd0fd4f25bbf8063a96cdf8a7044c359", "id": "cinder_four", "description": "Cinder cabinet 4/5 (one short of Abyss)."},
+		{"sha": "82bd9732a9e3b3b1b04b67ed8580cae6557905fc4fe884d2b011d03ddb8d849b", "id": "cinder_five_ceremony", "description": "Cinder 5/5; Tithe ceremony pending."},
+		{"sha": "f9b5ad3865885e88071ff4b0e8092427d5ecf1989f3a868ea38a539c632c9382", "id": "invincible_toggle", "description": "Toggle session invincible (HP floor 1)."},
+		{"sha": "0eec48ee7175e08841a69b166412703d4d1c9bf688501b7daf45eea3b1ae86a7", "id": "legacy_migration", "description": "Synthetic legacy shortcuts[] → migration."},
+		{"sha": "f69297e0882a75beab2edbbdb679bd85468e13a0c1dc07e75597e75869d29d9e", "id": "win_fight", "description": "Instant win current fight (if in-run)."},
+		{"sha": "84c1c0cabeb503f69b03679a4f1658d41175ed11112c6daf20cfb41439a5b42a", "id": "true_ending", "description": "Verdant-origin Abyss clear holding Tithe Lantern."},
+		{"sha": "01bcd26a9462b99238553e2d5f61a815eceaebac963d26dc58c71c06d9fdda33", "id": "everything", "description": "All cabinets, levers, biomes, lantern, Abyss cleared."},
 	]
 
 
+## The row a typed code opens, or {} when it opens nothing. Only CODE_DIGITS digits count.
 static func find_row(code: String) -> Dictionary:
 	var c := code.strip_edges()
+	if c.length() != CODE_DIGITS or not c.is_valid_int():
+		return {}
+	var sha := c.sha256_text()
 	for raw in table():
-		if str(raw.get("code", "")) == c:
+		if str(raw.get("sha", "")) == sha:
+			return raw
+	return {}
+
+
+## The row for an effect id ({} when there is none). Self-tests use this, so the codes
+## themselves never need to be written down in the repo.
+static func row_for_id(id: String) -> Dictionary:
+	for raw in table():
+		if str(raw.get("id", "")) == id:
 			return raw
 	return {}
 
@@ -47,14 +65,20 @@ static func apply(code: String, ctx: Dictionary) -> Dictionary:
 	var row: Dictionary = find_row(code)
 	if row.is_empty():
 		return {"ok": false, "id": "", "toast_key": "cabin.dev.code.wrong", "toast_vars": {}, "action": "", "detail": ""}
-	var id := str(row.get("id", ""))
+	return apply_id(str(row.get("id", "")), ctx)
+
+
+## Apply one effect by its id, as if its code had been typed.
+static func apply_id(id: String, ctx: Dictionary) -> Dictionary:
+	if row_for_id(id).is_empty():
+		return {"ok": false, "id": "", "toast_key": "cabin.dev.code.wrong", "toast_vars": {}, "action": "", "detail": ""}
 	var rules: Dictionary = ctx.get("rules", {})
 	var state: Dictionary = ctx.get("state", {})
 	var entries: Array = ctx.get("entries", [])
 	if typeof(rules) != TYPE_DICTIONARY or typeof(state) != TYPE_DICTIONARY:
 		return {"ok": false, "id": id, "toast_key": "cabin.dev.code.wrong", "toast_vars": {}, "action": "", "detail": "bad ctx"}
 
-	## Backup before first mutating cheat (not 998, not 600 toggle-only).
+	## Backup before first mutating cheat (not restore_backup, not the invincible toggle).
 	if id != "restore_backup" and id != "invincible_toggle":
 		_maybe_backup(state)
 

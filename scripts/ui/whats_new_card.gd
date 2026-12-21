@@ -2,6 +2,11 @@ extends "res://scripts/ui/parchment_card.gd"
 ## The "What's new" note: a short list of what changed since the player last looked,
 ## with the build number at the bottom. The words live in data/whats-new.json, newest
 ## note first; give each new note a new id and returning players are shown it once.
+##
+## A note may also carry "you_asked": changes that came from playtest feedback. Each entry
+## is either {"change": "...", "from": "..."} (what changed, and the kind of feedback that
+## caused it) or one whole line as a plain string. They show under their own heading
+## after the note's lines. Leave the list empty, or leave it out, to show no such section.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const NOTES_PATH := "res://data/whats-new.json"
@@ -13,7 +18,7 @@ static var _cache_loaded: bool = false
 var _btn_close: Button
 
 
-## Every note, newest first: [{id, title, lines}].
+## Every note, newest first: [{id, title, lines, you_asked}].
 static func notes() -> Array:
 	if _cache_loaded:
 		return _cache
@@ -38,10 +43,39 @@ static func notes() -> Array:
 				var s: String = str(l).strip_edges()
 				if s != "":
 					lines.append(s)
-		if id == "" or lines.is_empty():
+		var asked: Array = you_asked_lines(n as Dictionary)
+		if id == "" or (lines.is_empty() and asked.is_empty()):
 			continue
-		_cache.append({"id": id, "title": str((n as Dictionary).get("title", "")).strip_edges(), "lines": lines})
+		_cache.append({
+			"id": id,
+			"title": str((n as Dictionary).get("title", "")).strip_edges(),
+			"lines": lines,
+			"you_asked": asked,
+		})
 	return _cache
+
+
+## The "You asked. I changed it." lines of one note, ready to show. Pure: no scene needed.
+static func you_asked_lines(note: Dictionary) -> Array:
+	var out: Array = []
+	var raw: Variant = note.get("you_asked", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for e in raw:
+		if typeof(e) == TYPE_DICTIONARY:
+			var change: String = str((e as Dictionary).get("change", "")).strip_edges()
+			var said: String = str((e as Dictionary).get("from", "")).strip_edges()
+			if change == "":
+				continue
+			if said == "":
+				out.append(change)
+			else:
+				out.append(COPY.fill("whats_new.you_asked.line", {"from": said, "change": change}, "You said {from}. {change}"))
+		else:
+			var s: String = str(e).strip_edges()
+			if s != "":
+				out.append(s)
+	return out
 
 
 static func latest_id() -> String:
@@ -73,6 +107,13 @@ func open_card(build: String = "") -> void:
 	var out: PackedStringArray = []
 	for l in note.get("lines", []):
 		out.append("•  " + str(l))
+	var asked: Array = note.get("you_asked", [])
+	if not asked.is_empty():
+		var head: String = COPY.text("whats_new.you_asked.title", "You asked. I changed it.")
+		var part: PackedStringArray = []
+		for l in asked:
+			part.append("•  " + str(l))
+		out.append("[b]%s[/b]\n\n%s" % [head, "\n\n".join(part)])
 	_body.text = "\n\n".join(out)
 	set_foot(COPY.fill("whats_new.build", {"build": build}, "Build {build}") if build.strip_edges() != "" else "")
 	_btn_close.text = COPY.text("whats_new.close", "Close")

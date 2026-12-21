@@ -6,6 +6,7 @@ class_name JuiceUi
 
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const COMFORT := preload("res://scripts/comfort.gd")
 
 const HOVER_SCALE := 1.03
 const PRESS_SCALE := 0.97
@@ -281,7 +282,7 @@ static func camera_punch(
 ) -> Tween:
 	if host == null or layer == null or not is_instance_valid(layer):
 		return null
-	if reduce_motion_enabled(host):
+	if reduce_motion_enabled(host) or not COMFORT.screen_shake_on(host):
 		return null
 	var base: Vector2 = layer.position
 	var tw := process_tween(host)

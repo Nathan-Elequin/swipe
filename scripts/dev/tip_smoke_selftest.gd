@@ -677,7 +677,7 @@ func _init() -> void:
 		"hydra_ability_neighbor_plus_hp",
 		_catalog_monster_ability_contains("hydra", "Neighbor")
 		and _catalog_monster_ability_contains("hydra", "On Spin")
-		and _catalog_monster_ability_contains("hydra", "Additional Attack")
+		and _catalog_monster_ability_contains("hydra", "hit one more time")
 		and _catalog_monster_ability_contains("hydra", "2 HP")
 		and not _catalog_monster_ability_contains("hydra", "Gain their HP")
 		and not _catalog_monster_ability_contains("hydra", "any other Monster")

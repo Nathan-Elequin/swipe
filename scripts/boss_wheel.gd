@@ -11,6 +11,8 @@ signal stat_style_changed(style: int)
 
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
+const HEARTS := preload("res://scripts/ui/hearts.gd")
 const SHOW_STAT_LAYOUT := false
 
 var show_shift: bool = false
@@ -24,77 +26,14 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const CUES := preload("res://scripts/ui/colour_cues.gd")
 const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
 const OUTLINE_PX := Color("100e0c")
-const MEDAL_OF := {
-	"wizard": "wand",
-	"golem": "mountain",
-	"goblin": "users",
-	"skeleton": "skull",
-	"hornet_swarm": "sparkles",
-	"lich": "droplet",
-	"ogre": "hammer",
-	"berserker": "swords",
-	"dire_wolf": "footprints",
-	"bandit": "trending",
-	"damsel_in_distress": "link",
-	"slime_boss": "copy",
-	"leech_league": "users",
-	"wraith": "sparkles",
-	"mimic": "layers",
-	"spider_queen": "link",
-	"goblin_queen": "swords",
-	"commander": "swords",
-	"dragon": "wand",
-	"needleback": "link",
-	"gelatinous_cube": "layers",
-	"gargoyle": "mountain",
-	"harpy": "sparkles",
-	"kobold_trapper": "users",
-	"clockwork_knight": "rotate",
-	"basilisk": "mountain",
-	"zombie": "ban",
-	"hollow": "users",
-	"beggar": "layers",
-	"junkie": "layers",
-	"wick": "trending",
-	"anvil": "mountain",
-	"vampire": "heart",
-	"bodyguard": "shield",
-	"cowardly_king": "users",
-	"merchant": "layers",
-	"oligarch": "layers",
-	"juggernaut": "shield",
-	"cleric": "heart",
-	"hydra": "users",
-	"cloud_of_daggers": "swords",
-	"triclops": "users",
-	"phoenix_egg": "sparkles",
-	"phoenix": "sparkles",
-	"amalgam": "rotate",
-	"scaredcrow": "footprints",
-	"fairy": "heart",
-	"eel": "link",
-	"druid": "heart",
-	"shambling_mound": "swords",
-	"almighty_worm": "layers",
-	"cultist": "droplet",
-	"bushido": "rotate",
-	"shark": "swords",
-	"mouse": "footprints",
-	"magicat": "sparkles",
-	"poison_frog": "droplet",
-	"rust_bucket": "ban",
-	"hired_hand": "users",
-	"barkeep": "heart",
-	"martyr": "heart",
-	"prism": "sparkles",
-	"death_bell": "skull",
-	"plague_doctor": "droplet",
-	"shadow_puppet": "copy",
-}
+## Medallion beside each name tag: the ability family's icon (audit C11). One table for
+## family colour, icon, movement and sound: scripts/fx/ability_families.gd.
+const FAMILIES := preload("res://scripts/fx/ability_families.gd")
 
 const SIX := PI / 2.0
 const EMPTY_FILL := Color("1c1914")
@@ -224,6 +163,14 @@ var _tick_last_rot: float = 0.0
 var _peak_omega: float = 0.0
 var _lift: Dictionary = {}
 var _floaters: Array = []
+## The small picture of what caused the next floating numbers (an item or a monster).
+## main sets it as an item or monster acts; numbers made within the hold carry it.
+var _floater_src: Texture2D = null
+var _floater_src_until: int = 0
+const FLOATER_SRC_HOLD_MS := 1500
+const FLOATER_ICON_PX := 24.0
+## Floating numbers stay readable this long (seconds) before they finish fading.
+const FLOATER_LIFE := 1.6
 var _flash: Dictionary = {}
 var _burn: Dictionary = {}
 var _tex_fire: Texture2D
@@ -332,6 +279,9 @@ var _scale_note: Dictionary = {}
 var _ability_avoids: Array = []
 var hub_poison: int = 0
 var hub_poison_locked: bool = false
+## The line under the Poison drop ("Next Spin: -3 HP"), kept until the numbers change.
+var _poison_cap_key: String = ""
+var _poison_cap: String = ""
 var _poison_drip: Array = []
 var _poison_lock_tex: Texture2D
 var _who_ghost: Array = []
@@ -830,6 +780,15 @@ func _draw_hub_poison_badge(font: Font, dim: float) -> void:
 	_draw_bold_num(font, anchor, str(hub_poison), 14, Color("d8f0d0", dim))
 	if hub_poison_locked and _poison_lock_tex != null:
 		draw_texture_rect(_poison_lock_tex, Rect2(anchor + Vector2(10, 8), Vector2(12, 12)), false, Color(1, 1, 1, dim))
+	## Say what it will take: your Poison is all paid at the next Spin. Red when that is all your HP.
+	var all_of_it: bool = hub_hp > 0 and hub_poison >= hub_hp
+	var cap_key: String = "%s|%d" % ["all" if all_of_it else "some", hub_poison]
+	if cap_key != _poison_cap_key:
+		_poison_cap_key = cap_key
+		_poison_cap = COPY.fill("hub.poison_next_all" if all_of_it else "hub.poison_next", {"n": hub_poison})
+	var cap: String = _poison_cap
+	if cap != "":
+		_draw_bold_num(font, anchor + Vector2(0, 30), cap, 12, Color("e07a7a", dim) if all_of_it else Color("bfe3b4", dim))
 
 
 func _draw_hub_heart_arc(dim: float) -> void:
@@ -1026,10 +985,10 @@ func set_player(frames: Array) -> void:
 func set_hub_hearts(full: Texture2D, empty: Texture2D) -> void:
 	tex_heart_full = full
 	tex_heart_empty = empty
-	if ResourceLoader.exists("res://assets/ui/hub/heart_full.png"):
-		tex_heart_full = load("res://assets/ui/hub/heart_full.png") as Texture2D
-	if ResourceLoader.exists("res://assets/ui/hub/heart_empty.png"):
-		tex_heart_empty = load("res://assets/ui/hub/heart_empty.png") as Texture2D
+	if HEARTS.full() != null:
+		tex_heart_full = HEARTS.full()
+	if HEARTS.empty() != null:
+		tex_heart_empty = HEARTS.empty()
 	queue_redraw()
 
 
@@ -1253,12 +1212,12 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 		play_hero("hit")
 		if amount > 0:
 			var hp_anchor: Vector2 = _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
-			_floaters.append({
+			_add_floater({
 				"pos": c + hp_anchor,
 				"text": "-%s" % amount,
 				"col": DOWN_COL,
 				"t": 0.0,
-				"life": 0.7,
+				"life": FLOATER_LIFE,
 			})
 			_start_hp_punch()
 			var htw := create_tween()
@@ -1488,13 +1447,13 @@ func hit_feedback(index: int, hp_lost: int, atk_delta: int = 0) -> void:
 	_flash[index] = 0.5
 	var pos: Vector2 = _hp_pos(index)
 	if hp_lost > 0:
-		_floaters.append({"pos": pos, "text": "-%s" % hp_lost, "col": DOWN_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": pos, "text": "-%s" % hp_lost, "col": DOWN_COL, "t": 0.0, "life": FLOATER_LIFE})
 	elif hp_lost < 0:
-		_floaters.append({"pos": pos, "text": "+%s" % -hp_lost, "col": UP_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": pos, "text": "+%s" % -hp_lost, "col": UP_COL, "t": 0.0, "life": FLOATER_LIFE})
 	if atk_delta < 0:
-		_floaters.append({"pos": _atk_pos(index), "text": "%s" % atk_delta, "col": DOWN_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": _atk_pos(index), "text": "%s" % atk_delta, "col": DOWN_COL, "t": 0.0, "life": FLOATER_LIFE})
 	elif atk_delta > 0:
-		_floaters.append({"pos": _atk_pos(index), "text": "+%s" % atk_delta, "col": UP_COL, "t": 0.0, "life": 0.9})
+		_add_floater({"pos": _atk_pos(index), "text": "+%s" % atk_delta, "col": UP_COL, "t": 0.0, "life": FLOATER_LIFE})
 	queue_redraw()
 
 
@@ -2467,14 +2426,14 @@ func _load_wheel_ui() -> void:
 	if ResourceLoader.exists("res://assets/ui/wheel/wheel_pointer.png"):
 		tex_pointer = load("res://assets/ui/wheel/wheel_pointer.png") as Texture2D
 	_ensure_hub_fx_frames()
-	for key in MEDAL_OF.values():
-		var path := "res://assets/ui/wheel/medallion_%s.png" % str(key)
+	for key in FAMILIES.all_icons():
+		var path: String = FAMILIES.icon_path(key)
 		if ResourceLoader.exists(path):
-			tex_medals[str(key)] = load(path) as Texture2D
+			tex_medals[key] = load(path) as Texture2D
 
 
 func _medal_key(id: String) -> String:
-	return str(MEDAL_OF.get(id, "sparkles"))
+	return FAMILIES.icon_of(id)
 
 
 func _medal_tex(id: String) -> Texture2D:
@@ -3643,13 +3602,11 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		draw_arc(origin, r + 8.0 + mark_pulse * 4.0, a0, a1, 26, glow_col, 3.5 + mark_pulse * 2.0, true)
 	elif str(s.get("kind", "")) == "monster":
 		var t: int = _plate_tier(s)
-		rim = Color("c08050")
+		rim = RANK_COLORS.metal(t)
 		rw = 2.6
 		if t == 2:
-			rim = Color("c5cdd8")
 			rw = 3.2
 		elif t >= 3:
-			rim = Color("e8c36a")
 			rw = 3.8
 		if is_hover:
 			rim = rim.lightened(0.18)
@@ -3666,6 +3623,11 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		rim = Color("c42828")
 		rw = 4.6
 	draw_arc(origin, r, a0, a1, 26, rim, rw, true)
+	## Rank pips just inside the rim: the slice's colour is not the only way to tell.
+	if str(s.get("kind", "")) == "monster" and not bool(s.get("phantom_shroud", false)) and absf(a1 - a0) > 0.2:
+		var mid: float = (a0 + a1) * 0.5
+		var pip_a: float = 1.0 - collapse * 0.85 if i == slay_index else 1.0
+		CUES.draw_pips(self, origin + Vector2.from_angle(mid) * (r - 11.0), Vector2.from_angle(mid + PI * 0.5), _plate_tier(s), UxStyle.metal(_plate_tier(s)), 3.6, pip_a)
 	# R2-B #78: boss (pack_tier==3) outer danger rim when not facing. Internal tier only.
 	if str(s.get("kind", "")) == "monster" and not is_face:
 		var pt: int = int(s.get("pack_tier", 0))
@@ -3735,6 +3697,9 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	_draw_who_ring(i, sp)
 	if bool(s.get("hunter_mark", false)):
 		_draw_hunter_mark(sprite_rect.grow(8.0), dim)
+	## Imp: this is where Spinning onto the Imp will send you.
+	if bool(s.get("imp_aim", false)):
+		_draw_imp_aim(sprite_rect, dim)
 	var burn: float = float(_burn.get(i, 0.0))
 	if burn > 0.02:
 		var fire: Texture2D = _fire_tex()
@@ -3985,6 +3950,24 @@ func _draw_tier_rim(_center: Vector2, _rad: float, _s: Dictionary) -> void:
 	pass
 
 
+## Bobbing arrow over the seat the Imp will move you to. Drawn shape, no art yet.
+func _draw_imp_aim(rect: Rect2, dim: float) -> void:
+	var bob: float = 4.0 * sin(_glow_t * 4.0)
+	var tip := Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y - 4.0 + bob)
+	var w: float = 13.0
+	var h: float = 15.0
+	var head := PackedVector2Array([tip, tip + Vector2(-w, -h), tip + Vector2(w, -h)])
+	var stem := Rect2(tip + Vector2(-4.5, -h - 12.0), Vector2(9.0, 13.0))
+	var ink := Color("100e0c")
+	ink.a = 0.92 * dim
+	var fill := Color("c86bff")
+	fill.a = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
+	draw_rect(stem.grow(2.0), ink, true)
+	draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 3.0), tip + Vector2(-w - 3.0, -h - 1.5), tip + Vector2(w + 3.0, -h - 1.5)]), ink)
+	draw_rect(stem, fill, true)
+	draw_colored_polygon(head, fill)
+
+
 func _draw_hunter_mark(rect: Rect2, dim: float) -> void:
 	var pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * 5.0))
 	var inset: float = 2.0 + 1.5 * sin(_glow_t * 3.2)
@@ -4024,12 +4007,7 @@ func _draw_portrait_window(center: Vector2, rad: float, s: Dictionary, tex: Text
 	var box := Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side))
 	var dest := _native_feet_rect(tex, box)
 	var mod := Color(dim, dim, dim, 1.0)
-	var glow: Color = Color("c08050")
-	var t: int = _plate_tier(s)
-	if t == 2:
-		glow = Color("c5cdd8")
-	elif t >= 3:
-		glow = Color("e8c36a")
+	var glow: Color = RANK_COLORS.metal(_plate_tier(s))
 	glow.a = dim
 	if absf(face_ang) > 0.01:
 		draw_set_transform(center, face_ang, Vector2.ONE)
@@ -5230,6 +5208,8 @@ func _draw_atk_stat(font: Font, pos: Vector2, s: Dictionary, pv: Dictionary, big
 		ci.draw_string(font, pos + Vector2(icon_sz * 0.28, -icon_sz * 0.38), _delta_text(atk_d), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dc)
 	if atk_kind == "double" and atk_n >= 3:
 		UxStyle.draw_multi_tag(ci, drawn, "×%d" % atk_n, font)
+	elif atk_kind == "loop" and atk_n >= 2:
+		UxStyle.draw_multi_tag(ci, drawn, "×%d" % atk_n, font)
 
 
 func _draw_atk_badge(pos: Vector2, rad: float, fill: Color) -> void:
@@ -5406,15 +5386,41 @@ func _delta_text(d: int) -> String:
 	return str(d)
 
 
+## What caused the numbers that follow (an item's or a monster's picture). null clears it.
+func set_floater_source(tex: Texture2D, hold_ms: int = FLOATER_SRC_HOLD_MS) -> void:
+	_floater_src = tex
+	_floater_src_until = Time.get_ticks_msec() + hold_ms if tex != null else 0
+
+
+func floater_source_now() -> Texture2D:
+	if _floater_src != null and Time.get_ticks_msec() <= _floater_src_until:
+		return _floater_src
+	return null
+
+
+## A floating number. It carries the picture of its cause when one is known.
+func _add_floater(f: Dictionary) -> void:
+	var src: Texture2D = floater_source_now()
+	if src != null and not f.has("icon"):
+		f["icon"] = src
+	_floaters.append(f)
+
+
 func _draw_floaters(font: Font) -> void:
 	for f in _floaters:
 		var t: float = float(f["t"])
 		var life: float = float(f["life"])
-		var a: float = 1.0 - t / life
-		var pos: Vector2 = f["pos"] + Vector2(0.0, -36.0 * t)
+		## Full strength for the first half, then fade, so the number can be read.
+		var a: float = clampf(2.0 - 2.0 * t / life, 0.0, 1.0)
+		var pos: Vector2 = f["pos"] + Vector2(0.0, -22.0 * t)
 		var col: Color = f["col"]
 		col.a = a
 		var fs: int = int(f.get("fs", 26))
+		var icon: Variant = f.get("icon", null)
+		if icon is Texture2D:
+			var ic := FLOATER_ICON_PX
+			var r := Rect2(pos + Vector2(-ic - 4.0, -ic * 0.5 - float(fs) * 0.35), Vector2(ic, ic))
+			draw_texture_rect(icon as Texture2D, r, false, Color(1, 1, 1, a))
 		draw_string(font, pos, str(f["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	for g in _pt_ghosts:
 		var t2: float = float(g["t"])

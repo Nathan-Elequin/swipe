@@ -929,6 +929,27 @@
     "hover": "props/patents_hover.png",
     "z": 3,
     "note": "framed patents: credits"
+   },
+   {
+    "node": "DesignedWith",
+    "file": "props/designed_cabinet.png",
+    "origin": [
+     303,
+     84
+    ],
+    "size": [
+     28,
+     34
+    ],
+    "hotspot": [
+     303,
+     84,
+     28,
+     34
+    ],
+    "hover": "props/designed_cabinet_hover.png",
+    "z": 3,
+    "note": "Designed with cabinet: cards made with playtesters (B04; stand-in art from tools/art/make_designed_cabinet.py)"
    }
   ],
   "loft": [
