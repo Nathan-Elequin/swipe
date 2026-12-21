@@ -1320,6 +1320,15 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 	var trial := Rect2(pos, box.size)
 	if not _hits_spot(trial):
 		return pos
+	## Top-right deck teaches (B11): prefer down/left so Nib clears the deck face
+	## instead of overlapping the lower edge of a near-top highlight.
+	var spot_top_right: bool = false
+	for s in _spots:
+		if s is Rect2:
+			var sr: Rect2 = s as Rect2
+			if sr.position.y < vp.y * 0.28 and sr.get_center().x > vp.x * 0.55:
+				spot_top_right = true
+				break
 	## Prefer left (away from right-side arcs), then up, then down.
 	## Move-arc rings are tall — need larger steps than the first-pass deltas.
 	var deltas: Array = [
@@ -1330,6 +1339,14 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 		Vector2(-120.0, -80.0), Vector2(-160.0, -100.0), Vector2(-200.0, -60.0),
 		Vector2(-120.0, 60.0), Vector2(-180.0, 80.0),
 	]
+	if spot_top_right:
+		deltas = [
+			Vector2(0.0, 80.0), Vector2(0.0, 120.0), Vector2(0.0, 160.0), Vector2(0.0, 200.0),
+			Vector2(-80.0, 100.0), Vector2(-140.0, 120.0), Vector2(-200.0, 140.0),
+			Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0), Vector2(-200.0, 0.0),
+			Vector2(-240.0, 0.0), Vector2(-280.0, 0.0),
+			Vector2(-120.0, 60.0), Vector2(-180.0, 80.0),
+		]
 	for d in deltas:
 		var next: Vector2 = pos + d
 		next.x = clampf(next.x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0))
@@ -1338,14 +1355,21 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 			return next
 	## Last resort: park just left of every spot that intersects the default seat.
 	var clear_x: float = pos.x
+	var clear_y: float = pos.y
 	for s in _spots:
 		if s is Rect2 and trial.intersects(s):
-			clear_x = minf(clear_x, (s as Rect2).position.x - box.size.x - 16.0)
-	if clear_x < pos.x - 4.0:
-		var forced := Vector2(clampf(clear_x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0)), pos.y)
+			var hit: Rect2 = s as Rect2
+			clear_x = minf(clear_x, hit.position.x - box.size.x - 16.0)
+			if spot_top_right:
+				clear_y = maxf(clear_y, hit.end.y + 16.0)
+	if clear_x < pos.x - 4.0 or (spot_top_right and clear_y > pos.y + 4.0):
+		var forced := Vector2(
+			clampf(clear_x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0)),
+			clampf(clear_y if spot_top_right else pos.y, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+		)
 		if not _hits_spot(Rect2(forced, box.size)):
 			return forced
-		forced.y = clampf(forced.y - 100.0, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+		forced.y = clampf(forced.y + (80.0 if spot_top_right else -100.0), 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
 		return forced
 	return pos
 
