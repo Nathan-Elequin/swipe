@@ -49,11 +49,11 @@ func _src(path: String) -> String:
 
 func _check_helpers() -> bool:
 	var failed := false
-	failed = _check(failed, "JuiceItems.coin_flip exists", JUICE_ITEMS.has_method("coin_flip")) or failed
-	failed = _check(failed, "JuiceItems.grief_tear_mote exists", JUICE_ITEMS.has_method("grief_tear_mote")) or failed
-	failed = _check(failed, "JuiceItems.bell_shockwaves exists", JUICE_ITEMS.has_method("bell_shockwaves")) or failed
-	failed = _check(failed, "JuiceCombat.bezier2 exists", JUICE.has_method("bezier2")) or failed
-	failed = _check(failed, "JuiceCombat.reduce_motion_on exists", JUICE.has_method("reduce_motion_on")) or failed
+	failed = _check(failed, "JuiceItems.coin_flip exists", (JUICE_ITEMS as Script).has_method("coin_flip")) or failed
+	failed = _check(failed, "JuiceItems.grief_tear_mote exists", (JUICE_ITEMS as Script).has_method("grief_tear_mote")) or failed
+	failed = _check(failed, "JuiceItems.bell_shockwaves exists", (JUICE_ITEMS as Script).has_method("bell_shockwaves")) or failed
+	failed = _check(failed, "JuiceCombat.bezier2 exists", (JUICE as Script).has_method("bezier2")) or failed
+	failed = _check(failed, "JuiceCombat.reduce_motion_on exists", (JUICE as Script).has_method("reduce_motion_on")) or failed
 	var mid: Vector2 = JUICE.bezier2(Vector2.ZERO, Vector2(0, -48), Vector2(100, 0), 0.5)
 	failed = _check(failed, "bezier2 arc mid is above chord", mid.y < 0.0 and mid.x > 0.0) or failed
 	return failed

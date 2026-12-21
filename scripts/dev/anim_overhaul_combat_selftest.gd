@@ -38,13 +38,13 @@ func _check(failed: bool, name: String, ok: bool) -> bool:
 
 func _check_juice_helpers() -> bool:
 	var failed := false
-	failed = _check(failed, "JuiceCombat.reduce_motion_on exists", JUICE.has_method("reduce_motion_on")) or failed
-	failed = _check(failed, "JuiceCombat.local_hit_stop exists", JUICE.has_method("local_hit_stop")) or failed
-	failed = _check(failed, "JuiceCombat.fx_frames exists", JUICE.has_method("fx_frames")) or failed
-	failed = _check(failed, "JuiceCombat.play_fx_or_fallback exists", JUICE.has_method("play_fx_or_fallback")) or failed
-	failed = _check(failed, "JuiceCombat.bezier2 exists", JUICE.has_method("bezier2")) or failed
-	failed = _check(failed, "JuiceCombat.spawn_dust_puff exists", JUICE.has_method("spawn_dust_puff")) or failed
-	failed = _check(failed, "JuiceCombat.spawn_ice_ring exists", JUICE.has_method("spawn_ice_ring")) or failed
+	failed = _check(failed, "JuiceCombat.reduce_motion_on exists", (JUICE as Script).has_method("reduce_motion_on")) or failed
+	failed = _check(failed, "JuiceCombat.local_hit_stop exists", (JUICE as Script).has_method("local_hit_stop")) or failed
+	failed = _check(failed, "JuiceCombat.fx_frames exists", (JUICE as Script).has_method("fx_frames")) or failed
+	failed = _check(failed, "JuiceCombat.play_fx_or_fallback exists", (JUICE as Script).has_method("play_fx_or_fallback")) or failed
+	failed = _check(failed, "JuiceCombat.bezier2 exists", (JUICE as Script).has_method("bezier2")) or failed
+	failed = _check(failed, "JuiceCombat.spawn_dust_puff exists", (JUICE as Script).has_method("spawn_dust_puff")) or failed
+	failed = _check(failed, "JuiceCombat.spawn_ice_ring exists", (JUICE as Script).has_method("spawn_ice_ring")) or failed
 	var mid: Vector2 = JUICE.bezier2(Vector2.ZERO, Vector2(0, -40), Vector2(100, 0), 0.5)
 	failed = _check(failed, "bezier2 peak mid is sane", mid.y < 0.0 and mid.x > 0.0) or failed
 	return failed

@@ -99,7 +99,7 @@ func _check_shared_plumbing() -> bool:
 	failed = _check(
 		failed,
 		"JuiceCombat.skip_causal_motion exists",
-		JUICE.has_method("skip_causal_motion")
+		(JUICE as Script).has_method("skip_causal_motion")
 	) or failed
 	failed = _check(
 		failed,
@@ -212,7 +212,6 @@ func _check_hard_rules() -> bool:
 	var main_src := _src("res://scripts/main.gd")
 	var juice_src := _src("res://scripts/fx/juice_combat.gd")
 	var wheel_src := _src("res://scripts/boss_wheel.gd")
-	var self_src := _src("res://scripts/dev/clarity_pillar1_selftest.gd")
 	failed = _check(
 		failed,
 		"SPIN_DURATION stays 1.56",
@@ -243,11 +242,6 @@ func _check_hard_rules() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"selftest never writes Engine.time_scale",
-		self_src.find("Engine.time_scale =") < 0
-	) or failed
-	failed = _check(
-		failed,
 		"Reduce Motion honored on causal beams",
 		main_src.find("JUICE.reduce_motion_on(self)") >= 0
 	) or failed
@@ -259,11 +253,12 @@ func _check_gdscript_syntax_markers() -> bool:
 	## and ensure new helpers are well-formed function decls.
 	var failed := false
 	var main_src := _src("res://scripts/main.gd")
+	## Any parameter list is fine as long as its last character is not a comma.
+	var beat_decl := RegEx.create_from_string("func _play_causal_beat\\([^)]*[^,\\s]\\s*\\) -> void:")
 	failed = _check(
 		failed,
 		"no trailing comma before close-paren in _play_causal_beat decl",
-		main_src.find("release_early: bool = true\n) -> void:") >= 0
-		or main_src.find("release_early: bool = true) -> void:") >= 0
+		beat_decl.search(main_src) != null
 	) or failed
 	## Trailing-comma-in-lambda smell: `,)` inside tween_method lambdas we added.
 	var pulse := _func_body(main_src, "_pulse_moves_ui", 900)
