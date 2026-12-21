@@ -187,6 +187,57 @@
 			"locked_at": "2026-12-18",
 			"name": "The Boulder"
 		},
+		"item:big_shard": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Big Shard"
+		},
+		"item:blight_flight": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Blight Flight"
+		},
 		"item:blood_chalice": {
 			"fields": [
 				"name",
@@ -784,6 +835,32 @@
 			"locked_at": "2026-12-18",
 			"name": "Gelatinous Cube"
 		},
+		"item:glass_cannon": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Glass Cannon"
+		},
 		"item:grappling_hook": {
 			"fields": [
 				"name",
@@ -1266,6 +1343,32 @@
 			"locked_at": "2026-12-18",
 			"name": "Medallion"
 		},
+		"item:medium_shard": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Medium Shard"
+		},
 		"item:miasma": {
 			"fields": [
 				"name",
@@ -1650,6 +1753,22 @@
 			"locked_at": "2026-12-18",
 			"name": "Sai"
 		},
+		"item:scary_mask": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"ops",
+				"pool",
+				"rarity",
+				"review_note"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Scary Mask"
+		},
 		"item:shadow_puppet": {
 			"fields": [
 				"name",
@@ -1822,6 +1941,32 @@
 			],
 			"locked_at": "2026-12-18",
 			"name": "Sling"
+		},
+		"item:small_shard": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Small Shard"
 		},
 		"item:smoke_bomb": {
 			"fields": [
@@ -2065,7 +2210,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-21",
 			"name": "Toll"
 		},
 		"item:venom_veins": {
@@ -2347,6 +2492,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Berserker"
+		},
+		"monster:blood_diamond": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-17",
+			"name": "Blood Diamond"
 		},
 		"monster:bounty_hunter": {
 			"fields": [
@@ -2817,9 +2987,10 @@
 				"reminder",
 				"card_color",
 				"pool",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-18",
 			"name": "Gargoyle"
 		},
 		"monster:gelatinous_cube": {
@@ -3255,6 +3426,31 @@
 			],
 			"locked_at": "2026-12-18",
 			"name": "Lich"
+		},
+		"monster:living_armor": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-19",
+			"name": "Living Armor"
 		},
 		"monster:lurker": {
 			"fields": [
@@ -3797,9 +3993,10 @@
 				"call_name",
 				"reminder",
 				"card_color",
-				"log_hint"
+				"log_hint",
+				"review_note"
 			],
-			"locked_at": "2026-10-18",
+			"locked_at": "2026-12-18",
 			"name": "Shark"
 		},
 		"monster:skeleton": {
@@ -4089,200 +4286,6 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
-		},
-		"monster:blood_diamond": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-17",
-			"name": "Blood Diamond"
-		},
-		"item:blight_flight": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Blight Flight"
-		},
-		"item:scary_mask": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"tier",
-				"count",
-				"card_color",
-				"ops",
-				"pool",
-				"rarity"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Scary Mask"
-		},
-		"item:glass_cannon": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool",
-				"review"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Glass Cannon"
-		},
-		"item:big_shard": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool",
-				"review"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Big Shard"
-		},
-		"item:medium_shard": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool",
-				"review"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Medium Shard"
-		},
-		"item:small_shard": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool",
-				"review"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Small Shard"
-		},
-		"monster:living_armor": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint",
-				"pool"
-			],
-			"locked_at": "2026-12-19",
-			"name": "Living Armor"
 		}
 	},
 	"id": "boss-rush-author-locks",
@@ -6060,5 +6063,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-19"
+	"updated": "2026-12-21"
 }

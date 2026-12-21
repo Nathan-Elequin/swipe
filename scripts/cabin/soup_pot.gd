@@ -982,7 +982,38 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 		(s as Control).size = Vector2(SMALL.x, tall)
 		(s as Control).position.y = top - TUCK
 	_held.reset_size()
-	_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(TREE_Y + top - TUCK + tall + 12.0, 1034.0 - _held.size.y))
+	## Long Ability lines can make the trees taller than the gap above the item row.
+	## Slide the whole tree block up (keep full wording) so tiles still clear `_held`.
+	## Re-measure after a couple of frames: wrapped labels often grow once fonts settle.
+	var gap := 12.0
+	var floor_y := 1034.0
+	var cap_held := floor_y - _held.size.y
+	var tree_y := TREE_Y
+	for _pass in 3:
+		await get_tree().process_frame
+		if was != _seq:
+			return {}
+		top = BIG.y
+		for b in bigs:
+			top = maxf(top, (b as Control).get_combined_minimum_size().y)
+		for b in bigs:
+			(b as Control).size = Vector2(BIG.x, top)
+		for a in arrows:
+			(a as Node2D).position.y = top - 1.0
+		tall = SMALL.y
+		for s in smalls:
+			tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
+		for s in smalls:
+			(s as Control).size = Vector2(SMALL.x, tall)
+			(s as Control).position.y = top - TUCK
+		var stack_bottom := tree_y + top - TUCK + tall
+		if stack_bottom + gap > cap_held:
+			## Extra 24px slack — labels sometimes grow another line after open.
+			tree_y = maxf(80.0, tree_y - (stack_bottom + gap - cap_held) - 24.0)
+			for g in groups:
+				(g as Control).position.y = tree_y
+			stack_bottom = tree_y + top - TUCK + tall
+		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(stack_bottom + gap, cap_held))
 	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12)
 	if not _still():
 		## The small ones slide out from under the big one.

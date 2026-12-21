@@ -1,5 +1,5 @@
 extends SceneTree
-## Map v3: wax badges under seals, no START HERE hit, no code biome names.
+## Map v4 B plate + scaled badges/stamps/walkers; no START HERE; no code biome names.
 ## Run: godot --headless --path . --script res://scripts/dev/held_map_v3_selftest.gd
 ## Expect: HELD_MAP_V3_OK
 
@@ -17,11 +17,17 @@ func _initialize() -> void:
 func _run() -> void:
 	var failed := false
 	var src := FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd")
-	failed = _check(failed, "plate.v3", src.find("map_in_hands_v3.png") >= 0) or failed
+	failed = _check(failed, "plate.v4b", src.find("map_in_hands_v4b.png") >= 0) or failed
+	failed = _check(failed, "plate.v3.fallback", src.find("map_in_hands_v3.png") >= 0) or failed
+	failed = _check(failed, "badge.size.220", src.find("Vector2(220, 220)") >= 0) or failed
+	failed = _check(failed, "stamp.size.70", src.find("STAMP_SIZE := 70.0") >= 0) or failed
+	failed = _check(failed, "route.trim.108", src.find("ROUTE_TRIM := 108.0") >= 0) or failed
+	failed = _check(failed, "walker.scale.1", src.find("BODY_SCALE_IDLE := Vector2(1.0, 1.0)") >= 0) or failed
 	failed = _check(failed, "badges.helper", src.find("func _add_badge") >= 0) or failed
 	failed = _check(failed, "no.start_banner.fn", src.find("func _add_start_banner") < 0) or failed
 	failed = _check(failed, "route.trim", src.find("ROUTE_TRIM") >= 0) or failed
 	failed = _check(failed, "slips.still.gone", src.find("name = \"DareSlip\"") < 0) or failed
+	failed = _check(failed, "map_words.off", FileAccess.get_file_as_string("res://scripts/cabin/map_words.gd").find("const PRINT := false") >= 0) or failed
 
 	HELD.clear_facing_cache_for_tests()
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
@@ -87,8 +93,9 @@ func _run() -> void:
 	var best_lab := _find_best_label(held)
 	failed = _check(failed, "best.label.present", best_lab != null) or failed
 	if best_lab != null:
-		## Must sit below the Endless badge (badge bottom ≈ 944).
-		failed = _check(failed, "best.label.below.badge", best_lab.position.y >= 948.0) or failed
+		## Must sit below the Endless badge (badge bottom ≈ 966 at 220 px).
+		failed = _check(failed, "best.label.below.badge", best_lab.position.y >= 970.0) or failed
+		failed = _check(failed, "best.label.uses.constant", absf(best_lab.position.y - HELD.ENDLESS_BEST_AT.y) < 1.0) or failed
 
 	if held != null and held.has_method("_set_living_active"):
 		held.call("_set_living_active", false)
@@ -138,7 +145,7 @@ func _stamp_centred_on_badge(held: Control, pool: String, slug: String) -> bool:
 	if badge == null or stamp == null:
 		return false
 	var badge_c: Vector2 = badge.position + badge.size * 0.5
-	var stamp_c: Vector2 = stamp.position + Vector2(28, 28)
+	var stamp_c: Vector2 = stamp.position + Vector2(HELD.STAMP_HALF, HELD.STAMP_HALF)
 	return badge_c.distance_to(stamp_c) < 1.5
 
 
