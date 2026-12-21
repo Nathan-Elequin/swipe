@@ -240,6 +240,8 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 	failed = _check(rows, failed, "goal.offset.top", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
 	failed = _check(rows, failed, "goal.offset.right", absf(goal.offset_right + 16.0) <= 1.0, str(goal.offset_right)) or failed
 	var words: Label = goal.find_child("GoalWordsLabel", true, false) as Label
+	## The Cavern goal itself is met only once the deeper goal is reached.
+	goal.apply_state(C.TIER_DEEPER, true, true, false)
 	failed = _check(rows, failed, "goal.words.done", words != null and words.text == COPY.text("playtest.goal.badge_done", "x"), str(words.text if words else "")) or failed
 	goal.apply_state(C.TIER_DEEPER, false, false, false)
 	failed = _check(rows, failed, "goal.words.deeper", words != null and words.text.begins_with("Your goal: ") and words.text.find("Crystal Cavern") >= 0 and words.text.find("\n") < 0, str(words.text if words else "")) or failed
