@@ -45,13 +45,13 @@ func _init() -> void:
 			(rows.get(1, []) as Array).size(),
 		]
 		failed = _check(failed, "face %d rows" % (i + 1), got == want_rows[i]) or failed
-		failed = _check(failed, "no smoke on board", not ids.has("smoke_bomb")) or failed
 
-	## Membership excludes retired / hold / token / always-starter
+	## Membership excludes retired / hold / token. Smoke Bomb is a normal
+	## Verdant item since 2026-12-20, so it sits on the first board.
 	failed = _check(
 		failed,
-		"smoke not a member",
-		MODEL.board_ids(rules, items_by_id, "b1").find("smoke_bomb") < 0
+		"smoke is a b1 member",
+		MODEL.board_ids(rules, items_by_id, "b1").find("smoke_bomb") >= 0
 	) or failed
 
 	## Layout: b1 top/bottom rects (SCREEN §2/§3)

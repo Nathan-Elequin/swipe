@@ -4706,7 +4706,7 @@ func _campaign_card_base_ok(card: Dictionary) -> bool:
 	if not ModePool.allows(card, ModePool.ADVENTURE):
 		return false
 	var cid := str(card.get("id", ""))
-	if cid == "smoke_bomb" or BucketRules.is_always_starter_id(cid):
+	if BucketRules.is_always_starter_id(cid):
 		return false
 	if BucketRules.is_grant_only(card):
 		return false
@@ -7478,12 +7478,12 @@ func _campaign_grant_starter_six() -> void:
 	for raw_t in tiers:
 		var t: int = int(raw_t)
 		var iid: String = _delve_take_item(t, "")
-		if iid == "" or iid == "smoke_bomb":
+		if iid == "":
 			_delve_reshuffle_items()
 			iid = _delve_take_item(t, "")
-		if iid == "" or iid == "smoke_bomb":
+		if iid == "":
 			iid = _delve_take_item(0, "")
-		if iid == "" or iid == "smoke_bomb":
+		if iid == "":
 			continue
 		var seated: Dictionary = _make_item(iid)
 		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, t), "draft")
