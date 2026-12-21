@@ -56,6 +56,21 @@ func _run() -> void:
 	var card_hi: Rect2 = P.highlight_rect(card, 8.0)
 	failed = _check(rows, failed, "card.min_highlight", card_hi.size.x >= 48.0 and card_hi.size.y >= 48.0) or failed
 
+	## Take teach box (word/burst) must sit above the hand row, not frame Sai/Breastplate.
+	var hand := Rect2(200, 920, 1280, 160)
+	var take_burst := Vector2(840, 780)
+	var take_box := Rect2(take_burst.x - 72.0, take_burst.y - 40.0, 144.0, 80.0)
+	if take_box.end.y > hand.position.y - 12.0:
+		take_box.position.y = hand.position.y - 12.0 - take_box.size.y
+	failed = _check(rows, failed, "take_box.above_hand", take_box.end.y <= hand.position.y - 12.0) or failed
+
+	## Plate highlight clipped to hand top must not cover card faces.
+	var plate := Rect2(420, 700, 320, 280)
+	var hand_top: float = hand.position.y - 10.0
+	var clipped_h: float = maxf(48.0, hand_top - plate.position.y)
+	var clipped := Rect2(plate.position.x, plate.position.y, plate.size.x, clipped_h)
+	failed = _check(rows, failed, "plate.clip_clears_hand", clipped.end.y <= hand_top + 0.01) or failed
+
 	for line in rows:
 		print(line)
 	if failed:

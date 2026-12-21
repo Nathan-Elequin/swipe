@@ -46448,14 +46448,14 @@ func _tut_refresh_focus() -> void:
 		_tut_ensure_usable("sai")
 	var spots: Array = []
 	var arrows: Array = []
+	## Always clear unrelated inspect/keyword plates first — including B44 talk-only
+	## beats, where an early return used to skip the clear (Sai tip stuck on B44.1).
+	_tut_clear_stray_tips()
 	## Desk note "don't highlight anything" (B44): talk only, no gold rings or finger.
 	if tut.has_method("wants_no_highlight") and bool(tut.wants_no_highlight()):
 		tut.set_spots([], [])
 		_tut_inspect_focused_item()
 		return
-	## Clear stray inspect plates during Move / Take / Boss lines so Sai / Breastplate
-	## tips do not cover the teach target (B40, B43, B47).
-	_tut_clear_stray_tips()
 	if wheel_view != null:
 		var pin := -1
 		if str(tut.focus_tag) == "callout_ability":
@@ -46561,24 +46561,66 @@ func _tut_inspect_focused_item() -> void:
 	_tut_inspected_tag = tag
 
 
-## Hide inspect plates that are not the current teach (Move / Take / Boss / click-item).
-func _tut_clear_stray_tips() -> void:
-	if tut == null or fly_tip == null or not fly_tip.visible:
-		return
+## True when this beat wants an inspect tip / keyword plate visible.
+func _tut_tip_owned_by_beat() -> bool:
+	if tut == null:
+		return false
+	## Pinned callouts (B17a Breastplate Keep, B20 Spiked Flail, B29 Fangs).
 	if _tut_hold_item_plate():
-		return
+		return true
+	## Explicit plate-highlight teaches.
 	if _tut_line_highlights_plate():
-		return
-	var tag: String = str(tut.focus_tag)
+		return true
+	## Player must open a tip this line (hover Breastplate / hover a monster).
 	var waiting: String = str(tut.wait)
+	if waiting == "hover_item" or waiting == "hover_shift":
+		return true
+	return false
+
+
+## Force-hide fly tip + keyword stack. Do not go through _on_item_unhovered:
+## that early-returns while the cursor is over any hotbar card, so tips stuck
+## forever during Move / Spin / Take / talk-only lines (B06, B15, B40, B43, B44).
+func _tut_force_hide_tips() -> void:
+	_fly_card = null
+	if fly_tip == null or not is_instance_valid(fly_tip):
+		return
+	if fly_tip.visible or (fly_tip.get("_kw_stack") != null):
+		fly_tip.hide_plate()
+	fly_tip.z_index = 110
+	fly_tip.z_as_relative = true
+	fly_tip.keyword_tips_enabled = true
+
+
+## Hide inspect plates that are not the current teach.
+func _tut_clear_stray_tips() -> void:
+	if tut == null or fly_tip == null:
+		return
+	if not fly_tip.visible:
+		## Keyword stack can linger after the plate hides — wipe it too.
+		var stack_only: Control = fly_tip.get("_kw_stack") as Control
+		if stack_only != null and stack_only.has_method("is_showing") and bool(stack_only.call("is_showing")):
+			if not _tut_tip_owned_by_beat():
+				_tut_force_hide_tips()
+		return
+	var waiting: String = str(tut.wait)
+	var tag: String = str(tut.focus_tag)
 	## Click-the-card teaches: tip covering the hotbar card hides the target (B10.2 Sai).
 	if waiting.begins_with("item:") and tag.begins_with("item:"):
-		_on_item_unhovered()
+		_tut_force_hide_tips()
 		return
-	## Move / Take / wheel continues should not keep a Breastplate or Sai tip up.
-	if tag == "move_arrow" or tag == "done" or (tag == "wheel" and waiting == "continue"):
-		_on_item_unhovered()
+	if _tut_tip_owned_by_beat():
+		## Hover Breastplate: drop a tip that is not the focused card (Sai leftover).
+		if waiting == "hover_item" and tag.begins_with("item:"):
+			var want_id: String = tag.substr("item:".length())
+			if str(fly_tip.edit_kind) == "item" and str(fly_tip.edit_id) != want_id and want_id != "":
+				_tut_force_hide_tips()
+		## Pinned callout: drop a tip that is not the pinned card.
+		elif _tut_hold_item_plate() and str(fly_tip.edit_kind) == "item" and str(fly_tip.edit_id) != _tut_pin_item:
+			_tut_force_hide_tips()
 		return
+	## Beat is not about an inspect tip — close whatever is up (Move, Spin, Take, B44…).
+	_tut_force_hide_tips()
 
 
 func _tut_add_control(spots: Array, node: Control) -> void:
@@ -46893,7 +46935,7 @@ func _tut_add_hover_plate_spot(spots: Array, arrows: Array = []) -> void:
 		return
 	## Ring the plate alone — do not also keep a second gold box on the hotbar card
 	## for the same teach (B29 Fangs read was a stack of plate + card + keyword tips).
-	var plate_r: Rect2 = _fly_tip_rect()
+	var plate_r: Rect2 = _tut_plate_spot_clear_of_hand(_fly_tip_rect())
 	_tut_add_rect(spots, plate_r)
 	if not arrows.is_empty() or plate_r.size.x < 8.0:
 		return
@@ -46917,12 +46959,55 @@ func _tut_draft_card(want_id: String) -> Control:
 	return null
 
 
-func _tut_add_breastplate_plate_spot(spots: Array) -> void:
+func _tut_add_breastplate_plate_spot(spots: Array, arrows: Array = []) -> void:
 	if fly_tip == null or not fly_tip.visible:
 		return
 	if str(fly_tip.edit_kind) != "item" or str(fly_tip.edit_id) != "breastplate":
 		return
-	_tut_add_rect(spots, _fly_tip_rect())
+	## Keep the gold box on the plate alone — clip any hang that overlaps the hand
+	## (B17 read: plate highlight used to cover Spiked Flail / Arrow Head).
+	var plate_r: Rect2 = _tut_plate_spot_clear_of_hand(_fly_tip_rect())
+	_tut_add_rect(spots, plate_r)
+	## Finger beside the plate, not under its bottom edge on the hand row.
+	if arrows.is_empty() and plate_r.size.x >= 8.0:
+		arrows.append(_tut_arrow_beside_plate(plate_r))
+
+
+## Shrink a plate highlight so it does not grow into the hotbar row.
+func _tut_plate_spot_clear_of_hand(r: Rect2) -> Rect2:
+	if r.size.x < 4.0 or r.size.y < 4.0:
+		return r
+	if hotbar_box == null or not hotbar_box.visible:
+		return r
+	var hb: Rect2 = hotbar_box.get_global_rect()
+	if hb.size.y < 4.0:
+		return r
+	var hand_top: float = hb.position.y - 10.0
+	if r.end.y <= hand_top:
+		return r
+	var new_h: float = maxf(48.0, hand_top - r.position.y)
+	if new_h >= r.size.y:
+		return r
+	return Rect2(r.position.x, r.position.y, r.size.x, new_h)
+
+
+## Compact Take teach target: the Take word / burst, not the full arc bbox that
+## sits on the hand row between Sai and Breastplate (B43.2).
+func _tut_take_spot_rect() -> Rect2:
+	if take_arc == null or not take_arc.visible:
+		return Rect2()
+	var c: Vector2 = take_arc.get_global_rect().get_center()
+	if take_arc.has_method("take_burst_global"):
+		c = take_arc.take_burst_global()
+	elif take_arc.has_method("threat_line_end_global"):
+		c = take_arc.threat_line_end_global()
+	var box := Rect2(c.x - 72.0, c.y - 40.0, 144.0, 80.0)
+	## Stay above the hand so the gold ring cannot frame hotbar cards.
+	if hotbar_box != null and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		if hb.size.y > 4.0 and box.end.y > hb.position.y - 12.0:
+			box.position.y = hb.position.y - 12.0 - box.size.y
+	return box
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
@@ -46931,7 +47016,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 	## B17a has no focus. Empty focus used to count as the Golem intro and ring
 	## the facing slice plus the monster inspect. The player is reading Breastplate.
 	if str(tut.beat_id) == "B17a":
-		_tut_add_breastplate_plate_spot(spots)
+		_tut_add_breastplate_plate_spot(spots, arrows)
 		return
 	if _tut_line_highlights_plate():
 		_tut_add_hover_plate_spot(spots, arrows)
@@ -47195,21 +47280,23 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	if _tut_d2_focus == "arrive":
 		return
-	## Take / end-fight (B43.2): ring Take only — never a leftover hotbar card.
+	## Take / end-fight (B43.2): ring Take word/burst only — never the full arc
+	## that sits on the hand, and never seat the finger under the arc on the cards.
 	if tag == "done":
-		if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-			var take_r: Rect2 = take_arc.arc_global_rect()
-			## Collapse so the ring cannot cover the hotbar row under the wheel.
-			if take_r.size.y > 140.0:
-				var cy: float = take_r.get_center().y
-				take_r = Rect2(take_r.position.x, cy - 60.0, take_r.size.x, 120.0)
+		var take_r: Rect2 = _tut_take_spot_rect()
+		if take_r.size.x >= 8.0:
 			_tut_add_rect(spots, take_r)
 			var reduce_tk: bool = JuiceUi.reduce_motion_enabled(self)
+			var avoid_tk: Array = _tut_pointer_avoid_rects(take_r)
+			## Force the glove off the hand row (side/above), not "below" into Sai/Breastplate.
+			var side_tk: String = _tut_pointer_side_override()
+			if side_tk == "":
+				side_tk = "above"
 			var g_tk: Dictionary = PointerPlacement.place_guide(
 				take_r,
 				_tut_pointer_view_rect(),
-				_tut_pointer_avoid_rects(take_r),
-				"below" if _tut_pointer_side_override() == "" else _tut_pointer_side_override(),
+				avoid_tk,
+				side_tk,
 				reduce_tk,
 				Vector2.INF
 			)
@@ -47782,15 +47869,36 @@ func _poll_tutorial_board_hover() -> void:
 	if tut.has_method("pointer_blocks_hover") and tut.pointer_blocks_hover(mouse):
 		_tutorial_hover_clear_board()
 		return
-	var hit: Array = _tutorial_item_under_mouse(mouse)
-	if hit.size() == 2:
-		var card: Control = hit[1]
-		var it: Dictionary = hit[0]
-		if _deck_hovering:
-			_deck_hovering = false
-		if _fly_card != card:
-			_on_item_hovered(it, card)
-		return
+	## Beats that are not about item hover must not reopen Sai / Breastplate / Arrow Head
+	## just because the bot mouse rests on a hotbar card (B06 Spin, B15 use, B40 Move…).
+	var waiting: String = str(tut.wait)
+	var allow_item_hover: bool = bool(tut.item_hover_open) or waiting == "hover_item"
+	if allow_item_hover:
+		var hit: Array = _tutorial_item_under_mouse(mouse)
+		if hit.size() == 2:
+			var card: Control = hit[1]
+			var it: Dictionary = hit[0]
+			## hover_item with a focused card: only that card may open a tip.
+			if waiting == "hover_item" and str(tut.focus_tag).begins_with("item:"):
+				var focus_id: String = str(tut.focus_tag).substr("item:".length())
+				if focus_id != "" and str(it.get("card_id", "")) != focus_id:
+					if fly_tip != null and fly_tip.visible and str(fly_tip.edit_kind) == "item":
+						_tut_force_hide_tips()
+					## Fall through to deck / slice — do not open the wrong item.
+				else:
+					if _deck_hovering:
+						_deck_hovering = false
+					if _fly_card != card:
+						_on_item_hovered(it, card)
+					return
+			else:
+				if _deck_hovering:
+					_deck_hovering = false
+				if _fly_card != card:
+					_on_item_hovered(it, card)
+				return
+	elif fly_tip != null and fly_tip.visible and str(fly_tip.edit_kind) == "item" and not _tut_tip_owned_by_beat():
+		_tut_force_hide_tips()
 	## The deck sits on top of the wheel's outer band, so it wins the hover the way a campaign click does.
 	if _tutorial_mouse_on_deck(mouse):
 		_tutorial_release_pinned_fly()
@@ -47809,7 +47917,10 @@ func _poll_tutorial_board_hover() -> void:
 	if _deck_hovering:
 		_on_deck_unhovered()
 	if _fly_card != null and not _tut_pin_fly_current():
-		_on_item_unhovered()
+		if allow_item_hover:
+			_on_item_unhovered()
+		else:
+			_tut_force_hide_tips()
 	elif _fly_card == null and _tut_hold_item_plate():
 		_tut_restore_pinned_item()
 
