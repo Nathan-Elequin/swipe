@@ -2,7 +2,7 @@
 id: REQ-20261221-tutorial-ambush-backdrop
 status: open
 priority: high
-tip_sha: 0cced5c0
+tip_sha: 0fbbfda6
 branch: pixel/batch5-tutorial-backdrop
 base: playtest/latest
 created: 2026-12-21T10:10:00Z
