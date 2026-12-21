@@ -95,6 +95,12 @@ func _layout_warn(tag: String) -> void:
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " Nib still typing")
 
 
+func _shot_verify_beats() -> bool:
+	## Continue-only beats Nathan still wants on disk (B11 deck draw, B23 hover ask).
+	var id: String = str(main.tut.beat_id)
+	return id == "B11" or id == "B11a" or id == "B11aa" or id == "B23"
+
+
 func _do(w: String, tries: int) -> void:
 	if w != "continue" and w != "":
 		await _wait(40)
@@ -104,6 +110,13 @@ func _do(w: String, tries: int) -> void:
 			var shot_tag := "tut_%s_%d_%s" % [main.tut.beat_id, main.tut.line_n, w.replace(":", "_")]
 			_layout_warn(shot_tag)
 			await _shot(shot_tag)
+	elif w == "continue" and _shot_verify_beats():
+		## Default continue waits skip shots; B11 / B23 never landed in after2.
+		await _wait(40)
+		await _wait_typing_done()
+		var cont_tag := "tut_%s_%d_continue" % [main.tut.beat_id, main.tut.line_n]
+		_layout_warn(cont_tag)
+		await _shot(cont_tag)
 	if w.begins_with("hover"):
 		await _wait(20)
 		await _wait_typing_done()
