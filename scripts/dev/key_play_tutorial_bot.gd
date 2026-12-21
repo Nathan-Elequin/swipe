@@ -61,27 +61,70 @@ func _press_label(t: Dictionary) -> void:
 	await key((KEY_0 + int(t.key)) if str(t.key).is_valid_int() else str(t.key).unicode_at(0))
 
 
+func _wait_typing_done(max_frames: int = 240) -> void:
+	## Shots used to fire mid-typewriter, so Nib looked "cut off" with empty parchment below.
+	for i in max_frames:
+		if main == null or main.tut == null:
+			return
+		if not main.tut.has_method("is_typing") or not bool(main.tut.is_typing()):
+			return
+		await process_frame
+
+
+func _layout_warn(tag: String) -> void:
+	## Soft check: gold rings intersecting Nib's text area, or unfinished typewriter text.
+	if main == null or main.tut == null:
+		return
+	var talk: Control = main.tut.get("_talk") as Control
+	var body: Control = main.tut.get("_body") as Control
+	if talk == null or not talk.visible:
+		return
+	var tr: Rect2 = talk.get_global_rect()
+	var spots: Array = main.tut.get("_spots") if main.tut.get("_spots") != null else []
+	for s in spots:
+		if s is Rect2 and (s as Rect2).intersects(tr):
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " highlight overlaps Nib talk")
+			break
+	if body != null and body.has_method("get_content_height"):
+		## visible_characters still typing → incomplete line in the shot.
+		if main.tut.has_method("is_typing") and bool(main.tut.is_typing()):
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " Nib still typing")
+
+
 func _do(w: String, tries: int) -> void:
 	if w != "continue" and w != "":
 		await _wait(40)
+		await _wait_typing_done()
 		print("  HINT ", w, " -> ", main.tut._hint.text)
 		if not w.begins_with("hover"):
-			await _shot("tut_%s_%d_%s" % [main.tut.beat_id, main.tut.line_n, w.replace(":", "_")])
+			var shot_tag := "tut_%s_%d_%s" % [main.tut.beat_id, main.tut.line_n, w.replace(":", "_")]
+			_layout_warn(shot_tag)
+			await _shot(shot_tag)
 	if w.begins_with("hover"):
 		await _wait(20)
-		await _shot("tut_%s_%d_ask" % [main.tut.beat_id, main.tut.line_n])
+		await _wait_typing_done()
+		var ask_tag := "tut_%s_%d_ask" % [main.tut.beat_id, main.tut.line_n]
+		_layout_warn(ask_tag)
+		await _shot(ask_tag)
 		var id: String = main.tut.beat_id
 		await key(KEY_TAB)
 		await _wait(40)
-		await _shot("tut_%s_read" % id)
+		await _wait_typing_done()
+		var read_tag := "tut_%s_read" % id
+		_layout_warn(read_tag)
+		await _shot(read_tag)
 		if main.key_play.reading() != "":
 			await key(KEY_TAB)
 		return
 	if w.begins_with("item:"):
-		for t in _labels():
-			if str(t.tag) == "item" and _card_of(t.node) == w.substr(5):
-				await item(t.key)
-				return
+		## Soft-lock safety may re-grant Sai a frame late; wait for the card label.
+		for _attempt in 12:
+			for t in _labels():
+				if str(t.tag) == "item" and _card_of(t.node) == w.substr(5):
+					await item(t.key)
+					return
+			await _wait(5)
+		print("KEY_TUTORIAL_LAYOUT_WARN missing item card for ", w)
 		return
 	if w.begins_with("draft:"):
 		for t in _labels():
@@ -93,6 +136,7 @@ func _do(w: String, tries: int) -> void:
 	if w == "move":
 		await key(KEY_RIGHT if tries % 2 == 1 else KEY_LEFT)
 		return
+	await _wait_typing_done()
 	await key(KEY_SPACE)
 
 

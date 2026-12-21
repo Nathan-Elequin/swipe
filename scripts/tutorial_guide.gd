@@ -240,8 +240,9 @@ func _build_talk(art) -> void:
 		tb.texture_margin_bottom = 14
 		tb.content_margin_left = 16
 		tb.content_margin_right = 16
-		tb.content_margin_top = 12
-		tb.content_margin_bottom = 12
+		## Extra top pad so bold/outline ascenders are not clipped by the parchment.
+		tb.content_margin_top = 16
+		tb.content_margin_bottom = 14
 		_talk.add_theme_stylebox_override("panel", tb)
 	else:
 		var sb := StyleBoxFlat.new()
@@ -251,8 +252,8 @@ func _build_talk(art) -> void:
 		sb.set_corner_radius_all(8)
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
-		sb.content_margin_top = 12
-		sb.content_margin_bottom = 12
+		sb.content_margin_top = 16
+		sb.content_margin_bottom = 14
 		_talk.add_theme_stylebox_override("panel", sb)
 	_talk_layer.add_child(_talk)
 	var row := HBoxContainer.new()
@@ -901,6 +902,16 @@ func armed() -> bool:
 	return _arm <= 0.0
 
 
+func is_typing() -> bool:
+	return _typing
+
+
+## Desk note "don't highlight anything" (B44) — talk only, no gold rings / finger.
+func wants_no_highlight() -> bool:
+	var blob: String = (_note_teach + "\n" + _note_deny).to_lower()
+	return blob.find("don't highlight") >= 0 or blob.find("dont highlight") >= 0 or blob.find("do not highlight") >= 0
+
+
 func spoken() -> String:
 	if _body == null:
 		return ""
@@ -917,6 +928,9 @@ func set_spots(spots: Array, arrows: Array) -> void:
 	if _ink:
 		_ink.on_spots_changed()
 		_ink.queue_redraw()
+	## Spots arrive after talk layout; nudge Nib clear of any gold ring that still overlaps.
+	if is_inside_tree() and _talk_on and _talk != null and _talk.visible:
+		_layout()
 
 
 func set_lift(on: bool) -> void:
@@ -1211,10 +1225,18 @@ func _layout() -> void:
 	var face_s: float = 1.0 + 1.125 * nib_close
 	if _face != null:
 		_face.custom_minimum_size = Vector2(64.0 * face_s, 112.0 * face_s)
+		## Keep Nib's face bob from shoving the body text under the top margin.
+		_face.position.y = _face_bob_off
 	_talk.reset_size()
 	var ts: Vector2 = _talk.get_combined_minimum_size()
 	var outer: float = _talk_outer_width(vp)
 	ts.x = maxf(ts.x, outer)
+	## Keep the body column locked to the wrap width we measured, so letters never
+	## paint past the parchment edge (mid-line "cut off" look with empty space below).
+	if _body != null:
+		var col_w: float = _talk_text_width(vp)
+		_body.size.x = col_w
+		_body.custom_minimum_size.x = col_w
 	_talk.size = ts
 	if ts.y < 8.0:
 		return
@@ -1229,14 +1251,45 @@ func _layout() -> void:
 		pos.y = _pin_pos.y
 	pos.x = clampf(pos.x, 12.0, maxf(12.0, vp.x - ts.x - 12.0))
 	pos.y = clampf(pos.y, 12.0, maxf(12.0, vp.y - ts.y - 12.0))
+	## If a gold ring still intersects the talk box, slide Nib clear (left / up / down).
+	pos = _nudge_talk_clear_of_spots(Rect2(pos, ts), vp)
 	_pin_key = key
 	_pin_pos = pos
 	_talk.global_position = pos + Vector2(0.0, _talk_slide_y)
 
 
 func _talk_outer_width(vp: Vector2) -> float:
-	var want: float = clampf(vp.x * 0.26, TALK_W, vp.x * 0.32) + 80.0 * nib_close
-	return maxf(TALK_W, want)
+	## Long keyword-dense lines (Move teach, Fangs explain) need a wider parchment
+	## so the finished sentence wraps inside the box instead of clipping mid-word.
+	var base: float = clampf(vp.x * 0.28, TALK_W, vp.x * 0.38) + 80.0 * nib_close
+	var plain: String = _bbcode_plain(_type_full)
+	if plain.length() > 90:
+		base = maxf(base, clampf(vp.x * 0.34, TALK_W + 40.0, vp.x * 0.44))
+	return maxf(TALK_W, base)
+
+
+## Slide the talk box so it does not sit under a gold teach ring.
+func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
+	var pos: Vector2 = box.position
+	if _spots.is_empty():
+		return pos
+	var trial := Rect2(pos, box.size)
+	if not _hits_spot(trial):
+		return pos
+	## Prefer left (away from right-side arcs), then up, then down.
+	var deltas: Array = [
+		Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0),
+		Vector2(0.0, -40.0), Vector2(0.0, -80.0),
+		Vector2(0.0, 40.0), Vector2(0.0, 80.0),
+		Vector2(-72.0, -48.0), Vector2(-72.0, 48.0),
+	]
+	for d in deltas:
+		var next: Vector2 = pos + d
+		next.x = clampf(next.x, 12.0, maxf(12.0, vp.x - box.size.x - 12.0))
+		next.y = clampf(next.y, 12.0, maxf(12.0, vp.y - box.size.y - 12.0))
+		if not _hits_spot(Rect2(next, box.size)):
+			return next
+	return pos
 
 
 func _talk_text_width(vp: Vector2) -> float:
@@ -1294,22 +1347,35 @@ func _lock_talk_body(vp: Vector2) -> void:
 	var col_w: float = _talk_text_width(vp)
 	var painted: String = _paint_on_paper(_type_full)
 	var est: float = _bbcode_wrap_height(painted, col_w, font_px) if _type_full != "" else 0.0
+	var cap: float = maxf(160.0, vp.y - 28.0)
+	var chrome: float = 28.0 + 28.0 + 24.0 + 18.0
+	if _wait_shows_next(wait):
+		chrome += 64.0
+	var room: float = maxf(48.0, cap - chrome)
+	## Prefer a slightly smaller font over a scroll box that looks like clipped text.
+	if not _tiny and est > room and font_px > 16:
+		font_px = 16
+		_body.add_theme_font_size_override("normal_font_size", font_px)
+		_body.add_theme_font_size_override("bold_font_size", font_px)
+		est = _bbcode_wrap_height(painted, col_w, font_px) if _type_full != "" else 0.0
+	elif not _tiny:
+		_body.add_theme_font_size_override("normal_font_size", 20)
+		_body.add_theme_font_size_override("bold_font_size", 20)
 	var key: String = "%s|%d|%d|%s" % [_type_full, int(col_w), font_px, str(_wait_shows_next(wait))]
 	if key != _body_lock_key or _body_lock_h + 1.0 < est:
 		var shown: int = _body.visible_characters
 		_body.fit_content = true
 		_body.scroll_active = false
 		_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.clip_contents = false
 		_body.custom_minimum_size = Vector2(col_w, 0)
 		_body.size = Vector2(col_w, 32)
 		_body.visible_characters = -1
-		var full_h: float = maxf(_body.get_content_height() + 18.0, est)
-		var cap: float = maxf(160.0, vp.y - 28.0)
-		var chrome: float = 24.0 + 24.0 + 20.0 + 18.0
-		if _wait_shows_next(wait):
-			chrome += 64.0
-		var room: float = maxf(48.0, cap - chrome)
+		## Outline + keyword chips need headroom so ascenders are not shaved by the
+		## parchment top margin (B41 "Great" tops clipped).
+		var full_h: float = maxf(_body.get_content_height() + 22.0, est)
 		if full_h > room:
+			## Last resort: allow scroll, but keep enough height that one full line shows.
 			_body.scroll_active = true
 			full_h = room
 		else:
@@ -1320,6 +1386,7 @@ func _lock_talk_body(vp: Vector2) -> void:
 	## fit_content would shrink the label down to the letters typed so far.
 	_body.fit_content = false
 	_body.custom_minimum_size = Vector2(col_w, _body_lock_h)
+	_body.size = Vector2(col_w, _body_lock_h)
 
 
 func _hits_spot(box: Rect2) -> bool:
@@ -1944,7 +2011,12 @@ class SpotInk extends Control:
 			var r: Rect2 = s
 			if r.size.x < 8.0 or r.size.y < 8.0:
 				continue
-			draw_rect(Rect2(r.position - origin, r.size).grow(grow_pad), ring_col, false, ring_w)
+			## Large holes (old wheel-sized frames) keep a tight grow so the pulse
+			## does not sweep across Nib and the goal banner.
+			var pad: float = grow_pad
+			if r.size.x >= 360.0 or r.size.y >= 360.0:
+				pad = mini(pad, 4.0)
+			draw_rect(Rect2(r.position - origin, r.size).grow(pad), ring_col, false, ring_w)
 		if host.lift_dim:
 			for pr in host._plate_rects():
 				if pr is Rect2:

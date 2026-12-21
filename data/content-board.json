@@ -65,7 +65,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Atk 3, or Atk 1 and Keep this item",
+			"ability": "Attack 3, or Attack 1 and Keep this item",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -108,13 +108,13 @@
 						"atk": 3,
 						"id": "throw",
 						"keep": false,
-						"label": "ATK 3, discard"
+						"label": "Attack 3, discard"
 					},
 					{
 						"atk": 1,
 						"id": "nick",
 						"keep": true,
-						"label": "ATK 1, keep"
+						"label": "Attack 1, keep"
 					}
 				]
 			},
@@ -939,7 +939,7 @@
 			"card_color": "defeat",
 			"contradiction_ids": [],
 			"count": 2,
-			"explainer": "Take Attack → Defeat → Heal HP",
+			"explainer": "Enemy Attack → Defeat → Heal HP",
 			"flow": "Store enemy HP on use. Fangs DMG can be blocked like Resolve Combat. Then heal stored HP. Player HP never exceeds 6. If this would kill you: Revival Potion, then Fangs Healing.",
 			"hp_base": null,
 			"hp_formula": "",
