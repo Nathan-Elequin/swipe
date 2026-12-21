@@ -97,6 +97,7 @@
   <button type="button" class="tab" data-sec="keep" title="Of wins where they had this item, how often it was still in a hotbar seat. Spent still counts.">Keep</button>
   <button type="button" class="tab" data-sec="ends" title="How runs ended, which dungeon they ended in, and which monster the player was fighting when defeated.">Where runs end</button>
   <button type="button" class="tab" data-sec="players" title="How many runs each player started, how many came back for a second run, and how long they played.">Players</button>
+  <button type="button" class="tab" data-sec="minutes" title="How many minutes each dungeon and each outing takes.">Minutes</button>
 </div>
 <p class="hint" id="hint"></p>
 <div class="tiles" id="tiles"></div>
@@ -140,6 +141,7 @@ const HINT = {
   keep: "Keep — still in a hotbar seat when they won. Spent still counts. Grey until 8 wins with it. The game no longer reports what was in the hand at a win, so only plays from older builds show here.",
   ends: "Where runs end — every finished run, by how it ended and which dungeon it ended in. Tutorial plays are left out.",
   players: "Players — each player is one anonymous code. A session is one opening of the game, measured from its first recorded action to its last.",
+  minutes: "Minutes — how long dungeons and outings take. Typical is the middle value: half took less, half took more. Tutorial plays are left out.",
 };
 const TIPS = {
   survive_item: (r, v) => `<b>${esc(nameOf(r.id, "item"))} — survive ${fmt(v)}</b><br>Of dungeons where the player picked or used this item, how often they lived. ${r.held || 0} dungeons, ${r.held_win || 0} lived.`,
@@ -213,6 +215,30 @@ const EXAMPLE = {
       { label: "Under 1 min", n: 2 }, { label: "1 to 5 min", n: 2 }, { label: "5 to 15 min", n: 3 },
       { label: "15 to 30 min", n: 4 }, { label: "30 to 60 min", n: 3 }, { label: "Over an hour", n: 0 },
     ],
+  },
+  minutes: {
+    away_min: 5,
+    dungeons: [
+      { n: 1, cleared: 14, median_min: 4.2, low_min: 3.1, high_min: 5.6, lost: 3, lost_median_min: 3 },
+      { n: 2, cleared: 9, median_min: 5.5, low_min: 4.4, high_min: 7, lost: 2, lost_median_min: 4.1 },
+      { n: 3, cleared: 3, median_min: 7.3, low_min: 6.8, high_min: 8.9, lost: 2, lost_median_min: 5.2 },
+      { n: 4, cleared: 0, median_min: null, low_min: null, high_min: null, lost: 1, lost_median_min: 6.4 },
+    ],
+    dungeon: { n: 26, median_min: 5, low_min: 3.6, high_min: 6.7 },
+    soup_room: { n: 13, median_min: 0.8, low_min: 0.5, high_min: 1.3 },
+    outing: { n: 15, median_min: 10.4, low_min: 5.1, high_min: 16 },
+    outing_home: { n: 7, median_min: 11.8, low_min: 6.2, high_min: 18.5 },
+    outing_defeated: { n: 8, median_min: 8.9, low_min: 3.4, high_min: 14.6 },
+    outing_by_cleared: [
+      { cleared: 0, n: 3, median_min: 3, low_min: 2.6, high_min: 3.9 },
+      { cleared: 1, n: 4, median_min: 6.2, low_min: 5, high_min: 8.1 },
+      { cleared: 2, n: 5, median_min: 12.1, low_min: 10.4, high_min: 14.6 },
+      { cleared: 3, n: 3, median_min: 19.7, low_min: 18.5, high_min: 24 },
+    ],
+    outing_unfinished: 4,
+    endless_dungeon: { n: 0, median_min: null, low_min: null, high_min: null },
+    endless_outing: { n: 0, median_min: null, low_min: null, high_min: null },
+    estimated: 0,
   },
   items: [
     { id: "healing_potion", tier: 1, offered: 18, taken: 15, pick_rate: 83.3, held: 16, held_win: 12, win_rate: 75, claimed: 11, claim_rate: 91.7 },
@@ -603,11 +629,82 @@ function drawPlayers() {
   board.appendChild(each);
 }
 
+function drawMinutes() {
+  const board = $("board");
+  board.className = "board wide";
+  const m = DATA.minutes;
+  if (!m) {
+    const old = panel("No minutes yet");
+    old.appendChild(el("p", "empty", "The live inbox is an older version that does not work out minutes. Deploy the new one to see them."));
+    board.appendChild(old);
+    return;
+  }
+  const mins = (v) => (v == null ? "—" : v + " min");
+  const half = (s) => (s.n > 1 ? `<br>The middle half took ${s.low_min} to ${s.high_min} minutes.` : "");
+
+  const tiles = $("tiles");
+  tiles.appendChild(tile(mins(m.dungeon.median_min), "typical dungeon", count(m.dungeon.n, "dungeon", "dungeons") + " cleared"));
+  tiles.appendChild(tile(mins(m.soup_room.median_min), "typical soup room", "between two dungeons"));
+  tiles.appendChild(tile(mins(m.outing.median_min), "typical outing", count(m.outing.n, "outing", "outings") + " finished"));
+  tiles.appendChild(tile(mins(m.outing_home.median_min), "when they left for home", count(m.outing_home.n, "outing", "outings")));
+  tiles.appendChild(tile(mins(m.outing_defeated.median_min), "when they were defeated", count(m.outing_defeated.n, "outing", "outings")));
+
+  const name = (d) => (d.n ? "Dungeon " + d.n : "Number not known");
+  const each = panel("Minutes to clear each dungeon", "Typical time from entering a dungeon to clearing it, by its place on the mountain. The soup room after it is not included.");
+  const eachRows = el("div", "srows");
+  const longest = Math.max(1, ...m.dungeons.map((d) => d.median_min || 0));
+  for (const d of m.dungeons) {
+    if (!d.cleared) continue;
+    eachRows.appendChild(simpleRow(name(d), d.median_min, longest, mins(d.median_min) + " · " + d.cleared,
+      `<b>${name(d)} — ${mins(d.median_min)}</b><br>Cleared ${count(d.cleared, "time", "times")}.${half({ ...d, n: d.cleared })}`));
+  }
+  if (!eachRows.children.length) each.appendChild(el("p", "empty", "No cleared dungeons yet."));
+  each.appendChild(eachRows);
+  board.appendChild(each);
+
+  const outs = panel("Minutes per outing", "Typical time from setting out to leaving for home or being defeated, by how many dungeons were cleared.");
+  const outRows = el("div", "srows");
+  const far = Math.max(1, ...m.outing_by_cleared.map((o) => o.median_min || 0));
+  for (const o of m.outing_by_cleared) {
+    const label = o.cleared ? count(o.cleared, "dungeon", "dungeons") + " cleared" : "None cleared";
+    outRows.appendChild(simpleRow(label, o.median_min, far, mins(o.median_min) + " · " + o.n,
+      `<b>${label} — ${mins(o.median_min)}</b><br>${count(o.n, "outing", "outings")}.${half(o)}`));
+  }
+  if (!m.outing_by_cleared.length) outs.appendChild(el("p", "empty", "No finished outings yet."));
+  outs.appendChild(outRows);
+  board.appendChild(outs);
+
+  const lost = panel("Minutes in a dungeon before a defeat", "Typical time from entering the dungeon to being defeated in it.");
+  const lostRows = el("div", "srows");
+  const worst = Math.max(1, ...m.dungeons.map((d) => d.lost_median_min || 0));
+  for (const d of m.dungeons) {
+    if (!d.lost) continue;
+    lostRows.appendChild(simpleRow(name(d), d.lost_median_min, worst, mins(d.lost_median_min) + " · " + d.lost,
+      `<b>${name(d)} — ${mins(d.lost_median_min)}</b><br>${count(d.lost, "defeat", "defeats")}.`));
+  }
+  if (!lostRows.children.length) lost.appendChild(el("p", "empty", "No defeats yet."));
+  lost.appendChild(lostRows);
+  board.appendChild(lost);
+
+  const how = panel("How this is counted");
+  const notes = [
+    "The number after each time is how many plays it comes from. Point at a bar for the usual range.",
+    "If nothing happens for more than " + m.away_min + " minutes, only " + m.away_min + " of them count. The player probably walked away.",
+    count(m.outing_unfinished, "unfinished outing is", "unfinished outings are") + " left out of the outing times. Dungeons cleared in them still count.",
+  ];
+  if (m.estimated) notes.push(count(m.estimated, "dungeon comes", "dungeons come") + " from older builds that did not say when the outing began. Those are timed from the first draft or fight, so they read a little short.");
+  if (m.endless_dungeon.n || m.endless_outing.n) notes.push("Endless is kept apart: " + mins(m.endless_dungeon.median_min) + " per dungeon (" + m.endless_dungeon.n + "), " + mins(m.endless_outing.median_min) + " per outing (" + m.endless_outing.n + ").");
+  for (const n of notes) how.appendChild(el("p", "note", n));
+  how.appendChild(el("p", "note", " "));
+  board.appendChild(how);
+}
+
 function draw() {
   $("board").innerHTML = "";
   $("tiles").innerHTML = "";
   if (SEC === "ends") drawEnds();
   else if (SEC === "players") drawPlayers();
+  else if (SEC === "minutes") drawMinutes();
   else drawCards();
 }
 
