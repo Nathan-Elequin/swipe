@@ -3834,6 +3834,7 @@ func _commit_dungeon_clear() -> void:
 		if home_cabin and home_cabin.has_method("note_dungeon_clear"):
 			home_cabin.note_dungeon_clear()
 		_advance_bucket_counter()
+		_outing_note_lantern()
 		_log("end", "dungeon %s" % dungeons_cleared)
 		_telem("dungeon_cleared", {"n": dungeons_cleared, "hp": hp, "hand": hotbar.size()})
 		## Tip final-clear eligibility: real clear commit on last tip biome only.
@@ -4493,6 +4494,8 @@ func _begin_campaign_delve(index: int, shortcut: bool, endless: bool, splash = n
 	_reset_moves()
 	_area_rule_enter()
 	dungeon_index = 1 if endless else index + 1
+	if home_cabin and not endless and not in_tutorial:
+		home_cabin.note_belly(dungeon_index)
 	dungeons_cleared = 0
 	if endless:
 		_endless_hud_show(true)
@@ -5027,8 +5030,6 @@ func _rope_deeper() -> void:
 	if _campaign_on and _campaign != null and not CAMPAIGN_SHELL.can_push(_campaign.rules, _campaign.state):
 		return
 	_delve_continue()
-	if home_cabin:
-		home_cabin.note_belly(dungeon_index + 1)
 	if _campaign_on and _campaign != null and bool(_campaign.state.get("run", {}).get("endless", false)):
 		_campaign.write()
 
@@ -5516,6 +5517,8 @@ func _delve_continue() -> void:
 	if rope_exit:
 		rope_exit.hide_exit()
 	dungeon_index += 1
+	if home_cabin and not endless_run and not in_tutorial:
+		home_cabin.note_belly(dungeon_index)
 	if _campaign_on and _campaign != null and not endless_run:
 		var biome_id := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 		_sync_dungeon_biome(biome_id)
@@ -13205,6 +13208,15 @@ func _hotbar_has_tithe_lantern() -> bool:
 		if str((raw as Dictionary).get("card_id", "")) == "tithe_lantern":
 			return true
 	return false
+
+
+## Another area cleared with Grandpa's Lantern still in hand, unlit (the Brag-o-Meter).
+func _outing_note_lantern() -> void:
+	if not _outing_open() or not _hotbar_has_tithe_lantern():
+		return
+	_outing_bump("lantern")
+	if home_cabin != null and home_cabin.has_method("note_lantern_carry"):
+		home_cabin.note_lantern_carry(int(_outing.get("lantern", 0)))
 
 
 ## Slice 10: Grandfather throw ending (reuse ending frames, dark tint). Skippable.
