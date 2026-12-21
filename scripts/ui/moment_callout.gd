@@ -59,12 +59,13 @@ func text() -> String:
 	return _label.text if _label != null else ""
 
 
-func show_moment(line: String) -> void:
+func show_moment(line: String, hold_s: float = HOLD_S) -> void:
 	if _label == null or line.strip_edges() == "":
 		return
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
 	_label.text = line
+	_fit_font(line)
 	visible = true
 	modulate.a = 1.0
 	scale = Vector2.ONE
@@ -73,12 +74,28 @@ func show_moment(line: String) -> void:
 	JuiceUi.stamp_overshoot(self, self, 1.18, 0.10, 0.12)
 	_tw = create_tween()
 	_tw.set_ignore_time_scale(true)
-	_tw.tween_interval(HOLD_S)
+	_tw.tween_interval(maxf(hold_s, HOLD_S))
 	_tw.tween_property(self, "modulate:a", 0.0, FADE_S)
 	_tw.finished.connect(func() -> void:
 		visible = false
 		_tw = null
 	)
+
+
+## Longer lines (a Boss's rule) shrink to fit the plate instead of spilling past it.
+func _fit_font(line: String) -> void:
+	var fs: int = 24
+	var font: Font = _label.get_theme_font("font")
+	var wrap := false
+	if font != null:
+		while fs > 18 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > SIZE.x - 24.0:
+			fs -= 1
+		## Still too wide: two lines at a size that fits the plate's height.
+		if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > SIZE.x - 24.0:
+			fs = 17
+			wrap = true
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	_label.add_theme_font_size_override("font_size", fs)
 
 
 func hide_now() -> void:
