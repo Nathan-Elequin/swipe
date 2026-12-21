@@ -493,6 +493,10 @@ func _close_finalize() -> void:
 	_anim_track_beat = ""
 	_show_chrome_skip(false)
 	_set_talk_on(false)
+	## Skip and finish both land here: wipe the last hand and gold ring off the screen.
+	if _ink:
+		_ink.on_spots_changed()
+		_ink.queue_redraw()
 
 
 func _show_chrome_skip(on: bool) -> void:
@@ -690,6 +694,10 @@ func _on_talk_gui(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		_apply_chrome_visibility()
+		## The hand and gold ring live on their own layer, which does not hide with us.
+		## Redraw it so a closed or hidden guide leaves nothing on screen.
+		if _ink:
+			_ink.queue_redraw()
 
 
 func _layout_chrome_skip() -> void:
@@ -1901,6 +1909,10 @@ class SpotInk extends Control:
 
 	func _draw() -> void:
 		if host == null:
+			return
+		## This layer does not hide with the guide. Draw nothing while the guide is away,
+		## or the last hand and ring stay stuck over the reveal, the cabin and the map.
+		if not host.visible:
 			return
 		_ensure_tut_tex()
 		var origin: Vector2 = global_position
