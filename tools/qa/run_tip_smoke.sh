@@ -298,6 +298,7 @@ check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews
 check_gd next_spin_selftest.gd NEXT_SPIN_OK strict              # what the next Spin does for certain, and when it would finish you
 check_gd soup_rules_selftest.gd SOUP_RULES_OK strict            # soup pot: what items pay, what it buys
 check_gd postcard_picture_selftest.gd POSTCARD_PICTURE_OK        # postcard picture: file name, lines that fit
+check_gd hand_text_selftest.gd HAND_TEXT_OK                    # "Copy my hand": the words a friend gets
 check_gd soup_pot_selftest.gd SOUP_POT_OK                       # soup pot in the real game, campaign and Endless
 check_gd defeat_recap_selftest.gd DEFEAT_RECAP_OK strict        # defeat screen: last five HP changes, right blame, "Was that fair?"
 check_gd run_bests_selftest.gd RUN_BESTS_OK strict              # personal bests: counting, records broken, old saves

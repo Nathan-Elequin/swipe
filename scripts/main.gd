@@ -51,6 +51,7 @@ const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const ITEM_RECORD := preload("res://scripts/item_record.gd")
+const COPY_HAND := preload("res://scripts/ui/copy_hand.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const MONSTER_STATES := preload("res://scripts/monster_states.gd")
 const BOSS_RULES := preload("res://scripts/boss_rules.gd")
@@ -2211,6 +2212,7 @@ func _build_ui() -> void:
 	home_cabin.settings_ui = settings_ui
 	_whats_new_fresh = not home_cabin.has_save()
 	_build_postcard_btn()
+	_build_copy_hand()
 	_build_whats_new_btn()
 	home_cabin.closed.connect(_on_home_cabin_closed)
 	home_cabin.inspect_wanted.connect(_on_cabin_inspect)
@@ -11908,6 +11910,16 @@ func _build_postcard_btn() -> void:
 	postcard_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	postcard_btn.visible = false
 	add_child(postcard_btn)
+
+
+## L10: "Copy my hand" in fights (tag and Ctrl+C). scripts/ui/copy_hand.gd runs it.
+func _build_copy_hand() -> void:
+	var ctl = COPY_HAND.new()
+	add_child(ctl)
+	var b: Button = _pill(PLAYER_COPY.text("hand.copy.button", "Copy my hand"), Color("3a3220"), Color("e8c36a"), ctl.copy_now)
+	add_child(b)
+	ctl.setup(self, b)
+	ctl.copied.connect(func(_t: String) -> void: _telem("hand_copy", {}))
 
 
 ## The corner tags stack upward from the bottom right, with no gaps for hidden ones.
