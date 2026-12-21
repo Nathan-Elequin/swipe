@@ -14,6 +14,8 @@ func _init() -> void:
 func _run() -> void:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 	var shell_src := FileAccess.get_file_as_string("res://scripts/campaign_shell.gd")
 	failed = _check(failed, "migrate.v2.exists", shell_src.find("func _migrate_board_v2") >= 0) or failed

@@ -33,6 +33,8 @@ func _run() -> void:
 func _full_chain() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 	var st: Dictionary = SHELL.fresh_state()
 	st["migrated_board_v1"] = true
@@ -102,6 +104,8 @@ func _full_chain() -> bool:
 func _existing_save_migration() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var old: Dictionary = SHELL.fresh_state()
 	old["migrated_board_v1"] = true
 	old["migrated_board_v2"] = false

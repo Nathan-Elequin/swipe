@@ -9,6 +9,8 @@ const SHELL := preload("res://scripts/campaign_shell.gd")
 func _init() -> void:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var board: Dictionary = SHELL.read_json("res://data/content-board.json")
 	var items_by_id := {}
 	for raw in board.get("items", []):
