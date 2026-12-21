@@ -100,6 +100,22 @@ func _build() -> void:
 		s.content_margin_top = 6
 		s.content_margin_bottom = 6
 		_btn.add_theme_stylebox_override(st, s)
+	## Polish (batch 4): Fight log button on the shared plank (half size). Look only.
+	const LOG_PLANK := "res://scripts/ui/parchment_card.gd"
+	if ResourceLoader.exists("res://assets/ui/button/btn_plank_normal_half.png"):
+		var keep := _btn.custom_minimum_size
+		(load(LOG_PLANK) as GDScript).dress_button(_btn, 0.0, false, 18)
+		_btn.custom_minimum_size = keep
+		for st2 in ["normal", "hover", "pressed", "disabled"]:
+			var psb := _btn.get_theme_stylebox(st2)
+			if psb is StyleBoxTexture:
+				psb.texture = load((psb.texture.resource_path as String).replace(".png", "_half.png")) as Texture2D
+				psb.texture_margin_left = 8
+				psb.texture_margin_right = 8
+				psb.texture_margin_top = 8
+				psb.texture_margin_bottom = 10
+				psb.content_margin_top = 4
+				psb.content_margin_bottom = 6
 	_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_btn.offset_left = -MARGIN - 160.0
@@ -121,6 +137,21 @@ func _build() -> void:
 	sb.content_margin_top = 10
 	sb.content_margin_bottom = 10
 	_panel.add_theme_stylebox_override("panel", sb)
+	## Polish (batch 4): fight log panel on the wood board. Look only.
+	const LOG_BOARD := "res://assets/dungeon/home/soup/boss_board_9.png"
+	if ResourceLoader.exists(LOG_BOARD):
+		var bt := StyleBoxTexture.new()
+		bt.texture = load(LOG_BOARD) as Texture2D
+		bt.texture_margin_left = 24
+		bt.texture_margin_right = 24
+		bt.texture_margin_top = 24
+		bt.texture_margin_bottom = 24
+		bt.content_margin_left = 28
+		bt.content_margin_right = 28
+		bt.content_margin_top = 24
+		bt.content_margin_bottom = 24
+		_panel.add_theme_stylebox_override("panel", bt)
+		_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.offset_left = -MARGIN - PANEL_W
