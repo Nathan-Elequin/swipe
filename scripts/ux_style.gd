@@ -516,6 +516,12 @@ static func _on_stack_unhighlight(_meta: Variant, stack: Node) -> void:
 		stack.clear_highlight()
 
 
+## Object.get() returns null when the property is missing. Godot 4.7 has no
+## bool(null) constructor, so missing flags must compare to true.
+static func _flag(v: Variant) -> bool:
+	return v == true
+
+
 static func _on_def_hover(meta: Variant, tip: Node, anchor: Control = null) -> void:
 	if tip == null:
 		return
@@ -524,9 +530,9 @@ static func _on_def_hover(meta: Variant, tip: Node, anchor: Control = null) -> v
 		_on_stack_highlight(meta, tip)
 		return
 	## Pinned card owns the surface — other chip hovers do nothing.
-	if bool(tip.get("_pinned")):
+	if _flag(tip.get("_pinned")):
 		return
-	if tip.has_method("_is_other_pinned") and bool(tip.call("_is_other_pinned")):
+	if tip.has_method("_is_other_pinned") and _flag(tip.call("_is_other_pinned")):
 		return
 	var id: String = str(meta).trim_prefix("kw:")
 	if id != "phoenix" and id != "phoenix_egg" and not KeywordDefs.player_shows(id):
@@ -551,11 +557,11 @@ static func _on_def_unhover(_meta: Variant, tip: Node, anchor: Control = null) -
 	if tip != null and tip.has_method("clear_highlight") and tip.has_method("is_showing"):
 		tip.clear_highlight()
 		return
-	if tip != null and bool(tip.get("_pinned")):
+	if tip != null and _flag(tip.get("_pinned")):
 		return
-	if tip != null and bool(tip.get("_teach_dismiss_pending")):
+	if tip != null and _flag(tip.get("_teach_dismiss_pending")):
 		return
-	if anchor != null and bool(anchor.get("_pin_always")) and anchor.has_method("pin_always_def"):
+	if anchor != null and _flag(anchor.get("_pin_always")) and anchor.has_method("pin_always_def"):
 		anchor.pin_always_def()
 		return
 	if tip != null and tip.has_method("hide_def"):
