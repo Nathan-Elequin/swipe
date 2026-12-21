@@ -753,6 +753,8 @@ func current_dare(deeper_open: bool) -> String:
 ## True when today's mountain has not been set out on yet and its deal is not already
 ## the one waiting on the map.
 func daily_wants_arming() -> bool:
+	if not DAILY.on:
+		return false
 	var today: String = DAILY.today_key()
 	return daily_last != today and daily_armed != today
 
@@ -770,6 +772,11 @@ func daily_note_armed(key: String) -> void:
 func daily_take() -> String:
 	var key: String = daily_armed
 	if key == "":
+		return ""
+	if not DAILY.on:
+		## A deal rolled before the day's mountain was hidden plays as an ordinary one.
+		daily_armed = ""
+		_save()
 		return ""
 	daily_armed = ""
 	daily_last = key

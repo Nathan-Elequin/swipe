@@ -24,6 +24,9 @@ func _deal_text() -> String:
 
 
 func _initialize() -> void:
+	## Today's mountain is hidden from players for now (Nathan, 2026-12-20). These checks
+	## switch it on to prove it still works, then switch it off at the end.
+	DAILY.on = true
 	## Pure rules first.
 	if DAILY.seed_for("2026-12-15") != 1972466046:
 		_fail("the seed for 15 December 2026 changed: %d" % DAILY.seed_for("2026-12-15"))
@@ -118,5 +121,19 @@ func _initialize() -> void:
 		_fail("a bad day was kept in a record")
 	if not RECORD.lines(RECORD.build({"outcome": "home"})).is_empty() and RECORD.lines(RECORD.build({"outcome": "home"}))[0].find("mountain of") >= 0:
 		_fail("an ordinary outing was called a day's mountain")
+	## Hidden: nothing is armed, a deal waiting from before is played as an ordinary one,
+	## and no postcard or paste text names the day.
+	DAILY.on = false
+	cabin.daily_last = ""
+	cabin.daily_armed = "2026-12-16"
+	if cabin.daily_wants_arming():
+		_fail("hidden: today's mountain still wants arming")
+	if cabin.daily_take() != "" or cabin.daily_armed != "":
+		_fail("hidden: setting out still took a day's mountain")
+	var old_rec: Dictionary = RECORD.build({"outcome": "home", "area": "Verdant Hollow", "daily": "2026-12-16"})
+	if "\n".join(PackedStringArray(RECORD.lines(old_rec))).find("16 December") >= 0:
+		_fail("hidden: the postcard still names the day")
+	if RECORD.share_text(old_rec).find("16 December") >= 0:
+		_fail("hidden: the text to paste still names the day")
 	print("DAILY_MOUNTAIN_OK" if fails.is_empty() else "DAILY_MOUNTAIN_FAIL %d" % fails.size())
 	quit(1 if not fails.is_empty() else 0)
