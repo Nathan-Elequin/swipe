@@ -1750,8 +1750,8 @@ func _build_ui() -> void:
 	wheel_view.custom_minimum_size = Vector2(640, 640)
 	play_field.add_child(wheel_view)
 	wheel_view.set_atlas(tex_heart, tex_sword, tex_plus, tex_by_monster, tex_special, tex_shield)
-	var heart_full: Texture2D = _tex("res://assets/icons/heart_full.png")
-	var heart_empty: Texture2D = _tex("res://assets/icons/heart_empty.png")
+	var heart_full: Texture2D = preload("res://scripts/ui/hearts.gd").full()
+	var heart_empty: Texture2D = preload("res://scripts/ui/hearts.gd").empty()
 	if art != null:
 		wheel_view.set_portraits(art.portraits())
 		if wheel_view.has_method("set_wheel_frames") and art.has_method("wheel_frames_all"):
@@ -9533,11 +9533,7 @@ func _tier_of(d: Dictionary) -> int:
 
 
 func _tier_metal(tier: int) -> Color:
-	if tier >= 3:
-		return Color("e8c36a")
-	if tier == 2:
-		return Color("c5cdd8")
-	return Color("c08050")
+	return preload("res://scripts/ui/rank_colors.gd").metal(tier)
 
 
 func _utility_fill(ops_kind: String, family: String) -> Color:

@@ -5,6 +5,7 @@ signal edit_wanted(card_id: String)
 signal defeat_fx_done
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 const OUTLINE_SHADER := preload("res://shaders/tier_outline.gdshader")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
@@ -787,11 +788,7 @@ func _opaque_rect(tex: Texture2D) -> Rect2:
 
 
 func _tier_col() -> Color:
-	if _tier >= 3:
-		return Color("e8c36a")
-	if _tier == 2:
-		return Color("c5cdd8")
-	return Color("c08050")
+	return RANK_COLORS.metal(_tier)
 
 
 func _place_sprite() -> void:

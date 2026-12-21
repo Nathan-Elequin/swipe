@@ -7,6 +7,7 @@ signal unhovered_item
 signal reroll_wanted
 
 const UX := preload("res://scripts/ux_style.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
@@ -451,11 +452,7 @@ func _process(delta: float) -> void:
 
 
 func _metal(tier: int) -> Color:
-	if tier >= 3:
-		return Color("e8c36a")
-	if tier == 2:
-		return Color("c5cdd8")
-	return Color("c08050")
+	return RANK_COLORS.metal(tier)
 
 
 func _skin_panel(tier: int) -> void:
@@ -615,7 +612,7 @@ class PickRule extends Control:
 class ItemBackOverlay extends Control:
 	const _OUTLINE := Color("100e0c")
 	const _BACK_FILL := Color("1a1410")
-	const _METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+	const _METAL := preload("res://scripts/ui/rank_colors.gd").METALS
 	var _tier: int = 1
 	var _sack: Texture2D
 

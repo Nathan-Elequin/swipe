@@ -18,7 +18,7 @@ const REDUCE_BEAT_S := 0.50
 const CARD_NATIVE := Vector2(32, 44)
 const CARD_3X := Vector2(96, 132)
 const STAGE_OFF := Vector2(120, 187)
-const RANK_METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+const RANK_METAL := preload("res://scripts/ui/rank_colors.gd").METALS
 const EMPTY_FILL := Color("1c1914")
 const OUTLINE := Color("100e0c")
 const BACK_FILL := Color("1a1410")
@@ -36,7 +36,7 @@ var _halted: bool = false
 var _awaiting_drop: bool = false
 var _drop_seat := Vector2(840, 76)
 var _drop_on_seat: Callable = Callable()
-var _drop_metal: Color = Color("c08050")
+var _drop_metal: Color = RANK_METAL[0]
 var _drop_tier: int = 1
 var _drop_punch: Callable = Callable()
 var _avoid_rect := Rect2()
@@ -1284,7 +1284,7 @@ func _sfx_rank_land(tier: int) -> void:
 class DrawnCard extends Control:
 	const _OUTLINE := Color("100e0c")
 	const _BACK_FILL := Color("1a1410")
-	const _METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+	const _METAL := preload("res://scripts/ui/rank_colors.gd").METALS
 	var _face: bool = true
 	var _tex: Texture2D
 	var _who: String = ""
@@ -1364,7 +1364,7 @@ class DrawnCard extends Control:
 class ItemFlyer extends Control:
 	const _OUTLINE := Color("100e0c")
 	const _BACK_FILL := Color("1a1410")
-	const _METAL := [Color("c08050"), Color("c5cdd8"), Color("e8c36a")]
+	const _METAL := preload("res://scripts/ui/rank_colors.gd").METALS
 	var _tier: int = 1
 	var _sack: Texture2D
 

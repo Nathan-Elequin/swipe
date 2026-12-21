@@ -15,9 +15,10 @@ const WANT_LATER := 5
 const LATER_PER_ROW := 5
 const ZERO_TIERS: PackedInt32Array = [5, 3, 2]
 const LATER_TIERS: PackedInt32Array = [2, 2, 1]
-const TIER_BRONZE := Color("c08050")
-const TIER_SILVER := Color("c5cdd8")
-const TIER_GOLD := Color("e8c36a")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
+const TIER_BRONZE := RANK_COLORS.MINION
+const TIER_SILVER := RANK_COLORS.ELITE
+const TIER_GOLD := RANK_COLORS.BOSS
 
 
 static func options() -> PackedStringArray:
