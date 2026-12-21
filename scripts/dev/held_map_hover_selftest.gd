@@ -60,7 +60,10 @@ func _run() -> void:
 		failed = _check(failed, "tag.has.ability", tag.get_node_or_null("Col/Ability") != null) or failed
 		## Capsule must not cover the Verdant Hollow seal centre.
 		var seal_c: Vector2 = HELD.TRAIL[1]
-		var seal := Rect2(seal_c - Vector2(28, 28), Vector2(56, 56))
+		var seal := Rect2(
+			seal_c - Vector2(HELD.STAMP_HALF, HELD.STAMP_HALF),
+			Vector2(HELD.STAMP_SIZE, HELD.STAMP_SIZE)
+		)
 		var tag_world := Rect2(goblin.position + tag.position, tag.size)
 		failed = _check(failed, "tag.clear.of.seal", not tag_world.intersects(seal)) or failed
 		## Capsule stays on the sheet.
