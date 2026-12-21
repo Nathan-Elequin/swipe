@@ -53,6 +53,7 @@ const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const ITEM_RECORD := preload("res://scripts/item_record.gd")
 const COPY_HAND := preload("res://scripts/ui/copy_hand.gd")
+const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
 const MONSTER_STATES := preload("res://scripts/monster_states.gd")
 const BOSS_RULES := preload("res://scripts/boss_rules.gd")
@@ -5438,6 +5439,13 @@ func _on_cabin_item_hovered(card_id: String, slot: Control = null) -> void:
 				"footnotes": entry.get("footnotes", []),
 				"is_new": home_cabin != null and bool(home_cabin.new_unseen.get(card_id, false)),
 			}
+	## B04: an item made with a playtester says so under its journal entry.
+	var dw: String = DESIGNED_WITH.journal_line(items_by_id.get(card_id, {}))
+	if dw != "":
+		if journal.is_empty():
+			journal = {"body": dw, "footnotes": [], "is_new": false}
+		else:
+			journal["body"] = str(journal["body"]) + "\n\n" + dw
 	if home_cabin and home_cabin.visible and home_cabin.new_unseen.has(card_id):
 		home_cabin.new_unseen.erase(card_id)
 		home_cabin._save()
