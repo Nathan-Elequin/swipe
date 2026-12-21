@@ -44,6 +44,7 @@ func _init() -> void:
 	if failed:
 		print("PORTAL_CUTSCENE_COPY_FAIL")
 		quit(1)
+		return
 	print("PORTAL_CUTSCENE_COPY_OK")
 	quit(0)
 

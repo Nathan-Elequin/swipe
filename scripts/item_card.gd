@@ -1461,7 +1461,10 @@ func _fit_showcase_height() -> void:
 	if not _showcase:
 		return
 	if not is_inside_tree():
-		call_deferred("_fit_showcase_height")
+		## Wait to be put on screen. Asking again with call_deferred never ends for a card
+		## thrown away before that (an offer closed the moment it opened): it crashed the game.
+		if not tree_entered.is_connected(_fit_showcase_height):
+			tree_entered.connect(_fit_showcase_height, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 		return
 	custom_minimum_size = Vector2(SHOW_W, SHOW_H)
 	## RichTextLabel fit_content needs a laid-out width before min height is real.

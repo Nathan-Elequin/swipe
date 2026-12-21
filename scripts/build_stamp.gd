@@ -185,17 +185,32 @@ static func _sha_from_files(root: String) -> String:
 	var full := ""
 	if head.begins_with("ref: "):
 		var refname := head.substr(5).strip_edges()
-		var loose := gitdir.path_join(refname)
-		if FileAccess.file_exists(loose):
-			full = FileAccess.get_file_as_string(loose).strip_edges()
-		if full.length() < 40:
-			full = _packed_ref(gitdir, refname)
+		## A second checkout (git worktree) keeps its own HEAD but shares the branches.
+		for dir in [gitdir, _common_dir(gitdir)]:
+			var loose: String = dir.path_join(refname)
+			if FileAccess.file_exists(loose):
+				full = FileAccess.get_file_as_string(loose).strip_edges()
+			if full.length() < 40:
+				full = _packed_ref(dir, refname)
+			if full.length() >= 40:
+				break
 	else:
 		full = head
 	full = full.strip_edges().to_lower()
 	if full.length() < 7 or not _is_hex(full.substr(0, 7)):
 		return ""
 	return full.substr(0, 7)
+
+
+## Where the branches live: `gitdir` itself, or the main checkout's for a git worktree.
+static func _common_dir(gitdir: String) -> String:
+	var path := gitdir.path_join("commondir")
+	if not FileAccess.file_exists(path):
+		return gitdir
+	var to := FileAccess.get_file_as_string(path).strip_edges()
+	if to == "":
+		return gitdir
+	return to if to.is_absolute_path() else gitdir.path_join(to).simplify_path()
 
 
 static func _packed_ref(gitdir: String, refname: String) -> String:

@@ -91,10 +91,13 @@ func _chrome_matches_wax() -> bool:
 			splash._chrome_biome != null
 			and splash._chrome_biome.get_theme_constant("outline_size") >= 2
 		) or failed
-		## Dungeon / Delves stay cream — only the biome title is wax-colored.
+		## Dungeon / Delves are dark ink on the parchment corner plate (2026-12-21), cream if the
+		## plate art is missing. Only the biome title is wax-colored.
+		var plated: bool = ResourceLoader.exists("res://assets/dungeon/home/ui/tooltip_parchment_9.png")
+		var line_ink: Color = Color("3a2414") if plated else Color("EFE0B6")
 		if splash._chrome_dungeon != null:
 			var dun: Color = splash._chrome_dungeon.get_theme_color("font_color")
-			failed = _check(failed, "%s.dungeon_cream" % id, dun.is_equal_approx(Color("EFE0B6"))) or failed
+			failed = _check(failed, "%s.dungeon_ink" % id, dun.is_equal_approx(line_ink)) or failed
 		splash.queue_free()
 		await process_frame
 	host.queue_free()

@@ -28,6 +28,7 @@ func _init() -> void:
 	if failed:
 		print("BIOME_UNLOCK_ALL_FAIL")
 		quit(1)
+		return
 	print("BIOME_UNLOCK_ALL_OK")
 	quit(0)
 

@@ -26,6 +26,7 @@ func _run() -> void:
 	if failed:
 		print("PORTAL_BIOME_TINTS_FAIL")
 		quit(1)
+		return
 	print("PORTAL_BIOME_TINTS_OK")
 	quit(0)
 

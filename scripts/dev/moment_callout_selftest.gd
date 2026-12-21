@@ -5,6 +5,7 @@ extends SceneTree
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const RULES := preload("res://scripts/moment_rules.gd")
+const COPY := preload("res://scripts/player_copy.gd")
 
 var main: Node
 var failed := false
@@ -60,7 +61,7 @@ func _in_game() -> void:
 	main._moment("exact")
 	await process_frame
 	var banner = main.moment_callout
-	_check("banner appears", banner != null and banner.is_showing() and banner.text() == RULES.fallback("exact"))
+	_check("banner appears", banner != null and banner.is_showing() and banner.text() == _words("exact"))
 	if banner == null:
 		return
 	var rect: Rect2 = banner.get_global_rect()
@@ -69,9 +70,9 @@ func _in_game() -> void:
 	_check("banner never takes clicks", banner.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 
 	main._moment("overkill")
-	_check("one per fight", banner.text() == RULES.fallback("exact"))
+	_check("one per fight", banner.text() == _words("exact"))
 	main._moment("last_heart")
-	_check("last-heart clear always shows", banner.text() == RULES.fallback("last_heart"))
+	_check("last-heart clear always shows", banner.text() == _words("last_heart"))
 
 	main._moment_used_fight = false
 	main.in_tutorial = true
@@ -94,13 +95,18 @@ func _in_game() -> void:
 	while not done["v"] and Time.get_ticks_msec() - t0 < 12000:
 		await process_frame
 	_check("damage routine returned", done["v"])
-	_check("an exact kill raises the banner", banner.is_showing() and banner.text() == RULES.fallback("exact"))
+	_check("an exact kill raises the banner", banner.is_showing() and banner.text() == _words("exact"))
 
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_check("a new Spin re-arms the banner", src.find("_await_first_spin = false\r\n\t_moment_used_fight = false") >= 0 or src.find("_await_first_spin = false\n\t_moment_used_fight = false") >= 0)
 	_check("Boss block is hooked", src.find("_moment(\"boss_blocked\")") >= 0)
 	_check("Boss block waits for the last hit of a swing", src.find("hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(") >= 0)
 	_check("dungeon-clear cheers (last heart among them) are hooked", src.find("if in_delve:\r\n\t\t_cheer_dungeon_clear()") >= 0 or src.find("if in_delve:\n\t\t_cheer_dungeon_clear()") >= 0)
+
+
+## What the banner should say: the words file, as the player reads it.
+func _words(kind: String) -> String:
+	return COPY.text(RULES.copy_key(kind), RULES.fallback(kind))
 
 
 func _check(label: String, ok: bool) -> void:
