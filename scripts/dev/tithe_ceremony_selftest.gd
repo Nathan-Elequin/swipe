@@ -40,6 +40,8 @@ func _fresh_defaults() -> bool:
 func _ceremony_queues_at_cinder_five() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 	var gate := SHELL.abyss_gate_pool_id(rules)
 	failed = _check(failed, "gate.pool", gate == "b4") or failed
@@ -62,6 +64,8 @@ func _ceremony_queues_at_cinder_five() -> bool:
 func _ceremony_once_and_persists() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var st: Dictionary = SHELL.fresh_state()
 	_fill_pool(st, "b4", 5)
 	SHELL.queue_tithe_ceremony_if_needed(rules, st)
@@ -85,6 +89,8 @@ func _ceremony_once_and_persists() -> bool:
 func _existing_cinder_five_pending_not_silent() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	## Disk-shaped save: Cinder already at 5, no tithe flags (pre-Slice-9).
 	var disk := {
 		"banked": {},
@@ -108,6 +114,8 @@ func _existing_cinder_five_pending_not_silent() -> bool:
 func _pegboard_and_loadout_grant() -> bool:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var st: Dictionary = SHELL.fresh_state()
 	_fill_pool(st, "b4", 5)
 	SHELL.complete_tithe_ceremony(st)

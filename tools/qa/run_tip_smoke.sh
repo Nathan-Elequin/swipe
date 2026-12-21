@@ -309,6 +309,9 @@ check_gd will_reveals_selftest.gd WILL_REVEALS_OK             # Grandpa's Will: 
 check_gd will_screen_selftest.gd WILL_SCREEN_OK               # Grandpa's Will on screen: the scroll, the cards it turns over, the pot waits for them
 check_gd will_areas_selftest.gd WILL_AREAS_OK                 # Grandpa's Will: which areas open, the Abyss wants the Lantern, clearing it opens Endless
 check_gd will_cabinets_selftest.gd WILL_CABINETS_OK           # Grandpa's Will: three shelves by rank, every item once, outline / revealed / brought home
+mkdir -p "$SANDBOX/fresh" # this one writes old saves, so it wants a save folder nobody has used
+APPDATA="$(winpath "$SANDBOX/fresh")" LOCALAPPDATA="$(winpath "$SANDBOX/fresh")" XDG_DATA_HOME="$SANDBOX/fresh" check_gd will_fresh_start_selftest.gd WILL_FRESH_START_OK     # An older save starts over: areas and collection reset, journal kept, old files set aside
+check_gd will_long_game_selftest.gd WILL_LONG_GAME_OK     # A whole game of Grandpa's Will, fights skipped: everything comes out, nothing sticks
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules

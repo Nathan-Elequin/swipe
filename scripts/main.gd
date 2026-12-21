@@ -4231,7 +4231,7 @@ func _open_campaign_map() -> void:
 			map_opts["focus_pool"] = focus_pool
 	## Grandpa's dare for the next outing (armed here; map no longer pins a slip).
 	if home_cabin != null and home_cabin.has_method("current_dare"):
-		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2"))
+		var dare_id: String = home_cabin.current_dare(CAMPAIGN_SHELL.biome_unlocked(_campaign.rules, _campaign.state, 1))
 		map_opts["dare"] = RUN_DARES.text_of(dare_id)
 	## Today's mountain while its deal is waiting (map no longer pins a slip).
 	if home_cabin != null and str(home_cabin.get("daily_armed")) == DAILY_MOUNTAIN.today_key():
@@ -6510,6 +6510,7 @@ func _on_settings_closed() -> void:
 func _dev_fresh_save() -> void:
 	if _campaign != null:
 		_campaign.state = CAMPAIGN_SHELL.fresh_state()
+		_will_seen = 0
 		## New save always rolls a new next_run seed (unless SPIN_RUN_SEED / forced).
 		_campaign_seed_next_run_if_needed(true)
 		_campaign.write()
@@ -6570,6 +6571,10 @@ func _dev_apply_progress_dump(kind: String) -> void:
 			CAMPAIGN_SHELL.debug_unlock_all_pools(_campaign.rules, _campaign.state, _campaign_item_entries())
 		elif k == "deeper":
 			CAMPAIGN_SHELL.debug_unlock_deeper_path(_campaign.rules, _campaign.state, _campaign_item_entries())
+		if k == "complete" or k == "big":
+			_dev_will_jump("", false)
+		elif k == "deeper":
+			_dev_will_jump("b2", false)
 		_campaign.write()
 	if home_cabin:
 		home_cabin.items_by_id = items_by_id
@@ -11745,7 +11750,7 @@ func _outing_begin() -> void:
 	_cheer_tally.begin_outing()
 	if _campaign == null or in_tutorial:
 		return
-	var deeper: bool = CAMPAIGN_SHELL.portal_opened(_campaign.state, "b2")
+	var deeper: bool = CAMPAIGN_SHELL.biome_unlocked(_campaign.rules, _campaign.state, 1)
 	_outing = {
 		"open": true,
 		"start": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
@@ -11898,6 +11903,15 @@ func _will_plan() -> Array:
 	return _will_plan_cache
 
 
+## Tester codes and developer jumps: put Grandpa's Will at a gold seal.
+func _dev_will_jump(opens: String, short: bool) -> void:
+	_campaign.state["will"] = WILL_RULES.jump(_will_plan(), opens, short)
+	if opens == "":
+		_campaign.state["endless_unlocked"] = true
+	_will_seen = int(_campaign.state["will"]["points"])
+	_will_stars()
+
+
 ## New items the pot in this rest room offers first.
 var _soup_news: Array = []
 
@@ -11962,6 +11976,7 @@ func _will_begin() -> void:
 	_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
 	WILL_RULES.catch_up(_outing["will"], _will_plan())
 	_outing["will_from"] = {}
+	_outing["will_first"] = []
 	_will_stars()
 	_outing["will_used"] = [] ## items used in this dungeon
 	_outing["will_blocks"] = [] ## monsters already paid for a full Block
@@ -12065,7 +12080,15 @@ func _will_lights() -> int:
 		if i >= int(_will_now().get("notches", 0)):
 			return clampi(int(5.0 * (int(_will_now()["points"]) - from) / float(int(plan[i]["at"]) - from)), 0, 4)
 		from = int(plan[i]["at"])
-	return 5
+	return 0 ## every seal is broken; a way down still shut wants the Lantern, not points
+
+
+## A click on a dead portal. Only the Shadow Abyss's door has something to explain.
+func will_dead_portal() -> void:
+	if not _will_on() or rope_exit == null or rope_exit.lesson_open() or _will_busy or _will_showing():
+		return
+	if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
+		rope_exit.say_lesson(["nib.lantern_door"])
 
 
 ## Points were earned. Show them once the wheel is still, never during a fight.
@@ -12231,6 +12254,7 @@ func _will_cabin_show() -> void:
 func _will_beaten(m: Dictionary) -> void:
 	if _will_live() and str(m.get("kind", "monster")) == "monster":
 		_will_note("beaten", WILL_RULES.beaten(_campaign.rules, _outing["will"], _tier_of(m)))
+		_campaign.write() ## a closed tab keeps its points, like a fall does
 
 
 func _will_clever() -> void:
@@ -12249,7 +12273,15 @@ func _will_blocked(m: Dictionary) -> void:
 
 func _will_met(m: Dictionary) -> void:
 	if _will_live():
-		_will_note("news", WILL_RULES.meet(_campaign.rules, _outing["will"], str(m.get("card_id", ""))))
+		_will_news(str(m.get("card_id", "")), WILL_RULES.meet(_campaign.rules, _outing["will"], str(m.get("card_id", ""))))
+
+
+## A new card met or used for the first time. The names go out with the play data, to see
+## whether first meetings end runs and whether new items get used where they arrive.
+func _will_news(id: String, points: int) -> void:
+	if points > 0:
+		(_outing["will_first"] as Array).append(id)
+	_will_note("news", points)
 
 
 func _will_used(id: String) -> void:
@@ -12257,7 +12289,7 @@ func _will_used(id: String) -> void:
 		return
 	if not (_outing["will_used"] as Array).has(id):
 		(_outing["will_used"] as Array).append(id)
-	_will_note("news", WILL_RULES.use(_campaign.rules, _outing["will"], id))
+	_will_news(id, WILL_RULES.use(_campaign.rules, _outing["will"], id))
 
 
 ## An item's rank, or 0 for one the Will does not count (tokens, Curses, the Lantern).
@@ -12369,6 +12401,9 @@ func _outing_close(outcome: String) -> void:
 		"dare": dare,
 		"dare_done": bool(rec["dare_done"]),
 		"daily": str(rec.get("daily", "")) != "",
+		"will": int(_will_now().get("points", 0)),
+		"will_notches": int(_will_now().get("notches", 0)),
+		"will_first": _outing.get("will_first", []),
 	})
 
 

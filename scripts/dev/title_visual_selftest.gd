@@ -72,6 +72,8 @@ func _import_filter_off(path: String) -> bool:
 func _check_snapshot(rows: Array, failed: bool) -> bool:
 	var Shell = load("res://scripts/campaign_shell.gd")
 	var rules: Dictionary = Shell.read_json(Shell.DATA_PATH)
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var empty: Dictionary = Shell.fresh_state()
 	var snap: Dictionary = BIOME.snapshot_from(rules, empty, {})
 	var v: Dictionary = snap.get("verdant", {})

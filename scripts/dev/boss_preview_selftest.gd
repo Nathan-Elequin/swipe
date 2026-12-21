@@ -36,6 +36,7 @@ func _boot() -> void:
 
 	## --- 1. Nothing to preview when the way down is shut. ---
 	state["map_pieces"] = []
+	(state["will"] as Dictionary)["areas"] = []
 	Shell.begin_run(state, 0, false, false)
 	main._campaign_on = true
 	main._campaign_seed_next_run_if_needed(true)
@@ -44,6 +45,7 @@ func _boot() -> void:
 
 	## --- 2. Portal open: the preview names Bosses, and the real deal agrees. ---
 	state["map_pieces"] = ["b2"]
+	main._dev_will_jump("b3", true)
 	Shell.begin_run(state, 0, false, false)
 	main._campaign_seed_next_run_if_needed(true)
 	var before: String = JSON.stringify(state)
@@ -112,6 +114,7 @@ func _boot() -> void:
 		_check("a weakened Boss leaves the list", panel.shown_rows.size() == want - 1)
 	## Dead portal: no preview.
 	state["map_pieces"] = []
+	(state["will"] as Dictionary)["areas"] = []
 	(state["run"] as Dictionary)["ahead"] = {}
 	main._refresh()
 	for i in 5:

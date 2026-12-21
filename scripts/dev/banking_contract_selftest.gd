@@ -24,6 +24,8 @@ func _init() -> void:
 	var Shell = load("res://scripts/campaign_shell.gd")
 	var Bucket = load("res://scripts/bucket_rules.gd")
 	var rules: Dictionary = Shell.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var catalog: Dictionary = Shell.read_json("res://data/catalog.json")
 	var failed := false
 	var case_rows: Array = [] ## {kind, id, expected, actual, result}

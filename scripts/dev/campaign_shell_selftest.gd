@@ -5,6 +5,8 @@ extends SceneTree
 func _init() -> void:
 	var Shell = load("res://scripts/campaign_shell.gd")
 	var rules: Dictionary = Shell.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var failed := false
 	var locked_names: Array[String] = ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"]
 	failed = _check(failed, "five biomes", Shell.biomes_of(rules).size() == 5) or failed

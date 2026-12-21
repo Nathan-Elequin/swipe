@@ -70,6 +70,8 @@ func _test_portal_leaves_hall_clear() -> bool:
 	var cabin = load("res://scripts/dev/board_gates_cabin_shim.gd").new()
 	host.add_child(cabin)
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var state: Dictionary = SHELL.fresh_state()
 	state["migrated_board_v1"] = true
 	_fill_stored(state, "b1", 5)

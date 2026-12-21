@@ -266,6 +266,23 @@ static func catch_up(will: Dictionary, plan: Array) -> bool:
 	return changed
 
 
+## A Will that has just reached the gold seal opening `opens` ("" for the very end), or is
+## one point `short` of it, with everything so far already watched. For tester codes, the
+## developer jumps and tests.
+static func jump(plan: Array, opens: String, short := false) -> Dictionary:
+	var will: Dictionary = blank()
+	for notch in plan:
+		will["points"] = int(notch["at"])
+		if opens != "" and str(notch["opens"]) == opens:
+			break
+	if short:
+		will["points"] = int(will["points"]) - 1
+	reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	will["fresh"] = []
+	return will
+
+
 ## The first notch is a promise: after the first dungeon, however it went, it is due.
 ## Returns the points given.
 static func keep_first_promise(will: Dictionary, plan: Array) -> int:

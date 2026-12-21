@@ -373,6 +373,7 @@ func _start(endless: bool, banked: int) -> void:
 		for p in ["b2", "b3"]:
 			if not (st.map_pieces as Array).has(p):
 				st.map_pieces.append(p)
+		main._dev_will_jump("b4", true) ## the same doors, and their cards, by Grandpa's Will
 	Shell.begin_run(st, 0, false, endless)
 	main._campaign_on = true
 	main.in_delve = true

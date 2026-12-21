@@ -14,6 +14,8 @@ func _init() -> void:
 func _run() -> void:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	failed = _check(failed, "rules.load", not rules.is_empty()) or failed
 
 	## grant_shortcut / note_shortcut_launched stay no-ops and never recreate fields.

@@ -101,7 +101,7 @@ func _check_cards(rows: Array, failed: bool) -> bool:
 			line_l != null and goal_l != null and pick_b != null, "") or failed
 		if line_l == null or goal_l == null or pick_b == null:
 			continue
-		var want := COPY.text("playtest.tier.%s.line" % id, "")
+		var want := COPY.text("playtest.tier.%s.line%s" % [id, ".will" if id == "deeper" else ""], "")
 		failed = _check(rows, failed, "card.%s.line_on_face" % id,
 			line_l.is_visible_in_tree() and want != "" and line_l.text == want, line_l.text) or failed
 		failed = _check(rows, failed, "card.%s.no_hover_only" % id, card.tooltip_text == "", card.tooltip_text) or failed

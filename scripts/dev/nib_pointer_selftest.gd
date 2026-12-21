@@ -119,6 +119,8 @@ func _run() -> void:
 
 	## Trophy board for lever / cogs / padlock.
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var board_data: Dictionary = SHELL.read_json("res://data/content-board.json")
 	var items_by_id := {}
 	for raw in board_data.get("items", []):

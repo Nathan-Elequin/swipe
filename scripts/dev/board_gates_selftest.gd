@@ -11,6 +11,8 @@ const SEQ := preload("res://scripts/cabin/board_sequences.gd")
 func _init() -> void:
 	var failed := false
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 
 	## --- Fresh: only Verdant starts; later biomes fogged (not unlocked) ---
 	var fresh: Dictionary = SHELL.fresh_state()

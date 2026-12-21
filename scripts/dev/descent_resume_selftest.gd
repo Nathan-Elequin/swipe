@@ -23,6 +23,7 @@ func _saved() -> bool:
 func _clear_a_dungeon(items: Array) -> void:
 	var state: Dictionary = main._campaign.state
 	state["map_pieces"] = ["b2"]
+	main._dev_will_jump("b3", true)
 	Shell.begin_run(state, 0, false, false)
 	main._campaign_on = true
 	main._hide_cabin_for_run()

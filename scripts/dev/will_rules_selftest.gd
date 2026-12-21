@@ -17,7 +17,7 @@ func _init() -> void:
 	var order: Dictionary = W.read_order()
 	var cards: Array = _live_cards(rules)
 	var plan: Array = W.schedule(rules, order, cards)
-	_check("the Will is switched off", not W.is_on(rules))
+	_check("the Will is switched on", W.is_on(rules))
 
 	## --- Every card once, never alone, same rank together. ---
 	var due := {}

@@ -19,6 +19,21 @@ static var backup_taken: bool = false
 static var invincible: bool = false
 
 
+## Where each code puts Grandpa's Will: [the gold seal's area, one point short of it].
+const WILL_AT := {
+	"verdant_clear": ["b2", true],
+	"lever_crystal": ["b2", true],
+	"crystal_clear": ["b3", true],
+	"lever_ashen": ["b3", true],
+	"lever_cinder": ["b4", true],
+	"cinder_four": ["b5", true],
+	"cinder_five_ceremony": ["b5", false],
+	"abyss_clear_normal": ["", false],
+	"true_ending": ["", false],
+	"everything": ["", false],
+}
+
+
 static func table() -> Array:
 	return [
 		{"sha": "a4be643eedbb2f9f329efe2f5d95d437e890ac87d1ace205a3abc9bc61656864", "id": "fresh", "description": "Brand-new save (fresh player)."},

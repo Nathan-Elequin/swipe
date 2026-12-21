@@ -31,6 +31,8 @@ func _run() -> void:
 
 	HELD.clear_facing_cache_for_tests()
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")
+	## The five-of-a-cabinet rules, kept behind Grandpa's Will's switch.
+	rules["will"]["on"] = false
 	var map: Control = CAMPAIGN_MAP.new()
 	root.add_child(map)
 	map.setup()
