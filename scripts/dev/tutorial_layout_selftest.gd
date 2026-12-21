@@ -89,6 +89,23 @@ func _run() -> void:
 	failed = _check(rows, failed, "hand_card.stays_on_card", P.highlight_covers_target(sai_hi, sai)) or failed
 	failed = _check(rows, failed, "hand_card.not_on_wheel", sai_hi.get_center().y >= sai.position.y - 40.0) or failed
 
+	## Hand-card finger: beside the card, not up on a wheel monster above it.
+	var goblin := Rect2(640, 620, 160, 180)
+	var sai_finger: Dictionary = P.place_hand(
+		sai,
+		P.default_glove_size(),
+		P.default_fingertip(),
+		view,
+		[hand, nib, goblin],
+		"right",
+		true,
+		0.0
+	)
+	var sai_ptr: Rect2 = sai_finger.get("pointer_rect", Rect2())
+	failed = _check(rows, failed, "hand_finger.clear_of_monster", not sai_ptr.intersects(goblin)) or failed
+	failed = _check(rows, failed, "hand_finger.near_card", sai_ptr.get_center().distance_to(sai.get_center()) < 160.0) or failed
+	failed = _check(rows, failed, "hand_finger.not_above_wheel", sai_ptr.position.y > goblin.end.y - 20.0) or failed
+
 	## Finger beside a small Take box must not cover the box (label) or the hand.
 	var take_hi: Rect2 = P.fit_highlight(take_box, view, [nib])
 	failed = _check(rows, failed, "take_box.covers_take", P.highlight_covers_target(take_hi, take_box)) or failed

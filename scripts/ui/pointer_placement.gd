@@ -445,8 +445,20 @@ static func _score_hand(
 			score += 28.0
 		else:
 			score -= 18.0
-	## Targets just above the hand row: never prefer "below" (parks on cards).
-	if target.end.y > view.end.y - 280.0 and approach.y < -0.35:
+	## Hand-card band (bottom of the view): seat beside or slightly below the
+	## card. "Above" climbs into the wheel monster / labels (B10 / B26 / B30).
+	var in_hand_band: bool = target.position.y > view.end.y - 220.0
+	if in_hand_band:
+		if approach.y > 0.35:
+			## Hand above the card → tip points down from the wheel zone.
+			score -= 80.0
+		elif absf(approach.x) > absf(approach.y):
+			score += 40.0
+		elif approach.y < -0.2:
+			## Hand below / below-right of the card — still beside the teach.
+			score += 28.0
+	elif target.end.y > view.end.y - 280.0 and approach.y < -0.35:
+		## Teach just above the hand (Take word): never drop onto cards.
 		score -= 55.0
 	## Free space: distance from pointer to viewport edges.
 	score += minf(ptr_rect.position.x - view.position.x, view.end.x - ptr_rect.end.x) * 0.15

@@ -46611,6 +46611,11 @@ func _tut_clear_stray_tips() -> void:
 	if waiting.begins_with("item:") and tag.begins_with("item:"):
 		_tut_force_hide_tips()
 		return
+	## Monster tip on a deck / talk beat (B11aa Goblin under Nib) — always drop.
+	if str(fly_tip.edit_kind) == "monster" and not _tut_tip_owned_by_beat():
+		if tag != "goblin_read" and not tag.begins_with("tag_slice") and tag != "callout_ability" and tag != "wizard_callout" and tag != "facing":
+			_tut_force_hide_tips()
+			return
 	if _tut_tip_owned_by_beat():
 		## Hover / item teach: drop any tip that is not the focused card — including
 		## a leftover monster callout (Shark label on B29 Fangs ask).
@@ -46703,7 +46708,7 @@ func _tut_move_arrow_spot_rect(arrow: Control) -> Rect2:
 	return arrow.get_global_rect()
 
 
-## Avoid rects the hand must not cover (Nib talk, hand, chips, labels).
+## Avoid rects the hand must not cover (Nib talk, hand, chips, labels, wheel).
 ## Highlight boxes use `_tut_highlight_avoid_rects` (Nib only).
 func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	var out: Array = []
@@ -46713,16 +46718,46 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
 				out.append(tr)
+	## Sibling hand cards (not the whole hotbar) — keeps a seat beside the teach
+	## card while blocking a park on Breastplate / Sai neighbors.
+	var target_center := Vector2.INF
+	if extra_target.size.x > 4.0:
+		target_center = extra_target.get_center()
+	var added_siblings := false
 	if hotbar_box != null and hotbar_box.visible:
-		var hb: Rect2 = hotbar_box.get_global_rect()
-		if hb.size.x > 8.0:
-			## Card art often sticks above the grid AABB — grow so Take fingers
-			## cannot park on Breastplate / Sai while "clear" of the box (B43.2).
-			out.append(hb.grow_individual(4.0, 36.0, 4.0, 4.0))
+		for child in hotbar_box.get_children():
+			if not (child is Control):
+				continue
+			var card: Control = child as Control
+			if not card.visible:
+				continue
+			var cr: Rect2 = card.get_global_rect()
+			if cr.size.x < 8.0 or cr.size.y < 8.0:
+				continue
+			if target_center.x < 100000.0 and cr.grow(6.0).has_point(target_center):
+				continue
+			out.append(cr.grow(2.0))
+			added_siblings = true
+		if not added_siblings:
+			var hb: Rect2 = hotbar_box.get_global_rect()
+			if hb.size.x > 8.0:
+				## Card art often sticks above the grid AABB (B43.2 Take finger).
+				out.append(hb.grow_individual(4.0, 36.0, 4.0, 4.0))
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var arc_r: Rect2 = take_arc.arc_global_rect()
 		if arc_r.size.x > 8.0:
 			out.append(arc_r)
+	## Wheel monsters + name tags — finger must not sit on Goblin/Shark (B10/B30).
+	if wheel_view != null and wheel_view.visible and wheel_view.has_method("slice_teach_rect"):
+		for i in wheel.size():
+			var mon: Rect2 = wheel_view.slice_teach_rect(i)
+			if mon.size.x >= 8.0 and mon.size.y >= 8.0:
+				out.append(mon)
+	## Face / inspect plaques stay readable.
+	if face_box != null and is_instance_valid(face_box) and face_box.visible:
+		var fr: Rect2 = face_box.get_global_rect()
+		if fr.size.x > 8.0:
+			out.append(fr.grow(4.0))
 	## Goal banner + Tab/E chrome in the top-right — finger must not sit on them.
 	if playtest_goal_icon != null and is_instance_valid(playtest_goal_icon) and playtest_goal_icon.visible:
 		var gr: Rect2 = playtest_goal_icon.get_global_rect()
@@ -46741,9 +46776,6 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 			var sr: Rect2 = stack.get_global_rect()
 			if sr.size.x > 8.0:
 				out.append(sr.grow(4.0))
-	if extra_target.size.x > 4.0:
-		## Do not treat the target itself as an avoid for scoring free space beside it.
-		pass
 	return out
 
 
@@ -46829,7 +46861,8 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	arrows.append(_tut_pack_arrow(guide))
 
 
-## Tip sits on the card rim from outside. The shaft / glove stay clear of the art.
+## Tip sits on the card rim from outside. Hand-card teaches seat beside the card
+## (left/right/below_right) — never "above" into the wheel monster (B10 / B30).
 func _tut_arrow_above_card(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
 	var avoid: Array = _tut_pointer_avoid_rects(r)
@@ -46845,8 +46878,9 @@ func _tut_arrow_above_card(card: Control) -> Array:
 				avoid.append(sr.grow(6.0))
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
 	var side: String = _tut_pointer_side_override()
-	if side == "":
-		side = "above"
+	## Default beside the card. "above" parks on the bottom wheel seat.
+	if side == "" or side == "above" or side.begins_with("above_"):
+		side = "right"
 	var guide: Dictionary = PointerPlacement.place_guide(
 		r,
 		_tut_pointer_view_rect(),
@@ -48026,6 +48060,22 @@ func _poll_tutorial_board_hover() -> void:
 		return
 	var slice: int = _tutorial_slice_under_mouse()
 	if slice >= 0:
+		## Deck / talk / item teaches must not reopen a monster tip under Nib
+		## just because the mouse rests on a wheel wedge (B11aa Goblin tip).
+		var allow_monster_hover: bool = (
+			waiting == "hover_shift"
+			or str(tut.focus_tag) == "goblin_read"
+			or str(tut.focus_tag).begins_with("tag_slice")
+			or str(tut.focus_tag) == "callout_ability"
+			or str(tut.focus_tag) == "wizard_callout"
+		)
+		if not allow_monster_hover:
+			if fly_tip != null and fly_tip.visible and str(fly_tip.edit_kind) == "monster":
+				_tut_force_hide_tips()
+			_tutorial_release_pinned_fly()
+			if _deck_hovering:
+				_deck_hovering = false
+			return
 		var stale: bool = _deck_hovering or _fly_card != null or not _tutorial_slice_plate_current(slice)
 		_tutorial_release_pinned_fly()
 		if _deck_hovering:

@@ -1329,15 +1329,16 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 			if sr.position.y < vp.y * 0.32:
 				spot_top = true
 				break
-	## Prefer left (away from right-side arcs), then up, then down.
-	## Move-arc rings are tall — need larger steps than the first-pass deltas.
+	## Prefer left (away from right-side arcs / Move teach), then up, then down.
+	## Move-arc rings are tall — need larger steps than the first-pass deltas (B41).
 	var deltas: Array = [
 		Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0), Vector2(-200.0, 0.0),
-		Vector2(-240.0, 0.0), Vector2(-280.0, 0.0),
+		Vector2(-240.0, 0.0), Vector2(-280.0, 0.0), Vector2(-320.0, 0.0), Vector2(-360.0, 0.0),
 		Vector2(0.0, -40.0), Vector2(0.0, -80.0), Vector2(0.0, -120.0), Vector2(0.0, -160.0),
-		Vector2(0.0, 40.0), Vector2(0.0, 80.0), Vector2(0.0, 120.0),
+		Vector2(0.0, 40.0), Vector2(0.0, 80.0), Vector2(0.0, 120.0), Vector2(0.0, 160.0),
 		Vector2(-120.0, -80.0), Vector2(-160.0, -100.0), Vector2(-200.0, -60.0),
-		Vector2(-120.0, 60.0), Vector2(-180.0, 80.0),
+		Vector2(-240.0, -80.0), Vector2(-280.0, -40.0),
+		Vector2(-120.0, 60.0), Vector2(-180.0, 80.0), Vector2(-220.0, 100.0),
 	]
 	if spot_top:
 		deltas = [
