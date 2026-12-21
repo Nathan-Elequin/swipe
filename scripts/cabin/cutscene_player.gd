@@ -5,10 +5,13 @@ signal finished(skipped: bool)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
+const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 const PX := 4.0
 const CPS := 40.0
+const COMFORT := preload("res://scripts/comfort.gd")
 const FADE_S := 0.35
-const SKIP_FADE_S := 0.3
+## Skipping fades to black with the one shared screen fade.
+const SKIP_FADE_S := preload("res://scripts/fx/screen_fade.gd").SECONDS
 
 var cabin
 var playing: bool = false
@@ -36,6 +39,8 @@ var _will_title
 var _will_sign
 var _skip: Button
 var _autoplay: Button
+## Hold Space, Enter, the mouse or a finger to skip the whole scene (ring under Skip).
+var _hold_skip
 var _next
 var _bar: Control
 var _bar_bg: Panel
@@ -105,6 +110,11 @@ func play(p_kind: String, opts: Dictionary = {}) -> void:
 	panel_index = 0
 	_skip.visible = skippable
 	_sync_autoplay_btn()
+	if _hold_skip != null:
+		if skippable:
+			_hold_skip.arm()
+		else:
+			_hold_skip.disarm()
 	_black.modulate.a = 1.0
 	_panel_b.modulate.a = 0.0
 	_start_audio()
@@ -133,6 +143,12 @@ func skip() -> void:
 
 func set_held(on: bool) -> void:
 	_held = on
+	## Paused (the pause menu is up): a held click there must not skip the scene.
+	if _hold_skip != null:
+		if on:
+			_hold_skip.disarm()
+		elif playing and skippable:
+			_hold_skip.arm()
 	set_process(playing and not _held)
 	if _motion:
 		if on:
@@ -160,14 +176,14 @@ func _build() -> void:
 	_black.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_black)
-	_frame = KIT.tex_rect("cutscenes/panel_frame.png", Vector2(42, 32), Vector2(336, 196), 4)
+	_frame = KIT.tex_rect("cutscenes/panel_frame.png", KIT.STORY_FRAME_NATIVE, Vector2(336, 196), 4)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frame)
 	_panel_a = TextureRect.new()
 	_panel_a.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel_a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_panel_a.stretch_mode = TextureRect.STRETCH_KEEP
-	_panel_a.position = KIT.pt(50, 40)
+	_panel_a.position = KIT.story_panel_pos()
 	_panel_a.size = Vector2(320, 180) * PX
 	_panel_a.pivot_offset = _panel_a.size * 0.5
 	_panel_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -256,7 +272,7 @@ func _build() -> void:
 	_bar.add_child(_next)
 	_layout_dialog()
 	_deed = KIT.label("ending.deed", 34, KIT.INK)
-	_deed.position = Vector2(200, 180)
+	_deed.position = KIT.story_panel_pos() + Vector2(0, 20)
 	_deed.size = Vector2(1280, 48)
 	_deed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_deed.visible = false
@@ -266,7 +282,7 @@ func _build() -> void:
 	_skip.text = KIT.copy_text("intro.skip")
 	_skip.flat = true
 	_skip.size = KIT.pt(24, 14)
-	_skip.position = Vector2(KIT.ROOM_W - 32.0 - _skip.size.x, 32.0)
+	_skip.position = Vector2(KIT.ROOM_W - 32.0 - _skip.size.x, KIT.STORY_CHROME_TOP)
 	_skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_skip.add_theme_font_size_override("font_size", 20)
 	_skip.add_theme_color_override("font_color", KIT.MUTED)
@@ -286,6 +302,12 @@ func _build() -> void:
 	_autoplay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_autoplay.pressed.connect(_toggle_autoplay)
 	add_child(_autoplay)
+	_hold_skip = HOLD_SKIP.new()
+	_hold_skip.name = "HoldSkip"
+	_hold_skip.z_index = 7
+	add_child(_hold_skip)
+	_hold_skip.position = Vector2(KIT.ROOM_W - 32.0 - HOLD_SKIP.SIZE.x, 32.0 + _skip.size.y + 8.0)
+	_hold_skip.completed.connect(skip)
 	_sync_autoplay_btn()
 	gui_input.connect(_on_gui)
 
@@ -294,7 +316,7 @@ func _layout_dialog() -> void:
 	var view := Vector2(KIT.ROOM_W, KIT.ROOM_H)
 	if is_inside_tree():
 		view = get_viewport_rect().size
-	var L: Dictionary = KIT.dialog_bar(view)
+	var L: Dictionary = KIT.story_bar(view)
 	var bar: Rect2 = L["bar"]
 	var inner: Rect2 = L["inner"]
 	var bust_sz: Vector2 = L["bust_sz"]
@@ -424,7 +446,7 @@ func _show_panel(i: int, instant: bool) -> void:
 		_panel_a.texture = tex
 		## Direction A panels already include Sprout/Nib/monsters — never stack cs_sprites_*.
 		_set_sprite_overlay(_sprites_a, "")
-		_panel_a.position = KIT.pt(50, 40)
+		_panel_a.position = KIT.story_panel_pos()
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
 		_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
@@ -439,7 +461,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	_panel_anim = []
 	_panel_b.texture = tex
 	_set_sprite_overlay(_sprites_b, "")
-	_panel_b.position = KIT.pt(50, 40)
+	_panel_b.position = KIT.story_panel_pos()
 	_panel_b.scale = Vector2.ONE
 	_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
 	_busy_fade = true
@@ -449,7 +471,7 @@ func _show_panel(i: int, instant: bool) -> void:
 	tw.tween_callback(func() -> void:
 		_panel_a.texture = tex
 		_set_sprite_overlay(_sprites_a, "")
-		_panel_a.position = KIT.pt(50, 40)
+		_panel_a.position = KIT.story_panel_pos()
 		_panel_a.scale = Vector2.ONE
 		_panel_a.modulate = tint
 		_panel_b.modulate = Color(tint.r, tint.g, tint.b, 0.0)
@@ -491,7 +513,7 @@ func _start_motion(spec: Dictionary) -> void:
 	if _motion:
 		_motion.kill()
 		_motion = null
-	_panel_a.position = KIT.pt(50, 40)
+	_panel_a.position = KIT.story_panel_pos()
 	_panel_a.scale = Vector2.ONE
 	var motion: String = str(spec.get("motion", ""))
 	var hold: float = float(spec.get("hold", 6.0))
@@ -626,7 +648,7 @@ func _tick_panel_anim(delta: float) -> void:
 func _tick_typing(delta: float) -> void:
 	if not _typing or _web_wait:
 		return
-	_acc += delta * CPS
+	_acc += delta * COMFORT.talk_cps_for(self, CPS)
 	var add: int = int(_acc)
 	if add <= 0:
 		return
@@ -662,7 +684,7 @@ func _sync_autoplay_btn() -> void:
 	var skip_x: float = KIT.ROOM_W - 32.0
 	if _skip != null:
 		skip_x = _skip.position.x
-	_autoplay.position = Vector2(skip_x - 16.0 - _autoplay.size.x, 32.0)
+	_autoplay.position = Vector2(skip_x - 16.0 - _autoplay.size.x, KIT.STORY_CHROME_TOP)
 
 
 func _toggle_autoplay() -> void:
@@ -914,6 +936,8 @@ func _finish(skipped: bool) -> void:
 		_autoplay.visible = false
 	if _skip:
 		_skip.visible = false
+	if _hold_skip != null:
+		_hold_skip.disarm()
 	_will_title.visible = false
 	_will_sign.visible = false
 	if _panel_a:

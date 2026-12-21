@@ -9,6 +9,9 @@ const CIRCLE_TEX := preload("res://assets/dungeon/vfx/circle.png")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+## One table for each ability family's colour, wheel icon, movement and sound (audit C05).
+const FAMILIES := preload("res://scripts/fx/ability_families.gd")
+const CUES := preload("res://scripts/ui/colour_cues.gd")
 
 const VIEW_W := 1680.0
 const VIEW_H := 1040.0
@@ -19,6 +22,8 @@ const HOLD_MS := 120.0
 const FIRST_HOLD_BONUS_MS := 0.0
 const OUT_MS := 160.0
 const PORTRAIT_TRAIL_MS := 40.0
+## Family movement on the portrait: runs through the hold and into the slash-out.
+const FAMILY_MOTION_MS := 260.0
 ## Item gutter banner (seconds). Shorter than the old 0.12/0.38/0.16 chain so
 ## use→resolve does not sit on a padded hold before numbers change.
 const ITEM_IN_S := 0.09
@@ -36,6 +41,14 @@ const COMPACT_ITEM_OUT_S := 0.06
 const COMPACT_BAND_SCALE := 0.82
 ## Extra cut-in line (Plague Doctor freeze tell): white on black, 1s dissolve.
 const LINE_DISSOLVE_MS := 1000.0
+
+## Reading floor. However fast the fight runs (Shift speeds it up), an ability's name
+## stays up at least this long in real seconds; a repeat of the same ability may be
+## quicker but never under the repeat floor. Speeds of 4x and up are test and bench runs
+## and are left alone.
+const READ_FLOOR_S := 0.30
+const READ_FLOOR_REPEAT_S := 0.18
+const READ_FLOOR_OFF_AT_SCALE := 4.0
 ## Native canvases are 32/48/64/80. Show at 4x unless that exceeds 64px@4x (band fit).
 const PORTRAIT_SCALE := 4.0
 const PORTRAIT_MAX_DISPLAY := 256.0
@@ -54,6 +67,7 @@ var _aborted: bool = false
 ## Ticket currently in `_show`. Marked done on early release while hold/fade continues.
 var _active_ticket: Dictionary = {}
 var _tw: Tween
+var _motion_tw: Tween
 var _life: float = 0.0:
 	set(v):
 		if is_equal_approx(_life, v):
@@ -279,6 +293,7 @@ func abort_all() -> void:
 	if _tw != null and is_instance_valid(_tw):
 		_tw.kill()
 	_tw = null
+	_stop_family_motion()
 	_blank_banner()
 
 
@@ -368,6 +383,15 @@ func _drain() -> void:
 		_kick_drain()
 		return
 	drain_finished.emit()
+
+
+## A hold in game seconds, lifted so it lasts at least the reading floor in real time
+## at the given time scale.
+static func read_hold(game_s: float, repeat: bool, time_scale: float) -> float:
+	if time_scale <= 0.0 or time_scale >= READ_FLOOR_OFF_AT_SCALE:
+		return game_s
+	var floor_real: float = READ_FLOOR_REPEAT_S if repeat else READ_FLOOR_S
+	return maxf(game_s, floor_real * time_scale)
 
 
 func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
@@ -475,7 +499,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 		ticket["done"] = true
 		ticket_finished.emit(ticket)
 	_tw = create_tween()
-	_tw.tween_interval(hold)
+	_tw.tween_interval(read_hold(hold, compact or fast, Engine.time_scale))
 	_tw.tween_property(self, "_life", 0.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if _tw.is_running():
 		await _await_bound_tween(_tw)
@@ -488,6 +512,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_cutin_active = true
 	size = Vector2(VIEW_W, VIEW_H)
 	global_position = Vector2.ZERO
+	_stop_family_motion()
 	_set_cutin_visible(true)
 	_life = 1.0
 	_prepare_band()
@@ -581,12 +606,13 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	if release_early and not ticket.is_empty():
 		ticket["done"] = true
 		ticket_finished.emit(ticket)
+	_start_family_motion(fast, dur_scale)
 	var hold_ms: float = (COMPACT_HOLD_MS if compact else HOLD_MS) + (FIRST_HOLD_BONUS_MS if first else 0.0)
 	if _line != "" and _line_host:
 		hold_ms = maxf(hold_ms, LINE_DISSOLVE_MS)
 		var line_tw := create_tween()
 		line_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(LINE_DISSOLVE_MS, fast, dur_scale)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(_dur(hold_ms, fast, dur_scale), false).timeout
+	await get_tree().create_timer(read_hold(_dur(hold_ms, fast, dur_scale), compact or fast, Engine.time_scale), false).timeout
 	# Slash out.
 	_prepare_cut_line()
 	_cut.visible = true
@@ -596,6 +622,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		var impact: Color = _flash_color(card_id)
 		impact.a = 1.0
 		_flash.modulate = impact
+	_play_family_sound()
 	await get_tree().process_frame
 	_split_band_halves()
 	var perp: Vector2 = Vector2(-axis.y, axis.x) * 60.0
@@ -787,6 +814,16 @@ func _build_cutin_nodes() -> void:
 	_flash.texture_filter = TEXTURE_FILTER_NEAREST
 	_flash.z_index = 1
 	add_child(_flash)
+	## The flash's colour group also shows as a shape, on a badge at its lower right.
+	var badge := Node2D.new()
+	badge.name = "FlashShape"
+	badge.z_index = 20
+	badge.z_as_relative = false
+	badge.draw.connect(func() -> void:
+		var native: float = float(CIRCLE_TEX.get_width()) if CIRCLE_TEX != null else 64.0
+		CUES.draw_glyph(badge, Vector2(native, native) * 0.36, _flash_family(card_id), native * 0.13)
+	)
+	_flash.add_child(badge)
 	_portrait = Sprite2D.new()
 	_portrait.name = "Portrait"
 	_portrait.centered = false
@@ -933,44 +970,74 @@ func _prepare_flash() -> void:
 	var s: float = target / maxf(native, 1.0)
 	_flash.scale = Vector2(s, s)
 	_flash.modulate = _flash_color(card_id)
+	var badge := _flash.get_node_or_null("FlashShape") as Node2D
+	if badge != null:
+		## Redrawn for this monster's group. It takes the flash's tint; the shape is the cue.
+		badge.queue_redraw()
 
 
 func _flash_color(id: String) -> Color:
-	## PR-A #21: family-specific full-colour impact (poison green / fire orange / steel white).
-	var family: String = _flash_family(id)
-	match family:
-		"heal":
-			return Color("8dcb8d")
-		"poison":
-			return JUICE.POISON_GREEN
-		"stone":
-			return JUICE.STEEL_WHITE
-		"fire":
-			return JUICE.FIRE_ORANGE
-		"flee":
-			return Color("a8c8e8")
-		"loot":
-			return Color("e8c36a")
-		_:
-			return Color("8b1e1e")
+	## The family's one colour (audit C05; groups from C12). Table: ability_families.gd.
+	return FAMILIES.color_of(id)
 
 
 func _flash_family(id: String) -> String:
-	match id:
-		"lich", "cleric", "martyr", "fairy", "pacemaker":
-			return "heal"
-		"plague_doctor", "poison_frog", "eel":
-			return "poison"
-		"gargoyle", "basilisk", "hydra":
-			return "stone"
-		"dragon", "imp", "phoenix":
-			return "fire"
-		"triclops", "goblin", "mouse":
-			return "flee"
-		"bandit", "mimic", "merchant", "beggar", "gelatinous_cube", "hired_hand", "barkeep":
-			return "loot"
-		_:
-			return "damage"
+	return FAMILIES.family_of(id)
+
+
+## The family sound lands with the coloured flash, under the card's own sound
+## (which played at snap-in). Skipped where the card's own cue is held back.
+func _play_family_sound() -> void:
+	if card_id == "" or _aborted or _mute_snap_sfx or card_id == "leech_league":
+		return
+	if sfx == null or not sfx.has_method("play_event"):
+		return
+	var cue: String = FAMILIES.sound_of(card_id)
+	if cue == "":
+		return
+	sfx.play_event(StringName(cue), {"db_offset": FAMILIES.SOUND_DB_OFFSET})
+
+
+## The family movement on the cut-in portrait (lunge, swell, rise, wobble...). Poses
+## are relative to where the portrait rests and keep its middle in place.
+func _start_family_motion(fast: bool, dur_scale: float) -> void:
+	_stop_family_motion()
+	if _portrait == null or card_id == "" or _aborted:
+		return
+	var motion: String = FAMILIES.motion_of(card_id)
+	if motion == "none" or JUICE.reduce_motion_on(self):
+		return
+	var tex: Texture2D = _portrait.texture
+	if tex == null:
+		return
+	var base_pos: Vector2 = _portrait.position
+	var base_scale: Vector2 = _portrait.scale
+	var half: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 0.5
+	var centre: Vector2 = base_pos + base_scale * half
+	var facing: float = -1.0 if _portrait_faces_left() else 1.0
+	_motion_tw = create_tween()
+	_motion_tw.tween_method(_apply_family_pose.bind(motion, centre, base_scale, half, facing), 0.0, 1.0, _dur(FAMILY_MOTION_MS, fast, dur_scale))
+
+
+func _apply_family_pose(t: float, motion: String, centre: Vector2, base_scale: Vector2, half: Vector2, facing: float) -> void:
+	if _portrait == null or not is_instance_valid(_portrait):
+		return
+	var pose: Dictionary = FAMILIES.motion_pose(motion, t, facing)
+	var k: float = float(pose.get("scale", 1.0))
+	var sc := Vector2(base_scale.x * k * float(pose.get("squash_x", 1.0)), base_scale.y * k)
+	var rot: float = float(pose.get("rot", 0.0))
+	var off: Vector2 = pose.get("offset", Vector2.ZERO)
+	_portrait.scale = sc
+	_portrait.rotation = rot
+	_portrait.position = centre - (sc * half).rotated(rot) + off
+
+
+func _stop_family_motion() -> void:
+	if _motion_tw != null and is_instance_valid(_motion_tw):
+		_motion_tw.kill()
+	_motion_tw = null
+	if _portrait != null and is_instance_valid(_portrait):
+		_portrait.rotation = 0.0
 
 
 func _prepare_labels() -> void:

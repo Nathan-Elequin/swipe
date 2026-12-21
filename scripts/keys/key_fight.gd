@@ -2,6 +2,8 @@ extends RefCounted
 ## The fight's fixed keys. Reads `main.gd`'s state and answers "what can be pressed now".
 ## Nothing here changes the rules: every key ends in the same function a click ends in.
 
+const BINDS := preload("res://scripts/keys/key_binds.gd")
+
 const ROW := 5
 const PHASES := ["ready", "fighting", "spinning", "slaying", "draft"]
 
@@ -121,13 +123,14 @@ func targets() -> Array:
 			w += 1
 			out.append({"key": str(w), "node": c, "act": main.key_use_item.bind(main._control_uid(c)), "live": true, "tag": "item", "row": 0})
 	## Space is the one "go on" key: it Spins, then takes the hit (Nathan, 2026-12-16).
+	## Each of these keys can be changed in Settings (scripts/keys/key_binds.gd).
 	var go = space_node()
 	if go != null:
-		_button(out, "SPACE", go, main._on_hub_spin_pressed if go == main.btn_spin else main._on_done)
-	_button(out, "LEFT", main.btn_move_left, main._on_move_left)
-	_button(out, "RIGHT", main.btn_move_right, main._on_move_right)
-	_button(out, "Z", main.btn_undo, main._on_undo)
-	_button(out, "Y", main.btn_redo, main._on_redo)
+		_button(out, "spin", go, main._on_hub_spin_pressed if go == main.btn_spin else main._on_done)
+	_button(out, "move_left", main.btn_move_left, main._on_move_left)
+	_button(out, "move_right", main.btn_move_right, main._on_move_right)
+	_button(out, "undo", main.btn_undo, main._on_undo)
+	_button(out, "redo", main.btn_redo, main._on_redo)
 	return out
 
 
@@ -139,9 +142,9 @@ func space_node():
 	return null
 
 
-func _button(out: Array, key: String, b, act: Callable) -> void:
+func _button(out: Array, action: String, b, act: Callable) -> void:
 	if b != null and b.is_visible_in_tree() and not b.disabled and b.modulate.a > 0.08:
-		out.append({"key": key, "node": b, "act": act, "live": true, "tag": "do"})
+		out.append({"key": BINDS.key(action), "bind": action, "node": b, "act": act, "live": true, "tag": "do"})
 
 
 ## Legal seats, left to right over the top of the wheel, so with two neighbours 1 is the left.
@@ -164,7 +167,11 @@ func _turn(i: int, mid: Vector2) -> float:
 func picks() -> Array:
 	var out: Array = []
 	for t in targets():
-		out.append({"node": t.node, "group": 0, "act": t.act})
+		var p := {"node": t.node, "group": 0, "act": t.act}
+		## A mark choice is a seat on the wheel: keep which one, so the cursor can find it.
+		if t.has("seat"):
+			p["seat"] = t.seat
+		out.append(p)
 	return out
 
 

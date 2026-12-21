@@ -44,7 +44,7 @@ func _run() -> void:
 		state,
 		_stub_monsters(),
 		{
-			"dare": "Land two exact kills in one outing.",
+			"dare": "Twice in one outing, hit a monster for exactly its HP.",
 			"daily": "20 December",
 			"web_idle_budget": true,
 			"reduce_motion": true,

@@ -23,9 +23,11 @@ var _persist_writes: bool = true
 ## Optional override for isolated QA. Empty → SAVE_PATH. Never set this to the live profile path from tests.
 var _save_path_override: String = ""
 const COPY := preload("res://scripts/player_copy.gd")
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const PX := 4.0
 const ARRIVE_WALK_SPEED := 32.0
 const ARRIVE_INT_SPEED := 51.2
@@ -38,11 +40,16 @@ const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
+const LEVER_PROGRESS := preload("res://scripts/lever_progress.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
+const BRAG := preload("res://scripts/cabin/brag_meter.gd")
+const HANDOUT_CODES := preload("res://scripts/cabin/handout_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
+const ITEM_RECORD := preload("res://scripts/item_record.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const MONSTER_RECORD := preload("res://scripts/monster_record.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const STATION_BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
@@ -62,6 +69,8 @@ var swiped: Dictionary = {}
 var new_unseen: Dictionary = {}
 ## Card ids the player has actually used in combat. Clears the hotbar new-star.
 var used: Dictionary = {}
+## Your history with each item: times used, times brought home (scripts/item_record.gd).
+var item_record: Dictionary = {}
 var intro_seen: bool = false
 var intro_pack: int = 1
 var nib_first_done: bool = false
@@ -96,6 +105,8 @@ var board_pulse_id: String = ""
 var portal_cold_said: bool = false
 var ending_seen: bool = false
 var deepest_belly: int = 0
+## Most areas cleared in one outing with Grandpa's Lantern still in hand, unlit.
+var lantern_best: int = 0
 ## Lifetime dungeon clears across runs (Nathan lock). Drives Rope Exit wall tallies.
 ## Not the same as deepest_belly (best depth) or main.dungeons_cleared (per-run).
 var lifetime_dungeons_cleared: int = 0
@@ -132,9 +143,13 @@ var lesson_loot_reroll_said: bool = false
 ## Lessons added after the fixed ones above keep their "said" flag here, by id, so a new
 ## one needs no new variable. "*" means every lesson counts as said (completed saves).
 var lesson_flags: Dictionary = {}
+## Set by main at boot when a run left mid-dungeon was ended. Nib says so once. Not saved.
+var run_left_behind: bool = false
 ## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
 ## run coaching reads these so it only speaks to someone who has never done the thing.
 var coach_seen: Dictionary = {}
+## Your record against each monster: met, beaten, beat you (scripts/monster_record.gd).
+var monster_record: Dictionary = {}
 ## The last ten outings, newest first (see scripts/run_record.gd).
 var run_history: Array = []
 ## Grandpa's dare for the outing in hand ("" until the map or the outing asks for one),
@@ -185,6 +200,8 @@ var _dialog
 var _cutscene
 var _road_frame
 var _story_seq: int = 0
+## Nib offers an unfinished lesson again once per visit to the game, not on every room change.
+var _lesson_offer_asked: bool = false
 var _radio
 var _journal
 var _will
@@ -355,6 +372,17 @@ func note_used(id: String) -> void:
 	## Seen/used data stay compatible — using an item also counts as seen.
 	seen[sid] = true
 	_save()
+
+
+## An outing has ended: add its uses and items brought home.
+func note_item_record(tally: Dictionary) -> void:
+	item_record = ITEM_RECORD.merge(item_record, tally)
+	_save()
+
+
+## The line under an item in the journal: times used, times brought home.
+func item_record_line(item_id: String) -> String:
+	return ITEM_RECORD.line(item_record, item_id)
 
 
 func is_used(id: String) -> bool:
@@ -749,6 +777,8 @@ func current_dare(deeper_open: bool) -> String:
 ## True when today's mountain has not been set out on yet and its deal is not already
 ## the one waiting on the map.
 func daily_wants_arming() -> bool:
+	if not DAILY.on:
+		return false
 	var today: String = DAILY.today_key()
 	return daily_last != today and daily_armed != today
 
@@ -767,13 +797,19 @@ func daily_take() -> String:
 	var key: String = daily_armed
 	if key == "":
 		return ""
+	if not DAILY.on:
+		## A deal rolled before the day's mountain was hidden plays as an ordinary one.
+		daily_armed = ""
+		_save()
+		return ""
 	daily_armed = ""
 	daily_last = key
 	_save()
 	return key
 
 
-## Write an outing into the journal: newest first, ten kept. A dare that was done gets
+## Write an outing into the journal: newest first, thirty kept, personal bests never
+## dropped (scripts/run_record.gd). A dare that was done gets
 ## its stamp, and the next outing gets a new slip.
 func add_run_record(rec: Dictionary) -> void:
 	var clean: Dictionary = RUN_RECORD.build(rec)
@@ -839,6 +875,17 @@ func has_coach_seen(what: String) -> bool:
 	return coach_seen.has(what)
 
 
+## An outing has ended: add its record against each monster.
+func note_monster_record(tally: Dictionary) -> void:
+	monster_record = MONSTER_RECORD.merge(monster_record, tally)
+	_save()
+
+
+## The line on a monster's journal page: met, beaten, beat you.
+func monster_record_line(monster_id: String) -> String:
+	return MONSTER_RECORD.line(monster_record, monster_id)
+
+
 func note_met(monster_id: String) -> void:
 	var sid: String = str(monster_id)
 	if sid == "" or bool(met_monsters.get(sid, false)):
@@ -863,6 +910,13 @@ func mark_keyword_seen(id: String) -> void:
 func note_belly(n: int) -> void:
 	if n > deepest_belly:
 		deepest_belly = n
+		_save()
+
+
+## Another area cleared with Grandpa's Lantern carried unlit; n is this outing's run of them.
+func note_lantern_carry(n: int) -> void:
+	if n > lantern_best:
+		lantern_best = n
 		_save()
 
 
@@ -1204,9 +1258,19 @@ func show_menu(room: String = "main") -> void:
 		_chair_hit.mouse_filter = Control.MOUSE_FILTER_STOP
 	_hide_limp_sack()
 	_clear_stuck_cabin_fades()
+	if _lesson_cut_short():
+		if await _offer_lesson_again():
+			return
 	if _first_speech_ready():
 		await _say_first_speech()
 		await _point_map_after_first_speech()
+	if run_left_behind and _dialog != null and not _gate_on():
+		run_left_behind = false
+		_dialog.say(["nib.run_left_behind.1", "nib.run_left_behind.2"], [], {}, {
+			"nib.run_left_behind.1": "You walked off in the middle of a dungeon. Whatever you were carrying stayed down there.",
+			"nib.run_left_behind.2": "Quit in a rest room next time. I'll hold your spot.",
+		})
+		await _dialog.finished
 	_apply_gate()
 	## First-cabin / menu entry: player has control — unpause (main paused on open).
 	_release_cabin_tree_pause()
@@ -1216,6 +1280,40 @@ func show_menu(room: String = "main") -> void:
 		call_deferred("_resume_pending_bank_if_idle")
 	else:
 		call_deferred("_maybe_play_tithe_ceremony")
+
+
+## The game was closed partway through Nib's lesson (or the road scene before it): the
+## opening has played, but the tutorial was neither finished nor skipped.
+func _lesson_cut_short() -> bool:
+	if _lesson_offer_asked or not intro_seen or not _gate_on():
+		return false
+	return visible and _dialog != null and not cutscene_playing()
+
+
+## Offer the lesson again. Yes runs the tutorial from the top; No takes the same road as
+## Skip (first items reveal, then the walk in). True when the cabin handed off.
+func _offer_lesson_again() -> bool:
+	_lesson_offer_asked = true
+	var session: int = _cabin_session
+	_dialog.say(["cabin.lesson_again.ask"], ["cabin.dummy.yes", "cabin.dummy.no"], {}, {
+		"cabin.lesson_again.ask": "We got cut off in the middle of my lesson. Want to run through it again?",
+		"cabin.dummy.yes": "Sure (Start Tutorial)",
+		"cabin.dummy.no": "No Thanks",
+	})
+	var ch: int = await _dialog.finished
+	if session != _cabin_session or not visible:
+		return true
+	if ch == 0:
+		return_room = "main"
+		tutorial_wanted.emit()
+		return true
+	if ch == 1:
+		tutorial_declined = true
+		_save()
+		road_skip_wanted.emit()
+		return true
+	## Closed without a choice: leave the cabin as it was; ask again next visit.
+	return false
 
 
 func _resume_pending_bank_if_idle() -> void:
@@ -2771,11 +2869,11 @@ func _fade_to_interior(target: String = "main") -> void:
 	_hero.visible = false
 	_set_idle_hero_visible(false)
 	_fade.visible = true
-	_fade.color = Color(0, 0, 0, 0)
-	_play_iris_wipe_overlay(0.2)
+	_fade.color = Color(SCREEN_FADE.COLOR, 0.0)
+	_play_iris_wipe_overlay(SCREEN_FADE.SECONDS)
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(_fade, "color:a", 1.0, 0.2)
+	tw.tween_property(_fade, "color:a", 1.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_ext_root.visible = false
 	_int_root.visible = true
@@ -2788,10 +2886,10 @@ func _fade_to_interior(target: String = "main") -> void:
 		var main_room = _rooms.get("main", null)
 		if main_room:
 			_host_hero(main_room)
-	_play_iris_wipe_overlay(0.2)
+	_play_iris_wipe_overlay(SCREEN_FADE.SECONDS)
 	tw = create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(_fade, "color:a", 0.0, 0.2)
+	tw.tween_property(_fade, "color:a", 0.0, SCREEN_FADE.SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_fade.visible = false
 
@@ -3456,6 +3554,23 @@ func _maybe_run_board_complete_sequences() -> void:
 			seen = state.get("board_complete_seen", [])
 			if typeof(seen) != TYPE_ARRAY:
 				seen = []
+	await _maybe_show_all_done_note(state, faces)
+
+
+## Every trophy board is full: once, a short note from Nathan. There is no more yet,
+## and the Feedback button is how to help make the next part.
+func _maybe_show_all_done_note(state: Dictionary, faces: Array) -> void:
+	if faces.is_empty() or has_coach_seen("all_done_note"):
+		return
+	for face in faces:
+		if not TrophyBoardModel.is_complete(state, face):
+			return
+	if _card == null:
+		return
+	note_coach_seen("all_done_note")
+	_overlay_name = "all_done"
+	_card.open_card("cabin.all_done.title", KIT.copy_text("cabin.all_done.body"), "cabin.all_done.close")
+	await _card.closed
 
 
 func _hall_banked_dict() -> Dictionary:
@@ -4085,6 +4200,7 @@ func _load_save() -> void:
 
 
 func _apply_defaults() -> void:
+	run_left_behind = false
 	intro_seen = false
 	intro_pack = 1
 	nib_first_done = false
@@ -4103,6 +4219,7 @@ func _apply_defaults() -> void:
 	portal_cold_said = false
 	ending_seen = false
 	deepest_belly = 0
+	lantern_best = 0
 	lifetime_dungeons_cleared = 0
 	last_route = ""
 	radio_station = 0
@@ -4129,10 +4246,12 @@ func _apply_defaults() -> void:
 	lesson_loot_reroll_said = false
 	lesson_flags = {}
 	coach_seen = {}
+	monster_record = {}
 	run_history = []
 	bests = RUN_BESTS.clean({})
 	dare_current = ""
 	dare_stamps = {}
+	item_record = {}
 	tutorial_short = false
 
 
@@ -4219,6 +4338,7 @@ func _read_v2(parsed: Dictionary) -> void:
 			board_viewed[str(k2)] = true
 	ending_seen = bool(parsed.get("ending_seen", false))
 	deepest_belly = int(parsed.get("deepest_belly", 0))
+	lantern_best = maxi(0, int(parsed.get("lantern_best", 0)))
 	lifetime_dungeons_cleared = int(parsed.get("lifetime_dungeons_cleared", 0))
 	for m in parsed.get("met_monsters", []):
 		met_monsters[str(m)] = true
@@ -4285,15 +4405,28 @@ func _read_v2(parsed: Dictionary) -> void:
 		daily_armed = ""
 	if not DAILY.is_key(daily_last):
 		daily_last = ""
+	## A save from before the record was kept starts from what its outings show.
+	if parsed.has("monster_record"):
+		monster_record = MONSTER_RECORD.clean(parsed.get("monster_record"))
+	else:
+		monster_record = MONSTER_RECORD.seed_from_history(run_history, catalog.get("monsters", []))
 	dare_current = str(parsed.get("dare_current", ""))
 	if not RUN_DARES.exists(dare_current):
 		dare_current = ""
+	## A save from before the item history was kept starts from what its outings show.
+	if parsed.has("item_record"):
+		item_record = ITEM_RECORD.clean(parsed.get("item_record"))
+	else:
+		item_record = ITEM_RECORD.seed_from_history(run_history, catalog.get("items", []))
 	dare_stamps = {}
 	var ds: Variant = parsed.get("dare_stamps", {})
 	if typeof(ds) == TYPE_DICTIONARY:
 		for k in (ds as Dictionary).keys():
 			if RUN_DARES.exists(str(k)) and int((ds as Dictionary)[k]) > 0:
 				dare_stamps[str(k)] = int((ds as Dictionary)[k])
+	## "Deepest dungeon" was only written on some walks through the portal. A save from
+	## before that was fixed starts from the deepest area its outings name.
+	deepest_belly = maxi(deepest_belly, BRAG.deepest_from_history(run_history, _area_names()))
 	_restore_bank_hold_from_pending()
 	_sync_progress_doors()
 
@@ -4331,6 +4464,7 @@ func _save() -> void:
 	data["board_viewed"] = board_viewed.keys()
 	data["ending_seen"] = ending_seen
 	data["deepest_belly"] = deepest_belly
+	data["lantern_best"] = lantern_best
 	data["lifetime_dungeons_cleared"] = lifetime_dungeons_cleared
 	data["met_monsters"] = met_monsters.keys()
 	data["last_route"] = last_route
@@ -4358,12 +4492,14 @@ func _save() -> void:
 	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
+	data["monster_record"] = monster_record
 	data["run_history"] = run_history
 	data["bests"] = bests
 	data["daily_armed"] = daily_armed
 	data["daily_last"] = daily_last
 	data["dare_current"] = dare_current
 	data["dare_stamps"] = dare_stamps
+	data["item_record"] = item_record
 	data.erase("mudroom_loadout")
 	_raw_save = data
 	var f := FileAccess.open(_effective_save_path(), FileAccess.WRITE)
@@ -4595,6 +4731,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if settings_ui and settings_ui.visible:
 		return
+	## Typing in the journal's search box: Space and the arrows are letters, not cabin keys.
+	if _journal and _journal.has_method("typing") and _journal.typing() and not (event is InputEventKey and event.keycode == KEY_ESCAPE):
+		return
 	if _cutscene and _cutscene.is_playing():
 		if event.is_action_pressed("ui_cancel"):
 			_open_pause()
@@ -4702,6 +4841,10 @@ func _open_pause() -> void:
 			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
 		if settings_ui.has_signal("tutorial_short_pressed") and not settings_ui.tutorial_short_pressed.is_connected(_on_pause_tutorial_short):
 			settings_ui.tutorial_short_pressed.connect(_on_pause_tutorial_short)
+	## How close the next lever is, once there has been an outing to count from.
+	if "lever_note" in settings_ui:
+		var lever_on: bool = int(counters.get("delves", 0)) > 0
+		settings_ui.lever_note = LEVER_PROGRESS.pause_line(_biome_rules(), _campaign_shell_live_state(), LEVER_PROGRESS.faces_for(_biome_rules(), items_by_id)) if lever_on else ""
 	settings_ui.open_menu(false)
 
 
@@ -5753,9 +5896,13 @@ func _on_cheat_code_submitted(code: String) -> void:
 		"entries": _cheat_code_entries(),
 	}
 	var res: Dictionary = CHEAT_CODES.apply(str(code), ctx)
+	## G14: not a tester code? Try the codes Nathan hands out (a card early, say).
+	if not bool(res.get("ok", false)) and str(res.get("id", "")) == "":
+		ctx["items_by_id"] = items_by_id
+		res = HANDOUT_CODES.apply(str(code), ctx, HANDOUT_CODES.load_rows())
 	if not bool(res.get("ok", false)):
 		if _cheat_modal:
-			if bool(res.get("skipped", false)):
+			if bool(res.get("skipped", false)) or bool(res.get("status", false)):
 				_cheat_modal.show_status_key(str(res.get("toast_key", "cabin.dev.code.wrong")))
 			else:
 				_cheat_modal.show_wrong()
@@ -5945,6 +6092,17 @@ func _queue_tithe_ceremony_from_cabin() -> void:
 		_campaign_shell.write()
 
 
+## Nib's lantern speech: the story in six short lines, all said with the arrow on the mantel.
+const TITHE_MISSION_KEYS := [
+	"nib.cabin.tithe.2",
+	"nib.cabin.tithe.2b",
+	"nib.cabin.tithe.2c",
+	"nib.cabin.tithe.2d",
+	"nib.cabin.tithe.2e",
+	"nib.cabin.tithe.2f",
+]
+
+
 ## Slice 9 / SPI-14 PR2: one-time Nib letter when Abyss becomes startable (Cinder 5/5).
 ## Pan to entryway, point at mantel lantern, skippable click-through.
 func _maybe_play_tithe_ceremony() -> void:
@@ -5979,7 +6137,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_refresh_tithe_mantel()
 	var fallbacks := {
 		"nib.cabin.tithe.1": "Hey, I found something for you.",
-		"nib.cabin.tithe.2": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+		"nib.cabin.tithe.2": "Your grandpa said this lantern was the source of his luck.",
 		"nib.cabin.tithe.3": "I've already lit the lantern here for you.",
 		"nib.cabin.tithe.4": "It waits on the mantel. Start from Verdant Hollow — keep it lit the whole way down.",
 	}
@@ -5989,13 +6147,13 @@ func _maybe_play_tithe_ceremony() -> void:
 	if not _owns_cabin_session(session):
 		_tithe_ceremony_busy = false
 		return
-	## Line 2: spotlight the mantel lantern while Nib explains the mission.
+	## Line 2: spotlight the mantel lantern while Nib explains the mission, in six short lines.
 	var mantel_hit := _tithe_mantel_hit()
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("point"):
 		main_room.nib.play("point")
-	_dialog.say(["nib.cabin.tithe.2"], [], {}, fallbacks)
+	_dialog.say(TITHE_MISSION_KEYS, [], {}, fallbacks)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if mantel_hit != null and is_instance_valid(mantel_hit):
@@ -6137,6 +6295,8 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			_open_brag()
 		"Patents":
 			_open_patents()
+		"DesignedWith":
+			_open_designed_with()
 		"Ladder":
 			pan_to("loft")
 		"Bed":
@@ -6242,6 +6402,12 @@ func _open_will() -> void:
 func _on_nib() -> void:
 	## Road overlay owns the first-run tutorial ask. Dummy still offers tip replay.
 	## After Package E relocation, the hall hotspot also lands here.
+	## "Psst. Over here." while a lesson was cut short: clicking Nib offers it again.
+	if intro_seen and _gate_on() and _dialog != null:
+		_lesson_offer_asked = false
+		if _lesson_cut_short():
+			await _offer_lesson_again()
+			return
 	var keys := ["nib.idle.1", "nib.idle.2", "nib.idle.3", "nib.idle.4", "nib.idle.5", "nib.idle.6"]
 	var k: String = str(keys[nib_idle_index % keys.size()])
 	nib_idle_index = (nib_idle_index + 1) % keys.size()
@@ -6694,25 +6860,47 @@ func _play_dummy_tilt() -> void:
 func _open_brag() -> void:
 	KIT.cue(sfx, &"cabin.brag")
 	var p: Vector2i = cabinet_progress()
-	var lines := [
-		KIT.fill_text("cabin.brag.delves", {"n": counters.get("delves", 0)}),
-		KIT.fill_text("cabin.brag.homecomings", {"n": counters.get("hauls", 0)}),
-		KIT.fill_text("cabin.brag.deepest", {"n": maxi(deepest_belly, int(bests.get("dungeons", 0)))}),
-		KIT.fill_text("cabin.brag.swiped", {"n": p.x, "total": p.y}),
-		KIT.fill_text("cabin.brag.met", {"n": met_monsters.size(), "total": monsters_total()}),
-	]
-	## The bests that fit on the dial. Fewest Spins fills a page: that one is in the journal.
+	## A row shows once it has something in it (Nathan, 2026-12-20). The counting lives in
+	## scripts/cabin/brag_meter.gd (#771), including Lantern carry. Hide-empty is there too.
+	var lines: Array[String] = BRAG.rows({
+		"delves": int(counters.get("delves", 0)),
+		"hauls": int(counters.get("hauls", 0)),
+		"deepest": deepest_belly,
+		"home": p.x,
+		"home_total": p.y,
+		"met": met_monsters.size(),
+		"met_total": BRAG.monster_pool(catalog.get("monsters", []), CAMPAIGN_SHELL.read_json("res://data/runtime.json").get("monsters", []), met_monsters),
+		"lantern": lantern_best,
+	})
+	## Personal bests from #704 that fit on the dial. Fewest Spins fills a journal page.
 	lines.append_array(RUN_BESTS.number_lines(bests, ["items", "clean", "streak", "endless"]))
 	if not RUN_BESTS.spin_lines(bests).is_empty():
 		lines.append(KIT.copy_text("cabin.brag.more"))
 	_overlay_name = "brag"
-	_card.open_card("cabin.brag.title", "\n".join(lines), "cabin.brag.close")
+	_card.open_card("cabin.brag.title", "\n".join(PackedStringArray(lines)), "cabin.brag.close")
+
+
+## The areas' names in mountain order.
+func _area_names() -> Array:
+	var out: Array = []
+	var rules: Dictionary = _biome_rules()
+	for raw in CAMPAIGN_SHELL.biomes_of(rules):
+		if typeof(raw) == TYPE_DICTIONARY:
+			out.append(CAMPAIGN_SHELL.biome_name(rules, str((raw as Dictionary).get("id", ""))))
+	return out
 
 
 func _open_patents() -> void:
 	KIT.cue(sfx, &"cabin.scroll")
 	_overlay_name = "patents"
 	_card.open_card("cabin.credits.title", KIT.copy_text("cabin.credits.body"), "cabin.credits.close")
+
+
+## B04: the workshop's small cabinet of cards made with playtesters.
+func _open_designed_with() -> void:
+	KIT.cue(sfx, &"cabin.scroll")
+	_overlay_name = "designed_with"
+	_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
 
 
 func _on_bed() -> void:

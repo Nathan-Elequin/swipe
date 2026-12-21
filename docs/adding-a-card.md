@@ -182,3 +182,17 @@ Then run the whole smoke before opening a pull request, as `AGENTS.md` says.
   monster, about 40 plus a short footnote for an item. Shambling Mound is the model.
 - Teach the bot the card in `tools/playbot/rules.js` and check it with the referee. The
   steps are in `tools/playbot/README.md`.
+
+## 8. A card made with a playtester
+
+If the card was designed with a playtester (a victory code holder), add their nickname to
+the card's row in `data/catalog.json`:
+
+```json
+"designed_with": "Their Nickname"
+```
+
+Nothing else is needed. Once the card is live, its journal entry ends with "Designed with
+Their Nickname." and it is listed in the small "Designed with Friends" cabinet in the
+workshop (`scripts/designed_with.gd`). Use the nickname they chose in the game; it arrives
+with their feedback. Leave the field out for every other card.

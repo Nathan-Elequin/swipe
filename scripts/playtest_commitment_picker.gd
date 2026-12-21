@@ -8,6 +8,7 @@ signal cancelled
 const COPY := preload("res://scripts/player_copy.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 
 const FONT_TITLE := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
 const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
@@ -50,6 +51,7 @@ var _cards: Array = []
 var _card_nodes: Array = []
 var _title: Label
 var _back: Button
+var _notice: Label
 var _arm: float = 0.0
 var _audio = null
 var reduce_motion: bool = false
@@ -222,6 +224,26 @@ func _build() -> void:
 			cancelled.emit()
 	)
 	add_child(_back)
+
+	## The play-data notice, with where to turn it off (Settings, "Play data").
+	_notice = Label.new()
+	_notice.name = "PlayDataNotice"
+	_notice.position = Vector2(360, 834)
+	_notice.size = Vector2(1196, 28)
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_notice.add_theme_font_override("font", _font(FONT_REG))
+	_notice.add_theme_font_size_override("font_size", 18)
+	_notice.add_theme_color_override("font_color", COL_MUTED)
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_notice)
+
+
+func play_data_notice_text() -> String:
+	if not TELEMETRY.sharing_on():
+		return COPY.text("playtest.tier.notice.telemetry_is_off", "")
+	var line := COPY.text("playtest.tier.notice.telemetry", "")
+	var how := COPY.text("playtest.tier.notice.telemetry_off", "")
+	return (line + " " + how).strip_edges()
 
 
 func _make_card(spec: Dictionary, index: int) -> PanelContainer:
@@ -507,6 +529,8 @@ func _refresh_cards() -> void:
 		_title.text = COPY.text(key, "")
 	if _back:
 		_back.visible = _upgrade
+	if _notice:
+		_notice.text = play_data_notice_text()
 	## One size for all three lines: the biggest that fits the longest of them.
 	var face_px: int = FACE_SIZES[0]
 	for i in range(_card_nodes.size()):

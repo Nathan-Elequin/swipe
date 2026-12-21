@@ -12,6 +12,8 @@ const DEV := preload("res://scripts/dev_flag.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
+## Title and badge names printed as text, for the unlettered map (off until it exists).
+const MAP_WORDS := preload("res://scripts/cabin/map_words.gd")
 
 ## Map v3 plate (wax badges + curved names on separate sprites). Fall back to the
 ## living plate, then the older inked plate.
@@ -71,7 +73,7 @@ const TIP_START := "START HERE"
 ## Retired living-plate START HERE banner rect (v3 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
 const TIP_ENDLESS_SEALED := "ENDLESS · SEALED"
-const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the last lever"
+const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the Shadow Abyss lever"
 const LABEL_UNMAPPED := "%s · unmapped"
 const KNOWN_MODULATE := Color(0.62, 0.58, 0.52)
 const START_BANNER_BOTTOM := Vector2(945, 217)
@@ -164,6 +166,8 @@ func setup() -> void:
 	paper.position = Vector2.ZERO
 	paper.size = SHEET
 	_sheet.add_child(paper)
+	if MAP_WORDS.on() and _badges_carry_names:
+		_sheet.add_child(MAP_WORDS.make_title(KIT.copy_text(MAP_WORDS.TITLE_COPY_KEY)))
 	## Route ink draws the dashed trails (v3 plate has none printed).
 	_ink = RouteInk.new()
 	_ink.size = SHEET
@@ -491,7 +495,7 @@ func _rebuild() -> void:
 			_spawn_pool_monsters(pool, spot)
 	var endless_name := str(_rules.get("endless", {}).get("name", "Endless"))
 	## Badge under seal for both sealed and unlocked Endless.
-	_add_badge(ENDLESS_AT, "endless")
+	_add_badge(ENDLESS_AT, "endless", false, endless_name)
 	if bool(_state.get("endless_unlocked", false)):
 		_add_stamp(ENDLESS_AT, endless_name, "endless", WAX["endless"], 0, true, true)
 		var best: int = int(_state.get("endless_best", 0))
@@ -624,7 +628,7 @@ func _find_stamp_for_pool(pool: String) -> WaxStamp:
 	return _pins.get_node_or_null("Stamp_%s" % pool) as WaxStamp
 
 
-func _add_badge(spot: Vector2, slug: String, fogged: bool = false) -> void:
+func _add_badge(spot: Vector2, slug: String, fogged: bool = false, ring_name: String = "") -> void:
 	if _pins == null or slug == "":
 		return
 	var stem := slug
@@ -643,6 +647,8 @@ func _add_badge(spot: Vector2, slug: String, fogged: bool = false) -> void:
 	badge.size = BADGE_SIZE
 	badge.position = spot - Vector2(BADGE_HALF, BADGE_HALF)
 	badge.z_index = 0
+	if MAP_WORDS.on() and ring_name.strip_edges() != "":
+		badge.add_child(MAP_WORDS.make_ring(slug, ring_name))
 	_pins.add_child(badge)
 
 
@@ -658,7 +664,7 @@ func _add_stamp(
 	var slug := str(POOL_SLUG.get(pool, pool))
 	## Endless badge is added once in _rebuild before sealed/unlocked branches.
 	if not endless:
-		_add_badge(spot, slug)
+		_add_badge(spot, slug, false, biome_name)
 	var seal := WaxStamp.new()
 	seal.name = "Stamp_%s" % pool
 	seal.wax = wax
@@ -764,7 +770,7 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 func _add_fog_unknown(spot: Vector2, biome_name: String, pool: String) -> void:
 	var slug := str(POOL_SLUG.get(pool, pool))
 	## Badge under fog; Shadow Abyss uses the fogged badge art.
-	_add_badge(spot, slug, pool == "b5")
+	_add_badge(spot, slug, pool == "b5", biome_name)
 	## ASSETS D1 uses crystal/ashen/cinder/shadow — map from pool.
 	var fog_slug: String = str({
 		"b2": "crystal", "b3": "ashen", "b4": "cinder", "b5": "shadow",
@@ -1280,9 +1286,9 @@ class MapStatBadge extends Control:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		custom_minimum_size = Vector2(32, 36)
 		size = Vector2(32, 36)
-		var path := "res://assets/ui/hub/heart_full.png" if is_heart else "res://assets/ui/icons/atk_burst.png"
-		if not ResourceLoader.exists(path):
-			path = "res://assets/icons/heart_full.png" if is_heart else "res://assets/icons/sword.svg"
+		var path := preload("res://scripts/ui/hearts.gd").FULL if is_heart else "res://assets/ui/icons/atk_burst.png"
+		if not ResourceLoader.exists(path) and not is_heart:
+			path = "res://assets/icons/sword.svg"
 		if ResourceLoader.exists(path):
 			_tex = load(path) as Texture2D
 		if _tex != null:

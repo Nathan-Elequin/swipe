@@ -13,6 +13,8 @@ const AwaitUtil := preload("res://scripts/await_util.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
+const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
+const FILTER := preload("res://scripts/cabin/journal_filter.gd")
 const PX := 4.0
 
 var cabin
@@ -45,6 +47,11 @@ var _veil: CanvasItem
 var _closing: bool = false
 var _turning: bool = false
 var _book_base_y: float = 0.0
+## Search and sort on the monster and item pages (scripts/cabin/journal_filter.gd).
+var _search: LineEdit
+var _sort_btn: Button
+var query: String = ""
+var sort: String = "book"
 
 
 func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictionary, p_art) -> void:
@@ -224,6 +231,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 		replay_intro.emit()
 	)
 	add_child(_replay)
+	_build_search()
 	_close_btn = KIT.choice_tag("journal.close", Vector2(80, 16))
 	_close_btn.position = KIT.pt(170, 232)
 	_close_btn.z_index = 2
@@ -232,11 +240,78 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_book.gui_input.connect(_on_book)
 
 
+## A search box and a sort button along the foot of the left page.
+func _build_search() -> void:
+	_search = LineEdit.new()
+	_search.name = "journal_search"
+	_search.placeholder_text = KIT.copy_text("journal.search")
+	_search.clear_button_enabled = true
+	_search.position = _book.position + Vector2(22, 196) * PX
+	_search.size = Vector2(95, 13) * PX
+	_search.z_index = 2
+	_search.add_theme_font_size_override("font_size", 20)
+	_search.add_theme_color_override("font_color", KIT.INK)
+	_search.add_theme_color_override("font_placeholder_color", KIT.MUTED_INK)
+	_search.add_theme_color_override("caret_color", KIT.INK)
+	for state in ["normal", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("f3e6c8")
+		sb.border_color = KIT.MUTED_INK if state == "normal" else Color("8a5a2e")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 8
+		_search.add_theme_stylebox_override(state, sb)
+	_search.text_changed.connect(func(t: String) -> void:
+		query = t
+		page = 0
+		_refresh()
+	)
+	_search.visible = false
+	add_child(_search)
+	_sort_btn = KIT.choice_tag("journal.sort.book", Vector2(64, 13))
+	_sort_btn.name = "journal_sort"
+	_sort_btn.position = _search.position + Vector2(_search.size.x + 12.0, 0)
+	_sort_btn.z_index = 2
+	_sort_btn.pressed.connect(func() -> void:
+		sort = FILTER.next_sort(sort)
+		page = 0
+		_refresh()
+	)
+	_sort_btn.visible = false
+	add_child(_sort_btn)
+
+
+## True while the player is typing in the search box, so the cabin leaves the keys alone.
+func typing() -> bool:
+	return visible and _search != null and _search.has_focus()
+
+
+func _sync_search() -> void:
+	var on: bool = (tab == "bestiary" or tab == "items") and (_cover == null or not _cover.visible)
+	_search.visible = on
+	_sort_btn.visible = on
+	_sort_btn.text = KIT.copy_text("journal.sort." + sort)
+	if not on and _search.has_focus():
+		_search.release_focus()
+
+
+## The rows for this tab after the search and the sort.
+func shown_rows(kind: String) -> Array:
+	var order: Array = []
+	if cabin != null:
+		order = cabin.met_monsters.keys() if kind == "bestiary" else cabin.seen.keys()
+	return FILTER.apply(_ids(kind), query, sort, order)
+
+
 func open_journal(start_tab: String = "bestiary") -> void:
 	if _closing:
 		return
 	tab = "memories" if start_tab == "will" else start_tab
 	page = 0
+	query = ""
+	if _search:
+		_search.text = ""
 	visible = true
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.book_open")
 	_play_open_anim()
@@ -320,6 +395,7 @@ func _present_cover() -> void:
 	_cover.visible = true
 	_cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cover.z_index = 6
+	_sync_search()
 
 
 func _on_cover(ev: InputEvent) -> void:
@@ -331,6 +407,8 @@ func close() -> void:
 	if not visible or _closing:
 		return
 	_closing = true
+	if _search and _search.has_focus():
+		_search.release_focus()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.book_close")
 	var tw: Tween
 	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
@@ -415,6 +493,7 @@ func _refresh() -> void:
 	_right.visible = tab == "bestiary"
 	_out_left.visible = tab == "outings"
 	_out_right.visible = tab == "outings"
+	_sync_search()
 	if tab == "outings":
 		_left_name.visible = false
 		_refresh_outings()
@@ -426,7 +505,19 @@ func _refresh() -> void:
 		_right.text = ""
 		_footer.text = KIT.copy_text("journal.tab.memories")
 		return
-	var rows: Array = _ids("bestiary" if tab == "bestiary" else "items")
+	var all: Array = _ids("bestiary" if tab == "bestiary" else "items")
+	var rows: Array = shown_rows("bestiary" if tab == "bestiary" else "items")
+	if rows.is_empty() and not all.is_empty():
+		_left_name.text = ""
+		_left_grade.text = ""
+		_left_ability.text = ""
+		_right.text = ""
+		_right.visible = false
+		_portrait.texture = null
+		if _scribble:
+			_scribble.visible = false
+		_footer.text = KIT.copy_text("journal.search.none")
+		return
 	if rows.is_empty():
 		_left_name.text = ""
 		_left_grade.text = ""
@@ -452,11 +543,16 @@ func _refresh() -> void:
 		if shown == "":
 			shown = str(row.get("name", id))
 		_left_name.text = shown if met else ""
-		_left_grade.text = ""
+		## Your record against it: met, beaten, beat you.
+		_left_grade.text = cabin.monster_record_line(id) if met and cabin.has_method("monster_record_line") else ""
 		_left_ability.text = ""
 		var entry: Dictionary = lore.get("monsters", {}).get(id, {})
 		_right.bbcode_enabled = true
 		_right.text = "[i]%s[/i]" % KIT.named(str(entry.get("entry", ""))) if met else ""
+		## B04: a monster made with a playtester says so under its entry.
+		var dw: String = DESIGNED_WITH.journal_line(row)
+		if met and dw != "":
+			_right.text += ("\n\n" if _right.text != "" else "") + dw.replace("[", "[lb]")
 		_right.visible = met and _right.text != ""
 		if _scribble:
 			_scribble.visible = not met and _scribble.texture != null
@@ -464,7 +560,7 @@ func _refresh() -> void:
 			_portrait.texture = art.monster_still(id)
 		_portrait.modulate = Color.WHITE if met else Color("100e0c")
 		var n: int = cabin.met_monsters.size() if cabin else 0
-		_footer.text = KIT.fill_text("journal.met_count", {"n": n, "total": rows.size()})
+		_footer.text = KIT.fill_text("journal.met_count", {"n": n, "total": all.size()})
 		_footer.text += "  " + KIT.fill_text("journal.page", {"n": page + 1, "total": rows.size()})
 		return
 	var per := 6
@@ -484,7 +580,8 @@ func _refresh() -> void:
 		cell.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		cell.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		cell.size = Vector2(48, 48) * PX
-		cell.position = Vector2(float(i % 3) * 56.0, float(int(i / 3)) * 64.0) * PX
+		## Rows leave room for the name and, under it, your history with the item.
+		cell.position = Vector2(float(i % 3) * 56.0, float(int(i / 3)) * 76.0) * PX
 		if art and art.has_method("item_tex"):
 			cell.texture = art.item_tex(iid)
 		cell.modulate = Color.WHITE if seen else Color("100e0c")
@@ -495,6 +592,12 @@ func _refresh() -> void:
 			lab.size = Vector2(48, 12) * PX
 			lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_item_grid.add_child(lab)
+			if cabin != null and cabin.has_method("item_record_line"):
+				var hist = KIT.raw_label(cabin.item_record_line(iid), 12, KIT.MUTED_INK)
+				hist.position = cell.position + Vector2(-4, 61) * PX
+				hist.size = Vector2(56, 10) * PX
+				hist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				_item_grid.add_child(hist)
 	if cabin:
 		var p: Vector2i = cabin.cabinet_progress()
 		_footer.text = KIT.fill_text("cabin.hall.gauge", {"n": p.x, "total": p.y})
@@ -533,17 +636,22 @@ func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
 	return l
 
 
-## How many pages the Outings tab has: one per outing kept, the dare sheet, the Bests.
+## How many pages the Outings tab has: one per outing kept, the dare sheet when
+## dares are shown, then the Bests (never fewer than one, so an empty journal still opens).
 func outing_pages() -> int:
-	return (cabin.run_history.size() if cabin else 0) + 2
+	var n: int = cabin.run_history.size() if cabin else 0
+	var extra: int = 1  ## Bests page
+	if RUN_DARES.shown:
+		extra += 1
+	return maxi(1, n + extra)
 
 
 ## The Outings tab. Left page: the list, with the open one marked. Right page: that
-## outing as its postcard reads, then the dare sheet, then the Bests on the last page.
+## outing as its postcard reads, then the dare sheet when shown, then the Bests.
 func _refresh_outings() -> void:
 	var history: Array = cabin.run_history if cabin else []
 	var stamps: Dictionary = cabin.dare_stamps if cabin else {}
-	var pages: int = history.size() + 2
+	var pages: int = outing_pages()
 	page = clampi(page, 0, pages - 1)
 	var soft: String = KIT.MUTED_INK.to_html(false)
 	var left: PackedStringArray = []
@@ -552,16 +660,20 @@ func _refresh_outings() -> void:
 	for i in history.size():
 		var head: String = "%d. %s" % [i + 1, RUN_RECORD.headline(history[i])]
 		left.append("[b]%s[/b]" % head if i == page else "[color=#%s]%s[/color]" % [soft, head])
-	var done: int = 0
-	for id in RUN_DARES.all_ids():
-		if int(stamps.get(id, 0)) > 0:
-			done += 1
-	var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
-	left.append("")
-	left.append("[b]%s[/b]" % dare_head if page == history.size() else "[color=#%s]%s[/color]" % [soft, dare_head])
+	if RUN_DARES.shown:
+		var done: int = 0
+		for id in RUN_DARES.all_ids():
+			if int(stamps.get(id, 0)) > 0:
+				done += 1
+		var dare_head: String = COPY.fill("journal.outings.dares", {"n": done, "total": RUN_DARES.all_ids().size()}, "Grandpa's dares: {n} of {total} stamped")
+		left.append("")
+		left.append("[b]%s[/b]" % dare_head if page == history.size() else "[color=#%s]%s[/color]" % [soft, dare_head])
 	var bests_head: String = COPY.text("journal.bests.title", "")
 	left.append("[b]%s[/b]" % bests_head if page == pages - 1 else "[color=#%s]%s[/color]" % [soft, bests_head])
 	_out_left.text = "\n".join(left)
+	## The list can run past the page now that thirty outings are kept: keep the open one
+	## in view (each outing is one paragraph, the dare sheet comes after a blank one).
+	_out_left.scroll_to_paragraph.call_deferred(maxi(0, mini(page, history.size() + 1) - 4))
 	## The picture in the frame: who beat you, the last Boss you beat, or a find.
 	_portrait.visible = false
 	if page < history.size():
@@ -589,12 +701,12 @@ func _refresh_outings() -> void:
 		right.append("[b]%s[/b]" % bests_head)
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.about", "")])
 		right.append("")
-		var rows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
-		if rows.is_empty():
+		var brows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
+		if brows.is_empty():
 			right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.none", "")])
-		right.append_array(PackedStringArray(rows))
+		right.append_array(PackedStringArray(brows))
 		_out_right.text = "\n".join(right)
-	else:
+	elif RUN_DARES.shown:
 		right.append("[b]%s[/b]" % COPY.text("journal.dares.title", "Grandpa's dares"))
 		right.append("[color=#%s]%s[/color]" % [soft, COPY.text("journal.dares.about", "One is pinned to the map each outing. They pay in bragging rights only.")])
 		right.append("")
@@ -605,6 +717,8 @@ func _refresh_outings() -> void:
 			else:
 				right.append("[color=#%s]%s[/color]" % [soft, RUN_DARES.text_of(id)])
 		_out_right.text = "\n".join(right)
+	else:
+		_out_right.text = ""
 	_footer.text = KIT.fill_text("journal.page", {"n": page + 1, "total": pages})
 
 

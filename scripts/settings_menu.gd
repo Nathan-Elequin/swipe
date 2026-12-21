@@ -14,6 +14,7 @@ signal playtest_path_pressed(kind: String)
 signal bucket_progress_pressed
 signal go_deeper_pressed
 signal victory_code_pressed
+signal nickname_pressed
 signal rules_pressed
 signal tutorial_pressed
 signal tutorial_short_pressed
@@ -45,6 +46,7 @@ var _btn_tutorial_short: Button
 var _btn_give_up: Button
 var _btn_go_deeper: Button
 var _btn_victory_code: Button
+var _btn_nickname: Button
 var _btn_dev: Button
 var _btn_fresh: Button
 var _btn_complete: Button
@@ -58,6 +60,13 @@ var invert_scroll: bool = false
 var reduce_motion: bool = false
 var show_go_deeper: bool = false
 var show_victory_code: bool = false
+## Playtester nickname entry (B16). main.gd sets both.
+var show_nickname: bool = false
+var nickname_text: String = ""
+## One line under the board: how close the next trophy-board lever is. Set by the
+## caller before open_menu ("" hides it). See scripts/lever_progress.gd.
+var lever_note: String = ""
+var _lever_label: FitLabelBox
 ## "How to play" row. Main turns it off during the tutorial.
 var show_rules: bool = true
 ## Set by the cabin before opening: true when Nib is free to run the tutorial again.
@@ -136,6 +145,21 @@ func setup(audio) -> void:
 	_hint.visible = false
 	_board.add_child(_hint)
 
+	_lever_label = KIT.raw_label("", 22, KIT.INK, true)
+	_lever_label.name = "PauseLeverNote"
+	_lever_label.show_frame = true
+	_lever_label.frame_texture = KIT.load_tex("ui/tooltip_parchment_9.png")
+	_lever_label.patch_margin_left = 32
+	_lever_label.patch_margin_right = 32
+	_lever_label.patch_margin_top = 16
+	_lever_label.patch_margin_bottom = 16
+	_lever_label.padding = 12
+	_lever_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lever_label.position = Vector2(48, 728)
+	_lever_label.size = Vector2(_BOARD_W - 96.0, 72)
+	_lever_label.visible = false
+	_board.add_child(_lever_label)
+
 	_btn_resume = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_resume.pressed.connect(_on_resume)
 	_board.add_child(_btn_resume)
@@ -179,6 +203,11 @@ func setup(audio) -> void:
 	_btn_victory_code.pressed.connect(_on_victory_code)
 	_board.add_child(_btn_victory_code)
 	_hook_hover(_btn_victory_code)
+
+	_btn_nickname = KIT.choice_tag("pause.nickname_none", Vector2(128, 16))
+	_btn_nickname.pressed.connect(_on_nickname)
+	_board.add_child(_btn_nickname)
+	_hook_hover(_btn_nickname)
 
 	## Shared SettingsPanel (Sound + Video pages) — same type as title Settings.
 	## Toggle copy keys (also applied inside SettingsPanel.apply_toggle_labels):
@@ -321,6 +350,8 @@ func apply_copy() -> void:
 					_title.text = COPY.text("settings.sound", "Sound Settings")
 				"video":
 					_title.text = COPY.text("settings.video", "Video Settings")
+				"keys":
+					_title.text = COPY.text("settings.keys", "Key Settings")
 				_:
 					_title.text = COPY.text("pause.settings", "Settings")
 		else:
@@ -345,6 +376,8 @@ func apply_copy() -> void:
 		_btn_go_deeper.text = COPY.text("pause.go_deeper", "Go deeper")
 	if _btn_victory_code:
 		_btn_victory_code.text = COPY.text("pause.victory_code", "My victory code")
+	if _btn_nickname:
+		_btn_nickname.text = nickname_label(nickname_text)
 	if _btn_dev:
 		_btn_dev.text = "Developer Mode"
 	if _btn_fresh:
@@ -413,6 +446,9 @@ func _layout_buttons() -> void:
 		_btn_go_deeper.visible = (not on_dev) and (not on_sub) and show_go_deeper
 	if _btn_victory_code:
 		_btn_victory_code.visible = (not on_dev) and (not on_sub) and show_victory_code
+	if _btn_nickname:
+		_btn_nickname.visible = (not on_dev) and (not on_sub) and show_nickname
+		_btn_nickname.text = nickname_label(nickname_text)
 	if _settings_panel:
 		_settings_panel.visible = not on_dev
 		_settings_panel.sparkles_on = sparkles_on
@@ -437,6 +473,10 @@ func _layout_buttons() -> void:
 		_btn_buckets.visible = false
 	if _btn_dev_back:
 		_btn_dev_back.visible = on_dev
+	if _lever_label:
+		_lever_label.visible = (not on_dev) and (not on_sub) and lever_note != ""
+		if lever_note != "":
+			_lever_label.set_plain(lever_note)
 	if _master:
 		_master.visible = on_sub and _settings_panel != null and str(_settings_panel.page()) == "sound"
 	var shown_top: Array = []
@@ -445,7 +485,7 @@ func _layout_buttons() -> void:
 		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
 	else:
 		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_tutorial, _btn_tutorial_short, _btn_give_up, _btn_go_deeper, _btn_quit])
-		shown_bottom = _collect_visible([_btn_dev, _btn_victory_code])
+		shown_bottom = _collect_visible([_btn_dev, _btn_victory_code, _btn_nickname])
 	var panel_rows: int = 0
 	if _settings_panel != null and _settings_panel.visible:
 		if _settings_panel.has_method("visible_row_count"):
@@ -751,6 +791,20 @@ func _on_victory_code() -> void:
 		_audio.play("click", -8.0)
 	close_menu()
 	victory_code_pressed.emit()
+
+
+static func nickname_label(nick: String) -> String:
+	var n := nick.strip_edges()
+	if n == "":
+		return COPY.text("pause.nickname_none", "Pick a nickname")
+	return COPY.fill("pause.nickname", {"name": n}, "Nickname: {name}")
+
+
+func _on_nickname() -> void:
+	if _audio:
+		_audio.play("click", -8.0)
+	close_menu()
+	nickname_pressed.emit()
 
 
 func _on_give_up_yes() -> void:

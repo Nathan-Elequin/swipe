@@ -26,7 +26,7 @@ SHELL_RES = "res://tools/web/loading_shell.html"
 # Every placeholder the page needs for the game to start.
 REQUIRED = ["$GODOT_URL", "$GODOT_CONFIG", "$GODOT_THREADS_ENABLED", "$GODOT_HEAD_INCLUDE", "$GODOT_PROJECT_NAME"]
 # Element ids the page's own script looks up.
-IDS = ["canvas", "status", "status-notice", "load-bar", "load-fill", "load-what", "load-count", "load-line", "load-nib", "load-num", "small-screen", "small-screen-go"]
+IDS = ["canvas", "status", "status-notice", "load-bar", "load-fill", "load-what", "load-count", "load-line", "load-nib", "load-num", "small-screen", "small-screen-go", "full-screen", "rotate-ask", "rotate-full", "rotate-skip"]
 MAX_LINE_CHARS = 90
 
 

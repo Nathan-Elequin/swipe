@@ -123,9 +123,129 @@
 			"where": "Hover, unseen trophy slot"
 		},
 		{
+			"cat": "Combat",
+			"key": "boss_rule.almighty_worm",
+			"text": "Almighty Worm: each item you feed it costs it 3 HP and 3 Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.amalgam",
+			"text": "Amalgam: each item you use on it doubles its HP and Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.clockwork_knight",
+			"text": "Clockwork Knight: beat it and its Neighbors even up.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.collector",
+			"text": "Collector: bags what you beat. Spin it to throw the bags at it.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.commander",
+			"text": "Commander: Neighbors get +2 Attack. He flees once.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.cowardly_king",
+			"text": "Tyrant: when he hits you, you get an item and Flee.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.damsel_in_distress",
+			"text": "Damsel in Distress: her Neighbors hit you too. Then she heals 3.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.death_bell",
+			"text": "Death Bell: loses 2 HP every Spin. Beating it costs an item.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.dragon",
+			"text": "Dragon: Block does nothing.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.gelatinous_cube",
+			"text": "Gelatinous Cube: it jumps into your hand as a curse.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.goblin_queen",
+			"text": "Goblin Queen: each item you use, she hits everyone.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.hydra",
+			"text": "Hydra: every Spin, it bites a random Neighbor.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.leech_league",
+			"text": "Leech League: each Spin, the lowest HP monster catches up.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.lich",
+			"text": "Lich: only Defeat items hurt him, 1 HP at a time.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.phantom",
+			"text": "Phantom: its Neighbors and the deck stay hidden.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.phoenix_egg",
+			"text": "Phoenix Egg: beat it and a Phoenix hatches.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.prism",
+			"text": "Prism: hit it and its Neighbors take the damage.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.slime_boss",
+			"text": "Slime Boss: hurt him and his Attack drops too.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.spider_queen",
+			"text": "Spider Queen: every Spin puts an egg in your hand.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
+			"key": "boss_rule.vampire",
+			"text": "Vampire: each time you lose HP, he gains 1 HP and 1 Attack.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
 			"cat": "Title",
 			"key": "bucket.foes",
-			"text": "Foes",
+			"text": "Monsters",
 			"where": "New bucket reveal foes heading"
 		},
 		{
@@ -137,7 +257,7 @@
 		{
 			"cat": "Title",
 			"key": "bucket.loot",
-			"text": "Loot",
+			"text": "Items",
 			"where": "New bucket reveal loot heading"
 		},
 		{
@@ -155,8 +275,29 @@
 		{
 			"cat": "Title",
 			"key": "bucket.title",
-			"text": "As you venture deeper, new Loot and Foes reveal themselves.",
+			"text": "New items and monsters can turn up now.",
 			"where": "New bucket reveal headline"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.body",
+			"text": "Every board is full. You found it all.\nThat is everything, for now. There is no more yet.\nI am still making this game, a bit at a time.\nYou can help me make the next part.\nClick Feedback in the corner, or press F2.\nTell me what was fun, and what was a slog.\nTell me what you want to find down there next.\nI read every note.\nThanks for playing all of it.\nNathan",
+			"where": "Card shown once when every trophy board is full"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.close",
+			"text": "Will do",
+			"where": "Card shown once when every trophy board is full"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.all_done.title",
+			"text": "A note from Nathan",
+			"where": "Card shown once when every trophy board is full"
 		},
 		{
 			"cat": "Cabin",
@@ -183,7 +324,7 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.bed.yes",
-			"text": "Sleep (Quit)",
+			"text": "Quit game",
 			"where": "Bed choice (desktop) = Quit"
 		},
 		{
@@ -204,14 +345,28 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.brag.delves",
-			"text": "Delves: {n}",
+			"text": "Outings: {n}",
 			"where": "Brag-o-Meter card"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.brag.homecomings",
-			"text": "Hauls brought home: {n}",
+			"text": "Climbed home: {n}",
+			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.brag.lantern",
+			"text": "Lantern carried unlit: {n} areas",
+			"where": "Brag-o-Meter card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.brag.lantern_one",
+			"text": "Lantern carried unlit: 1 area",
 			"where": "Brag-o-Meter card"
 		},
 		{
@@ -252,6 +407,27 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.code.handout.already",
+			"text": "Click. {name} was already in your cabinet.",
+			"where": "Lockbox: handed-out card code, card already banked"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.code.handout.card",
+			"text": "Click. {name} is in your cabinet now.",
+			"where": "Lockbox: handed-out card code worked"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.code.handout.not_ready",
+			"text": "Right code. That card isn't built yet. Try again later.",
+			"where": "Lockbox status: handed-out code for a card not in this build yet"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.credits.body",
 			"text": "{game_title}, by Nathan Elequin.\nArt: 0x72, Kenney, Shade, HomoHikka, Jetrel, Flare/AntumDeluge (all CC0).\nSounds: Kenney, Mjorlaja, Aureolus_Omicron, iamoneabe, Eldritch Grim, Trex0n, PagDev, Kerzoven, and yd (all CC0).\nPatent No. 1: The Self-Buttering Biscuit (pending).",
 			"where": "Patents (credits) card body (Jam/Nathan to confirm names)"
@@ -281,7 +457,7 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.dev.code.hint",
-			"text": "Three digits",
+			"text": "Five digits",
 			"where": "Cheat modal hint"
 		},
 		{
@@ -448,6 +624,13 @@
 			"locked_at": "2026-11-05",
 			"text": "Sure (Start Tutorial)",
 			"where": "Training dummy choice"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.lesson_again.ask",
+			"text": "We got cut off in the middle of my lesson. Want to run through it again?",
+			"where": "Continue after closing the game mid-tutorial: Nib offers the lesson again (Sure / No Thanks; No plays the first-items reveal)"
 		},
 		{
 			"author_lock": true,
@@ -708,6 +891,41 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.hot.designed_with",
+			"text": "Designed with friends",
+			"where": "Hover label for the small Designed with cabinet in the workshop"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.title",
+			"text": "Designed with Friends",
+			"where": "Designed with cabinet card headline"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.empty",
+			"text": "Nothing on these shelves yet.\nClear the Shadow Abyss. Then we design one together.",
+			"where": "Designed with cabinet card, while no card has been made with a playtester"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "cabin.designed_with.row",
+			"text": "{card}, designed with {name}",
+			"where": "Designed with cabinet card: one line per card"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "journal.designed_with",
+			"text": "Designed with {name}.",
+			"where": "Journal: last line of a card's entry when it was made with a playtester (their nickname)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.hot.portrait_big",
 			"text": "{grandpa}, Looking Important",
 			"where": "Hover label for the portrait_big hotspot"
@@ -751,14 +969,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.locked",
-			"text": "Locked. Bring a haul home first and {nib} will hunt for the keys.",
+			"text": "Locked. Climb home with some items and {nib} will find the keys.",
 			"where": "Clicking a locked door before the key ring"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "cabin.locked.first",
-			"text": "That door stays shut until you bring a haul home. Try the map again?",
+			"text": "That door stays shut until you climb home with items. Try the map again?",
 			"where": ""
 		},
 		{
@@ -813,6 +1031,20 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "whats_new.you_asked.title",
+			"text": "You asked. I changed it.",
+			"where": "What's new note: heading over the changes that came from playtest feedback"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "whats_new.you_asked.line",
+			"text": "You said {from}. {change}",
+			"where": "What's new note: one change that came from feedback. {from} is the kind of feedback, {change} is what changed"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.room.main",
 			"text": "The Front Room",
 			"where": "Room-name sign that drops in on room change"
@@ -835,14 +1067,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.telescope.line",
-			"text": "The Grumble, belly-up under the moon. A light flickers in Dungeon {n}.",
+			"text": "Mount Grumblegut, belly-up under the moon. A light flickers in Dungeon {n}.",
 			"where": "Telescope click"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.telescope.none",
-			"text": "The Grumble, belly-up under the moon. It rumbles. It's hungry.",
+			"text": "Mount Grumblegut, belly-up under the moon. It rumbles. It's hungry.",
 			"where": "Telescope click, never delved"
 		},
 		{
@@ -979,6 +1211,188 @@
 			"where": "Cue after a monster on the wheel must be clicked"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.cost",
+			"text": "Costs you {n} HP.",
+			"where": "Item hover, the item's own HP cost (Arrow Head, Rust, Exhaustion, Ofuda)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.set_hp",
+			"text": "Leaves you at {n} HP.",
+			"where": "Item hover, Napalm"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.lifelink",
+			"text": "{name} goes down and sets your HP to {n}.",
+			"where": "Item hover, the item defeats a monster with Lifelink"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill",
+			"text": "The leftover {hit} swings back. You lose {n} HP.",
+			"where": "Item hover, Wrecking Ball's leftover damage"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill_part",
+			"text": "The leftover {hit} swings back. Block leaves {n}.",
+			"where": "Item hover, Wrecking Ball's leftover, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.overkill_blocked",
+			"text": "The leftover {hit} swings back. Block stops it.",
+			"where": "Item hover, Wrecking Ball's leftover, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick",
+			"text": "Pick {name}: it hits for {hit}. You lose {n} HP.",
+			"where": "Item hover, Signpost, one line per Neighbor you could pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick_blocked",
+			"text": "Pick {name}: it hits for {hit}. Block stops it.",
+			"where": "Item hover, Signpost, the pick is fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.pick_raw",
+			"text": "Pick {name}: it attacks you.",
+			"where": "Item hover, Signpost, when the damage cannot be worked out"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.coin",
+			"text": "Coin flip: {lo} Block, or {hi} Block and lose {n} HP.",
+			"where": "Item hover, Lucky Nickel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.double",
+			"text": "{name} doubles to {hp} HP and Attack {hit}.",
+			"where": "Item hover while facing Amalgam"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot",
+			"text": "{name} riots and hits you for {n}.",
+			"where": "Item hover with a Goblin Queen on the wheel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_part",
+			"text": "{name} riots for {hit}. Block leaves {n}.",
+			"where": "Item hover, Goblin Queen, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_blocked",
+			"text": "{name} riots for {hit}. Block stops it.",
+			"where": "Item hover, Goblin Queen, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_raw",
+			"text": "{name} riots for {hit}.",
+			"where": "Item hover, Goblin Queen, after a coin flip or a pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.riot_self",
+			"text": "{name} riots, hits herself, and turns into a Goblin.",
+			"where": "Item hover, Goblin Queen's own hit would defeat her"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit",
+			"text": "{name} hits you for {n} after.",
+			"where": "Item hover while facing Harpy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_part",
+			"text": "{name} hits for {hit} after. Block leaves {n}.",
+			"where": "Item hover, Harpy, partly blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_blocked",
+			"text": "{name} hits for {hit} after. Block stops it.",
+			"where": "Item hover, Harpy, fully blocked"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.hit_raw",
+			"text": "{name} hits for {hit} after.",
+			"where": "Item hover, Harpy, after a coin flip or a pick"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.flee",
+			"text": "{name} gains {n} Attack and runs. The wheel Spins.",
+			"where": "Item hover while facing Scaredcrow"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.bribe",
+			"text": "{name} takes it, hits a Neighbor, and leaves.",
+			"where": "Item hover while Hired Hand asks for an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.potion",
+			"text": "Healing Potion catches you at {n} HP.",
+			"where": "Item hover, the use would kill you but a Healing Potion is in hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.glass",
+			"text": "Losing HP splits your Glass Cannon.",
+			"where": "Item hover, you lose HP with a Glass Cannon in hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.kills",
+			"text": "This kills you.",
+			"where": "Item hover, last line, red: the list ends with you at 0 HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "consequence.may_kill",
+			"text": "This might kill you.",
+			"where": "Item hover, last line, red: a coin flip or a pick could end with you at 0 HP"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.blocked",
@@ -1047,7 +1461,7 @@
 			"draft": true,
 			"key": "combat.moves_n",
 			"text": "{n} Moves",
-			"where": "Moves remaining. {n} is 2 or 3"
+			"where": "Moves remaining. {n} is 2 or more"
 		},
 		{
 			"cat": "Combat",
@@ -1165,6 +1579,76 @@
 			"where": "Wheel full, combat"
 		},
 		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.lead",
+			"text": "Next Spin:",
+			"where": "Next Spin strip beside the wheel: how the line starts"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.poison",
+			"text": "Poison {n}",
+			"where": "Next Spin strip: HP your own Poison takes"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.item",
+			"text": "{name} {n}",
+			"where": "Next Spin strip: HP an item in hand takes (Cursed Scroll)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.total",
+			"text": "That is {n} HP.",
+			"where": "Next Spin strip: the HP lost, added up"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.total_last",
+			"text": "That is all your HP.",
+			"where": "Next Spin strip: the HP lost would finish you"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.then",
+			"text": "Then {list}.",
+			"where": "Next Spin strip: what you are handed after the HP loss"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.gain_poison",
+			"text": "+{n} Poison",
+			"where": "Next Spin strip: Poison handed to you (Speed Demon, Plague Doctor)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.gain_item",
+			"text": "+{n} {name}",
+			"where": "Next Spin strip: items handed to you (Spider Egg)"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.forced",
+			"text": "{name} plays an item",
+			"where": "Next Spin strip: Oligarch will use one of your items"
+		},
+		{
+			"cat": "Cues",
+			"draft": true,
+			"key": "next_spin.hold",
+			"text": "That Spin will finish you. Spin anyway?",
+			"where": "Cue under the wheel when the wheel stops itself before a Spin that would take your last HP"
+		},
+		{
 			"author_lock": true,
 			"cat": "Cues",
 			"key": "cue.seat",
@@ -1187,6 +1671,48 @@
 			"locked_at": "2026-11-05",
 			"text": "No passes left",
 			"where": "Draft choice, no passes left"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.back",
+			"text": "Go back",
+			"where": "Deadly click question, button that cancels"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.foot",
+			"text": "Y does it anyway. Settings can switch this off.",
+			"where": "Deadly click question, small line under the text"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.go",
+			"text": "Do it anyway",
+			"where": "Deadly click question, button that goes ahead"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.item",
+			"text": "{item} costs {n} HP. You have {hp}.",
+			"where": "Deadly click question, an item's HP cost is all your HP. {item} name, {n} cost, {hp} your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.take",
+			"text": "This hit takes {n} HP. You have {hp}.",
+			"where": "Deadly click question, Take will finish you. {n} the hit, {hp} your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "death_ask.title",
+			"text": "This will kill you. Do it anyway?",
+			"where": "Deadly click question, title"
 		},
 		{
 			"cat": "Defeat",
@@ -1605,6 +2131,27 @@
 		},
 		{
 			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.close",
+			"text": "Hide log",
+			"where": "Defeat screen, corner button while the fight log is open"
+		},
+		{
+			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.open",
+			"text": "Fight log",
+			"where": "Defeat screen, corner button that opens the fight log"
+		},
+		{
+			"cat": "Defeat",
+			"draft": true,
+			"key": "defeat.log.title",
+			"text": "The fight, line by line",
+			"where": "Defeat screen, title over the fight log"
+		},
+		{
+			"cat": "Defeat",
 			"key": "defeat.quick",
 			"text": "Quick start",
 			"where": "Defeat spotlight button: new Verdant Hollow run, skip splash, deal hotbar",
@@ -1914,7 +2461,7 @@
 			"cat": "Ending",
 			"draft": true,
 			"key": "ending.continue",
-			"text": "Keep delving",
+			"text": "Keep going",
 			"where": "Ending button (play continues)"
 		},
 		{
@@ -1968,7 +2515,7 @@
 		{
 			"cat": "Campaign",
 			"key": "endless.complete.body",
-			"text": "Twenty-five uniques on the shelves. Something below them clicks.",
+			"text": "Twenty-five different items on the shelves. Something below them clicks.",
 			"where": "Campaign-complete panel body"
 		},
 		{
@@ -2040,7 +2587,7 @@
 		{
 			"cat": "Extract",
 			"key": "extract.banner",
-			"text": "Extracted · {biome}",
+			"text": "Cleared · {biome}",
 			"where": "Campaign two-door extract banner"
 		},
 		{
@@ -2058,13 +2605,13 @@
 		{
 			"cat": "Extract",
 			"key": "extract.haul",
-			"text": "Your haul · {n} on the wheel",
+			"text": "Your items · {n} on the wheel",
 			"where": "Haul list header on extract"
 		},
 		{
 			"cat": "Extract",
 			"key": "extract.new_unique",
-			"text": "NEW UNIQUE",
+			"text": "NEW",
 			"where": "Haul chip marker for an item not yet banked"
 		},
 		{
@@ -2085,6 +2632,20 @@
 			"key": "howto.move",
 			"text": "Spend a Move to walk to a neighboring monster before you press Done.",
 			"where": "One-line How to Play mention for walking during a fight"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "hub.poison_next",
+			"text": "Next Spin: -{n} HP",
+			"where": "Under your Poison drop by your hearts. {n} is your Poison, all paid at the next Spin"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "hub.poison_next_all",
+			"text": "Next Spin: -{n} HP. All of it.",
+			"where": "Same line, in red, when your Poison is all the HP you have"
 		},
 		{
 			"author_lock": true,
@@ -2206,6 +2767,13 @@
 			"where": "Intro skip button (top right)"
 		},
 		{
+			"cat": "Intro",
+			"draft": true,
+			"key": "intro.hold_skip",
+			"text": "Hold to skip",
+			"where": "Story scenes (opening and ending panels, area arrival pages): small ring label, top right. Holding Space, Enter, the mouse or a finger skips the whole scene."
+		},
+		{
 			"cat": "Journal",
 			"draft": true,
 			"key": "journal.bests.about",
@@ -2250,10 +2818,65 @@
 		{
 			"cat": "Journal",
 			"draft": true,
+			"key": "journal.record.item",
+			"text": "Used {used} · Home {home}",
+			"where": "Curiosities page, under each item's name: times used, times brought home"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
 			"key": "journal.page",
 			"text": "{n} / {total}",
 			"where": "Journal page counter"
 		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.record.monster",
+			"text": "Met {met} · Beaten {beaten} · Beat you {lost}",
+			"where": "Bestiary page, under the monster's name: your record against it"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.search",
+			"text": "Search by name",
+			"where": "Journal: the empty search box on the monster and item pages"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.search.none",
+			"text": "Nothing by that name in here.",
+			"where": "Journal footer when the search finds nothing"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.book",
+			"text": "Sort: book order",
+			"where": "Journal sort button: the book's own order"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.name",
+			"text": "Sort: name",
+			"where": "Journal sort button: A to Z"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.rank",
+			"text": "Sort: rank",
+			"where": "Journal sort button: Minion to Boss, Common to Rare"
+		},
+		{
+			"cat": "Journal",
+			"draft": true,
+			"key": "journal.sort.seen",
+			"text": "Sort: newest first",
+			"where": "Journal sort button: the last one met or found comes first"		},
 		{
 			"cat": "Journal",
 			"draft": true,
@@ -2395,6 +3018,579 @@
 			"where": "Keyword tip body for Swap"
 		},
 		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.bag_opens",
+			"text": "The bag opens.",
+			"where": "Fight log line. Bag item opens"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.bleed_hurts",
+			"text": "Bleed takes {1} HP. {2} left.",
+			"where": "Fight log line. Bleed hurts you. {1} lost, {2} HP left"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.block_gain",
+			"text": "You gain {1} Block. Now {2}.",
+			"where": "Fight log line. Your Block goes up. {1} gained, {2} total"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.block_now",
+			"text": "Your Block is {1}.",
+			"where": "Fight log line. Your Block right now"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cancel",
+			"text": "Cancelled.",
+			"where": "Fight log line. You backed out of an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cannot",
+			"text": "That can't be used right now.",
+			"where": "Fight log line. An item click did nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cannot_named",
+			"text": "{1} can't be used right now.",
+			"where": "Fight log line. A named item click did nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.choose_named",
+			"text": "Choose what {1} does.",
+			"where": "Fight log line. An item asks you to choose"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.copy",
+			"text": "You get a copy of {1}.",
+			"where": "Fight log line. An item copied into your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.cut",
+			"text": "You bribe {1} off the wheel.",
+			"where": "Fight log line. A monster removed by a bribe"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.defeat",
+			"text": "The enemy is defeated.",
+			"where": "Fight log line. An item defeats the enemy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.defeated_count",
+			"text": "Monsters defeated so far: {1}.",
+			"where": "Fight log line. Running count of monsters defeated"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.draft_done",
+			"text": "The wheel is set.",
+			"where": "Fight log line. Drafting is over and the fight can start"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.draw_one",
+			"text": "You Draw 1.",
+			"where": "Fight log line. Completed Bounty draws one"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.dungeon_start",
+			"text": "Dungeon {1} begins.",
+			"where": "Fight log line. A dungeon starts. {1} is its number"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.dungeons_ended",
+			"text": "Dungeons finished: {1}.",
+			"where": "Fight log line. Running count of dungeons finished"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_cleared",
+			"text": "Dungeon cleared.",
+			"where": "Fight log line. The tutorial dungeon is won"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_dead",
+			"text": "You are out of HP.",
+			"where": "Fight log line. The run ends in defeat"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_drop_tokens",
+			"text": "{1} tokens are left behind.",
+			"where": "Fight log line. Tokens dropped on leaving"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_dungeon",
+			"text": "Dungeons cleared: {1}.",
+			"where": "Fight log line. A dungeon is won. {1} is the count"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.end_leave",
+			"text": "You climb home.",
+			"where": "Fight log line. You leave the mountain"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_attack_down",
+			"text": "The enemy loses {1} Attack. Now {2}.",
+			"where": "Fight log line. The enemy's Attack goes down"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_attack_zero",
+			"text": "The enemy's Attack drops to 0.",
+			"where": "Fight log line. The enemy's Attack is now 0"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.enemy_stats",
+			"text": "The enemy has {1} Attack and {2} HP.",
+			"where": "Fight log line. The enemy you face, its numbers"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.flee",
+			"text": "It Flees.",
+			"where": "Fight log line. The enemy Flees"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.gain",
+			"text": "You get {1}.",
+			"where": "Fight log line. An item joins your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.gain_marbles",
+			"text": "You get {1} Marbles.",
+			"where": "Fight log line. Marbles join your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hand_full",
+			"text": "Your hand is full. {1} is lost.",
+			"where": "Fight log line. An item could not fit in your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.heal_monster",
+			"text": "{2} heals {1}. Now {3} HP.",
+			"where": "Fight log line. A monster heals"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.heal_you",
+			"text": "You heal {1}. Now {2} HP.",
+			"where": "Fight log line. You heal"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hex_now",
+			"text": "Hex is now {1}.",
+			"where": "Fight log line. Hex count changes"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hidden",
+			"text": "-",
+			"where": "Fight log line. Bookkeeping lines a player never sees. Keep this a single dash"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_enemy",
+			"text": "You hit for {1}. The enemy has {2} HP left.",
+			"where": "Fight log line. Your hit on the enemy"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_immune",
+			"text": "{1} shrugs it off.",
+			"where": "Fight log line. Your hit did nothing to this monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_named",
+			"text": "You hit {2} for {1}. {3} HP left.",
+			"where": "Fight log line. Your hit on a named monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_nothing",
+			"text": "Nothing there to hit.",
+			"where": "Fight log line. Your hit found no target"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hit_zero_named",
+			"text": "No damage to {1}.",
+			"where": "Fight log line. Your hit did no damage"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.hp_now",
+			"text": "You have {1} HP.",
+			"where": "Fight log line. Your HP right now"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.into_soup",
+			"text": "{1} goes in the soup.",
+			"where": "Fight log line. An item goes in the soup pot"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.item_block",
+			"text": "{1}: {2} Block.",
+			"where": "Fight log line. An item's Block number"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.items_this_fight",
+			"text": "Items used this fight: {1}.",
+			"where": "Fight log line. Running count of items used"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.marble_made",
+			"text": "A Marble worth {1} rolls in.",
+			"where": "Fight log line. A Marble token joins your hand"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.monster_hit",
+			"text": "Swing {1}: it attacks for {2}. Your Block soaks it first.",
+			"where": "Fight log line. The enemy swings at you. {1} is which swing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.monster_hit_pierce",
+			"text": "Swing {1}: it attacks for {2}. Block does not help.",
+			"where": "Fight log line. The enemy swings past your Block"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.no_attack_damage",
+			"text": "Its Attack does no damage.",
+			"where": "Fight log line. The enemy's Attack is ignored"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.no_hp_loss",
+			"text": "You lose no HP.",
+			"where": "Fight log line. A hit cost you nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.nothing_happens",
+			"text": "Nothing happens.",
+			"where": "Fight log line. A Spin effect found nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pass",
+			"text": "You pass on {1}.",
+			"where": "Fight log line. You turned down an item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.petrified",
+			"text": "That item is Petrified.",
+			"where": "Fight log line. Clicked a Petrified item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pick",
+			"text": "Pick {1}.",
+			"where": "Fight log line. An item asks you to pick targets"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pick_items_named",
+			"text": "Pick items for {1}.",
+			"where": "Fight log line. An item asks you to pick items"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.poison_all",
+			"text": "Every monster gets {1} Poison.",
+			"where": "Fight log line. Poison on the whole wheel"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.poison_hurts",
+			"text": "Poison takes {1} HP. {2} left.",
+			"where": "Fight log line. Your Poison hurts you"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.pool_empty",
+			"text": "No items left to offer.",
+			"where": "Fight log line. The draft ran out of items"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.relic",
+			"text": "You find {1}.",
+			"where": "Fight log line. A found item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.revealed",
+			"text": "{1} is revealed.",
+			"where": "Fight log line. A hidden monster shows itself"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.rust_wave",
+			"text": "{1} more Rust shows up.",
+			"where": "Fight log line. Rust copies arrive"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.skip",
+			"text": "You skip {1}.",
+			"where": "Fight log line. You skipped a monster"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.skip_swing",
+			"text": "It skips this swing.",
+			"where": "Fight log line. The enemy misses a swing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.soup_turned",
+			"text": "-",
+			"where": "Fight log line. Soup made a monster weaker (ids, hidden)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.take_hit",
+			"text": "You lose {1} HP. {2} left.",
+			"where": "Fight log line. You take a hit"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step",
+			"text": "{name}: {what}",
+			"where": "Chain strip row: an ability and what it did. {name} is the ability, {what} is the fight log line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_bare",
+			"text": "{name}.",
+			"where": "Chain strip row: an ability that did nothing worth a line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_repeat",
+			"text": "{name}, {n} times: {what}",
+			"where": "Chain strip row: the same ability firing again and again. {what} is what the last one did"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "chain.step_repeat_bare",
+			"text": "{name}, {n} times.",
+			"where": "Chain strip row: the same ability firing again, nothing worth a line"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.take_none",
+			"text": "You take no damage.",
+			"where": "Fight log line. A hit cost you nothing"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.toll_now",
+			"text": "Toll is now {1}.",
+			"where": "Fight log line. Toll count changes"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.toll_zero",
+			"text": "Toll takes all your HP.",
+			"where": "Fight log line. Toll empties your HP"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.undying",
+			"text": "Undying. It refuses to go down.",
+			"where": "Fight log line. An Undying monster stays up"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.waiting_named",
+			"text": "{1} is waiting.",
+			"where": "Fight log line. An item is waiting for its moment"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.waiting_spin",
+			"text": "Waiting for the next Spin.",
+			"where": "Fight log line. Something waits for the Spin"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.your_poison_down",
+			"text": "Your Poison drops by {1}. Now {2}.",
+			"where": "Fight log line. Your Poison goes down"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "log.your_poison_now",
+			"text": "Your Poison is now {1}.",
+			"where": "Fight log line. Your Poison count"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.lights",
+			"text": "That lights the {board} lever.",
+			"where": "Rope exit, Head home hover: climbing now lights a lever"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.many",
+			"text": "{n} new finds.",
+			"where": "Rope exit, Head home hover: new finds in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.none",
+			"text": "No new finds in your hand.",
+			"where": "Rope exit, Head home hover: climbing now adds nothing new"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.one",
+			"text": "1 new find.",
+			"where": "Rope exit, Head home hover: one new find in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.short",
+			"text": "The {board} lever still needs {left}.",
+			"where": "Rope exit, Head home hover: still short of the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.done",
+			"text": "Every lever is pulled.",
+			"where": "Escape menu, under the board: all levers pulled"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need",
+			"text": "{board} lever: {have} of {quota} finds home. {left} more new finds light it.",
+			"where": "Escape menu, under the board: progress to the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need_one",
+			"text": "{board} lever: {have} of {quota} finds home. 1 more new find lights it.",
+			"where": "Escape menu, under the board: one find from the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.ready",
+			"text": "The {board} lever is lit. Pull it at home to open {next}.",
+			"where": "Escape menu, under the board: lever lit, not pulled"		},
+		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
 			"text": "Endless",
@@ -2409,7 +3605,7 @@
 		{
 			"cat": "Campaign",
 			"key": "map.endless.sealed_sub",
-			"text": "Opens when all five cabinets are full",
+			"text": "Opens when you pull the Shadow Abyss lever",
 			"where": "Held map Endless sealed sub"
 		},
 		{
@@ -2488,7 +3684,7 @@
 			"cat": "Map",
 			"key": "map.start.sub",
 			"where": "Start badge sub",
-			"text": "Gatehouse → Verdant Hollow · a normal run",
+			"text": "Through the gate. Verdant Hollow first.",
 			"owner": "Spin"
 		},
 		{
@@ -2868,7 +4064,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.home.loss.3",
-			"text": "Sit. Warm up. The Grumble isn't going anywhere. It's a mountain.",
+			"text": "Sit. Warm up. Mount Grumblegut isn't going anywhere. It's a mountain.",
 			"where": "Loss homecoming (random 3)"
 		},
 		{
@@ -2882,7 +4078,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.home.nothing_new",
-			"text": "Nothing new, but a good haul's a good haul. His things like being held.",
+			"text": "Nothing new this time. His things still like being held.",
 			"where": "Win homecoming with no new items"
 		},
 		{
@@ -2965,7 +4161,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.interrupt.2",
-			"text": "First delve's on me. I'll walk you through it. What do you say?",
+			"text": "First trip down's on me. I'll walk you through it. What do you say?",
 			"where": "Run door interrupt, offer"
 		},
 		{
@@ -3014,7 +4210,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.return.continue_mission",
-			"text": "Found the keys, and every room's open! Now keep the mission going: bring home unique finds for the trophy cabinet. The map's waiting.",
+			"text": "Found the keys, and every room's open! Now keep going: bring home new items for the trophy cabinet. The map's waiting.",
 			"where": "First return after keys/room unlock; Nib gestures at the map (return flow v2)"
 		},
 		{
@@ -3104,6 +4300,20 @@
 			"key": "nib.push_block.lever",
 			"text": "Not yet. There's a lever at home with your name on it. Pull it, then we go deeper.",
 			"where": "Hover Push deeper at 5 lights before the lever is pulled"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.run_left_behind.1",
+			"text": "You walked off in the middle of a dungeon. Whatever you were carrying stayed down there.",
+			"where": "Cabin, first visit after the game was closed in the middle of a dungeon (that run ended at boot)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.run_left_behind.2",
+			"text": "Quit in a rest room next time. I'll hold your spot.",
+			"where": "Cabin, line after nib.run_left_behind.1 (a rest room keeps your descent)"
 		},
 		{
 			"cat": "Nib",
@@ -3368,8 +4578,43 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.cabin.tithe.2",
-			"text": "Your grandfather always told me that this lantern was the source of his luck. But I'm beginning to realize that it might have been a curse, bestowed upon him from a being beyond the abyss. So I have one last mission for you before you can inherit the cabin for good. You must light this torch here in the cabin and take it all the way down through the Grumble, through each of the five dungeons. Use it if you need to survive. But in order to complete this quest, you will need to keep it lit the entire way so you can dispose of it at the source. Good luck. May the luck of Bartleby go with you.",
+			"text": "Your grandpa said this lantern was the source of his luck.",
 			"where": "SPI-14 PR2 mantel unlock — Nib line 2 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2b",
+			"text": "Now I think it was a curse.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 2 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2c",
+			"text": "Something at the bottom of Mount Grumblegut wants it back.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 3 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2d",
+			"text": "Start in Verdant Hollow, and keep it lit ALL the way down.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 4 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2e",
+			"text": "You can use it to save your skin. Then it is gone for this trip.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 5 of 6 (arrow at mantel)"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.cabin.tithe.2f",
+			"text": "May the luck of Bartleby go with you.",
+			"where": "SPI-14 PR2 mantel unlock — Nib line 2, part 6 of 6 (arrow at mantel)"
 		},
 		{
 			"cat": "Nib",
@@ -3389,14 +4634,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.lit",
-			"text": "Grandpa's Lantern — bring on the next delve",
+			"text": "Grandpa's Lantern: comes with you next time",
 			"where": "Slice 9 pegboard hover when lit"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.peg.dim",
-			"text": "Grandpa's Lantern — leave it home",
+			"text": "Grandpa's Lantern: stays home",
 			"where": "Slice 9 pegboard hover when dim"
 		},
 		{
@@ -3814,12 +5059,26 @@
 			"where": "Playtest intro beat 06"
 		},
 		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.intro.06_touch",
+			"text": "Spot something? Tap **Feedback** and type me a note. It lands straight in my dev console.",
+			"where": "Playtest intro beat 06 on a phone or tablet (no right-click, no F2)"
+		},
+		{
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.intro.07",
 			"locked_at": "2026-11-17",
 			"text": "Want to give the BEST feedback? Run a voice memo on your phone while you play and think out loud. Then email me the file at nathan.elequin@gmail.com.",
 			"where": "Playtest intro beat 07"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.intro.07_note",
+			"text": "Want to give the BEST feedback? Think out loud while you play, and type it into the note box. Every little note helps.",
+			"where": "Playtest intro beat 07 (points at the note box instead of an email address)"
 		},
 		{
 			"author_lock": true,
@@ -4251,7 +5510,7 @@
 		{
 			"cat": "Rope",
 			"key": "rope.campaign.bank",
-			"text": "Bank home",
+			"text": "Climb home",
 			"where": "Campaign extract left door title"
 		},
 		{
@@ -4266,7 +5525,7 @@
 			"cat": "Campaign",
 			"key": "rope.campaign.bank_sub",
 			"where": "Extract Bank home sub",
-			"text": "End the run and keep what you extracted.",
+			"text": "End the outing and keep what you hold.",
 			"owner": "Spin",
 			"stub": true
 		},
@@ -4327,7 +5586,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.deeper",
-			"text": "Delve deeper",
+			"text": "Go deeper",
 			"where": "Hole button / hole hover"
 		},
 		{
@@ -4361,7 +5620,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "rope.loot_tip",
-			"text": "Go deeper for rarer items and worse foes. What you hold goes in the soup. Die, and none of it comes home.",
+			"text": "Go deeper for rarer items and worse monsters. What you hold goes in the soup. Die, and none of it comes home.",
 			"where": ""
 		},
 		{
@@ -4438,25 +5697,25 @@
 			"cat": "Splash",
 			"key": "splash.biome.ashen_crypt",
 			"where": "Biome-enter splash · unused fallback · Ashen Crypt",
-			"text": "I came into the Ashen Crypt with dust already on my tongue. The halls were dry and quiet, and along the walls stood open niches that held nothing but the crumbled remains of old offerings. I walked on at a steady pace and listened, but I heard only my own breathing and the soft scrape of my boots."
+			"text": "Ashen Crypt. Dry, dusty, and VERY quiet. Breathe through your nose. The ash tastes awful."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.ashen_crypt.p1",
 			"where": "Biome-enter splash · narration · Ashen Crypt · page 1",
-			"text": "I left the Crystal Cavern shaking ice from my boots."
+			"text": "Ashen Crypt. Dry, dusty, and VERY quiet."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.ashen_crypt.p2",
 			"where": "Biome-enter splash · narration · Ashen Crypt · page 2",
-			"text": "The melt dried to grit almost at once, and the air went still and dusty: Ashen Crypt. Fine ash stuck to my damp socks and tasted bitter when I breathed through my mouth."
+			"text": "Breathe through your nose. The ash tastes awful."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.ashen_crypt.p3",
 			"where": "Biome-enter splash · narration · Ashen Crypt · page 3",
-			"text": "I pulled my collar up and kept to the middle of the hall."
+			"text": ""
 		},
 		{
 			"cat": "Splash",
@@ -4470,91 +5729,91 @@
 			"cat": "Splash",
 			"key": "splash.biome.cinder_forge.p1",
 			"where": "Biome-enter splash · narration · Cinder Forge · page 1",
-			"text": "I brushed ash from my sleeves as I left the Crypt."
+			"text": "Cinder Forge. Roll up your sleeves, it's HOT."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.cinder_forge.p2",
 			"where": "Biome-enter splash · narration · Cinder Forge · page 2",
-			"text": "The stone under my palm went from cool to warm to hot, and then I was at the Cinder Forge. Sweat prickled at my hairline. Sparks popped and died near the floor."
+			"text": "Sparks on the floor. Watch your toes."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.cinder_forge.p3",
 			"where": "Biome-enter splash · narration · Cinder Forge · page 3",
-			"text": "I rolled my sleeves and walked into the heat."
+			"text": ""
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.crystal_cavern",
 			"where": "Biome-enter splash · unused fallback · Crystal Cavern",
-			"text": "I entered the Crystal Cavern and had to blink against the glare. Pillars and sheets of ice lined the passage and threw my lantern light about in hard flashes. My boots rang on the frost; the echo died quickly in the cold air. I went forward with short steps, watching where I set my feet."
+			"text": "Crystal Cavern. Cold enough to see your breath. Don't lick the walls. I mean it."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.crystal_cavern.p1",
 			"where": "Biome-enter splash · narration · Crystal Cavern · page 1",
-			"text": "I left the Verdant Hollow with mud still thick on my heels."
+			"text": "Crystal Cavern. Cold enough to see your breath."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.crystal_cavern.p2",
 			"where": "Biome-enter splash · narration · Crystal Cavern · page 2",
-			"text": "A few paces later the mud stiffened and cracked in the cold — Crystal Cavern. Ice burned my palm when I touched the wall. My breath showed white."
+			"text": "Don't lick the walls. I mean it."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.crystal_cavern.p3",
 			"where": "Biome-enter splash · narration · Crystal Cavern · page 3",
-			"text": "I stamped the dirt off my boots and stepped out onto the frost."
+			"text": ""
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.shadow_abyss",
 			"where": "Biome-enter splash · unused fallback · Shadow Abyss",
-			"text": "The path turned down into the Shadow Abyss, and my lantern lit only a few feet of stone ahead. Beyond that circle I could see nothing at all. I put my left hand on the wall and went down one step at a time, careful of my footing, for a fall here would end the dig in a hurry."
+			"text": "Shadow Abyss. The lantern only lights a few steps. One hand on the wall. Slow and steady."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.shadow_abyss.p1",
 			"where": "Biome-enter splash · narration · Shadow Abyss · page 1",
-			"text": "I left the Cinder Forge with my shirt stuck to my back."
+			"text": "Shadow Abyss. The lantern only lights a few steps."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.shadow_abyss.p2",
 			"where": "Biome-enter splash · narration · Shadow Abyss · page 2",
-			"text": "A dozen steps later the heat dropped off and the dark took hold — Shadow Abyss. The sweat on my skin went cold. The lantern lit only the next few feet of stair."
+			"text": "One hand on the wall. Slow and steady."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.shadow_abyss.p3",
 			"where": "Biome-enter splash · narration · Shadow Abyss · page 3",
-			"text": "I put my left hand on the wall and started down."
+			"text": ""
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.verdant_hollow",
 			"where": "Biome-enter splash · unused fallback · Verdant Hollow",
-			"text": "I stepped into the Verdant Hollow and at once felt the wet through the soles of my boots. Moss covered the walls and much of the floor, and the air smelled of earth after rain. I raised my lantern and went on along the only path that offered itself, deeper under the mountain."
+			"text": "Verdant Hollow. Everything down here is wet, kid. Mind the moss. It's slicker than it looks."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.verdant_hollow.p1",
 			"where": "Biome-enter splash · narration · Verdant Hollow · page 1",
-			"text": "I left the cabin path and ducked into the Verdant Hollow. Wet moss slicked the stone under my boots, and cold water wicked in at the seams."
+			"text": "Verdant Hollow. Everything down here is wet, kid."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.verdant_hollow.p2",
 			"where": "Biome-enter splash · narration · Verdant Hollow · page 2",
-			"text": "The air smelled of mud and crushed leaves."
+			"text": "Mind the moss. It's slicker than it looks."
 		},
 		{
 			"cat": "Splash",
 			"key": "splash.biome.verdant_hollow.p3",
 			"where": "Biome-enter splash · narration · Verdant Hollow · page 3",
-			"text": "I wiped my hands on my coat, raised the lantern, and went on."
+			"text": ""
 		},
 		{
 			"cat": "Splash",
@@ -4570,9 +5829,16 @@
 		},
 		{
 			"cat": "Splash",
+			"draft": true,
+			"key": "splash.chrome.again",
+			"text": "click to go in",
+			"where": "Biome-enter splash · leaf cue, on an area you have arrived in before"
+		},
+		{
+			"cat": "Splash",
 			"key": "splash.chrome.delves",
 			"where": "Biome-enter splash · top-left stat",
-			"text": "Delves: {n}"
+			"text": "Outings: {n}"
 		},
 		{
 			"cat": "Splash",
@@ -4585,6 +5851,54 @@
 			"key": "sprout.piece.huh",
 			"text": "…?",
 			"where": "Map-piece ceremony beat 2"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.commanded",
+			"text": "The Commander next door gives it +2 Attack.",
+			"where": "Monster hover plate: a Commander Neighbor is adding to its Attack"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.fired_up",
+			"text": "Fired up. Its Attack is above normal.",
+			"where": "Monster hover plate: Berserker rolled its Attack up"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.fled_once",
+			"text": "It already fled once. The next Defeat sticks.",
+			"where": "Monster hover plate: Commander has used his one Flee"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.immune",
+			"text": "Immune. Attacks and Defeat items do nothing to it.",
+			"where": "Monster hover plate: Blood Diamond has turned Immune"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.kissed",
+			"text": "Kissed. Its ability is now Lifelink.",
+			"where": "Monster hover plate: Kiss of Death swapped its ability"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.noped",
+			"text": "Nope'd. Its ability is off until your next Spin.",
+			"where": "Monster hover plate: Wand of Nope, until the next Spin"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.shrouded",
+			"text": "The Phantom hides this one. Face it to see.",
+			"where": "Monster hover plate: a seat covered by the Phantom"
+		},
+		{
+			"cat": "Combat",
+			"key": "state.silenced",
+			"text": "Silenced. Its ability does nothing now.",
+			"where": "Monster hover plate: why a Silenced monster is greyed"
 		},
 		{
 			"author_lock": true,
@@ -7583,6 +8897,36 @@
 			"where": "First-ever board light — lever gesture"
 		},
 		{
+			"cat": "Combat",
+			"key": "item_words.atk",
+			"text": "{n} Attack",
+			"where": "Words under an item picture (new players): an Attack number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.blk",
+			"text": "{n} Block",
+			"where": "Words under an item picture (new players): a Block number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.heal",
+			"text": "Heal {n}",
+			"where": "Words under an item picture (new players): a Heal number"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.keep",
+			"text": "{what} and Keep",
+			"where": "Words under an item picture (new players): a choice that stays in hand"
+		},
+		{
+			"cat": "Combat",
+			"key": "item_words.or",
+			"text": "or {n}",
+			"where": "Words under an item picture (new players): the next choice of hit"
+		},
+		{
 			"cat": "Door",
 			"key": "item.rank.1.name",
 			"text": "Common",
@@ -7664,7 +9008,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.deeper.line",
-			"text": "Escape Verdant Hollow with five unique items and pull the lever. This is where the game opens up and you start to feel real mastery.",
+			"text": "Bring home five different items from Verdant Hollow and pull the lever. New monsters and items join every dungeon from then on.",
 			"where": "Commitment picker card line"
 		},
 		{
@@ -7699,7 +9043,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.carrot",
-			"text": "Reach the Shadow Abyss and you'll help me design part of this game. You can always go deeper later.",
+			"text": "Clear the Shadow Abyss and you'll help me design part of this game. You can always go deeper later.",
 			"where": "Commitment picker shared carrot"
 		},
 		{
@@ -7708,6 +9052,20 @@
 			"key": "playtest.tier.notice.telemetry",
 			"text": "I collect anonymous play data to improve the game.",
 			"where": "Commitment picker footer"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.tier.notice.telemetry_off",
+			"text": "You can turn it off in Settings.",
+			"where": "Commitment picker footer, after the play data line"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.tier.notice.telemetry_is_off",
+			"text": "Play data is off. Nothing is sent.",
+			"where": "Commitment picker footer when the player turned Play data off"
 		},
 		{
 			"cat": "Playtest",
@@ -7748,7 +9106,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.goal.big",
-			"text": "Goal: Finish a run that reaches the Shadow Abyss.",
+			"text": "Goal: Clear the Shadow Abyss in one run.",
 			"where": "Goal icon tooltip"
 		},
 		{
@@ -7894,6 +9252,13 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.offramp.rank",
+			"text": "Rank the items and monsters",
+			"where": "Crystal Cavern feedback card: opens the ranking maker"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.offramp.skip",
 			"text": "Skip",
 			"where": "Commitment offramp skip/close"
@@ -7908,6 +9273,20 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.follow.line",
+			"text": "Follow on itch to hear when there is more.",
+			"where": "Goodbye screen (after I'm done for now): line over the follow button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.follow.button",
+			"text": "Follow on itch",
+			"where": "Goodbye screen: button that opens the itch page"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.offramp.retry",
 			"text": "Could not send. Your answers are still here — try Send again.",
 			"where": "Commitment offramp send failure"
@@ -7915,16 +9294,121 @@
 		{
 			"cat": "Playtest",
 			"draft": true,
+			"key": "playtest.offramp.sending",
+			"text": "Sending your answers first.",
+			"where": "Feedback card: Keep playing / I'm done pressed with answers typed"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.left_failed",
+			"text": "Could not send. Your answers are on the clipboard. Press again to go on.",
+			"where": "Feedback card: send-first failed"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.pick_over",
+			"text": "What would make you pick this over other games like it?",
+			"where": "First-run feedback card question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy",
+			"text": "If this were a full game, would you buy it?",
+			"where": "First-run feedback card price question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.no",
+			"text": "No",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.5",
+			"text": "$5",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.10",
+			"text": "$10",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.15",
+			"text": "$15",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.buy.20+",
+			"text": "$20 or more",
+			"where": "First-run feedback card price button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend",
+			"text": "Would you tell a friend?",
+			"where": "First-run feedback card one-tap question"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.yes",
+			"text": "Yes",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.maybe",
+			"text": "Maybe",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.friend.no",
+			"text": "No",
+			"where": "First-run feedback card tell-a-friend button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.email",
+			"text": "Want me to tell you when there's more? Leave an email. Optional.",
+			"where": "Feedback card and goodbye email box label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
 			"key": "playtest.victory.title",
-			"text": "You reached the Shadow Abyss!",
+			"text": "You cleared the Shadow Abyss!",
 			"where": "BIG victory screen title"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.victory.line",
-			"text": "You made it further than almost anyone. I meant what I said: let's design a monster or item for this game together.",
+			"text": "You made it further than almost anyone.",
 			"where": "BIG victory Nathan line"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.prize",
+			"text": "Your prize: a victory code. Then you and I design a new monster or item for the game.",
+			"where": "The Abyss prize, one wording for every place that promises it (victory screen; meant for the Abyss goal card and the intro talk too)"
 		},
 		{
 			"cat": "Playtest",
@@ -7965,8 +9449,22 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.victory.instructions",
-			"text": "Screenshot this screen and post it in my Discord to claim your spot.",
+			"text": "Tell me where to reach you. Your code goes with it.",
 			"where": "BIG victory screenshot instructions"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.victory.reach",
+			"text": "Where can I reach you?",
+			"where": "Victory code screen: claim box label (full screen and the code card)"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.victory.reach_sent",
+			"text": "Got it. I'll be in touch.",
+			"where": "Victory code screen: claim box after a good send"
 		},
 		{
 			"cat": "Playtest",
@@ -8056,7 +9554,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.goal.done_big",
-			"text": "Shadow Abyss reached! Click for your victory code.",
+			"text": "Shadow Abyss cleared! Click for your victory code.",
 			"where": "Goal icon tooltip after BIG victory"
 		},
 		{
@@ -8065,6 +9563,48 @@
 			"key": "pause.victory_code",
 			"text": "My victory code",
 			"where": "Pause menu re-view victory code"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "pause.nickname",
+			"text": "Nickname: {name}",
+			"where": "Pause menu: change the playtester nickname"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "pause.nickname_none",
+			"text": "Pick a nickname",
+			"where": "Pause menu: nickname entry when none is set"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.title",
+			"text": "What should I call you?",
+			"where": "Nickname card title (asked once on picking a longer goal)"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.body",
+			"text": "I'll put it on the board and in the credits. And on anything we design together. You can change it in Settings.",
+			"where": "Nickname card body"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.save",
+			"text": "Save",
+			"where": "Nickname card save button"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.nickname.skip",
+			"text": "Skip",
+			"where": "Nickname card skip button"
 		},
 		{
 			"cat": "Title",
@@ -8087,6 +9627,19 @@
 			"where": "Goal ticker line",
 			"draft": true
 		},
+		{
+			"cat": "Playtest",
+			"key": "playtest.goal.badge_done",
+			"text": "Goal done!",
+			"where": "Goal badge words beside the ring, after the goal is reached",
+			"draft": true
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.play_chip_touch",
+			"text": "Tap a monster or an item to read it. Tap an item again to use it. Hold a finger down for the exact numbers.",
+			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"		},
 		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
@@ -8150,6 +9703,209 @@
 			"where": "Settings: opens sparkles, invert scroll, reduce motion",
 			"draft": true
 		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.on",
+			"text": "Play data: on",
+			"where": "Settings switch (playtest builds): quiet fight, pick and run-end data is sent"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys",
+			"text": "Key Settings",
+			"where": "Settings: opens the page that changes the fight keys"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.death_ask.on",
+			"text": "Ask before a deadly click: on",
+			"where": "Settings toggle, the deadly click question is on"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.row",
+			"text": "{action}: {key}",
+			"where": "Keys page: one row per fight key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.off",
+			"text": "Play data: off",
+			"where": "Settings switch (playtest builds): nothing is sent but notes the player writes"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.listen",
+			"text": "Press a key for {action}",
+			"where": "Keys page: the row waiting for a key (Esc keeps the old one)"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.play_data.tip",
+			"text": "Off sends nothing but the notes you write.",
+			"where": "Hover on the Play data switch"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.reset",
+			"text": "Put the keys back",
+			"where": "Keys page: back to Space, arrows, Z and Y"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.death_ask.off",
+			"text": "Ask before a deadly click: off",
+			"where": "Settings toggle, the deadly click question is off"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.spin",
+			"text": "Spin and Take",
+			"where": "Keys page: the Spin and Take key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.move_left",
+			"text": "Move left",
+			"where": "Keys page: the Move left key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.move_right",
+			"text": "Move right",
+			"where": "Keys page: the Move right key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.undo",
+			"text": "Undo",
+			"where": "Keys page: the Undo key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.redo",
+			"text": "Redo",
+			"where": "Keys page: the Redo key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.left",
+			"text": "Left arrow",
+			"where": "Name of the left arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.right",
+			"text": "Right arrow",
+			"where": "Name of the right arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.up",
+			"text": "Up arrow",
+			"where": "Name of the up arrow key"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.down",
+			"text": "Down arrow",
+			"where": "Name of the down arrow key"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.mute.off",
+			"text": "Mute all sound: off",
+			"where": "Settings toggle: one switch for all sound",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.mute.on",
+			"text": "Mute all sound: on",
+			"where": "Settings toggle: one switch for all sound",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.normal",
+			"text": "Text size: Normal",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.large",
+			"text": "Text size: Large",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.text_size.larger",
+			"text": "Text size: Larger",
+			"where": "Settings: text size for the whole game",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.slow",
+			"text": "Talk speed: Slow",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.normal",
+			"text": "Talk speed: Normal",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.fast",
+			"text": "Talk speed: Fast",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.talk_speed.instant",
+			"text": "Talk speed: Instant",
+			"where": "Settings: how fast spoken lines type out",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.screen_shake.on",
+			"text": "Screen shake: on",
+			"where": "Settings toggle. Reduce motion also stops it",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.screen_shake.off",
+			"text": "Screen shake: off",
+			"where": "Settings toggle. Reduce motion also stops it",
+			"draft": true		},
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.quick.biome",
@@ -8218,9 +9974,90 @@
 			"where": "Title menu Start over (alias)"
 		},
 		{
+			"key": "title.menu.tutorial",
+			"text": "Replay tutorial",
+			"where": "Title menu small link under Start over (only with a save): plays Nib's tutorial again"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "title.menu.credits",
+			"text": "Credits",
+			"where": "Title screen, small link bottom left"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.title",
+			"text": "Credits",
+			"where": "Credits card headline (title screen)"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.note",
+			"text": "Hi, I'm Nathan. I made this game.\nThanks for playing it this early.\nI also playtest and review other people's games.\nMade something? I'd love to play it.\nTell me with the Feedback button on this screen.\nIt comes straight to me.",
+			"where": "Credits card, Nathan's note at the top (DRAFT for Nathan)"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.signed",
+			"text": "Nathan",
+			"where": "Credits card, signature under the note"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.playtested.title",
+			"text": "Playtested by",
+			"where": "Credits card, heading over the playtester names"
+		},
+		{
+			"cat": "Title",
+			"draft": true,
+			"key": "credits.playtested.empty",
+			"text": "Your names go here soon.",
+			"where": "Credits card, shown while the playtester list is empty"		},
+		{
 			"key": "title.start_over.ask",
 			"text": "Start over from scratch?",
 			"where": "Start-over confirm ask (alias)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.area",
+			"text": "No Undo here.",
+			"where": "Under a grey Undo: this area's rule switches Undo off"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.locked",
+			"text": "Locked in.",
+			"where": "Under a grey Undo: an effect since the Spin can't be taken back (a shuffle, a forced use)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.none",
+			"text": "Nothing to undo yet.",
+			"where": "Under a grey Undo: the dungeon has just begun"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.shroud",
+			"text": "You've seen it now.",
+			"where": "Under a grey Undo: a hidden enemy was revealed, and Undo can't hide it again"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "undo.why.spin",
+			"text": "Nothing since the Spin.",
+			"where": "Under a grey Undo: nothing done since the last Spin, and a Spin can't be undone"
 		},
 		{
 			"key": "biome.name.verdant",
@@ -8266,6 +10103,48 @@
 			"key": "picker.back",
 			"text": "Back",
 			"where": "Commitment picker back"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture",
+			"text": "Save picture",
+			"where": "Postcard card button: save the postcard as a picture"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.saved",
+			"text": "Saved to Pictures",
+			"where": "Postcard picture button after saving (desktop)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.downloaded",
+			"text": "Saved to downloads",
+			"where": "Postcard picture button after saving (browser)"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.failed",
+			"text": "Could not save it",
+			"where": "Postcard picture button when saving failed"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.address",
+			"text": "nathan-elequin.itch.io/spinheritance-playtest",
+			"where": "Printed along the bottom of the postcard picture: where to play"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "postcard.picture.name",
+			"text": "Spinheritance",
+			"where": "Postcard picture: game name, only if the logo picture is missing"
 		},
 		{
 			"key": "title.start_over.body",
@@ -8339,6 +10218,20 @@
 		{
 			"cat": "Keys",
 			"draft": true,
+			"key": "keys.explain",
+			"text": "E",
+			"where": "Key cap under Tab beside the wheel: hold it to explain a card"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.explain_word",
+			"text": "Hold to explain",
+			"where": "After the E key cap, beside the wheel"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
 			"key": "keys.reading.wheel",
 			"text": "1-{n} read a monster    A / D go round    S items    Tab back to the fight",
 			"where": "Strip over the items while Tab has the wheel open for reading"
@@ -8389,8 +10282,15 @@
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.hint.pick",
-			"text": "(press 1 or 2)",
+			"text": "(press 1 or 2, then Enter)",
 			"where": "Tutorial, keyboard players: Nib's hint at a loot pick"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.pick.confirm",
+			"text": "Press {key} again, or Enter, to take it.",
+			"where": "Under a loot item picked out with its number key (dungeon loot and the soup pot's pick)"
 		},
 		{
 			"cat": "Keys",
@@ -8414,6 +10314,38 @@
 			"where": "Settings toggle"
 		},
 		{
+			"cat": "Settings",
+			"key": "settings.item_words.auto",
+			"text": "Words on items: first outings",
+			"where": "Settings toggle: words under item pictures for the first few outings"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.item_words.on",
+			"text": "Words on items: on",
+			"where": "Settings toggle: words under item pictures always"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.item_words.off",
+			"text": "Words on items: off",
+			"where": "Settings toggle: no words under item pictures"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.manual_spin.off",
+			"text": "Press every Spin yourself: off",
+			"where": "Settings toggle. Off: after each fight the wheel Spins by itself"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.manual_spin.on",
+			"text": "Press every Spin yourself: on",
+			"where": "Settings toggle. On: after each fight the wheel waits for Spin"
+		},
+		{
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.legend.menu",
@@ -8434,6 +10366,117 @@
 			"text": "Esc",
 			"where": "Key label on the map's close button"
 		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "photo.stamp",
+			"text": "Spinheritance",
+			"where": "Photo key (backtick): game name in the corner, only if the logo picture is missing"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.button",
+			"text": "Copy my hand",
+			"where": "Fight: corner tag over Feedback (also Ctrl+C)"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.done",
+			"text": "Copied!",
+			"where": "Fight: the Copy my hand tag for a moment after copying"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.head",
+			"text": "Spinheritance. What would you do here?",
+			"where": "Copied hand text: first line"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.me",
+			"text": "Me: {hp} HP, {moves} Moves",
+			"where": "Copied hand text: my HP and Moves"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.wheel",
+			"text": "On the wheel:",
+			"where": "Copied hand text: heading over the monsters"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.monster",
+			"text": "{name}: {hp} HP, {attack} Attack",
+			"where": "Copied hand text: one monster"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.facing",
+			"text": "{line} (facing me)",
+			"where": "Copied hand text: the enemy facing you"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.hand",
+			"text": "In my hand:",
+			"where": "Copied hand text: heading over the items"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.attack",
+			"text": "Attack",
+			"where": "Copied hand text: before an Attack item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.block",
+			"text": "Block",
+			"where": "Copied hand text: before a Block item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.kind.heal",
+			"text": "Heal",
+			"where": "Copied hand text: before a healing item's number"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.spent",
+			"text": "{item}, used",
+			"where": "Copied hand text: an item already used this fight"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.hidden",
+			"text": "Something hidden",
+			"where": "Copied hand text: an item under a shroud"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.none",
+			"text": "Nothing",
+			"where": "Copied hand text: an empty wheel or hand"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "hand.copy.where",
+			"text": "nathan-elequin.itch.io/spinheritance-playtest",
+			"where": "Copied hand text: last line, where to play"		},
 		{
 			"cat": "Soup",
 			"draft": true,
@@ -8486,6 +10529,13 @@
 		{
 			"cat": "Soup",
 			"draft": true,
+			"key": "soup.hurry",
+			"text": "Click, or hold Space, to hurry the soup.",
+			"where": "Small hint, bottom right, while the soup show runs slow"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
 			"key": "soup.brew.1",
 			"text": "Simmer gently, the recipe says.",
 			"where": "Line while the pot boils (one of three)"
@@ -8517,6 +10567,118 @@
 			"key": "soup.done",
 			"text": "Soup's done. Down you go.",
 			"where": "Line once every reward is handed over"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums",
+			"text": "{in} Bought {bought}.",
+			"where": "The soup's sums, shown under the pot when it is done ({in} = what went in, {bought} = what it bought)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.nothing",
+			"text": "{in} Not enough for a bowl.",
+			"where": "The soup's sums when the pot bought nothing"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.in",
+			"text": "{items} in, {pips}.",
+			"where": "What went in the pot ({items} = item count words, {pips} = pip count words)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.item",
+			"text": "1 item",
+			"where": "Item count in the soup's sums, one item"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.items",
+			"text": "{n} items",
+			"where": "Item count in the soup's sums"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pip",
+			"text": "1 pip",
+			"where": "Pip count in the soup's sums, one pip"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pips",
+			"text": "{n} pips",
+			"where": "Pip count in the soup's sums"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.hp",
+			"text": "+{n} HP",
+			"where": "Soup's sums: HP bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.move",
+			"text": "+1 Move",
+			"where": "Soup's sums: one Move bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.moves",
+			"text": "+{n} Moves",
+			"where": "Soup's sums: Moves bought"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.pick",
+			"text": "1 {rank} pick",
+			"where": "Soup's sums: one item pick ({rank} = Common, Uncommon, Rare)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.picks",
+			"text": "{n} {rank} picks",
+			"where": "Soup's sums: item picks of one rank"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.utility",
+			"text": "1 useful pick",
+			"where": "Soup's sums: the utility pick"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.weaker",
+			"text": "1 {rank} watered down",
+			"where": "Soup's sums: one monster made weaker ({rank} = Elite, Boss)"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.weakers",
+			"text": "{n} {rank} monsters watered down",
+			"where": "Soup's sums: monsters of one rank made weaker"
+		},
+		{
+			"cat": "Soup",
+			"draft": true,
+			"key": "soup.sums.and",
+			"text": "and",
+			"where": "Joins the last two things in the soup's sums"
 		},
 		{
 			"cat": "Soup",
@@ -8627,7 +10789,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot.2",
-			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it's all going in, and your HP and Moves stay just how they are.",
+			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it all goes in, and a bowl can add to your HP and Moves.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
 		}
 	],

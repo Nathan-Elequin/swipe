@@ -3,9 +3,10 @@ extends ColorRect
 ## Quick / deeper milestones only. Big victory screen is slice 4.
 
 signal send_wanted(payload: Dictionary)
-signal action_wanted(action: String) ## keep | deeper | done | skip
+signal action_wanted(action: String) ## keep | deeper | done | skip | tier
 
 const COPY := preload("res://scripts/player_copy.gd")
+const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 
@@ -46,10 +47,36 @@ var _btn_keep: Button
 var _btn_deeper: Button
 var _btn_done: Button
 var _btn_skip: Button
+var _btn_tier: Button
 var _btn_thanks_ok: Button
 var _thanks_body: Label
 var _thanks_carrot: Label
 var _arm: float = 0.0
+## First-run card only: the questions Nathan most wants answered.
+var _price: String = "" ## "" | no | 5 | 10 | 15 | 20+
+var _friend: String = "" ## "" | yes | maybe | no
+var _extra_box: VBoxContainer
+var _pick_edit: TextEdit
+var _price_btns: Dictionary = {}
+var _friend_btns: Dictionary = {}
+## Optional email, on the card and again on the goodbye.
+var _email_edit: LineEdit
+var _thanks_email_row: VBoxContainer
+var _thanks_email_edit: LineEdit
+var _thanks_email_send: Button
+var _thanks_status: Label
+var _scroll: ScrollContainer
+## Typed answers are never thrown away: Keep playing / I'm done send them first.
+var _after_send: String = "" ## action to run once the send comes back
+var _sent_sig: String = ""
+var _failed_sig: String = ""
+var _email_sent: String = ""
+var _busy_t: float = 0.0
+
+const PRICE_IDS := ["no", "5", "10", "15", "20+"]
+const PRICE_FALLBACK := {"no": "No", "5": "$5", "10": "$10", "15": "$15", "20+": "$20 or more"}
+const FRIEND_IDS := ["yes", "maybe", "no"]
+const FRIEND_FALLBACK := {"yes": "Yes", "maybe": "Maybe", "no": "No"}
 
 
 func setup() -> void:
@@ -73,6 +100,12 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_ctx = context.duplicate(true) if typeof(context) == TYPE_DICTIONARY else {}
 	_tier = clampi(int(_ctx.get("tier", C.TIER_NONE)), C.TIER_NONE, C.TIER_BIG)
 	_rating = 0
+	_price = ""
+	_friend = ""
+	_after_send = ""
+	_sent_sig = ""
+	_failed_sig = ""
+	_email_sent = ""
 	_busy = false
 	_mode = "form"
 	_arm = 0.2
@@ -80,13 +113,20 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_status.add_theme_color_override("font_color", COL_OK)
 	_apply_copy()
 	_paint_rating()
+	_paint_choices()
 	_clear_edits()
+	_extra_box.visible = asks_extra(_milestone)
 	_form.visible = true
+	_scroll.visible = true
 	_thanks.visible = false
+	_scroll.scroll_vertical = 0
 	_btn_deeper.visible = _tier < C.TIER_BIG
 	_btn_send.disabled = false
 	visible = true
 	move_to_front()
+	## The ranking maker is offered here, at the Cavern, not to every visitor at the start.
+	_btn_tier.visible = _milestone == C.M_DEEPER
+	_btn_tier.text = COPY.text("playtest.offramp.rank", "Rank the items and monsters")
 
 
 func close_panel() -> void:
@@ -97,16 +137,54 @@ func close_panel() -> void:
 
 func show_result(ok: bool, detail: String) -> void:
 	_busy = false
+	if _mode == "thanks":
+		## The goodbye's email box.
+		_thanks_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
+		_thanks_status.text = detail
+		var then_t := _after_send
+		_after_send = ""
+		if ok:
+			_email_sent = _thanks_email_edit.text.strip_edges()
+			_thanks_email_send.disabled = true
+			if then_t != "":
+				action_wanted.emit(then_t)
+		else:
+			_failed_sig = "email=" + _thanks_email_edit.text.strip_edges()
+		return
+	var sig := answers_signature()
+	var then := _after_send
+	_after_send = ""
+	if ok:
+		_sent_sig = sig
+		_failed_sig = ""
+		_email_sent = _email_edit.text.strip_edges() if _email_edit else ""
+		_btn_send.disabled = true
+		if then != "":
+			action_wanted.emit(then)
+			return
+	else:
+		_failed_sig = sig
+		if then != "":
+			## The inbox already put the answers on the clipboard. A second press goes on.
+			detail = COPY.text(
+				"playtest.offramp.left_failed",
+				"Could not send. Your answers are on the clipboard. Press again to go on."
+			)
 	_status.add_theme_color_override("font_color", COL_OK if ok else COL_ERR)
 	_status.text = detail
-	if ok:
-		_btn_send.disabled = true
 
 
 func show_thanks() -> void:
 	_mode = "thanks"
+	_busy = false
+	_scroll.visible = false
 	_form.visible = false
 	_thanks.visible = true
+	_thanks_status.text = ""
+	_thanks_email_send.disabled = false
+	## Ask again only if no email went out with the card.
+	_thanks_email_row.visible = _email_sent == ""
+	_thanks_email_edit.text = ""
 	_thanks_body.text = COPY.text(
 		"playtest.offramp.thanks",
 		"Thank you. Seriously. You can close the tab anytime, and your progress stays in this browser."
@@ -136,7 +214,20 @@ func build_payload() -> Dictionary:
 		if text != "":
 			answers[str(keys[i])] = text
 	var else_text := _else_edit.text.strip_edges() if _else_edit else ""
+	var extra := asks_extra(_milestone)
+	var pick_text := _pick_edit.text.strip_edges() if (extra and _pick_edit) else ""
+	var price := _price if extra else ""
+	var friend := _friend if extra else ""
+	var email := _email_edit.text.strip_edges() if _email_edit else ""
 	var note := _compose_note(answers, else_text)
+	if pick_text != "":
+		note += "\nwhy_this_over_others: %s" % pick_text
+	if price != "":
+		note += "\nbuy_price: %s" % price
+	if friend != "":
+		note += "\ntell_friend: %s" % friend
+	if email != "":
+		note += "\nemail: %s" % email
 	return {
 		"type": "offramp",
 		"kind": "offramp",
@@ -147,6 +238,10 @@ func build_payload() -> Dictionary:
 		"rating": _rating,
 		"answers": answers,
 		"else": else_text,
+		"why_this_over_others": pick_text,
+		"buy_price": price,
+		"tell_friend": friend,
+		"email": email,
 		"anon_id": str(_ctx.get("anon_id", "")),
 		"build_id": str(_ctx.get("build_id", "")),
 		"run_count": int(_ctx.get("run_count", 0)),
@@ -160,6 +255,49 @@ func build_payload() -> Dictionary:
 static func shows_for_milestone(milestone: String) -> bool:
 	var id := str(milestone).strip_edges().to_lower()
 	return id == C.M_QUICK or id == C.M_DEEPER
+
+
+## The "pick this over", "would you buy it" and "tell a friend" questions sit on the
+## first-run card only, so each player is asked once.
+static func asks_extra(milestone: String) -> bool:
+	return str(milestone).strip_edges().to_lower() == C.M_QUICK
+
+
+## Everything the player typed or tapped, as one string. Empty when nothing was given.
+func answers_signature() -> String:
+	var p: Dictionary = build_payload()
+	var parts: Array = []
+	if int(p.get("rating", 0)) > 0:
+		parts.append("r=%d" % int(p.get("rating", 0)))
+	var answers: Dictionary = p.get("answers", {})
+	for k in answers.keys():
+		parts.append("%s=%s" % [k, answers[k]])
+	for k in ["else", "why_this_over_others", "buy_price", "tell_friend", "email"]:
+		var v := str(p.get(k, ""))
+		if v != "":
+			parts.append("%s=%s" % [k, v])
+	return "\n".join(parts)
+
+
+## True when there is something typed or tapped that has not gone out yet.
+func has_unsent_answers() -> bool:
+	var sig := answers_signature()
+	return sig != "" and sig != _sent_sig and sig != _failed_sig
+
+
+## Goodbye email: its own small send.
+func build_email_payload() -> Dictionary:
+	var email := _thanks_email_edit.text.strip_edges() if _thanks_email_edit else ""
+	return {
+		"type": "offramp",
+		"kind": "offramp",
+		"title": "email %s" % _milestone,
+		"note": "Tell me when there is more.\nemail: %s" % email,
+		"milestone": _milestone,
+		"email": email,
+		"anon_id": str(_ctx.get("anon_id", "")),
+		"build_id": str(_ctx.get("build_id", "")),
+	}
 
 
 static func payload_shape_ok(payload: Dictionary) -> bool:
@@ -206,10 +344,18 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(root)
 
+	## The first-run card is taller than the screen: it scrolls.
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(PANEL_W - 8, 860)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(_scroll)
+
 	_form = VBoxContainer.new()
 	_form.add_theme_constant_override("separation", 10)
+	_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_form.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_form)
+	_scroll.add_child(_form)
 
 	var head_row := HBoxContainer.new()
 	head_row.add_theme_constant_override("separation", 12)
@@ -286,6 +432,43 @@ func _build() -> void:
 	_else_edit.add_theme_color_override("font_color", COL_BODY)
 	_form.add_child(_else_edit)
 
+	## First-run card only.
+	_extra_box = VBoxContainer.new()
+	_extra_box.add_theme_constant_override("separation", 10)
+	_extra_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_form.add_child(_extra_box)
+	_extra_box.add_child(_muted_label("PickOverLabel"))
+	_pick_edit = TextEdit.new()
+	_pick_edit.custom_minimum_size = Vector2(PANEL_W - 48, 52)
+	_pick_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_pick_edit.scroll_fit_content_height = true
+	_pick_edit.add_theme_font_size_override("font_size", 14)
+	_pick_edit.add_theme_color_override("font_color", COL_BODY)
+	_extra_box.add_child(_pick_edit)
+	_extra_box.add_child(_muted_label("BuyLabel"))
+	var price_row := HBoxContainer.new()
+	price_row.add_theme_constant_override("separation", 8)
+	_extra_box.add_child(price_row)
+	_price_btns.clear()
+	for id in PRICE_IDS:
+		var pb := _choice_btn(_on_price.bind(str(id)), 120 if id == "20+" else 64)
+		price_row.add_child(pb)
+		_price_btns[id] = pb
+	_extra_box.add_child(_muted_label("FriendLabel"))
+	var friend_row := HBoxContainer.new()
+	friend_row.add_theme_constant_override("separation", 8)
+	_extra_box.add_child(friend_row)
+	_friend_btns.clear()
+	for id in FRIEND_IDS:
+		var fbtn := _choice_btn(_on_friend.bind(str(id)), 80)
+		friend_row.add_child(fbtn)
+		_friend_btns[id] = fbtn
+
+	## Optional email, every card.
+	_form.add_child(_muted_label("EmailLabel"))
+	_email_edit = _email_line()
+	_form.add_child(_email_edit)
+
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 14)
@@ -305,6 +488,9 @@ func _build() -> void:
 	actions.add_child(_btn_keep)
 	actions.add_child(_btn_deeper)
 	actions.add_child(_btn_done)
+	_btn_tier = _chrome_btn(COPY.text("playtest.offramp.rank", "Rank the items and monsters"), func() -> void: _emit_action("tier"), 240)
+	_btn_tier.visible = false
+	actions.add_child(_btn_tier)
 
 	_thanks = VBoxContainer.new()
 	_thanks.add_theme_constant_override("separation", 14)
@@ -328,6 +514,29 @@ func _build() -> void:
 	_thanks_carrot.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_carrot)
 
+	## Goodbye: one more chance to leave an email.
+	_thanks_email_row = VBoxContainer.new()
+	_thanks_email_row.add_theme_constant_override("separation", 8)
+	_thanks.add_child(_thanks_email_row)
+	_thanks_email_row.add_child(_muted_label("ThanksEmailLabel"))
+	var email_send_row := HBoxContainer.new()
+	email_send_row.add_theme_constant_override("separation", 10)
+	_thanks_email_row.add_child(email_send_row)
+	_thanks_email_edit = _email_line()
+	_thanks_email_edit.custom_minimum_size = Vector2(PANEL_W - 190, 36)
+	email_send_row.add_child(_thanks_email_edit)
+	_thanks_email_send = _chrome_btn(COPY.text("playtest.offramp.send", "Send"), func() -> void: _on_thanks_email_send(), 120)
+	email_send_row.add_child(_thanks_email_send)
+	_thanks_status = Label.new()
+	_thanks_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_thanks_status.add_theme_font_size_override("font_size", 14)
+	_thanks_status.add_theme_color_override("font_color", COL_OK)
+	_thanks_email_row.add_child(_thanks_status)
+	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
+	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, COL_MUTED, func() -> void: _emit_action("follow"))
+	if follow != null:
+		_thanks.add_child(follow)
+
 	var thanks_row := HBoxContainer.new()
 	thanks_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_thanks.add_child(thanks_row)
@@ -342,6 +551,39 @@ func _chrome_btn(label: String, cb: Callable, width: float) -> Button:
 	UX.dress_small_button(b, width)
 	b.pressed.connect(cb)
 	return b
+
+
+func _muted_label(node_name: String) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", COL_MUTED)
+	return l
+
+
+func _email_line() -> LineEdit:
+	var e := LineEdit.new()
+	e.custom_minimum_size = Vector2(PANEL_W - 48, 36)
+	e.max_length = 120
+	e.add_theme_font_size_override("font_size", 14)
+	e.add_theme_color_override("font_color", COL_BODY)
+	return e
+
+
+func _choice_btn(cb: Callable, width: float) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(width, 40)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(cb)
+	return b
+
+
+func _set_label(node_name: String, key: String, fallback: String) -> void:
+	var l: Label = find_child(node_name, true, false) as Label
+	if l:
+		l.text = COPY.text(key, fallback)
 
 
 func _apply_copy() -> void:
@@ -375,6 +617,16 @@ func _apply_copy() -> void:
 	var else_lab: Label = _form.find_child("ElseLabel", true, false) as Label
 	if else_lab:
 		else_lab.text = COPY.text("playtest.offramp.else", "Anything else?")
+	_set_label("PickOverLabel", "playtest.offramp.pick_over", "What would make you pick this over other games like it?")
+	_set_label("BuyLabel", "playtest.offramp.buy", "If this were a full game, would you buy it?")
+	_set_label("FriendLabel", "playtest.offramp.friend", "Would you tell a friend?")
+	_set_label("EmailLabel", "playtest.offramp.email", "Want me to tell you when there's more? Leave an email. Optional.")
+	_set_label("ThanksEmailLabel", "playtest.offramp.email", "Want me to tell you when there's more? Leave an email. Optional.")
+	for id in PRICE_IDS:
+		(_price_btns[id] as Button).text = COPY.text("playtest.offramp.buy.%s" % id, str(PRICE_FALLBACK[id]))
+	for id in FRIEND_IDS:
+		(_friend_btns[id] as Button).text = COPY.text("playtest.offramp.friend.%s" % id, str(FRIEND_FALLBACK[id]))
+	_thanks_email_send.text = COPY.text("playtest.offramp.send", "Send")
 
 
 func _question_keys(milestone: String) -> Array:
@@ -410,6 +662,54 @@ func _clear_edits() -> void:
 		(edit as TextEdit).text = ""
 	if _else_edit:
 		_else_edit.text = ""
+	if _pick_edit:
+		_pick_edit.text = ""
+	if _email_edit:
+		_email_edit.text = ""
+
+
+func _paint_choices() -> void:
+	for id in _price_btns.keys():
+		_paint_choice(_price_btns[id] as Button, str(id) == _price)
+	for id in _friend_btns.keys():
+		_paint_choice(_friend_btns[id] as Button, str(id) == _friend)
+
+
+func _paint_choice(b: Button, on: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_RATE_ON if on else COL_RATE_OFF
+	sb.border_color = COL_BORDER
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sb)
+	b.add_theme_color_override("font_color", Color("100e0c") if on else COL_BODY)
+
+
+func _on_price(id: String) -> void:
+	## A second tap on the same answer clears it.
+	_price = "" if _price == id else id
+	_paint_choices()
+
+
+func _on_friend(id: String) -> void:
+	_friend = "" if _friend == id else id
+	_paint_choices()
+
+
+func _on_thanks_email_send() -> void:
+	if _busy or _mode != "thanks":
+		return
+	if _thanks_email_edit.text.strip_edges() == "":
+		return
+	_busy = true
+	_thanks_status.text = ""
+	send_wanted.emit(build_email_payload())
 
 
 func _paint_rating() -> void:
@@ -447,8 +747,25 @@ func _on_send() -> void:
 func _emit_action(action: String) -> void:
 	if _arm > 0.0 and action == "skip":
 		return
-	if _busy and action == "send":
+	if _busy and action != "skip":
 		return
+	## Keep playing / I'm done never throw away typed answers: send them first,
+	## then go on once the send comes back (see show_result).
+	if _mode == "form" and (action == "keep" or action == "done") and has_unsent_answers():
+		_busy = true
+		_after_send = str(action)
+		_status.add_theme_color_override("font_color", COL_OK)
+		_status.text = COPY.text("playtest.offramp.sending", "Sending your answers first.")
+		send_wanted.emit(build_payload())
+		return
+	## Same on the goodbye: a typed email goes out before Keep playing.
+	if _mode == "thanks" and action == "keep" and _thanks_email_row.visible:
+		var email := _thanks_email_edit.text.strip_edges()
+		if email != "" and email != _email_sent and "email=" + email != _failed_sig:
+			_busy = true
+			_after_send = "keep"
+			send_wanted.emit(build_email_payload())
+			return
 	action_wanted.emit(str(action))
 
 
@@ -467,6 +784,14 @@ func _process(delta: float) -> void:
 		return
 	if _arm > 0.0:
 		_arm -= delta
+	## A send that never answers must not lock the card.
+	if _busy:
+		_busy_t += delta
+		if _busy_t > 20.0:
+			_busy = false
+			_after_send = ""
+	else:
+		_busy_t = 0.0
 
 
 func _input(event: InputEvent) -> void:

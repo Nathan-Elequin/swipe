@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import worker from "./worker.js";
-import { summarizeTelemetry } from "./telemetry-summary.js";
+import { summarizeTelemetry, feedbackAnswers } from "./telemetry-summary.js";
 import { fakeDb, SAMPLE } from "./sample-events.js";
 
 const TOKEN = "test-token";
@@ -247,4 +247,165 @@ test("a run left by closing the tab is recorded when the game next opens", () =>
   assert.equal(soon.runs.closed_tab, 1);
   assert.equal(soon.runs.where_end[0].stopped, 1);
   assert.equal(soon.players.with_run, 1);
+});
+
+test("feedback answers outside the free-text questions reach the issue", async () => {
+  const realFetch = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response(JSON.stringify({ number: 7, html_url: "https://x/7" }), { status: 201 });
+  };
+  try {
+    const res = await worker.fetch(
+      new Request(URL_BASE, {
+        method: "POST",
+        headers: { "X-Swipe-Playtest": TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "offramp",
+          title: "offramp quick",
+          note: "Off-ramp (quick) rating=4",
+          rating: 4,
+          buy_price: "10",
+          tell_friend: "yes",
+          why_this_over_others: "the wheel",
+          email: "a@b.c",
+          nickname: "Pip",
+          contact: "@pip on bluesky",
+          victory_code: "ABYSS-AAAA-BBBB",
+        }),
+      }),
+      { PLAYTEST_TOKEN: TOKEN, GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" }
+    );
+    assert.equal(res.status, 201);
+    for (const want of ["would buy at:** 10", "tell a friend:** yes", "the wheel", "a@b.c", "Pip", "@pip on bluesky", "ABYSS-AAAA-BBBB", "fun (1-5):** 4"]) {
+      assert.ok(sent.body.includes(want), `issue body is missing ${want}`);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("first look and the monster and item tables, from the sample", async () => {
+  const db = await loadedDb();
+  const data = (await call(db, "GET", "?view=telemetry")).data;
+  assert.deepEqual(data.first_look, { loaded: 4, tutorial_done: 1, started_run: 2, finished_run: 2, second_run: 1 });
+  // Goblin was met in three finished runs and ended one; Dragon ended the one it was in.
+  assert.deepEqual(data.monster_ends, [
+    { id: "goblin", tier: 1, met: 3, ended: 1, end_rate: 33.3 },
+    { id: "dragon", tier: 3, met: 1, ended: 1, end_rate: 100 },
+    { id: "skeleton", tier: 0, met: 1, ended: 0, end_rate: 0 },
+  ]);
+  // Only pairings seen at least three times are listed.
+  assert.deepEqual(data.pairs, [{ item: "shield", monster: "goblin", n: 3, lived: 2, survive_rate: 66.7 }]);
+  assert.deepEqual(data.feedback, { sent: 0, answered: 0, buy_tally: [], answers: [] });
+});
+
+test("feedback Sends keep a copy of the buying answers for the dashboard", async () => {
+  const db = await loadedDb();
+  const send = (body) => call(db, "POST", "", body);
+  // No GitHub settings in the test: the Send fails, but the copy is kept first.
+  await send({ kind: "offramp", type: "offramp", milestone: "quick", rating: 4, anon_id: "aaaaaa-player", source: "export",
+    answers: { would_you_buy: "Yes", why_this_over_others: "The soup.", fun: "Lots" } });
+  await send({ kind: "offramp", type: "offramp", milestone: "quick", anon_id: "bbbbbb-player", source: "export",
+    answers: { buy_price: "maybe", over_others: "Short runs" } });
+  await send({ kind: "item", card_id: "net", note: "Net is great", source: "export" });
+  await send({ kind: "item", note: "Editor test", source: "editor", would_buy: "yes" });
+  const data = (await call(db, "GET", "?view=telemetry")).data;
+  assert.equal(data.feedback.sent, 3);
+  assert.equal(data.feedback.answered, 2);
+  assert.deepEqual(data.feedback.answers.map((a) => [a.anon, a.buy, a.why]), [
+    ["bbbbbb", "maybe", "Short runs"],
+    ["aaaaaa", "Yes", "The soup."],
+  ]);
+  assert.deepEqual(data.feedback.buy_tally, [{ answer: "maybe", n: 1 }, { answer: "yes", n: 1 }]);
+  // Feedback is not play: no new players or sessions.
+  assert.equal(data.players.total, 4);
+  assert.equal(data.sessions, 5);
+});
+
+test("buying answers are found under any key that mentions them", () => {
+  assert.deepEqual(feedbackAnswers({ answers: { q_buy: "No", q_why: "Art" } }), { buy: "No", why: "Art" });
+  assert.deepEqual(feedbackAnswers({ price_ok: "$5", why_over_others: "Fast" }), { buy: "$5", why: "Fast" });
+  assert.deepEqual(feedbackAnswers({ answers: { fun: "yes" } }), { buy: "", why: "" });
+  assert.deepEqual(feedbackAnswers({}), { buy: "", why: "" });
+
+// The public board of playtesters: only nickname and progress, only for players with a
+// nickname, newest line per player, no token needed to read it.
+async function board(db) {
+  const res = await worker.fetch(new Request(URL_BASE + "?view=board"), { PLAYTEST_TOKEN: TOKEN, TIER_DB: db });
+  return { status: res.status, data: await res.json() };
+}
+
+const progress = (nickname, areas, filled, hasCode, extra = {}) => ({
+  nickname,
+  areas,
+  cabinets: ["Verdant Hollow", "Crystal Cavern"].map((area, i) => ({ area, have: filled[i] || 0, of: 5 })),
+  has_code: hasCode,
+  ...extra,
+});
+
+const sendBoard = (db, anon, props, opts = {}) =>
+  call(db, "POST", "", {
+    kind: "telemetry",
+    anon_id: anon,
+    session_id: "s-" + anon,
+    source: opts.editor ? "editor" : "export",
+    is_test: Boolean(opts.editor),
+    build: "Web wasm32",
+    events: [{ t: 1, name: "board_progress", props }],
+  });
+
+test("the board shows only nicknamed players, and only their progress", async () => {
+  const db = await loadedDb();
+  await sendBoard(db, "anon-pip", progress("Pip", ["Verdant Hollow"], [3], false));
+  await sendBoard(db, "anon-pip", progress("Pip", ["Verdant Hollow", "Crystal Cavern"], [5, 1], false, { secret: "x" }));
+  await sendBoard(db, "anon-quiet", progress("", ["Verdant Hollow"], [5], false));
+  await sendBoard(db, "anon-gone", progress("Gone", ["Verdant Hollow"], [2], false));
+  await sendBoard(db, "anon-gone", progress("", ["Verdant Hollow"], [2], false));
+  await sendBoard(db, "anon-hero", progress("Hero", ["Verdant Hollow", "Crystal Cavern"], [5, 5], true));
+  await sendBoard(db, "anon-nathan", progress("Nathan", ["Verdant Hollow"], [5], true), { editor: true });
+
+  const res = await worker.fetch(new Request(URL_BASE + "?view=board"), { PLAYTEST_TOKEN: TOKEN, TIER_DB: db });
+  assert.equal(res.status, 200, "no token needed");
+  const { players } = await res.json();
+  assert.deepEqual(players.map((p) => p.nickname), ["Hero", "Pip"]);
+  assert.deepEqual(players[1], {
+    nickname: "Pip",
+    areas: ["Verdant Hollow", "Crystal Cavern"],
+    cabinets: [
+      { area: "Verdant Hollow", have: 5, of: 5 },
+      { area: "Crystal Cavern", have: 1, of: 5 },
+    ],
+    has_code: false,
+  });
+  assert.equal(players[0].has_code, true);
+  const text = JSON.stringify(players);
+  assert.ok(!text.includes("anon-"), "no player ids leak");
+  assert.ok(!text.includes("secret"), "no other fields leak");
+});
+
+test("the board cleans what it is sent", async () => {
+  const db = fakeDb();
+  await sendBoard(db, "anon-x", {
+    nickname: "  A\nvery   long nickname that goes on and on  ",
+    areas: ["Verdant Hollow", 7, ""],
+    cabinets: [{ area: "Verdant Hollow", have: 500, of: "5" }, null],
+    has_code: "yes",
+  });
+  const { status, data } = await board(db);
+  assert.equal(status, 200);
+  assert.equal(data.players.length, 1);
+  const p = data.players[0];
+  assert.ok(p.nickname.length <= 24);
+  assert.ok(!p.nickname.includes("\n"));
+  assert.deepEqual(p.areas, ["Verdant Hollow", "7"]);
+  assert.deepEqual(p.cabinets, [{ area: "Verdant Hollow", have: 99, of: 5 }]);
+  assert.equal(p.has_code, false);
+});
+
+test("an empty board is an empty list", async () => {
+  const { status, data } = await board(fakeDb());
+  assert.equal(status, 200);
+  assert.deepEqual(data, { players: [] });
 });

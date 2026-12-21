@@ -70,7 +70,7 @@ func _source_contracts() -> bool:
 		bad,
 		"keyword_silence_body",
 		kd.find("\"silence\"") >= 0
-		and kd.find("Loses its unique ability for the rest of this Dungeon.") >= 0
+		and kd.find("Loses its unique ability for the rest of this Dungeon") >= 0
 	) or bad
 	bad = _check(bad, "silence_stem", UxStyle.def_id_of("Silence") == "silence" and UxStyle.def_id_of("Silenced") == "silence") or bad
 	bad = _check(bad, "catalog_bola", main.items_by_id.has("bola")) or bad

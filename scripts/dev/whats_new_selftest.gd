@@ -40,6 +40,20 @@ func _boot() -> void:
 		ids[n.get("id", "")] = true
 		for l in n.get("lines", []):
 			_check("a line is short enough to read at a glance: %s" % str(l).left(30), str(l).length() <= 130)
+		for l in n.get("you_asked", []):
+			_check("a you-asked line is short enough: %s" % str(l).left(30), str(l).length() <= 160)
+
+	## --- "You asked. I changed it." section: optional, read from the note's data. ---
+	var asked: Array = CARD.you_asked_lines({"you_asked": [
+		{"change": "The pot shows each pip as it spends it.", "from": "the soup was hard to follow"},
+		"A whole line written by hand.",
+		{"change": "", "from": "no change named, so skipped"},
+		{"change": "No kind of feedback given, so the change stands alone."},
+	]})
+	_check("you-asked: three lines kept", asked.size() == 3)
+	_check("you-asked: change and feedback make one line", asked.size() > 0 and str(asked[0]).contains("the soup was hard to follow") and str(asked[0]).contains("The pot shows each pip"))
+	_check("you-asked: a plain string is shown as written", asked.size() > 1 and str(asked[1]) == "A whole line written by hand.")
+	_check("you-asked: missing or empty means no section", CARD.you_asked_lines({}).is_empty() and CARD.you_asked_lines({"you_asked": []}).is_empty())
 	var key: String = CARD.seen_key(CARD.latest_id())
 	var cabin = main.home_cabin
 

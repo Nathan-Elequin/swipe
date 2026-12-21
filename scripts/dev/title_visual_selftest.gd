@@ -11,6 +11,7 @@ const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
 const GOAL := preload("res://scripts/playtest_goal_icon.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
+const COPY := preload("res://scripts/player_copy.gd")
 
 
 func _init() -> void:
@@ -233,11 +234,21 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 	goal.apply_state(C.TIER_DEEPER, true, false, false)
 	await process_frame
 	failed = _check(rows, failed, "goal.visible_deeper", goal.visible, "") or failed
-	failed = _check(rows, failed, "goal.size", goal.size == Vector2(78, 78), str(goal.size)) or failed
-	## SPI-7: top-right anchors under BuildStamp, clear of Endless plaque band.
+	failed = _check(rows, failed, "goal.size", goal.size == GOAL.SIZE and goal.size.y == 78.0, str(goal.size)) or failed
+	## Docked in the top-right corner under BuildStamp, with the goal in words beside the ring.
 	failed = _check(rows, failed, "goal.anchor.right", is_equal_approx(goal.anchor_left, 1.0) and is_equal_approx(goal.anchor_right, 1.0), "aL=%s aR=%s" % [goal.anchor_left, goal.anchor_right]) or failed
 	failed = _check(rows, failed, "goal.offset.top", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
-	failed = _check(rows, failed, "goal.offset.right", goal.offset_right <= -370.0, str(goal.offset_right)) or failed
+	failed = _check(rows, failed, "goal.offset.right", absf(goal.offset_right + 16.0) <= 1.0, str(goal.offset_right)) or failed
+	var words: Label = goal.find_child("GoalWordsLabel", true, false) as Label
+	## The Cavern goal itself is met only once the deeper goal is reached.
+	goal.apply_state(C.TIER_DEEPER, true, true, false)
+	failed = _check(rows, failed, "goal.words.done", words != null and words.text == COPY.text("playtest.goal.badge_done", "x"), str(words.text if words else "")) or failed
+	goal.apply_state(C.TIER_DEEPER, false, false, false)
+	failed = _check(rows, failed, "goal.words.deeper", words != null and words.text.begins_with("Your goal: ") and words.text.find("Crystal Cavern") >= 0 and words.text.find("\n") < 0, str(words.text if words else "")) or failed
+	goal.set_endless_clear(true)
+	failed = _check(rows, failed, "goal.endless.drops", goal.offset_top >= 140.0, str(goal.offset_top)) or failed
+	goal.set_endless_clear(false)
+	failed = _check(rows, failed, "goal.endless.back", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
 	var ring: TextureRect = goal.find_child("GoalRing", true, false) as TextureRect
 	failed = _check(rows, failed, "goal.ring.tex", ring != null and ring.texture != null and String(ring.texture.resource_path).ends_with("goal_ring_deeper.png"), String(ring.texture.resource_path if ring and ring.texture else "")) or failed
 
@@ -293,7 +304,7 @@ func _check_settings(rows: Array, failed: bool) -> bool:
 	if panel_title:
 		panel_title._audio = audio
 		var toggles: Array = panel_title.toggle_buttons() if panel_title.has_method("toggle_buttons") else []
-		failed = _check(rows, failed, "settings.toggles", toggles.size() == 7, str(toggles.size())) or failed
+		failed = _check(rows, failed, "settings.toggles", toggles.size() == 8, str(toggles.size())) or failed
 		var count_sliders := 0
 		for which in ["Master", "Music", "Ambience", "SFX", "UI"]:
 			var sl = panel_title.volume_slider(which) if panel_title.has_method("volume_slider") else null

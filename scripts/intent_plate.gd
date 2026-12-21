@@ -18,6 +18,7 @@ var _row: HBoxContainer
 var _row2: HBoxContainer
 var _col: VBoxContainer
 var _loop: Control
+var _loop_n: int = 0
 var _badges: Array = []
 var _hits: Array = []
 var _ghost: bool = false
@@ -190,9 +191,11 @@ func _rebuild() -> void:
 		return
 	var show: Array = []
 	var has_loop := false
+	_loop_n = 0
 	for h in _hits:
 		if bool(h.get("loop", false)):
 			has_loop = true
+			_loop_n = int(h.get("loop_n", 0))
 			continue
 		show.append(h)
 	var overflow_n := 0
@@ -332,7 +335,9 @@ func _draw_loop() -> void:
 	if font == null:
 		return
 	var mark := _loop.size * 0.5
-	UxStyle.draw_multi_tag(_loop, mark, "↻", font)
+	## Shark: the repeat chip carries how many swings are coming.
+	var tag: String = "↻%d" % _loop_n if _loop_n >= 1 else "↻"
+	UxStyle.draw_multi_tag(_loop, mark, tag, font)
 
 
 func _hits_sig(hits: Array) -> String:
@@ -342,7 +347,7 @@ func _hits_sig(hits: Array) -> String:
 			int(h.get("n_raw", 0)),
 			1 if bool(h.get("soaked", false)) else 0,
 			1 if bool(h.get("pierce", false)) else 0,
-			1 if bool(h.get("loop", false)) else 0,
+			int(h.get("loop_n", 1)) if bool(h.get("loop", false)) else 0,
 			int(h.get("src_index", -1)),
 		])
 	return "|".join(parts)

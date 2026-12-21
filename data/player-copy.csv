@@ -453,7 +453,7 @@ Map,map.scribble.x,Margin scribble,X = treasure (probably).
 Map,map.stamp.full,Full cabinet stamp hint,cabinet full.
 Map,map.stamp.pencil,Full cabinet stamp hint line 2,{nib|poss} pencil →
 Map,map.start.pin,Start badge title,START HERE
-Map,map.start.sub,Start badge sub,Gatehouse → Verdant Hollow · a normal run
+Map,map.start.sub,Start badge sub,Through the gate. Verdant Hollow first.
 Map,map.subtitle,Held map subtitle,"(Mostly Accurate.) Five bellies, each meaner than the last."
 Map,map.title.spin,Held map title (Spin lock),{grandpa|poss} Map of {mountain}
 Pause,pause.start_over,Escape menu label,Start over

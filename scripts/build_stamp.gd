@@ -1,6 +1,7 @@
 extends RefCounted
 class_name BuildStamp
-## Corner label: the short git commit of this checkout.
+## Corner label: the short git commit of this checkout. The label shows only in
+## editor play (DevFlag); exported builds hide it but keep the number for feedback.
 ## Editor play (F5, and `godot --path`) reads the repo at startup, so a pull
 ## shows up on the next run with no extra command. Exported builds have no
 ## .git folder; they read res://data/build_stamp.txt, which the editor export
@@ -42,6 +43,9 @@ static func attach(parent: Node) -> void:
 	label.offset_right = -8.0
 	label.offset_bottom = 22.0
 	canvas.add_child(label)
+	## Only the authors see it in the corner (Nathan, 2026-12-20). Feedback notes and
+	## play records still carry the number: they read text(), not this label.
+	canvas.visible = DevFlag.on()
 	parent.add_child(canvas)
 
 

@@ -12,10 +12,120 @@ static var _mtime: int = -1
 static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
-		"poison", "spin", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
+		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
 		"gaze", "petrify", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
+		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
 	])
+
+
+## The one keyword word list (audit D04, 2026-12-20). Card text, Nib's lines, the
+## tutorial and the fight log all look words up here, so a word pops up everywhere
+## or nowhere. Each id lists its exact word forms in lower case. Two-word forms are
+## matched before single words ("fully blocking" before "blocking").
+const WORDS := {
+	"any": ["any monster", "any"],
+	"eject": ["eject", "ejects", "ejected", "ejecting"],
+	"enter": ["enter", "enters", "entered", "entering"],
+	"across": ["across"],
+	"bear_trap": ["bear trap", "bear traps"],
+	"move": ["move", "moves", "movement"],
+	"flee": ["flee", "flees", "fled", "fleeing"],
+	"defeated": ["defeat", "defeats", "defeated", "defeating"],
+	"marked": ["mark", "marks", "marked"],
+	"poison": ["poison", "poisons", "poisoned"],
+	"spin": ["spin", "spins", "spun", "spinning"],
+	## Audit D08: "On Spin" is any Spin; "When you Spin me" is a Spin that lands on this monster.
+	"on_spin": ["on spin"],
+	"spin_me": ["when you spin me", "spin me"],
+	"always": ["always"],
+	"swap": ["swap", "swaps", "swapped"],
+	"loaded": ["loaded"],
+	"unplayable": ["unplayable"],
+	"rust": ["rust"],
+	"exhaustion": ["exhaustion"],
+	"bounty": ["bounty", "bounties"],
+	"decay": ["decay", "decayed"],
+	"gaze": ["gaze", "gazes", "gazed"],
+	"petrify": ["petrify", "petrifies", "petrified"],
+	"curse": ["curse", "curses", "cursed"],
+	"shroud": ["shroud", "shrouds", "shrouded"],
+	"silence": ["silence", "silences", "silenced"],
+	"toll": ["toll"],
+	"hex": ["hex"],
+	"beggar": ["beggar"],
+	"neighbor": ["neighbor", "neighbors", "neighboring"],
+	"keep": ["keep"],
+	"attack": ["attack", "attacks", "attacked", "attacking"],
+	"block": ["block", "blocks", "blocked", "blocking", "defend", "defends", "defending"],
+	"bag": ["bag", "bags", "bagged"],
+	"marble": ["marble", "marbles"],
+	"draw": ["draw", "draws"],
+	"transform": ["transform", "transforms", "transformed"],
+	"lifelink": ["lifelink"],
+	"thorns": ["thorns", "thorn"],
+	"overkill": ["overkill"],
+	"fully_blocking": ["fully blocking", "fully block", "fully blocked", "fully blocks"],
+}
+
+static var _word_to_id: Dictionary = {}
+static var _words_sorted: PackedStringArray = PackedStringArray()
+
+
+static func _ensure_words() -> void:
+	if not _word_to_id.is_empty():
+		return
+	var all: Array = []
+	for id in WORDS.keys():
+		for w in WORDS[id]:
+			_word_to_id[str(w)] = str(id)
+			all.append(str(w))
+	## Longest first, so a regex built from the list prefers phrases and long forms.
+	all.sort_custom(func(a, b): return a.length() > b.length() or (a.length() == b.length() and a < b))
+	_words_sorted = PackedStringArray(all)
+
+
+static func words() -> PackedStringArray:
+	## Every word form, longest first.
+	_ensure_words()
+	return _words_sorted
+
+
+static func single_words() -> PackedStringArray:
+	var out := PackedStringArray()
+	for w in words():
+		if w.find(" ") < 0:
+			out.append(w)
+	return out
+
+
+static func phrases() -> PackedStringArray:
+	var out := PackedStringArray()
+	for w in words():
+		if w.find(" ") >= 0:
+			out.append(w)
+	return out
+
+
+static func id_of_word(piece: String) -> String:
+	## Keyword id for a word or a short run of words ("Attack 3", "4 Poison").
+	## Exact form first, then a two-word form inside it, then the first word that is a form.
+	_ensure_words()
+	var low: String = piece.strip_edges().to_lower()
+	if low == "":
+		return ""
+	if _word_to_id.has(low):
+		return str(_word_to_id[low])
+	if low.find(" ") < 0:
+		return ""
+	for ph in phrases():
+		if low.find(ph) >= 0:
+			return str(_word_to_id[ph])
+	for bit in low.split(" ", false):
+		var b: String = bit.strip_edges()
+		if _word_to_id.has(b):
+			return str(_word_to_id[b])
+	return ""
 
 
 static var _checked_ms: int = -100000

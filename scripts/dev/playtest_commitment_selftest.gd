@@ -120,8 +120,13 @@ func _run() -> void:
 	var d_again: Array = c.note_homecoming_settled("loss")
 	failed = _check(rows, failed, "deeper.no_refire", not d_again.has(C.M_DEEPER), "%s" % str(d_again)) or failed
 
-	## Big: enter b5 then end.
+	## Big: entering b5 is not enough; clearing the Shadow Abyss is.
 	c.note_run_start(false, 4)
+	c.note_run_end("dead")
+	var big_entered: Array = c.note_homecoming_settled("loss")
+	failed = _check(rows, failed, "big.not_for_entering", not big_entered.has(C.M_BIG) and not c.reached_big, "%s" % str(big_entered)) or failed
+	c.note_run_start(false, 4)
+	c.note_abyss_cleared()
 	c.note_run_end("leave")
 	var big_fired: Array = c.note_homecoming_settled("win")
 	failed = _check(rows, failed, "big.fires", big_fired.has(C.M_BIG) and c.reached_big, "%s" % str(big_fired)) or failed
@@ -199,11 +204,10 @@ func _run() -> void:
 	## --- Hub public-build hide contract (source) ---
 	var hub_src := FileAccess.get_file_as_string("res://scripts/playtest_hub.gd")
 	failed = _check(rows, failed, "hub.hide_middle_src",
-		hub_src.find("has_feature(\"playtest\")") >= 0
-		and hub_src.find("has_feature(\"editor\")") >= 0
+		hub_src.find("return DevFlag.on()") >= 0
 		and hub_src.find("_btn_mid") >= 0
 		and hub_src.find("middle_progress_allowed") >= 0,
-		"open_hub must hide Middle Progress in exported playtest") or failed
+		"open_hub must hide Middle Progress in every exported build") or failed
 
 	## --- Title menu states (no save / save / after start-over) ---
 	var vis_new: Dictionary = HUB.menu_visibility(false, false)
@@ -234,7 +238,7 @@ func _run() -> void:
 	## Editor may still show Middle Progress; playtest export hides it via middle_progress_allowed().
 	failed = _check(rows, failed, "hub.ui.no_save.ids",
 		ids_new.has("new_game") and ids_new.has("settings") and ids_new.has("feedback")
-		and not ids_new.has("continue") and not ids_new.has("start_over"),
+		and not ids_new.has("continue") and not ids_new.has("start_over") and not ids_new.has("tutorial"),
 		"%s" % str(ids_new)) or failed
 	failed = _check(rows, failed, "hub.ui.no_save.focus",
 		str(hub_ui.call("default_focus_id")) == "new_game", "") or failed
@@ -242,7 +246,7 @@ func _run() -> void:
 	var ids_save: Array = hub_ui.call("visible_action_ids")
 	failed = _check(rows, failed, "hub.ui.save.ids",
 		ids_save.has("continue") and ids_save.has("start_over") and ids_save.has("settings")
-		and ids_save.has("feedback") and not ids_save.has("new_game"),
+		and ids_save.has("feedback") and ids_save.has("tutorial") and not ids_save.has("new_game"),
 		"%s" % str(ids_save)) or failed
 	failed = _check(rows, failed, "hub.ui.save.focus",
 		str(hub_ui.call("default_focus_id")) == "continue", "") or failed
@@ -550,6 +554,8 @@ func _run() -> void:
 	var discord_btn = win.get("_btn_discord")
 	failed = _check(rows, failed, "victory.discord_disabled_empty",
 		discord_btn != null and bool(discord_btn.disabled), "") or failed
+	failed = _check(rows, failed, "victory.discord_hidden_empty",
+		discord_btn != null and not bool(discord_btn.visible), "") or failed
 	var soon := str(discord_btn.text) if discord_btn else ""
 	failed = _check(rows, failed, "victory.discord_soon_label",
 		soon.find("soon") >= 0 or soon == COPY.text("playtest.victory.discord_soon", "Discord link coming soon"), soon) or failed

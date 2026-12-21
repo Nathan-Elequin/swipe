@@ -124,13 +124,13 @@ static func fallback(key: String) -> String:
 		"nib.coach.late_boss":
 			return "Red background means Boss. Every Boss breaks a rule. Hover it and read before you go near."
 		"nib.coach.late_moves":
-			return "Those arrows are Moves. A Move steps you to a neighbor without a Spin, so you pick the fight. Three per dungeon."
+			return "Those arrows are Moves. A Move steps you to a neighbor without a Spin, so you pick the fight. What you don't spend comes with you."
 		"nib.coach.no_hover":
 			return "A tip, free of charge: hover a monster before you Spin. Every one of them has a trick."
 		"nib.coach.no_block":
 			return "You're taking every hit on the chin. The blue items give Block. Block soaks a swing, then it's gone at the next Spin."
 		"nib.coach.no_move":
-			return "See those arrows? A Move steps you to a neighbor without a Spin. Three per dungeon, and you haven't spent one."
+			return "See those arrows? A Move steps you to a neighbor without a Spin. You haven't spent one yet."
 		"nib.coach.no_undo":
 			return "Used the wrong thing? Undo takes it back, right up until something is Defeated."
 		"nib.coach.big_choice":

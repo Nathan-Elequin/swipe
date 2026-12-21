@@ -12,7 +12,10 @@ const MARGIN := 8.0
 const LOG_W := 240.0
 const LOG_BTN_GAP := 8.0
 const LOG_BTN_Y := 116.0
-const LOG_Y := 154.0
+## Log and ? are at least this tall and wide: a fingertip-sized target.
+const TOUCH_MIN := 44.0
+## Just under the 44-tall Log button.
+const LOG_Y := 166.0
 const CALLOUT_RIGHT_MARGIN := 12.0
 const ARROW_CALLOUT_GAP := 16.0
 ## Retired #199 left-nudge. Wheel / arrows / hotbar are dead-centered now.

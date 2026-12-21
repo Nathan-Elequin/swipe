@@ -43,5 +43,5 @@ static func fallback(kind: String) -> String:
 		"boss_blocked":
 			return "Boss blocked!"
 		"last_heart":
-			return "Cleared on your last heart!"
+			return "Cleared on 1 HP!"
 	return ""

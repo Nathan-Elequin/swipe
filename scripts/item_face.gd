@@ -31,7 +31,7 @@ const FACE_DIR := "res://assets/ui/icons/face/"
 const PIP_DIR := "res://assets/ui/icons/pips/"
 
 ## Shared icons that stay at their existing paths (not redesigned here).
-const HEART := "res://assets/ui/hub/heart_full.png"
+const HEART := preload("res://scripts/ui/hearts.gd").FULL
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 ## Shark-style looping Attack (starburst + cream loop arrow). Wheel / Take use the same family.
 const BURST_LOOP := "res://assets/ui/icons/atk_burst_loop_s24_2x.png"

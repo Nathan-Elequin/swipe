@@ -917,7 +917,7 @@
 				"review"
 			],
 			"log_hint": "Spin again, random item",
-			"mode_pool": "adventure",
+			"mode_pool": "all",
 			"name": "Smoke Bomb",
 			"notes": "",
 			"ops": {},
@@ -927,7 +927,7 @@
 			"reminder": "",
 			"review": "polish",
 			"review_note": "",
-			"status": "todo",
+			"status": "live",
 			"tier": 1
 		},
 		{
@@ -2777,7 +2777,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die. When Discarded or Transformed, gain a copy of this.",
+			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2785,8 +2785,8 @@
 			"card_color": "egg",
 			"contradiction_ids": [],
 			"count": 0,
-			"explainer": "−1 / Item Use  Die at 0. Discard/Transform: copy.",
-			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
+			"explainer": "−1 / Item Use  Die at 0",
+			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "toll",
@@ -2811,7 +2811,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Unplayable countdown. 0 = Die. Discard/Transform copies.",
+			"log_hint": "Unplayable countdown. 0 = Die.",
 			"mode_pool": "all",
 			"name": "Toll",
 			"notes": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",
@@ -6968,7 +6968,7 @@
 			"atk_base": 6,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Hoarder",
+			"call_name": "Cheap Habit",
 			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
@@ -8760,7 +8760,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick.",
+			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick. Never an item whose use would drop you to 0 HP (HP cost, Lucky Nickel's bad side, Scary Mask facing lethal, or any Toll at 1); if every item would, she uses none (scripts/forced_use_rules.gd).",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "oligarch",
@@ -8848,7 +8848,7 @@
 				"dev": false,
 				"hide": false
 			},
-			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off.",
+			"flow": "On a real Spin onto me, if I am not silenced: force a player Move to the living enemy with the highest current (buffed) Attack. Ties pick at random. Path is shortest; if two paths tie, go clockwise. Forced Move triggers Bear Trap and other arrival effects. Grappling Hook and Damsel neighbors do not pay this Spin trigger. Quiet Bell turns this off. While I live, a purple arrow over the target seat shows where I will send you; a tie is rolled once and kept, so the arrow and the Move agree.",
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "imp",

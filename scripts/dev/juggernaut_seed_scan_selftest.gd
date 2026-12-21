@@ -129,7 +129,7 @@ func _campaign_seed_roster(catalog: Dictionary) -> Array:
 		if not ModePool.allows(card, ModePool.ADVENTURE):
 			continue
 		var cid := str(card.get("id", ""))
-		if cid == "" or cid == "smoke_bomb" or BucketRules.is_always_starter_id(cid):
+		if cid == "" or BucketRules.is_always_starter_id(cid):
 			continue
 		if BucketRules.is_token(card):
 			continue

@@ -10,6 +10,9 @@ signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KEYWORD_DEFS := preload("res://scripts/keyword_defs.gd")
+const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
+## The shared pop-up look: paper in a wooden frame, plank buttons.
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
 
 const CARD_SIZE := Vector2(940.0, 836.0)
 const PARCH := Color("e9dcc0")
@@ -25,7 +28,7 @@ const BASICS: Array = [
 	["rules.block", "Block lasts until your next Spin, then it is gone."],
 	["rules.leave", "A monster that has Attacked is Defeated and leaves, the same as one you killed."],
 	["rules.next_spin", "Defeating a monster triggers the next Spin right away. Check who is left first."],
-	["rules.moves", "You get 3 Moves per dungeon. A Move steps to a neighbor without a Spin."],
+	["rules.moves", "You start with 4 Moves. Unspent Moves come with you. A Move steps to a neighbor without a Spin."],
 	["rules.keep", "A Kept item is spent for now and comes back after your next Spin."],
 	["rules.hand", "Your hand holds 10 items."],
 	["rules.undo", "Undo takes back the items you used this turn. It stops working once a monster is Defeated."],
@@ -50,6 +53,8 @@ var _page: String = "basics"
 var house_rule: String = ""
 var _was_paused: bool = false
 var _built: bool = false
+## True from the moment it is asked to close until the close tween hides it.
+var _closing: bool = false
 
 
 static func basics_lines() -> Array[String]:
@@ -94,13 +99,8 @@ func setup() -> void:
 	add_child(_dim)
 
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PARCH
-	sb.border_color = PARCH_EDGE
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(28)
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", PARCHMENT.paper_style())
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.custom_minimum_size = CARD_SIZE
 	_panel.offset_left = -CARD_SIZE.x * 0.5
@@ -157,28 +157,14 @@ func setup() -> void:
 
 func _make_button() -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 46)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 20)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("8a5a2e") if state != "hover" else Color("a06c38")
-		if state == "disabled":
-			sb.bg_color = Color("4a341c")
-		sb.border_color = Color("3a2414")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.set_content_margin_all(8)
-		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", Color("f6ead0"))
-	b.add_theme_color_override("font_hover_color", Color("fff6dc"))
-	b.add_theme_color_override("font_disabled_color", Color("f3dc9a"))
+	## The tab you are on is disabled: the plank shows pressed in.
+	PARCHMENT.dress_button(b, 200.0)
 	return b
 
 
 func is_open() -> bool:
-	return visible
+	return visible and not _closing
 
 
 func page() -> String:
@@ -191,19 +177,25 @@ func body_text() -> String:
 
 func open_card(start_page: String = "basics") -> void:
 	setup()
-	if visible:
+	if visible and not _closing:
 		return
-	_was_paused = get_tree().paused
+	if not _closing:
+		_was_paused = get_tree().paused
+	_closing = false
 	get_tree().paused = true
 	visible = true
 	move_to_front()
 	show_page(start_page)
+	SCREEN_FADE.pop_open(self, self, _panel)
 
 
 func close_card() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
-	visible = false
+	_closing = true
+	SCREEN_FADE.pop_close(self, self, _panel, func() -> void:
+		_closing = false
+	)
 	get_tree().paused = _was_paused
 	closed.emit()
 
@@ -239,7 +231,7 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _closing:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

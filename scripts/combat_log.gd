@@ -5,6 +5,7 @@ signal hover_changed(highlight: Dictionary)
 
 const UX := preload("res://scripts/ux_style.gd")
 const KEYWORD_STACK := preload("res://scripts/keyword_stack.gd")
+const LOG_WORDS := preload("res://scripts/ui/log_words.gd")
 
 const TAG := {
 	"on_click": {"hex": "#E8C36A", "tag": "You"},
@@ -16,8 +17,8 @@ const TAG := {
 	"on_place": {"hex": "#A3BE8C", "tag": "Placed"},
 	"on_bribe": {"hex": "#D19A66", "tag": "Bribe"},
 	"var": {"hex": "#C9A0FF", "tag": ""},
-	"atk": {"hex": "#E06C75", "tag": "ATK"},
-	"blk": {"hex": "#6BB3D9", "tag": "BLK"},
+	"atk": {"hex": "#E06C75", "tag": "Hit"},
+	"blk": {"hex": "#6BB3D9", "tag": "Block"},
 	"hp": {"hex": "#E8A0A0", "tag": "HP"},
 	"discard": {"hex": "#8A8178", "tag": "Gone"},
 	"keep": {"hex": "#A3BE8C", "tag": "Kept"},
@@ -121,6 +122,13 @@ func begin_proc(data: Dictionary) -> void:
 
 
 func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
+	## Players read plain sentences. The plain-text record (`_plain`, read by F2 feedback
+	## and the self-tests) keeps the game's own shorthand line.
+	var raw: String = _web_safe(msg)
+	msg = LOG_WORDS.plain(kind, msg)
+	if msg == "":
+		_plain.append(raw)
+		return
 	msg = _web_safe(msg)
 	if kind == "on_item_use" and not _stack.is_empty():
 		var host: VBoxContainer = _host()
@@ -133,7 +141,7 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 	_trim()
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
-	var line: String = ("%s %s" % [tag, _strip_bb(msg)]).strip_edges()
+	var line: String = ("%s %s" % [tag, _strip_bb(raw)]).strip_edges()
 	if line != "":
 		_plain.append(line)
 	# PR-A #38: new row slides 12px from left + 0.12 fade + 0.2s gold flash on key words.
@@ -472,8 +480,9 @@ func _paint(raw: String) -> String:
 
 
 func _link_kws(t: String) -> String:
+	## Same one keyword list as cards and Nib (KeywordDefs.WORDS). A bare "any" stays plain.
 	var rx := RegEx.new()
-	if rx.compile("(?i)\\b(fleeing|flees|fled|flee|spinning|spins|spun|spin|always|unplayable|rust|poison|decay|shroud|toll|hex|beggar|marked|defeated|across|move|eject|gaze|petrify|curse|loaded|swap|neighbors|neighboring|neighbor|keep|attacks|attacking|attacked|attack)\\b") != OK:
+	if rx.compile("(?i)\\b(%s)\\b" % "|".join(KeywordDefs.words())) != OK:
 		return t
 	var hits: Array = rx.search_all(t)
 	var out := t
@@ -481,7 +490,7 @@ func _link_kws(t: String) -> String:
 		var m: RegExMatch = hits[i]
 		var piece: String = m.get_string()
 		var id: String = UX.def_id_of(piece)
-		if id == "":
+		if id == "" or piece.strip_edges().to_lower() == "any":
 			continue
 		var shown_word: String = piece
 		if id == "always":
@@ -637,3 +646,42 @@ func _scroll_end() -> void:
 	tw.tween_method(func(v: float) -> void:
 		_set_scroll(int(round(v)))
 	, float(scroll_vertical), float(target), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The rows as players see them, oldest first: [{"text", "depth", "head"}]. A capsule's
+## title is a head row; its nested rows sit one depth deeper. The defeat screen reads this
+## so the fight can be read after the blackout. `max_n` > 0 keeps only the newest rows.
+func shown_lines(max_n: int = 0) -> Array:
+	var out: Array = []
+	if _col != null:
+		for c in _col.get_children():
+			_collect_shown(c, 0, out)
+	if max_n > 0 and out.size() > max_n:
+		out = out.slice(out.size() - max_n)
+	return out
+
+
+func _collect_shown(n: Node, depth: int, out: Array) -> void:
+	if n == null or n.is_queued_for_deletion():
+		return
+	if n.has_meta("kids"):
+		var kids: Variant = n.get_meta("kids")
+		if kids is Node and is_instance_valid(kids):
+			var title: String = str((kids as Node).get_meta("title", "")).strip_edges()
+			if title != "":
+				out.append({"text": title, "depth": depth, "head": true})
+			for ch in (kids as Node).get_children():
+				_collect_shown(ch, depth + 1, out)
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for ch in n.get_children():
+		if ch is Label:
+			var t: String = (ch as Label).text.strip_edges()
+			if t != "" and t != ">":
+				parts.append(t)
+		elif ch is RichTextLabel:
+			var b: String = (ch as RichTextLabel).get_parsed_text().strip_edges()
+			if b != "":
+				parts.append(b)
+	if not parts.is_empty():
+		out.append({"text": " ".join(parts), "depth": depth, "head": false})

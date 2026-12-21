@@ -8,6 +8,8 @@ signal play_in_done
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const DEV := preload("res://scripts/dev_flag.gd")
+const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
@@ -31,6 +33,8 @@ const CAMPAIGN_BIOME_IDS := ["b1", "b2", "b3", "b4", "b5"]
 const CHROME_Z := 50
 const LETTER_H := 72.0
 const LETTER_SLIDE_S := 0.20
+## An area already arrived in once: one page, one click goes in, or it goes in by itself.
+const AGAIN_HOLD_S := 3.0
 
 var _root: Control
 var _letter_top: ColorRect
@@ -41,6 +45,8 @@ var _ambient_host: Node2D
 var _narration: Label
 var _cue_leaf: TextureRect
 var _cue_label: Label
+## Hold to skip every page at once (top-right ring). A tap still turns one page.
+var _hold_skip
 var _chrome_biome: Label
 var _chrome_dungeon: Label
 var _chrome_delves: Label
@@ -67,6 +73,9 @@ var _page_swap_busy: bool = false
 var _art_override: String = ""
 var _art_modulate: Color = Color.WHITE
 var _portal_cutscene_skip: bool = false
+## ctx "seen_before": this area's arrival has been shown before (main.gd remembers it).
+var _seen_before: bool = false
+var _skip_all: bool = false
 var _nib_line_keys: PackedStringArray = PackedStringArray()
 
 
@@ -83,6 +92,8 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	var mod_v: Variant = _ctx.get("art_modulate", Color.WHITE)
 	_art_modulate = mod_v as Color if mod_v is Color else Color.WHITE
 	_portal_cutscene_skip = bool(_ctx.get("portal_cutscene_skip", false))
+	_seen_before = bool(_ctx.get("seen_before", false))
+	_skip_all = false
 	_nib_line_keys = PackedStringArray()
 	var raw_lines: Variant = _ctx.get("nib_lines", [])
 	if typeof(raw_lines) == TYPE_ARRAY or typeof(raw_lines) == TYPE_PACKED_STRING_ARRAY:
@@ -96,6 +107,8 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_page_index = 0
 	_page_swap_busy = false
 	_build()
+	if _hold_skip != null:
+		_hold_skip.arm()
 	_root.modulate.a = 0.0
 	visible = true
 	_prepare_letterbox_in()
@@ -120,6 +133,8 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_in_tween.set_ease(Tween.EASE_IN_OUT)
 	_in_tween.tween_property(_root, "modulate:a", 1.0, 0.4 if _art_override != "" else 0.35)
 	_in_tween.finished.connect(_on_play_in_tween_finished, CONNECT_ONE_SHOT)
+	if _seen_before and get_tree() != null:
+		get_tree().create_timer(AGAIN_HOLD_S, true, false, true).timeout.connect(_dismiss_from_input)
 	await play_in_done
 
 
@@ -276,12 +291,15 @@ static func narration_page_key(biome_name: String, page: int) -> String:
 
 
 ## Ordered page texts for a biome. Prefers .p1/.p2/.p3; legacy single key is fallback only.
+## A page left blank in the script editor is skipped, so an area can arrive in one or two lines.
 static func narration_pages_for_name(biome_name: String) -> PackedStringArray:
 	var pages := PackedStringArray()
 	for i in range(1, 4):
 		var key := narration_page_key(biome_name, i)
 		if PLAYER_COPY.has_key(key):
-			pages.append(PLAYER_COPY.text(key, ""))
+			var line: String = PLAYER_COPY.text(key, "")
+			if line.strip_edges() != "":
+				pages.append(line)
 	if pages.is_empty():
 		var legacy := narration_key_for_name(biome_name)
 		if PLAYER_COPY.has_key(legacy):
@@ -421,8 +439,8 @@ func _request_skip() -> void:
 		if _root != null and is_instance_valid(_root):
 			_root.modulate.a = 1.0
 		_finish_play_in()
-	## Portal cutscene: one click skips the rest of splash pages → reveal path.
-	if _portal_cutscene_skip:
+	## Portal cutscene, or an area seen before: one click skips the rest of the pages.
+	if _portal_cutscene_skip or _seen_before or _skip_all:
 		_dismiss_from_input()
 		return
 	if _pages.size() > 0 and _page_index < _pages.size() - 1:
@@ -436,6 +454,8 @@ func _dismiss_from_input() -> void:
 		return
 	_skipped = true
 	_dismissed_emitted = true
+	if _hold_skip != null:
+		_hold_skip.disarm()
 	if _in_tween != null and is_instance_valid(_in_tween):
 		_in_tween.kill()
 		_in_tween = null
@@ -493,6 +513,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _is_skip_event(event):
 		get_viewport().set_input_as_handled()
+		## Esc skips the whole arrival, every page, any time.
+		_skip_all = event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE
 		_request_skip()
 
 
@@ -636,12 +658,24 @@ func _build() -> void:
 	_chrome_box.z_index = CHROME_Z
 	_root.add_child(_chrome_box)
 
+	## One wood plate: the area name, with "Dungeon N" written small under it.
+	## (Two loose boxes in the corner read like test readouts.)
+	var plate_col := VBoxContainer.new()
+	plate_col.name = "TitleCol"
+	plate_col.add_theme_constant_override("separation", 0)
+	plate_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chrome_biome = _chrome_label(true)
-	_chrome_box.add_child(_wrap_plate(_chrome_biome, true))
+	plate_col.add_child(_chrome_biome)
 	_chrome_dungeon = _chrome_label(false)
-	_chrome_box.add_child(_wrap_plate(_chrome_dungeon, false))
+	_chrome_dungeon.name = "DungeonLine"
+	plate_col.add_child(_chrome_dungeon)
+	_chrome_box.add_child(_wrap_plate(plate_col, true))
+	## Trip count: author-only readout. Hidden in player builds, kept for the editor.
 	_chrome_delves = _chrome_label(false)
-	_chrome_box.add_child(_wrap_plate(_chrome_delves, false))
+	var count_plate := _wrap_plate(_chrome_delves, false)
+	count_plate.name = "TripCountPlate"
+	count_plate.visible = DEV.on()
+	_chrome_box.add_child(count_plate)
 
 	_narration_bar = Panel.new()
 	_narration_bar.name = "NarrationBar"
@@ -718,6 +752,18 @@ func _build() -> void:
 	_cue_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cue_row.add_child(_cue_label)
 
+	_hold_skip = HOLD_SKIP.new()
+	_hold_skip.name = "HoldSkip"
+	_hold_skip.z_as_relative = false
+	_hold_skip.z_index = CHROME_Z
+	_root.add_child(_hold_skip)
+	_hold_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_hold_skip.offset_left = -CUE_RIGHT - HOLD_SKIP.SIZE.x
+	_hold_skip.offset_right = -CUE_RIGHT
+	_hold_skip.offset_top = 20.0
+	_hold_skip.offset_bottom = 20.0 + HOLD_SKIP.SIZE.y
+	_hold_skip.completed.connect(_dismiss_from_input)
+
 	_apply_copy()
 	_layout_narration_bar()
 	_start_leaf_bob()
@@ -737,9 +783,12 @@ func _apply_copy() -> void:
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
 	if _chrome_delves:
-		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Delves: %s" % delves_n)
+		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Outings: %s" % delves_n)
 	if _cue_label:
-		_cue_label.text = PLAYER_COPY.text("splash.chrome.continue", "click anytime")
+		if _seen_before:
+			_cue_label.text = PLAYER_COPY.text("splash.chrome.again", "click to go in")
+		else:
+			_cue_label.text = PLAYER_COPY.text("splash.chrome.continue", "click anytime")
 	## Package D portal/shortcut: explicit Nib keys. Else biome .p1/.p2/.p3 pages.
 	if _nib_line_keys.size() > 0:
 		_pages = PackedStringArray()
@@ -756,6 +805,9 @@ func _apply_copy() -> void:
 				_pages.append(line)
 	else:
 		_pages = narration_pages_for_name(biome_name)
+	## Been here before: the first page is enough.
+	if _seen_before and _pages.size() > 1:
+		_pages = _pages.slice(0, 1)
 	if _page_index < 0 or (_pages.size() > 0 and _page_index >= _pages.size()):
 		_page_index = 0
 	if _narration:
@@ -862,7 +914,7 @@ func _chrome_label(plate: bool) -> Label:
 	return lab
 
 
-func _wrap_plate(lab: Label, plate: bool) -> PanelContainer:
+func _wrap_plate(lab: Control, plate: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
