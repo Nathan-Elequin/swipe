@@ -22,6 +22,7 @@ If two files disagree about a card, `catalog.json` is right.
 | `cabin-layout.json` | Where things sit in the cabin rooms | The cabin layout editor | The cabin |
 | `tutorial-desk.json` | Tutorial desk settings | The tutorial desk tool | The tutorial |
 | `content-board.json`, `author-locks.json`, `recent-edits.json`, `editor-pending.json` | The editors' own bookkeeping: card board, which text is locked, the recent-edits list, unsaved work | The in-game editors | The in-game editors |
+| `handout-codes.json` | Lockbox codes Nathan hands out (a card early), as fingerprints only | `tools/codes/add_handout_code.py` | The cabin lockbox |
 | `playtest-links.json`, `playtest-inbox.json` | Where feedback goes; the local inbox | By hand; the feedback tools | The feedback button and tools |
 | `playtested-by.json` | The names under "Playtested by" on the title screen's Credits card. Empty until Nathan fills it | By hand (Nathan) | The Credits card |
 | `build_stamp.txt` | The build number. Not tracked; written at export | The export step | The corner stamp, feedback, the "What's new" card |

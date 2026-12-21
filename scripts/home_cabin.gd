@@ -42,6 +42,7 @@ const LEVER_PROGRESS := preload("res://scripts/lever_progress.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const BRAG := preload("res://scripts/cabin/brag_meter.gd")
+const HANDOUT_CODES := preload("res://scripts/cabin/handout_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
@@ -5868,9 +5869,13 @@ func _on_cheat_code_submitted(code: String) -> void:
 		"entries": _cheat_code_entries(),
 	}
 	var res: Dictionary = CHEAT_CODES.apply(str(code), ctx)
+	## G14: not a tester code? Try the codes Nathan hands out (a card early, say).
+	if not bool(res.get("ok", false)) and str(res.get("id", "")) == "":
+		ctx["items_by_id"] = items_by_id
+		res = HANDOUT_CODES.apply(str(code), ctx, HANDOUT_CODES.load_rows())
 	if not bool(res.get("ok", false)):
 		if _cheat_modal:
-			if bool(res.get("skipped", false)):
+			if bool(res.get("skipped", false)) or bool(res.get("status", false)):
 				_cheat_modal.show_status_key(str(res.get("toast_key", "cabin.dev.code.wrong")))
 			else:
 				_cheat_modal.show_wrong()

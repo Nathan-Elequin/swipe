@@ -281,6 +281,7 @@ check_gd web_music_loop_selftest.gd WEB_MUSIC_LOOP_OK                         # 
 check_gd cheat_codes_selftest.gd                    # cabin 5-digit cheat codes
 check_gd cheat_codes_selftest.gd                    # cabin 3-digit cheat codes
 check_gd brag_meter_selftest.gd BRAG_METER_OK strict   # Brag-o-Meter rows, real monster pool, Lantern
+check_gd handout_codes_selftest.gd HANDOUT_CODES_OK  # lockbox codes Nathan hands out (a card early)
 check_gd fx_oneshot_pool_selftest.gd                # FxOneShot recycle pool
 check_gd web_slash_reaction_budget_selftest.gd WEB_SLASH_REACTION_BUDGET_OK   # refresh coalescing under slash/reactions
 check_gd held_map_web_budget_selftest.gd HELD_MAP_WEB_BUDGET_OK               # Grandpa's Map web budget (4.7 can abort after OK)
