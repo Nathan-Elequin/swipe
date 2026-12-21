@@ -4660,16 +4660,17 @@ func _campaign_roll_deal() -> Dictionary:
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var loop_n: int = CAMPAIGN_SHELL.biomes_of(_campaign.rules).size()
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
+	var deal: Dictionary
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
 		## Each time round, Endless quietly promotes one more monster a rank (no mark on screen).
-		return CAMPAIGN_SHELL.endless_promote(
+		deal = CAMPAIGN_SHELL.endless_promote(
 			_campaign.rules, _campaign.state, rows,
 			CAMPAIGN_SHELL.compose(_campaign.rules, rng, rows, mix_id, seen), rng
 		)
-	return CAMPAIGN_SHELL.consume_next_run_deal(
-		_campaign.rules, _campaign.state, rows, biome, rng
-	)
+	else:
+		deal = CAMPAIGN_SHELL.consume_next_run_deal(_campaign.rules, _campaign.state, rows, biome, rng)
+	return CAMPAIGN_SHELL.will_rig(_campaign.rules, _campaign.state, rows, deal)
 
 
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
@@ -4765,7 +4766,7 @@ func _campaign_card_ok(card: Dictionary) -> bool:
 	if not _campaign_card_base_ok(card):
 		return false
 	var pool := CAMPAIGN_SHELL.pool_for_bucket(_campaign.rules, BucketRules.of_card(card))
-	return CAMPAIGN_SHELL.mill_pool_open(_campaign.rules, _campaign.state, pool)
+	return CAMPAIGN_SHELL.card_open(_campaign.rules, _campaign.state, str(card.get("id", "")), pool)
 
 
 func _campaign_item_entries() -> Array:
@@ -5533,6 +5534,7 @@ func _delve_continue() -> void:
 	_delve_busy = true
 	## Past this door the only way back is to win through: no save to fall back on.
 	_descent_save_clear()
+	_will_soup_served()
 	var splash = null
 	var endless_run := false
 	if _campaign_on and _campaign != null:
@@ -5612,6 +5614,9 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_done = false
 	_soup_cooking = false
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
+	## Before the deal: a new monster is in the very next dungeon.
+	_will_reveal()
+	_soup_news = _will_soup_news()
 	_campaign_deal_ahead()
 	_rest_top_up()
 
@@ -5712,6 +5717,7 @@ func _soup_ctx() -> Dictionary:
 		"room": HAND_LIMIT - opening - hotbar.size(),
 		"utility": _soup_utility_ids().size() >= 2,
 		"downgrade": weaker,
+		"news": 0 if _soup_news.is_empty() else _will_item_rank(str(_soup_news[0])),
 	}
 
 
@@ -5893,7 +5899,11 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 			_sync_soup_room()
 		_:
 			var utility: bool = str(order.get("kind", "")) == SOUP_RULES.KIND_UTILITY
-			var offer: Array = _soup_utility_pair() if utility else _delve_draw_pair(int(order.get("rank", 1)))
+			var offer: Array = []
+			if bool(order.get("news", false)):
+				offer = _will_soup_offer(int(order.get("rank", 1)))
+			else:
+				offer = _soup_utility_pair() if utility else _delve_draw_pair(int(order.get("rank", 1)))
 			if offer.is_empty():
 				return
 			var cards: Array = []
@@ -11872,10 +11882,63 @@ func _will_plan() -> Array:
 	return _will_plan_cache
 
 
+## New items the pot in this rest room offers first.
+var _soup_news: Array = []
+
+
+## Open the cards of every notch the points now cover. Only in a rest room or at the end
+## of an outing, never mid-fight.
+func _will_reveal() -> void:
+	if not _will_live():
+		return
+	var due: Array = WILL_RULES.reveal_due(_outing["will"], _will_plan())
+	if due.is_empty():
+		return
+	_will_save()
+	for notch in due:
+		_log("var", "Grandpa's Will: %s, %s" % [str(notch["items"]), str(notch["monsters"])])
+
+
+func _will_soup_news() -> Array:
+	if not _will_live():
+		return []
+	var ranks := {}
+	for id in _outing["will"]["fresh"]:
+		## Curses, tokens and monsters have no item rank here.
+		var rank: int = _will_item_rank(str(id))
+		if rank > 0 and (runtime.get("items", []) as Array).has(id):
+			ranks[str(id)] = rank
+	return WILL_RULES.soup_news(_outing["will"], ranks)
+
+
+## The pot's first pick: the new item, next to another new one or any item of its rank.
+func _will_soup_offer(rank: int) -> Array:
+	var out: Array = []
+	for id in _soup_news:
+		var it: Dictionary = _make_item(str(id))
+		_stamp_pack(it, _pack_tier_for(str(id), items_by_id, 1), "draft")
+		out.append(it)
+	if out.size() == 1:
+		for other in _delve_draw_pair(rank):
+			if str(other.get("card_id", "")) != str(out[0].get("card_id", "")):
+				out.append(other)
+				break
+	return out
+
+
+## Walked on: those had their turn. Not before, so coming back to the room deals them again.
+func _will_soup_served() -> void:
+	if _will_live() and not _soup_news.is_empty():
+		WILL_RULES.mark_served(_outing["will"], _soup_news)
+		_will_save()
+	_soup_news = []
+
+
 func _will_begin() -> void:
 	if not WILL_RULES.is_on(_campaign.rules):
 		return
 	_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
+	WILL_RULES.catch_up(_outing["will"], _will_plan())
 	_outing["will_from"] = {}
 	_outing["will_used"] = [] ## items used in this dungeon
 	_outing["will_blocks"] = [] ## monsters already paid for a full Block
@@ -11961,6 +12024,7 @@ func _will_close(home: bool) -> void:
 			var id: String = str(it.get("card_id", ""))
 			_will_note("home", WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id)))
 	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
+	_will_reveal()
 
 
 ## Write the outing into the journal. Runs once per outing, from the two places every

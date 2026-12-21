@@ -6,6 +6,7 @@ extends SceneTree
 
 const W := preload("res://scripts/will_rules.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
+const SOUP := preload("res://scripts/soup_rules.gd")
 const BUCKETS := preload("res://scripts/bucket_rules.gd")
 
 var failed := false
@@ -83,24 +84,51 @@ func _init() -> void:
 	will = W.blank()
 	var first_item: String = str(plan[0].items[0])
 	var first_monster: String = str(plan[0].monsters[0])
-	_check("a new card starts shut", not W.card_open(rules, will, plan, first_item, "b2"))
-	_check("the first set is open", W.card_open(rules, will, plan, "shield", "b1"))
+	_check("a new card starts shut", not W.card_open(rules, will, first_item, "b2"))
+	_check("the first set is open", W.card_open(rules, will, "shield", "b1"))
 	_check("nothing is due at 0", W.reveal_due(will, plan).is_empty())
 	_check("the first promise tops up", W.keep_first_promise(will, plan) == int(plan[0].cost))
 	_check("and reveals one notch", W.reveal_due(will, plan).size() == 1 and W.reveal_due(will, plan).is_empty())
 	_check("the promise is kept once", W.keep_first_promise(will, plan) == 0)
-	_check("its cards are open and New", W.card_open(rules, will, plan, first_item, "b2") and (will.fresh as Array).has(first_item) and (will.fresh as Array).has(first_monster))
+	_check("its cards are open and New", W.card_open(rules, will, first_item, "b2") and (will.fresh as Array).has(first_item) and (will.fresh as Array).has(first_monster))
 	_check("first meeting pays 1, once", W.meet(rules, will, first_monster) == 1 and W.meet(rules, will, first_monster) == 0)
 	_check("first use pays 1, once", W.use(rules, will, first_item) == 1 and W.use(rules, will, first_item) == 0)
 	_check("the opening set is not news", W.meet(rules, will, "wizard") == 0 and W.use(rules, will, "shield") == 0)
 	_check("neither is New any more", (will.fresh as Array).is_empty())
-	_check("areas wait for their gold notch", W.area_open(rules, will, plan, "b1") and not W.area_open(rules, will, plan, "b2"))
+	## --- New cards on their way. ---
+	var rows: Array = [{"id": "old1", "tier": 1}, {"id": "old2", "tier": 1}, {"id": "elite", "tier": 2}, {"id": "new1", "tier": 1, "contra": ["old2"]}, {"id": "new2", "tier": 1}, {"id": "newboss", "tier": 3}, {"id": "boss", "tier": 3}]
+	var news: Dictionary = W.blank()
+	news.fresh = ["new1", "newboss"]
+	var got: Dictionary = W.rig_deal(news, ["old1", "old2", "elite", "boss"], rows)
+	_check("a new Minion takes a Minion's place, but not beside one it may not meet", got.ids == ["old1", "new1", "elite", "boss"] and got.swaps == {"new1": "old2"})
+	news.fresh = ["new1", "new2"]
+	_check("two new ones take two places", W.rig_deal(news, ["old1", "old2", "elite", "boss"], rows).ids == ["new2", "new1", "elite", "boss"] or W.rig_deal(news, ["old1", "old2", "elite", "boss"], rows).ids == ["old1", "new1", "elite", "boss"])
+	news.fresh = []
+	_check("nothing new, nothing changes", W.rig_deal(news, ["old1", "old2"], rows).ids == ["old1", "old2"])
+	news.fresh = ["a", "b", "c", "d"]
+	var ranks := {"a": 1, "b": 2, "c": 1, "d": 1}
+	_check("the soup offers two new items of one rank", W.soup_news(news, ranks) == ["a", "c"])
+	W.mark_served(news, ["a", "c"])
+	_check("then the next ones, once each", W.soup_news(news, ranks) == ["b"])
+	var dice := RandomNumberGenerator.new()
+	for pips in [0, 1, 6, 30]:
+		var pot: Dictionary = SOUP.cook(pips, {"hp": 3, "hp_max": 6, "room": 3, "news": 3}, dice)
+		var spent := 0
+		for o in pot.orders:
+			spent += int(o.cost)
+		_check("a new Rare is the pot's first pick with %d pips" % pips, bool(pot.orders[0].get("news", false)) and int(pot.orders[0].rank) == 3 and int(pot.orders[0].cost) == mini(pips, 6) and spent + int(pot.left) == pips)
+	_check("no new item, no gift", SOUP.cook(0, {"hp": 3, "hp_max": 6, "room": 3}, dice).orders.is_empty())
+	var behind: Dictionary = W.blank()
+	behind.notches = 3
+	_check("a passed notch opens cards added to it since", W.catch_up(behind, plan) and W.card_open(rules, behind, first_item, "b2") and W.area_open(rules, behind, "b2") and (behind.fresh as Array).is_empty() and not W.catch_up(behind, plan))
+
+	_check("areas wait for their gold notch", W.area_open(rules, will, "b1") and not W.area_open(rules, will, "b2"))
 	will.points = int(plan[2].at)
-	_check("one big outing can pass several", W.reveal_due(will, plan).size() == 2 and W.area_open(rules, will, plan, "b2") and not W.area_open(rules, will, plan, "b3"))
+	_check("one big outing can pass several", W.reveal_due(will, plan).size() == 2 and W.area_open(rules, will, "b2") and not W.area_open(rules, will, "b3"))
 	_check("the bar restarts at each notch", W.progress(will, plan) == 0.0 and not W.next_notch(will, plan).is_empty())
 	will.points = budget + 50
 	W.reveal_due(will, plan)
-	_check("everything is out at the end", int(will.notches) == plan.size() and W.progress(will, plan) == 1.0 and W.next_notch(will, plan).is_empty() and W.area_open(rules, will, plan, "b5"))
+	_check("everything is out at the end", int(will.notches) == plan.size() and W.progress(will, plan) == 1.0 and W.next_notch(will, plan).is_empty() and W.area_open(rules, will, "b5"))
 
 	## --- The save. ---
 	var back: Dictionary = W.clean(JSON.parse_string(JSON.stringify(will)))
@@ -166,7 +194,7 @@ func _table(rules: Dictionary, plan: Array, cards: Array) -> void:
 		will.points = int(will.points) + 19
 		var settled := 0
 		for id in rank_of:
-			if settled < 2 and not (will.homed as Dictionary).has(id) and W.card_open(rules, will, plan, id, shut[id]):
+			if settled < 2 and not (will.homed as Dictionary).has(id) and W.card_open(rules, will, id, shut[id]):
 				if settled == 0:
 					W.bring_home(rules, will, id, rank_of[id])
 				else:

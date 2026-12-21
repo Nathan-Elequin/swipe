@@ -259,7 +259,22 @@ static func biome_unlocked(rules: Dictionary, state: Dictionary, index: int) -> 
 	if index >= biomes.size():
 		return false
 	var biome: Dictionary = biomes[index]
+	if WILL.is_on(rules):
+		return WILL.area_open(rules, _will_of(state), str(biome.get("id", "")))
 	return portal_opened(state, str(biome.get("id", "")))
+
+
+static func _will_of(state: Dictionary) -> Dictionary:
+	var w: Variant = state.get("will", {})
+	return w if typeof(w) == TYPE_DICTIONARY else {}
+
+
+## Can this card be dealt to this player? Grandpa's Will opens cards one by one, the same
+## in Endless; without it a card is open when its whole area is.
+static func card_open(rules: Dictionary, state: Dictionary, id: String, pool: String) -> bool:
+	if WILL.is_on(rules):
+		return pool != "" and WILL.card_open(rules, _will_of(state), id, pool)
+	return mill_pool_open(rules, state, pool)
 
 
 static func pool_unlocked(rules: Dictionary, state: Dictionary, pool: String) -> bool:
@@ -291,7 +306,7 @@ static func rows_for_biome(rules: Dictionary, state: Dictionary, rows: Array, bi
 		var p := str(row.get("pool", ""))
 		if p != "":
 			tagged = true
-		if p == "" or mill_pool_open(rules, state, p):
+		if p == "" or card_open(rules, state, str(row.get("id", "")), p):
 			out.append(row)
 	if not tagged:
 		return rows
@@ -1933,6 +1948,27 @@ static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, d
 			telegraph.append(str(id))
 	out["telegraph"] = telegraph
 	out["promoted"] = got["promoted"]
+	return out
+
+
+## New Minions and Elites from Grandpa's Will take a place in this deal (will_rules.gd).
+## Keeps the no-repeats bag true, like endless_promote.
+static func will_rig(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary) -> Dictionary:
+	if not WILL.is_on(rules):
+		return deal
+	var got: Dictionary = WILL.rig_deal(_will_of(state), deal.get("ids", []), rows)
+	var swaps: Dictionary = got["swaps"]
+	if swaps.is_empty():
+		return deal
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	for new_id in swaps:
+		var bag: Variant = seen.get(str(_tier_of_id(rows, str(new_id))), [])
+		if typeof(bag) == TYPE_ARRAY:
+			(bag as Array).erase(swaps[new_id])
+		_mark_seen_id(seen, rows, str(new_id))
+	_write_monster_seen(state, seen)
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = got["ids"]
 	return out
 
 
