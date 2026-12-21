@@ -757,16 +757,19 @@ func _add_confirm() -> void:
 	panel.size = Vector2(560, 220)
 	panel.position = Vector2(840 - 280, 520 - 110)
 	panel.pivot_offset = Vector2(280, 110)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("100e0ce8")
-	sb.border_color = GOLD
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
+	## Polish: start-over confirm on the shared wood-framed parchment, ink text. Look only.
+	var PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+	var sb := PARCHMENT.paper_style()
+	sb.content_margin_left = 56
+	sb.content_margin_right = 56
+	sb.content_margin_top = 44
+	sb.content_margin_bottom = 44
 	panel.add_theme_stylebox_override("panel", sb)
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	panel.custom_minimum_size = Vector2(620, 260)
+	panel.size = Vector2(620, 260)
+	panel.position = Vector2(840 - 310, 520 - 130)
+	panel.pivot_offset = Vector2(310, 130)
 	_confirm_layer.add_child(panel)
 
 	var col := VBoxContainer.new()
@@ -779,7 +782,7 @@ func _add_confirm() -> void:
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ask.add_theme_font_override("font", _font(FONT_SEMI))
 	ask.add_theme_font_size_override("font_size", 22)
-	ask.add_theme_color_override("font_color", CREAM)
+	ask.add_theme_color_override("font_color", Color("6e4a12"))
 	ask.text = COPY.text("title.start_over.ask", "Start over from scratch?")
 	col.add_child(ask)
 
@@ -789,7 +792,7 @@ func _add_confirm() -> void:
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_override("font", _font(FONT_REG))
 	body.add_theme_font_size_override("font_size", 17)
-	body.add_theme_color_override("font_color", Color("9c8f7d"))
+	body.add_theme_color_override("font_color", Color("3a2414"))
 	body.text = COPY.text(
 		"title.start_over.body",
 		"This wipes your progress, your trophies, and your goal."
