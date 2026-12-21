@@ -97,9 +97,18 @@ func _run() -> void:
 	failed = _check(rows, failed, "spotlight.no_default_leader", typeof(fl) != TYPE_VECTOR2 or fl.x > 100000.0) or failed
 	failed = _check(rows, failed, "leader.reject_long_cross", not P.leader_path_ok(Vector2(1200, 400), Vector2(400, 900), view)) or failed
 
-	## Off-screen raw target clamps fully inside the view.
+	## Off-screen raw target clamps fully inside the view (incl. ring draw pad).
 	var clipped: Rect2 = P.fit_highlight(Rect2(1500, -20, 200, 140), view, [dialog])
 	failed = _check(rows, failed, "fit.on_screen", view.encloses(clipped.grow(-0.5))) or failed
+	failed = _check(
+		rows, failed, "fit.ring_pad_top",
+		clipped.position.y >= view.position.y + P.SCREEN_MARGIN + P.RING_DRAW_PAD - 0.01
+	) or failed
+	## Hotbar avoid must not relocate a hand-card highlight off its card.
+	var card := Rect2(640, 900, 110, 140)
+	var hotbar := Rect2(200, 920, 1280, 160)
+	var card_hi: Rect2 = P.fit_highlight(card, view, [hotbar, dialog])
+	failed = _check(rows, failed, "fit.hand_card_anchored", P.highlight_covers_target(card_hi, card)) or failed
 
 	_finish(failed, rows)
 

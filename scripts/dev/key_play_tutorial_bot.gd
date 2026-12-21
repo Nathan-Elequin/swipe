@@ -114,12 +114,24 @@ func _layout_warn(tag: String) -> void:
 			var a: Vector2 = pair[0]
 			ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
 		var pr: Rect2 = ptr as Rect2
-		for s2 in spots:
-			if s2 is Rect2 and pr.intersects(s2 as Rect2):
-				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps highlight/label")
-				break
+		## Only flag covering real chrome (Nib / chips / plates / cards) — not the
+		## teach ring the finger is allowed to kiss on the rim.
 		if tr.size.x > 8.0 and pr.intersects(tr):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps Nib talk")
+		var tip_r: Rect2 = Rect2()
+		if main.fly_tip != null and main.fly_tip.visible and main.has_method("_fly_tip_rect"):
+			tip_r = main._fly_tip_rect()
+		if tip_r.size.x > 8.0 and pr.intersects(tip_r):
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/plate")
+		## Top-right Tab/Read + goal strip.
+		var chip := Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0)
+		if pr.intersects(chip):
+			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/chip")
+		## Hand cards: glove body parked on a hotbar card (B43 Breastplate).
+		if main.hotbar_box != null and main.hotbar_box.visible:
+			var hb: Rect2 = main.hotbar_box.get_global_rect().grow_individual(4.0, 36.0, 4.0, 4.0)
+			if pr.intersects(hb):
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps card")
 		## Long shaft across the play area.
 		if pair.size() >= 2:
 			var a2: Vector2 = pair[0]

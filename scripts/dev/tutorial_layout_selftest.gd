@@ -74,14 +74,24 @@ func _run() -> void:
 	var clipped := Rect2(plate.position.x, plate.position.y, plate.size.x, clipped_h)
 	failed = _check(rows, failed, "plate.clip_clears_hand", clipped.end.y <= hand_top + 0.01) or failed
 
-	## Deck teach near the top edge must clamp fully on-screen (B11).
+	## Deck teach near the top edge must clamp fully on-screen including ring grow (B11).
 	var deck_face := Rect2(1420, -8.0, 180.0, 120.0)
 	var deck_hi: Rect2 = P.fit_highlight(deck_face, view, [nib])
-	failed = _check(rows, failed, "deck_clamp.on_screen", deck_hi.position.y >= view.position.y + P.SCREEN_MARGIN - 0.01) or failed
+	var deck_edge: float = P.SCREEN_MARGIN + P.RING_DRAW_PAD
+	failed = _check(rows, failed, "deck_clamp.on_screen", deck_hi.position.y >= view.position.y + deck_edge - 0.01) or failed
+	## Still teaches the on-screen part of the face (center of the visible card).
+	failed = _check(rows, failed, "deck_clamp.covers_face", deck_hi.has_point(Vector2(1510.0, 60.0))) or failed
 	failed = _check(rows, failed, "deck_clamp.clears_nib", not deck_hi.intersects(nib)) or failed
 
-	## Finger beside a small Take box must not cover the box (label).
-	var take_hi: Rect2 = P.fit_highlight(take_box, view, [hand, nib])
+	## Hand-card teach: hotbar in the avoid list must NOT shove the box onto the wheel.
+	var sai := Rect2(700, 900, 120, 140)
+	var sai_hi: Rect2 = P.fit_highlight(sai, view, [hand, nib])
+	failed = _check(rows, failed, "hand_card.stays_on_card", P.highlight_covers_target(sai_hi, sai)) or failed
+	failed = _check(rows, failed, "hand_card.not_on_wheel", sai_hi.get_center().y >= sai.position.y - 40.0) or failed
+
+	## Finger beside a small Take box must not cover the box (label) or the hand.
+	var take_hi: Rect2 = P.fit_highlight(take_box, view, [nib])
+	failed = _check(rows, failed, "take_box.covers_take", P.highlight_covers_target(take_hi, take_box)) or failed
 	var hand_place: Dictionary = P.place_hand(
 		take_hi,
 		P.default_glove_size(),
@@ -95,6 +105,7 @@ func _run() -> void:
 	var ptr: Rect2 = hand_place.get("pointer_rect", Rect2())
 	failed = _check(rows, failed, "take_finger.on_screen", view.encloses(ptr.grow(-0.5))) or failed
 	failed = _check(rows, failed, "take_finger.clear_of_label", not ptr.intersects(take_hi)) or failed
+	failed = _check(rows, failed, "take_finger.clear_of_hand", not ptr.intersects(hand)) or failed
 
 	## Long diagonal across the play area is rejected (bot_06 Nib lesson).
 	var nib_edge := Vector2(1200.0, 520.0)
