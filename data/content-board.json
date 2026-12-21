@@ -2777,7 +2777,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die. When Discarded or Transformed, gain a copy of this.",
+			"ability": "Unplayable. On Item Use, decrease this by 1. When this reaches 0, Die.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2785,8 +2785,8 @@
 			"card_color": "egg",
 			"contradiction_ids": [],
 			"count": 0,
-			"explainer": "−1 / Item Use  Die at 0. Discard/Transform: copy.",
-			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it. When Discarded or Transformed, grant a copy at the same countdown. Dying at 0 does not copy.",
+			"explainer": "−1 / Item Use  Die at 0",
+			"flow": "Unplayable token. Starts at 6. Each item use that increments the Beads counter lowers the number by 1. At 1 it pulses. At 0: Die, Revival Potion can save. Overlay picks (Cube, Worm, Merchant, Bell spawn/defeat) do not tick. Bushido dummy throw does tick. Potion auto and Buckler auto do not. Stays between fights until dumped or it hits 0. Curse: you cannot throw this away when the hand is over ten. Cube, Worm, Death Knell, Hired Hand, Beggar, and Merchant can still take it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "toll",
@@ -2811,7 +2811,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Unplayable countdown. 0 = Die. Discard/Transform copies.",
+			"log_hint": "Unplayable countdown. 0 = Die.",
 			"mode_pool": "all",
 			"name": "Toll",
 			"notes": "Token. Not drafted. Death Bell creates it. Black card like Egg. Starts at 6.",

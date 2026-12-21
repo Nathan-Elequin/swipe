@@ -1471,6 +1471,9 @@ func set_live(number_text: String, _note: String = "", can_use: bool = true) -> 
 	var or_bits: PackedStringArray = _or_parts(number_text)
 	var wordy: bool = number_text.length() > 2 and not number_text.is_valid_int()
 	var face: int = 48 if _showcase else 32
+	if card_id == "toll":
+		## Toll's countdown is the whole card: show it large.
+		face = 64 if _showcase else 48
 	_num.add_theme_font_size_override("font_size", 18 if wordy else face)
 	if _ghost:
 		_ghost.add_theme_font_size_override("font_size", 18 if wordy else face)
