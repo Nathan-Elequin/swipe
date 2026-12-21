@@ -480,8 +480,9 @@ func _paint(raw: String) -> String:
 
 
 func _link_kws(t: String) -> String:
+	## Same one keyword list as cards and Nib (KeywordDefs.WORDS). A bare "any" stays plain.
 	var rx := RegEx.new()
-	if rx.compile("(?i)\\b(fleeing|flees|fled|flee|spinning|spins|spun|spin|always|unplayable|rust|poison|decay|shroud|toll|hex|beggar|marked|defeated|across|move|eject|gaze|petrify|curse|loaded|swap|neighbors|neighboring|neighbor|keep|attacks|attacking|attacked|attack)\\b") != OK:
+	if rx.compile("(?i)\\b(%s)\\b" % "|".join(KeywordDefs.words())) != OK:
 		return t
 	var hits: Array = rx.search_all(t)
 	var out := t
@@ -489,7 +490,7 @@ func _link_kws(t: String) -> String:
 		var m: RegExMatch = hits[i]
 		var piece: String = m.get_string()
 		var id: String = UX.def_id_of(piece)
-		if id == "":
+		if id == "" or piece.strip_edges().to_lower() == "any":
 			continue
 		var shown_word: String = piece
 		if id == "always":

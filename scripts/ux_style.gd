@@ -381,77 +381,14 @@ static func keyword_family(low: String) -> String:
 
 
 static func def_id_of(piece: String) -> String:
+	## One keyword list for cards, Nib, the tutorial and the log: KeywordDefs.WORDS.
 	var low: String = piece.strip_edges().to_lower()
-	if low == "any" or low == "any monster":
-		return "any"
-	if low.begins_with("eject"):
-		return "eject"
-	if low == "enter" or low == "enters" or low == "entered" or low == "entering":
-		return "enter"
+	## Phoenix has no keyword-defs row; its hover is the monster callout.
 	if low == "phoenix egg":
 		return "phoenix_egg"
 	if low == "phoenix":
 		return "phoenix"
-	if low == "bear trap":
-		return "bear_trap"
-	if low == "across":
-		return "across"
-	if low == "move" or low == "moves" or low == "movement":
-		return "move"
-	if low.begins_with("flee"):
-		return "flee"
-	if low.begins_with("defeat"):
-		return "defeated"
-	if low.begins_with("mark"):
-		return "marked"
-	if low.find("poison") >= 0:
-		return "poison"
-	if low.begins_with("spin") or low == "spun":
-		return "spin"
-	if low == "always":
-		return "always"
-	if low == "swap" or low.begins_with("swap"):
-		return "swap"
-	if low == "loaded":
-		return "loaded"
-	if low == "unplayable":
-		return "unplayable"
-	if low == "rust":
-		return "rust"
-	if low == "exhaustion":
-		return "exhaustion"
-	if low == "bounty" or low.begins_with("bounty"):
-		return "bounty"
-	if low == "decay" or low.begins_with("decayed"):
-		return "decay"
-	if low == "gaze" or low.begins_with("gaze") or low == "gazed":
-		return "gaze"
-	if low.begins_with("petrif"):
-		return "petrify"
-	if low == "curse" or low.begins_with("cursed"):
-		return "curse"
-	if low == "shroud" or low.begins_with("shrouded"):
-		return "shroud"
-	if low == "silence" or low.begins_with("silenced") or low.begins_with("silence"):
-		return "silence"
-	if low == "toll":
-		return "toll"
-	if low == "hex":
-		return "hex"
-	if low == "beggar" or low.begins_with("beggar"):
-		return "beggar"
-	if low == "junkie" or low.begins_with("junkie"):
-		return "junkie"
-	if low.begins_with("neighbor"):
-		return "neighbor"
-	if low == "keep":
-		return "keep"
-	## Full word "Attack" / "Attacks" — not the "Atk" / "ATK" abbreviation (never show ATK as a chip).
-	if low.begins_with("attack"):
-		return "attack"
-	if low.begins_with("block") or low.begins_with("defend"):
-		return "block"
-	return ""
+	return KeywordDefs.id_of_word(low)
 
 
 static func def_of(id: String) -> String:
@@ -837,6 +774,25 @@ static func legend_bb() -> String:
 	return "%s  %s  %s  %s" % [chip("Attack", ATK), chip("Block", BLK), chip("HP", HP), chip("Defeat", VAR)]
 
 
+static func paint_stems(extra: PackedStringArray) -> PackedStringArray:
+	## Single words a painter colors: every keyword form, then the painter's own extras.
+	var out: PackedStringArray = KeywordDefs.single_words()
+	for w in extra:
+		if not out.has(w):
+			out.append(w)
+	return out
+
+
+static func add_keyword_phrases(phrases: Array, gold: String) -> void:
+	## Two-word keyword forms ("fully blocking", "bear trap"), longest first, in gold.
+	var have: Dictionary = {}
+	for p in phrases:
+		have[str(p[0])] = true
+	for ph in KeywordDefs.phrases():
+		if not have.has(ph):
+			phrases.append([ph, gold])
+
+
 static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A", output_kind: String = "", formula: bool = false, prose: bool = false, keyword_limit: bool = false, keyword_ids: PackedStringArray = PackedStringArray(), keyword_deny: PackedStringArray = PackedStringArray(), paper_inks: bool = false) -> String:
 	var t: String = raw.strip_edges()
 	if t == "" or t.find("[color") >= 0 or t.find("[bgcolor") >= 0:
@@ -877,41 +833,18 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		["phoenix", gold],
 		["bear trap", gold],
 	]
-	var stems := PackedStringArray([
-		"defeated", "defeats", "defeating", "defeat",
-		"marked", "marks", "mark",
-		"attacks", "attacking", "attacked", "attack",
-		"blocked", "blocking", "blocks", "block",
-		"defending", "defends", "defend",
+	## Keyword words come from the one list (KeywordDefs.WORDS); cards use the same list.
+	add_keyword_phrases(phrases, gold)
+	var stems: PackedStringArray = paint_stems(PackedStringArray([
 		"heals", "healed", "healing", "heal",
-		"thorns", "thorn",
-		"keep",
-		"neighbors", "neighboring", "neighbor",
-		"move", "moves", "movement",
-		"entering", "entered", "enters", "enter",
 		"bled", "bleeds", "bleeding", "bleed",
-		"fleeing", "flees", "fled", "flee",
-		"poisoned", "poisons", "poison",
-		"any",
-		"petrifies", "petrified", "petrify",
-		"gaze", "gazed",
-		"decayed", "decay",
-		"hex", "toll", "curse", "beggar", "junkie",
-		"shrouded", "shroud",
-		"silenced", "silence",
-		"spinning", "spins", "spun", "spin",
 		"losing", "loses", "lost", "lose",
-		"always",
-		"eject",
-		"unplayable",
-		"rust",
-		"exhaustion",
-		"bounty",
+		"junkie",
 		"evasive",
 		"facing",
 		"immediately",
 		"atk", "blk", "hp",
-	])
+	]))
 	## Prose (Nib): digits + keywords only. Never paint word-numbers ("this one").
 	var nums := "" if prose else "one|two|three|four|five|six|seven|eight|nine|ten|twice|thrice"
 	var alts: PackedStringArray = PackedStringArray()
@@ -1109,6 +1042,8 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar") or low.begins_with("junkie"):
 		return gold
 	if low == "shroud" or low.begins_with("shrouded"):
+		return gold
+	if KeywordDefs.id_of_word(low) != "":
 		return gold
 	return ""
 

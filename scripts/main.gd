@@ -38821,37 +38821,16 @@ func _rewrite_keywords(raw: String, colored: bool, num_hex: String, with_icon: b
 		["phoenix", gold],
 		["bear trap", gold],
 	]
-	var stems := PackedStringArray([
-		"defeated", "defeats", "defeating", "defeat",
-		"attacks", "attacking", "attacked", "attack",
-		"blocked", "blocking", "blocks", "block",
+	## Keyword words come from the one list (KeywordDefs.WORDS), the same list Nib uses.
+	UxStyle.add_keyword_phrases(phrases, gold)
+	var stems: PackedStringArray = UxStyle.paint_stems(PackedStringArray([
 		"items", "item",
 		"heals", "healed", "healing", "heal",
-		"neighbors", "neighboring", "neighbor",
 		"owners", "owner",
-		"thorns", "thorn",
-		"keep",
-		"move",
 		"bled", "bleeds", "bleeding", "bleed",
-		"fleeing", "flees", "fled", "flee",
-		"poisoned", "poisons", "poison",
-		"any",
-		"petrifies", "petrified", "petrify",
-		"gaze", "gazed",
-		"decayed", "decay",
-		"hex", "toll", "curse", "beggar",
-		"shrouded", "shroud",
-		"silenced", "silence",
-		"spinning", "spins", "spun", "spin",
 		"random",
-		"always",
-		"swap",
-		"loaded",
-		"eject",
-		"unplayable",
-		"rust",
 		"atk", "blk", "hp",
-	])
+	]))
 	var nums := "one|two|three|four|five|six|seven|eight|nine|ten|twice|thrice"
 	var alts: PackedStringArray = PackedStringArray()
 	for p in phrases:
@@ -38982,6 +38961,8 @@ func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, var_c: St
 	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar"):
 		return gold
 	if low == "shroud" or low.begins_with("shrouded"):
+		return gold
+	if KeywordDefs.id_of_word(low) != "":
 		return gold
 	return ""
 
