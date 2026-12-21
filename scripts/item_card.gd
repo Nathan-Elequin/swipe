@@ -20,6 +20,7 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
+const CUES := preload("res://scripts/ui/colour_cues.gd")
 ## Hotbar plate.
 const CARD_W := 172.0
 const CARD_H := 148.0
@@ -80,6 +81,7 @@ var _shroud_anim: bool = false
 var _shroud_haze: Control
 var _shroud_mark: Label
 var _tier: int = 1
+var _rank_pips = null
 var _num_col: Color = Color.WHITE
 var _shown: String = ""
 var _edge_on: bool = false
@@ -1402,6 +1404,8 @@ func _ignore_mouse_tree(n: Node) -> void:
 
 func set_showcase(on: bool) -> void:
 	_showcase = on
+	if _rank_pips != null:
+		_sync_rank_pips()
 	_pass_swipe = on
 	custom_minimum_size = Vector2(SHOW_W, SHOW_H) if on else Vector2(CARD_W, CARD_H)
 	if _title:
@@ -2207,12 +2211,21 @@ func set_palette(fill: Color, metal: Color, tier: int = 1) -> void:
 	_tier = maxi(1, tier)
 	_apply_style(_hot)
 	_tick_shimmer()
+	_sync_rank_pips()
 
 
 func set_curse(on: bool) -> void:
 	_curse = on
 	_apply_style(_hot)
 	queue_redraw()
+	_sync_rank_pips()
+
+
+## 1, 2 or 3 pips on the bottom edge, so the rank is not told by the rim's colour alone.
+func _sync_rank_pips() -> void:
+	if _rank_pips == null:
+		_rank_pips = CUES.put_on(self)
+	_rank_pips.show_rank(0 if _curse else _tier, _rim, _showcase)
 
 
 func set_shroud(on: bool) -> void:

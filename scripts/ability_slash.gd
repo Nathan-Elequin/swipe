@@ -11,6 +11,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 ## One table for each ability family's colour, wheel icon, movement and sound (audit C05).
 const FAMILIES := preload("res://scripts/fx/ability_families.gd")
+const CUES := preload("res://scripts/ui/colour_cues.gd")
 
 const VIEW_W := 1680.0
 const VIEW_H := 1040.0
@@ -813,6 +814,16 @@ func _build_cutin_nodes() -> void:
 	_flash.texture_filter = TEXTURE_FILTER_NEAREST
 	_flash.z_index = 1
 	add_child(_flash)
+	## The flash's colour group also shows as a shape, on a badge at its lower right.
+	var badge := Node2D.new()
+	badge.name = "FlashShape"
+	badge.z_index = 20
+	badge.z_as_relative = false
+	badge.draw.connect(func() -> void:
+		var native: float = float(CIRCLE_TEX.get_width()) if CIRCLE_TEX != null else 64.0
+		CUES.draw_glyph(badge, Vector2(native, native) * 0.36, _flash_family(card_id), native * 0.13)
+	)
+	_flash.add_child(badge)
 	_portrait = Sprite2D.new()
 	_portrait.name = "Portrait"
 	_portrait.centered = false
@@ -959,6 +970,10 @@ func _prepare_flash() -> void:
 	var s: float = target / maxf(native, 1.0)
 	_flash.scale = Vector2(s, s)
 	_flash.modulate = _flash_color(card_id)
+	var badge := _flash.get_node_or_null("FlashShape") as Node2D
+	if badge != null:
+		## Redrawn for this monster's group. It takes the flash's tint; the shape is the cue.
+		badge.queue_redraw()
 
 
 func _flash_color(id: String) -> Color:
