@@ -8,6 +8,7 @@ extends RefCounted
 
 const COPY := preload("res://scripts/player_copy.gd")
 const HAUL := preload("res://scripts/haul_score.gd")
+const WILL := preload("res://scripts/will_tally.gd")
 const DARES := preload("res://scripts/run_dares.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const BESTS := preload("res://scripts/run_bests.gd")
@@ -71,7 +72,20 @@ static func build(f: Dictionary) -> Dictionary:
 	if not DARES.exists(str(rec["dare"])):
 		rec["dare"] = ""
 		rec["dare_done"] = false
+	## Only while Grandpa's Will is on: where this outing's points came from.
+	if WILL.has(f):
+		rec["will"] = WILL.clean(f["will"])
 	return rec
+
+
+## The outing's one number: what it added to Grandpa's Will, or the haul score while the
+## Will is off (and for outings from before it).
+static func score_line(rec: Dictionary) -> String:
+	return WILL.line(rec) if WILL.has(rec) else HAUL.line(rec)
+
+
+static func score_breakdown(rec: Dictionary) -> String:
+	return WILL.breakdown(rec) if WILL.has(rec) else HAUL.breakdown(rec)
 
 
 static func _names(raw: Variant) -> Array:
@@ -254,7 +268,7 @@ static func lines(rec: Dictionary) -> Array[String]:
 		else:
 			out.append(COPY.fill("postcard.dare.missed", {"dare": words}, "Grandpa's dare: {dare} Not this time."))
 	## One number for the whole outing; the postcard shows how it adds up on hover.
-	out.append(HAUL.line(rec))
+	out.append(score_line(rec))
 	out.append(quip(rec))
 	return out
 
@@ -282,7 +296,7 @@ static func share_text(rec: Dictionary) -> String:
 	var bosses: Array = rec.get("bosses", [])
 	if not bosses.is_empty():
 		bits.append(COPY.fill("postcard.bosses", {"bosses": ", ".join(PackedStringArray(bosses))}, "Bosses beaten: {bosses}"))
-	bits.append(HAUL.line(rec))
+	bits.append(score_line(rec))
 	out.append(" · ".join(bits))
 	var items: Array = rec.get("items", [])
 	var fresh: Array = rec.get("new", [])

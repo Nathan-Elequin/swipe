@@ -11,6 +11,7 @@ If two files disagree about a card, `catalog.json` is right.
 | `catalog.json` | Every card: name, rank, stats, card text, ability data | The in-game card editor; agents by hand | The game, the editors, the play-test bot, the audits |
 | `runtime.json` | Which cards are live, and in which pool | The roster editor | The game |
 | `campaign.json` | Areas, dungeon layout, unlock rules | By hand | The campaign |
+| `will-order.json` | The order Grandpa's Will reveals cards in, inside each set and rank. Off until `will.on` in `campaign.json` | By hand | The campaign |
 | `player-copy.json` | Every line of text a player reads, tutorial included | The script editor. **Author-locked:** existing lines change only with Nathan's say-so; new lines go in under new keys | The game |
 | `player-copy.csv` | The same lines as a spreadsheet | Exported from the script editor | The script desk tool and the pre-commit check. Not the game |
 | `script-names.json` | Names that text can refer to by tag (Nib, Grandpa, the village...) | By hand | The game's text filler |

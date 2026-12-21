@@ -9,7 +9,6 @@ signal picture_saved(where: String)
 
 const COPY := preload("res://scripts/player_copy.gd")
 const RECORD := preload("res://scripts/run_record.gd")
-const HAUL := preload("res://scripts/haul_score.gd")
 const PICTURE := preload("res://scripts/ui/postcard_picture.gd")
 const CARD_SIZE := Vector2(860, 780)
 
@@ -38,14 +37,14 @@ func open_postcard(rec: Dictionary) -> void:
 	_rec = rec
 	_title.text = RECORD.title(rec)
 	var rows: Array[String] = RECORD.lines(rec)
-	var score: String = HAUL.line(rec)
+	var score: String = RECORD.score_line(rec)
 	var out: PackedStringArray = []
 	for i in rows.size():
 		## The parting word is set apart in italics.
 		if i == rows.size() - 1:
 			out.append("[i]%s[/i]" % rows[i])
 		elif rows[i] == score:
-			## Hover the haul score to see how it adds up.
+			## Hover the score to see how it adds up.
 			out.append(score_hint(rec))
 		else:
 			out.append(rows[i])
@@ -57,11 +56,11 @@ func open_postcard(rec: Dictionary) -> void:
 	show_card()
 
 
-## The haul score, underlined, with how it adds up as its hover text.
+## The score line, underlined, with how it adds up as its hover text.
 static func score_hint(rec: Dictionary) -> String:
-	var how: String = COPY.text("postcard.score.how", "How it adds up:") + "\n" + HAUL.breakdown(rec)
+	var how: String = COPY.text("postcard.score.how", "How it adds up:") + "\n" + RECORD.score_breakdown(rec)
 	how = how.replace("\"", "'").replace("]", ")").replace("[", "(")
-	return "[hint=\"%s\"][u]%s[/u][/hint]" % [how, HAUL.line(rec)]
+	return "[hint=\"%s\"][u]%s[/u][/hint]" % [how, RECORD.score_line(rec)]
 
 
 func share_text() -> String:

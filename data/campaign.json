@@ -73,6 +73,19 @@
       }
     }
   ],
+  "will": {
+    "notes": "Grandpa's Will (scripts/will_rules.gd). Off: the cabinets work as before. beaten and home are by rank: Minion/Elite/Boss, Common/Uncommon/Rare. An item used and its dungeon cleared pays half of home. Each set's points are shared over its notches, starting at first and rising. size is how many of each kind a notch shows. opens_at is which notch of the set opens the area.",
+    "on": false,
+    "beaten": [1, 2, 3],
+    "home": [8, 12, 16],
+    "bonus": 1,
+    "sets": [
+      { "pool": "b2", "size": 1, "points": 425, "first": 8, "opens_at": 3 },
+      { "pool": "b3", "size": 2, "points": 425, "first": 38, "opens_at": 1 },
+      { "pool": "b4", "size": 2, "points": 430, "first": 46, "opens_at": 1 },
+      { "pool": "b5", "size": 2, "points": 420, "first": 46, "opens_at": 1 }
+    ]
+  },
   "endless": {
     "id": "endless",
     "name": "Endless",

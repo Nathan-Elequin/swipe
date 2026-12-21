@@ -9,6 +9,7 @@ const DESCENT_PATH := "user://descent_save.dat"
 const DATA_PATH := "res://data/campaign.json"
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const PROMOTE := preload("res://scripts/monster_promote.gd")
+const WILL := preload("res://scripts/will_rules.gd")
 
 var rules: Dictionary = {}
 var state: Dictionary = {}
@@ -85,6 +86,8 @@ static func fresh_state() -> Dictionary:
 		"board_complete_seen": [],
 		"migrated_board_v1": false,
 		"migrated_board_v2": false,
+		## Grandpa's Will: points, notches and revealed cards (scripts/will_rules.gd).
+		"will": WILL.blank(),
 		"next_run": {},
 		"run": _idle_run(),
 	}
@@ -126,6 +129,7 @@ static func normalize(state: Dictionary) -> void:
 		pending_end = ""
 	state["tithe_ending_pending"] = pending_end
 	state["tithe_true_ending_done"] = bool(state.get("tithe_true_ending_done", false))
+	state["will"] = WILL.clean(state.get("will", {}))
 	var loadout: Variant = state.get("mudroom_loadout", [])
 	var load_clean: Array = []
 	if typeof(loadout) == TYPE_ARRAY or typeof(loadout) == TYPE_PACKED_STRING_ARRAY:
@@ -1467,6 +1471,7 @@ func _copy_state(disk: Dictionary) -> void:
 	state["board_complete_seen"] = _clean_id_list(disk.get("board_complete_seen", []))
 	state["migrated_board_v1"] = bool(disk.get("migrated_board_v1", false))
 	state["migrated_board_v2"] = bool(disk.get("migrated_board_v2", false))
+	state["will"] = WILL.clean(disk.get("will", {}))
 	if disk.has("mudroom_loadout") and typeof(disk["mudroom_loadout"]) == TYPE_ARRAY:
 		state["mudroom_loadout"] = (disk["mudroom_loadout"] as Array).duplicate()
 	state["tithe_lantern_owned"] = bool(disk.get("tithe_lantern_owned", false))
