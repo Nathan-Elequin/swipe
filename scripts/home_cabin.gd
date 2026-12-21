@@ -44,6 +44,7 @@ const BRAG := preload("res://scripts/cabin/brag_meter.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const MONSTER_RECORD := preload("res://scripts/monster_record.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const STATION_BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
@@ -140,6 +141,8 @@ var run_left_behind: bool = false
 ## Things this player has done at least once (blocked, moved, undone, hovered). Nib's
 ## run coaching reads these so it only speaks to someone who has never done the thing.
 var coach_seen: Dictionary = {}
+## Your record against each monster: met, beaten, beat you (scripts/monster_record.gd).
+var monster_record: Dictionary = {}
 ## The last ten outings, newest first (see scripts/run_record.gd).
 var run_history: Array = []
 ## Grandpa's dare for the outing in hand ("" until the map or the outing asks for one),
@@ -851,6 +854,17 @@ func note_coach_seen(what: String) -> void:
 
 func has_coach_seen(what: String) -> bool:
 	return coach_seen.has(what)
+
+
+## An outing has ended: add its record against each monster.
+func note_monster_record(tally: Dictionary) -> void:
+	monster_record = MONSTER_RECORD.merge(monster_record, tally)
+	_save()
+
+
+## The line on a monster's journal page: met, beaten, beat you.
+func monster_record_line(monster_id: String) -> String:
+	return MONSTER_RECORD.line(monster_record, monster_id)
 
 
 func note_met(monster_id: String) -> void:
@@ -4213,6 +4227,7 @@ func _apply_defaults() -> void:
 	lesson_loot_reroll_said = false
 	lesson_flags = {}
 	coach_seen = {}
+	monster_record = {}
 	run_history = []
 	bests = RUN_BESTS.clean({})
 	dare_current = ""
@@ -4370,6 +4385,11 @@ func _read_v2(parsed: Dictionary) -> void:
 		daily_armed = ""
 	if not DAILY.is_key(daily_last):
 		daily_last = ""
+	## A save from before the record was kept starts from what its outings show.
+	if parsed.has("monster_record"):
+		monster_record = MONSTER_RECORD.clean(parsed.get("monster_record"))
+	else:
+		monster_record = MONSTER_RECORD.seed_from_history(run_history, catalog.get("monsters", []))
 	dare_current = str(parsed.get("dare_current", ""))
 	if not RUN_DARES.exists(dare_current):
 		dare_current = ""
@@ -4447,6 +4467,7 @@ func _save() -> void:
 	data["lesson_loot_reroll_said"] = lesson_loot_reroll_said
 	data["lesson_flags"] = lesson_flags
 	data["coach_seen"] = coach_seen
+	data["monster_record"] = monster_record
 	data["run_history"] = run_history
 	data["bests"] = bests
 	data["daily_armed"] = daily_armed
