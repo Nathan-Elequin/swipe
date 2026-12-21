@@ -11,6 +11,8 @@ extends RefCounted
 ##   key_is     "ESC"  the screen already has a key for this; show that one
 ##   key_space  true   Space clicks it (a whole-screen "click to go on")
 ##   key_direct true   its key works at once, without showing the labels first
+##   key_confirm true  a loot choice: the first press picks it out, the same key again
+##                     (or Enter) takes it
 
 ## Larger than this share of the screen is a backdrop, not a button.
 const BACKDROP := 0.45

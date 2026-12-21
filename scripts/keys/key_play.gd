@@ -222,7 +222,7 @@ func _press(key: String, shift: bool) -> bool:
 	var t := _find(key)
 	if not t.is_empty() and (showing() or bool(t.get("direct", false))):
 		if not _settling(t):
-			_fire(t)
+			_fire_or_pick_out(t)
 		return true
 	if _screen_owns(key) and not showing():
 		return false
@@ -258,7 +258,7 @@ func _press_board(key: String, shift: bool) -> bool:
 		if not _settling(t):
 			if want.length() == 2 and want.begins_with("S"):
 				_learn("shift")
-			_fire(t)
+			_fire_or_pick_out(t)
 		return true
 	## A command key with nothing to do right now is not a lost player: no labels.
 	if BINDS.is_bound(want) or want == "ENTER" or want.trim_prefix("S").is_valid_int():
@@ -379,6 +379,7 @@ func refresh_targets() -> void:
 		live_ids[c.get_instance_id()] = true
 		t["auto"] = true
 		t["direct"] = bool(c.get_meta("key_direct", false))
+		t["confirm"] = bool(c.get_meta("key_confirm", false))
 		t["act"] = Callable()
 		t["live"] = true
 		t["tag"] = "auto"
@@ -421,6 +422,21 @@ func _hand_out_keys(loose: Array) -> void:
 
 
 ## --- pressing things ---
+
+## A loot choice asks twice: the first press picks the item out (gold frame, its card
+## opens) and the same key again, or Enter, takes it. Anything else fires at once.
+func _confirms(t: Dictionary) -> bool:
+	if bool(t.get("confirm", false)):
+		return true
+	return bool(t.get("fight", false)) and str(t.get("tag", "")) == "pick" and _question == "draft"
+
+
+func _fire_or_pick_out(t: Dictionary) -> void:
+	if not _confirms(t) or (not _cursor.is_empty() and _same(_cursor, t)):
+		_fire(t)
+		return
+	_aim(t)
+
 
 func _fire(t: Dictionary) -> void:
 	_shown_until = 0
@@ -660,7 +676,7 @@ func _key_hint() -> String:
 	elif w == "move":
 		return COPY.text("keys.hint.move", "(press A or D)")
 	elif w.begins_with("draft:"):
-		return COPY.text("keys.hint.pick", "(press 1 or 2)")
+		return COPY.text("keys.hint.pick", "(press 1 or 2, then Enter)")
 	elif w in ["spin", "auto_spin", "done"] or _hint_said.to_lower().contains("take"):
 		key = BINDS.label(BINDS.key("spin"))
 	elif w.begins_with("item:"):
@@ -847,6 +863,8 @@ func _draw_ink() -> void:
 		_draw_lasting()
 	if not _cursor.is_empty() and is_instance_valid(_cursor.node):
 		_draw_cursor()
+		if _confirms(_cursor) and str(_cursor.get("key", "")) != "":
+			_draw_confirm_line()
 	if a > 0.0 and not _board:
 		_draw_legend(a)
 	if _lesson != "":
@@ -1098,6 +1116,15 @@ func _draw_cursor() -> void:
 		r.position.y -= LIFT * _row
 	_frame(r.grow(6.0), Color(PLATE, 0.9), 6)
 	_frame(r.grow(4.0), GOLD, 3)
+
+
+## Under a picked-out loot item: how to take it.
+func _draw_confirm_line() -> void:
+	var r := SCAN.rect_of(_cursor.node)
+	var words := COPY.fill("keys.pick.confirm", {"key": str(_cursor.key)}, "Press {key} again, or Enter, to take it.")
+	var view := get_viewport().get_visible_rect()
+	var y: float = minf(r.end.y + 28.0, view.end.y - 24.0)
+	_strip(words, Vector2(r.get_center().x, y))
 
 
 ## One line saying what the keys do here.

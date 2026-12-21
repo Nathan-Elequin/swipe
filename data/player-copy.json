@@ -10158,8 +10158,15 @@
 			"cat": "Keys",
 			"draft": true,
 			"key": "keys.hint.pick",
-			"text": "(press 1 or 2)",
+			"text": "(press 1 or 2, then Enter)",
 			"where": "Tutorial, keyboard players: Nib's hint at a loot pick"
+		},
+		{
+			"cat": "Keys",
+			"draft": true,
+			"key": "keys.pick.confirm",
+			"text": "Press {key} again, or Enter, to take it.",
+			"where": "Under a loot item picked out with its number key (dungeon loot and the soup pot's pick)"
 		},
 		{
 			"cat": "Keys",

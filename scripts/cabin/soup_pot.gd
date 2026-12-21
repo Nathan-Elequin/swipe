@@ -1346,6 +1346,7 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	_draft.present("", "", cards[0], second, offer[0], second_it)
 	for c in cards:
 		c.set_meta("key_direct", true)
+		c.set_meta("key_confirm", true)
 	_draft.set_loot_pips(0, 0)
 	_draft.reset_size()
 	_place_draft()
