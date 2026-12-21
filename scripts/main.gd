@@ -46636,7 +46636,7 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 		pad = 2.0
 		r = _tut_shrink_large_spot(r)
 	## Min highlight size so badges like the New! star still read at 1680×1040.
-	spots.append(PointerPlacement.highlight_rect(r, pad))
+	spots.append(PointerPlacement.highlight_rect(_tut_clamp_spot_on_screen(r, pad), pad))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
@@ -46646,7 +46646,29 @@ func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x >= 420.0 or r.size.y >= 420.0:
 		pad = 2.0
 		r = _tut_shrink_large_spot(r)
-	spots.append(PointerPlacement.highlight_rect(r, pad))
+	spots.append(PointerPlacement.highlight_rect(_tut_clamp_spot_on_screen(r, pad), pad))
+
+
+## Keep a teach rect (plus gold pad) fully inside the viewport so B11 deck rings
+## and fingers are not cut off at the top edge.
+func _tut_clamp_spot_on_screen(r: Rect2, pad: float = 6.0) -> Rect2:
+	if r.size.x < 4.0 or r.size.y < 4.0:
+		return r
+	var view: Rect2 = _tut_pointer_view_rect()
+	## Leave room for the gold ring and a below/side finger (never park above off-screen).
+	var m_top: float = maxf(10.0, pad + 4.0)
+	var m_side: float = maxf(8.0, pad + 2.0)
+	var m_bot: float = maxf(8.0, pad + 2.0)
+	var out: Rect2 = r
+	if out.position.y < view.position.y + m_top:
+		out.position.y = view.position.y + m_top
+	if out.position.x < view.position.x + m_side:
+		out.position.x = view.position.x + m_side
+	if out.end.x > view.end.x - m_side:
+		out.size.x = maxf(32.0, view.end.x - m_side - out.position.x)
+	if out.end.y > view.end.y - m_bot:
+		out.size.y = maxf(32.0, view.end.y - m_bot - out.position.y)
+	return out
 
 
 ## Cap huge teach rects so a wheel-sized hole cannot bisect Nib or the goal banner.
@@ -47001,13 +47023,57 @@ func _tut_take_spot_rect() -> Rect2:
 		c = take_arc.take_burst_global()
 	elif take_arc.has_method("threat_line_end_global"):
 		c = take_arc.threat_line_end_global()
-	var box := Rect2(c.x - 72.0, c.y - 40.0, 144.0, 80.0)
-	## Stay above the hand so the gold ring cannot frame hotbar cards.
+	## Short box around the Take content — tall pads still grew into Breastplate.
+	var box := Rect2(c.x - 60.0, c.y - 22.0, 120.0, 44.0)
+	## Stay fully above the hand (budget for highlight pad + ring after _tut_add_rect).
 	if hotbar_box != null and hotbar_box.visible:
 		var hb: Rect2 = hotbar_box.get_global_rect()
-		if hb.size.y > 4.0 and box.end.y > hb.position.y - 12.0:
-			box.position.y = hb.position.y - 12.0 - box.size.y
+		if hb.size.y > 4.0:
+			var clear_y: float = hb.position.y - 18.0
+			if box.end.y > clear_y:
+				box.position.y = clear_y - box.size.y
+			## If Take content itself sits on the hand, keep the box above anyway.
+			if box.end.y > clear_y:
+				box.size.y = maxf(36.0, clear_y - box.position.y)
 	return box
+
+
+## Dungeon-deck teach (B11…): ring the face / count on screen, finger left/below
+## so the glove is not clipped by the top edge and clears Nib's talk box.
+func _tut_add_deck_teach(spots: Array, arrows: Array, mode: String) -> void:
+	if dungeon_deck_ui == null or not dungeon_deck_ui.visible:
+		return
+	var r: Rect2 = dungeon_deck_ui.get_global_rect()
+	if mode == "count" and dungeon_deck_ui.has_method("count_global_rect"):
+		r = dungeon_deck_ui.count_global_rect()
+	elif mode == "face" or mode == "top":
+		if dungeon_deck_ui.has_method("face_global_rect"):
+			r = dungeon_deck_ui.face_global_rect()
+	elif mode == "deck" or mode == "wheel_deck":
+		## Prefer the next-monster face — the full deck Control hangs off the top edge.
+		if dungeon_deck_ui.has_method("face_global_rect"):
+			var face: Rect2 = dungeon_deck_ui.face_global_rect()
+			if face.size.x >= 8.0:
+				r = face
+	r = _tut_clamp_spot_on_screen(r, 8.0)
+	_tut_add_rect(spots, r)
+	if not arrows.is_empty() or r.size.x < 8.0:
+		return
+	var avoid: Array = _tut_pointer_avoid_rects(r)
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	## Prefer left (toward the wheel) or below — never above into the clipped top.
+	var side: String = _tut_pointer_side_override()
+	if side == "" or side.begins_with("above"):
+		side = "left"
+	var g: Dictionary = PointerPlacement.place_guide(
+		r,
+		_tut_pointer_view_rect(),
+		avoid,
+		side,
+		reduce,
+		Vector2.INF
+	)
+	arrows.append(_tut_pack_arrow(g))
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
@@ -47146,20 +47212,23 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_control(spots, face_box)
 		return
 	if tag == "wheel_deck":
-		## Ring the deck (and the incoming seat) — never the whole wheel panel.
-		## A wheel-sized gold frame cut through Nib, the goal banner, and portraits.
-		_tut_add_control(spots, dungeon_deck_ui)
+		## B11.1: ring the next-monster face on screen (full deck Control clips the top).
+		## Seat slice stays as a second hole when it is not the same top-right card.
+		_tut_add_deck_teach(spots, arrows, "wheel_deck")
 		var wd_seat: int = _tut_index_of_tag("golem_1")
 		if wd_seat < 0:
 			wd_seat = facing_index
 		if wd_seat >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-			_tut_add_rect(spots, wheel_view.slice_rect(wd_seat))
+			var seat_r: Rect2 = wheel_view.slice_rect(wd_seat)
+			## Skip a second ring that sits under the same top-right deck teach.
+			if seat_r.size.x >= 8.0 and seat_r.position.y > 120.0:
+				_tut_add_rect(spots, seat_r)
 		return
-	if tag == "deck_count" and dungeon_deck_ui != null and dungeon_deck_ui.has_method("count_global_rect"):
-		_tut_add_rect(spots, dungeon_deck_ui.count_global_rect())
+	if tag == "deck_count":
+		_tut_add_deck_teach(spots, arrows, "count")
 		return
-	if tag == "deck_top" and dungeon_deck_ui != null and dungeon_deck_ui.has_method("face_global_rect"):
-		_tut_add_rect(spots, dungeon_deck_ui.face_global_rect())
+	if tag == "deck_top":
+		_tut_add_deck_teach(spots, arrows, "top")
 		return
 	if tag == "block_done":
 		## Take only. The square under Sprout was the old Block badge, and that badge is gone.
@@ -47169,20 +47238,8 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			_tut_add_control(spots, btn_done)
 		return
 	if tag == "deck":
-		_tut_add_control(spots, dungeon_deck_ui)
-		var deck_seat: int = _tut_index_of_tag("golem_1")
-		if deck_seat < 0:
-			deck_seat = _tut_index_of_tag("fangs_t2")
-		if deck_seat < 0:
-			deck_seat = _tut_index_of_tag("golem_2")
-		if deck_seat < 0:
-			deck_seat = _index_of_monster("golem")
-		if deck_seat < 0:
-			deck_seat = _index_of_monster("shark")
-		if deck_seat < 0:
-			deck_seat = facing_index
-		if deck_seat >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-			_tut_add_rect(spots, wheel_view.slice_rect(deck_seat))
+		## B11.2: deck face only — do not also ring a wheel seat that pulls the finger away.
+		_tut_add_deck_teach(spots, arrows, "deck")
 		return
 	if tag == "draft":
 		## Prefer the named pick (Shield / Fangs) so the finger sits on that card,
@@ -47212,6 +47269,31 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			if forced_i >= 0:
 				wheel_i = forced_i
 		if waiting == "continue":
+			var beat_id: String = str(tut.beat_id)
+			## B23.1 talks about the Goblin — do not reuse the Boss Dragon preference.
+			if beat_id == "B23" or beat_id.begins_with("B23."):
+				var gob_i: int = _index_of_monster("goblin")
+				if gob_i < 0:
+					gob_i = wheel_i
+				if gob_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
+					var gob_r: Rect2 = wheel_view.slice_rect(gob_i)
+					_tut_add_rect(spots, gob_r)
+					## Finger beside the Goblin; no dashed shaft across the wheel from Nib.
+					if arrows.is_empty() and gob_r.size.x >= 8.0:
+						var reduce_gob: bool = JuiceUi.reduce_motion_enabled(self)
+						var side_gob: String = _tut_pointer_side_override()
+						if side_gob == "":
+							side_gob = "right"
+						var g_gob: Dictionary = PointerPlacement.place_guide(
+							gob_r,
+							_tut_pointer_view_rect(),
+							_tut_pointer_avoid_rects(gob_r),
+							side_gob,
+							reduce_gob,
+							Vector2.INF
+						)
+						arrows.append(_tut_pack_arrow(g_gob))
+				return
 			var boss_i: int = _index_of_monster("dragon")
 			if boss_i < 0:
 				boss_i = wheel_i
