@@ -4834,6 +4834,18 @@ func _draw_nine_slice(tex: Texture2D, dest: Rect2, src_m: float, dst_m: float) -
 			draw_texture_rect_region(tex, dst, src)
 
 
+## Monsters Grandpa's Will has revealed and the player has not faced yet: the same gold
+## star the item cards wear, on the corner of the name plate. main.gd keeps the list.
+var new_ids: Array = []
+const NEW_STAR := "res://assets/ui/hud/new_star.png"
+
+
+func set_new_ids(ids: Array) -> void:
+	if ids != new_ids:
+		new_ids = ids.duplicate()
+		queue_redraw()
+
+
 func _draw_name_tag(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, dim: float, is_hover: bool, i: int = -1) -> void:
 	var name_s: String = str(s.get("name", "")).strip_edges()
 	if name_s == "":
@@ -4879,6 +4891,8 @@ func _draw_name_tag(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, di
 		draw_texture_rect(mtex, mdest, false, Color(1, 1, 1, ma))
 	else:
 		draw_circle(medal, MEDAL_PX * 0.34, Color(0.16, 0.14, 0.12, ma))
+	if new_ids.has(str(s.get("card_id", ""))) and ResourceLoader.exists(NEW_STAR):
+		draw_texture_rect(load(NEW_STAR), Rect2(Vector2(shell.end.x - 18.0, shell.position.y - 14.0), Vector2(28, 28)), false, Color(1, 1, 1, dim))
 	if is_hover and show_shift:
 		draw_arc(Vector2(mdest.get_center()), MEDAL_PX * 0.55, 0.0, TAU, 28, TAG_GOLD, 3.0, true)
 

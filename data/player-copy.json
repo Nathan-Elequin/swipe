@@ -4188,6 +4188,76 @@
 		{
 			"cat": "Nib",
 			"draft": true,
+			"key": "nib.lesson.will",
+			"text": "That scroll is Grandpa's Will! It fills a little with every monster we beat. When it's full, we get something new.",
+			"where": "Rest room, once: the first time the Will has points in it"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.extract_haul_will",
+			"text": "See those? They're new. Get them home and Grandpa's Will fills up faster. Use one first and it only counts for half.",
+			"where": "Rest room, once: arrows point at the new items in hand, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.strip.title",
+			"text": "Grandpa's Will",
+			"where": "On the small scroll in the top-right corner"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.title",
+			"text": "Something new in the mountain",
+			"where": "Title of the card that turns over a new item and a new monster"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.area",
+			"text": "{area} is open!",
+			"where": "Title of the same card when it also opens an area"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.stats",
+			"text": "{hp} HP, {attack} Attack",
+			"where": "Under a new monster's picture"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.monster",
+			"text": "In your next dungeon: {names}.",
+			"where": "Foot of the card: new Minions and Elites"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.boss",
+			"text": "Now somewhere in the mountain: {names}.",
+			"where": "Foot of the card: a new Boss"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.item",
+			"text": "Next out of the soup: {names}.",
+			"where": "Foot of the card: new items"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.close",
+			"text": "Got it",
+			"where": "Closes the card"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
 			"key": "nib.lesson.extract_haul",
 			"text": "See those? They go on the board when you get home. Five different finds from Verdant Hollow open the way deeper. They don't all have to come home together.",
 			"where": "First campaign extract with NEW UNIQUE preview; arrows point at each haul icon; Verdant/b1 only"

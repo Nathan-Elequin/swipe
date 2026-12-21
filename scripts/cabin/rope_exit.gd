@@ -58,6 +58,8 @@ var _chip_biome: FitLabelBox
 var _chip_count: FitLabelBox
 var _chip_biome_name: String = ""
 var _chip_n: int = 0
+## Grandpa's Will stands in the cabinet counter's corner while it is on.
+var _chip_hidden: bool = false
 var _chip_quota: int = 5
 var _push_block_key: String = "nib.push_block.1"
 var _chip_show_proj: bool = false
@@ -1221,7 +1223,7 @@ func say_lesson(keys: Array) -> void:
 		return
 	var point_haul := false
 	for k in keys:
-		if str(k) == "nib.lesson.extract_haul":
+		if str(k).begins_with("nib.lesson.extract_haul"):
 			point_haul = true
 			break
 	_dialog.say(keys)
@@ -1256,6 +1258,7 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	## Endless has no cabinet to fill: just say which dungeon was cleared.
 	_chip_biome_name = "" if endless else str(chip.get("biome", ""))
 	_chip_n = int(chip.get("n", 0))
+	_chip_hidden = bool(chip.get("hidden", false))
 	_chip_quota = int(chip.get("quota", 5))
 	_push_block_key = str(chip.get("push_block_key", ""))
 	if _push_block_key == "":
@@ -1300,7 +1303,7 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 
 ## Fill campaign chip / next-carry copy with vars, then show. Never show raw `{biome}` / `{n}`.
 func _refresh_chips() -> void:
-	var show_chip := _campaign_mode and _chip_biome_name != ""
+	var show_chip := _campaign_mode and _chip_biome_name != "" and not _chip_hidden
 	if _chip_biome:
 		if show_chip:
 			_chip_biome.set_copy("rope.campaign.chip_biome", {"biome": _chip_biome_name})

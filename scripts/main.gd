@@ -46,6 +46,8 @@ const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const WILL_RULES := preload("res://scripts/will_rules.gd")
 const WILL_TALLY := preload("res://scripts/will_tally.gd")
+const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
+const WILL_CARD := preload("res://scripts/ui/will_reveal_card.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const RUN_LEAVE_GUARD := preload("res://scripts/run_leave_guard.gd")
@@ -5241,7 +5243,7 @@ func _play_extract_haul_lesson() -> void:
 	home_cabin.mark_lesson_said("extract_haul")
 	## Prefer rope_exit dialog so Leave stays blocked until the line advances.
 	if rope_exit.has_method("say_lesson"):
-		await rope_exit.say_lesson(["nib.lesson.extract_haul"])
+		await rope_exit.say_lesson(["nib.lesson.extract_haul_will" if _will_on() else "nib.lesson.extract_haul"])
 	else:
 		await _say_run_lesson(["nib.lesson.extract_haul"])
 
@@ -5616,6 +5618,8 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
 	## Before the deal: a new monster is in the very next dungeon.
 	_will_reveal()
+	_will_notes = 0
+	_will_room_done = false
 	_soup_news = _will_soup_news()
 	_campaign_deal_ahead()
 	_rest_top_up()
@@ -5670,7 +5674,7 @@ func _way_down_open() -> bool:
 
 ## The pot is there, full of water, and nobody has thrown anything in yet.
 func soup_waiting() -> bool:
-	return phase == "rest" and in_delve and not _soup_done and not _soup_cooking and _topup.is_empty() and _way_down_open()
+	return phase == "rest" and in_delve and not _soup_done and not _soup_cooking and _topup.is_empty() and _way_down_open() and not _will_showing()
 
 
 func soup_done() -> bool:
@@ -5947,7 +5951,10 @@ func _sync_soup_room() -> void:
 		screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	var info: Dictionary = campaign_next_bosses() if open else {}
 	screen.show_bosses(str(info.get("area", "")), info.get("rows", []), int(info.get("more", 0)))
-	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot"):
+	if _will_live() and not _will_room_done:
+		_will_room_done = true
+		_will_rest_room.call_deferred()
+	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and not _will_showing() and _run_lesson_unseen("nib.lesson.soup_pot"):
 		_soup_lesson_queued = true
 		_play_soup_lesson.call_deferred()
 	if not _rest_lesson_queued and _rest_lesson_due() != "":
@@ -5973,7 +5980,7 @@ func _play_rest_lesson() -> void:
 			_rest_lesson_queued = false
 			return
 		var pot_first: bool = _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot")
-		if i > 60 and not pot_first and not _topup_playing and not _soup_cooking and not rope_exit.lesson_open():
+		if i > 60 and not pot_first and not _topup_playing and not _soup_cooking and not _will_busy and not _will_showing() and not rope_exit.lesson_open():
 			quiet = true
 			break
 		await get_tree().process_frame
@@ -7121,6 +7128,9 @@ func _item_uncollected_in_hand(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
 	if id == "" or BucketRules.is_token(items_by_id.get(id, {})):
 		return false
+	## With Grandpa's Will the star means "still worth bringing home".
+	if _will_on():
+		return _will_item_rank(id) > 0 and not (_will_now().get("homed", {}) as Dictionary).has(id)
 	if home_cabin == null:
 		return true
 	return not home_cabin.is_swiped(id)
@@ -11932,6 +11942,8 @@ func _will_soup_served() -> void:
 		WILL_RULES.mark_served(_outing["will"], _soup_news)
 		_will_save()
 	_soup_news = []
+	if will_strip != null:
+		will_strip.go("off")
 
 
 func _will_begin() -> void:
@@ -11940,6 +11952,7 @@ func _will_begin() -> void:
 	_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
 	WILL_RULES.catch_up(_outing["will"], _will_plan())
 	_outing["will_from"] = {}
+	_will_stars()
 	_outing["will_used"] = [] ## items used in this dungeon
 	_outing["will_blocks"] = [] ## monsters already paid for a full Block
 
@@ -11957,11 +11970,245 @@ func _will_live() -> bool:
 func _will_save() -> void:
 	if _will_live():
 		_campaign.state["will"] = (_outing["will"] as Dictionary).duplicate(true)
+		_will_stars()
 
 
 func _will_note(source: String, points: int) -> void:
 	WILL_TALLY.add(_outing["will_from"], source, points)
 	_will_save()
+	if points > 0:
+		_will_tick_soon()
+
+
+## --- Grandpa's Will on screen: scripts/ui/will_strip.gd (the scroll in the corner) and
+## scripts/ui/will_reveal_card.gd (one notch, turned over). ---
+
+var will_strip
+var will_card
+## Points the scroll has already shown.
+var _will_seen: int = 0
+## Notes played since the last rest room; each one is higher.
+var _will_notes: int = 0
+var _will_tick_queued: bool = false
+var _will_busy: bool = false
+var _will_room_done: bool = false
+
+
+func _will_on() -> bool:
+	return _campaign != null and not in_tutorial and WILL_RULES.is_on(_campaign.rules)
+
+
+## The Will as it stands: the outing's working copy, or the saved one between outings.
+func _will_now() -> Dictionary:
+	return _outing["will"] if _will_live() else _campaign.state.get("will", {})
+
+
+## Reached notches the player has not watched yet.
+func _will_showing() -> bool:
+	return _will_on() and in_delve and _will_live() and int(_outing["will"]["shown"]) < int(_outing["will"]["notches"])
+
+
+func _will_stars() -> void:
+	if wheel_view != null and wheel_view.has_method("set_new_ids"):
+		wheel_view.set_new_ids(_will_now().get("fresh", []) if _will_on() else [])
+
+
+func _will_scroll():
+	if will_strip == null:
+		will_strip = WILL_STRIP.new()
+		add_child(will_strip)
+		will_strip.setup()
+		_will_seen = int(_will_now().get("points", 0))
+	return will_strip
+
+
+## What the scroll shows at `points`: the bar toward the next notch the player has not
+## watched, and the outlines of its first item and monster.
+func _will_face(points: int) -> Dictionary:
+	var plan: Array = _will_plan()
+	var i: int = int(_will_now().get("shown", 0))
+	if i >= plan.size():
+		return {"done": true, "share": 1.0}
+	var notch: Dictionary = plan[i]
+	return {
+		"share": (points - (int(notch["at"]) - int(notch["cost"]))) / float(notch["cost"]),
+		"gold": str(notch["opens"]) != "",
+		"item": tex_by_item.get(str(notch["items"][0]), null) if not (notch["items"] as Array).is_empty() else null,
+		"monster": _monster_brief(str(notch["monsters"][0])).get("tex", null) if not (notch["monsters"] as Array).is_empty() else null,
+	}
+
+
+## Portal lights in the rest room: how far the Will is toward the next gold seal, in fifths.
+func _will_lights() -> int:
+	var plan: Array = _will_plan()
+	var from := 0
+	for i in plan.size():
+		if str(plan[i]["opens"]) == "":
+			continue
+		if i >= int(_will_now().get("notches", 0)):
+			return clampi(int(5.0 * (int(_will_now()["points"]) - from) / float(int(plan[i]["at"]) - from)), 0, 4)
+		from = int(plan[i]["at"])
+	return 5
+
+
+## Points were earned. Show them once the wheel is still, never during a fight.
+func _will_tick_soon() -> void:
+	if not _will_tick_queued:
+		_will_tick_queued = true
+		_will_tick_when_still.call_deferred()
+
+
+func _will_tick_when_still() -> void:
+	while is_inside_tree():
+		if not _will_live() or not in_delve or phase == "rest" or phase == "defeat":
+			_will_tick_queued = false ## the rest room or the cabin shows the rest
+			return
+		if phase == "ready" and not _wheel_busy() and not _walker_busy and not _undo_busy and not _will_busy:
+			break
+		await get_tree().process_frame
+	_will_tick_queued = false
+	if not is_inside_tree() or int(_outing["will"]["points"]) <= _will_seen:
+		return
+	_will_busy = true
+	var strip = _will_scroll()
+	strip.show_state(_will_face(_will_seen))
+	strip.go("endless" if _endless_run() else "fight")
+	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
+	await _will_pause(1.0)
+	_will_busy = false
+	if phase != "rest" and strip.dock() != "cabin":
+		strip.go("off")
+	if _will_live() and int(_outing["will"]["points"]) > _will_seen:
+		_will_tick_soon()
+
+
+## The bar grows from what was last shown to what is true now.
+func _will_tick(from: Vector2) -> void:
+	var now: int = int(_will_now().get("points", 0))
+	if now > _will_seen:
+		await _will_scroll().tick(_will_face(now), from, _will_chime)
+	_will_seen = now
+
+
+func _will_chime() -> void:
+	_will_notes += 1
+	if sfx:
+		sfx.play("board_light_chime_%d" % mini(_will_notes, 5), -9.0, 1.0 + 0.06 * clampi(_will_notes - 5, 0, 6))
+
+
+func _will_cue(id: String) -> void:
+	if sfx:
+		sfx.play(id, -7.0)
+
+
+func _will_pause(s: float) -> void:
+	if is_inside_tree():
+		await get_tree().create_timer(s, true, false, true).timeout
+
+
+## The rest room: the scroll stays up, catches up, and any notch reached is turned over.
+## The pot waits until that is done.
+func _will_rest_room() -> void:
+	var seq: int = _mill_seq
+	var strip = _will_scroll()
+	strip.show_state(_will_face(_will_seen))
+	strip.go("rest")
+	var calm := 0
+	while calm < 20:
+		if not is_inside_tree() or seq != _mill_seq or phase != "rest" or rope_exit == null:
+			return
+		var talking: bool = rope_exit.lesson_open() or not _topup.is_empty() or _topup_playing or _soup_cooking or _will_busy
+		calm = calm + 1 if rope_exit.visible and not talking else 0
+		await get_tree().process_frame
+	_will_busy = true
+	await _will_tick(size * 0.5)
+	if phase == "rest" and _run_lesson_unseen("nib.lesson.will") and rope_exit.visible:
+		_mark_run_lesson_seen("nib.lesson.will")
+		await rope_exit.say_lesson(["nib.lesson.will"])
+	await _will_turn_over(func() -> bool: return seq == _mill_seq and phase == "rest")
+	_will_busy = false
+	if seq == _mill_seq and phase == "rest":
+		_sync_soup_room()
+
+
+## Turn over every notch not watched yet, one card at a time, while `here` holds.
+func _will_turn_over(here: Callable) -> void:
+	var plan: Array = _will_plan()
+	while here.call() and int(_will_now()["shown"]) < mini(int(_will_now()["notches"]), plan.size()):
+		var notch: Dictionary = plan[int(_will_now()["shown"])]
+		await _will_show_notch(notch)
+		_will_now()["shown"] = int(_will_now()["shown"]) + 1
+		_will_save()
+		_campaign.write()
+		_will_scroll().show_state(_will_face(_will_seen))
+
+
+func _will_show_notch(notch: Dictionary) -> void:
+	if will_card == null:
+		will_card = WILL_CARD.new()
+		add_child(will_card)
+	var cards: Array = []
+	var names := {"item": [], "monster": [], "boss": []}
+	for id in notch["items"]:
+		var card: Dictionary = items_by_id.get(str(id), {})
+		var item_name: String = _title_case(str(card.get("name", id)))
+		cards.append({"name": item_name, "line": str(card.get("ability", "")), "tex": tex_by_item.get(str(id), null), "rank": int(card.get("tier", 1))})
+		names["item"].append(item_name)
+	for id in notch["monsters"]:
+		var b: Dictionary = _monster_brief(str(id))
+		if b.is_empty():
+			continue
+		b["line"] = str(monsters_by_id[str(id)].get("ability", b["line"])).trim_prefix("---")
+		b["stats"] = PLAYER_COPY.fill("will.reveal.stats", {"hp": b["hp"], "attack": b["atk"]}, "{hp} HP, {attack} Attack")
+		cards.append(b)
+		names["boss" if int(b["rank"]) >= MOMENT_RULES.BOSS_RANK else "monster"].append(b["name"])
+	var where: PackedStringArray = []
+	for row in [["monster", "In your next dungeon: {names}."], ["boss", "Now somewhere in the mountain: {names}."], ["item", "Next out of the soup: {names}."]]:
+		if not (names[row[0]] as Array).is_empty():
+			where.append(PLAYER_COPY.fill("will.reveal.%s" % row[0], {"names": ", ".join(PackedStringArray(names[row[0]]))}, row[1]))
+	var area := {}
+	if str(notch["opens"]) != "":
+		area = {
+			"name": CAMPAIGN_SHELL.biome_name(_campaign.rules, str(notch["opens"])),
+			"slug": str(preload("res://scripts/cabin/trophy_board_model.gd").SLUGS.get(str(notch["opens"]), "")),
+		}
+	_telem("will_notch", {"n": int(_will_now()["shown"]) + 1, "points": int(_will_now()["points"]), "opens": str(notch["opens"])})
+	will_card.play(cards, area, "  ".join(where), _will_cue)
+	await will_card.closed
+
+
+## In the cabin the scroll hangs in the corner whenever nothing else is going on. The
+## postcard comes first; then the bar catches up and what the outing earned is turned over.
+func _will_cabin_sync(idle: bool) -> void:
+	if not _will_on() or not _cabin_up():
+		if will_strip != null and will_strip.dock() == "cabin":
+			will_strip.go("off", true)
+		return
+	if _will_busy:
+		return
+	var calm: bool = idle and not (home_cabin.has_method("_busy") and home_cabin._busy())
+	var strip = _will_scroll()
+	if not calm:
+		if strip.dock() != "off":
+			strip.go("off")
+		return
+	if strip.dock() != "cabin":
+		strip.show_state(_will_face(_will_seen))
+		strip.go("cabin")
+	var will: Dictionary = _will_now()
+	var due: bool = int(will.get("points", 0)) > _will_seen or int(will.get("shown", 0)) < int(will.get("notches", 0))
+	var reading: bool = _postcard_auto_armed or (postcard_card != null and postcard_card.visible) or (whats_new_card != null and whats_new_card.is_open())
+	if due and not reading:
+		_will_busy = true
+		_will_cabin_show.call_deferred()
+
+
+func _will_cabin_show() -> void:
+	await _will_pause(0.4)
+	_will_notes = 0
+	await _will_tick(size * 0.5)
+	await _will_turn_over(_cabin_up)
+	_will_busy = false
 
 
 func _will_beaten(m: Dictionary) -> void:
@@ -14330,9 +14577,10 @@ func _sync_playtest_chrome() -> void:
 		if postcard_btn and postcard_btn.visible != want_card:
 			postcard_btn.visible = want_card
 		_postcard_auto_open(want_card)
+		_will_cabin_sync(tags_ok)
 		## These two wait on things that end quietly (Nib finishing a line, a scene, the
 		## walk home), so while either could still turn up, look again a few times a second.
-		_corner_tag_watch(_cabin_up() and (whats_new_due() or not _postcard_pending.is_empty()))
+		_corner_tag_watch(_cabin_up() and (_will_on() or whats_new_due() or not _postcard_pending.is_empty()))
 	_layout_corner_tags()
 	if playtest_voice:
 		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
@@ -16861,6 +17109,8 @@ func _restore_run(snap: Dictionary) -> void:
 	if typeof(snap.get("outing", null)) == TYPE_DICTIONARY:
 		_outing = (snap["outing"] as Dictionary).duplicate(true)
 		_will_save()
+		if _will_live():
+			_will_seen = mini(_will_seen, int(_outing["will"]["points"]))
 	_bleed_hold = int(snap.get("bleed_hold", 0))
 	_bleed_losses = int(snap.get("bleed_losses", 0))
 	lost_hp_this_combat = bool(snap.get("lost_hp_this_combat", false))
@@ -43532,6 +43782,11 @@ func _sync_overlay() -> void:
 						"lights_lit": lights_lit,
 						"haul_line": LEVER_PROGRESS.haul_line(_campaign.rules, _campaign.state, faces, haul_ids),
 					}
+					if _will_on():
+						chip["hidden"] = true
+						chip["show_proj"] = false
+						chip["haul_line"] = ""
+						chip["lights_lit"] = 5 if can_push else _will_lights()
 					## Kept for API compat; rope_exit no longer blocks on this.
 					push_interrupt = CAMPAIGN_SHELL.push_needs_nib(_campaign.rules, _campaign.state)
 				var endless_run := _campaign_on and _campaign != null and bool(_campaign.state.get("run", {}).get("endless", false))
