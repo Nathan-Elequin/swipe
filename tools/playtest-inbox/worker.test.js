@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import worker from "./worker.js";
 import { summarizeTelemetry, feedbackAnswers } from "./telemetry-summary.js";
+import { summarizeMinutes } from "./play-minutes.js";
 import { fakeDb, SAMPLE } from "./sample-events.js";
 
 const TOKEN = "test-token";
@@ -170,6 +171,24 @@ test("the worker counts the events the game sends today", async (t) => {
   });
 });
 
+test("a flood of automated editor starts does not hide real plays", async () => {
+  const db = await loadedDb();
+  const before = (await call(db, "GET", "?view=telemetry")).data;
+  const beforeTest = (await call(db, "GET", "?view=telemetry&test=1")).data;
+  for (let i = 0; i < 5000; i += 1) {
+    db.rows.push({
+      id: db.rows.length + 1, received_at: new Date().toISOString(), anon_id: "bot" + i, session_id: "bot" + i,
+      source: "editor", build: "", is_test: 1, name: "session_start", t_client: 1, payload: "{}",
+    });
+  }
+  const live = (await call(db, "GET", "?view=telemetry")).data;
+  assert.deepEqual(live.counts, before.counts);
+  assert.equal(live.runs.total, before.runs.total);
+  const withTest = (await call(db, "GET", "?view=telemetry&test=1")).data;
+  assert.deepEqual(withTest.counts, beforeTest.counts);
+  assert.ok(withTest.counts.fight_start > 0);
+});
+
 test("a run whose last event is minutes old counts as still being played", () => {
   const at = "2026-12-01T12:00:00.000Z";
   const rows = [
@@ -187,12 +206,122 @@ test("a run whose last event is minutes old counts as still being played", () =>
   assert.deepEqual(later.runs.outcomes, { dead: 0, leave: 0, win: 0, stopped: 1 });
 });
 
+// Events written as [minute, name, props], all from one player.
+function timed(...sessions) {
+  return sessions.flatMap((events, s) =>
+    events.map(([min, name, props]) => ({
+      anon_id: "p", session_id: "s" + s, name, t_client: 1000 + min * 60000, props: props || {},
+    }))
+  );
+}
+const enter = (n, more) => ["funnel", { step: "dungeon_enter", n, ...more }];
+const dungeonTimes = (m) => m.dungeons.map((d) => [d.n, d.cleared, d.median_min, d.lost, d.lost_median_min]);
+
+test("minutes: dungeons, the soup room between them, and the outing", () => {
+  const m = summarizeMinutes(timed([
+    [0, "session_start"],
+    [2, "run_start", { mode: "campaign", n: 1 }],
+    [2, ...enter(1)],
+    [4, "fight_start"],
+    [6, "dungeon_cleared", { n: 1 }],
+    [7, ...enter(2)],
+    [10, "fight_start"],
+    [13, "run_end", { outcome: "dead", dungeons: 1 }],
+    [14, "outing_end", { outcome: "lost" }],
+    // Second outing sets out from dungeon 3, then goes home from the soup room.
+    [15, "run_start", { mode: "campaign", n: 3 }],
+    [15, ...enter(3)],
+    [18, "dungeon_cleared", { n: 1 }],
+    [20, "run_end", { outcome: "leave", dungeons: 1 }],
+  ]));
+  assert.deepEqual(dungeonTimes(m), [[1, 1, 4, 0, null], [2, 0, null, 1, 6], [3, 1, 3, 0, null]]);
+  assert.deepEqual(m.soup_room, { n: 1, median_min: 1, low_min: 1, high_min: 1 });
+  assert.equal(m.outing_defeated.median_min, 11);
+  assert.equal(m.outing_home.median_min, 5);
+  assert.deepEqual(m.outing, { n: 2, median_min: 8, low_min: 6.5, high_min: 9.5 });
+  assert.equal(m.estimated, 0);
+});
+
+test("minutes: walking away counts as five minutes at most", () => {
+  const m = summarizeMinutes(timed([
+    [0, "run_start", { mode: "campaign", n: 1 }],
+    [1, "fight_start"],
+    [90, "fight_end"],
+    [91, "dungeon_cleared", { n: 1 }],
+  ]));
+  assert.equal(m.dungeon.median_min, 7);
+  assert.equal(m.outing_unfinished, 1);
+  assert.equal(m.outing.n, 0);
+});
+
+test("minutes: an outing resumed after closing the game adds up both sittings", () => {
+  const m = summarizeMinutes(timed(
+    [[0, "run_start", { mode: "campaign", n: 1 }], [4, "dungeon_cleared", { n: 1 }]],
+    [
+      [0, "session_start"],
+      [1, "funnel", { step: "hub_resume_descent" }],
+      [2, ...enter(2)],
+      [5, "dungeon_cleared", { n: 2 }],
+      [5, "run_end", { outcome: "leave" }],
+    ]
+  ));
+  assert.deepEqual(dungeonTimes(m), [[1, 1, 4, 0, null], [2, 1, 3, 0, null]]);
+  assert.deepEqual([m.outing.n, m.outing.median_min, m.outing_unfinished], [1, 8, 0]);
+});
+
+test("minutes: taking back the losing move keeps the outing going", () => {
+  const m = summarizeMinutes(timed([
+    [0, "run_start", { mode: "campaign", n: 1 }],
+    [3, "run_end", { outcome: "dead" }],
+    [4, "item_used"],
+    [5, "dungeon_cleared", { n: 1 }],
+    [5, "run_end", { outcome: "leave" }],
+  ]));
+  assert.deepEqual(dungeonTimes(m), [[1, 1, 5, 0, null]]);
+  assert.deepEqual([m.outing_home.n, m.outing_home.median_min, m.outing_defeated.n], [1, 5, 0]);
+});
+
+test("minutes: older builds are timed from the first draft, tutorial and endless kept apart", () => {
+  const m = summarizeMinutes(timed([
+    [0, "session_start"],
+    [1, "draft_offered"],
+    [9, "run_end", { outcome: "win", tutorial: true }],
+    [10, "draft_offered"],
+    [14, "dungeon_cleared", { n: 1 }],
+    [15, ...enter(4)],
+    [17, "run_end", { outcome: "dead" }],
+    [18, "funnel", { step: "cabin" }],
+    [20, "run_start", { mode: "endless", n: 1 }],
+    [22, "dungeon_cleared", { n: 1, endless: true }],
+    [22, "run_end", { outcome: "leave" }],
+  ]));
+  // The next dungeon was the fourth, so the unnumbered one was the third.
+  assert.deepEqual(dungeonTimes(m), [[3, 1, 4, 0, null], [4, 0, null, 1, 2]]);
+  assert.equal(m.estimated, 1);
+  assert.deepEqual([m.outing.n, m.outing.median_min], [1, 7]);
+  assert.deepEqual([m.endless_dungeon.median_min, m.endless_outing.median_min], [2, 2]);
+});
+
+test("minutes: history that starts partway through a dungeon is not timed", () => {
+  const m = summarizeMinutes(timed([[30, "fight_start"], [31, "dungeon_cleared", { n: 2 }], [32, "run_end", { outcome: "leave" }]]));
+  assert.deepEqual([m.dungeons, m.outing.n], [[], 0]);
+});
+
+test("a run that sets out from dungeon 3 and stops there ended in its first dungeon", () => {
+  const rows = timed([[0, "run_start", { mode: "campaign", n: 3 }], [0, ...enter(3)], [1, "fight_start"]])
+    .map((r, i) => ({ ...r, id: i + 1, received_at: "2026-12-01T12:00:00.000Z", is_test: 0, payload: JSON.stringify(r.props) }));
+  const where = summarizeTelemetry(rows, { now: Date.parse("2026-12-02T12:00:00.000Z") }).runs.where_end;
+  assert.deepEqual(where.map((d) => [d.n, d.stopped]), [[1, 1]]);
+});
+
 test("an empty database gives an empty but well-formed summary", () => {
   const empty = summarizeTelemetry([], {});
   assert.equal(empty.events, 0);
   assert.deepEqual(empty.items, []);
   assert.deepEqual(empty.runs.where_end, []);
   assert.equal(empty.session_length.median_min, null);
+  assert.deepEqual(empty.minutes.dungeons, []);
+  assert.equal(empty.minutes.outing.median_min, null);
 });
 
 // Rows as the worker stores them, for one player, oldest first.
@@ -329,6 +458,7 @@ test("buying answers are found under any key that mentions them", () => {
   assert.deepEqual(feedbackAnswers({ price_ok: "$5", why_over_others: "Fast" }), { buy: "$5", why: "Fast" });
   assert.deepEqual(feedbackAnswers({ answers: { fun: "yes" } }), { buy: "", why: "" });
   assert.deepEqual(feedbackAnswers({}), { buy: "", why: "" });
+});
 
 // The public board of playtesters: only nickname and progress, only for players with a
 // nickname, newest line per player, no token needed to read it.

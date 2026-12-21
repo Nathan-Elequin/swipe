@@ -4,7 +4,7 @@
 // Events the game sends today (scripts/main.gd `_telem(` calls):
 //   session_start   { web, editor }
 //   mode            { step, kind }
-//   run_start       { mode, hp }
+//   run_start       { mode: "campaign" | "endless" | "latest", hp, n? }   n is the dungeon the outing starts in
 //   funnel          { step, n?, endless?, kind?, walk_in? }   step "dungeon_enter" carries the dungeon number
 //   draft_offered   { kind: "challenge" | "starter" | "mill", offered: [card ids] }
 //   draft_picked    { id, kind: "item" | "monster", offered: [card ids], slot? }
@@ -31,6 +31,8 @@
 // the item whose cost did it), curse (killer = the Curse), bleed, unknown. Builds before it
 // was sent only tell us the fight the player was in; those count as "monster" by that fight.
 // `playable_left` is how many items in hand could still have been used when they fell.
+
+import { summarizeMinutes } from "./play-minutes.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STILL_PLAYING_MS = 30 * 60 * 1000;
@@ -178,6 +180,7 @@ function newRun(row, started, mode) {
     last_at: row.received_at,
     cleared: 0,
     entered: 0,
+    first: 1, // the dungeon number the run started in
     items: new Set(),
     monsters: new Set(),
     dungeons: [], // { items, monsters, lived }
@@ -211,6 +214,7 @@ function collectRuns(rows) {
     if (name === "run_start") {
       if (st.run) runs.push(st.run);
       st.run = newRun(row, true, props.mode);
+      st.run.first = Number(props.n) || 1;
       st.offer = null;
       continue;
     }
@@ -221,7 +225,8 @@ function collectRuns(rows) {
     run.last_at = row.received_at;
 
     if (entering) {
-      run.entered = Math.max(run.entered, Number(props.n) || 0);
+      // `cleared` counts from where the run started, so this has to as well.
+      run.entered = Math.max(run.entered, (Number(props.n) || 0) - run.first + 1);
     } else if (name === "draft_offered") {
       // Only the pick-one-of-two item offer is a real choice. A monster arriving
       // with its item ("starter", "mill") is not counted as an offer.
@@ -656,6 +661,7 @@ export function summarizeTelemetry(allRows, opts = {}) {
         .slice(0, 60),
     },
     session_length: sessions.length,
+    minutes: summarizeMinutes(rows),
     window: {
       rows: rows.length,
       limit,
