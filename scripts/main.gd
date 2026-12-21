@@ -23119,7 +23119,7 @@ func _resolve_toll_death() -> bool:
 	if zeros.is_empty():
 		return false
 	await _play_toll_zero_sequence(zeros)
-	_toll_suppress_copy = true
+	## #722: Toll stays gone when discarded — no copy-on-Discard helpers left to suppress.
 	_recap.note_loss(DEFEAT_RECAP.by_curse(str(items_by_id.get("toll", {}).get("name", ""))), hp, 0)
 	hp = 0
 	if wheel_view:
