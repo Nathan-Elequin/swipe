@@ -1,9 +1,13 @@
 extends Node
 ## Quiet playtest events → the same Cloudflare Worker as F2 / tier lists.
 ## Itch and F5 only. F5 Sends are marked test. Never opens a GitHub Issue.
+## The player can turn this off under Settings ("Play data"). Off means nothing quiet is
+## sent at all; notes the player types and sends go through playtest_inbox.gd as before.
 
 const CFG_PATH := "res://data/playtest-inbox.json"
 const ANON_PATH := "user://playtest_anon.json"
+## The player's Play data switch. Missing file = on (the notice on the goal screen says so).
+const PREF_PATH := "user://play_data.json"
 const FLUSH_SEC := 12.0
 const BATCH := 25
 const PAYLOAD_CAP := 8000
@@ -16,6 +20,30 @@ var _flush_left: float = FLUSH_SEC
 var _anon: String = ""
 var _session: String = ""
 var _enabled: bool = false
+
+static var _pref_loaded: bool = false
+static var _player_off: bool = false
+
+
+## True unless the player turned Play data off in Settings.
+static func sharing_on() -> bool:
+	if not _pref_loaded:
+		_pref_loaded = true
+		_player_off = false
+		if FileAccess.file_exists(PREF_PATH):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PREF_PATH))
+			if typeof(parsed) == TYPE_DICTIONARY:
+				_player_off = not bool((parsed as Dictionary).get("send_play_data", true))
+	return not _player_off
+
+
+static func set_sharing(on: bool) -> void:
+	_pref_loaded = true
+	_player_off = not on
+	var f := FileAccess.open(PREF_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"send_play_data": on}))
+		f.close()
 
 
 func setup() -> void:
@@ -42,7 +70,7 @@ func setup() -> void:
 
 
 func capture(name: String, props: Dictionary = {}) -> void:
-	if not _enabled:
+	if not _enabled or not sharing_on():
 		return
 	var row := {
 		"t": Time.get_ticks_msec(),
@@ -55,6 +83,10 @@ func capture(name: String, props: Dictionary = {}) -> void:
 
 
 func flush() -> void:
+	if not sharing_on():
+		## Switched off with events still waiting: drop them, send nothing.
+		_queue.clear()
+		return
 	if not _enabled or _busy or _queue.is_empty():
 		return
 	var batch: Array = _queue.slice(0, mini(BATCH, _queue.size()))
@@ -170,7 +202,7 @@ func _hook_web_beacon() -> void:
 
 
 func _beacon_flush() -> void:
-	if not _enabled or _queue.is_empty():
+	if not _enabled or _queue.is_empty() or not sharing_on():
 		return
 	if not OS.has_feature("web") or not ClassDB.class_exists("JavaScriptBridge"):
 		return
