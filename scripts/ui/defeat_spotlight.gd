@@ -624,6 +624,7 @@ func _build() -> void:
 				box.content_margin_bottom = 6
 				box.set_corner_radius_all(9)
 				fb.add_theme_stylebox_override(st, box)
+		_plank_button(fb, false, true)
 		_fair_row.add_child(fb)
 		_fair_btns.append(fb)
 
@@ -658,6 +659,31 @@ func _build() -> void:
 	_input_lock.z_index = 20
 	_root.add_child(_input_lock)
 
+
+
+## Polish (batch 4): defeat buttons on the shared wooden plank. Same sizes. Look only.
+const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
+
+func _plank_button(b: Button, primary: bool, keep_size: bool) -> void:
+	var keep := b.custom_minimum_size
+	PLANK_CARD.dress_button(b, 0.0, primary, b.get_theme_font_size("font_size"))
+	if keep_size:
+		b.custom_minimum_size = keep
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var sb := b.get_theme_stylebox(state)
+			if sb is StyleBoxTexture:
+				# small 40 px buttons: half-size plank so the 9-slice border fits
+				var hp: String = (sb.texture.resource_path as String).replace(".png", "_half.png")
+				if ResourceLoader.exists(hp):
+					sb.texture = load(hp) as Texture2D
+					sb.texture_margin_left = 8
+					sb.texture_margin_right = 8
+					sb.texture_margin_top = 8
+					sb.texture_margin_bottom = 10
+				sb.content_margin_left = 10
+				sb.content_margin_right = 10
+				sb.content_margin_top = 4
+				sb.content_margin_bottom = 6
 
 func _make_btn(label: String, primary: bool, cb: Callable) -> Button:
 	var b := Button.new()
@@ -717,6 +743,8 @@ func _make_btn(label: String, primary: bool, cb: Callable) -> Button:
 	b.add_theme_stylebox_override("disabled", up)
 	b.pressed.connect(cb)
 	b.disabled = true
+	_plank_button(b, primary, true)
+	b.add_theme_color_override("font_disabled_color", Color("3a2414"))
 	return b
 
 

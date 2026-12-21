@@ -44,10 +44,27 @@ static func line(state: String) -> String:
 	return COPY.text(copy_key(state), "")
 
 
+## Art (batch 4): small state icon before each state line. Words unchanged.
+const STATE_ICONS := {
+	"silenced": "res://assets/ui/keyword/kw_silence.png",
+	"noped": "res://assets/ui/states/state_noped.png",
+	"kissed": "res://assets/ui/states/state_kissed.png",
+	"immune": "res://assets/ui/states/state_immune.png",
+	"fled_once": "res://assets/ui/states/state_fled_once.png",
+	"fired_up": "res://assets/ui/states/state_fired_up.png",
+	"commanded": "res://assets/ui/states/state_commanded.png",
+}
+
+static func icon_tag(state: String) -> String:
+	var p: String = str(STATE_ICONS.get(state, ""))
+	if p == "" or not ResourceLoader.exists(p):
+		return ""
+	return "[img=24x24]%s[/img] " % p
+
 static func lines_for(s: Dictionary, facts: Dictionary = {}) -> PackedStringArray:
 	var out := PackedStringArray()
 	for k in keys_for(s, facts):
 		var t: String = line(k)
 		if t != "":
-			out.append(t)
+			out.append(icon_tag(k) + t)
 	return out
