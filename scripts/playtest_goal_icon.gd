@@ -362,7 +362,8 @@ func _tip_text() -> String:
 		C.TIER_QUICK:
 			return COPY.text("playtest.goal.quick", "playtest.goal.quick")
 		C.TIER_DEEPER:
-			return COPY.text("playtest.goal.deeper", "playtest.goal.deeper")
+			var key := "playtest.goal.deeper.will" if BIOME.will_on() else "playtest.goal.deeper"
+			return COPY.text(key, key)
 		C.TIER_BIG:
 			return COPY.text("playtest.goal.big", "playtest.goal.big")
 	return ""

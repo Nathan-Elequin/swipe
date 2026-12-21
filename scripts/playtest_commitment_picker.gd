@@ -177,7 +177,7 @@ func _build() -> void:
 			"biome_key": "playtest.tier.deeper.biome",
 			"goal_key": "playtest.tier.deeper.goal",
 			"time_key": "playtest.tier.deeper.time",
-			"line_key": "playtest.tier.deeper.line",
+			"line_key": "playtest.tier.deeper.line.will" if preload("res://scripts/ui/biome_progress.gd").will_on() else "playtest.tier.deeper.line",
 			"pick_key": "picker.pick.deeper",
 		},
 		{

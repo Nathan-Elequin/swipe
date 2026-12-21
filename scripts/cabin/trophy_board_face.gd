@@ -55,6 +55,8 @@ var _items_by_id: Dictionary = {}
 var _curtain_busy: bool = false
 var _curtain_sway_running: bool = false
 var _curtain_sway_step: int = 0
+## "7 of 34 brought home", where the lights stand on an area face.
+var _count: Label
 
 
 func set_items_by_id(items: Dictionary) -> void:
@@ -193,6 +195,23 @@ func _build_chrome() -> void:
 	_padlock.gui_input.connect(_on_padlock_gui)
 	_padlock.mouse_entered.connect(func() -> void: padlock_hovered.emit())
 	add_child(_padlock)
+	_count = null
+	if bool(face.get("by_rank", false)):
+		## A collection has nothing to open: no crest, lights or lever.
+		_crest.visible = false
+		for light in _lights:
+			light.visible = false
+		_count = Label.new()
+		_count.name = "Count"
+		_count.position = Vector2(0, 78)
+		_count.size = Vector2(size.x, 44)
+		_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_count.add_theme_font_size_override("font_size", 28)
+		_count.add_theme_color_override("font_color", Color("f3e2b8"))
+		_count.add_theme_color_override("font_outline_color", Color("1a100a"))
+		_count.add_theme_constant_override("outline_size", 8)
+		_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_count)
 
 
 func _build_curtain() -> void:
@@ -384,13 +403,21 @@ func apply_states(
 		_raise_padlock()
 	_sync_curtain(locked)
 	_plaque_modulate(0.7 if locked else 1.0)
+	var home := 0
 	for id in _slots.keys():
 		var st: StringName = MODEL.slot_state(cabin_seen, state, str(id), held)
 		var slot: TrophyBoardSlot = _slots[id] as TrophyBoardSlot
 		var card: Dictionary = _items_by_id.get(str(id), {})
+		if _count != null:
+			st = MODEL.will_slot_state(rules, state, card, held)
+			home += int(st == &"claimed")
 		var rank: int = BucketRules.tier_of(card)
 		slot.set_claim_metal(TrophyBoardSlot.metal_for_rank(rank))
 		slot.apply_state(st, locked)
+	if _count != null:
+		_count.text = COPY.fill("board.rank.count", {"n": home, "all": _slots.size()}, "{n} of {all} brought home")
+		_set_lever(&"locked", true)
+		return
 	## Lights only from landed presentations (or banked−held when landed omitted).
 	var lit: int = 0 if locked else MODEL.lights_lit(rules, state, face, held, landed)
 	for i in _lights.size():

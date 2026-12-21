@@ -218,8 +218,9 @@ func apply_state(st: StringName, force_silhouette := false) -> void:
 	## Locked faces force silhouette; unlocked faces are unclaimed or claimed only.
 	if force_silhouette:
 		slot_state = &"unclaimed"
-	elif st == &"claimed":
-		slot_state = &"claimed"
+	elif st == &"claimed" or st == &"revealed" or st == &"hidden":
+		## revealed and hidden only come from the rank faces (Grandpa's Will).
+		slot_state = st
 	else:
 		## Map legacy unseen/seen → unclaimed.
 		slot_state = &"unclaimed"
@@ -236,7 +237,7 @@ func apply_state(st: StringName, force_silhouette := false) -> void:
 		if claimed:
 			_sprite.modulate = Color(1.08, 1.06, 1.02, 1.0)
 		else:
-			_sprite.modulate = MODEL.SILHOUETTE
+			_sprite.modulate = _resting_tint()
 	if _aura:
 		if claimed:
 			_refresh_aura_visual()
@@ -250,6 +251,15 @@ func apply_state(st: StringName, force_silhouette := false) -> void:
 		else:
 			_aura.visible = false
 			_aura.stop()
+
+
+func _resting_tint() -> Color:
+	match slot_state:
+		&"claimed":
+			return Color(1.08, 1.06, 1.02, 1.0)
+		&"revealed":
+			return Color(0.62, 0.62, 0.66, 1.0) ## seen, still down there
+	return MODEL.SILHOUETTE
 
 
 func play_claim_pop() -> void:
@@ -324,7 +334,7 @@ func set_gentle_pulse(on: bool) -> void:
 	if _sprite == null:
 		return
 	if not on:
-		_sprite.modulate = Color(1.08, 1.06, 1.02, 1.0) if slot_state == &"claimed" else MODEL.SILHOUETTE
+		_sprite.modulate = _resting_tint()
 		return
 	if reduce_motion:
 		_sprite.modulate = Color(1.35, 1.25, 0.9, 1.0)

@@ -4382,6 +4382,48 @@
 			"where": "Held map: Endless still sealed, while Grandpa's Will is on"
 		},
 		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank1",
+			"text": "Commons",
+			"where": "Sign over the cabinet's first face, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank2",
+			"text": "Uncommons",
+			"where": "Sign over the cabinet's second face"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank3",
+			"text": "Rares",
+			"where": "Sign over the cabinet's third face"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "board.rank.count",
+			"text": "{n} of {all} brought home",
+			"where": "Under the sign on each cabinet face"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.tier.deeper.line.will",
+			"text": "Beat monsters and bring new items home to fill Grandpa's Will. A gold seal opens the Crystal Cavern, and new monsters and items join every dungeon along the way.",
+			"where": "Commitment picker, the second goal, while Grandpa's Will is on"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.goal.deeper.will",
+			"text": "Goal: Open the Crystal Cavern and finish a run in it.",
+			"where": "Goal chip for the second goal, while Grandpa's Will is on"
+		},
+		{
 			"cat": "Nib",
 			"key": "nib.push_block.1",
 			"text": "Whoa, whoa. Not down there. Your {biome} board only has {n} lights. You're not ready for what's below. Let me take you home?",

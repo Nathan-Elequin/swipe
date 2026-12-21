@@ -16366,7 +16366,7 @@ func _defeat_report_ctx() -> Dictionary:
 		var pool: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 		ctx["area"] = CAMPAIGN_SHELL.biome_name(_campaign.rules, pool)
 		if not _endless_run():
-			ctx["board_quota"] = CAMPAIGN_SHELL.quota_of(_campaign.rules)
+			ctx["board_quota"] = 0 if _will_on() else CAMPAIGN_SHELL.quota_of(_campaign.rules)
 			ctx["board_have"] = CAMPAIGN_SHELL.cabinet_count(_campaign.state, pool)
 			ctx["board_would"] = CAMPAIGN_SHELL.project_cabinet_count(_campaign.state, pool, haul_ids, haul_pools)
 	## What really took the last HP, when the recap knows (scripts/defeat_recap.gd).
