@@ -6,33 +6,28 @@ extends SceneTree
 const BIOMES := [
 	{"id": "b1", "name": "Verdant Hollow", "short": "verdant", "slug": "verdant_hollow",
 		"pages": [
-			"I left the cabin path and ducked into the Verdant Hollow. Wet moss slicked the stone under my boots, and cold water wicked in at the seams.",
-			"The air smelled of mud and crushed leaves.",
-			"I wiped my hands on my coat, raised the lantern, and went on.",
+			"Verdant Hollow. Everything down here is wet, kid.",
+			"Mind the moss. It's slicker than it looks.",
 		]},
 	{"id": "b2", "name": "Crystal Cavern", "short": "crystal", "slug": "crystal_cavern",
 		"pages": [
-			"I left the Verdant Hollow with mud still thick on my heels.",
-			"A few paces later the mud stiffened and cracked in the cold — Crystal Cavern. Ice burned my palm when I touched the wall. My breath showed white.",
-			"I stamped the dirt off my boots and stepped out onto the frost.",
+			"Crystal Cavern. Cold enough to see your breath.",
+			"Don't lick the walls. I mean it.",
 		]},
 	{"id": "b3", "name": "Ashen Crypt", "short": "ashen", "slug": "ashen_crypt",
 		"pages": [
-			"I left the Crystal Cavern shaking ice from my boots.",
-			"The melt dried to grit almost at once, and the air went still and dusty: Ashen Crypt. Fine ash stuck to my damp socks and tasted bitter when I breathed through my mouth.",
-			"I pulled my collar up and kept to the middle of the hall.",
+			"Ashen Crypt. Dry, dusty, and VERY quiet.",
+			"Breathe through your nose. The ash tastes awful.",
 		]},
 	{"id": "b4", "name": "Cinder Forge", "short": "cinder", "slug": "cinder_forge",
 		"pages": [
-			"I brushed ash from my sleeves as I left the Crypt.",
-			"The stone under my palm went from cool to warm to hot, and then I was at the Cinder Forge. Sweat prickled at my hairline. Sparks popped and died near the floor.",
-			"I rolled my sleeves and walked into the heat.",
+			"Cinder Forge. Roll up your sleeves, it's HOT.",
+			"Sparks on the floor. Watch your toes.",
 		]},
 	{"id": "b5", "name": "Shadow Abyss", "short": "shadow", "slug": "shadow_abyss",
 		"pages": [
-			"I left the Cinder Forge with my shirt stuck to my back.",
-			"A dozen steps later the heat dropped off and the dark took hold — Shadow Abyss. The sweat on my skin went cold. The lantern lit only the next few feet of stair.",
-			"I put my left hand on the wall and started down.",
+			"Shadow Abyss. The lantern only lights a few steps.",
+			"One hand on the wall. Slow and steady.",
 		]},
 ]
 
@@ -65,7 +60,9 @@ func _run() -> void:
 		failed = _check(failed, "%s legacy key path" % bid, BiomeSplash.narration_key_for_name(bname) == "splash.biome.%s" % slug) or failed
 		failed = _check(failed, "%s art short" % bid, BiomeSplash.art_short_for_name(bname) == short) or failed
 		var got_pages: PackedStringArray = BiomeSplash.narration_pages_for_name(bname)
-		failed = _check(failed, "%s page count 3" % bid, got_pages.size() == 3) or failed
+		failed = _check(failed, "%s page count 2" % bid, got_pages.size() == 2) or failed
+		## The third page is left blank on purpose; a blank page is skipped.
+		failed = _check(failed, "%s blank p3 skipped" % bid, COPY.has_key(BiomeSplash.narration_page_key(bname, 3)) and COPY.text(BiomeSplash.narration_page_key(bname, 3)) == "") or failed
 		for pi in range(want_pages.size()):
 			var pkey: String = BiomeSplash.narration_page_key(bname, pi + 1)
 			failed = _check(failed, "%s p%d key exists" % [bid, pi + 1], COPY.has_key(pkey)) or failed
@@ -100,7 +97,7 @@ func _run() -> void:
 		failed = _check(failed, "%s builds root" % bid, splash._root != null) or failed
 		failed = _check(failed, "%s builds art" % bid, splash._art != null and splash._art.texture != null) or failed
 		failed = _check(failed, "%s builds ambient host" % bid, splash._ambient_host != null) or failed
-		failed = _check(failed, "%s page count" % bid, splash.narration_page_count() == 3) or failed
+		failed = _check(failed, "%s page count" % bid, splash.narration_page_count() == 2) or failed
 		failed = _check(failed, "%s starts page 0" % bid, splash.narration_page_index() == 0) or failed
 		failed = _check(failed, "%s page1 on label" % bid, splash.narration_text() == str(want_pages[0])) or failed
 		var chrome: Dictionary = splash.chrome_texts()
@@ -140,18 +137,6 @@ func _run() -> void:
 		failed = _check(failed, "%s after click page 1" % bid, splash.narration_page_index() == 1) or failed
 		failed = _check(failed, "%s page2 on label" % bid, splash.narration_text() == str(want_pages[1])) or failed
 		failed = _check(failed, "%s not dismissed mid pages" % bid, not splash.was_skipped()) or failed
-		splash._page_swap_busy = false
-		splash._request_skip()
-		if splash._page_tween != null and is_instance_valid(splash._page_tween):
-			splash._page_tween.kill()
-			splash._page_tween = null
-			splash._page_swap_busy = false
-			splash._narration.text = str(want_pages[2])
-			splash._narration.modulate.a = 1.0
-			splash._layout_narration_bar()
-		failed = _check(failed, "%s after click page 2" % bid, splash.narration_page_index() == 2) or failed
-		failed = _check(failed, "%s page3 on label" % bid, splash.narration_text() == str(want_pages[2])) or failed
-		failed = _check(failed, "%s still not dismissed" % bid, not splash.was_skipped()) or failed
 		## Same BG / chrome across pages.
 		failed = _check(failed, "%s chrome continue stable" % bid, str(splash.chrome_texts().get("continue", "")) == "click anytime") or failed
 		failed = _check(failed, "%s art still set" % bid, splash._art != null and splash._art.texture != null) or failed

@@ -291,12 +291,15 @@ static func narration_page_key(biome_name: String, page: int) -> String:
 
 
 ## Ordered page texts for a biome. Prefers .p1/.p2/.p3; legacy single key is fallback only.
+## A page left blank in the script editor is skipped, so an area can arrive in one or two lines.
 static func narration_pages_for_name(biome_name: String) -> PackedStringArray:
 	var pages := PackedStringArray()
 	for i in range(1, 4):
 		var key := narration_page_key(biome_name, i)
 		if PLAYER_COPY.has_key(key):
-			pages.append(PLAYER_COPY.text(key, ""))
+			var line: String = PLAYER_COPY.text(key, "")
+			if line.strip_edges() != "":
+				pages.append(line)
 	if pages.is_empty():
 		var legacy := narration_key_for_name(biome_name)
 		if PLAYER_COPY.has_key(legacy):
