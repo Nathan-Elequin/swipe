@@ -3397,6 +3397,68 @@
 			"where": "Fight log line. Your Poison count"
 		},
 		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.lights",
+			"text": "That lights the {board} lever.",
+			"where": "Rope exit, Head home hover: climbing now lights a lever"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.many",
+			"text": "{n} new finds.",
+			"where": "Rope exit, Head home hover: new finds in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.none",
+			"text": "No new finds in your hand.",
+			"where": "Rope exit, Head home hover: climbing now adds nothing new"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.one",
+			"text": "1 new find.",
+			"where": "Rope exit, Head home hover: one new find in hand"
+		},
+		{
+			"cat": "Rope",
+			"draft": true,
+			"key": "lever.haul.short",
+			"text": "The {board} lever still needs {left}.",
+			"where": "Rope exit, Head home hover: still short of the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.done",
+			"text": "Every lever is pulled.",
+			"where": "Escape menu, under the board: all levers pulled"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need",
+			"text": "{board} lever: {have} of {quota} finds home. {left} more new finds light it.",
+			"where": "Escape menu, under the board: progress to the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.need_one",
+			"text": "{board} lever: {have} of {quota} finds home. 1 more new find lights it.",
+			"where": "Escape menu, under the board: one find from the next lever"
+		},
+		{
+			"cat": "Pause",
+			"draft": true,
+			"key": "lever.pause.ready",
+			"text": "The {board} lever is lit. Pull it at home to open {next}.",
+			"where": "Escape menu, under the board: lever lit, not pulled"		},
+		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
 			"text": "Endless",

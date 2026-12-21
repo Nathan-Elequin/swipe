@@ -43,6 +43,7 @@ const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const RUN_LEAVE_GUARD := preload("res://scripts/run_leave_guard.gd")
+const LEVER_PROGRESS := preload("res://scripts/lever_progress.gd")
 const DAILY_MOUNTAIN := preload("res://scripts/daily_mountain.gd")
 const AREA_RULES := preload("res://scripts/area_rules.gd")
 const ITEM_RECIPE := preload("res://scripts/item_recipe.gd")
@@ -12678,6 +12679,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	_sync_commitment_pause_entry()
 	settings_ui.show_rules = not in_tutorial
 	settings_ui.show_tutorial = false
+	settings_ui.lever_note = LEVER_PROGRESS.pause_line(_campaign.rules, _campaign.state, LEVER_PROGRESS.faces_for(_campaign.rules, items_by_id)) if _campaign_on and _campaign != null and not in_tutorial else ""
 	settings_ui.open_menu(in_run)
 	if sfx:
 		sfx.play("open", -12.0)
@@ -43237,6 +43239,7 @@ func _sync_overlay() -> void:
 						"push_block_key": CAMPAIGN_SHELL.push_block_key(_campaign.rules, _campaign.state),
 						"portal_alive": can_push,
 						"lights_lit": lights_lit,
+						"haul_line": LEVER_PROGRESS.haul_line(_campaign.rules, _campaign.state, faces, haul_ids),
 					}
 					## Kept for API compat; rope_exit no longer blocks on this.
 					push_interrupt = CAMPAIGN_SHELL.push_needs_nib(_campaign.rules, _campaign.state)

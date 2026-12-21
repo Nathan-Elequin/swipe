@@ -302,6 +302,7 @@ check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a r
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules
 check_gd undo_why_selftest.gd UNDO_WHY_OK strict                # the word under a grey Undo
+check_gd lever_progress_selftest.gd LEVER_PROGRESS_OK strict      # next lever: finds still needed, what climbing home adds
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

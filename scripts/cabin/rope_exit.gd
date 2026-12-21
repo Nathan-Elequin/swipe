@@ -63,6 +63,9 @@ var _chip_show_proj: bool = false
 var _next_carry: FitLabelBox
 var _next_name: String = ""
 var _show_next_carry: bool = false
+## What climbing home now would add ("3 new finds. That lights the ... lever.").
+## Made by scripts/lever_progress.gd in main; shown under the Head home hover.
+var _haul_line: String = ""
 var _nib: Sprite2D
 var _dialog
 var _busy: bool = false
@@ -1265,6 +1268,7 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	_next_name = str(chip.get("next", ""))
 	_next_biome_id = str(chip.get("next_id", "")).strip_edges()
 	_show_next_carry = bool(chip.get("show_next", false)) and _next_name != ""
+	_haul_line = "" if endless else str(chip.get("haul_line", ""))
 	_portal_alive = bool(chip.get("portal_alive", _can_push))
 	var lights: int = int(chip.get("lights_lit", _chip_n))
 	if _portal_alive:
@@ -1339,6 +1343,8 @@ func _set_climb_hot(on: bool, hit: Control = null) -> void:
 		KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
 		if _soup_eaten():
 			_show_exit_tip("rope.home", "rope.home.too_late", {}, hit)
+		elif _haul_line != "":
+			_show_exit_tip_plain("%s\n%s\n%s" % [KIT.copy_text("rope.home"), KIT.copy_text("rope.home.sub"), _haul_line], hit)
 		else:
 			_show_exit_tip("rope.home", "rope.home.sub", {}, hit)
 	elif hit == null or hit == _hover_tip_hit:
