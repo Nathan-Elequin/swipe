@@ -840,11 +840,14 @@ static func _read_links() -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
+## No link in playtest-links.json: no Discord button at all. The day a link is put
+## there, the button simply appears.
 func _refresh_discord_buttons() -> void:
 	var has_url: bool = _discord_url != ""
 	for b in [_btn_discord, _btn_discord_compact]:
 		if b == null:
 			continue
+		b.visible = has_url
 		if has_url:
 			b.disabled = false
 			b.text = COPY.text("playtest.victory.discord", "Join the Discord")

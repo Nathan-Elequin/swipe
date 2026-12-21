@@ -554,6 +554,8 @@ func _run() -> void:
 	var discord_btn = win.get("_btn_discord")
 	failed = _check(rows, failed, "victory.discord_disabled_empty",
 		discord_btn != null and bool(discord_btn.disabled), "") or failed
+	failed = _check(rows, failed, "victory.discord_hidden_empty",
+		discord_btn != null and not bool(discord_btn.visible), "") or failed
 	var soon := str(discord_btn.text) if discord_btn else ""
 	failed = _check(rows, failed, "victory.discord_soon_label",
 		soon.find("soon") >= 0 or soon == COPY.text("playtest.victory.discord_soon", "Discord link coming soon"), soon) or failed

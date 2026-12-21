@@ -1,5 +1,5 @@
 {
   "discord_url": "",
   "contact_email": "",
-  "_doc": "Playtest external links. Empty discord_url disables the Discord button (copy: playtest.victory.discord_soon). Empty contact_email hides the email row."
+  "_doc": "Playtest external links. Empty discord_url hides the Discord button on the victory screen and the code card; put the invite link here and the button appears. Empty contact_email hides the email row."
 }
