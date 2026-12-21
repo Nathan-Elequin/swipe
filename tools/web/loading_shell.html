@@ -336,6 +336,10 @@ const NIB_LINE_MS = 4200;
 		if (mode === 'hidden') {
 			stopLines();
 			initializing = false;
+			// The game's first screen (often the welcome talk) is already drawn underneath.
+			// Clear the bar, Nib and his tip at once so they never show through it while
+			// the dark page fades; only the plain background fades away.
+			Array.from(statusOverlay.children).forEach((el) => { el.style.visibility = 'hidden'; });
 			statusOverlay.style.opacity = '0';
 			setTimeout(() => statusOverlay.remove(), 260);
 			return;
