@@ -47,6 +47,30 @@ function issueTitle(payload) {
   return "[playtest] general";
 }
 
+// Answers that are not free text. The game's clipboard fallback prints the same list.
+const PLAYER_FIELDS = [
+  ["nickname", "nickname"],
+  ["email", "email"],
+  ["contact", "reach me at"],
+  ["victory_code", "victory code"],
+  ["rating", "fun (1-5)"],
+  ["buy_price", "would buy at"],
+  ["tell_friend", "tell a friend"],
+  ["why_this_over_others", "pick this over others because"],
+];
+
+function playerLines(payload) {
+  const out = [];
+  for (const [key, label] of PLAYER_FIELDS) {
+    const raw = payload[key];
+    if (raw === undefined || raw === null) continue;
+    const v = clip(String(raw), 1000);
+    if (!v || (key === "rating" && v === "0")) continue;
+    out.push(`- **${label}:** ${v}`);
+  }
+  return out;
+}
+
 function issueBody(payload) {
   const lines = [];
   const cardId = String(payload.card_id || "").trim();
@@ -64,6 +88,12 @@ function issueBody(payload) {
   if (note) {
     lines.push("");
     lines.push(note);
+  }
+  const player = playerLines(payload);
+  if (player.length) {
+    lines.push("");
+    lines.push("### Player");
+    lines.push(...player);
   }
   const fightLog = String(payload.log || "").trim();
   if (fightLog) {

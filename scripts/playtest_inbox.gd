@@ -3,6 +3,8 @@ extends Node
 
 const CFG_PATH := "res://data/playtest-inbox.json"
 const COPY := preload("res://scripts/player_copy.gd")
+## Answers outside the free-text questions. The worker prints the same list.
+const PLAYER_FIELDS := ["why_this_over_others", "buy_price", "tell_friend", "email", "contact", "nickname", "victory_code"]
 
 signal finished(ok: bool, detail: String)
 
@@ -110,6 +112,10 @@ func format_plain(payload: Dictionary) -> String:
 			payload.get("cabinet_count", ""),
 			payload.get("play_seconds", ""),
 		])
+	for k in PLAYER_FIELDS:
+		var v: String = str(payload.get(k, "")).strip_edges()
+		if v != "":
+			lines.append("%s: %s" % [k, v])
 	return "\n".join(lines)
 
 
