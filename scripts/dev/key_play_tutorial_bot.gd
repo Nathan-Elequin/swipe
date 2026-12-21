@@ -61,14 +61,18 @@ func _press_label(t: Dictionary) -> void:
 	await key((KEY_0 + int(t.key)) if str(t.key).is_valid_int() else str(t.key).unicode_at(0))
 
 
-func _wait_typing_done(max_frames: int = 240) -> void:
+func _wait_typing_done(max_frames: int = 480) -> void:
 	## Shots used to fire mid-typewriter, so Nib looked "cut off" with empty parchment below.
+	## Long Move lines needed more than 240 frames when the typewriter counted BBCode tags.
 	for i in max_frames:
 		if main == null or main.tut == null:
 			return
 		if not main.tut.has_method("is_typing") or not bool(main.tut.is_typing()):
 			return
 		await process_frame
+	## Still typing after the budget: snap to the finished line so the shot is readable.
+	if main != null and main.tut != null and main.tut.has_method("_finish_type") and bool(main.tut.is_typing()):
+		main.tut._finish_type()
 
 
 func _layout_warn(tag: String) -> void:

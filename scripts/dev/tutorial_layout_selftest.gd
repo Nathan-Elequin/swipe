@@ -24,6 +24,15 @@ func _run() -> void:
 	failed = _check(rows, failed, "paint.no_ATK", plain.find("ATK") < 0) or failed
 	failed = _check(rows, failed, "paint.has_Attack", plain.find("Attack") >= 0) or failed
 
+	## Author-baked [color] on tutorial lines must unwrap before paint, or the
+	## typewriter counts tags and chips land on letters (B40 Move teach).
+	var baked := "Look — [color=#6a3c00][b]Move 3[/b][/color] then [color=#6a3c00][b]Spin[/b][/color]."
+	var unwrapped := _strip_author_paint_local(baked)
+	failed = _check(rows, failed, "strip.no_color_tag", unwrapped.find("[color") < 0) or failed
+	failed = _check(rows, failed, "strip.keeps_Move", unwrapped.find("Move 3") >= 0) or failed
+	var move_paint: String = UxStyle.paint(unwrapped, true, "#7a2408", "", false, true, true, PackedStringArray(["move", "spin"]), PackedStringArray(), true)
+	failed = _check(rows, failed, "paint.move_after_strip", move_paint.find("Move") >= 0) or failed
+
 	## Highlight pad on a wheel-sized rect stays readable but not enormous.
 	var wheel := Rect2(400, 80, 880, 880)
 	var hi: Rect2 = P.highlight_rect(wheel, 2.0)
@@ -34,8 +43,13 @@ func _run() -> void:
 	var right_arc := Rect2(1120, 220, 100, 280)
 	failed = _check(rows, failed, "overlap.detect", talk.intersects(right_arc)) or failed
 	## After a left nudge past the arc, talk clears it (mirrors _nudge_talk_clear_of_spots).
-	var nudged := Rect2(talk.position + Vector2(-200.0, 0.0), talk.size)
+	var nudged := Rect2(talk.position + Vector2(-280.0, 0.0), talk.size)
 	failed = _check(rows, failed, "overlap.nudge_clears", not nudged.intersects(right_arc)) or failed
+
+	## Short mid-arc teach box must not reach a top-right Nib seat.
+	var short_arc := Rect2(1120, 400, 90, 120)
+	var nib := Rect2(1180, 200, 420, 200)
+	failed = _check(rows, failed, "short_arc.clears_nib", not short_arc.intersects(nib)) or failed
 
 	## Small card highlight still gets the 48px floor.
 	var card := Rect2(500, 900, 110, 140)
@@ -66,6 +80,14 @@ func _strip_bb(s: String) -> String:
 		out += s.substr(i, 1)
 		i += 1
 	return out
+
+
+func _strip_author_paint_local(raw: String) -> String:
+	var t: String = raw
+	var rx := RegEx.new()
+	if rx.compile("\\[/(?:color|b|i|u|outline_size|outline_color)\\]|\\[(?:color|outline_size|outline_color)=[^\\]]*\\]|\\[(?:b|i|u)\\]") != OK:
+		return t
+	return rx.sub(t, "", true)
 
 
 func _check(rows: Array, failed: bool, name: String, ok: bool) -> bool:
