@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/bg_wheel_tutorial.png-1d192fd1e03176cde0efa6f2b9c222d6.ctex"
+uid="uid://otcgb0le7f20"
+path="res://.godot/imported/bg_wheel_tutorial.png-4e435052580bb3b77b188b4c5a8f5962.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/biome_full/bg_wheel_tutorial.png"
-dest_files=["res://.godot/imported/bg_wheel_tutorial.png-1d192fd1e03176cde0efa6f2b9c222d6.ctex"]
+dest_files=["res://.godot/imported/bg_wheel_tutorial.png-4e435052580bb3b77b188b4c5a8f5962.ctex"]
 
 [params]
 
