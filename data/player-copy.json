@@ -1032,14 +1032,14 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.telescope.line",
-			"text": "The Grumble, belly-up under the moon. A light flickers in Dungeon {n}.",
+			"text": "Mount Grumblegut, belly-up under the moon. A light flickers in Dungeon {n}.",
 			"where": "Telescope click"
 		},
 		{
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.telescope.none",
-			"text": "The Grumble, belly-up under the moon. It rumbles. It's hungry.",
+			"text": "Mount Grumblegut, belly-up under the moon. It rumbles. It's hungry.",
 			"where": "Telescope click, never delved"
 		},
 		{
@@ -3960,7 +3960,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.home.loss.3",
-			"text": "Sit. Warm up. The Grumble isn't going anywhere. It's a mountain.",
+			"text": "Sit. Warm up. Mount Grumblegut isn't going anywhere. It's a mountain.",
 			"where": "Loss homecoming (random 3)"
 		},
 		{
