@@ -658,6 +658,10 @@ var postcard_card = null
 var postcard_btn: Button = null
 ## The outing just finished, waiting to be read as a postcard at the cabin.
 var _postcard_pending: Dictionary = {}
+## The postcard opens by itself once per outing, when the cabin has been calm a moment.
+var _postcard_auto_armed: bool = false
+var _postcard_auto_since: int = 0
+const POSTCARD_AUTO_WAIT_MS := 1200
 var whats_new_btn: Button = null
 ## True when this session began with no save at all: everything is new to that player,
 ## so the note stays out of the way and is quietly marked read.
@@ -11889,6 +11893,7 @@ func _outing_close(outcome: String) -> void:
 			ITEM_RECORD.bump(_outing, str(cid), "home")
 	if home_cabin != null and home_cabin.has_method("note_item_record"):
 		home_cabin.note_item_record(_outing)
+	_postcard_auto_armed = true
 	_telem("outing_end", {
 		"outcome": str(rec["outcome"]),
 		"dungeons": dungeons_cleared,
@@ -11934,6 +11939,29 @@ func _layout_corner_tags() -> void:
 		(b as Control).offset_top = -64 - 56 * slot
 		(b as Control).offset_bottom = -16 - 56 * slot
 		slot += 1
+
+
+## Back in the cabin after an outing, the postcard opens by itself, once, after the
+## cabin has been calm for a moment (no talk, no scene, no other card). Closing it leaves
+## the tag in the corner, so it can be read again.
+func _postcard_auto_open(tag_shown: bool) -> void:
+	var calm: bool = tag_shown and _postcard_auto_armed and not _postcard_pending.is_empty() \
+		and (whats_new_card == null or not whats_new_card.is_open()) \
+		and (postcard_card == null or not postcard_card.is_open()) \
+		and not (home_cabin != null and home_cabin.has_method("_busy") and home_cabin._busy())
+	if not calm:
+		_postcard_auto_since = 0
+		return
+	var now: int = Time.get_ticks_msec()
+	if _postcard_auto_since == 0:
+		_postcard_auto_since = now
+		return
+	if now - _postcard_auto_since < POSTCARD_AUTO_WAIT_MS:
+		return
+	_postcard_auto_armed = false
+	_postcard_auto_since = 0
+	## Handing the record over keeps it pending, so the tag stays after Close.
+	_open_postcard.call_deferred(_postcard_pending)
 
 
 ## Opens the postcard for the outing just finished, or for any outing in the journal.
@@ -14095,6 +14123,7 @@ func _sync_playtest_chrome() -> void:
 			whats_new_btn.visible = want_new
 		if postcard_btn and postcard_btn.visible != want_card:
 			postcard_btn.visible = want_card
+		_postcard_auto_open(want_card)
 		## These two wait on things that end quietly (Nib finishing a line, a scene, the
 		## walk home), so while either could still turn up, look again a few times a second.
 		_corner_tag_watch(_cabin_up() and (whats_new_due() or not _postcard_pending.is_empty()))
