@@ -3595,6 +3595,55 @@
 			"where": "Playtest chip"
 		},
 		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score",
+			"text": "Haul score: {n}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.bosses",
+			"text": "Bosses beaten ({n}): {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.how",
+			"text": "How it adds up:",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.items",
+			"text": "Items home ({n}): {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.moment",
+			"text": "Best moment: {pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.new",
+			"text": "New finds ({n}): +{pts}",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
+			"cat": "Postcard",
+			"draft": true,
+			"key": "postcard.score.none",
+			"text": "Nothing to count this time.",
+			"where": "Postcard: the haul score and its hover"
+		},
+		{
 			"cat": "Radio",
 			"draft": true,
 			"key": "radio.close",
