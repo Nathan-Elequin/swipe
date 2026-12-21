@@ -6,6 +6,9 @@ class_name PointerPlacement
 
 const DESIGN_VIEW := Vector2(1680.0, 1040.0)
 const EDGE_GAP := 3.0
+## Extra fingertip clearance for small teach targets (Take word, badges, chips).
+const SMALL_TARGET_EDGE_GAP := 10.0
+const SMALL_TARGET_MAX_PX := 140.0
 const BOB_TRAVEL_PX := 6.0
 const GLOVE_TEX_PX := 32.0
 ## Drawn scale so the hand is at least MIN_HAND_PX tall at 1680×1040 (32×2.5 = 80).
@@ -19,6 +22,14 @@ const GLOVE_DRAWN_SIZE := Vector2(GLOVE_TEX_PX * GLOVE_DRAW_SCALE, GLOVE_TEX_PX 
 ## Dialogue spotlight: warm gold ring + soft dim cutout.
 const HIGHLIGHT_PAD := 6.0
 const MIN_HIGHLIGHT_PX := 48.0
+## Shared hug caps — a teach ring must not become a whole wheel / deck panel.
+const MAX_HIGHLIGHT_W := 280.0
+const MAX_HIGHLIGHT_H := 220.0
+const SCREEN_MARGIN := 10.0
+const AVOID_CLEAR_PX := 8.0
+## Leader / dashed shafts: keep short beside the target unless the beat opts in.
+const LEADER_MAX_LEN := 160.0
+const LEADER_PLAY_CROSS_LEN := 220.0
 const RING_WIDTH := 3.0
 const DIM_ALPHA := 0.50
 const GOLD := Color("e8c36a")
@@ -83,9 +94,10 @@ static func place_hand(
 	var best: Dictionary = {}
 	var best_score := -INF
 	var view_center: Vector2 = view.get_center()
+	var gap: float = _edge_gap_for(target)
 	for s in candidates:
 		var approach: Vector2 = (SIDE_DIRS[s] as Vector2).normalized()
-		var tip: Vector2 = edge_point(target, approach, EDGE_GAP)
+		var tip: Vector2 = edge_point(target, approach, gap)
 		var rot: float = approach.angle() - tip_local.angle()
 		var pos: Vector2 = tip - tip_local.rotated(rot)
 		var bob_amp: float = 0.0 if reduce_motion else bob_travel
@@ -105,7 +117,7 @@ static func place_hand(
 			}
 	if best.is_empty():
 		var fallback_approach: Vector2 = (SIDE_DIRS["below_right"] as Vector2).normalized()
-		var tip2: Vector2 = edge_point(target, fallback_approach, EDGE_GAP)
+		var tip2: Vector2 = edge_point(target, fallback_approach, gap)
 		var rot2: float = fallback_approach.angle() - tip_local.angle()
 		var pos2: Vector2 = tip2 - tip_local.rotated(rot2)
 		best = {
@@ -117,6 +129,8 @@ static func place_hand(
 			"bob_amp": 0.0,
 			"pointer_rect": pointer_rect_at(pos2, psize, rot2, 0.0, fallback_approach),
 		}
+	## Last resort: if every scored seat was rejected, still nudge the winner on-screen.
+	best = _nudge_hand_on_screen(best, psize, tip_local, target, view, avoid_rects)
 	return best
 
 
@@ -182,13 +196,17 @@ static func place_arrow(
 
 ## Combined hand + short shaft for SpotInk-style teach arrows.
 ## Returns { from, to, position, rotation, approach, tip, side, bob_amp, target }.
+## Shaft stays glove→tip by default. A Nib `from_hint` only draws when
+## `allow_leader` is true and the path is short / clear of the play area.
 static func place_guide(
 	target_rect: Rect2,
 	viewport_rect: Rect2,
 	avoid_rects: Array = [],
 	prefer_side: String = "",
 	reduce_motion: bool = false,
-	from_hint: Vector2 = Vector2.INF
+	from_hint: Vector2 = Vector2.INF,
+	allow_leader: bool = false,
+	play_area: Rect2 = Rect2()
 ) -> Dictionary:
 	var hand: Dictionary = place_hand(
 		target_rect,
@@ -200,22 +218,21 @@ static func place_guide(
 		reduce_motion,
 		BOB_TRAVEL_PX
 	)
-	var tip: Vector2 = hand.get("tip", edge_point(target_rect, hand.get("approach", Vector2.UP), EDGE_GAP))
+	var tip: Vector2 = hand.get("tip", edge_point(target_rect, hand.get("approach", Vector2.UP), _edge_gap_for(target_rect)))
+	## Default shaft: glove seat → tip (short, beside the target). Never a long
+	## leader across the wheel/hand unless the caller opts in and the path is safe.
 	var from_pt: Vector2 = hand.get("position", tip + Vector2(0.0, 40.0))
-	## Optional Nib-talk origin: keep the shaft leaving the talk box when far enough.
-	if from_hint.x < 100000.0 and from_hint.y < 100000.0:
-		var talk_dist: float = from_hint.distance_to(tip)
-		if talk_dist >= 72.0 and talk_dist <= 520.0:
+	if allow_leader and from_hint.x < 100000.0 and from_hint.y < 100000.0:
+		if leader_path_ok(from_hint, tip, viewport_rect, play_area):
 			var arrow: Dictionary = place_arrow(
 				target_rect,
 				viewport_rect,
 				from_hint,
 				avoid_rects,
 				str(hand.get("side", "")),
-				EDGE_GAP
+				_edge_gap_for(target_rect)
 			)
-			## Keep the glove at the auto side seat; only the shaft origin may use Nib.
-			from_pt = hand.get("position", from_pt)
+			from_pt = from_hint
 			tip = arrow.get("to", tip)
 	return {
 		"from": from_pt,
@@ -414,6 +431,13 @@ static func _score_hand(
 	## Prefer below-right a little (hand SE of target → approach points NW).
 	if approach.x < -0.2 and approach.y < -0.2:
 		score += 12.0
+	## Small teach targets (Take word, badges): prefer left/right so the glove
+	## does not sit on the label the ring is teaching.
+	if _is_small_target(target):
+		if absf(approach.x) > absf(approach.y):
+			score += 28.0
+		else:
+			score -= 18.0
 	## Free space: distance from pointer to viewport edges.
 	score += minf(ptr_rect.position.x - view.position.x, view.end.x - ptr_rect.end.x) * 0.15
 	score += minf(ptr_rect.position.y - view.position.y, view.end.y - ptr_rect.end.y) * 0.15
@@ -423,11 +447,145 @@ static func _score_hand(
 		var ar: Rect2 = a
 		if ar.size.x < 4.0 or ar.size.y < 4.0:
 			continue
-		## Hard reject: never park the hand on Nib's panel or other avoid rects.
+		## Hard reject: never park the hand on Nib's panel, chips, or labels.
 		if ptr_rect.intersects(ar):
 			return -85000.0
+		if ar.has_point(tip):
+			return -84000.0
 		score += minf(40.0, _rect_gap(ptr_rect, ar) * 0.5)
 	return score
+
+
+static func _edge_gap_for(target: Rect2) -> float:
+	if _is_small_target(target):
+		return SMALL_TARGET_EDGE_GAP
+	return EDGE_GAP
+
+
+static func _is_small_target(target: Rect2) -> bool:
+	var t := _valid_target(target)
+	return t.size.x <= SMALL_TARGET_MAX_PX and t.size.y <= SMALL_TARGET_MAX_PX
+
+
+## Shrink an oversized teach rect around its center so the gold ring hugs the
+## thing being taught instead of a whole wheel wedge / deck panel.
+static func _hug_target(target: Rect2, max_w: float, max_h: float) -> Rect2:
+	var r := _valid_target(target)
+	if r.size.x <= max_w and r.size.y <= max_h:
+		return r
+	var cx: float = r.get_center().x
+	var cy: float = r.get_center().y
+	var w: float = minf(r.size.x, max_w)
+	var h: float = minf(r.size.y, max_h)
+	## Prefer keeping the outer (sprite/label) end of a tall wedge: bias the
+	## clipped box toward the end farthest from the viewport center when the
+	## raw rect is wheel-sized.
+	if r.size.y > max_h * 1.35 and r.size.x > max_w * 0.85:
+		## Tall pie slice: keep the outer half (away from hub).
+		var view_c: Vector2 = DESIGN_VIEW * 0.5
+		var toward_outer: Vector2 = (r.get_center() - view_c)
+		if toward_outer.length() > 1.0:
+			toward_outer = toward_outer.normalized()
+			cx = r.get_center().x + toward_outer.x * (r.size.x - w) * 0.35
+			cy = r.get_center().y + toward_outer.y * (r.size.y - h) * 0.35
+	return Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
+
+
+static func _nudge_highlight_clear_of_avoids(hi: Rect2, view: Rect2, avoid_rects: Array) -> Rect2:
+	var out: Rect2 = hi
+	for _pass in 4:
+		var moved := false
+		for a in avoid_rects:
+			if typeof(a) != TYPE_RECT2:
+				continue
+			var ar: Rect2 = a
+			if ar.size.x < 8.0 or ar.size.y < 8.0:
+				continue
+			if not out.intersects(ar):
+				continue
+			## Slide the smaller highlight clear; prefer the axis with more room.
+			var clear: float = AVOID_CLEAR_PX
+			var left: float = ar.position.x - out.size.x - clear
+			var right: float = ar.end.x + clear
+			var up: float = ar.position.y - out.size.y - clear
+			var down: float = ar.end.y + clear
+			var options: Array = [
+				Vector2(left, out.position.y),
+				Vector2(right, out.position.y),
+				Vector2(out.position.x, up),
+				Vector2(out.position.x, down),
+			]
+			var best_pos: Vector2 = out.position
+			var best_pen := INF
+			for opt in options:
+				var trial := Rect2(opt, out.size)
+				trial = clamp_rect_on_screen(trial, view, SCREEN_MARGIN)
+				var pen: float = 0.0
+				if trial.intersects(ar):
+					pen += 1000.0
+				pen += absf(trial.position.x - out.position.x) + absf(trial.position.y - out.position.y)
+				if pen < best_pen:
+					best_pen = pen
+					best_pos = trial.position
+			if best_pos != out.position:
+				out.position = best_pos
+				moved = true
+		if not moved:
+			break
+	return out
+
+
+static func _nudge_hand_on_screen(
+	hand: Dictionary,
+	psize: Vector2,
+	tip_local: Vector2,
+	target: Rect2,
+	view: Rect2,
+	avoid_rects: Array
+) -> Dictionary:
+	var out: Dictionary = hand.duplicate()
+	var pos: Vector2 = out.get("position", Vector2.ZERO)
+	var rot: float = float(out.get("rotation", 0.0))
+	var approach: Vector2 = out.get("approach", Vector2.UP)
+	var bob: float = float(out.get("bob_amp", 0.0))
+	var ptr: Rect2 = pointer_rect_at(pos, psize, rot, bob, approach)
+	## Slide the glove fully into the viewport without re-entering place_hand.
+	var dx := 0.0
+	var dy := 0.0
+	if ptr.position.x < view.position.x + SCREEN_MARGIN:
+		dx = view.position.x + SCREEN_MARGIN - ptr.position.x
+	elif ptr.end.x > view.end.x - SCREEN_MARGIN:
+		dx = view.end.x - SCREEN_MARGIN - ptr.end.x
+	if ptr.position.y < view.position.y + SCREEN_MARGIN:
+		dy = view.position.y + SCREEN_MARGIN - ptr.position.y
+	elif ptr.end.y > view.end.y - SCREEN_MARGIN:
+		dy = view.end.y - SCREEN_MARGIN - ptr.end.y
+	if dx == 0.0 and dy == 0.0:
+		return out
+	pos += Vector2(dx, dy)
+	ptr = pointer_rect_at(pos, psize, rot, bob, approach)
+	## If the nudge put the glove on the target, step back along approach.
+	if ptr.intersects(target) and approach.length() > 0.001:
+		pos -= approach.normalized() * maxf(12.0, _edge_gap_for(target) + 8.0)
+		ptr = pointer_rect_at(pos, psize, rot, bob, approach)
+	out["position"] = pos
+	out["tip"] = fingertip_world(pos, rot, tip_local)
+	out["pointer_rect"] = ptr
+	out["bob_amp"] = _safe_bob_amp(pos, rot, tip_local, psize, target, approach, bob)
+	return out
+
+
+static func _segment_crosses_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	if r.size.x < 4.0 or r.size.y < 4.0:
+		return false
+	if r.has_point(a) or r.has_point(b):
+		return true
+	## Sample the segment; a true segment/AABB clip is unnecessary for this gate.
+	for i in 8:
+		var t: float = float(i) / 7.0
+		if r.has_point(a.lerp(b, t)):
+			return true
+	return false
 
 
 static func _rect_gap(a: Rect2, b: Rect2) -> float:
@@ -530,6 +688,8 @@ static func _nearest_edge_point(p: Vector2, r: Rect2) -> Vector2:
 
 
 ## Padded highlight rect. Small badges (New! star) grow to MIN_HIGHLIGHT_PX.
+## Prefer `fit_highlight` when a viewport / avoid list is known — that is the
+## shared on-screen + clear-of-Nib/hand rule for every beat and Nib lesson.
 static func highlight_rect(target: Rect2, pad: float = HIGHLIGHT_PAD, min_px: float = MIN_HIGHLIGHT_PX) -> Rect2:
 	var r := _valid_target(target)
 	var grown := r.grow(pad)
@@ -540,25 +700,114 @@ static func highlight_rect(target: Rect2, pad: float = HIGHLIGHT_PAD, min_px: fl
 	return grown
 
 
-## Full dialogue spotlight: hand + ring + dim hole + optional line from Nib's panel.
+## Shared teach-box rule for every tutorial beat and Nib lesson:
+## - fully on screen with SCREEN_MARGIN
+## - hugs the target (caps oversized wheel / panel rects)
+## - nudged clear of Nib talk, hand row, and other avoid rects when possible
+static func fit_highlight(
+	target: Rect2,
+	viewport_rect: Rect2 = Rect2(),
+	avoid_rects: Array = [],
+	pad: float = HIGHLIGHT_PAD,
+	min_px: float = MIN_HIGHLIGHT_PX,
+	max_w: float = MAX_HIGHLIGHT_W,
+	max_h: float = MAX_HIGHLIGHT_H
+) -> Rect2:
+	var view := viewport_rect
+	if view.size.x < 8.0 or view.size.y < 8.0:
+		view = Rect2(Vector2.ZERO, DESIGN_VIEW)
+	var hug: Rect2 = _hug_target(target, max_w, max_h)
+	var hi: Rect2 = highlight_rect(hug, pad, min_px)
+	hi = clamp_rect_on_screen(hi, view, SCREEN_MARGIN)
+	hi = _nudge_highlight_clear_of_avoids(hi, view, avoid_rects)
+	hi = clamp_rect_on_screen(hi, view, SCREEN_MARGIN)
+	return hi
+
+
+## Keep a rect fully inside the viewport with a uniform margin.
+static func clamp_rect_on_screen(r: Rect2, viewport_rect: Rect2, margin: float = SCREEN_MARGIN) -> Rect2:
+	var view := viewport_rect
+	if view.size.x < 8.0 or view.size.y < 8.0:
+		view = Rect2(Vector2.ZERO, DESIGN_VIEW)
+	var out: Rect2 = r
+	var m: float = maxf(0.0, margin)
+	var max_w: float = maxf(32.0, view.size.x - m * 2.0)
+	var max_h: float = maxf(32.0, view.size.y - m * 2.0)
+	if out.size.x > max_w:
+		out.size.x = max_w
+	if out.size.y > max_h:
+		out.size.y = max_h
+	if out.position.x < view.position.x + m:
+		out.position.x = view.position.x + m
+	if out.position.y < view.position.y + m:
+		out.position.y = view.position.y + m
+	if out.end.x > view.end.x - m:
+		out.position.x = view.end.x - m - out.size.x
+	if out.end.y > view.end.y - m:
+		out.position.y = view.end.y - m - out.size.y
+	## Final clamp if the box is still taller/wider than the safe area.
+	out.position.x = clampf(out.position.x, view.position.x + m, maxf(view.position.x + m, view.end.x - m - out.size.x))
+	out.position.y = clampf(out.position.y, view.position.y + m, maxf(view.position.y + m, view.end.y - m - out.size.y))
+	return out
+
+
+## True when a leader / dashed shaft from→to is short enough and does not cross
+## the play area (wheel / hand band). Beats that need a long shaft pass allow_leader.
+static func leader_path_ok(
+	from_pt: Vector2,
+	to_pt: Vector2,
+	viewport_rect: Rect2 = Rect2(),
+	play_area: Rect2 = Rect2()
+) -> bool:
+	if from_pt.x > 100000.0 or to_pt.x > 100000.0:
+		return false
+	var dist: float = from_pt.distance_to(to_pt)
+	if dist < 12.0:
+		return false
+	if dist > LEADER_MAX_LEN:
+		return false
+	var view := viewport_rect
+	if view.size.x < 8.0 or view.size.y < 8.0:
+		view = Rect2(Vector2.ZERO, DESIGN_VIEW)
+	var area: Rect2 = play_area
+	if area.size.x < 8.0 or area.size.y < 8.0:
+		## Default play band: central wheel + hand strip.
+		area = Rect2(
+			view.position.x + view.size.x * 0.18,
+			view.position.y + view.size.y * 0.12,
+			view.size.x * 0.64,
+			view.size.y * 0.78
+		)
+	## A short shaft that only grazes the rim of the play area is fine; a long
+	## diagonal through the middle is not.
+	if dist > LEADER_PLAY_CROSS_LEN * 0.5 and _segment_crosses_rect(from_pt, to_pt, area.grow(-24.0)):
+		return false
+	return true
+
+
+## Full dialogue spotlight: hand + ring + dim hole + optional short line from Nib.
 ## `dialog_rect` stays undimmed / is avoided by the hand. Returns:
 ## { hand, highlight, from_line, to_line, position, rotation, tip, side, bob_amp,
 ##   pointer_rect, approach, target, dim_alpha, ring_width }.
+## Leader lines are OFF by default (`allow_leader=false`) so Nib lessons do not
+## draw a shaft across the wheel/hand unless the caller opts in.
 static func place_spotlight(
 	target_rect: Rect2,
 	viewport_rect: Rect2,
 	dialog_rect: Rect2 = Rect2(),
 	avoid_rects: Array = [],
 	prefer_side: String = "",
-	reduce_motion: bool = false
+	reduce_motion: bool = false,
+	allow_leader: bool = false,
+	play_area: Rect2 = Rect2()
 ) -> Dictionary:
 	var view := viewport_rect
 	if view.size.x < 8.0 or view.size.y < 8.0:
 		view = Rect2(Vector2.ZERO, DESIGN_VIEW)
-	var hi: Rect2 = highlight_rect(target_rect)
 	var avoids: Array = avoid_rects.duplicate()
 	if dialog_rect.size.x > 8.0 and dialog_rect.size.y > 8.0:
 		avoids.append(dialog_rect)
+	var hi: Rect2 = fit_highlight(target_rect, view, avoids)
 	var side := prefer_side
 	## If the preferred side would park the hand under the dialog, flip to the opposite.
 	if dialog_rect.size.x > 8.0 and side == "":
@@ -589,11 +838,14 @@ static func place_spotlight(
 			reduce_motion,
 			BOB_TRAVEL_PX
 		)
-	var tip: Vector2 = hand.get("tip", edge_point(hi, hand.get("approach", Vector2.UP), EDGE_GAP))
+	var tip: Vector2 = hand.get("tip", edge_point(hi, hand.get("approach", Vector2.UP), _edge_gap_for(hi)))
 	var from_line := Vector2.INF
-	if dialog_rect.size.x > 8.0:
-		from_line = panel_edge_toward(dialog_rect, tip)
-	var to_line: Vector2 = edge_point(hi, (tip - from_line).normalized() if from_line.x < 100000.0 else hand.get("approach", Vector2.UP), EDGE_GAP)
+	var to_line: Vector2 = tip
+	if allow_leader and dialog_rect.size.x > 8.0:
+		var candidate: Vector2 = panel_edge_toward(dialog_rect, tip)
+		if leader_path_ok(candidate, tip, view, play_area):
+			from_line = candidate
+			to_line = edge_point(hi, (tip - from_line).normalized(), _edge_gap_for(hi))
 	return {
 		"hand": hand,
 		"highlight": hi,

@@ -46610,11 +46610,15 @@ func _tut_clear_stray_tips() -> void:
 		_tut_force_hide_tips()
 		return
 	if _tut_tip_owned_by_beat():
-		## Hover Breastplate: drop a tip that is not the focused card (Sai leftover).
-		if waiting == "hover_item" and tag.begins_with("item:"):
+		## Hover / item teach: drop any tip that is not the focused card — including
+		## a leftover monster callout (Shark label on B29 Fangs ask).
+		if tag.begins_with("item:"):
 			var want_id: String = tag.substr("item:".length())
-			if str(fly_tip.edit_kind) == "item" and str(fly_tip.edit_id) != want_id and want_id != "":
+			var tip_kind: String = str(fly_tip.edit_kind)
+			var tip_id: String = str(fly_tip.edit_id)
+			if want_id != "" and (tip_kind != "item" or tip_id != want_id):
 				_tut_force_hide_tips()
+				return
 		## Pinned callout: drop a tip that is not the pinned card.
 		elif _tut_hold_item_plate() and str(fly_tip.edit_kind) == "item" and str(fly_tip.edit_id) != _tut_pin_item:
 			_tut_force_hide_tips()
@@ -46629,59 +46633,56 @@ func _tut_add_control(spots: Array, node: Control) -> void:
 	var r: Rect2 = node.get_global_rect()
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	## Large panels (whole wheel / draft sheet) keep a tight pad so the gold ring
-	## does not cut through Nib's talk box and the goal banner.
-	var pad: float = 8.0
-	if r.size.x >= 420.0 or r.size.y >= 420.0:
-		pad = 2.0
-		r = _tut_shrink_large_spot(r)
-	## Min highlight size so badges like the New! star still read at 1680×1040.
-	spots.append(PointerPlacement.highlight_rect(_tut_clamp_spot_on_screen(r, pad), pad))
+	## Shared placement: on-screen, hug target, clear of Nib / hand / chips.
+	var pad: float = 8.0 if r.size.x < 420.0 and r.size.y < 420.0 else 2.0
+	spots.append(_tut_fit_highlight(r, pad))
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
 	if r.size.x < 4.0 or r.size.y < 4.0:
 		return
-	var pad: float = 6.0
-	if r.size.x >= 420.0 or r.size.y >= 420.0:
-		pad = 2.0
-		r = _tut_shrink_large_spot(r)
-	spots.append(PointerPlacement.highlight_rect(_tut_clamp_spot_on_screen(r, pad), pad))
+	var pad: float = 6.0 if r.size.x < 420.0 and r.size.y < 420.0 else 2.0
+	spots.append(_tut_fit_highlight(r, pad))
 
 
-## Keep a teach rect (plus gold pad) fully inside the viewport so B11 deck rings
-## and fingers are not cut off at the top edge.
-func _tut_clamp_spot_on_screen(r: Rect2, pad: float = 6.0) -> Rect2:
-	if r.size.x < 4.0 or r.size.y < 4.0:
-		return r
-	var view: Rect2 = _tut_pointer_view_rect()
-	## Leave room for the gold ring and a below/side finger (never park above off-screen).
-	var m_top: float = maxf(10.0, pad + 4.0)
-	var m_side: float = maxf(8.0, pad + 2.0)
-	var m_bot: float = maxf(8.0, pad + 2.0)
-	var out: Rect2 = r
-	if out.position.y < view.position.y + m_top:
-		out.position.y = view.position.y + m_top
-	if out.position.x < view.position.x + m_side:
-		out.position.x = view.position.x + m_side
-	if out.end.x > view.end.x - m_side:
-		out.size.x = maxf(32.0, view.end.x - m_side - out.position.x)
-	if out.end.y > view.end.y - m_bot:
-		out.size.y = maxf(32.0, view.end.y - m_bot - out.position.y)
+## One path for every teach box — PointerPlacement.fit_highlight.
+## Highlight avoids Nib + hand only. Tab/goal chips are finger avoids, not box avoids
+## (otherwise a top-right deck teach would be shoved off its own card).
+func _tut_fit_highlight(r: Rect2, pad: float = 6.0) -> Rect2:
+	return PointerPlacement.fit_highlight(
+		r,
+		_tut_pointer_view_rect(),
+		_tut_highlight_avoid_rects(),
+		pad
+	)
+
+
+func _tut_highlight_avoid_rects() -> Array:
+	var out: Array = []
+	if tut != null:
+		var talk: Control = tut.get("_talk") as Control
+		if talk != null and is_instance_valid(talk) and talk.visible:
+			var tr: Rect2 = talk.get_global_rect()
+			if tr.size.x > 8.0 and tr.size.y > 8.0:
+				out.append(tr)
+	if hotbar_box != null and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		if hb.size.x > 8.0:
+			out.append(hb)
 	return out
 
 
-## Cap huge teach rects so a wheel-sized hole cannot bisect Nib or the goal banner.
+## Kept as a thin wrapper so older call sites still compile; shared rule owns clamp/hug.
+func _tut_clamp_spot_on_screen(r: Rect2, pad: float = 6.0) -> Rect2:
+	return PointerPlacement.clamp_rect_on_screen(
+		r,
+		_tut_pointer_view_rect(),
+		maxf(PointerPlacement.SCREEN_MARGIN, pad + 2.0)
+	)
+
+
 func _tut_shrink_large_spot(r: Rect2) -> Rect2:
-	var max_w: float = 420.0
-	var max_h: float = 360.0
-	if r.size.x <= max_w and r.size.y <= max_h:
-		return r
-	var cx: float = r.get_center().x
-	var cy: float = r.get_center().y
-	var w: float = minf(r.size.x, max_w)
-	var h: float = minf(r.size.y, max_h)
-	return Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
+	return PointerPlacement.fit_highlight(r, _tut_pointer_view_rect(), [], 0.0, 4.0)
 
 
 ## Tall move-arc bbox cuts through Nib. Prefer the Moves badge, else a short mid-arc box.
@@ -46703,7 +46704,7 @@ func _tut_move_arrow_spot_rect(arrow: Control) -> Rect2:
 	return arrow.get_global_rect()
 
 
-## Avoid rects the hand must not cover (Nib talk, hotbar text, wheel labels).
+## Avoid rects the hand / highlight must not cover (Nib talk, hand, chips, labels).
 func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	var out: Array = []
 	if tut != null:
@@ -46720,6 +46721,24 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 		var arc_r: Rect2 = take_arc.arc_global_rect()
 		if arc_r.size.x > 8.0:
 			out.append(arc_r)
+	## Goal banner + Tab/E chrome in the top-right — finger must not sit on them.
+	if playtest_goal_icon != null and is_instance_valid(playtest_goal_icon) and playtest_goal_icon.visible:
+		var gr: Rect2 = playtest_goal_icon.get_global_rect()
+		if gr.size.x > 8.0:
+			out.append(gr.grow(4.0))
+	## Fixed top-right prompt strip ([Tab] Read / Hold to explain) at design size.
+	var view: Rect2 = _tut_pointer_view_rect()
+	out.append(Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0))
+	## Open inspect / keyword plates stay readable.
+	if fly_tip != null and fly_tip.visible:
+		var tip_r: Rect2 = _fly_tip_rect()
+		if tip_r.size.x > 8.0:
+			out.append(tip_r.grow(6.0))
+		var stack: Control = fly_tip.get("_kw_stack") as Control
+		if stack != null and stack.visible:
+			var sr: Rect2 = stack.get_global_rect()
+			if sr.size.x > 8.0:
+				out.append(sr.grow(4.0))
 	if extra_target.size.x > 4.0:
 		## Do not treat the target itself as an avoid for scoring free space beside it.
 		pass
@@ -46749,6 +46768,8 @@ func _tut_pack_arrow(guide: Dictionary) -> Array:
 			"rotation": guide.get("rotation", 0.0),
 			"approach": guide.get("approach", Vector2.UP),
 			"bob_amp": guide.get("bob_amp", 0.0),
+			"pointer_rect": guide.get("pointer_rect", Rect2()),
+			"position": guide.get("position", Vector2.ZERO),
 		},
 	]
 
@@ -46792,22 +46813,7 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 	## Continue / talk-only lines with a leftover giant hole: no finger.
 	if str(tut.wait) == "continue" and tip_rect.size.x >= 360.0 and tip_rect.size.y >= 360.0:
 		return
-	var from_hint := Vector2.INF
-	if tut != null:
-		var talk: Control = tut.get("_talk") as Control
-		if talk != null and is_instance_valid(talk) and talk.visible:
-			var tr: Rect2 = talk.get_global_rect()
-			if tr.size.x > 8.0 and tr.size.y > 8.0:
-				var tip_c: Vector2 = tip_rect.get_center()
-				## Only draw a shaft from Nib when the tip is clearly outside the talk box.
-				if tip_c.x < tr.position.x - 24.0:
-					from_hint = Vector2(tr.position.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
-				elif tip_c.x > tr.end.x + 24.0:
-					from_hint = Vector2(tr.end.x, clampf(tip_c.y, tr.position.y + 24.0, tr.end.y - 24.0))
-				elif tr.end.y < tip_c.y - 28.0:
-					from_hint = Vector2(clampf(tip_c.x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
-				else:
-					from_hint = Vector2.INF
+	## Shared rule: glove beside the target; no long leader from Nib across the play area.
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
 	var guide: Dictionary = PointerPlacement.place_guide(
 		tip_rect,
@@ -46815,7 +46821,8 @@ func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
 		_tut_pointer_avoid_rects(tip_rect),
 		_tut_pointer_side_override(),
 		reduce,
-		from_hint
+		Vector2.INF,
+		false
 	)
 	arrows.append(_tut_pack_arrow(guide))
 
@@ -46897,7 +46904,8 @@ func _tut_arrow_beside_plate(plate_r: Rect2) -> Array:
 	return _tut_pack_arrow(guide)
 
 
-## Boot lesson: seat the glove beside the card; shaft may leave Nib's box.
+## Boot lesson: seat the glove beside the card. Long Nib→card leaders are off
+## unless the shared path is short and clear of the play area.
 func _tut_arrow_from_nib(card: Control) -> Array:
 	var r: Rect2 = card.get_global_rect()
 	var from_hint := Vector2.INF
@@ -46909,13 +46917,15 @@ func _tut_arrow_from_nib(card: Control) -> Array:
 		if tr.size.y > 8.0:
 			from_hint = Vector2(clampf(r.get_center().x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var allow: bool = PointerPlacement.leader_path_ok(from_hint, r.get_center(), _tut_pointer_view_rect())
 	var guide: Dictionary = PointerPlacement.place_guide(
 		r,
 		_tut_pointer_view_rect(),
 		_tut_pointer_avoid_rects(r),
 		_tut_pointer_side_override(),
 		reduce,
-		from_hint
+		from_hint,
+		allow
 	)
 	return _tut_pack_arrow(guide)
 
@@ -46955,13 +46965,20 @@ func _tut_add_hover_plate_spot(spots: Array, arrows: Array = []) -> void:
 	var kind: String = str(fly_tip.edit_kind)
 	if kind != "item" and kind != "monster":
 		return
+	## Only ring the plate that matches this line's focus (Fangs), never a stray
+	## Shark / wheel callout that happens to be open (B29 ask/read).
+	if tut != null and str(tut.focus_tag).begins_with("item:"):
+		var want: String = str(tut.focus_tag).substr("item:".length())
+		if kind != "item" or str(fly_tip.edit_id) != want:
+			return
 	## Ring the plate alone — do not also keep a second gold box on the hotbar card
 	## for the same teach (B29 Fangs read was a stack of plate + card + keyword tips).
 	var plate_r: Rect2 = _tut_plate_spot_clear_of_hand(_fly_tip_rect())
-	_tut_add_rect(spots, plate_r)
-	if not arrows.is_empty() or plate_r.size.x < 8.0:
+	var plate_hi: Rect2 = _tut_fit_highlight(plate_r, 6.0)
+	spots.append(plate_hi)
+	if not arrows.is_empty() or plate_hi.size.x < 8.0:
 		return
-	arrows.append(_tut_arrow_beside_plate(plate_r))
+	arrows.append(_tut_arrow_beside_plate(plate_hi))
 
 
 ## Draft UI card Control for a named pick (shield, fangs, …), or null.
@@ -47013,6 +47030,59 @@ func _tut_plate_spot_clear_of_hand(r: Rect2) -> Rect2:
 	return Rect2(r.position.x, r.position.y, r.size.x, new_h)
 
 
+## Hug one wheel monster (sprite + name tag + badges) and seat the finger beside it.
+func _tut_add_wheel_monster_teach(spots: Array, arrows: Array, slice_i: int) -> void:
+	if slice_i < 0 or wheel_view == null:
+		return
+	var r: Rect2 = Rect2()
+	if wheel_view.has_method("slice_teach_rect"):
+		r = wheel_view.slice_teach_rect(slice_i)
+	elif wheel_view.has_method("slice_avoid_global"):
+		r = wheel_view.slice_avoid_global(slice_i)
+	elif wheel_view.has_method("slice_rect"):
+		r = wheel_view.slice_rect(slice_i)
+	if r.size.x < 8.0:
+		return
+	var hi: Rect2 = _tut_fit_highlight(r, 6.0)
+	spots.append(hi)
+	if not arrows.is_empty():
+		return
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	var side: String = _tut_pointer_side_override()
+	var g: Dictionary = PointerPlacement.place_guide(
+		hi,
+		_tut_pointer_view_rect(),
+		_tut_pointer_avoid_rects(hi),
+		side,
+		reduce,
+		Vector2.INF,
+		false
+	)
+	arrows.append(_tut_pack_arrow(g))
+
+
+## When a continue line names a monster (Goblin, Shark…), prefer that seat over Boss.
+func _tut_named_wheel_monster_index() -> int:
+	if tut == null:
+		return -1
+	## Spoken line lives on the guide as `_type_full` (not a public `text` field).
+	var spoken: String = str(tut.get("_type_full"))
+	var blob: String = (
+		spoken + " " + str(tut.focus_tag) + " " + str(tut.force_id) + " " + str(tut.beat_id)
+	).to_lower()
+	## Ordered: tutorial-early names before Boss / Dragon.
+	var names: Array = [
+		"goblin", "shark", "harpy", "wizard", "bandit", "golem", "dragon",
+	]
+	for id in names:
+		if blob.find(str(id)) < 0:
+			continue
+		var i: int = _index_of_monster(str(id))
+		if i >= 0:
+			return i
+	return -1
+
+
 ## Compact Take teach target: the Take word / burst, not the full arc bbox that
 ## sits on the hand row between Sai and Breastplate (B43.2).
 func _tut_take_spot_rect() -> Rect2:
@@ -47038,40 +47108,42 @@ func _tut_take_spot_rect() -> Rect2:
 	return box
 
 
-## Dungeon-deck teach (B11…): ring the face / count on screen, finger left/below
-## so the glove is not clipped by the top edge and clears Nib's talk box.
+## Dungeon-deck teach (B11…): always hug the next-monster face card.
+## Count-only strips sit under the card and read as the wrong target (B11a).
+## Shared fit_highlight keeps the box on-screen and clear of Nib / Tab chips.
 func _tut_add_deck_teach(spots: Array, arrows: Array, mode: String) -> void:
 	if dungeon_deck_ui == null or not dungeon_deck_ui.visible:
 		return
 	var r: Rect2 = dungeon_deck_ui.get_global_rect()
-	if mode == "count" and dungeon_deck_ui.has_method("count_global_rect"):
-		r = dungeon_deck_ui.count_global_rect()
-	elif mode == "face" or mode == "top":
-		if dungeon_deck_ui.has_method("face_global_rect"):
-			r = dungeon_deck_ui.face_global_rect()
-	elif mode == "deck" or mode == "wheel_deck":
-		## Prefer the next-monster face — the full deck Control hangs off the top edge.
-		if dungeon_deck_ui.has_method("face_global_rect"):
-			var face: Rect2 = dungeon_deck_ui.face_global_rect()
-			if face.size.x >= 8.0:
-				r = face
-	r = _tut_clamp_spot_on_screen(r, 8.0)
-	_tut_add_rect(spots, r)
-	if not arrows.is_empty() or r.size.x < 8.0:
+	## Every deck-family teach hugs the face card (count / top / deck / wheel_deck).
+	if dungeon_deck_ui.has_method("face_global_rect"):
+		var face: Rect2 = dungeon_deck_ui.face_global_rect()
+		if face.size.x >= 8.0:
+			r = face
+			## "one more" still cares about the count — grow the face box slightly
+			## downward so the digit sits inside the hug without becoming a count-only ring.
+			if mode == "count" and dungeon_deck_ui.has_method("count_global_rect"):
+				var cr: Rect2 = dungeon_deck_ui.count_global_rect()
+				if cr.size.x >= 4.0:
+					r = r.merge(cr).grow_individual(0.0, 0.0, 0.0, 2.0)
+	var hi: Rect2 = _tut_fit_highlight(r, 8.0)
+	spots.append(hi)
+	if not arrows.is_empty() or hi.size.x < 8.0:
 		return
-	var avoid: Array = _tut_pointer_avoid_rects(r)
+	var avoid: Array = _tut_pointer_avoid_rects(hi)
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	## Prefer left (toward the wheel) or below — never above into the clipped top.
+	## Shared scorer picks a side; prefer left/below for top-right deck (never above).
 	var side: String = _tut_pointer_side_override()
 	if side == "" or side.begins_with("above"):
 		side = "left"
 	var g: Dictionary = PointerPlacement.place_guide(
-		r,
+		hi,
 		_tut_pointer_view_rect(),
 		avoid,
 		side,
 		reduce,
-		Vector2.INF
+		Vector2.INF,
+		false
 	)
 	arrows.append(_tut_pack_arrow(g))
 
@@ -47122,22 +47194,19 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			if pair_id == "breastplate" and pair_card != null and pair_card.is_visible_in_tree():
 				arrows.append(_tut_arrow_from_nib(pair_card))
 		return
-	if tag == "facing" and wheel_view != null and facing_index >= 0 and wheel_view.has_method("slice_rect"):
-		_tut_add_rect(spots, wheel_view.slice_rect(facing_index))
+	if tag == "facing" and wheel_view != null and facing_index >= 0:
+		_tut_add_wheel_monster_teach(spots, arrows, facing_index)
 		return
 	if tag == "goblin_read":
 		var gob_i: int = _index_of_monster("goblin")
 		if gob_i < 0:
 			gob_i = facing_index
-		if gob_i >= 0 and wheel_view != null:
-			if wheel_view.has_method("slice_rect"):
-				_tut_add_rect(spots, wheel_view.slice_rect(gob_i))
+		_tut_add_wheel_monster_teach(spots, arrows, gob_i)
 		_tut_add_control(spots, inspect)
 		return
 	if tag.begins_with("tag_slice:"):
 		var slice_i: int = _tut_index_of_tag(tag.substr("tag_slice:".length()))
-		if slice_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-			_tut_add_rect(spots, wheel_view.slice_rect(slice_i))
+		_tut_add_wheel_monster_teach(spots, arrows, slice_i)
 		return
 	## Boot teach line: arrow from Nib's box to the top of the Boot card.
 	if tag == "item:da_boot":
@@ -47207,22 +47276,13 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		var wiz_i: int = _index_of_monster("wizard")
 		if wiz_i < 0:
 			wiz_i = facing_index
-		if wiz_i >= 0 and wheel_view != null:
-			_tut_add_rect(spots, wheel_view.slice_rect(wiz_i))
+		_tut_add_wheel_monster_teach(spots, arrows, wiz_i)
 		_tut_add_control(spots, face_box)
 		return
 	if tag == "wheel_deck":
-		## B11.1: ring the next-monster face on screen (full deck Control clips the top).
-		## Seat slice stays as a second hole when it is not the same top-right card.
+		## B11.1: ring the next-monster face (shared deck teach). Skip a second
+		## wheel-seat ring that pulled the finger / box into a tall pie slice.
 		_tut_add_deck_teach(spots, arrows, "wheel_deck")
-		var wd_seat: int = _tut_index_of_tag("golem_1")
-		if wd_seat < 0:
-			wd_seat = facing_index
-		if wd_seat >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-			var seat_r: Rect2 = wheel_view.slice_rect(wd_seat)
-			## Skip a second ring that sits under the same top-right deck teach.
-			if seat_r.size.x >= 8.0 and seat_r.position.y > 120.0:
-				_tut_add_rect(spots, seat_r)
 		return
 	if tag == "deck_count":
 		_tut_add_deck_teach(spots, arrows, "count")
@@ -47258,9 +47318,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_control(spots, hotbar_box)
 		return
 	if tag == "wheel":
-		## Hover-a-monster / Boss teach: ring the forced / facing slice, not the whole wheel.
-		## On continue (B47.3 Boss line), prefer the named Boss / facing monster and
-		## skip a leftover half-wheel square under Nib.
+		## Hover-a-monster / Boss teach: hug the monster (sprite+tag), not the pie wedge.
 		var wheel_i: int = facing_index
 		if str(tut.force_id) != "":
 			var forced_i: int = _tut_index_of_tag(str(tut.force_id).trim_prefix("tag:"))
@@ -47269,41 +47327,15 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			if forced_i >= 0:
 				wheel_i = forced_i
 		if waiting == "continue":
-			var beat_id: String = str(tut.beat_id)
-			## B23.1 talks about the Goblin — do not reuse the Boss Dragon preference.
-			if beat_id == "B23" or beat_id.begins_with("B23."):
-				var gob_i: int = _index_of_monster("goblin")
-				if gob_i < 0:
-					gob_i = wheel_i
-				if gob_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-					var gob_r: Rect2 = wheel_view.slice_rect(gob_i)
-					_tut_add_rect(spots, gob_r)
-					## Finger beside the Goblin; no dashed shaft across the wheel from Nib.
-					if arrows.is_empty() and gob_r.size.x >= 8.0:
-						var reduce_gob: bool = JuiceUi.reduce_motion_enabled(self)
-						var side_gob: String = _tut_pointer_side_override()
-						if side_gob == "":
-							side_gob = "right"
-						var g_gob: Dictionary = PointerPlacement.place_guide(
-							gob_r,
-							_tut_pointer_view_rect(),
-							_tut_pointer_avoid_rects(gob_r),
-							side_gob,
-							reduce_gob,
-							Vector2.INF
-						)
-						arrows.append(_tut_pack_arrow(g_gob))
-				return
-			var boss_i: int = _index_of_monster("dragon")
-			if boss_i < 0:
-				boss_i = wheel_i
-			if boss_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-				_tut_add_rect(spots, wheel_view.slice_rect(boss_i))
-			return
-		if wheel_i >= 0 and wheel_view != null and wheel_view.has_method("slice_rect"):
-			_tut_add_rect(spots, wheel_view.slice_rect(wheel_i))
-		elif wheel_view != null:
-			_tut_add_rect(spots, wheel_view.focus_rect("face"))
+			## Prefer a named teach monster from the line text / beat before Boss default.
+			var named_i: int = _tut_named_wheel_monster_index()
+			if named_i >= 0:
+				wheel_i = named_i
+			else:
+				var boss_i: int = _index_of_monster("dragon")
+				if boss_i >= 0:
+					wheel_i = boss_i
+		_tut_add_wheel_monster_teach(spots, arrows, wheel_i)
 		return
 	if tag == "callout_ability" and wheel_view != null:
 		var call_i: int = int(wheel_view.tutorial_pin_slice)
@@ -47363,24 +47395,27 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 	if _tut_d2_focus == "arrive":
 		return
 	## Take / end-fight (B43.2): ring Take word/burst only — never the full arc
-	## that sits on the hand, and never seat the finger under the arc on the cards.
+	## that sits on the hand. Shared scorer keeps the glove beside the label
+	## (not on top of "Take") and off the hand row.
 	if tag == "done":
 		var take_r: Rect2 = _tut_take_spot_rect()
 		if take_r.size.x >= 8.0:
-			_tut_add_rect(spots, take_r)
+			var take_hi: Rect2 = _tut_fit_highlight(take_r, 6.0)
+			spots.append(take_hi)
 			var reduce_tk: bool = JuiceUi.reduce_motion_enabled(self)
-			var avoid_tk: Array = _tut_pointer_avoid_rects(take_r)
-			## Force the glove off the hand row (side/above), not "below" into Sai/Breastplate.
+			var avoid_tk: Array = _tut_pointer_avoid_rects(take_hi)
+			## Prefer side seats; "above" often parks the finger on the Take word.
 			var side_tk: String = _tut_pointer_side_override()
-			if side_tk == "":
-				side_tk = "above"
+			if side_tk == "" or side_tk == "above" or side_tk == "below":
+				side_tk = "left"
 			var g_tk: Dictionary = PointerPlacement.place_guide(
-				take_r,
+				take_hi,
 				_tut_pointer_view_rect(),
 				avoid_tk,
 				side_tk,
 				reduce_tk,
-				Vector2.INF
+				Vector2.INF,
+				false
 			)
 			arrows.append(_tut_pack_arrow(g_tk))
 		elif btn_done != null:

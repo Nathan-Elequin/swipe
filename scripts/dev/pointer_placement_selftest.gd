@@ -92,6 +92,15 @@ func _run() -> void:
 	failed = _check(rows, failed, "guide.side", str(guide.get("side", "")) == "below_right") or failed
 	failed = _check(rows, failed, "guide.tip_outside", not map.has_point(guide.get("tip", Vector2.ZERO))) or failed
 
+	## Default spotlight: no long leader from the dialog across the board.
+	var fl = spot.get("from_line", Vector2.INF)
+	failed = _check(rows, failed, "spotlight.no_default_leader", typeof(fl) != TYPE_VECTOR2 or fl.x > 100000.0) or failed
+	failed = _check(rows, failed, "leader.reject_long_cross", not P.leader_path_ok(Vector2(1200, 400), Vector2(400, 900), view)) or failed
+
+	## Off-screen raw target clamps fully inside the view.
+	var clipped: Rect2 = P.fit_highlight(Rect2(1500, -20, 200, 140), view, [dialog])
+	failed = _check(rows, failed, "fit.on_screen", view.encloses(clipped.grow(-0.5))) or failed
+
 	_finish(failed, rows)
 
 
