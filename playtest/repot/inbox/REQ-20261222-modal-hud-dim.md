@@ -2,6 +2,8 @@
 id: REQ-20261222-modal-hud-dim
 status: open
 priority: normal
+pr: 864
+tip_sha: 07ae3d427
 branch: cursor/cause5-modal-hud-dim-d769
 created: 2026-12-22T05:45:00Z
 created_by: cloud-agent
