@@ -40742,6 +40742,21 @@ func _log_block_rects() -> Array:
 	return out
 
 
+## Read-only rect of Nib's on-screen talk plate (tutorial_guide or run-lesson dialog).
+## Used as a FreeSpace block so tips stay clear without editing those scripts.
+func _fly_nib_talk_rect() -> Rect2:
+	if tut != null and is_instance_valid(tut):
+		var talk: Control = tut.get("_talk") as Control
+		if talk != null and is_instance_valid(talk) and talk.visible and talk.is_visible_in_tree():
+			var tr: Rect2 = talk.get_global_rect()
+			if tr.size.x >= 8.0 and tr.size.y >= 8.0:
+				return tr.grow(4.0)
+	var lesson_r: Rect2 = _run_lesson_dialog_rect()
+	if lesson_r.size.x >= 8.0 and lesson_r.size.y >= 8.0:
+		return lesson_r.grow(4.0)
+	return Rect2()
+
+
 func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	if fly_tip == null or not fly_tip.visible:
 		return
@@ -40835,7 +40850,17 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	if hand_block.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
 		hand_block = hotbar_panel.get_global_rect()
 	if hand_block.size.x >= 8.0:
-		blocks.append(hand_block)
+		## Grow upward so tip borders clear card key badges (B20 / B23), ~10px.
+		var hand_pad: float = preload("res://scripts/ui/free_space.gd").HAND_CLEAR
+		blocks.append(Rect2(
+			Vector2(hand_block.position.x, hand_block.position.y - hand_pad),
+			Vector2(hand_block.size.x, hand_block.size.y + hand_pad)
+		))
+	## Nib's tutorial talk box (read-only rect) — never cover it, and never pick a
+	## seat above it when the tip is taller than the room under the top margin (B29).
+	var nib_block: Rect2 = _fly_nib_talk_rect()
+	if nib_block.size.x >= 8.0 and nib_block.size.y >= 8.0:
+		blocks.append(nib_block)
 	## Resting on an item in the hand: the pop-up goes above the hand and never sits on
 	## the items beside it. Every card in the hand is something it must not cover.
 	if near != null and is_instance_valid(near) and hotbar_box != null and hotbar_box.is_ancestor_of(near):
@@ -40845,12 +40870,18 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 				var cr: Rect2 = (c as Control).get_global_rect()
 				blocks.append(cr)
 				hand_top = minf(hand_top, cr.position.y)
-		var over_hand := Vector2(anchor.get_center().x - sz.x * 0.5, hand_top - sz.y - gap)
-		candidates = [over_hand, above, right, left, below]
+		## Same FreeSpace seats as monster / callout reads (left gutter when Nib
+		## blocks the upper-right — B29 Fangs). Do not hard-code over_hand alone.
+		var hand_for_tip: Rect2 = hand_block
+		if hand_for_tip.size.x < 8.0:
+			hand_for_tip = Rect2(Vector2(0.0, hand_top), Vector2(get_viewport_rect().size.x, 8.0))
+		candidates = preload("res://scripts/ui/free_space.gd").tip_candidates(
+			get_viewport_rect().size, sz, anchor, prefer_right, hand_for_tip, nib_block
+		)
 	elif hand_block.size.x >= 8.0:
 		## Monster / callout reads (B20 / B29): prefer seats above the hand row.
 		var tip_cands: Array = preload("res://scripts/ui/free_space.gd").tip_candidates(
-			get_viewport_rect().size, sz, anchor, prefer_right, hand_block
+			get_viewport_rect().size, sz, anchor, prefer_right, hand_block, nib_block
 		)
 		candidates = tip_cands
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
@@ -40896,17 +40927,23 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 			fly_tip.hide_plate()
 			return
 	## Last guard: never leave a tip sitting on the hand row after fallback.
+	## Re-place through FreeSpace so a shove above the hand cannot clip off-screen.
 	if hand_block.size.x >= 8.0:
 		var tip_hand := Rect2(pos, sz)
 		if tip_hand.intersects(hand_block):
-			pos.y = hand_block.position.y - sz.y - gap
+			var clear_y: float = hand_block.position.y - sz.y - gap - 10.0
 			pos = preload("res://scripts/ui/free_space.gd").place(
 				get_viewport_rect().size,
 				sz,
-				[pos, Vector2(32.0, hand_block.position.y - sz.y - gap)],
+				[Vector2(pos.x, clear_y), Vector2(32.0, clear_y), Vector2(32.0, 32.0)],
 				blocks,
 				disks
 			)
+	## Hard viewport clamp — tip top/left never leave the margin box.
+	var vp_sz: Vector2 = get_viewport_rect().size
+	var safe_box: Rect2 = preload("res://scripts/ui/tooltip_clamp.gd").bounds(vp_sz)
+	pos.x = clampf(pos.x, safe_box.position.x, maxf(safe_box.position.x, safe_box.end.x - sz.x))
+	pos.y = clampf(pos.y, safe_box.position.y, maxf(safe_box.position.y, safe_box.end.y - sz.y))
 	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
 	fly_tip.size = lay
