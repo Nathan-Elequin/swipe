@@ -119,6 +119,9 @@ func _clickable(c: Control) -> bool:
 ## and spotlight strips cover most of the board without being a dialog. The
 ## candidate (or an ancestor veil's modal parent) must own interactive controls
 ## — otherwise fight-board keys stay live (B10.2 Sai badges, B06 Spin, …).
+## Never returns tree.current_scene (Main): the loaded scene root is the base
+## play surface, not an overlay — even though Main is a full-screen STOP Control
+## that contains the fight buttons.
 func blocking_root() -> Control:
 	for i in range(hits.size() - 1, -1, -1):
 		var c: Control = hits[i].c
@@ -126,11 +129,13 @@ func blocking_root() -> Control:
 			continue
 		if c.mouse_filter != Control.MOUSE_FILTER_STOP:
 			continue
+		if _is_base_scene_root(c):
+			continue
 		var r := rect_of(c)
 		if r.get_area() <= _screen.get_area() * BACKDROP:
 			continue
 		var owner: Control = _modal_owner(c)
-		if owner != null:
+		if owner != null and not _is_base_scene_root(owner):
 			return owner
 	return null
 
@@ -139,11 +144,16 @@ func blocking_root() -> Control:
 ## Skips tutorial click-shields. Prefer the outermost STOP ancestor that still
 ## covers the backdrop and holds buttons (so a Veil child does not steal scope
 ## from its parent that has Skip / Next / Close).
+## Stops before tree.current_scene so a child Veil never promotes Main into a
+## false modal during normal combat / tutorial fights.
 func _modal_owner(c: Control) -> Control:
 	var best: Control = null
 	var n: Node = c
 	while n is Control:
 		var ctl := n as Control
+		## Base scene root (Main) is never a modal — stop climbing here.
+		if _is_base_scene_root(ctl):
+			break
 		if ctl.mouse_filter == Control.MOUSE_FILTER_STOP:
 			if _is_non_modal_shield(ctl):
 				## Tutorial / rail shields never own the keyboard — and they
@@ -154,6 +164,16 @@ func _modal_owner(c: Control) -> Control:
 				best = ctl
 		n = n.get_parent()
 	return best
+
+
+## True for the loaded scene root (Main) — the base play surface, not an overlay.
+func _is_base_scene_root(c: Control) -> bool:
+	if c == null or not is_instance_valid(c):
+		return false
+	var tree: SceneTree = c.get_tree()
+	if tree == null:
+		return false
+	return c == tree.current_scene
 
 
 ## Tutorial click-blockers, spotlight strips, rail veils: big STOP, no dialog.
