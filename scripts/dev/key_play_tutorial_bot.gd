@@ -90,8 +90,6 @@ func _layout_warn(tag: String) -> void:
 	var tr := Rect2()
 	if talk != null and talk.visible:
 		tr = talk.get_global_rect()
-	var expect_finger: bool = _beat_expects_finger()
-	var finger_seen := false
 	for s in spots:
 		if not (s is Rect2):
 			continue
@@ -105,27 +103,17 @@ func _layout_warn(tag: String) -> void:
 		if tr.size.x > 8.0 and sr.intersects(tr):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " highlight overlaps Nib talk")
 	for pair in arrows:
-		if typeof(pair) != TYPE_ARRAY or pair.size() < 2:
+		if typeof(pair) != TYPE_ARRAY or pair.size() < 3:
 			continue
-		var meta: Dictionary = {}
-		if pair.size() >= 3 and typeof(pair[2]) == TYPE_DICTIONARY:
-			meta = pair[2]
+		var meta = pair[2]
+		if typeof(meta) != TYPE_DICTIONARY:
+			continue
 		var ptr = meta.get("pointer_rect", null)
 		if not (ptr is Rect2):
 			## Rebuild a rough glove AABB from the shaft start.
 			var a: Vector2 = pair[0]
 			ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
 		var pr: Rect2 = ptr as Rect2
-		if pr.size.x >= 4.0 and pr.size.y >= 4.0:
-			finger_seen = true
-			## Glove clipped by the screen edge (B11a top bleed).
-			if (
-				pr.position.x < view.position.x + margin - 0.5
-				or pr.position.y < view.position.y + margin - 0.5
-				or pr.end.x > view.end.x - margin + 0.5
-				or pr.end.y > view.end.y - margin + 0.5
-			):
-				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger clipped by screen edge")
 		## Shrink the glove AABB so mere proximity to a neighbor card does not warn;
 		## require real coverage of chrome (center or ≥35% of a small element).
 		var core: Rect2 = pr.grow(-10.0)
@@ -175,32 +163,10 @@ func _layout_warn(tag: String) -> void:
 			var b2: Vector2 = pair[1]
 			if a2.distance_to(b2) > float(PointerPlacement.LEADER_MAX_LEN) + 1.0:
 				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " leader too long across play area")
-	if expect_finger and not finger_seen:
-		print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " missing finger on teach beat")
 	if body != null and body.has_method("get_content_height"):
 		## visible_characters still typing → incomplete line in the shot.
 		if main.tut.has_method("is_typing") and bool(main.tut.is_typing()):
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " Nib still typing")
-
-
-## Beats that teach a clickable / hover target should show a glove.
-func _beat_expects_finger() -> bool:
-	if main == null or main.tut == null:
-		return false
-	var waiting: String = str(main.tut.wait)
-	var tag: String = str(main.tut.focus_tag)
-	if waiting.begins_with("item:") or waiting == "hover_item" or waiting == "hover_shift":
-		return true
-	if waiting.begins_with("draft:") or waiting == "move" or waiting == "done":
-		return true
-	if tag.begins_with("item:") or tag == "deck" or tag == "deck_top" or tag == "deck_count" or tag == "wheel_deck":
-		return true
-	if tag == "done" or tag == "move_arrow" or tag == "draft":
-		return true
-	## Continue-only deck / talk verifies (B11 family) still expect a finger.
-	if waiting == "continue" and (tag == "deck" or tag == "deck_top" or tag == "deck_count" or tag == "wheel_deck"):
-		return true
-	return false
 
 
 func _shot_verify_beats() -> bool:

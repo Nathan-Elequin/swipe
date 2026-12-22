@@ -47167,11 +47167,10 @@ func _tut_add_deck_teach(spots: Array, arrows: Array, mode: String) -> void:
 		return
 	var avoid: Array = _tut_pointer_avoid_rects(hi)
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	## Shared scorer picks a side; prefer below/left for top-right deck (never above —
-	## "above" / high "left" seats clip the glove on the top edge at 1680×1040, B11a).
+	## Shared scorer picks a side; prefer left/below for top-right deck (never above).
 	var side: String = _tut_pointer_side_override()
-	if side == "" or side.begins_with("above") or side == "left":
-		side = "below_left"
+	if side == "" or side.begins_with("above"):
+		side = "left"
 	var g: Dictionary = PointerPlacement.place_guide(
 		hi,
 		_tut_pointer_view_rect(),

@@ -2136,12 +2136,9 @@ class SpotInk extends Control:
 			var b_global: Vector2 = pair[1]
 			var a: Vector2 = a_global - origin
 			var b: Vector2 = b_global - origin
-			## Never skip the glove when from≈tip — a short shaft still needs a finger
-			## (B10 / B30 / B36 used to vanish entirely when seats collapsed).
-			var shaft_len: float = a.distance_to(b)
-			var dir: Vector2 = Vector2.UP
-			if shaft_len >= 0.001:
-				dir = (b - a).normalized()
+			if a.distance_to(b) < 8.0:
+				continue
+			var dir: Vector2 = (b - a).normalized()
 			if meta.has("approach") and typeof(meta["approach"]) == TYPE_VECTOR2:
 				var ap: Vector2 = meta["approach"]
 				if ap.length() > 0.001:
@@ -2152,8 +2149,7 @@ class SpotInk extends Control:
 				bob_amp = 0.0
 			var travel: float = 0.0
 			if bob_amp > 0.0:
-				## Bob along approach; never carry the hand into the target
-				## or off the top/side of the screen (B11a top clip).
+				## Bob along approach; never carry the hand into the target.
 				var raw: float = sin(_pointer_clock * 9.0) * bob_amp
 				travel = clampf(raw, -bob_amp, bob_amp)
 				if meta.has("target") and meta["target"] is Rect2:
@@ -2170,31 +2166,6 @@ class SpotInk extends Control:
 					)
 					if pref.intersects(tgt) or tgt.has_point(tip_at):
 						travel = minf(0.0, travel)
-				## Clamp bob so the glove AABB stays inside the viewport margin.
-				var view_r: Rect2 = host.get_viewport_rect() if host != null else Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
-				for _bob_i in 8:
-					var trial2: Vector2 = a_global + dir * travel
-					var pref2: Rect2 = PointerPlacement.pointer_rect_at(
-						trial2,
-						PointerPlacement.default_glove_size(),
-						ang,
-						0.0,
-						dir
-					)
-					var m: float = PointerPlacement.SCREEN_MARGIN
-					if (
-						pref2.position.x >= view_r.position.x + m - 0.5
-						and pref2.position.y >= view_r.position.y + m - 0.5
-						and pref2.end.x <= view_r.end.x - m + 0.5
-						and pref2.end.y <= view_r.end.y - m + 0.5
-					):
-						break
-					## Bobbing away from the target often climbs off the top —
-					## collapse travel toward zero until the glove fits.
-					travel *= 0.5
-					if absf(travel) < 0.25:
-						travel = 0.0
-						break
 			var seg_from: Vector2 = a + dir * travel
 			var seg_len: float = seg_from.distance_to(b)
 			## Short shaft beside the target only — never a long leader across the wheel/hand.
