@@ -136,10 +136,8 @@ static func place_hand(
 			"bob_amp": 0.0,
 			"pointer_rect": pointer_rect_at(pos2, psize, rot2, 0.0, fallback_approach),
 		}
-	## Last resort: nudge on-screen, then force a visible beside-target seat if the
-	## winner was walked off-screen or far from the teach (B10 / B30 / B36).
+	## Last resort: if every scored seat was rejected, still nudge the winner on-screen.
 	best = _nudge_hand_on_screen(best, psize, tip_local, target, view, avoids)
-	best = _ensure_hand_visible(best, psize, tip_local, target, view, avoids, reduce_motion, bob_travel)
 	return best
 
 
@@ -421,10 +419,10 @@ static func _score_hand(
 ) -> float:
 	if not view.encloses(ptr_rect) and not view.intersects(ptr_rect):
 		return -100000.0
-	## Whole pointer must stay on-screen (margin). Soft edge pressure below.
-	if ptr_rect.position.x < view.position.x + SCREEN_MARGIN - 0.5 or ptr_rect.position.y < view.position.y + SCREEN_MARGIN - 0.5:
+	## Whole pointer must stay on-screen.
+	if ptr_rect.position.x < view.position.x - 0.5 or ptr_rect.position.y < view.position.y - 0.5:
 		return -90000.0
-	if ptr_rect.end.x > view.end.x - SCREEN_MARGIN + 0.5 or ptr_rect.end.y > view.end.y - SCREEN_MARGIN + 0.5:
+	if ptr_rect.end.x > view.end.x + 0.5 or ptr_rect.end.y > view.end.y + 0.5:
 		return -90000.0
 	if ptr_rect.intersects(target):
 		return -80000.0
@@ -462,39 +460,21 @@ static func _score_hand(
 	elif target.end.y > view.end.y - 280.0 and approach.y < -0.35:
 		## Teach just above the hand (Take word): never drop onto cards.
 		score -= 55.0
-	## Top-band teaches (Dungeon Deck): prefer below / beside — never above
-	## into the clipped top edge (B11a).
-	var in_top_band: bool = target.position.y < view.position.y + 160.0
-	if in_top_band:
-		if approach.y > 0.2:
-			## Hand above the deck → tip points down from off-screen.
-			score -= 120.0
-		elif approach.y < -0.2:
-			score += 50.0
-		elif absf(approach.x) > absf(approach.y):
-			score += 30.0
 	## Free space: distance from pointer to viewport edges.
 	score += minf(ptr_rect.position.x - view.position.x, view.end.x - ptr_rect.end.x) * 0.15
 	score += minf(ptr_rect.position.y - view.position.y, view.end.y - ptr_rect.end.y) * 0.15
-	## Soft avoid penalties — hard-rejecting every neighbor seat hid the finger
-	## entirely when Sai/Breastplate had cards on both sides (B10 / B30 / B36).
-	## Prefer clear seats; if none exist, the least-bad beside seat still wins.
 	for a in avoid_rects:
 		if typeof(a) != TYPE_RECT2:
 			continue
 		var ar: Rect2 = a
 		if ar.size.x < 4.0 or ar.size.y < 4.0:
 			continue
+		## Hard reject: never park the hand on Nib's panel, chips, cards, or labels.
 		if ptr_rect.intersects(ar):
-			var ov: Rect2 = ptr_rect.intersection(ar)
-			var cover: float = (ov.size.x * ov.size.y) / maxf(1.0, ptr_rect.size.x * ptr_rect.size.y)
-			score -= 1200.0 + cover * 4000.0
-		elif ar.has_point(tip):
-			score -= 900.0
-		else:
-			score += minf(40.0, _rect_gap(ptr_rect, ar) * 0.5)
-	## Prefer staying near the teach target (discourage walking into the wheel).
-	score -= ptr_rect.get_center().distance_to(target.get_center()) * 0.35
+			return -85000.0
+		if ar.has_point(tip):
+			return -84000.0
+		score += minf(40.0, _rect_gap(ptr_rect, ar) * 0.5)
 	return score
 
 
@@ -744,22 +724,20 @@ static func _nudge_hand_on_screen(
 	if ptr.intersects(target) and approach.length() > 0.001:
 		pos -= approach.normalized() * maxf(12.0, _edge_gap_for(target) + 8.0)
 		ptr = pointer_rect_at(pos, psize, rot, bob, approach)
-	## Try short steps to clear avoids — but stay beside the teach target.
-	## Never walk into the wheel / off-screen just to clear a neighbor card.
-	var max_away: float = maxf(target.size.x, target.size.y) * 0.5 + 100.0
+	## If every scored seat still hit an avoid (common above the hand row), try
+	## short steps in cardinal directions until the glove clears cards / Nib.
 	if _hand_hits_avoids(ptr, fingertip_world(pos, rot, tip_local), avoid_rects):
 		var best_pos: Vector2 = pos
 		var best_ptr: Rect2 = ptr
 		var cleared := false
-		for dir in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]:
+		for dir in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-0.7, -0.7), Vector2(0.7, -0.7)]:
 			var trial_pos: Vector2 = pos
 			var trial_ptr: Rect2 = ptr
-			for _i in 10:
-				trial_pos += dir.normalized() * 8.0
-				if trial_pos.distance_to(target.get_center()) > max_away:
-					break
+			for _i in 14:
+				trial_pos += dir.normalized() * 10.0
 				trial_ptr = pointer_rect_at(trial_pos, psize, rot, bob, approach)
-				if not _ptr_fully_on_screen(trial_ptr, view):
+				## Stay on-screen and outside the teach target.
+				if not view.encloses(trial_ptr.grow(-1.0)) and not view.intersects(trial_ptr):
 					break
 				if trial_ptr.intersects(target):
 					continue
@@ -791,105 +769,6 @@ static func _hand_hits_avoids(ptr: Rect2, tip: Vector2, avoid_rects: Array) -> b
 		if ptr.intersects(ar) or ar.has_point(tip):
 			return true
 	return false
-
-
-static func _ptr_fully_on_screen(ptr: Rect2, view: Rect2) -> bool:
-	var m: float = SCREEN_MARGIN
-	return (
-		ptr.position.x >= view.position.x + m - 0.5
-		and ptr.position.y >= view.position.y + m - 0.5
-		and ptr.end.x <= view.end.x - m + 0.5
-		and ptr.end.y <= view.end.y - m + 0.5
-	)
-
-
-## If scoring/nudge left the glove off-screen or far from the teach, plant a
-## visible seat beside the target. Never hide the finger.
-static func _ensure_hand_visible(
-	hand: Dictionary,
-	psize: Vector2,
-	tip_local: Vector2,
-	target: Rect2,
-	view: Rect2,
-	avoid_rects: Array,
-	reduce_motion: bool,
-	bob_travel: float
-) -> Dictionary:
-	var out: Dictionary = hand.duplicate()
-	var pos: Vector2 = out.get("position", Vector2.ZERO)
-	var rot: float = float(out.get("rotation", 0.0))
-	var approach: Vector2 = out.get("approach", Vector2.UP)
-	var bob: float = float(out.get("bob_amp", 0.0))
-	var ptr: Rect2 = pointer_rect_at(pos, psize, rot, bob, approach)
-	var max_away: float = maxf(target.size.x, target.size.y) * 0.5 + 140.0
-	var ok: bool = _ptr_fully_on_screen(ptr, view) and pos.distance_to(target.get_center()) <= max_away
-	if ok:
-		return out
-	## Rebuild from named sides that keep the glove beside the target.
-	var gap: float = _edge_gap_for(target)
-	var view_center: Vector2 = view.get_center()
-	var sides: Array = ["right", "left", "below_right", "below_left", "below", "above_right", "above_left"]
-	var best: Dictionary = {}
-	var best_score := -INF
-	for s in sides:
-		var ap: Vector2 = (SIDE_DIRS[s] as Vector2).normalized()
-		var tip: Vector2 = edge_point(target, ap, gap)
-		var r: float = ap.angle() - tip_local.angle()
-		var p: Vector2 = tip - tip_local.rotated(r)
-		var bamp: float = 0.0 if reduce_motion else bob_travel
-		bamp = _safe_bob_amp(p, r, tip_local, psize, target, ap, bamp)
-		var pr: Rect2 = pointer_rect_at(p, psize, r, bamp, ap)
-		## Soft-clamp into view before scoring.
-		if not _ptr_fully_on_screen(pr, view):
-			var shift := Vector2.ZERO
-			if pr.position.x < view.position.x + SCREEN_MARGIN:
-				shift.x = view.position.x + SCREEN_MARGIN - pr.position.x
-			elif pr.end.x > view.end.x - SCREEN_MARGIN:
-				shift.x = view.end.x - SCREEN_MARGIN - pr.end.x
-			if pr.position.y < view.position.y + SCREEN_MARGIN:
-				shift.y = view.position.y + SCREEN_MARGIN - pr.position.y
-			elif pr.end.y > view.end.y - SCREEN_MARGIN:
-				shift.y = view.end.y - SCREEN_MARGIN - pr.end.y
-			p += shift
-			pr = pointer_rect_at(p, psize, r, bamp, ap)
-			tip = fingertip_world(p, r, tip_local)
-		if not _ptr_fully_on_screen(pr, view):
-			continue
-		if pr.intersects(target):
-			continue
-		var sc: float = _score_hand(pr, tip, target, view, avoid_rects, ap, view_center, false)
-		## Strongly prefer seats that stay near the target after clamp.
-		sc -= p.distance_to(target.get_center()) * 0.5
-		if sc > best_score:
-			best_score = sc
-			best = {
-				"position": p,
-				"rotation": r,
-				"approach": ap,
-				"tip": tip,
-				"side": s,
-				"bob_amp": bamp,
-				"pointer_rect": pr,
-			}
-	if not best.is_empty():
-		return best
-	## Absolute last resort: clamp the original seat fully into the view.
-	var clamp_shift := Vector2.ZERO
-	if ptr.position.x < view.position.x + SCREEN_MARGIN:
-		clamp_shift.x = view.position.x + SCREEN_MARGIN - ptr.position.x
-	elif ptr.end.x > view.end.x - SCREEN_MARGIN:
-		clamp_shift.x = view.end.x - SCREEN_MARGIN - ptr.end.x
-	if ptr.position.y < view.position.y + SCREEN_MARGIN:
-		clamp_shift.y = view.position.y + SCREEN_MARGIN - ptr.position.y
-	elif ptr.end.y > view.end.y - SCREEN_MARGIN:
-		clamp_shift.y = view.end.y - SCREEN_MARGIN - ptr.end.y
-	pos += clamp_shift
-	ptr = pointer_rect_at(pos, psize, rot, bob, approach)
-	out["position"] = pos
-	out["tip"] = fingertip_world(pos, rot, tip_local)
-	out["pointer_rect"] = ptr
-	out["bob_amp"] = _safe_bob_amp(pos, rot, tip_local, psize, target, approach, bob)
-	return out
 
 
 static func _segment_crosses_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
