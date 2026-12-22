@@ -3,7 +3,7 @@ id: REQ-20261222-free-space-b29-clamp
 status: open
 priority: high
 pr: pending
-tip_sha: 041125fa5
+tip_sha: b82e86fed3f171f5379631ee1cb90821c5e58434
 branch: cursor/free-space-viewport-clamp-8d55
 created: 2026-12-22T03:25:00Z
 created_by: cursor-cloud
