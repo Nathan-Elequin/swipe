@@ -5,6 +5,8 @@ extends SceneTree
 ## Tutorial combat beat (B10.2-style): click-blocker / spotlight strips must NOT
 ## count as a modal — fight-board style hand cards still get numbered badges.
 ## With no modal, normal clickable controls still receive badges.
+## Main-as-current_scene (MOUSE_FILTER_STOP + child buttons): blocking_root() must
+## stay null so fight-board 1–5 badges stay live (Cherry B10.2 Sai regression).
 ## Run: godot --headless --path . --script res://scripts/dev/cause7_key_badge_modal_selftest.gd
 ## Expect: CAUSE7_KEY_BADGE_MODAL_OK
 
@@ -29,6 +31,8 @@ func _run() -> void:
 	failed = await _check_intro_modal(rows, failed) or failed
 	failed = await _check_tutorial_combat_beat(rows, failed) or failed
 	failed = await _check_open_play(rows, failed) or failed
+	## PR #860 miss: FakeFightBoard used IGNORE. Real Main is STOP + buttons.
+	failed = await _check_main_scene_root_not_modal(rows, failed) or failed
 	failed = _check_source(rows, failed) or failed
 
 	for r in rows:
@@ -271,6 +275,134 @@ func _check_open_play(rows: Array, failed: bool) -> bool:
 	return failed
 
 
+## Cherry regression after PR #860: Main (tree.current_scene) is a full-screen
+## Control with MOUSE_FILTER_STOP that contains the fight buttons. Climbing from
+## any child STOP used to promote Main into blocking_root(), which cleared
+## KeyPlay fight-board mode and stripped 1–5 from the hand (B10.2 Sai stall).
+func _check_main_scene_root_not_modal(rows: Array, failed: bool) -> bool:
+	var host: Window = get_root()
+	var prev_scene: Node = current_scene
+
+	var main := Control.new()
+	main.name = "Main"
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main.size = VIEW
+	## Real scenes/main.tscn: Control defaults to STOP (never IGNORE).
+	main.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(main)
+	current_scene = main
+
+	## Fight chrome under Main — same shape as a live combat / tutorial fight.
+	var hand := Control.new()
+	hand.name = "Hotbar"
+	hand.position = Vector2(480, 780)
+	hand.size = Vector2(720, 220)
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(hand)
+	var cards: Array = []
+	var names := ["Sai", "Shield", "Flail", "Boot", "Net"]
+	for i in range(names.size()):
+		var card := _mk_btn(hand, names[i], Vector2(20 + i * 120, 40), Vector2(100, 140))
+		card.name = "Item%s" % names[i]
+		card.set_meta("key_give", true)
+		cards.append(card)
+	var spin := _mk_btn(main, "Spin", Vector2(760, 920), Vector2(140, 48))
+	spin.name = "BtnSpin"
+
+	## Tutorial click-shields still present (PR #860) — must not promote Main.
+	var tut = GUIDE.new()
+	tut.name = "TutorialGuide"
+	main.add_child(tut)
+	tut.setup(null, null)
+	tut.wait = "item"
+	tut.set("_spots", [Rect2(480, 760, 720, 240)])
+	tut.visible = true
+	await process_frame
+	await process_frame
+
+	failed = _check(rows, failed, "main_root.is_current_scene",
+		current_scene == main) or failed
+	failed = _check(rows, failed, "main_root.is_stop_filter",
+		main.mouse_filter == Control.MOUSE_FILTER_STOP) or failed
+
+	var scan = SCAN.new()
+	var hits: Array = scan.run(host, Rect2(Vector2.ZERO, VIEW), null)
+	var block: Control = scan.blocking_root()
+	failed = _check(rows, failed, "main_root.blocking_root_null",
+		block == null, "got=%s" % str(block)) or failed
+	failed = _check(rows, failed, "main_root.not_self",
+		block != main, str(block)) or failed
+
+	var nodes: Array = hits.map(func(t): return t.node)
+	for card in cards:
+		failed = _check(rows, failed, "main_root.has_%s" % card.name,
+			nodes.has(card)) or failed
+	failed = _check(rows, failed, "main_root.at_least_five_hand",
+		hits.size() >= 5, "got=%d" % hits.size()) or failed
+
+	## Numbering 1–5 on the five hand cards (fight-board style pool).
+	var pool: Array = []
+	for d in "12345":
+		pool.append(d)
+	var assigned := {}
+	var card_hits: Array = []
+	for t in hits:
+		if cards.has(t.node):
+			card_hits.append(t)
+	card_hits.sort_custom(func(a, b): return a.at.x < b.at.x)
+	for t2 in card_hits:
+		if pool.is_empty():
+			break
+		assigned[t2.node.get_instance_id()] = pool.pop_front()
+	var keys_ok := true
+	var key_detail := []
+	for i in range(cards.size()):
+		var k: String = str(assigned.get(cards[i].get_instance_id(), ""))
+		key_detail.append("%s=%s" % [cards[i].name, k])
+		if k != str(i + 1):
+			keys_ok = false
+	failed = _check(rows, failed, "main_root.hand_keys_1_to_5",
+		keys_ok and assigned.size() == 5, ",".join(key_detail)) or failed
+
+	## Real welcome modal under Main still scopes to Skip / Next only.
+	var intro = INTRO.new()
+	main.add_child(intro)
+	intro.setup(null, null, null, null)
+	await process_frame
+	intro.open_intro()
+	await process_frame
+	await process_frame
+	intro.call("_place_talk")
+	await process_frame
+	var skip: Button = intro.get("_skip") as Button
+	var next: Button = intro.get("_go") as Button
+	var scan_modal = SCAN.new()
+	var modal_hits: Array = scan_modal.run(host, Rect2(Vector2.ZERO, VIEW), null)
+	var modal_block: Control = scan_modal.blocking_root()
+	failed = _check(rows, failed, "main_root.modal_is_intro_not_main",
+		modal_block == intro, "got=%s" % str(modal_block)) or failed
+	failed = _check(rows, failed, "main_root.modal_not_main",
+		modal_block != main) or failed
+	var modal_nodes: Array = modal_hits.map(func(t): return t.node)
+	failed = _check(rows, failed, "main_root.modal_has_skip",
+		modal_nodes.has(skip)) or failed
+	failed = _check(rows, failed, "main_root.modal_has_next",
+		modal_nodes.has(next)) or failed
+	failed = _check(rows, failed, "main_root.modal_no_sai",
+		not modal_nodes.has(cards[0])) or failed
+	failed = _check(rows, failed, "main_root.modal_no_spin",
+		not modal_nodes.has(spin)) or failed
+	failed = _check(rows, failed, "main_root.modal_only_two",
+		modal_hits.size() == 2, "got=%d" % modal_hits.size()) or failed
+
+	intro.queue_free()
+	tut.queue_free()
+	main.queue_free()
+	current_scene = prev_scene
+	await process_frame
+	return failed
+
+
 func _check_source(rows: Array, failed: bool) -> bool:
 	var scan_src := FileAccess.get_file_as_string("res://scripts/keys/key_scan.gd")
 	var play_src := FileAccess.get_file_as_string("res://scripts/keys/key_play.gd")
@@ -285,6 +417,9 @@ func _check_source(rows: Array, failed: bool) -> bool:
 		scan_src.find("key_not_modal") >= 0 and scan_src.find("func _is_non_modal_shield") >= 0) or failed
 	failed = _check(rows, failed, "src.owns_modal_controls",
 		scan_src.find("func _owns_modal_controls") >= 0) or failed
+	failed = _check(rows, failed, "src.never_scene_root_modal",
+		scan_src.find("func _is_base_scene_root") >= 0
+		and scan_src.find("tree.current_scene") >= 0) or failed
 	failed = _check(rows, failed, "src.play_clears_board_on_modal",
 		play_src.find("blocking_root()") >= 0) or failed
 	failed = _check(rows, failed, "src.tut_dims_marked_not_modal",
