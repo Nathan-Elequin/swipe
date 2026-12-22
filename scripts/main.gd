@@ -3438,15 +3438,22 @@ func _qa_busy() -> bool:
 
 ## True while a combat / callout / resolve animation still owns the screen.
 ## Tutorial Nib prompts and modal overlays must wait (Cause 8 clutter audit).
+## Every condition is bounded by a transient flag, active tween, or in-progress
+## method that clears when the animation ends — never a settled node pointer.
 func overlay_anim_busy() -> bool:
+	## Item use / resolve / slay: flags + depth counter, cleared in unlock paths.
 	if _slay_busy or _item_resolve_depth > 0 or _item_hold:
 		return true
+	## Walker / Spin: in-flight flags cleared when the spin/walk finishes.
 	if _walker_busy or _spin_inflight:
 		return true
-	if _fly_card != null and is_instance_valid(_fly_card):
-		return true
+	## Do NOT treat `_fly_card` as busy by mere presence. It is also the
+	## inspect / read-preview / tutorial-pin target (e.g. Breastplate sitting
+	## motionless in the hand after B17 read). Genuine flight is already gated
+	## by `_item_hold` / `_item_resolve_depth` above.
 	if ability_slash != null and is_instance_valid(ability_slash):
 		## release_early can clear is_busy while the slash banner is still fading.
+		## visible is cleared when the ticket finishes; is_draining covers hold/out.
 		if ability_slash.visible:
 			return true
 		if ability_slash.has_method("is_busy") and bool(ability_slash.is_busy()):
@@ -3456,13 +3463,15 @@ func overlay_anim_busy() -> bool:
 	if wheel_view != null:
 		if bool(wheel_view.busy):
 			return true
-		## SLAIN stamp often releases early while slay_t is still tweening.
+		## SLAIN stamp often releases early while slay_t is still tweening (0→1).
 		if str(wheel_view.get("slay_kind")) == "slay":
 			var st: float = float(wheel_view.get("slay_t"))
 			if st > 0.001 and st < 0.999:
 				return true
+	## Deck-draw FX: _busy / _awaiting_drop clear when the FX finishes or drops.
 	if deck_draw_fx != null and deck_draw_fx.has_method("is_busy") and bool(deck_draw_fx.is_busy()):
 		return true
+	## Moment callout: visible only while its hold/fade tween is scheduled.
 	if moment_callout != null and moment_callout.has_method("is_showing") and bool(moment_callout.is_showing()):
 		return true
 	return false

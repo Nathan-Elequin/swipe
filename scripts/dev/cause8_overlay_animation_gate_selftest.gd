@@ -46,8 +46,7 @@ class FakeMain extends Node:
 			return true
 		if _walker_busy or _spin_inflight:
 			return true
-		if _fly_card != null and is_instance_valid(_fly_card):
-			return true
+		## Settled / read-preview `_fly_card` is NOT an active animation.
 		if ability_slash != null and is_instance_valid(ability_slash):
 			if ability_slash.visible:
 				return true
@@ -69,6 +68,7 @@ func _run() -> void:
 	failed = _check_source(rows, failed) or failed
 	failed = await _check_hold_and_dismiss(rows, failed) or failed
 	failed = await _check_slash_visible_busy(rows, failed) or failed
+	failed = await _check_settled_fly_card_not_busy(rows, failed) or failed
 
 	for r in rows:
 		print(r)
@@ -99,6 +99,17 @@ func _check_source(rows: Array, failed: bool) -> bool:
 	failed = _check(rows, failed, "src.main_slash_visible_in_busy",
 		main_src.find("ability_slash.visible") >= 0
 		and main_src.find("func overlay_anim_busy") >= 0) or failed
+	## Settled `_fly_card` (Breastplate after B17 read) must not hold Nib forever.
+	var busy_fn: String = ""
+	var busy_at: int = main_src.find("func overlay_anim_busy")
+	if busy_at >= 0:
+		var next_fn: int = main_src.find("\nfunc ", busy_at + 1)
+		busy_fn = main_src.substr(busy_at, (next_fn if next_fn >= 0 else main_src.length()) - busy_at)
+	failed = _check(rows, failed, "src.busy_skips_settled_fly_card",
+		busy_fn != ""
+		and busy_fn.find("is_instance_valid(_fly_card)") < 0
+		and busy_fn.find("_fly_card != null") < 0,
+		"overlay_anim_busy must not treat a settled _fly_card as busy") or failed
 	failed = _check(rows, failed, "src.tut_dismiss_action_prompt",
 		tut_src.find("func dismiss_action_prompt") >= 0) or failed
 	failed = _check(rows, failed, "src.tut_prompt_held",
@@ -232,6 +243,38 @@ func _check_slash_visible_busy(rows: Array, failed: bool) -> bool:
 	host._slay_busy = false
 	host._item_resolve_depth = 1
 	failed = _check(rows, failed, "busy.item_resolve_counts",
+		bool(host.overlay_anim_busy())) or failed
+	host.queue_free()
+	await process_frame
+	return failed
+
+
+func _check_settled_fly_card_not_busy(rows: Array, failed: bool) -> bool:
+	## Cherry B17a.1 deadlock: after B17_read, `_fly_card` still pointed at a
+	## motionless Breastplate in the hand. Treating that as busy held Nib forever.
+	var host := FakeMain.new()
+	host.name = "Main"
+	var breastplate := Control.new()
+	breastplate.name = "BreastplateCard"
+	breastplate.set("card_id", "breastplate")
+	host.add_child(breastplate)
+	root.add_child(host)
+	host._fly_card = breastplate
+	host._item_hold = false
+	host._item_resolve_depth = 0
+	host._slay_busy = false
+	host._walker_busy = false
+	host._spin_inflight = false
+	failed = _check(rows, failed, "busy.settled_fly_card_clear",
+		not bool(host.overlay_anim_busy()),
+		"settled Breastplate _fly_card must not hold TutorialGuide") or failed
+	## Genuine in-flight resolve still holds (item_hold / resolve depth).
+	host._item_hold = true
+	failed = _check(rows, failed, "busy.item_hold_with_fly_card",
+		bool(host.overlay_anim_busy())) or failed
+	host._item_hold = false
+	host._item_resolve_depth = 1
+	failed = _check(rows, failed, "busy.resolve_depth_with_fly_card",
 		bool(host.overlay_anim_busy())) or failed
 	host.queue_free()
 	await process_frame
