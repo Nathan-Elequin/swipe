@@ -55,7 +55,7 @@ func setup() -> void:
 	col.custom_minimum_size = Vector2(640, 0)
 	panel.add_child(col)
 	var head := Control.new()
-	head.custom_minimum_size = Vector2(584, 40)
+	head.custom_minimum_size = Vector2(584, 56)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
 	_title = Label.new()
@@ -75,22 +75,23 @@ func setup() -> void:
 	_tier.text = COPY.text("playtest.make_tier_list", "Make An Item/Monster Tier List")
 	_tier.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tier.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	PARCHMENT.dress_button(_tier, 248.0, false, 14)
+	## Cause 9: tier chip was 14px — floor to readable plank size; widen head for wrap.
+	PARCHMENT.dress_button(_tier, 280.0, false, 16)
 	_tier.pressed.connect(_on_tier)
 	_tier.anchor_left = 1.0
 	_tier.anchor_top = 0.0
 	_tier.anchor_right = 1.0
 	_tier.anchor_bottom = 0.0
-	_tier.offset_left = -248.0
+	_tier.offset_left = -280.0
 	_tier.offset_top = 0.0
 	_tier.offset_right = 0.0
-	_tier.offset_bottom = 48.0
+	_tier.offset_bottom = 52.0
 	head.add_child(_tier)
 	_tier.visible = _tier_offered
 	var hint := Label.new()
 	hint.text = COPY.text("playtest.f2_hint", "F2 also opens this.")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
 	col.add_child(hint)
 	_attach = Label.new()
@@ -119,7 +120,7 @@ func setup() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_font_size_override("font_size", 14)
+	_status.add_theme_font_size_override("font_size", 16)
 	_status.add_theme_color_override("font_color", Color("3d6b3d"))
 	_status.custom_minimum_size = Vector2(580, 0)
 	col.add_child(_status)

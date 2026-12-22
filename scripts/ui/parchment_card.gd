@@ -12,10 +12,12 @@ signal closed
 
 const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
 
+const LEG := preload("res://scripts/ui/text_legibility.gd")
 const PARCH := Color("e9dcc0")
 const PARCH_EDGE := Color("5a3d22")
 const INK := Color("3a2414")
-const INK_SOFT := Color("6b4a2c")
+## Cause 9: was #6b4a2c — darker soft ink so foot/hints stay crisp on parchment.
+const INK_SOFT := Color("5a3a22")
 ## Paper in a wooden frame with brass corners (the cabin's dialog box).
 const PAPER_TEX := "res://assets/dungeon/home/ui/dialog_box_9.png"
 const PAPER_EDGE_PX := 48
@@ -100,7 +102,7 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 
 	_foot = Label.new()
 	_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_foot.add_theme_font_size_override("font_size", 16)
+	_foot.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 	_foot.add_theme_color_override("font_color", INK_SOFT)
 	_foot.visible = false
 	col.add_child(_foot)
@@ -167,17 +169,19 @@ static func _plank_style(pattern: String, state: String) -> StyleBox:
 
 ## The one pop-up button: a wooden plank with ink lettering (the cabin's plank).
 ## The tab or choice you are on can be shown with `disabled`, which reads as pressed-in.
-static func dress_button(b: Button, min_width: float = 0.0, primary: bool = false, font_px: int = 20) -> void:
+static func dress_button(b: Button, min_width: float = 0.0, primary: bool = false, font_px: int = -1) -> void:
 	if b == null:
 		return
+	## Cause 9: never drop plank buttons below the readable floor.
+	var px: int = LEG.FLOOR_BUTTON_PRIMARY if font_px < 0 else maxi(font_px, LEG.FLOOR_BUTTON)
 	var pattern: String = PLANK_PRIMARY if primary else PLANK
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, _plank_style(pattern, state))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.custom_minimum_size = Vector2(maxf(min_width, b.custom_minimum_size.x), maxf(48.0, b.custom_minimum_size.y))
+	b.custom_minimum_size = Vector2(maxf(min_width, b.custom_minimum_size.x), maxf(52.0, b.custom_minimum_size.y))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.add_theme_font_size_override("font_size", font_px)
+	b.add_theme_font_size_override("font_size", px)
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)

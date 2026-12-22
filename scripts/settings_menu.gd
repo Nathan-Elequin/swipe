@@ -561,13 +561,15 @@ func _add_slider(host: Node, which: String, label: String) -> VolumeSlider:
 
 
 func _btn(text: String, fill: Color, rim: Color, cb: Callable, width: float = 140) -> Button:
+	## Cause 9: pause/settings chip buttons — readable floor, taller padding.
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
 	var b := FitButton.new()
-	b.max_font_size = 16
-	b.min_font_size = 12
+	b.max_font_size = LEG.FLOOR_BUTTON
+	b.min_font_size = LEG.FLOOR_BODY
 	b.text = text
-	b.custom_minimum_size = Vector2(width, 36)
+	b.custom_minimum_size = Vector2(width, 40)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_color_override("font_color", Color("f0e6d8"))
+	b.add_theme_color_override("font_color", LEG.LIGHT_INK)
 	var n := StyleBoxFlat.new()
 	n.bg_color = fill
 	n.border_color = rim
@@ -575,8 +577,8 @@ func _btn(text: String, fill: Color, rim: Color, cb: Callable, width: float = 14
 	n.set_corner_radius_all(999)
 	n.content_margin_left = 14
 	n.content_margin_right = 14
-	n.content_margin_top = 6
-	n.content_margin_bottom = 6
+	n.content_margin_top = 8
+	n.content_margin_bottom = 8
 	b.add_theme_stylebox_override("normal", n)
 	var h := n.duplicate()
 	(h as StyleBoxFlat).bg_color = fill.lightened(0.16)

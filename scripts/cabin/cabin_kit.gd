@@ -9,9 +9,10 @@ const CREAM := Color("f0e6d8")
 const TITLE_CREAM := Color("fff3d6")
 const WOOD := Color("5a3a24")
 const MODE_RED := Color("5e1c18")
-const MUTED := Color("a8946c")
-const MUTED_INK := Color("6e5434")
-const FOOT := Color("7a6a48")
+## Cause 9: muted parchment labels stay secondary but pass contrast on cream paper.
+const MUTED := Color("5a3a22")
+const MUTED_INK := Color("4a2e18")
+const FOOT := Color("5a3a22")
 const SCRIM := Color("100e0c")
 const ROOM_W := 1680.0
 const ROOM_H := 1040.0
@@ -432,7 +433,8 @@ static func label(key: String, font_px: int, color: Color = CREAM, autowrap: boo
 	l.show_frame = false
 	l.padding = 0
 	l.max_font_size = font_px
-	l.min_font_size = 12 if font_px <= 16 else 16
+	## Cause 9: FitLabelBox never shrinks player copy below the readable floor.
+	l.min_font_size = 16
 	l.font_color = color
 	l.copy_key = key
 	l.set_copy(key)
@@ -447,7 +449,8 @@ static func raw_label(text: String, font_px: int, color: Color = CREAM, autowrap
 	l.show_frame = false
 	l.padding = 0
 	l.max_font_size = font_px
-	l.min_font_size = 12 if font_px <= 16 else 16
+	## Cause 9: FitLabelBox never shrinks player copy below the readable floor.
+	l.min_font_size = 16
 	l.font_color = color
 	l.set_plain(text)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -480,7 +483,7 @@ static func choice_tag(key: String, size_native: Vector2 = Vector2(80, 16)) -> B
 static func step_tag(text: String, size_native: Vector2 = Vector2(14, 12)) -> Button:
 	var b := FitButton.new()
 	b.max_font_size = 20
-	b.min_font_size = 12
+	b.min_font_size = 16
 	b.text = text
 	b.custom_minimum_size = size_native * PX
 	b.size = size_native * PX
