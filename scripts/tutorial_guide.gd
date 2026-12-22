@@ -19,12 +19,10 @@ const TALK_W := 420.0
 const TALK_SLIDE_PX := 24.0
 const DIM_FADE_OPEN_S := 0.18
 const DIM_FADE_CLOSE_S := 0.14
-## Above the fight portrait and the monster callout (both sit later in the tree
-## on the default layer, so they used to take the click even though Nib is drawn
-## on top). Stays under defeat spotlight (95), slash (128), and the dev stamp.
-## Above wheel _draw name tags / ability cards (default canvas) and mid HUD.
-## Was 20; B42 still read Harpy labels through/over the plate at that layer.
-const TALK_LAYER := 100
+## Above the fight portrait, monster callout, wheel _draw name tags, SlashLayer (128),
+## and KeyPlay captions (215). Was 20, then 100 — B42 still read Harpy / Impatient
+## and "Hold to explain" over Nib until talk cleared KeyPlay.
+const TALK_LAYER := 230
 
 var step: int = -1
 var wait: String = ""

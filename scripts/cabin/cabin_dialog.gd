@@ -50,9 +50,10 @@ var _fallbacks: Dictionary = {}
 var _vars: Dictionary = {}
 ## Small talk block (tutorial-sized), not the full-width cabin dialog bar. Used for post-tutorial wrap if routed here.
 var _tutorial_chrome: bool = false
-const TUTORIAL_BOX_W := 420.0
+## Wide enough for nib.lesson.new_mark at 14px without ellipsis (was 420 — too tight).
+const TUTORIAL_BOX_W := 520.0
 const TUTORIAL_BOX_H_MIN := 132.0
-const TUTORIAL_BOX_H_MAX := 280.0
+const TUTORIAL_BOX_H_MAX := 320.0
 const TUTORIAL_BUST := 72.0
 ## Bust offset inside BustClip: head/shoulders in well; torso exits bottom of mask.
 const NIB_BUST_OFFSET := Vector2(-12.0, -36.0)
@@ -61,7 +62,8 @@ const POINTER_AVOID_MARGIN := 24.0
 ## Solid parchment under the 9-slice so wheel labels never read through the talk plate.
 const PANEL_FILL := Color("efe6d4")
 ## In-run / tutorial Nib talk paints on this CanvasLayer so name tags stay underneath.
-const TALK_CANVAS_LAYER := 100
+## Must sit above KeyPlay (215) / SlashLayer (128); PlaytestGoalLayer is 220 — talk wins.
+const TALK_CANVAS_LAYER := 230
 var _pointer_avoid: Rect2 = Rect2()
 var _has_pointer_avoid: bool = false
 var _dock_top: bool = false
@@ -75,6 +77,8 @@ var _talk_layer: CanvasLayer
 var _panel_fill: ColorRect
 ## Extra height for the small talk block after measuring the line (side dock / tutorial chrome).
 var _small_box_h: float = TUTORIAL_BOX_H_MIN
+## True while the close fade is still painting the bar (layer must stay up until then).
+var _closing: bool = false
 
 
 func setup(p_cabin) -> void:
@@ -89,6 +93,9 @@ func setup(p_cabin) -> void:
 	_talk_layer = CanvasLayer.new()
 	_talk_layer.name = "NibTalkLayer"
 	_talk_layer.layer = TALK_CANVAS_LAYER
+	## CanvasLayer does NOT inherit Control.visible — start hidden or an empty bar paints
+	## across every screen while CabinDialog is idle (PR #853 regression).
+	_talk_layer.visible = false
 	add_child(_talk_layer)
 	_shade = ColorRect.new()
 	_shade.name = "DialogShade"
@@ -186,7 +193,27 @@ func setup(p_cabin) -> void:
 	_bubble_lab = KIT.raw_label("", KIT.BUBBLE_FONT, KIT.INK)
 	_bubble_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bubble.add_child(_bubble_lab)
+	## Layout computes bar geometry, then chrome stays hidden until say().
+	_box.visible = false
+	if _shade:
+		_shade.visible = false
+	_sync_talk_layer_visible()
 	set_process(true)
+
+
+## CanvasLayer children keep drawing when this Control is hidden. Gate the layer
+## (and the bar) so an idle CabinDialog never leaves an empty Nib strip on screen.
+func _sync_talk_layer_visible() -> void:
+	if _talk_layer == null or not is_instance_valid(_talk_layer):
+		return
+	var bubble_on: bool = _bubble != null and is_instance_valid(_bubble) and _bubble.visible
+	var show_bar: bool = _open or _closing
+	var up: bool = is_inside_tree() and visible and show_bar
+	_talk_layer.visible = up or bubble_on
+	if _box != null and is_instance_valid(_box):
+		_box.visible = show_bar
+	if _space_hint != null and is_instance_valid(_space_hint) and not show_bar:
+		_space_hint.modulate.a = 0.0
 
 
 func is_open() -> bool:
@@ -308,6 +335,7 @@ func _begin_say(keys: Array, choices: Array = [], vars: Dictionary = {}, fallbac
 	_line_i = 0
 	_picked = -1
 	_open = true
+	_closing = false
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if _shade:
@@ -324,6 +352,7 @@ func _begin_say(keys: Array, choices: Array = [], vars: Dictionary = {}, fallbac
 	_layout_talk(choices.size() > 0)
 	_box.modulate.a = 0.0
 	_shade.modulate.a = 0.0
+	_sync_talk_layer_visible()
 	if not _tutorial_chrome and _shade:
 		var shade_tw := create_tween()
 		shade_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -357,6 +386,7 @@ func say_bubble(key: String, at_native: Vector2 = Vector2(216, 150), vars: Dicti
 	_bubble.position = KIT.place_bubble(sz, at_native * PX, view, avoid)
 	_bubble.visible = true
 	_bubble.modulate.a = 1.0
+	_sync_talk_layer_visible()
 	if _bubble_tw:
 		_bubble_tw.kill()
 	var hold: float = 1.2 + 0.04 * float(t.length())
@@ -366,6 +396,7 @@ func say_bubble(key: String, at_native: Vector2 = Vector2(216, 150), vars: Dicti
 	_bubble_tw.tween_property(_bubble, "modulate:a", 0.0, 0.2)
 	_bubble_tw.tween_callback(func() -> void:
 		_bubble.visible = false
+		_sync_talk_layer_visible()
 	)
 	if key == "nib.prompt":
 		KIT.cue(_sfx, &"speech.nib_psst")
@@ -505,10 +536,16 @@ func _relax_body() -> void:
 	var lab: Label = _text.get_node_or_null("Label") as Label
 	if lab == null:
 		return
+	## Restore the full source after FitLabelBox.plan's ellipsis path.
+	if _full.strip_edges() != "":
+		lab.text = _full
+		## Keep FitLabelBox plain cache in sync without re-entering fit().
+		_text.set("_plain", _full)
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lab.max_lines_visible = _text.max_lines
+	lab.max_lines_visible = maxi(5, int(_text.max_lines))
 	lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	lab.clip_text = false
+	lab.clip_contents = false
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var floor_px: int = maxi(12, int(_text.min_font_size))
 	var guard := 0
@@ -537,7 +574,7 @@ func _measure_small_box_height(view: Vector2, with_choices: bool) -> float:
 	## Grow the side/tutorial box until the current line fits at min font (no ellipsis).
 	var prompt_h: float = 28.0 if with_choices else 0.0
 	var gap: float = 12.0
-	var box_w: float = minf(TUTORIAL_BOX_W, maxf(280.0, view.x * 0.35))
+	var box_w: float = minf(TUTORIAL_BOX_W, maxf(320.0, view.x * 0.40))
 	var bust_sz := Vector2(TUTORIAL_BUST, TUTORIAL_BUST)
 	var inner_w: float = box_w - 24.0
 	var text_w: float = maxf(8.0, inner_w - bust_sz.x - gap)
@@ -546,9 +583,8 @@ func _measure_small_box_height(view: Vector2, with_choices: bool) -> float:
 		return TUTORIAL_BOX_H_MIN + prompt_h
 	var font: Font = FitLabelBox.theme_font(_text)
 	var min_px: int = 14
-	var lines: int = 5
 	var needed: Vector2 = FitLabelBox.measure(font, src, min_px, text_w, true)
-	var text_h: float = maxf(needed.y + 8.0, float(min_px) * 2.4)
+	var text_h: float = maxf(needed.y + 12.0, float(min_px) * 2.4)
 	var box_h: float = text_h + prompt_h + gap + 24.0
 	return clampf(box_h, TUTORIAL_BOX_H_MIN + prompt_h, TUTORIAL_BOX_H_MAX + prompt_h)
 
@@ -560,7 +596,7 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	var bust_sz := Vector2(TUTORIAL_BUST, TUTORIAL_BUST)
 	var prompt_h: float = 28.0 if with_choices else 0.0
 	var gap: float = 12.0
-	var box_w: float = minf(TUTORIAL_BOX_W, maxf(280.0, view.x * 0.35))
+	var box_w: float = minf(TUTORIAL_BOX_W, maxf(320.0, view.x * 0.40))
 	_small_box_h = _measure_small_box_height(view, with_choices)
 	var box_h: float = _small_box_h
 	var bar := Rect2(pad, maxf(pad, view.y - pad - box_h - 48.0), box_w, box_h)
@@ -720,8 +756,11 @@ func talk_bar_anchor_toward(target_center: Vector2) -> Vector2:
 func dismiss() -> void:
 	if not _open and not visible:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_closing = false
+		_sync_talk_layer_visible()
 		return
 	_open = false
+	_closing = false
 	_typing = false
 	_tutorial_chrome = false
 	visible = false
@@ -735,13 +774,15 @@ func dismiss() -> void:
 	clear_lift_above()
 	closed.emit()
 	if _shade:
-		_shade.visible = true
+		_shade.visible = false
 		_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sync_talk_layer_visible()
 	_refresh_gate()
 
 
 func _close(choice: int) -> void:
 	_open = false
+	_closing = true
 	_typing = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_refresh_gate()
@@ -753,6 +794,7 @@ func _close(choice: int) -> void:
 	closed.emit()
 	if cabin and cabin.has_method("nib_talk"):
 		cabin.nib_talk(false)
+	_sync_talk_layer_visible()
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(_box, "modulate:a", 0.0, 0.1)
@@ -760,11 +802,13 @@ func _close(choice: int) -> void:
 		tw.parallel().tween_property(_shade, "modulate:a", 0.0, 0.1)
 	tw.tween_callback(func() -> void:
 		_tutorial_chrome = false
+		_closing = false
 		if _shade:
-			_shade.visible = true
+			_shade.visible = false
 			_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 		visible = false
 		_choices.visible = false
+		_sync_talk_layer_visible()
 		finished.emit(choice)
 	)
 
@@ -813,6 +857,9 @@ func _refresh_gate() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		## Parent Control.hide() does not hide CanvasLayer children — re-gate here.
+		_sync_talk_layer_visible()
 	if what == NOTIFICATION_RESIZED and _open:
 		_layout_talk(_choices.visible)
 

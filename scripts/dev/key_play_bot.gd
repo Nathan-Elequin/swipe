@@ -90,6 +90,9 @@ func _turn() -> void:
 			print("SCREEN ", steps, " ", sig.left(400))
 			if dir != "" and pics.size() < 60:
 				main.key_play._reveal()
+				## Finish Nib typewriter before the shot — 4 frames only captured
+				## "See that'" on bot_06 (nib.lesson.new_mark).
+				await _finish_nib_typewriter()
 				await _wait(4)
 				await _shot("bot_%02d" % pics.size())
 	if board:
@@ -243,3 +246,36 @@ func _shot(id: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(dir + "/" + id + ".png")
+
+
+func _finish_nib_typewriter() -> void:
+	## Snap any open cabin / run-lesson Nib line to fully typed so shots show
+	## the whole sentence, not a mid-typewriter fragment.
+	var dialogs: Array = []
+	if main.get("_run_lesson_dialog") != null:
+		dialogs.append(main.get("_run_lesson_dialog"))
+	if main.home_cabin != null and main.home_cabin.get("_dialog") != null:
+		dialogs.append(main.home_cabin.get("_dialog"))
+	for d in dialogs:
+		if d == null or not is_instance_valid(d):
+			continue
+		if d.get("_typing") != true:
+			continue
+		var full: String = str(d.get("_full"))
+		d.set("_shown", full.length())
+		d.set("_typing", false)
+		var text = d.get("_text")
+		if text != null:
+			text.visible_characters = -1
+			var lab: Label = text.get_node_or_null("Label") as Label
+			if lab:
+				lab.visible_characters = -1
+		var nxt = d.get("_next")
+		if nxt != null:
+			nxt.visible = true
+	## Tutorial guide typewriter (B42 and friends).
+	var tut = main.tut
+	if tut != null and is_instance_valid(tut) and tut.has_method("_finish_type"):
+		if tut.get("_typing") == true or (tut.get("_talk") != null and tut.get("_talk").visible):
+			tut.call("_finish_type")
+	await _wait(2)
