@@ -16,6 +16,7 @@ func _run() -> void:
 	failed = _source_locks() or failed
 	failed = await _reuse_same_instance() or failed
 	failed = await _no_leak_after_burst() or failed
+	failed = await _scrub_after_freed_idle() or failed
 	failed = _frames_cache_hits() or failed
 	failed = _empty_pool_fallback() or failed
 	FX.clear_pool_for_tests()
@@ -36,6 +37,7 @@ func _source_locks() -> bool:
 	failed = _check(failed, "pool.acquire", fx_src.find("func _acquire") >= 0) or failed
 	failed = _check(failed, "pool.release", fx_src.find("func release") >= 0) or failed
 	failed = _check(failed, "pool.max", fx_src.find("POOL_MAX") >= 0) or failed
+	failed = _check(failed, "scrub.valid.first", fx_src.find("func _as_live_sprite") >= 0) or failed
 	failed = _check(failed, "frames.cache", fx_src.find("_frames_cache") >= 0) or failed
 	failed = _check(failed, "loop.skips.pool", fx_src.find("Looping FX") >= 0 or fx_src.find("loop:") >= 0) or failed
 	failed = _check(failed, "warm.uses.release", warm.find("FX_ONESHOT.release") >= 0) or failed
@@ -110,6 +112,35 @@ func _no_leak_after_burst() -> bool:
 			await spr2.animation_finished
 		await process_frame
 	failed = _check(failed, "burst.reuse.no.grow", FX.pool_idle_count() <= idle_before) or failed
+	host.queue_free()
+	await process_frame
+	return failed
+
+
+## Toss / parent free can leave a recycled sprite already gone. Scrub must
+## not use `is` on that freed ref (Godot: "Left operand of 'is' is a previously freed instance").
+func _scrub_after_freed_idle() -> bool:
+	var failed := false
+	FX.clear_pool_for_tests()
+	var host := Node2D.new()
+	host.name = "FxPoolFreedIdle"
+	root.add_child(host)
+	var frames: Array = [_tex(), _tex()]
+	var a: AnimatedSprite2D = FX.play(host, frames, Vector2(10, 10), 4.0, 60.0, false, 40)
+	failed = _check(failed, "freed.first", a != null and is_instance_valid(a)) or failed
+	if a != null and a.is_playing():
+		await a.animation_finished
+	await process_frame
+	failed = _check(failed, "freed.idle", FX.pool_idle_count() >= 1) or failed
+	if a != null and is_instance_valid(a):
+		a.free()
+	await process_frame
+	failed = _check(failed, "freed.scrub.silent", FX.pool_idle_count() == 0) or failed
+	var b: AnimatedSprite2D = FX.play(host, frames, Vector2(20, 20), 4.0, 60.0, false, 40)
+	failed = _check(failed, "freed.play.after", b != null and is_instance_valid(b)) or failed
+	if b != null and is_instance_valid(b) and b.is_playing():
+		await b.animation_finished
+	await process_frame
 	host.queue_free()
 	await process_frame
 	return failed

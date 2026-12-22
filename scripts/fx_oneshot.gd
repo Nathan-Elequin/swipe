@@ -88,8 +88,9 @@ static func frames_cache_size() -> int:
 ## Tests only — frees idle nodes and clears SpriteFrames cache.
 static func clear_pool_for_tests() -> void:
 	for raw in _pool:
-		if raw is AnimatedSprite2D and is_instance_valid(raw):
-			(raw as AnimatedSprite2D).free()
+		var dead: AnimatedSprite2D = _as_live_sprite(raw)
+		if dead != null:
+			dead.free()
 	_pool.clear()
 	_frames_cache.clear()
 
@@ -97,9 +98,9 @@ static func clear_pool_for_tests() -> void:
 static func _acquire() -> AnimatedSprite2D:
 	_scrub_pool()
 	while not _pool.is_empty():
-		var raw = _pool.pop_back()
-		if raw is AnimatedSprite2D and is_instance_valid(raw):
-			return raw as AnimatedSprite2D
+		var spr: AnimatedSprite2D = _as_live_sprite(_pool.pop_back())
+		if spr != null:
+			return spr
 	## Pool empty — allocate (fallback identical to pre-pool path).
 	return _alloc_fresh(true)
 
@@ -113,7 +114,7 @@ static func _alloc_fresh(recycle_on_finish: bool) -> AnimatedSprite2D:
 		var sid: int = spr.get_instance_id()
 		spr.animation_finished.connect(func() -> void:
 			var n := instance_from_id(sid)
-			if n is AnimatedSprite2D:
+			if is_instance_valid(n) and n is AnimatedSprite2D:
 				_release(n as AnimatedSprite2D)
 		)
 	return spr
@@ -149,7 +150,7 @@ static func _release(spr: AnimatedSprite2D) -> void:
 	spr.sprite_frames = null
 	_strip_borrower_signals(spr)
 	var parent := spr.get_parent()
-	if parent != null:
+	if is_instance_valid(parent):
 		parent.remove_child(spr)
 	_scrub_pool()
 	if _pool.size() >= POOL_MAX:
@@ -171,14 +172,26 @@ static func _strip_borrower_signals(spr: AnimatedSprite2D) -> void:
 	for c in spr.animation_finished.get_connections():
 		var cb: Callable = c.callable
 		# Keep the recycle lambda from _alloc_fresh; drop Node callables.
-		if cb.get_object() is Node:
+		var owner: Object = cb.get_object()
+		if is_instance_valid(owner) and owner is Node:
 			spr.animation_finished.disconnect(cb)
+
+
+## `x is T` errors if x is a previously freed instance. Validity first.
+static func _as_live_sprite(raw: Variant) -> AnimatedSprite2D:
+	if raw == null or typeof(raw) != TYPE_OBJECT:
+		return null
+	if not is_instance_valid(raw):
+		return null
+	if raw is AnimatedSprite2D:
+		return raw as AnimatedSprite2D
+	return null
 
 
 static func _scrub_pool() -> void:
 	var kept: Array = []
 	for raw in _pool:
-		if raw is AnimatedSprite2D and is_instance_valid(raw):
+		if _as_live_sprite(raw) != null:
 			kept.append(raw)
 	_pool = kept
 
@@ -187,7 +200,7 @@ static func _sprite_frames_for(frames: Array, loop: bool, fps: float) -> SpriteF
 	var key := _frames_key(frames, loop, fps)
 	if _frames_cache.has(key):
 		var cached: Variant = _frames_cache[key]
-		if cached is SpriteFrames:
+		if typeof(cached) == TYPE_OBJECT and is_instance_valid(cached) and cached is SpriteFrames:
 			return cached as SpriteFrames
 	var sf := SpriteFrames.new()
 	sf.add_animation(ANIM)

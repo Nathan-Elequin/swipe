@@ -3834,20 +3834,14 @@
 			"ops": {
 				"kind": "toll"
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"poc": false,
 			"pool": -1,
 			"priority": 9,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "CHANGE THIS - this should NOT create a copy on dicard/transform, revert it to its old version from like a week ago",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 0,
 			"type": "I"
 		},
@@ -6957,12 +6951,6 @@
 			"name": "Berserker",
 			"notes": "SP-22. Every Spin. Stacks. Attack clamps at 0.",
 			"ops": {},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"poc": false,
 			"pool": 1,
 			"priority": 2,
@@ -10499,12 +10487,12 @@
 			},
 			"flow": "After a counted Item Use while facing me (not Silenced, HP > 0), I play my slash, gain +2 Attack for good (sticky while I live), then Flee via the leave-and-Spin path. A Use that Defeats me does not trigger. Spin alone does not trigger. If another Flee is already pending from the same Use, only one Spin.",
 			"hp": {
-				"base": 8
+				"base": 7
 			},
-			"hp_base": 8,
+			"hp_base": 7,
 			"hp_formula": "",
 			"id": "scaredcrow",
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-22",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10514,7 +10502,17 @@
 				"atk_base",
 				"hp_base",
 				"tier",
-				"pool"
+				"pool",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"count",
+				"priority",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
 			],
 			"log_hint": "Use: Flee and +2 Attack",
 			"mode_pool": "all",

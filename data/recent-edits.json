@@ -86,7 +86,7 @@
 		"item:swift_sneaks": 1797021346,
 		"item:tesla_coil": 1794132468.53928,
 		"item:tithe_lantern": 1796963119,
-		"item:toll": 1797833697,
+		"item:toll": 1797972000,
 		"item:venom_veins": 1797633600,
 		"item:wand_of_nope": 1797545368,
 		"item:wastebasket": 1796971731.5631,
@@ -166,7 +166,7 @@
 		"monster:quicksand_crab": 1796845754,
 		"monster:rust_bucket": 1793655600,
 		"monster:sandbag": 1793740860,
-		"monster:scaredcrow": 1797478438,
+		"monster:scaredcrow": 1797971931,
 		"monster:scorpion": 1797459900,
 		"monster:shadow_puppet": 1797013064,
 		"monster:shambling_mound": 1793212800,
@@ -216,5 +216,5 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-21T23:12:22"
+	"updated": "2026-12-22T20:38:51"
 }

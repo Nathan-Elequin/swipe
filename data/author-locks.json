@@ -3871,9 +3871,19 @@
 				"atk_base",
 				"hp_base",
 				"tier",
-				"pool"
+				"pool",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"count",
+				"priority",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-22",
 			"name": "Scaredcrow"
 		},
 		"monster:scorpion": {
@@ -6038,5 +6048,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-21"
+	"updated": "2026-12-22"
 }
