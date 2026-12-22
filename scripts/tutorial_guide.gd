@@ -118,6 +118,9 @@ var _go_breath_tw: Tween = null
 var _face_squash_tw: Tween = null
 var _face_bob_off: float = 0.0
 var _anim_track_beat: String = ""
+## Cause 8: spoken Nib line is ready but held until combat/callout anim settles.
+var _prompt_held: bool = false
+var _held_hint: String = ""
 const TYPE_CPS := 48.0
 signal beat_entered(beat: String, rig_id: String)
 
@@ -493,6 +496,8 @@ func _close_finalize() -> void:
 	nib_close = 0.0
 	_go_show_prev = false
 	_anim_track_beat = ""
+	_prompt_held = false
+	_held_hint = ""
 	_show_chrome_skip(false)
 	_set_talk_on(false)
 	## Skip and finish both land here: wipe the last hand and gold ring off the screen.
@@ -766,9 +771,14 @@ func _apply_beat(b: Dictionary) -> void:
 	_type_shown = 0
 	_type_total = 0
 	_type_acc = 0.0
-	_typing = spoken != ""
+	_held_hint = COPY.apply_names(str(b.get("hint", "")))
+	## Hold the spoken prompt while a combat/callout animation still owns the board
+	## (Harpy Impatient slash over B42; next line over mid-flight / SLAIN).
+	var hold: bool = spoken != "" and not rewinding and _host_overlay_anim_busy()
+	_prompt_held = hold
+	_typing = spoken != "" and not hold
 	## A deleted line that only exists to spin should not flash an empty bubble.
-	_set_talk_on(spoken != "")
+	_set_talk_on(spoken != "" and not hold)
 	## A spin can hide the whole guide. The next spoken line has to show it again.
 	if spoken != "":
 		visible = true
@@ -780,13 +790,13 @@ func _apply_beat(b: Dictionary) -> void:
 	_type_total = maxi(0, int(_body.get_total_character_count()))
 	if _type_total <= 0 and spoken != "":
 		_type_total = _bbcode_plain(spoken).length()
-	_body.visible_characters = 0 if _typing else -1
+	_body.visible_characters = 0 if (_typing or hold) else -1
 	_wire_body_keywords()
 	_idle = 0.0
 	## Text-only overnight: suppress tip Nib VO blips on tutorial lines.
-	if vo_enabled and not rewinding and sfx and sfx.has_method("speak") and spoken != "":
+	if vo_enabled and not rewinding and not hold and sfx and sfx.has_method("speak") and spoken != "":
 		sfx.speak(&"nib", spoken)
-	_hint.text = COPY.apply_names(str(b.get("hint", "")))
+	_hint.text = "" if hold else _held_hint
 	var go_raw: String = str(b.get("go", "")).strip_edges()
 	_go.text = COPY.apply_names(go_raw) if go_raw != "" else COPY.text("tutorial.next", "Next")
 	_name.text = COPY.text("tutorial.speaker", "Nib")
@@ -813,7 +823,8 @@ func _apply_beat(b: Dictionary) -> void:
 		var line_key: String = beat_id if line_n <= 0 else "%s.%s" % [beat_id, line_n]
 		var rig_now: String = rig if beat_id != prev_beat else ""
 		beat_entered.emit(line_key, rig_now)
-	_pulse_face_on_beat()
+	if not hold:
+		_pulse_face_on_beat()
 
 
 func enter_free() -> void:
@@ -897,15 +908,89 @@ func nudge(msg: String) -> void:
 	## Always show the caller message (e.g. "(click Take)" after Breastplate at Goblin).
 	## Do not fall back to the beat's static hint — that hid mid-beat prompts and
 	## the old `tut.hint = …` assignment crashed (no such property).
-	_hint.text = msg
+	_held_hint = msg
+	if not _prompt_held:
+		_hint.text = msg
 
 
 func armed() -> bool:
-	return _arm <= 0.0
+	## Held prompts are not ready for bot shots / key progress.
+	return _arm <= 0.0 and not _prompt_held
 
 
 func is_typing() -> bool:
 	return _typing
+
+
+func prompt_held() -> bool:
+	return _prompt_held
+
+
+## Hide the current action prompt immediately (click Shield / Flail / Take / Spin).
+## Does not clear wait/focus — Main still owns the armed gate until advance.
+func dismiss_action_prompt() -> void:
+	_prompt_held = false
+	_held_hint = ""
+	_typing = false
+	_type_full = ""
+	_type_shown = 0
+	_type_total = 0
+	_type_acc = 0.0
+	if _hint != null:
+		_hint.text = ""
+	if _body != null:
+		_body.clear()
+		_body.visible_characters = -1
+	_set_talk_on(false)
+	set_spots([], [])
+	_sync_next_slot()
+
+
+func _host_overlay_anim_busy() -> bool:
+	if not is_inside_tree():
+		return false
+	var host: Node = get_tree().root.get_node_or_null("Main")
+	if host == null:
+		return false
+	if host.has_method("overlay_anim_busy"):
+		return bool(host.overlay_anim_busy())
+	## Fallback if Main is an older build without the helper.
+	var slash: Variant = host.get("ability_slash")
+	if slash != null and is_instance_valid(slash) and bool(slash.visible):
+		return true
+	if bool(host.get("_walker_busy")) or bool(host.get("_spin_inflight")):
+		return true
+	if bool(host.get("_slay_busy")) or int(host.get("_item_resolve_depth")) > 0:
+		return true
+	return false
+
+
+func _release_held_prompt() -> void:
+	if not _prompt_held:
+		return
+	if _host_overlay_anim_busy():
+		return
+	_prompt_held = false
+	var spoken: String = _type_full
+	if spoken == "":
+		_set_talk_on(false)
+		_hint.text = _held_hint
+		_sync_next_slot()
+		return
+	_set_talk_on(true)
+	visible = true
+	_hint.text = _held_hint
+	_type_shown = 0
+	_type_acc = 0.0
+	_typing = true
+	if _body != null:
+		_body.visible_characters = 0
+	if vo_enabled and not rewinding and sfx and sfx.has_method("speak"):
+		sfx.speak(&"nib", spoken)
+	_sync_next_slot()
+	_pulse_face_on_beat()
+	if is_inside_tree():
+		_layout()
 
 
 ## Desk note "don't highlight anything" (B44) — talk only, no gold rings / finger.
@@ -973,7 +1058,7 @@ func _sync_next_slot() -> void:
 	## does not grow and shove Nib down when the letters finish.
 	if _go == null:
 		return
-	var slot: bool = _wait_shows_next(wait)
+	var slot: bool = _wait_shows_next(wait) and not _prompt_held and _talk_on
 	_go.visible = slot
 	var show: bool = slot and not _typing
 	if show and not _go_show_prev:
@@ -1201,6 +1286,8 @@ func _branch_shows(br: String) -> bool:
 
 func _process(delta: float) -> void:
 	_sync_talk_layer()
+	if _prompt_held:
+		_release_held_prompt()
 	if not visible:
 		return
 	_arm = maxf(0.0, _arm - delta)
@@ -1220,6 +1307,8 @@ func _process(delta: float) -> void:
 		var slash: Variant = host.get("ability_slash")
 		var slash_up: bool = slash != null and is_instance_valid(slash) and bool(slash.visible)
 		var want: bool = bool(host.get("_walker_busy")) or slash_up
+		if host.has_method("overlay_anim_busy"):
+			want = want or bool(host.overlay_anim_busy())
 		if want != lift_dim:
 			set_lift(want)
 	if _space_hint != null:

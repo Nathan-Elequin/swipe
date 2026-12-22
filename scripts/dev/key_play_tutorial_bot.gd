@@ -39,6 +39,8 @@ func _initialize() -> void:
 			last = now
 			tries = 0
 			print("LINE ", now, " | ", main.tut._hint.text)
+		## armed() is false while Cause 8 holds Nib for a combat/callout anim
+		## (Impatient slash, item flight, SLAIN). Wait — do not shot mid-banner.
 		if not tut.visible or not tut.armed():
 			await _wait(5)
 			continue
