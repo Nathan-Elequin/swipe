@@ -24,6 +24,7 @@ const TAG := preload("res://scripts/keys/key_tag.gd")
 const PHOTO := preload("res://scripts/photo_mode.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
 const PAD := preload("res://scripts/keys/key_pad.gd")
+const FREE := preload("res://scripts/ui/free_space.gd")
 const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
 
 const SHOW_MS := 4000
@@ -986,22 +987,43 @@ func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
 	_ink.draw_string(FONT, r.position + Vector2(16, 22), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(CREAM, alpha))
 
 
-## The one-time line, on parchment, next to the thing it is about.
+## The one-time line, on parchment, in free space — never on a wheel card or the hand.
 func _draw_lesson() -> void:
 	var part := "hand" if _lesson == "shift" else "wheel"
 	var words := COPY.text("keys.lesson." + _lesson, "Press Tab to read.")
 	var px := 20
 	var size := Vector2(FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 36.0, 44.0)
 	var view := get_viewport().get_visible_rect()
+	var vp: Vector2 = view.size
+	var hand := _hand_block_rect()
+	var blocks: Array = []
+	var disks: Array = []
+	var open: Rect2 = _open_card()
+	if open.size.x >= 8.0:
+		blocks.append(open)
+	if hand.size.x >= 8.0:
+		blocks.append(hand)
+	var hub := Vector2(vp.x * 0.5, vp.y * 0.42)
+	var rim := 320.0
 	var at: Vector2
-	if part == "wheel":
-		var hub: Vector2 = main.wheel_view.hub_center_global()
+	if part == "wheel" and main.wheel_view != null:
+		hub = main.wheel_view.hub_center_global()
+		rim = _rim() + 8.0
 		_ink.draw_arc(hub, _rim() + 4.0, 0.0, TAU, 96, GOLD, 5.0, true)
-		at = Vector2(view.end.x - size.x - 14.0, hub.y - 78.0)
+		disks.append({"c": hub, "r": rim})
+		## Top-of-wheel monster faces (Eel etc.) are hard avoids, not only the disk.
+		blocks.append_array(_wheel_slice_blocks())
+		var cands: Array = FREE.banner_candidates(vp, size, hub, rim, hand)
+		at = FREE.place(vp, size, cands, blocks, disks)
 	else:
 		var r := _union(_second_row())
 		_frame(r.grow(5.0), GOLD, 3)
-		at = Vector2(maxf(view.position.x + 8.0, _shift_spot().x - 36.0 - size.x), r.get_center().y - 22.0)
+		if r.size.x >= 8.0:
+			blocks.append(r.grow(6.0))
+		var prefer := Vector2(maxf(view.position.x + 8.0, _shift_spot().x - 36.0 - size.x), r.get_center().y - 22.0)
+		var cands_h: Array = [prefer]
+		cands_h.append_array(FREE.banner_candidates(vp, size, hub, rim, hand))
+		at = FREE.place(vp, size, cands_h, blocks, disks)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("f0e2c0")
 	sb.border_color = Color("8a5a2e")
@@ -1009,6 +1031,34 @@ func _draw_lesson() -> void:
 	sb.set_corner_radius_all(7)
 	_ink.draw_style_box(sb, Rect2(at, size))
 	_ink.draw_string(FONT, at + Vector2(18, 29), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a2414"))
+
+
+## Hotbar / hand row the banner must not cover.
+func _hand_block_rect() -> Rect2:
+	if main == null:
+		return Rect2()
+	if main.has_method("tutorial_hotbar_rect"):
+		var r: Rect2 = main.tutorial_hotbar_rect()
+		if r.size.x >= 8.0:
+			return r
+	if main.get("hotbar_panel") != null and is_instance_valid(main.hotbar_panel) and main.hotbar_panel.visible:
+		return main.hotbar_panel.get_global_rect()
+	if main.get("hotbar_box") != null and is_instance_valid(main.hotbar_box) and main.hotbar_box.visible:
+		return main.hotbar_box.get_global_rect()
+	return Rect2()
+
+
+## Each wheel seat face — lesson parchment must not land on a card being read.
+func _wheel_slice_blocks() -> Array:
+	var out: Array = []
+	if main == null or main.wheel_view == null or not main.wheel_view.has_method("slice_avoid_global"):
+		return out
+	var n: int = main.wheel.size() if main.get("wheel") != null else 0
+	for i in n:
+		var r: Rect2 = main.wheel_view.slice_avoid_global(i)
+		if r.size.x >= 8.0 and r.size.y >= 8.0:
+			out.append(r.grow(4.0))
+	return out
 
 
 func _union(cards: Array) -> Rect2:
