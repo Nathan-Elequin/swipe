@@ -3,7 +3,7 @@ id: REQ-20261222-free-space-clutter
 status: open
 priority: high
 pr: 855
-tip_sha: f426fc303
+tip_sha: 7a24c486a
 branch: cursor/ui-clutter-cause4-free-space-b875
 created: 2026-12-22T03:10:00Z
 created_by: cursor-cloud
