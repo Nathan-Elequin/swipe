@@ -96,8 +96,9 @@ func setup(p_art, p_sfx = null) -> void:
 	_hint = FitLabelBox.make()
 	_hint.show_frame = false
 	_hint.padding = 0
-	_hint.max_font_size = 16
-	_hint.min_font_size = 12
+	## Cause 9: draft hint never shrinks below the readable floor.
+	_hint.max_font_size = 18
+	_hint.min_font_size = 16
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.font_color = Color("c4a574")
 	_hint.set_outline(Color("100e0c"), 4)

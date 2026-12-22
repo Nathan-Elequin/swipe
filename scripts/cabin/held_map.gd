@@ -202,8 +202,10 @@ func setup() -> void:
 	_lantern_note.visible = false
 	_lantern_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lantern_note.z_index = 11
-	_lantern_note.add_theme_font_size_override("font_size", 20)
-	_lantern_note.add_theme_color_override("font_color", KIT.INK)
+	## Cause 9: handwritten lantern note — bigger + darker ink on parchment.
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
+	_lantern_note.add_theme_font_size_override("font_size", LEG.FLOOR_MAP_NOTE)
+	_lantern_note.add_theme_color_override("font_color", LEG.DARK_INK)
 	_lantern_note.add_theme_color_override("font_outline_color", Color("ffe9b0"))
 	_lantern_note.add_theme_constant_override("outline_size", 5)
 	_lantern_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -231,8 +233,9 @@ func setup() -> void:
 	_tip.visible = false
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.z_index = 12
-	_tip.add_theme_font_size_override("font_size", 22)
-	_tip.add_theme_color_override("font_color", KIT.INK)
+	const LEG_TIP := preload("res://scripts/ui/text_legibility.gd")
+	_tip.add_theme_font_size_override("font_size", LEG_TIP.FLOOR_MAP_TIP)
+	_tip.add_theme_color_override("font_color", LEG_TIP.DARK_INK)
 	_tip.add_theme_color_override("font_outline_color", Color("f0e6d8"))
 	_tip.add_theme_constant_override("outline_size", 4)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1108,13 +1111,15 @@ func _add_name(at: Vector2, biome_name: String, ink: bool, keep_on_painted: bool
 		return
 	if _plate_paints_names and not keep_on_painted:
 		return
+	## Cause 9: biome legend / sealed notes — floor 16, crisp muted ink (not washed tan).
+	const LEG_NAME := preload("res://scripts/ui/text_legibility.gd")
 	var lab: FitLabelBox = KIT.fit_label(
 		"",
-		Rect2(at, Vector2(200, 44)),
+		Rect2(at, Vector2(220, 48)),
 		26,
-		14,
+		LEG_NAME.FLOOR_BODY,
 		2,
-		KIT.INK if ink else KIT.MUTED,
+		LEG_NAME.DARK_INK if ink else LEG_NAME.DARK_INK_SOFT,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		VERTICAL_ALIGNMENT_CENTER,
 		3
@@ -1362,7 +1367,8 @@ class MapMonster extends Control:
 	## Shadow scales with walker body (was sized for 0.75; ×4/3 at full size).
 	const SHADOW_IDLE := Vector2(29, 7)
 	const SHADOW_HOVER := Vector2(35, 7)
-	const TAG_W := 168.0
+	## Cause 9: wider tag so 16px ability wraps without clipping.
+	const TAG_W := 200.0
 	const TITLE_RED := Color("6E181E")
 	## Wax stamp hit is STAMP_SIZE×STAMP_SIZE centered on TRAIL spot — keep capsule clear.
 	const SEAL_HALF := 35.0
@@ -1658,8 +1664,10 @@ class MapMonster extends Control:
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			body.max_lines_visible = 4
 			body.custom_minimum_size = Vector2(TAG_W, 0)
-			body.add_theme_font_size_override("font_size", 12)
-			body.add_theme_color_override("font_color", Color("e8dcc8"))
+			## Cause 9: map monster ability sentence — readable floor on dark tag.
+			const LEG_BODY := preload("res://scripts/ui/text_legibility.gd")
+			body.add_theme_font_size_override("font_size", LEG_BODY.FLOOR_MAP_ABILITY)
+			body.add_theme_color_override("font_color", LEG_BODY.LIGHT_INK)
 			body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			col.add_child(body)
 		var tip := Polygon2D.new()

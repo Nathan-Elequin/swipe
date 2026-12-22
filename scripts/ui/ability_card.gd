@@ -3,12 +3,16 @@ extends Control
 
 const COPY := preload("res://scripts/player_copy.gd")
 
+const LEG := preload("res://scripts/ui/text_legibility.gd")
 const INK := Color("f0e6d8")
 const OUTLINE := Color("100e0c")
 const GOLD := Color("e8c36a")
 const RIGHT_PANEL_X := 1260.0
-const CARD_H := 72.0
-const BODY_W := 300.0
+## Cause 9: taller plate so 16px rules body never clips the 9-slice rim.
+const CARD_H := 88.0
+const BODY_W := 320.0
+const CALL_PX := LEG.FLOOR_CARD_RULES
+const BODY_PX := LEG.FLOOR_BODY
 
 var call_txt: String = ""
 var body_txt: String = ""
@@ -47,10 +51,10 @@ func _measure() -> void:
 	var font: Font = _font()
 	var call_w: float = 0.0
 	if font != null and call_txt != "":
-		call_w = font.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		call_w = font.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, CALL_PX).x
 	var body_w: float = 0.0
 	if font != null and body_txt != "":
-		body_w = minf(BODY_W, font.get_multiline_string_size(body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, 13, 2).x)
+		body_w = minf(BODY_W, font.get_multiline_string_size(body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, BODY_PX, 2).x)
 	var icon_w: float = 40.0 if icon != null else 0.0
 	_inner_w = maxf(call_w + icon_w + 12.0, body_w)
 	custom_minimum_size = Vector2(_inner_w + 40.0, CARD_H)
@@ -98,8 +102,8 @@ func ability_text_global_rect() -> Rect2:
 	var text_w: float = maxf(24.0, _inner_w)
 	var bottom := 34.0
 	if body_txt != "" and font != null:
-		var bh: float = font.get_multiline_string_size(body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, 13, 2).y
-		bottom = 40.0 + bh + 6.0
+		var bh: float = font.get_multiline_string_size(body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, BODY_PX, 2).y
+		bottom = 42.0 + bh + 8.0
 	var local := Rect2(Vector2(left, top), Vector2(text_w + 8.0, maxf(20.0, bottom - top)))
 	return Rect2(global_position + local.position, local.size)
 
@@ -129,15 +133,15 @@ func _draw() -> void:
 	if icon != null:
 		draw_texture_rect(icon, Rect2(Vector2(x, 10.0), Vector2(20, 20)), false)
 		x += 28.0
-	_stroke_string(font, Vector2(x, y1 + font.get_ascent(16)), call_txt, 16, ink)
+	_stroke_string(font, Vector2(x, y1 + font.get_ascent(CALL_PX)), call_txt, CALL_PX, ink)
 	if body_txt != "":
-		var p := Vector2(16.0, 40.0 + font.get_ascent(13))
+		var p := Vector2(16.0, 42.0 + font.get_ascent(BODY_PX))
 		for ox in [-1, 0, 1]:
 			for oy in [-1, 0, 1]:
 				if ox == 0 and oy == 0:
 					continue
-				draw_multiline_string(font, p + Vector2(ox, oy), body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, 13, 2, OUTLINE)
-		draw_multiline_string(font, p, body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, 13, 2, INK)
+				draw_multiline_string(font, p + Vector2(ox, oy), body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, BODY_PX, 2, OUTLINE)
+		draw_multiline_string(font, p, body_txt, HORIZONTAL_ALIGNMENT_LEFT, BODY_W, BODY_PX, 2, INK)
 
 
 func _stroke_string(font: Font, pos: Vector2, text: String, fs: int, col: Color) -> void:

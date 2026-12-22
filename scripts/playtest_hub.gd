@@ -203,15 +203,14 @@ func _build() -> void:
 		_title_screen.option_activated.connect(_on_option_activated)
 
 	## Editor-only Middle Progress (export hides via middle_progress_allowed).
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
 	_btn_mid = Button.new()
 	_btn_mid.name = "MiddleProgress"
 	_btn_mid.flat = true
 	_btn_mid.focus_mode = Control.FOCUS_ALL
-	_btn_mid.position = Vector2(1210, 660)
-	_btn_mid.size = Vector2(240, 26)
-	_btn_mid.add_theme_font_size_override("font_size", 17)
-	_btn_mid.add_theme_color_override("font_color", Color("9c8f7d"))
-	_btn_mid.add_theme_color_override("font_hover_color", Color("f4ede3"))
+	_btn_mid.position = Vector2(1210, 658)
+	_btn_mid.size = Vector2(240, 30)
+	LEG.dress_hub_link(_btn_mid)
 	_btn_mid.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_btn_mid.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	_btn_mid.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
