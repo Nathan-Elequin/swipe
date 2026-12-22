@@ -69,6 +69,8 @@ func _ready() -> void:
 	set_process_unhandled_input(true)
 	gui_input.connect(_on_scrim_input)
 	visible = false
+	## Opt-in for key_scan.blocking_root() — Knife / mode choice panel owns the keyboard.
+	add_to_group("key_modal")
 	_badge_throw = _make_badge_tex(COL_BADGE_THROW, "throw")
 	_badge_keep = _make_badge_tex(COL_BADGE_KEEP, "keep")
 	_caret_tex = _make_caret_tex()
