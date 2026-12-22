@@ -4,6 +4,7 @@ class_name ModeChoiceOverlay
 ## Theme/StyleBox + Labels + TextureRect + Tweens only. Not ItemCard clones.
 
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const FREE := preload("res://scripts/ui/free_space.gd")
 
 signal option_picked(opt: Dictionary)
 signal cancelled
@@ -44,6 +45,11 @@ var _options: Array = []
 var _layout: String = "rows" ## "knife" | "rows"
 var _icon_tex: Texture2D
 var _anchor_global: Rect2 = Rect2()
+var _avoid_rects: Array = []
+var _avoid_disks: Array = []
+var _hand_rect: Rect2 = Rect2()
+var _wheel_hub: Vector2 = Vector2.ZERO
+var _wheel_rim: float = 0.0
 var _appear_tw: Tween
 var _target_panels: Array = []
 var _badge_throw: Texture2D
@@ -88,12 +94,31 @@ func clear() -> void:
 
 ## `layout`: "knife" (2 side-by-side) or "rows" (stacked Net / Magnet).
 ## `rows`: [{ "label": String, "opt": Dictionary, "badge": "throw"|"keep"|"", "pips": int }, ...]
-func show_choice(title: String, prompt: String, layout: String, rows: Array, icon: Texture2D, starter_global: Rect2) -> void:
+## `avoid_rects` / `avoid_disks` / `hand` / wheel hub+rim keep the cream panel off
+## the hand row and the active lower wheel (shared FreeSpace rule).
+func show_choice(
+	title: String,
+	prompt: String,
+	layout: String,
+	rows: Array,
+	icon: Texture2D,
+	starter_global: Rect2,
+	avoid_rects: Array = [],
+	avoid_disks: Array = [],
+	hand: Rect2 = Rect2(),
+	wheel_hub: Vector2 = Vector2.ZERO,
+	wheel_rim: float = 0.0
+) -> void:
 	if not is_inside_tree():
 		return
 	_layout = layout if layout == "knife" else "rows"
 	_icon_tex = icon
 	_anchor_global = starter_global
+	_avoid_rects = avoid_rects.duplicate()
+	_avoid_disks = avoid_disks.duplicate()
+	_hand_rect = hand
+	_wheel_hub = wheel_hub
+	_wheel_rim = wheel_rim
 	_options.clear()
 	for row_v in rows:
 		if typeof(row_v) == TYPE_DICTIONARY:
@@ -540,17 +565,31 @@ func _place_over_starter() -> void:
 	if panel_h < 80.0:
 		panel_h = (TARGET_KNIFE.y + 48.0) if _layout == "knife" else (_targets_host.custom_minimum_size.y + 48.0)
 	var vp := get_viewport_rect().size
-	var starter_mid_x: float = _anchor_global.position.x + _anchor_global.size.x * 0.5
-	var x: float = starter_mid_x - panel_w * 0.5
-	x = clampf(x, 12.0, maxf(12.0, vp.x - panel_w - 12.0))
-	var y: float = _anchor_global.position.y - panel_h - CARET_H - 6.0
-	y = maxf(8.0, y)
-	_panel_host.position = Vector2(x, y)
-	_panel_host.size = Vector2(panel_w, panel_h + CARET_H)
+	## Host includes the caret under the cream panel.
+	var host_sz := Vector2(panel_w, panel_h + CARET_H)
+	var blocks: Array = _avoid_rects.duplicate()
+	if _hand_rect.size.x >= 8.0:
+		blocks.append(_hand_rect)
+	## Starter seat stays clickable for cancel — do not treat it as a hard avoid.
+	var hub: Vector2 = _wheel_hub
+	var rim: float = _wheel_rim
+	if hub == Vector2.ZERO or rim <= 0.0:
+		hub = Vector2(vp.x * 0.5, vp.y * 0.42)
+		rim = minf(vp.x, vp.y) * 0.28
+	var disks: Array = _avoid_disks.duplicate()
+	if disks.is_empty():
+		disks.append({"c": hub, "r": rim})
+	var cands: Array = FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim)
+	var at: Vector2 = FREE.place(vp, host_sz, cands, blocks, disks)
+	_panel_host.position = at
+	_panel_host.size = host_sz
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(panel_w, panel_h)
 	_panel_host.pivot_offset = Vector2(panel_w * 0.5, panel_h)
-	_caret.position = Vector2(panel_w * 0.5 - 11.0, panel_h - 1.0)
+	## Caret aims at the starter seat along the panel bottom.
+	var starter_mid_x: float = _anchor_global.get_center().x
+	var caret_x: float = clampf(starter_mid_x - at.x - 11.0, 4.0, maxf(4.0, panel_w - 26.0))
+	_caret.position = Vector2(caret_x, panel_h - 1.0)
 	_caret.size = Vector2(22.0, CARET_H)
 
 

@@ -40830,6 +40830,12 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		candidates = [under, off_wheel, below, left]
 	var blocks: Array = [anchor]
 	blocks.append_array(_log_block_rects())
+	## Shared Cause-4 rule: read / hover tips never cover the hand row.
+	var hand_block: Rect2 = tutorial_hotbar_rect()
+	if hand_block.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
+		hand_block = hotbar_panel.get_global_rect()
+	if hand_block.size.x >= 8.0:
+		blocks.append(hand_block)
 	## Resting on an item in the hand: the pop-up goes above the hand and never sits on
 	## the items beside it. Every card in the hand is something it must not cover.
 	if near != null and is_instance_valid(near) and hotbar_box != null and hotbar_box.is_ancestor_of(near):
@@ -40841,6 +40847,12 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 				hand_top = minf(hand_top, cr.position.y)
 		var over_hand := Vector2(anchor.get_center().x - sz.x * 0.5, hand_top - sz.y - gap)
 		candidates = [over_hand, above, right, left, below]
+	elif hand_block.size.x >= 8.0:
+		## Monster / callout reads (B20 / B29): prefer seats above the hand row.
+		var tip_cands: Array = preload("res://scripts/ui/free_space.gd").tip_candidates(
+			get_viewport_rect().size, sz, anchor, prefer_right, hand_block
+		)
+		candidates = tip_cands
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var take_r: Rect2 = take_arc.arc_global_rect()
 		if take_r.size.x >= 8.0 and take_r.size.y >= 8.0:
@@ -40865,7 +40877,13 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		if not oc.visible or not oc.is_visible_in_tree():
 			continue
 		blocks.append(oc.get_global_rect())
-	var pos: Vector2 = preload("res://scripts/ui/tooltip_clamp.gd").place(get_viewport_rect().size, sz, candidates, blocks)
+	## Active lower wheel disk: tips may sit beside a seat, but not across the hub.
+	var disks: Array = []
+	if in_delve and wheel_view != null and fly_tip.edit_kind != "monster":
+		var circ: Dictionary = _wheel_block_circle()
+		if not circ.is_empty():
+			disks.append(circ)
+	var pos: Vector2 = preload("res://scripts/ui/free_space.gd").place(get_viewport_rect().size, sz, candidates, blocks, disks)
 	if delve_draft_ui != null and delve_draft_ui.visible and near != null and is_instance_valid(near) and delve_draft_ui.is_ancestor_of(near):
 		var tip_r := Rect2(pos, sz)
 		var covers := false
@@ -40877,6 +40895,18 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		if covers:
 			fly_tip.hide_plate()
 			return
+	## Last guard: never leave a tip sitting on the hand row after fallback.
+	if hand_block.size.x >= 8.0:
+		var tip_hand := Rect2(pos, sz)
+		if tip_hand.intersects(hand_block):
+			pos.y = hand_block.position.y - sz.y - gap
+			pos = preload("res://scripts/ui/free_space.gd").place(
+				get_viewport_rect().size,
+				sz,
+				[pos, Vector2(32.0, hand_block.position.y - sz.y - gap)],
+				blocks,
+				disks
+			)
 	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
 	fly_tip.size = lay
@@ -45145,7 +45175,22 @@ func _place_mode_choice_overlay() -> void:
 	if cid == "throwing_knife" or (rows.size() == 2 and not _is_magnet(it) and cid != "net"):
 		layout = "knife"
 	var icon: Texture2D = _item_icon_tex(it)
-	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor)
+	## FreeSpace avoids: hand row + active wheel disk so Knife / Net never cover them.
+	var hand: Rect2 = tutorial_hotbar_rect()
+	if hand.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
+		hand = hotbar_panel.get_global_rect()
+	var avoid_rects: Array = []
+	if hand.size.x >= 8.0:
+		avoid_rects.append(hand)
+	var hub := Vector2.ZERO
+	var rim := 0.0
+	var disks: Array = []
+	if wheel_view != null:
+		hub = wheel_view.hub_center_global() if wheel_view.has_method("hub_center_global") else (wheel_view.global_position + wheel_view.size * 0.5)
+		rim = wheel_view.rim_radius() * wheel_view.get_global_transform().get_scale().x if wheel_view.has_method("rim_radius") else (minf(wheel_view.size.x, wheel_view.size.y) * 0.5)
+		rim += 10.0
+		disks.append({"c": hub, "r": rim})
+	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim)
 
 
 func _mode_choice_prompt(it: Dictionary) -> String:
