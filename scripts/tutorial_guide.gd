@@ -22,7 +22,9 @@ const DIM_FADE_CLOSE_S := 0.14
 ## Above the fight portrait and the monster callout (both sit later in the tree
 ## on the default layer, so they used to take the click even though Nib is drawn
 ## on top). Stays under defeat spotlight (95), slash (128), and the dev stamp.
-const TALK_LAYER := 20
+## Above wheel _draw name tags / ability cards (default canvas) and mid HUD.
+## Was 20; B42 still read Harpy labels through/over the plate at that layer.
+const TALK_LAYER := 100
 
 var step: int = -1
 var wait: String = ""
@@ -233,33 +235,22 @@ func _build_talk(art) -> void:
 	_talk.z_as_relative = false
 	_talk.z_index = 190
 	_talk.custom_minimum_size = Vector2(TALK_W, 0)
-	var skin: Texture2D = art.ui.get("panel_beige", null) if art else null
-	if skin != null:
-		var tb := StyleBoxTexture.new()
-		tb.texture = skin
-		tb.texture_margin_left = 14
-		tb.texture_margin_right = 14
-		tb.texture_margin_top = 12
-		tb.texture_margin_bottom = 14
-		tb.content_margin_left = 16
-		tb.content_margin_right = 16
-		## Extra top pad so bold/outline ascenders are not clipped by the parchment.
-		tb.content_margin_top = 16
-		tb.content_margin_bottom = 14
-		_talk.add_theme_stylebox_override("panel", tb)
-	else:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("1a1410f5")
-		sb.border_color = Color("e8c36a")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 16
-		sb.content_margin_right = 16
-		sb.content_margin_top = 16
-		sb.content_margin_bottom = 14
-		_talk.add_theme_stylebox_override("panel", sb)
+	## Fully opaque plate — panel_beige has transparent corners and the old flat
+	## fallback used alpha f5, so wheel "Harpy / Impatient" labels read through.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("efe6d4")
+	sb.border_color = Color("3a2414")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	## Extra top pad so bold/outline ascenders are not clipped by the parchment.
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 14
+	_talk.add_theme_stylebox_override("panel", sb)
 	_talk_layer.add_child(_talk)
 	var row := HBoxContainer.new()
+	row.name = "TalkRow"
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.gui_input.connect(_on_talk_gui)
 	row.add_theme_constant_override("separation", 12)
@@ -267,9 +258,10 @@ func _build_talk(art) -> void:
 	_face = TextureRect.new()
 	_face.custom_minimum_size = Vector2(64, 112)
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_face.texture_filter = TEXTURE_FILTER_NEAREST
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face.clip_contents = true
 	if not _frames.is_empty():
 		_face.texture = _frames[0]
 	row.add_child(_face)
@@ -656,8 +648,10 @@ func _sync_talk_layer() -> void:
 	if _talk_layer == null or not is_instance_valid(_talk_layer):
 		return
 	var modal := _modal_covering()
+	## Modal drops to the default canvas so authoring overlays can cover Nib — keep
+	## z high enough that wheel name tags / ability cards (z~48) stay underneath.
 	_talk_layer.layer = 0 if modal else TALK_LAYER
-	var z := 12 if modal else 190
+	var z := 200 if modal else 190
 	if _talk != null and is_instance_valid(_talk):
 		_talk.z_as_relative = false
 		_talk.z_index = z
@@ -2136,12 +2130,9 @@ class SpotInk extends Control:
 			var b_global: Vector2 = pair[1]
 			var a: Vector2 = a_global - origin
 			var b: Vector2 = b_global - origin
-			## Never skip the glove when from≈tip — a short shaft still needs a finger
-			## (B10 / B30 / B36 used to vanish entirely when seats collapsed).
-			var shaft_len: float = a.distance_to(b)
-			var dir: Vector2 = Vector2.UP
-			if shaft_len >= 0.001:
-				dir = (b - a).normalized()
+			if a.distance_to(b) < 8.0:
+				continue
+			var dir: Vector2 = (b - a).normalized()
 			if meta.has("approach") and typeof(meta["approach"]) == TYPE_VECTOR2:
 				var ap: Vector2 = meta["approach"]
 				if ap.length() > 0.001:
@@ -2152,8 +2143,7 @@ class SpotInk extends Control:
 				bob_amp = 0.0
 			var travel: float = 0.0
 			if bob_amp > 0.0:
-				## Bob along approach; never carry the hand into the target
-				## or off the top/side of the screen (B11a top clip).
+				## Bob along approach; never carry the hand into the target.
 				var raw: float = sin(_pointer_clock * 9.0) * bob_amp
 				travel = clampf(raw, -bob_amp, bob_amp)
 				if meta.has("target") and meta["target"] is Rect2:
@@ -2170,31 +2160,6 @@ class SpotInk extends Control:
 					)
 					if pref.intersects(tgt) or tgt.has_point(tip_at):
 						travel = minf(0.0, travel)
-				## Clamp bob so the glove AABB stays inside the viewport margin.
-				var view_r: Rect2 = host.get_viewport_rect() if host != null else Rect2(Vector2.ZERO, PointerPlacement.DESIGN_VIEW)
-				for _bob_i in 8:
-					var trial2: Vector2 = a_global + dir * travel
-					var pref2: Rect2 = PointerPlacement.pointer_rect_at(
-						trial2,
-						PointerPlacement.default_glove_size(),
-						ang,
-						0.0,
-						dir
-					)
-					var m: float = PointerPlacement.SCREEN_MARGIN
-					if (
-						pref2.position.x >= view_r.position.x + m - 0.5
-						and pref2.position.y >= view_r.position.y + m - 0.5
-						and pref2.end.x <= view_r.end.x - m + 0.5
-						and pref2.end.y <= view_r.end.y - m + 0.5
-					):
-						break
-					## Bobbing away from the target often climbs off the top —
-					## collapse travel toward zero until the glove fits.
-					travel *= 0.5
-					if absf(travel) < 0.25:
-						travel = 0.0
-						break
 			var seg_from: Vector2 = a + dir * travel
 			var seg_len: float = seg_from.distance_to(b)
 			## Short shaft beside the target only — never a long leader across the wheel/hand.

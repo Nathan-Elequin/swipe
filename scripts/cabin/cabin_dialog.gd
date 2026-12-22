@@ -51,10 +51,17 @@ var _vars: Dictionary = {}
 ## Small talk block (tutorial-sized), not the full-width cabin dialog bar. Used for post-tutorial wrap if routed here.
 var _tutorial_chrome: bool = false
 const TUTORIAL_BOX_W := 420.0
+const TUTORIAL_BOX_H_MIN := 132.0
+const TUTORIAL_BOX_H_MAX := 280.0
+const TUTORIAL_BUST := 72.0
 ## Bust offset inside BustClip: head/shoulders in well; torso exits bottom of mask.
 const NIB_BUST_OFFSET := Vector2(-12.0, -36.0)
 ## When a Nib pointer is live, avoid covering this global rect (+ margin) by docking top.
 const POINTER_AVOID_MARGIN := 24.0
+## Solid parchment under the 9-slice so wheel labels never read through the talk plate.
+const PANEL_FILL := Color("efe6d4")
+## In-run / tutorial Nib talk paints on this CanvasLayer so name tags stay underneath.
+const TALK_CANVAS_LAYER := 100
 var _pointer_avoid: Rect2 = Rect2()
 var _has_pointer_avoid: bool = false
 var _dock_top: bool = false
@@ -64,6 +71,10 @@ var _lift_bottom: float = -1.0
 ## In-run lessons (Nib's coaching in a dungeon): small box at the right side, like the
 ## tutorial's, so it never covers the wheel or the hand he is talking about.
 var _side_dock: bool = false
+var _talk_layer: CanvasLayer
+var _panel_fill: ColorRect
+## Extra height for the small talk block after measuring the line (side dock / tutorial chrome).
+var _small_box_h: float = TUTORIAL_BOX_H_MIN
 
 
 func setup(p_cabin) -> void:
@@ -71,19 +82,35 @@ func setup(p_cabin) -> void:
 	_sfx = p_cabin.sfx if p_cabin else null
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = 40
+	## Above ability cards (~48) and fly tips; CanvasLayer also lifts past wheel _draw tags.
+	z_as_relative = false
+	z_index = 200
 	visible = false
+	_talk_layer = CanvasLayer.new()
+	_talk_layer.name = "NibTalkLayer"
+	_talk_layer.layer = TALK_CANVAS_LAYER
+	add_child(_talk_layer)
 	_shade = ColorRect.new()
 	_shade.name = "DialogShade"
 	_shade.color = Color("100e0ce8")
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_shade)
+	_talk_layer.add_child(_shade)
 	_box = KIT.nine("ui/dialog_box_9.png", Vector2(12, 12))
 	## Clicks on the parchment advance the line. The shade behind it must not eat them.
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_box.gui_input.connect(_on_box_gui_input)
-	add_child(_box)
+	_box.z_as_relative = false
+	_box.z_index = 2
+	_talk_layer.add_child(_box)
+	## Opaque fill under the wood 9-slice (and its children) so gameplay never shows through.
+	_panel_fill = ColorRect.new()
+	_panel_fill.name = "PanelFill"
+	_panel_fill.color = PANEL_FILL
+	_panel_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel_fill.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_box.add_child(_panel_fill)
+	_box.move_child(_panel_fill, 0)
 	_tail = TextureRect.new()
 	_tail.name = "SpeechTail"
 	_tail.texture = KIT.load_tex("ui/speech_tail.png")
@@ -93,9 +120,12 @@ func setup(p_cabin) -> void:
 	_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tail.size = Vector2(10, 8) * PX
 	_tail.visible = _tail.texture != null
+	## Tail / nameplate hang on the frame — never steal body width via text_reserve.
+	_tail.set_meta("text_reserve_skip", true)
 	_box.add_child(_tail)
 	_plate = KIT.nine("ui/nameplate_9.png", Vector2(6, 4))
 	_plate.size = Vector2(40, 14) * PX
+	_plate.set_meta("text_reserve_skip", true)
 	_box.add_child(_plate)
 	_plate_lab = KIT.label("tutorial.speaker", 18, KIT.INK)
 	_plate_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -120,6 +150,8 @@ func setup(p_cabin) -> void:
 	_text.min_font_size = KIT.NIB_TALK_MIN_FONT
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	## Never silently clip Nib's line — grow / shrink font instead.
+	_text.clip_contents = false
 	_box.add_child(_text)
 	_next = KIT.anim_sprite(["ui/dialog_next_f0.png", "ui/dialog_next_f1.png"], "n", 1000.0 / 300.0, true, Vector2(0, 0))
 	## A corner chevron is not an obstacle. text_reserve was cutting the whole line down to 32px and clipping the words.
@@ -137,8 +169,9 @@ func setup(p_cabin) -> void:
 	_space_hint.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_space_hint.add_theme_constant_override("outline_size", 6)
 	_space_hint.modulate = Color(1, 1, 1, 0)
+	_space_hint.z_as_relative = false
 	_space_hint.z_index = 9
-	add_child(_space_hint)
+	_talk_layer.add_child(_space_hint)
 	_choices = HBoxContainer.new()
 	_choices.add_theme_constant_override("separation", int(12 * PX))
 	_choices.visible = false
@@ -146,9 +179,10 @@ func setup(p_cabin) -> void:
 	_layout_talk(false)
 	_bubble = KIT.nine("ui/dialog_box_9.png", Vector2(KIT.BUBBLE_PATCH_NATIVE, KIT.BUBBLE_PATCH_NATIVE))
 	_bubble.visible = false
+	_bubble.z_as_relative = false
 	_bubble.z_index = 8
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_bubble)
+	_talk_layer.add_child(_bubble)
 	_bubble_lab = KIT.raw_label("", KIT.BUBBLE_FONT, KIT.INK)
 	_bubble_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bubble.add_child(_bubble_lab)
@@ -405,6 +439,9 @@ func _layout_talk(with_choices: bool) -> void:
 	_box.size = bar.size
 	## Never set clip_contents on _box — nameplate hangs above the wood frame.
 	_box.clip_contents = false
+	if _panel_fill:
+		_panel_fill.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_panel_fill.visible = true
 	_shade.position = Vector2(bar.position.x - 8.0, bar.position.y - 8.0)
 	_shade.size = Vector2(bar.size.x + 16.0, bar.size.y + 16.0)
 	_plate.position = Vector2(8, -8) * PX
@@ -412,6 +449,8 @@ func _layout_talk(with_choices: bool) -> void:
 		_bust_clip.position = inner.position
 		_bust_clip.size = well_sz
 		_bust_clip.clip_contents = true
+	## Cabin well: native 128² bust with offset crop (not scaled cover).
+	_bust.stretch_mode = TextureRect.STRETCH_KEEP
 	_bust.position = NIB_BUST_OFFSET
 	_bust.size = bust_tex
 	var text_x := inner.position.x + well_sz.x + gap
@@ -424,6 +463,7 @@ func _layout_talk(with_choices: bool) -> void:
 	_text.max_lines = 2
 	_text.max_font_size = int(L["font"])
 	_text.min_font_size = int(L["min_font"])
+	_text.clip_contents = false
 	_text.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_text.fit()
 	_next.position = Vector2(inner.end.x - 32.0, inner.end.y - 32.0)
@@ -468,25 +508,61 @@ func _relax_body() -> void:
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lab.max_lines_visible = _text.max_lines
 	lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	lab.clip_text = false
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var floor_px: int = maxi(12, int(_text.min_font_size))
 	var guard := 0
-	while guard < 16 and lab.get_line_count() > 0 and lab.get_line_height() * float(lab.get_line_count()) > lab.size.y - 6.0:
+	while guard < 24 and lab.get_line_count() > 0 and lab.get_line_height() * float(lab.get_line_count()) > lab.size.y - 6.0:
 		var sz := lab.get_theme_font_size("font_size") - 2
-		if sz < 28:
+		if sz < floor_px:
 			break
 		lab.add_theme_font_size_override("font_size", sz)
 		guard += 1
+
+
+func _body_overflows() -> bool:
+	if _text == null:
+		return false
+	var lab: Label = _text.get_node_or_null("Label") as Label
+	if lab == null or lab.text.strip_edges() == "":
+		return false
+	if lab.get_line_count() <= 0:
+		return false
+	if lab.get_line_count() > _text.max_lines:
+		return true
+	return lab.get_line_height() * float(lab.get_line_count()) > lab.size.y - 4.0
+
+
+func _measure_small_box_height(view: Vector2, with_choices: bool) -> float:
+	## Grow the side/tutorial box until the current line fits at min font (no ellipsis).
+	var prompt_h: float = 28.0 if with_choices else 0.0
+	var gap: float = 12.0
+	var box_w: float = minf(TUTORIAL_BOX_W, maxf(280.0, view.x * 0.35))
+	var bust_sz := Vector2(TUTORIAL_BUST, TUTORIAL_BUST)
+	var inner_w: float = box_w - 24.0
+	var text_w: float = maxf(8.0, inner_w - bust_sz.x - gap)
+	var src: String = _full if _full.strip_edges() != "" else str(_text.text if _text else "")
+	if src.strip_edges() == "":
+		return TUTORIAL_BOX_H_MIN + prompt_h
+	var font: Font = FitLabelBox.theme_font(_text)
+	var min_px: int = 14
+	var lines: int = 5
+	var needed: Vector2 = FitLabelBox.measure(font, src, min_px, text_w, true)
+	var text_h: float = maxf(needed.y + 8.0, float(min_px) * 2.4)
+	var box_h: float = text_h + prompt_h + gap + 24.0
+	return clampf(box_h, TUTORIAL_BOX_H_MIN + prompt_h, TUTORIAL_BOX_H_MAX + prompt_h)
 
 
 func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool = false) -> void:
 	## Match tutorial_guide's small talk block: bottom-left, ~420 wide, no full-width cover.
 	## side_right: the tutorial's own spot in fights, right edge, a little above middle.
 	var pad: float = 16.0
-	var bust_sz := Vector2(64.0, 64.0)
+	var bust_sz := Vector2(TUTORIAL_BUST, TUTORIAL_BUST)
 	var prompt_h: float = 28.0 if with_choices else 0.0
 	var gap: float = 12.0
 	var box_w: float = minf(TUTORIAL_BOX_W, maxf(280.0, view.x * 0.35))
-	var box_h: float = 132.0 + prompt_h
+	_small_box_h = _measure_small_box_height(view, with_choices)
+	var box_h: float = _small_box_h
 	var bar := Rect2(pad, maxf(pad, view.y - pad - box_h - 48.0), box_w, box_h)
 	if side_right:
 		bar.position = Vector2(
@@ -497,6 +573,9 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	_box.position = bar.position
 	_box.size = bar.size
 	_box.clip_contents = false
+	if _panel_fill:
+		_panel_fill.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_panel_fill.visible = true
 	if _shade:
 		_shade.visible = false
 	_plate.position = Vector2(8, -8) * PX
@@ -505,6 +584,8 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 		_bust_clip.position = inner.position
 		_bust_clip.size = bust_sz
 		_bust_clip.clip_contents = true
+	## 128² bust must scale into the well — STRETCH_KEEP drew native 128 and clipped the face.
+	_bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bust.position = Vector2.ZERO
 	_bust.size = bust_sz
 	var text_x := inner.position.x + bust_sz.x + gap
@@ -512,9 +593,10 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	var text_h := inner.size.y - prompt_h - gap
 	_text.position = Vector2(text_x, inner.position.y)
 	_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
-	_text.max_lines = 4
+	_text.max_lines = 5
 	_text.max_font_size = 20
 	_text.min_font_size = 14
+	_text.clip_contents = false
 	_text.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_text.fit()
 	_next.position = Vector2(inner.end.x - 14.0 * PX, inner.end.y - 12.0 * PX)
@@ -533,6 +615,34 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	TEXT_RESERVE.settle(_box)
 	_text.fit()
 	_relax_body()
+	## If settle / fit still overflow, grow once more with the measured height.
+	if _body_overflows() and _small_box_h < TUTORIAL_BOX_H_MAX + prompt_h - 0.5:
+		_small_box_h = minf(TUTORIAL_BOX_H_MAX + prompt_h, _small_box_h + 36.0)
+		## Avoid infinite recursion: only one bump via direct re-measure path.
+		box_h = _small_box_h
+		bar.size.y = box_h
+		if not side_right:
+			bar.position.y = maxf(pad, view.y - pad - box_h - 48.0)
+		else:
+			bar.position.y = clampf((view.y - box_h) * 0.28, pad, maxf(pad, view.y - box_h - pad))
+		_box.position = bar.position
+		_box.size = bar.size
+		inner = Rect2(Vector2(12.0, 12.0), bar.size - Vector2(24.0, 24.0))
+		if _bust_clip:
+			_bust_clip.position = inner.position
+			_bust_clip.size = bust_sz
+		_bust.position = Vector2.ZERO
+		_bust.size = bust_sz
+		text_x = inner.position.x + bust_sz.x + gap
+		text_w = inner.size.x - bust_sz.x - gap
+		text_h = inner.size.y - prompt_h - gap
+		_text.position = Vector2(text_x, inner.position.y)
+		_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
+		_text.fit()
+		_relax_body()
+		_next.position = Vector2(inner.end.x - 14.0 * PX, inner.end.y - 12.0 * PX)
+		_choices.position = Vector2(text_x, inner.end.y - prompt_h)
+		_choices.size = Vector2(text_w, prompt_h)
 
 
 func _show_line() -> void:
@@ -545,8 +655,12 @@ func _show_line() -> void:
 	_typing = true
 	_text.text = _full
 	_text.visible_characters = -1
-	_text.fit()
-	_relax_body()
+	## Side / tutorial chrome: re-layout so the box grows for this line before fitting.
+	if _tutorial_chrome or _side_dock:
+		_layout_talk(_choices.visible)
+	else:
+		_text.fit()
+		_relax_body()
 	_text.visible_characters = 0
 	_next.visible = false
 	_bust.texture = KIT.load_tex("nib/nib_bust_f0.png")

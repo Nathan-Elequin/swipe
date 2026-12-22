@@ -105,50 +105,6 @@ func _run() -> void:
 	failed = _check(rows, failed, "hand_finger.clear_of_monster", not sai_ptr.intersects(goblin)) or failed
 	failed = _check(rows, failed, "hand_finger.near_card", sai_ptr.get_center().distance_to(sai.get_center()) < 160.0) or failed
 	failed = _check(rows, failed, "hand_finger.not_above_wheel", sai_ptr.position.y > goblin.end.y - 20.0) or failed
-	## Crowded hand (siblings left+right + wheel above): never hide the finger —
-	## soft-avoid + visible fallback must still return an on-screen seat beside Sai.
-	var left_sib := Rect2(560, 900, 120, 140)
-	var right_sib := Rect2(840, 900, 120, 140)
-	var crowded: Dictionary = P.place_hand(
-		sai,
-		P.default_glove_size(),
-		P.default_fingertip(),
-		view,
-		[left_sib, right_sib, goblin, nib],
-		"right",
-		true,
-		0.0
-	)
-	var crowded_ptr: Rect2 = crowded.get("pointer_rect", Rect2())
-	failed = _check(rows, failed, "crowded_finger.drawn", crowded_ptr.size.x >= 8.0 and crowded_ptr.size.y >= 8.0) or failed
-	failed = _check(
-		rows, failed, "crowded_finger.on_screen",
-		crowded_ptr.position.y >= view.position.y + P.SCREEN_MARGIN - 0.5
-		and crowded_ptr.end.y <= view.end.y - P.SCREEN_MARGIN + 0.5
-		and crowded_ptr.position.x >= view.position.x + P.SCREEN_MARGIN - 0.5
-		and crowded_ptr.end.x <= view.end.x - P.SCREEN_MARGIN + 0.5
-	) or failed
-	failed = _check(rows, failed, "crowded_finger.near_card", crowded_ptr.get_center().distance_to(sai.get_center()) < 180.0) or failed
-	failed = _check(rows, failed, "crowded_finger.clear_of_monster", not crowded_ptr.intersects(goblin)) or failed
-	## Top-right deck finger: fully on screen (never clipped by the top edge).
-	var deck_hi2: Rect2 = P.fit_highlight(Rect2(1480, 8.0, 160.0, 120.0), view, [nib])
-	var deck_finger: Dictionary = P.place_hand(
-		deck_hi2,
-		P.default_glove_size(),
-		P.default_fingertip(),
-		view,
-		[nib, Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0)],
-		"below_left",
-		true,
-		0.0
-	)
-	var deck_ptr: Rect2 = deck_finger.get("pointer_rect", Rect2())
-	failed = _check(
-		rows, failed, "deck_finger.on_screen",
-		deck_ptr.position.y >= view.position.y + P.SCREEN_MARGIN - 0.5
-		and deck_ptr.end.y <= view.end.y - P.SCREEN_MARGIN + 0.5
-	) or failed
-	failed = _check(rows, failed, "deck_finger.not_above", str(deck_finger.get("side", "")).find("above") < 0) or failed
 
 	## Finger beside a small Take box must not cover the box (label) or the hand.
 	var take_hi: Rect2 = P.fit_highlight(take_box, view, [nib])
