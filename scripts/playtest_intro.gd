@@ -67,6 +67,8 @@ func setup(art, p_sfx = null, fab: Control = null, send_btn: Control = null) -> 
 	z_index = 135
 	visible = false
 	name = "playtest_intro"
+	## Opt-in for key_scan.blocking_root() — welcome is a real modal, not a playfield Control.
+	add_to_group("key_modal")
 	gui_input.connect(_on_catch)
 	if art != null:
 		var bust: Texture2D = art.home_tex("nib/nib_bust_f0") if art.has_method("home_tex") else null

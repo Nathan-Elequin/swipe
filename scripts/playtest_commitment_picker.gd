@@ -70,6 +70,8 @@ func setup() -> void:
 	z_index = 140
 	visible = false
 	name = "playtest_commitment_picker"
+	## Opt-in for key_scan.blocking_root() — commitment picker owns the keyboard.
+	add_to_group("key_modal")
 	_build()
 
 

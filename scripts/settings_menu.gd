@@ -104,6 +104,8 @@ func setup(audio) -> void:
 	color = Color(0, 0, 0, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 120
+	## Opt-in for key_scan.blocking_root() — pause / settings overlay owns the keyboard.
+	add_to_group("key_modal")
 
 	## Campfire behind Veil. First child so Veil still darkens over it. Hides with this menu.
 	var camp := "res://assets/ui/mj_preview/pause/bg_pause_campfire.png"

@@ -602,10 +602,16 @@ func _mount_hint() -> void:
 func _drop_hint() -> void:
 	if _kw_stack == null or not is_instance_valid(_kw_stack):
 		return
-	var p: Node = _kw_stack.get_parent()
+	## Tip is often reparented onto Main. During SceneTree / Main teardown a
+	## synchronous remove_child aborts ("Parent node is busy…") and can SIGABRT
+	## headless selftests after they already printed OK. Defer the detach.
+	var stack: Node = _kw_stack
+	_kw_stack = null
+	_kw_tip = null
+	var p: Node = stack.get_parent()
 	if p != null and p != self:
-		p.remove_child(_kw_stack)
-		_kw_stack.queue_free()
+		p.remove_child.call_deferred(stack)
+	stack.queue_free.call_deferred()
 
 
 func _on_bar_moved(v: float) -> void:
