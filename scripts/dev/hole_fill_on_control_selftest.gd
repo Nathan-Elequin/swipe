@@ -53,6 +53,13 @@ func _run() -> void:
 
 	failed = _check(
 		failed,
+		"crossbow re-finds seat after share slay",
+		src.find("func _apply_mark_inner") >= 0
+		and src.find("index = _index_of_seat(aim_uid)") >= 0
+	) or failed
+
+	failed = _check(
+		failed,
 		"spin inflight covers hydra",
 		_spin_flag_before_hydra(src)
 	) or failed

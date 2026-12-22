@@ -35452,6 +35452,9 @@ func _apply_mark_inner(index: int) -> void:
 	var ops: Dictionary = _ops_of(it)
 	if ops.has("n"):
 		n = int(ops["n"])
+	## Prism share / Bodyguard / hole fill can shrink the wheel before this
+	## returns. Re-find the aimed seat; do not read the click index after.
+	var aim_uid: int = _seat_uid_at(index)
 	if await _deal_atk_at(index, n):
 		it["spent"] = true
 		await _count_item_use()
@@ -35462,8 +35465,14 @@ func _apply_mark_inner(index: int) -> void:
 			return
 		_undo_finish_item()
 		return
-	_log("on_item_use", "crossbow %s" % wheel[index].get("name", "?"))
-	_log("atk", last_atk_line if last_atk_line != "" else "%s  →  %s HP %s" % [n, wheel[index].get("name", "?"), wheel[index].get("hp", 0)])
+	index = _index_of_seat(aim_uid)
+	var hit_name: String = "?"
+	var hit_hp: int = 0
+	if index >= 0 and index < wheel.size():
+		hit_name = str(wheel[index].get("name", "?"))
+		hit_hp = int(wheel[index].get("hp", 0))
+	_log("on_item_use", "crossbow %s" % hit_name)
+	_log("atk", last_atk_line if last_atk_line != "" else "%s  →  %s HP %s" % [n, hit_name, hit_hp])
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
