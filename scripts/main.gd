@@ -3436,6 +3436,38 @@ func _qa_busy() -> bool:
 	return OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)
 
 
+## True while a combat / callout / resolve animation still owns the screen.
+## Tutorial Nib prompts and modal overlays must wait (Cause 8 clutter audit).
+func overlay_anim_busy() -> bool:
+	if _slay_busy or _item_resolve_depth > 0 or _item_hold:
+		return true
+	if _walker_busy or _spin_inflight:
+		return true
+	if _fly_card != null and is_instance_valid(_fly_card):
+		return true
+	if ability_slash != null and is_instance_valid(ability_slash):
+		## release_early can clear is_busy while the slash banner is still fading.
+		if ability_slash.visible:
+			return true
+		if ability_slash.has_method("is_busy") and bool(ability_slash.is_busy()):
+			return true
+		if ability_slash.has_method("is_draining") and bool(ability_slash.is_draining()):
+			return true
+	if wheel_view != null:
+		if bool(wheel_view.busy):
+			return true
+		## SLAIN stamp often releases early while slay_t is still tweening.
+		if str(wheel_view.get("slay_kind")) == "slay":
+			var st: float = float(wheel_view.get("slay_t"))
+			if st > 0.001 and st < 0.999:
+				return true
+	if deck_draw_fx != null and deck_draw_fx.has_method("is_busy") and bool(deck_draw_fx.is_busy()):
+		return true
+	if moment_callout != null and moment_callout.has_method("is_showing") and bool(moment_callout.is_showing()):
+		return true
+	return false
+
+
 ## The house rule of the area the outing is in, or {} (always {} while every rule is
 ## switched off, in the tutorial, and in Endless).
 func _area_rule() -> Dictionary:
@@ -15213,6 +15245,10 @@ func _on_spin() -> void:
 	## A wheel turn is a wall. Facing a monster without spinning is not.
 	if in_tutorial and not _tut_free and tut != null and (tut.wait == "spin" or tut.wait == "auto_spin"):
 		_tut_back_wall()
+	## Clear "(click Spin)" before the wheel turns / land callout plays.
+	if in_tutorial and tut != null and tut.has_method("dismiss_action_prompt"):
+		if tut.wait == "spin" or tut.wait == "auto_spin" or tut.wait == "face":
+			tut.dismiss_action_prompt()
 	for i in range(wheel.size()):
 		if typeof(wheel[i]) == TYPE_DICTIONARY:
 			wheel[i]["spin_locked"] = false
@@ -15739,6 +15775,10 @@ func _on_done() -> void:
 		return
 	if _death_ask_take():
 		return
+	## Clear "(click Take)" before the swing / resolve animation starts.
+	if in_tutorial and tut != null and tut.has_method("dismiss_action_prompt"):
+		if tut.wait == "done" or tut.wait == "choice":
+			tut.dismiss_action_prompt()
 	_walker_busy = true
 	_undo_freeze_sequence()
 	_sync_buttons()
@@ -17615,6 +17655,11 @@ func _use_item(uid: int) -> void:
 	_arm_item_hold()
 	_beggar_hold = true
 	_harpy_player_click = true
+	## Cause 8: dismiss "(click Shield/Flail)" and advance rails before flight /
+	## slash / SLAIN so the prompt never rides the resolve animation. Lethal
+	## items used to skip the end-of-resolve tutorial call and leave Nib up.
+	if in_tutorial:
+		_tutorial_item_used(str(it.get("card_id", "")))
 	FRAME_METRICS.span_begin("use_item_resolve")
 	var epoch: int = _fight_epoch
 	_item_resolve_depth += 1
@@ -17649,8 +17694,6 @@ func _use_item(uid: int) -> void:
 		await _unlock_after_item_body()
 		_flush_deferred_refresh()
 		return
-	if in_tutorial:
-		_tutorial_item_used(str(it.get("card_id", "")))
 	_undo_finish_item()
 	## One full refresh for the whole tail, at the end of this frame. The face
 	## recenter, the hole flush and the unlock used to run two more full passes
@@ -47907,6 +47950,10 @@ func _tutorial_item_used(id: String) -> void:
 		tut.choice = "boot"
 	_tut_mark_seen(id)
 	var release_hold: bool = id == "shuriken" and _tut_hold_slay
+	## Hide the action prompt immediately; advance may hold the next line until
+	## slash / fly / SLAIN settle (overlay_anim_busy).
+	if tut.has_method("dismiss_action_prompt"):
+		tut.dismiss_action_prompt()
 	tut.advance()
 	_tut_after_advance()
 	if release_hold:
