@@ -38,6 +38,8 @@ func setup() -> void:
 	visible = false
 	name = "playtest_feedback"
 	add_to_group("playtest_feedback")
+	## Opt-in for key_scan.blocking_root() — F2 / bug box is a real modal.
+	add_to_group("key_modal")
 	_wrap = CenterContainer.new()
 	_wrap.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE

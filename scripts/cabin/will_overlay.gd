@@ -22,6 +22,8 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	## Opt-in for key_scan.blocking_root() — cabin Will close-up is a real modal.
+	add_to_group("key_modal")
 	var v := KIT.veil()
 	v.set_meta("key_space", true)
 	_veil = v

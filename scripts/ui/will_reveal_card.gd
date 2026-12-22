@@ -25,6 +25,8 @@ func setup() -> void:
 	if _built:
 		return
 	build_card("WillRevealCard", CARD_SIZE)
+	## Opt-in for key_scan.blocking_root() — Grandpa's Will notch reveal is a real modal.
+	add_to_group("key_modal")
 	_body.get_parent().visible = false
 	var col: Node = _title.get_parent()
 	_banner = TextureRect.new()

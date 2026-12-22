@@ -661,6 +661,8 @@ func _add_settings_screen() -> void:
 	_settings_host.visible = false
 	_settings_host.mouse_filter = Control.MOUSE_FILTER_STOP
 	_settings_host.z_index = 40
+	## Opt-in for key_scan.blocking_root() — title Settings screen is a real modal.
+	_settings_host.add_to_group("key_modal")
 	add_child(_settings_host)
 
 	var bg := TextureRect.new()
