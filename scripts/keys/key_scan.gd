@@ -18,6 +18,9 @@ extends RefCounted
 ##   key_direct true   its key works at once, without showing the labels first
 ##   key_confirm true  a loot choice: the first press picks it out, the same key again
 ##                     (or Enter) takes it
+##   key_not_modal true  large STOP overlay that is NOT a dialog (tutorial click
+##                       shields / spotlight strips / rail veils). Fight-board
+##                       keys and open-play badges stay live underneath.
 
 ## Larger than this share of the screen is a backdrop, not a button.
 const BACKDROP := 0.45
@@ -111,7 +114,11 @@ func _clickable(c: Control) -> bool:
 	return not c.gui_input.get_connections().is_empty() or c.has_method("_gui_input")
 
 
-## Topmost full-screen STOP control (modal / dimmer), or null when play is open.
+## Topmost real modal / blocking screen, or null when play is open.
+## A large MOUSE_FILTER_STOP panel alone is not enough: tutorial click-shields
+## and spotlight strips cover most of the board without being a dialog. The
+## candidate (or an ancestor veil's modal parent) must own interactive controls
+## — otherwise fight-board keys stay live (B10.2 Sai badges, B06 Spin, …).
 func blocking_root() -> Control:
 	for i in range(hits.size() - 1, -1, -1):
 		var c: Control = hits[i].c
@@ -120,9 +127,85 @@ func blocking_root() -> Control:
 		if c.mouse_filter != Control.MOUSE_FILTER_STOP:
 			continue
 		var r := rect_of(c)
-		if r.get_area() > _screen.get_area() * BACKDROP:
-			return c
+		if r.get_area() <= _screen.get_area() * BACKDROP:
+			continue
+		var owner: Control = _modal_owner(c)
+		if owner != null:
+			return owner
 	return null
+
+
+## Climb from a large STOP hit to the modal that should own the keyboard.
+## Skips tutorial click-shields. Prefer the outermost STOP ancestor that still
+## covers the backdrop and holds buttons (so a Veil child does not steal scope
+## from its parent that has Skip / Next / Close).
+func _modal_owner(c: Control) -> Control:
+	var best: Control = null
+	var n: Node = c
+	while n is Control:
+		var ctl := n as Control
+		if ctl.mouse_filter == Control.MOUSE_FILTER_STOP:
+			if _is_non_modal_shield(ctl):
+				## Tutorial / rail shields never own the keyboard — and they
+				## must not promote a TutorialGuide ancestor either.
+				return null
+			var r := rect_of(ctl)
+			if r.get_area() > _screen.get_area() * BACKDROP and _owns_modal_controls(ctl):
+				best = ctl
+		n = n.get_parent()
+	return best
+
+
+## Tutorial click-blockers, spotlight strips, rail veils: big STOP, no dialog.
+func _is_non_modal_shield(c: Control) -> bool:
+	if bool(c.get_meta("key_not_modal", false)):
+		return true
+	## Defensive: unmarked ColorRect strips under TutorialGuide (legacy trees).
+	if c is ColorRect and not _owns_modal_controls(c):
+		var n: Node = c.get_parent()
+		while n != null:
+			var scr: Script = n.get_script() as Script
+			if scr != null and str(scr.resource_path).ends_with("tutorial_guide.gd"):
+				return true
+			n = n.get_parent()
+	return false
+
+
+## True when this control is (or contains) something a modal would number.
+func _owns_modal_controls(c: Control) -> bool:
+	if bool(c.get_meta("key_space", false)) or bool(c.get_meta("key_give", false)):
+		return true
+	if c is BaseButton:
+		return not (c as BaseButton).disabled
+	if c is LineEdit:
+		return (c as LineEdit).editable
+	if c is TextEdit:
+		return (c as TextEdit).editable
+	return _has_keyable_descendant(c)
+
+
+func _has_keyable_descendant(n: Node) -> bool:
+	for k in n.get_children():
+		if k is Control:
+			var child := k as Control
+			if not child.visible:
+				continue
+			if child is BaseButton and not (child as BaseButton).disabled:
+				return true
+			if child is LineEdit and (child as LineEdit).editable:
+				return true
+			if child is TextEdit and (child as TextEdit).editable:
+				return true
+			if bool(child.get_meta("key_give", false)) or bool(child.get_meta("key_space", false)):
+				return true
+			if child.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND:
+				var area: float = rect_of(child).get_area()
+				if area > 0.0 and area <= _screen.get_area() * BACKDROP:
+					if not child.gui_input.get_connections().is_empty() or child.has_method("_gui_input"):
+						return true
+		if _has_keyable_descendant(k):
+			return true
+	return false
 
 
 ## A point on `c` where a click would land on it, or INF when something covers it.

@@ -355,7 +355,8 @@ func refresh_targets() -> void:
 	if fight.on_board():
 		_board = fight.owns(_scan.top_at(main.wheel_view.hub_center_global())) \
 				and fight.owns(_scan.top_at(main.hotbar_wrap.get_global_rect().get_center()))
-	## A blocking overlay owns the keys: fight board numbers stay off while it is up.
+	## A real modal owns the keys (welcome / settings / choice). Tutorial click
+	## shields are not modals — board numbers stay on for B10.2 Sai and friends.
 	if _scan.blocking_root() != null:
 		_board = false
 	var out: Array = []

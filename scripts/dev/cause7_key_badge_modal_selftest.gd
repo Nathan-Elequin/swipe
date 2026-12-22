@@ -2,6 +2,8 @@ extends SceneTree
 ## Cause 7 — key badges stay on the topmost modal; none float in empty black space.
 ## Nathan welcome (playtest_intro): only Skip / Next get 1 / 2. Behind-modal hub
 ## buttons and SubViewport title preview buttons get nothing.
+## Tutorial combat beat (B10.2-style): click-blocker / spotlight strips must NOT
+## count as a modal — fight-board style hand cards still get numbered badges.
 ## With no modal, normal clickable controls still receive badges.
 ## Run: godot --headless --path . --script res://scripts/dev/cause7_key_badge_modal_selftest.gd
 ## Expect: CAUSE7_KEY_BADGE_MODAL_OK
@@ -10,6 +12,7 @@ const OK_MARK := "CAUSE7_KEY_BADGE_MODAL_OK"
 const FAIL_MARK := "CAUSE7_KEY_BADGE_MODAL_FAIL"
 const SCAN := preload("res://scripts/keys/key_scan.gd")
 const INTRO := preload("res://scripts/playtest_intro.gd")
+const GUIDE := preload("res://scripts/tutorial_guide.gd")
 const VIEW := Vector2(1680.0, 1040.0)
 
 
@@ -24,6 +27,7 @@ func _run() -> void:
 	var rows: Array = []
 
 	failed = await _check_intro_modal(rows, failed) or failed
+	failed = await _check_tutorial_combat_beat(rows, failed) or failed
 	failed = await _check_open_play(rows, failed) or failed
 	failed = _check_source(rows, failed) or failed
 
@@ -159,6 +163,84 @@ func _check_intro_modal(rows: Array, failed: bool) -> bool:
 	return failed
 
 
+func _check_tutorial_combat_beat(rows: Array, failed: bool) -> bool:
+	## B10.2 Sai regression: TutorialGuide's four STOP click-shields cover most of
+	## the screen during an armed wait, but they are not a modal dialog. KeyPlay
+	## must keep fight-board numbering (hand 1–5) instead of clearing _board.
+	var host: Window = get_root()
+	var board := Control.new()
+	board.name = "FakeFightBoard"
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(board)
+	var hole := Rect2(480, 760, 360, 240)
+	var sai := _mk_btn(board, "Sai", Vector2(520, 820), Vector2(100, 140))
+	sai.name = "ItemSai"
+	sai.set_meta("key_give", true)
+	var shield := _mk_btn(board, "Shield", Vector2(640, 820), Vector2(100, 140))
+	shield.name = "ItemShield"
+	shield.set_meta("key_give", true)
+	var flail := _mk_btn(board, "Flail", Vector2(760, 820), Vector2(100, 140))
+	flail.name = "ItemFlail"
+	flail.set_meta("key_give", true)
+
+	var tut = GUIDE.new()
+	tut.name = "TutorialGuide"
+	host.add_child(tut)
+	tut.setup(null, null)
+	## Armed item wait: _layout → _place_dims carves a hole from _spots so the
+	## hand stays clickable under STOP click-shields (B10.2 Sai).
+	tut.wait = "item"
+	tut.set("_spots", [hole])
+	tut.visible = true
+	await process_frame
+	await process_frame
+
+	var dims: Array = tut.get("_dim") as Array
+	failed = _check(rows, failed, "tut.has_four_dims",
+		dims != null and dims.size() == 4, "size=%s" % str(dims.size() if dims != null else -1)) or failed
+	var stop_dims := 0
+	if dims != null:
+		for i in range(dims.size()):
+			var d: Control = dims[i] as Control
+			failed = _check(rows, failed, "tut.dim_%d_not_modal_meta" % i,
+				bool(d.get_meta("key_not_modal", false))) or failed
+			if d.visible and d.mouse_filter == Control.MOUSE_FILTER_STOP \
+					and SCAN.rect_of(d).get_area() > VIEW.x * VIEW.y * 0.05:
+				stop_dims += 1
+	failed = _check(rows, failed, "tut.has_large_stop_shields",
+		stop_dims >= 1, "stop_dims=%d" % stop_dims) or failed
+
+	var scan = SCAN.new()
+	var hits: Array = scan.run(host, Rect2(Vector2.ZERO, VIEW), null)
+	var block: Control = scan.blocking_root()
+	failed = _check(rows, failed, "tut.no_blocking_root",
+		block == null, str(block)) or failed
+
+	var nodes: Array = hits.map(func(t): return t.node)
+	failed = _check(rows, failed, "tut.has_sai_badge_target", nodes.has(sai)) or failed
+	failed = _check(rows, failed, "tut.has_shield_badge_target", nodes.has(shield)) or failed
+	failed = _check(rows, failed, "tut.has_flail_badge_target", nodes.has(flail)) or failed
+	failed = _check(rows, failed, "tut.at_least_three_handish",
+		hits.size() >= 3, "got=%d" % hits.size()) or failed
+
+	## Full-screen continue shield still must not register as a modal (KeyPlay
+	## would clear _board). Reachability of covered cards is a separate concern.
+	tut.wait = "continue"
+	tut.set("_spots", [])
+	await process_frame
+	await process_frame
+	var scan2 = SCAN.new()
+	scan2.run(host, Rect2(Vector2.ZERO, VIEW), null)
+	failed = _check(rows, failed, "tut.full_shield_no_blocking_root",
+		scan2.blocking_root() == null, str(scan2.blocking_root())) or failed
+
+	tut.queue_free()
+	board.queue_free()
+	await process_frame
+	return failed
+
+
 func _check_open_play(rows: Array, failed: bool) -> bool:
 	var host: Window = get_root()
 	var room := Control.new()
@@ -192,12 +274,21 @@ func _check_open_play(rows: Array, failed: bool) -> bool:
 func _check_source(rows: Array, failed: bool) -> bool:
 	var scan_src := FileAccess.get_file_as_string("res://scripts/keys/key_scan.gd")
 	var play_src := FileAccess.get_file_as_string("res://scripts/keys/key_play.gd")
+	var tut_src := FileAccess.get_file_as_string("res://scripts/tutorial_guide.gd")
 	failed = _check(rows, failed, "src.skips_nested_viewport",
 		scan_src.find("n is Viewport") >= 0) or failed
 	failed = _check(rows, failed, "src.has_blocking_root",
 		scan_src.find("func blocking_root") >= 0) or failed
+	failed = _check(rows, failed, "src.modal_owner_climb",
+		scan_src.find("func _modal_owner") >= 0) or failed
+	failed = _check(rows, failed, "src.non_modal_shield",
+		scan_src.find("key_not_modal") >= 0 and scan_src.find("func _is_non_modal_shield") >= 0) or failed
+	failed = _check(rows, failed, "src.owns_modal_controls",
+		scan_src.find("func _owns_modal_controls") >= 0) or failed
 	failed = _check(rows, failed, "src.play_clears_board_on_modal",
 		play_src.find("blocking_root()") >= 0) or failed
+	failed = _check(rows, failed, "src.tut_dims_marked_not_modal",
+		tut_src.find("key_not_modal") >= 0) or failed
 	return failed
 
 
