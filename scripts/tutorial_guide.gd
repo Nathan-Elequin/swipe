@@ -152,7 +152,9 @@ func setup(art, p_sfx = null) -> void:
 	for _i in range(4):
 		var d := ColorRect.new()
 		## Block world clicks during Nib continue; holes open only for armed waits.
+		## Not a KeyPlay modal — fight-board 1–5 badges must stay live (B10.2 Sai).
 		d.mouse_filter = Control.MOUSE_FILTER_STOP
+		d.set_meta("key_not_modal", true)
 		d.color = Color(0, 0, 0, 0)
 		d.visible = true
 		add_child(d)
