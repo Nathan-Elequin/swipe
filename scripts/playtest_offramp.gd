@@ -96,6 +96,8 @@ func setup() -> void:
 	name = "playtest_offramp"
 	add_to_group("playtest_offramp")
 	add_to_group("playtest_feedback") ## blocks F2 / Space / M via PlaytestUx.feedback_open
+	## Opt-in for key_scan / ModalDim — milestone offramp is a real modal.
+	add_to_group("key_modal")
 	_build()
 
 

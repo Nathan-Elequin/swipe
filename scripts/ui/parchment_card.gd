@@ -45,6 +45,8 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 	z_index = 300
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	## Every parchment pop-up is a real modal (What's new, Will reveal, death ask, …).
+	add_to_group("key_modal")
 
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.62)
