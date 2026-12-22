@@ -3,7 +3,7 @@ id: REQ-20261222-nib-dialog-fit
 status: open
 priority: high
 pr: 853
-tip_sha: 455f3c8ec
+tip_sha: 3c2ad1805
 branch: cursor/nib-dialog-box-fit-d23c
 created: 2026-12-22T03:00:00Z
 created_by: cursor-cloud
