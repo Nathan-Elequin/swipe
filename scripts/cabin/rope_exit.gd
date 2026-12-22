@@ -42,7 +42,12 @@ var _hero: AnimatedSprite2D
 var _headline: FitLabelBox
 var _sub: FitLabelBox
 var _title_band: ColorRect
+## Emergency Exit board — hidden at rest; shown on ladder hover/focus only.
 var _sign: NinePatchRect
+## Soup-pot joke board — hidden at rest; shown on pot hover/focus only.
+var _soup_sign: NinePatchRect
+## False in Endless (no ladder home). Gates whether the exit sign may reveal.
+var _exit_sign_armed: bool = true
 var _peek_btn: FitButton
 var _hatch_hit: Control
 var _gate_hit: Control
@@ -687,6 +692,8 @@ func hide_exit() -> void:
 	if soup:
 		soup.cancel()
 	_hide_exit_tip()
+	_reveal_exit_sign(false)
+	_reveal_soup_sign(false)
 	_clear_loot()
 	_hide_nib()
 	_kill_climb_hot_tw()
@@ -1077,44 +1084,90 @@ func _build_chrome() -> void:
 	)
 	_next_carry.visible = false
 	add_child(_next_carry)
+	## Thin-out lock (2026-12-22): wall joke / exit plaques stay off until the matching
+	## prop is hovered or focused. They are not in `_chrome`, so set_chrome_visible
+	## cannot flash them back on. Boss preview remains the one permanent wall board.
 	_sign = _hang_sign("rope.sign", EXIT_SIGN, 26)
-	_hang_sign("soup.sign", SOUP_SIGN, 24)
+	_soup_sign = _hang_sign("soup.sign", SOUP_SIGN, 24)
 	# Option A: Climb/Delve chrome planks removed. Hotspots on ladder + gate drive exits.
 	_peek_btn = null
 
 
-## A wooden sign with one line of copy. Returns the board.
+## A wooden sign with one line of copy. Returns the board (starts hidden).
 func _hang_sign(key: String, r: Rect2, font_px: int) -> NinePatchRect:
 	var board: NinePatchRect = KIT.ui_nine("rope/rope_sign_9.png", 24, 24, 24, 28)
 	KIT.apply_rect(board, r, 5)
+	board.visible = false
 	add_child(board)
-	_chrome.append(board)
 	var lab: FitLabelBox = KIT.fit_label(
 		key, Rect2(r.position + Vector2(20, 18), r.size - Vector2(40, 40)), font_px, 20, 5,
 		KIT.INK, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 10
 	)
+	lab.visible = false
 	add_child(lab)
-	_chrome.append(lab)
 	board.set_meta("lab", lab)
 	return board
 
 
+## Endless clears the arm so the exit plaque never reveals. Campaign arms it for hover.
 func _set_exit_sign_visible(on: bool) -> void:
+	_exit_sign_armed = on
+	if not on:
+		_reveal_exit_sign(false)
+
+
+## Show / hide Grandpa's Emergency Exit plaque (ladder hover/focus).
+func _reveal_exit_sign(on: bool) -> void:
 	if _sign == null:
 		return
-	_sign.visible = on
-	(_sign.get_meta("lab") as Control).visible = on
+	var show := on and _exit_sign_armed
+	_sign.visible = show
+	var lab: Control = _sign.get_meta("lab") as Control
+	if lab:
+		lab.visible = show
+
+
+## Show / hide the soup-pot joke plaque (pot hover/focus). Called from soup_pot.
+func _reveal_soup_sign(on: bool) -> void:
+	if _soup_sign == null:
+		return
+	_soup_sign.visible = on
+	var lab: Control = _soup_sign.get_meta("lab") as Control
+	if lab:
+		lab.visible = on
+
+
+## Wall plaques currently visible (for thin-out selftests). Excludes the room header.
+func permanent_wall_boards_visible() -> Array:
+	var out: Array = []
+	if _sign != null and _sign.visible:
+		out.append("exit_sign")
+	if _soup_sign != null and _soup_sign.visible:
+		out.append("soup_sign")
+	if soup != null:
+		var vitals_on := false
+		if soup.get("_vitals_sign") != null and bool(soup._vitals_sign.visible):
+			vitals_on = true
+		elif soup.get("_vitals") != null and bool(soup._vitals.visible):
+			vitals_on = true
+		if vitals_on:
+			out.append("vitals")
+		if soup.get("_bosses") != null and bool(soup._bosses.visible):
+			out.append("bosses")
+	return out
 
 
 func _build_hover_tip() -> void:
 	# Same parchment look as cabin hover tags / map tip. Title + body as two lines.
+	## TextLegibility floors: tip body stays at least FLOOR_BODY; title at FLOOR_MAP_TIP.
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
 	_hover_tip = KIT.fit_label(
 		"",
 		Rect2(0, 0, 360, 72),
-		24,
-		18,
+		maxi(24, LEG.FLOOR_MAP_TIP),
+		maxi(18, LEG.FLOOR_BODY),
 		5,
-		KIT.INK,
+		LEG.DARK_INK,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		VERTICAL_ALIGNMENT_CENTER,
 		40
@@ -1202,18 +1255,30 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 	hit.name = node_name
 	KIT.apply_rect(hit, r, z)
 	hit.mouse_filter = Control.MOUSE_FILTER_STOP
+	hit.focus_mode = Control.FOCUS_ALL
 	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hit.mouse_entered.connect(func() -> void:
 		hover.call(true, hit)
 	)
 	hit.mouse_exited.connect(func() -> void:
-		hover.call(false, hit)
+		## Keep tip/sign up when the pointer leaves but keyboard focus stays here.
+		if not hit.has_focus():
+			hover.call(false, hit)
+	)
+	hit.focus_entered.connect(func() -> void:
+		hover.call(true, hit)
+	)
+	hit.focus_exited.connect(func() -> void:
+		## Keep tip/sign up when focus leaves but the pointer is still over the hit.
+		if not hit.get_global_rect().has_point(hit.get_global_mouse_position()):
+			hover.call(false, hit)
 	)
 	hit.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and not _busy and not _interrupt_open:
 			if _input_blocked():
 				return
 			_hide_exit_tip()
+			_reveal_exit_sign(false)
 			action.call()
 	)
 	add_child(hit)
@@ -1349,6 +1414,8 @@ func _set_climb_hot(on: bool, hit: Control = null) -> void:
 		_ladder_hover.visible = on
 		_ladder_hover.modulate = HOT_MOD if on else HOT_IDLE
 	_set_ladder_sway(on)
+	## Emergency Exit plaque rides the ladder hover/focus — off when the pointer leaves.
+	_reveal_exit_sign(on)
 	if on:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
