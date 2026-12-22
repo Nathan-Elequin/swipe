@@ -101,6 +101,8 @@ func setup() -> void:
 	add_to_group("playtest_victory")
 	add_to_group("playtest_feedback") ## blocks F2 / Space / M
 	add_to_group("playtest_offramp") ## same hotkey gate as offramp
+	## Opt-in for key_scan / ModalDim — victory / claim sheet is a real modal.
+	add_to_group("key_modal")
 	_load_links()
 	_build()
 

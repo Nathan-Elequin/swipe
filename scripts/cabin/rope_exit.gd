@@ -166,6 +166,9 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	z_index = 80
 	visible = false
+	name = "RopeExit"
+	## Rest-room signs / chrome — ModalDim drops alpha while a modal is open.
+	add_to_group("modal_dim_bg")
 	var bg := TextureRect.new()
 	bg.name = "CavernBg"
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

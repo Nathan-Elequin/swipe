@@ -41,6 +41,7 @@ const CHEER_RULES := preload("res://scripts/cheer_rules.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
+const MODAL_DIM := preload("res://scripts/ui/modal_dim.gd")
 const TOUCH := preload("res://scripts/ui/touch_assist.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
@@ -657,6 +658,8 @@ var rules_btn: Button
 var rules_card = null
 ## Keyboard play: see scripts/keys/key_play.gd.
 var key_play = null
+## Dim HUD / signs while any visible `key_modal` is open. See scripts/ui/modal_dim.gd.
+var modal_dim = null
 var whats_new_card = null
 var nickname_card = null
 ## The outing in hand: a running tally from the first step to the trip home (or the
@@ -1196,6 +1199,9 @@ func _ready() -> void:
 	key_play.setup(self)
 	add_child(key_play.make_tail())
 	move_child(get_node("KeyPlayTail"), 0)
+	modal_dim = MODAL_DIM.new()
+	add_child(modal_dim)
+	modal_dim.setup(self)
 	## Phones and tablets: tap to read, hold for exact numbers, wider small buttons.
 	var touch = TOUCH.new()
 	touch.main = self
@@ -12103,6 +12109,7 @@ func _will_scroll():
 		will_strip = WILL_STRIP.new()
 		add_child(will_strip)
 		will_strip.setup()
+		will_strip.add_to_group(MODAL_DIM.DIM_GROUP)
 		_will_seen = int(_will_now().get("points", 0))
 	return will_strip
 
@@ -13431,6 +13438,8 @@ func _build_playtest() -> void:
 	playtest_goal_icon = PLAYTEST_GOAL_ICON.new()
 	goal_layer.add_child(playtest_goal_icon)
 	playtest_goal_icon.setup()
+	## High CanvasLayer (220) — must modulate while a modal is open (modal_dim).
+	playtest_goal_icon.add_to_group(MODAL_DIM.DIM_GROUP)
 	playtest_offramp = PLAYTEST_OFFRAMP.new()
 	add_child(playtest_offramp)
 	playtest_offramp.setup()
@@ -13450,6 +13459,7 @@ func _build_playtest() -> void:
 	playtest_fab = _pill(PLAYER_COPY.text("playtest.feedback", "Feedback"), Color("3a3220"), Color("e8c36a"), func() -> void: _open_playtest_comment("", ""))
 	playtest_fab.process_mode = Node.PROCESS_MODE_ALWAYS
 	playtest_fab.z_index = 120
+	playtest_fab.add_to_group(MODAL_DIM.DIM_GROUP)
 	playtest_fab.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	playtest_fab.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	playtest_fab.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -13468,6 +13478,7 @@ func _build_playtest() -> void:
 	playtest_voice.add_theme_constant_override("outline_size", 2)
 	playtest_voice.z_index = 120
 	playtest_voice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	playtest_voice.add_to_group(MODAL_DIM.DIM_GROUP)
 	## SPI-7: bottom-left, above the hotbar / corner chrome (anchors, not top-left under slain).
 	_layout_playtest_voice_for_goal()
 	add_child(playtest_voice)

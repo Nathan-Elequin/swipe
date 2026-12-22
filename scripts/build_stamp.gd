@@ -42,6 +42,8 @@ static func attach(parent: Node) -> void:
 	label.offset_top = 4.0
 	label.offset_right = -8.0
 	label.offset_bottom = 22.0
+	## CanvasLayer 200 — ModalDim modulates the label while a modal is open.
+	label.add_to_group("modal_dim_bg")
 	canvas.add_child(label)
 	## Only the authors see it in the corner (Nathan, 2026-12-20). Feedback notes and
 	## play records still carry the number: they read text(), not this label.

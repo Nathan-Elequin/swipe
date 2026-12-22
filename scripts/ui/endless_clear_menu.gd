@@ -58,6 +58,8 @@ func _ready() -> void:
 	_lock = Control.new()
 	_lock.name = "Lock"
 	_lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	## Opt-in for key_scan / ModalDim — Endless clear celebration is a real modal.
+	_lock.add_to_group("key_modal")
 	_lock.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_lock)
 	_shake_host = Control.new()
