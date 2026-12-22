@@ -33,6 +33,8 @@ func _ready() -> void:
 	top_level = true
 	visible = false
 	set_process(false)
+	## Opt-in for key_scan / ModalDim — unlock / reward reveal is a real modal.
+	add_to_group("key_modal")
 	_build()
 
 

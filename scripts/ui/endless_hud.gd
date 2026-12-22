@@ -22,6 +22,8 @@ func _ready() -> void:
 	root.name = "Root"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Background Endless plaque — ModalDim drops alpha while a modal is open.
+	root.add_to_group("modal_dim_bg")
 	add_child(root)
 	if ResourceLoader.exists("res://assets/ui/endless/endless_plaque.png"):
 		var plaque := TextureRect.new()

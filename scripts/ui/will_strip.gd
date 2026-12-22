@@ -58,6 +58,8 @@ func setup() -> void:
 	position = Vector2(AWAY_X, DOCKS["fight"].y)
 	visible = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	## Background HUD — ModalDim drops alpha while any `key_modal` is open.
+	add_to_group("modal_dim_bg")
 	if ResourceLoader.exists(SEAL):
 		_seal_tex = load(SEAL) as Texture2D
 		_gold_tex = gold_seal()

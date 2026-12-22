@@ -37,6 +37,8 @@ func setup() -> void:
 	z_index = 132
 	visible = false
 	name = "playtest_tier_list"
+	## Opt-in for key_scan / ModalDim — tier ranking sheet is a real modal.
+	add_to_group("key_modal")
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 28)

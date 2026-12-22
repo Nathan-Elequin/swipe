@@ -55,6 +55,9 @@ func setup() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
 	layout_corner()
+	## Lives on CanvasLayer 220 (above default-canvas modals). ModalDim modulates this
+	## while any `key_modal` is open so the goal box does not sit bright over the pop-up.
+	add_to_group("modal_dim_bg")
 	_build()
 
 
