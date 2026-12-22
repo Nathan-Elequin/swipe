@@ -4,6 +4,11 @@ extends RefCounted
 ## pointing-hand cursor and listens for clicks, and a click on it would really reach it
 ## (nothing is covering it). New screens therefore work by keyboard with no extra code.
 ##
+## When a full-screen blocking overlay is open (Nathan welcome, commitment picker, pause,
+## settings, choice pop-up, and the like), only controls under that topmost overlay get
+## keys — nothing behind the dimmer, and nothing inside a nested SubViewport whose
+## buttons are not actually on the main canvas.
+##
 ## Optional metas a control may carry:
 ##   key_skip   true   never give it a key
 ##   key_minor  true   reachable with Tab, but gets no letter (many small things)
@@ -32,6 +37,14 @@ func run(root: Node, screen: Rect2, skip: Node = null) -> Array:
 	_walk(root, 0, screen, 1.0, false, skip)
 	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.layer < b.layer if a.layer != b.layer else a.n < b.n)
+	## Topmost opaque modal / dimmer owns the keyboard: ignore everything behind it.
+	var block: Control = blocking_root()
+	if block != null:
+		var scoped: Array = []
+		for c in found:
+			if is_instance_valid(c) and (c == block or block.is_ancestor_of(c)):
+				scoped.append(c)
+		found = scoped
 	var out: Array = []
 	for c in found:
 		## A clickable box that holds real buttons is not itself the choice.
@@ -45,7 +58,11 @@ func run(root: Node, screen: Rect2, skip: Node = null) -> Array:
 
 
 func _walk(n: Node, layer: int, clip: Rect2, alpha: float, inside: bool, skip: Node) -> void:
-	if n == skip or (n is Window and n != n.get_tree().root):
+	if n == skip:
+		return
+	## Nested viewports (SubViewport title previews, extra Windows) are not the main
+	## canvas — walking them painted key badges on empty black space beside modals.
+	if n is Viewport and n != n.get_tree().root:
 		return
 	if n is CanvasLayer:
 		if not (n as CanvasLayer).visible:
@@ -78,6 +95,9 @@ func _clickable(c: Control) -> bool:
 	var r := rect_of(c)
 	if r.size.x < 6.0 or r.size.y < 6.0 or r.get_area() > _screen.get_area() * BACKDROP:
 		return false
+	## Off-screen or clipped-to-nothing: never a key target.
+	if not _screen.intersects(r):
+		return false
 	if c is BaseButton:
 		return not (c as BaseButton).disabled
 	if c is LineEdit:
@@ -89,6 +109,20 @@ func _clickable(c: Control) -> bool:
 	if c.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND:
 		return false
 	return not c.gui_input.get_connections().is_empty() or c.has_method("_gui_input")
+
+
+## Topmost full-screen STOP control (modal / dimmer), or null when play is open.
+func blocking_root() -> Control:
+	for i in range(hits.size() - 1, -1, -1):
+		var c: Control = hits[i].c
+		if not is_instance_valid(c):
+			continue
+		if c.mouse_filter != Control.MOUSE_FILTER_STOP:
+			continue
+		var r := rect_of(c)
+		if r.get_area() > _screen.get_area() * BACKDROP:
+			return c
+	return null
 
 
 ## A point on `c` where a click would land on it, or INF when something covers it.

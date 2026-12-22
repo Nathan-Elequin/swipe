@@ -348,11 +348,16 @@ func _find(key: String) -> Dictionary:
 func refresh_targets() -> void:
 	_scan_at = Time.get_ticks_msec()
 	var screen: Rect2 = get_viewport().get_visible_rect()
+	## key_scan scopes to the topmost modal and skips nested SubViewports, so badges
+	## never float on empty space beside Nathan's welcome box (or similar overlays).
 	var all: Array = _scan.run(get_tree().root, screen, self)
 	_board = false
 	if fight.on_board():
 		_board = fight.owns(_scan.top_at(main.wheel_view.hub_center_global())) \
 				and fight.owns(_scan.top_at(main.hotbar_wrap.get_global_rect().get_center()))
+	## A blocking overlay owns the keys: fight board numbers stay off while it is up.
+	if _scan.blocking_root() != null:
+		_board = false
 	var out: Array = []
 	var taken: Array = []
 	if _board:
@@ -370,6 +375,8 @@ func refresh_targets() -> void:
 	var loose: Array = []
 	for t in all:
 		var c: Control = t.node
+		if not is_instance_valid(c) or not c.is_visible_in_tree():
+			continue
 		var claimed := false
 		for n in taken:
 			if n != null and (n == c or (n != main.wheel_view and n.is_ancestor_of(c))):
