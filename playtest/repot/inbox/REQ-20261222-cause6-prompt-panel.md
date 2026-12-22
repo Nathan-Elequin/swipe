@@ -2,6 +2,7 @@
 id: REQ-20261222-cause6-prompt-panel
 status: open
 priority: high
+tip_sha: 654dfbf4d
 branch: cursor/cause6-prompt-panel-clearance-4e04
 created: 2026-12-22T03:40:00Z
 created_by: cloud-agent
