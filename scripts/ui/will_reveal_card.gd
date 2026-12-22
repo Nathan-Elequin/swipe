@@ -6,11 +6,13 @@ extends "res://scripts/ui/parchment_card.gd"
 const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
 const VIS := preload("res://scripts/cabin/portal_visuals.gd")
-const CARD_SIZE := Vector2(1180, 560)
+## LEG / TextLegibility comes from parchment_card.gd (parent).
+const CARD_SIZE := Vector2(1180, 600)
 const STRIP := preload("res://scripts/ui/will_strip.gd")
 const STAR := "res://assets/ui/hud/new_star.png"
 const PIC := Vector2(190, 150)
-const TILE := Vector2(208, 288)
+## Cause 9: taller tile so boosted rules text wraps without clipping the rim.
+const TILE := Vector2(228, 320)
 const RANK_EDGE := {1: Color("a4683a"), 2: Color("b9c2cc"), 3: Color("e8c36a")}
 
 var _row: HBoxContainer
@@ -76,7 +78,8 @@ func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
 		_banner.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 		_banner.self_modulate = look.get("tint", Color.WHITE)
 	set_foot(where)
-	_foot.add_theme_font_size_override("font_size", 20)
+	_foot.add_theme_font_size_override("font_size", LEG.FLOOR_BUTTON_PRIMARY)
+	_foot.add_theme_color_override("font_color", LEG.DARK_INK_SOFT)
 	_btn.text = COPY.text("will.reveal.close", "Got it")
 	for c in _row.get_children():
 		_row.remove_child(c)
@@ -156,12 +159,12 @@ func _tile(c: Dictionary) -> Control:
 	sb.border_color = RANK_EDGE.get(int(c.get("rank", 1)), RANK_EDGE[1])
 	sb.set_border_width_all(4)
 	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(10)
+	sb.set_content_margin_all(12)
 	p.add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 6)
 	p.add_child(col)
-	col.add_child(_line(str(c.get("name", "")), 21, Color("f4ede3")))
+	col.add_child(_line(str(c.get("name", "")), 22, LEG.LIGHT_INK))
 	var pic := TextureRect.new()
 	pic.texture = c.get("tex", null)
 	pic.custom_minimum_size = Vector2(0, PIC.y)
@@ -170,8 +173,9 @@ func _tile(c: Dictionary) -> Control:
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	col.add_child(pic)
 	if str(c.get("stats", "")) != "":
-		col.add_child(_line(str(c["stats"]), 17, Color("e8c36a")))
-	col.add_child(_line(str(c.get("line", "")), 16, Color("d8c9ae")))
+		col.add_child(_line(str(c["stats"]), LEG.FLOOR_CARD_RULES, LEG.LIGHT_INK_GOLD))
+	## Cause 9: rules line was 16 / #d8c9ae — boost size + warm light ink.
+	col.add_child(_line(str(c.get("line", "")), LEG.FLOOR_CARD_RULES, LEG.LIGHT_INK_SOFT))
 	if ResourceLoader.exists(STAR):
 		var star := TextureRect.new()
 		star.texture = load(STAR) as Texture2D

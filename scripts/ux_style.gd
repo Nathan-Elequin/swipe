@@ -69,29 +69,31 @@ static func title_button_style(pressed: bool = false) -> StyleBoxFlat:
 static func dress_small_button(b: Button, width: float = 0.0) -> void:
 	if b == null:
 		return
-	b.custom_minimum_size = Vector2(width, 32)
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", Color("f8f2ea"))
+	## Cause 9: readable floor on compact Settings / Feedback-style chips.
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
+	b.custom_minimum_size = Vector2(width, 40)
+	b.add_theme_font_size_override("font_size", LEG.FLOOR_BUTTON)
+	b.add_theme_color_override("font_color", LEG.LIGHT_INK)
 	b.add_theme_color_override("font_hover_color", Color("ffffff"))
-	b.add_theme_color_override("font_pressed_color", Color("e8c36a"))
-	b.add_theme_color_override("font_outline_color", Color("100e0c"))
+	b.add_theme_color_override("font_pressed_color", LEG.LIGHT_INK_GOLD)
+	b.add_theme_color_override("font_outline_color", LEG.OUTLINE)
 	b.add_theme_constant_override("outline_size", 2)
 	var up := title_button_style(false)
 	up.set_border_width_all(2)
 	up.set_corner_radius_all(8)
-	up.content_margin_left = 10
-	up.content_margin_right = 10
-	up.content_margin_top = 4
-	up.content_margin_bottom = 4
+	up.content_margin_left = 12
+	up.content_margin_right = 12
+	up.content_margin_top = 6
+	up.content_margin_bottom = 6
 	var hover := up.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("2a1c14")
 	var down := title_button_style(true)
 	down.set_border_width_all(2)
 	down.set_corner_radius_all(8)
-	down.content_margin_left = 10
-	down.content_margin_right = 10
-	down.content_margin_top = 4
-	down.content_margin_bottom = 4
+	down.content_margin_left = 12
+	down.content_margin_right = 12
+	down.content_margin_top = 6
+	down.content_margin_bottom = 6
 	b.add_theme_stylebox_override("normal", up)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("focus", hover)

@@ -474,8 +474,9 @@ func setup(
 	_ability.fit_content = true
 	_ability.scroll_active = false
 	_ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ability.add_theme_font_size_override("normal_font_size", 15)
-	_ability.add_theme_font_size_override("bold_font_size", 15)
+	## Cause 9: showcase Ability starts at the card-rules floor (idle stays smaller via set_showcase).
+	_ability.add_theme_font_size_override("normal_font_size", 18)
+	_ability.add_theme_font_size_override("bold_font_size", 18)
 	_ability.add_theme_color_override("default_color", Color("f0e6d8"))
 	_ability.custom_minimum_size = Vector2(196, 0)
 	_ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1444,8 +1445,9 @@ func set_showcase(on: bool) -> void:
 		_eq.add_theme_font_size_override("normal_font_size", 16 if on else 11)
 		_eq.add_theme_font_size_override("bold_font_size", 16 if on else 11)
 	if _ability:
-		_ability.add_theme_font_size_override("normal_font_size", 15 if on else 13)
-		_ability.add_theme_font_size_override("bold_font_size", 15 if on else 13)
+		## Cause 9: reveal / draft Ability was 15/13 — boost showcase to 18, idle chip to 15.
+		_ability.add_theme_font_size_override("normal_font_size", 18 if on else 15)
+		_ability.add_theme_font_size_override("bold_font_size", 18 if on else 15)
 		_ability.visible = on and _ability.text.strip_edges() != "" and _ability.text != "[center][/center]"
 		## Draft plates keep one Ability line; never stack the Shift equation under it.
 		if on and _ability.visible and _formula_on:

@@ -218,8 +218,9 @@ func _build_chrome() -> void:
 
 	_prompt = Label.new()
 	_prompt.name = "Prompt"
-	_prompt.add_theme_font_size_override("font_size", 13)
-	_prompt.add_theme_color_override("font_color", Color("100e0c", 0.62))
+	## Cause 9: prompt was 13px / 62% alpha — bump size + opacity for crisp ink.
+	_prompt.add_theme_font_size_override("font_size", 16)
+	_prompt.add_theme_color_override("font_color", Color("3a2414", 0.92))
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -416,7 +417,7 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	var secondary := Label.new()
 	secondary.text = str(row.get("secondary", ""))
 	secondary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	secondary.add_theme_font_size_override("font_size", 15)
+	secondary.add_theme_font_size_override("font_size", 16)
 	secondary.add_theme_color_override("font_color", COL_INK)
 	secondary.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	secondary.visible = secondary.text.strip_edges() != ""

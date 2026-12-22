@@ -13457,14 +13457,17 @@ func _build_playtest() -> void:
 	if not PLAYTEST_FLAG.on():
 		return
 	playtest_fab = _pill(PLAYER_COPY.text("playtest.feedback", "Feedback"), Color("3a3220"), Color("e8c36a"), func() -> void: _open_playtest_comment("", ""))
+	## Cause 9: Feedback FAB was theme-default / tiny — lock readable floor + taller hit box.
+	const LEG_FAB := preload("res://scripts/ui/text_legibility.gd")
+	playtest_fab.add_theme_font_size_override("font_size", LEG_FAB.FLOOR_BUTTON)
 	playtest_fab.process_mode = Node.PROCESS_MODE_ALWAYS
 	playtest_fab.z_index = 120
 	playtest_fab.add_to_group(MODAL_DIM.DIM_GROUP)
 	playtest_fab.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	playtest_fab.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	playtest_fab.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	playtest_fab.offset_left = -200
-	playtest_fab.offset_top = -64
+	playtest_fab.offset_left = -220
+	playtest_fab.offset_top = -72
 	playtest_fab.offset_right = -16
 	playtest_fab.offset_bottom = -16
 	add_child(playtest_fab)
@@ -13472,9 +13475,9 @@ func _build_playtest() -> void:
 	playtest_voice.process_mode = Node.PROCESS_MODE_ALWAYS
 	playtest_voice.text = PLAYER_COPY.text("playtest.play_chip", "Right-click a Monster/Item, or press F2, to send a note.")
 	playtest_voice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	playtest_voice.add_theme_font_size_override("font_size", 13)
-	playtest_voice.add_theme_color_override("font_color", Color("d8cbb8"))
-	playtest_voice.add_theme_color_override("font_outline_color", Color("100e0c"))
+	playtest_voice.add_theme_font_size_override("font_size", LEG_FAB.FLOOR_HINT)
+	playtest_voice.add_theme_color_override("font_color", LEG_FAB.LIGHT_INK_SOFT)
+	playtest_voice.add_theme_color_override("font_outline_color", LEG_FAB.OUTLINE)
 	playtest_voice.add_theme_constant_override("outline_size", 2)
 	playtest_voice.z_index = 120
 	playtest_voice.mouse_filter = Control.MOUSE_FILTER_IGNORE

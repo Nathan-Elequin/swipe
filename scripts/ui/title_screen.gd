@@ -18,8 +18,10 @@ const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
 const FONT_REG := "res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf"
 
 const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
+const LEG := preload("res://scripts/ui/text_legibility.gd")
 const CREAM := Color("f4ede3")
-const MUTED := Color("8a7f70")
+## Cause 9: was #8a7f70 (washed on dark wood) — soft cream still secondary, still crisp.
+const MUTED := Color("e2d4bc")
 const GOLD := Color("e8c36a")
 const INK := Color("100e0c")
 
@@ -364,14 +366,15 @@ func _add_board_labels() -> void:
 	for i in range(5):
 		var pct := Label.new()
 		pct.name = "Pct_%d" % i
-		pct.position = Vector2(150 + 126 * i, 502)
-		pct.size = Vector2(40, 14)
+		pct.position = Vector2(148 + 126 * i, 500)
+		pct.size = Vector2(44, 18)
 		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pct.add_theme_font_override("font", font_semi)
-		pct.add_theme_font_size_override("font_size", 13)
+		pct.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 		pct.add_theme_color_override("font_color", GOLD)
-		pct.add_theme_constant_override("outline_size", 0)
+		pct.add_theme_color_override("font_outline_color", INK)
+		pct.add_theme_constant_override("outline_size", 2)
 		pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pct.visible = false
 		labels.add_child(pct)
@@ -379,12 +382,12 @@ func _add_board_labels() -> void:
 
 		var nm := Label.new()
 		nm.name = "Name_%d" % i
-		nm.position = Vector2(110 + 126 * i, 592)
-		nm.size = Vector2(120, 22)
+		nm.position = Vector2(108 + 126 * i, 590)
+		nm.size = Vector2(124, 26)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.add_theme_font_override("font", font_semi)
-		nm.add_theme_font_size_override("font_size", 16)
+		nm.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 		nm.add_theme_color_override("font_color", MUTED)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var key := "biome.name.%s" % SLUGS[i]
@@ -517,13 +520,10 @@ func _add_start_over() -> void:
 	_start_over.name = "StartOver"
 	_start_over.flat = true
 	_start_over.focus_mode = Control.FOCUS_ALL
-	_start_over.position = Vector2(1210, 700)
-	_start_over.size = Vector2(240, 26)
+	_start_over.position = Vector2(1210, 698)
+	_start_over.size = Vector2(240, 30)
 	_start_over.add_theme_font_override("font", _font(FONT_REG))
-	_start_over.add_theme_font_size_override("font_size", 17)
-	_start_over.add_theme_color_override("font_color", Color("9c8f7d"))
-	_start_over.add_theme_color_override("font_hover_color", CREAM)
-	_start_over.add_theme_color_override("font_focus_color", CREAM)
+	LEG.dress_hub_link(_start_over)
 	_start_over.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_start_over.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	_start_over.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -545,8 +545,8 @@ func _add_start_over() -> void:
 	_start_underline = ColorRect.new()
 	_start_underline.name = "StartOverUnderline"
 	_start_underline.color = CREAM
-	_start_underline.position = Vector2(1210, 722)
-	_start_underline.size = Vector2(240, 1)
+	_start_underline.position = Vector2(1210, 724)
+	_start_underline.size = Vector2(240, 2)
 	_start_underline.visible = false
 	_start_underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_start_underline)
@@ -559,12 +559,9 @@ func _add_replay_tutorial() -> void:
 	_replay_tut.flat = true
 	_replay_tut.focus_mode = Control.FOCUS_ALL
 	_replay_tut.position = Vector2(1210, 736)
-	_replay_tut.size = Vector2(240, 26)
+	_replay_tut.size = Vector2(240, 30)
 	_replay_tut.add_theme_font_override("font", _font(FONT_REG))
-	_replay_tut.add_theme_font_size_override("font_size", 17)
-	_replay_tut.add_theme_color_override("font_color", Color("9c8f7d"))
-	_replay_tut.add_theme_color_override("font_hover_color", CREAM)
-	_replay_tut.add_theme_color_override("font_focus_color", CREAM)
+	LEG.dress_hub_link(_replay_tut)
 	_replay_tut.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_replay_tut.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	_replay_tut.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -600,14 +597,11 @@ func _add_credits_link() -> void:
 	_credits_link.name = "CreditsLink"
 	_credits_link.flat = true
 	_credits_link.focus_mode = Control.FOCUS_ALL
-	_credits_link.position = Vector2(32, 996)
-	_credits_link.size = Vector2(160, 28)
+	_credits_link.position = Vector2(32, 994)
+	_credits_link.size = Vector2(180, 32)
 	_credits_link.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_credits_link.add_theme_font_override("font", _font(FONT_REG))
-	_credits_link.add_theme_font_size_override("font_size", 17)
-	_credits_link.add_theme_color_override("font_color", Color("9c8f7d"))
-	_credits_link.add_theme_color_override("font_hover_color", CREAM)
-	_credits_link.add_theme_color_override("font_focus_color", CREAM)
+	LEG.dress_hub_link(_credits_link)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		_credits_link.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	_credits_link.text = COPY.text("title.menu.credits", "Credits")
@@ -862,7 +856,7 @@ func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_entered.png" % full)
 			pct_l.visible = true
 			pct_l.text = "%d%%" % pct
-			pct_l.add_theme_font_size_override("font_size", 11 if pct >= 100 else 13)
+			pct_l.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 			name_l.add_theme_color_override("font_color", CREAM)
 			_apply_cleared_emblem(i, slug, false)
 			_set_twinkles(i, false)

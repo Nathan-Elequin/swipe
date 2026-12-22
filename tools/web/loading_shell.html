@@ -58,8 +58,9 @@ body {
 }
 
 #load-sub {
-	font-size: clamp(13px, 2vw, 18px);
-	color: #a89878;
+	/* Cause 9: tagline was tiny/faint — bump size + warm cream ink */
+	font-size: clamp(16px, 2.4vw, 22px);
+	color: #e2d4bc;
 	margin: 0 1rem 2.2em;
 	text-align: center;
 	font-style: italic;
@@ -120,10 +121,11 @@ body {
 }
 
 #load-bar {
+	/* Cause 9: thicker bar for phone + desktop */
 	width: min(560px, 86vw);
-	height: 16px;
+	height: 22px;
 	background: #100e0c;
-	border: 2px solid #5a4a32;
+	border: 2px solid #e2d4bc;
 	border-radius: 9px;
 	overflow: hidden;
 }
@@ -149,13 +151,14 @@ body {
 }
 
 #load-num {
+	/* Cause 9: progress labels crisp on dark wood */
 	width: min(560px, 86vw);
-	margin-top: 8px;
+	margin-top: 10px;
 	display: flex;
 	justify-content: space-between;
 	font-family: Verdana, Arial, sans-serif;
-	font-size: 13px;
-	color: #a89878;
+	font-size: 16px;
+	color: #e2d4bc;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -307,7 +310,8 @@ body {
 }
 
 #load-bar {
-	height: 30px;
+	/* Cause 9: thicker painted trough */
+	height: 36px;
 	box-sizing: border-box;
 	background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApAAAAAUCAYAAAA6Cw23AAAAmUlEQVR42u3doRJAUBCGUddsMEbaKHn/p/IEokrWLsWGc5pmfuWbLdqayzUAAECn0QQAAAhIAAAEJAAAAhIAAAEJAICABAAAAQkAwFdR/QW3nB/P+3H6avazn/3sh/3sZ78fuUACACAgAQAQkAAAFNH8CxsAgDdcIAEAEJAAAAhIAACKiJzCCgAAdHOBBABAQAIAICABACjiBqL7GrfWAfjPAAAAAElFTkSuQmCC) center / 100% 100% no-repeat;
 	border: 3px solid #100e0c;
