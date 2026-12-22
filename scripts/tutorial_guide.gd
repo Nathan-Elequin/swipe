@@ -22,7 +22,9 @@ const DIM_FADE_CLOSE_S := 0.14
 ## Above the fight portrait and the monster callout (both sit later in the tree
 ## on the default layer, so they used to take the click even though Nib is drawn
 ## on top). Stays under defeat spotlight (95), slash (128), and the dev stamp.
-const TALK_LAYER := 20
+## Above wheel _draw name tags / ability cards (default canvas) and mid HUD.
+## Was 20; B42 still read Harpy labels through/over the plate at that layer.
+const TALK_LAYER := 100
 
 var step: int = -1
 var wait: String = ""
@@ -233,33 +235,22 @@ func _build_talk(art) -> void:
 	_talk.z_as_relative = false
 	_talk.z_index = 190
 	_talk.custom_minimum_size = Vector2(TALK_W, 0)
-	var skin: Texture2D = art.ui.get("panel_beige", null) if art else null
-	if skin != null:
-		var tb := StyleBoxTexture.new()
-		tb.texture = skin
-		tb.texture_margin_left = 14
-		tb.texture_margin_right = 14
-		tb.texture_margin_top = 12
-		tb.texture_margin_bottom = 14
-		tb.content_margin_left = 16
-		tb.content_margin_right = 16
-		## Extra top pad so bold/outline ascenders are not clipped by the parchment.
-		tb.content_margin_top = 16
-		tb.content_margin_bottom = 14
-		_talk.add_theme_stylebox_override("panel", tb)
-	else:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("1a1410f5")
-		sb.border_color = Color("e8c36a")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 16
-		sb.content_margin_right = 16
-		sb.content_margin_top = 16
-		sb.content_margin_bottom = 14
-		_talk.add_theme_stylebox_override("panel", sb)
+	## Fully opaque plate — panel_beige has transparent corners and the old flat
+	## fallback used alpha f5, so wheel "Harpy / Impatient" labels read through.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("efe6d4")
+	sb.border_color = Color("3a2414")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	## Extra top pad so bold/outline ascenders are not clipped by the parchment.
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 14
+	_talk.add_theme_stylebox_override("panel", sb)
 	_talk_layer.add_child(_talk)
 	var row := HBoxContainer.new()
+	row.name = "TalkRow"
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.gui_input.connect(_on_talk_gui)
 	row.add_theme_constant_override("separation", 12)
@@ -267,9 +258,10 @@ func _build_talk(art) -> void:
 	_face = TextureRect.new()
 	_face.custom_minimum_size = Vector2(64, 112)
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_face.texture_filter = TEXTURE_FILTER_NEAREST
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face.clip_contents = true
 	if not _frames.is_empty():
 		_face.texture = _frames[0]
 	row.add_child(_face)
@@ -656,8 +648,10 @@ func _sync_talk_layer() -> void:
 	if _talk_layer == null or not is_instance_valid(_talk_layer):
 		return
 	var modal := _modal_covering()
+	## Modal drops to the default canvas so authoring overlays can cover Nib — keep
+	## z high enough that wheel name tags / ability cards (z~48) stay underneath.
 	_talk_layer.layer = 0 if modal else TALK_LAYER
-	var z := 12 if modal else 190
+	var z := 200 if modal else 190
 	if _talk != null and is_instance_valid(_talk):
 		_talk.z_as_relative = false
 		_talk.z_index = z
