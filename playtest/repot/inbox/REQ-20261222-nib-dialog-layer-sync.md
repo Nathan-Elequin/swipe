@@ -3,7 +3,7 @@ id: REQ-20261222-nib-dialog-layer-sync
 status: open
 priority: high
 pr: 854
-tip_sha: 14efd0db4
+tip_sha: 88a64c3d9
 branch: cursor/nib-dialog-layer-sync-86c1
 created: 2026-12-22T03:45:00Z
 created_by: cursor-cloud
