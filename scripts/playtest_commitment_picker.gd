@@ -40,6 +40,10 @@ const PRIZE_TEXT_X := 108.0
 const PRIZE_TEXT_W := 298.0
 ## Largest first. The line drops a size until it fits the band.
 const FACE_SIZES: Array[int] = [17, 16, 15, 14]
+## Footer under the cards: Back (left) + play-data notice (right).
+## Gap clears the Pick row and the brief press bounce (+4px).
+const FOOTER_GAP := 24.0
+const NOTICE_H := 28.0
 
 var _upgrade: bool = false
 var _min_enabled: int = C.TIER_QUICK
@@ -207,7 +211,6 @@ func _build() -> void:
 	_back.name = "Back"
 	_back.flat = true
 	_back.focus_mode = Control.FOCUS_ALL
-	_back.position = Vector2(56, CARD_TOP + CARD_SIZE.y + 38.0)
 	_back.size = Vector2(250, 32)
 	_back.add_theme_font_override("font", _font(FONT_REG))
 	_back.add_theme_font_size_override("font_size", 18)
@@ -226,16 +229,17 @@ func _build() -> void:
 	add_child(_back)
 
 	## The play-data notice, with where to turn it off (Settings, "Play data").
+	## Sits in the footer band under every card / Pick button — never across them.
 	_notice = Label.new()
 	_notice.name = "PlayDataNotice"
-	_notice.position = Vector2(360, 834)
-	_notice.size = Vector2(1196, 28)
+	_notice.size = Vector2(1196, NOTICE_H)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_notice.add_theme_font_override("font", _font(FONT_REG))
 	_notice.add_theme_font_size_override("font_size", 18)
 	_notice.add_theme_color_override("font_color", COL_MUTED)
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_notice)
+	_layout_footer()
 
 
 func play_data_notice_text() -> String:
@@ -244,6 +248,43 @@ func play_data_notice_text() -> String:
 	var line := COPY.text("playtest.tier.notice.telemetry", "")
 	var how := COPY.text("playtest.tier.notice.telemetry_off", "")
 	return (line + " " + how).strip_edges()
+
+
+## Y of the footer row under the card bottoms (base layout, before focus lift).
+func footer_y() -> float:
+	return CARD_TOP + CARD_SIZE.y + FOOTER_GAP
+
+
+func _layout_footer() -> void:
+	var y: float = footer_y()
+	if _back:
+		_back.position = Vector2(56.0, y)
+	if _notice:
+		## Right side of the footer; leaves the Back control clear on the left.
+		_notice.position = Vector2(360.0, y)
+		_notice.size = Vector2(1196.0, NOTICE_H)
+
+
+func play_data_notice_rect() -> Rect2:
+	if _notice == null:
+		return Rect2()
+	return _notice.get_global_rect()
+
+
+func pick_button_rects() -> Array:
+	var out: Array = []
+	for card in _card_nodes:
+		var pick: Button = card.find_child("Pick", true, false) as Button
+		if pick:
+			out.append(pick.get_global_rect())
+	return out
+
+
+func card_rects() -> Array:
+	var out: Array = []
+	for card in _card_nodes:
+		out.append(card.get_global_rect())
+	return out
 
 
 func _make_card(spec: Dictionary, index: int) -> PanelContainer:
