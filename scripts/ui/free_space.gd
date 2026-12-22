@@ -6,11 +6,14 @@ class_name FreeSpace
 ##
 ## Rect blocks and disk blocks (Dictionary with "c" Vector2 + "r" float) are both
 ## hard avoids. Prefer candidates first; if none fit, slide then scan the view.
+## Every returned seat is clamped inside the viewport margin box — never clipped.
 
 
 const CLAMP := preload("res://scripts/ui/tooltip_clamp.gd")
 
 const GAP := 12.0
+## Extra air above the hand row so a tip border clears card-1 key badges (B20 / B23).
+const HAND_CLEAR := 10.0
 const SCAN_STEP := 28.0
 
 
@@ -24,18 +27,19 @@ static func place(vp: Vector2, sz: Vector2, candidates: Array, blocks: Array, di
 			continue
 		var fitted: Vector2 = _fit(c, sz, box, blocks, disks)
 		if fitted.x < 100000.0:
-			return fitted
+			return _ensure_in_view(fitted, sz, box)
 	var fallback := Vector2.ZERO
 	if candidates.size() > 0 and typeof(candidates[0]) == TYPE_VECTOR2:
 		fallback = candidates[0]
 	var pos: Vector2 = _clamp(fallback, sz, box)
 	pos = _slide_clear(pos, sz, box, blocks, disks)
-	if _clear(Rect2(pos, sz), blocks, disks):
-		return pos
+	if _clear(Rect2(pos, sz), blocks, disks) and _fully_in_box(Rect2(pos, sz), box):
+		return _ensure_in_view(pos, sz, box)
 	var scanned: Vector2 = _scan(vp, sz, box, blocks, disks, pos)
 	if scanned.x < 100000.0:
-		return scanned
-	return pos
+		return _ensure_in_view(scanned, sz, box)
+	## Last resort: stay on-screen even if a block cannot be cleared.
+	return _ensure_in_view(pos, sz, box)
 
 
 ## Preferred seats for a one-line lesson banner about the wheel / hand.
@@ -51,7 +55,7 @@ static func banner_candidates(vp: Vector2, sz: Vector2, hub: Vector2, rim: float
 	out.append(Vector2(vp.x - CLAMP.SAFE - sz.x, CLAMP.SAFE))
 	## Above the hand row, centered.
 	if hand.size.x >= 8.0 and hand.size.y >= 8.0:
-		out.append(Vector2(hub.x - sz.x * 0.5, hand.position.y - sz.y - GAP))
+		out.append(Vector2(hub.x - sz.x * 0.5, hand.position.y - sz.y - GAP - HAND_CLEAR))
 	return out
 
 
@@ -64,7 +68,7 @@ static func choice_candidates(vp: Vector2, sz: Vector2, starter: Rect2, hand: Re
 	## Directly above the starter (classic Look H) — only kept if FreeSpace clears disks.
 	out.append(Vector2(mid_x - sz.x * 0.5, starter.position.y - sz.y - GAP))
 	## Just above the hand, left / right of the wheel disk (side gutters).
-	var gutter_y: float = hand_top - sz.y - GAP
+	var gutter_y: float = hand_top - sz.y - GAP - HAND_CLEAR
 	out.append(Vector2(hub.x - rim - GAP - sz.x, gutter_y))
 	out.append(Vector2(hub.x + rim + GAP, gutter_y))
 	## Side gutters at mid wheel height.
@@ -78,22 +82,54 @@ static func choice_candidates(vp: Vector2, sz: Vector2, starter: Rect2, hand: Re
 
 
 ## Preferred seats for a read / hover tip near `anchor`, always offering a seat
-## above the hand row when one is known.
-static func tip_candidates(vp: Vector2, sz: Vector2, anchor: Rect2, prefer_right: bool, hand: Rect2 = Rect2()) -> Array:
+## above the hand row when one is known. `nib` (optional) is Nib's talk box —
+## when there is not enough room above it for the full tip, prefer left / hand
+## gutters instead of an above-Nib seat that would clip off the top (B29 Fangs).
+static func tip_candidates(
+	vp: Vector2,
+	sz: Vector2,
+	anchor: Rect2,
+	prefer_right: bool,
+	hand: Rect2 = Rect2(),
+	nib: Rect2 = Rect2()
+) -> Array:
 	var gap := GAP
 	var right := Vector2(anchor.end.x + gap, anchor.position.y - 8.0)
 	var left := Vector2(anchor.position.x - sz.x - gap, anchor.position.y - 8.0)
 	var above := Vector2(anchor.position.x + (anchor.size.x - sz.x) * 0.5, anchor.position.y - sz.y - gap)
 	var below := Vector2(anchor.position.x + (anchor.size.x - sz.x) * 0.5, anchor.end.y + gap)
 	var out: Array = []
+	var box: Rect2 = CLAMP.bounds(vp)
+	var hand_top: float = hand.position.y if hand.size.x >= 8.0 and hand.size.y >= 8.0 else vp.y - 8.0
+	var over_hand_y: float = hand_top - sz.y - gap - HAND_CLEAR
+	## Left-of-hand / left gutter first when Nib occupies the upper-right and a
+	## tall tip cannot sit above it without clipping (tut_B29_read).
+	var nib_blocks_right: bool = nib.size.x >= 8.0 and nib.size.y >= 8.0
+	var room_above_nib: bool = false
+	if nib_blocks_right:
+		room_above_nib = _room_above(nib, sz, box)
 	if hand.size.x >= 8.0 and hand.size.y >= 8.0:
-		var hand_top: float = hand.position.y
-		var over_hand := Vector2(anchor.get_center().x - sz.x * 0.5, hand_top - sz.y - gap)
-		out.append(over_hand)
-		out.append(Vector2(CLAMP.SAFE, hand_top - sz.y - gap))
-		out.append(Vector2(vp.x - CLAMP.SAFE - sz.x, hand_top - sz.y - gap))
+		var over_hand := Vector2(anchor.get_center().x - sz.x * 0.5, over_hand_y)
+		var left_gutter := Vector2(CLAMP.SAFE, over_hand_y)
+		var right_gutter := Vector2(vp.x - CLAMP.SAFE - sz.x, over_hand_y)
+		if nib_blocks_right and not room_above_nib:
+			## Prefer free seats to the left of Nib / above the hand, not above Nib.
+			out.append(left_gutter)
+			out.append(Vector2(nib.position.x - sz.x - gap, over_hand_y))
+			out.append(Vector2(nib.position.x - sz.x - gap, clampf(nib.position.y, box.position.y, maxf(box.position.y, box.end.y - sz.y))))
+			out.append(over_hand)
+			## Right gutter only if it does not sit under Nib's x-span.
+			if right_gutter.x + sz.x <= nib.position.x - gap:
+				out.append(right_gutter)
+		else:
+			out.append(over_hand)
+			out.append(left_gutter)
+			out.append(right_gutter)
+	## Never offer "above Nib" when the tip cannot fit between the margin and Nib.
+	if nib_blocks_right and room_above_nib:
+		out.append(Vector2(nib.position.x + (nib.size.x - sz.x) * 0.5, nib.position.y - sz.y - gap))
 	out.append(above)
-	if prefer_right:
+	if prefer_right and not (nib_blocks_right and not room_above_nib):
 		out.append(right)
 		out.append(left)
 	else:
@@ -118,18 +154,21 @@ static func clear(tip: Rect2, blocks: Array, disks: Array = []) -> bool:
 static func _fit(pos: Vector2, sz: Vector2, box: Rect2, blocks: Array, disks: Array) -> Vector2:
 	var p := _clamp(pos, sz, box)
 	var tip := Rect2(p, sz)
-	if tip.end.x > box.end.x + 0.5 or tip.end.y > box.end.y + 0.5:
-		return Vector2(INF, INF)
-	if tip.position.x < box.position.x - 0.5 or tip.position.y < box.position.y - 0.5:
+	if not _fully_in_box(tip, box):
 		return Vector2(INF, INF)
 	if not _clear(tip, blocks, disks):
+		return Vector2(INF, INF)
+	## Reject seats that only "fit" because clamp dragged them down onto a block
+	## they were trying to sit above (tall tip above Nib → clamped into Nib).
+	if absf(p.y - pos.y) > 0.5 and pos.y < box.position.y - 0.5:
 		return Vector2(INF, INF)
 	return p
 
 
 static func _slide_clear(pos: Vector2, sz: Vector2, box: Rect2, blocks: Array, disks: Array) -> Vector2:
 	var p := _clamp(pos, sz, box)
-	## Prefer sliding up / sideways off lower blocks (hand row) before sliding down.
+	## Prefer sliding sideways off upper blocks (Nib) before sliding above them —
+	## above is only valid when the full tip height fits under the top margin.
 	for b in blocks:
 		if typeof(b) != TYPE_RECT2:
 			continue
@@ -139,12 +178,18 @@ static func _slide_clear(pos: Vector2, sz: Vector2, box: Rect2, blocks: Array, d
 		var tip := Rect2(p, sz)
 		if not tip.intersects(br):
 			continue
-		var options: Array = [
-			Vector2(p.x, br.position.y - sz.y - GAP),
-			Vector2(br.position.x - sz.x - GAP, p.y),
-			Vector2(br.end.x + GAP, p.y),
-			Vector2(p.x, br.end.y + GAP),
-		]
+		var options: Array = []
+		## Sideways first when there is not enough room above this block.
+		if _room_above(br, sz, box):
+			options.append(Vector2(p.x, br.position.y - sz.y - GAP))
+		options.append(Vector2(br.position.x - sz.x - GAP, p.y))
+		options.append(Vector2(br.end.x + GAP, p.y))
+		## Sideways at a hand-clear y when the block is an upper plate (Nib).
+		if br.position.y < box.position.y + box.size.y * 0.55:
+			var side_y: float = clampf(p.y, box.position.y, maxf(box.position.y, box.end.y - sz.y))
+			options.append(Vector2(br.position.x - sz.x - GAP, side_y))
+			options.append(Vector2(br.end.x + GAP, side_y))
+		options.append(Vector2(p.x, br.end.y + GAP))
 		for opt in options:
 			var trial: Vector2 = _fit(opt, sz, box, blocks, disks)
 			if trial.x < 100000.0:
@@ -160,9 +205,9 @@ static func _slide_clear(pos: Vector2, sz: Vector2, box: Rect2, blocks: Array, d
 		if not rect_hits_disk(tip2, center, rad):
 			continue
 		var options2: Array = [
-			Vector2(center.x - sz.x * 0.5, center.y - rad - sz.y - GAP),
 			Vector2(center.x - rad - GAP - sz.x, center.y - sz.y * 0.5),
 			Vector2(center.x + rad + GAP, center.y - sz.y * 0.5),
+			Vector2(center.x - sz.x * 0.5, center.y - rad - sz.y - GAP),
 			Vector2(center.x - sz.x * 0.5, center.y + rad + GAP),
 		]
 		for opt2 in options2:
@@ -210,6 +255,23 @@ static func _clear(tip: Rect2, blocks: Array, disks: Array) -> bool:
 		if rect_hits_disk(tip, center, rad):
 			return false
 	return true
+
+
+static func _room_above(block: Rect2, sz: Vector2, box: Rect2) -> bool:
+	## True when the full tip height fits between the top margin and the block.
+	return block.position.y - GAP - sz.y >= box.position.y - 0.5
+
+
+static func _fully_in_box(tip: Rect2, box: Rect2) -> bool:
+	if tip.end.x > box.end.x + 0.5 or tip.end.y > box.end.y + 0.5:
+		return false
+	if tip.position.x < box.position.x - 0.5 or tip.position.y < box.position.y - 0.5:
+		return false
+	return true
+
+
+static func _ensure_in_view(pos: Vector2, sz: Vector2, box: Rect2) -> Vector2:
+	return _clamp(pos, sz, box)
 
 
 static func _clamp(pos: Vector2, sz: Vector2, box: Rect2) -> Vector2:
