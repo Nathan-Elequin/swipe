@@ -1,0 +1,210 @@
+extends SceneTree
+## Cause 7 — key badges stay on the topmost modal; none float in empty black space.
+## Nathan welcome (playtest_intro): only Skip / Next get 1 / 2. Behind-modal hub
+## buttons and SubViewport title preview buttons get nothing.
+## With no modal, normal clickable controls still receive badges.
+## Run: godot --headless --path . --script res://scripts/dev/cause7_key_badge_modal_selftest.gd
+## Expect: CAUSE7_KEY_BADGE_MODAL_OK
+
+const OK_MARK := "CAUSE7_KEY_BADGE_MODAL_OK"
+const FAIL_MARK := "CAUSE7_KEY_BADGE_MODAL_FAIL"
+const SCAN := preload("res://scripts/keys/key_scan.gd")
+const INTRO := preload("res://scripts/playtest_intro.gd")
+const VIEW := Vector2(1680.0, 1040.0)
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	DisplayServer.window_set_size(Vector2i(int(VIEW.x), int(VIEW.y)))
+	await process_frame
+	var failed := false
+	var rows: Array = []
+
+	failed = await _check_intro_modal(rows, failed) or failed
+	failed = await _check_open_play(rows, failed) or failed
+	failed = _check_source(rows, failed) or failed
+
+	for r in rows:
+		print(r)
+	if failed:
+		print("%s: see rows above" % FAIL_MARK)
+		quit(1)
+	else:
+		print(OK_MARK)
+		quit(0)
+
+
+func _check(rows: Array, failed: bool, name: String, ok: bool, detail: String = "") -> bool:
+	rows.append("%s %s%s" % [
+		"PASS" if ok else "FAIL",
+		name,
+		(": " + detail) if (not ok and detail != "") else "",
+	])
+	return failed or not ok
+
+
+func _mk_btn(parent: Node, text: String, pos: Vector2, sz: Vector2 = Vector2(120, 44)) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = sz
+	b.custom_minimum_size = sz
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	parent.add_child(b)
+	return b
+
+
+func _check_intro_modal(rows: Array, failed: bool) -> bool:
+	var host: Window = get_root()
+	## Behind-modal hub chrome — must NOT receive keys while the welcome box is up.
+	var hub := Control.new()
+	hub.name = "FakeHub"
+	hub.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hub.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(hub)
+	var behind_a := _mk_btn(hub, "Brand New", Vector2(1400, 200))
+	var behind_b := _mk_btn(hub, "Continue", Vector2(1400, 280))
+	var behind_c := _mk_btn(hub, "Feedback", Vector2(1400, 900))
+
+	var intro = INTRO.new()
+	host.add_child(intro)
+	intro.setup(null, null, null, null)
+	await process_frame
+	intro.open_intro()
+	## Beat 0: Skip + Next only (Back is hidden).
+	await process_frame
+	await process_frame
+	intro.call("_place_talk")
+	await process_frame
+
+	var skip: Button = intro.get("_skip") as Button
+	var next: Button = intro.get("_go") as Button
+	var back: Button = intro.get("_back") as Button
+	failed = _check(rows, failed, "intro.visible", intro.visible) or failed
+	failed = _check(rows, failed, "intro.skip_next",
+		skip != null and next != null and skip.visible and next.visible) or failed
+	failed = _check(rows, failed, "intro.back_hidden",
+		back != null and not back.visible) or failed
+
+	## Title preview SubViewport still exists with live title buttons — must not leak.
+	var sv: SubViewport = intro.find_child("IntroPreviewViewport", true, false) as SubViewport
+	failed = _check(rows, failed, "intro.has_subviewport", sv != null) or failed
+	var title_btns := 0
+	if sv != null:
+		title_btns = _count_buttons(sv)
+	failed = _check(rows, failed, "intro.subviewport_has_buttons",
+		title_btns >= 1, "count=%d" % title_btns) or failed
+
+	var scan = SCAN.new()
+	var screen := Rect2(Vector2.ZERO, VIEW)
+	var hits: Array = scan.run(host, screen, null)
+	await process_frame
+
+	var block: Control = scan.blocking_root()
+	failed = _check(rows, failed, "modal.blocking_root_is_intro",
+		block == intro, str(block)) or failed
+
+	var nodes: Array = []
+	var keys_by_text := {}
+	for t in hits:
+		var c: Control = t.node
+		nodes.append(c)
+		keys_by_text[str(c.text) if c is BaseButton else c.name] = true
+
+	failed = _check(rows, failed, "modal.only_two_targets",
+		hits.size() == 2, "got=%d names=%s" % [hits.size(), str(nodes.map(func(n): return n.name if n is Node else "?"))]) or failed
+	failed = _check(rows, failed, "modal.has_skip", nodes.has(skip)) or failed
+	failed = _check(rows, failed, "modal.has_next", nodes.has(next)) or failed
+	failed = _check(rows, failed, "modal.no_behind_a", not nodes.has(behind_a)) or failed
+	failed = _check(rows, failed, "modal.no_behind_b", not nodes.has(behind_b)) or failed
+	failed = _check(rows, failed, "modal.no_behind_c", not nodes.has(behind_c)) or failed
+
+	## No badge seat outside the talk box (the floating 1/2/5 bug).
+	var talk: Control = intro.get("_talk") as Control
+	failed = _check(rows, failed, "modal.talk_exists", talk != null) or failed
+	if talk != null:
+		var talk_r: Rect2 = talk.get_global_rect().grow(24.0)
+		for t2 in hits:
+			var at: Vector2 = t2.at
+			failed = _check(rows, failed, "modal.badge_inside_talk_%s" % str(t2.node.name),
+				talk_r.has_point(at), "at=%s talk=%s" % [at, talk_r]) or failed
+
+	## Numbering: reading order → Skip=1, Next=2 after KeyPlay hands keys out.
+	var pool: Array = []
+	for d in "123456789":
+		pool.append(d)
+	var assigned := {}
+	for t3 in hits:
+		if pool.is_empty():
+			break
+		assigned[t3.node.get_instance_id()] = pool.pop_front()
+	var skip_key := str(assigned.get(skip.get_instance_id(), ""))
+	var next_key := str(assigned.get(next.get_instance_id(), ""))
+	failed = _check(rows, failed, "modal.keys_are_1_and_2",
+		(skip_key == "1" and next_key == "2") or (skip_key == "2" and next_key == "1"),
+		"skip=%s next=%s" % [skip_key, next_key]) or failed
+	## Prefer reading order: Skip left of Next → 1 then 2.
+	if skip.get_global_rect().position.x <= next.get_global_rect().position.x:
+		failed = _check(rows, failed, "modal.skip_is_1_next_is_2",
+			skip_key == "1" and next_key == "2",
+			"skip=%s next=%s" % [skip_key, next_key]) or failed
+
+	intro.queue_free()
+	hub.queue_free()
+	await process_frame
+	return failed
+
+
+func _check_open_play(rows: Array, failed: bool) -> bool:
+	var host: Window = get_root()
+	var room := Control.new()
+	room.name = "OpenPlay"
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	## Pass-through root so buttons are the targets (not a modal dimmer).
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(room)
+	var a := _mk_btn(room, "Spin", Vector2(200, 400))
+	var b := _mk_btn(room, "Take", Vector2(400, 400))
+	var c := _mk_btn(room, "Map", Vector2(600, 400))
+	await process_frame
+	await process_frame
+
+	var scan = SCAN.new()
+	var hits: Array = scan.run(host, Rect2(Vector2.ZERO, VIEW), null)
+	failed = _check(rows, failed, "open.no_blocking_root",
+		scan.blocking_root() == null, str(scan.blocking_root())) or failed
+	var nodes: Array = hits.map(func(t): return t.node)
+	failed = _check(rows, failed, "open.has_spin", nodes.has(a)) or failed
+	failed = _check(rows, failed, "open.has_take", nodes.has(b)) or failed
+	failed = _check(rows, failed, "open.has_map", nodes.has(c)) or failed
+	failed = _check(rows, failed, "open.at_least_three",
+		hits.size() >= 3, "got=%d" % hits.size()) or failed
+
+	room.queue_free()
+	await process_frame
+	return failed
+
+
+func _check_source(rows: Array, failed: bool) -> bool:
+	var scan_src := FileAccess.get_file_as_string("res://scripts/keys/key_scan.gd")
+	var play_src := FileAccess.get_file_as_string("res://scripts/keys/key_play.gd")
+	failed = _check(rows, failed, "src.skips_nested_viewport",
+		scan_src.find("n is Viewport") >= 0) or failed
+	failed = _check(rows, failed, "src.has_blocking_root",
+		scan_src.find("func blocking_root") >= 0) or failed
+	failed = _check(rows, failed, "src.play_clears_board_on_modal",
+		play_src.find("blocking_root()") >= 0) or failed
+	return failed
+
+
+func _count_buttons(n: Node) -> int:
+	var count := 0
+	if n is BaseButton and (n as CanvasItem).visible:
+		count += 1
+	for k in n.get_children():
+		count += _count_buttons(k)
+	return count
