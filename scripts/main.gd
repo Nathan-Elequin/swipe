@@ -504,6 +504,9 @@ var _last_used_item_id: String = ""
 var _auto_spin_lock: bool = false
 var _auto_spin_again: bool = false
 var _harpy_did_spin_hit: bool = false
+## Set while Harpy's Impatient banner is up: her lunge makes the swing sound, so the
+## banner must not play the same sound a moment earlier (it read as two attacks).
+var _announce_mute_family: bool = false
 ## True only after a real hotbar click (or Oligarch forcing one). On-Spin auto
 ## items and forced discards must not arm Harpy Impatient.
 var _harpy_player_click: bool = false
@@ -856,13 +859,10 @@ var _tut_goblin_block_item: bool = false
 ## normally clears it before Nib can point at the used mark.
 var _tut_breastplate_gray_lesson: bool = true
 var _tut_breastplate_keep_gray: bool = false
-## Dialog lines the player can still Back to. Cleared when a wheel turn starts.
-var _tut_back_hist: Array = []
-var _tut_back_at: int = -1
-## Bumps on every Back / fresh Next so an in-flight draw cannot finish into the restored board.
+## Bumps on every Next so a draw or exit still running from the last line cannot
+## finish into the new one. (The tutorial has no Back: rewinding a fight re-dealt
+## monsters while the lines moved on, so the button was removed.)
 var _tut_nav_gen: int = 0
-## The line that is allowed to commit a snapshot. A stale draw must not overwrite it.
-var _tut_line_gen: int = -1
 var draft_gate
 var _courier: TextureRect
 var _courier_gear: Dictionary = {}
@@ -2070,7 +2070,6 @@ func _build_ui() -> void:
 	tut.setup(art, sfx)
 	tut.vo_enabled = false
 	tut.continued.connect(_tut_on_continue)
-	tut.backed.connect(_tut_on_back)
 	tut.progress_key.connect(_tut_on_progress_key)
 	tut.skipped.connect(_tut_skip)
 	tut.finished.connect(_tut_finished)
@@ -3381,7 +3380,9 @@ func _dev_hand_cap() -> int:
 
 
 func _hotbar_uses_seats() -> bool:
-	return in_delve or _dev_session
+	## The tutorial fights on the same board as a real outing: the framed two-row hand,
+	## and so the same smaller wheel and higher item bar above it.
+	return in_delve or _dev_session or in_tutorial
 
 
 func _dev_clear_setup() -> void:
@@ -15319,9 +15320,6 @@ func _on_spin() -> void:
 		return
 	if facing_index >= 0:
 		return
-	## A wheel turn is a wall. Facing a monster without spinning is not.
-	if in_tutorial and not _tut_free and tut != null and (tut.wait == "spin" or tut.wait == "auto_spin"):
-		_tut_back_wall()
 	## Clear "(click Spin)" before the wheel turns / land callout plays.
 	if in_tutorial and tut != null and tut.has_method("dismiss_action_prompt"):
 		if tut.wait == "spin" or tut.wait == "auto_spin" or tut.wait == "face":
@@ -25280,6 +25278,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			# call play() directly and still full-wait.
 			"release_early": release_early,
 			"dur_scale": ds,
+			"mute_family_sfx": _announce_mute_family,
 		})
 	## Causal beam: portrait → target. Skip Vector2.INF / ZERO / Reduce Motion.
 	if to != Vector2.ZERO and to.is_finite() and not _qa_instant() and not JUICE.reduce_motion_on(self):
@@ -29880,7 +29879,9 @@ func _harpy_poke(why: String = "spin") -> void:
 	_sync_buttons()
 	_trace_resolve("harpy poke %s" % why)
 	_log_proc_cause = "Used" if why == "item" else "Spin"
+	_announce_mute_family = true
 	await _announce_slice(facing_index, _hub_hp_pos())
+	_announce_mute_family = false
 	_log_proc_cause = ""
 	if phase != "fighting" or facing_index < 0:
 		_walker_busy = false
@@ -41073,6 +41074,10 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 		var tip_cands: Array = preload("res://scripts/ui/free_space.gd").tip_candidates(
 			get_viewport_rect().size, sz, anchor, prefer_right, hand_block, nib_block
 		)
+		## Tutorial monster reads: beside the monster's own seat first (the side that
+		## faces away from the hub), then the shared seats above the hand.
+		if in_tutorial and fly_tip.edit_kind == "monster" and candidates.size() >= 2:
+			tip_cands = [candidates[0], candidates[1]] + tip_cands
 		candidates = tip_cands
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var take_r: Rect2 = take_arc.arc_global_rect()
@@ -41777,6 +41782,10 @@ func _place_fight_art(force: bool = false) -> void:
 	## Wave 1 callout stack: the monster callout sits a little higher, leaving a fixed
 	## slot under it for item and Dungeon Deck tips.
 	y = maxf(y - CALLOUT_LIFT - CALLOUT_SLOT_GAP - CALLOUT_SLOT_H * 0.5, wr.position.y + speech_room)
+	## Tutorial: Nib's box owns the upper right. The picture and plate start under it
+	## (the gutter beside the hand is empty), so neither covers the other.
+	if in_tutorial:
+		y = maxf(y, minf(view_sz.y * 0.28 + 220.0, view_sz.y - total - 72.0))
 	var stack_sz := Vector2(stack_w, maxf(total, 8.0))
 	var prefer := Vector2(view_sz.x - stack_w - VIEW_FRAME.CALLOUT_RIGHT_MARGIN, y)
 	prefer.x = maxf(prefer.x, wr.end.x + gap_side)
@@ -42389,8 +42398,10 @@ func _refresh_delve_draft_cards() -> void:
 
 
 func _wheel_side_gutter() -> float:
+	## The tutorial keeps the same room beside the wheel as a real outing. Its loot pick
+	## sits on the left of the wheel (Nib is on the right) and makes its own room.
 	if in_tutorial and _tut_show_deck and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear":
-		return 176.0
+		return 110.0
 	if not in_delve or phase == "title" or phase == "victory" or phase == "defeat" or phase == "rest" or phase == "endless_clear":
 		return 0.0
 	if delve_draft_ui != null and delve_draft_ui.visible:
@@ -46047,7 +46058,8 @@ func tutorial_item_plate_rects() -> Array:
 	var r: Rect2 = _fly_tip_rect()
 	if r.size.x < 8.0 or r.size.y < 8.0:
 		return out
-	out.append(r.grow(10.0))
+	## The callout's own edge, so a gold box around it and its dim cutout are one rect.
+	out.append(r)
 	return out
 
 
@@ -46140,16 +46152,11 @@ func _tut_release_golem_exit() -> void:
 
 
 func _tut_on_beat_entered(beat: String, rig_id: String) -> void:
-	if tut != null and tut.rewinding:
-		_tut_back_refresh_chrome()
-		return
 	var gen: int = _tut_nav_gen
-	_tut_line_gen = gen
-	## Hold Back and Next until this line's draw, exit, or collapse has finished
-	## and the snapshot below is the board the player actually saw.
+	## Hold Next until this line's draw, exit, or collapse has finished.
 	_tut_arrive_busy = true
 	await _tut_apply_desk_beat(beat)
-	if _tut_nav_stale(gen) or tut == null or tut.rewinding:
+	if _tut_nav_stale(gen) or tut == null:
 		if _tut_nav_gen == gen:
 			_tut_arrive_busy = false
 		return
@@ -46190,7 +46197,7 @@ func _tut_on_beat_entered(beat: String, rig_id: String) -> void:
 				pass
 		if not _tut_nav_stale(gen):
 			_tut_rig_done[rig_id] = true
-	if _tut_nav_stale(gen) or tut == null or tut.rewinding:
+	if _tut_nav_stale(gen) or tut == null:
 		if _tut_nav_gen == gen:
 			_tut_arrive_busy = false
 		return
@@ -46429,7 +46436,6 @@ func _tut_rig_board_d2() -> void:
 
 
 func _tut_enter_free_play() -> void:
-	_tut_back_wall()
 	_tut_free = true
 	_tut_moves_on = true
 	_tut_hold_slay = false
@@ -46597,7 +46603,6 @@ func _start_tutorial() -> void:
 	_tut_last_hole = -1
 	_tut_pin_item = ""
 	_tut_rig_done = {}
-	_tut_back_wall()
 	_tut_goblin_block_item = false
 	_reset_run()
 	_tut_boot = false
@@ -46637,151 +46642,12 @@ func _start_tutorial() -> void:
 	_tut_refresh_focus()
 
 
-func _tut_on_back() -> void:
-	if not in_tutorial or tut == null or _tut_arrive_busy or _spin_inflight:
-		return
-	if tut.wait != "continue" and tut.wait != "":
-		return
-	if _tut_back_at <= 0:
-		return
-	if sfx:
-		sfx.play("click", -12.0)
-	_tut_back_step(-1)
-
-
-func _tut_back_wall() -> void:
-	_tut_back_hist.clear()
-	_tut_back_at = -1
-	if tut != null:
-		tut.set_back_on(false)
-
-
-func _tut_capture_line() -> Dictionary:
-	return {
-		"run": _capture_run(),
-		"pin": _tut_pin_item,
-		"seen": _tut_seen.duplicate(true),
-		"rig_done": _tut_rig_done.duplicate(true),
-		"first_deck": _tut_first_deck_done,
-		"hold_deck": _tut_hold_deck_refill,
-		"pending_empty": _tut_pending_empty_seat,
-		"pending_hole": _tut_pending_hole,
-		"golem_exit": _tut_golem_exit_released,
-		"defer_slice": _tut_defer_slice_close,
-		"shark_hole": _tut_shark_hole,
-		"last_hole": _tut_last_hole,
-		"show_deck": _tut_show_deck,
-		"goblin_block": _tut_goblin_block_item,
-		"bp_gray": _tut_breastplate_gray_lesson,
-		"bp_keep": _tut_breastplate_keep_gray,
-		"hold_slay": _tut_hold_slay,
-		"moves_on": _tut_moves_on,
-		"choice": tut.choice if tut != null else "",
-		"land": tut.land if tut != null else "",
-	}
-
-
 func _tut_nav_bump() -> void:
 	_tut_nav_gen += 1
 
 
 func _tut_nav_stale(gen: int) -> bool:
 	return gen != _tut_nav_gen
-
-
-func _tut_back_note_line() -> void:
-	if tut == null or tut.rewinding or not in_tutorial or _tut_free:
-		return
-	if _tut_arrive_busy or _tut_nav_gen != _tut_line_gen:
-		return
-	if not tut._wait_shows_next(tut.wait):
-		return
-	## This line is already staged. Back and Next replay that board; they do not
-	## write over it when a late draw or a second refresh lands on the same step.
-	if _tut_back_at >= 0 and _tut_back_at < _tut_back_hist.size():
-		var cur: Dictionary = _tut_back_hist[_tut_back_at]
-		if int(cur.get("step", -2)) == tut.step:
-			_tut_back_sync_btn()
-			return
-	if _tut_back_at >= 0 and _tut_back_at < _tut_back_hist.size() - 1:
-		_tut_back_hist.resize(_tut_back_at + 1)
-	_tut_back_hist.append({"step": tut.step, "snap": _tut_capture_line()})
-	_tut_back_at = _tut_back_hist.size() - 1
-	_tut_back_sync_btn()
-
-
-func _tut_back_sync_btn() -> void:
-	if tut == null:
-		return
-	tut.set_back_on(_tut_back_at > 0)
-
-
-func _tut_back_step(dir: int) -> void:
-	var nxt: int = _tut_back_at + dir
-	if nxt < 0 or nxt >= _tut_back_hist.size() or tut == null:
-		return
-	## Cancel a draw or exit that has not finished, then put the staged board back.
-	_tut_nav_bump()
-	_tut_arrive_busy = false
-	_tut_back_at = nxt
-	var entry: Dictionary = _tut_back_hist[nxt]
-	_tut_restore_line(entry.get("snap", {}))
-	tut.present_step(int(entry.get("step", tut.step)))
-	_tut_back_sync_btn()
-
-
-func _tut_restore_line(snap: Dictionary) -> void:
-	if typeof(snap) != TYPE_DICTIONARY or snap.is_empty():
-		return
-	var run: Variant = snap.get("run", {})
-	if typeof(run) == TYPE_DICTIONARY and not (run as Dictionary).is_empty():
-		_restore_run(run)
-	_tut_pin_item = str(snap.get("pin", ""))
-	_tut_seen = _undo_dup(snap.get("seen", {}))
-	_tut_rig_done = _undo_dup(snap.get("rig_done", {}))
-	_tut_first_deck_done = bool(snap.get("first_deck", false))
-	_tut_hold_deck_refill = bool(snap.get("hold_deck", false))
-	_tut_pending_empty_seat = int(snap.get("pending_empty", -1))
-	_tut_pending_hole = int(snap.get("pending_hole", -1))
-	_tut_golem_exit_released = bool(snap.get("golem_exit", false))
-	_tut_defer_slice_close = bool(snap.get("defer_slice", false))
-	_tut_shark_hole = int(snap.get("shark_hole", -1))
-	_tut_last_hole = int(snap.get("last_hole", -1))
-	_tut_show_deck = bool(snap.get("show_deck", false))
-	_tut_goblin_block_item = bool(snap.get("goblin_block", false))
-	_tut_breastplate_gray_lesson = bool(snap.get("bp_gray", true))
-	_tut_breastplate_keep_gray = bool(snap.get("bp_keep", false))
-	_tut_hold_slay = bool(snap.get("hold_slay", false))
-	_tut_moves_on = bool(snap.get("moves_on", true))
-	_tut_draft_busy = false
-	if tut != null:
-		tut.choice = str(snap.get("choice", ""))
-		tut.land = str(snap.get("land", ""))
-	if delve_draft_ui != null and delve_draft_ui.has_method("hide_draft"):
-		delve_draft_ui.hide_draft()
-	if wheel_view:
-		wheel_view.fade_escape_sprite = false
-		wheel_view.portrait_away = -1
-	if dungeon_deck_ui:
-		if dungeon_deck_ui.has_method("halt"):
-			dungeon_deck_ui.halt()
-		dungeon_deck_ui.set_count(delve_deck.size() if typeof(delve_deck) == TYPE_ARRAY else 0)
-		dungeon_deck_ui.visible = _tut_show_deck
-	if sfx and in_tutorial:
-		sfx.set_combat_music(true)
-	_sync_move_ui()
-
-
-func _tut_back_refresh_chrome() -> void:
-	_tut_refresh_focus()
-	_sync_buttons()
-	if _tut_pin_item != "":
-		_tut_show_pinned_item_quiet(_tut_pin_item)
-	elif fly_tip:
-		fly_tip.hide_plate()
-		fly_tip.z_index = 110
-		fly_tip.z_as_relative = true
-	_tut_back_sync_btn()
 
 
 func _tut_on_continue() -> void:
@@ -46792,11 +46658,7 @@ func _tut_on_continue() -> void:
 		return
 	if sfx:
 		sfx.play("click", -12.0)
-	## Already passed this line once. Next pages forward through the stored board.
-	if _tut_back_at >= 0 and _tut_back_at < _tut_back_hist.size() - 1:
-		_tut_back_step(1)
-		return
-	## First visit. Later Back / Next calls replay the snapshot from this arrival.
+	## A new line: anything the last line left running (a draw, an exit) is stale.
 	_tut_nav_bump()
 	## Golem leaves the deck before "there's just one more" (B11a).
 	var show_talk_after := false
@@ -46950,7 +46812,6 @@ func _tut_after_advance() -> void:
 	_tut_release_breastplate_gray_if_past()
 	_tut_refresh_focus()
 	_sync_buttons()
-	_tut_back_note_line()
 	if tut != null and tut.visible and tut.wait == "auto_spin":
 		call_deferred("_on_spin")
 
@@ -47165,66 +47026,37 @@ func _tut_clear_stray_tips() -> void:
 func _tut_add_control(spots: Array, node: Control) -> void:
 	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
 		return
-	var r: Rect2 = node.get_global_rect()
-	if r.size.x < 4.0 or r.size.y < 4.0:
-		return
-	## Shared placement: on-screen, hug target, clear of Nib / hand / chips.
-	var pad: float = 8.0 if r.size.x < 420.0 and r.size.y < 420.0 else 2.0
-	spots.append(_tut_fit_highlight(r, pad))
+	_tut_add_rect(spots, node.get_global_rect())
 
 
 func _tut_add_rect(spots: Array, r: Rect2) -> void:
-	if r.size.x < 4.0 or r.size.y < 4.0:
+	var box: Rect2 = _tut_exact_rect(r)
+	if box.size.x < 8.0 or box.size.y < 8.0:
 		return
-	var pad: float = 6.0 if r.size.x < 420.0 and r.size.y < 420.0 else 2.0
-	spots.append(_tut_fit_highlight(r, pad))
+	spots.append(box)
 
 
-## One path for every teach box — PointerPlacement.fit_highlight.
-## Highlight avoids Nib talk only. The hand row is a FINGER avoid, never a box
-## avoid — treating the hotbar as a highlight avoid shoved hand-card / Take
-## rings up onto the wheel (B10 / B15 / B17 / B30 / B31 / B36).
-func _tut_fit_highlight(r: Rect2, pad: float = 6.0) -> Rect2:
-	return PointerPlacement.fit_highlight(
-		r,
-		_tut_pointer_view_rect(),
-		_tut_highlight_avoid_rects(),
-		pad
-	)
+## A teach box is the thing itself: the card's, button's or badge's own rect, edge for
+## edge. No padding and no minimum size, so two boxes side by side never overlap and
+## the dim cutout is the gold box. Only clipped so the gold line stays on screen.
+func _tut_exact_rect(r: Rect2) -> Rect2:
+	if r.size.x < 4.0 or r.size.y < 4.0:
+		return Rect2()
+	var view: Rect2 = _tut_pointer_view_rect().grow(-PointerPlacement.RING_LINE_W)
+	if not view.intersects(r):
+		return Rect2()
+	return r.intersection(view)
 
 
-func _tut_highlight_avoid_rects() -> Array:
-	var out: Array = []
-	if tut != null:
-		var talk: Control = tut.get("_talk") as Control
-		if talk != null and is_instance_valid(talk) and talk.visible:
-			var tr: Rect2 = talk.get_global_rect()
-			if tr.size.x > 8.0 and tr.size.y > 8.0:
-				out.append(tr)
-	return out
-
-
-## Kept as a thin wrapper so older call sites still compile; shared rule owns clamp/hug.
-func _tut_clamp_spot_on_screen(r: Rect2, pad: float = 6.0) -> Rect2:
-	return PointerPlacement.clamp_rect_on_screen(
-		r,
-		_tut_pointer_view_rect(),
-		maxf(PointerPlacement.SCREEN_MARGIN, pad + 2.0)
-	)
-
-
-func _tut_shrink_large_spot(r: Rect2) -> Rect2:
-	return PointerPlacement.fit_highlight(r, _tut_pointer_view_rect(), [], 0.0, 4.0)
-
-
-## Tall move-arc bbox cuts through Nib. Prefer the Moves badge, else a short mid-arc box.
+## Short box on a move arrow: its Moves badge when it carries the count, else the
+## middle of the arc. The arrow's own outline is tall and runs behind Nib.
 func _tut_move_arrow_spot_rect(arrow: Control) -> Rect2:
 	if arrow == null or not is_instance_valid(arrow) or not arrow.visible:
 		return Rect2()
-	if arrow.has_method("count_global_rect"):
+	if bool(arrow.get("show_count")) and arrow.has_method("count_global_rect"):
 		var badge: Rect2 = arrow.count_global_rect()
 		if badge.size.x >= 8.0 and badge.size.y >= 8.0:
-			return badge.grow(10.0)
+			return badge
 	if arrow.has_method("arc_global_rect"):
 		var arc: Rect2 = arrow.arc_global_rect()
 		if arc.size.x < 4.0 or arc.size.y < 4.0:
@@ -47236,8 +47068,19 @@ func _tut_move_arrow_spot_rect(arrow: Control) -> Rect2:
 	return arrow.get_global_rect()
 
 
-## Avoid rects the hand must not cover (Nib talk, hand, chips, labels, wheel).
-## Highlight boxes use `_tut_highlight_avoid_rects` (Nib only).
+## The move arrow that carries the Moves count (the left one), for "2 Moves left".
+func _tut_moves_badge_rect() -> Rect2:
+	for arrow in [btn_move_left, btn_move_right]:
+		if arrow == null or not is_instance_valid(arrow) or not arrow.visible:
+			continue
+		if bool(arrow.get("show_count")) and arrow.has_method("count_global_rect"):
+			return arrow.count_global_rect()
+	return Rect2()
+
+
+## What the hand must not cover: Nib's box, the other items, the Take bar, monsters,
+## the player's hearts, open callouts and the top-right prompts. A rect that holds the
+## target itself (the Wizard around his HP badge) is kept off where a seat allows.
 func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	var out: Array = []
 	if tut != null:
@@ -47246,15 +47089,14 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 			var tr: Rect2 = talk.get_global_rect()
 			if tr.size.x > 8.0 and tr.size.y > 8.0:
 				out.append(tr)
-	## Sibling hand cards (not the whole hotbar) — keeps a seat beside the teach
-	## card while blocking a park on Breastplate / Sai neighbors.
+	## Sibling hand cards (not the whole hotbar), so a seat beside the teach card
+	## stays open. An empty seat is not a card: a hand may rest over it.
 	var target_center := Vector2.INF
 	if extra_target.size.x > 4.0:
 		target_center = extra_target.get_center()
-	var added_siblings := false
 	if hotbar_box != null and hotbar_box.visible:
 		for child in hotbar_box.get_children():
-			if not (child is Control):
+			if not (child is Control) or child.get("card_id") == null:
 				continue
 			var card: Control = child as Control
 			if not card.visible:
@@ -47262,25 +47104,24 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 			var cr: Rect2 = card.get_global_rect()
 			if cr.size.x < 8.0 or cr.size.y < 8.0:
 				continue
-			if target_center.x < 100000.0 and cr.grow(6.0).has_point(target_center):
+			if target_center.x < 100000.0 and cr.has_point(target_center):
 				continue
-			out.append(cr.grow(2.0))
-			added_siblings = true
-		if not added_siblings:
-			var hb: Rect2 = hotbar_box.get_global_rect()
-			if hb.size.x > 8.0:
-				## Card art often sticks above the grid AABB (B43.2 Take finger).
-				out.append(hb.grow_individual(4.0, 36.0, 4.0, 4.0))
+			out.append(cr)
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var arc_r: Rect2 = take_arc.arc_global_rect()
 		if arc_r.size.x > 8.0:
 			out.append(arc_r)
-	## Wheel monsters + name tags — finger must not sit on Goblin/Shark (B10/B30).
+	## Wheel monsters + name tags, and the player's own hearts in the middle.
 	if wheel_view != null and wheel_view.visible and wheel_view.has_method("slice_teach_rect"):
 		for i in wheel.size():
+			if str(wheel[i].get("kind", "")) != "monster":
+				continue
 			var mon: Rect2 = wheel_view.slice_teach_rect(i)
 			if mon.size.x >= 8.0 and mon.size.y >= 8.0:
 				out.append(mon)
+		var hearts: Rect2 = wheel_view.focus_rect("hub_hp")
+		if hearts.size.x >= 8.0 and hearts.size.y >= 8.0:
+			out.append(hearts)
 	## Face / inspect plaques stay readable.
 	if face_box != null and is_instance_valid(face_box) and face_box.visible:
 		var fr: Rect2 = face_box.get_global_rect()
@@ -47294,16 +47135,28 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 	## Fixed top-right prompt strip ([Tab] Read / Hold to explain) at design size.
 	var view: Rect2 = _tut_pointer_view_rect()
 	out.append(Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0))
-	## Open inspect / keyword plates stay readable.
-	if fly_tip != null and fly_tip.visible:
-		var tip_r: Rect2 = _fly_tip_rect()
-		if tip_r.size.x > 8.0:
-			out.append(tip_r.grow(6.0))
-		var stack: Control = fly_tip.get("_kw_stack") as Control
-		if stack != null and stack.visible:
-			var sr: Rect2 = stack.get_global_rect()
-			if sr.size.x > 8.0:
-				out.append(sr.grow(4.0))
+	## Open item / monster callouts and the keyword notes beside them (Keep) stay readable.
+	out.append_array(_tut_open_tip_rects())
+	return out
+
+
+## The open hover callout and its keyword notes (the "Keep" note beside Breastplate).
+## The notes fade in a moment after the callout, so their room is held from the start.
+func _tut_open_tip_rects() -> Array:
+	var out: Array = []
+	if fly_tip == null or not fly_tip.visible:
+		return out
+	var tip_r: Rect2 = _fly_tip_rect()
+	if tip_r.size.x > 8.0:
+		out.append(tip_r.grow(6.0))
+	var stack: Control = fly_tip.get("_kw_stack") as Control
+	if stack != null and is_instance_valid(stack):
+		var sr: Rect2 = stack.get_global_rect()
+		if stack.visible and sr.size.x > 8.0 and sr.size.y > 8.0:
+			out.append(sr.grow(6.0))
+		elif tip_r.size.x > 8.0 and bool(fly_tip.get("keyword_tips_enabled")):
+			## Not up yet: hold the strip beside the callout where the notes open.
+			out.append(Rect2(tip_r.end.x, tip_r.position.y, 300.0, tip_r.size.y))
 	return out
 
 
@@ -47320,11 +47173,12 @@ func _tut_pointer_side_override() -> String:
 	return str(tut.get("pointer_side"))
 
 
-func _tut_pack_arrow(guide: Dictionary) -> Array:
+func _tut_pack_arrow(guide: Dictionary, style: String = "hand") -> Array:
 	return [
 		guide.get("from", guide.get("position", Vector2.ZERO)),
 		guide.get("to", guide.get("tip", Vector2.ZERO)),
 		{
+			"style": style,
 			"target": guide.get("target", Rect2()),
 			"side": guide.get("side", ""),
 			"rotation": guide.get("rotation", 0.0),
@@ -47336,170 +47190,89 @@ func _tut_pack_arrow(guide: Dictionary) -> Array:
 	]
 
 
-## When a spotlight hole exists but no teach-arrow was wired, seat the glove beside
-## the teach target (fingertip on the rim) via PointerPlacement.
-func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
-	if not arrows.is_empty() or spots.is_empty():
-		return
-	## Prefer the focused control's ungrown rect. Fall back to the *smallest*
-	## readable hole so a wheel-sized ring does not park the finger on empty space.
-	var tip_rect := Rect2()
-	var focus_node: Control = _tut_focus()
-	if focus_node != null and is_instance_valid(focus_node) and focus_node.is_visible_in_tree():
-		var fr: Rect2 = focus_node.get_global_rect()
-		if fr.size.x >= 4.0 and fr.size.y >= 4.0 and fr.size.x < 420.0 and fr.size.y < 420.0:
-			tip_rect = fr
-	if tip_rect.size.x < 8.0:
-		var best_area: float = INF
-		for s in spots:
-			if not (s is Rect2):
-				continue
-			var cand: Rect2 = s as Rect2
-			if cand.size.x < 8.0 or cand.size.y < 8.0:
-				continue
-			var area: float = cand.size.x * cand.size.y
-			if area < best_area:
-				best_area = area
-				tip_rect = cand
-	if tip_rect.size.x < 8.0:
-		return
-	## Item / draft teaches: seat the glove on the card rim, not a Nib-edge shaft
-	## that lands in empty space under a giant wheel hole.
-	var tag: String = str(tut.focus_tag) if tut != null else ""
-	if tag.begins_with("item:") and focus_node != null:
-		arrows.append(_tut_arrow_above_card(focus_node))
-		return
-	if tag == "draft" and focus_node != null and tip_rect.size.x < 420.0:
-		arrows.append(_tut_arrow_above_card(focus_node))
-		return
-	## Continue / talk-only lines with a leftover giant hole: no finger.
-	if str(tut.wait) == "continue" and tip_rect.size.x >= 360.0 and tip_rect.size.y >= 360.0:
-		return
-	## Shared rule: glove beside the target; no long leader from Nib across the play area.
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+## The pointing hand for one gold box. Its fingertip rests on the outside of the gold
+## line, so the hand never sits on what the box is showing. `prefer` is the side tried
+## first (the line's own side setting wins); `extra_avoid` adds rects it must not cover.
+func _tut_hand(spot: Rect2, prefer: String = "", extra_avoid: Array = []) -> Array:
+	var avoid: Array = _tut_pointer_avoid_rects(spot)
+	avoid.append_array(extra_avoid)
+	var side: String = _tut_pointer_side_override()
+	if side == "":
+		side = prefer
 	var guide: Dictionary = PointerPlacement.place_guide(
-		tip_rect,
+		spot.grow(PointerPlacement.RING_LINE_W),
 		_tut_pointer_view_rect(),
-		_tut_pointer_avoid_rects(tip_rect),
-		_tut_pointer_side_override(),
-		reduce,
+		avoid,
+		side,
+		JuiceUi.reduce_motion_enabled(self),
 		Vector2.INF,
 		false
 	)
-	arrows.append(_tut_pack_arrow(guide))
+	return _tut_pack_arrow(guide)
 
 
-## Tip sits on the card rim from outside. Hand-card teaches seat beside the card
-## (left/right/below_right) — never "above" into the wheel monster (B10 / B30).
-func _tut_arrow_above_card(card: Control) -> Array:
+## A line with an arrowhead from Nib's speech box to `target`: no hand and no gold box.
+## The guide works out where the line leaves the box each frame, since the box moves.
+func _tut_arrow_from_talk(target: Rect2) -> Array:
+	if target.size.x < 4.0 or target.size.y < 4.0:
+		return []
+	var c: Vector2 = target.get_center()
+	return [c + Vector2(240.0, -240.0), c, {
+		"style": "arrow",
+		"from_talk": true,
+		"target": target,
+		"bob_amp": 0.0,
+	}]
+
+
+## Which side a hand tries first for an item in the hand: under it, over the empty
+## second row, where it covers no other item and stays clear of the Take bar.
+func _tut_card_hand_side(card: Control) -> String:
+	if card == null or hotbar_box == null:
+		return "right"
 	var r: Rect2 = card.get_global_rect()
-	var avoid: Array = _tut_pointer_avoid_rects(r)
-	## Keep the glove off open item plates and keyword stacks.
-	if fly_tip != null and fly_tip.visible:
-		var tip_r: Rect2 = _fly_tip_rect()
-		if tip_r.size.x > 8.0:
-			avoid.append(tip_r.grow(8.0))
-		var stack: Control = fly_tip.get("_kw_stack") as Control
-		if stack != null and stack.visible:
-			var sr: Rect2 = stack.get_global_rect()
-			if sr.size.x > 8.0:
-				avoid.append(sr.grow(6.0))
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	var side: String = _tut_pointer_side_override()
-	## Default beside the card. "above" parks on the bottom wheel seat.
-	if side == "" or side == "above" or side.begins_with("above_"):
-		side = "right"
-	var guide: Dictionary = PointerPlacement.place_guide(
-		r,
-		_tut_pointer_view_rect(),
-		avoid,
-		side,
-		reduce,
-		Vector2.INF
-	)
-	return _tut_pack_arrow(guide)
+	var below := Rect2(r.position.x, r.end.y, r.size.x, r.size.y)
+	for child in hotbar_box.get_children():
+		if child == card or not (child is Control) or child.get("card_id") == null:
+			continue
+		if (child as Control).visible and (child as Control).get_global_rect().intersects(below):
+			return "right"
+	return "below"
 
 
-## Draft teach: seat the glove beside the pick (left/right) so it misses the
-## "Press 1 again, or Enter" hint under the card and does not draw a shaft
-## across the art (B12.3 / B21.2). Top-edge cards cannot use "above".
-func _tut_arrow_clear_of_draft_hint(card: Control) -> Array:
-	var r: Rect2 = card.get_global_rect()
-	var avoid: Array = _tut_pointer_avoid_rects(r)
-	## Treat the strip under the card as forbidden (hint + draft tooltip).
-	avoid.append(Rect2(r.position.x - 8.0, r.end.y - 4.0, r.size.x + 16.0, 120.0))
-	if fly_tip != null and fly_tip.visible:
-		var tip_r: Rect2 = _fly_tip_rect()
-		if tip_r.size.x > 8.0:
-			avoid.append(tip_r.grow(8.0))
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	var side: String = _tut_pointer_side_override()
-	if side == "" or side.begins_with("above") or side == "below":
-		side = "right"
-	var guide: Dictionary = PointerPlacement.place_guide(
-		r,
-		_tut_pointer_view_rect(),
-		avoid,
-		side,
-		reduce,
-		Vector2.INF
-	)
-	return _tut_pack_arrow(guide)
-
-
-## Read-plate teaches (B20 / B29): glove beside the plate, not over Ability text.
-func _tut_arrow_beside_plate(plate_r: Rect2) -> Array:
-	var avoid: Array = _tut_pointer_avoid_rects(plate_r)
-	if hotbar_box != null and hotbar_box.visible:
-		avoid.append(hotbar_box.get_global_rect())
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	var side: String = _tut_pointer_side_override()
-	if side == "":
-		side = "right"
-	var guide: Dictionary = PointerPlacement.place_guide(
-		plate_r,
-		_tut_pointer_view_rect(),
-		avoid,
-		side,
-		reduce,
-		Vector2.INF
-	)
-	return _tut_pack_arrow(guide)
-
-
-## Boot lesson: seat the glove beside the card. Long Nib→card leaders are off
-## unless the shared path is short and clear of the play area.
-func _tut_arrow_from_nib(card: Control) -> Array:
-	var r: Rect2 = card.get_global_rect()
-	var from_hint := Vector2.INF
-	var talk: Control = null
-	if tut != null:
-		talk = tut.get("_talk") as Control
-	if talk != null and is_instance_valid(talk) and talk.visible:
-		var tr: Rect2 = talk.get_global_rect()
-		if tr.size.y > 8.0:
-			from_hint = Vector2(clampf(r.get_center().x, tr.position.x + 20.0, tr.end.x - 20.0), tr.end.y)
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	var allow: bool = PointerPlacement.leader_path_ok(from_hint, r.get_center(), _tut_pointer_view_rect())
-	var guide: Dictionary = PointerPlacement.place_guide(
-		r,
-		_tut_pointer_view_rect(),
-		_tut_pointer_avoid_rects(r),
-		_tut_pointer_side_override(),
-		reduce,
-		from_hint,
-		allow
-	)
-	return _tut_pack_arrow(guide)
-
-
-func _tut_fight_open(spots: Array) -> void:
-	if wheel_view != null:
-		_tut_add_rect(spots, wheel_view.focus_rect("face"))
-	_tut_add_control(spots, combat_stage)
-	_tut_add_control(spots, face_box)
-	_tut_add_control(spots, inspect)
-	_tut_add_control(spots, speech_box)
+## When a gold box is up and no pointer was set for it, seat the hand beside the
+## smallest box (a wheel-sized box would park the finger on empty space).
+func _tut_ensure_pointer_arrows(spots: Array, arrows: Array) -> void:
+	if not arrows.is_empty() or spots.is_empty():
+		return
+	var tip_rect := Rect2()
+	var best_area: float = INF
+	for s in spots:
+		if not (s is Rect2):
+			continue
+		var cand: Rect2 = s as Rect2
+		if cand.size.x < 8.0 or cand.size.y < 8.0:
+			continue
+		var area: float = cand.size.x * cand.size.y
+		if area < best_area:
+			best_area = area
+			tip_rect = cand
+	if tip_rect.size.x < 8.0:
+		return
+	## Talk-only lines with a giant box: no finger.
+	if str(tut.wait) == "continue" and tip_rect.size.x >= 360.0 and tip_rect.size.y >= 360.0:
+		return
+	var prefer: String = ""
+	var tag: String = str(tut.focus_tag) if tut != null else ""
+	if tag.begins_with("item:"):
+		prefer = _tut_card_hand_side(_hotbar_card(tag.substr(5)))
+	## A monster's HP sits on its left and its Attack on its right. Come in from the
+	## outside so the hand never lies across the monster it is pointing at.
+	elif tag == "hp":
+		prefer = "left"
+	elif tag == "atk":
+		prefer = "right"
+	arrows.append(_tut_hand(tip_rect, prefer))
 
 
 func _tut_line_key() -> String:
@@ -47536,12 +47309,12 @@ func _tut_add_hover_plate_spot(spots: Array, arrows: Array = []) -> void:
 			return
 	## Ring the plate alone — do not also keep a second gold box on the hotbar card
 	## for the same teach (B29 Fangs read was a stack of plate + card + keyword tips).
-	var plate_r: Rect2 = _tut_plate_spot_clear_of_hand(_fly_tip_rect())
-	var plate_hi: Rect2 = _tut_fit_highlight(plate_r, 6.0)
-	spots.append(plate_hi)
-	if not arrows.is_empty() or plate_hi.size.x < 8.0:
+	var plate_hi: Rect2 = _tut_exact_rect(_fly_tip_rect())
+	if plate_hi.size.x < 8.0:
 		return
-	arrows.append(_tut_arrow_beside_plate(plate_hi))
+	spots.append(plate_hi)
+	if arrows.is_empty():
+		arrows.append(_tut_hand(plate_hi, "left"))
 
 
 ## Draft UI card Control for a named pick (shield, fangs, …), or null.
@@ -47566,34 +47339,17 @@ func _tut_add_breastplate_plate_spot(spots: Array, arrows: Array = []) -> void:
 		return
 	if str(fly_tip.edit_kind) != "item" or str(fly_tip.edit_id) != "breastplate":
 		return
-	## Keep the gold box on the plate alone — clip any hang that overlaps the hand
-	## (B17 read: plate highlight used to cover Spiked Flail / Arrow Head).
-	var plate_r: Rect2 = _tut_plate_spot_clear_of_hand(_fly_tip_rect())
-	_tut_add_rect(spots, plate_r)
-	## Finger beside the plate, not under its bottom edge on the hand row.
-	if arrows.is_empty() and plate_r.size.x >= 8.0:
-		arrows.append(_tut_arrow_beside_plate(plate_r))
+	## The gold box is the callout itself. The hand goes on its far side from the
+	## "Keep" note, which opens to the right of the callout.
+	var plate_r: Rect2 = _tut_exact_rect(_fly_tip_rect())
+	if plate_r.size.x < 8.0:
+		return
+	spots.append(plate_r)
+	if arrows.is_empty():
+		arrows.append(_tut_hand(plate_r, "left"))
 
 
-## Shrink a plate highlight so it does not grow into the hotbar row.
-func _tut_plate_spot_clear_of_hand(r: Rect2) -> Rect2:
-	if r.size.x < 4.0 or r.size.y < 4.0:
-		return r
-	if hotbar_box == null or not hotbar_box.visible:
-		return r
-	var hb: Rect2 = hotbar_box.get_global_rect()
-	if hb.size.y < 4.0:
-		return r
-	var hand_top: float = hb.position.y - 10.0
-	if r.end.y <= hand_top:
-		return r
-	var new_h: float = maxf(48.0, hand_top - r.position.y)
-	if new_h >= r.size.y:
-		return r
-	return Rect2(r.position.x, r.position.y, r.size.x, new_h)
-
-
-## Hug one wheel monster (sprite + name tag + badges) and seat the finger beside it.
+## Gold box on one wheel monster (sprite + name tag + badges) with the hand beside it.
 func _tut_add_wheel_monster_teach(spots: Array, arrows: Array, slice_i: int) -> void:
 	if slice_i < 0 or wheel_view == null:
 		return
@@ -47604,118 +47360,77 @@ func _tut_add_wheel_monster_teach(spots: Array, arrows: Array, slice_i: int) -> 
 		r = wheel_view.slice_avoid_global(slice_i)
 	elif wheel_view.has_method("slice_rect"):
 		r = wheel_view.slice_rect(slice_i)
-	if r.size.x < 8.0:
+	var hi: Rect2 = _tut_exact_rect(r)
+	if hi.size.x < 8.0:
 		return
-	var hi: Rect2 = _tut_fit_highlight(r, 6.0)
 	spots.append(hi)
-	if not arrows.is_empty():
-		return
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	var side: String = _tut_pointer_side_override()
-	var g: Dictionary = PointerPlacement.place_guide(
-		hi,
-		_tut_pointer_view_rect(),
-		_tut_pointer_avoid_rects(hi),
-		side,
-		reduce,
-		Vector2.INF,
-		false
-	)
-	arrows.append(_tut_pack_arrow(g))
+	if arrows.is_empty():
+		arrows.append(_tut_hand(hi))
 
 
-## When a continue line names a monster (Goblin, Shark…), prefer that seat over Boss.
+## The monster a talk line names (Goblin, Shark, Harpies…), or -1 when it names none.
+## A line about the wheel that names nobody gets no monster box: the old default was
+## the Dragon, which lit up on lines that had nothing to do with it.
 func _tut_named_wheel_monster_index() -> int:
 	if tut == null:
 		return -1
 	## Spoken line lives on the guide as `_type_full` (not a public `text` field).
-	var spoken: String = str(tut.get("_type_full"))
-	var blob: String = (
-		spoken + " " + str(tut.focus_tag) + " " + str(tut.force_id) + " " + str(tut.beat_id)
-	).to_lower()
-	## Ordered: tutorial-early names before Boss / Dragon.
+	var blob: String = (str(tut.get("_type_full")) + " " + str(tut.force_id)).to_lower()
 	var names: Array = [
-		"goblin", "shark", "harpy", "wizard", "bandit", "golem", "dragon",
+		["goblin", "goblin"], ["shark", "shark"], ["harpy", "harpy"], ["harpies", "harpy"],
+		["wizard", "wizard"], ["bandit", "bandit"], ["golem", "golem"], ["dragon", "dragon"],
 	]
-	for id in names:
-		if blob.find(str(id)) < 0:
+	for pair in names:
+		if blob.find(str(pair[0])) < 0:
 			continue
-		var i: int = _index_of_monster(str(id))
+		var id: String = str(pair[1])
+		## Two Harpies sit on the wheel: the one being fought is the one Nib means.
+		if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("card_id", "")) == id and str(wheel[facing_index].get("kind", "")) == "monster":
+			return facing_index
+		var i: int = _index_of_monster(id)
 		if i >= 0:
 			return i
+	## The Harpy surprise ("Oops...", "And again after every item..."): every line of
+	## that beat is about the Harpy that just hit, named or not.
+	if str(tut.get("beat_id")) == "B34" and facing_index >= 0 and facing_index < wheel.size():
+		if str(wheel[facing_index].get("card_id", "")) == "harpy":
+			return facing_index
 	return -1
 
 
-## Compact Take teach target: the Take word / burst, not the full arc bbox that
-## sits on the hand row between Sai and Breastplate (B43.2).
-func _tut_take_spot_rect() -> Rect2:
-	if take_arc == null or not take_arc.visible:
-		return Rect2()
-	var c: Vector2 = take_arc.get_global_rect().get_center()
-	if take_arc.has_method("take_burst_global"):
-		c = take_arc.take_burst_global()
-	elif take_arc.has_method("threat_line_end_global"):
-		c = take_arc.threat_line_end_global()
-	## Short box around the Take content — tall pads still grew into Breastplate.
-	var box := Rect2(c.x - 60.0, c.y - 22.0, 120.0, 44.0)
-	## Stay fully above the hand (budget for highlight pad + ring after _tut_add_rect).
-	if hotbar_box != null and hotbar_box.visible:
-		var hb: Rect2 = hotbar_box.get_global_rect()
-		if hb.size.y > 4.0:
-			var clear_y: float = hb.position.y - 18.0
-			if box.end.y > clear_y:
-				box.position.y = clear_y - box.size.y
-			## If Take content itself sits on the hand, keep the box above anyway.
-			if box.end.y > clear_y:
-				box.size.y = maxf(36.0, clear_y - box.position.y)
-	return box
-
-
-## Dungeon-deck teach (B11…): always hug the next-monster face card.
-## Count-only strips sit under the card and read as the wrong target (B11a).
-## Shared fit_highlight keeps the box on-screen and clear of Nib / Tab chips.
+## Dungeon-deck teach (B11…): the gold box is the next-monster card on the deck.
 func _tut_add_deck_teach(spots: Array, arrows: Array, mode: String) -> void:
 	if dungeon_deck_ui == null or not dungeon_deck_ui.visible:
 		return
 	var r: Rect2 = dungeon_deck_ui.get_global_rect()
-	## Every deck-family teach hugs the face card (count / top / deck / wheel_deck).
 	if dungeon_deck_ui.has_method("face_global_rect"):
 		var face: Rect2 = dungeon_deck_ui.face_global_rect()
 		if face.size.x >= 8.0:
 			r = face
-			## "one more" still cares about the count — grow the face box slightly
-			## downward so the digit sits inside the hug without becoming a count-only ring.
+			## "one more" is about the count: take the digit under the card in too.
 			if mode == "count" and dungeon_deck_ui.has_method("count_global_rect"):
 				var cr: Rect2 = dungeon_deck_ui.count_global_rect()
 				if cr.size.x >= 4.0:
-					r = r.merge(cr).grow_individual(0.0, 0.0, 0.0, 2.0)
-	var hi: Rect2 = _tut_fit_highlight(r, 8.0)
-	spots.append(hi)
-	if not arrows.is_empty() or hi.size.x < 8.0:
+					r = r.merge(cr)
+	var hi: Rect2 = _tut_exact_rect(r)
+	if hi.size.x < 8.0:
 		return
-	var avoid: Array = _tut_pointer_avoid_rects(hi)
-	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
-	## Shared scorer picks a side; prefer left/below for top-right deck (never above).
-	var side: String = _tut_pointer_side_override()
-	if side == "" or side.begins_with("above"):
-		side = "left"
-	var g: Dictionary = PointerPlacement.place_guide(
-		hi,
-		_tut_pointer_view_rect(),
-		avoid,
-		side,
-		reduce,
-		Vector2.INF,
-		false
-	)
-	arrows.append(_tut_pack_arrow(g))
+	spots.append(hi)
+	if arrows.is_empty():
+		arrows.append(_tut_hand(hi, "left"))
+
+
+## The whole Take bar under the wheel, edge for edge.
+func _tut_take_bar_rect() -> Rect2:
+	if take_arc == null or not take_arc.visible or not take_arc.has_method("arc_global_rect"):
+		return Rect2()
+	return take_arc.arc_global_rect()
 
 
 func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 	var tag: String = tut.focus_tag
 	var waiting: String = tut.wait
-	## B17a has no focus. Empty focus used to count as the Golem intro and ring
-	## the facing slice plus the monster inspect. The player is reading Breastplate.
+	## B17a has no focus: the player is reading Breastplate's callout.
 	if str(tut.beat_id) == "B17a":
 		_tut_add_breastplate_plate_spot(spots, arrows)
 		return
@@ -47735,18 +47450,25 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 	if waiting == "choice":
 		## Goblin: Boot | Breastplate | Take only (Shield stays unused for Harpy B).
 		if _tut_goblin_block_item:
-			_tut_add_control(spots, btn_done)
-			if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-				_tut_add_rect(spots, take_arc.arc_global_rect())
+			var take_only: Rect2 = _tut_exact_rect(_tut_take_bar_rect())
+			if take_only.size.x >= 8.0:
+				spots.append(take_only)
+				arrows.append(_tut_hand(take_only, "left"))
+			else:
+				_tut_add_control(spots, btn_done)
 			return
 		for iid in ["da_boot", "breastplate"]:
 			var card: Control = _hotbar_card(iid)
-			_tut_add_control(spots, card)
-			if card != null and card.is_visible_in_tree():
-				arrows.append(_tut_arrow_above_card(card))
-		_tut_add_control(spots, btn_done)
-		if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-			_tut_add_rect(spots, take_arc.arc_global_rect())
+			if card == null or not card.is_visible_in_tree():
+				continue
+			var card_r: Rect2 = _tut_exact_rect(card.get_global_rect())
+			if card_r.size.x < 8.0:
+				continue
+			spots.append(card_r)
+			arrows.append(_tut_hand(card_r, _tut_card_hand_side(card)))
+		_tut_add_rect(spots, _tut_take_bar_rect())
+		if _tut_take_bar_rect().size.x < 8.0:
+			_tut_add_control(spots, btn_done)
 		return
 	if tag == "boot_breastplate":
 		## Both cards stay ringed. The line leaves Nib's box and ends on the Breastplate,
@@ -47755,7 +47477,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			var pair_card: Control = _hotbar_card(pair_id)
 			_tut_add_control(spots, pair_card)
 			if pair_id == "breastplate" and pair_card != null and pair_card.is_visible_in_tree():
-				arrows.append(_tut_arrow_from_nib(pair_card))
+				arrows.append(_tut_arrow_from_talk(pair_card.get_global_rect()))
 		return
 	if tag == "facing" and wheel_view != null and facing_index >= 0:
 		_tut_add_wheel_monster_teach(spots, arrows, facing_index)
@@ -47771,16 +47493,13 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		var slice_i: int = _tut_index_of_tag(tag.substr("tag_slice:".length()))
 		_tut_add_wheel_monster_teach(spots, arrows, slice_i)
 		return
-	## Boot teach line: arrow from Nib's box to the top of the Boot card.
+	## Boot lines ("this item doesn't attack"): gold box on The Boot and a line from
+	## Nib's box that ends on it.
 	if tag == "item:da_boot":
 		var boot_card: Control = _hotbar_card("da_boot")
 		_tut_add_control(spots, boot_card)
 		if boot_card != null and boot_card.is_visible_in_tree():
-			arrows.append(_tut_arrow_from_nib(boot_card))
-		return
-	## Block-some-damage line: Breastplate only (no Shield, no open choice yet).
-	if tag == "item:breastplate" and waiting == "continue":
-		_tut_add_control(spots, _hotbar_card("breastplate"))
+			arrows.append(_tut_arrow_from_talk(boot_card.get_global_rect()))
 		return
 	if tag == "atk" and wheel_view != null:
 		_tut_add_rect(spots, wheel_view.focus_rect("atk"))
@@ -47796,37 +47515,14 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_rect(spots, mon)
 		_tut_add_control(spots, helm)
 		if helm != null and helm.is_visible_in_tree():
-			var helm_r: Rect2 = helm.get_global_rect()
-			var reduce_hp: bool = JuiceUi.reduce_motion_enabled(self)
-			if hub.size.x > 4.0:
-				var g_hub: Dictionary = PointerPlacement.place_arrow(
-					helm_r,
-					_tut_pointer_view_rect(),
-					hub.get_center(),
-					_tut_pointer_avoid_rects(helm_r),
-					"",
-					PointerPlacement.EDGE_GAP
-				)
-				g_hub["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
-				g_hub["target"] = helm_r
-				arrows.append(_tut_pack_arrow(g_hub))
-			if mon.size.x > 4.0:
-				var g_mon: Dictionary = PointerPlacement.place_arrow(
-					helm_r,
-					_tut_pointer_view_rect(),
-					mon.get_center(),
-					_tut_pointer_avoid_rects(helm_r),
-					"",
-					PointerPlacement.EDGE_GAP
-				)
-				g_mon["bob_amp"] = 0.0 if reduce_hp else PointerPlacement.BOB_TRAVEL_PX
-				g_mon["target"] = helm_r
-				arrows.append(_tut_pack_arrow(g_mon))
+			arrows.append(_tut_hand(helm.get_global_rect(), _tut_card_hand_side(helm)))
 		return
 	if tag == "block":
-		## Block pip lives on the Take arc. The old hub badge slot under Sprout is empty.
-		if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-			_tut_add_rect(spots, take_arc.arc_global_rect())
+		## "This is Block": one long line from Nib's box down to the shield on the
+		## Take bar. No gold box.
+		if take_arc != null and take_arc.visible and take_arc.has_method("block_pip_global"):
+			var pip: Vector2 = take_arc.block_pip_global()
+			arrows.append(_tut_arrow_from_talk(Rect2(pip - Vector2(24.0, 24.0), Vector2(48.0, 48.0))))
 		return
 	if tag == "empty" and wheel_view != null:
 		_tut_add_rect(spots, wheel_view.focus_rect("empty"))
@@ -47854,9 +47550,9 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_deck_teach(spots, arrows, "top")
 		return
 	if tag == "block_done":
-		## Take only. The square under Sprout was the old Block badge, and that badge is gone.
-		if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
-			_tut_add_rect(spots, take_arc.arc_global_rect())
+		## The whole Take bar: the Block on its left and the Take on its right.
+		if _tut_take_bar_rect().size.x >= 8.0:
+			_tut_add_rect(spots, _tut_take_bar_rect())
 		elif btn_done != null:
 			_tut_add_control(spots, btn_done)
 		return
@@ -47865,39 +47561,43 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_deck_teach(spots, arrows, "deck")
 		return
 	if tag == "draft":
-		## Prefer the named pick (Shield / Fangs) so the finger sits on that card,
-		## not the bottom edge of the whole draft panel / "Press 1 again" hint.
+		## The named pick (Shield / Fangs), so the finger sits on that card and not on
+		## the "Press 1 again" hint under it.
 		var draft_want: String = ""
 		if str(waiting).begins_with("draft:"):
 			draft_want = str(waiting).substr("draft:".length())
 		var draft_card: Control = _tut_draft_card(draft_want)
 		if draft_card != null:
-			_tut_add_control(spots, draft_card)
-			arrows.append(_tut_arrow_clear_of_draft_hint(draft_card))
+			var draft_r: Rect2 = _tut_exact_rect(draft_card.get_global_rect())
+			if draft_r.size.x >= 8.0:
+				spots.append(draft_r)
+				## The strip under the card holds the key hint and the card's notes.
+				var under := Rect2(draft_r.position.x - 8.0, draft_r.end.y, draft_r.size.x + 16.0, 120.0)
+				arrows.append(_tut_hand(draft_r, "right", [under]))
 		else:
 			_tut_add_control(spots, delve_draft_ui)
 		return
 	if tag == "hotbar":
-		_tut_add_control(spots, hotbar_box)
+		## The framed hand when it has a frame, else the row of items.
+		if hotbar_panel != null and hotbar_panel.is_visible_in_tree() and _hotbar_uses_seats():
+			_tut_add_control(spots, hotbar_panel)
+		else:
+			_tut_add_control(spots, hotbar_box)
 		return
 	if tag == "wheel":
-		## Hover-a-monster / Boss teach: hug the monster (sprite+tag), not the pie wedge.
-		var wheel_i: int = facing_index
-		if str(tut.force_id) != "":
-			var forced_i: int = _tut_index_of_tag(str(tut.force_id).trim_prefix("tag:"))
-			if forced_i < 0:
-				forced_i = _index_of_monster(str(tut.force_id))
-			if forced_i >= 0:
-				wheel_i = forced_i
+		## Hover-a-monster ask: the monster to hover. A talk line: only a monster the
+		## line names. No name, no box (wheel intro, a seat closing, the next Spin).
+		var wheel_i: int = -1
 		if waiting == "continue":
-			## Prefer a named teach monster from the line text / beat before Boss default.
-			var named_i: int = _tut_named_wheel_monster_index()
-			if named_i >= 0:
-				wheel_i = named_i
-			else:
-				var boss_i: int = _index_of_monster("dragon")
-				if boss_i >= 0:
-					wheel_i = boss_i
+			wheel_i = _tut_named_wheel_monster_index()
+		else:
+			wheel_i = facing_index
+			if str(tut.force_id) != "":
+				var forced_i: int = _tut_index_of_tag(str(tut.force_id).trim_prefix("tag:"))
+				if forced_i < 0:
+					forced_i = _index_of_monster(str(tut.force_id))
+				if forced_i >= 0:
+					wheel_i = forced_i
 		_tut_add_wheel_monster_teach(spots, arrows, wheel_i)
 		return
 	if tag == "callout_ability" and wheel_view != null:
@@ -47911,33 +47611,27 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 			_tut_add_rect(spots, ability_r)
 		return
 	if tag == "move_arrow":
-		## Arrows only. Full arc bboxes are tall and cut through Nib — use badge / short mid box.
-		## After the move lands (continue), keep one quiet ring — not both arcs through Nib.
 		if waiting == "continue":
-			var one: Rect2 = _tut_move_arrow_spot_rect(btn_move_right)
-			if one.size.x < 4.0:
-				one = _tut_move_arrow_spot_rect(btn_move_left)
-			if one.size.x >= 4.0:
-				_tut_add_rect(spots, one)
+			## After the move: only a line about the count ("2 Moves left") rings the
+			## Moves badge. "Great, it worked!" is about the Harpy, not the arrows.
+			if str(tut.get("_type_full")).to_lower().find("moves") >= 0:
+				_tut_add_rect(spots, _tut_moves_badge_rect())
 			return
-		var left_r: Rect2 = _tut_move_arrow_spot_rect(btn_move_left)
-		var right_r: Rect2 = _tut_move_arrow_spot_rect(btn_move_right)
-		if left_r.size.x >= 4.0:
-			_tut_add_rect(spots, left_r)
-		if right_r.size.x >= 4.0:
-			_tut_add_rect(spots, right_r)
-		## Finger on the right arc (the one Nib is asking for), not a tall empty shaft.
-		if right_r.size.x >= 8.0:
-			var reduce_mv: bool = JuiceUi.reduce_motion_enabled(self)
-			var g_mv: Dictionary = PointerPlacement.place_guide(
-				right_r,
-				_tut_pointer_view_rect(),
-				_tut_pointer_avoid_rects(right_r),
-				"below" if _tut_pointer_side_override() == "" else _tut_pointer_side_override(),
-				reduce_mv,
-				Vector2.INF
-			)
-			arrows.append(_tut_pack_arrow(g_mv))
+		## The ask: box the arrow (or arrows) that can be clicked, hand on the first.
+		var live: Array = []
+		for arrow in [btn_move_right, btn_move_left]:
+			if arrow != null and is_instance_valid(arrow) and arrow.visible and not arrow.disabled:
+				live.append(arrow)
+		if live.is_empty():
+			live = [btn_move_right, btn_move_left]
+		for arrow in live:
+			var arrow_r: Rect2 = _tut_exact_rect(_tut_move_arrow_spot_rect(arrow))
+			if arrow_r.size.x < 8.0:
+				continue
+			spots.append(arrow_r)
+			if arrows.is_empty():
+				## From outside the wheel, so the hand does not lie along the arrow.
+				arrows.append(_tut_hand(arrow_r, "right" if arrow == btn_move_right else "left"))
 		return
 	if _tut_d2_focus == "seat":
 		_tut_add_control(spots, dungeon_deck_ui)
@@ -47948,8 +47642,7 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		_tut_add_upgrade_slices(spots)
 		return
 	if _tut_d2_focus == "draft":
-		## Draft picks only — never ring the whole hotbar (hug would crop to one
-		## middle card and look like a second teach target).
+		## Draft picks only — never ring the whole hotbar.
 		_tut_add_control(spots, delve_draft_ui)
 		if draft_gate != null and draft_gate.visible and draft_gate.has_method("gate_rect"):
 			var gate: Rect2 = draft_gate.gate_rect()
@@ -47958,57 +47651,19 @@ func _tut_collect_spots(spots: Array, arrows: Array) -> void:
 		return
 	if _tut_d2_focus == "arrive":
 		return
-	## Take / end-fight (B43.2): ring Take word/burst only — never the full arc
-	## that sits on the hand. Shared scorer keeps the glove beside the label
-	## (not on top of "Take") and off the hand row.
+	## Take / end the fight: the gold box is the Take bar itself, the hand rests
+	## against its end so it never covers the word or the damage number.
 	if tag == "done":
-		var take_r: Rect2 = _tut_take_spot_rect()
+		var take_r: Rect2 = _tut_exact_rect(_tut_take_bar_rect())
 		if take_r.size.x >= 8.0:
-			var take_hi: Rect2 = _tut_fit_highlight(take_r, 6.0)
-			spots.append(take_hi)
-			var reduce_tk: bool = JuiceUi.reduce_motion_enabled(self)
-			var avoid_tk: Array = _tut_pointer_avoid_rects(take_hi)
-			## Prefer side seats; "above" often parks the finger on the Take word.
-			var side_tk: String = _tut_pointer_side_override()
-			if side_tk == "" or side_tk == "above" or side_tk == "below":
-				side_tk = "left"
-			var g_tk: Dictionary = PointerPlacement.place_guide(
-				take_hi,
-				_tut_pointer_view_rect(),
-				avoid_tk,
-				side_tk,
-				reduce_tk,
-				Vector2.INF,
-				false
-			)
-			arrows.append(_tut_pack_arrow(g_tk))
+			spots.append(take_r)
+			arrows.append(_tut_hand(take_r, "left"))
 		elif btn_done != null:
 			_tut_add_control(spots, btn_done)
 		return
-	var node: Control = _tut_focus()
-	## Item teach: ring the card and seat the glove on its rim (not an open tip edge).
-	if tag.begins_with("item:") and node != null and node.is_visible_in_tree():
-		_tut_add_control(spots, node)
-		if waiting != "continue" and (waiting.begins_with("item:") or waiting == "hover_item"):
-			arrows.append(_tut_arrow_above_card(node))
-		return
-	_tut_add_control(spots, node)
-	if tag == "" and _tut_is_intro_beat():
-		_tut_fight_open(spots)
-
-
-func _tut_is_intro_beat() -> bool:
-	if phase != "fighting" and phase != "slaying":
-		return false
-	if facing_index < 0 or facing_index >= wheel.size():
-		return false
-	var id: String = str(wheel[facing_index].get("card_id", ""))
-	if id == "":
-		return false
-	var at: int = tut.step
-	if not _tut_intro_step.has(id):
-		_tut_intro_step[id] = at
-	return int(_tut_intro_step[id]) == at
+	## An item, a button, the deck: the gold box is that control. The pointer is
+	## seated afterwards by _tut_ensure_pointer_arrows. An empty focus is no box.
+	_tut_add_control(spots, _tut_focus())
 
 
 func _tut_add_upgrade_slices(spots: Array) -> void:
@@ -48312,6 +47967,9 @@ func _tutorial_allows_item(id: String) -> bool:
 		return tut.allow.has(id)
 	if w.begins_with("item:"):
 		return w == "item:%s" % id
+	## A talk line that rings the item the next line asks for: it works right away.
+	if w == "continue" and str(tut.early_item) == id:
+		return true
 	return false
 
 
@@ -48348,6 +48006,10 @@ func _tutorial_item_used(id: String) -> void:
 			_tut_after_advance()
 			return
 		return
+	## Clicked while Nib was still introducing it: step past the "click it" line,
+	## then carry on exactly as if that line had been answered.
+	if tut.wait == "continue" and id != "" and str(tut.early_item) == id:
+		tut.take_early_item()
 	if tut.wait != "item:%s" % id:
 		return
 	if id == "da_boot":

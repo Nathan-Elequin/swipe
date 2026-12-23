@@ -1,12 +1,25 @@
 extends "res://scripts/dev/key_play_bot.gd"
 ## Plays the whole tutorial by key presses, doing only what the line on screen asks, and
 ## lists any line it cannot get past. Optional picture folder (needs a window):
-##   godot --path . --script res://scripts/dev/key_play_tutorial_bot.gd -- <folder>
+##   godot --path . --script res://scripts/dev/key_play_tutorial_bot.gd -- <folder> [all]
 ## Prints KEY_TUTORIAL_OK when the tutorial is over.
+
+## Second argument "all": a picture of every line, not only the ones that ask for an action.
+var shoot_all: bool = false
+## Second argument `early`: when Nib is still talking about an item he is about to ask
+## for, use that item straight away instead of pressing Next (the "click it first" case).
+var early_items: bool = false
+## Second argument `burst`: after the Sai kills the Wizard, write every frame for a
+## moment (picture + where the boxes on the right are), then stop. For hunting flicker.
+var burst_sai: bool = false
+
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	dir = a[0] if a.size() > 0 else ""
+	shoot_all = a.size() > 1 and str(a[1]) == "all"
+	early_items = a.size() > 1 and str(a[1]) == "early"
+	burst_sai = a.size() > 1 and str(a[1]) == "burst"
 	seed(7)
 	change_scene_to_file("res://scenes/main.tscn")
 	for i in 600:
@@ -92,6 +105,13 @@ func _layout_warn(tag: String) -> void:
 	var tr := Rect2()
 	if talk != null and talk.visible:
 		tr = talk.get_global_rect()
+	## One line per picture: what is boxed, how many pointers and of which kind, and
+	## where Nib's box sits. Enough to check a run without opening every picture.
+	var kinds: Array = []
+	for pair in arrows:
+		if typeof(pair) == TYPE_ARRAY and pair.size() >= 3 and typeof(pair[2]) == TYPE_DICTIONARY:
+			kinds.append(str(pair[2].get("style", "hand")))
+	print("KEY_TUTORIAL_STATE ", tag, " boxes=", spots, " pointers=", kinds, " nib=", tr)
 	for s in spots:
 		if not (s is Rect2):
 			continue
@@ -171,8 +191,26 @@ func _layout_warn(tag: String) -> void:
 			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " Nib still typing")
 
 
+func _burst() -> void:
+	Engine.max_fps = 60
+	for i in 200:
+		var bits: Array = []
+		for pair in [["nib", main.tut.get("_talk")], ["plate", main.face_box], ["stage", main.combat_stage], ["tip", main.fly_tip], ["speech", main.speech_box]]:
+			var c: Control = pair[1] as Control
+			if c == null or not is_instance_valid(c) or not c.is_visible_in_tree():
+				bits.append("%s=-" % pair[0])
+			else:
+				var r: Rect2 = c.get_global_rect()
+				bits.append("%s=%d,%d,%dx%d a%.2f" % [pair[0], r.position.x, r.position.y, r.size.x, r.size.y, c.modulate.a])
+		print("BURST %03d %s.%d %s boxes=%s | %s" % [i, main.tut.beat_id, main.tut.line_n, main.phase, str(main.tut.get("_spots")), " ".join(bits)])
+		await _shot("burst_%03d" % i)
+		await process_frame
+
+
 func _shot_verify_beats() -> bool:
 	## Continue-only beats Nathan still wants on disk (B11 deck draw, B23 hover ask).
+	if shoot_all:
+		return true
 	var id: String = str(main.tut.beat_id)
 	return id == "B11" or id == "B11a" or id == "B11aa" or id == "B23"
 
@@ -215,6 +253,9 @@ func _do(w: String, tries: int) -> void:
 			for t in _labels():
 				if str(t.tag) == "item" and _card_of(t.node) == w.substr(5):
 					await item(t.key)
+					if burst_sai and w == "item:sai":
+						await _burst()
+						quit(0)
 					return
 			await _wait(5)
 		print("KEY_TUTORIAL_LAYOUT_WARN missing item card for ", w)
@@ -230,6 +271,16 @@ func _do(w: String, tries: int) -> void:
 		await key(KEY_RIGHT if tries % 2 == 1 else KEY_LEFT)
 		return
 	await _wait_typing_done()
+	var early_id: String = str(main.tut.get("early_item"))
+	if early_items and w == "continue" and early_id != "":
+		for t in _labels():
+			if str(t.tag) == "item" and _card_of(t.node) == early_id:
+				print("KEY_TUTORIAL_EARLY ", early_id, " on ", main.tut.beat_id, ".", main.tut.line_n)
+				await item(t.key)
+				await _wait(30)
+				print("KEY_TUTORIAL_EARLY_AFTER ", main.tut.beat_id, ".", main.tut.line_n, " ", main.tut.wait)
+				return
+		print("KEY_TUTORIAL_LAYOUT_WARN early item has no card ", early_id)
 	await key(KEY_SPACE)
 
 

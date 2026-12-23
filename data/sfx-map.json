@@ -4173,6 +4173,20 @@
       "max_voices": 1,
       "priority": 1
     },
+    "tut.womp": {
+      "files": [
+        "tut_womp"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 400,
+      "max_voices": 1,
+      "priority": 3
+    },
     "speech.nib": {
       "files": [
         "nib_blip_01",

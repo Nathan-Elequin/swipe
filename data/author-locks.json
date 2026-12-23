@@ -5761,7 +5761,7 @@
 		"tutorial.line.B32.3": {
 			"cat": "Tutorial",
 			"locked_at": "2026-11-05",
-			"text": "And you Kept your Breastplate again.",
+			"text": "And you got to Keep your Breastplate again.",
 			"where": "Tutorial · B32 · line 3"
 		},
 		"tutorial.line.B32.4": {
@@ -5941,7 +5941,7 @@
 		"tutorial.line.B47.3": {
 			"cat": "Tutorial",
 			"locked_at": "2026-11-16",
-			"text": "Monsters with a red background are [b]Boss[/b], and carry the strongest abilities. This Dragon's Attack completely ignores Block.",
+			"text": "Monsters with a red background are Bosses and carry the strongest abilities. This Dragon's Attack completely ignores Block.",
 			"where": "Tutorial · B47 · line 3"
 		},
 		"tutorial.line.B47.4": {
