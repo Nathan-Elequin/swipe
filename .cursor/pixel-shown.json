@@ -41,7 +41,7 @@
   },
   "618": {
     "shown": 1,
-    "retired": false,
-    "why": "First show in Play Latest campaign-fight follow-up 2026-12-11"
+    "retired": true,
+    "why": "Merged; leave chat (Batch 4 ship)"
   }
 }
