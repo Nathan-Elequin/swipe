@@ -100,6 +100,8 @@ var _slash_dirty: bool = false
 var _slash_wait: float = 0.0
 ## Crabwalk plays its cue after the portrait, not at snap-in.
 var _mute_snap_sfx: bool = false
+## This banner announces a swing that plays the family's sound itself, right after.
+var _mute_family_sfx: bool = false
 ## Set when a spent item's banner must leave before the hold/fade finishes.
 var _drop_item_show: bool = false
 
@@ -436,6 +438,7 @@ func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	if dur_scale <= 0.0:
 		dur_scale = 1.0
 	_mute_snap_sfx = bool(payload.get("mute_snap_sfx", false))
+	_mute_family_sfx = bool(payload.get("mute_family_sfx", false))
 	if _is_item:
 		await _show_item(fast, release_early, ticket, compact, dur_scale)
 	else:
@@ -989,6 +992,10 @@ func _flash_family(id: String) -> String:
 ## (which played at snap-in). Skipped where the card's own cue is held back.
 func _play_family_sound() -> void:
 	if card_id == "" or _aborted or _mute_snap_sfx or card_id == "leech_league":
+		return
+	## The swing that follows this banner makes the family's sound itself (Harpy's
+	## Impatient: one lunge whoosh, not one here and a second on the lunge).
+	if _mute_family_sfx:
 		return
 	if sfx == null or not sfx.has_method("play_event"):
 		return

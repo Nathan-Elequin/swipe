@@ -15,6 +15,9 @@ const GAP := 12.0
 ## Extra air above the hand row so a tip border clears card-1 key badges (B20 / B23).
 const HAND_CLEAR := 10.0
 const SCAN_STEP := 28.0
+## Sideways search beside a blocked seat: step size and how many steps each way.
+const NEAR_STEP := 40.0
+const NEAR_STEPS := 9
 
 
 ## Place a panel of size `sz` inside the viewport. `candidates` are preferred
@@ -113,16 +116,23 @@ static func tip_candidates(
 		var left_gutter := Vector2(CLAMP.SAFE, over_hand_y)
 		var right_gutter := Vector2(vp.x - CLAMP.SAFE - sz.x, over_hand_y)
 		if nib_blocks_right and not room_above_nib:
-			## Prefer free seats to the left of Nib / above the hand, not above Nib.
-			out.append(left_gutter)
+			## Same first seat as a real outing: right over the thing being read. Nib's
+			## box is a block of its own, so this seat only falls through when the
+			## tip would actually touch it; then the tip slides left of Nib, and the
+			## far-left gutter is the last choice, not the first (it used to throw
+			## Breastplate, Goblin and Fangs callouts across the screen).
+			out.append(over_hand)
+			_append_near_seats(out, over_hand)
 			out.append(Vector2(nib.position.x - sz.x - gap, over_hand_y))
 			out.append(Vector2(nib.position.x - sz.x - gap, clampf(nib.position.y, box.position.y, maxf(box.position.y, box.end.y - sz.y))))
-			out.append(over_hand)
 			## Right gutter only if it does not sit under Nib's x-span.
 			if right_gutter.x + sz.x <= nib.position.x - gap:
 				out.append(right_gutter)
+			out.append(left_gutter)
 		else:
 			out.append(over_hand)
+			if nib_blocks_right:
+				_append_near_seats(out, over_hand)
 			out.append(left_gutter)
 			out.append(right_gutter)
 	## Never offer "above Nib" when the tip cannot fit between the margin and Nib.
@@ -137,6 +147,16 @@ static func tip_candidates(
 		out.append(right)
 	out.append(below)
 	return out
+
+
+## Tutorial reads (Nib's box is up): when the seat over the thing being read is blocked
+## (the Take bar sits over the middle of the hand), step sideways a little at a time,
+## nearest first, so the tip stays next to it instead of jumping to a screen edge.
+static func _append_near_seats(out: Array, seat: Vector2) -> void:
+	for step_i in range(1, NEAR_STEPS + 1):
+		var off: float = NEAR_STEP * float(step_i)
+		out.append(Vector2(seat.x - off, seat.y))
+		out.append(Vector2(seat.x + off, seat.y))
 
 
 static func rect_hits_disk(rect: Rect2, center: Vector2, radius: float) -> bool:

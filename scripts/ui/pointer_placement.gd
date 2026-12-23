@@ -5,9 +5,11 @@ class_name PointerPlacement
 
 
 const DESIGN_VIEW := Vector2(1680.0, 1040.0)
-const EDGE_GAP := 3.0
-## Extra fingertip clearance for small teach targets (Take word, badges, chips).
-const SMALL_TARGET_EDGE_GAP := 10.0
+## The fingertip rests just outside the target's edge: touching it, never over it.
+const EDGE_GAP := 2.0
+## Small teach targets (badges, chips) use the same touch. Their boxes are exact now,
+## so the old 10px stand-off only left the hand floating in space.
+const SMALL_TARGET_EDGE_GAP := 2.0
 const SMALL_TARGET_MAX_PX := 140.0
 const BOB_TRAVEL_PX := 6.0
 const GLOVE_TEX_PX := 32.0
@@ -26,9 +28,15 @@ const MIN_HIGHLIGHT_PX := 48.0
 const MAX_HIGHLIGHT_W := 280.0
 const MAX_HIGHLIGHT_H := 220.0
 const SCREEN_MARGIN := 10.0
-## Tutorial ink grows the drawn ring by up to 24px — reserve that so the
-## visible gold edge stays on-screen after clamp (B11 deck top bleed).
-const RING_DRAW_PAD := 24.0
+## Tutorial ink draws the ring up to 14px outside its box while it grows in, plus
+## the 6px line — reserve that so the gold edge stays on-screen after clamp (B11).
+const RING_DRAW_PAD := 20.0
+## Widest the gold line gets. A hand seats against the outside of the line.
+const RING_LINE_W := 6.0
+## A hand that has to sit on the thing its target is part of (a monster whose HP it
+## points at, the Take bar) loses up to this much score, so it takes the seat that
+## covers the least of it.
+const HOST_COVER_PENALTY := 420.0
 const AVOID_CLEAR_PX := 8.0
 ## Leader / dashed shafts: keep short beside the target unless the beat opts in.
 const LEADER_MAX_LEN := 160.0
@@ -91,6 +99,9 @@ static func place_hand(
 	## the Take word) — otherwise every seat hard-rejects and the glove falls
 	## onto a hand card (B43.2).
 	var avoids: Array = _avoids_foreign_to_target(avoid_rects, target)
+	## The surfaces the target sits on. Not forbidden, but the hand keeps off them
+	## when another seat is free (the Wizard's HP badge is part of the Wizard).
+	var hosts: Array = _avoids_hosting_target(avoid_rects, target, avoids)
 	var side_key := _normalize_side(prefer_side)
 	var candidates: Array = []
 	if side_key != "":
@@ -111,6 +122,8 @@ static func place_hand(
 		bob_amp = _safe_bob_amp(pos, rot, tip_local, psize, target, approach, bob_amp)
 		var ptr_rect := pointer_rect_at(pos, psize, rot, bob_amp, approach)
 		var score := _score_hand(ptr_rect, tip, target, view, avoids, approach, view_center, s == side_key)
+		if score > -50000.0:
+			score -= _host_cover(ptr_rect, hosts) * HOST_COVER_PENALTY
 		if score > best_score:
 			best_score = score
 			best = {
@@ -541,6 +554,34 @@ static func _avoids_foreign_to_target(avoid_rects: Array, target: Rect2) -> Arra
 				continue
 		out.append(ar)
 	return out
+
+
+## The avoid rects that `_avoids_foreign_to_target` dropped: they wrap the target.
+static func _avoids_hosting_target(avoid_rects: Array, target: Rect2, foreign: Array) -> Array:
+	var out: Array = []
+	var core: Rect2 = _valid_target(target)
+	for a in avoid_rects:
+		if typeof(a) != TYPE_RECT2:
+			continue
+		var ar: Rect2 = a
+		if ar.size.x < 8.0 or ar.size.y < 8.0 or foreign.has(ar):
+			continue
+		## The target's own box (the same surface, edge for edge) is not a host.
+		if core.grow(8.0).encloses(ar):
+			continue
+		out.append(ar)
+	return out
+
+
+## Share of the pointer (0..1) that sits on the worst-covered host.
+static func _host_cover(ptr: Rect2, hosts: Array) -> float:
+	var worst := 0.0
+	var area: float = maxf(1.0, ptr.size.x * ptr.size.y)
+	for h in hosts:
+		var over: Rect2 = ptr.intersection(h as Rect2)
+		if over.size.x > 0.0 and over.size.y > 0.0:
+			worst = maxf(worst, (over.size.x * over.size.y) / area)
+	return worst
 
 
 static func _highlight_covers_target(hi: Rect2, target: Rect2) -> bool:

@@ -753,3 +753,6 @@ board_land_gold.ogg (0.720 s, −10.98 dBFS peak)
     <- Kenney — RPG Audio / Audio/metalLatch.ogg — socket thunk at ~0.28 s — CC0 1.0 — https://kenney.nl/assets/rpg-audio
 
 preview_sequence.ogg is a check render only (not a game cue). It is a dry mix of the files above.
+
+tut_womp.wav (1.03 s, -6 dBFS peak)
+    <- Original two-note 'womp womp' sad horn, made from scratch by tools/audio/make_tut_womp.py (no samples) - CC0 1.0

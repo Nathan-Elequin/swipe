@@ -9,7 +9,6 @@ const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
 
 signal continued
-signal backed
 signal progress_key
 signal skipped
 signal finished
@@ -58,10 +57,6 @@ var _hint
 var _kw_tip: PanelContainer
 var _kw_layer: CanvasLayer
 var _go: Button
-var _back: Button
-var _back_on: bool = false
-## True while Back or a stored Next is replaying a line. Main skips side effects.
-var rewinding: bool = false
 var _skip: Button
 var _target: Control
 var _beats: Array = []
@@ -92,6 +87,14 @@ var _tut_arrow_tex: Texture2D = null
 var _tut_pointer_ready: bool = false
 ## Item-teach beats: the hotbar still receives hover while Nib is talking.
 var item_hover_open: bool = false
+## A talk line that rings an item the very next line asks the player to click: that
+## item is live already, and clicking it skips the "click it" line (B30 Breastplate).
+var early_item: String = ""
+## Lines where Nib owns up to a blunder: a sad horn and a shake of his picture.
+const WOMP_LINES := ["B38.3"]
+const WOMP_SHAKE_S := 0.55
+const WOMP_SHAKE_PX := 7.0
+var _face_shake_t: float = 0.0
 var _type_full: String = ""
 ## Visible-character budget for the typewriter (parsed RTL count), not raw BBCode length.
 var _type_total: int = 0
@@ -321,20 +324,6 @@ func _build_talk(art) -> void:
 	btns.gui_input.connect(_on_talk_gui)
 	btns.add_theme_constant_override("separation", 8)
 	col.add_child(btns)
-	_back = FitButton.new()
-	_back.max_font_size = 26
-	_back.min_font_size = 16
-	_back.text = COPY.text("tutorial.back", "Back")
-	_back.custom_minimum_size = Vector2(132, 58)
-	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_back.focus_mode = Control.FOCUS_ALL
-	_back.z_index = 5
-	_back.visible = false
-	_back.add_theme_font_size_override("font_size", 26)
-	_style_btn(_back, Color("efe6d4"), Color("3a2414"))
-	_back.pressed.connect(func() -> void: backed.emit())
-	btns.add_child(_back)
 	_go = FitButton.new()
 	_go.max_font_size = 26
 	_go.min_font_size = 16
@@ -379,7 +368,7 @@ func _build_talk(art) -> void:
 
 
 func _style_btn(b: Button, fill: Color, rim: Color) -> void:
-	## Polish: talk-box Next / Back on the shared plank instead of the cream pill.
+	## Polish: talk-box Next on the shared plank instead of the cream pill.
 	const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
 	if ResourceLoader.exists("res://assets/ui/button/btn_plank_normal.png"):
 		PLANK_CARD.dress_button(b, b.custom_minimum_size.x, false, 26)
@@ -434,8 +423,6 @@ func open() -> void:
 			wrap.append(COPY.text(str(pair[0]), str(pair[1])))
 		_beats = short_beats(_beats, wrap)
 	visible = true
-	_back_on = false
-	rewinding = false
 	_show_chrome_skip(true)
 	_set_talk_on(true)
 	_play_open_juice()
@@ -498,6 +485,8 @@ func _close_finalize() -> void:
 	nib_close = 0.0
 	_go_show_prev = false
 	_anim_track_beat = ""
+	early_item = ""
+	_face_shake_t = 0.0
 	_prompt_held = false
 	_held_hint = ""
 	_show_chrome_skip(false)
@@ -606,7 +595,7 @@ func _reveal_next_button() -> void:
 
 
 func _pulse_face_on_beat() -> void:
-	if _face == null or rewinding:
+	if _face == null:
 		return
 	var key: String = "%s|%s|%d" % [step, beat_id, line_n]
 	if key == _anim_track_beat:
@@ -731,9 +720,6 @@ func advance() -> void:
 		allow = []
 		_set_talk_on(false)
 		_go.visible = false
-		_back_on = false
-		if _back:
-			_back.visible = false
 		world_open = true
 		_show_chrome_skip(true)
 		return
@@ -768,6 +754,7 @@ func _apply_beat(b: Dictionary) -> void:
 	trigger = str(b.get("trigger", ""))
 	nib_close = float(b.get("nib", 0.0))
 	_tiny = bool(b.get("tiny", false))
+	early_item = _early_item_for_step()
 	var spoken: String = COPY.apply_names(str(b.get("text", "")))
 	_type_full = spoken
 	_type_shown = 0
@@ -776,7 +763,7 @@ func _apply_beat(b: Dictionary) -> void:
 	_held_hint = COPY.apply_names(str(b.get("hint", "")))
 	## Hold the spoken prompt while a combat/callout animation still owns the board
 	## (Harpy Impatient slash over B42; next line over mid-flight / SLAIN).
-	var hold: bool = spoken != "" and not rewinding and _host_overlay_anim_busy()
+	var hold: bool = spoken != "" and _host_overlay_anim_busy()
 	_prompt_held = hold
 	_typing = spoken != "" and not hold
 	## A deleted line that only exists to spin should not flash an empty bubble.
@@ -796,7 +783,7 @@ func _apply_beat(b: Dictionary) -> void:
 	_wire_body_keywords()
 	_idle = 0.0
 	## Text-only overnight: suppress tip Nib VO blips on tutorial lines.
-	if vo_enabled and not rewinding and not hold and sfx and sfx.has_method("speak") and spoken != "":
+	if vo_enabled and not hold and sfx and sfx.has_method("speak") and spoken != "":
 		sfx.speak(&"nib", spoken)
 	_hint.text = "" if hold else _held_hint
 	var go_raw: String = str(b.get("go", "")).strip_edges()
@@ -827,6 +814,7 @@ func _apply_beat(b: Dictionary) -> void:
 		beat_entered.emit(line_key, rig_now)
 	if not hold:
 		_pulse_face_on_beat()
+		_play_line_fx()
 
 
 func enter_free() -> void:
@@ -839,9 +827,6 @@ func enter_free() -> void:
 	allow = []
 	_set_talk_on(false)
 	_go.visible = false
-	_back_on = false
-	if _back:
-		_back.visible = false
 	_show_chrome_skip(true)
 
 
@@ -987,12 +972,59 @@ func _release_held_prompt() -> void:
 	_typing = true
 	if _body != null:
 		_body.visible_characters = 0
-	if vo_enabled and not rewinding and sfx and sfx.has_method("speak"):
+	if vo_enabled and sfx and sfx.has_method("speak"):
 		sfx.speak(&"nib", spoken)
 	_sync_next_slot()
 	_pulse_face_on_beat()
+	_play_line_fx()
 	if is_inside_tree():
 		_layout()
+
+
+## The item this talk line rings when the next line to be shown waits for a click on
+## that same item. Empty for every other line.
+func _early_item_for_step() -> String:
+	if wait != "continue" or not focus_tag.begins_with("item:"):
+		return ""
+	var i: int = step + 1
+	while i < _beats.size():
+		var nb: Dictionary = _beats[i]
+		if _branch_shows(str(nb.get("branch", ""))):
+			if str(nb.get("wait", "")) == focus_tag:
+				return focus_tag.substr(5)
+			return ""
+		i += 1
+	return ""
+
+
+## The early item was clicked: step onto the "click it" line without showing it or
+## running its set-up, so the caller can answer it at once.
+func take_early_item() -> void:
+	if early_item == "":
+		return
+	early_item = ""
+	var i: int = step + 1
+	while i < _beats.size() and not _branch_shows(str(_beats[i].get("branch", ""))):
+		i += 1
+	if i >= _beats.size():
+		return
+	var nb: Dictionary = _beats[i]
+	step = i
+	wait = str(nb.get("wait", "continue"))
+	focus_tag = str(nb.get("focus", ""))
+	beat_id = str(nb.get("beat", ""))
+	line_n = int(nb.get("line", 0))
+
+
+## Sound and movement that belong to one spoken line, played as the line appears.
+func _play_line_fx() -> void:
+	var key: String = beat_id if line_n <= 0 else "%s.%s" % [beat_id, line_n]
+	if not WOMP_LINES.has(key):
+		return
+	if sfx and sfx.has_method("play_event"):
+		sfx.play_event(&"tut.womp")
+	if not JuiceUi.reduce_motion_enabled(self):
+		_face_shake_t = WOMP_SHAKE_S
 
 
 ## Desk note "don't highlight anything" (B44) — talk only, no gold rings / finger.
@@ -1012,14 +1044,31 @@ func follow(target: Control) -> void:
 
 
 func set_spots(spots: Array, arrows: Array) -> void:
+	## The board refreshes many times a line. Restarting the ring's grow-in each time
+	## left the gold box hovering wide of its own cutout.
+	var changed: bool = _spots_differ(_spots, spots)
 	_spots = spots
 	_arrows = arrows
 	if _ink:
-		_ink.on_spots_changed()
+		if changed:
+			_ink.on_spots_changed()
 		_ink.queue_redraw()
 	## Spots arrive after talk layout; nudge Nib clear of any gold ring that still overlaps.
 	if is_inside_tree() and _talk_on and _talk != null and _talk.visible:
 		_layout()
+
+
+func _spots_differ(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return true
+	for i in a.size():
+		if not (a[i] is Rect2) or not (b[i] is Rect2):
+			return true
+		var ra: Rect2 = a[i]
+		var rb: Rect2 = b[i]
+		if ra.position.distance_to(rb.position) > 1.5 or (ra.size - rb.size).length() > 1.5:
+			return true
+	return false
 
 
 func set_lift(on: bool) -> void:
@@ -1040,21 +1089,6 @@ func _finish_type() -> void:
 	_sync_next_slot()
 
 
-func set_back_on(on: bool) -> void:
-	_back_on = on
-	_sync_next_slot()
-
-
-func present_step(i: int) -> void:
-	## Show a line the player already passed. Does not run the forward side effects.
-	if i < 0 or i >= _beats.size():
-		return
-	rewinding = true
-	step = i
-	_apply_beat(_beats[step])
-	rewinding = false
-
-
 func _sync_next_slot() -> void:
 	## Keep Next in the layout the whole time it will be used, so the box
 	## does not grow and shove Nib down when the letters finish.
@@ -1071,23 +1105,12 @@ func _sync_next_slot() -> void:
 	## Never disable the button. A disabled button still swallows the click.
 	_go.disabled = false
 	_go.mouse_filter = Control.MOUSE_FILTER_STOP if show else Control.MOUSE_FILTER_IGNORE
-	_go.custom_minimum_size = Vector2(168, 58) if _back_on and slot else Vector2(210, 58)
-	## Same parchment as Back. Keep alpha 1 when shown; fade-in handles reveal.
+	## Keep alpha 1 when shown; fade-in handles reveal.
 	if not show:
 		_go.modulate = Color(1, 1, 1, 0)
 	elif _go_juice_tw == null or not is_instance_valid(_go_juice_tw):
 		_go.modulate = Color(1, 1, 1, 1)
 	_go.z_index = 20
-	if _back == null:
-		return
-	## Keep Back in the row while the line types, same as Next, so the box does not jump.
-	var back_slot: bool = slot and _back_on
-	var back_show: bool = show and _back_on
-	_back.visible = back_slot
-	_back.disabled = false
-	_back.mouse_filter = Control.MOUSE_FILTER_STOP if back_show else Control.MOUSE_FILTER_IGNORE
-	_back.modulate = Color(1, 1, 1, 1) if back_show else Color(1, 1, 1, 0)
-	_back.z_index = 20
 	_apply_tip_tree_filter()
 
 
@@ -1103,7 +1126,7 @@ func _apply_tip_tree_filter() -> void:
 func _walk_tip_filter(n: Node, through: bool) -> void:
 	if n is Control and n != _talk:
 		var ctl := n as Control
-		if ctl == _go or ctl == _back or ctl == _skip:
+		if ctl == _go or ctl == _skip:
 			if through:
 				ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		elif through or ctl.gui_input.get_connections().is_empty():
@@ -1143,10 +1166,23 @@ func _paint_on_paper(spoken: String) -> String:
 	## Leaving Jam's [color] tags in made paint early-return, then the typewriter
 	## still counted those tags and scrambled the line mid-reveal.
 	var plain_spoken: String = _strip_author_paint(spoken)
-	var bb: String = UxStyle.paint(plain_spoken, true, "#7a2408", "", false, true, true, _taught_keyword_ids(), _denied_keyword_ids(_note_deny), true)
+	var bb: String = UxStyle.paint(plain_spoken, true, "#7a2408", "", false, true, true, _taught_keyword_ids(), _paper_denied_ids(), true)
 	## Match chip icons to the body font so a 24px glyph cannot sit on 16px letters.
 	bb = _scale_paper_kw_icons(bb, _body_font_px if _body_font_px > 0 else 20)
 	return bb
+
+
+## Words Nib never dresses up as a keyword. "Facing" is plain English, not a rule
+## word with a pop-up of its own, even where a line capitalises it.
+const NEVER_KEYWORDS := ["facing"]
+
+
+func _paper_denied_ids() -> PackedStringArray:
+	var out: PackedStringArray = _denied_keyword_ids(_note_deny)
+	for w in NEVER_KEYWORDS:
+		if not out.has(w):
+			out.append(w)
+	return out
 
 
 ## Author desk sometimes bakes [color]/[b] onto tutorial lines. Unwrap to words.
@@ -1187,8 +1223,6 @@ func _wire_body_keywords() -> void:
 		_go.z_index = 5
 	if _skip:
 		_skip.z_index = 5
-	if _back:
-		_back.z_index = 5
 
 
 func _taught_keyword_ids() -> PackedStringArray:
@@ -1326,6 +1360,13 @@ func _process(delta: float) -> void:
 		var bob_amp: float = 4.0 if _typing else 2.0
 		_face_bob_off = sin(_fi * 1.4) * bob_amp
 		_face.position.y = _face_bob_off
+		## Womp: a quick side-to-side shake that dies away. Layout does not touch x.
+		var shake_x: float = 0.0
+		if _face_shake_t > 0.0:
+			_face_shake_t = maxf(0.0, _face_shake_t - delta)
+			var left: float = _face_shake_t / WOMP_SHAKE_S
+			shake_x = sin((WOMP_SHAKE_S - _face_shake_t) * 62.0) * WOMP_SHAKE_PX * left
+		_face.position.x = shake_x
 	_layout()
 	if _ink:
 		_ink.queue_redraw()
@@ -1409,7 +1450,9 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 	for s in _spots:
 		if s is Rect2:
 			var sr: Rect2 = s as Rect2
-			if sr.position.y < vp.y * 0.32:
+			## Wholly inside the top band (the deck card). A move arrow that only starts
+			## up there is not a "top" teach: Nib steps up past it instead of dropping.
+			if sr.end.y < vp.y * 0.32:
 				spot_top = true
 				break
 	## Prefer left (away from right-side arcs / Move teach), then up, then down.
@@ -1418,6 +1461,9 @@ func _nudge_talk_clear_of_spots(box: Rect2, vp: Vector2) -> Vector2:
 		Vector2(-48.0, 0.0), Vector2(-96.0, 0.0), Vector2(-140.0, 0.0), Vector2(-200.0, 0.0),
 		Vector2(-240.0, 0.0), Vector2(-280.0, 0.0), Vector2(-320.0, 0.0), Vector2(-360.0, 0.0),
 		Vector2(0.0, -40.0), Vector2(0.0, -80.0), Vector2(0.0, -120.0), Vector2(0.0, -160.0),
+		## The wheel is the real-outing size now, so the move arrows sit higher: allow
+		## a longer step up before ever dropping onto the monster plate below.
+		Vector2(0.0, -200.0), Vector2(0.0, -240.0),
 		Vector2(0.0, 40.0), Vector2(0.0, 80.0), Vector2(0.0, 120.0), Vector2(0.0, 160.0),
 		Vector2(-120.0, -80.0), Vector2(-160.0, -100.0), Vector2(-200.0, -60.0),
 		Vector2(-240.0, -80.0), Vector2(-280.0, -40.0),
@@ -1586,10 +1632,14 @@ func _visual_holes() -> Array:
 			if lift_dim:
 				plate.position += Vector2(0.0, -4.0)
 			holes.append(plate)
+	## The cutout is the gold box, edge for edge, the whole time the box grows in.
 	for s in _spots:
 		if holes.size() >= 8:
 			break
-		holes.append(s)
+		if s is Rect2 and _ink != null:
+			holes.append((s as Rect2).grow(_ink.ring_pad(s)))
+		else:
+			holes.append(s)
 	return holes
 
 
@@ -1627,7 +1677,7 @@ func _place_dims(hole: Rect2, vp: Vector2) -> void:
 			_dim[i].size = Vector2.ZERO
 		return
 	## Continue normally blocks the board. Item-teach lines leave the hotbar hoverable.
-	var block_world: bool = (wait == "continue" or _typing or wait == "" or wait == "auto_spin") and not item_hover_open
+	var block_world: bool = (wait == "continue" or _typing or wait == "" or wait == "auto_spin") and not item_hover_open and early_item == ""
 	var primary := Rect2()
 	if not block_world:
 		for s in _spots:
@@ -2113,6 +2163,7 @@ class SpotInk extends Control:
 	var host
 	const ARROW_ART_ANGLE := -PI / 4.0
 	const RING_GROW_S := 0.2
+	const RING_GROW_PX := 14.0
 	const RING_PULSE_S := 1.4
 	const GLOVE_FRAME_S := 0.166
 	const GLOVE_TRAVEL_PX := 6.0
@@ -2126,6 +2177,18 @@ class SpotInk extends Control:
 
 	func on_spots_changed() -> void:
 		_ring_grow_t = 0.0
+
+	## How far outside its box the gold ring sits right now. It settles at 0, so the
+	## ring's inner edge is the box edge. The dim cutout uses the same number.
+	func ring_pad(r: Rect2) -> float:
+		if host == null or JuiceUi.reduce_motion_enabled(host):
+			return 0.0
+		var grow_u: float = clampf(_ring_grow_t / RING_GROW_S, 0.0, 1.0)
+		var pad: float = lerpf(RING_GROW_PX, 0.0, grow_u)
+		## Large boxes keep a tight grow so the pulse does not sweep across Nib.
+		if r.size.x >= 360.0 or r.size.y >= 360.0:
+			pad = minf(pad, 4.0)
+		return pad
 
 	func _process(delta: float) -> void:
 		if host == null:
@@ -2170,8 +2233,6 @@ class SpotInk extends Control:
 		_ensure_tut_tex()
 		var origin: Vector2 = global_position
 		var gold := Color("e8c36a")
-		var grow_u: float = clampf(_ring_grow_t / RING_GROW_S, 0.0, 1.0)
-		var grow_pad: float = lerpf(24.0, 4.0, grow_u)
 		var pulse_t: float = 0.5 + 0.5 * sin(_pulse_clock * TAU / RING_PULSE_S)
 		var ring_w: float = lerpf(4.0, 6.0, pulse_t)
 		var ring_a: float = lerpf(0.8, 1.0, pulse_t)
@@ -2184,12 +2245,11 @@ class SpotInk extends Control:
 			var r: Rect2 = s
 			if r.size.x < 8.0 or r.size.y < 8.0:
 				continue
-			## Large holes (old wheel-sized frames) keep a tight grow so the pulse
-			## does not sweep across Nib and the goal banner.
-			var pad: float = grow_pad
-			if r.size.x >= 360.0 or r.size.y >= 360.0:
-				pad = mini(pad, 4.0)
-			draw_rect(Rect2(r.position - origin, r.size).grow(pad), ring_col, false, ring_w)
+			## The line is drawn centred on its path. Push the path out by half the
+			## width so the gold's inner edge is exactly the cutout, and the pulse
+			## only ever thickens outward.
+			var pad: float = ring_pad(r)
+			draw_rect(Rect2(r.position - origin, r.size).grow(pad + ring_w * 0.5), ring_col, false, ring_w)
 		if host.lift_dim:
 			for pr in host._plate_rects():
 				if pr is Rect2:
@@ -2217,6 +2277,18 @@ class SpotInk extends Control:
 				meta = pair[2]
 			var a_global: Vector2 = pair[0]
 			var b_global: Vector2 = pair[1]
+			## A line that starts on Nib's speech box: the box moves and resizes with
+			## each sentence, so its end of the line is worked out here, every frame.
+			if bool(meta.get("from_talk", false)):
+				if host._talk == null or not host._talk.visible or not (meta.get("target") is Rect2):
+					continue
+				var talk_r: Rect2 = host._talk.get_global_rect()
+				var aim: Rect2 = meta["target"]
+				a_global = PointerPlacement.panel_edge_toward(talk_r, aim.get_center())
+				var toward: Vector2 = aim.get_center() - a_global
+				if toward.length() < 8.0:
+					continue
+				b_global = PointerPlacement.edge_point(aim, toward.normalized(), 4.0)
 			var a: Vector2 = a_global - origin
 			var b: Vector2 = b_global - origin
 			if a.distance_to(b) < 8.0:
@@ -2251,38 +2323,40 @@ class SpotInk extends Control:
 						travel = minf(0.0, travel)
 			var seg_from: Vector2 = a + dir * travel
 			var seg_len: float = seg_from.distance_to(b)
-			## Short shaft beside the target only — never a long leader across the wheel/hand.
-			var draw_shaft: bool = seg_len >= 8.0 and seg_len <= PointerPlacement.LEADER_MAX_LEN
-			if draw_shaft and not PointerPlacement.leader_path_ok(a_global + dir * travel, b_global):
-				draw_shaft = false
-			if draw_shaft:
-				_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, Color("100e0c"), 9.0)
-				_draw_marching_shaft(seg_from, b, (b - seg_from).normalized() if seg_len > 0.001 else dir, seg_len, march, gold, 5.0)
-			if use_sprites:
-				var glove: Texture2D = gloves[bob_i]
-				var glove_at: Vector2 = seg_from
-				draw_set_transform(glove_at, ang, Vector2(2.5, 2.5))
-				draw_texture(glove, -glove.get_size() * 0.5)
-				var head_scale: float = 2.65 if bob_i == 0 else 2.5
-				var head_ang: float = dir.angle() - ARROW_ART_ANGLE
-				## Tip of the arrowhead sits on the ring edge from outside — never over the art.
-				var head_at: Vector2 = PointerPlacement.arrowhead_center(b + origin, dir, 20.0) - origin
-				draw_set_transform(head_at, head_ang, Vector2(head_scale, head_scale))
-				draw_texture(ah, -ah.get_size() * 0.5)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			## One pointer per target: a hand beside it, or (style "arrow") a line
+			## with an arrowhead. Never both on the same target.
+			var as_arrow: bool = str(meta.get("style", "hand")) == "arrow" or not use_sprites
+			if as_arrow:
+				var along: Vector2 = (b - seg_from).normalized() if seg_len > 0.001 else dir
+				## Stop the line where the arrowhead starts.
+				var shaft_len: float = maxf(0.0, seg_len - 14.0)
+				if shaft_len >= 8.0:
+					_draw_marching_shaft(seg_from, b, along, shaft_len, march, Color("100e0c"), 9.0)
+					_draw_marching_shaft(seg_from, b, along, shaft_len, march, gold, 5.0)
+				if ah != null:
+					var head_ang: float = along.angle() - ARROW_ART_ANGLE
+					## Tip of the arrowhead sits on the target edge from outside — never over the art.
+					var head_at: Vector2 = PointerPlacement.arrowhead_center(b + origin, along, 20.0) - origin
+					draw_set_transform(head_at, head_ang, Vector2(2.5, 2.5))
+					draw_texture(ah, -ah.get_size() * 0.5)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					var side: Vector2 = Vector2(-along.y, along.x)
+					draw_colored_polygon(PackedVector2Array([
+						b,
+						b - along * 18.0 + side * 9.0,
+						b - along * 18.0 - side * 9.0,
+					]), Color("100e0c"))
+					draw_colored_polygon(PackedVector2Array([
+						b - along * 2.0,
+						b - along * 16.0 + side * 6.0,
+						b - along * 16.0 - side * 6.0,
+					]), gold)
 			else:
-				var side: Vector2 = Vector2(-dir.y, dir.x)
-				var tip := PackedVector2Array([
-					b,
-					b - dir * 18.0 + side * 9.0,
-					b - dir * 18.0 - side * 9.0,
-				])
-				draw_colored_polygon(tip, Color("100e0c"))
-				draw_colored_polygon(PackedVector2Array([
-					b - dir * 2.0,
-					b - dir * 16.0 + side * 6.0,
-					b - dir * 16.0 - side * 6.0,
-				]), gold)
+				var glove: Texture2D = gloves[bob_i]
+				draw_set_transform(seg_from, ang, Vector2(2.5, 2.5))
+				draw_texture(glove, -glove.get_size() * 0.5)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	func _draw_marching_shaft(
 		a: Vector2,
