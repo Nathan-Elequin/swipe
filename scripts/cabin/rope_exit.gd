@@ -18,10 +18,8 @@ const SOUP_POT := preload("res://scripts/cabin/soup_pot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BIOME_CHAIN := preload("res://scripts/ui/biome_chain.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
+## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
-## Nib stands left of the pot at twice the drawn size.
-const NIB_SCALE := 2.0
-const NIB_AT := Vector2(72, 712)
 ## What each line of Nib's points at.
 const POINT_AT := {
 	"nib.rest.2": "vitals",
@@ -105,7 +103,6 @@ var _haul_pointers: HaulPointers
 ## Same, for the finds wearing a star only.
 var _new_tips: Array[Vector2] = []
 var _chain
-var _room_nib: AnimatedSprite2D
 ## Crypt Classic: cozy hole/torch stay hidden. Rope ladder is the diegetic Climb
 ## (Nathan lock 2026-11-03) — centered on the skylight shaft. Hatch plate stays
 ## on disk but hidden so the open shaft + ladder read clean.
@@ -164,13 +161,17 @@ const GATE_FLOOR_SHADOW := Rect2(1252, 868, 240, 56)
 ## Open satchel by the dead portal (left of arch feet). Prefer satchel_open art (256×168).
 const SATCHEL_FLOOR := Rect2(980, 780, 256, 168)
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
-## Items lie at twice their drawn size (Wave 1), 120 px apart.
+## ≤5 items: Wave 1 double-size row under the portal foot. >5 items: shrink so both
+## rows clear GATE_PLATE (never overlap the portal footprint).
 const SATCHEL_GRID_ORIGIN := Vector2(1184, 892) ## center of the only row
-const SATCHEL_GRID_ORIGIN_TWO := Vector2(1184, 792) ## and of the first of two
 const SATCHEL_CELL := 112.0
 const SATCHEL_GRID_GAP := 8.0
 const SATCHEL_GRID_COLS := 5
 const SATCHEL_ITEM := 128.0
+## Bottom of the gate frame / portal plant. Spill AABBs must stay at or below this.
+const PORTAL_FOOT_Y := GATE_PLATE.position.y + GATE_PLATE.size.y
+## Keep the multi-row spill block on-screen above the cavern floor edge.
+const SPILL_FLOOR_BOTTOM := 1032.0
 ## Climb hit: the full ladder column.
 const LADDER_HIT := Rect2(721, 0, 200, 920)
 const EXIT_SIGN := Rect2(920, 204, 232, 140)
@@ -277,8 +278,6 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_nib.visible = false
 	_nib.modulate.a = 0.0
 	add_child(_nib)
-	_room_nib = _make_room_nib()
-	add_child(_room_nib)
 	_loot_host = Control.new()
 	_loot_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_loot_host.z_index = 12
@@ -653,37 +652,6 @@ func _play_sprout_run() -> void:
 		_hero.play("run")
 
 
-## Nib in the room, not only in the talk bar: standing by the pot, mouth going with the words.
-func _make_room_nib() -> AnimatedSprite2D:
-	var sp := AnimatedSprite2D.new()
-	sp.name = "RoomNib"
-	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sp.centered = false
-	sp.position = NIB_AT
-	sp.scale = Vector2(NIB_SCALE, NIB_SCALE)
-	sp.z_index = 4
-	var sf := SpriteFrames.new()
-	for row in [["idle", 2, 2.0], ["talk", 3, 8.0]]:
-		sf.add_animation(row[0])
-		sf.set_animation_speed(row[0], row[2])
-		for i in int(row[1]):
-			var tex: Texture2D = KIT.load_tex("nib/nib_%s_f%d.png" % [row[0], i])
-			if tex != null:
-				sf.add_frame(row[0], tex)
-	sp.sprite_frames = sf
-	sp.visible = false
-	sp.play("idle")
-	return sp
-
-
-func _process(_delta: float) -> void:
-	if _room_nib == null or not _room_nib.is_visible_in_tree():
-		return
-	var want: String = "talk" if _dialog != null and _dialog.is_typing() else "idle"
-	if _room_nib.animation != want:
-		_room_nib.play(want)
-
-
 func set_hero_hidden(hidden: bool) -> void:
 	## Call AFTER open_exit — open_exit/_reset_hero_pose restores the idle loop and pose.
 	if _hero:
@@ -838,6 +806,57 @@ func _build_open_satchel() -> void:
 	_floor_satchel.add_child(bag)
 
 
+## Origin / cell / gap / item size for the floor spill. >5 items shrink so both
+## rows clear the portal foot while staying on-screen and clickable.
+func _spill_layout_for(n: int) -> Dictionary:
+	if n <= SATCHEL_GRID_COLS:
+		return {
+			"origin": SATCHEL_GRID_ORIGIN,
+			"cell": SATCHEL_CELL,
+			"gap": SATCHEL_GRID_GAP,
+			"item": SATCHEL_ITEM,
+			"cols": SATCHEL_GRID_COLS,
+		}
+	var rows_n := int(ceil(float(n) / float(SATCHEL_GRID_COLS)))
+	rows_n = maxi(2, rows_n)
+	var gap := SATCHEL_GRID_GAP
+	var avail_h: float = SPILL_FLOOR_BOTTOM - PORTAL_FOOT_Y
+	var cell: float = floor((avail_h - gap * float(rows_n - 1)) / float(rows_n))
+	## Snap to 4 px for nearest look; keep a readable floor tile.
+	cell = floor(cell / 4.0) * 4.0
+	if cell < 48.0:
+		cell = 48.0
+	## Fit the icon inside the cell so it cannot overhang into GATE_PLATE.
+	var item: float = maxf(40.0, cell - 8.0)
+	if item > cell:
+		item = cell
+	var block_h: float = float(rows_n) * cell + gap * float(rows_n - 1)
+	var origin_y: float = SPILL_FLOOR_BOTTOM - block_h
+	if origin_y < PORTAL_FOOT_Y:
+		origin_y = PORTAL_FOOT_Y
+	return {
+		"origin": Vector2(SATCHEL_GRID_ORIGIN.x, origin_y),
+		"cell": cell,
+		"gap": gap,
+		"item": item,
+		"cols": SATCHEL_GRID_COLS,
+	}
+
+
+## Screen-space AABB of a spill cell including its icon (for overlap tests).
+func spill_cell_bounds(cell: Control) -> Rect2:
+	if cell == null or not is_instance_valid(cell):
+		return Rect2()
+	var r := Rect2(cell.position, cell.size)
+	var icon: Control = cell.get_node_or_null("Icon") as Control
+	if icon != null:
+		r = r.merge(Rect2(cell.position + icon.position, icon.size))
+	var star: Control = cell.get_node_or_null("NewStar") as Control
+	if star != null:
+		r = r.merge(Rect2(cell.position + star.position, star.size))
+	return r
+
+
 func _build_satchel_floor_grid(rows: Array) -> void:
 	_loot_grid = Control.new()
 	_loot_grid.name = "SatchelFloorGrid"
@@ -845,15 +864,21 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 	_loot_grid.z_index = 12
 	_loot_host.add_child(_loot_grid)
 	var n: int = rows.size()
-	var positions: Array = MODEL.satchel_grid_positions(n, SATCHEL_CELL, SATCHEL_GRID_COLS, SATCHEL_GRID_GAP)
+	var lay: Dictionary = _spill_layout_for(n)
+	var cell_px: float = float(lay["cell"])
+	var gap_px: float = float(lay["gap"])
+	var item_px: float = float(lay["item"])
+	var origin: Vector2 = lay["origin"] as Vector2
+	var cols: int = int(lay["cols"])
+	var positions: Array = MODEL.satchel_grid_positions(n, cell_px, cols, gap_px)
 	var cell_tex: Texture2D = KIT.ui_tex("rope_exit/floor_grid_cell")
 	for i in n:
 		var row: Dictionary = rows[i]
 		var local: Vector2 = positions[i] if i < positions.size() else Vector2.ZERO
 		var cell := Control.new()
 		cell.name = "Spill_%d" % i
-		cell.position = (SATCHEL_GRID_ORIGIN_TWO if n > SATCHEL_GRID_COLS else SATCHEL_GRID_ORIGIN) + local
-		cell.size = Vector2(SATCHEL_CELL, SATCHEL_CELL)
+		cell.position = origin + local
+		cell.size = Vector2(cell_px, cell_px)
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if cell_tex != null:
@@ -866,27 +891,32 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 			pad.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cell.add_child(pad)
-		## 128 px item bottom-aligned on the tile.
+		## Item sits inside the tile (bottom-aligned). No overhang above the cell into the portal.
 		var spr := TextureRect.new()
 		spr.name = "Icon"
 		spr.texture = row.get("tex", null)
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		spr.position = Vector2((SATCHEL_CELL - SATCHEL_ITEM) * 0.5, SATCHEL_CELL - SATCHEL_ITEM - 4.0)
-		spr.size = Vector2(SATCHEL_ITEM, SATCHEL_ITEM)
+		var icon_y: float = maxf(0.0, cell_px - item_px - 4.0)
+		spr.position = Vector2((cell_px - item_px) * 0.5, icon_y)
+		spr.size = Vector2(item_px, item_px)
 		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(spr)
 		if bool(row.get("is_new", false)):
-			_add_gold_star(cell, Vector2(SATCHEL_CELL - UNIQUE_STAR.x + 8.0, -20.0))
-			_new_tips.append(cell.position + Vector2(SATCHEL_CELL * 0.5, -20.0))
+			var star_at := Vector2(cell_px - UNIQUE_STAR.x + 8.0, -20.0)
+			## Keep the star from climbing into the portal when the cell is already at the foot.
+			if cell.position.y + star_at.y < PORTAL_FOOT_Y:
+				star_at.y = PORTAL_FOOT_Y - cell.position.y
+			_add_gold_star(cell, star_at)
+			_new_tips.append(cell.position + Vector2(cell_px * 0.5, star_at.y))
 		cell.set_meta("uid", int(row.get("uid", -1)))
 		var cid := str(row.get("id", ""))
 		var tip_name := str(row.get("name", cid))
 		cell.mouse_entered.connect(_on_loot_icon_hover.bind(cid, tip_name, cell))
 		cell.mouse_exited.connect(_on_loot_icon_unhover)
 		_loot_grid.add_child(cell)
-		_loot_tips.append(cell.position + Vector2(SATCHEL_CELL * 0.5, -20.0))
+		_loot_tips.append(cell.position + Vector2(cell_px * 0.5, -20.0))
 
 
 func _add_gold_star(parent: Control, at: Vector2) -> void:
@@ -1461,8 +1491,6 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 			_gate_portal.set_alive(campaign and _portal_alive and _next_biome_id != "")
 	if _chain:
 		_chain.show_chain(chip.get("chain", []) if campaign and not endless else [])
-	if _room_nib:
-		_room_nib.visible = campaign
 	_shut_key = str(chip.get("shut_key", "rope.shut.sub"))
 	_apply_banner()
 	_apply_sub_line()
