@@ -37,7 +37,7 @@ var _pcts: Array = []
 var _names: Array = []
 var _twinkles: Array = [] ## per-window Array of Sprite2D
 var _emblems: Array = [] ## per-window AnimatedSprite2D (or null)
-var _title_word: Label
+var _title_word: TextureRect
 var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
 var _start_over: Button
@@ -248,10 +248,10 @@ func _font(path: String) -> Font:
 
 
 func _add_backdrop() -> void:
-	## MJ Dec 8 title plate (1680×1040). Settings screen keeps its own backdrop.
+	## Wave 1.5 night Kettle Hill plate (1680×1040). Settings screen keeps its own backdrop.
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
-	bg.texture = _tex("res://assets/ui/mj_v2/title/bg_title.png")
+	bg.texture = _tex("res://assets/ui/title/bg_title_kettle_hill.png")
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP
@@ -260,7 +260,8 @@ func _add_backdrop() -> void:
 	add_child(bg)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Color(0.043, 0.035, 0.031, 0.52)
+	## Light scrim only — night scene already reads dark; old ~52% muddied it.
+	dim.color = Color(0.043, 0.035, 0.031, 0.08)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -397,18 +398,15 @@ func _add_board_labels() -> void:
 
 
 func _add_title_word() -> void:
-	_title_word = Label.new()
+	## Wheel-in-"p" Spinheritance logo (720×152), centered on 1680 (x=840), above biome board.
+	_title_word = TextureRect.new()
 	_title_word.name = "TitleWord"
-	_title_word.position = Vector2(930, 150)
-	_title_word.size = Vector2(700, 100)
-	_title_word.add_theme_font_override("font", _font(FONT_TITLE))
-	_title_word.add_theme_font_size_override("font_size", 86)
-	_title_word.add_theme_color_override("font_color", CREAM)
-	_title_word.add_theme_color_override("font_shadow_color", INK)
-	_title_word.add_theme_constant_override("shadow_offset_x", 0)
-	_title_word.add_theme_constant_override("shadow_offset_y", 5)
-	_title_word.add_theme_constant_override("shadow_outline_size", 0)
-	_title_word.text = COPY.text("title.overlay", "")
+	_title_word.texture = _tex("res://assets/ui/title/logo_spinheritance_wheel.png")
+	_title_word.texture_filter = TEXTURE_FILTER_NEAREST
+	_title_word.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title_word.stretch_mode = TextureRect.STRETCH_KEEP
+	_title_word.position = Vector2(480, 22) ## center x = 840
+	_title_word.size = Vector2(720, 152)
 	_title_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_word.pivot_offset = _title_word.size * 0.5
 	add_child(_title_word)
@@ -1002,25 +1000,26 @@ func _set_twinkles(i: int, on: bool) -> void:
 func _play_title_word_life() -> void:
 	if _title_word == null or not is_instance_valid(_title_word):
 		return
+	const TITLE_Y := 22.0
 	if preview_mode:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = 150.0
+		_title_word.position.y = TITLE_Y
 		_title_word.scale = Vector2.ONE
 		return
 	_title_word.pivot_offset = _title_word.size * 0.5
 	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = 150.0
+		_title_word.position.y = TITLE_Y
 		_title_word.scale = Vector2.ONE
 		_title_entrance_done = true
 		return
 	if not _title_entrance_done:
 		_title_word.modulate.a = 0.0
-		_title_word.position.y = 150.0 - 24.0
+		_title_word.position.y = TITLE_Y - 24.0
 		var tw := JuiceUi.process_tween(self)
 		if tw != null:
 			tw.set_parallel(true)
-			tw.tween_property(_title_word, "position:y", 150.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_title_word, "position:y", TITLE_Y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(_title_word, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.finished.connect(func() -> void:
 				_title_entrance_done = true
@@ -1095,7 +1094,7 @@ func _apply_preview_mode() -> void:
 	_nib_halo_tw = null
 	if _title_word:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = 150.0
+		_title_word.position.y = 22.0
 		_title_word.scale = Vector2.ONE
 	if _nib:
 		_nib.position.y = _nib_base_y
