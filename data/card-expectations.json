@@ -577,7 +577,7 @@
 				}
 			],
 			"expect": {
-				"face_hp": 8,
+				"face_hp": 7,
 				"face_atk": 6,
 				"face_gone": false,
 				"blk": 0

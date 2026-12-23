@@ -218,7 +218,8 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 	for i in range(5):
 		var pct2: Label = title.find_child("Pct_%d" % i, true, false) as Label
 		if pct2:
-			failed = _check(rows, failed, "rect.pct.%d" % i, absf(pct2.position.x - (150 + 126 * i)) <= 1 and absf(pct2.position.y - 502) <= 1, str(pct2.position)) or failed
+			## Cause 9 text-legibility pass nudged the pct labels (148, 500) and grew the box.
+			failed = _check(rows, failed, "rect.pct.%d" % i, absf(pct2.position.x - (148 + 126 * i)) <= 1 and absf(pct2.position.y - 500) <= 1, str(pct2.position)) or failed
 
 	title.queue_free()
 	await process_frame
