@@ -93,7 +93,7 @@ static func label(k: String) -> String:
 	return k
 
 
-## What a player reads for an action: "Spin and Take".
+## What a player reads for an action: "Spin / End Combat".
 static func action_label(action: String) -> String:
-	var fallback := {"spin": "Spin and Take", "move_left": "Move left", "move_right": "Move right", "undo": "Undo", "redo": "Redo"}
+	var fallback := {"spin": "Spin / End Combat", "move_left": "Move left", "move_right": "Move right", "undo": "Undo", "redo": "Redo"}
 	return COPY.text("settings.keys." + action, str(fallback.get(action, action)))

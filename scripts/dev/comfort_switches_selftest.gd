@@ -54,11 +54,14 @@ func _initialize() -> void:
 	_check("the Master slider keeps its place", a.master_lin > 0.0)
 
 	## --- The Settings rows. ---
+	## Batch 4: Mute sits beside Master on Sound Settings (not the main first page).
 	var panel = PANEL.new()
 	root.add_child(panel)
 	panel.setup(a, true)
 	panel.show_page("main", false)
-	_check("Mute sits on the first page", panel._btn_mute.visible and str(panel._btn_mute.text).to_lower().ends_with(": on"))
+	_check("Mute is not on the main page", panel._btn_mute == null or not panel._btn_mute.visible)
+	panel.show_page("sound", false)
+	_check("Mute sits on Sound Settings", panel._btn_mute.visible and str(panel._btn_mute.text).to_lower().ends_with(": on"))
 	panel._btn_mute.pressed.emit()
 	_check("one press unmutes", not bool(a.muted) and str(panel._btn_mute.text).to_lower().ends_with(": off"))
 	_check("and the bus plays again", master < 0 or not AudioServer.is_bus_mute(master) or a.master_lin <= 0.001)

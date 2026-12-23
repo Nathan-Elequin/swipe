@@ -37,9 +37,15 @@ var _pcts: Array = []
 var _names: Array = []
 var _twinkles: Array = [] ## per-window Array of Sprite2D
 var _emblems: Array = [] ## per-window AnimatedSprite2D (or null)
-var _title_word: TextureRect
+var _title_word: TextureRect ## Wave 1.5 wheel-in-p logo
 var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
+var _preview_bg: TextureRect
+var _preview_bg_next: TextureRect
+var _preview_tw: Tween
+var _snippet_tw: Tween
+var _active_biome: String = ""
+var _pip_hosts: Array = [] ## Control hosts replacing obsolete % labels
 var _start_over: Button
 var _credits_link: Button
 var _credits_card = null
@@ -134,7 +140,9 @@ func set_progress(p: Dictionary) -> void:
 			row = {"state": &"gray", "pct": 0}
 		var state: StringName = StringName(str(row.get("state", "gray")))
 		var pct: int = int(row.get("pct", 0))
-		_apply_window(i, slug, state, pct)
+		var filled: int = int(row.get("filled", int(round(float(pct) * 0.05))))
+		var quota: int = int(row.get("quota", 5))
+		_apply_window(i, slug, state, pct, filled, quota)
 
 
 func open_settings() -> void:
@@ -209,7 +217,7 @@ func _apply_settings_plaque() -> void:
 		"video":
 			plaque.text = COPY.text("settings.video", "Video Settings")
 		"keys":
-			plaque.text = COPY.text("settings.keys", "Key Settings")
+			plaque.text = COPY.text("settings.keys", "Key Bindings")
 		_:
 			plaque.text = COPY.text("pause.settings", "Settings")
 
@@ -258,6 +266,25 @@ func _add_backdrop() -> void:
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	## Biome preview layers sit under the dim so the strip click can cross-dissolve.
+	_preview_bg = TextureRect.new()
+	_preview_bg.name = "BiomePreviewA"
+	_preview_bg.texture_filter = TEXTURE_FILTER_NEAREST
+	_preview_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	_preview_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_preview_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_bg.modulate.a = 0.0
+	add_child(_preview_bg)
+	_preview_bg_next = TextureRect.new()
+	_preview_bg_next.name = "BiomePreviewB"
+	_preview_bg_next.texture_filter = TEXTURE_FILTER_NEAREST
+	_preview_bg_next.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_bg_next.stretch_mode = TextureRect.STRETCH_SCALE
+	_preview_bg_next.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_preview_bg_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_bg_next.modulate.a = 0.0
+	add_child(_preview_bg_next)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	## Light scrim only — night scene already reads dark; old ~52% muddied it.
@@ -282,7 +309,10 @@ func _add_board() -> void:
 		win.position = Vector2(12 + 63 * i, 22)
 		win.size = Vector2(56, 154)
 		win.clip_contents = true
-		win.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## Clickable biome strip: preview art + music snippet (Batch 4 B2A-01).
+		win.mouse_filter = Control.MOUSE_FILTER_STOP
+		win.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		win.gui_input.connect(_on_biome_window_input.bind(i))
 		_board.add_child(win)
 		var face := TextureRect.new()
 		face.name = "Face"
@@ -365,6 +395,7 @@ func _add_board_labels() -> void:
 	add_child(labels)
 	var font_semi := _font(FONT_SEMI)
 	for i in range(5):
+		## Will checkpoint pips / lock (Batch 4 B2A-01). Keeps Pct_* name for selftests.
 		var pct := Label.new()
 		pct.name = "Pct_%d" % i
 		pct.position = Vector2(148 + 126 * i, 500)
@@ -380,6 +411,17 @@ func _add_board_labels() -> void:
 		pct.visible = false
 		labels.add_child(pct)
 		_pcts.append(pct)
+
+		var pip_host := HBoxContainer.new()
+		pip_host.name = "Pips_%d" % i
+		pip_host.position = Vector2(118 + 126 * i, 498)
+		pip_host.size = Vector2(104, 22)
+		pip_host.alignment = BoxContainer.ALIGNMENT_CENTER
+		pip_host.add_theme_constant_override("separation", 4)
+		pip_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip_host.visible = false
+		labels.add_child(pip_host)
+		_pip_hosts.append(pip_host)
 
 		var nm := Label.new()
 		nm.name = "Name_%d" % i
@@ -451,6 +493,15 @@ func _add_menu() -> void:
 		tag.name = "Tag"
 		tag.position = Vector2(110, 0)
 		tag.focus_mode = Control.FOCUS_ALL
+		## Larger, higher-contrast title menu tags (Batch 4 B1-19).
+		tag.add_theme_font_size_override("font_size", 28)
+		if "max_font_size" in tag:
+			tag.max_font_size = 28
+			tag.min_font_size = 20
+		tag.add_theme_color_override("font_color", INK)
+		tag.add_theme_color_override("font_shadow_color", Color(0.06, 0.04, 0.03, 0.55))
+		tag.add_theme_constant_override("shadow_offset_x", 0)
+		tag.add_theme_constant_override("shadow_offset_y", 3)
 		tag.pressed.connect(_on_tag_pressed.bind(i))
 		tag.focus_entered.connect(_on_row_focus.bind(i, true))
 		tag.mouse_entered.connect(_on_row_focus.bind(i, true))
@@ -715,11 +766,13 @@ func _add_settings_screen() -> void:
 	_settings_host.add_child(_settings_panel)
 
 	var nib := TextureRect.new()
+	nib.name = "SettingsNib"
 	nib.texture = _tex("res://assets/ui/title/title_nib_lantern.png")
 	nib.texture_filter = TEXTURE_FILTER_NEAREST
 	nib.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	nib.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	nib.position = Vector2(110, 560)
+	## Feet on the cabin porch (was floating over the fire at y=560).
+	nib.position = Vector2(90, 720)
 	nib.size = Vector2(274, 274)
 	nib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_host.add_child(nib)
@@ -820,7 +873,7 @@ func _add_confirm() -> void:
 	buttons.add_child(wipe)
 
 
-func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
+func _apply_window(i: int, slug: String, state: StringName, pct: int, filled: int = 0, quota: int = 5) -> void:
 	var face: TextureRect = _windows[i]
 	var full := BIOME.full_slug(slug)
 	var pane := _tex("res://assets/ui/title/panes/pane_%s.png" % slug)
@@ -839,33 +892,34 @@ func _apply_window(i: int, slug: String, state: StringName, pct: int) -> void:
 	var cap: TextureRect = _caps[i]
 	var pct_l: Label = _pcts[i]
 	var name_l: Label = _names[i]
+	## Obsolete % marks are gone; pips / lock replace them.
+	pct_l.visible = false
+	pct_l.text = ""
 	match state:
 		&"cleared":
 			face.modulate = Color(1, 1, 1)
 			cap.visible = true
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_cleared.png" % full)
-			pct_l.visible = false
 			name_l.add_theme_color_override("font_color", CREAM)
 			_apply_cleared_emblem(i, slug, true)
 			_set_twinkles(i, true)
+			_set_will_pips(i, quota, quota, false)
 		&"entered":
 			face.modulate = Color(1, 1, 1)
 			cap.visible = false
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_entered.png" % full)
-			pct_l.visible = true
-			pct_l.text = "%d%%" % pct
-			pct_l.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 			name_l.add_theme_color_override("font_color", CREAM)
 			_apply_cleared_emblem(i, slug, false)
 			_set_twinkles(i, false)
+			_set_will_pips(i, filled if filled > 0 else int(round(float(pct) * float(maxi(quota, 1)) / 100.0)), quota, false)
 		_:
 			face.modulate = Color(0.36, 0.36, 0.40)
 			cap.visible = false
 			icon.texture = _tex("res://assets/ui/title/progress/biome_%s_gray.png" % full)
-			pct_l.visible = false
 			name_l.add_theme_color_override("font_color", MUTED)
 			_apply_cleared_emblem(i, slug, false)
 			_set_twinkles(i, false)
+			_set_will_pips(i, 0, quota, true)
 
 
 func _ensure_window_fx_slots() -> void:
@@ -873,6 +927,98 @@ func _ensure_window_fx_slots() -> void:
 		_twinkles.append([])
 	while _emblems.size() < SLUGS.size():
 		_emblems.append(null)
+
+
+func _set_will_pips(i: int, filled: int, quota: int, locked: bool) -> void:
+	if i < 0 or i >= _pip_hosts.size():
+		return
+	var host: HBoxContainer = _pip_hosts[i] as HBoxContainer
+	if host == null:
+		return
+	for c in host.get_children():
+		c.queue_free()
+	if locked:
+		var lock := TextureRect.new()
+		lock.texture = _tex("res://assets/ui/map/stamps/stamp_locked.png")
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.texture_filter = TEXTURE_FILTER_NEAREST
+		lock.custom_minimum_size = Vector2(18, 18)
+		lock.size = Vector2(18, 18)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(lock)
+		host.visible = true
+		return
+	var n: int = clampi(quota, 1, 5)
+	var have: int = clampi(filled, 0, n)
+	for p in range(n):
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(10, 10)
+		pip.size = Vector2(10, 10)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if p < have:
+			pip.color = GOLD
+		else:
+			pip.color = Color(0.25, 0.22, 0.18, 0.85)
+		host.add_child(pip)
+	host.visible = true
+
+
+func _on_biome_window_input(event: InputEvent, i: int) -> void:
+	if preview_mode:
+		return
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if i < 0 or i >= SLUGS.size():
+		return
+	_preview_biome(SLUGS[i])
+
+
+func _preview_biome(slug: String) -> void:
+	_active_biome = slug
+	var splash := _tex("res://assets/ui/biome_splash/bg_%s.png" % slug)
+	if splash == null:
+		splash = _tex("res://assets/ui/mj_v2/title/bg_title.png")
+	if _preview_bg_next == null or _preview_bg == null:
+		return
+	_preview_bg_next.texture = splash
+	if _preview_tw != null and is_instance_valid(_preview_tw):
+		_preview_tw.kill()
+	_preview_tw = JuiceUi.process_tween(self)
+	if _preview_tw == null or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		_preview_bg.texture = splash
+		_preview_bg.modulate.a = 0.72
+		_preview_bg_next.modulate.a = 0.0
+	else:
+		_preview_bg_next.modulate.a = 0.0
+		_preview_tw.set_parallel(true)
+		_preview_tw.tween_property(_preview_bg, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+		_preview_tw.tween_property(_preview_bg_next, "modulate:a", 0.72, 0.35).set_trans(Tween.TRANS_SINE)
+		_preview_tw.finished.connect(func() -> void:
+			_preview_bg.texture = _preview_bg_next.texture
+			_preview_bg.modulate.a = 0.72
+			_preview_bg_next.modulate.a = 0.0
+		, CONNECT_ONE_SHOT)
+	_play_biome_snippet(slug)
+
+
+func _play_biome_snippet(slug: String) -> void:
+	if _audio == null:
+		return
+	var bed := BIOME.full_slug(slug)
+	if _audio.has_method("preview_biome_snippet"):
+		_audio.preview_biome_snippet(StringName(bed), 4.0)
+	elif _audio.has_method("music_to"):
+		_audio.music_to(StringName(bed), 0.35)
+		if _snippet_tw != null and is_instance_valid(_snippet_tw):
+			_snippet_tw.kill()
+		_snippet_tw = JuiceUi.process_tween(self)
+		if _snippet_tw != null:
+			_snippet_tw.tween_interval(4.0)
+			_snippet_tw.tween_callback(func() -> void:
+				if _audio != null and _audio.has_method("music_title_menu"):
+					_audio.music_title_menu()
+			)
 
 
 func _apply_cleared_emblem(i: int, slug: String, on: bool) -> void:

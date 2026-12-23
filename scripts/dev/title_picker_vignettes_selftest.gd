@@ -112,17 +112,21 @@ func _check_picker(rows: Array, failed: bool) -> bool:
 		if card == null:
 			continue
 		var vig: TextureRect = card.find_child("Vignette", true, false) as TextureRect
-		failed = _check(rows, failed, "card.%s.vignette" % id, vig != null, "") or failed
-		if vig == null:
-			continue
-		failed = _check(rows, failed, "card.%s.size" % id, vig.size == Vector2(400, 224), str(vig.size)) or failed
-		failed = _check(rows, failed, "card.%s.x" % id, vig.position.x >= 16.0 and vig.position.x <= 24.0, str(vig.position.x)) or failed
-		var bottom: float = vig.position.y + vig.size.y
-		failed = _check(rows, failed, "card.%s.bottom" % id, bottom <= 240.0, str(bottom)) or failed
-		var path := ""
-		if vig.texture != null:
-			path = String(vig.texture.resource_path)
-		failed = _check(rows, failed, "card.%s.map" % id, path.ends_with(expected[id]), path) or failed
+		## Batch 4 B1-20: Shadow Abyss skips the painted vignette (duplicate skeleton arms).
+		if id == "big":
+			failed = _check(rows, failed, "card.big.vignette", vig == null, "expected no vignette") or failed
+		else:
+			failed = _check(rows, failed, "card.%s.vignette" % id, vig != null, "") or failed
+			if vig == null:
+				continue
+			failed = _check(rows, failed, "card.%s.size" % id, vig.size == Vector2(400, 224), str(vig.size)) or failed
+			failed = _check(rows, failed, "card.%s.x" % id, vig.position.x >= 16.0 and vig.position.x <= 24.0, str(vig.position.x)) or failed
+			var bottom: float = vig.position.y + vig.size.y
+			failed = _check(rows, failed, "card.%s.bottom" % id, bottom <= 240.0, str(bottom)) or failed
+			var path := ""
+			if vig.texture != null:
+				path = String(vig.texture.resource_path)
+			failed = _check(rows, failed, "card.%s.map" % id, path.ends_with(expected[id]), path) or failed
 		## Presenter / GoalMark / labels still present and below the vignette band.
 		var title_l: Label = card.find_child("Title", true, false) as Label
 		var biome_l: Label = card.find_child("Biome", true, false) as Label

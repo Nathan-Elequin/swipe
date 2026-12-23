@@ -963,6 +963,36 @@ func music_title_menu() -> void:
 	print("[music] title_theme start loop_offset=%s" % str(off))
 
 
+## Title strip: play a short biome theme snippet, then return to the title menu bed.
+var _snippet_token: int = 0
+
+
+func preview_biome_snippet(bed: StringName, seconds: float = 4.0) -> void:
+	var id := String(bed)
+	if id == "":
+		return
+	## Map short slugs (verdant) to full bed ids when needed.
+	var beds_map: Dictionary = _music_cfg.get("biome_beds", {})
+	if beds_map.has(id):
+		id = str(beds_map[id])
+	if not _beds.has(id) and _beds.has(id + "_intro"):
+		id = id + "_intro"
+	if not _beds.has(id):
+		return
+	_snippet_token += 1
+	var token: int = _snippet_token
+	_dungeon_music_lock = false
+	music_to(StringName(id), 0.35)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	tree.create_timer(maxf(0.5, seconds), true, false, true).timeout.connect(func() -> void:
+		if token != _snippet_token:
+			return
+		music_title_menu()
+	)
+
+
 func music_deadly() -> void:
 	if _is_forge_adaptive():
 		# Layered biome (Forge / Crystal Cavern): heat only. Never swap A off the bed.

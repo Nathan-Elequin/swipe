@@ -98,9 +98,10 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 	if still != null:
 		## Hidden during title beats — dark frame letterbox matches the mockup.
 		failed = _check(rows, failed, "still.hidden", not still.visible, str(still.visible)) or failed
+		## Batch 4: left-side preview frame is 900×580; still fills 900×574.
 		var sz: Vector2 = still.size
-		var w_ok: bool = absf(sz.x - 1176.0) <= 24.0
-		var h_ok: bool = absf(sz.y - 736.0) <= 24.0 or absf(sz.y - 730.0) <= 24.0
+		var w_ok: bool = absf(sz.x - 900.0) <= 24.0
+		var h_ok: bool = absf(sz.y - 574.0) <= 24.0
 		failed = _check(rows, failed, "still.size", w_ok and h_ok, str(sz)) or failed
 
 	failed = _check(rows, failed, "no_tier_atk", not _labels_have_tier_or_atk(intro), "") or failed
@@ -122,12 +123,14 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 			str(sv.size)
 		) or failed
 	if host_tr != null:
-		## Half-size blit of the full-res viewport (840×520, nearest).
+		## Batch 4: 0.45-scale blit (756×468) centered in the 900×580 frame.
+		var blit_w := 1680.0 * 0.45
+		var blit_h := 1040.0 * 0.45
 		failed = _check(
 			rows,
 			failed,
 			"subviewport.half_blit",
-			absf(host_tr.size.x - 840.0) <= 8.0 and absf(host_tr.size.y - 520.0) <= 8.0,
+			absf(host_tr.size.x - blit_w) <= 8.0 and absf(host_tr.size.y - blit_h) <= 8.0,
 			str(host_tr.size)
 		) or failed
 		failed = _check(
@@ -144,8 +147,8 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 			host_tr.texture != null,
 			""
 		) or failed
-		var want_x: float = (1176.0 - 840.0) * 0.5
-		var want_y: float = (736.0 - 520.0) * 0.5
+		var want_x: float = (900.0 - blit_w) * 0.5
+		var want_y: float = (580.0 - blit_h) * 0.5
 		failed = _check(
 			rows,
 			failed,

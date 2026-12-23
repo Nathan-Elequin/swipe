@@ -8973,6 +8973,36 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "ui.picker_confirm": {
+      "files": [
+        "confirm_big"
+      ],
+      "bus": "UI",
+      "db": -6,
+      "pitch": [
+        0.98,
+        1.02
+      ],
+      "cooldown_ms": 120,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Goal picker lock-in (Batch 4 B1-20)."
+    },
+    "ui.picker_hover": {
+      "files": [
+        "confirm"
+      ],
+      "bus": "UI",
+      "db": -16,
+      "pitch": [
+        1.0,
+        1.05
+      ],
+      "cooldown_ms": 80,
+      "max_voices": 2,
+      "priority": 1,
+      "doc": "Goal picker hover"
     }
   },
   "radio": {

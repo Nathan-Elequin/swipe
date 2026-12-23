@@ -5007,9 +5007,10 @@
 		},
 		"playtest.intro.04": {
 			"cat": "Playtest",
-			"locked_at": "2026-11-17",
-			"text": "This is the title screen. **Continue** always picks up where you left off. Your progress saves right here in your browser.",
-			"where": "Playtest intro beat 04"
+			"locked_at": "2026-12-23",
+			"text": "This is the title screen. **New Game** starts a fresh run from here. Your progress saves right here in your browser.",
+			"where": "Playtest intro beat 04",
+			"author_lock": true
 		},
 		"playtest.intro.05": {
 			"cat": "Playtest",
@@ -5019,9 +5020,10 @@
 		},
 		"playtest.intro.06": {
 			"cat": "Playtest",
-			"locked_at": "2026-11-17",
-			"text": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight in my dev console.",
-			"where": "Playtest intro beat 06"
+			"locked_at": "2026-12-23",
+			"text": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight on Nathan's desk.",
+			"where": "Playtest intro beat 06",
+			"author_lock": true
 		},
 		"playtest.intro.07": {
 			"cat": "Playtest",
@@ -5031,9 +5033,10 @@
 		},
 		"playtest.intro.08": {
 			"cat": "Playtest",
-			"locked_at": "2026-11-17",
-			"text": "So thank you again for playtesting. If you have any questions, you can always reach out to me. Now enjoy!",
-			"where": "Playtest intro beat 08"
+			"locked_at": "2026-12-23",
+			"text": "Thanks again for playing. If something feels off, open the **Feedback** tab anytime. Enjoy!",
+			"where": "Playtest intro beat 08",
+			"author_lock": true
 		},
 		"playtest.intro.back": {
 			"cat": "Playtest",
