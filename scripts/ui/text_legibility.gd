@@ -115,6 +115,13 @@ static func protect_from_midline_clip(lab: Control, font_px: int = -1) -> void:
 		line_h = font.get_height(px)
 	## One full line + a couple of pixels of breathing room so ascent/descent never clip.
 	var need_h: float = maxf(float(px) + 4.0, line_h + 2.0)
+	## FitLabelBox hosts an inner Label — dress that, never assign Label props on the host.
+	if lab is FitLabelBox:
+		lab.clip_contents = false
+		var inner: Label = lab.get_node_or_null("Label") as Label
+		if inner != null:
+			protect_from_midline_clip(inner, px)
+			return
 	if lab is Label:
 		var L := lab as Label
 		L.clip_text = false

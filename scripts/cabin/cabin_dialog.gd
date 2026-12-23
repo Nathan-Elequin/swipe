@@ -141,10 +141,15 @@ func setup(p_cabin) -> void:
 	_plate_lab = KIT.label("tutorial.speaker", 26, KIT.INK)
 	_plate_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_plate_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_plate_lab.clip_text = false
+	## FitLabelBox is a Control host — never set Label.clip_text on it (boot crash).
+	_plate_lab.clip_contents = false
 	_plate_lab.set_anchors_preset(PRESET_FULL_RECT)
 	const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 	GAME_FONTS.dress_title(_plate_lab, 26)
+	var plate_inner: Label = _plate_lab.get_node_or_null("Label") as Label
+	if plate_inner != null:
+		plate_inner.clip_text = false
+		GAME_FONTS.dress_title(plate_inner, 26)
 	_plate.add_child(_plate_lab)
 	## Clip only this well — never clip_contents on _box (nameplate hangs above).
 	_bust_clip = Control.new()
