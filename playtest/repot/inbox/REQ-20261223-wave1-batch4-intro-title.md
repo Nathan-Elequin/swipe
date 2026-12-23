@@ -3,7 +3,7 @@ id: REQ-20261223-wave1-batch4-intro-title
 status: open
 priority: high
 branch: cursor/wave1-batch4-intro-title-settings-fcf7
-tip_sha: 7173d8061c9c3f4792f501cdcafdbd8c579aed88
+tip_sha: ffead83b27ad15b87b35ad3631aa8c1ba3275da7
 created: 2026-12-23T08:00:00Z
 created_by: cloud-agent
 viewport: 1680x1040
