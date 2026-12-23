@@ -16,6 +16,23 @@ const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 const GATE_PORTAL_SCR := preload("res://scripts/cabin/gate_portal.gd")
 const SOUP_POT := preload("res://scripts/cabin/soup_pot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const BIOME_CHAIN := preload("res://scripts/ui/biome_chain.gd")
+## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
+const TALK := Rect2(28, 204, 680, 244)
+## Nib stands left of the pot at twice the drawn size.
+const NIB_SCALE := 2.0
+const NIB_AT := Vector2(72, 712)
+## What each line of Nib's points at.
+const POINT_AT := {
+	"nib.rest.2": "vitals",
+	"nib.coach.big_choice": "ladder",
+	"nib.coach.big_choice.2": "gate",
+	"nib.portal.cold": "gate",
+	"nib.lesson.soup_pot": "pot",
+	"nib.lesson.soup_pot.3": "pot",
+	"nib.lesson.extract_haul": "haul",
+	"nib.lesson.extract_haul_will": "haul",
+}
 ## Grandpa's map pinned on the wall between the ladder and the portal.
 const MAP_PINNED := Rect2(944, 372, 200, 150)
 const PX := 4.0
@@ -67,12 +84,12 @@ var _chip_n: int = 0
 var _chip_hidden: bool = false
 ## The area below, for Nib's line at a shut door.
 var _next_area: String = ""
+## What the tag on a shut arch says opens it.
+var _shut_key: String = "rope.shut.sub"
 var _chip_quota: int = 5
 var _push_block_key: String = "nib.push_block.1"
 var _chip_show_proj: bool = false
-var _next_carry: FitLabelBox
 var _next_name: String = ""
-var _show_next_carry: bool = false
 ## What climbing home now would add ("3 new finds. That lights the ... lever.").
 ## Made by scripts/lever_progress.gd in main; shown under the Head home hover.
 var _haul_line: String = ""
@@ -85,6 +102,10 @@ var _loot_count: int = 0
 ## Bottoms of the haul icons, in this control's space. Arrows use these while the extract lesson is up.
 var _loot_tips: Array[Vector2] = []
 var _haul_pointers: HaulPointers
+## Same, for the finds wearing a star only.
+var _new_tips: Array[Vector2] = []
+var _chain
+var _room_nib: AnimatedSprite2D
 ## Crypt Classic: cozy hole/torch stay hidden. Rope ladder is the diegetic Climb
 ## (Nathan lock 2026-11-03) — centered on the skylight shaft. Hatch plate stays
 ## on disk but hidden so the open shaft + ladder read clean.
@@ -143,22 +164,23 @@ const GATE_FLOOR_SHADOW := Rect2(1252, 868, 240, 56)
 ## Open satchel by the dead portal (left of arch feet). Prefer satchel_open art (256×168).
 const SATCHEL_FLOOR := Rect2(980, 780, 256, 168)
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
-## floor_grid_cell is 60×60 with 76 px pitch (gap 16).
-const SATCHEL_GRID_ORIGIN := Vector2(1108, 900) ## center of first row
-const SATCHEL_CELL := 60.0
-const SATCHEL_GRID_GAP := 16.0
+## Items lie at twice their drawn size (Wave 1), 120 px apart.
+const SATCHEL_GRID_ORIGIN := Vector2(1184, 892) ## center of the only row
+const SATCHEL_GRID_ORIGIN_TWO := Vector2(1184, 792) ## and of the first of two
+const SATCHEL_CELL := 112.0
+const SATCHEL_GRID_GAP := 8.0
 const SATCHEL_GRID_COLS := 5
-const SATCHEL_ITEM := 64.0
+const SATCHEL_ITEM := 128.0
 ## Climb hit: the full ladder column.
 const LADDER_HIT := Rect2(721, 0, 200, 920)
 const EXIT_SIGN := Rect2(920, 204, 232, 140)
-const SOUP_SIGN := Rect2(24, 408, 348, 184)
+const SOUP_SIGN := Rect2(328, 316, 408, 212)
 const HOT_MOD := Color(1.12, 1.1, 0.95, 1.0)
 const HOT_IDLE := Color(1, 1, 1, 1)
 const LADDER_IDLE_FPS := 1000.0 / 220.0
 const LADDER_HOT_FPS := 1000.0 / 110.0
 const WIPE_COLOR := Color("080605")
-const UNIQUE_STAR := Vector2(28, 28)
+const UNIQUE_STAR := Vector2(56, 56)
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 
 
@@ -255,6 +277,8 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_nib.visible = false
 	_nib.modulate.a = 0.0
 	add_child(_nib)
+	_room_nib = _make_room_nib()
+	add_child(_room_nib)
 	_loot_host = Control.new()
 	_loot_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_loot_host.z_index = 12
@@ -271,6 +295,10 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
 	_dialog.z_index = 90
 	add_child(_dialog)
+	_dialog.set_corner_dock(TALK)
+	_chain = BIOME_CHAIN.new()
+	_chain.z_index = 12
+	add_child(_chain)
 	_haul_pointers = HaulPointers.new()
 	_haul_pointers.name = "HaulPointers"
 	add_child(_haul_pointers)
@@ -550,7 +578,6 @@ func open_exit(cleared: int, loot: Array = []) -> void:
 	_chip_show_proj = false
 	_next_name = ""
 	_next_biome_id = ""
-	_show_next_carry = false
 	if _gate_portal and _gate_portal.has_method("set_next_biome"):
 		_gate_portal.set_next_biome("")
 	_reset_hero_pose()
@@ -613,6 +640,50 @@ func _play_sprout_idle(sp: AnimatedSprite2D = null) -> void:
 		hero.play("idle")
 
 
+func _play_sprout_run() -> void:
+	var sf: SpriteFrames = _hero.sprite_frames
+	if not sf.has_animation("run"):
+		sf.add_animation("run")
+		sf.set_animation_speed("run", 12.0)
+		for i in 4:
+			var path := "res://assets/dungeon/anim/player/sprout_run_f%d.png" % i
+			if ResourceLoader.exists(path):
+				sf.add_frame("run", load(path))
+	if sf.get_frame_count("run") > 0:
+		_hero.play("run")
+
+
+## Nib in the room, not only in the talk bar: standing by the pot, mouth going with the words.
+func _make_room_nib() -> AnimatedSprite2D:
+	var sp := AnimatedSprite2D.new()
+	sp.name = "RoomNib"
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.centered = false
+	sp.position = NIB_AT
+	sp.scale = Vector2(NIB_SCALE, NIB_SCALE)
+	sp.z_index = 4
+	var sf := SpriteFrames.new()
+	for row in [["idle", 2, 2.0], ["talk", 3, 8.0]]:
+		sf.add_animation(row[0])
+		sf.set_animation_speed(row[0], row[2])
+		for i in int(row[1]):
+			var tex: Texture2D = KIT.load_tex("nib/nib_%s_f%d.png" % [row[0], i])
+			if tex != null:
+				sf.add_frame(row[0], tex)
+	sp.sprite_frames = sf
+	sp.visible = false
+	sp.play("idle")
+	return sp
+
+
+func _process(_delta: float) -> void:
+	if _room_nib == null or not _room_nib.is_visible_in_tree():
+		return
+	var want: String = "talk" if _dialog != null and _dialog.is_typing() else "idle"
+	if _room_nib.animation != want:
+		_room_nib.play(want)
+
+
 func set_hero_hidden(hidden: bool) -> void:
 	## Call AFTER open_exit — open_exit/_reset_hero_pose restores the idle loop and pose.
 	if _hero:
@@ -658,19 +729,25 @@ func _reset_hero_pose() -> void:
 func _apply_banner() -> void:
 	if _headline == null:
 		return
-	if _campaign_mode and _chip_biome_name != "":
-		_headline.set_copy("extract.banner", {"biome": _chip_biome_name})
-	else:
-		_headline.set_copy("rope.cleared", {"n": _cleared})
+	_headline.set_copy("rope.cleared", {"n": _cleared})
+	_sync_head()
+
+
+## The way down is drawn (BiomeChain) wherever there is one. The words are for the rest:
+## Endless, and a run with no campaign.
+func _sync_head() -> void:
+	var drawn: bool = _chain != null and not _chain.stops.is_empty()
+	for n in [_title_band, _headline]:
+		if n != null:
+			n.visible = not drawn
+	if _sub != null:
+		_sub.visible = not _campaign_mode
 
 
 func _apply_sub_line() -> void:
 	if _sub == null:
 		return
-	if _campaign_mode:
-		_sub.set_copy("extract.haul", {"n": _loot_count})
-	else:
-		_sub.set_copy("rope.loot_tip")
+	_sub.set_copy("rope.loot_tip")
 
 
 func _rank_key(tier: int) -> String:
@@ -707,6 +784,7 @@ func hide_exit() -> void:
 
 func _clear_loot() -> void:
 	_loot_tips.clear()
+	_new_tips.clear()
 	_hide_haul_pointers()
 	_floor_satchel = null
 	_loot_grid = null
@@ -774,7 +852,7 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		var local: Vector2 = positions[i] if i < positions.size() else Vector2.ZERO
 		var cell := Control.new()
 		cell.name = "Spill_%d" % i
-		cell.position = SATCHEL_GRID_ORIGIN + local
+		cell.position = (SATCHEL_GRID_ORIGIN_TWO if n > SATCHEL_GRID_COLS else SATCHEL_GRID_ORIGIN) + local
 		cell.size = Vector2(SATCHEL_CELL, SATCHEL_CELL)
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -788,26 +866,27 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 			pad.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cell.add_child(pad)
-		## 64 px item bottom-aligned on the 60 tile (x = cell_x−4, y = cell_y−10).
+		## 128 px item bottom-aligned on the tile.
 		var spr := TextureRect.new()
 		spr.name = "Icon"
 		spr.texture = row.get("tex", null)
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		spr.position = Vector2(-4.0, -10.0)
+		spr.position = Vector2((SATCHEL_CELL - SATCHEL_ITEM) * 0.5, SATCHEL_CELL - SATCHEL_ITEM - 4.0)
 		spr.size = Vector2(SATCHEL_ITEM, SATCHEL_ITEM)
 		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(spr)
 		if bool(row.get("is_new", false)):
-			_add_gold_star(cell, Vector2(SATCHEL_CELL - 24.0, -4.0))
+			_add_gold_star(cell, Vector2(SATCHEL_CELL - UNIQUE_STAR.x + 8.0, -20.0))
+			_new_tips.append(cell.position + Vector2(SATCHEL_CELL * 0.5, -20.0))
 		cell.set_meta("uid", int(row.get("uid", -1)))
 		var cid := str(row.get("id", ""))
 		var tip_name := str(row.get("name", cid))
 		cell.mouse_entered.connect(_on_loot_icon_hover.bind(cid, tip_name, cell))
 		cell.mouse_exited.connect(_on_loot_icon_unhover)
 		_loot_grid.add_child(cell)
-		_loot_tips.append(cell.position + Vector2(SATCHEL_CELL * 0.5, SATCHEL_CELL))
+		_loot_tips.append(cell.position + Vector2(SATCHEL_CELL * 0.5, -20.0))
 
 
 func _add_gold_star(parent: Control, at: Vector2) -> void:
@@ -859,6 +938,7 @@ func _on_loot_icon_unhover() -> void:
 func _show_exit_tip_plain(plain: String, hit: Control) -> void:
 	if _hover_tip == null or hit == null:
 		return
+	_tip_look(false)
 	_hover_tip.set_plain(plain)
 	_hover_tip_hit = hit
 	_place_hover_tip(hit)
@@ -872,15 +952,16 @@ func set_chrome_visible(on: bool) -> void:
 	# Campaign chips are NOT in _chrome — set_chrome_visible used to force them
 	# on with the raw `{biome}` / `{n}` templates from construction. Only show
 	# after _refresh_chips fills the vars (sack peek close calls this too).
+	if _chain:
+		_chain.visible = on and not _chain.stops.is_empty()
 	if on:
+		_sync_head()
 		_refresh_chips()
 	else:
 		if _chip_biome:
 			_chip_biome.visible = false
 		if _chip_count:
 			_chip_count.visible = false
-		if _next_carry:
-			_next_carry.visible = false
 
 
 func _on_climb() -> void:
@@ -920,7 +1001,7 @@ func _on_deeper() -> void:
 	if _interrupt_open or _busy:
 		return
 	if _campaign_mode and not _can_push:
-		## Dead portal: fizzle + shake. No dialogue, no progress block.
+		## Shut arch: fizzle + shake, then Nib says what opens it.
 		_fizzle_dead_portal()
 		var main_scene = get_parent()
 		if main_scene != null and main_scene.has_method("will_dead_portal"):
@@ -1071,19 +1152,6 @@ func _build_chrome() -> void:
 	)
 	_chip_count.visible = false
 	add_child(_chip_count)
-	_next_carry = KIT.fit_label(
-		"",
-		Rect2(240, 148, 1200, 36),
-		24,
-		14,
-		2,
-		Color("e2d0b0"),
-		HORIZONTAL_ALIGNMENT_CENTER,
-		VERTICAL_ALIGNMENT_CENTER,
-		12
-	)
-	_next_carry.visible = false
-	add_child(_next_carry)
 	## Thin-out lock (2026-12-22): wall joke / exit plaques stay off until the matching
 	## prop is hovered or focused. They are not in `_chrome`, so set_chrome_visible
 	## cannot flash them back on. Boss preview remains the one permanent wall board.
@@ -1128,9 +1196,14 @@ func _reveal_exit_sign(on: bool) -> void:
 
 
 ## Show / hide the soup-pot joke plaque (pot hover/focus). Called from soup_pot.
-func _reveal_soup_sign(on: bool) -> void:
+## `line` says how the pot stands right now, so there is one board to read and not three.
+func _reveal_soup_sign(on: bool, line: String = "") -> void:
 	if _soup_sign == null:
 		return
+	if on:
+		var words: FitLabelBox = _soup_sign.get_meta("lab") as FitLabelBox
+		if words:
+			words.set_plain(KIT.copy_text("soup.sign") + ("" if line == "" else "\n" + KIT.copy_text(line)))
 	_soup_sign.visible = on
 	var lab: Control = _soup_sign.get_meta("lab") as Control
 	if lab:
@@ -1146,15 +1219,16 @@ func permanent_wall_boards_visible() -> Array:
 		out.append("soup_sign")
 	if soup != null:
 		var vitals_on := false
-		if soup.get("_vitals_sign") != null and bool(soup._vitals_sign.visible):
-			vitals_on = true
-		elif soup.get("_vitals") != null and bool(soup._vitals.visible):
+		if soup.get("_vitals") != null and bool(soup._vitals.visible):
 			vitals_on = true
 		if vitals_on:
 			out.append("vitals")
 		if soup.get("_bosses") != null and bool(soup._bosses.visible):
 			out.append("bosses")
 	return out
+
+
+const TIP_FONT := 24
 
 
 func _build_hover_tip() -> void:
@@ -1195,10 +1269,23 @@ func _show_exit_tip(title_key: String, body_key: String, vars: Dictionary, hit: 
 	if title == "" and body == "":
 		return
 	var plain: String = title if body == "" else ("%s\n%s" % [title, body] if title != "" else body)
+	_tip_look(hit == _gate_hit)
 	_hover_tip.set_plain(plain)
 	_hover_tip_hit = hit
 	_place_hover_tip(hit)
 	_hover_tip.visible = true
+
+
+## The portal's tag is small and see-through: the swirl behind it is the thing to look at.
+func _tip_look(small: bool) -> void:
+	_hover_tip.max_font_size = 20 if small else TIP_FONT
+	_hover_tip.min_font_size = 16 if small else 18
+	_hover_tip.max_width = 236.0 if small else 480.0
+	_hover_tip.patch_margin_left = 16 if small else 32
+	_hover_tip.patch_margin_right = 16 if small else 32
+	_hover_tip.patch_margin_top = 12 if small else 16
+	_hover_tip.patch_margin_bottom = 12 if small else 16
+	_hover_tip.self_modulate.a = 0.72 if small else 1.0
 
 
 func _place_hover_tip(hit: Control) -> void:
@@ -1210,6 +1297,11 @@ func _place_hover_tip(hit: Control) -> void:
 	var tip_sz: Vector2 = _hover_tip.size
 	if tip_sz.x <= 1.0 or tip_sz.y <= 1.0:
 		tip_sz = Vector2(360, 72)
+	if hit == _gate_hit:
+		## Low in the opening, under the glow and clear of the Bosses' names.
+		var hole := _layout_rect("GateAperture", GATE_APERTURE)
+		_hover_tip.global_position = Vector2(hole.get_center().x - tip_sz.x * 0.5, hole.position.y + 28.0).round()
+		return
 	var x: float = g.position.x + g.size.x * 0.5 - tip_sz.x * 0.5
 	x = clampf(x, 8.0, 1680.0 - tip_sz.x - 8.0)
 	var above_y: float = g.position.y - tip_sz.y - 8.0
@@ -1291,29 +1383,41 @@ func _make_hit(node_name: String, r: Rect2, z: int, hover: Callable, action: Cal
 ## can_push: whether deeper is allowed.
 ## endless: no ladder home, the portal is the only door.
 ## In-run extract lesson (Spin). Blocks Leave advance until dismissed.
-func say_lesson(keys: Array) -> void:
+func say_lesson(keys: Array, vars: Dictionary = {}) -> void:
 	if _dialog == null or keys.is_empty():
 		return
-	var point_haul := false
-	for k in keys:
-		if str(k).begins_with("nib.lesson.extract_haul"):
-			point_haul = true
-			break
-	_dialog.say(keys)
-	if point_haul:
-		_show_haul_pointers()
+	_hide_exit_tip()
+	_dialog.say(keys, [], vars)
 	## Gone however it went: read to the end, or cut off by giving up the run. `finished`
 	## never comes in the second case, and whoever waits here would wait for good.
+	var line := ""
 	while is_inside_tree() and lesson_open():
+		if _dialog.line_key() != line:
+			line = _dialog.line_key()
+			_point_for(line)
 		await get_tree().process_frame
 	_hide_haul_pointers()
 
 
-func _show_haul_pointers() -> void:
-	if _haul_pointers == null or _dialog == null or not _dialog.has_method("talk_bar_rect"):
-		return
-	var bar: Rect2 = _dialog.talk_bar_rect()
-	_haul_pointers.show_at(_loot_tips, bar.position.y)
+## Arrows down onto whatever this line is about.
+func _point_for(line: String) -> void:
+	var tips: Array = []
+	match str(POINT_AT.get(line, "")):
+		"haul":
+			tips = _new_tips if not _new_tips.is_empty() else _loot_tips
+		"pot":
+			tips = [Vector2(532, 560)]
+		"vitals":
+			## From below: the board hangs at the top of the room.
+			if soup != null:
+				_haul_pointers.show_at([Vector2(soup.VITALS.get_center().x, soup.VITALS.end.y + 28.0)], true)
+				return
+		"ladder":
+			tips = [Vector2(LADDER_PLATE.get_center().x, 520)]
+		"gate":
+			tips = [Vector2(GATE_APERTURE.get_center().x, 560)]
+	if _haul_pointers:
+		_haul_pointers.show_at(tips)
 
 
 func _hide_haul_pointers() -> void:
@@ -1343,7 +1447,6 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	_chip_show_proj = bool(chip.get("show_proj", false))
 	_next_name = str(chip.get("next", ""))
 	_next_biome_id = str(chip.get("next_id", "")).strip_edges()
-	_show_next_carry = bool(chip.get("show_next", false)) and _next_name != ""
 	_haul_line = "" if endless else str(chip.get("haul_line", ""))
 	_portal_alive = bool(chip.get("portal_alive", _can_push))
 	var lights: int = int(chip.get("lights_lit", _chip_n))
@@ -1356,6 +1459,11 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 			_gate_portal.set_next_biome(_next_biome_id if campaign else "")
 		if _gate_portal.has_method("set_alive"):
 			_gate_portal.set_alive(campaign and _portal_alive and _next_biome_id != "")
+	if _chain:
+		_chain.show_chain(chip.get("chain", []) if campaign and not endless else [])
+	if _room_nib:
+		_room_nib.visible = campaign
+	_shut_key = str(chip.get("shut_key", "rope.shut.sub"))
 	_apply_banner()
 	_apply_sub_line()
 	## Pinned map only means something in the campaign (it shows the next bosses).
@@ -1370,9 +1478,6 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	if _hole_glow:
 		_hole_glow.visible = _legacy_decor_visible and _hole_glow.sprite_frames != null and _hole_glow.sprite_frames.get_frame_count("g") > 0
 	_refresh_chips()
-	## First visit near a dead portal: Nib comments once, never blocks Climb/Leave.
-	if campaign and not _portal_alive and not bool(endless):
-		call_deferred("_maybe_dead_portal_comment")
 	## Silence unused push_interrupt so callers stay compatible.
 	if push_interrupt:
 		pass
@@ -1392,16 +1497,6 @@ func _refresh_chips() -> void:
 			else:
 				_chip_count.set_copy("rope.campaign.chip_count", {"n": _chip_n})
 		_chip_count.visible = show_chip
-	_refresh_next_carry()
-
-
-func _refresh_next_carry() -> void:
-	if _next_carry == null:
-		return
-	var show := _campaign_mode and _show_next_carry and _next_name != "" and not _soup_eaten()
-	if show:
-		_next_carry.set_copy("extract.next_carry", {"next": _next_name})
-	_next_carry.visible = show
 
 
 func _set_climb_hot(on: bool, hit: Control = null) -> void:
@@ -1479,8 +1574,7 @@ func _set_delve_hot(on: bool, hit: Control = null) -> void:
 			# Spin-locked Delve strings. {n} = next dungeon = cleared + 1.
 			_show_exit_tip("rope.next", "rope.next.fed" if _soup_eaten() else "rope.next.sub", {"n": _cleared + 1}, hit)
 		else:
-			## Dead portal: no delve tip that promises a way through.
-			_hide_exit_tip()
+			_show_exit_tip("rope.shut", _shut_key, {"area": _next_area if _next_area != "" else KIT.copy_text("rope.shut.below")}, hit)
 	elif hit == null or hit == _hover_tip_hit:
 		_hide_exit_tip()
 
@@ -1540,26 +1634,6 @@ func _shake_gate(seconds: float) -> void:
 		var amp: float = 4.0 if i % 2 == 0 else -4.0
 		_gate_shake_tw.tween_property(_gate_frame, "position:x", origin.x + amp, step_s / maxf(0.001, Engine.time_scale))
 	_gate_shake_tw.tween_property(_gate_frame, "position", origin, 0.01)
-
-
-## One-time non-blocking Nib comment near a dead portal.
-func _maybe_dead_portal_comment() -> void:
-	if cabin == null:
-		return
-	if "portal_cold_said" in cabin and bool(cabin.get("portal_cold_said")):
-		return
-	if "portal_cold_said" in cabin:
-		cabin.portal_cold_said = true
-	if cabin.has_method("_save"):
-		cabin.call("_save")
-	## Comment only — do not open interrupt / push_home / lock Climb.
-	if _dialog != null and _dialog.has_method("say"):
-		_dialog.say(
-			["nib.portal.cold"],
-			[],
-			{},
-			{"nib.portal.cold": "That arch is stone cold. I wonder what it'd take to wake it up."}
-		)
 
 
 func _try_push_interrupt() -> void:
@@ -1670,26 +1744,36 @@ func _do_deeper() -> void:
 	_busy = true
 	_hide_exit_tip()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
-	# Walk RIGHT into the floor-planted gate. No jump-through-floor / scale-down.
-	var gate_r := _layout_rect("GateFrame", GATE_PLATE)
-	var walk_y: float = _hero.position.y
-	var into_x: float = gate_r.position.x + gate_r.size.x * 0.35
-	var past_x: float = gate_r.position.x + gate_r.size.x * 0.85
+	## Run to the foot of the arch, then up and into the swirl, growing smaller with distance.
+	var hole := _layout_rect("GateAperture", GATE_APERTURE)
+	var tall: float = 64.0 * SPROUT_SCALE
+	var step := Vector2(hole.get_center().x - tall * 0.5, hole.end.y - tall + 8.0)
+	var deep: float = SPROUT_SCALE * 0.6
+	var inside := hole.get_center() + Vector2(-32.0 * deep, 48.0 - 32.0 * deep)
+	_play_sprout_run()
 	var tw := create_tween()
-	tw.tween_property(_hero, "position", Vector2(into_x, walk_y), 0.5)
+	tw.tween_property(_hero, "position", step, 0.55)
 	await tw.finished
 	var tw2 := create_tween()
-	tw2.tween_property(_hero, "position:x", past_x, 0.45)
-	tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.45)
+	if not JuiceUi.reduce_motion_enabled(self):
+		tw2.tween_property(_hero, "position", inside, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw2.parallel().tween_property(_hero, "scale", Vector2(deep, deep), 0.45)
+		tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.25).set_delay(0.2)
+	else:
+		tw2.tween_property(_hero, "modulate:a", 0.0, 0.3)
 	await tw2.finished
 	hide_exit()
 	deeper.emit()
 
 
-## Straight arrows from the top of Nib's bar up to each haul icon.
+## Gold arrows onto whatever Nib is talking about. Each tip is where the point lands.
 class HaulPointers extends Control:
+	const LONG := 56.0
+	const INK := Color("100e0c")
+	const GOLD := Color("ffd84a")
 	var _tips: PackedVector2Array = PackedVector2Array()
-	var _bar_top: float = 0.0
+	var _up := false
+	var _t := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1697,12 +1781,13 @@ class HaulPointers extends Control:
 		z_index = 96
 		visible = false
 
-	func show_at(tips: Array, bar_top: float) -> void:
+	## up: the arrow stands under its target and points up at it.
+	func show_at(tips: Array, up: bool = false) -> void:
 		_tips = PackedVector2Array()
 		for t in tips:
 			if typeof(t) == TYPE_VECTOR2:
 				_tips.append(t)
-		_bar_top = bar_top
+		_up = up
 		visible = not _tips.is_empty()
 		queue_redraw()
 
@@ -1711,28 +1796,18 @@ class HaulPointers extends Control:
 		_tips = PackedVector2Array()
 		queue_redraw()
 
+	func _process(delta: float) -> void:
+		if visible and not JuiceUi.reduce_motion_enabled(self):
+			_t += delta
+			queue_redraw()
+
 	func _draw() -> void:
-		var ink := Color("100e0c")
-		var gold := Color("ffd84a")
-		for tip in _tips:
-			var x := snappedf(tip.x, 4.0)
-			var tip_y := snappedf(tip.y, 4.0)
-			var start_y := snappedf(_bar_top, 4.0)
-			var head := 20.0
-			if start_y <= tip_y + head + 8.0:
-				continue
-			var shaft_top := tip_y + head
-			var start := Vector2(x, start_y)
-			var shaft_end := Vector2(x, shaft_top)
-			draw_line(start, shaft_end, ink, 16.0, false)
-			draw_line(start, shaft_end, gold, 8.0, false)
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(x, tip_y - 4.0),
-				Vector2(x - 22.0, shaft_top + 4.0),
-				Vector2(x + 22.0, shaft_top + 4.0),
-			]), ink)
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(x, tip_y),
-				Vector2(x - 14.0, shaft_top),
-				Vector2(x + 14.0, shaft_top),
-			]), gold)
+		var way: float = 1.0 if _up else -1.0
+		for raw in _tips:
+			var tip := raw + Vector2(0, way * (6.0 + 8.0 * absf(sin(_t * 4.0))))
+			var neck := tip + Vector2(0, way * 24.0)
+			var tail := tip + Vector2(0, way * LONG)
+			draw_line(tail + Vector2(0, way * 4.0), neck, INK, 20.0)
+			draw_colored_polygon(PackedVector2Array([tip - Vector2(0, way * 7.0), neck + Vector2(-26, way * 4.0), neck + Vector2(26, way * 4.0)]), INK)
+			draw_line(tail, neck, GOLD, 12.0)
+			draw_colored_polygon(PackedVector2Array([tip, neck + Vector2(-18, 0), neck + Vector2(18, 0)]), GOLD)

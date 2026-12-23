@@ -1021,6 +1021,8 @@ var _soup_seed: int = 0
 var _soup_lesson_queued: bool = false
 ## Nib's rest-room lesson (keep, soup, or lose the hand) is waiting for the room to go quiet.
 var _rest_lesson_queued: bool = false
+## The first rest room: Nib says what the room is before the free soup is poured.
+var _rest_hello: bool = false
 ## {hp, moves} you walked into the rest room with, until the free top-up has played.
 var _topup: Dictionary = {}
 var _topup_playing: bool = false
@@ -3565,6 +3567,7 @@ func _reset_run() -> void:
 	_soup_cooking = false
 	_soup_lesson_queued = false
 	_rest_lesson_queued = false
+	_rest_hello = false
 	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
 		ability_slash.reset_slash_seen()
 	_rug_secret_in_run = false
@@ -5309,7 +5312,13 @@ func _play_extract_haul_lesson() -> void:
 		return
 	if home_cabin == null or not home_cabin.needs_lesson("extract_haul"):
 		return
-	if rope_exit == null or not rope_exit.visible:
+	## The room's own first words and the free soup come before the finds on the floor.
+	while _rest_hello or _topup_playing or not _topup.is_empty() or _will_busy or (rope_exit != null and rope_exit.lesson_open()):
+		await get_tree().process_frame
+		if phase != "rest" or _soup_cooking or _soup_done:
+			_lesson_extract_queued = false
+			return
+	if rope_exit == null or not rope_exit.visible or not home_cabin.needs_lesson("extract_haul"):
 		_lesson_extract_queued = false
 		return
 	home_cabin.mark_lesson_said("extract_haul")
@@ -5729,7 +5738,7 @@ func _play_topup() -> void:
 	for i in 1200:
 		if seq != _mill_seq or phase != "rest" or rope_exit == null:
 			break
-		if rope_exit.visible and not rope_exit.lesson_open() and i > 20:
+		if rope_exit.visible and not _rest_hello and not rope_exit.lesson_open() and i > 20:
 			break
 		await get_tree().process_frame
 	var here: bool = seq == _mill_seq and phase == "rest" and rope_exit != null and rope_exit.visible
@@ -5740,6 +5749,23 @@ func _play_topup() -> void:
 	_topup = {}
 	_topup_playing = false
 	_sync_soup_room()
+
+
+## The five areas for the rest room's path: done above, standing here, open or shut below.
+func _biome_chain(can_push: bool) -> Array:
+	var out: Array = []
+	var biomes: Array = CAMPAIGN_SHELL.biomes_of(_campaign.rules)
+	var at: int = int((_campaign.state.get("run", {}) as Dictionary).get("biome_index", 0))
+	for i in biomes.size():
+		var state := "shut"
+		if i == at:
+			state = "here"
+		elif i < at:
+			state = "done"
+		elif can_push if i == at + 1 else CAMPAIGN_SHELL.biome_unlocked(_campaign.rules, _campaign.state, i):
+			state = "open"
+		out.append({"name": str((biomes[i] as Dictionary).get("name", "")), "state": state})
+	return out
 
 
 ## Is the way down open? The Shadow Abyss also wants Grandpa's Lantern in hand.
@@ -5969,7 +5995,7 @@ func _soup_serve(order: Dictionary, i: int, screen, seq: int) -> void:
 			if _campaign != null:
 				CAMPAIGN_SHELL.add_reroll(_campaign.state)
 				_campaign.write()
-			await screen.play_reroll_gain(i)
+			await screen.play_reroll_gain(i, int((_campaign.state.get("run", {}) as Dictionary).get("rerolls", 0)) if _campaign != null else -1)
 		SOUP_RULES.KIND_DOWNGRADE:
 			var trees: Array = _soup_downgrade_trees(int(order.get("rank", 2)))
 			if trees.is_empty():
@@ -6025,6 +6051,10 @@ func _sync_soup_room() -> void:
 	var screen = rope_exit.soup
 	var open: bool = _way_down_open()
 	screen.sync(open, _soup_done, _soup_cooking)
+	screen.set_rerolls(int((_campaign.state.get("run", {}) as Dictionary).get("rerolls", 0)) if _campaign_on and _campaign != null else -1)
+	if not _rest_hello and _campaign_on and phase == "rest" and not _endless_run() and not _soup_done and not _soup_cooking and _run_lesson_unseen("nib.lesson.rest_hello"):
+		_rest_hello = true
+		_play_rest_hello.call_deferred()
 	if not _topup.is_empty():
 		if not _topup_playing:
 			_topup_playing = true
@@ -6045,6 +6075,22 @@ func _sync_soup_room() -> void:
 		_play_rest_lesson.call_deferred()
 
 
+## Once ever, and first: where this is, then what the free bowl does. Only when Nib is done
+## does the soup pour (_play_topup waits on _rest_hello), so the filling hearts make sense.
+func _play_rest_hello() -> void:
+	var seq: int = _mill_seq
+	for i in 1200:
+		if seq != _mill_seq or phase != "rest" or rope_exit == null:
+			_rest_hello = false
+			return
+		if i > 30 and rope_exit.visible and not rope_exit.lesson_open():
+			break
+		await get_tree().process_frame
+	_mark_run_lesson_seen("nib.lesson.rest_hello")
+	await rope_exit.say_lesson(["nib.rest.1", "nib.rest.2"])
+	_rest_hello = false
+
+
 func _rest_lesson_due() -> String:
 	if not _campaign_on or phase != "rest" or home_cabin == null or not home_cabin.has_method("needs_lesson"):
 		return ""
@@ -6063,7 +6109,7 @@ func _play_rest_lesson() -> void:
 			_rest_lesson_queued = false
 			return
 		var pot_first: bool = _soup_lesson_queued and _run_lesson_unseen("nib.lesson.soup_pot")
-		if i > 60 and not pot_first and not _topup_playing and not _soup_cooking and not _will_busy and not _will_showing() and not rope_exit.lesson_open():
+		if i > 60 and not _rest_hello and not pot_first and not _topup_playing and not _soup_cooking and not _will_busy and not _will_showing() and not rope_exit.lesson_open():
 			quiet = true
 			break
 		await get_tree().process_frame
@@ -6072,7 +6118,16 @@ func _play_rest_lesson() -> void:
 		_rest_lesson_queued = false
 		return
 	home_cabin.mark_lesson_said("coach." + hint)
-	await rope_exit.say_lesson(RUN_COACH.keys(hint))
+	var lines: Array = RUN_COACH.keys(hint)
+	if not _way_down_open():
+		## Nothing to choose yet: say what opens the arch instead of what is behind it.
+		lines[lines.size() - 1] = _shut_line()
+	await rope_exit.say_lesson(lines, {"area": _will_next_area()})
+
+
+## What Nib says about an arch that will not open.
+func _shut_line() -> String:
+	return "nib.lantern_door" if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state) else "nib.portal.cold"
 
 
 ## The first time the portal is awake, Nib reads out what the pot is for. Waits for any
@@ -6082,11 +6137,11 @@ func _play_soup_lesson() -> void:
 		if phase != "rest" or rope_exit == null or not rope_exit.visible or not soup_waiting():
 			_soup_lesson_queued = false
 			return
-		if i > 30 and not rope_exit.lesson_open():
+		if i > 30 and not _rest_hello and not rope_exit.lesson_open():
 			break
 		await get_tree().process_frame
 	_mark_run_lesson_seen("nib.lesson.soup_pot")
-	await rope_exit.say_lesson(["nib.lesson.soup_pot", "nib.lesson.soup_pot.2"])
+	await rope_exit.say_lesson(["nib.lesson.soup_pot", "nib.lesson.soup_pot.2", "nib.lesson.soup_pot.3"])
 
 
 ## The next area's Bosses for the rest room: {area, rows:[{id,name,line,tex}], more}.
@@ -12219,12 +12274,11 @@ func _will_lights() -> int:
 	return 0 ## every seal is broken; a way down still shut wants the Lantern, not points
 
 
-## A click on a dead portal. Only the Shadow Abyss's door has something to explain.
+## A click on a shut arch: what opens it, and that the way there leads home.
 func will_dead_portal() -> void:
 	if not _will_on() or rope_exit == null or rope_exit.lesson_open() or _will_busy or _will_showing():
 		return
-	if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
-		rope_exit.say_lesson(["nib.lantern_door"])
+	rope_exit.say_lesson([_shut_line()], {"area": _will_next_area()})
 
 
 ## Points were earned. Show them once the wheel is still, never during a fight.
@@ -12333,7 +12387,7 @@ func _will_rest_room() -> void:
 	while calm < 20:
 		if not is_inside_tree() or seq != _mill_seq or phase != "rest" or rope_exit == null:
 			return
-		var talking: bool = rope_exit.lesson_open() or not _topup.is_empty() or _topup_playing or _soup_cooking or _will_busy
+		var talking: bool = _rest_hello or rope_exit.lesson_open() or not _topup.is_empty() or _topup_playing or _soup_cooking or _will_busy
 		calm = calm + 1 if rope_exit.visible and not talking else 0
 		await get_tree().process_frame
 	_will_busy = true
@@ -44314,6 +44368,7 @@ func _sync_overlay() -> void:
 						"push_block_key": CAMPAIGN_SHELL.push_block_key(_campaign.rules, _campaign.state),
 						"portal_alive": can_push,
 						"lights_lit": lights_lit,
+						"chain": _biome_chain(can_push),
 						"haul_line": LEVER_PROGRESS.haul_line(_campaign.rules, _campaign.state, faces, haul_ids),
 					}
 					if _will_on():
@@ -44321,6 +44376,8 @@ func _sync_overlay() -> void:
 						chip["show_proj"] = false
 						chip["haul_line"] = ""
 						chip["next_area"] = _will_next_area()
+						if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
+							chip["shut_key"] = "rope.shut.lantern"
 						chip["lights_lit"] = 5 if can_push else _will_lights()
 					## Kept for API compat; rope_exit no longer blocks on this.
 					push_interrupt = CAMPAIGN_SHELL.push_needs_nib(_campaign.rules, _campaign.state)

@@ -174,7 +174,7 @@ func _sec_rest() -> void:
 		(pair[1] as Control).mouse_exited.emit()
 		await _wait(5)
 	## Once more with a shut way down.
-	rx.apply_exit_mode(true, false, false, {"biome": "Verdant Hollow", "n": 0, "quota": 5, "hidden": true, "next": "Crystal Cavern", "next_area": "Crystal Cavern", "next_id": "b2", "portal_alive": false, "lights_lit": 1})
+	rx.apply_exit_mode(true, false, false, {"biome": "Verdant Hollow", "n": 0, "quota": 5, "hidden": true, "next": "Crystal Cavern", "next_area": "Crystal Cavern", "next_id": "b2", "portal_alive": false, "lights_lit": 1, "chain": main._biome_chain(false)})
 	rx._set_delve_hot(true, rx._gate_hit)
 	await _wait(10)
 	await shot("rest_04_locked_gate")
@@ -182,11 +182,69 @@ func _sec_rest() -> void:
 	await _wait(60)
 	await shot("rest_05_locked_click")
 	rx._dialog.dismiss()
-	rx.apply_exit_mode(true, true, false, {"biome": "Verdant Hollow", "n": 0, "quota": 5, "hidden": true, "next": "Crystal Cavern", "next_id": "b2", "portal_alive": true, "lights_lit": 5})
+	rx.apply_exit_mode(true, true, false, {"biome": "Verdant Hollow", "n": 0, "quota": 5, "hidden": true, "next": "Crystal Cavern", "next_id": "b2", "portal_alive": true, "lights_lit": 5, "chain": main._biome_chain(true)})
 	rx._do_deeper()
 	for i in 6:
 		await _wait(11)
 		await shot("rest_06_walk_%d" % i)
+
+
+## The way down open: the pot's own lesson, the portal tag, and a whole soup.
+func _sec_soup() -> void:
+	await _to_rest(true)
+	main._outing.will.points = int(main._will_plan()[2].at)
+	main._will_reveal()
+	main._refresh()
+	var rx = main.rope_exit
+	var said := 0
+	var calm := 0
+	for i in 2400:
+		await process_frame
+		if main.will_card != null and main.will_card.is_open():
+			if i % 40 == 0:
+				main.will_card.close_card()
+			continue
+		if rx.lesson_open():
+			calm = 0
+			if i % 60 == 40:
+				while rx._dialog._typing:
+					rx._dialog.advance_or_pick()
+				await _wait(3)
+				await shot("soup_01_line_%02d" % said)
+				said += 1
+				rx._dialog.advance_or_pick()
+		calm += 1
+		if calm > 150 and main.soup_waiting():
+			break
+	await shot("soup_02_ready")
+	for pair in [["pot", rx.soup._pot_hit], ["gate", rx._gate_hit]]:
+		Input.warp_mouse((pair[1] as Control).get_global_rect().get_center())
+		(pair[1] as Control).mouse_entered.emit()
+		await _wait(20)
+		await shot("soup_03_hover_%s" % pair[0])
+		Input.warp_mouse(Vector2(700, 1030))
+		(pair[1] as Control).mouse_exited.emit()
+		await _wait(5)
+	main.soup_cook()
+	var n := 0
+	for i in 1500:
+		await process_frame
+		if i % 45 == 20 and n < 14:
+			await shot("soup_04_cook_%02d" % n)
+			n += 1
+		if i % 90 == 80:
+			if rx.soup._draft.visible:
+				rx.soup._picked = int(rx.soup._draft.draft_cards()[0].uid)
+			elif rx.soup._trees.visible:
+				rx.soup._picked = {}
+		if main._soup_done:
+			break
+	await _wait(30)
+	await shot("soup_05_done")
+	rx._do_deeper()
+	for i in 6:
+		await _wait(9)
+		await shot("soup_06_walk_%d" % i)
 
 
 func _sec_unlock() -> void:
@@ -326,8 +384,31 @@ func shot(id: String) -> void:
 
 func _sec_trophy() -> void:
 	await _clear_title()
-	var HC = load("res://scripts/cabin/homecoming.gd")
-	print("homecoming ", HC != null)
+	cab.intro_seen = true
+	cab.tutorial_done = true
+	cab.nib_first_done = true
+	cab.items_by_id = main.items_by_id
+	cab.tex_by_item = main.tex_by_item
+	cab.show_menu("hall")
+	await _wait(60)
+	cab._homecoming_kind = "win"
+	cab.bank_pending = ["shield", "crossbow"]
+	for id in cab.bank_pending:
+		cab._bank_hold[id] = true
+		main._campaign.state["banked"][id] = true
+	cab._play_bank_sequence()
+	var n := 0
+	for i in 1500:
+		await process_frame
+		if cab._dialog != null and cab._dialog.visible and i % 10 == 0:
+			cab._dialog.advance_or_pick()
+		var flying := false
+		for c in cab.find_children("*", "Sprite2D", true, false):
+			if (c as Sprite2D).texture != null and (c as Sprite2D).texture.resource_path.contains("swoosh_"):
+				flying = true
+		if flying and i % 4 == 0 and n < 16:
+			await shot("trophy_%02d" % n)
+			n += 1
 
 
 func _sec_splash() -> void:

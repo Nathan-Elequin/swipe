@@ -2592,12 +2592,6 @@
 		},
 		{
 			"cat": "Extract",
-			"key": "extract.banner",
-			"text": "Cleared · {biome}",
-			"where": "Campaign two-door extract banner"
-		},
-		{
-			"cat": "Extract",
 			"key": "extract.case_proj",
 			"text": "{n}/5 → 5/5",
 			"where": "Cabinet chip count when banking would fill the quota"
@@ -2610,21 +2604,9 @@
 		},
 		{
 			"cat": "Extract",
-			"key": "extract.haul",
-			"text": "Your items · {n} on the wheel",
-			"where": "Haul list header on extract"
-		},
-		{
-			"cat": "Extract",
 			"key": "extract.new_unique",
 			"text": "NEW",
 			"where": "Haul chip marker for an item not yet banked"
-		},
-		{
-			"cat": "Extract",
-			"key": "extract.next_carry",
-			"text": "Climb home with it all, or make soup and go deeper.",
-			"where": "Extract carry-forward when next stamp already live"
 		},
 		{
 			"cat": "Extract",
@@ -4231,13 +4213,6 @@
 		{
 			"cat": "Will",
 			"draft": true,
-			"key": "will.reveal.stats",
-			"text": "{hp} HP, {attack} Attack",
-			"where": "Under a new monster's picture"
-		},
-		{
-			"cat": "Will",
-			"draft": true,
 			"key": "will.reveal.monster",
 			"text": "In your next dungeon: {names}.",
 			"where": "Foot of the card: new Minions and Elites"
@@ -4323,8 +4298,8 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.coach.big_choice",
-			"text": "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone.",
-			"where": "Rest room, first one of a real outing, once per save: what climbing home, going deeper and falling do to your items. Easy to retire: remove big_choice from the rest hints in the run coach."
+			"text": "Now we choose. The ladder goes home, and you keep everything you're holding.",
+			"where": "Rest room, first one of a real outing, once per save: arrow at the ladder"
 		},
 		{
 			"cat": "Nib",
@@ -5803,7 +5778,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.home.sub",
-			"text": "Bring home everything you're holding.",
+			"text": "Keep everything you're holding.",
 			"where": "Rope exit Climb hover / confirm body"
 		},
 		{
@@ -5824,7 +5799,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.next.sub",
-			"text": "Everything you hold goes in the soup first. Dungeon {n} is waiting.",
+			"text": "Your items go in the soup first.",
 			"where": "Rope exit Delve hover / confirm body ({n}=cleared+1)"
 		},
 		{
@@ -9034,8 +9009,8 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cold",
-			"text": "That arch is stone cold. I wonder what it'd take to wake it up.",
-			"where": "First visit near a dead between-dungeons portal (once)"
+			"text": "That arch is still locked. Beat monsters and bring new items home to fill Grandpa's Will. Fill it far enough, and the Will opens {area}.",
+			"where": "Rest room: clicking a locked arch, and the last line of the first rest room while it is locked"
 		},
 		{
 			"cat": "Nib",
@@ -10765,21 +10740,14 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",
-			"text": "{grandpa|poss} BIG SOUP POT. For soup. NOT a cauldron.",
+			"text": "{grandpa|poss} BIG SOUP POT\nFor soup. NOT a cauldron.",
 			"where": "Bartleby's sign beside the pot in the rest room"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.pot",
-			"text": "The soup pot",
-			"where": "Pot hover title"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
 			"key": "soup.pot.sub",
-			"text": "Throw in everything you hold and make soup. Better items, better soup. No climbing home after.",
+			"text": "Throw in all you hold. No climbing home after!",
 			"where": "Pot hover body before cooking"
 		},
 		{
@@ -10793,15 +10761,8 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.pot.cold",
-			"text": "Stone cold. No soup until that portal wakes up.",
+			"text": "Stone cold until that portal opens.",
 			"where": "Pot hover body when the portal is dead"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
-			"key": "soup.vitals",
-			"text": "Comes down with you",
-			"where": "Title over the HP and Moves board in the rest room"
 		},
 		{
 			"cat": "Soup",
@@ -10844,13 +10805,6 @@
 			"key": "soup.nothing",
 			"text": "That's just hot water.",
 			"where": "Line when nothing thrown in was worth a pip"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
-			"key": "soup.done",
-			"text": "Soup's done. Down you go.",
-			"where": "Line once every reward is handed over"
 		},
 		{
 			"cat": "Soup",
@@ -11002,13 +10956,6 @@
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.pick.item",
-			"text": "{rank} helping. Take one.",
-			"where": "Title over an item pick from the soup ({rank} = Common, Uncommon, Rare)"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
 			"key": "soup.pick.utility",
 			"text": "Something useful was stuck to the bottom. Take one.",
 			"where": "Title over a utility item pick from the soup"
@@ -11066,14 +11013,14 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot",
-			"text": "Ooh, he left a note! 'This is my big soup pot. Throw in all you've got, stir, and have a bowl before you go deeper. It is NOT a cauldron.'",
+			"text": "Ooh, he left a note! 'This is my BIG SOUP POT. It is NOT a cauldron.'",
 			"where": "Nib, first rest room with an open portal (1 of 2)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot.2",
-			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it all goes in, and a bowl can add to your HP and Moves.",
+			"text": "It's got claw feet and it's glowing green. But sure. Soup.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
 		},
 		{
@@ -11089,6 +11036,62 @@
 			"text": "Off: nothing is sent unless you write Feedback yourself.",
 			"where": "Settings Play data status",
 			"draft": true
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.below",
+			"text": "the way down",
+			"where": "Stands in for the area name when it is not known"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.lantern",
+			"text": "Only Grandpa's Lantern opens this one. Carry it down from Verdant Hollow.",
+			"where": "Rest room: hover tag on the Shadow Abyss arch without the Lantern"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.sub",
+			"text": "Fill Grandpa's Will to open {area}. Head home with new items to fill it faster.",
+			"where": "Rest room: hover tag on a locked arch"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut",
+			"text": "Locked",
+			"where": "Rest room: hover tag on a locked arch, title"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.soup_pot.3",
+			"text": "Throw in everything you're holding and have a bowl. Better items, better soup: more HP, more Moves, even new items.",
+			"where": "Third line, right after nib.lesson.soup_pot.2"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.coach.big_choice.2",
+			"text": "The portal goes deeper. Everything you're holding goes in the soup first. And if you fall down there, it's all gone.",
+			"where": "Rest room, first one: arrow at the open portal. A shut arch gets nib.portal.cold instead"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.rest.2",
+			"text": "And there's always a little soup going. If your HP or Moves are under half, it fills them back up to half. Watch!",
+			"where": "Rest room, first one, second line: arrow at the HP and Moves board, then the top-up plays"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.rest.1",
+			"text": "Phew. A safe spot! Nothing bites in here, so take your time.",
+			"where": "Rest room, first one of a real outing, once per save, before the free top-up"
 		},
 		{
 			"cat": "Will",

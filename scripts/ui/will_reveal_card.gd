@@ -443,7 +443,7 @@ class Slot extends Control:
 			_ability.size = Vector2(TILE.x - 16, 226)
 			_ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_ability.visible = false
-			var l := _words(line, 19, Rect2(), LEG.DARK_INK)
+			var l := _words(line, LEG.FLOOR_CARD_RULES + 2, Rect2(), LEG.DARK_INK)
 			l.add_theme_constant_override("outline_size", 0)
 			_ability.add_child(l)
 			p.add_child(_ability)

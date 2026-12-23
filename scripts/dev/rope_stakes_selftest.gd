@@ -14,7 +14,8 @@ func _init() -> void:
 	var push_sub: String = COPY.text("rope.campaign.push_sub", "")
 	_check("Push deeper says the stakes", push_sub.to_lower().find("none of it comes home") >= 0)
 	_check("Push deeper no longer promises the whole hand", push_sub.to_lower().find("carry this hand") < 0)
-	var next_carry: String = COPY.fill("extract.next_carry", {"next": "Crystal Cavern"}, "")
+	## The line under the banner went (Wave 1); Nib and the tags carry the choice now.
+	var next_carry: String = COPY.text("rope.home.sub", "") + " " + COPY.text("nib.coach.big_choice", "") + " " + COPY.text("nib.coach.big_choice.2", "")
 	_check("carry line no longer promises the hand and a reroll", next_carry.to_lower().find("your hand") < 0 and next_carry.to_lower().find("1 reroll") < 0)
 	_check("the choice is spelled out: home with it, or soup", next_carry.to_lower().find("home") >= 0 and next_carry.to_lower().find("soup") >= 0)
 	var lesson: String = COPY.text("nib.lesson.loot_reroll", "")
