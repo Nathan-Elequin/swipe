@@ -76,7 +76,7 @@ const POOL_SLUG := {
 	"endless": "endless",
 }
 ## Spin COPY-FINALS map chrome (verbatim stubs until Jam keys land).
-const TIP_CLICK := "click to set off"
+const TIP_CLICK := "Click to set off"
 const TIP_START := "START HERE"
 ## Retired living-plate START HERE banner rect (v3/v4 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
@@ -232,13 +232,17 @@ func setup() -> void:
 	_tip.name = "StampTip"
 	_tip.visible = false
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip.z_index = 12
+	## Above the hover peel and the stamps, so the words are never behind a seal.
+	_tip.z_index = 14
 	const LEG_TIP := preload("res://scripts/ui/text_legibility.gd")
-	_tip.add_theme_font_size_override("font_size", LEG_TIP.FLOOR_MAP_TIP)
-	_tip.add_theme_color_override("font_color", LEG_TIP.DARK_INK)
-	_tip.add_theme_color_override("font_outline_color", Color("f0e6d8"))
-	_tip.add_theme_constant_override("outline_size", 4)
+	preload("res://scripts/ui/game_fonts.gd").dress_body(_tip, LEG_TIP.FLOOR_MAP_TIP + 4, true)
+	_tip.add_theme_color_override("font_color", LEG_TIP.LIGHT_INK)
+	_tip.add_theme_color_override("font_outline_color", Color("1c0f07"))
+	_tip.add_theme_constant_override("outline_size", 5)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	## A dark wooden plank: parchment, or bare words, vanished into the map.
+	_tip.add_theme_stylebox_override("normal", _tip_plank())
 	_sheet.add_child(_tip)
 	_build_close()
 	## Plate already draws Sprout's hands — skip procedural mitts (and their
@@ -1241,8 +1245,38 @@ func _show_tip_at(at: Vector2, text: String) -> void:
 		return
 	_tip.text = text
 	_tip.reset_size()
-	_tip.position = at - Vector2(_tip.size.x * 0.5, _tip.size.y)
+	## Clear above the seal, and always on the paper.
+	var over := at - Vector2(_tip.size.x * 0.5, _tip.size.y + 38.0)
+	over.x = clampf(over.x, 226.0, SHEET.x - 226.0 - _tip.size.x)
+	over.y = clampf(over.y, 70.0, SHEET.y - 90.0 - _tip.size.y)
+	_tip.position = over.round()
 	_tip.visible = true
+	_tip.queue_redraw()
+
+
+## The plank out of the cabin's hanging room sign, stained darker, stretched to the words.
+func _tip_plank() -> StyleBox:
+	var tex: Texture2D = KIT.load_tex("ui/room_toast.png")
+	if tex == null:
+		var flat := StyleBoxFlat.new()
+		flat.bg_color = Color("3a2414")
+		flat.border_color = Color("c08a58")
+		flat.set_border_width_all(4)
+		flat.set_content_margin_all(14)
+		return flat
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.region_rect = Rect2(16, 32, 448, 72)
+	sb.texture_margin_left = 16
+	sb.texture_margin_right = 16
+	sb.texture_margin_top = 12
+	sb.texture_margin_bottom = 12
+	sb.content_margin_left = 30
+	sb.content_margin_right = 30
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 16
+	sb.modulate_color = Color(0.62, 0.56, 0.54)
+	return sb
 
 
 func _hide_tip() -> void:

@@ -2592,12 +2592,6 @@
 		},
 		{
 			"cat": "Extract",
-			"key": "extract.banner",
-			"text": "Cleared · {biome}",
-			"where": "Campaign two-door extract banner"
-		},
-		{
-			"cat": "Extract",
 			"key": "extract.case_proj",
 			"text": "{n}/5 → 5/5",
 			"where": "Cabinet chip count when banking would fill the quota"
@@ -2610,21 +2604,9 @@
 		},
 		{
 			"cat": "Extract",
-			"key": "extract.haul",
-			"text": "Your items · {n} on the wheel",
-			"where": "Haul list header on extract"
-		},
-		{
-			"cat": "Extract",
 			"key": "extract.new_unique",
 			"text": "NEW",
 			"where": "Haul chip marker for an item not yet banked"
-		},
-		{
-			"cat": "Extract",
-			"key": "extract.next_carry",
-			"text": "Climb home with it all, or make soup and go deeper.",
-			"where": "Extract carry-forward when next stamp already live"
 		},
 		{
 			"cat": "Extract",
@@ -4030,21 +4012,21 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.first.1",
-			"text": "Welcome home, {hero}. Well. His home. Yours on paper, once the cabinet's full.",
+			"text": "Welcome, {hero}! This was Grandpa's cabin. It's yours to look after now.",
 			"where": "First visit, line 1"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.first.2",
-			"text": "Everything with his name on it went into the mountain with him. The monsters have been wearing it ever since.",
+			"text": "All his things are down in the mountain. The monsters have been wearing them ever since.",
 			"where": "First visit, line 2"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.first.3",
-			"text": "Bring it back, put it on his shelves, and the deed's yours. I'll stamp it. I love stamping.",
+			"text": "Go in, bring his things home, and we'll fill these shelves again.",
 			"where": "First visit, line 3"
 		},
 		{
@@ -4218,7 +4200,7 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.title",
-			"text": "Something new in the mountain",
+			"text": "The dungeon grows more dangerous",
 			"where": "Title of the card that turns over a new item and a new monster"
 		},
 		{
@@ -4227,13 +4209,6 @@
 			"key": "will.reveal.area",
 			"text": "{area} is open!",
 			"where": "Title of the same card when it also opens an area"
-		},
-		{
-			"cat": "Will",
-			"draft": true,
-			"key": "will.reveal.stats",
-			"text": "{hp} HP, {attack} Attack",
-			"where": "Under a new monster's picture"
 		},
 		{
 			"cat": "Will",
@@ -4281,8 +4256,8 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.first.map_point",
-			"text": "Welcome in! Your first run starts at the map, right over there.",
-			"where": "First cabin visit, Nib in entryway pointing at the map (return flow v2)"
+			"text": "Ready? Click the map to set off.",
+			"where": "First cabin visit, Nib's last line; an arrow runs from the words to the map"
 		},
 		{
 			"cat": "Nib",
@@ -4323,8 +4298,8 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.coach.big_choice",
-			"text": "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone.",
-			"where": "Rest room, first one of a real outing, once per save: what climbing home, going deeper and falling do to your items. Easy to retire: remove big_choice from the rest hints in the run coach."
+			"text": "Now we choose. The ladder goes home, and you keep everything you're holding.",
+			"where": "Rest room, first one of a real outing, once per save: arrow at the ladder"
 		},
 		{
 			"cat": "Nib",
@@ -5803,7 +5778,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.home.sub",
-			"text": "Bring home everything you're holding.",
+			"text": "Keep everything you're holding.",
 			"where": "Rope exit Climb hover / confirm body"
 		},
 		{
@@ -5824,7 +5799,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.next.sub",
-			"text": "Everything you hold goes in the soup first. Dungeon {n} is waiting.",
+			"text": "Your items go in the soup first.",
 			"where": "Rope exit Delve hover / confirm body ({n}=cleared+1)"
 		},
 		{
@@ -9034,8 +9009,8 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.portal.cold",
-			"text": "That arch is stone cold. I wonder what it'd take to wake it up.",
-			"where": "First visit near a dead between-dungeons portal (once)"
+			"text": "That arch is still locked. Beat monsters and bring new items home to fill Grandpa's Will. Fill it far enough, and the Will opens {area}.",
+			"where": "Rest room: clicking a locked arch, and the last line of the first rest room while it is locked"
 		},
 		{
 			"cat": "Nib",
@@ -9890,14 +9865,14 @@
 		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
-			"text": "Item sparkles: on",
+			"text": "Shine on cards: on",
 			"where": "Settings toggle",
 			"draft": true
 		},
 		{
 			"cat": "Settings",
 			"key": "settings.sparkles.off",
-			"text": "Item sparkles: off",
+			"text": "Shine on cards: off",
 			"where": "Settings toggle",
 			"draft": true
 		},
@@ -10765,21 +10740,14 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",
-			"text": "{grandpa|poss} BIG SOUP POT. For soup. NOT a cauldron.",
+			"text": "{grandpa|poss} BIG SOUP POT\nFor soup. NOT a cauldron.",
 			"where": "Bartleby's sign beside the pot in the rest room"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.pot",
-			"text": "The soup pot",
-			"where": "Pot hover title"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
 			"key": "soup.pot.sub",
-			"text": "Throw in everything you hold and make soup. Better items, better soup. No climbing home after.",
+			"text": "Throw in all you hold. No climbing home after!",
 			"where": "Pot hover body before cooking"
 		},
 		{
@@ -10793,15 +10761,8 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.pot.cold",
-			"text": "Stone cold. No soup until that portal wakes up.",
+			"text": "Stone cold until that portal opens.",
 			"where": "Pot hover body when the portal is dead"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
-			"key": "soup.vitals",
-			"text": "Comes down with you",
-			"where": "Title over the HP and Moves board in the rest room"
 		},
 		{
 			"cat": "Soup",
@@ -10844,13 +10805,6 @@
 			"key": "soup.nothing",
 			"text": "That's just hot water.",
 			"where": "Line when nothing thrown in was worth a pip"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
-			"key": "soup.done",
-			"text": "Soup's done. Down you go.",
-			"where": "Line once every reward is handed over"
 		},
 		{
 			"cat": "Soup",
@@ -11002,13 +10956,6 @@
 		{
 			"cat": "Soup",
 			"draft": true,
-			"key": "soup.pick.item",
-			"text": "{rank} helping. Take one.",
-			"where": "Title over an item pick from the soup ({rank} = Common, Uncommon, Rare)"
-		},
-		{
-			"cat": "Soup",
-			"draft": true,
 			"key": "soup.pick.utility",
 			"text": "Something useful was stuck to the bottom. Take one.",
 			"where": "Title over a utility item pick from the soup"
@@ -11066,29 +11013,281 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot",
-			"text": "Ooh, he left a note! 'This is my big soup pot. Throw in all you've got, stir, and have a bowl before you go deeper. It is NOT a cauldron.'",
+			"text": "Ooh, he left a note! 'This is my BIG SOUP POT. It is NOT a cauldron.'",
 			"where": "Nib, first rest room with an open portal (1 of 2)"
 		},
 		{
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.soup_pot.2",
-			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it all goes in, and a bowl can add to your HP and Moves.",
+			"text": "It's got claw feet and it's glowing green. But sure. Soup.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
 		},
 		{
 			"cat": "Settings",
 			"key": "settings.play_data.status.on",
-			"text": "On — quiet run notes go to Nathan. Your typed Feedback still sends either way.",
+			"text": "On: the game quietly sends notes about your runs to Nathan.",
 			"where": "Settings Play data status",
 			"draft": true
 		},
 		{
 			"cat": "Settings",
 			"key": "settings.play_data.status.off",
-			"text": "Off — no quiet run notes. Your typed Feedback still sends.",
+			"text": "Off: nothing is sent unless you write Feedback yourself.",
 			"where": "Settings Play data status",
 			"draft": true
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.below",
+			"text": "the way down",
+			"where": "Stands in for the area name when it is not known"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.lantern",
+			"text": "Only Grandpa's Lantern opens this one. Carry it down from Verdant Hollow.",
+			"where": "Rest room: hover tag on the Shadow Abyss arch without the Lantern"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut.sub",
+			"text": "Fill Grandpa's Will to open {area}. Head home with new items to fill it faster.",
+			"where": "Rest room: hover tag on a locked arch"
+		},
+		{
+			"cat": "Extract",
+			"draft": true,
+			"key": "rope.shut",
+			"text": "Locked",
+			"where": "Rest room: hover tag on a locked arch, title"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.lesson.soup_pot.3",
+			"text": "Throw in everything you're holding and have a bowl. Better items, better soup: more HP, more Moves, even new items.",
+			"where": "Third line, right after nib.lesson.soup_pot.2"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.coach.big_choice.2",
+			"text": "The portal goes deeper. Everything you're holding goes in the soup first. And if you fall down there, it's all gone.",
+			"where": "Rest room, first one: arrow at the open portal. A shut arch gets nib.portal.cold instead"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.rest.2",
+			"text": "And there's always a little soup going. If your HP or Moves are under half, it fills them back up to half. Watch!",
+			"where": "Rest room, first one, second line: arrow at the HP and Moves board, then the top-up plays"
+		},
+		{
+			"cat": "Nib",
+			"draft": true,
+			"key": "nib.rest.1",
+			"text": "Phew. A safe spot! Nothing bites in here, so take your time.",
+			"where": "Rest room, first one of a real outing, once per save, before the free top-up"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.monsters",
+			"text": "Monsters",
+			"where": "Unlock screen, heading over the new monsters"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.items",
+			"text": "Items",
+			"where": "Unlock screen, heading over the new items"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.manual_spin",
+			"text": "After each fight, wait for you to press Spin.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.death_ask",
+			"text": "Asks first when your next click would end the run.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.invert",
+			"text": "Turns the mouse wheel's direction around.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.speed",
+			"text": "How fast fights play out.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.reduce_motion",
+			"text": "Keeps things still: fewer hops, slides and flashes.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.key_labels",
+			"text": "Shows which key works each button and item.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.sparkles",
+			"text": "A flash of light runs across item and monster cards.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.shake",
+			"text": "The screen shakes when something hits hard.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.fullscreen",
+			"text": "Fill the whole screen, or play in a window.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.talk_speed",
+			"text": "How fast Nib's words appear.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.item_words",
+			"text": "A few words under each item saying what it does.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.hover_text",
+			"text": "How big the box is when you point at an item or a monster.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.text_size",
+			"text": "How big the words are, everywhere in the game.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.death.gone",
+			"text": "Oops.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.death.ask",
+			"text": "That ends your run. Sure?",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.item_words.sample",
+			"text": "Deal 2",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.talk.sample",
+			"text": "Mind the moss, kid.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.spin.auto",
+			"text": "by itself",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.spin",
+			"text": "Spin",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.sample",
+			"text": "Take 2 damage.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.none",
+			"text": "Point at a setting to see what it does.",
+			"where": "Video Settings, live picture"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.keys.fixed",
+			"text": "1-5 and Shift+1-5 use your items. Tab reads the monsters.",
+			"where": "Key Bindings, keys that cannot be changed"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.video.reset",
+			"text": "Reset to Defaults",
+			"where": "Video Settings, puts every switch on the page back"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.group.preferences",
+			"text": "Preferences",
+			"where": "Video Settings, heading over the bottom switches"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.group.screen",
+			"text": "Screen",
+			"where": "Video Settings, right column heading"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.group.words",
+			"text": "Words",
+			"where": "Video Settings, left column heading"
 		}
 	],
 	"updated": "2026-11-17"

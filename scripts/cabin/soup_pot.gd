@@ -28,15 +28,17 @@ const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
 const COUNT_PLATE := Rect2(452, 406, 160, 68)
-const VITALS := Rect2(392, 192, 300, 132)
+## HP, Moves and Rerolls: along the top between the ladder and Grandpa's Will, always up.
+const VITALS := Rect2(936, 36, 372, 96)
 ## The sign frame is drawn this far outside VITALS (plank border 20 px, bottom lip 28 px).
 const SIGN_GROW_TL := Vector2(20, 16)
 const SIGN_GROW_BR := Vector2(20, 24)
 const SIGN_INK := Color("3a2414")
 const POOL_NATIVE := Vector2(46, 20)
 const SLOTS := 6 ## hearts and feet that fit across the health board
-const HEART_Y := 38.0
-const FOOT_Y := 84.0
+const HEART_Y := 4.0
+const FOOT_Y := 50.0
+const REROLL_X := 300.0 ## its own column, right of the hearts and boots
 const BOSSES_AT := Vector2(1172, 168)
 const CAPTION := Rect2(24, 904, 700, 64) ## under the pot, clear of the haul
 const TOKEN := 96.0
@@ -98,6 +100,8 @@ var _vitals_sign: NinePatchRect ## the hanging sign frame behind the board (same
 var _hearts: Array[TextureRect] = []
 var _feet: Array[TextureRect] = []
 var _feet_count: Label
+var _reroll: TextureRect
+var _reroll_count: Label
 var _bowl_hp: TextureRect
 var _bowl_moves: TextureRect
 var _topping := false
@@ -263,24 +267,17 @@ func _build_vitals() -> void:
 	_vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	## Look: a hanging wooden sign like the room's other signs. The frame grows outside
 	## VITALS so the hearts, boots and title keep their places.
-	## Thin-out: hidden at rest; revealed on pot hover/focus (and while topping / cooking).
+	## Always up in this room (Wave 1): the choice here is made on these three numbers.
 	_vitals_sign = KIT.ui_nine("rope/rope_sign_9.png", 24, 24, 24, 28)
 	_vitals_sign.name = "VitalsSign"
 	_vitals_sign.position = VITALS.position - SIGN_GROW_TL
 	_vitals_sign.size = VITALS.size + SIGN_GROW_TL + SIGN_GROW_BR
 	_vitals_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vitals_sign.visible = false
+	_vitals_sign.z_index = 21 ## over the dimmer: what the soup buys lands here
 	add_child(_vitals_sign)
 	_vitals.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_vitals.visible = false
+	_vitals.z_index = 21
 	add_child(_vitals)
-	## TextLegibility dark ink on parchment — title stays readable when revealed.
-	const LEG := preload("res://scripts/ui/text_legibility.gd")
-	var head := _label(KIT.copy_text("soup.vitals"), maxi(20, LEG.FLOOR_BODY), LEG.DARK_INK)
-	head.add_theme_constant_override("outline_size", 0)
-	head.position = Vector2(8, 6)
-	head.size = Vector2(VITALS.size.x - 16, 26)
-	_vitals.add_child(head)
 	## The soup bowl: the first half of each row. Every rest room fills it for free.
 	_bowl_hp = _bowl()
 	_bowl_moves = _bowl()
@@ -301,6 +298,22 @@ func _build_vitals() -> void:
 	_feet_count.position = Vector2(_slot_x(1) - 2, FOOT_Y - 2)
 	_feet_count.size = Vector2(160, 44)
 	_vitals.add_child(_feet_count)
+	_reroll = _plate(_tex("token_reroll"), Rect2(REROLL_X, 0, 48, 48))
+	_reroll.pivot_offset = Vector2(24, 24)
+	_vitals.add_child(_reroll)
+	_reroll_count = _label("", 30, SIGN_INK)
+	_reroll_count.add_theme_constant_override("outline_size", 0)
+	_reroll_count.position = Vector2(REROLL_X - 8.0, FOOT_Y - 2.0)
+	_reroll_count.size = Vector2(64, 44)
+	_vitals.add_child(_reroll_count)
+	set_rerolls(-1)
+
+
+## Rerolls in hand. Below zero there is no such thing in this run, so nothing is shown.
+func set_rerolls(n: int) -> void:
+	_reroll.visible = n >= 0
+	_reroll_count.visible = n >= 0
+	_reroll_count.text = KIT.fill_text("soup.moves.many", {"n": n})
 
 
 func _slot_x(i: int) -> float:
@@ -511,7 +524,6 @@ func _foot(i: int, full: bool) -> void:
 ## spot in the bowl, which fills with a pop. The pot can't be used until it is done.
 func play_topup(hp0: int, hp1: int, mv0: int, mv1: int, hp_max: int, moves_max: int) -> void:
 	_topping = true
-	_set_prop_info_visible(false) ## force vitals up while topping (hover flag ignored)
 	var seq := _seq
 	set_vitals(hp0, hp_max, mv0, moves_max)
 	var spots: Array = []
@@ -535,15 +547,9 @@ func play_topup(hp0: int, hp1: int, mv0: int, mv1: int, hp_max: int, moves_max: 
 	if seq == _seq:
 		set_vitals(hp1, hp_max, mv1, moves_max)
 		if not spots.is_empty():
-			_float_text_wide(KIT.copy_text("soup.topup"), _vitals.global_position + Vector2(VITALS.size.x * 0.5, VITALS.size.y + 26.0))
+			_float_text_wide(KIT.copy_text("soup.topup"), _vitals.global_position + Vector2(VITALS.size.x * 0.5, VITALS.size.y + 46.0))
 			await _wait(0.45)
 	_topping = false
-	## Tuck vitals again unless the player is still pointing at the pot.
-	var pot_hot := _pot_hit != null and (
-		_pot_hit.has_focus()
-		or _pot_hit.get_global_rect().has_point(_pot_hit.get_global_mouse_position())
-	)
-	_set_prop_info_visible(pot_hot)
 
 
 func _drop_into(kind: String, i: int, k: int) -> void:
@@ -680,33 +686,15 @@ func cancel() -> void:
 
 func _on_pot_hover(on: bool) -> void:
 	_front.modulate = Color(1.2, 1.15, 1.05) if on and _awake and not _done else Color.WHITE
-	## Joke plaque + vitals board surface one-at-a-time with the pot; stay up while
-	## topping / cooking so the free fill and gains remain readable.
 	_set_prop_info_visible(on)
-	if not on:
-		if room:
-			room._hide_exit_tip()
-		return
-	KIT.cue(_sfx(), &"cabin.hover")
-	if room == null:
-		return
-	if _done:
-		room._show_exit_tip("soup.pot", "soup.pot.empty", {}, _pot_hit)
-	elif _awake:
-		room._show_exit_tip("soup.pot", "soup.pot.sub", {}, _pot_hit)
-	else:
-		room._show_exit_tip("soup.pot", "soup.pot.cold", {}, _pot_hit)
+	if on:
+		KIT.cue(_sfx(), &"cabin.hover")
 
 
-## Reveal or tuck the pot's wall info (joke sign + Comes-down-with-you vitals).
+## One board over the pot: Grandpa's note, and how the pot stands right now.
 func _set_prop_info_visible(hover: bool) -> void:
-	var show := hover or _topping or _cooking
-	if _vitals:
-		_vitals.visible = show
-	if _vitals_sign:
-		_vitals_sign.visible = show
 	if room != null and room.has_method("_reveal_soup_sign"):
-		room._reveal_soup_sign(hover)
+		room._reveal_soup_sign(hover, "soup.pot.empty" if _done else ("soup.pot.sub" if _awake else "soup.pot.cold"))
 
 
 func _on_pot_input(ev: InputEvent) -> void:
@@ -806,7 +794,7 @@ func _fit_sums_caption(sums: String) -> void:
 		f = (lab as Label).get_theme_font("font")
 	var px: int = int(_caption.max_font_size)
 	var wide: float = 0.0
-	for line in (KIT.fill_text("soup.done", {}) + "\n" + sums).split("
+	for line in sums.split("
 "):
 		wide = maxf(wide, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 	var pad: float = float(_caption.patch_margin_left + _caption.patch_margin_right) + 24.0
@@ -835,7 +823,7 @@ func _say(key: String, vars: Dictionary = {}) -> void:
 func play_toss(toss: Array) -> void:
 	_cooking = true
 	_done = false
-	_set_prop_info_visible(false) ## vitals stay up for gains during the cook
+	_set_prop_info_visible(false)
 	speed = maxf(1.0, speed) if speed > FAST else 1.0
 	_holding = false ## a key still held picks the pace up again next frame
 	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -858,7 +846,7 @@ func play_toss(toss: Array) -> void:
 	var from: Array = []
 	for row in toss:
 		var cells: Array = room._haul_cells_for([int(row.get("uid", -1))])
-		from.append((cells[0] as Control).global_position if not cells.is_empty() else Vector2(1108, 860))
+		from.append((cells[0] as Control).global_position if not cells.is_empty() else Vector2(1136, 868))
 	for i in toss.size():
 		if seq != _seq:
 			return
@@ -1079,15 +1067,24 @@ func play_gain(i: int, kind: String, hp: int, hp_max: int, moves: int, moves_max
 	await _wait(0.2)
 
 
-## +1 Reroll: no board for it here, so the token pops where it stands and is counted.
-func play_reroll_gain(i: int) -> void:
+## +1 Reroll: the token flies to its own place on the board.
+func play_reroll_gain(i: int, have: int = -1) -> void:
 	var t := _tokens.get(i, null) as TextureRect
 	_tokens.erase(i)
-	var at: Vector2 = VITALS.position + VITALS.size * 0.5
-	if t != null and is_instance_valid(t):
-		at = t.global_position + t.size * 0.5
+	var at: Vector2 = VITALS.position + Vector2(REROLL_X + 24.0, 24.0)
+	var seq := _seq
+	if t != null and is_instance_valid(t) and not _still():
+		var tw := _tween()
+		tw.tween_property(t, "position", at - Vector2(TOKEN, TOKEN) * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(t, "scale", Vector2.ONE * 0.42, 0.28)
+		await _wait(0.28)
+		if seq != _seq:
+			return
+	if have >= 0:
+		set_rerolls(have)
+		_pop(_reroll, 1.7)
 	KIT.cue(_sfx(), &"item.use.mute_stone")
-	_float_text_wide(KIT.copy_text("soup.gain.reroll"), at + Vector2(0, -40))
+	_float_text_wide(KIT.copy_text("soup.gain.reroll"), at + Vector2(-40, 120))
 	if t != null and is_instance_valid(t):
 		if _still():
 			t.queue_free()
@@ -1589,7 +1586,7 @@ func pick_item(i: int, cards: Array, offer: Array, utility: bool) -> int:
 	if utility:
 		_head("soup.pick.utility")
 	else:
-		_head("soup.pick.item", {"rank": KIT.copy_text(["rank.weak", "rank.tough", "rank.deadly"][clampi(int(offer[0].get("pack_tier", 1)), 1, 3) - 1])})
+		_heading.visible = false ## the two cards say it all
 	var second: Control = cards[1] if cards.size() > 1 else null
 	var second_it: Dictionary = offer[1] if offer.size() > 1 else {}
 	_draft.present("", "", cards[0], second, offer[0], second_it)
@@ -1644,7 +1641,7 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 	_fx.add_child(g)
 	g.global_position = card.global_position + card.size * 0.5 - Vector2(48, 48)
 	var tw := _tween()
-	tw.tween_property(g, "global_position", Vector2(1060, 800), 0.196).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(g, "global_position", Vector2(1136, 868), 0.196).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(g.queue_free)
 
 
@@ -1658,17 +1655,18 @@ func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	_count.visible = false
 	for k in _tokens.keys():
 		_drop_token(k)
-	## Cook finished — tuck the vitals / joke plaque unless the pot is still hot.
 	var pot_hot := _pot_hit != null and (
 		_pot_hit.has_focus()
 		or _pot_hit.get_global_rect().has_point(_pot_hit.get_global_mouse_position())
 	)
 	_set_prop_info_visible(pot_hot)
-	_say("soup.done")
+	_caption.visible = false
 	var sums: String = ""
 	if items >= 0:
 		sums = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
-		_caption.set_plain(KIT.fill_text("soup.done", {}) + "\n" + sums)
+		_reset_caption_rect()
+		_caption.set_plain(sums)
+		_caption.visible = sums != ""
 		_fit_sums_caption(sums)
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq

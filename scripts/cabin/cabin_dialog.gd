@@ -76,6 +76,10 @@ var _lift_bottom: float = -1.0
 ## In-run lessons (Nib's coaching in a dungeon): small box at the right side, like the
 ## tutorial's, so it never covers the wheel or the hand he is talking about.
 var _side_dock: bool = false
+## A seat of its own for the bar (the rest room: top left, over the soup pot). Empty = off.
+var _corner: Rect2 = Rect2()
+const CORNER_FONT := 30
+const CORNER_MIN_FONT := 22
 var _talk_layer: CanvasLayer
 var _panel_fill: ColorRect
 ## Extra height for the small talk block after measuring the line (side dock / tutorial chrome).
@@ -320,6 +324,22 @@ func is_side_docked() -> bool:
 	return _side_dock
 
 
+## Seat the bar in this rect until told otherwise (Rect2() puts it back).
+func set_corner_dock(r: Rect2) -> void:
+	_corner = r
+	if _open:
+		_layout_talk(_choices.visible)
+
+
+## Which line is up, "" when nobody is talking.
+func line_key() -> String:
+	return str(_keys[_line_i]) if _open and _line_i >= 0 and _line_i < _keys.size() else ""
+
+
+func is_typing() -> bool:
+	return _open and _typing
+
+
 func clear_lift_above() -> void:
 	if _lift_bottom < 0.0:
 		return
@@ -499,6 +519,13 @@ func _layout_talk(with_choices: bool) -> void:
 	_refresh_dock_for_avoid()
 	var safe_bot: float = _lift_bottom if _lift_bottom >= 0.0 else KIT.DIALOG_SAFE_CABIN
 	var L: Dictionary = KIT.nib_talk_bar(view, safe_bot, _dock_top)
+	var cornered: bool = _corner.has_area()
+	if cornered:
+		## The frame is thin; the rest is room for words. The top clears the nameplate.
+		L["bar"] = _corner
+		L["inner"] = Rect2(Vector2(28, 46), _corner.size - Vector2(56, 70))
+		L["font"] = CORNER_FONT
+		L["min_font"] = CORNER_MIN_FONT
 	var bar: Rect2 = L["bar"]
 	var inner: Rect2 = L["inner"]
 	var well_sz: Vector2 = L["well_sz"]
@@ -529,7 +556,7 @@ func _layout_talk(with_choices: bool) -> void:
 	var text_h := inner.size.y
 	_text.position = Vector2(text_x, inner.position.y)
 	_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
-	_text.max_lines = 2
+	_text.max_lines = 5 if cornered else 2
 	_text.max_font_size = int(L["font"])
 	_text.min_font_size = int(L["min_font"])
 	_text.clip_contents = false
@@ -539,7 +566,9 @@ func _layout_talk(with_choices: bool) -> void:
 	_next.position = Vector2(inner.end.x - 32.0, inner.end.y - 32.0)
 	if _space_hint != null:
 		var view_sz: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
-		if _dock_top:
+		if cornered:
+			_space_hint.position = Vector2(bar.position.x, bar.end.y + 8.0)
+		elif _dock_top:
 			## Sit just under the top-docked bar.
 			_space_hint.position = Vector2(24.0, minf(view_sz.y - 44.0, bar.end.y + 8.0))
 		else:

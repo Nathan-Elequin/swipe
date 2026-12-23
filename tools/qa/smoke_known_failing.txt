@@ -6,7 +6,6 @@
 # Assertions that no longer match the game. Each needs a decision: is the game wrong or the test?
 anim_overhaul_ui_selftest       # expects tweens/breathing to keep running while paused
 anim_r2_home_selftest           # expects an overlay to pause processing
-flow_overhaul_selftest          # portal discovery copy differs from what the test expects
 return_flow_v2_selftest         # claimed plinth not lit; claim-after-poof order
 tonight_batch_selftest          # crab move rays, padlock flask pulse, padlock reward wait
 trophy_board_model_selftest     # board face sizes and rows changed

@@ -33,7 +33,7 @@ func _run() -> void:
 		failed = _check(rows, failed, "copy.%s" % k, COPY.text(k, "") != "") or failed
 	failed = _check(
 		rows, failed, "copy.portal.1_discovery",
-		COPY.text("nib.portal.1", "").find("THAT") >= 0
+		COPY.text("nib.portal.1", "").contains("open")
 	) or failed
 	var sfx_map: Dictionary = SHELL.read_json("res://data/sfx-map.json")
 	var cues: Dictionary = sfx_map.get("cues", {}) if typeof(sfx_map.get("cues", {})) == TYPE_DICTIONARY else {}
@@ -389,4 +389,8 @@ class _StubDialog extends Node:
 		said.append(str(key))
 
 	func _emit_done() -> void:
+		## The caller lets the bar settle for two frames before it listens. Finishing in the
+		## same frame was never heard, and the whole test hung.
+		for i in 6:
+			await get_tree().process_frame
 		finished.emit()

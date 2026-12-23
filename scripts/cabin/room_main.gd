@@ -2,6 +2,11 @@ extends "res://scripts/cabin/cabin_room.gd"
 ## Front room. Fire / hero / Nib live here; cabin reparents the existing nodes in.
 ## Left door → study chain. Right door → trophy hall.
 
+const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
+## Wave 1: the wearables were drawn for the old Sprout and float off the new one, so the
+## pegs stay empty. Turn on again once matching art exists.
+const WEARABLES_ON := false
+
 var firefly: AnimatedSprite2D
 var nib: AnimatedSprite2D
 var prompt: NinePatchRect
@@ -39,7 +44,8 @@ func _build_special() -> void:
 	nib.name = "NibSprite"
 	nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	nib.centered = false
-	nib.position = KIT.pt(216, 172)
+	nib.scale = Vector2(NIB_HOST.MAIN_SCALE, NIB_HOST.MAIN_SCALE)
+	nib.position = KIT.pt(NIB_HOST.MAIN_IDLE_NATIVE.x, NIB_HOST.MAIN_IDLE_NATIVE.y)
 	nib.z_index = 5
 	var sf := SpriteFrames.new()
 	_add_anim(sf, "idle", ["nib/nib_idle_f0.png", "nib/nib_idle_f1.png"], 1.0, true)
@@ -111,7 +117,7 @@ func _fit_prompt() -> void:
 func _place_prompt() -> void:
 	if prompt == null or nib == null:
 		return
-	var want := Vector2(nib.position.x + 12.0 * PX, nib.position.y)
+	var want := Vector2(nib.position.x + 12.0 * PX * nib.scale.x, nib.position.y)
 	var view := Vector2(KIT.ROOM_W, KIT.ROOM_H)
 	_prompt_rest = KIT.place_bubble(prompt.size, want, view)
 	prompt.position = _prompt_rest
@@ -175,6 +181,10 @@ func _refresh_gear() -> void:
 		var n: String = "Gear_%s" % piece
 		var hs = spots.get(n, null)
 		if hs == null:
+			continue
+		if not WEARABLES_ON:
+			hs.visible = false
+			hs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			continue
 		var slot: String = str(extra.get("gear_slots", {}).get(piece, ""))
 		var on: bool = str(worn.get(slot, "")) == piece

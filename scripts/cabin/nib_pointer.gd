@@ -35,6 +35,7 @@ var _arrowhead: Sprite2D = null
 var _sprite_pointer: bool = false
 var _prefer_side: String = ""
 var _resize_wired: bool = false
+var _long_arrow: bool = false
 
 
 func _ready() -> void:
@@ -204,6 +205,57 @@ func point_at_rect(from_global: Vector2, target_global: Rect2, _ring_pad: Vector
 	_recompute()
 
 
+## Draw one big arrow all the way from the talk box to the target, in place of the hand.
+## For the few lines that say "go there"; clear() turns it off again.
+func set_long_arrow(on: bool) -> void:
+	_long_arrow = on
+	if _ink != null:
+		_ink.queue_redraw()
+
+
+func long_arrow_showing() -> bool:
+	return _active and _long_arrow and _dialog_rect.size.x > 8.0
+
+
+## Start on the talk box edge nearest the target, end just short of the gold ring.
+func long_arrow_points() -> PackedVector2Array:
+	var goal: Vector2 = _highlight.get_center()
+	var start := Vector2(
+		clampf(goal.x, _dialog_rect.position.x + 120.0, _dialog_rect.end.x - 120.0),
+		_dialog_rect.position.y - 6.0
+	)
+	var end := Vector2(goal.x, _highlight.end.y + 14.0)
+	if _dialog_rect.position.y < _highlight.position.y:
+		start.y = _dialog_rect.end.y + 6.0
+		end.y = _highlight.position.y - 14.0
+	var bend := Vector2(start.x + (90.0 if start.x <= goal.x else -90.0), (start.y + end.y) * 0.5)
+	var out := PackedVector2Array()
+	for i in 25:
+		var t := float(i) / 24.0
+		out.append(start.lerp(bend, t).lerp(bend.lerp(end, t), t))
+	return out
+
+
+func _draw_long_arrow(origin: Vector2) -> void:
+	var pts := long_arrow_points()
+	for i in pts.size():
+		pts[i] -= origin
+	var tip: Vector2 = pts[pts.size() - 1]
+	var way: Vector2 = (tip - pts[pts.size() - 3]).normalized()
+	var side := Vector2(-way.y, way.x)
+	var shaft := pts.slice(0, pts.size() - 2)
+	var head := PackedVector2Array([tip, tip - way * 46.0 + side * 30.0, tip - way * 46.0 - side * 30.0])
+	var rim := PackedVector2Array([tip + way * 9.0, tip - way * 53.0 + side * 42.0, tip - way * 53.0 - side * 42.0])
+	_ink.draw_polyline(shaft, PointerPlacement.OUTLINE, 24.0, true)
+	_ink.draw_colored_polygon(rim, PointerPlacement.OUTLINE)
+	_ink.draw_polyline(shaft, PointerPlacement.GOLD, 13.0, true)
+	_ink.draw_colored_polygon(head, PointerPlacement.GOLD)
+	## A bright bead runs along the shaft toward the target.
+	if not JuiceUi.reduce_motion_enabled(self):
+		var at: Vector2 = shaft[int(fposmod(_pointer_clock * 16.0, float(shaft.size())))]
+		_ink.draw_circle(at, 6.0, Color("fff6dc"))
+
+
 ## Optional per-call side override (below_right / left / …).
 func set_prefer_side(side: String) -> void:
 	_prefer_side = side
@@ -335,6 +387,7 @@ func _push_dim(view: Rect2, dim_a: float) -> void:
 
 func clear() -> void:
 	_active = false
+	_long_arrow = false
 	_target_node = null
 	visible = false
 	if _ring != null:
@@ -355,7 +408,7 @@ func clear() -> void:
 
 func _place_sprites() -> void:
 	_ensure_pointer_sprites()
-	if not _sprite_pointer or _glove == null or _arrowhead == null:
+	if not _sprite_pointer or _glove == null or _arrowhead == null or long_arrow_showing():
 		if _glove != null:
 			_glove.visible = false
 		if _arrowhead != null:
@@ -396,6 +449,9 @@ func _draw_pointer() -> void:
 	if not _active or _ink == null:
 		return
 	var origin: Vector2 = _ink.global_position
+	if long_arrow_showing():
+		_draw_long_arrow(origin)
+		return
 	## Thin glowing line only for short clear shafts (never across the play area).
 	if _from.distance_to(_to) >= 12.0 and PointerPlacement.leader_path_ok(_from, _to, get_viewport_rect()):
 		var a: Vector2 = _from - origin

@@ -515,6 +515,24 @@ static func _style_tag(b: Button, size_native: Vector2, font_px: int) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 
 
+## Let a wooden tag be drawn shorter than its usual 62 px (tight menus and grids).
+static func slim_tag(b: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb: StyleBox = b.get_theme_stylebox(state)
+		if sb is StyleBoxTexture:
+			sb = sb.duplicate()
+			sb.content_margin_top = 4.0
+			sb.content_margin_bottom = 4.0
+			sb.content_margin_left = 30.0
+			sb.content_margin_right = 14.0
+			b.add_theme_stylebox_override(state, sb)
+	## Cream words with a dark edge: the usual dark ink sinks into this wood.
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, CREAM)
+	b.add_theme_color_override("font_outline_color", Color("24140a"))
+	b.add_theme_constant_override("outline_size", 4)
+
+
 static func _choice_sb(rel: String) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = load_tex(rel)

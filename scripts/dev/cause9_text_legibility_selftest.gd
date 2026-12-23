@@ -264,22 +264,27 @@ func _check_will_reveal_tile(rows: Array, failed: bool) -> bool:
 	var card = WILL_CARD.new()
 	root.add_child(card)
 	card.setup()
-	## play() is async; call _tile directly for size/contrast.
-	var tile: Control = card.call("_tile", {
+	## play() is async; lay one monster out directly for size/contrast (its rules show on
+	## pointing, on their own paper).
+	card.call("_lay_out", [{
+		"kind": "monster",
 		"name": "Goblin",
 		"line": "Cannot take Attack damage.",
 		"rank": 1,
-		"stats": "3 HP, 1 Attack",
+		"atk": 1,
+		"hp": 3,
 		"tex": null,
-	}) as Control
+	}])
+	var tile: Control = card._row.get_child(0) as Control
+	(tile as Object).call("read", true)
 	failed = _check(rows, failed, "will.tile_built", tile != null) or failed
 	if tile != null:
 		if tile.get_parent() == null:
 			card.add_child(tile)
 		await process_frame
 		failed = _check(rows, failed, "will.tile_min_size",
-			tile.custom_minimum_size.x >= 220.0 and tile.custom_minimum_size.y >= 300.0,
-			"min=%s" % str(tile.custom_minimum_size)) or failed
+			tile.size.x >= 220.0 and tile.size.y >= 300.0,
+			"size=%s" % str(tile.size)) or failed
 		var rules_lab: Label = null
 		var labs: Array = []
 		_collect_labels(tile, labs)
@@ -294,13 +299,13 @@ func _check_will_reveal_tile(rows: Array, failed: bool) -> bool:
 				"font_size=%d text=%s" % [_font_size_of(rules_lab), rules_lab.text]) or failed
 			var ink: Color = rules_lab.get_theme_color("font_color")
 			failed = _check(rows, failed, "will.rules_contrast",
-				LEG.contrast_ok(ink, BG_TILE),
-				"ink=%s ratio=%.2f" % [str(ink), LEG.contrast_ratio(ink, BG_TILE)]) or failed
+				LEG.contrast_ok(ink, BG_PARCH),
+				"ink=%s ratio=%.2f" % [str(ink), LEG.contrast_ratio(ink, BG_PARCH)]) or failed
 			## Autowrap width must leave room inside the tile padding.
 			var need_w: float = rules_lab.get_combined_minimum_size().x
 			failed = _check(rows, failed, "will.rules_no_clip_width",
-				need_w <= tile.custom_minimum_size.x,
-				"need_w=%.1f tile_w=%.1f" % [need_w, tile.custom_minimum_size.x]) or failed
+				need_w <= tile.size.x,
+				"need_w=%.1f tile_w=%.1f" % [need_w, tile.size.x]) or failed
 	card.queue_free()
 	return failed
 

@@ -51,6 +51,9 @@ func _build() -> void:
 	ledge.position = Vector2(0.0, (LANTERN_NATIVE + 2.0) * PX)
 	ledge.size = Vector2(size.x, 6.0 * PX)
 	ledge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## The bar and its dark pad were stand-in art and sat across the fireplace. The stone
+	## mantel in the room picture is the shelf now; these stay for the layout only.
+	ledge.visible = false
 	_shelf.add_child(ledge)
 	var pad := ColorRect.new()
 	pad.name = "ShelfPad"
@@ -59,6 +62,7 @@ func _build() -> void:
 	pad.position = Vector2(SHELF_PAD_NATIVE * PX, SHELF_PAD_NATIVE * PX)
 	pad.size = Vector2(LANTERN_NATIVE, LANTERN_NATIVE) * PX
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.visible = false
 	_shelf.add_child(pad)
 	_label = Label.new()
 	_label.name = "PlaceholderMark"
@@ -101,8 +105,7 @@ func refresh() -> void:
 		## Always lit presentation — unlock beat grants lit; no dim toggle here.
 		_lantern.modulate = Color.WHITE
 	if _label:
-		_label.visible = owned
-	## Shelf pad stays visible even when the lantern is not owned yet.
+		_label.visible = false
 	visible = true
 
 

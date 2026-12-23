@@ -75,6 +75,8 @@ static func rest_due(facts: Dictionary) -> String:
 static func keys(hint: String) -> Array[String]:
 	if hint == "skip_basics":
 		return ["nib.coach.skip_basics.1", "nib.coach.skip_basics.2", "nib.coach.skip_basics.3"]
+	if hint == "big_choice":
+		return ["nib.coach.big_choice", "nib.coach.big_choice.2"]
 	if HINTS.has(hint) or REST_HINTS.has(hint):
 		return ["nib.coach." + hint]
 	return []
@@ -118,7 +120,9 @@ static func fallback(key: String) -> String:
 		"nib.coach.no_undo":
 			return "Used the wrong thing? Undo takes it back, right up until something is Defeated."
 		"nib.coach.big_choice":
-			return "Here's the big choice. Climb home and you keep it all. Go deeper and it goes in the soup. Fall in a fight and it's gone."
+			return "Now we choose. The ladder goes home, and you keep everything you're holding."
+		"nib.coach.big_choice.2":
+			return "The portal goes deeper. Everything you're holding goes in the soup first. And if you fall down there, it's all gone."
 	return ""
 
 

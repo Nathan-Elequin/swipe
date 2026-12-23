@@ -12,7 +12,9 @@ const IDLE_NATIVE_X := 386.0
 const NIB_SCALE := 1.5
 ## Shipped idle frame is already 96×128 (24×32 ×4). Scale 1.5 → 144×192 on screen.
 const NIB_FRAME_PX := Vector2(96, 128)
-const MAIN_IDLE_NATIVE := Vector2(216, 172)
+## Front room: twice the old size, feet on the same floorboard, centred on the same spot.
+const MAIN_SCALE := 2.0
+const MAIN_IDLE_NATIVE := Vector2(204, 140)
 
 
 static func hall_floor_y() -> float:
