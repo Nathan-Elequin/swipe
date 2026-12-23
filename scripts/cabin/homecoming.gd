@@ -610,16 +610,20 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 	fly_tw.tween_method(func(t: float) -> void:
 		if is_instance_valid(spr):
 			var p: Vector2 = _quad_bez(rise_peak, mid, to_local, t)
+			var going: Vector2 = p - spr.position
 			spr.position = p
 			if swoosh != null and is_instance_valid(swoosh):
 				swoosh.position = p
-				swoosh.rotation = (to_local - rise_peak).angle()
+				if going.length_squared() > 0.01:
+					swoosh.rotation = going.angle()
 	, 0.0, 1.0, _dur(fly_t)).set_ease(Tween.EASE_IN_OUT)
 	var swell: Vector2 = slot_scale * peak
 	fly_tw.tween_method(func(t: float) -> void:
 		if is_instance_valid(spr):
+			## Ease from full size down to the shelf size, with the swell on top. It used
+			## to jump straight to the shelf size on the first frame.
 			var s: float = lerpf(1.0, peak, sin(t * PI))
-			spr.scale = slot_scale * s
+			spr.scale = Vector2.ONE.lerp(slot_scale, t) * s
 	, 0.0, 1.0, _dur(fly_t)).set_ease(Tween.EASE_IN_OUT)
 	await _await_tween(fly_tw)
 	if swoosh != null:
@@ -672,7 +676,11 @@ func _make_swoosh_trail(metal: String, parent: Sprite2D) -> Sprite2D:
 	swoosh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	swoosh.centered = true
 	swoosh.z_index = parent.z_index - 1
-	parent.add_child(swoosh)
+	## Beside the item, never inside it: as a child it took the item's place and size on
+	## top of its own, and streaked off to the bottom right as a stretched ghost.
+	swoosh.position = parent.position
+	_host.add_child(swoosh)
+	_host.move_child(swoosh, parent.get_index())
 	_track_fx(swoosh)
 	return swoosh
 

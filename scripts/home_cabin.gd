@@ -1102,6 +1102,7 @@ func _point_map_after_first_speech() -> void:
 			await get_tree().process_frame
 			if map_hit != null and is_instance_valid(map_hit):
 				show_nib_pointer_at(map_hit)
+				ensure_nib_pointer().set_long_arrow(true)
 			else:
 				clear_nib_pointer()
 			await _dialog.finished
@@ -1147,6 +1148,7 @@ func _point_map_continue_mission() -> void:
 		await get_tree().process_frame
 		if map_hit != null and is_instance_valid(map_hit):
 			show_nib_pointer_at(map_hit)
+			ensure_nib_pointer().set_long_arrow(true)
 		else:
 			clear_nib_pointer()
 		await _dialog.finished
@@ -1535,6 +1537,10 @@ func play_arrive_splash() -> void:
 	_beat = "idle"
 
 
+## Top of a 32-tall figure whose feet rest on the doorstep stone.
+const DOORSTEP_Y := 171
+
+
 ## Cutscene arrive / replay p5: show live exterior under the caption band. Door is not clickable.
 func set_arrive_splash_exterior(on: bool) -> void:
 	visible = true
@@ -1566,16 +1572,18 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	_hero.z_index = 6
 	_hero.flip_h = false
 	_hero.visible = true
-	## Both on the doorstep in front of the closed door (matched to fixed_arrive).
+	## The chair's rock would swap Sprout back to the sitting picture out here.
+	_stop_rock()
+	## Both stand on the doorstep: feet on the stone, not up against the door.
 	## Door native origin 236,134 size 52×66. Sprout idle sheet faces right (profile);
 	## Nib idle faces the viewer — same sheets as the approved mockup placement.
-	_place_hero(Vector2(225, 156))
+	_place_hero(Vector2(225, DOORSTEP_Y))
 	_set_hero_frame("hero_idle_blink", 0)
 	_ensure_arrive_nib()
 	_arrive_nib.visible = true
 	_arrive_nib.z_index = 6
 	_arrive_nib.scale = Vector2.ONE
-	_arrive_nib.position = _pt(270, 156)
+	_arrive_nib.position = _pt(270, DOORSTEP_Y)
 	if _arrive_nib.sprite_frames and _arrive_nib.sprite_frames.has_animation("idle"):
 		_arrive_nib.play("idle")
 
@@ -1640,9 +1648,9 @@ func play_key_ring() -> void:
 		return
 	if nib and nib.sprite_frames:
 		nib.play("walk")
-	if not await _move_nib_x(120.0, 0.6, gen):
+	if not await _move_nib_x(108.0, 0.6, gen):
 		return
-	if not await _move_nib_x(216.0, 0.6, gen):
+	if not await _move_nib_x(204.0, 0.6, gen):
 		return
 	if nib and nib.sprite_frames:
 		nib.play("idle")
@@ -1663,7 +1671,7 @@ func play_key_ring() -> void:
 	KIT.cue(sfx, &"cabin.key_jingle")
 	if nib and nib.sprite_frames:
 		nib.play("walk")
-	if not await _move_nib_x(352.0, 1.0, gen):
+	if not await _move_nib_x(340.0, 1.0, gen):
 		if is_instance_valid(ring):
 			ring.queue_free()
 		return
@@ -1715,7 +1723,7 @@ func play_key_ring() -> void:
 		if is_instance_valid(ring):
 			ring.queue_free()
 		return
-	if not await _move_nib_x(216.0, 0.6, gen):
+	if not await _move_nib_x(204.0, 0.6, gen):
 		if is_instance_valid(ring):
 			ring.queue_free()
 		return
@@ -5323,9 +5331,17 @@ func _build_chrome() -> void:
 	_toast.z_index = 4
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
-	_toast_lab = KIT.raw_label("", 28, KIT.CREAM)
+	_toast_lab = Label.new()
+	GAME_FONTS.dress_title(_toast_lab, 36)
+	_toast_lab.add_theme_color_override("font_color", KIT.CREAM)
+	_toast_lab.add_theme_color_override("font_outline_color", Color("2a180c"))
+	_toast_lab.add_theme_constant_override("outline_size", 6)
 	_toast_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_lab.set_anchors_preset(PRESET_FULL_RECT)
+	_toast_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	## The words sit on the plank, not across the ropes it hangs from.
+	_toast_lab.position = TOAST_PLANK.position
+	_toast_lab.size = TOAST_PLANK.size
+	_toast_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_child(_toast_lab)
 	_hover_tag = KIT.framed("", 20, "ui/tooltip_parchment_9.png", Vector2(8, 8), KIT.INK, true)
 	_hover_tag.grow_to_text = true
@@ -5639,7 +5655,7 @@ func _relocate_nib_to_hall(owner_gen: int = -1, catchup: bool = false) -> bool:
 			main_nib.play("walk")
 		## SideDoor is near x ≈ 380 native on the right of main.
 		if owner_gen >= 0:
-			if not await _move_nib_x(380.0, 0.8, owner_gen):
+			if not await _move_nib_x(368.0, 0.8, owner_gen):
 				_room_busy = false
 				return false
 		else:
@@ -5873,16 +5889,26 @@ func _play_cheer() -> void:
 	await _wait(0.26)
 
 
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+## The wooden plank inside the room-sign picture (the rest of it is rope).
+const TOAST_PLANK := Rect2(16, 34, 448, 62)
+const TOAST_HOLD_S := 2.4
+var _toast_tw: Tween
+
+
 func _show_toast(key: String, vars: Dictionary = {}) -> void:
 	_toast_lab.text = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
 	_toast.position.y = -26.0 * PX
 	KIT.cue(sfx, &"cabin.room_sign")
+	if _toast_tw != null and _toast_tw.is_valid():
+		_toast_tw.kill()
 	var tw := create_tween()
+	_toast_tw = tw
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.set_trans(Tween.TRANS_BACK)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(_toast, "position:y", 0.0, 0.18)
-	tw.tween_interval(1.2)
+	tw.tween_interval(TOAST_HOLD_S)
 	tw.tween_property(_toast, "position:y", -26.0 * PX, 0.18)
 
 
@@ -6573,7 +6599,7 @@ func _on_back_door(room: String) -> void:
 
 func _on_chair() -> void:
 	var any: bool = str(gear_worn.get("head", "")) != "" or str(gear_worn.get("eyes", "")) != "" or str(gear_worn.get("belt", "")) != ""
-	if any:
+	if any and ROOM_MAIN.WEARABLES_ON:
 		_hang(_gear_last if _gear_last != "" else "helm")
 		return
 	if _dialog:
@@ -7027,6 +7053,7 @@ func _set_wide_offset(on: bool) -> void:
 const SPROUT_RUN := "res://assets/dungeon/anim/player/sprout_run_f%d.png"
 const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
 ## Old hero sheets were 128²; Wave 1.5 sprout_run/idle are uniform 64² → 2× to match.
+const ROOM_MAIN := preload("res://scripts/cabin/room_main.gd")
 const SPROUT_WALK_SCALE := 128.0 / 64.0
 const SPROUT_IDLE_SCALE := 128.0 / 64.0
 
@@ -7066,7 +7093,7 @@ func _set_hero_frame(family: String, i: int) -> void:
 		layer.flip_h = _hero.flip_h
 		layer.scale = _hero.scale
 		## Current Sprout sheets have no matching gear overlays — hide gear on them.
-		if use_sprout:
+		if use_sprout or not ROOM_MAIN.WEARABLES_ON:
 			layer.texture = null
 			continue
 		var slot: String = str(extra.get("gear_slots", {}).get(piece, ""))

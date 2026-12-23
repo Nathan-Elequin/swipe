@@ -1,6 +1,7 @@
 extends Control
 ## Shared settings panel. Main page: Sound Settings + Video Settings + Key Bindings.
-## Video page: sparkles / invert scroll / reduce motion (+ comfort). Sound page:
+## Video page: every switch in a two-column grid by subject, with a live picture of the one
+## you point at, then Preferences. Keys page: the dungeon wheel with its keys on it. Sound:
 ## Master / Music / SFX (0–100) with Mute beside Master. UI folds into SFX;
 ## Ambience folds into Master. Used by Esc pause and title Settings.
 
@@ -19,7 +20,19 @@ const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
+const PREVIEW := preload("res://scripts/ui/settings_preview.gd")
+const KEY_WHEEL := preload("res://scripts/ui/key_wheel.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
+const TextLegibility := preload("res://scripts/ui/text_legibility.gd")
 const PX := 4.0
+
+## The two wide pages reach past the one-column rows, evenly on both sides.
+const WIDE_W := 688.0
+const GRID_COL := 340.0
+const GRID_H := 44.0
+const GRID_STEP := 48.0
+const HEAD_H := 30.0
+const PREVIEW_H := 108.0
 
 const ROW_W := 512.0
 const ROW_H := 64.0
@@ -64,6 +77,11 @@ var _scroll: ScrollContainer
 var show_back: bool = true
 var _page: String = "main"
 var _custom_back_pos: bool = false
+var _video_page: Control
+var _keys_page: Control
+var _preview: Control
+var _key_wheel: Control
+var _btn_video_reset: Button
 
 
 func setup(audio, p_show_back: bool = true) -> void:
@@ -139,7 +157,7 @@ func _build() -> void:
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
 	_btn_sparkles.size = Vector2(ROW_W, ROW_H)
-	_btn_sparkles.text = COPY.text("settings.sparkles.on", "Item sparkles: on")
+	_btn_sparkles.text = COPY.text("settings.sparkles.on", "Shine on cards: on")
 	_btn_sparkles.pressed.connect(_on_sparkles)
 	_rows.add_child(_btn_sparkles)
 	_hook_hover(_btn_sparkles)
@@ -268,7 +286,202 @@ func _build() -> void:
 	_btn_back.pressed.connect(_on_back)
 	add_child(_btn_back)
 	_hook_hover(_btn_back)
+	_build_video_page()
+	_build_keys_page()
+	for b in [_btn_sound, _btn_video, _btn_play_data, _btn_keys, _btn_mute, _btn_back]:
+		if b != null:
+			KIT.slim_tag(b)
 	_apply_page()
+
+
+func _wide_page(page_name: String) -> Control:
+	var c := Control.new()
+	c.name = page_name
+	c.position = Vector2((ROW_W - WIDE_W) * 0.5, 0)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.visible = false
+	add_child(c)
+	return c
+
+
+func _heading(host: Control, at: Vector2, key: String, fallback: String) -> void:
+	var l := Label.new()
+	GameFonts.dress_title(l, 24)
+	l.text = COPY.text(key, fallback)
+	l.add_theme_color_override("font_color", TextLegibility.LIGHT_INK)
+	l.position = at
+	l.size = Vector2(GRID_COL, HEAD_H)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(l)
+
+
+func _seat(b: Button, host: Control, r: Rect2) -> void:
+	if b.get_parent() != null:
+		b.get_parent().remove_child(b)
+	host.add_child(b)
+	KIT.slim_tag(b)
+	## Without this a button may not be narrower than its words, and would not shrink.
+	b.clip_text = true
+	b.set_meta("seat", r)
+	_reseat(b)
+
+
+func _reseat(b: Button) -> void:
+	var r: Rect2 = b.get_meta("seat")
+	b.custom_minimum_size = r.size
+	b.position = r.position
+	b.size = r.size
+
+
+## Subject columns on top, the live picture, then Preferences and its reset at the bottom.
+func _build_video_page() -> void:
+	_video_page = _wide_page("VideoPage")
+	var right: float = WIDE_W - GRID_COL
+	_heading(_video_page, Vector2(8, 0), "settings.group.words", "Words")
+	_heading(_video_page, Vector2(right + 8, 0), "settings.group.screen", "Screen")
+	var words := [[_btn_text_size, "text_size"], [_btn_hover_text, "hover_text"], [_btn_item_words, "item_words"], [_btn_talk_speed, "talk_speed"]]
+	var screen := [[_btn_fullscreen, "fullscreen"], [_btn_shake, "shake"], [_btn_sparkles, "sparkles"], [_btn_key_labels, "key_labels"]]
+	for i in 4:
+		var y: float = HEAD_H + float(i) * GRID_STEP
+		_seat_switch(words[i], Rect2(0, y, GRID_COL, GRID_H))
+		_seat_switch(screen[i], Rect2(right, y, GRID_COL, GRID_H))
+	var below: float = HEAD_H + 4.0 * GRID_STEP + 4.0
+	_preview = PREVIEW.new()
+	_preview.name = "Preview"
+	_preview.position = Vector2(0, below)
+	_preview.size = Vector2(WIDE_W, PREVIEW_H)
+	_video_page.add_child(_preview)
+	below += PREVIEW_H + 2.0
+	_heading(_video_page, Vector2(8, below), "settings.group.preferences", "Preferences")
+	below += HEAD_H
+	_btn_video_reset = _row_button(COPY.text("settings.video.reset", "Reset to Defaults"), _on_video_reset)
+	var prefs := [[_btn_reduce, "reduce_motion"], [_btn_speed, "speed"], [_btn_invert, "invert"], [_btn_death_ask, "death_ask"], [_btn_manual_spin, "manual_spin"]]
+	for i in prefs.size():
+		_seat_switch(prefs[i], Rect2(right * float(i % 2), below + floorf(float(i) * 0.5) * GRID_STEP, GRID_COL, GRID_H))
+	_seat(_btn_video_reset, _video_page, Rect2(right, below + 2.0 * GRID_STEP, GRID_COL, GRID_H))
+	_dress_reset(_btn_video_reset)
+	_video_page.size = Vector2(WIDE_W, below + 3.0 * GRID_STEP)
+
+
+func _seat_switch(pair: Array, r: Rect2) -> void:
+	var b: Button = pair[0]
+	_seat(b, _video_page, r)
+	b.set_meta("preview", str(pair[1]))
+	b.mouse_entered.connect(_show_preview.bind(str(pair[1])))
+	b.pressed.connect(_show_preview.bind(str(pair[1])))
+
+
+func preview_node() -> Control:
+	return _preview
+
+
+func _show_preview(which: String) -> void:
+	if _preview != null:
+		_preview.show_for(which, _preview_value(which))
+
+
+func _preview_value(which: String) -> Variant:
+	match which:
+		"text_size":
+			return text_size()
+		"hover_text":
+			return hover_text_large()
+		"item_words":
+			return item_words_mode()
+		"talk_speed":
+			return talk_speed()
+		"fullscreen":
+			return is_fullscreen()
+		"shake":
+			return screen_shake()
+		"sparkles":
+			return sparkles_on
+		"key_labels":
+			return key_labels()
+		"reduce_motion":
+			return reduce_motion
+		"speed":
+			return game_speed()
+		"invert":
+			return invert_scroll
+		"death_ask":
+			return death_ask()
+		"manual_spin":
+			return manual_spin()
+	return null
+
+
+## Resets stand apart from the switches: dark red wood, light words.
+func _dress_reset(b: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color("6e2418"), "hover": Color("8f3222"), "pressed": Color("531a11")}[state]
+		sb.border_color = Color("e0a040") if state == "hover" else Color("1c0f07")
+		sb.set_border_width_all(4)
+		sb.set_content_margin_all(6)
+		b.add_theme_stylebox_override(state, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, TextLegibility.LIGHT_INK)
+
+
+## Every Video and Preferences switch back to how a new game has it. Fullscreen is the
+## window's own business and stays as it is.
+func _on_video_reset() -> void:
+	if not sparkles_on:
+		_on_sparkles()
+	if invert_scroll:
+		_on_invert()
+	if reduce_motion:
+		_on_reduce()
+	if _audio != null:
+		for pair in [["set_game_speed", 1.0], ["set_death_ask", true], ["set_hover_text_large", false], ["set_key_labels", true],
+				["set_item_words", "auto"], ["set_manual_spin", false], ["set_text_size", 0], ["set_talk_speed", COMFORT.TALK_NORMAL],
+				["set_screen_shake", true]]:
+			if _audio.has_method(pair[0]):
+				_audio.call(pair[0], pair[1])
+		if _audio.has_method("play_event"):
+			_audio.play_event(&"ui.resume")
+	apply_toggle_labels()
+
+
+func _build_keys_page() -> void:
+	_keys_page = _wide_page("KeysPage")
+	_key_wheel = KEY_WHEEL.new()
+	_key_wheel.name = "KeyWheel"
+	_key_wheel.position = Vector2(0, 8)
+	_keys_page.add_child(_key_wheel)
+	_key_wheel.cap_pressed.connect(_on_key_row)
+	for a in _key_rows:
+		var b: Button = _key_rows[a]
+		_seat(b, _key_wheel, KEY_WHEEL.ROW_AT[a])
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.mouse_entered.connect(_key_wheel.hint.bind(a))
+		b.mouse_exited.connect(_key_wheel.hint.bind(""))
+	var note := Label.new()
+	note.name = "FixedKeys"
+	GameFonts.dress_body(note, 18, true)
+	note.text = COPY.text("settings.keys.fixed", "1-5 and Shift+1-5 use your items. Tab reads the monsters.")
+	note.add_theme_color_override("font_color", TextLegibility.LIGHT_INK)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.position = Vector2(0, 408)
+	note.size = Vector2(WIDE_W, 32)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_keys_page.add_child(note)
+	_seat(_btn_keys_reset, _keys_page, Rect2((WIDE_W - GRID_COL) * 0.5, 446, GRID_COL, GRID_H))
+	_dress_reset(_btn_keys_reset)
+	_keys_page.size = Vector2(WIDE_W, 494)
+
+
+## The pages laid out by hand, not in the row column.
+func is_wide() -> bool:
+	return _page == "video" or _page == "keys"
+
+
+func wide_page_size() -> Vector2:
+	var pg: Control = _video_page if _page == "video" else _keys_page
+	return pg.size if is_wide() and pg != null else Vector2.ZERO
 
 
 func _toggle_row(text: String, cb: Callable) -> Button:
@@ -323,6 +536,20 @@ func _apply_page() -> void:
 	var on_video: bool = _page == "video"
 	var on_keys: bool = _page == "keys"
 	var on_main: bool = not on_sound and not on_video and not on_keys
+	if _video_page:
+		_video_page.visible = on_video
+	if _keys_page:
+		_keys_page.visible = on_keys
+	if _scroll:
+		_scroll.visible = not is_wide()
+	for host in [_video_page, _key_wheel, _keys_page]:
+		if host == null:
+			continue
+		for b in host.get_children():
+			if b.has_meta("seat"):
+				_reseat(b)
+	if _preview and not on_video:
+		_preview.show_for("", null)
 	if _btn_sound:
 		_btn_sound.visible = on_main
 	if _btn_video:
@@ -372,6 +599,8 @@ func _apply_page() -> void:
 		sl.visible = on_sound
 	if _btn_back:
 		_btn_back.visible = on_sound or on_video or on_keys or show_back
+		_btn_back.custom_minimum_size = Vector2(352, 64)
+		_btn_back.size = Vector2(352, 64)
 		_layout_back()
 	_fit_above_back()
 
@@ -379,12 +608,21 @@ func _apply_page() -> void:
 func _layout_back() -> void:
 	if _btn_back == null or _custom_back_pos:
 		return
+	if is_wide():
+		_back_under_wide_page()
+		return
 	var n: int = visible_row_count()
 	var y: float = float(n) * ROW_H + float(maxi(n, 0)) * ROW_SEP + 24.0
 	if n <= 0:
 		y = 24.0
 	_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, y)
 	_size_scroll_to_back()
+
+
+func _back_under_wide_page() -> void:
+	_btn_back.custom_minimum_size = Vector2(352.0, 48.0)
+	_btn_back.size = Vector2(352.0, 48.0)
+	_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, wide_page_size().y + 6.0)
 
 
 func set_back_position(pos: Vector2) -> void:
@@ -415,6 +653,10 @@ func _size_scroll_to_back() -> void:
 
 
 func layout_rows(row_h: float, gap: float) -> void:
+	if is_wide():
+		if _btn_back and not _custom_back_pos:
+			_back_under_wide_page()
+		return
 	if _rows:
 		_rows.add_theme_constant_override("separation", int(gap))
 		for child in _rows.get_children():
@@ -474,7 +716,7 @@ func apply_toggle_labels() -> void:
 	if _btn_sparkles:
 		_btn_sparkles.text = COPY.text(
 			"settings.sparkles.on" if sparkles_on else "settings.sparkles.off",
-			"Item sparkles: on" if sparkles_on else "Item sparkles: off"
+			"Shine on cards: on" if sparkles_on else "Shine on cards: off"
 		)
 	if _btn_invert:
 		_btn_invert.text = COPY.text(
@@ -520,6 +762,10 @@ func apply_toggle_labels() -> void:
 		(_key_rows[a] as Button).text = _key_row_text(a)
 	if _btn_keys_reset:
 		_btn_keys_reset.text = COPY.text("settings.keys.reset", "Reset to Defaults")
+	if _key_wheel:
+		_key_wheel.listening = _listen
+	if _preview and str(_preview.which) != "":
+		_show_preview(str(_preview.which))
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -641,8 +887,12 @@ func _show_play_data_status() -> void:
 		_play_data_status.name = "PlayDataStatus"
 		_play_data_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_play_data_status.custom_minimum_size = Vector2(ROW_W, 36)
-		_play_data_status.add_theme_font_size_override("font_size", 16)
-		_play_data_status.add_theme_color_override("font_color", KIT.INK)
+		GameFonts.dress_body(_play_data_status, 18, true)
+		_play_data_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_play_data_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		## Light on the dark board: dark ink here was all but invisible, so the button
+		## looked as if it did nothing.
+		_play_data_status.add_theme_color_override("font_color", TextLegibility.LIGHT_INK)
 		_play_data_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var idx: int = _btn_play_data.get_index()
 		_rows.add_child(_play_data_status)
@@ -657,7 +907,11 @@ func _show_play_data_status() -> void:
 			"settings.play_data.status.off",
 			"Off — no quiet run notes. Your typed Feedback still sends."
 		)
-	_play_data_status.visible = true
+	_play_data_status.visible = _page == "main"
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.resume")
+	## The Esc menu lays its own buttons round these rows; tell it there is one more.
+	page_changed.emit(_page)
 
 
 func item_words_mode() -> String:

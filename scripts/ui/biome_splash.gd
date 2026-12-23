@@ -31,7 +31,10 @@ const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 const CAMPAIGN_BIOME_IDS := ["b1", "b2", "b3", "b4", "b5"]
 ## Chrome / narration / cue sit above BiomeAmbient near bands (absolute z 9).
 const CHROME_Z := 50
-const LETTER_H := 72.0
+const LETTER_H := 48.0
+## The area name hangs clear below the top bar. The bottom bar slides in behind the
+## narration panel, so neither bar ever covers a word.
+const CHROME_POS := Vector2(40.0, LETTER_H + 20.0)
 const LETTER_SLIDE_S := 0.20
 ## An area already arrived in once: one page, one click goes in, or it goes in by itself.
 const AGAIN_HOLD_S := 3.0
@@ -576,7 +579,7 @@ func _build() -> void:
 	_letter_bottom.color = bar_col
 	_letter_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_letter_bottom.z_as_relative = false
-	_letter_bottom.z_index = 60
+	_letter_bottom.z_index = CHROME_Z - 1
 	_root.add_child(_letter_bottom)
 	_layout_letterbox_bars()
 
@@ -655,7 +658,7 @@ func _build() -> void:
 
 	_chrome_box = VBoxContainer.new()
 	_chrome_box.name = "Chrome"
-	_chrome_box.position = Vector2(40, 36)
+	_chrome_box.position = CHROME_POS
 	_chrome_box.add_theme_constant_override("separation", 8)
 	_chrome_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chrome_box.z_as_relative = false
@@ -872,7 +875,8 @@ func _measure_narration_height() -> float:
 	var line_h: float = float(_narration.get_line_height())
 	if line_h < 1.0:
 		line_h = NARR_LINE_PX
-	var max_h: float = NARR_LINE_PX * float(NARR_MAX_LINES) + 4.0
+	## Never taller than the room above the cue; line_h is the real font's, not a guess.
+	var max_h: float = BAR_H - NARR_PAD_Y - CUE_H - CUE_BOTTOM - CUE_GAP
 	return minf(float(lines) * line_h, max_h)
 
 

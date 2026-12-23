@@ -296,18 +296,18 @@
     "node": "Nib",
     "file": "nib/nib_idle_f0.png",
     "origin": [
-     216,
-     172
+     204,
+     140
     ],
     "size": [
-     24,
-     32
+     48,
+     64
     ],
     "hotspot": [
-     216,
-     172,
-     24,
-     32
+     204,
+     140,
+     48,
+     64
     ],
     "hover": "nib/nib_idle_hover.png",
     "z": 5,

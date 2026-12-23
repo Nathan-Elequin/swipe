@@ -437,6 +437,9 @@ func _place_row(b2: Button, y: float, row_h: float, on_dev: bool) -> float:
 	var tag_w: float = 128.0 * PX
 	var wide: bool = on_dev and b2 != _btn_dev_back
 	var w: float = (160.0 * PX) if wide else tag_w
+	if not b2.has_meta("slim"):
+		b2.set_meta("slim", true)
+		KIT.slim_tag(b2)
 	b2.custom_minimum_size = Vector2(w, row_h)
 	b2.size = Vector2(w, row_h)
 	var x: float = (_BOARD_W - w) * 0.5 if wide else _BTN_X
@@ -531,6 +534,9 @@ func _layout_buttons() -> void:
 	for b2 in shown_top:
 		y = _place_row(b2, y, row_h, on_dev) + row_h + gap
 	if _settings_panel != null and _settings_panel.visible:
+		## The Video and Key Bindings grids fill the board from its top edge.
+		if _settings_panel.has_method("is_wide") and _settings_panel.is_wide():
+			y = _CONTENT_TOP - 4.0
 		_settings_panel.position = Vector2((_BOARD_W - 512.0) * 0.5, y)
 		if _settings_panel.has_method("layout_rows"):
 			_settings_panel.layout_rows(row_h, gap)
