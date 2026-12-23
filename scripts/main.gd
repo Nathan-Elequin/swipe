@@ -37507,7 +37507,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Random left or right — move_rand die between arrows + distance.
 			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("text", n if n != "" else "2")]]
 		"smoke_bomb":
-			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "random"), _fg("icon", "", "", "", "", "draw")]]
+			## Spin + Draw only (no random die / web). B1-48 Dec 2026.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "draw")]]
 		"mute_stone":
 			return [[_fg("icon", "", "", "", "", "swap")]]
 		"polymorph":

@@ -66,7 +66,12 @@ func _run() -> void:
 
 	## Side-dock run lesson (bot_06 / nib.lesson.new_mark).
 	var lesson: String = COPY.text("nib.lesson.new_mark", "")
-	failed = _check("copy.new_mark_present", lesson.strip_edges() != "" and lesson.find("See that") >= 0) or failed
+	failed = _check(
+		"copy.new_mark_present",
+		lesson.strip_edges() != ""
+		and lesson.find("Survive without using this item") >= 0
+		and lesson.find("collection") >= 0
+	) or failed
 	dialog.set_side_dock(true)
 	dialog.say(["nib.lesson.new_mark"], [], {}, {})
 	await process_frame
@@ -118,7 +123,11 @@ func _run() -> void:
 			var shown: String = lab.text
 			failed = _check("side.full_lesson_text", shown.find("collection") >= 0 or shown == lesson) or failed
 			failed = _check("side.not_truncated_see_that", shown.strip_edges() != "See that" and shown.length() > 20) or failed
-			failed = _check("side.has_new_mark_phrase", shown.find("New!") >= 0 or shown.find("New") >= 0) or failed
+			## B1-42: lesson no longer says "New!" — it teaches surviving without using the item.
+			failed = _check(
+				"side.has_new_mark_phrase",
+				shown.find("Survive") >= 0 or shown.find("collection") >= 0 or shown.find("New") >= 0
+			) or failed
 			failed = _check("side.no_ellipsis_trim", lab.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING) or failed
 			failed = _check("side.lines_fit_box", lab.get_line_count() <= 8) or failed
 			var needed_h: float = lab.get_line_height() * float(maxi(1, lab.get_line_count()))

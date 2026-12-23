@@ -216,5 +216,14 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-23T04:03:33"
+	"updated": "2026-12-23T07:46:58",
+	"item:lollipop": 1798012018.488237,
+	"item:glass_cannon": 1798012018.488238,
+	"item:big_shard": 1798012018.4882388,
+	"item:medium_shard": 1798012018.488239,
+	"item:small_shard": 1798012018.4882395,
+	"item:bracers": 1798012018.4882398,
+	"item:dagger": 1798012018.4882405,
+	"item:counting_beads": 1798012018.4882429,
+	"item:smoke_bomb": 1798012018.4882438
 }
