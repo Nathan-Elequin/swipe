@@ -841,7 +841,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "bracers",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -858,9 +858,10 @@
 				"atk_formula",
 				"hp_formula",
 				"pool",
-				"review"
+				"review",
+				"log_hint"
 			],
-			"log_hint": "Block from right neighbor",
+			"log_hint": "Block = right Attack",
 			"mode_pool": "all",
 			"name": "Right Bracer",
 			"notes": "Final enemy: unusable.",
@@ -899,7 +900,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "smoke_bomb",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -921,7 +922,7 @@
 				"log_hint",
 				"review"
 			],
-			"log_hint": "Spin again, random item",
+			"log_hint": "Spin + Draw 1 Item",
 			"mode_pool": "all",
 			"name": "Smoke Bomb",
 			"notes": "",
@@ -1889,7 +1890,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "dagger",
-			"locked_at": "2026-10-07",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1904,9 +1905,10 @@
 				"atk_base",
 				"hp_base",
 				"atk_formula",
-				"hp_formula"
+				"hp_formula",
+				"log_hint"
 			],
-			"log_hint": "2 Attack, then comes back",
+			"log_hint": "2 Attack, returns",
 			"mode_pool": "all",
 			"name": "Dagger",
 			"notes": "",
@@ -2616,7 +2618,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "counting_beads",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"ability",
 				"explainer",
@@ -2637,7 +2639,7 @@
 				"reminder",
 				"log_hint"
 			],
-			"log_hint": "Pick 1, 2, 3, 4, or 5 Attack",
+			"log_hint": "Pick 1–5 Attack",
 			"mode_pool": "all",
 			"name": "Counting Beads",
 			"notes": "Cube feed is not an item use, so the cycle does not advance. Anvil takes 1 from this Attack.",
@@ -2847,7 +2849,7 @@
 				"reminder",
 				"card_color"
 			],
-			"log_hint": "Block from left neighbor",
+			"log_hint": "Block = left Attack",
 			"mode_pool": "all",
 			"name": "Left Bracer",
 			"notes": "Final enemy: unusable.",
@@ -2867,7 +2869,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
+			"ability": "Heal equal to the HP of the lowest-HP Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2876,7 +2878,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Read current HP of every living non-shrouded Monster on the wheel (same seats as Miasma). Heal that much, capped so your HP cannot go above 6. At full HP the Heal is 0 and the card is still spent. Used up like a normal Common.",
 			"exceptions": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Heal, not set. Echo freezes the Heal amount at click.",
-			"explainer": "Heal equal to the lowest HP among living Monsters on the wheel. You cannot go above 6.",
+			"explainer": "Heal equal to the lowest HP among living Monsters on the wheel.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -2886,7 +2888,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "lollipop",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -2909,7 +2911,7 @@
 				"review_note",
 				"review"
 			],
-			"log_hint": "",
+			"log_hint": "Heal = lowest monster HP",
 			"mode_pool": "all",
 			"name": "Lollipop",
 			"notes": "Pool 1 Verdant Hollow Common. Lowest HP read reuses _miasma_min_hp. Heal, not set. Echo freezes the Heal amount at click.",
@@ -2920,7 +2922,7 @@
 			"pool": 1,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Heal equal to the lowest living Monster HP (cap 6).",
+			"reminder": "Heal equal to the lowest living Monster HP.",
 			"review": "polish",
 			"review_note": "",
 			"status": "live",
@@ -6011,7 +6013,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "glass_cannon",
-			"locked_at": "2026-12-19",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6034,7 +6036,7 @@
 				"pool",
 				"review"
 			],
-			"log_hint": "Attack 8; split on HP lost",
+			"log_hint": "I split if you lose HP",
 			"mode_pool": "all",
 			"name": "Glass Cannon",
 			"notes": "Pool 1 Verdant Hollow Rare T3 Attack. Locked Nathan 2026-12-19. Split chain: Glass Cannon → 2 Big → 2 Medium each → 2 Small each → real Discard on Small. Morph-only until Small. Shatter VFX + split/break SFX.",
@@ -6073,7 +6075,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "big_shard",
-			"locked_at": "2026-12-19",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6096,7 +6098,7 @@
 				"pool",
 				"review"
 			],
-			"log_hint": "Attack 4; split on HP lost",
+			"log_hint": "I split if you lose HP",
 			"mode_pool": "all",
 			"name": "Big Shard",
 			"notes": "Token Uncommon (tier 2 / pack_tier 2). hide. Created only by Glass Cannon split.",
@@ -6135,7 +6137,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "medium_shard",
-			"locked_at": "2026-12-19",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6158,7 +6160,7 @@
 				"pool",
 				"review"
 			],
-			"log_hint": "Attack 2; split on HP lost",
+			"log_hint": "I split if you lose HP",
 			"mode_pool": "all",
 			"name": "Medium Shard",
 			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Big Shard split.",
@@ -6197,7 +6199,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "small_shard",
-			"locked_at": "2026-12-19",
+			"locked_at": "2026-12-23T07:46:58",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6220,7 +6222,7 @@
 				"pool",
 				"review"
 			],
-			"log_hint": "Attack 1; break on HP lost",
+			"log_hint": "I break if you lose HP",
 			"mode_pool": "all",
 			"name": "Small Shard",
 			"notes": "Token Common (tier 1 / pack_tier 1). hide. Created only by Medium Shard split. Breaking is a real Discard.",

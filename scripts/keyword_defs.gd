@@ -171,6 +171,7 @@ static func reload(force: bool = false) -> void:
 			"title": str(d.get("title", id.capitalize())),
 			"body": str(d.get("body", "")),
 			"player_show": bool(d.get("player_show", true)),
+			"category": str(d.get("category", _default_category(id))).strip_edges().to_lower(),
 		}
 
 
@@ -200,7 +201,29 @@ static func entry(id: String) -> Dictionary:
 	var key: String = id.strip_edges().to_lower()
 	if _cache.has(key):
 		return (_cache[key] as Dictionary).duplicate()
-	return {"title": key.capitalize(), "body": "", "player_show": true}
+	return {"title": key.capitalize(), "body": "", "player_show": true, "category": _default_category(key)}
+
+
+static func _default_category(id: String) -> String:
+	## Fallback when JSON has no category yet.
+	match id.strip_edges().to_lower():
+		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll":
+			return "items"
+		"enter", "across", "bear_trap", "poison", "gaze", "petrify", "shroud", "silence", \
+		"beggar", "marked", "eject", "any", "lifelink", "thorns", "overkill":
+			return "monsters"
+		_:
+			return "core"
+
+
+static func category_of(id: String) -> String:
+	reload()
+	var key: String = id.strip_edges().to_lower()
+	if _cache.has(key):
+		var c: String = str((_cache[key] as Dictionary).get("category", "")).strip_edges().to_lower()
+		if c == "items" or c == "monsters" or c == "core":
+			return c
+	return _default_category(key)
 
 
 static func save_all(entries: Dictionary) -> bool:
@@ -218,11 +241,15 @@ static func save_all(entries: Dictionary) -> bool:
 		var title: String = str(d.get("title", id.capitalize()))
 		var body: String = str(d.get("body", ""))
 		var show: bool = bool(d.get("player_show", true))
+		var cat: String = str(d.get("category", _default_category(id))).strip_edges().to_lower()
+		if cat != "items" and cat != "monsters":
+			cat = "core"
 		var comma: String = "," if i < all.size() - 1 else ""
 		lines.append("  %s: {" % JSON.stringify(id))
 		lines.append("    \"title\": %s," % JSON.stringify(title))
 		lines.append("    \"body\": %s," % JSON.stringify(body))
-		lines.append("    \"player_show\": %s" % ("true" if show else "false"))
+		lines.append("    \"player_show\": %s," % ("true" if show else "false"))
+		lines.append("    \"category\": %s" % JSON.stringify(cat))
 		lines.append("  }%s" % comma)
 	lines.append("}")
 	lines.append("")
