@@ -116,8 +116,20 @@ func _at_3x(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+## The monsters-left count is a round badge under the deck (Wave 1), not plain text. It
+## pops when the number changes and its ring slowly turns; at 2 or fewer it warms up.
+const BADGE_R := 17.0
+var _badge_pop: float = 0.0
+var _badge_spin: float = 0.0
+
+
+func _badge_center() -> Vector2:
+	return Vector2(55.0, size.y - BADGE_R - 2.0)
+
+
 func count_global_rect() -> Rect2:
-	var local := Rect2(Vector2(16.0, size.y - 30.0), Vector2(78.0, 28.0))
+	var c: Vector2 = _badge_center()
+	var local := Rect2(c - Vector2(BADGE_R, BADGE_R) - Vector2(4, 4), Vector2(BADGE_R, BADGE_R) * 2.0 + Vector2(8, 8))
 	return Rect2(global_position + local.position, local.size)
 
 
@@ -126,6 +138,8 @@ func face_global_rect() -> Rect2:
 
 
 func set_count(n: int) -> void:
+	if maxi(0, n) != count:
+		_badge_pop = 1.0
 	count = maxi(0, n)
 	if count <= 0:
 		_face_up = false
@@ -406,7 +420,11 @@ func _process(delta: float) -> void:
 	_shimmer_clock += delta
 	_tick_shimmer()
 	var warn: bool = count <= 2
-	if _animating() or warn or _padlock_telegraph:
+	if _badge_pop > 0.0:
+		_badge_pop = maxf(0.0, _badge_pop - delta * 3.2)
+	if show_count and count > 0:
+		_badge_spin = fmod(_badge_spin + delta * 0.9, TAU)
+	if _animating() or warn or _padlock_telegraph or _badge_pop > 0.0 or (show_count and count > 0):
 		queue_redraw()
 	if warn:
 		_warn_t += delta * 5.0
@@ -416,7 +434,7 @@ func _process(delta: float) -> void:
 		_padlock_t += delta * 7.0
 	else:
 		_padlock_t = 0.0
-		if not _animating() and peek_name == "" and not warn:
+		if not _animating() and peek_name == "" and not warn and _badge_pop <= 0.0 and not (show_count and count > 0 and is_visible_in_tree()):
 			set_process(false)
 
 
@@ -454,22 +472,38 @@ func _draw() -> void:
 		draw_set_transform(origin, 0.0, Vector2(sc, sc))
 		_draw_card(-CARD * 0.5, bool(_out.get("face", false)), _out.get("tex"), str(_out.get("name", "")), int(_out.get("tier", 0)), Color(1, 1, 1, a))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if show_bags:
-		_draw_loot_bags()
+	## Wave 1: no loot bags beside the deck; the count badge says how many are left.
 	if not show_count:
 		return
+	_draw_count_badge()
+
+
+func _draw_count_badge() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var lab := str(count)
-	var fs := 22
-	var tsz: Vector2 = font.get_string_size(lab, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 	var ink: Color = GOLD
 	if count <= 0:
 		ink = EMPTY
 	elif count <= 2:
 		ink = WARN
-	var p := Vector2((110.0 - tsz.x) * 0.5, size.y - 2.0)
-	draw_string(font, p + Vector2(1, 1), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, OUTLINE)
-	draw_string(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	var c: Vector2 = _badge_center()
+	var pop: float = _badge_pop * _badge_pop
+	var warn_breath: float = (0.5 + 0.5 * sin(_warn_t)) if (count > 0 and count <= 2) else 0.0
+	var r: float = BADGE_R * (1.0 + 0.32 * pop + 0.06 * warn_breath)
+	draw_circle(c + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.5))
+	draw_circle(c, r, Color("1a1410"))
+	draw_circle(c, r - 3.0, Color(ink.r * 0.28, ink.g * 0.22, ink.b * 0.16, 1.0))
+	draw_arc(c, r - 1.5, 0.0, TAU, 40, ink, 2.5, true)
+	if count > 0:
+		## A short bright sweep turns around the ring so the badge reads as alive.
+		draw_arc(c, r - 1.5, _badge_spin, _badge_spin + 0.9, 12, Color(1, 0.97, 0.85, 0.85), 2.5, true)
+	if pop > 0.01:
+		draw_arc(c, r + 4.0 + 8.0 * (1.0 - _badge_pop), 0.0, TAU, 40, Color(ink.r, ink.g, ink.b, pop * 0.8), 2.0, true)
+	var fs: int = 20 if lab.length() < 2 else 17
+	var tsz: Vector2 = font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var p := Vector2(c.x - tsz.x * 0.5, c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5).round()
+	draw_string_outline(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, OUTLINE)
+	draw_string(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink.lightened(0.15))
 
 
 func _tick_shimmer() -> void:
@@ -572,24 +606,3 @@ func _draw_lower(box: Rect2, who: String, tier: int, tint: Color) -> void:
 	var tp := Vector2(plate.position.x + (pw - psz.x) * 0.5, plate.position.y + (ph + font.get_ascent(pfs) - font.get_descent(pfs)) * 0.5).round()
 	draw_string(font, tp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, INK * tint)
 
-
-func _draw_loot_bags() -> void:
-	var bags: int = mini(count, 12)
-	if bags <= 0:
-		return
-	var pulse: float = 1.0
-	var tint := Color.WHITE
-	if count <= 2:
-		tint = WARN if count > 0 else EMPTY
-		pulse = 0.78 + 0.22 * (0.5 + 0.5 * sin(_warn_t))
-	tint.a = pulse
-	var x := 112.0
-	var step := 22.0
-	var top := 18.0
-	for i in bags:
-		var r := Rect2(x, top + float(i) * step, 32, 32)
-		if _sack != null:
-			draw_texture_rect(_sack, r, false, tint)
-		else:
-			draw_rect(r.grow(-4.0), tint, true)
-			draw_rect(r.grow(-4.0), GOLD, false, 1.2)

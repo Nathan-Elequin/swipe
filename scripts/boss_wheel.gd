@@ -1204,6 +1204,10 @@ func punch_hub() -> void:
 ## Small player-hub hit / block tell. Not the faced-slice BLOCKED stamp.
 ## release_early: return after the knock snap so resolve overlaps the settle.
 ## PR-A #34 hurt: hp_shatter + HP number slam-in (hub badge only).
+## One-shot cause picture for the next hurt floater (a Poison tick sets the droplet).
+var hurt_icon: Texture2D = null
+
+
 func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) -> void:
 	hub_sting_kind = kind
 	hub_sting = 1.0
@@ -1212,13 +1216,17 @@ func play_hub_sting(kind: String, amount: int = 0, release_early: bool = false) 
 		play_hero("hit")
 		if amount > 0:
 			var hp_anchor: Vector2 = _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
-			_add_floater({
+			var hurt_f := {
 				"pos": c + hp_anchor,
 				"text": "-%s" % amount,
 				"col": DOWN_COL,
 				"t": 0.0,
 				"life": FLOATER_LIFE,
-			})
+			}
+			if hurt_icon != null:
+				hurt_f["icon"] = hurt_icon
+				hurt_icon = null
+			_add_floater(hurt_f)
 			_start_hp_punch()
 			var htw := create_tween()
 			htw.tween_property(self, "hub_hp_flash", 0.0, 0.26)
@@ -5279,13 +5287,17 @@ func _draw_heart_stat(font: Font, pos: Vector2, s: Dictionary, pv: Dictionary, b
 	if i >= 0 and _hp_disp.has(i):
 		hp = int(_hp_disp[i])
 	var hp_d: int = int(pv.get("hp", 0))
-	var hp_next: int = hp + hp_d
+	## Wave 1 telegraph: the preview never reads below 0 ("-3" on a 2 HP monster), and a
+	## hit that finishes it flashes a skull beside the 0.
+	var hp_next: int = maxi(0, hp + hp_d)
+	var lethal: bool = (bool(pv.get("kill", false)) or (hp_d < 0 and hp + hp_d <= 0)) and not bool(pv.get("fairy_save", false))
 	var pulse: float = 0.55 + 0.45 * sin(_glow_t * 7.0)
 	var fill: Color = HP_FILL
 	if bool(s.get("hp_variable", false)) or str(pv.get("mark", "")) == "spin" or (int(log_focus.get("wheel", -1)) == i and bool(log_focus.get("hp", false))):
 		fill = fill.lerp(SPIN_COL, 0.25 * pulse)
 	if hp_d < 0:
-		fill = fill.lerp(DOWN_COL, 0.45)
+		## The heart itself flashes while the hit is previewed.
+		fill = fill.lerp(DOWN_COL, 0.35 + 0.45 * absf(sin(_glow_t * 10.0)))
 	elif hp_d > 0:
 		fill = fill.lerp(UP_COL, 0.35)
 	var punch: float = float(_hp_punch.get(i, 0.0)) if i >= 0 else 0.0
@@ -5327,6 +5339,24 @@ func _draw_heart_stat(font: Font, pos: Vector2, s: Dictionary, pv: Dictionary, b
 		dc.a = blink
 		_draw_bold_num(font, pos + Vector2(0.0, -hs * 0.62), str(hp_next), 18 if big else 15, dc)
 		ci.draw_string(font, pos + Vector2(hs * 0.28, -hs * 0.38), _delta_text(hp_d), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dc)
+		if lethal:
+			_draw_lethal_skull(pos + Vector2(-hs * 0.62, -hs * 0.66), (20.0 if big else 17.0), blink)
+
+
+## Blinking skull beside a previewed 0: this hit Defeats it.
+func _draw_lethal_skull(at: Vector2, side: float, blink: float) -> void:
+	const PIP_SKULL_HP := "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png"
+	if tex_pip_skull_hp == null and ResourceLoader.exists(PIP_SKULL_HP):
+		tex_pip_skull_hp = load(PIP_SKULL_HP) as Texture2D
+	var ci := _d()
+	var tint := Color(1.0, 0.92, 0.88, 0.45 + 0.55 * blink)
+	if tex_pip_skull_hp != null:
+		ci.draw_texture_rect(tex_pip_skull_hp, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
+		return
+	## No art: a small drawn skull (round head, two eyes).
+	ci.draw_circle(at, side * 0.42, Color(0.95, 0.9, 0.85, tint.a))
+	ci.draw_circle(at + Vector2(-side * 0.15, -side * 0.02), side * 0.1, Color(0.1, 0.05, 0.05, tint.a))
+	ci.draw_circle(at + Vector2(side * 0.15, -side * 0.02), side * 0.1, Color(0.1, 0.05, 0.05, tint.a))
 
 
 
@@ -5433,6 +5463,65 @@ func floater_source_now() -> Texture2D:
 	if _floater_src != null and Time.get_ticks_msec() <= _floater_src_until:
 		return _floater_src
 	return null
+
+
+## Wave 1: every change to the player's hub numbers gets the same floating delta with the
+## small picture of its cause, like damage already did: "hp" heals ("+2"), "blk" Block
+## gained or spent ("+3" / "-2"), "poison" for Poison ticks. `icon` overrides the cause.
+const BLK_FLOAT_COL := Color("7fb6e6")
+const POISON_FLOAT_COL := Color("b27ad6")
+
+
+func hub_delta(kind: String, amount: int, icon: Texture2D = null) -> void:
+	if amount == 0:
+		return
+	var c: Vector2 = _center()
+	var at: Vector2
+	var col: Color
+	match kind:
+		"blk":
+			at = c + _badge_xy("blk", "number_anchor_from_c", Vector2(42, 41))
+			col = BLK_FLOAT_COL
+		"poison":
+			at = c + _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
+			col = POISON_FLOAT_COL
+		_:
+			at = c + _badge_xy("hp", "number_anchor_from_c", Vector2(-42, 41))
+			col = UP_COL if amount > 0 else DOWN_COL
+	var f := {
+		"pos": at,
+		"text": ("+%s" % amount) if amount > 0 else ("-%s" % -amount),
+		"col": col,
+		"t": 0.0,
+		"life": FLOATER_LIFE,
+	}
+	if icon != null:
+		f["icon"] = icon
+	elif kind == "poison" and _poison_tex() != null:
+		f["icon"] = _poison_tex()
+	_add_floater(f)
+	queue_redraw()
+
+
+## The same for a monster's seat (a Poison tick or any chip of HP).
+func slice_delta(index: int, amount: int, icon: Texture2D = null, col: Color = DOWN_COL) -> void:
+	if index < 0 or index >= slices.size() or amount == 0:
+		return
+	var f := {
+		"pos": _hp_pos(index),
+		"text": ("+%s" % amount) if amount > 0 else ("-%s" % -amount),
+		"col": col,
+		"t": 0.0,
+		"life": FLOATER_LIFE,
+	}
+	if icon != null:
+		f["icon"] = icon
+	_add_floater(f)
+	queue_redraw()
+
+
+func poison_icon() -> Texture2D:
+	return _poison_tex()
 
 
 ## A floating number. It carries the picture of its cause when one is known.

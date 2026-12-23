@@ -38,8 +38,9 @@ Engine: Godot **4.7.2**, GDScript. Friends play a web build on itch.io.
   become one foot and a count.
 - **Rerolls are a run resource like Moves** (Nathan, 2026-12-20): an outing starts with 1,
   unspent ones carry over, the soup sells them, and one swaps any item offer in the campaign
-  (opening picks and the loot pick when a monster enters) for a fresh pair. The count sits on
-  the right Move arrow, across from the Moves badge.
+  (opening picks and the loot pick when a monster enters) for a fresh pair. The count is a
+  small badge on the fight screen beside Undo (Wave 1; it used to sit on the right Move
+  arrow), and a round badge on the loot pick's Reroll button.
 - **Fully blocking a monster counts as beating it.** On purpose.
 
 ## Words

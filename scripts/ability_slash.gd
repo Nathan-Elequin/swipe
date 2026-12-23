@@ -26,11 +26,18 @@ const PORTRAIT_TRAIL_MS := 40.0
 const FAMILY_MOTION_MS := 260.0
 ## Item gutter banner (seconds). Shorter than the old 0.12/0.38/0.16 chain so
 ## use→resolve does not sit on a padded hold before numbers change.
+## Wave 1: held a touch longer (0.22 -> 0.28, fast 0.14 -> 0.17) and the portrait jiggles
+## as it lands, so the item that was used can be seen.
 const ITEM_IN_S := 0.09
-const ITEM_HOLD_S := 0.22
+const ITEM_HOLD_S := 0.28
 const ITEM_OUT_S := 0.11
 const ITEM_FAST_IN_S := 0.05
-const ITEM_FAST_HOLD_S := 0.14
+const ITEM_FAST_HOLD_S := 0.17
+## Portrait jiggle after the snap-in: a few quick, shrinking turns and hops.
+const ITEM_JIGGLE_S := 0.32
+const ITEM_JIGGLE_TURN := 0.12
+const ITEM_JIGGLE_HOP := 5.0
+var _jiggle_t: float = -1.0
 const ITEM_FAST_OUT_S := 0.07
 const ITEM_CANT_FLEE_HOLD_S := 0.45
 ## Compact queue (2+ tickets waiting): shorter hold / smaller band.
@@ -482,6 +489,7 @@ func _show_item(fast: bool, release_early: bool = false, ticket: Dictionary = {}
 	global_position = _gutter_pos
 	if size.x < 32.0 or size.y < 32.0:
 		size = Vector2(252, 200)
+	_jiggle_t = 0.0
 	var scale_m: float = maxf(0.0, dur_scale)
 	var snap: float = maxf(0.025, (COMPACT_ITEM_IN_S if compact else (ITEM_FAST_IN_S if fast else ITEM_IN_S)) * scale_m)
 	var hold: float = maxf(0.025, (ITEM_CANT_FLEE_HOLD_S if _call == "Can't Flee" else (COMPACT_ITEM_HOLD_S if compact else (ITEM_FAST_HOLD_S if fast else ITEM_HOLD_S))) * scale_m)
@@ -1090,6 +1098,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_clock += delta
+	if _jiggle_t >= 0.0:
+		_jiggle_t += delta
+		if _jiggle_t < ITEM_JIGGLE_S:
+			_slash_dirty = true
 	# Cut-in uses Node2D/Tween children — no Control redraw path.
 	if _cutin_active:
 		return
@@ -1120,9 +1132,16 @@ func _draw() -> void:
 	var a: float = clampf(_life, 0.0, 1.0)
 	var r := Rect2(Vector2.ZERO, size)
 	_draw_slash(r, a)
-	var port := Rect2(Vector2((size.x - 168.0) * 0.5, 8.0), Vector2(168, 128))
+	## Slightly bigger frame and picture than before (168x128 / 112 -> 184x136 / 120).
+	var port := Rect2(Vector2((size.x - 184.0) * 0.5, 6.0), Vector2(184, 136))
 	var slide: float = lerpf(-90.0, 0.0, a)
 	port.position.x += slide
+	var jig_turn: float = 0.0
+	var jig_hop: float = 0.0
+	if _is_item and _jiggle_t >= 0.0 and _jiggle_t < ITEM_JIGGLE_S:
+		var k: float = 1.0 - _jiggle_t / ITEM_JIGGLE_S
+		jig_turn = sin(_jiggle_t * 42.0) * ITEM_JIGGLE_TURN * k
+		jig_hop = -absf(sin(_jiggle_t * 21.0)) * ITEM_JIGGLE_HOP * k
 	var fill := Color(0.08, 0.06, 0.05, 0.92 * a)
 	draw_rect(port, fill, true)
 	var edge := Color("e8c36a")
@@ -1134,15 +1153,14 @@ func _draw() -> void:
 		draw_rect(rim, edge, false, 3.0)
 	if _tex != null and is_instance_valid(_tex):
 		var bob: float = sin(_clock * 8.0) * 2.0 * a
-		var dest := Rect2(port.position + Vector2(28.0, 8.0 + bob), Vector2(112, 112))
+		var dest := Rect2(port.position + Vector2(32.0, 8.0 + bob + jig_hop), Vector2(120, 120))
 		var mod := Color(1, 1, 1, a)
 		var flip := _portrait_faces_left()
-		if flip:
-			var axis_x: float = dest.position.x + dest.size.x * 0.5
-			draw_set_transform(Vector2(2.0 * axis_x, 0.0), 0.0, Vector2(-1.0, 1.0))
-		draw_texture_rect(_tex, dest, false, mod)
-		if flip:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var mid: Vector2 = dest.get_center()
+		## Turn about the picture's centre (the jiggle), mirrored when it faces left.
+		draw_set_transform(mid, jig_turn, Vector2(-1.0 if flip else 1.0, 1.0))
+		draw_texture_rect(_tex, Rect2(-dest.size * 0.5, dest.size), false, mod)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var font: Font = get_theme_default_font()
 	if font == null:
 		font = ThemeDB.fallback_font
