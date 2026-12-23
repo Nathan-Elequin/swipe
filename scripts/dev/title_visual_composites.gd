@@ -215,7 +215,7 @@ func _blit_board(img: Image, states: Array) -> void:
 		_blit_scaled(img, "res://assets/ui/title/progress/biome_%s_%s.png" % [fulls[i], stem], ix, iy, 72, 72)
 		## Pct / name in screen space.
 		if st == &"entered":
-			_fill_label(img, 150 + 126 * i, 502, "%d%%" % pct, Color("e8c36a"))
+			_fill_label(img, 148 + 126 * i, 500, "%d%%" % pct, Color("e8c36a"))
 		var name_col := Color("8a7f70") if st == &"gray" else Color("f4ede3")
 		_fill_label(img, 110 + 126 * i, 592, "biome.name.%s" % slugs[i], name_col)
 	_blit_scaled(img, "res://assets/ui/title/board_windows_5.png", ox + 24, oy + 44, 616, 308)

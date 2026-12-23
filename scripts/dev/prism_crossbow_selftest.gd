@@ -61,7 +61,8 @@ func _initialize() -> void:
 
 func _case_prism_at_last_seat() -> void:
 	## Face Bandit at 0. Prism at 5 (left Neighbor). Prism's other Neighbor is Wizard at 4.
-	if not lib.stage(["bandit", "anvil", "goblin", "twins", "wizard", "prism"], "bandit", ["crossbow"]):
+	## Twins live under catalog id `hollow` (name "Twins"); `twins` is not a card id.
+	if not lib.stage(["bandit", "anvil", "goblin", "hollow", "wizard", "prism"], "bandit", ["crossbow"]):
 		_fail("stage")
 		return
 	var prism_i: int = _seat("prism")

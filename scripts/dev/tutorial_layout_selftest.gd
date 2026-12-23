@@ -34,10 +34,12 @@ func _run() -> void:
 	var move_paint: String = UxStyle.paint(unwrapped, true, "#7a2408", "", false, true, true, PackedStringArray(["move", "spin"]), PackedStringArray(), true)
 	failed = _check(rows, failed, "paint.move_after_strip", move_paint.find("Move") >= 0) or failed
 
-	## Wheel-sized raw rect hugs down to the shared max (not a tall pie AABB).
+	## Wheel-sized raw rect hugs down to the shared max, then HIGHLIGHT_PAD grows the ring.
 	var wheel := Rect2(400, 80, 880, 880)
 	var hi: Rect2 = P.fit_highlight(wheel, view, [])
-	failed = _check(rows, failed, "wheel.highlight_hugs", hi.size.x <= P.MAX_HIGHLIGHT_W + 1.0 and hi.size.y <= P.MAX_HIGHLIGHT_H + 1.0) or failed
+	var hug_cap_w: float = P.MAX_HIGHLIGHT_W + P.HIGHLIGHT_PAD * 2.0 + 1.0
+	var hug_cap_h: float = P.MAX_HIGHLIGHT_H + P.HIGHLIGHT_PAD * 2.0 + 1.0
+	failed = _check(rows, failed, "wheel.highlight_hugs", hi.size.x <= hug_cap_w and hi.size.y <= hug_cap_h) or failed
 	failed = _check(rows, failed, "wheel.highlight_on_screen", view.encloses(hi.grow(-0.5))) or failed
 
 	## Talk box vs move-arc overlap: a right-side arc through Nib must be detectable.
