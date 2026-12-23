@@ -709,7 +709,9 @@ func _sync_head() -> void:
 		if n != null:
 			n.visible = not drawn
 	if _sub != null:
-		_sub.visible = not _campaign_mode
+		## Campaign draws BiomeChain on top of this band — never leave the loot tip
+		## under the bar (it used to bleed through the semi-opaque panel).
+		_sub.visible = (not _campaign_mode) and (not drawn)
 
 
 func _apply_sub_line() -> void:

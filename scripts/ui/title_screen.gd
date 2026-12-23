@@ -736,7 +736,8 @@ func _add_settings_screen() -> void:
 	board.stretch_mode = TextureRect.STRETCH_KEEP
 	board.position = Vector2(440, 60)
 	board.size = Vector2(800, 720)
-	board.mouse_filter = Control.MOUSE_FILTER_STOP
+	## Look only — never steal clicks from the Video page (Reset sits near the board edge).
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_host.add_child(board)
 
 	var plaque := Label.new()

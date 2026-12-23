@@ -221,25 +221,46 @@ func _place_talk() -> void:
 	_talk.size = ts
 	var tag: String = _tag()
 	if _panel.visible and tag == "title":
-		## Preview left, dialog right pointing at it (Batch 4 B1-12).
+		## Preview + caption left; dialog right when both fit. Never cover the caption.
 		_panel.reset_size()
 		var ms: Vector2 = _panel.get_combined_minimum_size()
 		if ms.x < 8.0:
 			ms = _panel.size
 		_panel.size = ms
 		var left_x: float = EDGE + 8.0
-		var mid_y: float = (vp.y - ms.y) * 0.5
-		_panel.position = Vector2(left_x, clampf(mid_y, EDGE, maxf(EDGE, vp.y - ms.y - EDGE)))
-		var right_x: float = left_x + ms.x + GAP
-		var talk_y: float = (vp.y - ts.y) * 0.5
-		if right_x + ts.x > vp.x - EDGE:
-			## Fall back to dialog under the preview when the screen is tight.
-			right_x = (vp.x - ts.x) * 0.5
-			talk_y = _panel.position.y + ms.y + GAP
-		_talk.global_position = Vector2(
-			clampf(right_x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
-			clampf(talk_y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
-		)
+		var side_fit: bool = left_x + ms.x + GAP + ts.x <= vp.x - EDGE
+		if side_fit:
+			var mid_y: float = (vp.y - ms.y) * 0.5
+			_panel.position = Vector2(left_x, clampf(mid_y, EDGE, maxf(EDGE, vp.y - ms.y - EDGE)))
+			var right_x: float = left_x + ms.x + GAP
+			var talk_y: float = (vp.y - ts.y) * 0.5
+			_talk.global_position = Vector2(
+				clampf(right_x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
+				clampf(talk_y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
+			)
+		else:
+			## Stack: preview+caption on top, talk under it, both fully on screen.
+			var total_h: float = ms.y + GAP + ts.y
+			var top_y: float = clampf(
+				(vp.y - total_h) * 0.5,
+				EDGE,
+				maxf(EDGE, vp.y - total_h - EDGE)
+			)
+			_panel.position = Vector2(left_x, top_y)
+			_talk.global_position = Vector2(
+				clampf((vp.x - ts.x) * 0.5, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
+				top_y + ms.y + GAP
+			)
+		## Last guard: if anything still overlaps the framed preview+caption, shove talk clear.
+		var panel_r := Rect2(_panel.global_position, _panel.size).grow(4.0)
+		var talk_r := Rect2(_talk.global_position, _talk.size)
+		if panel_r.intersects(talk_r):
+			var clear_y: float = panel_r.end.y + GAP
+			if clear_y + ts.y <= vp.y - EDGE:
+				_talk.global_position.y = clear_y
+			else:
+				_panel.position.y = EDGE
+				_talk.global_position.y = minf(EDGE + ms.y + GAP, maxf(EDGE, vp.y - ts.y - EDGE))
 		return
 	var pos := Vector2((vp.x - ts.x) * 0.5, (vp.y - ts.y) * 0.5)
 	var block := Rect2()

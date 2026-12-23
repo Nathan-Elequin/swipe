@@ -1234,6 +1234,7 @@ func show_menu(room: String = "main") -> void:
 	items_by_id = items_by_id
 	visible = true
 	_menu_on = true
+	_dismiss_locked_bubble()
 	## Take ownership of the cabin idle surface. Bump arrive/key-ring/session gens
 	## so in-flight coroutines become stale and must not clear these locks later.
 	_arrive_gen += 1
@@ -6446,19 +6447,28 @@ func _space_key(event: InputEvent) -> bool:
 	return key.keycode == KEY_SPACE or key.physical_keycode == KEY_SPACE
 
 
+func _dismiss_locked_bubble() -> void:
+	## Locked/psst tips ride CanvasLayer 230 — hide them before any modal paints under them.
+	if _dialog != null and _dialog.has_method("hide_bubble"):
+		_dialog.hide_bubble()
+
+
 func _open_radio() -> void:
+	_dismiss_locked_bubble()
 	_overlay_name = "radio"
 	_overlays.z_index = 20
 	_radio.open_radio()
 
 
 func _open_journal() -> void:
+	_dismiss_locked_bubble()
 	_overlay_name = "journal"
 	var tab := "bestiary" if met_monsters.size() > 0 else "items"
 	_journal.open_journal(tab)
 
 
 func _open_will() -> void:
+	_dismiss_locked_bubble()
 	_overlay_name = "will"
 	_will.open_will()
 

@@ -298,7 +298,8 @@ func _wide_page(page_name: String) -> Control:
 	var c := Control.new()
 	c.name = page_name
 	c.position = Vector2((ROW_W - WIDE_W) * 0.5, 0)
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## STOP so empty parchment under the grid still belongs to this page (not a sibling board).
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.visible = false
 	add_child(c)
 	return c
@@ -361,7 +362,11 @@ func _build_video_page() -> void:
 		_seat_switch(prefs[i], Rect2(right * float(i % 2), below + floorf(float(i) * 0.5) * GRID_STEP, GRID_COL, GRID_H))
 	_seat(_btn_video_reset, _video_page, Rect2(right, below + 2.0 * GRID_STEP, GRID_COL, GRID_H))
 	_dress_reset(_btn_video_reset)
+	_btn_video_reset.mouse_filter = Control.MOUSE_FILTER_STOP
+	_btn_video_reset.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_btn_video_reset.z_index = 2
 	_video_page.size = Vector2(WIDE_W, below + 3.0 * GRID_STEP)
+	_fit_host_to_wide_page()
 
 
 func _seat_switch(pair: Array, r: Rect2) -> void:
@@ -558,6 +563,11 @@ func _apply_page() -> void:
 		for b in host.get_children():
 			if b.has_meta("seat"):
 				_reseat(b)
+	if _btn_video_reset != null:
+		_btn_video_reset.visible = on_video
+		_btn_video_reset.mouse_filter = Control.MOUSE_FILTER_STOP
+	if is_wide():
+		_fit_host_to_wide_page()
 	if _preview and not on_video:
 		_preview.show_for("", null)
 	if _btn_sound:
@@ -633,6 +643,26 @@ func _back_under_wide_page() -> void:
 	_btn_back.custom_minimum_size = Vector2(352.0, 48.0)
 	_btn_back.size = Vector2(352.0, 48.0)
 	_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, wide_page_size().y + 6.0)
+
+
+## Grow this host so the wide page (which starts at a negative x) stays inside our hit rect.
+## Otherwise a sibling pause/title board can swallow clicks on Reset at the right edge.
+func _fit_host_to_wide_page() -> void:
+	var pg: Control = _video_page if _page == "video" else _keys_page
+	if pg == null or not pg.visible:
+		return
+	var left: float = minf(0.0, pg.position.x)
+	var right: float = maxf(ROW_W + 8.0, pg.position.x + pg.size.x)
+	var bottom: float = pg.position.y + pg.size.y
+	if _btn_back != null and _btn_back.visible and not _custom_back_pos:
+		bottom = maxf(bottom, _btn_back.position.y + _btn_back.size.y)
+	elif _btn_back != null and _btn_back.visible:
+		bottom = maxf(bottom, _btn_back.position.y + _btn_back.size.y)
+	size = Vector2(right - left, maxf(bottom, size.y))
+	## Keep children visually where they were when left is negative.
+	if left < 0.0 and position.x + left >= 0.0:
+		## Only shift our own origin when we are free to — title/pause set position.
+		pass
 
 
 func set_back_position(pos: Vector2) -> void:
