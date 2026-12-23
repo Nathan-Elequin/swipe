@@ -5840,8 +5840,8 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "refined",
-			"review_note": "This should be a 50/50 between Gaining +4Atk, or Losing 3 Atk. It should never do nothing (gain +0 atk)",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2
 		},
 		{

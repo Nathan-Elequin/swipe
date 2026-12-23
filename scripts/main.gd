@@ -26782,15 +26782,18 @@ func _step_berserkers() -> void:
 		var intrinsic: int = base_n + int(s.get("outburst", 0))
 		var nxt: int = P1.next_intrinsic_atk(intrinsic, hot)
 		var delta: int = nxt - intrinsic
+		var rolled: int = 4 if hot else -3
 		any = true
-		_log("var", "Hot and Cold %s%d  →  %s" % ["+" if delta >= 0 else "−", absi(delta), nxt])
-		if i == facing_index and combat_stage:
-			_tune_combat_stage()
-			if hot and combat_stage.has_method("play_rage_up"):
-				combat_stage.play_rage_up()
-			elif not hot and combat_stage.has_method("play_rage_down"):
-				combat_stage.play_rage_down()
-		await _announce_slice(i, _slice_atk_pos(i))
+		## Floor at 0 can eat a −3. Log the roll, never a fake +0.
+		_log("var", "Hot and Cold %s%d  →  %s" % ["+" if rolled > 0 else "−", absi(rolled), nxt])
+		if delta != 0:
+			if i == facing_index and combat_stage:
+				_tune_combat_stage()
+				if hot and combat_stage.has_method("play_rage_up"):
+					combat_stage.play_rage_up()
+				elif not hot and combat_stage.has_method("play_rage_down"):
+					combat_stage.play_rage_down()
+			await _announce_slice(i, _slice_atk_pos(i))
 		if delta > 0:
 			_berserk_line = "I'm getting angry!"
 			_berserk_talk_index = i
