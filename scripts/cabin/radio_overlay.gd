@@ -1,5 +1,6 @@
 extends Control
 ## Settings as the Snatchwick Melodeon. Knobs call the existing audio setters.
+## B1-50: no Ambience dial, volumes 0–100, Left/Right station arrows, Gloria centered in tube.
 
 signal closed
 
@@ -8,8 +9,12 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const PX := 4.0
-const KNOB_KEYS := ["pause.master", "pause.music", "pause.ambience", "pause.sound", "pause.ui"]
+## Physical knob slots on the art (5 painted). Skip the middle Ambience slot.
+## Mapped: Master, Music, Sound (SFX+UI).
+const KNOB_SLOT_INDICES := [0, 1, 3]
+const KNOB_KEYS := ["pause.master", "pause.music", "pause.sound"]
 const BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
+const GLORIA_NATIVE := Vector2(12, 18)
 
 var cabin
 var extra: Dictionary = {}
@@ -20,11 +25,14 @@ var _minus: Array = []
 var _plus: Array = []
 var _needle: TextureRect
 var _station_lab
+var _station_cap
 var _static_gen: int = 0
 var _knob_hover: Dictionary = {}
 var _knob_vals: Array = []
 var _veil: CanvasItem
 var _closing: bool = false
+var _btn_left: Button
+var _btn_right: Button
 
 
 func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
@@ -53,21 +61,19 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	title.size = Vector2(1680, 40)
 	title.z_index = 4
 	add_child(title)
-	var gloria := KIT.anim_sprite(
-		["overlays/gloria_f0.png", "overlays/gloria_f1.png", "overlays/gloria_f2.png", "overlays/gloria_f3.png"],
-		"g", 1000.0 / 180.0, true, Vector2.ZERO
-	)
-	var tube: Array = extra.get("radio_tube", [138, 14, 24, 34])
-	gloria.position = _body.position + Vector2(float(tube[0]), float(tube[1])) * PX
-	add_child(gloria)
-	if gloria.sprite_frames:
-		gloria.play("g")
+	_place_gloria()
 	var centres: Array = extra.get("radio_knobs", [])
-	var tip_keys := {1: "radio.tip.music", 2: "radio.tip.ambiance", 3: "radio.tip.sfx"}
-	for i in centres.size():
-		if i == 4:
+	## Hover tips keyed by logical knob index (Master / Music / Sound).
+	var tip_keys := {1: "radio.tip.music", 2: "radio.tip.sfx"}
+	_knobs.clear()
+	_minus.clear()
+	_plus.clear()
+	_knob_vals.clear()
+	for logical in range(KNOB_SLOT_INDICES.size()):
+		var slot: int = int(KNOB_SLOT_INDICES[logical])
+		if slot >= centres.size():
 			continue
-		var c: Array = centres[i]
+		var c: Array = centres[slot]
 		var kn := TextureRect.new()
 		kn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		kn.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -78,15 +84,16 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		kn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		## Only the mouse wheel turns it; the keyboard uses the + and - beside it.
 		kn.set_meta("key_skip", true)
-		var idx: int = i
+		var idx: int = logical
 		kn.gui_input.connect(func(ev: InputEvent) -> void:
 			_knob_input(idx, ev)
 		)
 		kn.mouse_entered.connect(func() -> void:
 			_knob_hover[idx] = true
 			_refresh_knob(idx)
-			if tip_keys.has(idx) and cabin:
-				cabin.show_hover_tag(str(tip_keys[idx]), kn, {})
+			var tip: String = str(tip_keys.get(idx, ""))
+			if tip != "" and cabin:
+				cabin.show_hover_tag(tip, kn, {})
 		)
 		kn.mouse_exited.connect(func() -> void:
 			_knob_hover[idx] = false
@@ -114,7 +121,7 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		)
 		add_child(plus_b)
 		_plus.append(plus_b)
-		var lab := KIT.label(KNOB_KEYS[i], 16, KIT.CREAM)
+		var lab := KIT.label(KNOB_KEYS[logical], 16, KIT.CREAM)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.position = Vector2(mid_x - 64.0, row_y + 13.0 * PX)
 		lab.size = Vector2(160, 40)
@@ -124,8 +131,8 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		lab.fit()
 		var num := Label.new()
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		num.position = Vector2(mid_x - 24.0, kn.position.y - 10.0 * PX)
-		num.size = Vector2(48, 24)
+		num.position = Vector2(mid_x - 28.0, kn.position.y - 10.0 * PX)
+		num.size = Vector2(56, 24)
 		num.z_index = 4
 		num.add_theme_font_size_override("font_size", 16)
 		num.add_theme_color_override("font_color", KIT.TITLE_CREAM)
@@ -133,18 +140,104 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		_knob_vals.append(num)
 	_needle = KIT.tex_rect("overlays/radio_needle.png", Vector2.ZERO, Vector2(4, 16), 2)
 	add_child(_needle)
-	_station_lab = KIT.label("radio.station.0", 28, KIT.TITLE_CREAM)
+	_build_station_chrome()
+	var close_b: Button = KIT.choice_tag("radio.close", Vector2(80, 16))
+	close_b.position = KIT.pt(180, 216)
+	close_b.z_index = 2
+	close_b.pressed.connect(close)
+	add_child(close_b)
+
+
+func _place_gloria() -> void:
+	## Center Gloria inside the dedicated tube box on the close-up art.
+	var tube: Array = extra.get("radio_tube", [138, 14, 24, 34])
+	var tube_pos := Vector2(float(tube[0]), float(tube[1]))
+	var tube_sz := Vector2(float(tube[2]), float(tube[3]))
+	var centered := tube_pos + (tube_sz - GLORIA_NATIVE) * 0.5
+	var gloria := KIT.anim_sprite(
+		["overlays/gloria_f0.png", "overlays/gloria_f1.png", "overlays/gloria_f2.png", "overlays/gloria_f3.png"],
+		"g", 1000.0 / 180.0, true, centered
+	)
+	gloria.position = _body.position + centered * PX
+	gloria.z_index = 3
+	add_child(gloria)
+	if gloria.sprite_frames:
+		gloria.play("g")
+	## Invisible hover over the tube so Gloria's tip still works.
+	var tube_hit := Control.new()
+	tube_hit.position = _body.position + tube_pos * PX
+	tube_hit.size = tube_sz * PX
+	tube_hit.mouse_filter = Control.MOUSE_FILTER_STOP
+	tube_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tube_hit.z_index = 4
+	tube_hit.mouse_entered.connect(func() -> void:
+		if cabin:
+			cabin.show_hover_tag("radio.gloria", tube_hit, {})
+	)
+	tube_hit.mouse_exited.connect(func() -> void:
+		if cabin:
+			cabin.hide_hover_tag()
+	)
+	tube_hit.gui_input.connect(func(ev: InputEvent) -> void:
+		## Tap the glass: same as radio tip, no station change.
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
+	)
+	add_child(tube_hit)
+
+
+func _build_station_chrome() -> void:
+	var dr: Array = extra.get("station_dial", [66, 70, 168, 26])
+	var dial_pos := _body.position + Vector2(float(dr[0]), float(dr[1])) * PX
+	var dial_sz := Vector2(float(dr[2]), float(dr[3])) * PX
+
+	## Caption ABOVE the dial so it never sits under the station name.
+	_station_cap = KIT.label("radio.station", 16, KIT.MUTED)
+	_station_cap.position = Vector2(dial_pos.x, dial_pos.y - 22.0 * PX)
+	_station_cap.size = Vector2(dial_sz.x, 18.0 * PX)
+	_station_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_station_cap.z_index = 4
+	add_child(_station_cap)
+
+	## Station name BELOW the dial, clear of the caption.
+	_station_lab = KIT.label("radio.station.0", 26, KIT.TITLE_CREAM)
 	_station_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_station_lab.position = _body.position + Vector2(66, 100) * PX
-	_station_lab.size = Vector2(168, 32) * PX
+	_station_lab.position = Vector2(dial_pos.x, dial_pos.y + dial_sz.y + 4.0 * PX)
+	_station_lab.size = Vector2(dial_sz.x, 28.0 * PX)
 	_station_lab.z_index = 4
 	add_child(_station_lab)
-	var cap := KIT.label("radio.station", 16, KIT.MUTED)
-	cap.position = _station_lab.position + Vector2(0, 28)
-	cap.size = Vector2(168, 20) * PX
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.z_index = 4
-	add_child(cap)
+
+	var dial := Control.new()
+	dial.position = dial_pos
+	dial.size = dial_sz
+	dial.mouse_filter = Control.MOUSE_FILTER_STOP
+	dial.z_index = 2
+	dial.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_step_station(1)
+	)
+	add_child(dial)
+
+	## Large Left / Right arrows flanking the dial.
+	_btn_left = KIT.step_tag(KIT.copy_text("radio.tuner.left") if KIT.copy_text("radio.tuner.left") != "" else "Left", Vector2(36, 22))
+	if _btn_left.text.strip_edges() == "":
+		_btn_left.text = "Left"
+	_btn_left.add_theme_font_size_override("font_size", 22)
+	_btn_left.position = Vector2(dial_pos.x - 42.0 * PX, dial_pos.y + (dial_sz.y - 22.0 * PX) * 0.5)
+	_btn_left.z_index = 5
+	_btn_left.pressed.connect(func() -> void: _step_station(-1))
+	add_child(_btn_left)
+
+	_btn_right = KIT.step_tag(KIT.copy_text("radio.tuner.right") if KIT.copy_text("radio.tuner.right") != "" else "Right", Vector2(36, 22))
+	if _btn_right.text.strip_edges() == "":
+		_btn_right.text = "Right"
+	_btn_right.add_theme_font_size_override("font_size", 22)
+	_btn_right.position = Vector2(dial_pos.x + dial_sz.x + 6.0 * PX, dial_pos.y + (dial_sz.y - 22.0 * PX) * 0.5)
+	_btn_right.z_index = 5
+	_btn_right.pressed.connect(func() -> void: _step_station(1))
+	add_child(_btn_right)
+
+	## Keep the old station knob clickable as a next-station control.
 	var sk := Control.new()
 	var skc: Array = extra.get("station_knob", [262, 84])
 	sk.position = _body.position + Vector2(float(skc[0]) - 12.0, float(skc[1]) - 12.0) * PX
@@ -153,25 +246,9 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	sk.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	sk.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
-			_next_station()
+			_step_station(1)
 	)
 	add_child(sk)
-	var dial := Control.new()
-	var dr: Array = extra.get("station_dial", [66, 70, 168, 26])
-	dial.position = _body.position + Vector2(float(dr[0]), float(dr[1])) * PX
-	dial.size = Vector2(float(dr[2]), float(dr[3])) * PX
-	dial.mouse_filter = Control.MOUSE_FILTER_STOP
-	dial.z_index = 2
-	dial.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed:
-			_next_station()
-	)
-	add_child(dial)
-	var close_b: Button = KIT.choice_tag("radio.close", Vector2(80, 16))
-	close_b.position = KIT.pt(180, 216)
-	close_b.z_index = 2
-	close_b.pressed.connect(close)
-	add_child(close_b)
 
 
 func open_radio() -> void:
@@ -219,11 +296,7 @@ func _vol(i: int) -> float:
 		1:
 			return float(audio.music_lin)
 		2:
-			return float(audio.ambience_lin)
-		3:
 			return float(audio.sfx_lin)
-		4:
-			return float(audio.ui_lin)
 	return 1.0
 
 
@@ -237,11 +310,6 @@ func _set_vol(i: int, v: float) -> void:
 		1:
 			audio.set_music(v)
 		2:
-			audio.set_ambience(v)
-		3:
-			audio.set_sfx(v)
-			audio.set_ui(v)
-		4:
 			audio.set_sfx(v)
 			audio.set_ui(v)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.radio_knob")
@@ -266,8 +334,9 @@ func _refresh_knob(i: int) -> void:
 		tex = KIT.load_tex("overlays/radio_knob_f%d.png" % frame)
 	(_knobs[i] as TextureRect).texture = tex
 	var v: float = _vol(i)
+	## Always show 0–100.
 	if i < _knob_vals.size() and _knob_vals[i] is Label:
-		(_knob_vals[i] as Label).text = str(int(round(v * 100.0)))
+		(_knob_vals[i] as Label).text = str(clampi(int(round(v * 100.0)), 0, 100))
 	if i < _minus.size():
 		(_minus[i] as Button).disabled = v <= 0.001
 	if i < _plus.size():
@@ -275,7 +344,8 @@ func _refresh_knob(i: int) -> void:
 
 
 func _nudge(i: int, dir: float) -> void:
-	var step: float = 1.0 / 32.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0 / 8.0
+	## 1% per click (0–100). Shift = 5%.
+	var step: float = 0.05 if Input.is_key_pressed(KEY_SHIFT) else 0.01
 	_set_vol(i, _vol(i) + dir * step)
 
 
@@ -327,10 +397,12 @@ func _burst_static() -> void:
 	)
 
 
-func _next_station() -> void:
+func _step_station(dir: int) -> void:
 	if cabin == null:
 		return
-	cabin.radio_station = (int(cabin.radio_station) + 1) % 4
+	cabin.radio_station = (int(cabin.radio_station) + int(dir)) % 4
+	if cabin.radio_station < 0:
+		cabin.radio_station += 4
 	cabin._save()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.radio_tune")
 	_burst_static()
@@ -346,3 +418,7 @@ func _next_station() -> void:
 			tw.tween_property(_station_lab, "modulate:a", 1.0, 0.07)
 	if cabin.sfx and cabin.sfx.has_method("music_to"):
 		cabin.sfx.music_to(StringName(BEDS[cabin.radio_station]), 0.6)
+
+
+func _next_station() -> void:
+	_step_station(1)

@@ -1,5 +1,6 @@
 extends ColorRect
 ## Playtest commitment OFF-RAMP feedback panel (slice 3).
+## 4-page wizard: fun rating → text grid → buy/friend → email + Send / Go deeper.
 ## Quick / deeper milestones only. Big victory screen is slice 4.
 
 signal send_wanted(payload: Dictionary)
@@ -29,6 +30,7 @@ const COL_RATE_ON := Color("f7d58c")
 const COL_RATE_OFF := Color("30261a")
 
 const PANEL_W := 720.0
+const PAGE_COUNT := 4
 
 var _milestone: String = ""
 var _tier: int = C.TIER_NONE
@@ -36,6 +38,7 @@ var _ctx: Dictionary = {}
 var _rating: int = 0
 var _busy: bool = false
 var _mode: String = "form" ## form | thanks
+var _page: int = 1
 
 var _wrap: CenterContainer
 var _panel: PanelContainer
@@ -43,47 +46,60 @@ var _form: VBoxContainer
 var _thanks: VBoxContainer
 var _header: Label
 var _line: Label
+var _page_host: Control
+var _pages: Array = [] ## page 1..4 roots
 var _rating_row: HBoxContainer
 var _rate_btns: Array = []
 var _q_labels: Array = []
 var _q_edits: Array = []
-var _else_edit: TextEdit
+var _else_edit: TextEdit ## alias of the 4th grid box (Anything else)
 var _status: Label
 var _btn_send: Button
-var _btn_keep: Button
+var _btn_keep: Button ## hidden; kept for send-first / thanks dismiss wiring
 var _btn_deeper: Button
-var _btn_done: Button
+var _btn_done: Button ## hidden on form; optional secondary
 var _btn_skip: Button
 var _btn_tier: Button
+var _btn_back: Button
+var _btn_next: Button
 var _btn_thanks_ok: Button
 var _thanks_body: Label
 var _thanks_carrot: Label
 var _arm: float = 0.0
-## First-run card only: the questions Nathan most wants answered.
 var _price: String = "" ## "" | no | 5 | 10 | 15 | 20+
 var _friend: String = "" ## "" | yes | maybe | no
 var _extra_box: VBoxContainer
-var _pick_edit: TextEdit
+var _pick_edit: TextEdit ## unused; kept null-safe for older selftests
 var _price_btns: Dictionary = {}
 var _friend_btns: Dictionary = {}
-## Optional email, on the card and again on the goodbye.
 var _email_edit: LineEdit
 var _thanks_email_row: VBoxContainer
 var _thanks_email_edit: LineEdit
 var _thanks_email_send: Button
 var _thanks_status: Label
 var _scroll: ScrollContainer
-## Typed answers are never thrown away: Keep playing / I'm done send them first.
+## Typed answers are never thrown away: Go deeper / I'm done send them first.
 var _after_send: String = "" ## action to run once the send comes back
 var _sent_sig: String = ""
 var _failed_sig: String = ""
 var _email_sent: String = ""
 var _busy_t: float = 0.0
+var _nav_row: HBoxContainer
+var _action_row: HBoxContainer
 
 const PRICE_IDS := ["no", "5", "10", "15", "20+"]
 const PRICE_FALLBACK := {"no": "No", "5": "$5", "10": "$10", "15": "$15", "20+": "$20 or more"}
 const FRIEND_IDS := ["yes", "maybe", "no"]
 const FRIEND_FALLBACK := {"yes": "Yes", "maybe": "Maybe", "no": "No"}
+## Semantic answer keys (stable for telemetry). Labels come from copy / fallbacks.
+const GRID_KEYS := ["most_fun", "confused", "want_more", "else"]
+const GRID_LABEL_KEYS := [
+	"playtest.offramp.grid.most_fun",
+	"playtest.offramp.grid.confused",
+	"playtest.offramp.grid.want_more",
+	"playtest.offramp.else",
+]
+const GRID_LABEL_FALLBACKS := ["Most fun", "Confused", "Want more of", "Anything else"]
 
 
 func setup() -> void:
@@ -117,6 +133,7 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_email_sent = ""
 	_busy = false
 	_mode = "form"
+	_page = 1
 	_arm = 0.2
 	_status.text = ""
 	_status.add_theme_color_override("font_color", OK_INK)
@@ -124,7 +141,7 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	_paint_rating()
 	_paint_choices()
 	_clear_edits()
-	_extra_box.visible = asks_extra(_milestone)
+	_extra_box.visible = true
 	_form.visible = true
 	_scroll.visible = true
 	_thanks.visible = false
@@ -136,6 +153,7 @@ func open_offramp(milestone: String, context: Dictionary = {}) -> void:
 	## The ranking maker is offered here, at the Cavern, not to every visitor at the start.
 	_btn_tier.visible = _milestone == C.M_DEEPER
 	_btn_tier.text = COPY.text("playtest.offramp.rank", "Rank the items and monsters")
+	_show_page(1)
 
 
 func close_panel() -> void:
@@ -216,21 +234,16 @@ func is_form() -> bool:
 ## Payload shape used by Send (selftest + live). Keeps typed answers even on retry.
 func build_payload() -> Dictionary:
 	var answers := {}
-	var keys: Array = _question_keys(_milestone)
-	for i in range(mini(keys.size(), _q_edits.size())):
+	for i in range(mini(3, _q_edits.size())):
 		var edit: TextEdit = _q_edits[i]
 		var text := edit.text.strip_edges() if edit else ""
 		if text != "":
-			answers[str(keys[i])] = text
+			answers[str(GRID_KEYS[i])] = text
 	var else_text := _else_edit.text.strip_edges() if _else_edit else ""
-	var extra := asks_extra(_milestone)
-	var pick_text := _pick_edit.text.strip_edges() if (extra and _pick_edit) else ""
-	var price := _price if extra else ""
-	var friend := _friend if extra else ""
+	var price := _price
+	var friend := _friend
 	var email := _email_edit.text.strip_edges() if _email_edit else ""
 	var note := _compose_note(answers, else_text)
-	if pick_text != "":
-		note += "\nwhy_this_over_others: %s" % pick_text
 	if price != "":
 		note += "\nbuy_price: %s" % price
 	if friend != "":
@@ -247,7 +260,7 @@ func build_payload() -> Dictionary:
 		"rating": _rating,
 		"answers": answers,
 		"else": else_text,
-		"why_this_over_others": pick_text,
+		"why_this_over_others": "",
 		"buy_price": price,
 		"tell_friend": friend,
 		"email": email,
@@ -257,6 +270,7 @@ func build_payload() -> Dictionary:
 		"biomes_unlocked": int(_ctx.get("biomes_unlocked", 0)),
 		"cabinet_count": int(_ctx.get("cabinet_count", 0)),
 		"play_seconds": int(_ctx.get("play_seconds", -1)),
+		"page": _page,
 	}
 
 
@@ -266,10 +280,10 @@ static func shows_for_milestone(milestone: String) -> bool:
 	return id == C.M_QUICK or id == C.M_DEEPER
 
 
-## The "pick this over", "would you buy it" and "tell a friend" questions sit on the
-## first-run card only, so each player is asked once.
+## Buy / friend sit on page 3 of every end-of-run wizard (once per milestone card).
 static func asks_extra(milestone: String) -> bool:
-	return str(milestone).strip_edges().to_lower() == C.M_QUICK
+	var id := str(milestone).strip_edges().to_lower()
+	return id == C.M_QUICK or id == C.M_DEEPER
 
 
 ## Everything the player typed or tapped, as one string. Empty when nothing was given.
@@ -281,7 +295,7 @@ func answers_signature() -> String:
 	var answers: Dictionary = p.get("answers", {})
 	for k in answers.keys():
 		parts.append("%s=%s" % [k, answers[k]])
-	for k in ["else", "why_this_over_others", "buy_price", "tell_friend", "email"]:
+	for k in ["else", "buy_price", "tell_friend", "email"]:
 		var v := str(p.get(k, ""))
 		if v != "":
 			parts.append("%s=%s" % [k, v])
@@ -347,15 +361,14 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(root)
 
-	## The first-run card is taller than the screen: it scrolls.
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(PANEL_W - 8, 860)
+	_scroll.custom_minimum_size = Vector2(PANEL_W - 8, 520)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_scroll)
 
 	_form = VBoxContainer.new()
-	_form.add_theme_constant_override("separation", 10)
+	_form.add_theme_constant_override("separation", 12)
 	_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_form.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll.add_child(_form)
@@ -382,98 +395,18 @@ func _build() -> void:
 	_line.add_theme_color_override("font_color", INK)
 	_form.add_child(_line)
 
-	var rate_lab := Label.new()
-	rate_lab.name = "RatingLabel"
-	rate_lab.add_theme_font_size_override("font_size", 16)
-	rate_lab.add_theme_color_override("font_color", INK_GOLD)
-	rate_lab.text = COPY.text("playtest.offramp.rating", "How fun was it?")
-	_form.add_child(rate_lab)
+	_page_host = VBoxContainer.new()
+	_page_host.add_theme_constant_override("separation", 10)
+	_page_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_form.add_child(_page_host)
 
-	_rating_row = HBoxContainer.new()
-	_rating_row.add_theme_constant_override("separation", 8)
-	_form.add_child(_rating_row)
-	_rate_btns.clear()
-	for n in range(1, 6):
-		var b := Button.new()
-		b.text = str(n)
-		b.custom_minimum_size = Vector2(48, 40)
-		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.focus_mode = Control.FOCUS_ALL
-		b.pressed.connect(_on_rate.bind(n))
-		_rating_row.add_child(b)
-		_rate_btns.append(b)
-
-	_q_labels.clear()
-	_q_edits.clear()
-	for i in 4:
-		var ql := Label.new()
-		ql.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ql.add_theme_font_size_override("font_size", 14)
-		ql.add_theme_color_override("font_color", INK_SOFT)
-		_form.add_child(ql)
-		_q_labels.append(ql)
-		var qe := TextEdit.new()
-		qe.custom_minimum_size = Vector2(PANEL_W - 48, 52)
-		qe.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-		qe.scroll_fit_content_height = true
-		qe.add_theme_font_size_override("font_size", 14)
-		qe.add_theme_color_override("font_color", INK)
-		_ink_field(qe)
-		_form.add_child(qe)
-		_q_edits.append(qe)
-
-	var else_lab := Label.new()
-	else_lab.name = "ElseLabel"
-	else_lab.text = COPY.text("playtest.offramp.else", "Anything else?")
-	else_lab.add_theme_font_size_override("font_size", 14)
-	else_lab.add_theme_color_override("font_color", INK_SOFT)
-	_form.add_child(else_lab)
-
-	_else_edit = TextEdit.new()
-	_else_edit.custom_minimum_size = Vector2(PANEL_W - 48, 64)
-	_else_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_else_edit.add_theme_font_size_override("font_size", 14)
-	_else_edit.add_theme_color_override("font_color", INK)
-	_ink_field(_else_edit)
-	_form.add_child(_else_edit)
-
-	## First-run card only.
-	_extra_box = VBoxContainer.new()
-	_extra_box.add_theme_constant_override("separation", 10)
-	_extra_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_form.add_child(_extra_box)
-	_extra_box.add_child(_muted_label("PickOverLabel"))
-	_pick_edit = TextEdit.new()
-	_pick_edit.custom_minimum_size = Vector2(PANEL_W - 48, 52)
-	_pick_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_pick_edit.scroll_fit_content_height = true
-	_pick_edit.add_theme_font_size_override("font_size", 14)
-	_pick_edit.add_theme_color_override("font_color", INK)
-	_ink_field(_pick_edit)
-	_extra_box.add_child(_pick_edit)
-	_extra_box.add_child(_muted_label("BuyLabel"))
-	var price_row := HBoxContainer.new()
-	price_row.add_theme_constant_override("separation", 8)
-	_extra_box.add_child(price_row)
-	_price_btns.clear()
-	for id in PRICE_IDS:
-		var pb := _choice_btn(_on_price.bind(str(id)), 120 if id == "20+" else 64)
-		price_row.add_child(pb)
-		_price_btns[id] = pb
-	_extra_box.add_child(_muted_label("FriendLabel"))
-	var friend_row := HBoxContainer.new()
-	friend_row.add_theme_constant_override("separation", 8)
-	_extra_box.add_child(friend_row)
-	_friend_btns.clear()
-	for id in FRIEND_IDS:
-		var fbtn := _choice_btn(_on_friend.bind(str(id)), 80)
-		friend_row.add_child(fbtn)
-		_friend_btns[id] = fbtn
-
-	## Optional email, every card.
-	_form.add_child(_muted_label("EmailLabel"))
-	_email_edit = _email_line()
-	_form.add_child(_email_edit)
+	_pages.clear()
+	_pages.append(_build_page_rating())
+	_pages.append(_build_page_grid())
+	_pages.append(_build_page_buy())
+	_pages.append(_build_page_send())
+	for p in _pages:
+		_page_host.add_child(p)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -481,22 +414,34 @@ func _build() -> void:
 	_status.add_theme_color_override("font_color", OK_INK)
 	_form.add_child(_status)
 
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 10)
-	_form.add_child(actions)
+	_nav_row = HBoxContainer.new()
+	_nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_nav_row.add_theme_constant_override("separation", 10)
+	_form.add_child(_nav_row)
+	_btn_back = _chrome_btn(COPY.text("playtest.offramp.back", "Back"), func() -> void: _on_back(), 120)
+	_btn_next = _chrome_btn(COPY.text("playtest.offramp.next", "Next"), func() -> void: _on_next(), 120)
+	_nav_row.add_child(_btn_back)
+	_nav_row.add_child(_btn_next)
+
+	_action_row = HBoxContainer.new()
+	_action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_action_row.add_theme_constant_override("separation", 10)
+	_form.add_child(_action_row)
 
 	_btn_send = _chrome_btn(COPY.text("playtest.offramp.send", "Send"), func() -> void: _on_send(), 120)
-	_btn_keep = _chrome_btn(COPY.text("playtest.offramp.keep", "Keep playing"), func() -> void: _emit_action("keep"), 150)
 	_btn_deeper = _chrome_btn(COPY.text("playtest.offramp.deeper", "Go deeper"), func() -> void: _emit_action("deeper"), 140)
 	_btn_done = _chrome_btn(COPY.text("playtest.offramp.done", "I'm done for now"), func() -> void: _emit_action("done"), 180)
-	actions.add_child(_btn_send)
-	actions.add_child(_btn_keep)
-	actions.add_child(_btn_deeper)
-	actions.add_child(_btn_done)
+	## Keep playing removed from the form; node stays for send-first / thanks wiring.
+	_btn_keep = _chrome_btn(COPY.text("playtest.offramp.keep", "Keep playing"), func() -> void: _emit_action("keep"), 150)
+	_btn_keep.visible = false
+	_btn_done.visible = false
+	_action_row.add_child(_btn_send)
+	_action_row.add_child(_btn_deeper)
+	_action_row.add_child(_btn_done)
+	_action_row.add_child(_btn_keep)
 	_btn_tier = _chrome_btn(COPY.text("playtest.offramp.rank", "Rank the items and monsters"), func() -> void: _emit_action("tier"), 240)
 	_btn_tier.visible = false
-	actions.add_child(_btn_tier)
+	_action_row.add_child(_btn_tier)
 
 	_thanks = VBoxContainer.new()
 	_thanks.add_theme_constant_override("separation", 14)
@@ -520,7 +465,6 @@ func _build() -> void:
 	_thanks_carrot.custom_minimum_size = Vector2(PANEL_W - 48, 0)
 	_thanks.add_child(_thanks_carrot)
 
-	## Goodbye: one more chance to leave an email.
 	_thanks_email_row = VBoxContainer.new()
 	_thanks_email_row.add_theme_constant_override("separation", 8)
 	_thanks.add_child(_thanks_email_row)
@@ -538,7 +482,6 @@ func _build() -> void:
 	_thanks_status.add_theme_font_size_override("font_size", 14)
 	_thanks_status.add_theme_color_override("font_color", OK_INK)
 	_thanks_email_row.add_child(_thanks_status)
-	## L08: "Follow on itch to hear when there is more." Hidden when no address is set.
 	var follow: VBoxContainer = FOLLOW.make_row(PANEL_W - 48, INK_SOFT, func() -> void: _emit_action("follow"))
 	if follow != null:
 		_thanks.add_child(follow)
@@ -546,8 +489,128 @@ func _build() -> void:
 	var thanks_row := HBoxContainer.new()
 	thanks_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_thanks.add_child(thanks_row)
-	_btn_thanks_ok = _chrome_btn(COPY.text("playtest.offramp.keep", "Keep playing"), func() -> void: _emit_action("keep"), 160)
+	## Dismiss the goodbye without bringing back "Keep playing" on the form.
+	_btn_thanks_ok = _chrome_btn(COPY.text("playtest.offramp.done", "I'm done for now"), func() -> void: _emit_action("keep"), 180)
 	thanks_row.add_child(_btn_thanks_ok)
+
+	## Stub so older selftests that poke _pick_edit do not crash.
+	_pick_edit = TextEdit.new()
+	_pick_edit.visible = false
+	_pick_edit.size = Vector2.ZERO
+	add_child(_pick_edit)
+
+
+func _build_page_rating() -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = "PageRating"
+	page.add_theme_constant_override("separation", 12)
+	var rate_lab := Label.new()
+	rate_lab.name = "RatingLabel"
+	rate_lab.add_theme_font_size_override("font_size", 22)
+	rate_lab.add_theme_color_override("font_color", INK_GOLD)
+	rate_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rate_lab.text = COPY.text("playtest.offramp.rating", "How fun was it?")
+	page.add_child(rate_lab)
+
+	_rating_row = HBoxContainer.new()
+	_rating_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rating_row.add_theme_constant_override("separation", 6)
+	page.add_child(_rating_row)
+	_rate_btns.clear()
+	for n in range(1, 11):
+		var b := Button.new()
+		b.text = str(n)
+		b.custom_minimum_size = Vector2(52, 48)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.focus_mode = Control.FOCUS_ALL
+		b.pressed.connect(_on_rate.bind(n))
+		_rating_row.add_child(b)
+		_rate_btns.append(b)
+	return page
+
+
+func _build_page_grid() -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = "PageGrid"
+	page.add_theme_constant_override("separation", 10)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	page.add_child(grid)
+	_q_labels.clear()
+	_q_edits.clear()
+	for i in 4:
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 4)
+		var ql := Label.new()
+		ql.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ql.add_theme_font_size_override("font_size", 15)
+		ql.add_theme_color_override("font_color", INK_SOFT)
+		ql.text = GRID_LABEL_FALLBACKS[i]
+		cell.add_child(ql)
+		_q_labels.append(ql)
+		var qe := TextEdit.new()
+		qe.custom_minimum_size = Vector2(300, 88)
+		qe.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		qe.scroll_fit_content_height = false
+		qe.add_theme_font_size_override("font_size", 14)
+		qe.add_theme_color_override("font_color", INK)
+		_ink_field(qe)
+		cell.add_child(qe)
+		_q_edits.append(qe)
+		grid.add_child(cell)
+	_else_edit = _q_edits[3] as TextEdit
+	return page
+
+
+func _build_page_buy() -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = "PageBuy"
+	page.add_theme_constant_override("separation", 12)
+	_extra_box = page
+	page.add_child(_muted_label("BuyLabel"))
+	var price_row := HBoxContainer.new()
+	price_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_row.add_theme_constant_override("separation", 8)
+	page.add_child(price_row)
+	_price_btns.clear()
+	for id in PRICE_IDS:
+		var pb := _choice_btn(_on_price.bind(str(id)), 120 if id == "20+" else 72)
+		price_row.add_child(pb)
+		_price_btns[id] = pb
+	page.add_child(_muted_label("FriendLabel"))
+	var friend_row := HBoxContainer.new()
+	friend_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	friend_row.add_theme_constant_override("separation", 8)
+	page.add_child(friend_row)
+	_friend_btns.clear()
+	for id in FRIEND_IDS:
+		var fbtn := _choice_btn(_on_friend.bind(str(id)), 96)
+		friend_row.add_child(fbtn)
+		_friend_btns[id] = fbtn
+	return page
+
+
+func _build_page_send() -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = "PageSend"
+	page.add_theme_constant_override("separation", 10)
+	page.add_child(_muted_label("EmailLabel"))
+	_email_edit = _email_line()
+	page.add_child(_email_edit)
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", INK_SOFT)
+	hint.text = COPY.text(
+		"playtest.offramp.send_hint",
+		"Send your answers, or go deeper to raise your playtest goal."
+	)
+	hint.name = "SendHint"
+	page.add_child(hint)
+	return page
 
 
 ## Light paper writing fields with brown-ink text, like the feedback box.
@@ -577,7 +640,7 @@ func _muted_label(node_name: String) -> Label:
 	var l := Label.new()
 	l.name = node_name
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", 16)
 	l.add_theme_color_override("font_color", INK_SOFT)
 	return l
 
@@ -594,7 +657,7 @@ func _email_line() -> LineEdit:
 
 func _choice_btn(cb: Callable, width: float) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(width, 40)
+	b.custom_minimum_size = Vector2(width, 44)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_ALL
 	b.pressed.connect(cb)
@@ -621,26 +684,20 @@ func _apply_copy() -> void:
 			"%s.line" % prefix,
 			"Thanks for playing this far. A few quick thoughts would help me a ton. Everything is optional."
 		)
-	var prompts: Array = _question_fallbacks(_milestone)
-	var keys: Array = _question_keys(_milestone)
 	for i in range(4):
-		var key := str(keys[i]) if i < keys.size() else ""
-		var fb := str(prompts[i]) if i < prompts.size() else ""
-		(_q_labels[i] as Label).text = COPY.text(key, fb)
+		(_q_labels[i] as Label).text = COPY.text(GRID_LABEL_KEYS[i], GRID_LABEL_FALLBACKS[i])
 	_btn_send.text = COPY.text("playtest.offramp.send", "Send")
 	_btn_keep.text = COPY.text("playtest.offramp.keep", "Keep playing")
 	_btn_deeper.text = COPY.text("playtest.offramp.deeper", "Go deeper")
 	_btn_done.text = COPY.text("playtest.offramp.done", "I'm done for now")
 	_btn_skip.text = COPY.text("playtest.offramp.skip", "Skip")
-	var rate_lab: Label = _form.find_child("RatingLabel", true, false) as Label
+	_btn_back.text = COPY.text("playtest.offramp.back", "Back")
+	_btn_next.text = COPY.text("playtest.offramp.next", "Next")
+	var rate_lab: Label = find_child("RatingLabel", true, false) as Label
 	if rate_lab:
 		rate_lab.text = COPY.text("playtest.offramp.rating", "How fun was it?")
-	var else_lab: Label = _form.find_child("ElseLabel", true, false) as Label
-	if else_lab:
-		else_lab.text = COPY.text("playtest.offramp.else", "Anything else?")
-	_set_label("PickOverLabel", "playtest.offramp.pick_over", "What would make you pick this over other games like it?")
-	_set_label("BuyLabel", "playtest.offramp.buy", "If this were a full game, would you buy it?")
-	_set_label("FriendLabel", "playtest.offramp.friend", "Would you tell a friend?")
+	_set_label("BuyLabel", "playtest.offramp.buy", "Would you buy it?")
+	_set_label("FriendLabel", "playtest.offramp.friend", "Recommend to a friend?")
 	_set_label("EmailLabel", "playtest.offramp.email", "Want me to tell you when there's more? Leave an email. Optional.")
 	_set_label("ThanksEmailLabel", "playtest.offramp.email", "Want me to tell you when there's more? Leave an email. Optional.")
 	for id in PRICE_IDS:
@@ -648,45 +705,43 @@ func _apply_copy() -> void:
 	for id in FRIEND_IDS:
 		(_friend_btns[id] as Button).text = COPY.text("playtest.offramp.friend.%s" % id, str(FRIEND_FALLBACK[id]))
 	_thanks_email_send.text = COPY.text("playtest.offramp.send", "Send")
-
-
-func _question_keys(milestone: String) -> Array:
-	var id := str(milestone).strip_edges().to_lower()
-	if id != C.M_QUICK and id != C.M_DEEPER:
-		id = C.M_QUICK
-	return [
-		"playtest.offramp.%s.q1" % id,
-		"playtest.offramp.%s.q2" % id,
-		"playtest.offramp.%s.q3" % id,
-		"playtest.offramp.%s.q4" % id,
-	]
-
-
-func _question_fallbacks(milestone: String) -> Array:
-	if str(milestone) == C.M_DEEPER:
-		return [
-			"How did unlocking new items and the Crystal Cavern feel?",
-			"Did the story in the background land, or get in the way?",
-			"Did any items or monsters feel too strong or too weak?",
-			"What would make you want to play another run?",
-		]
-	return [
-		"What was the most fun moment?",
-		"What confused you or needed more explaining?",
-		"What did you expect to see that wasn't there?",
-		"What do you want more of?",
-	]
+	_btn_thanks_ok.text = COPY.text("playtest.offramp.done", "I'm done for now")
 
 
 func _clear_edits() -> void:
 	for edit in _q_edits:
 		(edit as TextEdit).text = ""
-	if _else_edit:
-		_else_edit.text = ""
-	if _pick_edit:
-		_pick_edit.text = ""
 	if _email_edit:
 		_email_edit.text = ""
+	if _pick_edit:
+		_pick_edit.text = ""
+
+
+func _show_page(n: int) -> void:
+	_page = clampi(n, 1, PAGE_COUNT)
+	for i in range(_pages.size()):
+		(_pages[i] as Control).visible = (i + 1) == _page
+	var on_last := _page >= PAGE_COUNT
+	_nav_row.visible = not on_last
+	_btn_back.visible = _page > 1
+	_btn_next.visible = _page < PAGE_COUNT
+	_action_row.visible = on_last
+	_btn_send.visible = on_last
+	_btn_deeper.visible = on_last and _tier < C.TIER_BIG
+	_btn_tier.visible = on_last and _milestone == C.M_DEEPER
+	_btn_keep.visible = false
+	_btn_done.visible = false
+	_scroll.scroll_vertical = 0
+
+
+func _on_back() -> void:
+	if _page > 1:
+		_show_page(_page - 1)
+
+
+func _on_next() -> void:
+	if _page < PAGE_COUNT:
+		_show_page(_page + 1)
 
 
 func _paint_choices() -> void:
@@ -742,18 +797,19 @@ func _paint_rating() -> void:
 		sb.border_color = INK_SOFT
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
 		sb.content_margin_top = 4
 		sb.content_margin_bottom = 4
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
 		b.add_theme_color_override("font_color", INK)
+		b.add_theme_font_size_override("font_size", 18)
 
 
 func _on_rate(n: int) -> void:
-	_rating = clampi(n, 1, 5)
+	_rating = clampi(n, 1, 10)
 	_paint_rating()
 
 
@@ -770,16 +826,16 @@ func _emit_action(action: String) -> void:
 		return
 	if _busy and action != "skip":
 		return
-	## Keep playing / I'm done never throw away typed answers: send them first,
+	## Go deeper / I'm done / Keep never throw away typed answers: send them first,
 	## then go on once the send comes back (see show_result).
-	if _mode == "form" and (action == "keep" or action == "done") and has_unsent_answers():
+	if _mode == "form" and (action == "keep" or action == "done" or action == "deeper") and has_unsent_answers():
 		_busy = true
 		_after_send = str(action)
 		_status.add_theme_color_override("font_color", OK_INK)
 		_status.text = COPY.text("playtest.offramp.sending", "Sending your answers first.")
 		send_wanted.emit(build_payload())
 		return
-	## Same on the goodbye: a typed email goes out before Keep playing.
+	## Same on the goodbye: a typed email goes out before dismiss.
 	if _mode == "thanks" and action == "keep" and _thanks_email_row.visible:
 		var email := _thanks_email_edit.text.strip_edges()
 		if email != "" and email != _email_sent and "email=" + email != _failed_sig:
