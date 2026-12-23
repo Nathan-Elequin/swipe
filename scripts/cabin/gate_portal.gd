@@ -17,6 +17,9 @@ const TWEEN_S := 0.22
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEAD_MIST_FPS := 7.0
+## Alive rectangular portal fill (rest_portal_fill_crystal_f0..f5) — ~7 fps loop.
+const ALIVE_FILL_FPS := 7.0
+const ALIVE_FILL_NATIVE := Vector2(256, 448)
 const HOT_SPEED_MULT := 3.0
 const HOT_RAMP_S := 0.20
 const HOT_CORE_SCALE := 1.25
@@ -34,6 +37,8 @@ var _mist: CPUParticles2D
 ## Final dead-portal plate + 6-frame mist loop (behind GateFrame, in GATE_APERTURE).
 var _dead_plate: TextureRect
 var _dead_mist: AnimatedSprite2D
+## Opaque rectangular fill for the awake deeper-delve portal (Wave 1.5).
+var _alive_fill: AnimatedSprite2D
 var _hot_tw: Tween
 var _dot_tex: Texture2D
 
@@ -94,6 +99,10 @@ func _layout_inner() -> void:
 		## Frames are already 256×448 shipped — scale to aperture if needed.
 		if size.x > 0.0 and size.y > 0.0:
 			_dead_mist.scale = Vector2(size.x / 256.0, size.y / 448.0)
+	if _alive_fill:
+		_alive_fill.position = Vector2.ZERO
+		if size.x > 0.0 and size.y > 0.0:
+			_alive_fill.scale = Vector2(size.x / ALIVE_FILL_NATIVE.x, size.y / ALIVE_FILL_NATIVE.y)
 	if _core:
 		var sealed := not AMBIENT.BIOMES.has(_biome_id)
 		var core_size := Vector2(96, 120) if not sealed else Vector2(64, 80)
@@ -142,6 +151,20 @@ func _build_stack() -> void:
 		mist_rels.append("overlays/portal_dead_mist_f%d.png" % i)
 	_dead_mist.sprite_frames = KIT.frames(mist_rels, "mist", DEAD_MIST_FPS, true)
 	add_child(_dead_mist)
+
+	## Alive rectangular fill — opaque 256×448 loop that covers the whole aperture.
+	_alive_fill = AnimatedSprite2D.new()
+	_alive_fill.name = "AlivePortalFill"
+	_alive_fill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_alive_fill.centered = false
+	_alive_fill.position = Vector2.ZERO
+	_alive_fill.z_index = 2
+	_alive_fill.visible = false
+	var fill_rels: Array = []
+	for i in 6:
+		fill_rels.append("overlays/rest_portal_fill_crystal_f%d.png" % i)
+	_alive_fill.sprite_frames = KIT.frames(fill_rels, "fill", ALIVE_FILL_FPS, true)
+	add_child(_alive_fill)
 
 	_void = TextureRect.new()
 	_void.name = "Void"
@@ -246,6 +269,8 @@ func _apply_biome_look() -> void:
 		_mist.position = size * 0.5 + Vector2(0, size.y * 0.18)
 		_mist.emission_rect_extents = Vector2(maxi(24.0, size.x * 0.22), 10.0)
 	if alive:
+		## Rectangular crystal fill owns the aperture. Spiral still emits under it
+		## (selftests + hot ramp); the opaque fill covers the posts-to-posts hole.
 		_spiral.visible = true
 		_spiral.amount = maxi(1, IDLE_AMOUNT)
 		_spiral.speed_scale = IDLE_SPEED
@@ -258,13 +283,18 @@ func _apply_biome_look() -> void:
 		if _dead_mist:
 			_dead_mist.visible = false
 			_dead_mist.stop()
+		if _alive_fill:
+			_alive_fill.visible = true
+			if _alive_fill.sprite_frames and _alive_fill.sprite_frames.get_frame_count("fill") > 0:
+				_alive_fill.play("fill")
+		## Void/core stay under the fill for hot bloom; not visible through opaque frames.
 		if _void:
 			_void.visible = true
 		if _core:
 			_core.visible = true
 		modulate = Color(1, 1, 1, 1)
 	else:
-		## Dead: portal_dead plate + mist loop. No particle swirl.
+		## Dead: portal_dead plate + mist loop. No particle swirl / alive fill.
 		_spiral.emitting = false
 		_spiral.visible = false
 		if _mist:
@@ -272,6 +302,9 @@ func _apply_biome_look() -> void:
 			## the visible mist is the 6-frame sprite loop.
 			_mist.visible = false
 			_mist.emitting = false
+		if _alive_fill:
+			_alive_fill.visible = false
+			_alive_fill.stop()
 		if _dead_plate:
 			_dead_plate.visible = true
 		if _dead_mist:
@@ -300,6 +333,9 @@ func _apply_hot_visual(on: bool, instant: bool) -> void:
 		if _mist:
 			_mist.visible = false
 			_mist.emitting = false
+		if _alive_fill:
+			_alive_fill.visible = false
+			_alive_fill.stop()
 		if _dead_plate:
 			_dead_plate.visible = true
 		if _dead_mist:
@@ -308,6 +344,11 @@ func _apply_hot_visual(on: bool, instant: bool) -> void:
 					and not _dead_mist.is_playing():
 				_dead_mist.play("mist")
 		return
+	if _alive_fill:
+		_alive_fill.visible = true
+		if _alive_fill.sprite_frames and _alive_fill.sprite_frames.get_frame_count("fill") > 0 \
+				and not _alive_fill.is_playing():
+			_alive_fill.play("fill")
 	var target_speed: float = IDLE_SPEED * HOT_SPEED_MULT if on else IDLE_SPEED
 	var target_amount: int = HOT_AMOUNT if on else IDLE_AMOUNT
 	var core_a: float = 1.0 if on else 0.70
