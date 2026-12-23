@@ -130,13 +130,15 @@ func _check_assets(rows: Array, failed: bool) -> bool:
 func _check_title_api(rows: Array, failed: bool) -> bool:
 	var host: Window = get_root()
 	var title: Control = TITLE_SCENE.instantiate() as Control
+	## Hold logo at rest y=22 (entrance uses TRANS_BACK and briefly overshoots).
+	title.set("reduce_motion", true)
 	host.add_child(title)
 	await process_frame
 	await process_frame
 
 	title.call("set_options", [&"continue", &"settings", &"feedback"])
 	await process_frame
-	## No solid BackdropFloor band — MJ title plate fills the full title rect.
+	## No solid BackdropFloor band — Kettle Hill plate fills the full title rect.
 	var floor_band: Node = title.find_child("BackdropFloor", true, false)
 	failed = _check(rows, failed, "backdrop.no_floor_band", floor_band == null, "") or failed
 	var backdrop: TextureRect = title.find_child("Backdrop", true, false) as TextureRect
@@ -147,13 +149,28 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 		var tex_path := ""
 		if backdrop.texture != null:
 			tex_path = str(backdrop.texture.resource_path)
-		failed = _check(rows, failed, "backdrop.mj_title",
-			tex_path.ends_with("mj_v2/title/bg_title.png"), tex_path) or failed
+		failed = _check(rows, failed, "backdrop.kettle_hill",
+			tex_path.ends_with("ui/title/bg_title_kettle_hill.png"), tex_path) or failed
 		var br: Rect2 = backdrop.get_rect()
 		failed = _check(rows, failed, "backdrop.full_rect",
 			absf(br.position.x) <= 1.0 and absf(br.position.y) <= 1.0
 			and absf(br.size.x - title.size.x) <= 2.0 and absf(br.size.y - title.size.y) <= 2.0,
 			"bg=%s title=%s" % [str(br), str(title.size)]) or failed
+	var dim: ColorRect = title.find_child("Dim", true, false) as ColorRect
+	failed = _check(rows, failed, "backdrop.dim_light",
+		dim != null and dim.color.a >= 0.0 and dim.color.a <= 0.15, str(dim.color.a if dim else -1)) or failed
+	var logo: TextureRect = title.find_child("TitleWord", true, false) as TextureRect
+	failed = _check(rows, failed, "logo.exists", logo != null, "") or failed
+	if logo != null:
+		var logo_path := str(logo.texture.resource_path) if logo.texture != null else ""
+		failed = _check(rows, failed, "logo.wheel",
+			logo_path.ends_with("ui/title/logo_spinheritance_wheel.png"), logo_path) or failed
+		failed = _check(rows, failed, "logo.rect",
+			absf(logo.position.x - 480.0) <= 1.0 and absf(logo.position.y - 22.0) <= 1.0
+			and absf(logo.size.x - 720.0) <= 1.0 and absf(logo.size.y - 152.0) <= 1.0,
+			str(logo.position) + " " + str(logo.size)) or failed
+		failed = _check(rows, failed, "logo.nearest",
+			logo.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, str(logo.texture_filter)) or failed
 	var visible_rows := 0
 	for i in range(3):
 		var row: Control = title.find_child("Row_%d" % i, true, false) as Control
