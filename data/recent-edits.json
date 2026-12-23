@@ -6,7 +6,7 @@
 		"item:arrow_head": 1792510000,
 		"item:bag_of_holding": 1792479000,
 		"item:bag_of_marbles": 1792478000,
-		"item:ball_and_chain": 1794134162.0322,
+		"item:ball_and_chain": 1797998613,
 		"item:big_boulder": 1797620799.56136,
 		"item:big_shard": 1797655564.80412,
 		"item:blight_flight": 1797653858.23221,
@@ -216,5 +216,5 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-22T20:38:51"
+	"updated": "2026-12-23T04:03:33"
 }

@@ -4403,7 +4403,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "ball_and_chain",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-22",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4431,6 +4431,12 @@
 			"ops": {
 				"kind": "chain_flee"
 			},
+			"pending_fields": {
+				"tier": {
+					"from": 1,
+					"to": 2
+				}
+			},
 			"poc": false,
 			"pool": 5,
 			"priority": 2,
@@ -4439,7 +4445,7 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1,
+			"tier": 2,
 			"type": "I"
 		},
 		{

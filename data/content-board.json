@@ -3308,7 +3308,8 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "ball_and_chain",
-			"locked_at": "2026-12-18",
+			"kind": "item",
+			"locked_at": "2026-12-22",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3336,6 +3337,12 @@
 			"ops": {
 				"kind": "chain_flee"
 			},
+			"pending_fields": {
+				"tier": {
+					"from": 1,
+					"to": 2
+				}
+			},
 			"pool": 5,
 			"priority": 2,
 			"rarity": "uncommon",
@@ -3343,7 +3350,7 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1
+			"tier": 2
 		},
 		{
 			"ability": "The 5th Item you Discard is copied back into your hand, then Discard this",
