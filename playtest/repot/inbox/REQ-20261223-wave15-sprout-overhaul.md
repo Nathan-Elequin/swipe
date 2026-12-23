@@ -2,7 +2,7 @@
 id: REQ-20261223-wave15-sprout-overhaul
 status: open
 priority: high
-tip_sha: 262549383
+tip_sha: 017d97912
 branch: art/wave1-5-sprout-overhaul
 created: 2026-12-23T08:15:00Z
 created_by: cursor-cloud
