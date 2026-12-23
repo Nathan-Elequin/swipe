@@ -22,6 +22,9 @@ const ROLL_W := 14.0
 ## Off the right edge of the 1680 wide screen.
 const AWAY_X := 1700.0
 const SPARKS := 9
+## The bar is four stretches with a checkpoint at the end of each, and small ticks between.
+const LEGS := 4
+const TICKS_PER_LEG := 5
 
 ## Where each place keeps it. "off" is out of sight.
 const DOCKS := {
@@ -46,6 +49,8 @@ var _dock: String = "off"
 var _tw: Tween
 var _sparks: Array = [] ## {from, to, bend, t0, dur}
 var _clock: float = 0.0
+## How far each checkpoint's pop has to go, 1 to 0.
+var _pops: Array = [0.0, 0.0, 0.0, 0.0]
 
 
 func setup() -> void:
@@ -137,13 +142,15 @@ func go(where: String, instant: bool = false) -> void:
 
 
 ## Points came in: sparks from where they were earned, then the bar grows to `s`.
-## `note` is called as the sparks land.
-func tick(s: Dictionary, from: Vector2, note: Callable) -> void:
+## `note` is called as the sparks land, `checkpoint` (with 1 to 4) as each quarter is passed.
+func tick(s: Dictionary, from: Vector2, note: Callable, checkpoint: Callable = Callable()) -> void:
 	var before: float = _shown_share
 	show_state(s, false)
 	if JUICE.reduce_motion_enabled(self):
 		_shown_share = _share
 		note.call()
+		if checkpoint.is_valid() and legs_done(_share) > legs_done(before):
+			checkpoint.call(legs_done(_share))
 		queue_redraw()
 		await _wait(0.5)
 		return
@@ -163,12 +170,24 @@ func tick(s: Dictionary, from: Vector2, note: Callable) -> void:
 	note.call()
 	_glow = 1.0
 	var tw: Tween = _tween()
-	tw.tween_property(self, "_shown_share", _share, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await _wait(0.45)
+	tw.tween_method(func(v: float) -> void:
+		var was: int = legs_done(_shown_share)
+		_shown_share = v
+		for leg in range(was + 1, legs_done(v) + 1):
+			_pops[leg - 1] = 1.0
+			if checkpoint.is_valid():
+				checkpoint.call(leg)
+	, before, _share, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await _wait(0.47)
 	_shown_share = _share
 	if _share >= 1.0:
 		_seal_kick = 1.0
 		await _wait(0.35)
+
+
+## Checkpoints passed at `share` of the way, 0 to 4.
+static func legs_done(share: float) -> int:
+	return clampi(int(floor(share * LEGS + 0.0001)), 0, LEGS)
 
 
 func _tween() -> Tween:
@@ -192,6 +211,9 @@ func _process(_delta: float) -> void:
 	var live: bool = _glow > 0.0 or _seal_kick > 0.0 or not _sparks.is_empty() or _shown_share != _share
 	_glow = maxf(0.0, _glow - step * 1.8)
 	_seal_kick = maxf(0.0, _seal_kick - step * 2.2)
+	for i in LEGS:
+		live = live or _pops[i] > 0.0
+		_pops[i] = maxf(0.0, _pops[i] - step * 2.4)
 	_sparks = _sparks.filter(func(p): return _clock < float(p.t0) + float(p.dur))
 	if live:
 		queue_redraw()
@@ -220,6 +242,7 @@ func _draw() -> void:
 	if fill.size.x > 0.5:
 		draw_rect(fill, GOLD.lerp(GOLD_HOT, _glow))
 		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 5)), GOLD_HOT)
+	_draw_track(bar)
 	if not _done:
 		_draw_next(bar)
 	for p in _sparks:
@@ -231,6 +254,33 @@ func _draw() -> void:
 		var px: float = lerpf(10.0, 5.0, t)
 		draw_rect(Rect2(at - Vector2(px, px) * 0.5, Vector2(px, px)), GOLD)
 		draw_rect(Rect2(at - Vector2(px, px) * 0.25, Vector2(px, px) * 0.5), GOLD_HOT)
+
+
+## Small ticks along the bar, and a stud at each checkpoint that turns gold once passed.
+func _draw_track(bar: Rect2) -> void:
+	var many: int = LEGS * TICKS_PER_LEG
+	for i in range(1, many):
+		if i % TICKS_PER_LEG == 0:
+			continue
+		var x: float = roundf(bar.position.x + bar.size.x * i / float(many))
+		draw_rect(Rect2(x - 1.0, bar.end.y - 6.0, 2.0, 6.0), Color(EDGE, 0.55))
+	var share: float = 1.0 if _done else _shown_share
+	for leg in range(1, LEGS + 1):
+		## The last checkpoint is the wax seal itself, while there is one.
+		if leg == LEGS and not _done:
+			continue
+		var at := Vector2(roundf(bar.position.x + bar.size.x * leg / float(LEGS)), bar.get_center().y)
+		draw_rect(Rect2(at.x - 1.5, bar.position.y, 3.0, bar.size.y), EDGE)
+		var on: bool = legs_done(share) >= leg
+		var r: float = 8.0 * (1.0 + 0.9 * sin(PI * float(_pops[leg - 1])))
+		_stud(at, r + 3.0, EDGE)
+		_stud(at, r, GOLD_HOT if on else TROUGH.lightened(0.25))
+		if on:
+			_stud(at, r * 0.5, GOLD)
+
+
+func _stud(at: Vector2, r: float, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), col)
 
 
 ## The wax seal at the end of the bar, and the outlines of what it holds.

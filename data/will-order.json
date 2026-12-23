@@ -3,9 +3,9 @@
   "sets": {
     "b2": {
       "items": [
-        "medallion",
         "helmet",
         "bloody_gauntlets",
+        "medallion",
         "shuriken",
         "hex",
         "signpost",

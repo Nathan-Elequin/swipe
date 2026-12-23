@@ -190,24 +190,58 @@ func _sec_rest() -> void:
 
 
 func _sec_unlock() -> void:
-	await _to_rest(false)
-	await _wait(10)
+	await _clear_title()
+	cab.visible = false
+	main._campaign.rules["will"]["on"] = true
 	var plan: Array = main._will_plan()
+	print("first three: ", plan[0].items, plan[1].items, plan[2].items)
 	main._will_show_notch(plan[0])
-	for i in 14:
-		await _wait(16)
+	for i in 12:
+		await _wait(13)
 		await shot("unlock_01_%02d" % i)
+	for s in main.will_card._slots:
+		s.read(true)
+	await _wait(3)
+	await shot("unlock_01_read")
 	main.will_card.close_card()
 	await _wait(40)
 	var gold: Dictionary = {}
+	var big: Dictionary = plan[0]
 	for n in plan:
-		if str(n["opens"]) != "":
+		if str(n["opens"]) != "" and gold.is_empty():
 			gold = n
-			break
+		if n["items"].size() + n["monsters"].size() > big["items"].size() + big["monsters"].size():
+			big = n
 	main._will_show_notch(gold)
-	await _wait(400)
+	await _wait(260)
 	await shot("unlock_02_gold")
 	main.will_card.close_card()
+	await _wait(40)
+	main._will_show_notch(big)
+	await _wait(30)
+	main.will_card._finish_reveal()
+	await _wait(30)
+	await shot("unlock_03_most")
+
+
+func _sec_flip() -> void:
+	await _to_rest(false)
+	main.rope_exit.hide_exit()
+	main.phase = "ready"
+	main._outing.will.points = 6
+	main._will_seen = 1
+	main._refresh()
+	main._will_note("beaten", 0)
+	main._will_tick_soon()
+	for i in 6:
+		await _wait(14)
+		await shot("flip_0_%d" % i)
+	await _wait(60)
+	main._outing.will.points = 9
+	main._will_tick_soon()
+	for i in 24:
+		await _wait(13)
+		await shot("flip_1_%02d" % i)
 
 
 func _sec_settings() -> void:

@@ -49,6 +49,7 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const WILL_TALLY := preload("res://scripts/will_tally.gd")
 const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
 const WILL_CARD := preload("res://scripts/ui/will_reveal_card.gd")
+const WILL_FLIP := preload("res://scripts/ui/will_flip.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const RUN_LEAVE_GUARD := preload("res://scripts/run_leave_guard.gd")
@@ -12143,6 +12144,7 @@ func _will_note(source: String, points: int) -> void:
 
 var will_strip
 var will_card
+var will_flip
 ## Points the scroll has already shown.
 var _will_seen: int = 0
 ## Notes played since the last rest room; each one is higher.
@@ -12247,7 +12249,9 @@ func _will_tick_when_still() -> void:
 	var strip = _will_scroll()
 	strip.show_state(_will_face(_will_seen))
 	strip.go("endless" if _endless_run() else "fight")
+	var was: int = _will_seen
 	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
+	await _will_flip_due(was)
 	await _will_pause(1.0)
 	_will_busy = false
 	if phase != "rest" and strip.dock() != "cabin":
@@ -12260,7 +12264,7 @@ func _will_tick_when_still() -> void:
 func _will_tick(from: Vector2) -> void:
 	var now: int = int(_will_now().get("points", 0))
 	if now > _will_seen:
-		await _will_scroll().tick(_will_face(now), from, _will_chime)
+		await _will_scroll().tick(_will_face(now), from, _will_chime, _will_checkpoint)
 	_will_seen = now
 
 
@@ -12268,6 +12272,44 @@ func _will_chime() -> void:
 	_will_notes += 1
 	if sfx:
 		sfx.play("board_light_chime_%d" % mini(_will_notes, 5), -9.0, 1.0 + 0.06 * clampi(_will_notes - 5, 0, 6))
+
+
+## A quarter of the bar passed: a peg clicks home, higher each time.
+func _will_checkpoint(leg: int) -> void:
+	if sfx:
+		sfx.play("board_badge_pop", -8.0, 0.92 + 0.1 * leg)
+
+
+## A notch reached in the middle of a run: its first item and monster turn over in front of
+## the wheel and run off. Only a taste: the rest room or the cabin opens the real thing.
+func _will_flip_due(from_points: int) -> void:
+	var plan: Array = _will_plan()
+	var hit := {}
+	for i in range(int(_will_now().get("shown", 0)), plan.size()):
+		var at: int = int(plan[i]["at"])
+		if at > from_points and at <= _will_seen:
+			hit = plan[i]
+			break
+	if hit.is_empty() or phase == "rest" or phase == "defeat" or not in_delve:
+		return
+	if will_flip == null:
+		will_flip = WILL_FLIP.new()
+		add_child(will_flip)
+	var item := {}
+	if not (hit["items"] as Array).is_empty():
+		var id := str(hit["items"][0])
+		var card: Dictionary = items_by_id.get(id, {})
+		item = {"name": _title_case(str(card.get("name", id))), "tex": tex_by_item.get(id, null), "rank": int(card.get("tier", 1))}
+	var monster := {}
+	if not (hit["monsters"] as Array).is_empty():
+		monster = _monster_brief(str(hit["monsters"][0]))
+	will_flip.play(item, monster, _will_cue)
+	## Walking into the rest room, falling or giving up ends it at once.
+	while will_flip.playing():
+		if not is_inside_tree() or not in_delve or phase == "rest" or phase == "defeat":
+			will_flip.stop()
+			return
+		await get_tree().process_frame
 
 
 func _will_cue(id: String) -> void:
@@ -12317,6 +12359,18 @@ func _will_turn_over(here: Callable) -> void:
 		_will_scroll().show_state(_will_face(_will_seen))
 
 
+## The item's own draft card, for looking at: its rank's colours, full words, no clicks.
+func _will_item_card(id: String) -> Control:
+	var it: Dictionary = _make_item(id)
+	var card: Control = _spawn_item_card(it, false)
+	_dress_showcase_card(card, it, false, int(items_by_id.get(id, {}).get("tier", 1)))
+	if card.has_method("set_new_star"):
+		card.set_new_star(false) ## the unlock screen pins its own
+	if card.has_method("lock_flight_look"):
+		card.lock_flight_look()
+	return card
+
+
 func _will_show_notch(notch: Dictionary) -> void:
 	if will_card == null:
 		will_card = WILL_CARD.new()
@@ -12326,14 +12380,14 @@ func _will_show_notch(notch: Dictionary) -> void:
 	for id in notch["items"]:
 		var card: Dictionary = items_by_id.get(str(id), {})
 		var item_name: String = _title_case(str(card.get("name", id)))
-		cards.append({"name": item_name, "line": str(card.get("ability", "")), "tex": tex_by_item.get(str(id), null), "rank": int(card.get("tier", 1))})
+		cards.append({"kind": "item", "name": item_name, "line": str(card.get("ability", "")), "tex": tex_by_item.get(str(id), null), "rank": int(card.get("tier", 1)), "node": _will_item_card(str(id))})
 		names["item"].append(item_name)
 	for id in notch["monsters"]:
 		var b: Dictionary = _monster_brief(str(id))
 		if b.is_empty():
 			continue
 		b["line"] = str(monsters_by_id[str(id)].get("ability", b["line"])).trim_prefix("---")
-		b["stats"] = PLAYER_COPY.fill("will.reveal.stats", {"hp": b["hp"], "attack": b["atk"]}, "{hp} HP, {attack} Attack")
+		b["kind"] = "monster"
 		cards.append(b)
 		names["boss" if int(b["rank"]) >= MOMENT_RULES.BOSS_RANK else "monster"].append(b["name"])
 	var where: PackedStringArray = []

@@ -4218,7 +4218,7 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.title",
-			"text": "Something new in the mountain",
+			"text": "The dungeon grows more dangerous",
 			"where": "Title of the card that turns over a new item and a new monster"
 		},
 		{
@@ -11089,6 +11089,20 @@
 			"text": "Off: nothing is sent unless you write Feedback yourself.",
 			"where": "Settings Play data status",
 			"draft": true
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.monsters",
+			"text": "Monsters",
+			"where": "Unlock screen, heading over the new monsters"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.items",
+			"text": "Items",
+			"where": "Unlock screen, heading over the new items"
 		},
 		{
 			"cat": "Settings",
