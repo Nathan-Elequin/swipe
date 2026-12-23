@@ -87,7 +87,8 @@ func _boot() -> void:
 	main._coach_last_hint_spin = -100
 	first = await _take_hit_and_watch()
 	if first == "nib":
-		_check("it is the New! line", str(main._run_lesson_dialog._full).find("New!") >= 0)
+		## B1-42: lesson copy no longer says "New!"; match Survive / collection wording.
+		_check("it is the New! line", _is_new_mark_line(str(main._run_lesson_dialog._full)))
 		await _expect_held("the New! lesson")
 		await _finish_talk_and_expect_spin("the New! lesson")
 	else:
@@ -116,9 +117,9 @@ func _boot() -> void:
 	for i in 30:
 		await process_frame
 	dlg = main._run_lesson_dialog
-	_check("the New! lesson opens the dungeon", dlg != null and dlg.is_open() and str(dlg._full).find("New!") >= 0)
+	_check("the New! lesson opens the dungeon", dlg != null and dlg.is_open() and _is_new_mark_line(str(dlg._full)))
 	var guard := 0
-	while dlg != null and dlg.is_open() and str(dlg._full).find("New!") >= 0 and guard < 6:
+	while dlg != null and dlg.is_open() and _is_new_mark_line(str(dlg._full)) and guard < 6:
 		guard += 1
 		dlg.advance()
 		for i in 6:
@@ -132,6 +133,11 @@ func _boot() -> void:
 	_check("then the skipper's basics follow, before any Spin", basics and str(main.phase) == "ready" and not bool(main._spin_inflight))
 	_check("the New! mark stays up afterwards, as it always has", bool(main._lesson_new_mark_queued))
 	_done()
+
+
+func _is_new_mark_line(text: String) -> bool:
+	## Matches B1-42 Survive/collection copy and any older "New!" phrasing still in a branch.
+	return text.find("Survive") >= 0 or text.find("collection") >= 0 or text.find("New!") >= 0
 
 
 func _stage() -> void:

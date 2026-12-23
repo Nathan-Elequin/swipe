@@ -1485,6 +1485,12 @@
 			"where": "Button on an item offer that swaps both items for a fresh pair (key R). {n} is Rerolls left"
 		},
 		{
+			"cat": "Combat",
+			"key": "challenge.reroll_short",
+			"text": "Reroll",
+			"where": "Word on the round Reroll button of an item offer; the count sits on its badge"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.safe",
@@ -4296,8 +4302,15 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.new_mark",
-			"text": "See that 'New!' mark? We haven't brought one of those home yet. Make it back with it, and we'll add it to the collection.",
+			"text": "Survive without using this item, and we'll add it to the collection.",
 			"where": "First campaign ready beat with a real hotbar New! badge visible (not tutorial, not peg twinkle)"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
+			"key": "combat.new_mark.tip",
+			"text": "Survive without using this item, and we'll add it to the collection.",
+			"where": "Hover tooltip on the hotbar New! star"
 		},
 		{
 			"cat": "Nib",
@@ -5567,22 +5580,50 @@
 			"cat": "Rules",
 			"draft": true,
 			"key": "rules.home",
-			"text": "Climb home from a rest room and every item in your hand comes with you.",
+			"text": "Climb home: keep your hand.",
 			"where": "Rules card, The basics: climbing home"
 		},
 		{
 			"cat": "Rules",
 			"draft": true,
 			"key": "rules.deeper",
-			"text": "Go deeper and your whole hand goes in the soup pot. Grandpa's Lantern stays.",
+			"text": "Go deeper: hand goes in the soup. Lantern stays.",
 			"where": "Rules card, The basics: going deeper"
 		},
 		{
 			"cat": "Rules",
 			"draft": true,
 			"key": "rules.fall",
-			"text": "Fall in a fight and the items in your hand are lost.",
+			"text": "Fall: lose your hand.",
 			"where": "Rules card, The basics: falling in a fight"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.kw.core",
+			"text": "Core",
+			"where": "Rules card Keywords filter"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.kw.items",
+			"text": "Items",
+			"where": "Rules card Keywords filter"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.kw.monsters",
+			"text": "Monsters",
+			"where": "Rules card Keywords filter"
+		},
+		{
+			"cat": "Rules",
+			"draft": true,
+			"key": "rules.kw.az",
+			"text": "A→Z",
+			"where": "Rules card Keywords A→Z toggle"
 		},
 		{
 			"cat": "Extract",
@@ -10405,7 +10446,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.loot_reroll",
-			"text": "Bigger monsters carry better loot. Don't fancy either one? Reroll deals you a fresh pair. You don't get many, so spend them where it counts.",
+			"text": "When a monster enters, you get new loot! You may [reroll] reroll if you don't like what you see, but these are rare, so spend them wisely.",
 			"where": "Nib, first item offer that has a Reroll"
 		},
 		{

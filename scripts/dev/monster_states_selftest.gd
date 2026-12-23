@@ -24,9 +24,10 @@ func _init() -> void:
 	_check("a kissed Wraith is just a Wraith", _k({"card_id": "wraith", "kiss_lifelink": true}) == "")
 	_check("Commander fled once", _k({"card_id": "commander", "fled_once": true}) == "fled_once")
 	_check("Blood Diamond immune", _k({"card_id": "blood_diamond", "immune_badge": true}) == "immune")
-	_check("Berserker fired up", _k({"card_id": "berserker", "rage_fire": true}) == "fired_up")
+	## Wave 1: Berserker no longer adds a "Fired up" line.
+	_check("Berserker fired up says nothing extra", _k({"card_id": "berserker", "rage_fire": true}) == "")
 	_check("beside a Commander", _k({"card_id": "golem", "cmd_buff": true}) == "commanded")
-	_check("plate order", _k({"card_id": "berserker", "rage_fire": true, "cmd_buff": true, "kiss_lifelink": true}, {"noped": true}) == "noped,kissed,fired_up,commanded")
+	_check("plate order", _k({"card_id": "berserker", "rage_fire": true, "cmd_buff": true, "kiss_lifelink": true}, {"noped": true}) == "noped,kissed,commanded")
 	_check("lines match keys", S.lines_for({"card_id": "golem", "cmd_buff": true}).size() == 1)
 	print("MONSTER_STATES_FAIL" if failed else "MONSTER_STATES_OK")
 	quit(1 if failed else 0)

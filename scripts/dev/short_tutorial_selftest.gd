@@ -74,9 +74,10 @@ func _init() -> void:
 	f["spins"] = 2
 	_check("quiet for a fight", COACH.due(f) == "")
 	f["spins"] = 3
-	_check("then Moves", COACH.due(f) == "late_moves")
+	## The Move arrow explainer is retired (Wave 1), so nothing comes next on its own.
+	_check("no Moves lesson any more", COACH.due(f) == "")
 	f["boss_on_wheel"] = true
-	_check("a Boss on the wheel comes first", COACH.due(f) == "late_boss")
+	_check("a Boss on the wheel comes next", COACH.due(f) == "late_boss")
 	f["said"] = {"late_chain": true, "late_boss": true, "late_moves": true}
 	f["spins"] = 40
 	f["last_hint_spin"] = 3
@@ -86,7 +87,7 @@ func _init() -> void:
 	f["spins"] = 3
 	f["moved"] = true
 	_check("a full-tutorial player gets none of the late lessons", COACH.due(f) == "")
-	for h in ["late_chain", "late_boss", "late_moves"]:
+	for h in ["late_chain", "late_boss"]:
 		for k in COACH.keys(h):
 			_check("late lesson fits Nib's box: " + k, COACH.fallback(k).length() > 20 and COACH.fallback(k).length() <= 150)
 	_boot.call_deferred()

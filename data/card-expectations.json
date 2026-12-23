@@ -453,7 +453,7 @@
 		},
 		{
 			"card": "lollipop",
-			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
 				"hp": 1,
 				"blk": 0,
@@ -474,7 +474,7 @@
 		{
 			"card": "lollipop",
 			"name": "heal ignores Block",
-			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
 				"hp": 1,
 				"blk": 4,
@@ -496,7 +496,7 @@
 		{
 			"card": "lollipop",
 			"name": "equal still spent",
-			"says": "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.",
+			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
 				"hp": 6,
 				"blk": 0,

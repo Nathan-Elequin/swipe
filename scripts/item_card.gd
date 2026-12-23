@@ -2127,7 +2127,8 @@ func set_new_star(on: bool) -> void:
 		_new_star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_new_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_new_star.stretch_mode = TextureRect.STRETCH_SCALE
-		_new_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## STOP so the New! hover tip works; holder still ignores so empty chrome passes through.
+		_new_star.mouse_filter = Control.MOUSE_FILTER_STOP
 		## Above unplayable hatch (z 12) so the corner mark stays readable.
 		_new_star.z_index = 14
 		var tex: Texture2D = null
@@ -2144,12 +2145,25 @@ func set_new_star(on: bool) -> void:
 			old_parent.remove_child(_new_star)
 		host.add_child(_new_star)
 	_new_star.visible = _new_star.texture != null
+	if _new_star.visible:
+		_new_star.mouse_filter = Control.MOUSE_FILTER_STOP
+		_new_star.tooltip_text = COPY.text(
+			"combat.new_mark.tip",
+			"Survive without using this item, and we'll add it to the collection."
+		)
 	_place_new_star()
 	if _new_star.texture == null:
 		## Last-ditch glyph — never Tier/ATK text.
 		var host_w: float = SHOW_W if _showcase else (size.x if size.x > 8.0 else CARD_W)
 		if _cabinet_badge == null or not _cabinet_badge.visible:
-			set_cabinet_badge(true, "*", "")
+			set_cabinet_badge(
+				true,
+				"*",
+				COPY.text(
+					"combat.new_mark.tip",
+					"Survive without using this item, and we'll add it to the collection."
+				)
+			)
 			if _cabinet_badge:
 				_cabinet_badge.position = Vector2(host_w - 16.0, 2.0)
 

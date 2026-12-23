@@ -956,6 +956,20 @@ func _make_monster_sprite(tex: Texture2D, tier: int = 1) -> TextureRect:
 	tr.size = native
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	## Drop shadow: a dark copy of the sprite just below and behind it, so the incoming
+	## monster reads as floating over its seat rather than pasted on the board.
+	var sh := TextureRect.new()
+	sh.name = "DropShadow"
+	sh.texture = tex
+	sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sh.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sh.size = native
+	sh.position = Vector2(native.x * 0.04, native.y * 0.07)
+	sh.modulate = Color(0, 0, 0, 0.42)
+	sh.show_behind_parent = true
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.add_child(sh)
 	return tr
 
 
@@ -1118,20 +1132,9 @@ func _compute_hang_pose(seat_global: Vector2) -> void:
 		return
 	if _avoid_rect.size.x <= 1.0:
 		return
-	## Keep the overhead sprite clear of the right-hand draft panel.
-	for _i in 16:
-		var sw: float = _monster.size.x * _hang_sc
-		var sh: float = _monster.size.y * _hang_sc
-		var rect := Rect2(_hang_center - Vector2(sw, sh) * 0.5, Vector2(sw, sh))
-		if not rect.intersects(_avoid_rect):
-			return
-		var hub: Vector2 = _wheel_center
-		if hub == Vector2.ZERO:
-			hub = seat_global + Vector2(-120.0, 160.0)
-		var dir: Vector2 = (hub - _hang_center)
-		if dir.length_squared() < 1.0:
-			dir = Vector2(-1.0, 0.2)
-		_hang_center += dir.normalized() * 14.0
+	## Wave 1: the incoming monster stays centred over its own seat. To keep clear of the
+	## draft panel it first shrinks a little, then only slides straight down toward the
+	## seat; it never drifts sideways off its slot.
 	var guard: int = 0
 	while guard < 10 and _hang_sc > _mon_sc_land * HANG_SCALE_MIN_MUL:
 		guard += 1
@@ -1141,6 +1144,13 @@ func _compute_hang_pose(seat_global: Vector2) -> void:
 		if not rect2.intersects(_avoid_rect):
 			return
 		_hang_sc *= 0.92
+	for _i in 8:
+		var sw: float = _monster.size.x * _hang_sc
+		var sh: float = _monster.size.y * _hang_sc
+		var rect := Rect2(_hang_center - Vector2(sw, sh) * 0.5, Vector2(sw, sh))
+		if not rect.intersects(_avoid_rect) or _hang_center.y >= seat_global.y:
+			return
+		_hang_center.y = minf(seat_global.y, _hang_center.y + 6.0)
 
 
 func _place_hang_pose(enable_hit: bool) -> void:

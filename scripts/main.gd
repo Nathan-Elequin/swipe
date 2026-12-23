@@ -2027,7 +2027,7 @@ func _build_ui() -> void:
 	if _authoring():
 		_build_dev_panel()
 
-	log_btn = _pill("Log", Color("2a2622"), Color("6a5f52"), _toggle_log)
+	log_btn = _pill("Log [L]", Color("2a2622"), Color("6a5f52"), _toggle_log)
 	log_btn.custom_minimum_size = Vector2(88, VIEW_FRAME.TOUCH_MIN)
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
@@ -5420,7 +5420,7 @@ func _on_run_lesson_line_changed(line_index: int) -> void:
 	_clear_run_lesson_pointer()
 
 
-func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false, fallbacks: Dictionary = {}) -> void:
+func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = false, fallbacks: Dictionary = {}, dock_left: bool = false) -> void:
 	## Lightweight aside for ready-phase lessons. Does not pause the SceneTree.
 	if keys.is_empty():
 		return
@@ -5436,9 +5436,14 @@ func _say_run_lesson(keys: Array, point_at: Control = null, lift_hotbar: bool = 
 		if _run_lesson_dialog.has_signal("line_changed") and not _run_lesson_dialog.line_changed.is_connected(_on_run_lesson_line_changed):
 			_run_lesson_dialog.line_changed.connect(_on_run_lesson_line_changed)
 	## Small box at the right side, like the tutorial's, so it never covers the wheel or hand.
+	## dock_left: the loot pick fills the right side, so that lesson sits bottom-left,
+	## lifted above the hand, and never over the offered items.
 	var side: bool = _run_lesson_dialog.has_method("set_side_dock")
 	if side:
-		_run_lesson_dialog.set_side_dock(true)
+		_run_lesson_dialog.set_side_dock(not dock_left)
+	if dock_left:
+		side = false
+		lift_hotbar = true
 	_run_lesson_dialog.say(keys, [], {}, fallbacks)
 	if lift_hotbar or point_at != null:
 		## Hotbar rect is wrong on the first frame after a refresh — wait, then lift.
@@ -8345,7 +8350,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
 		var charges := _campaign_rerolls() if reroll_ok else 0
 		if delve_draft_ui.has_method("set_reroll"):
-			delve_draft_ui.set_reroll(charges > 0, PLAYER_COPY.fill("challenge.reroll", {"n": charges}, "Reroll (%s left)" % charges))
+			delve_draft_ui.set_reroll(charges > 0, PLAYER_COPY.fill("challenge.reroll", {"n": charges}, "Reroll (%s left)" % charges), charges)
 		_sync_loot_pips()
 		var last_loot: bool = delve_deck.is_empty() and draft_action != "delve_pick"
 		if draft_action == "delve_pick":
@@ -8359,7 +8364,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 		## Not awaited, like the other run lessons: the offer never waits on Nib.
 		if reroll_ok and charges > 0 and not _qa_instant() and _run_lesson_unseen("nib.lesson.loot_reroll"):
 			_mark_run_lesson_seen("nib.lesson.loot_reroll")
-			_say_run_lesson(["nib.lesson.loot_reroll"])
+			_say_run_lesson(["nib.lesson.loot_reroll"], null, true, {}, true)
 		if is_inside_tree():
 			await get_tree().process_frame
 		if seq != _mill_seq:
@@ -10969,6 +10974,38 @@ func _shadow_look_id(s: Dictionary) -> String:
 	return oid
 
 
+## Wave 1 (B1-35): a Spin onto a monster (Juggernaut, Ogre...) could leave its callout and
+## sprite missing until a Move and an Undo. Shortly after landing, check once more that
+## the monster we face is on screen with its callout, and put it back if anything (a
+## late fade, a walk, a closed pick) took it away. Never fights an animation in flight.
+func _land_callout_watchdog(index: int, seq: int) -> void:
+	for wait_s in [0.35, 1.1]:
+		if not is_inside_tree():
+			return
+		await get_tree().create_timer(wait_s, false).timeout
+		if seq != _mill_seq or facing_index != index or phase != "fighting" or in_tutorial:
+			return
+		if _choice_covering() or _walker_busy or _spin_holds_fight_art():
+			continue
+		if combat_stage == null or combat_stage.busy:
+			continue
+		var pi: int = _fight_portrait_index()
+		var m: Dictionary = wheel[pi] if pi >= 0 and pi < wheel.size() else {}
+		if str(m.get("kind", "")) != "monster":
+			return
+		var sprite_ok: bool = combat_stage.visible and combat_stage.modulate.a > 0.5 and combat_stage.card_id == str(m.get("card_id", ""))
+		var plate_ok: bool = face_box != null and face_box.visible
+		if sprite_ok and plate_ok:
+			continue
+		combat_stage.modulate.a = 1.0
+		if not sprite_ok:
+			_stage_show(m)
+			_tune_combat_stage()
+		_fight_art_sig = ""
+		_refresh_face()
+		_place_fight_art(true)
+
+
 func _stage_show(s: Dictionary) -> void:
 	if combat_stage == null or s.is_empty():
 		return
@@ -11485,7 +11522,10 @@ func _maybe_boss_rule_banner() -> void:
 		moment_callout = MOMENT_CALLOUT.new()
 		add_child(moment_callout)
 		moment_callout.setup()
-	moment_callout.show_moment(line, BOSS_RULES.HOLD_S)
+	if moment_callout.has_method("show_boss_rule"):
+		moment_callout.show_boss_rule(line, BOSS_RULES.HOLD_S)
+	else:
+		moment_callout.show_moment(line, BOSS_RULES.HOLD_S)
 
 
 func _coach_target(kind: String) -> Control:
@@ -11497,6 +11537,12 @@ func _coach_target(kind: String) -> Control:
 					if c is Control and (c as Control).visible:
 						node = c
 						break
+		"hotbar":
+			## The full-hand line rings the whole item bar, not just the first slot.
+			for host in [hotbar_panel, hotbar_wrap, hotbar_box]:
+				if host is Control and is_instance_valid(host) and (host as Control).is_visible_in_tree():
+					node = host
+					break
 		"spin":
 			node = btn_spin
 		"rules":
@@ -11613,7 +11659,7 @@ func _play_coach() -> void:
 	for key in ks:
 		_coach_line_kinds.append(RUN_COACH.target(str(key)))
 	var first: String = _coach_line_kinds[0] if not _coach_line_kinds.is_empty() else ""
-	await _say_run_lesson(ks, _coach_target(first), _coach_line_kinds.has("hand"), RUN_COACH.fallbacks(hint))
+	await _say_run_lesson(ks, _coach_target(first), _coach_line_kinds.has("hand") or _coach_line_kinds.has("hotbar"), RUN_COACH.fallbacks(hint))
 	_coach_line_kinds.clear()
 
 
@@ -11996,7 +12042,21 @@ func _will_reveal() -> void:
 			(_campaign.state["pencil_fresh"] as Array).append(str(notch["opens"]))
 	_will_save()
 	for notch in due:
-		_log("var", "Grandpa's Will: %s, %s" % [str(notch["items"]), str(notch["monsters"])])
+		_log("var", _will_log_line(notch))
+
+
+## One readable log line for a revealed notch: "Grandpa's Will: Hex, Shambling Mound".
+## Never the raw id lists (that printed `["hex"], ["shambling_mound"]`).
+func _will_log_line(notch: Dictionary) -> String:
+	var names: PackedStringArray = []
+	for id in notch.get("items", []):
+		names.append(_title_case(str(items_by_id.get(str(id), {}).get("name", str(id).replace("_", " ")))))
+	for id in notch.get("monsters", []):
+		var b: Dictionary = _monster_brief(str(id))
+		names.append(str(b.get("name", "")) if not b.is_empty() and str(b.get("name", "")) != "" else _title_case(str(id).replace("_", " ")))
+	if names.is_empty():
+		return "Grandpa's Will: a new page"
+	return "Grandpa's Will: %s" % ", ".join(names)
 
 
 func _will_soup_news() -> Array:
@@ -13132,6 +13192,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and _can_peek_campaign_map():
 			_peek_campaign_map()
+			get_viewport().set_input_as_handled()
+			return
+		if (key.keycode == LOG_KEY or key.physical_keycode == LOG_KEY) and _can_toggle_log_key():
+			_toggle_log()
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2 and PLAYTEST_FLAG.tools():
@@ -15493,6 +15557,7 @@ func _on_spin() -> void:
 	# Land callout: portrait + plate + intent in one pass (no one-frame late pop).
 	if not _spin_holds_fight_art():
 		_place_fight_art(true)
+	_land_callout_watchdog(facing_index, _mill_seq)
 	_sync_intent_plate()
 	if intent_plate != null and intent_plate.has_method("reanchor"):
 		intent_plate.reanchor()
@@ -15969,6 +16034,8 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 		if combat_stage and combat_stage.has_method("play_defeat_fx"):
 			combat_stage.play_defeat_fx()
 			started_defeat = true
+		## The defeated monster's callout slides off to the right while its slice closes.
+		_slide_callout_off_right()
 		if wheel_view and facing_index >= 0:
 			# Early release (~0.2s): continue while poof finishes over the result.
 			await wheel_view.play_slay(facing_index, true)
@@ -16227,6 +16294,9 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return 0
 	blk = int(swing["blk"])
+	## Block spent soaking this swing floats off the Block badge ("-2", with the attacker).
+	if before_blk > blk and wheel_view != null and wheel_view.has_method("hub_delta"):
+		wheel_view.hub_delta("blk", blk - before_blk)
 	if hit_n <= 1:
 		_moment_swing_leak = false
 	if incoming > 0 or pierce:
@@ -21182,6 +21252,10 @@ func _preview_stamp_fairy_save(index: int, slot: Dictionary) -> Dictionary:
 	return slot
 
 
+## One-shot cause picture for the next `_chip_hp` floater (the monster Poison tick).
+var _chip_icon: Texture2D = null
+
+
 func _chip_hp(index: int, n: int) -> bool:
 	if index < 0 or index >= wheel.size() or n <= 0:
 		return false
@@ -21216,6 +21290,11 @@ func _chip_hp(index: int, n: int) -> bool:
 	wheel[index] = m
 	if wheel_view and not _monster_shrouded(m):
 		wheel_view.punch_hp(index)
+		## Every chip of HP (Poison ticks included) floats its "-N" with its cause.
+		var chipped: int = before - int(m.get("hp", 0))
+		if chipped > 0 and wheel_view.has_method("slice_delta"):
+			wheel_view.slice_delta(index, -chipped, _chip_icon)
+	_chip_icon = null
 	if str(m.get("card_id", "")) == "slime_boss":
 		await _play_stat_delta(index, false, int(m.get("atk", 0)) - slime_atk_before, _slice_from(index))
 	if before > int(m["hp"]):
@@ -21693,7 +21772,10 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	if i < 0 or i >= wheel.size() or i != facing_index:
 		return false
 	_cheer_poison_tick = true
+	if wheel_view != null and wheel_view.has_method("poison_icon"):
+		_chip_icon = wheel_view.poison_icon()
 	var killed: bool = await _chip_hp(i, dose)
+	_chip_icon = null
 	_cheer_poison_tick = false
 	if i < 0 or i >= wheel.size():
 		return false
@@ -21773,6 +21855,9 @@ func _tick_player_poison() -> bool:
 	if n <= 0:
 		return false
 	_floater_source(null)
+	## The "-N" off the hearts carries the Poison droplet, like any other hit's cause.
+	if wheel_view != null and "hurt_icon" in wheel_view and wheel_view.has_method("poison_icon"):
+		wheel_view.hurt_icon = wheel_view.poison_icon()
 	_ticker_push_poison("player_poison")
 	_refresh_hearts()
 	if hearts_box:
@@ -21796,6 +21881,8 @@ func _tick_player_poison() -> bool:
 		_bleed_losses += 1
 		lost_hp_this_combat = true
 		await _note_hp_lost(n, before - hp)
+	if wheel_view != null and "hurt_icon" in wheel_view:
+		wheel_view.hurt_icon = null
 	_log("hp", "poison -%s  now %s" % [n, hp])
 	_flash_screen(Color("2e4a32"), 0.28)
 	_refresh_hearts()
@@ -28940,6 +29027,8 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 		return 0
 	last_blk_gain = n
 	blk += n
+	if wheel_view != null and wheel_view.has_method("hub_delta"):
+		wheel_view.hub_delta("blk", n)
 	_coach_note("blocked")
 	_queue_rust_on_gain_block()
 	_refresh_blk(true)
@@ -29424,6 +29513,8 @@ func _heal(n: int, by: String = "") -> int:
 	_log("hp", "heal +%s  now %s" % [gained, hp])
 	if gained <= 0:
 		return 0
+	if wheel_view != null and wheel_view.has_method("hub_delta"):
+		wheel_view.hub_delta("hp", gained)
 	_cheer_healed()
 	if wheel_view and wheel_view.has_method("play_hero"):
 		# Hit still outranks Heal. Force so a nested heal can replace the leftover hurt pose.
@@ -37507,7 +37598,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Random left or right — move_rand die between arrows + distance.
 			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("text", n if n != "" else "2")]]
 		"smoke_bomb":
-			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "random"), _fg("icon", "", "", "", "", "draw")]]
+			## Spin + Draw only (no random die / web). B1-48 Dec 2026.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "draw")]]
 		"mute_stone":
 			return [[_fg("icon", "", "", "", "", "swap")]]
 		"polymorph":
@@ -38447,6 +38539,26 @@ func _empty_alcoves() -> int:
 	return maxi(0, SLOT_ORDER.size() - _monsters_left())
 
 
+## L shows or hides the Combat Log whenever its button is on screen, unless the player
+## has bound L to something else.
+const LOG_KEY := KEY_L
+const LOG_KEY_NAME := "L"
+
+
+func _can_toggle_log_key() -> bool:
+	if log_btn == null or not log_btn.is_visible_in_tree() or log_label == null:
+		return false
+	if in_tutorial or PlaytestUx.feedback_open(get_tree()):
+		return false
+	return not preload("res://scripts/keys/key_binds.gd").is_bound(LOG_KEY_NAME)
+
+
+## The button names its key, e.g. "Log [L]" / "Hide log [L]".
+func _log_btn_text(open: bool) -> String:
+	var words: String = PLAYER_COPY.text("combat.log_hide", "Hide log") if open else PLAYER_COPY.text("combat.log", "Log")
+	return "%s [%s]" % [words, LOG_KEY_NAME]
+
+
 func _toggle_log() -> void:
 	_log_open = not _log_open
 	if _log_open:
@@ -38458,7 +38570,7 @@ func _toggle_log() -> void:
 	if log_label:
 		log_label.visible = _log_open
 	if log_btn:
-		log_btn.text = PLAYER_COPY.text("combat.log_hide", "Hide log") if _log_open else PLAYER_COPY.text("combat.log", "Log")
+		log_btn.text = _log_btn_text(_log_open)
 	_place_log_overlay()
 	if sfx:
 		sfx.play("switch", -14.0)
@@ -38495,7 +38607,7 @@ func _sync_log_panel() -> void:
 		_log_open = false
 	log_label.visible = _log_open
 	if log_btn:
-		log_btn.text = PLAYER_COPY.text("combat.log_hide", "Hide log") if _log_open else PLAYER_COPY.text("combat.log", "Log")
+		log_btn.text = _log_btn_text(_log_open)
 	_place_log_overlay()
 
 
@@ -39177,9 +39289,12 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				## Ghost hearts that will refill (hub draws mint when ghost > hp).
 				_ghost_hp = mini(HP_MAX, hp + heal_n)
 		"lollipop":
-			## Absolute target on the hub (mint when above current HP, otherwise the set point).
+			## Lollipop heals by the lowest monster HP (it adds, it never sets). The old
+			## preview used that number as a target, so at full HP it lit 5 hearts as if
+			## about to lose them. Show only the hearts it really refills; none when full.
 			if bool(view.get("can_use", false)):
-				_ghost_hp = mini(HP_MAX, maxi(0, int(view.get("n", 0))))
+				var lolly_to: int = mini(HP_MAX, hp + maxi(0, int(view.get("n", 0))))
+				_ghost_hp = lolly_to if lolly_to > hp else -1
 		"padlock_deck":
 			if bool(view.get("can_use", false)) and not delve_deck.is_empty():
 				## Telegraph the top deck monster via peek / inspect (no wheel seat).
@@ -40838,6 +40953,10 @@ func _fly_nib_talk_rect() -> Rect2:
 func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	if fly_tip == null or not fly_tip.visible:
 		return
+	## Leaving the callout-stack slot: give the plate back its own free size.
+	if _fly_in_slot and not _callout_slot_wanted(near):
+		_fly_in_slot = false
+		fly_tip.custom_minimum_size = FLY_TIP_MIN
 	_raise_tutorial_hover_plate()
 	fly_tip.reset_size()
 	var sz: Vector2 = fly_tip.get_combined_minimum_size()
@@ -40856,6 +40975,9 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	var lay: Vector2 = sz
 	var tip_k: float = _hover_text_scale()
 	sz = lay * tip_k
+	if _callout_slot_wanted(near):
+		_place_fly_in_slot(lay, tip_k)
+		return
 	var anchor := Rect2()
 	var prefer_right := true
 	if near != null and is_instance_valid(near):
@@ -41453,7 +41575,7 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 	_log_open = log_open
 	if log_btn != null:
 		log_btn.visible = true
-		log_btn.text = "Hide log" if log_open else "Log"
+		log_btn.text = _log_btn_text(log_open)
 	_place_log_overlay()
 	if log_label != null:
 		log_label.visible = log_open
@@ -41545,6 +41667,15 @@ func _place_fight_art(force: bool = false) -> void:
 	if wheel_view == null:
 		FRAME_METRICS.note_place(Time.get_ticks_usec() - _place_t0, true)
 		return
+	## The defeated callout is sliding off-screen: do not pull it back mid-exit.
+	if _callout_exiting:
+		if phase == "slaying":
+			## Retry next process tick, never call_deferred (same-drain loop → segfault).
+			_fight_art_dirty = true
+			_queue_fight_art_flush_next_frame()
+			FRAME_METRICS.note_place(Time.get_ticks_usec() - _place_t0, true)
+			return
+		_end_callout_exit()
 	# Spin path: defer every full layout, including force from resized/layout.
 	if _spin_holds_fight_art():
 		_fight_art_sig = ""
@@ -41653,9 +41784,16 @@ func _place_fight_art(force: bool = false) -> void:
 	y = maxf(y, wr.position.y + speech_room)
 	if y + total > wr.end.y + 8.0:
 		y = wr.position.y + maxf(8.0, wr.size.y - total)
+	## Wave 1 callout stack: the monster callout sits a little higher, leaving a fixed
+	## slot under it for item and Dungeon Deck tips.
+	y = maxf(y - CALLOUT_LIFT - CALLOUT_SLOT_GAP - CALLOUT_SLOT_H * 0.5, wr.position.y + speech_room)
 	var stack_sz := Vector2(stack_w, maxf(total, 8.0))
 	var prefer := Vector2(view_sz.x - stack_w - VIEW_FRAME.CALLOUT_RIGHT_MARGIN, y)
 	prefer.x = maxf(prefer.x, wr.end.x + gap_side)
+	## ...and comes inward: its left edge lines up with the Dungeon Deck's right edge.
+	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
+		var deck_end: float = dungeon_deck_ui.get_global_rect().end.x
+		prefer.x = clampf(deck_end, wr.end.x + gap_side, maxf(wr.end.x + gap_side, view_sz.x - stack_w - VIEW_FRAME.CALLOUT_RIGHT_MARGIN))
 	var flip := Vector2(wr.position.x - gap_side - stack_w, y)
 	var blocks: Array = _log_block_rects()
 	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
@@ -41724,7 +41862,102 @@ func _place_fight_art(force: bool = false) -> void:
 		face_box.global_position.x = fx
 		if combat_stage != null and combat_stage.visible and not combat_stage.busy:
 			combat_stage.global_position.x = VIEW_FRAME.clamp_x(fx, combat_stage.size.x, view_sz)
+		var fr: Rect2 = face_box.get_global_rect()
+		_callout_slot = Rect2(Vector2(fr.position.x, fr.end.y + CALLOUT_SLOT_GAP), Vector2(fr.size.x, CALLOUT_SLOT_H))
+	else:
+		_callout_slot = Rect2()
 	FRAME_METRICS.note_place(Time.get_ticks_usec() - _place_t0, false)
+
+
+## Wave 1 (B1-35): a defeated monster's callout leaves smoothly off the right edge, timed
+## with its wheel slice closing, instead of vanishing on the next refresh.
+var _callout_exiting: bool = false
+var _callout_exit_tw: Tween = null
+
+
+func _slide_callout_off_right() -> void:
+	if face_box == null or not face_box.visible or in_tutorial:
+		return
+	if _callout_exit_tw != null and _callout_exit_tw.is_valid():
+		_callout_exit_tw.kill()
+	_callout_exiting = true
+	var dur: float = 0.36
+	if JUICE.reduce_motion_on(self):
+		dur = 0.12
+	var off_x: float = get_viewport_rect().size.x + 24.0
+	_callout_exit_tw = create_tween()
+	_callout_exit_tw.set_parallel(true)
+	_callout_exit_tw.tween_property(face_box, "global_position:x", off_x, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	_callout_exit_tw.tween_property(face_box, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _end_callout_exit() -> void:
+	_callout_exiting = false
+	if _callout_exit_tw != null and _callout_exit_tw.is_valid():
+		_callout_exit_tw.kill()
+	_callout_exit_tw = null
+	if face_box != null:
+		face_box.modulate.a = 1.0
+	_fight_art_sig = ""
+
+
+## Wave 1: one right-side callout stack. The active monster callout on top; directly
+## under it a fixed-height slot where item hovers and the Dungeon Deck hover read.
+const CALLOUT_LIFT := 28.0
+const CALLOUT_SLOT_H := 150.0
+const CALLOUT_SLOT_GAP := 8.0
+var _callout_slot: Rect2 = Rect2()
+
+
+## The rects of the right-side stack (monster sprite, callout, slot), for things that
+## must keep clear of it, like the Net / Knife choice.
+func _callout_stack_rects() -> Array:
+	var out: Array = []
+	for n in [combat_stage, face_box]:
+		if n is Control and is_instance_valid(n) and (n as Control).is_visible_in_tree():
+			out.append((n as Control).get_global_rect())
+	if _callout_slot.size.x > 1.0 and face_box != null and face_box.is_visible_in_tree():
+		out.append(_callout_slot)
+	return out
+
+
+## Whether this hover reads in the stack's slot: an item in the hand, or the Dungeon
+## Deck, while a monster callout is up (never in the tutorial, which seats its own tips).
+func _callout_slot_wanted(near: Control) -> bool:
+	if in_tutorial or near == null or not is_instance_valid(near) or fly_tip == null:
+		return false
+	if _callout_slot.size.x < 1.0 or face_box == null or not face_box.is_visible_in_tree():
+		return false
+	if not (phase == "fighting" or phase == "slaying"):
+		return false
+	if near == dungeon_deck_ui:
+		return true
+	return fly_tip.edit_kind == "item" and hotbar_box != null and hotbar_box.is_ancestor_of(near)
+
+
+const FLY_TIP_MIN := Vector2(252, 0)
+var _fly_in_slot: bool = false
+
+
+func _place_fly_in_slot(_lay: Vector2, tip_k: float) -> void:
+	_fly_in_slot = true
+	var vp_sz: Vector2 = get_viewport_rect().size
+	var w: float = _callout_slot.size.x / maxf(0.01, tip_k)
+	fly_tip.custom_minimum_size = Vector2(w, CALLOUT_SLOT_H / maxf(0.01, tip_k))
+	fly_tip.reset_size()
+	var need: Vector2 = fly_tip.get_combined_minimum_size()
+	var box := Vector2(w, maxf(CALLOUT_SLOT_H / maxf(0.01, tip_k), need.y))
+	if fly_tip.has_method("align_text_left"):
+		fly_tip.align_text_left()
+	var pos: Vector2 = _callout_slot.position
+	var on_screen: Vector2 = box * tip_k
+	pos.x = clampf(pos.x, 8.0, maxf(8.0, vp_sz.x - on_screen.x - 8.0))
+	pos.y = clampf(pos.y, 8.0, maxf(8.0, vp_sz.y - on_screen.y - 8.0))
+	fly_tip.scale = Vector2(tip_k, tip_k)
+	fly_tip.global_position = pos
+	fly_tip.size = box
+	if fly_tip.has_method("pin_always_def"):
+		fly_tip.pin_always_def()
 
 
 func _speech_gutter() -> Rect2:
@@ -42436,6 +42669,8 @@ func _choice_covering() -> bool:
 func _refresh_face() -> void:
 	if face_box == null:
 		return
+	if _callout_exiting and phase != "slaying":
+		_end_callout_exit()
 	var show_plate: bool = (phase == "fighting" or phase == "slaying") and facing_index >= 0 and facing_index < wheel.size() and not _choice_covering()
 	var pin_golem: bool = _tut_should_hold_golem_exit()
 	if not show_plate:
@@ -42465,6 +42700,10 @@ func _refresh_face() -> void:
 		return
 	if combat_stage and not combat_stage.visible and not combat_stage.busy:
 		_show_fight_portrait()
+	elif combat_stage and combat_stage.visible and combat_stage.modulate.a < 0.05 and not combat_stage.busy \
+			and not bool(combat_stage.get("_defeat_fx_running")):
+		## A fade left over from the last monster: the one facing us must be seen.
+		combat_stage.modulate.a = 1.0
 	var m: Dictionary = wheel[_fight_portrait_index()]
 	# #199: Shift must not change the active combatant callout (size / position / content).
 	# Hotbar formulas, cascade FF, and wheel wedge Shift inspect stay on `_shift_held`.
@@ -43144,10 +43383,15 @@ func _build_move_ui() -> void:
 		btn_move_right.arrow_hovered.connect(_on_move_arrow_hovered)
 		btn_move_right.arrow_unhovered.connect(_on_move_arrow_unhovered)
 	move_box.add_child(btn_move_right)
+	## Wave 1: the Rerolls count left the right Move arrow. It is a small badge that stays
+	## on the combat HUD beside Undo (or the Dungeon Deck when Undo is not up).
 	reroll_badge = REROLL_BADGE.new()
 	reroll_badge.name = "RerollBadge"
 	reroll_badge.visible = false
-	move_box.add_child(reroll_badge)
+	reroll_badge.scale = Vector2(REROLL_HUD_SCALE, REROLL_HUD_SCALE)
+	reroll_badge.z_index = 50
+	reroll_badge.z_as_relative = false
+	add_child(reroll_badge)
 	take_arc = TAKE_ARC.new()
 	take_arc.name = "TakeArc"
 	take_arc.visible = false
@@ -43673,6 +43917,8 @@ func _dock_combat_pills() -> void:
 			_float_combat_pill(btn_redo, anchors["right"], anchors["redo"])
 		else:
 			_restore_combat_pill(btn_redo, _redo_home)
+	## The small Rerolls badge rides beside Undo, so it follows the pills.
+	_sync_reroll_badge.call_deferred()
 
 
 func _place_move_arrows() -> void:
@@ -43730,15 +43976,33 @@ func _place_move_arrows() -> void:
 
 
 ## Rerolls left, on the right arrow where the Moves badge rides the left one.
+const REROLL_HUD_SCALE := 0.8
+
+
 func _sync_reroll_badge() -> void:
 	if reroll_badge == null:
 		return
-	var show: bool = _campaign_on and not in_tutorial and btn_move_right != null and btn_move_right.visible
+	var anchor: Vector2 = _reroll_hud_spot()
+	var show: bool = _campaign_on and not in_tutorial and not _cabin_up() and anchor.is_finite() \
+			and (phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "draft" or phase == "spinning")
 	reroll_badge.visible = show
 	if not show:
 		return
 	reroll_badge.set_count(_campaign_rerolls())
-	reroll_badge.place_at(btn_move_right.count_global_pos())
+	reroll_badge.place_at(anchor)
+
+
+## Where the small HUD badge sits: just left of Undo, else at the Dungeon Deck's top-right.
+func _reroll_hud_spot() -> Vector2:
+	var half: float = (REROLL_BADGE.R + 6.0) * REROLL_HUD_SCALE
+	if btn_undo != null and btn_undo.is_visible_in_tree():
+		var ur: Rect2 = btn_undo.get_global_rect()
+		## Clear of Undo's "Z" key label, which hangs off the button's left edge.
+		return Vector2(ur.position.x - 40.0 - half, ur.get_center().y)
+	if dungeon_deck_ui != null and dungeon_deck_ui.is_visible_in_tree():
+		var dr: Rect2 = dungeon_deck_ui.get_global_rect()
+		return Vector2(dr.position.x + 108.0 + half, dr.position.y + half + 4.0)
+	return Vector2.INF
 
 
 func _sync_move_hint() -> void:
@@ -44844,6 +45108,11 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 	## Cabin blocks fight hover, but a pick from the soup still uses the same inspect plate.
 	if _cabin_up() and not _soup_cooking:
 		return
+	## Sliding straight from one item onto the next (Poison Flask onto Net) can fire the
+	## new card's hover before the old one's leave. Drop what the old card left behind
+	## first, or both stay lit.
+	if _fly_card != null and is_instance_valid(_fly_card) and _fly_card != card:
+		_drop_item_hover_leftovers(_fly_card)
 	_fly_card = card
 	if sfx:
 		sfx.hover()
@@ -44973,9 +45242,43 @@ func _inspect_pointer_over_keywords() -> bool:
 	return false
 
 
+## What one item's hover leaves on the board (its formula face, telegraphs, ghost hearts,
+## aura marks), cleared without touching the inspect plate the next card is about to fill.
+func _drop_item_hover_leftovers(prev: Control) -> void:
+	if prev != null and is_instance_valid(prev) and prev.has_method("show_formula"):
+		prev.show_formula(_shift_held)
+	_set_gaze_use_warn(-1)
+	_set_decay_partner_warn(-1)
+	_set_rust_block_hint(false)
+	_ghost_blk = -1
+	if _conseq_hp >= 0 or _ghost_hp >= 0:
+		_conseq_hp = -1
+		_ghost_hp = -1
+	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("set_padlock_telegraph"):
+		dungeon_deck_ui.set_padlock_telegraph(false)
+	_clear_hover_telegraph()
+	_clear_hover_preview()
+	_reapply_hotbar_aura_roles()
+
+
+## The hotbar card under the pointer, or null.
+func _hotbar_card_under_pointer() -> Control:
+	var pos: Vector2 = preload("res://scripts/keys/key_pointer.gd").global(self)
+	for c in _hotbar_all_cards():
+		if c is Control and is_instance_valid(c) and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(pos):
+			return c as Control
+	return null
+
+
 func _on_item_unhovered() -> void:
 	if _inspect_pointer_over_keywords():
-		return
+		## Still on the plate / defs / wheel, or on the card that is hovered now: keep it.
+		## On a different item card that has not said hello yet, clean up as normal; its
+		## own hover fills the plate again a moment later.
+		var under: Control = _hotbar_card_under_pointer()
+		if under == null or under == _fly_card:
+			return
+	_hide_draft_keywords()
 	_set_gaze_use_warn(-1)
 	_set_decay_partner_warn(-1)
 	_set_rust_block_hint(false)
@@ -45305,6 +45608,11 @@ func _place_mode_choice_overlay() -> void:
 		rim = wheel_view.rim_radius() * wheel_view.get_global_transform().get_scale().x if wheel_view.has_method("rim_radius") else (minf(wheel_view.size.x, wheel_view.size.y) * 0.5)
 		rim += 10.0
 		disks.append({"c": hub, "r": rim})
+	## The right side is the callout stack; the choice seats on the left of the wheel.
+	for r in _callout_stack_rects():
+		avoid_rects.append(r)
+	if "prefer_left" in mode_choice_layer:
+		mode_choice_layer.prefer_left = true
 	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim)
 
 
@@ -45666,7 +45974,81 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 		var plate_look: Dictionary = _item_look(it)
 		plate_look["consequences"] = _item_consequence_lines(it)
 		fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), str(rule["body"]), warn, null, "item", tip_id, plate_look)
+		## Loot pick and soup pick: the card already prints its ability, so the side box
+		## only repeated it. Hide it, and dock the keyword defs (Flee, ...) on the right
+		## edge of the pick panel instead.
+		var draft_host: Control = _draft_panel_of(card)
+		if draft_host != null:
+			var ids: Array = fly_tip._collect_plate_kw_ids() if fly_tip.has_method("_collect_plate_kw_ids") else []
+			var tips_on: bool = fly_tip.get("keyword_tips_enabled") != false
+			fly_tip.hide_plate()
+			_show_draft_keywords(ids if tips_on else [], draft_host)
+		else:
+			_hide_draft_keywords()
 	_place_fly(card)
+
+
+var _draft_kw_stack: Control = null
+var _draft_kw_anchor: Control = null
+const DRAFT_KW_W := 300.0
+
+
+## The loot-pick or soup-pick panel a card sits in, or null for any other card.
+func _draft_panel_of(card: Control) -> Control:
+	var n: Node = card
+	while n != null:
+		if n is Control and n.has_method("draft_cards") and n.has_method("set_reroll"):
+			return n as Control
+		n = n.get_parent()
+	return null
+
+
+func _show_draft_keywords(ids: Array, host: Control) -> void:
+	if ids.is_empty():
+		_hide_draft_keywords()
+		return
+	if _draft_kw_stack == null or not is_instance_valid(_draft_kw_stack):
+		_draft_kw_stack = preload("res://scripts/keyword_stack.gd").new()
+		_draft_kw_stack.name = "DraftKeywordStack"
+		add_child(_draft_kw_stack)
+		_draft_kw_stack.setup()
+	var delay: float = float(fly_tip.get("keyword_tips_delay")) if fly_tip != null and fly_tip.get("keyword_tips_delay") != null else 0.8
+	## Hug the panel's right edge. When the panel already touches the screen's right side
+	## there is no room there, so the defs hang from its bottom-right corner instead of
+	## sliding back over the second card.
+	var r: Rect2 = host.get_global_rect()
+	var vp: Vector2 = get_viewport_rect().size
+	var anchor: Control = host
+	if r.end.x + DRAFT_KW_W + 12.0 > vp.x:
+		if _draft_kw_anchor == null or not is_instance_valid(_draft_kw_anchor):
+			_draft_kw_anchor = Control.new()
+			_draft_kw_anchor.name = "DraftKeywordAnchor"
+			_draft_kw_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_draft_kw_anchor.top_level = true
+			add_child(_draft_kw_anchor)
+		_draft_kw_anchor.size = Vector2(1, 1)
+		_draft_kw_anchor.global_position = Vector2(r.end.x - DRAFT_KW_W - 1.0, r.end.y + 8.0)
+		_draft_kw_anchor.visible = true
+		## The teach ring still looks for the keyword word inside the pick panel.
+		_draft_kw_anchor.set_meta("kw_word_host", host)
+		anchor = _draft_kw_anchor
+	_draft_kw_stack.show_ids(ids, anchor, "item", delay)
+	## The pick closes (or the soup moves on): take the defs with it.
+	var on_vis: Callable = _on_draft_host_visibility.bind(host)
+	if not host.visibility_changed.is_connected(on_vis):
+		host.visibility_changed.connect(on_vis)
+
+
+func _on_draft_host_visibility(host: Control) -> void:
+	if host == null or not is_instance_valid(host) or not host.is_visible_in_tree():
+		_hide_draft_keywords()
+
+
+func _hide_draft_keywords() -> void:
+	if _draft_kw_stack != null and is_instance_valid(_draft_kw_stack):
+		_draft_kw_stack.hide_stack()
+
+
 
 
 func tutorial_item_plate_rects() -> Array:
@@ -47899,8 +48281,9 @@ func _run_hover_preview(it: Dictionary, card: Control) -> void:
 	for h2 in hits:
 		if typeof(h2) == TYPE_DICTIONARY:
 			h2["ghost_mode"] = true
-	if intent_plate:
-		intent_plate.ghost(hits)
+	## Wave 1: the old red-and-white claw pill over the monster's head is retired for good.
+	## The monster callout and the heart/skull flash on the wheel carry the warning now, so
+	## the plate is never filled (and with no badges its attack "fire" is a no-op too).
 	_apply_preview(p)
 	_item_consequence_hearts()
 	_refresh_blk(false)
