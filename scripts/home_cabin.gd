@@ -210,6 +210,8 @@ var _card
 var _editor_strip: VBoxContainer
 var _gauge: TextureProgressBar
 var _hero_layers: Dictionary = {}
+## Cropped worn-gear atlases for the 128×128 rock Sprout (keyed by piece id).
+var _wear_atlas: Dictionary = {}
 var _rocking: bool = false
 var _rock_i: int = 1
 var _limp: Sprite2D
@@ -7024,16 +7026,15 @@ func _close_top_overlay() -> bool:
 func _ensure_hero_layers() -> void:
 	if _hero == null:
 		return
-	if _hero_layers.size() >= 4:
-		return
-	for piece in ["rope", "goggles", "cap", "helm"]:
+	## Draw order (back → front): lap cat, rope, goggles, cap, helm.
+	for piece in ["cat", "rope", "goggles", "cap", "helm"]:
 		if _hero_layers.has(piece) and is_instance_valid(_hero_layers[piece]):
 			continue
 		var spr := Sprite2D.new()
 		spr.name = "Gear_%s" % piece
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		spr.centered = _hero.centered
-		spr.offset = _hero.offset
+		spr.centered = false
+		spr.offset = Vector2.ZERO
 		spr.flip_h = _hero.flip_h
 		spr.position = Vector2.ZERO
 		_hero.add_child(spr)
@@ -7044,8 +7045,12 @@ func _set_wide_offset(on: bool) -> void:
 	_hero.offset = Vector2(-8, -8) * PX if on else Vector2.ZERO
 	for piece in _hero_layers.keys():
 		var layer: Sprite2D = _hero_layers[piece]
-		if layer:
-			layer.offset = _hero.offset
+		if layer == null:
+			continue
+		## Rock wearables use their own local offset; only wide sack families share hero offset.
+		if piece == "cat":
+			continue
+		layer.offset = _hero.offset
 
 
 ## Current Sprout walk/idle (anim/player). Exterior walk-in used the old 128²
@@ -7056,6 +7061,69 @@ const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
 const ROOM_MAIN := preload("res://scripts/cabin/room_main.gd")
 const SPROUT_WALK_SCALE := 128.0 / 64.0
 const SPROUT_IDLE_SCALE := 128.0 / 64.0
+
+## Rock wearables: measured on 128×128 `hero_rock_f1.png` (top-left origin).
+## Deltas are relative to f1 for f0..f3.
+const ROCK_WEAR_DELTA := {
+	0: Vector2(-2, -2),
+	1: Vector2(0, 0),
+	2: Vector2(2, 8),
+	3: Vector2(0, 0),
+}
+## piece → anchor in hero space, local point inside the cropped atlas, scale, crop region.
+## helm/cap/cat local = bottom-center; goggles/rope local = center.
+const ROCK_WEAR_SPEC := {
+	"helm": {"anchor": Vector2(56, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
+	"cap": {"anchor": Vector2(56, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
+	"goggles": {"anchor": Vector2(72, 27), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
+	"rope": {"anchor": Vector2(70, 64), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
+	"cat": {"anchor": Vector2(82, 78), "local": Vector2(20, 47), "scale": 34.0 / 48.0, "region": Rect2(12, 12, 40, 48)},
+}
+
+
+func _wear_crop(piece: String, cat_frame: int = 0) -> Texture2D:
+	var key: String = piece if piece != "cat" else "cat_%d" % clampi(cat_frame, 0, 3)
+	if _wear_atlas.has(key) and _wear_atlas[key] != null:
+		return _wear_atlas[key]
+	var spec: Dictionary = ROCK_WEAR_SPEC.get(piece, {})
+	if spec.is_empty():
+		return null
+	var src: Texture2D = null
+	if piece == "cat":
+		src = _home("cat_idle_f%d" % clampi(cat_frame, 0, 3))
+	else:
+		src = KIT.load_tex("hero/gear/%s/hero_rock_f1.png" % piece)
+	if src == null:
+		_wear_atlas[key] = null
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = src
+	at.region = spec["region"]
+	_wear_atlas[key] = at
+	return at
+
+
+func _place_rock_wear(layer: Sprite2D, piece: String, frame_i: int) -> void:
+	var spec: Dictionary = ROCK_WEAR_SPEC.get(piece, {})
+	if spec.is_empty() or layer == null:
+		return
+	## Soft tail flick on the forward rock; otherwise sit still.
+	var cat_frame: int = 2 if piece == "cat" and frame_i == 2 else 0
+	var crop: Texture2D = _wear_crop(piece, cat_frame)
+	if crop == null:
+		layer.texture = null
+		return
+	var delta: Vector2 = ROCK_WEAR_DELTA.get(frame_i, Vector2.ZERO)
+	var s: float = float(spec["scale"])
+	var local: Vector2 = spec["local"]
+	var anchor: Vector2 = spec["anchor"]
+	layer.texture = crop
+	layer.centered = false
+	layer.offset = Vector2.ZERO
+	layer.scale = Vector2(s, s)
+	## Anchor is in 128×128 hero space; local is inside the cropped atlas before scale.
+	layer.position = anchor + delta - local * s
+	layer.flip_h = _hero.flip_h
 
 
 func _set_hero_frame(family: String, i: int) -> void:
@@ -7084,17 +7152,26 @@ func _set_hero_frame(family: String, i: int) -> void:
 		_hero.texture = tex
 	_hero.scale = Vector2(sprout_scale, sprout_scale) if use_sprout else Vector2.ONE
 	var head: String = str(gear_worn.get("head", ""))
-	for piece in ["rope", "goggles", "cap", "helm"]:
+	var rock_wear: bool = family == "hero_rock" and ROOM_MAIN.WEARABLES_ON and not use_sprout
+	for piece in ["cat", "rope", "goggles", "cap", "helm"]:
 		var layer: Sprite2D = _hero_layers.get(piece)
 		if layer == null:
 			continue
-		layer.centered = _hero.centered
-		layer.offset = _hero.offset
 		layer.flip_h = _hero.flip_h
-		layer.scale = _hero.scale
-		## Current Sprout sheets have no matching gear overlays — hide gear on them.
+		## Walk/idle Sprout sheets have no gear. Hide everywhere wearables are off.
 		if use_sprout or not ROOM_MAIN.WEARABLES_ON:
 			layer.texture = null
+			layer.position = Vector2.ZERO
+			layer.scale = _hero.scale
+			layer.offset = _hero.offset
+			layer.centered = _hero.centered
+			continue
+		if piece == "cat":
+			if rock_wear:
+				_place_rock_wear(layer, "cat", clampi(i, 0, 3))
+			else:
+				layer.texture = null
+				layer.position = Vector2.ZERO
 			continue
 		var slot: String = str(extra.get("gear_slots", {}).get(piece, ""))
 		var worn: bool = str(gear_worn.get(slot, "")) == piece
@@ -7102,7 +7179,16 @@ func _set_hero_frame(family: String, i: int) -> void:
 			worn = worn and head == piece
 		if not worn:
 			layer.texture = null
+			layer.position = Vector2.ZERO
 			continue
+		if rock_wear:
+			_place_rock_wear(layer, piece, clampi(i, 0, 3))
+			continue
+		## Legacy families still use the pre-composited 128 overlays at (0,0).
+		layer.centered = _hero.centered
+		layer.offset = _hero.offset
+		layer.position = Vector2.ZERO
+		layer.scale = _hero.scale
 		layer.texture = KIT.load_tex("hero/gear/%s/%s_f%d.png" % [piece, family, i])
 
 

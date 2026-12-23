@@ -3,9 +3,8 @@ extends "res://scripts/cabin/cabin_room.gd"
 ## Left door → study chain. Right door → trophy hall.
 
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
-## Wave 1: the wearables were drawn for the old Sprout and float off the new one, so the
-## pegs stay empty. Turn on again once matching art exists.
-const WEARABLES_ON := false
+## Rock overlays use measured 128×128 anchors on the Wave 1.5 Sprout (`hero_rock_f*`).
+const WEARABLES_ON := true
 
 var firefly: AnimatedSprite2D
 var nib: AnimatedSprite2D
