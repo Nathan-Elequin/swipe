@@ -9,7 +9,10 @@ const FONTS := preload("res://scripts/ui/game_fonts.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
 const SPROUT := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
 
-const BOX := Rect2(20, 16, 688, 140)
+## Sit clear of the top-left Playtest Goal ring (16 margin + 78 ring + 12 gap).
+## scripts/playtest_goal_icon.gd CORNER_MARGIN / RING_SIZE — keep these in sync.
+const BOX := Rect2(106, 16, 688, 140)
+const BACK_ALPHA := 1.0
 const FIRST_X := 72.0
 const STEP := 136.0
 const STOP_Y := 74.0
@@ -17,7 +20,8 @@ const R := 14.0
 const SPROUT_SIZE := 64.0
 const HOP := 8.0
 const INK := Color("1c120c")
-const BACK := Color(0.09, 0.06, 0.045, 0.86)
+## Fully opaque so Rest Area chrome under the bar (loot tip / banner) cannot bleed through.
+const BACK := Color(0.09, 0.06, 0.045, BACK_ALPHA)
 const EDGE := Color("7a4a26")
 const CREAM := Color("fff3d6")
 const DIM := Color("b9a892")

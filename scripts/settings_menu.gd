@@ -129,7 +129,8 @@ func setup(audio) -> void:
 	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_board.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_board.stretch_mode = TextureRect.STRETCH_KEEP
-	_board.mouse_filter = Control.MOUSE_FILTER_STOP
+	## Children (settings grid / Reset) own clicks; the wood plate is look-only.
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.position = Vector2(110, 40) * PX
 	_board.size = Vector2(200, 180) * PX
 	_board.z_index = 1

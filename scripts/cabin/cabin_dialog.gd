@@ -383,6 +383,8 @@ func say_tutorial(keys: Array, choices: Array = [], vars: Dictionary = {}, fallb
 
 
 func _begin_say(keys: Array, choices: Array = [], vars: Dictionary = {}, fallbacks: Dictionary = {}) -> void:
+	## Full talk bar replaces any lingering locked/psst tip.
+	hide_bubble()
 	_keys = keys.duplicate()
 	_choice_keys = choices.duplicate()
 	_fallbacks = fallbacks.duplicate()
@@ -427,7 +429,26 @@ func _begin_say(keys: Array, choices: Array = [], vars: Dictionary = {}, fallbac
 	_show_line()
 
 
+## Non-blocking locked/psst tip. Must never linger over Will / tutorial / other modals.
+func hide_bubble() -> void:
+	if _bubble_tw != null and is_instance_valid(_bubble_tw):
+		_bubble_tw.kill()
+	_bubble_tw = null
+	if _bubble != null and is_instance_valid(_bubble):
+		_bubble.visible = false
+		_bubble.modulate.a = 1.0
+	_sync_talk_layer_visible()
+
+
+func bubble_showing() -> bool:
+	return _bubble != null and is_instance_valid(_bubble) and _bubble.visible
+
+
 func say_bubble(key: String, at_native: Vector2 = Vector2(216, 150), vars: Dictionary = {}) -> void:
+	## A full talk bar or another modal owns the screen — do not stack a tip over it.
+	if _open or _closing or _foreign_modal_open():
+		hide_bubble()
+		return
 	var t: String = KIT.fill_text(key, vars)
 	if t == "":
 		t = KIT.copy_text(key)
@@ -455,6 +476,18 @@ func say_bubble(key: String, at_native: Vector2 = Vector2(216, 150), vars: Dicti
 	)
 	if key == "nib.prompt":
 		KIT.cue(_sfx, &"speech.nib_psst")
+
+
+## True when some other key_modal (Will, settings, intro, …) is on screen.
+func _foreign_modal_open() -> bool:
+	if not is_inside_tree():
+		return false
+	for n in get_tree().get_nodes_in_group("key_modal"):
+		if n == null or not is_instance_valid(n) or n == self:
+			continue
+		if n is Control and (n as Control).is_visible_in_tree():
+			return true
+	return false
 
 
 func advance_or_pick() -> void:
@@ -913,6 +946,7 @@ func talk_bar_anchor_toward(target_center: Vector2) -> Vector2:
 
 
 func dismiss() -> void:
+	hide_bubble()
 	if not _open and not visible:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_closing = false
@@ -975,6 +1009,9 @@ func _close(choice: int) -> void:
 
 
 func _process(delta: float) -> void:
+	## CanvasLayer 230 paints above cabin Will / settings — drop tips the moment a modal opens.
+	if bubble_showing() and (_open or _closing or _foreign_modal_open()):
+		hide_bubble()
 	if _open and _typing:
 		_acc += delta * COMFORT.talk_cps_for(self, _cps)
 		while _acc >= 1.0 and _shown < _full.length():
