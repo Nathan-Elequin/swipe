@@ -7018,8 +7018,8 @@ func _set_wide_offset(on: bool) -> void:
 ## hero_walk_* sheets and read as the worse model in the void.
 const SPROUT_RUN := "res://assets/dungeon/anim/player/sprout_run_f%d.png"
 const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
-## Old hero sheets were 128²; sprout_run is 48² → scale to match on-screen size.
-const SPROUT_WALK_SCALE := 128.0 / 48.0
+## Old hero sheets were 128²; Wave 1.5 sprout_run/idle are uniform 64² → 2× to match.
+const SPROUT_WALK_SCALE := 128.0 / 64.0
 const SPROUT_IDLE_SCALE := 128.0 / 64.0
 
 
