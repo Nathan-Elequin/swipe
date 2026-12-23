@@ -166,7 +166,9 @@ func _init() -> void:
 		boss_rows.append({"name": str(id), "line": "a rule", "up": true})
 	panel.show_bosses("Shadow Abyss", boss_rows, 0)
 	_check("5 Bosses: 3 named rows and 2 more", panel.shown_rows.size() == 3 and panel.shown_more == 2)
-	_check("no extra line or mark for a promoted one", panel._col.get_child_count() == 1 + 3 + 1)
+	## Wave 1.5 mounts: title + one mount row + "more" line. Promoted Bosses share the
+	## same mounts — no fourth mount and no extra mark under the row.
+	_check("no extra line or mark for a promoted one", panel._col.get_child_count() == 1 + 1 + 1 and panel._row != null and panel._row.get_child_count() == 3)
 	panel.show_bosses("Shadow Abyss", boss_rows.slice(0, 3), 0)
 	_check("3 Bosses: all named, nothing more", panel.shown_rows.size() == 3 and panel.shown_more == 0)
 	panel.free()

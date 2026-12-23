@@ -55,6 +55,13 @@ func _run() -> void:
 	failed = _check(rows, failed, "gate.alive", gate.is_alive() == true) or failed
 	if spiral is CPUParticles2D:
 		failed = _check(rows, failed, "gate.alive.swirl", (spiral as CPUParticles2D).emitting) or failed
+	var alive_fill = gate.get_node_or_null("AlivePortalFill")
+	failed = _check(
+		rows, failed, "gate.alive.fill_visible",
+		alive_fill != null and alive_fill.visible
+		and alive_fill is AnimatedSprite2D
+		and (alive_fill as AnimatedSprite2D).is_playing()
+	) or failed
 
 	## --- Rope exit: dead click fizzles, never blocks ---
 	var CabinScr = load("res://scripts/home_cabin.gd")
@@ -112,6 +119,7 @@ func _run() -> void:
 	var gp = rope.get("_gate_portal")
 	failed = _check(rows, failed, "gate.has_dead_plate", gp != null and gp.get_node_or_null("DeadPortal") != null) or failed
 	failed = _check(rows, failed, "gate.has_dead_mist", gp != null and gp.get_node_or_null("DeadMistLoop") != null) or failed
+	failed = _check(rows, failed, "gate.has_alive_fill", gp != null and gp.get_node_or_null("AlivePortalFill") != null) or failed
 	if gp != null and gp.get_node_or_null("DeadPortal") != null:
 		var plate: TextureRect = gp.get_node("DeadPortal")
 		failed = _check(
@@ -330,6 +338,16 @@ func _run() -> void:
 		failed = _check(
 			rows, failed, "asset.portal_mist_f%d" % mi,
 			_png_size_ok("res://assets/dungeon/home/overlays/portal_dead_mist_f%d.png" % mi, 256, 448)
+		) or failed
+	for fi in 6:
+		failed = _check(
+			rows, failed, "asset.portal_fill_f%d" % fi,
+			_png_size_ok("res://assets/dungeon/home/overlays/rest_portal_fill_crystal_f%d.png" % fi, 256, 448)
+		) or failed
+	for mid in ["spider_queen", "commander", "phoenix_egg", "amalgam", "vampire", "dragon", "plate"]:
+		failed = _check(
+			rows, failed, "asset.boss_trophy_%s" % mid,
+			_png_size_ok("res://assets/dungeon/home/boss_trophy_mount_%s.png" % mid, 128, 160)
 		) or failed
 
 	_finish(failed, rows)
