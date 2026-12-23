@@ -871,6 +871,8 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 	var spans: Array = []
 	for m in hits:
 		spans.append({"a": m.get_start(), "b": m.get_end()})
+	## Glue number+keyword chips ("4 Poison", "Attack 3") only. Never swallow a
+	## following count into a prior keyword ("neighbor 4 Poison" must stay two chips).
 	var merged: Array = []
 	var i: int = 0
 	while i < spans.size():
@@ -884,6 +886,26 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 			var nxt_a: int = int(spans[i + 1]["a"])
 			var gap: String = t.substr(b, nxt_a - b)
 			if gap.strip_edges() != "":
+				break
+			var right: String = t.substr(nxt_a, int(spans[i + 1]["b"]) - nxt_a).strip_edges().to_lower()
+			var left_num: bool = _is_word_num(left) or _token_has_digit(left)
+			var right_num: bool = _is_word_num(right) or _token_has_digit(right)
+			var left_kw: bool = _is_keyword_stem(left) and not left_num
+			var right_kw: bool = _is_keyword_stem(right) and not right_num
+			## Two keyword stems never glue ("neighbor" + "Poison").
+			if left_kw and right_kw:
+				break
+			## Keyword then a count that itself precedes another keyword → leave the count for that chip.
+			## "neighbor 4 Poison" → stop so "4 Poison" merges next.
+			if left_kw and right_num and i + 2 < spans.size():
+				var n2_a: int = int(spans[i + 2]["a"])
+				var gap2: String = t.substr(int(spans[i + 1]["b"]), n2_a - int(spans[i + 1]["b"]))
+				if gap2.strip_edges() == "":
+					var third: String = t.substr(n2_a, int(spans[i + 2]["b"]) - n2_a).strip_edges().to_lower()
+					if _is_keyword_stem(third) and not (_is_word_num(third) or _token_has_digit(third)):
+						break
+			## Only number↔keyword (either order) or number↔number may glue.
+			if not ((left_num and right_kw) or (left_kw and right_num) or (left_num and right_num)):
 				break
 			b = int(spans[i + 1]["b"])
 			i += 1
