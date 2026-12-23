@@ -7,7 +7,8 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 
 ## Seconds the banner stays up. A rule takes longer to read than "Exact kill!".
-const HOLD_S := 2.8
+## Wave 1: 50% longer than the old 2.8 s.
+const HOLD_S := 4.2
 
 
 static func copy_key(card_id: String) -> String:

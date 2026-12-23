@@ -19,6 +19,8 @@ func _init() -> void:
 	_check("the choice is spelled out: home with it, or soup", next_carry.to_lower().find("home") >= 0 and next_carry.to_lower().find("soup") >= 0)
 	var lesson: String = COPY.text("nib.lesson.loot_reroll", "")
 	_check("reroll lesson exists", lesson != "" and lesson.to_lower().find("reroll") >= 0)
+	## Nathan's own words (Wave 1), with the reroll picture inside the sentence.
+	_check("reroll lesson is Nathan's line", lesson == "When a monster enters, you get new loot! You may [reroll] reroll if you don't like what you see, but these are rare, so spend them wisely.")
 
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	for needle in [
@@ -57,7 +59,8 @@ func _finish() -> void:
 		var dlg = main._run_lesson_dialog
 		_check("Nib's speech box opens", dlg != null and dlg.is_open())
 		if dlg != null:
-			_check("it shows the reroll line", str(dlg._full) == COPY.text("nib.lesson.loot_reroll", ""))
+			_check("it shows the reroll line", str(dlg._full) == COPY.text("nib.lesson.loot_reroll", "").replace("[reroll]", dlg.INLINE_GAP))
+			_check("the reroll picture sits inside the line", int(dlg._inline_at) > 0 and dlg._inline_icon != null)
 			dlg.advance()
 			dlg.advance()
 			for i in 6:

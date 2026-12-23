@@ -85,7 +85,8 @@ func _init() -> void:
 	draft.setup()
 	if draft.has_method("set_loot_pips"):
 		draft.set_loot_pips(6, 6)
-		failed = _check("draft_pips", draft._pips != null and draft._pips.get_child_count() == 6) or failed
+		## Wave 1: the loot bags under the draft cards are gone.
+		failed = _check("draft_pips_gone", draft._pips == null or (not draft._pips.visible and draft._pips.get_child_count() == 0)) or failed
 	draft.queue_free()
 	if failed:
 		push_error("playtest UX self-test failed")

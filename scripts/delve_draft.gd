@@ -90,43 +90,44 @@ func setup() -> void:
 		_sack = load("res://assets/dungeon/home/loot_sack_dropped.png") as Texture2D
 	elif ResourceLoader.exists("res://assets/dungeon/items/bag_of_holding.png"):
 		_sack = load("res://assets/dungeon/items/bag_of_holding.png") as Texture2D
-	_hint = FitLabelBox.make()
-	_hint.show_frame = false
-	_hint.padding = 0
-	_hint.max_font_size = 13
-	_hint.min_font_size = 12
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.font_color = Color("c4a574")
-	_hint.set_copy("challenge.pick_hover")
-	_hint.custom_minimum_size = Vector2(480, 20)
-	col.add_child(_hint)
+	## Wave 1: no "Pick one, hover to read" line and no loot bags under the cards. The
+	## cards speak for themselves; the Dungeon Deck badge says how many monsters are left.
+	_hint = null
+	_pips.visible = false
+	## Reroll: a compact, taller, rounded button (about half the old width) with a big
+	## reroll picture and the count on a round badge. Its corners glow in the offer's rank
+	## colour, like the panel around it.
 	_reroll = Button.new()
+	_reroll.name = "RerollButton"
 	_reroll.visible = false
-	_reroll.text = "Reroll"
-	_reroll.custom_minimum_size = Vector2(220, 36)
-	## Same rotate icon as the Rerolls badge by the wheel. Polish batch 4: pixel reroll token first.
+	_reroll.text = COPY.text("challenge.reroll_short", "Reroll")
+	_reroll.custom_minimum_size = REROLL_SIZE
+	_reroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_reroll.focus_mode = Control.FOCUS_NONE
+	_reroll.add_theme_font_size_override("font_size", 16)
+	_reroll.add_theme_color_override("font_color", Color("f4ede3"))
+	_reroll.add_theme_color_override("font_hover_color", Color("fff6dc"))
+	_reroll.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_reroll.add_theme_constant_override("outline_size", 4)
+	_reroll.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	## The picture is its own child so it can be big (the Button icon stayed at 24 px).
+	_reroll_icon = TextureRect.new()
+	_reroll_icon.name = "RerollIcon"
+	_reroll_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reroll_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_reroll_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_reroll_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if ResourceLoader.exists("res://assets/dungeon/home/soup/token_reroll.png"):
-		_reroll.icon = load("res://assets/dungeon/home/soup/token_reroll.png")
-		_reroll.expand_icon = false
-		_reroll.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_reroll_icon.texture = load("res://assets/dungeon/home/soup/token_reroll.png")
 	elif ResourceLoader.exists("res://assets/icons/rotate.svg"):
-		_reroll.icon = load("res://assets/icons/rotate.svg")
-		_reroll.expand_icon = false
-	## Polish batch 4: Reroll on the shared wooden plank. Same size. Look only.
-	if ResourceLoader.exists("res://assets/ui/button/btn_plank_normal_half.png"):
-		var keep := _reroll.custom_minimum_size
-		(load("res://scripts/ui/parchment_card.gd") as GDScript).dress_button(_reroll, 0.0, false, _reroll.get_theme_font_size("font_size"))
-		_reroll.custom_minimum_size = keep
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			var psb := _reroll.get_theme_stylebox(st)
-			if psb is StyleBoxTexture:
-				psb.texture = load((psb.texture.resource_path as String).replace(".png", "_half.png")) as Texture2D
-				psb.texture_margin_left = 8
-				psb.texture_margin_right = 8
-				psb.texture_margin_top = 8
-				psb.texture_margin_bottom = 10
-				psb.content_margin_top = 4
-				psb.content_margin_bottom = 6
+		_reroll_icon.texture = load("res://assets/icons/rotate.svg")
+		_reroll_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_reroll.add_child(_reroll_icon)
+	_reroll_badge = RerollCount.new()
+	_reroll_badge.name = "RerollCount"
+	_reroll_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reroll.add_child(_reroll_badge)
+	_reroll.resized.connect(_seat_reroll_badge)
 	_reroll.pressed.connect(func() -> void:
 		if not _busy:
 			reroll_wanted.emit()
@@ -413,6 +414,8 @@ func _play_present_juice() -> void:
 		)
 
 
+## The loot bags under the cards are gone (Wave 1). The numbers are still kept for anyone
+## who asks, but nothing is drawn.
 func set_loot_pips(remaining: int, total: int) -> void:
 	_loot_left = maxi(0, remaining)
 	_loot_total = maxi(_loot_left, total)
@@ -421,29 +424,91 @@ func set_loot_pips(remaining: int, total: int) -> void:
 	for c in _pips.get_children():
 		_pips.remove_child(c)
 		c.queue_free()
-	if _loot_total <= 0:
-		_pips.visible = false
-		return
-	_pips.visible = true
-	var show_n: int = mini(_loot_total, 12)
-	for i in show_n:
-		var pic := TextureRect.new()
-		pic.custom_minimum_size = Vector2(28, 28)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture_filter = TEXTURE_FILTER_NEAREST
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pic.texture = _sack
-		if i >= _loot_left:
-			pic.modulate = Color(0.35, 0.32, 0.28, 0.55)
-		_pips.add_child(pic)
+	_pips.visible = false
 
 
-func set_reroll(on: bool, label: String) -> void:
+const REROLL_SIZE := Vector2(124, 58)
+const REROLL_ICON_PX := 38
+var _reroll_badge: Control
+var _reroll_icon: TextureRect
+var _reroll_count: int = 0
+
+
+## `label` is the full sentence ("Reroll (2 left)"), kept as the hover text. `count` is
+## the number on the badge; -1 reads it from the label.
+func set_reroll(on: bool, label: String, count: int = -1) -> void:
 	if _reroll == null:
 		return
 	_reroll.visible = on
-	_reroll.text = label
+	_reroll.tooltip_text = label
+	if count < 0:
+		var digits := RegEx.create_from_string("\\d+").search(label)
+		count = int(digits.get_string()) if digits != null else 0
+	_reroll_count = maxi(0, count)
+	if _reroll_badge != null:
+		_reroll_badge.set("count", _reroll_count)
+		_reroll_badge.queue_redraw()
+	_seat_reroll_badge()
+
+
+func reroll_count() -> int:
+	return _reroll_count
+
+
+func _seat_reroll_badge() -> void:
+	if _reroll_badge == null or _reroll == null:
+		return
+	if _reroll_icon != null:
+		var ic: float = float(REROLL_ICON_PX)
+		_reroll_icon.size = Vector2(ic, ic)
+		_reroll_icon.position = Vector2(10.0, (_reroll.size.y - ic) * 0.5)
+	var d: float = RerollCount.D
+	_reroll_badge.size = Vector2(d, d)
+	_reroll_badge.position = Vector2(_reroll.size.x - d * 0.62, -d * 0.38)
+
+
+func _skin_reroll(metal: Color) -> void:
+	if _reroll == null or (not _reroll.visible and _reroll.has_theme_stylebox_override("normal")):
+		return
+	var breath: float = 0.5 + 0.5 * sin(_aura_t * 2.4)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("2a2017") if st == "normal" else (Color("3a2c1e") if st == "hover" else (Color("1c150f") if st == "pressed" else Color("201a15")))
+		sb.border_color = metal if st != "disabled" else metal.darkened(0.5)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(16)
+		sb.content_margin_left = 12.0 + float(REROLL_ICON_PX)
+		sb.content_margin_right = 12
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		sb.shadow_color = Color(metal.r, metal.g, metal.b, (0.30 + breath * 0.25) if st != "disabled" else 0.0)
+		sb.shadow_size = 6 + int(breath * 4.0)
+		sb.anti_aliasing = true
+		_reroll.add_theme_stylebox_override(st, sb)
+	if _reroll_badge != null:
+		_reroll_badge.set("ring", metal)
+		_reroll_badge.queue_redraw()
+
+
+## The round count badge on the Reroll button's corner.
+class RerollCount extends Control:
+	const D := 28.0
+	var count: int = 0
+	var ring: Color = Color("e8c36a")
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5
+		draw_circle(c + Vector2(1.5, 2.0), r, Color(0, 0, 0, 0.45))
+		draw_circle(c, r, Color("8c1f1a"))
+		draw_arc(c, r - 1.0, 0.0, TAU, 32, ring, 2.5, true)
+		var f: Font = get_theme_default_font()
+		var fs: int = 17
+		var s := str(count)
+		var w: float = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := Vector2(c.x - w * 0.5, c.y + fs * 0.36)
+		draw_string_outline(f, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color("100e0c"))
+		draw_string(f, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("fff6dc"))
 
 
 func set_final_item(on: bool) -> void:
@@ -481,7 +546,9 @@ func _skin_panel(tier: int) -> void:
 	sb.border_color = metal
 	var breath: float = 0.5 + 0.5 * sin(_aura_t * 2.4)
 	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(2)
+	## Rounded corners so the rank glow wraps the box softly instead of in hard squares.
+	sb.set_corner_radius_all(12)
+	sb.anti_aliasing = true
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 14
@@ -499,6 +566,7 @@ func _skin_panel(tier: int) -> void:
 		_title.font_color = metal.lightened(0.12)
 	if _hint:
 		_hint.font_color = metal
+	_skin_reroll(metal)
 
 
 func draft_cards() -> Array:

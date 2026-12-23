@@ -114,6 +114,19 @@ func setup(p_art) -> void:
 
 
 func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
+	## A new monster lands while the last one's defeat poof (or escape fade) is still
+	## winding down: that fade and its delayed hide belong to the old monster. Cut them
+	## off, or they fade / hide the new one and its callout until a Move + Undo.
+	_stage_gen += 1
+	for tw in _stage_fades:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_stage_fades.clear()
+	if _defeat_fx_running:
+		_defeat_fx_running = false
+		_hit_stop_hold = false
+		defeat_fx_done.emit()
+	modulate.a = 1.0
 	card_id = id
 	_look_id = look_id if look_id != "" else id
 	_as_shadow = id == "shadow_puppet"
@@ -461,6 +474,17 @@ func play_block() -> void:
 
 
 var _defeat_fx_running := false
+## Bumped every time a monster is shown. Delayed fades and hides check it, so they only
+## ever touch the monster they were started for.
+var _stage_gen: int = 0
+var _stage_fades: Array[Tween] = []
+
+
+func _stage_fade(to_a: float, dur: float) -> Tween:
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", to_a, dur)
+	_stage_fades.append(tw)
+	return tw
 var _defeat_fx_faded := false
 var _defeat_fx_wisp_spawned := false
 var _defeat_fx_wisp: Array = []
@@ -510,7 +534,7 @@ func _start_defeat_fx_async() -> void:
 	_defeat_fx_center = body_center_global()
 	var tree := get_tree()
 	if tree != null:
-		tree.create_timer(1.8, true).timeout.connect(_hide_then_finish)
+		tree.create_timer(1.8, true).timeout.connect(_hide_then_finish.bind(_stage_gen))
 	if poof.is_empty():
 		_vanish_then_finish()
 		return
@@ -537,12 +561,13 @@ func _finish_defeat_fx() -> void:
 
 
 func _vanish_then_finish() -> void:
-	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.2)
-	tw.finished.connect(_hide_then_finish, CONNECT_ONE_SHOT)
+	var tw := _stage_fade(0.0, 0.2)
+	tw.finished.connect(_hide_then_finish.bind(_stage_gen), CONNECT_ONE_SHOT)
 
 
-func _hide_then_finish() -> void:
+func _hide_then_finish(gen: int = -1) -> void:
+	if gen >= 0 and gen != _stage_gen:
+		return
 	hide_stage()
 	modulate.a = 1.0
 	_finish_defeat_fx()
@@ -571,10 +596,9 @@ func _on_defeat_poof_frame_from(spr: AnimatedSprite2D) -> void:
 	if not is_instance_valid(spr):
 		return
 	var fi: int = spr.frame
-	if fi >= 2 and not _defeat_fx_faded:
+	if fi >= 2 and not _defeat_fx_faded and _defeat_fx_running:
 		_defeat_fx_faded = true
-		var tw := create_tween()
-		tw.tween_property(self, "modulate:a", 0.0, 0.2)
+		_stage_fade(0.0, 0.2)
 	if fi >= 3 and not _defeat_fx_wisp_spawned and not _defeat_fx_wisp.is_empty():
 		_defeat_fx_wisp_spawned = true
 		var host: Node = get_tree().current_scene if get_tree() != null else self
@@ -586,13 +610,15 @@ func _on_defeat_poof_frame_from(spr: AnimatedSprite2D) -> void:
 
 
 func _on_defeat_poof_finished() -> void:
+	## The poof outlived its monster (a new one was shown): leave the new one alone.
+	if not _defeat_fx_running:
+		return
 	if not _defeat_fx_faded:
 		_vanish_then_finish()
 		return
 	if modulate.a > 0.01:
-		var tw2 := create_tween()
-		tw2.tween_property(self, "modulate:a", 0.0, 0.12)
-		tw2.finished.connect(_hide_then_finish, CONNECT_ONE_SHOT)
+		var tw2 := _stage_fade(0.0, 0.12)
+		tw2.finished.connect(_hide_then_finish.bind(_stage_gen), CONNECT_ONE_SHOT)
 	else:
 		_hide_then_finish()
 
@@ -632,9 +658,11 @@ func _bleed_async() -> void:
 
 
 func vanish() -> void:
-	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.2)
+	var gen: int = _stage_gen
+	var tw := _stage_fade(0.0, 0.2)
 	await _await_bound_tween(tw)
+	if gen != _stage_gen:
+		return
 	hide_stage()
 	modulate.a = 1.0
 
@@ -905,10 +933,7 @@ func _draw() -> void:
 			_sprite.size
 		)
 		draw_texture_rect(_sprite.texture, r, false, c)
-	# Rage red rim pulse (0.8s).
-	if _rage and not JUICE.reduce_motion_on(self):
-		var pulse: float = 0.15 + 0.20 * (0.5 + 0.5 * sin(_rage_rim_t * (TAU / 0.8)))
-		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(1.0, 0.2, 0.12, pulse), false, 3.0)
+	## Wave 1: no red box around a raging Berserker's face any more (the warm tint stays).
 
 
 func _paint_fx(ci: Control) -> void:

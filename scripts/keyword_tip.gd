@@ -51,7 +51,7 @@ var _tutorial_layer: CanvasLayer = null
 var _font_title: Font
 var _font_body: Font
 ## Gold teach pulse lives off the card so card modulate.a=0 cannot hide it.
-var _teach_halo: TextureRect = null
+var _teach_halo: Control = null
 ## When true, this card is one of several in a KeywordStack — do not steal/hide siblings,
 ## and do not self-dock (the stack owns layout).
 var stack_mode: bool = false
@@ -768,7 +768,7 @@ func _pulse_then_open_star() -> void:
 	modulate.a = 0.0
 	visible = true
 	_star.visible = false
-	var halo: TextureRect = _ensure_teach_halo()
+	var halo: Control = _ensure_teach_halo()
 	_sync_teach_halo_rect()
 	halo.visible = true
 	halo.modulate = Color("E8C36A", 0.0)
@@ -811,10 +811,26 @@ func _halo_host() -> Node:
 func _chip_pulse_rect() -> Rect2:
 	## Spec §4: pulses play on the chip or wheel pip being taught.
 	var r := Rect2()
+	## Wave 1: when the anchor is a whole hover box, ring the keyword word inside it,
+	## not the entire box (that stretched a 16 px halo into a huge pixel smear).
+	var word_r: Rect2 = Rect2()
 	if _anchor != null and is_instance_valid(_anchor) and _anchor.visible:
+		var ar: Rect2 = _anchor.get_global_rect()
+		var host: Variant = _anchor.get_meta("kw_word_host", null)
+		if host is Control and is_instance_valid(host):
+			word_r = _keyword_word_rect(host as Control, _kind)
+		elif ar.size.x > 140.0 or ar.size.y > 64.0:
+			word_r = _keyword_word_rect(_anchor, _kind)
+	if word_r.size.x > 1.0:
+		r = word_r
+	elif _anchor != null and is_instance_valid(_anchor) and _anchor.visible:
 		r = _anchor.get_global_rect()
 		if r.size.x < 8.0:
 			r.size = _anchor.get_combined_minimum_size()
+		if r.size.x > 140.0 or r.size.y > 64.0:
+			## No word found: a small ring on the box's top-right corner, where the
+			## keyword cards dock, never a halo over the whole box.
+			r = Rect2(Vector2(r.end.x - 44.0, r.position.y + 4.0), Vector2(40.0, 26.0))
 	elif _anchor_rect.size.x > 0.0:
 		r = _anchor_rect
 	else:
@@ -823,14 +839,69 @@ func _chip_pulse_rect() -> Rect2:
 		if card.size.x < 8.0:
 			card = Rect2(Vector2(200, 200), Vector2(CARD_W, CARD_MIN_H))
 		r = Rect2(card.position + Vector2(-56, 8), Vector2(48, 32))
-	## Halo margins (~6–8 px) and a readable minimum.
-	r = r.grow(8.0)
+	## Ring margins (a few px) and a readable minimum.
+	r = r.grow(4.0 if word_r.size.x > 1.0 else 8.0)
 	if r.size.x < 36.0 or r.size.y < 28.0:
 		var c: Vector2 = r.get_center()
 		var w: float = maxf(r.size.x, 36.0)
 		var h: float = maxf(r.size.y, 28.0)
 		r = Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
 	return r
+
+
+## The on-screen rect of a keyword's word inside a hover box's text, or an empty rect.
+func _keyword_word_rect(box: Control, kid: String) -> Rect2:
+	if kid == "":
+		return Rect2()
+	var tag: String = "[url=kw:%s" % kid
+	var strip := RegEx.create_from_string("\\[[^\\]]*\\]")
+	var stack: Array = [box]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if not (n is RichTextLabel) or not (n as RichTextLabel).is_visible_in_tree():
+			continue
+		var rtl: RichTextLabel = n
+		var bb: String = rtl.text
+		var parsed: String = rtl.get_parsed_text()
+		var word: String = ""
+		var idx: int = -1
+		var at: int = bb.find(tag)
+		if at >= 0:
+			var open_end: int = bb.find("]", at)
+			var close: int = bb.find("[/url]", open_end)
+			if open_end < 0 or close < 0:
+				continue
+			word = strip.sub(bb.substr(open_end + 1, close - open_end - 1), "", true).strip_edges()
+			idx = parsed.find(word) if word != "" else -1
+		else:
+			## Card ability lines carry the keyword as plain words (no link tag).
+			var title: String = KeywordDefs.title_of(kid).strip_edges()
+			if title != "":
+				idx = parsed.findn(title)
+				if idx >= 0:
+					word = parsed.substr(idx, title.length())
+		if idx < 0:
+			continue
+		var line: int = rtl.get_character_line(idx)
+		var rng: Vector2i = rtl.get_line_range(line)
+		var font: Font = rtl.get_theme_font("normal_font")
+		var fs: int = rtl.get_theme_font_size("normal_font_size")
+		if font == null:
+			continue
+		var pre_w: float = font.get_string_size(parsed.substr(rng.x, maxi(0, idx - rng.x)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var word_w: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var line_w: float = float(rtl.get_line_width(line))
+		var x0: float = 0.0
+		if rtl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER or bb.begins_with("[center]"):
+			x0 = maxf(0.0, (rtl.size.x - line_w) * 0.5)
+		elif rtl.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT or bb.begins_with("[right]"):
+			x0 = maxf(0.0, rtl.size.x - line_w)
+		var local := Rect2(Vector2(x0 + pre_w, rtl.get_line_offset(line)), Vector2(word_w, float(rtl.get_line_height(line))))
+		var xf: Transform2D = rtl.get_global_transform()
+		return Rect2(xf * local.position, local.size * xf.get_scale())
+	return Rect2()
 
 
 func _sync_teach_halo_rect() -> void:
@@ -854,7 +925,7 @@ func _free_teach_halo() -> void:
 	_teach_halo = null
 
 
-func _ensure_teach_halo() -> TextureRect:
+func _ensure_teach_halo() -> Control:
 	## Drop a leftover child halo from older builds (would inherit card alpha).
 	var legacy: Node = get_node_or_null("TeachHalo")
 	if legacy != null:
@@ -866,26 +937,25 @@ func _ensure_teach_halo() -> TextureRect:
 			_teach_halo.reparent(host)
 		_sync_teach_halo_rect()
 		return _teach_halo
-	var halo := TextureRect.new()
+	## Wave 1: a clean, thin, rounded gold ring drawn in code (anti-aliased), instead of
+	## the 16 px pixel halo texture stretched over the box.
+	var halo := Panel.new()
 	halo.name = "TeachHalo"
 	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	halo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	halo.top_level = true
 	halo.z_index = 142
 	halo.process_mode = Node.PROCESS_MODE_ALWAYS
 	halo.modulate = Color("E8C36A", 0.0)
 	halo.visible = false
-	if ResourceLoader.exists("res://assets/ui/keyword/kw_chip_halo_9.png"):
-		halo.texture = load("res://assets/ui/keyword/kw_chip_halo_9.png") as Texture2D
-		halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		halo.stretch_mode = TextureRect.STRETCH_SCALE
-	else:
-		## Flat gold wash fallback when the nine-slice is missing.
-		var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
-		img.fill(Color("E8C36A", 0.55))
-		halo.texture = ImageTexture.create_from_image(img)
-		halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		halo.stretch_mode = TextureRect.STRETCH_SCALE
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color(1, 1, 1, 0.08)
+	ring.border_color = Color.WHITE
+	ring.set_border_width_all(2)
+	ring.set_corner_radius_all(9)
+	ring.shadow_color = Color(1, 1, 1, 0.25)
+	ring.shadow_size = 3
+	ring.anti_aliasing = true
+	halo.add_theme_stylebox_override("panel", ring)
 	var host2: Node = _halo_host()
 	if host2 != null:
 		host2.add_child(halo)
