@@ -174,7 +174,9 @@ func _show() -> void:
 	var raw: String = COPY.text(str(b.get("key", "")), str(b.get("fallback", "")))
 	var spoken: String = _md_bold(raw)
 	_body.clear()
-	_body.append_text(spoken)
+	## B1-07: same keyword/stat paint as cabin Nib talk.
+	const UX := preload("res://scripts/ux_style.gd")
+	_body.append_text(UX.paint_nib_talk(spoken))
 	if sfx and sfx.has_method("speak"):
 		sfx.speak(&"nib", raw)
 	_name.set_plain(COPY.text("playtest.intro.speaker", "Nathan"))
@@ -335,7 +337,13 @@ func _on_talk_gui(event: InputEvent) -> void:
 func _is_advance_click(event: InputEvent) -> bool:
 	if not visible or not _armed():
 		return false
-	return event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not event.double_click
+	## B1-09: wheel never advances intro dialogue.
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return false
+		return mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not mb.double_click
+	return false
 
 
 func _build_title_panel() -> void:

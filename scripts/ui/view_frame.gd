@@ -7,11 +7,11 @@ class_name ViewFrame
 const DESIGN := Vector2(1680, 1040)
 const MARGIN := 8.0
 ## Combat log overlay (left gutter). Callout uses the matching right gutter.
-## SPI-7: goal chip moved top-right; F2 note moved bottom-left. Top clears the
-## slain trophy (~92×104 at y≈4) only. Permanent, not playtest-only.
+## B1-02/03: goal chip top-left (circle only); F2 overlay removed; slain badge gone.
+## Log button can sit higher in the left gutter.
 const LOG_W := 240.0
 const LOG_BTN_GAP := 8.0
-const LOG_BTN_Y := 116.0
+const LOG_BTN_Y := 28.0
 ## Log and ? are at least this tall and wide: a fingertip-sized target.
 const TOUCH_MIN := 44.0
 ## Just under the 44-tall Log button.

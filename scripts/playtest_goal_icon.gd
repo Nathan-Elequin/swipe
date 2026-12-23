@@ -10,15 +10,16 @@ const BIOME := preload("res://scripts/ui/biome_progress.gd")
 
 const RING_SIZE := Vector2(78, 78)
 ## Words beside the ring: the goal the player picked on the New Game goal cards.
+## B1-02: ring-only by default; "Your goal: …" reveals on hover.
 const WORDS_W := 250.0
 const WORDS_GAP := 8.0
-const SIZE := Vector2(WORDS_W + WORDS_GAP + 78.0, 78.0)
-## Docked in the top-right corner, just under the BuildStamp.
+const SIZE := Vector2(78.0, 78.0)
+const SIZE_HOVER := Vector2(WORDS_W + WORDS_GAP + 78.0, 78.0)
+## Docked in the top-left corner (freed the Slain badge; top-right is for Will / callouts).
 const CORNER_MARGIN := 16.0
-const CLEAR_TOP := 28.0 ## BuildStamp occupies ≈ y 4..22
-## In Endless the floor plaque and skull coin take the corner (design y 16..~140).
-## The badge then drops below them, still flush right.
-const CLEAR_TOP_ENDLESS := 150.0
+const CLEAR_TOP := 16.0
+## In Endless the floor plaque sits top-right; goal stays top-left.
+const CLEAR_TOP_ENDLESS := 16.0
 const TICKER_SIZE := Vector2(436, 100)
 const COL_GOLD := Color("e8c36a")
 const COL_PANEL := Color("1a1410f5")
@@ -61,16 +62,19 @@ func setup() -> void:
 	_build()
 
 
-## Docked flush in the top-right corner so the slain trophy stays free top-left and the
-## badge no longer floats over headlines or the deck card. Clears BuildStamp above.
+## B1-02: flush top-left. Circle only at rest; hover grows for the goal words.
 func layout_corner() -> void:
-	set_anchors_preset(PRESET_TOP_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	set_anchors_preset(PRESET_TOP_LEFT)
+	grow_horizontal = Control.GROW_DIRECTION_END
 	var top: float = CLEAR_TOP_ENDLESS if _endless_clear else CLEAR_TOP
-	offset_right = -CORNER_MARGIN
-	offset_left = -CORNER_MARGIN - SIZE.x
+	var w: float = SIZE_HOVER.x if _hover else SIZE.x
+	offset_left = CORNER_MARGIN
+	offset_right = CORNER_MARGIN + w
 	offset_top = top
 	offset_bottom = top + SIZE.y
+	custom_minimum_size = Vector2(w, SIZE.y)
+	size = Vector2(w, SIZE.y)
+	_layout_ring_and_words()
 
 
 ## Endless shows its floor plaque in the same corner. Main calls this as it shows or hides it.
@@ -117,7 +121,11 @@ func icon_global_center() -> Vector2:
 func show_tip_for_shot() -> void:
 	_hover = true
 	_grace_left = 0.0
+	layout_corner()
 	_paint_ticker(BIOME.snapshot())
+	if _words_panel:
+		_words_panel.visible = visible and _tier > C.TIER_NONE and words_text() != ""
+		_words_panel.modulate.a = 1.0
 	## Instant final pose for screenshots / selftests (no open tween).
 	if _ticker:
 		_ticker.visible = visible and _tier > C.TIER_NONE
@@ -133,6 +141,10 @@ func hide_tip() -> void:
 		_tip.visible = false
 	if _ticker:
 		_ticker.visible = false
+	if _words_panel:
+		_words_panel.visible = false
+		_words_panel.modulate.a = 0.0
+	layout_corner()
 
 
 func set_progress_snapshot(p: Dictionary) -> void:
@@ -143,7 +155,9 @@ func _build() -> void:
 	_words_panel = PanelContainer.new()
 	_words_panel.name = "GoalWords"
 	_words_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_words_panel.position = Vector2(0.0, 8.0)
+	_words_panel.visible = false
+	_words_panel.modulate.a = 0.0
+	_words_panel.position = Vector2(RING_SIZE.x + WORDS_GAP, 8.0)
 	_words_panel.size = Vector2(WORDS_W, SIZE.y - 16.0)
 	_words_panel.custom_minimum_size = _words_panel.size
 	var wsb := StyleBoxFlat.new()
@@ -162,10 +176,12 @@ func _build() -> void:
 	_words.name = "GoalWordsLabel"
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_words.max_lines_visible = 2
+	_words.clip_text = false
 	_words.add_theme_font_size_override("font_size", 14)
 	_words.add_theme_color_override("font_color", _ink_or(COL_BODY))
+	_words.add_theme_constant_override("line_spacing", 2)
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists(FONT_SEMI):
 		_words.add_theme_font_override("font", load(FONT_SEMI) as Font)
@@ -173,13 +189,14 @@ func _build() -> void:
 
 	_ring = TextureRect.new()
 	_ring.name = "GoalRing"
-	_ring.position = Vector2(SIZE.x - RING_SIZE.x, 0.0)
+	_ring.position = Vector2.ZERO
 	_ring.size = RING_SIZE
 	_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_ring.stretch_mode = TextureRect.STRETCH_SCALE
+	_ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_ring.texture_filter = TEXTURE_FILTER_NEAREST
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ring)
+	_layout_ring_and_words()
 
 	_ticker = PanelContainer.new()
 	_ticker.name = "ProgressTicker"
@@ -262,15 +279,47 @@ func _build() -> void:
 	mouse_entered.connect(func() -> void:
 		_hover = true
 		_grace_left = 0.0
+		layout_corner()
+		_reveal_goal_words(true)
 		_place_ticker(true)
 		_place_tip(true)
 	)
 	mouse_exited.connect(func() -> void:
 		_hover = false
 		_grace_left = 0.12
+		_reveal_goal_words(false)
+		layout_corner()
 	)
 	gui_input.connect(_on_gui_input)
 	_paint_ticker(BIOME.snapshot())
+
+
+func _layout_ring_and_words() -> void:
+	if _ring:
+		_ring.position = Vector2.ZERO
+		_ring.size = RING_SIZE
+	if _words_panel:
+		_words_panel.position = Vector2(RING_SIZE.x + WORDS_GAP, 8.0)
+
+
+func _reveal_goal_words(show: bool) -> void:
+	if _words_panel == null:
+		return
+	_words_panel.visible = show and visible and _tier > C.TIER_NONE and words_text() != ""
+	if not _words_panel.visible:
+		_words_panel.modulate.a = 0.0
+		return
+	if reduce_motion:
+		_words_panel.modulate.a = 1.0
+		return
+	_words_panel.modulate.a = 0.0
+	var tw := create_tween().bind_node(self)
+	tw.tween_property(_words_panel, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if show and _audio and _audio.has_method("play_event"):
+		var now := Time.get_ticks_msec()
+		if now - _last_ticker_sfx_ms >= 280:
+			_last_ticker_sfx_ms = now
+			_audio.play_event(&"ui.ticker_open")
 
 
 func _refresh() -> void:
@@ -278,12 +327,18 @@ func _refresh() -> void:
 		_ring.texture = _ring_tex_for(_tier)
 	if _words:
 		_words.text = words_text()
-		_words_panel.visible = _words.text != ""
+	if _words_panel:
+		## Rest: circle only. Hover owns the reveal.
+		if not _hover:
+			_words_panel.visible = false
+			_words_panel.modulate.a = 0.0
 	if _tip_body:
 		_tip_body.text = _tip_text()
 	if _hover:
+		_reveal_goal_words(true)
 		_place_ticker(true)
 		_place_tip(true)
+	layout_corner()
 
 
 func _ring_tex_for(tier: int) -> Texture2D:
@@ -385,18 +440,18 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 ## Hover rail is top_level — positions are viewport-absolute.
-## Opens to the LEFT of the top-right chip (was right of the old top-left chip).
+## Opens to the RIGHT of the top-left chip.
 func _ticker_pos() -> Vector2:
 	var gap := 8.0
 	var chip := get_global_rect()
-	var x: float = chip.position.x - gap - TICKER_SIZE.x
+	var x: float = chip.end.x + gap
 	var y: float = maxf(8.0, chip.position.y)
 	if is_inside_tree():
 		var vp_w: float = get_viewport().get_visible_rect().size.x
-		if x < 8.0:
-			x = 8.0
 		if vp_w > 1.0 and x + TICKER_SIZE.x > vp_w - 8.0:
 			x = maxf(8.0, vp_w - 8.0 - TICKER_SIZE.x)
+		if x < 8.0:
+			x = 8.0
 	return Vector2(x, y)
 
 

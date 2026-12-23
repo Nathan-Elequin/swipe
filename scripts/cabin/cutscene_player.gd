@@ -893,7 +893,13 @@ func _raise_corner_buttons() -> void:
 func _on_gui(event: InputEvent) -> void:
 	if not playing or _busy_fade:
 		return
-	var key_ok: bool = event.is_action_pressed("ui_accept")
+	## B1-09: mouse wheel never advances cutscene dialogue.
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			accept_event()
+			return
+	var key_ok: bool = false
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			key_ok = true

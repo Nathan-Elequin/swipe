@@ -94,3 +94,61 @@ static func dress_hub_link(b: Button, px: int = FLOOR_LINK) -> void:
 	b.add_theme_color_override("font_hover_color", LIGHT_INK)
 	b.add_theme_color_override("font_focus_color", LIGHT_INK)
 	b.add_theme_color_override("font_pressed_color", LIGHT_INK_GOLD)
+
+
+## Wave 1 Batch 3 / B1-01: stop mid-glyph / mid-baseline horizontal slicing.
+## Labels that clip_contents or clip_text inside a box shorter than one line height
+## slice characters across the baseline ("Your progress", "Elite", …).
+static func protect_from_midline_clip(lab: Control, font_px: int = -1) -> void:
+	if lab == null:
+		return
+	var px: int = font_px
+	if px < 1:
+		px = lab.get_theme_font_size("font_size")
+	if px < 1:
+		px = FLOOR_BODY
+	var font: Font = lab.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var line_h: float = 0.0
+	if font != null:
+		line_h = font.get_height(px)
+	## One full line + a couple of pixels of breathing room so ascent/descent never clip.
+	var need_h: float = maxf(float(px) + 4.0, line_h + 2.0)
+	## FitLabelBox hosts an inner Label — dress that, never assign Label props on the host.
+	if lab is FitLabelBox:
+		lab.clip_contents = false
+		var inner: Label = lab.get_node_or_null("Label") as Label
+		if inner != null:
+			protect_from_midline_clip(inner, px)
+			return
+	if lab is Label:
+		var L := lab as Label
+		L.clip_text = false
+		L.clip_contents = false
+		## Prefer word wrap / ellipsis over mid-glyph horizontal clip_text.
+		if L.autowrap_mode == TextServer.AUTOWRAP_OFF and L.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
+			pass
+		if L.custom_minimum_size.y > 0.0 and L.custom_minimum_size.y < need_h:
+			L.custom_minimum_size.y = need_h
+		if L.size.y > 0.0 and L.size.y < need_h and L.size_flags_vertical == Control.SIZE_FILL:
+			## Growing fixed-height labels that sit in free layout.
+			if not (L.get_parent() is Container):
+				L.size.y = need_h
+		## Small positive line spacing avoids fractional ascent/descent cutoffs (Godot 4.x).
+		if L.get_theme_constant("line_spacing", "Label") < 2:
+			L.add_theme_constant_override("line_spacing", 2)
+	elif lab is RichTextLabel:
+		var R := lab as RichTextLabel
+		R.clip_contents = false
+		if R.custom_minimum_size.y > 0.0 and R.custom_minimum_size.y < need_h:
+			R.custom_minimum_size.y = need_h
+	elif lab is Button:
+		var B := lab as Button
+		B.clip_text = false
+		if B.custom_minimum_size.y > 0.0 and B.custom_minimum_size.y < need_h + 8.0:
+			B.custom_minimum_size.y = need_h + 8.0
+
+
+## Non-breaking space between an inline icon and its keyword word (B1-06).
+const NBSP := "\u00A0"

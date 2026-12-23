@@ -262,20 +262,23 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 	await process_frame
 	failed = _check(rows, failed, "goal.visible_deeper", goal.visible, "") or failed
 	failed = _check(rows, failed, "goal.size", goal.size == GOAL.SIZE and goal.size.y == 78.0, str(goal.size)) or failed
-	## Docked in the top-right corner under BuildStamp, with the goal in words beside the ring.
-	failed = _check(rows, failed, "goal.anchor.right", is_equal_approx(goal.anchor_left, 1.0) and is_equal_approx(goal.anchor_right, 1.0), "aL=%s aR=%s" % [goal.anchor_left, goal.anchor_right]) or failed
-	failed = _check(rows, failed, "goal.offset.top", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
-	failed = _check(rows, failed, "goal.offset.right", absf(goal.offset_right + 16.0) <= 1.0, str(goal.offset_right)) or failed
+	## B1-02: docked top-left (circle only at rest; words on hover).
+	failed = _check(rows, failed, "goal.anchor.left", is_equal_approx(goal.anchor_left, 0.0) and is_equal_approx(goal.anchor_right, 0.0), "aL=%s aR=%s" % [goal.anchor_left, goal.anchor_right]) or failed
+	failed = _check(rows, failed, "goal.offset.top", absf(goal.offset_top - 16.0) <= 1.0, str(goal.offset_top)) or failed
+	failed = _check(rows, failed, "goal.offset.left", absf(goal.offset_left - 16.0) <= 1.0, str(goal.offset_left)) or failed
+	## Circle-only at rest — host width is the ring, not the old words+ring plate.
+	failed = _check(rows, failed, "goal.circle_width", goal.size.x <= 90.0, str(goal.size)) or failed
 	var words: Label = goal.find_child("GoalWordsLabel", true, false) as Label
 	## The Cavern goal itself is met only once the deeper goal is reached.
 	goal.apply_state(C.TIER_DEEPER, true, true, false)
 	failed = _check(rows, failed, "goal.words.done", words != null and words.text == COPY.text("playtest.goal.badge_done", "x"), str(words.text if words else "")) or failed
 	goal.apply_state(C.TIER_DEEPER, false, false, false)
 	failed = _check(rows, failed, "goal.words.deeper", words != null and words.text.begins_with("Your goal: ") and words.text.find("Crystal Cavern") >= 0 and words.text.find("\n") < 0, str(words.text if words else "")) or failed
+	## Endless plaque is top-right; goal stays top-left (same top margin).
 	goal.set_endless_clear(true)
-	failed = _check(rows, failed, "goal.endless.drops", goal.offset_top >= 140.0, str(goal.offset_top)) or failed
+	failed = _check(rows, failed, "goal.endless.stays", absf(goal.offset_top - 16.0) <= 1.0 and absf(goal.offset_left - 16.0) <= 1.0, "top=%s left=%s" % [goal.offset_top, goal.offset_left]) or failed
 	goal.set_endless_clear(false)
-	failed = _check(rows, failed, "goal.endless.back", absf(goal.offset_top - 28.0) <= 1.0, str(goal.offset_top)) or failed
+	failed = _check(rows, failed, "goal.endless.back", absf(goal.offset_top - 16.0) <= 1.0, str(goal.offset_top)) or failed
 	var ring: TextureRect = goal.find_child("GoalRing", true, false) as TextureRect
 	failed = _check(rows, failed, "goal.ring.tex", ring != null and ring.texture != null and String(ring.texture.resource_path).ends_with("goal_ring_deeper.png"), String(ring.texture.resource_path if ring and ring.texture else "")) or failed
 
@@ -297,8 +300,8 @@ func _check_goal(rows: Array, failed: bool) -> bool:
 		var sx := ticker.size
 		var chip := goal.get_global_rect()
 		failed = _check(rows, failed, "ticker.size", absf(sx.x - 436) <= 1 and absf(sx.y - 100) <= 1, str(sx)) or failed
-		## Opens left of the chip (top_level absolute coords).
-		failed = _check(rows, failed, "ticker.left_of_chip", px.x + sx.x <= chip.position.x + 1.0, "tick=%s chip=%s" % [px, chip]) or failed
+		## B1-02: opens to the right of the top-left chip (top_level absolute coords).
+		failed = _check(rows, failed, "ticker.right_of_chip", px.x >= chip.end.x - 1.0, "tick=%s chip=%s" % [px, chip]) or failed
 		failed = _check(rows, failed, "ticker.in_view", px.x >= 0.0 and px.y >= 0.0, "pos=%s" % px) or failed
 
 	goal.queue_free()

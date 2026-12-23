@@ -165,12 +165,26 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 	if lab == null:
 		return {}
 	var font: Font = theme_font(lab)
-	if lab.has_theme_font_override("font"):
+	## Keep curated body font when the project theme provides one (Wave 1 Batch 3).
+	## Only strip a stale one-off override when the control theme already has a face.
+	var theme_has: Font = lab.get_theme_default_font()
+	if lab.has_theme_font_override("font") and theme_has != null:
 		lab.remove_theme_font_override("font")
-	lab.clip_text = true
+	## B1-01: never mid-glyph clip_text. Prefer wrap / ellipsis / shrink.
+	lab.clip_text = false
+	lab.clip_contents = false
 	lab.max_lines_visible = lines
+	if lab.get_theme_constant("line_spacing", "Label") < 2:
+		lab.add_theme_constant_override("line_spacing", 2)
 	max_px = grown(lab, max_px)
-	var p: Dictionary = plan(font, lab.text, box, max_px, min_px, lines)
+	## Give the measure box a full line of height so plan() does not think a
+	## mid-sliced baseline still "fits".
+	var safe_box := box
+	if font != null and safe_box.y > 0.0:
+		var need_h: float = font.get_height(maxi(min_px, 1)) + 2.0
+		if safe_box.y + 0.5 < need_h:
+			safe_box.y = need_h
+	var p: Dictionary = plan(font, lab.text, safe_box, max_px, min_px, lines)
 	var sz: int = int(p.get("size", min_px))
 	lab.add_theme_font_size_override("font_size", sz)
 	if bool(p.get("wrap", false)):
@@ -183,6 +197,8 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 		lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	lab.set_meta("fit_min", min_px)
 	lab.set_meta("fit_plan", p)
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
+	LEG.protect_from_midline_clip(lab, sz)
 	return p
 
 
@@ -231,7 +247,8 @@ static func dress_label(lab: Label, max_px: int = 16, min_px: int = 16) -> void:
 
 
 func _ready() -> void:
-	clip_contents = true
+	## B1-01: clipping the host was slicing glyphs across the baseline.
+	clip_contents = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ensure()
 	_sync_frame()
@@ -255,12 +272,13 @@ func _ensure() -> void:
 		_label.name = "Label"
 		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_label)
-	_label.clip_text = true
+	_label.clip_text = false
+	_label.clip_contents = false
 	_label.vertical_alignment = vertical_alignment
 	_label.horizontal_alignment = horizontal_alignment
 	_label.visible_characters = _visible_chars
-	if _label.has_theme_font_override("font"):
-		_label.remove_theme_font_override("font")
+	if _label.get_theme_constant("line_spacing", "Label") < 2:
+		_label.add_theme_constant_override("line_spacing", 2)
 	_label.add_theme_color_override("font_color", font_color)
 
 

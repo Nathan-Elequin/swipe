@@ -36,8 +36,11 @@ func _check_list_matches_defs() -> bool:
 		failed = _check("words_id_known_%s" % id, ids.has(str(id))) or failed
 	for id in ids:
 		failed = _check("id_has_words_%s" % id, KeywordDefs.WORDS.has(id)) or failed
-		if id != "attack" and id != "block":
+		## B1-10: Loaded / Marked retired from the player Keywords panel.
+		if id != "attack" and id != "block" and id != "loaded" and id != "marked":
 			failed = _check("id_has_body_%s" % id, KeywordDefs.player_shows(id)) or failed
+		if id == "loaded" or id == "marked":
+			failed = _check("retired_hidden_%s" % id, not KeywordDefs.player_shows(id)) or failed
 	return failed
 
 

@@ -50,7 +50,7 @@
   "marked": {
     "title": "Marked",
     "body": "Picked out by a card. That card says what happens to it.",
-    "player_show": true,
+    "player_show": false,
     "category": "monsters"
   },
   "poison": {
@@ -92,7 +92,7 @@
   "loaded": {
     "title": "Loaded",
     "body": "Your next Attack can hit any monster.",
-    "player_show": true,
+    "player_show": false,
     "category": "core"
   },
   "unplayable": {

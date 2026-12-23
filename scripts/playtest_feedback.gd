@@ -10,6 +10,8 @@ const UX := preload("res://scripts/ux_style.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 ## The shared pop-up look: paper in a wooden frame, plank buttons, ink lettering.
 const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const LEG := preload("res://scripts/ui/text_legibility.gd")
 
 var _title: Label
 var _attach: Label
@@ -54,49 +56,49 @@ func setup() -> void:
 	col.add_theme_constant_override("separation", 12)
 	col.custom_minimum_size = Vector2(640, 0)
 	panel.add_child(col)
-	var head := Control.new()
-	head.custom_minimum_size = Vector2(584, 56)
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(head)
+	## B1-04: title alone on the header row — tier list sits below so it never overlaps "Feedback".
 	_title = Label.new()
 	_title.text = COPY.text("playtest.feedback", "Feedback")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 28)
-	## Polish: pop-up title in EB Garamond SemiBold.
-	const TITLE_FONT := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
-	if ResourceLoader.exists(TITLE_FONT):
-		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	_title.clip_text = false
+	GAME_FONTS.dress_title(_title, 28)
 	_title.add_theme_color_override("font_color", PARCHMENT.INK)
-	_title.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(_title)
+	LEG.protect_from_midline_clip(_title, 28)
+	col.add_child(_title)
+	## B1-03: move the right-click / F2 reminder into the modal.
+	var hint := Label.new()
+	hint.text = COPY.text(
+		"playtest.play_chip",
+		"Right-click a Monster/Item, or press F2, to send a note."
+	)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.clip_text = false
+	GAME_FONTS.dress_body(hint, LEG.FLOOR_HINT)
+	hint.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
+	hint.custom_minimum_size = Vector2(580, 0)
+	LEG.protect_from_midline_clip(hint, LEG.FLOOR_HINT)
+	col.add_child(hint)
+	var f2 := Label.new()
+	f2.text = COPY.text("playtest.f2_hint", "F2 also opens this.")
+	f2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_body(f2, 14)
+	f2.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
+	col.add_child(f2)
 	_tier = Button.new()
 	_tier.text = COPY.text("playtest.make_tier_list", "Make An Item/Monster Tier List")
 	_tier.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tier.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	## Cause 9: tier chip was 14px — floor to readable plank size; widen head for wrap.
-	PARCHMENT.dress_button(_tier, 280.0, false, 16)
+	## B1-04: standard plank button (not silver/small chip).
+	PARCHMENT.dress_button(_tier, 420.0, false, LEG.FLOOR_BUTTON)
 	_tier.pressed.connect(_on_tier)
-	_tier.anchor_left = 1.0
-	_tier.anchor_top = 0.0
-	_tier.anchor_right = 1.0
-	_tier.anchor_bottom = 0.0
-	_tier.offset_left = -280.0
-	_tier.offset_top = 0.0
-	_tier.offset_right = 0.0
-	_tier.offset_bottom = 52.0
-	head.add_child(_tier)
 	_tier.visible = _tier_offered
-	var hint := Label.new()
-	hint.text = COPY.text("playtest.f2_hint", "F2 also opens this.")
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
-	col.add_child(hint)
+	col.add_child(_tier)
 	_attach = Label.new()
 	_attach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_attach.add_theme_font_size_override("font_size", 16)
+	GAME_FONTS.dress_body(_attach, 16)
 	_attach.add_theme_color_override("font_color", PARCHMENT.INK)
 	_attach.visible = false
 	col.add_child(_attach)
@@ -104,7 +106,7 @@ func setup() -> void:
 	_edit.custom_minimum_size = Vector2(580, 180)
 	_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_edit.placeholder_text = COPY.text("playtest.comment_placeholder", "What happened?")
-	_edit.add_theme_font_size_override("font_size", 16)
+	GAME_FONTS.dress_body(_edit, 16)
 	_edit.add_theme_color_override("font_color", PARCHMENT.INK)
 	_edit.add_theme_color_override("font_placeholder_color", PARCHMENT.INK_SOFT)
 	_edit.add_theme_color_override("caret_color", PARCHMENT.INK)
@@ -120,7 +122,7 @@ func setup() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_font_size_override("font_size", 16)
+	GAME_FONTS.dress_body(_status, 16)
 	_status.add_theme_color_override("font_color", Color("3d6b3d"))
 	_status.custom_minimum_size = Vector2(580, 0)
 	col.add_child(_status)
@@ -182,6 +184,8 @@ func open_box(kind: String = "", card_id: String = "", card_name: String = "") -
 		_attach.text = ""
 	visible = true
 	move_to_front()
+	## B1-04: keep Nib intro / talk from sitting on top of Feedback.
+	_hide_nib_over_feedback()
 	if not _demo and _edit:
 		_edit.grab_focus()
 
@@ -189,6 +193,7 @@ func open_box(kind: String = "", card_id: String = "", card_name: String = "") -
 func show_again() -> void:
 	visible = true
 	move_to_front()
+	_hide_nib_over_feedback()
 	if _edit:
 		_edit.grab_focus()
 
@@ -212,6 +217,21 @@ func show_result(ok: bool, detail: String) -> void:
 	_status.text = detail
 	if ok:
 		_edit.text = ""
+
+
+func _hide_nib_over_feedback() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	## Intro talk panel is pinned on this modal during the F2 lesson — leave it.
+	## Any live cabin / run Nib talk must yield while Feedback owns the screen.
+	for n in tree.get_nodes_in_group("nib_talk"):
+		if n != null and n.has_method("force_close"):
+			n.call("force_close")
+		elif n is CanvasLayer:
+			(n as CanvasLayer).visible = false
+		elif n is Control:
+			(n as Control).visible = false
 
 
 func _on_tier() -> void:
@@ -240,6 +260,7 @@ func _btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	## B1-04: Send / Close match standard plank buttons.
 	PARCHMENT.dress_button(b, 180.0)
 	b.pressed.connect(cb)
 	return b
