@@ -14,9 +14,6 @@ trophy_board_ux_selftest        # name tag does not hide on mouse exit
 wheel_seat_from_facing_selftest # Fungal Colony seat pixels
 play_latest_selftest            # expects Brick and Speed Demon as the newest two cards
 
-# Depends on the machine, not the game:
-playtest_commitment_selftest    # shells out to "python"; fails where only python3 or py exists
-
 # Base tip-smoke reds Nathan allows on Brainiac / playtest landings (2026-12-17):
 nib_pointer_selftest             # Nib pointer placement regressions; not this PR
 pointer_placement_selftest      # map.side_has_room / guide.side; not this PR

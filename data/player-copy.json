@@ -10129,7 +10129,7 @@
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.big.goal",
-			"text": "Clear the Shadow Abyss.\nA few hours.",
+			"text": "Finish the full climb.\nA few hours.",
 			"where": "Commitment picker goal+time (up to 2 lines)",
 			"draft": true
 		},
