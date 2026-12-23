@@ -525,8 +525,12 @@ func _on_root_gui_input(event: InputEvent) -> void:
 
 
 func _is_skip_event(event: InputEvent) -> bool:
+	## B1-09: mouse wheel does not advance / skip intro splash pages.
 	if event is InputEventMouseButton and event.pressed:
-		return true
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return false
+		return mb.button_index == MOUSE_BUTTON_LEFT
 	if event is InputEventScreenTouch and event.pressed:
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:

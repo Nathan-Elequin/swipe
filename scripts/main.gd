@@ -1692,6 +1692,9 @@ func _load_runtime() -> void:
 func _build_ui() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
+	## Wave 1 Batch 3: curated Open Sans + EB Garamond theme game-wide.
+	const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+	theme = GAME_FONTS.theme()
 	dungeon_bg = DUNGEON_BG.new()
 	add_child(dungeon_bg)
 	dungeon_bg.setup(art)
@@ -1756,11 +1759,14 @@ func _build_ui() -> void:
 		h.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		hearts_box.add_child(h)
 
+	## B1-02: Slain counter badge deleted — top-left is the Playtest Goal ring.
 	trophy = TROPHY_MOUNT.new()
 	var skull_tex: Texture2D = tex_by_monster.get("skeleton", tex_heart)
 	if art != null and art.tile("skull") != null:
 		skull_tex = art.tile("skull")
 	trophy.setup(skull_tex)
+	trophy.visible = false
+	trophy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_field.add_child(trophy)
 
 	cue_label = FitLabelBox.make()
@@ -13471,19 +13477,12 @@ func _build_playtest() -> void:
 	playtest_fab.offset_right = -16
 	playtest_fab.offset_bottom = -16
 	add_child(playtest_fab)
+	## B1-03: bottom-left F2 overlay removed — reminder lives inside the Feedback modal.
 	playtest_voice = Label.new()
 	playtest_voice.process_mode = Node.PROCESS_MODE_ALWAYS
-	playtest_voice.text = PLAYER_COPY.text("playtest.play_chip", "Right-click a Monster/Item, or press F2, to send a note.")
-	playtest_voice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	playtest_voice.add_theme_font_size_override("font_size", LEG_FAB.FLOOR_HINT)
-	playtest_voice.add_theme_color_override("font_color", LEG_FAB.LIGHT_INK_SOFT)
-	playtest_voice.add_theme_color_override("font_outline_color", LEG_FAB.OUTLINE)
-	playtest_voice.add_theme_constant_override("outline_size", 2)
-	playtest_voice.z_index = 120
+	playtest_voice.visible = false
 	playtest_voice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	playtest_voice.add_to_group(MODAL_DIM.DIM_GROUP)
-	## SPI-7: bottom-left, above the hotbar / corner chrome (anchors, not top-left under slain).
-	_layout_playtest_voice_for_goal()
+	playtest_voice.text = ""
 	add_child(playtest_voice)
 	playtest_intro = PLAYTEST_INTRO.new()
 	add_child(playtest_intro)
@@ -13761,15 +13760,9 @@ func _sync_commitment_pause_entry() -> void:
 
 
 func _layout_playtest_voice_for_goal() -> void:
-	if playtest_voice == null:
-		return
-	## SPI-7: bottom-left hint. Clears hotbar (~148px) + root bottom margin.
-	playtest_voice.set_anchors_preset(PRESET_BOTTOM_LEFT)
-	playtest_voice.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	playtest_voice.offset_left = 16
-	playtest_voice.offset_right = 420
-	playtest_voice.offset_bottom = -176
-	playtest_voice.offset_top = -216
+	## B1-03: F2 overlay removed — nothing to lay out.
+	if playtest_voice != null:
+		playtest_voice.visible = false
 
 
 func _on_commitment_milestone(id: String, _tier: int, _run_count: int) -> void:
@@ -14711,15 +14704,12 @@ func _sync_playtest_chrome() -> void:
 		_corner_tag_watch(_cabin_up() and (_will_on() or whats_new_due() or not _postcard_pending.is_empty()))
 	_layout_corner_tags()
 	if playtest_voice:
-		## Hide while any caption / Nib talk chrome is up so the tip never overlaps dialog.
-		## The hint sits on Play Latest. Hide it while those dev buttons are up.
-		## Carry-3 pack overlay also covers the cabin — hide so Feedback cannot bleed under the scrim.
-		playtest_voice.visible = PLAYTEST_FLAG.on() and not hub_up and not intro_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not cut_up and not cabin_talk and not tut_up and not dev_strip and not _soup_cooking
+		## B1-03: F2 overlay retired — stay hidden.
+		playtest_voice.visible = false
 	if playtest_goal_icon != null and playtest_commitment != null:
 		var goal_ok: bool = PLAYTEST_FLAG.on() and playtest_commitment.tier > PlaytestCommitment.TIER_NONE
 		## Goal chip outranks intro, teaser, hub, picker, offramp, and victory.
 		playtest_goal_icon.visible = goal_ok
-		_layout_playtest_voice_for_goal()
 
 
 func _on_script_saved(items: Array, monsters: Array) -> void:
@@ -42222,11 +42212,8 @@ func _layout_play_field() -> void:
 		biome_ambient.setup(vp)
 		_forward_ambient_avoids()
 	if trophy:
-		trophy.visible = mobs_defeated > 0
-		if trophy.visible:
-			var ts: Vector2 = trophy.get_combined_minimum_size()
-			trophy.size = ts
-			trophy.position = Vector2(0.0, 4.0)
+		## B1-02: slain badge retired — keep the node for legacy callers, never show it.
+		trophy.visible = false
 	if hearts_box:
 		hearts_box.visible = false
 	if tray != null and tray.visible:
@@ -42712,13 +42699,12 @@ func _refresh() -> void:
 	_refresh_face()
 	_sync_delve_peek()
 	if trophy:
+		## B1-02: slain badge gone — still track the count for SFX, never show the plaque.
+		trophy.visible = false
 		if mobs_defeated != _slain_shown and _slain_shown >= 0:
-			trophy.set_count(mobs_defeated, mobs_defeated > _slain_shown)
 			if sfx and mobs_defeated > _slain_shown:
 				sfx.play("bong", -8.0, 0.85)
 				sfx.play("pluck", -10.0, 1.35)
-		else:
-			trophy.set_count(mobs_defeated, false)
 		_slain_shown = mobs_defeated
 
 	var mode: String = "none"

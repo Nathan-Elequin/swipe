@@ -21,6 +21,9 @@ var _plate_lab
 var _bust_clip: Control
 var _bust: TextureRect
 var _text
+## B1-07: painted keyword/stat body (icons + paper inks). FitLabelBox stays for measure/fit.
+var _body_rtl: RichTextLabel
+var _painted: String = ""
 var _next: AnimatedSprite2D
 var _space_hint: Label
 var _space_t: float = 0.0
@@ -131,12 +134,17 @@ func setup(p_cabin) -> void:
 	_tail.set_meta("text_reserve_skip", true)
 	_box.add_child(_tail)
 	_plate = KIT.nine("ui/nameplate_9.png", Vector2(6, 4))
-	_plate.size = Vector2(40, 14) * PX
+	## B1-05: larger name tag so "Nib" reads clearly.
+	_plate.size = Vector2(48, 18) * PX
 	_plate.set_meta("text_reserve_skip", true)
 	_box.add_child(_plate)
-	_plate_lab = KIT.label("tutorial.speaker", 18, KIT.INK)
+	_plate_lab = KIT.label("tutorial.speaker", 26, KIT.INK)
 	_plate_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_plate_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_plate_lab.clip_text = false
 	_plate_lab.set_anchors_preset(PRESET_FULL_RECT)
+	const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+	GAME_FONTS.dress_title(_plate_lab, 26)
 	_plate.add_child(_plate_lab)
 	## Clip only this well — never clip_contents on _box (nameplate hangs above).
 	_bust_clip = Control.new()
@@ -148,10 +156,12 @@ func setup(p_cabin) -> void:
 	_bust.name = "NibBust"
 	_bust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bust.stretch_mode = TextureRect.STRETCH_KEEP
+	## B1-05: keep aspect — no vertical stretch / lateral squash.
+	_bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_bust.size = Vector2(KIT.NIB_BUST_TEX, KIT.NIB_BUST_TEX)
 	_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bust_clip.add_child(_bust)
+	add_to_group("nib_talk")
 	_text = KIT.raw_label("", KIT.NIB_TALK_FONT, KIT.INK, true)
 	_text.max_lines = 2
 	_text.min_font_size = KIT.NIB_TALK_MIN_FONT
@@ -159,7 +169,27 @@ func setup(p_cabin) -> void:
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	## Never silently clip Nib's line — grow / shrink font instead.
 	_text.clip_contents = false
+	## Measure host stays invisible; painted RTL is what the player reads.
+	_text.modulate.a = 0.0
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(_text)
+	_body_rtl = RichTextLabel.new()
+	_body_rtl.name = "NibBodyPainted"
+	_body_rtl.bbcode_enabled = true
+	_body_rtl.meta_underlined = false
+	_body_rtl.fit_content = false
+	_body_rtl.scroll_active = false
+	_body_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body_rtl.clip_contents = false
+	_body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body_rtl.add_theme_color_override("default_color", KIT.INK)
+	_body_rtl.add_theme_font_size_override("normal_font_size", KIT.NIB_TALK_FONT)
+	_body_rtl.add_theme_font_size_override("bold_font_size", KIT.NIB_TALK_FONT)
+	const GAME_FONTS2 := preload("res://scripts/ui/game_fonts.gd")
+	GAME_FONTS2.dress_rtl(_body_rtl, KIT.NIB_TALK_FONT)
+	_box.add_child(_body_rtl)
+	const UX := preload("res://scripts/ux_style.gd")
+	UX.wire_def_hover(_body_rtl, null)
 	_next = KIT.anim_sprite(["ui/dialog_next_f0.png", "ui/dialog_next_f1.png"], "n", 1000.0 / 300.0, true, Vector2(0, 0))
 	## A corner chevron is not an obstacle. text_reserve was cutting the whole line down to 32px and clipping the words.
 	_next.set_meta("text_reserve_skip", true)
@@ -422,6 +452,8 @@ func advance() -> void:
 	if _typing:
 		_shown = _full.length()
 		_text.visible_characters = _shown
+		if _body_rtl:
+			_body_rtl.visible_characters = _shown
 		_typing = false
 		_next.visible = true
 		return
@@ -480,8 +512,8 @@ func _layout_talk(with_choices: bool) -> void:
 		_bust_clip.position = inner.position
 		_bust_clip.size = well_sz
 		_bust_clip.clip_contents = true
-	## Cabin well: native 128² bust with offset crop (not scaled cover).
-	_bust.stretch_mode = TextureRect.STRETCH_KEEP
+	## Cabin well: native bust, aspect locked (B1-05).
+	_bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_bust.position = NIB_BUST_OFFSET
 	_bust.size = bust_tex
 	var text_x := inner.position.x + well_sz.x + gap
@@ -497,6 +529,7 @@ func _layout_talk(with_choices: bool) -> void:
 	_text.clip_contents = false
 	_text.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_text.fit()
+	_sync_body_rtl(int(L["font"]))
 	_next.position = Vector2(inner.end.x - 32.0, inner.end.y - 32.0)
 	if _space_hint != null:
 		var view_sz: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
@@ -651,6 +684,7 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	TEXT_RESERVE.settle(_box)
 	_text.fit()
 	_relax_body()
+	_sync_body_rtl(14)
 	## If settle / fit still overflow, grow once more with the measured height.
 	if _body_overflows() and _small_box_h < TUTORIAL_BOX_H_MAX + prompt_h - 0.5:
 		_small_box_h = minf(TUTORIAL_BOX_H_MAX + prompt_h, _small_box_h + 36.0)
@@ -676,6 +710,7 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 		_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
 		_text.fit()
 		_relax_body()
+		_sync_body_rtl(14)
 		_next.position = Vector2(inner.end.x - 14.0 * PX, inner.end.y - 12.0 * PX)
 		_choices.position = Vector2(text_x, inner.end.y - prompt_h)
 		_choices.size = Vector2(text_w, prompt_h)
@@ -691,19 +726,48 @@ func _show_line() -> void:
 	_typing = true
 	_text.text = _full
 	_text.visible_characters = -1
+	const UX := preload("res://scripts/ux_style.gd")
+	_painted = UX.paint_nib_talk(_full)
+	_apply_body_rtl(_painted)
 	## Side / tutorial chrome: re-layout so the box grows for this line before fitting.
 	if _tutorial_chrome or _side_dock:
 		_layout_talk(_choices.visible)
 	else:
 		_text.fit()
 		_relax_body()
+		_sync_body_rtl(-1)
 	_text.visible_characters = 0
+	if _body_rtl:
+		_body_rtl.visible_characters = 0
 	_next.visible = false
 	_bust.texture = KIT.load_tex("nib/nib_bust_f0.png")
 	if _sfx and _sfx.has_method("speak"):
 		_sfx.speak(&"nib", _full)
 	if cabin and cabin.has_method("nib_talk"):
 		cabin.nib_talk(true)
+
+
+func _apply_body_rtl(bb: String) -> void:
+	if _body_rtl == null:
+		return
+	_body_rtl.clear()
+	_body_rtl.append_text(bb if bb != "" else "")
+
+
+func _sync_body_rtl(font_px: int = -1) -> void:
+	if _body_rtl == null or _text == null:
+		return
+	_body_rtl.position = _text.position
+	_body_rtl.size = _text.size
+	var px: int = font_px
+	if px < 1:
+		px = int(_text.get("max_font_size")) if _text.get("max_font_size") != null else KIT.NIB_TALK_FONT
+	var lab: Label = _text.get_node_or_null("Label") as Label
+	if lab != null:
+		px = lab.get_theme_font_size("font_size")
+	_body_rtl.add_theme_font_size_override("normal_font_size", px)
+	_body_rtl.add_theme_font_size_override("bold_font_size", px)
+	_body_rtl.visible_characters = _text.visible_characters
 
 
 func _show_choices() -> void:
@@ -820,6 +884,8 @@ func _process(delta: float) -> void:
 			_acc -= 1.0
 			_shown += 1
 		_text.visible_characters = _shown
+		if _body_rtl:
+			_body_rtl.visible_characters = _shown
 		if _shown >= _full.length():
 			_typing = false
 			_next.visible = true
@@ -869,7 +935,12 @@ func _progress_event(event: InputEvent) -> bool:
 		return false
 	if PlaytestUx.feedback_open(get_tree()):
 		return false
-	var key_ok: bool = event.is_action_pressed("ui_accept")
+	## B1-09: mouse wheel never advances dialogue — only Click or Space/Enter.
+	if event is InputEventMouseButton:
+		var mb0 := event as InputEventMouseButton
+		if mb0.button_index == MOUSE_BUTTON_WHEEL_UP or mb0.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return false
+	var key_ok: bool = false
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			key_ok = true
@@ -890,6 +961,10 @@ func _on_box_gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton):
 		return
 	var mb := event as InputEventMouseButton
+	## B1-09: ignore wheel on the parchment.
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_box.accept_event()
+		return
 	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if _progress_event(event):

@@ -1,5 +1,6 @@
 extends SceneTree
-## SPI-7: fight HUD chrome — goal chip top-right, F2 hint bottom-left, no overlap.
+## Wave 1 Batch 3 / B1-02/03: fight HUD chrome — goal chip top-left (circle),
+## no F2 voice overlay, no Slain badge.
 ## Under stretch/aspect=keep the logical stage is always the design 1680×1040 frame;
 ## window shapes only letterbox/pillarbox outside that rect.
 ## Run: godot --headless --path . --script res://scripts/dev/spi7_hud_layout_selftest.gd
@@ -48,10 +49,18 @@ func _source_locks() -> bool:
 	var failed := false
 	var goal_src := FileAccess.get_file_as_string("res://scripts/playtest_goal_icon.gd")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	failed = _check(failed, "goal.top_right_preset", goal_src.find("PRESET_TOP_RIGHT") >= 0) or failed
+	var fb_src := FileAccess.get_file_as_string("res://scripts/playtest_feedback.gd")
+	failed = _check(failed, "goal.top_left_preset", goal_src.find("PRESET_TOP_LEFT") >= 0) or failed
 	failed = _check(failed, "goal.layout_corner", goal_src.find("func layout_corner") >= 0) or failed
-	failed = _check(failed, "goal.clear_endless", goal_src.find("CLEAR_TOP_ENDLESS") >= 0 and main_src.find("set_endless_clear") >= 0) or failed
-	failed = _check(failed, "voice.bottom_left", main_src.find("PRESET_BOTTOM_LEFT") >= 0 and main_src.find("offset_bottom = -176") >= 0) or failed
+	failed = _check(failed, "goal.circle_only_rest", goal_src.find("_reveal_goal_words") >= 0) or failed
+	failed = _check(failed, "goal.no_top_right", goal_src.find("PRESET_TOP_RIGHT") < 0) or failed
+	failed = _check(failed, "voice.retired", main_src.find("F2 overlay removed") >= 0 or main_src.find("B1-03") >= 0) or failed
+	failed = _check(failed, "slain.retired", main_src.find("Slain counter badge deleted") >= 0 or main_src.find("slain badge") >= 0 or main_src.find("B1-02") >= 0) or failed
+	failed = _check(
+		failed,
+		"feedback.has_play_chip_reminder",
+		fb_src.find("playtest.play_chip") >= 0
+	) or failed
 	failed = _check(
 		failed,
 		"voice.copy_unchanged",
@@ -108,18 +117,6 @@ func _layout_at(sz: Vector2) -> bool:
 	goal.apply_state(C.TIER_DEEPER, false, false, false)
 	await process_frame
 
-	var voice := Label.new()
-	voice.text = COPY.text("playtest.play_chip", "Right-click a Monster/Item, or press F2, to send a note.")
-	voice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	voice.add_theme_font_size_override("font_size", 13)
-	voice.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	voice.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	voice.offset_left = 16
-	voice.offset_right = 420
-	voice.offset_bottom = -176
-	voice.offset_top = -216
-	stage.add_child(voice)
-
 	## BuildStamp band (top-right) — same offsets as scripts/build_stamp.gd.
 	var stamp := Control.new()
 	stamp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -130,19 +127,13 @@ func _layout_at(sz: Vector2) -> bool:
 	stamp.offset_bottom = 22.0
 	stage.add_child(stamp)
 
-	## Endless plaque band (design coords).
+	## Endless plaque band (design coords, top-right).
 	var endless := Control.new()
 	endless.position = Vector2(1320.0, 16.0)
 	endless.size = Vector2(320.0, 96.0)
 	stage.add_child(endless)
 
-	## Slain trophy stand-in (top-left play field).
-	var slain := Control.new()
-	slain.position = Vector2(0, 4)
-	slain.size = Vector2(92, 104)
-	stage.add_child(slain)
-
-	## Hotbar stand-in (bottom center), below the voice clear band.
+	## Hotbar stand-in (bottom center).
 	var hotbar := Control.new()
 	hotbar.position = Vector2(sz.x * 0.5 - 430.0, sz.y - 160.0)
 	hotbar.size = Vector2(860, 148)
@@ -160,45 +151,39 @@ func _layout_at(sz: Vector2) -> bool:
 	await process_frame
 
 	var tag := "%dx%d" % [int(sz.x), int(sz.y)]
-	## Anchored children: position/size already resolve against the stage.
 	var g := Rect2(goal.position, goal.size)
-	var v := Rect2(voice.position, voice.size)
 	var st := Rect2(stamp.position, stamp.size)
 	var en := Rect2(endless.position, endless.size)
-	var sl := Rect2(slain.position, slain.size)
 	var hb := Rect2(hotbar.position, hotbar.size)
 	var dk := Rect2(deck.position, deck.size)
 
 	failed = _check(failed, "%s.goal.visible" % tag, goal.visible) or failed
-	failed = _check(failed, "%s.goal.right_half" % tag, g.position.x >= sz.x * 0.45) or failed
-	failed = _check(failed, "%s.goal.under_stamp" % tag, g.position.y >= st.end.y - 1.0) or failed
+	failed = _check(failed, "%s.goal.left_third" % tag, g.position.x <= sz.x * 0.35) or failed
+	failed = _check(failed, "%s.goal.top" % tag, g.position.y <= 40.0) or failed
 	failed = _check(failed, "%s.goal.no_stamp" % tag, not g.intersects(st)) or failed
-	failed = _check(failed, "%s.goal.no_slain" % tag, not g.intersects(sl)) or failed
 	failed = _check(failed, "%s.goal.no_deck" % tag, not g.intersects(dk)) or failed
 	failed = _check(failed, "%s.goal.in_design" % tag, design_rect.encloses(g.grow(-0.5))) or failed
-	failed = _check(failed, "%s.voice.bottom_half" % tag, v.position.y >= sz.y * 0.55) or failed
-	failed = _check(failed, "%s.voice.above_hotbar" % tag, v.end.y <= hb.position.y + 2.0) or failed
-	failed = _check(failed, "%s.voice.left" % tag, v.position.x <= 32.0) or failed
-	failed = _check(failed, "%s.voice.no_hotbar" % tag, not v.intersects(hb)) or failed
-	failed = _check(failed, "%s.voice.no_slain" % tag, not v.intersects(sl)) or failed
-	failed = _check(failed, "%s.voice.no_goal" % tag, not v.intersects(g)) or failed
-	failed = _check(failed, "%s.voice.in_design" % tag, design_rect.encloses(v.grow(-0.5))) or failed
+	## Circle-only at rest: host width is the ring, not the old words+ring plate.
+	failed = _check(failed, "%s.goal.circle_width" % tag, g.size.x <= 90.0) or failed
 	failed = _check(failed, "%s.deck.in_design" % tag, design_rect.encloses(dk.grow(-0.5))) or failed
 	failed = _check(failed, "%s.hotbar.in_design" % tag, design_rect.encloses(hb.grow(-0.5))) or failed
 
 	goal.show_tip_for_shot()
 	await process_frame
+	var words: PanelContainer = goal.find_child("GoalWords", true, false) as PanelContainer
+	failed = _check(failed, "%s.goal.words_on_hover" % tag, words != null and words.visible) or failed
 	var ticker: PanelContainer = goal.find_child("ProgressTicker", true, false) as PanelContainer
 	if ticker != null and ticker.visible:
-		## top_level ticker uses absolute coords — compare against goal global.
 		var t: Rect2 = ticker.get_global_rect()
 		var gg: Rect2 = goal.get_global_rect()
-		failed = _check(failed, "%s.ticker.left_of_goal" % tag, t.end.x <= gg.position.x + 1.0) or failed
+		failed = _check(failed, "%s.ticker.right_of_goal" % tag, t.position.x >= gg.end.x - 1.0) or failed
 		failed = _check(failed, "%s.ticker.no_stamp" % tag, not t.intersects(stamp.get_global_rect())) or failed
 		failed = _check(failed, "%s.ticker.no_deck" % tag, not t.intersects(deck.get_global_rect())) or failed
 	goal.hide_tip()
+	await process_frame
+	failed = _check(failed, "%s.goal.words_hidden_rest" % tag, words == null or not words.visible) or failed
 
-	## Endless: the floor plaque owns the corner, so the badge drops below it.
+	## Endless: goal stays top-left (plaque is top-right).
 	goal.set_endless_clear(true)
 	await process_frame
 	var ge := Rect2(goal.position, goal.size)

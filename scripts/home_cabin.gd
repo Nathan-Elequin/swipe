@@ -4753,12 +4753,19 @@ func _input(event: InputEvent) -> void:
 	if _journal and _journal.has_method("typing") and _journal.typing() and not (event is InputEventKey and event.keycode == KEY_ESCAPE):
 		return
 	if _cutscene and _cutscene.is_playing():
+		## B1-09: wheel never advances cutscenes — only Space/Enter (or click on the player).
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				get_viewport().set_input_as_handled()
+				return
 		if event.is_action_pressed("ui_cancel"):
 			_open_pause()
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_accept"):
-			_cutscene.request_advance()
-			get_viewport().set_input_as_handled()
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+				_cutscene.request_advance()
+				get_viewport().set_input_as_handled()
 		return
 	if _space_key(event):
 		if _dialog != null and _dialog.has_method("is_open") and _dialog.is_open():

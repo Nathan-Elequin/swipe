@@ -434,7 +434,9 @@ static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool =
 	var tex_ok: bool = ResourceLoader.exists(icon) and (load(icon) as Texture2D) != null
 	if not tex_ok:
 		return "[url=kw:%s underline=never]%s[/url]" % [kid, word_bb]
-	return "[url=kw:%s underline=never][img=24x24 valign=center,center]%s[/img] %s[/url]" % [kid, icon, word_bb]
+	## B1-06: non-breaking space so the icon never wraps away from its keyword.
+	const LEG := preload("res://scripts/ui/text_legibility.gd")
+	return "[url=kw:%s underline=never][img=24x24 valign=center,center]%s[/img]%s%s[/url]" % [kid, icon, LEG.NBSP, word_bb]
 
 
 static func with_def_link(shown: String, piece: String, ink_hex: String = "", paper: bool = false, with_icon: bool = true) -> String:
@@ -1036,8 +1038,9 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low == "swap" or low.begins_with("swap"):
 		return gold
-	if low == "loaded":
-		return gold
+	## B1-10: Loaded / Marked retired from player keyword chips.
+	if low == "loaded" or low == "marked" or low == "mark" or low == "marks":
+		return ""
 	if low.begins_with("eject"):
 		return gold
 	if low == "unplayable":
@@ -1193,7 +1196,99 @@ static func draw_stage_plinth(ci: CanvasItem, foot: Vector2, width: float, obvio
 		ci.draw_colored_polygon(_ellipse_pts(foot + Vector2(0, -4.0), top_w * 0.62, 5.5), pool)
 
 
-## Flat gold bands, not a smooth gradient, so the beam stays in the pixel-art fight.
+## Nib talk on parchment (cabin / intro / rest): keyword icons + paper inks + bold item names.
+## B1-07. Matches tutorial_guide._paint_on_paper without editing that file.
+static func paint_nib_talk(spoken: String, keyword_ids: PackedStringArray = PackedStringArray(), keyword_deny: PackedStringArray = PackedStringArray()) -> String:
+	var plain: String = spoken.strip_edges()
+	if plain == "":
+		return spoken
+	## Drop leftover author [[paint]] markers if any.
+	var rx := RegEx.new()
+	if rx.compile("\\[\\[/?[^\\]]*\\]\\]") == OK:
+		plain = rx.sub(plain, "", true)
+	var bb: String = paint(plain, true, "#7a2408", "", false, true, true, keyword_ids, keyword_deny, true)
+	bb = bold_item_names(bb)
+	## Pink / colored chips on light paper need a soft outline for contrast.
+	return ensure_paper_chip_contrast(bb)
+
+
+## Wrap known catalog item names in [b]…[/b] when they appear as whole words in Nib copy.
+static func bold_item_names(bb: String) -> String:
+	var names: PackedStringArray = _catalog_item_names()
+	if names.is_empty():
+		return bb
+	var out: String = bb
+	for nm in names:
+		if nm.length() < 3:
+			continue
+		## Skip names already inside a tag run by matching plain occurrences only.
+		var needle: String = nm
+		var idx: int = out.findn(needle)
+		while idx >= 0:
+			## Do not bold inside an existing [tag].
+			var before: String = out.substr(0, idx)
+			if before.rfind("[") > before.rfind("]"):
+				idx = out.findn(needle, idx + needle.length())
+				continue
+			var after_i: int = idx + needle.length()
+			var chunk: String = out.substr(idx, needle.length())
+			out = out.substr(0, idx) + "[b]" + chunk + "[/b]" + out.substr(after_i)
+			idx = out.findn(needle, idx + needle.length() + 7)
+	return out
+
+
+static var _item_names_cache: PackedStringArray = PackedStringArray()
+
+
+static func _catalog_item_names() -> PackedStringArray:
+	if not _item_names_cache.is_empty():
+		return _item_names_cache
+	var path := "res://data/catalog.json"
+	if not FileAccess.file_exists(path):
+		return _item_names_cache
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return _item_names_cache
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	var names: Array = []
+	var root: Variant = parsed
+	if typeof(root) == TYPE_DICTIONARY:
+		var d: Dictionary = root
+		var items: Variant = d.get("items", d)
+		if typeof(items) == TYPE_DICTIONARY:
+			for k in (items as Dictionary).keys():
+				var row: Variant = (items as Dictionary)[k]
+				if typeof(row) == TYPE_DICTIONARY:
+					var nm: String = str((row as Dictionary).get("name", "")).strip_edges()
+					if nm != "":
+						names.append(nm)
+		elif typeof(items) == TYPE_ARRAY:
+			for row2 in items as Array:
+				if typeof(row2) == TYPE_DICTIONARY:
+					var nm2: String = str((row2 as Dictionary).get("name", "")).strip_edges()
+					if nm2 != "":
+						names.append(nm2)
+	## Longest first so "Poison Flask" wins over "Poison".
+	names.sort_custom(func(a, b): return str(a).length() > str(b).length())
+	_item_names_cache = PackedStringArray(names)
+	return _item_names_cache
+
+
+## Soft dark outline on colored keyword chips so pink/gold reads on cream parchment.
+static func ensure_paper_chip_contrast(bb: String) -> String:
+	if bb.find("[color=") < 0:
+		return bb
+	## Wrap each [color=…][b]word[/b][/color] (already inside url) — outline if missing.
+	if bb.find("[outline_") >= 0:
+		return bb
+	var rx := RegEx.new()
+	if rx.compile("(\\[color=#[0-9A-Fa-f]{3,8}\\]\\[b\\])(.*?)(\\[/b\\]\\[/color\\])") != OK:
+		return bb
+	return rx.sub(bb, "[outline_size=2][outline_color=#100e0c]$1$2$3[/outline_color][/outline_size]", true)
+
+
+## Flat gold bands, not a soft gradient, so the beam stays in the pixel-art fight.
 static func draw_spot_beam(ci: CanvasItem, head: Vector2, foot: Vector2, width: float) -> void:
 	var top := Vector2(head.x, head.y - 46.0)
 	var bot := Vector2(foot.x, foot.y + 6.0)

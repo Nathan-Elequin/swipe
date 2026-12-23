@@ -1060,7 +1060,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Mark a Neighbor with 4 Poison.",
+			"ability": "Give a neighbor 4 Poison",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
