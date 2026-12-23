@@ -2876,7 +2876,8 @@
 			"draft": true,
 			"key": "journal.sort.seen",
 			"text": "Sort: newest first",
-			"where": "Journal sort button: the last one met or found comes first"		},
+			"where": "Journal sort button: the last one met or found comes first"
+		},
 		{
 			"cat": "Journal",
 			"draft": true,
@@ -3589,7 +3590,8 @@
 			"draft": true,
 			"key": "lever.pause.ready",
 			"text": "The {board} lever is lit. Pull it at home to open {next}.",
-			"where": "Escape menu, under the board: lever lit, not pulled"		},
+			"where": "Escape menu, under the board: lever lit, not pulled"
+		},
 		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
@@ -9303,7 +9305,7 @@
 			"draft": true,
 			"key": "playtest.offramp.rating",
 			"text": "How fun was it?",
-			"where": "Commitment offramp 1-5 rating label"
+			"where": "Commitment offramp 1-10 rating label"
 		},
 		{
 			"cat": "Playtest",
@@ -9367,6 +9369,62 @@
 			"key": "playtest.offramp.else",
 			"text": "Anything else?",
 			"where": "Commitment offramp freeform label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.grid.most_fun",
+			"text": "Most fun",
+			"where": "Wizard page 2 grid label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.grid.confused",
+			"text": "Confused",
+			"where": "Wizard page 2 grid label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.grid.want_more",
+			"text": "Want more of",
+			"where": "Wizard page 2 grid label"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.back",
+			"text": "Back",
+			"where": "Wizard nav"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.next",
+			"text": "Next",
+			"where": "Wizard nav"
+		},
+		{
+			"cat": "Playtest",
+			"draft": true,
+			"key": "playtest.offramp.send_hint",
+			"text": "Send your answers, or go deeper to raise your playtest goal.",
+			"where": "Wizard page 4 hint"
+		},
+		{
+			"cat": "Radio",
+			"draft": true,
+			"key": "radio.tuner.left",
+			"text": "Left",
+			"where": "Melodeon station left arrow"
+		},
+		{
+			"cat": "Radio",
+			"draft": true,
+			"key": "radio.tuner.right",
+			"text": "Right",
+			"where": "Melodeon station right arrow"
 		},
 		{
 			"cat": "Playtest",
@@ -9463,8 +9521,8 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.offramp.buy",
-			"text": "If this were a full game, would you buy it?",
-			"where": "First-run feedback card price question"
+			"text": "Would you buy it?",
+			"where": "Wizard page 3: buy question"
 		},
 		{
 			"cat": "Playtest",
@@ -9505,8 +9563,8 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.offramp.friend",
-			"text": "Would you tell a friend?",
-			"where": "First-run feedback card one-tap question"
+			"text": "Recommend to a friend?",
+			"where": "Wizard page 3: recommend question"
 		},
 		{
 			"cat": "Playtest",
@@ -9786,7 +9844,8 @@
 			"draft": true,
 			"key": "playtest.play_chip_touch",
 			"text": "Tap a monster or an item to read it. Tap an item again to use it. Hold a finger down for the exact numbers.",
-			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"		},
+			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"
+		},
 		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
@@ -9981,8 +10040,7 @@
 			"draft": true,
 			"key": "settings.mute.off",
 			"text": "Mute all sound: off",
-			"where": "Settings toggle: one switch for all sound",
-			"draft": true
+			"where": "Settings toggle: one switch for all sound"
 		},
 		{
 			"cat": "Settings",
@@ -10052,7 +10110,8 @@
 			"key": "settings.screen_shake.off",
 			"text": "Screen shake: off",
 			"where": "Settings toggle. Reduce motion also stops it",
-			"draft": true		},
+			"draft": true
+		},
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.quick.biome",
@@ -10165,7 +10224,8 @@
 			"draft": true,
 			"key": "credits.playtested.empty",
 			"text": "Your names go here soon.",
-			"where": "Credits card, shown while the playtester list is empty"		},
+			"where": "Credits card, shown while the playtester list is empty"
+		},
 		{
 			"key": "title.start_over.ask",
 			"text": "Start over from scratch?",
@@ -10623,7 +10683,8 @@
 			"draft": true,
 			"key": "hand.copy.where",
 			"text": "nathan-elequin.itch.io/spinheritance-playtest",
-			"where": "Copied hand text: last line, where to play"		},
+			"where": "Copied hand text: last line, where to play"
+		},
 		{
 			"cat": "Soup",
 			"draft": true,
