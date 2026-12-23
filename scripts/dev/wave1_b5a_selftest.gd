@@ -54,7 +54,8 @@ func _rest_room() -> void:
 	root.add_child(rope)
 	rope.setup(cabin, {})
 	var loot: Array = []
-	for i in 7:
+	## ≤5 keeps Wave 1 double-size icons; >5 shrink is covered by rest_area_polish_selftest.
+	for i in 5:
 		loot.append({"id": "i%d" % i, "name": "Item", "tex": null, "is_new": i == 0, "tier": 1, "uid": i})
 	rope.open_exit(1, loot)
 	var chain := []
@@ -69,16 +70,17 @@ func _rest_room() -> void:
 	_check("Rerolls are counted", rope.soup._reroll.visible and rope.soup._reroll_count.text.contains("2"))
 	var board := Rect2(rope.soup._vitals_sign.position, rope.soup._vitals_sign.size)
 	_check("the board clears the path, the ladder and the Will", not board.intersects(Rect2(rope._chain.position, rope._chain.size)) and board.position.x >= 901.0 and board.end.x <= STRIP.DOCKS["rest"].x)
-	_check("Nib is there at double size", rope._room_nib.visible and rope._room_nib.scale == Vector2(2, 2))
+	_check("no floor Nib sprite in the Rest Area", rope.get_node_or_null("RoomNib") == null)
 	var cell: Control = rope._loot_grid.get_child(0)
 	_check("items lie at double size", (cell.get_node("Icon") as Control).size == Vector2(128, 128))
 	for c in rope._loot_grid.get_children():
 		_check("every item is on screen", Rect2(0, 0, 1680, 1040).encloses(Rect2(c.position, c.size)))
-	## Nib's bar.
+	## Nib's bar (top-left only — no duplicate floor sprite).
 	rope.say_lesson(["nib.lesson.soup_pot.3"])
 	await process_frame
 	var bar: Rect2 = rope._dialog.talk_bar_rect()
 	_check("Nib talks top left, above the pot", bar == ROPE.TALK and bar.end.y < rope.soup.POT.position.y and bar.end.x < 721.0)
+	_check("talk bar still has the Nib bust", rope._dialog._bust != null and rope._dialog.visible)
 	_check("a gold arrow shows what the line means", rope._haul_pointers.visible)
 	rope._dialog.dismiss()
 	for i in 40:
@@ -162,6 +164,7 @@ func _settings() -> void:
 	p.invert_scroll = true
 	p._on_video_reset()
 	_check("Reset puts the switches back", not p.reduce_motion and not p.invert_scroll and p.sparkles_on)
+	_check("Reset puts Fullscreen back to off", str(p._btn_fullscreen.text).to_lower().find("off") >= 0)
 	p.queue_free()
 	var w = KEYS.new()
 	root.add_child(w)

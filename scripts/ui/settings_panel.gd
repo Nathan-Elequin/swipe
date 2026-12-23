@@ -425,8 +425,8 @@ func _dress_reset(b: Button) -> void:
 		b.add_theme_color_override(c, TextLegibility.LIGHT_INK)
 
 
-## Every Video and Preferences switch back to how a new game has it. Fullscreen is the
-## window's own business and stays as it is.
+## Every Video and Preferences switch back to how a new game has it.
+## Fullscreen defaults to off (windowed) and the Video row updates to match.
 func _on_video_reset() -> void:
 	if not sparkles_on:
 		_on_sparkles()
@@ -442,7 +442,17 @@ func _on_video_reset() -> void:
 				_audio.call(pair[0], pair[1])
 		if _audio.has_method("play_event"):
 			_audio.play_event(&"ui.resume")
+	## Default is windowed. Apply even when already windowed so the label syncs.
+	_reset_fullscreen_to_default()
+
+
+## Fullscreen is not saved across boots; Reset still returns it to the new-game default.
+func _reset_fullscreen_to_default() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	apply_toggle_labels()
+	if is_inside_tree():
+		get_tree().create_timer(0.35, true, false, true).timeout.connect(apply_toggle_labels)
 
 
 func _build_keys_page() -> void:

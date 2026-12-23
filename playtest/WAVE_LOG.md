@@ -25,7 +25,9 @@
 - **#875** (`158feba4`) — Rest Area trophy mounts + rectangular portal fill
 
 ### Watch-outs / Spot-check notes for next F5 playtest
-- **Rest Area floor overflow (>5 items):** With more than 5 items on the Rest Area floor, items wrap into two rows and the top row overlaps the foot of the portal.
-- **Nib in Rest Area:** Nib now stands in the Rest Area at 2x scale in addition to speaking at top-left.
-- **Settings copy/reset:** "Item sparkles" is now "Shine on cards"; Video "Reset to Defaults" leaves Fullscreen unchanged.
 - **Local edits preserved:** `data/editor-pending.json` was left untouched on Cherry.
+
+### Post-Wave-1 polish (in progress on `cursor/rest-area-polish-450c`)
+- Rest Area floor spill with >5 items clears `GATE_PLATE` (no portal-foot overlap).
+- Rest Area no longer shows a duplicate floor Nib; talk stays top-left with the dialog bust.
+- Video Settings "Reset to Defaults" also resets Fullscreen to windowed / off and syncs the row.
