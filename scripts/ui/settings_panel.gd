@@ -1,7 +1,8 @@
 extends Control
-## Shared settings panel. Main page: Sound Settings + Video Settings.
-## Video page: sparkles / invert scroll / reduce motion. Sound page: 5 volume sliders.
-## Used by Esc pause and title Settings. Toggle labels use settings.*.on/off copy keys.
+## Shared settings panel. Main page: Sound Settings + Video Settings + Key Bindings.
+## Video page: sparkles / invert scroll / reduce motion (+ comfort). Sound page:
+## Master / Music / SFX (0–100) with Mute beside Master. UI folds into SFX;
+## Ambience folds into Master. Used by Esc pause and title Settings.
 
 signal closed
 signal sparkles_toggled(on: bool)
@@ -48,6 +49,7 @@ var _btn_sound: Button
 var _btn_video: Button
 ## Playtest builds only: the switch for quiet play data (fights, picks, run ends).
 var _btn_play_data: Button
+var _play_data_status: Label
 var _btn_keys: Button
 ## Keys page: one row per fight key, then the reset row.
 var _key_rows: Dictionary = {} ## action -> Button
@@ -55,8 +57,10 @@ var _btn_keys_reset: Button
 ## The action waiting for a key, or "".
 var _listen: String = ""
 var _sliders: Dictionary = {} ## which -> VolumeSlider
+var _master_row: HBoxContainer
 var _btn_back: Button
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
 var show_back: bool = true
 var _page: String = "main"
 var _custom_back_pos: bool = false
@@ -74,13 +78,24 @@ func setup(audio, p_show_back: bool = true) -> void:
 
 
 func _build() -> void:
+	_scroll = ScrollContainer.new()
+	_scroll.name = "RowsScroll"
+	_scroll.position = Vector2.ZERO
+	_scroll.custom_minimum_size = Vector2(ROW_W + 8.0, 0)
+	_scroll.size = Vector2(ROW_W + 8.0, 520.0)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_scroll)
+
 	_rows = VBoxContainer.new()
 	_rows.name = "Rows"
 	_rows.position = Vector2.ZERO
 	_rows.custom_minimum_size = Vector2(ROW_W, 0)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_rows.add_theme_constant_override("separation", int(ROW_SEP))
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_rows)
+	_scroll.add_child(_rows)
 
 	_btn_sound = KIT.choice_tag("settings.sound", Vector2(128, 16))
 	_btn_sound.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -109,12 +124,17 @@ func _build() -> void:
 		_rows.add_child(_btn_play_data)
 		_hook_hover(_btn_play_data)
 	## Keys page: change the fight keys. Phones have no keys, so no button there.
-	_btn_keys = _row_button(COPY.text("settings.keys", "Key Settings"), _on_keys_page)
+	_btn_keys = _row_button(COPY.text("settings.keys", "Key Bindings"), _on_keys_page)
 	for a in BINDS.ACTIONS:
 		_key_rows[a] = _row_button(_key_row_text(a), _on_key_row.bind(a))
-	_btn_keys_reset = _row_button(COPY.text("settings.keys.reset", "Put the keys back"), _on_keys_reset)
-	## One switch for all sound, on the first page so it is one click from Esc.
-	_btn_mute = _toggle_row(_mute_text(), _on_mute)
+	_btn_keys_reset = _row_button(COPY.text("settings.keys.reset", "Reset to Defaults"), _on_keys_reset)
+	## Mute lives beside Master on the Sound page (Batch 4 B1-15) — not on main.
+	_btn_mute = KIT.choice_tag("pause.resume", Vector2(56, 16))
+	_btn_mute.custom_minimum_size = Vector2(140, ROW_H)
+	_btn_mute.size = Vector2(140, ROW_H)
+	_btn_mute.text = _mute_text()
+	_btn_mute.pressed.connect(_on_mute)
+	_hook_hover(_btn_mute)
 
 	_btn_sparkles = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_sparkles.custom_minimum_size = Vector2(ROW_W, ROW_H)
@@ -210,12 +230,20 @@ func _build() -> void:
 	## Comfort: whole-screen shakes, apart from Reduce motion.
 	_btn_shake = _toggle_row(_shake_text(), _on_shake)
 
+	## Sound page: Master (+ Mute) / Music / SFX. UI → SFX, Ambience → Master.
+	_master_row = HBoxContainer.new()
+	_master_row.name = "MasterRow"
+	_master_row.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_master_row.size = Vector2(ROW_W, ROW_H)
+	_master_row.add_theme_constant_override("separation", 8)
+	_master_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_master_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.add_child(_master_row)
+
 	for pair in [
 		["Master", "pause.master"],
 		["Music", "pause.music"],
-		["Ambience", "pause.ambience"],
 		["SFX", "pause.sound"],
-		["UI", "pause.ui"],
 	]:
 		var which: String = pair[0]
 		var key: String = pair[1]
@@ -223,7 +251,13 @@ func _build() -> void:
 		var sl := VolumeSlider.new()
 		sl.setup(which, label)
 		sl.value_changed.connect(_on_slider.bind(which))
-		_rows.add_child(sl)
+		if which == "Master":
+			sl.custom_minimum_size = Vector2(ROW_W - 148.0, ROW_H)
+			sl.size = Vector2(ROW_W - 148.0, ROW_H)
+			_master_row.add_child(sl)
+			_master_row.add_child(_btn_mute)
+		else:
+			_rows.add_child(sl)
 		_sliders[which] = sl
 		_hook_hover(sl)
 
@@ -295,14 +329,18 @@ func _apply_page() -> void:
 		_btn_video.visible = on_main
 	if _btn_play_data:
 		_btn_play_data.visible = on_main
+	if _play_data_status:
+		_play_data_status.visible = on_main and _play_data_status.text != ""
 	if _btn_keys:
 		_btn_keys.visible = on_main and has_keys()
 	for b in _key_rows.values():
 		(b as Control).visible = on_keys
 	if _btn_keys_reset:
 		_btn_keys_reset.visible = on_keys
+	if _master_row:
+		_master_row.visible = on_sound
 	if _btn_mute:
-		_btn_mute.visible = on_main
+		_btn_mute.visible = on_sound
 	if _btn_sparkles:
 		_btn_sparkles.visible = on_video
 	if _btn_invert:
@@ -326,9 +364,12 @@ func _apply_page() -> void:
 	for b in [_btn_text_size, _btn_talk_speed, _btn_shake]:
 		if b:
 			b.visible = on_video
-	for sl in _sliders.values():
-		if sl is Control:
-			(sl as Control).visible = on_sound
+	for which in _sliders.keys():
+		var sl: Control = _sliders[which] as Control
+		if sl == null:
+			continue
+		## Master lives inside _master_row; Music/SFX are direct children.
+		sl.visible = on_sound
 	if _btn_back:
 		_btn_back.visible = on_sound or on_video or on_keys or show_back
 		_layout_back()
@@ -343,6 +384,7 @@ func _layout_back() -> void:
 	if n <= 0:
 		y = 24.0
 	_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, y)
+	_size_scroll_to_back()
 
 
 func set_back_position(pos: Vector2) -> void:
@@ -352,21 +394,24 @@ func set_back_position(pos: Vector2) -> void:
 	_fit_above_back()
 
 
-## The title screen pins Back to one spot. A long page squeezes its rows to stay above it.
+## The title screen pins Back to one spot. Long pages scroll above it instead of spilling.
 ## (The Esc menu lays the rows out itself with layout_rows.)
 func _fit_above_back() -> void:
+	_size_scroll_to_back()
 	if not _custom_back_pos or _btn_back == null:
 		return
-	var n: int = visible_row_count()
-	if n <= 0:
+	## Keep a readable row height; ScrollContainer handles overflow past Back.
+	layout_rows(ROW_H, ROW_SEP)
+
+
+func _size_scroll_to_back() -> void:
+	if _scroll == null:
 		return
-	var avail: float = _btn_back.position.y - 12.0
-	var gap: float = ROW_SEP
-	var h: float = minf(ROW_H, (avail - gap * float(n - 1)) / float(n))
-	if h < 40.0:
-		gap = 2.0
-		h = maxf(40.0, (avail - gap * float(n - 1)) / float(n))
-	layout_rows(h, gap)
+	var back_y: float = 520.0
+	if _btn_back != null and _btn_back.visible:
+		back_y = maxf(120.0, _btn_back.position.y - 12.0)
+	_scroll.size = Vector2(ROW_W + 8.0, back_y)
+	_scroll.custom_minimum_size = Vector2(ROW_W + 8.0, back_y)
 
 
 func layout_rows(row_h: float, gap: float) -> void:
@@ -374,13 +419,19 @@ func layout_rows(row_h: float, gap: float) -> void:
 		_rows.add_theme_constant_override("separation", int(gap))
 		for child in _rows.get_children():
 			if child is Control and (child as Control).visible:
-				(child as Control).custom_minimum_size = Vector2(ROW_W, row_h)
-				(child as Control).size = Vector2(ROW_W, row_h)
+				var c := child as Control
+				if c == _master_row:
+					c.custom_minimum_size = Vector2(ROW_W, row_h)
+					c.size = Vector2(ROW_W, row_h)
+					continue
+				c.custom_minimum_size = Vector2(ROW_W, row_h)
+				c.size = Vector2(ROW_W, row_h)
 	if _btn_back and _btn_back.visible and not _custom_back_pos:
 		var n: int = visible_row_count()
 		_btn_back.custom_minimum_size = Vector2(352.0, row_h)
 		_btn_back.size = Vector2(352.0, row_h)
 		_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, float(n) * (row_h + gap))
+	_size_scroll_to_back()
 
 
 ## Hand the panel its sound-and-settings store after it was built. The title screen builds
@@ -401,9 +452,7 @@ func sync_from_audio() -> void:
 	_sfx_ready = false
 	_set_slider("Master", float(_audio.master_lin) if "master_lin" in _audio else 1.0)
 	_set_slider("Music", float(_audio.music_lin) if "music_lin" in _audio else 1.0)
-	_set_slider("Ambience", float(_audio.ambience_lin) if "ambience_lin" in _audio else 1.0)
 	_set_slider("SFX", float(_audio.sfx_lin) if "sfx_lin" in _audio else 1.0)
-	_set_slider("UI", float(_audio.ui_lin) if "ui_lin" in _audio else 1.0)
 	_sfx_ready = true
 
 
@@ -466,11 +515,11 @@ func apply_toggle_labels() -> void:
 	if _btn_play_data:
 		_btn_play_data.text = _play_data_text()
 	if _btn_keys:
-		_btn_keys.text = COPY.text("settings.keys", "Key Settings")
+		_btn_keys.text = COPY.text("settings.keys", "Key Bindings")
 	for a in _key_rows.keys():
 		(_key_rows[a] as Button).text = _key_row_text(a)
 	if _btn_keys_reset:
-		_btn_keys_reset.text = COPY.text("settings.keys.reset", "Put the keys back")
+		_btn_keys_reset.text = COPY.text("settings.keys.reset", "Reset to Defaults")
 
 
 func _hook_hover(ctrl: Control) -> void:
@@ -492,24 +541,20 @@ func _on_slider(value: float, which: String) -> void:
 		"Master":
 			if _audio.has_method("set_master"):
 				_audio.set_master(lin)
+			## Ambience folds into Master (Batch 4 B1-15).
+			if _audio.has_method("set_ambience"):
+				_audio.set_ambience(lin)
 		"Music":
 			if _audio.has_method("set_music"):
 				_audio.set_music(lin)
-		"Ambience":
-			if _audio.has_method("set_ambience"):
-				_audio.set_ambience(lin)
-			if _sfx_ready and _audio.has_method("play_event"):
-				_audio.play_event(&"ui.slider_tick", {"bus": "Ambience"})
 		"SFX":
 			if _audio.has_method("set_sfx"):
 				_audio.set_sfx(lin)
-			if _sfx_ready and _audio.has_method("play_event"):
-				_audio.play_event(&"ui.slider_tick", {"bus": "SFX"})
-		"UI":
+			## UI sounds fold into SFX (Batch 4 B1-15).
 			if _audio.has_method("set_ui"):
 				_audio.set_ui(lin)
 			if _sfx_ready and _audio.has_method("play_event"):
-				_audio.play_event(&"ui.slider_tick", {"bus": "UI"})
+				_audio.play_event(&"ui.slider_tick", {"bus": "SFX"})
 
 
 func _on_sparkles() -> void:
@@ -584,6 +629,35 @@ func _play_data_text() -> String:
 
 func _on_play_data() -> void:
 	TELEMETRY.set_sharing(not TELEMETRY.sharing_on())
+	apply_toggle_labels()
+	_show_play_data_status()
+
+
+func _show_play_data_status() -> void:
+	if _btn_play_data == null:
+		return
+	if _play_data_status == null:
+		_play_data_status = Label.new()
+		_play_data_status.name = "PlayDataStatus"
+		_play_data_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_play_data_status.custom_minimum_size = Vector2(ROW_W, 36)
+		_play_data_status.add_theme_font_size_override("font_size", 16)
+		_play_data_status.add_theme_color_override("font_color", KIT.INK)
+		_play_data_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var idx: int = _btn_play_data.get_index()
+		_rows.add_child(_play_data_status)
+		_rows.move_child(_play_data_status, idx + 1)
+	if TELEMETRY.sharing_on():
+		_play_data_status.text = COPY.text(
+			"settings.play_data.status.on",
+			"On — quiet run notes go to Nathan. Your typed Feedback still sends either way."
+		)
+	else:
+		_play_data_status.text = COPY.text(
+			"settings.play_data.status.off",
+			"Off — no quiet run notes. Your typed Feedback still sends."
+		)
+	_play_data_status.visible = true
 
 
 func item_words_mode() -> String:
@@ -639,8 +713,8 @@ func muted() -> bool:
 
 func _mute_text() -> String:
 	if muted():
-		return COPY.text("settings.mute.on", "Mute all sound: on")
-	return COPY.text("settings.mute.off", "Mute all sound: off")
+		return COPY.text("settings.mute.on", "Mute: on")
+	return COPY.text("settings.mute.off", "Mute: off")
 
 
 func _on_mute() -> void:

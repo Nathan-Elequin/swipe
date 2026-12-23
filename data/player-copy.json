@@ -2876,7 +2876,8 @@
 			"draft": true,
 			"key": "journal.sort.seen",
 			"text": "Sort: newest first",
-			"where": "Journal sort button: the last one met or found comes first"		},
+			"where": "Journal sort button: the last one met or found comes first"
+		},
 		{
 			"cat": "Journal",
 			"draft": true,
@@ -3589,7 +3590,8 @@
 			"draft": true,
 			"key": "lever.pause.ready",
 			"text": "The {board} lever is lit. Pull it at home to open {next}.",
-			"where": "Escape menu, under the board: lever lit, not pulled"		},
+			"where": "Escape menu, under the board: lever lit, not pulled"
+		},
 		{
 			"cat": "Campaign",
 			"key": "map.endless.open",
@@ -5185,8 +5187,8 @@
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.intro.04",
-			"locked_at": "2026-11-17",
-			"text": "This is the title screen. **Continue** always picks up where you left off. Your progress saves right here in your browser.",
+			"locked_at": "2026-12-23",
+			"text": "This is the title screen. **New Game** starts a fresh run from here. Your progress saves right here in your browser.",
 			"where": "Playtest intro beat 04"
 		},
 		{
@@ -5201,15 +5203,15 @@
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.intro.06",
-			"locked_at": "2026-11-17",
-			"text": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight in my dev console.",
+			"locked_at": "2026-12-23",
+			"text": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight on Nathan's desk.",
 			"where": "Playtest intro beat 06"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.intro.06_touch",
-			"text": "Spot something? Tap **Feedback** and type me a note. It lands straight in my dev console.",
+			"text": "Spot something? Tap **Feedback** and type me a note. It lands straight on Nathan's desk.",
 			"where": "Playtest intro beat 06 on a phone or tablet (no right-click, no F2)"
 		},
 		{
@@ -5224,15 +5226,15 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.intro.07_note",
-			"text": "Want to give the BEST feedback? Think out loud while you play, and type it into the note box. Every little note helps.",
+			"text": "Every note you send goes straight to Nathan's desk. Type what you notice while you play — nothing is too small.",
 			"where": "Playtest intro beat 07 (points at the note box instead of an email address)"
 		},
 		{
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.intro.08",
-			"locked_at": "2026-11-17",
-			"text": "So thank you again for playtesting. If you have any questions, you can always reach out to me. Now enjoy!",
+			"locked_at": "2026-12-23",
+			"text": "Thanks again for playing. If something feels off, open the **Feedback** tab anytime. Enjoy!",
 			"where": "Playtest intro beat 08"
 		},
 		{
@@ -9155,14 +9157,14 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.deeper.line",
-			"text": "Bring home five different items from Verdant Hollow and pull the lever. New monsters and items join every dungeon from then on.",
+			"text": "Fill Grandpa's Will in Verdant Hollow, pull the lever, then finish a run in Crystal Cavern. New monsters and items join every dungeon from then on.",
 			"where": "Commitment picker card line"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.deeper.time",
-			"text": "Usually about an hour",
+			"text": "About an hour",
 			"where": "Commitment picker time hint"
 		},
 		{
@@ -9176,14 +9178,14 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.line",
-			"text": "Clear the Shadow Abyss and you get a victory code, and we'll design a new monster or item for the game together.",
+			"text": "Clear the Shadow Abyss for a victory code — then design a new monster or item with Nathan.",
 			"where": "Commitment picker card face, beside the mystery card. Clearing the Abyss earns the code. No Discord here until it exists"
 		},
 		{
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.time",
-			"text": "Several hours",
+			"text": "A few hours",
 			"where": "Commitment picker time hint"
 		},
 		{
@@ -9786,7 +9788,8 @@
 			"draft": true,
 			"key": "playtest.play_chip_touch",
 			"text": "Tap a monster or an item to read it. Tap an item again to use it. Hold a finger down for the exact numbers.",
-			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"		},
+			"where": "Bottom chip, once, the first time a finger taps an item (phones and tablets)"
+		},
 		{
 			"cat": "Settings",
 			"key": "settings.sparkles.on",
@@ -9861,7 +9864,7 @@
 			"cat": "Settings",
 			"draft": true,
 			"key": "settings.keys",
-			"text": "Key Settings",
+			"text": "Key Bindings",
 			"where": "Settings: opens the page that changes the fight keys"
 		},
 		{
@@ -9903,7 +9906,7 @@
 			"cat": "Settings",
 			"draft": true,
 			"key": "settings.keys.reset",
-			"text": "Put the keys back",
+			"text": "Reset to Defaults",
 			"where": "Keys page: back to Space, arrows, Z and Y"
 		},
 		{
@@ -9917,7 +9920,7 @@
 			"cat": "Settings",
 			"draft": true,
 			"key": "settings.keys.spin",
-			"text": "Spin and Take",
+			"text": "Spin / End Combat",
 			"where": "Keys page: the Spin and Take key"
 		},
 		{
@@ -9980,14 +9983,13 @@
 			"cat": "Settings",
 			"draft": true,
 			"key": "settings.mute.off",
-			"text": "Mute all sound: off",
-			"where": "Settings toggle: one switch for all sound",
-			"draft": true
+			"text": "Mute: off",
+			"where": "Settings toggle: one switch for all sound"
 		},
 		{
 			"cat": "Settings",
 			"key": "settings.mute.on",
-			"text": "Mute all sound: on",
+			"text": "Mute: on",
 			"where": "Settings toggle: one switch for all sound",
 			"draft": true
 		},
@@ -10052,7 +10054,43 @@
 			"key": "settings.screen_shake.off",
 			"text": "Screen shake: off",
 			"where": "Settings toggle. Reduce motion also stops it",
-			"draft": true		},
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.fullscreen.on",
+			"text": "Fullscreen: on",
+			"where": "Video Settings toggle"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.fullscreen.off",
+			"text": "Fullscreen: off",
+			"where": "Video Settings toggle"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.game_speed",
+			"text": "Fight speed: {speed}",
+			"where": "Video Settings: combat animation speed"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.hover_text.large",
+			"text": "Hover text: large",
+			"where": "Video Settings: inspect / hover text size"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.hover_text.normal",
+			"text": "Hover text: normal",
+			"where": "Video Settings: inspect / hover text size"
+		},
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.quick.biome",
@@ -10084,14 +10122,14 @@
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.deeper.goal",
-			"text": "Reach Crystal Cavern and finish a run there.\nUsually about an hour.",
+			"text": "Reach Crystal Cavern and finish a run there.\nAbout an hour.",
 			"where": "Commitment picker goal+time (up to 2 lines)",
 			"draft": true
 		},
 		{
 			"cat": "Playtest",
 			"key": "playtest.tier.big.goal",
-			"text": "Get there, then get through it.\nSeveral hours.",
+			"text": "Clear the Shadow Abyss.\nA few hours.",
 			"where": "Commitment picker goal+time (up to 2 lines)",
 			"draft": true
 		},
@@ -10165,7 +10203,8 @@
 			"draft": true,
 			"key": "credits.playtested.empty",
 			"text": "Your names go here soon.",
-			"where": "Credits card, shown while the playtester list is empty"		},
+			"where": "Credits card, shown while the playtester list is empty"
+		},
 		{
 			"key": "title.start_over.ask",
 			"text": "Start over from scratch?",
@@ -10623,7 +10662,8 @@
 			"draft": true,
 			"key": "hand.copy.where",
 			"text": "nathan-elequin.itch.io/spinheritance-playtest",
-			"where": "Copied hand text: last line, where to play"		},
+			"where": "Copied hand text: last line, where to play"
+		},
 		{
 			"cat": "Soup",
 			"draft": true,
@@ -10938,6 +10978,20 @@
 			"key": "nib.lesson.soup_pot.2",
 			"text": "It's got claw feet and it's glowing green. But sure. Soup. Climb home and we keep what you found. Go deeper and it all goes in, and a bowl can add to your HP and Moves.",
 			"where": "Nib, first rest room with an open portal (2 of 2)"
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.play_data.status.on",
+			"text": "On — quiet run notes go to Nathan. Your typed Feedback still sends either way.",
+			"where": "Settings Play data status",
+			"draft": true
+		},
+		{
+			"cat": "Settings",
+			"key": "settings.play_data.status.off",
+			"text": "Off — no quiet run notes. Your typed Feedback still sends.",
+			"where": "Settings Play data status",
+			"draft": true
 		}
 	],
 	"updated": "2026-11-17"

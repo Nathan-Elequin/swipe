@@ -195,15 +195,22 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 				failed = _check(rows, failed, "progress.verdant.face", face != null and face.modulate.r > 0.9, str(face.modulate if face else "")) or failed
 				failed = _check(rows, failed, "progress.verdant.icon", icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("cleared.png"), String(icon.texture.resource_path if icon and icon.texture else "")) or failed
 			1:
-				failed = _check(rows, failed, "progress.crystal.pct", pct != null and pct.visible and pct.text == "42%", pct.text if pct else "") or failed
+				## Batch 4: % marks replaced by Will checkpoint pips.
+				var pips1: Control = title.find_child("Pips_%d" % i, true, false) as Control
+				failed = _check(rows, failed, "progress.crystal.pct_hidden", pct != null and not pct.visible, pct.text if pct else "") or failed
+				failed = _check(rows, failed, "progress.crystal.pips", pips1 != null and pips1.visible and pips1.get_child_count() >= 1, str(pips1.get_child_count() if pips1 else -1)) or failed
 				failed = _check(rows, failed, "progress.crystal.cap_off", cap_n != null and not cap_n.visible, "") or failed
 				failed = _check(rows, failed, "progress.crystal.icon", icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("entered.png"), "") or failed
 			2:
-				failed = _check(rows, failed, "progress.ashen.pct", pct != null and pct.visible and pct.text == "7%", pct.text if pct else "") or failed
+				var pips2: Control = title.find_child("Pips_%d" % i, true, false) as Control
+				failed = _check(rows, failed, "progress.ashen.pct_hidden", pct != null and not pct.visible, pct.text if pct else "") or failed
+				failed = _check(rows, failed, "progress.ashen.pips", pips2 != null and pips2.visible, "") or failed
 			3, 4:
 				failed = _check(rows, failed, "progress.%d.gray_face" % i, face != null and face.modulate.r < 0.5, str(face.modulate if face else "")) or failed
 				failed = _check(rows, failed, "progress.%d.gray_icon" % i, icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("gray.png"), "") or failed
 				failed = _check(rows, failed, "progress.%d.pct_off" % i, pct != null and not pct.visible, "") or failed
+				var pips_g: Control = title.find_child("Pips_%d" % i, true, false) as Control
+				failed = _check(rows, failed, "progress.%d.lock_pip" % i, pips_g != null and pips_g.visible, "") or failed
 
 	var board: Control = title.find_child("TitleBoard", true, false) as Control
 	if board:
@@ -310,11 +317,16 @@ func _check_settings(rows: Array, failed: bool) -> bool:
 		## Joined comfort settings (#765 item words, #807 text/talk/shake) grow this list.
 		failed = _check(rows, failed, "settings.toggles", toggles.size() == 11, str(toggles.size())) or failed
 		var count_sliders := 0
-		for which in ["Master", "Music", "Ambience", "SFX", "UI"]:
+		for which in ["Master", "Music", "SFX"]:
 			var sl = panel_title.volume_slider(which) if panel_title.has_method("volume_slider") else null
 			if sl != null:
 				count_sliders += 1
-		failed = _check(rows, failed, "settings.sliders", count_sliders == 5, str(count_sliders)) or failed
+		## Batch 4: Ambience/UI folded away; Mute sits beside Master.
+		failed = _check(rows, failed, "settings.sliders", count_sliders == 3, str(count_sliders)) or failed
+		failed = _check(rows, failed, "settings.no_ambience_slider",
+			panel_title.volume_slider("Ambience") == null if panel_title.has_method("volume_slider") else true, "") or failed
+		failed = _check(rows, failed, "settings.no_ui_slider",
+			panel_title.volume_slider("UI") == null if panel_title.has_method("volume_slider") else true, "") or failed
 		if panel_title.has_method("show_page"):
 			panel_title.show_page("sound", false)
 		var music = panel_title.volume_slider("Music")

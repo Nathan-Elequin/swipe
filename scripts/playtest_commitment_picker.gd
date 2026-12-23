@@ -353,16 +353,23 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	root.add_child(art)
 
 	## Native 200×112 vignette shown at 2× = 400×224; side margin 20 px; bottom ≤ y 240.
-	var vignette := TextureRect.new()
-	vignette.name = "Vignette"
-	vignette.texture = _tex("res://assets/ui/title/picker/card_vignette_%s.png" % str(spec.get("id", "quick")))
-	vignette.texture_filter = TEXTURE_FILTER_LINEAR  # art batch 4: 800x448 painted vignettes shown at half size
-	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vignette.stretch_mode = TextureRect.STRETCH_SCALE
-	vignette.position = Vector2(20, 12)
-	vignette.size = Vector2(400, 224)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(vignette)
+	## Shadow Abyss (big): skip the painted vignette — it baked skeleton arms behind the
+	## live Lich presenter (Batch 4 B1-20). Splash + presenter alone stay clean.
+	var vid := str(spec.get("id", "quick"))
+	if vid == "big":
+		art.modulate = Color(0.28, 0.24, 0.32, 1.0)
+		art.position = Vector2(-120, -40)
+	else:
+		var vignette := TextureRect.new()
+		vignette.name = "Vignette"
+		vignette.texture = _tex("res://assets/ui/title/picker/card_vignette_%s.png" % vid)
+		vignette.texture_filter = TEXTURE_FILTER_LINEAR  # art batch 4: 800x448 painted vignettes shown at half size
+		vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		vignette.stretch_mode = TextureRect.STRETCH_SCALE
+		vignette.position = Vector2(20, 12)
+		vignette.size = Vector2(400, 224)
+		vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(vignette)
 
 	var fade := TextureRect.new()
 	fade.name = "Fade"
@@ -430,14 +437,15 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	root.add_child(biome)
 
 	## Short goal (includes time). The designer's longer line is printed under it.
+	## Extra height so Crystal / Abyss time lines never collide (Batch 4 B1-20).
 	var goal := Label.new()
 	goal.name = "Goal"
-	goal.position = Vector2(30, 470)
-	goal.size = Vector2(380, 40)
+	goal.position = Vector2(30, 464)
+	goal.size = Vector2(380, 56)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.max_lines_visible = 2
 	goal.add_theme_font_override("font", _font(FONT_REG))
-	goal.add_theme_font_size_override("font_size", 18)
+	goal.add_theme_font_size_override("font_size", 17)
 	goal.add_theme_color_override("font_color", COL_MUTED)
 	goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(goal)
@@ -768,9 +776,43 @@ func _confirm_focus() -> void:
 		var spr: AnimatedSprite2D = card.get_meta("presenter") as AnimatedSprite2D
 		if spr:
 			spr.play(&"present")
-	if _audio and _audio.has_method("play_event"):
-		_audio.play_event(&"ui.picker_confirm")
+	## Punchy lock-in SFX + spark burst (Batch 4 B1-20).
+	if _audio != null:
+		if _audio.has_method("play"):
+			_audio.play("confirm_big", -6.0, 1.0)
+		elif _audio.has_method("play_event"):
+			_audio.play_event(&"ui.picker_confirm")
+	_burst_lock_in(card)
 	chosen.emit(tier, _upgrade)
+
+
+func _burst_lock_in(card: Control) -> void:
+	if card == null or reduce_motion:
+		return
+	var star := _tex("res://assets/dungeon/vfx/star_04.png")
+	if star == null:
+		return
+	var center: Vector2 = card.size * 0.5
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for n in range(8):
+		var spr := Sprite2D.new()
+		spr.texture = star
+		spr.material = add_mat
+		spr.centered = true
+		spr.scale = Vector2(0.05, 0.05)
+		spr.modulate = Color(1.0, 0.92, 0.55, 1.0)
+		spr.position = center
+		spr.z_index = 20
+		card.add_child(spr)
+		var ang: float = TAU * float(n) / 8.0
+		var dest: Vector2 = center + Vector2(cos(ang), sin(ang)) * 90.0
+		var tw := create_tween().bind_node(spr)
+		tw.set_parallel(true)
+		tw.tween_property(spr, "position", dest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(spr, "modulate:a", 0.0, 0.35)
+		tw.tween_property(spr, "scale", Vector2(0.12, 0.12), 0.35)
+		tw.chain().tween_callback(spr.queue_free)
 
 
 ## Source contract helpers for selftests.

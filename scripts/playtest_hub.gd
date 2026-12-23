@@ -19,8 +19,6 @@ const TITLE_SCREEN_SCENE := preload("res://scenes/ui/title_screen.tscn")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 
-## Kept for source contracts / selftests (Middle Progress is editor-only).
-var _btn_mid: Button
 var _title_screen: Control = null
 var _has_save: bool = false
 var _audio = null
@@ -72,13 +70,14 @@ func open_hub(can_continue: bool, _see_through: bool = false) -> void:
 	call_deferred("_focus_default")
 
 
-## Test saves are for the authors: editor play only, never in any exported build
-## (Nathan, 2026-12-20). Was hidden only in the playtest export before.
+## Editor mid-run dump button removed from the title screen (Batch 4 B1-18).
+## Kept as a no-op contract so older selftests / main wiring still compile.
 static func middle_progress_allowed() -> bool:
-	return DevFlag.on()
+	return false
 
 
 ## Pure menu-visibility contract for selftests (no node tree required).
+## `allow_middle` stays in the signature for older callers; the title button is gone.
 static func menu_visibility(has_save: bool, allow_middle: bool = false) -> Dictionary:
 	return {
 		"new_game": not has_save,
@@ -116,9 +115,6 @@ func visible_action_ids() -> Array:
 	var out: Array = []
 	for id in _option_ids:
 		out.append(String(id))
-	if _btn_mid != null and _btn_mid.visible:
-		if not out.has("middle"):
-			out.append("middle")
 	return out
 
 
@@ -184,8 +180,6 @@ func _apply_menu_state(has_save: bool) -> void:
 		_option_ids.append(&"tutorial")
 	if _title_screen and _title_screen.has_method("set_options"):
 		_title_screen.set_options(_option_ids.duplicate())
-	if _btn_mid:
-		_btn_mid.visible = middle_progress_allowed()
 
 
 func _build() -> void:
@@ -201,24 +195,6 @@ func _build() -> void:
 		_title_screen.set_audio(_audio)
 	if _title_screen.has_signal("option_activated"):
 		_title_screen.option_activated.connect(_on_option_activated)
-
-	## Editor-only Middle Progress (export hides via middle_progress_allowed).
-	const LEG := preload("res://scripts/ui/text_legibility.gd")
-	_btn_mid = Button.new()
-	_btn_mid.name = "MiddleProgress"
-	_btn_mid.flat = true
-	_btn_mid.focus_mode = Control.FOCUS_ALL
-	_btn_mid.position = Vector2(1210, 658)
-	_btn_mid.size = Vector2(240, 30)
-	LEG.dress_hub_link(_btn_mid)
-	_btn_mid.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	_btn_mid.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	_btn_mid.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	_btn_mid.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	_btn_mid.text = "Middle Progress"
-	_btn_mid.visible = false
-	_btn_mid.pressed.connect(func() -> void: middle_progress.emit())
-	add_child(_btn_mid)
 
 
 func _on_option_activated(id: StringName) -> void:

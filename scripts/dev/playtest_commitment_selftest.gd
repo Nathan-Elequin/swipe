@@ -201,13 +201,14 @@ func _run() -> void:
 		failed = _check(rows, failed, "meta.keep_preset", str(rd.get("preset", "")) == "middle", "") or failed
 		failed = _check(rows, failed, "meta.commitment_tier", int((rd.get("commitment", {}) as Dictionary).get("tier", 0)) == 3, "") or failed
 
-	## --- Hub public-build hide contract (source) ---
+	## --- Hub: mid-run dump button removed from the title screen (Batch 4 B1-18) ---
 	var hub_src := FileAccess.get_file_as_string("res://scripts/playtest_hub.gd")
 	failed = _check(rows, failed, "hub.hide_middle_src",
-		hub_src.find("return DevFlag.on()") >= 0
-		and hub_src.find("_btn_mid") >= 0
-		and hub_src.find("middle_progress_allowed") >= 0,
-		"open_hub must hide Middle Progress in every exported build") or failed
+		hub_src.find('text = "Middle Progress"') < 0
+		and hub_src.find("_btn_mid") < 0
+		and hub_src.find("middle_progress_allowed") >= 0
+		and hub_src.find("return false") >= 0,
+		"mid-run dump button must be gone; middle_progress_allowed stays false") or failed
 
 	## --- Title menu states (no save / save / after start-over) ---
 	var vis_new: Dictionary = HUB.menu_visibility(false, false)
@@ -235,11 +236,13 @@ func _run() -> void:
 	hub_ui.call("setup")
 	hub_ui.call("open_hub", false)
 	var ids_new: Array = hub_ui.call("visible_action_ids")
-	## Editor may still show Middle Progress; playtest export hides it via middle_progress_allowed().
 	failed = _check(rows, failed, "hub.ui.no_save.ids",
 		ids_new.has("new_game") and ids_new.has("settings") and ids_new.has("feedback")
-		and not ids_new.has("continue") and not ids_new.has("start_over") and not ids_new.has("tutorial"),
+		and not ids_new.has("continue") and not ids_new.has("start_over") and not ids_new.has("tutorial")
+		and not ids_new.has("middle"),
 		"%s" % str(ids_new)) or failed
+	failed = _check(rows, failed, "hub.ui.no_middle_button",
+		hub_ui.get_node_or_null("MiddleProgress") == null, "") or failed
 	failed = _check(rows, failed, "hub.ui.no_save.focus",
 		str(hub_ui.call("default_focus_id")) == "new_game", "") or failed
 	hub_ui.call("open_hub", true)

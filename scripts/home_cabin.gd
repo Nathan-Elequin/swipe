@@ -1963,8 +1963,9 @@ func _silence_cabin() -> void:
 	if _radio:
 		_radio.visible = false
 	_overlay_name = ""
-	if _rock:
-		_rock.stop()
+	## Stop the rocking loop itself — pausing the sprite alone left _tick_rock
+	## firing cabin.rock during the road "tutorial with Nib" prompt (B1-21).
+	_stop_rock()
 	if sfx and sfx.has_method("stop_cue_voices"):
 		sfx.stop_cue_voices(&"cabin.rock")
 	if sfx and sfx.has_method("loop_stop_all"):

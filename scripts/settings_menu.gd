@@ -368,7 +368,7 @@ func apply_copy() -> void:
 				"video":
 					_title.text = COPY.text("settings.video", "Video Settings")
 				"keys":
-					_title.text = COPY.text("settings.keys", "Key Settings")
+					_title.text = COPY.text("settings.keys", "Key Bindings")
 				_:
 					_title.text = COPY.text("pause.settings", "Settings")
 		else:
@@ -675,20 +675,16 @@ func _on_slider(value: float, which: String) -> void:
 	match which:
 		"Master":
 			_audio.set_master(lin)
+			if _audio.has_method("set_ambience"):
+				_audio.set_ambience(lin)
 		"Music":
 			_audio.set_music(lin)
-		"Ambience":
-			_audio.set_ambience(lin)
-			if _sfx_ready and _audio.has_method("play_event"):
-				_audio.play_event(&"ui.slider_tick", {"bus": "Ambience"})
 		"SFX":
 			_audio.set_sfx(lin)
+			if _audio.has_method("set_ui"):
+				_audio.set_ui(lin)
 			if _sfx_ready and _audio.has_method("play_event"):
 				_audio.play_event(&"ui.slider_tick", {"bus": "SFX"})
-		"UI":
-			_audio.set_ui(lin)
-			if _sfx_ready and _audio.has_method("play_event"):
-				_audio.play_event(&"ui.slider_tick", {"bus": "UI"})
 
 
 func settings_panel_node():

@@ -132,9 +132,11 @@ func _check_source_floors(rows: Array, failed: bool) -> bool:
 	failed = _check(rows, failed, "src.title_hub_link",
 		title.find("dress_hub_link") >= 0
 		and title.find('Color("9c8f7d")') < 0) or failed
+	## Mid-run dump button removed (Batch 4); Start over / tutorial links live on title_screen.
 	failed = _check(rows, failed, "src.hub_middle_progress",
-		hub.find("dress_hub_link") >= 0
-		and hub.find('Color("9c8f7d")') < 0) or failed
+		hub.find('text = "Middle Progress"') < 0
+		and title.find("dress_hub_link") >= 0
+		and title.find('Color("9c8f7d")') < 0) or failed
 	failed = _check(rows, failed, "src.will_reveal_rules_floor",
 		will.find("FLOOR_CARD_RULES") >= 0
 		and will.find('Color("d8c9ae")') < 0) or failed
