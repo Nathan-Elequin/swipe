@@ -37,8 +37,7 @@ var _pcts: Array = []
 var _names: Array = []
 var _twinkles: Array = [] ## per-window Array of Sprite2D
 var _emblems: Array = [] ## per-window AnimatedSprite2D (or null)
-var _title_word: Control ## Label fallback or TextureRect logo
-var _title_logo: TextureRect
+var _title_word: TextureRect ## Wave 1.5 wheel-in-p logo
 var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
 var _preview_bg: TextureRect
@@ -257,10 +256,10 @@ func _font(path: String) -> Font:
 
 
 func _add_backdrop() -> void:
-	## MJ Dec 8 title plate (1680×1040). Settings screen keeps its own backdrop.
+	## Wave 1.5 night Kettle Hill plate (1680×1040). Settings screen keeps its own backdrop.
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
-	bg.texture = _tex("res://assets/ui/mj_v2/title/bg_title.png")
+	bg.texture = _tex("res://assets/ui/title/bg_title_kettle_hill.png")
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP
@@ -288,7 +287,8 @@ func _add_backdrop() -> void:
 	add_child(_preview_bg_next)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Color(0.043, 0.035, 0.031, 0.52)
+	## Light scrim only — night scene already reads dark; old ~52% muddied it.
+	dim.color = Color(0.043, 0.035, 0.031, 0.08)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -440,39 +440,18 @@ func _add_board_labels() -> void:
 
 
 func _add_title_word() -> void:
-	## Prefer the wheel-in-letter logo when present; fall back to the word mark.
-	var logo_tex := _tex("res://assets/dungeon/title/logo.png")
-	if logo_tex != null:
-		_title_logo = TextureRect.new()
-		_title_logo.name = "TitleWord"
-		_title_logo.texture = logo_tex
-		_title_logo.texture_filter = TEXTURE_FILTER_NEAREST
-		_title_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_title_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		## Centered over the right half of the 1680 plate.
-		_title_logo.position = Vector2(900, 110)
-		_title_logo.size = Vector2(720, 160)
-		_title_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_title_logo.pivot_offset = _title_logo.size * 0.5
-		add_child(_title_logo)
-		_title_word = _title_logo
-	else:
-		var word := Label.new()
-		word.name = "TitleWord"
-		word.position = Vector2(930, 150)
-		word.size = Vector2(700, 100)
-		word.add_theme_font_override("font", _font(FONT_TITLE))
-		word.add_theme_font_size_override("font_size", 86)
-		word.add_theme_color_override("font_color", CREAM)
-		word.add_theme_color_override("font_shadow_color", INK)
-		word.add_theme_constant_override("shadow_offset_x", 0)
-		word.add_theme_constant_override("shadow_offset_y", 5)
-		word.add_theme_constant_override("shadow_outline_size", 0)
-		word.text = COPY.text("title.overlay", "")
-		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		word.pivot_offset = word.size * 0.5
-		add_child(word)
-		_title_word = word
+	## Wheel-in-"p" Spinheritance logo (720×152), centered on 1680 (x=840), above biome board.
+	_title_word = TextureRect.new()
+	_title_word.name = "TitleWord"
+	_title_word.texture = _tex("res://assets/ui/title/logo_spinheritance_wheel.png")
+	_title_word.texture_filter = TEXTURE_FILTER_NEAREST
+	_title_word.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title_word.stretch_mode = TextureRect.STRETCH_KEEP
+	_title_word.position = Vector2(480, 22) ## center x = 840
+	_title_word.size = Vector2(720, 152)
+	_title_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_word.pivot_offset = _title_word.size * 0.5
+	add_child(_title_word)
 	call_deferred("_play_title_word_life")
 
 
@@ -1164,33 +1143,29 @@ func _set_twinkles(i: int, on: bool) -> void:
 		tw.tween_property(spr2, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-func _title_word_rest_y() -> float:
-	return 110.0 if _title_logo != null else 150.0
-
-
 func _play_title_word_life() -> void:
 	if _title_word == null or not is_instance_valid(_title_word):
 		return
-	var rest_y: float = _title_word_rest_y()
+	const TITLE_Y := 22.0
 	if preview_mode:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = rest_y
+		_title_word.position.y = TITLE_Y
 		_title_word.scale = Vector2.ONE
 		return
 	_title_word.pivot_offset = _title_word.size * 0.5
 	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = rest_y
+		_title_word.position.y = TITLE_Y
 		_title_word.scale = Vector2.ONE
 		_title_entrance_done = true
 		return
 	if not _title_entrance_done:
 		_title_word.modulate.a = 0.0
-		_title_word.position.y = rest_y - 24.0
+		_title_word.position.y = TITLE_Y - 24.0
 		var tw := JuiceUi.process_tween(self)
 		if tw != null:
 			tw.set_parallel(true)
-			tw.tween_property(_title_word, "position:y", rest_y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_title_word, "position:y", TITLE_Y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(_title_word, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.finished.connect(func() -> void:
 				_title_entrance_done = true
@@ -1265,7 +1240,7 @@ func _apply_preview_mode() -> void:
 	_nib_halo_tw = null
 	if _title_word:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = _title_word_rest_y()
+		_title_word.position.y = 22.0
 		_title_word.scale = Vector2.ONE
 	if _nib:
 		_nib.position.y = _nib_base_y

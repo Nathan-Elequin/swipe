@@ -175,6 +175,12 @@ func _run() -> void:
 	var radio_src := FileAccess.get_file_as_string("res://scripts/cabin/radio_overlay.gd")
 	failed = _check(rows, failed, "radio_needle_animate",
 		radio_src.find("_place_needle(true)") >= 0) or failed
+	failed = _check(rows, failed, "radio_no_ambience_dial",
+		radio_src.find("pause.ambience") < 0 and radio_src.find("set_ambience") < 0) or failed
+	failed = _check(rows, failed, "radio_left_right_tuner",
+		radio_src.find("radio.tuner.left") >= 0 and radio_src.find("radio.tuner.right") >= 0) or failed
+	failed = _check(rows, failed, "radio_volume_0_100",
+		radio_src.find("0.01") >= 0 and radio_src.find("* 100.0") >= 0) or failed
 
 	var map_src := FileAccess.get_file_as_string("res://scripts/cabin/held_map.gd")
 	failed = _check(rows, failed, "map_bound_tween",

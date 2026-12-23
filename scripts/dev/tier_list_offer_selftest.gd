@@ -40,9 +40,12 @@ func _run() -> void:
 	card.call("setup")
 	card.action_wanted.connect(func(a: String) -> void: _acts.append(a))
 	card.call("open_offramp", C.M_QUICK, {"tier": C.TIER_DEEPER})
+	## Rank lives on wizard page 4 with Send / Go deeper.
+	card.call("_show_page", 4)
 	failed = _check(rows, failed, "card.not_on_first_run", not (card.get("_btn_tier") as Button).visible, "") or failed
 	card.call("close_panel")
 	card.call("open_offramp", C.M_DEEPER, {"tier": C.TIER_DEEPER})
+	card.call("_show_page", 4)
 	var tb: Button = card.get("_btn_tier")
 	failed = _check(rows, failed, "card.on_cavern", tb.visible, "") or failed
 	tb.emit_signal("pressed")
