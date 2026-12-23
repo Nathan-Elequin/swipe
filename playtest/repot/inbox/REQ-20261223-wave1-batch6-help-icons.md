@@ -2,7 +2,7 @@
 id: REQ-20261223-wave1-batch6-help-icons
 status: open
 priority: high
-tip_sha: pending
+tip_sha: fc3c33a3b7454a83674789a53834b6227f7e15ca
 branch: cursor/wave1-batch6-hotbar-help-icons-4508
 created: 2026-12-23T08:00:00Z
 created_by: cloud-agent
