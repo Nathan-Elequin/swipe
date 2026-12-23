@@ -1,7 +1,7 @@
 extends SceneTree
 ## Wave 1, Batch 5a, held in place: the rest room's path, board and walk; the first three
 ## unlocks, the checkpoint track and the two-card flip; the unlock screen's reveal; the
-## Video grid and its reset; the key wheel; Nib's long arrow; the wearables put away.
+## Video grid and its reset; the key wheel; Nib's long arrow; cabin wearables on the rock Sprout.
 ## Run: godot --headless --path . --script res://scripts/dev/wave1_b5a_selftest.gd
 ## Expect WAVE1_B5A_OK.
 
@@ -14,6 +14,7 @@ const PANEL := preload("res://scripts/ui/settings_panel.gd")
 const KEYS := preload("res://scripts/ui/key_wheel.gd")
 const POINTER := preload("res://scripts/cabin/nib_pointer.gd")
 const ROOM_MAIN := preload("res://scripts/cabin/room_main.gd")
+const HOME := preload("res://scripts/home_cabin.gd")
 
 var failed := false
 
@@ -29,7 +30,9 @@ func _run() -> void:
 	await _will()
 	await _settings()
 	await _pointer()
-	_check("wearables are put away for Wave 1", not ROOM_MAIN.WEARABLES_ON)
+	_check("wearables are on for the rock Sprout", ROOM_MAIN.WEARABLES_ON)
+	_check("rock wear deltas cover four frames", HOME.ROCK_WEAR_DELTA.size() == 4)
+	_check("rock wear specs include helm goggles cat", HOME.ROCK_WEAR_SPEC.has("helm") and HOME.ROCK_WEAR_SPEC.has("goggles") and HOME.ROCK_WEAR_SPEC.has("cat"))
 	print("WAVE1_B5A_FAIL" if failed else "WAVE1_B5A_OK")
 	quit(1 if failed else 0)
 
