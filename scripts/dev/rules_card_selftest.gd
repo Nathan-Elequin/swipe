@@ -36,21 +36,29 @@ func _unit() -> void:
 	var all: String = " ".join(lines).to_lower()
 	for word in ["spin", "block", "move", "keep", "undo", "10 items", "defeated", "loot"]:
 		_check("the basics mention " + word, all.find(word) >= 0)
+	var total_chars := 0
 	for ln in lines:
-		_check("short enough to read at a glance: " + ln.left(30), ln.length() <= 110)
+		total_chars += ln.length()
+		_check("short enough to read at a glance: " + ln.left(30), ln.length() <= 90)
+	## B1-46: cut roughly in half from the old ~900-char basics page.
+	_check("basics word-count is lean (%d chars)" % total_chars, total_chars <= 550)
 	var rows: Array = CARD.keyword_rows()
 	_check("keyword list is not empty", rows.size() >= 10)
-	var hidden := 0
 	for id in KEYWORD_DEFS.all_ids():
 		if not KEYWORD_DEFS.player_shows(id):
-			hidden += 1
 			for row in rows:
 				_check("hidden keyword stays hidden: " + id, str(row[0]) != KEYWORD_DEFS.title_of(id) or KEYWORD_DEFS.def_of(id) != str(row[1]))
+		else:
+			var cat: String = KEYWORD_DEFS.category_of(id)
+			_check("category for " + id, cat == "core" or cat == "items" or cat == "monsters")
 	var sorted_ok := true
 	for i in range(1, rows.size()):
 		if str(rows[i - 1][0]).naturalnocasecmp_to(str(rows[i][0])) > 0:
 			sorted_ok = false
 	_check("keywords are A to Z", sorted_ok)
+	_check("token capsules know Marble", CARD.TOKEN_CARDS.has("marble"))
+	_check("token capsules know Curse", CARD.TOKEN_CARDS.has("curse"))
+	_check("token capsules know Toll", CARD.TOKEN_CARDS.has("toll"))
 
 
 func _in_game() -> void:

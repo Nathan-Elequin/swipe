@@ -268,6 +268,9 @@ func _press_board(key: String, shift: bool) -> bool:
 		return true
 	if key == "M" and main._can_peek_campaign_map():
 		return false
+	## L shows or hides the Combat Log (main.gd handles it; the button shows the key).
+	if key == "L" and main.has_method("_can_toggle_log_key") and main._can_toggle_log_key():
+		return false
 	return _reveal()
 
 

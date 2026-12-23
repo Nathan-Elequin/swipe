@@ -461,6 +461,7 @@ func advance() -> void:
 			_body_rtl.visible_characters = _shown
 		_typing = false
 		_next.visible = true
+		_sync_inline_icon()
 		return
 	_line_i += 1
 	line_advanced.emit(_line_i)
@@ -721,11 +722,70 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 		_choices.size = Vector2(text_w, prompt_h)
 
 
+## Inline pictures in Nib's lines: a token in the copy ("[reroll]") becomes a small
+## picture sitting inside the sentence. The label keeps a run of no-break spaces where
+## the token was, and the picture is laid over that gap.
+const INLINE_ICONS := {"[reroll]": "res://assets/dungeon/home/soup/token_reroll.png"}
+const INLINE_GAP := "\u00a0\u00a0\u00a0\u00a0\u00a0"
+var _inline_icon: TextureRect = null
+var _inline_at: int = -1
+
+
+func _take_inline_icon(line: String) -> String:
+	_inline_at = -1
+	for token in INLINE_ICONS.keys():
+		var at: int = line.find(str(token))
+		if at < 0:
+			continue
+		_inline_at = at
+		if _inline_icon == null or not is_instance_valid(_inline_icon):
+			_inline_icon = TextureRect.new()
+			_inline_icon.name = "InlineIcon"
+			_inline_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_inline_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_inline_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_inline_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_inline_icon.texture = load(str(INLINE_ICONS[token])) if ResourceLoader.exists(str(INLINE_ICONS[token])) else null
+		return line.replace(str(token), INLINE_GAP)
+	return line
+
+
+func _place_inline_icon() -> void:
+	if _inline_icon == null or not is_instance_valid(_inline_icon):
+		return
+	var lab: Label = _text.get_node_or_null("Label") as Label if _text != null else null
+	if _inline_at < 0 or lab == null or _inline_icon.texture == null:
+		_inline_icon.visible = false
+		return
+	if _inline_icon.get_parent() != lab:
+		if _inline_icon.get_parent() != null:
+			_inline_icon.get_parent().remove_child(_inline_icon)
+		lab.add_child(_inline_icon)
+	var a: Rect2 = lab.get_character_bounds(_inline_at)
+	var b: Rect2 = lab.get_character_bounds(_inline_at + INLINE_GAP.length() - 1)
+	if a.size.y < 1.0:
+		_inline_icon.visible = false
+		return
+	var side: float = a.size.y * 1.05
+	var mid := Vector2((a.position.x + b.end.x) * 0.5, a.get_center().y)
+	_inline_icon.position = mid - Vector2(side, side) * 0.5
+	_inline_icon.size = Vector2(side, side)
+	_sync_inline_icon()
+
+
+func _sync_inline_icon() -> void:
+	if _inline_icon == null or not is_instance_valid(_inline_icon):
+		return
+	_inline_icon.visible = _open and _inline_at >= 0 and _inline_icon.texture != null \
+			and (not _typing or _shown > _inline_at)
+
+
 func _show_line() -> void:
 	var key: String = str(_keys[_line_i])
 	_full = KIT.fill_text(key, _vars)
 	if _full.strip_edges() == "" and _fallbacks.has(key):
 		_full = str(_fallbacks[key])
+	_full = _take_inline_icon(_full)
 	_shown = 0
 	_acc = 0.0
 	_typing = true
@@ -744,6 +804,7 @@ func _show_line() -> void:
 	_text.visible_characters = 0
 	if _body_rtl:
 		_body_rtl.visible_characters = 0
+	_place_inline_icon.call_deferred()
 	_next.visible = false
 	_bust.texture = KIT.load_tex("nib/nib_bust_f0.png")
 	if _sfx and _sfx.has_method("speak"):
@@ -851,6 +912,8 @@ func dismiss() -> void:
 
 func _close(choice: int) -> void:
 	_open = false
+	_inline_at = -1
+	_sync_inline_icon()
 	_closing = true
 	_typing = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -894,6 +957,8 @@ func _process(delta: float) -> void:
 		if _shown >= _full.length():
 			_typing = false
 			_next.visible = true
+		_sync_inline_icon()
+		if not _typing:
 			if _next.sprite_frames:
 				_next.play("n")
 		_bust_t += delta

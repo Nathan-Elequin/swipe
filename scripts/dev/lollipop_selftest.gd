@@ -39,7 +39,8 @@ func _catalog_strings() -> int:
 	var row: Dictionary = main.items_by_id.get("lollipop", {})
 	if row.is_empty():
 		return _fail("catalog: missing lollipop")
-	if str(row.get("ability", "")) != "Heal equal to the HP of the lowest-HP Monster. You cannot go above 6 HP.":
+	## B1-37: drop the redundant HP-cap sentence from player-facing Ability; cap stays in code.
+	if str(row.get("ability", "")) != "Heal equal to the HP of the lowest-HP Monster.":
 		return _fail("catalog: ability mismatch")
 	if int(row.get("tier", -1)) != 1 or int(row.get("pool", -1)) != 1:
 		return _fail("catalog: want Common tier 1 Pool 1")

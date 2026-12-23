@@ -138,7 +138,7 @@
     "file": "props/radio_firefly_f0.png",
     "origin": [
      166,
-     126
+     128
     ],
     "size": [
      12,
@@ -147,7 +147,7 @@
     "hotspot": null,
     "hover": null,
     "z": 4,
-    "note": ""
+    "note": "Gloria jar seated in the radio tube box"
    },
    {
     "node": "GearRack",

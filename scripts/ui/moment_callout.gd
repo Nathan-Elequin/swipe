@@ -15,6 +15,12 @@ var _rim: ColorRect
 var _label: Label
 var _tw: Tween = null
 var _paper: bool = false
+## Boss rule banners (Wave 1): a crimson border with a soft crimson glow around the plate.
+const BOSS_CRIMSON := Color("b3121f")
+var _boss_frame: Panel = null
+var _boss_style: StyleBoxFlat = null
+var _boss_on: bool = false
+var _boss_t: float = 0.0
 
 
 func setup() -> void:
@@ -69,12 +75,63 @@ func setup() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_label)
+	_boss_style = StyleBoxFlat.new()
+	_boss_style.bg_color = Color(0, 0, 0, 0)
+	_boss_style.border_color = BOSS_CRIMSON
+	_boss_style.set_border_width_all(4)
+	_boss_style.set_corner_radius_all(8)
+	_boss_style.shadow_color = Color(BOSS_CRIMSON.r, BOSS_CRIMSON.g, BOSS_CRIMSON.b, 0.55)
+	_boss_style.shadow_size = 14
+	_boss_style.anti_aliasing = true
+	_boss_frame = Panel.new()
+	_boss_frame.name = "BossFrame"
+	_boss_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_frame.add_theme_stylebox_override("panel", _boss_style)
+	_boss_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_boss_frame.offset_left = -4
+	_boss_frame.offset_top = -4
+	_boss_frame.offset_right = 4
+	_boss_frame.offset_bottom = 4
+	_boss_frame.visible = false
+	add_child(_boss_frame)
+	move_child(_boss_frame, 0)
+	set_process(false)
 	visible = false
 	modulate.a = 0.0
 
 
+## True while a banner is on screen. A banner whose fade was cut off (Undo kills every
+## tween) is put away here, so it can never block the next one.
 func is_showing() -> bool:
+	if visible and (_tw == null or not _tw.is_valid()):
+		hide_now()
 	return visible
+
+
+## A Boss's rule: crimson border and glow on the banner.
+func show_boss_rule(line: String, hold_s: float) -> void:
+	show_moment(line, hold_s)
+	_set_boss(true)
+
+
+func _set_boss(on: bool) -> void:
+	_boss_on = on
+	_boss_t = 0.0
+	if _boss_frame != null:
+		_boss_frame.visible = on
+	if _label != null:
+		_label.add_theme_color_override("font_color", Color("5a0c10") if on and _paper else (Color("3a2414") if _paper else Color("f3dc9a")))
+	set_process(on)
+
+
+func _process(delta: float) -> void:
+	if not _boss_on or _boss_style == null:
+		set_process(false)
+		return
+	_boss_t += delta
+	var breath: float = 0.5 + 0.5 * sin(_boss_t * 3.2)
+	_boss_style.shadow_size = 10 + int(breath * 10.0)
+	_boss_style.shadow_color = Color(BOSS_CRIMSON.r, BOSS_CRIMSON.g, BOSS_CRIMSON.b, 0.35 + 0.35 * breath)
 
 
 func text() -> String:
@@ -86,6 +143,7 @@ func show_moment(line: String, hold_s: float = HOLD_S) -> void:
 		return
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
+	_set_boss(false)
 	_label.text = line
 	_fit_font(line)
 	visible = true
@@ -101,6 +159,7 @@ func show_moment(line: String, hold_s: float = HOLD_S) -> void:
 	_tw.finished.connect(func() -> void:
 		visible = false
 		_tw = null
+		_set_boss(false)
 	)
 
 
@@ -126,3 +185,4 @@ func hide_now() -> void:
 	_tw = null
 	visible = false
 	modulate.a = 0.0
+	_set_boss(false)

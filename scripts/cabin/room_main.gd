@@ -12,11 +12,23 @@ var _prompt_tw: Tween
 
 
 func _build_special() -> void:
+	## Hide the static layout plate so only the looping Gloria jar shows,
+	## seated in the radio's dedicated tube box (layout RadioFirefly origin).
+	var static_ff = spots.get("RadioFirefly", null)
+	var ff_origin := Vector2(166, 128)
+	if static_ff is Control:
+		ff_origin = (static_ff as Control).position / PX
+		(static_ff as CanvasItem).visible = false
+		(static_ff as CanvasItem).modulate.a = 0.0
+	## Nudge 2 native px down from the old roof perch into the carved tube.
+	if absf(ff_origin.y - 126.0) < 0.5:
+		ff_origin.y = 128.0
 	firefly = KIT.anim_sprite(
 		["props/radio_firefly_f0.png", "props/radio_firefly_f1.png", "props/radio_firefly_f2.png", "props/radio_firefly_f3.png"],
-		"fly", 1000.0 / 180.0, true, Vector2(166, 126)
+		"fly", 1000.0 / 180.0, true, ff_origin
 	)
 	firefly.z_index = 4
+	firefly.name = "RadioFireflyAnim"
 	add_child(firefly)
 	if firefly.sprite_frames:
 		firefly.play("fly")
