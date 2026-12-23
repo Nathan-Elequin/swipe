@@ -25,9 +25,9 @@ func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-## Centre the badge on a global point.
+## Centre the badge on a global point (scale-aware: the combat HUD shows it small).
 func place_at(global_center: Vector2) -> void:
-	global_position = global_center - size * 0.5
+	global_position = global_center - size * scale * 0.5
 
 
 func set_count(n: int) -> void:

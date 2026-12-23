@@ -67,7 +67,11 @@ func setup() -> void:
 	add_theme_stylebox_override("panel", sb)
 	_col = VBoxContainer.new()
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	## Newest row at the bottom, and a short log hugs the bottom edge too: the column
+	## fills the panel and packs its rows at the end, so the latest line always sits
+	## where the eye lands.
+	_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_col.alignment = BoxContainer.ALIGNMENT_END
 	_col.mouse_filter = Control.MOUSE_FILTER_PASS
 	_col.add_theme_constant_override("separation", 6)
 	add_child(_col)
@@ -81,7 +85,16 @@ func setup() -> void:
 	_kw_tip = _kw_stack
 	call_deferred("_mount_hint")
 	tree_exiting.connect(_drop_hint)
+	visibility_changed.connect(_on_shown_again)
 	set_process(false)
+
+
+## Opening the log again always lands on the newest line.
+func _on_shown_again() -> void:
+	if not is_visible_in_tree():
+		return
+	_stick_bottom = true
+	_scroll_end()
 
 
 func clear_all() -> void:

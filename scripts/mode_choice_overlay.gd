@@ -45,6 +45,10 @@ var _options: Array = []
 var _layout: String = "rows" ## "knife" | "rows"
 var _icon_tex: Texture2D
 var _anchor_global: Rect2 = Rect2()
+## Wave 1: the right side of the board is the callout stack (monster, then item / deck
+## tips). Choice prompts (Net, Knife, Magnet) seat on the left of the wheel first.
+var prefer_left: bool = false
+var placed_left: bool = false
 var _avoid_rects: Array = []
 var _avoid_disks: Array = []
 var _hand_rect: Rect2 = Rect2()
@@ -583,7 +587,15 @@ func _place_over_starter() -> void:
 	if disks.is_empty():
 		disks.append({"c": hub, "r": rim})
 	var cands: Array = FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim)
+	var left_seat := Vector2.INF
+	if prefer_left:
+		left_seat = Vector2(
+			maxf(8.0, hub.x - rim - host_sz.x - 12.0),
+			clampf(hub.y - host_sz.y * 0.5, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+		)
+		cands.push_front(left_seat)
 	var at: Vector2 = FREE.place(vp, host_sz, cands, blocks, disks)
+	placed_left = prefer_left and at.x + host_sz.x <= hub.x - rim * 0.5
 	_panel_host.position = at
 	_panel_host.size = host_sz
 	_panel.position = Vector2.ZERO
@@ -594,6 +606,8 @@ func _place_over_starter() -> void:
 	var caret_x: float = clampf(starter_mid_x - at.x - 11.0, 4.0, maxf(4.0, panel_w - 26.0))
 	_caret.position = Vector2(caret_x, panel_h - 1.0)
 	_caret.size = Vector2(22.0, CARET_H)
+	## Seated off to the left, the caret would point at nothing in particular.
+	_caret.visible = not placed_left
 
 
 ## True when the cream panel (throw / nick / net rows) owns this click.

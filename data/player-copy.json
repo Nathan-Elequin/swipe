@@ -1485,6 +1485,12 @@
 			"where": "Button on an item offer that swaps both items for a fresh pair (key R). {n} is Rerolls left"
 		},
 		{
+			"cat": "Combat",
+			"key": "challenge.reroll_short",
+			"text": "Reroll",
+			"where": "Word on the round Reroll button of an item offer; the count sits on its badge"
+		},
+		{
 			"author_lock": true,
 			"cat": "Combat",
 			"key": "combat.safe",
@@ -10405,7 +10411,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.loot_reroll",
-			"text": "Bigger monsters carry better loot. Don't fancy either one? Reroll deals you a fresh pair. You don't get many, so spend them where it counts.",
+			"text": "When a monster enters, you get new loot! You may [reroll] reroll if you don't like what you see, but these are rare, so spend them wisely.",
 			"where": "Nib, first item offer that has a Reroll"
 		},
 		{

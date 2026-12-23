@@ -7,7 +7,8 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 
 ## Plate order: what switches the ability off first, then what changes the numbers.
-const ORDER: Array[String] = ["silenced", "noped", "kissed", "immune", "fled_once", "fired_up", "commanded"]
+## Berserker's "Fired up" line is retired (Wave 1): its Attack number already shows it.
+const ORDER: Array[String] = ["silenced", "noped", "kissed", "immune", "fled_once", "commanded"]
 
 
 ## State keys for one seat, in plate order. `facts` may carry "silenced" and "noped"
@@ -29,8 +30,6 @@ static func keys_for(s: Dictionary, facts: Dictionary = {}) -> Array[String]:
 		out.append("immune")
 	if bool(s.get("fled_once", false)) and id == "commander":
 		out.append("fled_once")
-	if bool(s.get("rage_fire", false)):
-		out.append("fired_up")
 	if bool(s.get("cmd_buff", false)):
 		out.append("commanded")
 	return out

@@ -633,6 +633,26 @@ func pin_always_def() -> void:
 	pass
 
 
+## Callout-stack slot (Wave 1): the box under the monster callout has a fixed height, its
+## content sits in the middle, and its text reads from the left edge.
+func align_text_left() -> void:
+	_align_left_in(self)
+
+
+func _align_left_in(n: Node) -> void:
+	if n == _kw_stack:
+		return
+	if n is Label:
+		(n as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	elif n is RichTextLabel:
+		(n as RichTextLabel).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	elif n is BoxContainer and n != self:
+		if n is HBoxContainer:
+			(n as BoxContainer).alignment = BoxContainer.ALIGNMENT_BEGIN
+	for c in n.get_children():
+		_align_left_in(c)
+
+
 func hide_plate() -> void:
 	visible = false
 	edit_kind = ""

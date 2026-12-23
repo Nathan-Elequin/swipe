@@ -31,18 +31,19 @@ func _init() -> void:
 	_check("no hover hint before 2 Spins", COACH.due(_facts({"spins": 1})) == "")
 	_check("hover hint at 2 Spins", COACH.due(_facts({"spins": 2})) == "no_hover")
 	_check("no hover hint for someone who hovers", COACH.due(_facts({"spins": 2, "hovered": true})) == "")
-	_check("block hint at 3 Spins", COACH.due(_facts({"spins": 3, "hovered": true})) == "no_block")
-	_check("no block hint without a Block item in hand", COACH.due(_facts({"spins": 3, "hovered": true, "holds_block": false})) == "")
-	_check("no block hint for someone who blocks", COACH.due(_facts({"spins": 4, "hovered": true, "blocked": true})) == "")
-	_check("move hint at 5 Spins", COACH.due(_facts({"spins": 5, "hovered": true, "blocked": true})) == "no_move")
-	_check("no move hint with no Moves left", COACH.due(_facts({"spins": 5, "hovered": true, "blocked": true, "moves_left": 0})) == "")
-	_check("undo hint at 6 Spins", COACH.due(_facts({"spins": 6, "hovered": true, "blocked": true, "moved": true})) == "no_undo")
+	## The Block and Move explainers are retired (Wave 1): never said, even to a player who
+	## has never blocked or moved.
+	_check("no block hint any more", COACH.due(_facts({"spins": 3, "hovered": true})) == "")
+	_check("no move hint any more", COACH.due(_facts({"spins": 5, "hovered": true, "blocked": true})) == "")
+	for retired in ["no_block", "no_move", "late_moves"]:
+		_check("retired hint is off the list: " + retired, not COACH.HINTS.has(retired) and COACH.keys(retired).is_empty())
+	_check("undo hint at 6 Spins", COACH.due(_facts({"spins": 6, "hovered": true})) == "no_undo")
 	_check("a player who does everything hears nothing", COACH.due(_facts({"spins": 40, "hovered": true, "blocked": true, "moved": true, "undone": true})) == "")
 	_check("full hand hint at ten items", COACH.due(_facts({"hand": 10, "spins": 1})) == "hand_full")
 	_check("full hand hint once", COACH.due(_facts({"hand": 10, "spins": 1, "said": {"hand_full": true}})) == "")
 	## Never two fights running.
 	_check("two Spins of quiet after a hint", COACH.due(_facts({"spins": 4, "last_hint_spin": 3, "hovered": true})) == "")
-	_check("then the next one", COACH.due(_facts({"spins": 5, "last_hint_spin": 3, "hovered": true})) == "no_block")
+	_check("then the next one", COACH.due(_facts({"spins": 6, "last_hint_spin": 3, "hovered": true})) == "no_undo")
 	## Said hints never come back.
 	var all_said := {}
 	for h in COACH.HINTS:
@@ -57,11 +58,8 @@ func _init() -> void:
 			_check("line has words: " + k, line.length() > 12)
 			_check("line fits Nib's box: " + k, line.length() <= 150)
 			_check("line has no long dash: " + k, line.find("—") < 0)
-			_check("target is known: " + k, COACH.target(k) in ["hand", "spin", "rules", "moves", "undo", "wheel"])
+			_check("target is known: " + k, COACH.target(k) in ["hand", "hotbar", "spin", "rules", "moves", "undo", "wheel"])
 	_check("ten is the number in the full-hand line", COACH.fallback("nib.coach.hand_full").find("Ten") >= 0)
-	## Moves carry over between dungeons (Nathan, 2026-12-15), so no line may promise a number per dungeon.
-	for move_line in ["nib.coach.no_move", "nib.coach.late_moves"]:
-		_check("no Moves-per-dungeon promise: " + move_line, COACH.fallback(move_line).find("Move") >= 0 and COACH.fallback(move_line).findn("per dungeon") < 0 and COPY.text(move_line, "").findn("per dungeon") < 0)
 	## The rest-room lesson: keep, soup, or lose the hand. Once, never in Endless or the tutorial.
 	_check("rest lesson at the first rest room", COACH.rest_due({}) == "big_choice")
 	_check("rest lesson once", COACH.rest_due({"said": {"big_choice": true}}) == "")
