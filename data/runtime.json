@@ -174,7 +174,11 @@
 		"bounty_hunter",
 		"blood_diamond",
 		"brainiac",
-		"ice_queen"
+		"ice_queen",
+		"bear_trap",
+		"phoenix",
+		"speed_demon",
+		"brick"
 	],
 	"notes": "Full roster minus retired/hidden rows (Dagger, Bandana, old Helmet, 3-Seeker) and Cursed Scroll. Commander + Lich apply last. 3-Seeker stays out until it has its own wheel breathe and facing art."
 }

@@ -156,7 +156,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-12-22",
+			"locked_at": "2026-12-24",
 			"name": "Ball & Chain"
 		},
 		"item:bandana": {
@@ -189,28 +189,28 @@
 		},
 		"item:big_shard": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"pool",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
 				"reminder",
-				"review",
-				"tier"
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Big Shard"
 		},
 		"item:blight_flight": {
@@ -322,9 +322,10 @@
 				"ops",
 				"pool",
 				"rarity",
-				"review_note"
+				"review_note",
+				"priority"
 			],
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-24",
 			"name": "Bola"
 		},
 		"item:boomerang": {
@@ -366,25 +367,25 @@
 		},
 		"item:bracers": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"pool",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"pool",
 				"review",
-				"tier"
+				"log_hint"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Right Bracer"
 		},
 		"item:breastplate": {
@@ -508,25 +509,25 @@
 		"item:counting_beads": {
 			"fields": [
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
-				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
 				"name",
+				"flow",
 				"notes",
 				"ops",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
+				"call_name",
 				"reminder",
-				"tier"
+				"log_hint"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Counting Beads"
 		},
 		"item:crossbow": {
@@ -610,28 +611,28 @@
 				"log_hint",
 				"review"
 			],
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-24",
 			"name": "The Boot"
 		},
 		"item:dagger": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"priority",
 				"rarity",
-				"tier"
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"log_hint"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Dagger"
 		},
 		"item:danger_magnet": {
@@ -839,28 +840,28 @@
 		},
 		"item:glass_cannon": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"pool",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
 				"reminder",
-				"review",
-				"tier"
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Glass Cannon"
 		},
 		"item:grappling_hook": {
@@ -977,7 +978,7 @@
 				"card_color",
 				"review"
 			],
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-24",
 			"name": "Revival Potion"
 		},
 		"item:helmet": {
@@ -1173,28 +1174,28 @@
 		},
 		"item:lollipop": {
 			"fields": [
-				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
-				"explainer",
-				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
 				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
 				"notes",
 				"ops",
-				"priority",
 				"rarity",
-				"reminder",
-				"review",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color",
 				"review_note",
-				"tier"
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Lollipop"
 		},
 		"item:longbow": {
@@ -1347,28 +1348,28 @@
 		},
 		"item:medium_shard": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"pool",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
 				"reminder",
-				"review",
-				"tier"
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Medium Shard"
 		},
 		"item:miasma": {
@@ -1766,9 +1767,10 @@
 				"ops",
 				"pool",
 				"rarity",
-				"review_note"
+				"review_note",
+				"priority"
 			],
-			"locked_at": "2026-12-19",
+			"locked_at": "2026-12-24",
 			"name": "Scary Mask"
 		},
 		"item:shardplate": {
@@ -1921,53 +1923,53 @@
 		},
 		"item:small_shard": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"pool",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
 				"reminder",
-				"review",
-				"tier"
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Small Shard"
 		},
 		"item:smoke_bomb": {
 			"fields": [
+				"name",
 				"ability",
-				"atk_base",
-				"atk_formula",
-				"call_name",
-				"card_color",
-				"count",
 				"explainer",
 				"flow",
-				"hp_base",
-				"hp_formula",
-				"log_hint",
-				"name",
 				"notes",
 				"ops",
-				"priority",
 				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
 				"reminder",
-				"review",
-				"tier"
+				"card_color",
+				"log_hint",
+				"review"
 			],
-			"locked_at": "2026-12-23",
+			"locked_at": "2026-12-23T07:46:58",
 			"name": "Smoke Bomb"
 		},
 		"item:spiked_flail": {
@@ -2664,7 +2666,7 @@
 				"log_hint",
 				"review"
 			],
-			"locked_at": "2026-12-17",
+			"locked_at": "2026-12-24",
 			"name": "Cloud of Daggers"
 		},
 		"monster:collector": {
@@ -3596,7 +3598,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"locked_at": "2026-12-15",
+			"locked_at": "2026-12-24",
 			"name": "Mouse"
 		},
 		"monster:needleback": {
@@ -3933,7 +3935,7 @@
 				"hp_formula",
 				"card_color"
 			],
-			"locked_at": "2026-12-11",
+			"locked_at": "2026-12-24",
 			"name": "Shadow Puppet"
 		},
 		"monster:shambling_mound": {
@@ -5009,8 +5011,7 @@
 			"cat": "Playtest",
 			"locked_at": "2026-12-23",
 			"text": "This is the title screen. **New Game** starts a fresh run from here. Your progress saves right here in your browser.",
-			"where": "Playtest intro beat 04",
-			"author_lock": true
+			"where": "Playtest intro beat 04"
 		},
 		"playtest.intro.05": {
 			"cat": "Playtest",
@@ -5022,8 +5023,7 @@
 			"cat": "Playtest",
 			"locked_at": "2026-12-23",
 			"text": "Spot something? Right-click any monster or item, or press **F2** (or click **Feedback**), and type me a note. It lands straight on Nathan's desk.",
-			"where": "Playtest intro beat 06",
-			"author_lock": true
+			"where": "Playtest intro beat 06"
 		},
 		"playtest.intro.07": {
 			"cat": "Playtest",
@@ -5035,8 +5035,7 @@
 			"cat": "Playtest",
 			"locked_at": "2026-12-23",
 			"text": "Thanks again for playing. If something feels off, open the **Feedback** tab anytime. Enjoy!",
-			"where": "Playtest intro beat 08",
-			"author_lock": true
+			"where": "Playtest intro beat 08"
 		},
 		"playtest.intro.back": {
 			"cat": "Playtest",
@@ -6053,5 +6052,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-23"
+	"updated": "2026-12-24"
 }
