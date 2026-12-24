@@ -4696,9 +4696,9 @@ func debug_pose(beat: String) -> void:
 				_grant_all_rooms()
 			show_menu("study")
 			if beat == "journal" and _journal:
-				_journal.open_journal("bestiary")
+				_open_journal()
 			if beat == "will" and _will:
-				_will.open_will()
+				_open_will()
 		"workshop":
 			if not is_room_unlocked("workshop"):
 				_grant_all_rooms()
@@ -4744,6 +4744,8 @@ func debug_pose(beat: String) -> void:
 				_grant_all_rooms()
 			show_menu("study")
 			if _journal:
+				_overlay_name = "journal"
+				_sync_playtest_fab()
 				_journal.open_journal("will")
 		"intro_replay":
 			if not is_room_unlocked("study"):
@@ -5397,6 +5399,8 @@ func _build_overlays() -> void:
 		_overlay_name = ""
 		_sync_playtest_fab()
 	)
+	## Any open/close (including harness / show_beat that skip `_open_journal`) re-syncs chrome.
+	_journal.visibility_changed.connect(_sync_playtest_fab)
 	_journal.replay_intro.connect(func() -> void:
 		play_intro(true)
 	)
@@ -5407,6 +5411,7 @@ func _build_overlays() -> void:
 		_overlay_name = ""
 		_sync_playtest_fab()
 	)
+	_will.visibility_changed.connect(_sync_playtest_fab)
 	_overlays.add_child(_will)
 	_drawer = preload("res://scripts/cabin/drawer_overlay.gd").new()
 	_drawer.setup(self, extra)
@@ -6382,10 +6387,29 @@ func _abort_cabin_interaction() -> void:
 
 func _busy() -> bool:
 	_tidy_blocking()
+	## Visible overlays count even when opened without `_open_*` (shot harness / show_beat),
+	## so What's new and the Will strip stay forced off for the whole Journal / Will modal.
+	if _cabin_overlay_visible():
+		return true
 	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging \
 		or _tithe_ceremony_busy \
 		or (_dialog and _dialog.is_open()) or _overlay_name != "" \
 		or (_cutscene and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
+
+
+## True while Journal, Will scroll, Melodeon, drawer, or parchment card is on screen.
+func _cabin_overlay_visible() -> bool:
+	if _journal != null and _journal.visible:
+		return true
+	if _will != null and _will.visible:
+		return true
+	if _radio != null and _radio.visible:
+		return true
+	if _drawer != null and _drawer.visible:
+		return true
+	if _card != null and _card.visible:
+		return true
+	return false
 
 
 func _on_hotspot(node_name: String, room: String = "main") -> void:

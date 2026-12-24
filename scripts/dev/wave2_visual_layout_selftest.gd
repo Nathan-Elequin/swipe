@@ -122,8 +122,12 @@ func _check_journal_index_gutter_and_tabs() -> void:
 
 func _check_pause_five_and_editor_chrome() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/settings_menu.gd")
-	_check("pause orders Resume → How to play → Settings → Give up → Quit",
-		src.find("_btn_resume, _btn_rules, _btn_settings, _btn_give_up, _btn_quit") >= 0)
+	## Cabin tutorial rows (Replay / Short) sit in the collect list but stay hidden in-run;
+	## in-run order is still Resume → How to play → Settings → Give up → Quit.
+	var collect := "_btn_resume, _btn_tutorial, _btn_tutorial_short, _btn_rules, _btn_settings, _btn_give_up, _btn_quit"
+	_check("pause collect keeps in-run order with cabin tutorial rows", src.find(collect) >= 0)
+	_check("in-run How to play still sits before Settings in collect",
+		src.find(collect) >= 0 and src.find("_btn_rules, _btn_settings") >= 0)
 	_check("editor chrome gated on not in_run",
 		src.find("_editor_row.visible = (not _in_run)") >= 0)
 	var menu = SETTINGS.new()
@@ -195,12 +199,23 @@ func _check_title_grenze() -> void:
 func _check_src_modal_hide() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_check("cabin_busy hides What's new / Will strip", main_src.find("cabin_busy") >= 0)
-	_check("will strip instant-hides under modal", main_src.find('strip.go("off", true)') >= 0)
+	_check("will strip instant-hides under modal", main_src.find('will_strip.go("off", true)') >= 0)
+	_check("overlay visibility forces calm=false", main_src.find("_cabin_overlay_visible") >= 0)
+	_check("will_busy hide runs before show-gate",
+		main_src.find("if not calm:") >= 0 and main_src.find("if not calm:") < main_src.find("if _will_busy:"))
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	_check("journal open syncs playtest chrome",
 		cabin_src.find("_overlay_name = \"journal\"") >= 0 and cabin_src.find("_sync_playtest_fab()") >= 0)
 	_check("will open syncs playtest chrome",
 		cabin_src.find("_overlay_name = \"will\"") >= 0)
+	_check("busy checks visible cabin overlays", cabin_src.find("func _cabin_overlay_visible") >= 0)
+	_check("journal visibility_changed syncs chrome",
+		cabin_src.find("_journal.visibility_changed.connect(_sync_playtest_fab)") >= 0)
+	_check("will visibility_changed syncs chrome",
+		cabin_src.find("_will.visibility_changed.connect(_sync_playtest_fab)") >= 0)
+	var harness := FileAccess.get_file_as_string("res://scripts/dev/shot_harness.gd")
+	_check("62 journal cover uses _open_journal",
+		harness.find("62_journal_cover") >= 0 and harness.find("cabin._open_journal()") >= 0)
 
 
 func _check_src_item_hand_harness() -> void:
