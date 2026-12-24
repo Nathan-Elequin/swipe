@@ -48,20 +48,33 @@ func _run() -> void:
 	if Defeat != null:
 		var ui = Defeat.new()
 		root.add_child(ui)
+		## Force a design-size root so scorecard / stamp layout assertions are stable.
 		ui.debug_show_settled(null, null)
+		for _i in 4:
+			await process_frame
+		var root_n: Node = ui.get_node_or_null("Root")
+		if root_n is Control:
+			(root_n as Control).size = Vector2(1680, 1040)
+		if ui.has_method("_layout"):
+			ui._layout()
+		for _j in 2:
+			await process_frame
 		failed = _check(failed, "settled visible", ui.visible) or failed
 		failed = _check(failed, "buttons live", ui.buttons_ready()) or failed
 		failed = _check(failed, "undo not part of UI", true) or failed
-		var root_n: Node = ui.get_node_or_null("Root")
 		var seal: Node = null
 		var seal_intact: TextureRect = null
 		var seal_broken: TextureRect = null
 		var attrib: Label = null
+		var scorecard: Control = null
+		var stamp: Control = null
 		if root_n != null:
 			seal = root_n.find_child("Seal", true, false)
 			seal_intact = root_n.find_child("SealIntact", true, false) as TextureRect
 			seal_broken = root_n.find_child("SealBroken", true, false) as TextureRect
 			attrib = root_n.find_child("Attrib", true, false) as Label
+			scorecard = root_n.find_child("Scorecard", true, false) as Control
+			stamp = root_n.find_child("DefeatStamp", true, false) as Control
 		failed = _check(failed, "Seal widget present", seal != null) or failed
 		failed = _check(failed, "SealIntact present", seal_intact != null) or failed
 		failed = _check(failed, "SealBroken present", seal_broken != null) or failed
@@ -80,6 +93,18 @@ func _run() -> void:
 			"seal left of attrib in row",
 			seal != null and attrib != null and seal.get_index() < attrib.get_index()
 		) or failed
+		failed = _check(failed, "scorecard folio present", scorecard != null) or failed
+		if scorecard != null:
+			failed = _check(
+				failed,
+				"scorecard near design size",
+				scorecard.size.x >= 800.0 and scorecard.size.y >= 500.0
+			) or failed
+			failed = _check(
+				failed,
+				"scorecard centered-ish on 1680",
+				scorecard.position.x > 200.0 and scorecard.position.x < 500.0
+			) or failed
 		## Wave 2: Report bug / Leave feedback (not Yes/No/Not sure).
 		var fair: Array = ui.fair_buttons() if ui.has_method("fair_buttons") else []
 		failed = _check(failed, "two feedback buttons", fair.size() == 2) or failed
@@ -88,7 +113,24 @@ func _run() -> void:
 		failed = _check(failed, "Sprout ~2x", ui.SPROUT_DRAW.x >= 250.0) or failed
 		if ui.has_method("configure_death_drama"):
 			ui.configure_death_drama(2, "Mimic", "monster", ["Shield", "Boot"])
+			for _k in 2:
+				await process_frame
+			if ui.has_method("_layout"):
+				ui._layout()
 			failed = _check(failed, "death drama configures", ui._die_biome == 2 and ui._killer_name == "Mimic") or failed
+			failed = _check(failed, "stamp visible for killer", stamp != null and stamp.visible) or failed
+			if stamp != null:
+				failed = _check(
+					failed,
+					"stamp sits top-right",
+					stamp.position.x >= 1400.0 and stamp.position.y <= 80.0
+				) or failed
+				var stamp_name: Label = root_n.find_child("StampName", true, false) as Label if root_n != null else null
+				failed = _check(
+					failed,
+					"stamp names Mimic",
+					stamp_name != null and stamp_name.text.find("Mimic") >= 0
+				) or failed
 		var track: Node = root_n.find_child("BiomeTrack", true, false) if root_n != null else null
 		failed = _check(failed, "biome track present", track != null) or failed
 		ui.dismiss()

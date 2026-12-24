@@ -183,6 +183,32 @@ func blame() -> String:
 	return who
 
 
+## Compact Enter-the-Gungeon stamp label: the last hit's short name (no "Your own" /
+## "The … curse" dressing). Empty when the killing fact is unknown.
+func stamp_label() -> String:
+	if not knows_killer():
+		return ""
+	var k: Dictionary = killer()
+	var who: String = str(k.get("who", "")).strip_edges()
+	match str(k.get("kind", "")):
+		"poison":
+			return COPY.text("defeat.recap.blame.poison").strip_edges()
+		"item", "curse", "hit", "link":
+			return who
+		_:
+			return who
+
+
+## Kind for the corner stamp art: monster | poison | item | curse | other.
+func stamp_kind() -> String:
+	if not knows_killer():
+		return "other"
+	var kind: String = str(killer().get("kind", "other"))
+	if kind == "hit" or kind == "link":
+		return "monster"
+	return kind if kind != "" else "other"
+
+
 ## What is sent with the "Was that fair?" answer. `fallback_cause` is the monster being
 ## faced, used when the killing fact is unknown.
 func fair_props(answer: String, area: String, dungeon: int, fallback_cause: String = "") -> Dictionary:

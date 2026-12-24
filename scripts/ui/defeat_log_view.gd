@@ -2,11 +2,13 @@ extends Control
 ## The fight log, readable on the defeat screen.
 ##
 ## The blackout hides the real log panel at the moment it is most wanted. This adds a
-## small "Fight log" button in the top-right corner of the defeat screen; it opens a
-## read-only copy of the log's rows (the same words the panel showed). Lines come from
-## the combat log's `shown_lines()`; nothing here changes the run.
+## small "Fight log" button in the top-left corner of the defeat screen (top-right is
+## reserved for the compact Defeated-by stamp); it opens a read-only copy of the log's
+## rows (the same words the panel showed). Lines come from the combat log's
+## `shown_lines()`; nothing here changes the run.
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 const PANEL_W := 470.0
 const MARGIN := 28.0
@@ -85,7 +87,7 @@ func _build() -> void:
 	_btn.name = "FightLogButton"
 	_btn.text = PLAYER_COPY.text("defeat.log.open")
 	_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_btn.add_theme_font_override("font", ThemeDB.fallback_font)
+	_btn.add_theme_font_override("font", GameFonts.body_semi())
 	_btn.add_theme_font_size_override("font_size", 18)
 	_btn.add_theme_color_override("font_color", Color("f3e3c3"))
 	_btn.add_theme_color_override("font_hover_color", Color("ffffff"))
@@ -116,10 +118,11 @@ func _build() -> void:
 				psb.texture_margin_bottom = 10
 				psb.content_margin_top = 4
 				psb.content_margin_bottom = 6
-	_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_btn.offset_left = -MARGIN - 160.0
-	_btn.offset_right = -MARGIN
+	## Top-left so the compact Defeated-by stamp keeps the top-right corner.
+	_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_btn.grow_horizontal = Control.GROW_DIRECTION_END
+	_btn.offset_left = MARGIN
+	_btn.offset_right = MARGIN + 160.0
 	_btn.offset_top = MARGIN
 	_btn.offset_bottom = MARGIN + 40.0
 	_btn.pressed.connect(toggle)
@@ -152,10 +155,10 @@ func _build() -> void:
 		bt.content_margin_bottom = 24
 		_panel.add_theme_stylebox_override("panel", bt)
 		_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_left = -MARGIN - PANEL_W
-	_panel.offset_right = -MARGIN
+	_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_END
+	_panel.offset_left = MARGIN
+	_panel.offset_right = MARGIN + PANEL_W
 	_panel.offset_top = MARGIN + 52.0
 	_panel.offset_bottom = -MARGIN
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -167,6 +170,7 @@ func _build() -> void:
 	_panel.add_child(col)
 	var title := Label.new()
 	title.text = PLAYER_COPY.text("defeat.log.title")
+	title.add_theme_font_override("font", GameFonts.body_bold())
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color("e8c36a"))
 	col.add_child(title)
@@ -199,6 +203,7 @@ func _fill() -> void:
 		lab.text = t
 		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.add_theme_font_override("font", GameFonts.body_bold() if head else GameFonts.body())
 		lab.add_theme_font_size_override("font_size", 15 if head else 14)
 		lab.add_theme_color_override("font_color", Color("e8c36a") if head else Color("d8cbb8"))
 		var pad := MarginContainer.new()

@@ -1,8 +1,10 @@
 extends CanvasLayer
-## Defeat spotlight sequence: hard blackout → soft warm cone → existing Sprout defeat
-## anim (mirrored) → journal quote + wax seal (intact→broken by B.S.) → Limp home /
-## Quick start. No Undo.
+## Defeat spotlight — Option C Clean Run Scorecard (Visual Picker, locked Dec 24 2026).
+## Hard blackout → soft plate → Sprout defeat pose → parchment run scorecard with
+## journal quote, red wax seal + B.S., compact top-right "last hit" stamp → Limp home /
+## Quick start. No Undo. No sprawling diagnosis wall.
 ## Copy keys: defeat.journal.01–50 + defeat.journal.attrib + defeat.home / defeat.quick.
+## Fonts: Nunito body/UI; Crimson Pro Bold (GameFonts.card_title) only for key titles.
 
 signal home_pressed
 signal quick_pressed
@@ -14,6 +16,8 @@ signal feedback_wanted(kind: String)
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEFEAT_LOG_VIEW := preload("res://scripts/ui/defeat_log_view.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
+const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const QUOTE_FADE_S := 2.0
@@ -21,12 +25,21 @@ const QUOTE_DRIFT_PX := 12.0
 const BUTTON_FADE_S := 0.45
 const SPOT_DROP_S := 0.30
 const SEAL_BREAK_S := 0.40
+const SEAL_STAMP_S := 0.18
+const SEAL_SETTLE_S := 0.22
 const SEAL_SIZE := Vector2(56.0, 52.0)
-## Wave 2: Sprout ~2× larger on the death screen.
+## Wave 2: Sprout ~2× larger on the death screen (sits behind / below the folio).
 const SPROUT_DRAW := Vector2(280.0, 280.0)
+## Parchment folio on 1680×1040 — crisp, uncluttered scorecard.
+const SCORECARD_SIZE := Vector2(920.0, 620.0)
+const STAMP_SIZE := Vector2(220.0, 168.0)
+const STAMP_ICON := Vector2(96.0, 96.0)
 const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
 const WAX_SEAL_INTACT := "res://assets/dungeon/home/overlays/wax_seal.png"
 const WAX_SEAL_BROKEN := "res://assets/dungeon/home/overlays/wax_seal_broken.png"
+const INK := Color("3a2414")
+const INK_SOFT := Color("5a3a22")
+const CRIMSON := Color("8a2a22")
 
 var _root: Control
 var _black: ColorRect
@@ -35,6 +48,10 @@ var _spot: ColorRect
 var _death_plate: TextureRect = null
 var _shadow: ColorRect
 var _sprout: TextureRect
+## Clean Run Scorecard folio (parchment). Quote, report, recap, seal+B.S. live inside.
+var _scorecard: PanelContainer
+var _score_col: VBoxContainer
+var _where: Label
 var _quote_box: Control
 var _quote: RichTextLabel
 var _rule: ColorRect
@@ -61,7 +78,7 @@ var _depth: Label
 var _report: Label
 var _report_lines: Array = []
 ## "How it went": the last few HP changes, oldest first (see scripts/defeat_recap.gd),
-## with "Was that fair?" under them. Sits left of the quote, clear of the report.
+## kept compact inside the folio — not a wall of telemetry.
 var _recap_box: VBoxContainer
 var _recap_title: Label
 var _recap_list: VBoxContainer
@@ -71,7 +88,11 @@ var _fair_ask: Label
 var _fair_row: HBoxContainer
 var _fair_btns: Array = []
 var _fair_done: bool = false
-var _killer_sil: TextureRect
+## Compact top-right Enter-the-Gungeon stamp: last hit name + sprite.
+var _stamp: PanelContainer
+var _stamp_icon: TextureRect
+var _stamp_name: Label
+var _killer_sil: TextureRect ## kept for selftest / legacy drama; hidden in scorecard mode
 var _killer_label: Label
 var _track: Control
 var _track_nodes: Array = []
@@ -79,10 +100,12 @@ var _mini_sprout: TextureRect
 var _lost_icons: HBoxContainer
 var _die_biome: int = 0
 var _killer_name: String = ""
-var _killer_kind: String = "" ## monster | poison | scroll | other
+var _killer_kind: String = "" ## monster | poison | scroll | item | curse | other
+var _killer_tex: Texture2D = null
+var _killer_id: String = ""
 var _lost_icons_names: Array = []
 
-const RECAP_W := 420.0
+const RECAP_W := 780.0
 const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
 ## "Fight log" corner button and its panel (scripts/ui/defeat_log_view.gd). Made on first use.
 var _log_view = null
@@ -110,7 +133,12 @@ func configure_report(lines: Array) -> void:
 
 
 func report_text() -> String:
-	return _report.text if _report != null else ""
+	var parts: PackedStringArray = PackedStringArray()
+	if _where != null and _where.visible and _where.text.strip_edges() != "":
+		parts.append(_where.text.strip_edges())
+	if _report != null and _report.text.strip_edges() != "":
+		parts.append(_report.text.strip_edges())
+	return "\n".join(parts)
 
 
 func _apply_report() -> void:
@@ -121,6 +149,15 @@ func _apply_report() -> void:
 		var t: String = str(l).strip_edges()
 		if t != "":
 			parts.append(t)
+	## First line becomes the Crimson scorecard header; the rest stay under the quote.
+	if _where != null:
+		if parts.size() > 0:
+			_where.text = parts[0]
+			_where.visible = true
+			parts.remove_at(0)
+		else:
+			_where.text = ""
+			_where.visible = false
 	_report.text = "\n".join(parts)
 	_report.visible = not parts.is_empty()
 
@@ -169,11 +206,9 @@ func _apply_recap() -> void:
 		lab.text = t
 		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lab.custom_minimum_size = Vector2(RECAP_W, 0)
-		lab.add_theme_font_override("font", ThemeDB.fallback_font)
-		lab.add_theme_font_size_override("font_size", 24 if last else 19)
-		lab.add_theme_color_override("font_color", Color("ffd98a") if last else Color("cdbb96"))
-		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-		lab.add_theme_constant_override("outline_size", 4 if last else 3)
+		lab.add_theme_font_override("font", GameFonts.body_semi() if last else GameFonts.body())
+		lab.add_theme_font_size_override("font_size", 22 if last else 17)
+		lab.add_theme_color_override("font_color", CRIMSON if last else INK_SOFT)
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_recap_list.add_child(lab)
 	_recap_title.visible = n > 0
@@ -217,12 +252,58 @@ func configure_endless(dungeon_n: int) -> void:
 	_endless_n = maxi(1, dungeon_n)
 
 
-## Wave 2 Cuphead/Mario death drama: which biome node to stop on, and who killed you.
-func configure_death_drama(biome_index: int = 0, killer_name: String = "", killer_kind: String = "monster", lost_item_names: Array = []) -> void:
+## Who landed the last hit (compact top-right stamp). Optional sprite + card id.
+## `lost_item_names` kept for API compat; Option C does not shatter a lost-item strip.
+func configure_death_drama(
+	biome_index: int = 0,
+	killer_name: String = "",
+	killer_kind: String = "monster",
+	lost_item_names: Array = [],
+	killer_tex: Texture2D = null,
+	killer_id: String = ""
+) -> void:
 	_die_biome = clampi(biome_index, 0, 4)
 	_killer_name = killer_name.strip_edges()
 	_killer_kind = killer_kind if killer_kind != "" else "monster"
 	_lost_icons_names = lost_item_names.duplicate()
+	_killer_tex = killer_tex
+	_killer_id = killer_id.strip_edges()
+	_apply_stamp()
+
+
+func _apply_stamp() -> void:
+	if _stamp == null:
+		return
+	var who: String = _killer_name.strip_edges()
+	var show: bool = who != ""
+	_stamp.visible = show
+	if not show:
+		return
+	if _stamp_name != null:
+		_stamp_name.text = who
+		GameFonts.dress_card_title(_stamp_name, 28)
+		_stamp_name.add_theme_color_override("font_color", Color("f3e3c3"))
+	var tex: Texture2D = _killer_tex
+	if tex == null and _art != null:
+		var id: String = _killer_id
+		if id == "" and _killer_kind == "monster":
+			id = who.to_lower().replace(" ", "_").replace("'", "")
+		if id != "" and _art.has_method("monster_still"):
+			tex = _art.monster_still(id)
+		elif id != "" and _art.has_method("item_tex") and (_killer_kind == "item" or _killer_kind == "curse"):
+			tex = _art.item_tex(id)
+	if _stamp_icon != null:
+		_stamp_icon.texture = tex
+		_stamp_icon.visible = tex != null
+	## Legacy silhouette nodes stay in the tree for selftests; stay hidden on the scorecard.
+	if _killer_sil != null:
+		_killer_sil.visible = false
+	if _killer_label != null:
+		_killer_label.visible = false
+	if _track != null:
+		_track.visible = false
+	if _lost_icons != null:
+		_lost_icons.visible = false
 
 
 func dismiss() -> void:
@@ -230,6 +311,8 @@ func dismiss() -> void:
 	_buttons_live = false
 	_quote_tweening = false
 	_endless = false
+	_killer_name = ""
+	_killer_kind = ""
 	_report_lines = []
 	_apply_report()
 	_recap_lines = []
@@ -239,8 +322,15 @@ func dismiss() -> void:
 	_set_fair_live(false)
 	if _recap_box:
 		_recap_box.modulate.a = 0.0
+	if _scorecard:
+		_scorecard.modulate.a = 0.0
+	if _stamp:
+		_stamp.modulate.a = 0.0
+		_stamp.visible = false
 	visible = false
 	_wheel = null
+	_killer_tex = null
+	_killer_id = ""
 	if _death_plate != null:
 		_death_plate.modulate.a = 0.0
 		_death_plate.visible = false
@@ -267,7 +357,7 @@ func dismiss() -> void:
 		_log_view.set_live(false)
 
 
-## Audit / shot harness: skip anim waits and show the settled D3 state.
+## Audit / shot harness: skip anim waits and show the settled scorecard state.
 func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_seq += 1
 	_wheel = wheel
@@ -276,6 +366,7 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_pick_quote()
 	_quote_y = _quote_home_y()
 	_quote_tweening = false
+	_apply_stamp()
 	_layout()
 	visible = true
 	_black.modulate.a = 1.0
@@ -284,6 +375,9 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 		_death_plate.visible = true
 		_death_plate.modulate.a = 1.0
 		_spot.visible = false
+	if _scorecard:
+		_scorecard.modulate.a = 1.0
+		_scorecard.visible = true
 	_quote_box.modulate.a = 1.0
 	_apply_report()
 	_report.modulate.a = 1.0
@@ -291,6 +385,9 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_recap_box.modulate.a = 1.0
 	_set_fair_live(true)
 	_reset_seal(true)
+	if _stamp != null and _stamp.visible:
+		_stamp.modulate.a = 1.0
+		_stamp.scale = Vector2.ONE
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
 	_btn_home.modulate.a = 1.0
@@ -330,11 +427,18 @@ func play_sequence(wheel: Node, art) -> void:
 	_apply_endless_chrome()
 	if _endless:
 		_punch_endless_depth()
+	if _scorecard:
+		_scorecard.modulate.a = 0.0
+		_scorecard.visible = true
 	_quote_box.modulate.a = 0.0
 	_apply_report()
 	_report.modulate.a = 0.0
 	_apply_recap()
 	_recap_box.modulate.a = 0.0
+	_apply_stamp()
+	if _stamp:
+		_stamp.modulate.a = 0.0
+		_stamp.scale = Vector2(1.2, 1.2)
 	_set_fair_live(false)
 	_reset_seal(false)
 	_btn_row.visible = false
@@ -366,29 +470,37 @@ func play_sequence(wheel: Node, art) -> void:
 	await _play_backdrop_closing(0.5)
 	if token != _seq:
 		return
-	await _play_death_drama()
+	## Compact stamp punches in (no Cuphead biome hop / lost-item shatter).
+	await _play_stamp_in()
 	if token != _seq:
 		return
-	# Title quote stamps in; seal rides with the box.
+	# Scorecard folio stamps in with the quote; wax seal rides at the foot.
 	_quote_y = _quote_home_y()
 	_quote_box.modulate.a = 1.0
+	if _scorecard:
+		_scorecard.modulate.a = 1.0
+		_scorecard.pivot_offset = _scorecard.size * 0.5
+		if _scorecard.size.length_squared() < 1.0:
+			_scorecard.pivot_offset = SCORECARD_SIZE * 0.5
 	_reset_seal(false)
 	_quote_box.scale = Vector2.ONE
 	_quote_box.pivot_offset = _quote_box.size * 0.5
 	if _quote_box.size.length_squared() < 1.0:
 		_quote_box.pivot_offset = Vector2(320.0, 90.0)
 	_quote_tweening = false
-	var stamp_tw := JuiceUi.stamp_overshoot(self, _quote_box, 1.15, 0.10, 0.12)
-	if stamp_tw != null:
-		await JuiceUi.await_tween(self, stamp_tw)
+	var card_tw := JuiceUi.stamp_overshoot(self, _scorecard if _scorecard != null else _quote_box, 1.08, 0.10, 0.14)
+	if card_tw != null:
+		await JuiceUi.await_tween(self, card_tw)
 	else:
+		if _scorecard:
+			_scorecard.scale = Vector2.ONE
 		_quote_box.scale = Vector2.ONE
 	if token != _seq:
 		return
-	await _play_seal_break()
+	await _play_seal_stamp()
 	if token != _seq:
 		return
-	# The report fades in under the quote as the buttons rise.
+	# The report / recap fade in under the quote as the buttons rise.
 	if _report.visible:
 		var rep_tw := JuiceUi.process_tween(self)
 		rep_tw.tween_property(_report, "modulate:a", 1.0, BUTTON_FADE_S)
@@ -501,7 +613,7 @@ func _build() -> void:
 	_depth = Label.new()
 	_depth.name = "EndlessDepth"
 	_depth.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_depth.add_theme_font_override("font", ThemeDB.fallback_font)
+	_depth.add_theme_font_override("font", GameFonts.body_extra())
 	_depth.add_theme_font_size_override("font_size", 72)
 	_depth.add_theme_color_override("font_color", Color("e8c36a"))
 	_depth.add_theme_color_override("font_outline_color", Color("100e0c"))
@@ -510,11 +622,38 @@ func _build() -> void:
 	_depth.visible = false
 	_root.add_child(_depth)
 
+	## --- Clean Run Scorecard folio (parchment) ---
+	_scorecard = PanelContainer.new()
+	_scorecard.name = "Scorecard"
+	_scorecard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scorecard.add_theme_stylebox_override("panel", PLANK_CARD.paper_style())
+	_scorecard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_scorecard.custom_minimum_size = SCORECARD_SIZE
+	_scorecard.modulate.a = 0.0
+	_root.add_child(_scorecard)
+
+	_score_col = VBoxContainer.new()
+	_score_col.name = "ScoreCol"
+	_score_col.add_theme_constant_override("separation", 12)
+	_score_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scorecard.add_child(_score_col)
+
+	_where = Label.new()
+	_where.name = "Where"
+	_where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GameFonts.dress_card_title(_where, 34)
+	_where.add_theme_color_override("font_color", CRIMSON)
+	_where.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_where.visible = false
+	_score_col.add_child(_where)
+
 	_quote_box = Control.new()
 	_quote_box.name = "QuoteBox"
 	_quote_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quote_box.custom_minimum_size = Vector2(640, 160)
-	_root.add_child(_quote_box)
+	_quote_box.custom_minimum_size = Vector2(780, 140)
+	_quote_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_col.add_child(_quote_box)
 
 	_quote = RichTextLabel.new()
 	_quote.name = "Quote"
@@ -522,11 +661,10 @@ func _build() -> void:
 	_quote.fit_content = true
 	_quote.scroll_active = false
 	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quote.add_theme_font_override("normal_font", ThemeDB.fallback_font)
-	_quote.add_theme_font_override("italics_font", ThemeDB.fallback_font)
-	_quote.add_theme_font_size_override("normal_font_size", 26)
-	_quote.add_theme_font_size_override("italics_font_size", 26)
-	_quote.add_theme_color_override("default_color", Color("e8d6b0"))
+	GameFonts.dress_rtl(_quote, 24)
+	_quote.add_theme_font_override("italics_font", GameFonts.body())
+	_quote.add_theme_font_size_override("italics_font_size", 24)
+	_quote.add_theme_color_override("default_color", INK)
 	if _quote.has_method("set_horizontal_alignment"):
 		_quote.set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER)
 	else:
@@ -542,12 +680,73 @@ func _build() -> void:
 	_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quote_box.add_child(_rule)
 
+	_report = Label.new()
+	_report.name = "Report"
+	_report.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_report.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_report.add_theme_font_override("font", GameFonts.body())
+	_report.add_theme_font_size_override("font_size", 18)
+	_report.add_theme_constant_override("line_spacing", 6)
+	_report.add_theme_color_override("font_color", INK_SOFT)
+	_report.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_report.modulate.a = 0.0
+	_report.visible = false
+	_report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_col.add_child(_report)
+
+	_recap_box = VBoxContainer.new()
+	_recap_box.name = "Recap"
+	_recap_box.add_theme_constant_override("separation", 6)
+	_recap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.modulate.a = 0.0
+	_recap_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_col.add_child(_recap_box)
+
+	_recap_title = _recap_label(PLAYER_COPY.text("defeat.recap.title"), 16, INK_SOFT)
+	_recap_box.add_child(_recap_title)
+
+	_recap_list = VBoxContainer.new()
+	_recap_list.name = "Lines"
+	_recap_list.add_theme_constant_override("separation", 4)
+	_recap_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(_recap_list)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(gap)
+
+	_fair_ask = _recap_label("", 18, INK)
+	_fair_ask.name = "FairAsk"
+	_fair_ask.visible = false
+	_recap_box.add_child(_fair_ask)
+
+	_fair_row = HBoxContainer.new()
+	_fair_row.name = "FairButtons"
+	_fair_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fair_row.add_theme_constant_override("separation", 12)
+	_fair_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recap_box.add_child(_fair_row)
+	## Wave 2: Report bug + Leave feedback (replaces Was that fair? Yes/No/Not sure).
+	for pair in [["bug", "defeat.feedback.bug"], ["leave", "defeat.feedback.leave"]]:
+		var answer: String = str(pair[0])
+		var fb := _make_btn(PLAYER_COPY.text(str(pair[1]), "Report bug" if answer == "bug" else "Leave feedback"), false, _on_fair.bind(answer))
+		fb.name = "Fair_" + answer
+		fb.custom_minimum_size = Vector2(160, 44)
+		fb.add_theme_font_size_override("font_size", 18)
+		_plank_button(fb, false, true)
+		_fair_row.add_child(fb)
+		_fair_btns.append(fb)
+
+	## Wax seal + B.S. at the foot of the scorecard (signature block).
 	_attrib_row = HBoxContainer.new()
 	_attrib_row.name = "AttribRow"
 	_attrib_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_attrib_row.add_theme_constant_override("separation", 10)
 	_attrib_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quote_box.add_child(_attrib_row)
+	_attrib_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_col.add_child(_attrib_row)
 
 	_seal = Control.new()
 	_seal.name = "Seal"
@@ -582,79 +781,55 @@ func _build() -> void:
 	_attrib.name = "Attrib"
 	_attrib.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_attrib.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_attrib.add_theme_font_override("font", ThemeDB.fallback_font)
+	_attrib.add_theme_font_override("font", GameFonts.body_semi())
 	_attrib.add_theme_font_size_override("font_size", 18)
-	_attrib.add_theme_color_override("font_color", Color("c9a46a"))
+	_attrib.add_theme_color_override("font_color", Color("6a4a28"))
 	_attrib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_attrib_row.add_child(_attrib)
 
-	_report = Label.new()
-	_report.name = "Report"
-	_report.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_report.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_report.add_theme_font_override("font", ThemeDB.fallback_font)
-	_report.add_theme_font_size_override("font_size", 20)
-	_report.add_theme_constant_override("line_spacing", 8)
-	_report.add_theme_color_override("font_color", Color("cdbb96"))
-	_report.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_report.add_theme_constant_override("outline_size", 3)
-	_report.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_report.modulate.a = 0.0
-	_report.visible = false
-	_root.add_child(_report)
+	## Compact top-right "Defeated by [last hit]" stamp (Enter the Gungeon style).
+	_stamp = PanelContainer.new()
+	_stamp.name = "DefeatStamp"
+	_stamp.visible = false
+	_stamp.modulate.a = 0.0
+	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamp.custom_minimum_size = STAMP_SIZE
+	var stamp_sb := StyleBoxFlat.new()
+	stamp_sb.bg_color = Color(0.165, 0.078, 0.063, 0.94)
+	stamp_sb.border_color = Color("a03028")
+	stamp_sb.set_border_width_all(3)
+	stamp_sb.set_corner_radius_all(10)
+	stamp_sb.content_margin_left = 14
+	stamp_sb.content_margin_right = 14
+	stamp_sb.content_margin_top = 12
+	stamp_sb.content_margin_bottom = 12
+	_stamp.add_theme_stylebox_override("panel", stamp_sb)
+	_root.add_child(_stamp)
+	var stamp_col := VBoxContainer.new()
+	stamp_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	stamp_col.add_theme_constant_override("separation", 6)
+	stamp_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamp.add_child(stamp_col)
+	_stamp_icon = TextureRect.new()
+	_stamp_icon.name = "StampIcon"
+	_stamp_icon.custom_minimum_size = STAMP_ICON
+	_stamp_icon.size = STAMP_ICON
+	_stamp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_stamp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_stamp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_stamp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp_col.add_child(_stamp_icon)
+	_stamp_name = Label.new()
+	_stamp_name.name = "StampName"
+	_stamp_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stamp_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stamp_name.custom_minimum_size = Vector2(STAMP_SIZE.x - 28.0, 0)
+	GameFonts.dress_card_title(_stamp_name, 28)
+	_stamp_name.add_theme_color_override("font_color", Color("f3e3c3"))
+	_stamp_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp_col.add_child(_stamp_name)
 
-	_recap_box = VBoxContainer.new()
-	_recap_box.name = "Recap"
-	_recap_box.add_theme_constant_override("separation", 8)
-	_recap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_recap_box.modulate.a = 0.0
-	_root.add_child(_recap_box)
-
-	_recap_title = _recap_label(PLAYER_COPY.text("defeat.recap.title"), 17, Color("8a6a3a"))
-	_recap_box.add_child(_recap_title)
-
-	_recap_list = VBoxContainer.new()
-	_recap_list.name = "Lines"
-	_recap_list.add_theme_constant_override("separation", 6)
-	_recap_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_recap_box.add_child(_recap_list)
-
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_recap_box.add_child(gap)
-
-	_fair_ask = _recap_label("", 19, Color("e8d6b0"))
-	_fair_ask.name = "FairAsk"
-	_fair_ask.visible = false
-	_recap_box.add_child(_fair_ask)
-
-	_fair_row = HBoxContainer.new()
-	_fair_row.name = "FairButtons"
-	_fair_row.add_theme_constant_override("separation", 12)
-	_fair_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_recap_box.add_child(_fair_row)
-	## Wave 2: Report bug + Leave feedback (replaces Was that fair? Yes/No/Not sure).
-	for pair in [["bug", "defeat.feedback.bug"], ["leave", "defeat.feedback.leave"]]:
-		var answer: String = str(pair[0])
-		var fb := _make_btn(PLAYER_COPY.text(str(pair[1]), "Report bug" if answer == "bug" else "Leave feedback"), false, _on_fair.bind(answer))
-		fb.name = "Fair_" + answer
-		fb.custom_minimum_size = Vector2(160, 44)
-		fb.add_theme_font_size_override("font_size", 18)
-		for st in ["normal", "hover", "focus", "pressed", "disabled"]:
-			var box := fb.get_theme_stylebox(st).duplicate() as StyleBoxFlat
-			if box != null:
-				box.content_margin_left = 16
-				box.content_margin_right = 16
-				box.content_margin_top = 6
-				box.content_margin_bottom = 6
-				box.set_corner_radius_all(9)
-				fb.add_theme_stylebox_override(st, box)
-		_plank_button(fb, false, true)
-		_fair_row.add_child(fb)
-		_fair_btns.append(fb)
-
+	## Legacy nodes kept (hidden) so older selftests / harnesses still find them.
 	_killer_sil = TextureRect.new()
 	_killer_sil.name = "KillerSilhouette"
 	_killer_sil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -668,7 +843,7 @@ func _build() -> void:
 	_killer_label = Label.new()
 	_killer_label.name = "KillerText"
 	_killer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_killer_label.add_theme_font_size_override("font_size", 42)
+	GameFonts.dress_card_title(_killer_label, 42)
 	_killer_label.add_theme_color_override("font_color", Color("e8d6b0"))
 	_killer_label.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_killer_label.add_theme_constant_override("outline_size", 4)
@@ -679,6 +854,7 @@ func _build() -> void:
 	_track = Control.new()
 	_track.name = "BiomeTrack"
 	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.visible = false
 	_root.add_child(_track)
 	_track_nodes.clear()
 	for i in range(5):
@@ -746,8 +922,6 @@ func _build() -> void:
 
 
 ## Polish (batch 4): defeat buttons on the shared wooden plank. Same sizes. Look only.
-const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
-
 func _plank_button(b: Button, primary: bool, keep_size: bool) -> void:
 	var keep := b.custom_minimum_size
 	PLANK_CARD.dress_button(b, 0.0, primary, b.get_theme_font_size("font_size"))
@@ -774,7 +948,7 @@ func _make_btn(label: String, primary: bool, cb: Callable) -> Button:
 	b.text = label
 	b.custom_minimum_size = Vector2(230, 56)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_override("font", ThemeDB.fallback_font)
+	b.add_theme_font_override("font", GameFonts.body_bold())
 	b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_constant_override("outline_size", 0)
 	var up := StyleBoxFlat.new()
@@ -837,11 +1011,9 @@ func _recap_label(text: String, font_size: int, color: Color) -> Label:
 	lab.text = text
 	lab.custom_minimum_size = Vector2(RECAP_W, 0)
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lab.add_theme_font_override("font", ThemeDB.fallback_font)
+	lab.add_theme_font_override("font", GameFonts.body_semi())
 	lab.add_theme_font_size_override("font_size", font_size)
 	lab.add_theme_color_override("font_color", color)
-	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	lab.add_theme_constant_override("outline_size", 3)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lab
 
@@ -915,13 +1087,14 @@ func _punch_endless_depth() -> void:
 
 
 func _quote_home_y() -> float:
+	## Quote lives inside the scorecard; this only keeps legacy callers happy.
 	var h: float = maxf(1.0, _root.size.y if _root else DESIGN.y)
-	return h * 0.22
+	return h * 0.18
 
 
 func _set_quote_y(y: float) -> void:
 	_quote_y = y
-	if _quote_box:
+	if _quote_box and _quote_box.get_parent() == _root:
 		_quote_box.position.y = y
 
 
@@ -937,23 +1110,55 @@ func _reset_seal(broken: bool) -> void:
 		_seal_broken.modulate.a = 1.0 if broken else 0.0
 
 
-func _play_seal_break() -> void:
+## Crisp wax-seal stamp-in, subtle settle, then intact→broken crossfade (B.S. attribution).
+func _play_seal_stamp() -> void:
 	if _seal == null or _seal_intact == null or _seal_broken == null:
 		return
 	_seal.pivot_offset = SEAL_SIZE * 0.5
-	_seal.scale = Vector2.ONE
+	_seal.scale = Vector2(1.35, 1.35)
 	_seal_intact.modulate.a = 1.0
 	_seal_broken.modulate.a = 0.0
+	if JuiceUi.reduce_motion_enabled(self):
+		_seal.scale = Vector2.ONE
+		_seal_intact.modulate.a = 0.0
+		_seal_broken.modulate.a = 1.0
+		return
+	var stamp := JuiceUi.process_tween(self)
+	stamp.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	stamp.tween_property(_seal, "scale", Vector2.ONE, SEAL_STAMP_S)
+	await JuiceUi.await_tween(self, stamp)
+	var settle := JuiceUi.process_tween(self)
+	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	settle.tween_property(_seal, "scale", Vector2(1.04, 1.04), SEAL_SETTLE_S * 0.45)
+	settle.tween_property(_seal, "scale", Vector2.ONE, SEAL_SETTLE_S * 0.55)
+	await JuiceUi.await_tween(self, settle)
 	var seal_tw := JuiceUi.process_tween(self)
 	seal_tw.set_parallel(true)
 	seal_tw.set_trans(Tween.TRANS_SINE)
 	seal_tw.set_ease(Tween.EASE_IN_OUT)
 	seal_tw.tween_property(_seal_intact, "modulate:a", 0.0, SEAL_BREAK_S)
 	seal_tw.tween_property(_seal_broken, "modulate:a", 1.0, SEAL_BREAK_S)
-	var punch := JuiceUi.punch_scale(self, _seal, 1.08, SEAL_BREAK_S * 0.45, SEAL_BREAK_S * 0.55, 1.0)
 	await JuiceUi.await_tween(self, seal_tw)
-	if punch != null and punch.is_valid():
-		await JuiceUi.await_tween(self, punch)
+
+
+## Compact top-right stamp punch-in (replaces the Cuphead biome-hop drama).
+func _play_stamp_in() -> void:
+	_apply_stamp()
+	if _stamp == null or not _stamp.visible:
+		return
+	_stamp.modulate.a = 0.0
+	_stamp.pivot_offset = STAMP_SIZE * 0.5
+	_stamp.scale = Vector2(1.25, 1.25)
+	if JuiceUi.reduce_motion_enabled(self):
+		_stamp.modulate.a = 1.0
+		_stamp.scale = Vector2.ONE
+		return
+	var tw := JuiceUi.process_tween(self)
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_stamp, "modulate:a", 1.0, 0.18)
+	tw.tween_property(_stamp, "scale", Vector2.ONE, 0.28)
+	await JuiceUi.await_tween(self, tw)
 
 
 func _wait_hold(seconds: float) -> void:
@@ -968,73 +1173,19 @@ func _wait_hold(seconds: float) -> void:
 		left -= get_process_delta_time() if get_process_delta_time() > 0.0 else 0.016
 
 
-## Wave 2: Cuphead-style biome hop + killer silhouette / poison text + lost-item shatter.
+## Option C: drama is the compact stamp + scorecard. Legacy biome hop / silhouette
+## stay built (selftests look for BiomeTrack) but stay hidden.
 func _play_death_drama() -> void:
 	_layout()
-	## Killer: silhouette for a monster, crisp text on black for poison / Cursed Scroll.
-	var poisonish: bool = _killer_kind == "poison" or _killer_kind == "scroll" or _killer_kind == "curse"
-	if _killer_label != null:
-		if poisonish and _killer_name != "":
-			_killer_label.text = _killer_name.to_upper()
-			_killer_label.visible = true
-			_killer_label.modulate.a = 0.0
-			var twl := JuiceUi.process_tween(self)
-			if twl:
-				twl.tween_property(_killer_label, "modulate:a", 1.0, 0.35)
-		else:
-			_killer_label.visible = false
 	if _killer_sil != null:
-		if not poisonish:
-			_killer_sil.visible = true
-			_killer_sil.modulate = Color(0, 0, 0, 0.0)
-			var tws := JuiceUi.process_tween(self)
-			if tws:
-				tws.tween_property(_killer_sil, "modulate:a", 0.92, 0.4)
-		else:
-			_killer_sil.visible = false
-	## Mini Sprout hops across biome nodes, stops where he died, then falls.
-	if _mini_sprout != null and _art != null and _art.has_method("sprout_anim"):
-		var frames: Array = _art.sprout_anim("idle")
-		if not frames.is_empty():
-			_mini_sprout.texture = frames[0]
-	if _mini_sprout != null and not JuiceUi.reduce_motion_enabled(self):
-		_mini_sprout.position = Vector2(14.0, 4.0)
-		_mini_sprout.rotation = 0.0
-		_mini_sprout.modulate.a = 1.0
-		var hop := JuiceUi.process_tween(self)
-		if hop != null:
-			for i in range(_die_biome + 1):
-				var x: float = 20.0 + float(i) * 110.0 - 6.0
-				hop.tween_property(_mini_sprout, "position", Vector2(x, -6.0), 0.12).set_trans(Tween.TRANS_SINE)
-				hop.tween_property(_mini_sprout, "position", Vector2(x, 4.0), 0.12).set_trans(Tween.TRANS_BOUNCE)
-			hop.tween_property(_mini_sprout, "rotation", deg_to_rad(70.0), 0.28).set_trans(Tween.TRANS_BACK)
-			hop.tween_property(_mini_sprout, "position:y", 48.0, 0.28)
-			await JuiceUi.await_tween(self, hop)
-	## Lost items: appear, shake, slash, shatter, fall.
+		_killer_sil.visible = false
+	if _killer_label != null:
+		_killer_label.visible = false
+	if _track != null:
+		_track.visible = false
 	if _lost_icons != null:
-		for c in _lost_icons.get_children():
-			_lost_icons.remove_child(c)
-			c.queue_free()
-		for i in mini(_lost_icons_names.size(), 6):
-			var cell := ColorRect.new()
-			cell.custom_minimum_size = Vector2(40, 40)
-			cell.size = Vector2(40, 40)
-			cell.color = Color(0.55, 0.5, 0.45, 1.0)
-			cell.tooltip_text = str(_lost_icons_names[i])
-			_lost_icons.add_child(cell)
-			if not JuiceUi.reduce_motion_enabled(self):
-				var shake := JuiceUi.process_tween(self)
-				if shake:
-					var base := cell.position
-					shake.tween_property(cell, "position:x", base.x + 4.0, 0.04)
-					shake.tween_property(cell, "position:x", base.x - 4.0, 0.04)
-					shake.tween_property(cell, "position:x", base.x, 0.04)
-					shake.tween_property(cell, "modulate", Color(1, 0.2, 0.15, 1), 0.08)
-					shake.tween_property(cell, "rotation", deg_to_rad(25.0), 0.2)
-					shake.tween_property(cell, "position:y", cell.position.y + 80.0, 0.35)
-					shake.tween_property(cell, "modulate:a", 0.0, 0.35)
-		if not JuiceUi.reduce_motion_enabled(self) and _lost_icons.get_child_count() > 0:
-			await _wait_hold(0.55)
+		_lost_icons.visible = false
+	await _play_stamp_in()
 
 
 func _play_backdrop_closing(dur_s: float) -> void:
@@ -1102,20 +1253,30 @@ func _layout() -> void:
 	var sz: Vector2 = _root.size
 	if sz.x < 8.0 or sz.y < 8.0:
 		sz = DESIGN
-	# Sprout sits in the warm pool (mock: lower center) — Wave 2 ~2× size.
+	## Scorecard folio centered slightly above mid-screen.
+	var card := SCORECARD_SIZE
+	if _scorecard:
+		_scorecard.size = card
+		_scorecard.custom_minimum_size = card
+		_scorecard.position = Vector2((sz.x - card.x) * 0.5, sz.y * 0.10)
+		_scorecard.pivot_offset = card * 0.5
+	## Sprout peeks below the folio (warm pool), still ~2×.
 	var sprout_sz := SPROUT_DRAW
-	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sz.y * 0.58)
+	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sz.y * 0.62)
 	_sprout.position = sprout_pos
 	_sprout.size = sprout_sz
 	if _killer_sil != null:
 		_killer_sil.position = Vector2(sz.x * 0.5 - 160.0, sz.y * 0.18)
 		_killer_sil.size = Vector2(320, 280)
+		_killer_sil.visible = false
 	if _killer_label != null:
 		_killer_label.position = Vector2(sz.x * 0.5 - 320.0, sz.y * 0.28)
 		_killer_label.size = Vector2(640, 80)
+		_killer_label.visible = false
 	if _track != null:
 		_track.position = Vector2(sz.x * 0.5 - 280.0, sz.y * 0.08)
 		_track.size = Vector2(560, 56)
+		_track.visible = false
 		for i in _track_nodes.size():
 			var node: Control = _track_nodes[i]
 			node.position = Vector2(20.0 + float(i) * 110.0, 12.0)
@@ -1125,43 +1286,34 @@ func _layout() -> void:
 	if _lost_icons != null:
 		_lost_icons.position = Vector2(sz.x * 0.5 - 200.0, sz.y * 0.48)
 		_lost_icons.size = Vector2(400, 56)
+		_lost_icons.visible = false
 	var shadow_sz := Vector2(170, 34)
 	_shadow.position = Vector2((sz.x - shadow_sz.x) * 0.5, sprout_pos.y + sprout_sz.y - 18.0)
 	_shadow.size = shadow_sz
-	# Quote block upper cone.
-	var q_w := 640.0
-	_quote_box.size = Vector2(q_w, 180.0)
-	if not _quote_tweening:
-		_quote_box.position = Vector2((sz.x - q_w) * 0.5, _quote_y)
-	else:
-		_quote_box.position.x = (sz.x - q_w) * 0.5
-		_quote_box.position.y = _quote_y
+	## Quote block inside the folio (manual positions within QuoteBox).
+	var q_w := 780.0
+	_quote_box.custom_minimum_size = Vector2(q_w, 130.0)
+	_quote_box.size = Vector2(q_w, 130.0)
 	_quote.position = Vector2(0, 0)
 	_quote.size = Vector2(q_w, 110.0)
 	_rule.size = Vector2(60, 1)
 	_rule.position = Vector2((q_w - 60.0) * 0.5, 118.0)
-	# Wax seal left of B.S., centered under the quote.
-	_attrib_row.position = Vector2(0, 124.0)
-	_attrib_row.size = Vector2(q_w, SEAL_SIZE.y)
 	_seal.custom_minimum_size = SEAL_SIZE
 	_seal.size = SEAL_SIZE
 	_seal.pivot_offset = SEAL_SIZE * 0.5
-	# Run report: between the quote block and Sprout.
-	if _report:
-		var r_w := 820.0
-		_report.size = Vector2(r_w, 120.0)
-		_report.position = Vector2((sz.x - r_w) * 0.5, _quote_home_y() + 204.0)
-	# Recap and "Was that fair?": a left-hand column, below the report's height.
-	if _recap_box:
-		_recap_box.position = Vector2(maxf(40.0, sz.x * 0.5 - 780.0), sz.y * 0.53)
-		_recap_box.size = Vector2(RECAP_W, 0.0)
-	# Buttons near floor of the cone.
+	## Compact top-right stamp — clears Fight log (now top-left).
+	if _stamp != null:
+		_stamp.size = STAMP_SIZE
+		_stamp.custom_minimum_size = STAMP_SIZE
+		_stamp.position = Vector2(sz.x - STAMP_SIZE.x - 28.0, 28.0)
+		_stamp.pivot_offset = STAMP_SIZE * 0.5
+	## Buttons under the folio.
 	_btn_row.size = Vector2(520, 64)
-	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, sz.y * 0.86)
+	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, minf(sz.y * 0.88, (_scorecard.position.y + card.y + 28.0) if _scorecard else sz.y * 0.88))
 	if _depth:
 		_depth.size = Vector2(900, 90)
 		_depth.pivot_offset = Vector2(450, 45)
-		_depth.position = Vector2((sz.x - 900.0) * 0.5, sz.y * 0.08)
+		_depth.position = Vector2((sz.x - 900.0) * 0.5, sz.y * 0.02)
 
 
 func _sync_sprout_frame() -> void:

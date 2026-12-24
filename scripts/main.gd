@@ -16983,14 +16983,39 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
 		defeat_spotlight.configure_recap(_recap.lines(), _recap.ends_on_killer())
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_death_drama"):
-		var killer: String = str(_recap_ctx.get("monster", ""))
+		## Compact stamp: prefer the last-hit stamp label from the recap (punchy name).
+		var killer: String = ""
 		var kkind: String = "monster"
-		var blame: String = str(_recap.blame()) if _recap != null and _recap.has_method("blame") else ""
-		var low: String = (killer + " " + blame).to_lower()
-		if low.find("poison") >= 0:
-			kkind = "poison"
-		elif low.find("scroll") >= 0 or low.find("curse") >= 0 or low.find("toll") >= 0:
-			kkind = "scroll"
+		var killer_id: String = ""
+		var killer_tex: Texture2D = null
+		if _recap != null and _recap.has_method("stamp_label"):
+			killer = str(_recap.stamp_label())
+		if killer == "" and _recap != null and _recap.has_method("blame"):
+			killer = str(_recap.blame())
+		if killer == "":
+			killer = str(_recap_ctx.get("monster", ""))
+		if _recap != null and _recap.has_method("stamp_kind"):
+			kkind = str(_recap.stamp_kind())
+		else:
+			var low: String = killer.to_lower()
+			if low.find("poison") >= 0:
+				kkind = "poison"
+			elif low.find("scroll") >= 0 or low.find("curse") >= 0 or low.find("toll") >= 0:
+				kkind = "scroll"
+		if facing_index >= 0 and facing_index < wheel.size():
+			var faced: Dictionary = wheel[facing_index]
+			if str(faced.get("kind", "")) == "monster":
+				killer_id = str(faced.get("card_id", ""))
+		if kkind == "monster" and killer_id == "" and killer != "":
+			killer_id = killer.to_lower().replace(" ", "_").replace("'", "")
+		if art != null:
+			if kkind == "monster" and killer_id != "" and art.has_method("monster_still"):
+				killer_tex = art.monster_still(killer_id)
+			elif (kkind == "item" or kkind == "curse") and _recap != null and _recap.has_method("killer"):
+				var kid: String = str(_recap.killer().get("who", "")).to_lower().replace(" ", "_")
+				if kid != "" and art.has_method("item_tex"):
+					killer_tex = art.item_tex(kid)
+					killer_id = kid
 		var lost_names: Array = []
 		for it in hotbar:
 			if typeof(it) == TYPE_DICTIONARY:
@@ -17000,7 +17025,9 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 		var biome_i: int = 0
 		if _campaign != null and typeof(_campaign.state) == TYPE_DICTIONARY:
 			biome_i = int((_campaign.state.get("run", {}) as Dictionary).get("biome_index", 0))
-		defeat_spotlight.configure_death_drama(clampi(biome_i, 0, 4), killer, kkind, lost_names)
+		defeat_spotlight.configure_death_drama(
+			clampi(biome_i, 0, 4), killer, kkind, lost_names, killer_tex, killer_id
+		)
 	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1

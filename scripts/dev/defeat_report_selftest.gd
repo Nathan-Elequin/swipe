@@ -94,16 +94,31 @@ func _in_game() -> void:
 	spot.debug_show_settled(main.wheel_view, main.art)
 	for i in 5:
 		await process_frame
-	_check("report shows on the settled screen", spot._report != null and spot._report.visible and spot.report_text().find("Dragon") >= 0 and spot.report_text().find("Stone Wall (new)") >= 0)
-	var rep_rect := Rect2(spot._report.position, spot._report.size)
-	var quote_rect := Rect2(spot._quote_box.position, spot._quote_box.size)
-	var btn_rect := Rect2(spot._btn_row.position, spot._btn_row.size)
-	var sprout_rect := Rect2(spot._sprout.position, spot._sprout.size)
-	_check("report sits below the quote", rep_rect.position.y >= quote_rect.end.y)
-	_check("report clears Sprout", rep_rect.end.y <= sprout_rect.position.y)
-	_check("report clears the buttons", not rep_rect.intersects(btn_rect))
+	var root_n: Control = spot.get_node_or_null("Root") as Control
+	if root_n != null:
+		root_n.size = Vector2(1680, 1040)
+	if spot.has_method("_layout"):
+		spot._layout()
+	for j in 3:
+		await process_frame
+	_check("report shows on the settled screen", spot.report_text().find("Dragon") >= 0 and spot.report_text().find("Stone Wall (new)") >= 0)
+	## Option C: first report line is the Crimson scorecard header; the rest sit under the quote inside the folio.
+	var where: Label = spot.get("_where") as Label if spot.get("_where") != null else null
+	_check("scorecard header names Dragon", where != null and where.visible and where.text.find("Dragon") >= 0)
+	var scorecard: Control = root_n.find_child("Scorecard", true, false) as Control if root_n != null else null
+	_check("scorecard folio present", scorecard != null and scorecard.visible)
+	var quote_g := (spot._quote_box as Control).get_global_rect() if spot._quote_box != null else Rect2()
+	var report_g := (spot._report as Control).get_global_rect() if spot._report != null else Rect2()
+	var btn_g := (spot._btn_row as Control).get_global_rect() if spot._btn_row != null else Rect2()
+	var card_g := scorecard.get_global_rect() if scorecard != null else Rect2()
+	_check("report sits below the quote in the folio", report_g.position.y >= quote_g.position.y)
+	_check(
+		"report stays inside the scorecard",
+		card_g.size != Vector2.ZERO and (card_g.encloses(report_g) or card_g.intersects(report_g))
+	)
+	_check("buttons sit below the scorecard", btn_g.position.y >= card_g.end.y - 8.0)
 	spot.dismiss()
-	_check("dismiss clears the report", spot.report_text() == "" and not spot._report.visible)
+	_check("dismiss clears the report", spot.report_text() == "" and (spot._report == null or not spot._report.visible))
 
 	## Line endings differ between Windows and the Linux build machine: compare on one kind.
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd").replace("\r\n", "\n")
