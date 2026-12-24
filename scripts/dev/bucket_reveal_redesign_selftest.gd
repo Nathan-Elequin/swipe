@@ -22,6 +22,7 @@ func _run() -> void:
 	failed = _copy_contract() or failed
 	failed = await _ui_contract(Vector2(1680, 1040)) or failed
 	failed = await _ui_contract(Vector2(1280, 720)) or failed
+	failed = await _ui_contract(Vector2(1920, 1080)) or failed
 	failed = await _force_dismiss() or failed
 	if failed:
 		print("BUCKET_REVEAL_REDESIGN_FAIL")
@@ -70,14 +71,17 @@ func _copy_contract() -> bool:
 
 
 func _sample_entries() -> Array:
-	## Compact stand-in for post-tutorial pool 1: mixed tiers, both kinds.
+	## Full post-tutorial unlock layout: items mixed; monsters 6 / 5 / 3 by tier.
 	var out: Array = []
 	var item_specs := [
 		{"id": "throwing_knife", "name": "Throwing Knife", "tier": 1, "card_color": "atk", "ops_kind": "atk"},
 		{"id": "shield", "name": "Shield", "tier": 1, "card_color": "blk", "ops_kind": "blk"},
 		{"id": "net", "name": "Net", "tier": 1, "card_color": "utility", "ops_kind": "utility"},
+		{"id": "boot", "name": "Boot", "tier": 1, "card_color": "defeat", "ops_kind": "defeat"},
+		{"id": "smoke_bomb", "name": "Smoke Bomb", "tier": 1, "card_color": "utility", "ops_kind": "utility"},
 		{"id": "crossbow", "name": "Crossbow", "tier": 2, "card_color": "atk", "ops_kind": "atk"},
 		{"id": "fangs", "name": "Fangs", "tier": 2, "card_color": "defeat", "ops_kind": "defeat"},
+		{"id": "left_bracer", "name": "Left Bracer", "tier": 2, "card_color": "blk", "ops_kind": "blk"},
 		{"id": "breastplate", "name": "Breastplate", "tier": 3, "card_color": "blk", "ops_kind": "blk"},
 		{"id": "glass_cannon", "name": "Glass Cannon", "tier": 3, "card_color": "atk", "ops_kind": "atk"},
 	]
@@ -102,8 +106,17 @@ func _sample_entries() -> Array:
 	var foe_specs := [
 		{"id": "goblin", "name": "Goblin", "tier": 1, "hp": "1", "atk": "3"},
 		{"id": "golem", "name": "Golem", "tier": 1, "hp": "7", "atk": "3"},
+		{"id": "skeleton", "name": "Skeleton", "tier": 1, "hp": "3", "atk": "2"},
+		{"id": "bat", "name": "Bat", "tier": 1, "hp": "2", "atk": "2"},
+		{"id": "slime", "name": "Slime", "tier": 1, "hp": "4", "atk": "1"},
+		{"id": "rat", "name": "Rat", "tier": 1, "hp": "2", "atk": "1"},
 		{"id": "ogre", "name": "Ogre", "tier": 2, "hp": "10", "atk": "5"},
+		{"id": "troll", "name": "Troll", "tier": 2, "hp": "8", "atk": "4"},
+		{"id": "witch", "name": "Witch", "tier": 2, "hp": "6", "atk": "5"},
+		{"id": "knight", "name": "Knight", "tier": 2, "hp": "9", "atk": "4"},
+		{"id": "wraith", "name": "Wraith", "tier": 2, "hp": "5", "atk": "6"},
 		{"id": "vampire", "name": "Vampire", "tier": 3, "hp": "5", "atk": "5"},
+		{"id": "slime_boss", "name": "Slime Boss", "tier": 3, "hp": "12", "atk": "4"},
 		{"id": "dragon", "name": "Dragon", "tier": 3, "hp": "6", "atk": "6"},
 	]
 	for s2 in foe_specs:
@@ -243,12 +256,19 @@ func _ui_contract(vp: Vector2) -> bool:
 	## Monster tiles: taller than items, show HP + Attack.
 	if not item_tiles.is_empty() and not monster_tiles.is_empty():
 		var ih: float = (item_tiles[0] as Control).custom_minimum_size.y
-		var mh: float = (monster_tiles[0] as Control).custom_minimum_size.y
+		## Compare against a Tier-1 monster so item cards stay smaller than plaques.
+		var t1_h: float = -1.0
+		for mt0 in monster_tiles:
+			if int((mt0 as Control).get_meta("tier", 1)) == 1:
+				t1_h = (mt0 as Control).custom_minimum_size.y
+				break
+		if t1_h < 0.0:
+			t1_h = (monster_tiles[0] as Control).custom_minimum_size.y
 		failed = _check(
 			failed,
 			"%s.monster.taller" % tag,
-			mh > ih + 4.0,
-			"item_h=%s monster_h=%s" % [ih, mh]
+			t1_h > ih + 4.0,
+			"item_h=%s t1_monster_h=%s" % [ih, t1_h]
 		) or failed
 	var saw_hp := false
 	var saw_atk := false
@@ -271,6 +291,9 @@ func _ui_contract(vp: Vector2) -> bool:
 			saw_hp = true
 			saw_atk = true
 	failed = _check(failed, "%s.monster.hp_atk_present" % tag, saw_hp and saw_atk) or failed
+
+	## Progressive tier sizing: T1 < T2 < T3 by height and area.
+	failed = _tier_size_pass(failed, tag, monster_tiles) or failed
 
 	## Distinct geometry meta.
 	if not item_tiles.is_empty() and not monster_tiles.is_empty():
@@ -297,6 +320,75 @@ func _labels_under(n: Node) -> Array:
 	return out
 
 
+func _tier_size_pass(failed: bool, tag: String, monster_tiles: Array) -> bool:
+	var by_tier := {1: [], 2: [], 3: []}
+	for mt in monster_tiles:
+		if not (mt is Control):
+			continue
+		var tier_n: int = clampi(int((mt as Control).get_meta("tier", 1)), 1, 3)
+		(by_tier[tier_n] as Array).append(mt)
+	failed = _check(
+		failed,
+		"%s.tier_rows.populated" % tag,
+		(by_tier[1] as Array).size() >= 1
+		and (by_tier[2] as Array).size() >= 1
+		and (by_tier[3] as Array).size() >= 1,
+		"t1=%s t2=%s t3=%s"
+		% [(by_tier[1] as Array).size(), (by_tier[2] as Array).size(), (by_tier[3] as Array).size()]
+	) or failed
+	if (by_tier[1] as Array).is_empty() or (by_tier[2] as Array).is_empty() or (by_tier[3] as Array).is_empty():
+		return failed
+	var h1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.y
+	var h2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.y
+	var h3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.y
+	var a1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.x * h1
+	var a2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.x * h2
+	var a3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.x * h3
+	failed = _check(
+		failed,
+		"%s.tier_height.t1_lt_t2" % tag,
+		h1 < h2 - 0.5,
+		"h1=%s h2=%s" % [h1, h2]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_height.t2_lt_t3" % tag,
+		h2 < h3 - 0.5,
+		"h2=%s h3=%s" % [h2, h3]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_area.t1_lt_t2" % tag,
+		a1 < a2 - 1.0,
+		"a1=%s a2=%s" % [a1, a2]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_area.t2_lt_t3" % tag,
+		a2 < a3 - 1.0,
+		"a2=%s a3=%s" % [a2, a3]
+	) or failed
+	## Scale bands relative to Tier 1 (task: ~1.16–1.20 and ~1.35–1.42).
+	var w1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.x
+	var w2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.x
+	var w3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.x
+	var r2: float = w2 / maxf(w1, 1.0)
+	var r3: float = w3 / maxf(w1, 1.0)
+	failed = _check(
+		failed,
+		"%s.tier_scale.t2_band" % tag,
+		r2 >= 1.14 and r2 <= 1.22,
+		"ratio=%s" % r2
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_scale.t3_band" % tag,
+		r3 >= 1.32 and r3 <= 1.45,
+		"ratio=%s" % r3
+	) or failed
+	return failed
+
+
 func _overlap_pass(failed: bool, tag: String, br, tiles: Array) -> bool:
 	## Force a layout pass at the host size.
 	br.visible = true
@@ -316,7 +408,8 @@ func _overlap_pass(failed: bool, tag: String, br, tiles: Array) -> bool:
 		boxes.append({"id": "onward", "r": br._next.get_global_rect()})
 	for t in tiles:
 		if t is Control and (t as Control).visible:
-			boxes.append({"id": "tile", "r": (t as Control).get_global_rect()})
+			var kind := str((t as Control).get_meta("card_kind", "item"))
+			boxes.append({"id": "tile_%s" % kind, "r": (t as Control).get_global_rect(), "kind": kind})
 	## Ignore zero-size boxes (hidden subtitle etc.).
 	var live: Array = []
 	for b in boxes:
@@ -332,20 +425,20 @@ func _overlap_pass(failed: bool, tag: String, br, tiles: Array) -> bool:
 			var bb := b2.grow(-2.0)
 			if aa.size.x <= 0 or aa.size.y <= 0 or bb.size.x <= 0 or bb.size.y <= 0:
 				continue
-			## Neighboring tiles in a row may touch — only flag when headers/title/button
-			## overlap a tile, or title overlaps a header.
 			var ia: String = str(live[i].id)
 			var ib: String = str(live[j].id)
-			var tile_pair: bool = ia == "tile" and ib == "tile"
-			if tile_pair:
+			## Item neighbors may share a hairline edge; still flag real area overlap.
+			## Monster plaques must never overlap each other or chrome.
+			if not aa.intersects(bb):
 				continue
-			if aa.intersects(bb):
-				failed = _check(
-					failed,
-					"%s.overlap.%s_%s" % [tag, ia, ib],
-					false,
-					"%s ∩ %s" % [aa, bb]
-				) or failed
+			failed = _check(
+				failed,
+				"%s.overlap.%s_%s" % [tag, ia, ib],
+				false,
+				"%s ∩ %s" % [aa, bb]
+			) or failed
+	if not failed:
+		failed = _check(failed, "%s.overlap.none" % tag, true) or failed
 	br.visible = false
 	br.set_process(false)
 	return failed

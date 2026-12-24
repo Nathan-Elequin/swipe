@@ -19,6 +19,12 @@ const ATK_ICON_ALT := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 ## Boss-tier monster rim — crimson, distinct from item Rare gold.
 const MONSTER_BOSS := Color("c41e1e")
 const HEADLINE := "The dungeon grows more dangerous."
+## Monster plaque height/width vs tile width (items use ITEM_H_RATIO).
+const MONSTER_H_RATIO := 1.55
+const ITEM_H_RATIO := 1.22
+## Progressive plaque scale by tier relative to Tier 1 (Nathan: size by tier).
+## Tier 2 ~1.18×, Tier 3 / bosses ~1.38× — readable step-up without crowding.
+const MONSTER_TIER_SCALE := [1.0, 1.18, 1.38]
 
 var sfx = null
 var _go: bool = false
@@ -895,50 +901,88 @@ func _on_card_exit(slot: PanelContainer, _bucket_n: int) -> void:
 	card_unhovered.emit()
 
 
+func _monster_scale(tier: int) -> float:
+	var i: int = clampi(tier, 1, 3) - 1
+	return float(MONSTER_TIER_SCALE[i])
+
+
 func _fit_cards() -> void:
 	_fitted = size
 	# 48px margins, a 2px divider, and the 28px gap between the halves.
 	var half_w: float = maxf(220.0, (size.x - 126.0) * 0.5)
-	var stack_h: float = maxf(220.0, size.y - 260.0)
-	var widest: int = 1
-	var row_n: int = 1
-	for grids in [_loot_grids, _foe_grids]:
-		var active: int = 0
-		for grid in grids:
-			if not (grid is GridContainer):
-				continue
-			var n: int = (grid as GridContainer).get_child_count()
-			if n > 0:
-				active += 1
-				widest = maxi(widest, n)
-		row_n = maxi(row_n, active)
-	var tile: float = _tile_for(half_w, stack_h, widest, row_n)
-	var spread: int = _row_spread(stack_h, row_n, tile)
-	for grids2 in [_loot_grids, _foe_grids]:
-		_apply_tile(grids2, tile)
-		_spread_rows(grids2, spread)
+	## Leave extra headroom above Onward so taller Tier 2/3 plaques stay clear.
+	var stack_h: float = maxf(200.0, size.y - 280.0)
+	var tile: float = _tile_for(half_w, stack_h, _loot_grids, _foe_grids)
+	var loot_spread: int = _row_spread_for(stack_h, _loot_grids, tile, false)
+	var foe_spread: int = _row_spread_for(stack_h, _foe_grids, tile, true)
+	_apply_tile(_loot_grids, tile, false)
+	_spread_rows(_loot_grids, loot_spread)
+	_apply_tile(_foe_grids, tile, true)
+	_spread_rows(_foe_grids, foe_spread)
 
 
-func _tile_for(half_w: float, stack_h: float, widest: int, row_n: int) -> float:
+func _tile_for(half_w: float, stack_h: float, loot_grids: Array, foe_grids: Array) -> float:
 	var sep := 12.0
-	var vsep := 14.0
-	## Item cards keep name+pips inside; monsters are taller plaques.
-	var cols: int = maxi(widest, 1)
-	var rows: int = maxi(row_n, 1)
-	var from_w: float = (half_w - sep * float(cols - 1)) / float(cols)
-	var row_room: float = (stack_h - vsep * float(rows - 1)) / float(rows)
-	## Budget for the taller monster plaque (≈1.55× width).
-	var from_h: float = row_room / 1.55
-	return clampf(minf(from_w, from_h), 64.0, 140.0)
+	var vsep := 12.0
+	var from_w: float = 140.0
+	## Items: uniform tile; width from the widest item row.
+	for grid in loot_grids:
+		if not (grid is GridContainer):
+			continue
+		var n: int = (grid as GridContainer).get_child_count()
+		if n <= 0:
+			continue
+		from_w = minf(from_w, (half_w - sep * float(n - 1)) / float(n))
+	## Monsters: each tier row budgets for its scale (6×T1, 5×T2, 3×T3).
+	for ti in range(mini(3, foe_grids.size())):
+		var grid2: GridContainer = foe_grids[ti]
+		if not (grid2 is GridContainer):
+			continue
+		var n2: int = grid2.get_child_count()
+		if n2 <= 0:
+			continue
+		var sc: float = _monster_scale(ti + 1)
+		from_w = minf(from_w, (half_w - sep * float(n2 - 1)) / (float(n2) * sc))
+	## Height: sum of scaled row blocks must fit under the Onward button.
+	var loot_factor: float = 0.0
+	var loot_rows: int = 0
+	for grid3 in loot_grids:
+		if grid3 is GridContainer and (grid3 as GridContainer).get_child_count() > 0:
+			loot_factor += ITEM_H_RATIO
+			loot_rows += 1
+	var foe_factor: float = 0.0
+	var foe_rows: int = 0
+	for ti2 in range(mini(3, foe_grids.size())):
+		var g4: GridContainer = foe_grids[ti2]
+		if g4 is GridContainer and g4.get_child_count() > 0:
+			foe_factor += _monster_scale(ti2 + 1) * MONSTER_H_RATIO
+			foe_rows += 1
+	var from_h: float = 140.0
+	if loot_rows > 0:
+		from_h = minf(from_h, (stack_h - vsep * float(loot_rows - 1)) / maxf(loot_factor, 0.01))
+	if foe_rows > 0:
+		from_h = minf(from_h, (stack_h - vsep * float(foe_rows - 1)) / maxf(foe_factor, 0.01))
+	return clampf(minf(from_w, from_h), 52.0, 140.0)
 
 
-func _row_spread(stack_h: float, row_n: int, tile: float) -> int:
-	var rows: int = maxi(row_n, 1)
+func _row_spread_for(stack_h: float, grids: Array, tile: float, monsters: bool) -> int:
+	var block: float = 0.0
+	var rows: int = 0
+	for ti in range(grids.size()):
+		var grid = grids[ti]
+		if not (grid is GridContainer):
+			continue
+		if (grid as GridContainer).get_child_count() <= 0:
+			continue
+		var sc: float = _monster_scale(ti + 1) if monsters else 1.0
+		var ratio: float = MONSTER_H_RATIO if monsters else ITEM_H_RATIO
+		block += tile * sc * ratio
+		rows += 1
 	if rows < 2:
 		return 14
-	var block: float = tile * 1.55
-	var slack: float = stack_h - block * float(rows)
-	return int(clampf(slack / float(rows - 1), 10.0, 64.0))
+	var slack: float = stack_h - block
+	## Prefer breathing room above Onward; clamp so plaques never collide.
+	return int(clampf(slack / float(rows - 1), 8.0, 56.0))
 
 
 func _spread_rows(grids: Array, spread: int) -> void:
@@ -954,14 +998,18 @@ func _spread_rows(grids: Array, spread: int) -> void:
 		return
 
 
-func _apply_tile(grids: Array, tile: float) -> void:
-	var font_px: int = 15 if tile >= 110.0 else (13 if tile >= 88.0 else 11)
-	for grid in grids:
+func _apply_tile(grids: Array, tile: float, monsters: bool) -> void:
+	var base_font: int = 15 if tile >= 110.0 else (13 if tile >= 88.0 else 11)
+	for ti in range(grids.size()):
+		var grid = grids[ti]
 		if not (grid is GridContainer):
 			continue
 		var row: GridContainer = grid
 		var n: int = row.get_child_count()
 		row.columns = maxi(n, 1)
+		## Slightly tighter gaps on the crowded Tier 1 monster row.
+		var h_sep: int = 8 if (monsters and n >= 6) else 10
+		row.add_theme_constant_override("h_separation", h_sep)
 		for child in row.get_children():
 			if not (child is Control):
 				continue
@@ -970,16 +1018,48 @@ func _apply_tile(grids: Array, tile: float) -> void:
 			var panel_node: PanelContainer = wrap.get_meta("panel")
 			var tex_rect: TextureRect = wrap.get_meta("tex")
 			var name: Label = wrap.get_meta("name")
-			var w: float = tile
-			var h: float = tile * (1.55 if kind == "monster" else 1.22)
+			var tier: int = int(wrap.get_meta("tier", ti + 1))
+			var sc: float = _monster_scale(tier) if kind == "monster" else 1.0
+			var w: float = tile * sc
+			var h: float = tile * sc * (MONSTER_H_RATIO if kind == "monster" else ITEM_H_RATIO)
 			wrap.custom_minimum_size = Vector2(w, h)
 			panel_node.custom_minimum_size = Vector2(w, h)
+			wrap.size = Vector2(w, h)
+			panel_node.size = Vector2(w, h)
 			if kind == "monster":
-				tex_rect.custom_minimum_size = Vector2(w - 20.0, h * 0.48)
+				tex_rect.custom_minimum_size = Vector2(maxf(28.0, w - 18.0), maxf(32.0, h * 0.50))
+				var font_px: int = int(round(float(base_font) * (0.94 + 0.12 * sc)))
+				name.custom_minimum_size = Vector2(w - 10.0, 28.0 if sc >= 1.3 else (24.0 if sc >= 1.1 else 20.0))
+				name.add_theme_font_size_override("font_size", font_px)
+				_scale_monster_stats(wrap, sc)
+				## Boss plaques get a slightly heavier rim.
+				var edge: StyleBoxFlat = panel_node.get_meta("edge", null)
+				if edge != null:
+					edge.set_border_width_all(6 if tier >= 3 else (5 if tier >= 2 else 4))
+					panel_node.add_theme_stylebox_override("panel", edge)
 			else:
 				tex_rect.custom_minimum_size = Vector2(w - 18.0, h * 0.52)
-			name.custom_minimum_size = Vector2(w - 12.0, 26.0 if tile >= 100.0 else 22.0)
-			name.add_theme_font_size_override("font_size", font_px)
+				name.custom_minimum_size = Vector2(w - 12.0, 26.0 if tile >= 100.0 else 22.0)
+				name.add_theme_font_size_override("font_size", base_font)
+
+
+func _scale_monster_stats(wrap: Control, sc: float) -> void:
+	if not wrap.has_meta("stats"):
+		return
+	var stats = wrap.get_meta("stats")
+	if not (stats is HBoxContainer):
+		return
+	var icon_px: float = clampf(18.0 * sc, 16.0, 26.0)
+	var lab_px: int = int(round(clampf(14.0 * sc, 12.0, 20.0)))
+	(stats as HBoxContainer).add_theme_constant_override("separation", int(round(8.0 * sc)))
+	for chip in (stats as HBoxContainer).get_children():
+		if not (chip is HBoxContainer):
+			continue
+		for part in (chip as HBoxContainer).get_children():
+			if part is TextureRect:
+				(part as TextureRect).custom_minimum_size = Vector2(icon_px, icon_px)
+			elif part is Label:
+				(part as Label).add_theme_font_size_override("font_size", lab_px)
 
 
 func _on_next() -> void:
