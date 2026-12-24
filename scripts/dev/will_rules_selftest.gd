@@ -88,9 +88,12 @@ func _init() -> void:
 	_check("the first set is open", W.card_open(rules, will, "shield", "b1"))
 	_check("nothing is due at 0", W.reveal_due(will, plan).is_empty())
 	_check("the first promise tops up", W.keep_first_promise(will, plan) == int(plan[0].cost))
-	_check("and reveals one notch", W.reveal_due(will, plan).size() == 1 and W.reveal_due(will, plan).is_empty())
+	_check("and earns one notch", W.reveal_due(will, plan).size() == 1 and W.reveal_due(will, plan).is_empty())
 	_check("the promise is kept once", W.keep_first_promise(will, plan) == 0)
-	_check("its cards are open and New", W.card_open(rules, will, first_item, "b2") and (will.fresh as Array).has(first_item) and (will.fresh as Array).has(first_monster))
+	_check("earned but unshown cards stay shut", int(will.notches) == 1 and int(will.shown) == 0 and not W.card_open(rules, will, first_item, "b2") and (will.revealed as Array).is_empty())
+	W.open_notch(will, plan[0])
+	will.shown = 1
+	_check("its cards are open and New once watched", W.card_open(rules, will, first_item, "b2") and (will.fresh as Array).has(first_item) and (will.fresh as Array).has(first_monster))
 	_check("first meeting pays 1, once", W.meet(rules, will, first_monster) == 1 and W.meet(rules, will, first_monster) == 0)
 	_check("first use pays 1, once", W.use(rules, will, first_item) == 1 and W.use(rules, will, first_item) == 0)
 	_check("the opening set is not news", W.meet(rules, will, "wizard") == 0 and W.use(rules, will, "shield") == 0)
@@ -120,14 +123,34 @@ func _init() -> void:
 	_check("no new item, no gift", SOUP.cook(0, {"hp": 3, "hp_max": 6, "room": 3}, dice).orders.is_empty())
 	var behind: Dictionary = W.blank()
 	behind.notches = 3
-	_check("a passed notch opens cards added to it since", W.catch_up(behind, plan) and W.card_open(rules, behind, first_item, "b2") and W.area_open(rules, behind, "b2") and (behind.fresh as Array).is_empty() and not W.catch_up(behind, plan))
+	behind.shown = 3
+	_check("a watched notch opens cards added to it since", W.catch_up(behind, plan) and W.card_open(rules, behind, first_item, "b2") and W.area_open(rules, behind, "b2") and (behind.fresh as Array).is_empty() and not W.catch_up(behind, plan))
+	var leak: Dictionary = W.blank()
+	leak.notches = 1
+	leak.shown = 0
+	leak.revealed = [first_item, first_monster]
+	leak.fresh = [first_item, first_monster]
+	_check("an older save's premature open is stripped", W.catch_up(leak, plan) and not W.card_open(rules, leak, first_item, "b2") and (leak.revealed as Array).is_empty() and (leak.fresh as Array).is_empty())
+	var unshown: Dictionary = W.blank()
+	unshown.notches = 3
+	unshown.shown = 1
+	W.open_notch(unshown, plan[0])
+	W.catch_up(unshown, plan)
+	_check("catch_up never opens an unshown notch", W.card_open(rules, unshown, first_item, "b2") and not W.area_open(rules, unshown, "b2") and not W.card_open(rules, unshown, str(plan[1].items[0]), "b2"))
 
 	_check("areas wait for their gold notch", W.area_open(rules, will, "b1") and not W.area_open(rules, will, "b2"))
 	will.points = int(plan[2].at)
-	_check("one big outing can pass several", W.reveal_due(will, plan).size() == 2 and W.area_open(rules, will, "b2") and not W.area_open(rules, will, "b3"))
+	_check("one big outing can earn several", W.reveal_due(will, plan).size() == 2 and not W.area_open(rules, will, "b2") and not W.area_open(rules, will, "b3"))
+	while int(will.shown) < int(will.notches):
+		W.open_notch(will, plan[int(will.shown)])
+		will.shown = int(will.shown) + 1
+	_check("watching opens the gold seal", W.area_open(rules, will, "b2") and not W.area_open(rules, will, "b3"))
 	_check("the bar restarts at each notch", W.progress(will, plan) == 0.0 and not W.next_notch(will, plan).is_empty())
 	will.points = budget + 50
 	W.reveal_due(will, plan)
+	while int(will.shown) < int(will.notches):
+		W.open_notch(will, plan[int(will.shown)])
+		will.shown = int(will.shown) + 1
 	_check("everything is out at the end", int(will.notches) == plan.size() and W.progress(will, plan) == 1.0 and W.next_notch(will, plan).is_empty() and W.area_open(rules, will, "b5"))
 
 	## --- The save. ---
@@ -201,6 +224,8 @@ func _table(rules: Dictionary, plan: Array, cards: Array) -> void:
 					W.use_and_clear(rules, will, id, rank_of[id])
 				settled += 1
 		for n in W.reveal_due(will, plan):
+			W.open_notch(will, n)
+			will.shown = int(will.shown) + 1
 			if str(n.opens) != "":
 				print("%s opens after %d dungeons, about %.1f hours" % [n.opens, dungeons, dungeons * 0.15])
 	print("everything after %d dungeons, about %.1f hours" % [dungeons, dungeons * 0.15])

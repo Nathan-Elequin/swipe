@@ -10,6 +10,7 @@ extends SceneTree
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const WILL := preload("res://scripts/will_rules.gd")
 const MOST_DUNGEONS := 140
 
 var main: Node
@@ -114,7 +115,9 @@ func _initialize() -> void:
 		main.in_delve = false
 		main.phase = "title"
 		while int(state["will"]["shown"]) < int(state["will"]["notches"]):
-			state["will"]["shown"] = int(state["will"]["shown"]) + 1
+			var wi: int = int(state["will"]["shown"])
+			WILL.open_notch(state["will"], plan[wi])
+			state["will"]["shown"] = wi + 1
 			watched += 1
 
 	var will: Dictionary = state["will"]

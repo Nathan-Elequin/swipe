@@ -4712,6 +4712,8 @@ func _campaign_seed_next_run_if_needed(force: bool = false) -> void:
 	if _campaign == null:
 		return
 	CAMPAIGN_SHELL.normalize(_campaign.state)
+	## Only cards the player has already watched may enter the next locked deck.
+	_will_sync_opened()
 	var nr: Variant = _campaign.state.get("next_run", {})
 	var deals: Dictionary = {}
 	if typeof(nr) == TYPE_DICTIONARY:
@@ -4763,6 +4765,8 @@ func _rng_shuffle(arr: Array) -> void:
 
 ## The monsters for the dungeon the run is standing at (its biome_index).
 func _campaign_roll_deal() -> Dictionary:
+	## Never let an unshown Will notch leak into an active or ahead deal.
+	_will_sync_opened()
 	var biome := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	var mix_id := CAMPAIGN_SHELL.mix_biome_id(_campaign.rules, _campaign.state)
 	var rows: Array = CAMPAIGN_SHELL.rows_for_biome(
@@ -4786,9 +4790,12 @@ func _campaign_roll_deal() -> Dictionary:
 
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
 ## the soup can weaken some of them. Once per room: a resumed descent finds it waiting.
-func _campaign_deal_ahead() -> void:
+## `force` clears a stale ahead and re-deals (after Grandpa's Will turns a notch over).
+func _campaign_deal_ahead(force: bool = false) -> void:
 	if not _campaign_on or _campaign == null or not _campaign_can_push():
 		return
+	if force:
+		(_campaign.state["run"] as Dictionary)["ahead"] = {}
 	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not waiting.is_empty():
 		waiting["swaps"] = {}
@@ -5814,12 +5821,18 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_done = false
 	_soup_cooking = false
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
-	## Before the deal: a new monster is in the very next dungeon.
+	## Earn due notches first. Unshown cards stay shut until `_will_rest_room` turns them
+	## over; only then does the silently prepared next dungeon pick them up.
 	_will_reveal()
 	_will_notes = 0
 	_will_room_done = false
 	_soup_news = _will_soup_news()
-	_campaign_deal_ahead()
+	if _will_showing():
+		## Drop any ahead dealt before this reveal so the portal waits for the show.
+		if _campaign != null:
+			(_campaign.state["run"] as Dictionary)["ahead"] = {}
+	else:
+		_campaign_deal_ahead()
 	_rest_top_up()
 
 
@@ -6198,6 +6211,9 @@ func _sync_soup_room() -> void:
 	if _will_live() and not _will_room_done:
 		_will_room_done = true
 		_will_rest_room.call_deferred()
+	elif open and not _will_showing() and CAMPAIGN_SHELL.ahead_ready(_campaign.state).is_empty():
+		## Portal/soup before `_will_rest_room` finishes: still have a next-dungeon deal.
+		_campaign_deal_ahead()
 	if open and not _soup_done and not _soup_cooking and not _soup_lesson_queued and not _will_showing() and _run_lesson_unseen("nib.lesson.soup_pot"):
 		_soup_lesson_queued = true
 		_play_soup_lesson.call_deferred()
@@ -6320,6 +6336,10 @@ func campaign_next_bosses() -> Dictionary:
 	var out := {"area": "", "rows": [], "more": 0}
 	if not _campaign_on or _campaign == null:
 		return out
+	## If the player reaches the portal before the rest-room Will show finishes catching
+	## up, deal the next dungeon now so the boss list is ready.
+	if not _will_showing() and CAMPAIGN_SHELL.ahead_ready(_campaign.state).is_empty():
+		_campaign_deal_ahead()
 	## The rest room has already dealt the next dungeon: name exactly who is in it.
 	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not ahead.is_empty():
@@ -12332,21 +12352,32 @@ func _dev_will_jump(opens: String, short: bool) -> void:
 var _soup_news: Array = []
 
 
-## Open the cards of every notch the points now cover. Only in a rest room or at the end
-## of an outing, never mid-fight.
+## Earn every notch the points now cover. Cards and areas stay shut until watched
+## (`_will_turn_over` → `open_notch`). Only in a rest room or at the end of an outing,
+## never mid-fight.
 func _will_reveal() -> void:
 	if not _will_live():
 		return
+	_will_sync_opened()
 	var due: Array = WILL_RULES.reveal_due(_outing["will"], _will_plan())
 	if due.is_empty():
 		return
-	for notch in due:
-		## The map at home draws the road to a new area in fresh pencil once.
-		if str(notch["opens"]) != "" and not (_campaign.state["pencil_fresh"] as Array).has(str(notch["opens"])):
-			(_campaign.state["pencil_fresh"] as Array).append(str(notch["opens"]))
 	_will_save()
 	for notch in due:
 		_log("var", _will_log_line(notch))
+
+
+## Strip premature opens and open any card today's plan moved into a watched notch.
+func _will_sync_opened() -> void:
+	if not _will_on() or _campaign == null:
+		return
+	var will: Dictionary = _will_now()
+	if WILL_RULES.catch_up(will, _will_plan()):
+		if _will_live():
+			_will_save()
+		else:
+			_campaign.state["will"] = will
+		_will_stars()
 
 
 ## One readable log line for a revealed notch: "Grandpa's Will: Hex, Shambling Mound".
@@ -12404,6 +12435,7 @@ func _will_begin() -> void:
 	if not WILL_RULES.is_on(_campaign.rules):
 		return
 	_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
+	## Watched notches only — never open cards the player has not seen yet.
 	WILL_RULES.catch_up(_outing["will"], _will_plan())
 	_outing["will_from"] = {}
 	_outing["will_first"] = []
@@ -12635,7 +12667,8 @@ func _will_pause(s: float) -> void:
 
 
 ## The rest room: the scroll stays up, catches up, and any notch reached is turned over.
-## The pot waits until that is done.
+## The pot waits until that is done. After each show, newly opened cards enter the
+## silently prepared next dungeon.
 func _will_rest_room() -> void:
 	var seq: int = _mill_seq
 	var strip = _will_scroll()
@@ -12654,18 +12687,36 @@ func _will_rest_room() -> void:
 		_mark_run_lesson_seen("nib.lesson.will")
 		await rope_exit.say_lesson(["nib.lesson.will"])
 	await _will_turn_over(func() -> bool: return seq == _mill_seq and phase == "rest")
+	## Newly watched unlocks belong in the next dungeon, not the one just cleared.
+	_will_after_notches_shown()
 	_will_busy = false
 	if seq == _mill_seq and phase == "rest":
 		_sync_soup_room()
 
 
+## After notches are watched: refresh soup news and (re)deal the next dungeon so new
+## Minions and Elites can take a seat. Safe to call when nothing was waiting.
+func _will_after_notches_shown() -> void:
+	_soup_news = _will_soup_news()
+	_will_stars()
+	if phase == "rest" and in_delve:
+		_campaign_deal_ahead(true)
+	elif not in_delve:
+		_campaign_seed_next_run_if_needed(true)
+
+
 ## Turn over every notch not watched yet, one card at a time, while `here` holds.
+## Opening cards happens here — earning a notch alone never puts them in the pool.
 func _will_turn_over(here: Callable) -> void:
 	var plan: Array = _will_plan()
 	while here.call() and int(_will_now()["shown"]) < mini(int(_will_now()["notches"]), plan.size()):
 		var notch: Dictionary = plan[int(_will_now()["shown"])]
 		await _will_show_notch(notch)
 		_will_now()["shown"] = int(_will_now()["shown"]) + 1
+		WILL_RULES.open_notch(_will_now(), notch)
+		## The map at home draws the road to a new area in fresh pencil once it is shown.
+		if str(notch["opens"]) != "" and not (_campaign.state["pencil_fresh"] as Array).has(str(notch["opens"])):
+			(_campaign.state["pencil_fresh"] as Array).append(str(notch["opens"]))
 		_will_save()
 		_campaign.write()
 		_will_scroll().show_state(_will_face(_will_seen))
@@ -12778,6 +12829,8 @@ func _will_cabin_show() -> void:
 	_will_notes = 0
 	await _will_tick(size * 0.5)
 	await _will_turn_over(_cabin_up)
+	## Cabin reveals open cards for the next outing's locked deck (Verdant Hollow, etc.).
+	_will_after_notches_shown()
 	_will_busy = false
 
 
