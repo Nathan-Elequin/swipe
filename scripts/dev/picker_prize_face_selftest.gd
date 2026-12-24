@@ -8,7 +8,7 @@ const OK_MARK := "PICKER_PRIZE_FACE_OK"
 const FAIL_MARK := "PICKER_PRIZE_FACE_FAIL"
 const PICKER := preload("res://scripts/playtest_commitment_picker.gd")
 const COPY := preload("res://scripts/player_copy.gd")
-const FONT_REG := "res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf"
+const FONT_REG := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
 
 
 func _init() -> void:

@@ -10,9 +10,9 @@ const C := preload("res://scripts/playtest_commitment.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 
-const FONT_TITLE := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
-const FONT_REG := "res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf"
+const FONT_TITLE := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
+const FONT_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
+const FONT_REG := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
 
 const COL_BG := Color("100e0c")
 const COL_BORDER := Color("6b5235")

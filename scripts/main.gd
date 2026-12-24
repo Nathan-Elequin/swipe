@@ -1700,7 +1700,7 @@ func _load_runtime() -> void:
 func _build_ui() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	## Wave 1 Batch 3: curated Open Sans + EB Garamond theme game-wide.
+	## Wave 2 Priority 1: GameFonts pair (Grenze display + Crimson Pro body).
 	const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 	theme = GAME_FONTS.theme()
 	dungeon_bg = DUNGEON_BG.new()

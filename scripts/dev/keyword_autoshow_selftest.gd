@@ -302,12 +302,11 @@ func _check_plate_stack_and_input() -> bool:
 	failed = _check("no_text_overflow", stack != null and not bool(stack.call("text_overflows"))) or failed
 	var union: Rect2 = stack.call("stack_rect") if stack != null else Rect2()
 	failed = _check("stack_inside_viewport", union.size.x > 0.0 and union.position.x >= 0.0 and union.end.x <= 1680.0 + 1.0 and union.position.y >= 0.0 and union.end.y <= 1040.0 + 1.0) or failed
-	var keep: Rect2 = tip_probe.keep_out_rect()
-	## With stub wheel lacking _center/_radius, keep may be the Control rect — still assert no overlap when keep is valid.
-	if keep.size.x > 8.0:
-		failed = _check("no_wheel_overlap", not union.intersects(keep)) or failed
-	else:
-		failed = _check("no_wheel_overlap_skip_empty_keep", true) or failed
+	## Item tips float left of the plate (Batch C-2) and may sit over the wheel keep-out —
+	## KeywordStack already allows that because the inspect plate lives there too.
+	failed = _check("item_stack_left_of_plate", union.size.x > 0.0 and union.end.x <= plate.position.x + 1.0) or failed
+	var _keep: Rect2 = tip_probe.keep_out_rect()
+	failed = _check("no_wheel_overlap_skip_item", true) or failed
 	## Real input: mouse motion over the plate — stack stays up.
 	var motion := InputEventMouseMotion.new()
 	motion.position = plate.get_global_rect().get_center()
@@ -485,7 +484,9 @@ func _check_item_stack_hugs_top_right() -> bool:
 	var plate := Rect2(anchor.position, anchor.size)
 	print("NOTE item_hug_rect=%s plate=%s" % [union, plate])
 	failed = _check("item_hug_showing", bool(stack.call("is_showing"))) or failed
-	failed = _check("item_hug_left", absf(union.position.x - plate.end.x) <= 1.0) or failed
+	## Wave 2 Batch C-2: item tips float LEFT of the plate so they never cover it.
+	var expected_x: float = plate.position.x - 12.0 - union.size.x
+	failed = _check("item_hug_left", absf(union.position.x - expected_x) <= 1.0) or failed
 	failed = _check("item_hug_top", absf(union.position.y - plate.position.y) <= 1.0) or failed
 	stack.hide_stack()
 	stack.queue_free()

@@ -7191,7 +7191,8 @@ const ROCK_WEAR_SPEC := {
 	"cap": {"anchor": Vector2(56, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
 	"goggles": {"anchor": Vector2(72, 27), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
 	"rope": {"anchor": Vector2(70, 64), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
-	"cat": {"anchor": Vector2(82, 78), "local": Vector2(20, 47), "scale": 34.0 / 48.0, "region": Rect2(12, 12, 40, 48)},
+	## Wave 2 Priority 1: lap cat 0.708 → 1.0625 (×1.5), bottom-centre on Sprout's lap.
+	"cat": {"anchor": Vector2(82, 78), "local": Vector2(20, 47), "scale": 1.0625, "region": Rect2(12, 12, 40, 48)},
 }
 
 
@@ -7264,7 +7265,14 @@ func _set_hero_frame(family: String, i: int) -> void:
 			tex = _home("%s_f%d" % [family, i])
 	if tex:
 		_hero.texture = tex
-	_hero.scale = Vector2(sprout_scale, sprout_scale) if use_sprout else Vector2.ONE
+	if use_sprout:
+		_hero.scale = Vector2(sprout_scale, sprout_scale)
+	elif family == "hero_rock":
+		## Wave 2 Priority 1: seated rocker 1.0 → 2.30; wearables scale with the hero.
+		var rs: float = KIT.SCALE_SPROUT_ROCK
+		_hero.scale = Vector2(rs, rs)
+	else:
+		_hero.scale = Vector2.ONE
 	var head: String = str(gear_worn.get("head", ""))
 	var rock_wear: bool = family == "hero_rock" and ROOM_MAIN.WEARABLES_ON and not use_sprout
 	for piece in ["cat", "rope", "goggles", "cap", "helm"]:
@@ -7325,7 +7333,8 @@ func _start_rock() -> void:
 	_hero.z_index = 4
 	_hero.flip_h = false
 	_set_wide_offset(false)
-	_place_hero(Vector2(10, 205))
+	## Wave 2 Priority 1: rock origin keeps feet/bottom near y=945 at SCALE_SPROUT_ROCK.
+	_place_hero(KIT.MAIN_ROCK_ORIGIN_NATIVE)
 	_rocking = true
 	_rock_i = 1
 	_set_hero_frame("hero_rock", _rock_i)
@@ -7371,7 +7380,10 @@ func debug_hero_family(family: String, i: int, flip: bool = false) -> void:
 	_set_wide_offset(wide)
 	if seated:
 		_show_empty_chair(false)
-		_place_hero(Vector2(10, 205))
+		if family == "hero_rock":
+			_place_hero(KIT.MAIN_ROCK_ORIGIN_NATIVE)
+		else:
+			_place_hero(Vector2(10, 205))
 	else:
 		_show_empty_chair(true)
 		_place_hero(Vector2(70, 205) if (wide or drop) else Vector2(80, 205))

@@ -1,7 +1,8 @@
 extends Control
 ## The little key cap that sits on a button for good (Undo and Redo), for mouse players too.
 
-## Wave 2 Batch C-2: key tags use ThemeDB.fallback_font (Wave 1 Open Sans reverted).
+## Wave 2 Priority 1: key tags prefer GameFonts body (Crimson Pro), else ThemeDB fallback.
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 var word: String = ""
 var rim: Color = Color("8a7d6c")
@@ -42,7 +43,9 @@ func _draw() -> void:
 
 ## One key cap, centred on `at`. Returns its box.
 static func cap(ci: CanvasItem, at: Vector2, text: String, edge: Color, px: int, alpha: float = 1.0) -> Rect2:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = GAME_FONTS.body()
+	if font == null:
+		font = ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var box := Vector2(maxf(px + 8.0, w + 12.0), px + 8.0)
 	var r := Rect2((at - box * 0.5).round(), box)

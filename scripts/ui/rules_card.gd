@@ -158,8 +158,8 @@ func setup() -> void:
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", 34)
-	## Polish: pop-up title in EB Garamond SemiBold.
-	const TITLE_FONT := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
+	## Wave 2 Priority 1: pop-up title in Grenze Bold.
+	const TITLE_FONT := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
 	if ResourceLoader.exists(TITLE_FONT):
 		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	_title.add_theme_color_override("font_color", INK)

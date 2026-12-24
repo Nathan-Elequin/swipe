@@ -46,9 +46,12 @@ const QUIET := Color("8a7d6c")
 const LESSON_SPINS := 4
 
 
-## Wave 2 Batch C-2: keycaps use ThemeDB.fallback_font (Wave 1 Open Sans reverted).
+## Wave 2 Priority 1: keycaps prefer GameFonts body (Crimson Pro), else ThemeDB fallback.
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+
 func _font() -> Font:
-	return ThemeDB.fallback_font
+	var f: Font = GAME_FONTS.body()
+	return f if f != null else ThemeDB.fallback_font
 
 ## Hold this to explain a card (its short formula). Not in LETTERS, so no label ever uses it.
 const EXPLAIN_KEY := KEY_E
