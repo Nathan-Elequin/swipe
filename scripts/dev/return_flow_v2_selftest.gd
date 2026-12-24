@@ -52,6 +52,15 @@ func _run() -> void:
 		cabin_src.find("_stage_homecoming_bank") >= 0
 		and cabin_src.find("await play_key_ring()") >= 0
 		and cabin_src.find("_stage_homecoming_bank") < cabin_src.find("await play_key_ring()"), "") or failed
+	## Nathan 2026-12-24: after grabbing the ring at 204, walk LEFT to LeftDoor (not right to 340).
+	failed = _check(rows, failed, "src.keyring_walk_left_not_340",
+		cabin_src.find("_move_nib_x(340.0") < 0
+		and _keyring_unlock_walk_target(cabin_src) < 204.0
+		and _keyring_unlock_walk_target(cabin_src) > 0.0, "target=%s" % str(_keyring_unlock_walk_target(cabin_src))) or failed
+	failed = _check(rows, failed, "src.keyring_return_204",
+		_func_contains(cabin_src, "play_key_ring", "_move_nib_x(204.0")
+		and cabin_src.find("KeyRingHold") >= 0
+		and cabin_src.find("_place_key_ring_hold") >= 0, "") or failed
 	failed = _check(rows, failed, "src.loss_key_due",
 		_func_contains(cabin_src, "_credit_homecoming_counters", 'k == "loss"')
 		or _func_contains(cabin_src, "_credit_homecoming_counters", '_homecoming_kind == "loss"'), "") or failed
@@ -629,6 +638,29 @@ func _func_contains(src: String, func_name: String, needle: String) -> bool:
 	var nxt := src.find("\nfunc ", start + 1)
 	var body := src.substr(start, nxt - start if nxt >= 0 else src.length() - start)
 	return body.find(needle) >= 0
+
+
+## First `_move_nib_x(<x>` after the key-ring prop is created in `play_key_ring`.
+## That walk must go left of the mantle grab point (204) toward LeftDoor.
+func _keyring_unlock_walk_target(cabin_src: String) -> float:
+	var start := cabin_src.find("func play_key_ring")
+	if start < 0:
+		return -1.0
+	var nxt := cabin_src.find("\nfunc ", start + 1)
+	var body := cabin_src.substr(start, nxt - start if nxt >= 0 else cabin_src.length() - start)
+	var ring_at := body.find("key_ring_f0")
+	if ring_at < 0:
+		ring_at = body.find("KeyRingHold")
+	if ring_at < 0:
+		return -1.0
+	var move_at := body.find("_move_nib_x(", ring_at)
+	if move_at < 0:
+		return -1.0
+	var args_start := move_at + "_move_nib_x(".length()
+	var args_end := body.find(",", args_start)
+	if args_end < 0:
+		return -1.0
+	return float(body.substr(args_start, args_end - args_start).strip_edges())
 
 
 func _write_text(res_path: String, text: String) -> void:

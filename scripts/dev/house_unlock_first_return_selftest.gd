@@ -71,6 +71,24 @@ func _run() -> void:
 		]
 	) or failed
 
+	## Nathan 2026-12-24: key-unlock walk faces LeftDoor (left of mantle 204), not hall 340.
+	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
+	var unlock_x := _keyring_unlock_walk_target(cabin_src)
+	failed = _assert(
+		rows, failed, "KEYRING.walk_left_to_leftdoor",
+		"after grabbing the ring at 204, Nib walks left (target_x < 204) toward LeftDoor",
+		unlock_x > 0.0 and unlock_x < 204.0 and cabin_src.find("_move_nib_x(340.0") < 0,
+		"unlock_x=%s" % str(unlock_x)
+	) or failed
+	failed = _assert(
+		rows, failed, "KEYRING.return_to_204",
+		"keyring sequence returns Nib to 204 after unlocking LeftDoor",
+		_play_key_ring_contains(cabin_src, "_move_nib_x(204.0")
+			and _play_key_ring_contains(cabin_src, 'LeftDoor')
+			and cabin_src.find("_place_key_ring_hold") >= 0,
+		""
+	) or failed
+
 	## --- Tutorial-only (win kind, no dungeon clear) ---
 	cabin.call("_apply_defaults")
 	cabin.set("tutorial_done", true)
@@ -318,6 +336,32 @@ func _func_body_contains(src: String, sig: String, needle: String) -> bool:
 	var next_func: int = src.find("\nfunc ", start + 1)
 	var body: String = src.substr(start, next_func - start if next_func >= 0 else src.length() - start)
 	return body.find(needle) >= 0
+
+
+func _play_key_ring_contains(src: String, needle: String) -> bool:
+	return _func_body_contains(src, "func play_key_ring", needle)
+
+
+## First `_move_nib_x(<x>` after the key-ring prop is created in `play_key_ring`.
+func _keyring_unlock_walk_target(cabin_src: String) -> float:
+	var start := cabin_src.find("func play_key_ring")
+	if start < 0:
+		return -1.0
+	var nxt := cabin_src.find("\nfunc ", start + 1)
+	var body := cabin_src.substr(start, nxt - start if nxt >= 0 else cabin_src.length() - start)
+	var ring_at := body.find("key_ring_f0")
+	if ring_at < 0:
+		ring_at = body.find("KeyRingHold")
+	if ring_at < 0:
+		return -1.0
+	var move_at := body.find("_move_nib_x(", ring_at)
+	if move_at < 0:
+		return -1.0
+	var args_start := move_at + "_move_nib_x(".length()
+	var args_end := body.find(",", args_start)
+	if args_end < 0:
+		return -1.0
+	return float(body.substr(args_start, args_end - args_start).strip_edges())
 
 
 func _read_source(res_path: String) -> String:

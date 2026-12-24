@@ -1569,7 +1569,7 @@ func _shot_keyring(filename: String) -> void:
 		cabin.stop_story()
 		return
 	await _wait(0.18)
-	await _capture(filename, "play_key_ring(), abort the panel, wait for doors/side_door_unlock while Nib is at the hall door")
+	await _capture(filename, "play_key_ring(), abort the panel, wait for doors/side_door_unlock while Nib is at LeftDoor (study / left)")
 	cabin.visible = false
 	cabin.stop_story()
 	await _wait(0.4)
