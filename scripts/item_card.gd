@@ -21,30 +21,36 @@ const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
 const CUES := preload("res://scripts/ui/colour_cues.gd")
-## Hotbar plate.
-const CARD_W := 172.0
-const CARD_H := 148.0
+## Hotbar plate — exp/horizontal-leather-hotbar (2026-12-24 Nathan sample).
+## Wide short cards so all 10 seats fit in one row at 1680×1040 without
+## touching the dungeon wheel. Showcase / draft plates keep SHOW_* sizes.
+const CARD_W := 156.0
+const CARD_H := 88.0
+## Hover / Shift detail grows the plate downward so Ability + Shift text fit
+## inside the card (never clips). Still clears the wheel above.
+const CARD_H_DETAIL := 148.0
 const SHOW_W := 236.0
 ## Draft / soup pick plates: tall enough for the longest catalog Ability lines
 ## (keyword icons + wrap) at 1680×1040 without clipping past the gold rim.
 const SHOW_H := 400.0
-## Idle stack retune (2026-11-02 Nathan F5 after #297). On the hotbar plate:
-## title ~+50% vs post-#297 idle (font 14→21, title_h 16→24), sprite stays 58
-## but nudged lower (IDLE_SPRITE_NUDGE) to close the gap above effect icons,
-## face glyphs ~+20% (36→43) still vertically centered in the leftover band.
+## Idle horizontal stack: icon left, title + face glyphs right.
 ## Brand New / uncollected draft_glow shine is OFF (matte plates; aura kit stays).
 const IDLE_CONTENT_MARGIN_TOP := 1
-const IDLE_PAD_TOP := 1
-const IDLE_TITLE_H := 24.0
-const IDLE_TITLE_FONT_MAX := 21
-const IDLE_TITLE_FONT_MIN := 15
-const IDLE_ICON := 58.0
-## Extra px under the title so the sprite sits closer to the face band.
-const IDLE_SPRITE_NUDGE := 4
-const IDLE_FACE_HOST_MIN_H := 46.0
+const IDLE_PAD_TOP := 2
+const IDLE_PAD_SIDE := 4
+const IDLE_TITLE_H := 20.0
+const IDLE_TITLE_FONT_MAX := 16
+const IDLE_TITLE_FONT_MIN := 11
+const IDLE_ICON := 48.0
+## Kept for set_showcase restore path (vertical draft plates).
+const IDLE_SPRITE_NUDGE := 0
+const IDLE_FACE_HOST_MIN_H := 40.0
 ## New-player words under the picture (scripts/item_words.gd). The picture gives up
 ## this much height so the card stays the same size in the hand.
 const WORDS_H := 16.0
+## Experiment: recessed-leather horizontal hotbar — no rarity pips; rim metal only.
+const HOTBAR_HIDE_RANK_PIPS := true
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 var uid: int = 0
 var card_id: String = ""
@@ -108,7 +114,15 @@ var _rest_scale: Vector2 = Vector2.ONE
 var _pass_swipe: bool = false
 var _ability: RichTextLabel
 var _col: VBoxContainer
+## Horizontal hotbar row host (icon | text column). Null on legacy vertical-only paths.
+var _hot_row: HBoxContainer
+var _hot_text_col: VBoxContainer
 var _num_host: Control
+## True while Shift or hover shows the in-card Ability / explainer body.
+var _detail_on: bool = false
+## Shift held on hotbar (even when equation string is empty).
+var _shift_detail: bool = false
+var _ability_raw: String = ""
 var _steal_tex: Texture2D
 var _press_from: Vector2 = Vector2.ZERO
 var _holding: bool = false
@@ -288,15 +302,15 @@ func setup(
 	gui_input.connect(_on_gui)
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 4)
-	pad.add_theme_constant_override("margin_right", 4)
+	pad.add_theme_constant_override("margin_left", IDLE_PAD_SIDE)
+	pad.add_theme_constant_override("margin_right", IDLE_PAD_SIDE)
 	pad.add_theme_constant_override("margin_top", IDLE_PAD_TOP)
 	pad.add_theme_constant_override("margin_bottom", 3)
 	add_child(pad)
 	var col := VBoxContainer.new()
-	## Top-align so title sits near the plate edge; face host expands below the sprite.
+	## Horizontal hotbar: icon | title+faces. Showcase later reflows to a tall stack.
 	col.alignment = BoxContainer.ALIGNMENT_BEGIN
-	col.add_theme_constant_override("separation", 1)
+	col.add_theme_constant_override("separation", 2)
 	pad.add_child(col)
 	_col = col
 	# Overlays live under `pad` so PanelContainer does not stretch them to the
@@ -310,39 +324,23 @@ func setup(
 
 	_rank = Label.new()
 	_rank.visible = false
-	_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_rank.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rank.max_lines_visible = 2
-	_rank.custom_minimum_size = Vector2(CARD_W - 14.0, 0)
-	_rank.add_theme_font_size_override("font_size", 12)
+	_rank.custom_minimum_size = Vector2(0, 0)
+	_rank.add_theme_font_size_override("font_size", 11)
 	_rank.add_theme_color_override("font_color", Color("c4a574"))
 	_rank.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_rank.add_theme_constant_override("outline_size", 3)
 	_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_title = FitLabelBox.make()
-	_title.show_frame = false
-	_title.padding = 0
-	_title.max_font_size = IDLE_TITLE_FONT_MAX
-	_title.min_font_size = IDLE_TITLE_FONT_MIN
-	## Resolve `{lucky}` / other name tokens (catalog may store "{lucky} Nickel").
-	_title.set_plain(COPY.apply_names(title))
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.custom_minimum_size = Vector2(CARD_W - 14.0, IDLE_TITLE_H)
-	_title.font_color = Color("f0e6d8")
-	_title.set_outline(Color("100e0c"), 3)
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_title)
-	col.add_child(_rank)
-
-	## Nudge sprite slightly lower without changing sprite size (closes idle gap above face).
-	if IDLE_SPRITE_NUDGE > 0:
-		var sprite_gap := Control.new()
-		sprite_gap.name = "SpriteNudge"
-		sprite_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sprite_gap.custom_minimum_size = Vector2(0, IDLE_SPRITE_NUDGE)
-		col.add_child(sprite_gap)
+	_hot_row = HBoxContainer.new()
+	_hot_row.name = "HotRow"
+	_hot_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_hot_row.add_theme_constant_override("separation", 6)
+	_hot_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hot_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_hot_row)
 
 	_icon = TextureRect.new()
 	_icon.texture = icon
@@ -351,11 +349,48 @@ func setup(
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_icon)
+	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hot_row.add_child(_icon)
 	_ensure_cube_corner_pips()
 
+	_hot_text_col = VBoxContainer.new()
+	_hot_text_col.name = "HotText"
+	_hot_text_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hot_text_col.add_theme_constant_override("separation", 1)
+	_hot_text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hot_text_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_hot_row.add_child(_hot_text_col)
+
+	_title = FitLabelBox.make()
+	_title.show_frame = false
+	_title.padding = 0
+	_title.max_font_size = IDLE_TITLE_FONT_MAX
+	_title.min_font_size = IDLE_TITLE_FONT_MIN
+	## Resolve `{lucky}` / other name tokens (catalog may store "{lucky} Nickel").
+	_title.set_plain(COPY.apply_names(title))
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.custom_minimum_size = Vector2(CARD_W - IDLE_ICON - 24.0, IDLE_TITLE_H)
+	_title.font_color = Color("f0e6d8")
+	_title.set_outline(Color("100e0c"), 3)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	## Crimson Pro Bold for item names (Nathan hotbar sample).
+	_title.set_meta("keep_font_override", true)
+	if _title.has_method("_ensure"):
+		_title.call("_ensure")
+	var title_lab: Label = _title.get_node_or_null("Label") as Label
+	if title_lab != null:
+		title_lab.set_meta("keep_font_override", true)
+		GameFonts.dress_card_title(title_lab, IDLE_TITLE_FONT_MAX)
+	_hot_text_col.add_child(_title)
+	_hot_text_col.add_child(_rank)
+
+	## Face band spans the full plate width under the icon|title row so dense
+	## glyph rows (Ofuda, Lucky Nickel, …) still fit after the horizontal retune.
 	var num_host := Control.new()
-	num_host.custom_minimum_size = Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
+	num_host.custom_minimum_size = Vector2(CARD_W - float(IDLE_PAD_SIDE * 2) - 4.0, IDLE_FACE_HOST_MIN_H)
+	num_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	num_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	num_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	num_host.clip_contents = true
@@ -475,13 +510,16 @@ func setup(
 	_ability.scroll_active = false
 	_ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	## Cause 9: showcase Ability starts at the card-rules floor (idle stays smaller via set_showcase).
-	_ability.add_theme_font_size_override("normal_font_size", 18)
-	_ability.add_theme_font_size_override("bold_font_size", 18)
+	_ability.add_theme_font_size_override("normal_font_size", 13)
+	_ability.add_theme_font_size_override("bold_font_size", 13)
 	_ability.add_theme_color_override("default_color", Color("f0e6d8"))
-	_ability.custom_minimum_size = Vector2(196, 0)
+	_ability.custom_minimum_size = Vector2(CARD_W - IDLE_ICON - 24.0, 0)
 	_ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ability.visible = false
-	_ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ability.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	GameFonts.dress_rtl(_ability, 13)
+	## Detail body sits under the face band (full width; expands on Shift/hover).
 	col.add_child(_ability)
 	_used = Label.new()
 	_used.text = COPY.text("combat.used", "USED")
@@ -1341,13 +1379,17 @@ func set_title(text: String) -> void:
 func set_ability_bb(bb: String) -> void:
 	if _ability == null:
 		return
-	var raw: String = COPY.apply_names(bb.strip_edges())
-	_ability.text = "[center]%s[/center]" % raw
-	_ability.visible = _showcase and raw != ""
-	## Showcase already prints the full Ability. Never also show the Shift equation.
-	if _showcase and _ability.visible and _formula_on:
-		show_formula(false)
-	_fit_showcase_height()
+	_ability_raw = COPY.apply_names(bb.strip_edges())
+	_ability.text = _ability_raw
+	## Showcase always shows Ability. Hotbar shows it only in Shift/hover detail.
+	if _showcase:
+		_ability.visible = _ability_raw != ""
+		## Showcase already prints the full Ability. Never also show the Shift equation.
+		if _ability.visible and _formula_on:
+			show_formula(false)
+		_fit_showcase_height()
+	else:
+		_sync_hotbar_detail()
 
 
 func is_showcase() -> bool:
@@ -1358,8 +1400,7 @@ func is_showcase() -> bool:
 func has_showcase_ability() -> bool:
 	if not _showcase or _ability == null or not _ability.visible:
 		return false
-	var raw: String = _ability.text.strip_edges()
-	return raw != "" and raw != "[center][/center]"
+	return _ability_raw.strip_edges() != ""
 
 
 func set_steal_cursor(tex: Texture2D) -> void:
@@ -1405,6 +1446,8 @@ func _ignore_mouse_tree(n: Node) -> void:
 
 func set_showcase(on: bool) -> void:
 	_showcase = on
+	if on:
+		_detail_on = false
 	if _rank_pips != null:
 		_sync_rank_pips()
 	_pass_swipe = on
@@ -1412,46 +1455,53 @@ func set_showcase(on: bool) -> void:
 	if _title:
 		_title.max_font_size = 22 if on else IDLE_TITLE_FONT_MAX
 		_title.min_font_size = 12 if on else IDLE_TITLE_FONT_MIN
-		_title.custom_minimum_size = Vector2(196 if on else CARD_W - 14.0, 48 if on else IDLE_TITLE_H)
+		_title.custom_minimum_size = Vector2(
+			maxf(96.0, (SHOW_W if on else CARD_W) - IDLE_ICON - 28.0),
+			48.0 if on else IDLE_TITLE_H
+		)
 		_title.max_lines = 2
+		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_title.fit()
-	## Hide the idle-only sprite nudge in showcase; restore it when back to hotbar.
-	if _col != null:
-		var nudge_n: Node = _col.get_node_or_null("SpriteNudge")
-		if nudge_n != null and nudge_n is Control:
-			(nudge_n as Control).visible = not on
-			(nudge_n as Control).custom_minimum_size = Vector2.ZERO if on else Vector2(0, IDLE_SPRITE_NUDGE)
 	if _rank:
 		_rank.visible = false
-		_rank.add_theme_font_size_override("font_size", 15 if on else 12)
-		_rank.custom_minimum_size = Vector2(196 if on else CARD_W - 14.0, 0)
+		_rank.add_theme_font_size_override("font_size", 15 if on else 11)
 	if _icon:
-		_icon.custom_minimum_size = Vector2(128, 128) if on else _idle_icon_size()
+		_icon.custom_minimum_size = Vector2(96, 96) if on else _idle_icon_size()
 	if _num_host:
-		_num_host.custom_minimum_size = Vector2(196, 58) if on else Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
-		_num_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER if on else Control.SIZE_EXPAND_FILL
+		_num_host.custom_minimum_size = Vector2(
+			maxf(96.0, (SHOW_W if on else CARD_W) - float(IDLE_PAD_SIDE * 2) - 4.0),
+			58.0 if on else IDLE_FACE_HOST_MIN_H
+		)
+		_num_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if _col != null:
-		_col.alignment = BoxContainer.ALIGNMENT_CENTER if on else BoxContainer.ALIGNMENT_BEGIN
+		_col.alignment = BoxContainer.ALIGNMENT_BEGIN
 	if _face != null and _face.has_method("set_offer_mode"):
 		_face.set_offer_mode(on)
 		## Rebuild so hotbar 43px vs offer 48px sticks after a mode flip.
 		if not _glyph_rows.is_empty() and _face.has_method("set_rows"):
 			_face.set_rows(_glyph_rows)
 	if _num:
-		_num.add_theme_font_size_override("font_size", 48 if on else 32)
+		_num.add_theme_font_size_override("font_size", 48 if on else 28)
 	if _ghost:
-		_ghost.add_theme_font_size_override("font_size", 48 if on else 32)
+		_ghost.add_theme_font_size_override("font_size", 48 if on else 28)
 	if _eq:
 		_eq.add_theme_font_size_override("normal_font_size", 16 if on else 11)
 		_eq.add_theme_font_size_override("bold_font_size", 16 if on else 11)
 	if _ability:
-		## Cause 9: reveal / draft Ability was 15/13 — boost showcase to 18, idle chip to 15.
-		_ability.add_theme_font_size_override("normal_font_size", 18 if on else 15)
-		_ability.add_theme_font_size_override("bold_font_size", 18 if on else 15)
-		_ability.visible = on and _ability.text.strip_edges() != "" and _ability.text != "[center][/center]"
-		## Draft plates keep one Ability line; never stack the Shift equation under it.
-		if on and _ability.visible and _formula_on:
-			show_formula(false)
+		## Cause 9: reveal / draft Ability was 15/13 — boost showcase to 18, idle detail to 13.
+		_ability.add_theme_font_size_override("normal_font_size", 18 if on else 13)
+		_ability.add_theme_font_size_override("bold_font_size", 18 if on else 13)
+		_ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_ability.custom_minimum_size = Vector2(maxf(96.0, (SHOW_W if on else CARD_W) - float(IDLE_PAD_SIDE * 2) - 4.0), 0)
+		if _ability_raw != "":
+			_ability.text = _ability_raw
+		if on:
+			_ability.visible = _ability_raw != ""
+			## Draft plates keep one Ability line; never stack the Shift equation under it.
+			if _ability.visible and _formula_on:
+				show_formula(false)
+		else:
+			_sync_hotbar_detail()
 	_sync_words()
 	_fit_showcase_height()
 	_sync_lock_shade()
@@ -1570,7 +1620,8 @@ func set_glyphs(rows: Array) -> void:
 
 func _apply_glyph_vis() -> void:
 	## Cube curse owns the face band ([skull] N) — never stack ItemFace glyphs over it.
-	var on := not _glyph_rows.is_empty() and not _formula_on and not _mode_tags_on and not _shrouded and not _cube_stats_on
+	## Horizontal detail (Shift/hover Ability body) also owns the face band.
+	var on := not _glyph_rows.is_empty() and not _formula_on and not _mode_tags_on and not _shrouded and not _cube_stats_on and not _detail_on
 	if _face != null:
 		_face.visible = on
 	if not on:
@@ -2241,9 +2292,15 @@ func set_curse(on: bool) -> void:
 
 
 ## 1, 2 or 3 pips on the bottom edge, so the rank is not told by the rim's colour alone.
+## exp/horizontal-leather-hotbar: hide ALL rarity pips — rim metal (copper/silver/gold) only.
 func _sync_rank_pips() -> void:
 	if _rank_pips == null:
 		_rank_pips = CUES.put_on(self)
+	if HOTBAR_HIDE_RANK_PIPS and not _showcase:
+		_rank_pips.show_rank(0, _rim, false)
+		_rank_pips.visible = false
+		return
+	_rank_pips.visible = true
 	_rank_pips.show_rank(0 if _curse else _tier, _rim, _showcase)
 
 
@@ -3066,23 +3123,25 @@ func _idle_icon_size() -> Vector2:
 func _sync_words() -> void:
 	if _col == null or _icon == null:
 		return
-	var on: bool = _words_on()
+	## Horizontal hotbar already shows face icons under the title — skip the
+	## extra new-player words line so seats stay one clean row.
+	var on: bool = _words_on() and _showcase
 	if on and _words == null:
 		_words = Label.new()
 		_words.name = "NewPlayerWords"
-		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_words.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_words.clip_text = true
-		_words.custom_minimum_size = Vector2(CARD_W - 14.0, WORDS_H)
+		_words.custom_minimum_size = Vector2(maxf(64.0, CARD_W - IDLE_ICON - 24.0), WORDS_H)
 		_words.add_theme_font_size_override("font_size", 11)
 		_words.add_theme_color_override("font_color", Color("f0e6d8"))
 		_words.add_theme_color_override("font_outline_color", Color("100e0c"))
 		_words.add_theme_constant_override("outline_size", 3)
 		_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_col.add_child(_words)
-		_col.move_child(_words, _icon.get_index() + 1)
+		var host: Control = _hot_text_col if _hot_text_col != null else _col
+		host.add_child(_words)
 	if _words != null:
 		_words.text = _words_text
 		_words.visible = on
@@ -3098,15 +3157,23 @@ func show_formula(on: bool) -> void:
 	## Shrouded cards never show Shift equation — that would identify them.
 	if _shrouded:
 		_formula_on = false
+		_shift_detail = false
 		if _eq != null:
 			_eq.visible = false
 		_sync_shroud_vis()
+		_sync_hotbar_detail()
 		return
 	## Draft / soup showcase already shows Ability under the face glyphs.
 	## Hover / Shift must not inject a second text block (explainer) on top.
 	if on and has_showcase_ability():
 		on = false
 	_formula_on = on and _formula != ""
+	_shift_detail = on and not _showcase
+	## Horizontal hotbar: Shift/hover detail prefers the Ability body inside the card.
+	## Equation stays available as a fallback when Ability text is empty.
+	if not _showcase:
+		_sync_hotbar_detail()
+		return
 	if _eq == null:
 		return
 	_eq.text = "[center]%s[/center]" % _formula
@@ -3123,6 +3190,47 @@ func show_formula(on: bool) -> void:
 	if _mark != null:
 		var beside: bool = kind == "DEFEAT" and _shown.is_valid_int()
 		_mark.visible = (not _formula_on) and _mark.texture != null and (_shown == "" or beside)
+	_layout_atk_pip()
+	_layout_cube_stats()
+	_apply_glyph_vis()
+
+
+## Idle: sprite + title + face icons. Shift or hover: longer Ability/explainer inside the plate.
+func _sync_hotbar_detail() -> void:
+	if _showcase:
+		return
+	var want: bool = (_hot or _shift_detail or _formula_on) and not _shrouded
+	_detail_on = want
+	## Prefer Shift-level explainer when present; otherwise Ability. Both hover and Shift
+	## show this longer in-card body (Nathan 2026-12-24 hotbar sample).
+	var body: String = _formula if _formula.strip_edges() != "" else _ability_raw
+	if body.strip_edges() == "":
+		body = _ability_raw
+	var show_body: bool = want and body.strip_edges() != ""
+	if _ability != null:
+		if show_body:
+			_ability.text = body
+			GameFonts.dress_rtl(_ability, 12)
+			_ability.visible = true
+		else:
+			_ability.visible = false
+	## Face icons / live number hide while the detail body is up.
+	if _num_host != null:
+		_num_host.visible = not show_body
+	if _eq != null:
+		_eq.visible = false
+	var target_h: float = CARD_H_DETAIL if show_body else CARD_H
+	if absf(custom_minimum_size.y - target_h) > 0.5 or absf(custom_minimum_size.x - CARD_W) > 0.5:
+		custom_minimum_size = Vector2(CARD_W, target_h)
+		size = Vector2(CARD_W, target_h)
+	if show_body and _ability != null:
+		_ability.custom_minimum_size = Vector2(maxf(64.0, CARD_W - float(IDLE_PAD_SIDE * 2) - 4.0), 0)
+		_ability.size = Vector2(_ability.custom_minimum_size.x, 0)
+		reset_size()
+		var need: float = get_combined_minimum_size().y
+		if need > target_h + 0.5:
+			custom_minimum_size = Vector2(CARD_W, need)
+			size = Vector2(CARD_W, need)
 	_layout_atk_pip()
 	_layout_cube_stats()
 	_apply_glyph_vis()
@@ -3948,11 +4056,13 @@ func _on_in() -> void:
 	_hot = true
 	_apply_style(true)
 	_force_glint()
+	_sync_hotbar_detail()
 	hovered.emit()
 	if spent and not _toss_pick:
 		return
 	## Changing pivot while scaled shifts the Control on screen — only set it when we lift.
-	if not _hover_lift:
+	## Horizontal hotbar detail already grows the plate — skip scale lift so seats stay aligned.
+	if not _hover_lift or not _showcase:
 		return
 	## Pack cells pre-set pivot + rest_scale; resetting pivot here is what slid Boot out of its cell.
 	var pack_bump := float(get_meta("pack_hover_bump", 0.0)) if has_meta("pack_hover_bump") else 0.0
@@ -3982,7 +4092,8 @@ func _on_out() -> void:
 	_hot = false
 	_holding = false
 	_apply_style(false)
-	if _hover_lift:
+	_sync_hotbar_detail()
+	if _hover_lift and _showcase:
 		if _lift != null:
 			_lift.kill()
 		_lift = create_tween()
