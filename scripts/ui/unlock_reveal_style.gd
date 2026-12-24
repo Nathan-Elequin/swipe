@@ -1,0 +1,209 @@
+extends RefCounted
+## Shared Visual Picker chrome for New Unlocks (Items & Monsters / Biomes).
+## Heirloom Trunk (items), Looming Spotlight Stage (monsters), Portal Ignition (biomes).
+## Presentation only — no unlock math. Never shows the word "Tier".
+
+const COPY := preload("res://scripts/player_copy.gd")
+const RANKS := preload("res://scripts/ui/rank_colors.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const UX := preload("res://scripts/ux_style.gd")
+const FILTER := preload("res://scripts/cabin/journal_filter.gd")
+const KW := preload("res://scripts/keyword_defs.gd")
+const HEARTS := preload("res://scripts/ui/hearts.gd")
+
+const TRUNK_OPEN := "res://assets/dungeon/home/props/trunk_open.png"
+const ATK_ICON := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
+
+## Cabin warmth for the heirloom trunk panel.
+const TRUNK_WOOD := Color("3a2414")
+const TRUNK_WOOD_LIT := Color("5a3a24")
+const TRUNK_PAPER := Color("f0e6d8")
+const TRUNK_INK := Color("3a2414")
+const TRUNK_MUTED := Color("5a3a22")
+const TRUNK_GOLD := Color("c9a227")
+
+## Looming spotlight stage (monsters).
+const STAGE_VOID := Color("0a0810")
+const STAGE_INK := Color("f0e6d8")
+const STAGE_MUTED := Color("a89888")
+const STAGE_SPOT := Color(0.95, 0.82, 0.45, 0.22)
+
+## Portal Ignition cinemascope.
+const PORTAL_FRAME := Color("1a1014")
+const STIRRING_INK := Color("e6d7c4")
+
+
+static func item_rank_name(tier: int) -> String:
+	return COPY.item_rank_name(clampi(tier, 1, 3))
+
+
+static func monster_rank_name(tier: int) -> String:
+	return COPY.monster_rank_name(clampi(tier, 1, 3))
+
+
+static func metal(tier: int) -> Color:
+	return RANKS.metal(clampi(tier, 1, 3))
+
+
+static func trunk_panel_style(tier: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("2a1c14")
+	sb.border_color = metal(tier)
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	sb.shadow_color = Color(0.05, 0.02, 0.01, 0.55)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	return sb
+
+
+static func stage_panel_style(tier: int, boss: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("14101a")
+	sb.border_color = Color("c41e1e") if boss else metal(tier)
+	sb.set_border_width_all(5 if boss or tier >= 3 else 4)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	sb.shadow_color = Color(0.02, 0.0, 0.05, 0.7)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 6)
+	return sb
+
+
+static func rarity_badge(kind: String, tier: int) -> PanelContainer:
+	## Common / Uncommon / Rare or Minion / Elite / Boss — never "Tier".
+	var label_s := item_rank_name(tier) if kind == "item" else monster_rank_name(tier)
+	var rim: Color = metal(tier)
+	var wrap := PanelContainer.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(rim.r, rim.g, rim.b, 0.22)
+	sb.border_color = rim
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	wrap.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	lab.text = label_s
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_body(lab, 14, true)
+	lab.add_theme_color_override("font_color", rim.lightened(0.15))
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 3)
+	wrap.add_child(lab)
+	return wrap
+
+
+static func keyword_chips_bb(ability: String, for_item: bool = true) -> String:
+	var row := {"ability": ability}
+	var kids: Array = FILTER.keywords_in_row(row)
+	var pills: PackedStringArray = PackedStringArray()
+	for kid in kids:
+		var title: String = KW.title_of(str(kid))
+		var ink: String = UX.ALWAYS
+		match str(kid):
+			"attack":
+				ink = UX.ATK
+			"block":
+				ink = UX.BLK
+			"hp":
+				ink = UX.HP
+			"spin", "on_spin", "spin_me":
+				ink = UX.SPIN
+			"defeated":
+				ink = UX.VAR
+			"heal":
+				ink = UX.HEAL
+			_:
+				ink = UX.ALWAYS
+		pills.append(UX.chip_bbcode(title, str(kid), ink, false, true))
+	return "  ".join(pills)
+
+
+static func painted_ability(ability: String, for_item: bool = true) -> String:
+	var line := ability.strip_edges()
+	if line == "" or line == "---":
+		return ""
+	return UX.paint(line, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), for_item)
+
+
+static func make_ability_rtl(px: int = 16, ink: Color = TRUNK_INK) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rtl.add_theme_color_override("default_color", ink)
+	GAME_FONTS.dress_rtl(rtl, px)
+	return rtl
+
+
+static func fill_ability_block(rtl: RichTextLabel, ability: String, for_item: bool, chips_rtl: RichTextLabel = null) -> void:
+	var chips := keyword_chips_bb(ability, for_item)
+	if chips_rtl != null:
+		chips_rtl.bbcode_enabled = true
+		chips_rtl.text = chips
+		chips_rtl.visible = chips.strip_edges() != ""
+	rtl.bbcode_enabled = true
+	rtl.text = painted_ability(ability, for_item)
+
+
+static func trunk_texture() -> Texture2D:
+	if ResourceLoader.exists(TRUNK_OPEN):
+		return load(TRUNK_OPEN) as Texture2D
+	return null
+
+
+static func atk_texture() -> Texture2D:
+	if ResourceLoader.exists(ATK_ICON):
+		return load(ATK_ICON) as Texture2D
+	return null
+
+
+static func is_boss_id(card_id: String, tier: int) -> bool:
+	var id := card_id.to_lower()
+	return tier >= 3 or id in ["dragon", "slime_boss", "vampire"]
+
+
+## Draw a soft spotlight ellipse into a Control's `_draw` (caller supplies canvas).
+static func draw_spotlight(ci: CanvasItem, center: Vector2, reach: float, pulse: float = 0.5) -> void:
+	ci.draw_circle(center, reach, Color(STAGE_SPOT.r, STAGE_SPOT.g, STAGE_SPOT.b, 0.10 + 0.08 * pulse))
+	ci.draw_circle(center, reach * 0.55, Color(1.0, 0.92, 0.7, 0.08 + 0.06 * pulse))
+	ci.draw_arc(center, reach * 0.9, 0, TAU, 64, Color(0.91, 0.72, 0.32, 0.18 + 0.1 * pulse), 2.5, true)
+
+
+## Widescreen portal frame glow for biome ignition.
+static func draw_portal_glow(ci: CanvasItem, rect: Rect2, tint: Color, pulse: float = 0.5) -> void:
+	var edge := Color(tint.r, tint.g, tint.b, 0.35 + 0.15 * pulse)
+	ci.draw_rect(rect.grow(10.0), Color(tint.r, tint.g, tint.b, 0.08 + 0.04 * pulse), true)
+	ci.draw_rect(rect, Color(0.05, 0.03, 0.04, 0.85), true)
+	## Embers along the letterbox bars.
+	var bar_h: float = maxf(36.0, rect.size.y * 0.08)
+	ci.draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, bar_h), Color(0, 0, 0, 0.92), true)
+	ci.draw_rect(Rect2(rect.position.x, rect.end.y - bar_h, rect.size.x, bar_h), Color(0, 0, 0, 0.92), true)
+	ci.draw_rect(Rect2(rect.position.x, rect.position.y + bar_h - 2.0, rect.size.x, 3.0), edge, true)
+	ci.draw_rect(Rect2(rect.position.x, rect.end.y - bar_h - 1.0, rect.size.x, 3.0), edge, true)
+
+
+static func stirring_title() -> String:
+	## Nathan's locked Visual Picker phrase for the biome forecast strip.
+	return COPY.text("will.reveal.stirring_next", "Stirring Next")
+
+
+static func stirring_hint() -> String:
+	return COPY.text(
+		"will.reveal.stirring_hint",
+		"Threats the Will may reveal next — anywhere in the mountain, not only this place."
+	)

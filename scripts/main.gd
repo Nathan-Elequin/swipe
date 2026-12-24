@@ -12749,7 +12749,38 @@ func _will_progress_at(shown_i: int) -> Dictionary:
 				area_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(plan[j]["opens"]))
 				left = j - shown_i
 				break
-	return {"n": n, "total": plan.size(), "left": left, "area": area_name, "gold_now": left == 0}
+	## Stirring Next: upcoming unlock-track monsters (global Will track — not biome-local).
+	var stirring: Array = _will_stirring_forecast(shown_i)
+	return {
+		"n": n,
+		"total": plan.size(),
+		"left": left,
+		"area": area_name,
+		"gold_now": left == 0,
+		"stirring": stirring,
+	}
+
+
+## Next few unrevealed Will monsters after `shown_i` — honest global forecast for Portal Ignition.
+func _will_stirring_forecast(shown_i: int, limit: int = 6) -> Array:
+	var plan: Array = _will_plan()
+	var out: Array = []
+	var seen := {}
+	for j in range(maxi(0, shown_i + 1), plan.size()):
+		if out.size() >= limit:
+			break
+		for id in plan[j].get("monsters", []):
+			var sid := str(id)
+			if sid == "" or seen.has(sid):
+				continue
+			seen[sid] = true
+			var b: Dictionary = _monster_brief(sid)
+			if b.is_empty():
+				continue
+			out.append(b)
+			if out.size() >= limit:
+				break
+	return out
 
 
 func _will_show_notch(notch: Dictionary) -> void:
@@ -12761,7 +12792,16 @@ func _will_show_notch(notch: Dictionary) -> void:
 	for id in notch["items"]:
 		var card: Dictionary = items_by_id.get(str(id), {})
 		var item_name: String = _title_case(str(card.get("name", id)))
-		cards.append({"kind": "item", "name": item_name, "line": str(card.get("ability", "")), "tex": tex_by_item.get(str(id), null), "rank": int(card.get("tier", 1)), "node": _will_item_card(str(id))})
+		cards.append({
+			"kind": "item",
+			"id": str(id),
+			"name": item_name,
+			"line": str(card.get("ability", "")),
+			"tex": tex_by_item.get(str(id), null),
+			"rank": int(card.get("tier", 1)),
+			"call": str(card.get("call_name", "")).strip_edges(),
+			"node": _will_item_card(str(id)),
+		})
 		names["item"].append(item_name)
 	for id in notch["monsters"]:
 		var b: Dictionary = _monster_brief(str(id))
@@ -12769,6 +12809,7 @@ func _will_show_notch(notch: Dictionary) -> void:
 			continue
 		b["line"] = str(monsters_by_id[str(id)].get("ability", b["line"])).trim_prefix("---")
 		b["kind"] = "monster"
+		b["call"] = str(monsters_by_id[str(id)].get("call_name", "")).strip_edges()
 		cards.append(b)
 		names["boss" if int(b["rank"]) >= MOMENT_RULES.BOSS_RANK else "monster"].append(b["name"])
 	var where: PackedStringArray = []
