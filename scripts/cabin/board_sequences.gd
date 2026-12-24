@@ -625,15 +625,58 @@ func _build_portal_reveal_ctx(
 		fill_vars,
 		"Find {quota} unique things for {cabinet}. That opens the way to {next}."
 	)
+	## Stirring Next: upcoming unlock-track threats (global — not falsely biome-local).
+	var stirring: Array = _stirring_forecast(rules, state, next_id)
 	return {
 		"biome_id": next_id,
 		"biome_name": next_name,
+		"biome_slug": slug,
+		"slug": slug,
 		"count": count,
 		"quota": quota,
 		"progress": "%d/%d" % [count, quota],
 		"reminder": reminder,
 		"reminder_key": reminder_key,
+		"stirring": stirring,
 	}
+
+
+## Upcoming monsters from later pools / Will notches — honest global forecast.
+func _stirring_forecast(rules: Dictionary, state: Dictionary, just_opened: String, limit: int = 6) -> Array:
+	var out: Array = []
+	if main_ref == null:
+		return out
+	## Prefer Grandpa's Will upcoming track when Will is on.
+	if main_ref.has_method("_will_stirring_forecast") and main_ref.has_method("_will_on") and main_ref._will_on():
+		var shown_i: int = int(main_ref._will_now().get("shown", 0)) - 1
+		return main_ref._will_stirring_forecast(maxi(0, shown_i), limit)
+	## Cabin cabinets (Will off): silhouettes from later biome pools, labeled as mountain-wide.
+	var biomes: Array = SHELL.biomes_of(rules)
+	var passed := false
+	for biome in biomes:
+		var bid := str(biome.get("id", ""))
+		if bid == just_opened:
+			passed = true
+			continue
+		if not passed:
+			continue
+		if main_ref.has_method("bucket_reveal_for"):
+			var bucket_n: int = _bucket_for_next_biome(bid, -1)
+			if bucket_n <= 0:
+				continue
+			for entry in main_ref.bucket_reveal_for(bucket_n):
+				if str(entry.get("kind", "")) != "Foe":
+					continue
+				out.append({
+					"id": str(entry.get("id", "")),
+					"name": str(entry.get("name", "")),
+					"tex": entry.get("tex", null),
+					"rank": int(entry.get("tier", 1)),
+					"tier": int(entry.get("tier", 1)),
+				})
+				if out.size() >= limit:
+					return out
+	return out
 
 
 ## Always land in the trophy hall. Remember focus_pool for a later manual map open.

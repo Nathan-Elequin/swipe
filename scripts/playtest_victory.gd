@@ -2,6 +2,8 @@ extends ColorRect
 ## Playtest BIG-tier victory screen (slice 4).
 ## Celebratory code card + the same rating / prompts / Send as the offramp.
 ## Compact re-view mode: code + Copy + Discord only.
+## Visual: Dungeon Postcard chrome — Crimson Pro on the key title, Nunito elsewhere.
+## Victory-code generation and claim payloads are unchanged.
 
 signal send_wanted(payload: Dictionary)
 signal action_wanted(action: String) ## keep | done | skip | close_code
@@ -14,6 +16,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const FOLLOW := preload("res://scripts/ui/follow_itch.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 ## Polish: shared pop-up look (wood-framed parchment + plank buttons). Colours only, no copy change.
 const INK := Color("3a2414")
 const INK_SOFT := Color("6b4a2c")
@@ -39,7 +42,7 @@ const COL_RATE_ON := Color("f7d58c")
 const COL_RATE_OFF := Color("30261a")
 const COL_CODE_BG := Color("100e0c")
 
-const PANEL_W := 760.0
+const PANEL_W := 820.0
 
 var _mode: String = "full" ## full | thanks | code
 var _code: String = ""
@@ -395,11 +398,8 @@ func _build() -> void:
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.add_theme_font_size_override("font_size", 32)
-	## Wave 2 Priority 1: pop-up title in Nunito Bold (sans).
-	const TITLE_FONT := "res://assets/ui/fonts/Nunito-Bold.ttf"
-	if ResourceLoader.exists(TITLE_FONT):
-		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	## Dungeon Postcard: Crimson Pro Bold for the key victory title only.
+	GameFonts.dress_card_title(_title, 34)
 	_title.add_theme_color_override("font_color", INK_GOLD)
 	_title.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_title.add_theme_constant_override("outline_size", 0)
@@ -440,7 +440,7 @@ func _build() -> void:
 
 	_code_label = Label.new()
 	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_code_label.add_theme_font_size_override("font_size", 36)
+	GameFonts.dress_title(_code_label, 36)
 	_code_label.add_theme_color_override("font_color", INK_GOLD)
 	_code_label.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_code_label.add_theme_constant_override("outline_size", 0)
@@ -582,14 +582,14 @@ func _build() -> void:
 	var cc_title := Label.new()
 	cc_title.name = "CodeCardTitle"
 	cc_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cc_title.add_theme_font_size_override("font_size", 24)
+	GameFonts.dress_card_title(cc_title, 26)
 	cc_title.add_theme_color_override("font_color", INK_GOLD)
 	cc_title.text = COPY.text("playtest.victory.code_card_title", "Your victory code")
 	_code_card.add_child(cc_title)
 
 	_code_compact = Label.new()
 	_code_compact.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_code_compact.add_theme_font_size_override("font_size", 32)
+	GameFonts.dress_title(_code_compact, 32)
 	_code_compact.add_theme_color_override("font_color", INK_GOLD)
 	_code_card.add_child(_code_compact)
 

@@ -2,8 +2,9 @@ extends Control
 ## Own screen after a dungeon ends, before the next one is seated.
 ## The wheel, hand, and inspect panel stay hidden while this is up.
 ## Hover opens the same fight callout as the wheel and the hotbar.
-## Wave 1 + Wave 2 redesign: one dramatic headline, large Items/Monsters
-## headers, draft-styled item cards, and distinct monster plaques with HP/ATK.
+## Visual Picker (Dec 24 2026): Heirloom Trunk items + Looming Spotlight monsters.
+## Portal unlocks: Portal Ignition cinemascope framing + Stirring Next forecast.
+## Never shows the word "Tier". Presentation only — unlock math unchanged.
 
 signal finished
 signal card_hovered(kind: String, card_id: String, slot: Control)
@@ -14,16 +15,18 @@ const RANKS := preload("res://scripts/ui/rank_colors.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const HEARTS := preload("res://scripts/ui/hearts.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const STYLE := preload("res://scripts/ui/unlock_reveal_style.gd")
+const VIS := preload("res://scripts/cabin/portal_visuals.gd")
 const ATK_ICON := "res://assets/ui/icons/atk_burst.png"
 const ATK_ICON_ALT := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
-## Boss-tier monster rim — crimson, distinct from item Rare gold.
+## Boss monster rim — crimson, distinct from item Rare gold.
 const MONSTER_BOSS := Color("c41e1e")
 const HEADLINE := "The dungeon grows more dangerous."
 ## Monster plaque height/width vs tile width (items use ITEM_H_RATIO).
 const MONSTER_H_RATIO := 1.55
 const ITEM_H_RATIO := 1.22
-## Progressive plaque scale by tier relative to Tier 1 (Nathan: size by tier).
-## Tier 2 ~1.18×, Tier 3 / bosses ~1.38× — readable step-up without crowding.
+## Progressive plaque scale by rank relative to Minion (Nathan: size by rank).
+## Elite ~1.18×, Boss ~1.38× — readable step-up without crowding.
 const MONSTER_TIER_SCALE := [1.0, 1.18, 1.38]
 
 var sfx = null
@@ -38,9 +41,15 @@ var _loot_head
 var _foe_head
 var _loot_grids: Array = []
 var _foe_grids: Array = []
+var _loot_side: Control = null
+var _foe_side: Control = null
+var _stirring: Control = null
+var _stirring_row: HBoxContainer = null
 var _next: Button
 ## Slice 5 portal context last applied (selftests / spies).
 var last_portal_ctx: Dictionary = {}
+var _portal_mode: bool = false
+var _portal_tint: Color = Color("e8b84a")
 var _art = null
 var _anim_slots: Array = []
 
@@ -77,17 +86,32 @@ func _draw() -> void:
 	var c: Vector2 = s * 0.5
 	var pulse: float = 0.5 + 0.5 * sin(_t * 1.3)
 	var reach: float = minf(s.x, s.y)
-	draw_circle(c + Vector2(0, -40), reach * 0.55, Color(0.16, 0.10, 0.05, 0.22 + 0.06 * pulse))
-	draw_arc(c + Vector2(0, -20), reach * 0.46, 0, TAU, 128, Color(0.91, 0.72, 0.32, 0.16 + 0.1 * pulse), 3.0, true)
-	draw_arc(c + Vector2(0, -20), reach * 0.34, 0, TAU, 96, Color(0.91, 0.76, 0.4, 0.07), 1.5, true)
-	var shaft := Color(0.95, 0.82, 0.45, 0.035 + 0.02 * pulse)
-	draw_rect(Rect2(s.x * 0.5 - 90.0, 0, 180, s.y * 0.42), shaft, true)
-	for i in range(18):
-		var p: float = fmod(_t * 0.08 + float(i) * 0.137, 1.0)
-		var x: float = fmod(float(i) * 97.0 + _t * 18.0, s.x)
-		var y: float = s.y * (1.0 - p)
-		var a: float = sin(p * PI) * 0.45
-		draw_circle(Vector2(x, y), 1.6, Color(0.95, 0.84, 0.5, a))
+	if _portal_mode:
+		## Portal Ignition: biome-tinted embers + widescreen wash.
+		var tint: Color = _portal_tint
+		draw_circle(c + Vector2(0, -60), reach * 0.62, Color(tint.r, tint.g, tint.b, 0.14 + 0.06 * pulse))
+		draw_arc(c + Vector2(0, -30), reach * 0.48, 0, TAU, 128, Color(tint.r, tint.g, tint.b, 0.22 + 0.1 * pulse), 3.5, true)
+		var bar_h: float = maxf(28.0, s.y * 0.04)
+		draw_rect(Rect2(0, 0, s.x, bar_h), Color(0, 0, 0, 0.88), true)
+		draw_rect(Rect2(0, s.y - bar_h, s.x, bar_h), Color(0, 0, 0, 0.88), true)
+		draw_rect(Rect2(0, bar_h - 2.0, s.x, 3.0), Color(tint.r, tint.g, tint.b, 0.4 + 0.15 * pulse), true)
+		draw_rect(Rect2(0, s.y - bar_h - 1.0, s.x, 3.0), Color(tint.r, tint.g, tint.b, 0.4 + 0.15 * pulse), true)
+		for i in range(22):
+			var p: float = fmod(_t * 0.1 + float(i) * 0.11, 1.0)
+			var x: float = fmod(float(i) * 113.0 + _t * 28.0, s.x)
+			var y: float = s.y * (1.0 - p)
+			draw_circle(Vector2(x, y), 1.8, Color(tint.r, tint.g, tint.b, sin(p * PI) * 0.5))
+	else:
+		draw_circle(c + Vector2(0, -40), reach * 0.55, Color(0.16, 0.10, 0.05, 0.22 + 0.06 * pulse))
+		draw_arc(c + Vector2(0, -20), reach * 0.46, 0, TAU, 128, Color(0.91, 0.72, 0.32, 0.16 + 0.1 * pulse), 3.0, true)
+		draw_arc(c + Vector2(0, -20), reach * 0.34, 0, TAU, 96, Color(0.91, 0.76, 0.4, 0.07), 1.5, true)
+		var shaft := Color(0.95, 0.82, 0.45, 0.035 + 0.02 * pulse)
+		draw_rect(Rect2(s.x * 0.5 - 90.0, 0, 180, s.y * 0.42), shaft, true)
+		for i in range(18):
+			var p2: float = fmod(_t * 0.08 + float(i) * 0.137, 1.0)
+			var x2: float = fmod(float(i) * 97.0 + _t * 18.0, s.x)
+			var y2: float = s.y * (1.0 - p2)
+			draw_circle(Vector2(x2, y2), 1.6, Color(0.95, 0.84, 0.5, sin(p2 * PI) * 0.45))
 
 
 func _build() -> void:
@@ -142,8 +166,9 @@ func _build() -> void:
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	halves.add_theme_constant_override("separation", 28)
 	col.add_child(halves)
-	var loot_side := _half()
+	var loot_side := _half(true)
 	halves.add_child(loot_side["side"])
+	_loot_side = loot_side["side"]
 	_loot_head = loot_side["head"]
 	_loot_head.set_plain(COPY.text("bucket.loot", "Items"))
 	_loot_grids = loot_side["grids"]
@@ -153,11 +178,39 @@ func _build() -> void:
 	split.color = Color(0.91, 0.72, 0.32, 0.22)
 	split.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	halves.add_child(split)
-	var foe_side := _half()
+	var foe_side := _half(false)
 	halves.add_child(foe_side["side"])
+	_foe_side = foe_side["side"]
 	_foe_head = foe_side["head"]
 	_foe_head.set_plain(COPY.text("bucket.foes", "Monsters"))
 	_foe_grids = foe_side["grids"]
+
+	## Stirring Next strip (Portal Ignition only — filled when portal_ctx has stirring).
+	_stirring = VBoxContainer.new()
+	_stirring.visible = false
+	_stirring.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stirring.add_theme_constant_override("separation", 4)
+	var stir_head := Label.new()
+	stir_head.name = "StirringTitle"
+	stir_head.text = STYLE.stirring_title()
+	stir_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_card_title(stir_head, 28)
+	stir_head.add_theme_color_override("font_color", Color("ffe2a0"))
+	stir_head.add_theme_color_override("font_outline_color", Color("1a0c06"))
+	stir_head.add_theme_constant_override("outline_size", 8)
+	_stirring.add_child(stir_head)
+	var stir_hint := Label.new()
+	stir_hint.text = STYLE.stirring_hint()
+	stir_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stir_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GAME_FONTS.dress_body(stir_hint, 14, true)
+	stir_hint.add_theme_color_override("font_color", STYLE.STIRRING_INK)
+	_stirring.add_child(stir_hint)
+	_stirring_row = HBoxContainer.new()
+	_stirring_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stirring_row.add_theme_constant_override("separation", 12)
+	_stirring.add_child(_stirring_row)
+	col.add_child(_stirring)
 
 	var bar := CenterContainer.new()
 	col.add_child(bar)
@@ -206,24 +259,57 @@ func _section(text: String) -> Control:
 	return l
 
 
-func _half() -> Dictionary:
+func _half(trunk: bool) -> Dictionary:
+	## Outer panel: Heirloom Trunk warmth (items) or Spotlight Stage void (monsters).
+	var shell := PanelContainer.new()
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shell_sb := StyleBoxFlat.new()
+	if trunk:
+		shell_sb.bg_color = Color("1c1410")
+		shell_sb.border_color = Color("8a5a28")
+	else:
+		shell_sb.bg_color = Color("100e16")
+		shell_sb.border_color = Color("6a3038")
+	shell_sb.set_border_width_all(3)
+	shell_sb.set_corner_radius_all(12)
+	shell_sb.content_margin_left = 10
+	shell_sb.content_margin_right = 10
+	shell_sb.content_margin_top = 8
+	shell_sb.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel", shell_sb)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(side)
 	var head := _section("")
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_child(head)
-	## Gold plaque underline under Items / Monsters.
+	## Gold / iron plaque underline under Items / Monsters.
 	var rule_host := CenterContainer.new()
 	rule_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(160, 3)
-	rule.color = Color(0.91, 0.72, 0.32, 0.9)
+	rule.color = Color(0.91, 0.72, 0.32, 0.9) if trunk else Color(0.75, 0.35, 0.38, 0.9)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule_host.add_child(rule)
 	side.add_child(rule_host)
+	if trunk:
+		var trunk_art := TextureRect.new()
+		trunk_art.texture = STYLE.trunk_texture()
+		trunk_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		trunk_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		trunk_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		trunk_art.custom_minimum_size = Vector2(64, 40)
+		trunk_art.modulate = Color(1, 1, 1, 0.7)
+		trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var trunk_host := CenterContainer.new()
+		trunk_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		trunk_host.add_child(trunk_art)
+		side.add_child(trunk_host)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -241,7 +327,7 @@ func _half() -> Dictionary:
 		band.add_child(_center(grid))
 		stack.add_child(band)
 		grids.append(grid)
-	return {"side": side, "head": head, "grids": grids}
+	return {"side": shell, "head": head, "grids": grids}
 
 
 func _row() -> GridContainer:
@@ -291,17 +377,25 @@ func force_continue() -> void:
 	_go = true
 
 
-## Slice 5: portal unlock plate — biome name, live cabinet count, grandfather reminder.
-## Tutorial / plain bucket reveal: one dramatic headline, no wordy subtitle.
+## Slice 5 / Portal Ignition: biome name, live cabinet count, grandfather reminder,
+## Stirring Next forecast. Tutorial / plain bucket reveal: one dramatic headline.
 func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
+	_portal_mode = not portal_ctx.is_empty()
 	if portal_ctx.is_empty():
 		_title.text = COPY.text("bucket.title", HEADLINE)
 		_hide_sub()
 		if _cabinet_progress != null:
 			_cabinet_progress.visible = false
 			_cabinet_progress.set_plain("")
+		_clear_stirring()
 		return
 	var biome_name := str(portal_ctx.get("biome_name", "")).strip_edges()
+	var slug := str(portal_ctx.get("biome_slug", portal_ctx.get("slug", ""))).strip_edges()
+	if slug != "":
+		var look: Dictionary = VIS.resolve(slug)
+		_portal_tint = look.get("tint", Color("e8b84a"))
+		if _portal_tint.is_equal_approx(Color.WHITE):
+			_portal_tint = Color("e8b84a")
 	if biome_name != "":
 		_title.text = biome_name
 	else:
@@ -321,6 +415,62 @@ func _apply_portal_ctx(portal_ctx: Dictionary) -> void:
 		else:
 			_cabinet_progress.set_plain("")
 			_cabinet_progress.visible = false
+	_fill_stirring(portal_ctx.get("stirring", []))
+
+
+func _clear_stirring() -> void:
+	if _stirring != null:
+		_stirring.visible = false
+	if _stirring_row != null:
+		for c in _stirring_row.get_children():
+			_stirring_row.remove_child(c)
+			c.free()
+
+
+func _fill_stirring(cards: Variant) -> void:
+	_clear_stirring()
+	if _stirring == null or _stirring_row == null:
+		return
+	if typeof(cards) != TYPE_ARRAY or (cards as Array).is_empty():
+		return
+	_stirring.visible = true
+	for c in cards:
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		var wrap := PanelContainer.new()
+		wrap.custom_minimum_size = Vector2(96, 72)
+		wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1a1218")
+		sb.border_color = RANKS.metal(clampi(int(c.get("tier", c.get("rank", 1))), 1, 3))
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		wrap.add_theme_stylebox_override("panel", sb)
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		wrap.add_child(col)
+		var pic := TextureRect.new()
+		pic.texture = c.get("tex", null) as Texture2D
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.custom_minimum_size = Vector2(40, 40)
+		pic.modulate = Color(0.12, 0.1, 0.08, 1.0)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(pic)
+		var nm := Label.new()
+		nm.text = str(c.get("name", "?"))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		GAME_FONTS.dress_body(nm, 11, true)
+		nm.add_theme_color_override("font_color", Color("e6d7c4"))
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(nm)
+		_stirring_row.add_child(wrap)
 
 
 func _hide_sub() -> void:
@@ -394,6 +544,14 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 			loot.append(entry)
 	_loot_head.visible = not loot.is_empty()
 	_foe_head.visible = not foes.is_empty()
+	if _loot_side != null:
+		_loot_side.visible = not loot.is_empty() or foes.is_empty()
+	if _foe_side != null:
+		_foe_side.visible = not foes.is_empty() or loot.is_empty()
+	if loot.is_empty() and not foes.is_empty() and _loot_side != null:
+		_loot_side.visible = false
+	if foes.is_empty() and not loot.is_empty() and _foe_side != null:
+		_foe_side.visible = false
 	_anim_slots.clear()
 	var cards: Array = []
 	cards.append_array(_fill_tiers(_loot_grids, loot, bucket_n))
@@ -433,7 +591,7 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 		tw.chain().tween_property(slot, "scale", Vector2.ONE, 0.08)
 		if not _card_is_revealed(slot):
 			tex_rect.modulate = Color(0.04, 0.03, 0.025, 1)
-		## Names + monster HP/Attack readable after each tile lands (Wave 2 at-a-glance).
+		## Names + chips + monster HP/Attack readable after each tile lands.
 		var fade := create_tween()
 		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		fade.set_parallel(true)
@@ -441,6 +599,12 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 			fade.tween_property(card["name"], "modulate:a", 1.0, 0.18)
 		if slot.has_meta("stats"):
 			fade.tween_property(slot.get_meta("stats"), "modulate:a", 1.0, 0.18)
+		if slot.has_meta("chips"):
+			fade.tween_property(slot.get_meta("chips"), "modulate:a", 1.0, 0.18)
+		if slot.has_meta("panel"):
+			var panel = slot.get_meta("panel")
+			if panel != null and panel.has_meta("call_lab"):
+				fade.tween_property(panel.get_meta("call_lab"), "modulate:a", 1.0, 0.18)
 		## Flip silhouette to color as the card lands so rarity reads immediately.
 		fade.tween_property(tex_rect, "modulate", Color.WHITE, 0.2)
 		_mark_revealed(slot.get_meta("panel") if slot.has_meta("panel") else null)
@@ -587,9 +751,10 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if extra:
 		slot.modulate = Color(0.78, 0.78, 0.78, 1)
+	## Heirloom Trunk relic: rarity metal rim (Common copper / Uncommon silver / Rare gold).
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill
-	sb.border_color = metal.darkened(0.15)
+	sb.border_color = metal
 	sb.set_border_width_all(4)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 6
@@ -604,10 +769,14 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	slot.set_meta("fill", fill)
 
 	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 4)
+	inner.add_theme_constant_override("separation", 3)
 	inner.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(inner)
+
+	## Common / Uncommon / Rare badge — never "Tier".
+	var badge := STYLE.rarity_badge("item", tier)
+	inner.add_child(badge)
 
 	var tex_rect := TextureRect.new()
 	tex_rect.texture = entry.get("tex", null)
@@ -633,21 +802,18 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	name.add_theme_constant_override("outline_size", 4)
 	name.modulate.a = 0.0
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	GAME_FONTS.dress_body(name, 13, true)
+	## Key item title — Crimson Pro Bold.
+	GAME_FONTS.dress_card_title(name, 13)
 	inner.add_child(name)
 
-	## Tiny rarity pip row under the name (1 / 2 / 3).
-	var pips := HBoxContainer.new()
-	pips.alignment = BoxContainer.ALIGNMENT_CENTER
-	pips.add_theme_constant_override("separation", 3)
-	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in range(tier):
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(8, 8)
-		pip.color = metal
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pips.add_child(pip)
-	inner.add_child(pips)
+	## Crisp ability summary with Option B keyword chips (compact).
+	var ability := str(entry.get("ability", "")).strip_edges()
+	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
+	chips.custom_minimum_size = Vector2(72, 22)
+	chips.modulate.a = 0.0
+	chips.text = STYLE.keyword_chips_bb(ability, true)
+	chips.visible = chips.text.strip_edges() != ""
+	inner.add_child(chips)
 
 	var wrap := Control.new()
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -658,6 +824,7 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	wrap.set_meta("panel", slot)
 	wrap.set_meta("tex", tex_rect)
 	wrap.set_meta("name", name)
+	wrap.set_meta("chips", chips)
 	wrap.set_meta("extra", extra)
 	wrap.set_meta("card_kind", "item")
 	wrap.set_meta("tier", tier)
@@ -673,7 +840,7 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	var card_id := str(entry.get("id", ""))
 	var metal: Color = _monster_rim(tier, card_id)
 	var slot := PanelContainer.new()
-	## Taller plaque — distinct from square item cards.
+	## Spotlight Stage plaque — taller than Heirloom Trunk relics.
 	slot.custom_minimum_size = Vector2(88, 148)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if extra:
@@ -699,6 +866,10 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(inner)
 
+	## Minion / Elite / Boss badge — never "Tier".
+	var badge := STYLE.rarity_badge("monster", tier)
+	inner.add_child(badge)
+
 	var name := Label.new()
 	name.text = str(entry.get("name", ""))
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -711,8 +882,23 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	name.add_theme_constant_override("outline_size", 4)
 	name.modulate.a = 0.0
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	GAME_FONTS.dress_title(name, 13)
+	## Key monster title — Crimson Pro Bold.
+	GAME_FONTS.dress_card_title(name, 13)
 	inner.add_child(name)
+
+	var call := str(entry.get("call", "")).strip_edges()
+	if call != "":
+		var call_lab := Label.new()
+		call_lab.text = call
+		call_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		call_lab.clip_text = true
+		call_lab.custom_minimum_size = Vector2(72, 16)
+		GAME_FONTS.dress_body(call_lab, 11, true)
+		call_lab.add_theme_color_override("font_color", Color("e8c36a"))
+		call_lab.modulate.a = 0.0
+		call_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(call_lab)
+		slot.set_meta("call_lab", call_lab)
 
 	var plate := PanelContainer.new()
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -736,6 +922,15 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	tex_rect.modulate = Color(0, 0, 0, 1)
 	plate.add_child(tex_rect)
 
+	## Ability chips under the portrait for a pronounced scan.
+	var ability := str(entry.get("ability", "")).strip_edges()
+	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
+	chips.custom_minimum_size = Vector2(72, 20)
+	chips.modulate.a = 0.0
+	chips.text = STYLE.keyword_chips_bb(ability, false)
+	chips.visible = chips.text.strip_edges() != ""
+	inner.add_child(chips)
+
 	var stats := HBoxContainer.new()
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats.add_theme_constant_override("separation", 8)
@@ -758,6 +953,7 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	wrap.set_meta("tex", tex_rect)
 	wrap.set_meta("name", name)
 	wrap.set_meta("stats", stats)
+	wrap.set_meta("chips", chips)
 	wrap.set_meta("extra", extra)
 	wrap.set_meta("card_kind", "monster")
 	wrap.set_meta("tier", tier)
@@ -875,6 +1071,12 @@ func _on_card_enter(slot: PanelContainer, tex_rect: TextureRect, name: Label, en
 	if wrap != null and wrap.has_meta("stats"):
 		var stats: CanvasItem = wrap.get_meta("stats")
 		tw.tween_property(stats, "modulate:a", 1.0, 0.14)
+	if wrap != null and wrap.has_meta("chips"):
+		var chips: CanvasItem = wrap.get_meta("chips")
+		tw.tween_property(chips, "modulate:a", 1.0, 0.14)
+	if slot.has_meta("call_lab"):
+		var call_lab: CanvasItem = slot.get_meta("call_lab")
+		tw.tween_property(call_lab, "modulate:a", 1.0, 0.14)
 	slot.pivot_offset = slot.size * 0.5
 	var pop := create_tween()
 	pop.tween_property(slot, "scale", Vector2(1.07, 1.07), 0.08)

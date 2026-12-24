@@ -1,13 +1,10 @@
 extends "res://scripts/ui/parchment_card.gd"
-## The unlock screen: one notch of Grandpa's Will, shown as pages.
-## Items first, then monsters, then a Locations celebration on a gold notch.
-## Each card starts as a dark shape that swells, bursts, flips open and shines.
-## A gold notch's last page fills the back with the area picture, stamps a gold seal,
-## plays a music cue and throws particles.
+## New Unlocks — Visual Picker (locked Dec 24 2026).
+## Items & Monsters: 2-panel split — Heirloom Trunk (left) + Looming Spotlight Stage (right).
+## Biomes: Portal Ignition Cinemascope with a "Stirring Next" forecast strip.
+## Mechanics / unlock math stay in will_rules + main. This screen draws.
 ##
-## It has its own solid back, so nothing from the fight or the rest room shows through.
-## A click, Space or Enter first hurries the current page, then goes to the next page,
-## then closes it. Pointing at a monster (or Tab) reads its ability.
+## Click / Space / Enter first hurries the current page, then advances, then closes.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
@@ -16,23 +13,19 @@ const STRIP := preload("res://scripts/ui/will_strip.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const RANKS := preload("res://scripts/ui/rank_colors.gd")
 const HEARTS := preload("res://scripts/ui/hearts.gd")
+const STYLE := preload("res://scripts/ui/unlock_reveal_style.gd")
 const STAR := "res://assets/ui/hud/new_star.png"
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 
 const VIEW := Vector2(1680, 1040)
-## Item cards are the draft's own plate; monster cards stand the same size beside them.
-const TILE := Vector2(236, 400)
-const GAP := 24.0
-const CARDS_Y := 306.0
-## A few cards stand larger; a full table of six is shown at its own size.
-const FEW := 4
-const FEW_SCALE := 1.2
-## One card's swell, burst and rest, in seconds.
-const SWELL_S := 0.62
-const REST_S := 0.55
-const FLIP_S := 0.13
-## Items / Monsters headings: larger than the old 46 px combined row.
-const HEAD_PX := 60
+## Compact relic / stage cards inside each half.
+const TILE := Vector2(300, 420)
+const GAP := 18.0
+const PANEL_Y := 210.0
+const SWELL_S := 0.55
+const REST_S := 0.45
+const FLIP_S := 0.12
+const HEAD_PX := 42
 
 var _back: Backdrop
 var _row: Control
@@ -41,11 +34,14 @@ var _fx: BurstFx
 var _banner: TextureRect
 var _seal: TextureRect
 var _btn: Button
-## Counts the notches shown, so a closed one stops playing.
+var _trunk_panel: PanelContainer
+var _stage_panel: PanelContainer
+var _stirring: Control
+var _portal_frame: Control
 var _showing: int = 0
 var _revealing: bool = false
-var _slots: Array = [] ## the holders in _row, in the order they open
-var _pages: Array = [] ## [{kind, cards}]
+var _slots: Array = []
+var _pages: Array = []
 var _page_i: int = 0
 var _awaiting_next: bool = false
 var _want_next: bool = false
@@ -54,15 +50,14 @@ var _area: Dictionary = {}
 var _where: String = ""
 var _progress: Dictionary = {}
 var _page_cards: Array = []
+var _stirring_cards: Array = []
 
 
 func setup() -> void:
 	if _built:
 		return
 	build_card("WillRevealCard", VIEW)
-	## Opt-in for key_scan.blocking_root() — Grandpa's Will notch reveal is a real modal.
 	add_to_group("key_modal")
-	## The parchment's paper is not used here: this screen has its own back.
 	_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.get_child(0).visible = false
@@ -78,23 +73,27 @@ func setup() -> void:
 	_panel.add_child(stage)
 	_banner = TextureRect.new()
 	_banner.name = "AreaPicture"
-	_banner.position = Vector2(140, 0)
-	_banner.size = Vector2(1400, 250)
+	_banner.position = Vector2(140, 120)
+	_banner.size = Vector2(1400, 520)
 	_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.modulate = Color(0.62, 0.62, 0.62)
+	_banner.modulate = Color(0.85, 0.85, 0.85)
 	stage.add_child(_banner)
-	## The parchment's title and foot, moved onto this stage at this screen's size.
+	_portal_frame = PortalFrame.new()
+	_portal_frame.name = "PortalFrame"
+	_portal_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_portal_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portal_frame.visible = false
+	stage.add_child(_portal_frame)
 	_title.get_parent().remove_child(_title)
 	stage.add_child(_title)
-	## Key unlock title — Crimson Pro Bold.
-	GAME_FONTS.dress_card_title(_title, 64)
+	GAME_FONTS.dress_card_title(_title, 58)
 	_title.add_theme_color_override("font_color", Color("ffe2a0"))
 	_title.add_theme_color_override("font_outline_color", Color("1a0c06"))
 	_title.add_theme_constant_override("outline_size", 12)
-	_title.position = Vector2(90, 66)
-	_title.size = Vector2(1500, 96)
+	_title.position = Vector2(90, 48)
+	_title.size = Vector2(1500, 88)
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_heads = Control.new()
 	_heads.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,6 +102,11 @@ func setup() -> void:
 	_row.name = "Cards"
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_row)
+	_stirring = Control.new()
+	_stirring.name = "StirringNext"
+	_stirring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stirring.visible = false
+	stage.add_child(_stirring)
 	_seal = TextureRect.new()
 	_seal.texture = STRIP.gold_seal()
 	_seal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -118,25 +122,23 @@ func setup() -> void:
 	stage.add_child(_fx)
 	_foot.get_parent().remove_child(_foot)
 	stage.add_child(_foot)
-	GAME_FONTS.dress_body(_foot, 24, true)
+	GAME_FONTS.dress_body(_foot, 22, true)
 	_foot.add_theme_color_override("font_color", LEG.LIGHT_INK)
-	_foot.position = Vector2(140, 790)
-	_foot.size = Vector2(1400, 96)
+	_foot.position = Vector2(140, 820)
+	_foot.size = Vector2(1400, 72)
 	_foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_btn = Button.new()
 	_btn.focus_mode = Control.FOCUS_NONE
 	dress_button(_btn, 260.0, true, 26)
 	_btn.pressed.connect(_hurry_or_close)
-	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, 900)
+	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, 910)
 	_btn.size = Vector2(260, 64)
 	stage.add_child(_btn)
 
 
-## `cards`: [{kind, name, line, tex, rank, hp, atk, node}], items first; `node` is the
-## item's own draft card. `area` is {name, slug} on a gold notch, else {}. `where` says
-## where to meet them. `cue` plays a sound by name. `progress` is optional:
-## {n, total, left, area, gold_now}.
+## `cards`: [{kind, name, line, tex, rank, hp, atk, node, call}].
+## `area` is {name, slug} on a gold notch. `progress` may include `stirring`: upcoming monsters.
 func play(cards: Array, area: Dictionary, where: String, cue: Callable, progress: Dictionary = {}) -> void:
 	setup()
 	_showing += 1
@@ -145,17 +147,21 @@ func play(cards: Array, area: Dictionary, where: String, cue: Callable, progress
 	_where = where
 	_cue = cue
 	_progress = progress
+	_stirring_cards = progress.get("stirring", []) if typeof(progress.get("stirring", null)) == TYPE_ARRAY else []
 	_pages = _pages_of(cards, area)
 	_page_i = 0
 	_want_next = false
 	_awaiting_next = false
 	var gold: bool = not area.is_empty()
 	_back.gold = gold
+	_back.portal = false
 	if gold:
 		var look: Dictionary = VIS.resolve(str(area.get("slug", "")))
 		var path := str(look.get("path", ""))
 		_banner.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 		_banner.self_modulate = look.get("tint", Color.WHITE)
+		if _portal_frame is PortalFrame:
+			(_portal_frame as PortalFrame).tint = look.get("tint", Color("e8b84a"))
 	_btn.text = COPY.text("will.reveal.close", "Got it")
 	var still: bool = JUICE.reduce_motion_enabled(self)
 	show_card()
@@ -194,14 +200,13 @@ func _pages_of(cards: Array, area: Dictionary) -> Array:
 		else:
 			items.append(c)
 	var pages: Array = []
-	if not items.is_empty():
-		pages.append({"kind": "item", "cards": items})
-	if not monsters.is_empty():
-		pages.append({"kind": "monster", "cards": monsters})
+	## Locked Visual Picker: one 2-panel unlocks page (items + monsters together).
+	if not items.is_empty() or not monsters.is_empty():
+		pages.append({"kind": "unlocks", "items": items, "monsters": monsters, "cards": items + monsters})
 	if not area.is_empty():
-		pages.append({"kind": "locations", "cards": []})
+		pages.append({"kind": "locations", "cards": [], "items": [], "monsters": []})
 	if pages.is_empty():
-		pages.append({"kind": "item", "cards": []})
+		pages.append({"kind": "unlocks", "items": [], "monsters": [], "cards": []})
 	return pages
 
 
@@ -219,13 +224,10 @@ func awaiting_next() -> bool:
 	return _awaiting_next and is_open()
 
 
-## Tests and click-through: finish this page, then go on, then close.
 func next_page() -> void:
 	if revealing():
 		_finish_reveal()
 		return
-	## More pages wait on `_want_next` once `_awaiting_next` is set; if the click lands
-	## in the gap before that flag rises, still advance instead of closing.
 	if _page_i < _pages.size() - 1:
 		_want_next = true
 		return
@@ -233,18 +235,21 @@ func next_page() -> void:
 
 
 func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: bool) -> void:
-	var kind: String = str(page.get("kind", "item"))
+	var kind: String = str(page.get("kind", "unlocks"))
 	_page_cards = page.get("cards", [])
 	var gold_page: bool = kind == "locations"
 	_banner.visible = gold_page
 	_seal.visible = false
+	_stirring.visible = false
+	_portal_frame.visible = gold_page
 	_back.gold = gold_page or not _area.is_empty()
+	_back.portal = gold_page
 	if gold_page:
 		_title.text = COPY.fill("will.reveal.area", {"area": str(_area.get("name", ""))}, "{area} is open!")
 	else:
 		_title.text = COPY.text("will.reveal.title", "The dungeon grows more dangerous")
 	_set_progress_foot()
-	_lay_out(_page_cards, kind)
+	_lay_out(page)
 	_revealing = not still
 	_foot.modulate.a = 1.0 if still else 0.0
 	_btn.visible = still
@@ -264,7 +269,7 @@ func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: 
 	if still:
 		_finish_reveal()
 		return
-	await _wait(0.45)
+	await _wait(0.35)
 	for i in _slots.size():
 		if not _live(mine):
 			return
@@ -298,7 +303,6 @@ func _live(mine: int) -> bool:
 	return is_open() and mine == _showing and _revealing
 
 
-## The dark shape swells and rattles, bursts, then the card flips open and shines.
 func _open_slot(s: Slot, i: int, cue: Callable, mine: int) -> void:
 	var rank: int = s.rank
 	cue.call("cab_sack_shake")
@@ -308,29 +312,26 @@ func _open_slot(s: Slot, i: int, cue: Callable, mine: int) -> void:
 	if not _live(mine):
 		return
 	s.shown(true)
-	var spot := Rect2(_row.position + s.position * _row.scale, TILE * _row.scale)
-	_fx.burst(spot.get_center(), RANKS.metal(rank), 26 + rank * 14)
+	var spot := Rect2(_row.position + s.position * _row.scale, s.size * _row.scale)
+	_fx.burst(spot.get_center(), RANKS.metal(rank), 22 + rank * 12)
 	_fx.slash(spot)
 	cue.call("cab_item_burst")
 	cue.call("atk_slash" if s.kind == "monster" else "board_light_chime_%d" % clampi(i + 1, 1, 5))
 	if rank >= 3:
 		cue.call("board_land_gold")
-	## Turn over: thin to an edge, then widen, same as the mid-run Will flip.
 	s.scale = Vector2(0.04, 1.0)
 	var flip: Tween = _tween()
-	flip.tween_property(s, "scale:x", 1.12, FLIP_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flip.tween_property(s, "scale:x", 1.10, FLIP_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	flip.tween_callback(func() -> void:
 		cue.call("card_place_1")
 		s.shine()
 		_fx.burst(spot.get_center(), Color("fff3d0"), 10)
 	)
 	flip.tween_property(s, "scale", Vector2.ONE, 0.10)
-	JUICE.shake_offset(self, _row, 7.0 + 3.0 * rank, 0.2)
-	JUICE.shake_offset(self, _heads, 5.0, 0.2)
+	JUICE.shake_offset(self, _row, 6.0 + 2.0 * rank, 0.18)
 	await _wait(REST_S)
 
 
-## Everything open on this page, the words and the button up. Also what a click during the reveal does.
 func _finish_reveal() -> void:
 	_revealing = false
 	for s in _slots:
@@ -340,6 +341,8 @@ func _finish_reveal() -> void:
 	if page_kind() == "locations":
 		_banner.visible = true
 		_seal.visible = true
+		_stirring.visible = not _stirring_cards.is_empty()
+		_portal_frame.visible = true
 	elif not _banner.visible:
 		_seal.visible = false
 	_btn.visible = true
@@ -350,7 +353,6 @@ func revealing() -> bool:
 	return _revealing and is_open()
 
 
-## One click hurries; the next one goes to the next page, then closes.
 func _hurry_or_close() -> void:
 	if revealing():
 		_finish_reveal()
@@ -394,8 +396,8 @@ func _celebrate_area(still: bool, cue: Callable, mine: int) -> void:
 		cue.call("music:between_dungeons")
 	cue.call("board_land_gold")
 	_fx.burst(VIEW * 0.5, RANKS.BOSS, 56)
-	_fx.burst(Vector2(VIEW.x * 0.35, 420), Color("e8b84a"), 28)
-	_fx.burst(Vector2(VIEW.x * 0.65, 420), Color("fff3d0"), 28)
+	_fx.burst(Vector2(VIEW.x * 0.35, 380), Color("e8b84a"), 28)
+	_fx.burst(Vector2(VIEW.x * 0.65, 380), Color("fff3d0"), 28)
 	await _stamp(still, cue, mine)
 	if _live(mine) or still:
 		_finish_reveal()
@@ -436,61 +438,230 @@ func _wait(s: float) -> void:
 		await get_tree().create_timer(s, true, false, true).timeout
 
 
-## One group, centred, under its own heading. `kind` is item, monster or locations.
-## cause9 still calls this with a card list and no kind.
-func _lay_out(cards: Array, kind: String = "") -> void:
-	for host in [_row, _heads]:
+## Build either the 2-panel unlocks page or the Portal Ignition biome page.
+func _lay_out(page: Dictionary) -> void:
+	for host in [_row, _heads, _stirring]:
 		for c in host.get_children():
 			host.remove_child(c)
 			c.queue_free()
 	_slots = []
-	if kind == "":
-		if not cards.is_empty() and str(cards[0].get("kind", "item")) == "monster":
-			kind = "monster"
-		else:
-			kind = "item"
+	_trunk_panel = null
+	_stage_panel = null
+	var kind: String = str(page.get("kind", "unlocks"))
 	if kind == "locations":
-		_row.scale = Vector2.ONE
-		_row.position = Vector2.ZERO
-		var head := Label.new()
-		## Key page header — Crimson Pro Bold (Nunito stays on body / buttons).
-		GAME_FONTS.dress_card_title(head, HEAD_PX)
-		head.text = COPY.text("will.reveal.locations", "Locations")
-		head.add_theme_color_override("font_color", LEG.LIGHT_INK)
-		head.add_theme_color_override("font_outline_color", Color("1a0c06"))
-		head.add_theme_constant_override("outline_size", 8)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		head.position = Vector2(VIEW.x * 0.5 - 280.0, CARDS_Y - 76.0)
-		head.size = Vector2(560, 72)
-		_heads.add_child(head)
+		_lay_biome()
 		return
-	var n: int = cards.size()
-	var k_size: float = FEW_SCALE if n <= FEW else 1.0
-	_row.scale = Vector2(k_size, k_size)
-	_row.position = Vector2(VIEW.x * 0.5 * (1.0 - k_size), CARDS_Y * (1.0 - k_size))
-	var group_w: float = n * (TILE.x + GAP) - GAP if n > 0 else 0.0
-	var x: float = (VIEW.x - group_w) * 0.5
+	_lay_unlocks(page.get("items", []), page.get("monsters", []))
+
+
+func _lay_biome() -> void:
+	_row.scale = Vector2.ONE
+	_row.position = Vector2.ZERO
+	_banner.visible = true
+	_banner.position = Vector2(140, 130)
+	_banner.size = Vector2(1400, 500)
+	_portal_frame.visible = true
+	_seal.position = Vector2(VIEW.x * 0.5 - 66, 160)
+	## Stirring Next — honest global unlock-track forecast (not biome-local).
+	_stirring.visible = true
+	_stirring.position = Vector2(120, 660)
+	_stirring.size = Vector2(1440, 140)
 	var head := Label.new()
-	## Key page header — Crimson Pro Bold (Nunito stays on body / buttons).
-	GAME_FONTS.dress_card_title(head, HEAD_PX)
-	head.text = COPY.text("will.reveal.items" if kind == "item" else "will.reveal.monsters", "Items" if kind == "item" else "Monsters")
-	head.add_theme_color_override("font_color", LEG.LIGHT_INK)
+	GAME_FONTS.dress_card_title(head, 32)
+	head.text = STYLE.stirring_title()
+	head.add_theme_color_override("font_color", Color("ffe2a0"))
 	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
 	head.add_theme_constant_override("outline_size", 8)
+	head.position = Vector2(0, 0)
+	head.size = Vector2(400, 40)
+	_stirring.add_child(head)
+	var hint := Label.new()
+	GAME_FONTS.dress_body(hint, 16, true)
+	hint.text = STYLE.stirring_hint()
+	hint.add_theme_color_override("font_color", STYLE.STIRRING_INK)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.position = Vector2(420, 6)
+	hint.size = Vector2(1000, 36)
+	_stirring.add_child(hint)
+	var row := HBoxContainer.new()
+	row.position = Vector2(0, 48)
+	row.size = Vector2(1440, 88)
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stirring.add_child(row)
+	if _stirring_cards.is_empty():
+		var empty := Label.new()
+		GAME_FONTS.dress_body(empty, 18, true)
+		empty.text = COPY.text("will.reveal.stirring_empty", "Nothing stirring yet.")
+		empty.add_theme_color_override("font_color", STYLE.STIRRING_INK)
+		row.add_child(empty)
+	else:
+		for c in _stirring_cards:
+			row.add_child(_stirring_chip(c))
+
+
+func _stirring_chip(c: Dictionary) -> Control:
+	var wrap := PanelContainer.new()
+	wrap.custom_minimum_size = Vector2(120, 84)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1a1218")
+	sb.border_color = RANKS.metal(clampi(int(c.get("rank", 1)), 1, 3))
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	wrap.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 2)
+	wrap.add_child(col)
+	var pic := TextureRect.new()
+	pic.texture = c.get("tex", null) as Texture2D
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.custom_minimum_size = Vector2(48, 48)
+	pic.modulate = Color(0.15, 0.12, 0.1, 1.0) ## silhouette — upcoming, not revealed
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(pic)
+	var nm := Label.new()
+	nm.text = str(c.get("name", "?"))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.clip_text = true
+	GAME_FONTS.dress_body(nm, 12, true)
+	nm.add_theme_color_override("font_color", Color("e6d7c4"))
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(nm)
+	return wrap
+
+
+func _lay_unlocks(items: Array, monsters: Array) -> void:
+	_row.scale = Vector2.ONE
+	_row.position = Vector2.ZERO
+	_banner.visible = false
+	_portal_frame.visible = false
+	var halves := HBoxContainer.new()
+	halves.position = Vector2(60, PANEL_Y)
+	halves.size = Vector2(1560, 580)
+	halves.add_theme_constant_override("separation", 28)
+	_row.add_child(halves)
+	## Left — Heirloom Trunk.
+	_trunk_panel = _half_shell(true)
+	halves.add_child(_trunk_panel)
+	var trunk_inner: VBoxContainer = _trunk_panel.get_node("Inner")
+	var loot_head := _section_head(COPY.text("will.reveal.items", "Items"), true)
+	trunk_inner.add_child(loot_head)
+	var trunk_art := TextureRect.new()
+	trunk_art.texture = STYLE.trunk_texture()
+	trunk_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	trunk_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	trunk_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	trunk_art.custom_minimum_size = Vector2(120, 72)
+	trunk_art.modulate = Color(1, 1, 1, 0.85)
+	trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trunk_inner.add_child(trunk_art)
+	var loot_row := HBoxContainer.new()
+	loot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	loot_row.add_theme_constant_override("separation", int(GAP))
+	loot_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	trunk_inner.add_child(loot_row)
+	if items.is_empty():
+		loot_row.add_child(_empty_note(COPY.text("will.reveal.no_items", "No new heirlooms."), true))
+	else:
+		for c in items:
+			var s := Slot.new()
+			loot_row.add_child(s)
+			s.build(c, "item")
+			_slots.append(s)
+	## Right — Looming Spotlight Stage.
+	_stage_panel = _half_shell(false)
+	halves.add_child(_stage_panel)
+	var stage_inner: VBoxContainer = _stage_panel.get_node("Inner")
+	var foe_head := _section_head(COPY.text("will.reveal.monsters", "Monsters"), false)
+	stage_inner.add_child(foe_head)
+	var foe_row := HBoxContainer.new()
+	foe_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	foe_row.add_theme_constant_override("separation", int(GAP))
+	foe_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_inner.add_child(foe_row)
+	if monsters.is_empty():
+		foe_row.add_child(_empty_note(COPY.text("will.reveal.no_monsters", "No new threats."), false))
+	else:
+		for c2 in monsters:
+			var s2 := Slot.new()
+			foe_row.add_child(s2)
+			s2.build(c2, "monster")
+			_slots.append(s2)
+	## Hide empty half so one-sided reveals stay clean.
+	_trunk_panel.visible = not items.is_empty() or monsters.is_empty()
+	_stage_panel.visible = not monsters.is_empty() or items.is_empty()
+	if items.is_empty() and not monsters.is_empty():
+		_trunk_panel.visible = false
+	if monsters.is_empty() and not items.is_empty():
+		_stage_panel.visible = false
+
+
+func _half_shell(trunk: bool) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	if trunk:
+		sb.bg_color = Color("241810")
+		sb.border_color = Color("8a5a28")
+	else:
+		sb.bg_color = Color("100e16")
+		sb.border_color = Color("6a3038")
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	p.add_theme_stylebox_override("panel", sb)
+	var inner := VBoxContainer.new()
+	inner.name = "Inner"
+	inner.add_theme_constant_override("separation", 10)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.add_child(inner)
+	if not trunk:
+		## Soft spotlight wash behind monster cards.
+		var wash := ColorRect.new()
+		wash.color = Color(0.95, 0.82, 0.45, 0.06)
+		wash.custom_minimum_size = Vector2(0, 8)
+		wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(wash)
+	return p
+
+
+func _section_head(text: String, trunk: bool) -> Label:
+	var head := Label.new()
+	GAME_FONTS.dress_card_title(head, HEAD_PX)
+	head.text = text
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.position = Vector2(_row.position.x + (x + group_w * 0.5) * k_size - 280.0, CARDS_Y - 84.0)
-	head.size = Vector2(560, 72)
-	_heads.add_child(head)
-	for c in cards:
-		var s := Slot.new()
-		_row.add_child(s)
-		s.build(c, kind)
-		s.position = Vector2(x, CARDS_Y)
-		_slots.append(s)
-		x += TILE.x + GAP
+	head.add_theme_color_override("font_color", Color("ffe2a0") if trunk else Color("f0d0c8"))
+	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
+	head.add_theme_constant_override("outline_size", 8)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return head
 
 
-## One card's place: a dark shape in a crate until it opens, then the card itself.
+func _empty_note(text: String, trunk: bool) -> Label:
+	var lab := Label.new()
+	GAME_FONTS.dress_body(lab, 18, true)
+	lab.text = text
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_color_override("font_color", STYLE.TRUNK_MUTED if trunk else STYLE.STAGE_MUTED)
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lab
+
+
+## One unlock card: Heirloom Trunk relic or Spotlight Stage plaque.
 class Slot extends Control:
 	var kind: String = "item"
 	var rank: int = 1
@@ -500,11 +671,15 @@ class Slot extends Control:
 	var _ability: PanelContainer
 	var _picture: Control
 	var _shine: ColorRect
+	var _card_id: String = ""
 
 	func build(c: Dictionary, p_kind: String) -> void:
 		kind = p_kind
 		rank = clampi(int(c.get("rank", 1)), 1, 3)
+		_card_id = str(c.get("id", ""))
+		## Fit 1–3 cards per half at 1680.
 		size = TILE
+		custom_minimum_size = TILE
 		pivot_offset = TILE * 0.5
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		_crate = Panel.new()
@@ -512,22 +687,22 @@ class Slot extends Control:
 		sb.bg_color = Color("1a1218")
 		sb.border_color = RANKS.metal(rank).darkened(0.45)
 		sb.set_border_width_all(5)
-		sb.set_corner_radius_all(8)
+		sb.set_corner_radius_all(10)
 		_crate.add_theme_stylebox_override("panel", sb)
 		_crate.size = TILE
 		_crate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_crate)
-		_shape = _pic(c.get("tex", null), Rect2(28, 90, 180, 180))
-		## Black through its own outline, on a faint glow, so its shape can be guessed at.
+		_shape = _pic(c.get("tex", null), Rect2(50, 100, 200, 200))
 		_shape.modulate = Color(0.0, 0.0, 0.0, 1.0)
 		_crate.add_child(_glow(RANKS.metal(rank)))
 		_crate.add_child(_shape)
 		var node: Variant = c.get("node", null)
 		if kind == "item" and node is Control:
-			_face = node
-			_face.position = Vector2.ZERO
+			## Prefer the redesign face so ability + chips always show; stash draft for hover.
+			_face = _relic_card(c)
+			_face.set_meta("draft_node", node)
 		else:
-			_face = _portrait_card(c)
+			_face = _spotlight_card(c) if kind == "monster" else _relic_card(c)
 		add_child(_face)
 		_shine = ColorRect.new()
 		_shine.color = Color(1, 0.97, 0.82, 0.0)
@@ -537,7 +712,7 @@ class Slot extends Control:
 		if ResourceLoader.exists(STAR):
 			var star := _pic(load(STAR), Rect2(TILE.x - 26.0, -18.0, 40, 40))
 			star.name = "Star"
-			_face.add_child(star) if _face is Panel else add_child(star)
+			_face.add_child(star)
 
 	func _pic(tex: Variant, r: Rect2) -> TextureRect:
 		var t := TextureRect.new()
@@ -558,55 +733,107 @@ class Slot extends Control:
 		gt.fill = GradientTexture2D.FILL_RADIAL
 		gt.fill_from = Vector2(0.5, 0.5)
 		gt.fill_to = Vector2(1.0, 0.5)
-		var t := _pic(gt, Rect2(8, 70, 220, 220))
+		var t := _pic(gt, Rect2(20, 80, 260, 260))
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		return t
 
-	func _words(text: String, px: int, r: Rect2, col: Color, titled: bool = false) -> Label:
-		var l := Label.new()
-		if titled:
-			GAME_FONTS.dress_title(l, px)
-		else:
-			GAME_FONTS.dress_body(l, px, true)
-		l.text = text
-		l.add_theme_color_override("font_color", col)
-		l.add_theme_color_override("font_outline_color", Color("140a06"))
-		l.add_theme_constant_override("outline_size", 5)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.position = r.position
-		l.size = r.size
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return l
-
-	## A tall monster card: name, a big portrait, Attack and HP; its ability on pointing.
-	func _portrait_card(c: Dictionary) -> Control:
-		var p := Panel.new()
+	## Heirloom Trunk relic: rarity border, Crimson title, chips + ability.
+	func _relic_card(c: Dictionary) -> Control:
+		var p := PanelContainer.new()
 		p.size = TILE
+		p.custom_minimum_size = TILE
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		p.add_theme_stylebox_override("panel", STYLE.trunk_panel_style(rank))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 6)
+		col.alignment = BoxContainer.ALIGNMENT_BEGIN
+		p.add_child(col)
+		col.add_child(STYLE.rarity_badge("item", rank))
+		var title := Label.new()
+		title.text = str(c.get("name", ""))
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		GAME_FONTS.dress_card_title(title, 26)
+		title.add_theme_color_override("font_color", Color("f4ede3"))
+		title.add_theme_color_override("font_outline_color", Color("100e0c"))
+		title.add_theme_constant_override("outline_size", 5)
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(title)
+		_picture = _pic(c.get("tex", null), Rect2())
+		_picture.custom_minimum_size = Vector2(140, 140)
+		_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(_picture)
+		var chips := STYLE.make_ability_rtl(15, Color("f0e6d8"))
+		chips.custom_minimum_size = Vector2(TILE.x - 36, 28)
+		col.add_child(chips)
+		var body := STYLE.make_ability_rtl(15, Color("e6d7c4"))
+		body.custom_minimum_size = Vector2(TILE.x - 36, 80)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(body)
+		STYLE.fill_ability_block(body, str(c.get("line", "")), true, chips)
+		return p
+
+	## Spotlight Stage plaque: badge, large portrait, call header, chips, body, HP/ATK.
+	func _spotlight_card(c: Dictionary) -> Control:
+		var p := PanelContainer.new()
+		p.size = TILE
+		p.custom_minimum_size = TILE
 		p.clip_contents = false
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
-		var metal: Color = RANKS.metal(rank)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("2a1620")
-		sb.border_color = metal
-		sb.set_border_width_all(6)
-		sb.set_corner_radius_all(8)
-		p.add_theme_stylebox_override("panel", sb)
-		var plate := ColorRect.new()
-		plate.color = metal.darkened(0.62)
-		plate.position = Vector2(12, 62)
-		plate.size = Vector2(TILE.x - 24, 226)
+		var boss: bool = STYLE.is_boss_id(_card_id, rank)
+		p.add_theme_stylebox_override("panel", STYLE.stage_panel_style(rank, boss))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 5)
+		p.add_child(col)
+		col.add_child(STYLE.rarity_badge("monster", rank))
+		var title := Label.new()
+		title.text = str(c.get("name", ""))
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		GAME_FONTS.dress_card_title(title, 28)
+		title.add_theme_color_override("font_color", Color("f4ede3"))
+		title.add_theme_color_override("font_outline_color", Color("100e0c"))
+		title.add_theme_constant_override("outline_size", 6)
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(title)
+		var call := str(c.get("call", "")).strip_edges()
+		if call != "":
+			var call_lab := Label.new()
+			call_lab.text = call
+			call_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			GAME_FONTS.dress_body(call_lab, 16, true)
+			call_lab.add_theme_color_override("font_color", Color("e8c36a"))
+			call_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(call_lab)
+		var plate := PanelContainer.new()
 		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(plate)
-		_picture = _pic(c.get("tex", null), Rect2(20, 68, TILE.x - 40, 214))
-		p.add_child(_picture)
-		p.add_child(_words(str(c.get("name", "")), 25, Rect2(8, 8, TILE.x - 16, 52), LEG.LIGHT_INK, true))
+		var plate_sb := StyleBoxFlat.new()
+		plate_sb.bg_color = Color(0.08, 0.06, 0.12, 1.0)
+		plate_sb.set_corner_radius_all(8)
+		plate.add_theme_stylebox_override("panel", plate_sb)
+		col.add_child(plate)
+		_picture = _pic(c.get("tex", null), Rect2())
+		_picture.custom_minimum_size = Vector2(160, 150)
+		_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		plate.add_child(_picture)
+		var chips := STYLE.make_ability_rtl(15, Color("f0e6d8"))
+		chips.custom_minimum_size = Vector2(TILE.x - 36, 28)
+		col.add_child(chips)
+		var body := STYLE.make_ability_rtl(15, Color("e6d7c4"))
+		body.custom_minimum_size = Vector2(TILE.x - 36, 72)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(body)
+		STYLE.fill_ability_block(body, str(c.get("line", "")), false, chips)
+		var stats := HBoxContainer.new()
+		stats.alignment = BoxContainer.ALIGNMENT_CENTER
+		stats.add_theme_constant_override("separation", 18)
+		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(stats)
+		if str(c.get("hp", "")) != "":
+			stats.add_child(_stat(true, str(c.get("hp", "—"))))
 		if str(c.get("atk", "")) != "":
-			p.add_child(_pic(load(BURST), Rect2(18, 302, 80, 80)))
-			p.add_child(_words(str(c["atk"]), 34, Rect2(18, 302, 80, 80), Color.WHITE))
-			p.add_child(_pic(HEARTS.full(), Rect2(138, 302, 80, 80)))
-			p.add_child(_words(str(c["hp"]), 34, Rect2(138, 300, 80, 80), Color.WHITE))
+			stats.add_child(_stat(false, str(c.get("atk", "—"))))
+		## Ability overlay still available on Tab / long look.
 		var line := str(c.get("line", "")).strip_edges()
 		if line != "":
 			_ability = PanelContainer.new()
@@ -616,17 +843,17 @@ class Slot extends Control:
 			paper.set_border_width_all(4)
 			paper.set_content_margin_all(12)
 			_ability.add_theme_stylebox_override("panel", paper)
-			_ability.position = Vector2(8, 66)
-			_ability.size = Vector2(TILE.x - 16, 226)
+			_ability.position = Vector2(8, 70)
+			_ability.size = Vector2(TILE.x - 16, 220)
 			_ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_ability.visible = false
-			var l := _words(line, LEG.FLOOR_CARD_RULES + 2, Rect2(), LEG.DARK_INK)
+			var l := STYLE.make_ability_rtl(LEG.FLOOR_CARD_RULES + 2, LEG.DARK_INK)
 			l.add_theme_constant_override("outline_size", 0)
+			STYLE.fill_ability_block(l, line, false)
 			_ability.add_child(l)
 			p.add_child(_ability)
 			p.mouse_entered.connect(read.bind(true))
 			p.mouse_exited.connect(read.bind(false))
-			## Touch: a tap turns it over and back, and does not close the screen.
 			p.gui_input.connect(func(e: InputEvent) -> void:
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _face.visible:
 					if DisplayServer.is_touchscreen_available():
@@ -634,6 +861,31 @@ class Slot extends Control:
 					p.accept_event()
 			)
 		return p
+
+	func _stat(is_hp: bool, value: String) -> Control:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.custom_minimum_size = Vector2(28, 28)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if is_hp:
+			icon.texture = HEARTS.full()
+		elif ResourceLoader.exists(BURST):
+			icon.texture = load(BURST) as Texture2D
+		row.add_child(icon)
+		var lab := Label.new()
+		lab.text = value
+		GAME_FONTS.dress_body(lab, 22, true)
+		lab.add_theme_color_override("font_color", Color.WHITE)
+		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		lab.add_theme_constant_override("outline_size", 4)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(lab)
+		return row
 
 	func reading() -> bool:
 		return _ability != null and _ability.visible
@@ -667,7 +919,6 @@ class Slot extends Control:
 		if _shine != null:
 			_shine.color.a = 0.0
 
-	## 0 to 1: grow and rattle harder and harder.
 	func swell(t: float) -> void:
 		var k: float = 1.0 + 0.22 * t * t
 		_crate.pivot_offset = TILE * 0.5
@@ -676,9 +927,10 @@ class Slot extends Control:
 		_shape.modulate = Color(0, 0, 0).lerp(Color(0.35, 0.28, 0.2), t * t)
 
 
-## The screen's own back: solid, with slow rays behind the cards.
+## Screen back: solid with slow rays; portal mode warms the glow.
 class Backdrop extends Control:
 	var gold: bool = false
+	var portal: bool = false
 	var _clock: float = 0.0
 
 	func _process(delta: float) -> void:
@@ -687,18 +939,41 @@ class Backdrop extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("150d14"))
-		var c := Vector2(size.x * 0.5, 500)
-		var ray: Color = Color("e8b84a") if gold else Color("8a3a2c")
+		draw_rect(Rect2(Vector2.ZERO, size), Color("100a12") if portal else Color("150d14"))
+		var c := Vector2(size.x * 0.5, 480.0 if portal else 500.0)
+		var ray: Color = Color("e8b84a") if (gold or portal) else Color("8a3a2c")
 		for i in 14:
 			var a: float = _clock * 0.05 + float(i) * TAU / 14.0
 			draw_colored_polygon(PackedVector2Array([
 				c, c + Vector2.RIGHT.rotated(a) * 1300.0, c + Vector2.RIGHT.rotated(a + 0.2) * 1300.0
-			]), Color(ray, 0.10))
+			]), Color(ray, 0.12 if portal else 0.10))
 		for i in 6:
-			draw_circle(c, 640.0 - i * 90.0, Color(ray, 0.03))
-		## A plain dark floor for the words and the button.
+			draw_circle(c, 640.0 - i * 90.0, Color(ray, 0.04 if portal else 0.03))
 		draw_rect(Rect2(0, size.y - 250.0, size.x, 250.0), Color(0.05, 0.03, 0.05, 0.75))
+
+
+## Cinemascope letterbox + biome-tinted ember rim over the portal art.
+class PortalFrame extends Control:
+	var tint: Color = Color("e8b84a")
+	var _clock: float = 0.0
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			_clock += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.5 + 0.5 * sin(_clock * 1.4)
+		var art := Rect2(140, 130, 1400, 500)
+		STYLE.draw_portal_glow(self, art, tint, pulse)
+		## Ember sparks along the bars.
+		for i in range(16):
+			var p: float = fmod(_clock * 0.12 + float(i) * 0.17, 1.0)
+			var x: float = art.position.x + fmod(float(i) * 97.0 + _clock * 40.0, art.size.x)
+			var y: float = art.position.y + 18.0 + sin(p * PI) * 10.0
+			draw_circle(Vector2(x, y), 1.8, Color(tint.r, tint.g, tint.b, 0.35 * sin(p * PI)))
+			var y2: float = art.end.y - 18.0 - sin(p * PI) * 10.0
+			draw_circle(Vector2(x, y2), 1.8, Color(tint.r, tint.g, tint.b, 0.35 * sin(p * PI)))
 
 
 ## Sparks, a flash and a blade's streak over the cards.

@@ -13,6 +13,8 @@ const JOURNAL := preload("res://scripts/cabin/journal_overlay.gd")
 const SETTINGS := preload("res://scripts/settings_menu.gd")
 const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 const TITLE := preload("res://scripts/ui/title_screen.gd")
+const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
+const RECORD := preload("res://scripts/run_record.gd")
 
 var failed := false
 
@@ -32,6 +34,7 @@ func _run() -> void:
 	_check_src_modal_hide()
 	_check_src_item_hand_harness()
 	_check_pick2_relic_slab_rules()
+	await _check_dungeon_postcard()
 	print(FAIL if failed else OK)
 	quit(1 if failed else 0)
 
@@ -304,3 +307,53 @@ func _check_pick2_relic_slab_rules() -> void:
 	_check("delve_draft floating dock comment", draft_src.find("floating") >= 0 or draft_src.find("Option A") >= 0)
 	## No player-facing "Tier" in draft dress path.
 	_check("dress path paints explainer for relic", main_src.find('it.get("explainer"') >= 0)
+
+
+func _check_dungeon_postcard() -> void:
+	## Victory / Dungeon Clear — Option B pivoted into a Dungeon Postcard.
+	var src := FileAccess.get_file_as_string("res://scripts/ui/postcard_card.gd")
+	_check("postcard names Dungeon Postcard", src.find("Dungeon Postcard") >= 0)
+	_check("postcard keeps HaulScoreBadge", src.find("HaulScoreBadge") >= 0)
+	_check("postcard Sprout keeps aspect", src.find("STRETCH_KEEP_ASPECT_CENTERED") >= 0)
+	_check("postcard uses rarity metals", src.find("RANK.metal") >= 0)
+	## Player-facing "Tier" ban is checked on live chrome below, not on catalog field names.
+	## Live geometry on 1680×1040.
+	var card = POSTCARD.new()
+	root.add_child(card)
+	card.setup()
+	_check("postcard fits 1680×1040", card.fits_viewport(VIEW))
+	_check("haul badge is large (≥360 wide)", card.score_badge_size().x >= 360.0,
+		"w=%s" % card.score_badge_size().x)
+	_check("haul badge tall (≥100)", card.score_badge_size().y >= 100.0,
+		"h=%s" % card.score_badge_size().y)
+	_check("Sprout draw is square (no squash)", is_equal_approx(card.sprout_draw_size().x, card.sprout_draw_size().y))
+	_check("Sprout stretch keeps aspect", card.sprout_stretch_keeps_aspect())
+	var rec: Dictionary = RECORD.build({
+		"outcome": "home",
+		"area": "Verdant Hollow",
+		"items": ["Shield", "Sai"],
+		"new": ["Sai"],
+		"bosses": ["Vampire"],
+		"moment": "last_heart",
+	})
+	card.open_postcard(rec)
+	await process_frame
+	await process_frame
+	_check("postcard opens", card.is_open())
+	var badge: Control = card.get("_score_badge")
+	_check("score badge node live", badge != null and badge.visible)
+	var sprout: TextureRect = card.get("_sprout")
+	_check("Sprout victory present", sprout != null and sprout.texture != null)
+	var blob := "%s\n%s" % [
+		str(card.get("_score_cap").text) if card.get("_score_cap") else "",
+		str(card.get("_section_items").text) if card.get("_section_items") else "",
+	]
+	_check("postcard chrome has no Tier", blob.find("Tier") < 0 and blob.find("tier") < 0)
+	card.close_card()
+	card.queue_free()
+	await process_frame
+	## Endless clear + victory title fonts.
+	var clear_src := FileAccess.get_file_as_string("res://scripts/ui/endless_clear_menu.gd")
+	_check("endless clear uses GameFonts.card_title", clear_src.find("dress_card_title") >= 0)
+	var vic_src := FileAccess.get_file_as_string("res://scripts/playtest_victory.gd")
+	_check("victory title uses Crimson card_title", vic_src.find("dress_card_title") >= 0)
