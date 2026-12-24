@@ -56,11 +56,17 @@ func _mantel_always_present_and_sized() -> bool:
 	failed = _check(failed, "pegboard.no.lantern.icon", peg0 == null or not peg0.visible) or failed
 	failed = _check(
 		failed,
-		"placeholder.png",
-		ResourceLoader.exists("res://assets/ui/cabin/tithe_lantern_mantel_placeholder.png")
+		"mantel.png",
+		ResourceLoader.exists("res://assets/ui/cabin/tithe_lantern_mantel.png")
 	) or failed
-	var mark := FileAccess.get_file_as_string("res://assets/ui/cabin/PLACEHOLDER_tithe_lantern_mantel.md")
-	failed = _check(failed, "placeholder.mark.doc", mark.find("PLACEHOLDER") >= 0) or failed
+	failed = _check(
+		failed,
+		"mantel.flicker.png",
+		ResourceLoader.exists("res://assets/ui/cabin/tithe_lantern_mantel_flicker.png")
+	) or failed
+	var mantel_src := FileAccess.get_file_as_string("res://scripts/cabin/tithe_mantel.gd")
+	failed = _check(failed, "mantel.uses.final.art", mantel_src.find("tithe_lantern_mantel.png") >= 0) or failed
+	failed = _check(failed, "mantel.no.placeholder.path", mantel_src.find("tithe_lantern_mantel_placeholder.png") < 0) or failed
 	mantel.queue_free()
 	peg.queue_free()
 	host.queue_free()

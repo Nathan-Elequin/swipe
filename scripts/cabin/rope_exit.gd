@@ -20,7 +20,6 @@ const BIOME_CHAIN := preload("res://scripts/ui/biome_chain.gd")
 const DELVE_PYLON := preload("res://scripts/ui/delve_score_pylon.gd")
 const DEFEATED_TROPHIES := preload("res://scripts/ui/defeated_boss_trophies.gd")
 const COPY := preload("res://scripts/player_copy.gd")
-const FONTS := preload("res://scripts/ui/game_fonts.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
 ## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
@@ -134,6 +133,10 @@ var _defeated_trophies = null
 var _lantern_post: Control = null
 var _lantern_swing: TextureRect = null
 var _lantern_swing_t: float = 0.0
+var _lantern_post_tex_a: Texture2D = null
+var _lantern_post_tex_b: Texture2D = null
+var _lantern_flicker_on: bool = false
+var _lantern_flicker_busy: bool = false
 ## Floor-loot hover → Main standard item callout (not cabin journal).
 signal floor_item_hovered(card_id: String, uid: int, host: Control)
 signal floor_item_unhovered
@@ -173,11 +176,15 @@ const GATE_APERTURE := Rect2(1244, 443, 256, 448)
 const GATE_FLOOR_SHADOW := Rect2(1252, 868, 240, 56)
 ## Open satchel by the dead portal (left of arch feet). Prefer satchel_open art (256×168).
 const SATCHEL_FLOOR := Rect2(980, 780, 256, 168)
-## Lantern post between portal and Sprout (hanging, not on the bag).
-const LANTERN_POST := Rect2(1048, 520, 48, 280)
+## Lantern post between portal and Sprout — Wave 2 Priority 2 painted post (64×128).
+const LANTERN_POST := Rect2(980, 720, 64, 128)
+const TITHE_POST_TEX := "res://assets/dungeon/rest/tithe_lantern_post.png"
+const TITHE_POST_FLICKER := "res://assets/dungeon/rest/tithe_lantern_post_flicker.png"
+const TITHE_POST_FLICKER_S := 0.32
 const LANTERN_SWING := Rect2(1032, 560, 80, 96)
 ## Biome name sign mounted on the portal lintel (replaces 5 gold lights).
-const BIOME_SIGN := Rect2(1210, 340, 324, 56)
+## Wave 2 Priority 2 mounted signs (384×112), aligned with GATE_PLATE x.
+const BIOME_SIGN := Rect2(1180, 304, 384, 112)
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
 ## ≤5 items: Wave 1 double-size row under the portal foot. >5 items: shrink so both
 ## rows clear GATE_PLATE (never overlap the portal footprint).
@@ -416,46 +423,36 @@ func _process(delta: float) -> void:
 		_lantern_swing.rotation = 0.0
 		return
 	_lantern_swing_t += delta
-	_lantern_swing.rotation = sin(_lantern_swing_t * 2.4) * 0.18
+	## Gentle hang swing (~±4°).
+	_lantern_swing.rotation_degrees = sin(_lantern_swing_t * 1.6) * 4.0
 
 
 func _build_lantern_post() -> void:
+	## Wave 2 Priority 2: painted post+lantern (no ColorRect pole, no new-item star).
 	_lantern_post = Control.new()
 	_lantern_post.name = "LanternPost"
 	_lantern_post.position = LANTERN_POST.position
 	_lantern_post.size = LANTERN_POST.size
 	_lantern_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lantern_post.z_index = 11
+	_lantern_post.z_index = 3
 	_lantern_post.visible = false
 	add_child(_lantern_post)
-	var pole := ColorRect.new()
-	pole.name = "Pole"
-	pole.color = Color("4a2a14")
-	pole.position = Vector2(18, 0)
-	pole.size = Vector2(12, LANTERN_POST.size.y)
-	pole.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lantern_post.add_child(pole)
-	var arm := ColorRect.new()
-	arm.color = Color("5a3a24")
-	arm.position = Vector2(6, 8)
-	arm.size = Vector2(36, 10)
-	arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lantern_post.add_child(arm)
 	_lantern_swing = TextureRect.new()
 	_lantern_swing.name = "SwingingLantern"
 	_lantern_swing.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_lantern_swing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_lantern_swing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_lantern_swing.stretch_mode = TextureRect.STRETCH_KEEP
 	_lantern_swing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lantern_swing.position = Vector2(-16, 16)
-	_lantern_swing.size = Vector2(80, 96)
-	_lantern_swing.pivot_offset = Vector2(40, 8)
-	var tex: Texture2D = null
-	if ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
-		tex = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
-	if tex == null:
-		tex = KIT.ui_tex("cabin/tithe_lantern_mantel_placeholder")
-	_lantern_swing.texture = tex
+	_lantern_swing.position = Vector2.ZERO
+	_lantern_swing.size = LANTERN_POST.size
+	_lantern_swing.pivot_offset = Vector2(LANTERN_POST.size.x * 0.5, 8.0)
+	if ResourceLoader.exists(TITHE_POST_TEX):
+		_lantern_post_tex_a = load(TITHE_POST_TEX) as Texture2D
+	if ResourceLoader.exists(TITHE_POST_FLICKER):
+		_lantern_post_tex_b = load(TITHE_POST_FLICKER) as Texture2D
+	if _lantern_post_tex_a == null and ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
+		_lantern_post_tex_a = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	_lantern_swing.texture = _lantern_post_tex_a
 	_lantern_post.add_child(_lantern_swing)
 
 
@@ -463,6 +460,37 @@ func _set_lantern_post_visible(on: bool) -> void:
 	if _lantern_post:
 		_lantern_post.visible = on
 	_lantern_swing_t = 0.0
+	if on and _lantern_post_tex_a != null and _lantern_post_tex_b != null:
+		_start_lantern_post_flicker()
+	else:
+		_lantern_flicker_busy = false
+
+
+func _start_lantern_post_flicker() -> void:
+	if _lantern_flicker_busy:
+		return
+	_lantern_flicker_busy = true
+	_tick_lantern_post_flicker()
+
+
+func _tick_lantern_post_flicker() -> void:
+	if not _lantern_flicker_busy or _lantern_swing == null or not is_instance_valid(_lantern_swing):
+		_lantern_flicker_busy = false
+		return
+	if _lantern_post == null or not _lantern_post.visible:
+		_lantern_flicker_busy = false
+		return
+	_lantern_flicker_on = not _lantern_flicker_on
+	_lantern_swing.texture = _lantern_post_tex_b if _lantern_flicker_on and _lantern_post_tex_b != null else _lantern_post_tex_a
+	if not is_inside_tree():
+		_lantern_flicker_busy = false
+		return
+	var tree := get_tree()
+	if tree == null:
+		_lantern_flicker_busy = false
+		return
+	var t := tree.create_timer(TITHE_POST_FLICKER_S, true, true, true)
+	t.timeout.connect(_tick_lantern_post_flicker, CONNECT_ONE_SHOT)
 
 
 func set_delve_score(n: int, animate: bool = true) -> void:
@@ -543,89 +571,51 @@ func _set_arch_lights(_lit: int) -> void:
 			node.visible = false
 
 
-func _build_biome_sign(gate_rect: Rect2) -> void:
+func _build_biome_sign(_gate_rect: Rect2) -> void:
 	if _biome_sign != null and is_instance_valid(_biome_sign):
 		_biome_sign.queue_free()
+	## Wave 2 Priority 2: painted rest_portal_sign_* at fixed rect; no separate text label.
 	_biome_sign = Control.new()
 	_biome_sign.name = "BiomeSign"
 	_biome_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_biome_sign.z_index = 3
-	var r := BIOME_SIGN
-	## Center on the lintel of the current gate plate.
-	r.position.x = gate_rect.position.x + (gate_rect.size.x - r.size.x) * 0.5
-	r.position.y = gate_rect.position.y - 28.0
-	_biome_sign.position = r.position
-	_biome_sign.size = r.size
+	_biome_sign.z_index = 2
+	_biome_sign.position = BIOME_SIGN.position
+	_biome_sign.size = BIOME_SIGN.size
 	add_child(_biome_sign)
-	var plate := NinePatchRect.new()
-	plate.name = "SignPlate"
-	plate.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var tex: Texture2D = KIT.ui_tex("rope/rope_sign_9")
-	if tex == null:
-		tex = KIT.load_tex("ui/rope/rope_sign_9.png")
-	plate.texture = tex
-	plate.patch_margin_left = 24
-	plate.patch_margin_right = 24
-	plate.patch_margin_top = 16
-	plate.patch_margin_bottom = 20
-	_biome_sign.add_child(plate)
-	## Pixel may deliver per-biome sign art; hook paths keep resolution matched.
 	var art := TextureRect.new()
 	art.name = "SignArt"
 	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.stretch_mode = TextureRect.STRETCH_KEEP
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.visible = false
 	_biome_sign.add_child(art)
-	var lab := Label.new()
-	lab.name = "SignLabel"
-	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	lab.add_theme_font_override("font", FONTS.body_semi())
-	lab.add_theme_font_size_override("font_size", 22)
-	lab.add_theme_color_override("font_color", Color("3a2414"))
-	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_biome_sign.add_child(lab)
 	_biome_sign.visible = false
 
 
-func set_biome_sign(area_name: String, biome_id: String = "") -> void:
+func set_biome_sign(_area_name: String, biome_id: String = "") -> void:
 	if _biome_sign == null:
 		return
-	var nm: String = area_name.strip_edges()
-	_biome_sign.visible = nm != ""
-	var lab: Label = _biome_sign.get_node_or_null("SignLabel") as Label
-	if lab:
-		lab.text = nm
 	var art: TextureRect = _biome_sign.get_node_or_null("SignArt") as TextureRect
-	if art == null:
-		return
-	## Pixel delivers matched-resolution biome signs; code hooks them when present.
-	var stem: String = str({
-		"b2": "biome_sign_crystal",
-		"b3": "biome_sign_ashen",
-		"b4": "biome_sign_cinder",
-		"b5": "biome_sign_shadow",
+	var slug: String = str({
+		"b2": "crystal",
+		"b3": "ashen",
+		"b4": "cinder",
+		"b5": "shadow",
 	}.get(biome_id, ""))
 	var tex: Texture2D = null
-	if stem != "":
-		tex = KIT.ui_tex("rope_exit/%s" % stem)
-		if tex == null:
-			tex = KIT.load_tex("overlays/%s.png" % stem)
-	if tex != null:
+	if slug != "":
+		tex = KIT.load_tex("overlays/rest_portal_sign_%s.png" % slug)
+	if art != null and tex != null:
 		art.texture = tex
 		art.visible = true
-		if lab:
-			lab.visible = false
+		_biome_sign.visible = true
 	else:
-		art.visible = false
-		if lab:
-			lab.visible = true
+		if art:
+			art.visible = false
+		## Painted name is in the PNG; no text fallback when art is missing.
+		_biome_sign.visible = false
 
 
 func _build_tally_wall() -> void:
@@ -804,12 +794,24 @@ func _play_sprout_run() -> void:
 	var sf: SpriteFrames = _hero.sprite_frames
 	if not sf.has_animation("run"):
 		sf.add_animation("run")
-		sf.set_animation_speed("run", 12.0)
+		sf.set_animation_loop("run", true)
+		sf.set_animation_speed("run", 9.0)
+		var used_side := false
 		for i in 4:
-			var path := "res://assets/dungeon/anim/player/sprout_run_f%d.png" % i
-			if ResourceLoader.exists(path):
-				sf.add_frame("run", load(path))
+			var side := "res://assets/dungeon/anim/player/sprout_side_run_f%d.png" % i
+			if ResourceLoader.exists(side):
+				var tex: Texture2D = load(side)
+				if tex:
+					sf.add_frame("run", tex)
+					used_side = true
+		if not used_side:
+			for i in 4:
+				var path := "res://assets/dungeon/anim/player/sprout_run_f%d.png" % i
+				if ResourceLoader.exists(path):
+					sf.add_frame("run", load(path))
 	if sf.get_frame_count("run") > 0:
+		## Side-run faces right toward the portal.
+		_hero.flip_h = false
 		_hero.play("run")
 
 
