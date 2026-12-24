@@ -29,6 +29,10 @@ func _initialize() -> void:
 	await _case_play_replace_scaled_8()
 	await _case_triumph_no_copy()
 	await _case_undo_roundtrip()
+	await _case_empty_wheel_release_single()
+	await _case_empty_wheel_release_chain()
+	await _case_empty_wheel_bag_before_cube()
+	await _case_empty_wheel_release_delve()
 	if failed:
 		print(FAIL_MARK)
 		quit(1)
@@ -74,6 +78,12 @@ func _contracts() -> bool:
 	bad = _check("devour helper", src.find("func _use_cube_devour(") >= 0) or bad
 	bad = _check("grow helper", src.find("func _cube_curse_grow_on_item_use(") >= 0) or bad
 	bad = _check("triumph helper", src.find("func _cube_triumph_discard_at_rest(") >= 0) or bad
+	bad = _check("empty-wheel find helper", src.find("func _find_cube_curse(") >= 0) or bad
+	bad = _check("empty-wheel release helper", src.find("func _try_release_cube(") >= 0) or bad
+	bad = _check("release seats via bag seat helper", src.find("_seat_released_bag(seated)") >= 0) or bad
+	bad = _check("release sets cube_entered", _func_body(src, "_try_release_cube", 2200).find('seated["cube_entered"] = true') >= 0) or bad
+	bad = _check("release suppresses copy", _func_body(src, "_try_release_cube", 2200).find("_cube_curse_suppress_copy = true") >= 0) or bad
+	bad = _check("clear guards cube curse", _func_body(src, "_enter_dungeon_clear", 900).find("_find_cube_curse()") >= 0) or bad
 	bad = _check("ITEM_OPS cube_devour", src.find('"gelatinous_cube_curse": {"kind": "cube_devour"}') >= 0) or bad
 	bad = _check("slash portrait f0", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f0.png")) or bad
 	bad = _check("slash portrait f4", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f4.png")) or bad
@@ -454,6 +464,177 @@ func _case_undo_roundtrip() -> void:
 	var restored: Dictionary = _find_id("gelatinous_cube_curse")
 	_check("undo restores scaled curse", int(restored.get("cube_atk", 0)) == 7 and int(restored.get("cube_hp", 0)) == 7)
 	_check("undo restores no seated cube from play", lib.seat_of("gelatinous_cube") < 0 or not bool(main.wheel[lib.seat_of("gelatinous_cube")].get("cube_entered", false)) or str(main.wheel[main.facing_index].get("card_id", "")) != "gelatinous_cube")
+
+
+func _case_empty_wheel_release_single() -> void:
+	## One Cube Curse in hand + empty wheel → blocks clear, seats locked Cube, stays ready.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
+		_check("release1 stage", false)
+		return
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 9, 7)
+	_empty_all_wheel_seats()
+	main.facing_index = -1
+	main.phase = "ready"
+	main._dungeon_clear_pending = false
+	_check("release1 curse present", _count_id("gelatinous_cube_curse") == 1)
+	_check("release1 wheel empty", main._monsters_left() == 0)
+	## Backup clear path must release rather than fold.
+	await main._enter_dungeon_clear()
+	var seat: int = lib.seat_of("gelatinous_cube")
+	_check("release1 seated cube", seat >= 0)
+	if seat < 0:
+		return
+	_check("release1 atk 9", int(main.wheel[seat].get("atk", 0)) == 9)
+	_check("release1 hp 7", int(main.wheel[seat].get("hp", 0)) == 7)
+	_check("release1 hp_max 7", int(main.wheel[seat].get("hp_max", 0)) == 7)
+	_check("release1 hp_locked", bool(main.wheel[seat].get("hp_locked", false)))
+	_check("release1 atk_locked", bool(main.wheel[seat].get("atk_locked", false)))
+	_check("release1 atk_innate 9", int(main.wheel[seat].get("atk_innate", 0)) == 9)
+	_check("release1 cube_entered", bool(main.wheel[seat].get("cube_entered", false)))
+	_check("release1 phase ready", main.phase == "ready")
+	_check("release1 curse left hand", _count_id("gelatinous_cube_curse") == 0)
+	## Must not re-Enter into a hand item.
+	var before_hand: int = main.hotbar.size()
+	await main._maybe_cube_enter_become_item(seat)
+	_check("release1 no re-enter item", _count_id("gelatinous_cube_curse") == 0)
+	_check("release1 still on wheel", lib.seat_of("gelatinous_cube") >= 0)
+	_check("release1 hand unchanged", main.hotbar.size() == before_hand)
+	## Sync must keep grown stats.
+	main._sync_wheel_stats()
+	seat = lib.seat_of("gelatinous_cube")
+	_check("release1 after sync atk 9", seat >= 0 and int(main.wheel[seat].get("atk", 0)) == 9)
+	_check("release1 after sync hp 7", seat >= 0 and int(main.wheel[seat].get("hp", 0)) == 7)
+
+
+func _case_empty_wheel_release_chain() -> void:
+	## Two Cube Curses → release one, defeat it, release the next, then clear.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["shield"]):
+		_check("chain stage", false)
+		return
+	var c1: Dictionary = main._make_cube_curse_item(6, 6)
+	var c2: Dictionary = main._make_cube_curse_item(8, 4)
+	main.hotbar.append(c1)
+	main.hotbar.append(c2)
+	main._sort_hotbar()
+	main._hotbar_sig = ""
+	main._refresh()
+	_empty_all_wheel_seats()
+	main.facing_index = -1
+	main.phase = "ready"
+	_check("chain two curses", _count_id("gelatinous_cube_curse") == 2)
+	var ok1: bool = await main._try_release_cube()
+	_check("chain first release", ok1)
+	_check("chain one curse left", _count_id("gelatinous_cube_curse") == 1)
+	var seat: int = lib.seat_of("gelatinous_cube")
+	_check("chain first seated", seat >= 0)
+	if seat < 0:
+		return
+	var first_atk: int = int(main.wheel[seat].get("atk", 0))
+	var first_hp: int = int(main.wheel[seat].get("hp", 0))
+	_check("chain first stats from a curse", (first_atk == 6 and first_hp == 6) or (first_atk == 8 and first_hp == 4))
+	## Defeat the released Cube: vacate + empty-wheel path again.
+	main.wheel[seat] = {"kind": "empty", "slot": str(main.wheel[seat].get("slot", "")), "card_id": ""}
+	main.facing_index = -1
+	_check("chain wheel empty again", main._monsters_left() == 0)
+	var ok2: bool = await main._try_release_cube()
+	_check("chain second release", ok2)
+	_check("chain no curses left", _count_id("gelatinous_cube_curse") == 0)
+	seat = lib.seat_of("gelatinous_cube")
+	_check("chain second seated", seat >= 0)
+	if seat < 0:
+		return
+	var second_atk: int = int(main.wheel[seat].get("atk", 0))
+	var second_hp: int = int(main.wheel[seat].get("hp", 0))
+	_check("chain second is the other curse", (second_atk != first_atk) or (second_hp != first_hp))
+	_check(
+		"chain second stats from remaining curse",
+		(second_atk == 6 and second_hp == 6) or (second_atk == 8 and second_hp == 4)
+	)
+	## After both are gone, clear is allowed.
+	main.wheel[seat] = {"kind": "empty", "slot": str(main.wheel[seat].get("slot", "")), "card_id": ""}
+	main.facing_index = -1
+	_check("chain find empty", main._find_cube_curse().is_empty())
+	_check("chain release false when none", not await main._try_release_cube())
+
+
+func _case_empty_wheel_bag_before_cube() -> void:
+	## Loaded Bag of Holding + Cube Curse → Bag releases first, then Cube.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse"]):
+		_check("order stage", false)
+		return
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 7, 5)
+	var bag: Dictionary = main._make_item("bag_of_holding")
+	var captive: Dictionary = main._make_monster("wizard")
+	captive["hp"] = 2
+	captive["hp_max"] = 2
+	captive["atk"] = 5
+	main._fill_bag(bag, captive)
+	main.hotbar.append(bag)
+	main._sort_hotbar()
+	main._hotbar_sig = ""
+	main._refresh()
+	_empty_all_wheel_seats()
+	main.facing_index = -1
+	main.phase = "ready"
+	_check("order loaded bag", not main._find_loaded_bag().is_empty())
+	_check("order cube curse", not main._find_cube_curse().is_empty())
+	## Call-site order: bag first.
+	var bag_ok: bool = await main._try_release_bag()
+	_check("order bag released first", bag_ok)
+	_check("order bag seated wizard", lib.seat_of("wizard") >= 0)
+	_check("order cube still in hand", _count_id("gelatinous_cube_curse") == 1)
+	_check("order no cube yet", lib.seat_of("gelatinous_cube") < 0)
+	## Vacate bag monster, then cube releases.
+	var wiz: int = lib.seat_of("wizard")
+	if wiz >= 0:
+		main.wheel[wiz] = {"kind": "empty", "slot": str(main.wheel[wiz].get("slot", "")), "card_id": ""}
+	main.facing_index = -1
+	var cube_ok: bool = await main._try_release_cube()
+	_check("order cube released second", cube_ok)
+	var seat: int = lib.seat_of("gelatinous_cube")
+	_check("order cube seated", seat >= 0)
+	_check("order cube stats 7/5", seat >= 0 and int(main.wheel[seat].get("atk", 0)) == 7 and int(main.wheel[seat].get("hp", 0)) == 5)
+	_check("order cube_entered", seat >= 0 and bool(main.wheel[seat].get("cube_entered", false)))
+	_check("order curse gone", _count_id("gelatinous_cube_curse") == 0)
+
+
+func _case_empty_wheel_release_delve() -> void:
+	## Delve empty-wheel path: same release, seats into an empty delve hole.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse"]):
+		_check("delve stage", false)
+		return
+	main.in_delve = true
+	main.delve_deck.clear()
+	var cube: Dictionary = _find_id("gelatinous_cube_curse")
+	main._cube_curse_set_stats(cube, 11, 10)
+	_empty_all_wheel_seats()
+	## Keep delve seat count (6) with empty holes — Bag/Cube seat into a hole.
+	while main.wheel.size() < 6:
+		main.wheel.append({"kind": "empty", "slot": str(main.wheel.size()), "card_id": ""})
+	main.facing_index = -1
+	main.phase = "ready"
+	var ok: bool = await main._try_release_cube()
+	_check("delve release", ok)
+	var seat: int = lib.seat_of("gelatinous_cube")
+	_check("delve seated", seat >= 0)
+	_check("delve stats 11/10", seat >= 0 and int(main.wheel[seat].get("atk", 0)) == 11 and int(main.wheel[seat].get("hp", 0)) == 10)
+	_check("delve cube_entered", seat >= 0 and bool(main.wheel[seat].get("cube_entered", false)))
+	_check("delve phase ready", main.phase == "ready")
+	_check("delve curse gone", _count_id("gelatinous_cube_curse") == 0)
+	_check("delve wheel size capped", main.wheel.size() <= 6)
+	main.in_delve = false
+
+
+func _empty_all_wheel_seats() -> void:
+	for i in range(main.wheel.size()):
+		var slot: String = str(main.wheel[i].get("slot", str(i)))
+		main.wheel[i] = {"kind": "empty", "slot": slot, "card_id": ""}
+	main.facing_index = -1
+	if main.wheel_view != null:
+		main.wheel_view.facing_index = -1
+		main.wheel_view.selected_index = -1
 
 
 func _count_id(card_id: String) -> int:

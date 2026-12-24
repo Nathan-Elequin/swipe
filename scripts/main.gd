@@ -3821,6 +3821,11 @@ func _enter_dungeon_clear() -> void:
 	_nitrous_drop_clear()
 	if not _find_loaded_bag().is_empty():
 		return
+	## Backup: never fold while a Cube Curse is still in hand — release it onto
+	## the empty wheel (same role as Bag of Holding's loaded-bag guard above).
+	if not _find_cube_curse().is_empty():
+		await _try_release_cube()
+		return
 	## The killing item is still resolving. Recycler copies on that discard;
 	## folding the wheel first drops the card (and tokens) before the copy lands.
 	if _item_resolve_depth > 0:
@@ -9775,6 +9780,13 @@ func _delve_after_fight() -> void:
 			if in_tutorial:
 				call_deferred("_tutorial_after_fight")
 			return
+		if await _try_release_cube():
+			_refresh()
+			await _maybe_auto_spin()
+			_walker_busy = false
+			if in_tutorial:
+				call_deferred("_tutorial_after_fight")
+			return
 		_enter_dungeon_clear()
 	elif sfx:
 		sfx.set_combat_music(false)
@@ -15599,6 +15611,9 @@ func _bribe_at(index: int) -> void:
 		if await _try_release_bag():
 			_refresh()
 			return
+		if await _try_release_cube():
+			_refresh()
+			return
 		_enter_dungeon_clear()
 	_refresh()
 
@@ -15687,7 +15702,8 @@ func _on_spin() -> void:
 		if str(wheel[i].get("kind", "")) == "monster" and int(wheel[i].get("hp", 0)) > 0:
 			live.append(i)
 	if live.is_empty():
-		await _try_release_bag()
+		if not await _try_release_bag():
+			await _try_release_cube()
 		_refresh()
 		live.clear()
 		for i in range(wheel.size()):
@@ -17090,6 +17106,14 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	if _monsters_left() == 0:
 		_trace_resolve("clear dungeon clear")
 		if await _try_release_bag():
+			_refresh()
+			await _maybe_auto_spin()
+			_walker_busy = false
+			_trace_resolve("clear done")
+			if in_tutorial:
+				call_deferred("_tutorial_after_fight")
+			return
+		if await _try_release_cube():
 			_refresh()
 			await _maybe_auto_spin()
 			_walker_busy = false
@@ -20999,6 +21023,13 @@ func _bag_remove_facing() -> void:
 			_walker_busy = false
 			await _maybe_auto_spin()
 			return
+		if await _try_release_cube():
+			if _undo_stale(token):
+				return
+			_refresh()
+			_walker_busy = false
+			await _maybe_auto_spin()
+			return
 		if _undo_stale(token):
 			return
 		_enter_dungeon_clear()
@@ -21108,6 +21139,93 @@ func _seat_released_bag(snap: Dictionary) -> int:
 	_sync_wheel_stats()
 	_log("on_place", "%s left the bag" % str(m.get("name", "Monster")))
 	return hole
+
+
+func _find_cube_curse() -> Dictionary:
+	## Leftmost Gelatinous Cube Curse in hand (same seat pick as loaded Bag).
+	var best: Dictionary = {}
+	var best_x: float = INF
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _is_cube_curse_item(it):
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var x: float = 0.0
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null:
+			x = card.global_position.x
+		if best.is_empty() or x < best_x:
+			best = it
+			best_x = x
+	return best
+
+
+func _try_release_cube() -> bool:
+	## Empty-wheel finale: dump one Cube Curse back onto the wheel as a locked
+	## Boss (cube_entered), mirroring Bag of Holding's `_try_release_bag`.
+	var it: Dictionary = _find_cube_curse()
+	if it.is_empty():
+		return false
+	var cube_atk: int = _cube_curse_atk(it)
+	var cube_hp: int = _cube_curse_hp(it)
+	_log("on_resolve", "cube returns")
+	var token: int = _undo_gen
+	_hotbar_sig = ""
+	_refresh()
+	var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+	if card != null:
+		if card.has_method("play_transform"):
+			card.play_transform()
+		elif card.has_method("play_update_pulse"):
+			card.play_update_pulse("mint")
+	if sfx:
+		sfx.play_event(&"item.bag_release")
+	_flash_screen(Color("6ec6a0"), 0.38)
+	if combat_stage:
+		combat_stage.hide_stage()
+	if player_stage:
+		player_stage.hide_stage()
+	if get_tree():
+		## Ignore pause / time_scale so the dump cannot stall with the hand locked.
+		await get_tree().create_timer(0.42, true, false, true).timeout
+	if _undo_stale(token):
+		_clear_fight_input_lock()
+		return false
+	## Remove without granting a discard/transform copy (same as devour replace).
+	_cube_curse_suppress_copy = true
+	it["spent"] = true
+	it["keep_after"] = false
+	_discard_from_hand(int(it.get("uid", -1)))
+	_discard_spent_items()
+	_cube_curse_suppress_copy = false
+	var seated: Dictionary = _make_monster("gelatinous_cube")
+	seated["atk"] = cube_atk
+	seated["hp"] = cube_hp
+	seated["hp_max"] = cube_hp
+	## Keep grown stats through `_sync_wheel_stats` / formulas.
+	seated["hp_locked"] = true
+	seated["atk_locked"] = true
+	seated["atk_innate"] = cube_atk
+	## Never re-Enter into a hand item after this empty-wheel release.
+	seated["cube_entered"] = true
+	seated["spin_locked"] = false
+	seated["delve_hole"] = false
+	seated["defeat_rewards_done"] = false
+	## Seat like Bag release — never through `_seat_opener` (that re-fires Enter).
+	var seat: int = _seat_released_bag(seated)
+	_hotbar_sig = ""
+	phase = "ready"
+	if wheel_view and seat >= 0:
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, -1, "none")
+		wheel_view.pulse_arrive(seat)
+	if sfx:
+		sfx.set_combat_music(false)
+	_clear_fight_input_lock()
+	_refresh()
+	return true
 
 
 func _clockwork_synchronize(index: int) -> void:
@@ -26886,6 +27004,9 @@ func _apply_catapult() -> void:
 		if await _try_release_bag():
 			_refresh()
 			_spin_after_holes = true
+		elif await _try_release_cube():
+			_refresh()
+			_spin_after_holes = true
 		else:
 			_enter_dungeon_clear()
 	else:
@@ -31806,6 +31927,11 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 			if in_delve:
 				await _maybe_auto_spin()
 			return
+		if await _try_release_cube():
+			_refresh()
+			if in_delve:
+				await _maybe_auto_spin()
+			return
 		_enter_dungeon_clear()
 		return
 	_refresh()
@@ -33512,6 +33638,8 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	_walker_busy = false
 	if _monsters_left() == 0:
 		if await _try_release_bag():
+			_refresh()
+		elif await _try_release_cube():
 			_refresh()
 		else:
 			_enter_dungeon_clear()
