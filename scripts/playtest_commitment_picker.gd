@@ -497,8 +497,8 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var pick := KIT.choice_tag(str(spec.get("pick_key", "picker.pick.quick")), Vector2(88, 14))
 	pick.name = "Pick"
-	## FACE_Y(538)+FACE_H(112)+12 = 662; tag is 56 px tall → ends at 718 inside 726.
-	pick.position = Vector2(44, FACE_Y + FACE_H + 12.0)
+	## FACE_Y(538)+FACE_H(112)+6 = 656; tag ~56–63 px tall → ends ≤719, clears CARD_SIZE.y-4 (722).
+	pick.position = Vector2(44, FACE_Y + FACE_H + 6.0)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
 	pick.pressed.connect(func() -> void:
