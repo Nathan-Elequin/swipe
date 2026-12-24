@@ -1688,6 +1688,7 @@ func play_key_ring() -> void:
 		["props/key_ring_f0.png", "props/key_ring_f1.png", "props/key_ring_f2.png"],
 		"k", 1000.0 / 120.0, true, Vector2(14, 8)
 	)
+	ring.name = "KeyRingHold"
 	ring.z_index = 6
 	if nib:
 		nib.add_child(ring)
@@ -1696,7 +1697,10 @@ func play_key_ring() -> void:
 	KIT.cue(sfx, &"cabin.key_jingle")
 	if nib and nib.sprite_frames:
 		nib.play("walk")
-	if not await _move_nib_x(340.0, 1.0, gen):
+	## LeftDoor is at native x=6 (study / rest of house). Hall SideDoor stays on the
+	## right and is already unlocked — walk LEFT from the mantle (204), not right to 340.
+	## 68 mirrors the old 204→340 distance and stands ~30px past LeftDoor's right edge.
+	if not await _move_nib_x(68.0, 1.0, gen):
 		if is_instance_valid(ring):
 			ring.queue_free()
 		return
@@ -1754,8 +1758,10 @@ func play_key_ring() -> void:
 		return
 	if is_instance_valid(ring):
 		ring.queue_free()
-	if nib and nib.sprite_frames:
-		nib.play("idle")
+	if nib:
+		nib.flip_h = false
+		if nib.sprite_frames:
+			nib.play("idle")
 	if _dialog:
 		_dialog.say(["keyring.done"])
 		await _dialog.finished
@@ -5632,6 +5638,7 @@ func _pan_unlocked(room: String, owner_gen: int) -> bool:
 
 ## Returns false when owner_gen/session is stale after the nib tween.
 ## Resolves the live Nib host via Package E NibHost (main until relocation, then hall).
+## Faces the walk direction (`flip_h`) and mirrors a held KeyRingHold into the forward hand.
 func _move_nib_x(x_native: float, dur: float, owner_gen: int) -> bool:
 	var session: int = _cabin_session
 	if not _key_ring_owns(owner_gen) or not _owns_cabin_session(session):
@@ -5646,6 +5653,11 @@ func _move_nib_x(x_native: float, dur: float, owner_gen: int) -> bool:
 	var nib = room.get("nib")
 	var spots = room.get("spots")
 	var hs = spots.get("Nib", null) if typeof(spots) == TYPE_DICTIONARY else null
+	if nib:
+		var cur_native_x: float = float(nib.position.x) / PX
+		var face_left: bool = x_native < cur_native_x - 0.5
+		nib.flip_h = face_left
+		_place_key_ring_hold(nib, face_left)
 	var tw := create_tween()
 	_cabin_motion = tw
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -5661,6 +5673,23 @@ func _move_nib_x(x_native: float, dur: float, owner_gen: int) -> bool:
 		return false
 	_nested_mark("move_nib_x", "apply", owner_gen)
 	return true
+
+
+## Key-ring prop is a child of Nib; flip_h on the parent does not move children.
+## Keep the ring in the forward hand (native +14 when facing right, mirrored when left).
+func _place_key_ring_hold(nib: Node, face_left: bool) -> void:
+	if nib == null or not is_instance_valid(nib):
+		return
+	var ring = nib.get_node_or_null("KeyRingHold")
+	if ring == null or not (ring is Node2D):
+		return
+	var hold_native := Vector2(14, 8)
+	(ring as Node2D).position = Vector2(
+		(-hold_native.x if face_left else hold_native.x) * PX,
+		hold_native.y * PX
+	)
+	if ring is AnimatedSprite2D:
+		(ring as AnimatedSprite2D).flip_h = face_left
 
 
 ## Package E — one-time walk into the trophy hall (SCREEN §9).

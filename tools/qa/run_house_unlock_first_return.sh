@@ -73,6 +73,8 @@ fi
 for need in \
   TUT.no_haul_credit \
   TUT.rooms_stay_main_hall \
+  KEYRING.walk_left_to_leftdoor \
+  KEYRING.return_to_204 \
   LOSS.credits_and_key_due \
   LOSS.rooms_stay_main_hall \
   WIN0.haul_and_key_due \
