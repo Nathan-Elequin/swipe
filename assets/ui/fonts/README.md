@@ -10,4 +10,6 @@ Wave 2 Priority 1 (Nathan swap): **Nunito** sans for all UI / dialogue / HUD.
 
 Nunito files live at `assets/ui/fonts/Nunito-*.ttf`. Crimson Pro lives under `crimson_pro/` with its `OFL.txt`.
 
+`GameFonts` attaches `arrow_glyphs.fnt` (and `ThemeDB.fallback_font`) on every face’s `Font.fallbacks` so gameplay arrows ← → ↔ never tofu after the Nunito swap.
+
 Legacy folders (`grenze/`, `eb_garamond/`, `open_sans/`, and unused Crimson weights) stay in tree for old refs but are not the active UI pair.

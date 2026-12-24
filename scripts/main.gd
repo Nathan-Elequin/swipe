@@ -25278,10 +25278,18 @@ func _shuriken_dir_of(it: Dictionary) -> int:
 func _apply_shuriken_words(it: Dictionary) -> void:
 	var d: int = 1 if int(it.get("move_dir", -1)) == 1 else -1
 	it["move_dir"] = d
-	var arrow := "←" if d == 1 else "→"
-	it["ability"] = "Move %s, then Attack 3." % arrow
-	it["explainer"] = "Move %s, then (Attack 3)." % arrow
-	it["log_hint"] = "Move %s, then Attack 3" % arrow
+	## Prefer ←/→ when the bundled ArrowGlyphs (wired onto Nunito via GameFonts) can
+	## draw them; otherwise Left/Right so the hotbar never shows a tofu box.
+	var code: int = 0x2190 if d == 1 else 0x2192
+	var body_font: Font = preload("res://scripts/ui/game_fonts.gd").body()
+	var dir: String
+	if ARROW_GLYPHS.stack_has(body_font, code) or ARROW_GLYPHS.covers(code):
+		dir = "←" if d == 1 else "→"
+	else:
+		dir = "Left" if d == 1 else "Right"
+	it["ability"] = "Move %s, then Attack 3." % dir
+	it["explainer"] = "Move %s, then (Attack 3)." % dir
+	it["log_hint"] = "Move %s, then Attack 3" % dir
 
 
 func _flip_shuriken_dirs() -> void:

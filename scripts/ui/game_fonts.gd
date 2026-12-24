@@ -2,6 +2,8 @@ extends RefCounted
 class_name GameFonts
 ## Wave 2 Priority 1 (Nathan swap): Nunito sans for all UI; Crimson Pro Bold only on
 ## key item / monster titles. Do not use Grenze / Crimson as the global body pair.
+## Every loaded face gets ArrowGlyphs (+ ThemeDB.fallback_font) on Font.fallbacks so
+## ← → ↔ never tofu on the hotbar / draft / combat log after the Nunito swap.
 
 const BODY := "res://assets/ui/fonts/Nunito-Regular.ttf"
 const BODY_SEMI := "res://assets/ui/fonts/Nunito-SemiBold.ttf"
@@ -10,6 +12,7 @@ const BODY_EXTRA := "res://assets/ui/fonts/Nunito-ExtraBold.ttf"
 ## Serif for item & monster name titles only (never general UI / dialogue / HUD).
 const CARD_TITLE := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Bold.ttf"
 const THEME_PATH := "res://themes/swipe_theme.tres"
+const ARROW_GLYPHS := preload("res://scripts/ui/arrow_glyphs.gd")
 
 ## Back-compat path aliases — display/body resolve to Nunito (sans).
 const DISPLAY := BODY_BOLD
@@ -48,27 +51,47 @@ static func card_title_path() -> String:
 	return CARD_TITLE
 
 
+## Attach bundled ← → ↔ glyphs (and ThemeDB.fallback_font) so Nunito never shows tofu.
+static func _with_symbol_fallbacks(font: Font) -> Font:
+	if font == null:
+		return ThemeDB.fallback_font
+	var arrows: Font = ARROW_GLYPHS.ensure()
+	var next: Array[Font] = []
+	if arrows != null and arrows != font:
+		next.append(arrows)
+	var sys: Font = ThemeDB.fallback_font
+	if sys != null and sys != font and sys != arrows:
+		next.append(sys)
+	for f in font.fallbacks:
+		if f is Font and f != font and f != arrows and f != sys and not next.has(f):
+			next.append(f)
+	font.fallbacks = next
+	## Also keep ThemeDB.fallback_font's own chain aware of the bundle.
+	ARROW_GLYPHS.ensure()
+	return font
+
+
 static func body() -> Font:
 	if _body == null and ResourceLoader.exists(BODY):
-		_body = load(BODY) as Font
+		_body = _with_symbol_fallbacks(load(BODY) as Font)
 	return _body if _body != null else ThemeDB.fallback_font
 
 
 static func body_semi() -> Font:
 	if _body_semi == null and ResourceLoader.exists(BODY_SEMI):
-		_body_semi = load(BODY_SEMI) as Font
+		_body_semi = _with_symbol_fallbacks(load(BODY_SEMI) as Font)
 	return _body_semi if _body_semi != null else body()
 
 
 static func body_bold() -> Font:
 	if _body_bold == null and ResourceLoader.exists(BODY_BOLD):
-		_body_bold = load(BODY_BOLD) as Font
+		_body_bold = _with_symbol_fallbacks(load(BODY_BOLD) as Font)
 	return _body_bold if _body_bold != null else body_semi()
 
 
 static func body_extra() -> Font:
 	if _body_extra == null and ResourceLoader.exists(BODY_EXTRA):
-		_body_extra = load(BODY_EXTRA) as Font
+		_body_extra = _with_symbol_fallbacks(load(BODY_EXTRA) as Font)
 	return _body_extra if _body_extra != null else body_bold()
 
 
@@ -84,11 +107,11 @@ static func display_regular() -> Font:
 ## Serif face for item / monster / boss name titles only.
 static func card_title() -> Font:
 	if _card_title == null and ResourceLoader.exists(CARD_TITLE):
-		_card_title = load(CARD_TITLE) as Font
+		_card_title = _with_symbol_fallbacks(load(CARD_TITLE) as Font)
 	return _card_title if _card_title != null else body_bold()
 
 
-## Theme with Nunito as the default UI face.
+## Theme with Nunito as the default UI face (symbol fallbacks already on each face).
 static func theme() -> Theme:
 	if _theme != null:
 		return _theme
@@ -96,6 +119,7 @@ static func theme() -> Theme:
 		_theme = load(THEME_PATH) as Theme
 	if _theme == null:
 		_theme = Theme.new()
+	## Ensure ArrowGlyphs is on every face before the theme hands them out.
 	var b: Font = body()
 	var bs: Font = body_semi()
 	var bb: Font = body_bold()
@@ -111,6 +135,11 @@ static func theme() -> Theme:
 		_theme.set_font("font", "Header", bb)
 	_theme.default_font_size = 16
 	return _theme
+
+
+## True when body/card_title (with ArrowGlyphs fallbacks) can draw `code`.
+static func stack_has_char(code: int) -> bool:
+	return ARROW_GLYPHS.stack_has(body(), code) or ARROW_GLYPHS.stack_has(card_title(), code)
 
 
 static func dress_title(c: Control, px: int = 28) -> void:

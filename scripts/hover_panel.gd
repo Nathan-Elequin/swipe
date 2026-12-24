@@ -915,22 +915,25 @@ func _fill_item_option_b(
 		flat.content_margin_left = 14
 		flat.content_margin_bottom = 12
 		add_theme_stylebox_override("panel", flat)
-	var root := Control.new()
+	## Root MUST be a Container so PanelContainer inherits the full combined
+	## min height of title + helper + body. A plain Control with height 0 was
+	## collapsing the plaque into a ~26px strip while text spilled outside.
+	var root := VBoxContainer.new()
 	root.name = "ItemOptionB"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 28.0, 0)
+	root.add_theme_constant_override("separation", 8)
+	## Pack from the top — CENTER left empty air above the title when the plaque grew.
+	root.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(root)
-	var col := VBoxContainer.new()
-	col.name = "ItemCol"
-	col.add_theme_constant_override("separation", 8)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	## Leave a clear band under the top-right ribbon so the title never overlaps it.
-	col.offset_top = 4
-	col.offset_right = -(ITEM_RIBBON_W + ITEM_RIBBON_INSET)
-	root.add_child(col)
+	## Title row: name expands; rarity ribbon sits top-right in-flow (no overlay).
+	var title_row := HBoxContainer.new()
+	title_row.name = "ItemTitleRow"
+	title_row.add_theme_constant_override("separation", 4)
+	title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(title_row)
 	## Top-centered item name (Crimson Pro Bold serif — key title only).
 	var name_lab := Label.new()
 	name_lab.name = "ItemName"
@@ -942,10 +945,15 @@ func _fill_item_option_b(
 	name_lab.add_theme_color_override("font_color", ink)
 	name_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	name_lab.add_theme_constant_override("outline_size", 3)
-	name_lab.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 28.0 - ITEM_RIBBON_W - ITEM_RIBBON_INSET, 30)
+	name_lab.custom_minimum_size = Vector2(0, 30)
 	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(name_lab)
+	title_row.add_child(name_lab)
+	## Compact metallic rarity ribbon — top-right INSIDE the callout box.
+	var ribbon := _rarity_ribbon(rank_caps, metal)
+	ribbon.name = "RarityRibbon"
+	title_row.add_child(ribbon)
+	var col := root
 	## Helper strip: dark inset pill outlined in rarity metal (live value_line copy).
 	if value_line.strip_edges() != "":
 		col.add_child(_item_helper_pill(value_line, metal, ink))
@@ -1011,20 +1019,13 @@ func _fill_item_option_b(
 		jb.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
 		jb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(jb)
-	## Compact metallic rarity ribbon — top-right INSIDE the callout box (no protrusion).
-	var ribbon := _rarity_ribbon(rank_caps, metal)
-	ribbon.name = "RarityRibbon"
-	root.add_child(ribbon)
-	## Content area width is ITEM_CALLOUT_W minus left+right content margins (14+14).
-	var inner_w: float = ITEM_CALLOUT_W - 28.0
-	ribbon.position = Vector2(inner_w - ITEM_RIBBON_INSET - ITEM_RIBBON_W, ITEM_RIBBON_INSET)
 	_pin_always = false
-	reset_size()
-	size.x = ITEM_CALLOUT_W
+	## PanelContainer inherits full min height from the VBoxContainer child.
+	## Do not call get_combined_minimum_size() before RTL fit_content has a real
+	## width — that used to report a sky-high wrap height and inflate the plaque.
 	custom_minimum_size = Vector2(ITEM_CALLOUT_W, 0)
 	reset_size()
-	## Keep ribbon on top after layout.
-	ribbon.move_to_front()
+	size.x = ITEM_CALLOUT_W
 
 
 func _item_helper_pill(value_line: String, metal: Color, ink: Color) -> Control:

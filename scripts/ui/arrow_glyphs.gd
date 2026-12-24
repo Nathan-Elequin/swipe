@@ -29,9 +29,14 @@ static func font() -> FontFile:
 
 
 static func stack_has(font: Font, code: int) -> bool:
-	if font != null and font.has_char(code):
+	if _char_ok(font, code):
 		return true
-	if _font != null and _font.has_char(code):
+	if font != null:
+		for f in font.fallbacks:
+			if f is Font and _char_ok(f, code):
+				return true
+	ensure()
+	if _char_ok(_font, code):
 		return true
 	return false
 
