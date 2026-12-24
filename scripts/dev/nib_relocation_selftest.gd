@@ -93,6 +93,54 @@ func _run() -> void:
 	NIB_HOST.apply_visibility(cabin)
 	failed = _check(rows, failed, "flag_on.hall_shown", (rooms["hall"]["nib"] as CanvasItem).visible == true) or failed
 
+	## --- Nathan Dec 24 2026: relocate must NOT fire on map/run start ---
+	cabin.nib_in_hall = false
+	cabin.key_ring_seen = true
+	cabin.rooms_unlocked = ["main", "hall"]
+	cabin.visible = true
+	host.visible = true
+	cabin.set("_current_room", "main")
+	cabin.set("_dialog", null)
+	## Opening the map (Run 2 commit path) must leave nib_in_hall false — no deferred relocate.
+	cabin.call("_on_map")
+	for _i in range(4):
+		await process_frame
+	failed = _check(
+		rows, failed, "run2.map_open_no_reloc",
+		cabin.nib_in_hall == false
+	) or failed
+	## hide_for_run / left cabin: catchup must not talk over combat even if room==hall.
+	cabin.visible = false
+	cabin.set("_current_room", "hall")
+	await cabin.call("_maybe_catchup_nib_hall")
+	failed = _check(
+		rows, failed, "run2.hidden_cabin_no_catchup",
+		cabin.nib_in_hall == false
+	) or failed
+	var reloc_hidden = await cabin.call("_relocate_nib_to_hall", -1, true)
+	failed = _check(
+		rows, failed, "run2.hidden_cabin_reloc_false",
+		reloc_hidden == false and cabin.nib_in_hall == false
+	) or failed
+	## Entering the Trophy Hall while the cabin is live: catchup fires once and stamps the flag.
+	cabin.visible = true
+	host.visible = true
+	cabin.set("_current_room", "hall")
+	cabin.nib_in_hall = false
+	cabin.key_ring_seen = true
+	await cabin.call("_maybe_catchup_nib_hall")
+	failed = _check(
+		rows, failed, "hall_entry.catchup_sets_flag",
+		cabin.nib_in_hall == true
+	) or failed
+	## Second hall entry must be a no-op (already relocated).
+	var was_hall: bool = cabin.nib_in_hall
+	await cabin.call("_maybe_catchup_nib_hall")
+	failed = _check(
+		rows, failed, "hall_entry.catchup_once",
+		was_hall and cabin.nib_in_hall == true
+	) or failed
+
 	## Reduce motion forwards.
 	var board: Node = BOARD.new()
 	host.add_child(board)
@@ -145,6 +193,24 @@ func _run() -> void:
 	failed = _check(rows, failed, "cabin.nib_host", cabin_src.find("nib_host.gd") >= 0) or failed
 	failed = _check(rows, failed, "cabin.relocate", cabin_src.find("_relocate_nib_to_hall") >= 0) or failed
 	failed = _check(rows, failed, "cabin.catchup", cabin_src.find("_maybe_catchup_nib_hall") >= 0) or failed
+	failed = _check(
+		rows, failed, "cabin.surface_guard",
+		cabin_src.find("func _cabin_surface_active") >= 0
+		and _func_contains(cabin_src, "_maybe_catchup_nib_hall", "_cabin_surface_active")
+		and _func_contains(cabin_src, "_relocate_nib_to_hall", "_cabin_surface_active")
+	) or failed
+	## Map / Run 2 commit must never start the Trophy Hall relocate (Nathan Dec 24 2026).
+	failed = _check(
+		rows, failed, "cabin.map_no_reloc",
+		not _func_contains(cabin_src, "_on_map", "_relocate_nib")
+		and not _func_contains(cabin_src, "_on_map", "_maybe_catchup_nib_hall")
+		and cabin_src.find("_relocate_nib_to_hall_after_map") < 0
+	) or failed
+	failed = _check(
+		rows, failed, "cabin.hall_entry_hooks",
+		_func_contains(cabin_src, "_snap_to", "_maybe_catchup_nib_hall")
+		and _func_contains(cabin_src, "pan_to", "_maybe_catchup_nib_hall")
+	) or failed
 	## Sync may still stop a leftover loop; must never start the bed.
 	failed = _check(
 		rows, failed, "cabin.amb.no_loop_start",
@@ -194,6 +260,17 @@ func _make_room(id: String, nib_pos: Vector2) -> Dictionary:
 	hs.visible = true
 	root.add_child(hs)
 	return {"nib": nib, "spots": {"Nib": hs}}
+
+
+func _func_contains(src: String, func_name: String, needle: String) -> bool:
+	var start := src.find("func %s" % func_name)
+	if start < 0:
+		start = src.find("func %s(" % func_name)
+	if start < 0:
+		return false
+	var nxt := src.find("\nfunc ", start + 1)
+	var body := src.substr(start, nxt - start if nxt >= 0 else src.length() - start)
+	return body.find(needle) >= 0
 
 
 func _check(rows: Array, failed: bool, id: String, ok: bool) -> bool:
