@@ -207,6 +207,8 @@ var _journal
 var _will
 var _drawer
 var _card
+## Co-Designer Credits dedicated cabin room (Visual Picker redesign).
+var _codesigner
 var _editor_strip: VBoxContainer
 var _gauge: TextureProgressBar
 var _hero_layers: Dictionary = {}
@@ -4654,6 +4656,8 @@ func debug_pose(beat: String) -> void:
 		_drawer.close()
 	if _card and _card.has_method("close"):
 		_card.close()
+	if _codesigner and _codesigner.has_method("close"):
+		_codesigner.close()
 	if _dialog:
 		_dialog.visible = false
 	match beat:
@@ -4715,6 +4719,11 @@ func debug_pose(beat: String) -> void:
 			if not is_room_unlocked("workshop"):
 				_grant_all_rooms()
 			show_menu("workshop")
+		"codesigner", "designed_with", "co_designer":
+			if not is_room_unlocked("workshop"):
+				_grant_all_rooms()
+			show_menu("workshop")
+			_open_designed_with()
 		"loft":
 			if not is_room_unlocked("loft"):
 				_grant_all_rooms()
@@ -5439,6 +5448,13 @@ func _build_overlays() -> void:
 		_overlay_name = ""
 	)
 	_overlays.add_child(_card)
+	_codesigner = preload("res://scripts/cabin/room_codesigner.gd").new()
+	_codesigner.setup(self, catalog, art)
+	_codesigner.closed.connect(func() -> void:
+		_overlay_name = ""
+		hide_hover_tag()
+	)
+	_overlays.add_child(_codesigner)
 	_cheat_modal = preload("res://scripts/cabin/cheat_code_modal.gd").new()
 	_cheat_modal.setup()
 	_cheat_modal.closed.connect(func() -> void:
@@ -6436,6 +6452,11 @@ func _tidy_blocking() -> void:
 		_overlay_name = ""
 	elif _overlay_name == "drawer" and (_drawer == null or not _drawer.visible):
 		_overlay_name = ""
+	elif _overlay_name == "codesigner" and (_codesigner == null or not _codesigner.visible):
+		_overlay_name = ""
+	elif _overlay_name == "designed_with" and (_card == null or not _card.visible) \
+			and (_codesigner == null or not _codesigner.visible):
+		_overlay_name = ""
 
 
 ## Clears only in-flight interaction locks. Does not touch key_ring_seen,
@@ -6464,7 +6485,7 @@ func _busy() -> bool:
 		or (_cutscene and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
 
 
-## True while Journal, Will scroll, Melodeon, drawer, or parchment card is on screen.
+## True while Journal, Will scroll, Melodeon, drawer, parchment, or Co-Designer room is on screen.
 func _cabin_overlay_visible() -> bool:
 	if _journal != null and _journal.visible:
 		return true
@@ -6475,6 +6496,8 @@ func _cabin_overlay_visible() -> bool:
 	if _drawer != null and _drawer.visible:
 		return true
 	if _card != null and _card.visible:
+		return true
+	if _codesigner != null and _codesigner.visible:
 		return true
 	return false
 
@@ -6548,7 +6571,7 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			_open_brag()
 		"Patents":
 			_open_patents()
-		"DesignedWith":
+		"DesignedWith", "CodesignerDoor":
 			_open_designed_with()
 		"Ladder":
 			pan_to("loft")
@@ -7175,11 +7198,24 @@ func _open_patents() -> void:
 	_card.open_card("cabin.credits.title", KIT.copy_text("cabin.credits.body"), "cabin.credits.close")
 
 
-## B04: the workshop's small cabinet of cards made with playtesters.
+## B04 / Visual Picker: workshop door + cabinet open the Co-Designer Credits room.
+## Title-screen Credits and Patents Pending stay on their parchment cards.
 func _open_designed_with() -> void:
 	KIT.cue(sfx, &"cabin.scroll")
-	_overlay_name = "designed_with"
-	_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
+	_dismiss_locked_bubble()
+	hide_hover_tag()
+	if _codesigner == null:
+		## Fallback if overlays built before the room script existed.
+		_overlay_name = "designed_with"
+		_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
+		return
+	_overlay_name = "codesigner"
+	_codesigner.open_room(catalog, art)
+
+
+## Public for selftests / harness — enter the Co-Designer room from workshop.
+func open_codesigner_room() -> void:
+	_open_designed_with()
 
 
 func _on_bed() -> void:
@@ -7227,7 +7263,7 @@ func _on_trunk() -> void:
 
 
 func _close_top_overlay() -> bool:
-	for o in [_journal, _will, _drawer, _card, _radio]:
+	for o in [_codesigner, _journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:
 			if o.has_method("close"):
 				o.close()
