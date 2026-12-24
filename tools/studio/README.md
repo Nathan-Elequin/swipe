@@ -2,7 +2,39 @@
 
 Local tooling for Nathan’s Godot 4.7.2 Spinheritance checkout. Everything here stays under `tools/studio/` plus two design JSON files. **Do not** preload any of these scripts from runtime game code or web export.
 
-## One command
+## One-click (Windows)
+
+Double-click:
+
+```
+tools\studio\Open Spinheritance Studio.bat
+```
+
+That starts a localhost-only server, refreshes `studio_data.js`, opens the Studio Workbench in your browser, and turns on the **Studio Actions** bar:
+
+- Refresh Data
+- Run All Checks
+- Balance Scorecard (+ View Report)
+- Perf Benchmark (+ View Report)
+- Open Render Lab
+- Proof Artifacts
+- Open Reports Folder
+
+If you open the HTML via `file://` instead, the workbench still works offline from bundled data, but the action buttons stay disabled until you use the launcher.
+
+Linux / Mac equivalent from the repo root:
+
+```bash
+python3 tools/studio/launch_studio.py
+```
+
+Headless self-test (CI / no browser):
+
+```bash
+python3 tools/studio/launch_studio.py --check-only
+```
+
+## Terminal one-shot
 
 From the repo root:
 
@@ -44,10 +76,10 @@ Writes `tools/studio/reports/perf_baseline.json` + `perf_report.html`. Prints `P
 
 ```bash
 python3 tools/studio/export_studio_data.py   # builds studio_data.js from live data/*.json
-python3 tools/studio/launch_studio.py        # serves repo root, opens the HTML
+python3 tools/studio/launch_studio.py        # serves repo root + Action API, opens the HTML
 ```
 
-Or double-click `tools/studio/spinheritance_studio.html` after exporting (offline via bundled `studio_data.js`).
+Or double-click `tools/studio/spinheritance_studio.html` after exporting (offline via bundled `studio_data.js` — action buttons need the launcher).
 
 Tabs:
 
@@ -58,7 +90,7 @@ Tabs:
 ### 5. Render Lab (in-engine)
 
 ```bash
-# Interactive
+# Interactive (also: Studio Actions → Open Render Lab)
 godot --path . res://tools/studio/render_lab.tscn
 
 # Headless smoke
@@ -79,10 +111,11 @@ Needs Pillow (`pip install Pillow`). Matplotlib is optional.
 
 ## Reports folder
 
-Generated outputs land in `tools/studio/reports/`. Safe to commit sample baselines/charts from a verified run.
+Generated outputs land in `tools/studio/reports/`. Safe to commit sample baselines/charts from a verified run. The Studio Actions bar can open this folder in File Explorer.
 
 ## Safety
 
 - Never referenced from `scripts/` gameplay paths.
 - `tools/qa/parse_gate.gd` does not load `tools/` (by design).
 - Does not touch `data/editor-pending.json` or runtime combat/cabin UI scripts.
+- Action API is allowlist-only (`POST /api/action/<name>`) and binds to `127.0.0.1` only.
