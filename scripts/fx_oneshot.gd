@@ -67,8 +67,26 @@ static func await_play(
 		return
 	if not is_instance_valid(spr):
 		return
-	if spr.is_playing():
-		await spr.animation_finished
+	if not spr.is_playing():
+		return
+	## Never bare-await `animation_finished`: recycle `_release` can strip the
+	## signal / stop the sprite before this waiter resumes (nested Wealth Tax →
+	## Goblin Riot hung forever with Oligarch still on the hotbar).
+	var done := {"v": false}
+	spr.animation_finished.connect(func() -> void: done["v"] = true, CONNECT_ONE_SHOT)
+	var guard := 0
+	var max_frames: int = 180
+	while is_instance_valid(spr) and not bool(done["v"]) and guard < max_frames:
+		var st: SceneTree = tree
+		if st == null and parent != null and is_instance_valid(parent):
+			st = parent.get_tree()
+		if st == null:
+			break
+		await st.process_frame
+		guard += 1
+		## Released / stopped without emitting finished — do not hang.
+		if is_instance_valid(spr) and not spr.is_playing() and not bool(done["v"]):
+			break
 
 
 ## Manual return (warm-up may stop a play early before animation_finished).
