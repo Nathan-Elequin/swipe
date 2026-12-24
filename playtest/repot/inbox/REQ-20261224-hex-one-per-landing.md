@@ -2,7 +2,7 @@
 id: REQ-20261224-hex-one-per-landing
 status: open
 priority: normal
-tip_sha: d9c7fdfd4
+tip_sha: f207f8ac3
 branch: cursor/hex-one-per-landing-b274
 created: 2026-12-24T22:30:00Z
 created_by: cloud-agent
