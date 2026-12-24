@@ -501,6 +501,16 @@ var _beggar_hold: bool = false
 var _beggar_intro_running: bool = false
 var _beggar_fill_running: bool = false
 var _spin_inflight: bool = false
+## Monotonic Spin generation. Bumped when a Spin commits (phase → spinning) and
+## on run / dungeon / undo resets so in-flight awaits cannot finish on a stale Spin.
+var _spin_gen: int = 0
+## Wealth Tax may fire at most once per `_spin_gen`. Set before the first await
+## inside `_apply_oligarch_on_spin` so re-entry during announce/walk/use cannot double-tax.
+var _oligarch_taxed_spin_gen: int = -1
+## True from the moment `_on_spin` claims the ready→spinning transition until
+## `phase = "spinning"` (or an early return). Blocks a second call across
+## `await _await_beggar_marks` / bag-release awaits before `_spin_inflight` is set.
+var _spin_entering: bool = false
 ## The last item used this fight, so an HP cost that kills can name it (run_end telemetry).
 var _last_used_item_id: String = ""
 var _auto_spin_lock: bool = false
@@ -3574,6 +3584,7 @@ func _reset_run() -> void:
 	_dev_session = false
 	_undo_clear()
 	_mill_seq += 1
+	_bump_spin_gen_reset_oligarch_tax()
 	_soup_done = false
 	_soup_cooking = false
 	_soup_lesson_queued = false
@@ -6378,6 +6389,7 @@ func _mark_run_lesson_seen(key: String) -> void:
 ## fresh_hp: the tutorial refills you. Between real dungeons HP is what you had left.
 func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_mill_seq += 1
+	_bump_spin_gen_reset_oligarch_tax()
 	_gate_line = ""
 	_cube_line = ""
 	_cleric_line = ""
@@ -15703,6 +15715,12 @@ func _preload_spin_land(idx: int) -> void:
 		art.monster_slash_frames(mid)
 
 
+func _bump_spin_gen_reset_oligarch_tax() -> void:
+	_spin_gen += 1
+	_oligarch_taxed_spin_gen = -1
+	_spin_entering = false
+
+
 func _on_spin() -> void:
 	_queued_click_uid = -1
 	_touch_armed_uid = -1
@@ -15711,16 +15729,29 @@ func _on_spin() -> void:
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
+	## Re-entry lock before and after beggar await: a second Spin click must not
+	## claim the same ready→spinning transition while the first is waiting.
+	if _spin_entering or _spin_inflight:
+		_trace_resolve(
+			"spin reentry blocked before beggar entering=%s inflight=%s phase=%s gen=%s"
+			% [_spin_entering, _spin_inflight, phase, _spin_gen]
+		)
+		return
 	if _beggar_mark_busy():
 		await _await_beggar_marks()
-	_trace_resolve("spin start phase=%s" % phase)
+	_trace_resolve("spin start phase=%s gen=%s" % [phase, _spin_gen])
 	_session("spin", "spin")
-	if phase != "ready":
+	if phase != "ready" or _spin_entering or _spin_inflight:
+		_trace_resolve(
+			"spin abort after beggar phase=%s entering=%s inflight=%s"
+			% [phase, _spin_entering, _spin_inflight]
+		)
 		return
 	if in_tutorial and not _tut_free and (tut == null or (tut.wait != "spin" and tut.wait != "auto_spin" and tut.wait != "face")):
 		return
 	if facing_index >= 0:
 		return
+	_spin_entering = true
 	## Clear "(click Spin)" before the wheel turns / land callout plays.
 	if in_tutorial and tut != null and tut.has_method("dismiss_action_prompt"):
 		if tut.wait == "spin" or tut.wait == "auto_spin" or tut.wait == "face":
@@ -15743,6 +15774,7 @@ func _on_spin() -> void:
 			if str(wheel[i].get("kind", "")) == "monster" and int(wheel[i].get("hp", 0)) > 0:
 				live.append(i)
 		if live.is_empty():
+			_spin_entering = false
 			_enter_dungeon_clear()
 			_refresh()
 			return
@@ -15823,6 +15855,10 @@ func _on_spin() -> void:
 	_cancel_spent_item_vfx()
 	_clear_hover_telegraph()
 	phase = "spinning"
+	_spin_gen += 1
+	var spin_token: int = _spin_gen
+	_oligarch_taxed_spin_gen = -1
+	_spin_entering = false
 	FRAME_METRICS.span_begin("spin_to_callout")
 	# Drop cached gutter layout — next place after land must run full work.
 	_fight_art_sig = ""
@@ -15842,7 +15878,7 @@ func _on_spin() -> void:
 	if "spin_speed" in wheel_view:
 		wheel_view.spin_speed = _fight_speed()
 	await wheel_view.spin_to(idx)
-	if phase != "spinning":
+	if phase != "spinning" or _spin_gen != spin_token:
 		FRAME_METRICS.span_cancel("spin_to_callout")
 		return
 	if sfx:
@@ -16116,12 +16152,12 @@ func _on_spin() -> void:
 	if phase == "fighting":
 		await _apply_boomerang_on_spin()
 	## Boulder already resolved after Hex (Wave 2). Oligarch next.
-	if phase == "fighting" and not skip_oligarch_tax:
-		await _apply_oligarch_on_spin()
+	if phase == "fighting" and not skip_oligarch_tax and _spin_gen == spin_token:
+		await _apply_oligarch_on_spin(spin_token)
 	## Wealth Tax Catapult (or any forced item that ends the fight) must hand
 	## off like a player Catapult: fill holes and auto-spin. Do not fall into
 	## Imp / echo with facing_index already cleared.
-	if phase != "fighting":
+	if phase != "fighting" or _spin_gen != spin_token:
 		_undo_arm()
 		_spin_inflight = false
 		await _unlock_if_fighting()
@@ -17420,6 +17456,8 @@ func _undo_invalidate_inflight() -> void:
 	_queued_click_uid = -1
 	_beggar_hold = false
 	_spin_inflight = false
+	## Invalidate any Spin / Wealth Tax still awaiting after Undo restore.
+	_bump_spin_gen_reset_oligarch_tax()
 	_slay_busy = false
 	_item_resolve_depth = 0
 	_rust_skip_uids.clear()
@@ -24037,14 +24075,36 @@ func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
 		sfx.play_event(&"item.hit.big_boulder")
 
 
-func _apply_oligarch_on_spin() -> void:
+func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 	if phase != "fighting":
+		return
+	if spin_token < 0:
+		spin_token = _spin_gen
+	if spin_token != _spin_gen:
+		_trace_resolve(
+			"oligarch tax skip stale token=%s gen=%s phase=%s"
+			% [spin_token, _spin_gen, phase]
+		)
+		return
+	## Single-entry per Spin: claim before any await so re-entry during
+	## announce / walk / use cannot fire Wealth Tax twice on the same Spin.
+	if _oligarch_taxed_spin_gen == _spin_gen:
+		var seat_ids: Array = []
+		for i in range(wheel.size()):
+			if typeof(wheel[i]) != TYPE_DICTIONARY:
+				continue
+			seat_ids.append(str(wheel[i].get("card_id", "")))
+		_trace_resolve(
+			"oligarch tax already fired gen=%s seats=%s wheel=%s"
+			% [_spin_gen, wheel.size(), ",".join(seat_ids)]
+		)
 		return
 	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_waste.is_empty():
 		return
 	if not pending_choice.is_empty() or not pending_mark.is_empty():
 		return
 	var seats: Array = []
+	var seen_seats: Dictionary = {}
 	for i in range(wheel.size()):
 		var s: Dictionary = wheel[i]
 		if str(s.get("kind", "")) != "monster":
@@ -24055,8 +24115,19 @@ func _apply_oligarch_on_spin() -> void:
 			continue
 		if _is_silenced(s):
 			continue
+		if seen_seats.has(i):
+			continue
+		seen_seats[i] = true
 		seats.append(i)
+	if seats.is_empty():
+		return
+	## Claim this Spin's tax slot before the first await (even if every seat
+	## later finds no playable items — still one claim per Spin).
+	_oligarch_taxed_spin_gen = _spin_gen
 	for _seat in seats:
+		if _spin_gen != spin_token or phase != "fighting":
+			_oligarch_forcing = false
+			return
 		var uids: Array = _oligarch_instant_uids()
 		if uids.is_empty():
 			uids = _oligarch_playable_uids()
@@ -24066,22 +24137,42 @@ func _apply_oligarch_on_spin() -> void:
 		_release_item_hold()
 		_oligarch_forcing = true
 		await _announce_slice(int(_seat), _hub_hp_pos())
+		if _spin_gen != spin_token or phase != "fighting":
+			_oligarch_forcing = false
+			_walker_restore(int(_seat))
+			_clear_fight_input_lock()
+			return
 		var grab: Vector2 = _hotbar_card_global(pick)
 		if grab != Vector2.ZERO:
 			await _monster_walk_to(int(_seat), "oligarch", grab)
+			if _spin_gen != spin_token or phase != "fighting":
+				_oligarch_forcing = false
+				_walker_restore(int(_seat))
+				_clear_fight_input_lock()
+				return
 		_log("on_spin", "Oligarch uses a random Item")
 		await _use_item(pick)
+		if _spin_gen != spin_token or phase != "fighting":
+			_oligarch_forcing = false
+			_walker_restore(int(_seat))
+			_clear_fight_input_lock()
+			return
 		while not pending_waste.is_empty() and phase == "fighting" and hp > 0:
 			if get_tree() == null:
 				break
 			await get_tree().process_frame
+			if _spin_gen != spin_token or phase != "fighting":
+				_oligarch_forcing = false
+				_walker_restore(int(_seat))
+				_clear_fight_input_lock()
+				return
 		_undo_wall()
 		_oligarch_forcing = false
 		_walker_restore(int(_seat))
 		_clear_fight_input_lock()
 		## Caller (`_on_spin`) fills holes and auto-spins when this item ended
 		## the fight (Catapult). Keep `_spin_after_holes` from that item.
-		if phase != "fighting":
+		if phase != "fighting" or _spin_gen != spin_token:
 			return
 
 
@@ -42271,6 +42362,7 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 	_walker_busy = false
 	_slay_busy = false
 	_spin_inflight = false
+	_bump_spin_gen_reset_oligarch_tax()
 	_item_hold = false
 	_item_resolve_depth = 0
 	_auto_spin_lock = false

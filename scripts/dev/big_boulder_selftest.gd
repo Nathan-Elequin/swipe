@@ -115,7 +115,9 @@ func _initialize() -> void:
 	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	var boom_i: int = src.find("await _apply_boomerang_on_spin()")
 	var boulder_i: int = src.find("await _apply_big_boulder_on_spin()")
-	var olig_i: int = src.find("await _apply_oligarch_on_spin()")
+	var olig_i: int = src.find("await _apply_oligarch_on_spin(spin_token)")
+	if olig_i < 0:
+		olig_i = src.find("await _apply_oligarch_on_spin()")
 	if boom_i < 0 or boulder_i < 0 or olig_i < 0 or not (boulder_i < boom_i and boom_i < olig_i):
 		_fail("On-Spin order must be Poison/Hex → The Boulder → Boomerang → Oligarch")
 	else:
