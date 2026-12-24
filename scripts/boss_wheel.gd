@@ -1064,7 +1064,8 @@ func play_take_overlay(variant: String = "thud") -> AnimatedSprite2D:
 	if frames.is_empty():
 		return null
 	var c: Vector2 = _center()
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38)  ## Wave 2: larger + lower under HP arc)
+	## Wave 2: larger Sprout + lower under HP arc.
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38))
 	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	var at_global: Vector2 = get_global_transform() * hero_rect.get_center()
 	# Same parent path as land_burst / pointer tick. z above hub draw; top_level
@@ -5565,7 +5566,8 @@ func _draw_hub_block(c: Vector2, _radius: float) -> void:
 			sting_tint = Color.WHITE.lerp(Color("e07a7a"), hub_sting * 0.85)
 		else:
 			sting_tint = Color.WHITE.lerp(Color("8ec8f0"), hub_sting * 0.7)
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38)  ## Wave 2: larger + lower under HP arc)
+	## Wave 2: larger Sprout + lower under HP arc.
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38))
 	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	hero_rect.position = hero_rect.position.round()
 	var frames: Array = _hero_frames.get(hero_anim, tex_player)
