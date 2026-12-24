@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Endless clear: gold ring + heart pop → +1 stamp → fly into HUD counter → title + Continue.
 ## ~2.0s. Any click/key skips to the settled end state. Tweens run while the tree is paused.
+## Visual: Dungeon Postcard chrome (Nunito body / Crimson Pro title) — tally math unchanged.
 
 signal continue_pressed
 signal tally_finished
@@ -9,6 +10,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 const GOLD := Color("e8c36a")
 const CREAM := Color("f0e6d8")
 const INK := Color("100e0c")
@@ -85,7 +87,7 @@ func _ready() -> void:
 	_plus.text = "+1"
 	_plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_plus.add_theme_font_override("font", ThemeDB.fallback_font)
+	_plus.add_theme_font_override("font", GameFonts.display())
 	_plus.add_theme_font_size_override("font_size", PLUS_SIZE)
 	_plus.add_theme_color_override("font_color", GOLD)
 	_plus.add_theme_color_override("font_outline_color", INK)
@@ -97,8 +99,7 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.name = "Title"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_override("font", ThemeDB.fallback_font)
-	_title.add_theme_font_size_override("font_size", 36)
+	GameFonts.dress_card_title(_title, 40)
 	_title.add_theme_color_override("font_color", CREAM)
 	_title.add_theme_color_override("font_outline_color", INK)
 	_title.add_theme_constant_override("outline_size", 6)
