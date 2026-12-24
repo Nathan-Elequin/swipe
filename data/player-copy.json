@@ -4785,7 +4785,7 @@
 			"cat": "Cabin",
 			"draft": true,
 			"key": "cabin.tithe.mantel",
-			"text": "Grandpa's Lantern — already lit for your Verdant start",
+			"text": "Grandpa's Lantern — click to take it for your Verdant start, or leave it dim on the mantel.",
 			"where": "SPI-14 PR2 mantel hover when lantern is on the shelf"
 		},
 		{
@@ -5771,14 +5771,14 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.home",
-			"text": "Head home",
+			"text": "Climb home",
 			"where": "Rope exit Climb hover title (Hatch / RopeCoil)"
 		},
 		{
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.home.sub",
-			"text": "Keep everything you're holding.",
+			"text": "Keep everything you're holding. (Emergency exit.)",
 			"where": "Rope exit Climb hover / confirm body"
 		},
 		{
@@ -5799,7 +5799,7 @@
 			"cat": "Rope",
 			"draft": true,
 			"key": "rope.next.sub",
-			"text": "Your items go in the soup first.",
+			"text": "Your items go in the soup first. (One way forward.)",
 			"where": "Rope exit Delve hover / confirm body ({n}=cleared+1)"
 		},
 		{
@@ -10740,28 +10740,28 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.sign",
-			"text": "{grandpa|poss} BIG SOUP POT\nFor soup. NOT a cauldron.",
+			"text": "Cook your haul here before you go deeper.\n({grandpa|poss} BIG SOUP POT — for soup, not a cauldron.)",
 			"where": "Bartleby's sign beside the pot in the rest room"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.pot.sub",
-			"text": "Throw in all you hold. No climbing home after!",
+			"text": "Throw in everything you hold. (No climbing home after.)",
 			"where": "Pot hover body before cooking"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.pot.empty",
-			"text": "Licked clean. The portal is waiting.",
+			"text": "The pot is empty. (The portal is waiting.)",
 			"where": "Pot hover body after cooking"
 		},
 		{
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.pot.cold",
-			"text": "Stone cold until that portal opens.",
+			"text": "The pot stays cold until the portal opens.",
 			"where": "Pot hover body when the portal is dead"
 		},
 		{
@@ -11288,6 +11288,74 @@
 			"key": "settings.group.words",
 			"text": "Words",
 			"where": "Video Settings, left column heading"
+		},
+		{
+			"key": "delve.score.title",
+			"text": "Dungeon Delve Score",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "will.reveal.locations",
+			"text": "Locations",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "will.reveal.progress",
+			"text": "Unlock {n} of {total}.",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "will.reveal.next_biome",
+			"text": "{n} more unlocks until {area}.",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "cabin.tithe.mantel.on",
+			"text": "Grandpa's Lantern is lit — your next map start is Verdant Hollow.",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "cabin.tithe.mantel.off",
+			"text": "Grandpa's Lantern is dim on the mantel. Click to light it for the Verdant start.",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "map.lantern.warn_biome",
+			"text": "The lit Lantern only starts in Verdant Hollow. (Carry it the long way to Shadow Abyss.)",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "map.lantern_trail.lit",
+			"text": "Lantern road — lit",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"key": "map.lantern_trail.dim",
+			"text": "Lantern road — dim",
+			"draft": true,
+			"where": "Wave 2 Batch D"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.next",
+			"text": "Next",
+			"where": "Unlock screen, goes to the next page"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.next_biome_done",
+			"text": "Every area is open.",
+			"where": "Unlock screen foot when no area remains locked"
 		}
 	],
 	"updated": "2026-11-17"

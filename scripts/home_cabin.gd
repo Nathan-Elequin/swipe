@@ -249,6 +249,10 @@ var _tithe_pegboard = null
 ## SPI-14 PR2: dedicated fireplace mantel for Grandpa's Lantern (always present).
 var _tithe_mantel = null
 var _tithe_ceremony_busy: bool = false
+## Splash-art hook for the lantern ceremony. Pixel lands the plate here; hidden if missing.
+var _tithe_ceremony_splash: TextureRect = null
+const TITHE_CEREMONY_SPLASH := "res://assets/ui/cabin/tithe_ceremony_splash.png"
+const TITHE_CEREMONY_SPLASH_FALLBACK := "res://assets/ui/cabin/tithe_lantern_mantel_placeholder.png"
 var _bank_hold: Dictionary = {}
 ## Skip map-piece ceremony for this homecoming (Push interrupt under 5/5).
 ## Push-block also suppresses S7 FX + "give these a home" handoff (intentional).
@@ -6129,7 +6133,17 @@ func _ensure_tithe_mantel() -> void:
 	mantel.setup(self)
 	main_room.add_child(mantel)
 	_tithe_mantel = mantel
+	if mantel.has_signal("mantel_activated") and not mantel.mantel_activated.is_connected(_on_tithe_mantel_activated):
+		mantel.mantel_activated.connect(_on_tithe_mantel_activated)
 	_refresh_tithe_mantel()
+
+
+func _on_tithe_mantel_activated() -> void:
+	## Mantel click already toggled lit/dim. Refresh the room and save the loadout.
+	_refresh_tithe_mantel()
+	_refresh_tithe_pegboard()
+	if _campaign_shell != null and _campaign_shell.has_method("write"):
+		_campaign_shell.write()
 
 
 func _refresh_tithe_mantel() -> void:
@@ -6142,6 +6156,34 @@ func _tithe_mantel_hit() -> Control:
 	if _tithe_mantel != null and is_instance_valid(_tithe_mantel) and _tithe_mantel.has_method("lantern_hit"):
 		return _tithe_mantel.lantern_hit()
 	return _tithe_mantel
+
+
+func _show_tithe_ceremony_splash() -> void:
+	var host: Control = self
+	if _tithe_ceremony_splash == null or not is_instance_valid(_tithe_ceremony_splash):
+		_tithe_ceremony_splash = TextureRect.new()
+		_tithe_ceremony_splash.name = "TitheCeremonySplash"
+		_tithe_ceremony_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tithe_ceremony_splash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_tithe_ceremony_splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_tithe_ceremony_splash.z_index = 40
+		host.add_child(_tithe_ceremony_splash)
+	var tex: Texture2D = null
+	if ResourceLoader.exists(TITHE_CEREMONY_SPLASH):
+		tex = load(TITHE_CEREMONY_SPLASH) as Texture2D
+	elif ResourceLoader.exists(TITHE_CEREMONY_SPLASH_FALLBACK):
+		tex = load(TITHE_CEREMONY_SPLASH_FALLBACK) as Texture2D
+	_tithe_ceremony_splash.texture = tex
+	_tithe_ceremony_splash.visible = tex != null
+	if tex != null:
+		_tithe_ceremony_splash.size = Vector2(192, 192)
+		_tithe_ceremony_splash.position = Vector2(744, 80)
+
+
+func _hide_tithe_ceremony_splash() -> void:
+	if _tithe_ceremony_splash != null and is_instance_valid(_tithe_ceremony_splash):
+		_tithe_ceremony_splash.visible = false
 
 
 func _will_on() -> bool:
@@ -6188,6 +6230,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	if _current_room != "main" and is_room_unlocked("main"):
 		await pan_to("main")
 		if not _owns_cabin_session(session):
+			_hide_tithe_ceremony_splash()
 			_tithe_ceremony_busy = false
 			return
 	elif _current_room != "main":
@@ -6200,6 +6243,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_ensure_tithe_mantel()
 	_refresh_tithe_pegboard()
 	_refresh_tithe_mantel()
+	_show_tithe_ceremony_splash()
 	var fallbacks := {
 		"nib.cabin.tithe.1": "Hey, I found something for you.",
 		"nib.cabin.tithe.2": "Your grandpa said this lantern was the source of his luck.",
@@ -6210,6 +6254,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_dialog.say(["nib.cabin.tithe.1"], [], {}, fallbacks)
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	## Line 2: spotlight the mantel lantern while Nib explains the mission, in six short lines.
@@ -6227,6 +6272,7 @@ func _maybe_play_tithe_ceremony() -> void:
 		clear_nib_pointer()
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	clear_nib_pointer()
@@ -6234,9 +6280,18 @@ func _maybe_play_tithe_ceremony() -> void:
 	_dialog.say(["nib.cabin.tithe.3"], [], {}, fallbacks)
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
+		_tithe_ceremony_busy = false
+		return
+	## Spare line 4: mantel toggle + Verdant start, now that the lantern can dim.
+	_dialog.say(["nib.cabin.tithe.4"], [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	clear_nib_pointer()
+	_hide_tithe_ceremony_splash()
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("idle"):
 		main_room.nib.play("idle")

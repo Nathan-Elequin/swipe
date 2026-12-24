@@ -1,13 +1,19 @@
 extends Control
-## Five stops on the way down, top left of the rest room: a dotted path, a little Sprout
-## bouncing on the area just cleared, and planks nailed over the way into a shut one.
+## Five stops on the way down, top left of the rest room: a dotted path, a little
+## side-profile Sprout running between biome panels, and planks over a shut stop.
 ## Fed by main (rope_exit's chip "chain"): [{name, state}], state "done", "here", "open"
 ## or "shut". Knows nothing about the campaign itself.
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const FONTS := preload("res://scripts/ui/game_fonts.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
-const SPROUT := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
+const SPROUT_RUN: Array[String] = [
+	"res://assets/dungeon/anim/player/sprout_run_f0.png",
+	"res://assets/dungeon/anim/player/sprout_run_f1.png",
+	"res://assets/dungeon/anim/player/sprout_run_f2.png",
+	"res://assets/dungeon/anim/player/sprout_run_f3.png",
+]
+const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
 
 ## Sit clear of the top-left Playtest Goal ring (16 margin + 78 ring + 12 gap).
 ## scripts/playtest_goal_icon.gd CORNER_MARGIN / RING_SIZE — keep these in sync.
@@ -18,7 +24,8 @@ const STEP := 136.0
 const STOP_Y := 74.0
 const R := 14.0
 const SPROUT_SIZE := 64.0
-const HOP := 8.0
+const RUN_FPS := 8.0
+const RUN_SPEED := 180.0 ## px/s along the path between stops
 const INK := Color("1c120c")
 ## Fully opaque so Rest Area chrome under the bar (loot tip / banner) cannot bleed through.
 const BACK := Color(0.09, 0.06, 0.045, BACK_ALPHA)
@@ -35,8 +42,11 @@ const HUES: Array[Color] = [Color("6fae4a"), Color("5aa9d8"), Color("b0a4b8"), C
 
 var stops: Array = []
 var _names: Array[Label] = []
-var _sprout: TextureRect
+var _sprout: AnimatedSprite2D
 var _t := 0.0
+var _sprout_x: float = FIRST_X
+var _target_x: float = FIRST_X
+var _seated: bool = true
 
 
 func _init() -> void:
@@ -46,13 +56,28 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	visible = false
-	_sprout = TextureRect.new()
+	_sprout = AnimatedSprite2D.new()
 	_sprout.name = "MiniSprout"
-	_sprout.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_sprout.size = Vector2(SPROUT_SIZE, SPROUT_SIZE)
-	_sprout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprout.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprout.centered = false
 	_sprout.visible = false
+	_sprout.sprite_frames = _run_frames()
 	add_child(_sprout)
+
+
+func _run_frames() -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	sf.add_animation("run")
+	sf.set_animation_loop("run", true)
+	sf.set_animation_speed("run", RUN_FPS)
+	var loaded := 0
+	for path in SPROUT_RUN:
+		if ResourceLoader.exists(path):
+			sf.add_frame("run", load(path) as Texture2D)
+			loaded += 1
+	if loaded == 0 and ResourceLoader.exists(SPROUT_IDLE):
+		sf.add_frame("run", load(SPROUT_IDLE) as Texture2D)
+	return sf
 
 
 ## An empty list puts it away.
@@ -62,8 +87,6 @@ func show_chain(rows: Array) -> void:
 	for l in _names:
 		l.queue_free()
 	_names.clear()
-	if ResourceLoader.exists(SPROUT):
-		_sprout.texture = load(SPROUT)
 	for i in stops.size():
 		var l := Label.new()
 		## "Verdant Hollow" stands on two lines, so five fit side by side.
@@ -78,7 +101,21 @@ func show_chain(rows: Array) -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(l)
 		_names.append(l)
-	_sprout.visible = here() >= 0
+	var hi: int = here()
+	_sprout.visible = hi >= 0
+	if hi >= 0:
+		_target_x = stop_x(hi)
+		## First show: snap onto the current stop. Later refreshes run between panels.
+		if _seated or absf(_sprout_x - _target_x) < 1.0:
+			_sprout_x = _target_x
+			_seated = true
+			if _sprout.sprite_frames and _sprout.sprite_frames.has_animation("run"):
+				_sprout.stop()
+				_sprout.frame = 0
+		else:
+			_seated = false
+			if not JUICE.reduce_motion_enabled(self) and _sprout.sprite_frames and _sprout.sprite_frames.has_animation("run"):
+				_sprout.play("run")
 	_seat_sprout()
 	queue_redraw()
 
@@ -102,14 +139,39 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree() or here() < 0:
 		return
 	_t += delta
+	_target_x = stop_x(here())
+	if JUICE.reduce_motion_enabled(self):
+		_sprout_x = _target_x
+		_seated = true
+		if _sprout.is_playing():
+			_sprout.stop()
+	elif absf(_sprout_x - _target_x) > 0.5:
+		_seated = false
+		var dir: float = signf(_target_x - _sprout_x)
+		_sprout_x += dir * RUN_SPEED * delta
+		if (dir > 0.0 and _sprout_x >= _target_x) or (dir < 0.0 and _sprout_x <= _target_x):
+			_sprout_x = _target_x
+			_seated = true
+			_sprout.stop()
+			_sprout.frame = 0
+		elif not _sprout.is_playing() and _sprout.sprite_frames and _sprout.sprite_frames.has_animation("run"):
+			_sprout.play("run")
+	else:
+		_sprout_x = _target_x
+		_seated = true
+		if _sprout.is_playing():
+			_sprout.stop()
 	_seat_sprout()
 
 
 func _seat_sprout() -> void:
 	if here() < 0:
 		return
-	var hop: float = 0.0 if JUICE.reduce_motion_enabled(self) else absf(sin(_t * 4.2)) * HOP
-	_sprout.position = Vector2(stop_x(here()) - SPROUT_SIZE * 0.5, STOP_Y - R + 4.0 - SPROUT_SIZE - roundf(hop))
+	## Side-profile run frames face right; flip when jogging left between panels.
+	_sprout.flip_h = _target_x < _sprout_x - 0.5
+	var y: float = STOP_Y - R + 4.0 - SPROUT_SIZE
+	_sprout.position = Vector2(_sprout_x - SPROUT_SIZE * 0.5, y)
+	_sprout.scale = Vector2(SPROUT_SIZE / 64.0, SPROUT_SIZE / 64.0)
 
 
 func _draw() -> void:

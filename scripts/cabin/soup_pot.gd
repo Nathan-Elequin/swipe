@@ -28,8 +28,8 @@ const MOUTH := Vector2(532, 644)
 const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
 const COUNT_PLATE := Rect2(452, 406, 160, 68)
-## HP, Moves and Rerolls: along the top between the ladder and Grandpa's Will, always up.
-const VITALS := Rect2(936, 36, 372, 96)
+## HP, Moves and Rerolls: hang on top of the soup pot (Wave 2 Batch D — earlier placement).
+const VITALS := Rect2(392, 192, 372, 96)
 ## The sign frame is drawn this far outside VITALS (plank border 20 px, bottom lip 28 px).
 const SIGN_GROW_TL := Vector2(20, 16)
 const SIGN_GROW_BR := Vector2(20, 24)
@@ -1646,7 +1646,7 @@ func _fly_to_satchel(uid: int, offer: Array) -> void:
 
 
 ## The stage clears and the portal is the only thing left to do.
-## With items >= 0, a second line gives the sums: what went in and what it bought.
+## Wave 2 Batch D: no "N items … bought …" soup summary caption — pips live on the Delve Score pylon.
 func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	_cooking = false
 	_done = true
@@ -1661,13 +1661,10 @@ func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	)
 	_set_prop_info_visible(pot_hot)
 	_caption.visible = false
-	var sums: String = ""
+	## Keep SOUP_RECEIPT available for tests/telemetry; do not paint the sums line.
 	if items >= 0:
-		sums = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
-		_reset_caption_rect()
-		_caption.set_plain(sums)
-		_caption.visible = sums != ""
-		_fit_sums_caption(sums)
+		var _sums_unused: String = SOUP_RECEIPT.line(items, pips, orders, func(k: String, v: Dictionary) -> String: return KIT.fill_text(k, v))
+		_sums_unused = ""
 	_catcher.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var seq := _seq
 	_catcher.visible = true
@@ -1677,6 +1674,6 @@ func play_done(items: int = -1, pips: int = 0, orders: Array = []) -> void:
 	_catcher.visible = false
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	speed = 1.0 if speed <= FAST else speed
-	await _wait(7.0 if sums != "" else 3.0)
+	await _wait(3.0)
 	if seq == _seq:
 		_caption.visible = false

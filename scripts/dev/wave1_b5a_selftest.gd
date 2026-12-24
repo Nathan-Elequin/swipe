@@ -72,10 +72,11 @@ func _rest_room() -> void:
 	rope.soup.set_rerolls(2)
 	_check("Rerolls are counted", rope.soup._reroll.visible and rope.soup._reroll_count.text.contains("2"))
 	var board := Rect2(rope.soup._vitals_sign.position, rope.soup._vitals_sign.size)
-	_check("the board clears the path, the ladder and the Will", not board.intersects(Rect2(rope._chain.position, rope._chain.size)) and board.position.x >= 901.0 and board.end.x <= STRIP.DOCKS["rest"].x)
+	## Wave 2 Batch D: vitals hang on top of the soup pot (not the top-right strip).
+	_check("the board sits over the soup pot", not board.intersects(Rect2(rope._chain.position, rope._chain.size)) and board.position.x < 500.0 and board.position.y < 280.0)
 	_check("no floor Nib sprite in the Rest Area", rope.get_node_or_null("RoomNib") == null)
 	var cell: Control = rope._loot_grid.get_child(0)
-	_check("items lie at double size", (cell.get_node("Icon") as Control).size == Vector2(128, 128))
+	_check("items lie at half size", (cell.get_node("Icon") as Control).size == Vector2(64, 64))
 	for c in rope._loot_grid.get_children():
 		_check("every item is on screen", Rect2(0, 0, 1680, 1040).encloses(Rect2(c.position, c.size)))
 	## Nib's bar (top-left only — no duplicate floor sprite).
@@ -105,7 +106,8 @@ func _rest_room() -> void:
 		if rope.visible:
 			out[0] = rope._hero.position + Vector2(32, 32) * rope._hero.scale
 		await process_frame
-	_check("Sprout walks up into the portal (%s)" % out[0], ROPE.GATE_APERTURE.grow(-60).has_point(out[0]))
+	## Wave 2 Batch D: run right, then fade on a slight right-diagonal back (not shrink into the hole).
+	_check("Sprout fades on a right-diagonal near the portal (%s)" % out[0], out[0].x > 900.0 and out[0].y > 600.0)
 	rope.queue_free()
 	cabin.queue_free()
 
@@ -134,12 +136,17 @@ func _will() -> void:
 		{"kind": "monster", "name": "Skeleton", "rank": 1, "tex": icon, "atk": 1, "hp": 2, "line": "Rises again."},
 	], {}, "cabin", func(_n: String) -> void: pass)
 	await process_frame
-	_check("the cards start as shapes in crates", card.revealing() and card._slots.size() == 2 and card._slots[1]._crate.visible)
+	_check("the cards start as shapes in crates", card.revealing() and card.page_kind() == "item" and card._slots.size() == 1 and card._slots[0]._crate.visible)
+	_check("Items heading is the larger size", card._heads.get_child_count() > 0 and (card._heads.get_child(0) as Label).get_theme_font_size("font_size") >= 58)
 	await _until(func() -> bool: return not card.revealing())
-	_check("then every one is open", not card._slots[0]._crate.visible and not card._slots[1]._crate.visible)
+	_check("then the item is open", not card._slots[0]._crate.visible)
 	_check("its header", card.title_text().contains("more dangerous"))
-	card._slots[1].read(true)
-	_check("a monster's ability shows on pointing", card._slots[1].reading())
+	card.next_page()
+	await process_frame
+	await _until(func() -> bool: return card.page_kind() == "monster" and not card.revealing())
+	_check("then the monster page", card._slots.size() == 1 and not card._slots[0]._crate.visible)
+	card._slots[0].read(true)
+	_check("a monster's ability shows on pointing", card._slots[0].reading())
 	card.close_card()
 	card.queue_free()
 

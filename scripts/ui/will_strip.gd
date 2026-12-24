@@ -38,6 +38,8 @@ var _share: float = 0.0
 var _shown_share: float = 0.0
 var _gold: bool = false
 var _done: bool = false
+var _progress: String = ""
+var _next_line: String = ""
 var _item_tex: Texture2D
 var _monster_tex: Texture2D
 var _seal_tex: Texture2D
@@ -99,6 +101,8 @@ func show_state(s: Dictionary, now: bool = true) -> void:
 	_done = bool(s.get("done", false))
 	_item_tex = s.get("item", null)
 	_monster_tex = s.get("monster", null)
+	_progress = str(s.get("progress", ""))
+	_next_line = str(s.get("next", ""))
 	if now:
 		_shown_share = _share
 	queue_redraw()
@@ -220,7 +224,8 @@ func _process(_delta: float) -> void:
 
 
 func _bar_rect() -> Rect2:
-	return Rect2(ROLL_W + 14.0, 52.0, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else 100.0), 20.0)
+	var y: float = 58.0 if (_progress != "" or _next_line != "") else 52.0
+	return Rect2(ROLL_W + 14.0, y, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else 100.0), 20.0)
 
 
 func _draw() -> void:
@@ -235,6 +240,9 @@ func _draw() -> void:
 		draw_rect(Rect2(x + 3, 3, 3, SIZE.y - 6), PAPER)
 	var title: String = COPY.text("will.strip.title", "Grandpa's Will")
 	draw_string(_font, Vector2(ROLL_W + 14, 37), title, HORIZONTAL_ALIGNMENT_LEFT, _bar_rect().size.x + 8.0, 21, INK)
+	if _progress != "" or _next_line != "":
+		var hint: String = _progress if _next_line == "" else (_progress + "  " + _next_line if _progress != "" else _next_line)
+		draw_string(_font, Vector2(ROLL_W + 14, 50), hint, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 12, INK)
 	var bar: Rect2 = _bar_rect()
 	draw_rect(bar.grow(3), EDGE)
 	draw_rect(bar, TROUGH)

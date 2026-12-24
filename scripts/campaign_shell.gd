@@ -342,6 +342,10 @@ static func is_biome_startable(rules: Dictionary, state: Dictionary, index: int)
 		return false
 	if index == 0:
 		return true
+	## Lit Grandpa's Lantern: the outing has to start in Verdant Hollow so the
+	## Lantern can be carried all the way down. Dim it at the cabin to start later.
+	if tithe_loadout_lit(state):
+		return false
 	var biomes := biomes_of(rules)
 	if index >= biomes.size():
 		return false

@@ -97,6 +97,8 @@ var _ink: RouteInk
 ## where the Lantern must go.
 var _lantern_trail: LanternTrail
 var _lantern_note: Label
+## Small lantern on the cabin→Verdant leg while the loadout is lit.
+var _lantern_route_icon: TextureRect
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -213,6 +215,16 @@ func setup() -> void:
 	_lantern_note.position = LANTERN_NOTE_R.position
 	_lantern_note.size = LANTERN_NOTE_R.size
 	_sheet.add_child(_lantern_note)
+	_lantern_route_icon = TextureRect.new()
+	_lantern_route_icon.name = "LanternRouteIcon"
+	_lantern_route_icon.visible = false
+	_lantern_route_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_route_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lantern_route_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_lantern_route_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_lantern_route_icon.z_index = 12
+	_lantern_route_icon.size = Vector2(48, 48)
+	_sheet.add_child(_lantern_route_icon)
 	## Dare / daily note slips retired from the map (logic still runs in cabin/main).
 	## Living Deadlies sit above route ink. Higher z than pins so monster hover
 	## wins when a lane overlaps a stamp hit rect; tip stays above both.
@@ -712,14 +724,17 @@ func _add_stamp(
 	_add_name(name_at, biome_name, true)
 	## Visible destination without a fresh-start floor: keep the stamp, skip launch hit.
 	if _read_only or not launchable:
-		## Grandpa's Will: the Shadow Abyss is open, but not to start from. Say why.
-		if not _read_only and preload("res://scripts/will_rules.gd").is_on(_rules):
+		if not _read_only:
 			var why := _hit_button(Rect2(spot + Vector2(-40, -40), Vector2(280, 110)))
 			why.name = "WhyNot_%s" % pool
+			var warn := _blocked_start_tip(pool)
 			why.mouse_entered.connect(func() -> void:
-				_show_tip_at(spot + Vector2(0, -48), KIT.copy_text("map.abyss.from_top"))
+				_show_tip_at(spot + Vector2(0, -48), warn)
 			)
 			why.mouse_exited.connect(_hide_tip)
+			why.pressed.connect(func() -> void:
+				_show_tip_at(spot + Vector2(0, -48), warn)
+			)
 			_pins.add_child(why)
 		return
 	var hit_rect := Rect2(spot + Vector2(-100, -40), Vector2(220, 130)) if endless else Rect2(spot + Vector2(-40, -40), Vector2(280, 110))
@@ -914,6 +929,8 @@ func _refresh_lantern_trail() -> void:
 	_lantern_trail.visible = on
 	_lantern_note.visible = on
 	if not on:
+		if _lantern_route_icon != null:
+			_lantern_route_icon.visible = false
 		return
 	var lit: bool = SHELL.tithe_loadout_lit(_state)
 	_lantern_trail.pts = PackedVector2Array(TRAIL)
@@ -924,6 +941,40 @@ func _refresh_lantern_trail() -> void:
 	var txt: String = KIT.fill_text(key, {})
 	_lantern_note.text = txt if txt.strip_edges() != "" else fallback
 	_lantern_note.modulate = Color(1, 1, 1, 1.0 if lit else 0.7)
+	_refresh_lantern_route_icon(lit)
+
+
+func lantern_route_icon_on() -> bool:
+	return _lantern_route_icon != null and _lantern_route_icon.visible
+
+
+func _refresh_lantern_route_icon(lit: bool) -> void:
+	if _lantern_route_icon == null:
+		return
+	var show_icon: bool = lit and SHELL.lantern_trail_showing(_state)
+	_lantern_route_icon.visible = show_icon
+	if not show_icon:
+		return
+	var tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
+		tex = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	_lantern_route_icon.texture = tex
+	## Sit on the cabin→Verdant road, just off the first stamp.
+	var mid: Vector2 = (TRAIL[0] + TRAIL[1]) * 0.5
+	_lantern_route_icon.position = mid + Vector2(-24, -56)
+
+
+func _blocked_start_tip(pool: String) -> String:
+	if SHELL.tithe_loadout_lit(_state):
+		var lit_tip: String = KIT.copy_text("map.lantern.forces_verdant")
+		if lit_tip.strip_edges() != "":
+			return lit_tip
+		return "Grandpa's Lantern is lit. Start from Verdant Hollow and carry it all the way down."
+	if pool == "b5" or preload("res://scripts/will_rules.gd").is_on(_rules):
+		var abyss_tip: String = KIT.copy_text("map.abyss.from_top")
+		if abyss_tip.strip_edges() != "":
+			return abyss_tip
+	return "This floor is not a start right now."
 
 
 func _clear_path_lines() -> void:

@@ -17,9 +17,18 @@ const TWEEN_S := 0.22
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEAD_MIST_FPS := 7.0
-## Alive rectangular portal fill (rest_portal_fill_crystal_f0..f5) — ~7 fps loop.
+## Alive rectangular portal fill — per-biome loops when Pixel delivers them; crystal fallback.
+## Wave 2 Batch D: Crystal Cavern / Ashen Crypt / Cinderforge / Shadow Abyss texture hooks.
 const ALIVE_FILL_FPS := 7.0
 const ALIVE_FILL_NATIVE := Vector2(256, 448)
+## next biome id → fill stem under overlays/. Missing frames fall back to crystal.
+const FILL_STEM := {
+	"b2": "rest_portal_fill_crystal",
+	"b3": "rest_portal_fill_ashen",
+	"b4": "rest_portal_fill_cinder",
+	"b5": "rest_portal_fill_shadow",
+}
+const FILL_FALLBACK := "rest_portal_fill_crystal"
 const HOT_SPEED_MULT := 3.0
 const HOT_RAMP_S := 0.20
 const HOT_CORE_SCALE := 1.25
@@ -66,12 +75,36 @@ func configure(aperture: Rect2, floor_shadow: Rect2) -> void:
 	_layout_inner()
 
 
-## next_id: "b1"…"b5". Used for swirl palette when alive. Empty → sealed palette.
+## next_id: "b1"…"b5". Used for swirl palette + per-biome fill frames when alive.
+## Empty → sealed palette. Crystal/Ashen/Cinder/Shadow fills swap when present on disk.
 func set_next_biome(next_id: String) -> void:
 	_biome_id = str(next_id).strip_edges()
+	if _alive_fill != null:
+		var playing: bool = _alive_fill.visible and _alive_fill.is_playing()
+		_alive_fill.sprite_frames = _fill_frames_for(_biome_id)
+		if playing and _alive_fill.sprite_frames and _alive_fill.sprite_frames.get_frame_count("fill") > 0:
+			_alive_fill.play("fill")
 	_layout_inner()
 	_apply_biome_look()
 	_apply_hot_visual(false, true)
+
+
+## Prefer biome-matched rest_portal_fill_<stem>_f0..f5; fall back to crystal.
+func _fill_frames_for(biome_id: String) -> SpriteFrames:
+	var stem: String = str(FILL_STEM.get(biome_id, FILL_FALLBACK))
+	var rels: Array = []
+	var ok := true
+	for i in 6:
+		var rel := "overlays/%s_f%d.png" % [stem, i]
+		if KIT.load_tex(rel) == null:
+			ok = false
+			break
+		rels.append(rel)
+	if not ok:
+		rels.clear()
+		for i in 6:
+			rels.append("overlays/%s_f%d.png" % [FILL_FALLBACK, i])
+	return KIT.frames(rels, "fill", ALIVE_FILL_FPS, true)
 
 
 ## Dead portal: dark stone arch interior + faint cold mist, NO swirl.
@@ -160,10 +193,7 @@ func _build_stack() -> void:
 	_alive_fill.position = Vector2.ZERO
 	_alive_fill.z_index = 2
 	_alive_fill.visible = false
-	var fill_rels: Array = []
-	for i in 6:
-		fill_rels.append("overlays/rest_portal_fill_crystal_f%d.png" % i)
-	_alive_fill.sprite_frames = KIT.frames(fill_rels, "fill", ALIVE_FILL_FPS, true)
+	_alive_fill.sprite_frames = _fill_frames_for("")
 	add_child(_alive_fill)
 
 	_void = TextureRect.new()

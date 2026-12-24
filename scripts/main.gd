@@ -85,6 +85,7 @@ const ABILITY_FX := preload("res://scripts/ability_fx.gd")
 const DRAFT_GATE := preload("res://scripts/draft_gate.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+const DELVE_SCORE := preload("res://scripts/delve_score.gd")
 const DECK_DRAW_FX := preload("res://scripts/fx/deck_draw_fx.gd")
 const HUB_CUE_CAPSULE := preload("res://scripts/ui/hub_cue_capsule.gd")
 const PointerPlacement := preload("res://scripts/ui/pointer_placement.gd")
@@ -2285,6 +2286,10 @@ func _build_ui() -> void:
 	rope_exit.soup.pot_pressed.connect(soup_cook)
 	rope_exit.soup.hovered_item.connect(_on_item_hovered)
 	rope_exit.soup.unhovered_item.connect(_on_item_unhovered)
+	if rope_exit.has_signal("floor_item_hovered"):
+		rope_exit.floor_item_hovered.connect(_on_rest_floor_item_hovered)
+	if rope_exit.has_signal("floor_item_unhovered"):
+		rope_exit.floor_item_unhovered.connect(_on_item_unhovered)
 	if rope_exit.has_signal("map_pressed"):
 		rope_exit.map_pressed.connect(_peek_campaign_map)
 	rope_exit.input_blocker = func() -> bool:
@@ -5136,12 +5141,14 @@ func _rope_loot_rows() -> Array:
 		var id: String = str(it.get("card_id", ""))
 		if id == "":
 			continue
+		## Lantern hangs on the Rest Area post — still listed so the post lights, but
+		## rope_exit filters it out of the floor grid and never gives it a new-item star.
 		var owned: bool = home_cabin != null and bool(home_cabin.swiped.get(id, false))
 		rows.append({
 			"id": id,
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
-			"is_new": not owned,
+			"is_new": false if id == "tithe_lantern" else not owned,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
 		})
@@ -5153,6 +5160,69 @@ func _rope_loot_rows() -> Array:
 		return int(a.get("tier", 1)) > int(b.get("tier", 1))
 	)
 	return rows
+
+
+## Rest Area floor haul: standard item callout immediately above the cell (not journal).
+func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> void:
+	var it: Dictionary = {}
+	for row in hotbar:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		if uid >= 0 and int(row.get("uid", -1)) == uid:
+			it = row
+			break
+		if card_id != "" and str(row.get("card_id", "")) == card_id and it.is_empty():
+			it = row
+	if it.is_empty() and card_id != "":
+		it = {"card_id": card_id, "name": card_id}
+	_on_item_hovered(it, host)
+
+
+## Defeated-boss wall trophies → compact monster callout capsule.
+func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
+	if fly_tip == null or host == null:
+		return
+	var id: String = str(row.get("id", ""))
+	var m: Dictionary = {
+		"kind": "monster",
+		"card_id": id,
+		"name": str(row.get("name", id)),
+		"ability": str(row.get("line", "")),
+		"tier": int(row.get("rank", 3)),
+		"hp": row.get("hp", "?"),
+		"atk": row.get("atk", "?"),
+	}
+	if monsters_by_id.has(id):
+		var src: Dictionary = (monsters_by_id[id] as Dictionary).duplicate(true)
+		src["kind"] = "monster"
+		src["card_id"] = id
+		m = src
+	var rule: Dictionary = _monster_rule(m)
+	var body: String = str(rule.get("speech", rule.get("body", row.get("line", ""))))
+	var port: Texture2D = row.get("tex", null) as Texture2D
+	if port == null:
+		port = tex_by_monster.get(id, null)
+	fly_tip.show_rule(
+		str(rule.get("title", row.get("name", id))),
+		str(rule.get("value", "")),
+		str(rule.get("equation", "")),
+		body,
+		str(rule.get("warn", "")),
+		port,
+		"monster",
+		id,
+		_monster_plate_look(m, rule)
+	)
+	_place_fly(host)
+
+
+func _on_rest_defeated_boss_unhovered() -> void:
+	_on_item_unhovered()
+
+
+## Clean exposure for Postcard / Death flow — do not invent postcard UI here.
+func delve_score_of_outing() -> int:
+	return DELVE_SCORE.of(_outing) if typeof(_outing) == TYPE_DICTIONARY else 0
 
 
 func _open_sack_peek() -> void:
@@ -5936,6 +6006,11 @@ func soup_cook() -> void:
 		})
 	var pips: int = SOUP_RULES.total(hand)
 	_soup_take_hand()
+	## Dungeon Delve Score: bank this cook's soup pips across the outing.
+	if _outing_open():
+		DELVE_SCORE.add_cook(_outing, pips)
+		if rope_exit != null and rope_exit.has_method("set_delve_score"):
+			rope_exit.set_delve_score(DELVE_SCORE.of(_outing), true)
 	## The picks come from the same roll, so coming back to this room deals them again.
 	rng.seed = _soup_seed
 	var dice := RandomNumberGenerator.new()
@@ -5945,6 +6020,7 @@ func soup_cook() -> void:
 	_telem("soup", {
 		"pips": pips, "items": toss.size(), "hp": hp, "moves": moves_left,
 		"orders": _telem_soup(orders), "left": int(pot.get("left", 0)),
+		"delve_score": DELVE_SCORE.of(_outing) if _outing_open() else 0,
 	})
 	screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	await screen.play_toss(toss)
@@ -6064,6 +6140,15 @@ func _sync_soup_room() -> void:
 		screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
 	var info: Dictionary = campaign_next_bosses() if open else {}
 	screen.show_bosses(str(info.get("area", "")), info.get("rows", []), int(info.get("more", 0)))
+	if rope_exit.has_method("set_delve_score"):
+		rope_exit.set_delve_score(DELVE_SCORE.of(_outing) if _outing_open() else 0, false)
+	if rope_exit.has_method("set_defeated_boss_trophies"):
+		rope_exit.set_defeated_boss_trophies(_rest_defeated_boss_rows())
+	## After Shadow Abyss, pour leftover haul + HP/moves into the Delve Score once.
+	if open == false and _outing_open() and _campaign_on and _campaign != null:
+		_maybe_final_delve_pour()
+	elif _outing_open() and _campaign_on and _campaign != null and not _campaign_can_push():
+		_maybe_final_delve_pour()
 	if _will_live() and not _will_room_done:
 		_will_room_done = true
 		_will_rest_room.call_deferred()
@@ -6073,6 +6158,45 @@ func _sync_soup_room() -> void:
 	if not _rest_lesson_queued and _rest_lesson_due() != "":
 		_rest_lesson_queued = true
 		_play_rest_lesson.call_deferred()
+
+
+func _rest_defeated_boss_rows() -> Array:
+	var out: Array = []
+	if not _outing_open():
+		return out
+	var ids: Array = _outing.get("defeated_boss_ids", []) as Array
+	for raw in ids:
+		var id: String = str(raw).strip_edges()
+		if id == "":
+			continue
+		var brief: Dictionary = _monster_brief(id)
+		if brief.is_empty():
+			continue
+		if brief.get("tex", null) == null:
+			brief["tex"] = tex_by_monster.get(id, null)
+		out.append(brief)
+	return out
+
+
+## Shadow Abyss complete: remaining items + leftover HP/moves (1 pip each) pour into the score.
+func _maybe_final_delve_pour() -> void:
+	if not _outing_open() or bool(_outing.get("delve_score_final_done", false)):
+		return
+	if _campaign == null:
+		return
+	var run: Dictionary = _campaign.state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return
+	if not bool(run.get("abyss_cleared", false)) and not bool(run.get("final_clear_eligible", false)):
+		return
+	var leftover: int = SOUP_RULES.total(_soup_hand()) if has_method("_soup_hand") else 0
+	var hp_pips: int = maxi(0, hp)
+	var move_pips: int = maxi(0, moves_left)
+	DELVE_SCORE.add_final_pour(_outing, leftover, hp_pips, move_pips)
+	_outing["delve_score_final_done"] = true
+	if rope_exit != null and rope_exit.has_method("set_delve_score"):
+		rope_exit.set_delve_score(DELVE_SCORE.of(_outing), true)
+	_telem("delve_final_pour", DELVE_SCORE.line_vars(_outing))
 
 
 ## Once ever, and first: where this is, then what the free bowl does. Only when Nib is done
@@ -11930,6 +12054,7 @@ func _outing_begin() -> void:
 		"open": true,
 		"start": CAMPAIGN_SHELL.biome_name(_campaign.rules, CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)),
 		"bosses": [],
+		"defeated_boss_ids": [],
 		"moment": "",
 		"exact": 0,
 		"boss_blocked": false,
@@ -11940,6 +12065,7 @@ func _outing_begin() -> void:
 		"dare": home_cabin.current_dare(deeper) if home_cabin != null else "",
 		"daily": _daily_key_now,
 	}
+	_outing[DELVE_SCORE.KEY] = 0
 	_will_begin()
 
 
@@ -11969,6 +12095,12 @@ func _outing_note_beaten(m: Dictionary) -> void:
 	if nm != "":
 		(_outing["bosses"] as Array).append(nm)
 		_outing["boss_id"] = str(m.get("card_id", ""))
+	var bid: String = str(m.get("card_id", "")).strip_edges()
+	if bid != "":
+		var ids: Array = _outing.get("defeated_boss_ids", []) as Array
+		if not ids.has(bid):
+			ids.append(bid)
+			_outing["defeated_boss_ids"] = ids
 
 
 ## Your record against each monster (its journal page): met once per seat faced on a
@@ -12246,12 +12378,23 @@ func _will_face(points: int) -> Dictionary:
 	if i >= plan.size():
 		return {"done": true, "share": 1.0}
 	var notch: Dictionary = plan[i]
-	return {
+	var face := {
 		"share": (points - (int(notch["at"]) - int(notch["cost"]))) / float(notch["cost"]),
 		"gold": str(notch["opens"]) != "",
 		"item": tex_by_item.get(str(notch["items"][0]), null) if not (notch["items"] as Array).is_empty() else null,
 		"monster": _monster_brief(str(notch["monsters"][0])).get("tex", null) if not (notch["monsters"] as Array).is_empty() else null,
 	}
+	var prog: Dictionary = _will_progress_at(i)
+	face["progress"] = PLAYER_COPY.fill("will.reveal.progress", {"n": int(prog.get("n", 0)), "total": int(prog.get("total", 0))}, "Unlock {n} of {total}.")
+	var area_name: String = str(prog.get("area", ""))
+	var left: int = int(prog.get("left", -1))
+	if area_name != "" and left == 0:
+		face["next"] = PLAYER_COPY.fill("will.reveal.area", {"area": area_name}, "{area} is open!")
+	elif area_name != "" and left == 1:
+		face["next"] = "1 more unlock until %s." % area_name
+	elif area_name != "" and left > 1:
+		face["next"] = PLAYER_COPY.fill("will.reveal.next_biome", {"n": left, "area": area_name}, "{n} more unlocks until {area}.")
+	return face
 
 
 ## The area below this one, opened or not.
@@ -12367,8 +12510,14 @@ func _will_flip_due(from_points: int) -> void:
 
 
 func _will_cue(id: String) -> void:
-	if sfx:
-		sfx.play(id, -7.0)
+	if sfx == null:
+		return
+	if id.begins_with("music:"):
+		var bed: String = id.substr(6)
+		if sfx.has_method("music_to"):
+			sfx.music_to(StringName(bed), 0.45)
+		return
+	sfx.play(id, -7.0)
 
 
 func _will_pause(s: float) -> void:
@@ -12425,6 +12574,24 @@ func _will_item_card(id: String) -> Control:
 	return card
 
 
+## Unlock count and how many notches remain until the next gold seal, for the reveal foot and the strip.
+func _will_progress_at(shown_i: int) -> Dictionary:
+	var plan: Array = _will_plan()
+	var n: int = clampi(shown_i + 1, 0, plan.size())
+	var area_name := ""
+	var left := -1
+	if shown_i >= 0 and shown_i < plan.size() and str(plan[shown_i].get("opens", "")) != "":
+		area_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(plan[shown_i]["opens"]))
+		left = 0
+	else:
+		for j in range(shown_i + 1, plan.size()):
+			if str(plan[j].get("opens", "")) != "":
+				area_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(plan[j]["opens"]))
+				left = j - shown_i
+				break
+	return {"n": n, "total": plan.size(), "left": left, "area": area_name, "gold_now": left == 0}
+
+
 func _will_show_notch(notch: Dictionary) -> void:
 	if will_card == null:
 		will_card = WILL_CARD.new()
@@ -12455,8 +12622,13 @@ func _will_show_notch(notch: Dictionary) -> void:
 			"slug": str(preload("res://scripts/cabin/trophy_board_model.gd").SLUGS.get(str(notch["opens"]), "")),
 		}
 	_telem("will_notch", {"n": int(_will_now()["shown"]) + 1, "points": int(_will_now()["points"]), "opens": str(notch["opens"])})
-	will_card.play(cards, area, "  ".join(where), _will_cue)
+	will_card.play(cards, area, "  ".join(where), _will_cue, _will_progress_at(int(_will_now()["shown"])))
 	await will_card.closed
+	if str(notch["opens"]) != "" and sfx:
+		if _cabin_up() and sfx.has_method("music_cabin"):
+			sfx.music_cabin()
+		elif sfx.has_method("music_to"):
+			sfx.music_to(&"between_dungeons", 0.5)
 
 
 ## In the cabin the scroll hangs in the corner whenever nothing else is going on. The
