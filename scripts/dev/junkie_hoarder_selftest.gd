@@ -24,6 +24,9 @@ func _initialize() -> void:
 	await _case_silenced_no_keep()
 	await _case_spin_clears_petrify()
 	await _case_common_kill_auto_spin_clears_petrify()
+	await _case_common_kill_second_close_does_not_repetrify()
+	await _case_late_note_after_spin_does_not_repetrify()
+	await _case_worm_hunger_discard_does_not_petrify()
 	_finish()
 
 
@@ -80,6 +83,9 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "toss stamps junkie keep", src.find("_junkie_keep_armed and uid == _junkie_keep_uid") >= 0) or bad
 	bad = _check(bad, "fight-ending notes common", src.find("await _junkie_note_common_use(it)") >= 0) or bad
 	bad = _check(bad, "close fight petrifies before auto-spin", src.find("Petrify from this Common Use must land before the auto-Spin") >= 0) or bad
+	bad = _check(bad, "close fight disarms keep", src.find("_junkie_keep_armed = false") >= 0 and src.find("second close must not") >= 0) or bad
+	bad = _check(bad, "petrify gen guard", src.find("func _junkie_petrify_still_for_this_use") >= 0) or bad
+	bad = _check(bad, "clear petrify disarms keep", src.find("func _clear_petrify") >= 0 and src.find("_junkie_keep_armed = false") >= 0 and src.find("late `_junkie_note_common_use`") >= 0) or bad
 	var art := _src("res://scripts/dungeon_art.gd")
 	bad = _check(bad, "MONSTER_PNG junkie", art.find('"junkie": "res://assets/dungeon/extra/junkie.png"') >= 0) or bad
 	return bad
@@ -322,5 +328,156 @@ func _case_common_kill_auto_spin_clears_petrify() -> void:
 	flail = main._find_item(flail_uid)
 	if flail.is_empty() or bool(flail.get("petrified", false)):
 		_fail(label, "Spin did not clear Junkie petrify after the Common kill")
+		return
+	_pass(label)
+
+
+func _case_common_kill_second_close_does_not_repetrify() -> void:
+	## Nathan Dec 24: Common kill → Petrify → Spin clears → a second
+	## `_close_fight_item_use` (delve exit calls `_maybe_auto_spin` twice) must
+	## NOT re-Petrify. Non-Commons stay playable with items_used_this_combat 0.
+	var label := "common_kill_second_close_no_repetrify"
+	var staged: String = _stage(
+		["junkie", "scorpion", "almighty_worm"],
+		"scorpion",
+		["bola", "breastplate", "poison_flask"]
+	)
+	if not str(staged).begins_with("ok"):
+		## scorpion / breastplate / poison_flask may be missing in some builds —
+		## fall back to bandit + spiked_flail + quiet_bell (non-Common).
+		staged = _stage(["junkie", "bandit", "goblin"], "bandit", ["shield", "spiked_flail", "quiet_bell"])
+		if not str(staged).begins_with("ok"):
+			_fail(label, "staging failed: %s" % staged)
+			return
+	var non_common_uids: Array = []
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if main._item_is_common(it):
+			continue
+		non_common_uids.append(int(it.get("uid", -1)))
+	var common_uid: int = -1
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if main._item_is_common(it):
+			common_uid = int(it.get("uid", -1))
+			break
+	if common_uid < 0 or non_common_uids.is_empty():
+		_fail(label, "need one Common and at least one non-Common")
+		return
+	var face_i: int = main.facing_index
+	main.wheel[face_i]["hp"] = 1
+	main.wheel[face_i]["atk"] = 0
+	main._sync_wheel_stats()
+	var common: Dictionary = main._find_item(common_uid)
+	common["ops"] = {"kind": "atk", "n": 3}
+	main._junkie_arm_keep_for_use(common)
+	if not main._junkie_keep_armed:
+		_fail(label, "Keep did not arm under Junkie aura")
+		return
+	## First close: Petrify lands, Keep disarms, fight epoch bumps.
+	await main._close_fight_item_use()
+	if main._junkie_keep_armed:
+		_fail(label, "close_fight left Keep armed")
+		return
+	for uid in non_common_uids:
+		var petr: Dictionary = main._find_item(uid)
+		if petr.is_empty() or not bool(petr.get("petrified", false)):
+			_fail(label, "first close did not Petrify non-Common uid %s" % uid)
+			return
+	## Spin settle: clear Petrify (and advance spin gen like a real Spin).
+	main._spin_gen += 1
+	await main._clear_petrify()
+	main.items_used_this_combat = 0
+	for uid in non_common_uids:
+		var cleared: Dictionary = main._find_item(uid)
+		if cleared.is_empty() or bool(cleared.get("petrified", false)):
+			_fail(label, "Spin clear left uid %s petrified" % uid)
+			return
+	## Second close (the delve double `_maybe_auto_spin` path): must not re-Petrify.
+	await main._close_fight_item_use()
+	await main._junkie_note_common_use(common)
+	for uid in non_common_uids:
+		var again: Dictionary = main._find_item(uid)
+		if again.is_empty():
+			_fail(label, "non-Common uid %s vanished" % uid)
+			return
+		if bool(again.get("petrified", false)):
+			_fail(label, "second close / late note re-Petrified uid %s" % uid)
+			return
+	if int(main.items_used_this_combat) != 0:
+		_fail(label, "items_used_this_combat want 0 after Spin settle, got %s" % main.items_used_this_combat)
+		return
+	_pass(label)
+
+
+func _case_late_note_after_spin_does_not_repetrify() -> void:
+	## Mid-fight Common Use still Petrifies; after Spin clears, a late
+	## `_junkie_note_common_use` resume must not put Petrify back.
+	var label := "late_note_after_spin_no_repetrify"
+	var staged: String = _stage(["junkie", "goblin"], "junkie", ["shield", "spiked_flail"])
+	if not str(staged).begins_with("ok"):
+		_fail(label, "staging failed: %s" % staged)
+		return
+	var shield_uid: int = _find_uid("shield")
+	var flail_uid: int = _find_uid("spiked_flail")
+	await _use_item_uid(shield_uid)
+	var flail: Dictionary = main._find_item(flail_uid)
+	if flail.is_empty() or not bool(flail.get("petrified", false)):
+		_fail(label, "mid-fight Common Use did not Petrify")
+		return
+	var armed_spin: int = int(main._junkie_use_spin_gen)
+	var armed_epoch: int = int(main._junkie_use_fight_epoch)
+	main._spin_gen = armed_spin + 1
+	main._fight_epoch = armed_epoch + 1
+	await main._clear_petrify()
+	flail = main._find_item(flail_uid)
+	if flail.is_empty() or bool(flail.get("petrified", false)):
+		_fail(label, "Spin clear failed")
+		return
+	var shield: Dictionary = main._find_item(shield_uid)
+	await main._junkie_note_common_use(shield if not shield.is_empty() else {"card_id": "shield", "pack_tier": 1, "name": "Shield"})
+	flail = main._find_item(flail_uid)
+	if flail.is_empty() or bool(flail.get("petrified", false)):
+		_fail(label, "late note re-Petrified after Spin")
+		return
+	_pass(label)
+
+
+func _case_worm_hunger_discard_does_not_petrify() -> void:
+	## Almighty Worm Hunger Pains discards/sacrifices — never a Common Use.
+	## Discarding a Common must not arm Keep or Petrify non-Commons.
+	var label := "worm_hunger_discard_no_petrify"
+	var staged: String = _stage(
+		["junkie", "almighty_worm"],
+		"almighty_worm",
+		["shield", "spiked_flail"]
+	)
+	if not str(staged).begins_with("ok"):
+		staged = _stage(["junkie", "goblin"], "goblin", ["shield", "spiked_flail"])
+		if not str(staged).begins_with("ok"):
+			_fail(label, "staging failed: %s" % staged)
+			return
+	var shield_uid: int = _find_uid("shield")
+	var flail_uid: int = _find_uid("spiked_flail")
+	if shield_uid < 0 or flail_uid < 0:
+		_fail(label, "missing cards")
+		return
+	## Simulate Hunger sacrifice: discard Common without arming Keep.
+	main._junkie_keep_armed = false
+	main._junkie_keep_uid = -1
+	main._junkie_use_spin_gen = -1
+	main._junkie_use_fight_epoch = -1
+	await main._discard_from_hand(shield_uid)
+	if main._junkie_keep_armed:
+		_fail(label, "discard armed Junkie Keep")
+		return
+	var flail: Dictionary = main._find_item(flail_uid)
+	if flail.is_empty():
+		_fail(label, "flail vanished")
+		return
+	if bool(flail.get("petrified", false)):
+		_fail(label, "discard Petrified a non-Common")
 		return
 	_pass(label)

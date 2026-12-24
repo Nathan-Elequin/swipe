@@ -477,6 +477,11 @@ var last_common_copy: Dictionary = {}
 ## so Keep still stamps even if that Common Defeats the Junkie mid-resolve.
 var _junkie_keep_armed: bool = false
 var _junkie_keep_uid: int = -1
+## Sticky Spin/fight gens from that Common Use. Survive disarm so a late
+## `_junkie_note_common_use` / second `_close_fight_item_use` after the next
+## Spin's `_clear_petrify` cannot re-Petrify the new fight's hand.
+var _junkie_use_spin_gen: int = -1
+var _junkie_use_fight_epoch: int = -1
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
@@ -3739,6 +3744,8 @@ func _reset_run() -> void:
 	last_common_copy = {}
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
+	_junkie_use_spin_gen = -1
+	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
@@ -6453,6 +6460,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	last_common_copy = {}
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
+	_junkie_use_spin_gen = -1
+	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
 	silenced = {}
@@ -17252,8 +17261,13 @@ func _close_fight_item_use() -> void:
 	## Junkie: Petrify from this Common Use must land before the auto-Spin.
 	## `_clear_petrify` on that Spin then cleanses it (Keep was armed at click
 	## so this still fires if the Common Defeated Junkie).
-	if _junkie_keep_armed:
+	## Disarm after one Petrify: `_exit_ended` can call `_maybe_auto_spin`
+	## twice (delve after-fight + exit), and the second close must not
+	## re-Petrify after the Spin already cleared the hand.
+	if _junkie_keep_armed and _junkie_petrify_still_for_this_use():
 		await _junkie_petrify_non_commons()
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
 	_fight_epoch += 1
 	_beggar_hold = false
 	_release_item_hold()
@@ -18317,6 +18331,8 @@ func _use_item(uid: int) -> void:
 		# Junkie Petrify already ran in `_close_fight_item_use` before this Spin.
 		_junkie_keep_armed = false
 		_junkie_keep_uid = -1
+		_junkie_use_spin_gen = -1
+		_junkie_use_fight_epoch = -1
 		await _flush_crab_move_tax()
 		await _flush_martyr_after_item()
 		await _commit_after_item_use()
@@ -18401,6 +18417,8 @@ func _choose_option(opt: Dictionary) -> void:
 		FRAME_METRICS.span_cancel("use_item_resolve")
 		_junkie_keep_armed = false
 		_junkie_keep_uid = -1
+		_junkie_use_spin_gen = -1
+		_junkie_use_fight_epoch = -1
 		await _commit_after_item_use()
 		_undo_finish_item()
 		return
@@ -22998,6 +23016,8 @@ func _item_is_common(it: Dictionary) -> bool:
 func _junkie_arm_keep_for_use(it: Dictionary) -> void:
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
+	_junkie_use_spin_gen = -1
+	_junkie_use_fight_epoch = -1
 	if it.is_empty():
 		return
 	## Keep aura applies to the hotbar card Used, not an Echo face of a Common.
@@ -23011,6 +23031,8 @@ func _junkie_arm_keep_for_use(it: Dictionary) -> void:
 		return
 	_junkie_keep_armed = true
 	_junkie_keep_uid = int(it.get("uid", -1))
+	_junkie_use_spin_gen = _spin_gen
+	_junkie_use_fight_epoch = _fight_epoch
 
 
 func _junkie_use_face(it: Dictionary) -> Dictionary:
@@ -23023,6 +23045,16 @@ func _junkie_use_face(it: Dictionary) -> Dictionary:
 	return it
 
 
+## True while Petrify still belongs to the Common Use that armed Keep.
+## False after that fight ended or a newer Spin already cleared Petrify.
+func _junkie_petrify_still_for_this_use() -> bool:
+	if _junkie_use_spin_gen >= 0 and _spin_gen != _junkie_use_spin_gen:
+		return false
+	if _junkie_use_fight_epoch >= 0 and _fight_epoch != _junkie_use_fight_epoch:
+		return false
+	return true
+
+
 func _junkie_note_common_use(it: Dictionary) -> void:
 	if it.is_empty():
 		return
@@ -23030,12 +23062,19 @@ func _junkie_note_common_use(it: Dictionary) -> void:
 		return
 	if not _item_is_common(it):
 		return
+	## Discard / sacrifice (Worm Hunger, Wastebasket picks, …) never arms Keep
+	## and never reaches here — only a counted Common Use does. Still refuse
+	## if a newer Spin or fight-end already retired this Use's Petrify window.
+	if not _junkie_petrify_still_for_this_use():
+		return
 	if not _junkie_aura_active():
 		return
 	await _junkie_petrify_non_commons()
 
 
 func _junkie_petrify_non_commons() -> void:
+	if not _junkie_petrify_still_for_this_use():
+		return
 	var any := false
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -30721,6 +30760,8 @@ func _after_item_resolved(it: Dictionary) -> void:
 		await _basilisk_on_gazed_use(it)
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
+	## Sticky gens stay until `_clear_petrify` / next arm so a late resume
+	## after this fight ends still sees the mismatch and skips re-Petrify.
 		## Phantom Dark Matter: non-Shrouded Use only (reveal-use skips).
 	_phantom_skip_dark_matter = false
 	var spent_use: bool = bool(it.get("spent", false))
@@ -30864,6 +30905,12 @@ func _refresh_logic_due() -> bool:
 
 
 func _clear_petrify() -> void:
+	## New Spin: disarm Keep so a second `_close_fight_item_use` cannot
+	## re-Petrify. Keep `_junkie_use_spin_gen` / `_junkie_use_fight_epoch`
+	## sticky — `_spin_gen` already advanced, so late `_junkie_note_common_use`
+	## still sees the mismatch and skips. Next Common arm overwrites them.
+	_junkie_keep_armed = false
+	_junkie_keep_uid = -1
 	var cleared := false
 	for it in hotbar:
 		if bool(it.get("basilisk_stone", false)):
