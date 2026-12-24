@@ -3,6 +3,8 @@ id: REQ-20261224-hub-sprout-center
 status: open
 priority: high
 branch: cursor/hub-sprout-center-beed
+tip_sha: 2f1a9b71a
+pr: 920
 base: playtest/latest
 entry: F5 playtest hub → Middle Progress → start a fight (ready / fighting with hub Sprout visible)
 created: 2026-12-24
