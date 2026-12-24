@@ -218,7 +218,38 @@ func _press(key: String, shift: bool) -> bool:
 		return false
 	if _board:
 		return _press_board(key, shift)
-	if key in ["SPACE", "ENTER", "LEFT", "RIGHT", "UP", "DOWN", "PAGE"]:
+	## Menus / modals / Rest Area / Journal: arrows and free WASD step the cursor
+	## (pad_step). Letter keys that already have a label still fire that button.
+	if key in ["LEFT", "RIGHT", "UP", "DOWN"]:
+		var arrow_dir := Vector2.ZERO
+		match key:
+			"LEFT":
+				arrow_dir = Vector2.LEFT
+			"RIGHT":
+				arrow_dir = Vector2.RIGHT
+			"UP":
+				arrow_dir = Vector2.UP
+			"DOWN":
+				arrow_dir = Vector2.DOWN
+		if pad_step(arrow_dir):
+			return true
+		return false
+	if key in ["W", "A", "S", "D"] and not BINDS.is_bound(key):
+		var wasd := _find(key)
+		if wasd.is_empty() or not showing():
+			var wasd_dir := Vector2.ZERO
+			match key:
+				"W":
+					wasd_dir = Vector2.UP
+				"S":
+					wasd_dir = Vector2.DOWN
+				"A":
+					wasd_dir = Vector2.LEFT
+				"D":
+					wasd_dir = Vector2.RIGHT
+			if pad_step(wasd_dir):
+				return true
+	if key in ["SPACE", "ENTER", "PAGE"]:
 		return false
 	var t := _find(key)
 	if not t.is_empty() and (showing() or bool(t.get("direct", false))):

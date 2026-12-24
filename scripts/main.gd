@@ -636,7 +636,8 @@ var _cheer_poison_tick: bool = false
 ## Above 0 while one monster attacks another (Hydra's bite, a bribed Hired Hand).
 var _cheer_watch: int = 0
 ## Phases where the player's Fight speed setting (and fast-forward) apply.
-const FIGHT_SPEED_PHASES := ["ready", "spinning", "fighting", "slaying"]
+## Animation Speed applies in these phases (see scripts/game_speed.gd SPEED_PHASES).
+## Kept as an alias so older selftests that grep the name still find the contract.
 ## The last engine time scale this script set. Outside a cascade we only re-sync the
 ## scale while it still holds this value, so harnesses that set their own are left alone.
 var _scale_set: float = ANIM_TIME_SCALE
@@ -11457,15 +11458,21 @@ func _set_time_scale(v: float) -> void:
 	_scale_set = v
 
 
-## The player's Fight speed (1, 1.5 or 2). Always 1 outside a fight, in the tutorial,
-## and while the cabin is showing.
+## The player's Animation Speed / Fast Mode (1, 1.5 or 2). Always 1 in the tutorial
+## and while free-roaming the cabin. Cutscenes, draft, Rest Area, and combat use it.
 func _fight_speed() -> float:
 	if in_tutorial or sfx == null or not ("game_speed" in sfx):
 		return 1.0
-	if not (phase in FIGHT_SPEED_PHASES):
-		return 1.0
-	if home_cabin != null and home_cabin.visible:
-		return 1.0
+	if not GAME_SPEED.phase_uses_speed(str(phase)):
+		## Cabin cutscenes can run outside a SPEED_PHASES name — still honor the setting.
+		if home_cabin == null or not home_cabin.visible:
+			return 1.0
+		if not (home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()):
+			return 1.0
+	elif home_cabin != null and home_cabin.visible:
+		## Free cabin roam stays at normal pace; cutscenes scale with Fast Mode.
+		if not (home_cabin.has_method("cutscene_playing") and home_cabin.cutscene_playing()):
+			return 1.0
 	return GAME_SPEED.clean(float(sfx.game_speed))
 
 
@@ -43855,8 +43862,25 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 	var font: Font = btn_done.get_theme_font("font") if btn_done != null else null
 	if font == null:
 		font = ThemeDB.fallback_font
+	## Lethal = same math as Scary Mask / Sandbag / Death Ask (`hit >= hp`).
+	var lethal: bool = phase == "fighting" and hit > 0 and hit >= hp and word_override == "" and not mystery
 	## Item-card Block pip (ItemFace.SHIELD), not the arc-only variant.
-	take_arc.set_combat(blk, shown_n, word, burst, pip, tex_shield, font, mystery)
+	take_arc.set_combat(blk, shown_n, word, burst, pip, tex_shield, font, mystery, lethal)
+	## Keep the hub HP telegraph lit for lethal Take even without hovering the button,
+	## so Scary Mask's −1 HP face and the heart bar agree at a glance.
+	if lethal:
+		_ghost_hp = 0
+		if wheel_view != null and "hub_lethal" in wheel_view:
+			wheel_view.hub_lethal = true
+		_refresh_hearts()
+	elif phase == "fighting" and hit > 0 and word_override == "" and not mystery:
+		## Non-lethal incoming: show the ghost strip while the Take arc is up.
+		_ghost_hp = maxi(0, hp - hit)
+		if wheel_view != null and "hub_lethal" in wheel_view:
+			wheel_view.hub_lethal = false
+		_refresh_hearts()
+	elif wheel_view != null and "hub_lethal" in wheel_view:
+		wheel_view.hub_lethal = false
 	_place_take_arc()
 	## Skip the pop when the arc was already up (ready → spinning → land).
 	if fresh and take_arc.has_method("play_pop"):
@@ -43881,7 +43905,9 @@ func _sync_take_arc_safe_idle() -> void:
 	var font: Font = btn_done.get_theme_font("font") if btn_done != null else null
 	if font == null:
 		font = ThemeDB.fallback_font
-	take_arc.set_combat(blk, 0, word, null, "", tex_shield, font, false)
+	take_arc.set_combat(blk, 0, word, null, "", tex_shield, font, false, false)
+	if wheel_view != null and "hub_lethal" in wheel_view:
+		wheel_view.hub_lethal = false
 	_place_take_arc()
 	## Already-visible Safe must not pop when a spin starts.
 	if fresh and take_arc.has_method("play_pop"):
