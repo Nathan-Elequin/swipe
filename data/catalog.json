@@ -4726,26 +4726,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.",
+			"ability": "On Spin: Poison a random Enemy equal to the HP you're missing. Unplayable.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost, then this is discarded. If no living monster is on the wheel, this waits. Fully blocking does nothing. While still in hand at soup, it pays 1 pip like Keep; the player never sees Keep on this card.",
-			"exceptions": "2026-12-18: random living monster; soup Keep 1 pip. Not player-facing Keep.",
-			"explainer": "When you lose HP, Poison a random Monster",
+			"defined": "Unplayable. You never click this. On Spin, each copy Poisons one random living Enemy on the wheel (the facing enemy counts) equal to the HP you are missing (max HP minus current HP). The card stays. At full HP it does nothing (no Poison, no slash). If no living Enemy is on the wheel, this waits. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"exceptions": "2026-12-24: On Spin (not on HP lost); missing HP dose; slash portrait each fire; soup Keep 1 pip. Not player-facing Keep.",
+			"explainer": "On Spin: Poison a random Enemy equal to the HP you're missing",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Unplayable. You never click this. Each time your HP actually goes down, each copy Poisons one random living monster on the wheel (the facing enemy counts) equal to the hearts you lost. The card stays. If no living monster is on the wheel, this waits. Fully blocking does nothing. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"flow": "Unplayable. You never click this. On Spin, each unspent non-petrified copy Poisons one random living Enemy equal to missing HP, plays the item slash portrait, and stays. At full HP it does not fire. If no living Enemy is on the wheel, this waits. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-24",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4768,10 +4768,10 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Unplayable. On HP lost: Poison a random Monster",
+			"log_hint": "Unplayable. On Spin: Poison a random Enemy = missing HP",
 			"mode_pool": "all",
 			"name": "Venom Veins",
-			"notes": "2026-12-18: random living monster; stays; soup Keep 1 pip. Not player-facing Keep.",
+			"notes": "2026-12-24: On Spin; poison = missing HP; stays; slash each fire; soup Keep 1 pip. Not player-facing Keep.",
 			"ops": {
 				"kind": "venom_veins"
 			},
