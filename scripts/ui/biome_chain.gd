@@ -7,7 +7,14 @@ extends Control
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const FONTS := preload("res://scripts/ui/game_fonts.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
+## Wave 2 Priority 2: side-profile run (~8–10 fps) for the mini tracker.
 const SPROUT_RUN: Array[String] = [
+	"res://assets/dungeon/anim/player/sprout_side_run_f0.png",
+	"res://assets/dungeon/anim/player/sprout_side_run_f1.png",
+	"res://assets/dungeon/anim/player/sprout_side_run_f2.png",
+	"res://assets/dungeon/anim/player/sprout_side_run_f3.png",
+]
+const SPROUT_RUN_FALLBACK: Array[String] = [
 	"res://assets/dungeon/anim/player/sprout_run_f0.png",
 	"res://assets/dungeon/anim/player/sprout_run_f1.png",
 	"res://assets/dungeon/anim/player/sprout_run_f2.png",
@@ -75,6 +82,11 @@ func _run_frames() -> SpriteFrames:
 		if ResourceLoader.exists(path):
 			sf.add_frame("run", load(path) as Texture2D)
 			loaded += 1
+	if loaded == 0:
+		for path in SPROUT_RUN_FALLBACK:
+			if ResourceLoader.exists(path):
+				sf.add_frame("run", load(path) as Texture2D)
+				loaded += 1
 	if loaded == 0 and ResourceLoader.exists(SPROUT_IDLE):
 		sf.add_frame("run", load(SPROUT_IDLE) as Texture2D)
 	return sf

@@ -1084,13 +1084,16 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 		return
 	var pid := pool_id if pool_id != "" else "b1"
 	var ranked: bool = pid.begins_with("rank")
-	var ptex: Texture2D = KIT.ui_tex("trophy_board/placard_rank" if ranked else "trophy_board/placard_%s" % pid)
-	## Wave 2 tier signs: Commons brown/plain, Uncommons silver, Rares gold.
-	## Texture hooks: placard_rank1 / placard_rank2 / placard_rank3 when Pixel drops art.
+	## Wave 2 rarity signs: rank1→commons (wood), rank2→uncommons (silver), rank3→rares (gold).
+	## Never show the word "Tier" — letter Commons / Uncommons / Rares on the blank plates.
+	var ptex: Texture2D = null
 	if ranked:
-		var ranked_tex: Texture2D = KIT.ui_tex("trophy_board/placard_%s" % pid)
-		if ranked_tex != null:
-			ptex = ranked_tex
+		var rarity: String = _rank_placard_stem(pid)
+		ptex = KIT.ui_tex("trophy_board/placard_%s" % rarity)
+		if ptex == null:
+			ptex = KIT.ui_tex("trophy_board/placard_rank")
+	else:
+		ptex = KIT.ui_tex("trophy_board/placard_%s" % pid)
 	if _plaque_lab != null:
 		_plaque_lab.text = COPY.text("board.%s" % pid, face_name) if ranked else face_name
 		_plaque_lab.visible = ranked
@@ -1133,8 +1136,8 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 			## Screen centre x 840, top y 0 → board-local. Floor so subpixel blur never creeps in.
 			var cx := floorf(840.0 - tw * 0.5)
 			tr.position = Vector2(cx, 0.0) - MODEL.BOARD_OUTER.position
-		## Modulate fallback when Pixel has not shipped per-rank placards yet.
-		if ranked and KIT.ui_tex("trophy_board/placard_%s" % pid) == null:
+		## Tint fallback only when rarity plates are missing.
+		if ranked and KIT.ui_tex("trophy_board/placard_%s" % _rank_placard_stem(pid)) == null:
 			match pid:
 				"rank1":
 					tr.modulate = Color("c9a882")
@@ -1148,6 +1151,18 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 			tr.modulate = Color.WHITE
 		tr.tooltip_text = face_name
 		tr.set_meta("tier_sign_hook", pid if ranked else "")
+
+
+func _rank_placard_stem(pid: String) -> String:
+	match pid:
+		"rank1":
+			return "commons"
+		"rank2":
+			return "uncommons"
+		"rank3":
+			return "rares"
+		_:
+			return "rank"
 
 
 func _tex_or_box(p_name: String, rect: Rect2, rel: String, fill: Color) -> Control:
