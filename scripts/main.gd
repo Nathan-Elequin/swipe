@@ -40129,7 +40129,8 @@ func _capitalize_keywords(raw: String) -> String:
 
 func _rewrite_keywords(raw: String, colored: bool, num_hex: String, with_icon: bool = true) -> String:
 	var t: String = raw.strip_edges()
-	if t == "" or t.find("[color") >= 0:
+	## Already painted (color chip and/or keyword icon). Calling again must be a no-op.
+	if t == "" or t.find("[color") >= 0 or t.find("[img") >= 0 or t.find("[url=kw:") >= 0:
 		return raw
 	var gold := "#E8C36A"
 	var hp_c := "#E8A0A0"
@@ -40185,16 +40186,23 @@ func _rewrite_keywords(raw: String, colored: bool, num_hex: String, with_icon: b
 	var out := t
 	for i in range(hits.size() - 1, -1, -1):
 		var m: RegExMatch = hits[i]
+		## Never rematch stems inside [img]…[/img] paths (kw_attack.png contains "attack").
+		if UxStyle.index_inside_bbcode(t, m.get_start(), m.get_end()):
+			continue
 		var piece: String = m.get_string()
 		if piece.strip_edges().to_lower() == "any":
 			var after_m: String = t.substr(m.get_end()).strip_edges().to_lower()
 			if not after_m.begins_with("monster") and not after_m.begins_with("enemy"):
 				continue
 		var shown: String = _format_keyword(piece)
+		## Colored path: _bb → with_def_link once. Bare path: with_def_link once.
+		## Never call with_def_link twice — Attack/Block chips have no [url], so a second
+		## pass used to strip [img] and leave res://…kw_attack.png in the visible word.
 		if colored:
 			var hex: String = _paint_hex(piece, t, m.get_start(), m.get_end(), num_hex, gold, hp_c, atk_c, var_c, blk_c, phrases)
 			shown = _bb(hex, shown, with_icon)
-		shown = UxStyle.with_def_link(shown, piece, "", false, with_icon)
+		else:
+			shown = UxStyle.with_def_link(shown, piece, "", false, with_icon)
 		out = out.substr(0, m.get_start()) + shown + out.substr(m.get_end())
 	return out
 
