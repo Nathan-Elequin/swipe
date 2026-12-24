@@ -2,7 +2,7 @@
 id: REQ-20261224-cube-empty-wheel-release
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 1006cfad1
 branch: cursor/gelatinous-cube-empty-wheel-release-7293
 created: 2026-12-24T21:30:00Z
 created_by: cloud-agent
