@@ -46,9 +46,9 @@ func _source_contracts() -> bool:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	bad = _check(bad, "item_ops_scary_mask", src.find("\"scary_mask\": {\"kind\": \"scary_mask\"}") >= 0) or bad
 	bad = _check(bad, "scary_mask_lethal_helper", src.find("func _scary_mask_lethal(") >= 0) or bad
-	bad = _check(bad, "match_arm_scary_mask", src.find("## Flee + Keep. If Take would kill you now") >= 0) or bad
+	bad = _check(bad, "match_arm_scary_mask", src.find("## Wave 2: only when Take would kill you. Flee, lose 1 HP, Keep.") >= 0) or bad
 	bad = _check(bad, "face_rows_scary_mask", src.find("## Flee + Keep always. −1 HP glyph only while Take would kill you now.") >= 0) or bad
-	var arm_i: int = src.find("## Flee + Keep. If Take would kill you now")
+	var arm_i: int = src.find("## Wave 2: only when Take would kill you. Flee, lose 1 HP, Keep.")
 	var arm: String = src.substr(arm_i, 1400) if arm_i >= 0 else ""
 	var bleed_i: int = arm.find("await _bleed(1)")
 	var flee_i: int = arm.find("await _flee_spin()")
@@ -65,7 +65,7 @@ func _source_contracts() -> bool:
 		bad = _check(
 			bad,
 			"catalog_ability",
-			str(card.get("ability", "")) == "Flee. Lose 1 HP if you were facing lethal damage. Keep."
+			str(card.get("ability", "")) == "Flee, lose 1 HP, and Keep this."
 		) or bad
 		bad = _check(bad, "catalog_ops_kind", str((card.get("ops", {}) as Dictionary).get("kind", "")) == "scary_mask") or bad
 		bad = _check(bad, "catalog_pool3_tier2", int(card.get("pool", -1)) == 3 and int(card.get("tier", -1)) == 2) or bad
@@ -228,11 +228,12 @@ func _case_nonlethal_face_and_use() -> void:
 		_fail(label, "should not be lethal with blk 20 vs atk 3")
 		return
 	var row: Array = _face_icons()
-	if not _row_has(row, "icon", "flee") or not _row_has(row, "icon", "retain"):
-		_fail(label, "want Flee + Keep icons, got %s" % ",".join(_icon_ids(row)))
-		return
 	if _row_has(row, "heart", "−1"):
 		_fail(label, "non-lethal should not show −1 HP")
+		return
+	var view: Dictionary = main._item_view(main._find_item(_uid_mask()))
+	if bool(view.get("can_use", true)):
+		_fail(label, "Wave 2: Scary Mask should refuse when Take would not kill you")
 		return
 	var hp_before: int = main.hp
 	var face_before: int = main.facing_index
@@ -244,19 +245,11 @@ func _case_nonlethal_face_and_use() -> void:
 		_fail(label, "HP changed %s → %s (want no loss)" % [hp_before, main.hp])
 		return
 	if not _has_mask():
-		_fail(label, "Scary Mask should Keep")
+		_fail(label, "Scary Mask should stay in hand when refused")
 		return
-	## Flee should have moved the wheel (or at least left fighting/slaying path).
-	if main.facing_index == face_before and main.phase == "fighting" and main.wheel.size() > 1:
-		## Solo-safe: with multiple monsters Flee should leave the seat.
-		## Allow same seat only if only one living monster remains.
-		var living := 0
-		for w in main.wheel:
-			if str(w.get("kind", "")) == "monster" and int(w.get("hp", 0)) > 0:
-				living += 1
-		if living > 1:
-			_fail(label, "Flee did not leave the facing seat")
-			return
+	if main.facing_index != face_before:
+		_fail(label, "refused use should not Flee")
+		return
 	_pass(label)
 
 

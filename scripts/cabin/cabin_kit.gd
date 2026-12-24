@@ -37,7 +37,8 @@ const DIALOG_PATCH_NATIVE := 12.0
 const STORY_PANEL_NATIVE := Vector2(50, 24)
 const STORY_FRAME_NATIVE := Vector2(42, 16)
 ## Shorter + seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
-const STORY_BAR_TRIM := -52.0
+## Trim leaves enough inner height for two Wave 2 DIALOG_FONT (42) lines.
+const STORY_BAR_TRIM := -44.0
 const STORY_BAR_BOTTOM := 8.0
 ## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
 const STORY_CHROME_TOP := 8.0

@@ -51,15 +51,17 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_body.add_theme_font_size_override("normal_font_size", 20)
 	_body.add_theme_color_override("default_color", KIT.INK)
 	add_child(_body)
+	## Signature block sits left; wax seal sits lower-right so they never collide.
 	var sign := KIT.label("will.sign", 18, KIT.INK)
-	sign.position = _scroll.position + Vector2(40, 170) * PX
-	sign.size = Vector2(180, 16) * PX
+	sign.position = _scroll.position + Vector2(40, 164) * PX
+	sign.size = Vector2(140, 14) * PX
 	add_child(sign)
 	var wit := KIT.label("will.witness", 16, KIT.MUTED)
-	wit.position = sign.position + Vector2(0, 20)
-	wit.size = Vector2(180, 16) * PX
+	wit.position = sign.position + Vector2(0, 18 * PX)
+	wit.size = Vector2(140, 14) * PX
 	add_child(wit)
-	var se: Array = extra.get("will_seal", [112, 186])
+	## Default seal was [112, 186] — overlapped "B. Snatchwick" / "Witnessed". Park it clear right.
+	var se: Array = extra.get("will_seal", [188, 198])
 	_seal = KIT.tex_rect("overlays/wax_seal.png", Vector2.ZERO, Vector2(36, 36), 2)
 	_seal.position = _scroll.position + Vector2(float(se[0]), float(se[1])) * PX
 	add_child(_seal)

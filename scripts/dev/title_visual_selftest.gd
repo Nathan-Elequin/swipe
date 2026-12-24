@@ -212,38 +212,35 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 				failed = _check(rows, failed, "progress.verdant.face", face != null and face.modulate.r > 0.9, str(face.modulate if face else "")) or failed
 				failed = _check(rows, failed, "progress.verdant.icon", icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("cleared.png"), String(icon.texture.resource_path if icon and icon.texture else "")) or failed
 			1:
-				## Batch 4: % marks replaced by Will checkpoint pips.
+				## Wave 2: pips under each biome logo are gone.
 				var pips1: Control = title.find_child("Pips_%d" % i, true, false) as Control
 				failed = _check(rows, failed, "progress.crystal.pct_hidden", pct != null and not pct.visible, pct.text if pct else "") or failed
-				failed = _check(rows, failed, "progress.crystal.pips", pips1 != null and pips1.visible and pips1.get_child_count() >= 1, str(pips1.get_child_count() if pips1 else -1)) or failed
+				failed = _check(rows, failed, "progress.crystal.pips", pips1 != null and (not pips1.visible or pips1.get_child_count() == 0), str(pips1.get_child_count() if pips1 else -1)) or failed
 				failed = _check(rows, failed, "progress.crystal.cap_off", cap_n != null and not cap_n.visible, "") or failed
 				failed = _check(rows, failed, "progress.crystal.icon", icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("entered.png"), "") or failed
 			2:
 				var pips2: Control = title.find_child("Pips_%d" % i, true, false) as Control
 				failed = _check(rows, failed, "progress.ashen.pct_hidden", pct != null and not pct.visible, pct.text if pct else "") or failed
-				failed = _check(rows, failed, "progress.ashen.pips", pips2 != null and pips2.visible, "") or failed
+				failed = _check(rows, failed, "progress.ashen.pips", pips2 != null and (not pips2.visible or pips2.get_child_count() == 0), "") or failed
 			3, 4:
 				failed = _check(rows, failed, "progress.%d.gray_face" % i, face != null and face.modulate.r < 0.5, str(face.modulate if face else "")) or failed
 				failed = _check(rows, failed, "progress.%d.gray_icon" % i, icon != null and icon.texture != null and String(icon.texture.resource_path).ends_with("gray.png"), "") or failed
 				failed = _check(rows, failed, "progress.%d.pct_off" % i, pct != null and not pct.visible, "") or failed
 				var pips_g: Control = title.find_child("Pips_%d" % i, true, false) as Control
-				failed = _check(rows, failed, "progress.%d.lock_pip" % i, pips_g != null and pips_g.visible, "") or failed
+				failed = _check(rows, failed, "progress.%d.lock_pip" % i, pips_g != null and (not pips_g.visible or pips_g.get_child_count() == 0), "") or failed
 
 	var board: Control = title.find_child("TitleBoard", true, false) as Control
 	if board:
 		var gr: Rect2 = board.get_global_rect()
-		failed = _check(rows, failed, "rect.board", absf(gr.position.x - 90) <= 1 and absf(gr.position.y - 196) <= 1 and absf(gr.size.x - 664) <= 1 and absf(gr.size.y - 388) <= 1, str(gr)) or failed
+		## Wave 2 board sits at (40, 150) scaled 2.55 → about 846.6 × 494.7.
+		failed = _check(rows, failed, "rect.board", absf(gr.position.x - 40) <= 1 and absf(gr.position.y - 150) <= 1 and absf(gr.size.x - 846.6) <= 2 and absf(gr.size.y - 494.7) <= 2, str(gr)) or failed
 	for i in range(3):
 		var tag: Button = title.find_child("Row_%d" % i, true, false).find_child("Tag", true, false) as Button
 		if tag:
 			var tr: Rect2 = tag.get_global_rect()
 			var expect_y := 300 + 124 * i
 			failed = _check(rows, failed, "rect.tag.%d" % i, absf(tr.position.x - 1110) <= 1 and absf(tr.position.y - expect_y) <= 1 and absf(tr.size.x - 440) <= 1 and absf(tr.size.y - 80) <= 1, str(tr)) or failed
-	for i in range(5):
-		var pct2: Label = title.find_child("Pct_%d" % i, true, false) as Label
-		if pct2:
-			## Cause 9 text-legibility pass nudged the pct labels (148, 500) and grew the box.
-			failed = _check(rows, failed, "rect.pct.%d" % i, absf(pct2.position.x - (148 + 126 * i)) <= 1 and absf(pct2.position.y - 500) <= 1, str(pct2.position)) or failed
+	## Wave 2 hides Pct labels at the origin; skip their old rects.
 
 	title.queue_free()
 	await process_frame

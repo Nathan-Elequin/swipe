@@ -1,5 +1,5 @@
 extends SceneTree
-## Blight Flight: Poison facing + Flee, Keep + shrink 5→1, real Discard at 0,
+## Blight Flight: Poison facing + Flee, Keep + shrink 6→4→2, real Discard at 0,
 ## dungeon reset, solo poison tick, multi mark, assets.
 ## Run: godot --headless --path . --script res://scripts/dev/blight_flight_selftest.gd
 
@@ -43,7 +43,7 @@ func _contracts() -> int:
 	failed += _check("helper_blight_flight_fx", src.find("func _play_blight_flight_fx(") >= 0)
 	failed += _check("use_applies_poison", src.find("_add_monster_poison(blight_face, blight_n)") >= 0)
 	failed += _check("use_calls_flee", src.find("await _flee_spin()") >= 0 and src.find('"blight_flight":') >= 0)
-	failed += _check("prep_next_dungeon_resets", src.find("_blight_flight_set_n(it, 5)") >= 0)
+	failed += _check("prep_next_dungeon_resets", src.find("_blight_flight_set_n(it, 6)") >= 0)
 	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed += _check(
 		"item_png_blight_flight",
@@ -67,7 +67,7 @@ func _contracts() -> int:
 		flags = flags_v
 	failed += _check("catalog_art_true", bool(flags.get("art", false)))
 	var ability: String = str(_catalog_field(cat, "blight_flight", "ability"))
-	failed += _check("catalog_ability_poison5", ability.find("5 Poison") >= 0)
+	failed += _check("catalog_ability_poison6", ability.find("6 Poison") >= 0)
 	failed += _check("catalog_ability_flee", ability.find("Flee") >= 0)
 	failed += _check("catalog_ability_keep", ability.find("Keep") >= 0)
 	failed += _check("catalog_no_atk_token", ability.find("ATK") < 0 and ability.find("atk") < 0)
@@ -87,7 +87,7 @@ func _contracts() -> int:
 
 
 func _use_decay_and_keep() -> int:
-	## 5→4 Keep, then a fresh fight at 4→3 Keep. Flee ends the fight, so restage.
+	## 6→4 Keep, then a fresh fight at 4→2 Keep. Flee ends the fight, so restage.
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["blight_flight"]):
 		return _fail("decay: could not stage")
 	var main: Node = lib.main
@@ -104,7 +104,7 @@ func _use_decay_and_keep() -> int:
 	if it.is_empty():
 		return _fail("decay: should Keep after first use")
 	if int(it.get("blight_n", -1)) != 4:
-		return _fail("decay: after Poison 5 use, blight_n should be 4, got %d" % int(it.get("blight_n", -1)))
+		return _fail("decay: after Poison 6 use, blight_n should be 4, got %d" % int(it.get("blight_n", -1)))
 	var kept_n: int = int(it.get("blight_n", 4))
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["blight_flight"]):
 		return _fail("decay: restage failed")
@@ -120,8 +120,8 @@ func _use_decay_and_keep() -> int:
 		return _fail("decay: second use stuck")
 	await _settle_after_flee(main)
 	it = _find(main, "blight_flight")
-	if it.is_empty() or int(it.get("blight_n", -1)) != 3:
-		return _fail("decay: after second use blight_n should be 3, got %d" % int(it.get("blight_n", -1) if not it.is_empty() else -1))
+	if it.is_empty() or int(it.get("blight_n", -1)) != 2:
+		return _fail("decay: after second use blight_n should be 2, got %d" % int(it.get("blight_n", -1) if not it.is_empty() else -1))
 	print("  ok  use_decay_and_keep")
 	return 0
 
@@ -247,8 +247,8 @@ func _dungeon_reset() -> int:
 	it = _find(main, "blight_flight")
 	if it.is_empty():
 		return _fail("reset: should still own Blight Flight after dungeon prep")
-	if int(it.get("blight_n", -1)) != 5:
-		return _fail("reset: blight_n should reset to 5, got %d" % int(it.get("blight_n", -1)))
+	if int(it.get("blight_n", -1)) != 6:
+		return _fail("reset: blight_n should reset to 6, got %d" % int(it.get("blight_n", -1)))
 	if bool(it.get("spent", false)):
 		return _fail("reset: spent should clear on dungeon prep")
 	print("  ok  dungeon_reset")

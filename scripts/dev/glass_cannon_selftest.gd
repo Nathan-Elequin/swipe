@@ -296,8 +296,9 @@ func _cursed_scroll_one_bleed_per_spin() -> int:
 	if _count(main, "glass_cannon") != 1 or _count(main, "cursed_scroll") != 1:
 		return _fail("scroll: need glass + cursed_scroll")
 	var died := {"v": false}
-	if not await lib.run(func() -> void: died["v"] = await main._apply_cursed_scrolls()):
-		return _fail("scroll: _apply_cursed_scrolls stuck")
+	## Wave 2: Cursed Scroll bleeds on item use, not Spin. Same snapshot-uid loop.
+	if not await lib.run(func() -> void: died["v"] = await main._apply_cursed_scrolls_on_item_use()):
+		return _fail("scroll: _apply_cursed_scrolls_on_item_use stuck")
 	if bool(died["v"]) or main.hp <= 0:
 		return _fail("scroll: Cursed Scroll looped until death (hp=%s)" % main.hp)
 	if main.hp != 5:
@@ -305,10 +306,10 @@ func _cursed_scroll_one_bleed_per_spin() -> int:
 	if _count(main, "glass_cannon") != 0 or _count(main, "big_shard") != 2:
 		return _fail("scroll: one bleed should split glass to 2 big (big=%d glass=%d)" % [_count(main, "big_shard"), _count(main, "glass_cannon")])
 	if _count(main, "medium_shard") != 0 or _count(main, "small_shard") != 0:
-		return _fail("scroll: shards from this hit must not split again on the same Spin")
+		return _fail("scroll: shards from this hit must not split again on the same item-use bleed")
 	if _count(main, "cursed_scroll") != 1:
 		return _fail("scroll: Cursed Scroll should still be in hand")
-	print("  ok  cursed_scroll_one_bleed_per_spin")
+	print("  ok  cursed_scroll_one_bleed_per_item_use")
 	return 0
 
 

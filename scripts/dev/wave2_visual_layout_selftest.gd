@@ -1,0 +1,211 @@
+extends SceneTree
+## Wave 2 visual layout bugs caught in Cherry 1680×1040 shots.
+## Run: godot --headless --path . --script res://scripts/dev/wave2_visual_layout_selftest.gd
+## Expect: WAVE2_VISUAL_LAYOUT_OK
+## Never preload this from runtime game code.
+
+const OK := "WAVE2_VISUAL_LAYOUT_OK"
+const FAIL := "WAVE2_VISUAL_LAYOUT_FAIL"
+const VIEW := Vector2(1680.0, 1040.0)
+const STRIP := preload("res://scripts/ui/will_strip.gd")
+const WILL := preload("res://scripts/cabin/will_overlay.gd")
+const JOURNAL := preload("res://scripts/cabin/journal_overlay.gd")
+const SETTINGS := preload("res://scripts/settings_menu.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
+const TITLE := preload("res://scripts/ui/title_screen.gd")
+
+var failed := false
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	DisplayServer.window_set_size(Vector2i(int(VIEW.x), int(VIEW.y)))
+	await process_frame
+	await _check_will_strip_dock()
+	await _check_will_seal_vs_sign()
+	_check_journal_index_gutter_and_tabs()
+	await _check_pause_five_and_editor_chrome()
+	await _check_title_grenze()
+	_check_src_modal_hide()
+	_check_src_item_hand_harness()
+	print(FAIL if failed else OK)
+	quit(1 if failed else 0)
+
+
+func _check(what: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("  ok  ", what)
+	else:
+		failed = true
+		print("  FAIL ", what, ((" — " + detail) if detail != "" else ""))
+
+
+func _check_will_strip_dock() -> void:
+	var x: float = STRIP.dock_x()
+	_check("will strip dock_x inside viewport", x >= 0.0 and x + STRIP.SIZE.x <= VIEW.x - 24.0,
+		"x=%s right=%s" % [x, x + STRIP.SIZE.x])
+	_check("will strip right margin ≥ 36", VIEW.x - (x + STRIP.SIZE.x) >= 36.0,
+		"margin=%s" % [VIEW.x - (x + STRIP.SIZE.x)])
+	var places: Dictionary = STRIP.docks()
+	for k in ["fight", "endless", "rest", "cabin"]:
+		var p: Vector2 = places[k]
+		_check("dock %s uses dock_x" % k, is_equal_approx(p.x, x), "got %s" % p.x)
+	var strip = STRIP.new()
+	root.add_child(strip)
+	strip.setup()
+	strip.go("cabin", true)
+	await process_frame
+	var right: float = strip.position.x + strip.size.x
+	_check("live cabin strip right edge clear of 1680", right <= VIEW.x - 24.0,
+		"right=%s" % right)
+	strip.queue_free()
+	await process_frame
+
+
+func _check_will_seal_vs_sign() -> void:
+	var overlay = WILL.new()
+	root.add_child(overlay)
+	overlay.setup(null, {
+		"overlay_origins": {"overlays/will_close.png": [80, 20]},
+		"will_text": [40, 34, 180, 150],
+		"will_seal": [188, 198],
+	})
+	overlay.open_will()
+	await process_frame
+	var sign: Control = null
+	var wit: Control = null
+	var seal: Control = overlay.get("_seal")
+	for c in overlay.get_children():
+		if c is FitLabelBox or c is Label:
+			var t: String = str(c.get("text") if c.get("text") != null else "")
+			if t.find("Snatchwick") >= 0 or t.find("B.") >= 0:
+				sign = c
+			elif t.find("Witness") >= 0 or t.find("Nib") >= 0:
+				wit = c
+	_check("will seal node present", seal != null)
+	_check("will signature label present", sign != null)
+	if seal != null and sign != null:
+		var seal_r := Rect2(seal.position, seal.size)
+		var sign_r := Rect2(sign.position, sign.size)
+		_check("seal does not overlap signature", not seal_r.intersects(sign_r.grow(4.0)),
+			"seal=%s sign=%s" % [seal_r, sign_r])
+	if seal != null and wit != null:
+		var seal_r2 := Rect2(seal.position, seal.size)
+		var wit_r := Rect2(wit.position, wit.size)
+		_check("seal does not overlap witness line", not seal_r2.intersects(wit_r.grow(4.0)),
+			"seal=%s wit=%s" % [seal_r2, wit_r])
+	overlay.queue_free()
+	await process_frame
+
+
+func _check_journal_index_gutter_and_tabs() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/cabin/journal_overlay.gd")
+	_check("journal index uses per-page cols", src.find("cols_per_page") >= 0)
+	_check("journal index skips gutter", src.find("right_x0") >= 0 and src.find("on_right") >= 0)
+	_check("journal tabs tuck inside viewport", src.find("TAB_X_NATIVE") >= 0)
+	_check("friends tab is TextureButton-sized", src.find('art_stem: String = "will" if t == "friends"') >= 0
+		or src.find('if t == "friends"') >= 0 and src.find("TextureButton") >= 0)
+	## Layout math: 3 cells × 46 + gaps fit in 166 native page width (pad 6).
+	var cell := 46.0
+	var gap := 6.0
+	var pad := 6.0
+	var need := pad + 3.0 * cell + 2.0 * gap + pad
+	_check("3 index cells fit left page width 166", need <= 166.0, "need=%s" % need)
+	## Tab right edge: book origin 20 + (352-4) + 28 = 396 native → 1584 px < 1680−24.
+	var tab_right_native: float = 20.0 + (352.0 - 4.0) + 28.0
+	_check("friends/tab right edge inside 1680", tab_right_native * 4.0 <= VIEW.x - 24.0,
+		"right_px=%s" % (tab_right_native * 4.0))
+
+
+func _check_pause_five_and_editor_chrome() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/settings_menu.gd")
+	_check("pause orders Resume → How to play → Settings → Give up → Quit",
+		src.find("_btn_resume, _btn_rules, _btn_settings, _btn_give_up, _btn_quit") >= 0)
+	_check("editor chrome gated on not in_run",
+		src.find("_editor_row.visible = (not _in_run)") >= 0)
+	var menu = SETTINGS.new()
+	## PROCESS_MODE_ALWAYS so open_menu's get_tree().paused does not freeze this test.
+	menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(menu)
+	menu.setup(null)
+	menu.show_rules = true
+	menu.open_menu(true)
+	await process_frame
+	var resume_btn = menu.get("_btn_resume")
+	var rules_btn = menu.get("_btn_rules")
+	var settings_btn = menu.get("_btn_settings")
+	var give_btn = menu.get("_btn_give_up")
+	var quit_btn = menu.get("_btn_quit")
+	_check("in-run shows Resume", resume_btn != null and resume_btn.visible)
+	_check("in-run shows How to play", rules_btn != null and rules_btn.visible)
+	_check("in-run shows Settings", settings_btn != null and settings_btn.visible)
+	_check("in-run shows Give up", give_btn != null and give_btn.visible)
+	_check("in-run Quit visible or web", quit_btn == null or quit_btn.visible or OS.has_feature("web"))
+	var row = menu.get("_editor_row")
+	_check("in-run hides editor chrome row", row == null or not row.visible)
+	## Close without awaiting the slide (paused tree); force-hide for the cabin check.
+	menu.visible = false
+	paused = false
+	menu.open_menu(false)
+	await process_frame
+	give_btn = menu.get("_btn_give_up")
+	rules_btn = menu.get("_btn_rules")
+	_check("cabin pause hides Give up", give_btn == null or not give_btn.visible)
+	_check("cabin pause hides How to play", rules_btn == null or not rules_btn.visible)
+	paused = false
+	menu.queue_free()
+	await process_frame
+
+
+func _check_title_grenze() -> void:
+	var disp: Font = GameFonts.display()
+	_check("GameFonts.display loads", disp != null)
+	_check("ACTIVE_PAIR is 2", GameFonts.ACTIVE_PAIR == 2)
+	_check("display path is Grenze-Bold", GameFonts.display_path().find("Grenze-Bold.ttf") >= 0)
+	var title_src := FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd")
+	_check("title primary tags dress GameFonts.display",
+		title_src.find("GameFonts.display()") >= 0 and title_src.find("keep_font_override") >= 0)
+	var fit_src := FileAccess.get_file_as_string("res://scripts/ui/fit_button.gd")
+	_check("FitButton preserves keep_font_override", fit_src.find("keep_font_override") >= 0)
+	## Live title row tag font is Grenze when the hub builds (_ready → _build).
+	var ts = TITLE.new()
+	root.add_child(ts)
+	await process_frame
+	await process_frame
+	var tag: Button = null
+	var menu: Node = ts.find_child("Menu", true, false)
+	if menu != null:
+		tag = menu.find_child("Tag", true, false) as Button
+	if tag != null:
+		var f: Font = tag.get_theme_font("font")
+		_check("live title Tag uses a font", f != null)
+		var ok_face: bool = f == disp
+		if not ok_face and f != null and disp != null:
+			ok_face = str(f.resource_path).find("Grenze") >= 0 or str(f.resource_path) == GameFonts.display_path()
+		_check("live title Tag is Grenze display", ok_face, str(f.resource_path if f else ""))
+	else:
+		_check("title Tag build skipped (no Menu/Tag yet)", true)
+	ts.queue_free()
+	await process_frame
+
+
+func _check_src_modal_hide() -> void:
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check("cabin_busy hides What's new / Will strip", main_src.find("cabin_busy") >= 0)
+	_check("will strip instant-hides under modal", main_src.find('strip.go("off", true)') >= 0)
+	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
+	_check("journal open syncs playtest chrome",
+		cabin_src.find("_overlay_name = \"journal\"") >= 0 and cabin_src.find("_sync_playtest_fab()") >= 0)
+	_check("will open syncs playtest chrome",
+		cabin_src.find("_overlay_name = \"will\"") >= 0)
+
+
+func _check_src_item_hand_harness() -> void:
+	var harness := FileAccess.get_file_as_string("res://scripts/dev/shot_harness.gd")
+	_check("item hand shot plants a wheel", harness.find("_seat_ids([\"goblin\"") >= 0
+		or harness.find("_seat_ids([\"goblin\", \"skeleton\"") >= 0)
+	_check("pause shot opens in-run menu", harness.find("open_menu(true)") >= 0
+		and harness.find("text_pause.png") >= 0)

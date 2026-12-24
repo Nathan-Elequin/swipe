@@ -212,7 +212,12 @@ func asking() -> String:
 
 
 func busy() -> bool:
-	return bool(main._walker_busy) or main._wheel_busy() or str(main.phase) == "spinning" or int(main._item_resolve_depth) > 0 or bool(main._undo_busy)
+	if bool(main._walker_busy) or main._wheel_busy() or str(main.phase) == "spinning" or int(main._item_resolve_depth) > 0 or bool(main._undo_busy):
+		return true
+	## Wave 2 slash banners stay visible after resolve; treat them as busy so settle waits.
+	if main.has_method("overlay_anim_busy") and bool(main.overlay_anim_busy()):
+		return true
+	return false
 
 
 ## Do one thing (use an item, spin, end the turn) and wait until the game is quiet again.

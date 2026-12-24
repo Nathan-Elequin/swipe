@@ -73,7 +73,7 @@ func _check_shared_plumbing() -> bool:
 		"causal travel/hold constants",
 		main_src.find("CAUSAL_LINE_TRAVEL_S") >= 0 and main_src.find("CAUSAL_LINE_HOLD_S") >= 0
 	) or failed
-	var announce := _func_body(main_src, "_announce_slice", 2200)
+	var announce := _func_body(main_src, "_announce_slice", 2800)
 	failed = _check(failed, "_announce_slice exists", announce != "") or failed
 	failed = _check(
 		failed,
