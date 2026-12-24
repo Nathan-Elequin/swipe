@@ -88,6 +88,37 @@ static func is_token(v: Variant) -> bool:
 	return parse(v) < 0
 
 
+## Rest Area / soup / collection: Token-pool duds and Curses ride into the Rest Area,
+## toss for +0, and never earn the uncollected star or enter the home collection.
+## False for Grandpa's Lantern, Cursed Scroll, and Bag of Holding (even when bagged).
+const CURSE_DUD_IDS: PackedStringArray = [
+	"spider_egg", "toll", "rust", "blood_pact", "exhaustion", "gelatinous_cube_curse",
+]
+const NOT_TOKEN_CURSE_IDS: PackedStringArray = [
+	"tithe_lantern", "grandpas_lantern", "cursed_scroll", "bag_of_holding",
+]
+
+
+static func is_token_or_curse(item_def_or_inst: Variant) -> bool:
+	if typeof(item_def_or_inst) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = item_def_or_inst
+	var id: String = str(d.get("card_id", d.get("id", ""))).strip_edges()
+	if id != "" and NOT_TOKEN_CURSE_IDS.has(id):
+		return false
+	if bool(d.get("curse", false)):
+		return true
+	if id != "" and CURSE_DUD_IDS.has(id):
+		return true
+	## Tokens: pool < 0. Lantern sits at -1 with grant_only; excluded by id above.
+	## Exhaustion is grant_only + curse — caught by CURSE_DUD_IDS even when is_token is false.
+	if d.has("pool") or d.has("bucket"):
+		return of_card(d) < 0
+	## Instance without pool: only id / curse flags above can match.
+	return false
+
+
+
 static func is_aside_status(card: Variant) -> bool:
 	if typeof(card) != TYPE_DICTIONARY:
 		return true

@@ -416,15 +416,16 @@ func _case_play_replace_scaled_8() -> void:
 
 
 func _case_triumph_no_copy() -> void:
+	## Nathan 2026-12-24: Cube Curse rides into Rest and tosses for +0 like other curses.
+	## Rest entry no longer strips it; the helper may still exist for other callers.
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["gelatinous_cube_curse", "shield"]):
 		_check("triumph stage", false)
 		return
 	var cube: Dictionary = _find_id("gelatinous_cube_curse")
 	main._cube_curse_set_stats(cube, 6, 6)
 	_check("triumph starts with curse", _count_id("gelatinous_cube_curse") == 1)
-	main._cube_triumph_discard_at_rest()
-	_check("triumph removes curse", _count_id("gelatinous_cube_curse") == 0)
-	_check("triumph no copy", _count_id("gelatinous_cube_curse") == 0)
+	_check("rest keeps cube curse for soup", _count_id("gelatinous_cube_curse") == 1)
+	_check("cube curse is a dud", main._item_is_token_or_curse_dud(cube))
 	_check("triumph does not seat Cube", lib.seat_of("gelatinous_cube") < 0)
 
 
