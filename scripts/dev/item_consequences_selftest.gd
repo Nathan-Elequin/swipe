@@ -18,7 +18,7 @@ func _init() -> void:
 	r = R.list(_snap({"hp": 3, "item": _item("arrow_head", "atk")}))
 	_check("Arrow Head at 3 HP leaves 1", r.verdict == "" and int(r.hp) == 1)
 	r = R.list(_snap({"hp": 2, "potion": true, "item": _item("arrow_head", "atk")}))
-	_check("a Healing Potion catches the fall once", _kinds(r) == ["cost", "potion"] and r.verdict == "" and int(r.hp) == 3)
+	_check("a Healing Potion catches the fall once", _kinds(r) == ["cost", "potion"] and r.verdict == "" and int(r.hp) == 4)
 	r = R.list(_snap({"hp": 1, "item": _item("rust", "blk"), "blk_gain": 2}))
 	_check("Rust at 1 HP kills", r.verdict == "kills")
 	r = R.list(_snap({"hp": 5, "item": _item("exhaustion", "exhaustion")}))

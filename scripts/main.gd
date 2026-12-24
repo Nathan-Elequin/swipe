@@ -11551,6 +11551,10 @@ func _text_input_focused() -> bool:
 
 
 func _sync_cascade_ff() -> void:
+	## Headless every-card / QA runs own Engine.time_scale (FAST). Do not yank it back
+	## to fight pace every frame — that made every_card_monsters time out at 300s.
+	if _qa_instant():
+		return
 	if str(phase) != _phase_for_ff:
 		var left_cascade: bool = _phase_for_ff in ["fighting", "slaying"] and phase not in ["fighting", "slaying"]
 		_phase_for_ff = str(phase)
@@ -16342,6 +16346,9 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 		intent_plate.clear()
 	_refresh()
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
+		return
+	## Headless every-card / QA: skip escape/slay anims so 79 monsters fit the smoke budget.
+	if _qa_instant():
 		return
 	var will_from: Vector2 = Vector2.ZERO
 	if banner == "slay":
@@ -35747,7 +35754,8 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
-	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
+	## Flare Gun (chain_flee): any living monster, same as other full-wheel picks.
+	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n" or kind == "chain_flee":
 		for i in range(wheel.size()):
 			if _can_mark(i, kind):
 				out.append(i)

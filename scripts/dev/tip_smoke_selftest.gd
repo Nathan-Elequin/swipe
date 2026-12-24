@@ -294,7 +294,7 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", '_fg("text", n if n != "" else "2")')
 	) or failed
 
-	## 16) Flare Gun: Flee Neighbor → Spin lands → spin onto; shared draw face glyph.
+	## 16) Flare Gun: pick any monster → Flee → Spin lands on them; no Draw (Wave 2).
 	failed = _check(failed, "runtime_has_flare_gun", _runtime_has_item("flare_gun")) or failed
 	failed = _check(failed, "flare_gun_ops_chain_flee", _catalog_item_ops_kind("flare_gun", "chain_flee")) or failed
 	failed = _check(
@@ -318,7 +318,8 @@ func _init() -> void:
 		"flare_gun_apply_sets_spin_land",
 		_source_contains("res://scripts/main.gd", "func _apply_chain_flee")
 		and _source_contains("res://scripts/main.gd", "_spin_land_uid = _seat_uid_at(index)")
-		and _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = true")
+		and not _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = true")
+		and _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = false")
 	) or failed
 	failed = _check(
 		failed,

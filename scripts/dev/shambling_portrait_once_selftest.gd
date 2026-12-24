@@ -46,7 +46,7 @@ func _check_flag_table() -> bool:
 	failed = _check(failed, "JuiceCombat instance has should_announce_multi_swing", juice_inst.has_method("should_announce_multi_swing")) or failed
 	failed = _check(failed, "JuiceCombat instance has sim_multi_hit_chain", juice_inst.has_method("sim_multi_hit_chain")) or failed
 	failed = _check(failed, "shambling_mound is portrait_once", JUICE.portrait_once_per_chain("shambling_mound")) or failed
-	failed = _check(failed, "hornet_swarm is not portrait_once", not JUICE.portrait_once_per_chain("hornet_swarm")) or failed
+	failed = _check(failed, "hornet_swarm is portrait_once", JUICE.portrait_once_per_chain("hornet_swarm")) or failed
 	failed = _check(failed, "shark is not portrait_once", not JUICE.portrait_once_per_chain("shark")) or failed
 	failed = _check(failed, "hydra is not portrait_once", not JUICE.portrait_once_per_chain("hydra")) or failed
 	failed = _check(failed, "unknown id is not portrait_once", not JUICE.portrait_once_per_chain("goblin")) or failed
@@ -80,11 +80,11 @@ func _check_chain_sim() -> bool:
 	failed = _check(failed, "mound hit0 announces", JUICE.should_announce_multi_swing("shambling_mound", 0, 6)) or failed
 	failed = _check(failed, "mound hit1 skips portrait", not JUICE.should_announce_multi_swing("shambling_mound", 1, 6)) or failed
 	failed = _check(failed, "mound hit5 skips portrait", not JUICE.should_announce_multi_swing("shambling_mound", 5, 6)) or failed
-	## Hornet ×2 still slashes both swings.
+	## Wave 2: Hornet ×2 plays one slash portrait, then both attacks.
 	var hornet: Dictionary = JUICE.sim_multi_hit_chain("hornet_swarm", 2)
-	failed = _check(failed, "hornet portraits == 2", int(hornet.get("portraits", -1)) == 2) or failed
+	failed = _check(failed, "hornet portraits == 1", int(hornet.get("portraits", -1)) == 1) or failed
 	failed = _check(failed, "hornet attacks == 2", int(hornet.get("attacks", -1)) == 2) or failed
-	failed = _check(failed, "hornet hit1 still announces", JUICE.should_announce_multi_swing("hornet_swarm", 1, 2)) or failed
+	failed = _check(failed, "hornet hit1 does not announce", not JUICE.should_announce_multi_swing("hornet_swarm", 1, 2)) or failed
 	## Hydra heads (3 swings) still per-swing. Four or more is slash-once.
 	var hydra: Dictionary = JUICE.sim_multi_hit_chain("hydra", 3)
 	failed = _check(failed, "hydra portraits == 3", int(hydra.get("portraits", -1)) == 3) or failed

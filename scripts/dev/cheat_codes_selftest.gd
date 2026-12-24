@@ -182,9 +182,15 @@ func _code_everything(rules: Dictionary) -> bool:
 	var state: Dictionary = SHELL.fresh_state()
 	var res: Dictionary = CHEAT.apply_id("everything", _ctx(rules, state))
 	failed = _check(failed, "999.ok", bool(res.get("ok", false))) or failed
-	failed = _check(failed, "999.abyss.start", SHELL.is_biome_startable(rules, state, 4)) or failed
 	failed = _check(failed, "999.lantern", bool(state.get("tithe_lantern_owned", false))) or failed
 	failed = _check(failed, "999.final", bool(state.get("final_dungeon_cleared", false))) or failed
+	## Wave 2: 999 lights the lantern, so only Verdant is startable until it is dimmed.
+	failed = _check(failed, "999.lantern.lit", SHELL.tithe_loadout_lit(state)) or failed
+	failed = _check(failed, "999.verdant.start", SHELL.is_biome_startable(rules, state, 0)) or failed
+	failed = _check(failed, "999.abyss.blocked.while.lit", not SHELL.is_biome_startable(rules, state, 4)) or failed
+	failed = _check(failed, "999.crystal.blocked.while.lit", not SHELL.is_biome_startable(rules, state, 1)) or failed
+	SHELL.set_tithe_loadout_lit(state, false)
+	failed = _check(failed, "999.abyss.start", SHELL.is_biome_startable(rules, state, 4)) or failed
 	failed = _check(failed, "999.crystal", SHELL.is_biome_startable(rules, state, 1)) or failed
 	return failed
 

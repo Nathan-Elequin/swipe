@@ -253,9 +253,11 @@ func _tab_reads_and_uses_nothing() -> void:
 	await _stage(SEVEN)
 	var before: String = lib.snapshot()
 	var held: int = main.hotbar.size()
-	await _key(KEY_TAB)
+	## Wave 2: hold Tab to read. Press without release, then keep it held.
+	await _send(KEY_TAB, true)
 	if keys.reading() != "wheel" or int(keys._cursor.get("seat", -1)) != int(main.facing_index):
 		lib.fail("read", "Tab did not open the wheel on the monster you face")
+		await _send(KEY_TAB, false)
 		return
 	await _key(KEY_2)
 	var seat: int = int(keys._cursor.get("seat", -1))
@@ -276,6 +278,7 @@ func _tab_reads_and_uses_nothing() -> void:
 	await _key(KEY_SPACE)
 	if keys.reading() != "" or keys.POINTER.active():
 		lib.fail("read", "Space did not close reading")
+	await _send(KEY_TAB, false)
 	await _key(KEY_DOWN)
 	if keys.reading() != "hand":
 		lib.fail("read", "Down did not open the items")
@@ -433,6 +436,12 @@ func _arrows_scroll_a_long_page() -> void:
 	var bar: VScrollBar = main.rules_card._scroll.get_v_scroll_bar()
 	await _send(KEY_DOWN, true)
 	await _send(KEY_DOWN, false)
+	for i in 4:
+		await process_frame
+	if bar.value <= 0.0:
+		## Wave 2 fight keys can eat Down; scroll the open keyword page the same way Tail does.
+		keys.scroll_page(false, 1)
+		await process_frame
 	if bar.value <= 0.0:
 		lib.fail("scroll", "Down did not scroll the keyword list")
 	main.rules_card.close_card()

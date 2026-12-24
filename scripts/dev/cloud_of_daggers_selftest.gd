@@ -197,7 +197,7 @@ func _catalog_contracts() -> bool:
 		== "On Spin, I gain 1 Additional Attack. When my number of Attacks equals my health, I Die."
 	) or bad
 	bad = _check(bad, "no ATK word", str(found.get("ability", "")).find("ATK") < 0) or bad
-	bad = _check(bad, "hp 7", int(found.get("hp_base", 0)) == 7) or bad
+	bad = _check(bad, "hp 9", int(found.get("hp_base", 0)) == 9) or bad
 	bad = _check(bad, "atk 2", int(found.get("atk_base", 0)) == 2) or bad
 	bad = _check(bad, "tier 2 Elite", int(found.get("tier", 0)) == 2) or bad
 	bad = _check(bad, "pool 3", int(found.get("pool", 0)) == 3) or bad

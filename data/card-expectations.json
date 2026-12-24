@@ -165,7 +165,7 @@
 				"face_gone": true
 			},
 			"name": "the monster has fewer HP",
-			"says": "Defeat an enemy with fewer HP than you (not equal).",
+			"says": "Defeat an enemy with less HP than you",
 			"scene": {
 				"face_hp": 2,
 				"hand": [
@@ -186,7 +186,7 @@
 				"has": "da_boot"
 			},
 			"name": "equal HP is not enough",
-			"says": "Defeat an enemy with fewer HP than you (not equal).",
+			"says": "Defeat an enemy with less HP than you",
 			"scene": {
 				"face_hp": 4,
 				"hand": [
@@ -651,11 +651,12 @@
 		},
 		{
 			"card": "scary_mask",
-			"name": "nonlethal flee keeps and costs no HP",
-			"says": "Flee. Lose 1 HP if you were facing lethal damage. Keep.",
+			"name": "lethal flee costs 1 HP and keeps",
+			"says": "Flee, lose 1 HP, and Keep this.",
 			"scene": {
-				"hp": 6,
-				"blk": 10,
+				"hp": 4,
+				"blk": 0,
+				"face_atk": 5,
 				"hand": [
 					"scary_mask"
 				],
@@ -671,7 +672,7 @@
 				}
 			],
 			"expect": {
-				"hp": 6,
+				"hp": 3,
 				"has": "scary_mask"
 			}
 		},

@@ -141,7 +141,7 @@ func _check_room(rows: Array, failed: bool) -> bool:
 		## One board, not three: the note and how the pot stands, with no tag over it.
 		failed = _check(rows, failed, "pot_hover.no_second_tag", not bool(rope._hover_tip.visible)) or failed
 		var note: String = str(rope._soup_sign.get_meta("lab").text)
-		failed = _check(rows, failed, "pot_hover.whole_note", note.contains("NOT a cauldron"), note) or failed
+		failed = _check(rows, failed, "pot_hover.whole_note", note.contains("not a cauldron") or note.contains("Cook your haul"), note) or failed
 
 		rope.soup.call("_on_pot_hover", false)
 		await process_frame

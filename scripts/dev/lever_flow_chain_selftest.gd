@@ -85,9 +85,17 @@ func _full_chain() -> bool:
 	failed = _check(failed, "ceremony.owned", SHELL.tithe_lantern_owned(st)) or failed
 	failed = _check(failed, "ceremony.seen", bool(st.get("tithe_ceremony_seen", false))) or failed
 	failed = _check(failed, "ceremony.pending.clear", not SHELL.tithe_ceremony_pending(st)) or failed
-	failed = _check(failed, "ceremony.abyss.still.startable", SHELL.is_biome_startable(rules, st, 4)) or failed
+	## Wave 2: a lit Tithe Lantern forces the next outing to start in Verdant Hollow.
+	failed = _check(failed, "ceremony.lantern.lit", SHELL.tithe_loadout_lit(st)) or failed
+	failed = _check(failed, "ceremony.verdant.startable", SHELL.is_biome_startable(rules, st, 0)) or failed
+	failed = _check(failed, "ceremony.crystal.blocked.while.lit", not SHELL.is_biome_startable(rules, st, 1)) or failed
+	failed = _check(failed, "ceremony.ashen.blocked.while.lit", not SHELL.is_biome_startable(rules, st, 2)) or failed
+	failed = _check(failed, "ceremony.cinder.blocked.while.lit", not SHELL.is_biome_startable(rules, st, 3)) or failed
+	failed = _check(failed, "ceremony.abyss.blocked.while.lit", not SHELL.is_biome_startable(rules, st, 4)) or failed
 
-	## Intermediate floors stay startable (no one-behind / shortcut required).
+	## Dim the lantern: later biomes stay startable (no one-behind / shortcut required).
+	SHELL.set_tithe_loadout_lit(st, false)
+	failed = _check(failed, "ceremony.abyss.still.startable", SHELL.is_biome_startable(rules, st, 4)) or failed
 	failed = _check(failed, "chain.crystal.stays", SHELL.is_biome_startable(rules, st, 1)) or failed
 	failed = _check(failed, "chain.ashen.stays", SHELL.is_biome_startable(rules, st, 2)) or failed
 	failed = _check(failed, "chain.cinder.stays", SHELL.is_biome_startable(rules, st, 3)) or failed
