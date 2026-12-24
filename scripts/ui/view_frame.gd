@@ -12,6 +12,8 @@ const MARGIN := 8.0
 const LOG_W := 240.0
 const LOG_BTN_GAP := 8.0
 const LOG_BTN_Y := 72.0  ## Wave 2: clear of playtest Goal badge
+## Wave 2 Batch C-2: ? sits on the same row as Log (same Y), clear of the Goal badge.
+const RULES_BTN_Y := 72.0
 ## Log and ? are at least this tall and wide: a fingertip-sized target.
 const TOUCH_MIN := 44.0
 ## Just under the 44-tall Log button.

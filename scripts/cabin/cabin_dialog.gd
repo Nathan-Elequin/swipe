@@ -798,7 +798,8 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 ## Inline pictures in Nib's lines: a token in the copy ("[reroll]") becomes a small
 ## picture sitting inside the sentence. The label keeps a run of no-break spaces where
 ## the token was, and the picture is laid over that gap.
-const INLINE_ICONS := {"[reroll]": "res://assets/dungeon/home/soup/token_reroll.png"}
+## Wave 2 Batch C-2: use the good Reroll badge art in Nib inline icons too.
+const INLINE_ICONS := {"[reroll]": "res://assets/ui/reroll/reroll_badge.png"}
 const INLINE_GAP := "\u00a0\u00a0\u00a0\u00a0\u00a0"
 var _inline_icon: TextureRect = null
 var _inline_at: int = -1
@@ -864,6 +865,13 @@ func _show_line() -> void:
 	_typing = true
 	_text.text = _full
 	_text.visible_characters = -1
+	## Wave 2 Batch C-2: reroll tutorial line reads smaller than the normal Nib bar.
+	if key.find("loot_reroll") >= 0 or key.find("reroll") >= 0:
+		_text.max_font_size = 16
+		_text.min_font_size = 12
+		if _body_rtl != null:
+			_body_rtl.add_theme_font_size_override("normal_font_size", 16)
+			_body_rtl.add_theme_font_size_override("bold_font_size", 16)
 	const UX := preload("res://scripts/ux_style.gd")
 	_painted = UX.paint_nib_talk(_full)
 	_apply_body_rtl(_painted)
@@ -961,6 +969,8 @@ func dismiss() -> void:
 	if not _open and not visible:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_closing = false
+		## Wave 2 Batch C-2: always clear the dim veil (undim bug after Nib closes).
+		_undim_shade()
 		_sync_talk_layer_visible()
 		return
 	_open = false
@@ -977,9 +987,9 @@ func dismiss() -> void:
 	clear_pointer_avoid()
 	clear_lift_above()
 	closed.emit()
-	if _shade:
-		_shade.visible = false
-		_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_undim_shade()
+	if cabin and cabin.has_method("nib_talk"):
+		cabin.nib_talk(false)
 	_sync_talk_layer_visible()
 	_refresh_gate()
 
@@ -1009,14 +1019,21 @@ func _close(choice: int) -> void:
 	tw.tween_callback(func() -> void:
 		_tutorial_chrome = false
 		_closing = false
-		if _shade:
-			_shade.visible = false
-			_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+		_undim_shade()
 		visible = false
 		_choices.visible = false
 		_sync_talk_layer_visible()
 		finished.emit(choice)
 	)
+
+
+## Wave 2 Batch C-2: restore full brightness whenever Nib talk ends.
+func _undim_shade() -> void:
+	if _shade == null or not is_instance_valid(_shade):
+		return
+	_shade.visible = false
+	_shade.modulate.a = 0.0
+	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _process(delta: float) -> void:

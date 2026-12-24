@@ -1234,7 +1234,7 @@ static func paint_nib_talk(spoken: String, keyword_ids: PackedStringArray = Pack
 	return ensure_paper_chip_contrast(bb)
 
 
-## Wrap known catalog item names in [b]…[/b] when they appear as whole words in Nib copy.
+## Wrap known catalog item names in [b][u]…[/u][/b] when they appear as whole words in Nib copy.
 static func bold_item_names(bb: String) -> String:
 	var names: PackedStringArray = _catalog_item_names()
 	if names.is_empty():
@@ -1254,8 +1254,9 @@ static func bold_item_names(bb: String) -> String:
 				continue
 			var after_i: int = idx + needle.length()
 			var chunk: String = out.substr(idx, needle.length())
-			out = out.substr(0, idx) + "[b]" + chunk + "[/b]" + out.substr(after_i)
-			idx = out.findn(needle, idx + needle.length() + 7)
+			## Wave 2 Batch C-2: bold + underline named items in Nib dialogue.
+			out = out.substr(0, idx) + "[b][u]" + chunk + "[/u][/b]" + out.substr(after_i)
+			idx = out.findn(needle, idx + needle.length() + 14)
 	return out
 
 

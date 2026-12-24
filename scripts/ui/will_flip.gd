@@ -10,7 +10,8 @@ const RANKS := preload("res://scripts/ui/rank_colors.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 const CARD := Vector2(190, 250)
-const REST := Vector2(700, 300)
+## Wave 2 Batch C-2: threshold celebration seats top-right at the Will, whooshes off right.
+const REST := Vector2(1180, 90)
 const AWAY_X := 1960.0
 ## The monster turns over this long after the item.
 const BEHIND_S := 1.0

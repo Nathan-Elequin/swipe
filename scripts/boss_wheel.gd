@@ -3718,7 +3718,8 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	if bool(s.get("hunter_mark", false)):
 		_draw_hunter_mark(sprite_rect.grow(8.0), dim)
 	## Imp: this is where Spinning onto the Imp will send you.
-	if bool(s.get("imp_aim", false)):
+	## Wave 2 Batch C-2: only draw Imp aim when a living Imp is still on the wheel.
+	if bool(s.get("imp_aim", false)) and _any_living_imp():
 		_draw_imp_aim(sprite_rect, dim)
 	var burn: float = float(_burn.get(i, 0.0))
 	if burn > 0.02:
@@ -3970,8 +3971,21 @@ func _draw_tier_rim(_center: Vector2, _rad: float, _s: Dictionary) -> void:
 	pass
 
 
-## Bobbing arrow over the seat the Imp will move you to. Drawn shape, no art yet.
-var _imp_arrow_tex: Texture2D = null
+## Bobbing arrow over the seat the Imp will move you to.
+
+
+func _any_living_imp() -> bool:
+	for row in slices:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = row
+		if str(m.get("card_id", "")) != "imp":
+			continue
+		if int(m.get("hp", 0)) > 0 and not bool(m.get("silenced", false)):
+			return true
+	return false
+
+
 func _draw_imp_aim(rect: Rect2, dim: float) -> void:
 	var bob: float = 4.0 * sin(_glow_t * 4.0)
 	var tip := Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y - 4.0 + bob)
@@ -3979,20 +3993,11 @@ func _draw_imp_aim(rect: Rect2, dim: float) -> void:
 	var h: float = 15.0
 	var head := PackedVector2Array([tip, tip + Vector2(-w, -h), tip + Vector2(w, -h)])
 	var stem := Rect2(tip + Vector2(-4.5, -h - 12.0), Vector2(9.0, 13.0))
-	## Polish: pixel-art Imp arrow sprite instead of the flat drawn shape.
-	const IMP_ARROW := "res://assets/ui/wheel/imp_aim_arrow.png"
-	if ResourceLoader.exists(IMP_ARROW):
-		if _imp_arrow_tex == null:
-			_imp_arrow_tex = load(IMP_ARROW) as Texture2D
-		if _imp_arrow_tex != null:
-			var pulse_a: float = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
-			var side: float = 32.0
-			var dst := Rect2(Vector2(tip.x - side * 0.5, tip.y + 3.0 - side), Vector2(side, side))
-			draw_texture_rect(_imp_arrow_tex, dst, false, Color(1, 1, 1, pulse_a))
-			return
+	## Wave 2 Batch C-2: gold drawn arrow only — the old purple PNG read as a
+	## stray purple marker above seats like Gargoyle.
 	var ink := Color("100e0c")
 	ink.a = 0.92 * dim
-	var fill := Color("c86bff")
+	var fill := Color("e8c36a")
 	fill.a = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
 	draw_rect(stem.grow(2.0), ink, true)
 	draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 3.0), tip + Vector2(-w - 3.0, -h - 1.5), tip + Vector2(w + 3.0, -h - 1.5)]), ink)

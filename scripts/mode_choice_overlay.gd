@@ -47,7 +47,9 @@ var _icon_tex: Texture2D
 var _anchor_global: Rect2 = Rect2()
 ## Wave 1: the right side of the board is the callout stack (monster, then item / deck
 ## tips). Choice prompts (Net, Knife, Magnet) seat on the left of the wheel first.
+## Wave 2 Batch C-2: also hug the selected item when possible (prefer_near_anchor).
 var prefer_left: bool = false
+var prefer_near_anchor: bool = true
 var placed_left: bool = false
 var _avoid_rects: Array = []
 var _avoid_disks: Array = []
@@ -587,6 +589,18 @@ func _place_over_starter() -> void:
 	if disks.is_empty():
 		disks.append({"c": hub, "r": rim})
 	var cands: Array = FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim)
+	## Wave 2 Batch C-2: seat the cream panel close to the selected item first.
+	if prefer_near_anchor and _anchor_global.size.x > 4.0:
+		var near := Vector2(
+			clampf(_anchor_global.get_center().x - host_sz.x * 0.5, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
+			clampf(_anchor_global.position.y - host_sz.y - 10.0, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+		)
+		cands.push_front(near)
+		## Also try just left / right of the selected card.
+		cands.push_front(Vector2(
+			clampf(_anchor_global.position.x - host_sz.x - 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
+			clampf(_anchor_global.position.y - host_sz.y * 0.35, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+		))
 	var left_seat := Vector2.INF
 	if prefer_left:
 		left_seat = Vector2(

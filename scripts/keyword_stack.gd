@@ -465,13 +465,14 @@ func _dock_origin(plate: Rect2, stack_sz: Vector2, keep: Rect2, vp: Vector2) -> 
 		left_rail = maxf(EDGE, keep.position.x - PLATE_GAP - stack_sz.x)
 	var candidates: Array = []
 	if _source == "item" and plate.size.x > 0.0:
-		## Item inspect: parchment top-left hugs the inspect plate's top-right corner.
-		## Do not skip this slot for the wheel keep-out — the plate already sits near the wheel,
-		## and Nathan wants the defs on the plate's right, not in the gap to its left.
-		var hug := Vector2(plate.end.x, plate.position.y)
+		## Wave 2 Batch C-2: item keyword tips float LEFT of the item so they never cover it.
+		var hug := Vector2(plate.position.x - PLATE_GAP - stack_sz.x, plate.position.y)
 		hug.y = clampf(hug.y, EDGE, maxf(EDGE, vp.y - EDGE - stack_sz.y))
-		if hug.x + stack_sz.x > vp.x - EDGE:
-			hug.x = maxf(EDGE, vp.x - EDGE - stack_sz.x)
+		if hug.x < EDGE:
+			## Prefer left; if clipped, stay as left as possible without covering the plate.
+			hug.x = EDGE
+			if hug.x + stack_sz.x > plate.position.x - PLATE_GAP:
+				hug.x = maxf(EDGE, plate.position.x - PLATE_GAP - stack_sz.x)
 		return hug
 	if prefer_left:
 		candidates.append(Vector2(plate.position.x - PLATE_GAP - stack_sz.x, plate.position.y))

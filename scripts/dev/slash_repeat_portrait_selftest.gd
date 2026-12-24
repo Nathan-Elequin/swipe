@@ -1,6 +1,7 @@
 extends SceneTree
 ## Long-repeat slash portraits: if the same follow-up would play more than 3 times,
-## the cut-in plays once then stays off. Hornet ×2 and Hydra ×3 still play every slash.
+## the cut-in plays once then stays off. Hornet Swarm is portrait-once; Hydra ×3 still
+## plays every slash. Wave 2 Batch C-2.
 ## Run: godot --headless --path . --script res://scripts/dev/slash_repeat_portrait_selftest.gd
 
 
@@ -42,7 +43,8 @@ func _check_juice() -> bool:
 	failed = _check(failed, "3 repeats still full slashes", not JUICE.slash_once_when_long_repeat(3)) or failed
 	failed = _check(failed, "4 repeats slash-once", JUICE.slash_once_when_long_repeat(4)) or failed
 	failed = _check(failed, "wrecking cap 10 slash-once", JUICE.slash_once_when_long_repeat(10)) or failed
-	failed = _check(failed, "hornet 2 still announces hit1", JUICE.should_announce_multi_swing("hornet_swarm", 1, 2)) or failed
+	failed = _check(failed, "hornet 2 skips hit1 portrait", not JUICE.should_announce_multi_swing("hornet_swarm", 1, 2)) or failed
+	failed = _check(failed, "hornet 2 announces hit0", JUICE.should_announce_multi_swing("hornet_swarm", 0, 2)) or failed
 	failed = _check(failed, "hydra 3 still announces hit2", JUICE.should_announce_multi_swing("hydra", 2, 3)) or failed
 	failed = _check(failed, "4-hit chain skips hit1", not JUICE.should_announce_multi_swing("goblin", 1, 4)) or failed
 	failed = _check(failed, "4-hit chain announces hit0", JUICE.should_announce_multi_swing("goblin", 0, 4)) or failed
@@ -50,7 +52,8 @@ func _check_juice() -> bool:
 	failed = _check(failed, "sim 4-hit portraits == 1", int(four.get("portraits", -1)) == 1) or failed
 	failed = _check(failed, "sim 4-hit attacks == 4", int(four.get("attacks", -1)) == 4) or failed
 	var hornet: Dictionary = JUICE.sim_multi_hit_chain("hornet_swarm", 2)
-	failed = _check(failed, "sim hornet portraits == 2", int(hornet.get("portraits", -1)) == 2) or failed
+	failed = _check(failed, "sim hornet portraits == 1", int(hornet.get("portraits", -1)) == 1) or failed
+	failed = _check(failed, "sim hornet attacks == 2", int(hornet.get("attacks", -1)) == 2) or failed
 	return failed
 
 
