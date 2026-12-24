@@ -3,6 +3,7 @@ id: REQ-20261224-picker-prize-face-selftest
 status: open
 priority: normal
 branch: cursor/picker-prize-face-selftest-bf6b
+tip_sha: 4f42f5dcb
 created: 2026-12-24T21:40:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
