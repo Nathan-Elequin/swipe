@@ -19,20 +19,31 @@ const GOLD := Color("f2c14e")
 const GOLD_HOT := Color("fff0b0")
 const SEAL := "res://assets/dungeon/home/overlays/wax_seal.png"
 const ROLL_W := 14.0
+## Design viewport (matches cabin / playtest shots).
+const VIEW_W := 1680.0
+## Comfortable right-edge breathing room so seals/icons never clip.
+const EDGE_MARGIN := 40.0
 ## Off the right edge of the 1680 wide screen.
-const AWAY_X := 1700.0
+const AWAY_X := VIEW_W + 40.0
 const SPARKS := 9
 ## The bar is four stretches with a checkpoint at the end of each, and small ticks between.
 const LEGS := 4
 const TICKS_PER_LEG := 5
 
+## Dock X keeps the full strip (incl. wax seal / next icons) inside VIEW_W − EDGE_MARGIN.
+static func dock_x() -> float:
+	return VIEW_W - SIZE.x - EDGE_MARGIN
+
 ## Where each place keeps it. "off" is out of sight.
-const DOCKS := {
-	"fight": Vector2(1334, 122),
-	"endless": Vector2(1334, 242),
-	"rest": Vector2(1334, 40),
-	"cabin": Vector2(1334, 40),
-}
+## X is computed so the strip sits inside 1680 with clean right-edge margin (was 1334 → clipped).
+static func docks() -> Dictionary:
+	var x: float = dock_x()
+	return {
+		"fight": Vector2(x, 122),
+		"endless": Vector2(x, 242),
+		"rest": Vector2(x, 40),
+		"cabin": Vector2(x, 40),
+	}
 
 var _share: float = 0.0
 var _shown_share: float = 0.0
@@ -62,7 +73,8 @@ func setup() -> void:
 	z_index = 110
 	custom_minimum_size = SIZE
 	size = SIZE
-	position = Vector2(AWAY_X, DOCKS["fight"].y)
+	clip_contents = true
+	position = Vector2(AWAY_X, docks()["fight"].y)
 	visible = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	## Background HUD — ModalDim drops alpha while any `key_modal` is open.
@@ -133,7 +145,8 @@ func go(where: String, instant: bool = false) -> void:
 		_tw.tween_property(self, "position:x", AWAY_X, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		_tw.tween_callback(func() -> void: visible = false)
 		return
-	var at: Vector2 = DOCKS.get(where, DOCKS["fight"])
+	var places: Dictionary = docks()
+	var at: Vector2 = places.get(where, places["fight"])
 	if still:
 		position = at
 		visible = true

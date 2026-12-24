@@ -161,12 +161,16 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_scribble.visible = false
 	_scribble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scribble)
+	## Index spans both pages but layout math keeps sprites inside left/right page
+	## bounds with a clear gutter (see _refresh_index). Never one 6-col row across the fold.
+	var lp0: Array = extra.get("journal_pages", {}).get("left", [22, 18, 166, 204])
 	_index_grid = Control.new()
 	_index_grid.name = "IndexGrid"
-	_index_grid.position = _book.position + Vector2(22, 18) * PX
-	_index_grid.size = Vector2(340, 204) * PX
+	_index_grid.position = _book.position + Vector2(float(lp0[0]), float(lp0[1])) * PX
+	_index_grid.size = Vector2(340, float(lp0[3])) * PX
 	_index_grid.visible = false
 	_index_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	_index_grid.clip_contents = true
 	add_child(_index_grid)
 	_friends_root = Control.new()
 	_friends_root.name = "FriendsRoot"
@@ -174,6 +178,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_friends_root.size = _index_grid.size
 	_friends_root.visible = false
 	_friends_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	_friends_root.clip_contents = true
 	add_child(_friends_root)
 	## Memories: left photo on left page, right photo on right page (off the crease).
 	var memory_shots := ["cutscenes/intro_p1.png", "cutscenes/intro_p2.png"]
@@ -248,32 +253,35 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 
 func _build_tabs() -> void:
 	var tabs: Dictionary = extra.get("journal_tabs", {})
-	## Art stems vs runtime keys. Friends uses a wood tag (no tab PNG yet).
+	## Art stems vs runtime keys. Friends reuses the will-tab plate (no friends PNG yet).
+	## Tab X must keep the full hit box inside 1680 with margin (old 366 + wide friends tag clipped).
 	var tab_ids := ["bestiary", "items", "will", "outings", "friends"]
 	var tab_keys := ["bestiary", "items", "memories", "outings", "friends"]
+	## Book right + tab protrusion stays ≤ VIEW − 24px. Origin ~20, book 380 → max tab x ≈ 358.
+	const TAB_X_NATIVE := 352.0
 	for i in tab_ids.size():
 		var t: String = str(tab_ids[i])
 		var tt: String = str(tab_keys[i])
-		var pos: Array = tabs.get(t, [366, 30 + int(i * TAB_PITCH_Y)])
+		var pos: Array = tabs.get(t, [TAB_X_NATIVE, 30 + int(i * TAB_PITCH_Y)])
 		if t == "outings" and not tabs.has("outings"):
-			pos = [366, 30 + int(3 * TAB_PITCH_Y)]
+			pos = [TAB_X_NATIVE, 30 + int(3 * TAB_PITCH_Y)]
 		if t == "friends":
-			pos = [366, 30 + int(4 * TAB_PITCH_Y)]
-		var b: Control
-		if t == "friends":
-			var fb: Button = KIT.choice_tag("cabin.hot.designed_with", Vector2(42, 14))
-			fb.position = _book.position + Vector2(float(pos[0]) - 4.0, float(pos[1])) * PX
-			fb.size = Vector2(TAB_HIT_NATIVE.x, TAB_HIT_NATIVE.y) * PX
-			b = fb
+			pos = [TAB_X_NATIVE, 30 + int(4 * TAB_PITCH_Y)]
 		else:
-			var tb := TextureButton.new()
-			tb.texture_normal = KIT.load_tex("overlays/journal_tab_%s.png" % t)
-			tb.texture_hover = KIT.load_tex("overlays/journal_tab_%s_hover.png" % t)
-			tb.ignore_texture_size = true
-			tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-			tb.position = _book.position + Vector2(float(pos[0]) - 4.0, float(pos[1])) * PX
-			tb.size = TAB_HIT_NATIVE * PX
-			b = tb
+			## Force shared X even if layout JSON still has the old 366.
+			pos = [TAB_X_NATIVE, float(pos[1])]
+		var b: Control
+		var tb := TextureButton.new()
+		## Friends has no dedicated tab art yet — reuse Memories/will plate so size matches.
+		var art_stem: String = "will" if t == "friends" else t
+		tb.texture_normal = KIT.load_tex("overlays/journal_tab_%s.png" % art_stem)
+		tb.texture_hover = KIT.load_tex("overlays/journal_tab_%s_hover.png" % art_stem)
+		tb.ignore_texture_size = true
+		tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		tb.position = _book.position + Vector2(float(pos[0]) - 4.0, float(pos[1])) * PX
+		tb.size = TAB_HIT_NATIVE * PX
+		tb.clip_contents = true
+		b = tb
 		b.z_index = 5
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		_tab_buttons.append(b)
@@ -586,36 +594,53 @@ func _refresh_index() -> void:
 	if rows.is_empty():
 		_footer.text = KIT.copy_text("journal.search.none") if kind == "bestiary" else KIT.fill_text("cabin.hall.gauge", {"n": 0, "total": 0})
 		return
-	## Group visually by tier bands; within each band A–Z (already sorted).
-	var cols := 6
-	var cell := Vector2(52, 52) * PX
-	var gap := Vector2(4, 8) * PX
-	var x0 := 8.0 * PX
+	## Two pages × 3 cols. Skip the book gutter so sprites never sit on the fold.
+	## Page bounds match journal_pages left/right relative to the index grid origin.
+	var lp: Array = extra.get("journal_pages", {}).get("left", [22, 18, 166, 204])
+	var rp: Array = extra.get("journal_pages", {}).get("right", [196, 18, 166, 204])
+	var left_w: float = float(lp[2]) * PX
+	var right_x0: float = (float(rp[0]) - float(lp[0])) * PX
+	var right_w: float = float(rp[2]) * PX
+	var cols_per_page := 3
+	## 46×3 + 6×2 gaps + 6×2 pad = 162 ≤ 166 page width (native).
+	var cell := Vector2(46, 46) * PX
+	var gap := Vector2(6, 8) * PX
+	var pad := 6.0 * PX
 	var y := 4.0 * PX
 	var last_tier := -999
-	var col := 0
+	var page_col := 0 ## 0..5 across left then right; 0..2 left, 3..5 right
 	for row in rows:
 		if typeof(row) != TYPE_DICTIONARY:
 			continue
 		var t: int = FILTER.tier(row)
 		if t != last_tier:
-			if col != 0:
+			## New rarity band: always start on the left page, label attached to that page.
+			if page_col != 0:
 				y += cell.y + gap.y
-				col = 0
+				page_col = 0
 			last_tier = t
-			## Soft band label without saying "Tier".
-			var band := KIT.raw_label(_band_label(kind, t), 16, KIT.MUTED_INK)
-			band.position = Vector2(x0, y)
-			band.size = Vector2(320 * PX, 20)
-			_index_grid.add_child(band)
-			y += 22.0
+			var band_txt: String = _band_label(kind, t)
+			if band_txt != "":
+				var band := KIT.raw_label(band_txt, 16, KIT.MUTED_INK)
+				band.position = Vector2(pad, y)
+				band.size = Vector2(left_w - pad * 2.0, 20)
+				band.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				_index_grid.add_child(band)
+				y += 22.0
+		var on_right: bool = page_col >= cols_per_page
+		var local_col: int = page_col % cols_per_page
+		var page_x0: float = right_x0 + pad if on_right else pad
+		var page_w: float = right_w if on_right else left_w
+		## Keep cell fully inside this page (never into the gutter).
+		var max_x: float = page_x0 + page_w - pad - cell.x
+		var cell_x: float = mini(page_x0 + float(local_col) * (cell.x + gap.x), max_x)
 		var id: String = str(row.get("id", ""))
 		var cell_n := TextureRect.new()
 		cell_n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		cell_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		cell_n.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		cell_n.size = cell
-		cell_n.position = Vector2(x0 + float(col) * (cell.x + gap.x), y)
+		cell_n.position = Vector2(cell_x, y)
 		if art:
 			if kind == "bestiary" and art.has_method("monster_still"):
 				cell_n.texture = art.monster_still(id)
@@ -638,9 +663,9 @@ func _refresh_index() -> void:
 				_turn_into_entry()
 		)
 		_index_grid.add_child(cell_n)
-		col += 1
-		if col >= cols:
-			col = 0
+		page_col += 1
+		if page_col >= cols_per_page * 2:
+			page_col = 0
 			y += cell.y + gap.y
 	if kind == "bestiary":
 		var n: int = cabin.met_monsters.size() if cabin else 0

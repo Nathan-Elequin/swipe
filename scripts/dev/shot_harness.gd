@@ -1523,16 +1523,19 @@ func _shot_item_hand() -> void:
 	main.in_delve = false
 	main.in_tutorial = false
 	main.phase = "ready"
-	main.facing_index = -1
-	main.wheel = []
-	main.hotbar.clear()
-	for id in ["throwing_knife", "shield", "net", "lantern"]:
-		if main.items_by_id.has(id):
-			main.hotbar.append(main._make_item(id))
-	main._hotbar_sig = ""
+	## Plant a short wheel so the shot verifies combat UI still draws monsters
+	## while the item hand is up (empty `wheel = []` was a harness bug, not a combat regression).
+	_seat_ids(["goblin", "skeleton", "bandit", "wizard"])
+	main.facing_index = 0
+	_hand_ids(["throwing_knife", "shield", "net", "lantern"])
 	main._refresh()
+	main._layout_play_field()
+	if main.fly_tip:
+		main.fly_tip.hide_plate()
+	if main.wheel_view != null:
+		main.wheel_view.visible = true
 	await _wait(0.25)
-	await _capture("text_item_hand.png", "ready phase, four-item hand, no tooltip")
+	await _capture("text_item_hand.png", "ready phase, four-item hand + wheel monsters, no tooltip")
 
 
 func _shot_keyring(filename: String) -> void:
@@ -1864,9 +1867,12 @@ func _shot_text_screens() -> void:
 		if cabin._dialog.has_method("dismiss"):
 			cabin._dialog.dismiss()
 	if main.settings_ui:
-		main.settings_ui.open_menu(false)
-		await _wait(0.2)
-		await _capture("text_pause.png", "pause settings")
+		## In-run pause: Wave 2 five buttons (Resume / How to play / Settings / Give up / Quit).
+		## open_menu(false) is cabin-only and hides How to play + Give up on purpose.
+		main.settings_ui.show_rules = true
+		main.settings_ui.open_menu(true)
+		await _wait(0.25)
+		await _capture("text_pause.png", "in-run pause: 5 Wave 2 buttons, no editor chrome")
 		if main.settings_ui.has_method("close_menu"):
 			main.settings_ui.close_menu()
 	if cabin.has_method("_open_journal"):
