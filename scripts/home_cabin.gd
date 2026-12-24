@@ -1083,8 +1083,14 @@ func _say_first_speech() -> void:
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null:
 		(main_room.nib as CanvasItem).visible = true
+		## Wave 2: seat Nib slightly left of Melodeon so the talk bar can sit right.
+		(main_room.nib as Node2D).position = KIT.pt(KIT.MAIN_NIB_IDLE_NATIVE.x, KIT.MAIN_NIB_IDLE_NATIVE.y)
+	if _dialog != null and _dialog.has_method("set_clear_nib"):
+		_dialog.set_clear_nib(true)
 	_dialog.say(["nib.first.1", "nib.first.2", "nib.first.3"])
 	await _dialog.finished
+	if _dialog != null and _dialog.has_method("set_clear_nib"):
+		_dialog.set_clear_nib(false)
 
 
 ## After the welcome lines: point at Grandpa's map so the first-run prompt is clear.
@@ -2567,6 +2573,9 @@ func _play_arrive(scheduled_gen: int = -1) -> void:
 	_hero.visible = false
 	_set_idle_hero_visible(false)
 	_show_empty_chair(false)
+	## Wave 2 Batch B: hall-first return used to leave Sprout invisible forever.
+	## Re-arm the rock loop on the main-room chair even while Nib is in the hall.
+	_start_rock()
 	if _arrive_pending_name != "":
 		var pending_n: String = _arrive_pending_name
 		var pending_r: String = _arrive_pending_room
@@ -3393,19 +3402,17 @@ func rebuild_board() -> void:
 				_clear_board_pulse()
 		)
 		_trophy_board.inspect_wanted.connect(func(cid: String) -> void:
-			## Legacy signal kept for callers; board click no longer emits it.
-			inspect_wanted.emit(cid)
+			## Wave 2: trophy click opens that card's Grandpa's Journal entry on this screen.
+			_open_journal_for_card(str(cid))
 		)
 		_trophy_board.hover_tip.connect(func(text: String, anchor: Control) -> void:
 			if _hover_tag == null:
 				return
 			_hover_tag.set_plain(text)
+			_hover_tag.z_index = 60
 			if anchor:
-				var g: Vector2 = anchor.get_global_rect().position
-				_hover_tag.global_position = Vector2(
-					g.x,
-					maxi(16.0, g.y - 12.0 * PX - _hover_tag.size.y)
-				)
+				_place_hover_tag_above(anchor)
+				_place_hover_tag_above.call_deferred(anchor)
 			_hover_tag.visible = true
 			## First-return pulse clears on first hover of the pulsed card.
 			if board_pulse_id != "" and anchor != null and str(anchor.get("card_id")) == board_pulse_id:
@@ -6037,10 +6044,29 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: 
 	if t == "":
 		return
 	_hover_tag.set_plain(t)
+	_hover_tag.z_index = 60
 	if hit:
-		var g: Vector2 = hit.get_global_rect().position
-		_hover_tag.global_position = Vector2(g.x, g.y - 12.0 * PX - _hover_tag.size.y)
+		_place_hover_tag_above(hit)
+		## FitLabelBox grows a frame later — re-seat so Study tops don't clip.
+		_place_hover_tag_above.call_deferred(hit)
 	_hover_tag.visible = true
+
+
+## Seat a hover tag just above `hit`, clamped on-screen (Study portrait / lockbox).
+func _place_hover_tag_above(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or _hover_tag == null:
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
+	var gap: float = 4.0 * PX
+	var y: float = r.position.y - gap - sz.y
+	## Prefer above; if that would clip the top, sit just under the hit instead.
+	if y < 16.0:
+		y = mini(view.y - sz.y - 16.0, r.end.y + gap)
+	y = clampf(y, 16.0, maxf(16.0, view.y - sz.y - 16.0))
+	var x: float = clampf(r.position.x, 16.0, maxf(16.0, view.x - sz.x - 16.0))
+	_hover_tag.global_position = Vector2(x, y)
 
 
 ## For things at the right edge of the screen (the journal's tabs): the label sits to
@@ -6465,6 +6491,29 @@ func _open_journal() -> void:
 	_overlay_name = "journal"
 	var tab := "bestiary" if met_monsters.size() > 0 else "items"
 	_journal.open_journal(tab)
+
+
+## Trophy Wall → Grandpa's Journal: open the matching Items/Bestiary entry in place.
+func _open_journal_for_card(card_id: String) -> void:
+	if _journal == null or card_id.strip_edges() == "":
+		return
+	_dismiss_locked_bubble()
+	hide_hover_tag()
+	if _trophy_board != null and _trophy_board.has_method("hide_item_tag"):
+		_trophy_board.hide_item_tag()
+	_overlay_name = "journal"
+	var is_monster: bool = false
+	var mons: Variant = catalog.get("monsters", []) if typeof(catalog) == TYPE_DICTIONARY else []
+	if typeof(mons) == TYPE_ARRAY:
+		for raw in mons:
+			if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("id", "")) == card_id:
+				is_monster = true
+				break
+	var tab := "bestiary" if is_monster else "items"
+	if _journal.has_method("open_entry"):
+		_journal.open_entry(tab, card_id)
+	else:
+		_journal.open_journal(tab)
 
 
 func _open_will() -> void:

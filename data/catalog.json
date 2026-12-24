@@ -10357,7 +10357,8 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 2,
-			"type": "M"
+			"type": "M",
+			"designed_with": "Logan"
 		},
 		{
 			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
