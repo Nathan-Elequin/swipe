@@ -75,6 +75,9 @@ var _rank: Label
 var _fill: Color
 var _rim: Color
 var _curse: bool = false
+## Token / curse dud plate + bleh badge (Rest Area / hotbar category, not a collectible).
+var _dud: bool = false
+var _dud_badge: TextureRect
 ## Phantom Dark Matter: full black curse veil — identity hidden, still clickable.
 var _shrouded: bool = false
 var _shroud_anim: bool = false
@@ -2240,11 +2243,50 @@ func set_curse(on: bool) -> void:
 	_sync_rank_pips()
 
 
+## Separate token/curse dud category: muted slate/plum plate + corner bleh badge.
+func set_dud(on: bool) -> void:
+	_dud = on
+	if _dud:
+		_ensure_dud_badge()
+		if _dud_badge != null:
+			_dud_badge.visible = true
+	elif _dud_badge != null:
+		_dud_badge.visible = false
+	_apply_style(_hot)
+	queue_redraw()
+	_sync_rank_pips()
+
+
+func _ensure_dud_badge() -> void:
+	if _dud_badge != null:
+		return
+	_dud_badge = TextureRect.new()
+	_dud_badge.name = "DudBleh"
+	_dud_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dud_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_dud_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dud_badge.texture_filter = TEXTURE_FILTER_NEAREST
+	_dud_badge.custom_minimum_size = Vector2(18, 18)
+	_dud_badge.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_dud_badge.offset_left = 2
+	_dud_badge.offset_top = 2
+	_dud_badge.offset_right = 20
+	_dud_badge.offset_bottom = 20
+	_dud_badge.z_index = 10
+	var bleh: Texture2D = null
+	if ResourceLoader.exists("res://assets/ui/hud/dud_bleh.png"):
+		bleh = load("res://assets/ui/hud/dud_bleh.png") as Texture2D
+	if bleh == null and ResourceLoader.exists("res://assets/ui/keyword/kw_curse.png"):
+		bleh = load("res://assets/ui/keyword/kw_curse.png") as Texture2D
+	_dud_badge.texture = bleh
+	_overlay_host().add_child(_dud_badge)
+
+
 ## 1, 2 or 3 pips on the bottom edge, so the rank is not told by the rim's colour alone.
 func _sync_rank_pips() -> void:
 	if _rank_pips == null:
 		_rank_pips = CUES.put_on(self)
-	_rank_pips.show_rank(0 if _curse else _tier, _rim, _showcase)
+	_rank_pips.show_rank(0 if (_curse or _dud) else _tier, _rim, _showcase)
 
 
 func set_shroud(on: bool) -> void:
@@ -3674,9 +3716,10 @@ func _apply_style(hot: bool) -> void:
 		var boss_gold := Color("e8c36a")
 		sb.bg_color = boss_fill.lightened(0.08) if hot else boss_fill
 		metal = boss_gold.lightened(0.12) if hot else boss_gold
-	elif _curse:
+	elif _curse or _dud:
+		## Token/curse duds share a muted slate/plum plate so they never read as loot.
 		metal = Color("100e0c")
-		sb.bg_color = Color("241014")
+		sb.bg_color = Color("241014") if _curse else Color("2a2430")
 	var pulse := 0.0
 	if _glow:
 		var period: float = 1.45 if _tier <= 1 else (1.05 if _tier == 2 else 0.72)
@@ -3832,8 +3875,8 @@ func _draw() -> void:
 		ring.set_border_width_all(2)
 		ring.set_corner_radius_all(10 if _showcase else 8)
 		ring.draw(get_canvas_item(), Rect2(Vector2(-pad, -pad), size + Vector2(pad, pad) * 2.0))
-	elif _curse:
-		_draw_dashed_ring(Color("100e0c"), 3.0, 0.35)
+	elif _curse or _dud:
+		_draw_dashed_ring(Color("100e0c") if _curse else Color("4a4254"), 3.0, 0.35)
 	## Shroud emphasis sits on top of the curse rim — void rim so it is not "just a dark card".
 	if _shrouded:
 		_draw_dashed_ring(Color(0.22, 0.14, 0.30, 0.95), 2.5, 0.55)

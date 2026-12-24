@@ -4956,6 +4956,21 @@
       "max_voices": 3,
       "priority": 1
     },
+    "cabin.soup_dud": {
+      "files": [
+        "cabin_soup_dud"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Deflating-bag / sad-pffft when a token or curse tosses into the soup for +0."
+    },
     "cabin.item_burst": {
       "files": [
         "cab_item_burst"

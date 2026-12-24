@@ -877,20 +877,27 @@ func _throw(row: Dictionary, from: Vector2, i: int, total: int) -> void:
 		n.global_position = u * u * from + 2.0 * u * t * top + t * t * end
 		n.rotation = t * TAU * 1.25
 	, 0.0, 1.0, 0.5)
-	tw.tween_callback(_land.bind(int(row.get("pips", 0)), float(i + 1) / float(maxi(1, total))))
+	var dud: bool = bool(row.get("is_dud", false)) or bool(row.get("junk", false))
+	tw.tween_callback(_land.bind(int(row.get("pips", 0)), float(i + 1) / float(maxi(1, total)), dud))
 	tw.tween_property(g, "position:y", end.y - POT.position.y + 76.0, 0.12)
 	tw.tween_callback(g.queue_free)
 
 
-func _land(pips: int, share: float) -> void:
+func _land(pips: int, share: float, is_dud: bool = false) -> void:
 	_heat = maxf(_heat, 0.12 + 0.2 * share)
 	_count_n += pips
 	_count.text = str(_count_n)
-	KIT.cue(_sfx(), &"cabin.item_pop")
-	_splash(5, 200.0)
-	if pips > 0:
-		KIT.cue(_sfx(), &"ui.slider_tick")
-		_float_text("+%d" % pips, MOUTH + Vector2(randf_range(-70, 70), -70))
+	if is_dud:
+		## Token/curse dud: sad deflating-bag cue + literal muted +0 (adds nothing).
+		KIT.cue(_sfx(), &"cabin.soup_dud")
+		_splash(3, 120.0)
+		_float_text("+0", MOUTH + Vector2(randf_range(-70, 70), -70), Color("9aa0a8"))
+	else:
+		KIT.cue(_sfx(), &"cabin.item_pop")
+		_splash(5, 200.0)
+		if pips > 0:
+			KIT.cue(_sfx(), &"ui.slider_tick")
+			_float_text("+%d" % pips, MOUTH + Vector2(randf_range(-70, 70), -70))
 	_pop(_count, 1.35)
 	if _still():
 		return
@@ -906,13 +913,18 @@ func _pop(node: Control, peak: float) -> void:
 	_tween().tween_property(node, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _float_text(text: String, at: Vector2) -> void:
-	var l := _label(text, 30, GOLD)
+func _float_text(text: String, at: Vector2, color: Color = GOLD) -> void:
+	var l := _label(text, 30, color)
 	l.size = Vector2(100, 40)
+	## Dud +0: slightly saggy start so it reads sad next to gold +N pops.
+	if color != GOLD:
+		l.rotation_degrees = -8.0
+		l.modulate = Color(color.r, color.g, color.b, 0.92)
 	_fx.add_child(l)
 	l.global_position = at - Vector2(50, 20)
 	var tw := _tween()
-	tw.tween_property(l, "position:y", l.position.y - 60.0, 0.6)
+	var rise: float = 48.0 if color != GOLD else 60.0
+	tw.tween_property(l, "position:y", l.position.y - rise, 0.6)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.6).set_ease(Tween.EASE_IN)
 	tw.tween_callback(l.queue_free)
 

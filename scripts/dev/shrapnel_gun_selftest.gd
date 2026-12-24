@@ -240,7 +240,9 @@ func _created_bows_are_tokens() -> int:
 		return _fail("token: should not be a Curse")
 	var soup_row: Dictionary = bow.duplicate(true)
 	soup_row["keeps"] = false
-	soup_row["junk"] = main._item_is_curse(bow) or BucketRules.is_token(card)
+	soup_row["junk"] = main._item_is_token_or_curse_dud(bow)
+	if not bool(soup_row["junk"]):
+		return _fail("token: Shrapnel bow should be a Rest/soup dud")
 	if SoupRules.pays(soup_row) != 0:
 		return _fail("token: soup pips should be 0, got %d" % SoupRules.pays(soup_row))
 	var mill: Dictionary = main._make_item("crossbow")
@@ -248,10 +250,14 @@ func _created_bows_are_tokens() -> int:
 	mill["junk"] = false
 	if SoupRules.pays(mill) < 2:
 		return _fail("token: mill Crossbow should still pay soup pips")
+	## Bows ride into the Rest Area; _drop_dungeon_tokens still clears them after Rest.
 	var before: int = main.hotbar.size()
+	var bows_before: int = _count_bows(main)
+	if bows_before <= 0:
+		return _fail("token: expected bows still in hand for Rest")
 	main._drop_dungeon_tokens()
 	if _count_bows(main) != 0:
-		return _fail("token: created bows should drop at dungeon end")
+		return _fail("token: created bows should clear via _drop_dungeon_tokens after Rest")
 	if main.hotbar.size() >= before:
 		return _fail("token: hand should shrink after token drop")
 	print("  ok  created_bows_are_tokens")

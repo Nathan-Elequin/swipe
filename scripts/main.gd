@@ -1054,7 +1054,7 @@ var _refresh_serial: int = 0
 var _frame_refresh_queued: bool = false
 var _frame_refresh_mark: int = 0
 var _dungeon_clear_pending: bool = false
-## On the stack while _enter_dungeon_clear is in its sync prefix (discard + token drop).
+## On the stack while _enter_dungeon_clear is in its sync prefix (spent discard).
 var _clear_enter_depth: int = 0
 ## Uids Recycler just put back. Survive this clear's token drop and the next
 ## dungeon's prep drop, then behave like any other token.
@@ -3839,9 +3839,10 @@ func _enter_dungeon_clear() -> void:
 		_cheer_dungeon_clear()
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
-	## Spent finisher still in hand: copy it now, before tokens drop and the parade.
+	## Spent finisher still in hand: copy it now, before the parade.
+	## Tokens and curses ride into the Rest Area for the soup toss (+0); they are
+	## cleared after Rest via _soup_take_hand / _prep_next_dungeon → _drop_dungeon_tokens.
 	_discard_spent_items()
-	_drop_dungeon_tokens()
 	if sfx:
 		sfx.set_combat_music(false)
 		sfx.play("confirm_big", -6.0)
@@ -3963,8 +3964,7 @@ func _commit_dungeon_clear() -> void:
 	if rope_exit != null:
 		rope_exit.open_instant = true
 	if not visual_only:
-		## Rest entry: triumphant Cube Curse discard (not Bag auto-play; no copy).
-		_cube_triumph_discard_at_rest()
+		## Cube Curse rides into Rest like every other curse and tosses for +0.
 		_descent_save_write()
 	_refresh()
 
@@ -4022,7 +4022,7 @@ func _endless_continue() -> void:
 	_reset_soup_for_rest()
 	if rope_exit != null:
 		rope_exit.open_instant = true
-	_cube_triumph_discard_at_rest()
+	## Cube Curse rides into Rest like every other curse and tosses for +0.
 	_delve_busy = false
 	_refresh()
 	await _biome_dissolve_reveal(0.28)
@@ -5154,16 +5154,24 @@ func _rope_loot_rows() -> Array:
 			continue
 		## Lantern hangs on the Rest Area post — still listed so the post lights, but
 		## rope_exit filters it out of the floor grid and never gives it a new-item star.
+		var dud: bool = _item_is_token_or_curse_dud(it)
 		var owned: bool = home_cabin != null and bool(home_cabin.swiped.get(id, false))
 		rows.append({
 			"id": id,
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
-			"is_new": false if id == "tithe_lantern" else not owned,
+			## Tokens / curses never show the uncollected gold star.
+			"is_new": false if dud or id == "tithe_lantern" else not owned,
+			"is_dud": dud,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
 		})
 	rows.sort_custom(func(a, b) -> bool:
+		## Real loot first; token/curse duds grouped at the end under dud styling.
+		var ad: int = 1 if bool(a.get("is_dud", false)) else 0
+		var bd: int = 1 if bool(b.get("is_dud", false)) else 0
+		if ad != bd:
+			return ad < bd
 		var an: int = 1 if bool(a.get("is_new", false)) else 0
 		var bn: int = 1 if bool(b.get("is_new", false)) else 0
 		if an != bn:
@@ -5879,7 +5887,8 @@ func _soup_hand() -> Array:
 			continue
 		var it: Dictionary = (raw as Dictionary).duplicate(true)
 		it["keeps"] = _item_has_keep(it)
-		it["junk"] = _item_is_curse(it) or BucketRules.is_token(items_by_id.get(str(it.get("card_id", "")), {}))
+		## Bag of Holding (even bagged) stays a normal collectible — not a dud.
+		it["junk"] = _item_is_token_or_curse_dud(it)
 		out.append(it)
 	return out
 
@@ -6009,11 +6018,14 @@ func soup_cook() -> void:
 	for it in hand:
 		if SOUP_RULES.is_lantern(it):
 			continue
+		var dud: bool = bool(it.get("junk", false)) or _item_is_token_or_curse_dud(it)
 		toss.append({
 			"uid": int(it.get("uid", -1)),
 			"tex": _item_icon_tex(it, str(it.get("card_id", ""))),
 			"pips": SOUP_RULES.pays(it),
 			"tier": _tier_of(it),
+			"is_dud": dud,
+			"junk": dud,
 		})
 	var pips: int = SOUP_RULES.total(hand)
 	_soup_take_hand()
@@ -7395,6 +7407,24 @@ func _item_is_curse(it: Dictionary) -> bool:
 	return false
 
 
+## Rest Area / soup / collection dud: tokens + curses. Never Bag of Holding or Lantern.
+## Prefer the catalog row for pool; overlay the instance curse flag.
+func _item_is_token_or_curse_dud(it: Dictionary) -> bool:
+	if it.is_empty():
+		return false
+	var id: String = str(it.get("card_id", it.get("id", ""))).strip_edges()
+	if id == "bag_of_holding" or id == "cursed_scroll" or id == "tithe_lantern" or id == "grandpas_lantern":
+		return false
+	var card: Dictionary = items_by_id.get(id, {}) if id != "" else {}
+	if not card.is_empty():
+		var row: Dictionary = card.duplicate()
+		row["card_id"] = id
+		if bool(it.get("curse", false)):
+			row["curse"] = true
+		return BucketRules.is_token_or_curse(row)
+	return BucketRules.is_token_or_curse(it)
+
+
 func _mark_item_curse(it: Dictionary) -> void:
 	it["curse"] = true
 	it["pack_tier"] = 0
@@ -7410,7 +7440,8 @@ func _item_uncollected_in_hand(it: Dictionary) -> bool:
 	if it.is_empty() or bool(it.get("spent", false)):
 		return false
 	var id: String = str(it.get("card_id", ""))
-	if id == "" or BucketRules.is_token(items_by_id.get(id, {})):
+	## Tokens and curses never show the uncollected star (includes Exhaustion).
+	if id == "" or _item_is_token_or_curse_dud(it):
 		return false
 	## With Grandpa's Will the star means "still worth bringing home".
 	if _will_on():
@@ -12185,7 +12216,7 @@ func _outing_note_use_done() -> void:
 
 
 ## What is in the hand right now, as the journal will remember it: names, which are new
-## finds, how many, and whether a Rare is still untouched. Tokens never come home.
+## finds, how many, and whether a Rare is still untouched. Tokens and curses never come home.
 func _outing_hand() -> Dictionary:
 	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": "", "ids": []}
 	var used: Dictionary = _outing.get("used", {})
@@ -12193,7 +12224,7 @@ func _outing_hand() -> Dictionary:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		var cid: String = str(it.get("card_id", ""))
-		if cid == "" or BucketRules.is_token(items_by_id.get(cid, {})):
+		if cid == "" or _item_is_token_or_curse_dud(it):
 			continue
 		if bool(it.get("spent", false)) and not bool(it.get("keep_after", false)):
 			continue
@@ -25117,8 +25148,11 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
 	if card.has_method("set_curse"):
 		card.set_curse(_item_is_curse(pal_it))
+	if card.has_method("set_dud"):
+		card.set_dud(_item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_token_chip"):
-		card.set_token_chip(_is_shrapnel_bow(pal_it))
+		## Legacy shrapnel chip; dud badge covers all tokens/curses including bows.
+		card.set_token_chip(_is_shrapnel_bow(pal_it) and not _item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_shroud"):
 		card.set_shroud(bool(it.get("shrouded", false)))
 	if card.has_method("set_num_color"):
@@ -25139,6 +25173,7 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	if card.has_method("set_glyphs"):
 		card.set_glyphs([] if pn > 0 else _face_rows(it, view))
 	if card.has_method("set_words"):
+
 		card.set_words(_item_card_words(it))
 	_apply_bag_look(card, it)
 	_apply_item_stone_look(card, it)
@@ -45264,7 +45299,10 @@ func _sync_hotbar() -> void:
 		card.spent = spent_n
 		card.set_palette(view["fill"], view["rim"], _tier_of(it))
 		if card.has_method("set_curse"):
+			## Combat curse look stays; dud plate/badge covers token+curse Rest category.
 			card.set_curse(_item_is_curse(it))
+		if card.has_method("set_dud"):
+			card.set_dud(_item_is_token_or_curse_dud(it))
 		if card.has_method("set_shroud"):
 			card.set_shroud(bool(it.get("shrouded", false)))
 		var shown_n: String = str(view["number"])
@@ -45437,24 +45475,28 @@ func _sync_hotbar() -> void:
 
 ## Gold star on unique items that are not on the trophy cabinet yet.
 ## Combat use, seeing a draft, and extracting without unpacking do not clear it.
+## Tokens and curses never get the star (includes Exhaustion / Cube Curse).
 func _apply_collection_item_badge(card: Control, it: Dictionary, _as_offer: bool = false) -> void:
 	var cid: String = str(it.get("card_id", ""))
 	## Always clear legacy New! text badge — star replaces it.
 	if card.has_method("set_cabinet_badge"):
 		card.set_cabinet_badge(false, "", "")
-	var token: bool = cid == "" or BucketRules.is_token(items_by_id.get(cid, {}))
+	var dud: bool = cid == "" or _item_is_token_or_curse_dud(it)
 	var on_cabinet: bool = false
-	if not token and home_cabin != null:
+	if not dud and home_cabin != null:
 		if home_cabin.has_method("is_cabinet_claimed"):
 			on_cabinet = home_cabin.is_cabinet_claimed(cid)
 		else:
 			on_cabinet = home_cabin.is_swiped(cid)
-	var fresh: bool = not token and not on_cabinet
+	var fresh: bool = not dud and not on_cabinet
 	if card.has_method("set_new_star"):
 		card.set_new_star(fresh)
 	elif card.has_method("set_cabinet_badge"):
 		## Fallback only if star helper missing — still no shimmer text preference.
 		card.set_cabinet_badge(fresh, "*", "")
+	## Dud/"bleh" badge + separate token/curse plate styling on the hotbar card.
+	if card.has_method("set_dud"):
+		card.set_dud(dud and cid != "tithe_lantern")
 
 
 func _dim_hot_empty_slots() -> void:
@@ -45739,8 +45781,10 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	if card.has_method("set_passive_icons"):
 		card.set_passive_icons(null, null, false)
 	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
+	if card.has_method("set_dud"):
+		card.set_dud(_item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_token_chip"):
-		card.set_token_chip(_is_shrapnel_bow(pal_it))
+		card.set_token_chip(_is_shrapnel_bow(pal_it) and not _item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_curse"):
 		card.set_curse(_item_is_curse(pal_it))
 	## Hotbar Brand New / uncollected: matte (no draft_glow). Door offer still uses phase glow.

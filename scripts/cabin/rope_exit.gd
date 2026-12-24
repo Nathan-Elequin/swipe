@@ -1043,8 +1043,10 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 	var cols: int = int(lay["cols"])
 	var positions: Array = MODEL.satchel_grid_positions(n, cell_px, cols, gap_px)
 	var cell_tex: Texture2D = KIT.ui_tex("rope_exit/floor_grid_cell")
+	var bleh: Texture2D = KIT.ui_tex("hud/dud_bleh")
 	for i in n:
 		var row: Dictionary = rows[i]
+		var dud: bool = bool(row.get("is_dud", false))
 		var local: Vector2 = positions[i] if i < positions.size() else Vector2.ZERO
 		var cell := Control.new()
 		cell.name = "Spill_%d" % i
@@ -1052,7 +1054,28 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		cell.size = Vector2(cell_px, cell_px)
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		if cell_tex != null:
+		cell.set_meta("is_dud", dud)
+		if dud:
+			## Dark muted slate/plum tile + dashed border — separate dud category.
+			var dud_pad := Panel.new()
+			dud_pad.name = "DudPad"
+			dud_pad.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			dud_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("2a2430")
+			sb.border_color = Color(0, 0, 0, 0)
+			sb.set_border_width_all(0)
+			sb.set_corner_radius_all(6)
+			sb.draw_center = true
+			dud_pad.add_theme_stylebox_override("panel", sb)
+			cell.add_child(dud_pad)
+			var dash := _DudDashBorder.new()
+			dash.name = "DudDash"
+			dash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dash.z_index = 1
+			cell.add_child(dash)
+		elif cell_tex != null:
 			var pad := TextureRect.new()
 			pad.name = "CellPad"
 			pad.texture = cell_tex
@@ -1073,8 +1096,13 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		spr.position = Vector2((cell_px - item_px) * 0.5, icon_y)
 		spr.size = Vector2(item_px, item_px)
 		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if dud:
+			spr.modulate = Color(0.78, 0.74, 0.82, 1.0)
 		cell.add_child(spr)
-		if bool(row.get("is_new", false)):
+		if dud:
+			_add_dud_bleh(cell, bleh, Vector2(4.0, 4.0))
+		## Tokens/curses never get is_new from main; keep this guard anyway.
+		if bool(row.get("is_new", false)) and not dud:
 			var star_at := Vector2(cell_px - UNIQUE_STAR.x + 8.0, -20.0)
 			## Keep the star from climbing into the portal when the cell is already at the foot.
 			if cell.position.y + star_at.y < PORTAL_FOOT_Y:
@@ -1088,6 +1116,32 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 		cell.mouse_exited.connect(_on_loot_icon_unhover)
 		_loot_grid.add_child(cell)
 		_loot_tips.append(cell.position + Vector2(cell_px * 0.5, -20.0))
+
+
+func _add_dud_bleh(parent: Control, bleh: Texture2D, at: Vector2) -> void:
+	var badge := TextureRect.new()
+	badge.name = "DudBleh"
+	badge.texture = bleh
+	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge.position = at
+	badge.size = Vector2(18, 18)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.z_index = 3
+	if badge.texture == null:
+		var lab := Label.new()
+		lab.name = "DudBleh"
+		lab.text = ":("
+		lab.add_theme_font_size_override("font_size", 12)
+		lab.add_theme_color_override("font_color", Color("9aa0a8"))
+		lab.position = at
+		lab.size = Vector2(20, 16)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lab.z_index = 3
+		parent.add_child(lab)
+		return
+	parent.add_child(badge)
 
 
 func _add_gold_star(parent: Control, at: Vector2) -> void:
@@ -2006,3 +2060,35 @@ class HaulPointers extends Control:
 			draw_colored_polygon(PackedVector2Array([tip - Vector2(0, way * 7.0), neck + Vector2(-26, way * 4.0), neck + Vector2(26, way * 4.0)]), INK)
 			draw_line(tail, neck, GOLD, 12.0)
 			draw_colored_polygon(PackedVector2Array([tip, neck + Vector2(-18, 0), neck + Vector2(18, 0)]), GOLD)
+
+
+## Dashed slate rim for token/curse dud tiles on the Rest Area floor.
+class _DudDashBorder extends Control:
+	const COL := Color("4a4254")
+	const DASH := 6.0
+	const GAP := 4.0
+	const W := 2.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size).grow(-1.0)
+		_dash_line(r.position, r.position + Vector2(r.size.x, 0))
+		_dash_line(r.position + Vector2(r.size.x, 0), r.end)
+		_dash_line(r.end, r.position + Vector2(0, r.size.y))
+		_dash_line(r.position + Vector2(0, r.size.y), r.position)
+
+	func _dash_line(a: Vector2, b: Vector2) -> void:
+		var delta: Vector2 = b - a
+		var length: float = delta.length()
+		if length < 1.0:
+			return
+		var dir: Vector2 = delta / length
+		var t: float = 0.0
+		while t < length:
+			var t2: float = mini(t + DASH, length)
+			draw_line(a + dir * t, a + dir * t2, COL, W)
+			t = t2 + GAP

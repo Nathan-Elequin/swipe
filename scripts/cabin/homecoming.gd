@@ -290,7 +290,8 @@ static func build_haul(p_cabin) -> Dictionary:
 			continue
 		seen_ids[id] = true
 		var card: Dictionary = items.get(id, {})
-		if id == "spider_egg" or BucketRules.is_token(card):
+		## Tokens and curses never enter the haul / collection ceremony.
+		if id == "spider_egg" or BucketRules.is_token_or_curse(card) or BucketRules.is_token(card):
 			tokens_excluded.append(id)
 			continue
 		var meta: Dictionary = _meta_for_static(id, faces, items)

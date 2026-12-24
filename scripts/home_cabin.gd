@@ -467,7 +467,13 @@ func swipe_ids(ids: Array) -> Array:
 		var sid: String = str(raw)
 		if sid == "" or sid == "spider_egg":
 			continue
-		if BucketRules.is_token(items_by_id.get(sid, {})):
+		## Tokens and curses never enter the home collection (includes Exhaustion).
+		if BucketRules.CURSE_DUD_IDS.has(sid):
+			continue
+		var card: Dictionary = items_by_id.get(sid, {})
+		if card.is_empty():
+			card = {"id": sid, "card_id": sid}
+		if BucketRules.is_token_or_curse(card) or BucketRules.is_token(card):
 			continue
 		seen[sid] = true
 		used[sid] = true
