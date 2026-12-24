@@ -101,6 +101,74 @@
     background: #0d0b09; border: 1px solid var(--line); padding: .75rem; border-radius: 6px;
     overflow: auto; max-height: 240px; font-size: .8rem;
   }
+  /* —— Studio Actions control bar —— */
+  #studio-actions {
+    border-bottom: 1px solid var(--line);
+    background: rgba(18, 14, 11, .72);
+    padding: .65rem 1.25rem .75rem;
+  }
+  #studio-actions .sa-row {
+    display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  }
+  #studio-actions .sa-title {
+    color: var(--gold); font-size: .85rem; letter-spacing: .04em;
+    text-transform: uppercase; margin-right: .35rem; white-space: nowrap;
+  }
+  #studio-actions .sa-pill {
+    display: inline-flex; align-items: center; gap: .35rem;
+    font-size: .78rem; padding: .2rem .55rem; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); background: rgba(0,0,0,.25);
+  }
+  #studio-actions .sa-pill.live { color: var(--ok); border-color: #4a7a4a; }
+  #studio-actions .sa-pill.offline { color: var(--muted); }
+  #studio-actions .sa-pill.warn { color: var(--gold); border-color: #8a7030; }
+  #studio-actions button.sa-btn {
+    background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+    padding: .4rem .7rem; border-radius: 4px; cursor: pointer; font: inherit; font-size: .88rem;
+  }
+  #studio-actions button.sa-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  #studio-actions button.sa-btn:disabled {
+    opacity: .45; cursor: not-allowed;
+  }
+  #studio-actions button.sa-btn.busy { border-color: var(--gold); color: var(--gold); }
+  #studio-actions .sa-link {
+    color: var(--accent); font-size: .82rem; text-decoration: none; margin-left: .15rem;
+  }
+  #studio-actions .sa-link:hover { text-decoration: underline; }
+  #studio-actions .sa-link[hidden] { display: none !important; }
+  #sa-drawer {
+    margin-top: .55rem; border: 1px solid var(--line); border-radius: 6px;
+    background: #120e0b; overflow: hidden;
+  }
+  #sa-drawer[hidden] { display: none !important; }
+  #sa-drawer-toggle {
+    width: 100%; text-align: left; background: transparent; border: 0; color: var(--muted);
+    padding: .45rem .65rem; cursor: pointer; font: inherit; font-size: .85rem;
+  }
+  #sa-drawer-toggle:hover { color: var(--ink); }
+  #sa-results { padding: 0 .65rem .65rem; }
+  .sa-step {
+    display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline;
+    padding: .28rem 0; border-top: 1px solid #2a2118; font-size: .88rem;
+  }
+  .sa-step:first-child { border-top: 0; }
+  .sa-badge {
+    font-size: .72rem; padding: .08rem .4rem; border-radius: 3px;
+    border: 1px solid var(--line); letter-spacing: .03em;
+  }
+  .sa-badge.pass { color: var(--ok); border-color: #4a7a4a; }
+  .sa-badge.fail { color: var(--bad); border-color: #8a4038; }
+  .sa-badge.run { color: var(--gold); border-color: #8a7030; }
+  #sa-log {
+    margin: .45rem 0 0; background: #0d0b09; border: 1px solid var(--line);
+    border-radius: 4px; padding: .55rem; max-height: 220px; overflow: auto;
+    font-size: .75rem; color: var(--muted); white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace;
+  }
+  #sa-log[hidden] { display: none !important; }
+  details.sa-log-wrap { margin-top: .35rem; }
+  details.sa-log-wrap summary {
+    cursor: pointer; color: var(--muted); font-size: .8rem; user-select: none;
+  }
 </style>
 </head>
 <body>
@@ -115,6 +183,31 @@
     <button type="button" data-tab="map">C · Map &amp; Cabin Layout</button>
   </nav>
 </header>
+<section id="studio-actions" aria-label="Studio Actions">
+  <div class="sa-row">
+    <span class="sa-title">Studio Actions</span>
+    <span id="sa-status-pill" class="sa-pill offline">Checking server…</span>
+  </div>
+  <div class="sa-row" style="margin-top:.45rem">
+    <button type="button" class="sa-btn" data-action="refresh_data" disabled>Refresh Data</button>
+    <button type="button" class="sa-btn" data-action="run_all_checks" disabled>Run All Checks</button>
+    <span class="sa-row" style="gap:.25rem">
+      <button type="button" class="sa-btn" data-action="balance_scorecard" disabled>Balance Scorecard</button>
+      <a id="sa-link-balance" class="sa-link" href="/tools/studio/reports/balance_scorecard.html" target="_blank" rel="noopener" hidden>View Report</a>
+    </span>
+    <span class="sa-row" style="gap:.25rem">
+      <button type="button" class="sa-btn" data-action="perf_benchmark" disabled>Perf Benchmark</button>
+      <a id="sa-link-perf" class="sa-link" href="/tools/studio/reports/perf_report.html" target="_blank" rel="noopener" hidden>View Report</a>
+    </span>
+    <button type="button" class="sa-btn" data-action="open_render_lab" disabled>Open Render Lab</button>
+    <button type="button" class="sa-btn" data-action="proof_artifacts" disabled>Proof Artifacts</button>
+    <button type="button" class="sa-btn" data-action="open_reports_folder" disabled>Open Reports Folder</button>
+  </div>
+  <div id="sa-drawer" hidden>
+    <button type="button" id="sa-drawer-toggle" aria-expanded="true">Results ▾</button>
+    <div id="sa-results"></div>
+  </div>
+</section>
 <main>
   <section id="panel-story" class="panel active">
     <div class="toolbar">
@@ -182,6 +275,180 @@
   </section>
 </main>
 <script>
+/* Studio Actions — talks to launch_studio.py Action API when served on localhost. */
+(function () {
+  const pill = document.getElementById("sa-status-pill");
+  const drawer = document.getElementById("sa-drawer");
+  const results = document.getElementById("sa-results");
+  const buttons = Array.from(document.querySelectorAll("#studio-actions button.sa-btn[data-action]"));
+  const linkBalance = document.getElementById("sa-link-balance");
+  const linkPerf = document.getElementById("sa-link-perf");
+  const drawerToggle = document.getElementById("sa-drawer-toggle");
+  let connected = false;
+  let busy = false;
+
+  const isFile = location.protocol === "file:";
+
+  function setButtonsEnabled(on) {
+    buttons.forEach((b) => {
+      b.disabled = !on || busy;
+    });
+  }
+
+  function setPill(text, kind) {
+    pill.textContent = text;
+    pill.className = "sa-pill " + (kind || "offline");
+  }
+
+  function showReportLinks(status) {
+    const reports = (status && status.reports) || {};
+    linkBalance.hidden = !reports.balance_html;
+    linkPerf.hidden = !reports.perf_html;
+  }
+
+  function showDrawer() {
+    drawer.hidden = false;
+  }
+
+  function renderResult(payload, actionLabel) {
+    showDrawer();
+    const steps = Array.isArray(payload.steps) ? payload.steps : null;
+    const bits = [];
+    if (steps) {
+      steps.forEach((s) => {
+        const pass = !!s.ok;
+        bits.push(
+          `<div class="sa-step"><span class="sa-badge ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"}</span>` +
+            `<strong>${escapeHtml(s.step || s.action || "")}</strong>` +
+            `<span class="muted">${escapeHtml(s.summary || "")}</span></div>`
+        );
+      });
+    } else {
+      const pass = !!payload.ok;
+      bits.push(
+        `<div class="sa-step"><span class="sa-badge ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"}</span>` +
+          `<strong>${escapeHtml(actionLabel || payload.action || "")}</strong>` +
+          `<span class="muted">${escapeHtml(payload.summary || "")}</span></div>`
+      );
+    }
+    if (payload.report_url) {
+      bits.push(
+        `<div class="sa-step"><a class="sa-link" href="${escapeAttr(payload.report_url)}" target="_blank" rel="noopener">View Report</a></div>`
+      );
+    }
+    const log = payload.output ? String(payload.output) : "";
+    if (log) {
+      bits.push(
+        `<details class="sa-log-wrap"><summary>Full log</summary><pre id="sa-log">${escapeHtml(log)}</pre></details>`
+      );
+    }
+    results.innerHTML = bits.join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/'/g, "&#39;");
+  }
+
+  async function probe() {
+    if (isFile) {
+      setPill("Opened offline — double-click Open Spinheritance Studio.bat to enable one-click buttons", "offline");
+      setButtonsEnabled(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/status", { cache: "no-store" });
+      if (!res.ok) throw new Error("status " + res.status);
+      const data = await res.json();
+      if (!data || data.mode !== "server") throw new Error("not server mode");
+      connected = true;
+      showReportLinks(data);
+      if (data.godot_found) {
+        const ver = data.godot_version ? " " + data.godot_version : "";
+        setPill("Connected · Godot" + ver + " ready", "live");
+      } else {
+        setPill("Connected · Godot not found (set GODOT_BIN)", "warn");
+      }
+      setButtonsEnabled(true);
+    } catch (err) {
+      connected = false;
+      setPill("Opened offline — double-click Open Spinheritance Studio.bat to enable one-click buttons", "offline");
+      setButtonsEnabled(false);
+    }
+  }
+
+  async function runAction(name, btn) {
+    if (!connected || busy) return;
+    busy = true;
+    setButtonsEnabled(false);
+    if (btn) btn.classList.add("busy");
+    showDrawer();
+    results.innerHTML =
+      `<div class="sa-step"><span class="sa-badge run">RUN</span><strong>${escapeHtml(name)}</strong>` +
+      `<span class="muted">Working…</span></div>`;
+    try {
+      const res = await fetch("/api/action/" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      let payload = {};
+      try {
+        payload = await res.json();
+      } catch (_) {
+        payload = { ok: false, summary: "Bad JSON from server", output: await res.text() };
+      }
+      renderResult(payload, name);
+      if (name === "refresh_data" && payload.ok) {
+        // Soft reload so the new studio_data.js is picked up.
+        setTimeout(() => location.reload(), 400);
+        return;
+      }
+      if (payload.report_url && payload.report_url.indexOf("balance") >= 0) {
+        linkBalance.hidden = false;
+      }
+      if (payload.report_url && payload.report_url.indexOf("perf") >= 0) {
+        linkPerf.hidden = false;
+      }
+      // Refresh report link visibility from status
+      try {
+        const st = await (await fetch("/api/status", { cache: "no-store" })).json();
+        showReportLinks(st);
+      } catch (_) {}
+    } catch (err) {
+      renderResult(
+        { ok: false, action: name, summary: "Request failed", output: String(err && err.message ? err.message : err) },
+        name
+      );
+    } finally {
+      busy = false;
+      if (btn) btn.classList.remove("busy");
+      setButtonsEnabled(connected);
+    }
+  }
+
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => runAction(btn.getAttribute("data-action"), btn));
+  });
+
+  if (drawerToggle) {
+    drawerToggle.addEventListener("click", () => {
+      const open = results.style.display !== "none";
+      results.style.display = open ? "none" : "";
+      drawerToggle.textContent = open ? "Results ▸" : "Results ▾";
+      drawerToggle.setAttribute("aria-expanded", open ? "false" : "true");
+    });
+  }
+
+  probe();
+})();
+
 (function () {
   const DATA = window.SPINHERITANCE_STUDIO_DATA;
   const meta = document.getElementById("meta");
