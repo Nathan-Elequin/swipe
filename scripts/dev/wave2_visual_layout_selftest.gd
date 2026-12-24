@@ -219,8 +219,12 @@ func _check_title_grenze() -> void:
 	_check("display path is Nunito-Bold", GameFonts.display_path().find("Nunito-Bold.ttf") >= 0)
 	_check("card title path is CrimsonPro-Bold", GameFonts.card_title_path().find("CrimsonPro-Bold.ttf") >= 0)
 	var title_src := FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd")
-	_check("title primary tags dress GameFonts.display",
-		title_src.find("GameFonts.display()") >= 0 and title_src.find("keep_font_override") >= 0)
+	## Storybook Framed Vista: parchment tags via Storybook.dress_parchment_button → Nunito.
+	_check("title primary tags dress parchment / Nunito",
+		(title_src.find("dress_parchment_button") >= 0 or title_src.find("GameFonts.display()") >= 0)
+		and title_src.find("keep_font_override") >= 0)
+	_check("title uses Storybook Framed Vista chrome",
+		title_src.find("storybook_chrome") >= 0 or title_src.find("Storybook Framed Vista") >= 0)
 	var fit_src := FileAccess.get_file_as_string("res://scripts/ui/fit_button.gd")
 	_check("FitButton preserves keep_font_override", fit_src.find("keep_font_override") >= 0)
 	## Live title row tag font is Nunito when the hub builds (_ready → _build).

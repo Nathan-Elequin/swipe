@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless checks for Living trophy room title visual layer.
+## Headless checks for Storybook Framed Vista title (Visual Picker Option A).
 ## Run: godot --headless --path . --script res://scripts/dev/title_visual_selftest.gd
 
 
@@ -12,6 +12,8 @@ const GOAL := preload("res://scripts/playtest_goal_icon.gd")
 const C := preload("res://scripts/playtest_commitment.gd")
 const BIOME := preload("res://scripts/ui/biome_progress.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const Storybook := preload("res://scripts/ui/storybook_chrome.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 
 func _init() -> void:
@@ -138,39 +140,53 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 
 	title.call("set_options", [&"continue", &"settings", &"feedback"])
 	await process_frame
-	## No solid BackdropFloor band — Kettle Hill plate fills the full title rect.
+	## Storybook Framed Vista shell.
+	var matte: Node = title.find_child("StoryMatte", true, false)
+	var vista: Node = title.find_child("VistaFrame", true, false)
+	var vista_host: Node = title.find_child("VistaHost", true, false)
+	failed = _check(rows, failed, "storybook.matte", matte != null, "") or failed
+	failed = _check(rows, failed, "storybook.vista_frame", vista != null, "") or failed
+	failed = _check(rows, failed, "storybook.vista_host", vista_host != null, "") or failed
+	## No solid BackdropFloor band — Kettle Hill lives inside the framed vista.
 	var floor_band: Node = title.find_child("BackdropFloor", true, false)
 	failed = _check(rows, failed, "backdrop.no_floor_band", floor_band == null, "") or failed
 	var backdrop: TextureRect = title.find_child("Backdrop", true, false) as TextureRect
 	failed = _check(rows, failed, "backdrop.exists", backdrop != null, "") or failed
 	if backdrop != null:
-		failed = _check(rows, failed, "backdrop.stretch_keep",
-			backdrop.stretch_mode == TextureRect.STRETCH_KEEP, str(backdrop.stretch_mode)) or failed
+		failed = _check(rows, failed, "backdrop.stretch_scale",
+			backdrop.stretch_mode == TextureRect.STRETCH_SCALE, str(backdrop.stretch_mode)) or failed
 		var tex_path := ""
 		if backdrop.texture != null:
 			tex_path = str(backdrop.texture.resource_path)
 		failed = _check(rows, failed, "backdrop.kettle_hill",
 			tex_path.ends_with("ui/title/bg_title_kettle_hill.png"), tex_path) or failed
-		var br: Rect2 = backdrop.get_rect()
-		failed = _check(rows, failed, "backdrop.full_rect",
-			absf(br.position.x) <= 1.0 and absf(br.position.y) <= 1.0
-			and absf(br.size.x - title.size.x) <= 2.0 and absf(br.size.y - title.size.y) <= 2.0,
-			"bg=%s title=%s" % [str(br), str(title.size)]) or failed
+		failed = _check(rows, failed, "backdrop.in_vista",
+			backdrop.get_parent() != null and str(backdrop.get_parent().name) == "VistaHost",
+			str(backdrop.get_parent().name if backdrop.get_parent() else "")) or failed
 	var dim: ColorRect = title.find_child("Dim", true, false) as ColorRect
 	failed = _check(rows, failed, "backdrop.dim_light",
 		dim != null and dim.color.a >= 0.0 and dim.color.a <= 0.15, str(dim.color.a if dim else -1)) or failed
-	var logo: TextureRect = title.find_child("TitleWord", true, false) as TextureRect
-	failed = _check(rows, failed, "logo.exists", logo != null, "") or failed
+	## Crisp Crimson Pro "Spinheritance" key title (never Swipe / boss-rush).
+	var logo: Label = title.find_child("TitleWord", true, false) as Label
+	failed = _check(rows, failed, "titleword.exists", logo != null, "") or failed
 	if logo != null:
-		var logo_path := str(logo.texture.resource_path) if logo.texture != null else ""
-		failed = _check(rows, failed, "logo.wheel",
-			logo_path.ends_with("ui/title/logo_spinheritance_wheel.png"), logo_path) or failed
-		failed = _check(rows, failed, "logo.rect",
-			absf(logo.position.x - 480.0) <= 1.0 and absf(logo.position.y - 22.0) <= 1.0
-			and absf(logo.size.x - 720.0) <= 1.0 and absf(logo.size.y - 152.0) <= 1.0,
+		var low := logo.text.to_lower()
+		failed = _check(rows, failed, "titleword.spinheritance",
+			logo.text.find("Spinheritance") >= 0 and low.find("swipe") < 0 and low.find("boss-rush") < 0,
+			logo.text) or failed
+		failed = _check(rows, failed, "titleword.rect",
+			absf(logo.position.x - Storybook.TITLE_RECT.position.x) <= 1.0
+			and absf(logo.position.y - Storybook.TITLE_RECT.position.y) <= 1.0
+			and absf(logo.size.x - Storybook.TITLE_RECT.size.x) <= 1.0
+			and absf(logo.size.y - Storybook.TITLE_RECT.size.y) <= 1.0,
 			str(logo.position) + " " + str(logo.size)) or failed
-		failed = _check(rows, failed, "logo.nearest",
-			logo.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, str(logo.texture_filter)) or failed
+		var tf: Font = logo.get_theme_font("font")
+		var crimson_ok := tf != null and (
+			tf == GameFonts.card_title()
+			or str(tf.resource_path).find("CrimsonPro-Bold") >= 0
+		)
+		failed = _check(rows, failed, "titleword.crimson", crimson_ok,
+			str(tf.resource_path if tf else "")) or failed
 	var visible_rows := 0
 	for i in range(3):
 		var row: Control = title.find_child("Row_%d" % i, true, false) as Control
@@ -232,14 +248,41 @@ func _check_title_api(rows: Array, failed: bool) -> bool:
 	var board: Control = title.find_child("TitleBoard", true, false) as Control
 	if board:
 		var gr: Rect2 = board.get_global_rect()
-		## Wave 2 board sits at (40, 150) scaled 2.55 → about 846.6 × 494.7.
-		failed = _check(rows, failed, "rect.board", absf(gr.position.x - 40) <= 1 and absf(gr.position.y - 150) <= 1 and absf(gr.size.x - 846.6) <= 2 and absf(gr.size.y - 494.7) <= 2, str(gr)) or failed
+		## Storybook: board inside VistaHost (VistaFrame + 10px lip) at local (24, 220) ×2.05.
+		var expect_pos := Storybook.VISTA_RECT.position + Vector2(10, 10) + Vector2(24, 220)
+		failed = _check(rows, failed, "rect.board",
+			absf(gr.position.x - expect_pos.x) <= 2.0
+			and absf(gr.position.y - expect_pos.y) <= 2.0
+			and absf(gr.size.x - 332.0 * 2.05) <= 4.0
+			and absf(gr.size.y - 194.0 * 2.05) <= 4.0,
+			str(gr)) or failed
+	var menu: Control = title.find_child("Menu", true, false) as Control
+	failed = _check(rows, failed, "menu.storybook_pos",
+		menu != null
+		and absf(menu.position.x - Storybook.MENU_RECT.position.x) <= 1.0
+		and absf(menu.position.y - Storybook.MENU_RECT.position.y) <= 1.0,
+		str(menu.position if menu else "")) or failed
+	var row_pitch: float = Storybook.MENU_ROW_H + Storybook.MENU_ROW_GAP
 	for i in range(3):
 		var tag: Button = title.find_child("Row_%d" % i, true, false).find_child("Tag", true, false) as Button
 		if tag:
 			var tr: Rect2 = tag.get_global_rect()
-			var expect_y := 300 + 124 * i
-			failed = _check(rows, failed, "rect.tag.%d" % i, absf(tr.position.x - 1110) <= 1 and absf(tr.position.y - expect_y) <= 1 and absf(tr.size.x - 440) <= 1 and absf(tr.size.y - 80) <= 1, str(tr)) or failed
+			var expect_x := Storybook.MENU_RECT.position.x + 72.0
+			var expect_y := Storybook.MENU_RECT.position.y + row_pitch * float(i) + (Storybook.MENU_ROW_H - Storybook.TAG_SIZE.y) * 0.5
+			failed = _check(rows, failed, "rect.tag.%d" % i,
+				absf(tr.position.x - expect_x) <= 2.0
+				and absf(tr.position.y - expect_y) <= 2.0
+				and absf(tr.size.x - Storybook.TAG_SIZE.x) <= 2.0
+				and absf(tr.size.y - Storybook.TAG_SIZE.y) <= 2.0,
+				str(tr)) or failed
+			## Parchment / gilt chrome uses Nunito Bold (not Crimson — Crimson is title-only).
+			var tf: Font = tag.get_theme_font("font")
+			var nunito_ok := tf != null and (
+				tf == GameFonts.display()
+				or str(tf.resource_path).find("Nunito") >= 0
+			)
+			failed = _check(rows, failed, "tag.nunito.%d" % i, nunito_ok,
+				str(tf.resource_path if tf else "")) or failed
 	## Wave 2 hides Pct labels at the origin; skip their old rects.
 
 	title.queue_free()
@@ -375,7 +418,9 @@ func _check_reduced_motion(rows: Array, failed: bool) -> bool:
 	await process_frame
 	## Reduced motion: presenter stays on frame 0 / not playing; tag y does not tween away.
 	failed = _check(rows, failed, "reduce.presenter_f0", spr != null and spr.frame == 0 and not spr.is_playing(), "frame=%s playing=%s" % [spr.frame if spr else -1, spr.is_playing() if spr else false]) or failed
-	var tag_y_ok := tag != null and absf(tag.position.y) < 0.1
+	## Storybook centers parchment tags in the row — base y is (MENU_ROW_H - TAG_SIZE.y) * 0.5, not 0.
+	var base_tag_y: float = (Storybook.MENU_ROW_H - Storybook.TAG_SIZE.y) * 0.5
+	var tag_y_ok := tag != null and absf(tag.position.y - base_tag_y) < 0.1
 	failed = _check(rows, failed, "reduce.no_tweens", tag_y_ok, "tag.y=%s" % (tag.position.y if tag else -1)) or failed
 	title.queue_free()
 	await process_frame
