@@ -47,6 +47,7 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "item_ops_scary_mask", src.find("\"scary_mask\": {\"kind\": \"scary_mask\"}") >= 0) or bad
 	bad = _check(bad, "scary_mask_lethal_helper", src.find("func _scary_mask_lethal(") >= 0) or bad
 	bad = _check(bad, "match_arm_scary_mask", src.find("## Wave 2: only when Take would kill you. Flee, lose 1 HP, Keep.") >= 0) or bad
+	bad = _check(bad, "item_look_scary_mask_unplayable", src.find("if kind == \"scary_mask\" and not bool(view.get(\"can_use\", false)):") >= 0) or bad
 	bad = _check(bad, "face_rows_scary_mask", src.find("## Flee + Keep always. −1 HP glyph only while Take would kill you now.") >= 0) or bad
 	var arm_i: int = src.find("## Wave 2: only when Take would kill you. Flee, lose 1 HP, Keep.")
 	var arm: String = src.substr(arm_i, 1400) if arm_i >= 0 else ""
@@ -231,9 +232,14 @@ func _case_nonlethal_face_and_use() -> void:
 	if _row_has(row, "heart", "−1"):
 		_fail(label, "non-lethal should not show −1 HP")
 		return
-	var view: Dictionary = main._item_view(main._find_item(_uid_mask()))
+	var it_nl: Dictionary = main._find_item(_uid_mask())
+	var view: Dictionary = main._item_view(it_nl)
 	if bool(view.get("can_use", true)):
 		_fail(label, "Wave 2: Scary Mask should refuse when Take would not kill you")
+		return
+	var look_nl: Dictionary = main._item_look(it_nl)
+	if not bool(look_nl.get("unplayable", false)):
+		_fail(label, "non-lethal hotbar look should report unplayable")
 		return
 	var hp_before: int = main.hp
 	var face_before: int = main.facing_index
@@ -264,6 +270,15 @@ func _case_lethal_face_bleed_then_flee() -> void:
 	_set_face_atk(5)
 	if not bool(main._scary_mask_lethal()):
 		_fail(label, "want lethal (_incoming_hit %s >= hp %s)" % [main._incoming_hit(), main.hp])
+		return
+	var it_lethal: Dictionary = main._find_item(_uid_mask())
+	var view_lethal: Dictionary = main._item_view(it_lethal)
+	if not bool(view_lethal.get("can_use", false)):
+		_fail(label, "lethal hotbar view should report can_use")
+		return
+	var look_lethal: Dictionary = main._item_look(it_lethal)
+	if bool(look_lethal.get("unplayable", true)):
+		_fail(label, "lethal hotbar look should not be unplayable")
 		return
 	var row: Array = _face_icons()
 	if not (_row_has(row, "icon", "flee") and _row_has(row, "heart", "−1") and _row_has(row, "icon", "retain")):
@@ -362,11 +377,19 @@ func _case_lethal_with_block_math() -> void:
 	if _row_has(_face_icons(), "heart", "−1"):
 		_fail(label, "−1 should hide after Block clears lethal")
 		return
+	var it_safe: Dictionary = main._find_item(_uid_mask())
+	if bool(main._item_view(it_safe).get("can_use", true)) or not bool(main._item_look(it_safe).get("unplayable", false)):
+		_fail(label, "after Block clears lethal: want can_use false and unplayable true")
+		return
 	## Drop Block again → −1 returns live.
 	main.blk = 0
 	main._refresh()
 	if not bool(main._scary_mask_lethal()) or not _row_has(_face_icons(), "heart", "−1"):
 		_fail(label, "−1 should return when Block clears")
+		return
+	var it_again: Dictionary = main._find_item(_uid_mask())
+	if not bool(main._item_view(it_again).get("can_use", false)) or bool(main._item_look(it_again).get("unplayable", true)):
+		_fail(label, "lethal again: want can_use true and unplayable false")
 		return
 	_pass(label)
 

@@ -9978,6 +9978,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 		unplayable = true
 	if kind == "atk_both_neighbors" and phase == "fighting" and not bool(view.get("can_use", false)):
 		unplayable = true
+	if kind == "scary_mask" and not bool(view.get("can_use", false)):
+		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
 	var look_tier: int = _tier_of(look_it)
@@ -18722,22 +18724,19 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"scary_mask":
 			## Wave 2: only when Take would kill you. Flee, lose 1 HP, Keep.
+			## Unplayable (hatch) when not lethal — refuse quietly so UI clicks
+			## do not stamp USED / "cannot (not lethal)" into the combat log.
+			## Direct `_use_item` calls (selftests) still no-op safely here.
 			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size() or hp <= 0:
-				_log_begin_item(it)
-				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 				if sfx:
 					sfx.play("error", -10.0)
 				return
 			var face_m: Dictionary = wheel[facing_index]
 			if str(face_m.get("kind", "")) != "monster" or int(face_m.get("hp", 0)) <= 0:
-				_log_begin_item(it)
-				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 				if sfx:
 					sfx.play("error", -10.0)
 				return
 			if not _scary_mask_lethal():
-				_log_begin_item(it)
-				_log("on_item_use", "%s — cannot (not lethal)" % str(it.get("name", "?")))
 				if sfx:
 					sfx.play("error", -10.0)
 				return
