@@ -2,7 +2,7 @@
 id: REQ-20261224-junkie-common-kill-petrify
 status: open
 priority: high
-tip_sha: 500b16330
+tip_sha: fbb7badfa
 branch: cursor/junkie-common-kill-repetrify-ffcb
 created: 2026-12-24T23:10:00Z
 created_by: cursor-cloud
