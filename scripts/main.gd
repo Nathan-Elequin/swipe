@@ -27867,9 +27867,10 @@ func _use_tesla_coil(it: Dictionary) -> void:
 
 func _step_hexs() -> bool:
 	## Fire only. Countdown already ran in `_tick_spin_count_items` after Poison.
+	## At most one ready Hex per landing; extras at 0 stay primed for the next Spin.
 	if not _facing_can_act():
 		return false
-	var fired: Array = []
+	var fire_uid: int = -1
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -27880,42 +27881,36 @@ func _step_hexs() -> bool:
 		if bool(it.get("petrified", false)):
 			continue
 		if int(it.get("hex_n", 4)) <= 0:
-			fired.append(int(it.get("uid", -1)))
-	if fired.is_empty():
+			fire_uid = int(it.get("uid", -1))
+			break
+	if fire_uid < 0:
 		return false
 	if facing_index >= 0 and facing_index < wheel.size() and _undying(wheel[facing_index]):
-		for uid in fired:
-			var kept_hex: Dictionary = _find_item(int(uid))
-			if kept_hex.is_empty():
-				continue
-			kept_hex["hex_n"] = 4
-			kept_hex["spent"] = true
-			kept_hex["keep_after"] = true
-			_log("keep", str(kept_hex.get("name", "Hex")))
-			_toss_item(int(uid), true)
+		var kept_hex: Dictionary = _find_item(fire_uid)
+		if kept_hex.is_empty():
+			return false
+		kept_hex["hex_n"] = 4
+		kept_hex["spent"] = true
+		kept_hex["keep_after"] = true
+		_log("keep", str(kept_hex.get("name", "Hex")))
+		_toss_item(fire_uid, true)
 		var lich_down: bool = false
-		for _uid in fired:
-			if facing_index < 0 or facing_index >= wheel.size():
-				break
-			if int(wheel[facing_index].get("hp", 0)) <= 0:
-				break
+		if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
 			if await _lich_chip_defeat(facing_index):
 				lich_down = true
-				break
 		if lich_down:
 			_log("on_resolve", "undying")
 			_sfx_item_use("hex")
 			await _begin_slay()
 			return true
 		return false
-	for uid in fired:
-		var hex: Dictionary = _find_item(int(uid))
-		if hex.is_empty():
-			continue
-		_sfx_item_use("hex")
-		await _play_hex_trigger(hex)
-		hex["spent"] = true
-		_toss_item(int(uid), false)
+	var hex: Dictionary = _find_item(fire_uid)
+	if hex.is_empty():
+		return false
+	_sfx_item_use("hex")
+	await _play_hex_trigger(hex)
+	hex["spent"] = true
+	_toss_item(fire_uid, false)
 	_log("on_resolve", "defeat")
 	await _begin_slay()
 	return true
@@ -45720,7 +45715,7 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_glyphs"):
 			card.set_glyphs([] if pn > 0 else _face_rows(it, view))
 		var toll_lethal: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
-		var hex_good: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
+		var hex_good: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 		## Recycler armed (next discard returns): mint/green glow like Hex@1 — not gold READY.
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 		var bola_sil: bool = str(it.get("card_id", "")) == "bola" and str(_ops_of(it).get("kind", "")) == "bola" and _bola_outcome() == "silence"
@@ -46154,7 +46149,7 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	_apply_bag_look(card, it)
 	_apply_item_stone_look(card, it)
 	var toll_lethal_spawn: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
-	var hex_good_spawn: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
+	var hex_good_spawn: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 	var rec_ready_spawn: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 	var bola_sil_spawn: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
 	var bola_noop_spawn: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "noop"
@@ -46502,7 +46497,7 @@ func _reapply_hotbar_aura_roles() -> void:
 			var toll_lethal_re: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
 			card.set_danger(toll_lethal_re)
 		if card.has_method("set_hex_good"):
-			var hex_good_re: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) == 1
+			var hex_good_re: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 			var bola_sil_re: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
 			card.set_hex_good(hex_good_re or rec_ready or bola_sil_re)
 		if card.has_method("set_num_color"):
@@ -46513,7 +46508,7 @@ func _reapply_hotbar_aura_roles() -> void:
 				card.set_num_color(Color("B48CFF"))
 			elif cid_re == "bola" and _bola_outcome() == "noop":
 				card.set_num_color(Color("9a9a9a"))
-			elif (cid_re == "hex" and int(it.get("hex_n", 0)) == 1) or rec_ready:
+			elif (cid_re == "hex" and int(it.get("hex_n", 0)) <= 1) or rec_ready:
 				card.set_num_color(Color("5FD3A0"))
 			elif cid_re == "spinning_top" or cid_re == "toll" or cid_re == "hex" or cid_re == "recycler" or cid_re == "bola":
 				var pn_re: int = int(it.get("petrify_n", 0))

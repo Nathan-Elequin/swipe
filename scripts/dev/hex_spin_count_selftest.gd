@@ -23,6 +23,7 @@ func _initialize() -> void:
 	code = maxi(code, _source_and_catalog())
 	code = maxi(code, await _poison_kill_ticks_does_not_toss())
 	code = maxi(code, await _hex_at_zero_fires_only_if_alive())
+	code = maxi(code, await _two_hexes_at_zero_one_per_landing())
 	if code != 0:
 		print(FAIL_MARK)
 		quit(code)
@@ -51,6 +52,8 @@ func _source_and_catalog() -> int:
 	var hex_body: String = src.substr(hex_i, hex_next - hex_i if hex_next >= 0 else 400)
 	if hex_body.find("hex_n\", 6)) - 1") >= 0 or hex_body.find("hex_n', 6)) - 1") >= 0:
 		return _fail("source: _step_hexs must not count down")
+	if hex_body.find("break") < 0:
+		return _fail("source: _step_hexs must stop after the first ready Hex")
 	if not lib.main.items_by_id.has("hex"):
 		return _fail("catalog: hex missing")
 	var card: Dictionary = lib.main.items_by_id["hex"]
@@ -126,9 +129,86 @@ func _hex_at_zero_fires_only_if_alive() -> int:
 	return 0
 
 
+func _two_hexes_at_zero_one_per_landing() -> int:
+	## Two Hexes primed at 0 against Lich: only the first chips this landing;
+	## the second stays at 0 (unspent) and fires on the next call. Lich keeps
+	## the fight open so dungeon-clear / auto-spin cannot eat the stalled Hex.
+	if not lib.stage(["lich"], "lich", ["hex"]):
+		return _fail("dual: could not stage")
+	var main: Node = lib.main
+	var first: Dictionary = _hand(main, "hex")
+	if first.is_empty():
+		return _fail("dual: missing first Hex")
+	first["hex_n"] = 0
+	var first_uid: int = int(first.get("uid", -1))
+	var second: Dictionary = main._make_item("hex")
+	second["hex_n"] = 0
+	main.hotbar.append(second)
+	var second_uid: int = int(second.get("uid", -1))
+	if first_uid < 0 or second_uid < 0 or first_uid == second_uid:
+		return _fail("dual: bad Hex uids")
+	## Enough HP that one Hex chip leaves Lich alive.
+	lib.set_face(3, 6)
+	var fired: bool = false
+	if not await lib.run(func() -> void: fired = await main._step_hexs()):
+		return _fail("dual: first _step_hexs stuck")
+	if fired:
+		return _fail("dual: first Hex must not clear Lich at 3 HP")
+	var kept: Dictionary = _hand_uid(main, first_uid)
+	if kept.is_empty():
+		return _fail("dual: first Hex should Keep on Lich")
+	if not bool(kept.get("spent", false)):
+		return _fail("dual: first Hex should spend on Lich")
+	if int(kept.get("hex_n", -1)) != 4:
+		return _fail("dual: first Hex should reset to 4 on Lich, got %s" % str(kept.get("hex_n")))
+	var stalled: Dictionary = _hand_uid(main, second_uid)
+	if stalled.is_empty():
+		return _fail("dual: second Hex was tossed on the first landing")
+	if bool(stalled.get("spent", false)):
+		return _fail("dual: second Hex marked spent on the first landing")
+	if int(stalled.get("hex_n", -1)) != 0:
+		return _fail("dual: second Hex should stay at 0, got %s" % str(stalled.get("hex_n")))
+	if int(main.wheel[main.facing_index].get("hp", 0)) != 2:
+		return _fail("dual: Lich should be chipped once to 2 HP, got %s" % str(main.wheel[main.facing_index].get("hp")))
+	## Next Spin leaves a Hex already at 0 untouched.
+	main._tick_hex_countdowns()
+	stalled = _hand_uid(main, second_uid)
+	if stalled.is_empty() or int(stalled.get("hex_n", -1)) != 0:
+		return _fail("dual: tick must leave stalled Hex at 0")
+	## Same live landing still facing — second Hex fires alone.
+	main.phase = "fighting"
+	fired = false
+	if not await lib.run(func() -> void: fired = await main._step_hexs()):
+		return _fail("dual: second _step_hexs stuck")
+	if fired:
+		return _fail("dual: second Hex must not clear Lich at 2 HP")
+	var after: Dictionary = _hand_uid(main, second_uid)
+	if after.is_empty():
+		return _fail("dual: second Hex should Keep on Lich")
+	if not bool(after.get("spent", false)):
+		return _fail("dual: second Hex should spend on the next fire")
+	if int(after.get("hex_n", -1)) != 4:
+		return _fail("dual: second Hex should reset to 4, got %s" % str(after.get("hex_n")))
+	if int(main.wheel[main.facing_index].get("hp", 0)) != 1:
+		return _fail("dual: Lich should be chipped twice to 1 HP, got %s" % str(main.wheel[main.facing_index].get("hp")))
+	## First Hex must still be the only other spent copy — not re-fired.
+	kept = _hand_uid(main, first_uid)
+	if kept.is_empty() or not bool(kept.get("spent", false)):
+		return _fail("dual: first Hex should remain spent after second fire")
+	print("  ok  two_hexes_at_zero_one_per_landing")
+	return 0
+
+
 func _hand(main: Node, card_id: String) -> Dictionary:
 	for it in main.hotbar:
 		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == card_id:
+			return it
+	return {}
+
+
+func _hand_uid(main: Node, uid: int) -> Dictionary:
+	for it in main.hotbar:
+		if typeof(it) == TYPE_DICTIONARY and int(it.get("uid", -1)) == uid:
 			return it
 	return {}
 

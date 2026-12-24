@@ -2367,7 +2367,7 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Defeat at Spin 0",
-			"flow": "Unplayable. Starts at 4. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. Two Hexes at 0 both spend, one Defeat. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 4. Used up when it fires. Louder fire: Hex SFX, hotbar pop, Hex mark on the enemy, then strike.",
+			"flow": "Unplayable. Starts at 4. Every Spin (Smoke, Flee, auto-spin, landing) the number drops by 1, even if Poison or another Defeat already removed that landing. At 1 it flashes red. On a Spin that is at 0, after Poison, Defeat the landed enemy with no HP chip (like The Boot). Gargoyle is Defeated. Commander can still Flee. If multiple Hexes are at 0, only one fires per landing; any other Hex stays at 0 and fires on the next spun enemy that survives Poison. Poison is paid before Hex fires. If that poison already killed the monster you landed on, Hex is not discarded and does not Defeat; it Defeats the next landing that survives Poison. New dungeon resets to 4. Used up when it fires. Louder fire: Hex SFX, hotbar pop, Hex mark on the enemy, then strike.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "hex",
