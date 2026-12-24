@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://coy4rxaccl2pk"
-path="res://.godot/imported/sprout_side_f0.png-04d9b5b7c85266ee5038f5fe5f31ef41.ctex"
+uid="uid://d0gp11kphu25s"
+path="res://.godot/imported/sprout_side_f0.png-a3c55543d631b31102f9b1527236a3d6.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/anim/player/sprout_side_f0.png"
-dest_files=["res://.godot/imported/sprout_side_f0.png-04d9b5b7c85266ee5038f5fe5f31ef41.ctex"]
+dest_files=["res://.godot/imported/sprout_side_f0.png-a3c55543d631b31102f9b1527236a3d6.ctex"]
 
 [params]
 

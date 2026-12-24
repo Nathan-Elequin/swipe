@@ -6,14 +6,14 @@
 		"resources": 248.0
 	},
 	"frames": {
-		"max_ms": 0.137,
+		"max_ms": 0.34,
 		"n": 180,
 		"node_budget": 512,
-		"p50_ms": 0.117,
-		"p95_ms": 0.123,
-		"p99_ms": 0.128
+		"p50_ms": 0.128,
+		"p95_ms": 0.134,
+		"p99_ms": 0.26
 	},
-	"generated": "2026-12-24T09:23:37",
+	"generated": "2026-12-24T05:01:18",
 	"godot": {
 		"build": "official",
 		"hash": "ed1daf0bf001b61586d9930840f2f1394092c079",
@@ -27,48 +27,48 @@
 	},
 	"id": "spinheritance-perf-baseline",
 	"memory": {
-		"static_mb": 86.4136524200439,
-		"static_peak_mb": 552.724283218384
+		"static_mb": 87.5170984268188,
+		"static_peak_mb": 554.818234443665
 	},
 	"pass": true,
 	"pipelines": [
 		{
-			"detail": "bytes=395115",
+			"detail": "bytes=407091",
 			"id": "catalog_json",
 			"kind": "data",
-			"ms": 8.253,
+			"ms": 5.927,
 			"ok": true,
 			"path": "res://data/catalog.json"
 		},
 		{
-			"detail": "bytes=274593",
+			"detail": "bytes=284178",
 			"id": "content_board_json",
 			"kind": "data",
-			"ms": 5.095,
+			"ms": 4.93,
 			"ok": true,
 			"path": "res://data/content-board.json"
 		},
 		{
-			"detail": "bytes=22565",
+			"detail": "bytes=24259",
 			"id": "cabin_layout_json",
 			"kind": "data",
-			"ms": 0.504,
+			"ms": 0.505,
 			"ok": true,
 			"path": "res://data/cabin-layout.json"
 		},
 		{
-			"detail": "bytes=293882",
+			"detail": "bytes=305289",
 			"id": "player_copy_json",
 			"kind": "data",
-			"ms": 6.051,
+			"ms": 5.27,
 			"ok": true,
 			"path": "res://data/player-copy.json"
 		},
 		{
-			"detail": "bytes=2711",
+			"detail": "bytes=2809",
 			"id": "campaign_json",
 			"kind": "data",
-			"ms": 0.1,
+			"ms": 0.189,
 			"ok": true,
 			"path": "res://data/campaign.json"
 		},
@@ -76,7 +76,7 @@
 			"detail": "loaded",
 			"id": "dungeon_art_script",
 			"kind": "script",
-			"ms": 23.53,
+			"ms": 16.785,
 			"ok": true,
 			"path": "res://scripts/dungeon_art.gd"
 		},
@@ -84,7 +84,7 @@
 			"detail": "loaded",
 			"id": "home_cabin_script",
 			"kind": "script",
-			"ms": 965.189,
+			"ms": 776.681,
 			"ok": true,
 			"path": "res://scripts/home_cabin.gd"
 		},
@@ -92,12 +92,14 @@
 			"detail": "loaded",
 			"id": "main_script",
 			"kind": "script",
-			"ms": 4194.378,
+			"ms": 3094.727,
 			"ok": true,
 			"path": "res://scripts/main.gd"
 		}
 	],
 	"profile": "desktop",
-	"regression_notes": [],
+	"regression_notes": [
+		"p99_ms regression +80.6% (0.144 → 0.260)"
+	],
 	"violations": []
 }
