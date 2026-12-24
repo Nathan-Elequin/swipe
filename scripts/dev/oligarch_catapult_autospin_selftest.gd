@@ -38,14 +38,21 @@ func _run() -> void:
 		src.find("if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_mark_busy():") >= 0
 	) or failed
 
-	var olig_i: int = src.find("await _apply_oligarch_on_spin()")
+	var olig_i: int = src.find("await _apply_oligarch_on_spin(spin_token)")
+	if olig_i < 0:
+		olig_i = src.find("await _apply_oligarch_on_spin()")
 	failed = _check(failed, "oligarch on spin exists", olig_i >= 0) or failed
+	failed = _check(
+		failed,
+		"oligarch call passes spin_token",
+		src.find("await _apply_oligarch_on_spin(spin_token)") >= 0
+	) or failed
 	if olig_i >= 0:
 		var after: String = src.substr(olig_i, 900)
 		failed = _check(
 			failed,
 			"oligarch catapult unlocks when fight ended",
-			after.find("if phase != \"fighting\":") >= 0
+			after.find("if phase != \"fighting\"") >= 0
 			and after.find("await _unlock_if_fighting()") >= 0
 		) or failed
 
