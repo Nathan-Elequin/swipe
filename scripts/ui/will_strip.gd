@@ -8,6 +8,7 @@ extends Control
 
 const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 const SIZE := Vector2(330, 92)
 const PAPER := Color("e9dcc0")
@@ -82,7 +83,10 @@ func setup() -> void:
 	if ResourceLoader.exists(SEAL):
 		_seal_tex = load(SEAL) as Texture2D
 		_gold_tex = gold_seal()
-	_font = get_theme_default_font()
+	## Nunito for HUD body / labels (Crimson stays on folio document titles only).
+	_font = GAME_FONTS.body_semi()
+	if _font == null:
+		_font = get_theme_default_font()
 
 
 ## The red wax seal, recoloured to gold wax: same shading, no second picture to keep.
