@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "preset": "rock",
+  "frames": 4,
+  "deltas": [
+    [
+      -7,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      9,
+      3
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "out": "tools/studio/reports/anim_chart_rock.png",
+  "matplotlib": true
+}

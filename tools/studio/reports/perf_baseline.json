@@ -1,0 +1,103 @@
+{
+	"counts": {
+		"nodes": 0.0,
+		"objects": 2286.0,
+		"orphans": 514.0,
+		"resources": 248.0
+	},
+	"frames": {
+		"max_ms": 0.137,
+		"n": 180,
+		"node_budget": 512,
+		"p50_ms": 0.117,
+		"p95_ms": 0.123,
+		"p99_ms": 0.128
+	},
+	"generated": "2026-12-24T09:23:37",
+	"godot": {
+		"build": "official",
+		"hash": "ed1daf0bf001b61586d9930840f2f1394092c079",
+		"hex": 263938,
+		"major": 4,
+		"minor": 7,
+		"patch": 2,
+		"status": "stable",
+		"string": "4.7.2-stable (official)",
+		"timestamp": 0
+	},
+	"id": "spinheritance-perf-baseline",
+	"memory": {
+		"static_mb": 86.4136524200439,
+		"static_peak_mb": 552.724283218384
+	},
+	"pass": true,
+	"pipelines": [
+		{
+			"detail": "bytes=395115",
+			"id": "catalog_json",
+			"kind": "data",
+			"ms": 8.253,
+			"ok": true,
+			"path": "res://data/catalog.json"
+		},
+		{
+			"detail": "bytes=274593",
+			"id": "content_board_json",
+			"kind": "data",
+			"ms": 5.095,
+			"ok": true,
+			"path": "res://data/content-board.json"
+		},
+		{
+			"detail": "bytes=22565",
+			"id": "cabin_layout_json",
+			"kind": "data",
+			"ms": 0.504,
+			"ok": true,
+			"path": "res://data/cabin-layout.json"
+		},
+		{
+			"detail": "bytes=293882",
+			"id": "player_copy_json",
+			"kind": "data",
+			"ms": 6.051,
+			"ok": true,
+			"path": "res://data/player-copy.json"
+		},
+		{
+			"detail": "bytes=2711",
+			"id": "campaign_json",
+			"kind": "data",
+			"ms": 0.1,
+			"ok": true,
+			"path": "res://data/campaign.json"
+		},
+		{
+			"detail": "loaded",
+			"id": "dungeon_art_script",
+			"kind": "script",
+			"ms": 23.53,
+			"ok": true,
+			"path": "res://scripts/dungeon_art.gd"
+		},
+		{
+			"detail": "loaded",
+			"id": "home_cabin_script",
+			"kind": "script",
+			"ms": 965.189,
+			"ok": true,
+			"path": "res://scripts/home_cabin.gd"
+		},
+		{
+			"detail": "loaded",
+			"id": "main_script",
+			"kind": "script",
+			"ms": 4194.378,
+			"ok": true,
+			"path": "res://scripts/main.gd"
+		}
+	],
+	"profile": "desktop",
+	"regression_notes": [],
+	"violations": []
+}

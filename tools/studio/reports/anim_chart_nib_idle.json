@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "preset": "nib_idle",
+  "frames": 6,
+  "deltas": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      -1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "out": "tools/studio/reports/anim_chart_nib_idle.png",
+  "matplotlib": true
+}
