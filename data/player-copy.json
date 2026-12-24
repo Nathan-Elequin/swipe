@@ -11358,6 +11358,42 @@
 			"where": "Unlock screen foot when no area remains locked"
 		},
 		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.stirring_next",
+			"text": "Stirring Next",
+			"where": "Portal Ignition biome unlock — forecast strip title"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.stirring_hint",
+			"text": "Threats the Will may reveal next — anywhere in the mountain, not only this place.",
+			"where": "Portal Ignition biome unlock — honest global forecast note"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.stirring_empty",
+			"text": "Nothing stirring yet.",
+			"where": "Portal Ignition when no upcoming unlock-track monsters"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.no_items",
+			"text": "No new heirlooms.",
+			"where": "Unlock 2-panel when this notch has no items"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.no_monsters",
+			"text": "No new threats.",
+			"where": "Unlock 2-panel when this notch has no monsters"
+		},
+
+		{
 			"key": "defeat.feedback.bug",
 			"text": "Report bug",
 			"where": "Wave 2 Batch A"

@@ -23,6 +23,7 @@ func _run() -> void:
 	failed = await _ui_contract(Vector2(1680, 1040)) or failed
 	failed = await _ui_contract(Vector2(1280, 720)) or failed
 	failed = await _ui_contract(Vector2(1920, 1080)) or failed
+	failed = await _portal_ignition() or failed
 	failed = await _force_dismiss() or failed
 	if failed:
 		print("BUCKET_REVEAL_REDESIGN_FAIL")
@@ -67,6 +68,17 @@ func _copy_contract() -> bool:
 	failed = _check(failed, "src.item_card", src.find("_make_item_card") >= 0) or failed
 	failed = _check(failed, "src.force_close", src.find("func force_close(") >= 0) or failed
 	failed = _check(failed, "src.force_continue", src.find("func force_continue(") >= 0) or failed
+	## Visual Picker: Heirloom Trunk + Spotlight Stage + Portal Ignition / Stirring Next.
+	failed = _check(failed, "src.trunk_style", src.find("unlock_reveal_style") >= 0) or failed
+	failed = _check(failed, "src.rarity_badge", src.find("rarity_badge") >= 0) or failed
+	failed = _check(failed, "src.stirring", src.find("Stirring") >= 0 or src.find("stirring") >= 0) or failed
+	failed = _check(failed, "src.portal_mode", src.find("_portal_mode") >= 0) or failed
+	## Player-facing UI must not invent a "Tier" label string in card builders.
+	failed = _check(
+		failed,
+		"src.no_tier_label_literal",
+		src.find("text = \"Tier\"") < 0 and src.find("text=\"Tier\"") < 0
+	) or failed
 	return failed
 
 
@@ -236,7 +248,7 @@ func _ui_contract(vp: Vector2) -> bool:
 		"%s vs %s" % [monster_tiles.size(), foes.size()]
 	) or failed
 
-	## Item tiles: rarity border + fill styling on panel.
+	## Item tiles: rarity border + Common/Uncommon/Rare badge (never "Tier").
 	if not item_tiles.is_empty():
 		var it: Control = item_tiles[0]
 		var panel: PanelContainer = it.get_meta("panel")
@@ -252,11 +264,18 @@ func _ui_contract(vp: Vector2) -> bool:
 			"%s.item.kind_meta" % tag,
 			str(it.get_meta("card_kind", "")) == "item"
 		) or failed
+		var saw_rank := false
+		for lab in _labels_under(panel):
+			var t := str(lab.text)
+			if t in ["Common", "Uncommon", "Rare"]:
+				saw_rank = true
+				failed = _check(failed, "%s.item.no_tier_label" % tag, t.find("Tier") < 0, t) or failed
+		failed = _check(failed, "%s.item.rank_badge" % tag, saw_rank) or failed
 
-	## Monster tiles: taller than items, show HP + Attack.
+	## Monster tiles: taller than items, show HP + Attack + Minion/Elite/Boss badge.
 	if not item_tiles.is_empty() and not monster_tiles.is_empty():
 		var ih: float = (item_tiles[0] as Control).custom_minimum_size.y
-		## Compare against a Tier-1 monster so item cards stay smaller than plaques.
+		## Compare against a Minion so item cards stay smaller than plaques.
 		var t1_h: float = -1.0
 		for mt0 in monster_tiles:
 			if int((mt0 as Control).get_meta("tier", 1)) == 1:
@@ -272,15 +291,11 @@ func _ui_contract(vp: Vector2) -> bool:
 		) or failed
 	var saw_hp := false
 	var saw_atk := false
+	var saw_monster_rank := false
 	for mt in monster_tiles:
 		var stats = (mt as Control).get_meta("stats", null)
 		failed = _check(failed, "%s.monster.has_stats" % tag, stats != null) or failed
 		if stats is Control:
-			for child in _labels_under(stats):
-				var t := str(child.text)
-				if t.is_valid_int() or t == "—":
-					## Presence of numeric labels under stats is enough; HP+ATK both chip.
-					pass
 			## Two chips: heart row + atk row.
 			failed = _check(
 				failed,
@@ -290,7 +305,15 @@ func _ui_contract(vp: Vector2) -> bool:
 			) or failed
 			saw_hp = true
 			saw_atk = true
+		var panel_m = (mt as Control).get_meta("panel", null)
+		if panel_m != null:
+			for lab in _labels_under(panel_m):
+				var rt := str(lab.text)
+				if rt in ["Minion", "Elite", "Boss"]:
+					saw_monster_rank = true
+					failed = _check(failed, "%s.monster.no_tier_label" % tag, rt.find("Tier") < 0, rt) or failed
 	failed = _check(failed, "%s.monster.hp_atk_present" % tag, saw_hp and saw_atk) or failed
+	failed = _check(failed, "%s.monster.rank_badge" % tag, saw_monster_rank) or failed
 
 	## Progressive tier sizing: T1 < T2 < T3 by height and area.
 	failed = _tier_size_pass(failed, tag, monster_tiles) or failed
@@ -441,6 +464,48 @@ func _overlap_pass(failed: bool, tag: String, br, tiles: Array) -> bool:
 		failed = _check(failed, "%s.overlap.none" % tag, true) or failed
 	br.visible = false
 	br.set_process(false)
+	return failed
+
+
+func _portal_ignition() -> bool:
+	var failed := false
+	var host := Control.new()
+	host.size = Vector2(1680, 1040)
+	root.add_child(host)
+	var br = BR.new()
+	host.add_child(br)
+	br.size = Vector2(1680, 1040)
+	var stirring := [
+		{"name": "Witch", "tex": _dot(), "rank": 2, "tier": 2},
+		{"name": "Dragon", "tex": _dot(), "rank": 3, "tier": 3},
+	]
+	br.call("_apply_portal_ctx", {
+		"biome_name": "Cinder Forge",
+		"biome_slug": "cinder",
+		"slug": "cinder",
+		"progress": "0/5",
+		"reminder": "Find 5 unique things.",
+		"stirring": stirring,
+	})
+	failed = _check(failed, "portal.title", str(br._title.text).find("Cinder") >= 0, str(br._title.text)) or failed
+	failed = _check(failed, "portal.mode", br._portal_mode == true) or failed
+	failed = _check(failed, "portal.stirring_visible", br._stirring != null and br._stirring.visible) or failed
+	failed = _check(
+		failed,
+		"portal.stirring_count",
+		br._stirring_row != null and br._stirring_row.get_child_count() == 2,
+		str(br._stirring_row.get_child_count() if br._stirring_row else -1)
+	) or failed
+	## Stirring title must be Nathan's locked phrase.
+	var stir_title := ""
+	if br._stirring != null:
+		for c in br._stirring.get_children():
+			if c is Label and str(c.name) == "StirringTitle":
+				stir_title = str(c.text)
+				break
+	failed = _check(failed, "portal.stirring_title", stir_title.find("Stirring") >= 0, stir_title) or failed
+	host.queue_free()
+	await process_frame
 	return failed
 
 
