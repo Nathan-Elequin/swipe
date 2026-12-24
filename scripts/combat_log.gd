@@ -473,7 +473,8 @@ func _web_safe(t: String) -> String:
 
 func _paint(raw: String) -> String:
 	var t: String = _web_safe(raw.strip_edges())
-	if t == "" or t.find("[color") >= 0:
+	## Already painted (color chip and/or keyword icon). Calling again must be a no-op.
+	if t == "" or t.find("[color") >= 0 or t.find("[img") >= 0 or t.find("[url=kw:") >= 0:
 		return t
 	t = _color_word(t, "ATK", "#E06C75")
 	t = _color_word(t, "BLK", "#6BB3D9")
@@ -508,6 +509,9 @@ func _link_kws(t: String) -> String:
 	var out := t
 	for i in range(hits.size() - 1, -1, -1):
 		var m: RegExMatch = hits[i]
+		## Never rematch stems inside [img]…[/img] paths (kw_attack.png contains "attack").
+		if UX.index_inside_bbcode(t, m.get_start(), m.get_end()):
+			continue
 		var piece: String = m.get_string()
 		var id: String = UX.def_id_of(piece)
 		if id == "" or piece.strip_edges().to_lower() == "any":

@@ -446,7 +446,10 @@ static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool =
 		ink = ALWAYS
 	if paper:
 		ink = paper_ink_for(kid, ink)
-	var word_shown: String = word.strip_edges()
+	## Never let a leaked res:// path become the visible keyword label.
+	var word_shown: String = _plain_chip_word(word, word)
+	if word_shown == "":
+		word_shown = word.strip_edges()
 	## Same bold+color wrap Attack/HP use via chip(); keep ink, drop underline.
 	var word_bb: String = "[color=%s][b]%s[/b][/color]" % [ink, word_shown]
 	var url_id: String = kid if kid != "hp" else "hp"
@@ -468,19 +471,75 @@ static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool =
 	return "[url=kw:%s underline=never]%s[/url]" % [url_id, painted]
 
 
-static func with_def_link(shown: String, piece: String, ink_hex: String = "", paper: bool = false, with_icon: bool = true) -> String:
-	var id: String = def_id_of(piece)
-	if id == "" or shown.find("[url=") >= 0:
-		return shown
-	## When paint already wrapped via chip_bbcode, shown is plain or old chip — rebuild.
+## Recover the human keyword label from a chip or plain token.
+## Strips BBCode tags and any leaked res:// asset paths (from a prior [img] body).
+static func _plain_chip_word(shown: String, piece: String) -> String:
 	var word: String = shown
-	## Strip prior outline/color/bold wrappers to recover the display word.
 	var rx := RegEx.new()
 	if rx.compile("\\[/?[^\\]]+\\]") == OK:
 		word = rx.sub(shown, "", true)
+	if rx.compile("res://\\S+") == OK:
+		word = rx.sub(word, "", true)
+	word = word.replace("\u00A0", " ").strip_edges()
+	while word.find("  ") >= 0:
+		word = word.replace("  ", " ")
 	word = word.strip_edges()
 	if word == "":
 		word = piece.strip_edges()
+	return word
+
+
+## True when [start, end) sits inside a BBCode tag or [img]/[url] body.
+## Painters must skip these spans so a second pass never rematches kw_attack.png.
+static func index_inside_bbcode(t: String, start: int, end: int = -1) -> bool:
+	var stop: int = end if end >= 0 else start
+	if t == "" or start < 0 or start > t.length():
+		return false
+	## Open `[`…`]` tag name/attrs covering this index.
+	var last_open: int = t.rfind("[", start)
+	var last_close: int = t.rfind("]", start)
+	if last_open > last_close:
+		return true
+	## Content of paired tags whose bodies are paths / nested markup.
+	var i: int = 0
+	while i < t.length() and i <= start:
+		if t.substr(i, 1) != "[":
+			i += 1
+			continue
+		var close: int = t.find("]", i)
+		if close < 0:
+			return true
+		var tag: String = t.substr(i + 1, close - i - 1)
+		var name: String = tag.split(" ")[0].split("=")[0].to_lower()
+		if name.begins_with("/"):
+			i = close + 1
+			continue
+		if name == "img" or name == "url":
+			var end_tag: String = "[/%s]" % name
+			var end_at: int = t.findn(end_tag, close + 1)
+			if end_at < 0:
+				## Unclosed content tag — treat the rest as protected.
+				return start >= i
+			var span_end: int = end_at + end_tag.length()
+			if start >= i and stop <= span_end:
+				return true
+			if start >= i and start < span_end:
+				return true
+			i = span_end
+			continue
+		i = close + 1
+	return false
+
+
+static func with_def_link(shown: String, piece: String, ink_hex: String = "", paper: bool = false, with_icon: bool = true) -> String:
+	var id: String = def_id_of(piece)
+	if id == "":
+		return shown
+	## Already a keyword chip (url tip and/or icon). Strictly idempotent — never rebuild.
+	if shown.find("[url=") >= 0 or shown.find("[img=") >= 0:
+		return shown
+	## When paint already wrapped via chip_bbcode, shown is plain or old chip — rebuild.
+	var word: String = _plain_chip_word(shown, piece)
 	var ink: String = ink_hex
 	if ink == "":
 		ink = ALWAYS if id != "unplayable" else UNPLAYABLE
@@ -835,7 +894,8 @@ static func add_keyword_phrases(phrases: Array, gold: String) -> void:
 
 static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A", output_kind: String = "", formula: bool = false, prose: bool = false, keyword_limit: bool = false, keyword_ids: PackedStringArray = PackedStringArray(), keyword_deny: PackedStringArray = PackedStringArray(), paper_inks: bool = false) -> String:
 	var t: String = raw.strip_edges()
-	if t == "" or t.find("[color") >= 0 or t.find("[bgcolor") >= 0:
+	## Already painted (color chip and/or keyword icon). Calling again must be a no-op.
+	if t == "" or t.find("[color") >= 0 or t.find("[bgcolor") >= 0 or t.find("[img") >= 0 or t.find("[url=kw:") >= 0:
 		return raw
 	var gold := "#E8C36A"
 	var hp_c := HP
@@ -900,6 +960,9 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 	var hits: Array = rx.search_all(t)
 	var spans: Array = []
 	for m in hits:
+		## Never rematch stems inside [img]…[/img] paths (kw_attack.png contains "attack").
+		if index_inside_bbcode(t, m.get_start(), m.get_end()):
+			continue
 		spans.append({"a": m.get_start(), "b": m.get_end()})
 	## Glue number+keyword chips ("4 Poison", "Attack 3") only. Never swallow a
 	## following count into a prior keyword ("neighbor 4 Poison" must stay two chips).
