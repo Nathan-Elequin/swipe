@@ -1,11 +1,14 @@
 extends Control
 ## Road-to-cabin wrapper: approach (A1) → ambush (A2) → Yes/Skip overlay (O1).
 ## No Nib portrait or VO. Copy keys: road.caption.* / road.overlay.*.
+## Storybook Framed Vista caption chrome matches the opening cutscene.
 
 signal choice_made(chose_tutorial: bool)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const Storybook := preload("res://scripts/ui/storybook_chrome.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 const PX := 4.0
 const SHAKE_S := 0.55
 ## Auto-advance holds (~40% slower than the original 1.6 / 1.2 / 1.4). Click / Space still skips immediately.
@@ -113,8 +116,19 @@ func _build() -> void:
 	_black.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_black)
+	var matte := PanelContainer.new()
+	matte.name = "StoryMatte"
+	matte.add_theme_stylebox_override("panel", Storybook.matte_style())
+	matte.position = Vector2(Storybook.MATTE_INSET, Storybook.MATTE_INSET)
+	matte.size = Vector2(
+		KIT.ROOM_W - Storybook.MATTE_INSET * 2.0,
+		KIT.ROOM_H - Storybook.MATTE_INSET * 2.0
+	)
+	matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(matte)
 	_frame = KIT.tex_rect("cutscenes/panel_frame.png", KIT.STORY_FRAME_NATIVE, Vector2(336, 196), 4)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.modulate = Color(1.05, 0.98, 0.88, 1.0)
 	add_child(_frame)
 	_panel = TextureRect.new()
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -142,20 +156,21 @@ func _build() -> void:
 	_bar.z_index = 6
 	add_child(_bar)
 	var bar_bg := Panel.new()
+	bar_bg.name = "DialogPanel"
 	bar_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bar_sb := StyleBoxFlat.new()
-	bar_sb.bg_color = Color("16110d")
-	bar_sb.border_color = Color("3a3228")
-	bar_sb.set_border_width_all(2)
-	bar_sb.set_corner_radius_all(4)
-	bar_bg.add_theme_stylebox_override("panel", bar_sb)
+	bar_bg.add_theme_stylebox_override("panel", Storybook.caption_bar_style())
 	_bar.add_child(bar_bg)
-	_caption = KIT.raw_label("", KIT.DIALOG_FONT, KIT.CREAM, true)
+	_caption = KIT.raw_label("", KIT.DIALOG_FONT, Storybook.CAPTION_CREAM, true)
 	_caption.max_lines = 3
 	_caption.min_font_size = 16
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_caption.clip_contents = true
+	GameFonts.dress_body(_caption, KIT.DIALOG_FONT, false)
+	_caption.add_theme_color_override("font_color", Storybook.CAPTION_CREAM)
+	_caption.add_theme_constant_override("outline_size", 3)
+	_caption.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_bar.add_child(_caption)
 	## Opaque parchment panel behind the choice question (Cause 6 — no bare text over busy art).
 	_title_panel = KIT.nine("ui/dialog_box_9.png", Vector2(KIT.BUBBLE_PATCH_NATIVE, KIT.BUBBLE_PATCH_NATIVE))

@@ -1,5 +1,6 @@
 extends SceneTree
 ## Headless checks for intro_frame still behind title SubViewport preview.
+## Also asserts Storybook Framed Vista chrome on the live TitlePreview instance.
 ## Run: godot --headless --path . --script res://scripts/dev/title_intro_frame_selftest.gd
 
 
@@ -7,6 +8,7 @@ const OK_MARK := "TITLE_INTRO_FRAME_OK"
 const FAIL_MARK := "TITLE_INTRO_FRAME_FAIL"
 const INTRO := preload("res://scripts/playtest_intro.gd")
 const FRAME_PATH := "res://assets/ui/title/intro/intro_frame.png"
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 
 func _init() -> void:
@@ -109,6 +111,24 @@ func _check_intro_scene(rows: Array, failed: bool) -> bool:
 	var title: Node = intro.find_child("TitlePreview", true, false)
 	var preview_ok := title != null and bool(title.get("preview_mode"))
 	failed = _check(rows, failed, "subviewport.preview_mode", preview_ok, "") or failed
+	## Storybook Framed Vista on the embedded title preview.
+	if title != null:
+		failed = _check(rows, failed, "storybook.matte",
+			title.find_child("StoryMatte", true, false) != null, "") or failed
+		failed = _check(rows, failed, "storybook.vista",
+			title.find_child("VistaFrame", true, false) != null, "") or failed
+		var tw: Label = title.find_child("TitleWord", true, false) as Label
+		failed = _check(rows, failed, "storybook.title_label", tw != null, "") or failed
+		if tw != null:
+			failed = _check(rows, failed, "storybook.title_text",
+				tw.text.find("Spinheritance") >= 0, tw.text) or failed
+			var tf: Font = tw.get_theme_font("font")
+			var crimson_ok := tf != null and (
+				tf == GameFonts.card_title()
+				or str(tf.resource_path).find("CrimsonPro-Bold") >= 0
+			)
+			failed = _check(rows, failed, "storybook.title_crimson", crimson_ok,
+				str(tf.resource_path if tf else "")) or failed
 
 	var host_tr: TextureRect = intro.find_child("IntroPreviewHost", true, false) as TextureRect
 	failed = _check(rows, failed, "subviewport.host", host_tr != null, "") or failed

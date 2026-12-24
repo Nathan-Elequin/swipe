@@ -1,5 +1,7 @@
 extends Control
-## Living trophy room title (SCREEN-title.md). Visual API only — Spin owns flow.
+## Storybook Framed Vista title (Visual Picker Option A, locked Dec 24 2026).
+## Ornate warm storybook matte + living vista + Crimson "Spinheritance" + parchment/gilt
+## button stack. Visual API only — Spin owns flow / saves / cutscene triggers.
 
 signal option_focused(id: StringName)
 signal option_activated(id: StringName)
@@ -11,6 +13,7 @@ const PRESENTERS := preload("res://scripts/ui/title_presenters.gd")
 const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CREDITS_CARD := preload("res://scripts/ui/credits_card.gd")
+const Storybook := preload("res://scripts/ui/storybook_chrome.gd")
 const PRESENT_FRAME_COUNT := 6
 
 const FONT_TITLE := "res://assets/ui/fonts/Nunito-Bold.ttf"
@@ -38,7 +41,7 @@ var _pcts: Array = []
 var _names: Array = []
 var _twinkles: Array = [] ## per-window Array of Sprite2D
 var _emblems: Array = [] ## per-window AnimatedSprite2D (or null)
-var _title_word: TextureRect ## Wave 1.5 wheel-in-p logo
+var _title_word: Label ## Storybook: Crimson Pro "Spinheritance" key title
 var _menu: Control
 var _rows: Array = [] ## {id, row, tag, presenter, idle_frames, present_frames}
 var _preview_bg: TextureRect
@@ -68,6 +71,9 @@ var _option_ids: Array[StringName] = []
 var _built: bool = false
 var _press: Label ## teaser compat (hidden by default)
 var _title_entrance_done: bool = false
+var _vista_host: Control ## Clipped living vista inside the storybook frame
+var _vista_frame: Control
+var _story_matte: PanelContainer
 
 
 func _ready() -> void:
@@ -225,6 +231,7 @@ func _apply_settings_plaque() -> void:
 
 func _build() -> void:
 	_built = true
+	_add_storybook_shell()
 	_add_backdrop()
 	_add_board()
 	_add_board_labels()
@@ -244,6 +251,51 @@ func _build() -> void:
 	add_child(_press)
 
 
+## Option A shell: warm ground + storybook matte + gilt-framed vista port.
+func _add_storybook_shell() -> void:
+	var ground := ColorRect.new()
+	ground.name = "StoryGround"
+	ground.color = Storybook.GROUND
+	ground.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ground)
+
+	_story_matte = PanelContainer.new()
+	_story_matte.name = "StoryMatte"
+	_story_matte.add_theme_stylebox_override("panel", Storybook.matte_style())
+	_story_matte.position = Vector2(Storybook.MATTE_INSET, Storybook.MATTE_INSET)
+	_story_matte.size = Vector2(
+		Storybook.DESIGN.x - Storybook.MATTE_INSET * 2.0,
+		Storybook.DESIGN.y - Storybook.MATTE_INSET * 2.0
+	)
+	_story_matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_story_matte)
+
+	_vista_frame = Control.new()
+	_vista_frame.name = "VistaFrame"
+	_vista_frame.position = Storybook.VISTA_RECT.position
+	_vista_frame.size = Storybook.VISTA_RECT.size
+	_vista_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_vista_frame)
+
+	var chrome := Panel.new()
+	chrome.name = "VistaChrome"
+	chrome.add_theme_stylebox_override("panel", Storybook.vista_frame_style())
+	chrome.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vista_frame.add_child(chrome)
+
+	## Inset by the gilt lip so the living plate sits inside the ornate frame.
+	const LIP := 10.0
+	_vista_host = Control.new()
+	_vista_host.name = "VistaHost"
+	_vista_host.position = Vector2(LIP, LIP)
+	_vista_host.size = Storybook.VISTA_RECT.size - Vector2(LIP * 2.0, LIP * 2.0)
+	_vista_host.clip_contents = true
+	_vista_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vista_frame.add_child(_vista_host)
+
+
 func _tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path) as Texture2D
@@ -257,16 +309,18 @@ func _font(path: String) -> Font:
 
 
 func _add_backdrop() -> void:
-	## Wave 1.5 night Kettle Hill plate (1680×1040). Settings screen keeps its own backdrop.
+	## Living vista fills the storybook window (Kettle Hill plate). Settings keeps its own.
+	var host: Control = _vista_host if _vista_host != null else self
 	var bg := TextureRect.new()
 	bg.name = "Backdrop"
 	bg.texture = _tex("res://assets/ui/title/bg_title_kettle_hill.png")
 	bg.texture_filter = TEXTURE_FILTER_NEAREST
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP
+	## Cover the vista window; nearest keep-aspect-covered would letterbox — scale fills.
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	host.add_child(bg)
 	## Biome preview layers sit under the dim so the strip click can cross-dissolve.
 	_preview_bg = TextureRect.new()
 	_preview_bg.name = "BiomePreviewA"
@@ -276,7 +330,7 @@ func _add_backdrop() -> void:
 	_preview_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_preview_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_bg.modulate.a = 0.0
-	add_child(_preview_bg)
+	host.add_child(_preview_bg)
 	_preview_bg_next = TextureRect.new()
 	_preview_bg_next.name = "BiomePreviewB"
 	_preview_bg_next.texture_filter = TEXTURE_FILTER_NEAREST
@@ -285,26 +339,28 @@ func _add_backdrop() -> void:
 	_preview_bg_next.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_preview_bg_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_bg_next.modulate.a = 0.0
-	add_child(_preview_bg_next)
+	host.add_child(_preview_bg_next)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	## Light scrim only — night scene already reads dark; old ~52% muddied it.
 	dim.color = Color(0.043, 0.035, 0.031, 0.08)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
+	host.add_child(dim)
 
 
 func _add_board() -> void:
 	_board = Control.new()
 	_board.name = "TitleBoard"
-	## Wave 2: much larger strip, slightly translucent so the cabin shows through.
-	_board.position = Vector2(40, 150)
+	## Storybook: biome strip sits inside the living vista (lower-left), translucent so
+	## the framed hill still reads. Scale tuned for the 1120×700 vista window.
+	_board.position = Vector2(24, 220)
 	_board.size = Vector2(332, 194)
-	_board.scale = Vector2(2.55, 2.55)
-	_board.modulate = Color(1, 1, 1, 0.82)
+	_board.scale = Vector2(2.05, 2.05)
+	_board.modulate = Color(1, 1, 1, 0.86)
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_board)
+	var host: Control = _vista_host if _vista_host != null else self
+	host.add_child(_board)
 
 	for i in range(5):
 		var win := Control.new()
@@ -396,8 +452,12 @@ func _add_board_labels() -> void:
 	labels.name = "BoardLabels"
 	labels.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Labels stay in screen space (not scaled with TitleBoard) so Nunito stays crisp.
 	add_child(labels)
 	var font_semi := _font(FONT_SEMI)
+	## Board lives inside VistaHost (VistaFrame + 10px lip) at local (24, 220) ×2.05.
+	var board_screen := Storybook.VISTA_RECT.position + Vector2(10, 10) + Vector2(24, 220)
+	var board_scale := 2.05
 	for i in range(5):
 		## Pct_* kept for selftests; Wave 2 hides pips under each biome logo.
 		var pct := Label.new()
@@ -414,13 +474,12 @@ func _add_board_labels() -> void:
 		labels.add_child(pip_host)
 		_pip_hosts.append(pip_host)
 
-		## Wave 2: biome title lives INSIDE its column (not below the frame).
-		## Board at (40,150) ×2.55; window local (12+63i, 22) size 56×154 → name near bottom of pane.
+		## Biome title near the bottom of each pane (screen-space, not inside scaled board).
 		var nm := Label.new()
 		nm.name = "Name_%d" % i
-		var col_x: float = 40.0 + (12.0 + 63.0 * float(i)) * 2.55
-		var col_w: float = 56.0 * 2.55
-		nm.position = Vector2(col_x - 8.0, 150.0 + (22.0 + 118.0) * 2.55)
+		var col_x: float = board_screen.x + (12.0 + 63.0 * float(i)) * board_scale
+		var col_w: float = 56.0 * board_scale
+		nm.position = Vector2(col_x - 8.0, board_screen.y + (22.0 + 118.0) * board_scale)
 		nm.size = Vector2(col_w + 16.0, 28)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -437,16 +496,26 @@ func _add_board_labels() -> void:
 
 
 func _add_title_word() -> void:
-	## Wheel-in-"p" Spinheritance logo (720×152), centered on 1680 (x=840), above biome board.
-	_title_word = TextureRect.new()
+	## Storybook key title: crisp Crimson Pro "Spinheritance" above the framed vista.
+	## Never "Swipe" / "boss-rush". Copy key title.overlay resolves to {game_title}.
+	_title_word = Label.new()
 	_title_word.name = "TitleWord"
-	_title_word.texture = _tex("res://assets/ui/title/logo_spinheritance_wheel.png")
-	_title_word.texture_filter = TEXTURE_FILTER_NEAREST
-	_title_word.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_title_word.stretch_mode = TextureRect.STRETCH_KEEP
-	_title_word.position = Vector2(480, 22) ## center x = 840
-	_title_word.size = Vector2(720, 152)
+	_title_word.position = Storybook.TITLE_RECT.position
+	_title_word.size = Storybook.TITLE_RECT.size
+	_title_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_word.pivot_offset = _title_word.size * 0.5
+	var title_txt := COPY.text("title.overlay", "Spinheritance")
+	## Guard against leftover internal names in copy fallbacks.
+	if title_txt.strip_edges() == "" or title_txt.to_lower().find("swipe") >= 0 or title_txt.to_lower().find("boss-rush") >= 0:
+		title_txt = "Spinheritance"
+	_title_word.text = title_txt
+	Storybook.dress_game_title(_title_word, Storybook.TITLE_FONT_PX)
+	## Lock the storybook title slot so font metrics cannot grow the Label past TITLE_RECT.
+	_title_word.custom_minimum_size = Storybook.TITLE_RECT.size
+	_title_word.size = Storybook.TITLE_RECT.size
+	_title_word.clip_text = true
 	_title_word.pivot_offset = _title_word.size * 0.5
 	add_child(_title_word)
 	call_deferred("_play_title_word_life")
@@ -455,8 +524,9 @@ func _add_title_word() -> void:
 func _add_menu() -> void:
 	_menu = Control.new()
 	_menu.name = "Menu"
-	_menu.position = Vector2(1000, 300)
-	_menu.size = Vector2(560, 328)
+	## Parchment / gilt stack on the right matte so the framed vista breathes.
+	_menu.position = Storybook.MENU_RECT.position
+	_menu.size = Storybook.MENU_RECT.size
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu)
 	## Title rows stay goblin / gargoyle / lich (biome defaults for b1 / b2 / b5).
@@ -465,19 +535,20 @@ func _add_menu() -> void:
 		{"idle": PRESENTERS.for_biome("crystal"), "present": PRESENTERS.for_biome("crystal"), "native": 48},
 		{"idle": PRESENTERS.for_biome("shadow"), "present": PRESENTERS.for_biome("shadow"), "native": 64},
 	]
+	var row_pitch: float = Storybook.MENU_ROW_H + Storybook.MENU_ROW_GAP
 	for i in range(3):
 		var row := Control.new()
 		row.name = "Row_%d" % i
-		row.position = Vector2(0, 124 * i)
-		row.size = Vector2(560, 80)
+		row.position = Vector2(0, row_pitch * float(i))
+		row.size = Vector2(Storybook.MENU_RECT.size.x, Storybook.MENU_ROW_H)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_menu.add_child(row)
 
 		var spr := AnimatedSprite2D.new()
 		spr.name = "Presenter"
 		spr.centered = true
-		spr.position = Vector2(40, 40)
-		spr.scale = Vector2(2, 2)
+		spr.position = Vector2(36, Storybook.MENU_ROW_H * 0.5)
+		spr.scale = Vector2(1.75, 1.75)
 		spr.texture_filter = TEXTURE_FILTER_NEAREST
 		var frames := _make_presenter_frames(presenters[i])
 		spr.sprite_frames = frames
@@ -486,41 +557,29 @@ func _add_menu() -> void:
 		spr.pause()
 		row.add_child(spr)
 
-		var tag := KIT.choice_tag("title.menu.settings", Vector2(110, 20))
+		## Plain Button (not choice_tag wood) — parchment / gilt storybook chrome.
+		var tag := Button.new()
 		tag.name = "Tag"
-		tag.position = Vector2(110, 0)
+		tag.text = COPY.text("title.menu.settings", "")
+		tag.position = Vector2(72, (Storybook.MENU_ROW_H - Storybook.TAG_SIZE.y) * 0.5)
+		tag.size = Storybook.TAG_SIZE
+		tag.custom_minimum_size = Storybook.TAG_SIZE
 		tag.focus_mode = Control.FOCUS_ALL
-		## Wave 2 Priority 1: primary title buttons use GameFonts Nunito Bold (sans).
-		## FitButton strips one-off overrides in _ready — re-apply after add_child + mark keep.
 		tag.set_meta("keep_font_override", true)
-		tag.add_theme_font_override("font", GameFonts.display())
-		## Larger, higher-contrast title menu tags (Batch 4 B1-19).
-		tag.add_theme_font_size_override("font_size", 28)
-		if "max_font_size" in tag:
-			tag.max_font_size = 28
-			tag.min_font_size = 20
-		tag.add_theme_color_override("font_color", INK)
-		tag.add_theme_color_override("font_hover_color", INK)
-		tag.add_theme_color_override("font_pressed_color", INK)
-		tag.add_theme_color_override("font_shadow_color", Color(0.06, 0.04, 0.03, 0.55))
-		tag.add_theme_constant_override("shadow_offset_x", 0)
-		tag.add_theme_constant_override("shadow_offset_y", 3)
+		Storybook.dress_parchment_button(tag, 26)
 		tag.pressed.connect(_on_tag_pressed.bind(i))
 		tag.focus_entered.connect(_on_row_focus.bind(i, true))
 		tag.mouse_entered.connect(_on_row_focus.bind(i, true))
 		tag.mouse_exited.connect(_on_row_focus.bind(i, false))
 		row.add_child(tag)
-		## FitButton._ready already ran (or will) and may have cleared the font — restore Nunito.
-		tag.add_theme_font_override("font", GameFonts.display())
-		tag.set_meta("keep_font_override", true)
 
 		_rows.append({
 			"id": &"settings",
 			"row": row,
 			"tag": tag,
 			"presenter": spr,
-			"base_tag_y": 0.0,
-			"base_pres_x": 40.0,
+			"base_tag_y": tag.position.y,
+			"base_pres_x": 36.0,
 		})
 
 
@@ -571,12 +630,15 @@ func _configure_row(i: int, id: StringName) -> void:
 
 
 func _add_start_over() -> void:
+	## Quiet links under the parchment stack on the right matte.
+	var link_x := Storybook.MENU_RECT.position.x + 40.0
+	var link_y := Storybook.MENU_RECT.position.y + Storybook.MENU_RECT.size.y + 12.0
 	_start_over = Button.new()
 	_start_over.name = "StartOver"
 	_start_over.flat = true
 	_start_over.focus_mode = Control.FOCUS_ALL
-	_start_over.position = Vector2(1210, 698)
-	_start_over.size = Vector2(240, 30)
+	_start_over.position = Vector2(link_x, link_y)
+	_start_over.size = Vector2(280, 30)
 	_start_over.add_theme_font_override("font", _font(FONT_REG))
 	LEG.dress_hub_link(_start_over)
 	_start_over.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -600,8 +662,8 @@ func _add_start_over() -> void:
 	_start_underline = ColorRect.new()
 	_start_underline.name = "StartOverUnderline"
 	_start_underline.color = CREAM
-	_start_underline.position = Vector2(1210, 724)
-	_start_underline.size = Vector2(240, 2)
+	_start_underline.position = Vector2(link_x, link_y + 26.0)
+	_start_underline.size = Vector2(280, 2)
 	_start_underline.visible = false
 	_start_underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_start_underline)
@@ -609,12 +671,14 @@ func _add_start_over() -> void:
 
 ## Same quiet link style as Start over, one line below it.
 func _add_replay_tutorial() -> void:
+	var link_x := Storybook.MENU_RECT.position.x + 40.0
+	var link_y := Storybook.MENU_RECT.position.y + Storybook.MENU_RECT.size.y + 48.0
 	_replay_tut = Button.new()
 	_replay_tut.name = "ReplayTutorial"
 	_replay_tut.flat = true
 	_replay_tut.focus_mode = Control.FOCUS_ALL
-	_replay_tut.position = Vector2(1210, 736)
-	_replay_tut.size = Vector2(240, 30)
+	_replay_tut.position = Vector2(link_x, link_y)
+	_replay_tut.size = Vector2(280, 30)
 	_replay_tut.add_theme_font_override("font", _font(FONT_REG))
 	LEG.dress_hub_link(_replay_tut)
 	_replay_tut.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -641,19 +705,21 @@ func _add_replay_tutorial() -> void:
 	_replay_underline = ColorRect.new()
 	_replay_underline.name = "ReplayTutorialUnderline"
 	_replay_underline.color = CREAM
-	_replay_underline.position = Vector2(1210, 758)
-	_replay_underline.size = Vector2(240, 1)
+	_replay_underline.position = Vector2(link_x, link_y + 26.0)
+	_replay_underline.size = Vector2(280, 1)
 	_replay_underline.visible = false
 	_replay_underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_replay_underline)
-## Credits sit in the bottom-left corner, open to everyone from the first visit.
+
+
+## Credits on the lower right matte under the button stack.
 func _add_credits_link() -> void:
 	_credits_link = Button.new()
 	_credits_link.name = "CreditsLink"
 	_credits_link.flat = true
 	_credits_link.focus_mode = Control.FOCUS_ALL
-	_credits_link.position = Vector2(32, 994)
-	_credits_link.size = Vector2(180, 32)
+	_credits_link.position = Vector2(Storybook.MENU_RECT.position.x + 40.0, 960)
+	_credits_link.size = Vector2(280, 32)
 	_credits_link.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_credits_link.add_theme_font_override("font", _font(FONT_REG))
 	LEG.dress_hub_link(_credits_link)
@@ -677,14 +743,13 @@ func open_credits() -> void:
 
 
 func _add_nib() -> void:
-	_nib_base_y = 624.0
-	## Warm halo behind the lantern. Full-screen vignette_lamp does not line up with
-	## the MJ title plate lamp crop, so use a local additive-tint ColorRect.
+	## Lantern Nib sits on the lower matte beside the framed vista (not over the hill).
+	_nib_base_y = 780.0
 	var halo := ColorRect.new()
 	halo.name = "NibHalo"
 	halo.color = Color(0.91, 0.76, 0.42, 0.22) ## e8c36a @ 0.22
-	halo.position = Vector2(620, 690)
-	halo.size = Vector2(160, 160)
+	halo.position = Vector2(900, 840)
+	halo.size = Vector2(140, 140)
 	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	halo.z_index = 0
 	add_child(halo)
@@ -695,8 +760,8 @@ func _add_nib() -> void:
 	_nib.texture_filter = TEXTURE_FILTER_NEAREST
 	_nib.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_nib.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_nib.position = Vector2(560, _nib_base_y)
-	_nib.size = Vector2(274, 274)
+	_nib.position = Vector2(860, _nib_base_y)
+	_nib.size = Vector2(220, 220)
 	_nib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_nib.z_index = 1
 	add_child(_nib)
@@ -1193,26 +1258,26 @@ func _set_twinkles(i: int, on: bool) -> void:
 func _play_title_word_life() -> void:
 	if _title_word == null or not is_instance_valid(_title_word):
 		return
-	const TITLE_Y := 22.0
+	var title_y: float = Storybook.TITLE_RECT.position.y
 	if preview_mode:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = TITLE_Y
+		_title_word.position.y = title_y
 		_title_word.scale = Vector2.ONE
 		return
 	_title_word.pivot_offset = _title_word.size * 0.5
 	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = TITLE_Y
+		_title_word.position.y = title_y
 		_title_word.scale = Vector2.ONE
 		_title_entrance_done = true
 		return
 	if not _title_entrance_done:
 		_title_word.modulate.a = 0.0
-		_title_word.position.y = TITLE_Y - 24.0
+		_title_word.position.y = title_y - 24.0
 		var tw := JuiceUi.process_tween(self)
 		if tw != null:
 			tw.set_parallel(true)
-			tw.tween_property(_title_word, "position:y", TITLE_Y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_title_word, "position:y", title_y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(_title_word, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.finished.connect(func() -> void:
 				_title_entrance_done = true
@@ -1287,7 +1352,7 @@ func _apply_preview_mode() -> void:
 	_nib_halo_tw = null
 	if _title_word:
 		_title_word.modulate.a = 1.0
-		_title_word.position.y = 22.0
+		_title_word.position.y = Storybook.TITLE_RECT.position.y
 		_title_word.scale = Vector2.ONE
 	if _nib:
 		_nib.position.y = _nib_base_y

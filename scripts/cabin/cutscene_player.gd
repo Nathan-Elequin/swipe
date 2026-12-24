@@ -1,11 +1,15 @@
 extends Control
 ## Intro and ending player. Key-ring panel uses the same frame. Copy keys only.
+## Storybook Framed Vista (Visual Picker Option A): matching gilt matte / parchment
+## caption chrome + Nunito captions. Triggers and panel order unchanged.
 
 signal finished(skipped: bool)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const TEXT_RESERVE := preload("res://scripts/ui/text_reserve.gd")
 const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
+const Storybook := preload("res://scripts/ui/storybook_chrome.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 const PX := 4.0
 const CPS := 40.0
 const COMFORT := preload("res://scripts/comfort.gd")
@@ -176,8 +180,22 @@ func _build() -> void:
 	_black.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_black)
+	## Warm storybook matte behind the existing panel_frame art (matching title chrome).
+	var matte := PanelContainer.new()
+	matte.name = "StoryMatte"
+	matte.add_theme_stylebox_override("panel", Storybook.matte_style())
+	matte.position = Vector2(Storybook.MATTE_INSET, Storybook.MATTE_INSET)
+	matte.size = Vector2(
+		KIT.ROOM_W - Storybook.MATTE_INSET * 2.0,
+		KIT.ROOM_H - Storybook.MATTE_INSET * 2.0
+	)
+	matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	matte.z_index = 0
+	add_child(matte)
 	_frame = KIT.tex_rect("cutscenes/panel_frame.png", KIT.STORY_FRAME_NATIVE, Vector2(336, 196), 4)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Gilt lip via modulate so the shipped frame art picks up storybook warmth.
+	_frame.modulate = Color(1.05, 0.98, 0.88, 1.0)
 	add_child(_frame)
 	_panel_a = TextureRect.new()
 	_panel_a.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -242,12 +260,8 @@ func _build() -> void:
 	_bar_bg.name = "DialogPanel"
 	_bar_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bar_sb := StyleBoxFlat.new()
-	bar_sb.bg_color = Color("16110d")
-	bar_sb.border_color = Color("3a3228")
-	bar_sb.set_border_width_all(2)
-	bar_sb.set_corner_radius_all(4)
-	_bar_bg.add_theme_stylebox_override("panel", bar_sb)
+	## Storybook Framed Vista: gilt parchment caption plate (matching title chrome).
+	_bar_bg.add_theme_stylebox_override("panel", Storybook.caption_bar_style())
 	_bar.add_child(_bar_bg)
 	_bust = TextureRect.new()
 	_bust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -257,19 +271,15 @@ func _build() -> void:
 	_bust.visible = false
 	_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_bust)
-	## Wave 2: RichTextLabel so Bartleby Snatchwick can be bold + gold; ~4 thickened lines.
+	## Nunito captions, cream on dark gilt plate, clipped — zero overflow into the frame.
 	_caption = RichTextLabel.new()
 	_caption.name = "Caption"
 	_caption.bbcode_enabled = true
 	_caption.fit_content = false
 	_caption.scroll_active = false
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_caption.add_theme_color_override("default_color", KIT.CREAM)
-	_caption.add_theme_font_size_override("normal_font_size", KIT.DIALOG_FONT)
-	_caption.add_theme_font_size_override("bold_font_size", KIT.DIALOG_FONT)
-	_caption.add_theme_constant_override("outline_size", 2)
-	_caption.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Storybook.dress_caption(_caption, KIT.DIALOG_FONT)
 	_bar.add_child(_caption)
 	## Floating Space prompt (existing tutorial.space_hint). Blink alone is not enough.
 	_next = KIT.label("tutorial.space_hint", 22, Color("fff6df"))
@@ -278,6 +288,7 @@ func _build() -> void:
 	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_next.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_next.visible = false
+	GameFonts.dress_body(_next, 22, true)
 	_bar.add_child(_next)
 	_layout_dialog()
 	_deed = KIT.label("ending.deed", 34, KIT.INK)
@@ -289,26 +300,18 @@ func _build() -> void:
 	add_child(_deed)
 	_skip = Button.new()
 	_skip.text = KIT.copy_text("intro.skip")
-	_skip.flat = true
-	_skip.size = KIT.pt(24, 14)
-	_skip.position = Vector2(KIT.ROOM_W - 32.0 - _skip.size.x, KIT.STORY_CHROME_TOP)
-	_skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_skip.add_theme_font_size_override("font_size", 20)
-	_skip.add_theme_color_override("font_color", KIT.MUTED)
-	_skip.add_theme_color_override("font_hover_color", KIT.CREAM)
+	_skip.size = KIT.pt(28, 14)
+	_skip.position = Vector2(KIT.ROOM_W - 40.0 - _skip.size.x, KIT.STORY_CHROME_TOP)
 	_skip.z_index = 7
 	_skip.mouse_filter = Control.MOUSE_FILTER_STOP
+	Storybook.dress_parchment_button(_skip, 18)
 	_skip.pressed.connect(skip)
 	add_child(_skip)
 	_autoplay = Button.new()
-	_autoplay.flat = true
-	_autoplay.size = KIT.pt(48, 14)
-	_autoplay.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_autoplay.add_theme_font_size_override("font_size", 20)
-	_autoplay.add_theme_color_override("font_color", KIT.MUTED)
-	_autoplay.add_theme_color_override("font_hover_color", KIT.CREAM)
+	_autoplay.size = KIT.pt(52, 14)
 	_autoplay.z_index = 7
 	_autoplay.mouse_filter = Control.MOUSE_FILTER_STOP
+	Storybook.dress_parchment_button(_autoplay, 18)
 	_autoplay.pressed.connect(_toggle_autoplay)
 	add_child(_autoplay)
 	_hold_skip = HOLD_SKIP.new()
@@ -347,8 +350,9 @@ func _layout_dialog() -> void:
 	var text_h := inner.size.y - prompt_h - gap
 	_caption.position = Vector2(text_x, inner.position.y)
 	_caption.size = Vector2(text_w, maxf(8.0, text_h))
-	_caption.add_theme_font_size_override("normal_font_size", KIT.DIALOG_FONT)
-	_caption.add_theme_font_size_override("bold_font_size", KIT.DIALOG_FONT)
+	## Re-assert Nunito + contrast after layout (Fit paths may clear overrides).
+	Storybook.dress_caption(_caption, KIT.DIALOG_FONT)
+	_caption.clip_contents = true
 	var next_w := minf(520.0, maxf(220.0, text_w))
 	_next.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_caption.set_anchors_preset(Control.PRESET_TOP_LEFT)
