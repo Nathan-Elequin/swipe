@@ -7502,13 +7502,21 @@ func _toss_pick_mode() -> bool:
 	if pending_feed.is_empty():
 		return false
 	var kind: String = str(pending_feed.get("kind", ""))
-	## Merchant upgrade keeps its own gold offer glow. Barkeep toast uses the same
+	## Merchant / Oligarch upgrade keeps its own gold offer glow. Barkeep toast uses the same
 	## Hired Hand CHOICE / toss-pick language (cyan double-ring + dim non-picks).
-	return kind != "upgrade"
+	return kind != "upgrade" and kind != "oligarch_upgrade"
 
 
 func _merchant_upgrade_open() -> bool:
-	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "upgrade"
+	## Shared green upgrade plates for Merchant and Oligarch Wealth Tax enter swaps.
+	if pending_feed.is_empty():
+		return false
+	var kind: String = str(pending_feed.get("kind", ""))
+	return kind == "upgrade" or kind == "oligarch_upgrade"
+
+
+func _oligarch_upgrade_open() -> bool:
+	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "oligarch_upgrade"
 
 
 func _barkeep_toast_open() -> bool:
@@ -16163,9 +16171,8 @@ func _on_spin() -> void:
 	## Boulder already resolved after Hex (Wave 2). Oligarch next.
 	if phase == "fighting" and not skip_oligarch_tax and _spin_gen == spin_token:
 		await _apply_oligarch_on_spin(spin_token)
-	## Wealth Tax Catapult (or any forced item that ends the fight) must hand
-	## off like a player Catapult: fill holes and auto-spin. Do not fall into
-	## Imp / echo with facing_index already cleared.
+	## If On Spin (or a nested resolve) already ended the fight, hand off
+	## cleanly: do not fall into Imp / echo with facing_index already cleared.
 	if phase != "fighting" or _spin_gen != spin_token:
 		_undo_arm()
 		_spin_inflight = false
@@ -23602,10 +23609,14 @@ func _pulse_moves_ui(wiping: bool = false) -> void:
 
 
 func _maybe_oligarch_spawn(index: int) -> void:
+	## Wealth Tax On Enter (Dec 24, 2026): swap up to 2 Items for higher rarity
+	## (Merchant ladder). Flag name stays oligarch_gifted so old saves/snaps still skip.
 	if index < 0 or index >= wheel.size():
 		return
 	var m: Dictionary = wheel[index]
 	if str(m.get("card_id", "")) != "oligarch":
+		return
+	if int(m.get("hp", 0)) <= 0:
 		return
 	if _is_silenced(m):
 		return
@@ -23613,25 +23624,52 @@ func _maybe_oligarch_spawn(index: int) -> void:
 		return
 	m["oligarch_gifted"] = true
 	wheel[index] = m
-	_speech_from_index = index
-	_cube_line = "Here, I bought you something nice"
-	_refresh()
 	_sfx_ability("oligarch")
-	var pool: Array = _oligarch_gift_pool()
-	_rng_shuffle(pool)
-	var n: int = mini(2, pool.size())
-	for i in range(n):
-		if _hand_cannot_admit():
-			_log("discard", "gift — hand full")
-			break
-		await _oligarch_deliver_item(str(pool[i]), index)
-	## Hold through gift (or blocked hand) so the line is readable — never clear on frame 0.
-	await _await_enter_speech_hold()
+	var ids: Array = _merchant_legal_uids()
+	if ids.is_empty():
+		_log("on_draft", "Oligarch: no items to swap")
+		return
+	var need: int = mini(2, ids.size())
+	await _announce_slice(index, Vector2.INF, false, true)
+	if int(wheel[index].get("hp", 0)) <= 0 or _is_silenced(wheel[index]):
+		return
+	pending_feed = {"uids": ids.duplicate(), "kind": "oligarch_upgrade", "need": need}
+	_cube_line = _oligarch_upgrade_banner(need)
+	_log("on_draft", "Oligarch offers %d upgrade(s)" % need)
+	if sfx:
+		sfx.play("question", -8.0)
+		sfx.play("pluck", -10.0)
+	_refresh()
+	_sync_hub_cue()
+	await _wait_oligarch_upgrade()
 	_cube_line = ""
 	_speech_from_index = -1
 	if speech_box:
 		speech_box.hide_speech()
 	_refresh()
+
+
+func _oligarch_upgrade_banner(need: int) -> String:
+	if need <= 1:
+		return "Oligarch: Pick 1 item to swap for a higher rarity."
+	return "Oligarch: Pick 2 items to swap for a higher rarity."
+
+
+func _wait_oligarch_upgrade() -> void:
+	## Block until Wealth Tax enter swaps finish (or pending is cleared by Undo / silence).
+	while is_instance_valid(self) and _oligarch_upgrade_open():
+		## Headless / logic QA: auto-pick the first legal uid so enter tests do not hang.
+		if logic_qa != null and bool(logic_qa.busy):
+			var uids: Array = pending_feed.get("uids", [])
+			if not uids.is_empty():
+				await _oligarch_upgrade_pick(int(uids[0]))
+				continue
+			pending_feed = {}
+			_cube_line = ""
+			break
+		if get_tree() == null:
+			break
+		await get_tree().process_frame
 
 
 func _maybe_brainiac_spawn(index: int) -> void:
@@ -24122,6 +24160,8 @@ func _play_big_boulder_sky_drop(it: Dictionary, target: int) -> void:
 
 
 func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
+	## Wealth Tax On Spin (Dec 24, 2026): Petrify everything but the rarest
+	## currently playable Items. Once per `_spin_gen`.
 	if phase != "fighting":
 		return
 	if spin_token < 0:
@@ -24133,7 +24173,7 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 		)
 		return
 	## Single-entry per Spin: claim before any await so re-entry during
-	## announce / walk / use cannot fire Wealth Tax twice on the same Spin.
+	## announce cannot fire Wealth Tax twice on the same Spin.
 	if _oligarch_taxed_spin_gen == _spin_gen:
 		var seat_ids: Array = []
 		for i in range(wheel.size()):
@@ -24167,71 +24207,73 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 		seats.append(i)
 	if seats.is_empty():
 		return
-	## Claim this Spin's tax slot before the first await (even if every seat
-	## later finds no playable items — still one claim per Spin).
+	## Claim this Spin's tax slot before the first await (even if nothing to
+	## petrify — still one claim per Spin).
 	_oligarch_taxed_spin_gen = _spin_gen
-	for _seat in seats:
-		if _spin_gen != spin_token or phase != "fighting":
-			_oligarch_forcing = false
-			_pending_goblin_riot_after_oligarch = false
-			return
-		var uids: Array = _oligarch_instant_uids()
-		if uids.is_empty():
-			uids = _oligarch_playable_uids()
-		if uids.is_empty():
+	## Facing monster is set by now so live `can_use` is accurate.
+	var playable: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
 			continue
-		var pick: int = int(uids[rng.randi_range(0, uids.size() - 1)])
-		_release_item_hold()
-		_oligarch_forcing = true
-		await _announce_slice(int(_seat), _hub_hp_pos())
-		if _spin_gen != spin_token or phase != "fighting":
-			_oligarch_forcing = false
-			_walker_restore(int(_seat))
-			_clear_fight_input_lock()
-			## Drop deferred Riot on aborted / stale Spin (do not nest mid-abort).
-			_pending_goblin_riot_after_oligarch = false
-			return
-		var grab: Vector2 = _hotbar_card_global(pick)
-		if grab != Vector2.ZERO:
-			await _monster_walk_to(int(_seat), "oligarch", grab)
-			if _spin_gen != spin_token or phase != "fighting":
-				_oligarch_forcing = false
-				_walker_restore(int(_seat))
-				_clear_fight_input_lock()
-				_pending_goblin_riot_after_oligarch = false
-				return
-		_log("on_spin", "Oligarch uses a random Item")
-		await _use_item(pick)
-		if _spin_gen != spin_token or phase != "fighting":
-			_oligarch_forcing = false
-			_walker_restore(int(_seat))
-			_clear_fight_input_lock()
-			_pending_goblin_riot_after_oligarch = false
-			return
-		while not pending_waste.is_empty() and phase == "fighting" and hp > 0:
-			if get_tree() == null:
-				break
-			await get_tree().process_frame
-			if _spin_gen != spin_token or phase != "fighting":
-				_oligarch_forcing = false
-				_walker_restore(int(_seat))
-				_clear_fight_input_lock()
-				_pending_goblin_riot_after_oligarch = false
-				return
-		_undo_wall()
-		## Restore walker / clear forcing BEFORE Goblin Riot. Nested Riot during
-		## `_use_item` left Oligarch on the hotbar and deadlocked FX / slash.
-		_oligarch_forcing = false
-		_walker_restore(int(_seat))
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("petrified", false)) or _item_stoned(it):
+			continue
+		if not bool(_item_view(it).get("can_use", false)):
+			continue
+		playable.append(it)
+	if playable.is_empty():
+		return
+	var highest_tier: int = -1
+	for it in playable:
+		highest_tier = maxi(highest_tier, _stored_item_tier(it))
+	if highest_tier < 0:
+		return
+	var to_stone: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("petrified", false)) or _item_stoned(it):
+			continue
+		if _stored_item_tier(it) >= highest_tier:
+			continue
+		to_stone.append(it)
+	if to_stone.is_empty():
+		return
+	var announce_seat: int = int(seats[0])
+	if _spin_gen != spin_token or phase != "fighting":
+		return
+	await _announce_slice(announce_seat, Vector2.INF)
+	if _spin_gen != spin_token or phase != "fighting":
+		_walker_restore(announce_seat)
 		_clear_fight_input_lock()
-		if _pending_goblin_riot_after_oligarch:
-			_pending_goblin_riot_after_oligarch = false
-			if phase == "fighting" and hp > 0 and _spin_gen == spin_token:
-				await _goblin_queen_riot_after_use()
-		## Caller (`_on_spin`) fills holes and auto-spins when this item ended
-		## the fight (Catapult). Keep `_spin_after_holes` from that item.
-		if phase != "fighting" or hp <= 0 or _spin_gen != spin_token:
-			return
+		return
+	var stoned_n: int = 0
+	for it in to_stone:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)) or _item_stoned(it):
+			continue
+		if _stored_item_tier(it) >= highest_tier:
+			continue
+		it["petrified"] = true
+		it["petrify_source"] = "oligarch"
+		stoned_n += 1
+		_log("on_item_use", "Oligarch petrify %s" % str(it.get("name", "?")))
+		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "oligarch")
+	if stoned_n > 0:
+		_log("on_spin", "Oligarch petrifies %d lower-rarity item(s)" % stoned_n)
+		if sfx:
+			sfx.play_event(&"hand.petrified")
+		_refresh()
+	_walker_restore(announce_seat)
+	_clear_fight_input_lock()
+	_undo_wall()
+	## Petrify lasts until the next Spin's `_clear_petrify` (not mid-fight).
 
 
 func _force_gain_rust() -> void:
@@ -33050,11 +33092,78 @@ func _upgrade_item(uid: int) -> void:
 	_refresh()
 
 
+func _oligarch_upgrade_pick(uid: int) -> void:
+	## Wealth Tax enter: one Merchant-ladder swap, then ask again until need met.
+	if pending_feed.is_empty() or str(pending_feed.get("kind", "")) != "oligarch_upgrade":
+		return
+	var allowed: Array = pending_feed.get("uids", [])
+	if not _uid_in(allowed, uid):
+		return
+	var need: int = int(pending_feed.get("need", 1))
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty():
+		pending_feed = {}
+		_cube_line = ""
+		_refresh()
+		return
+	var dest: int = _upgrade_dest_tier(_stored_item_tier(it))
+	var pool: Array = _upgrade_pool(dest)
+	if pool.is_empty():
+		_log("on_spin", "no upgrade for %s" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("error", -10.0)
+		## Drop this uid and keep asking for the rest.
+		var dropped: Array = []
+		for uv in allowed:
+			if int(uv) != uid:
+				dropped.append(int(uv))
+		if dropped.is_empty() or need <= 0:
+			pending_feed = {}
+			_cube_line = ""
+		else:
+			pending_feed = {"uids": dropped, "kind": "oligarch_upgrade", "need": need}
+			_cube_line = _oligarch_upgrade_banner(need)
+		_refresh()
+		return
+	var new_id: String = str(pool[rng.randi() % pool.size()])
+	var before: Dictionary = it.duplicate(true)
+	var fresh: Dictionary = _make_item(new_id)
+	for i in hotbar.size():
+		if int(hotbar[i].get("uid", -1)) == uid:
+			hotbar[i] = fresh
+			break
+	_cube_curse_note_transformed(before)
+	_log("on_spin", "Oligarch upgrade %s → %s" % [str(it.get("name", "?")), str(fresh.get("name", new_id))])
+	need = maxi(0, need - 1)
+	## Remaining picks: original legal uids still in hand (exclude the swapped uid).
+	var remaining: Array = []
+	for uv in allowed:
+		var other: int = int(uv)
+		if other == uid:
+			continue
+		if _find_item(other).is_empty():
+			continue
+		remaining.append(other)
+	if need <= 0 or remaining.is_empty():
+		pending_feed = {}
+		_cube_line = ""
+	else:
+		pending_feed = {"uids": remaining, "kind": "oligarch_upgrade", "need": need}
+		_cube_line = "Pick 1 more item to swap for a higher rarity." if need == 1 else _oligarch_upgrade_banner(need)
+	_refresh()
+	await _play_item_transform(int(fresh.get("uid", uid)))
+	_undo_arm()
+	_refresh()
+
+
 func _feed_cube(uid: int) -> void:
 	if pending_feed.is_empty():
 		return
 	if str(pending_feed.get("kind", "")) == "upgrade":
 		await _upgrade_item(uid)
+		return
+	if str(pending_feed.get("kind", "")) == "oligarch_upgrade":
+		await _oligarch_upgrade_pick(uid)
 		return
 	if str(pending_feed.get("kind", "")) == "hired_bribe":
 		await _pay_hired_hand(uid)
@@ -44012,6 +44121,8 @@ func _cue_text() -> String:
 					return _cube_line
 				if str(pending_feed.get("kind", "")) == "upgrade":
 					return "Pick an item. I will swap it for one from a higher rarity."
+				if str(pending_feed.get("kind", "")) == "oligarch_upgrade":
+					return _oligarch_upgrade_banner(int(pending_feed.get("need", 2)))
 				return "Feed the cube one of those items."
 			if not pending_chaos.is_empty():
 				var need_n: int = int(pending_chaos.get("need", 1))
@@ -45611,9 +45722,10 @@ func _sync_hotbar() -> void:
 			card.set_guarding(false)
 		_apply_bag_look(card, it)
 		var mag_on: bool = _is_magnet(it) and _magnet_mode_of(it) != "off"
-		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var feed_kind_n: String = str(pending_feed.get("kind", "")) if not pending_feed.is_empty() else ""
+		var upgrade_choice: bool = is_snack and (feed_kind_n == "upgrade" or feed_kind_n == "oligarch_upgrade")
 		## Barkeep toast rides Hired Hand toss-pick CHOICE (not a separate green plate mode).
-		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
+		var toast_choice: bool = is_snack and feed_kind_n == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
 		var rust_hint: bool = _rust_block_hint and str(it.get("card_id", "")) == "rust" and not spent_n
@@ -45676,7 +45788,7 @@ func _sync_hotbar() -> void:
 			## Mode choice: dim every non-starter seat (no legal hand targets).
 			if _mode_choice_open() and uid_n != starter_uid:
 				dim_me = true
-			## Merchant upgrade: only the items he can change stay bright.
+			## Merchant / Oligarch upgrade: only the items they can change stay bright.
 			if _merchant_upgrade_open() and not upgrade_choice:
 				dim_me = true
 			card.set_selector_dim(dim_me)
@@ -46343,9 +46455,10 @@ func _reapply_hotbar_aura_roles() -> void:
 		var stoned_n: bool = _item_stoned(it)
 		var feed_uids: Array = pending_feed.get("uids", []) if not pending_feed.is_empty() else []
 		var is_snack: bool = _uid_in(feed_uids, uid_n)
-		var upgrade_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "upgrade"
+		var feed_kind_re: String = str(pending_feed.get("kind", "")) if not pending_feed.is_empty() else ""
+		var upgrade_choice: bool = is_snack and (feed_kind_re == "upgrade" or feed_kind_re == "oligarch_upgrade")
 		## Barkeep toast rides Hired Hand toss-pick CHOICE (not a separate green plate mode).
-		var toast_choice: bool = is_snack and str(pending_feed.get("kind", "")) == "barkeep_toast"
+		var toast_choice: bool = is_snack and feed_kind_re == "barkeep_toast"
 		var cube_offer: bool = _cube_feed_open()
 		var snack_ready: bool = is_snack and not _toss_pick_mode() and not upgrade_choice and not toast_choice
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1

@@ -53,15 +53,15 @@ func _init() -> void:
 	var g: Dictionary = R.facts(wheel, [_it("dagger", 1)], 0, 3, 6, 6)
 	_check("Speed Demon turns 3 Moves into Poison, Plague Doctor adds 1", int(g.poison_gain) == 4)
 	_check("two Queens, two Eggs", int(g.eggs) == 2)
-	_check("Oligarch plays an item", bool(g.forced))
+	_check("Oligarch petrifies lower-rarity items", bool(g.forced))
 	_check("none of it costs HP on this Spin", int(g.hp_loss) == 0 and not bool(g.lethal))
-	_check("the line lists what you are handed", R.line(g, _name) == "Next Spin: +4 Poison, +2 Spider Egg, Oligarch plays an item.")
+	_check("the line lists what you are handed", R.line(g, _name) == "Next Spin: +4 Poison, +2 Spider Egg, Oligarch petrifies lower-rarity items.")
 	var both: Dictionary = R.facts([_mon("spider_queen")], [], 1, 0, 6, 6)
 	_check("HP first, then the rest", R.line(both, _name) == "Next Spin: Poison 1. That is 1 HP. Then +1 Spider Egg.")
 	_check("two Speed Demons: 2 Moves, then 4", int(R.facts([_mon("speed_demon"), _mon("speed_demon")], [], 0, 2, 6, 6).poison_gain) == 6)
 	_check("no Moves, no Poison from Speed Demon", int(R.facts([_mon("speed_demon")], [], 0, 0, 6, 6).poison_gain) == 0)
-	_check("Oligarch with an empty hand forces nothing", not bool(R.facts([_mon("oligarch")], [], 0, 0, 6, 6).forced))
-	_check("Oligarch never picks the Lantern", not bool(R.facts([_mon("oligarch")], [_it("tithe_lantern", 1)], 0, 0, 6, 6).forced))
+	_check("Oligarch with an empty hand warns nothing", not bool(R.facts([_mon("oligarch")], [], 0, 0, 6, 6).forced))
+	_check("Oligarch with any item still warns", bool(R.facts([_mon("oligarch")], [_it("tithe_lantern", 1)], 0, 0, 6, 6).forced))
 
 	## --- Silenced or beaten monsters do nothing. ---
 	var hush: Array = [_mon("spider_queen", {"silenced": true}), _mon("plague_doctor", {"hp": 0}), _mon("oligarch", {"kiss_lifelink": true}), _mon("speed_demon", {"quiet_bell": true})]

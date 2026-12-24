@@ -8678,7 +8678,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"ability": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Petrify everything but your Rarest Items.",
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
@@ -8687,13 +8687,13 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"exceptions": "Bucket 9, tier 2. No other card moved.",
-			"explainer": "On entry: Gain 2 Items. After each Spin's choices: one playable Item is used",
+			"explainer": "On entry: swap up to 2 Items for higher rarity. On Spin: Petrify everything but your rarest playable Items.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if not silenced: speech bubble Here, I bought you something nice. Call name stays Wealth Tax. Fly in up to 2 mill items one by one (no Smoke Bomb, no tokens, no curses). Hand cap is 10. If the bar is full, the new item still lands, then click any hotbar item including the new one to discard. On every Spin, after other On Spin effects, if she is alive and not silenced and no other pick is open: use one random playable item. Smoke Bomb is not a legal pick. Grandpa's Lantern is never a legal pick. Never an item whose use would drop you to 0 HP (HP cost, Lucky Nickel's bad side, Scary Mask facing lethal, or any Toll at 1); if every item would, she uses none (scripts/forced_use_rules.gd).",
+			"flow": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not petrified, can_use), find the highest rarity tier; Petrify every unspent, not-already-petrified Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Petrify lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "oligarch",
@@ -8701,7 +8701,7 @@
 			"locked_fields": [
 				"pool"
 			],
-			"log_hint": "Gives 2 Items, then forces one Item on every Spin",
+			"log_hint": "Swaps up to 2 Items on Enter, then Petrifies lower-rarity Items On Spin",
 			"mode_pool": "all",
 			"name": "Oligarch",
 			"notes": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
@@ -8709,7 +8709,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When I Enter, Gain 2 Items. Whenever you Spin, I force you to use a random Item",
+			"reminder": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Petrify everything but your Rarest Items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
