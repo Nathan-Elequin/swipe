@@ -89,7 +89,7 @@ func play(p_kind: String, opts: Dictionary = {}) -> void:
 	replay = bool(opts.get("replay", false))
 	## CA-A: first-run intro hands off to road_frame — keep black so cabin stays gone.
 	_hold_black_for_road = p_kind == "intro" and bool(opts.get("road_frame", false))
-	skippable = kind != "keyring" and kind != "arrive"
+	skippable = kind != "keyring" and kind != "arrive" and kind != "lantern_quest"
 	playing = true
 	visible = true
 	if _frame:
@@ -380,6 +380,11 @@ func _make_panels(p_kind: String, opts: Dictionary = {}) -> Array:
 	if p_kind == "keyring":
 		return [
 			{"tex": "cutscenes/keyring_p1.png", "lines": [{"key": "keyring.1", "nib": true}, {"key": "keyring.2", "nib": true}], "hold": 8.0, "fx": "", "motion": ""},
+		]
+	if p_kind == "lantern_quest":
+		## Forced Nib lantern-quest intro on first cabin visit after Shadow Abyss unlocks.
+		return [
+			{"tex": "cutscenes/lantern_quest_nib.png", "lines": [{"key": "nib.cabin.tithe.1", "nib": true}], "hold": 6.0, "fx": "", "motion": ""},
 		]
 	if p_kind == "arrive":
 		## Post-reveal splash: live cabin_exterior + Sprout/Nib at the door (not framed intro_p5).

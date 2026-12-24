@@ -45474,6 +45474,11 @@ func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 		var sai_path: String = "res://assets/dungeon/anim/sai_pair.png" if pair else "res://assets/dungeon/anim/sai_single.png"
 		if ResourceLoader.exists(sai_path):
 			return load(sai_path) as Texture2D
+	## Grandpa's Lantern hotbar plate (48×48) — distinct from the 64×64 item face.
+	if sid == "tithe_lantern":
+		var hot_path := "res://assets/ui/hud/tithe_lantern_hotbar.png"
+		if ResourceLoader.exists(hot_path):
+			return load(hot_path) as Texture2D
 	## Curse Cube reuses the live Gelatinous Cube monster sprite (no separate item PNG).
 	if sid == "gelatinous_cube_curse":
 		if art != null and art.has_method("monster_still"):

@@ -97,6 +97,9 @@ func set_score(n: int, animate: bool = true) -> void:
 		return
 	var prev: int = _shown
 	_shown = next
+	## SceneTree scripts may call set_score in _init before _ready builds labels.
+	if _value == null:
+		return
 	_value.text = str(_shown)
 	if animate and next > prev and not JUICE.reduce_motion_enabled(self):
 		_pulse = 1.0

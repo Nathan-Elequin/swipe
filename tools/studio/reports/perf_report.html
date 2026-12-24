@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Perf Report</title><style>body{font-family:Georgia,serif;max-width:960px;margin:2rem auto;padding:0 1rem;background:#12151c;color:#e8eef8}h1{color:#7ec8ff} table{border-collapse:collapse;width:100%} td,th{border:1px solid #334;padding:.4rem .6rem;text-align:left}.ok{color:#8fdf8f}.bad{color:#ff8a7a}</style></head><body><h1>Spinheritance Perf Benchmark</h1><p>Profile: <strong>desktop</strong> — Desktop (Cherry / Godot editor Play)</p><p class='ok'><strong>PERF_BENCHMARK_OK</strong></p><h2>Frame ticks (synthetic)</h2><table><tr><th>p50</th><th>p95</th><th>p99</th><th>max</th></tr><tr><td>0.117 ms</td><td>0.123 ms</td><td>0.128 ms</td><td>0.137 ms</td></tr></table><h2>Memory / counts</h2><pre>{
+	"counts": {
+		"nodes": 0.0,
+		"objects": 2286.0,
+		"orphans": 514.0,
+		"resources": 248.0
+	},
+	"memory": {
+		"static_mb": 86.4136524200439,
+		"static_peak_mb": 552.724283218384
+	}
+}</pre><h2>Pipelines</h2><table><tr><th>id</th><th>kind</th><th>ms</th><th>ok</th></tr><tr><td>catalog_json</td><td>data</td><td>8.25</td><td>true</td></tr><tr><td>content_board_json</td><td>data</td><td>5.09</td><td>true</td></tr><tr><td>cabin_layout_json</td><td>data</td><td>0.50</td><td>true</td></tr><tr><td>player_copy_json</td><td>data</td><td>6.05</td><td>true</td></tr><tr><td>campaign_json</td><td>data</td><td>0.10</td><td>true</td></tr><tr><td>dungeon_art_script</td><td>script</td><td>23.53</td><td>true</td></tr><tr><td>home_cabin_script</td><td>script</td><td>965.19</td><td>true</td></tr><tr><td>main_script</td><td>script</td><td>4194.38</td><td>true</td></tr></table><h2>Violations</h2><ul><li>(none)</li></ul><h2>Regression notes</h2><ul><li>(none / first baseline)</li></ul></body></html>

@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "changed_pixels": 0,
+  "total_pixels": 16384,
+  "changed_pct": 0.0,
+  "max_channel_delta": 0,
+  "bbox": null,
+  "before": "/agent/repos/swipe/assets/dungeon/home/hero_rock_f1.png",
+  "after": "/agent/repos/swipe/assets/dungeon/home/hero_rock_f1.png",
+  "out": "/agent/repos/swipe/tools/studio/reports/pixel_diff_identity.png"
+}

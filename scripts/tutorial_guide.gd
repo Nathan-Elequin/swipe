@@ -262,12 +262,13 @@ func _build_talk(art) -> void:
 	row.add_theme_constant_override("separation", 12)
 	_talk.add_child(row)
 	_face = TextureRect.new()
-	_face.custom_minimum_size = Vector2(64, 112)
+	## Square bust well — tall 64×112 + COVERED squished Nib (B3 / Wave 2 Priority 2).
+	_face.custom_minimum_size = Vector2(96, 96)
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_face.texture_filter = TEXTURE_FILTER_NEAREST
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face.clip_contents = true
+	_face.clip_contents = false
 	if not _frames.is_empty():
 		_face.texture = _frames[0]
 	row.add_child(_face)
@@ -1390,7 +1391,8 @@ func _layout() -> void:
 	_place_dims(Rect2(), vp)
 	var face_s: float = 1.0 + 1.125 * nib_close
 	if _face != null:
-		_face.custom_minimum_size = Vector2(64.0 * face_s, 112.0 * face_s)
+		var face_px: float = 96.0 * face_s
+		_face.custom_minimum_size = Vector2(face_px, face_px)
 		## Keep Nib's face bob from shoving the body text under the top margin.
 		_face.position.y = _face_bob_off
 	_talk.reset_size()

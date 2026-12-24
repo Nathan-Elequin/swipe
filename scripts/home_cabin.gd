@@ -214,6 +214,9 @@ var _hero_layers: Dictionary = {}
 var _wear_atlas: Dictionary = {}
 var _rocking: bool = false
 var _rock_i: int = 1
+## Arrive splash: side-profile idle loop facing Nib (Wave 2 Priority 2).
+var _arrive_side_idle: bool = false
+var _arrive_side_i: int = 0
 var _limp: Sprite2D
 var _ext_bg: TextureRect
 var _int_bg: TextureRect
@@ -251,8 +254,9 @@ var _tithe_mantel = null
 var _tithe_ceremony_busy: bool = false
 ## Splash-art hook for the lantern ceremony. Pixel lands the plate here; hidden if missing.
 var _tithe_ceremony_splash: TextureRect = null
-const TITHE_CEREMONY_SPLASH := "res://assets/ui/cabin/tithe_ceremony_splash.png"
-const TITHE_CEREMONY_SPLASH_FALLBACK := "res://assets/ui/cabin/tithe_lantern_mantel_placeholder.png"
+## Wave 2 Priority 2: full Nib lantern-quest plate (1280×720). Mantel art is fallback only.
+const TITHE_CEREMONY_SPLASH := "res://assets/dungeon/home/cutscenes/lantern_quest_nib.png"
+const TITHE_CEREMONY_SPLASH_FALLBACK := "res://assets/ui/cabin/tithe_lantern_mantel.png"
 var _bank_hold: Dictionary = {}
 ## Skip map-piece ceremony for this homecoming (Push interrupt under 5/5).
 ## Push-block also suppresses S7 FX + "give these a home" handoff (intentional).
@@ -1559,6 +1563,7 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	visible = true
 	_menu_on = true
 	if not on:
+		_arrive_side_idle = false
 		if _arrive_nib != null and is_instance_valid(_arrive_nib):
 			_arrive_nib.visible = false
 		if _hero != null and is_instance_valid(_hero):
@@ -1587,11 +1592,12 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	_hero.visible = true
 	## The chair's rock would swap Sprout back to the sitting picture out here.
 	_stop_rock()
-	## Both stand on the doorstep: feet on the stone, not up against the door.
-	## Door native origin 236,134 size 52×66. Sprout idle sheet faces right (profile);
-	## Nib idle faces the viewer — same sheets as the approved mockup placement.
+	## Side-profile Sprout faces right toward Nib (Wave 2 Priority 2 idle loop).
 	_place_hero(Vector2(225, DOORSTEP_Y))
-	_set_hero_frame("hero_idle_blink", 0)
+	_arrive_side_idle = true
+	_arrive_side_i = 0
+	_set_hero_frame("hero_side_idle", 0)
+	_tick_arrive_side_idle()
 	_ensure_arrive_nib()
 	_arrive_nib.visible = true
 	_arrive_nib.z_index = 6
@@ -6203,8 +6209,16 @@ func _show_tithe_ceremony_splash() -> void:
 	_tithe_ceremony_splash.texture = tex
 	_tithe_ceremony_splash.visible = tex != null
 	if tex != null:
-		_tithe_ceremony_splash.size = Vector2(192, 192)
-		_tithe_ceremony_splash.position = Vector2(744, 80)
+		## Full-bleed cutscene plate when lantern_quest_nib is present; small icon otherwise.
+		var is_plate: bool = tex.get_width() >= 640
+		if is_plate:
+			_tithe_ceremony_splash.size = Vector2(1680, 1040)
+			_tithe_ceremony_splash.position = Vector2.ZERO
+			_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		else:
+			_tithe_ceremony_splash.size = Vector2(192, 192)
+			_tithe_ceremony_splash.position = Vector2(744, 80)
+			_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 
 
 func _hide_tithe_ceremony_splash() -> void:
@@ -7171,28 +7185,32 @@ func _set_wide_offset(on: bool) -> void:
 ## hero_walk_* sheets and read as the worse model in the void.
 const SPROUT_RUN := "res://assets/dungeon/anim/player/sprout_run_f%d.png"
 const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
+const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d.png"
 ## Old hero sheets were 128²; Wave 1.5 sprout_run/idle are uniform 64² → 2× to match.
 const ROOM_MAIN := preload("res://scripts/cabin/room_main.gd")
 const SPROUT_WALK_SCALE := 128.0 / 64.0
 const SPROUT_IDLE_SCALE := 128.0 / 64.0
+const SPROUT_SIDE_IDLE_FPS := 5.0
+const SPROUT_SIDE_IDLE_S := 1.0 / SPROUT_SIDE_IDLE_FPS
 
 ## Rock wearables: measured on 128×128 `hero_rock_f1.png` (top-left origin).
 ## Deltas are relative to f1 for f0..f3.
 const ROCK_WEAR_DELTA := {
-	0: Vector2(-2, -2),
+	0: Vector2(-7, 0),
 	1: Vector2(0, 0),
-	2: Vector2(2, 8),
+	2: Vector2(9, 3),
 	3: Vector2(0, 0),
 }
 ## piece → anchor in hero space, local point inside the cropped atlas, scale, crop region.
 ## helm/cap/cat local = bottom-center; goggles/rope local = center.
+## Anchors measured on 128×128 `hero_rock_f1.png` (Wave 2 Priority 2).
 const ROCK_WEAR_SPEC := {
-	"helm": {"anchor": Vector2(56, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
-	"cap": {"anchor": Vector2(56, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
-	"goggles": {"anchor": Vector2(72, 27), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
-	"rope": {"anchor": Vector2(70, 64), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
-	## Wave 2 Priority 1: lap cat 0.708 → 1.0625 (×1.5), bottom-centre on Sprout's lap.
-	"cat": {"anchor": Vector2(82, 78), "local": Vector2(20, 47), "scale": 1.0625, "region": Rect2(12, 12, 40, 48)},
+	## Anchors from Priority 2 rock art; lap cat scale from Priority 1 (×1.5).
+	"helm": {"anchor": Vector2(58, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
+	"cap": {"anchor": Vector2(58, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
+	"goggles": {"anchor": Vector2(70, 32), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
+	"rope": {"anchor": Vector2(66, 66), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
+	"cat": {"anchor": Vector2(80, 78), "local": Vector2(20, 47), "scale": 1.0625, "region": Rect2(12, 12, 40, 48)},
 }
 
 
@@ -7252,6 +7270,18 @@ func _set_hero_frame(family: String, i: int) -> void:
 			tex = load(run_path) as Texture2D
 			use_sprout = tex != null
 			sprout_scale = SPROUT_WALK_SCALE
+	elif family == "hero_side_idle":
+		var side_path: String = SPROUT_SIDE_IDLE % clampi(i, 0, 3)
+		if ResourceLoader.exists(side_path):
+			tex = load(side_path) as Texture2D
+			use_sprout = tex != null
+			sprout_scale = SPROUT_IDLE_SCALE
+		if tex == null:
+			var idle_fb: String = SPROUT_IDLE % clampi(i, 0, 3)
+			if ResourceLoader.exists(idle_fb):
+				tex = load(idle_fb) as Texture2D
+				use_sprout = tex != null
+				sprout_scale = SPROUT_IDLE_SCALE
 	elif family == "hero_idle_blink" or family == "hero_idle_loot":
 		var idle_path: String = SPROUT_IDLE % clampi(i, 0, 3)
 		if ResourceLoader.exists(idle_path):
@@ -7357,8 +7387,22 @@ func _tick_rock() -> void:
 	, CONNECT_ONE_SHOT)
 
 
+func _tick_arrive_side_idle() -> void:
+	if not _arrive_side_idle or not visible:
+		return
+	var t := get_tree().create_timer(SPROUT_SIDE_IDLE_S, true, true, true)
+	t.timeout.connect(func() -> void:
+		if not _arrive_side_idle or not visible:
+			return
+		_arrive_side_i = (_arrive_side_i + 1) % 4
+		_set_hero_frame("hero_side_idle", _arrive_side_i)
+		_tick_arrive_side_idle()
+	, CONNECT_ONE_SHOT)
+
+
 func _stop_rock() -> void:
 	_rocking = false
+	_arrive_side_idle = false
 	if _rock:
 		_rock.stop()
 		_rock.visible = false

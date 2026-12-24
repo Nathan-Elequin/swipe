@@ -11,9 +11,9 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const PX := 4.0
-## Physical knob slots on the art (5 painted). Skip the middle Ambience slot.
-## Mapped: Master, Music, Sound (SFX+UI). Pixel 3-dial art keeps these three indices.
-const KNOB_SLOT_INDICES := [0, 1, 3]
+## Physical knob slots on the art (5 painted). Wave 2: 3 intact dials left, 2 empty gaps right.
+## Mapped: Master, Music, Sound (SFX+UI) → slots 0, 1, 2. Gaps at 3, 4.
+const KNOB_SLOT_INDICES := [0, 1, 2]
 const KNOB_KEYS := ["pause.master", "pause.music", "pause.sound"]
 const BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
 const GLORIA_NATIVE := Vector2(12, 18)
@@ -61,26 +61,21 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	_body = KIT.tex_rect("overlays/radio_close.png", Vector2(float(origin[0]), float(origin[1])), Vector2(300, 200), 0)
 	_body.mouse_filter = Control.MOUSE_FILTER_STOP
 	_body.z_index = 1
-	## Pixel hooks: 3 dials with 2 empty gaps + built-in title plate on future art.
+	## Pixel hooks: 3 dials left + 2 empty gaps right; title plate painted into radio_close.png.
 	_body.set_meta("melodeon_dials", KNOB_SLOT_INDICES.duplicate())
-	_body.set_meta("melodeon_empty_gaps", [2, 4])
+	_body.set_meta("melodeon_empty_gaps", [3, 4])
 	_body.set_meta("title_plate", true)
 	add_child(_body)
+	## Hook kept for layout/selftests; hidden so it does not duplicate the painted title.
 	_title_plate = Control.new()
 	_title_plate.name = "TitlePlateHook"
 	_title_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_plate.position = Vector2(0, (float(origin[1]) - 18.0) * PX)
 	_title_plate.size = Vector2(1680, 56)
 	_title_plate.z_index = 4
+	_title_plate.visible = false
 	_title_plate.set_meta("pixel_title_plate", true)
 	add_child(_title_plate)
-	var title := KIT.label("radio.title", 34, PLAQUE_INK)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0, 8)
-	title.size = Vector2(1680, 44)
-	title.z_index = 1
-	_style_plaque_label(title, 34)
-	_title_plate.add_child(title)
 	_place_gloria()
 	var centres: Array = extra.get("radio_knobs", [])
 	## Hover tips keyed by logical knob index (Master / Music / Sound).
