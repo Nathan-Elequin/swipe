@@ -21,7 +21,7 @@ func _run() -> void:
 	_killers()
 	_window_and_undo()
 	_headline()
-	_screen()
+	await _screen()
 	print("DEFEAT_RECAP_FAIL" if failed else "DEFEAT_RECAP_OK")
 	quit(1 if failed else 0)
 
@@ -138,7 +138,17 @@ func _screen() -> void:
 	if ui.has_signal("feedback_wanted"):
 		ui.feedback_wanted.connect(func(k: String) -> void: wanted.append(k))
 	ui.configure_recap(["Mimic hit you for 5. 1 HP.", "Your Poison took 2."], true)
+	ui.configure_death_drama(1, "Poison", "poison", [])
 	ui.debug_show_settled(null, null)
+	for _i in 4:
+		await process_frame
+	var root_n: Control = ui.get_node_or_null("Root") as Control
+	if root_n != null:
+		root_n.size = Vector2(1680, 1040)
+	if ui.has_method("_layout"):
+		ui._layout()
+	for _j in 2:
+		await process_frame
 	_check("the screen shows the lines in order", _same(ui.recap_texts(), ["Mimic hit you for 5. 1 HP.", "Your Poison took 2."]))
 	var labs: Array = ui._recap_list.get_children()
 	_check("the killing line is larger", labs.size() == 2 and (labs[1] as Label).get_theme_font_size("font_size") > (labs[0] as Label).get_theme_font_size("font_size"))
@@ -149,6 +159,20 @@ func _screen() -> void:
 		ok_keys = ok_keys and not (b as Button).disabled and (b as Button).mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND and (b as Button).text != ""
 	_check("the answers are live buttons the key scanner can letter", ok_keys)
 	_check("no Was that fair ask", ui._fair_ask == null or not ui._fair_ask.visible or ui._fair_ask.text == "")
+	## Option C scorecard layout: folio + top-right stamp + seal+B.S. at the foot.
+	var scorecard: Control = root_n.find_child("Scorecard", true, false) as Control if root_n != null else null
+	var stamp: Control = root_n.find_child("DefeatStamp", true, false) as Control if root_n != null else null
+	var attrib_row: Control = root_n.find_child("AttribRow", true, false) as Control if root_n != null else null
+	_check("scorecard folio on screen", scorecard != null and scorecard.visible and scorecard.modulate.a > 0.9)
+	_check("stamp top-right for last hit", stamp != null and stamp.visible and stamp.position.x >= 1400.0)
+	_check("B.S. signature row under scorecard body", attrib_row != null and attrib_row.get_parent() != null and str(attrib_row.get_parent().name) == "ScoreCol")
+	## stamp_label / stamp_kind helpers
+	var r = RECAP.new()
+	r.note_loss(RECAP.by_monster("Mimic", 5, 0, false), 5, 0)
+	_check("stamp_label is the short killer name", r.stamp_label() == "Mimic" and r.stamp_kind() == "monster")
+	r.clear()
+	r.note_loss(RECAP.by_poison(), 2, 0)
+	_check("stamp_label for Poison", r.stamp_label() == "Poison" and r.stamp_kind() == "poison")
 	if btns.size() == 2:
 		(btns[0] as Button).pressed.emit()
 		(btns[1] as Button).pressed.emit()
@@ -159,6 +183,8 @@ func _screen() -> void:
 	_check("leaving clears the recap", ui.recap_texts().is_empty())
 	ui.configure_recap([], false)
 	ui.debug_show_settled(null, null)
+	for _k in 2:
+		await process_frame
 	_check("no lines: feedback buttons still shown", not ui._recap_title.visible and ui._fair_row.visible and ui.fair_buttons().size() == 2)
 	ui.dismiss()
 	ui.queue_free()
