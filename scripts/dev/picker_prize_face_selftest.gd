@@ -84,7 +84,8 @@ func _check_cards(rows: Array, failed: bool) -> bool:
 	await process_frame
 	await process_frame
 
-	var font_px := -1
+	var face_sizes: Array[int] = PICKER.FACE_SIZES
+	var biggest: int = face_sizes[0]
 	for id in ["quick", "deeper", "big"]:
 		var card: Control = null
 		for c in picker.get_children():
@@ -123,10 +124,13 @@ func _check_cards(rows: Array, failed: bool) -> bool:
 		failed = _check(rows, failed, "card.%s.on_screen" % id,
 			r.position.x >= 0.0 and r.position.y - 8.0 >= 118.0 and r.end.x <= 1680.0 and r.end.y <= 1040.0,
 			str(r)) or failed
+		## Each card sizes its designer line independently (Lich/Abyss may step down).
 		var px: int = line_l.get_theme_font_size("font_size")
-		if font_px < 0:
-			font_px = px
-		failed = _check(rows, failed, "card.%s.same_size" % id, px == font_px, "%d vs %d" % [px, font_px]) or failed
+		failed = _check(rows, failed, "card.%s.face_size_allowed" % id,
+			face_sizes.has(px), "%d not in %s" % [px, str(face_sizes)]) or failed
+		if id == "quick" or id == "deeper":
+			failed = _check(rows, failed, "card.%s.face_size_biggest" % id,
+				px == biggest, "%d vs %d" % [px, biggest]) or failed
 		## Only the Abyss card holds the prize box and its mystery card.
 		var prize: Control = card.find_child("Prize", true, false) as Control
 		var mark: Label = card.find_child("Mark", true, false) as Label
