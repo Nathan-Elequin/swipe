@@ -84,6 +84,8 @@ var _keep_paused: bool = false
 var _board_y: float = 40.0 * PX
 var _page: String = "main"
 var _settings_panel = null
+## Dev-only bottom strip (Play Latest / Roster / …). Null in release builds.
+var _editor_row: HBoxContainer = null
 
 ## Board art is 800x720. The cream plaque is the top-center strip (x 240–563, y 0–58).
 const _TITLE_POS := Vector2(240, 2)
@@ -368,14 +370,18 @@ func setup(audio) -> void:
 	_hook_hover(no)
 
 	if DevFlag.on():
-		var latest_row := HBoxContainer.new()
-		latest_row.position = Vector2(24, 1000)
-		latest_row.add_theme_constant_override("separation", 10)
-		add_child(latest_row)
-		latest_row.add_child(_btn("Play Latest", Color("3a3220"), Color("e8c36a"), _pick.bind("latest"), 160))
-		latest_row.add_child(_btn("Developer Test", Color("1c1814"), Color("8a8178"), _pick.bind("dev"), 180))
-		latest_row.add_child(_btn("Roster", Color("3a2820"), Color("c4a574"), _on_roster, 110))
-		latest_row.add_child(_btn("Script", Color("3a2820"), Color("c4a574"), _on_script, 110))
+		## Editor-only strip. Hidden during in-run pause so gameplay never leaks
+		## Play Latest / Roster / Script under the Wave 2 five-button menu.
+		_editor_row = HBoxContainer.new()
+		_editor_row.name = "EditorChromeRow"
+		_editor_row.position = Vector2(24, 1000)
+		_editor_row.add_theme_constant_override("separation", 10)
+		_editor_row.visible = false
+		add_child(_editor_row)
+		_editor_row.add_child(_btn("Play Latest", Color("3a3220"), Color("e8c36a"), _pick.bind("latest"), 160))
+		_editor_row.add_child(_btn("Developer Test", Color("1c1814"), Color("8a8178"), _pick.bind("dev"), 180))
+		_editor_row.add_child(_btn("Roster", Color("3a2820"), Color("c4a574"), _on_roster, 110))
+		_editor_row.add_child(_btn("Script", Color("3a2820"), Color("c4a574"), _on_script, 110))
 	_layout_buttons()
 	apply_copy()
 
@@ -538,8 +544,9 @@ func _layout_buttons() -> void:
 	if on_dev:
 		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
 	elif on_main:
-		## Fixed order: Resume, Give up, Quit, Settings, How to play.
-		shown_top = _collect_visible([_btn_resume, _btn_give_up, _btn_quit, _btn_settings, _btn_rules])
+		## Fixed Wave 2 order: Resume, How to play, Settings, Give up, Quit.
+		## Visibility of How to play / Give up still requires `_in_run` (see above).
+		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_settings, _btn_give_up, _btn_quit])
 	else:
 		shown_bottom = _collect_visible([_btn_nickname, _btn_victory_code, _btn_dev])
 	var panel_rows: int = 0
@@ -664,6 +671,9 @@ func open_menu(in_run: bool = true) -> void:
 		_settings_panel.show_page("main", false)
 	if _confirm:
 		_confirm.visible = false
+	## In-run: five Wave 2 buttons only. Editor chrome stays cabin/title-only.
+	if _editor_row != null:
+		_editor_row.visible = (not _in_run) and DevFlag.on()
 	_layout_buttons()
 	apply_copy()
 	if _audio:

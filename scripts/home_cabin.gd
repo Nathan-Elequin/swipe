@@ -5395,6 +5395,7 @@ func _build_overlays() -> void:
 	_journal.setup(self, extra, lore, catalog, art)
 	_journal.closed.connect(func() -> void:
 		_overlay_name = ""
+		_sync_playtest_fab()
 	)
 	_journal.replay_intro.connect(func() -> void:
 		play_intro(true)
@@ -5404,6 +5405,7 @@ func _build_overlays() -> void:
 	_will.setup(self, extra)
 	_will.closed.connect(func() -> void:
 		_overlay_name = ""
+		_sync_playtest_fab()
 	)
 	_overlays.add_child(_will)
 	_drawer = preload("res://scripts/cabin/drawer_overlay.gd").new()
@@ -6558,6 +6560,7 @@ func _open_radio() -> void:
 func _open_journal() -> void:
 	_dismiss_locked_bubble()
 	_overlay_name = "journal"
+	_sync_playtest_fab()
 	var tab := "bestiary" if met_monsters.size() > 0 else "items"
 	_journal.open_journal(tab)
 
@@ -6571,6 +6574,7 @@ func _open_journal_for_card(card_id: String) -> void:
 	if _trophy_board != null and _trophy_board.has_method("hide_item_tag"):
 		_trophy_board.hide_item_tag()
 	_overlay_name = "journal"
+	_sync_playtest_fab()
 	var is_monster: bool = false
 	var mons: Variant = catalog.get("monsters", []) if typeof(catalog) == TYPE_DICTIONARY else []
 	if typeof(mons) == TYPE_ARRAY:
@@ -6588,6 +6592,7 @@ func _open_journal_for_card(card_id: String) -> void:
 func _open_will() -> void:
 	_dismiss_locked_bubble()
 	_overlay_name = "will"
+	_sync_playtest_fab()
 	_will.open_will()
 
 

@@ -12662,8 +12662,10 @@ func _will_cabin_sync(idle: bool) -> void:
 	var calm: bool = idle and not (home_cabin.has_method("_busy") and home_cabin._busy())
 	var strip = _will_scroll()
 	if not calm:
-		if strip.dock() != "off":
-			strip.go("off")
+		## Instant hide while Journal / Will / other cabin modals are open — a slide or
+		## ModalDim ghost reads as a parchment bleed in the top-right of those overlays.
+		if strip.dock() != "off" or strip.visible:
+			strip.go("off", true)
 		return
 	if strip.dock() != "cabin":
 		strip.show_state(_will_face(_will_seen))
@@ -15079,7 +15081,10 @@ func _sync_playtest_chrome() -> void:
 		## Not during the walk home either: the tags turn up once the hero is indoors.
 		## Release mode hides playtest corner tags with the rest of the chrome.
 		var walking_home: bool = home_cabin != null and home_cabin.has_method("arriving") and home_cabin.arriving()
-		var cabin_idle: bool = PLAYTEST_FLAG.chrome() and _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home
+		## Cabin overlays (Journal / Will / Melodeon / Drawer) must suppress corner tags —
+		## otherwise "What's new" and a ghosted Will strip bleed through the modal.
+		var cabin_busy: bool = home_cabin != null and home_cabin.has_method("_busy") and home_cabin._busy()
+		var cabin_idle: bool = PLAYTEST_FLAG.chrome() and _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home and not cabin_busy
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
 		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
 		var want_new: bool = tags_ok and whats_new_due()

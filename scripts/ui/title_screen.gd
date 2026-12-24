@@ -16,6 +16,7 @@ const PRESENT_FRAME_COUNT := 6
 const FONT_TITLE := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
 const FONT_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
 const FONT_REG := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
 const LEG := preload("res://scripts/ui/text_legibility.gd")
@@ -489,12 +490,18 @@ func _add_menu() -> void:
 		tag.name = "Tag"
 		tag.position = Vector2(110, 0)
 		tag.focus_mode = Control.FOCUS_ALL
+		## Wave 2 Priority 1: primary title buttons use GameFonts Pair 2 display (Grenze Bold).
+		## FitButton strips one-off overrides in _ready — re-apply after add_child + mark keep.
+		tag.set_meta("keep_font_override", true)
+		tag.add_theme_font_override("font", GameFonts.display())
 		## Larger, higher-contrast title menu tags (Batch 4 B1-19).
 		tag.add_theme_font_size_override("font_size", 28)
 		if "max_font_size" in tag:
 			tag.max_font_size = 28
 			tag.min_font_size = 20
 		tag.add_theme_color_override("font_color", INK)
+		tag.add_theme_color_override("font_hover_color", INK)
+		tag.add_theme_color_override("font_pressed_color", INK)
 		tag.add_theme_color_override("font_shadow_color", Color(0.06, 0.04, 0.03, 0.55))
 		tag.add_theme_constant_override("shadow_offset_x", 0)
 		tag.add_theme_constant_override("shadow_offset_y", 3)
@@ -503,6 +510,9 @@ func _add_menu() -> void:
 		tag.mouse_entered.connect(_on_row_focus.bind(i, true))
 		tag.mouse_exited.connect(_on_row_focus.bind(i, false))
 		row.add_child(tag)
+		## FitButton._ready already ran (or will) and may have cleared the font — restore Grenze.
+		tag.add_theme_font_override("font", GameFonts.display())
+		tag.set_meta("keep_font_override", true)
 
 		_rows.append({
 			"id": &"settings",

@@ -205,7 +205,8 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 static func fit_button(b: Button, max_px: int = 22, min_px: int = 16) -> Dictionary:
 	if b == null:
 		return {}
-	if b.has_theme_font_override("font"):
+	## Preserve intentional display fonts (title Grenze via keep_font_override).
+	if b.has_theme_font_override("font") and not bool(b.get_meta("keep_font_override", false)):
 		b.remove_theme_font_override("font")
 	b.clip_text = true
 	var inner: Vector2 = b.size

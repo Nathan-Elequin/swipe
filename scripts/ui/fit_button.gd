@@ -12,7 +12,8 @@ var _last_sz: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	clip_text = true
-	if has_theme_font_override("font"):
+	## Title / curated faces set `keep_font_override` so Grenze (etc.) survives fit.
+	if has_theme_font_override("font") and not bool(get_meta("keep_font_override", false)):
 		remove_theme_font_override("font")
 	_apply()
 	resized.connect(_apply)
@@ -26,6 +27,13 @@ func _process(_delta: float) -> void:
 func _apply() -> void:
 	_last = text
 	_last_sz = size
-	if has_theme_font_override("font"):
+	var keep: bool = bool(get_meta("keep_font_override", false))
+	if has_theme_font_override("font") and not keep:
 		remove_theme_font_override("font")
+	## fit_button also strips overrides unless we preserve first.
+	var kept: Font = null
+	if keep and has_theme_font_override("font"):
+		kept = get_theme_font("font")
 	FitLabelBox.fit_button(self, max_font_size, min_font_size)
+	if kept != null:
+		add_theme_font_override("font", kept)
