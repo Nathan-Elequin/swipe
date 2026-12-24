@@ -4,6 +4,8 @@ status: open
 priority: high
 branch: cursor/codesigner-cabin-room-0ad3
 base: playtest/latest
+tip_sha: 40825dbb2
+pr: 927
 created: 2026-12-24T23:45:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
