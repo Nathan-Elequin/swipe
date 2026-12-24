@@ -3,7 +3,7 @@ id: REQ-20261224-new-unlocks-biome-ignition
 status: open
 priority: high
 branch: cursor/new-unlocks-biome-ignition-87b1
-tip_sha: aed6e2d72
+tip_sha: 0430622a5
 created: 2026-12-24T23:30:00Z
 created_by: cloud-agent
 viewport: 1680x1040
