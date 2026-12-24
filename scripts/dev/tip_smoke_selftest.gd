@@ -294,43 +294,42 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", '_fg("text", n if n != "" else "2")')
 	) or failed
 
-	## 16) Ball & Chain: Flee Neighbor → Spin lands → Draw a Card; shared draw face glyph.
-	failed = _check(failed, "runtime_has_ball_and_chain", _runtime_has_item("ball_and_chain")) or failed
-	failed = _check(failed, "ball_and_chain_ops_chain_flee", _catalog_item_ops_kind("ball_and_chain", "chain_flee")) or failed
+	## 16) Flare Gun: Flee Neighbor → Spin lands → spin onto; shared draw face glyph.
+	failed = _check(failed, "runtime_has_flare_gun", _runtime_has_item("flare_gun")) or failed
+	failed = _check(failed, "flare_gun_ops_chain_flee", _catalog_item_ops_kind("flare_gun", "chain_flee")) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_item_ops_chain_flee",
-		_source_contains("res://scripts/main.gd", '"ball_and_chain": {"kind": "chain_flee"')
+		"flare_gun_item_ops_chain_flee",
+		_source_contains("res://scripts/main.gd", '"flare_gun": {"kind": "chain_flee"')
 	) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_no_pure_draw_ops",
-		not _source_contains("res://scripts/main.gd", '"ball_and_chain": {"kind": "draw"')
+		"flare_gun_no_pure_draw_ops",
+		not _source_contains("res://scripts/main.gd", '"flare_gun": {"kind": "draw"')
 	) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_ability_flee_spin_draw",
-		_catalog_item_ability_contains("ball_and_chain", "Flee")
-		and _catalog_item_ability_contains("ball_and_chain", "Draw a Card")
-		and _catalog_item_ability_contains("ball_and_chain", "Neighbor")
+		"flare_gun_ability_flee_spin_draw",
+		_catalog_item_ability_contains("flare_gun", "Flee")
+		and _catalog_item_ability_contains("flare_gun", "monster")
 	) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_apply_sets_spin_land",
+		"flare_gun_apply_sets_spin_land",
 		_source_contains("res://scripts/main.gd", "func _apply_chain_flee")
 		and _source_contains("res://scripts/main.gd", "_spin_land_uid = _seat_uid_at(index)")
 		and _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = true")
 	) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_draw_after_spin_land",
+		"flare_gun_draw_after_spin_land",
 		_source_contains("res://scripts/main.gd", "if _chain_flee_draw_pending:")
 		and _source_contains("res://scripts/main.gd", "_draw_unseen_item()")
 	) or failed
 	failed = _check(
 		failed,
-		"ball_and_chain_face_keeps_draw_glyph",
-		_source_contains("res://scripts/main.gd", '"ball_and_chain":')
+		"flare_gun_face_keeps_draw_glyph",
+		_source_contains("res://scripts/main.gd", '"flare_gun":')
 		and _source_contains("res://scripts/main.gd", '", "", "", "", "draw")')
 	) or failed
 	failed = _check(

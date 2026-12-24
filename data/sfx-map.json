@@ -350,8 +350,8 @@
       "bag_of_marbles": {
         "use": "item.use.bag_of_marbles"
       },
-      "ball_and_chain": {
-        "use": "item.use.ball_and_chain"
+      "flare_gun": {
+        "use": "item.use.flare_gun"
       },
       "blood_chalice": {
         "use": "item.use.blood_chalice"
@@ -6458,7 +6458,7 @@
       "max_voices": 2,
       "priority": 2
     },
-    "item.use.ball_and_chain": {
+    "item.use.flare_gun": {
       "files": [
         "item_use_ball_and_chain"
       ],

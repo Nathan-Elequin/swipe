@@ -1182,11 +1182,8 @@ func _draw_cursor() -> void:
 
 ## Under a picked-out loot item: how to take it.
 func _draw_confirm_line() -> void:
-	var r := SCAN.rect_of(_cursor.node)
-	var words := COPY.fill("keys.pick.confirm", {"key": str(_cursor.key)}, "Press {key} again, or Enter, to take it.")
-	var view := get_viewport().get_visible_rect()
-	var y: float = minf(r.end.y + 28.0, view.end.y - 24.0)
-	_strip(words, Vector2(r.get_center().x, y))
+	## Wave 2 Batch C: remove "Press 2 again, or Enter, to take it."
+	return
 
 
 ## One line saying what the keys do here.

@@ -10,6 +10,8 @@ signal arrow_unhovered(dir: int)
 
 const BODY_W := 30.0
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
+## Wave 2: soup boot pip next to the moves number on the left arrow.
+const BOOT_PIP := "res://assets/ui/keyword/kw_move.png"
 
 var pointing: int = 1
 var guide_c: Vector2 = Vector2.ZERO
@@ -25,6 +27,7 @@ var _breath_t: float = 0.0
 var _head_nudge: float = 0.0
 var _press_squash: float = 0.0
 var _hover_emit_on: bool = false
+var _boot_tex: Texture2D
 
 
 func _ready() -> void:
@@ -411,3 +414,16 @@ func _draw_foot_count(pos: Vector2, live: bool) -> void:
 				continue
 			draw_string(font, p + Vector2(ox, oy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("fff8e8") if live else Color("c5cdd8"))
+	## Left move arrow: small soup boot beside the number.
+	if pointing < 0:
+		var boot: Texture2D = _boot()
+		if boot != null:
+			var bs := Vector2(18.0, 18.0) * maxf(count_pop, 0.01)
+			var bp: Vector2 = pos + Vector2(tsz.x * 0.5 + 6.0, -bs.y * 0.45)
+			draw_texture_rect(boot, Rect2(bp, bs), false)
+
+
+func _boot() -> Texture2D:
+	if _boot_tex == null and ResourceLoader.exists(BOOT_PIP):
+		_boot_tex = load(BOOT_PIP) as Texture2D
+	return _boot_tex

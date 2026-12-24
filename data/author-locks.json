@@ -135,30 +135,6 @@
 			"locked_at": "2026-12-18",
 			"name": "Bag of Marbles"
 		},
-		"item:ball_and_chain": {
-			"fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint"
-			],
-			"locked_at": "2026-12-22",
-			"name": "Ball & Chain"
-		},
 		"item:bandana": {
 			"fields": [
 				"name",
@@ -4273,6 +4249,30 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"item:flare_gun": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint"
+			],
+			"locked_at": "2026-12-22",
+			"name": "Flare Gun"
 		}
 	},
 	"id": "boss-rush-author-locks",

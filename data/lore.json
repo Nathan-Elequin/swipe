@@ -80,15 +80,6 @@
 			"status": "live",
 			"words": 56.0
 		},
-		"ball_and_chain": {
-			"footnotes": [
-				"¹ Which of us is being dragged is hard to say."
-			],
-			"journal": "Swung at a neighbour, it takes hold, and I am hauled round to face them, leaving whoever I was with. There is always something new in my hand by the time I arrive. I have never seen it get there.",
-			"name_ref": "Ball & Chain",
-			"status": "live",
-			"words": 50.0
-		},
 		"bandana": {
 			"footnotes": [
 				"¹ Retired after {nib} pointed out the dashing part was mostly in my head."
@@ -768,6 +759,15 @@
 			"journal": "A folded job slip with a face drawn on it. While it is open you cannot spend it — only finish what it asks. When the mark falls, the slip flips and either buys you a fresh item or ends the Hunter herself if she is still watching.",
 			"footnotes": [],
 			"status": "live"
+		},
+		"flare_gun": {
+			"footnotes": [
+				"¹ Which of us is being dragged is hard to say."
+			],
+			"journal": "Swung at a neighbour, it takes hold, and I am hauled round to face them, leaving whoever I was with. There is always something new in my hand by the time I arrive. I have never seen it get there.",
+			"name_ref": "Flare Gun",
+			"status": "live",
+			"words": 50.0
 		}
 	},
 	"letters": [

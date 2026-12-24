@@ -137,6 +137,8 @@ static func _path_for(key: String) -> String:
 		## B1-08: Keep is the padlock everywhere (hotbar Breastplate etc.). Old hand/retain glyphs redirect.
 		"hand", "retain", "keep":
 			return "res://assets/ui/keyword/kw_keep.png"
+		"discard", "trash", "bin":
+			return "res://assets/ui/keyword/kw_defeated.png" if ResourceLoader.exists("res://assets/ui/keyword/kw_defeated.png") else "res://assets/ui/keyword/kw_keep.png"
 		"nw", "ne", "east", "far", "cleave", "spin", "flee", "slash", "swap", \
 		"grow", "move_l", "move_r", "move_rand", "target_either", "target_left", "target_right", \
 		"when_hurt", "when_move_left", "you", "across", "eject", "fill", \
