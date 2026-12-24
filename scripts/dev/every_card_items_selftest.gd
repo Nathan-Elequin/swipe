@@ -52,6 +52,8 @@ const SCENES := {
 	"gelatinous_cube_curse": {"face_hp": 4},
 	## It Silences a Neighbor, so a Neighbor needs an ability to Silence. The plain ones have none.
 	"wand_of_nope": {"side": "bandit"},
+	## Wave 2: Scary Mask only fires when Take would kill you.
+	"scary_mask": {"hp": 4, "blk": 0, "face_atk": 5},
 }
 
 var lib

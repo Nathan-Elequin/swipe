@@ -128,8 +128,9 @@ func _init() -> void:
 
 	## --- On the outing record. ---
 	var rec: Dictionary = Record.build({"outcome": "home", "area": "Verdant Hollow", "dungeons": 1, "bests": r3["broken"]})
-	var card: String = "\n".join(PackedStringArray(Record.lines(rec)))
-	_check("the postcard says so when a record was broken", card.contains(one))
+	## Wave 2 lean postcard lines() no longer carry the bests sentence; the visual card
+	## paints B.postcard_line on the Highlights row.
+	_check("the postcard says so when a record was broken", B.postcard_line(rec.get("bests", [])) == one)
 	_check("the record survives being built again", Record.build(rec) == rec)
 	var plain: Dictionary = Record.build({"outcome": "home", "area": "Verdant Hollow", "dungeons": 1})
 	_check("an older record with no bests reads as before", (plain["bests"] as Array).is_empty() and not "\n".join(PackedStringArray(Record.lines(plain))).contains("New best"))

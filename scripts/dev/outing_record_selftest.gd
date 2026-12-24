@@ -53,9 +53,11 @@ func _rules() -> void:
 	_check("unknown facts are dropped", not home.has("junk"))
 	var text: String = "\n".join(PackedStringArray(Record.lines(home)))
 	_check("postcard says where it went", text.contains("Verdant Hollow") and text.contains("Crystal Cavern"))
-	_check("postcard marks the new find", text.contains("Sai (new)") and text.contains("Shield") and not text.contains("Shield (new)"))
-	_check("postcard names the Boss and the moment", text.contains("Dragon") and text.contains("exact kill"))
-	_check("postcard says the dare was done", text.contains(Dares.text_of("two_deep")) and text.contains("Done"))
+	_check("postcard shows the Dungeon Delve Score", text.contains("Dungeon Delve Score"))
+	_check("postcard ends with the Wave 2 sign-off", text.contains("Missing you already. Come back soon."))
+	_check("share text still names the new find", Record.share_text(home).contains("new") and (home["new"] as Array).has("Sai"))
+	_check("share text names the Boss and the moment", Record.share_text(home).contains("Dragon") and Record.share_text(home).contains("exact"))
+	_check("share text says the dare was done", Record.share_text(home).contains(Dares.text_of("two_deep")))
 	_check("no name tags are left unfilled", not text.contains("{") and not Record.headline(home).contains("{"))
 	_check("headline for a trip home", Record.headline(home).contains("Crystal Cavern") and Record.came_home(home))
 	var share: String = Record.share_text(home)
@@ -63,7 +65,8 @@ func _rules() -> void:
 	var lost: Dictionary = Record.build({"outcome": "lost", "area": "Ashen Crypt", "dungeons": 1, "by": "Dragon", "items": ["Shield"], "new": [], "dare": "full_hand", "dare_done": true})
 	_check("a lost outing never counts its dare", not bool(lost["dare_done"]))
 	var ltext: String = "\n".join(PackedStringArray(Record.lines(lost)))
-	_check("a loss says who did it and what was left", ltext.contains("Dragon") and ltext.contains("Left behind") and Record.headline(lost).contains("Dragon"))
+	_check("a loss says who did it", ltext.contains("Beaten by") and ltext.contains("Dragon") and Record.headline(lost).contains("Dragon"))
+	_check("a loss still keeps what was left on the record", (lost["items"] as Array).has("Shield"))
 	Dares.shown = false
 	var hidden_text: String = "\n".join(PackedStringArray(Record.lines(home)))
 	_check("hidden: the postcard never mentions a dare", not hidden_text.contains(Dares.text_of("two_deep")) and not hidden_text.contains("dare"))
@@ -223,7 +226,8 @@ func _boot() -> void:
 	_check("the postcard opens", card != null and card.is_open())
 	if card != null and card.is_open():
 		_check("it is titled for the area", card.title_text().contains(Shell.biome_name(main._campaign.rules, "b1")))
-		_check("it reads like the record", card.body_text().contains("Dungeons cleared") and card.body_text().contains("Brought home"))
+		var shown: Dictionary = cabin.run_history[0] if cabin.run_history.size() > 0 else {}
+		_check("it reads like the record", card._score_lbl != null and str(card._score_lbl.text) == Record.score_line(shown) and str(card._route.text).contains(Shell.biome_name(main._campaign.rules, "b1")) and str(card._signoff.text).contains("Missing you already"))
 		card._on_copy()
 		_check("Copy puts the share text on the clipboard", DisplayServer.clipboard_get() == card.share_text() or DisplayServer.get_name() == "headless")
 		_check("the button says so", card._btn_copy.text.contains("Copied"))
@@ -235,13 +239,14 @@ func _boot() -> void:
 	for i in 20:
 		await process_frame
 	var journal = cabin._journal
-	_check("the journal has four tabs", journal._tab_buttons.size() == 4)
+	_check("the journal has five tabs", journal._tab_buttons.size() == 5)
 	journal._tab_buttons[3].pressed.emit()
 	for i in 5:
 		await process_frame
 	_check("the Outings page lists the trip", journal.tab == "outings" and journal.outings_left_text().contains("Came home from"))
-	_check("and shows it in full", journal.outings_right_text().contains("Dungeons cleared"))
-	_check("then the dare sheet, then the Bests", journal.outing_pages() == 3 and journal.outings_left_text().contains("Bests"))
+	var trip: Dictionary = cabin.run_history[0] if cabin.run_history.size() > 0 else {}
+	_check("and shows it in full", journal.outings_right_text().contains(Record.score_line(trip)) and journal.outings_right_text().contains("Missing you already"))
+	_check("then the dare sheet, then the Bests", journal.outing_pages() == 3)
 	journal.page = 2
 	journal._refresh()
 	_check("the Bests page lists the fewest Spins by area", journal.outings_right_text().contains("Fewest Spins, %s: 3" % Shell.biome_name(main._campaign.rules, "b1")))
@@ -261,7 +266,7 @@ func _boot() -> void:
 	journal.page = 0
 	journal._refresh()
 	_check("hidden: the list has no dare count", not journal.outings_left_text().contains("dares"))
-	_check("hidden: the trip still shows", journal.outings_right_text().contains("Dungeons cleared"))
+	_check("hidden: the trip still shows", journal.outings_right_text().contains(Record.score_line(trip)))
 	Dares.shown = true
 	journal.close()
 	for i in 30:

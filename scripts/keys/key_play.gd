@@ -259,6 +259,10 @@ func _press(key: String, shift: bool) -> bool:
 		return false
 	if _board:
 		return _press_board(key, shift)
+	## Rules card keyword list: Up/Down must reach Tail.scroll_page, not pad_step
+	## the card's tabs and Close (those are the 6 targets while it is open).
+	if key in ["UP", "DOWN"] and _rules_card_open():
+		return false
 	## Menus / modals / Rest Area / Journal: arrows and free WASD step the cursor
 	## (pad_step). Letter keys that already have a label still fire that button.
 	if key in ["LEFT", "RIGHT", "UP", "DOWN"]:
@@ -414,6 +418,10 @@ func _desk_open() -> bool:
 	return false
 
 
+func _rules_card_open() -> bool:
+	return main != null and main.rules_card != null and main.rules_card.is_open()
+
+
 ## --- what can be pressed ---
 
 func _find(key: String) -> Dictionary:
@@ -437,6 +445,10 @@ func refresh_targets() -> void:
 	## click-shields and playfield Controls are never modals — board numbers stay
 	## on for B10.2 Sai and friends.
 	if _scan.blocking_root() != null:
+		_board = false
+	## Rules card is a full-screen overlay but is not marked key_modal. Fight
+	## keys must not own Up/Down while it is open, or Tail cannot scroll.
+	if _rules_card_open():
 		_board = false
 	var out: Array = []
 	var taken: Array = []

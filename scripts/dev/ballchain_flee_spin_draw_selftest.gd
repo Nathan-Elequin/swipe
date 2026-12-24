@@ -1,5 +1,5 @@
 extends SceneTree
-## Flare Gun — Flee Neighbor → Spin lands → no Draw (Wave 2); cancel/invalid = no consume.
+## Flare Gun — pick any monster, Flee, Spin lands on them (Wave 2, no Draw); cancel/invalid = no consume.
 ## Run: godot --headless --path . --script res://scripts/dev/ballchain_flee_spin_draw_selftest.gd
 ## Source + catalog contracts (no main.tscn boot). Mirrors tip_smoke §16 + consume rules.
 
@@ -41,8 +41,9 @@ func _contracts() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"pending_draw_armed_on_apply",
-		src.find("_chain_flee_draw_pending = true") >= 0
+		"pending_draw_not_armed_on_apply",
+		_apply_block_contains(src, "_chain_flee_draw_pending = false")
+		and src.find("_chain_flee_draw_pending = true") < 0
 	) or failed
 	failed = _check(
 		failed,
@@ -65,18 +66,21 @@ func _contracts() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"living_neighbor_gate",
-		src.find('if kind == "signpost" or kind == "chain_flee":') >= 0
-		and src.find("return int(wheel[index].get(\"hp\", 0)) > 0") >= 0
+		"living_any_monster_gate",
+		src.find("## Wave 2 Flare Gun: any living monster.") >= 0
+		and src.find('or kind == "atk_pick_n" or kind == "chain_flee":') >= 0
+		and src.find('if kind == "chain_flee":') >= 0
 	) or failed
 
 	var cat: Dictionary = _load_json("res://data/catalog.json")
 	var ops: Dictionary = _catalog_ops(cat, "flare_gun")
 	var ability: String = str(_catalog_field(cat, "flare_gun", "ability"))
 	failed = _check(failed, "catalog_ops_chain_flee", str(ops.get("kind", "")) == "chain_flee") or failed
-	failed = _check(failed, "catalog_ability_neighbor", ability.find("Neighbor") >= 0) or failed
+	failed = _check(failed, "catalog_ability_any_monster", ability.find("any monster") >= 0) or failed
 	failed = _check(failed, "catalog_ability_flee", ability.find("Flee") >= 0) or failed
-	failed = _check(failed, "catalog_ability_draw", ability.find("Draw a Card") >= 0) or failed
+	failed = _check(failed, "catalog_ability_spin", ability.find("spin") >= 0) or failed
+	failed = _check(failed, "catalog_ability_no_neighbor", ability.find("Neighbor") < 0) or failed
+	failed = _check(failed, "catalog_ability_no_draw", ability.find("Draw a Card") < 0) or failed
 	failed = _check(
 		failed,
 		"catalog_flow_full_hand",

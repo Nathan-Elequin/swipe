@@ -496,10 +496,12 @@ func _layout_buttons() -> void:
 		_btn_peek.visible = false
 	if _btn_rules:
 		_btn_rules.visible = on_main and _in_run and show_rules
+	## Cabin (not mid-run): Replay + Short tutorial stay on the pause board.
+	## In a run, Wave 2 keeps the five clean buttons and hides these.
 	if _btn_tutorial:
-		_btn_tutorial.visible = false
+		_btn_tutorial.visible = on_main and (not _in_run) and show_tutorial
 	if _btn_tutorial_short:
-		_btn_tutorial_short.visible = false
+		_btn_tutorial_short.visible = on_main and (not _in_run) and show_tutorial
 	if _btn_give_up:
 		_btn_give_up.visible = on_main and _in_run
 	if _btn_go_deeper:
@@ -544,9 +546,9 @@ func _layout_buttons() -> void:
 	if on_dev:
 		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
 	elif on_main:
-		## Fixed Wave 2 order: Resume, How to play, Settings, Give up, Quit.
-		## Visibility of How to play / Give up still requires `_in_run` (see above).
-		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_settings, _btn_give_up, _btn_quit])
+		## Wave 2 in-run order: Resume, How to play, Settings, Give up, Quit.
+		## Cabin (not mid-run): Replay + Short tutorial also collect (visibility gated above).
+		shown_top = _collect_visible([_btn_resume, _btn_tutorial, _btn_tutorial_short, _btn_rules, _btn_settings, _btn_give_up, _btn_quit])
 	else:
 		shown_bottom = _collect_visible([_btn_nickname, _btn_victory_code, _btn_dev])
 	var panel_rows: int = 0

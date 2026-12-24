@@ -33,7 +33,7 @@ func _init() -> void:
 
 	var text: String = "\n".join(PackedStringArray(Record.lines(home)))
 	_check("the postcard shows the score", text.contains(H.line(home)) and H.line(home).contains("12"))
-	_check("the parting word is still last", Record.lines(home)[Record.lines(home).size() - 1] == Record.quip(home))
+	_check("the parting word is still last", Record.lines(home)[Record.lines(home).size() - 1] == "Missing you already. Come back soon.")
 	_check("the share text carries the score", Record.share_text(home).contains("12") and Record.share_text(home).split("\n").size() <= 6)
 	var hint: String = Card.score_hint(home)
 	_check("the postcard wraps the score in a hover", hint.begins_with("[hint=\"") and hint.contains("[u]") and hint.contains(H.line(home)))

@@ -57,7 +57,8 @@ func _waits_and_fires() -> void:
 	if not took:
 		lib.fail("waits", "a click during a resolve was not remembered")
 	await lib.settle()
-	for i in 20:
+	var t0 := Time.get_ticks_msec()
+	while took and _has("helmet") and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await lib.settle()
 	if _has("double_axe"):
@@ -91,7 +92,9 @@ func _newer_click_replaces() -> void:
 	if not (main._try_queue_click(lib.uid_of("helmet")) and main._try_queue_click(lib.uid_of("medallion"))):
 		lib.fail("replaces", "a click during a resolve was not remembered")
 	await lib.settle()
-	for i in 20:
+	## Wave 2 slash banners can stay visible after settle; wait until the queued click fires.
+	var t0 := Time.get_ticks_msec()
+	while _has("medallion") and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	await lib.settle()
 	if not _has("helmet"):

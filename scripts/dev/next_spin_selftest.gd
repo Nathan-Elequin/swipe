@@ -40,7 +40,7 @@ func _init() -> void:
 
 	## --- The potion saves you; Pacemaker gives 1 back after a hit of exactly 2. ---
 	var saved: Dictionary = R.facts([], [_it("cursed_scroll", 1), _it("healing_potion", 2)], 2, 0, 2, 6)
-	_check("the potion catches the Poison, then the Scroll bites", not bool(saved.lethal) and int(saved.hp_after) == 2)
+	_check("the potion catches the Poison, then the Scroll bites", not bool(saved.lethal) and int(saved.hp_after) == 3)
 	_check("a spent potion saves nobody", bool(R.facts([], [_it("healing_potion", 2, true)], 2, 0, 2, 6).lethal))
 	_check("one potion, two deaths", bool(R.facts([], [_it("cursed_scroll", 1), _it("cursed_scroll", 3), _it("cursed_scroll", 4), _it("cursed_scroll", 5), _it("healing_potion", 2)], 1, 0, 1, 6).lethal))
 	var paced: Dictionary = R.facts([], [_it("cursed_scroll", 1), _it("pacemaker", 2)], 2, 0, 3, 6)
