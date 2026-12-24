@@ -75,10 +75,13 @@ func _check_will_seal_vs_sign() -> void:
 	})
 	overlay.open_will()
 	await process_frame
+	await process_frame
+	DisplayServer.window_set_size(Vector2i(int(VIEW.x), int(VIEW.y)))
+	await process_frame
 	var sign: Control = null
 	var wit: Control = null
 	var seal: Control = overlay.get("_seal")
-	for c in overlay.get_children():
+	for c in _descendants(overlay):
 		if c is FitLabelBox or c is Label:
 			var t: String = str(c.get("text") if c.get("text") != null else "")
 			if t.find("Snatchwick") >= 0 or t.find("B.") >= 0:
@@ -87,18 +90,57 @@ func _check_will_seal_vs_sign() -> void:
 				wit = c
 	_check("will seal node present", seal != null)
 	_check("will signature label present", sign != null)
+	_check("first open shows cover", overlay.cover_visible())
 	if seal != null and sign != null:
-		var seal_r := Rect2(seal.position, seal.size)
-		var sign_r := Rect2(sign.position, sign.size)
+		var seal_r := Rect2(seal.global_position, seal.size)
+		var sign_r := Rect2(sign.global_position, sign.size)
 		_check("seal does not overlap signature", not seal_r.intersects(sign_r.grow(4.0)),
 			"seal=%s sign=%s" % [seal_r, sign_r])
 	if seal != null and wit != null:
-		var seal_r2 := Rect2(seal.position, seal.size)
-		var wit_r := Rect2(wit.position, wit.size)
+		var seal_r2 := Rect2(seal.global_position, seal.size)
+		var wit_r := Rect2(wit.global_position, wit.size)
 		_check("seal does not overlap witness line", not seal_r2.intersects(wit_r.grow(4.0)),
 			"seal=%s wit=%s" % [seal_r2, wit_r])
+	## Turn the page: Lawyer's Ledger Folio.
+	overlay._on_cover_click()
+	await process_frame
+	await process_frame
+	## Wait out the page-turn tween.
+	var end_ms: int = Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < end_ms and not overlay.folio_visible():
+		await process_frame
+	await process_frame
+	_check("cover click opens folio", overlay.folio_visible())
+	var frame_r: Rect2 = overlay.folio_frame_rect()
+	_check("folio frame inside 1680×1040", frame_r.size.x > 100.0 and frame_r.end.x <= VIEW.x + 1.0 and frame_r.end.y <= VIEW.y + 1.0,
+		"frame=%s" % frame_r)
+	for sid in ["unlocks", "biomes", "milestones", "rules"]:
+		var b: Button = overlay.section_button(sid)
+		_check("section button %s" % sid, b != null and b.visible)
+		if b != null:
+			_check("section %s inside viewport" % sid, b.global_position.x >= 0.0 and b.global_position.x + b.size.x <= VIEW.x + 1.0)
+	overlay._select_section("biomes")
+	await process_frame
+	_check("biomes section selected", overlay.active_section() == "biomes")
+	var primer: RichTextLabel = overlay.get("_primer")
+	_check("primer strip present", primer != null and str(primer.text).strip_edges() != "")
+	## No player-facing "Tier" in folio chrome.
+	var blob := "%s\n%s\n%s" % [
+		str(overlay.get("_summary").text) if overlay.get("_summary") else "",
+		str(primer.text) if primer else "",
+		str(overlay.get("_detail").text) if overlay.get("_detail") else "",
+	]
+	_check("folio copy has no Tier", blob.find("Tier") < 0 and blob.find("tier") < 0)
 	overlay.queue_free()
 	await process_frame
+
+
+func _descendants(n: Node) -> Array:
+	var out: Array = []
+	for c in n.get_children():
+		out.append(c)
+		out.append_array(_descendants(c))
+	return out
 
 
 func _check_journal_index_gutter_and_tabs() -> void:

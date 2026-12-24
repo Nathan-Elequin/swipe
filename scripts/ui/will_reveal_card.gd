@@ -88,7 +88,8 @@ func setup() -> void:
 	## The parchment's title and foot, moved onto this stage at this screen's size.
 	_title.get_parent().remove_child(_title)
 	stage.add_child(_title)
-	GAME_FONTS.dress_title(_title, 64)
+	## Key unlock title — Crimson Pro Bold.
+	GAME_FONTS.dress_card_title(_title, 64)
 	_title.add_theme_color_override("font_color", Color("ffe2a0"))
 	_title.add_theme_color_override("font_outline_color", Color("1a0c06"))
 	_title.add_theme_constant_override("outline_size", 12)
@@ -452,7 +453,8 @@ func _lay_out(cards: Array, kind: String = "") -> void:
 		_row.scale = Vector2.ONE
 		_row.position = Vector2.ZERO
 		var head := Label.new()
-		GAME_FONTS.dress_title(head, HEAD_PX)
+		## Key page header — Crimson Pro Bold (Nunito stays on body / buttons).
+		GAME_FONTS.dress_card_title(head, HEAD_PX)
 		head.text = COPY.text("will.reveal.locations", "Locations")
 		head.add_theme_color_override("font_color", LEG.LIGHT_INK)
 		head.add_theme_color_override("font_outline_color", Color("1a0c06"))
@@ -469,7 +471,8 @@ func _lay_out(cards: Array, kind: String = "") -> void:
 	var group_w: float = n * (TILE.x + GAP) - GAP if n > 0 else 0.0
 	var x: float = (VIEW.x - group_w) * 0.5
 	var head := Label.new()
-	GAME_FONTS.dress_title(head, HEAD_PX)
+	## Key page header — Crimson Pro Bold (Nunito stays on body / buttons).
+	GAME_FONTS.dress_card_title(head, HEAD_PX)
 	head.text = COPY.text("will.reveal.items" if kind == "item" else "will.reveal.monsters", "Items" if kind == "item" else "Monsters")
 	head.add_theme_color_override("font_color", LEG.LIGHT_INK)
 	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
