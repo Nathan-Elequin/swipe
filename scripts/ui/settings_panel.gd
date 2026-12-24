@@ -697,22 +697,34 @@ func layout_rows(row_h: float, gap: float) -> void:
 		if _btn_back and not _custom_back_pos:
 			_back_under_wide_page()
 		return
+	## Wave 2: equal vertical spacing across Title Settings / Sound / Play data rows.
+	var n: int = visible_row_count()
+	var use_gap: float = gap
+	var use_h: float = row_h
+	var avail: float = 520.0
+	if _scroll != null and _scroll.size.y > 80.0:
+		avail = _scroll.size.y
+	if n > 0:
+		var block: float = float(n) * use_h + float(maxi(n - 1, 0)) * use_gap
+		if block < avail - 8.0 and n > 1:
+			use_gap = maxf(use_gap, (avail - float(n) * use_h) / float(n - 1))
+			use_gap = minf(use_gap, 36.0)
 	if _rows:
-		_rows.add_theme_constant_override("separation", int(gap))
+		_rows.add_theme_constant_override("separation", int(use_gap))
+		_rows.alignment = BoxContainer.ALIGNMENT_CENTER
 		for child in _rows.get_children():
 			if child is Control and (child as Control).visible:
 				var c := child as Control
 				if c == _master_row:
-					c.custom_minimum_size = Vector2(ROW_W, row_h)
-					c.size = Vector2(ROW_W, row_h)
+					c.custom_minimum_size = Vector2(ROW_W, use_h)
+					c.size = Vector2(ROW_W, use_h)
 					continue
-				c.custom_minimum_size = Vector2(ROW_W, row_h)
-				c.size = Vector2(ROW_W, row_h)
+				c.custom_minimum_size = Vector2(ROW_W, use_h)
+				c.size = Vector2(ROW_W, use_h)
 	if _btn_back and _btn_back.visible and not _custom_back_pos:
-		var n: int = visible_row_count()
-		_btn_back.custom_minimum_size = Vector2(352.0, row_h)
-		_btn_back.size = Vector2(352.0, row_h)
-		_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, float(n) * (row_h + gap))
+		_btn_back.custom_minimum_size = Vector2(352.0, use_h)
+		_btn_back.size = Vector2(352.0, use_h)
+		_btn_back.position = Vector2((ROW_W - 352.0) * 0.5, float(n) * (use_h + use_gap))
 	_size_scroll_to_back()
 
 
@@ -958,9 +970,23 @@ func _show_play_data_status() -> void:
 			"settings.play_data.status.off",
 			"Off — no quiet run notes. Your typed Feedback still sends."
 		)
+	_play_data_status.modulate.a = 1.0
 	_play_data_status.visible = _page == "main"
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.resume")
+	## Wave 2: fade the note out cleanly after a few seconds so it does not linger.
+	var note: Label = _play_data_status
+	var tw := JuiceUi.process_tween(self)
+	if tw != null:
+		tw.tween_interval(2.8)
+		tw.tween_property(note, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func() -> void:
+			if note != null and is_instance_valid(note):
+				note.visible = false
+				note.text = ""
+				note.modulate.a = 1.0
+				page_changed.emit(_page)
+		)
 	## The Esc menu lays its own buttons round these rows; tell it there is one more.
 	page_changed.emit(_page)
 

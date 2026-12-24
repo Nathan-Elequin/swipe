@@ -5898,8 +5898,8 @@
 		},
 		"tutorial.line.B41.2": {
 			"cat": "Tutorial",
-			"locked_at": "2026-11-05",
-			"text": "Now you're down to [color=#6a3c00][b]2 Moves[/b][/color] remaining - more than enough to finish this dungeon.",
+			"locked_at": "2026-12-24",
+			"text": "Now you're down to three moves remaining — more than enough to finish this dungeon.",
 			"where": "Tutorial · B41 · line 2"
 		},
 		"tutorial.line.B42.1": {

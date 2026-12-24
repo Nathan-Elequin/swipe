@@ -7,8 +7,9 @@ extends CanvasLayer
 signal home_pressed
 signal quick_pressed
 signal sequence_ready
-## "Was that fair?" was answered: "yes", "no" or "unsure". Once per defeat.
+## Wave 2: Report bug / Leave feedback (was "Was that fair?"). Once per defeat.
 signal fair_answered(answer: String)
+signal feedback_wanted(kind: String)
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
@@ -21,7 +22,9 @@ const BUTTON_FADE_S := 0.45
 const SPOT_DROP_S := 0.30
 const SEAL_BREAK_S := 0.40
 const SEAL_SIZE := Vector2(56.0, 52.0)
-const SPROUT_DRAW := Vector2(140.0, 140.0)
+## Wave 2: Sprout ~2× larger on the death screen.
+const SPROUT_DRAW := Vector2(280.0, 280.0)
+const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
 const WAX_SEAL_INTACT := "res://assets/dungeon/home/overlays/wax_seal.png"
 const WAX_SEAL_BROKEN := "res://assets/dungeon/home/overlays/wax_seal_broken.png"
 
@@ -68,6 +71,16 @@ var _fair_ask: Label
 var _fair_row: HBoxContainer
 var _fair_btns: Array = []
 var _fair_done: bool = false
+var _killer_sil: TextureRect
+var _killer_label: Label
+var _track: Control
+var _track_nodes: Array = []
+var _mini_sprout: TextureRect
+var _lost_icons: HBoxContainer
+var _die_biome: int = 0
+var _killer_name: String = ""
+var _killer_kind: String = "" ## monster | poison | scroll | other
+var _lost_icons_names: Array = []
 
 const RECAP_W := 420.0
 const DEATH_PLATE := "res://assets/ui/mj_preview/death/bg_death.png"
@@ -165,7 +178,7 @@ func _apply_recap() -> void:
 		_recap_list.add_child(lab)
 	_recap_title.visible = n > 0
 	_recap_list.visible = n > 0
-	_fair_ask.text = PLAYER_COPY.text("defeat.fair.thanks" if _fair_done else "defeat.fair.ask")
+	_fair_ask.visible = false
 	_fair_row.visible = not _fair_done
 
 
@@ -174,8 +187,9 @@ func _on_fair(answer: String) -> void:
 		return
 	_fair_done = true
 	_fair_row.visible = false
-	_fair_ask.text = PLAYER_COPY.text("defeat.fair.thanks")
+	## Wave 2: open Feedback framed as a bug or as general/balance notes.
 	fair_answered.emit(answer)
+	feedback_wanted.emit(answer)
 
 
 func _set_fair_live(on: bool) -> void:
@@ -201,6 +215,14 @@ func log_view() -> Node:
 func configure_endless(dungeon_n: int) -> void:
 	_endless = true
 	_endless_n = maxi(1, dungeon_n)
+
+
+## Wave 2 Cuphead/Mario death drama: which biome node to stop on, and who killed you.
+func configure_death_drama(biome_index: int = 0, killer_name: String = "", killer_kind: String = "monster", lost_item_names: Array = []) -> void:
+	_die_biome = clampi(biome_index, 0, 4)
+	_killer_name = killer_name.strip_edges()
+	_killer_kind = killer_kind if killer_kind != "" else "monster"
+	_lost_icons_names = lost_item_names.duplicate()
 
 
 func dismiss() -> void:
@@ -342,6 +364,9 @@ func play_sequence(wheel: Node, art) -> void:
 	if token != _seq:
 		return
 	await _play_backdrop_closing(0.5)
+	if token != _seq:
+		return
+	await _play_death_drama()
 	if token != _seq:
 		return
 	# Title quote stamps in; seal rides with the box.
@@ -600,8 +625,9 @@ func _build() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_recap_box.add_child(gap)
 
-	_fair_ask = _recap_label(PLAYER_COPY.text("defeat.fair.ask"), 19, Color("e8d6b0"))
+	_fair_ask = _recap_label("", 19, Color("e8d6b0"))
 	_fair_ask.name = "FairAsk"
+	_fair_ask.visible = false
 	_recap_box.add_child(_fair_ask)
 
 	_fair_row = HBoxContainer.new()
@@ -609,11 +635,12 @@ func _build() -> void:
 	_fair_row.add_theme_constant_override("separation", 12)
 	_fair_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_recap_box.add_child(_fair_row)
-	for pair in [["yes", "defeat.fair.yes"], ["no", "defeat.fair.no"], ["unsure", "defeat.fair.unsure"]]:
+	## Wave 2: Report bug + Leave feedback (replaces Was that fair? Yes/No/Not sure).
+	for pair in [["bug", "defeat.feedback.bug"], ["leave", "defeat.feedback.leave"]]:
 		var answer: String = str(pair[0])
-		var fb := _make_btn(PLAYER_COPY.text(str(pair[1])), false, _on_fair.bind(answer))
+		var fb := _make_btn(PLAYER_COPY.text(str(pair[1]), "Report bug" if answer == "bug" else "Leave feedback"), false, _on_fair.bind(answer))
 		fb.name = "Fair_" + answer
-		fb.custom_minimum_size = Vector2(96, 40)
+		fb.custom_minimum_size = Vector2(160, 44)
 		fb.add_theme_font_size_override("font_size", 18)
 		for st in ["normal", "hover", "focus", "pressed", "disabled"]:
 			var box := fb.get_theme_stylebox(st).duplicate() as StyleBoxFlat
@@ -627,6 +654,63 @@ func _build() -> void:
 		_plank_button(fb, false, true)
 		_fair_row.add_child(fb)
 		_fair_btns.append(fb)
+
+	_killer_sil = TextureRect.new()
+	_killer_sil.name = "KillerSilhouette"
+	_killer_sil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_killer_sil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_killer_sil.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_killer_sil.modulate = Color(0, 0, 0, 0.92)
+	_killer_sil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_killer_sil.visible = false
+	_root.add_child(_killer_sil)
+
+	_killer_label = Label.new()
+	_killer_label.name = "KillerText"
+	_killer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_killer_label.add_theme_font_size_override("font_size", 42)
+	_killer_label.add_theme_color_override("font_color", Color("e8d6b0"))
+	_killer_label.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_killer_label.add_theme_constant_override("outline_size", 4)
+	_killer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_killer_label.visible = false
+	_root.add_child(_killer_label)
+
+	_track = Control.new()
+	_track.name = "BiomeTrack"
+	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_track)
+	_track_nodes.clear()
+	for i in range(5):
+		var node := Panel.new()
+		node.name = "TrackNode_%d" % i
+		node.custom_minimum_size = Vector2(28, 28)
+		node.size = Vector2(28, 28)
+		var nsb := StyleBoxFlat.new()
+		nsb.bg_color = Color("2a1c14")
+		nsb.border_color = Color("e8c36a")
+		nsb.set_border_width_all(2)
+		nsb.set_corner_radius_all(999)
+		node.add_theme_stylebox_override("panel", nsb)
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_track.add_child(node)
+		_track_nodes.append(node)
+	_mini_sprout = TextureRect.new()
+	_mini_sprout.name = "MiniSprout"
+	_mini_sprout.custom_minimum_size = Vector2(40, 40)
+	_mini_sprout.size = Vector2(40, 40)
+	_mini_sprout.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_mini_sprout.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mini_sprout.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mini_sprout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.add_child(_mini_sprout)
+
+	_lost_icons = HBoxContainer.new()
+	_lost_icons.name = "LostIcons"
+	_lost_icons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_lost_icons.add_theme_constant_override("separation", 10)
+	_lost_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_lost_icons)
 
 	_btn_row = HBoxContainer.new()
 	_btn_row.name = "Buttons"
@@ -884,6 +968,75 @@ func _wait_hold(seconds: float) -> void:
 		left -= get_process_delta_time() if get_process_delta_time() > 0.0 else 0.016
 
 
+## Wave 2: Cuphead-style biome hop + killer silhouette / poison text + lost-item shatter.
+func _play_death_drama() -> void:
+	_layout()
+	## Killer: silhouette for a monster, crisp text on black for poison / Cursed Scroll.
+	var poisonish: bool = _killer_kind == "poison" or _killer_kind == "scroll" or _killer_kind == "curse"
+	if _killer_label != null:
+		if poisonish and _killer_name != "":
+			_killer_label.text = _killer_name.to_upper()
+			_killer_label.visible = true
+			_killer_label.modulate.a = 0.0
+			var twl := JuiceUi.process_tween(self)
+			if twl:
+				twl.tween_property(_killer_label, "modulate:a", 1.0, 0.35)
+		else:
+			_killer_label.visible = false
+	if _killer_sil != null:
+		if not poisonish:
+			_killer_sil.visible = true
+			_killer_sil.modulate = Color(0, 0, 0, 0.0)
+			var tws := JuiceUi.process_tween(self)
+			if tws:
+				tws.tween_property(_killer_sil, "modulate:a", 0.92, 0.4)
+		else:
+			_killer_sil.visible = false
+	## Mini Sprout hops across biome nodes, stops where he died, then falls.
+	if _mini_sprout != null and _art != null and _art.has_method("sprout_anim"):
+		var frames: Array = _art.sprout_anim("idle")
+		if not frames.is_empty():
+			_mini_sprout.texture = frames[0]
+	if _mini_sprout != null and not JuiceUi.reduce_motion_enabled(self):
+		_mini_sprout.position = Vector2(14.0, 4.0)
+		_mini_sprout.rotation = 0.0
+		_mini_sprout.modulate.a = 1.0
+		var hop := JuiceUi.process_tween(self)
+		if hop != null:
+			for i in range(_die_biome + 1):
+				var x: float = 20.0 + float(i) * 110.0 - 6.0
+				hop.tween_property(_mini_sprout, "position", Vector2(x, -6.0), 0.12).set_trans(Tween.TRANS_SINE)
+				hop.tween_property(_mini_sprout, "position", Vector2(x, 4.0), 0.12).set_trans(Tween.TRANS_BOUNCE)
+			hop.tween_property(_mini_sprout, "rotation", deg_to_rad(70.0), 0.28).set_trans(Tween.TRANS_BACK)
+			hop.tween_property(_mini_sprout, "position:y", 48.0, 0.28)
+			await JuiceUi.await_tween(self, hop)
+	## Lost items: appear, shake, slash, shatter, fall.
+	if _lost_icons != null:
+		for c in _lost_icons.get_children():
+			_lost_icons.remove_child(c)
+			c.queue_free()
+		for i in mini(_lost_icons_names.size(), 6):
+			var cell := ColorRect.new()
+			cell.custom_minimum_size = Vector2(40, 40)
+			cell.size = Vector2(40, 40)
+			cell.color = Color(0.55, 0.5, 0.45, 1.0)
+			cell.tooltip_text = str(_lost_icons_names[i])
+			_lost_icons.add_child(cell)
+			if not JuiceUi.reduce_motion_enabled(self):
+				var shake := JuiceUi.process_tween(self)
+				if shake:
+					var base := cell.position
+					shake.tween_property(cell, "position:x", base.x + 4.0, 0.04)
+					shake.tween_property(cell, "position:x", base.x - 4.0, 0.04)
+					shake.tween_property(cell, "position:x", base.x, 0.04)
+					shake.tween_property(cell, "modulate", Color(1, 0.2, 0.15, 1), 0.08)
+					shake.tween_property(cell, "rotation", deg_to_rad(25.0), 0.2)
+					shake.tween_property(cell, "position:y", cell.position.y + 80.0, 0.35)
+					shake.tween_property(cell, "modulate:a", 0.0, 0.35)
+		if not JuiceUi.reduce_motion_enabled(self) and _lost_icons.get_child_count() > 0:
+			await _wait_hold(0.55)
+
+
 func _play_backdrop_closing(dur_s: float) -> void:
 	var reduce := JuiceUi.reduce_motion_enabled(self)
 	var desat := Color(0.55, 0.52, 0.48, 1.0)
@@ -949,11 +1102,29 @@ func _layout() -> void:
 	var sz: Vector2 = _root.size
 	if sz.x < 8.0 or sz.y < 8.0:
 		sz = DESIGN
-	# Sprout sits in the warm pool (mock: lower center).
+	# Sprout sits in the warm pool (mock: lower center) — Wave 2 ~2× size.
 	var sprout_sz := SPROUT_DRAW
-	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sz.y * 0.68)
+	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sz.y * 0.58)
 	_sprout.position = sprout_pos
 	_sprout.size = sprout_sz
+	if _killer_sil != null:
+		_killer_sil.position = Vector2(sz.x * 0.5 - 160.0, sz.y * 0.18)
+		_killer_sil.size = Vector2(320, 280)
+	if _killer_label != null:
+		_killer_label.position = Vector2(sz.x * 0.5 - 320.0, sz.y * 0.28)
+		_killer_label.size = Vector2(640, 80)
+	if _track != null:
+		_track.position = Vector2(sz.x * 0.5 - 280.0, sz.y * 0.08)
+		_track.size = Vector2(560, 56)
+		for i in _track_nodes.size():
+			var node: Control = _track_nodes[i]
+			node.position = Vector2(20.0 + float(i) * 110.0, 12.0)
+		if _mini_sprout != null:
+			var stop: float = 20.0 + float(_die_biome) * 110.0
+			_mini_sprout.position = Vector2(stop - 6.0, 4.0)
+	if _lost_icons != null:
+		_lost_icons.position = Vector2(sz.x * 0.5 - 200.0, sz.y * 0.48)
+		_lost_icons.size = Vector2(400, 56)
 	var shadow_sz := Vector2(170, 34)
 	_shadow.position = Vector2((sz.x - shadow_sz.x) * 0.5, sprout_pos.y + sprout_sz.y - 18.0)
 	_shadow.size = shadow_sz

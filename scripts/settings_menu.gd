@@ -41,6 +41,7 @@ var _btn_dive: Button
 var _btn_home: Button
 var _btn_peek: Button
 var _btn_rules: Button
+var _btn_settings: Button
 var _btn_tutorial: Button
 var _btn_tutorial_short: Button
 var _btn_give_up: Button
@@ -168,6 +169,12 @@ func setup(audio) -> void:
 	_board.add_child(_btn_resume)
 	_hook_hover(_btn_resume)
 
+	## Wave 2: one Settings button opens the same panel as the title screen.
+	_btn_settings = KIT.choice_tag("pause.settings", Vector2(128, 16))
+	_btn_settings.pressed.connect(_on_open_settings)
+	_board.add_child(_btn_settings)
+	_hook_hover(_btn_settings)
+
 	## "How to play": opens the rules card. Shown in a run, where the rules matter.
 	_btn_rules = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_rules.pressed.connect(_on_rules)
@@ -219,7 +226,8 @@ func setup(audio) -> void:
 	## settings.reduce_motion.on / settings.reduce_motion.off
 	## settings.sound / settings.video / settings.back
 	_settings_panel = SETTINGS_PANEL.new()
-	_settings_panel.setup(audio, false)
+	## Wave 2: Back from Settings returns to the 5-button pause root.
+	_settings_panel.setup(audio, true)
 	_settings_panel.sparkles_toggled.connect(func(on: bool) -> void:
 		sparkles_on = on
 		sparkles_toggled.emit(on)
@@ -235,6 +243,14 @@ func setup(audio) -> void:
 	_settings_panel.page_changed.connect(func(_p: String) -> void:
 		apply_copy()
 		_layout_buttons()
+	)
+	_settings_panel.back_pressed.connect(func() -> void:
+		if _on_settings_subpage():
+			_settings_panel.show_page("main")
+			apply_copy()
+			_layout_buttons()
+		else:
+			_set_page("main")
 	)
 	_board.add_child(_settings_panel)
 	## Aliases so existing layout/copy paths keep working.
@@ -303,20 +319,19 @@ func setup(audio) -> void:
 	_confirm = PanelContainer.new()
 	_confirm.visible = false
 	_confirm.z_index = 3
-	_confirm.position = Vector2(12, 28) * PX
-	_confirm.size = Vector2(176, 124) * PX
-	## Polish: give-up confirm on the cabin parchment panel so it reads apart from the dark board.
-	## Same rect. Look only.
+	## Wave 2: match approved menu styling; roomy title so "Give up" is not clipped.
+	_confirm.position = Vector2(48, 160)
+	_confirm.size = Vector2(_BOARD_W - 96.0, 360)
 	const CONFIRM_TEX := "res://assets/ui/panel/parchment_panel_9.png"
 	if ResourceLoader.exists(CONFIRM_TEX):
 		var confirm_tx := StyleBoxTexture.new()
 		confirm_tx.texture = load(CONFIRM_TEX) as Texture2D
 		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
-			confirm_tx.set(side, 20)
-		confirm_tx.content_margin_left = 20
-		confirm_tx.content_margin_right = 20
-		confirm_tx.content_margin_top = 16
-		confirm_tx.content_margin_bottom = 16
+			confirm_tx.set(side, 28)
+		confirm_tx.content_margin_left = 36
+		confirm_tx.content_margin_right = 36
+		confirm_tx.content_margin_top = 28
+		confirm_tx.content_margin_bottom = 28
 		_confirm.add_theme_stylebox_override("panel", confirm_tx)
 		_confirm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	else:
@@ -325,22 +340,29 @@ func setup(audio) -> void:
 		confirm_sb.border_color = Color("e8c36a")
 		confirm_sb.set_border_width_all(2)
 		confirm_sb.set_corner_radius_all(8)
-		confirm_sb.content_margin_left = 16
-		confirm_sb.content_margin_right = 16
-		confirm_sb.content_margin_top = 12
-		confirm_sb.content_margin_bottom = 12
+		confirm_sb.content_margin_left = 24
+		confirm_sb.content_margin_right = 24
+		confirm_sb.content_margin_top = 20
+		confirm_sb.content_margin_bottom = 20
 		_confirm.add_theme_stylebox_override("panel", confirm_sb)
 	_board.add_child(_confirm)
 	var ask := VBoxContainer.new()
-	ask.add_theme_constant_override("separation", 10)
+	ask.add_theme_constant_override("separation", 18)
+	ask.alignment = BoxContainer.ALIGNMENT_CENTER
 	_confirm.add_child(ask)
-	var ask_l := KIT.label("pause.give_up_ask", 20, KIT.INK, true)
+	var ask_l := KIT.label("pause.give_up_ask", 32, KIT.INK, true)
+	ask_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ask_l.custom_minimum_size = Vector2(_BOARD_W - 180.0, 56)
 	ask.add_child(ask_l)
-	var yes := KIT.choice_tag("pause.give_up_yes", Vector2(120, 16))
+	var yes := KIT.choice_tag("pause.give_up_yes", Vector2(140, 18))
+	yes.custom_minimum_size = Vector2(420, 64)
+	yes.size = Vector2(420, 64)
 	yes.pressed.connect(_on_give_up_yes)
 	ask.add_child(yes)
 	_hook_hover(yes)
-	var no := KIT.choice_tag("pause.give_up_no", Vector2(120, 16))
+	var no := KIT.choice_tag("pause.give_up_no", Vector2(140, 18))
+	no.custom_minimum_size = Vector2(420, 64)
+	no.size = Vector2(420, 64)
 	no.pressed.connect(_on_give_up_no)
 	ask.add_child(no)
 	_hook_hover(no)
@@ -362,7 +384,7 @@ func apply_copy() -> void:
 	if _title:
 		if _page == "developer":
 			_title.text = "Developer Mode"
-		elif _settings_panel != null and _settings_panel.has_method("page"):
+		elif _page == "settings" and _settings_panel != null and _settings_panel.has_method("page"):
 			match str(_settings_panel.page()):
 				"sound":
 					_title.text = COPY.text("settings.sound", "Sound Settings")
@@ -372,12 +394,16 @@ func apply_copy() -> void:
 					_title.text = COPY.text("settings.keys", "Key Bindings")
 				_:
 					_title.text = COPY.text("pause.settings", "Settings")
+		elif _confirm != null and _confirm.visible:
+			_title.text = COPY.text("pause.give_up", "Give up")
 		else:
-			_title.text = COPY.text("pause.settings", "Settings")
+			_title.text = COPY.text("pause.settings", "Paused")
 	if _hint:
 		_hint.text = COPY.text("pause.hint", "")
 	if _btn_resume:
 		_btn_resume.text = COPY.text("pause.resume", "Resume")
+	if _btn_settings:
+		_btn_settings.text = COPY.text("pause.settings", "Settings")
 	if _btn_rules:
 		_btn_rules.text = COPY.text("pause.how_to_play", "How to play")
 	if _btn_tutorial:
@@ -389,7 +415,7 @@ func apply_copy() -> void:
 	if _btn_peek:
 		_btn_peek.text = COPY.text("pause.peek", "")
 	if _btn_give_up:
-		_btn_give_up.text = COPY.text("pause.give_up", "")
+		_btn_give_up.text = COPY.text("pause.give_up", "Give up")
 	if _btn_go_deeper:
 		_btn_go_deeper.text = COPY.text("pause.go_deeper", "Go deeper")
 	if _btn_victory_code:
@@ -449,37 +475,44 @@ func _place_row(b2: Button, y: float, row_h: float, on_dev: bool) -> float:
 
 
 func _layout_buttons() -> void:
+	## Wave 2: 5 clean top-level buttons — Resume, Give up, Quit, Settings, How to play.
+	## Settings opens the shared panel (Video / Sound / Key Bindings) plus nickname,
+	## victory code, and Developer Mode.
 	var on_dev: bool = _page == "developer"
-	var on_sub: bool = (not on_dev) and _on_settings_subpage()
+	var on_settings: bool = _page == "settings"
+	var on_sub: bool = on_settings and _on_settings_subpage()
+	var on_main: bool = (not on_dev) and (not on_settings)
 	if _btn_resume:
-		_btn_resume.visible = not on_dev and not on_sub
+		_btn_resume.visible = on_main
+	if _btn_settings:
+		_btn_settings.visible = on_main
 	if _btn_peek:
 		_btn_peek.visible = false
 	if _btn_rules:
-		_btn_rules.visible = (not on_dev) and (not on_sub) and _in_run and show_rules
+		_btn_rules.visible = on_main and _in_run and show_rules
 	if _btn_tutorial:
-		_btn_tutorial.visible = (not on_dev) and (not on_sub) and (not _in_run) and show_tutorial
+		_btn_tutorial.visible = false
 	if _btn_tutorial_short:
-		_btn_tutorial_short.visible = (not on_dev) and (not on_sub) and (not _in_run) and show_tutorial
+		_btn_tutorial_short.visible = false
 	if _btn_give_up:
-		_btn_give_up.visible = (not on_dev) and (not on_sub) and _in_run
+		_btn_give_up.visible = on_main and _in_run
 	if _btn_go_deeper:
-		_btn_go_deeper.visible = (not on_dev) and (not on_sub) and show_go_deeper
+		_btn_go_deeper.visible = false
 	if _btn_victory_code:
-		_btn_victory_code.visible = (not on_dev) and (not on_sub) and show_victory_code
+		_btn_victory_code.visible = on_settings and (not on_sub) and show_victory_code
 	if _btn_nickname:
-		_btn_nickname.visible = (not on_dev) and (not on_sub) and show_nickname
+		_btn_nickname.visible = on_settings and (not on_sub) and show_nickname
 		_btn_nickname.text = nickname_label(nickname_text)
 	if _settings_panel:
-		_settings_panel.visible = not on_dev
+		_settings_panel.visible = on_settings
 		_settings_panel.sparkles_on = sparkles_on
 		_settings_panel.invert_scroll = invert_scroll
 		_settings_panel.reduce_motion = reduce_motion
 		_settings_panel.apply_toggle_labels()
 	if _btn_quit:
-		_btn_quit.visible = (not on_dev) and (not on_sub) and not OS.has_feature("web")
+		_btn_quit.visible = on_main and not OS.has_feature("web")
 	if _btn_dev:
-		_btn_dev.visible = not on_dev and not on_sub
+		_btn_dev.visible = on_settings and (not on_sub) and DevFlag.on()
 	if _btn_fresh:
 		_btn_fresh.visible = on_dev
 	if _btn_complete:
@@ -495,7 +528,7 @@ func _layout_buttons() -> void:
 	if _btn_dev_back:
 		_btn_dev_back.visible = on_dev
 	if _lever_label:
-		_lever_label.visible = (not on_dev) and (not on_sub) and lever_note != ""
+		_lever_label.visible = on_main and lever_note != ""
 		if lever_note != "":
 			_lever_label.set_plain(lever_note)
 	if _master:
@@ -504,9 +537,11 @@ func _layout_buttons() -> void:
 	var shown_bottom: Array = []
 	if on_dev:
 		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
+	elif on_main:
+		## Fixed order: Resume, Give up, Quit, Settings, How to play.
+		shown_top = _collect_visible([_btn_resume, _btn_give_up, _btn_quit, _btn_settings, _btn_rules])
 	else:
-		shown_top = _collect_visible([_btn_resume, _btn_rules, _btn_tutorial, _btn_tutorial_short, _btn_give_up, _btn_go_deeper, _btn_quit])
-		shown_bottom = _collect_visible([_btn_dev, _btn_victory_code, _btn_nickname])
+		shown_bottom = _collect_visible([_btn_nickname, _btn_victory_code, _btn_dev])
 	var panel_rows: int = 0
 	if _settings_panel != null and _settings_panel.visible:
 		if _settings_panel.has_method("visible_row_count"):
@@ -522,6 +557,11 @@ func _layout_buttons() -> void:
 	var block: float = 0.0
 	if row_count > 0:
 		block = float(row_count) * row_h + float(maxi(row_count - 1, 0)) * gap
+		if block < avail and row_count > 1:
+			## Equal vertical spacing across the five top-level buttons.
+			gap = (avail - float(row_count) * row_h) / float(row_count - 1)
+			gap = clampf(gap, _ROW_GAP, 40.0)
+			block = float(row_count) * row_h + float(row_count - 1) * gap
 		if block > avail:
 			gap = 0.0
 			if row_count > 1:
@@ -535,7 +575,6 @@ func _layout_buttons() -> void:
 	for b2 in shown_top:
 		y = _place_row(b2, y, row_h, on_dev) + row_h + gap
 	if _settings_panel != null and _settings_panel.visible:
-		## The Video and Key Bindings grids fill the board from its top edge.
 		if _settings_panel.has_method("is_wide") and _settings_panel.is_wide():
 			y = _CONTENT_TOP - 4.0
 		_settings_panel.position = Vector2((_BOARD_W - 512.0) * 0.5, y)
@@ -810,6 +849,17 @@ func _on_peek() -> void:
 func _on_give_up() -> void:
 	if _confirm:
 		_confirm.visible = true
+		apply_copy()
+
+
+func _on_open_settings() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	_page = "settings"
+	if _settings_panel and _settings_panel.has_method("show_page"):
+		_settings_panel.show_page("main", false)
+	apply_copy()
+	_layout_buttons()
 
 
 func _on_go_deeper() -> void:
@@ -845,6 +895,7 @@ func _on_give_up_yes() -> void:
 func _on_give_up_no() -> void:
 	if _confirm:
 		_confirm.visible = false
+	apply_copy()
 
 
 func _on_developer() -> void:
@@ -852,7 +903,10 @@ func _on_developer() -> void:
 
 
 func _on_dev_back() -> void:
-	_set_page("main")
+	## Wave 2: Developer Mode lives under Settings, so Back returns there.
+	if _audio:
+		_audio.play("click", -10.0)
+	_set_page("settings")
 
 
 func _on_fresh() -> void:
@@ -888,10 +942,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if _confirm and _confirm.visible:
 			_confirm.visible = false
+			apply_copy()
 		elif _page == "developer":
-			_set_page("main")
-		elif _on_settings_subpage():
+			_set_page("settings")
+		elif _page == "settings" and _on_settings_subpage():
 			_settings_panel.show_page("main")
+			apply_copy()
+			_layout_buttons()
+		elif _page == "settings":
+			_set_page("main")
 		else:
 			close_menu()
 		get_viewport().set_input_as_handled()

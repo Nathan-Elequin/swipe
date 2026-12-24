@@ -2179,7 +2179,7 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.fair.thanks",
-			"text": "Thanks, noted.",
+			"text": "Thanks — send it below.",
 			"where": "Defeat screen, shown once a 'Was that fair?' answer is tapped"
 		},
 		{
@@ -2221,19 +2221,19 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.heal",
-			"text": "{who} healed {n}. {hp} HP now.",
+			"text": "{who} healed {n}. {hp} HP.",
 			"where": "Defeat recap line: an item healed you. {who} = item name"
 		},
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.heal_plain",
-			"text": "You healed {n}. {hp} HP now.",
+			"text": "You healed {n}. {hp} HP.",
 			"where": "Defeat recap line: a heal with no item to name"
 		},
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.hit",
-			"text": "{who} hit you for {n}. {hp} HP left.",
+			"text": "{who} hit you for {n}. {hp} HP.",
 			"where": "Defeat recap line: a monster's Attack landed. {who} = monster name"
 		},
 		{
@@ -2257,7 +2257,7 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.item",
-			"text": "{who} cost you {n}. {hp} HP left.",
+			"text": "{who} cost you {n}. {hp} HP.",
 			"where": "Defeat recap line: an item's own HP cost (Arrow Head, Wrecking Ball's leftover, Napalm). {who} = item name"
 		},
 		{
@@ -2281,7 +2281,7 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.other",
-			"text": "You lost {n}. {hp} HP left.",
+			"text": "You lost {n}. {hp} HP.",
 			"where": "Defeat recap line: an HP loss with nothing to name"
 		},
 		{
@@ -2293,7 +2293,7 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.recap.poison",
-			"text": "Your Poison took {n}. {hp} HP left.",
+			"text": "Your Poison took {n}. {hp} HP.",
 			"where": "Defeat recap line: your own Poison on a Spin"
 		},
 		{
@@ -8489,8 +8489,8 @@
 			"author_lock": true,
 			"cat": "Tutorial",
 			"key": "tutorial.line.B41.2",
-			"locked_at": "2026-11-05",
-			"text": "Now you're down to [color=#6a3c00][b]2 Moves[/b][/color] remaining - more than enough to finish this dungeon.",
+			"locked_at": "2026-12-24",
+			"text": "Now you're down to three moves remaining — more than enough to finish this dungeon.",
 			"where": "Tutorial · B41 · line 2",
 			"wait": "continue",
 			"focus": "move_arrow",
@@ -9166,7 +9166,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.deeper.title",
-			"text": "Reach the Crystal Cavern",
+			"text": "Defeat the shadow of Crystal Cavern",
 			"where": "Commitment picker card title"
 		},
 		{
@@ -9187,7 +9187,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.big.title",
-			"text": "Reach the Shadow Abyss",
+			"text": "Defeat the shadow of the Abyss",
 			"where": "Commitment picker card title"
 		},
 		{
@@ -11288,6 +11288,51 @@
 			"key": "settings.group.words",
 			"text": "Words",
 			"where": "Video Settings, left column heading"
+		},
+		{
+			"key": "defeat.feedback.bug",
+			"text": "Report bug",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "defeat.feedback.leave",
+			"text": "Leave feedback",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "defeat.feedback.bug_title",
+			"text": "Report a bug",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "defeat.feedback.leave_title",
+			"text": "Leave feedback",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "postcard.score.delve",
+			"text": "Dungeon Delve Score: {n}",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "postcard.signoff",
+			"text": "Missing you already. Come back soon.",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "postcard.left_behind",
+			"text": "Left Behind",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "postcard.bosses_title",
+			"text": "Bosses beaten",
+			"where": "Wave 2 Batch A"
+		},
+		{
+			"key": "postcard.highlights",
+			"text": "Highlights",
+			"where": "Wave 2 Batch A"
 		}
 	],
 	"updated": "2026-11-17"

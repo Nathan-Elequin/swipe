@@ -27,15 +27,17 @@ const DIALOG_SAFE_CABIN := 72.0
 const DIALOG_PAD := 16.0
 const DIALOG_GAP := 12.0
 const DIALOG_PROMPT_H := 56.0
-const DIALOG_FONT := 34
+## Wave 2: thicker cutscene dialogue so ~4 lines fill the bar cleanly.
+const DIALOG_FONT := 42
 const DIALOG_PATCH_NATIVE := 12.0
 ## Story stills (opening panels, road, other cutscenes): framed picture and its caption bar.
-## The picture sits high and the caption bar low and a little shorter, so the bar meets
-## the frame's bottom rim instead of covering the bottom of the picture, where the
-## characters stand. Native pixels (x PX on screen). Picture 320x180 inside an 8px rim.
+## The picture sits high and the caption bar sits fully below the frame rim so it never
+## overlaps the cutscene border (Wave 2). Native pixels (x PX on screen). Picture 320x180
+## inside an 8px rim. Frame native (42,16)+(336,196) → bottom at y 848 on 1680×1040.
 const STORY_PANEL_NATIVE := Vector2(50, 24)
 const STORY_FRAME_NATIVE := Vector2(42, 16)
-const STORY_BAR_TRIM := -16.0
+## Shorter + seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
+const STORY_BAR_TRIM := -52.0
 const STORY_BAR_BOTTOM := 8.0
 ## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
 const STORY_CHROME_TOP := 8.0

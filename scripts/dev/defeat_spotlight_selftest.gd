@@ -80,6 +80,17 @@ func _run() -> void:
 			"seal left of attrib in row",
 			seal != null and attrib != null and seal.get_index() < attrib.get_index()
 		) or failed
+		## Wave 2: Report bug / Leave feedback (not Yes/No/Not sure).
+		var fair: Array = ui.fair_buttons() if ui.has_method("fair_buttons") else []
+		failed = _check(failed, "two feedback buttons", fair.size() == 2) or failed
+		if fair.size() == 2:
+			failed = _check(failed, "Report bug label", str((fair[0] as Button).text).find("bug") >= 0 or str((fair[0] as Button).text).find("Bug") >= 0) or failed
+		failed = _check(failed, "Sprout ~2x", ui.SPROUT_DRAW.x >= 250.0) or failed
+		if ui.has_method("configure_death_drama"):
+			ui.configure_death_drama(2, "Mimic", "monster", ["Shield", "Boot"])
+			failed = _check(failed, "death drama configures", ui._die_biome == 2 and ui._killer_name == "Mimic") or failed
+		var track: Node = root_n.find_child("BiomeTrack", true, false) if root_n != null else null
+		failed = _check(failed, "biome track present", track != null) or failed
 		ui.dismiss()
 		failed = _check(failed, "dismiss hides", not ui.visible) or failed
 		ui.queue_free()
