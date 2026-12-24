@@ -265,6 +265,8 @@ var tex_player: Array = []
 var hub_hp: int = 6
 var hub_hp_max: int = 6
 var hub_hp_ghost: int = -1
+## True while Take would kill Sprout — extra skull + crimson pulse on the heart arc.
+var hub_lethal: bool = false
 var hub_moves: int = 0
 var hub_moves_max: int = 0
 ## 0 number inside the icon, 1 plate under the icon, 2 both. F5 test button cycles these.
@@ -577,7 +579,8 @@ func _hero_tick(delta: float) -> void:
 	if _blk_punch_t > 0.0:
 		_blk_punch_t = maxf(0.0, _blk_punch_t - delta)
 	# PR-A #35: low-HP heartbeat + red rim breath (hub badge only). Off at HP > 30%.
-	if _hero_is_low() and not JUICE.reduce_motion_on(self):
+	# Lethal Take telegraph also drives the pulse so the heart bar matches the End Combat button.
+	if (hub_lethal or _hero_is_low()) and not JUICE.reduce_motion_on(self):
 		_hub_hp_heart_t += delta
 		# Double-pulse over 1.0s: 1.0→1.12→1.0→1.12→1.0
 		var cycle: float = fmod(_hub_hp_heart_t, 1.0)
@@ -586,8 +589,9 @@ func _hero_tick(delta: float) -> void:
 			beat = sin((cycle / 0.18) * PI)
 		elif cycle > 0.28 and cycle < 0.46:
 			beat = sin(((cycle - 0.28) / 0.18) * PI)
-		_hub_hp_heartbeat = 1.0 + 0.12 * beat
-		_hub_low_rim_a = lerpf(0.15, 0.35, 0.5 + 0.5 * sin(_hub_hp_heart_t * TAU))
+		var amp: float = 0.18 if hub_lethal else 0.12
+		_hub_hp_heartbeat = 1.0 + amp * beat
+		_hub_low_rim_a = lerpf(0.15 if not hub_lethal else 0.35, 0.35 if not hub_lethal else 0.65, 0.5 + 0.5 * sin(_hub_hp_heart_t * TAU))
 		queue_redraw()
 	else:
 		_hub_hp_heartbeat = 1.0
@@ -796,7 +800,7 @@ func _draw_hub_heart_arc(dim: float) -> void:
 	var pts: Array = laid.get("pts", [])
 	var hs: float = float(laid.get("hs", 20.0))
 	var n: int = pts.size()
-	var punch: bool = hub_hp_flash > 0.12 or _hp_punch_t > 0.0 or (hurt_preview and absf(sin(_glow_t * 7.0)) > 0.35)
+	var punch: bool = hub_hp_flash > 0.12 or _hp_punch_t > 0.0 or (hurt_preview and absf(sin(_glow_t * 7.0)) > 0.35) or hub_lethal
 	var sz := Vector2(hs, hs)
 	if punch:
 		sz *= 1.12
@@ -815,7 +819,8 @@ func _draw_hub_heart_arc(dim: float) -> void:
 				soon = true
 		var tint := Color(1, 1, 1, dim)
 		if live and hub_hp_ghost >= 0 and hub_hp_ghost < hub_hp and i >= hub_hp_ghost and i < hub_hp:
-			tint = Color("e07a7a", dim)
+			## Lethal: hotter crimson so every ghosted heart reads as "you die".
+			tint = Color("ff6060" if hub_lethal else "e07a7a", dim)
 		elif heal_soon:
 			tint = Color("8fd18f", dim)
 			live = true
@@ -827,6 +832,11 @@ func _draw_hub_heart_arc(dim: float) -> void:
 		if i < _tally_heart_scales.size():
 			pop = float(_tally_heart_scales[i])
 		_draw_hub_pip(pts[i], sz * pop, live, soon, tint, i)
+	## Skull above the heart arc when Take is lethal — pairs with Scary Mask's −1 face.
+	if hub_lethal and not pts.is_empty():
+		var mid: Vector2 = pts[mini(pts.size() - 1, pts.size() / 2)] as Vector2
+		var blink: float = 0.45 + 0.55 * absf(sin(_glow_t * 8.0))
+		_draw_lethal_skull(mid + Vector2(0.0, -hs * 1.15), hs * 1.1, blink)
 
 
 func _ready() -> void:

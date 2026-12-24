@@ -813,10 +813,21 @@ func _hook_hover(ctrl: Control) -> void:
 		return
 	if ctrl is BaseButton:
 		JuiceUi.hook_button(ctrl as BaseButton)
-	ctrl.mouse_entered.connect(func() -> void:
-		if _audio and _sfx_ready and _audio.has_method("play_event"):
-			_audio.play_event(&"ui.hover_menu")
-	)
+		## Consistent click SFX across Settings toggles (pairs with pause menu clicks).
+		if not bool(ctrl.get_meta("settings_click_sfx", false)):
+			ctrl.set_meta("settings_click_sfx", true)
+			(ctrl as BaseButton).pressed.connect(_play_click)
+	if not bool(ctrl.get_meta("settings_hover_sfx", false)):
+		ctrl.set_meta("settings_hover_sfx", true)
+		ctrl.mouse_entered.connect(func() -> void:
+			if _audio and _sfx_ready and _audio.has_method("play_event"):
+				_audio.play_event(&"ui.hover_menu")
+		)
+
+
+func _play_click() -> void:
+	if _audio and _sfx_ready and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.click2")
 
 
 func _on_slider(value: float, which: String) -> void:
@@ -868,7 +879,7 @@ func game_speed() -> float:
 
 
 func _speed_text() -> String:
-	return COPY.text("settings.game_speed", "Fight speed: {speed}").replace("{speed}", GAME_SPEED.label(game_speed()))
+	return COPY.text("settings.game_speed", "Animation speed: {speed}").replace("{speed}", GAME_SPEED.label(game_speed()))
 
 
 func _on_speed() -> void:

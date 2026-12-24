@@ -76,6 +76,9 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	art = p_art
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	## Opt-in so KeyPlay scopes Esc / Tab / letter keys to the journal while it is open.
+	add_to_group("key_modal")
+	set_process_unhandled_input(true)
 	visible = false
 	var v := KIT.veil()
 	_veil = v
@@ -415,6 +418,51 @@ func _present_cover() -> void:
 func _on_cover(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		open_spread()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or _closing:
+		return
+	if typing():
+		## Esc leaves the search box; a second Esc closes the journal.
+		if event.is_action_pressed("ui_cancel"):
+			if _search != null and _search.has_focus():
+				_search.release_focus()
+				get_viewport().set_input_as_handled()
+			else:
+				close()
+				get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var ke := event as InputEventKey
+	if ke.keycode == KEY_ESCAPE or event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
+	## Cover is a click-to-open page; Space / Enter opens the spread.
+	if _cover != null and _cover.visible:
+		if ke.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] or event.is_action_pressed("ui_accept"):
+			open_spread()
+			get_viewport().set_input_as_handled()
+		return
+	## Left / Right turn the page (same path as a click on the page edge).
+	if ke.keycode == KEY_LEFT or event.is_action_pressed("ui_left"):
+		_turn(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if ke.keycode == KEY_RIGHT or event.is_action_pressed("ui_right"):
+		_turn(1)
+		get_viewport().set_input_as_handled()
+		return
+	if ke.keycode >= KEY_1 and ke.keycode <= KEY_4:
+		var tab_ids := ["bestiary", "items", "memories", "outings"]
+		var idx: int = ke.keycode - KEY_1
+		if idx >= 0 and idx < tab_ids.size():
+			tab = tab_ids[idx]
+			page = 0
+			_refresh()
+			get_viewport().set_input_as_handled()
 
 
 func close() -> void:

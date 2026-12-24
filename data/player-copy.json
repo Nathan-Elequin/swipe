@@ -10146,8 +10146,8 @@
 			"cat": "Settings",
 			"draft": true,
 			"key": "settings.game_speed",
-			"text": "Fight speed: {speed}",
-			"where": "Video Settings: combat animation speed"
+			"text": "Animation speed: {speed}",
+			"where": "Video Settings: Animation Speed / Fast Mode (Normal 1x / Fast 1.5x / Turbo 2x)"
 		},
 		{
 			"cat": "Settings",

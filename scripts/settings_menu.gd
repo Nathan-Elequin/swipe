@@ -602,6 +602,19 @@ func _hook_hover(b: Button) -> void:
 		if _audio and _audio.has_method("play_event"):
 			_audio.play_event(&"ui.hover_menu")
 	)
+	## Consistent click SFX across Pause / Settings (Batch E audio juice).
+	if not bool(b.get_meta("pause_click_sfx", false)):
+		b.set_meta("pause_click_sfx", true)
+		b.pressed.connect(_play_menu_click)
+
+
+func _play_menu_click() -> void:
+	if _audio == null:
+		return
+	if _audio.has_method("play_event"):
+		_audio.play_event(&"ui.click2")
+	else:
+		_audio.play("click", -10.0)
 
 
 func open_menu(in_run: bool = true) -> void:
@@ -737,8 +750,6 @@ func _on_reduce_motion() -> void:
 
 
 func _on_resume() -> void:
-	if _audio:
-		_audio.play("click", -8.0)
 	close_menu()
 
 
@@ -802,15 +813,11 @@ func _on_give_up() -> void:
 
 
 func _on_go_deeper() -> void:
-	if _audio:
-		_audio.play("click", -8.0)
 	close_menu()
 	go_deeper_pressed.emit()
 
 
 func _on_victory_code() -> void:
-	if _audio:
-		_audio.play("click", -8.0)
 	close_menu()
 	victory_code_pressed.emit()
 
@@ -823,8 +830,6 @@ static func nickname_label(nick: String) -> String:
 
 
 func _on_nickname() -> void:
-	if _audio:
-		_audio.play("click", -8.0)
 	close_menu()
 	nickname_pressed.emit()
 
@@ -843,14 +848,10 @@ func _on_give_up_no() -> void:
 
 
 func _on_developer() -> void:
-	if _audio:
-		_audio.play("click", -8.0)
 	_set_page("developer")
 
 
 func _on_dev_back() -> void:
-	if _audio:
-		_audio.play("click", -10.0)
 	_set_page("main")
 
 
