@@ -58,18 +58,19 @@ const NIB_TALK_OFFSET_X := 200.0
 const NIB_WELL_W := 104.0
 const NIB_WELL_H := 116.0
 const NIB_BUST_TEX := 128.0
-## Cabin scale hooks — Wave 2 Priority 1 front-room sizing.
-## Nib MAIN_SCALE 2.0 → 3.0 (+50%); feet stay ~y=815; centre ~x=912.
-## Rock 1.0 → 2.30 (content ~124 → 280); bottom ~y=945.
-const SCALE_MAIN_NIB := 3.0
+## Cabin scale hooks — Wave 2 Priority 1 (Nathan swap to Trophy-Hall Nib height).
+## Front-room Nib matches hall: MAIN_SCALE = 1.5 → ~192 px frame / ~156 px content.
+## Seated Sprout ~140 px content height, uniform scale (no horizontal squash).
+const SCALE_MAIN_NIB := 1.5
 const SCALE_HALL_NIB := 1.5
-const SCALE_SPROUT_ROCK := 2.30
+## 128×128 rock sheet × 1.09375 ≈ 140 px tall (slightly shorter than 156 px Nib).
+const SCALE_SPROUT_ROCK := 140.0 / 128.0
 const SCALE_SPROUT_WALK := 2.0
-## Feet at y=815 with 128px frame × 3.0 → top y = 815−384 = 431 → native 107.75.
-## Centre x~912 with 96px frame × 3.0 → left = 912−144 = 768 → native 192.
-const MAIN_NIB_IDLE_NATIVE := Vector2(192, 108)
-## Rock bottom y=945 with 128px × 2.30 → top y = 945−294.4 ≈ 650.6 → native ~162.65.
-const MAIN_ROCK_ORIGIN_NATIVE := Vector2(10, 163)
+## Feet at y=815 with 128px frame × 1.5 → top y = 815−192 = 623 → native 155.75.
+## Centre x~912 with 96px frame × 1.5 → left = 912−72 = 840 → native 210.
+const MAIN_NIB_IDLE_NATIVE := Vector2(210, 156)
+## Rock bottom y=945 with 128px × 1.09375 → top y = 945−140 = 805 → native 201.25.
+const MAIN_ROCK_ORIGIN_NATIVE := Vector2(10, 201)
 
 
 static func px(n: float) -> float:

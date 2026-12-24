@@ -17,6 +17,7 @@ const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const FILTER := preload("res://scripts/cabin/journal_filter.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const PX := 4.0
 ## Tab hit boxes must not overlap (old 40×40 on 36 pitch ate clicks).
 const TAB_HIT_NATIVE := Vector2(28, 30)
@@ -754,6 +755,8 @@ func _fill_entry_page(is_left: bool, row: Dictionary) -> void:
 			port.texture = art.item_tex(id)
 	port.modulate = Color.WHITE
 	name_l.text = shown
+	## Journal card names are key item/monster titles → Crimson Pro Bold serif.
+	GAME_FONTS.dress_card_title(name_l, 28)
 	if tab == "bestiary":
 		if cabin:
 			cabin.mark_bestiary_read(id)

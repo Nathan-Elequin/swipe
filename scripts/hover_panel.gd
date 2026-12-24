@@ -17,12 +17,15 @@ const MONSTER_CARD_MAX_W := 280.0
 const MONSTER_CARD_MIN_W := 160.0
 const MONSTER_PAD := 11.0
 ## Wave 2 Priority 1 Option B item callout (solid rarity ribbon plaque).
+## Nathan: ~half size, fully inside the callout box (no border protrusion).
 const ITEM_CALLOUT_W := 300.0
-const ITEM_NAME_FS := 28
-const ITEM_HELPER_FS := 16
+const ITEM_NAME_FS := 26
+const ITEM_HELPER_FS := 15
 const ITEM_BODY_FS := 15
-const ITEM_RIBBON_W := 96.0
-const ITEM_RIBBON_H := 28.0
+const ITEM_RIBBON_W := 48.0
+const ITEM_RIBBON_H := 14.0
+const ITEM_RIBBON_FS := 9
+const ITEM_RIBBON_INSET := 8.0
 ## ThemeDB.fallback_font remains a safe fallback when GameFonts TTFs are missing.
 
 ## Pre-Feel-pass-B tall monster plate (centered column + flavor). Still a size floor.
@@ -706,12 +709,12 @@ func _fill_compact_monster(title: String, body: String, _warn: String, _portrait
 	var name_lab := Label.new()
 	name_lab.name = "InspectName"
 	name_lab.text = title
-	name_lab.add_theme_font_size_override("font_size", 18)
+	## Monster name = key title → Crimson Pro Bold serif.
+	GAME_FONTS.dress_card_title(name_lab, 18)
 	name_lab.add_theme_color_override("font_color", ink)
 	name_lab.add_theme_color_override("font_outline_color", ink_out)
 	name_lab.add_theme_constant_override("outline_size", 3)
-	if font:
-		name_lab.add_theme_font_override("font", font)
+	font = GAME_FONTS.card_title()
 	name_lab.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_lab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -882,7 +885,7 @@ func _on_gui(event: InputEvent) -> void:
 		accept_event()
 
 
-## Wave 2 Priority 1 Option B: centered Grenze name, rarity ribbon plaque, helper pill, Crimson body.
+## Wave 2 Priority 1 Option B: centered serif name, compact rarity ribbon inside box, Nunito body.
 func _fill_item_option_b(
 	title: String,
 	value_line: String,
@@ -903,20 +906,20 @@ func _fill_item_option_b(
 	var ink := Color("f0e6d8")
 	var body_col := Color("e8dcc8")
 	custom_minimum_size = Vector2(ITEM_CALLOUT_W, 0)
-	## Extra top margin so the ribbon can straddle the border without clipping the name.
+	## Inner padding only — ribbon sits inside these margins (no negative offsets).
 	var panel_sb: StyleBox = get_theme_stylebox("panel")
 	if panel_sb is StyleBoxFlat:
 		var flat: StyleBoxFlat = (panel_sb as StyleBoxFlat).duplicate() as StyleBoxFlat
-		flat.content_margin_top = 18
-		flat.content_margin_right = 18
-		flat.content_margin_left = 18
-		flat.content_margin_bottom = 14
+		flat.content_margin_top = 14
+		flat.content_margin_right = 14
+		flat.content_margin_left = 14
+		flat.content_margin_bottom = 12
 		add_theme_stylebox_override("panel", flat)
 	var root := Control.new()
 	root.name = "ItemOptionB"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 36.0, 0)
+	root.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 28.0, 0)
 	add_child(root)
 	var col := VBoxContainer.new()
 	col.name = "ItemCol"
@@ -924,28 +927,29 @@ func _fill_item_option_b(
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.offset_top = 6
+	## Leave a clear band under the top-right ribbon so the title never overlaps it.
+	col.offset_top = 4
+	col.offset_right = -(ITEM_RIBBON_W + ITEM_RIBBON_INSET)
 	root.add_child(col)
-	## Top-centered larger item name (Grenze Bold).
+	## Top-centered item name (Crimson Pro Bold serif — key title only).
 	var name_lab := Label.new()
 	name_lab.name = "ItemName"
 	name_lab.text = title
 	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lab.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_lab.clip_text = true
-	name_lab.add_theme_font_override("font", GAME_FONTS.display())
-	name_lab.add_theme_font_size_override("font_size", ITEM_NAME_FS)
+	GAME_FONTS.dress_card_title(name_lab, ITEM_NAME_FS)
 	name_lab.add_theme_color_override("font_color", ink)
 	name_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	name_lab.add_theme_constant_override("outline_size", 3)
-	name_lab.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 34)
+	name_lab.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 28.0 - ITEM_RIBBON_W - ITEM_RIBBON_INSET, 30)
 	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_lab)
 	## Helper strip: dark inset pill outlined in rarity metal (live value_line copy).
 	if value_line.strip_edges() != "":
 		col.add_child(_item_helper_pill(value_line, metal, ink))
-	## Smaller centered explanation (Crimson Pro).
+	## Smaller centered explanation (Nunito).
 	var explainer: String = body.strip_edges()
 	if explainer != "":
 		var b := RichTextLabel.new()
@@ -1007,11 +1011,13 @@ func _fill_item_option_b(
 		jb.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
 		jb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(jb)
-	## Solid metallic rarity ribbon plaque — top-right, straddling the border.
+	## Compact metallic rarity ribbon — top-right INSIDE the callout box (no protrusion).
 	var ribbon := _rarity_ribbon(rank_caps, metal)
 	ribbon.name = "RarityRibbon"
 	root.add_child(ribbon)
-	ribbon.position = Vector2(ITEM_CALLOUT_W - 36.0 - ITEM_RIBBON_W * 0.55, -16.0)
+	## Content area width is ITEM_CALLOUT_W minus left+right content margins (14+14).
+	var inner_w: float = ITEM_CALLOUT_W - 28.0
+	ribbon.position = Vector2(inner_w - ITEM_RIBBON_INSET - ITEM_RIBBON_W, ITEM_RIBBON_INSET)
 	_pin_always = false
 	reset_size()
 	size.x = ITEM_CALLOUT_W
@@ -1082,7 +1088,7 @@ func _paint_rarity_ribbon(chip: Control) -> void:
 		font = ThemeDB.fallback_font
 	if font == null or rank_caps == "":
 		return
-	var fs := 13
+	var fs := ITEM_RIBBON_FS
 	var tsz := font.get_string_size(rank_caps, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var origin := Vector2((rect.size.x - tsz.x) * 0.5, (rect.size.y - font.get_height(fs)) * 0.5 + font.get_ascent(fs))
 	var dark := Color("1a1008")
@@ -1233,7 +1239,8 @@ func _stage_name_block(title: String, rank: String) -> Control:
 	name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name.clip_text = true
 	name.custom_minimum_size = Vector2(140, 34)
-	name.add_theme_font_size_override("font_size", 28)
+	## Facing callout monster name = key title → Crimson Pro Bold serif.
+	GAME_FONTS.dress_card_title(name, 28)
 	name.add_theme_color_override("font_color", Color("f0e6d8") if _on_dark else Color("1c120c"))
 	name.add_theme_color_override("font_outline_color", Color("1c120c") if _on_dark else Color("f3e6d0"))
 	name.add_theme_constant_override("outline_size", 3 if _on_dark else 2)

@@ -13,9 +13,9 @@ const IDLE_NATIVE_X := 386.0
 const NIB_SCALE := 1.5 ## mirrors CabinKit.SCALE_HALL_NIB
 ## Shipped idle frame is already 96×128 (24×32 ×4). Scale 1.5 → 144×192 on screen.
 const NIB_FRAME_PX := Vector2(96, 128)
-## Front room: twice the old size, feet on the same floorboard, centred on the same spot.
-const MAIN_SCALE := 3.0 ## mirrors CabinKit.SCALE_MAIN_NIB
-const MAIN_IDLE_NATIVE := Vector2(192, 108) ## mirrors CabinKit.MAIN_NIB_IDLE_NATIVE
+## Front room: Trophy-Hall height (same as NIB_SCALE), feet on the same floorboard.
+const MAIN_SCALE := 1.5 ## mirrors CabinKit.SCALE_MAIN_NIB
+const MAIN_IDLE_NATIVE := Vector2(210, 156) ## mirrors CabinKit.MAIN_NIB_IDLE_NATIVE
 
 
 static func hall_floor_y() -> float:

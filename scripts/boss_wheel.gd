@@ -27,6 +27,7 @@ const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const CUES := preload("res://scripts/ui/colour_cues.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const INK_ON_DARK := Color("f0e6d8")
 const TAG_GOLD := Color("FFD84A")
 const SHADOW_COL := Color(0.039, 0.024, 0.016, 0.47)
@@ -4898,6 +4899,11 @@ func _draw_name_tag(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, di
 	if name_s == "":
 		return
 	var fs: int = int(_tag_fs.get(i, 15))
+	## Monster / boss nameplate = key title → Crimson Pro Bold serif; call name stays sans.
+	var name_font: Font = GAME_FONTS.card_title()
+	if name_font == null:
+		name_font = font
+	var call_font: Font = font if font != null else ThemeDB.fallback_font
 	var tag: Rect2 = sp.get("tag_rect", Rect2())
 	var lip := 16.0
 	var shell := Rect2(tag.position - Vector2(lip, 0.0), Vector2(tag.size.x + lip, tag.size.y))
@@ -4906,27 +4912,27 @@ func _draw_name_tag(font: Font, sp: Dictionary, s: Dictionary, is_face: bool, di
 	col.a = dim
 	var call_s: String = _call_of_slice(i)
 	var text_box := Rect2(tag.position.x + 10.0, tag.position.y, maxf(24.0, tag.size.x - 10.0), tag.size.y)
-	var name_y: float = text_box.position.y + 6.0 + font.get_ascent(fs)
-	var tsz: Vector2 = font.get_string_size(name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var name_y: float = text_box.position.y + 6.0 + name_font.get_ascent(fs)
+	var tsz: Vector2 = name_font.get_string_size(name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var p: Vector2 = Vector2(text_box.position.x + (text_box.size.x - tsz.x) * 0.5, name_y)
 	for ox in range(-3, 4):
 		for oy in range(-3, 4):
 			if ox == 0 and oy == 0:
 				continue
-			draw_string(font, p + Vector2(ox, oy), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("100e0c"))
-	draw_string(font, p, name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			draw_string(name_font, p + Vector2(ox, oy), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("100e0c"))
+	draw_string(name_font, p, name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if call_s != "":
 		var call_col: Color = _ability_icon_color(str(s.get("special_id", "")))
 		call_col.a = dim
-		var csz: Vector2 = font.get_string_size(call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-		var call_y: float = name_y + (font.get_height(fs) - font.get_ascent(fs)) + 1.0 + font.get_ascent(11)
+		var csz: Vector2 = call_font.get_string_size(call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+		var call_y: float = name_y + (name_font.get_height(fs) - name_font.get_ascent(fs)) + 1.0 + call_font.get_ascent(11)
 		var cp: Vector2 = Vector2(text_box.position.x + (text_box.size.x - csz.x) * 0.5, call_y)
 		for ox2 in range(-2, 3):
 			for oy2 in range(-2, 3):
 				if ox2 == 0 and oy2 == 0:
 					continue
-				draw_string(font, cp + Vector2(ox2, oy2), call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("100e0c"))
-		draw_string(font, cp, call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, call_col)
+				draw_string(call_font, cp + Vector2(ox2, oy2), call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("100e0c"))
+		draw_string(call_font, cp, call_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, call_col)
 	var medal: Vector2 = sp.get("medal", Vector2(shell.position.x + 14.0, shell.position.y + shell.size.y * 0.5))
 	var mtex: Texture2D = _medal_tex(str(s.get("card_id", "")))
 	var ring: float = MEDAL_PX * 0.62

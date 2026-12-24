@@ -45,8 +45,9 @@ func _build_special() -> void:
 	nib.name = "NibSprite"
 	nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	nib.centered = false
+	## Uniform scale — never stretch Nib non-uniformly.
 	nib.scale = Vector2(KIT.SCALE_MAIN_NIB, KIT.SCALE_MAIN_NIB)
-	## Wave 2 Priority 1: +50% Nib; feet ~y=815, centre ~x=912.
+	## Wave 2 Priority 1 (Nathan swap): Trophy-Hall Nib height; feet ~y=815, centre ~x=912.
 	nib.position = KIT.pt(KIT.MAIN_NIB_IDLE_NATIVE.x, KIT.MAIN_NIB_IDLE_NATIVE.y)
 	nib.set_meta("nib_base_scale", nib.scale)
 	nib.z_index = 5

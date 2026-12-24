@@ -46,7 +46,7 @@ const QUIET := Color("8a7d6c")
 const LESSON_SPINS := 4
 
 
-## Wave 2 Priority 1: keycaps prefer GameFonts body (Crimson Pro), else ThemeDB fallback.
+## Wave 2 Priority 1: keycaps prefer GameFonts body (Nunito), else ThemeDB fallback.
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 func _font() -> Font:

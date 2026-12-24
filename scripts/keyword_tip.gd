@@ -18,7 +18,7 @@ const PARCHMENT := "res://assets/ui/trophy/parchment_tag.png"
 const SEAL_TEX := "res://assets/ui/keyword/kw_card_seal.png"
 const STAR_TEX := "res://assets/ui/hud/new_star.png"
 const LEADER_DOT := "res://assets/ui/keyword/kw_leader_dot.png"
-## Wave 2 Priority 1: keyword tips use GameFonts (Grenze display / Crimson Pro body).
+## Wave 2 Priority 1: keyword tips use GameFonts (Nunito sans).
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 ## Shared across tip instances so only one card shows / one teach runs.
@@ -820,9 +820,11 @@ func _chip_pulse_rect() -> Rect2:
 	var word_r: Rect2 = Rect2()
 	if _anchor != null and is_instance_valid(_anchor) and _anchor.visible:
 		var ar: Rect2 = _anchor.get_global_rect()
-		var host: Variant = _anchor.get_meta("kw_word_host", null)
-		if host is Control and is_instance_valid(host):
-			word_r = _keyword_word_rect(host as Control, _kind)
+		## has_meta first — get_meta(…, null) still errors in 4.7 when the key is absent.
+		if _anchor.has_meta("kw_word_host"):
+			var host: Variant = _anchor.get_meta("kw_word_host")
+			if host is Control and is_instance_valid(host):
+				word_r = _keyword_word_rect(host as Control, _kind)
 		elif ar.size.x > 140.0 or ar.size.y > 64.0:
 			word_r = _keyword_word_rect(_anchor, _kind)
 	if word_r.size.x > 1.0:
