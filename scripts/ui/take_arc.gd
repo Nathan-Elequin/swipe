@@ -69,12 +69,15 @@ var word_font: Font
 var mystery_take: bool = false
 ## True when Take would drop Sprout to 0 HP (same math as Scary Mask / Death Ask).
 var lethal_warn: bool = false
+## Wastebasket live preview: Block that will be gained if Take confirms (≥1 when picks ≥1).
+var block_preview_gain: int = 0
 var _down: bool = false
 var _pop_tw: Tween
 ## Extra outer radius during the land pop. Layout/hit-test ignore this (inner rim stays put).
 var _pop_grow: float = 0.0
 var _crack_spr: AnimatedSprite2D
 var _lethal_pulse: float = 0.0
+var _preview_pulse: float = 0.0
 
 
 func _ready() -> void:
@@ -157,15 +160,29 @@ func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, p
 	mystery_take = mystery
 	lethal_warn = lethal
 	show_burst = burst != null and (mystery or net_take >= 0)
-	set_process(lethal_warn)
+	set_process(lethal_warn or block_preview_gain > 0)
+	queue_redraw()
+
+
+## Live "+N" over the Block shield while Wastebasket picks are queued (0 clears).
+func set_block_preview(gain: int) -> void:
+	var next: int = maxi(0, gain)
+	if next == block_preview_gain:
+		set_process(lethal_warn or block_preview_gain > 0)
+		return
+	block_preview_gain = next
+	set_process(lethal_warn or block_preview_gain > 0)
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	if not lethal_warn:
+	if not lethal_warn and block_preview_gain <= 0:
 		set_process(false)
 		return
-	_lethal_pulse = fmod(_lethal_pulse + delta * 3.2, TAU)
+	if lethal_warn:
+		_lethal_pulse = fmod(_lethal_pulse + delta * 3.2, TAU)
+	if block_preview_gain > 0:
+		_preview_pulse = fmod(_preview_pulse + delta * 2.6, TAU)
 	queue_redraw()
 
 
@@ -642,6 +659,26 @@ func _draw_block_pip(press: Vector2) -> void:
 	if font == null:
 		return
 	_draw_pip_num(font, at, str(block_n))
+	if block_preview_gain > 0:
+		_draw_block_preview(font, at, sz)
+
+
+func _draw_block_preview(font: Font, shield_at: Vector2, shield_sz: Vector2) -> void:
+	## Crisp "+N" parked just above the Block shield so Wastebasket gain is unmistakable.
+	var label := "+%d" % block_preview_gain
+	var fs: int = 20
+	var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pulse: float = 0.55 + 0.45 * absf(sin(_preview_pulse))
+	var lift: float = 18.0 + pulse * 2.0
+	var p := Vector2(floor(shield_at.x - tw * 0.5), floor(shield_at.y - shield_sz.y * 0.5 - lift))
+	var fill := Color("5FD3A0").lerp(Color("b8ffe0"), pulse * 0.45)
+	var ink := Color("100e0c")
+	for ox in [-2, -1, 0, 1, 2]:
+		for oy in [-2, -1, 0, 1, 2]:
+			if ox == 0 and oy == 0:
+				continue
+			draw_string(font, p + Vector2(ox, oy), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	draw_string(font, p, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fill)
 
 
 ## Ice-blue crack when Block absorbs a hit and drops to 0.

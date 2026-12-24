@@ -133,6 +133,10 @@ const AURA_CHOICE := "choice"
 const COL_READY := Color("F2A93B")
 const COL_WARN := Color("E8553E")
 const COL_CHOICE := Color("7CC8F0")
+## Wastebasket queued-for-discard: warm crimson matching kw_discard.png.
+const COL_WASTE := Color("D45A3A")
+const COL_WASTE_GLOW := Color("FF8A5A")
+const WASTE_DISCARD_ICON := "res://assets/ui/keyword/kw_discard.png"
 const COL_LINK := Color("8E72F2")
 ## Junkie (Hoarder) Decay-symmetry palette — sage rim / galvanized tin mark.
 const COL_JUNKIE_SAGE := Color("9EC28E")
@@ -245,7 +249,10 @@ var _petrify_tw: Tween
 var _pip_flash: float = 0.0
 var _waiting_entry: bool = false
 var _wait_base_y: float = 0.0
-
+## Wastebasket pick: this seat is queued to discard (distinct from CHOICE candidates).
+var _waste_selected: bool = false
+var _waste_badge: TextureRect
+var _waste_unselect: Label
 
 
 func _await_bound_tween(tw: Tween) -> void:
@@ -2953,6 +2960,104 @@ func set_cancel_pick(on: bool) -> void:
 	queue_redraw()
 
 
+## Wastebasket: queued discard seat — crimson rim, pop-scale lift, discard badge, × unselect cue.
+func set_waste_selected(on: bool) -> void:
+	var want: bool = on and not spent
+	if want == _waste_selected:
+		_sync_waste_markers()
+		## Keep the popped scale even if hotbar refresh rewrote scale.
+		if want:
+			pivot_offset = Vector2(size.x * 0.5, size.y * 0.85)
+			scale = Vector2(1.07, 1.07)
+		return
+	if want:
+		_waste_selected = true
+		z_index = maxi(z_index, 12)
+		## Pop + slight upward feel via scale from bottom-biased pivot.
+		pivot_offset = Vector2(size.x * 0.5, size.y * 0.85)
+		scale = Vector2(1.07, 1.07)
+		tooltip_text = "Click again to unselect"
+		if _aura_role != AURA_WARN:
+			_glow_t = 0.0
+	else:
+		_waste_selected = false
+		tooltip_text = ""
+		pivot_offset = size * 0.5
+		if not _waiting_entry and not _hot and not _playable:
+			scale = Vector2.ONE
+		if z_index == 12:
+			z_index = 0
+	_sync_waste_markers()
+	set_process(_want_process())
+	_apply_style(_hot)
+	queue_redraw()
+
+
+func is_waste_selected() -> bool:
+	return _waste_selected
+
+
+func _sync_waste_markers() -> void:
+	if not _waste_selected:
+		if _waste_badge != null:
+			_waste_badge.visible = false
+		if _waste_unselect != null:
+			_waste_unselect.visible = false
+		return
+	_ensure_waste_markers()
+	if _waste_badge != null:
+		_waste_badge.visible = true
+	if _waste_unselect != null:
+		_waste_unselect.visible = true
+	_place_waste_markers()
+
+
+func _ensure_waste_markers() -> void:
+	if _waste_badge != null and _waste_unselect != null:
+		return
+	var host: Control = _overlay_host()
+	if _waste_badge == null:
+		_waste_badge = TextureRect.new()
+		_waste_badge.name = "WasteDiscardBadge"
+		_waste_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_waste_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_waste_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_waste_badge.texture_filter = TEXTURE_FILTER_NEAREST
+		_waste_badge.z_index = 26
+		if ResourceLoader.exists(WASTE_DISCARD_ICON):
+			_waste_badge.texture = load(WASTE_DISCARD_ICON) as Texture2D
+		host.add_child(_waste_badge)
+	if _waste_unselect == null:
+		_waste_unselect = Label.new()
+		_waste_unselect.name = "WasteUnselect"
+		_waste_unselect.text = "×"
+		_waste_unselect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_waste_unselect.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_waste_unselect.add_theme_font_size_override("font_size", 18)
+		_waste_unselect.add_theme_color_override("font_color", Color("f0e6d8"))
+		_waste_unselect.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_waste_unselect.add_theme_constant_override("outline_size", 4)
+		_waste_unselect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_waste_unselect.z_index = 27
+		_waste_unselect.tooltip_text = "Click again to unselect"
+		host.add_child(_waste_unselect)
+	if not resized.is_connected(_place_waste_markers):
+		resized.connect(_place_waste_markers)
+	_place_waste_markers()
+
+
+func _place_waste_markers() -> void:
+	if _waste_badge == null and _waste_unselect == null:
+		return
+	var face_w: float = SHOW_W if _showcase else CARD_W
+	if _waste_badge != null:
+		_waste_badge.size = Vector2(28, 28)
+		_waste_badge.position = Vector2(4.0, 4.0)
+	if _waste_unselect != null:
+		_waste_unselect.size = Vector2(22, 22)
+		_waste_unselect.position = Vector2(maxf(4.0, face_w - 26.0), 2.0)
+
+
 func set_cancel_corner(on: bool) -> void:
 	## Top-right X while Look H mode panel is open (starter seat only).
 	_cancel_corner = on and _cancel_pick
@@ -3071,7 +3176,7 @@ func _process(delta: float) -> void:
 	# compete with the banner. Active sai/marble item FX still tick.
 	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
-	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on:
+	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected:
 		_glow_t += delta
 		_style_wait -= delta
 		if _style_wait <= 0.0:
@@ -3761,6 +3866,12 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(blood, 0.55 + pulse * 0.45)
 		sb.bg_color = sb.bg_color.lerp(blood.darkened(0.15), pulse * 0.42)
 		modulate = Color.WHITE.lerp(Color("ff6a4a"), pulse * 0.55)
+	elif _waste_selected and not spent:
+		# Wastebasket queued discard — warm crimson, stronger than CHOICE cyan.
+		pulse = 0.50 + 0.50 * absf(sin(_glow_t * TAU / 1.1))
+		metal = metal.lerp(COL_WASTE, 0.62 + pulse * 0.38)
+		sb.bg_color = sb.bg_color.lerp(COL_WASTE.darkened(0.28), pulse * 0.28)
+		modulate = Color.WHITE.lerp(COL_WASTE_GLOW, pulse * 0.32)
 	elif _aura_role == AURA_READY and not spent:
 		# READY #F2A93B solid pulse (~1.6s).
 		pulse = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 1.6))
@@ -3805,8 +3916,8 @@ func _apply_style(hot: bool) -> void:
 		bw += 1
 	if _glow:
 		bw += int(pulse * float(_tier))
-	elif _aura_role == AURA_READY or _log_focus or _danger or _toss_pick or _offer_pick or _hex_good:
-		bw += int(pulse * 2.0)
+	elif _waste_selected or _aura_role == AURA_READY or _log_focus or _danger or _toss_pick or _offer_pick or _hex_good:
+		bw += int(pulse * 2.0) + (1 if _waste_selected else 0)
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(8 if _showcase else 6)
 	if _showcase:
@@ -3919,6 +4030,10 @@ func _draw() -> void:
 		var snack_pulse: float = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 1.15))
 		_draw_solid_ring(COL_CHOICE, 3.0, snack_pulse)
 		_draw_double_ring(COL_CHOICE)
+	elif show_aura and _waste_selected:
+		var waste_pulse: float = 0.50 + 0.50 * absf(sin(_glow_t * TAU / 1.1))
+		_draw_solid_ring(COL_WASTE, 4.0, waste_pulse)
+		_draw_double_ring(COL_WASTE_GLOW)
 	elif show_aura and (_aura_role == AURA_CHOICE or _toss_pick):
 		_draw_double_ring(COL_CHOICE)
 	elif show_aura and _aura_role == AURA_READY:

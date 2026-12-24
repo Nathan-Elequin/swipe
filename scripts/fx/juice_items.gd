@@ -498,6 +498,99 @@ static func fan_knife_shot(host: Node, from: Vector2, to: Vector2, art = null, d
 	, 3.5, 16.0, 47)
 
 
+## Wastebasket confirm: discarded card arcs into Take-arc Block shield with a floating +N.
+## Awaits flight (~0.28s) unless reduce-motion / no tree. Caller times _gain_blk on arrival.
+static func waste_discard_to_block(host: Node, from: Vector2, to: Vector2, amount: int) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	var gain: int = maxi(1, amount)
+	if JUICE.reduce_motion_on(host) or host.get_tree() == null:
+		_spawn_burst(host, to, Color("5FD3A0"), 0.10)
+		return
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "WasteDiscardToBlockFx"
+	layer.layer = 64
+	layer.set_meta("waste_discard_fx", true)
+	host.add_child(layer)
+	var trail := Line2D.new()
+	trail.width = 4.0
+	trail.default_color = Color("d45a3a", 0.85)
+	trail.joint_mode = Line2D.LINE_JOINT_ROUND
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.antialiased = false
+	layer.add_child(trail)
+	var shard := Sprite2D.new()
+	shard.centered = true
+	shard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var shield_path := "res://assets/ui/icons/pips/pip_block_s24_2x.png"
+	if ResourceLoader.exists(shield_path):
+		shard.texture = load(shield_path) as Texture2D
+	else:
+		var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		img.fill(Color("5FD3A0"))
+		shard.texture = ImageTexture.create_from_image(img)
+	shard.modulate = Color("ffd89a")
+	shard.scale = Vector2(1.15, 1.15)
+	shard.global_position = from
+	layer.add_child(shard)
+	var pip := Label.new()
+	pip.text = "+%d" % gain
+	pip.add_theme_font_size_override("font_size", 22)
+	pip.add_theme_color_override("font_color", Color("5FD3A0"))
+	pip.add_theme_color_override("font_outline_color", Color("100e0c"))
+	pip.add_theme_constant_override("outline_size", 4)
+	pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pip.global_position = from + Vector2(-14, -28)
+	layer.add_child(pip)
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -72.0)
+	var flight := 0.28
+	var tw := host.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_parallel(true)
+	var layer_id: int = layer.get_instance_id()
+	var shard_id: int = shard.get_instance_id()
+	var pip_id: int = pip.get_instance_id()
+	var trail_id: int = trail.get_instance_id()
+	tw.tween_method(
+		func(t: float) -> void:
+			var lay := instance_from_id(layer_id)
+			if lay == null:
+				return
+			var u := 1.0 - t
+			var p: Vector2 = u * u * from + 2.0 * u * t * mid + t * t * to
+			var sh := instance_from_id(shard_id)
+			if sh is Node2D:
+				(sh as Node2D).global_position = p
+				(sh as Node2D).rotation = (to - from).angle() + t * 0.6
+			var pl := instance_from_id(pip_id)
+			if pl is Control:
+				(pl as Control).global_position = p + Vector2(-14, -28 - 10.0 * t)
+			var tr := instance_from_id(trail_id)
+			if tr is Line2D:
+				var line := tr as Line2D
+				line.clear_points()
+				## Short directional trail pointing into the Block shield.
+				var back: Vector2 = p.lerp(from, 0.35)
+				line.add_point(back)
+				line.add_point(p),
+		0.0,
+		1.0,
+		flight
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(shard, "scale", Vector2(0.7, 0.7), flight)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(layer):
+		layer.queue_free()
+	if is_instance_valid(host):
+		_spawn_burst(host, to, Color("5FD3A0"), 0.12)
+		JUICE.play_fx_or_fallback(host, null, "block_forge", to, func() -> void:
+			JUICE.spawn_ice_ring(host, to, 6)
+		, 2.4, 12.0, 48)
+
+
 ## Abacus use: ice-blue block_forge burst scaled by Block gained (1–5).
 static func abacus_block_forge(host: Node, at: Vector2, n: int, art = null) -> void:
 	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:

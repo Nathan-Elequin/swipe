@@ -18089,6 +18089,8 @@ func _use_item(uid: int) -> void:
 			"n": int(ops.get("n", 3)),
 			"no_cancel": _oligarch_forcing,
 		}
+		_ghost_blk = -1
+		_clear_waste_block_preview()
 		_log_begin_item(it)
 		_pending_echo_snap = _item_echo_snapshot(it)
 		_log("on_item_use", "%s — pick items" % str(it.get("name", "?")))
@@ -24799,6 +24801,8 @@ func _waste_pick(uid: int) -> void:
 				sfx.play("error", -10.0)
 			return
 		pending_waste.clear()
+		_ghost_blk = -1
+		_clear_waste_block_preview()
 		_log("on_item_use", "cancel")
 		_undo_abort()
 		call_deferred("_refresh")
@@ -24815,14 +24819,7 @@ func _waste_pick(uid: int) -> void:
 			if int(p) != uid:
 				kept_p.append(int(p))
 		pending_waste["picks"] = kept_p
-		var per_u: int = int(pending_waste.get("n", 3))
-		var gain_u: int = per_u * kept_p.size()
-		if kept_p.is_empty():
-			_ghost_blk = -1
-		else:
-			if _twins_double_blk(gain_u):
-				gain_u *= 2
-			_ghost_blk = blk + gain_u
+		_sync_waste_ghost_blk()
 		if sfx:
 			sfx.play("select", -10.0)
 		call_deferred("_refresh")
@@ -24833,15 +24830,64 @@ func _waste_pick(uid: int) -> void:
 		return
 	picks.append(uid)
 	pending_waste["picks"] = picks
-	## Preview total Block for currently selected discards.
-	var per_prev: int = int(pending_waste.get("n", 3))
-	var gain_prev: int = per_prev * picks.size()
-	if _twins_double_blk(gain_prev):
-		gain_prev *= 2
-	_ghost_blk = blk + gain_prev
+	_sync_waste_ghost_blk()
 	if sfx:
 		sfx.play("select", -10.0)
 	call_deferred("_refresh")
+
+
+## Live Block preview while Wastebasket picks are toggled (Twins double when active).
+func _waste_preview_gain() -> int:
+	if pending_waste.is_empty():
+		return 0
+	var picks: Array = pending_waste.get("picks", [])
+	if picks.is_empty():
+		return 0
+	var per: int = int(pending_waste.get("n", 3))
+	var gain: int = per * picks.size()
+	if _twins_double_blk(gain):
+		gain *= 2
+	return maxi(0, gain)
+
+
+func _sync_waste_ghost_blk() -> void:
+	var gain: int = _waste_preview_gain()
+	if gain <= 0:
+		_ghost_blk = -1
+	else:
+		_ghost_blk = blk + gain
+	_apply_waste_block_preview()
+
+
+func _apply_waste_block_preview() -> void:
+	if take_arc == null or not take_arc.has_method("set_block_preview"):
+		return
+	if pending_waste.is_empty():
+		take_arc.set_block_preview(0)
+		return
+	take_arc.set_block_preview(_waste_preview_gain())
+
+
+func _clear_waste_block_preview() -> void:
+	if take_arc != null and take_arc.has_method("set_block_preview"):
+		take_arc.set_block_preview(0)
+
+
+func _waste_card_center(uid: int) -> Vector2:
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null and is_instance_valid(card):
+		return card.get_global_rect().get_center()
+	return Vector2.ZERO
+
+
+func _waste_block_target() -> Vector2:
+	if take_arc != null and take_arc.has_method("block_pip_global"):
+		var at: Vector2 = take_arc.block_pip_global()
+		if at != Vector2.ZERO:
+			return at
+	if take_arc != null and is_instance_valid(take_arc):
+		return take_arc.get_global_rect().get_center()
+	return Vector2.ZERO
 
 
 func _finish_waste() -> void:
@@ -24850,7 +24896,16 @@ func _finish_waste() -> void:
 	var picks: Array = pending_waste.get("picks", [])
 	var per: int = int(pending_waste.get("n", 3))
 	var basket: Dictionary = _find_item(basket_uid)
+	## Capture screen centers before clearing pick chrome / discarding seats.
+	var fly_from: Dictionary = {}
+	for uid_v in picks:
+		var uid_n: int = int(uid_v)
+		var at: Vector2 = _waste_card_center(uid_n)
+		if at != Vector2.ZERO:
+			fly_from[uid_n] = at
 	pending_waste.clear()
+	_ghost_blk = -1
+	_clear_waste_block_preview()
 	if basket.is_empty() or bool(basket.get("spent", false)):
 		_rust_skip_uids.clear()
 		_undo_abort()
@@ -24860,6 +24915,7 @@ func _finish_waste() -> void:
 		if sfx:
 			sfx.play("error", -10.0)
 		pending_waste = {"uid": basket_uid, "picks": [], "need_max": 3, "n": per, "no_cancel": _oligarch_forcing}
+		_sync_waste_ghost_blk()
 		call_deferred("_refresh")
 		return
 	_log("on_item_use", str(basket.get("name", "Wastebasket")))
@@ -24871,7 +24927,8 @@ func _finish_waste() -> void:
 			continue
 		_rust_skip_uids.append(int(uid_v))
 	var dumped: int = 0
-	## Real-time sequential per-discard beats: each card bins, then +Block pop.
+	var block_to: Vector2 = _waste_block_target()
+	## Real-time sequential per-discard beats: fly into Block, bin, then +Block pop.
 	## Rust copies in this pick list do not multiply from this same Block.
 	for uid_v in picks:
 		if _undo_stale(token):
@@ -24881,9 +24938,16 @@ func _finish_waste() -> void:
 		if dump.is_empty() or bool(dump.get("spent", false)):
 			continue
 		dumped += 1
+		var uid_n: int = int(uid_v)
+		var from: Vector2 = fly_from.get(uid_n, _waste_card_center(uid_n))
+		if from != Vector2.ZERO and block_to != Vector2.ZERO and not _qa_instant():
+			await JUICE_ITEMS.waste_discard_to_block(self, from, block_to, per)
+			if _undo_stale(token):
+				_rust_skip_uids.clear()
+				return
 		if sfx:
 			sfx.play_event(&"item.use.wastebasket")
-		await _discard_from_hand(int(uid_v), true, true)
+		await _discard_from_hand(uid_n, true, true)
 		if _undo_stale(token):
 			_rust_skip_uids.clear()
 			return
@@ -24896,6 +24960,7 @@ func _finish_waste() -> void:
 		_punch_blk()
 		if get_tree() and not _qa_instant():
 			await get_tree().create_timer(0.08).timeout
+	_clear_waste_fx_nodes()
 	_rust_skip_uids.clear()
 	if _undo_stale(token):
 		return
@@ -24927,6 +24992,13 @@ func _rebuild_hotbar_after_waste_discard() -> void:
 	_hotbar_sig = ""
 	_sync_hotbar()
 	_sync_buttons()
+
+
+func _clear_waste_fx_nodes() -> void:
+	## Drop any leftover discard→Block trail layers (selftests + undo mid-flight).
+	for child in get_children():
+		if child != null and child.has_meta("waste_discard_fx"):
+			child.queue_free()
 
 
 func _begin_chaos(uid: int) -> void:
@@ -25714,6 +25786,13 @@ func _sync_hub_cue() -> void:
 			else:
 				line = "Click two monsters with the same HP."
 		hub_cue.show_hold(line, "mark")
+		return
+	if not pending_waste.is_empty() and phase == "fighting":
+		## Nathan (2026-12-24): pick/unselect telegraph + Take confirms.
+		hub_cue.show_hold(
+			"Pick 1–3 items to discard (click/key again to unselect) · Take to confirm",
+			"waste"
+		)
 		return
 	if delve_draft_ui != null and delve_draft_ui.visible and _draft_final_item:
 		hub_cue.show_hold(PLAYER_COPY.text("challenge.final_item", "Final Item"), "final_item")
@@ -44437,8 +44516,10 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 		for _p in pending_waste.get("picks", []):
 			waste_n += 1
 		take_arc.disabled = busy or waste_n < 1
+		_apply_waste_block_preview()
 	else:
 		take_arc.disabled = busy or (btn_done != null and btn_done.disabled)
+		_clear_waste_block_preview()
 	## Live fight Take is full opacity; idle Safe uses the dim path instead.
 	take_arc.self_modulate = Color.WHITE
 	var word: String
@@ -45403,6 +45484,7 @@ func _sync_hotbar() -> void:
 				and bool(_item_look(it).get("unplayable", false))
 			)
 		var mode_starter: bool = _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0
+		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
 		if card.has_method("set_aura_role"):
 			var role := ""
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
@@ -45414,6 +45496,9 @@ func _sync_hotbar() -> void:
 			elif mode_starter:
 				## Look H: focused starter keeps CHOICE aura under the overlay panel.
 				role = "choice"
+			elif waste_picked:
+				## Queued discard uses set_waste_selected crimson chrome, not gold READY.
+				role = ""
 			elif selector_on and uid_n != starter_uid and is_legal:
 				role = "choice"
 			elif cube_offer and is_snack:
@@ -45427,6 +45512,8 @@ func _sync_hotbar() -> void:
 			elif bool(it.get("shrouded", false)) and can_click and not selector_on:
 				role = "ready"
 			card.set_aura_role(role)
+		if card.has_method("set_waste_selected"):
+			card.set_waste_selected(waste_picked)
 		if card.has_method("set_cancel_pick"):
 			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
 		if card.has_method("set_cancel_corner"):
@@ -45916,12 +46003,18 @@ func _waste_hover_mark_targets(basket_uid: int) -> void:
 			continue
 		var card: Control = node
 		var uid_n: int = _control_uid(card)
+		if uid_n == basket_uid:
+			if card.has_method("set_waste_selected"):
+				card.set_waste_selected(false)
+			continue
+		var picked: bool = picks.has(uid_n)
+		if card.has_method("set_waste_selected"):
+			card.set_waste_selected(picked)
 		if not card.has_method("set_aura_role"):
 			continue
-		if uid_n == basket_uid:
-			continue
-		if picks.has(uid_n):
-			card.set_aura_role("ready")
+		if picked:
+			## Crimson waste chrome owns the seat; clear competing auras.
+			card.set_aura_role("")
 		elif opts.has(uid_n):
 			card.set_aura_role("choice")
 		## Leave non-targets alone — selector_dim already handles pick mode.
@@ -46138,6 +46231,7 @@ func _reapply_hotbar_aura_roles() -> void:
 					card.set_num_color(Color("9a9a9a"))
 				else:
 					card.set_num_color(_num_color(str(_item_view(it).get("kind", "ATK"))))
+		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
 		var role := ""
 		if stoned_n or spent_n:
 			role = ""
@@ -46146,6 +46240,8 @@ func _reapply_hotbar_aura_roles() -> void:
 		## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 		elif _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0:
 			role = "choice"
+		elif waste_picked:
+			role = ""
 		elif selector_on and uid_n != starter_uid and is_legal:
 			role = "choice"
 		elif cube_offer and is_snack:
@@ -46156,6 +46252,8 @@ func _reapply_hotbar_aura_roles() -> void:
 		elif snack_ready or armed_ready or (mag_on and (phase == "fighting" or phase == "ready") and not selector_on):
 			role = "ready"
 		card.set_aura_role(role)
+		if card.has_method("set_waste_selected"):
+			card.set_waste_selected(waste_picked)
 		if card.has_method("set_cancel_pick"):
 			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
 		if card.has_method("set_cancel_corner"):
@@ -46222,6 +46320,8 @@ func _cancel_item_selector() -> void:
 		pending_chaos.clear()
 	if not pending_waste.is_empty() and not bool(pending_waste.get("no_cancel", false)):
 		pending_waste.clear()
+		_ghost_blk = -1
+		_clear_waste_block_preview()
 	_undo_abort()
 	if sfx:
 		sfx.play("click", -8.0)
