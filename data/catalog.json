@@ -578,7 +578,7 @@
 			"updated": "2022-04-24"
 		},
 		{
-			"ability": "Defeat an enemy with less HP than you",
+			"ability": "Defeat an enemy with less HP than you.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5868,7 +5868,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Flee, lose 1 HP, and Keep this.",
+			"ability": "If you are facing lethal damage, Flee, Lose 1 HP, and Keep.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -10119,7 +10119,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you spin me, if you have more HP than me, I attack you and flee.",
+			"ability": "When you Spin me, if you have more HP than me, I Attack you and Flee.",
 			"atk": {
 				"base": 1
 			},
@@ -11284,7 +11284,7 @@
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
-			"pool": 2,
+			"pool": 5,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
