@@ -117,7 +117,10 @@ func setup() -> void:
 	_reroll_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_reroll_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_reroll_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if ResourceLoader.exists("res://assets/dungeon/home/soup/token_reroll.png"):
+	## Wave 2 Batch C-2: good new Reroll badge art everywhere (draft + soup token).
+	if ResourceLoader.exists("res://assets/ui/reroll/reroll_badge.png"):
+		_reroll_icon.texture = load("res://assets/ui/reroll/reroll_badge.png")
+	elif ResourceLoader.exists("res://assets/dungeon/home/soup/token_reroll.png"):
 		_reroll_icon.texture = load("res://assets/dungeon/home/soup/token_reroll.png")
 	elif ResourceLoader.exists("res://assets/icons/rotate.svg"):
 		_reroll_icon.texture = load("res://assets/icons/rotate.svg")

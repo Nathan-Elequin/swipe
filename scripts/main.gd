@@ -869,6 +869,9 @@ var draft_gate
 var _courier: TextureRect
 var _courier_gear: Dictionary = {}
 var _walker_busy: bool = false
+## Wave 2 Batch C-2: mini-sprite courier walk to/from hotbar (Beggar / Juggernaut / Oligarch).
+## While true, hold the right callout so it does not sit over the moving sprite.
+var _courier_walk_busy: bool = false
 var _hold_holes: int = 0
 var _item_hold: bool = false
 ## One click waits in line: a click on an item while the last one is still resolving
@@ -9205,6 +9208,11 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			## Place panel so flyer targets match real card centers.
 			_layout_play_field()
+			## Wave 2 Batch C-2: brief settle after monster seat so pick-2 does not hitch
+			## over the removal / enter animation.
+			if get_tree() != null and not _qa_instant():
+				await get_tree().process_frame
+				await get_tree().create_timer(0.06).timeout
 			if delve_draft_ui.has_method("present_for_fx"):
 				delve_draft_ui.present_for_fx(
 					PLAYER_COPY.text("challenge.pick_loot", "Loot"),
@@ -13261,35 +13269,61 @@ func _asking_the_player() -> bool:
 ## Remember one click made while an item is still resolving. Returns true if it was
 ## taken. Refused outside a fight, in the tutorial (Nib decides what may be clicked),
 ## while the game is asking a question, and when nothing is actually resolving.
+## Wave 2 Batch C-2: also buffers during slash / overlay anims; pulse the card for feedback.
 func _try_queue_click(uid: int) -> bool:
 	if phase != "fighting" or in_tutorial or _undo_busy or _oligarch_forcing:
 		return false
-	if not _item_hold and _item_resolve_depth <= 0:
+	var resolving: bool = _item_hold or _item_resolve_depth > 0 or _walker_busy or _spin_inflight \
+			or _courier_walk_busy or overlay_anim_busy() \
+			or (ability_slash != null and ability_slash.is_busy())
+	if not resolving:
 		return false
 	if _asking_the_player() or _find_item(uid).is_empty():
 		return false
+	## Clear pulse on the previous queued card when replaced.
+	if _queued_click_uid >= 0 and _queued_click_uid != uid:
+		_set_queued_item_pulse(_queued_click_uid, false)
 	_queued_click_uid = uid
 	_queued_click_face = _facing_uid()
 	_queued_click_ms = Time.get_ticks_msec()
+	_set_queued_item_pulse(uid, true)
 	if sfx:
 		sfx.play("switch", -20.0, 1.35)
 	return true
 
 
+func _set_queued_item_pulse(uid: int, on: bool) -> void:
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card == null:
+		return
+	if card.has_method("set_waiting_entry"):
+		card.set_waiting_entry(on)
+	elif on:
+		card.modulate = Color(1.15, 1.08, 0.85, 1.0)
+	else:
+		card.modulate = Color.WHITE
+
+
 ## Runs every frame while a click is waiting. Fires it once the game is ready, and drops
 ## it when the click no longer means what the player meant: the fight moved on, the
 ## monster across changed, the item is gone, the game is asking something, or too long passed.
+## Always resolves in order: only one buffered click; fires after anims clear.
 func _poll_queued_click() -> void:
 	var uid: int = _queued_click_uid
 	if phase != "fighting" or _undo_busy or in_tutorial \
 			or _facing_uid() != _queued_click_face \
 			or Time.get_ticks_msec() - _queued_click_ms > QUEUED_CLICK_MAX_MS \
 			or _find_item(uid).is_empty():
+		if uid >= 0:
+			_set_queued_item_pulse(uid, false)
 		_queued_click_uid = -1
 		return
-	if _item_hold or _item_resolve_depth > 0 or _walker_busy or _spin_inflight:
+	if _item_hold or _item_resolve_depth > 0 or _walker_busy or _spin_inflight \
+			or _courier_walk_busy or overlay_anim_busy() \
+			or (ability_slash != null and ability_slash.is_busy()):
 		return
 	_queued_click_uid = -1
+	_set_queued_item_pulse(uid, false)
 	if _asking_the_player() or not _hotbar_click_ok():
 		return
 	_use_item(uid)
@@ -16132,6 +16166,7 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 	_refresh()
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
+	var will_from: Vector2 = Vector2.ZERO
 	if banner == "slay":
 		# PR-A #42: gold flash 0.2s.
 		_flash_screen(Color("e8c36a"), 0.2)
@@ -16141,13 +16176,16 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 			sfx.play_event(sfx.resolve(&"death", dctx), dctx)
 		if combat_stage:
 			combat_stage.take_hit(true)
+			will_from = combat_stage.get_global_rect().get_center()
 		var started_defeat := false
 		if combat_stage and combat_stage.has_method("play_defeat_fx"):
 			combat_stage.play_defeat_fx()
 			started_defeat = true
-		## The defeated monster's callout slides off to the right while its slice closes.
+		## Wave 2 Batch C-2 sequence: defeat anim → wheel + callout exit → Will sparkles → then spin/draft.
 		_slide_callout_off_right()
 		if wheel_view and facing_index >= 0:
+			if will_from == Vector2.ZERO:
+				will_from = wheel_view.slice_portrait_global(facing_index) if wheel_view.has_method("slice_portrait_global") else wheel_view.get_global_rect().get_center()
 			# Early release (~0.2s): continue while poof finishes over the result.
 			await wheel_view.play_slay(facing_index, true)
 		if started_defeat and is_instance_valid(combat_stage) and combat_stage.has_method("wait_defeat_fx"):
@@ -16156,6 +16194,8 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 				await get_tree().create_timer(0.2).timeout
 		elif combat_stage:
 			await combat_stage.vanish()
+		## Golden sparkles to Will with tick SFX before spin/draw/draft.
+		await _will_sparkles_after_defeat(will_from)
 	elif banner == "escape":
 		if wheel_view and facing_index >= 0:
 			await wheel_view.play_escape(facing_index)
@@ -16166,6 +16206,32 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 			await combat_stage.vanish()
 	if wheel_view and facing_index >= 0 and not in_delve and not _tutorial_keeps_seat() and not _tut_hold_deck_refill and not _tut_defer_slice_close:
 		await wheel_view.collapse_slice(facing_index)
+
+
+## Wave 2 Batch C-2: after defeat exit, fly Will sparkles from the monster and tick the bar
+## (with chime SFX per pip) before the next spin/draw/draft. Keeps overall snappy timing.
+func _will_sparkles_after_defeat(from: Vector2) -> void:
+	if not _will_live() or not in_delve:
+		return
+	if int(_outing["will"]["points"]) <= _will_seen:
+		return
+	## Pause slash / other cut-ins so they never cover the Will celebration.
+	if ability_slash != null and ability_slash.has_method("abort_all"):
+		ability_slash.abort_all()
+	_will_busy = true
+	var strip = _will_scroll()
+	if strip == null:
+		_will_busy = false
+		return
+	strip.show_state(_will_face(_will_seen))
+	strip.go("endless" if _endless_run() else "fight")
+	var origin: Vector2 = from if from.is_finite() and from != Vector2.ZERO else (wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
+	var was: int = _will_seen
+	await _will_tick(origin)
+	await _will_flip_due(was)
+	_will_busy = false
+	if phase != "rest" and strip.dock() != "cabin":
+		strip.go("off")
 
 
 func _play_leave_visuals() -> void:
@@ -25425,6 +25491,10 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 	if call_n == "" and str(s.get("name", "")).strip_edges() == "":
 		return
 	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
+	## Follow-up beams/hits at 2× after this monster's slash was already seen in-biome.
+	var follow_ds: float = ds
+	if ability_slash != null and ability_slash.has_method("followup_dur_scale"):
+		follow_ds = ability_slash.followup_dur_scale(mid, ds)
 	_floater_source(art.monster_still(mid) if art != null else null)
 	if ability_slash:
 		var tex: Texture2D = null
@@ -25447,6 +25517,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			# call play() directly and still full-wait.
 			"release_early": release_early,
 			"dur_scale": ds,
+			"tier": _tier_of(s),
 			"mute_family_sfx": _announce_mute_family,
 		})
 	## Causal beam: portrait → target. Skip Vector2.INF / ZERO / Reduce Motion.
@@ -25465,7 +25536,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			0,
 			"",
 			CAUSAL_LINE_TRAVEL_S,
-			ds
+			follow_ds
 		)
 	_log_begin_monster(index)
 
@@ -28493,7 +28564,14 @@ func _monster_run_frames(card_id: String) -> Array:
 func _monster_walk_to(index: int, card_id: String, dest: Vector2) -> Vector2:
 	var from: Vector2 = _walker_origin(index)
 	_walker_depart(index)
+	_courier_walk_busy = true
+	if face_box != null and face_box.visible:
+		face_box.modulate.a = 0.0
 	await _walk_courier(_monster_run_frames(card_id), from, dest, 0.55, false)
+	_courier_walk_busy = false
+	if face_box != null:
+		face_box.modulate.a = 1.0
+		_refresh_face()
 	return from
 
 
@@ -28504,7 +28582,13 @@ func _monster_walk_back(index: int, card_id: String, home: Vector2) -> void:
 	var back: Vector2 = home
 	if back == Vector2.ZERO:
 		back = _walker_home(index)
+	_courier_walk_busy = true
+	if face_box != null and face_box.visible:
+		face_box.modulate.a = 0.0
 	await _walk_courier(_monster_run_frames(card_id), here, back, 0.48, true)
+	_courier_walk_busy = false
+	if face_box != null:
+		face_box.modulate.a = 1.0
 	_walker_restore(index)
 
 
@@ -34623,6 +34707,7 @@ func _collector_spawn_bag(m: Dictionary, pre_hp: int) -> void:
 ## Spin Collector: discard every loaded Bag (shown HP > 0) and chip Collector
 ## that many HP, one bag at a time. Empty Bags stay. A drafted Bag that currently
 ## holds a monster counts. Quiet Bell / Silence skips this.
+## Wave 2 Batch C-2: bags leap from hotbar (reverse Cube), one slash portrait, then all bags hit.
 func _apply_collector_bags_on_spin() -> void:
 	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
 		return
@@ -34648,8 +34733,12 @@ func _apply_collector_bags_on_spin() -> void:
 		bag_from.append(_item_card_global(int(it.get("uid", -1))))
 	if bag_uids.is_empty():
 		return
-	_slash_long_repeat_begin(bag_uids.size())
 	var qi: int = facing_index
+	var to: Vector2 = _slice_hp_pos(qi)
+	## One slash portrait before any bag attacks.
+	await _announce_slice(qi, to, false, true, 1.0)
+	if qi < 0 or qi >= wheel.size() or str(wheel[qi].get("card_id", "")) != "collector":
+		return
 	var bag_i: int = 0
 	while bag_i < bag_uids.size():
 		if qi < 0 or qi >= wheel.size():
@@ -34659,11 +34748,11 @@ func _apply_collector_bags_on_spin() -> void:
 		var uid: int = int(bag_uids[bag_i])
 		var dmg: int = maxi(0, int(bag_vals[bag_i]))
 		var from: Vector2 = bag_from[bag_i] if bag_i < bag_from.size() else Vector2.ZERO
+		## Leap bag sprite from hotbar to Collector (reverse of Gelatinous Cube leap).
+		await _collector_bag_leap(from, to if to.is_finite() else _slice_hp_pos(qi))
 		_log("discard", "Bag of Holding")
 		await _toss_item(uid, false, false, false, false)
 		if dmg > 0:
-			var ds: float = JUICE.repeat_dur_scale(bag_i)
-			await _announce_slice(qi, _slice_hp_pos(qi), false, true, ds)
 			if qi < 0 or qi >= wheel.size() or str(wheel[qi].get("card_id", "")) != "collector":
 				break
 			var before_hp: int = int(wheel[qi].get("hp", 0))
@@ -34675,11 +34764,50 @@ func _apply_collector_bags_on_spin() -> void:
 				if delta != 0:
 					await _play_stat_delta(qi, true, delta, from)
 		bag_i += 1
-	_slash_long_repeat_end()
 	await _run_dead_sweep()
 	if _seat_is_dead_monster(facing_index):
 		await _force_clear_dead_facing()
 	_refresh()
+
+
+## Bag sprite leaps from hotbar toward the Collector (reverse Cube enter leap).
+func _collector_bag_leap(from: Vector2, to: Vector2) -> void:
+	if from == Vector2.ZERO or to == Vector2.ZERO or not from.is_finite() or not to.is_finite():
+		return
+	if _qa_instant() or JUICE.reduce_motion_on(self):
+		return
+	var tex: Texture2D = tex_by_item.get("bag_of_holding", null)
+	if tex == null and art != null and art.has_method("item_still"):
+		tex = art.item_still("bag_of_holding")
+	if tex == null:
+		return
+	var spr := Sprite2D.new()
+	spr.name = "CollectorBagLeap"
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	spr.z_index = 80
+	spr.top_level = true
+	spr.global_position = from
+	spr.scale = Vector2(2.8, 2.8)
+	add_child(spr)
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0, -90.0)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_method(func(t: float) -> void:
+		if not is_instance_valid(spr):
+			return
+		var a: float = 1.0 - t
+		var b: float = t
+		## Quadratic Bezier hotbar → arc → Collector.
+		spr.global_position = from * a * a + mid * 2.0 * a * b + to * b * b
+	, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "scale", Vector2(3.4, 3.4), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(spr, "scale", Vector2(2.2, 2.2), 0.18)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.18).set_delay(0.16)
+	await tw.finished
+	if is_instance_valid(spr):
+		spr.queue_free()
 
 
 func _fight_portrait_index() -> int:
@@ -38815,7 +38943,8 @@ func _place_log_overlay() -> void:
 	log_btn.size = bsz
 	if rules_btn:
 		rules_btn.visible = log_btn.visible
-		rules_btn.position = log_btn.position + Vector2(bsz.x + 6.0, 0.0)
+		## Wave 2 Batch C-2: keep ? on the badge-clear row (same Y as Log).
+		rules_btn.position = Vector2(log_btn.position.x + bsz.x + 6.0, VIEW_FRAME.RULES_BTN_Y)
 		rules_btn.size = Vector2(maxf(VIEW_FRAME.TOUCH_MIN, bsz.y), bsz.y)
 	if log_label == null:
 		return
@@ -38917,12 +39046,16 @@ func _log_begin_monster(index: int) -> void:
 		"slash": true,
 		"card_id": str(s.get("card_id", "")),
 	}
+	var m_icon: Texture2D = null
+	if art != null:
+		m_icon = art.monster_still(str(s.get("card_id", "")))
 	log_label.begin_proc({
 		"kind": "monster",
 		"title": title,
 		"subtitle": str(s.get("name", "")),
 		"hint": hint,
 		"tier": int(s.get("pack_tier", 1)),
+		"icon": m_icon,
 		"cause": _log_proc_cause,
 		"highlight": hl,
 	})
@@ -42105,7 +42238,8 @@ func _end_callout_exit() -> void:
 
 ## Wave 1: one right-side callout stack. The active monster callout on top; directly
 ## under it a fixed-height slot where item hovers and the Dungeon Deck hover read.
-const CALLOUT_LIFT := 28.0
+## Wave 2 Batch C-2: raise callouts — monster top near dungeon-deck bottom; item near hotbar top.
+const CALLOUT_LIFT := 72.0
 const CALLOUT_SLOT_H := 150.0
 const CALLOUT_SLOT_GAP := 8.0
 var _callout_slot: Rect2 = Rect2()
@@ -42869,6 +43003,9 @@ func _choice_covering() -> bool:
 
 func _refresh_face() -> void:
 	if face_box == null:
+		return
+	## Wave 2 Batch C-2: do not rebuild/show the callout over a mini sprite walking to the hotbar.
+	if _courier_walk_busy:
 		return
 	if _callout_exiting and phase != "slaying":
 		_end_callout_exit()
@@ -44211,16 +44348,20 @@ func _sync_reroll_badge() -> void:
 	reroll_badge.place_at(anchor)
 
 
-## Where the small HUD badge sits: just left of Undo, else at the Dungeon Deck's top-right.
+## Where the small HUD badge sits: just left of Undo / beside the wheel.
+## Wave 2 Batch C-2: never park the reroll counter on the dungeon deck.
 func _reroll_hud_spot() -> Vector2:
 	var half: float = (REROLL_BADGE.R + 6.0) * REROLL_HUD_SCALE
 	if btn_undo != null and btn_undo.is_visible_in_tree():
 		var ur: Rect2 = btn_undo.get_global_rect()
 		## Clear of Undo's "Z" key label, which hangs off the button's left edge.
 		return Vector2(ur.position.x - 40.0 - half, ur.get_center().y)
-	if dungeon_deck_ui != null and dungeon_deck_ui.is_visible_in_tree():
-		var dr: Rect2 = dungeon_deck_ui.get_global_rect()
-		return Vector2(dr.position.x + 108.0 + half, dr.position.y + half + 4.0)
+	if btn_move_right != null and btn_move_right.is_visible_in_tree():
+		var rr: Rect2 = btn_move_right.get_global_rect()
+		return Vector2(rr.end.x + half + 8.0, rr.get_center().y)
+	if wheel_view != null and wheel_view.is_visible_in_tree():
+		var wr: Rect2 = wheel_view.get_global_rect()
+		return Vector2(wr.end.x - half - 12.0, wr.position.y + half + 8.0)
 	return Vector2.INF
 
 
@@ -45835,6 +45976,8 @@ func _place_mode_choice_overlay() -> void:
 		avoid_rects.append(r)
 	if "prefer_left" in mode_choice_layer:
 		mode_choice_layer.prefer_left = true
+	if "prefer_near_anchor" in mode_choice_layer:
+		mode_choice_layer.prefer_near_anchor = true
 	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim)
 
 

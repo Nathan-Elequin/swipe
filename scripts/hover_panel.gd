@@ -14,7 +14,7 @@ const FEEL_PASS_B_MONSTER_TYPICAL_H := 200.0
 const MONSTER_CARD_MAX_W := 280.0
 const MONSTER_CARD_MIN_W := 160.0
 const MONSTER_PAD := 11.0
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
+## Wave 2 Batch C-2: combat inspect uses ThemeDB.fallback_font (Wave 1 Open Sans reverted).
 
 ## Pre-Feel-pass-B tall monster plate (centered column + flavor). Still a size floor.
 const LEGACY_MONSTER_MIN_W := 280.0
@@ -688,11 +688,7 @@ func _fill_compact_monster(title: String, body: String, _warn: String, _portrait
 	var ink := Color("f0e6d8")
 	var ink_out := Color("1c120c")
 	var body_col := Color("e8dcc8")
-	var font: Font = null
-	if ResourceLoader.exists(FONT_SEMI):
-		font = load(FONT_SEMI) as Font
-	if font == null:
-		font = ThemeDB.fallback_font
+	var font: Font = ThemeDB.fallback_font
 	var call_chip: String = str(look.get("call_chip", "")).strip_edges()
 	var call_col := Color("e8c36a")
 	var raw_col: Variant = look.get("call_color", call_col)
