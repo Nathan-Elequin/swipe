@@ -297,9 +297,11 @@ func _add_backdrop() -> void:
 func _add_board() -> void:
 	_board = Control.new()
 	_board.name = "TitleBoard"
-	_board.position = Vector2(90, 196)
+	## Wave 2: much larger strip, slightly translucent so the cabin shows through.
+	_board.position = Vector2(40, 150)
 	_board.size = Vector2(332, 194)
-	_board.scale = Vector2(2, 2)
+	_board.scale = Vector2(2.55, 2.55)
+	_board.modulate = Color(1, 1, 1, 0.82)
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board)
 
@@ -309,10 +311,11 @@ func _add_board() -> void:
 		win.position = Vector2(12 + 63 * i, 22)
 		win.size = Vector2(56, 154)
 		win.clip_contents = true
-		## Clickable biome strip: preview art + music snippet (Batch 4 B2A-01).
+		## Wave 2: real-time hover (no click) — flash + swirl + cross-dissolve backdrop.
 		win.mouse_filter = Control.MOUSE_FILTER_STOP
-		win.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		win.gui_input.connect(_on_biome_window_input.bind(i))
+		win.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		win.mouse_entered.connect(_on_biome_hover.bind(i, true))
+		win.mouse_exited.connect(_on_biome_hover.bind(i, false))
 		_board.add_child(win)
 		var face := TextureRect.new()
 		face.name = "Face"
@@ -395,43 +398,36 @@ func _add_board_labels() -> void:
 	add_child(labels)
 	var font_semi := _font(FONT_SEMI)
 	for i in range(5):
-		## Will checkpoint pips / lock (Batch 4 B2A-01). Keeps Pct_* name for selftests.
+		## Pct_* kept for selftests; Wave 2 hides pips under each biome logo.
 		var pct := Label.new()
 		pct.name = "Pct_%d" % i
-		pct.position = Vector2(148 + 126 * i, 500)
-		pct.size = Vector2(44, 18)
-		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pct.add_theme_font_override("font", font_semi)
-		pct.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
-		pct.add_theme_color_override("font_color", GOLD)
-		pct.add_theme_color_override("font_outline_color", INK)
-		pct.add_theme_constant_override("outline_size", 2)
-		pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pct.visible = false
+		pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		labels.add_child(pct)
 		_pcts.append(pct)
 
 		var pip_host := HBoxContainer.new()
 		pip_host.name = "Pips_%d" % i
-		pip_host.position = Vector2(118 + 126 * i, 498)
-		pip_host.size = Vector2(104, 22)
-		pip_host.alignment = BoxContainer.ALIGNMENT_CENTER
-		pip_host.add_theme_constant_override("separation", 4)
-		pip_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip_host.visible = false
+		pip_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		labels.add_child(pip_host)
 		_pip_hosts.append(pip_host)
 
+		## Wave 2: biome title lives INSIDE its column (not below the frame).
+		## Board at (40,150) ×2.55; window local (12+63i, 22) size 56×154 → name near bottom of pane.
 		var nm := Label.new()
 		nm.name = "Name_%d" % i
-		nm.position = Vector2(108 + 126 * i, 590)
-		nm.size = Vector2(124, 26)
+		var col_x: float = 40.0 + (12.0 + 63.0 * float(i)) * 2.55
+		var col_w: float = 56.0 * 2.55
+		nm.position = Vector2(col_x - 8.0, 150.0 + (22.0 + 118.0) * 2.55)
+		nm.size = Vector2(col_w + 16.0, 28)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.add_theme_font_override("font", font_semi)
 		nm.add_theme_font_size_override("font_size", LEG.FLOOR_BODY)
 		nm.add_theme_color_override("font_color", MUTED)
+		nm.add_theme_color_override("font_outline_color", INK)
+		nm.add_theme_constant_override("outline_size", 3)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var key := "biome.name.%s" % SLUGS[i]
 		nm.text = COPY.text(key, "")
@@ -930,7 +926,8 @@ func _ensure_window_fx_slots() -> void:
 		_emblems.append(null)
 
 
-func _set_will_pips(i: int, filled: int, quota: int, locked: bool) -> void:
+func _set_will_pips(i: int, _filled: int, _quota: int, _locked: bool) -> void:
+	## Wave 2: delete the five small biome pips under each logo.
 	if i < 0 or i >= _pip_hosts.size():
 		return
 	var host: HBoxContainer = _pip_hosts[i] as HBoxContainer
@@ -938,41 +935,83 @@ func _set_will_pips(i: int, filled: int, quota: int, locked: bool) -> void:
 		return
 	for c in host.get_children():
 		c.queue_free()
-	if locked:
-		var lock := TextureRect.new()
-		lock.texture = _tex("res://assets/ui/map/stamps/stamp_locked.png")
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lock.texture_filter = TEXTURE_FILTER_NEAREST
-		lock.custom_minimum_size = Vector2(18, 18)
-		lock.size = Vector2(18, 18)
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		host.add_child(lock)
-		host.visible = true
-		return
-	var n: int = clampi(quota, 1, 5)
-	var have: int = clampi(filled, 0, n)
-	for p in range(n):
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(10, 10)
-		pip.size = Vector2(10, 10)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if p < have:
-			pip.color = GOLD
-		else:
-			pip.color = Color(0.25, 0.22, 0.18, 0.85)
-		host.add_child(pip)
-	host.visible = true
+	host.visible = false
 
 
-func _on_biome_window_input(event: InputEvent, i: int) -> void:
+func _on_biome_hover(i: int, on: bool) -> void:
 	if preview_mode:
-		return
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if i < 0 or i >= SLUGS.size():
 		return
-	_preview_biome(SLUGS[i])
+	if on:
+		_flash_biome_window(i)
+		_spawn_biome_swirl(i)
+		_preview_biome(SLUGS[i])
+	else:
+		## Only clear when nothing else on the strip is hovered.
+		var still := false
+		if _board != null:
+			for j in range(5):
+				var win: Control = _board.get_node_or_null("Window_%d" % j) as Control
+				if win != null and win.get_global_rect().has_point(get_global_mouse_position()):
+					still = true
+					_preview_biome(SLUGS[j])
+					break
+		if not still:
+			_clear_biome_preview()
+
+
+func _flash_biome_window(i: int) -> void:
+	if i < 0 or i >= _windows.size():
+		return
+	var face: TextureRect = _windows[i]
+	if face == null:
+		return
+	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		return
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		return
+	var base: Color = face.modulate
+	tw.tween_property(face, "modulate", Color(1.35, 1.25, 0.9, base.a), 0.08)
+	tw.tween_property(face, "modulate", base, 0.18)
+
+
+func _spawn_biome_swirl(i: int) -> void:
+	if preview_mode or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		return
+	if i < 0 or i >= _windows.size():
+		return
+	var face: TextureRect = _windows[i]
+	if face == null or face.get_parent() == null:
+		return
+	var star := _tex("res://assets/dungeon/vfx/star_04.png")
+	if star == null:
+		return
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var center: Vector2 = face.position + face.size * 0.5
+	for n in range(6):
+		var spr := Sprite2D.new()
+		spr.texture = star
+		spr.material = add_mat
+		spr.centered = true
+		spr.scale = Vector2(0.035, 0.035)
+		spr.modulate = Color(1.0, 0.92, 0.62, 0.9)
+		spr.z_index = 4
+		spr.position = center
+		face.get_parent().add_child(spr)
+		var ang: float = TAU * float(n) / 6.0
+		var tw := JuiceUi.process_tween(self)
+		if tw == null:
+			spr.queue_free()
+			continue
+		var end_p: Vector2 = center + Vector2(cos(ang), sin(ang)) * 28.0
+		tw.set_parallel(true)
+		tw.tween_property(spr, "position", end_p, 0.45).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(spr, "modulate:a", 0.0, 0.45)
+		tw.tween_property(spr, "rotation", ang + PI, 0.45)
+		tw.chain().tween_callback(spr.queue_free)
 
 
 func _preview_biome(slug: String) -> void:
@@ -986,6 +1025,7 @@ func _preview_biome(slug: String) -> void:
 	if _preview_tw != null and is_instance_valid(_preview_tw):
 		_preview_tw.kill()
 	_preview_tw = JuiceUi.process_tween(self)
+	## Wave 2: music keeps playing — only the backdrop cross-dissolves.
 	if _preview_tw == null or reduce_motion or JuiceUi.reduce_motion_enabled(self):
 		_preview_bg.texture = splash
 		_preview_bg.modulate.a = 0.72
@@ -993,33 +1033,29 @@ func _preview_biome(slug: String) -> void:
 	else:
 		_preview_bg_next.modulate.a = 0.0
 		_preview_tw.set_parallel(true)
-		_preview_tw.tween_property(_preview_bg, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
-		_preview_tw.tween_property(_preview_bg_next, "modulate:a", 0.72, 0.35).set_trans(Tween.TRANS_SINE)
+		_preview_tw.tween_property(_preview_bg, "modulate:a", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
+		_preview_tw.tween_property(_preview_bg_next, "modulate:a", 0.72, 0.28).set_trans(Tween.TRANS_SINE)
 		_preview_tw.finished.connect(func() -> void:
 			_preview_bg.texture = _preview_bg_next.texture
 			_preview_bg.modulate.a = 0.72
 			_preview_bg_next.modulate.a = 0.0
 		, CONNECT_ONE_SHOT)
-	_play_biome_snippet(slug)
 
 
-func _play_biome_snippet(slug: String) -> void:
-	if _audio == null:
+func _clear_biome_preview() -> void:
+	_active_biome = ""
+	if _preview_bg == null or _preview_bg_next == null:
 		return
-	var bed := BIOME.full_slug(slug)
-	if _audio.has_method("preview_biome_snippet"):
-		_audio.preview_biome_snippet(StringName(bed), 4.0)
-	elif _audio.has_method("music_to"):
-		_audio.music_to(StringName(bed), 0.35)
-		if _snippet_tw != null and is_instance_valid(_snippet_tw):
-			_snippet_tw.kill()
-		_snippet_tw = JuiceUi.process_tween(self)
-		if _snippet_tw != null:
-			_snippet_tw.tween_interval(4.0)
-			_snippet_tw.tween_callback(func() -> void:
-				if _audio != null and _audio.has_method("music_title_menu"):
-					_audio.music_title_menu()
-			)
+	if _preview_tw != null and is_instance_valid(_preview_tw):
+		_preview_tw.kill()
+	_preview_tw = JuiceUi.process_tween(self)
+	if _preview_tw == null or reduce_motion or JuiceUi.reduce_motion_enabled(self):
+		_preview_bg.modulate.a = 0.0
+		_preview_bg_next.modulate.a = 0.0
+		return
+	_preview_tw.set_parallel(true)
+	_preview_tw.tween_property(_preview_bg, "modulate:a", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
+	_preview_tw.tween_property(_preview_bg_next, "modulate:a", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
 
 
 func _apply_cleared_emblem(i: int, slug: String, on: bool) -> void:

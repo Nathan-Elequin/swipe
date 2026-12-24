@@ -2452,6 +2452,8 @@ func _build_overlay() -> void:
 	defeat_spotlight.home_pressed.connect(_on_defeat_limp_home)
 	defeat_spotlight.quick_pressed.connect(_on_defeat_quick_start)
 	defeat_spotlight.fair_answered.connect(_on_defeat_fair)
+	if defeat_spotlight.has_signal("feedback_wanted"):
+		defeat_spotlight.feedback_wanted.connect(_on_defeat_feedback)
 	endless_hud = ENDLESS_HUD.new()
 	add_child(endless_hud)
 	if endless_hud.has_method("bind_sfx"):
@@ -16618,6 +16620,25 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
 		defeat_spotlight.configure_recap(_recap.lines(), _recap.ends_on_killer())
+	if defeat_spotlight != null and defeat_spotlight.has_method("configure_death_drama"):
+		var killer: String = str(_recap_ctx.get("monster", ""))
+		var kkind: String = "monster"
+		var blame: String = str(_recap.blame()) if _recap != null and _recap.has_method("blame") else ""
+		var low: String = (killer + " " + blame).to_lower()
+		if low.find("poison") >= 0:
+			kkind = "poison"
+		elif low.find("scroll") >= 0 or low.find("curse") >= 0 or low.find("toll") >= 0:
+			kkind = "scroll"
+		var lost_names: Array = []
+		for it in hotbar:
+			if typeof(it) == TYPE_DICTIONARY:
+				var nm: String = str(it.get("name", "")).strip_edges()
+				if nm != "":
+					lost_names.append(nm)
+		var biome_i: int = 0
+		if _campaign != null and typeof(_campaign.state) == TYPE_DICTIONARY:
+			biome_i = int((_campaign.state.get("run", {}) as Dictionary).get("biome_index", 0))
+		defeat_spotlight.configure_death_drama(clampi(biome_i, 0, 4), killer, kkind, lost_names)
 	_outing_note_down()
 	_discard_spent_items()
 	facing_index = -1
@@ -16709,9 +16730,24 @@ func _recap_loss(why: Dictionary, amount: int, atk: int = 0, blk_before: int = 0
 	_recap.note_loss(cause, amount, hp, atk, blk_before)
 
 
-## The "Was that fair?" answer on the defeat screen, sent with the play data.
+## Defeat feedback buttons (Wave 2: Report bug / Leave feedback). Still logged as play data.
 func _on_defeat_fair(answer: String) -> void:
 	_telem("defeat_fair", _recap.fair_props(answer, str(_recap_ctx.get("area", "")), int(_recap_ctx.get("dungeon", dungeon_index)), str(_recap_ctx.get("monster", ""))))
+
+
+func _on_defeat_feedback(kind: String) -> void:
+	if playtest_feedback == null:
+		return
+	## Wave 2: bug-framed vs general/balance-framed feedback from the death screen.
+	var frame: String = "bug" if kind == "bug" else "feedback"
+	var label: String = PLAYER_COPY.text(
+		"defeat.feedback.bug_title" if kind == "bug" else "defeat.feedback.leave_title",
+		"Report a bug" if kind == "bug" else "Leave feedback"
+	)
+	playtest_feedback.open_box(frame, "", str(_recap_ctx.get("monster", "")))
+	var t: Variant = playtest_feedback.get("_title")
+	if t is Label:
+		(t as Label).text = label
 
 
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
@@ -46012,6 +46048,16 @@ func _tutorial_offer_draft(take_id: String, decoy_id: String, sub_who: String = 
 		_layout_play_field()
 		var uid: int = await delve_draft_ui.chosen
 		if uid == int(take.get("uid", -1)):
+			## Wave 2: fly the drafted card into the hotbar like the core game.
+			var flyer: Control = null
+			if delve_draft_ui != null and delve_draft_ui.has_method("take_card"):
+				flyer = delve_draft_ui.take_card(uid)
+			if flyer != null and is_instance_valid(flyer):
+				flyer.set_as_top_level(true)
+				add_child(flyer)
+				flyer.global_position = flyer.get_meta("loot_from", flyer.global_position)
+				if flyer.has_meta("loot_size"):
+					flyer.size = flyer.get_meta("loot_size")
 			hotbar.append(take.duplicate(true))
 			_sort_hotbar()
 			## Same take/commit SFX as core `_delve_commit_item` (confirm + cloth + chal.commit).
@@ -46019,6 +46065,10 @@ func _tutorial_offer_draft(take_id: String, decoy_id: String, sub_who: String = 
 				sfx.play("confirm", -12.0)
 				sfx.play("cloth", -14.0)
 				sfx.play_event(&"chal.commit")
+			if flyer != null and is_instance_valid(flyer) and not _qa_busy():
+				await _fly_loot_pick_into_hotbar(take, flyer)
+			else:
+				_free_loot_flyer(flyer)
 			delve_draft_ui.hide_draft()
 			_refresh()
 			if take_id == "shield" and tut != null:
