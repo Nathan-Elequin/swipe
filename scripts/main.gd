@@ -16115,6 +16115,8 @@ func _on_spin() -> void:
 		return
 	if phase == "fighting":
 		await _apply_boomerang_on_spin()
+	if phase == "fighting":
+		await _apply_venom_veins_on_spin()
 	## Boulder already resolved after Hex (Wave 2). Oligarch next.
 	if phase == "fighting" and not skip_oligarch_tax:
 		await _apply_oligarch_on_spin()
@@ -20115,14 +20117,14 @@ func _venom_living_monster_seats() -> Array[int]:
 	return out
 
 
-func _venom_veins_on_hp_lost(hearts: int) -> void:
-	## Unplayable Keep: each real HP drop, each copy Poisons one random living monster and stays.
-	if hearts <= 0:
+func _apply_venom_veins_on_spin() -> void:
+	## Unplayable Keep: On Spin, each copy Poisons one random living Enemy for missing HP and stays.
+	if phase != "fighting":
 		return
-	var seats: Array[int] = _venom_living_monster_seats()
-	if seats.is_empty():
+	var missing: int = _missing_hp()
+	if missing <= 0:
 		return
-	var copies: int = 0
+	var uids: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -20132,16 +20134,51 @@ func _venom_veins_on_hp_lost(hearts: int) -> void:
 			continue
 		if bool(it.get("petrified", false)) or _item_stoned(it):
 			continue
-		copies += 1
-	if copies <= 0:
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			uids.append(uid)
+	if uids.is_empty():
 		return
-	for _i in copies:
-		seats = _venom_living_monster_seats()
+	for uid_v in uids:
+		if phase != "fighting":
+			return
+		var it: Dictionary = _find_item(int(uid_v))
+		if it.is_empty() or str(it.get("card_id", "")) != "venom_veins":
+			continue
+		if bool(it.get("spent", false)) or bool(it.get("petrified", false)) or _item_stoned(it):
+			continue
+		var seats: Array[int] = _venom_living_monster_seats()
 		if seats.is_empty():
-			break
+			return
 		var seat: int = int(seats[rng.randi_range(0, seats.size() - 1)])
-		_add_monster_poison(seat, hearts)
-		_log("on_resolve", "Venom Veins → Poison +%d" % hearts)
+		await _play_venom_veins_slash(it, missing)
+		_add_monster_poison(seat, missing)
+		_log("on_spin", "Venom Veins → Poison +%d" % missing)
+
+
+func _play_venom_veins_slash(it: Dictionary, missing: int) -> void:
+	## Item slash portrait each fire. Skip under qa/headless so selftests do not hang.
+	if it.is_empty() or missing <= 0:
+		return
+	if ability_slash == null:
+		return
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	var tex: Texture2D = _item_icon_tex(it)
+	if tex == null and art != null:
+		tex = art.item_tex("venom_veins")
+	var title: String = str(it.get("name", "Venom Veins")).strip_edges()
+	if title == "":
+		title = "Venom Veins"
+	await ability_slash.play({
+		"title": title,
+		"call": "",
+		"line": "Poison +%d" % missing,
+		"tex": tex,
+		"is_item": true,
+		"card_id": "venom_veins",
+		"release_early": true,
+	})
 
 
 func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
@@ -26320,7 +26357,6 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	# n is the size of the HP-loss event (incoming after Block), not hearts
 	# actually removed. Overkill of 5 into 2 HP is a loss of 5, not 2.
 	# PR-A #34: amplitude = clamp(n,1,8)*1.5 + red vignette; hub sting hurt.
-	# Venom Veins uses hearts actually removed (second arg), not n.
 	if n <= 0:
 		return
 	last_hp_lost = n
@@ -26332,8 +26368,6 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 		wheel_view.play_hub_sting("hurt", n, true)
 	_tut_note_hp_change()
 	_grief_jar_on_hp_lost()
-	if hearts > 0:
-		_venom_veins_on_hp_lost(hearts)
 	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
 	await _pain_mail_discard_all()
 	## Glass Cannon / shards: snapshot then split or break (morph-only until Small).
@@ -38264,7 +38298,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"wand_of_nope":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
-			return [[_fg("icon", "", "", "", "", "when_hurt"), _fg("icon", "", "", "", "", "random")]]
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "random")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":

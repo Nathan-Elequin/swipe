@@ -110,7 +110,10 @@
 		"item:tesla_coil": 1794132468.53928,
 		"item:tithe_lantern": 1796963119,
 		"item:toll": 1797972000,
-		"item:venom_veins": 1797633600,
+		"item:venom_veins": {
+			"at": "2026-12-24",
+			"note": "On Spin: Poison = missing HP; Unplayable Keep"
+		},
 		"item:wand_of_nope": 1797545368,
 		"item:wastebasket": 1796971731.5631,
 		"item:wrecking_ball": 1797546872,
@@ -253,5 +256,6 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-23T08:15:00"
+	"updated": "2026-12-23T08:15:00",
+	"item:venom_veins": 1798148713
 }

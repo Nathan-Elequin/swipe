@@ -419,8 +419,8 @@
 				"hp": 4,
 				"has": "venom_veins"
 			},
-			"name": "lose 2 HP, still in hand",
-			"says": "Unplayable. When you Lose HP, Poison a random Monster equal to the amount you lost.",
+			"name": "lose 2 HP, still in hand (On Spin Keep; not HP-lost trigger)",
+			"says": "On Spin: Poison a random Enemy equal to the HP you're missing. Unplayable.",
 			"scene": {
 				"hand": [
 					"venom_veins",

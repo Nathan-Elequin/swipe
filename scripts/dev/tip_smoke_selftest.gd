@@ -217,24 +217,27 @@ func _init() -> void:
 	failed = _check(failed, "venom_flags_dev_clear", not _catalog_item_flag("venom_veins", "dev")) or failed
 	failed = _check(failed, "kiss_ops_wired", _source_contains("res://scripts/main.gd", "\"kiss_of_death\":")) or failed
 	failed = _check(failed, "kiss_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_kiss_of_death_mark")) or failed
-	failed = _check(failed, "venom_hp_lost_hook", _source_has_func("res://scripts/main.gd", "_venom_veins_on_hp_lost")) or failed
+	failed = _check(failed, "venom_on_spin_hook", _source_has_func("res://scripts/main.gd", "_apply_venom_veins_on_spin")) or failed
 	failed = _check(
 		failed,
 		"venom_passive_random_poison",
-		_source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_add_monster_poison")
-		and _source_func_calls("res://scripts/main.gd", "_venom_veins_on_hp_lost", "_venom_living_monster_seats")
+		_source_func_calls("res://scripts/main.gd", "_apply_venom_veins_on_spin", "_add_monster_poison")
+		and _source_func_calls("res://scripts/main.gd", "_apply_venom_veins_on_spin", "_venom_living_monster_seats")
+		and _source_func_calls("res://scripts/main.gd", "_apply_venom_veins_on_spin", "_play_venom_veins_slash")
 		and _source_has_func("res://scripts/main.gd", "_venom_living_monster_seats")
-		and _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
+		and _source_has_func("res://scripts/main.gd", "_play_venom_veins_slash")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_venom_veins_on_spin")
+		and not _source_contains("res://scripts/main.gd", "_venom_veins_on_hp_lost")
 		and not _source_contains("res://scripts/main.gd", "_venom_veins_flask_n")
-		and not _source_contains("res://scripts/main.gd", "_apply_venom_veins")
 		and _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d")
 		and not _source_contains("res://scripts/main.gd", "Venom Veins → Poison +%d, discard")
 	) or failed
 	failed = _check(
 		failed,
-		"venom_shift_on_hp_lost",
-		_source_contains("res://scripts/main.gd", '_venom_veins_on_hp_lost')
-		and _catalog_item_explainer_contains("venom_veins", "random Monster")
+		"venom_shift_on_spin",
+		_source_contains("res://scripts/main.gd", "_apply_venom_veins_on_spin")
+		and _catalog_item_explainer_contains("venom_veins", "On Spin")
+		and _catalog_item_explainer_contains("venom_veins", "random Enemy")
 	) or failed
 	failed = _check(
 		failed,
