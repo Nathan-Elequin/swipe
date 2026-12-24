@@ -129,6 +129,11 @@ func _no_floor_nib() -> void:
 		],
 	})
 	await process_frame
+	## Visual Picker Option A: awake portal shows biome-tinted storybook rim.
+	var portal = rope.get("_gate_portal")
+	_check("gate portal exists", portal != null)
+	if portal != null and portal.has_method("storybook_rim_visible"):
+		_check("alive portal storybook rim on", bool(portal.storybook_rim_visible()))
 	_check("RoomNib node is absent", rope.get_node_or_null("RoomNib") == null)
 	## First-visit Rest Area beat still talks top-left with a bust.
 	rope.say_lesson(["nib.lesson.soup_pot"])

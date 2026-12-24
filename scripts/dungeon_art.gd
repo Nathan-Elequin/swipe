@@ -361,6 +361,8 @@ const MONSTER_FACES := {
 	"juggernaut": "R",
 	"poison_frog": "R",
 	"speed_demon": "R",
+	## Visual Picker enter-splash: Ice Queen art faces right; flip when want=L.
+	"ice_queen": "R",
 }
 
 const MONSTER_PNG := {

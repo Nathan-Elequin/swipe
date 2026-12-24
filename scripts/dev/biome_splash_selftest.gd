@@ -79,6 +79,41 @@ func _run() -> void:
 	failed = _check(failed, "leaf placeholder exists", ResourceLoader.exists("res://assets/ui/biome_splash/cue_leaf_placeholder.png")) or failed
 	failed = _check(failed, "sprout idle exists", ResourceLoader.exists("res://assets/dungeon/anim/player/sprout_idle_f0.png")) or failed
 
+	## Visual Picker: six seeded monsters, Sprout left, face-left flip, idle playback.
+	var picker_ids: Array = ["goblin", "ogre", "dragon", "ice_queen", "bandit", "slime_boss"]
+	var picker = BiomeSplash.new()
+	root.add_child(picker)
+	picker._biome_id = "b2"
+	picker._ctx = {
+		"biome_id": "b2",
+		"biome_name": "Crystal Cavern",
+		"dungeon_index": 2,
+		"delves": 1,
+		"monsters": picker_ids,
+	}
+	picker._build()
+	await process_frame
+	failed = _check(failed, "picker sprout left of mid", picker.sprout_position().x < 320.0) or failed
+	failed = _check(failed, "picker sprout at locked x", is_equal_approx(picker.sprout_position().x, 180.0)) or failed
+	var shown: PackedStringArray = picker.splash_monster_ids()
+	failed = _check(failed, "picker shows 6 monsters", shown.size() == 6) or failed
+	failed = _check(failed, "picker seeded ids match", shown.size() == 6 and str(shown[0]) == "goblin" and str(shown[3]) == "ice_queen") or failed
+	failed = _check(failed, "picker monsters face left", picker.monsters_face_left()) or failed
+	## Ice Queen is right-facing art → flip_h must be true when wanting left.
+	var ice_flip := false
+	for spr in picker._monster_sprites:
+		if spr != null and str(spr.get_meta("monster_id", "")) == "ice_queen":
+			ice_flip = bool(spr.flip_h)
+			break
+	failed = _check(failed, "picker ice_queen flipped for left", ice_flip) or failed
+	failed = _check(failed, "picker idle playing", picker.monsters_idle_playing()) or failed
+	## Crimson Pro Bold on biome title (GameFonts.card_title).
+	var title_font: Font = picker._chrome_biome.get_theme_font("font") if picker._chrome_biome else null
+	var card_title = load("res://scripts/ui/game_fonts.gd").card_title()
+	failed = _check(failed, "picker crimson title font", title_font == card_title) or failed
+	picker.queue_free()
+	await process_frame
+
 	## Build splash for every tip biome; page 1 shows first; click advances then dismisses.
 	for b in BIOMES:
 		var bid: String = str(b["id"])
@@ -92,11 +127,14 @@ func _run() -> void:
 			"biome_name": bname,
 			"dungeon_index": int(bid.substr(1)) if bid.length() > 1 else 1,
 			"delves": 4,
+			"monsters": ["goblin", "ogre", "dragon", "bandit", "skeleton", "slime_boss"],
 		}
 		splash._build()
 		failed = _check(failed, "%s builds root" % bid, splash._root != null) or failed
 		failed = _check(failed, "%s builds art" % bid, splash._art != null and splash._art.texture != null) or failed
 		failed = _check(failed, "%s builds ambient host" % bid, splash._ambient_host != null) or failed
+		failed = _check(failed, "%s monster vista" % bid, splash._monster_host != null and splash.splash_monster_ids().size() == 6) or failed
+		failed = _check(failed, "%s sprout left" % bid, splash.sprout_position().x < 320.0) or failed
 		failed = _check(failed, "%s page count" % bid, splash.narration_page_count() == 2) or failed
 		failed = _check(failed, "%s starts page 0" % bid, splash.narration_page_index() == 0) or failed
 		failed = _check(failed, "%s page1 on label" % bid, splash.narration_text() == str(want_pages[0])) or failed
@@ -270,6 +308,9 @@ func _run() -> void:
 	var adv_body: String = main_src.substr(continue_idx, maxi(0, adv_end - continue_idx))
 	failed = _check(failed, "push deeper uses present splash", adv_body.find("_present_campaign_splash") >= 0) or failed
 	failed = _check(failed, "push deeper skips splash when endless", adv_body.find("endless_run") >= 0) or failed
+	## Visual Picker: splash ctx feeds seeded starting-wheel monsters.
+	failed = _check(failed, "splash ctx monsters key", main_src.find('"monsters": _campaign_splash_monster_ids') >= 0) or failed
+	failed = _check(failed, "splash monster peek helper", main_src.find("func _campaign_splash_monster_ids") >= 0) or failed
 
 	# Leave-biome helper present; no splash on leave paths.
 	failed = _check(failed, "biome_dissolve_out helper", main_src.find("func _biome_dissolve_out") >= 0) or failed

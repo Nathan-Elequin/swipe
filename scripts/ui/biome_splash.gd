@@ -1,5 +1,7 @@
 extends CanvasLayer
 ## Biome-enter story splash. Layout locked in design/biome-enter-splash/SCREEN-biome-enter-splash.md.
+## Visual Picker 2026-12-24: Option A framed biome banner + Option B twist —
+## Sprout left stares down the 6 seeded starting-wheel monsters across the vista.
 ## All player words come from PLAYER_COPY keys. Never invent copy. Never show Tier.
 
 signal dismissed
@@ -7,6 +9,8 @@ signal play_in_done
 
 const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEV := preload("res://scripts/dev_flag.gd")
 const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
@@ -28,6 +32,22 @@ const SPROUT_PATH := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
 const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d.png"
 const SPROUT_SIDE_PATH := "res://assets/dungeon/anim/player/sprout_side_f0.png"  ## legacy single-frame fallback
 const SPROUT_SIDE_FPS := 5.0
+## Visual Picker: Sprout shifted left so he stares across the 6 monsters.
+const SPROUT_POS := Vector2(180.0, 432.0)
+const SPROUT_SIZE := Vector2(320.0, 320.0)
+const SPROUT_SHADOW_POS := Vector2(304.0, 744.0)
+const SPROUT_SHADOW_SIZE := Vector2(144.0, 16.0)
+## Foot anchors for the 6 seeded starting-wheel monsters (natural landscape spacing).
+const MONSTER_FEET := [
+	Vector2(700.0, 640.0),
+	Vector2(860.0, 600.0),
+	Vector2(1020.0, 660.0),
+	Vector2(1180.0, 590.0),
+	Vector2(1340.0, 650.0),
+	Vector2(1500.0, 610.0),
+]
+const MONSTER_DISPLAY := Vector2(168.0, 168.0)
+const MONSTER_IDLE_FPS := 5.0
 const LEAF_PATH := "res://assets/ui/biome_splash/cue_leaf_placeholder.png"
 const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 ## Campaign tip biomes that always get a splash (narration may be blank).
@@ -86,6 +106,11 @@ var _nib_line_keys: PackedStringArray = PackedStringArray()
 var _sprout_side_frames: Array = []
 var _sprout_side_i: int = 0
 var _sprout_side_t: float = 0.0
+## Visual Picker: seeded starting-wheel monsters across the landscape (facing Sprout).
+var _monster_host: Control
+var _monster_sprites: Array = [] ## AnimatedSprite2D
+var _dungeon_art = null
+var _sprout_shadow: ColorRect
 
 
 func _ready() -> void:
@@ -107,6 +132,50 @@ func _process(delta: float) -> void:
 	_sprout_side_t = 0.0
 	_sprout_side_i = (_sprout_side_i + 1) % _sprout_side_frames.size()
 	_sprout.texture = _sprout_side_frames[_sprout_side_i]
+
+
+## Seeded starting-wheel monster ids currently shown on the splash (tests / callers).
+func splash_monster_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _monster_host == null:
+		return out
+	for spr in _monster_sprites:
+		if spr == null or not is_instance_valid(spr):
+			continue
+		if spr.has_meta("monster_id"):
+			out.append(str(spr.get_meta("monster_id")))
+	return out
+
+
+func sprout_position() -> Vector2:
+	if _sprout == null:
+		return SPROUT_POS
+	return _sprout.position
+
+
+func monsters_face_left() -> bool:
+	for spr in _monster_sprites:
+		if spr == null or not is_instance_valid(spr):
+			continue
+		## Right-facing art is flipped; left-facing art stays unflipped. Both read as facing left.
+		if spr is AnimatedSprite2D:
+			var want_flip: bool = bool(spr.get_meta("want_flip_h", spr.flip_h))
+			if spr.flip_h != want_flip:
+				return false
+	return _monster_sprites.size() > 0
+
+
+func monsters_idle_playing() -> bool:
+	for spr in _monster_sprites:
+		if spr == null or not is_instance_valid(spr):
+			continue
+		if spr is AnimatedSprite2D:
+			var anim: AnimatedSprite2D = spr as AnimatedSprite2D
+			if anim.sprite_frames == null:
+				continue
+			if anim.sprite_frames.get_frame_count("idle") > 1 and not anim.is_playing():
+				return false
+	return _monster_sprites.size() > 0
 
 
 func play_in(biome_id: String, ctx: Dictionary) -> void:
@@ -645,20 +714,21 @@ func _build() -> void:
 	fade.texture = _make_bottom_fade()
 	_root.add_child(fade)
 
-	var shadow := ColorRect.new()
-	shadow.name = "SproutShadow"
-	shadow.color = Color(0x12 / 255.0, 0x26 / 255.0, 0x1b / 255.0, 0.6)
-	shadow.position = Vector2(624, 744)
-	shadow.size = Vector2(144, 16)
-	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shadow.z_as_relative = false
-	shadow.z_index = -17
-	_root.add_child(shadow)
+	_sprout_shadow = ColorRect.new()
+	_sprout_shadow.name = "SproutShadow"
+	_sprout_shadow.color = Color(0x12 / 255.0, 0x26 / 255.0, 0x1b / 255.0, 0.6)
+	_sprout_shadow.position = SPROUT_SHADOW_POS
+	_sprout_shadow.size = SPROUT_SHADOW_SIZE
+	_sprout_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprout_shadow.z_as_relative = false
+	_sprout_shadow.z_index = -17
+	_root.add_child(_sprout_shadow)
 
 	_sprout = TextureRect.new()
 	_sprout.name = "Sprout"
-	_sprout.position = Vector2(500, 432)
-	_sprout.size = Vector2(320, 320)
+	## Visual Picker: left of the vista so he stares down the six monsters.
+	_sprout.position = SPROUT_POS
+	_sprout.size = SPROUT_SIZE
 	_sprout.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sprout.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_sprout.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -681,6 +751,16 @@ func _build() -> void:
 	elif ResourceLoader.exists(SPROUT_PATH):
 		_sprout.texture = load(SPROUT_PATH)
 	_root.add_child(_sprout)
+
+	## Seeded starting-wheel monsters across the landscape (behind chrome, over art).
+	_monster_host = Control.new()
+	_monster_host.name = "MonsterVista"
+	_monster_host.position = Vector2.ZERO
+	_monster_host.size = Vector2(DESIGN.x, ART_H)
+	_monster_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_monster_host.z_as_relative = false
+	_monster_host.z_index = -15
+	_root.add_child(_monster_host)
 
 	## Shared BiomeAmbient reparents here: in front of art/sprout, behind chrome.
 	## No duplicate one-off particle system (old Verdant fireflies removed).
@@ -818,20 +898,29 @@ func _apply_copy() -> void:
 	var delves_n := int(_ctx.get("delves", 0))
 	if _chrome_biome:
 		_chrome_biome.text = PLAYER_COPY.fill("splash.chrome.biome", {"name": biome_name}, biome_name)
-		## Title tint = map stamp wax for this biome (held_map / BiomeColors.WAX).
+		## Option A: Crimson Pro Bold biome title; wax tint for the area.
+		GAME_FONTS.dress_card_title(_chrome_biome, 32)
 		var bid := str(_biome_id).strip_edges()
 		if bid == "" and _ctx.has("biome_id"):
 			bid = str(_ctx.get("biome_id", ""))
 		_chrome_biome.add_theme_color_override("font_color", BIOME_COLORS.of_id(bid))
+		_chrome_biome.add_theme_constant_override("outline_size", 2)
+		_chrome_biome.add_theme_color_override("font_outline_color", BIOME_COLORS.TITLE_OUTLINE)
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
+		## Option A: Nunito subtitle under the biome title.
+		GAME_FONTS.dress_body(_chrome_dungeon, 17, true)
 	if _chrome_delves:
 		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Outings: %s" % delves_n)
+		GAME_FONTS.dress_body(_chrome_delves, 17, false)
 	if _cue_label:
 		if _seen_before:
 			_cue_label.text = PLAYER_COPY.text("splash.chrome.again", "click to go in")
 		else:
 			_cue_label.text = PLAYER_COPY.text("splash.chrome.continue", "click anytime")
+		GAME_FONTS.dress_body(_cue_label, 17, false)
+	## Seeded starting-wheel monsters (skip on portal/shortcut art overrides).
+	_rebuild_monster_vista()
 	## Package D portal/shortcut: explicit Nib keys. Else biome .p1/.p2/.p3 pages.
 	if _nib_line_keys.size() > 0:
 		_pages = PackedStringArray()
@@ -946,16 +1035,114 @@ func _chrome_label(plate: bool) -> Label:
 	var lab := Label.new()
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if plate:
-		lab.add_theme_font_size_override("font_size", 28)
-		## Default Verdant until _apply_copy sets the live biome wax color.
+		## Option A: Crimson Pro Bold key title (wax color applied in _apply_copy).
+		GAME_FONTS.dress_card_title(lab, 32)
 		lab.add_theme_color_override("font_color", BIOME_COLORS.of_id("b1"))
-		## Same dark outline other HUD titles use — keeps wax colors readable on the plate.
 		lab.add_theme_constant_override("outline_size", 2)
 		lab.add_theme_color_override("font_outline_color", BIOME_COLORS.TITLE_OUTLINE)
 	else:
-		lab.add_theme_font_size_override("font_size", 17)
+		GAME_FONTS.dress_body(lab, 17, true)
 		lab.add_theme_color_override("font_color", Color("EFE0B6"))
 	return lab
+
+
+## Place the actual 6 seeded starting-wheel monsters across the landscape.
+## Portal/shortcut overrides keep the art plate alone (no wheel roster).
+func _rebuild_monster_vista() -> void:
+	_clear_monster_vista()
+	if _monster_host == null or not is_instance_valid(_monster_host):
+		return
+	## Portal / shortcut splash art is a different plate — leave the vista empty.
+	if _art_override != "":
+		_monster_host.visible = false
+		return
+	_monster_host.visible = true
+	var ids: Array = []
+	var raw: Variant = _ctx.get("monsters", [])
+	if typeof(raw) == TYPE_ARRAY or typeof(raw) == TYPE_PACKED_STRING_ARRAY:
+		for entry in raw:
+			var mid := str(entry).strip_edges()
+			if mid != "":
+				ids.append(mid)
+	## Cap at six seats (starting wheel size).
+	while ids.size() > MONSTER_FEET.size():
+		ids.pop_back()
+	if ids.is_empty():
+		return
+	var art = _ensure_dungeon_art()
+	for i in ids.size():
+		var mid: String = str(ids[i])
+		var foot: Vector2 = MONSTER_FEET[i] if i < MONSTER_FEET.size() else MONSTER_FEET[MONSTER_FEET.size() - 1]
+		var spr := _make_monster_sprite(mid, foot, art)
+		if spr != null:
+			_monster_host.add_child(spr)
+			_monster_sprites.append(spr)
+
+
+func _clear_monster_vista() -> void:
+	for spr in _monster_sprites:
+		if spr != null and is_instance_valid(spr):
+			spr.queue_free()
+	_monster_sprites.clear()
+	if _monster_host != null and is_instance_valid(_monster_host):
+		for c in _monster_host.get_children():
+			_monster_host.remove_child(c)
+			c.queue_free()
+
+
+func _ensure_dungeon_art():
+	if _dungeon_art != null and is_instance_valid(_dungeon_art):
+		return _dungeon_art
+	_dungeon_art = DUNGEON_ART.new()
+	## Keep off-tree; facing/wheel idle strips load via ResourceLoader.
+	if _dungeon_art.has_method("setup"):
+		_dungeon_art.setup()
+	return _dungeon_art
+
+
+func _make_monster_sprite(monster_id: String, foot: Vector2, art) -> AnimatedSprite2D:
+	var frames := SpriteFrames.new()
+	frames.add_animation("idle")
+	frames.set_animation_loop("idle", true)
+	frames.set_animation_speed("idle", MONSTER_IDLE_FPS)
+	var tex_list: Array = []
+	if art != null and art.has_method("monster_idle"):
+		var idle: Variant = art.monster_idle(monster_id)
+		if typeof(idle) == TYPE_ARRAY:
+			tex_list = idle
+	for tex in tex_list:
+		if tex is Texture2D:
+			frames.add_frame("idle", tex as Texture2D)
+	if frames.get_frame_count("idle") < 1:
+		## Last resort: still PNG from MONSTER_PNG via art.monster_still when available.
+		var still: Texture2D = null
+		if art != null and art.has_method("monster_still"):
+			still = art.monster_still(monster_id) as Texture2D
+		if still != null:
+			frames.add_frame("idle", still)
+		else:
+			return null
+	var spr := AnimatedSprite2D.new()
+	spr.name = "SplashMonster_%s" % monster_id
+	spr.sprite_frames = frames
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	## Fit into MONSTER_DISPLAY box from the first frame's native size.
+	var f0: Texture2D = frames.get_frame_texture("idle", 0)
+	var native: Vector2 = f0.get_size() if f0 != null else Vector2(64, 64)
+	var scale_n: float = minf(MONSTER_DISPLAY.x / maxf(1.0, native.x), MONSTER_DISPLAY.y / maxf(1.0, native.y))
+	spr.scale = Vector2(scale_n, scale_n)
+	## Foot of the sprite sits on the landscape anchor.
+	spr.position = foot + Vector2(0.0, -MONSTER_DISPLAY.y * 0.45)
+	## Face left toward Sprout: flip right-facing art (Ice Queen, Goblin, …).
+	var want_flip := false
+	if art != null and art.has_method("monster_flip_h"):
+		want_flip = bool(art.monster_flip_h(monster_id, "L"))
+	spr.flip_h = want_flip
+	spr.set_meta("monster_id", monster_id)
+	spr.set_meta("want_flip_h", want_flip)
+	spr.play("idle")
+	return spr
 
 
 func _wrap_plate(lab: Control, plate: bool) -> PanelContainer:

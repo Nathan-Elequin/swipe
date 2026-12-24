@@ -3,8 +3,11 @@ extends Control
 ## Layer siblings: cavern BG → this (void + spiral + floor shadow) → GateFrame on top
 ## so posts/lintel alpha-clip the swirl. CPUParticles2D only (GL Compatibility / web).
 ## Palette from BiomeAmbient.BIOMES (b1–b5). Empty next id → dim sealed (no bright swirl).
+## Visual Picker 2026-12-24 Option A: biome-tinted storybook rim inside the aperture
+## (look only — selection / soup / rest interactions unchanged).
 
 const AMBIENT := preload("res://scripts/fx/biome_ambient.gd")
+const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 
 ## Idle vs delve-hover spiral feel.
 const IDLE_SPEED := 1.0
@@ -48,6 +51,9 @@ var _dead_plate: TextureRect
 var _dead_mist: AnimatedSprite2D
 ## Opaque rectangular fill for the awake deeper-delve portal (Wave 1.5).
 var _alive_fill: AnimatedSprite2D
+## Option A storybook rim — biome-wax lip drawn over the alive fill (under GateFrame).
+var _story_rim: Control
+var _story_tint: Color = Color("EFE0B6")
 var _hot_tw: Tween
 var _dot_tex: Texture2D
 
@@ -79,6 +85,7 @@ func configure(aperture: Rect2, floor_shadow: Rect2) -> void:
 ## Empty → sealed palette. Crystal/Ashen/Cinder/Shadow fills swap when present on disk.
 func set_next_biome(next_id: String) -> void:
 	_biome_id = str(next_id).strip_edges()
+	_story_tint = BIOME_COLORS.of_id(_biome_id) if BIOME_COLORS.has_id(_biome_id) else Color("EFE0B6")
 	if _alive_fill != null:
 		var playing: bool = _alive_fill.visible and _alive_fill.is_playing()
 		_alive_fill.sprite_frames = _fill_frames_for(_biome_id)
@@ -87,6 +94,15 @@ func set_next_biome(next_id: String) -> void:
 	_layout_inner()
 	_apply_biome_look()
 	_apply_hot_visual(false, true)
+
+
+## Option A storybook wax tint (tests / callers). Look only.
+func storybook_tint() -> Color:
+	return _story_tint
+
+
+func storybook_rim_visible() -> bool:
+	return _story_rim != null and is_instance_valid(_story_rim) and _story_rim.visible
 
 
 ## Prefer biome-matched rest_portal_fill_<stem>_f0..f5; fall back to crystal.
@@ -195,6 +211,15 @@ func _build_stack() -> void:
 	_alive_fill.visible = false
 	_alive_fill.sprite_frames = _fill_frames_for("")
 	add_child(_alive_fill)
+
+	## Option A: biome-tinted storybook rim drawn over the fill, under GateFrame posts.
+	_story_rim = _StorybookRim.new()
+	_story_rim.name = "StorybookRim"
+	_story_rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_story_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story_rim.z_index = 3
+	_story_rim.visible = false
+	add_child(_story_rim)
 
 	_void = TextureRect.new()
 	_void.name = "Void"
@@ -322,6 +347,7 @@ func _apply_biome_look() -> void:
 			_void.visible = true
 		if _core:
 			_core.visible = true
+		_show_storybook_rim(true)
 		modulate = Color(1, 1, 1, 1)
 	else:
 		## Dead: portal_dead plate + mist loop. No particle swirl / alive fill.
@@ -345,6 +371,7 @@ func _apply_biome_look() -> void:
 			_void.visible = false
 		if _core:
 			_core.visible = false
+		_show_storybook_rim(false)
 		modulate = Color(1, 1, 1, 1)
 
 
@@ -373,12 +400,14 @@ func _apply_hot_visual(on: bool, instant: bool) -> void:
 			if _dead_mist.sprite_frames and _dead_mist.sprite_frames.get_frame_count("mist") > 0 \
 					and not _dead_mist.is_playing():
 				_dead_mist.play("mist")
+		_show_storybook_rim(false)
 		return
 	if _alive_fill:
 		_alive_fill.visible = true
 		if _alive_fill.sprite_frames and _alive_fill.sprite_frames.get_frame_count("fill") > 0 \
 				and not _alive_fill.is_playing():
 			_alive_fill.play("fill")
+	_show_storybook_rim(true)
 	var target_speed: float = IDLE_SPEED * HOT_SPEED_MULT if on else IDLE_SPEED
 	var target_amount: int = HOT_AMOUNT if on else IDLE_AMOUNT
 	var core_a: float = 1.0 if on else 0.70
@@ -501,3 +530,59 @@ func _color_pair(a: Color, b: Color) -> Gradient:
 	g.offsets = PackedFloat32Array([0.0, 1.0])
 	g.colors = PackedColorArray([a, b])
 	return g
+
+
+func _show_storybook_rim(on: bool) -> void:
+	if _story_rim == null or not is_instance_valid(_story_rim):
+		return
+	_story_rim.visible = on and _alive and AMBIENT.BIOMES.has(_biome_id)
+	if _story_rim.has_method("set_tint"):
+		_story_rim.call("set_tint", _story_tint)
+	_story_rim.queue_redraw()
+
+
+## Option A storybook framing: wood lip + biome-wax edge inside the aperture.
+## Drawn over the fill; GateFrame posts still clip the outer swirl.
+class _StorybookRim extends Control:
+	var tint: Color = Color("EFE0B6")
+	var _clock: float = 0.0
+
+	func _ready() -> void:
+		set_process(true)
+
+	func set_tint(c: Color) -> void:
+		tint = c
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not visible:
+			return
+		_clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 8.0 or size.y < 8.0:
+			return
+		var pulse: float = 0.5 + 0.5 * sin(_clock * 1.35)
+		var r := Rect2(Vector2.ZERO, size)
+		## Soft biome wash behind the rim lip.
+		draw_rect(r, Color(tint.r, tint.g, tint.b, 0.06 + 0.04 * pulse), true)
+		## Outer wood lip (storybook plate).
+		var wood := Color(0.48, 0.30, 0.16, 0.72)
+		draw_rect(r.grow(-2.0), wood, false, 5.0)
+		## Inner biome-wax edge.
+		var edge := Color(tint.r, tint.g, tint.b, 0.55 + 0.25 * pulse)
+		draw_rect(r.grow(-7.0), edge, false, 2.5)
+		## Corner brackets — small parchment ticks.
+		var tick := Color(0.95, 0.88, 0.70, 0.55)
+		var c: float = 18.0
+		for corner in [
+			Vector2(10, 10),
+			Vector2(size.x - 10, 10),
+			Vector2(10, size.y - 10),
+			Vector2(size.x - 10, size.y - 10),
+		]:
+			var hx: float = 1.0 if corner.x < size.x * 0.5 else -1.0
+			var hy: float = 1.0 if corner.y < size.y * 0.5 else -1.0
+			draw_line(corner, corner + Vector2(c * hx, 0), tick, 2.0)
+			draw_line(corner, corner + Vector2(0, c * hy), tick, 2.0)

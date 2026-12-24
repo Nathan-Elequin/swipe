@@ -5694,7 +5694,40 @@ func _campaign_splash_ctx(biome_id: String, dungeon_n: int) -> Dictionary:
 		"delves": delves_n,
 		## Shown once already: one page, and a click (or a short wait) goes straight in.
 		"seen_before": home_cabin != null and home_cabin.has_coach_seen("arrival." + biome_id),
+		## Visual Picker: the actual 6 seeded starting-wheel monsters for this enter.
+		"monsters": _campaign_splash_monster_ids(biome_id),
 	}
+
+
+## Starting-wheel roster for the biome-enter splash (peek only — does not consume the deal).
+## Prefer an ahead deal for this biome (Push deeper); else the seeded next_run bag.
+func _campaign_splash_monster_ids(biome_id: String) -> Array:
+	var out: Array = []
+	if _campaign == null or biome_id.strip_edges() == "":
+		return out
+	var bid := str(biome_id).strip_edges()
+	var ahead: Dictionary = CAMPAIGN_SHELL.ahead_of(_campaign.state)
+	if not ahead.is_empty() and str(ahead.get("biome", "")) == bid:
+		for raw in CAMPAIGN_SHELL.ahead_left(ahead, "ids"):
+			var sid := str(raw).strip_edges()
+			if sid != "":
+				out.append(sid)
+		if not out.is_empty():
+			return out
+	var nr: Variant = _campaign.state.get("next_run", {})
+	if typeof(nr) != TYPE_DICTIONARY:
+		return out
+	var deals: Variant = (nr as Dictionary).get("deals", {})
+	if typeof(deals) != TYPE_DICTIONARY:
+		return out
+	var deal: Variant = (deals as Dictionary).get(bid, {})
+	if typeof(deal) != TYPE_DICTIONARY:
+		return out
+	for raw_id in (deal as Dictionary).get("ids", []):
+		var mid := str(raw_id).strip_edges()
+		if mid != "":
+			out.append(mid)
+	return out
 
 
 ## Map enter and Push deeper. Music once at splash appear. Null if this biome does not splash.
