@@ -75,6 +75,12 @@ func _init() -> void:
 	failed = _check("uses_itemface_shield_path", TAKE.SHIELD_PATH == ITEM_FACE.SHIELD) or failed
 	## Passed block_tex is what draws; size must stay native 48×48 (item-card pip).
 	failed = _check("block_tex_assigned", arc.block_tex == shield) or failed
+	## Wastebasket live Block preview over the shield.
+	failed = _check("has_block_preview_api", arc.has_method("set_block_preview")) or failed
+	arc.set_block_preview(6)
+	failed = _check("block_preview_gain_set", arc.block_preview_gain == 6) or failed
+	arc.set_block_preview(0)
+	failed = _check("block_preview_clears", arc.block_preview_gain == 0) or failed
 
 	## Icons: native 1× scale, upright (no rotation).
 	failed = _check("icons_upright", arc.icons_upright()) or failed
