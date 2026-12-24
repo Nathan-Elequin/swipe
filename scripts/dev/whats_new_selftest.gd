@@ -97,7 +97,7 @@ func _boot() -> void:
 		await process_frame
 	_check("the title has gone", not main.playtest_hub.visible)
 	_check("the tag is back by itself after Continue", tag != null and tag.visible)
-	_check("so is the Feedback tag", main.playtest_fab != null and main.playtest_fab.visible == main.PLAYTEST_FLAG.on())
+	_check("so is the Feedback tag", main.playtest_fab != null and main.playtest_fab.visible == main.PLAYTEST_FLAG.chrome())
 	if tag == null or not tag.visible:
 		print("  why: cabin_up=", main._cabin_up(), " tut=", main.in_tutorial, " talk=", cabin.dialog_open(), " cut=", cabin.cutscene_playing(), " hub=", main.playtest_hub != null and main.playtest_hub.visible, " intro=", main.playtest_intro != null and main.playtest_intro.visible, " settings=", main.settings_ui.visible, " due=", main.whats_new_due(), " strip=", cabin.get("_editor_strip") != null and cabin._editor_strip.visible)
 	if tag != null:
