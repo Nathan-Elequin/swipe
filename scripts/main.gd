@@ -1700,7 +1700,7 @@ func _load_runtime() -> void:
 func _build_ui() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	clip_contents = true
-	## Wave 2 Priority 1: GameFonts pair (Grenze display + Crimson Pro body).
+	## Wave 2 Priority 1: GameFonts Nunito sans (+ Crimson Pro only on card titles).
 	const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 	theme = GAME_FONTS.theme()
 	dungeon_bg = DUNGEON_BG.new()

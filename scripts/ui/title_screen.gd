@@ -13,9 +13,9 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CREDITS_CARD := preload("res://scripts/ui/credits_card.gd")
 const PRESENT_FRAME_COUNT := 6
 
-const FONT_TITLE := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
-const FONT_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
-const FONT_REG := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
+const FONT_TITLE := "res://assets/ui/fonts/Nunito-Bold.ttf"
+const FONT_SEMI := "res://assets/ui/fonts/Nunito-SemiBold.ttf"
+const FONT_REG := "res://assets/ui/fonts/Nunito-Regular.ttf"
 const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
@@ -490,7 +490,7 @@ func _add_menu() -> void:
 		tag.name = "Tag"
 		tag.position = Vector2(110, 0)
 		tag.focus_mode = Control.FOCUS_ALL
-		## Wave 2 Priority 1: primary title buttons use GameFonts Pair 2 display (Grenze Bold).
+		## Wave 2 Priority 1: primary title buttons use GameFonts Nunito Bold (sans).
 		## FitButton strips one-off overrides in _ready — re-apply after add_child + mark keep.
 		tag.set_meta("keep_font_override", true)
 		tag.add_theme_font_override("font", GameFonts.display())
@@ -510,7 +510,7 @@ func _add_menu() -> void:
 		tag.mouse_entered.connect(_on_row_focus.bind(i, true))
 		tag.mouse_exited.connect(_on_row_focus.bind(i, false))
 		row.add_child(tag)
-		## FitButton._ready already ran (or will) and may have cleared the font — restore Grenze.
+		## FitButton._ready already ran (or will) and may have cleared the font — restore Nunito.
 		tag.add_theme_font_override("font", GameFonts.display())
 		tag.set_meta("keep_font_override", true)
 
@@ -834,7 +834,7 @@ func _add_confirm() -> void:
 	ask.name = "Ask"
 	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ask.add_theme_font_override("font", _font(FONT_TITLE))  # Wave 2 Priority 1: Grenze display
+	ask.add_theme_font_override("font", _font(FONT_TITLE))  # Wave 2 Priority 1: Nunito Bold
 	ask.add_theme_font_size_override("font_size", 28)
 	ask.add_theme_color_override("font_color", Color("6e4a12"))
 	ask.text = COPY.text("title.start_over.ask", "Start over from scratch?")

@@ -7234,12 +7234,13 @@ const ROCK_WEAR_DELTA := {
 ## helm/cap/cat local = bottom-center; goggles/rope local = center.
 ## Anchors measured on 128×128 `hero_rock_f1.png` (Wave 2 Priority 2).
 const ROCK_WEAR_SPEC := {
-	## Anchors from Priority 2 rock art; lap cat scale from Priority 1 (×1.5).
+	## Anchors from Priority 2 rock art. Lap cat sits low on the lap — never over Sprout's face.
 	"helm": {"anchor": Vector2(58, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
 	"cap": {"anchor": Vector2(58, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
 	"goggles": {"anchor": Vector2(70, 32), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
 	"rope": {"anchor": Vector2(66, 66), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
-	"cat": {"anchor": Vector2(80, 78), "local": Vector2(20, 47), "scale": 1.0625, "region": Rect2(12, 12, 40, 48)},
+	## Cat top ≈ y 68 in 128 hero space (below face ~0–40); smaller so face + cat both read.
+	"cat": {"anchor": Vector2(74, 102), "local": Vector2(20, 47), "scale": 0.72, "region": Rect2(12, 12, 40, 48)},
 }
 
 
@@ -7325,10 +7326,15 @@ func _set_hero_frame(family: String, i: int) -> void:
 	if tex:
 		_hero.texture = tex
 	if use_sprout:
+		## Uniform scale from native texture aspect — never squash.
 		_hero.scale = Vector2(sprout_scale, sprout_scale)
 	elif family == "hero_rock":
-		## Wave 2 Priority 1: seated rocker 1.0 → 2.30; wearables scale with the hero.
+		## Wave 2 Priority 1 (Nathan swap): ~140 px seated height beside 156 px Nib.
+		## Preserve exact texture aspect with uniform Vector2(s, s).
 		var rs: float = KIT.SCALE_SPROUT_ROCK
+		if tex != null and tex.get_height() > 0:
+			## Target content height 140 px from the live texture (handles non-128 sheets).
+			rs = 140.0 / float(tex.get_height())
 		_hero.scale = Vector2(rs, rs)
 	else:
 		_hero.scale = Vector2.ONE

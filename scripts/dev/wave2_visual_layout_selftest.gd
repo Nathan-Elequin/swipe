@@ -165,16 +165,17 @@ func _check_pause_five_and_editor_chrome() -> void:
 
 
 func _check_title_grenze() -> void:
+	## Nathan swap: title / UI display is Nunito Bold (sans), not Grenze.
 	var disp: Font = GameFonts.display()
 	_check("GameFonts.display loads", disp != null)
-	_check("ACTIVE_PAIR is 2", GameFonts.ACTIVE_PAIR == 2)
-	_check("display path is Grenze-Bold", GameFonts.display_path().find("Grenze-Bold.ttf") >= 0)
+	_check("display path is Nunito-Bold", GameFonts.display_path().find("Nunito-Bold.ttf") >= 0)
+	_check("card title path is CrimsonPro-Bold", GameFonts.card_title_path().find("CrimsonPro-Bold.ttf") >= 0)
 	var title_src := FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd")
 	_check("title primary tags dress GameFonts.display",
 		title_src.find("GameFonts.display()") >= 0 and title_src.find("keep_font_override") >= 0)
 	var fit_src := FileAccess.get_file_as_string("res://scripts/ui/fit_button.gd")
 	_check("FitButton preserves keep_font_override", fit_src.find("keep_font_override") >= 0)
-	## Live title row tag font is Grenze when the hub builds (_ready → _build).
+	## Live title row tag font is Nunito when the hub builds (_ready → _build).
 	var ts = TITLE.new()
 	root.add_child(ts)
 	await process_frame
@@ -188,8 +189,8 @@ func _check_title_grenze() -> void:
 		_check("live title Tag uses a font", f != null)
 		var ok_face: bool = f == disp
 		if not ok_face and f != null and disp != null:
-			ok_face = str(f.resource_path).find("Grenze") >= 0 or str(f.resource_path) == GameFonts.display_path()
-		_check("live title Tag is Grenze display", ok_face, str(f.resource_path if f else ""))
+			ok_face = str(f.resource_path).find("Nunito") >= 0 or str(f.resource_path) == GameFonts.display_path()
+		_check("live title Tag is Nunito display", ok_face, str(f.resource_path if f else ""))
 	else:
 		_check("title Tag build skipped (no Menu/Tag yet)", true)
 	ts.queue_free()
