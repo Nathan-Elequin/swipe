@@ -14,7 +14,7 @@ const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
 ## Grew 208 → 236 (#295) → 340 for Spin-locked first-person paragraphs (≤5 lines + cue).
-const BAR_H := 340.0
+const BAR_H := 170.0  ## Wave 2: half height
 const NARR_PAD_X := 64.0
 const NARR_PAD_Y := 28.0
 const NARR_LINE_PX := 42.0
@@ -25,6 +25,7 @@ const CUE_RIGHT := 56.0
 const CUE_BOTTOM := 30.0
 const CUE_GAP := 10.0
 const SPROUT_PATH := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
+const SPROUT_SIDE_PATH := "res://assets/dungeon/anim/player/sprout_side_f0.png"  ## Pixel hook
 const LEAF_PATH := "res://assets/ui/biome_splash/cue_leaf_placeholder.png"
 const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 ## Campaign tip biomes that always get a splash (narration may be blank).
@@ -34,7 +35,7 @@ const CHROME_Z := 50
 const LETTER_H := 48.0
 ## The area name hangs clear below the top bar. The bottom bar slides in behind the
 ## narration panel, so neither bar ever covers a word.
-const CHROME_POS := Vector2(40.0, LETTER_H + 20.0)
+const CHROME_POS := Vector2(220.0, LETTER_H + 20.0)  ## Wave 2: clear of playtest badge
 const LETTER_SLIDE_S := 0.20
 ## An area already arrived in once: one page, one click goes in, or it goes in by itself.
 const AGAIN_HOLD_S := 3.0
@@ -645,7 +646,7 @@ func _build() -> void:
 	_sprout.z_as_relative = false
 	_sprout.z_index = -16
 	if ResourceLoader.exists(SPROUT_PATH):
-		_sprout.texture = load(SPROUT_PATH)
+		_sprout.texture = load(SPROUT_SIDE_PATH if ResourceLoader.exists(SPROUT_SIDE_PATH) else SPROUT_PATH)
 	_root.add_child(_sprout)
 
 	## Shared BiomeAmbient reparents here: in front of art/sprout, behind chrome.

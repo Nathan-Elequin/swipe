@@ -25,13 +25,12 @@ const PHOTO := preload("res://scripts/photo_mode.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
 const PAD := preload("res://scripts/keys/key_pad.gd")
 const FREE := preload("res://scripts/ui/free_space.gd")
-const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
-
 const SHOW_MS := 4000
 const FADE_MS := 450
 ## A choice that has just appeared ignores keys for this long, so a quick "2" meant for an
-## item cannot grab loot.
+## item cannot grab loot. Mode / Net / Knife choices settle immediately (single key).
 const SETTLE_MS := 280
+const MODE_SETTLE_MS := 0
 ## Space just changed from Spin to Take (or back): a tapped-twice Space must not take a hit
 ## the player has not seen yet.
 const SPACE_SETTLE_MS := 450
@@ -45,6 +44,11 @@ const CREAM := Color("f6ecd9")
 const QUIET := Color("8a7d6c")
 ## A one-time lesson the player ignores for this many Spins is dropped for good.
 const LESSON_SPINS := 4
+
+
+## Wave 2 Batch C-2: keycaps use ThemeDB.fallback_font (Wave 1 Open Sans reverted).
+func _font() -> Font:
+	return ThemeDB.fallback_font
 
 ## Hold this to explain a card (its short formula). Not in LETTERS, so no label ever uses it.
 const EXPLAIN_KEY := KEY_E
@@ -118,6 +122,10 @@ func showing() -> bool:
 
 ## --- keys in ---
 
+## Wave 2 Batch C-2: hold-Tab keeps monster inspect open until release.
+var _tab_hold_reading: bool = false
+
+
 func _input(event: InputEvent) -> void:
 	if sending or main == null or BINDS.listening:
 		return
@@ -130,13 +138,39 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			put_away()
 		return
-	if not (event is InputEventKey) or not event.pressed:
+	if not (event is InputEventKey):
 		return
-	var key := key_name(event as InputEventKey)
+	var ke := event as InputEventKey
+	var key := key_name(ke)
+	## Hold-Tab: open on press, keep open while held, close on release.
+	if key == "TAB" and not _desk_open() and not _typing():
+		if ke.pressed and not ke.echo:
+			if _reading == "" and _can_read():
+				_tab_hold_reading = true
+				open_reading()
+				_eat()
+				return
+			if _reading != "" and not _tab_hold_reading:
+				## Legacy toggle close when Tab was not a hold open.
+				close_reading()
+				_eat()
+				return
+			_eat()
+			return
+		if not ke.pressed and _tab_hold_reading:
+			_tab_hold_reading = false
+			if _reading != "":
+				close_reading()
+			_eat()
+			return
+		if ke.echo and _tab_hold_reading:
+			_eat()
+			return
+	if not ke.pressed:
+		return
 	if key == "" or _desk_open():
 		return
 	## Ctrl+Z and Ctrl+Y undo and redo, wherever the player put Undo and Redo.
-	var ke := event as InputEventKey
 	if (ke.ctrl_pressed or ke.meta_pressed) and key in ["Z", "Y"]:
 		key = BINDS.key("undo" if key == "Z" else "redo")
 	if _typing():
@@ -154,7 +188,7 @@ func _input(event: InputEvent) -> void:
 		if key.length() <= 2 and _find(key).size() > 0:
 			_eat()
 		return
-	if _press(key, (event as InputEventKey).shift_pressed):
+	if _press(key, ke.shift_pressed):
 		_eat()
 
 
@@ -205,7 +239,11 @@ func _press(key: String, shift: bool) -> bool:
 			return _read_key(key, shift)
 		close_reading()
 	if key == "TAB":
-		if _can_read():
+		## Hold-Tab open is handled in `_input`; here Tab only steps when reading is off
+		## and hold-open is not active.
+		if _tab_hold_reading:
+			return true
+		if _can_read() and _reading == "":
 			open_reading()
 			return true
 		return _step(-1 if shift else 1)
@@ -218,7 +256,38 @@ func _press(key: String, shift: bool) -> bool:
 		return false
 	if _board:
 		return _press_board(key, shift)
-	if key in ["SPACE", "ENTER", "LEFT", "RIGHT", "UP", "DOWN", "PAGE"]:
+	## Menus / modals / Rest Area / Journal: arrows and free WASD step the cursor
+	## (pad_step). Letter keys that already have a label still fire that button.
+	if key in ["LEFT", "RIGHT", "UP", "DOWN"]:
+		var arrow_dir := Vector2.ZERO
+		match key:
+			"LEFT":
+				arrow_dir = Vector2.LEFT
+			"RIGHT":
+				arrow_dir = Vector2.RIGHT
+			"UP":
+				arrow_dir = Vector2.UP
+			"DOWN":
+				arrow_dir = Vector2.DOWN
+		if pad_step(arrow_dir):
+			return true
+		return false
+	if key in ["W", "A", "S", "D"] and not BINDS.is_bound(key):
+		var wasd := _find(key)
+		if wasd.is_empty() or not showing():
+			var wasd_dir := Vector2.ZERO
+			match key:
+				"W":
+					wasd_dir = Vector2.UP
+				"S":
+					wasd_dir = Vector2.DOWN
+				"A":
+					wasd_dir = Vector2.LEFT
+				"D":
+					wasd_dir = Vector2.RIGHT
+			if pad_step(wasd_dir):
+				return true
+	if key in ["SPACE", "ENTER", "PAGE"]:
 		return false
 	var t := _find(key)
 	if not t.is_empty() and (showing() or bool(t.get("direct", false))):
@@ -280,6 +349,9 @@ func _settling(t: Dictionary) -> bool:
 		_note_space()
 		if now - _space_at < SPACE_SETTLE_MS:
 			return true
+	## Wave 2 Batch C-2: Net / Knife / Magnet mode choices resolve on a single key press.
+	if _question == "mode" or str(t.get("group", "")) == "mode":
+		return now - _question_at < MODE_SETTLE_MS
 	if bool(t.get("fight", false)):
 		return _question != "" and now - _question_at < SETTLE_MS
 	return now - int(_seen.get(t.node.get_instance_id(), 0)) < SETTLE_MS
@@ -595,7 +667,11 @@ func _read_stops() -> Array:
 
 
 func _read_key(key: String, shift: bool) -> bool:
+	## Hold-Tab: Tab press while held must not collapse inspect (release closes).
+	if key == "TAB" and _tab_hold_reading:
+		return true
 	if key in ["TAB", "ESC", "SPACE", "ENTER"]:
+		_tab_hold_reading = false
 		close_reading()
 		## In a lesson Space still goes on with the lesson.
 		return not (key == "SPACE" and main.in_tutorial and main.tut != null and main.tut.visible)
@@ -789,7 +865,10 @@ func _process(delta: float) -> void:
 		_question = q
 		_question_at = now
 		_scan_at = 0
-		if _reading != "":
+		## Wave 2 Batch C-2: only close hold-Tab inspect when a real choice modal opens,
+		## not on every question-string flicker.
+		if _reading != "" and q in ["draft", "mode", "toss", "pending_mark"]:
+			_tab_hold_reading = false
 			close_reading()
 	_note_space()
 	_follow_cursor()
@@ -797,7 +876,12 @@ func _process(delta: float) -> void:
 	if (keys_on or showing() or shift or _row > 0.0) and now - _scan_at > RESCAN_MS:
 		refresh_targets()
 	_sync_row(shift, delta)
+	## Keep hold-Tab open while Tab is physically down.
+	if _tab_hold_reading and _reading != "" and not Input.is_key_pressed(KEY_TAB) and not Input.is_key_pressed(KEY_BACKTAB):
+		_tab_hold_reading = false
+		close_reading()
 	if _reading != "" and (not _board or not main.phase in ["ready", "fighting"]):
+		_tab_hold_reading = false
 		close_reading()
 	_lesson = _lesson_due()
 	_sync_tutorial_hint()
@@ -910,14 +994,14 @@ func _cap(at: Vector2, word: String, rim: Color, px: int, alpha: float = 1.0) ->
 
 ## A key cap with a word after it, on a dark strip. `at` is the left middle.
 func _cap_line(at: Vector2, key: String, words: String, px: int) -> void:
-	var kw: float = maxf(px + 8.0, FONT.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 12.0)
-	var w: float = FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var kw: float = maxf(px + 8.0, _font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 12.0)
+	var w: float = _font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(PLATE, 0.8)
 	sb.set_corner_radius_all(7)
 	_ink.draw_style_box(sb, Rect2(at - Vector2(5, px * 0.5 + 8), Vector2(kw + w + 20.0, px + 16.0)))
 	_cap(at + Vector2(kw * 0.5, 0), key, QUIET, px)
-	_ink.draw_string(FONT, at + Vector2(kw + 7.0, px * 0.5 - 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, CREAM)
+	_ink.draw_string(_font(), at + Vector2(kw + 7.0, px * 0.5 - 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, CREAM)
 
 
 ## A number on every monster (or the usual keys on every item), and one line saying how to
@@ -951,7 +1035,7 @@ func _draw_reading() -> void:
 			_cap(_shift_spot(), COPY.text("keys.shift", "Shift"), QUIET, 14)
 		line = COPY.fill("keys.reading.hand" if _second_row().is_empty() else "keys.reading.hand2", {"n": mini(stops.size(), FIGHT.ROW) if not fight.one_row() else stops.size()}, "1-{n} read an item")
 		## Beside the open card, never over it.
-		var half: float = FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5 + 24.0
+		var half: float = _font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5 + 24.0
 		if card.grow(8.0).intersects(Rect2(strip_at.x - half, strip_at.y - 16.0, half * 2.0, 32.0)):
 			var right: float = get_viewport().get_visible_rect().end.x - card.end.x
 			strip_at.x = card.end.x + half if right > card.position.x else card.position.x - half
@@ -988,7 +1072,7 @@ func _clear_of_card(hub: Vector2, at: Vector2) -> Vector2:
 
 func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
 	var px := 17
-	var w := FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w := _font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var r := Rect2(at.x - w * 0.5 - 16.0, at.y - 16.0, w + 32.0, 32.0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(PLATE, PLATE.a * alpha)
@@ -996,7 +1080,7 @@ func _strip(words: String, at: Vector2, alpha: float = 1.0) -> void:
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(8)
 	_ink.draw_style_box(sb, r)
-	_ink.draw_string(FONT, r.position + Vector2(16, 22), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(CREAM, alpha))
+	_ink.draw_string(_font(), r.position + Vector2(16, 22), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(CREAM, alpha))
 
 
 ## The one-time line, on parchment, in free space — never on a wheel card or the hand.
@@ -1004,7 +1088,7 @@ func _draw_lesson() -> void:
 	var part := "hand" if _lesson == "shift" else "wheel"
 	var words := COPY.text("keys.lesson." + _lesson, "Press Tab to read.")
 	var px := 20
-	var size := Vector2(FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 36.0, 44.0)
+	var size := Vector2(_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 36.0, 44.0)
 	var view := get_viewport().get_visible_rect()
 	var vp: Vector2 = view.size
 	var hand := _hand_block_rect()
@@ -1042,7 +1126,7 @@ func _draw_lesson() -> void:
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(7)
 	_ink.draw_style_box(sb, Rect2(at, size))
-	_ink.draw_string(FONT, at + Vector2(18, 29), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a2414"))
+	_ink.draw_string(_font(), at + Vector2(18, 29), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a2414"))
 
 
 ## Hotbar / hand row the banner must not cover.
@@ -1134,7 +1218,7 @@ func _draw_label(t: Dictionary, alpha: float) -> void:
 		bright = str(t.get("bind", "")) == "spin" or str(t.tag) == "pick" or (str(t.tag) == "item" and int(t.row) == 1)
 	var px := 17 if showing() or str(t.tag) == "pick" else 15
 	var arrow: bool = word in ["LEFT", "RIGHT"]
-	var w: float = 12.0 if arrow else FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w: float = 12.0 if arrow else _font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var box := Vector2(maxf(px + 7.0, w + 13.0 + (12.0 if shifted else 0.0)), px + 8.0)
 	var at := _label_at(t)
 	var view := get_viewport().get_visible_rect()
@@ -1160,7 +1244,7 @@ func _draw_label(t: Dictionary, alpha: float) -> void:
 		var s := Vector2(r.position.x + 11.0, mid.y)
 		_ink.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -6), s + Vector2(5, 0), s + Vector2(2, 0), s + Vector2(2, 5), s + Vector2(-2, 5), s + Vector2(-2, 0), s + Vector2(-5, 0)]), ink)
 		x += 6.0
-	_ink.draw_string(FONT, Vector2(x, mid.y + 6.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+	_ink.draw_string(_font(), Vector2(x, mid.y + 6.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 
 
 func _draw_cursor() -> void:
@@ -1182,11 +1266,8 @@ func _draw_cursor() -> void:
 
 ## Under a picked-out loot item: how to take it.
 func _draw_confirm_line() -> void:
-	var r := SCAN.rect_of(_cursor.node)
-	var words := COPY.fill("keys.pick.confirm", {"key": str(_cursor.key)}, "Press {key} again, or Enter, to take it.")
-	var view := get_viewport().get_visible_rect()
-	var y: float = minf(r.end.y + 28.0, view.end.y - 24.0)
-	_strip(words, Vector2(r.get_center().x, y))
+	## Wave 2 Batch C: remove "Press 2 again, or Enter, to take it."
+	return
 
 
 ## One line saying what the keys do here.

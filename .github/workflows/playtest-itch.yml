@@ -108,6 +108,21 @@ jobs:
           echo "Installed templates at $DEST"
           ls "$DEST" | head -20
 
+      - name: Guard — no runtime preload of export-excluded scripts/dev
+        run: |
+          set -euo pipefail
+          # Web Playtest exclude_filter drops scripts/dev/*. A const preload of any of
+          # those paths blanks the export (#582). Tip-smoke also runs
+          # export_exclude_preload_selftest; this is a second belt before butler.
+          hits="$(grep -R --include='*.gd' -n 'preload("res://scripts/dev/' scripts \
+            | grep -v '^scripts/dev/' || true)"
+          if [[ -n "$hits" ]]; then
+            echo "$hits"
+            echo "::error::Shipped runtime script preloads scripts/dev/* (excluded from Web Playtest)."
+            exit 1
+          fi
+          echo "No runtime scripts/dev preload traps."
+
       - name: Headless export Web Playtest
         env:
           GODOT: ${{ runner.temp }}/godot/Godot_v4.7.2-stable_linux.x86_64

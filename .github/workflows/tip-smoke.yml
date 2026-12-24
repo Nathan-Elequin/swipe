@@ -48,6 +48,8 @@ jobs:
       - name: Run tip smoke
         env:
           GODOT: ${{ runner.temp }}/godot/Godot_v4.7.2-stable_linux.x86_64
+          # Parallel Godot workers — serial ~250 boots was brushing the 40m timeout.
+          SMOKE_JOBS: "6"
         run: |
           set -euo pipefail
           chmod +x tools/qa/run_tip_smoke.sh

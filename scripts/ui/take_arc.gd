@@ -67,11 +67,14 @@ var burst_pip: String = ""
 var block_tex: Texture2D
 var word_font: Font
 var mystery_take: bool = false
+## True when Take would drop Sprout to 0 HP (same math as Scary Mask / Death Ask).
+var lethal_warn: bool = false
 var _down: bool = false
 var _pop_tw: Tween
 ## Extra outer radius during the land pop. Layout/hit-test ignore this (inner rim stays put).
 var _pop_grow: float = 0.0
 var _crack_spr: AnimatedSprite2D
+var _lethal_pulse: float = 0.0
 
 
 func _ready() -> void:
@@ -143,7 +146,7 @@ func play_pop() -> void:
 	_pop_tw = tw
 
 
-func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, pip: String, blk_tex: Texture2D, font: Font, mystery: bool = false) -> void:
+func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, pip: String, blk_tex: Texture2D, font: Font, mystery: bool = false, lethal: bool = false) -> void:
 	block_n = maxi(block_amt, 0)
 	take_n = maxi(net_take, 0)
 	take_word = word
@@ -152,7 +155,17 @@ func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, p
 	block_tex = blk_tex
 	word_font = font
 	mystery_take = mystery
+	lethal_warn = lethal
 	show_burst = burst != null and (mystery or net_take >= 0)
+	set_process(lethal_warn)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not lethal_warn:
+		set_process(false)
+		return
+	_lethal_pulse = fmod(_lethal_pulse + delta * 3.2, TAU)
 	queue_redraw()
 
 
@@ -368,6 +381,9 @@ func _draw() -> void:
 	var hot: bool = live and is_hovered()
 	var press := Vector2(0, 2) if live and _down else Vector2.ZERO
 	var pal: Dictionary = _palette(live, hot)
+	## Lethal Take: force a hot crimson palette so the End Combat button is unmistakable.
+	if lethal_warn and live:
+		pal = _lethal_palette(hot)
 	var grow := 0.0
 	var rim_extra := 0.0
 	if live and hot and not _down:
@@ -376,6 +392,9 @@ func _draw() -> void:
 	elif live and _down:
 		rim_extra = 0.04
 	grow += _pop_grow
+	if lethal_warn and live:
+		grow += 1.5 + 1.5 * absf(sin(_lethal_pulse))
+		rim_extra = maxf(rim_extra, 0.06)
 	_draw_band(pal, press, grow, rim_extra)
 	_draw_bevel(pal, press, grow)
 	_draw_corner_ticks(pal, press, grow)
@@ -383,6 +402,57 @@ func _draw() -> void:
 	## Always-on Block shield (item-card pip), including at 0.
 	_draw_block_pip(press)
 	_draw_take_side(press)
+	if lethal_warn and live:
+		_draw_lethal_skull(press)
+
+
+func _lethal_palette(hot: bool) -> Dictionary:
+	var face := Color("d07060")
+	var hi := Color("f0b0a0")
+	var shade := Color("a04838")
+	var trim := Color("e07a7a")
+	var wood := Color("6a2018")
+	if hot and not _down:
+		face = Color("e88878")
+		hi = Color("ffd0c4")
+		trim = Color("ff9090")
+	if _down:
+		face = face.darkened(0.10)
+		hi = face
+		trim = trim.darkened(0.08)
+		wood = wood.darkened(0.08)
+	return {
+		"ink": Color("100e0c"),
+		"wood": wood,
+		"hi": hi,
+		"trim": trim,
+		"face": face,
+		"shade": shade,
+		"lip": Color("4a1810"),
+		"deep": Color("2a0e0a"),
+	}
+
+
+## Blinking skull on the Take third — same pip art the wheel uses for lethal previews.
+func _draw_lethal_skull(press: Vector2) -> void:
+	const PIP_SKULL := "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png"
+	var tex: Texture2D = null
+	if ResourceLoader.exists(PIP_SKULL):
+		tex = load(PIP_SKULL) as Texture2D
+	var mid_t: float = SPLIT_T + (1.0 - SPLIT_T) * 0.5
+	var span: Vector2 = _arc_span()
+	var ang: float = span.x + span.y * mid_t
+	var at: Vector2 = guide_c + Vector2.from_angle(ang) * (_content_radius() + 18.0) + press
+	at = Vector2(floor(at.x), floor(at.y - 10.0))
+	var blink: float = 0.45 + 0.55 * absf(sin(_lethal_pulse))
+	var tint := Color(1.0, 0.92, 0.88, blink)
+	var side := 22.0
+	if tex != null:
+		draw_texture_rect(tex, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
+		return
+	draw_circle(at, side * 0.42, Color(0.95, 0.9, 0.85, tint.a))
+	draw_circle(at + Vector2(-side * 0.15, -side * 0.02), side * 0.1, Color(0.1, 0.05, 0.05, tint.a))
+	draw_circle(at + Vector2(side * 0.15, -side * 0.02), side * 0.1, Color(0.1, 0.05, 0.05, tint.a))
 
 
 func _draw_band(pal: Dictionary, press: Vector2, grow: float = 0.0, rim_extra: float = 0.0) -> void:

@@ -203,7 +203,8 @@ func _build() -> void:
 	_will_title = KIT.fit_label("will.title", Rect2(KIT.pt(108, 22), KIT.pt(132, 28)), 34, 18, 2, KIT.INK, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_BOTTOM, 0)
 	_will_title.visible = false
 	_panel_a.add_child(_will_title)
-	_will_sign = KIT.fit_label("will.sign", Rect2(KIT.pt(110, 136), KIT.pt(80, 11)), 28, 16, 1, KIT.INK, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_BOTTOM, 0)
+	## Wave 2: sit just above the painted signature underline (was y 136, which sat on/through the line).
+	_will_sign = KIT.fit_label("will.sign", Rect2(KIT.pt(110, 128), KIT.pt(80, 11)), 28, 16, 1, KIT.INK, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_BOTTOM, 0)
 	_will_sign.visible = false
 	_panel_a.add_child(_will_sign)
 	_fx = Control.new()
@@ -256,11 +257,19 @@ func _build() -> void:
 	_bust.visible = false
 	_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_bust)
-	_caption = KIT.raw_label("", KIT.DIALOG_FONT, KIT.CREAM, true)
-	_caption.max_lines = 3
-	_caption.min_font_size = 16
-	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_caption.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	## Wave 2: RichTextLabel so Bartleby Snatchwick can be bold + gold; ~4 thickened lines.
+	_caption = RichTextLabel.new()
+	_caption.name = "Caption"
+	_caption.bbcode_enabled = true
+	_caption.fit_content = false
+	_caption.scroll_active = false
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.add_theme_color_override("default_color", KIT.CREAM)
+	_caption.add_theme_font_size_override("normal_font_size", KIT.DIALOG_FONT)
+	_caption.add_theme_font_size_override("bold_font_size", KIT.DIALOG_FONT)
+	_caption.add_theme_constant_override("outline_size", 2)
+	_caption.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_caption)
 	## Floating Space prompt (existing tutorial.space_hint). Blink alone is not enough.
 	_next = KIT.label("tutorial.space_hint", 22, Color("fff6df"))
@@ -331,16 +340,15 @@ func _layout_dialog() -> void:
 		_bust.size = bust_sz
 		text_x = inner.position.x + bust_sz.x + gap
 		text_w = inner.size.x - bust_sz.x - gap
-		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		pass
 	else:
-		# Center-aligned typewriter grows from the middle. Always type left-to-right (SP-10).
-		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# Always type left-to-right (SP-10).
+		pass
 	var text_h := inner.size.y - prompt_h - gap
 	_caption.position = Vector2(text_x, inner.position.y)
 	_caption.size = Vector2(text_w, maxf(8.0, text_h))
-	_caption.max_lines = 3
-	_caption.max_font_size = KIT.DIALOG_FONT
-	_caption.fit()
+	_caption.add_theme_font_size_override("normal_font_size", KIT.DIALOG_FONT)
+	_caption.add_theme_font_size_override("bold_font_size", KIT.DIALOG_FONT)
 	var next_w := minf(520.0, maxf(220.0, text_w))
 	_next.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_caption.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -351,7 +359,6 @@ func _layout_dialog() -> void:
 	_next.size = Vector2(next_w, prompt_h)
 	_next.fit()
 	TEXT_RESERVE.settle(_bar)
-	_caption.fit()
 	_next.fit()
 	_sync_fx_clip()
 
@@ -544,8 +551,11 @@ func _start_line() -> void:
 	_shown = 0
 	_acc = 0.0
 	_typing = _full != ""
+	## Plain while typing (BBCode would skew visible_characters); paint when the line settles.
 	_caption.text = _full
 	_caption.visible_characters = 0 if _typing else -1
+	if not _typing:
+		_caption.text = _paint_snatchwick(_full)
 	_next.visible = _web_wait
 	var is_nib: bool = bool(line.get("nib", false))
 	_bust.visible = is_nib
@@ -572,7 +582,8 @@ func _advance() -> void:
 		return
 	if _typing:
 		_shown = _full.length()
-		_caption.visible_characters = _shown
+		_caption.visible_characters = -1
+		_caption.text = _paint_snatchwick(_full)
 		_typing = false
 		_next.visible = not _autoplay_on()
 		return
@@ -657,6 +668,8 @@ func _tick_typing(delta: float) -> void:
 	_caption.visible_characters = _shown
 	if _shown >= _full.length():
 		_typing = false
+		_caption.visible_characters = -1
+		_caption.text = _paint_snatchwick(_full)
 		_next.visible = not _autoplay_on()
 
 
@@ -918,6 +931,15 @@ func _on_gui(event: InputEvent) -> void:
 	elif key_ok:
 		_advance()
 		accept_event()
+
+
+## Wave 2: bold + gold the grandfather's name wherever it appears in cutscene dialogue.
+func _paint_snatchwick(raw: String) -> String:
+	var out: String = raw
+	for name in ["Bartleby Snatchwick", "Lucky Snatchwick", "B. Snatchwick"]:
+		if out.find(name) >= 0:
+			out = out.replace(name, "[b][color=#e8c36a]%s[/color][/b]" % name)
+	return out
 
 
 func _finish(skipped: bool) -> void:

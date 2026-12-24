@@ -30,8 +30,10 @@ const STACK_STEP := Vector2(3, 3)               # 1 native px down-right per car
 # Native-pixel rects on card_front.png (see design/visual/sizes/new-content-batch12-deck.sizes.json).
 const WINDOW_N := Rect2i(7, 7, 18, 17)          # monster window interior
 const LOWER_N := Rect2i(5, 28, 22, 11)          # plain lower third: name + Minion/Elite/Boss plate
-const PLATE_FILL := [Color("24160e"), Color("14161a"), Color("2a1c08")]
+## Wave 2 Batch C-2: match monster tier callouts — bronze/silver/boss fills + glowing rims.
+const PLATE_FILL := [Color("24160e"), Color("0e1830"), Color("2a0c0c")]
 const PLATE_RIM := preload("res://scripts/ui/rank_colors.gd").METALS
+const PLATE_AURA := [Color(0.545, 0.412, 0.078, 0.0), Color(0.227, 0.431, 0.647, 0.55), Color(0.769, 0.118, 0.118, 0.85)]
 
 const SLIDE_S := 0.25
 const FLIP_HALF_S := 0.08
@@ -600,6 +602,11 @@ func _draw_lower(box: Rect2, who: String, tier: int, tint: Color) -> void:
 	var pw: float = minf(box.size.x, float(ceili((psz.x + 10.0) / PX)) * PX)
 	var ph: float = 15.0
 	var plate := Rect2((Vector2(box.position.x + (box.size.x - pw) * 0.5, box.end.y - ph - 1.0)).round(), Vector2(pw, ph))
+	## Boss red aura + dark glowing border; elite silver/blue; bronze stays matte.
+	var aura: Color = PLATE_AURA[ti] * tint
+	if aura.a > 0.05:
+		draw_rect(plate.grow(3.0), Color(aura.r, aura.g, aura.b, aura.a * 0.35), true)
+		draw_rect(plate.grow(1.5), Color(aura.r, aura.g, aura.b, aura.a * 0.7), false, 2.0)
 	draw_rect(plate, OUTLINE * tint, true)
 	draw_rect(plate.grow(-1.0), PLATE_RIM[ti] * tint, true)
 	draw_rect(plate.grow(-2.0), PLATE_FILL[ti] * tint, true)

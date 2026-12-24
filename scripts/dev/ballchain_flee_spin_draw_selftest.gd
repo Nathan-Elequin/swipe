@@ -1,5 +1,5 @@
 extends SceneTree
-## Ball & Chain — Flee Neighbor → Spin lands → Draw once; cancel/invalid = no consume.
+## Flare Gun — Flee Neighbor → Spin lands → no Draw (Wave 2); cancel/invalid = no consume.
 ## Run: godot --headless --path . --script res://scripts/dev/ballchain_flee_spin_draw_selftest.gd
 ## Source + catalog contracts (no main.tscn boot). Mirrors tip_smoke §16 + consume rules.
 
@@ -26,12 +26,12 @@ func _contracts() -> bool:
 	failed = _check(
 		failed,
 		"item_ops_chain_flee",
-		src.find('"ball_and_chain": {"kind": "chain_flee"') >= 0
+		src.find('"flare_gun": {"kind": "chain_flee"') >= 0
 	) or failed
 	failed = _check(
 		failed,
 		"item_ops_not_pure_draw",
-		src.find('"ball_and_chain": {"kind": "draw"') < 0
+		src.find('"flare_gun": {"kind": "draw"') < 0
 	) or failed
 	failed = _check(
 		failed,
@@ -60,7 +60,7 @@ func _contracts() -> bool:
 	failed = _check(
 		failed,
 		"face_keeps_shared_draw_glyph",
-		src.find('"ball_and_chain":') >= 0
+		src.find('"flare_gun":') >= 0
 		and src.find(', "", "", "", "draw")') >= 0
 	) or failed
 	failed = _check(
@@ -71,8 +71,8 @@ func _contracts() -> bool:
 	) or failed
 
 	var cat: Dictionary = _load_json("res://data/catalog.json")
-	var ops: Dictionary = _catalog_ops(cat, "ball_and_chain")
-	var ability: String = str(_catalog_field(cat, "ball_and_chain", "ability"))
+	var ops: Dictionary = _catalog_ops(cat, "flare_gun")
+	var ability: String = str(_catalog_field(cat, "flare_gun", "ability"))
 	failed = _check(failed, "catalog_ops_chain_flee", str(ops.get("kind", "")) == "chain_flee") or failed
 	failed = _check(failed, "catalog_ability_neighbor", ability.find("Neighbor") >= 0) or failed
 	failed = _check(failed, "catalog_ability_flee", ability.find("Flee") >= 0) or failed
@@ -80,7 +80,7 @@ func _contracts() -> bool:
 	failed = _check(
 		failed,
 		"catalog_flow_full_hand",
-		str(_catalog_field(cat, "ball_and_chain", "flow")).find("hand is full") >= 0
+		str(_catalog_field(cat, "flare_gun", "flow")).find("hand is full") >= 0
 	) or failed
 	return failed
 

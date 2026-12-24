@@ -59,6 +59,12 @@ const READ_FLOOR_OFF_AT_SCALE := 4.0
 ## Native canvases are 32/48/64/80. Show at 4x unless that exceeds 64px@4x (band fit).
 const PORTRAIT_SCALE := 4.0
 const PORTRAIT_MAX_DISPLAY := 256.0
+## Wave 2 Batch C-2: slash flash tint by monster tier (not ability family).
+const TIER_FLASH := {
+	1: Color("8B6914"), ## brown T1
+	2: Color("3A6EA5"), ## blue T2
+	3: Color("C41E1E"), ## red boss glow
+}
 
 var art
 var cascade_ticker
@@ -92,6 +98,8 @@ var _is_item: bool = false
 var log_glow: bool = false
 var card_id: String = ""
 var _slash_seen: Dictionary = {}
+## Per-ticket tier for flash color (set in _show from payload).
+var _flash_tier: int = 1
 ## When a follow-up anim would repeat more than JuiceCombat.SLASH_FULL_REPEAT_MAX
 ## times, skip later monster cut-ins of the same card_id for this resolution.
 var _long_repeat_expected: int = 0
@@ -230,6 +238,20 @@ func mark_slash_seen(id: String) -> void:
 	var key := str(id).strip_edges()
 	if key != "":
 		_slash_seen[key] = true
+
+
+## True when this monster's slash portrait already played once in the current biome.
+func has_slash_seen(id: String) -> bool:
+	var key := str(id).strip_edges()
+	return key != "" and bool(_slash_seen.get(key, false))
+
+
+## Duration scale for follow-up anims after a slash has been seen (2× → 0.5).
+func followup_dur_scale(id: String, base: float = 1.0) -> float:
+	var ds: float = 1.0 if base <= 0.0 else base
+	if has_slash_seen(id):
+		return ds * 0.5
+	return ds
 
 
 func is_busy() -> bool:
@@ -420,6 +442,7 @@ func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	_line = str(payload.get("line", "")).strip_edges()
 	_is_item = bool(payload.get("is_item", false))
 	card_id = str(payload.get("card_id", ""))
+	_flash_tier = clampi(int(payload.get("tier", payload.get("pack_tier", 1))), 1, 3)
 	var ticket_i: int = int(payload.get("ticket", -1))
 	if card_id == "triclops" and _call == "":
 		_call = "Cut And Run"
@@ -444,6 +467,10 @@ func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	var dur_scale: float = float(payload.get("dur_scale", 1.0))
 	if dur_scale <= 0.0:
 		dur_scale = 1.0
+	## Wave 2 Batch C-2: after a monster's slash is seen once in this biome, later
+	## slash portraits + follow-up anims for that id play at 2× (half duration).
+	if not _is_item and card_id != "" and bool(_slash_seen.get(card_id, false)):
+		dur_scale *= 0.5
 	_mute_snap_sfx = bool(payload.get("mute_snap_sfx", false))
 	_mute_family_sfx = bool(payload.get("mute_family_sfx", false))
 	if _is_item:
@@ -983,13 +1010,13 @@ func _prepare_flash() -> void:
 	_flash.modulate = _flash_color(card_id)
 	var badge := _flash.get_node_or_null("FlashShape") as Node2D
 	if badge != null:
-		## Redrawn for this monster's group. It takes the flash's tint; the shape is the cue.
-		badge.queue_redraw()
+		## Wave 2 Batch C-2: remove side icon / ability-family glyph; tier tint alone.
+		badge.visible = false
 
 
-func _flash_color(id: String) -> Color:
-	## The family's one colour (audit C05; groups from C12). Table: ability_families.gd.
-	return FAMILIES.color_of(id)
+func _flash_color(_id: String) -> Color:
+	## Wave 2 Batch C-2: brown T1 / blue T2 / red boss — not ability-family hue.
+	return TIER_FLASH.get(_flash_tier, TIER_FLASH[1]) as Color
 
 
 func _flash_family(id: String) -> String:

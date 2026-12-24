@@ -409,8 +409,10 @@ static func wrecking_beat(base_s: float, rep_index: int, _min_s: float = 0.0) ->
 
 ## Per-monster presentation: slash portrait once at chain start, then hit beats only.
 ## Combat logic / outcomes stay the same — this only gates `_announce_multi_swing`.
+## Wave 2 Batch C-2: Hornet Swarm plays one slash, then both attacks.
 const PORTRAIT_ONCE_PER_CHAIN := {
 	"shambling_mound": true,
+	"hornet_swarm": true,
 }
 
 ## If the same follow-up animation would play more than this many times in one
@@ -431,7 +433,7 @@ static func slash_once_when_long_repeat(expected_repeats: int) -> bool:
 ## Whether a multi-hit loop should play the slash portrait for this swing index.
 ## hits <= 1 → never (single swings use their own announce path).
 ## hits > 3, or a portrait_once_per_chain monster: slash on hit 0 only.
-## Hornet ×2 and Hydra ×3 still slash every swing.
+## Hydra ×3 still slash every swing; Hornet Swarm is portrait-once.
 static func should_announce_multi_swing(card_id: String, hit_i: int, hits: int) -> bool:
 	if hits <= 1:
 		return false

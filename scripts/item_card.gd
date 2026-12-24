@@ -2686,6 +2686,11 @@ func set_draft_glow(on: bool) -> void:
 		_glow_t = 0.0
 		if not spent:
 			modulate = Color.WHITE
+	## Wave 2 Batch C-2: keep the face number (e.g. "2") above the gold selection outline.
+	if _num_host != null:
+		_num_host.z_index = 24 if on else 0
+	if _num != null:
+		_num.z_index = 25 if on else 1
 	_apply_style(_hot)
 
 

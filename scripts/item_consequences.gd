@@ -38,7 +38,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 const QUIET_IDS := ["big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins"]
 ## What the item itself takes from you, after its own effect.
 const COST_AFTER := {"arrow_head": 2, "rust": 1, "exhaustion": 2}
-const POTION_HP := 3
+const POTION_HP := 4
 const SCAREDCROW_GAIN := 2
 
 const VERDICT_KILLS := "kills"

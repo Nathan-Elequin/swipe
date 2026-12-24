@@ -5,7 +5,9 @@ extends Control
 ## Stand-in look: drawn circle + the existing rotate icon. Art brief in the G06 PR.
 
 const R := 26.0
-const ICON_PATH := "res://assets/icons/rotate.svg"
+## Wave 2 Batch C-2: prefer the pixel reroll badge everywhere; SVG is last-resort only.
+const ICON_PATH := "res://assets/dungeon/home/soup/token_reroll.png"
+const ICON_FALLBACK := "res://assets/icons/rotate.svg"
 ## Art: pixel reroll badge (sky-blue token with loop arrows), 52x52. Falls back to the drawn circle.
 const BADGE_PATH := "res://assets/ui/reroll/reroll_badge.png"
 
@@ -18,11 +20,13 @@ var _badge: Texture2D
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(R, R) * 2.0 + Vector2(12, 12)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if ResourceLoader.exists(ICON_PATH):
 		_icon = load(ICON_PATH)
+	elif ResourceLoader.exists(ICON_FALLBACK):
+		_icon = load(ICON_FALLBACK)
 	if ResourceLoader.exists(BADGE_PATH):
 		_badge = load(BADGE_PATH)
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 ## Centre the badge on a global point (scale-aware: the combat HUD shows it small).
