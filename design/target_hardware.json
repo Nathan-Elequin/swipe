@@ -1,0 +1,52 @@
+{
+  "id": "spinheritance-target-hardware",
+  "updated": "2026-12-24",
+  "notes": "Explicit performance targets for Spinheritance Studio perf_benchmark. Desktop is the Cherry F5 window; Web is the itch playtest export.",
+  "desktop": {
+    "label": "Desktop (Cherry / Godot editor Play)",
+    "resolution": { "w": 1680, "h": 1040 },
+    "target_fps": 60,
+    "frame_budget_ms": 16.666,
+    "p95_frame_ms_max": 16.6,
+    "p99_frame_ms_max": 22.0,
+    "scene_load_ms_max": 2500,
+    "static_memory_mb_max": 900,
+    "dynamic_memory_mb_max": 1200,
+    "object_count_max": 25000,
+    "node_count_max": 8000,
+    "draw_calls_max": 1200
+  },
+  "web": {
+    "label": "Web / itch.io (Web Playtest)",
+    "resolution": { "w": 1680, "h": 1040 },
+    "target_fps": 60,
+    "frame_budget_ms": 16.666,
+    "p95_frame_ms_max": 20.0,
+    "p99_frame_ms_max": 33.0,
+    "scene_load_ms_max": 4000,
+    "static_memory_mb_max": 512,
+    "dynamic_memory_mb_max": 700,
+    "object_count_max": 18000,
+    "node_count_max": 6000,
+    "draw_calls_max": 800,
+    "texture_memory_mb_max": 256
+  },
+  "benchmark": {
+    "warmup_frames": 30,
+    "sample_frames": 180,
+    "pipelines": [
+      { "id": "catalog_json", "kind": "data", "path": "res://data/catalog.json" },
+      { "id": "content_board_json", "kind": "data", "path": "res://data/content-board.json" },
+      { "id": "cabin_layout_json", "kind": "data", "path": "res://data/cabin-layout.json" },
+      { "id": "player_copy_json", "kind": "data", "path": "res://data/player-copy.json" },
+      { "id": "campaign_json", "kind": "data", "path": "res://data/campaign.json" },
+      { "id": "dungeon_art_script", "kind": "script", "path": "res://scripts/dungeon_art.gd" },
+      { "id": "home_cabin_script", "kind": "script", "path": "res://scripts/home_cabin.gd" },
+      { "id": "main_script", "kind": "script", "path": "res://scripts/main.gd" }
+    ],
+    "tick_node_budget": 512,
+    "baseline_path": "res://tools/studio/reports/perf_baseline.json",
+    "report_html": "res://tools/studio/reports/perf_report.html",
+    "regression_pct_warn": 15.0
+  }
+}

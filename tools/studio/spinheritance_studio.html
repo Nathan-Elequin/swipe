@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spinheritance Studio</title>
+<script src="studio_data.js"></script>
+<style>
+  :root {
+    --bg: #1a1510;
+    --panel: #241c14;
+    --ink: #f3e6c8;
+    --muted: #b9a88a;
+    --gold: #ffd84a;
+    --line: #3a2e22;
+    --accent: #7ec8ff;
+    --ok: #8fdf8f;
+    --bad: #ff8a7a;
+    --rare: #c9a0ff;
+    --uncommon: #7ec8ff;
+    --common: #b8d4a8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #3a2a18 0%, transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, #1e2a33 0%, transparent 50%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 1rem 1.25rem; border-bottom: 1px solid var(--line);
+    background: rgba(0,0,0,.25); position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; color: var(--gold); letter-spacing: .02em; }
+  header p { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; }
+  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .tabs button {
+    background: transparent; border: 1px solid var(--line); color: var(--ink);
+    padding: .45rem .85rem; border-radius: 4px; cursor: pointer; font: inherit;
+  }
+  .tabs button.active { border-color: var(--gold); color: var(--gold); background: rgba(255,216,74,.08); }
+  main { padding: 1rem 1.25rem 2rem; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .8rem; align-items: center; }
+  input, select, button.action {
+    background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+    padding: .4rem .6rem; border-radius: 4px; font: inherit;
+  }
+  button.action { cursor: pointer; }
+  button.action:hover { border-color: var(--accent); }
+  #story-canvas-wrap {
+    position: relative; height: 70vh; border: 1px solid var(--line); border-radius: 6px;
+    overflow: hidden; background: #120e0b;
+  }
+  #story-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #story-canvas.dragging { cursor: grabbing; }
+  .side {
+    position: absolute; right: 10px; top: 10px; width: 280px; max-height: calc(70vh - 20px);
+    overflow: auto; background: rgba(36,28,20,.95); border: 1px solid var(--line);
+    border-radius: 6px; padding: .75rem; font-size: .92rem;
+  }
+  .side h3 { margin: 0 0 .4rem; color: var(--gold); font-size: 1rem; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .7rem;
+  }
+  .card h4 { margin: 0 0 .35rem; font-size: 1rem; }
+  .badge {
+    display: inline-block; font-size: .72rem; padding: .1rem .4rem; border-radius: 3px;
+    border: 1px solid var(--line); margin-right: .25rem; color: var(--muted);
+  }
+  .badge.common { color: var(--common); }
+  .badge.uncommon { color: var(--uncommon); }
+  .badge.rare { color: var(--rare); }
+  .badge.warn { color: var(--bad); border-color: var(--bad); }
+  .sprite {
+    width: 64px; height: 64px; image-rendering: pixelated; background: #0003;
+    border: 1px solid var(--line); object-fit: contain; display: block; margin-bottom: .4rem;
+  }
+  .ability { color: var(--muted); font-size: .85rem; line-height: 1.35; min-height: 2.6em; }
+  .callout {
+    margin-top: .5rem; border: 2px solid var(--gold); border-radius: 8px; padding: .5rem .6rem;
+    background: linear-gradient(180deg, #2a2118, #1c1610); font-size: .85rem;
+  }
+  #map-canvas-wrap {
+    height: 72vh; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0e1218;
+  }
+  #map-canvas { width: 100%; height: 100%; display: block; }
+  .muted { color: var(--muted); }
+  .status-ok { color: var(--ok); }
+  .status-bad { color: var(--bad); }
+  pre.export {
+    background: #0d0b09; border: 1px solid var(--line); padding: .75rem; border-radius: 6px;
+    overflow: auto; max-height: 240px; font-size: .8rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Spinheritance Studio</h1>
+    <p id="meta">Loading studio data…</p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button type="button" class="active" data-tab="story">A · Story &amp; Progression</button>
+    <button type="button" data-tab="content">B · Content Previewer</button>
+    <button type="button" data-tab="map">C · Map &amp; Cabin Layout</button>
+  </nav>
+</header>
+<main>
+  <section id="panel-story" class="panel active">
+    <div class="toolbar">
+      <button type="button" class="action" id="story-fit">Fit</button>
+      <button type="button" class="action" id="story-validate">Validate links</button>
+      <button type="button" class="action" id="story-export">Export JSON</button>
+      <span id="story-status" class="muted"></span>
+    </div>
+    <div id="story-canvas-wrap">
+      <canvas id="story-canvas"></canvas>
+      <aside class="side" id="story-inspector"><h3>Inspector</h3><p class="muted">Click a node.</p></aside>
+    </div>
+    <pre class="export" id="story-export-out" hidden></pre>
+  </section>
+
+  <section id="panel-content" class="panel">
+    <div class="toolbar">
+      <input id="content-q" type="search" placeholder="Search name / id / ability…" style="min-width:220px" />
+      <select id="content-kind">
+        <option value="all">All</option>
+        <option value="item">Items</option>
+        <option value="monster">Monsters</option>
+        <option value="copy">Copy templates</option>
+      </select>
+      <select id="content-pool">
+        <option value="all">All biomes</option>
+        <option value="1">Verdant Hollow</option>
+        <option value="2">Crystal Cavern</option>
+        <option value="3">Ashen Crypt</option>
+        <option value="4">Cinder Forge</option>
+        <option value="5">Shadow Abyss</option>
+        <option value="aside">Aside / Token</option>
+      </select>
+      <label><input type="checkbox" id="content-warn-only" /> Balance warnings only</label>
+      <span id="content-count" class="muted"></span>
+    </div>
+    <div class="grid" id="content-grid"></div>
+  </section>
+
+  <section id="panel-map" class="panel">
+    <div class="toolbar">
+      <select id="map-mode">
+        <option value="world">World / Biome Progression Map</option>
+        <option value="cabin">Cabin &amp; Rest Hotspot Editor</option>
+      </select>
+      <select id="cabin-room">
+        <option value="main">main</option>
+        <option value="hall">hall</option>
+        <option value="study">study</option>
+        <option value="workshop">workshop</option>
+        <option value="loft">loft</option>
+        <option value="rope">rope</option>
+      </select>
+      <button type="button" class="action" id="map-export">Export JSON diff</button>
+      <span id="map-status" class="muted"></span>
+    </div>
+    <div id="map-canvas-wrap">
+      <canvas id="map-canvas"></canvas>
+    </div>
+    <aside class="side" style="position:relative;right:auto;top:auto;width:100%;max-height:none;margin-top:.75rem" id="map-inspector">
+      <h3>Hotspot / location</h3>
+      <p class="muted">Select a node on the canvas.</p>
+    </aside>
+    <pre class="export" id="map-export-out" hidden></pre>
+  </section>
+</main>
+<script>
+(function () {
+  const DATA = window.SPINHERITANCE_STUDIO_DATA;
+  const meta = document.getElementById("meta");
+  if (!DATA) {
+    meta.textContent = "Missing studio_data.js — run: python3 tools/studio/export_studio_data.py";
+    meta.className = "status-bad";
+    return;
+  }
+  meta.textContent = `Bundled ${DATA.generated || ""} · ${Object.keys(DATA.data || {}).length} data packs · art maps ready`;
+
+  // Tabs
+  document.querySelectorAll(".tabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "story") story.draw();
+      if (btn.dataset.tab === "map") map.draw();
+      if (btn.dataset.tab === "content") content.render();
+    });
+  });
+
+  const RANK_ITEM = { 1: "Common", 2: "Uncommon", 3: "Rare" };
+  const RANK_MON = { 1: "Minion", 2: "Elite", 3: "Boss" };
+  const BIOME = { 1: "Verdant Hollow", 2: "Crystal Cavern", 3: "Ashen Crypt", 4: "Cinder Forge", 5: "Shadow Abyss" };
+
+  function resToUrl(resPath) {
+    if (!resPath) return "";
+    return "/" + String(resPath).replace(/^res:\/\//, "");
+  }
+
+  function willIds() {
+    const sets = (DATA.data.will_order && DATA.data.will_order.sets) || {};
+    const ids = new Set();
+    Object.values(sets).forEach((s) => {
+      (s.items || []).forEach((id) => ids.add(id));
+      (s.monsters || []).forEach((id) => ids.add(id));
+    });
+    return ids;
+  }
+
+  function balanceWarnings(card, kind) {
+    const warns = [];
+    const will = willIds();
+    const pool = Number(card.pool || 0);
+    if (kind === "item" && !(card.ability || "").trim()) warns.push("empty Ability");
+    if (pool >= 2 && pool <= 5 && !will.has(card.id)) warns.push("missing from Grandpa's Will order");
+    const artMap = kind === "item" ? DATA.art.ITEM_PNG : DATA.art.MONSTER_PNG;
+    if (card.status === "live" && !(card.flags && card.flags.hide) && !artMap[card.id]) {
+      if (!(card.flags && card.flags.art === false)) warns.push("not in art registry");
+    }
+    return warns;
+  }
+
+  // ——— Tab A: Story graph ———
+  const story = {
+    nodes: [],
+    edges: [],
+    entities: {},
+    cam: { x: 40, y: 40, scale: 1 },
+    drag: null,
+    selected: null,
+    init() {
+      const g = (DATA.experience_rules && DATA.experience_rules.narrative_graph) || { nodes: [], edges: [], entities: [] };
+      this.entities = Object.fromEntries((g.entities || []).map((e) => [e.id, e]));
+      const cols = {};
+      (g.nodes || []).forEach((n, i) => {
+        const col = n.biome ? Number(String(n.biome).replace("b", "")) : (n.kind === "cutscene" || n.kind === "beat" || n.kind === "dialogue" ? 0 : 3);
+        cols[col] = (cols[col] || 0);
+        const row = cols[col]++;
+        this.nodes.push({
+          ...n,
+          x: 80 + col * 220,
+          y: 60 + row * 110,
+          w: 180,
+          h: 64,
+        });
+      });
+      this.edges = (g.edges || []).map((e) => ({ ...e }));
+      const canvas = document.getElementById("story-canvas");
+      const wrap = document.getElementById("story-canvas-wrap");
+      const resize = () => {
+        canvas.width = wrap.clientWidth * devicePixelRatio;
+        canvas.height = wrap.clientHeight * devicePixelRatio;
+        canvas.style.width = wrap.clientWidth + "px";
+        canvas.style.height = wrap.clientHeight + "px";
+        this.draw();
+      };
+      window.addEventListener("resize", resize);
+      resize();
+      let panning = false, last = null;
+      canvas.addEventListener("mousedown", (ev) => {
+        const pt = this.screenToWorld(ev.offsetX, ev.offsetY);
+        const hit = this.hit(pt.x, pt.y);
+        if (hit) {
+          this.selected = hit.id;
+          this.drag = { id: hit.id, ox: pt.x - hit.x, oy: pt.y - hit.y };
+          this.show(hit);
+        } else {
+          panning = true;
+          last = { x: ev.offsetX, y: ev.offsetY };
+          canvas.classList.add("dragging");
+        }
+        this.draw();
+      });
+      window.addEventListener("mousemove", (ev) => {
+        if (this.drag) {
+          const rect = canvas.getBoundingClientRect();
+          const pt = this.screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
+          const n = this.nodes.find((x) => x.id === this.drag.id);
+          if (n) { n.x = pt.x - this.drag.ox; n.y = pt.y - this.drag.oy; this.draw(); }
+        } else if (panning && last) {
+          this.cam.x += (ev.offsetX - last.x);
+          this.cam.y += (ev.offsetY - last.y);
+          last = { x: ev.offsetX, y: ev.offsetY };
+          this.draw();
+        }
+      });
+      window.addEventListener("mouseup", () => { this.drag = null; panning = false; canvas.classList.remove("dragging"); });
+      canvas.addEventListener("wheel", (ev) => {
+        ev.preventDefault();
+        const factor = ev.deltaY < 0 ? 1.08 : 0.92;
+        this.cam.scale = Math.min(2.5, Math.max(0.4, this.cam.scale * factor));
+        this.draw();
+      }, { passive: false });
+      document.getElementById("story-fit").onclick = () => { this.cam = { x: 40, y: 40, scale: 1 }; this.draw(); };
+      document.getElementById("story-validate").onclick = () => this.validate();
+      document.getElementById("story-export").onclick = () => this.exportJson();
+    },
+    screenToWorld(sx, sy) {
+      return { x: (sx - this.cam.x) / this.cam.scale, y: (sy - this.cam.y) / this.cam.scale };
+    },
+    hit(x, y) {
+      for (let i = this.nodes.length - 1; i >= 0; i--) {
+        const n = this.nodes[i];
+        if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) return n;
+      }
+      return null;
+    },
+    nodeById(id) { return this.nodes.find((n) => n.id === id); },
+    show(n) {
+      const ents = (n.entities || []).map((id) => this.entities[id]).filter(Boolean);
+      document.getElementById("story-inspector").innerHTML =
+        `<h3>${n.label}</h3>
+         <p><span class="badge">${n.kind}</span> <code>${n.id}</code></p>
+         <p class="muted">${n.biome ? ("Biome " + n.biome + " — " + (BIOME[Number(String(n.biome).replace("b",""))] || "")) : "Cabin / meta beat"}</p>
+         <p><strong>Entities</strong></p>
+         <ul>${ents.map((e) => `<li>${e.kind}: ${e.label} <code>${e.id}</code></li>`).join("") || "<li class='muted'>(none)</li>"}</ul>`;
+    },
+    validate() {
+      const ids = new Set(this.nodes.map((n) => n.id));
+      const entIds = new Set(Object.keys(this.entities));
+      const problems = [];
+      this.edges.forEach((e) => {
+        if (!ids.has(e.from)) problems.push(`edge from missing ${e.from}`);
+        if (!ids.has(e.to)) problems.push(`edge to missing ${e.to}`);
+      });
+      this.nodes.forEach((n) => (n.entities || []).forEach((id) => {
+        if (!entIds.has(id)) problems.push(`node ${n.id} orphan entity ${id}`);
+      }));
+      // Cross-check biomes vs campaign + story locations
+      const biomes = ((DATA.data.campaign && DATA.data.campaign.biomes) || []).map((b) => b.id);
+      ["b1","b2","b3","b4","b5"].forEach((b) => {
+        if (!biomes.includes(b)) problems.push(`campaign missing ${b}`);
+        if (!this.nodes.some((n) => n.biome === b || n.id.includes(b))) problems.push(`story missing biome node for ${b}`);
+      });
+      const el = document.getElementById("story-status");
+      if (problems.length) {
+        el.className = "status-bad";
+        el.textContent = `Orphans / gaps: ${problems.length} — ${problems.slice(0, 3).join("; ")}`;
+      } else {
+        el.className = "status-ok";
+        el.textContent = "All story links + biome locations accounted for.";
+      }
+    },
+    exportJson() {
+      const payload = {
+        nodes: this.nodes.map(({ id, kind, label, entities, biome, x, y }) => ({ id, kind, label, entities, biome, x, y })),
+        edges: this.edges,
+        entities: Object.values(this.entities),
+      };
+      const pre = document.getElementById("story-export-out");
+      pre.hidden = false;
+      pre.textContent = JSON.stringify(payload, null, 2);
+    },
+    draw() {
+      const canvas = document.getElementById("story-canvas");
+      const ctx = canvas.getContext("2d");
+      const dpr = devicePixelRatio || 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(this.cam.x, this.cam.y);
+      ctx.scale(this.cam.scale, this.cam.scale);
+      // edges
+      ctx.strokeStyle = "#5a4a38";
+      ctx.lineWidth = 2;
+      this.edges.forEach((e) => {
+        const a = this.nodeById(e.from), b = this.nodeById(e.to);
+        if (!a || !b) return;
+        const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
+        const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      });
+      this.nodes.forEach((n) => {
+        const sel = n.id === this.selected;
+        ctx.fillStyle = sel ? "#3a2a14" : "#241c14";
+        ctx.strokeStyle = sel ? "#ffd84a" : "#4a3a2a";
+        ctx.lineWidth = sel ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.roundRect(n.x, n.y, n.w, n.h, 8);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffd84a";
+        ctx.font = "12px Georgia";
+        ctx.fillText(n.kind, n.x + 10, n.y + 18);
+        ctx.fillStyle = "#f3e6c8";
+        ctx.font = "13px Georgia";
+        const label = n.label.length > 26 ? n.label.slice(0, 24) + "…" : n.label;
+        ctx.fillText(label, n.x + 10, n.y + 40);
+      });
+      ctx.restore();
+    },
+  };
+
+  // ——— Tab B: Content ———
+  const content = {
+    init() {
+      ["content-q", "content-kind", "content-pool", "content-warn-only"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", () => this.render());
+        document.getElementById(id).addEventListener("change", () => this.render());
+      });
+      this.render();
+    },
+    render() {
+      const q = document.getElementById("content-q").value.trim().toLowerCase();
+      const kind = document.getElementById("content-kind").value;
+      const pool = document.getElementById("content-pool").value;
+      const warnOnly = document.getElementById("content-warn-only").checked;
+      const cat = DATA.data.catalog || { items: [], monsters: [] };
+      const rows = [];
+      if (kind === "all" || kind === "item") {
+        (cat.items || []).forEach((c) => rows.push({ kind: "item", card: c }));
+      }
+      if (kind === "all" || kind === "monster") {
+        (cat.monsters || []).forEach((c) => rows.push({ kind: "monster", card: c }));
+      }
+      let copyRows = [];
+      if (kind === "all" || kind === "copy") {
+        copyRows = ((DATA.data.player_copy && DATA.data.player_copy.rows) || []).slice(0, 200);
+      }
+      const grid = document.getElementById("content-grid");
+      grid.innerHTML = "";
+      let shown = 0;
+      rows.forEach(({ kind: k, card }) => {
+        const p = Number(card.pool);
+        if (pool === "aside" && p > 0) return;
+        if (pool !== "all" && pool !== "aside" && String(p) !== pool) return;
+        const warns = balanceWarnings(card, k);
+        if (warnOnly && !warns.length) return;
+        const blob = `${card.id} ${card.name} ${card.ability || ""} ${card.call_name || ""}`.toLowerCase();
+        if (q && !blob.includes(q)) return;
+        const art = (k === "item" ? DATA.art.ITEM_PNG : DATA.art.MONSTER_PNG)[card.id];
+        const rank = k === "item" ? (RANK_ITEM[card.tier] || "—") : (RANK_MON[card.tier] || "—");
+        const rankClass = (RANK_ITEM[card.tier] || "").toLowerCase();
+        const el = document.createElement("div");
+        el.className = "card";
+        el.innerHTML = `
+          ${art ? `<img class="sprite" src="${resToUrl(art)}" alt="" loading="lazy" />` : `<div class="sprite"></div>`}
+          <h4>${card.name || card.id}</h4>
+          <div>
+            <span class="badge">${k}</span>
+            <span class="badge ${rankClass}">${rank}</span>
+            <span class="badge">${BIOME[p] || ("pool " + p)}</span>
+            <span class="badge">${card.status || "?"}</span>
+            ${warns.map((w) => `<span class="badge warn">${w}</span>`).join("")}
+          </div>
+          <div class="ability">${(card.ability || "").replace(/</g, "&lt;") || "<span class='muted'>(no ability)</span>"}</div>
+          <div class="callout"><strong>${card.call_name || card.name || ""}</strong><br/>${(card.explainer || card.ability || "").replace(/</g, "&lt;")}</div>
+        `;
+        grid.appendChild(el);
+        shown++;
+      });
+      if (kind === "all" || kind === "copy") {
+        copyRows.forEach((row) => {
+          const blob = `${row.key} ${row.text}`.toLowerCase();
+          if (q && !blob.includes(q)) return;
+          if (warnOnly) return;
+          const el = document.createElement("div");
+          el.className = "card";
+          el.innerHTML = `<h4>${row.key}</h4><span class="badge">copy</span><span class="badge">${row.cat || ""}</span>
+            <div class="callout">${(row.text || "").replace(/</g, "&lt;")}</div>
+            <p class="muted">${row.where || ""}</p>`;
+          grid.appendChild(el);
+          shown++;
+        });
+      }
+      document.getElementById("content-count").textContent = `${shown} shown`;
+    },
+  };
+
+  // ——— Tab C: Map / cabin ———
+  const map = {
+    mode: "world",
+    room: "main",
+    selected: null,
+    edits: {}, // node -> hotspot override
+    cam: { x: 20, y: 20, scale: 2.2 },
+    drag: null,
+    init() {
+      const canvas = document.getElementById("map-canvas");
+      const wrap = document.getElementById("map-canvas-wrap");
+      const resize = () => {
+        canvas.width = wrap.clientWidth * devicePixelRatio;
+        canvas.height = wrap.clientHeight * devicePixelRatio;
+        canvas.style.width = wrap.clientWidth + "px";
+        canvas.style.height = wrap.clientHeight + "px";
+        this.draw();
+      };
+      window.addEventListener("resize", resize);
+      resize();
+      document.getElementById("map-mode").onchange = (e) => { this.mode = e.target.value; this.draw(); };
+      document.getElementById("cabin-room").onchange = (e) => { this.room = e.target.value; this.selected = null; this.draw(); };
+      document.getElementById("map-export").onclick = () => this.exportDiff();
+      canvas.addEventListener("mousedown", (ev) => this.onDown(ev));
+      window.addEventListener("mousemove", (ev) => this.onMove(ev));
+      window.addEventListener("mouseup", () => { this.drag = null; });
+      canvas.addEventListener("wheel", (ev) => {
+        if (this.mode !== "cabin") return;
+        ev.preventDefault();
+        this.cam.scale *= ev.deltaY < 0 ? 1.1 : 0.9;
+        this.cam.scale = Math.min(6, Math.max(1, this.cam.scale));
+        this.draw();
+      }, { passive: false });
+    },
+    cabinProps() {
+      const layout = DATA.data.cabin_layout || { rooms: {} };
+      return layout.rooms[this.room] || [];
+    },
+    onDown(ev) {
+      const canvas = document.getElementById("map-canvas");
+      const rect = canvas.getBoundingClientRect();
+      const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+      if (this.mode === "world") {
+        const hit = this.worldHit(sx, sy);
+        this.selected = hit;
+        this.showWorld(hit);
+        this.draw();
+        return;
+      }
+      const world = { x: (sx - this.cam.x) / this.cam.scale, y: (sy - this.cam.y) / this.cam.scale };
+      const props = this.cabinProps();
+      let hit = null;
+      for (let i = props.length - 1; i >= 0; i--) {
+        const p = props[i];
+        const hs = this.edits[p.node] || p.hotspot;
+        const box = hs || [p.origin[0], p.origin[1], p.size[0], p.size[1]];
+        if (world.x >= box[0] && world.x <= box[0] + box[2] && world.y >= box[1] && world.y <= box[1] + box[3]) {
+          hit = p; break;
+        }
+      }
+      this.selected = hit ? hit.node : null;
+      if (hit) {
+        const hs = this.edits[hit.node] || hit.hotspot || [hit.origin[0], hit.origin[1], hit.size[0], hit.size[1]];
+        this.drag = { node: hit.node, ox: world.x - hs[0], oy: world.y - hs[1], hs: hs.slice() };
+        this.showCabin(hit);
+      }
+      this.draw();
+    },
+    onMove(ev) {
+      if (!this.drag || this.mode !== "cabin") return;
+      const canvas = document.getElementById("map-canvas");
+      const rect = canvas.getBoundingClientRect();
+      const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+      const world = { x: (sx - this.cam.x) / this.cam.scale, y: (sy - this.cam.y) / this.cam.scale };
+      const hs = this.drag.hs.slice();
+      hs[0] = Math.round(world.x - this.drag.ox);
+      hs[1] = Math.round(world.y - this.drag.oy);
+      this.edits[this.drag.node] = hs;
+      const prop = this.cabinProps().find((p) => p.node === this.drag.node);
+      if (prop) this.showCabin(prop);
+      this.draw();
+    },
+    worldNodes() {
+      const biomes = (DATA.data.campaign && DATA.data.campaign.biomes) || [];
+      return biomes.map((b, i) => ({
+        id: b.id,
+        name: b.name,
+        x: 80 + i * 160,
+        y: 180,
+        w: 130,
+        h: 70,
+        mix: b.mix,
+      })).concat([
+        { id: "cabin", name: "Home Cabin", x: 80, y: 60, w: 130, h: 60 },
+        { id: "rest", name: "Rest Area", x: 400, y: 60, w: 130, h: 60 },
+      ]);
+    },
+    worldHit(sx, sy) {
+      return this.worldNodes().find((n) => sx >= n.x && sx <= n.x + n.w && sy >= n.y && sy <= n.y + n.h) || null;
+    },
+    showWorld(n) {
+      const el = document.getElementById("map-inspector");
+      if (!n) { el.innerHTML = "<h3>Location</h3><p class='muted'>Select a location.</p>"; return; }
+      const storyNode = ((DATA.experience_rules.narrative_graph || {}).nodes || []).find((s) => s.biome === n.id || s.id.includes(n.id));
+      el.innerHTML = `<h3>${n.name}</h3><p><code>${n.id}</code></p>
+        ${n.mix ? `<p>Delve mix — Minion ${n.mix.minion}, Elite ${n.mix.elite}, Boss ${n.mix.boss}</p>` : ""}
+        <p class="muted">Story link: ${storyNode ? storyNode.label : "(no narrative node — validate in Tab A)"}</p>`;
+    },
+    showCabin(p) {
+      const hs = this.edits[p.node] || p.hotspot;
+      document.getElementById("map-inspector").innerHTML =
+        `<h3>${p.node}</h3>
+         <p class="muted">${p.note || ""}</p>
+         <p>origin: [${(p.origin || []).join(", ")}] · size: [${(p.size || []).join(", ")}]</p>
+         <p>hotspot: <code>${hs ? JSON.stringify(hs) : "null"}</code></p>
+         <p>file: <code>${p.file || ""}</code></p>`;
+    },
+    exportDiff() {
+      const diff = { room: this.room, hotspots: this.edits };
+      const pre = document.getElementById("map-export-out");
+      pre.hidden = false;
+      pre.textContent = JSON.stringify(diff, null, 2);
+      document.getElementById("map-status").textContent = Object.keys(this.edits).length
+        ? `${Object.keys(this.edits).length} hotspot edit(s) in diff`
+        : "No edits yet";
+    },
+    draw() {
+      const canvas = document.getElementById("map-canvas");
+      const ctx = canvas.getContext("2d");
+      const dpr = devicePixelRatio || 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (this.mode === "world") this.drawWorld(ctx);
+      else this.drawCabin(ctx);
+    },
+    drawWorld(ctx) {
+      const nodes = this.worldNodes();
+      ctx.strokeStyle = "#5a6a7a";
+      ctx.lineWidth = 2;
+      // chain
+      const biomes = nodes.filter((n) => String(n.id).startsWith("b"));
+      for (let i = 0; i < biomes.length - 1; i++) {
+        const a = biomes[i], b = biomes[i + 1];
+        ctx.beginPath();
+        ctx.moveTo(a.x + a.w / 2, a.y + a.h / 2);
+        ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
+        ctx.stroke();
+      }
+      // cabin -> b1, rest hub
+      ctx.beginPath();
+      ctx.moveTo(145, 120); ctx.lineTo(145, 180); ctx.stroke();
+      nodes.forEach((n) => {
+        const sel = this.selected && this.selected.id === n.id;
+        ctx.fillStyle = sel ? "#243040" : "#1a222c";
+        ctx.strokeStyle = sel ? "#7ec8ff" : "#3a4a5a";
+        ctx.lineWidth = sel ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.roundRect(n.x, n.y, n.w, n.h, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#e8eef8";
+        ctx.font = "14px Georgia";
+        ctx.fillText(n.name, n.x + 10, n.y + 28);
+        ctx.fillStyle = "#9ab";
+        ctx.font = "11px Georgia";
+        ctx.fillText(n.id, n.x + 10, n.y + 48);
+      });
+    },
+    drawCabin(ctx) {
+      ctx.save();
+      ctx.translate(this.cam.x, this.cam.y);
+      ctx.scale(this.cam.scale, this.cam.scale);
+      // room backdrop approx 408x240 cabin space
+      ctx.fillStyle = "#2a2218";
+      ctx.fillRect(0, 0, 420, 260);
+      ctx.strokeStyle = "#5a4a38";
+      ctx.strokeRect(0, 0, 420, 260);
+      const props = this.cabinProps();
+      props.forEach((p) => {
+        const [ox, oy] = p.origin || [0, 0];
+        const [sw, sh] = p.size || [16, 16];
+        const hs = this.edits[p.node] || p.hotspot;
+        const sel = this.selected === p.node;
+        ctx.fillStyle = sel ? "rgba(255,216,74,.25)" : "rgba(126,200,255,.12)";
+        ctx.fillRect(ox, oy, sw, sh);
+        ctx.strokeStyle = sel ? "#ffd84a" : "#7ec8ff88";
+        ctx.strokeRect(ox, oy, sw, sh);
+        if (hs) {
+          ctx.strokeStyle = "#ff8a7a";
+          ctx.setLineDash([3, 2]);
+          ctx.strokeRect(hs[0], hs[1], hs[2], hs[3]);
+          ctx.setLineDash([]);
+        }
+        ctx.fillStyle = "#f3e6c8";
+        ctx.font = "8px sans-serif";
+        ctx.fillText(p.node, ox + 1, oy + 8);
+      });
+      ctx.restore();
+    },
+  };
+
+  story.init();
+  content.init();
+  map.init();
+  story.validate();
+})();
+</script>
+</body>
+</html>
