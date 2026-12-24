@@ -366,7 +366,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "Defeat an enemy with less HP than you",
+			"ability": "Defeat an enemy with less HP than you.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -4966,7 +4966,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "Flee, lose 1 HP, and Keep this.",
+			"ability": "If you are facing lethal damage, Flee, Lose 1 HP, and Keep.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -8289,7 +8289,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "When you spin me, if you have more HP than me, I attack you and flee.",
+			"ability": "When you Spin me, if you have more HP than me, I Attack you and Flee.",
 			"atk_base": 1,
 			"atk_formula": "",
 			"author_lock": true,
@@ -9403,7 +9403,7 @@
 			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"pending_fields": {},
-			"pool": 2,
+			"pool": 5,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",

@@ -1,9 +1,8 @@
 extends Control
-## Grandpa's Journal — Wave 2 Batch B.
+## Grandpa's Journal — Apothecary / Cabinet Index (locked Visual Picker Option B, Dec 24 2026).
 ## Tabs: Bestiary / Curiosities / Memories / Outings / Designed with Friends.
-## Monsters & Items open on a tier→A–Z index; click a sprite to flip to its entry.
-## Entry spreads: left = one card, right = next. Big sprite + large text.
-## Never prints the word Tier. Never preloads scripts/dev/*.
+## Items + Monsters: cabinet index grid + specimen detail (distinct themes). Never "Tier".
+## Memories / Outings / Friends keep the book spread. Never preloads scripts/dev/*.
 
 signal closed
 signal replay_intro
@@ -18,10 +17,17 @@ const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const FILTER := preload("res://scripts/cabin/journal_filter.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const UX := preload("res://scripts/ux_style.gd")
+const KW := preload("res://scripts/keyword_defs.gd")
+const BUCKET := preload("res://scripts/bucket_rules.gd")
 const PX := 4.0
 ## Tab hit boxes must not overlap (old 40×40 on 36 pitch ate clicks).
 const TAB_HIT_NATIVE := Vector2(28, 30)
 const TAB_PITCH_Y := 34.0
+const VIEW := Vector2(1680, 1040)
+## Cabinet chrome inside the 1680×1040 play surface.
+const CAB_POS := Vector2(72, 48)
+const CAB_SIZE := Vector2(1480, 920)
 
 var cabin
 var extra: Dictionary = {}
@@ -30,7 +36,7 @@ var catalog: Dictionary = {}
 var art
 var tab: String = "bestiary"
 var page: int = 0
-## index = sprite grid; entry = two-up spreads. Friends uses categories.
+## index = cabinet grid+detail; entry kept as alias (selects a specimen). Friends uses categories.
 var mode: String = "index"
 var focus_id: String = ""
 var _book: TextureRect
@@ -67,6 +73,25 @@ var _search: LineEdit = null
 var _sort_btn: Button = null
 var query: String = ""
 var sort: String = "rank"
+## Cabinet filter state (Items / Monsters only).
+var rank_filter: int = 0
+var keyword_filter: String = ""
+var _cabinet: PanelContainer
+var _cab_frame: Control
+var _filter_bar: HBoxContainer
+var _filter_rank_row: HBoxContainer
+var _filter_kw_row: HBoxContainer
+var _index_scroll: ScrollContainer
+var _index_host: VBoxContainer
+var _specimen: PanelContainer
+var _spec_portrait: TextureRect
+var _spec_title: Label
+var _spec_rank: Label
+var _spec_kw: RichTextLabel
+var _spec_body: RichTextLabel
+var _spec_meta: Label
+var _cab_title: Label
+var _index_cells: Dictionary = {} ## id → Panel
 
 
 func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictionary, p_art) -> void:
@@ -102,6 +127,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_cover.gui_input.connect(_on_cover)
 	add_child(_cover)
 	_build_tabs()
+	_build_cabinet()
 	var lp: Array = extra.get("journal_pages", {}).get("left", [22, 18, 166, 204])
 	var rp: Array = extra.get("journal_pages", {}).get("right", [196, 18, 166, 204])
 	_portrait = _make_portrait("LeftPortrait")
@@ -162,15 +188,14 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_scribble.visible = false
 	_scribble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scribble)
-	## Index spans both pages but layout math keeps sprites inside left/right page
-	## bounds with a clear gutter (see _refresh_index). Never one 6-col row across the fold.
+	## Legacy index host kept for friends layout math / selftests that look for IndexGrid.
 	var lp0: Array = extra.get("journal_pages", {}).get("left", [22, 18, 166, 204])
 	_index_grid = Control.new()
 	_index_grid.name = "IndexGrid"
 	_index_grid.position = _book.position + Vector2(float(lp0[0]), float(lp0[1])) * PX
 	_index_grid.size = Vector2(340, float(lp0[3])) * PX
 	_index_grid.visible = false
-	_index_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	_index_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_index_grid.clip_contents = true
 	add_child(_index_grid)
 	_friends_root = Control.new()
@@ -231,7 +256,7 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	_turn_r.z_index = 1
 	add_child(_turn_r)
 	_footer = KIT.raw_label("", 16, KIT.MUTED)
-	_footer.position = Vector2(80, 232 * PX)
+	_footer.position = Vector2(80, 248 * PX)
 	_footer.size = Vector2(1520, 28)
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_footer)
@@ -245,11 +270,158 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	)
 	add_child(_replay)
 	_close_btn = KIT.choice_tag("journal.close", Vector2(80, 16))
-	_close_btn.position = KIT.pt(170, 232)
-	_close_btn.z_index = 2
+	_close_btn.position = Vector2(CAB_POS.x + CAB_SIZE.x - 200.0, CAB_POS.y + CAB_SIZE.y + 8.0)
+	_close_btn.z_index = 8
 	_close_btn.pressed.connect(close)
 	add_child(_close_btn)
 	_book.gui_input.connect(_on_book)
+
+
+func _build_cabinet() -> void:
+	_cabinet = PanelContainer.new()
+	_cabinet.name = "CabinetIndex"
+	_cabinet.position = CAB_POS
+	_cabinet.size = CAB_SIZE
+	_cabinet.visible = false
+	_cabinet.z_index = 4
+	_cabinet.mouse_filter = Control.MOUSE_FILTER_STOP
+	_cabinet.clip_contents = true
+	add_child(_cabinet)
+	## Single child of PanelContainer: margins → root column.
+	var margin := MarginContainer.new()
+	margin.name = "CabinetMargin"
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	_cabinet.add_child(margin)
+	var root := VBoxContainer.new()
+	root.name = "CabinetRoot"
+	root.add_theme_constant_override("separation", 10)
+	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(root)
+	## Frame panel kept as a meta handle for theme swaps / selftests (no extra child).
+	_cab_frame = _cabinet
+	_cab_title = Label.new()
+	_cab_title.name = "CabinetTitle"
+	_cab_title.text = ""
+	GAME_FONTS.dress_title(_cab_title, 26)
+	_cab_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cab_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_cab_title)
+	_filter_bar = HBoxContainer.new()
+	_filter_bar.name = "FilterBar"
+	_filter_bar.add_theme_constant_override("separation", 12)
+	_filter_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_filter_bar.custom_minimum_size = Vector2(0, 44)
+	root.add_child(_filter_bar)
+	_filter_rank_row = HBoxContainer.new()
+	_filter_rank_row.name = "RankFilters"
+	_filter_rank_row.add_theme_constant_override("separation", 8)
+	_filter_bar.add_child(_filter_rank_row)
+	var sep := VSeparator.new()
+	sep.custom_minimum_size = Vector2(8, 0)
+	_filter_bar.add_child(sep)
+	var kw_scroll := ScrollContainer.new()
+	kw_scroll.name = "KeywordScroll"
+	kw_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kw_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	kw_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	kw_scroll.custom_minimum_size = Vector2(0, 40)
+	_filter_bar.add_child(kw_scroll)
+	_filter_kw_row = HBoxContainer.new()
+	_filter_kw_row.name = "KeywordFilters"
+	_filter_kw_row.add_theme_constant_override("separation", 8)
+	kw_scroll.add_child(_filter_kw_row)
+	var body := HBoxContainer.new()
+	body.name = "CabinetBody"
+	body.add_theme_constant_override("separation", 16)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	_index_scroll = ScrollContainer.new()
+	_index_scroll.name = "IndexScroll"
+	_index_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_index_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_index_scroll.size_flags_stretch_ratio = 1.15
+	_index_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_index_scroll.clip_contents = true
+	body.add_child(_index_scroll)
+	_index_host = VBoxContainer.new()
+	_index_host.name = "IndexHost"
+	_index_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_index_host.add_theme_constant_override("separation", 10)
+	_index_scroll.add_child(_index_host)
+	_specimen = PanelContainer.new()
+	_specimen.name = "SpecimenPane"
+	_specimen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_specimen.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_specimen.size_flags_stretch_ratio = 0.95
+	_specimen.clip_contents = true
+	body.add_child(_specimen)
+	var spec_inner := VBoxContainer.new()
+	spec_inner.name = "SpecimenInner"
+	spec_inner.add_theme_constant_override("separation", 8)
+	spec_inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spec_inner.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_specimen.add_child(spec_inner)
+	_spec_portrait = TextureRect.new()
+	_spec_portrait.name = "SpecimenPortrait"
+	_spec_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_spec_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_spec_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_spec_portrait.custom_minimum_size = Vector2(192, 192)
+	_spec_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_spec_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_inner.add_child(_spec_portrait)
+	_spec_title = Label.new()
+	_spec_title.name = "SpecimenTitle"
+	_spec_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spec_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GAME_FONTS.dress_card_title(_spec_title, 34)
+	_spec_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spec_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_inner.add_child(_spec_title)
+	_spec_rank = Label.new()
+	_spec_rank.name = "SpecimenRank"
+	_spec_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_body(_spec_rank, 18, true)
+	_spec_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_inner.add_child(_spec_rank)
+	_spec_kw = RichTextLabel.new()
+	_spec_kw.name = "SpecimenKeywords"
+	_spec_kw.bbcode_enabled = true
+	_spec_kw.fit_content = true
+	_spec_kw.scroll_active = false
+	_spec_kw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_spec_kw.meta_underlined = false
+	_spec_kw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spec_kw.custom_minimum_size = Vector2(0, 28)
+	GAME_FONTS.dress_rtl(_spec_kw, 18)
+	_spec_kw.mouse_filter = Control.MOUSE_FILTER_PASS
+	spec_inner.add_child(_spec_kw)
+	_spec_meta = Label.new()
+	_spec_meta.name = "SpecimenMeta"
+	_spec_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spec_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GAME_FONTS.dress_body(_spec_meta, 16)
+	_spec_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_inner.add_child(_spec_meta)
+	_spec_body = RichTextLabel.new()
+	_spec_body.name = "SpecimenBody"
+	_spec_body.bbcode_enabled = true
+	_spec_body.fit_content = false
+	_spec_body.scroll_active = true
+	_spec_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_spec_body.meta_underlined = false
+	_spec_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spec_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	GAME_FONTS.dress_rtl(_spec_body, 20)
+	_spec_body.add_theme_constant_override("line_separation", 6)
+	_spec_body.mouse_filter = Control.MOUSE_FILTER_PASS
+	spec_inner.add_child(_spec_body)
 
 
 func _build_tabs() -> void:
@@ -280,6 +452,8 @@ func _build_tabs() -> void:
 		tb.ignore_texture_size = true
 		tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		tb.position = _book.position + Vector2(float(pos[0]) - 4.0, float(pos[1])) * PX
+		## Cabinet tabs sit on the right of the cabinet frame (still inside 1680).
+		tb.position = Vector2(CAB_POS.x + CAB_SIZE.x - 8.0, CAB_POS.y + 36.0 + float(i) * (TAB_HIT_NATIVE.y * PX + 8.0))
 		tb.size = TAB_HIT_NATIVE * PX
 		tb.clip_contents = true
 		b = tb
@@ -302,6 +476,10 @@ func _build_tabs() -> void:
 					fallback = COPY.text("cabin.hot.designed_with", "Designed with Friends")
 				"memories":
 					fallback = COPY.text("journal.tab.memories", "Memories")
+				"bestiary":
+					fallback = COPY.text("journal.tab.bestiary", "Monsters")
+				"items":
+					fallback = COPY.text("journal.tab.items", "Items")
 			cabin.show_hover_tag_left(tip_key, b, {}, fallback)
 		)
 		b.mouse_exited.connect(func() -> void:
@@ -327,6 +505,8 @@ func _select_tab(tt: String) -> void:
 	page = 0
 	focus_id = ""
 	mode = "index"
+	rank_filter = 0
+	keyword_filter = ""
 	_refresh()
 
 
@@ -339,8 +519,8 @@ func shown_rows(kind: String) -> Array:
 	var order: Array = []
 	if cabin != null:
 		order = cabin.met_monsters.keys() if kind == "bestiary" else cabin.seen.keys()
-	## Wave 2 index: tier, then alphabetical (FILTER sort "rank").
-	return FILTER.apply(_ids(kind), "", "rank", order)
+	## Wave 2 index: rank, then alphabetical (FILTER sort "rank"), plus cabinet filters.
+	return FILTER.apply(_ids(kind), query, sort, order, rank_filter, keyword_filter)
 
 
 func open_journal(start_tab: String = "bestiary") -> void:
@@ -351,6 +531,8 @@ func open_journal(start_tab: String = "bestiary") -> void:
 	focus_id = ""
 	mode = "index"
 	query = ""
+	rank_filter = 0
+	keyword_filter = ""
 	visible = true
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.book_open")
 	_play_open_anim()
@@ -360,7 +542,7 @@ func open_journal(start_tab: String = "bestiary") -> void:
 		_refresh()
 
 
-## Trophy Wall / deep-link: open straight to this card's entry spread.
+## Trophy Wall / deep-link: open straight to this card's specimen.
 func open_entry(start_tab: String, card_id: String) -> void:
 	if _closing:
 		return
@@ -379,16 +561,21 @@ func open_entry(start_tab: String, card_id: String) -> void:
 
 
 func _play_open_anim() -> void:
+	var target: Control = _cabinet if _uses_cabinet() and _cabinet != null else _book
 	if _veil != null:
 		_veil.modulate.a = 0.0
 	_book.modulate.a = 0.0
 	_book.scale = Vector2.ONE
 	_book.position.y = _book_base_y
+	if _cabinet != null:
+		_cabinet.modulate.a = 0.0
 	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
 		var tw_rm := JuiceUi.process_tween(self)
 		if tw_rm != null:
 			tw_rm.set_parallel(true)
 			tw_rm.tween_property(_book, "modulate:a", 1.0, 0.1)
+			if _cabinet != null:
+				tw_rm.tween_property(_cabinet, "modulate:a", 1.0, 0.1)
 			if _veil != null:
 				tw_rm.tween_property(_veil, "modulate:a", 0.15, 0.1)
 		return
@@ -402,8 +589,12 @@ func _play_open_anim() -> void:
 	if _veil != null:
 		tw.tween_property(_veil, "modulate:a", 0.15, 0.22)
 	tw.tween_property(_book, "modulate:a", 1.0, 0.22)
+	if _cabinet != null:
+		tw.tween_property(_cabinet, "modulate:a", 1.0, 0.22)
 	tw.tween_property(_book, "position:y", _book_base_y, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_book, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if target == _cabinet and _cabinet != null:
+		_cabinet.modulate.a = 1.0
 
 
 func open_spread() -> void:
@@ -414,11 +605,17 @@ func show_tab(which: String) -> void:
 	_select_tab("memories" if which == "will" else which)
 
 
+func _uses_cabinet() -> bool:
+	return tab == "bestiary" or tab == "items"
+
+
 func _present_cover() -> void:
 	for b in _tab_buttons:
 		if b is CanvasItem:
 			b.visible = false
 	_hide_all_pages()
+	if _cabinet:
+		_cabinet.visible = false
 	_cover.visible = true
 	_cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cover.z_index = 6
@@ -455,7 +652,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_spread()
 			get_viewport().set_input_as_handled()
 		return
-	## Left / Right turn the page (same path as a click on the page edge).
+	## Left / Right step the specimen (cabinet) or turn the page (outings).
 	if ke.keycode == KEY_LEFT or event.is_action_pressed("ui_left"):
 		_turn(-1)
 		get_viewport().set_input_as_handled()
@@ -470,6 +667,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if idx >= 0 and idx < tab_ids.size():
 			tab = tab_ids[idx]
 			page = 0
+			focus_id = ""
+			rank_filter = 0
+			keyword_filter = ""
 			_refresh()
 			get_viewport().set_input_as_handled()
 
@@ -484,6 +684,8 @@ func close() -> void:
 		tw = JuiceUi.pulse_out(self, _book, 0.1)
 		if _veil != null and tw != null:
 			tw.parallel().tween_property(_veil, "modulate:a", 0.0, 0.1)
+		if _cabinet != null and tw != null:
+			tw.parallel().tween_property(_cabinet, "modulate:a", 0.0, 0.1)
 	else:
 		tw = JuiceUi.process_tween(self)
 		if tw != null:
@@ -491,6 +693,8 @@ func close() -> void:
 			tw.tween_property(_book, "position:y", _book_base_y + 40.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(_book, "scale", Vector2.ONE * 0.94, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(_book, "modulate:a", 0.0, 0.14)
+			if _cabinet != null:
+				tw.tween_property(_cabinet, "modulate:a", 0.0, 0.14)
 			if _veil != null:
 				tw.tween_property(_veil, "modulate:a", 0.0, 0.14)
 	if tw != null:
@@ -500,6 +704,8 @@ func close() -> void:
 	_book.position.y = _book_base_y
 	_book.scale = Vector2.ONE
 	_book.modulate.a = 1.0
+	if _cabinet != null:
+		_cabinet.modulate.a = 1.0
 	closed.emit()
 
 
@@ -521,7 +727,7 @@ func _ids(kind: String) -> Array:
 			continue
 		if str(it.get("status", "live")) != "live":
 			continue
-		if BucketRules.of_card(it) == -1:
+		if BUCKET.of_card(it) == -1:
 			continue
 		var iid: String = str(it.get("id", ""))
 		if cabin != null and (bool(cabin.seen.get(iid, false)) or cabin.is_swiped(iid)):
@@ -545,6 +751,10 @@ func _hide_all_pages() -> void:
 	if _friends_root:
 		for c in _friends_root.get_children():
 			c.queue_free()
+	if _index_host:
+		for c in _index_host.get_children():
+			c.queue_free()
+	_index_cells.clear()
 
 
 func _refresh() -> void:
@@ -554,15 +764,22 @@ func _refresh() -> void:
 	for b in _tab_buttons:
 		if b is CanvasItem:
 			b.visible = true
-	if _turn_l:
-		_turn_l.visible = true
-	if _turn_r:
-		_turn_r.visible = true
-	if _footer:
-		_footer.visible = true
 	if _close_btn:
 		_close_btn.visible = true
 	_hide_all_pages()
+	var cab: bool = _uses_cabinet()
+	if _cabinet:
+		_cabinet.visible = cab
+		if cab:
+			_cabinet.modulate.a = 1.0
+	if _book:
+		_book.visible = not cab
+	if _turn_l:
+		_turn_l.visible = not cab
+	if _turn_r:
+		_turn_r.visible = not cab
+	if _footer:
+		_footer.visible = true
 	match tab:
 		"outings":
 			_refresh_outings()
@@ -571,10 +788,7 @@ func _refresh() -> void:
 		"friends":
 			_refresh_friends()
 		"bestiary", "items":
-			if mode == "entry":
-				_refresh_entry_spread()
-			else:
-				_refresh_index()
+			_refresh_cabinet()
 		_:
 			_footer.text = ""
 
@@ -588,86 +802,34 @@ func _refresh_memories() -> void:
 	_footer.text = KIT.copy_text("journal.tab.memories")
 
 
-func _refresh_index() -> void:
+func _refresh_cabinet() -> void:
 	var kind := "bestiary" if tab == "bestiary" else "items"
+	var th: Dictionary = FILTER.theme_for(kind)
+	_cabinet.add_theme_stylebox_override("panel", FILTER.cabinet_frame_style(kind))
+	_specimen.add_theme_stylebox_override("panel", FILTER.style_box(kind, 0, false))
+	_cab_title.text = COPY.text("journal.tab.bestiary", "Monsters") if kind == "bestiary" else COPY.text("journal.tab.items", "Items")
+	_cab_title.add_theme_color_override("font_color", th.ink)
+	_cab_title.set_meta("cabinet_style", th.id)
+	_cabinet.set_meta("cabinet_style", th.id)
+	_cabinet.set_meta("cabinet_kind", kind)
+	_specimen.set_meta("cabinet_style", th.id)
+	_build_filter_bar(kind)
 	var rows: Array = shown_rows(kind)
-	_index_grid.visible = true
+	_fill_index(kind, rows)
 	if rows.is_empty():
+		_clear_specimen(kind)
 		_footer.text = KIT.copy_text("journal.search.none") if kind == "bestiary" else KIT.fill_text("cabin.hall.gauge", {"n": 0, "total": 0})
 		return
-	## Two pages × 3 cols. Skip the book gutter so sprites never sit on the fold.
-	## Page bounds match journal_pages left/right relative to the index grid origin.
-	var lp: Array = extra.get("journal_pages", {}).get("left", [22, 18, 166, 204])
-	var rp: Array = extra.get("journal_pages", {}).get("right", [196, 18, 166, 204])
-	var left_w: float = float(lp[2]) * PX
-	var right_x0: float = (float(rp[0]) - float(lp[0])) * PX
-	var right_w: float = float(rp[2]) * PX
-	var cols_per_page := 3
-	## 46×3 + 6×2 gaps + 6×2 pad = 162 ≤ 166 page width (native).
-	var cell := Vector2(46, 46) * PX
-	var gap := Vector2(6, 8) * PX
-	var pad := 6.0 * PX
-	var y := 4.0 * PX
-	var last_tier := -999
-	var page_col := 0 ## 0..5 across left then right; 0..2 left, 3..5 right
+	## Keep focus if still visible; else select the first row.
+	var pick: Dictionary = {}
 	for row in rows:
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		var t: int = FILTER.tier(row)
-		if t != last_tier:
-			## New rarity band: always start on the left page, label attached to that page.
-			if page_col != 0:
-				y += cell.y + gap.y
-				page_col = 0
-			last_tier = t
-			var band_txt: String = _band_label(kind, t)
-			if band_txt != "":
-				var band := KIT.raw_label(band_txt, 16, KIT.MUTED_INK)
-				band.position = Vector2(pad, y)
-				band.size = Vector2(left_w - pad * 2.0, 20)
-				band.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-				_index_grid.add_child(band)
-				y += 22.0
-		var on_right: bool = page_col >= cols_per_page
-		var local_col: int = page_col % cols_per_page
-		var page_x0: float = right_x0 + pad if on_right else pad
-		var page_w: float = right_w if on_right else left_w
-		## Keep cell fully inside this page (never into the gutter).
-		var max_x: float = page_x0 + page_w - pad - cell.x
-		var cell_x: float = mini(page_x0 + float(local_col) * (cell.x + gap.x), max_x)
-		var id: String = str(row.get("id", ""))
-		var cell_n := TextureRect.new()
-		cell_n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		cell_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		cell_n.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		cell_n.size = cell
-		cell_n.position = Vector2(cell_x, y)
-		if art:
-			if kind == "bestiary" and art.has_method("monster_still"):
-				cell_n.texture = art.monster_still(id)
-			elif art.has_method("item_tex"):
-				cell_n.texture = art.item_tex(id)
-		cell_n.mouse_filter = Control.MOUSE_FILTER_STOP
-		cell_n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var shown: String = FILTER.shown_name(row)
-		cell_n.mouse_entered.connect(func() -> void:
-			if cabin:
-				cabin.show_hover_tag("", cell_n, {}, shown)
-		)
-		cell_n.mouse_exited.connect(func() -> void:
-			if cabin:
-				cabin.hide_hover_tag()
-		)
-		cell_n.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				_jump_to_entry(id)
-				_turn_into_entry()
-		)
-		_index_grid.add_child(cell_n)
-		page_col += 1
-		if page_col >= cols_per_page * 2:
-			page_col = 0
-			y += cell.y + gap.y
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == focus_id:
+			pick = row
+			break
+	if pick.is_empty():
+		pick = rows[0]
+		focus_id = str(pick.get("id", ""))
+	_fill_specimen(kind, pick)
 	if kind == "bestiary":
 		var n: int = cabin.met_monsters.size() if cabin else 0
 		_footer.text = KIT.fill_text("journal.met_count", {"n": n, "total": rows.size()})
@@ -676,27 +838,318 @@ func _refresh_index() -> void:
 		_footer.text = KIT.fill_text("cabin.hall.gauge", {"n": p.x, "total": p.y})
 
 
-func _band_label(kind: String, t: int) -> String:
-	## Player-facing pool names — never "Tier".
-	if kind == "bestiary":
-		match t:
-			1:
-				return COPY.text("board.rank1", "Commons")
-			2:
-				return COPY.text("board.rank2", "Uncommons")
-			3:
-				return COPY.text("board.rank3", "Rares")
-			_:
-				return ""
-	match t:
-		1:
-			return COPY.text("board.rank1", "Commons")
-		2:
-			return COPY.text("board.rank2", "Uncommons")
-		3:
-			return COPY.text("board.rank3", "Rares")
+func _build_filter_bar(kind: String) -> void:
+	for c in _filter_rank_row.get_children():
+		c.queue_free()
+	for c in _filter_kw_row.get_children():
+		c.queue_free()
+	var th: Dictionary = FILTER.theme_for(kind)
+	## Rank chips: All + 1/2/3 with player-facing names (never Tier / Weak / Tough / Deadly).
+	_filter_rank_row.add_child(_make_rank_chip(kind, 0, COPY.text("journal.filter.all", "All"), th))
+	for t in [1, 2, 3]:
+		_filter_rank_row.add_child(_make_rank_chip(kind, t, FILTER.rank_label(kind, t), th))
+	## Keyword capsule pills from the unfiltered catalog (so filters stay discoverable).
+	var all_rows: Array = FILTER.apply(_ids(kind), "", "rank", [], 0, "")
+	var kids: Array = FILTER.catalog_keywords(all_rows)
+	for kid in kids:
+		_filter_kw_row.add_child(_make_keyword_chip(kind, str(kid), th))
+
+
+func _make_rank_chip(kind: String, rank: int, label: String, th: Dictionary) -> Button:
+	var on: bool = rank_filter == rank
+	var b := Button.new()
+	b.name = "RankChip_%d" % rank
+	b.text = label
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	GAME_FONTS.dress_body(b, 16, true)
+	b.add_theme_color_override("font_color", th.ink if not on else Color("fff8ec"))
+	b.add_theme_color_override("font_hover_color", th.ink)
+	b.add_theme_color_override("font_pressed_color", Color("fff8ec"))
+	var sb := FILTER.filter_chip_style(kind, on)
+	if rank >= 1:
+		sb.border_color = FILTER.rank_metal(rank)
+		if on:
+			sb.bg_color = FILTER.rank_metal(rank)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", FILTER.filter_chip_style(kind, true))
+	b.add_theme_stylebox_override("pressed", FILTER.filter_chip_style(kind, true))
+	b.pressed.connect(func() -> void:
+		rank_filter = rank
+		_refresh_cabinet()
+	)
+	return b
+
+
+func _make_keyword_chip(kind: String, kid: String, th: Dictionary) -> Button:
+	var on: bool = keyword_filter == kid
+	var title: String = KW.title_of(kid)
+	var ink: String = UX.ALWAYS
+	match kid:
+		"attack":
+			ink = UX.ATK
+		"block":
+			ink = UX.BLK
+		"hp":
+			ink = UX.HP
+		"spin", "on_spin", "spin_me":
+			ink = UX.SPIN
+		"defeated":
+			ink = UX.VAR
+		"keep":
+			ink = UX.ALWAYS
 		_:
-			return ""
+			ink = UX.ALWAYS
+	var chip_bb: String = UX.chip_bbcode(title, kid, ink, kind == "items", true)
+	## Button can't render BBCode — use a RichTextLabel pill wrapped in a clickable Panel.
+	var wrap := Button.new()
+	wrap.name = "KwChip_%s" % kid
+	wrap.text = ""
+	wrap.toggle_mode = true
+	wrap.button_pressed = on
+	wrap.focus_mode = Control.FOCUS_NONE
+	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	wrap.custom_minimum_size = Vector2(8, 34)
+	var sb := FILTER.filter_chip_style(kind, on)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	wrap.add_theme_stylebox_override("normal", sb)
+	wrap.add_theme_stylebox_override("hover", FILTER.filter_chip_style(kind, true))
+	wrap.add_theme_stylebox_override("pressed", FILTER.filter_chip_style(kind, true))
+	var rtl := RichTextLabel.new()
+	rtl.name = "KwChipLabel"
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rtl.meta_underlined = false
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_rtl(rtl, 16)
+	rtl.text = chip_bb
+	rtl.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	rtl.offset_left = 6
+	rtl.offset_right = -6
+	rtl.offset_top = 4
+	rtl.offset_bottom = -4
+	wrap.add_child(rtl)
+	## Size the button to the chip text.
+	wrap.custom_minimum_size = Vector2(maxi(72, int(title.length() * 11) + 40), 34)
+	wrap.set_meta("keyword_id", kid)
+	wrap.set_meta("cabinet_style", th.id)
+	wrap.pressed.connect(func() -> void:
+		if keyword_filter == kid:
+			keyword_filter = ""
+		else:
+			keyword_filter = kid
+		_refresh_cabinet()
+	)
+	return wrap
+
+
+func _fill_index(kind: String, rows: Array) -> void:
+	_index_cells.clear()
+	if rows.is_empty():
+		var empty := Label.new()
+		empty.text = COPY.text("journal.search.none", "Nothing written here yet.")
+		GAME_FONTS.dress_body(empty, 18)
+		empty.add_theme_color_override("font_color", FILTER.theme_for(kind).muted)
+		_index_host.add_child(empty)
+		return
+	var last_tier := -999
+	var grid: GridContainer = null
+	const COLS := 4
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var t: int = FILTER.tier(row)
+		if t != last_tier:
+			last_tier = t
+			var band_txt: String = FILTER.band_label(kind, t)
+			if band_txt != "":
+				var band := Label.new()
+				band.name = "Band_%d" % t
+				band.text = band_txt
+				GAME_FONTS.dress_body(band, 18, true)
+				band.add_theme_color_override("font_color", FILTER.rank_metal(t))
+				band.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				_index_host.add_child(band)
+			grid = GridContainer.new()
+			grid.name = "Grid_%d" % t
+			grid.columns = COLS
+			grid.add_theme_constant_override("h_separation", 10)
+			grid.add_theme_constant_override("v_separation", 10)
+			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_index_host.add_child(grid)
+		if grid == null:
+			grid = GridContainer.new()
+			grid.columns = COLS
+			grid.add_theme_constant_override("h_separation", 10)
+			grid.add_theme_constant_override("v_separation", 10)
+			_index_host.add_child(grid)
+		var id: String = str(row.get("id", ""))
+		var cell := _make_index_cell(kind, row)
+		grid.add_child(cell)
+		_index_cells[id] = cell
+
+
+func _make_index_cell(kind: String, row: Dictionary) -> PanelContainer:
+	var id: String = str(row.get("id", ""))
+	var t: int = FILTER.tier(row)
+	var selected: bool = id == focus_id
+	var cell := PanelContainer.new()
+	cell.name = "IndexCell_%s" % id
+	cell.custom_minimum_size = Vector2(148, 148)
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.mouse_filter = Control.MOUSE_FILTER_STOP
+	cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	cell.add_theme_stylebox_override("panel", FILTER.style_box(kind, t, selected))
+	cell.set_meta("cabinet_style", FILTER.theme_for(kind).id)
+	cell.set_meta("card_id", id)
+	cell.set_meta("rank", t)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(col)
+	var tex := TextureRect.new()
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.custom_minimum_size = Vector2(96, 96)
+	tex.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if art:
+		if kind == "bestiary" and art.has_method("monster_still"):
+			tex.texture = art.monster_still(id)
+		elif art.has_method("item_tex"):
+			tex.texture = art.item_tex(id)
+	col.add_child(tex)
+	var nm := Label.new()
+	nm.text = FILTER.shown_name(row)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.clip_text = true
+	nm.custom_minimum_size = Vector2(0, 22)
+	GAME_FONTS.dress_card_title(nm, 16)
+	nm.add_theme_color_override("font_color", FILTER.theme_for(kind).ink)
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(nm)
+	var shown: String = FILTER.shown_name(row)
+	cell.mouse_entered.connect(func() -> void:
+		if cabin:
+			cabin.show_hover_tag("", cell, {}, shown)
+	)
+	cell.mouse_exited.connect(func() -> void:
+		if cabin:
+			cabin.hide_hover_tag()
+	)
+	cell.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_jump_to_entry(id)
+			KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
+			_refresh_cabinet()
+	)
+	return cell
+
+
+func _clear_specimen(kind: String) -> void:
+	var th: Dictionary = FILTER.theme_for(kind)
+	_spec_portrait.texture = null
+	_spec_title.text = ""
+	_spec_rank.text = ""
+	_spec_kw.text = ""
+	_spec_meta.text = ""
+	_spec_body.text = COPY.text("journal.search.none", "Nothing written here yet.")
+	_spec_body.add_theme_color_override("default_color", th.muted)
+	_spec_title.add_theme_color_override("font_color", th.ink)
+
+
+func _fill_specimen(kind: String, row: Dictionary) -> void:
+	if row.is_empty():
+		_clear_specimen(kind)
+		return
+	var th: Dictionary = FILTER.theme_for(kind)
+	var id: String = str(row.get("id", ""))
+	var t: int = FILTER.tier(row)
+	var shown: String = FILTER.shown_name(row)
+	_specimen.add_theme_stylebox_override("panel", FILTER.style_box(kind, t, true))
+	_specimen.set_meta("cabinet_style", th.id)
+	_specimen.set_meta("card_id", id)
+	if art:
+		if kind == "bestiary" and art.has_method("monster_still"):
+			_spec_portrait.texture = art.monster_still(id)
+		elif art.has_method("item_tex"):
+			_spec_portrait.texture = art.item_tex(id)
+	_spec_title.text = shown
+	GAME_FONTS.dress_card_title(_spec_title, 34)
+	_spec_title.add_theme_color_override("font_color", th.ink)
+	_spec_rank.text = FILTER.rank_label(kind, t)
+	_spec_rank.add_theme_color_override("font_color", FILTER.rank_metal(t))
+	## Keyword capsule pills (Option B chips) — do not rewrite Spin's ability copy.
+	var kids: Array = FILTER.keywords_in_row(row)
+	var pills: PackedStringArray = PackedStringArray()
+	for kid in kids:
+		var title: String = KW.title_of(str(kid))
+		var ink: String = UX.ALWAYS
+		match str(kid):
+			"attack":
+				ink = UX.ATK
+			"block":
+				ink = UX.BLK
+			"hp":
+				ink = UX.HP
+			"spin", "on_spin", "spin_me":
+				ink = UX.SPIN
+			"defeated":
+				ink = UX.VAR
+			_:
+				ink = UX.ALWAYS
+		pills.append(UX.chip_bbcode(title, str(kid), ink, kind == "items", true))
+	_spec_kw.text = "  ".join(pills)
+	_spec_kw.add_theme_color_override("default_color", th.ink)
+	GAME_FONTS.dress_rtl(_spec_kw, 18)
+	var meta := ""
+	if kind == "bestiary":
+		if cabin:
+			cabin.mark_bestiary_read(id)
+		meta = cabin.monster_record_line(id) if cabin != null and cabin.has_method("monster_record_line") else ""
+	else:
+		meta = cabin.item_record_line(id) if cabin != null and cabin.has_method("item_record_line") else ""
+	_spec_meta.text = meta
+	_spec_meta.add_theme_color_override("font_color", th.muted)
+	## Body: catalog ability + lore — painted keywords, never rewritten.
+	var ability: String = str(row.get("ability", "")).strip_edges()
+	var bits: PackedStringArray = PackedStringArray()
+	if ability != "":
+		bits.append(UX.paint(ability, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), kind == "items"))
+	if kind == "items":
+		var expl: String = str(row.get("explainer", "")).strip_edges()
+		if expl != "":
+			bits.append(UX.paint(expl, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), true))
+		var entry_i: Dictionary = lore.get("items", {}).get(id, {})
+		var lore_i: String = KIT.named(str(entry_i.get("journal", entry_i.get("entry", ""))))
+		if lore_i != "":
+			bits.append("[i]%s[/i]" % lore_i)
+	else:
+		var entry: Dictionary = lore.get("monsters", {}).get(id, {})
+		var lore_txt: String = KIT.named(str(entry.get("entry", "")))
+		if lore_txt != "":
+			bits.append("[i]%s[/i]" % lore_txt)
+	var dw: String = DESIGNED_WITH.journal_line(row)
+	if dw != "":
+		bits.append(dw.replace("[", "[lb]"))
+	_spec_body.bbcode_enabled = true
+	_spec_body.text = "\n\n".join(bits)
+	_spec_body.add_theme_color_override("default_color", th.ink)
+	GAME_FONTS.dress_rtl(_spec_body, 20)
+
+
+func _band_label(kind: String, t: int) -> String:
+	## Kept for older callers / selftests — delegates to FILTER (never "Tier").
+	return FILTER.band_label(kind, t)
 
 
 func _jump_to_entry(card_id: String) -> void:
@@ -708,104 +1161,38 @@ func _jump_to_entry(card_id: String) -> void:
 		if typeof(rows[i]) == TYPE_DICTIONARY and str(rows[i].get("id", "")) == card_id:
 			idx = i
 			break
-	## Pair pages: 0-1, 2-3, …
-	page = int(idx / 2)
+	page = idx
 
 
 func _turn_into_entry() -> void:
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
-	_play_page_flip_juice(true)
-	_play_page_flip(true)
+	_refresh_cabinet()
 
 
 func _refresh_entry_spread() -> void:
-	var kind := "bestiary" if tab == "bestiary" else "items"
-	var rows: Array = shown_rows(kind)
-	if rows.is_empty():
-		mode = "index"
-		_refresh_index()
-		return
-	var spreads: int = maxi(1, int(ceil(float(rows.size()) / 2.0)))
-	page = clampi(page, 0, spreads - 1)
-	var left_i: int = page * 2
-	var right_i: int = left_i + 1
-	_fill_entry_page(true, rows[left_i] if left_i < rows.size() else {})
-	if right_i < rows.size():
-		_fill_entry_page(false, rows[right_i])
-	_footer.text = KIT.fill_text("journal.page", {"n": page + 1, "total": spreads})
+	## Entry mode is now the cabinet specimen — kept for API compat.
+	_refresh_cabinet()
 
 
 func _fill_entry_page(is_left: bool, row: Dictionary) -> void:
+	## Legacy two-up fill kept as a no-op path for old callers; cabinet owns display.
 	if row.is_empty():
 		return
-	var id: String = str(row.get("id", ""))
-	var shown: String = FILTER.shown_name(row)
-	var port: TextureRect = _portrait if is_left else _right_portrait
-	var name_l = _left_name if is_left else _right_name
-	var grade_l = _left_grade if is_left else _right_grade
-	var body: RichTextLabel = _left_body if is_left else _right_body
-	port.visible = true
-	name_l.visible = true
-	grade_l.visible = true
-	body.visible = true
-	if art:
-		if tab == "bestiary" and art.has_method("monster_still"):
-			port.texture = art.monster_still(id)
-		elif art.has_method("item_tex"):
-			port.texture = art.item_tex(id)
-	port.modulate = Color.WHITE
-	name_l.text = shown
-	## Journal card names are key item/monster titles → Crimson Pro Bold serif.
-	GAME_FONTS.dress_card_title(name_l, 28)
-	if tab == "bestiary":
-		if cabin:
-			cabin.mark_bestiary_read(id)
-		grade_l.text = cabin.monster_record_line(id) if cabin != null and cabin.has_method("monster_record_line") else ""
-		var entry: Dictionary = lore.get("monsters", {}).get(id, {})
-		var lore_txt: String = KIT.named(str(entry.get("entry", "")))
-		var ability: String = str(row.get("ability", "")).strip_edges()
-		var bits: PackedStringArray = []
-		if ability != "":
-			bits.append(ability)
-		if lore_txt != "":
-			bits.append("[i]%s[/i]" % lore_txt)
-		var dw: String = DESIGNED_WITH.journal_line(row)
-		if dw != "":
-			bits.append(dw.replace("[", "[lb]"))
-		body.bbcode_enabled = true
-		body.text = "\n\n".join(bits)
-	else:
-		grade_l.text = cabin.item_record_line(id) if cabin != null and cabin.has_method("item_record_line") else ""
-		var ability_i: String = str(row.get("ability", "")).strip_edges()
-		var expl: String = str(row.get("explainer", "")).strip_edges()
-		var entry_i: Dictionary = lore.get("items", {}).get(id, {})
-		var lore_i: String = KIT.named(str(entry_i.get("journal", entry_i.get("entry", ""))))
-		var bits_i: PackedStringArray = []
-		if ability_i != "":
-			bits_i.append(ability_i)
-		if expl != "":
-			bits_i.append(expl)
-		if lore_i != "":
-			bits_i.append("[i]%s[/i]" % lore_i)
-		var dw_i: String = DESIGNED_WITH.journal_line(row)
-		if dw_i != "":
-			bits_i.append(dw_i.replace("[", "[lb]"))
-		body.bbcode_enabled = true
-		body.text = "\n\n".join(bits_i)
+	if is_left:
+		_fill_specimen("bestiary" if tab == "bestiary" else "items", row)
 
 
 func _refresh_friends() -> void:
 	_friends_root.visible = true
 	var list: Array = DESIGNED_WITH.cards(catalog)
-	var soft: String = KIT.MUTED_INK.to_html(false)
-	var title := KIT.raw_label(COPY.text("cabin.hot.designed_with", "Designed with Friends"), 26, KIT.INK)
+	var title = KIT.raw_label(COPY.text("cabin.hot.designed_with", "Designed with Friends"), 26, KIT.INK)
 	title.position = Vector2(8, 4) * PX
 	title.size = Vector2(320, 24) * PX
 	_friends_root.add_child(title)
 	var y: float = 36.0 * PX
 	for kind in ["item", "monster"]:
 		var head := "Items" if kind == "item" else "Monsters"
-		var hlab := KIT.raw_label(head, 20, KIT.MUTED_INK)
+		var hlab = KIT.raw_label(head, 20, KIT.MUTED_INK)
 		hlab.position = Vector2(8 * PX, y)
 		hlab.size = Vector2(320 * PX, 22)
 		_friends_root.add_child(hlab)
@@ -853,7 +1240,7 @@ func _refresh_friends() -> void:
 				elif art.has_method("item_tex"):
 					fig.texture = art.item_tex(id)
 			dome.add_child(fig)
-			var by := KIT.raw_label("by %s" % with_n, 14, KIT.INK)
+			var by = KIT.raw_label("by %s" % with_n, 14, KIT.INK)
 			by.position = Vector2(4 * PX, 62 * PX)
 			by.size = Vector2(64 * PX, 18)
 			by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -876,7 +1263,7 @@ func _refresh_friends() -> void:
 			_friends_root.add_child(dome)
 			y += 96.0 * PX
 		if not any:
-			var empty := KIT.raw_label(COPY.text("cabin.designed_with.empty", "Nothing on these shelves yet."), 16, KIT.MUTED_INK)
+			var empty = KIT.raw_label(COPY.text("cabin.designed_with.empty", "Nothing on these shelves yet."), 16, KIT.MUTED_INK)
 			empty.position = Vector2(16 * PX, y)
 			empty.size = Vector2(300 * PX, 40)
 			_friends_root.add_child(empty)
@@ -968,6 +1355,8 @@ func outings_right_text() -> String:
 
 
 func _on_book(ev: InputEvent) -> void:
+	if _uses_cabinet():
+		return
 	if ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_turn(-1 if not _scroll_inverted() else 1)
@@ -991,9 +1380,7 @@ func _page_text(pos: Vector2, sz: Vector2, px: int) -> RichTextLabel:
 	l.size = sz
 	l.visible = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("normal_font_size", px)
-	l.add_theme_font_size_override("bold_font_size", px)
-	l.add_theme_font_size_override("italics_font_size", px)
+	GAME_FONTS.dress_rtl(l, px)
 	l.add_theme_color_override("default_color", KIT.INK)
 	l.add_theme_constant_override("line_separation", 4)
 	add_child(l)
@@ -1007,8 +1394,22 @@ func _scroll_inverted() -> bool:
 func _turn(delta: int) -> void:
 	if tab == "memories" or tab == "friends" or _turning:
 		return
-	if tab in ["bestiary", "items"] and mode == "index":
-		## Index is a single scrollable page — wheel does nothing unless entry.
+	if _uses_cabinet():
+		## Step the selected specimen through the filtered index.
+		var kind := "bestiary" if tab == "bestiary" else "items"
+		var rows: Array = shown_rows(kind)
+		if rows.is_empty():
+			return
+		var idx := 0
+		for i in rows.size():
+			if str(rows[i].get("id", "")) == focus_id:
+				idx = i
+				break
+		idx = clampi(idx + delta, 0, rows.size() - 1)
+		focus_id = str(rows[idx].get("id", ""))
+		page = idx
+		KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
+		_refresh_cabinet()
 		return
 	page += delta
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
@@ -1018,7 +1419,6 @@ func _turn(delta: int) -> void:
 
 func _play_page_flip_juice(right_to_left: bool) -> void:
 	_turning = true
-	var half: Control = _right_body if right_to_left and _right_body is Control else _book
 	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
 		var tw_rm := JuiceUi.process_tween(self)
 		if tw_rm != null:
@@ -1032,9 +1432,6 @@ func _play_page_flip_juice(right_to_left: bool) -> void:
 			_refresh()
 			_turning = false
 		return
-	var spine_x: float = 0.0 if not right_to_left else half.size.x
-	if half is Control:
-		(half as Control).pivot_offset = Vector2(spine_x if half == _book else 0.0, half.size.y * 0.5)
 	var shade := ColorRect.new()
 	shade.name = "PageShade"
 	shade.color = Color(0.1, 0.08, 0.06, 0.25)
@@ -1049,7 +1446,6 @@ func _play_page_flip_juice(right_to_left: bool) -> void:
 		_turning = false
 		shade.queue_free()
 		return
-	## Animate book modulate (half scale.x on RichTextLabel is unreliable).
 	tw.tween_property(_book, "modulate:a", 0.55, 0.08)
 	tw.tween_callback(func() -> void:
 		_refresh()
@@ -1085,7 +1481,30 @@ func _play_page_flip(right_to_left: bool) -> void:
 func handle_page(delta: int) -> bool:
 	if not visible or tab == "memories" or tab == "friends":
 		return false
-	if tab in ["bestiary", "items"] and mode == "index":
-		return false
 	_turn(delta)
 	return true
+
+
+## Layout helpers for selftests — bounds after process/resize frames.
+func cabinet_rect() -> Rect2:
+	if _cabinet == null:
+		return Rect2()
+	return Rect2(_cabinet.position, _cabinet.size)
+
+
+func specimen_rect() -> Rect2:
+	if _specimen == null:
+		return Rect2()
+	return Rect2(_specimen.global_position, _specimen.size)
+
+
+func index_scroll_rect() -> Rect2:
+	if _index_scroll == null:
+		return Rect2()
+	return Rect2(_index_scroll.global_position, _index_scroll.size)
+
+
+func cabinet_style_id() -> String:
+	if _cabinet == null:
+		return ""
+	return str(_cabinet.get_meta("cabinet_style", ""))

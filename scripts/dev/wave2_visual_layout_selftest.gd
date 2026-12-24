@@ -103,21 +103,23 @@ func _check_will_seal_vs_sign() -> void:
 
 func _check_journal_index_gutter_and_tabs() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/cabin/journal_overlay.gd")
-	_check("journal index uses per-page cols", src.find("cols_per_page") >= 0)
-	_check("journal index skips gutter", src.find("right_x0") >= 0 and src.find("on_right") >= 0)
-	_check("journal tabs tuck inside viewport", src.find("TAB_X_NATIVE") >= 0)
+	## Apothecary / Cabinet Index (Visual Picker Option B): master-detail, not book gutter.
+	_check("journal uses CabinetIndex", src.find("CabinetIndex") >= 0)
+	_check("journal keeps IndexGrid name for friends layout", src.find('name = "IndexGrid"') >= 0)
+	_check("journal tabs tuck inside viewport", src.find("TAB_HIT_NATIVE") >= 0 and src.find("CAB_SIZE") >= 0)
 	_check("friends tab is TextureButton-sized", src.find('art_stem: String = "will" if t == "friends"') >= 0
 		or src.find('if t == "friends"') >= 0 and src.find("TextureButton") >= 0)
-	## Layout math: 3 cells × 46 + gaps fit in 166 native page width (pad 6).
-	var cell := 46.0
-	var gap := 6.0
-	var pad := 6.0
-	var need := pad + 3.0 * cell + 2.0 * gap + pad
-	_check("3 index cells fit left page width 166", need <= 166.0, "need=%s" % need)
-	## Tab right edge: book origin 20 + (352-4) + 28 = 396 native → 1584 px < 1680−24.
-	var tab_right_native: float = 20.0 + (352.0 - 4.0) + 28.0
-	_check("friends/tab right edge inside 1680", tab_right_native * 4.0 <= VIEW.x - 24.0,
-		"right_px=%s" % (tab_right_native * 4.0))
+	## Cabinet fits in 1680×1040 with margin (CAB_POS 72,48 + CAB_SIZE 1480×920).
+	var cab_pos := Vector2(72, 48)
+	var cab_size := Vector2(1480, 920)
+	_check("cabinet fits 1680×1040",
+		cab_pos.x + cab_size.x <= VIEW.x - 24.0 and cab_pos.y + cab_size.y <= VIEW.y - 24.0,
+		"right=%s bottom=%s" % [cab_pos.x + cab_size.x, cab_pos.y + cab_size.y])
+	## Tabs sit on the cabinet's right edge with TAB_HIT 28×4 = 112px; stay inside VIEW−8.
+	var tab_right: float = cab_pos.x + cab_size.x - 8.0 + 28.0 * 4.0
+	_check("friends/tab right edge inside 1680", tab_right <= VIEW.x - 8.0,
+		"right_px=%s" % tab_right)
+	_check("distinct item/monster styles wired", src.find("cabinet_style") >= 0 and src.find("theme_for") >= 0)
 
 
 func _check_pause_five_and_editor_chrome() -> void:
