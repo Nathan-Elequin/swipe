@@ -1,8 +1,7 @@
 extends SceneTree
-## Source lock: Oligarch Wealth Tax using Catapult must end the fight the same
-## way a player Catapult does — fill holes and auto-spin. Nested auto-spin
-## while `_auto_spin_lock` is held used to leave Adventure on Ready with no
-## Spin button.
+## Source lock: Wealth Tax no longer force-uses items (Dec 24 2026 Petrify rework).
+## Keep the auto-spin-after-holes helpers that Catapult / hole-fill still need, and
+## assert Oligarch On Spin is petrify (not `_use_item`).
 ## Run: godot --headless --path . --script res://scripts/dev/oligarch_catapult_autospin_selftest.gd
 
 const OK_MARK := "OLIGARCH_CATAPULT_AUTOSPIN_OK"
@@ -38,23 +37,19 @@ func _run() -> void:
 		src.find("if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_mark_busy():") >= 0
 	) or failed
 
-	var olig_i: int = src.find("await _apply_oligarch_on_spin(spin_token)")
-	if olig_i < 0:
-		olig_i = src.find("await _apply_oligarch_on_spin()")
-	failed = _check(failed, "oligarch on spin exists", olig_i >= 0) or failed
 	failed = _check(
 		failed,
 		"oligarch call passes spin_token",
 		src.find("await _apply_oligarch_on_spin(spin_token)") >= 0
 	) or failed
-	if olig_i >= 0:
-		var after: String = src.substr(olig_i, 900)
-		failed = _check(
-			failed,
-			"oligarch catapult unlocks when fight ended",
-			after.find("if phase != \"fighting\"") >= 0
-			and after.find("await _unlock_if_fighting()") >= 0
-		) or failed
+
+	var olig := _fn_body(src, "func _apply_oligarch_on_spin")
+	failed = _check(
+		failed,
+		"oligarch on spin petrifies (no force-use)",
+		olig.find("Oligarch petrifies") >= 0
+		and olig.find("await _use_item(") < 0
+	) or failed
 
 	failed = _check(
 		failed,
@@ -70,6 +65,17 @@ func _run() -> void:
 	else:
 		print(OK_MARK)
 		quit(0)
+
+
+func _fn_body(src: String, header: String) -> String:
+	var at := src.find(header)
+	if at < 0:
+		return ""
+	var rest := src.substr(at)
+	var next := rest.find("\nfunc ", 1)
+	if next < 0:
+		return rest
+	return rest.substr(0, next)
 
 
 func _check(failed: bool, name: String, ok: bool) -> bool:

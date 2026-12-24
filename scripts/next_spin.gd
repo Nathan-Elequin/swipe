@@ -16,8 +16,6 @@ const POTION := "healing_potion"
 const PACEMAKER := "pacemaker"
 ## Monsters that act on every Spin from any seat.
 const SEAT_IDS: Array[String] = ["speed_demon", "plague_doctor", "spider_queen", "oligarch"]
-## Never picked by Oligarch.
-const NEVER_FORCED := "tithe_lantern"
 ## What the potion heals when it saves you.
 const POTION_HP := 4
 
@@ -74,7 +72,7 @@ static func hand_uids(hotbar: Array, card_id: String) -> Array:
 ##   seats: Dictionary   card id -> seats, for each of SEAT_IDS that is alive and not silenced
 ##   poison_gain: int    Poison handed to you on this Spin (Speed Demon, Plague Doctor); it bites on the Spin after
 ##   eggs: int           Spider Eggs handed to you
-##   forced: bool        Oligarch will play one of your items
+##   forced: bool        Oligarch will Petrify lower-rarity items (key kept for strip copy)
 ## Leave hp at 0 when only the marks are wanted; lethal is then always false.
 static func facts(wheel: Array, hotbar: Array, player_poison: int, moves_left: int, hp: int = 0, hp_max: int = 6) -> Dictionary:
 	var poison: int = maxi(0, player_poison)
@@ -91,13 +89,11 @@ static func facts(wheel: Array, hotbar: Array, player_poison: int, moves_left: i
 		gain += moves
 		moves += 2
 	gain += (seats.get("plague_doctor", []) as Array).size()
-	var playable: int = 0
+	var hand_items: int = 0
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
 			continue
-		if str(it.get("card_id", "")) == NEVER_FORCED:
-			continue
-		playable += 1
+		hand_items += 1
 	## Same order as the Spin itself: Poison first, then each Scroll.
 	var hits: Array = []
 	if poison > 0:
@@ -130,7 +126,7 @@ static func facts(wheel: Array, hotbar: Array, player_poison: int, moves_left: i
 		"seats": seats,
 		"poison_gain": gain,
 		"eggs": (seats.get("spider_queen", []) as Array).size(),
-		"forced": seats.has("oligarch") and playable > 0,
+		"forced": seats.has("oligarch") and hand_items > 0,
 	}
 
 

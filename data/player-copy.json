@@ -1644,8 +1644,8 @@
 			"cat": "Cues",
 			"draft": true,
 			"key": "next_spin.forced",
-			"text": "{name} plays an item",
-			"where": "Next Spin strip: Oligarch will use one of your items"
+			"text": "{name} petrifies lower-rarity items",
+			"where": "Next Spin strip: Oligarch will Petrify lower-rarity items"
 		},
 		{
 			"cat": "Cues",
