@@ -112,13 +112,9 @@ func _check_picker(rows: Array, failed: bool) -> bool:
 		if card == null:
 			continue
 		var vig: TextureRect = card.find_child("Vignette", true, false) as TextureRect
-		## Batch 4 B1-20: Shadow Abyss skips the painted vignette (duplicate skeleton arms).
-		if id == "big":
-			failed = _check(rows, failed, "card.big.vignette", vig == null, "expected no vignette") or failed
-		else:
-			failed = _check(rows, failed, "card.%s.vignette" % id, vig != null, "") or failed
-			if vig == null:
-				continue
+		## All three goals use the same 400×224 framed vignette (Abyss is skeleton-free).
+		failed = _check(rows, failed, "card.%s.vignette" % id, vig != null, "") or failed
+		if vig != null:
 			failed = _check(rows, failed, "card.%s.size" % id, vig.size == Vector2(400, 224), str(vig.size)) or failed
 			failed = _check(rows, failed, "card.%s.x" % id, vig.position.x >= 16.0 and vig.position.x <= 24.0, str(vig.position.x)) or failed
 			var bottom: float = vig.position.y + vig.size.y
@@ -139,7 +135,112 @@ func _check_picker(rows: Array, failed: bool) -> bool:
 		failed = _check(rows, failed, "card.%s.presenter" % id, card.find_child("Presenter", true, false) != null, "") or failed
 		failed = _check(rows, failed, "card.%s.goalmark" % id, card.find_child("GoalMark", true, false) != null, "") or failed
 		failed = _check(rows, failed, "card.%s.pick" % id, card.find_child("Pick", true, false) != null, "") or failed
+	## Layout: wrapped titles never clip horizontally; title / body / Pick never overlap.
+	failed = await _check_title_layout(rows, failed, picker) or failed
 	picker.queue_free()
+	return failed
+
+
+func _check_title_layout(rows: Array, failed: bool, picker: ColorRect) -> bool:
+	## Let labels settle sizes after text + autowrap.
+	await process_frame
+	await process_frame
+	for c in picker.get_children():
+		if not (c is PanelContainer):
+			continue
+		var card: PanelContainer = c as PanelContainer
+		var id := str(card.get_meta("id", ""))
+		var title_l: Label = card.find_child("Title", true, false) as Label
+		var biome_l: Label = card.find_child("Biome", true, false) as Label
+		var goal_l: Label = card.find_child("Goal", true, false) as Label
+		var face_l: Label = card.find_child("Line", true, false) as Label
+		var pick_b: Button = card.find_child("Pick", true, false) as Button
+		failed = _check(rows, failed, "layout.%s.title_exists" % id, title_l != null, "") or failed
+		if title_l == null:
+			continue
+		failed = _check(rows, failed, "layout.%s.title_wrap" % id,
+			title_l.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART
+			and title_l.custom_minimum_size.y >= 60.0,
+			"mode=%s min_h=%.0f" % [title_l.autowrap_mode, title_l.custom_minimum_size.y]) or failed
+		## No horizontal clipping: wrapped text fits the 380px label box.
+		var font: Font = title_l.get_theme_font("font")
+		var px: int = title_l.get_theme_font_size("font_size")
+		var box_w: float = maxf(title_l.size.x, title_l.custom_minimum_size.x)
+		var tw: float = font.get_multiline_string_size(
+			title_l.text, HORIZONTAL_ALIGNMENT_LEFT, box_w, px
+		).x if font != null else 0.0
+		failed = _check(rows, failed, "layout.%s.title_no_hclip" % id,
+			tw <= box_w + 1.0 and box_w >= 380.0,
+			"tw=%.1f box=%.1f" % [tw, box_w]) or failed
+		## Stack order from authoring constants (Labels may report a taller size.y after wrap).
+		var title_end: float = title_l.position.y + PICKER.TITLE_H
+		if biome_l:
+			failed = _check(rows, failed, "layout.%s.title_above_biome" % id,
+				title_end <= biome_l.position.y + 1.0,
+				"title_end=%.0f biome=%.0f" % [title_end, biome_l.position.y]) or failed
+			failed = _check(rows, failed, "layout.%s.biome_y" % id,
+				is_equal_approx(biome_l.position.y, PICKER.BIOME_Y),
+				"y=%.0f" % biome_l.position.y) or failed
+		if goal_l and biome_l:
+			var biome_end: float = biome_l.position.y + PICKER.BIOME_H
+			failed = _check(rows, failed, "layout.%s.biome_above_goal" % id,
+				biome_end <= goal_l.position.y + 1.0,
+				"biome_end=%.0f goal=%.0f" % [biome_end, goal_l.position.y]) or failed
+		if face_l and goal_l:
+			var goal_end: float = goal_l.position.y + PICKER.GOAL_H
+			failed = _check(rows, failed, "layout.%s.goal_above_face" % id,
+				goal_end <= face_l.position.y + 2.0,
+				"goal_end=%.0f face=%.0f" % [goal_end, face_l.position.y]) or failed
+		if pick_b and face_l:
+			var face_end: float = face_l.position.y + PICKER.FACE_H
+			failed = _check(rows, failed, "layout.%s.face_above_pick" % id,
+				face_end <= pick_b.position.y + 2.0,
+				"face_end=%.0f pick=%.0f" % [face_end, pick_b.position.y]) or failed
+			failed = _check(rows, failed, "layout.%s.pick_in_card" % id,
+				pick_b.position.y + 56.0 <= PICKER.CARD_SIZE.y + 1.0,
+				"pick_end=%.0f card_h=%.0f" % [pick_b.position.y + 56.0, PICKER.CARD_SIZE.y]) or failed
+		## Verdant / Crystal keep a crisp 17px face line; Abyss sizes its own width.
+		if face_l and (id == "quick" or id == "deeper"):
+			var face_px: int = face_l.get_theme_font_size("font_size")
+			failed = _check(rows, failed, "layout.%s.face_17" % id, face_px >= 17, "px=%d" % face_px) or failed
+	## Go-deeper badges: Current on active, Done on reached-but-not-current.
+	picker.open_picker("upgrade", 1, {"quick": true, "deeper": false, "big": false})
+	await process_frame
+	await process_frame
+	for c in picker.get_children():
+		if not (c is PanelContainer):
+			continue
+		var card2: PanelContainer = c as PanelContainer
+		var id2 := str(card2.get_meta("id", ""))
+		var badge: Label = card2.find_child("ProgressBadge", true, false) as Label
+		failed = _check(rows, failed, "badge.%s.exists" % id2, badge != null, "") or failed
+		if badge == null:
+			continue
+		if id2 == "quick":
+			## Active commitment (tier 1) shows Current even when dimmed for upgrade.
+			failed = _check(rows, failed, "badge.quick.current",
+				badge.visible and badge.text.find("Current") >= 0, badge.text) or failed
+		elif id2 == "deeper":
+			## Not reached and not current — badge hidden.
+			failed = _check(rows, failed, "badge.deeper.hidden", not badge.visible, badge.text) or failed
+	## Reached-but-not-current shows Done; active shows Current.
+	picker.open_picker("upgrade", 2, {"quick": true, "deeper": true, "big": false})
+	await process_frame
+	await process_frame
+	for c in picker.get_children():
+		if not (c is PanelContainer):
+			continue
+		var card3: PanelContainer = c as PanelContainer
+		var id3 := str(card3.get_meta("id", ""))
+		var badge2: Label = card3.find_child("ProgressBadge", true, false) as Label
+		if id3 == "quick":
+			failed = _check(rows, failed, "badge.quick.done",
+				badge2 != null and badge2.visible and badge2.text.find("Done") >= 0,
+				badge2.text if badge2 else "") or failed
+		elif id3 == "deeper":
+			failed = _check(rows, failed, "badge.deeper.current",
+				badge2 != null and badge2.visible and badge2.text.find("Current") >= 0,
+				badge2.text if badge2 else "") or failed
 	return failed
 
 

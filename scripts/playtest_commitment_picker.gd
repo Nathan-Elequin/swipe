@@ -29,16 +29,25 @@ const COL_INK := Color("3a2414")
 
 ## Card box at the 1680x1040 base size. The face holds, top to bottom: picture,
 ## goal ring, title, area name, goal and time, the designer's line, Pick.
-const CARD_SIZE := Vector2(440, 714)
+## +12 px taller so 2-line titles + a 112 px face band still clear Pick.
+const CARD_SIZE := Vector2(440, 726)
 const CARD_TOP := 180.0
-## The designer's line sits in this band on every card face.
-const FACE_Y := 528.0
-const FACE_H := 104.0
+## Title may wrap to 2 lines (Crystal / Abyss "Defeat the shadow…" copy).
+## Pulled up under the goal ring so the face band can stay tall enough for 17 px.
+const TITLE_Y := 368.0
+const TITLE_H := 88.0
+const BIOME_Y := 458.0
+const BIOME_H := 28.0
+const GOAL_Y := 488.0
+const GOAL_H := 48.0
+## Face band ≥110 px so Verdant / Crystal keep a 17 px designer line.
+const FACE_Y := 538.0
+const FACE_H := 112.0
 const FACE_W := 380.0
 ## The Abyss card keeps its line beside the mystery card, so it is narrower.
 const PRIZE_TEXT_X := 108.0
 const PRIZE_TEXT_W := 298.0
-## Largest first. The line drops a size until it fits the band.
+## Largest first. Each card sizes its own line independently.
 const FACE_SIZES: Array[int] = [17, 16, 15, 14]
 ## Footer under the cards: Back (left) + play-data notice (right).
 ## Gap clears the Pick row and the brief press bounce (+4px).
@@ -353,23 +362,18 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	root.add_child(art)
 
 	## Native 200×112 vignette shown at 2× = 400×224; side margin 20 px; bottom ≤ y 240.
-	## Shadow Abyss (big): skip the painted vignette — it baked skeleton arms behind the
-	## live Lich presenter (Batch 4 B1-20). Splash + presenter alone stay clean.
+	## Shadow Abyss uses the same framed plate as Verdant / Crystal (skeleton-free scene).
 	var vid := str(spec.get("id", "quick"))
-	if vid == "big":
-		art.modulate = Color(0.28, 0.24, 0.32, 1.0)
-		art.position = Vector2(-120, -40)
-	else:
-		var vignette := TextureRect.new()
-		vignette.name = "Vignette"
-		vignette.texture = _tex("res://assets/ui/title/picker/card_vignette_%s.png" % vid)
-		vignette.texture_filter = TEXTURE_FILTER_LINEAR  # art batch 4: 800x448 painted vignettes shown at half size
-		vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		vignette.stretch_mode = TextureRect.STRETCH_SCALE
-		vignette.position = Vector2(20, 12)
-		vignette.size = Vector2(400, 224)
-		vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(vignette)
+	var vignette := TextureRect.new()
+	vignette.name = "Vignette"
+	vignette.texture = _tex("res://assets/ui/title/picker/card_vignette_%s.png" % vid)
+	vignette.texture_filter = TEXTURE_FILTER_LINEAR  # art batch 4: 800x448 painted vignettes shown at half size
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.position = Vector2(20, 12)
+	vignette.size = Vector2(400, 224)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vignette)
 
 	var fade := TextureRect.new()
 	fade.name = "Fade"
@@ -418,8 +422,12 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var title := Label.new()
 	title.name = "Title"
-	title.position = Vector2(30, 386)
-	title.size = Vector2(380, 40)
+	title.position = Vector2(30, TITLE_Y)
+	title.custom_minimum_size = Vector2(380, TITLE_H)
+	title.size = Vector2(380, TITLE_H)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.max_lines_visible = 2
+	title.clip_text = false
 	title.add_theme_font_override("font", _font(FONT_TITLE))
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", COL_TITLE)
@@ -428,8 +436,9 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var biome := Label.new()
 	biome.name = "Biome"
-	biome.position = Vector2(30, 432)
-	biome.size = Vector2(380, 28)
+	biome.position = Vector2(30, BIOME_Y)
+	biome.custom_minimum_size = Vector2(380, BIOME_H)
+	biome.size = Vector2(380, BIOME_H)
 	biome.add_theme_font_override("font", _font(FONT_SEMI))
 	biome.add_theme_font_size_override("font_size", 21)
 	biome.add_theme_color_override("font_color", COL_BODY)
@@ -440,8 +449,9 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	## Extra height so Crystal / Abyss time lines never collide (Batch 4 B1-20).
 	var goal := Label.new()
 	goal.name = "Goal"
-	goal.position = Vector2(30, 464)
-	goal.size = Vector2(380, 56)
+	goal.position = Vector2(30, GOAL_Y)
+	goal.custom_minimum_size = Vector2(380, GOAL_H)
+	goal.size = Vector2(380, GOAL_H)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.max_lines_visible = 2
 	goal.add_theme_font_override("font", _font(FONT_REG))
@@ -449,6 +459,22 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	goal.add_theme_color_override("font_color", COL_MUTED)
 	goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(goal)
+
+	## Go-deeper progress: "✓ Done" on completed cards, "Current" on the active one.
+	## Top-right of the vignette so it never hits title / face line / Pick.
+	var badge := Label.new()
+	badge.name = "ProgressBadge"
+	badge.position = Vector2(220, 18.0)
+	badge.size = Vector2(190, 28)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge.add_theme_font_override("font", _font(FONT_SEMI))
+	badge.add_theme_font_size_override("font_size", 18)
+	badge.add_theme_color_override("font_color", Color("8DCB8D"))
+	badge.add_theme_color_override("font_outline_color", COL_BG)
+	badge.add_theme_constant_override("outline_size", 3)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.visible = false
+	root.add_child(badge)
 	## The Abyss card shows what is in it for the player: a framed prize with a
 	## mystery card, and the line beside it. The other two print the line plain.
 	var has_prize: bool = int(spec.get("tier", 0)) == C.TIER_BIG
@@ -471,6 +497,7 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var pick := KIT.choice_tag(str(spec.get("pick_key", "picker.pick.quick")), Vector2(88, 14))
 	pick.name = "Pick"
+	## FACE_Y(538)+FACE_H(112)+12 = 662; tag is 56 px tall → ends at 718 inside 726.
 	pick.position = Vector2(44, FACE_Y + FACE_H + 12.0)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
@@ -599,8 +626,7 @@ func _refresh_cards() -> void:
 		_back.visible = _upgrade
 	if _notice:
 		_notice.text = play_data_notice_text()
-	## One size for all three lines: the biggest that fits the longest of them.
-	var face_px: int = FACE_SIZES[0]
+	## Each card sizes its designer line on its own width (Abyss is narrower).
 	for i in range(_card_nodes.size()):
 		var card: PanelContainer = _card_nodes[i]
 		var spec: Dictionary = _cards[i]
@@ -611,6 +637,7 @@ func _refresh_cards() -> void:
 		var goal_l: Label = card.find_child("Goal", true, false) as Label
 		var line_l: Label = card.find_child("Line", true, false) as Label
 		var pick_b: Button = card.find_child("Pick", true, false) as Button
+		var badge_l: Label = card.find_child("ProgressBadge", true, false) as Label
 		var title_txt := COPY.text(str(spec.get("title_key", "")), "")
 		var bk := "biome.name.%s" % str(spec.get("slug", "verdant"))
 		var biome_txt := COPY.text(bk, "")
@@ -627,18 +654,40 @@ func _refresh_cards() -> void:
 		if line_l:
 			line_l.text = line_txt
 			var face_w: float = float(line_l.get_meta("face_w", FACE_W))
-			face_px = mini(face_px, face_font_size(_font(FONT_REG), line_txt, face_w, FACE_H))
+			var face_px: int = face_font_size(_font(FONT_REG), line_txt, face_w, FACE_H)
+			line_l.add_theme_font_size_override("font_size", face_px)
 		if pick_b:
 			pick_b.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
 			pick_b.disabled = not enabled
+		if badge_l:
+			_paint_progress_badge(badge_l, str(spec.get("id", "")), tier)
 		card.modulate = Color.WHITE if enabled else COL_DIM
 		card.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
-	for card in _card_nodes:
-		var face_l: Label = card.find_child("Line", true, false) as Label
-		if face_l:
-			face_l.add_theme_font_size_override("font_size", face_px)
 	_paint_focus()
+
+
+## Go-deeper mode: mark completed cards and the one the player is on.
+func _paint_progress_badge(badge: Label, id: String, tier: int) -> void:
+	if badge == null:
+		return
+	if not _upgrade:
+		badge.visible = false
+		badge.text = ""
+		return
+	var is_current: bool = tier == _current_tier and _current_tier > C.TIER_NONE
+	var is_done: bool = bool(_reached.get(id, false))
+	if is_current:
+		badge.text = COPY.text("playtest.tier.current_mark", "Current")
+		badge.add_theme_color_override("font_color", COL_TITLE)
+		badge.visible = true
+	elif is_done:
+		badge.text = COPY.text("playtest.tier.done_check", "✓ Done")
+		badge.add_theme_color_override("font_color", Color("8DCB8D"))
+		badge.visible = true
+	else:
+		badge.visible = false
+		badge.text = ""
 
 
 func _tier_enabled(tier: int) -> bool:
