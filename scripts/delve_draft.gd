@@ -1,5 +1,6 @@
 extends PanelContainer
-## Pick-one-of-two. Sits to the right of the wheel. Does not dim the board.
+## Pick-one-of-two relic slabs (Visual Picker Option A, 2026-12-24).
+## Compact floating side-by-side cards. Does not dim the board. Never moves the wheel.
 
 signal chosen(uid: int)
 signal hovered_item(it: Dictionary, card: Control)
@@ -38,10 +39,11 @@ func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = false
 	z_index = 20
-	custom_minimum_size = Vector2(508, 0)
+	## Compact floating host — cards carry rarity framing; panel is a soft dock only.
+	custom_minimum_size = Vector2(420, 0)
 	_skin_panel(1)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	add_child(col)
 	_title = FitLabelBox.make()
@@ -79,7 +81,7 @@ func setup() -> void:
 	col.add_child(_final)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_theme_constant_override("separation", 10)
+	_row.add_theme_constant_override("separation", 14)
 	col.add_child(_row)
 	_pips = HBoxContainer.new()
 	_pips.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -543,22 +545,23 @@ func _metal(tier: int) -> Color:
 
 
 func _skin_panel(tier: int) -> void:
+	## Shared rarity framing (Common copper / Uncommon silver / Rare gold). Cards hold the
+	## crisp metal rims; this host stays a soft floating dock so the board stays readable.
 	var metal: Color = _metal(tier)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1a1410f2")
-	sb.border_color = metal
+	sb.bg_color = Color(0.08, 0.05, 0.03, 0.42)
+	sb.border_color = Color(metal.r, metal.g, metal.b, 0.55)
 	var breath: float = 0.5 + 0.5 * sin(_aura_t * 2.4)
-	sb.set_border_width_all(3)
-	## Rounded corners so the rank glow wraps the box softly instead of in hard squares.
-	sb.set_corner_radius_all(12)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
 	sb.anti_aliasing = true
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 12
-	sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.34 + breath * 0.22)
-	sb.shadow_size = 14 + int(breath * 8.0)
-	sb.shadow_offset = Vector2.ZERO
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.22 + breath * 0.18)
+	sb.shadow_size = 10 + int(breath * 6.0)
+	sb.shadow_offset = Vector2(0, 4)
 	add_theme_stylebox_override("panel", sb)
 	if _row:
 		for c in _row.get_children():

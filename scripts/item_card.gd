@@ -28,6 +28,14 @@ const SHOW_W := 236.0
 ## Draft / soup pick plates: tall enough for the longest catalog Ability lines
 ## (keyword icons + wrap) at 1680×1040 without clipping past the gold rim.
 const SHOW_H := 400.0
+## Pick-2 relic slabs (Visual Picker Option A, 2026-12-24): compact floating cards.
+## Art → Crimson title → hotbar glyph row → Shift explainer. Never the word "Tier".
+const RELIC_W := 200.0
+const RELIC_H := 280.0
+const RELIC_ICON := 64.0
+const RELIC_TITLE_H := 36.0
+const RELIC_FACE_H := 50.0
+const RELIC_BODY_W := 176.0
 ## Idle stack retune (2026-11-02 Nathan F5 after #297). On the hotbar plate:
 ## title ~+50% vs post-#297 idle (font 14→21, title_h 16→24), sprite stays 58
 ## but nudged lower (IDLE_SPRITE_NUDGE) to close the gap above effect icons,
@@ -103,6 +111,8 @@ var _style_wait: float = 0.0
 var _rim_glow: bool = true
 var _hot: bool = false
 var _showcase: bool = false
+## Pick-2 / soup draft: compact floating relic slab (Option A). Gate/Will showcase stays classic.
+var _relic_slab: bool = false
 ## When false, mouse enter/exit still emit hovered/unhovered + style, but do not
 ## tween scale (pack screen cells clip; lift would spill into neighbours).
 var _hover_lift: bool = true
@@ -1413,18 +1423,41 @@ func _ignore_mouse_tree(n: Node) -> void:
 		_ignore_mouse_tree(c)
 
 
+func set_relic_slab(on: bool) -> void:
+	## Pick-2 / soup only. Turns on compact floating slab anatomy (see set_showcase).
+	_relic_slab = on
+	set_showcase(on)
+
+
+func is_relic_slab() -> bool:
+	return _relic_slab and _showcase
+
+
 func set_showcase(on: bool) -> void:
 	_showcase = on
+	if not on:
+		_relic_slab = false
 	if _rank_pips != null:
 		_sync_rank_pips()
 	_pass_swipe = on
-	custom_minimum_size = Vector2(SHOW_W, SHOW_H) if on else Vector2(CARD_W, CARD_H)
+	var slab: bool = on and _relic_slab
+	var plate_w: float = RELIC_W if slab else SHOW_W
+	var plate_h: float = RELIC_H if slab else SHOW_H
+	var body_w: float = RELIC_BODY_W if slab else 196.0
+	custom_minimum_size = Vector2(plate_w, plate_h) if on else Vector2(CARD_W, CARD_H)
 	if _title:
-		_title.max_font_size = 22 if on else IDLE_TITLE_FONT_MAX
+		_title.max_font_size = 20 if slab else (22 if on else IDLE_TITLE_FONT_MAX)
 		_title.min_font_size = 12 if on else IDLE_TITLE_FONT_MIN
-		_title.custom_minimum_size = Vector2(196 if on else CARD_W - 14.0, 48 if on else IDLE_TITLE_H)
+		_title.custom_minimum_size = Vector2(
+			body_w if on else CARD_W - 14.0,
+			RELIC_TITLE_H if slab else (48.0 if on else IDLE_TITLE_H)
+		)
 		_title.max_lines = 2
-		_title.fit()
+		## Key item titles on relic slabs use Crimson Pro Bold; hotbar / classic stay theme Nunito.
+		if _title.has_method("set_card_title_face"):
+			_title.set_card_title_face(slab, 20 if slab else 22)
+		else:
+			_title.fit()
 	## Hide the idle-only sprite nudge in showcase; restore it when back to hotbar.
 	if _col != null:
 		var nudge_n: Node = _col.get_node_or_null("SpriteNudge")
@@ -1434,16 +1467,28 @@ func set_showcase(on: bool) -> void:
 	if _rank:
 		_rank.visible = false
 		_rank.add_theme_font_size_override("font_size", 15 if on else 12)
-		_rank.custom_minimum_size = Vector2(196 if on else CARD_W - 14.0, 0)
+		_rank.custom_minimum_size = Vector2(body_w if on else CARD_W - 14.0, 0)
 	if _icon:
-		_icon.custom_minimum_size = Vector2(128, 128) if on else _idle_icon_size()
+		_icon.custom_minimum_size = (
+			Vector2(RELIC_ICON, RELIC_ICON) if slab
+			else (Vector2(128, 128) if on else _idle_icon_size())
+		)
 	if _num_host:
-		_num_host.custom_minimum_size = Vector2(196, 58) if on else Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H)
+		_num_host.custom_minimum_size = (
+			Vector2(body_w, RELIC_FACE_H) if slab
+			else (Vector2(196, 58) if on else Vector2(CARD_W - 14.0, IDLE_FACE_HOST_MIN_H))
+		)
 		_num_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER if on else Control.SIZE_EXPAND_FILL
 	if _col != null:
 		_col.alignment = BoxContainer.ALIGNMENT_CENTER if on else BoxContainer.ALIGNMENT_BEGIN
+		if slab:
+			## Relic anatomy: art → title → hotbar icons → Shift explainer.
+			_order_relic_slab_col()
+		elif on:
+			_order_classic_showcase_col()
 	if _face != null and _face.has_method("set_offer_mode"):
-		_face.set_offer_mode(on)
+		## Relic slabs use the exact hotbar compact icon row (not offer 48px).
+		_face.set_offer_mode(on and not slab)
 		## Rebuild so hotbar 43px vs offer 48px sticks after a mode flip.
 		if not _glyph_rows.is_empty() and _face.has_method("set_rows"):
 			_face.set_rows(_glyph_rows)
@@ -1455,11 +1500,17 @@ func set_showcase(on: bool) -> void:
 		_eq.add_theme_font_size_override("normal_font_size", 16 if on else 11)
 		_eq.add_theme_font_size_override("bold_font_size", 16 if on else 11)
 	if _ability:
-		## Cause 9: reveal / draft Ability was 15/13 — boost showcase to 18, idle chip to 15.
-		_ability.add_theme_font_size_override("normal_font_size", 18 if on else 15)
-		_ability.add_theme_font_size_override("bold_font_size", 18 if on else 15)
+		## Cause 9: reveal / draft body was 15/13 — boost showcase to 16–18, idle chip to 15.
+		var body_px: int = 16 if slab else (18 if on else 15)
+		_ability.add_theme_font_size_override("normal_font_size", body_px)
+		_ability.add_theme_font_size_override("bold_font_size", body_px)
+		_ability.custom_minimum_size = Vector2(body_w if on else 196.0, 0)
+		## Nunito body on slabs (Crimson is title-only).
+		if slab:
+			const GF := preload("res://scripts/ui/game_fonts.gd")
+			GF.dress_rtl(_ability, body_px)
 		_ability.visible = on and _ability.text.strip_edges() != "" and _ability.text != "[center][/center]"
-		## Draft plates keep one Ability line; never stack the Shift equation under it.
+		## Draft plates keep one body line; never stack the Shift equation under it.
 		if on and _ability.visible and _formula_on:
 			show_formula(false)
 	_sync_words()
@@ -1468,7 +1519,45 @@ func set_showcase(on: bool) -> void:
 	_apply_style(_hot)
 
 
-## Grow the draft plate when Ability wraps taller than SHOW_H (never clip the rim).
+func _order_relic_slab_col() -> void:
+	if _col == null:
+		return
+	## icon → title → face host → ability (Shift explainer).
+	var seq: Array = []
+	if _icon != null and _icon.get_parent() == _col:
+		seq.append(_icon)
+	if _title != null and _title.get_parent() == _col:
+		seq.append(_title)
+	if _num_host != null and _num_host.get_parent() == _col:
+		seq.append(_num_host)
+	if _ability != null and _ability.get_parent() == _col:
+		seq.append(_ability)
+	var i := 0
+	for n in seq:
+		_col.move_child(n, i)
+		i += 1
+
+
+func _order_classic_showcase_col() -> void:
+	if _col == null:
+		return
+	## title → icon → face host → ability (legacy gate / Will look).
+	var seq: Array = []
+	if _title != null and _title.get_parent() == _col:
+		seq.append(_title)
+	if _icon != null and _icon.get_parent() == _col:
+		seq.append(_icon)
+	if _num_host != null and _num_host.get_parent() == _col:
+		seq.append(_num_host)
+	if _ability != null and _ability.get_parent() == _col:
+		seq.append(_ability)
+	var i := 0
+	for n in seq:
+		_col.move_child(n, i)
+		i += 1
+
+
+## Grow the draft plate when body text wraps taller than the plate (never clip the rim).
 func _fit_showcase_height() -> void:
 	if not _showcase:
 		return
@@ -1478,16 +1567,19 @@ func _fit_showcase_height() -> void:
 		if not tree_entered.is_connected(_fit_showcase_height):
 			tree_entered.connect(_fit_showcase_height, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 		return
-	custom_minimum_size = Vector2(SHOW_W, SHOW_H)
+	var plate_w: float = RELIC_W if _relic_slab else SHOW_W
+	var plate_h: float = RELIC_H if _relic_slab else SHOW_H
+	var body_w: float = RELIC_BODY_W if _relic_slab else 196.0
+	custom_minimum_size = Vector2(plate_w, plate_h)
 	## RichTextLabel fit_content needs a laid-out width before min height is real.
 	if _ability != null and _ability.visible:
-		_ability.custom_minimum_size = Vector2(196, 0)
-		_ability.size = Vector2(196, 0)
+		_ability.custom_minimum_size = Vector2(body_w, 0)
+		_ability.size = Vector2(body_w, 0)
 	reset_size()
 	var need: float = get_combined_minimum_size().y
-	if need > SHOW_H + 0.5:
-		custom_minimum_size = Vector2(SHOW_W, need)
-		size = Vector2(SHOW_W, need)
+	if need > plate_h + 0.5:
+		custom_minimum_size = Vector2(plate_w, need)
+		size = Vector2(plate_w, need)
 
 
 func set_live(number_text: String, _note: String = "", can_use: bool = true) -> void:

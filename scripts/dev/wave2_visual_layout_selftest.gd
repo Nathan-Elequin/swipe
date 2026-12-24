@@ -31,6 +31,7 @@ func _run() -> void:
 	await _check_title_grenze()
 	_check_src_modal_hide()
 	_check_src_item_hand_harness()
+	_check_pick2_relic_slab_rules()
 	print(FAIL if failed else OK)
 	quit(1 if failed else 0)
 
@@ -269,3 +270,37 @@ func _check_src_item_hand_harness() -> void:
 		or harness.find("_seat_ids([\"goblin\", \"skeleton\"") >= 0)
 	_check("pause shot opens in-run menu", harness.find("open_menu(true)") >= 0
 		and harness.find("text_pause.png") >= 0)
+
+
+func _check_pick2_relic_slab_rules() -> void:
+	## Visual Picker Option A — Floating Side-by-Side Relic Slabs (2026-12-24).
+	var card_src := FileAccess.get_file_as_string("res://scripts/item_card.gd")
+	_check("item_card has RELIC_W compact slab", card_src.find("const RELIC_W") >= 0)
+	_check("item_card set_relic_slab API", card_src.find("func set_relic_slab") >= 0)
+	_check("relic anatomy orders art→title→icons→explainer", card_src.find("_order_relic_slab_col") >= 0)
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check("delve draft dresses relic_slab=true", main_src.find("_dress_showcase_card(card, it, false, -1, true)") >= 0)
+	_check("wheel gutter never grows for draft",
+		main_src.find("maxf(524.0") < 0 and main_src.find("return 110.0") >= 0)
+	_check("place_delve_draft hard clearance comment",
+		main_src.find("Never move or resize the wheel") >= 0
+		or main_src.find("never move or resize the combat wheel") >= 0)
+	## _place_delve_draft body must not touch wheel_view (layout owns the wheel lock).
+	var place_i: int = main_src.find("func _place_delve_draft")
+	var place_j: int = main_src.find("\nfunc ", place_i + 1) if place_i >= 0 else -1
+	var place_body: String = main_src.substr(place_i, place_j - place_i) if place_i >= 0 and place_j > place_i else ""
+	_check("place_delve_draft does not write wheel_view",
+		place_body.find("wheel_view.") < 0, "len=%s" % place_body.length())
+	## Live constants: compact slab fits two-across without a 508 dock.
+	var ItemCard = load("res://scripts/item_card.gd")
+	_check("ItemCard loads", ItemCard != null)
+	if ItemCard != null:
+		_check("RELIC_W ≤ 210", float(ItemCard.RELIC_W) <= 210.0)
+		_check("RELIC_H ≤ 300", float(ItemCard.RELIC_H) <= 300.0)
+		var pair_w: float = float(ItemCard.RELIC_W) * 2.0 + 14.0 + 20.0
+		_check("two slabs + gap fit under 460", pair_w <= 460.0, "pair_w=%s" % pair_w)
+	var draft_src := FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
+	_check("delve_draft min width is compact (not 508)", draft_src.find("Vector2(420, 0)") >= 0)
+	_check("delve_draft floating dock comment", draft_src.find("floating") >= 0 or draft_src.find("Option A") >= 0)
+	## No player-facing "Tier" in draft dress path.
+	_check("dress path paints explainer for relic", main_src.find('it.get("explainer"') >= 0)
