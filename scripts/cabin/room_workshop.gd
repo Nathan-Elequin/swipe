@@ -48,3 +48,17 @@ func _refresh_doors() -> void:
 	if sign is CanvasItem:
 		sign.visible = true
 		sign.z_index = 5
+	## Co-Designer Credits doorway — always open once the workshop is reachable.
+	var cd = spots.get("CodesignerDoor", null)
+	if cd is CabinHotspot:
+		cd.tag_key = "cabin.hot.designed_with"
+		cd.locked_tex = null
+		cd.set_locked(false, null)
+		var closed_cd: Texture2D = KIT.load_tex("doors/side_door_closed.png")
+		cd.hover_tex = KIT.load_tex("doors/side_door_hover.png")
+		if cd.hover_tex == null:
+			cd.hover_tex = closed_cd
+		cd.set_idle_tex(closed_cd)
+	var dw = spots.get("DesignedWith", null)
+	if dw is CabinHotspot:
+		dw.tag_key = "cabin.hot.designed_with"

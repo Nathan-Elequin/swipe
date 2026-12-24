@@ -931,6 +931,27 @@
     "note": "framed patents: credits"
    },
    {
+    "node": "CodesignerDoor",
+    "file": "doors/side_door_closed.png",
+    "origin": [
+     250,
+     132
+    ],
+    "size": [
+     32,
+     63
+    ],
+    "hotspot": [
+     246,
+     124,
+     40,
+     71
+    ],
+    "hover": "doors/side_door_hover.png",
+    "z": 3,
+    "note": "Door into Co-Designer Credits room"
+   },
+   {
     "node": "DesignedWith",
     "file": "props/designed_cabinet.png",
     "origin": [
