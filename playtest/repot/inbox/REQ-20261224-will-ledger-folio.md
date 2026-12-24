@@ -3,7 +3,7 @@ id: REQ-20261224-will-ledger-folio
 status: open
 priority: high
 pr: 917
-tip_sha: 133482032
+tip_sha: 0516af35a
 branch: cursor/will-ledger-folio-ba22
 created: 2026-12-24T22:20:00Z
 created_by: cursor-cloud
