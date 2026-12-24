@@ -102,8 +102,9 @@ func refresh() -> void:
 		_lantern.texture = tex
 		_lantern.visible = owned
 		_lantern.mouse_filter = Control.MOUSE_FILTER_STOP if owned else Control.MOUSE_FILTER_IGNORE
-		## Always lit presentation — unlock beat grants lit; no dim toggle here.
-		_lantern.modulate = Color.WHITE
+		## Lit = comes with you next delve. Dim = stays home on the mantel.
+		var lit: bool = owned and SHELL.tithe_loadout_lit(_state())
+		_lantern.modulate = Color.WHITE if lit else Color(0.42, 0.40, 0.38, 0.92)
 	if _label:
 		_label.visible = false
 	visible = true
@@ -137,6 +138,9 @@ func _on_lantern_input(event: InputEvent) -> void:
 		return
 	if not SHELL.tithe_lantern_owned(_state()):
 		return
+	var state: Dictionary = _state()
+	SHELL.set_tithe_loadout_lit(state, not SHELL.tithe_loadout_lit(state))
+	refresh()
 	mantel_activated.emit()
 	accept_event()
 
@@ -146,7 +150,10 @@ func _on_lantern_hover() -> void:
 		return
 	if not SHELL.tithe_lantern_owned(_state()):
 		return
-	cabin.show_hover_tag("cabin.tithe.mantel", lantern_hit(), {})
+	var lit: bool = SHELL.tithe_loadout_lit(_state())
+	var key := "cabin.tithe.mantel.on" if lit else "cabin.tithe.mantel.off"
+	var fallback := "Grandpa's Lantern is lit. Click to leave it home." if lit else "Grandpa's Lantern is dim. Click to take it with you."
+	cabin.show_hover_tag(key, lantern_hit(), {}, fallback)
 
 
 func _on_lantern_unhover() -> void:

@@ -1,11 +1,13 @@
 extends "res://scripts/ui/parchment_card.gd"
-## The unlock screen: one notch of Grandpa's Will. Items on the left, monsters on the
-## right, each a dark shape that swells, bursts and turns into its card, one at a time.
-## A gold notch also opens an area: its picture fills the back and a gold seal is stamped.
+## The unlock screen: one notch of Grandpa's Will, shown as pages.
+## Items first, then monsters, then a Locations celebration on a gold notch.
+## Each card starts as a dark shape that swells, bursts, flips open and shines.
+## A gold notch's last page fills the back with the area picture, stamps a gold seal,
+## plays a music cue and throws particles.
 ##
 ## It has its own solid back, so nothing from the fight or the rest room shows through.
-## A click, Space or Enter first hurries the reveal to its end, then closes it. Pointing at
-## a monster (or Tab) reads its ability.
+## A click, Space or Enter first hurries the current page, then goes to the next page,
+## then closes it. Pointing at a monster (or Tab) reads its ability.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
@@ -21,8 +23,6 @@ const VIEW := Vector2(1680, 1040)
 ## Item cards are the draft's own plate; monster cards stand the same size beside them.
 const TILE := Vector2(236, 400)
 const GAP := 24.0
-## Between the items and the monsters.
-const GROUP_GAP := 88.0
 const CARDS_Y := 306.0
 ## A few cards stand larger; a full table of six is shown at its own size.
 const FEW := 4
@@ -30,6 +30,9 @@ const FEW_SCALE := 1.2
 ## One card's swell, burst and rest, in seconds.
 const SWELL_S := 0.62
 const REST_S := 0.55
+const FLIP_S := 0.13
+## Items / Monsters headings: larger than the old 46 px combined row.
+const HEAD_PX := 60
 
 var _back: Backdrop
 var _row: Control
@@ -42,6 +45,15 @@ var _btn: Button
 var _showing: int = 0
 var _revealing: bool = false
 var _slots: Array = [] ## the holders in _row, in the order they open
+var _pages: Array = [] ## [{kind, cards}]
+var _page_i: int = 0
+var _awaiting_next: bool = false
+var _want_next: bool = false
+var _cue: Callable = Callable()
+var _area: Dictionary = {}
+var _where: String = ""
+var _progress: Dictionary = {}
+var _page_cards: Array = []
 
 
 func setup() -> void:
@@ -107,14 +119,14 @@ func setup() -> void:
 	stage.add_child(_foot)
 	GAME_FONTS.dress_body(_foot, 24, true)
 	_foot.add_theme_color_override("font_color", LEG.LIGHT_INK)
-	_foot.position = Vector2(140, 806)
-	_foot.size = Vector2(1400, 72)
+	_foot.position = Vector2(140, 790)
+	_foot.size = Vector2(1400, 96)
 	_foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_btn = Button.new()
 	_btn.focus_mode = Control.FOCUS_NONE
 	dress_button(_btn, 260.0, true, 26)
-	_btn.pressed.connect(close_card)
+	_btn.pressed.connect(_hurry_or_close)
 	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, 900)
 	_btn.size = Vector2(260, 64)
 	stage.add_child(_btn)
@@ -122,39 +134,137 @@ func setup() -> void:
 
 ## `cards`: [{kind, name, line, tex, rank, hp, atk, node}], items first; `node` is the
 ## item's own draft card. `area` is {name, slug} on a gold notch, else {}. `where` says
-## where to meet them. `cue` plays a sound by name.
-func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
+## where to meet them. `cue` plays a sound by name. `progress` is optional:
+## {n, total, left, area, gold_now}.
+func play(cards: Array, area: Dictionary, where: String, cue: Callable, progress: Dictionary = {}) -> void:
 	setup()
 	_showing += 1
 	var mine: int = _showing
+	_area = area
+	_where = where
+	_cue = cue
+	_progress = progress
+	_pages = _pages_of(cards, area)
+	_page_i = 0
+	_want_next = false
+	_awaiting_next = false
 	var gold: bool = not area.is_empty()
-	_title.text = COPY.fill("will.reveal.area", {"area": str(area.get("name", ""))}, "{area} is open!") if gold else COPY.text("will.reveal.title", "The dungeon grows more dangerous")
-	_banner.visible = gold
-	_seal.visible = false
 	_back.gold = gold
 	if gold:
 		var look: Dictionary = VIS.resolve(str(area.get("slug", "")))
 		var path := str(look.get("path", ""))
 		_banner.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 		_banner.self_modulate = look.get("tint", Color.WHITE)
-	set_foot(where)
 	_btn.text = COPY.text("will.reveal.close", "Got it")
-	_lay_out(cards)
 	var still: bool = JUICE.reduce_motion_enabled(self)
+	show_card()
+	cue.call("cab_scroll")
+	for i in _pages.size():
+		if not is_open() or mine != _showing:
+			return
+		_page_i = i
+		await _play_page(_pages[i], still, cue, mine, i > 0)
+		if not is_open() or mine != _showing:
+			return
+		if i < _pages.size() - 1:
+			if still:
+				continue
+			_awaiting_next = true
+			_want_next = false
+			_btn.visible = true
+			_btn.text = COPY.text("will.reveal.next", "Next")
+			_tween().tween_property(_foot, "modulate:a", 1.0, 0.25)
+			while is_open() and mine == _showing and not _want_next:
+				await get_tree().process_frame
+			_awaiting_next = false
+			if not is_open() or mine != _showing:
+				return
+	_btn.text = COPY.text("will.reveal.close", "Got it")
+	_btn.visible = true
+	_revealing = false
+
+
+func _pages_of(cards: Array, area: Dictionary) -> Array:
+	var items: Array = []
+	var monsters: Array = []
+	for c in cards:
+		if str(c.get("kind", "item")) == "monster":
+			monsters.append(c)
+		else:
+			items.append(c)
+	var pages: Array = []
+	if not items.is_empty():
+		pages.append({"kind": "item", "cards": items})
+	if not monsters.is_empty():
+		pages.append({"kind": "monster", "cards": monsters})
+	if not area.is_empty():
+		pages.append({"kind": "locations", "cards": []})
+	if pages.is_empty():
+		pages.append({"kind": "item", "cards": []})
+	return pages
+
+
+func page_kind() -> String:
+	if _pages.is_empty() or _page_i < 0 or _page_i >= _pages.size():
+		return ""
+	return str(_pages[_page_i].get("kind", ""))
+
+
+func page_count() -> int:
+	return _pages.size()
+
+
+func awaiting_next() -> bool:
+	return _awaiting_next and is_open()
+
+
+## Tests and click-through: finish this page, then go on, then close.
+func next_page() -> void:
+	if revealing():
+		_finish_reveal()
+		return
+	## More pages wait on `_want_next` once `_awaiting_next` is set; if the click lands
+	## in the gap before that flag rises, still advance instead of closing.
+	if _page_i < _pages.size() - 1:
+		_want_next = true
+		return
+	_hurry_or_close()
+
+
+func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: bool) -> void:
+	var kind: String = str(page.get("kind", "item"))
+	_page_cards = page.get("cards", [])
+	var gold_page: bool = kind == "locations"
+	_banner.visible = gold_page
+	_seal.visible = false
+	_back.gold = gold_page or not _area.is_empty()
+	if gold_page:
+		_title.text = COPY.fill("will.reveal.area", {"area": str(_area.get("name", ""))}, "{area} is open!")
+	else:
+		_title.text = COPY.text("will.reveal.title", "The dungeon grows more dangerous")
+	_set_progress_foot()
+	_lay_out(_page_cards, kind)
 	_revealing = not still
 	_foot.modulate.a = 1.0 if still else 0.0
 	_btn.visible = still
+	_btn.text = COPY.text("will.reveal.close", "Got it") if _page_i >= _pages.size() - 1 else COPY.text("will.reveal.next", "Next")
 	for s in _slots:
 		s.shown(still)
-	show_card()
-	cue.call("cab_scroll")
-	if gold:
-		await _stamp(still, cue, mine)
+		if still:
+			s.scale = Vector2.ONE
+	if later:
+		cue.call("cab_item_whoosh")
+		cue.call("cab_scroll")
+	if gold_page:
+		await _celebrate_area(still, cue, mine)
+		if still:
+			_finish_reveal()
+		return
 	if still:
+		_finish_reveal()
 		return
 	await _wait(0.45)
 	for i in _slots.size():
-		## Closed early, or hurried to the end, and maybe already showing the next notch.
 		if not _live(mine):
 			return
 		await _open_slot(_slots[i], i, cue, mine)
@@ -162,11 +272,32 @@ func play(cards: Array, area: Dictionary, where: String, cue: Callable) -> void:
 		_finish_reveal()
 
 
+func _set_progress_foot() -> void:
+	var bits: PackedStringArray = []
+	if _where.strip_edges() != "":
+		bits.append(_where)
+	var n: int = int(_progress.get("n", 0))
+	var total: int = int(_progress.get("total", 0))
+	if total > 0:
+		bits.append(COPY.fill("will.reveal.progress", {"n": n, "total": total}, "Unlock {n} of {total}."))
+	var area_name: String = str(_progress.get("area", ""))
+	var left: int = int(_progress.get("left", -1))
+	if area_name != "" and left == 0:
+		bits.append(COPY.fill("will.reveal.next_biome", {"n": 0, "area": area_name}, "{area} is open."))
+	elif area_name != "" and left == 1:
+		bits.append(COPY.fill("will.reveal.next_biome", {"n": 1, "area": area_name}, "1 more unlock until {area}."))
+	elif area_name != "" and left > 1:
+		bits.append(COPY.fill("will.reveal.next_biome", {"n": left, "area": area_name}, "{n} more unlocks until {area}."))
+	elif total > 0 and n >= total:
+		bits.append(COPY.text("will.reveal.next_biome_done", "Every area is open."))
+	set_foot("  ".join(bits))
+
+
 func _live(mine: int) -> bool:
 	return is_open() and mine == _showing and _revealing
 
 
-## The dark shape swells and rattles, bursts, and a slash uncovers the card.
+## The dark shape swells and rattles, bursts, then the card flips open and shines.
 func _open_slot(s: Slot, i: int, cue: Callable, mine: int) -> void:
 	var rank: int = s.rank
 	cue.call("cab_sack_shake")
@@ -183,20 +314,32 @@ func _open_slot(s: Slot, i: int, cue: Callable, mine: int) -> void:
 	cue.call("atk_slash" if s.kind == "monster" else "board_light_chime_%d" % clampi(i + 1, 1, 5))
 	if rank >= 3:
 		cue.call("board_land_gold")
-	s.scale = Vector2(1.28, 1.28)
-	_tween().tween_property(s, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	## Turn over: thin to an edge, then widen, same as the mid-run Will flip.
+	s.scale = Vector2(0.04, 1.0)
+	var flip: Tween = _tween()
+	flip.tween_property(s, "scale:x", 1.12, FLIP_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flip.tween_callback(func() -> void:
+		cue.call("card_place_1")
+		s.shine()
+		_fx.burst(spot.get_center(), Color("fff3d0"), 10)
+	)
+	flip.tween_property(s, "scale", Vector2.ONE, 0.10)
 	JUICE.shake_offset(self, _row, 7.0 + 3.0 * rank, 0.2)
 	JUICE.shake_offset(self, _heads, 5.0, 0.2)
 	await _wait(REST_S)
 
 
-## Everything open, the words and the button up. Also what a click during the reveal does.
+## Everything open on this page, the words and the button up. Also what a click during the reveal does.
 func _finish_reveal() -> void:
 	_revealing = false
 	for s in _slots:
 		s.shown(true)
 		s.scale = Vector2.ONE
-	if not _banner.visible:
+		s.shine_off()
+	if page_kind() == "locations":
+		_banner.visible = true
+		_seal.visible = true
+	elif not _banner.visible:
 		_seal.visible = false
 	_btn.visible = true
 	_tween().tween_property(_foot, "modulate:a", 1.0, 0.25)
@@ -206,16 +349,20 @@ func revealing() -> bool:
 	return _revealing and is_open()
 
 
-## One click hurries; the next one closes.
+## One click hurries; the next one goes to the next page, then closes.
 func _hurry_or_close() -> void:
 	if revealing():
 		_finish_reveal()
+	elif _awaiting_next:
+		_want_next = true
 	else:
 		close_card()
 
 
 func close_card() -> void:
 	_revealing = false
+	_awaiting_next = false
+	_want_next = true
 	super.close_card()
 
 
@@ -238,13 +385,28 @@ func _input(event: InputEvent) -> void:
 		_hurry_or_close()
 
 
+func _celebrate_area(still: bool, cue: Callable, mine: int) -> void:
+	var slug: String = str(_area.get("slug", ""))
+	if slug != "":
+		cue.call("music:%s_victory" % slug)
+	else:
+		cue.call("music:between_dungeons")
+	cue.call("board_land_gold")
+	_fx.burst(VIEW * 0.5, RANKS.BOSS, 56)
+	_fx.burst(Vector2(VIEW.x * 0.35, 420), Color("e8b84a"), 28)
+	_fx.burst(Vector2(VIEW.x * 0.65, 420), Color("fff3d0"), 28)
+	await _stamp(still, cue, mine)
+	if _live(mine) or still:
+		_finish_reveal()
+
+
 func _stamp(still: bool, cue: Callable, mine: int) -> void:
 	if still:
 		_seal.visible = true
 		cue.call("board_lever_clunk")
 		return
 	await _wait(0.35)
-	if not _live(mine):
+	if not is_open() or mine != _showing:
 		return
 	_seal.visible = true
 	cue.call("board_lever_clunk")
@@ -254,7 +416,7 @@ func _stamp(still: bool, cue: Callable, mine: int) -> void:
 	tw.tween_property(_seal, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_seal, "modulate:a", 1.0, 0.12)
 	await _wait(0.22)
-	if not _live(mine):
+	if not is_open() or mine != _showing:
 		return
 	cue.call("cab_seal_stamp")
 	_fx.burst(_seal.position + _seal.size * 0.5, RANKS.BOSS, 40)
@@ -273,50 +435,56 @@ func _wait(s: float) -> void:
 		await get_tree().create_timer(s, true, false, true).timeout
 
 
-## Two groups side by side, centred together, each under its own heading.
-func _lay_out(cards: Array) -> void:
+## One group, centred, under its own heading. `kind` is item, monster or locations.
+## cause9 still calls this with a card list and no kind.
+func _lay_out(cards: Array, kind: String = "") -> void:
 	for host in [_row, _heads]:
 		for c in host.get_children():
 			host.remove_child(c)
 			c.queue_free()
 	_slots = []
-	var groups := {"item": [], "monster": []}
-	for c in cards:
-		groups["monster" if str(c.get("kind", "item")) == "monster" else "item"].append(c)
-	var wide := 0.0
-	var used := 0
-	for k in groups:
-		if not (groups[k] as Array).is_empty():
-			used += 1
-			wide += (groups[k] as Array).size() * (TILE.x + GAP) - GAP
-	wide += GROUP_GAP * maxi(0, used - 1)
-	var k_size: float = FEW_SCALE if cards.size() <= FEW else 1.0
-	_row.scale = Vector2(k_size, k_size)
-	_row.position = Vector2(VIEW.x * 0.5 * (1.0 - k_size), CARDS_Y * (1.0 - k_size))
-	var x: float = (VIEW.x - wide) * 0.5
-	for k in groups:
-		var n: int = (groups[k] as Array).size()
-		if n == 0:
-			continue
-		var group_w: float = n * (TILE.x + GAP) - GAP
+	if kind == "":
+		if not cards.is_empty() and str(cards[0].get("kind", "item")) == "monster":
+			kind = "monster"
+		else:
+			kind = "item"
+	if kind == "locations":
+		_row.scale = Vector2.ONE
+		_row.position = Vector2.ZERO
 		var head := Label.new()
-		GAME_FONTS.dress_title(head, 46)
-		head.text = COPY.text("will.reveal.items" if k == "item" else "will.reveal.monsters", "Items" if k == "item" else "Monsters")
+		GAME_FONTS.dress_title(head, HEAD_PX)
+		head.text = COPY.text("will.reveal.locations", "Locations")
 		head.add_theme_color_override("font_color", LEG.LIGHT_INK)
 		head.add_theme_color_override("font_outline_color", Color("1a0c06"))
 		head.add_theme_constant_override("outline_size", 8)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		head.position = Vector2(_row.position.x + (x + group_w * 0.5) * k_size - 200.0, CARDS_Y - 76.0)
-		head.size = Vector2(400, 60)
+		head.position = Vector2(VIEW.x * 0.5 - 280.0, CARDS_Y - 76.0)
+		head.size = Vector2(560, 72)
 		_heads.add_child(head)
-		for c in groups[k]:
-			var s := Slot.new()
-			_row.add_child(s)
-			s.build(c, k)
-			s.position = Vector2(x, CARDS_Y)
-			_slots.append(s)
-			x += TILE.x + GAP
-		x += GROUP_GAP - GAP
+		return
+	var n: int = cards.size()
+	var k_size: float = FEW_SCALE if n <= FEW else 1.0
+	_row.scale = Vector2(k_size, k_size)
+	_row.position = Vector2(VIEW.x * 0.5 * (1.0 - k_size), CARDS_Y * (1.0 - k_size))
+	var group_w: float = n * (TILE.x + GAP) - GAP if n > 0 else 0.0
+	var x: float = (VIEW.x - group_w) * 0.5
+	var head := Label.new()
+	GAME_FONTS.dress_title(head, HEAD_PX)
+	head.text = COPY.text("will.reveal.items" if kind == "item" else "will.reveal.monsters", "Items" if kind == "item" else "Monsters")
+	head.add_theme_color_override("font_color", LEG.LIGHT_INK)
+	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
+	head.add_theme_constant_override("outline_size", 8)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.position = Vector2(_row.position.x + (x + group_w * 0.5) * k_size - 280.0, CARDS_Y - 84.0)
+	head.size = Vector2(560, 72)
+	_heads.add_child(head)
+	for c in cards:
+		var s := Slot.new()
+		_row.add_child(s)
+		s.build(c, kind)
+		s.position = Vector2(x, CARDS_Y)
+		_slots.append(s)
+		x += TILE.x + GAP
 
 
 ## One card's place: a dark shape in a crate until it opens, then the card itself.
@@ -328,6 +496,7 @@ class Slot extends Control:
 	var _face: Control
 	var _ability: PanelContainer
 	var _picture: Control
+	var _shine: ColorRect
 
 	func build(c: Dictionary, p_kind: String) -> void:
 		kind = p_kind
@@ -357,6 +526,11 @@ class Slot extends Control:
 		else:
 			_face = _portrait_card(c)
 		add_child(_face)
+		_shine = ColorRect.new()
+		_shine.color = Color(1, 0.97, 0.82, 0.0)
+		_shine.size = TILE
+		_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_shine)
 		if ResourceLoader.exists(STAR):
 			var star := _pic(load(STAR), Rect2(TILE.x - 26.0, -18.0, 40, 40))
 			star.name = "Star"
@@ -471,8 +645,24 @@ class Slot extends Control:
 		var star := get_node_or_null("Star")
 		if star != null:
 			star.visible = on
+		if _shine != null:
+			_shine.visible = on
 		if not on:
 			swell(0.0)
+			shine_off()
+
+	func shine() -> void:
+		if _shine == null:
+			return
+		_shine.color = Color(1, 0.97, 0.82, 0.72)
+		var tw: Tween = create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.set_ignore_time_scale(true)
+		tw.tween_property(_shine, "color:a", 0.0, 0.28)
+
+	func shine_off() -> void:
+		if _shine != null:
+			_shine.color.a = 0.0
 
 	## 0 to 1: grow and rattle harder and harder.
 	func swell(t: float) -> void:

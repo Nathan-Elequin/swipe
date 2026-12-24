@@ -18,6 +18,7 @@ func _run() -> void:
 	var failed := false
 	failed = _mantel_always_present_and_sized() or failed
 	failed = _lantern_appears_when_owned() or failed
+	failed = _mantel_click_toggles_lit() or failed
 	failed = _ceremony_pan_point_copy() or failed
 	failed = _grant_rules_still_verdant_six() or failed
 	failed = _tip_smoke_wired() or failed
@@ -106,6 +107,10 @@ func _ceremony_pan_point_copy() -> bool:
 	failed = _check(failed, "ceremony.key1", home.find('"nib.cabin.tithe.1"') >= 0) or failed
 	failed = _check(failed, "ceremony.key2", home.find('"nib.cabin.tithe.2"') >= 0) or failed
 	failed = _check(failed, "ceremony.key3", home.find('"nib.cabin.tithe.3"') >= 0) or failed
+	failed = _check(failed, "ceremony.key4", home.find('"nib.cabin.tithe.4"') >= 0) or failed
+	failed = _check(failed, "ceremony.splash.hook", home.find("TITHE_CEREMONY_SPLASH") >= 0) or failed
+	failed = _check(failed, "cabin.mantel.signal", home.find("mantel_activated") >= 0) or failed
+	failed = _check(failed, "cabin.mantel.write", home.find("_on_tithe_mantel_activated") >= 0) or failed
 	var copy: Dictionary = SHELL.read_json("res://data/player-copy.json")
 	var found := {}
 	_collect_copy_keys(copy, found)
@@ -137,6 +142,35 @@ func _ceremony_pan_point_copy() -> bool:
 	var cer_chunk: String = home.substr(cer_fn, 3500) if cer_fn >= 0 else ""
 	failed = _check(failed, "ceremony.no.pegs.line", cer_chunk.find("Take it from the pegs") < 0) or failed
 	failed = _check(failed, "ceremony.mantel.script", ResourceLoader.exists("res://scripts/cabin/tithe_mantel.gd")) or failed
+	return failed
+
+
+func _mantel_click_toggles_lit() -> bool:
+	var failed := false
+	var host := _FakeCabin.new()
+	root.add_child(host)
+	SHELL.complete_tithe_ceremony(host.state)
+	failed = _check(failed, "toggle.starts.lit", SHELL.tithe_loadout_lit(host.state)) or failed
+	var mantel = MANTEL_SCRIPT.new()
+	mantel.setup(host)
+	host.add_child(mantel)
+	mantel.refresh()
+	var lantern: TextureRect = mantel.get_node_or_null("MantelShelf/MantelLantern") as TextureRect
+	failed = _check(failed, "toggle.lit.white", lantern != null and lantern.modulate.is_equal_approx(Color.WHITE)) or failed
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	mantel._on_lantern_input(click)
+	failed = _check(failed, "toggle.click.dims", not SHELL.tithe_loadout_lit(host.state)) or failed
+	failed = _check(failed, "toggle.dim.modulate", lantern != null and lantern.modulate.r < 0.9) or failed
+	mantel._on_lantern_input(click)
+	failed = _check(failed, "toggle.click.relit", SHELL.tithe_loadout_lit(host.state)) or failed
+	var mantel_src := FileAccess.get_file_as_string("res://scripts/cabin/tithe_mantel.gd")
+	failed = _check(failed, "toggle.uses.shell", mantel_src.find("set_tithe_loadout_lit") >= 0) or failed
+	failed = _check(failed, "hover.on.key", mantel_src.find("cabin.tithe.mantel.on") >= 0) or failed
+	failed = _check(failed, "hover.off.key", mantel_src.find("cabin.tithe.mantel.off") >= 0) or failed
+	mantel.queue_free()
+	host.queue_free()
 	return failed
 
 
@@ -211,7 +245,7 @@ class _FakeCabin extends Node:
 	func _campaign_shell_live_state() -> Dictionary:
 		return state
 
-	func show_hover_tag(_key: String, _hit: Control, _vars: Dictionary = {}) -> void:
+	func show_hover_tag(_key: String, _hit: Control, _vars: Dictionary = {}, _fallback: String = "") -> void:
 		pass
 
 	func hide_hover_tag() -> void:

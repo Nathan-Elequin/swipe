@@ -17,6 +17,10 @@ const GATE_PORTAL_SCR := preload("res://scripts/cabin/gate_portal.gd")
 const SOUP_POT := preload("res://scripts/cabin/soup_pot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BIOME_CHAIN := preload("res://scripts/ui/biome_chain.gd")
+const DELVE_PYLON := preload("res://scripts/ui/delve_score_pylon.gd")
+const DEFEATED_TROPHIES := preload("res://scripts/ui/defeated_boss_trophies.gd")
+const COPY := preload("res://scripts/player_copy.gd")
+const FONTS := preload("res://scripts/ui/game_fonts.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
 ## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
@@ -124,6 +128,15 @@ var _portal_alive: bool = false
 ## Placed uniques on this biome's board (0..5). Arch lights.
 var _arch_lights_lit: int = 0
 var _arch_lights: Array = []
+var _biome_sign: Control = null
+var _delve_pylon = null
+var _defeated_trophies = null
+var _lantern_post: Control = null
+var _lantern_swing: TextureRect = null
+var _lantern_swing_t: float = 0.0
+## Floor-loot hover → Main standard item callout (not cabin journal).
+signal floor_item_hovered(card_id: String, uid: int, host: Control)
+signal floor_item_unhovered
 var _floor_satchel: Control = null
 var _loot_grid: Control = null
 ## Grandpa's map pinned on the wall (campaign only).
@@ -160,14 +173,20 @@ const GATE_APERTURE := Rect2(1244, 443, 256, 448)
 const GATE_FLOOR_SHADOW := Rect2(1252, 868, 240, 56)
 ## Open satchel by the dead portal (left of arch feet). Prefer satchel_open art (256×168).
 const SATCHEL_FLOOR := Rect2(980, 780, 256, 168)
+## Lantern post between portal and Sprout (hanging, not on the bag).
+const LANTERN_POST := Rect2(1048, 520, 48, 280)
+const LANTERN_SWING := Rect2(1032, 560, 80, 96)
+## Biome name sign mounted on the portal lintel (replaces 5 gold lights).
+const BIOME_SIGN := Rect2(1210, 340, 324, 56)
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
 ## ≤5 items: Wave 1 double-size row under the portal foot. >5 items: shrink so both
 ## rows clear GATE_PLATE (never overlap the portal footprint).
 const SATCHEL_GRID_ORIGIN := Vector2(1184, 892) ## center of the only row
-const SATCHEL_CELL := 112.0
+## Wave 2 Batch D: floor items ~half of Wave 1 double-size (128 → 64).
+const SATCHEL_CELL := 72.0
 const SATCHEL_GRID_GAP := 8.0
 const SATCHEL_GRID_COLS := 5
-const SATCHEL_ITEM := 128.0
+const SATCHEL_ITEM := 64.0
 ## Bottom of the gate frame / portal plant. Spill AABBs must stay at or below this.
 const PORTAL_FOOT_Y := GATE_PLATE.position.y + GATE_PLATE.size.y
 ## Keep the multi-row spill block on-screen above the cavern floor edge.
@@ -181,7 +200,7 @@ const HOT_IDLE := Color(1, 1, 1, 1)
 const LADDER_IDLE_FPS := 1000.0 / 220.0
 const LADDER_HOT_FPS := 1000.0 / 110.0
 const WIPE_COLOR := Color("080605")
-const UNIQUE_STAR := Vector2(56, 56)
+const UNIQUE_STAR := Vector2(28, 28)
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 
 
@@ -298,6 +317,13 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_chain = BIOME_CHAIN.new()
 	_chain.z_index = 12
 	add_child(_chain)
+	_delve_pylon = DELVE_PYLON.new()
+	add_child(_delve_pylon)
+	_defeated_trophies = DEFEATED_TROPHIES.new()
+	_defeated_trophies.monster_hovered.connect(_on_defeated_boss_hovered)
+	_defeated_trophies.monster_unhovered.connect(_on_defeated_boss_unhovered)
+	add_child(_defeated_trophies)
+	_build_lantern_post()
 	_haul_pointers = HaulPointers.new()
 	_haul_pointers.name = "HaulPointers"
 	add_child(_haul_pointers)
@@ -383,6 +409,91 @@ func _plate_rect(rel: String, r: Rect2, z: int, node_name: String) -> TextureRec
 	return tr
 
 
+func _process(delta: float) -> void:
+	if _lantern_post == null or not _lantern_post.visible or _lantern_swing == null:
+		return
+	if JuiceUi.reduce_motion_enabled(self):
+		_lantern_swing.rotation = 0.0
+		return
+	_lantern_swing_t += delta
+	_lantern_swing.rotation = sin(_lantern_swing_t * 2.4) * 0.18
+
+
+func _build_lantern_post() -> void:
+	_lantern_post = Control.new()
+	_lantern_post.name = "LanternPost"
+	_lantern_post.position = LANTERN_POST.position
+	_lantern_post.size = LANTERN_POST.size
+	_lantern_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_post.z_index = 11
+	_lantern_post.visible = false
+	add_child(_lantern_post)
+	var pole := ColorRect.new()
+	pole.name = "Pole"
+	pole.color = Color("4a2a14")
+	pole.position = Vector2(18, 0)
+	pole.size = Vector2(12, LANTERN_POST.size.y)
+	pole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_post.add_child(pole)
+	var arm := ColorRect.new()
+	arm.color = Color("5a3a24")
+	arm.position = Vector2(6, 8)
+	arm.size = Vector2(36, 10)
+	arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_post.add_child(arm)
+	_lantern_swing = TextureRect.new()
+	_lantern_swing.name = "SwingingLantern"
+	_lantern_swing.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lantern_swing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_lantern_swing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_lantern_swing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_swing.position = Vector2(-16, 16)
+	_lantern_swing.size = Vector2(80, 96)
+	_lantern_swing.pivot_offset = Vector2(40, 8)
+	var tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
+		tex = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	if tex == null:
+		tex = KIT.ui_tex("cabin/tithe_lantern_mantel_placeholder")
+	_lantern_swing.texture = tex
+	_lantern_post.add_child(_lantern_swing)
+
+
+func _set_lantern_post_visible(on: bool) -> void:
+	if _lantern_post:
+		_lantern_post.visible = on
+	_lantern_swing_t = 0.0
+
+
+func set_delve_score(n: int, animate: bool = true) -> void:
+	if _delve_pylon != null and _delve_pylon.has_method("set_score"):
+		_delve_pylon.set_score(n, animate)
+
+
+func delve_score() -> int:
+	if _delve_pylon != null and _delve_pylon.has_method("score"):
+		return int(_delve_pylon.score())
+	return 0
+
+
+func set_defeated_boss_trophies(rows: Array) -> void:
+	if _defeated_trophies != null and _defeated_trophies.has_method("show_trophies"):
+		_defeated_trophies.show_trophies(rows)
+
+
+func _on_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
+	## Bubble to Main for the standard monster callout capsule.
+	var host_main = get_parent()
+	if host_main != null and host_main.has_method("_on_rest_defeated_boss_hovered"):
+		host_main._on_rest_defeated_boss_hovered(row, host)
+
+
+func _on_defeated_boss_unhovered() -> void:
+	var host_main = get_parent()
+	if host_main != null and host_main.has_method("_on_rest_defeated_boss_unhovered"):
+		host_main._on_rest_defeated_boss_unhovered()
+
+
 func _build_climb_wipe() -> void:
 	_climb_wipe = ColorRect.new()
 	_climb_wipe.name = "ClimbWipe"
@@ -417,54 +528,104 @@ func _apply_gate_locked(_locked: bool) -> void:
 		_gate_open.visible = false
 
 
-## Five arch lanterns along the wooden lintel — count placed uniques (0..5).
+## Wave 2 Batch D: gold lintel lights removed; biome sign mounts on the portal instead.
 func _build_arch_lights(gate_rect: Rect2) -> void:
 	_arch_lights.clear()
-	var host := Control.new()
-	host.name = "ArchLights"
-	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	host.z_index = 2
-	add_child(host)
-	var light_w := 32.0
-	var light_h := 48.0
-	var gap := 12.0
-	var total_w := 5.0 * light_w + 4.0 * gap
-	var x0 := gate_rect.position.x + (gate_rect.size.x - total_w) * 0.5
-	## Lintel: gate plate y + ~8 shipped.
-	var y0 := gate_rect.position.y + 8.0
-	for k in 5:
-		var lr := Rect2(x0 + float(k) * (light_w + gap), y0, light_w, light_h)
-		var light := TextureRect.new()
-		light.name = "ArchLight%d" % k
-		light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		light.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		light.stretch_mode = TextureRect.STRETCH_SCALE
-		light.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		light.position = lr.position
-		light.size = lr.size
-		var tex: Texture2D = KIT.load_tex("overlays/arch_light_off.png")
-		if tex != null:
-			light.texture = tex
-		else:
-			light.modulate = Color("2b1a12")
-		host.add_child(light)
-		_arch_lights.append(light)
-	_set_arch_lights(0)
+	_arch_lights_lit = 0
+	_build_biome_sign(gate_rect)
 
 
-func _set_arch_lights(lit: int) -> void:
-	_arch_lights_lit = clampi(lit, 0, 5)
-	for i in _arch_lights.size():
-		var node: Control = _arch_lights[i]
-		var on: bool = i < _arch_lights_lit
-		var tex: Texture2D = KIT.load_tex(
-			"overlays/arch_light_on.png" if on else "overlays/arch_light_off.png"
-		)
-		if node is TextureRect and tex != null:
-			(node as TextureRect).texture = tex
-			(node as TextureRect).modulate = Color.WHITE
-		elif node is TextureRect:
-			(node as TextureRect).modulate = Color("ffd84a") if on else Color("2b1a12")
+func _set_arch_lights(_lit: int) -> void:
+	## Kept as a no-op for older callers / selftests that still poke lights_lit.
+	_arch_lights_lit = 0
+	for node in _arch_lights:
+		if node != null and is_instance_valid(node):
+			node.visible = false
+
+
+func _build_biome_sign(gate_rect: Rect2) -> void:
+	if _biome_sign != null and is_instance_valid(_biome_sign):
+		_biome_sign.queue_free()
+	_biome_sign = Control.new()
+	_biome_sign.name = "BiomeSign"
+	_biome_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_biome_sign.z_index = 3
+	var r := BIOME_SIGN
+	## Center on the lintel of the current gate plate.
+	r.position.x = gate_rect.position.x + (gate_rect.size.x - r.size.x) * 0.5
+	r.position.y = gate_rect.position.y - 28.0
+	_biome_sign.position = r.position
+	_biome_sign.size = r.size
+	add_child(_biome_sign)
+	var plate := NinePatchRect.new()
+	plate.name = "SignPlate"
+	plate.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var tex: Texture2D = KIT.ui_tex("rope/rope_sign_9")
+	if tex == null:
+		tex = KIT.load_tex("ui/rope/rope_sign_9.png")
+	plate.texture = tex
+	plate.patch_margin_left = 24
+	plate.patch_margin_right = 24
+	plate.patch_margin_top = 16
+	plate.patch_margin_bottom = 20
+	_biome_sign.add_child(plate)
+	## Pixel may deliver per-biome sign art; hook paths keep resolution matched.
+	var art := TextureRect.new()
+	art.name = "SignArt"
+	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.visible = false
+	_biome_sign.add_child(art)
+	var lab := Label.new()
+	lab.name = "SignLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	lab.add_theme_font_override("font", FONTS.body_semi())
+	lab.add_theme_font_size_override("font_size", 22)
+	lab.add_theme_color_override("font_color", Color("3a2414"))
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_biome_sign.add_child(lab)
+	_biome_sign.visible = false
+
+
+func set_biome_sign(area_name: String, biome_id: String = "") -> void:
+	if _biome_sign == null:
+		return
+	var nm: String = area_name.strip_edges()
+	_biome_sign.visible = nm != ""
+	var lab: Label = _biome_sign.get_node_or_null("SignLabel") as Label
+	if lab:
+		lab.text = nm
+	var art: TextureRect = _biome_sign.get_node_or_null("SignArt") as TextureRect
+	if art == null:
+		return
+	## Pixel delivers matched-resolution biome signs; code hooks them when present.
+	var stem: String = str({
+		"b2": "biome_sign_crystal",
+		"b3": "biome_sign_ashen",
+		"b4": "biome_sign_cinder",
+		"b5": "biome_sign_shadow",
+	}.get(biome_id, ""))
+	var tex: Texture2D = null
+	if stem != "":
+		tex = KIT.ui_tex("rope_exit/%s" % stem)
+		if tex == null:
+			tex = KIT.load_tex("overlays/%s.png" % stem)
+	if tex != null:
+		art.texture = tex
+		art.visible = true
+		if lab:
+			lab.visible = false
+	else:
+		art.visible = false
+		if lab:
+			lab.visible = true
 
 
 func _build_tally_wall() -> void:
@@ -765,21 +926,27 @@ func _clear_loot() -> void:
 
 
 func _show_loot(loot: Array) -> void:
-	## Open satchel by the dead portal; every carried item spills onto the floor grid.
-	## No bottom strip, no "New unique" text, no rank labels. Gold star for new uniques.
+	## Open satchel by the dead portal; carried items spill onto the floor grid.
+	## Grandpa's Lantern hangs on the post — never a floor cell / new-item star.
 	_clear_loot()
 	if _loot_host == null:
 		return
 	var rows: Array = []
+	var has_lantern := false
 	for row in loot:
 		if typeof(row) != TYPE_DICTIONARY:
 			continue
-		if row.get("tex", null) == null and str(row.get("id", "")) == "":
+		var cid := str(row.get("id", ""))
+		if cid == "tithe_lantern":
+			has_lantern = true
+			continue
+		if row.get("tex", null) == null and cid == "":
 			continue
 		rows.append(row)
 	_loot_count = rows.size()
 	_build_open_satchel()
 	_build_satchel_floor_grid(rows)
+	_set_lantern_post_visible(has_lantern)
 
 
 func _build_open_satchel() -> void:
@@ -953,17 +1120,17 @@ func _add_gold_star(parent: Control, at: Vector2) -> void:
 
 
 func _on_loot_icon_hover(card_id: String, tip_name: String, cell: Control) -> void:
-	## Prefer the existing cabin/item fly tip when Main is wired; else parchment name.
-	if cabin != null and cabin.has_signal("item_hovered") and card_id != "":
-		cabin.item_hovered.emit(card_id, cell)
+	## Wave 2 Batch D: standard in-game item callout above the cell (not journal).
+	var uid: int = int(cell.get_meta("uid", -1)) if cell != null else -1
+	if card_id != "":
+		floor_item_hovered.emit(card_id, uid, cell)
 		return
 	if tip_name != "":
 		_show_exit_tip_plain(tip_name, cell)
 
 
 func _on_loot_icon_unhover() -> void:
-	if cabin != null and cabin.has_signal("item_unhovered"):
-		cabin.item_unhovered.emit()
+	floor_item_unhovered.emit()
 	_hide_exit_tip()
 
 
@@ -1440,7 +1607,7 @@ func _point_for(line: String) -> void:
 		"pot":
 			tips = [Vector2(532, 560)]
 		"vitals":
-			## From below: the board hangs at the top of the room.
+			## From below: the board hangs on top of the soup pot.
 			if soup != null:
 				_haul_pointers.show_at([Vector2(soup.VITALS.get_center().x, soup.VITALS.end.y + 28.0)], true)
 				return
@@ -1481,10 +1648,8 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	_next_biome_id = str(chip.get("next_id", "")).strip_edges()
 	_haul_line = "" if endless else str(chip.get("haul_line", ""))
 	_portal_alive = bool(chip.get("portal_alive", _can_push))
-	var lights: int = int(chip.get("lights_lit", _chip_n))
-	if _portal_alive:
-		lights = 5
-	_set_arch_lights(lights)
+	_set_arch_lights(0)
+	set_biome_sign(_next_name if _portal_alive else "", _next_biome_id if _portal_alive else "")
 	if _gate_portal:
 		if _gate_portal.has_method("set_next_biome"):
 			# Palette for alive swirl; dead portal still learns the next id for later.
@@ -1774,21 +1939,19 @@ func _do_deeper() -> void:
 	_busy = true
 	_hide_exit_tip()
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.click")
-	## Run to the foot of the arch, then up and into the swirl, growing smaller with distance.
+	## Wave 2 Batch D: side-profile run right, then only slightly back on a right diagonal while fading.
 	var hole := _layout_rect("GateAperture", GATE_APERTURE)
 	var tall: float = 64.0 * SPROUT_SCALE
 	var step := Vector2(hole.get_center().x - tall * 0.5, hole.end.y - tall + 8.0)
-	var deep: float = SPROUT_SCALE * 0.6
-	var inside := hole.get_center() + Vector2(-32.0 * deep, 48.0 - 32.0 * deep)
+	var back := step + Vector2(36.0, -28.0) ## slight right-diagonal back
 	_play_sprout_run()
 	var tw := create_tween()
 	tw.tween_property(_hero, "position", step, 0.55)
 	await tw.finished
 	var tw2 := create_tween()
 	if not JuiceUi.reduce_motion_enabled(self):
-		tw2.tween_property(_hero, "position", inside, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw2.parallel().tween_property(_hero, "scale", Vector2(deep, deep), 0.45)
-		tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.25).set_delay(0.2)
+		tw2.tween_property(_hero, "position", back, 0.38).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.38)
 	else:
 		tw2.tween_property(_hero, "modulate:a", 0.0, 0.3)
 	await tw2.finished
