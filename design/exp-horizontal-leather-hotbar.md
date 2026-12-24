@@ -9,7 +9,8 @@ Source: Nathan's Visual Picker Batch 2 notes (Hotbar & Item Cards)
 - One row of **10** wide-short item cards in a **recessed leather belt** tray (warm dark StyleBoxFlat + brass rim).
 - **Rarity = border metal only** (copper / silver / gold). Rank pips hidden on hotbar seats. No player-facing "Tier".
 - **Idle:** sprite + Crimson Pro title + existing hotbar face icons (`item_face.gd`).
-- **Hover or Shift:** longer Ability / explainer body **inside** the card (grows downward to `CARD_H_DETAIL`). Face icons hide while detail is up.
+- **Hover or E (Explain):** longer Ability / explainer body **inside** the card (grows downward to `CARD_H_DETAIL`). Face icons hide while detail is up.
+- **Keys:** seats are `1`–`10` along the belt (no Shift bottom row on this branch — that was the old 2×5 layout).
 - **Hard wheel lock:** this branch does not move or resize the dungeon wheel. The shorter single-row hotbar only frees vertical space under it.
 
 ## How to try it
