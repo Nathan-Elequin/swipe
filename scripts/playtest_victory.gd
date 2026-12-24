@@ -396,8 +396,8 @@ func _build() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.add_theme_font_size_override("font_size", 32)
-	## Wave 2 Priority 1: pop-up title in Grenze Bold.
-	const TITLE_FONT := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
+	## Wave 2 Priority 1: pop-up title in Nunito Bold (sans).
+	const TITLE_FONT := "res://assets/ui/fonts/Nunito-Bold.ttf"
 	if ResourceLoader.exists(TITLE_FONT):
 		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	_title.add_theme_color_override("font_color", INK_GOLD)

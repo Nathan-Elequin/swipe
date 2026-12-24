@@ -12,7 +12,7 @@ extends Control
 ## The switch. Leave false until the unlettered pictures replace today's.
 const PRINT := false
 
-const FONT_PATH := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
+const FONT_PATH := "res://assets/ui/fonts/Nunito-Bold.ttf"
 ## Where the painted title sits on the 1680 by 1040 map picture.
 const TITLE_RECT := Rect2(150, 112, 660, 56)
 const TITLE_SIZE := 40

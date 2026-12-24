@@ -1,7 +1,7 @@
 extends Control
 ## The little key cap that sits on a button for good (Undo and Redo), for mouse players too.
 
-## Wave 2 Priority 1: key tags prefer GameFonts body (Crimson Pro), else ThemeDB fallback.
+## Wave 2 Priority 1: key tags prefer GameFonts body (Nunito), else ThemeDB fallback.
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 var word: String = ""

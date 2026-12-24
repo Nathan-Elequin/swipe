@@ -1,135 +1,95 @@
 extends RefCounted
 class_name GameFonts
-## Wave 2 Priority 1 font pair. Change ACTIVE_PAIR to 1 / 2 / 3 to retarget the game.
-## Pair 1: Cinzel + Alegreya Sans · Pair 2 (shipped): Grenze + Crimson Pro · Pair 3: IM Fell + Bitter
-## Do not use the reverted Wave 1 pair (EB Garamond + Open Sans).
+## Wave 2 Priority 1 (Nathan swap): Nunito sans for all UI; Crimson Pro Bold only on
+## key item / monster titles. Do not use Grenze / Crimson as the global body pair.
 
-## Morning swap: set to 1, 2, or 3. Pair-2 files are always shipped; 1/3 need their TTFs present.
-const ACTIVE_PAIR := 2
-
-const PAIR_PATHS := {
-	1: {
-		"display": "res://assets/ui/fonts/cinzel/Cinzel-Bold.ttf",
-		"display_reg": "res://assets/ui/fonts/cinzel/Cinzel-Bold.ttf",
-		"body": "res://assets/ui/fonts/alegreya_sans/AlegreyaSans-Regular.ttf",
-		"body_semi": "res://assets/ui/fonts/alegreya_sans/AlegreyaSans-Medium.ttf",
-		"body_bold": "res://assets/ui/fonts/alegreya_sans/AlegreyaSans-Bold.ttf",
-	},
-	2: {
-		"display": "res://assets/ui/fonts/grenze/Grenze-Bold.ttf",
-		"display_reg": "res://assets/ui/fonts/grenze/Grenze-SemiBold.ttf",
-		"body": "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf",
-		"body_semi": "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf",
-		"body_bold": "res://assets/ui/fonts/crimson_pro/CrimsonPro-Bold.ttf",
-	},
-	3: {
-		"display": "res://assets/ui/fonts/im_fell/IMFellEnglishSC-Regular.ttf",
-		"display_reg": "res://assets/ui/fonts/im_fell/IMFellEnglishSC-Regular.ttf",
-		"body": "res://assets/ui/fonts/bitter/Bitter-Regular.ttf",
-		"body_semi": "res://assets/ui/fonts/bitter/Bitter-Medium.ttf",
-		"body_bold": "res://assets/ui/fonts/bitter/Bitter-Bold.ttf",
-	},
-}
-
-## Path aliases — always resolve through ACTIVE_PAIR (call display_path() from new code).
-const DISPLAY := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
-const DISPLAY_REG := "res://assets/ui/fonts/grenze/Grenze-SemiBold.ttf"
-const BODY := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
-const BODY_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
-const BODY_BOLD := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Bold.ttf"
+const BODY := "res://assets/ui/fonts/Nunito-Regular.ttf"
+const BODY_SEMI := "res://assets/ui/fonts/Nunito-SemiBold.ttf"
+const BODY_BOLD := "res://assets/ui/fonts/Nunito-Bold.ttf"
+const BODY_EXTRA := "res://assets/ui/fonts/Nunito-ExtraBold.ttf"
+## Serif for item & monster name titles only (never general UI / dialogue / HUD).
+const CARD_TITLE := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Bold.ttf"
 const THEME_PATH := "res://themes/swipe_theme.tres"
 
-static var _display: Font
-static var _display_reg: Font
+## Back-compat path aliases — display/body resolve to Nunito (sans).
+const DISPLAY := BODY_BOLD
+const DISPLAY_REG := BODY_SEMI
+
 static var _body: Font
 static var _body_semi: Font
 static var _body_bold: Font
+static var _body_extra: Font
+static var _card_title: Font
 static var _theme: Theme
-static var _pair_loaded: int = -1
-
-
-static func _pair() -> Dictionary:
-	var p: Dictionary = PAIR_PATHS.get(ACTIVE_PAIR, {})
-	if p.is_empty():
-		return PAIR_PATHS[2]
-	return p
-
-
-static func _reset_if_pair_changed() -> void:
-	if _pair_loaded == ACTIVE_PAIR:
-		return
-	_display = null
-	_display_reg = null
-	_body = null
-	_body_semi = null
-	_body_bold = null
-	_theme = null
-	_pair_loaded = ACTIVE_PAIR
-
-
-static func display_path() -> String:
-	return str(_pair().get("display", DISPLAY))
-
-
-static func display_regular_path() -> String:
-	return str(_pair().get("display_reg", DISPLAY_REG))
 
 
 static func body_path() -> String:
-	return str(_pair().get("body", BODY))
+	return BODY
 
 
 static func body_semi_path() -> String:
-	return str(_pair().get("body_semi", BODY_SEMI))
+	return BODY_SEMI
 
 
 static func body_bold_path() -> String:
-	return str(_pair().get("body_bold", BODY_BOLD))
+	return BODY_BOLD
 
 
-static func display() -> Font:
-	_reset_if_pair_changed()
-	var path: String = display_path()
-	if _display == null and ResourceLoader.exists(path):
-		_display = load(path) as Font
-	return _display if _display != null else ThemeDB.fallback_font
+static func display_path() -> String:
+	## Sans display (Nunito Bold) — general titles / buttons / headers.
+	return BODY_BOLD
 
 
-static func display_regular() -> Font:
-	_reset_if_pair_changed()
-	var path: String = display_regular_path()
-	if _display_reg == null and ResourceLoader.exists(path):
-		_display_reg = load(path) as Font
-	return _display_reg if _display_reg != null else display()
+static func display_regular_path() -> String:
+	return BODY_SEMI
+
+
+static func card_title_path() -> String:
+	return CARD_TITLE
 
 
 static func body() -> Font:
-	_reset_if_pair_changed()
-	var path: String = body_path()
-	if _body == null and ResourceLoader.exists(path):
-		_body = load(path) as Font
+	if _body == null and ResourceLoader.exists(BODY):
+		_body = load(BODY) as Font
 	return _body if _body != null else ThemeDB.fallback_font
 
 
 static func body_semi() -> Font:
-	_reset_if_pair_changed()
-	var path: String = body_semi_path()
-	if _body_semi == null and ResourceLoader.exists(path):
-		_body_semi = load(path) as Font
+	if _body_semi == null and ResourceLoader.exists(BODY_SEMI):
+		_body_semi = load(BODY_SEMI) as Font
 	return _body_semi if _body_semi != null else body()
 
 
 static func body_bold() -> Font:
-	_reset_if_pair_changed()
-	var path: String = body_bold_path()
-	if _body_bold == null and ResourceLoader.exists(path):
-		_body_bold = load(path) as Font
+	if _body_bold == null and ResourceLoader.exists(BODY_BOLD):
+		_body_bold = load(BODY_BOLD) as Font
 	return _body_bold if _body_bold != null else body_semi()
 
 
-## Theme with the active body face as default UI, display wired for titles.
+static func body_extra() -> Font:
+	if _body_extra == null and ResourceLoader.exists(BODY_EXTRA):
+		_body_extra = load(BODY_EXTRA) as Font
+	return _body_extra if _body_extra != null else body_bold()
+
+
+## Sans display face (Nunito Bold). Use for menus, buttons, HUD headers — not card names.
+static func display() -> Font:
+	return body_bold()
+
+
+static func display_regular() -> Font:
+	return body_semi()
+
+
+## Serif face for item / monster / boss name titles only.
+static func card_title() -> Font:
+	if _card_title == null and ResourceLoader.exists(CARD_TITLE):
+		_card_title = load(CARD_TITLE) as Font
+	return _card_title if _card_title != null else body_bold()
+
+
+## Theme with Nunito as the default UI face.
 static func theme() -> Theme:
-	_reset_if_pair_changed()
 	if _theme != null:
 		return _theme
 	if ResourceLoader.exists(THEME_PATH):
@@ -139,26 +99,33 @@ static func theme() -> Theme:
 	var b: Font = body()
 	var bs: Font = body_semi()
 	var bb: Font = body_bold()
-	var d: Font = display()
 	if b != null:
 		_theme.default_font = b
 		_theme.set_font("font", "Label", b)
-		## Primary buttons use display (Grenze); body stays Crimson Pro.
-		_theme.set_font("font", "Button", d if d != null else (bs if bs != null else b))
+		_theme.set_font("font", "Button", bs if bs != null else b)
 		_theme.set_font("font", "LineEdit", b)
 		_theme.set_font("font", "TextEdit", b)
 		_theme.set_font("normal_font", "RichTextLabel", b)
 		_theme.set_font("bold_font", "RichTextLabel", bb if bb != null else (bs if bs != null else b))
-	if d != null:
-		_theme.set_font("font", "Header", d)
+	if bb != null:
+		_theme.set_font("font", "Header", bb)
 	_theme.default_font_size = 16
 	return _theme
 
 
 static func dress_title(c: Control, px: int = 28) -> void:
+	## General UI title — Nunito Bold (sans).
 	if c == null:
 		return
 	c.add_theme_font_override("font", display())
+	c.add_theme_font_size_override("font_size", px)
+
+
+static func dress_card_title(c: Control, px: int = 28) -> void:
+	## Item / monster / boss name only — Crimson Pro Bold (serif).
+	if c == null:
+		return
+	c.add_theme_font_override("font", card_title())
 	c.add_theme_font_size_override("font_size", px)
 
 

@@ -50,16 +50,21 @@ func _check_attack_block_double_wrap() -> bool:
 	failed = _assert_clean_bbcode("main_bb_path", via_bb2) or failed
 	failed = _check("main_bb_has_img", via_bb2.find("kw_attack.png") >= 0) or failed
 	failed = _check("main_bb_bold_is_attack", via_bb2.find("[b]Attack[/b]") >= 0) or failed
+	## Option B: tinted bgcolor chip wraps the icon+word.
+	failed = _check("main_bb_has_bgcolor", via_bb2.find("[bgcolor=") >= 0) or failed
+	failed = _check("main_bb_closes_bgcolor", via_bb2.find("[/bgcolor]") >= 0) or failed
 	## Simulate the old main.gd double with_def_link on Attack/Block chips.
 	var atk_chip: String = UxStyle.chip_bbcode("Attack", "attack", "#E07A7A", false, true)
 	var atk_again: String = UxStyle.with_def_link(atk_chip, "Attack", "#E07A7A", false, true)
 	failed = _check("attack_with_def_link_idempotent", atk_chip == atk_again) or failed
 	failed = _assert_clean_bbcode("attack_chip", atk_chip) or failed
 	failed = _assert_clean_bbcode("attack_again", atk_again) or failed
+	failed = _check("attack_chip_has_bgcolor", atk_chip.find("[bgcolor=") >= 0) or failed
 	var blk_chip: String = UxStyle.chip_bbcode("Block", "block", "#6BB3D9", false, true)
 	var blk_again: String = UxStyle.with_def_link(blk_chip, "Block", "#6BB3D9", false, true)
 	failed = _check("block_with_def_link_idempotent", blk_chip == blk_again) or failed
 	failed = _assert_clean_bbcode("block_chip", blk_chip) or failed
+	failed = _check("block_chip_has_bgcolor", blk_chip.find("[bgcolor=") >= 0) or failed
 	## Corrupted input (path glued to word) must still recover a clean chip.
 	var leaked := "res://assets/ui/keyword/kw_attack.png Attack"
 	var repaired: String = UxStyle.chip_bbcode(leaked, "attack", "#E07A7A", false, true)

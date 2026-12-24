@@ -1,8 +1,8 @@
 [gd_resource type="Theme" format=3 uid="uid://dyt4r0cr8tk8s"]
 
-[ext_resource type="FontFile" uid="uid://ggik2pw831cxw" path="res://assets/ui/fonts/grenze/Grenze-Bold.ttf" id="1_title"]
-[ext_resource type="FontFile" uid="uid://8t93whcrdjlmu" path="res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf" id="2_action"]
-[ext_resource type="FontFile" uid="uid://7anaag3xf3ze9" path="res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf" id="3_helper"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/Nunito-Bold.ttf" id="1_title"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/Nunito-SemiBold.ttf" id="2_action"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/Nunito-Regular.ttf" id="3_helper"]
 
 [resource]
 default_font_size = 18
