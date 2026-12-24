@@ -125,7 +125,7 @@ func _run() -> void:
 	failed = _check(rows, failed, "src.continue_mission_no_relocate",
 		_func_contains(cabin_src, "_point_map_continue_mission", "nib.return.continue_mission")
 		and not _func_contains(cabin_src, "_point_map_continue_mission", "_relocate_nib_to_hall"),
-		"entryway Nib + pointer must stay; relocate is deferred to map open") or failed
+		"entryway Nib + pointer must stay; relocate waits for Trophy Hall entry") or failed
 	failed = _check(rows, failed, "src.clear_trophy_popups",
 		cabin_src.find("func _clear_trophy_popups") >= 0
 		and cabin_src.find("hide_item_tag") >= 0, "") or failed

@@ -1179,7 +1179,7 @@ func _point_map_continue_mission() -> void:
 		(main_room.nib as CanvasItem).visible = true
 		if main_room.nib.sprite_frames and main_room.nib.sprite_frames.has_animation("idle"):
 			main_room.nib.play("idle")
-	## Hall relocate runs from _on_map / catch-up, not here.
+	## Hall relocate runs only on Trophy Hall entry (_maybe_catchup_nib_hall), not on map/run start.
 
 
 func _map_hotspot() -> Control:
@@ -5693,14 +5693,20 @@ func _place_key_ring_hold(nib: Node, face_left: bool) -> void:
 
 
 ## Package E — one-time walk into the trophy hall (SCREEN §9).
-## `catchup` = old save already saw the key ring; short walk-in from the left doorway.
-## Returns false when the owning gen/session went stale. Flag is stamped only on success.
+## `catchup` = short walk-in from the left doorway when the player enters the hall
+## after key_ring_seen (fresh or old save). Never start this from map/run commit —
+## only from hall entry (`_maybe_catchup_nib_hall` / key-ring owner path).
+## Returns false when the owning gen/session went stale, or the cabin is no longer
+## the active surface (player left for a dungeon run). Flag is stamped only on success.
 func _relocate_nib_to_hall(owner_gen: int = -1, catchup: bool = false) -> bool:
 	if nib_in_hall:
 		NIB_HOST.apply_visibility(self)
 		return true
 	if not is_room_unlocked("hall"):
 		return true
+	## Never play cabin relocate dialogue over combat / outside the cabin.
+	if not _cabin_surface_active():
+		return false
 	var session: int = _cabin_session
 	if owner_gen >= 0 and not _key_ring_owns(owner_gen):
 		return false
@@ -5724,6 +5730,9 @@ func _relocate_nib_to_hall(owner_gen: int = -1, catchup: bool = false) -> bool:
 			await _tween_nib_in_room("main", 380.0, 0.8)
 		if main_nib and main_nib.sprite_frames:
 			main_nib.play("idle")
+	if not _cabin_surface_active() or not _owns_cabin_session(session):
+		_room_busy = false
+		return false
 	var hall = _rooms.get("hall")
 	## Place hall Nib at the left doorway, then walk to idle — feet stay on hall floor.
 	var hall_nib = hall.nib if hall else null
@@ -5748,18 +5757,27 @@ func _relocate_nib_to_hall(owner_gen: int = -1, catchup: bool = false) -> bool:
 				return false
 		else:
 			await pan_to("hall")
+	if not _cabin_surface_active() or not _owns_cabin_session(session):
+		_room_busy = false
+		return false
 	_sync_trophy_room_ambience()
 	await _tween_nib_in_room("hall", NIB_HALL_IDLE_X, 1.6)
 	if owner_gen >= 0 and not _key_ring_owns(owner_gen):
 		_room_busy = false
 		return false
+	if not _cabin_surface_active() or not _owns_cabin_session(session):
+		_room_busy = false
+		return false
 	if hall_nib and hall_nib.sprite_frames:
 		hall_nib.play("idle")
-	## Turn and say the two SCREEN lines.
-	if _dialog:
+	## Turn and say the two SCREEN lines — only while the cabin still owns the screen.
+	if _dialog and _cabin_surface_active():
 		_dialog.say(["nib.board.move.1", "nib.board.move.2"])
 		await _dialog.finished
 	if owner_gen >= 0 and not _key_ring_owns(owner_gen):
+		_room_busy = false
+		return false
+	if not _cabin_surface_active() or not _owns_cabin_session(session):
 		_room_busy = false
 		return false
 	## Commit only after the walk + lines succeed.
@@ -5805,7 +5823,9 @@ func _tween_nib_in_room(room_id: String, x_native: float, dur: float) -> void:
 	await tw.finished
 
 
-## Old saves: key_ring_seen but never relocated — short walk-in on next hall entry.
+## After key_ring_seen, play Nib's Trophy Hall walk-in the next time the player
+## is actually in the hall (door click before Run 2, or return after a run).
+## Never from map/run commit — that used to fire "I'll keep watch…" over combat.
 func _maybe_catchup_nib_hall() -> void:
 	if nib_in_hall or not key_ring_seen:
 		return
@@ -5813,7 +5833,19 @@ func _maybe_catchup_nib_hall() -> void:
 		return
 	if _current_room != "hall":
 		return
+	## Player left for a dungeon: hide_for_run made us invisible — do not talk over combat.
+	if not _cabin_surface_active():
+		return
 	await _relocate_nib_to_hall(-1, true)
+
+
+## True while the cabin is the live surface (interior open). False after hide_for_run.
+func _cabin_surface_active() -> bool:
+	if not visible:
+		return false
+	if _int_root != null and not _int_root.visible:
+		return false
+	return true
 
 
 func nib_react() -> void:
@@ -6551,19 +6583,10 @@ func _on_spot_unhover(_n: String) -> void:
 
 func _on_map() -> void:
 	## Opening the map ends the continue-mission / first-speech pointer beat.
+	## Do NOT relocate Nib here — starting Run 2 after the key ring used to fire
+	## nib.board.move.* over the combat wheel. Relocation waits for hall entry.
 	clear_nib_pointer()
-	## After the keys beat, Nib may walk to the hall once the player commits to the map.
-	if key_ring_seen and not nib_in_hall and is_room_unlocked("hall"):
-		call_deferred("_relocate_nib_to_hall_after_map")
 	_ask_held_map()
-
-
-func _relocate_nib_to_hall_after_map() -> void:
-	if nib_in_hall or not key_ring_seen:
-		return
-	if _busy():
-		return
-	await _relocate_nib_to_hall(-1, false)
 
 
 func _ask_held_map() -> void:
