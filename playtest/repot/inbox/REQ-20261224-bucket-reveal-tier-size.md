@@ -3,6 +3,7 @@ id: REQ-20261224-bucket-reveal-tier-size
 status: open
 priority: high
 branch: cursor/bucket-reveal-tier-size-e4b2
+tip_sha: bc3fa003f890afc69fcc935767850a42af61be80
 created: 2026-12-24T19:10:00Z
 created_by: cloud-agent
 viewport: 1680x1040
