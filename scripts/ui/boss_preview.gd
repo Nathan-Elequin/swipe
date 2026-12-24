@@ -88,6 +88,8 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	visible = true
 	if area != "":
 		var head := _label(COPY.fill("pack.bosses.title", {"area": area}, "Waiting in {area}"), 18, TITLE_CREAM)
+		head.add_theme_color_override("font_outline_color", INK)
+		head.add_theme_constant_override("outline_size", 4)
 		_col.add_child(head)
 	for raw in rows:
 		if typeof(raw) != TYPE_DICTIONARY:
@@ -146,19 +148,21 @@ func _boss_row(id: String, nm: String, line: String, tex: Variant) -> Control:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_l := Label.new()
 	name_l.text = nm
-	name_l.add_theme_font_override("font", FONTS.body_semi())
-	name_l.add_theme_font_size_override("font_size", 20)
+	## Locked font rule: boss names use Crimson Pro Bold (card titles), not Nunito.
+	FONTS.dress_card_title(name_l, 20)
 	name_l.add_theme_color_override("font_color", TITLE_CREAM)
 	name_l.add_theme_color_override("font_outline_color", INK)
-	name_l.add_theme_constant_override("outline_size", 6)
+	name_l.add_theme_constant_override("outline_size", 4)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(name_l)
 	var abl := Label.new()
 	abl.text = line if line != "" else ""
 	abl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	abl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	abl.add_theme_font_size_override("font_size", 15)
+	abl.add_theme_font_size_override("font_size", 16)
 	abl.add_theme_color_override("font_color", CREAM)
+	abl.add_theme_color_override("font_outline_color", INK)
+	abl.add_theme_constant_override("outline_size", 4)
 	abl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(abl)
 	wrap.add_child(words)
