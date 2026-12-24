@@ -7844,7 +7844,8 @@ func _delve_draft_card(it: Dictionary) -> Control:
 		card.set_draft_glow(false)
 	if card.has_method("set_steal_cursor") and art != null:
 		card.set_steal_cursor(art.ui.get("cursor_hand", null))
-	_dress_showcase_card(card, it, false)
+	## Pick-2 / soup: Option A floating relic slabs (Shift explainer + hotbar icons).
+	_dress_showcase_card(card, it, false, -1, true)
 	return card
 
 
@@ -15525,7 +15526,7 @@ func _refresh_offer_card(guard_tier: int = -1) -> void:
 	_dress_showcase_card(_offer_card, pending_item, true, tier)
 
 
-func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_tier: int = -1) -> void:
+func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_tier: int = -1, relic_slab: bool = false) -> void:
 	if card == null or not is_instance_valid(card) or it.is_empty():
 		return
 	var view: Dictionary = _item_view(it)
@@ -15539,13 +15540,25 @@ func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_t
 		card.set_palette(view["fill"], view["rim"], tier)
 	if card.has_method("set_live"):
 		card.set_live(str(view["number"]), str(view.get("note", "")), true)
-	if card.has_method("set_showcase"):
+	if relic_slab and card.has_method("set_relic_slab"):
+		card.set_relic_slab(true)
+	elif card.has_method("set_showcase"):
 		card.set_showcase(true)
 	if card.has_method("set_pass_swipe"):
 		card.set_pass_swipe(can_pass)
 	if card.has_method("set_ability_bb"):
-		var ab: String = str(it.get("ability", "")).strip_edges()
-		card.set_ability_bb(_paint_explainer(ab) if ab != "" else "")
+		## Relic slabs: full Shift explanation under the hotbar icon row (Option B chips).
+		## Classic showcase / gate / Will: Ability line as before.
+		var body: String = ""
+		if relic_slab:
+			body = str(it.get("explainer", "")).strip_edges()
+			if body == "":
+				body = str(rule.get("equation", "")).strip_edges()
+			if body == "":
+				body = str(it.get("ability", "")).strip_edges()
+		else:
+			body = str(it.get("ability", "")).strip_edges()
+		card.set_ability_bb(_paint_explainer(body) if body != "" else "")
 	if card.has_method("set_formula"):
 		card.set_formula(str(rule.get("equation", "")))
 		card.show_formula(_shift_held)
@@ -43611,19 +43624,16 @@ func _refresh_delve_draft_cards() -> void:
 				break
 		if it.is_empty():
 			continue
-		_dress_showcase_card(c, it, false)
+		_dress_showcase_card(c, it, false, -1, true)
 
 
 func _wheel_side_gutter() -> float:
-	## The tutorial keeps the same room beside the wheel as a real outing. Its loot pick
-	## sits on the left of the wheel (Nib is on the right) and makes its own room.
+	## Deck badge gutter only. Pick-2 relic slabs float without growing this — never
+	## resize the combat wheel when the draft gate opens or closes (Option A hard rule).
 	if in_tutorial and _tut_show_deck and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear":
 		return 110.0
 	if not in_delve or phase == "title" or phase == "victory" or phase == "defeat" or phase == "rest" or phase == "endless_clear":
 		return 0.0
-	if delve_draft_ui != null and delve_draft_ui.visible:
-		var dmin: Vector2 = delve_draft_ui.get_combined_minimum_size()
-		return maxf(524.0, dmin.x + 16.0)
 	return 110.0
 
 
@@ -43700,13 +43710,7 @@ func _layout_play_field() -> void:
 	# the wheel right of the screen; background art is wallpaper only.
 	var view_cx: float = vp_now.x * 0.5
 	var x: float = view_cx - play_field.global_position.x - side * 0.5
-	if delve_draft_ui != null and delve_draft_ui.visible and extra > 1.0:
-		## Keep the wheel on viewport center. Nudge left only if the pick
-		## pair would clip the right edge. extra/2 was shoving a still-tall
-		## wheel across even when the right gutter already fit the cards.
-		var right_room: float = sz.x - VIEW_FRAME.MARGIN - (x + side)
-		if right_room < extra:
-			x -= extra - right_room
+	## Option A hard rule: never nudge / resize the wheel for Pick-2 relic slabs.
 	x = VIEW_FRAME.clamp_x(x, side, sz)
 	# Pin to the top of the play field. Slack stays under the wheel, above Take.
 	var wheel_y: float = top_need
@@ -43752,15 +43756,8 @@ func _layout_play_field() -> void:
 			dungeon_deck_ui.set_count(delve_deck.size())
 		_sync_delve_peek()
 	if delve_draft_ui != null and delve_draft_ui.visible:
-		var placed: Dictionary = _place_delve_draft(sz, wheel_y, x, side)
-		x = float(placed.get("x", x))
-		side = float(placed.get("side", side))
-		## Draft can nudge the wheel; re-lock once settled (nest not running).
-		if _wheel_nest_offset == 0.0:
-			wheel_view.custom_minimum_size = Vector2(side, side)
-			wheel_view.position = Vector2(x, wheel_y)
-			wheel_view.size = Vector2(side, side)
-			_capture_wheel_lock()
+		## Float relic slabs without mutating wheel x/side (Option A hard rule).
+		_place_delve_draft(sz, wheel_y, x, side)
 	if cue_label:
 		cue_label.position = Vector2(12.0, minf(wheel_y + side + 4.0, sz.y - 36.0))
 		cue_label.size = Vector2(maxf(sz.x - 24.0, 180.0), 36.0)
@@ -43788,92 +43785,114 @@ func _set_cue(_t: String) -> void:
 
 
 func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side: float) -> Dictionary:
-	## Scale / shift the pick overlay so both cards stay inside the play field.
+	## Option A — floating side-by-side relic slabs. Never move or resize the wheel.
+	## Hard clearance: do not cover the wheel, the dungeon deck, or the hotbar.
 	var out := {"x": wheel_x, "side": wheel_side}
 	if delve_draft_ui == null or not delve_draft_ui.visible:
 		return out
 	delve_draft_ui.scale = Vector2.ONE
 	delve_draft_ui.reset_size()
 	var dmin: Vector2 = delve_draft_ui.get_combined_minimum_size()
-	var w: float = maxf(508.0, dmin.x)
-	var h: float = dmin.y
-	## Tutorial Nib stays on the right. The pick sits on the left, clear of that box.
-	var nib_right: bool = in_tutorial and tut != null and is_instance_valid(tut) and tut.visible
-	var deck_bottom: float = wheel_y
-	if not nib_right and dungeon_deck_ui != null and dungeon_deck_ui.visible:
-		deck_bottom = dungeon_deck_ui.position.y + dungeon_deck_ui.size.y + 24.0
-	var room: float = maxf(96.0, sz.y - 8.0 - deck_bottom)
-	var sc: float = 1.0
-	if h > room:
-		sc = clampf(room / h, 0.55, 1.0)
+	## Compact relic pair (~200+200+gap) — no longer reserve a 508-wide dock that shoved the wheel.
+	var w: float = maxf(420.0, dmin.x)
+	var h: float = maxf(1.0, dmin.y)
 	var margin := 8.0
-	var gap := 12.0
-	var draft_x: float = wheel_x + wheel_side + 16.0
+	var clear := 12.0
+	var wheel_r := Rect2(Vector2(wheel_x, wheel_y), Vector2(wheel_side, wheel_side))
+	var deck_r := Rect2()
+	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
+		deck_r = Rect2(dungeon_deck_ui.position, dungeon_deck_ui.size)
+	var hot_top: float = sz.y - margin
+	if hotbar_wrap != null and hotbar_wrap.visible and hotbar_wrap.is_inside_tree():
+		## hotbar_wrap is under the left column; convert into play_field space.
+		var hot_g: Rect2 = hotbar_wrap.get_global_rect()
+		var pf_g: Vector2 = play_field.global_position if play_field != null else Vector2.ZERO
+		hot_top = minf(hot_top, hot_g.position.y - pf_g.y - clear)
+	if hotbar_box != null and hotbar_box.visible and hotbar_box.is_inside_tree():
+		var hb_g: Rect2 = hotbar_box.get_global_rect()
+		var pf_g2: Vector2 = play_field.global_position if play_field != null else Vector2.ZERO
+		hot_top = minf(hot_top, hb_g.position.y - pf_g2.y - clear)
+	## Tutorial Nib stays on the right — keep picks on the left of the wheel.
+	var nib_right: bool = in_tutorial and tut != null and is_instance_valid(tut) and tut.visible
+	var right_limit: float = sz.x - margin
 	if nib_right:
 		var nib_close: float = float(tut.get("nib_close"))
 		var nib_w: float = clampf(sz.x * 0.26, 420.0, sz.x * 0.32) + 80.0 * nib_close + 16.0
-		var right_limit: float = maxf(160.0, sz.x - nib_w)
-		var budget: float = maxf(200.0, right_limit - margin)
+		right_limit = minf(right_limit, maxf(160.0, sz.x - nib_w))
+	## Candidate free bands that do not cover wheel / deck / hotbar.
+	var deck_bottom: float = wheel_y
+	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
+		deck_bottom = maxf(deck_bottom, dungeon_deck_ui.position.y + dungeon_deck_ui.size.y + clear)
+	var below_deck_y: float = deck_bottom
+	var below_deck_h: float = maxf(0.0, hot_top - below_deck_y)
+	var left_w: float = maxf(0.0, wheel_x - margin - clear)
+	var right_x: float = wheel_x + wheel_side + clear
+	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
+		right_x = maxf(right_x, dungeon_deck_ui.position.x + dungeon_deck_ui.size.x + clear)
+	var right_w: float = maxf(0.0, right_limit - right_x)
+	## Prefer: (1) left of wheel, (2) right column below deck, (3) scale into best band.
+	var draft_x: float = margin
+	var draft_y: float = wheel_y
+	var sc: float = 1.0
+	var placed := false
+	if left_w + 0.5 >= w and (hot_top - wheel_y) + 0.5 >= h * 0.55:
+		## Float in the left free column, vertically centered on the wheel band above the hotbar.
+		sc = 1.0
+		if h > hot_top - wheel_y:
+			sc = clampf((hot_top - wheel_y) / maxf(1.0, h), 0.55, 1.0)
 		var shown_w: float = w * sc
-		if shown_w + gap + wheel_side > budget:
-			var wheel_floor: float = minf(wheel_side, maxf(280.0, budget * 0.46))
-			shown_w = maxf(220.0, budget - gap - wheel_floor)
-			sc = clampf(shown_w / w, 0.55, sc)
-			shown_w = w * sc
-			wheel_side = minf(wheel_side, maxf(160.0, budget - gap - shown_w))
-		var group: float = shown_w + gap + wheel_side
-		var slack: float = maxf(0.0, budget - group)
-		draft_x = margin + slack * 0.5
-		wheel_x = draft_x + shown_w + gap
-		wheel_view.custom_minimum_size = Vector2(wheel_side, wheel_side)
-		wheel_view.position = Vector2(wheel_x, wheel_y)
-		wheel_view.size = Vector2(wheel_side, wheel_side)
-		if dungeon_deck_ui != null and dungeon_deck_ui.visible:
-			var deck_x: float = wheel_x + wheel_side + 8.0
-			var deck_cap: float = right_limit - dungeon_deck_ui.size.x - 8.0
-			if deck_x > deck_cap:
-				deck_x = maxf(wheel_x, deck_cap)
-			dungeon_deck_ui.position = Vector2(deck_x, wheel_y)
-	else:
-		var right_limit: float = sz.x - margin
-		var shown_w: float = w * sc
-		if draft_x + shown_w > right_limit:
-			var remain: float = right_limit - draft_x
-			if remain >= w * 0.55:
-				sc = clampf(remain / w, 0.55, sc)
-				shown_w = w * sc
-			else:
-				var budget: float = maxf(200.0, right_limit - margin)
-				var wheel_floor: float = minf(wheel_side, maxf(280.0, budget * 0.46))
-				shown_w = maxf(w * 0.55, budget - gap - wheel_floor)
-				sc = clampf(shown_w / w, 0.50, sc)
-				shown_w = w * sc
-				wheel_side = minf(wheel_side, maxf(160.0, budget - gap - shown_w))
-				var group: float = shown_w + gap + wheel_side
-				var slack: float = maxf(0.0, budget - group)
-				wheel_x = margin + slack * 0.5
-				draft_x = wheel_x + wheel_side + gap
-				wheel_view.custom_minimum_size = Vector2(wheel_side, wheel_side)
-				wheel_view.position = Vector2(wheel_x, wheel_y)
-				wheel_view.size = Vector2(wheel_side, wheel_side)
-				if dungeon_deck_ui != null and dungeon_deck_ui.visible:
-					var deck_x2: float = wheel_x + wheel_side + 8.0
-					var deck_cap2: float = draft_x - dungeon_deck_ui.size.x - 8.0
-					if deck_x2 > deck_cap2:
-						deck_x2 = maxf(wheel_x, deck_cap2)
-					dungeon_deck_ui.position = Vector2(deck_x2, wheel_y)
-		shown_w = w * sc
-		if draft_x + shown_w > right_limit:
-			sc = clampf((right_limit - draft_x) / maxf(1.0, w), 0.50, sc)
-			shown_w = w * sc
-		if draft_x + shown_w > right_limit:
-			draft_x = maxf(margin, right_limit - shown_w)
+		var shown_h: float = h * sc
+		draft_x = margin + maxf(0.0, (left_w - shown_w) * 0.5)
+		draft_y = clampf(wheel_y + (wheel_side - shown_h) * 0.35, wheel_y, maxf(wheel_y, hot_top - shown_h))
+		placed = true
+	elif right_w + 0.5 >= w * 0.55 and below_deck_h + 0.5 >= h * 0.55:
+		## Float under the deck badge, still clear of the wheel and hotbar.
+		sc = 1.0
+		if w > right_w:
+			sc = minf(sc, clampf(right_w / w, 0.55, 1.0))
+		if h > below_deck_h:
+			sc = minf(sc, clampf(below_deck_h / h, 0.55, 1.0))
+		var shown_w2: float = w * sc
+		var shown_h2: float = h * sc
+		draft_x = right_x + maxf(0.0, (right_w - shown_w2) * 0.5)
+		draft_y = below_deck_y
+		if draft_y + shown_h2 > hot_top:
+			draft_y = maxf(below_deck_y, hot_top - shown_h2)
+		placed = true
+	if not placed:
+		## Last resort: scale into the largest free rect without covering wheel/deck/hotbar.
+		var band_w: float = maxf(left_w, right_w)
+		var band_h: float = maxf(96.0, hot_top - wheel_y)
+		sc = clampf(minf(band_w / maxf(1.0, w), band_h / maxf(1.0, h)), 0.50, 1.0)
+		var shown_w3: float = w * sc
+		var shown_h3: float = h * sc
+		if left_w >= right_w:
+			draft_x = margin + maxf(0.0, (left_w - shown_w3) * 0.5)
+		else:
+			draft_x = minf(right_x, right_limit - shown_w3)
+		draft_y = clampf(below_deck_y if below_deck_h >= shown_h3 else wheel_y, margin, maxf(margin, hot_top - shown_h3))
+	## Final clamp: stay on-screen and above the hotbar; never pull the wheel.
+	var shown_w_f: float = w * sc
+	var shown_h_f: float = h * sc
+	draft_x = clampf(draft_x, margin, maxf(margin, right_limit - shown_w_f))
+	draft_y = clampf(draft_y, margin, maxf(margin, hot_top - shown_h_f))
+	## Soft assert: reject overlap with wheel / deck by shifting into free space if we still kiss them.
+	var slab_r := Rect2(Vector2(draft_x, draft_y), Vector2(shown_w_f, shown_h_f))
+	if slab_r.intersects(wheel_r.grow(-2.0)):
+		## Prefer left of wheel if we collided.
+		draft_x = maxf(margin, wheel_x - clear - shown_w_f)
+		slab_r.position = Vector2(draft_x, draft_y)
+	if deck_r.size.x > 1.0 and slab_r.intersects(deck_r.grow(2.0)):
+		draft_y = maxf(draft_y, deck_r.position.y + deck_r.size.y + clear)
+		if draft_y + shown_h_f > hot_top:
+			sc = clampf((hot_top - draft_y) / maxf(1.0, h), 0.50, sc)
+			shown_w_f = w * sc
+			shown_h_f = h * sc
 	delve_draft_ui.size = Vector2(w, h)
 	delve_draft_ui.pivot_offset = Vector2.ZERO
 	delve_draft_ui.scale = Vector2(sc, sc)
-	delve_draft_ui.position = Vector2(draft_x, deck_bottom)
-	out["x"] = wheel_x
-	out["side"] = wheel_side
+	delve_draft_ui.position = Vector2(draft_x, draft_y)
+	## Wheel unchanged — return the same x/side we were given.
 	return out
 
 
@@ -47245,10 +47264,11 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 	var rule: Dictionary = _item_rule(it)
 	var shrouded: bool = bool(it.get("shrouded", false))
 	## Hotbar hover swaps face glyphs for the Shift equation. Draft / soup
-	## showcase cards already print Ability on the plate — do not also force
-	## the equation on (that stacked two description blocks and overlapped).
+	## relic slabs already print the Shift explainer on the plate — do not also
+	## force the equation on (that stacked two description blocks and overlapped).
 	var showcase_ability: bool = card != null and is_instance_valid(card) and (
 		(card.has_method("has_showcase_ability") and bool(card.call("has_showcase_ability")))
+		or (card.has_method("is_relic_slab") and bool(card.call("is_relic_slab")))
 		or (card.has_method("is_showcase") and bool(card.call("is_showcase")))
 	)
 	if card != null and is_instance_valid(card) and card.has_method("set_formula") and card.has_method("show_formula"):

@@ -6,6 +6,7 @@ extends SceneTree
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const DELVE_DRAFT := preload("res://scripts/delve_draft.gd")
+const ITEM_CARD := preload("res://scripts/item_card.gd")
 
 var lib
 var _failed := 0
@@ -147,6 +148,14 @@ func _assert_card_state(main, card: Control, it: Dictionary, lane: String, id: S
 	_checked += 1
 	var tag: String = "%s/%s/%s" % [lane, id, "hover" if hovered else "idle"]
 	_check("%s showcase" % tag, card.has_method("is_showcase") and bool(card.call("is_showcase")))
+	## Option A relic slabs: compact plate + Shift body (not classic 236×400 Ability plate).
+	if card.has_method("is_relic_slab"):
+		_check("%s relic slab" % tag, bool(card.call("is_relic_slab")))
+	var want_w: float = float(ITEM_CARD.RELIC_W)
+	var plate: Vector2 = card.custom_minimum_size
+	if plate.x < 1.0:
+		plate = card.size
+	_check("%s compact relic width ≤220 (got %.0f)" % [tag, plate.x], plate.x <= 220.0 and plate.x >= want_w - 8.0)
 	var desc: Array = _desc_labels(card)
 	_check("%s one description block (got %d)" % [tag, desc.size()], desc.size() == 1)
 	## Formula (_eq) must stay hidden on showcase — even after hover inject.
@@ -155,13 +164,15 @@ func _assert_card_state(main, card: Control, it: Dictionary, lane: String, id: S
 		_check("%s formula hidden" % tag, not eq.visible or eq.text.strip_edges() == "" or eq.text == "[center][/center]")
 	if desc.size() == 1:
 		var body: RichTextLabel = desc[0]
-		var ab: String = str(it.get("ability", "")).strip_edges()
-		if ab != "":
-			## Ability is on the plate (icons stripped from plain compare).
-			_check("%s ability non-empty" % tag, body.get_parsed_text().strip_edges() != "")
+		## Relic slabs print Shift explainer (fall back to Ability) with keyword chips.
+		var want: String = str(it.get("explainer", "")).strip_edges()
+		if want == "":
+			want = str(it.get("ability", "")).strip_edges()
+		if want != "":
+			_check("%s body non-empty" % tag, body.get_parsed_text().strip_edges() != "")
 	_check("%s no desc overlap" % tag, not _desc_overlaps_siblings(card, desc))
 	_check("%s no desc overflow" % tag, not _desc_overflows(card, desc))
-	## Banned player-facing words on the Ability plate (Nathan: never Tier/Weak/Tough/Deadly/Swipe).
+	## Banned player-facing words on the plate (Nathan: never Tier/Weak/Tough/Deadly/Swipe).
 	var banned := ["Tier", "Weak", "Tough", "Deadly", "Swipe"]
 	for rtl_v in desc:
 		var rtl: RichTextLabel = rtl_v as RichTextLabel

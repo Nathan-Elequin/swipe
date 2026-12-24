@@ -75,6 +75,11 @@ var _visible_chars: int = -1
 
 static func theme_font(from: Control = null) -> Font:
 	if from:
+		## Curated faces (Crimson card titles) keep their override through fit().
+		if bool(from.get_meta("keep_font_override", false)) and from.has_theme_font_override("font"):
+			var kept: Font = from.get_theme_font("font")
+			if kept:
+				return kept
 		var named: Font = from.get_theme_font("font")
 		if named:
 			return named
@@ -167,8 +172,10 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 	var font: Font = theme_font(lab)
 	## Keep curated body font when the project theme provides one (Wave 1 Batch 3).
 	## Only strip a stale one-off override when the control theme already has a face.
+	## keep_font_override: Crimson Pro card titles (Pick-2 relic slabs) must survive fit().
 	var theme_has: Font = lab.get_theme_default_font()
-	if lab.has_theme_font_override("font") and theme_has != null:
+	if lab.has_theme_font_override("font") and theme_has != null \
+			and not bool(lab.get_meta("keep_font_override", false)):
 		lab.remove_theme_font_override("font")
 	## B1-01: never mid-glyph clip_text. Prefer wrap / ellipsis / shrink.
 	lab.clip_text = false
@@ -333,6 +340,22 @@ func set_outline(color: Color, px: int) -> void:
 	if _label:
 		_label.add_theme_color_override("font_outline_color", color)
 		_label.add_theme_constant_override("outline_size", px)
+
+
+## Item / monster name titles: Crimson Pro Bold. Survives fit() via keep_font_override.
+func set_card_title_face(on: bool, px: int = 22) -> void:
+	_ensure()
+	if _label == null:
+		return
+	const GF := preload("res://scripts/ui/game_fonts.gd")
+	if on:
+		_label.set_meta("keep_font_override", true)
+		GF.dress_card_title(_label, px)
+	else:
+		_label.set_meta("keep_font_override", false)
+		if _label.has_theme_font_override("font"):
+			_label.remove_theme_font_override("font")
+	fit()
 
 
 func fit() -> void:

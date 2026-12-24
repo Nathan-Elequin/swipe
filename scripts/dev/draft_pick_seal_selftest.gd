@@ -28,6 +28,10 @@ func _init() -> void:
 	failed = _check("show_draft_leftbehind", card.has_method("show_draft_leftbehind")) or failed
 	failed = _check("play_recycle_return", card.has_method("play_recycle_return")) or failed
 	failed = _check("clear_draft_stamp", card.has_method("clear_draft_stamp")) or failed
+	failed = _check("set_relic_slab", card.has_method("set_relic_slab")) or failed
+	failed = _check("is_relic_slab", card.has_method("is_relic_slab")) or failed
+	failed = _check("RELIC_W compact", CARD.RELIC_W <= 210.0) or failed
+	failed = _check("RELIC_H compact", CARD.RELIC_H <= 300.0) or failed
 	var map := FileAccess.get_file_as_string("res://data/sfx-map.json")
 	failed = _check("sfx ui.draft_pick_seal", map.find("\"ui.draft_pick_seal\"") >= 0) or failed
 	failed = _check("sfx bounty_complete_stamp", map.find("bounty_complete_stamp") >= 0) or failed
