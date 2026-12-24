@@ -459,15 +459,19 @@
   }
   meta.textContent = `Bundled ${DATA.generated || ""} · ${Object.keys(DATA.data || {}).length} data packs · art maps ready`;
 
-  // Tabs
+  // Tabs — resize canvases after the panel is visible (hidden panels report 0×0).
   document.querySelectorAll(".tabs button").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
-      if (btn.dataset.tab === "story") story.draw();
-      if (btn.dataset.tab === "map") map.draw();
+      if (btn.dataset.tab === "story") {
+        requestAnimationFrame(() => story.resize());
+      }
+      if (btn.dataset.tab === "map") {
+        requestAnimationFrame(() => map.resize());
+      }
       if (btn.dataset.tab === "content") content.render();
     });
   });
@@ -475,10 +479,60 @@
   const RANK_ITEM = { 1: "Common", 2: "Uncommon", 3: "Rare" };
   const RANK_MON = { 1: "Minion", 2: "Elite", 3: "Boss" };
   const BIOME = { 1: "Verdant Hollow", 2: "Crystal Cavern", 3: "Ashen Crypt", 4: "Cinder Forge", 5: "Shadow Abyss" };
+  const BIOME_BADGE = {
+    b1: "assets/ui/map/badges/badge_verdant_hollow.png",
+    b2: "assets/ui/map/badges/badge_crystal_cavern.png",
+    b3: "assets/ui/map/badges/badge_ashen_crypt.png",
+    b4: "assets/ui/map/badges/badge_cinder_forge.png",
+    b5: "assets/ui/map/badges/badge_shadow_abyss.png",
+  };
+  const CABIN_HOME = "assets/dungeon/home/";
+  const ROOM_NATIVE = { w: 420, h: 260 }; // layout units (game scales ×4 → 1680×1040)
+  const _imgCache = Object.create(null);
 
+  /** res:// or assets/… → URL that works for both http://127.0.0.1 and file:// offline. */
   function resToUrl(resPath) {
     if (!resPath) return "";
-    return "/" + String(resPath).replace(/^res:\/\//, "");
+    const clean = String(resPath).replace(/^res:\/\//, "").replace(/^\//, "");
+    if (!clean) return "";
+    return location.protocol === "file:" ? "../../" + clean : "/" + clean;
+  }
+
+  /** Cabin layout `file` is relative to assets/dungeon/home/. */
+  function cabinToUrl(rel) {
+    if (!rel || rel === "None") return "";
+    const s = String(rel);
+    if (s.startsWith("res://") || s.startsWith("assets/")) return resToUrl(s);
+    return resToUrl(CABIN_HOME + s.replace(/^\//, ""));
+  }
+
+  function loadImg(url, onReady) {
+    if (!url) return null;
+    const hit = _imgCache[url];
+    if (hit) return hit;
+    const img = new Image();
+    _imgCache[url] = img;
+    img.decoding = "async";
+    img.onload = () => { if (typeof onReady === "function") onReady(img); };
+    img.onerror = () => { img.dataset.failed = "1"; };
+    img.src = url;
+    return img;
+  }
+
+  function drawImg(ctx, img, x, y, w, h) {
+    if (!img || !img.complete || !img.naturalWidth || img.dataset.failed) return false;
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, x, y, w, h);
+    ctx.imageSmoothingEnabled = prev;
+    return true;
+  }
+
+  function roomBackdropRel(room) {
+    // Match cabin_room.gd / room_hall.gd: hall prefers trophy plate when present.
+    if (room === "hall") return "rooms/room_trophy.png";
+    if (room === "rope") return null;
+    return "rooms/room_" + room + ".png";
   }
 
   function willIds() {
@@ -529,17 +583,13 @@
         });
       });
       this.edges = (g.edges || []).map((e) => ({ ...e }));
-      const canvas = document.getElementById("story-canvas");
       const wrap = document.getElementById("story-canvas-wrap");
-      const resize = () => {
-        canvas.width = wrap.clientWidth * devicePixelRatio;
-        canvas.height = wrap.clientHeight * devicePixelRatio;
-        canvas.style.width = wrap.clientWidth + "px";
-        canvas.style.height = wrap.clientHeight + "px";
-        this.draw();
-      };
-      window.addEventListener("resize", resize);
-      resize();
+      window.addEventListener("resize", () => this.resize());
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(() => this.resize()).observe(wrap);
+      }
+      this.resize();
+      const canvas = document.getElementById("story-canvas");
       let panning = false, last = null;
       canvas.addEventListener("mousedown", (ev) => {
         const pt = this.screenToWorld(ev.offsetX, ev.offsetY);
@@ -578,6 +628,30 @@
       document.getElementById("story-fit").onclick = () => { this.cam = { x: 40, y: 40, scale: 1 }; this.draw(); };
       document.getElementById("story-validate").onclick = () => this.validate();
       document.getElementById("story-export").onclick = () => this.exportJson();
+    },
+    resize() {
+      const canvas = document.getElementById("story-canvas");
+      const wrap = document.getElementById("story-canvas-wrap");
+      if (!canvas || !wrap) return;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      // Hidden tab: wrap is 0×0 — do not stamp canvas style to "0px".
+      if (w <= 0 || h <= 0) return;
+      const dpr = devicePixelRatio || 1;
+      const need =
+        canvas.width !== Math.round(w * dpr) ||
+        canvas.height !== Math.round(h * dpr) ||
+        canvas.style.width !== w + "px" ||
+        canvas.style.height !== h + "px";
+      if (!need && canvas.width > 0 && canvas.height > 0) {
+        this.draw();
+        return;
+      }
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      this.draw();
     },
     screenToWorld(sx, sy) {
       return { x: (sx - this.cam.x) / this.cam.scale, y: (sy - this.cam.y) / this.cam.scale };
@@ -637,10 +711,16 @@
     },
     draw() {
       const canvas = document.getElementById("story-canvas");
+      const wrap = document.getElementById("story-canvas-wrap");
+      if (!canvas || !wrap) return;
+      if (canvas.width === 0 || canvas.height === 0 || wrap.clientWidth <= 0) {
+        this.resize();
+        if (canvas.width === 0 || canvas.height === 0) return;
+      }
       const ctx = canvas.getContext("2d");
       const dpr = devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
       ctx.save();
       ctx.translate(this.cam.x, this.cam.y);
       ctx.scale(this.cam.scale, this.cam.scale);
@@ -758,20 +838,28 @@
     edits: {}, // node -> hotspot override
     cam: { x: 20, y: 20, scale: 2.2 },
     drag: null,
+    cabinFitted: false,
+    worldOffset: { x: 0, y: 0 },
+    _lastWrapW: 0,
     init() {
       const canvas = document.getElementById("map-canvas");
       const wrap = document.getElementById("map-canvas-wrap");
-      const resize = () => {
-        canvas.width = wrap.clientWidth * devicePixelRatio;
-        canvas.height = wrap.clientHeight * devicePixelRatio;
-        canvas.style.width = wrap.clientWidth + "px";
-        canvas.style.height = wrap.clientHeight + "px";
+      window.addEventListener("resize", () => this.resize());
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(() => this.resize()).observe(wrap);
+      }
+      this.resize();
+      document.getElementById("map-mode").onchange = (e) => {
+        this.mode = e.target.value;
+        if (this.mode === "cabin") this.cabinFitted = false;
         this.draw();
       };
-      window.addEventListener("resize", resize);
-      resize();
-      document.getElementById("map-mode").onchange = (e) => { this.mode = e.target.value; this.draw(); };
-      document.getElementById("cabin-room").onchange = (e) => { this.room = e.target.value; this.selected = null; this.draw(); };
+      document.getElementById("cabin-room").onchange = (e) => {
+        this.room = e.target.value;
+        this.selected = null;
+        this.cabinFitted = false;
+        this.draw();
+      };
       document.getElementById("map-export").onclick = () => this.exportDiff();
       canvas.addEventListener("mousedown", (ev) => this.onDown(ev));
       window.addEventListener("mousemove", (ev) => this.onMove(ev));
@@ -783,6 +871,45 @@
         this.cam.scale = Math.min(6, Math.max(1, this.cam.scale));
         this.draw();
       }, { passive: false });
+    },
+    resize() {
+      const canvas = document.getElementById("map-canvas");
+      const wrap = document.getElementById("map-canvas-wrap");
+      if (!canvas || !wrap) return;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      // Hidden tab: wrap is 0×0 — never write canvas.style to "0px".
+      if (w <= 0 || h <= 0) return;
+      const dpr = devicePixelRatio || 1;
+      const wrapChanged = w !== this._lastWrapW;
+      this._lastWrapW = w;
+      const need =
+        canvas.width !== Math.round(w * dpr) ||
+        canvas.height !== Math.round(h * dpr) ||
+        canvas.style.width !== w + "px" ||
+        canvas.style.height !== h + "px";
+      if (need) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+        if (this.mode === "cabin" && wrapChanged) this.cabinFitted = false;
+      }
+      this.draw();
+    },
+    fitCabinCam() {
+      const canvas = document.getElementById("map-canvas");
+      if (!canvas || canvas.width <= 0) return;
+      const dpr = devicePixelRatio || 1;
+      const cssW = canvas.width / dpr;
+      const cssH = canvas.height / dpr;
+      const rw = ROOM_NATIVE.w;
+      const rh = ROOM_NATIVE.h;
+      const scale = Math.min(cssW / rw, cssH / rh) * 0.8;
+      this.cam.scale = Math.min(6, Math.max(1, scale));
+      this.cam.x = (cssW - rw * this.cam.scale) / 2;
+      this.cam.y = (cssH - rh * this.cam.scale) / 2;
+      this.cabinFitted = true;
     },
     cabinProps() {
       const layout = DATA.data.cabin_layout || { rooms: {} };
@@ -832,20 +959,36 @@
       if (prop) this.showCabin(prop);
       this.draw();
     },
-    worldNodes() {
+    worldNodesLocal() {
       const biomes = (DATA.data.campaign && DATA.data.campaign.biomes) || [];
-      return biomes.map((b, i) => ({
+      const cardW = 148, cardH = 96, gap = 24;
+      const biomeCards = biomes.map((b, i) => ({
         id: b.id,
         name: b.name,
-        x: 80 + i * 160,
-        y: 180,
-        w: 130,
-        h: 70,
+        x: i * (cardW + gap),
+        y: 110,
+        w: cardW,
+        h: cardH,
         mix: b.mix,
-      })).concat([
-        { id: "cabin", name: "Home Cabin", x: 80, y: 60, w: 130, h: 60 },
-        { id: "rest", name: "Rest Area", x: 400, y: 60, w: 130, h: 60 },
-      ]);
+        badge: BIOME_BADGE[b.id] || "",
+      }));
+      const chainW = biomeCards.length
+        ? biomeCards.length * cardW + (biomeCards.length - 1) * gap
+        : cardW;
+      return {
+        nodes: biomeCards.concat([
+          { id: "cabin", name: "Home Cabin", x: 0, y: 0, w: 130, h: 64 },
+          { id: "rest", name: "Rest Area", x: Math.max(0, chainW - 130), y: 0, w: 130, h: 64 },
+        ]),
+        chainW,
+        chainH: 110 + cardH,
+      };
+    },
+    worldNodes() {
+      const { nodes } = this.worldNodesLocal();
+      const ox = this.worldOffset.x || 0;
+      const oy = this.worldOffset.y || 0;
+      return nodes.map((n) => ({ ...n, x: n.x + ox, y: n.y + oy }));
     },
     worldHit(sx, sy) {
       return this.worldNodes().find((n) => sx >= n.x && sx <= n.x + n.w && sy >= n.y && sy <= n.y + n.h) || null;
@@ -878,18 +1021,34 @@
     },
     draw() {
       const canvas = document.getElementById("map-canvas");
+      const wrap = document.getElementById("map-canvas-wrap");
+      if (!canvas || !wrap) return;
+      if (canvas.width === 0 || canvas.height === 0 || wrap.clientWidth <= 0) {
+        this.resize();
+        if (canvas.width === 0 || canvas.height === 0) return;
+      }
       const ctx = canvas.getContext("2d");
       const dpr = devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
       if (this.mode === "world") this.drawWorld(ctx);
       else this.drawCabin(ctx);
     },
     drawWorld(ctx) {
+      const canvas = document.getElementById("map-canvas");
+      const dpr = devicePixelRatio || 1;
+      const cssW = canvas.width / dpr;
+      const cssH = canvas.height / dpr;
+      const local = this.worldNodesLocal();
+      const pad = 24;
+      this.worldOffset = {
+        x: Math.max(pad, (cssW - local.chainW) / 2),
+        y: Math.max(pad, (cssH - local.chainH) / 2),
+      };
       const nodes = this.worldNodes();
+      const storyNodes = (DATA.experience_rules.narrative_graph || {}).nodes || [];
       ctx.strokeStyle = "#5a6a7a";
       ctx.lineWidth = 2;
-      // chain
       const biomes = nodes.filter((n) => String(n.id).startsWith("b"));
       for (let i = 0; i < biomes.length - 1; i++) {
         const a = biomes[i], b = biomes[i + 1];
@@ -898,41 +1057,82 @@
         ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
         ctx.stroke();
       }
-      // cabin -> b1, rest hub
-      ctx.beginPath();
-      ctx.moveTo(145, 120); ctx.lineTo(145, 180); ctx.stroke();
+      const cabin = nodes.find((n) => n.id === "cabin");
+      const b1 = biomes[0];
+      if (cabin && b1) {
+        ctx.beginPath();
+        ctx.moveTo(cabin.x + cabin.w / 2, cabin.y + cabin.h);
+        ctx.lineTo(b1.x + b1.w / 2, b1.y);
+        ctx.stroke();
+      }
       nodes.forEach((n) => {
         const sel = this.selected && this.selected.id === n.id;
+        const linked = storyNodes.some((s) => s.biome === n.id || (s.id && String(s.id).includes(n.id)));
         ctx.fillStyle = sel ? "#243040" : "#1a222c";
-        ctx.strokeStyle = sel ? "#7ec8ff" : "#3a4a5a";
+        ctx.strokeStyle = sel ? "#7ec8ff" : linked ? "#6a8a6a" : "#3a4a5a";
         ctx.lineWidth = sel ? 2.5 : 1.5;
         ctx.beginPath(); ctx.roundRect(n.x, n.y, n.w, n.h, 8); ctx.fill(); ctx.stroke();
+        if (n.badge) {
+          const badge = loadImg(resToUrl(n.badge), () => this.draw());
+          drawImg(ctx, badge, n.x + n.w - 36, n.y + 8, 28, 28);
+        }
         ctx.fillStyle = "#e8eef8";
-        ctx.font = "14px Georgia";
-        ctx.fillText(n.name, n.x + 10, n.y + 28);
+        ctx.font = "13px Georgia";
+        ctx.fillText(n.name, n.x + 10, n.y + 24);
         ctx.fillStyle = "#9ab";
         ctx.font = "11px Georgia";
-        ctx.fillText(n.id, n.x + 10, n.y + 48);
+        ctx.fillText(n.id, n.x + 10, n.y + 42);
+        if (n.mix) {
+          ctx.fillStyle = "#c8d4e0";
+          ctx.font = "10px Georgia";
+          ctx.fillText(`M${n.mix.minion} E${n.mix.elite} B${n.mix.boss}`, n.x + 10, n.y + 60);
+        }
+        if (String(n.id).startsWith("b")) {
+          ctx.fillStyle = linked ? "#8fdf8f" : "#ff8a7a";
+          ctx.font = "10px Georgia";
+          ctx.fillText(linked ? "story ✓" : "story ?", n.x + 10, n.y + n.h - 10);
+        }
       });
     },
     drawCabin(ctx) {
+      if (!this.cabinFitted) this.fitCabinCam();
       ctx.save();
       ctx.translate(this.cam.x, this.cam.y);
       ctx.scale(this.cam.scale, this.cam.scale);
-      // room backdrop approx 408x240 cabin space
+      const rw = ROOM_NATIVE.w;
+      const rh = ROOM_NATIVE.h;
+      // Fallback plate while PNGs load (or for rope with no room plate).
       ctx.fillStyle = "#2a2218";
-      ctx.fillRect(0, 0, 420, 260);
+      ctx.fillRect(0, 0, rw, rh);
+      const bgRel = roomBackdropRel(this.room);
+      if (bgRel) {
+        const bg = loadImg(cabinToUrl(bgRel), () => this.draw());
+        drawImg(ctx, bg, 0, 0, rw, rh);
+      } else {
+        const fallback = loadImg(cabinToUrl("cabin_interior.png"), () => this.draw());
+        drawImg(ctx, fallback, 0, 0, rw, rh);
+      }
       ctx.strokeStyle = "#5a4a38";
-      ctx.strokeRect(0, 0, 420, 260);
-      const props = this.cabinProps();
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0, 0, rw, rh);
+      const props = this.cabinProps().slice().sort((a, b) => (a.z || 0) - (b.z || 0));
       props.forEach((p) => {
         const [ox, oy] = p.origin || [0, 0];
         const [sw, sh] = p.size || [16, 16];
         const hs = this.edits[p.node] || p.hotspot;
         const sel = this.selected === p.node;
-        ctx.fillStyle = sel ? "rgba(255,216,74,.25)" : "rgba(126,200,255,.12)";
-        ctx.fillRect(ox, oy, sw, sh);
+        if (p.file) {
+          const spr = loadImg(cabinToUrl(p.file), () => this.draw());
+          if (!drawImg(ctx, spr, ox, oy, sw, sh)) {
+            ctx.fillStyle = sel ? "rgba(255,216,74,.25)" : "rgba(126,200,255,.12)";
+            ctx.fillRect(ox, oy, sw, sh);
+          }
+        } else {
+          ctx.fillStyle = sel ? "rgba(255,216,74,.18)" : "rgba(126,200,255,.08)";
+          ctx.fillRect(ox, oy, sw, sh);
+        }
         ctx.strokeStyle = sel ? "#ffd84a" : "#7ec8ff88";
+        ctx.lineWidth = sel ? 1.5 : 1;
         ctx.strokeRect(ox, oy, sw, sh);
         if (hs) {
           ctx.strokeStyle = "#ff8a7a";
@@ -942,7 +1142,7 @@
         }
         ctx.fillStyle = "#f3e6c8";
         ctx.font = "8px sans-serif";
-        ctx.fillText(p.node, ox + 1, oy + 8);
+        ctx.fillText(p.node, ox + 1, Math.max(8, oy + 8));
       });
       ctx.restore();
     },
