@@ -269,13 +269,13 @@
 		{
 			"cat": "Title",
 			"key": "bucket.sub",
-			"text": "Hover a shadow to see what it is. From now on, these can show up in every dungeon.",
+			"text": "",
 			"where": "New bucket reveal subtitle"
 		},
 		{
 			"cat": "Title",
 			"key": "bucket.title",
-			"text": "New items and monsters can turn up now.",
+			"text": "The dungeon grows more dangerous.",
 			"where": "New bucket reveal headline"
 		},
 		{

@@ -338,8 +338,8 @@ Drawer,cabin.geode.line.2,"Nib, clicking the mantel geode (rotating line 2) ADDE
 Combat,combat.log,"Combat log button, closed",Log
 Combat,combat.log_hide,"Combat log button, open",Hide log
 Combat,combat.used,Spent item overlay on a hand card,USED
-Title,bucket.title,New bucket reveal headline,"As you venture deeper, new Loot and Foes reveal themselves."
-Title,bucket.sub,New bucket reveal subtitle,"Hover a shadow to see what it is. From now on, these can show up in every dungeon."
+Title,bucket.title,New bucket reveal headline,"The dungeon grows more dangerous."
+Title,bucket.sub,New bucket reveal subtitle,""
 Title,bucket.onward,New bucket reveal continue,Onward
 Title,bucket.loot,New bucket reveal loot heading,Loot
 Title,bucket.foes,New bucket reveal foes heading,Foes

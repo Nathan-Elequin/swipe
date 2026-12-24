@@ -7175,6 +7175,10 @@ func _bucket_entries(bucket_n: int) -> Array:
 func _bucket_entry(card: Dictionary, kind: String, tex: Texture2D, id: String) -> Dictionary:
 	var atk_n: String = _bucket_stat(card, "atk")
 	var hp_n: String = _bucket_stat(card, "hp")
+	var ops_kind := ""
+	var ops_v: Variant = card.get("ops", null)
+	if typeof(ops_v) == TYPE_DICTIONARY:
+		ops_kind = str((ops_v as Dictionary).get("kind", ""))
 	return {
 		"id": id,
 		"kind": kind,
@@ -7186,6 +7190,8 @@ func _bucket_entry(card: Dictionary, kind: String, tex: Texture2D, id: String) -
 		"atk": atk_n,
 		"hp": hp_n,
 		"tier": BucketRules.tier_of(card),
+		"card_color": str(card.get("card_color", "")),
+		"ops_kind": ops_kind,
 	}
 
 
