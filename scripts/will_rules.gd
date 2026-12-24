@@ -240,29 +240,74 @@ static func rising(n: int, total: int, first: int) -> Array:
 
 ## --- Reaching notches. ---
 
-## Every notch the points now cover and the player has not seen yet, oldest first. Their
-## cards become open and "New". Call it only where a reveal can be shown.
+## Every notch the points now cover that is not earned yet, oldest first. Only bumps
+## `notches` — cards and areas stay shut until the player watches them (`shown`).
+## Call it only where a reveal can be shown (rest room or outing end).
 static func reveal_due(will: Dictionary, plan: Array) -> Array:
 	var out: Array = []
 	while int(will["notches"]) < plan.size() and int(will["points"]) >= int(plan[int(will["notches"])]["at"]):
 		var notch: Dictionary = plan[int(will["notches"])]
 		will["notches"] = int(will["notches"]) + 1
-		for id in (notch["items"] as Array) + (notch["monsters"] as Array):
-			if _add(will["revealed"], str(id)):
-				_add(will["fresh"], str(id))
-		_add(will["areas"], str(notch["opens"]))
 		out.append(notch)
 	return out
 
 
-## Notches already passed, checked against today's plan: a card moved or added into one
-## since is opened quietly, so nobody is locked out of it. Returns true if anything changed.
+## Open one notch the player has just watched: its cards become open and "New", and its
+## area (if any) opens. Call from `_will_turn_over` as `shown` advances.
+static func open_notch(will: Dictionary, notch: Dictionary) -> void:
+	for id in (notch.get("items", []) as Array) + (notch.get("monsters", []) as Array):
+		if _add(will["revealed"], str(id)):
+			_add(will["fresh"], str(id))
+	_add(will["areas"], str(notch.get("opens", "")))
+
+
+## Watched notches only (`i < shown`): open any card today's plan moved into one of them,
+## and strip cards/areas that only belong to notches not watched yet. Repairs older saves
+## that wrote unshown cards into `revealed` / `fresh` / `areas`. Returns true if anything
+## changed. Never opens an unshown notch.
 static func catch_up(will: Dictionary, plan: Array) -> bool:
-	var changed := false
-	for i in mini(int(will["notches"]), plan.size()):
+	var shown: int = clampi(mini(int(will.get("shown", 0)), plan.size()), 0, plan.size())
+	## A shown count ahead of notches (corrupt / partial save) must not invent openings.
+	shown = mini(shown, int(will.get("notches", 0)))
+	var keep_ids := {}
+	var keep_areas := {}
+	for i in shown:
 		for id in (plan[i]["items"] as Array) + (plan[i]["monsters"] as Array):
-			changed = _add(will["revealed"], str(id)) or changed
-		changed = _add(will["areas"], str(plan[i]["opens"])) or changed
+			keep_ids[str(id)] = true
+		var opens := str(plan[i]["opens"])
+		if opens != "":
+			keep_areas[opens] = true
+	var changed := false
+	for id in keep_ids.keys():
+		changed = _add(will["revealed"], str(id)) or changed
+	for area in keep_areas.keys():
+		changed = _add(will["areas"], str(area)) or changed
+	changed = _strip_missing(will["revealed"], keep_ids) or changed
+	## Fresh only tracks revealed cards that are still new.
+	var fresh_keep := {}
+	for id in will["revealed"]:
+		if keep_ids.has(str(id)):
+			fresh_keep[str(id)] = true
+	var fresh: Array = will["fresh"]
+	var fi: int = fresh.size() - 1
+	while fi >= 0:
+		if not fresh_keep.has(str(fresh[fi])):
+			fresh.remove_at(fi)
+			changed = true
+		fi -= 1
+	changed = _strip_missing(will["areas"], keep_areas) or changed
+	return changed
+
+
+static func _strip_missing(list: Array, keep: Dictionary) -> bool:
+	var changed := false
+	var i: int = list.size() - 1
+	while i >= 0:
+		var key := str(list[i])
+		if key != "" and not keep.has(key):
+			list.remove_at(i)
+			changed = true
+		i -= 1
 	return changed
 
 
@@ -279,6 +324,7 @@ static func jump(plan: Array, opens: String, short := false) -> Dictionary:
 		will["points"] = int(will["points"]) - 1
 	reveal_due(will, plan)
 	will["shown"] = will["notches"]
+	catch_up(will, plan)
 	will["fresh"] = []
 	return will
 
