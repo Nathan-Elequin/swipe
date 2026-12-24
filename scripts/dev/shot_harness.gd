@@ -1892,6 +1892,8 @@ func _shot_text_screens() -> void:
 	if cabin.has_method("_open_will"):
 		cabin._open_will()
 		await _wait(0.25)
+		if main.has_method("_sync_playtest_chrome"):
+			main._sync_playtest_chrome()
 		await _capture("text_will.png", "will overlay")
 		if cabin._will:
 			cabin._will.close()
@@ -3209,8 +3211,15 @@ func _shot_playtest_art() -> void:
 	cabin.met_monsters = {}
 	if first_id != "":
 		cabin.met_monsters[first_id] = true
-	cabin._journal.open_journal("bestiary")
+	## Go through `_open_journal` so `_overlay_name` + playtest chrome sync hide
+	## What's new / Will strip (direct `open_journal` left them ghosting the cover).
+	if cabin.has_method("_open_journal"):
+		cabin._open_journal()
+	else:
+		cabin._journal.open_journal("bestiary")
 	await _wait(0.2)
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
 	await _capture("62_journal_cover.png", "journal cover at the spread origin, spread still closed")
 	cabin._journal.open_spread()
 	await _wait(0.15)

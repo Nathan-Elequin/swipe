@@ -12658,19 +12658,24 @@ func _will_show_notch(notch: Dictionary) -> void:
 ## postcard comes first; then the bar catches up and what the outing earned is turned over.
 func _will_cabin_sync(idle: bool) -> void:
 	if not _will_on() or not _cabin_up():
-		if will_strip != null and will_strip.dock() == "cabin":
+		if will_strip != null and (will_strip.dock() == "cabin" or will_strip.visible):
 			will_strip.go("off", true)
 		return
+	var calm: bool = idle and not (home_cabin.has_method("_busy") and home_cabin._busy())
+	## Belt-and-suspenders: if Journal / Will (or other cabin modals) are on screen, hide
+	## even when `_busy` lagged or `_will_busy` is mid-animation. ModalDim alone leaves a ghost.
+	if calm and home_cabin != null and home_cabin.has_method("_cabin_overlay_visible") \
+			and home_cabin._cabin_overlay_visible():
+		calm = false
+	if not calm:
+		## Instant hide — never leave a dimmed strip bleeding through Journal / Will.
+		if will_strip != null and (will_strip.dock() != "off" or will_strip.visible):
+			will_strip.go("off", true)
+		return
+	## Only block *showing* while a tick/reveal is mid-flight — never skip the hide path above.
 	if _will_busy:
 		return
-	var calm: bool = idle and not (home_cabin.has_method("_busy") and home_cabin._busy())
 	var strip = _will_scroll()
-	if not calm:
-		## Instant hide while Journal / Will / other cabin modals are open — a slide or
-		## ModalDim ghost reads as a parchment bleed in the top-right of those overlays.
-		if strip.dock() != "off" or strip.visible:
-			strip.go("off", true)
-		return
 	if strip.dock() != "cabin":
 		strip.show_state(_will_face(_will_seen))
 		strip.go("cabin")
@@ -15088,11 +15093,18 @@ func _sync_playtest_chrome() -> void:
 		## Cabin overlays (Journal / Will / Melodeon / Drawer) must suppress corner tags —
 		## otherwise "What's new" and a ghosted Will strip bleed through the modal.
 		var cabin_busy: bool = home_cabin != null and home_cabin.has_method("_busy") and home_cabin._busy()
+		## Visible Journal cover/spread or Will scroll always forces tags off (every sync).
+		if not cabin_busy and home_cabin != null and home_cabin.has_method("_cabin_overlay_visible"):
+			cabin_busy = home_cabin._cabin_overlay_visible()
 		var cabin_idle: bool = PLAYTEST_FLAG.chrome() and _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home and not cabin_busy
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
 		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
 		var want_new: bool = tags_ok and whats_new_due()
 		var want_card: bool = tags_ok and not _postcard_pending.is_empty()
+		## Force off — never leave a dimmed/faded tag while a cabin modal is up.
+		if not tags_ok:
+			want_new = false
+			want_card = false
 		if whats_new_btn.visible != want_new:
 			whats_new_btn.visible = want_new
 		if postcard_btn and postcard_btn.visible != want_card:
