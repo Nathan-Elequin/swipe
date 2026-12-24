@@ -516,7 +516,7 @@
 		},
 		{
 			"card": "barkeep",
-			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
+			"todo": "Interactive toast prompt \u2014 covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
 		},
 		{
 			"card": "anchor",
@@ -643,7 +643,7 @@
 		{
 			"card": "blood_diamond",
 			"says": "If you ever lose HP, I become immune to Attack and Defeat effects.",
-			"todo": "Reactive Immune flip, silence, Defeat immunity — scripts/dev/blood_diamond_selftest.gd"
+			"todo": "Reactive Immune flip, silence, Defeat immunity \u2014 scripts/dev/blood_diamond_selftest.gd"
 		},
 		{
 			"card": "blight_flight",

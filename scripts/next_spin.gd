@@ -19,7 +19,7 @@ const SEAT_IDS: Array[String] = ["speed_demon", "plague_doctor", "spider_queen",
 ## Never picked by Oligarch.
 const NEVER_FORCED := "tithe_lantern"
 ## What the potion heals when it saves you.
-const POTION_HP := 3
+const POTION_HP := 4
 
 
 ## A monster whose ability is switched off. Wand of Nope is left out on purpose: it

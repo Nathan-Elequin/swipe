@@ -3,7 +3,7 @@
 	"instructions": "Player-facing prose: Jam owns data/player-copy.json; keep board in sync on Save.",
 	"items": [
 		{
-			"ability": "Apply 5 Poison and Flee. Keep and Reduce this by 1.",
+			"ability": "Apply 6 Poison and Flee. Keep and Reduce this by 2.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -13,7 +13,7 @@
 			"count": 1,
 			"defined": "Click during a fight while facing a valid enemy. Apply this copy's current Poison (starts at 5) as a live Poison mark on the facing enemy (stacks, ignores Bodyguard, ticks via _chip_hp when that seat is Spun — same mark_poison system as Poison Flask). Then Flee (_flee_spin). Keep the item and reduce Poison by 1 (5→4→3→2→1). After playing at 1 (reduces to 0), real Discard so Echo / Knucklers / Recycler see it. Number carries across fights in the same dungeon; resets to 5 on a new dungeon (_prep_next_dungeon). Solo monster: Flee spins back onto them and the Poison mark triggers immediately. Undo and copies preserve blight_n like Pain Mail pain_n.",
 			"exceptions": "Pool 2 Crystal Cavern. Rare tier 3 Cheese. Traits Poison + Flee. Art/VFX/SFX from Pixel blight-flight-art-final.",
-			"explainer": "Poison the facing enemy, Flee, Keep, −1 each use",
+			"explainer": "Poison 6, Flee, Keep, −2 each use",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -366,7 +366,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "Defeat an enemy with fewer HP than you (not equal).",
+			"ability": "Defeat an enemy with less HP than you",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -374,7 +374,7 @@
 			"card_color": "defeat",
 			"contradiction_ids": [],
 			"count": 2,
-			"explainer": "Defeat Enemy if they have less HP",
+			"explainer": "Defeat an enemy with less HP than you.",
 			"flow": "When used, Resolve Combat immediately, skipping ATK/BLK resolution.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -1034,7 +1034,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "Unplayable. If you would die, discard this and Heal 3.",
+			"ability": "Unplayable. If you would die, discard this and Heal 4.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -1044,7 +1044,7 @@
 				"healing_potion"
 			],
 			"count": 1,
-			"explainer": "Lethal → Heal 3",
+			"explainer": "Lethal → Heal 4",
 			"flow": "If player HP ever equals 0, immediately Discard this item and set the player's HP to 4.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -1690,7 +1690,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
-			"card_color": "utility",
+			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Attack 3. If they still have less HP than you, Silence them.",
@@ -1954,17 +1954,17 @@
 			"ops": {
 				"kind": "chaos_reroll"
 			},
-			"pool": 5,
+			"pool": 2,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 1
 		},
 		{
-			"ability": "Heal 6. On Spin, lose 1 HP.",
+			"ability": "Heal 6. Each time you use an item, lose 1 HP.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -1972,7 +1972,7 @@
 			"card_color": "heal",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "(HEAL 6)  Spin: −1 HP",
+			"explainer": "(HEAL 6)  Item use: −1 HP",
 			"flow": "While in inventory unused, Lose 1 HP On Spin after combat has begun. Counts as Did Lose HP for Breastplate.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -2575,7 +2575,7 @@
 			"card_color": "blk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "+2 BLK OR +6 BLK -2 HP",
+			"explainer": "2 Block | 6 Block and −2 HP. Keep.",
 			"flow": "Click during a fight. 50% Gain 2 Block, or 50% Gain 6 Block and Lose 2 HP. Always Keep (spent this fight, still in your hand for later fights, same as Lantern). Fight only. Not Attack. Coin flip — not a player choice.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -3296,64 +3296,6 @@
 			"tier": 2
 		},
 		{
-			"ability": "Select a Neighbor. Flee and Spin onto that selected monster. Draw a Card.",
-			"atk_base": null,
-			"atk_formula": "",
-			"author_lock": true,
-			"call_name": "",
-			"card_color": "utility",
-			"contradiction_ids": [],
-			"count": 1,
-			"explainer": "Pick a Neighbor. Flee. The Spin lands on them. Draw a Card.",
-			"flow": "Click during a fight, then click a living Neighbor of the monster you are facing. The item is used up. The monster you were facing is not Defeated and keeps their current HP. The wheel lands on the Neighbor you clicked. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Neighbor: cannot use. This does not cancel other Flees and does not deal Attack.",
-			"hp_base": null,
-			"hp_formula": "",
-			"id": "ball_and_chain",
-			"kind": "item",
-			"locked_at": "2026-12-22",
-			"locked_fields": [
-				"name",
-				"ability",
-				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
-				"tier",
-				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
-				"card_color",
-				"log_hint"
-			],
-			"log_hint": "Flee a Neighbor. Spin lands. Draw a Card.",
-			"mode_pool": "all",
-			"name": "Ball & Chain",
-			"notes": "Utility. Tier 1. Pool stays 5. Flee+Spin on a Neighbor, then Draw a Card. Shared draw-card face glyph. Shopping-list hole 02.",
-			"ops": {
-				"kind": "chain_flee"
-			},
-			"pending_fields": {
-				"tier": {
-					"from": 1,
-					"to": 2
-				}
-			},
-			"pool": 5,
-			"priority": 2,
-			"rarity": "uncommon",
-			"reminder": "",
-			"review": "rough",
-			"review_note": "",
-			"status": "live",
-			"tier": 2
-		},
-		{
 			"ability": "The 5th Item you Discard is copied back into your hand, then Discard this",
 			"atk_base": null,
 			"atk_formula": "",
@@ -3414,7 +3356,7 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Flee, then (BLK 5)",
-			"flow": "Click during a fight. No target. Used up. The monster you are facing stays, and the wheel spins. On Spin effects for the monster you land on happen next. Then Gain 5 Block. Block you already had clears on the Flee. Ball and Chain stops the Flee: Gain 5 Block, the card is discarded, and this fight stays open.",
+			"flow": "Click during a fight. No target. Used up. The monster you are facing stays, and the wheel spins. On Spin effects for the monster you land on happen next. Then Gain 5 Block. Block you already had clears on the Flee. Flare Gun stops the Flee: Gain 5 Block, the card is discarded, and this fight stays open.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "flying_saucer",
@@ -5023,7 +4965,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "Flee. Lose 1 HP if you were facing lethal damage. Keep.",
+			"ability": "Flee, lose 1 HP, and Keep this.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5031,7 +4973,7 @@
 			"card_color": "utility",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Flee. −1 HP if lethal. Keep.",
+			"explainer": "Only when Take would kill you. Flee. Lose 1 HP. Keep.",
 			"flow": "Click during a fight while facing a living enemy. If Take would kill you right now (same math as the Take button: Block, Damsel neighbors, Huntsman extras, multi-hit; ignores Revival Potion), lose 1 HP first (direct HP loss, bypasses Block, fires HP-lost listeners). If that loss kills you and Revival Potion does not save you, stop. Otherwise Flee (including the last living monster). Keep this.",
 			"hp_base": null,
 			"hp_formula": "",
@@ -5300,6 +5242,17 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 1
+		},
+		{
+			"ability": "Select any monster. Flee and spin onto that selected monster.",
+			"card_color": "utility",
+			"explainer": "Pick any monster. Flee. The Spin lands on them.",
+			"id": "flare_gun",
+			"name": "Flare Gun",
+			"pool": 2,
+			"status": "live",
+			"tier": 1,
+			"type": "I"
 		}
 	],
 	"monsters": [
@@ -6744,7 +6697,7 @@
 				"hide": false
 			},
 			"flow": "Swing count starts at 1 (Hydra-style multi-hit: each swing deals printed Attack 2, Block per swing). On every Spin while alive anywhere on the wheel and unsilenced, gain +1 swing (Flee auto-spin counts; Move and hatch do not). A swing gained this Spin applies to Take on this same landing. Immediately after a swing gain, and after any HP change to this seat (_deal_atk_at / _chip_hp / _heal_monster), if swings exactly equal current HP (not >=), full normal Defeat (HP 0, _note_death, sweep/slay, mobs_defeated). Silenced: no swing gain and no death check (_hit_count stays 1). Counter lives on the monster dict for Polymorph/undo.",
-			"hp_base": 7,
+			"hp_base": 9,
 			"hp_formula": "",
 			"id": "cloud_of_daggers",
 			"locked_at": "2026-12-17",
@@ -8335,15 +8288,15 @@
 			"tier": 2
 		},
 		{
-			"ability": "When you Spin me, if you have more HP than me I lose 2 HP and Flee",
-			"atk_base": 2,
+			"ability": "When you spin me, if you have more HP than me, I attack you and flee.",
+			"atk_base": 1,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Scurry",
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 2,
-			"explainer": "On Spin: if your HP is higher, I lose 2 HP and Flee",
+			"explainer": "If you have more HP than me when spun: I Attack you, then Flee.",
 			"flow": "On Spin, before the fight: if the player current HP is greater than this unit current HP, this unit loses 2 HP and Flee. Quiet Bell skips Scurry. Paper Fight: what happens if the -2 drops them to 0.",
 			"hp_base": 5,
 			"hp_formula": "",
@@ -8595,7 +8548,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After every On Spin effect, if you are facing me and I am not silenced, look at the Take button's damage. That includes Block (Stone Wall included), Rust, pierce, and Double Buckler if it would halve an even Attack. Do not spend those items. A Revival Potion does not count as surviving. If that damage would leave you at 0 HP, I do not hit you. My Attack goes down by 2, not below 0, and stays down on this copy. Then Flee: I stay on the wheel, and the wheel spins at random. If that spin lands on me and Take would still drop you to 0, I do it again until a landing would leave you at 1 HP or more. Ball and Chain stops the Flee. I still lose the 2 Attack, and the fight stays open so you can play cards. Take uses the new Attack. Quiet Bell turns the check off. Attack I already lost stays lost.",
+			"flow": "After every On Spin effect, if you are facing me and I am not silenced, look at the Take button's damage. That includes Block (Stone Wall included), Rust, pierce, and Double Buckler if it would halve an even Attack. Do not spend those items. A Revival Potion does not count as surviving. If that damage would leave you at 0 HP, I do not hit you. My Attack goes down by 2, not below 0, and stays down on this copy. Then Flee: I stay on the wheel, and the wheel spins at random. If that spin lands on me and Take would still drop you to 0, I do it again until a landing would leave you at 1 HP or more. Flare Gun stops the Flee. I still lose the 2 Attack, and the fight stays open so you can play cards. Take uses the new Attack. Quiet Bell turns the check off. Attack I already lost stays lost.",
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "sandbag",
@@ -9448,7 +9401,7 @@
 			"notes": "Art: black opaque silhouette of Across's live animation; odd living count = shrug humanoid, hands up. Runtime shrug frames until PixelLab unique PNG. Pool 1 T1.",
 			"ops": {},
 			"pending_fields": {},
-			"pool": 0,
+			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",

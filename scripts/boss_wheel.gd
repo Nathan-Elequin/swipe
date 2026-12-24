@@ -44,7 +44,7 @@ const HUB := Color("100e0c")
 const HUB_FRAC := 0.34
 const HUB_HERO_EDGE := 56.0
 ## 64px Sprout frames draw at 1.5 (96px). 48px frames draw at 2.0, also 96px.
-const HUB_SPROUT_SCALE := 1.5
+const HUB_SPROUT_SCALE := 1.95  ## Wave 2: ~30% larger than 1.5
 ## Display scale of wheel seat art. Deadly seats are 64 native → 128px; Weak/Tough are 48 native → 96px.
 ## Opaque pixels fill that box (empty canvas padding is ignored by _tex_used when cropping).
 const WHEEL_SPRITE_SCALE := 2.0
@@ -1064,8 +1064,8 @@ func play_take_overlay(variant: String = "thud") -> AnimatedSprite2D:
 	if frames.is_empty():
 		return null
 	var c: Vector2 = _center()
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-48, -50))
-	var hero_rect := Rect2(c + top + hub_nudge, Vector2(96, 96))
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38)  ## Wave 2: larger + lower under HP arc)
+	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	var at_global: Vector2 = get_global_transform() * hero_rect.get_center()
 	# Same parent path as land_burst / pointer tick. z above hub draw; top_level
 	# keeps it above nested Controls without leaving the wheel's canvas.
@@ -5565,8 +5565,8 @@ func _draw_hub_block(c: Vector2, _radius: float) -> void:
 			sting_tint = Color.WHITE.lerp(Color("e07a7a"), hub_sting * 0.85)
 		else:
 			sting_tint = Color.WHITE.lerp(Color("8ec8f0"), hub_sting * 0.7)
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-48, -50))
-	var hero_rect := Rect2(c + top + hub_nudge, Vector2(96, 96))
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38)  ## Wave 2: larger + lower under HP arc)
+	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	hero_rect.position = hero_rect.position.round()
 	var frames: Array = _hero_frames.get(hero_anim, tex_player)
 	var tex: Texture2D = null
