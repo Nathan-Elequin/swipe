@@ -225,7 +225,7 @@
 				"face_hp": 4,
 				"hp": 6
 			},
-			"says": "Attack 3 repeatedly until the Enemy's HP is less than or equal to your HP.",
+			"says": "Attack 3. Repeat if the Enemy has more HP than you.",
 			"scene": {
 				"hand": [
 					"cleaver"

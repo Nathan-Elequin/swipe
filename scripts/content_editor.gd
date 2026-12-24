@@ -66,7 +66,7 @@ const DEFAULT_EXPLAINER := {
 	"iron_chain": "(ATK = BLK) Keep",
 	"counting_beads": "(1) then (2) then (3) then (4) then (5)",
 	"abacus": "(1) then (2) then (3) then (4) then (5) Block",
-	"cleaver": "(Attack 3) until their HP ≤ yours",
+	"cleaver": "(Attack 3). Repeat if more HP than you",
 	"crowbar": "(Attack 2). Defeat → Draw 1",
 	"fan_knives": "Select 3. Attack 1 each, in that order.",
 	"last_match": "0 ATK Items → Defeat",
