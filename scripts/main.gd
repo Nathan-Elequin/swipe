@@ -19022,8 +19022,6 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if sfx:
 				sfx.play("cloth", -8.0)
 				sfx.play("pluck", -10.0, 0.85)
-		"boomerang":
-			return [[_fg("impact", "3"), _fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "hand")]]
 		"bola":
 			## Attack 3, then Silence if they still live with HP less than yours.
 			var bola_n: int = int(ops.get("n", 3))
@@ -38586,8 +38584,6 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = fighting and (not _monster_shrouded(m)) and _has_unique_ability(str(m.get("card_id", ""))) and not _is_silenced(m)
-		"boomerang":
-			return [[_fg("impact", "3"), _fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "hand")]]
 		"bola":
 			out["kind"] = "ATK"
 			out["n"] = int(ops.get("n", 3))
@@ -38815,8 +38811,6 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = "Keep"
 			out["can_use"] = fighting and not _mark_targets("nope_silence").is_empty()
-		"lucky_nickel":
-			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "bar"), _fg("shield", "6"), _fg("heart", "−2")]]
 		"love_potion":
 			out["kind"] = "MARK"
 			out["number"] = ""
@@ -39702,8 +39696,6 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 							if int(wreck_p.get("swings", 0)) < int(ops.get("cap", 10)):
 								wreck_slot["kill"] = true
 							p[facing_index] = wreck_slot
-		"boomerang":
-			return [[_fg("impact", "3"), _fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "hand")]]
 		"bola":
 			if bool(view.get("can_use", false)):
 				var bola_slot: Dictionary = p.get(facing_index, {})
@@ -40776,8 +40768,6 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
-		"lucky_nickel":
-			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "bar"), _fg("shield", "6"), _fg("heart", "−2")]]
 		"love_potion":
 			out["value"] = _value_bb("Defeat", "2", gold)
 			out["equation"] = "equal %s, Defeat one, gift that %s" % [_bb(hp_c, "HP"), _bb(hp_c, "HP")]
@@ -40921,8 +40911,6 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — they have no unique ability."
-		"boomerang":
-			return [[_fg("impact", "3"), _fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "hand")]]
 		"bola":
 			out["value"] = _value_bb("Damage", str(int(ops.get("n", 3))), atk_c)
 			if fighting and _bola_will_silence_after():
