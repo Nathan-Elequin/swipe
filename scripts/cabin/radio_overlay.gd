@@ -1,6 +1,8 @@
 extends Control
 ## Settings as the Snatchwick Melodeon. Knobs call the existing audio setters.
 ## B1-50: no Ambience dial, volumes 0–100, Left/Right station arrows, Gloria centered in tube.
+## Wave 2 Batch B: correct L/R arrows, plaque chrome, no "Station" caption, Gloria hover on top.
+## Layout hooks: body meta `melodeon_dials` / `title_plate` for Pixel's 3-dial + title-plate art.
 
 signal closed
 
@@ -9,12 +11,15 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const JuiceHome := preload("res://scripts/fx/juice_home.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const PX := 4.0
-## Physical knob slots on the art (5 painted). Skip the middle Ambience slot.
-## Mapped: Master, Music, Sound (SFX+UI).
-const KNOB_SLOT_INDICES := [0, 1, 3]
+## Physical knob slots on the art (5 painted). Wave 2: 3 intact dials left, 2 empty gaps right.
+## Mapped: Master, Music, Sound (SFX+UI) → slots 0, 1, 2. Gaps at 3, 4.
+const KNOB_SLOT_INDICES := [0, 1, 2]
 const KNOB_KEYS := ["pause.master", "pause.music", "pause.sound"]
 const BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
 const GLORIA_NATIVE := Vector2(12, 18)
+## Plaque ink: thicker cream + drop shadow for readable Melodeon chrome.
+const PLAQUE_INK := Color("fff3d6")
+const PLAQUE_SHADOW := Color("1a100a")
 
 var cabin
 var extra: Dictionary = {}
@@ -31,8 +36,10 @@ var _knob_hover: Dictionary = {}
 var _knob_vals: Array = []
 var _veil: CanvasItem
 var _closing: bool = false
-var _btn_left: Button
-var _btn_right: Button
+var _btn_left: BaseButton
+var _btn_right: BaseButton
+var _title_plate: Control
+var _dial_hooks: Array = []
 
 
 func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
@@ -54,13 +61,21 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	_body = KIT.tex_rect("overlays/radio_close.png", Vector2(float(origin[0]), float(origin[1])), Vector2(300, 200), 0)
 	_body.mouse_filter = Control.MOUSE_FILTER_STOP
 	_body.z_index = 1
+	## Pixel hooks: 3 dials left + 2 empty gaps right; title plate painted into radio_close.png.
+	_body.set_meta("melodeon_dials", KNOB_SLOT_INDICES.duplicate())
+	_body.set_meta("melodeon_empty_gaps", [3, 4])
+	_body.set_meta("title_plate", true)
 	add_child(_body)
-	var title := KIT.label("radio.title", 32, KIT.CREAM)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0, (float(origin[1]) - 14.0) * PX)
-	title.size = Vector2(1680, 40)
-	title.z_index = 4
-	add_child(title)
+	## Hook kept for layout/selftests; hidden so it does not duplicate the painted title.
+	_title_plate = Control.new()
+	_title_plate.name = "TitlePlateHook"
+	_title_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_plate.position = Vector2(0, (float(origin[1]) - 18.0) * PX)
+	_title_plate.size = Vector2(1680, 56)
+	_title_plate.z_index = 4
+	_title_plate.visible = false
+	_title_plate.set_meta("pixel_title_plate", true)
+	add_child(_title_plate)
 	_place_gloria()
 	var centres: Array = extra.get("radio_knobs", [])
 	## Hover tips keyed by logical knob index (Master / Music / Sound).
@@ -69,11 +84,21 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	_minus.clear()
 	_plus.clear()
 	_knob_vals.clear()
+	_dial_hooks.clear()
 	for logical in range(KNOB_SLOT_INDICES.size()):
 		var slot: int = int(KNOB_SLOT_INDICES[logical])
 		if slot >= centres.size():
 			continue
 		var c: Array = centres[slot]
+		var hook := Control.new()
+		hook.name = "DialHook_%d" % logical
+		hook.position = _body.position + Vector2(float(c[0]) - 16.0, float(c[1]) - 16.0) * PX
+		hook.size = Vector2(32, 48) * PX
+		hook.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hook.z_index = 1
+		hook.set_meta("dial_index", logical)
+		add_child(hook)
+		_dial_hooks.append(hook)
 		var kn := TextureRect.new()
 		kn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		kn.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -105,15 +130,15 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		_knobs.append(kn)
 		var mid_x: float = kn.position.x + 12.0 * PX
 		var row_y: float = kn.position.y + 25.0 * PX
-		var minus_b: Button = KIT.step_tag("−")
-		minus_b.position = Vector2(mid_x - 16.0 * PX, row_y)
+		var minus_b: Button = _plaque_step("−", Vector2(16, 14))
+		minus_b.position = Vector2(mid_x - 18.0 * PX, row_y)
 		minus_b.z_index = 3
 		minus_b.pressed.connect(func() -> void:
 			_nudge(idx, -1.0)
 		)
 		add_child(minus_b)
 		_minus.append(minus_b)
-		var plus_b: Button = KIT.step_tag("+")
+		var plus_b: Button = _plaque_step("+", Vector2(16, 14))
 		plus_b.position = Vector2(mid_x + 2.0 * PX, row_y)
 		plus_b.z_index = 3
 		plus_b.pressed.connect(func() -> void:
@@ -121,21 +146,25 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 		)
 		add_child(plus_b)
 		_plus.append(plus_b)
-		var lab := KIT.label(KNOB_KEYS[logical], 16, KIT.CREAM)
+		var lab := KIT.label(KNOB_KEYS[logical], 18, PLAQUE_INK)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lab.position = Vector2(mid_x - 64.0, row_y + 13.0 * PX)
-		lab.size = Vector2(160, 40)
+		lab.position = Vector2(mid_x - 72.0, row_y + 14.0 * PX)
+		lab.size = Vector2(176, 40)
 		lab.z_index = 4
 		lab.clip_contents = false
+		_style_plaque_label(lab, 18)
 		add_child(lab)
 		lab.fit()
 		var num := Label.new()
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		num.position = Vector2(mid_x - 28.0, kn.position.y - 10.0 * PX)
-		num.size = Vector2(56, 24)
+		num.position = Vector2(mid_x - 32.0, kn.position.y - 12.0 * PX)
+		num.size = Vector2(64, 28)
 		num.z_index = 4
-		num.add_theme_font_size_override("font_size", 16)
-		num.add_theme_color_override("font_color", KIT.TITLE_CREAM)
+		num.add_theme_font_size_override("font_size", 20)
+		num.add_theme_color_override("font_color", PLAQUE_INK)
+		num.add_theme_color_override("font_outline_color", PLAQUE_SHADOW)
+		num.add_theme_constant_override("outline_size", 6)
+		num.set_meta("plaque_readout", true)
 		add_child(num)
 		_knob_vals.append(num)
 	_needle = KIT.tex_rect("overlays/radio_needle.png", Vector2.ZERO, Vector2(4, 16), 2)
@@ -146,6 +175,47 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	close_b.z_index = 2
 	close_b.pressed.connect(close)
 	add_child(close_b)
+
+
+func _style_plaque_label(lab, font_px: int) -> void:
+	if lab == null:
+		return
+	if lab is FitLabelBox:
+		lab.font_color = PLAQUE_INK
+		lab.max_font_size = font_px
+	lab.add_theme_color_override("font_color", PLAQUE_INK)
+	lab.add_theme_color_override("font_outline_color", PLAQUE_SHADOW)
+	lab.add_theme_constant_override("outline_size", 6)
+	lab.set_meta("plaque_style", true)
+
+
+func _plaque_step(text: String, size_native: Vector2) -> Button:
+	var b: Button = KIT.step_tag(text, size_native)
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", PLAQUE_INK)
+	b.add_theme_color_override("font_hover_color", Color("ffffff"))
+	b.add_theme_color_override("font_pressed_color", PLAQUE_INK)
+	b.add_theme_color_override("font_outline_color", PLAQUE_SHADOW)
+	b.add_theme_constant_override("outline_size", 5)
+	return b
+
+
+func _arrow_button(side: String) -> TextureButton:
+	## Real left/right arrow art (trophy board arrows) — text tags both looked left-pointing.
+	var b := TextureButton.new()
+	b.name = "Tuner%s" % side.capitalize()
+	var stem := "trophy_board/arrow_l" if side == "left" else "trophy_board/arrow_r"
+	b.texture_normal = KIT.ui_tex("%s_idle" % stem)
+	b.texture_hover = KIT.ui_tex("%s_hover" % stem)
+	b.texture_pressed = KIT.ui_tex("%s_press" % stem)
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.custom_minimum_size = Vector2(40, 40) * PX
+	b.size = Vector2(40, 40) * PX
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("tuner_side", side)
+	return b
 
 
 func _place_gloria() -> void:
@@ -159,20 +229,24 @@ func _place_gloria() -> void:
 		"g", 1000.0 / 180.0, true, centered
 	)
 	gloria.position = _body.position + centered * PX
-	gloria.z_index = 3
+	gloria.z_index = 6
 	add_child(gloria)
 	if gloria.sprite_frames:
 		gloria.play("g")
-	## Invisible hover over the tube so Gloria's tip still works.
+	## Invisible hover over the tube so Gloria's tip still works — above Melodeon body.
 	var tube_hit := Control.new()
+	tube_hit.name = "GloriaHit"
 	tube_hit.position = _body.position + tube_pos * PX
 	tube_hit.size = tube_sz * PX
 	tube_hit.mouse_filter = Control.MOUSE_FILTER_STOP
 	tube_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tube_hit.z_index = 4
+	tube_hit.z_index = 30
 	tube_hit.mouse_entered.connect(func() -> void:
 		if cabin:
+			## Force hover into the foreground so Melodeon chrome never covers Gloria's tip.
 			cabin.show_hover_tag("radio.gloria", tube_hit, {})
+			if cabin.get("_hover_tag") != null:
+				cabin._hover_tag.z_index = 80
 	)
 	tube_hit.mouse_exited.connect(func() -> void:
 		if cabin:
@@ -191,20 +265,16 @@ func _build_station_chrome() -> void:
 	var dial_pos := _body.position + Vector2(float(dr[0]), float(dr[1])) * PX
 	var dial_sz := Vector2(float(dr[2]), float(dr[3])) * PX
 
-	## Caption ABOVE the dial so it never sits under the station name.
-	_station_cap = KIT.label("radio.station", 16, KIT.MUTED)
-	_station_cap.position = Vector2(dial_pos.x, dial_pos.y - 22.0 * PX)
-	_station_cap.size = Vector2(dial_sz.x, 18.0 * PX)
-	_station_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_station_cap.z_index = 4
-	add_child(_station_cap)
+	## Wave 2: delete the tiny "Station" caption under/near Firefly.
+	_station_cap = null
 
-	## Station name BELOW the dial, clear of the caption.
-	_station_lab = KIT.label("radio.station.0", 26, KIT.TITLE_CREAM)
+	## Station name BELOW the dial — plaque styled, no "station" word.
+	_station_lab = KIT.label("radio.station.0", 28, PLAQUE_INK)
 	_station_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_station_lab.position = Vector2(dial_pos.x, dial_pos.y + dial_sz.y + 4.0 * PX)
-	_station_lab.size = Vector2(dial_sz.x, 28.0 * PX)
+	_station_lab.size = Vector2(dial_sz.x, 32.0 * PX)
 	_station_lab.z_index = 4
+	_style_plaque_label(_station_lab, 28)
 	add_child(_station_lab)
 
 	var dial := Control.new()
@@ -218,21 +288,22 @@ func _build_station_chrome() -> void:
 	)
 	add_child(dial)
 
-	## Large Left / Right arrows flanking the dial.
-	_btn_left = KIT.step_tag(KIT.copy_text("radio.tuner.left") if KIT.copy_text("radio.tuner.left") != "" else "Left", Vector2(36, 22))
-	if _btn_left.text.strip_edges() == "":
-		_btn_left.text = "Left"
-	_btn_left.add_theme_font_size_override("font_size", 22)
-	_btn_left.position = Vector2(dial_pos.x - 42.0 * PX, dial_pos.y + (dial_sz.y - 22.0 * PX) * 0.5)
+	## Large Left / Right arrows flanking the dial — textures point the correct way.
+	## Copy keys radio.tuner.left / radio.tuner.right stay as tooltips (anim_r2 lock).
+	_btn_left = _arrow_button("left")
+	_btn_left.tooltip_text = KIT.copy_text("radio.tuner.left")
+	if _btn_left.tooltip_text.strip_edges() == "":
+		_btn_left.tooltip_text = "Left"
+	_btn_left.position = Vector2(dial_pos.x - 46.0 * PX, dial_pos.y + (dial_sz.y - 40.0 * PX) * 0.5)
 	_btn_left.z_index = 5
 	_btn_left.pressed.connect(func() -> void: _step_station(-1))
 	add_child(_btn_left)
 
-	_btn_right = KIT.step_tag(KIT.copy_text("radio.tuner.right") if KIT.copy_text("radio.tuner.right") != "" else "Right", Vector2(36, 22))
-	if _btn_right.text.strip_edges() == "":
-		_btn_right.text = "Right"
-	_btn_right.add_theme_font_size_override("font_size", 22)
-	_btn_right.position = Vector2(dial_pos.x + dial_sz.x + 6.0 * PX, dial_pos.y + (dial_sz.y - 22.0 * PX) * 0.5)
+	_btn_right = _arrow_button("right")
+	_btn_right.tooltip_text = KIT.copy_text("radio.tuner.right")
+	if _btn_right.tooltip_text.strip_edges() == "":
+		_btn_right.tooltip_text = "Right"
+	_btn_right.position = Vector2(dial_pos.x + dial_sz.x + 6.0 * PX, dial_pos.y + (dial_sz.y - 40.0 * PX) * 0.5)
 	_btn_right.z_index = 5
 	_btn_right.pressed.connect(func() -> void: _step_station(1))
 	add_child(_btn_right)

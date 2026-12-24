@@ -6,6 +6,8 @@ extends PanelContainer
 const COPY := preload("res://scripts/player_copy.gd")
 const KEYWORD_STACK := preload("res://scripts/keyword_stack.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
 
 ## Feel pass B (#559) parchment card — Inspect v2 must measure smaller than this.
 const FEEL_PASS_B_MONSTER_W := 296.0
@@ -14,7 +16,14 @@ const FEEL_PASS_B_MONSTER_TYPICAL_H := 200.0
 const MONSTER_CARD_MAX_W := 280.0
 const MONSTER_CARD_MIN_W := 160.0
 const MONSTER_PAD := 11.0
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
+## Wave 2 Priority 1 Option B item callout (solid rarity ribbon plaque).
+const ITEM_CALLOUT_W := 300.0
+const ITEM_NAME_FS := 28
+const ITEM_HELPER_FS := 16
+const ITEM_BODY_FS := 15
+const ITEM_RIBBON_W := 96.0
+const ITEM_RIBBON_H := 28.0
+## ThemeDB.fallback_font remains a safe fallback when GameFonts TTFs are missing.
 
 ## Pre-Feel-pass-B tall monster plate (centered column + flavor). Still a size floor.
 const LEGACY_MONSTER_MIN_W := 280.0
@@ -180,6 +189,13 @@ func show_rule(
 		return
 	_compact_monster = false
 	_apply_look(look)
+	## Wave 2 Priority 1 Option B — solid ribbon plaque item callout.
+	if p_kind == "item":
+		_fill_item_option_b(title, value_line, body, warn, look, journal)
+		visible = true
+		_release_plate_for_keywords()
+		_autoshow_keywords(look)
+		return
 	var ink: Color = Color("f0e6d8") if _on_dark else Color("1c120c")
 	var ink_out: Color = Color("1c120c") if _on_dark else Color("f3e6d0")
 	var body_col: Color = Color("e8dcc8") if _on_dark else Color("2a1c14")
@@ -225,18 +241,6 @@ func show_rule(
 	t.custom_minimum_size = Vector2(216, 28)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(t)
-	var rank: String = str(look.get("rank", "")).strip_edges()
-	if rank != "":
-		var rk := Label.new()
-		rk.text = rank
-		rk.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		rk.add_theme_font_size_override("font_size", 12)
-		rk.add_theme_color_override("font_color", Color("c4a574") if _on_dark else Color("6a5a48"))
-		rk.add_theme_color_override("font_outline_color", Color("100e0c"))
-		rk.add_theme_constant_override("outline_size", 3)
-		rk.custom_minimum_size = Vector2(216, 0)
-		rk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(rk)
 	if value_line != "":
 		var e := RichTextLabel.new()
 		e.bbcode_enabled = true
@@ -248,6 +252,7 @@ func show_rule(
 		e.add_theme_font_size_override("normal_font_size", 22)
 		e.add_theme_font_size_override("bold_font_size", 24)
 		e.add_theme_color_override("default_color", ink)
+		GAME_FONTS.dress_rtl(e, 22)
 		e.text = value_line
 		e.custom_minimum_size = Vector2(216, 0)
 		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -688,11 +693,7 @@ func _fill_compact_monster(title: String, body: String, _warn: String, _portrait
 	var ink := Color("f0e6d8")
 	var ink_out := Color("1c120c")
 	var body_col := Color("e8dcc8")
-	var font: Font = null
-	if ResourceLoader.exists(FONT_SEMI):
-		font = load(FONT_SEMI) as Font
-	if font == null:
-		font = ThemeDB.fallback_font
+	var font: Font = ThemeDB.fallback_font
 	var call_chip: String = str(look.get("call_chip", "")).strip_edges()
 	var call_col := Color("e8c36a")
 	var raw_col: Variant = look.get("call_color", call_col)
@@ -879,6 +880,214 @@ func _on_gui(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		edit_pressed.emit(edit_kind, edit_id)
 		accept_event()
+
+
+## Wave 2 Priority 1 Option B: centered Grenze name, rarity ribbon plaque, helper pill, Crimson body.
+func _fill_item_option_b(
+	title: String,
+	value_line: String,
+	body: String,
+	warn: String,
+	look: Dictionary,
+	journal: Dictionary
+) -> void:
+	var metal: Color = look.get("metal", RANK_COLORS.metal(int(look.get("tier", 1))))
+	if metal.a < 0.08:
+		metal = RANK_COLORS.metal(int(look.get("tier", 1)))
+	var tier: int = clampi(int(look.get("tier", 1)), 1, 3)
+	var rank_word: String = str(look.get("rank", "")).strip_edges()
+	if rank_word == "":
+		rank_word = COPY.item_rank_name(tier)
+	## Never show the word "Tier" — rarity is Common / Uncommon / Rare only.
+	var rank_caps: String = rank_word.to_upper()
+	var ink := Color("f0e6d8")
+	var body_col := Color("e8dcc8")
+	custom_minimum_size = Vector2(ITEM_CALLOUT_W, 0)
+	## Extra top margin so the ribbon can straddle the border without clipping the name.
+	var panel_sb: StyleBox = get_theme_stylebox("panel")
+	if panel_sb is StyleBoxFlat:
+		var flat: StyleBoxFlat = (panel_sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+		flat.content_margin_top = 18
+		flat.content_margin_right = 18
+		flat.content_margin_left = 18
+		flat.content_margin_bottom = 14
+		add_theme_stylebox_override("panel", flat)
+	var root := Control.new()
+	root.name = "ItemOptionB"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 36.0, 0)
+	add_child(root)
+	var col := VBoxContainer.new()
+	col.name = "ItemCol"
+	col.add_theme_constant_override("separation", 8)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_top = 6
+	root.add_child(col)
+	## Top-centered larger item name (Grenze Bold).
+	var name_lab := Label.new()
+	name_lab.name = "ItemName"
+	name_lab.text = title
+	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_lab.clip_text = true
+	name_lab.add_theme_font_override("font", GAME_FONTS.display())
+	name_lab.add_theme_font_size_override("font_size", ITEM_NAME_FS)
+	name_lab.add_theme_color_override("font_color", ink)
+	name_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	name_lab.add_theme_constant_override("outline_size", 3)
+	name_lab.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 34)
+	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(name_lab)
+	## Helper strip: dark inset pill outlined in rarity metal (live value_line copy).
+	if value_line.strip_edges() != "":
+		col.add_child(_item_helper_pill(value_line, metal, ink))
+	## Smaller centered explanation (Crimson Pro).
+	var explainer: String = body.strip_edges()
+	if explainer != "":
+		var b := RichTextLabel.new()
+		b.name = "ItemBody"
+		b.bbcode_enabled = true
+		b.fit_content = true
+		b.scroll_active = false
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.meta_underlined = false
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_color_override("default_color", body_col)
+		GAME_FONTS.dress_rtl(b, ITEM_BODY_FS)
+		b.text = UxStyle.bold_item_names(UxStyle.paint(explainer))
+		b.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wire_kw(b)
+		col.add_child(b)
+	if bool(look.get("unplayable", false)):
+		col.add_child(_unplayable_chip())
+	if warn.strip_edges() != "":
+		var w := RichTextLabel.new()
+		w.bbcode_enabled = true
+		w.fit_content = true
+		w.scroll_active = false
+		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		w.meta_underlined = false
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		GAME_FONTS.dress_rtl(w, ITEM_BODY_FS)
+		w.add_theme_color_override("default_color", Color("f0a0a0"))
+		w.text = UxStyle.paint(warn)
+		w.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wire_kw(w)
+		col.add_child(w)
+	var conseq: Array = look.get("consequences", [])
+	last_shown["consequences"] = conseq
+	if not conseq.is_empty():
+		for c_row in conseq:
+			var c_red: bool = bool((c_row as Dictionary).get("red", false))
+			var cl := Label.new()
+			cl.text = str((c_row as Dictionary).get("text", ""))
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cl.add_theme_font_override("font", GAME_FONTS.body())
+			cl.add_theme_font_size_override("font_size", 14 if c_red else 13)
+			cl.add_theme_color_override("font_color", Color("ff6b6b") if c_red else body_col)
+			cl.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
+			cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(cl)
+	var journal_body: String = COPY.apply_names(str(journal.get("body", "")).strip_edges())
+	if journal_body != "":
+		var jb := Label.new()
+		jb.text = journal_body
+		jb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		jb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		jb.add_theme_font_override("font", GAME_FONTS.body())
+		jb.add_theme_font_size_override("font_size", 14)
+		jb.add_theme_color_override("font_color", Color("c4a574"))
+		jb.custom_minimum_size = Vector2(ITEM_CALLOUT_W - 48.0, 0)
+		jb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(jb)
+	## Solid metallic rarity ribbon plaque — top-right, straddling the border.
+	var ribbon := _rarity_ribbon(rank_caps, metal)
+	ribbon.name = "RarityRibbon"
+	root.add_child(ribbon)
+	ribbon.position = Vector2(ITEM_CALLOUT_W - 36.0 - ITEM_RIBBON_W * 0.55, -16.0)
+	_pin_always = false
+	reset_size()
+	size.x = ITEM_CALLOUT_W
+	custom_minimum_size = Vector2(ITEM_CALLOUT_W, 0)
+	reset_size()
+	## Keep ribbon on top after layout.
+	ribbon.move_to_front()
+
+
+func _item_helper_pill(value_line: String, metal: Color, ink: Color) -> Control:
+	var wrap := PanelContainer.new()
+	wrap.name = "HelperPill"
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.04, 0.08, 0.92)
+	sb.border_color = metal
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	wrap.add_theme_stylebox_override("panel", sb)
+	var e := RichTextLabel.new()
+	e.bbcode_enabled = true
+	e.meta_underlined = false
+	e.fit_content = true
+	e.scroll_active = false
+	e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.add_theme_color_override("default_color", ink)
+	GAME_FONTS.dress_rtl(e, ITEM_HELPER_FS)
+	## Live helper copy only — paint keywords / item names, never rewrite wording.
+	e.text = UxStyle.bold_item_names(UxStyle.paint(value_line))
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wire_kw(e)
+	wrap.add_child(e)
+	return wrap
+
+
+func _rarity_ribbon(rank_caps: String, metal: Color) -> Control:
+	var chip := Control.new()
+	chip.custom_minimum_size = Vector2(ITEM_RIBBON_W, ITEM_RIBBON_H)
+	chip.size = Vector2(ITEM_RIBBON_W, ITEM_RIBBON_H)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.set_meta("rank_caps", rank_caps)
+	chip.set_meta("metal", metal)
+	chip.draw.connect(_paint_rarity_ribbon.bind(chip))
+	return chip
+
+
+func _paint_rarity_ribbon(chip: Control) -> void:
+	var rect := Rect2(Vector2.ZERO, chip.size)
+	if rect.size.x < 4.0:
+		return
+	var metal: Color = chip.get_meta("metal", RANK_COLORS.BOSS)
+	var rank_caps: String = str(chip.get_meta("rank_caps", ""))
+	## Solid metal plaque with a soft bevel.
+	chip.draw_rect(rect, metal, true)
+	chip.draw_rect(rect.grow(-1.0), metal.darkened(0.18), false, 1.0)
+	chip.draw_line(rect.position + Vector2(2, 2), rect.position + Vector2(rect.size.x - 2, 2), metal.lightened(0.35), 1.5)
+	## Static golden gleam stripe.
+	var gleam := Color(1.0, 0.95, 0.7, 0.45)
+	chip.draw_rect(Rect2(rect.position.x + rect.size.x * 0.15, rect.position.y + 3.0, rect.size.x * 0.22, rect.size.y - 6.0), gleam, true)
+	var font: Font = GAME_FONTS.body_bold()
+	if font == null:
+		font = ThemeDB.fallback_font
+	if font == null or rank_caps == "":
+		return
+	var fs := 13
+	var tsz := font.get_string_size(rank_caps, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var origin := Vector2((rect.size.x - tsz.x) * 0.5, (rect.size.y - font.get_height(fs)) * 0.5 + font.get_ascent(fs))
+	var dark := Color("1a1008")
+	chip.draw_string(font, origin + Vector2(1, 1), rank_caps, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dark)
+	chip.draw_string(font, origin, rank_caps, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dark)
 
 
 func _apply_look(look: Dictionary) -> void:

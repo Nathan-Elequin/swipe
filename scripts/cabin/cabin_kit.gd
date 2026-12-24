@@ -27,15 +27,17 @@ const DIALOG_SAFE_CABIN := 72.0
 const DIALOG_PAD := 16.0
 const DIALOG_GAP := 12.0
 const DIALOG_PROMPT_H := 56.0
-const DIALOG_FONT := 34
+## Wave 2: thicker cutscene dialogue so ~4 lines fill the bar cleanly.
+const DIALOG_FONT := 42
 const DIALOG_PATCH_NATIVE := 12.0
 ## Story stills (opening panels, road, other cutscenes): framed picture and its caption bar.
-## The picture sits high and the caption bar low and a little shorter, so the bar meets
-## the frame's bottom rim instead of covering the bottom of the picture, where the
-## characters stand. Native pixels (x PX on screen). Picture 320x180 inside an 8px rim.
+## The picture sits high and the caption bar sits fully below the frame rim so it never
+## overlaps the cutscene border (Wave 2). Native pixels (x PX on screen). Picture 320x180
+## inside an 8px rim. Frame native (42,16)+(336,196) → bottom at y 848 on 1680×1040.
 const STORY_PANEL_NATIVE := Vector2(50, 24)
 const STORY_FRAME_NATIVE := Vector2(42, 16)
-const STORY_BAR_TRIM := -16.0
+## Shorter + seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
+const STORY_BAR_TRIM := -52.0
 const STORY_BAR_BOTTOM := 8.0
 ## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
 const STORY_CHROME_TOP := 8.0
@@ -48,10 +50,25 @@ const NIB_TALK_H := 212.0
 const NIB_TALK_FONT := 51
 const NIB_TALK_MIN_FONT := 34
 const NIB_TALK_GAP := 12.0
+## Wave 2 Batch B: narrower + right-shifted bar so intro talk never covers standing Nib.
+const NIB_TALK_W_CLEAR := 980.0
+const NIB_TALK_OFFSET_X := 200.0
 ## Portrait well on parchment interior (wood patch is 12 native / 48px). Height matches the 212px bar's content (212−96).
 const NIB_WELL_W := 104.0
 const NIB_WELL_H := 116.0
 const NIB_BUST_TEX := 128.0
+## Cabin scale hooks — Wave 2 Priority 1 front-room sizing.
+## Nib MAIN_SCALE 2.0 → 3.0 (+50%); feet stay ~y=815; centre ~x=912.
+## Rock 1.0 → 2.30 (content ~124 → 280); bottom ~y=945.
+const SCALE_MAIN_NIB := 3.0
+const SCALE_HALL_NIB := 1.5
+const SCALE_SPROUT_ROCK := 2.30
+const SCALE_SPROUT_WALK := 2.0
+## Feet at y=815 with 128px frame × 3.0 → top y = 815−384 = 431 → native 107.75.
+## Centre x~912 with 96px frame × 3.0 → left = 912−144 = 768 → native 192.
+const MAIN_NIB_IDLE_NATIVE := Vector2(192, 108)
+## Rock bottom y=945 with 128px × 2.30 → top y = 945−294.4 ≈ 650.6 → native ~162.65.
+const MAIN_ROCK_ORIGIN_NATIVE := Vector2(10, 163)
 
 
 static func px(n: float) -> float:
@@ -349,11 +366,16 @@ static func story_panel_pos() -> Vector2:
 ## Cabin-only Nib talk bar: centered 1356×212, wood 9-slice patch inset, masked portrait well.
 ## Never reserve choice-row height here — choices float above the box in cabin_dialog.
 ## dock_top=true seats the bar under the top safe margin (nameplate still hangs above).
-static func nib_talk_bar(view: Vector2, safe_bottom: float = -1.0, dock_top: bool = false) -> Dictionary:
+## clear_nib=true: narrower bar pushed right so standing Nib (near Melodeon) stays clear.
+static func nib_talk_bar(view: Vector2, safe_bottom: float = -1.0, dock_top: bool = false, clear_nib: bool = false) -> Dictionary:
 	var bot: float = safe_bottom if safe_bottom >= 0.0 else DIALOG_SAFE_CABIN
-	var bar_w: float = minf(NIB_TALK_W, maxf(8.0, view.x - DIALOG_SAFE * 2.0))
+	var want_w: float = NIB_TALK_W_CLEAR if clear_nib else NIB_TALK_W
+	var bar_w: float = minf(want_w, maxf(8.0, view.x - DIALOG_SAFE * 2.0))
 	var bar_h: float = NIB_TALK_H
 	var bar_x: float = snappedf((view.x - bar_w) * 0.5, PX)
+	if clear_nib:
+		bar_x = snappedf(mini(view.x - DIALOG_SAFE - bar_w, bar_x + NIB_TALK_OFFSET_X), PX)
+		bar_x = maxf(DIALOG_SAFE, bar_x)
 	## Leave DIALOG_SAFE above so the nameplate (offset -8×PX) stays on-screen.
 	var top_y: float = DIALOG_SAFE
 	var bar_y: float = top_y if dock_top else clampf(
@@ -375,6 +397,7 @@ static func nib_talk_bar(view: Vector2, safe_bottom: float = -1.0, dock_top: boo
 		"font": NIB_TALK_FONT,
 		"min_font": NIB_TALK_MIN_FONT,
 		"dock_top": dock_top,
+		"clear_nib": clear_nib,
 	}
 
 

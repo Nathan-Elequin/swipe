@@ -1,7 +1,8 @@
 extends Control
 ## The little key cap that sits on a button for good (Undo and Redo), for mouse players too.
 
-const FONT := preload("res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf")
+## Wave 2 Priority 1: key tags prefer GameFonts body (Crimson Pro), else ThemeDB fallback.
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 var word: String = ""
 var rim: Color = Color("8a7d6c")
@@ -42,7 +43,10 @@ func _draw() -> void:
 
 ## One key cap, centred on `at`. Returns its box.
 static func cap(ci: CanvasItem, at: Vector2, text: String, edge: Color, px: int, alpha: float = 1.0) -> Rect2:
-	var w: float = FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var font: Font = GAME_FONTS.body()
+	if font == null:
+		font = ThemeDB.fallback_font
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var box := Vector2(maxf(px + 8.0, w + 12.0), px + 8.0)
 	var r := Rect2((at - box * 0.5).round(), box)
 	var sb := StyleBoxFlat.new()
@@ -52,5 +56,5 @@ static func cap(ci: CanvasItem, at: Vector2, text: String, edge: Color, px: int,
 	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(5)
 	ci.draw_style_box(sb, r)
-	ci.draw_string(FONT, r.position + Vector2((box.x - w) * 0.5, px + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("f6ecd9"), alpha))
+	ci.draw_string(font, r.position + Vector2((box.x - w) * 0.5, px + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("f6ecd9"), alpha))
 	return r

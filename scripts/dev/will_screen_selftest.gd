@@ -69,7 +69,10 @@ func _initialize() -> void:
 	_check("Nib says what it is, then the notch is turned over", await _card_up())
 	_check("Nib's line is marked said", not main._run_lesson_unseen("nib.lesson.will"))
 	_check("the pot waits", main._will_showing() and not main.soup_waiting())
-	_check("one item, one monster", main.will_card._row.get_child_count() == 2 and not main.will_card._banner.visible)
+	_check("items come first, on their own page", main.will_card.page_kind() == "item" and main.will_card._row.get_child_count() == 1 and not main.will_card._banner.visible)
+	_check("the foot names unlock progress", main.will_card.foot_text().contains("Unlock") or main.will_card.foot_text().contains(" of "))
+	await _skip_will_pages_until("monster")
+	_check("then the monster page", main.will_card.page_kind() == "monster" and main.will_card._row.get_child_count() == 1)
 	main.will_card.close_card()
 	_check("watched once", await _until(func() -> bool: return int(main._campaign.state.will.shown) == 1 and not main._will_showing()))
 	_check("the bar starts again", main.will_strip.share_shown() < 0.05)
@@ -91,7 +94,8 @@ func _initialize() -> void:
 	_check("the next one comes up", await _card_up())
 	main.will_card.close_card()
 	_check("then the gold one", await _until(func() -> bool: return int(main._campaign.state.will.shown) == 2) and await _card_up())
-	_check("with its area's picture and name", main.will_card._banner.visible and main.will_card.title_text().contains("Crystal Cavern"))
+	await _skip_will_pages_until("locations")
+	_check("with its area's picture and name", main.will_card.page_kind() == "locations" and main.will_card._banner.visible and main.will_card.title_text().contains("Crystal Cavern"))
 	main.will_card.close_card()
 	_check("then the pot is free", await _until(func() -> bool: return main.soup_waiting()))
 	_check("new monsters are starred on the wheel", main.wheel_view.new_ids == main._outing.will.fresh)
@@ -135,6 +139,24 @@ func _fight(lib) -> void:
 
 func _card_up() -> bool:
 	return await _until(func() -> bool: return main.will_card != null and main.will_card.is_open())
+
+
+## Hurry each page, then go on, until `kind` is showing or the card closes.
+func _skip_will_pages_until(kind: String) -> void:
+	var end: int = Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < end and main.will_card != null and main.will_card.is_open() and main.will_card.page_kind() != kind:
+		if main.will_card.revealing():
+			main.will_card._finish_reveal()
+			await process_frame
+			await process_frame
+			continue
+		## Wait a beat for the Next gate so we do not close the card in the gap.
+		if not main.will_card.awaiting_next() and main.will_card.page_count() > 1:
+			await process_frame
+			await process_frame
+		main.will_card.next_page()
+		await process_frame
+		await process_frame
 
 
 ## Wait up to 12 seconds, reading past anything Nib says.

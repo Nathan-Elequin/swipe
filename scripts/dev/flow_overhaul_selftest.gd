@@ -88,7 +88,9 @@ func _run() -> void:
 		"lights_lit": 2,
 	}, false)
 	failed = _check(rows, failed, "rope.portal_dead", rope.get("_portal_alive") == false) or failed
-	failed = _check(rows, failed, "rope.arch_lights", int(rope.get("_arch_lights_lit")) == 2) or failed
+	## Wave 2 Batch D: gold lintel lights removed; biome sign owns the lintel.
+	failed = _check(rows, failed, "rope.arch_lights_gone", int(rope.get("_arch_lights_lit")) == 0) or failed
+	failed = _check(rows, failed, "rope.biome_sign", rope.has_method("set_biome_sign")) or failed
 	## No wall-grid "New unique" labels.
 	var loot_host = rope.get("_loot_host")
 	var has_new_unique_label := false
@@ -143,7 +145,7 @@ func _run() -> void:
 		"lights_lit": 5,
 	}, false)
 	failed = _check(rows, failed, "rope.portal_alive", rope.get("_portal_alive") == true) or failed
-	failed = _check(rows, failed, "rope.arch_all_lit", int(rope.get("_arch_lights_lit")) == 5) or failed
+	failed = _check(rows, failed, "rope.arch_still_gone_when_alive", int(rope.get("_arch_lights_lit")) == 0) or failed
 
 	## --- First-return gating + empty / unpack branches ---
 	var rules: Dictionary = SHELL.read_json("res://data/campaign.json")

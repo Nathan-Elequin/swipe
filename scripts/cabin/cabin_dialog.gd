@@ -76,6 +76,8 @@ var _lift_bottom: float = -1.0
 ## In-run lessons (Nib's coaching in a dungeon): small box at the right side, like the
 ## tutorial's, so it never covers the wheel or the hand he is talking about.
 var _side_dock: bool = false
+## Wave 2: narrower + right-shifted cabin bar so standing Nib near Melodeon stays clear.
+var _clear_nib: bool = false
 ## A seat of its own for the bar (the rest room: top left, over the soup pot). Empty = off.
 var _corner: Rect2 = Rect2()
 const CORNER_FONT := 30
@@ -324,6 +326,15 @@ func is_side_docked() -> bool:
 	return _side_dock
 
 
+## Wave 2: push the cabin bar right + narrower so standing Nib near Melodeon stays clear.
+func set_clear_nib(on: bool) -> void:
+	if _clear_nib == on:
+		return
+	_clear_nib = on
+	if _open:
+		_layout_talk(_choices.visible)
+
+
 ## Seat the bar in this rect until told otherwise (Rect2() puts it back).
 func set_corner_dock(r: Rect2) -> void:
 	_corner = r
@@ -551,7 +562,7 @@ func _layout_talk(with_choices: bool) -> void:
 	## Top-dock when a pointer target would sit under the bottom bar.
 	_refresh_dock_for_avoid()
 	var safe_bot: float = _lift_bottom if _lift_bottom >= 0.0 else KIT.DIALOG_SAFE_CABIN
-	var L: Dictionary = KIT.nib_talk_bar(view, safe_bot, _dock_top)
+	var L: Dictionary = KIT.nib_talk_bar(view, safe_bot, _dock_top, _clear_nib)
 	var cornered: bool = _corner.has_area()
 	if cornered:
 		## The frame is thin; the rest is room for words. The top clears the nameplate.
@@ -787,7 +798,8 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 ## Inline pictures in Nib's lines: a token in the copy ("[reroll]") becomes a small
 ## picture sitting inside the sentence. The label keeps a run of no-break spaces where
 ## the token was, and the picture is laid over that gap.
-const INLINE_ICONS := {"[reroll]": "res://assets/dungeon/home/soup/token_reroll.png"}
+## Wave 2 Batch C-2: use the good Reroll badge art in Nib inline icons too.
+const INLINE_ICONS := {"[reroll]": "res://assets/ui/reroll/reroll_badge.png"}
 const INLINE_GAP := "\u00a0\u00a0\u00a0\u00a0\u00a0"
 var _inline_icon: TextureRect = null
 var _inline_at: int = -1
@@ -853,6 +865,13 @@ func _show_line() -> void:
 	_typing = true
 	_text.text = _full
 	_text.visible_characters = -1
+	## Wave 2 Batch C-2: reroll tutorial line reads smaller than the normal Nib bar.
+	if key.find("loot_reroll") >= 0 or key.find("reroll") >= 0:
+		_text.max_font_size = 16
+		_text.min_font_size = 12
+		if _body_rtl != null:
+			_body_rtl.add_theme_font_size_override("normal_font_size", 16)
+			_body_rtl.add_theme_font_size_override("bold_font_size", 16)
 	const UX := preload("res://scripts/ux_style.gd")
 	_painted = UX.paint_nib_talk(_full)
 	_apply_body_rtl(_painted)
@@ -950,6 +969,8 @@ func dismiss() -> void:
 	if not _open and not visible:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_closing = false
+		## Wave 2 Batch C-2: always clear the dim veil (undim bug after Nib closes).
+		_undim_shade()
 		_sync_talk_layer_visible()
 		return
 	_open = false
@@ -966,9 +987,9 @@ func dismiss() -> void:
 	clear_pointer_avoid()
 	clear_lift_above()
 	closed.emit()
-	if _shade:
-		_shade.visible = false
-		_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_undim_shade()
+	if cabin and cabin.has_method("nib_talk"):
+		cabin.nib_talk(false)
 	_sync_talk_layer_visible()
 	_refresh_gate()
 
@@ -998,14 +1019,21 @@ func _close(choice: int) -> void:
 	tw.tween_callback(func() -> void:
 		_tutorial_chrome = false
 		_closing = false
-		if _shade:
-			_shade.visible = false
-			_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+		_undim_shade()
 		visible = false
 		_choices.visible = false
 		_sync_talk_layer_visible()
 		finished.emit(choice)
 	)
+
+
+## Wave 2 Batch C-2: restore full brightness whenever Nib talk ends.
+func _undim_shade() -> void:
+	if _shade == null or not is_instance_valid(_shade):
+		return
+	_shade.visible = false
+	_shade.modulate.a = 0.0
+	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _process(delta: float) -> void:

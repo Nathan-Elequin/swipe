@@ -1,19 +1,21 @@
 extends Control
 ## "Who is waiting below": the next dungeon's Bosses, hung over the portal in the rest
-## room. Wooden shield trophy mounts on the stone wall (Wave 1.5). Hover a mount for
-## name + ability. Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
+## room. Wave 2 Batch D: horizontal rows — boss portrait on the left, ability on the right.
+## Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
+const FONTS := preload("res://scripts/ui/game_fonts.gd")
 
-const WIDTH := 400.0
-const MOUNT := Vector2(128, 160)
-const MOUNT_GAP := 8.0
-const SPRITE_2X := Vector2(128, 128)
+const WIDTH := 440.0
+const FACE := Vector2(96, 96)
+const ROW_H := 104.0
+const ROW_GAP := 6.0
 const CREAM := Color("f0e6d8")
 const TITLE_CREAM := Color("fff3d6")
 const TIP_INK := Color("f0e6d8")
-## At most this many Bosses get a full mount, so the row still ends above the portal.
+const INK := Color("1c120c")
+## At most this many Bosses get a full row, so the block still ends above the portal.
 ## Deep Endless can deal up to 5; the rest go in the "And {n} more Bosses" line.
 const MAX_NAMED := 3
 const MOUNT_DIR := "res://assets/dungeon/home/"
@@ -21,7 +23,6 @@ const WHEEL_IDLE := "res://assets/dungeon/anim/wheel/%s_wheel_idle_f0.png"
 
 var _col: VBoxContainer
 var _panel: PanelContainer
-var _row: HBoxContainer
 var _tip: FitLabelBox
 ## What is on screen, for tests: [{name, line}] plus the count of unknown rows.
 var shown_rows: Array = []
@@ -39,7 +40,7 @@ func _build() -> void:
 	if _panel != null:
 		return
 	_panel = PanelContainer.new()
-	## Transparent host — mounts hang on the cavern wall, no parchment board.
+	## Transparent host — rows hang on the cavern wall, no parchment board.
 	var sb := StyleBoxEmpty.new()
 	sb.set_content_margin_all(0.0)
 	_panel.add_theme_stylebox_override("panel", sb)
@@ -48,7 +49,7 @@ func _build() -> void:
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_panel)
 	_col = VBoxContainer.new()
-	_col.add_theme_constant_override("separation", 6)
+	_col.add_theme_constant_override("separation", int(ROW_GAP))
 	_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_col)
 	_tip = FitLabelBox.new()
@@ -88,11 +89,6 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	if area != "":
 		var head := _label(COPY.fill("pack.bosses.title", {"area": area}, "Waiting in {area}"), 18, TITLE_CREAM)
 		_col.add_child(head)
-	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", int(MOUNT_GAP))
-	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_col.add_child(_row)
 	for raw in rows:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
@@ -106,54 +102,67 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 		var line: String = str(row.get("line", "")).strip_edges()
 		var id: String = str(row.get("id", "")).strip_edges()
 		shown_rows.append({"name": nm, "line": line, "id": id})
-		_row.add_child(_boss_mount(id, nm, line, row.get("tex", null)))
+		_col.add_child(_boss_row(id, nm, line, row.get("tex", null)))
 	if shown_more > 0:
 		var key := "pack.bosses.more_one" if shown_more == 1 else "pack.bosses.more_many"
 		var fb := "And one more Boss. No telling who." if shown_more == 1 else "And {n} more Bosses. No telling who."
 		_col.add_child(_label(COPY.fill(key, {"n": shown_more}, fb), 16, CREAM))
 
 
-func _boss_mount(id: String, nm: String, line: String, tex: Variant) -> Control:
-	var wrap := Control.new()
-	wrap.custom_minimum_size = MOUNT
-	wrap.size = MOUNT
+## Boss left, ability description right (Wave 2 Batch D horizontal layout).
+func _boss_row(id: String, nm: String, line: String, tex: Variant) -> Control:
+	var wrap := HBoxContainer.new()
+	wrap.name = "BossRow_%s" % (id if id != "" else nm)
+	wrap.custom_minimum_size = Vector2(WIDTH, ROW_H)
+	wrap.add_theme_constant_override("separation", 12)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	wrap.focus_mode = Control.FOCUS_ALL
 	wrap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	wrap.name = "BossMount_%s" % (id if id != "" else nm)
 
-	var composed: Texture2D = _mount_tex(id)
-	var mount := TextureRect.new()
-	mount.name = "Plate"
-	mount.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	mount.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mount.stretch_mode = TextureRect.STRETCH_SCALE
-	mount.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if composed != null:
-		mount.texture = composed
-		wrap.add_child(mount)
-		_wire_hover(wrap, nm, line)
-		return wrap
-	## Blank plate + live wheel idle (or portrait) at 2× Nearest.
-	var plate: Texture2D = KIT.load_tex("boss_trophy_mount_plate.png")
-	mount.texture = plate
+	var face_host := Control.new()
+	face_host.custom_minimum_size = FACE
+	face_host.size = FACE
+	face_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var face := TextureRect.new()
 	face.name = "Face"
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.size = SPRITE_2X
-	## Optical center of the shield well (slightly above mid).
-	face.position = Vector2((MOUNT.x - SPRITE_2X.x) * 0.5, 12.0)
-	var face_tex: Texture2D = _wheel_idle_tex(id)
+	face.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var face_tex: Texture2D = _mount_tex(id)
+	if face_tex == null:
+		face_tex = _wheel_idle_tex(id)
 	if face_tex == null and tex is Texture2D:
 		face_tex = tex
 	face.texture = face_tex
-	wrap.add_child(mount)
-	wrap.add_child(face)
+	face_host.add_child(face)
+	wrap.add_child(face_host)
+
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 2)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_l := Label.new()
+	name_l.text = nm
+	name_l.add_theme_font_override("font", FONTS.body_semi())
+	name_l.add_theme_font_size_override("font_size", 20)
+	name_l.add_theme_color_override("font_color", TITLE_CREAM)
+	name_l.add_theme_color_override("font_outline_color", INK)
+	name_l.add_theme_constant_override("outline_size", 6)
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(name_l)
+	var abl := Label.new()
+	abl.text = line if line != "" else ""
+	abl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	abl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	abl.add_theme_font_size_override("font_size", 15)
+	abl.add_theme_color_override("font_color", CREAM)
+	abl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(abl)
+	wrap.add_child(words)
+
 	_wire_hover(wrap, nm, line)
 	return wrap
 

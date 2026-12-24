@@ -1,7 +1,7 @@
 extends Control
 ## SPI-14 PR2: dedicated mantel spot for Grandpa's Lantern in the cabin entryway.
-## Always present (empty shelf before unlock). When owned, shows a large placeholder
-## lantern (>2× pegboard icon size) — Pixel owns the final asset.
+## Always present (empty shelf before unlock). When owned, shows the Wave 2 mantel
+## lantern with a gentle flicker (~320 ms).
 
 signal mantel_activated
 
@@ -12,13 +12,18 @@ const PX := KIT.PX
 const PEG_ICON_NATIVE := 18.0
 const LANTERN_NATIVE := 48.0
 const SHELF_PAD_NATIVE := 4.0
-const PLACEHOLDER_TEX := "res://assets/ui/cabin/tithe_lantern_mantel_placeholder.png"
-const PLACEHOLDER_MARK := "PLACEHOLDER"
+const MANTEL_TEX := "res://assets/ui/cabin/tithe_lantern_mantel.png"
+const MANTEL_FLICKER_TEX := "res://assets/ui/cabin/tithe_lantern_mantel_flicker.png"
+const FLICKER_S := 0.32
 
 var cabin = null
 var _shelf: Control = null
 var _lantern: TextureRect = null
 var _label: Label = null
+var _tex_a: Texture2D = null
+var _tex_b: Texture2D = null
+var _flicker_on: bool = false
+var _flicker_busy: bool = false
 
 
 func setup(host_cabin) -> void:
@@ -66,12 +71,9 @@ func _build() -> void:
 	_shelf.add_child(pad)
 	_label = Label.new()
 	_label.name = "PlaceholderMark"
-	_label.text = PLACEHOLDER_MARK
-	_label.add_theme_font_size_override("font_size", 14)
-	_label.add_theme_color_override("font_color", Color("FFD84A"))
-	_label.position = Vector2(SHELF_PAD_NATIVE * PX, (LANTERN_NATIVE + 3.0) * PX)
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.text = ""
 	_label.visible = false
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shelf.add_child(_label)
 	_lantern = TextureRect.new()
 	_lantern.name = "MantelLantern"
@@ -91,9 +93,13 @@ func _build() -> void:
 
 func refresh() -> void:
 	var owned: bool = SHELL.tithe_lantern_owned(_state())
-	var tex: Texture2D = null
-	if ResourceLoader.exists(PLACEHOLDER_TEX):
-		tex = load(PLACEHOLDER_TEX) as Texture2D
+	_tex_a = null
+	_tex_b = null
+	if ResourceLoader.exists(MANTEL_TEX):
+		_tex_a = load(MANTEL_TEX) as Texture2D
+	if ResourceLoader.exists(MANTEL_FLICKER_TEX):
+		_tex_b = load(MANTEL_FLICKER_TEX) as Texture2D
+	var tex: Texture2D = _tex_a
 	if tex == null and cabin != null and "tex_by_item" in cabin:
 		tex = cabin.tex_by_item.get("tithe_lantern", null)
 	if tex == null and ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
@@ -102,11 +108,41 @@ func refresh() -> void:
 		_lantern.texture = tex
 		_lantern.visible = owned
 		_lantern.mouse_filter = Control.MOUSE_FILTER_STOP if owned else Control.MOUSE_FILTER_IGNORE
-		## Always lit presentation — unlock beat grants lit; no dim toggle here.
-		_lantern.modulate = Color.WHITE
+		## Lit = comes with you next delve. Dim = stays home on the mantel.
+		var lit: bool = owned and SHELL.tithe_loadout_lit(_state())
+		_lantern.modulate = Color.WHITE if lit else Color(0.42, 0.40, 0.38, 0.92)
 	if _label:
 		_label.visible = false
 	visible = true
+	if owned and _tex_a != null and _tex_b != null:
+		_start_flicker()
+	else:
+		_flicker_busy = false
+
+
+func _start_flicker() -> void:
+	if _flicker_busy:
+		return
+	_flicker_busy = true
+	_tick_flicker()
+
+
+func _tick_flicker() -> void:
+	if not _flicker_busy or _lantern == null or not is_instance_valid(_lantern) or not _lantern.visible:
+		_flicker_busy = false
+		return
+	_flicker_on = not _flicker_on
+	_lantern.texture = _tex_b if _flicker_on and _tex_b != null else _tex_a
+	## Headless selftests call refresh() before the mantel is in the SceneTree.
+	if not is_inside_tree():
+		_flicker_busy = false
+		return
+	var tree := get_tree()
+	if tree == null:
+		_flicker_busy = false
+		return
+	var t := tree.create_timer(FLICKER_S, true, true, true)
+	t.timeout.connect(_tick_flicker, CONNECT_ONE_SHOT)
 
 
 func lantern_hit() -> Control:
@@ -137,6 +173,9 @@ func _on_lantern_input(event: InputEvent) -> void:
 		return
 	if not SHELL.tithe_lantern_owned(_state()):
 		return
+	var state: Dictionary = _state()
+	SHELL.set_tithe_loadout_lit(state, not SHELL.tithe_loadout_lit(state))
+	refresh()
 	mantel_activated.emit()
 	accept_event()
 
@@ -146,7 +185,10 @@ func _on_lantern_hover() -> void:
 		return
 	if not SHELL.tithe_lantern_owned(_state()):
 		return
-	cabin.show_hover_tag("cabin.tithe.mantel", lantern_hit(), {})
+	var lit: bool = SHELL.tithe_loadout_lit(_state())
+	var key := "cabin.tithe.mantel.on" if lit else "cabin.tithe.mantel.off"
+	var fallback := "Grandpa's Lantern is lit. Click to leave it home." if lit else "Grandpa's Lantern is dim. Click to take it with you."
+	cabin.show_hover_tag(key, lantern_hit(), {}, fallback)
 
 
 func _on_lantern_unhover() -> void:

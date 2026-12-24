@@ -533,10 +533,10 @@ func _build_talk() -> void:
 	_name = FitLabelBox.make()
 	_name.show_frame = false
 	_name.padding = 0
-	_name.max_font_size = 22
-	_name.min_font_size = 14
+	_name.max_font_size = 28
+	_name.min_font_size = 18
 	_name.font_color = Color("6e4a12")
-	_name.custom_minimum_size = Vector2(520, 28)
+	_name.custom_minimum_size = Vector2(520, 34)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_name)
 	_body = RichTextLabel.new()
@@ -545,18 +545,21 @@ func _build_talk() -> void:
 	_body.scroll_active = false
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_theme_color_override("default_color", Color("3a2414"))
-	_body.add_theme_font_size_override("normal_font_size", 20)
-	_body.custom_minimum_size = Vector2(620, 72)
+	## Wave 2: fill the Nathan box with larger, crisp type (Nearest texture filter on the panel).
+	_body.add_theme_font_size_override("normal_font_size", 28)
+	_body.add_theme_font_size_override("bold_font_size", 28)
+	_body.add_theme_constant_override("outline_size", 0)
+	_body.custom_minimum_size = Vector2(620, 140)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_body)
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_END
-	btns.add_theme_constant_override("separation", 12)
+	btns.add_theme_constant_override("separation", 16)
 	wrap.add_child(btns)
 	_skip = _talk_btn(COPY.text("tutorial.skip", "Skip"), func() -> void: skipped.emit())
 	_back = _talk_btn(COPY.text("playtest.intro.back", "Back"), func() -> void: _back_step())
 	_go = _talk_btn(COPY.text("tutorial.next", "Next"), func() -> void: _advance())
-	_go.custom_minimum_size = Vector2(128, 48)
+	_go.custom_minimum_size = Vector2(168, 60)
 	btns.add_child(_skip)
 	btns.add_child(_back)
 	btns.add_child(_go)
@@ -565,32 +568,45 @@ func _build_talk() -> void:
 func _talk_btn(label: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(128, 48)
+	b.custom_minimum_size = Vector2(168, 60)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_color_override("font_color", Color("1c120c"))
 	## The game theme turns button words white on hover. On this cream button that hid the
 	## label under the mouse, so every state keeps the same dark ink.
 	for key in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(key, Color("1c120c"))
-	## Thin border + soft shadow so Skip/Back/Next are not squashed (Batch 4 B1-11).
+	## Wave 2: larger Skip/Next with a clear hover response.
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var flat := StyleBoxFlat.new()
 		flat.bg_color = Color("f0e6d8") if state != "pressed" else Color("e2d4bc")
 		flat.border_color = Color("6e4a12")
-		flat.set_border_width_all(1)
-		flat.set_corner_radius_all(4)
-		flat.content_margin_left = 18
-		flat.content_margin_right = 18
-		flat.content_margin_top = 10
-		flat.content_margin_bottom = 10
+		flat.set_border_width_all(2)
+		flat.set_corner_radius_all(6)
+		flat.content_margin_left = 22
+		flat.content_margin_right = 22
+		flat.content_margin_top = 12
+		flat.content_margin_bottom = 12
 		flat.shadow_color = Color(0.06, 0.04, 0.03, 0.28)
 		flat.shadow_size = 2
 		flat.shadow_offset = Vector2(0, 2)
 		if state == "hover":
-			flat.bg_color = Color("f7efe4")
-			flat.border_color = Color("8a693e")
+			flat.bg_color = Color("fff6e8")
+			flat.border_color = Color("c49a3c")
+			flat.border_width_left = 3
+			flat.border_width_right = 3
+			flat.border_width_top = 3
+			flat.border_width_bottom = 3
+			flat.shadow_size = 4
+			flat.shadow_offset = Vector2(0, 3)
 		b.add_theme_stylebox_override(state, flat)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.mouse_entered.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		b.scale = Vector2(1.06, 1.06)
+	)
+	b.mouse_exited.connect(func() -> void:
+		b.scale = Vector2.ONE
+	)
 	b.pressed.connect(cb)
 	return b

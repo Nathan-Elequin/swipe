@@ -18,8 +18,8 @@ const PARCHMENT := "res://assets/ui/trophy/parchment_tag.png"
 const SEAL_TEX := "res://assets/ui/keyword/kw_card_seal.png"
 const STAR_TEX := "res://assets/ui/hud/new_star.png"
 const LEADER_DOT := "res://assets/ui/keyword/kw_leader_dot.png"
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
-const FONT_REG := "res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf"
+## Wave 2 Priority 1: keyword tips use GameFonts (Grenze display / Crimson Pro body).
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 ## Shared across tip instances so only one card shows / one teach runs.
 static var _active: WeakRef
@@ -66,16 +66,20 @@ func setup() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	custom_minimum_size = Vector2(CARD_W, CARD_MIN_H)
-	_font_title = _load_font(FONT_SEMI)
-	_font_body = _load_font(FONT_SEMI)
+	_font_title = GAME_FONTS.display()
+	_font_body = GAME_FONTS.body()
+	if _font_title == null:
+		_font_title = ThemeDB.fallback_font
+	if _font_body == null:
+		_font_body = ThemeDB.fallback_font
 	_build_chrome()
 	set_process(false)
 
 
-func _load_font(path: String) -> Font:
-	if ResourceLoader.exists(path):
-		return load(path) as Font
-	return ThemeDB.fallback_font
+func _load_font(_path: String) -> Font:
+	## Prefer the active GameFonts body; ThemeDB.fallback_font if missing.
+	var f: Font = GAME_FONTS.body()
+	return f if f != null else ThemeDB.fallback_font
 
 
 func _build_chrome() -> void:

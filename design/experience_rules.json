@@ -1,0 +1,165 @@
+{
+  "id": "spinheritance-experience-rules",
+  "updated": "2026-12-24",
+  "notes": "Machine-checkable player-experience rules for Spinheritance Studio. Labels for players use Common / Uncommon / Rare (items) and Minion / Elite / Boss (monsters). Never say Tier in player-facing copy.",
+  "rank_labels": {
+    "item": { "1": "Common", "2": "Uncommon", "3": "Rare" },
+    "monster": { "1": "Minion", "2": "Elite", "3": "Boss" }
+  },
+  "biomes": [
+    { "id": "b1", "pool": 1, "name": "Verdant Hollow" },
+    { "id": "b2", "pool": 2, "name": "Crystal Cavern" },
+    { "id": "b3", "pool": 3, "name": "Ashen Crypt" },
+    { "id": "b4", "pool": 4, "name": "Cinder Forge" },
+    { "id": "b5", "pool": 5, "name": "Shadow Abyss" }
+  ],
+  "item_power_budgets": {
+    "notes": "atk_base / hp_base soft budgets by item rank (catalog.tier). Starter / Token / Aside (pool <= 0) are excluded.",
+    "by_rank": {
+      "1": { "label": "Common", "atk_max": 8, "hp_max": 8 },
+      "2": { "label": "Uncommon", "atk_max": 12, "hp_max": 12 },
+      "3": { "label": "Rare", "atk_max": 20, "hp_max": 20 }
+    }
+  },
+  "monster_pacing": {
+    "notes": "HP/ATK envelope by biome pool + monster rank. Soft ceilings catch runaway numbers; floors catch empty shells.",
+    "by_pool_rank": {
+      "1": {
+        "1": { "hp": [1, 10], "atk": [0, 8] },
+        "2": { "hp": [2, 12], "atk": [0, 8] },
+        "3": { "hp": [4, 14], "atk": [0, 10] }
+      },
+      "2": {
+        "1": { "hp": [1, 10], "atk": [0, 9] },
+        "2": { "hp": [2, 12], "atk": [0, 9] },
+        "3": { "hp": [2, 14], "atk": [0, 10] }
+      },
+      "3": {
+        "1": { "hp": [1, 10], "atk": [0, 9] },
+        "2": { "hp": [2, 12], "atk": [0, 10] },
+        "3": { "hp": [2, 16], "atk": [0, 14] }
+      },
+      "4": {
+        "1": { "hp": [1, 10], "atk": [0, 8] },
+        "2": { "hp": [2, 14], "atk": [0, 10] },
+        "3": { "hp": [2, 18], "atk": [0, 12] }
+      },
+      "5": {
+        "1": { "hp": [1, 10], "atk": [0, 8] },
+        "2": { "hp": [2, 14], "atk": [0, 12] },
+        "3": { "hp": [4, 20], "atk": [0, 14] }
+      }
+    },
+    "boss_escalation": {
+      "metric": "max_hp_of_live_bosses_per_pool",
+      "require_nondecreasing_peak": true,
+      "notes": "Mid-biome dips are allowed (ability-heavy bosses). Fail only if Shadow Abyss peak HP is below Verdant Hollow peak."
+    },
+    "campaign_mix": {
+      "source": "data/campaign.json biomes[].mix",
+      "require_match": true
+    }
+  },
+  "card_completeness": {
+    "live_items_need_ability": true,
+    "live_monsters_need_name": true,
+    "live_cards_need_valid_icon": true,
+    "icon_roots": [
+      "assets/dungeon/items",
+      "assets/dungeon/monsters",
+      "assets/dungeon/extras"
+    ],
+    "art_registry": "scripts/dungeon_art.gd"
+  },
+  "progression": {
+    "will_covers_pools": [2, 3, 4, 5],
+    "will_order_file": "data/will-order.json",
+    "campaign_file": "data/campaign.json",
+    "every_live_mill_card_in_will_or_starter": true,
+    "starter_pools": [1],
+    "aside_pools": [0, -1],
+    "lantern_unlocks_shadow_abyss": true,
+    "biome_chain": ["b1", "b2", "b3", "b4", "b5"]
+  },
+  "copy_polish": {
+    "scan_files": [
+      "data/player-copy.json",
+      "data/catalog.json",
+      "data/lore.json",
+      "data/keyword-defs.json"
+    ],
+    "forbidden_player_strings": [
+      { "id": "legacy_swipe_name", "pattern": "\\bSwipe\\b", "fix": "use Spinheritance" },
+      { "id": "legacy_boss_rush", "pattern": "\\bboss[- ]?rush\\b", "fix": "do not show the old project folder name to players" },
+      { "id": "placeholder_todo", "pattern": "\\bTODO\\b|\\bFIXME\\b|\\bTBD\\b|lorem ipsum", "fix": "no placeholder leftovers in player-facing copy" },
+      { "id": "tier_word", "pattern": "\\bTiers?\\b(?! [Ll]ists?\\b)", "fix": "use Common/Uncommon/Rare or Minion/Elite/Boss" }
+    ],
+    "catalog_text_fields": [
+      "name",
+      "ability",
+      "explainer",
+      "call_name",
+      "reminder",
+      "log_hint",
+      "speech"
+    ]
+  },
+  "narrative_graph": {
+    "notes": "Story beats for Studio Tab A. Ids are stable for orphan-link checks.",
+    "nodes": [
+      { "id": "intro", "kind": "cutscene", "label": "Intro — Grandpa's cabin", "entities": ["cabin", "nib", "grandpa"] },
+      { "id": "ambush", "kind": "cutscene", "label": "Ambush at the door", "entities": ["sprout", "nib"] },
+      { "id": "wipe_feet", "kind": "beat", "label": "Wipe your feet", "entities": ["cabin", "sprout"] },
+      { "id": "meet_nib", "kind": "dialogue", "label": "Meet Nib", "entities": ["nib"] },
+      { "id": "find_will", "kind": "prop", "label": "Grandpa's Will", "entities": ["will", "grandpa"] },
+      { "id": "find_map", "kind": "prop", "label": "Grandpa's Map", "entities": ["map"] },
+      { "id": "b1_open", "kind": "gate", "label": "Verdant Hollow open", "entities": ["b1"], "biome": "b1" },
+      { "id": "will_b2", "kind": "unlock", "label": "Will set — Crystal Cavern", "entities": ["will", "b2"], "biome": "b2" },
+      { "id": "b2_open", "kind": "gate", "label": "Crystal Cavern open", "entities": ["b2"], "biome": "b2" },
+      { "id": "will_b3", "kind": "unlock", "label": "Will set — Ashen Crypt", "entities": ["will", "b3"], "biome": "b3" },
+      { "id": "b3_open", "kind": "gate", "label": "Ashen Crypt open", "entities": ["b3"], "biome": "b3" },
+      { "id": "will_b4", "kind": "unlock", "label": "Will set — Cinder Forge", "entities": ["will", "b4"], "biome": "b4" },
+      { "id": "b4_open", "kind": "gate", "label": "Cinder Forge open", "entities": ["b4"], "biome": "b4" },
+      { "id": "lantern_quest", "kind": "quest", "label": "Grandpa's Lantern quest", "entities": ["lantern", "nib"] },
+      { "id": "will_b5", "kind": "unlock", "label": "Will set — Shadow Abyss", "entities": ["will", "b5"], "biome": "b5" },
+      { "id": "b5_open", "kind": "gate", "label": "Shadow Abyss open (Lantern)", "entities": ["b5", "lantern"], "biome": "b5" },
+      { "id": "rest_area", "kind": "location", "label": "Rest Area / Outpost", "entities": ["rest"] },
+      { "id": "ending", "kind": "cutscene", "label": "Ending with Nib", "entities": ["nib", "sprout"] }
+    ],
+    "edges": [
+      { "from": "intro", "to": "ambush" },
+      { "from": "ambush", "to": "wipe_feet" },
+      { "from": "wipe_feet", "to": "meet_nib" },
+      { "from": "meet_nib", "to": "find_will" },
+      { "from": "meet_nib", "to": "find_map" },
+      { "from": "find_map", "to": "b1_open" },
+      { "from": "find_will", "to": "will_b2" },
+      { "from": "b1_open", "to": "will_b2" },
+      { "from": "will_b2", "to": "b2_open" },
+      { "from": "b2_open", "to": "will_b3" },
+      { "from": "will_b3", "to": "b3_open" },
+      { "from": "b3_open", "to": "will_b4" },
+      { "from": "will_b4", "to": "b4_open" },
+      { "from": "b4_open", "to": "lantern_quest" },
+      { "from": "lantern_quest", "to": "will_b5" },
+      { "from": "will_b5", "to": "b5_open" },
+      { "from": "b1_open", "to": "rest_area" },
+      { "from": "b5_open", "to": "ending" }
+    ],
+    "entities": [
+      { "id": "cabin", "kind": "Location", "label": "Home cabin" },
+      { "id": "rest", "kind": "Location", "label": "Rest Area" },
+      { "id": "nib", "kind": "Character", "label": "Nib" },
+      { "id": "sprout", "kind": "Character", "label": "Sprout" },
+      { "id": "grandpa", "kind": "Character", "label": "Grandpa Bartleby" },
+      { "id": "will", "kind": "Prop", "label": "Grandpa's Will" },
+      { "id": "map", "kind": "Prop", "label": "Grandpa's Map" },
+      { "id": "lantern", "kind": "Item", "label": "Grandpa's Lantern" },
+      { "id": "b1", "kind": "Location", "label": "Verdant Hollow" },
+      { "id": "b2", "kind": "Location", "label": "Crystal Cavern" },
+      { "id": "b3", "kind": "Location", "label": "Ashen Crypt" },
+      { "id": "b4", "kind": "Location", "label": "Cinder Forge" },
+      { "id": "b5", "kind": "Location", "label": "Shadow Abyss" }
+    ]
+  }
+}

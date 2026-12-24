@@ -1,0 +1,65 @@
+extends SceneTree
+## Wave 2 Batch D Rest Area surface checks (source + light boot where cheap).
+## Run: godot --headless --path . --script res://scripts/dev/wave2_batch_d_rest_selftest.gd
+## Expect: WAVE2_BATCH_D_REST_OK
+
+const OK := "WAVE2_BATCH_D_REST_OK"
+const FAIL := "WAVE2_BATCH_D_REST_FAIL"
+
+var _failed := 0
+
+
+func _init() -> void:
+	_run()
+	print(OK if _failed == 0 else FAIL)
+	quit(_failed)
+
+
+func _check(label: String, ok: bool) -> void:
+	if ok:
+		print("ok  ", label)
+	else:
+		_failed += 1
+		print("BAD ", label)
+
+
+func _run() -> void:
+	var rope := FileAccess.get_file_as_string("res://scripts/cabin/rope_exit.gd")
+	_check("half-size floor items", rope.find("SATCHEL_ITEM := 64.0") >= 0)
+	_check("biome sign replaces lights", rope.find("set_biome_sign") >= 0 and rope.find("ArchLight%d") < 0)
+	_check("lantern post swing", rope.find("_lantern_swing") >= 0 and rope.find("sin(_lantern_swing_t") >= 0)
+	_check("enter anim diagonal fade", rope.find("slight right-diagonal back") >= 0)
+	_check("defeated trophies API", rope.find("set_defeated_boss_trophies") >= 0)
+	_check("delve score API", rope.find("set_delve_score") >= 0)
+
+	var chain := FileAccess.get_file_as_string("res://scripts/ui/biome_chain.gd")
+	_check("mini sprout run cycle", chain.find("sprout_run_f0") >= 0 and chain.find("RUN_SPEED") >= 0)
+
+	var trophies := FileAccess.get_file_as_string("res://scripts/ui/defeated_boss_trophies.gd")
+	_check("trophy hover signal", trophies.find("monster_hovered") >= 0)
+
+	## Boot biome chain + delve pylon nodes under the SceneTree root.
+	var chain_n = load("res://scripts/ui/biome_chain.gd").new()
+	root.add_child(chain_n)
+	chain_n.show_chain([
+		{"name": "Verdant Hollow", "state": "done"},
+		{"name": "Crystal Cavern", "state": "here"},
+		{"name": "Ashen Crypt", "state": "open"},
+		{"name": "Cinder Forge", "state": "shut"},
+		{"name": "Shadow Abyss", "state": "shut"},
+	])
+	_check("chain visible", chain_n.visible)
+	_check("mini sprout visible", chain_n.get_node_or_null("MiniSprout") != null and chain_n.get_node("MiniSprout").visible)
+
+	var pylon = load("res://scripts/ui/delve_score_pylon.gd").new()
+	root.add_child(pylon)
+	pylon.set_score(12, false)
+	_check("pylon score 12", int(pylon.score()) == 12)
+
+	var bosses = load("res://scripts/ui/boss_preview.gd").new()
+	root.add_child(bosses)
+	bosses.show_bosses("Crystal Cavern", [
+		{"id": "dragon", "name": "Dragon", "line": "Breathes fire.", "tex": null},
+	], 0)
+	_check("boss preview visible", bosses.visible)
+	_check("boss shown_rows", bosses.shown_rows.size() == 1)

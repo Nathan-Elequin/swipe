@@ -1,7 +1,8 @@
-[gd_resource type="Theme" load_steps=3 format=3]
+[gd_resource type="Theme" load_steps=4 format=3]
 
-[ext_resource type="FontFile" path="res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf" id="1_body"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf" id="2_semi"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf" id="1_body"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf" id="2_semi"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/grenze/Grenze-Bold.ttf" id="3_display"]
 
 [resource]
 default_font = ExtResource("1_body")
@@ -12,7 +13,7 @@ Button/colors/font_hover_color = Color(1, 1, 1, 1)
 Button/colors/font_outline_color = Color(0.0627451, 0.05490196, 0.047058824, 1)
 Button/colors/font_pressed_color = Color(0.9098039, 0.7647059, 0.41568628, 1)
 Button/constants/outline_size = 4
-Button/fonts/font = ExtResource("2_semi")
+Button/fonts/font = ExtResource("3_display")
 Label/colors/font_color = Color(0.9411765, 0.9019608, 0.84705883, 1)
 Label/colors/font_outline_color = Color(0.0627451, 0.05490196, 0.047058824, 1)
 Label/constants/outline_size = 3

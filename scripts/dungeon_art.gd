@@ -270,7 +270,7 @@ const ITEM_PNG := {
 	"bag_of_holding_closed": "res://assets/dungeon/items/bag_of_holding_closed.png",
 	## Reuse live Cube monster sprite for the Curse Token Item (Pixel FX pack hooks separately).
 	"gelatinous_cube_curse": "res://assets/dungeon/extra/gelatinous_cube.png",
-	"ball_and_chain": "res://assets/dungeon/items/ball_and_chain.png",
+	"flare_gun": "res://assets/dungeon/items/flare_gun.png",
 	"recycler": "res://assets/dungeon/items/recycler.png",
 	"orb": "res://assets/dungeon/items/orb.png",
 	"flying_saucer": "res://assets/dungeon/items/flying_saucer.png",
@@ -1022,6 +1022,18 @@ func monster_riot_frames(card_id: String) -> Array:
 
 
 func nib_frames() -> Array:
+	## Prefer square bust so dialogue portraits stay unsquished (B3).
+	var bust: Texture2D = home_tex("nib/nib_bust_f0")
+	if bust != null:
+		var out: Array = [bust]
+		for i in range(1, 3):
+			var f: Texture2D = home_tex("nib/nib_bust_f%d" % i)
+			if f != null:
+				out.append(f)
+		var blink: Texture2D = home_tex("nib/nib_bust_blink")
+		if blink != null:
+			out.append(blink)
+		return out
 	var t: Texture2D = _load_tex("res://assets/dungeon/extra/nib.png")
 	if t != null:
 		return [t]

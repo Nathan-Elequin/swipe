@@ -297,30 +297,37 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 			chip.mouse_exited.connect(_hide_kw)
 		head.add_child(chip)
 	else:
-		var titles := VBoxContainer.new()
-		titles.add_theme_constant_override("separation", -2)
-		titles.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		head.add_child(titles)
+		## Wave 2 Batch C-2: monsters + abilities use the same capsule language as items
+		## (sprite + metal-rim name chip).
+		var mic: Variant = data.get("icon", null)
+		if mic is Texture2D and (mic as Texture2D) != null:
+			var mpic := TextureRect.new()
+			mpic.texture = mic as Texture2D
+			mpic.custom_minimum_size = Vector2(22, 22)
+			mpic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mpic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			mpic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mpic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			head.add_child(mpic)
 		var owner := str(data.get("subtitle", "")).strip_edges()
-		if owner != "":
-			var n := Label.new()
-			n.text = owner
-			n.add_theme_font_size_override("font_size", 11)
-			n.add_theme_color_override("font_color", Color("c9b9a8"))
-			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			titles.add_child(n)
-		var call := Label.new()
-		call.text = str(data.get("title", ""))
-		call.add_theme_font_size_override("font_size", 16)
-		call.add_theme_color_override("font_color", Color("e8c36a"))
-		call.add_theme_color_override("font_outline_color", Color("100e0c"))
-		call.add_theme_constant_override("outline_size", 2)
-		call.mouse_filter = Control.MOUSE_FILTER_PASS
-		var hint: String = str(data.get("hint", "")).strip_edges()
-		if hint != "":
-			call.mouse_entered.connect(_on_hint.bind(call, hint, hl))
-			call.mouse_exited.connect(_hide_kw)
-		titles.add_child(call)
+		var call_txt: String = str(data.get("title", "")).strip_edges()
+		var chip_label: String = call_txt if call_txt != "" else owner
+		if owner != "" and call_txt != "" and owner != call_txt:
+			chip_label = "%s · %s" % [owner, call_txt]
+		var mchip := _item_chip(chip_label if chip_label != "" else "?", tier)
+		## Gold rim for ability call names so they still read as monster abilities.
+		if call_txt != "":
+			var msb: StyleBoxFlat = mchip.get_theme_stylebox("panel") as StyleBoxFlat
+			if msb != null:
+				msb = msb.duplicate() as StyleBoxFlat
+				msb.border_color = Color("e8c36a")
+				mchip.add_theme_stylebox_override("panel", msb)
+		var mhint: String = str(data.get("hint", "")).strip_edges()
+		if mhint != "":
+			mchip.mouse_filter = Control.MOUSE_FILTER_PASS
+			mchip.mouse_entered.connect(_on_hint.bind(mchip, mhint, hl))
+			mchip.mouse_exited.connect(_hide_kw)
+		head.add_child(mchip)
 		var cause: String = str(data.get("cause", "")).strip_edges()
 		if cause != "":
 			head.add_child(_cause_stamp(cause))

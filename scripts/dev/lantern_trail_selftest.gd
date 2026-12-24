@@ -56,6 +56,8 @@ func _boot() -> void:
 	if held != null:
 		_check("the road is drawn on the map", held.lantern_trail_on() and held._lantern_trail.lit)
 		_check("its note is shown and says something", held._lantern_note.visible and held._lantern_note.text.strip_edges() != "")
+		_check("the lit Lantern sits on the road", held.has_method("lantern_route_icon_on") and held.lantern_route_icon_on())
+		_check("lit Lantern: Verdant is the only start", Shell.is_biome_startable(main._campaign.rules, state, 0) and not Shell.is_biome_startable(main._campaign.rules, state, 1))
 		var lit_text: String = held._lantern_note.text
 		var note: Rect2 = Rect2(held._lantern_note.position, held._lantern_note.size)
 		_check("the note is on the sheet", Rect2(Vector2.ZERO, held.SHEET).encloses(note))
@@ -66,6 +68,7 @@ func _boot() -> void:
 		held._rebuild()
 		_check("left at home, the road goes dull", held.lantern_trail_on() and not held._lantern_trail.lit)
 		_check("and the note changes", held._lantern_note.text != lit_text and held._lantern_note.text.strip_edges() != "")
+		_check("dim Lantern: the road icon hides", held.has_method("lantern_route_icon_on") and not held.lantern_route_icon_on())
 
 	## --- Carried to the bottom: the road is finished. ---
 	state["tithe_ending_pending"] = "hint"

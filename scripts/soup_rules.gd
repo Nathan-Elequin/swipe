@@ -41,7 +41,7 @@ const W_REROLL_NUDGE := 1.5
 const DOWNGRADE_RANKS := [2, 3]
 
 ## The items in a utility pick. All of them also hand you an item.
-const UTILITY_IDS := ["ball_and_chain", "grappling_hook", "ale_flagon", "sling", "catapult"]
+const UTILITY_IDS := ["flare_gun", "grappling_hook", "ale_flagon", "sling", "catapult"]
 
 
 static func is_lantern(it: Dictionary) -> bool:

@@ -350,8 +350,8 @@
       "bag_of_marbles": {
         "use": "item.use.bag_of_marbles"
       },
-      "ball_and_chain": {
-        "use": "item.use.ball_and_chain"
+      "flare_gun": {
+        "use": "item.use.flare_gun"
       },
       "blood_chalice": {
         "use": "item.use.blood_chalice"
@@ -1937,12 +1937,14 @@
       "priority": 1
     },
     "draft.take": {
-      "files": [],
+      "files": [
+        "cab_gear_take"
+      ],
       "bus": "SFX",
-      "db": -6,
+      "db": -8,
       "pitch": [
-        1.0,
-        1.0
+        0.98,
+        1.05
       ],
       "cooldown_ms": 0,
       "max_voices": 1,
@@ -4624,7 +4626,13 @@
       ],
       "cooldown_ms": 0,
       "max_voices": 1,
-      "priority": 2
+      "priority": 2,
+      "duck_music": {
+        "db": -10,
+        "attack_ms": 80,
+        "hold_ms": 450,
+        "release_ms": 500
+      }
     },
     "cabin.chain_drop": {
       "files": [
@@ -6458,7 +6466,7 @@
       "max_voices": 2,
       "priority": 2
     },
-    "item.use.ball_and_chain": {
+    "item.use.flare_gun": {
       "files": [
         "item_use_ball_and_chain"
       ],

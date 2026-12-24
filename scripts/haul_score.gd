@@ -56,9 +56,9 @@ static func total(rec: Dictionary) -> int:
 	return n
 
 
-## "Haul score: 23"
+## Wave 2: "Dungeon Delve Score: 23" (was "Haul score").
 static func line(rec: Dictionary) -> String:
-	return COPY.fill("postcard.score", {"n": total(rec)}, "Haul score: {n}")
+	return COPY.fill("postcard.score.delve", {"n": total(rec)}, "Dungeon Delve Score: {n}")
 
 
 ## How it adds up, one part per line, for the hover.

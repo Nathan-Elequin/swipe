@@ -24,7 +24,7 @@ const TICKER_SIZE := Vector2(436, 100)
 const COL_GOLD := Color("e8c36a")
 const COL_PANEL := Color("1a1410f5")
 const COL_BODY := Color("f4ede3")
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
+const FONT_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
 
 var _tier: int = C.TIER_NONE
 var _done: bool = false

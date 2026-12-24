@@ -44,7 +44,7 @@ const HUB := Color("100e0c")
 const HUB_FRAC := 0.34
 const HUB_HERO_EDGE := 56.0
 ## 64px Sprout frames draw at 1.5 (96px). 48px frames draw at 2.0, also 96px.
-const HUB_SPROUT_SCALE := 1.5
+const HUB_SPROUT_SCALE := 1.95  ## Wave 2: ~30% larger than 1.5
 ## Display scale of wheel seat art. Deadly seats are 64 native → 128px; Weak/Tough are 48 native → 96px.
 ## Opaque pixels fill that box (empty canvas padding is ignored by _tex_used when cropping).
 const WHEEL_SPRITE_SCALE := 2.0
@@ -265,6 +265,8 @@ var tex_player: Array = []
 var hub_hp: int = 6
 var hub_hp_max: int = 6
 var hub_hp_ghost: int = -1
+## True while Take would kill Sprout — extra skull + crimson pulse on the heart arc.
+var hub_lethal: bool = false
 var hub_moves: int = 0
 var hub_moves_max: int = 0
 ## 0 number inside the icon, 1 plate under the icon, 2 both. F5 test button cycles these.
@@ -577,7 +579,8 @@ func _hero_tick(delta: float) -> void:
 	if _blk_punch_t > 0.0:
 		_blk_punch_t = maxf(0.0, _blk_punch_t - delta)
 	# PR-A #35: low-HP heartbeat + red rim breath (hub badge only). Off at HP > 30%.
-	if _hero_is_low() and not JUICE.reduce_motion_on(self):
+	# Lethal Take telegraph also drives the pulse so the heart bar matches the End Combat button.
+	if (hub_lethal or _hero_is_low()) and not JUICE.reduce_motion_on(self):
 		_hub_hp_heart_t += delta
 		# Double-pulse over 1.0s: 1.0→1.12→1.0→1.12→1.0
 		var cycle: float = fmod(_hub_hp_heart_t, 1.0)
@@ -586,8 +589,9 @@ func _hero_tick(delta: float) -> void:
 			beat = sin((cycle / 0.18) * PI)
 		elif cycle > 0.28 and cycle < 0.46:
 			beat = sin(((cycle - 0.28) / 0.18) * PI)
-		_hub_hp_heartbeat = 1.0 + 0.12 * beat
-		_hub_low_rim_a = lerpf(0.15, 0.35, 0.5 + 0.5 * sin(_hub_hp_heart_t * TAU))
+		var amp: float = 0.18 if hub_lethal else 0.12
+		_hub_hp_heartbeat = 1.0 + amp * beat
+		_hub_low_rim_a = lerpf(0.15 if not hub_lethal else 0.35, 0.35 if not hub_lethal else 0.65, 0.5 + 0.5 * sin(_hub_hp_heart_t * TAU))
 		queue_redraw()
 	else:
 		_hub_hp_heartbeat = 1.0
@@ -796,7 +800,7 @@ func _draw_hub_heart_arc(dim: float) -> void:
 	var pts: Array = laid.get("pts", [])
 	var hs: float = float(laid.get("hs", 20.0))
 	var n: int = pts.size()
-	var punch: bool = hub_hp_flash > 0.12 or _hp_punch_t > 0.0 or (hurt_preview and absf(sin(_glow_t * 7.0)) > 0.35)
+	var punch: bool = hub_hp_flash > 0.12 or _hp_punch_t > 0.0 or (hurt_preview and absf(sin(_glow_t * 7.0)) > 0.35) or hub_lethal
 	var sz := Vector2(hs, hs)
 	if punch:
 		sz *= 1.12
@@ -815,7 +819,8 @@ func _draw_hub_heart_arc(dim: float) -> void:
 				soon = true
 		var tint := Color(1, 1, 1, dim)
 		if live and hub_hp_ghost >= 0 and hub_hp_ghost < hub_hp and i >= hub_hp_ghost and i < hub_hp:
-			tint = Color("e07a7a", dim)
+			## Lethal: hotter crimson so every ghosted heart reads as "you die".
+			tint = Color("ff6060" if hub_lethal else "e07a7a", dim)
 		elif heal_soon:
 			tint = Color("8fd18f", dim)
 			live = true
@@ -827,6 +832,11 @@ func _draw_hub_heart_arc(dim: float) -> void:
 		if i < _tally_heart_scales.size():
 			pop = float(_tally_heart_scales[i])
 		_draw_hub_pip(pts[i], sz * pop, live, soon, tint, i)
+	## Skull above the heart arc when Take is lethal — pairs with Scary Mask's −1 face.
+	if hub_lethal and not pts.is_empty():
+		var mid: Vector2 = pts[mini(pts.size() - 1, pts.size() / 2)] as Vector2
+		var blink: float = 0.45 + 0.55 * absf(sin(_glow_t * 8.0))
+		_draw_lethal_skull(mid + Vector2(0.0, -hs * 1.15), hs * 1.1, blink)
 
 
 func _ready() -> void:
@@ -1064,8 +1074,9 @@ func play_take_overlay(variant: String = "thud") -> AnimatedSprite2D:
 	if frames.is_empty():
 		return null
 	var c: Vector2 = _center()
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-48, -50))
-	var hero_rect := Rect2(c + top + hub_nudge, Vector2(96, 96))
+	## Wave 2: larger Sprout + lower under HP arc.
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38))
+	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	var at_global: Vector2 = get_global_transform() * hero_rect.get_center()
 	# Same parent path as land_burst / pointer tick. z above hub draw; top_level
 	# keeps it above nested Controls without leaving the wheel's canvas.
@@ -3717,7 +3728,8 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	if bool(s.get("hunter_mark", false)):
 		_draw_hunter_mark(sprite_rect.grow(8.0), dim)
 	## Imp: this is where Spinning onto the Imp will send you.
-	if bool(s.get("imp_aim", false)):
+	## Wave 2 Batch C-2: only draw Imp aim when a living Imp is still on the wheel.
+	if bool(s.get("imp_aim", false)) and _any_living_imp():
 		_draw_imp_aim(sprite_rect, dim)
 	var burn: float = float(_burn.get(i, 0.0))
 	if burn > 0.02:
@@ -3969,8 +3981,21 @@ func _draw_tier_rim(_center: Vector2, _rad: float, _s: Dictionary) -> void:
 	pass
 
 
-## Bobbing arrow over the seat the Imp will move you to. Drawn shape, no art yet.
-var _imp_arrow_tex: Texture2D = null
+## Bobbing arrow over the seat the Imp will move you to.
+
+
+func _any_living_imp() -> bool:
+	for row in slices:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = row
+		if str(m.get("card_id", "")) != "imp":
+			continue
+		if int(m.get("hp", 0)) > 0 and not bool(m.get("silenced", false)):
+			return true
+	return false
+
+
 func _draw_imp_aim(rect: Rect2, dim: float) -> void:
 	var bob: float = 4.0 * sin(_glow_t * 4.0)
 	var tip := Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y - 4.0 + bob)
@@ -3978,20 +4003,11 @@ func _draw_imp_aim(rect: Rect2, dim: float) -> void:
 	var h: float = 15.0
 	var head := PackedVector2Array([tip, tip + Vector2(-w, -h), tip + Vector2(w, -h)])
 	var stem := Rect2(tip + Vector2(-4.5, -h - 12.0), Vector2(9.0, 13.0))
-	## Polish: pixel-art Imp arrow sprite instead of the flat drawn shape.
-	const IMP_ARROW := "res://assets/ui/wheel/imp_aim_arrow.png"
-	if ResourceLoader.exists(IMP_ARROW):
-		if _imp_arrow_tex == null:
-			_imp_arrow_tex = load(IMP_ARROW) as Texture2D
-		if _imp_arrow_tex != null:
-			var pulse_a: float = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
-			var side: float = 32.0
-			var dst := Rect2(Vector2(tip.x - side * 0.5, tip.y + 3.0 - side), Vector2(side, side))
-			draw_texture_rect(_imp_arrow_tex, dst, false, Color(1, 1, 1, pulse_a))
-			return
+	## Wave 2 Batch C-2: gold drawn arrow only — the old purple PNG read as a
+	## stray purple marker above seats like Gargoyle.
 	var ink := Color("100e0c")
 	ink.a = 0.92 * dim
-	var fill := Color("c86bff")
+	var fill := Color("e8c36a")
 	fill.a = (0.80 + 0.20 * absf(sin(_glow_t * 5.0))) * dim
 	draw_rect(stem.grow(2.0), ink, true)
 	draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 3.0), tip + Vector2(-w - 3.0, -h - 1.5), tip + Vector2(w + 3.0, -h - 1.5)]), ink)
@@ -5565,8 +5581,9 @@ func _draw_hub_block(c: Vector2, _radius: float) -> void:
 			sting_tint = Color.WHITE.lerp(Color("e07a7a"), hub_sting * 0.85)
 		else:
 			sting_tint = Color.WHITE.lerp(Color("8ec8f0"), hub_sting * 0.7)
-	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-48, -50))
-	var hero_rect := Rect2(c + top + hub_nudge, Vector2(96, 96))
+	## Wave 2: larger Sprout + lower under HP arc.
+	var top: Vector2 = _layout_xy("hero", "texture_top_left_from_c", Vector2(-62, -38))
+	var hero_rect := Rect2(c + top + hub_nudge, Vector2(125, 125))
 	hero_rect.position = hero_rect.position.round()
 	var frames: Array = _hero_frames.get(hero_anim, tex_player)
 	var tex: Texture2D = null

@@ -55,8 +55,17 @@ var _items_by_id: Dictionary = {}
 var _curtain_busy: bool = false
 var _curtain_sway_running: bool = false
 var _curtain_sway_step: int = 0
-## "7 of 34 brought home", where the lights stand on an area face.
-var _count: Label
+## Wave 2: big "10 / 33" under the rank sign (home digits + etched total).
+var _count: Control
+var _count_home: Label
+var _count_total: Label
+var _count_slash: Label
+## Compat for will_cabinets_selftest — mirrors "home / total".
+var _count_text: String = ""
+
+
+func get_count_text() -> String:
+	return _count_text
 
 
 func set_items_by_id(items: Dictionary) -> void:
@@ -196,22 +205,61 @@ func _build_chrome() -> void:
 	_padlock.mouse_entered.connect(func() -> void: padlock_hovered.emit())
 	add_child(_padlock)
 	_count = null
+	_count_home = null
+	_count_total = null
+	_count_slash = null
 	if bool(face.get("by_rank", false)):
 		## A collection has nothing to open: no crest, lights or lever.
 		_crest.visible = false
 		for light in _lights:
 			light.visible = false
-		_count = Label.new()
+		## Wave 2: big "10 / 33" — home digits swappable, total etched in stone.
+		## Pixel can drop digit sprites onto CountHome / CountTotal later.
+		_count = Control.new()
 		_count.name = "Count"
-		_count.position = Vector2(0, 78)
-		_count.size = Vector2(size.x, 44)
-		_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_count.add_theme_font_size_override("font_size", 28)
-		_count.add_theme_color_override("font_color", Color("f3e2b8"))
-		_count.add_theme_color_override("font_outline_color", Color("1a100a"))
-		_count.add_theme_constant_override("outline_size", 8)
+		_count.position = Vector2(0, 64)
+		_count.size = Vector2(size.x, 56)
 		_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_count.set_meta("digit_hook", true)
 		add_child(_count)
+		_count_home = Label.new()
+		_count_home.name = "CountHome"
+		_count_home.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_count_home.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_count_home.size = Vector2(size.x * 0.42, 56)
+		_count_home.position = Vector2(size.x * 0.08, 0)
+		_count_home.add_theme_font_size_override("font_size", 44)
+		_count_home.add_theme_color_override("font_color", Color("fff3d6"))
+		_count_home.add_theme_color_override("font_outline_color", Color("1a100a"))
+		_count_home.add_theme_constant_override("outline_size", 10)
+		_count_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_count.add_child(_count_home)
+		_count_slash = Label.new()
+		_count_slash.name = "CountSlash"
+		_count_slash.text = "/"
+		_count_slash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_count_slash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_count_slash.size = Vector2(size.x * 0.08, 56)
+		_count_slash.position = Vector2(size.x * 0.46, 0)
+		_count_slash.add_theme_font_size_override("font_size", 40)
+		_count_slash.add_theme_color_override("font_color", Color("8a7a68"))
+		_count_slash.add_theme_color_override("font_outline_color", Color("1a100a"))
+		_count_slash.add_theme_constant_override("outline_size", 6)
+		_count_slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_count.add_child(_count_slash)
+		_count_total = Label.new()
+		_count_total.name = "CountTotal"
+		_count_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_count_total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_count_total.size = Vector2(size.x * 0.42, 56)
+		_count_total.position = Vector2(size.x * 0.54, 0)
+		_count_total.add_theme_font_size_override("font_size", 44)
+		_count_total.add_theme_color_override("font_color", Color("9a8a78"))
+		_count_total.add_theme_color_override("font_outline_color", Color("2a2218"))
+		_count_total.add_theme_constant_override("outline_size", 8)
+		_count_total.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_count_total.set_meta("etched_stone", true)
+		_count.add_child(_count_total)
 
 
 func _build_curtain() -> void:
@@ -415,7 +463,14 @@ func apply_states(
 		slot.set_claim_metal(TrophyBoardSlot.metal_for_rank(rank))
 		slot.apply_state(st, locked)
 	if _count != null:
-		_count.text = COPY.fill("board.rank.count", {"n": home, "all": _slots.size()}, "{n} of {all} brought home")
+		## Nathan Wave 2: "10 / 33" — drop "brought home". Digit sprite hooks on CountHome/CountTotal.
+		if _count_home != null:
+			_count_home.text = str(home)
+		if _count_total != null:
+			_count_total.text = str(_slots.size())
+		_count_text = "%s / %s" % [str(home), str(_slots.size())]
+		## Keep `.text` readable for older selftests that peeked at Label._count.
+		_count.set_meta("text", _count_text)
 		_set_lever(&"locked", true)
 		return
 	## Lights only from landed presentations (or banked−held when landed omitted).

@@ -55,7 +55,7 @@ const WORDS := {
 	"hex": ["hex"],
 	"beggar": ["beggar"],
 	"neighbor": ["neighbor", "neighbors", "neighboring"],
-	"keep": ["keep"],
+	"keep": ["keep", "kept"],
 	"attack": ["attack", "attacks", "attacked", "attacking"],
 	"block": ["block", "blocks", "blocked", "blocking", "defend", "defends", "defending"],
 	"bag": ["bag", "bags", "bagged"],

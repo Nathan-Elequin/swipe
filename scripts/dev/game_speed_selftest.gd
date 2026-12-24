@@ -28,7 +28,10 @@ func _initialize() -> void:
 func _unit() -> void:
 	_check("clean snaps to a step", is_equal_approx(SPEED.clean(1.4), 1.5) and is_equal_approx(SPEED.clean(0.0), 1.0) and is_equal_approx(SPEED.clean(9.0), 2.0))
 	_check("next cycles 1 -> 1.5 -> 2 -> 1", is_equal_approx(SPEED.next(1.0), 1.5) and is_equal_approx(SPEED.next(1.5), 2.0) and is_equal_approx(SPEED.next(2.0), 1.0))
-	_check("labels", SPEED.label(1.0) == "1x" and SPEED.label(1.5) == "1.5x" and SPEED.label(2.0) == "2x")
+	_check("labels", SPEED.label(1.0) == "Normal 1x" and SPEED.label(1.5) == "Fast 1.5x" and SPEED.label(2.0) == "Turbo 2x")
+	_check("short labels", SPEED.short_label(1.0) == "1x" and SPEED.short_label(1.5) == "1.5x" and SPEED.short_label(2.0) == "2x")
+	_check("draft and rest use speed", SPEED.phase_uses_speed("draft") and SPEED.phase_uses_speed("rest"))
+	_check("title does not use speed", not SPEED.phase_uses_speed("title"))
 	_check("1x is the old pace", is_equal_approx(SPEED.fight_scale(0.675, 1.0, false), 0.675))
 	_check("1x fast-forward is the old x3", is_equal_approx(SPEED.fight_scale(0.675, 1.0, true), 2.025))
 	_check("2x doubles", is_equal_approx(SPEED.fight_scale(0.675, 2.0, false), 1.35))
@@ -93,6 +96,14 @@ func _in_game() -> void:
 	main._sync_cascade_ff()
 	_check("normal pace outside a fight", is_equal_approx(Engine.time_scale, base))
 
+	main.phase = "draft"
+	main._sync_cascade_ff()
+	_check("2x applies during draft", is_equal_approx(Engine.time_scale, base * 2.0))
+
+	main.phase = "rest"
+	main._sync_cascade_ff()
+	_check("2x applies in the Rest Area", is_equal_approx(Engine.time_scale, base * 2.0))
+
 	main.phase = "fighting"
 	main.in_tutorial = true
 	main._sync_cascade_ff()
@@ -101,11 +112,15 @@ func _in_game() -> void:
 
 	if main.home_cabin != null:
 		main.home_cabin.visible = true
+		main.phase = "title"
 		main._sync_cascade_ff()
-		_check("normal pace while the cabin shows", is_equal_approx(Engine.time_scale, base))
+		_check("normal pace while free-roaming the cabin", is_equal_approx(Engine.time_scale, base))
 		main.home_cabin.visible = false
 
 	## In a cascade: fast-forward stacks and is capped.
+	main.phase = "fighting"
+	main._sync_cascade_ff()
+	_check("2x restored for fight before cascade", is_equal_approx(Engine.time_scale, base * 2.0))
 	main._walker_busy = true
 	main.set_meta("qa_force_shift", true)
 	main._sync_cascade_ff()
@@ -145,16 +160,16 @@ func _panel() -> void:
 	var panel = PANEL.new()
 	root.add_child(panel)
 	panel.setup(sfx, true)
-	_check("panel has a Fight speed row", panel._btn_speed != null and str(panel._btn_speed.text).find("1x") >= 0)
+	_check("panel has an Animation speed row", panel._btn_speed != null and str(panel._btn_speed.text).find("1x") >= 0)
 	panel.show_page("video")
 	_check("row shows on the video page", panel._btn_speed.visible)
 	panel.show_page("sound")
 	_check("row hides on the sound page", not panel._btn_speed.visible)
 	panel._on_speed()
-	_check("one press gives 1.5x", is_equal_approx(float(sfx.game_speed), 1.5) and str(panel._btn_speed.text).find("1.5x") >= 0)
+	_check("one press gives Fast 1.5x", is_equal_approx(float(sfx.game_speed), 1.5) and str(panel._btn_speed.text).find("1.5x") >= 0)
 	panel._on_speed()
 	panel._on_speed()
-	_check("three presses come back to 1x", is_equal_approx(float(sfx.game_speed), 1.0))
+	_check("three presses come back to Normal 1x", is_equal_approx(float(sfx.game_speed), 1.0))
 	sfx.set_game_speed(was)
 	panel.queue_free()
 
@@ -172,7 +187,7 @@ func _panel() -> void:
 		if tp != null:
 			sfx.game_speed = 1.0
 			tp._btn_speed.pressed.emit()
-			_check("title: pressing Fight speed changes it", is_equal_approx(float(sfx.game_speed), 1.5) and str(tp._btn_speed.text).find("1.5x") >= 0)
+			_check("title: pressing Animation speed changes it", is_equal_approx(float(sfx.game_speed), 1.5) and str(tp._btn_speed.text).find("1.5x") >= 0)
 			sfx.set_game_speed(1.0)
 
 

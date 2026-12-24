@@ -52,7 +52,8 @@ func _check_scripts_parse() -> bool:
 		"res://scripts/delve_draft.gd",
 		"res://scripts/main.gd",
 		"res://docs/deck-draw-undo.md",
-		"res://playtest/repot/inbox/REQ-20261216-deck-draw.md",
+		## Inbox REQ-20261216-deck-draw.md was drained in the Wave 1 inbox cleanup;
+		## the shipped rule doc above is the lasting record.
 		"res://assets/ui/deck/fx/rank_burst_gold_f0.png",
 		"res://assets/ui/deck/fx/rank_burst_copper_f0.png",
 		"res://assets/ui/deck/fx/rank_burst_silver_f0.png",

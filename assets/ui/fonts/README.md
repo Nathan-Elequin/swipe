@@ -1,15 +1,13 @@
-# Title-framed fonts (OFL)
+# Game fonts (OFL)
 
-Shipped for the framed title hub (design B).
+Wave 2 Priority 1 ships **Pair 2** (Grenze + Crimson Pro). Swap `GameFonts.ACTIVE_PAIR` to 1 or 3 when those TTFs are present.
 
-| Family | Files used in-game | Licence |
-|---|---|---|
-| EB Garamond | `eb_garamond/EBGaramond-SemiBold.ttf` (weight 600 title) | SIL Open Font Licence 1.1 — see `eb_garamond/OFL.txt` |
-| Open Sans | `open_sans/OpenSans-SemiBold.ttf` (actions), `OpenSans-Regular.ttf` (helpers / Feedback) | SIL Open Font Licence 1.1 — see `open_sans/OFL.txt` |
+| Pair | Display | Body | Licence |
+|---|---|---|---|
+| 1 | Cinzel Bold | Alegreya Sans Regular / Medium / Bold | SIL OFL 1.1 |
+| 2 (active) | Grenze Bold / SemiBold | Crimson Pro Regular / SemiBold / Bold | SIL OFL 1.1 |
+| 3 | IM Fell English SC | Bitter Regular / Medium / Bold | SIL OFL 1.1 |
 
-Sources:
-- Static Latin instances: Fontsource CDN redistributions of the Google Fonts OFL packages (`@fontsource/eb-garamond` / `@fontsource/open-sans` 5.2.5).
-- Variable masters + OFL text: [google/fonts](https://github.com/google/fonts) `ofl/ebgaramond` and `ofl/opensans`.
-- Upstream projects: [EBGaramond12](https://github.com/octaviopardo/EBGaramond12), [Open Sans](https://github.com/googlefonts/opensans).
+Pair 2 files live under `grenze/` and `crimson_pro/` with their `OFL.txt`.
 
-Do not substitute system/default fonts for the title hub without updating `design/visual/SCREEN-title-framed.md`.
+Legacy Wave 1 folders `eb_garamond/` and `open_sans/` stay in tree for old refs but are not the active pair.

@@ -214,6 +214,9 @@ var _hero_layers: Dictionary = {}
 var _wear_atlas: Dictionary = {}
 var _rocking: bool = false
 var _rock_i: int = 1
+## Arrive splash: side-profile idle loop facing Nib (Wave 2 Priority 2).
+var _arrive_side_idle: bool = false
+var _arrive_side_i: int = 0
 var _limp: Sprite2D
 var _ext_bg: TextureRect
 var _int_bg: TextureRect
@@ -249,6 +252,11 @@ var _tithe_pegboard = null
 ## SPI-14 PR2: dedicated fireplace mantel for Grandpa's Lantern (always present).
 var _tithe_mantel = null
 var _tithe_ceremony_busy: bool = false
+## Splash-art hook for the lantern ceremony. Pixel lands the plate here; hidden if missing.
+var _tithe_ceremony_splash: TextureRect = null
+## Wave 2 Priority 2: full Nib lantern-quest plate (1280×720). Mantel art is fallback only.
+const TITHE_CEREMONY_SPLASH := "res://assets/dungeon/home/cutscenes/lantern_quest_nib.png"
+const TITHE_CEREMONY_SPLASH_FALLBACK := "res://assets/ui/cabin/tithe_lantern_mantel.png"
 var _bank_hold: Dictionary = {}
 ## Skip map-piece ceremony for this homecoming (Push interrupt under 5/5).
 ## Push-block also suppresses S7 FX + "give these a home" handoff (intentional).
@@ -1083,8 +1091,14 @@ func _say_first_speech() -> void:
 	var main_room = _rooms.get("main")
 	if main_room != null and main_room.get("nib") != null:
 		(main_room.nib as CanvasItem).visible = true
+		## Wave 2: seat Nib slightly left of Melodeon so the talk bar can sit right.
+		(main_room.nib as Node2D).position = KIT.pt(KIT.MAIN_NIB_IDLE_NATIVE.x, KIT.MAIN_NIB_IDLE_NATIVE.y)
+	if _dialog != null and _dialog.has_method("set_clear_nib"):
+		_dialog.set_clear_nib(true)
 	_dialog.say(["nib.first.1", "nib.first.2", "nib.first.3"])
 	await _dialog.finished
+	if _dialog != null and _dialog.has_method("set_clear_nib"):
+		_dialog.set_clear_nib(false)
 
 
 ## After the welcome lines: point at Grandpa's map so the first-run prompt is clear.
@@ -1549,6 +1563,7 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	visible = true
 	_menu_on = true
 	if not on:
+		_arrive_side_idle = false
 		if _arrive_nib != null and is_instance_valid(_arrive_nib):
 			_arrive_nib.visible = false
 		if _hero != null and is_instance_valid(_hero):
@@ -1577,11 +1592,12 @@ func set_arrive_splash_exterior(on: bool) -> void:
 	_hero.visible = true
 	## The chair's rock would swap Sprout back to the sitting picture out here.
 	_stop_rock()
-	## Both stand on the doorstep: feet on the stone, not up against the door.
-	## Door native origin 236,134 size 52×66. Sprout idle sheet faces right (profile);
-	## Nib idle faces the viewer — same sheets as the approved mockup placement.
+	## Side-profile Sprout faces right toward Nib (Wave 2 Priority 2 idle loop).
 	_place_hero(Vector2(225, DOORSTEP_Y))
-	_set_hero_frame("hero_idle_blink", 0)
+	_arrive_side_idle = true
+	_arrive_side_i = 0
+	_set_hero_frame("hero_side_idle", 0)
+	_tick_arrive_side_idle()
 	_ensure_arrive_nib()
 	_arrive_nib.visible = true
 	_arrive_nib.z_index = 6
@@ -2567,6 +2583,9 @@ func _play_arrive(scheduled_gen: int = -1) -> void:
 	_hero.visible = false
 	_set_idle_hero_visible(false)
 	_show_empty_chair(false)
+	## Wave 2 Batch B: hall-first return used to leave Sprout invisible forever.
+	## Re-arm the rock loop on the main-room chair even while Nib is in the hall.
+	_start_rock()
 	if _arrive_pending_name != "":
 		var pending_n: String = _arrive_pending_name
 		var pending_r: String = _arrive_pending_room
@@ -3393,19 +3412,17 @@ func rebuild_board() -> void:
 				_clear_board_pulse()
 		)
 		_trophy_board.inspect_wanted.connect(func(cid: String) -> void:
-			## Legacy signal kept for callers; board click no longer emits it.
-			inspect_wanted.emit(cid)
+			## Wave 2: trophy click opens that card's Grandpa's Journal entry on this screen.
+			_open_journal_for_card(str(cid))
 		)
 		_trophy_board.hover_tip.connect(func(text: String, anchor: Control) -> void:
 			if _hover_tag == null:
 				return
 			_hover_tag.set_plain(text)
+			_hover_tag.z_index = 60
 			if anchor:
-				var g: Vector2 = anchor.get_global_rect().position
-				_hover_tag.global_position = Vector2(
-					g.x,
-					maxi(16.0, g.y - 12.0 * PX - _hover_tag.size.y)
-				)
+				_place_hover_tag_above(anchor)
+				_place_hover_tag_above.call_deferred(anchor)
 			_hover_tag.visible = true
 			## First-return pulse clears on first hover of the pulsed card.
 			if board_pulse_id != "" and anchor != null and str(anchor.get("card_id")) == board_pulse_id:
@@ -3896,7 +3913,7 @@ func _mount_slot(card: Dictionary, pos: Vector2, msize: Vector2, room_locked: bo
 				if event.button_index == MOUSE_BUTTON_LEFT:
 					inspect_wanted.emit(id)
 					wrap.accept_event()
-				elif event.button_index == MOUSE_BUTTON_RIGHT and PLAYTEST_FLAG.on():
+				elif event.button_index == MOUSE_BUTTON_RIGHT and PLAYTEST_FLAG.chrome():
 					comment_wanted.emit(id)
 					wrap.accept_event()
 		)
@@ -6037,10 +6054,29 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: 
 	if t == "":
 		return
 	_hover_tag.set_plain(t)
+	_hover_tag.z_index = 60
 	if hit:
-		var g: Vector2 = hit.get_global_rect().position
-		_hover_tag.global_position = Vector2(g.x, g.y - 12.0 * PX - _hover_tag.size.y)
+		_place_hover_tag_above(hit)
+		## FitLabelBox grows a frame later — re-seat so Study tops don't clip.
+		_place_hover_tag_above.call_deferred(hit)
 	_hover_tag.visible = true
+
+
+## Seat a hover tag just above `hit`, clamped on-screen (Study portrait / lockbox).
+func _place_hover_tag_above(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or _hover_tag == null:
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
+	var gap: float = 4.0 * PX
+	var y: float = r.position.y - gap - sz.y
+	## Prefer above; if that would clip the top, sit just under the hit instead.
+	if y < 16.0:
+		y = mini(view.y - sz.y - 16.0, r.end.y + gap)
+	y = clampf(y, 16.0, maxf(16.0, view.y - sz.y - 16.0))
+	var x: float = clampf(r.position.x, 16.0, maxf(16.0, view.x - sz.x - 16.0))
+	_hover_tag.global_position = Vector2(x, y)
 
 
 ## For things at the right edge of the screen (the journal's tabs): the label sits to
@@ -6129,7 +6165,17 @@ func _ensure_tithe_mantel() -> void:
 	mantel.setup(self)
 	main_room.add_child(mantel)
 	_tithe_mantel = mantel
+	if mantel.has_signal("mantel_activated") and not mantel.mantel_activated.is_connected(_on_tithe_mantel_activated):
+		mantel.mantel_activated.connect(_on_tithe_mantel_activated)
 	_refresh_tithe_mantel()
+
+
+func _on_tithe_mantel_activated() -> void:
+	## Mantel click already toggled lit/dim. Refresh the room and save the loadout.
+	_refresh_tithe_mantel()
+	_refresh_tithe_pegboard()
+	if _campaign_shell != null and _campaign_shell.has_method("write"):
+		_campaign_shell.write()
 
 
 func _refresh_tithe_mantel() -> void:
@@ -6142,6 +6188,42 @@ func _tithe_mantel_hit() -> Control:
 	if _tithe_mantel != null and is_instance_valid(_tithe_mantel) and _tithe_mantel.has_method("lantern_hit"):
 		return _tithe_mantel.lantern_hit()
 	return _tithe_mantel
+
+
+func _show_tithe_ceremony_splash() -> void:
+	var host: Control = self
+	if _tithe_ceremony_splash == null or not is_instance_valid(_tithe_ceremony_splash):
+		_tithe_ceremony_splash = TextureRect.new()
+		_tithe_ceremony_splash.name = "TitheCeremonySplash"
+		_tithe_ceremony_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tithe_ceremony_splash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_tithe_ceremony_splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_tithe_ceremony_splash.z_index = 40
+		host.add_child(_tithe_ceremony_splash)
+	var tex: Texture2D = null
+	if ResourceLoader.exists(TITHE_CEREMONY_SPLASH):
+		tex = load(TITHE_CEREMONY_SPLASH) as Texture2D
+	elif ResourceLoader.exists(TITHE_CEREMONY_SPLASH_FALLBACK):
+		tex = load(TITHE_CEREMONY_SPLASH_FALLBACK) as Texture2D
+	_tithe_ceremony_splash.texture = tex
+	_tithe_ceremony_splash.visible = tex != null
+	if tex != null:
+		## Full-bleed cutscene plate when lantern_quest_nib is present; small icon otherwise.
+		var is_plate: bool = tex.get_width() >= 640
+		if is_plate:
+			_tithe_ceremony_splash.size = Vector2(1680, 1040)
+			_tithe_ceremony_splash.position = Vector2.ZERO
+			_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		else:
+			_tithe_ceremony_splash.size = Vector2(192, 192)
+			_tithe_ceremony_splash.position = Vector2(744, 80)
+			_tithe_ceremony_splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+
+
+func _hide_tithe_ceremony_splash() -> void:
+	if _tithe_ceremony_splash != null and is_instance_valid(_tithe_ceremony_splash):
+		_tithe_ceremony_splash.visible = false
 
 
 func _will_on() -> bool:
@@ -6188,6 +6270,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	if _current_room != "main" and is_room_unlocked("main"):
 		await pan_to("main")
 		if not _owns_cabin_session(session):
+			_hide_tithe_ceremony_splash()
 			_tithe_ceremony_busy = false
 			return
 	elif _current_room != "main":
@@ -6200,6 +6283,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_ensure_tithe_mantel()
 	_refresh_tithe_pegboard()
 	_refresh_tithe_mantel()
+	_show_tithe_ceremony_splash()
 	var fallbacks := {
 		"nib.cabin.tithe.1": "Hey, I found something for you.",
 		"nib.cabin.tithe.2": "Your grandpa said this lantern was the source of his luck.",
@@ -6210,6 +6294,7 @@ func _maybe_play_tithe_ceremony() -> void:
 	_dialog.say(["nib.cabin.tithe.1"], [], {}, fallbacks)
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	## Line 2: spotlight the mantel lantern while Nib explains the mission, in six short lines.
@@ -6227,6 +6312,7 @@ func _maybe_play_tithe_ceremony() -> void:
 		clear_nib_pointer()
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	clear_nib_pointer()
@@ -6234,9 +6320,18 @@ func _maybe_play_tithe_ceremony() -> void:
 	_dialog.say(["nib.cabin.tithe.3"], [], {}, fallbacks)
 	await _dialog.finished
 	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
+		_tithe_ceremony_busy = false
+		return
+	## Spare line 4: mantel toggle + Verdant start, now that the lantern can dim.
+	_dialog.say(["nib.cabin.tithe.4"], [], {}, fallbacks)
+	await _dialog.finished
+	if not _owns_cabin_session(session):
+		_hide_tithe_ceremony_splash()
 		_tithe_ceremony_busy = false
 		return
 	clear_nib_pointer()
+	_hide_tithe_ceremony_splash()
 	if main_room != null and main_room.get("nib") != null and main_room.nib.sprite_frames \
 			and main_room.nib.sprite_frames.has_animation("idle"):
 		main_room.nib.play("idle")
@@ -6465,6 +6560,29 @@ func _open_journal() -> void:
 	_overlay_name = "journal"
 	var tab := "bestiary" if met_monsters.size() > 0 else "items"
 	_journal.open_journal(tab)
+
+
+## Trophy Wall → Grandpa's Journal: open the matching Items/Bestiary entry in place.
+func _open_journal_for_card(card_id: String) -> void:
+	if _journal == null or card_id.strip_edges() == "":
+		return
+	_dismiss_locked_bubble()
+	hide_hover_tag()
+	if _trophy_board != null and _trophy_board.has_method("hide_item_tag"):
+		_trophy_board.hide_item_tag()
+	_overlay_name = "journal"
+	var is_monster: bool = false
+	var mons: Variant = catalog.get("monsters", []) if typeof(catalog) == TYPE_DICTIONARY else []
+	if typeof(mons) == TYPE_ARRAY:
+		for raw in mons:
+			if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("id", "")) == card_id:
+				is_monster = true
+				break
+	var tab := "bestiary" if is_monster else "items"
+	if _journal.has_method("open_entry"):
+		_journal.open_entry(tab, card_id)
+	else:
+		_journal.open_journal(tab)
 
 
 func _open_will() -> void:
@@ -7067,27 +7185,32 @@ func _set_wide_offset(on: bool) -> void:
 ## hero_walk_* sheets and read as the worse model in the void.
 const SPROUT_RUN := "res://assets/dungeon/anim/player/sprout_run_f%d.png"
 const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
+const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d.png"
 ## Old hero sheets were 128²; Wave 1.5 sprout_run/idle are uniform 64² → 2× to match.
 const ROOM_MAIN := preload("res://scripts/cabin/room_main.gd")
 const SPROUT_WALK_SCALE := 128.0 / 64.0
 const SPROUT_IDLE_SCALE := 128.0 / 64.0
+const SPROUT_SIDE_IDLE_FPS := 5.0
+const SPROUT_SIDE_IDLE_S := 1.0 / SPROUT_SIDE_IDLE_FPS
 
 ## Rock wearables: measured on 128×128 `hero_rock_f1.png` (top-left origin).
 ## Deltas are relative to f1 for f0..f3.
 const ROCK_WEAR_DELTA := {
-	0: Vector2(-2, -2),
+	0: Vector2(-7, 0),
 	1: Vector2(0, 0),
-	2: Vector2(2, 8),
+	2: Vector2(9, 3),
 	3: Vector2(0, 0),
 }
 ## piece → anchor in hero space, local point inside the cropped atlas, scale, crop region.
 ## helm/cap/cat local = bottom-center; goggles/rope local = center.
+## Anchors measured on 128×128 `hero_rock_f1.png` (Wave 2 Priority 2).
 const ROCK_WEAR_SPEC := {
-	"helm": {"anchor": Vector2(56, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
-	"cap": {"anchor": Vector2(56, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
-	"goggles": {"anchor": Vector2(72, 27), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
-	"rope": {"anchor": Vector2(70, 64), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
-	"cat": {"anchor": Vector2(82, 78), "local": Vector2(20, 47), "scale": 34.0 / 48.0, "region": Rect2(12, 12, 40, 48)},
+	## Anchors from Priority 2 rock art; lap cat scale from Priority 1 (×1.5).
+	"helm": {"anchor": Vector2(58, 12), "local": Vector2(36, 19), "scale": 48.0 / 72.0, "region": Rect2(20, 0, 72, 20)},
+	"cap": {"anchor": Vector2(58, 12), "local": Vector2(34, 19), "scale": 48.0 / 68.0, "region": Rect2(16, 0, 68, 20)},
+	"goggles": {"anchor": Vector2(70, 32), "local": Vector2(23.5, 7.5), "scale": 34.0 / 48.0, "region": Rect2(28, 32, 48, 16)},
+	"rope": {"anchor": Vector2(66, 66), "local": Vector2(18, 14), "scale": 1.0, "region": Rect2(60, 60, 36, 28)},
+	"cat": {"anchor": Vector2(80, 78), "local": Vector2(20, 47), "scale": 1.0625, "region": Rect2(12, 12, 40, 48)},
 }
 
 
@@ -7147,6 +7270,18 @@ func _set_hero_frame(family: String, i: int) -> void:
 			tex = load(run_path) as Texture2D
 			use_sprout = tex != null
 			sprout_scale = SPROUT_WALK_SCALE
+	elif family == "hero_side_idle":
+		var side_path: String = SPROUT_SIDE_IDLE % clampi(i, 0, 3)
+		if ResourceLoader.exists(side_path):
+			tex = load(side_path) as Texture2D
+			use_sprout = tex != null
+			sprout_scale = SPROUT_IDLE_SCALE
+		if tex == null:
+			var idle_fb: String = SPROUT_IDLE % clampi(i, 0, 3)
+			if ResourceLoader.exists(idle_fb):
+				tex = load(idle_fb) as Texture2D
+				use_sprout = tex != null
+				sprout_scale = SPROUT_IDLE_SCALE
 	elif family == "hero_idle_blink" or family == "hero_idle_loot":
 		var idle_path: String = SPROUT_IDLE % clampi(i, 0, 3)
 		if ResourceLoader.exists(idle_path):
@@ -7160,7 +7295,14 @@ func _set_hero_frame(family: String, i: int) -> void:
 			tex = _home("%s_f%d" % [family, i])
 	if tex:
 		_hero.texture = tex
-	_hero.scale = Vector2(sprout_scale, sprout_scale) if use_sprout else Vector2.ONE
+	if use_sprout:
+		_hero.scale = Vector2(sprout_scale, sprout_scale)
+	elif family == "hero_rock":
+		## Wave 2 Priority 1: seated rocker 1.0 → 2.30; wearables scale with the hero.
+		var rs: float = KIT.SCALE_SPROUT_ROCK
+		_hero.scale = Vector2(rs, rs)
+	else:
+		_hero.scale = Vector2.ONE
 	var head: String = str(gear_worn.get("head", ""))
 	var rock_wear: bool = family == "hero_rock" and ROOM_MAIN.WEARABLES_ON and not use_sprout
 	for piece in ["cat", "rope", "goggles", "cap", "helm"]:
@@ -7221,7 +7363,8 @@ func _start_rock() -> void:
 	_hero.z_index = 4
 	_hero.flip_h = false
 	_set_wide_offset(false)
-	_place_hero(Vector2(10, 205))
+	## Wave 2 Priority 1: rock origin keeps feet/bottom near y=945 at SCALE_SPROUT_ROCK.
+	_place_hero(KIT.MAIN_ROCK_ORIGIN_NATIVE)
 	_rocking = true
 	_rock_i = 1
 	_set_hero_frame("hero_rock", _rock_i)
@@ -7244,8 +7387,22 @@ func _tick_rock() -> void:
 	, CONNECT_ONE_SHOT)
 
 
+func _tick_arrive_side_idle() -> void:
+	if not _arrive_side_idle or not visible:
+		return
+	var t := get_tree().create_timer(SPROUT_SIDE_IDLE_S, true, true, true)
+	t.timeout.connect(func() -> void:
+		if not _arrive_side_idle or not visible:
+			return
+		_arrive_side_i = (_arrive_side_i + 1) % 4
+		_set_hero_frame("hero_side_idle", _arrive_side_i)
+		_tick_arrive_side_idle()
+	, CONNECT_ONE_SHOT)
+
+
 func _stop_rock() -> void:
 	_rocking = false
+	_arrive_side_idle = false
 	if _rock:
 		_rock.stop()
 		_rock.visible = false
@@ -7267,7 +7424,10 @@ func debug_hero_family(family: String, i: int, flip: bool = false) -> void:
 	_set_wide_offset(wide)
 	if seated:
 		_show_empty_chair(false)
-		_place_hero(Vector2(10, 205))
+		if family == "hero_rock":
+			_place_hero(KIT.MAIN_ROCK_ORIGIN_NATIVE)
+		else:
+			_place_hero(Vector2(10, 205))
 	else:
 		_show_empty_chair(true)
 		_place_hero(Vector2(70, 205) if (wide or drop) else Vector2(80, 205))

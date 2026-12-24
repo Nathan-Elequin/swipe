@@ -30,7 +30,6 @@ const LOST_QUIPS := [
 	"{nib} has put the kettle on anyway.",
 	"Your grandfather lost more than that before breakfast, most days.",
 	"It is only stuff. The mountain has plenty more.",
-	"Down is easy. Back is the trick.",
 	"{nib} says to mind the knees next time. The rest follows.",
 ]
 const DARE_QUIPS := [
@@ -218,58 +217,29 @@ static func quip(rec: Dictionary) -> String:
 	return COPY.text(key % (i + 1), str(pool[i]))
 
 
-## The postcard, line by line. Empty facts are simply left out.
+## Wave 2 postcard: lean lines for the visual card (score + route + sign-off).
+## Left Behind / Bosses / Highlights are drawn as icons by postcard_card.gd — not listed here.
 static func lines(rec: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var home: bool = came_home(rec)
 	var day: String = daily_text(rec)
 	if day != "":
 		out.append(day)
-	var n: int = int(rec.get("dungeons", 0))
 	var start: String = str(rec.get("start", ""))
 	var area: String = _area(rec)
 	if start != "" and start != area:
 		out.append(COPY.fill("postcard.route", {"start": start, "area": area}, "Went in at {start}, got as far as {area}."))
 	else:
 		out.append(COPY.fill("postcard.route_one", {"area": area}, "Went into {area}."))
-	if n == 1:
-		out.append(COPY.text("postcard.dungeons_one", "Dungeons cleared: 1"))
-	else:
-		out.append(COPY.fill("postcard.dungeons", {"n": n}, "Dungeons cleared: {n}"))
-	if not home:
+	if not came_home(rec):
 		var by: String = str(rec.get("by", ""))
 		if by != "":
 			out.append(COPY.fill("postcard.by", {"by": by}, "Beaten by: {by}"))
 		else:
 			out.append(COPY.text("postcard.gave_up", "Turned back before the end."))
-	var items: String = item_list(rec)
-	if items != "":
-		var key: String = "postcard.items.home" if home else "postcard.items.lost"
-		var fb: String = "Brought home: {items}" if home else "Left behind: {items}"
-		out.append(COPY.fill(key, {"items": items}, fb))
-	elif home:
-		out.append(COPY.text("postcard.items.none", "Brought home: nothing but stories."))
-	var bosses: Array = rec.get("bosses", [])
-	if not bosses.is_empty():
-		out.append(COPY.fill("postcard.bosses", {"bosses": ", ".join(PackedStringArray(bosses))}, "Bosses beaten: {bosses}"))
-	var mt: String = moment_text(str(rec.get("moment", "")))
-	if mt != "":
-		out.append(COPY.fill("postcard.moment", {"moment": mt}, "Best moment: {moment}"))
-	var best: String = BESTS.postcard_line(rec.get("bests", []))
-	if best != "":
-		out.append(best)
-	var dare: String = str(rec.get("dare", "")) if DARES.shown else ""
-	if dare != "":
-		var words: String = DARES.text_of(dare)
-		if bool(rec.get("dare_done", false)):
-			out.append(COPY.fill("postcard.dare.done", {"dare": words}, "Grandpa's dare: {dare} Done, and stamped in the journal."))
-			var dq: int = posmod(int(rec.get("quip", 0)), DARE_QUIPS.size())
-			out.append(COPY.text("postcard.quip.dare.%d" % (dq + 1), str(DARE_QUIPS[dq])))
-		else:
-			out.append(COPY.fill("postcard.dare.missed", {"dare": words}, "Grandpa's dare: {dare} Not this time."))
-	## One number for the whole outing; the postcard shows how it adds up on hover.
+	## One number for the whole outing; the card paints it as "Dungeon Delve Score".
 	out.append(score_line(rec))
-	out.append(quip(rec))
+	## Cheeky come-back-soon sign-off (replaces the old "Down is easy…" footer).
+	out.append(COPY.text("postcard.signoff", "Missing you already. Come back soon."))
 	return out
 
 

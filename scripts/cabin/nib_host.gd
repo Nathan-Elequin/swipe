@@ -9,12 +9,13 @@ const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Idle X stays right of the board; Y keeps feet on HALL_FLOOR_Y at NIB_SCALE.
 const IDLE_NATIVE_X := 386.0
-const NIB_SCALE := 1.5
+## Scale hooks live on CabinKit so Pixel mock-ups retune one place.
+const NIB_SCALE := 1.5 ## mirrors CabinKit.SCALE_HALL_NIB
 ## Shipped idle frame is already 96×128 (24×32 ×4). Scale 1.5 → 144×192 on screen.
 const NIB_FRAME_PX := Vector2(96, 128)
 ## Front room: twice the old size, feet on the same floorboard, centred on the same spot.
-const MAIN_SCALE := 2.0
-const MAIN_IDLE_NATIVE := Vector2(204, 140)
+const MAIN_SCALE := 3.0 ## mirrors CabinKit.SCALE_MAIN_NIB
+const MAIN_IDLE_NATIVE := Vector2(192, 108) ## mirrors CabinKit.MAIN_NIB_IDLE_NATIVE
 
 
 static func hall_floor_y() -> float:

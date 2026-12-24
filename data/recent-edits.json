@@ -6,14 +6,19 @@
 		"item:arrow_head": 1792510000,
 		"item:bag_of_holding": 1792479000,
 		"item:bag_of_marbles": 1792478000,
-		"item:ball_and_chain": 1798099779,
 		"item:big_boulder": 1797620799.56136,
 		"item:big_shard": 1798012800,
-		"item:blight_flight": 1797653858.23221,
+		"item:blight_flight": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:blood_chalice": 1792470000,
 		"item:blood_pact": 1792438800,
 		"item:bloody_gauntlets": 1794469647,
-		"item:bola": 1798099779,
+		"item:bola": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:boomerang": 1797048000,
 		"item:breastplate": 1792694529,
 		"item:catapult": 1792976852,
@@ -22,8 +27,14 @@
 		"item:counting_beads": 1798012800,
 		"item:crossbow": 1792035889.34183,
 		"item:crowbar": 1796972035.76,
-		"item:cursed_scroll": 1792282200,
-		"item:da_boot": 1798099779,
+		"item:cursed_scroll": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
+		"item:da_boot": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:danger_magnet": 1792976856,
 		"item:double_axe": 1792470000,
 		"item:double_buckler": 1794126690.88647,
@@ -37,7 +48,10 @@
 		"item:grief_jar": 1794126874.6542,
 		"item:grimoire": 1792282200,
 		"item:hammock": 1796971731.5631,
-		"item:healing_potion": 1798099779,
+		"item:healing_potion": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:helmet": 1792446156,
 		"item:hex": 1797618061,
 		"item:iron_chain": 1797042000,
@@ -49,14 +63,20 @@
 		"item:lollipop": 1798012800,
 		"item:longbow": 1793775553,
 		"item:love_potion": 1794131534.56647,
-		"item:lucky_nickel": 1794129975.90906,
+		"item:lucky_nickel": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:marble": 1792479900,
 		"item:measuring_tape": 1793400000,
 		"item:medallion": 1794469678,
 		"item:medium_shard": 1798012800,
 		"item:miasma": 1793347200,
 		"item:mirror_shard": 1792136735.68746,
-		"item:mute_stone": 1792452000,
+		"item:mute_stone": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:napalm": 1792420000,
 		"item:net": 1792230000,
 		"item:ofuda": 1797610500,
@@ -71,7 +91,10 @@
 		"item:recycler": 1796941149,
 		"item:rust": 1793444940,
 		"item:sai": 1792689859,
-		"item:scary_mask": 1798099779,
+		"item:scary_mask": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:shardplate": 1797620799.56136,
 		"item:shuriken": 1792692178,
 		"item:signpost": 1792449835.18609,
@@ -118,7 +141,6 @@
 		"monster:bushido": 1793238694,
 		"monster:cleric": 1791944780,
 		"monster:clockwork_knight": 1793651427,
-		"monster:cloud_of_daggers": 1798100121,
 		"monster:collector": 1797548484,
 		"monster:commander": 1792136735.68746,
 		"monster:cowardly_king": 1794500000,
@@ -154,7 +176,10 @@
 		"monster:merchant": 1794126501.74756,
 		"monster:mimic": 1797091200,
 		"monster:minotaur": 1797547716,
-		"monster:mouse": 1798100121,
+		"monster:mouse": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"monster:needleback": 1794704446,
 		"monster:ogre": 1792207050,
 		"monster:oligarch": 1793319300,
@@ -169,7 +194,10 @@
 		"monster:sandbag": 1793740860,
 		"monster:scaredcrow": 1797971931,
 		"monster:scorpion": 1797459900,
-		"monster:shadow_puppet": 1798100121,
+		"monster:shadow_puppet": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"monster:shambling_mound": 1793212800,
 		"monster:shark": 1792508400,
 		"monster:skeleton": 1793740860,
@@ -182,7 +210,15 @@
 		"monster:vampire": 1794006248,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
-		"monster:zombie": 1794599918.52554
+		"monster:zombie": 1794599918.52554,
+		"item:flare_gun": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
+		"monster:cloud_of_daggers": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		}
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -217,5 +253,5 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17"
 	},
-	"updated": "2026-12-24T08:15:21"
+	"updated": "2026-12-23T08:15:00"
 }

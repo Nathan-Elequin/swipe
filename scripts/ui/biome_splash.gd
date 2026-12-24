@@ -14,7 +14,7 @@ const HOLD_SKIP := preload("res://scripts/ui/hold_skip.gd")
 const DESIGN := Vector2(1680.0, 1040.0)
 const ART_H := 832.0
 ## Grew 208 → 236 (#295) → 340 for Spin-locked first-person paragraphs (≤5 lines + cue).
-const BAR_H := 340.0
+const BAR_H := 170.0  ## Wave 2: half height
 const NARR_PAD_X := 64.0
 const NARR_PAD_Y := 28.0
 const NARR_LINE_PX := 42.0
@@ -25,6 +25,9 @@ const CUE_RIGHT := 56.0
 const CUE_BOTTOM := 30.0
 const CUE_GAP := 10.0
 const SPROUT_PATH := "res://assets/dungeon/anim/player/sprout_idle_f0.png"
+const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d.png"
+const SPROUT_SIDE_PATH := "res://assets/dungeon/anim/player/sprout_side_f0.png"  ## legacy single-frame fallback
+const SPROUT_SIDE_FPS := 5.0
 const LEAF_PATH := "res://assets/ui/biome_splash/cue_leaf_placeholder.png"
 const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 ## Campaign tip biomes that always get a splash (narration may be blank).
@@ -34,7 +37,7 @@ const CHROME_Z := 50
 const LETTER_H := 48.0
 ## The area name hangs clear below the top bar. The bottom bar slides in behind the
 ## narration panel, so neither bar ever covers a word.
-const CHROME_POS := Vector2(40.0, LETTER_H + 20.0)
+const CHROME_POS := Vector2(220.0, LETTER_H + 20.0)  ## Wave 2: clear of playtest badge
 const LETTER_SLIDE_S := 0.20
 ## An area already arrived in once: one page, one click goes in, or it goes in by itself.
 const AGAIN_HOLD_S := 3.0
@@ -80,12 +83,30 @@ var _portal_cutscene_skip: bool = false
 var _seen_before: bool = false
 var _skip_all: bool = false
 var _nib_line_keys: PackedStringArray = PackedStringArray()
+var _sprout_side_frames: Array = []
+var _sprout_side_i: int = 0
+var _sprout_side_t: float = 0.0
 
 
 func _ready() -> void:
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	name = "BiomeSplash"
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _sprout == null or not is_instance_valid(_sprout) or _sprout_side_frames.size() < 2:
+		return
+	if not visible or not _sprout.visible:
+		return
+	_sprout_side_t += delta
+	var step: float = 1.0 / SPROUT_SIDE_FPS
+	if _sprout_side_t < step:
+		return
+	_sprout_side_t = 0.0
+	_sprout_side_i = (_sprout_side_i + 1) % _sprout_side_frames.size()
+	_sprout.texture = _sprout_side_frames[_sprout_side_i]
 
 
 func play_in(biome_id: String, ctx: Dictionary) -> void:
@@ -644,7 +665,20 @@ func _build() -> void:
 	_sprout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sprout.z_as_relative = false
 	_sprout.z_index = -16
-	if ResourceLoader.exists(SPROUT_PATH):
+	_sprout_side_frames.clear()
+	_sprout_side_i = 0
+	_sprout_side_t = 0.0
+	for i in 4:
+		var side_path: String = SPROUT_SIDE_IDLE % i
+		if ResourceLoader.exists(side_path):
+			var side_tex: Texture2D = load(side_path) as Texture2D
+			if side_tex != null:
+				_sprout_side_frames.append(side_tex)
+	if not _sprout_side_frames.is_empty():
+		_sprout.texture = _sprout_side_frames[0]
+	elif ResourceLoader.exists(SPROUT_SIDE_PATH):
+		_sprout.texture = load(SPROUT_SIDE_PATH)
+	elif ResourceLoader.exists(SPROUT_PATH):
 		_sprout.texture = load(SPROUT_PATH)
 	_root.add_child(_sprout)
 
