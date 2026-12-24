@@ -13,9 +13,9 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CREDITS_CARD := preload("res://scripts/ui/credits_card.gd")
 const PRESENT_FRAME_COUNT := 6
 
-const FONT_TITLE := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
-const FONT_SEMI := "res://assets/ui/fonts/open_sans/OpenSans-SemiBold.ttf"
-const FONT_REG := "res://assets/ui/fonts/open_sans/OpenSans-Regular.ttf"
+const FONT_TITLE := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
+const FONT_SEMI := "res://assets/ui/fonts/crimson_pro/CrimsonPro-SemiBold.ttf"
+const FONT_REG := "res://assets/ui/fonts/crimson_pro/CrimsonPro-Regular.ttf"
 
 const SLUGS: Array[String] = ["verdant", "crystal", "ashen", "cinder", "shadow"]
 const LEG := preload("res://scripts/ui/text_legibility.gd")
@@ -824,8 +824,8 @@ func _add_confirm() -> void:
 	ask.name = "Ask"
 	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ask.add_theme_font_override("font", _font(FONT_TITLE))  # Polish: pop-up title in EB Garamond SemiBold
-	ask.add_theme_font_size_override("font_size", 28)  # Garamond reads small at 22
+	ask.add_theme_font_override("font", _font(FONT_TITLE))  # Wave 2 Priority 1: Grenze display
+	ask.add_theme_font_size_override("font_size", 28)
 	ask.add_theme_color_override("font_color", Color("6e4a12"))
 	ask.text = COPY.text("title.start_over.ask", "Start over from scratch?")
 	col.add_child(ask)

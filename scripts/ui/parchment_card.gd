@@ -76,8 +76,8 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.add_theme_font_size_override("font_size", 34)
-	## Polish: pop-up titles in EB Garamond SemiBold, matching the title screen wordmark.
-	const TITLE_FONT := "res://assets/ui/fonts/eb_garamond/EBGaramond-SemiBold.ttf"
+	## Wave 2 Priority 1: pop-up titles in Grenze Bold (active display pair).
+	const TITLE_FONT := "res://assets/ui/fonts/grenze/Grenze-Bold.ttf"
 	if ResourceLoader.exists(TITLE_FONT):
 		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	_title.add_theme_color_override("font_color", INK)

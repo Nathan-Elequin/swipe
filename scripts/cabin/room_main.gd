@@ -39,13 +39,16 @@ func _build_special() -> void:
 	var radio = spots.get("Radio", null)
 	if radio is CabinHotspot and radio.has_method("start_idle_pulse"):
 		radio.start_idle_pulse()
+	## Wave 2 Priority 1: upscaled hearth rug layer (Nearest), same floor z as painted rug.
+	_place_hearth_rug()
 	nib = AnimatedSprite2D.new()
 	nib.name = "NibSprite"
 	nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	nib.centered = false
 	nib.scale = Vector2(KIT.SCALE_MAIN_NIB, KIT.SCALE_MAIN_NIB)
-	## Wave 2: idle seat nudged left near Melodeon (CabinKit.MAIN_NIB_IDLE_NATIVE).
+	## Wave 2 Priority 1: +50% Nib; feet ~y=815, centre ~x=912.
 	nib.position = KIT.pt(KIT.MAIN_NIB_IDLE_NATIVE.x, KIT.MAIN_NIB_IDLE_NATIVE.y)
+	nib.set_meta("nib_base_scale", nib.scale)
 	nib.z_index = 5
 	var sf := SpriteFrames.new()
 	_add_anim(sf, "idle", ["nib/nib_idle_f0.png", "nib/nib_idle_f1.png"], 1.0, true)
@@ -84,6 +87,25 @@ func _build_special() -> void:
 	prompt_lab = KIT.label("nib.prompt", KIT.BUBBLE_FONT, KIT.INK)
 	prompt.add_child(prompt_lab)
 	_fit_prompt()
+
+
+func _place_hearth_rug() -> void:
+	## Extracted from room_main.png and scaled ×1.3 about centre ~(115, 946).
+	var tex: Texture2D = KIT.load_tex("props/hearth_rug.png")
+	if tex == null:
+		return
+	var rug := TextureRect.new()
+	rug.name = "HearthRug"
+	rug.texture = tex
+	rug.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rug.stretch_mode = TextureRect.STRETCH_KEEP
+	rug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Screen centre (115, 946), size 294×109 → top-left (115−147, 946−54) = (−32, 892).
+	rug.position = Vector2(-32, 892)
+	rug.size = Vector2(294, 109)
+	rug.z_index = 1
+	add_child(rug)
 
 
 func _add_anim(sf: SpriteFrames, anim: String, rels: Array, fps: float, loop: bool) -> void:

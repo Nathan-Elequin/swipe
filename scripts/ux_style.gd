@@ -262,18 +262,21 @@ static func draw_squircle(ci: CanvasItem, center: Vector2, rad: float, tier: int
 
 
 const CALL_ATK := Color("e07040")
-const CALL_HP := Color("e8a0a0")
+const CALL_HP := Color("e05050")
 const CALL_VAR := Color("c9a0ff")
 const CALL_STEEL := Color("c5cdd8")
 const CALL_INK := Color("f0e6d8")
 const PLATE := Color("1a1410f6")
 const WELL := Color("0c0908")
-const ATK := "#E07A7A"
-const HP := "#E8A0A0"
-const BLK := "#6BB3D9"
-const VAR := "#C9A0FF"
+## Wave 2 Priority 1 Option A keyword colours.
+const ATK := "#E07040" ## Attack — orange
+const HP := "#E05050" ## HP — red
+const BLK := "#5BA4D9" ## Block — blue
+const VAR := "#A070E0" ## Defeat — purple
+const SPIN := "#3ECFCF" ## Spin — cyan
 const HEAL := "#8FD18F"
-const ALWAYS := "#E8C36A"
+const ALWAYS := "#E8C36A" ## Kept / gold
+const ITEM_NAME := "#E8C36A" ## Item names — warm gold
 const UNPLAYABLE := "#C8C2BA"
 
 
@@ -410,13 +413,33 @@ static func paper_ink_for(id: String, dark_hex: String) -> String:
 	return "#6A3C00"
 
 
+static func keyword_icon_path(id: String) -> String:
+	## Option A icons. HP is not a KeywordDefs row; use the outlined heart stem.
+	var kid: String = id.strip_edges().to_lower()
+	if kid == "hp":
+		return "res://assets/ui/keyword/kw_hp.png"
+	if kid == "defeated" or kid.begins_with("defeat"):
+		return "res://assets/ui/keyword/kw_defeated.png"
+	if kid == "keep" or kid == "kept":
+		return "res://assets/ui/keyword/kw_keep.png"
+	return KeywordDefs.icon_path(kid)
+
+
+## Core combat / keep words always get Option A paint even when KeywordDefs
+## has player_show false or an empty tip body (Attack / Block have no hover card).
+static func _option_a_paint_id(id: String) -> bool:
+	var kid: String = id.strip_edges().to_lower()
+	return kid in ["hp", "attack", "block", "spin", "keep", "defeated"]
+
+
 static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool = false, with_icon: bool = true) -> String:
-	## Keyword chip: bold colored word. Optional 24×24 kw_<id> (log / tutorial keep it; inspect Ability does not).
-	## Hover stays on [url]; no underline ([u] dropped; meta_underlined=false on RTLs).
+	## Keyword chip: outlined icon + bold colored word (Option A).
+	## Hover stays on [url] when the tip body exists; no underline on the chip.
 	var kid: String = id.strip_edges().to_lower()
 	if kid == "":
 		return word
-	if not KeywordDefs.player_shows(kid):
+	var tip_ok: bool = kid == "hp" or KeywordDefs.player_shows(kid)
+	if not tip_ok and not _option_a_paint_id(kid):
 		return word.strip_edges()
 	var ink: String = ink_hex.strip_edges()
 	if ink == "":
@@ -426,24 +449,28 @@ static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool =
 	var word_shown: String = word.strip_edges()
 	## Same bold+color wrap Attack/HP use via chip(); keep ink, drop underline.
 	var word_bb: String = "[color=%s][b]%s[/b][/color]" % [ink, word_shown]
-	if not with_icon:
-		return "[url=kw:%s underline=never]%s[/url]" % [kid, word_bb]
-	var icon: String = KeywordDefs.icon_path(kid)
-	## ResourceLoader.exists can be true from a stale .import while .ctex failed —
-	## only emit [img] when load() actually returns a texture (broken imgs blank the row).
-	var tex_ok: bool = ResourceLoader.exists(icon) and (load(icon) as Texture2D) != null
-	if not tex_ok:
-		return "[url=kw:%s underline=never]%s[/url]" % [kid, word_bb]
-	## B1-06: non-breaking space so the icon never wraps away from its keyword.
+	var url_id: String = kid if kid != "hp" else "hp"
+	var icon: String = ""
+	var tex_ok := false
+	if with_icon:
+		icon = keyword_icon_path(kid)
+		## ResourceLoader.exists can be true from a stale .import while .ctex failed —
+		## only emit [img] when load() actually returns a texture (broken imgs blank the row).
+		tex_ok = ResourceLoader.exists(icon) and (load(icon) as Texture2D) != null
 	const LEG := preload("res://scripts/ui/text_legibility.gd")
-	return "[url=kw:%s underline=never][img=24x24 valign=center,center]%s[/img]%s%s[/url]" % [kid, icon, LEG.NBSP, word_bb]
+	var painted: String = word_bb
+	if with_icon and tex_ok:
+		## B1-06: non-breaking space so the icon never wraps away from its keyword.
+		painted = "[img=24x24 valign=center,center]%s[/img]%s%s" % [icon, LEG.NBSP, word_bb]
+	## No tip body → paint only (Attack / Block / HP). Tip body → wrap [url] for hover.
+	if not tip_ok or kid == "hp":
+		return painted
+	return "[url=kw:%s underline=never]%s[/url]" % [url_id, painted]
 
 
 static func with_def_link(shown: String, piece: String, ink_hex: String = "", paper: bool = false, with_icon: bool = true) -> String:
 	var id: String = def_id_of(piece)
 	if id == "" or shown.find("[url=") >= 0:
-		return shown
-	if not KeywordDefs.player_shows(id):
 		return shown
 	## When paint already wrapped via chip_bbcode, shown is plain or old chip — rebuild.
 	var word: String = shown
@@ -457,6 +484,9 @@ static func with_def_link(shown: String, piece: String, ink_hex: String = "", pa
 	var ink: String = ink_hex
 	if ink == "":
 		ink = ALWAYS if id != "unplayable" else UNPLAYABLE
+	## Option A combat words still paint when KeywordDefs hides the tip card.
+	if not KeywordDefs.player_shows(id) and not _option_a_paint_id(id):
+		return shown
 	return chip_bbcode(word, id, ink, paper, with_icon)
 
 
@@ -938,8 +968,11 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		var shown: String = _format_keyword(piece)
 		var hex: String = _paint_hex(piece, t, a2, b2, num_hex, gold, hp_c, atk_c, var_c, blk_c, phrases, out_k) if colored else ""
 		var kid: String = def_id_of(piece)
-		if kid != "" and kid != "phoenix" and kid != "phoenix_egg":
-			## Direction A: icon chip + url. Attack/HP stems without a def stay chip-only.
+		## Option A: HP gets the outlined heart icon even without a KeywordDefs row.
+		if colored and kid == "" and plow == "hp":
+			shown = chip_bbcode(shown, "hp", hex if hex != "" else HP, paper_inks, true)
+		elif kid != "" and kid != "phoenix" and kid != "phoenix_egg":
+			## Direction A: icon chip + url.
 			shown = with_def_link(shown, piece, hex if hex != "" else ALWAYS, paper_inks)
 		elif colored:
 			shown = chip(shown, hex)
@@ -1034,7 +1067,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return hp_c
 	if low.begins_with("thorn"):
 		return atk_c
-	if low == "keep":
+	if low == "keep" or low == "kept":
 		return gold
 	if low.begins_with("neighbor"):
 		return gold
@@ -1057,7 +1090,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 	if low == "any":
 		return gold
 	if low.begins_with("spin") or low == "spun":
-		return gold
+		return SPIN
 	if low == "swap" or low.begins_with("swap"):
 		return gold
 	## B1-10: Loaded / Marked retired from player keyword chips.
@@ -1254,9 +1287,10 @@ static func bold_item_names(bb: String) -> String:
 				continue
 			var after_i: int = idx + needle.length()
 			var chunk: String = out.substr(idx, needle.length())
-			## Wave 2 Batch C-2: bold + underline named items in Nib dialogue.
-			out = out.substr(0, idx) + "[b][u]" + chunk + "[/u][/b]" + out.substr(after_i)
-			idx = out.findn(needle, idx + needle.length() + 14)
+			## Wave 2 Priority 1 Option A: bold + underline + warm gold item names.
+			var wrapped: String = "[b][u][color=%s]%s[/color][/u][/b]" % [ITEM_NAME, chunk]
+			out = out.substr(0, idx) + wrapped + out.substr(after_i)
+			idx = out.findn(needle, idx + needle.length() + wrapped.length())
 	return out
 
 

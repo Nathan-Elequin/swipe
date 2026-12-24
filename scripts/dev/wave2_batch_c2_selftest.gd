@@ -59,6 +59,7 @@ func _lacks(hay: String, needle: String, label: String) -> void:
 
 
 func _check_font_revert() -> void:
+	## Wave 2 Priority 1: active pair is Grenze + Crimson Pro (not Wave 1 Garamond/Open Sans).
 	for path in [
 		"res://scripts/hover_panel.gd",
 		"res://scripts/keyword_tip.gd",
@@ -66,12 +67,18 @@ func _check_font_revert() -> void:
 		"res://scripts/keys/key_tag.gd",
 	]:
 		var s := _src(path)
-		_lacks(s, "OpenSans", "font revert %s" % path)
-		_lacks(s, "Garamond", "font revert %s" % path)
-		_lacks(s, "open_sans", "font revert %s" % path)
-		_lacks(s, "eb_garamond", "font revert %s" % path)
-		_has(s, "ThemeDB.fallback_font", "font revert %s" % path)
-	## Combat draw paths for hearts / block / attack keep fallback font.
+		_lacks(s, "OpenSans", "font pair %s" % path)
+		_lacks(s, "Garamond", "font pair %s" % path)
+		_lacks(s, "open_sans", "font pair %s" % path)
+		_lacks(s, "eb_garamond", "font pair %s" % path)
+	var hp := _src("res://scripts/hover_panel.gd")
+	_has(hp, "game_fonts.gd", "item callout fonts")
+	_has(hp, "_fill_item_option_b", "item callout Option B")
+	var gf := _src("res://scripts/ui/game_fonts.gd")
+	_has(gf, "Grenze-Bold.ttf", "GameFonts Pair 2 display")
+	_has(gf, "CrimsonPro-Regular.ttf", "GameFonts Pair 2 body")
+	_lacks(gf, "EBGaramond", "GameFonts not Wave 1")
+	## Combat draw paths for hearts / block / attack keep a font fallback.
 	var bw := _src("res://scripts/boss_wheel.gd")
 	_has(bw, "ThemeDB.fallback_font", "wheel fonts")
 	var ic := _src("res://scripts/item_card.gd")
