@@ -130,6 +130,13 @@ func _source_contracts() -> bool:
 	) or bad
 	bad = _check(
 		bad,
+		"riot_defers_during_oligarch",
+		_fn_contains(src, "func _after_item_resolved", "if _oligarch_forcing:")
+		and _fn_contains(src, "func _after_item_resolved", "_pending_goblin_riot_after_oligarch = true")
+		and _fn_contains(src, "func _apply_oligarch_on_spin", "await _goblin_queen_riot_after_use()")
+	) or bad
+	bad = _check(
+		bad,
 		"riot_evasive_accel_per_goblin",
 		_fn_contains(src, "func _goblin_queen_hit_seat", "goblin_riot_evasive_dur_scale")
 		and _fn_contains(src, "func _goblin_queen_riot_after_use", "_goblin_riot_evasive_n = 0")

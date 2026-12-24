@@ -513,6 +513,10 @@ var _announce_mute_family: bool = false
 ## items and forced discards must not arm Harpy Impatient.
 var _harpy_player_click: bool = false
 var _oligarch_forcing: bool = false
+## Wealth Tax nests `_use_item` → `_after_item_resolved` → Goblin Riot while Oligarch's
+## walker is still on the hotbar (`_walker_busy`, courier visible). Defer Riot until
+## `_apply_oligarch_on_spin` restores the seat and clears `_oligarch_forcing`.
+var _pending_goblin_riot_after_oligarch: bool = false
 ## "This will kill you. Do it anyway?" (scripts/death_ask.gd): the card, and the click the
 ## player already said yes to (an item uid, or Take), so the repeated click goes through.
 var _death_ask_card = null
@@ -3713,6 +3717,7 @@ func _reset_run() -> void:
 	items_used_this_combat = 0
 	_harpy_player_click = false
 	_after_item_use_armed = false
+	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
 	last_hp_lost = 0
@@ -6425,6 +6430,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	items_used_this_combat = 0
 	_harpy_player_click = false
 	_after_item_use_armed = false
+	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
 	last_hp_lost = 0
@@ -15874,6 +15880,7 @@ func _on_spin() -> void:
 	_harpy_player_click = false
 	_goblin_riot_evasive_n = 0
 	_goblin_riot_evasive_ds = 1.0
+	_pending_goblin_riot_after_oligarch = false
 	if _item_resolve_depth <= 0:
 		_after_item_use_armed = false
 	last_item_atk = 0
@@ -24113,12 +24120,18 @@ func _apply_oligarch_on_spin() -> void:
 				break
 			await get_tree().process_frame
 		_undo_wall()
+		## Restore walker / clear forcing BEFORE Goblin Riot. Nested Riot during
+		## `_use_item` left Oligarch on the hotbar and deadlocked FX / slash.
 		_oligarch_forcing = false
 		_walker_restore(int(_seat))
 		_clear_fight_input_lock()
+		if _pending_goblin_riot_after_oligarch:
+			_pending_goblin_riot_after_oligarch = false
+			if phase == "fighting" and hp > 0:
+				await _goblin_queen_riot_after_use()
 		## Caller (`_on_spin`) fills holes and auto-spins when this item ended
 		## the fight (Catapult). Keep `_spin_after_holes` from that item.
-		if phase != "fighting":
+		if phase != "fighting" or hp <= 0:
 			return
 
 
@@ -30486,8 +30499,13 @@ func _after_item_resolved(it: Dictionary) -> void:
 	## Goblin Queen Riot: after a player (or Oligarch) counted Use fully resolves.
 	## Same click gate as Harpy Impatient — Spin / Move / Boulder / leftover
 	## `_after_item_resolved` from a prior fight must not start a Riot.
+	## During Wealth Tax, defer until Oligarch's walker is restored (see
+	## `_apply_oligarch_on_spin` + `_pending_goblin_riot_after_oligarch`).
 	if _harpy_counts_item_use(it):
-		await _goblin_queen_riot_after_use()
+		if _oligarch_forcing:
+			_pending_goblin_riot_after_oligarch = true
+		else:
+			await _goblin_queen_riot_after_use()
 	if hp <= 0 or phase != "fighting":
 		return
 	if facing_index < 0 or facing_index >= wheel.size():
