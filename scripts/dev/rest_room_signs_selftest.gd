@@ -63,6 +63,12 @@ func _check_source(rows: Array, failed: bool) -> bool:
 		FileAccess.file_exists("res://scripts/ui/pointer_placement.gd")) or failed
 	failed = _check(rows, failed, "src.nib_pointer_untouched",
 		FileAccess.file_exists("res://scripts/cabin/nib_pointer.gd")) or failed
+	## Visual Picker Option A portal framing (look only).
+	failed = _check(rows, failed, "src.gate_storybook_tint",
+		rope_src.find("_apply_gate_storybook_tint") >= 0) or failed
+	var gate_src := FileAccess.get_file_as_string("res://scripts/cabin/gate_portal.gd")
+	failed = _check(rows, failed, "src.storybook_rim",
+		gate_src.find("StorybookRim") >= 0) or failed
 	return failed
 
 

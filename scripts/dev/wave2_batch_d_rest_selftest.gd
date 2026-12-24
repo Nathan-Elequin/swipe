@@ -31,6 +31,12 @@ func _run() -> void:
 	_check("enter anim diagonal fade", rope.find("slight right-diagonal back") >= 0)
 	_check("defeated trophies API", rope.find("set_defeated_boss_trophies") >= 0)
 	_check("delve score API", rope.find("set_delve_score") >= 0)
+	## Visual Picker Option A: biome-tinted storybook portal framing (look only).
+	_check("gate storybook tint helper", rope.find("_apply_gate_storybook_tint") >= 0)
+	_check("gate idle modulate", rope.find("_gate_idle_modulate") >= 0)
+	var gate := FileAccess.get_file_as_string("res://scripts/cabin/gate_portal.gd")
+	_check("storybook rim class", gate.find("class _StorybookRim") >= 0)
+	_check("storybook rim visible API", gate.find("func storybook_rim_visible") >= 0)
 
 	var chain := FileAccess.get_file_as_string("res://scripts/ui/biome_chain.gd")
 	_check("mini sprout run cycle", chain.find("sprout_run_f0") >= 0 and chain.find("RUN_SPEED") >= 0)

@@ -140,6 +140,9 @@ func _test_no_orphan_wipe_after_land() -> bool:
 		"land.splash_gone",
 		splash_left == null or not splash_left.visible
 	) or failed
+	## Source lock: enter-splash still owns MonsterVista (Visual Picker).
+	var splash_src := FileAccess.get_file_as_string("res://scripts/ui/biome_splash.gd")
+	failed = _check(failed, "splash.monster_vista_src", splash_src.find("MonsterVista") >= 0) or failed
 	failed = _scan_opaque_covers(failed, host, "after_land") or failed
 	host.queue_free()
 	await process_frame

@@ -20,6 +20,7 @@ const BIOME_CHAIN := preload("res://scripts/ui/biome_chain.gd")
 const DELVE_PYLON := preload("res://scripts/ui/delve_score_pylon.gd")
 const DEFEATED_TROPHIES := preload("res://scripts/ui/defeated_boss_trophies.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
 ## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
@@ -618,6 +619,28 @@ func set_biome_sign(_area_name: String, biome_id: String = "") -> void:
 		_biome_sign.visible = false
 
 
+## Option A: soft biome-wax wash on the wood GateFrame when the portal is awake.
+## Look only — never changes GateHit / soup / climb selection.
+func _gate_idle_modulate() -> Color:
+	var awake: bool = _campaign_mode and _portal_alive and _next_biome_id != ""
+	if not awake or not BIOME_COLORS.has_id(_next_biome_id):
+		return HOT_IDLE
+	var wax: Color = BIOME_COLORS.of_id(_next_biome_id)
+	## Mild wash so the Crypt Classic wood still reads; wax peeks at the edges.
+	return Color(
+		lerpf(1.0, wax.r, 0.18),
+		lerpf(1.0, wax.g, 0.18),
+		lerpf(1.0, wax.b, 0.18),
+		1.0
+	)
+
+
+func _apply_gate_storybook_tint() -> void:
+	if _gate_frame == null or not is_instance_valid(_gate_frame):
+		return
+	_gate_frame.modulate = _gate_idle_modulate()
+
+
 func _build_tally_wall() -> void:
 	_tally_host = Control.new()
 	_tally_host.name = "TallyWall"
@@ -852,7 +875,7 @@ func _reset_hero_pose() -> void:
 		_hatch.modulate = HOT_IDLE
 		_hatch.visible = false
 	if _gate_frame:
-		_gate_frame.modulate = HOT_IDLE
+		_gate_frame.modulate = _gate_idle_modulate()
 	if _gate_portal and _gate_portal.has_method("set_hot"):
 		_gate_portal.set_hot(false)
 
@@ -1712,6 +1735,8 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 			_gate_portal.set_next_biome(_next_biome_id if campaign else "")
 		if _gate_portal.has_method("set_alive"):
 			_gate_portal.set_alive(campaign and _portal_alive and _next_biome_id != "")
+	## Option A: soft biome-wax wash on the wood gate when the portal is awake.
+	_apply_gate_storybook_tint()
 	if _chain:
 		_chain.show_chain(chip.get("chain", []) if campaign and not endless else [])
 	_shut_key = str(chip.get("shut_key", "rope.shut.sub"))
@@ -1815,7 +1840,7 @@ func _set_delve_hot(on: bool, hit: Control = null) -> void:
 			if _hole_glow.visible and not _hole_glow.is_playing():
 				_hole_glow.play("g")
 	if _gate_frame:
-		_gate_frame.modulate = HOT_MOD if on else HOT_IDLE
+		_gate_frame.modulate = HOT_MOD if on else _gate_idle_modulate()
 	## Only heat the swirl when the portal is alive.
 	if _gate_portal and _gate_portal.has_method("set_hot") and _portal_alive:
 		_gate_portal.set_hot(on)
@@ -1871,7 +1896,7 @@ func _shake_gate(seconds: float) -> void:
 		tw.tween_interval(seconds / maxf(0.001, Engine.time_scale))
 		tw.tween_callback(func() -> void:
 			if is_instance_valid(_gate_frame):
-				_gate_frame.modulate = HOT_IDLE
+				_gate_frame.modulate = _gate_idle_modulate()
 		)
 		return
 	if _gate_shake_tw != null and _gate_shake_tw.is_valid():

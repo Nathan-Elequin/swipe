@@ -117,6 +117,12 @@ func _source_locks() -> bool:
 		"splash.art_modulate",
 		splash_src.find("_art_modulate") >= 0
 	) or failed
+	## Visual Picker enter-splash: seeded monsters + Sprout left shift.
+	failed = _check(failed, "splash.monster_vista", splash_src.find("MonsterVista") >= 0) or failed
+	failed = _check(failed, "splash.sprout_left", splash_src.find("SPROUT_POS") >= 0) or failed
+	failed = _check(failed, "splash.face_left", splash_src.find('monster_flip_h(monster_id, "L")') >= 0) or failed
+	var gate_src := FileAccess.get_file_as_string("res://scripts/cabin/gate_portal.gd")
+	failed = _check(failed, "gate.storybook_rim", gate_src.find("StorybookRim") >= 0) or failed
 	var smoke := FileAccess.get_file_as_string("res://tools/qa/run_tip_smoke.sh")
 	failed = _check(
 		failed,
