@@ -1179,7 +1179,7 @@ func _attach_dev_branch_tag() -> void:
 
 func _ready() -> void:
 	BUILD_STAMP.attach(self)
-	if PLAYTEST_FLAG.on():
+	if PLAYTEST_FLAG.chrome():
 		FRAME_METRICS.attach(self)
 	_attach_dev_branch_tag()
 	if not SHOT_CLI.enabled(OS.get_cmdline_user_args()):
@@ -1215,7 +1215,7 @@ func _ready() -> void:
 	_load_playtest_preset()
 	var covering_ids := _covering_cli_ids()
 	var scenario_ids := _scenarios_cli_ids()
-	if PLAYTEST_FLAG.on() and not SHOT_CLI.enabled(OS.get_cmdline_user_args()) and covering_ids == "" and scenario_ids == "":
+	if PLAYTEST_FLAG.chrome() and not SHOT_CLI.enabled(OS.get_cmdline_user_args()) and covering_ids == "" and scenario_ids == "":
 		_playtest_boot = true
 	_refresh()
 	if sfx and (home_cabin == null or not home_cabin.visible):
@@ -1229,7 +1229,7 @@ func _ready() -> void:
 		call_deferred("_kick_scenarios", scenario_ids)
 	elif SHOT_CLI.enabled(OS.get_cmdline_user_args()) and shot_harness:
 		call_deferred("_kick_shots")
-	elif PLAYTEST_FLAG.on():
+	elif PLAYTEST_FLAG.chrome():
 		call_deferred("_open_playtest_hub")
 
 
@@ -13642,7 +13642,7 @@ func _build_playtest() -> void:
 	if playtest_goal_icon != null and playtest_goal_icon.has_signal("victory_code_wanted"):
 		playtest_goal_icon.victory_code_wanted.connect(_open_commitment_victory_code_card)
 	_sync_commitment_goal_icon()
-	if not PLAYTEST_FLAG.on():
+	if not PLAYTEST_FLAG.chrome():
 		return
 	playtest_fab = _pill(PLAYER_COPY.text("playtest.feedback", "Feedback"), Color("3a3220"), Color("e8c36a"), func() -> void: _open_playtest_comment("", ""))
 	## Cause 9: Feedback FAB was theme-default / tiny — lock readable floor + taller hit box.
@@ -13770,7 +13770,7 @@ func _maybe_open_commitment_picker() -> void:
 			return
 	if playtest_intro:
 		playtest_intro.close_intro()
-	if not PLAYTEST_FLAG.on():
+	if not PLAYTEST_FLAG.chrome():
 		_maybe_open_teaser()
 		return
 	if playtest_commitment == null or playtest_commitment_picker == null:
@@ -13789,7 +13789,7 @@ func _maybe_open_commitment_picker() -> void:
 
 
 func _open_commitment_upgrade() -> void:
-	if not PLAYTEST_FLAG.on() or playtest_commitment == null or playtest_commitment_picker == null:
+	if not PLAYTEST_FLAG.chrome() or playtest_commitment == null or playtest_commitment_picker == null:
 		return
 	if playtest_commitment.tier >= PlaytestCommitment.TIER_BIG:
 		return
@@ -13930,14 +13930,14 @@ func _sync_commitment_pause_entry() -> void:
 		return
 	var show := false
 	var show_code := false
-	if PLAYTEST_FLAG.on() and playtest_commitment != null:
+	if PLAYTEST_FLAG.chrome() and playtest_commitment != null:
 		show = playtest_commitment.tier < PlaytestCommitment.TIER_BIG
 		show_code = playtest_commitment.offramp_shown_big and str(playtest_commitment.victory_code).strip_edges() != ""
 	settings_ui.show_go_deeper = show
 	settings_ui.show_victory_code = show_code
 	var nick := _playtest_nickname()
 	settings_ui.nickname_text = nick
-	settings_ui.show_nickname = PLAYTEST_FLAG.on() and playtest_commitment != null \
+	settings_ui.show_nickname = PLAYTEST_FLAG.chrome() and playtest_commitment != null \
 		and PLAYTEST_NICK.shows_in_settings(playtest_commitment.tier, nick)
 
 
@@ -14242,7 +14242,7 @@ func _on_victory_action(action: String) -> void:
 
 
 func _teaser_should_play() -> bool:
-	if not PLAYTEST_FLAG.on():
+	if not PLAYTEST_FLAG.chrome():
 		return false
 	if OS.has_feature("editor"):
 		return true
@@ -14315,7 +14315,7 @@ func _playtest_intro_f2(on: bool) -> void:
 func _playtest_intro_fab(on: bool) -> void:
 	if playtest_fab == null:
 		return
-	playtest_fab.visible = PLAYTEST_FLAG.on() and on
+	playtest_fab.visible = PLAYTEST_FLAG.chrome() and on
 	playtest_fab.z_index = 148 if on else 120
 	playtest_fab.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 	_sync_playtest_chrome()
@@ -14633,7 +14633,7 @@ func _on_monster_right_click(card_id: String) -> void:
 	if _authoring():
 		_open_content_editor("monster", card_id)
 		return
-	if PLAYTEST_FLAG.on():
+	if PLAYTEST_FLAG.chrome():
 		_open_playtest_comment("monster", card_id)
 
 
@@ -14641,7 +14641,7 @@ func _on_item_right_click(card_id: String) -> void:
 	if _authoring():
 		_open_content_editor("item", card_id)
 		return
-	if PLAYTEST_FLAG.on():
+	if PLAYTEST_FLAG.chrome():
 		_open_playtest_comment("item", card_id)
 
 
@@ -14782,7 +14782,7 @@ func _playtest_nickname() -> String:
 
 ## Asked once, the first time a player picks a goal longer than one run.
 func _maybe_ask_nickname(tier: int) -> void:
-	if not PLAYTEST_FLAG.on():
+	if not PLAYTEST_FLAG.chrome():
 		return
 	if not PLAYTEST_NICK.should_ask(tier, PLAYTEST_NICK.asked_in_meta(_playtest_meta())):
 		return
@@ -14865,12 +14865,13 @@ func _sync_playtest_chrome() -> void:
 		dev_strip = home_cabin._editor_strip.visible
 	var tut_up: bool = in_tutorial and tut != null and tut.visible
 	if playtest_fab:
-		var show_fab: bool = PLAYTEST_FLAG.on() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not _soup_cooking and (not intro_up or playtest_intro.showing_fab())
+		var show_fab: bool = PLAYTEST_FLAG.chrome() and not hub_up and not cut_up and not teaser_up and not picker_up and not offramp_up and not victory_up and not _soup_cooking and (not intro_up or playtest_intro.showing_fab())
 		playtest_fab.visible = show_fab
 	if whats_new_btn:
 		## Not during the walk home either: the tags turn up once the hero is indoors.
+		## Release mode hides playtest corner tags with the rest of the chrome.
 		var walking_home: bool = home_cabin != null and home_cabin.has_method("arriving") and home_cabin.arriving()
-		var cabin_idle: bool = _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home
+		var cabin_idle: bool = PLAYTEST_FLAG.chrome() and _cabin_up() and not in_tutorial and not cut_up and not cabin_talk and not dev_strip and not walking_home
 		var covered: bool = hub_up or intro_up or teaser_up or picker_up or offramp_up or victory_up
 		var tags_ok: bool = cabin_idle and not covered and not (settings_ui != null and settings_ui.visible)
 		var want_new: bool = tags_ok and whats_new_due()
@@ -14889,7 +14890,7 @@ func _sync_playtest_chrome() -> void:
 		## B1-03: F2 overlay retired — stay hidden.
 		playtest_voice.visible = false
 	if playtest_goal_icon != null and playtest_commitment != null:
-		var goal_ok: bool = PLAYTEST_FLAG.on() and playtest_commitment.tier > PlaytestCommitment.TIER_NONE
+		var goal_ok: bool = PLAYTEST_FLAG.chrome() and playtest_commitment.tier > PlaytestCommitment.TIER_NONE
 		## Goal chip outranks intro, teaser, hub, picker, offramp, and victory.
 		playtest_goal_icon.visible = goal_ok
 

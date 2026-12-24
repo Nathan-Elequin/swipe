@@ -131,7 +131,7 @@ func _build() -> void:
 	_rows.add_child(_btn_video)
 	_hook_hover(_btn_video)
 
-	if PlaytestFlag.on():
+	if PlaytestFlag.chrome():
 		_btn_play_data = KIT.choice_tag("pause.resume", Vector2(128, 16))
 		_btn_play_data.name = "PlayData"
 		_btn_play_data.custom_minimum_size = Vector2(ROW_W, ROW_H)

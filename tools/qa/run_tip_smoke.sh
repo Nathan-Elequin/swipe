@@ -5,14 +5,17 @@
 #   ./tools/qa/run_tip_smoke.sh
 #   GODOT=/path/to/Godot_v4.7.2-stable_* ./tools/qa/run_tip_smoke.sh
 #   SMOKE_ONLY='sling|undo' ./tools/qa/run_tip_smoke.sh   # only checks whose name matches (a regex)
+#   SMOKE_JOBS=6 ./tools/qa/run_tip_smoke.sh               # parallel Godot workers (default: nproc, max 8)
 #
 # What it does, in order:
 #   1. Import (retried; the 4.7.2 importer has a known late crash).
 #   2. LOAD GATE. Every shipped script must parse, and the main scene must boot with no
 #      script error. If this fails the run stops here: nothing else can be trusted.
-#   3. EVERY self-test runs, even after one fails. The curated list first (in its old
-#      order), then every other scripts/dev/*selftest*.gd found on disk, so a new
-#      self-test is picked up without editing this file.
+#   3. EVERY self-test runs, even after one fails. Godot .gd self-tests run in a parallel
+#      worker pool (each with its own throwaway save folder). Shell helpers stay serial.
+#      The curated list runs first (in its old order of enqueue), then every other
+#      scripts/dev/*selftest*.gd found on disk, so a new self-test is picked up without
+#      editing this file.
 #   4. The banned-word check for text players read, and the web loading page check.
 #   5. One summary. Exit 1 if anything failed that is not listed in
 #      tools/qa/smoke_known_failing.txt.
@@ -70,6 +73,12 @@ echo "Using Godot: $GODOT_BIN"
 KNOWN_FILE="$ROOT/tools/qa/smoke_known_failing.txt"
 ONLY="${SMOKE_ONLY:-}"
 CHECK_TIMEOUT="${SMOKE_CHECK_SEC:-300}"
+# Parallel Godot workers. Serial was ~33–39 min for ~250 process boots and brushed
+# the 40-minute Actions timeout. Each worker gets its own throwaway save folder.
+_SMOKE_NPROC="$(nproc 2>/dev/null || echo 4)"
+SMOKE_JOBS="${SMOKE_JOBS:-$_SMOKE_NPROC}"
+if [[ "$SMOKE_JOBS" -lt 1 ]]; then SMOKE_JOBS=1; fi
+if [[ "$SMOKE_JOBS" -gt 8 ]]; then SMOKE_JOBS=8; fi
 ERROR_RE='SCRIPT ERROR|Parse Error'
 # How a self-test says "this went wrong", whichever of the house styles it uses:
 # "THING_FAIL ...", "FAIL name", "  FAIL  name", "thing_selftest: FAIL", with or without
@@ -80,6 +89,8 @@ NAMES=()
 STATES=()   # pass | FAIL | known | fixed
 NOTES=()
 RAN_GD=" "
+GD_QUEUE=()  # entries: name|token|strict|sandbox
+SMOKE_T0="$(date +%s)"
 
 is_known() {
 	[[ -f "$KNOWN_FILE" ]] && grep -qE "^$1([[:space:]]|#|\$)" "$KNOWN_FILE"
@@ -122,13 +133,19 @@ run_capped() { # logfile cmd...
 #   no TOKEN        pass when Godot exits 0
 #   TOKEN           pass when the token is printed (a crash while quitting afterwards is fine)
 #   TOKEN strict    pass when the token is printed AND Godot exits 0
+# Enqueues for the parallel pool. Call flush_gd_queue after the list is complete.
+# Optional CHECK_GD_SANDBOX=/path overrides the throwaway save folder for one enqueue.
 check_gd() {
 	local name="${1%.gd}" token="${2:-}" strict="${3:-}"
 	RAN_GD+="$name "
 	wanted "$name" || return 0
-	local log="$LOG_DIR/$name.log" code ok=0 note=""
-	run_capped "$log" "$GODOT_BIN" --headless --path "$ROOT" --script "res://scripts/dev/$name.gd"
-	code=$?
+	GD_QUEUE+=("${name}|${token}|${strict}|${CHECK_GD_SANDBOX:-}")
+}
+
+# Judge one Godot log the same way the old serial check_gd did. Prints name|ok|note.
+_judge_gd_log() {
+	local name="$1" token="$2" strict="$3" log="$4" code="$5"
+	local ok=0 note=""
 	if [[ -n "$token" ]]; then
 		if grep -q "$token" "$log"; then
 			if [[ "$strict" == "strict" && "$code" -ne 0 ]]; then note="printed $token but exit $code"; else ok=1; fi
@@ -140,7 +157,6 @@ check_gd() {
 		ok=1
 	elif [[ "$code" -eq 134 || "$code" -eq 139 ]] \
 		&& grep -qE '^[A-Z0-9_]+_OK\b' "$log" && ! grep -qE "$FAIL_LINE_RE" "$log"; then
-		# Godot 4.7.2 can crash while quitting after the test printed its OK line.
 		ok=1
 		note="exit $code after its OK line, known late crash"
 	else
@@ -148,23 +164,74 @@ check_gd() {
 		[[ "$code" -eq 124 ]] && note="timed out after ${CHECK_TIMEOUT}s"
 		grep -qE 'Parse Error' "$log" && note="$note, a script it loads does not parse"
 	fi
-	# A test can print its OK line after one of its steps crashed: Godot aborts that
-	# function, the remaining checks never run, and the test ends "green". Any script
-	# crash in the log fails the test, wherever it happened.
 	if [[ "$ok" -eq 1 ]] && grep -qE '^SCRIPT ERROR' "$log"; then
 		ok=0
 		note="a script crashed mid-test ($(grep -cE '^SCRIPT ERROR' "$log") in the log), so its OK line cannot be trusted"
 	fi
-	# Exit code 0 is not enough either: some tests print their own FAIL line and then quit
-	# with 0 (or quit before the code is set). Believe the line, not the exit code.
 	if [[ "$ok" -eq 1 ]] && grep -qE "$FAIL_LINE_RE" "$log"; then
 		ok=0
 		note="exit $code, but the test printed $(grep -cE "$FAIL_LINE_RE" "$log") FAIL line(s) of its own"
 	fi
-	record "$name" "$ok" "$note"
+	# Result line: ok is 0/1; note may contain spaces — keep as name<TAB>ok<TAB>note
+	printf '%s\t%s\t%s\n' "$name" "$ok" "$note"
+}
+
+_run_one_gd_job() {
+	local name="$1" token="$2" strict="$3" sandbox_override="$4"
+	local log="$LOG_DIR/$name.log" result="$LOG_DIR/$name.result" code
+	local job_sandbox="$sandbox_override"
+	if [[ -z "$job_sandbox" ]]; then
+		job_sandbox="$(mktemp -d "$SANDBOX/job.XXXXXX")"
+	else
+		mkdir -p "$job_sandbox"
+	fi
+	# Isolate user:// so parallel workers never share a save folder.
+	if command -v cygpath >/dev/null 2>&1; then
+		export APPDATA="$(winpath "$job_sandbox")"
+		export LOCALAPPDATA="$(winpath "$job_sandbox")"
+	fi
+	export XDG_DATA_HOME="$job_sandbox"
+	run_capped "$log" "$GODOT_BIN" --headless --path "$ROOT" --script "res://scripts/dev/$name.gd"
+	code=$?
+	_judge_gd_log "$name" "$token" "$strict" "$log" "$code" >"$result"
+}
+
+flush_gd_queue() {
+	local total="${#GD_QUEUE[@]}"
+	[[ "$total" -eq 0 ]] && return 0
+	echo "Running $total Godot self-tests with $SMOKE_JOBS workers..."
+	local active=0
+	local entry name token strict sandbox_override
+	for entry in "${GD_QUEUE[@]}"; do
+		IFS='|' read -r name token strict sandbox_override <<<"$entry"
+		if (( active >= SMOKE_JOBS )); then
+			if wait -n 2>/dev/null; then
+				((active--)) || true
+			else
+				# Older bash without wait -n: drain the pool, then continue.
+				wait || true
+				active=0
+			fi
+		fi
+		_run_one_gd_job "$name" "$token" "$strict" "$sandbox_override" &
+		((active++)) || true
+	done
+	wait || true
+	# Record in enqueue order so the summary stays readable.
+	for entry in "${GD_QUEUE[@]}"; do
+		IFS='|' read -r name token strict sandbox_override <<<"$entry"
+		if [[ -f "$LOG_DIR/$name.result" ]]; then
+			IFS=$'\t' read -r _rname rok rnote <"$LOG_DIR/$name.result"
+			record "$name" "$rok" "$rnote"
+		else
+			record "$name" 0 "missing result file (worker crashed?)"
+		fi
+	done
+	GD_QUEUE=()
 }
 
 # check_sh NAME  runs tools/qa/NAME.sh; pass when it exits 0.
+# Flushes any queued Godot jobs first so shell helpers stay serial and ordered.
 check_sh() {
 	local name="$1" script="$ROOT/tools/qa/$1.sh"
 	local ref
@@ -172,6 +239,7 @@ check_sh() {
 		RAN_GD+="$ref "
 	done
 	wanted "$name" || return 0
+	flush_gd_queue
 	local log="$LOG_DIR/$name.log" code
 	chmod +x "$script" 2>/dev/null || true
 	run_capped "$log" "$script"
@@ -259,10 +327,11 @@ if wanted "load_gate"; then
 fi
 
 # ---------------------------------------------------------------- 3. self-tests
-echo "== Self-tests (all of them; failures do not stop the run) =="
+echo "== Self-tests (all of them; failures do not stop the run; Godot jobs ×$SMOKE_JOBS) =="
 TREE_BEFORE="$(git status --porcelain 2>/dev/null || true)"
 
 check_gd tip_smoke_selftest.gd                      # tutorial rail invariants
+check_gd release_mode_selftest.gd RELEASE_MODE_OK   # ReleaseConfig playtest vs release HUD chrome
 check_gd keyword_tips_selftest.gd                   # keyword tips: defs round-trip, keep-out, parchment API
 check_gd phantom_shroud_selftest.gd                 # Phantom Shroud full-black curse veil
 check_gd lucky_nickel_random_selftest.gd            # Lucky Nickel random coin restore, both RNG sides
@@ -326,7 +395,8 @@ check_gd will_screen_selftest.gd WILL_SCREEN_OK               # Grandpa's Will o
 check_gd will_areas_selftest.gd WILL_AREAS_OK                 # Grandpa's Will: which areas open, the Abyss wants the Lantern, clearing it opens Endless
 check_gd will_cabinets_selftest.gd WILL_CABINETS_OK           # Grandpa's Will: three shelves by rank, every item once, outline / revealed / brought home
 mkdir -p "$SANDBOX/fresh" # this one writes old saves, so it wants a save folder nobody has used
-APPDATA="$(winpath "$SANDBOX/fresh")" LOCALAPPDATA="$(winpath "$SANDBOX/fresh")" XDG_DATA_HOME="$SANDBOX/fresh" check_gd will_fresh_start_selftest.gd WILL_FRESH_START_OK     # An older save starts over: areas and collection reset, journal kept, old files set aside
+CHECK_GD_SANDBOX="$SANDBOX/fresh" check_gd will_fresh_start_selftest.gd WILL_FRESH_START_OK     # An older save starts over: areas and collection reset, journal kept, old files set aside
+unset CHECK_GD_SANDBOX
 check_gd will_long_game_selftest.gd WILL_LONG_GAME_OK     # A whole game of Grandpa's Will, fights skipped: everything comes out, nothing sticks
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
@@ -342,6 +412,7 @@ for f in scripts/dev/*selftest*.gd; do
 	[[ "$RAN_GD" == *" $name "* ]] && continue
 	check_gd "$name"
 done
+flush_gd_queue
 
 # ---------------------------------------------------------------- 4. other checks
 if wanted "banned_words"; then
@@ -427,9 +498,12 @@ for s in "${STATES[@]}"; do
 		fixed) FIXED=$((FIXED + 1)) ;;
 	esac
 done
+SMOKE_T1="$(date +%s)"
+SMOKE_SECS=$((SMOKE_T1 - SMOKE_T0))
 echo
 echo "================ TIP SMOKE SUMMARY ================"
 echo "ran ${#NAMES[@]}: $PASS passed, $FAILED FAILED, $KNOWN known-failing, $FIXED fixed-but-still-listed"
+echo "wall clock: ${SMOKE_SECS}s (Godot workers: $SMOKE_JOBS)"
 for i in "${!NAMES[@]}"; do
 	[[ "${STATES[$i]}" == "FAIL" ]] && echo "  FAIL   ${NAMES[$i]}${NOTES[$i]:+  (${NOTES[$i]})}"
 done
@@ -450,8 +524,8 @@ if [[ "${TREE_BEFORE:-}" != "$TREE_AFTER" ]]; then
 	[[ -n "$OTHERS" ]] && echo "$OTHERS" | sed 's/^/  /'
 fi
 if [[ "$FAILED" -ne 0 ]]; then
-	echo "TIP_SMOKE FAILED ($FAILED)" >&2
+	echo "TIP_SMOKE FAILED ($FAILED) in ${SMOKE_SECS}s" >&2
 	exit 1
 fi
-echo "TIP_SMOKE OK"
+echo "TIP_SMOKE OK (${SMOKE_SECS}s)"
 exit 0

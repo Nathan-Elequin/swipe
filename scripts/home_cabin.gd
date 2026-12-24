@@ -3903,7 +3903,7 @@ func _mount_slot(card: Dictionary, pos: Vector2, msize: Vector2, room_locked: bo
 				if event.button_index == MOUSE_BUTTON_LEFT:
 					inspect_wanted.emit(id)
 					wrap.accept_event()
-				elif event.button_index == MOUSE_BUTTON_RIGHT and PLAYTEST_FLAG.on():
+				elif event.button_index == MOUSE_BUTTON_RIGHT and PLAYTEST_FLAG.chrome():
 					comment_wanted.emit(id)
 					wrap.accept_event()
 		)
