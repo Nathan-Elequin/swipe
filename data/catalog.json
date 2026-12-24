@@ -5422,26 +5422,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Attack 3 repeatedly until the Enemy's HP is less than or equal to your HP.",
+			"ability": "Attack 3. Repeat if the Enemy has more HP than you.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "atk",
 			"count": 1,
-			"defined": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Dedicated repeated cleaver-chop animation, without leftover damage hitting you.",
-			"exceptions": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
-			"explainer": "(Attack 3) until their HP is less than or equal to yours",
+			"defined": "Click during a fight. Always deal 3 Attack once. Then deal 3 Attack again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies: one swing if their HP is yours or less, otherwise burn the cap. Used up. Counts as an item use. Dedicated repeated cleaver-chop animation, without leftover damage hitting you.",
+			"exceptions": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed. Nathan Dec 24 2026: first swing always lands.",
+			"explainer": "(Attack 3). Repeat if they have more HP than you",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Deal 3 Attack again and again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
+			"flow": "Click during a fight. Always deal 3 Attack once. Then deal 3 Attack again while the facing enemy's HP is greater than yours. Stop when their HP is less than or equal to yours, or they are Defeated, or after 10 swings. Goblin and other unhittable enemies: one swing if their HP is yours or less, otherwise burn the cap. Used up. Counts as an item use. Same swing animation as Wrecking Ball, without leftover damage hitting you.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "cleaver",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-24",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5463,7 +5463,7 @@
 				"hp_formula",
 				"review_note"
 			],
-			"log_hint": "Attack 3 until their HP is yours or less",
+			"log_hint": "Attack 3. Repeat if more HP than you",
 			"mode_pool": "all",
 			"name": "Cleaver",
 			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",

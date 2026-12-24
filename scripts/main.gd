@@ -37630,7 +37630,7 @@ func _apply_wrecking_ball(n: int, cap: int = 10) -> bool:
 	return hp <= 0 or phase != "fighting"
 
 
-## Cleaver: Attack N while facing HP is greater than yours. Cap swings. No overkill onto you.
+## Cleaver: always Attack N once, then repeat while facing HP is greater than yours. Cap swings. No overkill onto you.
 func _apply_cleaver_until(n: int, cap: int = 10) -> bool:
 	var swings: int = 0
 	_slash_long_repeat_begin(cap)
@@ -37640,7 +37640,8 @@ func _apply_cleaver_until(n: int, cap: int = 10) -> bool:
 		var face: Dictionary = wheel[facing_index]
 		if str(face.get("kind", "")) != "monster" or int(face.get("hp", 0)) <= 0:
 			break
-		if int(face.get("hp", 0)) <= hp:
+		## First swing always lands. Later swings only while their HP is still above yours.
+		if swings > 0 and int(face.get("hp", 0)) <= hp:
 			break
 		await _cleaver_play_chop(swings)
 		_hero_swipe_armed = true
@@ -37660,7 +37661,7 @@ func _apply_cleaver_until(n: int, cap: int = 10) -> bool:
 
 
 func _cleaver_preview(n: int = 3, cap: int = 10) -> Dictionary:
-	var out := {"swings": 0, "line": "Attack %d until their HP ≤ yours" % n, "ok": false}
+	var out := {"swings": 0, "line": "Attack %d. Repeat if more HP than you" % n, "ok": false}
 	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
 		return out
 	var face: Dictionary = wheel[facing_index]
@@ -37674,16 +37675,22 @@ func _cleaver_preview(n: int = 3, cap: int = 10) -> Dictionary:
 		if eh > hp:
 			out["swings"] = cap
 			out["line"] = "Attack %d x %d" % [n, cap]
+		else:
+			out["swings"] = 1
+			out["line"] = "Attack %d" % n
 		return out
+	## Always at least one swing against a living monster, then keep going while their HP is above yours.
 	var swings: int = 0
-	while swings < cap and eh > hp:
+	while swings < cap and eh > 0:
+		if swings > 0 and eh <= hp:
+			break
 		eh -= n
 		swings += 1
-		if eh <= 0:
-			break
 	out["swings"] = swings
-	if swings > 0:
+	if swings > 1:
 		out["line"] = "Attack %d x %d" % [n, swings]
+	elif swings == 1:
+		out["line"] = "Attack %d" % n
 	return out
 
 
@@ -38830,12 +38837,15 @@ func _item_view(it: Dictionary) -> Dictionary:
 		"atk_cleave_until":
 			out["n"] = int(ops.get("n", 3))
 			var cleave_view: Dictionary = _cleaver_preview(int(out["n"]), int(ops.get("cap", 10)))
-			if bool(cleave_view.get("ok", false)) and int(cleave_view.get("swings", 0)) > 0:
+			if bool(cleave_view.get("ok", false)) and int(cleave_view.get("swings", 0)) > 1:
 				out["number"] = "%d×%d" % [int(out["n"]), int(cleave_view["swings"])]
 				out["note"] = str(cleave_view.get("line", ""))
+			elif bool(cleave_view.get("ok", false)) and int(cleave_view.get("swings", 0)) == 1:
+				out["number"] = str(out["n"])
+				out["note"] = str(cleave_view.get("line", "Attack %d" % int(out["n"])))
 			else:
 				out["number"] = str(out["n"])
-				out["note"] = "Attack %d until their HP ≤ yours" % int(out["n"])
+				out["note"] = "Attack %d. Repeat if more HP than you" % int(out["n"])
 			out["can_use"] = fighting
 		"atk_wrecking":
 			out["n"] = int(ops.get("n", 5))
@@ -41170,9 +41180,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			var cleave_rule: Dictionary = _cleaver_preview(int(view.get("n", 3)), int(_ops_of(it).get("cap", 10)))
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			if bool(cleave_rule.get("ok", false)):
-				out["equation"] = _bb(atk_c, str(cleave_rule.get("line", "Attack 3 until their HP ≤ yours")))
+				out["equation"] = _bb(atk_c, str(cleave_rule.get("line", "Attack 3. Repeat if more HP than you")))
 			else:
-				out["equation"] = _bb(atk_c, "Attack 3 until their HP ≤ yours")
+				out["equation"] = _bb(atk_c, "Attack 3. Repeat if more HP than you")
 			out["body"] = str(it.get("ability", ""))
 		"atk_wrecking":
 			var wreck_rule: Dictionary = _wrecking_preview(int(view.get("n", 5)), int(_ops_of(it).get("cap", 10)))
