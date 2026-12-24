@@ -8476,7 +8476,8 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"designed_with": "Logan"
 		},
 		{
 			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",

@@ -761,13 +761,10 @@ func _on_slot_click(card_id: String, st: StringName) -> void:
 			(_face_nodes[_current] as TrophyBoardFace).trigger_locked_click()
 		return
 	slot_clicked.emit(card_id)
-	## Parchment tag replaces the lingering combat-card inspect fly tip.
+	hide_item_tag()
+	## Wave 2: open Grandpa's Journal on this card instead of the old parchment tip.
+	inspect_wanted.emit(card_id)
 	var slot = (_face_nodes[_current] as TrophyBoardFace).slot_node(card_id) if _current < _face_nodes.size() else null
-	var anchor: Vector2 = KEY_POINTER.global(self)
-	if slot != null:
-		var gr: Rect2 = slot.get_global_rect()
-		anchor = gr.position + Vector2(gr.size.x * 0.5, gr.size.y * 0.35)
-	show_item_tag(card_id, anchor)
 	if st == &"claimed" and slot != null and slot.has_method("play_click_shine"):
 		slot.play_click_shine()
 
@@ -1088,6 +1085,12 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 	var pid := pool_id if pool_id != "" else "b1"
 	var ranked: bool = pid.begins_with("rank")
 	var ptex: Texture2D = KIT.ui_tex("trophy_board/placard_rank" if ranked else "trophy_board/placard_%s" % pid)
+	## Wave 2 tier signs: Commons brown/plain, Uncommons silver, Rares gold.
+	## Texture hooks: placard_rank1 / placard_rank2 / placard_rank3 when Pixel drops art.
+	if ranked:
+		var ranked_tex: Texture2D = KIT.ui_tex("trophy_board/placard_%s" % pid)
+		if ranked_tex != null:
+			ptex = ranked_tex
 	if _plaque_lab != null:
 		_plaque_lab.text = COPY.text("board.%s" % pid, face_name) if ranked else face_name
 		_plaque_lab.visible = ranked
@@ -1098,9 +1101,25 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 			_plaque_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_plaque_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_plaque_lab.add_theme_font_size_override("font_size", 34)
-			_plaque_lab.add_theme_color_override("font_color", Color("ffd84a"))
-			_plaque_lab.add_theme_color_override("font_outline_color", Color("1a100a"))
-			_plaque_lab.add_theme_constant_override("outline_size", 6)
+			var ink := Color("d4c4a8")
+			var outline := Color("2a1c10")
+			var outline_sz := 6
+			match pid:
+				"rank1":
+					ink = Color("c4a882")
+					outline = Color("2a1c10")
+				"rank2":
+					ink = Color("e8eef4")
+					outline = Color("4a5560")
+					outline_sz = 7
+				"rank3":
+					ink = Color("ffd84a")
+					outline = Color("1a100a")
+					outline_sz = 8
+			_plaque_lab.add_theme_color_override("font_color", ink)
+			_plaque_lab.add_theme_color_override("font_outline_color", outline)
+			_plaque_lab.add_theme_constant_override("outline_size", outline_sz)
+			_plaque_lab.set_meta("tier_sign", pid)
 	if _plaque is TextureRect:
 		var tr := _plaque as TextureRect
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1114,7 +1133,21 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 			## Screen centre x 840, top y 0 → board-local. Floor so subpixel blur never creeps in.
 			var cx := floorf(840.0 - tw * 0.5)
 			tr.position = Vector2(cx, 0.0) - MODEL.BOARD_OUTER.position
+		## Modulate fallback when Pixel has not shipped per-rank placards yet.
+		if ranked and KIT.ui_tex("trophy_board/placard_%s" % pid) == null:
+			match pid:
+				"rank1":
+					tr.modulate = Color("c9a882")
+				"rank2":
+					tr.modulate = Color("c8d0d8")
+				"rank3":
+					tr.modulate = Color("ffe08a")
+				_:
+					tr.modulate = Color.WHITE
+		else:
+			tr.modulate = Color.WHITE
 		tr.tooltip_text = face_name
+		tr.set_meta("tier_sign_hook", pid if ranked else "")
 
 
 func _tex_or_box(p_name: String, rect: Rect2, rel: String, fill: Color) -> Control:

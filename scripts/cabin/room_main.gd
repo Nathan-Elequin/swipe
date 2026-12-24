@@ -43,8 +43,9 @@ func _build_special() -> void:
 	nib.name = "NibSprite"
 	nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	nib.centered = false
-	nib.scale = Vector2(NIB_HOST.MAIN_SCALE, NIB_HOST.MAIN_SCALE)
-	nib.position = KIT.pt(NIB_HOST.MAIN_IDLE_NATIVE.x, NIB_HOST.MAIN_IDLE_NATIVE.y)
+	nib.scale = Vector2(KIT.SCALE_MAIN_NIB, KIT.SCALE_MAIN_NIB)
+	## Wave 2: idle seat nudged left near Melodeon (CabinKit.MAIN_NIB_IDLE_NATIVE).
+	nib.position = KIT.pt(KIT.MAIN_NIB_IDLE_NATIVE.x, KIT.MAIN_NIB_IDLE_NATIVE.y)
 	nib.z_index = 5
 	var sf := SpriteFrames.new()
 	_add_anim(sf, "idle", ["nib/nib_idle_f0.png", "nib/nib_idle_f1.png"], 1.0, true)

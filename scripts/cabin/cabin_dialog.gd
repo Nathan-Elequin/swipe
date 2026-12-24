@@ -76,6 +76,8 @@ var _lift_bottom: float = -1.0
 ## In-run lessons (Nib's coaching in a dungeon): small box at the right side, like the
 ## tutorial's, so it never covers the wheel or the hand he is talking about.
 var _side_dock: bool = false
+## Wave 2: narrower + right-shifted cabin bar so standing Nib near Melodeon stays clear.
+var _clear_nib: bool = false
 ## A seat of its own for the bar (the rest room: top left, over the soup pot). Empty = off.
 var _corner: Rect2 = Rect2()
 const CORNER_FONT := 30
@@ -324,6 +326,15 @@ func is_side_docked() -> bool:
 	return _side_dock
 
 
+## Wave 2: push the cabin bar right + narrower so standing Nib near Melodeon stays clear.
+func set_clear_nib(on: bool) -> void:
+	if _clear_nib == on:
+		return
+	_clear_nib = on
+	if _open:
+		_layout_talk(_choices.visible)
+
+
 ## Seat the bar in this rect until told otherwise (Rect2() puts it back).
 func set_corner_dock(r: Rect2) -> void:
 	_corner = r
@@ -551,7 +562,7 @@ func _layout_talk(with_choices: bool) -> void:
 	## Top-dock when a pointer target would sit under the bottom bar.
 	_refresh_dock_for_avoid()
 	var safe_bot: float = _lift_bottom if _lift_bottom >= 0.0 else KIT.DIALOG_SAFE_CABIN
-	var L: Dictionary = KIT.nib_talk_bar(view, safe_bot, _dock_top)
+	var L: Dictionary = KIT.nib_talk_bar(view, safe_bot, _dock_top, _clear_nib)
 	var cornered: bool = _corner.has_area()
 	if cornered:
 		## The frame is thin; the rest is room for words. The top clears the nameplate.

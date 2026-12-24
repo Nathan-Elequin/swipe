@@ -84,7 +84,14 @@ func _initialize() -> void:
 		await process_frame
 		var face = board.face_node_at(i)
 		_check("%s: no lever or lights" % faces[i]["name"], not face.lever_control().visible and not (face._lights[0] as Control).visible and not face._padlock.visible)
-		_check("%s: counted" % faces[i]["name"], face._count.text.contains(str(faces[i]["ids"].size())))
+		var count_blob: String = ""
+		if face.has_method("get_count_text"):
+			count_blob = str(face.get_count_text())
+		elif face.get("_count_total") != null:
+			count_blob = str(face._count_total.text)
+		elif face.get("_count") != null and face._count.get("text") != null:
+			count_blob = str(face._count.text)
+		_check("%s: counted" % faces[i]["name"], count_blob.contains(str(faces[i]["ids"].size())))
 		_check("%s: signed" % faces[i]["name"], board._plaque_lab.visible and board._plaque_lab.text == faces[i]["name"])
 		if not OS.get_cmdline_user_args().is_empty():
 			for k in 20:
