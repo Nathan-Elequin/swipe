@@ -46,12 +46,14 @@ const MONSTER_FAMILY := {
 	"harpy": "strike", "kobold_trapper": "strike", "cloud_of_daggers": "strike",
 	"hydra": "strike", "shambling_mound": "strike", "shark": "strike",
 	"huntsman": "strike", "collector": "strike", "bear_trap": "strike",
+	"powder_keg": "strike",
+	"bookworm": "strike",
 	# grow: its Attack or HP goes up, down, or copies something
 	"shadow_puppet": "grow", "skeleton": "grow", "living_armor": "grow", "ogre": "grow",
 	"vampire": "grow", "berserker": "grow", "dire_wolf": "grow", "bandit": "grow",
 	"slime_boss": "grow", "wraith": "grow", "spider_queen": "grow", "wick": "grow",
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
-	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow",
+	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "loner": "grow",
 	"wallflower": "grow",
 	"fairweather": "grow",
 	# heal: something gains HP

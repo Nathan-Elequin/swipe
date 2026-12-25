@@ -750,6 +750,48 @@
 			}
 		},
 		{
+			"card": "loner",
+			"says": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"scene": {
+				"face": "loner",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"loner",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 4
+			}
+		},
+		{
+			"card": "junkie",
+			"name": "Cheap Habit ability text",
+			"says": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
+			"scene": {
+				"face": "junkie",
+				"hand": [
+					"shield"
+				],
+				"face_hp": 5,
+				"face_atk": 6
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 5,
+				"face_atk": 6
+			}
+		},
+		{
 			"card": "admirer",
 			"says": "When you Spin me, I Heal you to full and then Gain that much Attack.",
 			"scene": {
@@ -822,6 +864,60 @@
 				"face_atk": 5
 			},
 			"todo": "Fairweather On Spin +2 / Lose HP -3 / Silence / Undo — scripts/dev/fairweather_selftest.gd"
+		},
+		{
+			"card": "bookworm",
+			"says": "I lose 1 HP each time you Discard an Item.",
+			"scene": {
+				"face": "bookworm",
+				"hand": [
+					"shield",
+					"dagger"
+				],
+				"hp": 6,
+				"wheel": [
+					"bookworm",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 12,
+				"face_atk": 5
+			},
+			"todo": "Paper Cut Discard HP / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
+		},
+		{
+			"card": "powder_keg",
+			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"scene": {
+				"face": "powder_keg",
+				"hand": [
+					"longbow"
+				],
+				"hp": 6,
+				"wheel": [
+					"powder_keg",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [
+				{
+					"atk": 5
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"face_atk": 5
+			}
 		}
 	],
 	"doc": [
