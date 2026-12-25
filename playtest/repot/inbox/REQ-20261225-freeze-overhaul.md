@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-freeze-overhaul
-status: open
+status: done
 branch: cursor/freeze-overhaul-ce24
 created: 2026-12-25
 entry: cabin_main

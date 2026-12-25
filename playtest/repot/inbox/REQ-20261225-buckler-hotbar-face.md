@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-buckler-hotbar-face
-status: open
+status: done
 priority: normal
 tip_sha: 709d55c6e
 branch: playtest/latest

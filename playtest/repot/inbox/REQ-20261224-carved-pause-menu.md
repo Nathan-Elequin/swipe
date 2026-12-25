@@ -1,6 +1,6 @@
 ---
 id: REQ-20261224-carved-pause-menu
-status: open
+status: done
 priority: high
 branch: cursor/carved-pause-menu-096f
 tip_sha: 0af4135b9
