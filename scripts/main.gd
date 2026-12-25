@@ -327,6 +327,7 @@ const ITEM_OPS := {
 	"bounty": {"kind": "bounty"},
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
+	"croc_duster": {"kind": "croc_duster"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
 	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
@@ -1646,6 +1647,7 @@ func _load_textures() -> void:
 		"sling": _tex("res://assets/icons/swords.svg"),
 		"spinning_top": _tex("res://assets/icons/rotate.svg"),
 		"venom_veins": _tex("res://assets/icons/droplet.svg"),
+		"croc_duster": _tex("res://assets/icons/droplet.svg"),
 		"kiss_of_death": _tex("res://assets/icons/skull.svg"),
 	}
 	tex_special = {
@@ -18607,7 +18609,7 @@ func _use_item(uid: int) -> void:
 	pending_mark.clear()
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
-	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins":
+	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster":
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		if _shroud_blocks_undo:
@@ -20074,6 +20076,11 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play("error", -10.0)
 			return
 		"venom_veins":
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
+		"croc_duster":
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 			if sfx:
 				sfx.play("error", -10.0)
@@ -26111,6 +26118,37 @@ func _captain_wheel_on_left_step() -> void:
 			sfx.play_event(&"blk.gain", {"n": 2})
 
 
+func _croc_duster_on_move_step(leave: int) -> void:
+	## Every wheel Move (_shift_facing step) Poisons the living Enemy left behind.
+	## Spin and Flee do not call this. Each non-Frozen copy adds Poison 2 (stacks).
+	if leave < 0 or leave >= wheel.size():
+		return
+	var left: Dictionary = wheel[leave]
+	if str(left.get("kind", "monster")) == "item":
+		return
+	if str(left.get("card_id", "")).strip_edges() == "":
+		return
+	if int(left.get("hp", 0)) <= 0:
+		return
+	var dose := 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "croc_duster":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if bool(it.get("petrified", false)) or _item_stoned(it):
+			continue
+		dose += 2
+	if dose <= 0:
+		return
+	_add_monster_poison(leave, dose)
+	_log("on_item_use", "Croc Duster → Poison +%d" % dose)
+	if sfx:
+		sfx.play_event(&"status.poison")
+
+
 func _anchor_on_move_step() -> void:
 	## Every wheel Move (_shift_facing step) Petrifies Anchor, and turning Petrified is
 	## what grows it: a Move while it is already Petrified adds nothing.
@@ -31330,7 +31368,7 @@ func _harpy_counts_item_use(it: Dictionary) -> bool:
 	if not _harpy_player_click and not _oligarch_forcing:
 		return false
 	match str(it.get("card_id", "")):
-		"big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins":
+		"big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins", "croc_duster":
 			return false
 	return true
 
@@ -39894,6 +39932,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("silence"), _fg("text", "Keep")]]
 		"venom_veins":
 			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "random")]]
+		"croc_duster":
+			## Move step: Poison 2 on the Enemy left behind.
+			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("drop", "2")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":
@@ -40639,6 +40680,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = false
 		"venom_veins":
+			out["kind"] = "PASSIVE"
+			out["n"] = 0
+			out["number"] = ""
+			out["note"] = ""
+			out["can_use"] = false
+		"croc_duster":
 			out["kind"] = "PASSIVE"
 			out["n"] = 0
 			out["number"] = ""
@@ -42273,7 +42320,7 @@ func _value_bb(word: String, n: String, hex: String) -> String:
 
 
 func _kind_always_unplayable(kind: String) -> bool:
-	return kind == "passive" or kind == "hex" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins"
+	return kind == "passive" or kind == "hex" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster"
 
 
 func _strip_unplayable_lead(s: String) -> String:
@@ -42925,6 +42972,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no Neighbor you can Nope."
 		"venom_veins":
+			out["value"] = ""
+			out["body"] = str(it.get("ability", ""))
+		"croc_duster":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
 		_:
@@ -46775,6 +46825,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	await _headstrong_on_face(dest)
 	if dir == 1:
 		await _captain_wheel_on_left_step()
+	_croc_duster_on_move_step(leave)
 	await _anchor_on_move_step()
 	return true
 
