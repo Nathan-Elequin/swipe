@@ -28,7 +28,10 @@
         "shambling_mound",
         "ice_queen",
         "snitch",
+        "snowball",
         "wallflower",
+        "oddjob",
+        "fairweather",
         "gargoyle",
         "harpy",
         "shark",
@@ -69,7 +72,10 @@
         "fairy",
         "sandbag",
         "pincushion",
+        "powder_keg",
         "admirer",
+        "magneton",
+        "bookworm",
         "scorpion",
         "wraith",
         "cloud_of_daggers",
@@ -119,7 +125,8 @@
         "lich",
         "gelatinous_cube",
         "cowardly_king",
-        "prism"
+        "prism",
+        "crystal_warden"
       ]
     },
     "b5": {

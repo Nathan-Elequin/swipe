@@ -161,8 +161,11 @@
 		"poison_frog",
 		"sandbag",
 		"pincushion",
+		"powder_keg",
 		"loner",
 		"admirer",
+		"magneton",
+		"bookworm",
 		"scaredcrow",
 		"scorpion",
 		"oligarch",
@@ -174,12 +177,16 @@
 		"collector",
 		"minotaur",
 		"snitch",
+		"snowball",
 		"wallflower",
+		"oddjob",
+		"fairweather",
 		"lurker",
 		"bounty_hunter",
 		"blood_diamond",
 		"brainiac",
-		"ice_queen"
+		"ice_queen",
+		"crystal_warden"
 	],
 	"notes": "Full roster minus retired/hidden rows (Dagger, Bandana, old Helmet, 3-Seeker) and Cursed Scroll. Commander + Lich apply last. 3-Seeker stays out until it has its own wheel breathe and facing art."
 }

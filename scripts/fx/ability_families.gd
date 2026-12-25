@@ -46,13 +46,16 @@ const MONSTER_FAMILY := {
 	"harpy": "strike", "kobold_trapper": "strike", "cloud_of_daggers": "strike",
 	"hydra": "strike", "shambling_mound": "strike", "shark": "strike",
 	"huntsman": "strike", "collector": "strike", "bear_trap": "strike",
+	"powder_keg": "strike",
+	"bookworm": "strike",
 	# grow: its Attack or HP goes up, down, or copies something
 	"shadow_puppet": "grow", "skeleton": "grow", "living_armor": "grow", "ogre": "grow", "ohhhhhgr": "grow",
 	"vampire": "grow", "berserker": "grow", "dire_wolf": "grow", "bandit": "grow",
 	"slime_boss": "grow", "wraith": "grow", "spider_queen": "grow", "wick": "grow",
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
-	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "loner": "grow",
+	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "snowball": "grow", "loner": "grow",
 	"wallflower": "grow",
+	"fairweather": "grow",
 	# heal: something gains HP
 	"cleric": "heal", "martyr": "heal", "fairy": "heal", "druid": "heal",
 	"damsel_in_distress": "heal", "leech_league": "heal", "clockwork_knight": "heal",
@@ -60,8 +63,9 @@ const MONSTER_FAMILY := {
 	# poison: Poison is handed out
 	"plague_doctor": "poison", "poison_frog": "poison", "fungal_colony": "poison",
 	"glass_asp": "poison", "scorpion": "poison", "speed_demon": "poison",
-	# stone: your items are Petrified
+	# stone: your items are Petrified / Frozen
 	"gargoyle": "stone", "basilisk": "stone", "junkie": "stone", "ice_queen": "stone",
+	"crystal_warden": "stone",
 	# fire: the fire creatures
 	"dragon": "fire", "phoenix": "fire",
 	# flee: a monster leaves the face of the wheel, or sends you off it
@@ -77,8 +81,10 @@ const MONSTER_FAMILY := {
 	# shield: changes how hits land on it
 	"goblin": "shield", "lich": "shield", "hollow": "shield", "bodyguard": "shield",
 	"prism": "shield", "eel": "shield", "blood_diamond": "shield", "brick": "shield",
+	"oddjob": "shield",
 	# move: moves you or the wheel
 	"imp": "move", "quicksand_crab": "move", "phantom": "move", "three_seeker": "move",
+	"magneton": "move",
 	# plain: the first lesson's monsters, no ability
 	"wizard": "plain", "golem": "plain",
 }

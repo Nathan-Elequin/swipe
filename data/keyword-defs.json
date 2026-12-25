@@ -137,6 +137,12 @@
     "player_show": true,
     "category": "monsters"
   },
+  "freeze": {
+    "title": "Freeze",
+    "body": "Unplayable until your next Spin.",
+    "player_show": true,
+    "category": "monsters"
+  },
   "curse": {
     "title": "Curse",
     "body": "Negative Item; Cannot be willingly discarded.",
