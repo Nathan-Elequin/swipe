@@ -750,6 +750,48 @@
 			}
 		},
 		{
+			"card": "loner",
+			"says": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"scene": {
+				"face": "loner",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"loner",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 4
+			}
+		},
+		{
+			"card": "junkie",
+			"name": "Cheap Habit ability text",
+			"says": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
+			"scene": {
+				"face": "junkie",
+				"hand": [
+					"shield"
+				],
+				"face_hp": 5,
+				"face_atk": 6
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 5,
+				"face_atk": 6
+			}
+		},
+		{
 			"card": "admirer",
 			"says": "When you Spin me, I Heal you to full and then Gain that much Attack.",
 			"scene": {

@@ -3329,7 +3329,7 @@
 				"log_hint",
 				"review_note"
 			],
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-25",
 			"name": "Junkie"
 		},
 		"monster:kobold_trapper": {
@@ -4323,6 +4323,31 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"monster:loner": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Loner"
 		},
 		"monster:admirer": {
 			"fields": [

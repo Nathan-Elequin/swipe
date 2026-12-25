@@ -6258,7 +6258,7 @@
 		"flee": "If you are facing them, Spin the wheel at random.",
 		"gaze": "Marks up to three Items. Using one Petrifies the others while the Basilisk remains.",
 		"hex": "Unplayable. −1 each Spin. At 0, Defeat the landed enemy.",
-		"junkie": "When you Use a Common Item, Keep it and Petrify all non-Common Items.",
+		"junkie": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
 		"keep": "This item stays in your hand after you use it.",
 		"kill": "Reduce HP to 0 with ATK damage.",
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
@@ -6774,6 +6774,70 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 1,
+			"type": "M"
+		},
+		{
+			"ability": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"atk": {
+				"base": 16
+			},
+			"atk_base": 16,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Loner",
+			"card_color": "",
+			"count": 1,
+			"defined": "Living monsters currently on the wheel, including Loner himself. Bagged, Fled, or Defeated do not count. HP max = 2 + N; Attack = max(0, 16 - 2*N). Dynamic: whenever living count changes (spawn, defeat, Bag, flee, summon, undo), recalculate. When N drops: clamp current HP to new max only (never subtract HP or kill Loner because another died). When N rises: raise hp_max and current hp by +delta. Silence/Nope freezes current HP, max HP, and Attack. Undo restores exact prior HP/max/Attack. External Attack mods (Net atk_mod) stack on top of Loner's innate Attack.",
+			"exceptions": "Pool 3 Ashen Crypt Elite. Additive 9th Pool 3 Elite. Design traits Always / living count. Pixel art wired 2026-12-25.",
+			"explainer": "Each living Monster on the wheel (including me) gives me +1 max HP and -2 Attack. When one leaves, my max HP drops and my current HP only clamps to the new max — Silence freezes my numbers.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "On wheel sync (_paint_loner_wheel): count living (hp>0) monsters including self. If silenced/noped: skip (freeze). Else adjust from loner_living_n: first paint full 2+N; N up → +delta hp and hp_max; N down → hp_max += delta, hp = min(hp, hp_max). Attack = max(0, 16-2N) + sticky bonuses; atk_mod applied later by _apply_atk_mods.",
+			"hp": {
+				"base": 2
+			},
+			"hp_base": 2,
+			"hp_formula": "",
+			"id": "loner",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Always: +1 HP / -2 Attack per living Monster",
+			"mode_pool": "all",
+			"name": "Loner",
+			"notes": "Pool 3 Ashen Crypt Elite. Additive 9th Pool 3 Elite. Locked 2026-12-25 Nathan. Pixel art pack wired.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Always: +1 max HP and -2 Attack for each living Monster on the wheel (including me)",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
 			"type": "M"
 		},
 		{
@@ -8360,7 +8424,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Use a Common Item, Keep it and Petrify all non-Common Items.",
+			"ability": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
 			"atk": {
 				"base": 6
 			},
@@ -8370,22 +8434,22 @@
 			"call_name": "Cheap Habit",
 			"card_color": "auto",
 			"count": 1,
-			"defined": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept exactly like Breastplate / Throwing Knife Keep (keep_after, once per Spin). Stamp Keep at use resolve so a Common that Defeats me is still Kept. Track last Common Used for the dungeon (Echo copies count; Discards and Bag of Holding do not; fight-ending Uses still count). After a Common is Used, each Junkie marks one hotbar Item at random (prefer distinct marks). On every Spin while alive anywhere (not facing-only), right after Beggar, replace the marked Item in place with a fresh copy of that last Common (new uid, counters reset), then re-mark. No Common Used yet: no mark and no transform. Multiple Junkies share last Common; each marks and transforms its own. Silence clears the mark.",
-			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt. Mark is uniform among all hotbar items once a Common has been Used.",
-			"explainer": "Use a Common: Keep it. Petrify everything else until the next Spin.",
+			"defined": "While Junkie is alive anywhere on the wheel and not silenced: when you Discard a Common Item (pack_tier 1, including Common Shards; not Curses), Gain a copy using the same insert path as Recycler. If a Common Defeats Junkie, Junkie dies before that card is Discarded, so Cheap Habit is off and you do not get the copy. Over-10 forced discard (hand cap only): you may not choose Common Items (telegraphed like Curses). If the hand has only Commons and Curses, the item gain aborts cleanly. Silence turns both halves off. Undo restores hand state.",
+			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt. Slay-before-discard: no copy when the Common Defeats Junkie.",
+			"explainer": "Discard a Common: Gain a copy. Over 10: you cannot toss Commons.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "While I am alive anywhere on the wheel and not silenced, every Common (tier 1) Item you Use is Kept (keep_after). A Common that Defeats me is still Kept. Echo and Bag of Holding are not Commons. After that Use, every non-Common in hand (including curses) is Petrified until the next Spin (clears with other petrify). No transform marks. Silence turns the aura off.",
+			"flow": "While Junkie is alive anywhere on the wheel and not silenced: when you Discard a Common Item (pack_tier 1, including Common Shards; not Curses), Gain a copy using the same insert path as Recycler. If a Common Defeats Junkie, Junkie dies before that card is Discarded, so Cheap Habit is off and you do not get the copy. Over-10 forced discard (hand cap only): you may not choose Common Items (telegraphed like Curses). If the hand has only Commons and Curses, the item gain aborts cleanly. Silence turns both halves off. Undo restores hand state.",
 			"hp": {
 				"base": 5
 			},
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "junkie",
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-25",
 			"locked_fields": [
 				"tier",
 				"count",
@@ -8407,16 +8471,16 @@
 				"log_hint",
 				"review_note"
 			],
-			"log_hint": "Use Common: Keep it. Petrify the rest until Spin.",
+			"log_hint": "Discard Common: copy it. Over-10 toss: Commons locked.",
 			"mode_pool": "all",
 			"name": "Junkie",
-			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Petrify uses existing Spin clear. No transform.",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Keep live 6 Attack / 5 HP. Copy = Recycler `_recycle_insert_copy`. Forced discard = over-10 only.",
 			"ops": {},
 			"poc": false,
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Use a Common: Keep it, Petrify the rest.",
+			"reminder": "Discard Commons → copy. Over 10: Commons locked.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
