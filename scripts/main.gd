@@ -381,6 +381,7 @@ const MONSTER_SPECIAL := {
 	"bounty_hunter": {"id": "gift_bounty"},
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
+	"pincushion": {"id": "stick_up"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1534,6 +1535,7 @@ func _load_textures() -> void:
 		"oligarch": _tex("res://assets/icons/layers.svg"),
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
+		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -16400,6 +16402,8 @@ func _on_spin() -> void:
 			await _petrify_best_atk()
 		if str(m.get("card_id", "")) == "ice_queen":
 			await _blizzard_petrify_attacks()
+		if str(m.get("card_id", "")) == "pincushion":
+			await _apply_pincushion_on_spin()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -31584,6 +31588,58 @@ func _item_atk_score(it: Dictionary) -> int:
 			return _atk_with_head(best)
 		return _atk_with_head(int(_item_view(it).get("n", 0)))
 	return -1
+
+
+## Pincushion Stick Up only: house Attack-Item score plus Bola as Attack 3.
+## Do not fold Bola into `_item_atk_score` — Gargoyle / Bandit keep the old callers.
+func _pincushion_item_atk_score(it: Dictionary) -> int:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return -1
+	if _item_stoned(it) or bool(it.get("spent", false)):
+		return -1
+	var ops: Dictionary = _ops_of(it)
+	var kind: String = str(ops.get("kind", ""))
+	if kind == "bola" or str(it.get("card_id", "")) == "bola":
+		return _atk_with_head(int(ops.get("n", 3)))
+	return _item_atk_score(it)
+
+
+func _pincushion_best_attack_item() -> int:
+	var best: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var sc: int = _pincushion_item_atk_score(it)
+		if sc > best:
+			best = sc
+	return best
+
+
+## Stick Up: real Spin onto Pincushion raises current + max HP by strongest Attack Item.
+func _apply_pincushion_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "pincushion":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if _is_silenced(m):
+		return
+	var best_atk: int = _pincushion_best_attack_item()
+	if best_atk <= 0:
+		## Quiet — matching Brainiac when there is nothing to measure.
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	await _announce_slice(facing_index, _slice_hp_pos(facing_index))
+	_sfx_ability("pincushion")
+	_log("on_spin", "Stick Up  →  +%s HP" % best_atk)
+	await _heal_monster(facing_index, best_atk, true, _hub_hp_pos())
+	_sync_wheel_stats()
+	_walker_busy = false
+	_refresh()
 
 
 func _petrify_best_atk() -> void:

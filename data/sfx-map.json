@@ -647,6 +647,9 @@
       },
       "living_armor": {
         "ability": "mon.ability.living_armor"
+      },
+      "pincushion": {
+        "ability": "mon.ability.pincushion"
       }
     },
     "special_id": {
@@ -1018,6 +1021,12 @@
       },
       "harmaments": {
         "ability": "mon.ability.living_armor"
+      },
+      "stick_up": {
+        "ability": "mon.ability.pincushion"
+      },
+      "pincushion": {
+        "ability": "mon.ability.pincushion"
       }
     },
     "ops_kind": {
@@ -9040,6 +9049,19 @@
       "max_voices": 2,
       "priority": 1,
       "doc": "Goal picker hover"
+    },
+    "mon.ability.pincushion": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Stick Up audio ships."
     }
   },
   "radio": {
