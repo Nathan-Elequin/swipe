@@ -2,6 +2,8 @@
 id: REQ-20261224-combat-outer-chrome
 status: open
 priority: high
+pr: 947
+tip_sha: 7604f794e
 branch: cursor/combat-outer-chrome-75eb
 created: 2026-12-25T03:50:00Z
 created_by: cursor-cloud
