@@ -541,6 +541,27 @@
 			}
 		},
 		{
+			"card": "croc_duster",
+			"name": "Unplayable Move Poison passive",
+			"says": "Unplayable. When you Move, Poison 2 to the Enemy you left behind.",
+			"scene": {
+				"hand": [
+					"croc_duster"
+				],
+				"blk": 0,
+				"hp": 6
+			},
+			"do": [
+				{
+					"use": "croc_duster"
+				}
+			],
+			"expect": {
+				"has": "croc_duster",
+				"hand_size": 1
+			}
+		},
+		{
 			"card": "shrapnel_gun",
 			"says": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, dealing damage equal to its Block. Then Draw 1 Item.",
 			"scene": {

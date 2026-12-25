@@ -213,11 +213,24 @@ func _init() -> void:
 	## 14) Kiss of Death / Venom Veins mill membership + combat hooks (runtime, not flags.dev).
 	failed = _check(failed, "runtime_has_kiss_of_death", _runtime_has_item("kiss_of_death")) or failed
 	failed = _check(failed, "runtime_has_venom_veins", _runtime_has_item("venom_veins")) or failed
+	failed = _check(failed, "runtime_has_croc_duster", _runtime_has_item("croc_duster")) or failed
 	failed = _check(failed, "kiss_flags_dev_clear", not _catalog_item_flag("kiss_of_death", "dev")) or failed
 	failed = _check(failed, "venom_flags_dev_clear", not _catalog_item_flag("venom_veins", "dev")) or failed
+	failed = _check(failed, "croc_flags_dev_clear", not _catalog_item_flag("croc_duster", "dev")) or failed
 	failed = _check(failed, "kiss_ops_wired", _source_contains("res://scripts/main.gd", "\"kiss_of_death\":")) or failed
 	failed = _check(failed, "kiss_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_kiss_of_death_mark")) or failed
 	failed = _check(failed, "venom_on_spin_hook", _source_has_func("res://scripts/main.gd", "_apply_venom_veins_on_spin")) or failed
+	failed = _check(failed, "croc_on_move_hook", _source_has_func("res://scripts/main.gd", "_croc_duster_on_move_step")) or failed
+	failed = _check(
+		failed,
+		"croc_move_poison_left_behind",
+		_source_func_calls("res://scripts/main.gd", "_shift_facing", "_croc_duster_on_move_step")
+		and _source_func_calls("res://scripts/main.gd", "_croc_duster_on_move_step", "_add_monster_poison")
+		and _catalog_item_ops_kind("croc_duster", "croc_duster")
+		and _catalog_item_ability_contains("croc_duster", "Poison 2")
+		and _catalog_item_explainer_contains("croc_duster", "Poison 2")
+		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/croc_duster_selftest.gd")')
+	) or failed
 	failed = _check(
 		failed,
 		"venom_passive_random_poison",
