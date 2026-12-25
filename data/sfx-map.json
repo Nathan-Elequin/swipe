@@ -653,6 +653,9 @@
       },
       "loner": {
         "ability": "mon.ability.loner"
+      },
+      "wallflower": {
+        "ability": "mon.ability.wallflower"
       }
     },
     "special_id": {
@@ -1033,6 +1036,12 @@
       },
       "loner": {
         "ability": "mon.ability.loner"
+      },
+      "bashful": {
+        "ability": "mon.ability.wallflower"
+      },
+      "wallflower": {
+        "ability": "mon.ability.wallflower"
       }
     },
     "ops_kind": {
@@ -9081,6 +9090,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Loner audio ships."
+    },
+    "mon.ability.wallflower": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
     }
   },
   "radio": {

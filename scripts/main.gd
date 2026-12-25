@@ -383,6 +383,7 @@ const MONSTER_SPECIAL := {
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
 	"loner": {"id": "loner"},
+	"wallflower": {"id": "bashful"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1538,6 +1539,7 @@ func _load_textures() -> void:
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
+		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -10966,6 +10968,7 @@ func _make_monster(id: String) -> Dictionary:
 		"minotaur_bonus": 0,
 		"snitch_bonus": 0,
 		"scaredcrow_bonus": 0,
+		"wallflower_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"cube_entered": false,
@@ -11302,7 +11305,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -16484,6 +16487,9 @@ func _on_spin() -> void:
 	if phase == "fighting":
 		await _pause_between_on_spin_sources()
 		await _apply_lurker_on_spin()
+	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
+	if phase == "fighting":
+		await _apply_wallflower_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -31706,6 +31712,64 @@ func _apply_pincushion_on_spin() -> void:
 	_log("on_spin", "Stick Up  →  +%s HP" % best_atk)
 	await _heal_monster(facing_index, best_atk, true, _hub_hp_pos())
 	_sync_wheel_stats()
+	_walker_busy = false
+	_refresh()
+
+
+## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
+## Silence freezes Attack (neither gain nor reset). Move never calls this.
+func _apply_wallflower_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "wallflower":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var wf_rep: int = 0
+	for si in seats:
+		var idx: int = int(si)
+		var onto_self: bool = idx == facing_index
+		var atk_before: int = int(wheel[idx].get("atk", 0))
+		var ds: float = JUICE.repeat_dur_scale(wf_rep)
+		var dest: Vector2 = _slice_atk_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("wallflower")
+		if onto_self:
+			## Reset to printed 2 — clears Bashful stacks and Net atk_mod / zero.
+			wheel[idx]["wallflower_bonus"] = 0
+			wheel[idx]["atk_mod"] = 0
+			wheel[idx]["atk_zeroed"] = false
+			wheel[idx]["atk"] = 2
+			wheel[idx]["atk_innate"] = 2
+			_log("on_spin", "Bashful  →  Attack 2")
+		else:
+			wheel[idx]["wallflower_bonus"] = int(wheel[idx].get("wallflower_bonus", 0)) + 2
+			if bool(wheel[idx].get("spin_locked", false)):
+				wheel[idx]["atk"] = int(wheel[idx].get("atk", 0)) + 2
+				if wheel[idx].has("atk_innate"):
+					wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
+				else:
+					wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
+			_log("on_spin", "Bashful  →  +2 Attack")
+		_sfx_ability("wallflower")
+		_sync_wheel_stats()
+		var atk_after: int = int(wheel[idx].get("atk", 0))
+		await _play_stat_count(idx, false, atk_before, atk_after, _slice_from(idx))
+		wf_rep += 1
 	_walker_busy = false
 	_refresh()
 
