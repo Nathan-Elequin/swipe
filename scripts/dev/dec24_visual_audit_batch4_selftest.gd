@@ -302,6 +302,22 @@ func _check_victory_postcard() -> void:
 
 func _check_defeat_scorecard() -> void:
 	## defeat_spotlight.gd extends CanvasLayer — no Control.size.
+	## Playtest Goal ring sits on CanvasLayer 220 and draws over the Fight log button
+	## unless that button clears 16+78+12 (see playtest_goal_icon / biome_chain).
+	const GOAL := preload("res://scripts/playtest_goal_icon.gd")
+	var goal_layer := CanvasLayer.new()
+	goal_layer.layer = 220
+	root.add_child(goal_layer)
+	var goal = GOAL.new()
+	goal_layer.add_child(goal)
+	goal.setup()
+	goal.visible = true
+	goal.size = Vector2(78.0, 78.0)
+	goal.layout_corner()
+	## Never assert rects right after add_child — wait for layout/process frames.
+	for _g in 4:
+		await process_frame
+
 	var ui = DEFEAT.new()
 	root.add_child(ui)
 	ui.configure_death_drama(0, "Goblin", "monster", [], null, "goblin")
@@ -319,8 +335,9 @@ func _check_defeat_scorecard() -> void:
 		await process_frame
 	var stamp: Control = ui.find_child("DefeatStamp", true, false) as Control
 	var log_btn: Button = ui.find_child("FightLogButton", true, false) as Button
+	var log_panel: Control = ui.find_child("FightLogPanel", true, false) as Control
 	_check("top-right last-hit stamp visible", stamp != null and stamp.visible)
-	_check("top-left fight-log button visible", log_btn != null and log_btn.visible and ui.visible)
+	_check("fight-log button in tree + visible", log_btn != null and log_btn.is_inside_tree() and log_btn.visible and ui.visible)
 	if stamp != null:
 		_check("stamp inside 1680×1040", stamp.position.x >= 0.0 and stamp.position.y >= 0.0 \
 			and stamp.position.x + stamp.size.x <= VIEW.x + 2.0 \
@@ -328,10 +345,40 @@ func _check_defeat_scorecard() -> void:
 			"pos=%s size=%s" % [stamp.position, stamp.size])
 		_check("stamp sits top-right lane", stamp.position.x >= 1400.0, "x=%s" % stamp.position.x)
 	if log_btn != null:
+		## Layout settled (offer_log + process frames above). Assert clear of goal ring.
 		var br := log_btn.get_global_rect()
+		var gr := goal.get_global_rect()
 		_check("fight-log button inside viewport", br.position.x >= 0.0 and br.end.x <= VIEW.x + 2.0 \
-			and br.position.y >= 0.0 and br.end.y <= VIEW.y + 2.0)
-		_check("fight-log button top-left", br.position.x <= 80.0 and br.position.y <= 80.0)
+			and br.position.y >= 0.0 and br.end.y <= VIEW.y + 2.0,
+			"btn=%s" % br)
+		_check("fight-log button clear of Playtest Goal ring", not br.intersects(gr),
+			"btn=%s goal=%s" % [br, gr])
+		_check("fight-log button starts at/after goal clear lane", br.position.x >= 106.0 - 1.0,
+			"x=%s" % br.position.x)
+		## Open ("Fight log") and closed-label ("Hide log") share the same rect — toggle both.
+		if ui.has_method("log_view") and ui.log_view() != null and ui.log_view().has_method("toggle"):
+			ui.log_view().toggle()
+			for _k in 3:
+				await process_frame
+			var br_open := log_btn.get_global_rect()
+			_check("open fight-log button clear of goal ring", not br_open.intersects(gr),
+				"btn=%s goal=%s" % [br_open, gr])
+			_check("open fight-log button inside viewport", br_open.position.x >= 0.0 \
+				and br_open.end.x <= VIEW.x + 2.0 and br_open.position.y >= 0.0 \
+				and br_open.end.y <= VIEW.y + 2.0)
+			if log_panel != null:
+				var pr := log_panel.get_global_rect()
+				_check("fight-log panel clear of goal ring", not pr.intersects(gr),
+					"panel=%s goal=%s" % [pr, gr])
+				_check("fight-log panel inside viewport", pr.position.x >= 0.0 \
+					and pr.end.x <= VIEW.x + 2.0 and pr.position.y >= 0.0 \
+					and pr.end.y <= VIEW.y + 2.0)
+			ui.log_view().toggle()
+			for _m in 2:
+				await process_frame
+			var br_closed := log_btn.get_global_rect()
+			_check("closed fight-log button clear of goal ring", not br_closed.intersects(gr),
+				"btn=%s goal=%s" % [br_closed, gr])
 	## Zero overlap stamp vs wax seal.
 	if ui.has_method("stamp_rect") and ui.has_method("wax_seal_rect"):
 		var sr: Rect2 = ui.stamp_rect()
@@ -343,6 +390,7 @@ func _check_defeat_scorecard() -> void:
 			_check("stamp clear of scorecard interior seal band", not sr.intersects(wr))
 			_check("scorecard on screen", cr.size.x > 100.0)
 	ui.queue_free()
+	goal_layer.queue_free()
 	await process_frame
 
 
