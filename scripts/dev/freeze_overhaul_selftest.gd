@@ -112,11 +112,14 @@ func _check_player_facing_copy() -> bool:
 		if typeof(m) != TYPE_DICTIONARY:
 			continue
 		var id: String = str(m.get("id", ""))
+		## Junkie Cheap Habit rework (2026-12-25) no longer Freezes — only check no Petrify prose.
 		if id not in ["gargoyle", "ice_queen", "junkie", "oligarch", "basilisk"]:
 			continue
 		var abl: String = str(m.get("ability", ""))
-		bad = _check("%s_ability_Freeze" % id, abl.find("Freeze") >= 0 or abl.find("Frozen") >= 0) or bad
 		bad = _check("%s_ability_no_Petrify" % id, abl.find("Petrif") < 0) or bad
+		if id == "junkie":
+			continue
+		bad = _check("%s_ability_Freeze" % id, abl.find("Freeze") >= 0 or abl.find("Frozen") >= 0) or bad
 		if id == "gargoyle":
 			bad = _check("gargoyle_call_name", str(m.get("call_name", "")) == "Freeze") or bad
 	for it in cat.get("items", []):
