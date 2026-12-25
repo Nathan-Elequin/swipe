@@ -53,7 +53,7 @@ const MONSTER_FAMILY := {
 	"vampire": "grow", "berserker": "grow", "dire_wolf": "grow", "bandit": "grow",
 	"slime_boss": "grow", "wraith": "grow", "spider_queen": "grow", "wick": "grow",
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
-	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "loner": "grow",
+	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "snowball": "grow", "loner": "grow",
 	"wallflower": "grow",
 	"fairweather": "grow",
 	# heal: something gains HP

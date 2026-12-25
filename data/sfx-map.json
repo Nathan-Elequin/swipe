@@ -666,6 +666,9 @@
       "bookworm": {
         "ability": "mon.ability.bookworm"
       },
+      "snowball": {
+        "ability": "mon.ability.snowball"
+      },
       "fairweather": {
         "ability": "mon.ability.fairweather"
       }
@@ -1072,6 +1075,12 @@
       },
       "paper_cut": {
         "ability": "mon.ability.bookworm"
+      },
+      "slow_roller": {
+        "ability": "mon.ability.snowball"
+      },
+      "snowball": {
+        "ability": "mon.ability.snowball"
       },
       "fairweather": {
         "ability": "mon.ability.fairweather"
@@ -9175,6 +9184,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Paper Cut audio ships."
+    },
+    "mon.ability.snowball": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Slow Roller audio ships."
     },
     "mon.ability.fairweather": {
       "files": [
