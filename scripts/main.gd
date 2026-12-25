@@ -571,6 +571,9 @@ var _item_pulses: Array = []
 var _blk_shown: int = -1
 var _ghost_blk: int = -1
 var _inspect_pinned: bool = false
+## Dec 24 audit: hover inspect must not stack a second Goblin plate under the right callout.
+## While fly_tip shows a monster hover plate, suppress face_box so only one inspect renders.
+var _hover_hides_face: bool = false
 
 var tex_heart: Texture2D
 var tex_sword: Texture2D
@@ -42211,6 +42214,17 @@ func _idle_inspect() -> void:
 		return
 	if fly_tip:
 		fly_tip.hide_plate()
+	## Restore the facing callout once the hover plate is gone.
+	if _hover_hides_face:
+		_hover_hides_face = false
+		_refresh_face()
+
+
+func _suppress_face_for_hover_inspect() -> void:
+	## One clean inspect callout only — hide the right-hand facing plate while fly_tip is up.
+	_hover_hides_face = true
+	if face_box != null and face_box.visible:
+		face_box.hide_plate()
 
 
 func _fill_inspect_from_slice(index: int) -> void:
@@ -42233,6 +42247,7 @@ func _fill_inspect_from_slice(index: int) -> void:
 		return
 	var s: Dictionary = wheel[index]
 	if str(s.get("kind", "")) == "monster" and _monster_shrouded(s):
+		_suppress_face_for_hover_inspect()
 		fly_tip.show_text("?", MONSTER_STATES.line("shrouded"))
 		_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
 		return
@@ -42253,6 +42268,7 @@ func _fill_inspect_from_slice(index: int) -> void:
 			port = art.monster_still(mid)
 		else:
 			port = frames[0]
+	_suppress_face_for_hover_inspect()
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", str(s.get("card_id", "")), _monster_plate_look(s, rule))
 	_place_fly(null, wheel_view.slice_portrait_global(index) if wheel_view else Vector2.INF)
 	_tip_monster_key = _monster_tip_key(s)
@@ -42295,6 +42311,7 @@ func _fill_inspect_from_hanging_arriver() -> void:
 	elif wheel_view != null and index >= 0 and wheel_view.has_method("slice_portrait_global"):
 		at = wheel_view.slice_portrait_global(index)
 	if _index_beside_active_phantom(index):
+		_suppress_face_for_hover_inspect()
 		fly_tip.show_text("?", "")
 		_place_fly(null, at)
 		return
@@ -42309,6 +42326,7 @@ func _fill_inspect_from_hanging_arriver() -> void:
 			port = art.monster_still(nid)
 		else:
 			port = frames[0]
+	_suppress_face_for_hover_inspect()
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", nid, _monster_plate_look(s, rule))
 	_place_fly(null, at)
 
@@ -43993,11 +44011,13 @@ func _set_cue(_t: String) -> void:
 
 func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side: float) -> Dictionary:
 	## Option A — floating side-by-side relic slabs. Never move or resize the wheel.
-	## Hard clearance: do not cover the wheel, the dungeon deck, or the hotbar.
+	## Dec 24 audit: never cover the Combat Log / top-left Log+? buttons. Prefer the
+	## clean right-side / center-clear lane over the left log gutter.
 	var out := {"x": wheel_x, "side": wheel_side}
 	if delve_draft_ui == null or not delve_draft_ui.visible:
 		return out
 	delve_draft_ui.scale = Vector2.ONE
+	delve_draft_ui.modulate = Color.WHITE
 	delve_draft_ui.reset_size()
 	var dmin: Vector2 = delve_draft_ui.get_combined_minimum_size()
 	## Compact relic pair (~200+200+gap) — no longer reserve a 508-wide dock that shoved the wheel.
@@ -44019,41 +44039,57 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 		var hb_g: Rect2 = hotbar_box.get_global_rect()
 		var pf_g2: Vector2 = play_field.global_position if play_field != null else Vector2.ZERO
 		hot_top = minf(hot_top, hb_g.position.y - pf_g2.y - clear)
-	## Tutorial Nib stays on the right — keep picks on the left of the wheel.
+	## Combat log + top-left Log / ? are hard avoids (Dec 24 screens 20–21).
+	var log_r := Rect2()
+	var log_btn_r := Rect2()
+	var rules_btn_r := Rect2()
+	var pf_origin: Vector2 = play_field.global_position if play_field != null else Vector2.ZERO
+	if log_label != null and log_label.visible and log_label.is_visible_in_tree():
+		var lg: Rect2 = log_label.get_global_rect()
+		log_r = Rect2(lg.position - pf_origin, lg.size)
+	if log_btn != null and log_btn.visible and log_btn.is_visible_in_tree():
+		var lb: Rect2 = log_btn.get_global_rect()
+		log_btn_r = Rect2(lb.position - pf_origin, lb.size)
+	if rules_btn != null and rules_btn.visible and rules_btn.is_visible_in_tree():
+		var rb: Rect2 = rules_btn.get_global_rect()
+		rules_btn_r = Rect2(rb.position - pf_origin, rb.size)
+	## Left gutter starts after the log rail so Pick-2 never parks on the feed.
+	var left_edge: float = margin
+	if log_r.size.x > 1.0:
+		left_edge = maxf(left_edge, log_r.end.x + clear)
+	if log_btn_r.size.x > 1.0:
+		left_edge = maxf(left_edge, log_btn_r.end.x + clear)
+	if rules_btn_r.size.x > 1.0:
+		left_edge = maxf(left_edge, rules_btn_r.end.x + clear)
+	## Tutorial Nib stays on the right — keep picks clear of it.
 	var nib_right: bool = in_tutorial and tut != null and is_instance_valid(tut) and tut.visible
 	var right_limit: float = sz.x - margin
 	if nib_right:
 		var nib_close: float = float(tut.get("nib_close"))
 		var nib_w: float = clampf(sz.x * 0.26, 420.0, sz.x * 0.32) + 80.0 * nib_close + 16.0
 		right_limit = minf(right_limit, maxf(160.0, sz.x - nib_w))
-	## Candidate free bands that do not cover wheel / deck / hotbar.
+	## Candidate free bands that do not cover wheel / deck / hotbar / log.
 	var deck_bottom: float = wheel_y
 	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
 		deck_bottom = maxf(deck_bottom, dungeon_deck_ui.position.y + dungeon_deck_ui.size.y + clear)
 	var below_deck_y: float = deck_bottom
 	var below_deck_h: float = maxf(0.0, hot_top - below_deck_y)
-	var left_w: float = maxf(0.0, wheel_x - margin - clear)
+	var left_w: float = maxf(0.0, wheel_x - left_edge - clear)
 	var right_x: float = wheel_x + wheel_side + clear
 	if dungeon_deck_ui != null and dungeon_deck_ui.visible:
 		right_x = maxf(right_x, dungeon_deck_ui.position.x + dungeon_deck_ui.size.x + clear)
 	var right_w: float = maxf(0.0, right_limit - right_x)
-	## Prefer: (1) left of wheel, (2) right column below deck, (3) scale into best band.
-	var draft_x: float = margin
+	## Center-clear band between log edge and wheel (or between wheel and right limit).
+	var center_x: float = left_edge
+	var center_w: float = maxf(0.0, wheel_x - clear - left_edge)
+	## Prefer: (1) right column below deck, (2) center-clear lane left of wheel but past log,
+	## (3) scale into the largest free band. Never park on the far-left log gutter.
+	var draft_x: float = left_edge
 	var draft_y: float = wheel_y
 	var sc: float = 1.0
 	var placed := false
-	if left_w + 0.5 >= w and (hot_top - wheel_y) + 0.5 >= h * 0.55:
-		## Float in the left free column, vertically centered on the wheel band above the hotbar.
-		sc = 1.0
-		if h > hot_top - wheel_y:
-			sc = clampf((hot_top - wheel_y) / maxf(1.0, h), 0.55, 1.0)
-		var shown_w: float = w * sc
-		var shown_h: float = h * sc
-		draft_x = margin + maxf(0.0, (left_w - shown_w) * 0.5)
-		draft_y = clampf(wheel_y + (wheel_side - shown_h) * 0.35, wheel_y, maxf(wheel_y, hot_top - shown_h))
-		placed = true
-	elif right_w + 0.5 >= w * 0.55 and below_deck_h + 0.5 >= h * 0.55:
-		## Float under the deck badge, still clear of the wheel and hotbar.
+	if right_w + 0.5 >= w * 0.55 and below_deck_h + 0.5 >= h * 0.55:
+		## Float under / beside the deck badge, clear of the wheel and hotbar.
 		sc = 1.0
 		if w > right_w:
 			sc = minf(sc, clampf(right_w / w, 0.55, 1.0))
@@ -44066,28 +44102,42 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 		if draft_y + shown_h2 > hot_top:
 			draft_y = maxf(below_deck_y, hot_top - shown_h2)
 		placed = true
+	elif center_w + 0.5 >= w * 0.55 and (hot_top - wheel_y) + 0.5 >= h * 0.55:
+		## Float in the clear lane between log and wheel (not over the log).
+		sc = 1.0
+		if h > hot_top - wheel_y:
+			sc = clampf((hot_top - wheel_y) / maxf(1.0, h), 0.55, 1.0)
+		if w > center_w:
+			sc = minf(sc, clampf(center_w / w, 0.55, 1.0))
+		var shown_w: float = w * sc
+		var shown_h: float = h * sc
+		draft_x = center_x + maxf(0.0, (center_w - shown_w) * 0.5)
+		draft_y = clampf(wheel_y + (wheel_side - shown_h) * 0.35, wheel_y, maxf(wheel_y, hot_top - shown_h))
+		placed = true
 	if not placed:
-		## Last resort: scale into the largest free rect without covering wheel/deck/hotbar.
-		var band_w: float = maxf(left_w, right_w)
+		## Last resort: scale into the largest free rect without covering wheel/deck/hotbar/log.
+		var band_w: float = maxf(center_w, right_w)
 		var band_h: float = maxf(96.0, hot_top - wheel_y)
 		sc = clampf(minf(band_w / maxf(1.0, w), band_h / maxf(1.0, h)), 0.50, 1.0)
 		var shown_w3: float = w * sc
 		var shown_h3: float = h * sc
-		if left_w >= right_w:
-			draft_x = margin + maxf(0.0, (left_w - shown_w3) * 0.5)
-		else:
+		if right_w >= center_w:
 			draft_x = minf(right_x, right_limit - shown_w3)
+		else:
+			draft_x = center_x + maxf(0.0, (center_w - shown_w3) * 0.5)
 		draft_y = clampf(below_deck_y if below_deck_h >= shown_h3 else wheel_y, margin, maxf(margin, hot_top - shown_h3))
-	## Final clamp: stay on-screen and above the hotbar; never pull the wheel.
+	## Final clamp: stay on-screen, past the log, above the hotbar; never pull the wheel.
 	var shown_w_f: float = w * sc
 	var shown_h_f: float = h * sc
-	draft_x = clampf(draft_x, margin, maxf(margin, right_limit - shown_w_f))
+	draft_x = clampf(draft_x, left_edge, maxf(left_edge, right_limit - shown_w_f))
 	draft_y = clampf(draft_y, margin, maxf(margin, hot_top - shown_h_f))
-	## Soft assert: reject overlap with wheel / deck by shifting into free space if we still kiss them.
+	## Soft assert: reject overlap with wheel / deck / log by shifting into free space.
 	var slab_r := Rect2(Vector2(draft_x, draft_y), Vector2(shown_w_f, shown_h_f))
 	if slab_r.intersects(wheel_r.grow(-2.0)):
-		## Prefer left of wheel if we collided.
-		draft_x = maxf(margin, wheel_x - clear - shown_w_f)
+		## Prefer right of wheel if we collided (keep clear of the log).
+		draft_x = minf(right_limit - shown_w_f, wheel_x + wheel_side + clear)
+		if draft_x < left_edge:
+			draft_x = left_edge
 		slab_r.position = Vector2(draft_x, draft_y)
 	if deck_r.size.x > 1.0 and slab_r.intersects(deck_r.grow(2.0)):
 		draft_y = maxf(draft_y, deck_r.position.y + deck_r.size.y + clear)
@@ -44095,6 +44145,10 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 			sc = clampf((hot_top - draft_y) / maxf(1.0, h), 0.50, sc)
 			shown_w_f = w * sc
 			shown_h_f = h * sc
+		slab_r = Rect2(Vector2(draft_x, draft_y), Vector2(shown_w_f, shown_h_f))
+	if log_r.size.x > 1.0 and slab_r.intersects(log_r.grow(2.0)):
+		draft_x = maxf(draft_x, log_r.end.x + clear)
+		slab_r.position = Vector2(draft_x, draft_y)
 	delve_draft_ui.size = Vector2(w, h)
 	delve_draft_ui.pivot_offset = Vector2.ZERO
 	delve_draft_ui.scale = Vector2(sc, sc)
@@ -44115,7 +44169,7 @@ func _refresh_face() -> void:
 		return
 	if _callout_exiting and phase != "slaying":
 		_end_callout_exit()
-	var show_plate: bool = (phase == "fighting" or phase == "slaying") and facing_index >= 0 and facing_index < wheel.size() and not _choice_covering()
+	var show_plate: bool = (phase == "fighting" or phase == "slaying") and facing_index >= 0 and facing_index < wheel.size() and not _choice_covering() and not _hover_hides_face
 	var pin_golem: bool = _tut_should_hold_golem_exit()
 	if not show_plate:
 		if face_box.visible:
@@ -44298,6 +44352,7 @@ func _fill_inspect_from_deck() -> void:
 	var port: Texture2D = null
 	if art != null:
 		port = art.monster_still(str(s.get("card_id", "")))
+	_suppress_face_for_hover_inspect()
 	fly_tip.show_rule(str(rule["title"]), str(rule["value"]), str(rule["equation"]), body, str(rule.get("warn", "")), port, "monster", str(s.get("card_id", "")), _monster_plate_look(s, rule))
 	var at := Vector2.INF
 	if dungeon_deck_ui != null:
@@ -47101,8 +47156,9 @@ func _place_mode_choice_overlay() -> void:
 	if cid == "throwing_knife" or (rows.size() == 2 and not _is_magnet(it) and cid != "net"):
 		layout = "knife"
 	var icon: Texture2D = _item_icon_tex(it)
-	## FreeSpace avoids: hand row + hub/Resolve/Take + active wheel disk so the
-	## Anchored Tabletop Choice Tray never covers them (wheel layout stays locked).
+	## FreeSpace avoids: hand row + hub/Resolve/Take + active wheel disk + combat log
+	## so the Anchored Tabletop Choice Tray never covers them (wheel layout stays locked).
+	## Dec 24 audit: do NOT prefer far-left (that parked the tray on the Combat Log).
 	var hand: Rect2 = tutorial_hotbar_rect()
 	if hand.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
 		hand = hotbar_panel.get_global_rect()
@@ -47115,6 +47171,12 @@ func _place_mode_choice_overlay() -> void:
 			var hr: Rect2 = (hub_n as Control).get_global_rect()
 			if hr.size.x >= 8.0 and hr.size.y >= 8.0:
 				avoid_rects.append(hr)
+	## Combat log rail + top-left Log / ? — hard avoids (screens 20–21).
+	for chrome_n in [log_label, log_btn, rules_btn]:
+		if chrome_n is Control and is_instance_valid(chrome_n) and (chrome_n as Control).is_visible_in_tree():
+			var cr: Rect2 = (chrome_n as Control).get_global_rect()
+			if cr.size.x >= 8.0 and cr.size.y >= 8.0:
+				avoid_rects.append(cr)
 	var hub := Vector2.ZERO
 	var rim := 0.0
 	var disks: Array = []
@@ -47123,11 +47185,11 @@ func _place_mode_choice_overlay() -> void:
 		rim = wheel_view.rim_radius() * wheel_view.get_global_transform().get_scale().x if wheel_view.has_method("rim_radius") else (minf(wheel_view.size.x, wheel_view.size.y) * 0.5)
 		rim += 10.0
 		disks.append({"c": hub, "r": rim})
-	## The right side is the callout stack; the choice seats on the left of the wheel.
+	## Right callout stack stays clear; tray anchors near the hotbar seat.
 	for r in _callout_stack_rects():
 		avoid_rects.append(r)
 	if "prefer_left" in mode_choice_layer:
-		mode_choice_layer.prefer_left = true
+		mode_choice_layer.prefer_left = false
 	if "prefer_near_anchor" in mode_choice_layer:
 		mode_choice_layer.prefer_near_anchor = true
 	var tier: int = _tier_of(it)

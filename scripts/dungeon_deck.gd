@@ -34,8 +34,9 @@ const PX := 3                                   # screen px per native px
 const CARD := Vector2(96, 132)                  # NATIVE * PX
 ## Top card of the shoe. Wax seal stamps onto the top edge (Batch 5 Option B).
 const CARD_POS := Vector2(4, 10)
-## Visible shoe thickness: step large enough to read, small enough to stay in 148×168.
-const STACK_STEP := Vector2(4, 4)
+## Visible shoe thickness: receding under-card edges must read clearly in combat
+## (Dec 24 audit: 4px looked flat / single-card). Keep footprint inside 148×168.
+const STACK_STEP := Vector2(7, 6)
 # Native-pixel rects on card_front.png (see design/visual/sizes/new-content-batch12-deck.sizes.json).
 const WINDOW_N := Rect2i(7, 7, 18, 17)          # monster window interior
 const LOWER_N := Rect2i(5, 28, 22, 11)          # plain lower third: name + Minion/Elite/Boss plate
@@ -105,7 +106,8 @@ var _padlock_t: float = 0.0
 func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(148, 168)
-	z_index = 8
+	## Above combat log (7) and outer chrome; stays clear of the right callout (14+).
+	z_index = 16
 	mouse_entered.connect(_on_in)
 	mouse_exited.connect(_on_out)
 	gui_input.connect(_on_gui)

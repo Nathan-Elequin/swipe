@@ -17,8 +17,9 @@ const RANK_BOSS := Color("e05050") ## glowing crimson
 const ITEM_GOLD := Color("e8c36a") ## warm gold item capsules
 const PANEL_BG := Color("120f0cb0")
 const PANEL_BG_HOVER := Color("2a2218d0")
-const CAPSULE_BG := Color("1a1410e6")
-const CAPSULE_BG_HOVER := Color("2a2218f0")
+## Capsules stay mostly opaque so sprites + Crimson titles stay scannable (Dec 24).
+const CAPSULE_BG := Color("1a1410f2")
+const CAPSULE_BG_HOVER := Color("2a2218fa")
 
 const TAG := {
 	"on_click": {"hex": "#E8C36A", "tag": "You"},
@@ -83,6 +84,7 @@ func setup() -> void:
 	var bar: VScrollBar = get_v_scroll_bar()
 	if bar != null:
 		bar.value_changed.connect(_on_bar_moved)
+		_dress_scrollbar(bar)
 	_kw_stack = KEYWORD_STACK.new()
 	add_child(_kw_stack)
 	_kw_stack.setup()
@@ -91,6 +93,35 @@ func setup() -> void:
 	tree_exiting.connect(_drop_hint)
 	visibility_changed.connect(_on_shown_again)
 	set_process(false)
+
+
+## Dark-oak / brass scrollbar — never the default gray Godot bar (Dec 24 audit).
+func _dress_scrollbar(bar: VScrollBar) -> void:
+	if bar == null:
+		return
+	bar.custom_minimum_size.x = 12.0
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("1a120c")
+	track.border_color = Color("8a693e")
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(6)
+	track.content_margin_left = 2
+	track.content_margin_right = 2
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color("3a2818")
+	grab.border_color = Color("c9a45c")
+	grab.set_border_width_all(1)
+	grab.set_corner_radius_all(5)
+	var grab_hot := grab.duplicate() as StyleBoxFlat
+	grab_hot.bg_color = Color("4a3420")
+	grab_hot.border_color = Color("e8c36a")
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("scroll_focus", track)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab_hot)
+	bar.add_theme_stylebox_override("grabber_pressed", grab_hot)
+	bar.add_theme_stylebox_override("grabber_area", track)
+	bar.add_theme_stylebox_override("grabber_area_highlight", track)
 
 
 ## Opening the log again always lands on the newest line.
@@ -313,7 +344,10 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	if is_item:
 		if item_used:
 			head.add_child(_used_stamp())
-		_add_sprite(head, data.get("icon", null))
+		var item_tex: Variant = data.get("icon", null)
+		if not (item_tex is Texture2D) or (item_tex as Texture2D) == null:
+			item_tex = _event_icon_for("on_item_use")
+		_add_sprite(head, item_tex)
 		var title_chip := _title_chip(str(data.get("title", "?")), ITEM_GOLD, true)
 		var hint: String = str(data.get("hint", "")).strip_edges()
 		if hint != "":
@@ -322,8 +356,11 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 			title_chip.mouse_exited.connect(_hide_kw)
 		head.add_child(title_chip)
 	else:
-		## Batch 5: monster = rank-tinted [sprite + Crimson title]; ability = Option B chip.
-		_add_sprite(head, data.get("icon", null))
+		## Batch 5: entity = rank-tinted [sprite + Crimson title]; ability = Option B chip.
+		var mon_tex: Variant = data.get("icon", null)
+		if not (mon_tex is Texture2D) or (mon_tex as Texture2D) == null:
+			mon_tex = _event_icon_for("on_resolve")
+		_add_sprite(head, mon_tex)
 		var owner := str(data.get("subtitle", "")).strip_edges()
 		var call_txt: String = str(data.get("title", "")).strip_edges()
 		var monster_name: String = owner if owner != "" else (call_txt if call_txt != "" else "?")
@@ -364,16 +401,42 @@ func _monster_rim(tier: int) -> Color:
 
 
 func _add_sprite(host: HBoxContainer, ic: Variant) -> void:
-	if not (ic is Texture2D) or (ic as Texture2D) == null:
+	var tex: Texture2D = ic as Texture2D if ic is Texture2D else null
+	if tex == null:
 		return
 	var pic := TextureRect.new()
-	pic.texture = ic as Texture2D
-	pic.custom_minimum_size = Vector2(20, 20)
+	pic.texture = tex
+	pic.custom_minimum_size = Vector2(22, 22)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(pic)
+
+
+## Clear event icon when no item/monster sprite applies (Dec 24: no bare document pill).
+func _event_icon_for(kind: String) -> Texture2D:
+	var path := ""
+	match kind:
+		"atk", "on_click":
+			path = "res://assets/ui/icons/atk_burst_18.png"
+		"blk":
+			path = "res://assets/ui/icons/pips/pip_block_s24_2x.png"
+		"hp":
+			path = "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png" if ResourceLoader.exists("res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png") else "res://assets/ui/icons/atk_burst_18.png"
+		"on_resolve", "on_spin":
+			path = "res://assets/ui/icons/atk_burst_single_s24_2x.png"
+		"on_item_use", "keep", "discard":
+			path = "res://assets/ui/keyword/kw_keep.png" if ResourceLoader.exists("res://assets/ui/keyword/kw_keep.png") else "res://assets/ui/icons/atk_burst_18.png"
+		"on_remove_slice", "end":
+			path = "res://assets/ui/icons/pips/pip_skull_s24_2x.png"
+		"on_draft", "on_place", "on_bribe":
+			path = "res://assets/ui/icons/face/bag.png" if ResourceLoader.exists("res://assets/ui/icons/face/bag.png") else "res://assets/ui/icons/atk_burst_18.png"
+		_:
+			path = "res://assets/ui/icons/atk_burst_18.png"
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 func _title_chip(name: String, rim: Color, crimson: bool) -> PanelContainer:
@@ -565,6 +628,8 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		row.add_child(chev)
 		row.set_meta("chevron", chev)
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	## Event icon (Nearest) — never a bare document-style pill.
+	_add_sprite(row, _event_icon_for(kind))
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
 	var tag_hex: String = str(info.get("hex", "#C9A0FF"))
@@ -577,13 +642,24 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GAME_FONTS.dress_rtl(body, 12)
 	body.add_theme_color_override("default_color", Color("d8cbb8"))
-	body.text = _paint(msg)
+	## Compact skim vs Option A detail: keep both so expand is richer than a one-word chip.
+	var compact_txt: String = _paint(msg)
+	var detail_txt: String = compact_txt
+	if tag != "" and compact_txt.strip_edges() != "":
+		## Expanded detail leads with the event tag in a full sentence when the body is thin.
+		var bare: String = _strip_bb(compact_txt).strip_edges()
+		if bare.length() <= 18:
+			detail_txt = _paint("%s — %s" % [tag, bare])
+	body.text = compact_txt
 	body.meta_underlined = false
+	row.set_meta("compact_text", compact_txt)
+	row.set_meta("detail_text", detail_txt)
 	if nested:
 		## Nested under an expanded capsule = Option A detail sentences.
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.text = detail_txt
 	else:
-		## Compact one-line skim; click expands to full wrapped detail.
+		## Compact one-line skim; click expands to full wrapped Option A detail.
 		body.autowrap_mode = TextServer.AUTOWRAP_OFF
 		body.custom_minimum_size = Vector2(0, 16)
 		body.clip_contents = true
@@ -633,10 +709,15 @@ func _on_leaf_click(event: InputEvent, row: HBoxContainer, body: RichTextLabel) 
 				body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				body.custom_minimum_size = Vector2(0, 0)
 				body.clip_contents = false
+				## Option A expanded detail (richer than the compact one-liner).
+				if row.has_meta("detail_text"):
+					body.text = str(row.get_meta("detail_text"))
 			else:
 				body.autowrap_mode = TextServer.AUTOWRAP_OFF
 				body.custom_minimum_size = Vector2(0, 16)
 				body.clip_contents = true
+				if row.has_meta("compact_text"):
+					body.text = str(row.get_meta("compact_text"))
 			if row.has_meta("chevron"):
 				var chev: Variant = row.get_meta("chevron")
 				if chev is Label and is_instance_valid(chev):

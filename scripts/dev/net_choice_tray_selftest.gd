@@ -169,11 +169,19 @@ func _check_live_tray() -> void:
 	## Anchored above the Net slot (or slid clear of the wheel while still near it).
 	var host: Control = layer.find_child("PanelHost", true, false) as Control
 	_check("PanelHost present", host != null)
+	## Dec 24 audit: never park on the far-left Combat Log / Log+? rail.
+	var log_rail := Rect2(8.0, 72.0, 248.0, 560.0)
+	var log_btn := Rect2(8.0, 8.0, 72.0, 28.0)
+	var rules_btn := Rect2(88.0, 8.0, 28.0, 28.0)
+	_check("prefer_left stays false", layer.prefer_left == false)
 	if host != null and panel != null:
 		var tray := Rect2(host.global_position, host.size)
 		_check("tray on screen", tray.position.x >= 0.0 and tray.end.x <= VIEW.x + 0.5)
 		_check("tray clears hand", not tray.intersects(hand))
 		_check("tray clears wheel disk", not FREE.rect_hits_disk(tray, hub, rim))
+		_check("tray clears combat log rail", not tray.intersects(log_rail.grow(2.0)), "tray=%s" % tray)
+		_check("tray clears Log button", not tray.intersects(log_btn.grow(2.0)))
+		_check("tray clears ? button", not tray.intersects(rules_btn.grow(2.0)))
 		## Prefer above the slot when FreeSpace allows it.
 		var above_y: bool = tray.end.y <= net_slot.position.y + 8.0
 		_check("tray sits above Net slot (or wheel-cleared near it)", above_y or tray.position.distance_to(Vector2(net_slot.get_center().x - tray.size.x * 0.5, net_slot.position.y - tray.size.y)) < 220.0)
@@ -181,6 +189,9 @@ func _check_live_tray() -> void:
 		_check("compact tray width", panel.size.x <= MAX_ROWS_W + 0.5, "w=%.1f" % panel.size.x)
 		_check("compact tray height", panel.size.y <= MAX_ROWS_H + 0.5, "h=%.1f" % panel.size.y)
 		_check("compact host includes caret only", host.size.y <= panel.size.y + 12.0)
+		## Solid opaque oak tray (not washed-out translucent).
+		var tsb: StyleBoxFlat = Tray.tray_panel_style()
+		_check("tray oak fill opaque", tsb.bg_color.a >= 0.95, "a=%s" % tsb.bg_color.a)
 
 	## Wheel layout lock: hub/rim snapshots unchanged; overlay never mutates wheel.
 	_check("wheel hub snapshot unchanged", layer.last_wheel_hub == hub, str(layer.last_wheel_hub))

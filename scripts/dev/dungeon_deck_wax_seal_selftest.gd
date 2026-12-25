@@ -45,6 +45,8 @@ func _check_src_contracts() -> void:
 	_check("crimson wax seal helper", deck.find("_crimson_wax_seal") >= 0)
 	_check("wax tick pulse helper", deck.find("_pulse_wax_tick") >= 0)
 	_check("stack thickness helper", deck.find("func stack_thickness_px") >= 0)
+	_check("STACK_STEP Dec24 thicker shoe", deck.find("STACK_STEP := Vector2(7, 6)") >= 0)
+	_check("deck z_index raised for combat", deck.find("z_index = 16") >= 0)
 	_check("callout card rim colors", deck.find("CARD_RIM") >= 0)
 	_check("callout card fill colors", deck.find("CARD_FILL") >= 0)
 	_check("Boss crimson rim", deck.find("C41E1E") >= 0 or deck.find("c41e1e") >= 0)
@@ -111,7 +113,8 @@ func _check_live_shoe() -> void:
 	await process_frame
 	await process_frame
 	var thick: float = deck.stack_thickness_px()
-	_check("thick shoe when many remain", thick >= 12.0, "thickness=%s" % thick)
+	## STACK_STEP is 7×6 (Dec 24 audit) — thick shoe at depth 4 = 24px.
+	_check("thick shoe when many remain", thick >= 20.0, "thickness=%s" % thick)
 	_check("Boss rim is crimson", deck.card_rim_for_tier(3).is_equal_approx(Color("C41E1E")))
 	_check("Elite rim is steel-blue", deck.card_rim_for_tier(2).is_equal_approx(Color("3A6EA5")))
 	_check("Minion rim is copper", deck.card_rim_for_tier(1).is_equal_approx(Color("c08050")))
