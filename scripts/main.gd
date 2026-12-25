@@ -46962,7 +46962,8 @@ func _place_mode_choice_overlay() -> void:
 
 
 func _mode_choice_prompt(it: Dictionary) -> String:
-	## Locked Look H mock prompts. Fallbacks only — Jam owns player-copy keys.
+	## Compact tray no longer shows a prompt subtitle (player already chose the item).
+	## Keep the helper + Jam keys so callers / copy stay stable; overlay ignores the string.
 	var cid: String = str(it.get("card_id", ""))
 	if cid == "throwing_knife":
 		return PLAYER_COPY.text("combat.knife_choose_prompt", "choose a throw")
