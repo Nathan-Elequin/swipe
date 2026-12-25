@@ -2,7 +2,7 @@
 id: REQ-20261225-croc-duster
 status: open
 priority: normal
-tip_sha: pending
+tip_sha: 3d7ffef
 branch: playtest/latest
 created: 2026-12-25T21:20:00Z
 created_by: cloud-agent
