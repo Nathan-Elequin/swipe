@@ -3,6 +3,7 @@ id: REQ-20261224-trophy-wall-collectors-crest
 status: open
 priority: high
 branch: cursor/trophy-wall-collectors-crest-f3b9
+tip_sha: 4155b2600
 created: 2026-12-24T23:50:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
