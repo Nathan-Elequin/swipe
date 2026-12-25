@@ -10732,6 +10732,70 @@
 			"type": "M"
 		},
 		{
+			"ability": "I lose 1 HP each time you Discard an Item.",
+			"atk": {
+				"base": 5
+			},
+			"atk_base": 5,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Paper Cut",
+			"card_color": "",
+			"count": 1,
+			"defined": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, or another item/ability causing a Discard — not a normal Item Use): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
+			"exceptions": "Pool 3 Ashen Crypt Elite. Additive Pool 3 Elite. Design traits + Discard are matrix marks only. Pixel art wired 2026-12-25.",
+			"explainer": "Each time you Discard an Item, every living Bookworm on the wheel loses 1 HP. Silence stops Paper Cut.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, or another item/ability causing a Discard — not a normal Item Use): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
+			"hp": {
+				"base": 12
+			},
+			"hp_base": 12,
+			"hp_formula": "",
+			"id": "bookworm",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Discard: lose 1 HP",
+			"mode_pool": "all",
+			"name": "Bookworm",
+			"notes": "Pool 3 Ashen Crypt Elite. Additive Pool 3 Elite. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 5 Attack / 12 HP. Call Paper Cut.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Discard an Item: I lose 1 HP",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "M"
+		},
+		{
 			"ability": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
 			"atk": {
 				"base": 4

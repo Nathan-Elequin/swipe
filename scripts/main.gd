@@ -385,6 +385,7 @@ const MONSTER_SPECIAL := {
 	"powder_keg": {"id": "short_fuse"},
 	"loner": {"id": "loner"},
 	"admirer": {"id": "devoted"},
+	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -489,6 +490,10 @@ var _junkie_suppress_copy: bool = false
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
+## Paper Cut re-entrancy guard (Discard mid-resolve must not nest Paper Cut).
+var _bookworm_paper_cut_busy: bool = false
+## Extra Discard counts queued by Recycler fires (drained by `_apply_bookworm_on_discard`).
+var _bookworm_queued_discards: int = 0
 var silenced: Dictionary = {}
 ## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
 ## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
@@ -1545,6 +1550,7 @@ func _load_textures() -> void:
 		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
+		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 	}
 	tex_by_item = {
@@ -3780,6 +3786,8 @@ func _reset_run() -> void:
 	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
+	_bookworm_paper_cut_busy = false
+	_bookworm_queued_discards = 0
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -6662,6 +6670,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
+	_bookworm_paper_cut_busy = false
+	_bookworm_queued_discards = 0
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -17778,6 +17788,9 @@ func _discard_spent_items() -> void:
 	for snap in recycled:
 		_recycle_after_gone(snap)
 		_junkie_copy_on_discard(snap)
+	## Spent cleanup can fire Recycler Discards; drain Paper Cut without awaiting VFX here.
+	if _bookworm_queued_discards > 0 and (phase == "fighting" or phase == "slaying"):
+		_apply_bookworm_on_discard(0)
 
 
 func _undo_dup(v: Variant) -> Variant:
@@ -21020,6 +21033,9 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			_recycle_after_gone(snap)
 			_junkie_copy_on_discard(snap)
 		_sync_wheel_stats()
+		## Paper Cut: true Discard paths only (played=false). Item Uses do not count.
+		if not played and not snap.is_empty():
+			await _apply_bookworm_on_discard()
 	if formula_fx:
 		await _echo_bandits(card_from)
 
@@ -21197,6 +21213,9 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 		_remove_item_now(int(rid_gone))
 	_hotbar_sig = ""
 	_refresh()
+	## Recycler self-discard is a real Discard (not an Item Use). Queue Paper Cut
+	## counts so callers that already await Paper Cut (or a later flush) apply them.
+	_bookworm_queued_discards += gone_snaps.size()
 	for gs in gone_snaps:
 		if typeof(gs) != TYPE_DICTIONARY:
 			continue
@@ -31716,6 +31735,67 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Paper Cut: every Item Discard hurts every living, non-Silenced Bookworm for 1 HP
+## (anywhere on the wheel). Can defeat. Silence / Bag of Holding freezes it. Undo restores.
+## `times` is how many Discards just resolved; Recycler fires add via `_bookworm_queued_discards`.
+func _apply_bookworm_on_discard(times: int = 1) -> void:
+	var n: int = maxi(0, times) + maxi(0, _bookworm_queued_discards)
+	_bookworm_queued_discards = 0
+	if n <= 0:
+		return
+	if _bookworm_paper_cut_busy:
+		_bookworm_queued_discards += n
+		return
+	if phase != "fighting" and phase != "slaying":
+		return
+	_bookworm_paper_cut_busy = true
+	var bw_rep: int = 0
+	for _t in n:
+		var seats: Array = []
+		for i in range(wheel.size()):
+			if typeof(wheel[i]) != TYPE_DICTIONARY:
+				continue
+			if str(wheel[i].get("card_id", "")) != "bookworm":
+				continue
+			if int(wheel[i].get("hp", 0)) <= 0:
+				continue
+			if _is_silenced(wheel[i]):
+				continue
+			seats.append(i)
+		if seats.is_empty():
+			break
+		for si in seats:
+			var idx: int = int(si)
+			if idx < 0 or idx >= wheel.size():
+				continue
+			if str(wheel[idx].get("card_id", "")) != "bookworm":
+				continue
+			if int(wheel[idx].get("hp", 0)) <= 0:
+				continue
+			if _is_silenced(wheel[idx]):
+				continue
+			var before: int = int(wheel[idx].get("hp", 0))
+			var ds: float = JUICE.repeat_dur_scale(bw_rep)
+			var dest: Vector2 = _slice_hp_pos(idx)
+			if dest == Vector2.ZERO:
+				dest = _slice_from(idx)
+			if ability_slash != null:
+				await _announce_slice(idx, dest, false, true, ds)
+			_sfx_ability("bookworm")
+			_log("on_resolve", "Paper Cut  →  −1 HP")
+			await _chip_hp(idx, 1)
+			await _show_hp_loss_pips(idx, before)
+			bw_rep += 1
+	_bookworm_paper_cut_busy = false
+	## Nested Discards during Paper Cut (rare) flush after this pulse.
+	var nested: int = _bookworm_queued_discards
+	_bookworm_queued_discards = 0
+	_refresh()
+	await _run_dead_sweep()
+	if nested > 0:
+		await _apply_bookworm_on_discard(nested)
+
+
 ## Devoted: real Spin onto Admirer Heals the player to full, then she Gains that much Attack.
 func _apply_admirer_on_spin() -> void:
 	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
@@ -33111,6 +33191,8 @@ func _cube_triumph_discard_at_rest() -> void:
 	_cube_curse_suppress_copy = false
 	_hotbar_sig = ""
 	_refresh()
+	## Rest Cube-curse dump is a real Discard batch — Paper Cut once per leave.
+	await _apply_bookworm_on_discard(snaps.size())
 
 
 func _play_cube_triumph_fx(centers: Array = []) -> void:

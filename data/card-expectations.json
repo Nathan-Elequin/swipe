@@ -842,6 +842,32 @@
 			"todo": "Bashful Spin-away stacks / Spin-onto reset / Silence / Undo — scripts/dev/wallflower_selftest.gd"
 		},
 		{
+			"card": "bookworm",
+			"says": "I lose 1 HP each time you Discard an Item.",
+			"scene": {
+				"face": "bookworm",
+				"hand": [
+					"shield",
+					"dagger"
+				],
+				"hp": 6,
+				"wheel": [
+					"bookworm",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 12,
+				"face_atk": 5
+			},
+			"todo": "Paper Cut Discard HP / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
+		},
+		{
 			"card": "powder_keg",
 			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
 			"scene": {
