@@ -9230,6 +9230,70 @@
 			"type": "M"
 		},
 		{
+			"ability": "When any other Monster loses HP, I lose equal HP.",
+			"atk": {
+				"base": 9
+			},
+			"atk_base": 9,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "God of Empathy",
+			"card_color": "",
+			"count": 1,
+			"defined": "Whenever any other living Monster on the wheel loses HP (Attack damage, Poison, direct chips — actual_lost = before - after > 0), each other alive unsilenced Ohhhhhgr loses actual_lost HP (no overkill). Blocked / 0-damage and Defeat without HP loss do not trigger. Recursive: HP loss on an Ohhhhhgr from God of Empathy queues the same reaction on every other alive unsilenced Ohhhhhgr (bounded iterative queue, max 64). Each trigger plays _announce_slice with accelerating dur_scale (JUICE.repeat_dur_scale). Silence/Nope disables. Can kill Ohhhhhgr (normal death/loot). Undo restores exact HP/alive. Printed Attack 9 / HP 22. Pool 5 Boss.",
+			"exceptions": "Pool 5 Boss. Additive alongside Hydra / Clockwork Knight / Phantom / Collector. Recursive looping between multiple Ohhhhhgrs enabled (Nathan [t99u]). Art: Pixel pack.",
+			"explainer": "Whenever another Monster on the wheel loses HP, I lose that same amount. Overkill does not count — only HP that actually left their bar. Defeat that skips HP loss does not hurt me. Silence turns this off.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Whenever any other living Monster on the wheel loses HP (Attack damage, Poison, direct chips — actual_lost = before - after > 0), each other alive unsilenced Ohhhhhgr loses actual_lost HP (no overkill). Blocked / 0-damage and Defeat without HP loss do not trigger. Recursive: HP loss on an Ohhhhhgr from God of Empathy queues the same reaction on every other alive unsilenced Ohhhhhgr (bounded iterative queue, max 64). Each trigger plays _announce_slice with accelerating dur_scale (JUICE.repeat_dur_scale). Silence/Nope disables. Can kill Ohhhhhgr (normal death/loot). Undo restores exact HP/alive. Printed Attack 9 / HP 22. Pool 5 Boss.",
+			"hp": {
+				"base": 22
+			},
+			"hp_base": 22,
+			"hp_formula": "",
+			"id": "ohhhhhgr",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "God of Empathy: mirror other Monsters' HP loss",
+			"mode_pool": "all",
+			"name": "Ohhhhhgr",
+			"notes": "Pool 5 Shadow Abyss Boss. God of Empathy locked 2026-12-25 Nathan [t99u] recursive multi-Ohhhhhgr + accelerating slash. Pixel art pack wired.",
+			"ops": {},
+			"poc": false,
+			"pool": 5,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "When any other Monster loses HP, I lose equal HP",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 3,
+			"type": "M"
+		},
+		{
 			"ability": "When you Spin me, I Decay two of your Items.",
 			"atk": {
 				"base": 4

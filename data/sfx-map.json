@@ -659,6 +659,9 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "ohhhhhgr": {
+        "ability": "mon.ability.ohhhhhgr"
       }
     },
     "special_id": {
@@ -1051,6 +1054,9 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "god_of_empathy": {
+        "ability": "mon.ability.ohhhhhgr"
       }
     },
     "ops_kind": {
@@ -9125,6 +9131,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
+    },
+    "mon.ability.ohhhhhgr": {
+      "files": [
+        "mon_ability_ogre"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of ogre Empath SFX until dedicated Ohhhhhgr audio ships."
     }
   },
   "radio": {

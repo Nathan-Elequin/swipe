@@ -774,6 +774,30 @@
 			}
 		},
 		{
+			"card": "ohhhhhgr",
+			"says": "When any other Monster loses HP, I lose equal HP.",
+			"scene": {
+				"face": "ohhhhhgr",
+				"hand": [
+					"shield"
+				],
+				"hp": 10,
+				"wheel": [
+					"ohhhhhgr",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 22,
+				"face_atk": 9
+			}
+		},
+		{
 			"card": "junkie",
 			"name": "Cheap Habit ability text",
 			"says": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",

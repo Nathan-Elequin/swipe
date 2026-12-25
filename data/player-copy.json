@@ -208,6 +208,12 @@
 		},
 		{
 			"cat": "Combat",
+			"key": "boss_rule.ohhhhhgr",
+			"text": "Ohhhhhgr: when any other Monster loses HP, it loses equal HP.",
+			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
+		},
+		{
+			"cat": "Combat",
 			"key": "boss_rule.phantom",
 			"text": "Phantom: its Neighbors and the deck stay hidden.",
 			"where": "Banner the first time this Boss is on the wheel: the rule it breaks"
