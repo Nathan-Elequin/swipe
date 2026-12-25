@@ -1258,6 +1258,12 @@
 			"name_ref": "Ice Queen",
 			"status": "live",
 			"words": 48.0
+		},
+		"crystal_warden": {
+			"entry": "A tall crystal sentry that freezes whatever you reach for first. While it stands, the frozen piece can be cracked into a Medium Shard if you dare to tap it. Silence puts the whole trick to sleep.",
+			"name_ref": "Crystal Warden",
+			"status": "live",
+			"words": 37.0
 		}
 	},
 	"status": "DRAFT for Nathan (Jam-reviewed 2026-10-17)",

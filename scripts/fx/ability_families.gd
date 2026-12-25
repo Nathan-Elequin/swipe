@@ -60,8 +60,9 @@ const MONSTER_FAMILY := {
 	# poison: Poison is handed out
 	"plague_doctor": "poison", "poison_frog": "poison", "fungal_colony": "poison",
 	"glass_asp": "poison", "scorpion": "poison", "speed_demon": "poison",
-	# stone: your items are Petrified
+	# stone: your items are Petrified / Frozen
 	"gargoyle": "stone", "basilisk": "stone", "junkie": "stone", "ice_queen": "stone",
+	"crystal_warden": "stone",
 	# fire: the fire creatures
 	"dragon": "fire", "phoenix": "fire",
 	# flee: a monster leaves the face of the wheel, or sends you off it

@@ -11555,6 +11555,72 @@
 			"type": "M"
 		},
 		{
+			"ability": "On Spin, Freeze a random Item. While I'm alive, you may click Frozen Items to permanently turn them into Medium Shards.",
+			"atk": {
+				"base": 5
+			},
+			"atk_base": 5,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Rock of Ages",
+			"card_color": "",
+			"contradiction_ids": [],
+			"count": 1,
+			"defined": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (petrified=true, petrify_source=crystal_warden; clears on next Spin via _clear_petrify like other Freeze/Petrify). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"exceptions": "Pool 4 Cinder Forge Elite. Additive Pool 4 Elite. Pixel art wired 2026-12-25.",
+			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to permanently turn it into a Medium Shard.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (petrified=true, petrify_source=crystal_warden; clears on next Spin via _clear_petrify like other Freeze/Petrify). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"hp": {
+				"base": 8
+			},
+			"hp_base": 8,
+			"hp_formula": "",
+			"id": "crystal_warden",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Spin: Freeze a random Item; click Frozen → Medium Shard",
+			"mode_pool": "all",
+			"name": "Crystal Warden",
+			"notes": "Pool 4 Cinder Forge Elite (tier 2). Locked 2026-12-25 Nathan. Freeze/Frozen player-facing (not Petrify). Pixel art pack wired. Internal state uses petrified flag.",
+			"ops": {},
+			"pending_fields": {},
+			"poc": false,
+			"pool": 4,
+			"priority": 2,
+			"rarity": "uncommon",
+			"reminder": "On Spin: Freeze a random Item. Click Frozen Items → Medium Shard while alive.",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "M"
+		},
+		{
 			"ability": "When you Move, Gain 1 Exhaustion",
 			"atk": {
 				"base": 5

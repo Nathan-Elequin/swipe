@@ -99,7 +99,7 @@ const RULES := [
 	["end", "^push_block_home$", "log.hidden"],
 	["end", "^drop (\\d+) tokens$", "log.end_drop_tokens"],
 	## Spin lines that are only short notes.
-	["on_spin", "^(?:petrify|blizzard|hydra petrify) none$", "log.nothing_happens"],
+	["on_spin", "^(?:petrify|blizzard|hydra petrify|freeze) none$", "log.nothing_happens"],
 	["on_spin", "^waiting for the next Spin$", "log.waiting_spin"],
 ]
 

@@ -188,7 +188,8 @@ var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
 var _gaze_entry: bool = false
-var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen"
+var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen" | "crystal_warden"
+var _crystal_shard_hint: bool = false
 var _aura_pulse_tw: Tween
 var _or: RichTextLabel
 var _choice_badge: Label
@@ -694,6 +695,19 @@ func set_gaze_warn(on: bool) -> void:
 	queue_redraw()
 
 
+func set_crystal_shard_hint(on: bool) -> void:
+	## Crystal Warden aura: Frozen seats can be clicked into Medium Shards.
+	_crystal_shard_hint = on
+	if on:
+		set_aura_role(AURA_WARN)
+		_set_warn_chip("Click → Medium Shard")
+	else:
+		_clear_warn_chip_if("Click → Medium Shard")
+		if _aura_role == AURA_WARN and not _gaze_warn and not _decay_warn and not _beggar_on and not _junkie_warn:
+			pass
+	queue_redraw()
+
+
 func set_decay_link(on: bool, chain_side: int = -1) -> void:
 	## LINK pair idle: thin violet ring + TL pip + chain toward partner.
 	## chain_side: -1 left edge, +1 right edge, 0 no chain glyph.
@@ -1057,8 +1071,8 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
-	## Ice Queen Blizzard only — Gargoyle/Basilisk keep the default grey tint.
-	if src == "ice_queen":
+	## Ice Queen Blizzard / Crystal Warden Freeze — icy crystal tint; others stay grey stone.
+	if src == "ice_queen" or src == "crystal_warden":
 		_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
 	else:
 		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
@@ -1277,7 +1291,7 @@ func _sync_petrify_content() -> void:
 	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
 	var on: bool = _petrified and not _petrify_dummy
 	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
-	if on and _petrify_source == "ice_queen":
+	if on and (_petrify_source == "ice_queen" or _petrify_source == "crystal_warden"):
 		tint = Color(0.55, 0.78, 0.92, 1.0)
 	if _face != null:
 		_face.modulate = tint
