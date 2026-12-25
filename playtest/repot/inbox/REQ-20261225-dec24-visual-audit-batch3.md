@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch3
-status: open
+status: done
 priority: high
 branch: cursor/dec24-visual-audit-batch3-37fc
 base: playtest/latest
