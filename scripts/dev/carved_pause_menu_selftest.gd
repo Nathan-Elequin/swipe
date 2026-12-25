@@ -75,9 +75,24 @@ func _check_live_menu() -> void:
 		_check("board footprint 800×720",
 			is_equal_approx(board.size.x, 800.0) and is_equal_approx(board.size.y, 720.0),
 			"size=%s" % board.size)
+		## Fully inside 1680×1040 with ≥48 px margin (Dec 24 audit screen 14).
+		var br: Rect2 = Rect2(board.position, board.size)
+		_check("board top inside viewport", br.position.y >= 48.0 - 0.5,
+			"y=%.1f" % br.position.y)
+		_check("board bottom inside viewport", br.end.y <= VIEW.y - 48.0 + 0.5,
+			"end=%.1f" % br.end.y)
+		_check("board left inside viewport", br.position.x >= 48.0 - 0.5,
+			"x=%.1f" % br.position.x)
+		_check("board right inside viewport", br.end.x <= VIEW.x - 48.0 + 0.5,
+			"end=%.1f" % br.end.x)
 		_check("OakShell present", board.find_child("OakShell", true, false) != null)
 		_check("CrestHeader present", board.find_child("CrestHeader", true, false) != null)
 		_check("TableInset present", board.find_child("TableInset", true, false) != null)
+	## Developer Mode stays hidden without `--dev-menu`.
+	var dev_btn = menu.get("_btn_dev")
+	_check("Developer Mode hidden without --dev-menu", dev_btn == null or not bool(dev_btn.visible))
+	var menu_src := FileAccess.get_file_as_string("res://scripts/settings_menu.gd")
+	_check("Developer Mode gated on --dev-menu", menu_src.find("--dev-menu") >= 0 and menu_src.find("_dev_menu_enabled") >= 0)
 
 	var title = menu.get("_title")
 	_check("crest title present", title != null)

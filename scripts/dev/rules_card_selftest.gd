@@ -146,6 +146,27 @@ func _in_game() -> void:
 	card._btn_close.pressed.emit()
 	await process_frame
 	_check("Close shuts it", not card.is_open())
+	## Re-open keywords and prove Close never covers Spin (Dec 24 audit screen 16).
+	card.open_card("keywords")
+	await process_frame
+	await process_frame
+	var close_btn: Button = card.get("_btn_close")
+	var foot: Control = card.find_child("CloseFooter", true, false) as Control
+	_check("Close footer present", foot != null and close_btn != null and close_btn.get_parent() == foot)
+	var spin_rtl: RichTextLabel = null
+	var kw_box: Control = card.get("_kw_box")
+	if kw_box != null:
+		for n in kw_box.find_children("*", "RichTextLabel", true, false):
+			var rtl: RichTextLabel = n as RichTextLabel
+			if rtl != null and str(rtl.get_parsed_text()).findn("Spin") >= 0:
+				spin_rtl = rtl
+				break
+	_check("Spin row present for Close clearance", spin_rtl != null)
+	if spin_rtl != null and close_btn != null:
+		_check("Close does not cover Spin",
+			not spin_rtl.get_global_rect().intersects(close_btn.get_global_rect()))
+	card.close_card()
+	await process_frame
 	_check("the game goes back to how it was", paused == was_paused)
 
 	main.rules_btn.pressed.emit()

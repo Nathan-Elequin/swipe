@@ -23,7 +23,7 @@ class FakeAudio extends RefCounted:
 func _initialize() -> void:
 	## --- The map. ---
 	B.use({})
-	_check("defaults: Space, arrows, Z, Y", B.key("spin") == "SPACE" and B.key("move_left") == "LEFT" and B.key("move_right") == "RIGHT" and B.key("undo") == "Z" and B.key("redo") == "Y")
+	_check("defaults: Space, A, D, Z, Y", B.key("spin") == "SPACE" and B.key("move_left") == "A" and B.key("move_right") == "D" and B.key("undo") == "Z" and B.key("redo") == "Y")
 	_check("an empty save is the defaults", B.clean({}) == B.DEFAULTS and B.is_default())
 	_check("a broken save is the defaults", B.clean("nonsense") == B.DEFAULTS and B.clean(null) == B.DEFAULTS)
 	_check("digits stay with the items", not B.allowed("1") and not B.allowed("9"))

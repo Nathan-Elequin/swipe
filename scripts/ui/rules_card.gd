@@ -205,8 +205,11 @@ func setup() -> void:
 	_btn_cat_az = _make_filter_button(COPY.text("rules.kw.az", "A→Z"), CAT_AZ, "az")
 
 	_scroll = ScrollContainer.new()
+	_scroll.name = "KeywordScroll"
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	## Clip keyword rows so they never paint under the Close footer (Dec 24 audit screen 16).
+	_scroll.clip_contents = true
 	col.add_child(_scroll)
 
 	var content := VBoxContainer.new()
@@ -225,11 +228,16 @@ func setup() -> void:
 	_kw_box.visible = false
 	content.add_child(_kw_box)
 
+	## Dedicated footer below the scroll — Close never sits on a keyword row (Spin).
 	var foot := HBoxContainer.new()
+	foot.name = "CloseFooter"
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.size_flags_vertical = Control.SIZE_SHRINK_END
+	foot.custom_minimum_size = Vector2(0, 56.0)
 	col.add_child(foot)
 	_btn_close = _make_button()
-	_btn_close.custom_minimum_size.x = 180.0
+	_btn_close.name = "Close"
+	_btn_close.custom_minimum_size = Vector2(180.0, 48.0)
 	_btn_close.pressed.connect(close_card)
 	foot.add_child(_btn_close)
 

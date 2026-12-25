@@ -6682,8 +6682,17 @@ func _dismiss_locked_bubble() -> void:
 func _open_radio() -> void:
 	_dismiss_locked_bubble()
 	_overlay_name = "radio"
-	_overlays.z_index = 20
+	_overlays.z_index = 40
 	_radio.open_radio()
+
+
+## Hide Trophy Wall progress chrome while Melodeon is open (Dec 24 audit screen 11).
+func _set_melodeon_room_hud(on: bool) -> void:
+	if _trophy_board != null and is_instance_valid(_trophy_board):
+		_trophy_board.visible = on
+		if on == false and _trophy_board.has_method("hide_item_tag"):
+			_trophy_board.hide_item_tag()
+	hide_hover_tag()
 
 
 func _open_journal() -> void:

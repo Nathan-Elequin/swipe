@@ -69,7 +69,10 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	visible = false
 	## Opt-in for key_scan.blocking_root() — cabin Will close-up is a real modal.
 	add_to_group("key_modal")
-	var v := KIT.veil()
+	## Solid dimmed modal scrim (alpha ~0.78) so cabin art never bleeds through the folio.
+	## Vignette alone was too soft; Dec 24 audit screen 05 needed an opaque plate + scrim.
+	var v: ColorRect = KIT.scrim(0.78, 0)
+	v.name = "Veil"
 	v.set_meta("key_space", true)
 	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
@@ -108,6 +111,23 @@ func _build_cover() -> void:
 	_root.add_child(_cover)
 
 	var origin: Array = extra.get("overlay_origins", {}).get("overlays/will_close.png", [80, 20])
+	## Opaque dark-oak folio frame + parchment page under the scroll art so cabin never
+	## reads through the first-open prompt (even if the PNG has soft edges).
+	var frame := Panel.new()
+	frame.name = "CoverFrame"
+	frame.position = Vector2(float(origin[0]), float(origin[1])) * PX
+	frame.size = Vector2(260, 220) * PX
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _wood_sb())
+	_cover.add_child(frame)
+	var page := Panel.new()
+	page.name = "CoverPage"
+	page.position = frame.position + Vector2(8, 8) * PX
+	page.size = frame.size - Vector2(16, 16) * PX
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_theme_stylebox_override("panel", _paper_sb())
+	_cover.add_child(page)
+
 	_scroll = KIT.tex_rect("overlays/will_close.png", Vector2(float(origin[0]), float(origin[1])), Vector2(260, 220), 0)
 	_scroll.name = "WillScroll"
 	_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -318,13 +338,13 @@ func open_will() -> void:
 	## First open shows the traditional Will; later opens land on the ledger.
 	_show_mode("cover" if not read else "folio", false)
 	_refresh_folio()
-	_root.scale = Vector2(1, 0.1)
+	## One open juice path only — competing scale/modulate tweens left the plate
+	## half-transparent over the cabin (Dec 24 audit screen 05).
 	_root.pivot_offset = Vector2(KIT.ROOM_W * 0.5, 0)
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_BACK)
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(_root, "scale", Vector2.ONE, 0.35)
+	_root.scale = Vector2.ONE
+	_root.modulate.a = 1.0
+	if _veil:
+		_veil.modulate.a = 1.0
 	JuiceHome.overlay_open(self, _root, _veil)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.scroll")
 

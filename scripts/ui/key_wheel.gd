@@ -160,13 +160,21 @@ func _tween_rot(to: float, secs: float, action: String) -> void:
 func _cap_text(action: String) -> String:
 	if action == listening:
 		return "?"
-	match BINDS.key(action):
+	var k: String = BINDS.key(action)
+	## Curved rotate arrows always show the bound letter/word (defaults A / D).
+	## Never paint bare "<" / ">" — those were the Dec 24 audit screen 15 mislabel.
+	match k:
 		"LEFT":
-			return "◄" if GameFonts.body_semi().has_char(0x25C4) else "<"
+			return "A"
 		"RIGHT":
-			return "►" if GameFonts.body_semi().has_char(0x25BA) else ">"
+			return "D"
+		"SPACE":
+			return "Sp"
 	## Short letter / word for the pill on the arrow (A / D when rebound).
-	return BINDS.label(BINDS.key(action))
+	var shown: String = BINDS.label(k)
+	if shown.length() > 3:
+		return k.substr(0, mini(2, k.length()))
+	return shown
 
 
 func _width(text: String, px: int) -> float:

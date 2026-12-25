@@ -6,7 +6,6 @@ extends SceneTree
 const PANEL := preload("res://scripts/ui/settings_panel.gd")
 const KEYS := preload("res://scripts/ui/key_wheel.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
-const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 var failed := false
 
@@ -42,8 +41,10 @@ func _source_contract() -> void:
 	_check("keycaps on move arrows", wheel_src.find("move_left") >= 0 and wheel_src.find("_cap_at") >= 0)
 	_check("combat SPIN_DURATION untouched", boss_src.find("const SPIN_DURATION := 1.56") >= 0)
 	_check("drawer + preview layout", panel_src.find("KeysDrawer") >= 0 and panel_src.find("KEYS_W") >= 0)
-	_check("Crimson Pro header", panel_src.find("dress_card_title") >= 0)
+	## No second in-drawer KeysTitle — plaque/crest owns the page name (audit screen 15).
+	_check("no duplicate KeysTitle in drawer", panel_src.find('name = "KeysTitle"') < 0)
 	_check("no Tier in keys UI sources", wheel_src.find("Tier") < 0 and panel_src.find("\"Tier\"") < 0)
+	_check("A/D defaults in key_binds", FileAccess.get_file_as_string("res://scripts/keys/key_binds.gd").find('"move_left": "A"') >= 0)
 
 
 func _panel_layout() -> void:
@@ -56,8 +57,8 @@ func _panel_layout() -> void:
 	await process_frame
 	_check("Keys page is wide", panel.is_wide() and panel.page() == "keys")
 	_check("drawer exists", panel._keys_drawer != null and panel._keys_drawer.visible)
-	_check("title uses Crimson Pro", panel._keys_title != null and panel._keys_title.get_theme_font("font") == GameFonts.card_title())
-	_check("title says Key Bindings", str(panel._keys_title.text).find("Key Bindings") >= 0)
+	_check("no in-drawer KeysTitle", panel._keys_title == null)
+	_check("single KeysDrawer only", panel.find_children("KeysDrawer", "", true, false).size() == 1)
 	_check("live wheel preview exists", panel._key_wheel != null and panel._key_wheel.visible)
 	_check("five rebind rows", panel._key_rows.size() == 5)
 	for a in BINDS.ACTIONS:
@@ -90,9 +91,12 @@ func _live_demo() -> void:
 	_check("demo rotates the preview", not is_equal_approx(float(w.get("_rot")), before) or str(w.get("_demo_action")) == "move_right")
 	w.listening = "move_left"
 	_check("listening shows ?", w._cap_text("move_left") == "?")
-	BINDS.use({"move_left": "A", "move_right": "D"})
+	BINDS.use({})
 	w.listening = ""
-	_check("A/D labels on arrows", w._cap_text("move_left") == "A" and w._cap_text("move_right") == "D")
+	_check("default A/D labels on arrows", w._cap_text("move_left") == "A" and w._cap_text("move_right") == "D")
+	_check("no bare < > labels", w._cap_text("move_left") != "<" and w._cap_text("move_right") != ">")
+	BINDS.use({"move_left": "LEFT", "move_right": "RIGHT"})
+	_check("LEFT/RIGHT still map to A/D glyphs", w._cap_text("move_left") == "A" and w._cap_text("move_right") == "D")
 	BINDS.use({})
 	w.queue_free()
 

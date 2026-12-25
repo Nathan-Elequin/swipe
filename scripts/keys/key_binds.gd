@@ -6,7 +6,8 @@ extends RefCounted
 const COPY := preload("res://scripts/player_copy.gd")
 
 const ACTIONS := ["spin", "move_left", "move_right", "undo", "redo"]
-const DEFAULTS := {"spin": "SPACE", "move_left": "LEFT", "move_right": "RIGHT", "undo": "Z", "redo": "Y"}
+## Wheel rotate defaults are letter keys A / D (Dec 24 audit screen 15 — not arrow glyphs).
+const DEFAULTS := {"spin": "SPACE", "move_left": "A", "move_right": "D", "undo": "Z", "redo": "Y"}
 ## Keys that can be given to an action. Digits stay with the items; Tab, Enter, Esc and
 ## Shift keep their fixed jobs.
 const NAMED := ["SPACE", "LEFT", "RIGHT", "UP", "DOWN"]
