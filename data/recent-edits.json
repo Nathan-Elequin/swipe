@@ -289,7 +289,24 @@
 			],
 			"note": "Bashful Pool 2 Minion shipped"
 		},
-		"monster:wallflower": 1798200000.0
+		"monster:wallflower": 1798200000.0,
+		"bookworm": {
+			"id": "bookworm",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Paper Cut Pool 3 Elite shipped"
+		},
+		"monster:bookworm": 1798200001.0
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -327,7 +344,8 @@
 		"monster:loner": "2026-12-25",
 		"monster:junkie": "2026-12-25",
 		"monster:admirer": "2026-12-25",
-		"monster:wallflower": "2026-12-25"
+		"monster:wallflower": "2026-12-25",
+		"monster:bookworm": "2026-12-25"
 	},
 	"updated": "2026-12-25",
 	"item:venom_veins": 1798148713,
@@ -351,5 +369,10 @@
 		"at": "2026-12-25",
 		"id": "wallflower",
 		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
+	},
+	"monster:bookworm": {
+		"at": "2026-12-25",
+		"id": "bookworm",
+		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
 	}
 }
