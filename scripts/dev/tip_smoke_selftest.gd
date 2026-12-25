@@ -214,15 +214,18 @@ func _init() -> void:
 	failed = _check(failed, "runtime_has_kiss_of_death", _runtime_has_item("kiss_of_death")) or failed
 	failed = _check(failed, "runtime_has_venom_veins", _runtime_has_item("venom_veins")) or failed
 	failed = _check(failed, "runtime_has_croc_duster", _runtime_has_item("croc_duster")) or failed
+	failed = _check(failed, "runtime_has_warhorn", _runtime_has_item("warhorn")) or failed
 	failed = _check(failed, "runtime_has_rubber_vest", _runtime_has_item("rubber_vest")) or failed
 	failed = _check(failed, "kiss_flags_dev_clear", not _catalog_item_flag("kiss_of_death", "dev")) or failed
 	failed = _check(failed, "venom_flags_dev_clear", not _catalog_item_flag("venom_veins", "dev")) or failed
 	failed = _check(failed, "croc_flags_dev_clear", not _catalog_item_flag("croc_duster", "dev")) or failed
+	failed = _check(failed, "warhorn_flags_dev_clear", not _catalog_item_flag("warhorn", "dev")) or failed
 	failed = _check(failed, "rubber_flags_dev_clear", not _catalog_item_flag("rubber_vest", "dev")) or failed
 	failed = _check(failed, "kiss_ops_wired", _source_contains("res://scripts/main.gd", "\"kiss_of_death\":")) or failed
 	failed = _check(failed, "kiss_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_kiss_of_death_mark")) or failed
 	failed = _check(failed, "venom_on_spin_hook", _source_has_func("res://scripts/main.gd", "_apply_venom_veins_on_spin")) or failed
 	failed = _check(failed, "croc_on_move_hook", _source_has_func("res://scripts/main.gd", "_croc_duster_on_move_step")) or failed
+	failed = _check(failed, "warhorn_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_warhorn_mark")) or failed
 	failed = _check(failed, "rubber_vest_grant_hook", _source_has_func("res://scripts/main.gd", "_grant_rubber_vest_bounce")) or failed
 	failed = _check(
 		failed,
@@ -233,6 +236,19 @@ func _init() -> void:
 		and _catalog_item_ability_contains("croc_duster", "Poison 2")
 		and _catalog_item_explainer_contains("croc_duster", "Poison 2")
 		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/croc_duster_selftest.gd")')
+	) or failed
+	failed = _check(
+		failed,
+		"warhorn_pick_buff_block",
+		_source_func_calls("res://scripts/main.gd", "_apply_warhorn_mark", "_gain_blk")
+		and _source_func_calls("res://scripts/main.gd", "_apply_warhorn_mark", "_flush_rust_from_block")
+		and _source_contains("res://scripts/main.gd", "warhorn_bonus")
+		and _source_contains("res://scripts/main.gd", 'kind == "warhorn"')
+		and _catalog_item_ops_kind("warhorn", "warhorn")
+		and _catalog_item_ability_contains("warhorn", "+3 Attack")
+		and _catalog_item_ability_contains("warhorn", "Block equal to the lowest Attack")
+		and _catalog_item_explainer_contains("warhorn", "+3 Attack for the rest of the dungeon")
+		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/warhorn_selftest.gd")')
 	) or failed
 	failed = _check(
 		failed,

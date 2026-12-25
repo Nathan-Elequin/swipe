@@ -19,7 +19,8 @@
         "healing_potion",
         "measuring_tape",
         "bag_of_marbles",
-        "swift_sneaks"
+        "swift_sneaks",
+        "warhorn"
       ],
       "monsters": [
         "skeleton",
