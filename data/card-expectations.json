@@ -894,6 +894,31 @@
 				"face_hp": 0,
 				"face_atk": 5
 			}
+		},
+		{
+			"card": "snowball",
+			"says": "On Spin, I gain HP equal to that of the Lowest-HP Monster.",
+			"scene": {
+				"face": "snowball",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"snowball",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 2,
+				"face_atk": 2
+			}
 		}
 	],
 	"doc": [
