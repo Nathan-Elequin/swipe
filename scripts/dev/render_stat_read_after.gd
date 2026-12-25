@@ -112,8 +112,8 @@ func _rows() -> Array:
 		{
 			"id": "double_buckler",
 			"title": "Buckler",
-			"before": [[_fg("shield", "—")]],
-			"after": [[_fg("shield", "—"), _fg("icon", "", "", "", "", "read_atk_either")]],
+			"before": [[_fg("shield", "—"), _fg("icon", "", "", "", "", "read_atk_either")]],
+			"after": [[_fg("take_hit"), _fg("shield", "—")]],
 		},
 		{
 			"id": "miasma",

@@ -51,6 +51,32 @@ func _run() -> void:
 	failed = _check("left_bracer_read_atk_left", left_bracer_arm.find("read_atk_left") >= 0) or failed
 	failed = _check("left_bracer_no_target_left", left_bracer_arm.find("target_left") < 0) or failed
 
+	## Buckler (Dec 24 lock): take_hit then shield — no read_atk_either, no arrow.
+	var buckler_arm := _face_arm(main_src, "double_buckler")
+	failed = _check("buckler_face_arm", buckler_arm != "") or failed
+	## Only the return/_fg recipe line — comments must not affect order checks.
+	var buckler_ret: int = buckler_arm.find("return [[")
+	var buckler_recipe_src: String = buckler_arm if buckler_ret < 0 else buckler_arm.substr(buckler_ret)
+	var buckler_take: int = buckler_recipe_src.find('_fg("take_hit")')
+	var buckler_shield: int = buckler_recipe_src.find('_fg("shield"')
+	failed = _check("buckler_take_hit", buckler_take >= 0) or failed
+	failed = _check("buckler_shield", buckler_shield >= 0) or failed
+	failed = _check("buckler_take_hit_before_shield", buckler_take >= 0 and buckler_shield > buckler_take) or failed
+	failed = _check("buckler_no_read_atk_either", buckler_recipe_src.find("read_atk_either") < 0) or failed
+	failed = _check(
+		"buckler_no_arrow",
+		buckler_recipe_src.find("east") < 0
+		and buckler_recipe_src.find("arrow") < 0
+		and buckler_recipe_src.find("→") < 0
+		and buckler_recipe_src.find("read_atk_") < 0
+		and buckler_recipe_src.find('_fg("icon"') < 0
+	) or failed
+	var buckler_recipe: Array = recipes.get("double_buckler", [])
+	failed = _check("buckler_expected_two_cells", buckler_recipe.size() == 2) or failed
+	if buckler_recipe.size() >= 2:
+		failed = _check("buckler_expected_take_hit", str(buckler_recipe[0].get("k", "")) == "take_hit") or failed
+		failed = _check("buckler_expected_shield", str(buckler_recipe[1].get("k", "")) == "shield") or failed
+
 	for id in recipes.keys():
 		var row: Array = recipes[id]
 		var px: int = FACE.fitted_icon_px(row, budget, false)

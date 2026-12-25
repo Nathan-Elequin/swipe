@@ -38908,8 +38908,8 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
-			## Block = last attacker Attack. No fixed seat → either + burst tip.
-			return [[_fg("shield", n if n != "" else "—"), _fg("icon", "", "", "", "", "read_atk_either")]]
+			## Block = last attacker Attack. Locked Dec 24: hit pip, then Block pip.
+			return [[_fg("take_hit"), _fg("shield", n if n != "" else "—")]]
 		"miasma":
 			## Poison = lowest monster HP on the wheel → either + heart tip.
 			return [[_fg("drop", n if n != "" else "0"), _fg("icon", "", "", "", "", "read_hp_either")]]
