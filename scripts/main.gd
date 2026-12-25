@@ -328,6 +328,7 @@ const ITEM_OPS := {
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"croc_duster": {"kind": "croc_duster"},
+	"rubber_vest": {"kind": "rubber_vest"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
 	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
@@ -484,6 +485,8 @@ var last_hp_lost: int = 0
 var _stone_saved: int = 0
 var _stone_armed: bool = false
 var _saucer_blk_due: int = 0
+## Rubber Vest: after Flee auto-Spin lands, facing monster attacks itself once.
+var _rubber_vest_due: bool = false
 var last_item_copy: Dictionary = {}
 ## Last Common (pack_tier 1) tracked for Junkie preview / legacy undo snaps.
 var last_common_copy: Dictionary = {}
@@ -1648,6 +1651,7 @@ func _load_textures() -> void:
 		"spinning_top": _tex("res://assets/icons/rotate.svg"),
 		"venom_veins": _tex("res://assets/icons/droplet.svg"),
 		"croc_duster": _tex("res://assets/icons/droplet.svg"),
+		"rubber_vest": _tex("res://assets/icons/swords.svg"),
 		"kiss_of_death": _tex("res://assets/icons/skull.svg"),
 	}
 	tex_special = {
@@ -3800,6 +3804,7 @@ func _reset_run() -> void:
 	_stone_saved = 0
 	_stone_armed = false
 	_saucer_blk_due = 0
+	_rubber_vest_due = false
 	last_item_copy = {}
 	last_common_copy = {}
 	_junkie_keep_armed = false
@@ -6685,6 +6690,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_stone_saved = 0
 	_stone_armed = false
 	_saucer_blk_due = 0
+	_rubber_vest_due = false
 	last_item_copy = {}
 	last_common_copy = {}
 	_junkie_keep_armed = false
@@ -16678,6 +16684,47 @@ func _grant_saucer_block() -> bool:
 	return false
 
 
+func _grant_rubber_vest_bounce() -> bool:
+	## After Flee auto-Spin lands and on-Spin resolves: facing monster attacks itself.
+	## Like `_grant_saucer_block`, require fighting so the post-Flee item unlock
+	## (phase ready) does not consume the pending flag before auto-Spin lands.
+	if not _rubber_vest_due or phase != "fighting" or hp <= 0:
+		return false
+	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	if int(wheel[facing_index].get("hp", 0)) <= 0:
+		## Landed seat already dead from on-Spin — nothing to bounce into.
+		_rubber_vest_due = false
+		return false
+	_rubber_vest_due = false
+	var src: int = facing_index
+	var snap: int = int(wheel[src].get("atk", 0))
+	var hits: int = _hit_count(src)
+	_log("on_item_use", "Rubber Vest → %s attacks itself" % str(wheel[src].get("name", "?")))
+	_watch_thorns_seat = src
+	_show_hypno(src)
+	_show_fight_portrait()
+	_refresh_face()
+	await _watch_attack(src, src, snap, hits, {})
+	_watch_thorns_seat = -1
+	_hide_hypno()
+	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) > 0:
+		_show_faced_monster()
+	_sync_wheel_stats()
+	if hp <= 0:
+		_refresh()
+		return true
+	await _slay_dead_after_watch()
+	if phase != "fighting":
+		_refresh()
+		return true
+	if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
+		await _begin_slay()
+		return true
+	_refresh()
+	return true
+
+
 func _clear_fight_input_lock(flush: bool = true) -> void:
 	if phase != "fighting" and phase != "ready" and phase != "slaying" and phase != "spinning":
 		return
@@ -16698,6 +16745,8 @@ func _unlock_if_fighting(item_tail: bool = false) -> void:
 		await _flush_rust_from_block()
 	else:
 		await _flush_rust_from_block()
+	## Rubber Vest pending self-hit: after on-Spin, before Take unlocks.
+	await _grant_rubber_vest_bounce()
 	_release_item_hold()
 	await _flush_martyr_after_item()
 	await _flush_hydra_devour()
@@ -17872,6 +17921,7 @@ func _capture_run() -> Dictionary:
 		"stone_saved": _stone_saved,
 		"stone_armed": _stone_armed,
 		"saucer_blk_due": _saucer_blk_due,
+		"rubber_vest_due": _rubber_vest_due,
 		"last_item_copy": last_item_copy.duplicate(true),
 		"last_common_copy": last_common_copy.duplicate(true),
 		"last_discarded_item": last_discarded_item.duplicate(true),
@@ -18304,6 +18354,7 @@ func _restore_run(snap: Dictionary) -> void:
 	_stone_saved = int(snap.get("stone_saved", _stone_saved))
 	_stone_armed = bool(snap.get("stone_armed", _stone_armed))
 	_saucer_blk_due = int(snap.get("saucer_blk_due", 0))
+	_rubber_vest_due = bool(snap.get("rubber_vest_due", false))
 	last_item_copy = _undo_dup(snap.get("last_item_copy", {}))
 	last_common_copy = _undo_dup(snap.get("last_common_copy", {}))
 	last_discarded_item = _undo_dup(snap.get("last_discarded_item", {}))
@@ -19248,6 +19299,33 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_saucer_blk_due = 0
 				return
 			_saucer_blk_due = saucer_n
+			_refresh()
+			return
+		"rubber_vest":
+			## Flee, then after auto-Spin lands the facing monster attacks itself.
+			if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+				_log_begin_item(it)
+				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			_log("on_item_use", str(it["name"]))
+			it["spent"] = true
+			it["keep_after"] = false
+			await _count_item_use()
+			_toss_item(int(it["uid"]), false)
+			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
+				await _begin_slay()
+				return
+			var vest_fled: bool = await _flee_spin()
+			if not vest_fled:
+				_rubber_vest_due = false
+				_refresh()
+				return
+			if hp <= 0 or _monsters_left() <= 0:
+				_rubber_vest_due = false
+				return
+			_rubber_vest_due = true
 			_refresh()
 			return
 		"player_flee_keep":
@@ -39816,6 +39894,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("shield", n), _fg("icon", "", "", "", "", "retain")]]
 		"flying_saucer":
 			return [[_fg("icon", "", "", "", "", "flee"), _fg("shield", n if n != "" else "5")]]
+		"rubber_vest":
+			## Flee, then landed Monster Attacks itself (full swing count).
+			return [[_fg("icon", "", "", "", "", "flee"), _fg("impact")]]
 		"hammock":
 			return [[_fg("heart", n if n != "" else "3"), _fg("icon", "", "", "", "", "flee")]]
 		"wastebasket":
@@ -40771,6 +40852,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["kind"] = "BLK"
 			out["n"] = int(ops.get("n", 5))
 			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
+		"rubber_vest":
+			out["kind"] = "FLEE"
+			out["n"] = 0
+			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = fighting
 		"chakram":
@@ -42976,6 +43063,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"croc_duster":
 			out["value"] = ""
+			out["body"] = str(it.get("ability", ""))
+		"rubber_vest":
+			out["value"] = _value_bb("Flee", "", var_c)
 			out["body"] = str(it.get("ability", ""))
 		_:
 			out["value"] = str(view.get("kind", ""))
