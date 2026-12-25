@@ -50,6 +50,9 @@ static func moment_points(kind: String) -> int:
 
 
 static func total(rec: Dictionary) -> int:
+	## Live outings stash the real soup-based Dungeon Delve Score on the record.
+	if rec.has("delve_score"):
+		return maxi(0, int(rec.get("delve_score", 0)))
 	var n := 0
 	for p in parts(rec):
 		n += int(p.get("pts", 0))
@@ -63,7 +66,22 @@ static func line(rec: Dictionary) -> String:
 
 ## How it adds up, one part per line, for the hover.
 static func breakdown(rec: Dictionary) -> String:
-	var rows: PackedStringArray = []
+	if rec.has("delve_score"):
+		var rows: PackedStringArray = []
+		var cook: int = maxi(0, int(rec.get("delve_score_last_cook", 0)))
+		var pour: int = maxi(0, int(rec.get("delve_score_final_pour", 0)))
+		var score: int = total(rec)
+		var banked: int = maxi(0, score - pour)
+		if banked > 0:
+			rows.append(COPY.fill("postcard.score.soup", {"n": banked, "pts": banked}, "Soup banked: {pts}"))
+		if pour > 0:
+			rows.append(COPY.fill("postcard.score.final", {"n": pour, "pts": pour}, "Final pour: {pts}"))
+		if cook > 0 and pour == 0 and banked == 0:
+			rows.append(COPY.fill("postcard.score.last_cook", {"n": cook, "pts": cook}, "Last cook: {pts}"))
+		if rows.is_empty():
+			rows.append(COPY.fill("postcard.score.delve", {"n": score}, "Dungeon Delve Score: {n}"))
+		return "\n".join(rows)
+	var rows2: PackedStringArray = []
 	for p in parts(rec):
 		var key: String = str(p.get("key", ""))
 		var fb: String = "{n}: {pts}"
@@ -76,7 +94,7 @@ static func breakdown(rec: Dictionary) -> String:
 				fb = "Bosses beaten ({n}): {pts}"
 			"moment":
 				fb = "Best moment: {pts}"
-		rows.append(COPY.fill("postcard.score.%s" % key, {"n": int(p.get("n", 0)), "pts": int(p.get("pts", 0))}, fb))
-	if rows.is_empty():
-		rows.append(COPY.text("postcard.score.none", "Nothing to count this time."))
-	return "\n".join(rows)
+		rows2.append(COPY.fill("postcard.score.%s" % key, {"n": int(p.get("n", 0)), "pts": int(p.get("pts", 0))}, fb))
+	if rows2.is_empty():
+		rows2.append(COPY.text("postcard.score.none", "Nothing to count this time."))
+	return "\n".join(rows2)

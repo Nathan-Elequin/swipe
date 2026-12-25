@@ -821,7 +821,8 @@ func _say(key: String, vars: Dictionary = {}) -> void:
 # --- The show ---------------------------------------------------------------
 
 ## toss: [{uid, tex, pips, tier}] in hand order. Each one arcs into the pot and pays.
-func play_toss(toss: Array) -> void:
+## vortex=true: blocked-portal auto-soup — a magical swirl pulls items in (not the manual toss).
+func play_toss(toss: Array, vortex: bool = false) -> void:
 	_cooking = true
 	_done = false
 	_set_prop_info_visible(false)
@@ -838,6 +839,9 @@ func play_toss(toss: Array) -> void:
 	_count.rotation = 0.0
 	_count.visible = true
 	_heat = 0.05
+	if vortex:
+		_heat = 0.22
+		_spawn_vortex_ring()
 	if toss.is_empty():
 		await _wait(0.3)
 		return
@@ -854,12 +858,39 @@ func play_toss(toss: Array) -> void:
 		var row: Dictionary = toss[i]
 		for c in room._haul_cells_for([int(row.get("uid", -1))]):
 			(c as Control).visible = false
-		_throw(row, from[i], i, toss.size())
-		await _wait(0.2)
-	await _wait(0.55)
+		_throw(row, from[i], i, toss.size(), vortex)
+		await _wait(0.14 if vortex else 0.2)
+	await _wait(0.55 if vortex else 0.55)
 
 
-func _throw(row: Dictionary, from: Vector2, i: int, total: int) -> void:
+## Magical swirl over the pot mouth for blocked-portal auto-soup.
+func _spawn_vortex_ring() -> void:
+	if _still():
+		return
+	var ring := ColorRect.new()
+	ring.name = "SoupVortexRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.color = Color("ffd84a", 0.0)
+	ring.size = Vector2(120, 120)
+	ring.pivot_offset = ring.size * 0.5
+	_fx.add_child(ring)
+	ring.global_position = MOUTH - ring.size * 0.5
+	var rid := ring.get_instance_id()
+	var tw := _tween()
+	tw.tween_method(func(t: float) -> void:
+		var n := instance_from_id(rid) as Control
+		if n == null:
+			return
+		var pulse: float = 0.55 + 0.45 * sin(t * TAU * 2.0)
+		n.scale = Vector2.ONE * (0.55 + 1.15 * t)
+		n.rotation = t * TAU * 2.4
+		n.modulate = Color(1.0, 0.9, 0.45, (1.0 - t) * pulse * 0.85)
+	, 0.0, 1.0, 1.15)
+	tw.tween_callback(ring.queue_free)
+	KIT.cue(_sfx(), &"cabin.hole_rumble")
+
+
+func _throw(row: Dictionary, from: Vector2, i: int, total: int, vortex: bool = false) -> void:
 	var g := _plate(row.get("tex", null), Rect2(0, 0, 72, 72))
 	g.pivot_offset = Vector2(36, 36)
 	_in_pot.add_child(g)
@@ -869,14 +900,30 @@ func _throw(row: Dictionary, from: Vector2, i: int, total: int) -> void:
 	var top := (from + end) * 0.5 + Vector2(0, -460)
 	var gid := g.get_instance_id()
 	var tw := _tween()
-	tw.tween_method(func(t: float) -> void:
-		var n := instance_from_id(gid) as Control
-		if n == null:
-			return
-		var u := 1.0 - t
-		n.global_position = u * u * from + 2.0 * u * t * top + t * t * end
-		n.rotation = t * TAU * 1.25
-	, 0.0, 1.0, 0.5)
+	if vortex:
+		## Spiral inward: orbit shrinks into the mouth instead of a simple toss arc.
+		var start_ang: float = atan2(from.y - MOUTH.y, from.x - MOUTH.x)
+		var start_r: float = from.distance_to(MOUTH)
+		tw.tween_method(func(t: float) -> void:
+			var n := instance_from_id(gid) as Control
+			if n == null:
+				return
+			var ang: float = start_ang + t * TAU * 2.1
+			var rad: float = lerpf(start_r, 18.0, t * t)
+			n.global_position = MOUTH + Vector2(cos(ang), sin(ang)) * rad - Vector2(36, 36)
+			n.rotation = t * TAU * 3.2
+			n.scale = Vector2.ONE * lerpf(1.0, 0.55, t)
+			n.modulate = Color(1.0, lerpf(1.0, 0.85, t), lerpf(1.0, 0.45, t), 1.0)
+		, 0.0, 1.0, 0.62)
+	else:
+		tw.tween_method(func(t: float) -> void:
+			var n := instance_from_id(gid) as Control
+			if n == null:
+				return
+			var u := 1.0 - t
+			n.global_position = u * u * from + 2.0 * u * t * top + t * t * end
+			n.rotation = t * TAU * 1.25
+		, 0.0, 1.0, 0.5)
 	var dud: bool = bool(row.get("is_dud", false)) or bool(row.get("junk", false))
 	tw.tween_callback(_land.bind(int(row.get("pips", 0)), float(i + 1) / float(maxi(1, total)), dud))
 	tw.tween_property(g, "position:y", end.y - POT.position.y + 76.0, 0.12)

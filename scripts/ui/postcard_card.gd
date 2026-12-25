@@ -312,6 +312,7 @@ func _fill_visual(rec: Dictionary) -> void:
 	var splash_path := "res://assets/ui/biome_splash/bg_%s.png" % slug
 	if ResourceLoader.exists(splash_path):
 		_landscape.texture = load(splash_path) as Texture2D
+	## Will outings keep Grandpa's Will points; otherwise the real Dungeon Delve Score.
 	var n: int = WILL.total(rec) if WILL.has(rec) else HAUL.total(rec)
 	_score_val.text = str(n)
 	_score_val.tooltip_text = RECORD.score_breakdown(rec)

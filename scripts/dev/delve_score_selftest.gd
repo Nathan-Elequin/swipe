@@ -35,8 +35,12 @@ func _run() -> void:
 	_check("line final", int(vars.get("final_pour", 0)) == 11)
 
 	## Script sources exist for Rest Area wiring (no full Main boot here).
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check("blocked-portal auto-soup wired", main_src.find("_play_blocked_portal_auto_soup") >= 0)
+	_check("auto-soup keeps climb open", main_src.find("soup_blocks_climb") >= 0 and main_src.find("_soup_auto_home") >= 0)
 	var rope := FileAccess.get_file_as_string("res://scripts/cabin/rope_exit.gd")
 	_check("rope has delve pylon", rope.find("DelveScorePylon") >= 0 or rope.find("delve_score_pylon") >= 0)
+	_check("rope climb honors auto-soup", rope.find("soup_blocks_climb") >= 0)
 	_check("rope has biome sign", rope.find("set_biome_sign") >= 0)
 	_check("rope has lantern post", rope.find("_build_lantern_post") >= 0)
 	_check("rope filters lantern floor", rope.find("tithe_lantern") >= 0 and rope.find("_set_lantern_post_visible") >= 0)
