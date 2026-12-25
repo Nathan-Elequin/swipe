@@ -305,6 +305,7 @@ const ITEM_OPS := {
 	"bag_of_marbles": {"kind": "bag_marbles"},
 	"marble": {"kind": "marble"},
 	"hex": {"kind": "hex"},
+	"nebula": {"kind": "nebula"},
 	"ale_flagon": {"kind": "heal_both_draw", "heal": 3},
 	"fairy_in_a_bottle": {"kind": "heal", "n": 2},
 	"napalm": {"kind": "napalm"},
@@ -587,6 +588,8 @@ var _wrecking_swing_overkill: int = 0
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
 var pending_waste: Dictionary = {}
+## Nebula mid-Spin mandatory Swap picker (no cancel while eligible targets exist).
+var pending_nebula: Dictionary = {}
 var beads_step: int = 1
 var _reroll_skip: int = -1
 var rng := RandomNumberGenerator.new()
@@ -1611,6 +1614,7 @@ func _load_textures() -> void:
 		"caltrops": _tex("res://assets/icons/footprints.svg"),
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
+		"nebula": _tex("res://assets/icons/ban.svg"),
 		"wand_of_nope": _tex("res://assets/icons/wand.svg"),
 		"bola": _tex("res://assets/icons/ban.svg"),
 		"net": _tex("res://assets/icons/link.svg"),
@@ -3838,6 +3842,7 @@ func _reset_run() -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_nebula.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
@@ -6724,6 +6729,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_nebula.clear()
 	pending_waste.clear()
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
@@ -6756,6 +6762,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 			_set_shield_face(it, "atk")
 		if str(it.get("card_id", "")) == "hex":
 			it["hex_n"] = 4
+		if str(it.get("card_id", "")) == "nebula":
+			it["nebula_n"] = 2
 		if str(it.get("card_id", "")) == "spinning_top":
 			it["spinning_top_n"] = 0
 		if str(it.get("card_id", "")) == "knucklers":
@@ -11106,6 +11114,7 @@ func _make_item(id: String) -> Dictionary:
 		"magnet_mode": "off",
 		"magnet_seq": 0,
 		"hex_n": 4 if id == "hex" else 0,
+		"nebula_n": 2 if id == "nebula" else 0,
 		"tesla_n": 0,
 		"spinning_top_n": 0,
 		"marble_n": 0,
@@ -13855,6 +13864,8 @@ func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 		return true
 	if not pending_feed.is_empty():
 		return true
+	if not pending_nebula.is_empty():
+		return true
 	if _undo_busy:
 		return false
 	if _item_hold and not ignore_item_busy:
@@ -13952,7 +13963,7 @@ func _facing_uid() -> int:
 
 func _asking_the_player() -> bool:
 	return not (pending_choice.is_empty() and pending_mark.is_empty() and pending_waste.is_empty() \
-			and pending_chaos.is_empty() and pending_feed.is_empty() and pending_item.is_empty())
+			and pending_chaos.is_empty() and pending_nebula.is_empty() and pending_feed.is_empty() and pending_item.is_empty())
 
 
 ## Remember one click made while an item is still resolving. Returns true if it was
@@ -16400,6 +16411,7 @@ func _on_spin() -> void:
 	enemy_attacked = false
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_nebula.clear()
 	pending_waste.clear()
 	_living_armor_reset_fight()
 	_sync_wheel_stats()
@@ -16478,6 +16490,14 @@ func _on_spin() -> void:
 	var skip_oligarch_tax: bool = false
 	if phase == "fighting":
 		skip_oligarch_tax = await _apply_big_boulder_on_spin()
+		if phase != "fighting":
+			_undo_arm()
+			_spin_inflight = false
+			await _unlock_if_fighting()
+			return
+	## Nebula: after Poison / Hex / Boulder, before enemy on-Spin.
+	if phase == "fighting":
+		await _apply_nebula_on_spin()
 		if phase != "fighting":
 			_undo_arm()
 			_spin_inflight = false
@@ -16808,7 +16828,7 @@ func _on_done() -> void:
 		return
 	## Knife / Net / Magnet / Sling still want their extra click. Take must not
 	## resolve the fight underneath that chooser (Scorpion's swing is not Lifelink).
-	if not pending_chaos.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
+	if not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
@@ -17953,6 +17973,7 @@ func _capture_run() -> Dictionary:
 		"last_atk_hp_before": last_atk_hp_before,
 		"pending_mark": pending_mark.duplicate(true),
 		"pending_chaos": pending_chaos.duplicate(true),
+		"pending_nebula": pending_nebula.duplicate(true),
 		"pending_waste": pending_waste.duplicate(true),
 		"beads_step": beads_step,
 		"reroll_skip": _reroll_skip,
@@ -18391,6 +18412,7 @@ func _restore_run(snap: Dictionary) -> void:
 	last_atk_hp_before = int(snap.get("last_atk_hp_before", 0))
 	pending_mark = _undo_dup(snap.get("pending_mark", {}))
 	pending_chaos = _undo_dup(snap.get("pending_chaos", {}))
+	pending_nebula = _undo_dup(snap.get("pending_nebula", {}))
 	pending_waste = _undo_dup(snap.get("pending_waste", {}))
 	beads_step = clampi(int(snap.get("beads_step", 1)), 1, BEADS_CYCLE)
 	_reroll_skip = int(snap.get("reroll_skip", -1))
@@ -18586,6 +18608,9 @@ func _use_item(uid: int) -> void:
 	if not pending_chaos.is_empty():
 		await _chaos_pick(uid)
 		return
+	if not pending_nebula.is_empty():
+		await _nebula_pick(uid)
+		return
 	# Fight plate is up: do not swallow hotbar clicks because Spin still
 	# has `_walker_busy` / `_spin_inflight` / beggar intro stuck on.
 	if not pending_choice.is_empty() and not _sling_pick_open():
@@ -18668,7 +18693,7 @@ func _use_item(uid: int) -> void:
 	pending_mark.clear()
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
-	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster":
+	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "nebula" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster":
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		if _shroud_blocks_undo:
@@ -23916,6 +23941,8 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		copy["knucklers_n"] = 0
 	if str(copy.get("card_id", "")) == "hex":
 		copy["hex_n"] = 4
+	if str(copy.get("card_id", "")) == "nebula":
+		copy["nebula_n"] = 2
 	if str(copy.get("card_id", "")) == "toll":
 		copy["toll_n"] = 6
 	if str(copy.get("card_id", "")) == "pain_mail":
@@ -24864,7 +24891,7 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 			% [_spin_gen, wheel.size(), ",".join(seat_ids)]
 		)
 		return
-	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_waste.is_empty():
+	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_waste.is_empty():
 		return
 	if not pending_choice.is_empty() or not pending_mark.is_empty():
 		return
@@ -25947,6 +25974,147 @@ func _finish_chaos() -> void:
 	_log("on_item_use", str(stone.get("name", "Chaos Stone")))
 	await _after_item_resolved(stone)
 	_undo_wall()
+	call_deferred("_refresh")
+
+
+## Live `[N]` countdown in Nebula ability / explainer text.
+func _nebula_live_brackets(text: String, n: int) -> String:
+	if text == "":
+		return text
+	var rx := RegEx.new()
+	if rx.compile("\\[\\d+\\]") != OK:
+		return text
+	return rx.sub(text, "[%s]" % n, true)
+
+
+## Same-tier Swap candidates for Nebula (Chaos Stone rules, Nebula excluded).
+func _nebula_swap_candidates(nebula_uid: int) -> Array:
+	var out: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid_n: int = int(it.get("uid", -1))
+		if uid_n < 0 or uid_n == nebula_uid:
+			continue
+		## Never Swap Nebula itself (any Nebula instance).
+		if str(it.get("card_id", "")) == "nebula":
+			continue
+		if _item_stoned(it):
+			continue
+		if _swap_pool_ids(_item_swap_tier(it)).is_empty():
+			continue
+		out.append(uid_n)
+	return out
+
+
+## After Poison / Hex / Boulder, before enemy on-Spin. One Nebula per Spin.
+func _apply_nebula_on_spin() -> void:
+	if phase != "fighting":
+		return
+	## Skip completely when the landed Enemy is already dead / fight ended.
+	if not _facing_can_act():
+		return
+	var fire_uid: int = -1
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "nebula":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		## Frozen: skip this copy, keep its charge (like Hex).
+		if _item_stoned(it):
+			continue
+		fire_uid = int(it.get("uid", -1))
+		break
+	if fire_uid < 0:
+		return
+	var neb: Dictionary = _find_item(fire_uid)
+	if neb.is_empty() or bool(neb.get("spent", false)):
+		return
+	## 1) Decrement live countdown.
+	var n: int = int(neb.get("nebula_n", 2)) - 1
+	neb["nebula_n"] = n
+	_log("var", "Nebula %s" % n)
+	_log("on_spin", str(neb.get("name", "Nebula")))
+	## 2) Silence facing — always spend charge, even if ability-less / already Silenced.
+	if facing_index >= 0 and facing_index < wheel.size():
+		var m: Dictionary = wheel[facing_index]
+		if str(m.get("kind", "")) == "monster" and int(m.get("hp", 0)) > 0:
+			_apply_bola_silence(m)
+			_log("on_resolve", "silenced %s" % str(m.get("card_id", "")))
+			if sfx:
+				sfx.play("cloth", -8.0)
+				sfx.play("pluck", -10.0, 0.85)
+	_refresh()
+	## 3) Mandatory Swap of 1 other eligible item (skip cleanly if none).
+	var cands: Array = _nebula_swap_candidates(fire_uid)
+	if not cands.is_empty():
+		pending_nebula = {
+			"uid": fire_uid,
+			"picks": [],
+			"need": 1,
+			"no_cancel": true,
+		}
+		_log("on_spin", "Nebula — pick an Item to Swap")
+		if sfx:
+			sfx.play("question", -10.0)
+		_refresh()
+		await _wait_nebula_pick()
+	## 4) Self-Discard at 0 (Hex pattern).
+	neb = _find_item(fire_uid)
+	if not neb.is_empty() and int(neb.get("nebula_n", 0)) <= 0 and not bool(neb.get("spent", false)):
+		neb["spent"] = true
+		neb["keep_after"] = false
+		_toss_item(fire_uid, false)
+		_log("discard", str(neb.get("name", "Nebula")))
+	_refresh()
+
+
+func _wait_nebula_pick() -> void:
+	## Headless / QA: auto-pick the first eligible target so selftests stay awaitable.
+	if pending_nebula.is_empty():
+		return
+	var neb_uid: int = int(pending_nebula.get("uid", -1))
+	var auto: bool = _qa_instant() or DisplayServer.get_name() == "headless"
+	if auto:
+		var cands: Array = _nebula_swap_candidates(neb_uid)
+		if cands.is_empty():
+			pending_nebula.clear()
+			return
+		await _nebula_pick(int(cands[0]))
+		return
+	while is_instance_valid(self) and not pending_nebula.is_empty():
+		await get_tree().process_frame
+
+
+func _nebula_pick(uid: int) -> void:
+	if pending_nebula.is_empty():
+		return
+	var neb_uid: int = int(pending_nebula.get("uid", -1))
+	## Mandatory: clicking Nebula itself does not cancel.
+	if uid == neb_uid:
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var cands: Array = _nebula_swap_candidates(neb_uid)
+	if not cands.has(uid):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	pending_nebula.clear()
+	_flash_screen(Color("3a1460"), 0.36)
+	if sfx:
+		sfx.play("whoosh", -8.0, 0.86)
+		sfx.play_event(&"chaos.transform")
+	if get_tree() and not _qa_instant():
+		await get_tree().create_timer(0.12).timeout
+	if _roll_item_same_tier(uid):
+		await _play_item_transform(uid)
+	_log("on_spin", "Nebula Swap")
+	_sort_hotbar()
 	call_deferred("_refresh")
 
 
@@ -34296,6 +34464,7 @@ func _barkeep_make_drink(drink: String) -> Dictionary:
 		"magnet_mode": "off",
 		"magnet_seq": 0,
 		"hex_n": 0,
+		"nebula_n": 0,
 		"tesla_n": 0,
 		"spinning_top_n": 0,
 		"marble_n": 0,
@@ -35474,6 +35643,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	pending_choice.clear()
 	pending_mark.clear()
 	pending_chaos.clear()
+	pending_nebula.clear()
 	pending_waste.clear()
 	pending_feed = {}
 	_pending_item_flee = false
@@ -40250,6 +40420,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "flee"), _fg("icon", "", "", "", "", "retain")]]
 		"hex":
 			return [[_fg("skull", n)]]
+		"nebula":
+			## Live Spin countdown + Silence (like Hex's skull number).
+			return [[_fg("icon", n if n != "" else "2", "purple", "", "", "silence"), _fg("icon", "", "", "", "", "spin")]]
 		"toll":
 			## No glyph row: the countdown shows as the big live number (see
 			## item_card set_live), so "how many uses left" reads at a glance.
@@ -41015,6 +41188,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = false
+		"nebula":
+			out["kind"] = "SKIP"
+			out["n"] = int(it.get("nebula_n", 2))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = false
 		"tesla_coil":
 			out["kind"] = "DEFEAT"
 			out["number"] = "Defeat"
@@ -41136,6 +41315,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = true
 		else:
 			out["can_use"] = _chaos_candidates(stone_uid).has(my_uid)
+	if not pending_nebula.is_empty():
+		var neb_uid: int = int(pending_nebula.get("uid", -1))
+		var my_neb: int = int(it.get("uid", -1))
+		## Nebula itself is not a cancel target (mandatory pick).
+		out["can_use"] = my_neb != neb_uid and _nebula_swap_candidates(neb_uid).has(my_neb)
 	if not pending_waste.is_empty():
 		var basket_uid: int = int(pending_waste.get("uid", -1))
 		var waste_uid: int = int(it.get("uid", -1))
@@ -42611,7 +42795,7 @@ func _value_bb(word: String, n: String, hex: String) -> String:
 
 
 func _kind_always_unplayable(kind: String) -> bool:
-	return kind == "passive" or kind == "hex" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster"
+	return kind == "passive" or kind == "hex" or kind == "nebula" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster"
 
 
 func _strip_unplayable_lead(s: String) -> String:
@@ -43124,6 +43308,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Defeat", str(int(it.get("hex_n", 4))), var_c)
 			out["equation"] = "Defeat at Spin 0"
 			out["body"] = str(it.get("ability", ""))
+		"nebula":
+			out["value"] = _value_bb("Silence", str(int(it.get("nebula_n", 2))), var_c)
+			out["equation"] = "Silence + Swap, then Discard at 0"
+			out["body"] = str(it.get("ability", ""))
 		"heal_then_flee":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
 			out["equation"] = "(%s) then Flee" % _bb(hp_c, str(live))
@@ -43311,11 +43499,17 @@ func _item_rule(it: Dictionary) -> Dictionary:
 	var show_unp: bool = _kind_always_unplayable(kind) or (kind == "echo" and last_discarded_item.is_empty()) or bool(it.get("thrown", false)) or _item_stoned(it)
 	if show_unp:
 		ab = _strip_unplayable_lead(ab)
+	## Nebula: live countdown in ability / explainer brackets ([2] → [1]).
+	if str(it.get("card_id", "")) == "nebula":
+		var nn: int = int(it.get("nebula_n", 2))
+		ab = _nebula_live_brackets(ab, nn)
 	if ab != "" and ab != "---":
 		out["body"] = _paint_explainer(ab, cream, false)
 	var ex: String = str(it.get("explainer", ""))
 	if ex.find("[X]") >= 0 or ex.find("[x]") >= 0:
 		ex = ex.replace("[X]", str(live)).replace("[x]", str(live))
+	if str(it.get("card_id", "")) == "nebula":
+		ex = _nebula_live_brackets(ex, int(it.get("nebula_n", 2)))
 	if ex != "" and ex != "---":
 		out["equation"] = _paint_explainer(ex, cream, false)
 	if show_unp and (_value_is_unplayable_title(str(out.get("value", ""))) or str(out.get("value", "")).strip_edges() == ""):
@@ -45939,6 +46133,8 @@ func _cue_text() -> String:
 				if need_n <= 1:
 					return "Click the other item to reroll it."
 				return "Click two other items to reroll them."
+			if not pending_nebula.is_empty():
+				return "Click another Item to Swap."
 			if not pending_mark.is_empty():
 				if str(pending_mark.get("kind", "")) == "hypnotize" or str(pending_mark.get("kind", "")) == "defeat_double_hp" or str(pending_mark.get("kind", "")) == "defeat_spins" or str(pending_mark.get("kind", "")) == "sling_any":
 					return "Click any monster."
@@ -46144,7 +46340,7 @@ func _sync_buttons() -> void:
 	var feed_kind: String = str(pending_feed.get("kind", "")) if not pending_feed.is_empty() else ""
 	var feed_continue: bool = feed_kind == "worm_hunger" or feed_kind == "hired_bribe"
 	var choice_lock: bool = not pending_choice.is_empty() or not pending_mark.is_empty() or not pending_waste.is_empty()
-	btn_done.disabled = busy or not enemy_up or (not pending_feed.is_empty() and not feed_continue) or not pending_chaos.is_empty() or choice_lock
+	btn_done.disabled = busy or not enemy_up or (not pending_feed.is_empty() and not feed_continue) or not pending_chaos.is_empty() or not pending_nebula.is_empty() or choice_lock
 	btn_start.disabled = busy
 	btn_place.visible = false
 	btn_bribe.visible = false
@@ -46286,7 +46482,7 @@ func _moves_window_open() -> bool:
 		return false
 	if _move_busy or _walker_busy or _wheel_busy():
 		return false
-	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
+	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
 		return false
 	return true
 
@@ -47472,7 +47668,7 @@ func _sync_hotbar() -> void:
 		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
 		## Scary Mask −1 HP glyph tracks Take-lethal live (Block / HP / facing / commanded attacks).
 		var scary_lethal: int = 1 if (str(it.get("card_id", "")) == "scary_mask" and _scary_mask_lethal()) else 0
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), 0, it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal])
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), it.get("nebula_n", 0), it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
@@ -47532,6 +47728,8 @@ func _sync_hotbar() -> void:
 			can_click = (not spent_n) and (uid_n == starter_uid or _sling_option_has(uid_n))
 		elif not pending_chaos.is_empty():
 			can_click = uid_n == starter_uid or _uid_in(legal_uids, uid_n)
+		elif not pending_nebula.is_empty():
+			can_click = _uid_in(legal_uids, uid_n)
 		elif _mode_choice_open() or not pending_mark.is_empty():
 			can_click = uid_n == starter_uid
 		else:
@@ -48493,10 +48691,16 @@ func _cancel_item_selector() -> void:
 	pending_mark.clear()
 	if not pending_chaos.is_empty():
 		pending_chaos.clear()
+	## Nebula Swap is mandatory while eligible targets exist — never cancel here.
 	if not pending_waste.is_empty() and not bool(pending_waste.get("no_cancel", false)):
 		pending_waste.clear()
 		_ghost_blk = -1
 		_clear_waste_block_preview()
+	if not pending_nebula.is_empty():
+		if sfx:
+			sfx.play("error", -10.0)
+		call_deferred("_refresh")
+		return
 	_undo_abort()
 	if sfx:
 		sfx.play("click", -8.0)
@@ -48516,6 +48720,8 @@ func _selector_starter_uid() -> int:
 		return int(pending_mark.get("uid", -1))
 	if not pending_chaos.is_empty():
 		return int(pending_chaos.get("uid", -1))
+	if not pending_nebula.is_empty():
+		return int(pending_nebula.get("uid", -1))
 	if not pending_waste.is_empty():
 		return int(pending_waste.get("uid", -1))
 	return -1
@@ -48546,6 +48752,8 @@ func _selector_legal_uids() -> Array:
 		return out
 	if not pending_chaos.is_empty():
 		return _chaos_candidates(int(pending_chaos.get("uid", -1)))
+	if not pending_nebula.is_empty():
+		return _nebula_swap_candidates(int(pending_nebula.get("uid", -1)))
 	if not pending_waste.is_empty():
 		return _waste_options(int(pending_waste.get("uid", -1)))
 	return out
@@ -48561,6 +48769,8 @@ func _selector_is_active() -> bool:
 	if not pending_mark.is_empty():
 		return true
 	if not pending_chaos.is_empty():
+		return true
+	if not pending_nebula.is_empty():
 		return true
 	if not pending_waste.is_empty():
 		return true

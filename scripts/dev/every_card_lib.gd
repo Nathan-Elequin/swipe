@@ -136,7 +136,7 @@ func refused() -> bool:
 
 
 func _clear_pending() -> void:
-	for key in ["pending_choice", "pending_mark", "pending_item", "pending_feed", "pending_waste", "pending_chaos", "pending_monster"]:
+	for key in ["pending_choice", "pending_mark", "pending_item", "pending_feed", "pending_waste", "pending_chaos", "pending_nebula", "pending_monster"]:
 		if key in main:
 			main.get(key).clear()
 	main._item_hold = false
@@ -203,7 +203,7 @@ func run(step: Callable, secs: float = 20.0) -> bool:
 
 
 func asking() -> String:
-	for key in ["pending_choice", "pending_mark", "pending_waste", "pending_feed", "pending_item", "pending_chaos", "pending_monster"]:
+	for key in ["pending_choice", "pending_mark", "pending_waste", "pending_feed", "pending_item", "pending_chaos", "pending_nebula", "pending_monster"]:
 		if key in main and not main.get(key).is_empty():
 			return key
 	if main.delve_draft_ui != null and main.delve_draft_ui.visible:
@@ -331,6 +331,17 @@ func _answer(ask: String) -> void:
 				main.pending_chaos.clear()
 				return
 			await main._use_item(pick_uid)
+		"pending_nebula":
+			## Nebula: mandatory Swap of one other eligible item.
+			var neb: int = int(main.pending_nebula.get("uid", -1))
+			var neb_pick := -1
+			for c in main._nebula_swap_candidates(neb):
+				neb_pick = int(c)
+				break
+			if neb_pick < 0:
+				main.pending_nebula.clear()
+				return
+			await main._use_item(neb_pick)
 		"pending_feed":
 			var allowed: Array = main.pending_feed.get("uids", [])
 			var uid := -1

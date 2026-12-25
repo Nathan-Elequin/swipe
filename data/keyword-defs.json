@@ -85,7 +85,7 @@
   },
   "swap": {
     "title": "Swap",
-    "body": "Trade one thing for another, as the card says. An Item becomes a random Item of the same or a higher rarity (Common, Uncommon or Rare). HP and Attack trade numbers.",
+    "body": "Trade one thing for another, as the card says. An Item becomes a random Item of the same tier (Common, Uncommon or Rare). HP and Attack trade numbers.",
     "player_show": true,
     "category": "core"
   },

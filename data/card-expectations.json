@@ -1102,6 +1102,10 @@
 			"expect": {
 				"opens_mark": true
 			}
+		},
+		{
+			"card": "nebula",
+			"todo": "On Spin after Poison/Hex/Boulder: Silence facing + mandatory same-tier Swap of 1 other item; 2 charges then Discard; skip if facing already dead / Move / Frozen; one Nebula per Spin."
 		}
 	],
 	"doc": [
