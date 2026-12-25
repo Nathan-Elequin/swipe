@@ -11,6 +11,7 @@ signal hover_tip(text: String, anchor: Control)
 signal hover_clear()
 signal inspect_wanted(card_id: String)
 signal slide_done()
+signal crest_clicked(face_index: int)
 
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
@@ -19,12 +20,17 @@ const FACE_SCR := preload("res://scripts/cabin/trophy_board_face.gd")
 const SLOT_SCR := preload("res://scripts/cabin/trophy_board_slot.gd")
 const BucketRules = preload("res://scripts/bucket_rules.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const UNLOCK_STYLE := preload("res://scripts/ui/unlock_reveal_style.gd")
 
 var reduce_motion := false
 var invert_scroll := false
 
 var _rules: Dictionary = {}
 var _items_by_id: Dictionary = {}
+var _monsters_by_id: Dictionary = {}
+var _monster_record: Dictionary = {}
+var _met_monsters: Dictionary = {}
 var _campaign_state: Dictionary = {}
 var _cabin_seen: Dictionary = {}
 var _hold: Array = []
@@ -58,7 +64,8 @@ var _sfx = null
 ## Click parchment tag (name + one-line ability). No combat-card fly tip.
 var _item_tag: Control = null
 var _item_tag_title: Label = null
-var _item_tag_body: Label = null
+var _item_tag_body: RichTextLabel = null
+var _item_tag_chips: RichTextLabel = null
 var _item_tag_open: bool = false
 var _item_tag_card_id: String = ""
 ## Fixed readable width at 1680×1040 (never a tall 1-col strip).
@@ -81,6 +88,23 @@ func setup(rules, items_by_id, campaign_state, cabin_seen, hold: Array) -> void:
 		_build_shell()
 	_seat_cogs()
 	refresh()
+
+
+## Boss mounts + Collector's Crest need the cabin monster record (save-safe defaults).
+func set_monster_data(monsters_by_id: Dictionary, monster_record: Dictionary, met_monsters: Dictionary = {}) -> void:
+	_monsters_by_id = monsters_by_id if typeof(monsters_by_id) == TYPE_DICTIONARY else {}
+	_monster_record = monster_record if typeof(monster_record) == TYPE_DICTIONARY else {}
+	_met_monsters = met_monsters if typeof(met_monsters) == TYPE_DICTIONARY else {}
+	if not _face_nodes.is_empty():
+		for n in _face_nodes:
+			if n != null and n.has_method("set_monster_data"):
+				n.set_monster_data(_monsters_by_id, _monster_record, _met_monsters)
+			if n != null and n.has_method("set_rules"):
+				n.set_rules(_rules)
+			if n != null and n.has_method("_rebuild_boss_mounts"):
+				n.call("_rebuild_boss_mounts")
+			if n != null and n.has_method("apply_states"):
+				n.apply_states(_rules, _campaign_state, _cabin_seen, _hold, _landed)
 
 
 func _notification(what: int) -> void:
@@ -375,6 +399,7 @@ func _build_shell() -> void:
 	_item_tag = null
 	_item_tag_title = null
 	_item_tag_body = null
+	_item_tag_chips = null
 	_item_tag_open = false
 	for c in get_children():
 		c.queue_free()
@@ -499,6 +524,8 @@ func _rebuild_faces() -> void:
 		face_n.reduce_motion = reduce_motion
 		face_n.setup(data)
 		face_n.set_items_by_id(_items_by_id)
+		face_n.set_rules(_rules)
+		face_n.set_monster_data(_monsters_by_id, _monster_record, _met_monsters)
 		face_n.position = Vector2(float(i - _current) * span, 0)
 		var lay: Dictionary = MODEL.layout(data)
 		face_n.rebuild_slots(lay, _tex_by_id)
@@ -511,6 +538,15 @@ func _rebuild_faces() -> void:
 		face_n.lights_hovered.connect(_on_lights_hover)
 		face_n.lever_hovered.connect(_on_lever_hover)
 		face_n.locked_clicked.connect(_on_locked_face_click)
+		face_n.crest_clicked.connect(func(fi: int) -> void: crest_clicked.emit(fi))
+		face_n.crest_hovered.connect(func(tip: String, anchor: Control) -> void:
+			hover_tip.emit(tip, anchor)
+		)
+		face_n.crest_unhovered.connect(func() -> void: hover_clear.emit())
+		face_n.boss_hovered.connect(func(_bid: String, tip: String, anchor: Control) -> void:
+			hover_tip.emit(tip, anchor)
+		)
+		face_n.boss_unhovered.connect(func() -> void: hover_clear.emit())
 		_viewport.add_child(face_n)
 		_face_nodes.append(face_n)
 
@@ -823,18 +859,19 @@ func _build_item_tag() -> void:
 	_item_tag.add_child(col)
 	_item_tag_title = Label.new()
 	_item_tag_title.name = "Title"
-	## Readable size: at least hover-panel body (16–22). Dark brown #4a2f1f.
-	_item_tag_title.add_theme_font_size_override("font_size", 22)
+	## Item name only — Crimson Pro Bold. Dark brown #4a2f1f.
+	GAME_FONTS.dress_card_title(_item_tag_title, 22)
 	_item_tag_title.add_theme_color_override("font_color", Color("4a2f1f"))
 	_item_tag_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_item_tag_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_item_tag_title)
-	_item_tag_body = Label.new()
+	_item_tag_chips = UNLOCK_STYLE.make_ability_rtl(14, Color("4a2f1f"))
+	_item_tag_chips.name = "KeywordChips"
+	_item_tag_chips.fit_content = true
+	_item_tag_chips.scroll_active = false
+	col.add_child(_item_tag_chips)
+	_item_tag_body = UNLOCK_STYLE.make_ability_rtl(16, Color("4a2f1f"))
 	_item_tag_body.name = "Body"
-	_item_tag_body.add_theme_font_size_override("font_size", 18)
-	_item_tag_body.add_theme_color_override("font_color", Color("4a2f1f"))
-	_item_tag_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_item_tag_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_item_tag_body)
 	_item_tag.mouse_exited.connect(_on_item_tag_mouse_exited)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -855,21 +892,39 @@ func show_item_tag(card_id: String, screen_anchor: Vector2) -> void:
 		body = str(card.get("explainer", "")).strip_edges()
 	_item_tag_card_id = card_id
 	_item_tag_title.text = title
-	_item_tag_body.text = body
+	## Option B tinted rounded keyword chips (icon + bold coloured word).
+	if _item_tag_chips != null and _item_tag_body != null:
+		UNLOCK_STYLE.fill_ability_block(_item_tag_body, body, true, _item_tag_chips)
+	elif _item_tag_body != null:
+		_item_tag_body.bbcode_enabled = true
+		_item_tag_body.text = UNLOCK_STYLE.painted_ability(body, true)
 	_item_tag_body.visible = body != ""
+	if _item_tag_chips != null:
+		_item_tag_chips.visible = body != "" and _item_tag_chips.text.strip_edges() != ""
 	## Fixed width + measure wrapped height via TextServer (Label min-size at w=0
 	## used to produce a giant tall narrow strip that covered the room).
 	var w: float = clampf(ITEM_TAG_WIDTH, 280.0, 340.0)
 	var inner_w: float = w - ITEM_TAG_PAD
 	_item_tag_title.custom_minimum_size = Vector2(inner_w, 0)
 	_item_tag_title.size = Vector2(inner_w, 0)
+	if _item_tag_chips != null:
+		_item_tag_chips.custom_minimum_size = Vector2(inner_w, 0)
+		_item_tag_chips.size = Vector2(inner_w, 0)
 	_item_tag_body.custom_minimum_size = Vector2(inner_w, 0)
 	_item_tag_body.size = Vector2(inner_w, 0)
 	var title_h: float = _measure_label_height(_item_tag_title, title, inner_w, 22)
+	var chips_h: float = 0.0
+	if _item_tag_chips != null and _item_tag_chips.visible:
+		chips_h = maxf(18.0, _item_tag_chips.get_content_height())
 	var body_h: float = 0.0
 	if body != "":
-		body_h = _measure_label_height(_item_tag_body, body, inner_w, 18)
-	var h: float = 24.0 + title_h + (6.0 + body_h if body != "" else 0.0) + 24.0
+		body_h = maxf(18.0, _item_tag_body.get_content_height())
+	var h: float = 24.0 + title_h
+	if chips_h > 0.0:
+		h += 6.0 + chips_h
+	if body != "":
+		h += 6.0 + body_h
+	h += 24.0
 	h = maxf(h, 64.0)
 	_item_tag.custom_minimum_size = Vector2(w, h)
 	_item_tag.size = Vector2(w, h)
@@ -1085,7 +1140,7 @@ func _apply_placard_tex(pool_id: String, face_name: String) -> void:
 	var pid := pool_id if pool_id != "" else "b1"
 	var ranked: bool = pid.begins_with("rank")
 	## Wave 2 rarity signs: rank1→commons (wood), rank2→uncommons (silver), rank3→rares (gold).
-	## Never show the word "Tier" — letter Commons / Uncommons / Rares on the blank plates.
+	## Never show the banned rank label — letter Commons / Uncommons / Rares on the blank plates.
 	var ptex: Texture2D = null
 	if ranked:
 		var rarity: String = _rank_placard_stem(pid)

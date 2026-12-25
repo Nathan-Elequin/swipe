@@ -76,8 +76,9 @@ func _init() -> void:
 	failed = _check(failed, "tag opens", bool(board.get("_item_tag_open")) == true) or failed
 	var tag: Control = board.get("_item_tag")
 	failed = _check(failed, "tag visible", tag != null and is_instance_valid(tag) and tag.visible) or failed
-	## Simulate mouse leave.
+	## Simulate mouse leave (flush deferred hide — _init never pumps a frame).
 	board.call("_on_item_tag_mouse_exited")
+	board.call("_maybe_hide_item_tag_after_leave")
 	failed = _check(failed, "tag hides on mouse exit", bool(board.get("_item_tag_open")) == false) or failed
 	board.show_item_tag(sample_id, Vector2(400, 400))
 	var esc := InputEventKey.new()
@@ -88,13 +89,86 @@ func _init() -> void:
 	## Tag must not invent rank / attack labels.
 	board.show_item_tag(sample_id, Vector2(200, 200))
 	var title_n: Label = board.get("_item_tag_title")
-	var body_n: Label = board.get("_item_tag_body")
+	var body_n = board.get("_item_tag_body")
+	var chips_n = board.get("_item_tag_chips")
 	var blob := ""
 	if title_n:
 		blob += title_n.text
-	if body_n:
-		blob += body_n.text
+	if body_n != null and "text" in body_n:
+		blob += str(body_n.text)
+	if chips_n != null and "text" in chips_n:
+		blob += str(chips_n.text)
 	failed = _check(failed, "tag no Tier", blob.find("Tier") < 0 and blob.find("ATK") < 0) or failed
+	failed = _check(failed, "tag has keyword chips rtl", chips_n != null) or failed
+	## Option C Collector's Crest on the live face.
+	var faces: Array = board.get("_face_nodes") if board.get("_face_nodes") != null else []
+	failed = _check(failed, "board has faces", faces.size() >= 1) or failed
+	if faces.size() >= 1:
+		var face0 = faces[0]
+		var crest = face0.get_node_or_null("CollectorsCrest")
+		failed = _check(failed, "CollectorsCrest present", crest != null) or failed
+		failed = _check(
+			failed,
+			"CollectorsCrest clickable",
+			crest != null and crest.mouse_filter == Control.MOUSE_FILTER_STOP
+		) or failed
+		var crest_count = crest.get_node_or_null("CrestCount") if crest != null else null
+		failed = _check(failed, "CrestCount label", crest_count != null) or failed
+		## Rarity rails label Common/Uncommon/Rare group words without capital-T ban word.
+		var rails = face0.get_node_or_null("RarityRails")
+		failed = _check(failed, "RarityRails present", rails != null) or failed
+		if rails != null:
+			var rail_blob := ""
+			for c in rails.get_children():
+				if c is Label:
+					rail_blob += (c as Label).text + " "
+			failed = _check(failed, "rails no Tier", rail_blob.find("Tier") < 0) or failed
+			failed = _check(
+				failed,
+				"rails name Commons or Uncommons or Rares",
+				rail_blob.find("Commons") >= 0 or rail_blob.find("Uncommons") >= 0 or rail_blob.find("Rares") >= 0
+			) or failed
+		## Boss mounts: strip + skull defeat counter + unencountered plate silhouette.
+		board.set_monster_data(
+			{"dragon": {"id": "dragon", "name": "Dragon", "tier": 3, "pool": 1, "status": "live"}},
+			{},
+			{}
+		)
+		var strip = face0.get_node_or_null("BossMountStrip")
+		failed = _check(failed, "BossMountStrip present", strip != null) or failed
+		if strip != null:
+			var boss = strip.get_node_or_null("Boss_dragon")
+			failed = _check(failed, "boss mount dragon", boss != null) or failed
+			if boss != null:
+				var face_tr: TextureRect = boss.get_node_or_null("Face")
+				failed = _check(
+					failed,
+					"unencountered boss uses silhouette modulate",
+					face_tr != null and face_tr.modulate.r < 0.2
+				) or failed
+				var skull = boss.get_node_or_null("SkullRow")
+				failed = _check(failed, "boss skull row", skull != null) or failed
+		board.set_monster_data(
+			{"dragon": {"id": "dragon", "name": "Dragon", "tier": 3, "pool": 1, "status": "live"}},
+			{"dragon": {"met": 2, "beaten": 3, "lost": 0}},
+			{"dragon": true}
+		)
+		strip = face0.get_node_or_null("BossMountStrip")
+		if strip != null:
+			var boss2 = strip.get_node_or_null("Boss_dragon")
+			if boss2 != null:
+				var cnt: Label = boss2.get_node_or_null("SkullRow/DefeatCount")
+				failed = _check(
+					failed,
+					"boss defeat counter reads beaten",
+					cnt != null and cnt.text == "3"
+				) or failed
+				var face2: TextureRect = boss2.get_node_or_null("Face")
+				failed = _check(
+					failed,
+					"encountered boss full colour",
+					face2 != null and is_equal_approx(face2.modulate.r, 1.0)
+				) or failed
 	board.hide_item_tag()
 	board.queue_free()
 

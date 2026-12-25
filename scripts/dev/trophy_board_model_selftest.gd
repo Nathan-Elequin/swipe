@@ -24,13 +24,14 @@ func _init() -> void:
 
 	var faces: Array = MODEL.faces(rules, items_by_id)
 	failed = _check(failed, "five faces", faces.size() == 5) or failed
-	var want_sizes := [14, 14, 14, 12, 11]
+	## Live mill counts (2026-12-24 content-board). Face 3 Uncommons wrap → compact layout.
+	var want_sizes := [17, 18, 20, 16, 14]
 	var want_rows := [
-		[3, 5, 6],
-		[3, 6, 5],
-		[3, 5, 6],
-		[2, 5, 5],
-		[2, 5, 4],
+		[4, 5, 8],
+		[5, 5, 8],
+		[3, 11, 6],
+		[3, 6, 7],
+		[4, 4, 6],
 	]
 	for i in faces.size():
 		var f: Dictionary = faces[i]
@@ -56,7 +57,7 @@ func _init() -> void:
 		MODEL.board_ids(rules, items_by_id, "b1").find("smoke_bomb") >= 0
 	) or failed
 
-	## Layout: b1 top/bottom rects (SCREEN §2/§3)
+	## Layout: b1 top/bottom rects (SCREEN §2/§3). 4 Rares → x0 548; 8 Commons → x0 244.
 	var b1: Dictionary = faces[0]
 	var lay: Dictionary = MODEL.layout(b1)
 	failed = _check(failed, "b1 normal mode", str(lay.get("mode", "")) == "normal") or failed
@@ -69,17 +70,17 @@ func _init() -> void:
 	if top_ids.size() >= 1:
 		var tr: Rect2 = rects[str(top_ids[0])]
 		failed = _check(failed, "top y raised pyramid", is_equal_approx(tr.position.y, top_y)) or failed
-		failed = _check(failed, "top x0 624", is_equal_approx(tr.position.x, 624.0)) or failed
+		failed = _check(failed, "top x0 548", is_equal_approx(tr.position.x, 548.0)) or failed
 		var last_top: Rect2 = rects[str(top_ids[top_ids.size() - 1])]
 		failed = _check(
 			failed,
-			"top last ends 1056",
-			is_equal_approx(last_top.position.x + last_top.size.x, 1056.0)
+			"top last ends 1132",
+			is_equal_approx(last_top.position.x + last_top.size.x, 1132.0)
 		) or failed
 	if bot_ids.size() >= 1:
 		var br: Rect2 = rects[str(bot_ids[0])]
 		failed = _check(failed, "bottom y raised pyramid", is_equal_approx(br.position.y, bot_y)) or failed
-		failed = _check(failed, "bottom x0 396", is_equal_approx(br.position.x, 396.0)) or failed
+		failed = _check(failed, "bottom x0 244", is_equal_approx(br.position.x, 244.0)) or failed
 
 	## Compact mode: 9 tier-1 items
 	var compact_face := {
@@ -231,6 +232,91 @@ func _init() -> void:
 		var body := FileAccess.get_file_as_string(path)
 		failed = _check(failed, "no Tier in %s" % path, body.find("Tier") < 0) or failed
 		failed = _check(failed, "no ATK in %s" % path, body.find("ATK") < 0) or failed
+
+	## Collector's Crest + rarity grouping + boss defeat counters (Visual Picker 2026-12-24).
+	failed = _check(
+		failed,
+		"rarity_name Common",
+		MODEL.rarity_name(1) == "Common"
+	) or failed
+	failed = _check(
+		failed,
+		"rarity_name Uncommon",
+		MODEL.rarity_name(2) == "Uncommon"
+	) or failed
+	failed = _check(
+		failed,
+		"rarity_name Rare",
+		MODEL.rarity_name(3) == "Rare"
+	) or failed
+	failed = _check(
+		failed,
+		"rarity_row_label Commons",
+		MODEL.rarity_row_label(1).find("Common") >= 0
+	) or failed
+	var crest: Dictionary = MODEL.crest_progress({"banked": {str(b1_ids[0]): "b1"}}, b1)
+	failed = _check(failed, "crest home 1", int(crest.get("home", 0)) == 1) or failed
+	failed = _check(
+		failed,
+		"crest total matches face",
+		int(crest.get("total", 0)) == b1_ids.size()
+	) or failed
+	failed = _check(
+		failed,
+		"crest label has brought home",
+		str(crest.get("label", "")).find("brought home") >= 0
+	) or failed
+	failed = _check(
+		failed,
+		"boss_defeat_count defaults 0",
+		MODEL.boss_defeat_count({}, "dragon") == 0
+	) or failed
+	failed = _check(
+		failed,
+		"boss_defeat_count reads beaten",
+		MODEL.boss_defeat_count({"dragon": {"met": 1, "beaten": 4, "lost": 0}}, "dragon") == 4
+	) or failed
+	failed = _check(
+		failed,
+		"boss_encountered false when empty",
+		not MODEL.boss_encountered({}, {}, "dragon")
+	) or failed
+	failed = _check(
+		failed,
+		"boss_encountered from met_monsters",
+		MODEL.boss_encountered({}, {"dragon": true}, "dragon")
+	) or failed
+	failed = _check(
+		failed,
+		"boss_encountered from record met",
+		MODEL.boss_encountered({"dragon": {"met": 1, "beaten": 0, "lost": 0}}, {}, "dragon")
+	) or failed
+	## Live content-board bosses for Verdant (b1).
+	var monsters_by_id := {}
+	for raw_m in board.get("monsters", []):
+		if typeof(raw_m) != TYPE_DICTIONARY:
+			continue
+		var mc: Dictionary = raw_m
+		var mid := str(mc.get("id", ""))
+		if mid != "":
+			monsters_by_id[mid] = mc
+	var bosses: Array[String] = MODEL.boss_ids_for_face(rules, monsters_by_id, b1)
+	failed = _check(failed, "b1 has bosses", bosses.size() >= 1) or failed
+	failed = _check(failed, "b1 lists dragon", bosses.find("dragon") >= 0) or failed
+	var blay: Dictionary = MODEL.boss_mount_layout(bosses)
+	failed = _check(
+		failed,
+		"boss mount rects match count",
+		(blay.get("rects", {}) as Dictionary).size() == bosses.size()
+	) or failed
+	var rails: Array = MODEL.rarity_rails(b1, lay)
+	failed = _check(failed, "rarity rails for b1", rails.size() == 3) or failed
+	if rails.size() >= 1:
+		failed = _check(
+			failed,
+			"top rail is Rares",
+			int(rails[0].get("rank", 0)) == 3
+		) or failed
 
 	if failed:
 		print("TROPHY_BOARD_MODEL_FAIL")

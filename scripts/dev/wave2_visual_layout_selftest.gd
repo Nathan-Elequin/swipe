@@ -35,6 +35,7 @@ func _run() -> void:
 	_check_src_item_hand_harness()
 	_check_pick2_relic_slab_rules()
 	await _check_dungeon_postcard()
+	_check_trophy_wall_collectors_crest()
 	print(FAIL if failed else OK)
 	quit(1 if failed else 0)
 
@@ -361,3 +362,27 @@ func _check_dungeon_postcard() -> void:
 	_check("endless clear uses GameFonts.card_title", clear_src.find("dress_card_title") >= 0)
 	var vic_src := FileAccess.get_file_as_string("res://scripts/playtest_victory.gd")
 	_check("victory title uses Crimson card_title", vic_src.find("dress_card_title") >= 0)
+
+
+func _check_trophy_wall_collectors_crest() -> void:
+	## Trophy Wall Option A + Option C Collector's Crest (2026-12-24).
+	var model_src := FileAccess.get_file_as_string("res://scripts/cabin/trophy_board_model.gd")
+	var face_src := FileAccess.get_file_as_string("res://scripts/cabin/trophy_board_face.gd")
+	var board_src := FileAccess.get_file_as_string("res://scripts/cabin/trophy_board.gd")
+	_check("model has Collector's Crest rect", model_src.find("CREST_RECT_LOCAL") >= 0)
+	_check("model has boss strip", model_src.find("BOSS_STRIP_LOCAL") >= 0)
+	_check("model crest_progress helper", model_src.find("func crest_progress") >= 0)
+	_check("model boss_defeat_count helper", model_src.find("func boss_defeat_count") >= 0)
+	_check("model boss_encountered helper", model_src.find("func boss_encountered") >= 0)
+	_check("model rarity_rails helper", model_src.find("func rarity_rails") >= 0)
+	_check("face builds CollectorsCrest", face_src.find("CollectorsCrest") >= 0)
+	_check("face builds BossMountStrip", face_src.find("BossMountStrip") >= 0)
+	_check("face builds RarityRails", face_src.find("RarityRails") >= 0)
+	_check("face uses generic plate for unencountered", face_src.find("boss_trophy_mount_plate") >= 0)
+	_check("face skull defeat counter", face_src.find("DefeatCount") >= 0)
+	_check("board wires set_monster_data", board_src.find("func set_monster_data") >= 0)
+	_check("board item tag uses keyword chips", board_src.find("KeywordChips") >= 0 or board_src.find("fill_ability_block") >= 0)
+	_check("board dresses card_title on tag", board_src.find("dress_card_title") >= 0)
+	_check("model scripts ban capital Tier", model_src.find("Tier") < 0)
+	_check("face scripts ban capital Tier", face_src.find("Tier") < 0)
+	_check("board scripts ban capital Tier", board_src.find("Tier") < 0)

@@ -3390,6 +3390,22 @@ func consume_map_focus_pool() -> String:
 	return pool
 
 
+## Catalog monsters keyed by id for trophy-board boss mounts.
+func _monsters_by_id_for_board() -> Dictionary:
+	var out := {}
+	var mons: Variant = catalog.get("monsters", []) if typeof(catalog) == TYPE_DICTIONARY else []
+	if typeof(mons) != TYPE_ARRAY:
+		return out
+	for raw in mons as Array:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var card: Dictionary = raw
+		var id := str(card.get("id", ""))
+		if id != "":
+			out[id] = card
+	return out
+
+
 ## Rebuild the Package B trophy board from live pool data (also after pool editor save).
 func rebuild_board() -> void:
 	var hall = _rooms.get("hall", null)
@@ -3446,6 +3462,11 @@ func rebuild_board() -> void:
 		_trophy_board.lever_pulled.connect(func(fi: int) -> void:
 			_on_trophy_lever_pulled(fi)
 		)
+		if _trophy_board.has_signal("crest_clicked"):
+			_trophy_board.crest_clicked.connect(func(_fi: int) -> void:
+				## Collector's Crest click opens Grandpa's Journal (items shelf).
+				_open_journal()
+			)
 		if hall.has_method("attach_trophy_board"):
 			hall.attach_trophy_board(_trophy_board)
 		else:
@@ -3456,6 +3477,9 @@ func rebuild_board() -> void:
 	_trophy_board.set_item_textures(tex_by_item)
 	_trophy_board.set_board_viewed(board_viewed)
 	_trophy_board.setup(rules, items_by_id, state, _hall_seen_dict(), held)
+	## Option C Collector's Crest + boss mounts: cabin monster record (beaten defaults 0).
+	if _trophy_board.has_method("set_monster_data"):
+		_trophy_board.set_monster_data(_monsters_by_id_for_board(), monster_record, met_monsters)
 	_trophy_board.slide_to(board_face, true)
 	if first_light_seen and _trophy_board.has_method("set_lever_faint_glow"):
 		_trophy_board.set_lever_faint_glow(true)
