@@ -179,12 +179,16 @@ func _settings() -> void:
 	var w = KEYS.new()
 	root.add_child(w)
 	await process_frame
+	## Option C: first draw seats left/right caps on the upward curved arrows.
+	w.queue_redraw()
+	await process_frame
 	var caps: Array = []
 	for a in KEYS.CAP_AT:
 		var r: Rect2 = w.cap_rect(a)
 		_check("the wheel answers a click on " + a, w.action_at(r.get_center()) == a)
 		caps.append(r)
 	_check("the key wheel has its caps", caps.size() >= 3)
+	_check("live preview can demo a bind", w.has_method("demo"))
 	w.queue_free()
 
 
