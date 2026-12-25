@@ -562,6 +562,26 @@
 			}
 		},
 		{
+			"card": "rubber_vest",
+			"name": "Flee then landed Monster attacks itself",
+			"says": "Flee, then the next Monster you Spin immediately attacks itself.",
+			"scene": {
+				"hand": [
+					"rubber_vest"
+				],
+				"blk": 0,
+				"hp": 6
+			},
+			"do": [
+				{
+					"use": "rubber_vest"
+				}
+			],
+			"expect": {
+				"missing": "rubber_vest"
+			}
+		},
+		{
 			"card": "shrapnel_gun",
 			"says": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, dealing damage equal to its Block. Then Draw 1 Item.",
 			"scene": {
