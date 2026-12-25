@@ -539,8 +539,16 @@ func _add_capsule(cat: String, label: String, accent: Color) -> VBoxContainer:
 	return list
 
 
-func _keyword_line(id: String, title: String, body: String, accent: Color) -> String:
-	var head: String = UX.chip_bbcode(title, id, "#" + accent.to_html(false), true, true)
+func _keyword_line(id: String, title: String, body: String, _accent: Color) -> String:
+	## Option B chip ink from the keyword itself (Attack orange, Block blue, …),
+	## not the category capsule accent — icons + colours must match the rest of the game.
+	## paper=false keeps those inks; parchment paper_ink_for would flatten them to brown.
+	var ink: String = UX._stem_hex(title.strip_edges().to_lower(), UX.ALWAYS, UX.HP, UX.ATK, UX.VAR, UX.BLK)
+	if ink == "":
+		ink = UX._stem_hex(id.strip_edges().to_lower().replace("_", " "), UX.ALWAYS, UX.HP, UX.ATK, UX.VAR, UX.BLK)
+	if ink == "":
+		ink = UX.ALWAYS
+	var head: String = UX.chip_bbcode(title, id, ink, false, true)
 	if TOKEN_CARDS.has(id):
 		head = head.replace("[url=kw:%s" % id, "[url=token:%s" % id)
 	return "%s  [color=#%s]%s[/color]" % [head, INK_SOFT.to_html(false), body]

@@ -6,6 +6,7 @@ extends SceneTree
 const MAIN_SCENE := "res://scenes/main.tscn"
 const CARD := preload("res://scripts/ui/rules_card.gd")
 const KEYWORD_DEFS := preload("res://scripts/keyword_defs.gd")
+const UX := preload("res://scripts/ux_style.gd")
 
 var main: Node
 var failed := false
@@ -108,6 +109,22 @@ func _in_game() -> void:
 	_check("keywords sit in category capsules (%d)" % capsules, capsules >= 3)
 	var chip: RichTextLabel = _find_rtl(card._kw_box, "kw_")
 	_check("keyword chips carry their icons", chip != null and chip.text.find("[img") >= 0 and chip.text.find("[bgcolor") >= 0)
+	## Option B: each keyword keeps its own ink (Spin cyan, Defeated purple), not the capsule accent.
+	## Attack/Block are player_show:false so they never land in this list — use live Core chips.
+	var spin_rtl: RichTextLabel = _find_rtl(card._kw_box, "kw_spin.png")
+	var defeated_rtl: RichTextLabel = _find_rtl(card._kw_box, "kw_defeated.png")
+	_check(
+		"Spin chip uses Option B cyan",
+		spin_rtl != null and spin_rtl.text.find(UX.SPIN) >= 0
+	)
+	_check(
+		"Defeated chip uses Option B purple",
+		defeated_rtl != null and defeated_rtl.text.find(UX.VAR) >= 0
+	)
+	_check(
+		"Spin and Defeated chip inks differ",
+		spin_rtl != null and defeated_rtl != null and UX.SPIN != UX.VAR
+	)
 	_check("token chips preview a card", _find_rtl(card._kw_box, "[url=token:marble") != null)
 	for i in 2:
 		await process_frame
