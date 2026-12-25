@@ -307,6 +307,7 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17",
 		"monster:pincushion": "2026-12-25",
+		"monster:junkie": "2026-12-25",
 		"monster:admirer": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
@@ -317,6 +318,7 @@
 		"id": "pincushion",
 		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
 	},
+	"monster:junkie": 1798184446.3194466,
 	"monster:admirer": {
 		"at": "2026-12-25",
 		"id": "admirer",
