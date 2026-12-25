@@ -3,7 +3,7 @@ id: REQ-20261225-goal-picker-card2-title
 status: open
 priority: normal
 pr: 944
-tip_sha: 8b9139e29
+tip_sha: 6ba48032b
 branch: cursor/goal-picker-card2-title-2e84
 created: 2026-12-25T03:30:00Z
 created_by: cursor-cloud
