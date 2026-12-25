@@ -42,6 +42,10 @@
 		"item:exhaustion": 1797049200,
 		"item:fan_knives": 1796972035.76,
 		"item:fangs": 1792282200,
+		"item:flare_gun": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:flying_saucer": 1793342400,
 		"item:glass_cannon": 1798012800,
 		"item:grappling_hook": 1794539638,
@@ -144,6 +148,10 @@
 		"monster:bushido": 1793238694,
 		"monster:cleric": 1791944780,
 		"monster:clockwork_knight": 1793651427,
+		"monster:cloud_of_daggers": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"monster:collector": 1797548484,
 		"monster:commander": 1792136735.68746,
 		"monster:cowardly_king": 1794500000,
@@ -189,6 +197,7 @@
 		"monster:phantom": 1797552001,
 		"monster:phoenix": 1793640769,
 		"monster:phoenix_egg": 1792508400,
+		"monster:pincushion": 1798179652.68366,
 		"monster:plague_doctor": 1793382580,
 		"monster:poison_frog": 1792507800,
 		"monster:prism": 1797620799.56136,
@@ -211,37 +220,27 @@
 		"monster:three_seeker": 1792461402,
 		"monster:triclops": 1793244402,
 		"monster:vampire": 1794006248,
+		"monster:wallflower": 1798200000,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
 		"monster:zombie": 1794599918.52554,
-		"item:flare_gun": {
-			"at": "2026-12-24",
-			"note": "Wave 2 Batch C"
-		},
-		"monster:cloud_of_daggers": {
-			"at": "2026-12-24",
-			"note": "Wave 2 Batch C"
-		},
 		"pincushion": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
 			"id": "pincushion",
 			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
 			"note": "Stick Up Pool 3 Minion shipped"
 		},
-		"monster:pincushion": 1798179652.683658,
 		"wallflower": {
-			"id": "wallflower",
-			"kind": "monster",
 			"at": "2026-12-25T12:00:00Z",
 			"fields": [
 				"name",
@@ -253,9 +252,10 @@
 				"tier",
 				"status"
 			],
+			"id": "wallflower",
+			"kind": "monster",
 			"note": "Bashful Pool 2 Minion shipped"
-		},
-		"monster:wallflower": 1798200000.0
+		}
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -263,6 +263,7 @@
 	"item:scary_mask": 1797654207.42849,
 	"item:signpost": 1792450564.02935,
 	"item:sling": 1797055538.13005,
+	"item:venom_veins": 1798148713,
 	"monster:blood_diamond": {
 		"at": "2026-12-17",
 		"fields": [
@@ -285,23 +286,22 @@
 		"note": "Ice Queen Blizzard locked 2026-12-17"
 	},
 	"monster:mouse": 1794125579.34569,
+	"monster:pincushion": {
+		"at": "2026-12-25",
+		"id": "pincushion",
+		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
+	},
 	"monster:plague_doctor": 1793347200,
+	"monster:wallflower": {
+		"at": "2026-12-25",
+		"id": "wallflower",
+		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
+	},
 	"stamps": {
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17",
 		"monster:pincushion": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-25",
-	"item:venom_veins": 1798148713,
-	"monster:pincushion": {
-		"at": "2026-12-25",
-		"id": "pincushion",
-		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
-	},
-	"monster:wallflower": {
-		"at": "2026-12-25",
-		"id": "wallflower",
-		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
-	}
+	"updated": "2026-12-25"
 }
