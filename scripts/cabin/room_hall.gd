@@ -249,7 +249,8 @@ func attach_trophy_board(board: Control) -> void:
 			board.get_parent().remove_child(board)
 		add_child(board)
 	board.name = "TrophyBoard"
-	board.z_index = 4
+	## Above DEPTH_FRONT floor wash (z 5–7) so boss skull mounts under the crest stay visible.
+	board.z_index = 8
 	_ensure_board_dais()
 	_ensure_depth_layers()
 	_refresh_doors()

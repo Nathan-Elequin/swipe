@@ -238,13 +238,38 @@ func offer_log(lines: Array) -> void:
 	if _log_view == null:
 		_log_view = DEFEAT_LOG_VIEW.new()
 		add_child(_log_view)
+	## Above scorecard / input lock so the top-left Fight log button is never buried.
+	_log_view.z_index = 40
 	move_child(_log_view, get_child_count() - 1)
 	_log_view.configure(lines)
 	_log_view.set_live(true)
+	if _log_view.has_method("button") and _log_view.button() != null:
+		_log_view.button().visible = true
 
 
 func log_view() -> Node:
 	return _log_view
+
+
+## Selftest: stamp + wax seal rects after layout (design viewport coords).
+func stamp_rect() -> Rect2:
+	if _stamp == null or not _stamp.visible:
+		return Rect2()
+	return Rect2(_stamp.position, _stamp.size)
+
+
+func wax_seal_rect() -> Rect2:
+	if _seal == null or _scorecard == null:
+		return Rect2()
+	## Seal is nested inside the folio; convert to scorecard-root space then screen.
+	var local: Vector2 = _seal.global_position - _root.global_position if _root else _seal.position
+	return Rect2(local, _seal.size if _seal.size.x > 1.0 else SEAL_SIZE)
+
+
+func scorecard_rect() -> Rect2:
+	if _scorecard == null:
+		return Rect2()
+	return Rect2(_scorecard.position, _scorecard.size)
 
 
 func configure_endless(dungeon_n: int) -> void:
@@ -1301,12 +1326,24 @@ func _layout() -> void:
 	_seal.custom_minimum_size = SEAL_SIZE
 	_seal.size = SEAL_SIZE
 	_seal.pivot_offset = SEAL_SIZE * 0.5
-	## Compact top-right stamp — clears Fight log (now top-left).
+	## Compact top-right stamp — clears Fight log (top-left) and the wax seal inside the folio.
 	if _stamp != null:
 		_stamp.size = STAMP_SIZE
 		_stamp.custom_minimum_size = STAMP_SIZE
-		_stamp.position = Vector2(sz.x - STAMP_SIZE.x - 28.0, 28.0)
+		var stamp_x: float = sz.x - STAMP_SIZE.x - 28.0
+		var stamp_y: float = 28.0
+		## Keep stamp clear of the parchment scorecard (and its red wax seal).
+		if _scorecard != null:
+			var card_r := Rect2(_scorecard.position, _scorecard.size)
+			var stamp_r := Rect2(Vector2(stamp_x, stamp_y), STAMP_SIZE)
+			if stamp_r.intersects(card_r):
+				stamp_x = maxf(28.0, card_r.end.x + 12.0)
+				if stamp_x + STAMP_SIZE.x > sz.x - 8.0:
+					stamp_x = sz.x - STAMP_SIZE.x - 28.0
+					stamp_y = maxf(8.0, card_r.position.y - STAMP_SIZE.y - 10.0)
+		_stamp.position = Vector2(stamp_x, stamp_y)
 		_stamp.pivot_offset = STAMP_SIZE * 0.5
+		_stamp.z_index = 30
 	## Buttons under the folio.
 	_btn_row.size = Vector2(520, 64)
 	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, minf(sz.y * 0.88, (_scorecard.position.y + card.y + 28.0) if _scorecard else sz.y * 0.88))

@@ -898,18 +898,20 @@ func _apply_copy() -> void:
 	var delves_n := int(_ctx.get("delves", 0))
 	if _chrome_biome:
 		_chrome_biome.text = PLAYER_COPY.fill("splash.chrome.biome", {"name": biome_name}, biome_name)
-		## Option A: Crimson Pro Bold biome title; wax tint for the area.
+		## Crimson Pro Bold biome title on opaque cream plaque — dark ink, cream outline.
 		GAME_FONTS.dress_card_title(_chrome_biome, 32)
-		var bid := str(_biome_id).strip_edges()
-		if bid == "" and _ctx.has("biome_id"):
-			bid = str(_ctx.get("biome_id", ""))
-		_chrome_biome.add_theme_color_override("font_color", BIOME_COLORS.of_id(bid))
-		_chrome_biome.add_theme_constant_override("outline_size", 2)
-		_chrome_biome.add_theme_color_override("font_outline_color", BIOME_COLORS.TITLE_OUTLINE)
+		_chrome_biome.add_theme_color_override("font_color", Color("2a1810"))
+		_chrome_biome.add_theme_constant_override("outline_size", 3)
+		_chrome_biome.add_theme_color_override("font_outline_color", Color("fff3d6"))
+		_chrome_biome.modulate = Color(1, 1, 1, 1)
 	if _chrome_dungeon:
 		_chrome_dungeon.text = PLAYER_COPY.fill("splash.chrome.dungeon", {"n": dungeon_n}, "Dungeon %s" % dungeon_n)
-		## Option A: Nunito subtitle under the biome title.
+		## Nunito subtitle — dark on cream plaque, full alpha.
 		GAME_FONTS.dress_body(_chrome_dungeon, 17, true)
+		_chrome_dungeon.add_theme_color_override("font_color", Color("3a2414"))
+		_chrome_dungeon.add_theme_constant_override("outline_size", 2)
+		_chrome_dungeon.add_theme_color_override("font_outline_color", Color("fff3d6"))
+		_chrome_dungeon.modulate = Color(1, 1, 1, 1)
 	if _chrome_delves:
 		_chrome_delves.text = PLAYER_COPY.fill("splash.chrome.delves", {"n": delves_n}, "Outings: %s" % delves_n)
 		GAME_FONTS.dress_body(_chrome_delves, 17, false)
@@ -1148,38 +1150,33 @@ func _make_monster_sprite(monster_id: String, foot: Vector2, art) -> AnimatedSpr
 func _wrap_plate(lab: Control, plate: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## High-contrast opaque plaque so biome name reads at a glance (Dec 24 audit 24).
+	## Fully opaque cream parchment + brass — never a faint translucent chip.
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(26 / 255.0, 18 / 255.0, 14 / 255.0, 0.9)
+	style.bg_color = Color("f0e6d8")
+	style.bg_color.a = 1.0
 	style.set_border_width_all(3)
-	style.content_margin_top = 3
-	style.content_margin_bottom = 2
-	style.content_margin_left = 10
-	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.set_corner_radius_all(6)
 	if plate:
-		style.border_color = Color("7A4E2B")
+		style.border_color = Color("c9a45c")
 	else:
-		style.border_color = Color("4A2F1F")
+		style.border_color = Color("8a693e")
 	panel.add_theme_stylebox_override("panel", style)
-	## Polish (batch 4): corner plates on the cabin parchment chip. Look only.
-	const PLATE_TEX := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
-	if ResourceLoader.exists(PLATE_TEX):
-		var tx := StyleBoxTexture.new()
-		tx.texture = load(PLATE_TEX) as Texture2D
-		tx.texture_margin_left = 14
-		tx.texture_margin_right = 14
-		tx.texture_margin_top = 12
-		tx.texture_margin_bottom = 12
-		tx.content_margin_left = 14
-		tx.content_margin_right = 14
-		tx.content_margin_top = 6
-		tx.content_margin_bottom = 6
-		panel.add_theme_stylebox_override("panel", tx)
-		panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		panel.set_meta("parchment_plate", true)
+	panel.modulate = Color(1, 1, 1, 1)
+	panel.set_meta("parchment_plate", true)
+	panel.set_meta("plaque_opaque", true)
 	panel.add_child(lab)
-	if panel.has_meta("parchment_plate"):
-		for l in lab.find_children("*", "Label", true, false) + ([lab] if lab is Label else []):
-			(l as Label).add_theme_color_override("font_color", Color("3a2414"))
+	## Dark ink + cream outline so the biome name never fades into the art.
+	for l in lab.find_children("*", "Label", true, false) + ([lab] if lab is Label else []):
+		var label := l as Label
+		label.add_theme_color_override("font_color", Color("2a1810"))
+		label.add_theme_color_override("font_outline_color", Color("fff3d6"))
+		label.add_theme_constant_override("outline_size", 3)
+		label.modulate = Color(1, 1, 1, 1)
 	return panel
 
 

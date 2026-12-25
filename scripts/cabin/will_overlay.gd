@@ -95,12 +95,16 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	_close_b.z_index = 4
 	_close_b.pressed.connect(close)
 	add_child(_close_b)
+	## Match carved dark-oak & brass corner chrome (no legacy cream tag).
+	const OUTER := preload("res://scripts/ui/combat_outer_chrome.gd")
+	OUTER.dress_corner_button(_close_b, OUTER.CORNER_FONT_PX)
 
 	_mode_btn = KIT.step_tag("Read Will", Vector2(72, 14))
 	_mode_btn.position = KIT.pt(88, 234)
 	_mode_btn.z_index = 4
 	_mode_btn.pressed.connect(_toggle_mode)
 	add_child(_mode_btn)
+	OUTER.dress_corner_button(_mode_btn, OUTER.CORNER_FONT_PX)
 
 
 func _build_cover() -> void:
@@ -270,21 +274,24 @@ func _build_folio() -> void:
 
 
 func _wood_sb() -> StyleBoxFlat:
+	## Opaque dark-oak / brass lawyer's folio frame — never a raw white sheet.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = WOOD
-	sb.border_color = WOOD_LIT
-	sb.set_border_width_all(6)
+	sb.bg_color = Color(WOOD.r, WOOD.g, WOOD.b, 1.0)
+	sb.border_color = GOLD
+	sb.set_border_width_all(8)
 	sb.set_corner_radius_all(10)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = 12
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 14
+	sb.shadow_offset = Vector2(0, 4)
 	return sb
 
 
 func _paper_sb() -> StyleBoxFlat:
+	## Warm parchment cream, fully opaque so cabin art never bleeds through.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = PAPER
-	sb.border_color = PAPER_SHADE
-	sb.set_border_width_all(3)
+	sb.bg_color = Color(PAPER.r, PAPER.g, PAPER.b, 1.0)
+	sb.border_color = Color(PAPER_SHADE.r, PAPER_SHADE.g, PAPER_SHADE.b, 1.0)
+	sb.set_border_width_all(4)
 	sb.set_corner_radius_all(6)
 	return sb
 
@@ -311,6 +318,9 @@ func _rtl(pos: Vector2, size: Vector2, px: int) -> RichTextLabel:
 	r.size = size
 	GAME_FONTS.dress_rtl(r, px)
 	r.add_theme_color_override("default_color", INK)
+	## No default theme white panel under the ink — parchment page shows through.
+	r.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	r.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	r.mouse_filter = Control.MOUSE_FILTER_STOP
 	return r
 
@@ -587,11 +597,9 @@ func _fill_summary() -> void:
 		lines.append(COPY.text("will.strip.title", "Grandpa's Will"))
 		lines.append(KIT.copy_text("will.p3"))
 	else:
-		var unlock_line: String = COPY.fill(
-			"will.reveal.progress",
-			{"n": mini(shown, int(prog.get("total", 0))), "total": int(prog.get("total", 0))},
-			"Unlock {n} of {total}."
-		)
+		var total: int = int(prog.get("total", 0))
+		var unlock_n: int = mini(shown, total)
+		var unlock_line: String = _unlock_progress_line(unlock_n, total)
 		lines.append(unlock_line)
 		var area_name: String = str(prog.get("area", ""))
 		var left: int = int(prog.get("left", -1))
@@ -603,17 +611,50 @@ func _fill_summary() -> void:
 			lines.append(COPY.fill("will.reveal.next_biome", {"n": left, "area": area_name}, "{n} more unlocks until {area}."))
 		elif plan.size() > 0 and shown >= plan.size():
 			lines.append(COPY.text("will.reveal.next_biome_done", "Every area is open."))
-		## Endgame glance: how far through every notch.
+		## Endgame glance: real percent + points — never a raw "0% · n" stub.
 		var end_share: float = 0.0
 		if plan.size() > 0:
 			end_share = clampf(float(notches) / float(plan.size()), 0.0, 1.0)
 		var end_pct: int = int(round(end_share * 100.0))
-		lines.append("%d%% · %d" % [end_pct, points])
+		lines.append(_points_progress_line(end_pct, points))
 	_summary.text = "\n".join(lines)
 
 
+func _unlock_progress_line(n: int, total: int) -> String:
+	var line: String = COPY.fill(
+		"will.reveal.progress",
+		{"n": n, "total": total},
+		"Unlock {n} of {total}."
+	)
+	## Belt-and-suspenders: never leave an unfilled {n}/{total} token on screen.
+	line = line.replace("{n}", str(n)).replace("{total}", str(total))
+	return line
+
+
+func _points_progress_line(pct: int, points: int) -> String:
+	## Formatted progress count — never a developer stub like "0% · n".
+	return "%d%% · %d points" % [pct, points]
+
+
+func _earn_line(kind: String, pts: int) -> String:
+	## Clean label/value — avoid "Monsters beaten (1): 1" repeating the same number.
+	match kind:
+		"beaten":
+			return "Monsters beaten: +%d" % pts
+		"home":
+			return "New items brought home: +%d" % pts
+		"clever":
+			return "Exact kills and full Blocks: +%d" % pts
+		"used":
+			return "New items used, dungeon cleared: +%d" % pts
+		"news":
+			return "New cards met or used: +%d" % pts
+		_:
+			return "+%d" % pts
+
+
 func _fill_primer() -> void:
-	## Option C: compact primer from existing Spin/Jam strings only.
+	## Option C: compact primer once — never duplicate the summary unlock line or lesson.
 	var bits: PackedStringArray = []
 	var lesson: String = COPY.text("nib.lesson.will", "")
 	if lesson != "":
@@ -624,11 +665,11 @@ func _fill_primer() -> void:
 		var home: Array = WILL.settings(rules).get("home", [8, 12, 16])
 		var bonus: int = WILL.bonus_points(rules)
 		if beaten is Array and beaten.size() >= 1:
-			bits.append(COPY.fill("postcard.will.beaten", {"n": 1, "pts": int(beaten[0])}, "Monsters beaten ({n}): {pts}"))
+			bits.append(_earn_line("beaten", int(beaten[0])))
 		if home is Array and home.size() >= 1:
-			bits.append(COPY.fill("postcard.will.home", {"n": 1, "pts": int(home[0])}, "New items brought home ({n}): {pts}"))
+			bits.append(_earn_line("home", int(home[0])))
 		if bonus > 0:
-			bits.append(COPY.fill("postcard.will.clever", {"n": 1, "pts": bonus}, "Exact kills and full Blocks ({n}): {pts}"))
+			bits.append(_earn_line("clever", bonus))
 	_primer.text = "\n".join(bits)
 
 
@@ -648,20 +689,15 @@ func _fill_detail() -> void:
 
 func _detail_unlocks() -> String:
 	var will: Dictionary = _will_state()
-	var plan: Array = _plan()
 	var rules: Dictionary = _rules()
 	if not WILL.is_on(rules):
 		return KIT.copy_text("will.p3")
-	var shown: int = int(will.get("shown", 0))
 	var lines: PackedStringArray = []
-	lines.append(COPY.fill(
-		"will.reveal.progress",
-		{"n": shown, "total": plan.size()},
-		"Unlock {n} of {total}."
-	))
+	## Progress line lives in the summary only — do not duplicate "Unlock N of M" here.
 	var revealed: Array = will.get("revealed", [])
 	if revealed.is_empty():
-		lines.append(COPY.text("nib.lesson.will", ""))
+		## Primer already carries the how-it-works lesson; keep this list empty-state short.
+		lines.append("No unlocks yet.")
 		return "\n".join(lines)
 	## Newest first, capped so the page stays readable.
 	var newest: Array = revealed.duplicate()
@@ -718,12 +754,7 @@ func _detail_milestones() -> String:
 	var lines: PackedStringArray = []
 	var shown: int = int(will.get("shown", 0))
 	var points: int = int(will.get("points", 0))
-	lines.append(COPY.fill(
-		"will.reveal.progress",
-		{"n": shown, "total": plan.size()},
-		"Unlock {n} of {total}."
-	))
-	## Gold seals (area opens) as milestones.
+	## Gold seals (area opens) as milestones — summary already has Unlock N of M.
 	for i in plan.size():
 		var opens: String = str(plan[i].get("opens", ""))
 		if opens == "":
@@ -745,32 +776,29 @@ func _detail_milestones() -> String:
 		var end_pct: int = 0
 		if last_at > 0:
 			end_pct = clampi(int(round(100.0 * float(points) / float(last_at))), 0, 100)
-		lines.append("%d%%" % end_pct)
+		lines.append(_points_progress_line(end_pct, points))
 	return "\n".join(lines)
 
 
 func _detail_rules() -> String:
 	var lines: PackedStringArray = []
-	var lesson: String = COPY.text("nib.lesson.will", "")
-	if lesson != "":
-		lines.append(lesson)
+	## Primer already shows the lesson once — Rules lists payouts only.
 	var rules: Dictionary = _rules()
 	var s: Dictionary = WILL.settings(rules)
 	var beaten: Array = s.get("beaten", [])
 	var home: Array = s.get("home", [])
 	var bonus: int = int(s.get("bonus", 0))
-	## One sample line per earning path — existing postcard copy, no new prose.
-	if beaten is Array and beaten.size() >= 3:
-		lines.append(COPY.fill("postcard.will.beaten", {"n": 1, "pts": int(beaten[0])}, "Monsters beaten ({n}): {pts}"))
-		lines.append(COPY.fill("postcard.will.beaten", {"n": 1, "pts": int(beaten[1])}, "Monsters beaten ({n}): {pts}"))
-		lines.append(COPY.fill("postcard.will.beaten", {"n": 1, "pts": int(beaten[2])}, "Monsters beaten ({n}): {pts}"))
+	if beaten is Array and beaten.size() >= 1:
+		var parts: PackedStringArray = []
+		for i in mini(3, beaten.size()):
+			parts.append("+%d" % int(beaten[i]))
+		lines.append("Monsters beaten: %s" % " / ".join(parts))
 	if home is Array and home.size() >= 1:
-		lines.append(COPY.fill("postcard.will.home", {"n": 1, "pts": int(home[0])}, "New items brought home ({n}): {pts}"))
-		if home.size() >= 1:
-			lines.append(COPY.fill("postcard.will.used", {"n": 1, "pts": int(home[0]) / 2}, "New items used, dungeon cleared ({n}): {pts}"))
+		lines.append(_earn_line("home", int(home[0])))
+		lines.append(_earn_line("used", int(home[0]) / 2))
 	if bonus > 0:
-		lines.append(COPY.fill("postcard.will.clever", {"n": 1, "pts": bonus}, "Exact kills and full Blocks ({n}): {pts}"))
-		lines.append(COPY.fill("postcard.will.news", {"n": 1, "pts": bonus}, "New cards met or used ({n}): {pts}"))
+		lines.append(_earn_line("clever", bonus))
+		lines.append(_earn_line("news", bonus))
 	## Keep the funny formal clauses available under Rules too.
 	lines.append(KIT.copy_text("will.p5"))
 	return "\n".join(lines)
@@ -811,3 +839,40 @@ func folio_frame_rect() -> Rect2:
 
 func section_button(id: String) -> Button:
 	return _section_btns.get(id) as Button
+
+
+## Selftest helpers — folio text + opaque ledger chrome after layout frames.
+func folio_text_blob() -> String:
+	var bits: PackedStringArray = []
+	if _summary != null:
+		bits.append(str(_summary.text))
+	if _primer != null:
+		bits.append(str(_primer.text))
+	if _detail != null:
+		bits.append(str(_detail.text))
+	var head: Label = _folio.get_node_or_null("PrimerHead") as Label if _folio else null
+	if head != null:
+		bits.append(str(head.text))
+	return "\n".join(bits)
+
+
+func folio_paper_opaque() -> bool:
+	var page: Panel = _folio.get_node_or_null("FolioPage") as Panel if _folio else null
+	if page == null:
+		return false
+	var sb: StyleBox = page.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var flat := sb as StyleBoxFlat
+		return is_equal_approx(flat.bg_color.a, 1.0) and flat.bg_color.v < 0.98
+	return false
+
+
+func folio_frame_opaque_oak() -> bool:
+	var frame: Panel = _folio.get_node_or_null("FolioFrame") as Panel if _folio else null
+	if frame == null:
+		return false
+	var sb: StyleBox = frame.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var flat := sb as StyleBoxFlat
+		return is_equal_approx(flat.bg_color.a, 1.0) and flat.bg_color.v < 0.45
+	return false

@@ -565,17 +565,17 @@ class _StorybookRim extends Control:
 			return
 		var pulse: float = 0.5 + 0.5 * sin(_clock * 1.35)
 		var r := Rect2(Vector2.ZERO, size)
-		## Soft biome wash behind the rim lip.
-		draw_rect(r, Color(tint.r, tint.g, tint.b, 0.06 + 0.04 * pulse), true)
+		## Biome storybook wash — opaque enough to read as a framed portal rim.
+		draw_rect(r, Color(tint.r, tint.g, tint.b, 0.18 + 0.08 * pulse), true)
 		## Outer wood lip (storybook plate).
-		var wood := Color(0.48, 0.30, 0.16, 0.72)
-		draw_rect(r.grow(-2.0), wood, false, 5.0)
+		var wood := Color(0.42, 0.26, 0.12, 0.92)
+		draw_rect(r.grow(-2.0), wood, false, 7.0)
 		## Inner biome-wax edge.
-		var edge := Color(tint.r, tint.g, tint.b, 0.55 + 0.25 * pulse)
-		draw_rect(r.grow(-7.0), edge, false, 2.5)
-		## Corner brackets — small parchment ticks.
-		var tick := Color(0.95, 0.88, 0.70, 0.55)
-		var c: float = 18.0
+		var edge := Color(tint.r, tint.g, tint.b, 0.78 + 0.18 * pulse)
+		draw_rect(r.grow(-8.0), edge, false, 3.5)
+		## Corner brackets — parchment ticks.
+		var tick := Color(0.95, 0.88, 0.70, 0.88)
+		var c: float = 22.0
 		for corner in [
 			Vector2(10, 10),
 			Vector2(size.x - 10, 10),
@@ -584,5 +584,5 @@ class _StorybookRim extends Control:
 		]:
 			var hx: float = 1.0 if corner.x < size.x * 0.5 else -1.0
 			var hy: float = 1.0 if corner.y < size.y * 0.5 else -1.0
-			draw_line(corner, corner + Vector2(c * hx, 0), tick, 2.0)
-			draw_line(corner, corner + Vector2(0, c * hy), tick, 2.0)
+			draw_line(corner, corner + Vector2(c * hx, 0), tick, 3.0)
+			draw_line(corner, corner + Vector2(0, c * hy), tick, 3.0)

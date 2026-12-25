@@ -5562,6 +5562,8 @@ func _snap_to(room: String) -> void:
 	_sync_trophy_room_ambience()
 	if room == "hall":
 		call_deferred("_maybe_catchup_nib_hall")
+	## Hall = Trophy Wall: tuck Grandpa's Will HUD (and refresh corner tags).
+	call_deferred("_sync_playtest_fab")
 
 
 func pan_to(room: String) -> void:
@@ -5630,6 +5632,8 @@ func pan_to(room: String) -> void:
 	if room == "hall":
 		call_deferred("_maybe_catchup_nib_hall")
 		call_deferred("_offer_bank_sequence")
+	## Entering / leaving Trophy Wall: refresh Will HUD tuck + corner chrome.
+	call_deferred("_sync_playtest_fab")
 
 
 ## Returns false when owner_gen/session is stale — no room/pan/bank side effects after await.
