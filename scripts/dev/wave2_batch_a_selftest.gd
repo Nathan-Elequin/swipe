@@ -1,5 +1,5 @@
 extends SceneTree
-## Wave 2 Batch A: pause 5-button root, death feedback copy, goal Defeat phrasing,
+## Wave 2 Batch A: pause 5-button root, death feedback copy, goal picker titles,
 ## tutorial B41.2 three-moves line, postcard sign-off.
 ## Run: godot --headless --path . --script res://scripts/dev/wave2_batch_a_selftest.gd
 
@@ -13,8 +13,9 @@ func _run() -> void:
 	var COPY = load("res://scripts/player_copy.gd")
 	COPY.reload()
 
-	failed = _check(failed, "goal defeat crystal",
-		COPY.text("playtest.tier.deeper.title", "").find("Defeat the shadow") >= 0) or failed
+	## Card 2 title matches its goal line (reach Crystal Cavern), not Defeat phrasing.
+	failed = _check(failed, "goal reach crystal",
+		COPY.text("playtest.tier.deeper.title", "") == "Reach Crystal Cavern") or failed
 	failed = _check(failed, "goal defeat abyss",
 		COPY.text("playtest.tier.big.title", "").find("Defeat the shadow") >= 0) or failed
 	failed = _check(failed, "B41.2 three moves",
