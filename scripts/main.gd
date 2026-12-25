@@ -382,6 +382,7 @@ const MONSTER_SPECIAL := {
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
+	"snowball": {"id": "slow_roller"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1536,6 +1537,7 @@ func _load_textures() -> void:
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
+		"snowball": _tex("res://assets/dungeon/extra/snowball.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -16405,6 +16407,8 @@ func _on_spin() -> void:
 		if str(m.get("card_id", "")) == "pincushion":
 			await _apply_pincushion_on_spin()
 		await _apply_death_bell_on_spin()
+		if phase == "fighting":
+			await _apply_snowball_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
 			_store_last_faced_hp()
@@ -31640,6 +31644,68 @@ func _apply_pincushion_on_spin() -> void:
 	_sync_wheel_stats()
 	_walker_busy = false
 	_refresh()
+
+
+## Lowest current HP among living monsters on the wheel (includes Snowball).
+## Bagged / Fled / Defeated seats are already gone or at HP <= 0.
+func _snowball_min_living_hp() -> int:
+	var min_hp: int = 0
+	var found: bool = false
+	for s in wheel:
+		if str(s.get("kind", "")) != "monster":
+			continue
+		var hp_now: int = int(s.get("hp", 0))
+		if hp_now <= 0:
+			continue
+		if not found or hp_now < min_hp:
+			min_hp = hp_now
+			found = true
+	return min_hp if found else 0
+
+
+## Slow Roller: every real Spin while Snowball is alive anywhere grows current + max HP
+## by the lowest living monster HP on the wheel (Snowball may count itself).
+func _apply_snowball_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array[int] = []
+	for i in range(wheel.size()):
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "snowball":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	var rep: int = 0
+	for i in seats:
+		if phase != "fighting":
+			break
+		if i < 0 or i >= wheel.size():
+			continue
+		if str(wheel[i].get("card_id", "")) != "snowball":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var min_hp: int = _snowball_min_living_hp()
+		if min_hp <= 0:
+			continue
+		if rep > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
+			await get_tree().create_timer(JUICE.scaled_beat(0.12, rep)).timeout
+		_walker_busy = true
+		_sync_buttons()
+		_mark_on_spin_causal()
+		await _announce_slice(i, _slice_hp_pos(i))
+		_sfx_ability("snowball")
+		_log("on_spin", "Slow Roller  →  +%s HP" % min_hp)
+		await _heal_monster(i, min_hp, true, _hub_hp_pos())
+		_sync_wheel_stats()
+		_walker_busy = false
+		_refresh()
+		rep += 1
 
 
 func _petrify_best_atk() -> void:
