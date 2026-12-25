@@ -750,6 +750,30 @@
 			}
 		},
 		{
+			"card": "loner",
+			"says": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"scene": {
+				"face": "loner",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"loner",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 4
+			}
+		},
+		{
 			"card": "junkie",
 			"name": "Cheap Habit ability text",
 			"says": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
@@ -839,6 +863,109 @@
 				"face_atk": 2
 			},
 			"todo": "Bashful Spin-away stacks / Spin-onto reset / Silence / Undo — scripts/dev/wallflower_selftest.gd"
+		},
+		{
+			"card": "fairweather",
+			"says": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
+			"scene": {
+				"face": "fairweather",
+				"hand": [],
+				"hp": 6,
+				"wheel": [
+					"fairweather",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 6,
+				"face_atk": 5
+			},
+			"todo": "Fairweather On Spin +2 / Lose HP -3 / Silence / Undo — scripts/dev/fairweather_selftest.gd"
+		},
+		{
+			"card": "bookworm",
+			"says": "I lose 1 HP each time you Discard an Item.",
+			"scene": {
+				"face": "bookworm",
+				"hand": [
+					"shield",
+					"dagger"
+				],
+				"hp": 6,
+				"wheel": [
+					"bookworm",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 12,
+				"face_atk": 5
+			},
+			"todo": "Paper Cut Discard HP / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
+		},
+		{
+			"card": "powder_keg",
+			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"scene": {
+				"face": "powder_keg",
+				"hand": [
+					"longbow"
+				],
+				"hp": 6,
+				"wheel": [
+					"powder_keg",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [
+				{
+					"atk": 5
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"face_atk": 5
+			}
+		},
+		{
+			"card": "snowball",
+			"says": "On Spin, I gain HP equal to that of the Lowest-HP Monster.",
+			"scene": {
+				"face": "snowball",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"snowball",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 2,
+				"face_atk": 2
+			}
 		}
 	],
 	"doc": [

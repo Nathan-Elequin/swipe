@@ -382,9 +382,14 @@ const MONSTER_SPECIAL := {
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
+	"snowball": {"id": "slow_roller"},
+	"powder_keg": {"id": "short_fuse"},
+	"loner": {"id": "loner"},
 	"admirer": {"id": "devoted"},
 	"magneton": {"id": "magnanimous"},
+	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
+	"fairweather": {"id": "fairweather"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -488,6 +493,10 @@ var _junkie_suppress_copy: bool = false
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
+## Paper Cut re-entrancy guard (Discard mid-resolve must not nest Paper Cut).
+var _bookworm_paper_cut_busy: bool = false
+## Extra Discard counts queued by Recycler fires (drained by `_apply_bookworm_on_discard`).
+var _bookworm_queued_discards: int = 0
 var silenced: Dictionary = {}
 ## Temporary Silence from Wand of Nope, keyed by seat_uid ("seat:N"). Cleared on any Spin.
 ## Separate from permanent Quiet Bell / Bola `silenced` — do not reuse `_mark_silenced`.
@@ -623,6 +632,10 @@ var hypno_stage
 var hypno_box
 var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
+## Powder Keg Short Fuse: nest depth, blast count (cut-in speed), skip self re-entry.
+var _powder_keg_fuse_nest: int = 0
+var _powder_keg_fuse_blasts: int = 0
+var _powder_keg_fuse_skip: bool = false
 ## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
 var _goblin_riot_active: bool = false
 ## Riot glaive / lunge playback (80% faster). Separate from the transform flag.
@@ -1537,9 +1550,14 @@ func _load_textures() -> void:
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
+		"snowball": _tex("res://assets/dungeon/extra/snowball.png"),
+		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
+		"loner": _tex("res://assets/dungeon/extra/loner.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"magneton": _tex("res://assets/dungeon/extra/magneton.png"),
+		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
+		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -3774,6 +3792,8 @@ func _reset_run() -> void:
 	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
+	_bookworm_paper_cut_busy = false
+	_bookworm_queued_discards = 0
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -6656,6 +6676,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_junkie_use_fight_epoch = -1
 	last_discarded_item = {}
 	_echo_resolving = false
+	_bookworm_paper_cut_busy = false
+	_bookworm_queued_discards = 0
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -10982,6 +11004,8 @@ func _make_monster(id: String) -> Dictionary:
 		"snitch_bonus": 0,
 		"scaredcrow_bonus": 0,
 		"wallflower_bonus": 0,
+		"fairweather_bonus": 0,
+		"fairweather_hp_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"admirer_bonus": 0,
@@ -11171,10 +11195,11 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	if _is_quiet_belled(s):
 		# Quiet Bell freezes Vampire at the HP and Attack it already gained.
 		# Living Armor keeps its most recent Harmaments Attack (Vampire-style freeze).
+		# Loner keeps the HP / max HP / Attack painted from the live wheel count.
 		# Queen eggs already eaten stay on the number.
 		# Kiss Lifelink is gone too: the bell turns the replacement off.
 		s["kiss_lifelink"] = false
-		if id != "vampire" and id != "living_armor":
+		if id != "vampire" and id != "living_armor" and id != "loner":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -11192,9 +11217,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust
 					s["hp"] = int(s["hp"]) + dust
 				var growth_q: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_q += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-				if growth_q > 0:
-					s["hp_max"] = int(s["hp_max"]) + growth_q
+				growth_q += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+				if growth_q != 0:
+					s["hp_max"] = maxi(0, int(s["hp_max"]) + growth_q)
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre)
 			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
 		if not bool(s.get("atk_locked", false)):
@@ -11211,7 +11236,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	## Wand of Nope: freeze printed ATK/HP like Quiet Bell while active, but keep
 	## kiss_lifelink and seat text — UI shows "Nope'd" via the noped flag.
 	if _is_noped(s):
-		if id != "vampire" and id != "living_armor":
+		if id != "vampire" and id != "living_armor" and id != "loner":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n2: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -11229,9 +11254,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust2
 					s["hp"] = int(s["hp"]) + dust2
 				var growth_n: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_n += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-				if growth_n > 0:
-					s["hp_max"] = int(s["hp_max"]) + growth_n
+				growth_n += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+				if growth_n != 0:
+					s["hp_max"] = maxi(0, int(s["hp_max"]) + growth_n)
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre2)
 			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
 		if not bool(s.get("atk_locked", false)):
@@ -11242,6 +11267,17 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	# on the seat. Do not run the old formula, and do not show the old call.
 	if bool(s.get("kiss_lifelink", false)) and id != "wraith":
 		_paint_kiss_lifelink(s)
+		return
+	## Loner: HP / Attack owned by `_paint_loner_wheel` (living count). Do not reset to 2 / 16.
+	if id == "loner":
+		var loner_card: Dictionary = monsters_by_id.get(id, {})
+		s["call_name"] = MONSTER_LINES.call_of(id, loner_card)
+		s["reminder"] = MONSTER_LINES.reminder_of(id, loner_card)
+		s["log_hint"] = str(loner_card.get("log_hint", ""))
+		s["ability"] = str(loner_card.get("ability", ""))
+		s["explainer"] = str(loner_card.get("explainer", ""))
+		s["special_id"] = str(MONSTER_SPECIAL.get(id, {}).get("id", ""))
+		s["special_text"] = str(loner_card.get("ability", ""))
 		return
 	var hold_hp: int = int(s.get("hp", 0))
 	var hold_max: int = int(s.get("hp_max", hold_hp))
@@ -11283,10 +11319,10 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			if hold_atk != hold_hp:
 				_sfx_ability("slime_boss")
 	else:
-		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-		if bonus > 0:
+		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+		if bonus != 0:
 			var missing: int = maxi(0, hold_max - hold_hp)
-			s["hp_max"] = int(s["hp_max"]) + bonus
+			s["hp_max"] = maxi(0, int(s["hp_max"]) + bonus)
 			s["hp"] = maxi(0, int(s["hp_max"]) - missing)
 	if id == "vampire":
 		s["atk"] = _card_base_atk(id) + int(s.get("bloodlust", 0))
@@ -11301,13 +11337,16 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			var extra_atk: int = int(s.get("sync_atk", 0))
 			if extra_atk != 0:
 				s["atk"] = int(s.get("atk", 0)) + extra_atk
+	## Fairweather Attack floors at 0 (mood swings can push sticky bonus negative).
+	if id == "fairweather":
+		s["atk"] = maxi(0, int(s.get("atk", 0)))
 	if not atk_locked:
 		_apply_sandbag_cut(s)
 	_apply_specimen_cut(s)
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("fairweather_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -11385,6 +11424,10 @@ func _refresh_live_atk(s: Dictionary) -> void:
 			s["atk"] = int(s.get("hp", 0))
 		"shadow_puppet":
 			s["atk"] = _shadow_puppet_atk_for(s)
+		"loner":
+			## Innate only — `_apply_atk_mods` stacks Net / atk_mod after paint.
+			s["atk"] = _loner_innate_atk(s)
+			s["atk_innate"] = int(s["atk"])
 		_:
 			pass
 	if not _atk_is_always(s):
@@ -11604,6 +11647,9 @@ func _sync_wheel_stats() -> void:
 		_apply_formulas_to(s)
 		wheel[i] = s
 	_apply_wraith_pass()
+	## Loner Always: living-count HP / Attack, including spin-locked seats.
+	## Runs after formulas / live Attack refresh and before Commander auras + atk_mod.
+	_paint_loner_wheel()
 	for i in n:
 		if str(wheel[i].get("kind", "")) != "monster":
 			continue
@@ -11648,6 +11694,53 @@ func _sync_wheel_stats() -> void:
 			continue
 		wheel[i]["hp"] = 0
 		wheel[i]["hp_locked"] = true
+
+
+## Loner innate Attack from living wheel count (includes self). Sticky bonuses only —
+## Net / atk_mod stack afterward via `_apply_atk_mods`.
+func _loner_innate_atk(s: Dictionary) -> int:
+	var n_living: int = _living_monster_count()
+	return maxi(0, _card_base_atk("loner") - 2 * n_living) + _sticky_atk_bonus(s)
+
+
+## Always: recalculate every living Loner's HP max / current HP / Attack from the
+## living monster count (includes Loner). Silence / Nope freezes. Count drop clamps
+## current HP to the new max only — never subtracts HP for another monster dying.
+func _paint_loner_wheel() -> void:
+	var n_living: int = _living_monster_count()
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "loner":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]) or _is_noped(wheel[i]):
+			continue
+		_paint_loner_seat(i, n_living)
+
+
+func _paint_loner_seat(i: int, n_living: int) -> void:
+	var s: Dictionary = wheel[i]
+	var prev: int = int(s.get("loner_living_n", -1))
+	var want_max: int = _card_base_hp("loner") + n_living
+	var want_atk: int = maxi(0, _card_base_atk("loner") - 2 * n_living) + _sticky_atk_bonus(s)
+	if prev < 0:
+		## First paint (deal / spawn): start at full 2 + N.
+		s["hp_max"] = want_max
+		s["hp"] = want_max
+	elif n_living > prev:
+		var delta_up: int = n_living - prev
+		s["hp_max"] = int(s.get("hp_max", want_max)) + delta_up
+		s["hp"] = int(s.get("hp", 0)) + delta_up
+	elif n_living < prev:
+		var delta_down: int = n_living - prev
+		s["hp_max"] = int(s.get("hp_max", want_max)) + delta_down
+		## Clamp only — never kill Loner just because another monster left.
+		s["hp"] = mini(int(s.get("hp", 0)), int(s["hp_max"]))
+	## Same living count: leave current HP / max HP alone; refresh Attack below.
+	s["atk"] = want_atk
+	s["atk_innate"] = want_atk
+	s["loner_living_n"] = n_living
+	wheel[i] = s
 
 
 func _paint_late_auras() -> void:
@@ -11725,8 +11818,8 @@ func _mark_vars() -> void:
 			wheel[i]["atk_variable"] = cmd_touch.has(i) or id == "anvil" or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = bool(wheel[i].get("headstrong_up", false))
 		else:
-			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "living_armor" or id == "shadow_puppet" or id == "anvil" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
-			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "living_armor" or id == "shadow_puppet" or id == "anvil" or id == "loner" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or id == "loner" or bool(wheel[i].get("headstrong_up", false))
 		wheel[i]["cmd_buff"] = cmd_touch.has(i)
 		wheel[i]["lich_buff"] = false
 		wheel[i]["copy_from"] = -1
@@ -16426,6 +16519,8 @@ func _on_spin() -> void:
 		if str(m.get("card_id", "")) == "admirer":
 			await _apply_admirer_on_spin()
 		await _apply_death_bell_on_spin()
+		if phase == "fighting":
+			await _apply_snowball_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
 			_store_last_faced_hp()
@@ -16440,6 +16535,9 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
+	## Fairweather: every living Fairweather on a real Spin Gains +2 HP and +2 Attack.
+	if phase == "fighting":
+		await _apply_fairweather_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -17706,6 +17804,9 @@ func _discard_spent_items() -> void:
 	for snap in recycled:
 		_recycle_after_gone(snap)
 		_junkie_copy_on_discard(snap)
+	## Spent cleanup can fire Recycler Discards; drain Paper Cut without awaiting VFX here.
+	if _bookworm_queued_discards > 0 and (phase == "fighting" or phase == "slaying"):
+		_apply_bookworm_on_discard(0)
 
 
 func _undo_dup(v: Variant) -> Variant:
@@ -17774,6 +17875,9 @@ func _capture_run() -> Dictionary:
 		"rng_state": rng.state,
 		"watch_thorns_seat": _watch_thorns_seat,
 		"watch_skip_thorns": _watch_skip_thorns,
+		"powder_keg_fuse_nest": _powder_keg_fuse_nest,
+		"powder_keg_fuse_blasts": _powder_keg_fuse_blasts,
+		"powder_keg_fuse_skip": _powder_keg_fuse_skip,
 		"defer_slay": _defer_slay,
 		"pending_item_flee": _pending_item_flee,
 		"pending_scaredcrow_flee": _pending_scaredcrow_flee,
@@ -18208,6 +18312,9 @@ func _restore_run(snap: Dictionary) -> void:
 	rng.state = snap.get("rng_state", rng.state)
 	_watch_thorns_seat = int(snap.get("watch_thorns_seat", -1))
 	_watch_skip_thorns = bool(snap.get("watch_skip_thorns", false))
+	_powder_keg_fuse_nest = int(snap.get("powder_keg_fuse_nest", 0))
+	_powder_keg_fuse_blasts = int(snap.get("powder_keg_fuse_blasts", 0))
+	_powder_keg_fuse_skip = bool(snap.get("powder_keg_fuse_skip", false))
 	_defer_slay = int(snap.get("defer_slay", 0))
 	_pending_item_flee = bool(snap.get("pending_item_flee", false))
 	_pending_scaredcrow_flee = bool(snap.get("pending_scaredcrow_flee", false))
@@ -20950,6 +21057,9 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			_recycle_after_gone(snap)
 			_junkie_copy_on_discard(snap)
 		_sync_wheel_stats()
+		## Paper Cut: true Discard paths only (played=false). Item Uses do not count.
+		if not played and not snap.is_empty():
+			await _apply_bookworm_on_discard()
 	if formula_fx:
 		await _echo_bandits(card_from)
 
@@ -21127,6 +21237,9 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 		_remove_item_now(int(rid_gone))
 	_hotbar_sig = ""
 	_refresh()
+	## Recycler self-discard is a real Discard (not an Item Use). Queue Paper Cut
+	## counts so callers that already await Paper Cut (or a later flush) apply them.
+	_bookworm_queued_discards += gone_snaps.size()
 	for gs in gone_snaps:
 		if typeof(gs) != TYPE_DICTIONARY:
 			continue
@@ -26969,6 +27082,8 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	var did_lose_hearts: bool = (hearts > 0) if hearts >= 0 else (n > 0)
 	if did_lose_hearts:
 		await _blood_diamond_on_hp_lost()
+	## Fairweather: any real HP-loss event (n > 0; fully Blocked hits never reach here).
+	await _fairweather_on_hp_lost()
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
 
 
@@ -31646,6 +31761,128 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Lowest current HP among living monsters on the wheel (includes Snowball).
+## Bagged / Fled / Defeated seats are already gone or at HP <= 0.
+func _snowball_min_living_hp() -> int:
+	var min_hp: int = 0
+	var found: bool = false
+	for s in wheel:
+		if str(s.get("kind", "")) != "monster":
+			continue
+		var hp_now: int = int(s.get("hp", 0))
+		if hp_now <= 0:
+			continue
+		if not found or hp_now < min_hp:
+			min_hp = hp_now
+			found = true
+	return min_hp if found else 0
+
+
+## Slow Roller: every real Spin while Snowball is alive anywhere grows current + max HP
+## by the lowest living monster HP on the wheel (Snowball may count itself).
+func _apply_snowball_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array[int] = []
+	for i in range(wheel.size()):
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "snowball":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	var rep: int = 0
+	for i in seats:
+		if phase != "fighting":
+			break
+		if i < 0 or i >= wheel.size():
+			continue
+		if str(wheel[i].get("card_id", "")) != "snowball":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		var min_hp: int = _snowball_min_living_hp()
+		if min_hp <= 0:
+			continue
+		if rep > 0 and get_tree() and not _qa_instant() and not JUICE.reduce_motion_on(self):
+			await get_tree().create_timer(JUICE.scaled_beat(0.12, rep)).timeout
+		_walker_busy = true
+		_sync_buttons()
+		_mark_on_spin_causal()
+		await _announce_slice(i, _slice_hp_pos(i))
+		_sfx_ability("snowball")
+		_log("on_spin", "Slow Roller  →  +%s HP" % min_hp)
+		await _heal_monster(i, min_hp, true, _hub_hp_pos())
+		_sync_wheel_stats()
+		_walker_busy = false
+		_refresh()
+		rep += 1
+
+## Paper Cut: every Item Discard hurts every living, non-Silenced Bookworm for 1 HP
+## (anywhere on the wheel). Can defeat. Silence / Bag of Holding freezes it. Undo restores.
+## `times` is how many Discards just resolved; Recycler fires add via `_bookworm_queued_discards`.
+func _apply_bookworm_on_discard(times: int = 1) -> void:
+	var n: int = maxi(0, times) + maxi(0, _bookworm_queued_discards)
+	_bookworm_queued_discards = 0
+	if n <= 0:
+		return
+	if _bookworm_paper_cut_busy:
+		_bookworm_queued_discards += n
+		return
+	if phase != "fighting" and phase != "slaying":
+		return
+	_bookworm_paper_cut_busy = true
+	var bw_rep: int = 0
+	for _t in n:
+		var seats: Array = []
+		for i in range(wheel.size()):
+			if typeof(wheel[i]) != TYPE_DICTIONARY:
+				continue
+			if str(wheel[i].get("card_id", "")) != "bookworm":
+				continue
+			if int(wheel[i].get("hp", 0)) <= 0:
+				continue
+			if _is_silenced(wheel[i]):
+				continue
+			seats.append(i)
+		if seats.is_empty():
+			break
+		for si in seats:
+			var idx: int = int(si)
+			if idx < 0 or idx >= wheel.size():
+				continue
+			if str(wheel[idx].get("card_id", "")) != "bookworm":
+				continue
+			if int(wheel[idx].get("hp", 0)) <= 0:
+				continue
+			if _is_silenced(wheel[idx]):
+				continue
+			var before: int = int(wheel[idx].get("hp", 0))
+			var ds: float = JUICE.repeat_dur_scale(bw_rep)
+			var dest: Vector2 = _slice_hp_pos(idx)
+			if dest == Vector2.ZERO:
+				dest = _slice_from(idx)
+			if ability_slash != null:
+				await _announce_slice(idx, dest, false, true, ds)
+			_sfx_ability("bookworm")
+			_log("on_resolve", "Paper Cut  →  −1 HP")
+			await _chip_hp(idx, 1)
+			await _show_hp_loss_pips(idx, before)
+			bw_rep += 1
+	_bookworm_paper_cut_busy = false
+	## Nested Discards during Paper Cut (rare) flush after this pulse.
+	var nested: int = _bookworm_queued_discards
+	_bookworm_queued_discards = 0
+	_refresh()
+	await _run_dead_sweep()
+	if nested > 0:
+		await _apply_bookworm_on_discard(nested)
+
+
 ## Devoted: real Spin onto Admirer Heals the player to full, then she Gains that much Attack.
 func _apply_admirer_on_spin() -> void:
 	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
@@ -31682,6 +31919,139 @@ func _apply_admirer_on_spin() -> void:
 	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
 	_walker_busy = false
 	_refresh()
+
+
+## Fairweather: real Spin while she lives — Gain +2 max HP, +2 current HP, and +2 Attack.
+## Silence / Bag of Holding freezes both halves. Move never calls this.
+func _apply_fairweather_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var fw_rep: int = 0
+	for si in seats:
+		var idx: int = int(si)
+		var hp_before: int = int(wheel[idx].get("hp", 0))
+		var max_before: int = int(wheel[idx].get("hp_max", hp_before))
+		var atk_before: int = int(wheel[idx].get("atk", 0))
+		var ds: float = JUICE.repeat_dur_scale(fw_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("fairweather")
+		## Sticky bookkeeping for unlocked seats (formula rebuild) + Undo snapshots.
+		wheel[idx]["fairweather_hp_bonus"] = int(wheel[idx].get("fairweather_hp_bonus", 0)) + 2
+		wheel[idx]["fairweather_bonus"] = int(wheel[idx].get("fairweather_bonus", 0)) + 2
+		if bool(wheel[idx].get("spin_locked", false)):
+			## Locked seats skip formula rebuild — apply the grow directly (Wallflower style).
+			wheel[idx]["hp"] = hp_before + 2
+			wheel[idx]["hp_max"] = max_before + 2
+			wheel[idx]["atk"] = atk_before + 2
+			if wheel[idx].has("atk_innate"):
+				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
+			else:
+				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
+		_log("on_spin", "Fairweather  →  +2 HP +2 Attack")
+		_sfx_ability("fairweather")
+		_sync_wheel_stats()
+		var hp_after: int = int(wheel[idx].get("hp", 0))
+		var atk_after: int = int(wheel[idx].get("atk", 0))
+		await _play_stat_count(idx, true, hp_before, hp_after, _slice_from(idx))
+		await _play_stat_count(idx, false, atk_before, atk_after, _slice_from(idx))
+		fw_rep += 1
+	_walker_busy = false
+	_refresh()
+
+
+## Fairweather: when the player Loses HP (n > 0), every living non-Silenced Fairweather
+## loses 3 HP (current + max; can kill) and -3 Attack (floors at 0).
+func _fairweather_on_hp_lost() -> void:
+	if phase != "fighting" and phase != "slaying":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	var fw_rep: int = 0
+	var any_dead: bool = false
+	for si in seats:
+		var idx: int = int(si)
+		if idx < 0 or idx >= wheel.size():
+			continue
+		if str(wheel[idx].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[idx].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[idx]):
+			continue
+		var hp_before: int = int(wheel[idx].get("hp", 0))
+		var max_before: int = int(wheel[idx].get("hp_max", hp_before))
+		var atk_before: int = int(wheel[idx].get("atk", 0))
+		var innate_before: int = int(wheel[idx].get("atk_innate", atk_before))
+		var ds: float = JUICE.repeat_dur_scale(fw_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("fairweather")
+		wheel[idx]["fairweather_hp_bonus"] = int(wheel[idx].get("fairweather_hp_bonus", 0)) - 3
+		wheel[idx]["fairweather_bonus"] = int(wheel[idx].get("fairweather_bonus", 0)) - 3
+		## Always chip directly so lethal loss works on spin-locked fight seats.
+		var new_hp: int = maxi(0, hp_before - 3)
+		wheel[idx]["hp"] = new_hp
+		wheel[idx]["hp_max"] = maxi(max_before - 3, new_hp)
+		wheel[idx]["atk"] = maxi(0, atk_before - 3)
+		wheel[idx]["atk_innate"] = maxi(0, innate_before - 3)
+		_sfx_ability("fairweather")
+		_sync_wheel_stats()
+		## Re-assert chip after sync (locked seats keep atk_innate; unlocked may rebuild).
+		if idx < wheel.size() and str(wheel[idx].get("card_id", "")) == "fairweather":
+			if bool(wheel[idx].get("spin_locked", false)):
+				wheel[idx]["hp"] = new_hp
+				wheel[idx]["hp_max"] = maxi(int(wheel[idx].get("hp_max", new_hp)), new_hp)
+				wheel[idx]["atk_innate"] = maxi(0, innate_before - 3)
+				wheel[idx]["atk"] = maxi(0, int(wheel[idx].get("atk_innate", 0)))
+			else:
+				wheel[idx]["atk"] = maxi(0, int(wheel[idx].get("atk", 0)))
+		await _fairy_floor_after_loss(idx, hp_before)
+		_log("on_resolve", "Fairweather  →  -3 HP -3 Attack")
+		if idx < wheel.size():
+			var hp_after: int = int(wheel[idx].get("hp", 0))
+			var atk_after: int = int(wheel[idx].get("atk", 0))
+			await _play_stat_count(idx, true, hp_before, hp_after, _hub_hp_pos())
+			await _play_stat_count(idx, false, atk_before, atk_after, _hub_hp_pos())
+			if hp_after <= 0:
+				any_dead = true
+		fw_rep += 1
+	_sync_wheel_stats()
+	_refresh()
+	if any_dead:
+		await _run_dead_sweep()
+		await _force_clear_dead_facing()
 
 
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
@@ -31740,8 +32110,6 @@ func _apply_wallflower_on_spin() -> void:
 		wf_rep += 1
 	_walker_busy = false
 	_refresh()
-
-
 
 func _petrify_best_atk() -> void:
 	if facing_index < 0 or facing_index >= wheel.size() or str(wheel[facing_index].get("card_id", "")) != "gargoyle" or _is_silenced(wheel[facing_index]):
@@ -33041,6 +33409,8 @@ func _cube_triumph_discard_at_rest() -> void:
 	_cube_curse_suppress_copy = false
 	_hotbar_sig = ""
 	_refresh()
+	## Rest Cube-curse dump is a real Discard batch — Paper Cut once per leave.
+	await _apply_bookworm_on_discard(snaps.size())
 
 
 func _play_cube_triumph_fx(centers: Array = []) -> void:
@@ -34313,6 +34683,16 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			await _announce_slice(index, _hub_hp_pos())
 			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
+	## Powder Keg Short Fuse: Attack damage (>0 HP loss) including lethal. Defeat / chip skip this path.
+	if (
+		str(m.get("card_id", "")) == "powder_keg"
+		and not _powder_keg_fuse_skip
+		and not _is_silenced(m)
+		and before_hp > 0
+		and before_hp > int(m.get("hp", 0))
+	):
+		if await _powder_keg_short_fuse(index):
+			return true
 	if before_hp > int(m["hp"]):
 		await _glass_asp_after_hp_loss(index, before_hp)
 		if await _martyr_after_hp_loss(index, before_hp, int(m["hp"])):
@@ -34322,6 +34702,64 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	if await _check_winded(index):
 		return true
 	return false
+
+
+## Powder Keg Short Fuse: one blast per Attack-damage event, then self-chain until
+## the keg was already at 0 HP before the self hit. Neighbor Powder Kegs chain via
+## their own `_deal_atk_at` hook. Defeat / Silence never enter here.
+func _powder_keg_short_fuse(index: int) -> bool:
+	_powder_keg_fuse_nest += 1
+	var player_died := false
+	while not player_died:
+		if index < 0 or index >= wheel.size():
+			break
+		var m: Dictionary = wheel[index]
+		if str(m.get("card_id", "")) != "powder_keg":
+			break
+		if _is_silenced(m):
+			break
+		_powder_keg_fuse_blasts += 1
+		var depth: int = _powder_keg_fuse_blasts
+		## Accelerate repeat cut-ins when the fuse chains.
+		var dur_scale: float = maxf(0.22, pow(0.65, float(depth - 1)))
+		_sfx_ability("powder_keg")
+		await _announce_slice(index, _hub_hp_pos(), depth > 1, true, dur_scale)
+		## Neighbors first (full Attack path so Neighbor Powder Kegs can chain).
+		for ni in _neighbors_of(index):
+			if ni < 0 or ni >= wheel.size():
+				continue
+			if int(wheel[ni].get("hp", 0)) <= 0:
+				continue
+			if await _deal_atk_at(ni, 1, false, false, true):
+				player_died = true
+				break
+		if player_died:
+			break
+		if index < 0 or index >= wheel.size():
+			break
+		## Self 1 Attack damage. Skip auto Short Fuse re-entry; this loop continues instead.
+		var before_self: int = int(wheel[index].get("hp", 0))
+		_powder_keg_fuse_skip = true
+		if await _deal_atk_at(index, 1, false, false, true):
+			_powder_keg_fuse_skip = false
+			player_died = true
+			break
+		_powder_keg_fuse_skip = false
+		if index >= 0 and index < wheel.size():
+			m = wheel[index]
+		if await _player_take_atk(1, DEFEAT_RECAP.by_monster(_recap_monster(m))):
+			player_died = true
+			break
+		## Self-damage that hit a still-living keg (including lethal 1→0) chains again.
+		## Already-dead (before_self == 0) stops the chain.
+		if before_self <= 0:
+			break
+	_powder_keg_fuse_nest = maxi(0, _powder_keg_fuse_nest - 1)
+	if _powder_keg_fuse_nest <= 0:
+		_powder_keg_fuse_nest = 0
+		_powder_keg_fuse_blasts = 0
+		_powder_keg_fuse_skip = false
+	return player_died
 
 
 func _sandbag_would_kill() -> bool:
@@ -37117,6 +37555,9 @@ func _hide_hypno() -> void:
 	_watch_portrait = -1
 	_watch_thorns_seat = -1
 	_watch_skip_thorns = false
+	_powder_keg_fuse_nest = 0
+	_powder_keg_fuse_blasts = 0
+	_powder_keg_fuse_skip = false
 	if hypno_stage:
 		hypno_stage.hide_stage()
 	if hypno_box:
