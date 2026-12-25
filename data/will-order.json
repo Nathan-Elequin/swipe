@@ -74,6 +74,7 @@
         "pincushion",
         "powder_keg",
         "admirer",
+        "magneton",
         "bookworm",
         "scorpion",
         "wraith",
@@ -124,7 +125,8 @@
         "lich",
         "gelatinous_cube",
         "cowardly_king",
-        "prism"
+        "prism",
+        "crystal_warden"
       ]
     },
     "b5": {

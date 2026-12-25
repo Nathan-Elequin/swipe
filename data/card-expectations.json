@@ -818,6 +818,29 @@
 			}
 		},
 		{
+			"card": "magneton",
+			"says": "When you Move, it must be towards me.",
+			"scene": {
+				"face": "golem",
+				"hand": [],
+				"hp": 6,
+				"wheel": [
+					"magneton",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": false
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 4
+			},
+			"todo": "Magnanimous Move constraint / Silence / Defeat / multi — scripts/dev/magneton_selftest.gd"
+		},
+		{
 			"card": "wallflower",
 			"says": "On Spin, I Gain +2 Attack. When you Spin me, reset my Attack to 2.",
 			"scene": {
@@ -967,6 +990,33 @@
 				"face_hp": 2,
 				"face_atk": 2
 			}
+		},
+		{
+			"card": "crystal_warden",
+			"says": "On Spin, Freeze a random Item. While I'm alive, you may click Frozen Items to permanently turn them into Medium Shards.",
+			"scene": {
+				"face": "crystal_warden",
+				"hand": [
+					"shield",
+					"longbow"
+				],
+				"hp": 6,
+				"wheel": [
+					"crystal_warden",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 5
+			},
+			"todo": "Rock of Ages Freeze + Frozen→Medium Shard — scripts/dev/crystal_warden_selftest.gd"
 		}
 	],
 	"doc": [

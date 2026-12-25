@@ -289,6 +289,23 @@
 			],
 			"note": "Devoted Pool 3 Minion shipped"
 		},
+		"magneton": {
+			"id": "magneton",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Magnanimous Pool 3 Minion shipped"
+		},
+		"monster:magneton": 1798250000,
 		"monster:admirer": 1798179652.683658,
 		"snowball": {
 			"id": "snowball",
@@ -357,6 +374,23 @@
 			"note": "Paper Cut Pool 3 Elite shipped"
 		},
 		"monster:bookworm": 1798200001.0,
+		"crystal_warden": {
+			"id": "crystal_warden",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Rock of Ages Pool 4 Elite shipped"
+		},
+		"monster:crystal_warden": 1798200100.0,
 		"oddjob": {
 			"id": "oddjob",
 			"kind": "monster",
@@ -412,10 +446,12 @@
 		"monster:loner": "2026-12-25",
 		"monster:junkie": "2026-12-25",
 		"monster:admirer": "2026-12-25",
+		"monster:magneton": "2026-12-25",
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25",
 		"monster:fairweather": "2026-12-25",
 		"monster:bookworm": "2026-12-25",
+		"monster:crystal_warden": "2026-12-25",
 		"monster:oddjob": "2026-12-25"
 	},
 	"updated": "2026-12-25",
@@ -440,6 +476,11 @@
 		"at": "2026-12-25",
 		"id": "admirer",
 		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:magneton": {
+		"at": "2026-12-25",
+		"id": "magneton",
+		"note": "Magneton Magnanimous Pool 3 Minion locked 2026-12-25"
 	},
 	"monster:snowball": {
 		"at": "2026-12-25",
@@ -471,6 +512,11 @@
 		"at": "2026-12-25",
 		"id": "bookworm",
 		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
+	},
+	"monster:crystal_warden": {
+		"at": "2026-12-25",
+		"id": "crystal_warden",
+		"note": "Crystal Warden Rock of Ages Pool 4 Elite locked 2026-12-25"
 	},
 	"monster:oddjob": {
 		"at": "2026-12-25",

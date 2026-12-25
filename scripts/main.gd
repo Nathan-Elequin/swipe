@@ -386,9 +386,11 @@ const MONSTER_SPECIAL := {
 	"powder_keg": {"id": "short_fuse"},
 	"loner": {"id": "loner"},
 	"admirer": {"id": "devoted"},
+	"magneton": {"id": "magnanimous"},
 	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
 	"oddjob": {"id": "oddity"},
+	"crystal_warden": {"id": "rock_of_ages"},
 	"fairweather": {"id": "fairweather"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -1554,9 +1556,11 @@ func _load_textures() -> void:
 		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
+		"magneton": _tex("res://assets/dungeon/extra/magneton.png"),
 		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 		"oddjob": _tex("res://assets/dungeon/extra/oddjob.png"),
+		"crystal_warden": _tex("res://assets/dungeon/extra/crystal_warden.png"),
 		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
 	}
 	tex_by_item = {
@@ -16539,6 +16543,9 @@ func _on_spin() -> void:
 	## Oddity: every living Oddjob on a real Spin resets HP to 4 (facing or off-facing).
 	if phase == "fighting":
 		await _apply_oddjob_on_spin()
+	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
+	if phase == "fighting":
+		await _apply_crystal_warden_on_spin()
 	## Fairweather: every living Fairweather on a real Spin Gains +2 HP and +2 Attack.
 	if phase == "fighting":
 		await _apply_fairweather_on_spin()
@@ -18547,6 +18554,14 @@ func _use_item(uid: int) -> void:
 			sfx.play("error", -12.0, 1.2)
 		return
 	if _item_stoned(it):
+		## Crystal Warden aura: click a Frozen Item to permanently claim a Medium Shard.
+		if _crystal_warden_aura_active() and phase == "fighting" and not bool(it.get("spent", false)):
+			_undo_begin()
+			var cw_token: int = _undo_gen
+			await _crystal_warden_claim_frozen(uid)
+			if cw_token == _undo_gen:
+				_undo_commit()
+			return
 		_log("on_item_use", "petrified")
 		if sfx:
 			sfx.play_event(&"hand.petrified")
@@ -19089,7 +19104,15 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					_toss_item(int(it["uid"]), false)
 					return
 		"atk_move":
-			await _shift_facing(_shuriken_dir_of(it), false)
+			var mv_dir: int = _shuriken_dir_of(it)
+			## Magnanimous: directional Move items must also go towards Magneton.
+			if not _magneton_dir_ok(mv_dir):
+				_log_begin_item(it)
+				_log("on_item_use", "%s — %s" % [str(it.get("name", "?")), _magneton_move_block_tip()])
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			await _shift_facing(mv_dir, false)
 			var n_mv: int = int(ops.get("n", 3))
 			last_item_atk = n_mv
 			var move_ended: bool = await _deal_atk(n_mv)
@@ -31772,6 +31795,103 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Crystal Warden Rock of Ages: true while any living unsilenced Crystal Warden is on the wheel.
+func _crystal_warden_aura_active() -> bool:
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "crystal_warden":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		return true
+	return false
+
+
+## On Spin: each living unsilenced Crystal Warden Freezes one random non-Frozen Item.
+func _apply_crystal_warden_on_spin() -> void:
+	_walker_busy = true
+	var did: int = 0
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "crystal_warden":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		var picks: Array = []
+		for it in hotbar:
+			if typeof(it) != TYPE_DICTIONARY:
+				continue
+			if bool(it.get("spent", false)):
+				continue
+			if _item_stoned(it):
+				continue
+			picks.append(it)
+		if picks.is_empty():
+			_log("on_spin", "freeze none")
+			continue
+		var pick: Dictionary = picks[rng.randi() % picks.size()]
+		pick["petrified"] = true
+		pick["petrify_source"] = "crystal_warden"
+		_log("on_spin", "freeze %s" % str(pick.get("name", "?")))
+		var dest: Vector2 = _item_card_global(int(pick.get("uid", -1)))
+		var face_i: int = i
+		if face_i >= 0 and face_i < wheel.size():
+			await _announce_slice(face_i, dest, false, false)
+		await _petrify_beam(dest, 0.28)
+		var card = _hotbar_card_by_uid(int(pick.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "crystal_warden")
+		_sfx_ability("crystal_warden")
+		if sfx:
+			sfx.play_event(&"status.petrify")
+		did += 1
+	_walker_busy = false
+	if did > 0:
+		_refresh()
+
+
+## Permanently morph a Frozen hotbar Item into Medium Shard (clears Freeze).
+func _crystal_warden_claim_frozen(uid: int) -> void:
+	if not _crystal_warden_aura_active():
+		return
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty() or not _item_stoned(it) or bool(it.get("spent", false)):
+		return
+	var from_name: String = str(it.get("name", it.get("card_id", "?")))
+	var keep_uid: int = int(it.get("uid", -1))
+	## Prefer a living Crystal Warden cut-in when one is on the wheel.
+	var cw_i: int = -1
+	for wi in wheel.size():
+		if typeof(wheel[wi]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[wi].get("card_id", "")) == "crystal_warden" and int(wheel[wi].get("hp", 0)) > 0 and not _is_silenced(wheel[wi]):
+			cw_i = wi
+			break
+	var dest: Vector2 = _item_card_global(keep_uid)
+	if cw_i >= 0:
+		await _announce_slice(cw_i, dest, false, false)
+	_glass_cannon_morph_slot(it, "medium_shard")
+	it["petrified"] = false
+	it["petrify_n"] = 0
+	it.erase("petrify_source")
+	it["basilisk_stone"] = false
+	_hotbar_sig = ""
+	_log("on_item_use", "%s → Medium Shard" % from_name)
+	if sfx:
+		sfx.play_event(&"item.split.glass_cannon")
+	var card = _hotbar_card_by_uid(keep_uid)
+	if card != null and card.has_method("set_petrified"):
+		await card.set_petrified(false, false, 0, false, "")
+	_refresh()
+
 ## Lowest current HP among living monsters on the wheel (includes Snowball).
 ## Bagged / Fled / Defeated seats are already gone or at HP <= 0.
 func _snowball_min_living_hp() -> int:
@@ -31930,7 +32050,6 @@ func _apply_admirer_on_spin() -> void:
 	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
 	_walker_busy = false
 	_refresh()
-
 
 ## Fairweather: real Spin while she lives — Gain +2 max HP, +2 current HP, and +2 Attack.
 ## Silence / Bag of Holding freezes both halves. Move never calls this.
@@ -39786,13 +39905,18 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["n"] = int(ops.get("n", 0))
 			out["number"] = str(out["n"])
 			out["note"] = ""
-		"atk", "atk_flee_keep", "atk_move":
+		"atk", "atk_flee_keep":
 			out["n"] = int(ops.get("n", 0))
 			if str(it.get("card_id", "")) == "arrow_head" or _is_arrow_head(it):
 				out["n"] = 6
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"atk_move":
+			out["n"] = int(ops.get("n", 0))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and _magneton_dir_ok(_shuriken_dir_of(it))
 		"defeat_spins":
 			out["kind"] = "DEFEAT"
 			out["n"] = _spinning_top_n(it)
@@ -42113,6 +42237,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "Move → then (%s)" % _bb(atk_c, str(live))
 			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)) and _magneton_pull_active():
+				out["warn"] = _magneton_move_block_tip()
 		"atk", "atk_flee_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			if _is_arrow_head(it) or str(it.get("card_id", "")) == "arrow_head":
@@ -42419,7 +42545,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "(%s) one direction. %s" % [_bb(gold, "2"), _bb(gold, "Keep")]
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = "Can't — nowhere to move 2."
+				if _magneton_pull_active() and not _magneton_dir_ok(1) and not _magneton_dir_ok(-1):
+					out["warn"] = _magneton_move_block_tip()
+				else:
+					out["warn"] = "Can't — nowhere to move 2."
 		"exhaustion":
 			out["value"] = _value_bb("Move", "1", gold)
 			out["equation"] = "(%s). %s. %s" % [_bb(gold, "1 Move"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
@@ -45792,6 +45921,10 @@ func _can_move(dir: int) -> bool:
 	var dest: int = _live_neighbor_seat(facing_index, dir)
 	if dest < 0:
 		return false
+	## Magnanimous: while an alive unsilenced Magneton is on the wheel, Move
+	## must go towards at least one of them (union of shortest-path directions).
+	if not _magneton_dir_ok(dir):
+		return false
 	if in_tutorial and not _tut_free:
 		if tut == null or tut.wait != "move":
 			return false
@@ -45802,6 +45935,65 @@ func _can_move(dir: int) -> bool:
 		elif str(wheel[dest].get("card_id", "")) != fid:
 			return false
 	return true
+
+
+## Seats of alive, unsilenced Magnetons currently pulling Moves.
+func _magneton_active_seats() -> Array[int]:
+	var out: Array[int] = []
+	for i in wheel.size():
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "magneton":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		out.append(i)
+	return out
+
+
+func _wheel_circle_dist(a: int, b: int) -> int:
+	var n: int = wheel.size()
+	if n <= 0:
+		return 0
+	var d: int = absi(a - b) % n
+	return mini(d, n - d)
+
+
+## True when stepping `dir` (+1 left / −1 right) is towards Magneton at `seat`
+## — on a shortest circular path. Already facing (dist 0): never towards.
+func _magneton_dir_towards_seat(from: int, seat: int, dir: int) -> bool:
+	var n: int = wheel.size()
+	if n <= 0 or from < 0 or seat < 0 or from >= n or seat >= n:
+		return false
+	if _wheel_circle_dist(from, seat) == 0:
+		return false
+	var cw: int = (seat - from + n) % n
+	var ccw: int = (from - seat + n) % n
+	if dir > 0:
+		return cw <= ccw
+	return ccw <= cw
+
+
+## No active Magneton → all directions OK. Else dir must be towards ≥1 of them.
+func _magneton_dir_ok(dir: int) -> bool:
+	var seats: Array[int] = _magneton_active_seats()
+	if seats.is_empty():
+		return true
+	if facing_index < 0 or facing_index >= wheel.size():
+		return true
+	for seat in seats:
+		if _magneton_dir_towards_seat(facing_index, seat, dir):
+			return true
+	return false
+
+
+func _magneton_pull_active() -> bool:
+	return not _magneton_active_seats().is_empty()
+
+
+func _magneton_move_block_tip() -> String:
+	return "Magnanimous: must Move towards Magneton"
 
 
 func _sync_move_ui() -> void:
@@ -45820,26 +46012,38 @@ func _sync_move_ui() -> void:
 		return
 	var tut_move: bool = in_tutorial and _tut_moves_on and tut != null and tut.wait == "move"
 	var tut_free_moves: bool = in_tutorial and _tut_free
+	var mag_pull: bool = _magneton_pull_active()
+	var mag_tip: String = _magneton_move_block_tip()
+	## Left arrow presses `_try_move(1)`; right presses `_try_move(-1)` (see move_arrow.move_dir).
+	## Keep disabled checks on those same dirs so Magnanimous / tutorial never soft-lock.
 	if show_arrows and btn_move_left:
 		if tut_free_moves:
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
 		elif tut_move:
 			## Only the arrow that reaches the forced seat is live (fixes Move soft-lock).
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
 		elif in_tutorial and _tut_moves_on and not _tut_free:
 			btn_move_left.disabled = true
 		else:
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
+		if mag_pull and not _magneton_dir_ok(1) and moves_left > 0 and _moves_window_open():
+			btn_move_left.tooltip_text = mag_tip
+		else:
+			btn_move_left.tooltip_text = PLAYER_COPY.text("combat.move_left", "◀ Move")
 		btn_move_left.queue_redraw()
 	if show_arrows and btn_move_right:
 		if tut_free_moves:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
 		elif tut_move:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
 		elif in_tutorial and _tut_moves_on and not _tut_free:
 			btn_move_right.disabled = true
 		else:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
+		if mag_pull and not _magneton_dir_ok(-1) and moves_left > 0 and _moves_window_open():
+			btn_move_right.tooltip_text = mag_tip
+		else:
+			btn_move_right.tooltip_text = PLAYER_COPY.text("combat.move_right", "Move ▶")
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
 	if wheel_view and wheel_view.has_method("set_moves"):
@@ -46260,6 +46464,9 @@ func _try_move(dir: int) -> void:
 ## Two living seats in one direction. Does not look at Moves.
 func _jar_two_ok(dir: int) -> bool:
 	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	## Magnanimous also gates Move items that pick a direction (Swift Sneaks).
+	if not _magneton_dir_ok(dir):
 		return false
 	var first: int = _live_neighbor_seat(facing_index, dir)
 	if first < 0:
@@ -46767,7 +46974,8 @@ func _sync_hotbar() -> void:
 		elif _mode_choice_open() or not pending_mark.is_empty():
 			can_click = uid_n == starter_uid
 		else:
-			can_click = (in_fight or magnet_ready) and bool(view["can_use"]) and not spent_n and not _item_stoned(it)
+			var cw_claim: bool = in_fight and not spent_n and _item_stoned(it) and _crystal_warden_aura_active()
+			can_click = cw_claim or ((in_fight or magnet_ready) and bool(view["can_use"]) and not spent_n and not _item_stoned(it))
 		card.spent = spent_n
 		card.set_palette(view["fill"], view["rim"], _tier_of(it))
 		if card.has_method("set_curse"):
@@ -46842,6 +47050,11 @@ func _sync_hotbar() -> void:
 				card.set_num_color(_num_color(str(view.get("kind", "ATK"))))
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		_apply_item_stone_look(card, it)
+		## Crystal Warden: Frozen seats show a click-to-shard telegraph while the aura is live.
+		if card.has_method("set_crystal_shard_hint"):
+			card.set_crystal_shard_hint(
+				in_fight and not spent_n and _item_stoned(it) and _crystal_warden_aura_active()
+			)
 		if card.has_method("set_playable"):
 			card.set_playable(can_click)
 		_note_item_update_pulse(card, it, pn, can_click)
