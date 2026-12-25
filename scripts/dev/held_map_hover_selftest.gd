@@ -58,6 +58,11 @@ func _run() -> void:
 		failed = _check(failed, "tag.has.name", tag.get_node_or_null("Col/Head/Name") != null) or failed
 		failed = _check(failed, "tag.has.atk", tag.get_node_or_null("Col/Head/Atk") != null) or failed
 		failed = _check(failed, "tag.has.ability", tag.get_node_or_null("Col/Ability") != null) or failed
+		## Illuminated parchment capsule: ability is RichTextLabel with Option B chips.
+		var abl: Node = tag.get_node_or_null("Col/Ability")
+		failed = _check(failed, "ability.is.rtl", abl is RichTextLabel) or failed
+		if abl is RichTextLabel:
+			failed = _check(failed, "ability.chips", str((abl as RichTextLabel).text).find("[bgcolor") >= 0 or str((abl as RichTextLabel).text).find("[color") >= 0) or failed
 		## Capsule must not cover the Verdant Hollow seal centre.
 		var seal_c: Vector2 = HELD.TRAIL[1]
 		var seal := Rect2(

@@ -52,6 +52,9 @@ func _run() -> void:
 	var held: Control = map.held_map()
 	failed = _check(failed, "held.open", held != null and held.visible) or failed
 	failed = _check(failed, "plate.v3.loaded", bool(held.get("_badges_carry_names"))) or failed
+	## Illuminated Parchment Chart chrome (Option A) rides on the v4 B plate.
+	failed = _check(failed, "illuminated.folio", held.get_node_or_null("Sheet/IlluminatedFolio") != null) or failed
+	failed = _check(failed, "lantern.stops", held.get_node_or_null("Sheet/LanternStops") != null) or failed
 	failed = _check(failed, "no.LaunchHit_start", _pins(held).get_node_or_null("LaunchHit_start") == null) or failed
 	failed = _check(failed, "badge.verdant", _has_badge(held, "verdant_hollow")) or failed
 	failed = _check(failed, "badge.cinder.known", _has_badge(held, "cinder_forge")) or failed

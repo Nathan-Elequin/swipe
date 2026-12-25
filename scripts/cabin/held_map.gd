@@ -2,6 +2,9 @@ extends Control
 ## Sprout's point of view, holding Grandpa's map. Not a zoom of the cabin wall.
 ## Space (handled by the parent) closes it. Click Verdant Hollow to start a normal
 ## run. A later biome's wax stamp is launchable once its lever portal is open.
+## Visual Picker Option A (Dec 24 2026): Illuminated Parchment Chart — gilt folio
+## chrome, clear lantern route, glowing stop nodes, parchment boss hover capsules.
+## Navigation / unlock / lantern progression unchanged.
 
 signal start_asked(index: int, shortcut: bool, endless: bool)
 signal cheat_asked(action: String)
@@ -14,6 +17,8 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const AwaitUtil := preload("res://scripts/await_util.gd")
 ## Title and badge names printed as text, for the unlettered map (off until it exists).
 const MAP_WORDS := preload("res://scripts/cabin/map_words.gd")
+const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
+const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 ## Map v4 B plate (lettered parchment + goblin fists). Fall back to v3, then the
 ## living plate, then the older inked plate.
@@ -99,6 +104,10 @@ var _lantern_trail: LanternTrail
 var _lantern_note: Label
 ## Small lantern on the cabin→Verdant leg while the loadout is lit.
 var _lantern_route_icon: TextureRect
+## Illuminated folio rim + compass (look only).
+var _folio: IlluminatedFolio
+## Warm lantern orbs at biome stops (unlocked / active / cleared).
+var _lantern_stops: LanternStops
 var _monsters: Control
 var _pins: Control
 var _hands: Hands
@@ -184,14 +193,31 @@ func setup() -> void:
 	paper.size = SHEET
 	_sheet.add_child(paper)
 	if MAP_WORDS.on() and _badges_carry_names:
-		_sheet.add_child(MAP_WORDS.make_title(KIT.copy_text(MAP_WORDS.TITLE_COPY_KEY)))
+		var map_title: Label = MAP_WORDS.make_title(KIT.copy_text(MAP_WORDS.TITLE_COPY_KEY))
+		## Illuminated chart: biome / map title uses Crimson Pro Bold.
+		CHROME.dress_biome_title(map_title, MAP_WORDS.TITLE_SIZE)
+		_sheet.add_child(map_title)
+	## Illuminated folio rim + compass rose (under route ink, above plate).
+	_folio = IlluminatedFolio.new()
+	_folio.name = "IlluminatedFolio"
+	_folio.size = SHEET
+	_folio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_folio.z_index = 1
+	_sheet.add_child(_folio)
 	## Route ink draws the dashed trails (lettered plates have none printed).
 	_ink = RouteInk.new()
 	_ink.size = SHEET
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ink.modulate = Color(1, 1, 1, 0.9 if _badges_carry_names else 0.35)
+	_ink.modulate = Color(1, 1, 1, 0.95 if _badges_carry_names else 0.45)
 	_ink.trim_radius = ROUTE_TRIM if _badges_carry_names else 0.0
+	_ink.z_index = 2
 	_sheet.add_child(_ink)
+	_lantern_stops = LanternStops.new()
+	_lantern_stops.name = "LanternStops"
+	_lantern_stops.size = SHEET
+	_lantern_stops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_stops.z_index = 3
+	_sheet.add_child(_lantern_stops)
 	_lantern_trail = LanternTrail.new()
 	_lantern_trail.name = "LanternTrail"
 	_lantern_trail.size = SHEET
@@ -204,12 +230,9 @@ func setup() -> void:
 	_lantern_note.visible = false
 	_lantern_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lantern_note.z_index = 11
-	## Cause 9: handwritten lantern note — bigger + darker ink on parchment.
+	## Illuminated chart: Nunito route / chrome copy on parchment.
 	const LEG := preload("res://scripts/ui/text_legibility.gd")
-	_lantern_note.add_theme_font_size_override("font_size", LEG.FLOOR_MAP_NOTE)
-	_lantern_note.add_theme_color_override("font_color", LEG.DARK_INK)
-	_lantern_note.add_theme_color_override("font_outline_color", Color("ffe9b0"))
-	_lantern_note.add_theme_constant_override("outline_size", 5)
+	CHROME.dress_route_label(_lantern_note, LEG.FLOOR_MAP_NOTE, false)
 	_lantern_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lantern_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lantern_note.position = LANTERN_NOTE_R.position
@@ -247,14 +270,11 @@ func setup() -> void:
 	## Above the hover peel and the stamps, so the words are never behind a seal.
 	_tip.z_index = 14
 	const LEG_TIP := preload("res://scripts/ui/text_legibility.gd")
-	preload("res://scripts/ui/game_fonts.gd").dress_body(_tip, LEG_TIP.FLOOR_MAP_TIP + 4, true)
-	_tip.add_theme_color_override("font_color", LEG_TIP.LIGHT_INK)
-	_tip.add_theme_color_override("font_outline_color", Color("1c0f07"))
-	_tip.add_theme_constant_override("outline_size", 5)
+	CHROME.dress_route_label(_tip, LEG_TIP.FLOOR_MAP_TIP + 4, false)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	## A dark wooden plank: parchment, or bare words, vanished into the map.
-	_tip.add_theme_stylebox_override("normal", _tip_plank())
+	## Illuminated parchment tip plate (replaces the dark plank look).
+	_tip.add_theme_stylebox_override("normal", CHROME.tip_style())
 	_sheet.add_child(_tip)
 	_build_close()
 	## Plate already draws Sprout's hands — skip procedural mitts (and their
@@ -509,6 +529,7 @@ func _rebuild() -> void:
 	_ink.fresh = fresh_segs
 	_ink.trim_radius = ROUTE_TRIM if _badges_carry_names else 0.0
 	_ink.queue_redraw()
+	var stop_kinds: Array = []
 	var biomes: Array = SHELL.biomes_of(_rules)
 	for i in mini(5, biomes.size()):
 		var b: Dictionary = biomes[i]
@@ -518,6 +539,16 @@ func _rebuild() -> void:
 		## Visible if portal-known OR startable (Abyss can start without a lever).
 		var launchable: bool = SHELL.is_biome_startable(_rules, _state, i)
 		var unlocked: bool = SHELL.biome_unlocked(_rules, _state, i) or launchable
+		## Illuminated lantern-stop glow: active = startable, cleared = portal open
+		## but not the current start, unlocked = known, else locked/fog.
+		var stop_kind := "locked"
+		if launchable:
+			stop_kind = "active"
+		elif unlocked and SHELL.portal_opened(_state, pool):
+			stop_kind = "cleared"
+		elif unlocked:
+			stop_kind = "unlocked"
+		stop_kinds.append({"at": spot, "kind": stop_kind})
 		if not unlocked:
 			_add_fog_unknown(spot, str(b.get("name", pool)), pool)
 		elif launchable:
@@ -556,7 +587,24 @@ func _rebuild() -> void:
 			sealed_sub = TIP_ENDLESS_SEALED_SUB
 		if sealed_sub.strip_edges() != "" and not _plate_paints_names and not _badges_carry_names:
 			_add_name(ENDLESS_LABEL_RIGHT + Vector2(0, 36), sealed_sub, false, true)
+	## Cabin foot of the road always reads as a warm lantern node when the chart is open.
+	stop_kinds.insert(0, {"at": TRAIL[0], "kind": "unlocked"})
+	if _lantern_stops != null:
+		_lantern_stops.stops = stop_kinds
+		_lantern_stops.queue_redraw()
 	## v3 plate has no START HERE banner — players start from the Verdant seal.
+
+
+## Illuminated folio chrome is present (tests / repot).
+func illuminated_folio_on() -> bool:
+	return _folio != null and is_instance_valid(_folio) and _folio.visible
+
+
+## Count of lantern-stop markers currently drawn (cabin + biomes).
+func lantern_stop_count() -> int:
+	if _lantern_stops == null:
+		return 0
+	return _lantern_stops.stops.size()
 
 
 ## Earliest biome the shell will actually start (Verdant, then lever-open floors).
@@ -1166,23 +1214,24 @@ func _add_name(at: Vector2, biome_name: String, ink: bool, keep_on_painted: bool
 		return
 	if _plate_paints_names and not keep_on_painted:
 		return
-	## Cause 9: biome legend / sealed notes — floor 16, crisp muted ink (not washed tan).
+	## Illuminated chart: Crimson Pro for biome callouts; Nunito for route/state notes.
 	const LEG_NAME := preload("res://scripts/ui/text_legibility.gd")
-	var lab: FitLabelBox = KIT.fit_label(
-		"",
-		Rect2(at, Vector2(220, 48)),
-		26,
-		LEG_NAME.FLOOR_BODY,
-		2,
-		LEG_NAME.DARK_INK if ink else LEG_NAME.DARK_INK_SOFT,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		VERTICAL_ALIGNMENT_CENTER,
-		3
-	)
-	lab.set_plain(biome_name)
-	var inner := lab.get_node_or_null("Label") as Label
-	if inner:
-		inner.text = biome_name
+	var lab := Label.new()
+	lab.text = biome_name
+	lab.position = at
+	lab.size = Vector2(220, 48)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if keep_on_painted:
+		## Route / sealed / depth notes — Nunito chrome.
+		CHROME.dress_route_label(lab, LEG_NAME.FLOOR_BODY, not ink)
+	else:
+		## Biome titles — Crimson Pro Bold.
+		CHROME.dress_biome_title(lab, 22)
+		if not ink:
+			lab.add_theme_color_override("font_color", CHROME.INK_SOFT)
 	_pins.add_child(lab)
 
 
@@ -1305,29 +1354,9 @@ func _show_tip_at(at: Vector2, text: String) -> void:
 	_tip.queue_redraw()
 
 
-## The plank out of the cabin's hanging room sign, stained darker, stretched to the words.
+## Illuminated parchment tip plate (gilt rim). Kept as a named helper for tests.
 func _tip_plank() -> StyleBox:
-	var tex: Texture2D = KIT.load_tex("ui/room_toast.png")
-	if tex == null:
-		var flat := StyleBoxFlat.new()
-		flat.bg_color = Color("3a2414")
-		flat.border_color = Color("c08a58")
-		flat.set_border_width_all(4)
-		flat.set_content_margin_all(14)
-		return flat
-	var sb := StyleBoxTexture.new()
-	sb.texture = tex
-	sb.region_rect = Rect2(16, 32, 448, 72)
-	sb.texture_margin_left = 16
-	sb.texture_margin_right = 16
-	sb.texture_margin_top = 12
-	sb.texture_margin_bottom = 12
-	sb.content_margin_left = 30
-	sb.content_margin_right = 30
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 16
-	sb.modulate_color = Color(0.62, 0.56, 0.54)
-	return sb
+	return CHROME.tip_style()
 
 
 func _hide_tip() -> void:
@@ -1442,19 +1471,21 @@ class MapStatBadge extends Control:
 		draw_string(font, p, num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("f0e6d8"))
 
 
-## Tiny full-color Deadly on the parchment. Hover lifts + dark inspect capsule; click does nothing.
+## Tiny full-color Deadly on the parchment. Hover lifts + illuminated parchment
+## ability capsule (Option B keyword chips); click does nothing.
 class MapMonster extends Control:
 	const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 	const LINES := preload("res://scripts/monster_lines.gd")
 	const UX := preload("res://scripts/ux_style.gd")
+	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
+	const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 	const FACING := "res://assets/dungeon/anim/facing/%s_facing_idle_f%d.png"
 	const HIT := Vector2(36, 36)
 	## Shadow scales with walker body (was sized for 0.75; ×4/3 at full size).
 	const SHADOW_IDLE := Vector2(29, 7)
 	const SHADOW_HOVER := Vector2(35, 7)
 	## Cause 9: wider tag so 16px ability wraps without clipping.
-	const TAG_W := 200.0
-	const TITLE_RED := Color("6E181E")
+	const TAG_W := 220.0
 	## Wax stamp hit is STAMP_SIZE×STAMP_SIZE centered on TRAIL spot — keep capsule clear.
 	const SEAL_HALF := 35.0
 	const SEAL_PAD := 10.0
@@ -1634,37 +1665,21 @@ class MapMonster extends Control:
 
 
 	func _title_pill() -> PanelContainer:
+		## Illuminated parchment name plaque — Crimson Pro Bold boss / biome titles.
 		var chip := PanelContainer.new()
 		chip.name = "Name"
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.custom_minimum_size.y = 36
-		var chip_sb := StyleBoxFlat.new()
-		chip_sb.bg_color = TITLE_RED
-		chip_sb.border_color = Color("100E0C")
-		chip_sb.set_border_width_all(2)
-		chip_sb.content_margin_left = 10
-		chip_sb.content_margin_right = 10
-		chip_sb.content_margin_top = 0
-		chip_sb.content_margin_bottom = 0
-		chip_sb.set_corner_radius_all(8)
-		chip.add_theme_stylebox_override("panel", chip_sb)
-		var lab: FitLabelBox = KIT.fit_label(
-			"",
-			Rect2(0, 0, 140, 36),
-			14,
-			10,
-			1,
-			Color("F8F2EA"),
-			HORIZONTAL_ALIGNMENT_CENTER
-		)
+		chip.add_theme_stylebox_override("panel", CHROME.title_plaque_style())
+		var lab := Label.new()
 		lab.name = "Label"
-		lab.grow_to_text = true
-		lab.max_width = 160
+		lab.text = display_name
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lab.set_plain(display_name)
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lab.custom_minimum_size.y = 36
+		lab.custom_minimum_size = Vector2(0, 36)
+		CHROME.dress_biome_title(lab, 18)
 		chip.add_child(lab)
 		return chip
 
@@ -1684,9 +1699,6 @@ class MapMonster extends Control:
 		var pill := head.get_node_or_null("Name") as Control
 		if pill == null:
 			return
-		var name_lab := pill.get_node_or_null("Label") as FitLabelBox
-		if name_lab:
-			name_lab.fit()
 		pill.reset_size()
 
 
@@ -1703,21 +1715,8 @@ class MapMonster extends Control:
 		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tag.z_index = 20
 		_tag.z_as_relative = true
-		var sb := StyleBoxFlat.new()
-		## Dark inspect capsule (same family as hover_panel compact monster fill).
-		## Keeps HP / name / Attack + ability — combat compact omits seat stats.
-		sb.bg_color = Color("1a1410f5")
-		sb.border_color = Color("e8c36a")
-		sb.set_border_width_all(2)
-		sb.shadow_size = 4
-		sb.shadow_offset = Vector2(0, 3)
-		sb.shadow_color = Color(0.05, 0.02, 0.06, 0.45)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 10
-		sb.set_corner_radius_all(8)
-		_tag.add_theme_stylebox_override("panel", sb)
+		## Illuminated parchment capsule + gilt rim (Option A chart + Option B chips).
+		_tag.add_theme_stylebox_override("panel", CHROME.capsule_style())
 		var col := VBoxContainer.new()
 		col.name = "Col"
 		col.add_theme_constant_override("separation", 6)
@@ -1742,22 +1741,18 @@ class MapMonster extends Control:
 			atk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			head.add_child(atk)
 		if _ability != "":
-			var body := Label.new()
+			var body := RichTextLabel.new()
 			body.name = "Ability"
-			body.text = _ability
-			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			body.max_lines_visible = 4
-			body.custom_minimum_size = Vector2(TAG_W, 0)
-			## Cause 9: map monster ability sentence — readable floor on dark tag.
 			const LEG_BODY := preload("res://scripts/ui/text_legibility.gd")
-			body.add_theme_font_size_override("font_size", LEG_BODY.FLOOR_MAP_ABILITY)
-			body.add_theme_color_override("font_color", LEG_BODY.LIGHT_INK)
+			CHROME.dress_ability_rtl(body, LEG_BODY.FLOOR_MAP_ABILITY)
+			body.custom_minimum_size = Vector2(TAG_W, 0)
 			body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			## Option B tinted rounded keyword chips on parchment (warm readable contrast).
+			body.text = CHROME.paint_ability(_ability)
 			col.add_child(body)
 		var tip := Polygon2D.new()
 		tip.name = "Pointer"
-		tip.color = Color("e8c36a")
+		tip.color = CHROME.GILT
 		tip.polygon = PackedVector2Array([
 			Vector2(0, 0), Vector2(10, 0), Vector2(5, 5),
 		])
@@ -1893,18 +1888,101 @@ class MapMonster extends Control:
 			accept_event()
 
 
+## Illuminated parchment folio rim + compass rose (look only; no hits).
+class IlluminatedFolio extends Control:
+	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
+
+	func _draw() -> void:
+		var inset: float = CHROME.FOLIO_INSET
+		var outer := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
+		## Soft parchment edge wash so the plate reads as an aged folio.
+		draw_rect(outer, Color(CHROME.PARCHMENT.r, CHROME.PARCHMENT.g, CHROME.PARCHMENT.b, 0.06), false, 10.0)
+		## Outer gilt rim.
+		draw_rect(outer, CHROME.GILT, false, CHROME.FOLIO_BORDER)
+		## Inner parchment lip.
+		var inner := outer.grow(-6.0)
+		draw_rect(inner, CHROME.PARCHMENT_SHADE, false, 2.0)
+		## Corner flourishes (simple gilt brackets).
+		_corner(outer.position, 1, 1)
+		_corner(Vector2(outer.end.x, outer.position.y), -1, 1)
+		_corner(Vector2(outer.position.x, outer.end.y), 1, -1)
+		_corner(outer.end, -1, -1)
+		_compass(CHROME.COMPASS_AT, CHROME.COMPASS_R)
+
+
+	func _corner(origin: Vector2, sx: float, sy: float) -> void:
+		var len := 28.0
+		var thick := 3.0
+		var gilt: Color = CHROME.GILT_BRIGHT
+		draw_line(origin, origin + Vector2(len * sx, 0), gilt, thick, true)
+		draw_line(origin, origin + Vector2(0, len * sy), gilt, thick, true)
+		draw_circle(origin, 3.0, gilt)
+
+
+	func _compass(at: Vector2, rad: float) -> void:
+		## Cartographic compass rose — gilt ring + cardinals (decorative only).
+		draw_circle(at, rad + 4.0, Color(CHROME.PARCHMENT_DEEP.r, CHROME.PARCHMENT_DEEP.g, CHROME.PARCHMENT_DEEP.b, 0.55))
+		draw_arc(at, rad, 0.0, TAU, 48, CHROME.GILT, 3.0, true)
+		draw_arc(at, rad * 0.72, 0.0, TAU, 36, CHROME.GILT_DIM, 2.0, true)
+		## N/E/S/W ticks.
+		for i in 4:
+			var ang: float = -PI * 0.5 + float(i) * PI * 0.5
+			var outer_p: Vector2 = at + Vector2(cos(ang), sin(ang)) * rad
+			var inner_p: Vector2 = at + Vector2(cos(ang), sin(ang)) * (rad * 0.55)
+			draw_line(inner_p, outer_p, CHROME.GILT_BRIGHT if i == 0 else CHROME.GILT, 2.5 if i == 0 else 2.0, true)
+		## North diamond.
+		var n: Vector2 = at + Vector2(0, -rad * 0.9)
+		draw_colored_polygon(PackedVector2Array([
+			n,
+			at + Vector2(-5, -rad * 0.55),
+			at + Vector2(0, -rad * 0.35),
+			at + Vector2(5, -rad * 0.55),
+		]), CHROME.GILT_BRIGHT)
+		draw_circle(at, 3.5, CHROME.INK)
+
+
+## Warm lantern orbs at cabin + biome stops (unlocked / active / cleared / locked).
+class LanternStops extends Control:
+	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
+	## [{at: Vector2, kind: String}]
+	var stops: Array = []
+
+	func _draw() -> void:
+		for raw in stops:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var row: Dictionary = raw
+			var at: Vector2 = row.get("at", Vector2.ZERO)
+			var kind: String = str(row.get("kind", "locked"))
+			if kind == "locked":
+				## Fogged stops stay quiet — a faint ring only.
+				draw_arc(at, 10.0, 0.0, TAU, 16, Color(CHROME.LANTERN_DIM.r, CHROME.LANTERN_DIM.g, CHROME.LANTERN_DIM.b, 0.35), 2.0, true)
+				continue
+			var core: Color = CHROME.stop_core(kind)
+			var halo_a: float = CHROME.stop_halo_alpha(kind)
+			var halo_r: float = 22.0 if kind == "active" else (18.0 if kind == "cleared" else 15.0)
+			draw_circle(at, halo_r, Color(core.r, core.g, core.b, halo_a))
+			draw_circle(at, 7.5, Color("5a3a14"))
+			draw_circle(at, 5.5, core)
+			if kind == "active" or kind == "cleared":
+				draw_circle(at + Vector2(-1.5, -1.5), 1.8, Color("fff6d8"))
+			## Thin gilt ring so the stop reads as a chart lantern node.
+			draw_arc(at, 9.0, 0.0, TAU, 20, CHROME.GILT, 1.5, true)
+
+
 ## A string of small warm lights along the whole road down. Bright when the Lantern is
 ## set to come along, dull when it is staying home.
 class LanternTrail extends Control:
+	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
 	var pts: PackedVector2Array = PackedVector2Array()
 	var lit: bool = true
 
 	func _draw() -> void:
 		if pts.size() < 2:
 			return
-		var core := Color("ffc24a") if lit else Color("a89c88")
-		var a_core: float = 1.0 if lit else 0.6
-		var a_halo: float = 0.34 if lit else 0.14
+		var core := CHROME.LANTERN_CORE if lit else CHROME.LANTERN_DIM
+		var a_core: float = 1.0 if lit else 0.55
+		var a_halo: float = 0.4 if lit else 0.16
 		for i in pts.size() - 1:
 			var a: Vector2 = pts[i]
 			var b: Vector2 = pts[i + 1]
@@ -1913,21 +1991,25 @@ class LanternTrail extends Control:
 			if dist < 1.0:
 				continue
 			dir /= dist
+			## Soft gilt wash along the lantern road (under the beads).
+			if lit:
+				draw_line(a, b, Color(CHROME.GILT.r, CHROME.GILT.g, CHROME.GILT.b, 0.18), 10.0, true)
 			## Run beside the printed road, not on top of it, and keep clear of the
 			## stamps at each end of a leg.
 			var side := Vector2(-dir.y, dir.x) * 13.0
 			var t := 62.0
 			while t < dist - 70.0:
 				var p: Vector2 = a + dir * t + side
-				draw_circle(p, 12.0, Color(core.r, core.g, core.b, a_halo))
-				draw_circle(p, 5.5, Color("5a3a14") if lit else Color("6a6258"))
-				draw_circle(p, 4.0, Color(core.r, core.g, core.b, a_core))
+				draw_circle(p, 14.0 if lit else 11.0, Color(core.r, core.g, core.b, a_halo))
+				draw_circle(p, 6.0, Color("5a3a14") if lit else Color("6a6258"))
+				draw_circle(p, 4.5, Color(core.r, core.g, core.b, a_core))
 				if lit:
-					draw_circle(p + Vector2(-1, -1), 1.5, Color("fff6d8"))
+					draw_circle(p + Vector2(-1, -1), 1.6, Color("fff6d8"))
 				t += 34.0
 
 
 class RouteInk extends Control:
+	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
 	var pts: PackedVector2Array = PackedVector2Array()
 	var solid: int = 1
 	## Trail segment indices drawn as grey pencil (just stamped) instead of solid ink.
@@ -1948,11 +2030,10 @@ class RouteInk extends Control:
 			b = trimmed[1]
 			if fresh.has(i):
 				_pencil(a, b)
-			elif i < solid:
-				## Traveled route: same dash language as the mock, slightly darker.
-				_dash(a, b, Color("5a3c20"), 5.0, 14.0, 12.0)
 			else:
-				_dash(a, b, Color("5a3c20"), 5.0, 14.0, 12.0)
+				## Illuminated chart: clear inked lantern route with a faint gilt underlay.
+				_dash(a, b, CHROME.route_gilt_color(), 7.0, 16.0, 10.0)
+				_dash(a, b, CHROME.route_ink_color(), 4.5, 16.0, 10.0)
 
 
 	func _trim_segment(a: Vector2, b: Vector2, cabin_leg: bool) -> PackedVector2Array:
