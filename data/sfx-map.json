@@ -650,6 +650,9 @@
       },
       "pincushion": {
         "ability": "mon.ability.pincushion"
+      },
+      "admirer": {
+        "ability": "mon.ability.admirer"
       }
     },
     "special_id": {
@@ -1027,6 +1030,12 @@
       },
       "pincushion": {
         "ability": "mon.ability.pincushion"
+      },
+      "devoted": {
+        "ability": "mon.ability.admirer"
+      },
+      "admirer": {
+        "ability": "mon.ability.admirer"
       }
     },
     "ops_kind": {
@@ -9062,6 +9071,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Stick Up audio ships."
+    },
+    "mon.ability.admirer": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow/heal SFX until dedicated Devoted audio ships."
     }
   },
   "radio": {
