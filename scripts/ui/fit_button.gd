@@ -1,7 +1,7 @@
 extends Button
 class_name FitButton
 ## Same shrink / wrap / ellipsis rules as FitLabelBox. Keeps the theme font.
-@warning_ignore_start("native_method_override")
+## Godot 4.3: @warning_ignore_start is 4.4+ only — keep this script parseable headless.
 
 @export var min_font_size: int = 16
 @export var max_font_size: int = 22
