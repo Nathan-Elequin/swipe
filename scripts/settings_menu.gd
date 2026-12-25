@@ -213,7 +213,8 @@ func setup(audio) -> void:
 	_hook_hover(_btn_resume)
 
 	## Wave 2: one Settings button opens the same panel as the title screen.
-	_btn_settings = KIT.choice_tag("pause.settings", Vector2(128, 16))
+	## Uses title.menu.settings so the crest can read "Paused" from pause.settings.
+	_btn_settings = KIT.choice_tag("title.menu.settings", Vector2(128, 16))
 	_btn_settings.pressed.connect(_on_open_settings)
 	_board.add_child(_btn_settings)
 	_dress_pause_button(_btn_settings)
@@ -445,10 +446,12 @@ func apply_copy() -> void:
 				"keys":
 					_title.text = COPY.text("settings.keys", "Key Bindings")
 				_:
-					_title.text = COPY.text("pause.settings", "Settings")
+					## Settings sub-page keeps the Settings label (not the crest "Paused").
+					_title.text = COPY.text("title.menu.settings", "Settings")
 		elif _confirm != null and _confirm.visible:
 			_title.text = COPY.text("pause.give_up", "Give up")
 		else:
+			## Crest root title — Nathan locked "Paused" (Dec 25 audit screen 14).
 			_title.text = COPY.text("pause.settings", "Paused")
 		## Crest title stays Crimson Pro Bold after copy refresh.
 		Crest.dress_crest_title(_title)
@@ -457,7 +460,8 @@ func apply_copy() -> void:
 	if _btn_resume:
 		_btn_resume.text = COPY.text("pause.resume", "Resume")
 	if _btn_settings:
-		_btn_settings.text = COPY.text("pause.settings", "Settings")
+		## Button stays "Settings"; crest uses pause.settings → "Paused".
+		_btn_settings.text = COPY.text("title.menu.settings", "Settings")
 	if _btn_rules:
 		_btn_rules.text = COPY.text("pause.how_to_play", "How to play")
 	if _btn_tutorial:

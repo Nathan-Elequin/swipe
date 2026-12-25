@@ -100,7 +100,7 @@ func _compose_settings(filename: String) -> bool:
 	var img := _base_title()
 	_fill(img, Rect2i(0, 0, W, H), Color(0.043, 0.035, 0.031, 0.62))
 	_blit_scaled(img, "res://assets/dungeon/home/overlays/pause_board.png", 440, 60, 800, 720)
-	_fill_label(img, 720, 80, "pause.settings", Color("2a1c10"))
+	_fill_label(img, 720, 80, "title.menu.settings", Color("2a1c10"))
 	var labels := [
 		"settings.sound", "settings.video",
 	]

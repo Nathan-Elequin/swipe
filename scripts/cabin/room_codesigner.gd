@@ -354,22 +354,23 @@ func _slot_pos(index: int) -> Vector2:
 
 ## Decorative credit / curio plaques that fill empty niches. Presentation only —
 ## not catalog unlocks. Plaque text uses existing credits names (never invents copy).
+## `art` keys point at existing PNGs under assets/ (no designer portrait set ships yet).
 func _gallery_curios() -> Array:
 	return [
-		{"id": "curio_nathan", "plaque": "Nathan", "title": "Spinheritance", "note": COPY.text("credits.signed", "Nathan"), "tint": Color("c9a227")},
-		{"id": "curio_art", "plaque": "Art", "title": "Pixel shelves", "note": "0x72 · Kenney · Shade", "tint": Color("8a5a28")},
-		{"id": "curio_sound", "plaque": "Sound", "title": "Cabin hush", "note": "Kenney · yd · Kerzoven", "tint": Color("5a6a88")},
-		{"id": "curio_play", "plaque": "Playtesters", "title": "Friends", "note": COPY.text("credits.playtested.title", "Playtested by"), "tint": Color("6a4a28")},
-		{"id": "curio_jam", "plaque": "Words", "title": "Script desk", "note": "Jam", "tint": Color("4a6a48")},
-		{"id": "curio_pixel", "plaque": "Pixel", "title": "Sprites", "note": "PixelLab shelves", "tint": Color("7a3a58")},
-		{"id": "curio_spin", "plaque": "Spin", "title": "The wheel", "note": "Rules & flow", "tint": Color("3a5a6a")},
-		{"id": "curio_will", "plaque": "Will", "title": "Grandpa's Will", "note": "Notches & cabinets", "tint": Color("6a5030")},
-		{"id": "curio_cabin", "plaque": "Cabin", "title": "Home", "note": "Hearth & hall", "tint": Color("5a3a24")},
-		{"id": "curio_thanks", "plaque": "Thanks", "title": "You", "note": COPY.text("credits.note", "Thanks for playing.").split("\n")[0], "tint": Color("c9a227")},
-		{"id": "curio_patent", "plaque": "Patent", "title": "Pending", "note": "Self-Buttering Biscuit", "tint": Color("8a693e")},
-		{"id": "curio_geode", "plaque": "Geode", "title": "Mantel stone", "note": "Lucky find", "tint": Color("4a6888")},
-		{"id": "curio_deed", "plaque": "Deed", "title": "The hill", "note": "Stamp when full", "tint": Color("6e4a12")},
-		{"id": "curio_nib", "plaque": "Nib", "title": "Guide", "note": "Always talking", "tint": Color("5a3a22")},
+		{"id": "curio_nathan", "plaque": "Nathan", "title": "Spinheritance", "note": COPY.text("credits.signed", "Nathan"), "tint": Color("c9a227"), "art": "res://assets/ui/title/title_portrait_bartleby.png"},
+		{"id": "curio_art", "plaque": "Art", "title": "Pixel shelves", "note": "0x72 · Kenney · Shade", "tint": Color("8a5a28"), "art": "res://assets/dungeon/home/props/portrait_big.png"},
+		{"id": "curio_sound", "plaque": "Sound", "title": "Cabin hush", "note": "Kenney · yd · Kerzoven", "tint": Color("5a6a88"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_play", "plaque": "Playtesters", "title": "Friends", "note": COPY.text("credits.playtested.title", "Playtested by"), "tint": Color("6a4a28"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_jam", "plaque": "Words", "title": "Script desk", "note": "Jam", "tint": Color("4a6a48"), "art": "res://assets/dungeon/home/props/portrait_big.png"},
+		{"id": "curio_pixel", "plaque": "Pixel", "title": "Sprites", "note": "PixelLab shelves", "tint": Color("7a3a58"), "art": "res://assets/dungeon/home/props/portrait_big.png"},
+		{"id": "curio_spin", "plaque": "Spin", "title": "The wheel", "note": "Rules & flow", "tint": Color("3a5a6a"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_will", "plaque": "Will", "title": "Grandpa's Will", "note": "Notches & cabinets", "tint": Color("6a5030"), "art": "res://assets/dungeon/home/overlays/will_close.png"},
+		{"id": "curio_cabin", "plaque": "Cabin", "title": "Home", "note": "Hearth & hall", "tint": Color("5a3a24"), "art": "res://assets/dungeon/home/props/portrait_big.png"},
+		{"id": "curio_thanks", "plaque": "Thanks", "title": "You", "note": COPY.text("credits.note", "Thanks for playing.").split("\n")[0], "tint": Color("c9a227"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_patent", "plaque": "Patent", "title": "Pending", "note": "Self-Buttering Biscuit", "tint": Color("8a693e"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_geode", "plaque": "Geode", "title": "Mantel stone", "note": "Lucky find", "tint": Color("4a6888"), "art": "res://assets/dungeon/home/props/portrait_small.png"},
+		{"id": "curio_deed", "plaque": "Deed", "title": "The hill", "note": "Stamp when full", "tint": Color("6e4a12"), "art": "res://assets/dungeon/home/props/portrait_big.png"},
+		{"id": "curio_nib", "plaque": "Nib", "title": "Guide", "note": "Always talking", "tint": Color("5a3a22"), "art": "res://assets/dungeon/home/nib/nib_bust_f0.png"},
 	]
 
 
@@ -388,31 +389,57 @@ func _make_curio_display(index: int, cur: Dictionary) -> Control:
 	root.set_meta("card_name", str(cur.get("title", "")))
 	root.set_meta("curio", true)
 
-	## Small brass token / medallion stand-in (no new PNG — warm geometry).
-	var token := PanelContainer.new()
-	token.position = Vector2(70, 28)
-	token.size = Vector2(100, 80)
-	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tsb := StyleBoxFlat.new()
+	## Framed credits portrait / plaque — never a single letter tile (Dec 25 audit screen 12).
+	var frame := PanelContainer.new()
+	frame.name = "CurioFrame"
+	frame.position = Vector2(48, 8)
+	frame.size = Vector2(144, 104)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fsb := StyleBoxFlat.new()
 	var tint: Color = cur.get("tint", PLAQUE_BRASS)
-	tsb.bg_color = Color(tint.r, tint.g, tint.b, 0.35)
-	tsb.border_color = tint
-	tsb.set_border_width_all(3)
-	tsb.set_corner_radius_all(10)
-	tsb.shadow_color = Color(0, 0, 0, 0.35)
-	tsb.shadow_size = 4
-	token.add_theme_stylebox_override("panel", tsb)
-	root.add_child(token)
-	var glyph := Label.new()
-	glyph.text = str(cur.get("plaque", "?")).left(1).to_upper()
-	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	GAME_FONTS.dress_card_title(glyph, 36)
-	glyph.add_theme_color_override("font_color", PAPER)
-	glyph.add_theme_color_override("font_outline_color", Color("100e0c"))
-	glyph.add_theme_constant_override("outline_size", 4)
-	token.add_child(glyph)
+	fsb.bg_color = Color("1a120c")
+	fsb.border_color = tint
+	fsb.set_border_width_all(3)
+	fsb.set_corner_radius_all(8)
+	fsb.shadow_color = Color(0, 0, 0, 0.4)
+	fsb.shadow_size = 6
+	fsb.content_margin_left = 6
+	fsb.content_margin_right = 6
+	fsb.content_margin_top = 6
+	fsb.content_margin_bottom = 6
+	frame.add_theme_stylebox_override("panel", fsb)
+	root.add_child(frame)
+
+	var art_path: String = str(cur.get("art", ""))
+	var tex: Texture2D = null
+	if art_path != "" and ResourceLoader.exists(art_path):
+		tex = load(art_path) as Texture2D
+	if tex != null:
+		var fig := TextureRect.new()
+		fig.name = "Figure"
+		fig.texture = tex
+		fig.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fig.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fig.custom_minimum_size = Vector2(120, 80)
+		fig.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fig.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(fig)
+	else:
+		## Clean framed title plaque when no portrait PNG exists for this credit.
+		var title_lab := Label.new()
+		title_lab.name = "FigureTitle"
+		title_lab.text = str(cur.get("title", cur.get("plaque", "")))
+		title_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		GAME_FONTS.dress_card_title(title_lab, 20)
+		title_lab.add_theme_color_override("font_color", PAPER)
+		title_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		title_lab.add_theme_constant_override("outline_size", 3)
+		frame.add_child(title_lab)
 
 	var plaque := PanelContainer.new()
 	plaque.name = "Plaque"

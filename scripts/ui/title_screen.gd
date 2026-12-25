@@ -231,7 +231,8 @@ func _apply_settings_plaque() -> void:
 			plaque.text = COPY.text("settings.keys", "Key Bindings")
 		_:
 			plaque.visible = true
-			plaque.text = COPY.text("pause.settings", "Settings")
+			## pause.settings is the Pause crest ("Paused"); Settings chrome uses this key.
+			plaque.text = COPY.text("title.menu.settings", "Settings")
 
 
 func _build() -> void:
@@ -825,7 +826,7 @@ func _add_settings_screen() -> void:
 	plaque.add_theme_font_override("font", _font(FONT_TITLE))
 	plaque.add_theme_font_size_override("font_size", 32)
 	plaque.add_theme_color_override("font_color", Color("2a1c10"))
-	plaque.text = COPY.text("pause.settings", "Settings")
+	plaque.text = COPY.text("title.menu.settings", "Settings")
 	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_host.add_child(plaque)
 

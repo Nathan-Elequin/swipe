@@ -5223,9 +5223,9 @@
 		},
 		"pause.settings": {
 			"cat": "Pause",
-			"locked_at": "2026-11-05",
-			"text": "Settings",
-			"where": "Escape menu title"
+			"locked_at": "2026-12-25",
+			"text": "Paused",
+			"where": "Escape menu title (crest). Settings button uses title.menu.settings."
 		},
 		"pause.start_over": {
 			"cat": "Pause",

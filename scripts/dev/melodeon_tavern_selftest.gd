@@ -164,6 +164,18 @@ func _runtime(rows: Array, failed: bool) -> bool:
 		Chrome.CAB_POS.x + Chrome.CAB_SIZE.x <= 1680.0
 		and Chrome.CAB_POS.y + Chrome.CAB_SIZE.y <= 1040.0) or failed
 
+	## Dec 25 Batch B: Gloria not double-scaled; Done + now-playing clear of volume.
+	var gloria: Node2D = radio.find_child("GloriaFirefly", true, false) as Node2D
+	failed = _check(rows, failed, "gloria_scale_1x",
+		gloria != null and is_equal_approx(gloria.scale.x, 1.0)) or failed
+	var done: Control = radio.find_child("MelodeonDone", true, false) as Control
+	failed = _check(rows, failed, "done_inside_cabinet",
+		done != null
+		and done.position.x + done.size.x <= Chrome.CAB_SIZE.x + 1.0
+		and done.position.y + done.size.y <= Chrome.CAB_SIZE.y + 1.0) or failed
+	failed = _check(rows, failed, "dial_row_below_tracks",
+		Chrome.DIAL_ROW_Y >= Chrome.TRACK_POS.y + Chrome.TRACK_SIZE.y + 80.0 - 0.5) or failed
+
 	return failed
 
 

@@ -25,21 +25,23 @@ const TRACK_HOT := Color("3a2818")
 const TRACK_GLOW := Color("4a3810")
 
 const DESIGN := Vector2(1680.0, 1040.0)
-## Main oak cabinet on the play surface.
-const CAB_POS := Vector2(140.0, 72.0)
-const CAB_SIZE := Vector2(1400.0, 880.0)
+## Main oak cabinet on the play surface — full panel + Done stay inside 1680×1040.
+const CAB_POS := Vector2(120.0, 48.0)
+const CAB_SIZE := Vector2(1440.0, 920.0)
 ## Firefly lantern well (left of the track list).
-const JAR_RECT := Rect2(48.0, 180.0, 220.0, 320.0)
+const JAR_RECT := Rect2(48.0, 160.0, 220.0, 300.0)
 ## Brass conduit from jar to the track mechanism.
-const CONDUIT_FROM := Vector2(268.0, 320.0)
-const CONDUIT_TO := Vector2(420.0, 320.0)
+const CONDUIT_FROM := Vector2(268.0, 300.0)
+const CONDUIT_TO := Vector2(420.0, 300.0)
 ## Track card column.
-const TRACK_POS := Vector2(440.0, 160.0)
-const TRACK_SIZE := Vector2(520.0, 420.0)
-const TRACK_ROW_H := 88.0
-const TRACK_GAP := 12.0
-## Volume dials row under the tracks / now-playing plate.
-const DIAL_ROW_Y := 640.0
+const TRACK_POS := Vector2(440.0, 140.0)
+const TRACK_SIZE := Vector2(520.0, 380.0)
+const TRACK_ROW_H := 80.0
+const TRACK_GAP := 10.0
+## Volume dials sit clear below now-playing + station strip (no title/volume overlap).
+const DIAL_ROW_Y := 700.0
+## Done tag (choice_tag 80×16 → 320×64) inset from the oak right/bottom rim.
+const DONE_INSET := Vector2(340.0, 80.0)
 
 
 ## Outer oak cabinet with brass rim (storybook tavern body).

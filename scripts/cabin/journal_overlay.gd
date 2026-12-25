@@ -80,7 +80,7 @@ var _cabinet: PanelContainer
 var _cab_frame: Control
 var _filter_bar: VBoxContainer
 var _filter_rank_row: HBoxContainer
-var _filter_kw_row: HBoxContainer
+var _filter_kw_row: Container
 var _index_scroll: ScrollContainer
 var _index_host: VBoxContainer
 var _specimen: PanelContainer
@@ -295,8 +295,8 @@ func _build_cabinet() -> void:
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_top", 16)
-	## Extra bottom pad so the last portrait row + Close tag never clip (audit 09).
-	margin.add_theme_constant_override("margin_bottom", 64)
+	## Extra bottom pad so the last portrait row never slices on the panel edge (audit 09).
+	margin.add_theme_constant_override("margin_bottom", 80)
 	_cabinet.add_child(margin)
 	var root := VBoxContainer.new()
 	root.name = "CabinetRoot"
@@ -319,24 +319,28 @@ func _build_cabinet() -> void:
 	_filter_bar.name = "FilterBar"
 	_filter_bar.add_theme_constant_override("separation", 8)
 	_filter_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_filter_bar.custom_minimum_size = Vector2(0, 84)
+	## Rank row + wrapping keyword flow (two chip rows) — no right-edge clip.
+	_filter_bar.custom_minimum_size = Vector2(0, 120)
 	root.add_child(_filter_bar)
 	_filter_rank_row = HBoxContainer.new()
 	_filter_rank_row.name = "RankFilters"
 	_filter_rank_row.add_theme_constant_override("separation", 8)
 	_filter_rank_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_filter_bar.add_child(_filter_rank_row)
+	## Flow-wrap keyword chips inside the panel — no right-edge clip after "Keep".
 	var kw_scroll := ScrollContainer.new()
 	kw_scroll.name = "KeywordScroll"
 	kw_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kw_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	kw_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	kw_scroll.custom_minimum_size = Vector2(0, 40)
+	kw_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	kw_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	kw_scroll.custom_minimum_size = Vector2(0, 76)
 	kw_scroll.clip_contents = true
 	_filter_bar.add_child(kw_scroll)
-	_filter_kw_row = HBoxContainer.new()
+	_filter_kw_row = HFlowContainer.new()
 	_filter_kw_row.name = "KeywordFilters"
-	_filter_kw_row.add_theme_constant_override("separation", 8)
+	_filter_kw_row.add_theme_constant_override("h_separation", 8)
+	_filter_kw_row.add_theme_constant_override("v_separation", 6)
+	_filter_kw_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kw_scroll.add_child(_filter_kw_row)
 	var body := HBoxContainer.new()
 	body.name = "CabinetBody"
@@ -842,10 +846,10 @@ func _refresh_cabinet() -> void:
 
 
 func _build_filter_bar(kind: String) -> void:
-	for c in _filter_rank_row.get_children():
-		c.queue_free()
-	for c in _filter_kw_row.get_children():
-		c.queue_free()
+	## Free immediately (not queue_free) so a rebuild never doubles chip width for a frame
+	## and resets the scroll so chips after Keep look clipped (Dec 25 audit 08/09).
+	_clear_filter_children(_filter_rank_row)
+	_clear_filter_children(_filter_kw_row)
 	var th: Dictionary = FILTER.theme_for(kind)
 	## Rank chips: All + 1/2/3 with player-facing names (never Tier / Weak / Tough / Deadly).
 	_filter_rank_row.add_child(_make_rank_chip(kind, 0, COPY.text("journal.filter.all", "All"), th))
@@ -856,6 +860,15 @@ func _build_filter_bar(kind: String) -> void:
 	var kids: Array = FILTER.catalog_keywords(all_rows)
 	for kid in kids:
 		_filter_kw_row.add_child(_make_keyword_chip(kind, str(kid), th))
+
+
+func _clear_filter_children(host: Node) -> void:
+	if host == null:
+		return
+	var kids: Array = host.get_children()
+	for c in kids:
+		host.remove_child(c)
+		c.free()
 
 
 func _make_rank_chip(kind: String, rank: int, label: String, th: Dictionary) -> Button:
@@ -1005,7 +1018,8 @@ func _make_index_cell(kind: String, row: Dictionary) -> PanelContainer:
 	var selected: bool = id == focus_id
 	var cell := PanelContainer.new()
 	cell.name = "IndexCell_%s" % id
-	cell.custom_minimum_size = Vector2(148, 148)
+	## Slightly shorter cells so the last Monsters row clears the cabinet foot (audit 09).
+	cell.custom_minimum_size = Vector2(136, 136)
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1021,7 +1035,7 @@ func _make_index_cell(kind: String, row: Dictionary) -> PanelContainer:
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex.custom_minimum_size = Vector2(96, 96)
+	tex.custom_minimum_size = Vector2(84, 84)
 	tex.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if art:

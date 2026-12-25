@@ -29,21 +29,22 @@ const COL_INK := Color("3a2414")
 
 ## Card box at the 1680x1040 base size. The face holds, top to bottom: picture,
 ## goal ring, title, area name, goal and time, the designer's line, Pick.
-## +16 px card + taller title band so Abyss wrap clears biome (Dec 24 audit screen 13).
+## Dec 25 audit screen 13: Abyss title wrap clears biome; prize never covers goal copy.
 ## Nib hearthside banner is hidden on open — cards keep their full face band.
-const CARD_SIZE := Vector2(440, 742)
-const CARD_TOP := 180.0
-## Title may wrap to 2 lines (Abyss "Defeat the shadow…" copy).
-## ≥12 px gap under TITLE_H so "Shadow Abyss" never collides with the wrapped title.
-const TITLE_Y := 368.0
-const TITLE_H := 92.0
+const CARD_SIZE := Vector2(440, 756)
+const CARD_TOP := 172.0
+## Title may wrap to 2 lines (Abyss "Defeat the shadow of…" copy).
+## ≥16 px gap under TITLE_H so "Shadow Abyss" never collides with the wrapped title.
+const TITLE_Y := 360.0
+const TITLE_H := 96.0
 const BIOME_Y := 472.0
 const BIOME_H := 28.0
 const GOAL_Y := 508.0
-const GOAL_H := 48.0
-## Face band ≥110 px so Verdant / Crystal keep a 17 px designer line.
-const FACE_Y := 556.0
-const FACE_H := 112.0
+const GOAL_H := 40.0
+## Face / prize band starts below goal with ≥12 px air — mystery card never covers body copy.
+## FACE_H ≥110 so Verdant / Crystal keep the 17 px designer line.
+const FACE_Y := 560.0
+const FACE_H := 110.0
 const FACE_W := 380.0
 ## The Abyss card keeps its line beside the mystery card, so it is narrower.
 const PRIZE_TEXT_X := 108.0
@@ -446,9 +447,10 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 	title.size = Vector2(380, TITLE_H)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.max_lines_visible = 2
-	title.clip_text = false
+	## Clip so a tall wrap cannot paint into "Shadow Abyss" (Dec 25 Card 3).
+	title.clip_text = true
 	title.add_theme_font_override("font", _font(FONT_TITLE))
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", COL_TITLE)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(title)
@@ -516,8 +518,8 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var pick := KIT.choice_tag(str(spec.get("pick_key", "picker.pick.quick")), Vector2(88, 14))
 	pick.name = "Pick"
-	## FACE_Y+FACE_H+6; tag ~56–63 px tall → ends ≤ CARD_SIZE.y-4.
-	pick.position = Vector2(44, FACE_Y + FACE_H + 6.0)
+	## FACE_Y+FACE_H+4; tag ~56–63 px tall → ends ≤ CARD_SIZE.y-4.
+	pick.position = Vector2(44, FACE_Y + FACE_H + 4.0)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.text = COPY.text(str(spec.get("pick_key", "")), "Pick")
 	pick.pressed.connect(func() -> void:
@@ -534,8 +536,9 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 func _make_prize_box() -> Control:
 	var box := Panel.new()
 	box.name = "Prize"
-	box.position = Vector2(20, FACE_Y - 8.0)
-	box.size = Vector2(400, FACE_H + 16.0)
+	## Top flush with FACE_Y — never intrude into the Goal band above.
+	box.position = Vector2(20, FACE_Y)
+	box.size = Vector2(400, FACE_H)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_PRIZE_BG

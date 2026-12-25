@@ -202,12 +202,32 @@ func _build_folio() -> void:
 	_root.add_child(_folio)
 
 	var origin: Array = extra.get("overlay_origins", {}).get("overlays/will_close.png", [80, 20])
+	var frame_pos := Vector2(float(origin[0]), float(origin[1])) * PX
+	var frame_sz := Vector2(260, 220) * PX
+
+	## Lawyer's ledger folio art (same 1040×880 sheet as the cover) — never a blank white Panel.
+	var folio_art := TextureRect.new()
+	folio_art.name = "FolioArt"
+	folio_art.texture = KIT.load_tex("overlays/will_close.png")
+	folio_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	folio_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	folio_art.stretch_mode = TextureRect.STRETCH_SCALE
+	folio_art.position = frame_pos
+	folio_art.size = frame_sz
+	folio_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	folio_art.z_index = 0
+	_folio.add_child(folio_art)
+
 	var frame := Panel.new()
 	frame.name = "FolioFrame"
-	frame.position = Vector2(float(origin[0]), float(origin[1])) * PX
-	frame.size = Vector2(260, 220) * PX
+	frame.position = frame_pos
+	frame.size = frame_sz
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
-	frame.add_theme_stylebox_override("panel", _wood_sb())
+	## Translucent mahogany rim over the folio art so cabin never reads as a white sheet.
+	var frame_sb := _wood_sb()
+	frame_sb.bg_color = Color(WOOD.r, WOOD.g, WOOD.b, 0.35)
+	frame.add_theme_stylebox_override("panel", frame_sb)
+	frame.z_index = 1
 	_folio.add_child(frame)
 
 	var page := Panel.new()
@@ -216,6 +236,7 @@ func _build_folio() -> void:
 	page.size = frame.size - Vector2(20, 20) * PX
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_theme_stylebox_override("panel", _paper_sb())
+	page.z_index = 2
 	_folio.add_child(page)
 
 	_folio_title = Label.new()
@@ -226,10 +247,13 @@ func _build_folio() -> void:
 	_folio_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_folio_title.position = page.position + Vector2(12, 8)
 	_folio_title.size = Vector2(page.size.x - 24.0, 40)
+	_folio_title.z_index = 3
 	_folio.add_child(_folio_title)
 
-	_summary = _rtl(page.position + Vector2(16, 52), Vector2(page.size.x - 32.0, 72), 18)
+	## Summary band tall enough for 3 lines incl. "0% · 0 points" (≥12px clear of How it works).
+	_summary = _rtl(page.position + Vector2(16, 52), Vector2(page.size.x - 32.0, 96), 18)
 	_summary.name = "FolioSummary"
+	_summary.z_index = 3
 	_folio.add_child(_summary)
 
 	var primer_head := Label.new()
@@ -237,15 +261,18 @@ func _build_folio() -> void:
 	GAME_FONTS.dress_title(primer_head, 18)
 	primer_head.text = "How it works"
 	primer_head.add_theme_color_override("font_color", WOOD_LIT)
-	primer_head.position = page.position + Vector2(16, 128)
+	primer_head.position = page.position + Vector2(16, 160)
 	primer_head.size = Vector2(page.size.x - 32.0, 24)
+	primer_head.z_index = 3
 	_folio.add_child(primer_head)
 
-	_primer = _rtl(page.position + Vector2(16, 152), Vector2(page.size.x - 32.0, 56), 16)
+	## Primer holds lesson + earn lines without mid-glyph clip / overlap.
+	_primer = _rtl(page.position + Vector2(16, 188), Vector2(page.size.x - 32.0, 100), 16)
 	_primer.name = "FolioPrimer"
+	_primer.z_index = 3
 	_folio.add_child(_primer)
 
-	var tab_y: float = page.position.y + 218.0
+	var tab_y: float = page.position.y + 300.0
 	var tab_x: float = page.position.x + 12.0
 	var tab_w: float = (page.size.x - 24.0 - 18.0) / float(SECTION_IDS.size())
 	for i in SECTION_IDS.size():
@@ -261,13 +288,15 @@ func _build_folio() -> void:
 		b.add_theme_color_override("font_pressed_color", INK)
 		b.position = Vector2(tab_x + float(i) * (tab_w + 6.0), tab_y)
 		b.size = Vector2(tab_w, 36)
+		b.z_index = 3
 		b.pressed.connect(_select_section.bind(id))
 		_folio.add_child(b)
 		_section_btns[id] = b
 
-	_detail = _rtl(page.position + Vector2(16, 264), Vector2(page.size.x - 32.0, page.size.y - 280.0), 17)
+	_detail = _rtl(page.position + Vector2(16, 348), Vector2(page.size.x - 32.0, page.size.y - 364.0), 17)
 	_detail.name = "FolioDetail"
 	_detail.scroll_active = true
+	_detail.z_index = 3
 	_folio.add_child(_detail)
 
 	_style_section_btns()
@@ -655,10 +684,11 @@ func _earn_line(kind: String, pts: int) -> String:
 
 func _fill_primer() -> void:
 	## Option C: compact primer once — never duplicate the summary unlock line or lesson.
+	## Earn lines stay crisp ("Monsters beaten: +1"); short Will title anchors the strip.
 	var bits: PackedStringArray = []
-	var lesson: String = COPY.text("nib.lesson.will", "")
-	if lesson != "":
-		bits.append(lesson)
+	var title_line: String = COPY.text("will.strip.title", "Grandpa's Will")
+	if title_line != "":
+		bits.append(title_line)
 	var rules: Dictionary = _rules()
 	if WILL.is_on(rules):
 		var beaten: Array = WILL.settings(rules).get("beaten", [1, 2, 3])

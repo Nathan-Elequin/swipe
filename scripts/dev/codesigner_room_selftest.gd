@@ -107,6 +107,14 @@ func _room_renders_catalog() -> void:
 	## Live designed_with cards plus gallery curios that fill empty niches.
 	_check("room.shelf_at_least_catalog", shelves.size() >= expected.size())
 	_check("room.shelf_gallery_populated", shelves.size() >= mini(15, expected.size() + 4))
+	## Dec 25: curios use portrait TextureRect (or framed title), never a lone letter glyph.
+	var portraits := 0
+	for n in room.find_children("Figure", "TextureRect", true, false):
+		if n is TextureRect and (n as TextureRect).texture != null:
+			portraits += 1
+	_check("room.curio_portraits_wired", portraits >= 4)
+	var room_src2 := FileAccess.get_file_as_string("res://scripts/cabin/room_codesigner.gd")
+	_check("room.no_letter_glyph_curio", room_src2.find('.left(1).to_upper()') < 0)
 	## Every catalog co-designed entry appears with a designer-name plaque.
 	for exp in expected:
 		var id: String = str(exp.get("id", ""))

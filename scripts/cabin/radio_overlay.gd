@@ -21,7 +21,8 @@ const PX := 4.0
 const KNOB_SLOT_INDICES := [0, 1, 2]
 const KNOB_KEYS := ["pause.master", "pause.music", "pause.sound"]
 const BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
-const GLORIA_NATIVE := Vector2(12, 18)
+## Gloria PNGs ship already at 4× (48×72). Do not scale by PX again (that made blocky 16× pixels).
+const GLORIA_NATIVE := Vector2(48, 72)
 ## Plaque ink: thicker cream + drop shadow for readable Melodeon chrome.
 const PLAQUE_INK := Color("fff3d6")
 const PLAQUE_SHADOW := Color("1a100a")
@@ -112,25 +113,30 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	_title_plate = Control.new()
 	_title_plate.name = "TitlePlateHook"
 	_title_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_plate.position = Vector2(0, -18.0 * PX)
-	_title_plate.size = Vector2(1680, 56)
+	_title_plate.position = Vector2(40, 8)
+	_title_plate.size = Vector2(Chrome.CAB_SIZE.x - 80.0, 56)
 	_title_plate.z_index = 4
 	_title_plate.visible = false
 	_title_plate.set_meta("pixel_title_plate", true)
-	add_child(_title_plate)
+	_cab_inner.add_child(_title_plate)
 
 	_build_header()
 	_build_firefly_jar()
 	_build_conduit()
 	_build_track_cards()
 	_build_now_playing()
-	_build_volume_dials()
 	_build_station_chrome()
+	_build_volume_dials()
 	_place_gloria()
 
 	var close_b: Button = KIT.choice_tag("radio.close", Vector2(80, 16))
+	close_b.name = "MelodeonDone"
 	Chrome.dress_ui_button(close_b, 22)
-	close_b.position = Vector2(Chrome.CAB_SIZE.x - 220.0, Chrome.CAB_SIZE.y - 72.0)
+	## choice_tag(80,16) → 320×64; keep fully inside the oak rim (Dec 25 audit screen 11).
+	close_b.position = Vector2(
+		Chrome.CAB_SIZE.x - Chrome.DONE_INSET.x,
+		Chrome.CAB_SIZE.y - Chrome.DONE_INSET.y
+	)
 	close_b.z_index = 6
 	close_b.pressed.connect(close)
 	_cab_inner.add_child(close_b)
@@ -238,19 +244,22 @@ func _build_now_playing() -> void:
 	_now_playing = Label.new()
 	_now_playing.name = "NowPlayingTitle"
 	_now_playing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_now_playing.position = Vector2(Chrome.TRACK_POS.x, Chrome.TRACK_POS.y + Chrome.TRACK_SIZE.y + 8.0)
-	_now_playing.size = Vector2(Chrome.TRACK_SIZE.x, 48)
+	## Sits under the track well, left of volume bay — never overlaps the "100" readout.
+	_now_playing.position = Vector2(Chrome.TRACK_POS.x, Chrome.TRACK_POS.y + Chrome.TRACK_SIZE.y + 6.0)
+	_now_playing.size = Vector2(Chrome.TRACK_SIZE.x, 40)
+	_now_playing.clip_text = true
+	_now_playing.max_lines_visible = 1
 	_now_playing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_now_playing.z_index = 5
-	Chrome.dress_jukebox_title(_now_playing, 30)
+	Chrome.dress_jukebox_title(_now_playing, 28)
 	_cab_inner.add_child(_now_playing)
 
 	## Station name label used by Wave 2 / refresh paths (plaque-styled, no "station" word).
 	_station_lab = KIT.label("radio.station.0", 28, PLAQUE_INK)
 	_station_lab.name = "StationLab"
 	_station_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_station_lab.position = _now_playing.position + Vector2(0, 44)
-	_station_lab.size = Vector2(Chrome.TRACK_SIZE.x, 36)
+	_station_lab.position = _now_playing.position + Vector2(0, 36)
+	_station_lab.size = Vector2(Chrome.TRACK_SIZE.x, 32)
 	_station_lab.z_index = 4
 	_style_plaque_label(_station_lab, 22)
 	## Hidden twin — Crimson now-playing is the player-facing track header; keep for copy refresh.
@@ -260,10 +269,11 @@ func _build_now_playing() -> void:
 
 func _build_volume_dials() -> void:
 	## Three brass volume dials across the lower bay (Master / Music / Sound).
+	## Bay starts at DIAL_ROW_Y so volume "100" never collides with now-playing titles.
 	var bay := PanelContainer.new()
 	bay.name = "DialBay"
 	bay.position = Vector2(48, Chrome.DIAL_ROW_Y)
-	bay.size = Vector2(Chrome.CAB_SIZE.x - 96.0, 180)
+	bay.size = Vector2(Chrome.CAB_SIZE.x - 96.0, 160)
 	bay.add_theme_stylebox_override("panel", Chrome.recess_style())
 	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bay.z_index = 3
@@ -285,7 +295,7 @@ func _build_volume_dials() -> void:
 	for logical in range(KNOB_SLOT_INDICES.size()):
 		var slot: int = int(KNOB_SLOT_INDICES[logical])
 		var col_x: float = 48.0 + dial_w * float(logical) + dial_w * 0.5
-		var kn_y: float = Chrome.DIAL_ROW_Y + 48.0
+		var kn_y: float = Chrome.DIAL_ROW_Y + 40.0
 
 		var hook := Control.new()
 		hook.name = "DialHook_%d" % logical
@@ -350,23 +360,13 @@ func _build_volume_dials() -> void:
 		_cab_inner.add_child(plus_b)
 		_plus.append(plus_b)
 
-		var lab := KIT.label(KNOB_KEYS[logical], 18, PLAQUE_INK)
-		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lab.position = Vector2(mid_x - 72.0, row_y + 14.0 * PX)
-		lab.size = Vector2(176, 40)
-		lab.z_index = 5
-		lab.clip_contents = false
-		_style_plaque_label(lab, 18)
-		Chrome.dress_ui(lab, 18, true)
-		_cab_inner.add_child(lab)
-		if lab.has_method("fit"):
-			lab.fit()
-
+		## Volume readout beside the ± row (inside DialBay) — never above the track title.
 		var num := Label.new()
+		num.name = "VolumeReadout_%d" % logical
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		num.position = Vector2(mid_x - 32.0, kn.position.y - 12.0 * PX)
+		num.position = Vector2(mid_x - 32.0, row_y - 4.0)
 		num.size = Vector2(64, 28)
-		num.z_index = 5
+		num.z_index = 6
 		num.add_theme_font_size_override("font_size", 20)
 		num.add_theme_color_override("font_color", PLAQUE_INK)
 		num.add_theme_color_override("font_outline_color", PLAQUE_SHADOW)
@@ -375,6 +375,18 @@ func _build_volume_dials() -> void:
 		Chrome.dress_ui(num, 20, true)
 		_cab_inner.add_child(num)
 		_knob_vals.append(num)
+
+		var lab := KIT.label(KNOB_KEYS[logical], 18, PLAQUE_INK)
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.position = Vector2(mid_x - 72.0, row_y + 14.0 * PX)
+		lab.size = Vector2(176, 36)
+		lab.z_index = 5
+		lab.clip_contents = false
+		_style_plaque_label(lab, 18)
+		Chrome.dress_ui(lab, 18, true)
+		_cab_inner.add_child(lab)
+		if lab.has_method("fit"):
+			lab.fit()
 
 
 func _style_plaque_label(lab, font_px: int) -> void:
@@ -404,6 +416,7 @@ func _plaque_step(text: String, size_native: Vector2) -> Button:
 
 func _arrow_button(side: String) -> TextureButton:
 	## Real left/right arrow art (trophy board arrows) — text tags both looked left-pointing.
+	## 24× native (96 px) keeps L/R clear of DialBay / volume readouts on 1680×1040.
 	var b := TextureButton.new()
 	b.name = "Tuner%s" % side.capitalize()
 	var stem := "trophy_board/arrow_l" if side == "left" else "trophy_board/arrow_r"
@@ -412,8 +425,8 @@ func _arrow_button(side: String) -> TextureButton:
 	b.texture_pressed = KIT.ui_tex("%s_press" % stem)
 	b.ignore_texture_size = true
 	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	b.custom_minimum_size = Vector2(40, 40) * PX
-	b.size = Vector2(40, 40) * PX
+	b.custom_minimum_size = Vector2(24, 24) * PX
+	b.size = Vector2(24, 24) * PX
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.focus_mode = Control.FOCUS_NONE
 	b.set_meta("tuner_side", side)
@@ -428,9 +441,10 @@ func _place_gloria() -> void:
 		"g", 1000.0 / 180.0, true, Vector2.ZERO
 	)
 	_gloria.name = "GloriaFirefly"
-	## 4× nearest so the 12×18 firefly reads clearly inside the lantern jar.
-	_gloria.scale = Vector2(PX, PX)
-	_gloria.position = jar_center - Vector2(GLORIA_NATIVE.x * PX * 0.5, GLORIA_NATIVE.y * PX * 0.5)
+	## PNGs are already 48×72 (4× of 12×18). Scale 1× nearest — never PX again (blocky 16×).
+	_gloria.scale = Vector2.ONE
+	_gloria.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_gloria.position = jar_center - GLORIA_NATIVE * 0.5
 	_gloria.z_index = 6
 	_cab_inner.add_child(_gloria)
 	_gloria_base = _gloria.position
@@ -469,8 +483,9 @@ func _build_station_chrome() -> void:
 	_station_cap = null
 
 	## Compact dial strip under now-playing for the needle + L/R tuners.
-	var dial_pos := Vector2(Chrome.TRACK_POS.x + 80.0, Chrome.TRACK_POS.y + Chrome.TRACK_SIZE.y + 96.0)
-	var dial_sz := Vector2(Chrome.TRACK_SIZE.x - 160.0, 26.0 * PX)
+	## Keep clear of DialBay (DIAL_ROW_Y) so arrows never cover volume readouts.
+	var dial_pos := Vector2(Chrome.TRACK_POS.x + 80.0, Chrome.TRACK_POS.y + Chrome.TRACK_SIZE.y + 52.0)
+	var dial_sz := Vector2(Chrome.TRACK_SIZE.x - 160.0, 20.0 * PX)
 
 	var dial := Control.new()
 	dial.name = "StationDial"
@@ -506,7 +521,8 @@ func _build_station_chrome() -> void:
 	_btn_left.tooltip_text = KIT.copy_text("radio.tuner.left")
 	if _btn_left.tooltip_text.strip_edges() == "":
 		_btn_left.tooltip_text = "Left"
-	_btn_left.position = Vector2(dial_pos.x - 46.0 * PX, dial_pos.y + (dial_sz.y - 40.0 * PX) * 0.5)
+	var arrow_h: float = 24.0 * PX
+	_btn_left.position = Vector2(dial_pos.x - 28.0 * PX, dial_pos.y + (dial_sz.y - arrow_h) * 0.5)
 	_btn_left.z_index = 5
 	_btn_left.pressed.connect(func() -> void: _step_station(-1))
 	_cab_inner.add_child(_btn_left)
@@ -515,7 +531,7 @@ func _build_station_chrome() -> void:
 	_btn_right.tooltip_text = KIT.copy_text("radio.tuner.right")
 	if _btn_right.tooltip_text.strip_edges() == "":
 		_btn_right.tooltip_text = "Right"
-	_btn_right.position = Vector2(dial_pos.x + dial_sz.x + 6.0 * PX, dial_pos.y + (dial_sz.y - 40.0 * PX) * 0.5)
+	_btn_right.position = Vector2(dial_pos.x + dial_sz.x + 4.0 * PX, dial_pos.y + (dial_sz.y - arrow_h) * 0.5)
 	_btn_right.z_index = 5
 	_btn_right.pressed.connect(func() -> void: _step_station(1))
 	_cab_inner.add_child(_btn_right)
