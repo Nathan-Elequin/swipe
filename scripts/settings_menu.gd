@@ -1,5 +1,7 @@
 extends ColorRect
 ## Escape overlay: Master volume plus Resume / Peek / Give up / Quit.
+## Visual Picker Option A (locked Dec 24 2026): Carved Tabletop Crest Menu —
+## warm carved oak plate, brass/gilt crest header, parchment/slate inset, Nunito stack.
 
 signal closed
 signal quit_pressed
@@ -25,6 +27,7 @@ signal reduce_motion_toggled(on: bool)
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
+const Crest := preload("res://scripts/ui/carved_crest_chrome.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const PX := 4.0
 
@@ -76,6 +79,11 @@ var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_dev_back: Button
 var _confirm: Control
+var _confirm_ask = null
+var _confirm_yes: Button = null
+var _confirm_no: Button = null
+var _crest_header: Panel = null
+var _table_inset: Panel = null
 var _in_run: bool = true
 var _board: Control
 var _veil: CanvasItem
@@ -87,12 +95,12 @@ var _settings_panel = null
 ## Dev-only bottom strip (Play Latest / Roster / …). Null in release builds.
 var _editor_row: HBoxContainer = null
 
-## Board art is 800x720. The cream plaque is the top-center strip (x 240–563, y 0–58).
-const _TITLE_POS := Vector2(240, 2)
-const _TITLE_SIZE := Vector2(324, 54)
-## Inner wood, inside the frame. Buttons and the Master bar stay in this band.
-const _CONTENT_TOP := 88.0
-const _CONTENT_BOTTOM := 664.0
+## Carved Tabletop Crest: title sits in the brass crest band; buttons in the inset.
+const _TITLE_POS := Vector2(64, 28)
+const _TITLE_SIZE := Vector2(672, 58)
+## Inner slate/parchment inset. Buttons and the Master bar stay in this band.
+const _CONTENT_TOP := 128.0
+const _CONTENT_BOTTOM := 648.0
 const _ROW_H := 64.0
 const _ROW_GAP := 12.0
 const _BTN_X := 144.0
@@ -127,25 +135,52 @@ func setup(audio) -> void:
 	_veil.gui_input.connect(_on_dim_input)
 	add_child(_veil)
 
-	_board = TextureRect.new()
-	_board.texture = KIT.load_tex("overlays/pause_board.png")
-	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_board.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_board.stretch_mode = TextureRect.STRETCH_KEEP
-	## Children (settings grid / Reset) own clicks; the wood plate is look-only.
+	## Option A — Carved Tabletop Crest Menu: oak shell + brass crest + slate inset.
+	## Same 800×720 plate footprint as the old pause_board art (110,40 native ×4).
+	_board = Control.new()
+	_board.name = "Board"
+	## Children (settings grid / Reset) own clicks; the carved plate is look-only.
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.position = Vector2(110, 40) * PX
 	_board.size = Vector2(200, 180) * PX
 	_board.z_index = 1
 	add_child(_board)
 
-	_title = KIT.label("pause.settings", 32, KIT.INK)
+	var oak := Panel.new()
+	oak.name = "OakShell"
+	oak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oak.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	oak.add_theme_stylebox_override("panel", Crest.oak_panel_style())
+	oak.z_index = 0
+	_board.add_child(oak)
+
+	_crest_header = Panel.new()
+	_crest_header.name = "CrestHeader"
+	_crest_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crest_header.position = Crest.CREST_RECT.position
+	_crest_header.size = Crest.CREST_RECT.size
+	_crest_header.add_theme_stylebox_override("panel", Crest.crest_header_style())
+	_crest_header.z_index = 0
+	_board.add_child(_crest_header)
+
+	_table_inset = Panel.new()
+	_table_inset.name = "TableInset"
+	_table_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_table_inset.position = Crest.INSET_RECT.position
+	_table_inset.size = Crest.INSET_RECT.size
+	_table_inset.add_theme_stylebox_override("panel", Crest.inset_style())
+	_table_inset.z_index = 0
+	_board.add_child(_table_inset)
+
+	_title = KIT.label("pause.settings", 32, KIT.TITLE_CREAM)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.max_lines = 1
 	_title.position = _TITLE_POS
 	_title.size = _TITLE_SIZE
+	_title.z_index = 2
 	_board.add_child(_title)
+	Crest.dress_crest_title(_title)
 
 	_hint = Label.new()
 	_hint.visible = false
@@ -169,18 +204,21 @@ func setup(audio) -> void:
 	_btn_resume = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_resume.pressed.connect(_on_resume)
 	_board.add_child(_btn_resume)
+	_dress_pause_button(_btn_resume)
 	_hook_hover(_btn_resume)
 
 	## Wave 2: one Settings button opens the same panel as the title screen.
 	_btn_settings = KIT.choice_tag("pause.settings", Vector2(128, 16))
 	_btn_settings.pressed.connect(_on_open_settings)
 	_board.add_child(_btn_settings)
+	_dress_pause_button(_btn_settings)
 	_hook_hover(_btn_settings)
 
 	## "How to play": opens the rules card. Shown in a run, where the rules matter.
 	_btn_rules = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_rules.pressed.connect(_on_rules)
 	_board.add_child(_btn_rules)
+	_dress_pause_button(_btn_rules)
 	_hook_hover(_btn_rules)
 
 	## "Replay tutorial": at the cabin only. The practice dummy offers the same thing, but
@@ -188,37 +226,44 @@ func setup(audio) -> void:
 	_btn_tutorial = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_tutorial.pressed.connect(_on_tutorial)
 	_board.add_child(_btn_tutorial)
+	_dress_pause_button(_btn_tutorial)
 	_hook_hover(_btn_tutorial)
 
 	## "Short tutorial": the trial three-fight version, offered beside the full one.
 	_btn_tutorial_short = KIT.choice_tag("pause.resume", Vector2(128, 16))
 	_btn_tutorial_short.pressed.connect(_on_tutorial_short)
 	_board.add_child(_btn_tutorial_short)
+	_dress_pause_button(_btn_tutorial_short)
 	_hook_hover(_btn_tutorial_short)
 
 	_btn_peek = KIT.choice_tag("pause.peek", Vector2(128, 16))
 	_btn_peek.pressed.connect(_on_peek)
 	_board.add_child(_btn_peek)
+	_dress_pause_button(_btn_peek)
 	_hook_hover(_btn_peek)
 
 	_btn_give_up = KIT.choice_tag("pause.give_up", Vector2(128, 16))
 	_btn_give_up.pressed.connect(_on_give_up)
 	_board.add_child(_btn_give_up)
+	_dress_pause_button(_btn_give_up)
 	_hook_hover(_btn_give_up)
 
 	_btn_go_deeper = KIT.choice_tag("pause.go_deeper", Vector2(128, 16))
 	_btn_go_deeper.pressed.connect(_on_go_deeper)
 	_board.add_child(_btn_go_deeper)
+	_dress_pause_button(_btn_go_deeper)
 	_hook_hover(_btn_go_deeper)
 
 	_btn_victory_code = KIT.choice_tag("pause.victory_code", Vector2(128, 16))
 	_btn_victory_code.pressed.connect(_on_victory_code)
 	_board.add_child(_btn_victory_code)
+	_dress_pause_button(_btn_victory_code)
 	_hook_hover(_btn_victory_code)
 
 	_btn_nickname = KIT.choice_tag("pause.nickname_none", Vector2(128, 16))
 	_btn_nickname.pressed.connect(_on_nickname)
 	_board.add_child(_btn_nickname)
+	_dress_pause_button(_btn_nickname)
 	_hook_hover(_btn_nickname)
 
 	## Shared SettingsPanel (Sound + Video pages) — same type as title Settings.
@@ -265,6 +310,7 @@ func setup(audio) -> void:
 	_btn_quit.pressed.connect(_on_quit)
 	if not OS.has_feature("web"):
 		_board.add_child(_btn_quit)
+		_dress_pause_button(_btn_quit)
 		_hook_hover(_btn_quit)
 	else:
 		_btn_quit.visible = false
@@ -274,100 +320,94 @@ func setup(audio) -> void:
 		_btn_dev.text = "Developer Mode"
 		_btn_dev.pressed.connect(_on_developer)
 		_board.add_child(_btn_dev)
+		_dress_pause_button(_btn_dev)
 		_hook_hover(_btn_dev)
 		_btn_fresh = KIT.choice_tag("pause.resume", Vector2(152, 16))
 		_btn_fresh.text = "Fresh Save"
 		_btn_fresh.pressed.connect(_on_fresh)
 		_btn_fresh.visible = false
 		_board.add_child(_btn_fresh)
+		_dress_pause_button(_btn_fresh)
 		_hook_hover(_btn_fresh)
 		_btn_complete = KIT.choice_tag("pause.resume", Vector2(160, 16))
 		_btn_complete.text = "One Hundred Percent Complete"
 		_btn_complete.pressed.connect(_on_complete)
 		_btn_complete.visible = false
 		_board.add_child(_btn_complete)
+		_dress_pause_button(_btn_complete)
 		_hook_hover(_btn_complete)
 		_btn_path_quick = KIT.choice_tag("pause.resume", Vector2(160, 16))
 		_btn_path_quick.text = "Complete Quick Path"
 		_btn_path_quick.pressed.connect(_on_path.bind("quick"))
 		_btn_path_quick.visible = false
 		_board.add_child(_btn_path_quick)
+		_dress_pause_button(_btn_path_quick)
 		_hook_hover(_btn_path_quick)
 		_btn_path_deeper = KIT.choice_tag("pause.resume", Vector2(160, 16))
 		_btn_path_deeper.text = "Complete Deeper Path"
 		_btn_path_deeper.pressed.connect(_on_path.bind("deeper"))
 		_btn_path_deeper.visible = false
 		_board.add_child(_btn_path_deeper)
+		_dress_pause_button(_btn_path_deeper)
 		_hook_hover(_btn_path_deeper)
 		_btn_path_big = KIT.choice_tag("pause.resume", Vector2(160, 16))
 		_btn_path_big.text = "Complete Big Path"
 		_btn_path_big.pressed.connect(_on_path.bind("big"))
 		_btn_path_big.visible = false
 		_board.add_child(_btn_path_big)
+		_dress_pause_button(_btn_path_big)
 		_hook_hover(_btn_path_big)
 		_btn_buckets = KIT.choice_tag("pause.resume", Vector2(152, 16))
 		_btn_buckets.text = "Bucket Progress"
 		_btn_buckets.pressed.connect(_on_buckets)
 		_btn_buckets.visible = false
 		_board.add_child(_btn_buckets)
+		_dress_pause_button(_btn_buckets)
 		_hook_hover(_btn_buckets)
 		_btn_dev_back = KIT.choice_tag("pause.resume", Vector2(128, 16))
 		_btn_dev_back.text = "Back"
 		_btn_dev_back.pressed.connect(_on_dev_back)
 		_btn_dev_back.visible = false
 		_board.add_child(_btn_dev_back)
+		_dress_pause_button(_btn_dev_back)
 		_hook_hover(_btn_dev_back)
 
+	## Matching carved-crest Give Up confirmation: destructive Yes vs safe No.
 	_confirm = PanelContainer.new()
+	_confirm.name = "GiveUpConfirm"
 	_confirm.visible = false
 	_confirm.z_index = 3
-	## Wave 2: match approved menu styling; roomy title so "Give up" is not clipped.
 	_confirm.position = Vector2(48, 160)
 	_confirm.size = Vector2(_BOARD_W - 96.0, 360)
-	const CONFIRM_TEX := "res://assets/ui/panel/parchment_panel_9.png"
-	if ResourceLoader.exists(CONFIRM_TEX):
-		var confirm_tx := StyleBoxTexture.new()
-		confirm_tx.texture = load(CONFIRM_TEX) as Texture2D
-		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
-			confirm_tx.set(side, 28)
-		confirm_tx.content_margin_left = 36
-		confirm_tx.content_margin_right = 36
-		confirm_tx.content_margin_top = 28
-		confirm_tx.content_margin_bottom = 28
-		_confirm.add_theme_stylebox_override("panel", confirm_tx)
-		_confirm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	else:
-		var confirm_sb := StyleBoxFlat.new()
-		confirm_sb.bg_color = Color("100e0ce8")
-		confirm_sb.border_color = Color("e8c36a")
-		confirm_sb.set_border_width_all(2)
-		confirm_sb.set_corner_radius_all(8)
-		confirm_sb.content_margin_left = 24
-		confirm_sb.content_margin_right = 24
-		confirm_sb.content_margin_top = 20
-		confirm_sb.content_margin_bottom = 20
-		_confirm.add_theme_stylebox_override("panel", confirm_sb)
+	_confirm.add_theme_stylebox_override("panel", Crest.confirm_panel_style())
+	_confirm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_board.add_child(_confirm)
 	var ask := VBoxContainer.new()
 	ask.add_theme_constant_override("separation", 18)
 	ask.alignment = BoxContainer.ALIGNMENT_CENTER
 	_confirm.add_child(ask)
-	var ask_l := KIT.label("pause.give_up_ask", 32, KIT.INK, true)
-	ask_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ask_l.custom_minimum_size = Vector2(_BOARD_W - 180.0, 56)
-	ask.add_child(ask_l)
-	var yes := KIT.choice_tag("pause.give_up_yes", Vector2(140, 18))
-	yes.custom_minimum_size = Vector2(420, 64)
-	yes.size = Vector2(420, 64)
-	yes.pressed.connect(_on_give_up_yes)
-	ask.add_child(yes)
-	_hook_hover(yes)
-	var no := KIT.choice_tag("pause.give_up_no", Vector2(140, 18))
-	no.custom_minimum_size = Vector2(420, 64)
-	no.size = Vector2(420, 64)
-	no.pressed.connect(_on_give_up_no)
-	ask.add_child(no)
-	_hook_hover(no)
+	## Confirm ask copy stays Nunito (theme body) — crest title alone is Crimson Pro.
+	_confirm_ask = KIT.label("pause.give_up_ask", Crest.CONFIRM_ASK_FONT_PX, Crest.PARCHMENT, true)
+	_confirm_ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_ask.custom_minimum_size = Vector2(_BOARD_W - 180.0, 56)
+	_confirm_ask.font_color = Crest.PARCHMENT
+	if _confirm_ask.has_method("set_card_title_face"):
+		_confirm_ask.set_card_title_face(false)
+	ask.add_child(_confirm_ask)
+	_confirm_yes = KIT.choice_tag("pause.give_up_yes", Vector2(140, 18))
+	_confirm_yes.custom_minimum_size = Vector2(420, 64)
+	_confirm_yes.size = Vector2(420, 64)
+	_confirm_yes.pressed.connect(_on_give_up_yes)
+	Crest.dress_danger_button(_confirm_yes)
+	ask.add_child(_confirm_yes)
+	_hook_hover(_confirm_yes)
+	_confirm_no = KIT.choice_tag("pause.give_up_no", Vector2(140, 18))
+	_confirm_no.custom_minimum_size = Vector2(420, 64)
+	_confirm_no.size = Vector2(420, 64)
+	_confirm_no.pressed.connect(_on_give_up_no)
+	Crest.dress_safe_button(_confirm_no)
+	ask.add_child(_confirm_no)
+	_hook_hover(_confirm_no)
 
 	if DevFlag.on():
 		## Editor-only strip. Hidden during in-run pause so gameplay never leaks
@@ -404,6 +444,8 @@ func apply_copy() -> void:
 			_title.text = COPY.text("pause.give_up", "Give up")
 		else:
 			_title.text = COPY.text("pause.settings", "Paused")
+		## Crest title stays Crimson Pro Bold after copy refresh.
+		Crest.dress_crest_title(_title)
 	if _hint:
 		_hint.text = COPY.text("pause.hint", "")
 	if _btn_resume:
@@ -444,6 +486,17 @@ func apply_copy() -> void:
 		_btn_buckets.text = "Bucket Progress"
 	if _btn_dev_back:
 		_btn_dev_back.text = "Back"
+	## Re-assert Nunito / danger chrome after text refresh (FitButton can strip faces).
+	for b in [_btn_resume, _btn_settings, _btn_rules, _btn_tutorial, _btn_tutorial_short,
+			_btn_peek, _btn_give_up, _btn_go_deeper, _btn_victory_code, _btn_nickname,
+			_btn_quit, _btn_dev, _btn_fresh, _btn_complete, _btn_path_quick, _btn_path_deeper,
+			_btn_path_big, _btn_buckets, _btn_dev_back]:
+		if b != null and bool(b.get_meta("carved_crest", false)):
+			Crest.dress_menu_button(b)
+	if _confirm_yes != null:
+		Crest.dress_danger_button(_confirm_yes)
+	if _confirm_no != null:
+		Crest.dress_safe_button(_confirm_no)
 
 
 func _on_settings_subpage() -> bool:
@@ -466,13 +519,24 @@ func _collect_visible(buttons: Array) -> Array:
 	return shown
 
 
+func _dress_pause_button(b: Button) -> void:
+	## Carved crest parchment / brass stack (Nunito). Replaces wooden slim_tag look.
+	if b == null:
+		return
+	Crest.dress_menu_button(b)
+
+
 func _place_row(b2: Button, y: float, row_h: float, on_dev: bool) -> float:
 	var tag_w: float = 128.0 * PX
 	var wide: bool = on_dev and b2 != _btn_dev_back
 	var w: float = (160.0 * PX) if wide else tag_w
-	if not b2.has_meta("slim"):
-		b2.set_meta("slim", true)
-		KIT.slim_tag(b2)
+	## Keep carved crest chrome through layout (do not re-apply wooden slim_tag).
+	if not bool(b2.get_meta("carved_crest", false)):
+		_dress_pause_button(b2)
+	elif bool(b2.get_meta("carved_danger", false)):
+		Crest.dress_danger_button(b2)
+	else:
+		Crest.dress_menu_button(b2)
 	b2.custom_minimum_size = Vector2(w, row_h)
 	b2.size = Vector2(w, row_h)
 	var x: float = (_BOARD_W - w) * 0.5 if wide else _BTN_X

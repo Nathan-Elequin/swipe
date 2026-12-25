@@ -179,6 +179,9 @@ func _check_pause_five_and_editor_chrome() -> void:
 		src.find(collect) >= 0 and src.find("_btn_rules, _btn_settings") >= 0)
 	_check("editor chrome gated on not in_run",
 		src.find("_editor_row.visible = (not _in_run)") >= 0)
+	## Visual Picker Option A — Carved Tabletop Crest Menu.
+	_check("pause uses carved crest chrome", src.find("carved_crest_chrome.gd") >= 0)
+	_check("pause builds CrestHeader", src.find('name = "CrestHeader"') >= 0)
 	var menu = SETTINGS.new()
 	## PROCESS_MODE_ALWAYS so open_menu's get_tree().paused does not freeze this test.
 	menu.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -199,6 +202,10 @@ func _check_pause_five_and_editor_chrome() -> void:
 	_check("in-run Quit visible or web", quit_btn == null or quit_btn.visible or OS.has_feature("web"))
 	var row = menu.get("_editor_row")
 	_check("in-run hides editor chrome row", row == null or not row.visible)
+	var board: Control = menu.get("_board")
+	_check("carved OakShell present", board != null and board.find_child("OakShell", true, false) != null)
+	if resume_btn != null:
+		_check("Resume uses carved crest meta", bool(resume_btn.get_meta("carved_crest", false)))
 	## Close without awaiting the slide (paused tree); force-hide for the cabin check.
 	menu.visible = false
 	paused = false
