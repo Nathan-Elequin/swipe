@@ -2,7 +2,7 @@
 id: REQ-20261225-rubber-vest
 status: open
 priority: normal
-tip_sha: 0613763
+tip_sha: a6439bb
 branch: playtest/latest
 created: 2026-12-25T23:10:00Z
 created_by: cloud-agent
