@@ -3,6 +3,7 @@ id: REQ-20261224-carved-pause-menu
 status: open
 priority: high
 branch: cursor/carved-pause-menu-096f
+tip_sha: 0af4135b9
 created: 2026-12-25T00:15:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
