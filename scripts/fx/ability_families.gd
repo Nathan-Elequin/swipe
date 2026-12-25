@@ -49,7 +49,7 @@ const MONSTER_FAMILY := {
 	"powder_keg": "strike",
 	"bookworm": "strike",
 	# grow: its Attack or HP goes up, down, or copies something
-	"shadow_puppet": "grow", "skeleton": "grow", "living_armor": "grow", "ogre": "grow",
+	"shadow_puppet": "grow", "skeleton": "grow", "living_armor": "grow", "ogre": "grow", "ohhhhhgr": "grow",
 	"vampire": "grow", "berserker": "grow", "dire_wolf": "grow", "bandit": "grow",
 	"slime_boss": "grow", "wraith": "grow", "spider_queen": "grow", "wick": "grow",
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
