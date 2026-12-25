@@ -276,6 +276,7 @@ const ITEM_PNG := {
 	"flying_saucer": "res://assets/dungeon/items/flying_saucer.png",
 	"venom_veins": "res://assets/dungeon/items/venom_veins.png",
 	"croc_duster": "res://assets/dungeon/items/croc_duster.png",
+	"warhorn": "res://assets/dungeon/items/warhorn.png",
 	"kiss_of_death": "res://assets/dungeon/items/kiss_of_death.png",
 	"shardplate": "res://assets/dungeon/items/shardplate.png",
 	"love_potion": "res://assets/dungeon/items/love_potion.png",

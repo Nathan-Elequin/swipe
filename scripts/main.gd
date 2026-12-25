@@ -328,6 +328,7 @@ const ITEM_OPS := {
 	"spinning_top": {"kind": "defeat_spins"},
 	"venom_veins": {"kind": "venom_veins"},
 	"croc_duster": {"kind": "croc_duster"},
+	"warhorn": {"kind": "warhorn"},
 	"kiss_of_death": {"kind": "kiss_of_death"},
 	"wand_of_nope": {"kind": "nope_silence"},
 	"hammock": {"kind": "heal_then_flee", "n": 3},
@@ -1648,6 +1649,7 @@ func _load_textures() -> void:
 		"spinning_top": _tex("res://assets/icons/rotate.svg"),
 		"venom_veins": _tex("res://assets/icons/droplet.svg"),
 		"croc_duster": _tex("res://assets/icons/droplet.svg"),
+		"warhorn": tex_shield,
 		"kiss_of_death": _tex("res://assets/icons/skull.svg"),
 	}
 	tex_special = {
@@ -11029,6 +11031,7 @@ func _make_monster(id: String) -> Dictionary:
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"admirer_bonus": 0,
+		"warhorn_bonus": 0,
 		"cube_entered": false,
 		"hydra_heads": 0,
 		"hydra_hp_bonus": 0,
@@ -11366,7 +11369,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("fairweather_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("fairweather_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0)) + int(s.get("warhorn_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -16011,7 +16014,7 @@ func _on_slice_hovered(index: int) -> void:
 	_fill_inspect_from_slice(index)
 	if not pending_mark.is_empty() and phase == "fighting":
 		var mk: String = str(pending_mark.get("kind", ""))
-		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "atk_pick_n":
+		if mk == "atk_neighbor" or mk == "mark_crossbow" or mk == "mark_poison" or mk == "hook_swap" or mk == "polymorph" or mk == "signpost" or mk == "hypnotize" or mk == "defeat_double_hp" or mk == "defeat_spins" or mk == "sling_any" or mk == "chain_flee" or mk == "love_potion" or mk == "kiss_of_death" or mk == "nope_silence" or mk == "tithe_lantern" or mk == "atk_pick_n" or mk == "warhorn":
 			_apply_preview(_preview_mark_aim(mk, index))
 		else:
 			_apply_preview(_preview_bribe(index))
@@ -18683,7 +18686,7 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "nope_silence" or kind == "tithe_lantern" or kind == "atk_pick_n":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "signpost" or kind == "chain_flee" or kind == "love_potion" or kind == "kiss_of_death" or kind == "nope_silence" or kind == "tithe_lantern" or kind == "atk_pick_n" or kind == "warhorn":
 		if kind == "love_potion":
 			if not _love_any_equal_pair():
 				_log("on_item_use", "cannot")
@@ -18751,7 +18754,7 @@ func _use_item(uid: int) -> void:
 		elif kind == "atk_pick_n":
 			_log("on_item_use", "pick %s enemies" % int(pending_mark.get("need", 3)))
 		else:
-			_log("on_item_use", "pick who attacks across" if kind == "hypnotize" else ("pick a monster" if kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "sling_any" or kind == "hook_swap" else "pick a neighbor"))
+			_log("on_item_use", "pick who attacks across" if kind == "hypnotize" else ("pick a monster" if kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "sling_any" or kind == "hook_swap" or kind == "warhorn" or kind == "chain_flee" else "pick a neighbor"))
 		_loud_mark_prompt(kind)
 		call_deferred("_refresh")
 		return
@@ -20069,6 +20072,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if sfx:
 				sfx.play("error", -10.0)
 			return
+		"warhorn":
+			## Wheel-target mark path owns resolve — never instant-facing.
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
 		"nope_silence":
 			## Neighbor mark path owns resolve — never instant-facing.
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -20582,6 +20591,79 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 	if sfx:
 		sfx.play_event(&"status.poison")
 		sfx.play("confirm", -4.0, 0.88)
+	it["spent"] = true
+	await _count_item_use()
+	_toss_item(int(it["uid"]), false)
+	_sync_wheel_stats()
+	await _after_item_resolved(it)
+	await _bleed_end()
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	call_deferred("_refresh")
+
+
+func _warhorn_lowest_living_atk() -> int:
+	## Min current Attack among living wheel monsters (hp > 0). Empty → 0.
+	var lo: int = -1
+	for i in range(wheel.size()):
+		if str(wheel[i].get("kind", "")) != "monster":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		var a: int = maxi(0, int(wheel[i].get("atk", 0)))
+		if lo < 0 or a < lo:
+			lo = a
+	return maxi(0, lo) if lo >= 0 else 0
+
+
+func _warhorn_preview_blk() -> int:
+	## Face Block preview before a pick: current lowest Attack. Solo living → that Attack + 3
+	## (buffing the only target raises the min). Multi: current min (buffing a non-sole-lowest
+	## leaves the min unchanged; face cannot know the pick).
+	var living: Array[int] = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("kind", "")) != "monster":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		living.append(maxi(0, int(wheel[i].get("atk", 0))))
+	if living.is_empty():
+		return 0
+	if living.size() == 1:
+		return living[0] + 3
+	var lo: int = living[0]
+	for a in living:
+		lo = mini(lo, a)
+	return lo
+
+
+func _apply_warhorn_mark(index: int) -> void:
+	## Any living wheel monster: permanent +3 Attack (sticky), then Block = lowest living Attack.
+	if not _can_mark(index, "warhorn"):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	var it: Dictionary = _find_item(int(pending_mark.get("uid", -1)))
+	pending_mark.clear()
+	if it.is_empty() or bool(it.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), true)
+	var token: int = _undo_gen
+	_bleed_begin()
+	wheel[index]["warhorn_bonus"] = int(wheel[index].get("warhorn_bonus", 0)) + 3
+	_sync_wheel_stats()
+	var who: String = str(wheel[index].get("name", "?"))
+	var new_atk: int = int(wheel[index].get("atk", 0))
+	var gain: int = _warhorn_lowest_living_atk()
+	var blk_got: int = await _gain_blk(gain)
+	await _flush_rust_from_block()
+	_log("on_item_use", str(it.get("name", "Warhorn")))
+	_log("on_resolve", "%s +3 Attack → %s; Block +%s → %s" % [who, new_atk, blk_got, blk])
+	if sfx:
+		sfx.play("confirm", -4.0, 0.92)
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
@@ -24311,7 +24393,7 @@ func _item_opens_use_pick(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "sling" or kind == "choose" or kind == "magnet" or kind == "chaos_reroll" or kind == "discard_blk":
 		return true
-	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death" or kind == "nope_silence":
+	if kind == "mark_poison" or kind == "mark_crossbow" or kind == "atk_neighbor" or kind == "kiss_of_death" or kind == "nope_silence" or kind == "warhorn":
 		return true
 	if kind == "hook_swap" or kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n":
 		return true
@@ -28789,7 +28871,7 @@ func _item_grants_block(it: Dictionary) -> bool:
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "shield_alt":
 		return _shield_face(it) == "blk"
-	if kind == "marble" or kind == "signpost":
+	if kind == "marble" or kind == "signpost" or kind == "warhorn":
 		return true
 	if kind == "shardplate":
 		return true
@@ -37605,8 +37687,8 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 
 func _mark_targets(kind: String) -> Array[int]:
 	var out: Array[int] = []
-	## Flare Gun (chain_flee): any living monster, same as other full-wheel picks.
-	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n" or kind == "chain_flee":
+	## Flare Gun (chain_flee) / Warhorn: any living monster, same as other full-wheel picks.
+	if kind == "hypnotize" or kind == "defeat_double_hp" or kind == "defeat_spins" or kind == "polymorph" or kind == "sling_any" or kind == "hook_swap" or kind == "love_potion" or kind == "tithe_lantern" or kind == "atk_pick_n" or kind == "chain_flee" or kind == "warhorn":
 		for i in range(wheel.size()):
 			if _can_mark(i, kind):
 				out.append(i)
@@ -37654,6 +37736,9 @@ func _can_mark(index: int, kind: String) -> bool:
 		return int(wheel[index].get("hp", 0)) > 0
 	if kind == "chain_flee":
 		## Wave 2 Flare Gun: any living monster.
+		return int(wheel[index].get("hp", 0)) > 0
+	if kind == "warhorn":
+		## Any living wheel monster (facing allowed). Dead / empty / bagged seats excluded.
 		return int(wheel[index].get("hp", 0)) > 0
 	if kind == "polymorph":
 		if index == facing_index:
@@ -37765,6 +37850,9 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "kiss_of_death":
 		await _apply_kiss_of_death_mark(index)
+		return
+	if kind == "warhorn":
+		await _apply_warhorn_mark(index)
 		return
 	if kind == "nope_silence":
 		await _apply_wand_of_nope_mark(index)
@@ -39935,6 +40023,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"croc_duster":
 			## Move step: Poison 2 on the Enemy left behind.
 			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("drop", "2")]]
+		"warhorn":
+			## Pick any Monster (+3 Attack), then Block = lowest living Attack.
+			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "+3"), _fg("shield", n if n != "" else "—")]]
 		"tesla_coil":
 			return [[_fg("skull"), _fg("icon", "", "", "", "", "across")]]
 		"padlock":
@@ -40691,6 +40782,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = false
+		"warhorn":
+			out["kind"] = "BLK"
+			out["n"] = _warhorn_preview_blk() if fighting else 0
+			out["number"] = str(out["n"]) if fighting and not _mark_targets("warhorn").is_empty() else "—"
+			out["note"] = ""
+			out["can_use"] = fighting and not _mark_targets("warhorn").is_empty()
 		"kiss_of_death":
 			out["kind"] = "MARK"
 			out["n"] = 4
@@ -41556,7 +41653,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 	var view: Dictionary = _item_view(it)
 	var n: int = int(view.get("n", 0))
 	match kind:
-		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_pain_mail", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate", "anchor":
+		"blk", "blk_from_hp", "blk_min_hp", "blk_neighbor", "blk_keep", "blk_pain_mail", "blk_siphon", "blk_from_atk", "blk_even_keep", "blk_from_highest_atk", "blk_last_atk", "shardplate", "anchor", "warhorn":
 			if bool(view.get("can_use", false)):
 				var gain_n: int = maxi(0, n)
 				if _twins_double_blk(gain_n):
@@ -42977,6 +43074,12 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"croc_duster":
 			out["value"] = ""
 			out["body"] = str(it.get("ability", ""))
+		"warhorn":
+			out["value"] = _value_bb("Block", str(live) if fighting and bool(view.get("can_use", false)) else "—", blk_c)
+			out["equation"] = "Pick any Monster +3 Attack · Block = lowest Attack"
+			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — no living Monster on the wheel."
 		_:
 			out["value"] = str(view.get("kind", ""))
 			out["body"] = str(it.get("ability", ""))
