@@ -59,8 +59,22 @@ func _run() -> void:
 
 	var pylon = load("res://scripts/ui/delve_score_pylon.gd").new()
 	root.add_child(pylon)
+	## Sync SceneTree scripts may call before deferred _ready — force the odometer build.
+	if pylon.has_method("_build") and int(pylon.drum_count()) == 0:
+		pylon._build()
 	pylon.set_score(12, false)
 	_check("pylon score 12", int(pylon.score()) == 12)
+	## Batch 5 Option A: brass odometer drums (zero-padded).
+	_check("pylon has digit drums", pylon.has_method("drum_count") and int(pylon.drum_count()) >= 4)
+	_check("pylon digits 0012", pylon.has_method("digits") and pylon.digits() == [0, 0, 1, 2])
+
+	var trophies_n = load("res://scripts/ui/defeated_boss_trophies.gd").new()
+	root.add_child(trophies_n)
+	trophies_n.show_trophies([
+		{"id": "dragon", "name": "Dragon", "line": "Breathes fire.", "tex": null, "hp": "20", "atk": "8", "rank": 3},
+	])
+	_check("defeated trophies visible", trophies_n.visible)
+	_check("defeated trophies L→R", trophies_n.mount_ids_left_to_right() == ["dragon"])
 
 	var bosses = load("res://scripts/ui/boss_preview.gd").new()
 	root.add_child(bosses)

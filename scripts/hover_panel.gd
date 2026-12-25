@@ -182,6 +182,14 @@ func show_rule(
 	}
 	_wipe()
 	mouse_filter = Control.MOUSE_FILTER_STOP if accept_clicks and p_id != "" else Control.MOUSE_FILTER_IGNORE
+	## Rest Area defeated-boss wall mounts: full dark-oak callout (sprite + rank + HP/ATK).
+	if p_kind == "monster" and bool(look.get("rest_mount", false)):
+		_compact_monster = true
+		_fill_rest_mount_monster(title, body, portrait, look)
+		visible = true
+		_release_plate_for_keywords()
+		_autoshow_keywords(look)
+		return
 	## Inspect v2: dark minimal monster fly tip (not the fight stage card).
 	if p_kind == "monster" and not bool(look.get("stage_card", false)):
 		_compact_monster = true
@@ -781,6 +789,151 @@ func _fill_compact_monster(title: String, body: String, _warn: String, _portrait
 	reset_size()
 	var want_w: float = get_combined_minimum_size().x
 	want_w = clampf(want_w, MONSTER_CARD_MIN_W, MONSTER_CARD_MAX_W)
+	custom_minimum_size = Vector2(want_w, 0)
+	size.x = want_w
+	reset_size()
+
+
+## Batch 5 Option A — Rest Area defeated-boss mount hover.
+## Dark-oak + brass chrome: boss sprite, Crimson Pro Bold title, Boss/Elite/Minion rank
+## badge, HP/ATK, Option B ability chip, ability text. Never shows the word "Tier".
+func _fill_rest_mount_monster(title: String, body: String, portrait: Texture2D, look: Dictionary) -> void:
+	## Force dark-oak fill + brass metal when the look did not already set metal.
+	var oak_look: Dictionary = look.duplicate(true)
+	if not (oak_look.get("metal", Color(0, 0, 0, 0)) is Color) or (oak_look.get("metal") as Color).a < 0.08:
+		oak_look["fill"] = Color("2a1a10")
+		oak_look["metal"] = Color("c9a45c")
+		oak_look["tier"] = int(oak_look.get("tier", 3))
+		oak_look["scary"] = true
+	elif not oak_look.has("fill"):
+		oak_look["fill"] = Color("2a1a10")
+	_apply_look(oak_look)
+	var panel_sb: StyleBox = get_theme_stylebox("panel")
+	if panel_sb is StyleBoxFlat:
+		var flat: StyleBoxFlat = (panel_sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+		flat.content_margin_left = 12
+		flat.content_margin_right = 12
+		flat.content_margin_top = 10
+		flat.content_margin_bottom = 10
+		flat.shadow_size = 6
+		flat.shadow_color = Color(0.05, 0.02, 0.01, 0.5)
+		flat.set_border_width_all(2)
+		flat.set_corner_radius_all(8)
+		add_theme_stylebox_override("panel", flat)
+	const REST_W := 300.0
+	custom_minimum_size = Vector2(220, 0)
+	var ink := Color("f0e6d8")
+	var ink_out := Color("1c120c")
+	var body_col := Color("e8dcc8")
+	var col := VBoxContainer.new()
+	col.name = "RestMountCol"
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(col)
+
+	## Top row: portrait | title + rank | HP/ATK.
+	var head := HBoxContainer.new()
+	head.name = "RestMountHead"
+	head.add_theme_constant_override("separation", 10)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(head)
+
+	if portrait != null:
+		head.add_child(_crisp_monster_portrait(portrait))
+
+	var mid := VBoxContainer.new()
+	mid.name = "RestMountMid"
+	mid.add_theme_constant_override("separation", 2)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(mid)
+
+	var name_lab := Label.new()
+	name_lab.name = "InspectName"
+	name_lab.text = title
+	GAME_FONTS.dress_card_title(name_lab, 20)
+	name_lab.add_theme_color_override("font_color", ink)
+	name_lab.add_theme_color_override("font_outline_color", ink_out)
+	name_lab.add_theme_constant_override("outline_size", 3)
+	name_lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_lab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(name_lab)
+
+	var rank_s: String = str(look.get("rank", "")).strip_edges()
+	if rank_s != "":
+		var badge := PanelContainer.new()
+		badge.name = "RankBadge"
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color("1a120c")
+		bsb.border_color = Color("c9a45c")
+		bsb.set_border_width_all(1)
+		bsb.set_corner_radius_all(4)
+		bsb.content_margin_left = 8
+		bsb.content_margin_right = 8
+		bsb.content_margin_top = 2
+		bsb.content_margin_bottom = 2
+		badge.add_theme_stylebox_override("panel", bsb)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rk := Label.new()
+		rk.name = "RankLabel"
+		rk.text = rank_s ## Boss / Elite / Minion — never "Tier".
+		GAME_FONTS.dress_body(rk, 12, true)
+		rk.add_theme_color_override("font_color", Color("e8c36a"))
+		rk.add_theme_color_override("font_outline_color", ink_out)
+		rk.add_theme_constant_override("outline_size", 2)
+		rk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(rk)
+		mid.add_child(badge)
+
+	var hp_s: String = str(look.get("hp_n", "")).strip_edges()
+	var atk_s: String = str(look.get("atk_n", "")).strip_edges()
+	if hp_s != "" or atk_s != "":
+		## Heart + sword pip badges (same language as the wheel). Never paint "ATK".
+		var style: int = int(look.get("stat_style", 0))
+		var stats: Control = _wheel_stat_row(hp_s if hp_s != "" else "?", atk_s if atk_s != "" else "?", style)
+		stats.name = "RestMountStats"
+		stats.size_flags_horizontal = Control.SIZE_SHRINK_END
+		head.add_child(stats)
+
+	## Option B ability chip (call name + medal), then ability body.
+	var call_chip: String = str(look.get("call_chip", "")).strip_edges()
+	if call_chip != "":
+		var call_col := Color("e8c36a")
+		var raw_col: Variant = look.get("call_color", call_col)
+		if raw_col is Color:
+			call_col = raw_col
+		var medal: Texture2D = null
+		var raw_medal: Variant = look.get("medal", null)
+		if raw_medal is Texture2D:
+			medal = raw_medal
+		var pill: Control = _inspect_v2_ability(call_chip, call_col, medal)
+		pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(pill)
+
+	if body != "":
+		var b := RichTextLabel.new()
+		b.name = "InspectBody"
+		b.bbcode_enabled = true
+		b.fit_content = true
+		b.scroll_active = false
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.meta_underlined = false
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		GAME_FONTS.dress_rtl(b, 14)
+		b.add_theme_color_override("default_color", body_col)
+		b.text = body
+		b.custom_minimum_size = Vector2(REST_W - 24.0, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wire_kw(b)
+		col.add_child(b)
+
+	_pin_always = false
+	reset_size()
+	var want_w: float = get_combined_minimum_size().x
+	want_w = clampf(want_w, 220.0, REST_W)
 	custom_minimum_size = Vector2(want_w, 0)
 	size.x = want_w
 	reset_size()

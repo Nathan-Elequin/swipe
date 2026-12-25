@@ -56,4 +56,11 @@ func _run() -> void:
 	var boss := FileAccess.get_file_as_string("res://scripts/ui/boss_preview.gd")
 	_check("boss left ability right", boss.find("_boss_row") >= 0)
 
+	## Batch 5 Option A: brass odometer + carved defeated mounts.
+	var pylon := FileAccess.get_file_as_string("res://scripts/ui/delve_score_pylon.gd")
+	_check("brass odometer housing", pylon.find("OdometerHousing") >= 0 and pylon.find("_flip_drum") >= 0)
+	var trophies := FileAccess.get_file_as_string("res://scripts/ui/defeated_boss_trophies.gd")
+	_check("carved boss mounts", trophies.find("boss_trophy_mount_%s.png") >= 0)
+	_check("Crimson Pro trophy nameplates", trophies.find("dress_card_title") >= 0)
+
 	print(OK if _failed == 0 else FAIL)
