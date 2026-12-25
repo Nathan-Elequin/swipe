@@ -385,10 +385,12 @@ const MONSTER_SPECIAL := {
 	"snowball": {"id": "slow_roller"},
 	"powder_keg": {"id": "short_fuse"},
 	"loner": {"id": "loner"},
+	"ohhhhhgr": {"id": "god_of_empathy"},
 	"admirer": {"id": "devoted"},
 	"magneton": {"id": "magnanimous"},
 	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
+	"oddjob": {"id": "oddity"},
 	"crystal_warden": {"id": "rock_of_ages"},
 	"fairweather": {"id": "fairweather"},
 	"cleric": {"id": "insure"},
@@ -556,6 +558,11 @@ var _share_seq: int = 0
 var num_items_at_combat: int = 0
 var mobs_defeated: int = 0
 var hp_loss_events: int = 0
+## Ohhhhhgr God of Empathy: recursive HP-loss bounce queue (Nathan [t99u]).
+var _ohhhhhgr_queue: Array = []
+var _ohhhhhgr_draining: bool = false
+var _ohhhhhgr_chain_depth: int = 0
+const OHHHHHGR_CHAIN_CAP: int = 64
 var _bleed_hold: int = 0
 var _bleed_losses: int = 0
 var lost_hp_this_combat: bool = false
@@ -1554,10 +1561,12 @@ func _load_textures() -> void:
 		"snowball": _tex("res://assets/dungeon/extra/snowball.png"),
 		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
+		"ohhhhhgr": _tex("res://assets/dungeon/extra/ohhhhhgr.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"magneton": _tex("res://assets/dungeon/extra/magneton.png"),
 		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
+		"oddjob": _tex("res://assets/dungeon/extra/oddjob.png"),
 		"crystal_warden": _tex("res://assets/dungeon/extra/crystal_warden.png"),
 		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
 	}
@@ -1641,6 +1650,7 @@ func _load_textures() -> void:
 	}
 	tex_special = {
 		"no_atk_dmg": _tex("res://assets/icons/ban.svg"),
+		"oddity": _tex("res://assets/icons/ban.svg"),
 		"last_hp": _tex("res://assets/icons/copy.svg"),
 		"double_hit": _tex("res://assets/icons/swords.svg"),
 		"buff_hp": _tex("res://assets/icons/users.svg"),
@@ -3808,6 +3818,7 @@ func _reset_run() -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_ohhhhhgr_reset_chain()
 	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
@@ -6692,6 +6703,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	num_items_at_combat = 0
 	mobs_defeated = 0
 	hp_loss_events = 0
+	_ohhhhhgr_reset_chain()
 	_recap.clear()
 	_bleed_hold = 0
 	_bleed_losses = 0
@@ -16539,6 +16551,9 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
+	## Oddity: every living Oddjob on a real Spin resets HP to 4 (facing or off-facing).
+	if phase == "fighting":
+		await _apply_oddjob_on_spin()
 	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
 	if phase == "fighting":
 		await _apply_crystal_warden_on_spin()
@@ -22436,6 +22451,7 @@ func _chip_hp(index: int, n: int) -> bool:
 	if str(m.get("card_id", "")) == "slime_boss":
 		await _play_stat_delta(index, false, int(m.get("atk", 0)) - slime_atk_before, _slice_from(index))
 	if before > int(m["hp"]):
+		await _ohhhhhgr_on_hp_lost(index, before - int(m["hp"]))
 		await _glass_asp_after_hp_loss(index, before)
 		if _defer_martyr_until_item_done(index, before, int(m["hp"])) and _queue_martyr_after_item(index):
 			pass
@@ -26343,6 +26359,145 @@ func _hurt_ogres(lost: int) -> void:
 	_refresh()
 	if phase != "fighting" and phase != "slaying":
 		call_deferred("_slay_pending_ogres")
+
+
+## Ohhhhhgr — God of Empathy. When any OTHER monster loses actual HP, each alive
+## unsilenced Ohhhhhgr loses that same amount (no overkill). Multiple Ohhhhhgrs
+## bounce recursively via a bounded queue (Nathan [t99u]).
+func _ohhhhhgr_reset_chain() -> void:
+	_ohhhhhgr_queue.clear()
+	_ohhhhhgr_draining = false
+	_ohhhhhgr_chain_depth = 0
+
+
+func _ohhhhhgr_on_hp_lost(source_index: int, actual_lost: int) -> void:
+	if actual_lost <= 0:
+		return
+	_ohhhhhgr_queue.append({"src": source_index, "lost": actual_lost})
+	if _ohhhhhgr_draining:
+		return
+	await _ohhhhhgr_drain_queue()
+
+
+func _ohhhhhgr_drain_queue() -> void:
+	_ohhhhhgr_draining = true
+	## Fresh chain for this outer HP-loss event; depth accelerates slash cut-ins.
+	_ohhhhhgr_chain_depth = 0
+	while not _ohhhhhgr_queue.is_empty() and _ohhhhhgr_chain_depth < OHHHHHGR_CHAIN_CAP:
+		var ev: Dictionary = _ohhhhhgr_queue.pop_front()
+		var src: int = int(ev.get("src", -1))
+		var lost: int = int(ev.get("lost", 0))
+		if lost <= 0:
+			continue
+		await _ohhhhhgr_apply_empathy(src, lost)
+	_ohhhhhgr_reset_chain()
+
+
+func _ohhhhhgr_apply_empathy(source_index: int, lost: int) -> void:
+	var targets: Array[int] = []
+	for i in range(wheel.size()):
+		if i == source_index:
+			continue
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "ohhhhhgr":
+			continue
+		if str(s.get("kind", "")) != "monster":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		targets.append(i)
+	if targets.is_empty():
+		return
+	_begin_simul()
+	var any_pending: bool = false
+	for i in targets:
+		if _ohhhhhgr_chain_depth >= OHHHHHGR_CHAIN_CAP:
+			break
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "ohhhhhgr" or int(s.get("hp", 0)) <= 0 or _is_silenced(s):
+			continue
+		_ohhhhhgr_chain_depth += 1
+		var depth: int = _ohhhhhgr_chain_depth
+		## Same acceleration as other multi-slash cut-ins (vamp_rep / knife stacks).
+		var dur_scale: float = JUICE.repeat_dur_scale(depth - 1)
+		var before: int = int(s.get("hp", 0))
+		s["hp"] = maxi(0, before - lost)
+		wheel[i] = s
+		await _fairy_floor_after_loss(i, before)
+		s = wheel[i]
+		_note_hydra_survive_loss(i, before, int(s["hp"]))
+		var actual: int = before - int(s.get("hp", 0))
+		if before > 0 and int(s["hp"]) <= 0:
+			_note_death(s)
+		s["hp_locked"] = true
+		if int(s["hp"]) <= 0 and i != facing_index:
+			s["pending_slay"] = true
+			any_pending = true
+		wheel[i] = s
+		_sfx_ability("ohhhhhgr")
+		var beam_to: Vector2 = _slice_hp_pos(source_index) if source_index >= 0 and source_index < wheel.size() else _slice_hp_pos(i)
+		await _announce_slice(i, beam_to, false, true, dur_scale)
+		await _play_stat_delta(i, true, int(s["hp"]) - before)
+		_log(
+			"on_resolve",
+			"God of Empathy  →  Ohhhhhgr −%s HP  now %s  (depth %s)" % [actual, s["hp"], depth]
+		)
+		## Recursive bounce: this Ohhhhhgr's actual HP loss triggers the others.
+		if actual > 0:
+			_ohhhhhgr_queue.append({"src": i, "lost": actual})
+	_end_simul()
+	_refresh()
+	if any_pending and phase != "fighting" and phase != "slaying":
+		call_deferred("_slay_pending_ohhhhhgrs")
+
+
+func _slay_pending_ohhhhhgrs() -> void:
+	var idxs: Array[int] = []
+	for i in range(wheel.size()):
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "ohhhhhgr":
+			continue
+		if int(s.get("hp", 0)) > 0:
+			continue
+		if i == facing_index:
+			continue
+		idxs.append(i)
+	idxs.reverse()
+	for i in idxs:
+		await _slay_ohhhhhgr_at(i)
+
+
+func _slay_ohhhhhgr_at(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	var s: Dictionary = wheel[index]
+	if str(s.get("card_id", "")) != "ohhhhhgr":
+		return
+	s.erase("pending_slay")
+	wheel[index] = s
+	_log("on_remove_slice", str(s.get("name", "Ohhhhhgr")))
+	if sfx:
+		sfx.play("whoosh", -8.0, 1.1)
+		sfx.play("scratch", -12.0, 0.9)
+	if wheel_view:
+		await wheel_view.play_slay(index, true)
+		if not in_delve:
+			await wheel_view.collapse_slice(index, facing_index)
+	if in_delve:
+		_delve_vacate(index)
+		_refresh()
+		return
+	if index == facing_index:
+		facing_index = -1
+	elif index < facing_index:
+		facing_index -= 1
+	wheel.remove_at(index)
+	mobs_defeated += 1
+	_note_seat_removed(index)
+	_reseat_slots()
+	_refresh()
 
 
 ## One bump per loss, not per heart. Every living Vampire on the wheel.
@@ -30283,9 +30438,24 @@ func _is_silenced(who) -> bool:
 func _atk_immune(s: Dictionary) -> bool:
 	# Goblin's printed rule. Quiet Bell and Kiss both remove it.
 	# Blood Diamond Immune also blocks Attack once Uncut Gems has flipped.
+	# Oddjob is NOT always immune — only even final Attack damage (see `_oddjob_blocks_atk`).
 	if str(s.get("card_id", "")) == "goblin" and not _is_silenced(s):
 		return true
 	return _blood_diamond_immune_active(s)
+
+
+## Oddity: alive unsilenced Oddjob blocks even final Attack damage (> 0 and even).
+## Odd damage lands normally. Non-Attack effects never call this.
+func _oddjob_blocks_atk(s: Dictionary, final_dmg: int) -> bool:
+	if str(s.get("card_id", "")) != "oddjob":
+		return false
+	if _is_silenced(s):
+		return false
+	if int(s.get("hp", 0)) <= 0:
+		return false
+	if final_dmg <= 0:
+		return false
+	return final_dmg % 2 == 0
 
 
 func _blood_diamond_immune_active(s: Dictionary) -> bool:
@@ -32163,6 +32333,51 @@ func _fairweather_on_hp_lost() -> void:
 	if any_dead:
 		await _run_dead_sweep()
 		await _force_clear_dead_facing()
+
+
+## Oddity: real Spin while Oddjob lives anywhere on the wheel — reset HP to 4.
+## Silence suppresses the reset. Move never calls this.
+func _apply_oddjob_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "oddjob":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var oj_rep: int = 0
+	for si in seats:
+		var idx: int = int(si)
+		var before: int = int(wheel[idx].get("hp", 0))
+		if before == 4:
+			continue
+		var ds: float = JUICE.repeat_dur_scale(oj_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("oddjob")
+		wheel[idx]["hp"] = 4
+		wheel[idx]["hp_max"] = maxi(4, int(wheel[idx].get("hp_max", 4)))
+		wheel[idx]["hp_locked"] = true
+		_sfx_ability("oddjob")
+		_log("on_spin", "Oddity  →  HP 4")
+		_sync_wheel_stats()
+		await _play_stat_count(idx, true, before, 4, dest)
+		oj_rep += 1
+	_walker_busy = false
+	_refresh()
 
 
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
@@ -34695,7 +34910,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	var hit_n: int = _anvil_floor(m, n)
 	var immune_goblin: bool = _atk_immune(m)
 	var immune_lich: bool = _undying(m)
-	var immune: bool = immune_goblin or immune_lich
+	var immune_oddjob: bool = _oddjob_blocks_atk(m, hit_n)
+	var immune: bool = immune_goblin or immune_lich or immune_oddjob
 	last_atk_index = index
 	last_atk_landed = 0
 	last_atk_hp_before = int(m.get("hp", 0))
@@ -34704,7 +34920,13 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			last_atk_line = ""
 			return false
 		if immune:
-			_log("var", "no HP loss" if immune_lich else "no ATK dmg")
+			if immune_lich:
+				_log("var", "no HP loss")
+			elif immune_oddjob:
+				_log("var", "no Attack dmg")
+				_sfx_ability("oddjob")
+			else:
+				_log("var", "no ATK dmg")
 			var immune_ds: float = 1.0
 			if _goblin_riot_active and immune_goblin:
 				immune_ds = _goblin_riot_evasive_ds
@@ -34805,6 +35027,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		if await _powder_keg_short_fuse(index):
 			return true
 	if before_hp > int(m["hp"]):
+		await _ohhhhhgr_on_hp_lost(index, before_hp - int(m["hp"]))
 		await _glass_asp_after_hp_loss(index, before_hp)
 		if await _martyr_after_hp_loss(index, before_hp, int(m["hp"])):
 			return true
@@ -37669,6 +37892,7 @@ func _hide_hypno() -> void:
 	_powder_keg_fuse_nest = 0
 	_powder_keg_fuse_blasts = 0
 	_powder_keg_fuse_skip = false
+	_ohhhhhgr_reset_chain()
 	if hypno_stage:
 		hypno_stage.hide_stage()
 	if hypno_box:

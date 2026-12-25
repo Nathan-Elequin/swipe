@@ -390,7 +390,41 @@
 			],
 			"note": "Rock of Ages Pool 4 Elite shipped"
 		},
-		"monster:crystal_warden": 1798200100.0
+		"oddjob": {
+			"id": "oddjob",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Oddity Pool 2 Minion shipped"
+		},
+		"monster:oddjob": 1798210000.0,
+		"monster:crystal_warden": 1798200100.0,
+		"ohhhhhgr": {
+			"id": "ohhhhhgr",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Ohhhhhgr Pool 5 Boss shipped"
+		},
+		"monster:ohhhhhgr": 1798200000.0
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -434,7 +468,9 @@
 		"monster:wallflower": "2026-12-25",
 		"monster:fairweather": "2026-12-25",
 		"monster:bookworm": "2026-12-25",
-		"monster:crystal_warden": "2026-12-25"
+		"monster:oddjob": "2026-12-25",
+		"monster:crystal_warden": "2026-12-25",
+		"monster:ohhhhhgr": "2026-12-25"
 	},
 	"updated": "2026-12-25",
 	"item:venom_veins": 1798148713,
@@ -495,9 +531,19 @@
 		"id": "bookworm",
 		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
 	},
+	"monster:oddjob": {
+		"at": "2026-12-25",
+		"id": "oddjob",
+		"note": "Oddjob Oddity Pool 2 Minion locked 2026-12-25"
+	},
 	"monster:crystal_warden": {
 		"at": "2026-12-25",
 		"id": "crystal_warden",
 		"note": "Crystal Warden Rock of Ages Pool 4 Elite locked 2026-12-25"
+	},
+	"monster:ohhhhhgr": {
+		"at": "2026-12-25",
+		"id": "ohhhhhgr",
+		"note": "Ohhhhhgr Pool 5 Boss locked 2026-12-25"
 	}
 }
