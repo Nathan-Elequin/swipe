@@ -378,6 +378,7 @@ check_gd export_exclude_preload_selftest.gd         # shipped scripts must not p
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
 check_gd combat_log_capsules_selftest.gd COMBAT_LOG_CAPSULES_OK                # Batch 5 Option C capsules + expand + wheel lock
+check_gd combat_outer_chrome_selftest.gd COMBAT_OUTER_CHROME_OK                 # Option A outer chrome: oak/brass corners + strip + log frame + wheel lock
 check_gd slash_cutin_rank_strips_selftest.gd SLASH_CUTIN_RANK_STRIPS_OK         # Batch 5 Option B slash strips by Minion/Elite/Boss
 check_gd log_words_selftest.gd LOG_WORDS_OK strict            # fight log lines read as plain sentences
 check_gd monster_record_selftest.gd MONSTER_RECORD_OK strict   # journal: your record against each monster

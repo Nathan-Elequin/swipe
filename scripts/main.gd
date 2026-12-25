@@ -75,6 +75,7 @@ const MOVE_ARROW := preload("res://scripts/ui/move_arrow.gd")
 const REROLL_BADGE := preload("res://scripts/ui/reroll_badge.gd")
 const TAKE_ARC := preload("res://scripts/ui/take_arc.gd")
 const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
+const COMBAT_OUTER_CHROME := preload("res://scripts/ui/combat_outer_chrome.gd")
 const ARROW_GLYPHS := preload("res://scripts/ui/arrow_glyphs.gd")
 const BUCKET_REVEAL := preload("res://scripts/bucket_reveal.gd")
 const BUCKET_PROGRESS_PATH := "user://bucket_progress.json"
@@ -680,6 +681,9 @@ var log_label
 var log_btn: Button
 ## "?" beside the Log button: opens the rules card (how a fight works, keywords).
 var rules_btn: Button
+## Option A outer chrome: slim top biome/dungeon strip + warm edge vignette (wheel untouched).
+var combat_biome_strip: PanelContainer = null
+var combat_outer_vignette: TextureRect = null
 var rules_card = null
 ## Keyboard play: see scripts/keys/key_play.gd.
 var key_play = null
@@ -2067,12 +2071,14 @@ func _build_ui() -> void:
 	log_btn.custom_minimum_size = Vector2(88, VIEW_FRAME.TOUCH_MIN)
 	log_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	log_btn.z_index = 8
+	COMBAT_OUTER_CHROME.dress_corner_button(log_btn, COMBAT_OUTER_CHROME.CORNER_FONT_PX)
 	play_field.add_child(log_btn)
 	rules_btn = _pill("?", Color("2a2622"), Color("6a5f52"), _open_rules_card)
 	rules_btn.custom_minimum_size = Vector2(VIEW_FRAME.TOUCH_MIN, VIEW_FRAME.TOUCH_MIN)
 	rules_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rules_btn.z_index = 8
 	rules_btn.visible = false
+	COMBAT_OUTER_CHROME.dress_corner_button(rules_btn, COMBAT_OUTER_CHROME.HELP_FONT_PX)
 	play_field.add_child(rules_btn)
 	log_label = COMBAT_LOG.new()
 	log_label.setup()
@@ -2080,6 +2086,12 @@ func _build_ui() -> void:
 	log_label.z_index = 7
 	log_label.hover_changed.connect(_on_log_hover)
 	play_field.add_child(log_label)
+	## Outer chrome (Option A): edge vignette under play chrome; slim strip above the wheel.
+	combat_outer_vignette = COMBAT_OUTER_CHROME.make_stage_vignette()
+	play_field.add_child(combat_outer_vignette)
+	play_field.move_child(combat_outer_vignette, 0)
+	combat_biome_strip = COMBAT_OUTER_CHROME.make_biome_strip()
+	play_field.add_child(combat_biome_strip)
 	_idle_inspect()
 
 	_build_overlay()
@@ -13207,6 +13219,7 @@ func _build_copy_hand() -> void:
 	var ctl = COPY_HAND.new()
 	add_child(ctl)
 	var b: Button = _pill(PLAYER_COPY.text("hand.copy.button", "Copy my hand"), Color("3a3220"), Color("e8c36a"), ctl.copy_now)
+	COMBAT_OUTER_CHROME.dress_corner_button(b, COMBAT_OUTER_CHROME.CORNER_FONT_PX)
 	add_child(b)
 	ctl.setup(self, b)
 	ctl.copied.connect(func(_t: String) -> void: _telem("hand_copy", {}))
@@ -14204,6 +14217,8 @@ func _build_playtest() -> void:
 	## Cause 9: Feedback FAB was theme-default / tiny — lock readable floor + taller hit box.
 	const LEG_FAB := preload("res://scripts/ui/text_legibility.gd")
 	playtest_fab.add_theme_font_size_override("font_size", LEG_FAB.FLOOR_BUTTON)
+	## Option A outer chrome: carved dark-oak + brass (Nunito cream).
+	COMBAT_OUTER_CHROME.dress_corner_button(playtest_fab, LEG_FAB.FLOOR_BUTTON)
 	playtest_fab.process_mode = Node.PROCESS_MODE_ALWAYS
 	playtest_fab.z_index = 120
 	playtest_fab.add_to_group(MODAL_DIM.DIM_GROUP)
@@ -40003,6 +40018,41 @@ func _place_log_overlay() -> void:
 		log_label.position = next_pos
 	if log_label.size != next_sz:
 		log_label.size = next_sz
+	## Outer chrome strip / vignette: place after log so z-order stays stable.
+	_sync_combat_outer_chrome()
+
+
+## Option A outer chrome — slim top biome/dungeon strip + warm edge vignette.
+## Uses only existing player-facing strings. Never moves the wheel or hotbar.
+func _sync_combat_outer_chrome() -> void:
+	if play_field == null:
+		return
+	var in_combat_chrome: bool = in_delve and not in_tutorial \
+		and phase != "title" and phase != "victory" and phase != "defeat" \
+		and phase != "rest" and phase != "endless_clear"
+	if combat_outer_vignette != null:
+		combat_outer_vignette.visible = in_combat_chrome
+		if combat_outer_vignette.visible:
+			combat_outer_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if combat_biome_strip == null:
+		return
+	if not in_combat_chrome:
+		combat_biome_strip.visible = false
+		return
+	var biome_name := ""
+	if _campaign != null and _campaign_on:
+		var biome_id := CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		biome_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, biome_id)
+	elif _endless_run():
+		## Endless already has its own top-right plaque; strip still shows the area name when known.
+		if _campaign != null:
+			biome_name = CAMPAIGN_SHELL.biome_name(_campaign.rules, str(_campaign.rules.get("endless", {}).get("id", "endless")))
+	COMBAT_OUTER_CHROME.refresh_biome_strip(combat_biome_strip, biome_name, dungeon_index)
+	## Host-local wheel rect so the strip can slide into a clear gutter without moving it.
+	var avoid := Rect2()
+	if wheel_view != null and wheel_view.is_visible_in_tree():
+		avoid = Rect2(wheel_view.position, wheel_view.size)
+	COMBAT_OUTER_CHROME.place_biome_strip(combat_biome_strip, play_field, avoid)
 
 
 ## The picture floating numbers carry next (see boss_wheel.set_floater_source). null clears.

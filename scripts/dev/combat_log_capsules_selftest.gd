@@ -35,11 +35,14 @@ func _unit_log() -> void:
 	await process_frame
 	await process_frame
 
-	## Compact translucent panel chrome.
+	## Option A outer chrome: dark-oak wash + brass trim (still translucent).
 	var panel_sb: StyleBoxFlat = lg.get_theme_stylebox("panel") as StyleBoxFlat
 	_check("panel.style", panel_sb != null)
 	if panel_sb != null:
 		_check("panel.translucent", panel_sb.bg_color.a < 0.85)
+		_check("panel.brass_rim", panel_sb.border_width_left >= 2)
+		var brass := Color("8a693e")
+		_check("panel.brass_color", _near(panel_sb.border_color, brass, 0.08))
 
 	## Monster capsules: Minion copper / Elite steel / Boss crimson.
 	lg.begin_proc({

@@ -65,20 +65,10 @@ func setup() -> void:
 	follow_focus = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_exited.connect(_on_leave)
-	## Option C: minimal translucent dark feed — keep the dungeon arena open.
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PANEL_BG
-	sb.border_color = Color("3a322b88")
-	sb.border_width_left = 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	add_theme_stylebox_override("panel", sb)
+	## Option A outer chrome: warm dark-oak + brass trim around Batch 5 capsules.
+	## Keep a translucent oak wash so the dungeon arena still reads through.
+	const OUTER := preload("res://scripts/ui/combat_outer_chrome.gd")
+	add_theme_stylebox_override("panel", OUTER.log_panel_style())
 	_col = VBoxContainer.new()
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	## Newest row at the bottom, and a short log hugs the bottom edge too: the column
