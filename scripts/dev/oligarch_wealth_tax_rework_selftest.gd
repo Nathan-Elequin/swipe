@@ -54,7 +54,7 @@ func _source_locks() -> void:
 		_fail("source: missing _oligarch_upgrade_pick")
 	elif src.find("kind\": \"oligarch_upgrade\"") < 0 and src.find('kind": "oligarch_upgrade"') < 0 and src.find("oligarch_upgrade") < 0:
 		_fail("source: missing oligarch_upgrade kind")
-	elif src.find("Oligarch petrifies") < 0:
+	elif src.find("Oligarch freezes") < 0:
 		_fail("source: missing petrify log")
 	elif src.find("petrify_source\"] = \"oligarch\"") < 0 and src.find('petrify_source"] = "oligarch"') < 0:
 		_fail("source: missing petrify_source oligarch")

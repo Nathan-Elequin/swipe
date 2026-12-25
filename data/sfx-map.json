@@ -206,7 +206,7 @@
         "ability": "mon.ability.gargoyle"
       },
       "ice_queen": {
-        "special": "status.petrify",
+        "special": "status.freeze",
         "ability": "mon.ability.ice_queen",
         "crackle": "mon.ability.ice_queen_crackle"
       },
@@ -716,11 +716,11 @@
         "ability": "mon.ability.cleric"
       },
       "gargoyle": {
-        "special": "status.petrify",
+        "special": "status.freeze",
         "ability": "mon.ability.gargoyle"
       },
       "ice_queen": {
-        "special": "status.petrify",
+        "special": "status.freeze",
         "ability": "mon.ability.ice_queen",
         "crackle": "mon.ability.ice_queen_crackle"
       },
@@ -811,10 +811,10 @@
         "feed": "mon.cube_feed"
       },
       "petrify": {
-        "special": "status.petrify"
+        "special": "status.freeze"
       },
       "petrify_gaze": {
-        "special": "status.petrify"
+        "special": "status.freeze"
       },
       "triple_threat": {},
       "interrupt": {
@@ -1036,6 +1036,12 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "freeze": {
+        "special": "status.freeze"
+      },
+      "freeze_gaze": {
+        "special": "status.freeze"
       }
     },
     "ops_kind": {
@@ -2211,7 +2217,7 @@
       "priority": 1,
       "layers": [
         {
-          "cue": "status.petrify",
+          "cue": "status.freeze",
           "db_offset": -8,
           "delay_ms": 0
         }
@@ -2815,7 +2821,7 @@
     },
     "anchor_petrify_crack": {
       "files": [
-        "anchor_petrify_crack"
+        "anchor_freeze_crack"
       ],
       "bus": "SFX",
       "db": -4,
@@ -3367,13 +3373,13 @@
     },
     "status.petrify": {
       "files": [
-        "status_petrify"
+        "status_freeze"
       ],
       "bus": "SFX",
       "db": -8,
       "pitch": [
-        0.95,
-        1.02
+        0.97,
+        1.03
       ],
       "cooldown_ms": 0,
       "max_voices": 1,
@@ -9084,6 +9090,90 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
+    },
+    "status.freeze": {
+      "files": [
+        "status_freeze"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "priority": 2,
+      "layers": [
+        {
+          "cue": "util.net",
+          "db_offset": -6,
+          "delay_ms": 0
+        }
+      ]
+    },
+    "status.thaw": {
+      "files": [
+        "status_thaw"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "hand.frozen": {
+      "files": [
+        "error"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 150,
+      "max_voices": 1,
+      "priority": 1,
+      "layers": [
+        {
+          "cue": "status.freeze",
+          "db_offset": -8,
+          "delay_ms": 0
+        }
+      ]
+    },
+    "hand.thaw": {
+      "files": [
+        "status_thaw"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        0.98,
+        1.02
+      ],
+      "cooldown_ms": 80,
+      "max_voices": 1,
+      "priority": 1
+    },
+    "anchor_freeze_crack": {
+      "files": [
+        "anchor_freeze_crack"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {

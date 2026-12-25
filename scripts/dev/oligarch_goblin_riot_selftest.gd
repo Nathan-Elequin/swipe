@@ -31,7 +31,7 @@ func _source_contracts() -> bool:
 	bad = _check(
 		bad,
 		"petrify_not_force_use",
-		olig.find("Oligarch petrifies") >= 0
+		olig.find("Oligarch freezes") >= 0
 		and olig.find("await _use_item(") < 0
 	) or bad
 	bad = _check(
@@ -98,8 +98,8 @@ func _case_wealth_tax_petrify_with_queen() -> void:
 		_fail(label, "Shield should be petrified")
 		return
 	var plain: String = str(lib.log_text()).to_lower()
-	if plain.find("oligarch petrifies") < 0:
-		_fail(label, "combat log missing Oligarch petrifies")
+	if plain.find("oligarch freezes") < 0:
+		_fail(label, "combat log missing Oligarch freezes")
 		return
 	_pass(label)
 

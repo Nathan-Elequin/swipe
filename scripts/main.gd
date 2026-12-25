@@ -359,14 +359,14 @@ const MONSTER_SPECIAL := {
 	"minotaur": {"id": "stubborn"},
 	"snitch": {"id": "point_finger"},
 	"lurker": {"id": "drag_down"},
-	"gargoyle": {"id": "petrify"},
+	"gargoyle": {"id": "freeze"},
 	"ice_queen": {"id": "blizzard"},
 	"harpy": {"id": "interrupt"},
 	"kobold_trapper": {"id": "hunter_mark"},
 	"bear_trap": {"id": "bear_trap"},
 	"clockwork_knight": {"id": "synchronize"},
 	"cloud_of_daggers": {"id": "winded"},
-	"basilisk": {"id": "petrify_gaze"},
+	"basilisk": {"id": "freeze_gaze"},
 	"zombie": {"id": "decay"},
 	"hollow": {"id": "even_twice"},
 	"beggar": {"id": "finders_keepers"},
@@ -1641,6 +1641,8 @@ func _load_textures() -> void:
 		"eat_item": _tex("res://assets/icons/layers.svg"),
 		"petrify": _tex("res://assets/icons/mountain.svg"),
 		"petrify_gaze": _tex("res://assets/icons/mountain.svg"),
+		"freeze": _tex("res://assets/icons/mountain.svg"),
+		"freeze_gaze": _tex("res://assets/icons/mountain.svg"),
 		"interrupt": _tex("res://assets/icons/sparkles.svg"),
 		"item_swings": _tex("res://assets/icons/footprints.svg"),
 		"split_t2": _tex("res://assets/icons/rotate.svg"),
@@ -18424,9 +18426,9 @@ func _use_item(uid: int) -> void:
 			sfx.play("error", -12.0, 1.2)
 		return
 	if _item_stoned(it):
-		_log("on_item_use", "petrified")
+		_log("on_item_use", "frozen")
 		if sfx:
-			sfx.play_event(&"hand.petrified")
+			sfx.play_event(&"hand.frozen")
 		return
 	## Old item Shroud is retired. A saved flag must not block the click.
 	if bool(it.get("shrouded", false)):
@@ -23388,12 +23390,12 @@ func _junkie_petrify_non_commons() -> void:
 		it["petrified"] = true
 		it["petrify_source"] = "junkie"
 		any = true
-		_log("on_item_use", "Junkie petrify %s" % str(it.get("name", "?")))
+		_log("on_item_use", "Junkie freeze %s" % str(it.get("name", "?")))
 		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("set_petrified"):
 			await card.set_petrified(true, false, 0, true, "junkie")
 	if any and sfx:
-		sfx.play_event(&"hand.petrified")
+		sfx.play_event(&"hand.frozen")
 	if any:
 		_refresh()
 
@@ -24625,14 +24627,14 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 		it["petrified"] = true
 		it["petrify_source"] = "oligarch"
 		stoned_n += 1
-		_log("on_item_use", "Oligarch petrify %s" % str(it.get("name", "?")))
+		_log("on_item_use", "Oligarch freeze %s" % str(it.get("name", "?")))
 		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("set_petrified"):
 			await card.set_petrified(true, false, 0, true, "oligarch")
 	if stoned_n > 0:
-		_log("on_spin", "Oligarch petrifies %d lower-rarity item(s)" % stoned_n)
+		_log("on_spin", "Oligarch freezes %d lower-rarity item(s)" % stoned_n)
 		if sfx:
-			sfx.play_event(&"hand.petrified")
+			sfx.play_event(&"hand.frozen")
 		_refresh()
 	_walker_restore(announce_seat)
 	_clear_fight_input_lock()
@@ -26011,7 +26013,7 @@ func _anchor_grow_on_petrify(it: Dictionary) -> bool:
 	if str(it.get("card_id", "")) != "anchor" or bool(it.get("spent", false)) or _item_stoned(it):
 		return false
 	it["anchor_blk"] = int(it.get("anchor_blk", 0)) + 3
-	_log("var", "Anchor BLK %s (Petrify)" % it["anchor_blk"])
+	_log("var", "Anchor BLK %s (Freeze)" % it["anchor_blk"])
 	return true
 
 
@@ -26022,7 +26024,7 @@ func _anchor_grow_show(card: Control, card_at: Vector2) -> void:
 	_play_anchor_fx("anchor_grow", card_at)
 	if sfx and sfx.has_method("play_event"):
 		sfx.play_event(&"anchor_grow_clank")
-		sfx.play_event(&"anchor_petrify_crack")
+		sfx.play_event(&"anchor_freeze_crack")
 
 
 ## Anchor item FX: 6-frame strips at ~70 ms/frame, drawn at 4x like other item FX.
@@ -31393,7 +31395,7 @@ func _petrify_beam(to_card: Vector2, linger: float = 0.22, from_override: Vector
 		from = _petrify_beam_from()
 	if from == Vector2.ZERO:
 		from = to_card + Vector2(0, -80)
-	await _radiate_line(from, to_card, Color("c9b9a8"), linger, false, true)
+	await _radiate_line(from, to_card, Color("7ec8e8"), linger, false, true)
 	return []
 
 
@@ -31508,7 +31510,7 @@ func _basilisk_on_gazed_use(it: Dictionary) -> void:
 	if targets.is_empty():
 		_refresh()
 		return
-	_log("on_item_use", "Stone Gaze petrify %s items" % targets.size())
+	_log("on_item_use", "Stone Gaze freeze %s items" % targets.size())
 	var from: Vector2 = _petrify_beam_from()
 	for ti in targets:
 		var slot: int = int(ti)
@@ -31526,7 +31528,7 @@ func _basilisk_on_gazed_use(it: Dictionary) -> void:
 		if card != null and card.has_method("set_gaze_mark"):
 			card.set_gaze_mark(_basilisk_tex(), false)
 	if sfx:
-		sfx.play_event(&"status.petrify")
+		sfx.play_event(&"status.freeze")
 	var basilisk_i: int = -1
 	for wi in wheel.size():
 		if str(wheel[wi].get("card_id", "")) == "basilisk" and int(wheel[wi].get("hp", 0)) > 0:
@@ -31721,11 +31723,11 @@ func _petrify_best_atk() -> void:
 		elif sc == best:
 			picks.append(it)
 	if picks.is_empty():
-		_log("on_spin", "petrify none")
+		_log("on_spin", "freeze none")
 		return
 	var pick: Dictionary = picks[rng.randi() % picks.size()]
 	pick["petrified"] = true
-	_log("on_spin", "petrify %s" % str(pick.get("name", "?")))
+	_log("on_spin", "freeze %s" % str(pick.get("name", "?")))
 	var dest: Vector2 = _item_card_global(int(pick.get("uid", -1)))
 	# Slash portrait first, then the beam to the item, then the stone creep.
 	if facing_index >= 0 and facing_index < wheel.size():
@@ -31735,7 +31737,7 @@ func _petrify_best_atk() -> void:
 	if card != null and card.has_method("set_petrified"):
 		await card.set_petrified(true, false, 0, true, "gargoyle")
 	if sfx:
-		sfx.play_event(&"status.petrify")
+		sfx.play_event(&"status.freeze")
 	_refresh()
 
 
@@ -32275,7 +32277,7 @@ func _hydra_even_killer() -> void:
 		if n >= 0 and n % 2 == 0:
 			hits.append(it)
 	if hits.is_empty():
-		_log("on_spin", "hydra petrify none")
+		_log("on_spin", "hydra freeze none")
 		return
 	# Keep every beam until the volley ends so Hydra's multi-target read is visible.
 	var host: Node2D = _petrify_fx_host()
@@ -32290,7 +32292,7 @@ func _hydra_even_killer() -> void:
 		beam.name = "PetrifyBeam"
 		beam.z_index = 15
 		beam.width = 6.0
-		beam.default_color = Color("c9b9a8")
+		beam.default_color = Color("7ec8e8")
 		beam.antialiased = false
 		beam.add_point(from)
 		beam.add_point(from)
@@ -32319,7 +32321,7 @@ func _hydra_even_killer() -> void:
 		await _await_bound_tween(tw)
 		for di in 3:
 			var dust := ColorRect.new()
-			dust.color = Color("c9b9a8")
+			dust.color = Color("7ec8e8")
 			dust.size = Vector2(4, 4)
 			dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			dust.z_index = 17
@@ -32349,13 +32351,13 @@ func _hydra_even_killer() -> void:
 	wheel[facing_index]["atk"] = _card_base_atk("hydra") + int(wheel[facing_index].get("hydra_bonus", 0))
 	if wheel[facing_index].has("atk_innate"):
 		wheel[facing_index]["atk_innate"] = int(wheel[facing_index]["atk"])
-	_log("on_spin", "hydra petrify %s  +%s ATK  →  %s" % [hits.size(), gain, wheel[facing_index]["atk"]])
+	_log("on_spin", "hydra freeze %s  +%s ATK  →  %s" % [hits.size(), gain, wheel[facing_index]["atk"]])
 	if wheel_view != null and wheel_view.has_method("punch_atk"):
 		wheel_view.punch_atk(facing_index)
 	var first: Dictionary = hits[0]
 	await _announce_slice(facing_index, _item_card_global(int(first.get("uid", -1))))
 	if sfx:
-		sfx.play_event(&"status.petrify")
+		sfx.play_event(&"status.freeze")
 	_refresh()
 
 
@@ -42107,13 +42109,13 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")
 	# Spin-locked hotbar strings (Direction A aura kit) — exact; do not rewrite.
 	if bool(it.get("basilisk_stone", false)):
-		out["warn"] = UxStyle.paint("Petrified while the Basilisk remains")
+		out["warn"] = UxStyle.paint("Frozen while the Basilisk remains")
 	elif int(it.get("petrify_n", 0)) > 0:
-		out["warn"] = UxStyle.paint("Petrify — Unplayable.")
+		out["warn"] = UxStyle.paint("Freeze — Unplayable.")
 	elif bool(it.get("petrified", false)):
-		out["warn"] = UxStyle.paint("Petrify — Unplayable until your next Spin.")
+		out["warn"] = UxStyle.paint("Freeze — Unplayable until your next Spin.")
 	elif _item_is_gazed(it):
-		out["warn"] = "Gazed. Using this Petrifies the others."
+		out["warn"] = "Gazed. Using this Freezes the others."
 	elif bool(it.get("decay_marked", false)):
 		out["warn"] = "If you Use this, Keep it and Discard all other Items with Decay."
 	var ab: String = str(it.get("ability", ""))
@@ -42189,7 +42191,7 @@ func _monster_rule(s: Dictionary) -> Dictionary:
 		out["call"] = nope_lab
 		return out
 	if id == "gargoyle" and _shift_held:
-		out["warn"] = UxStyle.paint("Petrify — Unplayable until your next Spin.")
+		out["warn"] = UxStyle.paint("Freeze — Unplayable until your next Spin.")
 	var hide_owner_math: bool = id == "golem" or id == "wizard"
 	if hide_owner_math:
 		out["reminder"] = ""

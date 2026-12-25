@@ -117,9 +117,9 @@ func _catalog_contracts() -> bool:
 	bad = _check(
 		bad,
 		"ability exact",
-		ability == "When you Use a Common Item, Keep it and Petrify all non-Common Items."
+		ability == "When you Use a Common Item, Keep it and Freeze all non-Common Items."
 	) or bad
-	bad = _check(bad, "explainer Keep/Petrify", str(found.get("explainer", "")).find("Keep") >= 0 and str(found.get("explainer", "")).find("Petrify") >= 0) or bad
+	bad = _check(bad, "explainer Keep/Petrify", str(found.get("explainer", "")).find("Keep") >= 0 and str(found.get("explainer", "")).find("Freeze") >= 0) or bad
 	return bad
 
 

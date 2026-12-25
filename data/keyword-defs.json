@@ -127,12 +127,12 @@
   },
   "gaze": {
     "title": "Gaze",
-    "body": "Marks up to three Items. Using one Petrifies the others until the monster that Gazed is Defeated.",
+    "body": "Marks up to three Items. Using one Freezes the others until the monster that Gazed is Defeated.",
     "player_show": true,
     "category": "monsters"
   },
-  "petrify": {
-    "title": "Petrify",
+  "freeze": {
+    "title": "Freeze",
     "body": "Unplayable until your next Spin.",
     "player_show": true,
     "category": "monsters"

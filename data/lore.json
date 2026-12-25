@@ -942,7 +942,7 @@
 			"words": 59.0
 		},
 		"gargoyle": {
-			"entry": "A stone grump who turns your strongest weapon to stone until the wheel turns again. He is not evil. He simply cannot abide anyone looking more dangerous than himself. I understand him completely.",
+			"entry": "A stone grump who Freezes your strongest weapon until the next Spin. He is not evil. He simply cannot abide anyone looking more dangerous than himself. I understand him completely.",
 			"name_ref": "Gargoyle",
 			"status": "live",
 			"words": 33.0
@@ -1254,7 +1254,7 @@
 			"words": 54.0
 		},
 		"ice_queen": {
-			"entry": "A frost crown and a gaze that hates anything sharp. When the wheel turns onto her, every Attack Item in your belt goes to stone until you Spin again. I once kept a butter knife. She left it alone. That felt personal.",
+			"entry": "A frost crown and a gaze that hates anything sharp. When the wheel turns onto her, every Attack Item in your belt is Frozen until you Spin again. I once kept a butter knife. She left it alone. That felt personal.",
 			"name_ref": "Ice Queen",
 			"status": "live",
 			"words": 48.0
