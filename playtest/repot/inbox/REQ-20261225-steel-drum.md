@@ -3,6 +3,7 @@ id: REQ-20261225-steel-drum
 status: open
 priority: normal
 branch: cursor/steel-drum-e7ca
+tip_sha: 7f914f53
 created: 2026-12-25T23:30:00Z
 created_by: cloud-agent
 viewport: 1680x1040
