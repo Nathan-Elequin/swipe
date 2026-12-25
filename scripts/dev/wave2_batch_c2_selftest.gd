@@ -168,9 +168,12 @@ func _check_draft_number_layer() -> void:
 func _check_choice_near_anchor() -> void:
 	var mco := _src("res://scripts/mode_choice_overlay.gd")
 	_has(mco, "prefer_near_anchor", "choice popups near selected item")
-	## Visual Picker Option A (Dec 24 2026): Anchored Tabletop Choice Tray (oak+brass).
+	## Visual Picker Option A (Dec 24 2026, compacted Dec 25): slim oak+brass tray.
 	_has(mco, "choice_tray_chrome.gd", "oak/brass choice tray chrome")
 	_lacks(mco, "tooltip_parchment_9.png", "no orphan parchment choice panel")
+	_lacks(mco, "RarityHost", "compact tray has no rarity plaque")
+	_lacks(mco, 'name = "Prompt"', "compact tray has no prompt subtitle")
+	_has(mco, "PANEL_W_ROWS := 236.0", "compact tray width")
 	var kp := _src("res://scripts/keys/key_play.gd")
 	_has(kp, "MODE_SETTLE_MS := 0", "single key for Net/Knife choices")
 

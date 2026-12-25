@@ -47,8 +47,8 @@ func _run() -> void:
 	failed = _check("lesson.old_seat_hit_eel", old_lesson.intersects(eel) or FREE.rect_hits_disk(old_lesson, hub, rim)) or failed
 	failed = _check("lesson.moved_from_old_seat", lesson_at.distance_to(old_lesson.position) > 8.0) or failed
 
-	## --- Choice pop-up (bot_12): Knife panel clears lower wheel + hand ---
-	var choice_sz := Vector2(352.0, 210.0)
+	## --- Choice pop-up (bot_12): compact Knife tray clears lower wheel + hand ---
+	var choice_sz := Vector2(268.0, 150.0)
 	var choice_cands: Array = FREE.choice_candidates(VIEW, choice_sz, starter, hand, hub, rim)
 	var choice_at: Vector2 = FREE.place(VIEW, choice_sz, choice_cands, hand_blocks, disks)
 	var choice_r := Rect2(choice_at, choice_sz)
