@@ -656,6 +656,9 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "oddjob": {
+        "ability": "mon.ability.oddjob"
       }
     },
     "special_id": {
@@ -1045,6 +1048,12 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "oddjob": {
+        "ability": "mon.ability.oddjob"
+      },
+      "oddity": {
+        "ability": "mon.ability.oddjob"
       }
     },
     "ops_kind": {
@@ -9106,6 +9115,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
+    },
+    "mon.ability.oddjob": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Oddity audio ships."
     }
   },
   "radio": {

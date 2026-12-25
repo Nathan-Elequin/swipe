@@ -798,6 +798,30 @@
 				"face_atk": 2
 			},
 			"todo": "Bashful Spin-away stacks / Spin-onto reset / Silence / Undo — scripts/dev/wallflower_selftest.gd"
+		},
+		{
+			"card": "oddjob",
+			"says": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
+			"scene": {
+				"face": "oddjob",
+				"hand": [],
+				"hp": 6,
+				"wheel": [
+					"oddjob",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 4,
+				"face_atk": 5
+			},
+			"todo": "Oddity even-block / odd-hit / On Spin HP 4 / Silence / Undo — scripts/dev/oddjob_selftest.gd"
 		}
 	],
 	"doc": [

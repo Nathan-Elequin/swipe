@@ -384,6 +384,7 @@ const MONSTER_SPECIAL := {
 	"pincushion": {"id": "stick_up"},
 	"admirer": {"id": "devoted"},
 	"wallflower": {"id": "bashful"},
+	"oddjob": {"id": "oddity"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1540,6 +1541,7 @@ func _load_textures() -> void:
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
+		"oddjob": _tex("res://assets/dungeon/extra/oddjob.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -1621,6 +1623,7 @@ func _load_textures() -> void:
 	}
 	tex_special = {
 		"no_atk_dmg": _tex("res://assets/icons/ban.svg"),
+		"oddity": _tex("res://assets/icons/ban.svg"),
 		"last_hp": _tex("res://assets/icons/copy.svg"),
 		"double_hit": _tex("res://assets/icons/swords.svg"),
 		"buff_hp": _tex("res://assets/icons/users.svg"),
@@ -16427,6 +16430,9 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
+	## Oddity: every living Oddjob on a real Spin resets HP to 4 (facing or off-facing).
+	if phase == "fighting":
+		await _apply_oddjob_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -30160,9 +30166,24 @@ func _is_silenced(who) -> bool:
 func _atk_immune(s: Dictionary) -> bool:
 	# Goblin's printed rule. Quiet Bell and Kiss both remove it.
 	# Blood Diamond Immune also blocks Attack once Uncut Gems has flipped.
+	# Oddjob is NOT always immune — only even final Attack damage (see `_oddjob_blocks_atk`).
 	if str(s.get("card_id", "")) == "goblin" and not _is_silenced(s):
 		return true
 	return _blood_diamond_immune_active(s)
+
+
+## Oddity: alive unsilenced Oddjob blocks even final Attack damage (> 0 and even).
+## Odd damage lands normally. Non-Attack effects never call this.
+func _oddjob_blocks_atk(s: Dictionary, final_dmg: int) -> bool:
+	if str(s.get("card_id", "")) != "oddjob":
+		return false
+	if _is_silenced(s):
+		return false
+	if int(s.get("hp", 0)) <= 0:
+		return false
+	if final_dmg <= 0:
+		return false
+	return final_dmg % 2 == 0
 
 
 func _blood_diamond_immune_active(s: Dictionary) -> bool:
@@ -31687,6 +31708,51 @@ func _apply_admirer_on_spin() -> void:
 	var atk_after: int = int(wheel[seat].get("atk", 0))
 	_log("on_spin", "Devoted  →  +%s Attack  now %s" % [missing_hp, atk_after])
 	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
+	_walker_busy = false
+	_refresh()
+
+
+## Oddity: real Spin while Oddjob lives anywhere on the wheel — reset HP to 4.
+## Silence suppresses the reset. Move never calls this.
+func _apply_oddjob_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "oddjob":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var oj_rep: int = 0
+	for si in seats:
+		var idx: int = int(si)
+		var before: int = int(wheel[idx].get("hp", 0))
+		if before == 4:
+			continue
+		var ds: float = JUICE.repeat_dur_scale(oj_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("oddjob")
+		wheel[idx]["hp"] = 4
+		wheel[idx]["hp_max"] = maxi(4, int(wheel[idx].get("hp_max", 4)))
+		wheel[idx]["hp_locked"] = true
+		_sfx_ability("oddjob")
+		_log("on_spin", "Oddity  →  HP 4")
+		_sync_wheel_stats()
+		await _play_stat_count(idx, true, before, 4, dest)
+		oj_rep += 1
 	_walker_busy = false
 	_refresh()
 
@@ -34220,7 +34286,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	var hit_n: int = _anvil_floor(m, n)
 	var immune_goblin: bool = _atk_immune(m)
 	var immune_lich: bool = _undying(m)
-	var immune: bool = immune_goblin or immune_lich
+	var immune_oddjob: bool = _oddjob_blocks_atk(m, hit_n)
+	var immune: bool = immune_goblin or immune_lich or immune_oddjob
 	last_atk_index = index
 	last_atk_landed = 0
 	last_atk_hp_before = int(m.get("hp", 0))
@@ -34229,7 +34296,13 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			last_atk_line = ""
 			return false
 		if immune:
-			_log("var", "no HP loss" if immune_lich else "no ATK dmg")
+			if immune_lich:
+				_log("var", "no HP loss")
+			elif immune_oddjob:
+				_log("var", "no Attack dmg")
+				_sfx_ability("oddjob")
+			else:
+				_log("var", "no ATK dmg")
 			var immune_ds: float = 1.0
 			if _goblin_riot_active and immune_goblin:
 				immune_ds = _goblin_riot_evasive_ds
