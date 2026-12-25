@@ -32,7 +32,7 @@ const COL_INK := Color("3a2414")
 ## +12 px taller so 2-line titles + a 112 px face band still clear Pick.
 const CARD_SIZE := Vector2(440, 726)
 const CARD_TOP := 180.0
-## Title may wrap to 2 lines (Crystal / Abyss "Defeat the shadow…" copy).
+## Title may wrap to 2 lines (Abyss "Defeat the shadow…" copy).
 ## Pulled up under the goal ring so the face band can stay tall enough for 17 px.
 const TITLE_Y := 368.0
 const TITLE_H := 88.0
