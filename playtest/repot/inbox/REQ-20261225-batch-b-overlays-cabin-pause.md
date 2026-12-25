@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-batch-b-overlays-cabin-pause
-status: open
+status: done
 priority: high
 branch: cursor/batch-b-overlays-cabin-pause-da66
 base: playtest/latest

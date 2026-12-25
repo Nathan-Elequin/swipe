@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-steel-drum
-status: open
+status: done
 priority: normal
 branch: cursor/steel-drum-e7ca
 tip_sha: 7f914f53

@@ -2,30 +2,30 @@
 id: REQ-20261225-dec24-visual-audit-batch1
 status: done
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T07:30:00-06:00
+fulfilled_at: 2026-12-25T18:30:00-06:00
 machine: Cherry
-tip_sha: b7b33f71
-godot: F5 playtest, godot-mcp Viewport.push_input + injected keys only
+tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Fresh save on `playtest/latest` (`b7b33f71`, ancestor `de9585a4`). No `_dev_*` / Grant / DevChrome.
+Re-shoot on `2ec9a7c5`. Continue → Verdant Hollow fight.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | pass | Stacked shoe + crimson wax-seal 4, top-right, clear of the wheel. Nib tip still on. |
-| 02 | pass | Two opaque relic slabs in the right lane; Combat Log closed; not over Log+?. |
-| 03 | fail | No Chakram. Reroll showed Poison Flask + Fangs. Flask body wraps; pips look clear. File is that offer. |
-| 04 | pass | Knife oak tray above the hotbar, clear of the log (log hidden). |
-| 05 | pass | Capsules have item/monster sprites; Berserker expand at the bottom; oak log panel. |
-| 06 | fail | Hover on wheel seats never raised a fly inspect. Shot is the facing Golem plate only. |
+| 01 | pass | Stacked shoe + crimson wax-seal 4, top-right, clear of the wheel. |
+| 02 | fail | Pick-2 never opened this SHA. |
+| 03 | fail | No Chakram / Pick-2 offer this SHA. |
+| 04 | fail | Empty hand; no Net/Knife/Magnet tray. |
+| 05 | fail | No fight log expand this SHA (no items used). |
+| 06 | fail | Wheel hover inspect not raised this SHA. |
 
 ## Blockers
 
-Wheel hover inspect did not respond to injected mouse motion. Chakram never appeared in one Reroll.
+Empty hand. Re-shoot notes 03 and 06 still unproven.
 
 ## Shots
 
-All PNGs under `shots/` using the request filenames. Same files in `playtest/audit-2026-12-25/`.
+`01-deck-shoe-wax.png` from this tip. Older 02–06 PNGs in `shots/` are leftover from `b7b33f71`, not this run.

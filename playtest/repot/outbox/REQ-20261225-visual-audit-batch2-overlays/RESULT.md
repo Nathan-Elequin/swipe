@@ -2,30 +2,30 @@
 id: REQ-20261225-visual-audit-batch2-overlays
 status: done
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T07:30:00-06:00
+fulfilled_at: 2026-12-25T18:30:00-06:00
 machine: Cherry
-tip_sha: b7b33f71
-godot: F5 playtest, godot-mcp Viewport.push_input + injected keys only
+tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Fresh save except as noted. No `_dev_*` / Grant / DevChrome.
+Continue cabin. Radio → Melodeon succeeded this SHA. Study still locked.
 
 | id | verdict | note |
 |----|---------|------|
-| 05 | fail | Not shot. Study door locked until homecoming; Will HUD strip `mouse_filter` ignore. |
-| 11 | fail | Not shot. Radio click opened Grandpa's Map instead. |
-| 13 | pass | Nib banner not covering cards. Card 3 wrapped title with a clean gap over Shadow Abyss. |
-| 14 | fail | Mid-fight Esc is a cream "Settings" stack with Give Up, centered, not a carved crest. |
-| 15 | pass | One drawer + live wheel; A/D on curved arrows; no Developer Mode; no "lic". |
-| 16 | fail | Close is in the footer on Keywords/Core. Spin is not a Core row; A→Z click did not switch. |
+| 05 | fail | Study locked; Will HUD strip not clickable; folio never opened. |
+| 11 | pass | Opaque Melodeon; no Trophy Wall `2 / 35` through the list; Gloria + track titles clear. |
+| 13 | fail | Goal picker not opened this SHA. |
+| 14 | fail | Pause did not stay open; file is cabin main. |
+| 15 | fail | Key Bindings not opened this SHA. |
+| 16 | fail | Help Keywords not opened this SHA. |
 
 ## Blockers
 
-Will and Melodeon need a cabin with study/radio reachable. Pause art does not match the carved-crest expect.
+Will still needs study / a clickable HUD. Pause menu closed immediately. Older 13/15/16 PNGs are from `b7b33f71`.
 
 ## Shots
 
-`13-goal-picker-clear.png`, `14-pause-centered.png`, `15-keys-single-ad.png`, `16-help-close-spin.png` under `shots/` and `playtest/audit-2026-12-25/`.
+`11-melodeon-opaque.png` this tip. `14-pause-centered.png` is cabin, not pause.

@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-batch-a-combat-postcard
-status: open
+status: done
 priority: high
 branch: cursor/batch-a-combat-postcard-fb5d
 created: 2026-12-25T21:00:00Z

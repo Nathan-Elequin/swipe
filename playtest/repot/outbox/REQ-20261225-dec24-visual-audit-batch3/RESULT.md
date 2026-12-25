@@ -2,30 +2,30 @@
 id: REQ-20261225-dec24-visual-audit-batch3
 status: done
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T07:30:00-06:00
+fulfilled_at: 2026-12-25T18:30:00-06:00
 machine: Cherry
-tip_sha: b7b33f71
-godot: F5 playtest, godot-mcp Viewport.push_input + injected keys only
+tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Fresh save: New Game → skip tutorial. No `_dev_*` / Grant / DevChrome.
+This SHA: Continue cabin + Verdant fight. Did not re-open Brand New cutscene or unlock boards.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | pass | Items Common/Uncommon/Rare and Monsters Minion/Elite/Boss rows look separated; Onward fully on-screen. |
-| 02 | fail | After Onward, cabin intro played. No Portal Ignition / Stirring Next. |
-| 03 | pass | Full biter line inside the caption; no bottom clip. |
-| 04 | fail | Workshop locked on a fresh skip-tutorial cabin. |
-| 05 | fail | Journal not opened on this path. |
-| 06 | fail | Journal not opened on this path. |
+| 01 | fail | Unlock board not triggered this SHA. |
+| 02 | fail | Portal Ignition not reached. |
+| 03 | fail | Opening cutscene not played this SHA. |
+| 04 | fail | Workshop / Co-Designer not reached (study locked). |
+| 05 | fail | Journal not opened. |
+| 06 | fail | Journal not opened. |
 
 ## Blockers
 
-Biome ignition, Co-Designer, and Journal need a cabin with those rooms/unlocks, or a longer real outing.
+Study locked. New Game / Brand New path not completed after Continue. Leftover 01/03 PNGs are from `b7b33f71`.
 
 ## Shots
 
-`01-unlock-rows-no-overlap.png`, `03-opening-cutscene-biter.png` under `shots/` and `playtest/audit-2026-12-25/`.
+None from this tip.
