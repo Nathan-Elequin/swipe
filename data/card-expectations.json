@@ -766,6 +766,30 @@
 				"face_hp": 5,
 				"face_atk": 6
 			}
+		},
+		{
+			"card": "wallflower",
+			"says": "On Spin, I Gain +2 Attack. When you Spin me, reset my Attack to 2.",
+			"scene": {
+				"face": "wallflower",
+				"hand": [],
+				"hp": 6,
+				"wheel": [
+					"wallflower",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 4,
+				"face_atk": 2
+			},
+			"todo": "Bashful Spin-away stacks / Spin-onto reset / Silence / Undo — scripts/dev/wallflower_selftest.gd"
 		}
 	],
 	"doc": [
