@@ -51,6 +51,7 @@ func build_card(card_name: String, card_size: Vector2) -> void:
 	add_to_group("key_modal")
 
 	var dim := ColorRect.new()
+	dim.name = "ModalDim"
 	dim.color = Color(0, 0, 0, 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP

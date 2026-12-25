@@ -45,7 +45,7 @@ func _check_src_contracts() -> void:
 	_check("crimson wax seal helper", deck.find("_crimson_wax_seal") >= 0)
 	_check("wax tick pulse helper", deck.find("_pulse_wax_tick") >= 0)
 	_check("stack thickness helper", deck.find("func stack_thickness_px") >= 0)
-	_check("STACK_STEP Dec24 thicker shoe", deck.find("STACK_STEP := Vector2(7, 6)") >= 0)
+	_check("STACK_STEP Dec25 thicker shoe", deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
 	_check("deck z_index raised for combat", deck.find("z_index = 16") >= 0)
 	_check("callout card rim colors", deck.find("CARD_RIM") >= 0)
 	_check("callout card fill colors", deck.find("CARD_FILL") >= 0)
@@ -72,8 +72,9 @@ func _check_src_contracts() -> void:
 		_check("reroll HUD spot ignores dungeon_deck_ui", spot.find("dungeon_deck_ui") < 0)
 	## Wheel layout lock still present (deck must not own / resize the wheel).
 	_check("wheel rect lock preserved", main.find("_wheel_rect_locked") >= 0)
-	_check("deck footprint locked at 148×168",
-		main.find("dungeon_deck_ui.size = Vector2(148, 168)") >= 0)
+	_check("deck footprint locked at 168×196",
+		main.find("dungeon_deck_ui.size = Vector2(168, 196)") >= 0
+		or main.find("var deck_sz := Vector2(168, 196)") >= 0)
 	## Depth shrinks with fewer under-cards.
 	_check("depth_for shrinks at low counts",
 		DUNGEON_DECK.depth_for(7) > DUNGEON_DECK.depth_for(1))
@@ -95,7 +96,7 @@ func _check_live_shoe() -> void:
 	deck.show_bags = true
 	deck.auto_flip = true
 	deck.position = Vector2(900, 40)
-	deck.size = Vector2(148, 168)
+	deck.size = Vector2(168, 196)
 	host.add_child(deck)
 
 	## Capture a stand-in "wheel" rect that must not move when the shoe updates.
@@ -113,8 +114,8 @@ func _check_live_shoe() -> void:
 	await process_frame
 	await process_frame
 	var thick: float = deck.stack_thickness_px()
-	## STACK_STEP is 7×6 (Dec 24 audit) — thick shoe at depth 4 = 24px.
-	_check("thick shoe when many remain", thick >= 20.0, "thickness=%s" % thick)
+	## STACK_STEP is 11×10 (Dec 25 audit) — thick shoe at depth 4 = 40px.
+	_check("thick shoe when many remain", thick >= 36.0, "thickness=%s" % thick)
 	_check("Boss rim is crimson", deck.card_rim_for_tier(3).is_equal_approx(Color("C41E1E")))
 	_check("Elite rim is steel-blue", deck.card_rim_for_tier(2).is_equal_approx(Color("3A6EA5")))
 	_check("Minion rim is copper", deck.card_rim_for_tier(1).is_equal_approx(Color("c08050")))
@@ -168,8 +169,8 @@ func _check_live_shoe() -> void:
 		"before=%s after=%s" % [wheel_before, wheel_after])
 
 	## Deck control footprint stays the locked combat layout size.
-	_check("deck control size stays 148×168",
-		is_equal_approx(deck.size.x, 148.0) and is_equal_approx(deck.size.y, 168.0),
+	_check("deck control size stays 168×196",
+		is_equal_approx(deck.size.x, 168.0) and is_equal_approx(deck.size.y, 196.0),
 		"size=%s" % deck.size)
 
 	## Font helpers resolve (Nunito + Crimson Pro).

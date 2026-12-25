@@ -2,7 +2,7 @@ extends Control
 class_name FitLabelBox
 ## Nine-patch frame plus a padded Label. Shrinks to min size, then wraps on word
 ## boundaries only, then ellipsizes. Uses the project's theme font — never a custom face.
-@warning_ignore_start("native_method_override")
+## Godot 4.3: @warning_ignore_start is 4.4+ only — keep this script parseable headless.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const SCENE_PATH := "res://scenes/ui/FitLabelBox.tscn"

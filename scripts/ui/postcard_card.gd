@@ -69,6 +69,10 @@ func setup() -> void:
 		return
 	build_card("PostcardCard", CARD_SIZE)
 	_body.visible = false
+	## Dec 25 Batch A: near-opaque oak wash so combat HUD never peeks above/around the card.
+	var dim: ColorRect = get_node_or_null("ModalDim") as ColorRect
+	if dim != null:
+		dim.color = Color("100e0cf0")
 	## Dark-oak & brass heirloom frame (replaces parchment dialog plate).
 	_panel.add_theme_stylebox_override("panel", _keepsake_frame_style())
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -371,10 +375,7 @@ func _fill_items(rec: Dictionary) -> void:
 	var items: Array = rec.get("items", []) if typeof(rec.get("items", null)) == TYPE_ARRAY else []
 	var fresh: Array = rec.get("new", []) if typeof(rec.get("new", null)) == TYPE_ARRAY else []
 	if items.is_empty():
-		var empty := Label.new()
-		empty.text = "—"
-		empty.add_theme_color_override("font_color", BRASS_DIM)
-		_item_row.add_child(empty)
+		_item_row.add_child(_empty_item_slot())
 		return
 	var left_fresh: Array = fresh.duplicate()
 	var added := 0
@@ -406,21 +407,45 @@ func _fill_items(rec: Dictionary) -> void:
 			icon.texture = tex
 		_item_row.add_child(cell)
 		added += 1
-	if added == 0 and not items.is_empty():
-		var empty2 := Label.new()
-		empty2.text = "—"
-		empty2.add_theme_color_override("font_color", BRASS_DIM)
-		_item_row.add_child(empty2)
+	if added == 0:
+		_item_row.add_child(_empty_item_slot())
+
+
+## Styled empty oak mount (not a solid yellow / gold void tile).
+func _empty_item_slot() -> Control:
+	var cell := PanelContainer.new()
+	cell.name = "EmptyItemSlot"
+	cell.custom_minimum_size = ITEM_CELL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = OAK_DEEP
+	sb.border_color = BRASS_DIM
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	cell.add_theme_stylebox_override("panel", sb)
+	var dash := Label.new()
+	dash.text = "—"
+	dash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dash.add_theme_color_override("font_color", BRASS_DIM)
+	dash.add_theme_font_override("font", GameFonts.body_semi())
+	dash.add_theme_font_size_override("font_size", 18)
+	dash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dash.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cell.add_child(dash)
+	return cell
 
 
 func _item_cell(nm: String, id: String, tier: int, home: bool, is_new: bool) -> Control:
 	var cell := PanelContainer.new()
+	cell.name = "ItemCell"
 	cell.custom_minimum_size = ITEM_CELL
 	var sb := StyleBoxFlat.new()
-	## Left Behind: desaturated gray plate; home: dark mount with rarity metal.
+	## Left Behind: desaturated gray plate; home: dark oak mount with brass rim
+	## (never a solid yellow empty tile — Dec 25 Batch A).
 	if home:
 		sb.bg_color = Color("1a1410")
-		sb.border_color = RANK.metal(tier)
+		## Brass for all home mounts; rarity still readable via art, not a gold void plate.
+		sb.border_color = BRASS if tier < 3 else BRASS_BRIGHT
 	else:
 		sb.bg_color = Color(0.42, 0.40, 0.38, 0.9)
 		sb.border_color = Color(0.55, 0.52, 0.5, 1.0)
@@ -429,6 +454,7 @@ func _item_cell(nm: String, id: String, tier: int, home: bool, is_new: bool) -> 
 	cell.add_theme_stylebox_override("panel", sb)
 	cell.tooltip_text = nm if not is_new else COPY.fill("outing.item.new", {"name": nm}, "{name} (new)")
 	var icon := TextureRect.new()
+	icon.name = "Icon"
 	icon.custom_minimum_size = Vector2(56, 56)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -449,9 +475,11 @@ func _item_cell(nm: String, id: String, tier: int, home: bool, is_new: bool) -> 
 		slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(slash)
 	elif is_new:
+		## Small brass corner pip — not a full yellow tile.
 		var pip := ColorRect.new()
-		pip.color = GOLD_GLOW
-		pip.size = Vector2(10, 10)
+		pip.name = "NewPip"
+		pip.color = BRASS_BRIGHT
+		pip.size = Vector2(8, 8)
 		pip.position = Vector2(4, 4)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(pip)
