@@ -674,6 +674,11 @@
       },
       "magneton": {
         "ability": "mon.ability.magneton"
+      },
+      "crystal_warden": {
+        "ability": "mon.ability.crystal_warden",
+        "special": "status.petrify",
+        "claim": "item.split.glass_cannon"
       }
     },
     "special_id": {
@@ -1093,6 +1098,11 @@
       },
       "magneton": {
         "ability": "mon.ability.magneton"
+      },
+      "crystal_warden": {
+        "ability": "mon.ability.crystal_warden",
+        "special": "status.petrify",
+        "claim": "item.split.glass_cannon"
       }
     },
     "ops_kind": {
@@ -9219,6 +9229,32 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Fairweather audio ships."
+    },
+    "mon.ability.magneton": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse until dedicated Magnanimous audio ships."
+    },
+    "mon.ability.crystal_warden": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse until dedicated Rock of Ages audio ships."
     }
   },
   "radio": {

@@ -363,6 +363,9 @@ const MONSTER_FACES := {
 	"speed_demon": "R",
 	## Visual Picker enter-splash: Ice Queen art faces right; flip when want=L.
 	"ice_queen": "R",
+	"crystal_warden": "R",
+	"pincushion": "R",
+	"wallflower": "R",
 }
 
 const MONSTER_PNG := {
@@ -442,6 +445,7 @@ const MONSTER_PNG := {
 	"magneton": "res://assets/dungeon/extra/magneton.png",
 	"bookworm": "res://assets/dungeon/extra/bookworm.png",
 	"wallflower": "res://assets/dungeon/extra/wallflower.png",
+	"crystal_warden": "res://assets/dungeon/extra/crystal_warden.png",
 	"fairweather": "res://assets/dungeon/extra/fairweather.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
 	"poison_frog": "res://assets/dungeon/extra/poison_frog.png",

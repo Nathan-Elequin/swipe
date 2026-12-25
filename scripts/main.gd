@@ -389,6 +389,7 @@ const MONSTER_SPECIAL := {
 	"magneton": {"id": "magnanimous"},
 	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
+	"crystal_warden": {"id": "rock_of_ages"},
 	"fairweather": {"id": "fairweather"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -1557,6 +1558,7 @@ func _load_textures() -> void:
 		"magneton": _tex("res://assets/dungeon/extra/magneton.png"),
 		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
+		"crystal_warden": _tex("res://assets/dungeon/extra/crystal_warden.png"),
 		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
 	}
 	tex_by_item = {
@@ -16535,6 +16537,9 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
+	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
+	if phase == "fighting":
+		await _apply_crystal_warden_on_spin()
 	## Fairweather: every living Fairweather on a real Spin Gains +2 HP and +2 Attack.
 	if phase == "fighting":
 		await _apply_fairweather_on_spin()
@@ -18543,6 +18548,14 @@ func _use_item(uid: int) -> void:
 			sfx.play("error", -12.0, 1.2)
 		return
 	if _item_stoned(it):
+		## Crystal Warden aura: click a Frozen Item to permanently claim a Medium Shard.
+		if _crystal_warden_aura_active() and phase == "fighting" and not bool(it.get("spent", false)):
+			_undo_begin()
+			var cw_token: int = _undo_gen
+			await _crystal_warden_claim_frozen(uid)
+			if cw_token == _undo_gen:
+				_undo_commit()
+			return
 		_log("on_item_use", "petrified")
 		if sfx:
 			sfx.play_event(&"hand.petrified")
@@ -31761,6 +31774,103 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Crystal Warden Rock of Ages: true while any living unsilenced Crystal Warden is on the wheel.
+func _crystal_warden_aura_active() -> bool:
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "crystal_warden":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		return true
+	return false
+
+
+## On Spin: each living unsilenced Crystal Warden Freezes one random non-Frozen Item.
+func _apply_crystal_warden_on_spin() -> void:
+	_walker_busy = true
+	var did: int = 0
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = wheel[i]
+		if str(m.get("card_id", "")) != "crystal_warden":
+			continue
+		if int(m.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(m):
+			continue
+		var picks: Array = []
+		for it in hotbar:
+			if typeof(it) != TYPE_DICTIONARY:
+				continue
+			if bool(it.get("spent", false)):
+				continue
+			if _item_stoned(it):
+				continue
+			picks.append(it)
+		if picks.is_empty():
+			_log("on_spin", "freeze none")
+			continue
+		var pick: Dictionary = picks[rng.randi() % picks.size()]
+		pick["petrified"] = true
+		pick["petrify_source"] = "crystal_warden"
+		_log("on_spin", "freeze %s" % str(pick.get("name", "?")))
+		var dest: Vector2 = _item_card_global(int(pick.get("uid", -1)))
+		var face_i: int = i
+		if face_i >= 0 and face_i < wheel.size():
+			await _announce_slice(face_i, dest, false, false)
+		await _petrify_beam(dest, 0.28)
+		var card = _hotbar_card_by_uid(int(pick.get("uid", -1)))
+		if card != null and card.has_method("set_petrified"):
+			await card.set_petrified(true, false, 0, true, "crystal_warden")
+		_sfx_ability("crystal_warden")
+		if sfx:
+			sfx.play_event(&"status.petrify")
+		did += 1
+	_walker_busy = false
+	if did > 0:
+		_refresh()
+
+
+## Permanently morph a Frozen hotbar Item into Medium Shard (clears Freeze).
+func _crystal_warden_claim_frozen(uid: int) -> void:
+	if not _crystal_warden_aura_active():
+		return
+	var it: Dictionary = _find_item(uid)
+	if it.is_empty() or not _item_stoned(it) or bool(it.get("spent", false)):
+		return
+	var from_name: String = str(it.get("name", it.get("card_id", "?")))
+	var keep_uid: int = int(it.get("uid", -1))
+	## Prefer a living Crystal Warden cut-in when one is on the wheel.
+	var cw_i: int = -1
+	for wi in wheel.size():
+		if typeof(wheel[wi]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[wi].get("card_id", "")) == "crystal_warden" and int(wheel[wi].get("hp", 0)) > 0 and not _is_silenced(wheel[wi]):
+			cw_i = wi
+			break
+	var dest: Vector2 = _item_card_global(keep_uid)
+	if cw_i >= 0:
+		await _announce_slice(cw_i, dest, false, false)
+	_glass_cannon_morph_slot(it, "medium_shard")
+	it["petrified"] = false
+	it["petrify_n"] = 0
+	it.erase("petrify_source")
+	it["basilisk_stone"] = false
+	_hotbar_sig = ""
+	_log("on_item_use", "%s → Medium Shard" % from_name)
+	if sfx:
+		sfx.play_event(&"item.split.glass_cannon")
+	var card = _hotbar_card_by_uid(keep_uid)
+	if card != null and card.has_method("set_petrified"):
+		await card.set_petrified(false, false, 0, false, "")
+	_refresh()
+
 ## Lowest current HP among living monsters on the wheel (includes Snowball).
 ## Bagged / Fled / Defeated seats are already gone or at HP <= 0.
 func _snowball_min_living_hp() -> int:
@@ -31919,7 +32029,6 @@ func _apply_admirer_on_spin() -> void:
 	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
 	_walker_busy = false
 	_refresh()
-
 
 ## Fairweather: real Spin while she lives — Gain +2 max HP, +2 current HP, and +2 Attack.
 ## Silence / Bag of Holding freezes both halves. Move never calls this.
@@ -46792,7 +46901,8 @@ func _sync_hotbar() -> void:
 		elif _mode_choice_open() or not pending_mark.is_empty():
 			can_click = uid_n == starter_uid
 		else:
-			can_click = (in_fight or magnet_ready) and bool(view["can_use"]) and not spent_n and not _item_stoned(it)
+			var cw_claim: bool = in_fight and not spent_n and _item_stoned(it) and _crystal_warden_aura_active()
+			can_click = cw_claim or ((in_fight or magnet_ready) and bool(view["can_use"]) and not spent_n and not _item_stoned(it))
 		card.spent = spent_n
 		card.set_palette(view["fill"], view["rim"], _tier_of(it))
 		if card.has_method("set_curse"):
@@ -46867,6 +46977,11 @@ func _sync_hotbar() -> void:
 				card.set_num_color(_num_color(str(view.get("kind", "ATK"))))
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		_apply_item_stone_look(card, it)
+		## Crystal Warden: Frozen seats show a click-to-shard telegraph while the aura is live.
+		if card.has_method("set_crystal_shard_hint"):
+			card.set_crystal_shard_hint(
+				in_fight and not spent_n and _item_stoned(it) and _crystal_warden_aura_active()
+			)
 		if card.has_method("set_playable"):
 			card.set_playable(can_click)
 		_note_item_update_pulse(card, it, pn, can_click)

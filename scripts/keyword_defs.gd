@@ -13,7 +13,7 @@ static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
 		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
-		"gaze", "petrify", "curse", "shroud", "silence", "toll", "hex", "beggar",
+		"gaze", "petrify", "freeze", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
 	])
@@ -48,6 +48,7 @@ const WORDS := {
 	"decay": ["decay", "decayed"],
 	"gaze": ["gaze", "gazes", "gazed"],
 	"petrify": ["petrify", "petrifies", "petrified"],
+	"freeze": ["freeze", "freezes", "frozen"],
 	"curse": ["curse", "curses", "cursed"],
 	"shroud": ["shroud", "shrouds", "shrouded"],
 	"silence": ["silence", "silences", "silenced"],
@@ -209,7 +210,7 @@ static func _default_category(id: String) -> String:
 	match id.strip_edges().to_lower():
 		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll":
 			return "items"
-		"enter", "across", "bear_trap", "poison", "gaze", "petrify", "shroud", "silence", \
+		"enter", "across", "bear_trap", "poison", "gaze", "petrify", "freeze", "shroud", "silence", \
 		"beggar", "marked", "eject", "any", "lifelink", "thorns", "overkill":
 			return "monsters"
 		_:
