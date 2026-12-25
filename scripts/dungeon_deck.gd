@@ -1,7 +1,8 @@
 extends Control
 ## Dungeon Deck: the campaign monster deck beside the wheel.
-## A short stack of card backs with the next monster face up on top (face down when the next
-## monster is hidden). Pixel's card art is 32x44 native, shipped 4x; drawn at exactly 3x here.
+## Batch 5 Visual Picker Option B: tactile stacked card shoe + glowing crimson wax-seal
+## remaining-cards counter anchored on top. Pixel's card art is 32x44 native, shipped 4x;
+## drawn at exactly 3x here. Wheel layout is never owned by this node.
 
 signal draw_finished
 signal hovered
@@ -14,6 +15,7 @@ const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const RANK_SHIMMER := preload("res://scripts/rank_shimmer.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const BACK := Color("1a1410")
 const RIM := Color("c4a574")
 const GOLD := Color("e8c36a")
@@ -21,19 +23,38 @@ const INK := Color("f0e6d8")
 const WARN := Color("e07040")
 const EMPTY := Color("8b1e1e")
 const OUTLINE := Color("100e0c")
+const WAX_SEAL_PATH := "res://assets/dungeon/home/overlays/wax_seal.png"
+## Glowing crimson wax for the remaining-cards seal (Batch 5 Option B).
+const WAX_CRIMSON := Color("9a1a1a")
+const WAX_CRIMSON_HOT := Color("e04040")
+const WAX_CRIMSON_GLOW := Color("c41e1e")
 
 const NATIVE := Vector2i(32, 44)
 const PX := 3                                   # screen px per native px
 const CARD := Vector2(96, 132)                  # NATIVE * PX
-const CARD_POS := Vector2(4, 8)                 # top card, top-left (local)
-const STACK_STEP := Vector2(3, 3)               # 1 native px down-right per card underneath
+## Top card of the shoe. Wax seal stamps onto the top edge (Batch 5 Option B).
+const CARD_POS := Vector2(4, 10)
+## Visible shoe thickness: step large enough to read, small enough to stay in 148×168.
+const STACK_STEP := Vector2(4, 4)
 # Native-pixel rects on card_front.png (see design/visual/sizes/new-content-batch12-deck.sizes.json).
 const WINDOW_N := Rect2i(7, 7, 18, 17)          # monster window interior
 const LOWER_N := Rect2i(5, 28, 22, 11)          # plain lower third: name + Minion/Elite/Boss plate
-## Wave 2 Batch C-2: match monster tier callouts — bronze/silver/boss fills + glowing rims.
+## Callout-matched card chrome — copper-brown Minion, silver/steel-blue Elite, glowing crimson Boss.
+const CARD_FILL := [Color("2a1610"), Color("0e1830"), Color("2a0c0c")]
+const CARD_RIM := [Color("c08050"), Color("3A6EA5"), Color("C41E1E")]
+const CARD_AURA := [
+	Color(0.545, 0.412, 0.078, 0.25),
+	Color(0.227, 0.431, 0.647, 0.55),
+	Color(0.769, 0.118, 0.118, 0.85),
+]
+## Rank plate under the name (same callout language).
 const PLATE_FILL := [Color("24160e"), Color("0e1830"), Color("2a0c0c")]
-const PLATE_RIM := preload("res://scripts/ui/rank_colors.gd").METALS
-const PLATE_AURA := [Color(0.545, 0.412, 0.078, 0.0), Color(0.227, 0.431, 0.647, 0.55), Color(0.769, 0.118, 0.118, 0.85)]
+const PLATE_RIM := [Color("c08050"), Color("c5cdd8"), Color("C41E1E")]
+const PLATE_AURA := [
+	Color(0.545, 0.412, 0.078, 0.0),
+	Color(0.227, 0.431, 0.647, 0.55),
+	Color(0.769, 0.118, 0.118, 0.85),
+]
 
 const SLIDE_S := 0.25
 const FLIP_HALF_S := 0.08
@@ -59,6 +80,7 @@ var _back: Texture2D
 var _front: Texture2D
 var _slot: Texture2D
 var _sack: Texture2D
+var _wax_seal: Texture2D
 var _warn_t: float = 0.0
 
 var _face_up: bool = false
@@ -94,6 +116,7 @@ func setup() -> void:
 	_slot = _at_3x("res://assets/ui/deck/card_slot_empty.png")
 	if ResourceLoader.exists("res://assets/ui/deck_shroud.png"):
 		_shroud_tex = load("res://assets/ui/deck_shroud.png") as Texture2D
+	_wax_seal = _crimson_wax_seal()
 	texture_filter = TEXTURE_FILTER_NEAREST
 	_shimmer_mat = RANK_SHIMMER.make_mat(1, 2, Vector2(148, 168))
 	material = _shimmer_mat
@@ -118,15 +141,43 @@ func _at_3x(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## The monsters-left count is a round badge under the deck (Wave 1), not plain text. It
-## pops when the number changes and its ring slowly turns; at 2 or fewer it warms up.
-const BADGE_R := 17.0
+## Red wax seal recolored to a hotter crimson so the remaining-cards badge reads as glowing wax.
+func _crimson_wax_seal() -> Texture2D:
+	if not ResourceLoader.exists(WAX_SEAL_PATH):
+		return null
+	var src: Texture2D = load(WAX_SEAL_PATH) as Texture2D
+	if src == null:
+		return null
+	var img: Image = src.get_image()
+	if img == null:
+		return src
+	if img.is_compressed():
+		img.decompress()
+	img = img.duplicate()
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var p: Color = img.get_pixel(x, y)
+			if p.a <= 0.0:
+				continue
+			if p.s > 0.28:
+				var lit: float = clampf(p.v * 1.2, 0.0, 1.0)
+				var wax: Color = WAX_CRIMSON.lerp(WAX_CRIMSON_HOT, minf(1.0, lit * 1.15))
+				wax = wax.lerp(Color("fff0e8"), maxf(0.0, lit - 0.78) * 1.6)
+				img.set_pixel(x, y, Color(wax.r, wax.g, wax.b, p.a))
+	return ImageTexture.create_from_image(img)
+
+
+## Wax-seal remaining-cards badge: anchored on top of the shoe. Pops + gleam on tick-down.
+const BADGE_R := 18.0
 var _badge_pop: float = 0.0
 var _badge_spin: float = 0.0
+var _badge_gleam: float = 0.0
 
 
 func _badge_center() -> Vector2:
-	return Vector2(55.0, size.y - BADGE_R - 2.0)
+	## Top-center: wax seal stamped onto the top edge of the shoe (not under it).
+	return Vector2(CARD_POS.x + CARD.x * 0.5, maxf(BADGE_R - 2.0, CARD_POS.y + 2.0))
 
 
 func count_global_rect() -> Rect2:
@@ -139,13 +190,46 @@ func face_global_rect() -> Rect2:
 	return Rect2(global_position + CARD_POS, CARD)
 
 
+## How many under-cards are drawn for a given remaining under-count (top card separate).
+## Thicker shoe when many remain; visibly thinner as the deck nears the Boss.
+static func depth_for(under: int) -> int:
+	if under >= 7:
+		return 4
+	if under >= 5:
+		return 3
+	if under >= 3:
+		return 2
+	if under >= 1:
+		return 1
+	return 0
+
+
+## Visible stack thickness in local px (for selftests / layout audits).
+func stack_thickness_px() -> float:
+	if count <= 0:
+		return 0.0
+	var under: int = _depth_hold if _depth_hold >= 0 else depth_for(count - 1)
+	return float(under) * STACK_STEP.y
+
+
+## Callout-matched rim color for the top face (Minion copper / Elite steel-blue / Boss crimson).
+func card_rim_for_tier(tier: int) -> Color:
+	var ti: int = clampi(tier, 1, 3) - 1
+	return CARD_RIM[ti]
+
+
 func set_count(n: int) -> void:
-	if maxi(0, n) != count:
-		_badge_pop = 1.0
-	count = maxi(0, n)
+	var next: int = maxi(0, n)
+	if next != count:
+		if next < count:
+			_pulse_wax_tick()
+		else:
+			_badge_pop = 1.0
+	count = next
 	if count <= 0:
 		_face_up = false
 		_awaiting_face = false
+		_depth_hold = -1
 	_sync_mouse()
 	set_process(true)
 	queue_redraw()
@@ -222,14 +306,17 @@ func is_busy() -> bool:
 	return _busy
 
 
-static func depth_for(under: int) -> int:
-	if under > 6:
-		return 3
-	if under >= 3:
-		return 2
-	if under >= 1:
-		return 1
-	return 0
+## Crisp wax-seal tick-down: expanding pop-ring + scale pulse + gleam.
+func _pulse_wax_tick() -> void:
+	_badge_pop = 1.0
+	_badge_gleam = 1.0
+	set_process(true)
+
+
+func _consume_one() -> void:
+	_depth_hold = depth_for(count - 1)
+	count = maxi(0, count - 1)
+	_pulse_wax_tick()
 
 
 ## Run start: ~0.4s riffle of backs, then the top card flips face up (if the next monster is shown).
@@ -257,8 +344,7 @@ func play_draw() -> void:
 		return
 	_busy = true
 	_out = {"face": _face_up and peek_name != "", "tex": peek_tex, "name": peek_name, "tier": peek_tier}
-	_depth_hold = depth_for(count - 1)
-	count = maxi(0, count - 1)
+	_consume_one()
 	_face_up = false
 	_slide_t = 0.0
 	set_process(true)
@@ -281,8 +367,7 @@ func fx_begin_draw() -> void:
 	if count <= 0:
 		return
 	_busy = true
-	_depth_hold = depth_for(count - 1)
-	count = maxi(0, count - 1)
+	_consume_one()
 	_face_up = false
 	_out = {}
 	_slide_t = 0.0
@@ -359,8 +444,7 @@ func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 
 		"name": peek_name,
 		"tier": peek_tier,
 	}
-	_depth_hold = depth_for(count - 1)
-	count = maxi(0, count - 1)
+	_consume_one()
 	_face_up = false
 	_slide_t = 0.0
 	set_process(true)
@@ -424,9 +508,11 @@ func _process(delta: float) -> void:
 	var warn: bool = count <= 2
 	if _badge_pop > 0.0:
 		_badge_pop = maxf(0.0, _badge_pop - delta * 3.2)
+	if _badge_gleam > 0.0:
+		_badge_gleam = maxf(0.0, _badge_gleam - delta * 2.4)
 	if show_count and count > 0:
 		_badge_spin = fmod(_badge_spin + delta * 0.9, TAU)
-	if _animating() or warn or _padlock_telegraph or _badge_pop > 0.0 or (show_count and count > 0):
+	if _animating() or warn or _padlock_telegraph or _badge_pop > 0.0 or _badge_gleam > 0.0 or (show_count and count > 0):
 		queue_redraw()
 	if warn:
 		_warn_t += delta * 5.0
@@ -436,7 +522,7 @@ func _process(delta: float) -> void:
 		_padlock_t += delta * 7.0
 	else:
 		_padlock_t = 0.0
-		if not _animating() and peek_name == "" and not warn and _badge_pop <= 0.0 and not (show_count and count > 0 and is_visible_in_tree()):
+		if not _animating() and peek_name == "" and not warn and _badge_pop <= 0.0 and _badge_gleam <= 0.0 and not (show_count and count > 0 and is_visible_in_tree()):
 			set_process(false)
 
 
@@ -474,38 +560,55 @@ func _draw() -> void:
 		draw_set_transform(origin, 0.0, Vector2(sc, sc))
 		_draw_card(-CARD * 0.5, bool(_out.get("face", false)), _out.get("tex"), str(_out.get("name", "")), int(_out.get("tier", 0)), Color(1, 1, 1, a))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	## Wave 1: no loot bags beside the deck; the count badge says how many are left.
+	## Batch 5 Option B: wax-seal count on top of the shoe (no loot bags; no reroll icon).
 	if not show_count:
 		return
 	_draw_count_badge()
 
 
 func _draw_count_badge() -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = GAME_FONTS.body_extra()
+	if font == null:
+		font = GAME_FONTS.body_bold()
+	if font == null:
+		font = ThemeDB.fallback_font
 	var lab := str(count)
-	var ink: Color = GOLD
+	var ink: Color = Color("fff4e8")
 	if count <= 0:
-		ink = EMPTY
+		ink = Color("f0b0b0")
 	elif count <= 2:
-		ink = WARN
+		ink = Color("ffe0c0")
 	var c: Vector2 = _badge_center()
 	var pop: float = _badge_pop * _badge_pop
 	var warn_breath: float = (0.5 + 0.5 * sin(_warn_t)) if (count > 0 and count <= 2) else 0.0
-	var r: float = BADGE_R * (1.0 + 0.32 * pop + 0.06 * warn_breath)
-	draw_circle(c + Vector2(1.5, 2.5), r, Color(0, 0, 0, 0.5))
-	draw_circle(c, r, Color("1a1410"))
-	draw_circle(c, r - 3.0, Color(ink.r * 0.28, ink.g * 0.22, ink.b * 0.16, 1.0))
-	draw_arc(c, r - 1.5, 0.0, TAU, 40, ink, 2.5, true)
-	if count > 0:
-		## A short bright sweep turns around the ring so the badge reads as alive.
-		draw_arc(c, r - 1.5, _badge_spin, _badge_spin + 0.9, 12, Color(1, 0.97, 0.85, 0.85), 2.5, true)
+	var r: float = BADGE_R * (1.0 + 0.38 * pop + 0.07 * warn_breath)
+	## Soft crimson glow halo under the seal.
+	var glow_a: float = 0.35 + 0.45 * pop + 0.25 * _badge_gleam + 0.1 * warn_breath
+	draw_circle(c + Vector2(1.5, 2.5), r + 3.0, Color(0, 0, 0, 0.45))
+	draw_circle(c, r + 5.0, Color(WAX_CRIMSON_GLOW.r, WAX_CRIMSON_GLOW.g, WAX_CRIMSON_GLOW.b, glow_a * 0.35))
+	draw_circle(c, r + 2.0, Color(WAX_CRIMSON_HOT.r, WAX_CRIMSON_HOT.g, WAX_CRIMSON_HOT.b, glow_a * 0.45))
+	if _wax_seal != null:
+		var side: float = r * 2.15
+		var seal_r := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+		draw_texture_rect(_wax_seal, seal_r, false)
+	else:
+		draw_circle(c, r, WAX_CRIMSON)
+		draw_circle(c, r - 3.0, Color(WAX_CRIMSON_HOT.r * 0.55, WAX_CRIMSON_HOT.g * 0.2, WAX_CRIMSON_HOT.b * 0.2, 1.0))
+		draw_arc(c, r - 1.5, 0.0, TAU, 40, WAX_CRIMSON_HOT, 2.5, true)
+	## Expanding pop-ring on tick-down.
 	if pop > 0.01:
-		draw_arc(c, r + 4.0 + 8.0 * (1.0 - _badge_pop), 0.0, TAU, 40, Color(ink.r, ink.g, ink.b, pop * 0.8), 2.0, true)
+		var ring_r: float = r + 3.0 + 14.0 * (1.0 - _badge_pop)
+		draw_arc(c, ring_r, 0.0, TAU, 48, Color(WAX_CRIMSON_HOT.r, WAX_CRIMSON_HOT.g, WAX_CRIMSON_HOT.b, pop * 0.9), 2.4, true)
+		draw_arc(c, ring_r + 5.0, 0.0, TAU, 48, Color(1.0, 0.85, 0.7, pop * 0.45), 1.6, true)
+	## Gleam sweep across the seal when the count ticks down.
+	if count > 0 or _badge_gleam > 0.05:
+		var gleam_a: float = 0.55 + 0.45 * _badge_gleam
+		draw_arc(c, r - 2.0, _badge_spin, _badge_spin + 0.85, 14, Color(1.0, 0.95, 0.88, gleam_a), 2.4, true)
 	var fs: int = 20 if lab.length() < 2 else 17
 	var tsz: Vector2 = font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var p := Vector2(c.x - tsz.x * 0.5, c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5).round()
 	draw_string_outline(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, OUTLINE)
-	draw_string(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink.lightened(0.15))
+	draw_string(font, p, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
 
 func _tick_shimmer() -> void:
@@ -567,11 +670,14 @@ func _draw_card(pos: Vector2, face: bool, tex: Texture2D = null, who: String = "
 			if art_tex != null:
 				draw_texture_rect(art_tex, Rect2(r.position + (r.size - Vector2(32, 32)) * 0.5, Vector2(32, 32)), false, tint)
 		return
+	## Face-up: base art, then callout-matched fill wash + glowing rim so rank reads on the shoe.
 	if _front != null:
 		draw_texture_rect(_front, r, false, tint)
 	else:
 		draw_rect(r, Color("3a2e22") * tint, true)
 		draw_rect(r, RIM * tint, false, 2.0)
+	if tier > 0:
+		_draw_rank_chrome(r, tier, tint)
 	if tex != null:
 		var win := Rect2(pos + Vector2(WINDOW_N.position * PX), Vector2(WINDOW_N.size * PX))
 		var ts: Vector2 = tex.get_size()
@@ -581,28 +687,48 @@ func _draw_card(pos: Vector2, face: bool, tex: Texture2D = null, who: String = "
 	_draw_lower(Rect2(pos + Vector2(LOWER_N.position * PX), Vector2(LOWER_N.size * PX)), who, tier, tint)
 
 
+func _draw_rank_chrome(r: Rect2, tier: int, tint: Color) -> void:
+	var ti: int = clampi(tier, 1, 3) - 1
+	var fill: Color = CARD_FILL[ti] * tint
+	fill.a = 0.42 * tint.a
+	draw_rect(r.grow(-3.0), fill, true)
+	var aura: Color = CARD_AURA[ti] * tint
+	if aura.a > 0.05:
+		draw_rect(r.grow(3.0), Color(aura.r, aura.g, aura.b, aura.a * 0.28), true)
+		draw_rect(r.grow(1.5), Color(aura.r, aura.g, aura.b, aura.a * 0.7), false, 2.5)
+	var rim: Color = CARD_RIM[ti] * tint
+	draw_rect(r, rim, false, 3.0)
+	draw_rect(r.grow(-2.0), Color(rim.r, rim.g, rim.b, 0.55 * tint.a), false, 1.5)
+
+
 func _draw_lower(box: Rect2, who: String, tier: int, tint: Color) -> void:
-	var font: Font = ThemeDB.fallback_font
+	## Monster titles: Crimson Pro Bold only. Rank plate / UI numerals stay Nunito.
+	var title_font: Font = GAME_FONTS.card_title()
+	if title_font == null:
+		title_font = ThemeDB.fallback_font
+	var ui_font: Font = GAME_FONTS.body_bold()
+	if ui_font == null:
+		ui_font = ThemeDB.fallback_font
 	if who != "":
 		var wfs := 13
-		var wsz: Vector2 = font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs)
+		var wsz: Vector2 = title_font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs)
 		while wsz.x > box.size.x - 2.0 and wfs > 9:
 			wfs -= 1
-			wsz = font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs)
+			wsz = title_font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs)
 		var top_h: float = box.size.y if tier <= 0 else box.size.y * 0.5
-		var wp := Vector2(box.position.x + (box.size.x - wsz.x) * 0.5, box.position.y + (top_h + font.get_ascent(wfs) - font.get_descent(wfs)) * 0.5).round()
-		draw_string(font, wp + Vector2(1, 1), who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, OUTLINE * tint)
-		draw_string(font, wp, who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, INK * tint)
+		var wp := Vector2(box.position.x + (box.size.x - wsz.x) * 0.5, box.position.y + (top_h + title_font.get_ascent(wfs) - title_font.get_descent(wfs)) * 0.5).round()
+		draw_string(title_font, wp + Vector2(1, 1), who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, OUTLINE * tint)
+		draw_string(title_font, wp, who, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, INK * tint)
 	if tier <= 0:
 		return
 	var ti: int = clampi(tier, 1, 3) - 1
 	var word: String = PLAYER_COPY.monster_rank_name(tier)
 	var pfs := 10
-	var psz: Vector2 = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs)
+	var psz: Vector2 = ui_font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs)
 	var pw: float = minf(box.size.x, float(ceili((psz.x + 10.0) / PX)) * PX)
 	var ph: float = 15.0
 	var plate := Rect2((Vector2(box.position.x + (box.size.x - pw) * 0.5, box.end.y - ph - 1.0)).round(), Vector2(pw, ph))
-	## Boss red aura + dark glowing border; elite silver/blue; bronze stays matte.
+	## Boss crimson aura + dark glowing border; elite silver/blue; bronze stays matte.
 	var aura: Color = PLATE_AURA[ti] * tint
 	if aura.a > 0.05:
 		draw_rect(plate.grow(3.0), Color(aura.r, aura.g, aura.b, aura.a * 0.35), true)
@@ -610,6 +736,5 @@ func _draw_lower(box: Rect2, who: String, tier: int, tint: Color) -> void:
 	draw_rect(plate, OUTLINE * tint, true)
 	draw_rect(plate.grow(-1.0), PLATE_RIM[ti] * tint, true)
 	draw_rect(plate.grow(-2.0), PLATE_FILL[ti] * tint, true)
-	var tp := Vector2(plate.position.x + (pw - psz.x) * 0.5, plate.position.y + (ph + font.get_ascent(pfs) - font.get_descent(pfs)) * 0.5).round()
-	draw_string(font, tp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, INK * tint)
-
+	var tp := Vector2(plate.position.x + (pw - psz.x) * 0.5, plate.position.y + (ph + ui_font.get_ascent(pfs) - ui_font.get_descent(pfs)) * 0.5).round()
+	draw_string(ui_font, tp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, INK * tint)
