@@ -2,7 +2,7 @@
 id: REQ-20261225-warhorn
 status: open
 priority: normal
-tip_sha: ac356a7d
+tip_sha: caa4744c
 branch: playtest/latest
 created: 2026-12-25T23:30:00Z
 created_by: cloud-agent
