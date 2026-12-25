@@ -289,6 +289,23 @@
 			],
 			"note": "Devoted Pool 3 Minion shipped"
 		},
+		"magneton": {
+			"id": "magneton",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Magnanimous Pool 3 Minion shipped"
+		},
+		"monster:magneton": 1798250000,
 		"monster:admirer": 1798179652.683658,
 		"snowball": {
 			"id": "snowball",
@@ -412,6 +429,7 @@
 		"monster:loner": "2026-12-25",
 		"monster:junkie": "2026-12-25",
 		"monster:admirer": "2026-12-25",
+		"monster:magneton": "2026-12-25",
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25",
 		"monster:fairweather": "2026-12-25",
@@ -440,6 +458,11 @@
 		"at": "2026-12-25",
 		"id": "admirer",
 		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:magneton": {
+		"at": "2026-12-25",
+		"id": "magneton",
+		"note": "Magneton Magnanimous Pool 3 Minion locked 2026-12-25"
 	},
 	"monster:snowball": {
 		"at": "2026-12-25",

@@ -12262,6 +12262,70 @@
 			"status": "live",
 			"tier": 2,
 			"type": "M"
+		},
+		{
+			"ability": "When you Move, it must be towards me.",
+			"atk": {
+				"base": 3
+			},
+			"atk_base": 3,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Magnanimous",
+			"card_color": "",
+			"count": 1,
+			"defined": "While any alive unsilenced Magneton is on the wheel: a directional Move (arrow or Move item) is allowed only if that direction is towards at least one such Magneton — i.e. it lies on a shortest circular path to that Magneton (ties when opposite on an even wheel allow both). Already facing the only active Magneton: neither direction is towards, so Move is blocked with Magnanimous feedback; Spin/Attack/other items still work. Silence (Quiet Bell / Wand of Nope / Kiss) or HP <= 0 ends that Magneton's pull immediately. Bag of Holding removes him from the wheel (pull ends). Undo restores facing and Magneton state.",
+			"exceptions": "Pool 3 Ashen Crypt Minion. Additive Pool 3 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 3 HP. Call Magnanimous. Move-direction constraint only; does not rewrite Spin.",
+			"explainer": "While Magneton lives and is not Silenced, every Move must go towards him. Facing him alone: you cannot Move away. Two Magnetons: you may Move towards either. Silence or Defeat ends the pull.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "While any alive unsilenced Magneton is on the wheel: a directional Move (arrow or Move item) is allowed only if that direction is towards at least one such Magneton — i.e. it lies on a shortest circular path to that Magneton (ties when opposite on an even wheel allow both). Already facing the only active Magneton: neither direction is towards, so Move is blocked with Magnanimous feedback; Spin/Attack/other items still work. Silence (Quiet Bell / Wand of Nope / Kiss) or HP <= 0 ends that Magneton's pull immediately. Bag of Holding removes him from the wheel (pull ends). Undo restores facing and Magneton state.",
+			"hp": {
+				"base": 3
+			},
+			"hp_base": 3,
+			"hp_formula": "",
+			"id": "magneton",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Move: must towards me",
+			"mode_pool": "all",
+			"name": "Magneton",
+			"notes": "Pool 3 Ashen Crypt Minion. Additive Pool 3 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 3 HP. Call Magnanimous. Move-direction constraint only; does not rewrite Spin.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Move must be towards me",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "M"
 		}
 	],
 	"named_variables": [

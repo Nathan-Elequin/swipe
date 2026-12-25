@@ -83,6 +83,7 @@ const MONSTER_FAMILY := {
 	"prism": "shield", "eel": "shield", "blood_diamond": "shield", "brick": "shield",
 	# move: moves you or the wheel
 	"imp": "move", "quicksand_crab": "move", "phantom": "move", "three_seeker": "move",
+	"magneton": "move",
 	# plain: the first lesson's monsters, no ability
 	"wizard": "plain", "golem": "plain",
 }
