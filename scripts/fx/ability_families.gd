@@ -81,6 +81,7 @@ const MONSTER_FAMILY := {
 	# shield: changes how hits land on it
 	"goblin": "shield", "lich": "shield", "hollow": "shield", "bodyguard": "shield",
 	"prism": "shield", "eel": "shield", "blood_diamond": "shield", "brick": "shield",
+	"oddjob": "shield",
 	# move: moves you or the wheel
 	"imp": "move", "quicksand_crab": "move", "phantom": "move", "three_seeker": "move",
 	"magneton": "move",

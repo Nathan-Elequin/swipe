@@ -663,6 +663,9 @@
       "wallflower": {
         "ability": "mon.ability.wallflower"
       },
+      "oddjob": {
+        "ability": "mon.ability.oddjob"
+      },
       "bookworm": {
         "ability": "mon.ability.bookworm"
       },
@@ -1077,6 +1080,12 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "oddjob": {
+        "ability": "mon.ability.oddjob"
+      },
+      "oddity": {
+        "ability": "mon.ability.oddjob"
       },
       "bookworm": {
         "ability": "mon.ability.bookworm"

@@ -445,6 +445,7 @@ const MONSTER_PNG := {
 	"magneton": "res://assets/dungeon/extra/magneton.png",
 	"bookworm": "res://assets/dungeon/extra/bookworm.png",
 	"wallflower": "res://assets/dungeon/extra/wallflower.png",
+	"oddjob": "res://assets/dungeon/extra/oddjob.png",
 	"crystal_warden": "res://assets/dungeon/extra/crystal_warden.png",
 	"fairweather": "res://assets/dungeon/extra/fairweather.png",
 	"rust_bucket": "res://assets/dungeon/extra/rust_bucket.png",
