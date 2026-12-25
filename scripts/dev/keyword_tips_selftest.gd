@@ -65,7 +65,7 @@ func _check_def_of_matches_json() -> bool:
 		"neighbor": "Adjacent on the wheel.",
 		"keep": "Stays in your hand when used (Usable once per Spin)",
 		"silence": "Loses its unique ability for the rest of this Dungeon, unless the card gives a shorter time.",
-		"petrify": "Unplayable until your next Spin.",
+		"freeze": "Unplayable until your next Spin.",
 		"attack": "",
 	}
 	for id in expect.keys():

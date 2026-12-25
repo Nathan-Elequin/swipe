@@ -70,7 +70,7 @@ const RULES := [
 	["on_item_use", "^(.+) - pick items$", "log.pick_items_named"],
 	["on_item_use", "^cancel$", "log.cancel"],
 	["on_item_use", "^poison (\\d+)$", "log.your_poison_now"],
-	["on_item_use", "^petrified$", "log.petrified"],
+	["on_item_use", "^(?:petrified|frozen)$", "log.frozen"],
 	["on_item_use", "^pick (.+)$", "log.pick"],
 	## Drafting and the wheel.
 	["on_draft", "^gain (\\d+) Marbles$", "log.gain_marbles"],
@@ -99,7 +99,7 @@ const RULES := [
 	["end", "^push_block_home$", "log.hidden"],
 	["end", "^drop (\\d+) tokens$", "log.end_drop_tokens"],
 	## Spin lines that are only short notes.
-	["on_spin", "^(?:petrify|blizzard|hydra petrify|freeze) none$", "log.nothing_happens"],
+	["on_spin", "^(?:petrify|freeze|blizzard|hydra petrify|hydra freeze) none$", "log.nothing_happens"],
 	["on_spin", "^waiting for the next Spin$", "log.waiting_spin"],
 ]
 

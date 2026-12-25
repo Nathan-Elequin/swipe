@@ -44,7 +44,7 @@ func _catalog_contracts() -> int:
 		return _fail("catalog: name")
 	if str(row.get("call_name", "")) != "Blizzard":
 		return _fail("catalog: call_name")
-	if str(row.get("ability", "")) != "When you Spin me, I Petrify all of your Attack Items.":
+	if str(row.get("ability", "")) != "When you Spin me, I Freeze all of your Attack Items.":
 		return _fail("catalog: ability text")
 	if str(row.get("ability", "")).find("ATK") >= 0:
 		return _fail("catalog: ability must not say ATK")

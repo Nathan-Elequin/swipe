@@ -128,6 +128,7 @@ var _holding: bool = false
 var _echo_mark: TextureRect
 var _token_chip: TextureRect
 var _stone: ColorRect
+var _frost_frame: TextureRect
 var _playable: bool = false
 var _guarding: bool = false
 var _condition_unplayable: bool = false
@@ -686,9 +687,9 @@ func set_gaze_warn(on: bool) -> void:
 	_gaze_warn = on
 	if on:
 		set_aura_role(AURA_WARN)
-		_set_warn_chip("Will be Petrified.")
+		_set_warn_chip("Will be Frozen.")
 	else:
-		_clear_warn_chip_if("Will be Petrified.")
+		_clear_warn_chip_if("Will be Frozen.")
 		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_warn:
 			# Caller re-applies READY/CHOICE/off after clearing.
 			pass
@@ -1035,6 +1036,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 	_petrify_spins = maxi(0, spins_left)
 	if not on:
 		_show_stone_overlay(false)
+		_show_frost_frame(false)
 		if _icon != null:
 			_icon.material = null
 			_icon.modulate = Color.WHITE
@@ -1050,12 +1052,13 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		queue_redraw()
 		return
 	if dummy:
-		# Bushido dummy overlay — static stone, no creep/shatter.
+		# Bushido dummy overlay — static stone, no creep/shatter (not Freeze).
 		material = null
 		if _icon != null:
 			_icon.material = null
 		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
 		_show_stone_overlay(true)
+		_show_frost_frame(false)
 		if _stone != null:
 			_stone.modulate = Color(0.82, 0.78, 0.70, 0.42)
 		modulate = Color.WHITE
@@ -1065,25 +1068,23 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		_apply_style(_hot)
 		queue_redraw()
 		return
-	# Real petrify: tiled stone grain over the plate, litho on the art, hatch. Holds until shatter.
+	# Real Freeze: icy grain over the plate, frosted litho on the art, frost frame. Holds until thaw.
 	material = null
 	var src: String = source
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
-	## Ice Queen Blizzard / Crystal Warden Freeze — icy crystal tint; others stay grey stone.
-	if src == "ice_queen" or src == "crystal_warden":
-		_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
-	else:
-		_apply_stone_tint(Vector3(1.0, 1.0, 1.0))
+	## Global Freeze look — cool icy-blue for every source (not grey stone; not Glass Cannon).
+	_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
 	set_aura_role(AURA_OFF)
 	if _icon != null and _petrify_mat != null:
 		_icon.material = _petrify_mat
 		_icon.modulate = Color.WHITE
 	modulate = Color.WHITE
 	_show_stone_overlay(true)
+	_show_frost_frame(true)
 	if animate and _petrify_creep < 0.99:
-		# PR-A #27: crack stamp-in 0.2s + 2px shake, desat to stone, frost shimmer.
+		# Crack stamp-in 0.2s + 2px shake, cool to ice, frost shimmer.
 		_petrify_creep = 0.0
 		if not JUICE.reduce_motion_on(self):
 			var base := position
@@ -1096,7 +1097,7 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		_petrify_tw.set_trans(Tween.TRANS_SINE)
 		_petrify_tw.set_ease(Tween.EASE_IN_OUT)
 		_petrify_tw.tween_property(self, "_petrify_creep", 1.0, 0.20)
-		_petrify_tw.parallel().tween_property(self, "modulate", Color(0.72, 0.70, 0.68, 1.0), 0.20)
+		_petrify_tw.parallel().tween_property(self, "modulate", Color(0.62, 0.82, 0.96, 1.0), 0.20)
 		await _await_bound_tween(_petrify_tw)
 		_petrify_tw = null
 		# Frost shimmer sweep (brief bright edge).
@@ -1106,11 +1107,12 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 			frost.tween_property(self, "modulate", Color.WHITE, 0.14)
 	_petrify_creep = 1.0
 	_show_stone_overlay(true)
+	_show_frost_frame(true)
 	_sync_petrify_content()
 	_sync_lock_shade()
 	_apply_style(_hot)
 	queue_redraw()
-	# spins_left tick = small crack pulse (when already petrified and spins change).
+	# spins_left tick = small crack pulse (when already Frozen and spins change).
 	if on and spins_left > 0 and animate:
 		_petrify_spin_pulse()
 
@@ -1133,7 +1135,7 @@ func petrify_tick(spins_left: int) -> void:
 	# Three shard particles at the cracked pip.
 	for i in 3:
 		var spark := ColorRect.new()
-		spark.color = Color("c9b9a8")
+		spark.color = Color("7ec8e8")
 		spark.size = Vector2(3, 3)
 		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spark.position = Vector2(size.x - 18.0 + float(i) * 2.0, 6.0 + float(i))
@@ -1148,10 +1150,13 @@ func petrify_tick(spins_left: int) -> void:
 
 
 func petrify_shatter() -> void:
+	## Thaw: ice crack frames + thaw SFX. Alias kept for save/undo callers.
 	if _petrify_dummy:
 		return
+	_play_thaw_sfx()
 	_ensure_shatter()
 	_show_stone_overlay(false)
+	_show_frost_frame(false)
 	if _icon != null:
 		_icon.material = null
 	set_source_stamp("")
@@ -1181,6 +1186,21 @@ func petrify_shatter() -> void:
 	_sync_lock_shade()
 	_apply_style(_hot)
 	queue_redraw()
+
+
+func freeze_thaw() -> void:
+	await petrify_shatter()
+
+
+func _play_thaw_sfx() -> void:
+	if not is_inside_tree():
+		return
+	var main: Node = get_tree().root.get_node_or_null("Main")
+	if main == null:
+		return
+	var sfx = main.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.thaw")
 
 
 func _draw_solid_ring(col: Color, width: float, pulse: float) -> void:
@@ -1266,33 +1286,65 @@ func _ensure_stone() -> void:
 	if _stone != null:
 		return
 	_stone = ColorRect.new()
-	_stone.name = "PetrifyStone"
+	_stone.name = "FreezeIce"
 	_stone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stone.z_index = 6
 	_stone.color = Color.WHITE
 	_stone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var sh: Shader = load("res://shaders/petrify_overlay.gdshader") as Shader
+	var sh: Shader = load("res://shaders/freeze_overlay.gdshader") as Shader
+	if sh == null:
+		sh = load("res://shaders/petrify_overlay.gdshader") as Shader
 	if sh != null:
 		var mat := ShaderMaterial.new()
 		mat.shader = sh
-		var stone_tex: Texture2D = load("res://assets/dungeon/ui/petrify_stone.png") as Texture2D
+		var stone_tex: Texture2D = load("res://assets/dungeon/ui/freeze_ice_overlay.png") as Texture2D
+		if stone_tex == null:
+			stone_tex = load("res://assets/dungeon/ui/petrify_stone.png") as Texture2D
 		if stone_tex != null:
 			mat.set_shader_parameter("stone_tex", stone_tex)
 		mat.set_shader_parameter("amount", 0.52)
-		mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
+		mat.set_shader_parameter("stone_tint", Vector3(0.70, 1.00, 1.45))
 		_stone.material = mat
 	_stone.visible = false
 	_overlay_host().add_child(_stone)
 
 
+func _ensure_frost_frame() -> void:
+	if _frost_frame != null:
+		return
+	_frost_frame = TextureRect.new()
+	_frost_frame.name = "FrozenCardFrame"
+	_frost_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frost_frame.z_index = 8
+	_frost_frame.texture_filter = TEXTURE_FILTER_NEAREST
+	_frost_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_frost_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_frost_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tex: Texture2D = load("res://assets/dungeon/ui/frozen_card_frame_172x148.png") as Texture2D
+	if tex != null:
+		_frost_frame.texture = tex
+	_frost_frame.visible = false
+	_overlay_host().add_child(_frost_frame)
+
+
+func _show_frost_frame(on: bool) -> void:
+	_ensure_frost_frame()
+	if _frost_frame == null:
+		return
+	var host: Control = _overlay_host()
+	if host != null and _frost_frame.get_parent() != host:
+		_frost_frame.reparent(host)
+		_frost_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frost_frame.visible = on and not _petrify_dummy
+
+
 func _sync_petrify_content() -> void:
 	## Dual-glyph seats (Throwing Knife) keep colorful face art unless the
-	## whole plate contents tint with the stone. Hatch covers Chrome; this
-	## greys the VBox (title, sprite already litho, face pips, 3/1 chip).
+	## whole plate contents tint with the ice. Hatch covers Chrome; this
+	## cools the VBox (title, sprite already litho, face pips, 3/1 chip).
 	var on: bool = _petrified and not _petrify_dummy
-	var tint := Color(0.68, 0.66, 0.60, 1.0) if on else Color.WHITE
-	if on and (_petrify_source == "ice_queen" or _petrify_source == "crystal_warden"):
-		tint = Color(0.55, 0.78, 0.92, 1.0)
+	## Global Freeze icy tint for ALL Frozen items (not grey; distinct from Glass Cannon).
+	var tint := Color(0.55, 0.78, 0.92, 1.0) if on else Color.WHITE
 	if _face != null:
 		_face.modulate = tint
 	if _title != null:
@@ -1332,24 +1384,28 @@ func _show_stone_overlay(on: bool) -> void:
 func _ensure_petrify_shader() -> void:
 	if _petrify_mat != null:
 		return
-	var sh: Shader = load("res://shaders/petrify.gdshader") as Shader
+	var sh: Shader = load("res://shaders/freeze.gdshader") as Shader
+	if sh == null:
+		sh = load("res://shaders/petrify.gdshader") as Shader
 	if sh == null:
 		return
 	_petrify_mat = ShaderMaterial.new()
 	_petrify_mat.shader = sh
-	var stone: Texture2D = load("res://assets/dungeon/ui/petrify_stone.png") as Texture2D
+	var stone: Texture2D = load("res://assets/dungeon/ui/freeze_ice_overlay.png") as Texture2D
+	if stone == null:
+		stone = load("res://assets/dungeon/ui/petrify_stone.png") as Texture2D
 	if stone != null:
 		_petrify_mat.set_shader_parameter("stone_tex", stone)
 	_petrify_mat.set_shader_parameter("creep", 0.0)
 	_petrify_mat.set_shader_parameter("mix_amt", 1.0)
-	_petrify_mat.set_shader_parameter("stone_tint", Vector3(1.0, 1.0, 1.0))
+	_petrify_mat.set_shader_parameter("stone_tint", Vector3(0.70, 1.00, 1.45))
 
 
 func _ensure_shatter() -> void:
 	if _shatter != null:
 		return
 	_shatter = AnimatedSprite2D.new()
-	_shatter.name = "ShatterFx"
+	_shatter.name = "ThawFx"
 	_shatter.centered = true
 	_shatter.scale = Vector2(4, 4)
 	_shatter.texture_filter = TEXTURE_FILTER_NEAREST
@@ -1359,7 +1415,9 @@ func _ensure_shatter() -> void:
 	frames.set_animation_speed("shatter", 20.0)
 	frames.set_animation_loop("shatter", false)
 	for i in 5:
-		var p := "res://assets/ui/anim/petrify_shatter_f%s.png" % i
+		var p := "res://assets/ui/anim/freeze_thaw_f%s.png" % i
+		if not ResourceLoader.exists(p):
+			p = "res://assets/ui/anim/petrify_shatter_f%s.png" % i
 		if ResourceLoader.exists(p):
 			frames.add_frame("shatter", load(p) as Texture2D)
 	_shatter.sprite_frames = frames

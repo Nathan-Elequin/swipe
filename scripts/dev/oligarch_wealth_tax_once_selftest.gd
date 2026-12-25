@@ -62,7 +62,7 @@ func _source_locks() -> void:
 		_fail("source: must claim _oligarch_taxed_spin_gen before awaits")
 	elif src.find("oligarch tax already fired") < 0:
 		_fail("source: missing double-fire diagnostic trace")
-	elif src.find("Oligarch petrifies") < 0:
+	elif src.find("Oligarch freezes") < 0:
 		_fail("source: missing petrify On Spin path")
 	else:
 		_ok("source_locks")
@@ -123,7 +123,7 @@ func _case_single_oligarch_fires_once_on_spin() -> void:
 	if stuck != "":
 		_fail("once: spin stuck: %s" % stuck)
 		return
-	var tax_logs: int = _count_log("Oligarch petrifies")
+	var tax_logs: int = _count_log("Oligarch freezes")
 	if tax_logs != 1:
 		_fail("once: expected 1 Wealth Tax petrify log, got %d" % tax_logs)
 		return
@@ -160,7 +160,7 @@ func _case_second_apply_same_gen_blocked() -> void:
 		if str(it.get("card_id", "")) == "grief_jar":
 			it["petrified"] = true
 	lib.log_clear()
-	var logs_before: int = _count_log("Oligarch petrifies")
+	var logs_before: int = _count_log("Oligarch freezes")
 	var stuck: String = await lib.act(
 		func() -> void: await main._apply_oligarch_on_spin(gen),
 		20.0
@@ -168,7 +168,7 @@ func _case_second_apply_same_gen_blocked() -> void:
 	if stuck != "":
 		_fail("reentry: apply stuck: %s" % stuck)
 		return
-	if _count_log("Oligarch petrifies") != logs_before:
+	if _count_log("Oligarch freezes") != logs_before:
 		_fail("reentry: second apply wrote another tax log")
 		return
 	_ok("second_apply_same_gen_blocked")
@@ -210,7 +210,7 @@ func _case_concurrent_on_spin_fires_once() -> void:
 	if not done_a["v"] or not done_b["v"]:
 		_fail("concurrent: timed out a=%s b=%s" % [done_a["v"], done_b["v"]])
 		return
-	var tax_logs: int = _count_log("Oligarch petrifies")
+	var tax_logs: int = _count_log("Oligarch freezes")
 	if tax_logs != 1:
 		_fail("concurrent: expected 1 Wealth Tax log, got %d" % tax_logs)
 		return

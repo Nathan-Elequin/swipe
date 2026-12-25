@@ -95,7 +95,7 @@ func _check_paint_idempotent() -> bool:
 		"Mark a Neighbor with 4 Poison.",
 		"I Attack you for 2 Damage each time I take Attack Damage.",
 		"Defeat your enemy if you are fully Blocking them",
-		"When you Spin me, I Petrify your highest Attack item.",
+		"When you Spin me, I Freeze your highest Attack item.",
 		"Gain 2 Block. Keep.",
 		"Lose 2 HP, then Attack 4.",
 	])

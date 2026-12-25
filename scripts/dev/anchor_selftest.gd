@@ -272,7 +272,7 @@ func _contracts() -> int:
 			if int(row.get("pool", -1)) != 3 or int(row.get("tier", -1)) != 2:
 				print("  FAIL contract: pool/tier")
 				failed = 1
-			if str(row.get("ability", "")) != "When you Move, Petrify this. When this is Petrified, it Gains +3 Block.":
+			if str(row.get("ability", "")) != "When you Move, Freeze this. When this is Frozen, it Gains +3 Block.":
 				print("  FAIL contract: ability text")
 				failed = 1
 			break

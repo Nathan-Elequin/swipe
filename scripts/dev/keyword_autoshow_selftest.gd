@@ -79,12 +79,12 @@ func _check_registry_three() -> bool:
 	failed = _check("def_id_moves", UxStyle.def_id_of("Moves") == "move") or failed
 	failed = _check("def_id_movement", UxStyle.def_id_of("Movement") == "move") or failed
 	failed = _check("def_id_attack", UxStyle.def_id_of("Attack") == "attack") or failed
-	failed = _check("def_id_petrify", UxStyle.def_id_of("Petrify") == "petrify") or failed
+	failed = _check("def_id_freeze", UxStyle.def_id_of("Freeze") == "freeze") or failed
 	failed = _check(
 		"def_petrify",
-		KeywordDefs.def_of("petrify") == "Unplayable until your next Spin."
+		KeywordDefs.def_of("freeze") == "Unplayable until your next Spin."
 	) or failed
-	failed = _check("petrify_player_show", KeywordDefs.player_shows("petrify")) or failed
+	failed = _check("freeze_player_show", KeywordDefs.player_shows("freeze")) or failed
 	## Abbreviation must not become a chip label that shows ATK.
 	failed = _check("def_id_atk_blank", UxStyle.def_id_of("Atk") == "" and UxStyle.def_id_of("atk") == "") or failed
 	var painted_n: String = UxStyle.paint("Mark a Neighbor with 4 Poison.")
@@ -339,17 +339,17 @@ func _check_plate_stack_and_input() -> bool:
 		"Gargoyle",
 		"",
 		"",
-		UxStyle.paint("When you Spin me, I Petrify your highest Attack item."),
+		UxStyle.paint("When you Spin me, I Freeze your highest Attack item."),
 		"",
 		null,
 		"monster",
 		"gargoyle",
-		{"hp_n": "4", "atk_n": "5", "call_chip": "Petrify"}
+		{"hp_n": "4", "atk_n": "5", "call_chip": "Freeze"}
 	)
 	await process_frame
 	await process_frame
 	var gids: Array = stack.call("current_ids") if stack != null else []
-	failed = _check("gargoyle_stack_petrify", gids.has("petrify")) or failed
+	failed = _check("gargoyle_stack_freeze", gids.has("freeze")) or failed
 	## Call name alone (no Petrify in the sentence) still stacks the tooltip.
 	plate.show_rule(
 		"Gargoyle",
@@ -360,12 +360,12 @@ func _check_plate_stack_and_input() -> bool:
 		null,
 		"monster",
 		"gargoyle",
-		{"hp_n": "4", "atk_n": "5", "call_chip": "Petrify"}
+		{"hp_n": "4", "atk_n": "5", "call_chip": "Freeze"}
 	)
 	await process_frame
 	await process_frame
 	var gids_chip: Array = stack.call("current_ids") if stack != null else []
-	failed = _check("gargoyle_call_chip_petrify", gids_chip.has("petrify")) or failed
+	failed = _check("gargoyle_call_chip_freeze", gids_chip.has("freeze")) or failed
 	var mm := InputEventMouseMotion.new()
 	mm.position = plate.get_global_rect().get_center()
 	mm.global_position = mm.position

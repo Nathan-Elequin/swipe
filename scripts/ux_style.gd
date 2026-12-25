@@ -285,7 +285,7 @@ const CHIP_BG_ALPHA := "40"
 ## Same color the wheel uses for a monster's call name (the subtitle under the name).
 static func call_color(special_id: String) -> Color:
 	match special_id:
-		"item_atk", "two_items", "gift", "eat_item", "petrify", "petrify_gaze", "no_keep", "item_swings", "hunter_mark", "bear_trap", "wickrise", "fair_trade", "gift_shield", "gift_bounty", "insure", "triple_threat", "hunger_pains", "dance_swap", "hatch", "rebirth", "adaptation", "fairy_dust", "fairy_bottle", "cats_eye", "toxic_skin", "rust", "decay":
+		"item_atk", "two_items", "gift", "eat_item", "petrify", "petrify_gaze", "freeze", "freeze_gaze", "no_keep", "item_swings", "hunter_mark", "bear_trap", "wickrise", "fair_trade", "gift_shield", "gift_bounty", "insure", "triple_threat", "hunger_pains", "dance_swap", "hatch", "rebirth", "adaptation", "fairy_dust", "fairy_bottle", "cats_eye", "toxic_skin", "rust", "decay":
 			return GOLD
 		"no_atk_dmg", "double_hit", "self_deconstruct", "atk_spin", "copy_atk", "buff_atk", "pierce", "thorns", "queen_hits", "interrupt", "even_twice", "left_atk", "pass_right", "coward", "blood_thresh", "conductive", "winded", "hungry_heads":
 			return CALL_ATK
@@ -1194,7 +1194,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low == "gaze" or low == "gazed" or low.begins_with("gaze"):
 		return gold
-	if low.begins_with("petrif"):
+	if low.begins_with("petrif") or low.begins_with("freez") or low == "frozen" or low.begins_with("thaw"):
 		return gold
 	if low == "freeze" or low == "freezes" or low == "frozen" or low.begins_with("freeze"):
 		return gold

@@ -43,7 +43,7 @@ func _combat_juice(cues: Dictionary) -> void:
 		"heal.gain",
 		"blk.gain",
 		"status.poison",
-		"status.petrify",
+		"status.freeze",
 		"mon.lunge",
 		"mon.commander_flee",
 		"hand.gain",

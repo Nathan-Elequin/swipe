@@ -22,7 +22,7 @@ const FAMILIES := {
 	"grow": {"label": "Attack or HP changes", "color": Color("f0a0b0"), "icon": "trending", "motion": "swell", "sound": "mon.vampire_grow"},
 	"heal": {"label": "Heals", "color": Color("8dcb8d"), "icon": "heart", "motion": "rise", "sound": "heal.gain"},
 	"poison": {"label": "Poison", "color": Color("7ecf6a"), "icon": "droplet", "motion": "wobble", "sound": "status.poison"},
-	"stone": {"label": "Turns items to stone", "color": Color("f0e6d8"), "icon": "mountain", "motion": "thud", "sound": "status.petrify"},
+	"stone": {"label": "Freezes items", "color": Color("7ec8e8"), "icon": "mountain", "motion": "thud", "sound": "status.freeze"},
 	"fire": {"label": "Fire", "color": Color("ff7a28"), "icon": "fire", "motion": "flicker", "sound": "item.use.napalm"},
 	"flee": {"label": "Runs away", "color": Color("a8c8e8"), "icon": "footprints", "motion": "dash", "sound": "mon.commander_flee"},
 	"give": {"label": "Gives you an item", "color": Color("e8c36a"), "icon": "layers", "motion": "drop", "sound": "hand.gain"},
@@ -63,8 +63,8 @@ const MONSTER_FAMILY := {
 	# poison: Poison is handed out
 	"plague_doctor": "poison", "poison_frog": "poison", "fungal_colony": "poison",
 	"glass_asp": "poison", "scorpion": "poison", "speed_demon": "poison",
-	# stone: your items are Petrified / Frozen
-	"gargoyle": "stone", "basilisk": "stone", "junkie": "stone", "ice_queen": "stone",
+	# stone family = Freeze (icy cyan; sound status.freeze). Id kept for mid-fight snapshots.
+	"gargoyle": "stone", "basilisk": "stone", "junkie": "stone", "ice_queen": "stone", "oligarch": "stone",
 	"crystal_warden": "stone",
 	# fire: the fire creatures
 	"dragon": "fire", "phoenix": "fire",
@@ -75,7 +75,7 @@ const MONSTER_FAMILY := {
 	"mimic": "give", "gelatinous_cube": "give", "cultist": "give", "bounty_hunter": "give",
 	"juggernaut": "give", "lurker": "give", "rust_bucket": "give",
 	# take: an item leaves your hand
-	"beggar": "take", "almighty_worm": "take", "oligarch": "take",
+	"beggar": "take", "almighty_worm": "take",
 	# change: an item in your hand becomes something else
 	"merchant": "change", "magicat": "change", "zombie": "change",
 	# shield: changes how hits land on it

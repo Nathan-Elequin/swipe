@@ -1650,8 +1650,8 @@
 			"cat": "Cues",
 			"draft": true,
 			"key": "next_spin.forced",
-			"text": "{name} petrifies lower-rarity items",
-			"where": "Next Spin strip: Oligarch will Petrify lower-rarity items"
+			"text": "{name} freezes lower-rarity items",
+			"where": "Next Spin strip: Oligarch will Freeze lower-rarity items"
 		},
 		{
 			"cat": "Cues",
@@ -3351,9 +3351,16 @@
 		{
 			"cat": "Combat",
 			"draft": true,
+			"key": "log.frozen",
+			"text": "That item is Frozen.",
+			"where": "Fight log line. Clicked a Frozen item"
+		},
+		{
+			"cat": "Combat",
+			"draft": true,
 			"key": "log.petrified",
-			"text": "That item is Petrified.",
-			"where": "Fight log line. Clicked a Petrified item"
+			"text": "That item is Frozen.",
+			"where": "Fight log line. Clicked a Frozen item (alias of log.frozen)"
 		},
 		{
 			"cat": "Combat",
@@ -11398,7 +11405,6 @@
 			"text": "No new threats.",
 			"where": "Unlock 2-panel when this notch has no monsters"
 		},
-
 		{
 			"key": "defeat.feedback.bug",
 			"text": "Report bug",

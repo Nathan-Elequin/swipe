@@ -2665,7 +2665,7 @@
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Click during a fight. If you hold no playable items that Attack, Defeat them. Chakram counts while its Attack half is live. Petrified and spent items do not count. This card is not an Attack item. Unplayable if any other playable card in hand deals Attack. Used up when it works. Counts as an item use. Gargoyle cannot be Defeated.",
+			"defined": "Click during a fight. If you hold no playable items that Attack, Defeat them. Chakram counts while its Attack half is live. Frozen and spent items do not count. This card is not an Attack item. Unplayable if any other playable card in hand deals Attack. Used up when it works. Counts as an item use. Gargoyle cannot be Defeated.",
 			"exceptions": "Holding only this works. Echo copying an Attack item counts as an Attack item. Shield alone is enough.",
 			"explainer": "No playable Attack items → Defeat",
 			"flags": {
@@ -2673,7 +2673,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. If you hold no playable items that Attack, Defeat them. Chakram counts while its Attack half is live. Petrified and spent items do not count. This card is not an Attack item. Unplayable if any other playable card in hand deals Attack. Used up when it works. Counts as an item use. Gargoyle cannot be Defeated.",
+			"flow": "Click during a fight. If you hold no playable items that Attack, Defeat them. Chakram counts while its Attack half is live. Frozen and spent items do not count. This card is not an Attack item. Unplayable if any other playable card in hand deals Attack. Used up when it works. Counts as an item use. Gargoyle cannot be Defeated.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "last_match",
@@ -2773,7 +2773,7 @@
 			"card_color": "chaos",
 			"count": 1,
 			"defined": "Click during a fight, then click other items in your hand. If you hold only one other item, reroll that one. If you hold two or more, pick two. Each becomes a random item of that item's tier, with the same motion as Adventure Mode starter upgrades. This card cannot target itself. Unplayable if this is the only item in your hand. Used up. Counts as an item use.",
-			"exceptions": "Does not deal Attack. Gargoyle petrify does not pick this. Cube feed is not this.",
+			"exceptions": "Does not deal Attack. Gargoyle freeze does not pick this. Cube feed is not this.",
 			"explainer": "Swap 1–2 Items",
 			"flags": {
 				"art": true,
@@ -2794,7 +2794,7 @@
 			"log_hint": "Swap 1 or 2 other items",
 			"mode_pool": "all",
 			"name": "Chaos Stone",
-			"notes": "Does not deal Attack. Gargoyle petrify does not pick this. Cube feed is not this.",
+			"notes": "Does not deal Attack. Gargoyle freeze does not pick this. Cube feed is not this.",
 			"ops": {
 				"kind": "chaos_reroll"
 			},
@@ -2999,7 +2999,7 @@
 			"card_color": "utility",
 			"count": 1,
 			"defined": "Click at Ready or during a fight. Three pills: Highest Attack, Lowest Attack, Off. Highest or Lowest arms this copy. Off clears the arm. Attack numbers are read at Spin after formulas. Ties pick at random among those Attack values. The next Spin (button, auto-spin after a fight, Smoke Bomb, Commander flee, Wick, Vampire shuffle) lands on that monster, then this copy is discarded. Tutorial scripted landings ignore it and do not discard it. Two copies: the most recently set Highest or Lowest wins; copies armed that way are discarded; the other mode stays. Quiet Bell does not turn this off. Not in the tutorial kit.",
-			"exceptions": "Bucket 4. Count 1. No Attack. Petrified still steers if already armed.",
+			"exceptions": "Bucket 4. Count 1. No Attack. Frozen still steers if already armed.",
 			"explainer": "HIGH or LOW or Off",
 			"flags": {
 				"art": true,
@@ -3034,7 +3034,7 @@
 			"log_hint": "Steer the next Spin",
 			"mode_pool": "adventure",
 			"name": "Danger Magnet",
-			"notes": "Bucket 4. Count 1. No Attack. Petrified still steers if already armed.",
+			"notes": "Bucket 4. Count 1. No Attack. Frozen still steers if already armed.",
 			"ops": {
 				"kind": "magnet",
 				"options": [
@@ -3424,22 +3424,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "When you Move, Petrify this. When this is Petrified, it Gains +3 Block.",
+			"ability": "When you Move, Freeze this. When this is Frozen, it Gains +3 Block.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Each wheel Move while this is in your hand Petrifies it. Turning Petrified Gains +3 Block, once per Spin: a second Move while it is already Petrified adds nothing. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin. Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
-			"exceptions": "2026-12-16 Nathan locked. Uncommon / tier 2 / Pool 3 Ashen Crypt / Defense. Traits: Petrify, Pierce (Pierce is a design tag only; no Pierce mechanic). Art pack lands later in /cursor/stores/bot/anchor-art/; placeholder until then.",
-			"explainer": "(+3 Block) stored each Move; Petrify until next Spin. Click to gain it.",
+			"defined": "Each wheel Move while this is in your hand Freezes it. Turning Frozen Gains +3 Block, once per Spin: a second Move while it is already Frozen adds nothing. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Frozen it is Unplayable until your next Spin. Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
+			"exceptions": "2026-12-16 Nathan locked. Uncommon / tier 2 / Pool 3 Ashen Crypt / Defense. Traits: Freeze, Pierce (Pierce is a design tag only; no Pierce mechanic). Art pack lands later in /cursor/stores/bot/anchor-art/; placeholder until then.",
+			"explainer": "(+3 Block) stored each Move; Freeze until next Spin. Click to gain it.",
 			"flags": {
 				"art": false,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Each wheel Move while this is in your hand Petrifies it. Turning Petrified Gains +3 Block, once per Spin: a second Move while it is already Petrified adds nothing. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Petrified it is Unplayable until your next Spin. Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
+			"flow": "Each wheel Move while this is in your hand Freezes it. Turning Frozen Gains +3 Block, once per Spin: a second Move while it is already Frozen adds nothing. Move means each _shift_facing step: arrow Moves, Shuriken, Swift Sneaks, Hook, Imp. Spin and Flee are not Moves. While Frozen it is Unplayable until your next Spin. Click the card to gain the stored Block and discard it. Starts at 0 (greyed / unusable). Stored Block carries between fights in the same dungeon and clears when the next dungeon starts.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "anchor",
@@ -3465,10 +3465,10 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "+3 Block stored each Move; Petrify",
+			"log_hint": "+3 Block stored each Move; Freeze",
 			"mode_pool": "all",
 			"name": "Anchor",
-			"notes": "2026-12-16 Nathan locked. Uncommon / tier 2 / Pool 3 Ashen Crypt / Defense. Traits: Petrify, Pierce (Pierce is a design tag only; no Pierce mechanic). Art pack lands later in /cursor/stores/bot/anchor-art/; placeholder until then.",
+			"notes": "2026-12-16 Nathan locked. Uncommon / tier 2 / Pool 3 Ashen Crypt / Defense. Traits: Freeze, Pierce (Pierce is a design tag only; no Pierce mechanic). Art pack lands later in /cursor/stores/bot/anchor-art/; placeholder until then.",
 			"ops": {
 				"kind": "anchor"
 			},
@@ -4152,7 +4152,7 @@
 			"call_name": "",
 			"card_color": "",
 			"count": 1,
-			"defined": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Petrified items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
+			"defined": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
 			"exceptions": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
 			"explainer": "(BLK 3 if no playable Block Items) (Attack 3 if no playable Attack Items)",
 			"flags": {
@@ -4160,7 +4160,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Petrified items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
+			"flow": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "chakram",
@@ -4274,7 +4274,7 @@
 			"call_name": "",
 			"card_color": "utility",
 			"count": 1,
-			"defined": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, petrified, grown Marbles, filled Bag of Holding, curses). That Item is Discarded (Recycler ticks; Knucklers and Echo see it the same way as any other Discard). Then create a Marble at 0 in your hotbar. Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Discard, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding is Discarded like any other Discard of that bag — no special Sling release path.",
+			"defined": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, frozen, grown Marbles, filled Bag of Holding, curses). That Item is Discarded (Recycler ticks; Knucklers and Echo see it the same way as any other Discard). Then create a Marble at 0 in your hotbar. Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Discard, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding is Discarded like any other Discard of that bag — no special Sling release path.",
 			"exceptions": "Tier 1. Leather sling. Pool 4. Creates a 0 Marble via Discard + Gain. Works on curse cards. Nathan ruling 2026-12-12: Discard + Marble (no morph).",
 			"explainer": "(Discard an Item → Marble 0), then Draw 1",
 			"flags": {
@@ -4282,7 +4282,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, petrified, grown Marbles, filled Bag of Holding, curses). That Item is Discarded (Recycler ticks; Knucklers and Echo see it the same way as any other Discard). Then create a Marble at 0 in your hotbar. Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Discard, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding is Discarded like any other Discard of that bag — no special Sling release path.",
+			"flow": "Click during a fight, then click a different Item in your hand (Keep, Smoke Bomb, tokens, frozen, grown Marbles, filled Bag of Holding, curses). That Item is Discarded (Recycler ticks; Knucklers and Echo see it the same way as any other Discard). Then create a Marble at 0 in your hotbar. Sling is used up. Then Draw 1 Item (same as Catapult). If the hand is full, the new Item lands and you click one card to throw away. Click Sling again to cancel: Sling stays, no Discard, no Marble, no draw. Sling itself is not a legal second click. A filled Bag of Holding is Discarded like any other Discard of that bag — no special Sling release path.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "sling",
@@ -4741,7 +4741,7 @@
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Unplayable. You never click this. On Spin, each unspent non-petrified copy Poisons one random living Enemy equal to missing HP, plays the item slash portrait, and stays. At full HP it does not fire. If no living Enemy is on the wheel, this waits. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
+			"flow": "Unplayable. You never click this. On Spin, each unspent non-frozen copy Poisons one random living Enemy equal to missing HP, plays the item slash portrait, and stays. At full HP it does not fire. If no living Enemy is on the wheel, this waits. At soup it pays 1 pip like Keep; the player never sees Keep on this card.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "venom_veins",
@@ -5095,7 +5095,7 @@
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Petrified. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
+			"defined": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Frozen. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
 			"exceptions": "Pool 2 Crystal Cavern. Uncommon tier 2 Defense. Traits Keep, Block. Hotbar shows live Block number. Placeholder art until Pixel delivers. Locked Nathan 2026-12-16.",
 			"explainer": "Starts at 4 Block. Keep and −1 each use. Discard if you lose HP.",
 			"flags": {
@@ -5103,7 +5103,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Petrified. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
+			"flow": "Click during a fight. Gain this copy's current Block (starts at 4), Keep it (unconditional keep_after, like Breastplate Keep but always), then reduce its Block by 1. When the number reaches 0 after a use, Discard it via the real Discard path (_discard_from_hand / _toss_item keep=false) so Echo, Knucklers, and Recycler see it. Any real HP loss while this copy is in hand (leftover after Block, Pierce, _bleed self-costs, player Poison ticks, Lifelink down) Discards every Pain Mail in hand immediately through _note_hp_lost, even if spent/Kept this fight or Frozen. Full Block soak (0 HP lost) does not Discard. Toll setting HP to 0 also Discards. Same action that Uses it and loses HP: grant Block first, then Discard. Number resets to 4 at each new Dungeon (_prep_next_dungeon) if still owned. Undo uses existing snapshots.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "pain_mail",
@@ -5281,7 +5281,7 @@
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Click during a fight, then click 1 to 3 other hotbar cards (tokens, curses, Smoke, Keep, petrified all legal), then Continue. Grey with no other card. Each is a real Discard. Gain 3 Block per Discard in one Block gain. Used up. One item use. Echo opens a new pick. Oligarch starts the pick; you cannot cancel.",
+			"defined": "Click during a fight, then click 1 to 3 other hotbar cards (tokens, curses, Smoke, Keep, frozen all legal), then Continue. Grey with no other card. Each is a real Discard. Gain 3 Block per Discard in one Block gain. Used up. One item use. Echo opens a new pick. Oligarch starts the pick; you cannot cancel.",
 			"exceptions": "Pool 5 T1 Block. Art: dented wire bin.",
 			"explainer": "Discard up to 3 → (BLK 3) each",
 			"flags": {
@@ -5289,7 +5289,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight, then click 1 to 3 other hotbar cards (tokens, curses, Smoke, Keep, petrified all legal), then Continue. Grey with no other card. Each is a real Discard. Gain 3 Block per Discard in one Block gain. Used up. One item use. Echo opens a new pick. Oligarch starts the pick; you cannot cancel.",
+			"flow": "Click during a fight, then click 1 to 3 other hotbar cards (tokens, curses, Smoke, Keep, frozen all legal), then Continue. Grey with no other card. Each is a real Discard. Gain 3 Block per Discard in one Block gain. Used up. One item use. Echo opens a new pick. Oligarch starts the pick; you cannot cancel.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "wastebasket",
@@ -6256,15 +6256,16 @@
 		"enemy_attacks": "Sheet: always, no exceptions among monsters. Items can prevent the attack by killing/defeating first (not by blocking).",
 		"exhaustion": "Gain 1 Move, Lose 2 HP, and Keep this",
 		"flee": "If you are facing them, Spin the wheel at random.",
-		"gaze": "Marks up to three Items. Using one Petrifies the others while the Basilisk remains.",
+		"gaze": "Marks up to three Items. Using one Freezes the others while the Basilisk remains.",
 		"hex": "Unplayable. −1 each Spin. At 0, Defeat the landed enemy.",
 		"junkie": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
 		"keep": "This item stays in your hand after you use it.",
 		"kill": "Reduce HP to 0 with ATK damage.",
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
-		"petrify": "Makes an Item Unplayable until its source ends.",
 		"spin": "The wheel lands on a random living monster.",
-		"toll": "Unplayable. −1 on each Item Use. At 0, you Die."
+		"toll": "Unplayable. −1 on each Item Use. At 0, you Die.",
+		"freeze": "Makes an Item Frozen (Unplayable) until its source ends.",
+		"petrify": "Makes an Item Frozen (Unplayable) until its source ends."
 	},
 	"monsters": [
 		{
@@ -7864,19 +7865,19 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Spin me, I Petrify your highest Attack item.",
+			"ability": "When you Spin me, I Freeze your highest Attack item.",
 			"atk": {
 				"base": 5
 			},
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Petrify",
+			"call_name": "Freeze",
 			"card_color": "auto",
 			"count": 1,
 			"defined": "After spin numbers, the highest Attack item in hand becomes Unplayable until the next Spin. Tie is random. No Attack items: nothing. Longbow and Spiked Shield count. Boot and Poison Flask do not. Smoke is a new Spin, so it clears. Attack still works. Cannot be Defeated unless Quiet Bell has silenced me.",
-			"exceptions": "Petrify tooltip: Unplayable until your next Spin.",
-			"explainer": "Petrify highest Attack",
+			"exceptions": "Freeze tooltip: Unplayable until your next Spin.",
+			"explainer": "Freeze highest Attack",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -7912,10 +7913,10 @@
 				"log_hint",
 				"review_note"
 			],
-			"log_hint": "Petrifies your best Attack",
+			"log_hint": "Freezes your best Attack",
 			"mode_pool": "all",
 			"name": "Gargoyle",
-			"notes": "Petrify tooltip: Unplayable until your next Spin.",
+			"notes": "Freeze tooltip: Unplayable until your next Spin.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
@@ -8235,7 +8236,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Petrified until I am Defeated.",
+			"ability": "When I Enter, I Gaze at 3 of your Items. As soon as you Use 1, the other 2 are Frozen until I am Defeated.",
 			"atk": {
 				"base": 5
 			},
@@ -8245,15 +8246,15 @@
 			"call_name": "Stone Gaze",
 			"card_color": "",
 			"count": 1,
-			"defined": "When I enter, Gaze up to 3 random items in the hand (Keep, Smoke, curses, tokens). Prefer unmarked items so two Basilisks can mark six. Short hand: Gaze however many you have. Gaze hover: when one Item with Gaze is used, all others are Petrified until the Basilisk is Defeated. Using one Gazed item (your click or Oligarch) Petrifies every other Gazed item, unique stone with Basilisk icon and tooltip Petrified while the Basilisk remains. Echo Bell that is not Gazed copies the item's effect and does not count as Using the Gazed card. Hovering one Gazed item warns on the others. Freed on Defeat/slay and Polymorph. Flee does not free. Catapult does not free; when that Basilisk comes back off the Dungeon Deck, Defeat or Polymorph it to free its marks. Quiet Bell on enter: no Gaze. 6 HP / 5 Attack.",
-			"exceptions": "Bucket 7. Same sprite. Gaze aura on 3. Warning glow on the other Gazed items while hovering one. Basilisk-icon petrify. Catapult does not free.",
-			"explainer": "Enter: Gaze 3 items. Use 1: the other Gazed items Petrify until Basilisk is Defeated",
+			"defined": "When I enter, Gaze up to 3 random items in the hand (Keep, Smoke, curses, tokens). Prefer unmarked items so two Basilisks can mark six. Short hand: Gaze however many you have. Gaze hover: when one Item with Gaze is used, all others are Frozen until the Basilisk is Defeated. Using one Gazed item (your click or Oligarch) Freezes every other Gazed item, unique stone with Basilisk icon and tooltip Frozen while the Basilisk remains. Echo Bell that is not Gazed copies the item's effect and does not count as Using the Gazed card. Hovering one Gazed item warns on the others. Freed on Defeat/slay and Polymorph. Flee does not free. Catapult does not free; when that Basilisk comes back off the Dungeon Deck, Defeat or Polymorph it to free its marks. Quiet Bell on enter: no Gaze. 6 HP / 5 Attack.",
+			"exceptions": "Bucket 7. Same sprite. Gaze aura on 3. Warning glow on the other Gazed items while hovering one. Basilisk-icon freeze. Catapult does not free.",
+			"explainer": "Enter: Gaze 3 items. Use 1: the other Gazed items Freeze until Basilisk is Defeated",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When I enter, Gaze up to 3 random items in the hand (Keep, Smoke, curses, tokens). Prefer unmarked items so two Basilisks can mark six. Short hand: Gaze however many you have. Gaze hover: when one Item with Gaze is used, all others are Petrified until the Basilisk is Defeated. Using one Gazed item (your click or Oligarch) Petrifies every other Gazed item, unique stone with Basilisk icon and tooltip Petrified while the Basilisk remains. Echo Bell that is not Gazed copies the item's effect and does not count as Using the Gazed card. Hovering one Gazed item warns on the others. Freed on Defeat/slay and Polymorph. Flee does not free. Catapult does not free; when that Basilisk comes back off the Dungeon Deck, Defeat or Polymorph it to free its marks. Quiet Bell on enter: no Gaze. 6 HP / 5 Attack.",
+			"flow": "When I enter, Gaze up to 3 random items in the hand (Keep, Smoke, curses, tokens). Prefer unmarked items so two Basilisks can mark six. Short hand: Gaze however many you have. Gaze hover: when one Item with Gaze is used, all others are Frozen until the Basilisk is Defeated. Using one Gazed item (your click or Oligarch) Freezes every other Gazed item, unique stone with Basilisk icon and tooltip Frozen while the Basilisk remains. Echo Bell that is not Gazed copies the item's effect and does not count as Using the Gazed card. Hovering one Gazed item warns on the others. Freed on Defeat/slay and Polymorph. Flee does not free. Catapult does not free; when that Basilisk comes back off the Dungeon Deck, Defeat or Polymorph it to free its marks. Quiet Bell on enter: no Gaze. 6 HP / 5 Attack.",
 			"hp": {
 				"base": 6
 			},
@@ -8281,10 +8282,10 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Enter: Gaze 3. Use 1: other 2 Petrify until Basilisk is Defeated",
+			"log_hint": "Enter: Gaze 3. Use 1: other 2 Freeze until Basilisk is Defeated",
 			"mode_pool": "all",
 			"name": "Basilisk",
-			"notes": "Bucket 7. Same sprite. Gaze aura on 3. Warning glow on the other Gazed items while hovering one. Basilisk-icon petrify. Catapult does not free.",
+			"notes": "Bucket 7. Same sprite. Gaze aura on 3. Warning glow on the other Gazed items while hovering one. Basilisk-icon freeze. Catapult does not free.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
@@ -8371,7 +8372,7 @@
 			"call_name": "Finders Keepers",
 			"card_color": "",
 			"count": 1,
-			"defined": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, petrified cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
+			"defined": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, frozen cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
 			"exceptions": "Keep does not save the item. Curses and unplayable items can be marked. A Decay link on the discarded item does not also discard the partner.",
 			"explainer": "Marks a random item. When you Spin me, that item is discarded.",
 			"flags": {
@@ -8379,7 +8380,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, petrified cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
+			"flow": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, frozen cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
 			"hp": {
 				"base": 2
 			},
@@ -9051,7 +9052,7 @@
 			"card_color": "",
 			"count": 1,
 			"defined": "SP-30 (2026-10-30). On every real Spin (Smoke, Flee, auto-spin, landing — not Grappling Hook or Damsel) while I live unsilenced: after player Poison and the landed monster's Poison pay, you Gain 1 Poison and every living monster Gains 1 Poison, including me. Amounts add. Two of me each give +1. The new 1s do not pay on this Spin. Quiet Bell turns this off. No freeze. No Heal.",
-			"exceptions": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
+			"exceptions": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. Attack 1.",
 			"explainer": "On Spin: you and every monster Gain 1 Poison",
 			"flags": {
 				"art": true,
@@ -9089,7 +9090,7 @@
 			"log_hint": "On Spin: +1 Poison to you and every monster",
 			"mode_pool": "all",
 			"name": "Plague Doctor",
-			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
+			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. Attack 1.",
 			"ops": {},
 			"poc": false,
 			"pool": 4,
@@ -9113,7 +9114,7 @@
 			"call_name": "Bribe",
 			"card_color": "",
 			"count": 1,
-			"defined": "After Spin, overlay. Click any card in hand (Hex, Potion, Egg, Marble, petrified) to Discard it. That is not an item use. I deal my Attack to one living Neighbor at random (Pocketwatch rules: Needleback hits me). Then I Flee. No living Neighbors: Decline only, I do not Flee. Empty hand: overlay, Decline only, then a snarky line and we fight. Quiet Bell turns this off. Decline: snark, then ordinary combat.",
+			"defined": "After Spin, overlay. Click any card in hand (Hex, Potion, Egg, Marble, frozen) to Discard it. That is not an item use. I deal my Attack to one living Neighbor at random (Pocketwatch rules: Needleback hits me). Then I Flee. No living Neighbors: Decline only, I do not Flee. Empty hand: overlay, Decline only, then a snarky line and we fight. Quiet Bell turns this off. Decline: snark, then ordinary combat.",
 			"exceptions": "Bucket 6. Flee keeps the live tooltip.",
 			"explainer": "Discard an item: I Attack a Neighbor and Flee.",
 			"flags": {
@@ -9121,7 +9122,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After Spin, overlay. Click any card in hand (Hex, Potion, Egg, Marble, petrified) to Discard it. That is not an item use. I deal my Attack to one living Neighbor at random (Pocketwatch rules: Needleback hits me). Then I Flee. No living Neighbors: Decline only, I do not Flee. Empty hand: overlay, Decline only, then a snarky line and we fight. Quiet Bell turns this off. Decline: snark, then ordinary combat.",
+			"flow": "After Spin, overlay. Click any card in hand (Hex, Potion, Egg, Marble, frozen) to Discard it. That is not an item use. I deal my Attack to one living Neighbor at random (Pocketwatch rules: Needleback hits me). Then I Flee. No living Neighbors: Decline only, I do not Flee. Empty hand: overlay, Decline only, then a snarky line and we fight. Quiet Bell turns this off. Decline: snark, then ordinary combat.",
 			"hp": {
 				"base": 4
 			},
@@ -9555,7 +9556,7 @@
 			"call_name": "Hunger Pains",
 			"card_color": "",
 			"count": 1,
-			"defined": "After Spin, overlay like Hired Hand. Click any card in hand (Hex, Potion, Egg, Marble, petrified) one at a time to Discard it; that is not an item use. Each Discard: I lose 3 Attack and 3 HP, and those numbers stay on this slice for later Spins. Continue ends the overlay and you fight at the numbers left. If HP hits 0 from a Discard, I am Defeated (loot, empty seat) and combat ends. Empty hand: Continue only, then 9/9. Quiet Bell: no overlay. Grappling Hook and Damsel neighbors are not a Spin. Commander +2 still applies after the −3.",
+			"defined": "After Spin, overlay like Hired Hand. Click any card in hand (Hex, Potion, Egg, Marble, frozen) one at a time to Discard it; that is not an item use. Each Discard: I lose 3 Attack and 3 HP, and those numbers stay on this slice for later Spins. Continue ends the overlay and you fight at the numbers left. If HP hits 0 from a Discard, I am Defeated (loot, empty seat) and combat ends. Empty hand: Continue only, then 9/9. Quiet Bell: no overlay. Grappling Hook and Damsel neighbors are not a Spin. Commander +2 still applies after the −3.",
 			"exceptions": "Bucket 3. Sand worm. Overlay + Continue. Stats stay reduced.",
 			"explainer": "When you Spin me, you may Discard Items. Each sacrifice reduces my Attack and HP by 3.",
 			"flags": {
@@ -9563,7 +9564,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "After Spin, overlay like Hired Hand. Click any card in hand (Hex, Potion, Egg, Marble, petrified) one at a time to Discard it; that is not an item use. Each Discard: I lose 3 Attack and 3 HP, and those numbers stay on this slice for later Spins. Continue ends the overlay and you fight at the numbers left. If HP hits 0 from a Discard, I am Defeated (loot, empty seat) and combat ends. Empty hand: Continue only, then 9/9. Quiet Bell: no overlay. Grappling Hook and Damsel neighbors are not a Spin. Commander +2 still applies after the −3.",
+			"flow": "After Spin, overlay like Hired Hand. Click any card in hand (Hex, Potion, Egg, Marble, frozen) one at a time to Discard it; that is not an item use. Each Discard: I lose 3 Attack and 3 HP, and those numbers stay on this slice for later Spins. Continue ends the overlay and you fight at the numbers left. If HP hits 0 from a Discard, I am Defeated (loot, empty seat) and combat ends. Empty hand: Continue only, then 9/9. Quiet Bell: no overlay. Grappling Hook and Damsel neighbors are not a Spin. Commander +2 still applies after the −3.",
 			"hp": {
 				"base": 12
 			},
@@ -10320,7 +10321,7 @@
 			"call_name": "Cat's Eye",
 			"card_color": "",
 			"count": 1,
-			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Atk or Blk: unspent, not petrified, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
+			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Attack or Block: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"exceptions": "Bucket 8. Cat with celestial sparkles and a wizard hat. In-place morph. Chakram Atk/Blk pool. Unique cat's-eye marble sprite.",
 			"explainer": "When you Spin me: 1 Atk or Blk Item becomes a Marble with that number",
 			"flags": {
@@ -10328,7 +10329,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Atk or Blk: unspent, not petrified, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
+			"flow": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Attack or Block: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"hp": {
 				"base": 3
 			},
@@ -10384,7 +10385,7 @@
 			"call_name": "Rust",
 			"card_color": "",
 			"count": 1,
-			"defined": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test): Gain 1 Rust. Same overlay as Death Bell if the hand is full. Quiet Bell does not skip the Gain. Two Rust Buckets grant two Rusts. On a real Defeat (HP to 0, a Defeat item, or Block that kills it): immediately discard every Rust in the hotbar, from any source, including spent or petrified copies. Flee, Eject, and Polymorph do not count. Quiet Bell turns the Defeat discard off.",
+			"defined": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test): Gain 1 Rust. Same overlay as Death Bell if the hand is full. Quiet Bell does not skip the Gain. Two Rust Buckets grant two Rusts. On a real Defeat (HP to 0, a Defeat item, or Block that kills it): immediately discard every Rust in the hotbar, from any source, including spent or frozen copies. Flee, Eject, and Polymorph do not count. Quiet Bell turns the Defeat discard off.",
 			"exceptions": "Bucket 8 T2. D&D rust monster as a bucket. Token Rust is extra. Art missing.",
 			"explainer": "When I Enter, Gain 1 Rust. When I am Defeated, lose all Rust.",
 			"flags": {
@@ -10392,7 +10393,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test): Gain 1 Rust. Same overlay as Death Bell if the hand is full. Quiet Bell does not skip the Gain. Two Rust Buckets grant two Rusts. On a real Defeat (HP to 0, a Defeat item, or Block that kills it): immediately discard every Rust in the hotbar, from any source, including spent or petrified copies. Flee, Eject, and Polymorph do not count. Quiet Bell turns the Defeat discard off.",
+			"flow": "When this slice is added to the wheel (Place, Challenge fill, Clockwork heir, Developer Test): Gain 1 Rust. Same overlay as Death Bell if the hand is full. Quiet Bell does not skip the Gain. Two Rust Buckets grant two Rusts. On a real Defeat (HP to 0, a Defeat item, or Block that kills it): immediately discard every Rust in the hotbar, from any source, including spent or frozen copies. Flee, Eject, and Polymorph do not count. Quiet Bell turns the Defeat discard off.",
 			"hp": {
 				"base": 4
 			},
@@ -10614,7 +10615,7 @@
 			"call_name": "Stick Up",
 			"card_color": "",
 			"count": 1,
-			"defined": "On a real Spin that lands on me (paid Spin or Flee auto-spin; not Move, Grappling Hook, Damsel walks, or initial deal): if not Silenced and HP > 0, score live unspent un-petrified hotbar Attack Items via house _item_atk_score (live Sai/Spiked Shield/Chakram face; Throwing Knife = 3; per-swing for Cleaver/Fan Knives/etc; Arrow Head via _atk_with_head; Marbles and The Boulder excluded) plus Bola as Attack 3 with _atk_with_head scoped only to Stick Up. If best > 0: slash cut-in, raise current + max HP by best (grow_max + hp_locked), stack across Spins. If best <= 0: silent no-op. Silence blocks future triggers; gained HP never reverts to 4.",
+			"defined": "On a real Spin that lands on me (paid Spin or Flee auto-spin; not Move, Grappling Hook, Damsel walks, or initial deal): if not Silenced and HP > 0, score live unspent un-frozen hotbar Attack Items via house _item_atk_score (live Sai/Spiked Shield/Chakram face; Throwing Knife = 3; per-swing for Cleaver/Fan Knives/etc; Arrow Head via _atk_with_head; Marbles and The Boulder excluded) plus Bola as Attack 3 with _atk_with_head scoped only to Stick Up. If best > 0: slash cut-in, raise current + max HP by best (grow_max + hp_locked), stack across Spins. If best <= 0: silent no-op. Silence blocks future triggers; gained HP never reverts to 4.",
 			"exceptions": "Pool 3 Ashen Crypt Minion. Additive 6th Pool 3 Minion. Design traits + Spin, + Attack Item are matrix marks only. Pixel art wired 2026-12-25.",
 			"explainer": "When you Spin onto him, he gains HP equal to your strongest Attack Item. Both current and max HP go up. Silence stops later Spins; HP he already gained stays.",
 			"flags": {
@@ -10622,7 +10623,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin that lands on me (paid Spin or Flee auto-spin; not Move, Grappling Hook, Damsel walks, or initial deal): if not Silenced and HP > 0, score live unspent un-petrified hotbar Attack Items via house _item_atk_score (live Sai/Spiked Shield/Chakram face; Throwing Knife = 3; per-swing for Cleaver/Fan Knives/etc; Arrow Head via _atk_with_head; Marbles and The Boulder excluded) plus Bola as Attack 3 with _atk_with_head scoped only to Stick Up. If best > 0: slash cut-in, raise current + max HP by best (grow_max + hp_locked), stack across Spins. If best <= 0: silent no-op. Silence blocks future triggers; gained HP never reverts to 4.",
+			"flow": "On a real Spin that lands on me (paid Spin or Flee auto-spin; not Move, Grappling Hook, Damsel walks, or initial deal): if not Silenced and HP > 0, score live unspent un-frozen hotbar Attack Items via house _item_atk_score (live Sai/Spiked Shield/Chakram face; Throwing Knife = 3; per-swing for Cleaver/Fan Knives/etc; Arrow Head via _atk_with_head; Marbles and The Boulder excluded) plus Bola as Attack 3 with _atk_with_head scoped only to Stick Up. If best > 0: slash cut-in, raise current + max HP by best (grow_max + hp_locked), stack across Spins. If best <= 0: silent no-op. Silence blocks future triggers; gained HP never reverts to 4.",
 			"hp": {
 				"base": 4
 			},
@@ -10987,7 +10988,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Petrify everything but your Rarest Items.",
+			"ability": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
 			"atk": {
 				"base": 5
 			},
@@ -10997,15 +10998,15 @@
 			"call_name": "Wealth Tax",
 			"card_color": "",
 			"count": 1,
-			"defined": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not petrified, can_use), find the highest rarity tier; Petrify every unspent, not-already-petrified Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Petrify lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
+			"defined": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not frozen, can_use), find the highest rarity tier; Freeze every unspent, not-already-frozen Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Freeze lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
 			"exceptions": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
-			"explainer": "On entry: swap up to 2 Items for higher rarity. On Spin: Petrify everything but your rarest playable Items.",
+			"explainer": "On entry: swap up to 2 Items for higher rarity. On Spin: Freeze everything but your rarest playable Items.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not petrified, can_use), find the highest rarity tier; Petrify every unspent, not-already-petrified Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Petrify lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
+			"flow": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not frozen, can_use), find the highest rarity tier; Freeze every unspent, not-already-frozen Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Freeze lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
 			"hp": {
 				"base": 6
 			},
@@ -11016,7 +11017,7 @@
 			"locked_fields": [
 				"pool"
 			],
-			"log_hint": "Swaps up to 2 Items on Enter, then Petrifies lower-rarity Items On Spin",
+			"log_hint": "Swaps up to 2 Items on Enter, then Freezes lower-rarity Items On Spin",
 			"mode_pool": "all",
 			"name": "Oligarch",
 			"notes": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
@@ -11025,7 +11026,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Petrify everything but your Rarest Items.",
+			"reminder": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -11227,7 +11228,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Spin me, I Petrify all of your Attack Items.",
+			"ability": "When you Spin me, I Freeze all of your Attack Items.",
 			"atk": {
 				"base": 4
 			},
@@ -11238,15 +11239,15 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
-			"exceptions": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
-			"explainer": "Petrify all Attack Items",
+			"defined": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Freeze every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-frozen items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
+			"exceptions": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola freezes only on its damage telegraph, not its Defeat/Silence face.",
+			"explainer": "Freeze all Attack Items",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Petrify every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-petrified items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
+			"flow": "Only a real Spin onto me (Flee auto-spin counts; Move, Grappling Hook, and Damsel walks do not). Freeze every Attack Item in hand. Attack Items are cards that currently deal Attack (Spiked Shield and Chakram only while their Attack side is live). Bola counts only when it would deal damage to me; if it would Defeat me instead, leave it alone. Marbles, Da Boot, Shrapnel Gun, Defeat items, and poison/heal/block items are not Attack Items. Already-frozen items and Basilisk stones are left alone. Lasts until your next Spin. Silence stops Blizzard. Items drawn later are safe until a later Spin onto me. Undo restores via the hotbar snapshot.",
 			"hp": {
 				"base": 2
 			},
@@ -11275,17 +11276,17 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Petrifies all Attack Items",
+			"log_hint": "Freezes all Attack Items",
 			"mode_pool": "all",
 			"name": "Ice Queen",
-			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola petrifies only on its damage telegraph, not its Defeat/Silence face.",
+			"notes": "Pixel art wired 2026-12-17 (Gemini + Neon). Bola freezes only on its damage telegraph, not its Defeat/Silence face.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "When you Spin me, I Petrify all Attack Items.",
+			"reminder": "When you Spin me, I Freeze all Attack Items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "todo",
@@ -11950,7 +11951,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (petrified=true, petrify_source=crystal_warden; clears on next Spin via _clear_petrify like other Freeze/Petrify). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"defined": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (Frozen (source crystal_warden); clears on next Spin on next Spin like other Freeze/Freeze). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
 			"exceptions": "Pool 4 Cinder Forge Elite. Additive Pool 4 Elite. Pixel art wired 2026-12-25.",
 			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to permanently turn it into a Medium Shard.",
 			"flags": {
@@ -11958,7 +11959,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (petrified=true, petrify_source=crystal_warden; clears on next Spin via _clear_petrify like other Freeze/Petrify). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"flow": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (Frozen (source crystal_warden); clears on next Spin on next Spin like other Freeze/Freeze). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
 			"hp": {
 				"base": 8
 			},
@@ -11990,7 +11991,7 @@
 			"log_hint": "Spin: Freeze a random Item; click Frozen → Medium Shard",
 			"mode_pool": "all",
 			"name": "Crystal Warden",
-			"notes": "Pool 4 Cinder Forge Elite (tier 2). Locked 2026-12-25 Nathan. Freeze/Frozen player-facing (not Petrify). Pixel art pack wired. Internal state uses petrified flag.",
+			"notes": "Pool 4 Cinder Forge Elite (tier 2). Locked 2026-12-25 Nathan. Freeze/Frozen player-facing (not Freeze). Pixel art pack wired. Internal state uses frozen flag.",
 			"ops": {},
 			"pending_fields": {},
 			"poc": false,

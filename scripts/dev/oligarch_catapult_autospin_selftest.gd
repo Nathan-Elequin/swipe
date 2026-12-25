@@ -47,7 +47,7 @@ func _run() -> void:
 	failed = _check(
 		failed,
 		"oligarch on spin petrifies (no force-use)",
-		olig.find("Oligarch petrifies") >= 0
+		olig.find("Oligarch freezes") >= 0
 		and olig.find("await _use_item(") < 0
 	) or failed
 

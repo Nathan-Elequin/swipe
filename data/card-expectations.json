@@ -521,7 +521,7 @@
 		{
 			"card": "anchor",
 			"name": "0 Block stays grey / unusable",
-			"says": "When you Move, Petrify this. When this is Petrified, it Gains +3 Block.",
+			"says": "When you Move, Freeze this. When this is Frozen, it Gains +3 Block.",
 			"scene": {
 				"hand": [
 					"anchor"

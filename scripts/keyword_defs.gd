@@ -13,7 +13,7 @@ static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
 		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
-		"gaze", "petrify", "freeze", "curse", "shroud", "silence", "toll", "hex", "beggar",
+		"gaze", "freeze", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
 	])
@@ -47,8 +47,7 @@ const WORDS := {
 	"bounty": ["bounty", "bounties"],
 	"decay": ["decay", "decayed"],
 	"gaze": ["gaze", "gazes", "gazed"],
-	"petrify": ["petrify", "petrifies", "petrified"],
-	"freeze": ["freeze", "freezes", "frozen"],
+	"freeze": ["freeze", "freezes", "frozen", "thaw", "thaws", "thawed", "petrify", "petrifies", "petrified"],
 	"curse": ["curse", "curses", "cursed"],
 	"shroud": ["shroud", "shrouds", "shrouded"],
 	"silence": ["silence", "silences", "silenced"],
@@ -181,9 +180,17 @@ static func all_ids() -> PackedStringArray:
 	return ids()
 
 
+static func _resolve_id(id: String) -> String:
+	## Petrify→Freeze rename: old id still resolves for mid-fight / editor leftovers.
+	var key: String = id.strip_edges().to_lower()
+	if key == "petrify":
+		return "freeze"
+	return key
+
+
 static func title_of(id: String) -> String:
 	reload()
-	var key: String = id.strip_edges().to_lower()
+	var key: String = _resolve_id(id)
 	if _cache.has(key):
 		return str((_cache[key] as Dictionary).get("title", key.capitalize()))
 	return key.capitalize()
@@ -191,7 +198,7 @@ static func title_of(id: String) -> String:
 
 static func def_of(id: String) -> String:
 	reload()
-	var key: String = id.strip_edges().to_lower()
+	var key: String = _resolve_id(id)
 	if _cache.has(key):
 		return str((_cache[key] as Dictionary).get("body", ""))
 	return ""
@@ -199,7 +206,7 @@ static func def_of(id: String) -> String:
 
 static func entry(id: String) -> Dictionary:
 	reload()
-	var key: String = id.strip_edges().to_lower()
+	var key: String = _resolve_id(id)
 	if _cache.has(key):
 		return (_cache[key] as Dictionary).duplicate()
 	return {"title": key.capitalize(), "body": "", "player_show": true, "category": _default_category(key)}
@@ -210,7 +217,7 @@ static func _default_category(id: String) -> String:
 	match id.strip_edges().to_lower():
 		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll":
 			return "items"
-		"enter", "across", "bear_trap", "poison", "gaze", "petrify", "freeze", "shroud", "silence", \
+		"enter", "across", "bear_trap", "poison", "gaze", "freeze", "petrify", "shroud", "silence", \
 		"beggar", "marked", "eject", "any", "lifelink", "thorns", "overkill":
 			return "monsters"
 		_:
