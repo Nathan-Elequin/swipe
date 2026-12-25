@@ -2,7 +2,7 @@
 id: REQ-20261225-buckler-hotbar-face
 status: open
 priority: normal
-tip_sha: efe4f04dd
+tip_sha: 709d55c6e
 branch: playtest/latest
 created: 2026-12-25T03:25:00Z
 created_by: cursor-cloud
