@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch4
-status: done
+status: needs_fix
 priority: high
 branch: cursor/dec24-visual-audit-batch4-9fa1
 created: 2026-12-25T06:00:00Z
@@ -45,3 +45,14 @@ Cloud fix for Cherry F5 screens 06, 10, 20-Net, 23, 24, 27, 28: Grandpa's Will L
 ## Outbox path
 
 `playtest/repot/outbox/REQ-20261225-dec24-visual-audit-batch4/`
+
+## Re-shoot notes (Dec 25 review)
+
+Re-shoot (godot-mcp, real player path):
+
+- `07` — defeat screen Fight log: verify `"Fight log"` is completely clear of the top-left Playtest Goal ring after the layout fix (prior crop read `"ht log"`).
+- `01` — Will Ledger (study locked / not opened).
+- `02` — Net draft (Pick-2 never offered Net).
+- `03` — Trophy Wall boss skull mounts (prior shot showed Commons page, not boss mounts).
+- `04` — Rest Area portal rim + carved boss mounts.
+- `06` — victory postcard (Items home tiles).

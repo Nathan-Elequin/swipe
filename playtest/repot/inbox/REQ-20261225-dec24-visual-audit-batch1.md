@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch1
-status: done
+status: needs_fix
 priority: high
 branch: cursor/dec24-visual-audit-batch1-31e5
 created: 2026-12-25T06:00:00Z
@@ -44,3 +44,10 @@ Cloud fix for Cherry F5 screens 17–21 + Nathan's combat screenshot: stacked du
 ## Outbox path
 
 `playtest/repot/outbox/REQ-20261225-dec24-visual-audit-batch1/`
+
+## Re-shoot notes (Dec 25 review)
+
+Re-shoot missing/unproven only (godot-mcp, real player path):
+
+- `03` — Chakram overflow: prior run never got Chakram in the Pick-2 offer.
+- `06` — wheel hover inspect: hover never raised a single inspect plate.

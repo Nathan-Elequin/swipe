@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-visual-audit-batch2-overlays
-status: done
+status: needs_fix
 priority: high
 branch: cursor/visual-audit-batch2-overlays-fcbb
 tip_sha: c3a278d5a
@@ -43,3 +43,12 @@ Cloud fix for screens 05, 11, 13–16: solid Will/Melodeon plates + scrims, cent
 ## Outbox path
 
 `playtest/repot/outbox/REQ-20261225-visual-audit-batch2-overlays/`
+
+## Re-shoot notes (Dec 25 review)
+
+Re-shoot missing/unproven only (godot-mcp, real player path):
+
+- `05` — Grandpa's Will opaque: study was locked; folio never opened.
+- `11` — Melodeon: radio opened map instead of the jukebox.
+
+Shots `13`, `15`, `16` passed Pixel review. Shot `14` pause centering passed; title copy "Settings" is a Spin copy question; carved-pause styling is tracked separately in `REQ-20261224-carved-pause-menu.md`.

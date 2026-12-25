@@ -11,7 +11,14 @@ const PLAYER_COPY := preload("res://scripts/player_copy.gd")
 const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 
 const PANEL_W := 470.0
-const MARGIN := 28.0
+## Clear of the top-left Playtest Goal ring (16 margin + 78 ring + 12 gap).
+## Keep in sync with scripts/playtest_goal_icon.gd and scripts/ui/biome_chain.gd.
+const GOAL_CLEAR_LEFT := 106.0
+const MARGIN_TOP := 16.0
+const MARGIN_EDGE := 28.0
+const BTN_W := 160.0
+const BTN_H := 40.0
+const PANEL_GAP := 12.0
 const MAX_ROWS := 120
 
 var _btn: Button
@@ -118,13 +125,13 @@ func _build() -> void:
 				psb.texture_margin_bottom = 10
 				psb.content_margin_top = 4
 				psb.content_margin_bottom = 6
-	## Top-left so the compact Defeated-by stamp keeps the top-right corner.
+	## Right of the Playtest Goal ring; Defeated-by stamp keeps the top-right corner.
 	_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_btn.grow_horizontal = Control.GROW_DIRECTION_END
-	_btn.offset_left = MARGIN
-	_btn.offset_right = MARGIN + 160.0
-	_btn.offset_top = MARGIN
-	_btn.offset_bottom = MARGIN + 40.0
+	_btn.offset_left = GOAL_CLEAR_LEFT
+	_btn.offset_right = GOAL_CLEAR_LEFT + BTN_W
+	_btn.offset_top = MARGIN_TOP
+	_btn.offset_bottom = MARGIN_TOP + BTN_H
 	_btn.pressed.connect(toggle)
 	add_child(_btn)
 
@@ -157,10 +164,10 @@ func _build() -> void:
 		_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_END
-	_panel.offset_left = MARGIN
-	_panel.offset_right = MARGIN + PANEL_W
-	_panel.offset_top = MARGIN + 52.0
-	_panel.offset_bottom = -MARGIN
+	_panel.offset_left = GOAL_CLEAR_LEFT
+	_panel.offset_right = GOAL_CLEAR_LEFT + PANEL_W
+	_panel.offset_top = MARGIN_TOP + BTN_H + PANEL_GAP
+	_panel.offset_bottom = -MARGIN_EDGE
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.visible = false
 	add_child(_panel)

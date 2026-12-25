@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch3
-status: done
+status: needs_fix
 priority: high
 branch: cursor/dec24-visual-audit-batch3-37fc
 base: playtest/latest
@@ -43,3 +43,11 @@ Cloud fix for Cherry F5 screens 02, 08, 09, 12, 25, 26. Cloud agent cannot F5 �
 ## Outbox path
 
 `playtest/repot/outbox/REQ-20261225-dec24-visual-audit-batch3/`
+
+## Re-shoot notes (Dec 25 review)
+
+Re-shoot missing/unproven only (godot-mcp, real player path):
+
+- `02` — Portal Ignition (biome unlock cinemascope).
+- `04` — Co-Designer workshop room (shelves + plaques).
+- `05`–`06` — Journal Items (Abacus / keyword strip) and Journal Monsters (bottom row).
