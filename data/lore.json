@@ -1258,6 +1258,12 @@
 			"name_ref": "Ice Queen",
 			"status": "live",
 			"words": 48.0
+		},
+		"fairweather": {
+			"entry": "Cheerful one moment and wretched the next. Every turn of the wheel fattens her, and every drop of my blood thins her again. I have learned not to bleed near her if I can help it, which is advice I give myself about nearly everything.",
+			"name_ref": "Fairweather",
+			"status": "live",
+			"words": 52.0
 		}
 	},
 	"status": "DRAFT for Nathan (Jam-reviewed 2026-10-17)",

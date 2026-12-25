@@ -388,6 +388,7 @@ const MONSTER_SPECIAL := {
 	"admirer": {"id": "devoted"},
 	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
+	"fairweather": {"id": "fairweather"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1554,6 +1555,7 @@ func _load_textures() -> void:
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
+		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -11000,6 +11002,8 @@ func _make_monster(id: String) -> Dictionary:
 		"snitch_bonus": 0,
 		"scaredcrow_bonus": 0,
 		"wallflower_bonus": 0,
+		"fairweather_bonus": 0,
+		"fairweather_hp_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
 		"admirer_bonus": 0,
@@ -11211,9 +11215,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust
 					s["hp"] = int(s["hp"]) + dust
 				var growth_q: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_q += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-				if growth_q > 0:
-					s["hp_max"] = int(s["hp_max"]) + growth_q
+				growth_q += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+				if growth_q != 0:
+					s["hp_max"] = maxi(0, int(s["hp_max"]) + growth_q)
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre)
 			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
 		if not bool(s.get("atk_locked", false)):
@@ -11248,9 +11252,9 @@ func _apply_formulas_to(s: Dictionary) -> void:
 					s["hp_max"] = int(s["hp_max"]) + dust2
 					s["hp"] = int(s["hp"]) + dust2
 				var growth_n: int = int(s.get("trapper_growth", 0)) if id == "kobold_trapper" else 0
-				growth_n += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-				if growth_n > 0:
-					s["hp_max"] = int(s["hp_max"]) + growth_n
+				growth_n += int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+				if growth_n != 0:
+					s["hp_max"] = maxi(0, int(s["hp_max"]) + growth_n)
 					s["hp"] = maxi(0, int(s["hp_max"]) - missing_pre2)
 			_apply_hunger_penalty(s, not bool(s.get("atk_locked", false)), not bool(s.get("hp_locked", false)))
 		if not bool(s.get("atk_locked", false)):
@@ -11313,10 +11317,10 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			if hold_atk != hold_hp:
 				_sfx_ability("slime_boss")
 	else:
-		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0))
-		if bonus > 0:
+		var bonus: int = int(s.get("leech_bonus", 0)) + int(s.get("fairy_dust", 0)) + int(s.get("trapper_growth", 0)) + int(s.get("sync_hp", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("hydra_hp_bonus", 0)) + int(s.get("fairweather_hp_bonus", 0))
+		if bonus != 0:
 			var missing: int = maxi(0, hold_max - hold_hp)
-			s["hp_max"] = int(s["hp_max"]) + bonus
+			s["hp_max"] = maxi(0, int(s["hp_max"]) + bonus)
 			s["hp"] = maxi(0, int(s["hp_max"]) - missing)
 	if id == "vampire":
 		s["atk"] = _card_base_atk(id) + int(s.get("bloodlust", 0))
@@ -11331,13 +11335,16 @@ func _apply_formulas_to(s: Dictionary) -> void:
 			var extra_atk: int = int(s.get("sync_atk", 0))
 			if extra_atk != 0:
 				s["atk"] = int(s.get("atk", 0)) + extra_atk
+	## Fairweather Attack floors at 0 (mood swings can push sticky bonus negative).
+	if id == "fairweather":
+		s["atk"] = maxi(0, int(s.get("atk", 0)))
 	if not atk_locked:
 		_apply_sandbag_cut(s)
 	_apply_specimen_cut(s)
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("fairweather_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -16526,6 +16533,9 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
+	## Fairweather: every living Fairweather on a real Spin Gains +2 HP and +2 Attack.
+	if phase == "fighting":
+		await _apply_fairweather_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -27062,6 +27072,8 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	var did_lose_hearts: bool = (hearts > 0) if hearts >= 0 else (n > 0)
 	if did_lose_hearts:
 		await _blood_diamond_on_hp_lost()
+	## Fairweather: any real HP-loss event (n > 0; fully Blocked hits never reach here).
+	await _fairweather_on_hp_lost()
 	# Pacemaker waits until the hit tell has finished (`_maybe_pacemaker_heal(n)`).
 
 
@@ -31897,6 +31909,139 @@ func _apply_admirer_on_spin() -> void:
 	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
 	_walker_busy = false
 	_refresh()
+
+
+## Fairweather: real Spin while she lives — Gain +2 max HP, +2 current HP, and +2 Attack.
+## Silence / Bag of Holding freezes both halves. Move never calls this.
+func _apply_fairweather_on_spin() -> void:
+	if phase != "fighting":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var fw_rep: int = 0
+	for si in seats:
+		var idx: int = int(si)
+		var hp_before: int = int(wheel[idx].get("hp", 0))
+		var max_before: int = int(wheel[idx].get("hp_max", hp_before))
+		var atk_before: int = int(wheel[idx].get("atk", 0))
+		var ds: float = JUICE.repeat_dur_scale(fw_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("fairweather")
+		## Sticky bookkeeping for unlocked seats (formula rebuild) + Undo snapshots.
+		wheel[idx]["fairweather_hp_bonus"] = int(wheel[idx].get("fairweather_hp_bonus", 0)) + 2
+		wheel[idx]["fairweather_bonus"] = int(wheel[idx].get("fairweather_bonus", 0)) + 2
+		if bool(wheel[idx].get("spin_locked", false)):
+			## Locked seats skip formula rebuild — apply the grow directly (Wallflower style).
+			wheel[idx]["hp"] = hp_before + 2
+			wheel[idx]["hp_max"] = max_before + 2
+			wheel[idx]["atk"] = atk_before + 2
+			if wheel[idx].has("atk_innate"):
+				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
+			else:
+				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
+		_log("on_spin", "Fairweather  →  +2 HP +2 Attack")
+		_sfx_ability("fairweather")
+		_sync_wheel_stats()
+		var hp_after: int = int(wheel[idx].get("hp", 0))
+		var atk_after: int = int(wheel[idx].get("atk", 0))
+		await _play_stat_count(idx, true, hp_before, hp_after, _slice_from(idx))
+		await _play_stat_count(idx, false, atk_before, atk_after, _slice_from(idx))
+		fw_rep += 1
+	_walker_busy = false
+	_refresh()
+
+
+## Fairweather: when the player Loses HP (n > 0), every living non-Silenced Fairweather
+## loses 3 HP (current + max; can kill) and -3 Attack (floors at 0).
+func _fairweather_on_hp_lost() -> void:
+	if phase != "fighting" and phase != "slaying":
+		return
+	var seats: Array = []
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		seats.append(i)
+	if seats.is_empty():
+		return
+	var fw_rep: int = 0
+	var any_dead: bool = false
+	for si in seats:
+		var idx: int = int(si)
+		if idx < 0 or idx >= wheel.size():
+			continue
+		if str(wheel[idx].get("card_id", "")) != "fairweather":
+			continue
+		if int(wheel[idx].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[idx]):
+			continue
+		var hp_before: int = int(wheel[idx].get("hp", 0))
+		var max_before: int = int(wheel[idx].get("hp_max", hp_before))
+		var atk_before: int = int(wheel[idx].get("atk", 0))
+		var innate_before: int = int(wheel[idx].get("atk_innate", atk_before))
+		var ds: float = JUICE.repeat_dur_scale(fw_rep)
+		var dest: Vector2 = _slice_hp_pos(idx)
+		if dest == Vector2.ZERO:
+			dest = _slice_from(idx)
+		if ability_slash != null:
+			await _announce_slice(idx, dest, false, true, ds)
+		else:
+			_sfx_ability("fairweather")
+		wheel[idx]["fairweather_hp_bonus"] = int(wheel[idx].get("fairweather_hp_bonus", 0)) - 3
+		wheel[idx]["fairweather_bonus"] = int(wheel[idx].get("fairweather_bonus", 0)) - 3
+		## Always chip directly so lethal loss works on spin-locked fight seats.
+		var new_hp: int = maxi(0, hp_before - 3)
+		wheel[idx]["hp"] = new_hp
+		wheel[idx]["hp_max"] = maxi(max_before - 3, new_hp)
+		wheel[idx]["atk"] = maxi(0, atk_before - 3)
+		wheel[idx]["atk_innate"] = maxi(0, innate_before - 3)
+		_sfx_ability("fairweather")
+		_sync_wheel_stats()
+		## Re-assert chip after sync (locked seats keep atk_innate; unlocked may rebuild).
+		if idx < wheel.size() and str(wheel[idx].get("card_id", "")) == "fairweather":
+			if bool(wheel[idx].get("spin_locked", false)):
+				wheel[idx]["hp"] = new_hp
+				wheel[idx]["hp_max"] = maxi(int(wheel[idx].get("hp_max", new_hp)), new_hp)
+				wheel[idx]["atk_innate"] = maxi(0, innate_before - 3)
+				wheel[idx]["atk"] = maxi(0, int(wheel[idx].get("atk_innate", 0)))
+			else:
+				wheel[idx]["atk"] = maxi(0, int(wheel[idx].get("atk", 0)))
+		await _fairy_floor_after_loss(idx, hp_before)
+		_log("on_resolve", "Fairweather  →  -3 HP -3 Attack")
+		if idx < wheel.size():
+			var hp_after: int = int(wheel[idx].get("hp", 0))
+			var atk_after: int = int(wheel[idx].get("atk", 0))
+			await _play_stat_count(idx, true, hp_before, hp_after, _hub_hp_pos())
+			await _play_stat_count(idx, false, atk_before, atk_after, _hub_hp_pos())
+			if hp_after <= 0:
+				any_dead = true
+		fw_rep += 1
+	_sync_wheel_stats()
+	_refresh()
+	if any_dead:
+		await _run_dead_sweep()
+		await _force_clear_dead_facing()
 
 
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
