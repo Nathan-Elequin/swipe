@@ -3,6 +3,8 @@ id: REQ-20261224-net-choice-tray
 status: open
 priority: high
 branch: cursor/net-choice-tray-2f42
+tip_sha: 651f5063b9b5eb97635ef90ae5c04ae37cc9a6b9
+pr: 937
 created: 2026-12-25T01:00:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
