@@ -46927,13 +46927,20 @@ func _place_mode_choice_overlay() -> void:
 	if cid == "throwing_knife" or (rows.size() == 2 and not _is_magnet(it) and cid != "net"):
 		layout = "knife"
 	var icon: Texture2D = _item_icon_tex(it)
-	## FreeSpace avoids: hand row + active wheel disk so Knife / Net never cover them.
+	## FreeSpace avoids: hand row + hub/Resolve/Take + active wheel disk so the
+	## Anchored Tabletop Choice Tray never covers them (wheel layout stays locked).
 	var hand: Rect2 = tutorial_hotbar_rect()
 	if hand.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
 		hand = hotbar_panel.get_global_rect()
 	var avoid_rects: Array = []
 	if hand.size.x >= 8.0:
 		avoid_rects.append(hand)
+	## move_box is a full-rect host — only avoid the real hub chrome children.
+	for hub_n in [btn_wrap, take_arc, btn_spin]:
+		if hub_n is Control and is_instance_valid(hub_n) and (hub_n as Control).is_visible_in_tree():
+			var hr: Rect2 = (hub_n as Control).get_global_rect()
+			if hr.size.x >= 8.0 and hr.size.y >= 8.0:
+				avoid_rects.append(hr)
 	var hub := Vector2.ZERO
 	var rim := 0.0
 	var disks: Array = []
@@ -46949,7 +46956,8 @@ func _place_mode_choice_overlay() -> void:
 		mode_choice_layer.prefer_left = true
 	if "prefer_near_anchor" in mode_choice_layer:
 		mode_choice_layer.prefer_near_anchor = true
-	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim)
+	var tier: int = _tier_of(it)
+	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim, tier)
 
 
 func _mode_choice_prompt(it: Dictionary) -> String:

@@ -1,53 +1,48 @@
 extends Control
 class_name ModeChoiceOverlay
-## Look H — cream mode panel above the starter hotbar seat (Knife / Net / Magnet).
-## Theme/StyleBox + Labels + TextureRect + Tweens only. Not ItemCard clones.
+## Anchored Tabletop Choice Tray (Visual Picker Option A, locked Dec 24 2026).
+## Dark-oak + brass tray anchored above the active hotbar seat (Net / Knife / Magnet)
+## with a brass caret pointing at that slot. Theme/StyleBox + Labels + TextureRect +
+## Tweens only. Not ItemCard clones. Copy and choice mechanics are owned by Main.
 
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const FREE := preload("res://scripts/ui/free_space.gd")
+const Tray := preload("res://scripts/ui/choice_tray_chrome.gd")
 
 signal option_picked(opt: Dictionary)
 signal cancelled
 
-const COL_CHOICE := Color("7CC8F0")
-const COL_INK := Color("100e0c")
-const COL_CREAM := Color("FDF6E3")
-const COL_CREAM_HOT := Color("FFF8EA")
-const COL_CREAM_PRESS := Color("EFE3C4")
-const COL_PANEL_RIM := Color("2A2118")
-const COL_TILE := Color("2C261C")
 const COL_BADGE_THROW := Color("C41E1E")
 const COL_BADGE_KEEP := Color("2F9E5B")
-const COL_SCRIM := Color(0.06, 0.05, 0.04, 0.55)
-const COL_KEY_BG := Color("FFFFFF")
-const COL_PIP_ON := Color("100e0c")
-const COL_PIP_OFF := Color("100e0c", 0.22)
+const COL_PIP_ON := Color("e8c36a")
+const COL_PIP_OFF := Color("e8c36a", 0.22)
 
 const PANEL_W_KNIFE := 352.0
-const PANEL_W_ROWS := 348.0
+const PANEL_W_ROWS := 320.0
 const TARGET_KNIFE := Vector2(158.0, 190.0)
-const TARGET_ROW := Vector2(322.0, 62.0)
+const TARGET_ROW := Vector2(296.0, 52.0)
 const GAP := 8.0
 const PAD := 12.0
 const CARET_H := 12.0
-const ICON_TILE := 72.0
-const ICON_ROW := 40.0
+const ICON_TILE := 64.0
+const ANCHOR_GAP := 8.0
 
 var _scrim: ColorRect
 var _panel_host: Control
 var _panel: PanelContainer
 var _caret: TextureRect
 var _body: VBoxContainer
+var _head_icon: TextureRect
 var _title: Label
 var _prompt: Label
+var _rarity_host: Control
 var _targets_host: Control
 var _options: Array = []
 var _layout: String = "rows" ## "knife" | "rows"
 var _icon_tex: Texture2D
+var _tier: int = 1
 var _anchor_global: Rect2 = Rect2()
-## Wave 1: the right side of the board is the callout stack (monster, then item / deck
-## tips). Choice prompts (Net, Knife, Magnet) seat on the left of the wheel first.
-## Wave 2 Batch C-2: also hug the selected item when possible (prefer_near_anchor).
+## Prefer seating above the selected hotbar slot; FreeSpace still clears the wheel.
 var prefer_left: bool = false
 var prefer_near_anchor: bool = true
 var placed_left: bool = false
@@ -63,6 +58,11 @@ var _badge_keep: Texture2D
 var _caret_tex: Texture2D
 var _pip_on_tex: Texture2D
 var _pip_off_tex: Texture2D
+## Wheel rect snapshot for selftests — choice tray must never resize the wheel.
+var last_wheel_hub: Vector2 = Vector2.ZERO
+var last_wheel_rim: float = 0.0
+## JuiceUi.reduce_motion_enabled walks parents for this flag (headless selftests set it).
+var reduce_motion: bool = false
 
 
 func _ready() -> void:
@@ -79,7 +79,7 @@ func _ready() -> void:
 	add_to_group("key_modal")
 	_badge_throw = _make_badge_tex(COL_BADGE_THROW, "throw")
 	_badge_keep = _make_badge_tex(COL_BADGE_KEEP, "keep")
-	_caret_tex = _make_caret_tex()
+	_caret_tex = Tray.make_brass_caret_tex()
 	_pip_on_tex = _make_pip_tex(true)
 	_pip_off_tex = _make_pip_tex(false)
 	_build_chrome()
@@ -102,8 +102,9 @@ func clear() -> void:
 
 ## `layout`: "knife" (2 side-by-side) or "rows" (stacked Net / Magnet).
 ## `rows`: [{ "label": String, "opt": Dictionary, "badge": "throw"|"keep"|"", "pips": int }, ...]
-## `avoid_rects` / `avoid_disks` / `hand` / wheel hub+rim keep the cream panel off
-## the hand row and the active lower wheel (shared FreeSpace rule).
+## `avoid_rects` / `avoid_disks` / `hand` / wheel hub+rim keep the tray off
+## the hand row, hub/Resolve/Take, and the active lower wheel (shared FreeSpace rule).
+## `tier`: 1/2/3 → COMMON / UNCOMMON / RARE plaque (never "Tier").
 func show_choice(
 	title: String,
 	prompt: String,
@@ -115,18 +116,22 @@ func show_choice(
 	avoid_disks: Array = [],
 	hand: Rect2 = Rect2(),
 	wheel_hub: Vector2 = Vector2.ZERO,
-	wheel_rim: float = 0.0
+	wheel_rim: float = 0.0,
+	tier: int = 1
 ) -> void:
 	if not is_inside_tree():
 		return
 	_layout = layout if layout == "knife" else "rows"
 	_icon_tex = icon
+	_tier = clampi(tier, 1, 3)
 	_anchor_global = starter_global
 	_avoid_rects = avoid_rects.duplicate()
 	_avoid_disks = avoid_disks.duplicate()
 	_hand_rect = hand
 	_wheel_hub = wheel_hub
 	_wheel_rim = wheel_rim
+	last_wheel_hub = wheel_hub
+	last_wheel_rim = wheel_rim
 	_options.clear()
 	for row_v in rows:
 		if typeof(row_v) == TYPE_DICTIONARY:
@@ -136,13 +141,28 @@ func show_choice(
 		return
 	_ensure_built()
 	_title.text = title
+	Tray.dress_item_title(_title)
 	_prompt.text = prompt
 	_prompt.visible = prompt.strip_edges() != ""
+	Tray.dress_prompt(_prompt)
+	if _head_icon != null:
+		_head_icon.texture = _icon_tex
+	_refresh_rarity()
 	_rebuild_targets()
 	_fill_viewport()
 	_place_over_starter()
 	visible = true
 	_pulse_in()
+
+
+func _refresh_rarity() -> void:
+	if _rarity_host == null:
+		return
+	for c in _rarity_host.get_children():
+		_rarity_host.remove_child(c)
+		c.queue_free()
+	var plaque := Tray.make_rarity_plaque(_tier)
+	_rarity_host.add_child(plaque)
 
 
 func _fill_viewport() -> void:
@@ -182,7 +202,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_chrome() -> void:
 	_scrim = ColorRect.new()
 	_scrim.name = "Scrim"
-	_scrim.color = COL_SCRIM
+	_scrim.color = Tray.SCRIM
 	_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scrim.gui_input.connect(_on_scrim_input)
@@ -197,7 +217,7 @@ func _build_chrome() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _panel_style())
+	_panel.add_theme_stylebox_override("panel", Tray.tray_panel_style())
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel_host.add_child(_panel)
 
@@ -214,23 +234,61 @@ func _build_chrome() -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(head)
 
+	var icon_tile := PanelContainer.new()
+	icon_tile.name = "HeadIconTile"
+	icon_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_tile.custom_minimum_size = Vector2(Tray.ICON_HEAD, Tray.ICON_HEAD)
+	icon_tile.add_theme_stylebox_override("panel", Tray.icon_tile_style())
+	head.add_child(icon_tile)
+
+	_head_icon = TextureRect.new()
+	_head_icon.name = "HeadIcon"
+	_head_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_head_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_head_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_head_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_head_icon.offset_left = 4.0
+	_head_icon.offset_top = 4.0
+	_head_icon.offset_right = -4.0
+	_head_icon.offset_bottom = -4.0
+	icon_tile.add_child(_head_icon)
+
+	var titles := VBoxContainer.new()
+	titles.name = "TitleCol"
+	titles.add_theme_constant_override("separation", 2)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(titles)
+
+	var title_row := HBoxContainer.new()
+	title_row.name = "TitleRow"
+	title_row.add_theme_constant_override("separation", 8)
+	title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	titles.add_child(title_row)
+
 	_title = Label.new()
 	_title.name = "Title"
-	_title.add_theme_font_size_override("font_size", 18)
-	_title.add_theme_color_override("font_color", COL_INK)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(_title)
+	Tray.dress_item_title(_title)
+	title_row.add_child(_title)
+
+	_rarity_host = Control.new()
+	_rarity_host.name = "RarityHost"
+	_rarity_host.custom_minimum_size = Vector2(Tray.RIBBON_W, Tray.RIBBON_H)
+	_rarity_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rarity_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(_rarity_host)
 
 	_prompt = Label.new()
 	_prompt.name = "Prompt"
-	## Cause 9: prompt was 13px / 62% alpha — bump size + opacity for crisp ink.
-	_prompt.add_theme_font_size_override("font_size", 16)
-	_prompt.add_theme_color_override("font_color", Color("3a2414", 0.92))
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(_prompt)
+	Tray.dress_prompt(_prompt)
+	titles.add_child(_prompt)
 
 	_targets_host = Control.new()
 	_targets_host.name = "Targets"
@@ -252,48 +310,6 @@ func _build_chrome() -> void:
 func _ensure_built() -> void:
 	if _scrim == null:
 		_build_chrome()
-
-
-## Polish: the mode choice sits on the cabin parchment panel (wood rim, pixel corners) instead of a
-## rounded cream CSS-like card. Look only.
-func _panel_style() -> StyleBox:
-	const PANEL_TEX := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
-	if ResourceLoader.exists(PANEL_TEX):
-		var tx := StyleBoxTexture.new()
-		tx.texture = load(PANEL_TEX) as Texture2D
-		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
-			tx.set(side, 14)
-		tx.content_margin_left = PAD + 6.0
-		tx.content_margin_right = PAD + 6.0
-		tx.content_margin_top = 16.0
-		tx.content_margin_bottom = 16.0
-		return tx
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_CREAM
-	sb.border_color = COL_PANEL_RIM
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = PAD
-	sb.content_margin_right = PAD
-	sb.content_margin_top = 10.0
-	sb.content_margin_bottom = 10.0
-	sb.shadow_color = Color(0.05, 0.04, 0.03, 0.35)
-	sb.shadow_size = 8
-	sb.shadow_offset = Vector2(0, 3)
-	return sb
-
-
-func _target_style(fill: Color, rim: Color, rim_w: int = 2) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = fill
-	sb.border_color = rim
-	sb.set_border_width_all(rim_w)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8.0
-	sb.content_margin_right = 8.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
-	return sb
 
 
 func _rebuild_targets() -> void:
@@ -319,12 +335,33 @@ func _rebuild_targets() -> void:
 		col.add_theme_constant_override("separation", 6)
 		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var n: int = _options.size()
-		_targets_host.custom_minimum_size = Vector2(PANEL_W_ROWS - PAD * 2.0, TARGET_ROW.y * float(n) + 6.0 * float(maxi(n - 1, 0)))
+		_targets_host.custom_minimum_size = Vector2(
+			PANEL_W_ROWS - PAD * 2.0,
+			TARGET_ROW.y * float(n) + 6.0 * float(maxi(n - 1, 0))
+		)
 		_targets_host.add_child(col)
 		for i2 in n:
 			col.add_child(_make_row_target(i2, _options[i2]))
 		for child2 in col.get_children():
 			_target_panels.append(child2)
+
+
+func _wire_row_hover(panel: PanelContainer, index: int, knife: bool) -> void:
+	var normal := Tray.knife_tile_style("normal") if knife else Tray.row_style("normal")
+	var hot := Tray.knife_tile_style("hover") if knife else Tray.row_style("hover")
+	panel.add_theme_stylebox_override("panel", normal)
+	panel.mouse_entered.connect(func() -> void:
+		panel.add_theme_stylebox_override("panel", hot)
+		JuiceUi.punch_scale(self, panel, 1.03, 0.05, 0.07, 1.0)
+	)
+	panel.mouse_exited.connect(func() -> void:
+		panel.add_theme_stylebox_override("panel", normal)
+	)
+	panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			panel.accept_event()
+			_pick_index(index)
+	)
 
 
 func _make_knife_target(index: int, row: Dictionary) -> Control:
@@ -335,21 +372,8 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	panel.custom_minimum_size = TARGET_KNIFE
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
-	panel.mouse_entered.connect(func() -> void:
-		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM_HOT, COL_CHOICE, 3))
-		JuiceUi.punch_scale(self, panel, 1.04, 0.06, 0.08, 1.0)
-	)
-	panel.mouse_exited.connect(func() -> void:
-		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
-	)
-	panel.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			panel.accept_event()
-			_pick_index(index)
-	)
+	_wire_row_hover(panel, index, true)
 
-	## PanelContainer only lays out one child — content + key chip share this host.
 	var host := Control.new()
 	host.name = "TargetHost"
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -364,6 +388,8 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_child(wrap)
 
+	wrap.add_child(_make_keycap(index + 1))
+
 	var icon_host := Control.new()
 	icon_host.custom_minimum_size = Vector2(ICON_TILE, ICON_TILE)
 	icon_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,10 +399,7 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	var tile := PanelContainer.new()
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var tile_sb := StyleBoxFlat.new()
-	tile_sb.bg_color = COL_TILE
-	tile_sb.set_corner_radius_all(8)
-	tile.add_theme_stylebox_override("panel", tile_sb)
+	tile.add_theme_stylebox_override("panel", Tray.icon_tile_style())
 	icon_host.add_child(tile)
 
 	var icon := TextureRect.new()
@@ -415,21 +438,18 @@ func _make_knife_target(index: int, row: Dictionary) -> Control:
 	var primary := Label.new()
 	primary.text = str(row.get("primary", row.get("label", "?")))
 	primary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	primary.add_theme_font_size_override("font_size", 22)
-	primary.add_theme_color_override("font_color", COL_INK)
 	primary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Tray.dress_row_label(primary, 18)
 	wrap.add_child(primary)
 
 	var secondary := Label.new()
 	secondary.text = str(row.get("secondary", ""))
 	secondary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	secondary.add_theme_font_size_override("font_size", 16)
-	secondary.add_theme_color_override("font_color", COL_INK)
 	secondary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Tray.dress_prompt(secondary, 14)
 	secondary.visible = secondary.text.strip_edges() != ""
 	wrap.add_child(secondary)
 
-	_add_key_chip(host, index + 1)
 	return panel
 
 
@@ -440,21 +460,8 @@ func _make_row_target(index: int, row: Dictionary) -> Control:
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	panel.custom_minimum_size = TARGET_ROW
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
-	panel.mouse_entered.connect(func() -> void:
-		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM_HOT, COL_CHOICE, 3))
-		JuiceUi.punch_scale(self, panel, 1.04, 0.06, 0.08, 1.0)
-	)
-	panel.mouse_exited.connect(func() -> void:
-		panel.add_theme_stylebox_override("panel", _target_style(COL_CREAM, COL_INK, 1))
-	)
-	panel.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			panel.accept_event()
-			_pick_index(index)
-	)
+	_wire_row_hover(panel, index, false)
 
-	## PanelContainer only lays out one child — content + key chip share this host.
 	var host := Control.new()
 	host.name = "TargetHost"
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -469,40 +476,14 @@ func _make_row_target(index: int, row: Dictionary) -> Control:
 	row_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_child(row_box)
 
-	var icon_host := Control.new()
-	icon_host.custom_minimum_size = Vector2(ICON_ROW, ICON_ROW)
-	icon_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_box.add_child(icon_host)
-
-	var tile := PanelContainer.new()
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var tile_sb := StyleBoxFlat.new()
-	tile_sb.bg_color = COL_TILE
-	tile_sb.set_corner_radius_all(6)
-	tile.add_theme_stylebox_override("panel", tile_sb)
-	icon_host.add_child(tile)
-
-	var icon := TextureRect.new()
-	icon.texture = _icon_tex
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 4.0
-	icon.offset_top = 4.0
-	icon.offset_right = -4.0
-	icon.offset_bottom = -4.0
-	tile.add_child(icon)
+	row_box.add_child(_make_keycap(index + 1))
 
 	var lab := Label.new()
 	lab.text = str(row.get("label", "?"))
 	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 18)
-	lab.add_theme_color_override("font_color", COL_INK)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Tray.dress_row_label(lab)
 	row_box.add_child(lab)
 
 	var pips_n: int = int(row.get("pips", 0))
@@ -522,46 +503,25 @@ func _make_row_target(index: int, row: Dictionary) -> Control:
 			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pips.add_child(pip)
 
-	_add_key_chip(host, index + 1)
 	return panel
 
 
-func _add_key_chip(host: Control, n: int) -> void:
-	## Plain Control + Label (not PanelContainer) so a free-positioned chip never
-	## competes with PanelContainer's single-child layout on the target.
-	var chip := Control.new()
-	chip.name = "KeyChip"
+func _make_keycap(n: int) -> Control:
+	## Bold boxed 1 / 2 / 3 keycap badge leading the choice row.
+	var chip := PanelContainer.new()
+	chip.name = "Keycap"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.custom_minimum_size = Vector2(18.0, 16.0)
-	chip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	chip.anchor_left = 1.0
-	chip.anchor_top = 1.0
-	chip.anchor_right = 1.0
-	chip.anchor_bottom = 1.0
-	chip.offset_left = -24.0
-	chip.offset_top = -20.0
-	chip.offset_right = -4.0
-	chip.offset_bottom = -4.0
-	var bg := Panel.new()
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_KEY_BG
-	sb.border_color = COL_INK
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	bg.add_theme_stylebox_override("panel", sb)
-	chip.add_child(bg)
+	chip.custom_minimum_size = Tray.KEYCAP
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel", Tray.keycap_style())
 	var lab := Label.new()
 	lab.text = str(n)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 12)
-	lab.add_theme_color_override("font_color", COL_INK)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Tray.dress_keycap(lab)
 	chip.add_child(lab)
-	host.add_child(chip)
+	return chip
 
 
 func _place_over_starter() -> void:
@@ -572,9 +532,9 @@ func _place_over_starter() -> void:
 	_panel.reset_size()
 	var panel_h: float = _panel.get_combined_minimum_size().y
 	if panel_h < 80.0:
-		panel_h = (TARGET_KNIFE.y + 48.0) if _layout == "knife" else (_targets_host.custom_minimum_size.y + 48.0)
+		panel_h = (TARGET_KNIFE.y + 56.0) if _layout == "knife" else (_targets_host.custom_minimum_size.y + 56.0)
 	var vp := get_viewport_rect().size
-	## Host includes the caret under the cream panel.
+	## Host includes the brass caret under the oak tray.
 	var host_sz := Vector2(panel_w, panel_h + CARET_H)
 	var blocks: Array = _avoid_rects.duplicate()
 	if _hand_rect.size.x >= 8.0:
@@ -588,26 +548,32 @@ func _place_over_starter() -> void:
 	var disks: Array = _avoid_disks.duplicate()
 	if disks.is_empty():
 		disks.append({"c": hub, "r": rim})
-	var cands: Array = FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim)
-	## Wave 2 Batch C-2: seat the cream panel close to the selected item first.
+	var cands: Array = []
+	## Locked Option A: prefer directly above the triggering hotbar slot first.
 	if prefer_near_anchor and _anchor_global.size.x > 4.0:
-		var near := Vector2(
+		cands.append(Vector2(
 			clampf(_anchor_global.get_center().x - host_sz.x * 0.5, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
-			clampf(_anchor_global.position.y - host_sz.y - 10.0, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
-		)
-		cands.push_front(near)
-		## Also try just left / right of the selected card.
-		cands.push_front(Vector2(
-			clampf(_anchor_global.position.x - host_sz.x - 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
-			clampf(_anchor_global.position.y - host_sz.y * 0.35, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
 		))
+		## Slight left / right slide if the above seat is blocked by the wheel.
+		cands.append(Vector2(
+			clampf(_anchor_global.position.x - host_sz.x - 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
+			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+		))
+		cands.append(Vector2(
+			clampf(_anchor_global.end.x + 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
+			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
+		))
+	## Shared FreeSpace gutters (wheel sides / top) as fallbacks.
+	for c in FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim):
+		cands.append(c)
 	var left_seat := Vector2.INF
 	if prefer_left:
 		left_seat = Vector2(
 			maxf(8.0, hub.x - rim - host_sz.x - 12.0),
 			clampf(hub.y - host_sz.y * 0.5, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
 		)
-		cands.push_front(left_seat)
+		cands.append(left_seat)
 	var at: Vector2 = FREE.place(vp, host_sz, cands, blocks, disks)
 	placed_left = prefer_left and at.x + host_sz.x <= hub.x - rim * 0.5
 	_panel_host.position = at
@@ -615,16 +581,21 @@ func _place_over_starter() -> void:
 	_panel.position = Vector2.ZERO
 	_panel.size = Vector2(panel_w, panel_h)
 	_panel_host.pivot_offset = Vector2(panel_w * 0.5, panel_h)
-	## Caret aims at the starter seat along the panel bottom.
+	## Brass caret aims at the starter seat along the tray bottom.
 	var starter_mid_x: float = _anchor_global.get_center().x
 	var caret_x: float = clampf(starter_mid_x - at.x - 11.0, 4.0, maxf(4.0, panel_w - 26.0))
 	_caret.position = Vector2(caret_x, panel_h - 1.0)
 	_caret.size = Vector2(22.0, CARET_H)
-	## Seated off to the left, the caret would point at nothing in particular.
-	_caret.visible = not placed_left
+	## Keep caret when the tray sits above / near the slot; hide only for a far left-of-wheel seat.
+	var above_slot: bool = (
+		_anchor_global.size.x > 4.0
+		and at.y + host_sz.y <= _anchor_global.position.y + 4.0
+		and absf(at.x + host_sz.x * 0.5 - _anchor_global.get_center().x) < host_sz.x * 0.75
+	)
+	_caret.visible = above_slot or not placed_left
 
 
-## True when the cream panel (throw / nick / net rows) owns this click.
+## True when the oak tray (throw / nick / net rows) owns this click.
 ## Hotbar canvas hit-test must not steal these; the starter seat under the
 ## caret is still fair game for cancel.
 func hits_choice_panel(global_pos: Vector2) -> bool:
@@ -735,12 +706,8 @@ func _make_badge_tex(fill: Color, kind: String) -> Texture2D:
 			var dy := float(y) - cy
 			if dx * dx + dy * dy <= r * r:
 				img.set_pixel(x, y, fill)
-			if dx * dx + dy * dy <= (r - 1.0) * (r - 1.0):
-				## keep fill
-				pass
 	## Glyph in white.
 	if kind == "throw":
-		## Three speed dashes.
 		for i in 3:
 			var yy := 9 + i * 4
 			for xx in range(8, 20):
@@ -749,7 +716,6 @@ func _make_badge_tex(fill: Color, kind: String) -> Texture2D:
 					if yy + 1 < s:
 						img.set_pixel(xx, yy + 1, Color.WHITE)
 	else:
-		## Simple U-turn: left stem, top arc, right hook.
 		for yy in range(8, 20):
 			img.set_pixel(9, yy, Color.WHITE)
 			img.set_pixel(10, yy, Color.WHITE)
@@ -764,23 +730,6 @@ func _make_badge_tex(fill: Color, kind: String) -> Texture2D:
 		img.set_pixel(15, 17, Color.WHITE)
 		img.set_pixel(20, 15, Color.WHITE)
 		img.set_pixel(21, 16, Color.WHITE)
-	var tex := ImageTexture.create_from_image(img)
-	return tex
-
-
-func _make_caret_tex() -> Texture2D:
-	var w := 22
-	var h := 12
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in h:
-		var half := int(round(float(y + 1) * float(w) / float(h) * 0.5))
-		var x0 := w / 2 - half
-		var x1 := w / 2 + half
-		for x in range(maxi(x0, 0), mini(x1 + 1, w)):
-			## Cream fill with dark tip outline.
-			var edge := x == x0 or x == x1 or y == h - 1
-			img.set_pixel(x, y, COL_PANEL_RIM if edge else COL_CREAM)
 	return ImageTexture.create_from_image(img)
 
 
