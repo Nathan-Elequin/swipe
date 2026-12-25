@@ -5484,6 +5484,56 @@
 			"type": "I"
 		},
 		{
+			"ability": "Lose all Block. Deal that much Attack to both Neighbors.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "atk",
+			"count": 1,
+			"defined": "Click during a fight when you have Block and at least one living Neighbor. Snapshot your Block, set Block to 0, then deal that exact amount as Attack to each living Neighbor (not the facing enemy). Empty Neighbor seats are skipped. On a 2-monster wheel the one living Neighbor is hit once. Damage uses the Attack-item pipeline (Bodyguard, Powder Keg, Goblin immunity, Defeat cleanup) with no Arrow Head bonus. Used up. Counts as an item use. Unplayable at 0 Block or 0 living Neighbors.",
+			"exceptions": "",
+			"explainer": "(Attack = your Block) both Neighbors. Not the one you face.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Click during a fight when you have Block and at least one living Neighbor. Snapshot your Block, set Block to 0, then deal that exact amount as Attack to each living Neighbor (not the facing enemy). Empty Neighbor seats are skipped. On a 2-monster wheel the one living Neighbor is hit once. Damage uses the Attack-item pipeline (Bodyguard, Powder Keg, Goblin immunity, Defeat cleanup) with no Arrow Head bonus. Used up. Counts as an item use. Unplayable at 0 Block or 0 living Neighbors.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "steel_drum",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"flow",
+				"ops",
+				"pool"
+			],
+			"log_hint": "Lose Block. Attack that much to both Neighbors.",
+			"mode_pool": "all",
+			"name": "Steel Drum",
+			"notes": "Locked Nathan 2026-12-25. Pool 3 Uncommon Attack. Convert Block into Neighbor Attack.",
+			"ops": {
+				"kind": "steel_drum"
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "I"
+		},
+		{
 			"ability": "Attack 2. If this Defeats the Enemy, Draw 1 Item.",
 			"atk_base": null,
 			"atk_formula": "",

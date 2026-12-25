@@ -4651,6 +4651,21 @@
 			],
 			"locked_at": "2026-12-25",
 			"name": "Warhorn"
+		},
+		"item:steel_drum": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"tier",
+				"count",
+				"card_color",
+				"flow",
+				"ops",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Steel Drum"
 		}
 	},
 	"id": "boss-rush-author-locks",

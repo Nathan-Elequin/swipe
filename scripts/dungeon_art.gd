@@ -230,6 +230,7 @@ const ITEM_PNG := {
 	"big_boulder": "res://assets/dungeon/items/big_boulder.png",
 	"crowbar": "res://assets/dungeon/items/crowbar.png",
 	"ofuda": "res://assets/dungeon/items/ofuda.png",
+	"steel_drum": "res://assets/dungeon/items/steel_drum.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",
 	"last_match": "res://assets/dungeon/items/last_match.png",

@@ -678,6 +678,43 @@ func _init() -> void:
 		not _catalog_item_flag("tesla_coil", "dev")
 	) or failed
 
+	## Steel Drum — lose all Block, Attack that much to both living Neighbors (not facing).
+	failed = _check(failed, "runtime_has_steel_drum", _runtime_has_item("steel_drum")) or failed
+	failed = _check(
+		failed,
+		"steel_drum_ops_kind",
+		_catalog_item_ops_kind("steel_drum", "steel_drum")
+	) or failed
+	failed = _check(
+		failed,
+		"steel_drum_ability_block_neighbors",
+		_catalog_item_ability_contains("steel_drum", "Lose all Block")
+		and _catalog_item_ability_contains("steel_drum", "Neighbors")
+		and _catalog_item_ability_contains("steel_drum", "Attack")
+		and not _catalog_item_ability_contains("steel_drum", "ATK")
+	) or failed
+	failed = _check(
+		failed,
+		"steel_drum_helpers",
+		_source_has_func("res://scripts/main.gd", "_use_steel_drum")
+		and _source_func_calls("res://scripts/main.gd", "_use_steel_drum", "_ofuda_living_neighbors")
+		and _source_func_calls("res://scripts/main.gd", "_use_steel_drum", "_deal_atk_at")
+		and _source_contains("res://scripts/main.gd", '"steel_drum": {"kind": "steel_drum"}')
+	) or failed
+	failed = _check(
+		failed,
+		"steel_drum_item_png_wired",
+		_source_contains("res://scripts/dungeon_art.gd", '"steel_drum": "res://assets/dungeon/items/steel_drum.png"')
+		and FileAccess.file_exists("res://assets/dungeon/items/steel_drum.png")
+	) or failed
+	failed = _check(
+		failed,
+		"steel_drum_sfx_cues",
+		_source_contains("res://data/sfx-map.json", "item.use.steel_drum")
+		and _source_contains("res://data/sfx-map.json", "item.hit.steel_drum")
+		and _source_contains("res://scripts/audio_fx.gd", "steel_pan")
+	) or failed
+
 	## Padlock — Defeat top of Dungeon Deck; no Enter; resume wheel fight.
 	failed = _check(failed, "runtime_has_padlock", _runtime_has_item("padlock")) or failed
 	failed = _check(

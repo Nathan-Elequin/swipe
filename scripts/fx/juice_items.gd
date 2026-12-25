@@ -365,6 +365,168 @@ static func crowbar_defeat_spark(host: Node, at: Vector2, art = null) -> void:
 	_spawn_ring(host, at, CROWBAR_GOLD, 0.18)
 
 
+const STEEL_SHARD_BLUE := Color("6ec8ff")
+
+
+## Steel Drum: mallet swings onto the Block pip, plays item.use.steel_drum, then blue
+## Block shards fly to each Neighbor with item.hit.steel_drum on arrival (staggered).
+## Headless / reduce-motion safe — never hangs; skips tweens when DisplayServer is headless.
+static func steel_drum_mallet_shatter(host: Node, block_pos: Vector2, neighbor_positions: Array, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var headless: bool = DisplayServer.get_name() == "headless"
+	var at: Vector2 = block_pos
+	if at == Vector2.ZERO:
+		at = Vector2(840, 780)
+	var targets: Array[Vector2] = []
+	for raw in neighbor_positions:
+		if typeof(raw) == TYPE_VECTOR2 and (raw as Vector2) != Vector2.ZERO:
+			targets.append(raw as Vector2)
+	if headless or JUICE.reduce_motion_on(host) or host.get_tree() == null:
+		_steel_drum_play_use(host)
+		for i in targets.size():
+			_steel_drum_play_hit(host)
+			_spawn_burst(host, targets[i], STEEL_SHARD_BLUE, 0.10)
+		_spawn_burst(host, at, STEEL_SHARD_BLUE, 0.12)
+		return
+	## 1) Mallet swings down onto the Block pip.
+	var mallet: Sprite2D = _make_steel_mallet(host, at + Vector2(-18.0, -96.0))
+	var swing: float = 0.22
+	var tw: Tween = host.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_parallel(true)
+	tw.tween_property(mallet, "global_position", at + Vector2(0.0, -8.0), swing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mallet, "rotation", 0.55, swing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, tw)
+	if not is_instance_valid(host):
+		if is_instance_valid(mallet):
+			mallet.queue_free()
+		return
+	_steel_drum_play_use(host)
+	_spawn_burst(host, at, STEEL_SHARD_BLUE, 0.16)
+	_spawn_ring(host, at, STEEL_SHARD_BLUE, 0.14)
+	if is_instance_valid(mallet):
+		mallet.queue_free()
+	## 2) Blue shield shards arc to each Neighbor (Great Axe / Ofuda flight feel), slightly staggered.
+	for i in targets.size():
+		if not is_instance_valid(host):
+			return
+		if i > 0 and host.get_tree() != null:
+			await host.get_tree().create_timer(0.06, true).timeout
+		await _steel_drum_shard_flight(host, at, targets[i], art)
+
+
+static func _steel_drum_play_use(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var sfx = host.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"item.use.steel_drum")
+
+
+static func _steel_drum_play_hit(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var sfx = host.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"item.hit.steel_drum")
+
+
+static func _steel_drum_shard_flight(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 64
+	host.add_child(layer)
+	var shard: Sprite2D = _make_steel_shard(layer, from)
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -56.0)
+	var flight: float = 0.30
+	var tw: Tween = host.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var layer_id: int = layer.get_instance_id()
+	var shard_id: int = shard.get_instance_id()
+	tw.tween_method(
+		func(t: float) -> void:
+			var lay := instance_from_id(layer_id)
+			if lay == null:
+				return
+			var u := 1.0 - t
+			var p: Vector2 = u * u * from + 2.0 * u * t * mid + t * t * to
+			var sh := instance_from_id(shard_id)
+			if sh is Node2D:
+				(sh as Node2D).global_position = p
+				(sh as Node2D).rotation = t * TAU * 0.85
+				(sh as Node2D).scale = Vector2(1.1, 1.1).lerp(Vector2(0.65, 0.65), t),
+		0.0,
+		1.0,
+		flight
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(layer):
+		layer.queue_free()
+	if not is_instance_valid(host):
+		return
+	_steel_drum_play_hit(host)
+	JUICE.play_fx_or_fallback(host, art, "hit_flash", to, func() -> void:
+		_spawn_burst(host, to, STEEL_SHARD_BLUE, 0.12)
+	, 3.2, 16.0, 47)
+
+
+static func _make_steel_mallet(host: Node, at: Vector2) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.z_index = 70
+	var img := Image.create(28, 40, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	## Handle
+	for y in range(10, 40):
+		for x in range(12, 16):
+			img.set_pixel(x, y, Color("6b4a2a"))
+	## Head
+	for y in range(4, 14):
+		for x in range(4, 24):
+			img.set_pixel(x, y, Color("c9d2dc"))
+	## Outline
+	for y in 40:
+		for x in 28:
+			var c: Color = img.get_pixel(x, y)
+			if c.a <= 0.0:
+				continue
+			for oy in [-1, 0, 1]:
+				for ox in [-1, 0, 1]:
+					var nx: int = x + ox
+					var ny: int = y + oy
+					if nx < 0 or ny < 0 or nx >= 28 or ny >= 40:
+						continue
+					if img.get_pixel(nx, ny).a <= 0.0:
+						img.set_pixel(nx, ny, Color("100e0c"))
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(2.5, 2.5)
+	spr.rotation = -0.85
+	spr.global_position = at
+	host.add_child(spr)
+	return spr
+
+
+static func _make_steel_shard(parent: Node, at: Vector2) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var shield_path := "res://assets/ui/icons/pips/pip_block_s24_2x.png"
+	if ResourceLoader.exists(shield_path):
+		spr.texture = load(shield_path) as Texture2D
+	else:
+		var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+		img.fill(STEEL_SHARD_BLUE)
+		spr.texture = ImageTexture.create_from_image(img)
+	spr.modulate = STEEL_SHARD_BLUE
+	spr.scale = Vector2(0.85, 0.85)
+	spr.global_position = at
+	parent.add_child(spr)
+	return spr
+
+
 ## Ofuda: two talismans fan out (ofuda_fan_f*), 0.32s QUAD ease-in flight to Neighbor,
 ## then mystic seal radiate (ofuda_seal_f*) + item.hit.ofuda. Geometric fallback if frames missing.
 static func ofuda_fan_snap(host: Node, from: Vector2, to: Vector2, art = null, dur_scale: float = 1.0) -> void:
