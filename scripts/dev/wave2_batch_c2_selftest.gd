@@ -233,13 +233,17 @@ func _check_hold_tab() -> void:
 
 func _check_slash_tier_and_2x() -> void:
 	var ab := _src("res://scripts/ability_slash.gd")
-	_has(ab, "TIER_FLASH", "slash tint by monster tier")
-	_has(ab, "_flash_tier", "per-ticket tier flash")
+	_has(ab, "TIER_FLASH", "slash tint by monster rank")
+	_has(ab, "_flash_tier", "per-ticket rank flash")
 	_has(ab, "has_slash_seen", "2x after first seen")
 	_has(ab, "followup_dur_scale", "follow-up 2x scale")
 	_has(ab, "dur_scale *= 0.5", "half duration for 2x")
-	_has(ab, "badge.visible = false", "hide ability flash side icon")
+	## Batch 5 Option B: side glyph removed; rank palette alone.
+	_lacks(ab, 'badge.name = "FlashShape"', "no ability flash side icon node")
+	_lacks(ab, "CUES.draw_glyph", "no ability-family glyph draw on slash")
 	_lacks(ab, "FAMILIES.color_of(id)", "no ability-family flash hue")
+	_has(ab, "RANK_FILL", "rank band fill palette")
+	_has(ab, "rank_badge_text", "Minion/Elite/Boss badge helper")
 
 
 func _check_courier_face_suppress() -> void:
