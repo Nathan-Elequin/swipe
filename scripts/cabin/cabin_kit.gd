@@ -36,20 +36,22 @@ const DIALOG_PATCH_NATIVE := 12.0
 ## inside an 8px rim. Frame native (42,16)+(336,196) → bottom at y 848 on 1680×1040.
 const STORY_PANEL_NATIVE := Vector2(50, 24)
 const STORY_FRAME_NATIVE := Vector2(42, 16)
-## Shorter + seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
-## Trim leaves enough inner height for two Wave 2 DIALOG_FONT (42) lines.
-const STORY_BAR_TRIM := -44.0
+## Seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
+## Positive trim (Dec 24 audit batch 3): multi-line opening lines like
+## "I hear you're a biter." must fit — the old −44px trim clipped the 2nd line.
+const STORY_BAR_TRIM := 28.0
 const STORY_BAR_BOTTOM := 8.0
 ## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
 const STORY_CHROME_TOP := 8.0
 const BUBBLE_PATCH_NATIVE := 8.0
 const BUBBLE_FONT := 26
 const BUBBLE_MAX_W_NATIVE := 140.0
-## Cabin-only Nib talk. Width locked. Height is ~30% over the 164px bar so two lines clear the wood (2026-11-04).
+## Cabin-only Nib talk. Width locked. Height clears two–three lines on the wood
+## (raised Dec 24 audit batch 3 after mid-word clipping on co-designer talk).
 const NIB_TALK_W := 1356.0
-const NIB_TALK_H := 212.0
-const NIB_TALK_FONT := 51
-const NIB_TALK_MIN_FONT := 34
+const NIB_TALK_H := 248.0
+const NIB_TALK_FONT := 48
+const NIB_TALK_MIN_FONT := 30
 const NIB_TALK_GAP := 12.0
 ## Wave 2 Batch B: narrower + right-shifted bar so intro talk never covers standing Nib.
 const NIB_TALK_W_CLEAR := 980.0

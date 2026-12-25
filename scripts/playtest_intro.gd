@@ -236,8 +236,12 @@ func _place_talk() -> void:
 	var ts: Vector2 = _talk.get_combined_minimum_size()
 	ts.x = maxf(ts.x, banner.size.x)
 	ts.y = maxf(ts.y, HEARTH.BANNER_H)
+	## Grow for multi-line dialogue so the last line is never sliced (batch 3).
+	if _body != null and is_instance_valid(_body):
+		var body_need: float = float(_body.get_content_height()) + 96.0
+		ts.y = maxf(ts.y, body_need)
 	## Cap height so the banner stays a strip, not a full modal card.
-	ts.y = minf(ts.y, maxf(HEARTH.BANNER_H, vp.y * 0.36))
+	ts.y = minf(ts.y, maxf(HEARTH.BANNER_H + 48.0, vp.y * 0.42))
 	_talk.size = ts
 	var tag: String = _tag()
 	var pos := Vector2(

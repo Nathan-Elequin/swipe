@@ -135,7 +135,33 @@ static func painted_ability(ability: String, for_item: bool = true) -> String:
 	var line := ability.strip_edges()
 	if line == "" or line == "---":
 		return ""
-	return UX.paint(line, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), for_item)
+	return UX.paint(
+		resolve_step_markers(line),
+		true,
+		"#E07A7A",
+		"",
+		false,
+		true,
+		false,
+		PackedStringArray(),
+		PackedStringArray(),
+		for_item
+	)
+
+
+## Abacus / cycle cards author `(1), (2)…` or `{1} then {2}…` as step markers.
+## Journal and inspect must never leak raw `{1}` / `(1)` template tokens.
+static func resolve_step_markers(text: String) -> String:
+	var out := text
+	## Brace templates first: {1} → 1
+	var brace := RegEx.new()
+	if brace.compile("\\{(\\d+)\\}") == OK:
+		out = brace.sub(out, "$1", true)
+	## Parenthetical step markers: (1), (2) → 1, 2 (leave other parens alone when not a lone digit).
+	var paren := RegEx.new()
+	if paren.compile("\\((\\d+)\\)") == OK:
+		out = paren.sub(out, "$1", true)
+	return out
 
 
 static func make_ability_rtl(px: int = 16, ink: Color = TRUNK_INK) -> RichTextLabel:

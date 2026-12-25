@@ -104,7 +104,9 @@ func _room_renders_catalog() -> void:
 	room.open_room(real, null)
 	_check("room.visible_on_open", room.visible == true and room.is_open())
 	var shelves: Array = room.shelf_entries()
-	_check("room.shelf_count_matches_catalog", shelves.size() == expected.size())
+	## Live designed_with cards plus gallery curios that fill empty niches.
+	_check("room.shelf_at_least_catalog", shelves.size() >= expected.size())
+	_check("room.shelf_gallery_populated", shelves.size() >= mini(15, expected.size() + 4))
 	## Every catalog co-designed entry appears with a designer-name plaque.
 	for exp in expected:
 		var id: String = str(exp.get("id", ""))
@@ -177,7 +179,8 @@ func _cabin_open_close() -> void:
 	## Enter (as DesignedWith / CodesignerDoor would).
 	room.open_room(real, null)
 	_check("stub.enter_room", room.is_open())
-	_check("stub.shelves_all", room.shelf_entries().size() == DW.cards(real).size())
+	## Live designed_with cards plus gallery curios that fill empty niches.
+	_check("stub.shelves_all", room.shelf_entries().size() >= DW.cards(real).size())
 	_check("stub.hover_then_back", room.show_hover_for("fungal_colony") and room.inspect_visible())
 	room.close()
 	_check("stub.return_clean", not room.is_open() and not room.inspect_visible())

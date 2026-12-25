@@ -278,7 +278,9 @@ func _rebuild_shelves() -> void:
 		c.queue_free()
 	_entries.clear()
 	var list: Array = DESIGNED_WITH.cards(catalog)
-	_empty_lab.visible = list.is_empty()
+	## Live co-designed cards first; then fill remaining niches with inviting
+	## credit / curio plaques so the room never reads as one lonely mushroom
+	## on empty dark shelves (audit screen 12).
 	var i := 0
 	for raw in list:
 		if typeof(raw) != TYPE_DICTIONARY:
@@ -298,8 +300,36 @@ func _rebuild_shelves() -> void:
 			"with": with_n,
 			"plaque": with_n,
 			"slot": slot.name,
+			"curio": false,
 		})
 		i += 1
+	var curios: Array = _gallery_curios()
+	var ci := 0
+	while i < 15 and ci < curios.size():
+		var cur: Dictionary = curios[ci]
+		ci += 1
+		## Skip a curio whose plaque name already appears as a live designer.
+		var plaque_n: String = str(cur.get("plaque", ""))
+		var taken := false
+		for e in _entries:
+			if str(e.get("plaque", "")).to_lower() == plaque_n.to_lower():
+				taken = true
+				break
+		if taken:
+			continue
+		var slot2 := _make_curio_display(i, cur)
+		_shelf_host.add_child(slot2)
+		_entries.append({
+			"id": str(cur.get("id", "curio_%d" % i)),
+			"kind": "curio",
+			"name": str(cur.get("title", plaque_n)),
+			"with": plaque_n,
+			"plaque": plaque_n,
+			"slot": slot2.name,
+			"curio": true,
+		})
+		i += 1
+	_empty_lab.visible = _entries.is_empty()
 
 
 func _catalog_row(id: String, kind: String) -> Dictionary:
@@ -320,6 +350,141 @@ func _slot_pos(index: int) -> Vector2:
 	var x: float = 160.0 + float(col) * 280.0
 	var y: float = 180.0 + float(row) * 220.0
 	return Vector2(x, y)
+
+
+## Decorative credit / curio plaques that fill empty niches. Presentation only —
+## not catalog unlocks. Plaque text uses existing credits names (never invents copy).
+func _gallery_curios() -> Array:
+	return [
+		{"id": "curio_nathan", "plaque": "Nathan", "title": "Spinheritance", "note": COPY.text("credits.signed", "Nathan"), "tint": Color("c9a227")},
+		{"id": "curio_art", "plaque": "Art", "title": "Pixel shelves", "note": "0x72 · Kenney · Shade", "tint": Color("8a5a28")},
+		{"id": "curio_sound", "plaque": "Sound", "title": "Cabin hush", "note": "Kenney · yd · Kerzoven", "tint": Color("5a6a88")},
+		{"id": "curio_play", "plaque": "Playtesters", "title": "Friends", "note": COPY.text("credits.playtested.title", "Playtested by"), "tint": Color("6a4a28")},
+		{"id": "curio_jam", "plaque": "Words", "title": "Script desk", "note": "Jam", "tint": Color("4a6a48")},
+		{"id": "curio_pixel", "plaque": "Pixel", "title": "Sprites", "note": "PixelLab shelves", "tint": Color("7a3a58")},
+		{"id": "curio_spin", "plaque": "Spin", "title": "The wheel", "note": "Rules & flow", "tint": Color("3a5a6a")},
+		{"id": "curio_will", "plaque": "Will", "title": "Grandpa's Will", "note": "Notches & cabinets", "tint": Color("6a5030")},
+		{"id": "curio_cabin", "plaque": "Cabin", "title": "Home", "note": "Hearth & hall", "tint": Color("5a3a24")},
+		{"id": "curio_thanks", "plaque": "Thanks", "title": "You", "note": COPY.text("credits.note", "Thanks for playing.").split("\n")[0], "tint": Color("c9a227")},
+		{"id": "curio_patent", "plaque": "Patent", "title": "Pending", "note": "Self-Buttering Biscuit", "tint": Color("8a693e")},
+		{"id": "curio_geode", "plaque": "Geode", "title": "Mantel stone", "note": "Lucky find", "tint": Color("4a6888")},
+		{"id": "curio_deed", "plaque": "Deed", "title": "The hill", "note": "Stamp when full", "tint": Color("6e4a12")},
+		{"id": "curio_nib", "plaque": "Nib", "title": "Guide", "note": "Always talking", "tint": Color("5a3a22")},
+	]
+
+
+func _make_curio_display(index: int, cur: Dictionary) -> Control:
+	var origin := _slot_pos(index)
+	var root := Control.new()
+	var id: String = str(cur.get("id", "curio_%d" % index))
+	root.name = "Display_%s" % id
+	root.position = origin
+	root.size = Vector2(240, 180)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	root.set_meta("card_id", id)
+	root.set_meta("card_kind", "curio")
+	root.set_meta("designed_with", str(cur.get("plaque", "")))
+	root.set_meta("card_name", str(cur.get("title", "")))
+	root.set_meta("curio", true)
+
+	## Small brass token / medallion stand-in (no new PNG — warm geometry).
+	var token := PanelContainer.new()
+	token.position = Vector2(70, 28)
+	token.size = Vector2(100, 80)
+	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tsb := StyleBoxFlat.new()
+	var tint: Color = cur.get("tint", PLAQUE_BRASS)
+	tsb.bg_color = Color(tint.r, tint.g, tint.b, 0.35)
+	tsb.border_color = tint
+	tsb.set_border_width_all(3)
+	tsb.set_corner_radius_all(10)
+	tsb.shadow_color = Color(0, 0, 0, 0.35)
+	tsb.shadow_size = 4
+	token.add_theme_stylebox_override("panel", tsb)
+	root.add_child(token)
+	var glyph := Label.new()
+	glyph.text = str(cur.get("plaque", "?")).left(1).to_upper()
+	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_card_title(glyph, 36)
+	glyph.add_theme_color_override("font_color", PAPER)
+	glyph.add_theme_color_override("font_outline_color", Color("100e0c"))
+	glyph.add_theme_constant_override("outline_size", 4)
+	token.add_child(glyph)
+
+	var plaque := PanelContainer.new()
+	plaque.name = "Plaque"
+	plaque.position = Vector2(28, 118)
+	plaque.size = Vector2(184, 44)
+	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color("3a2a18")
+	psb.border_color = PLAQUE_BRASS
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(6)
+	psb.content_margin_left = 6
+	psb.content_margin_right = 6
+	psb.content_margin_top = 4
+	psb.content_margin_bottom = 4
+	plaque.add_theme_stylebox_override("panel", psb)
+	root.add_child(plaque)
+	var plab := Label.new()
+	plab.name = "PlaqueName"
+	plab.text = str(cur.get("plaque", ""))
+	plab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	plab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	plab.clip_text = true
+	plab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_body(plab, 18, true)
+	plab.add_theme_color_override("font_color", PAPER)
+	plaque.add_child(plab)
+
+	root.mouse_entered.connect(func() -> void:
+		_show_curio_inspect(cur)
+	)
+	root.mouse_exited.connect(func() -> void:
+		if _hover_id == id:
+			_hide_inspect()
+	)
+	return root
+
+
+func _show_curio_inspect(cur: Dictionary) -> void:
+	var id: String = str(cur.get("id", ""))
+	_hover_id = id
+	for c in _inspect_col.get_children():
+		c.queue_free()
+	var title := Label.new()
+	title.text = str(cur.get("title", cur.get("plaque", "")))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_card_title(title, 28)
+	title.add_theme_color_override("font_color", Color("f4ede3"))
+	title.add_theme_color_override("font_outline_color", Color("100e0c"))
+	title.add_theme_constant_override("outline_size", 5)
+	_inspect_col.add_child(title)
+	var note := Label.new()
+	note.text = str(cur.get("note", ""))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_body(note, 18, false)
+	note.add_theme_color_override("font_color", PAPER)
+	_inspect_col.add_child(note)
+	var attrib := Label.new()
+	attrib.text = str(cur.get("plaque", ""))
+	attrib.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	attrib.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	attrib.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GAME_FONTS.dress_body(attrib, 16, true)
+	attrib.add_theme_color_override("font_color", PLAQUE_BRASS)
+	_inspect_col.add_child(attrib)
+	_inspect.position = Vector2(1180, 140)
+	_inspect.visible = true
 
 
 func _make_display(index: int, id: String, kind: String, shown: String, with_n: String, full: Dictionary) -> Control:

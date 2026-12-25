@@ -334,24 +334,53 @@ func _layout_dialog() -> void:
 	var bust_sz: Vector2 = L["bust_sz"]
 	var prompt_h: float = float(L["prompt_h"])
 	var gap: float = float(L["gap"])
-	_bar.position = bar.position
-	_bar.size = bar.size
+	## Auto-grow the caption bar when the live line needs more height than the
+	## default story strip (audit screen 02 — 2nd dialogue line was sliced).
 	var text_x := inner.position.x
 	var text_w := inner.size.x
 	if _bust.visible:
-		_bust.position = inner.position
-		_bust.size = bust_sz
 		text_x = inner.position.x + bust_sz.x + gap
 		text_w = inner.size.x - bust_sz.x - gap
-		pass
-	else:
-		# Always type left-to-right (SP-10).
-		pass
-	var text_h := inner.size.y - prompt_h - gap
+	var want_text_h: float = inner.size.y - prompt_h - gap
+	if _caption != null and str(_caption.text).strip_edges() != "":
+		Storybook.dress_caption(_caption, KIT.DIALOG_FONT)
+		_caption.custom_minimum_size = Vector2(text_w, 0)
+		_caption.size = Vector2(text_w, 8)
+		## Measure full content (ignore typing reveal for layout).
+		var prev_vis: int = _caption.visible_characters
+		_caption.visible_characters = -1
+		var content_h: float = float(_caption.get_content_height())
+		_caption.visible_characters = prev_vis
+		if content_h > want_text_h + 1.0:
+			var grow: float = content_h - want_text_h + 16.0
+			var max_bar: float = maxf(bar.size.y, view.y - KIT.DIALOG_SAFE - float(L.get("safe_bottom", KIT.STORY_BAR_BOTTOM)) - 8.0)
+			## Keep the framed still readable — cap growth under the frame bottom.
+			var frame_bottom: float = KIT.story_panel_pos().y + 196.0 * KIT.PX
+			var max_from_frame: float = maxf(bar.size.y, view.y - KIT.STORY_BAR_BOTTOM - (frame_bottom + 8.0))
+			bar.size.y = minf(bar.size.y + grow, minf(max_bar, max_from_frame))
+			bar.position.y = clampf(view.y - KIT.STORY_BAR_BOTTOM - bar.size.y, KIT.DIALOG_SAFE, view.y)
+			inner = Rect2(
+				Vector2(KIT.DIALOG_PAD, KIT.DIALOG_PAD),
+				bar.size - Vector2(KIT.DIALOG_PAD * 2.0, KIT.DIALOG_PAD * 2.0)
+			)
+			want_text_h = inner.size.y - prompt_h - gap
+			if _bust.visible:
+				text_x = inner.position.x + bust_sz.x + gap
+				text_w = inner.size.x - bust_sz.x - gap
+			else:
+				text_x = inner.position.x
+				text_w = inner.size.x
+	_bar.position = bar.position
+	_bar.size = bar.size
+	if _bust.visible:
+		_bust.position = inner.position
+		_bust.size = bust_sz
+	var text_h := want_text_h
 	_caption.position = Vector2(text_x, inner.position.y)
 	_caption.size = Vector2(text_w, maxf(8.0, text_h))
 	## Re-assert Nunito + contrast after layout (Fit paths may clear overrides).
 	Storybook.dress_caption(_caption, KIT.DIALOG_FONT)
+	## Clip only after size fits content — avoids slicing the last line.
 	_caption.clip_contents = true
 	var next_w := minf(520.0, maxf(220.0, text_w))
 	_next.set_anchors_preset(Control.PRESET_TOP_LEFT)
