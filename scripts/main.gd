@@ -382,6 +382,7 @@ const MONSTER_SPECIAL := {
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
+	"admirer": {"id": "devoted"},
 	"wallflower": {"id": "bashful"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -1537,6 +1538,7 @@ func _load_textures() -> void:
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
+		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 	}
 	tex_by_item = {
@@ -10969,6 +10971,7 @@ func _make_monster(id: String) -> Dictionary:
 		"wallflower_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
+		"admirer_bonus": 0,
 		"cube_entered": false,
 		"hydra_heads": 0,
 		"hydra_hp_bonus": 0,
@@ -11291,7 +11294,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -16407,6 +16410,8 @@ func _on_spin() -> void:
 			await _blizzard_petrify_attacks()
 		if str(m.get("card_id", "")) == "pincushion":
 			await _apply_pincushion_on_spin()
+		if str(m.get("card_id", "")) == "admirer":
+			await _apply_admirer_on_spin()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -31648,6 +31653,44 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Devoted: real Spin onto Admirer Heals the player to full, then she Gains that much Attack.
+func _apply_admirer_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "admirer":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if _is_silenced(m):
+		return
+	## Compute missing HP before healing. Already full → quiet +0 (no VFX / no Attack).
+	var missing_hp: int = _missing_hp()
+	if missing_hp <= 0:
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var seat: int = facing_index
+	## Live player heal path (slash + fly + heal hooks / SFX).
+	var healed: int = await _present_monster_heal(missing_hp, seat, true)
+	_sfx_ability("admirer")
+	_log("on_spin", "Devoted  →  Heal +%s  now %s" % [healed, hp])
+	## Sticky Attack gain equal to the missing HP measured before the heal.
+	var atk_before: int = int(wheel[seat].get("atk", 0))
+	wheel[seat]["admirer_bonus"] = int(wheel[seat].get("admirer_bonus", 0)) + missing_hp
+	if bool(wheel[seat].get("spin_locked", false)):
+		wheel[seat]["atk"] = int(wheel[seat].get("atk", 0)) + missing_hp
+		if wheel[seat].has("atk_innate"):
+			wheel[seat]["atk_innate"] = int(wheel[seat].get("atk_innate", 0)) + missing_hp
+	_sync_wheel_stats()
+	var atk_after: int = int(wheel[seat].get("atk", 0))
+	_log("on_spin", "Devoted  →  +%s Attack  now %s" % [missing_hp, atk_after])
+	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
+	_walker_busy = false
+	_refresh()
+
+
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
 ## Silence freezes Attack (neither gain nor reset). Move never calls this.
 func _apply_wallflower_on_spin() -> void:
@@ -31704,6 +31747,7 @@ func _apply_wallflower_on_spin() -> void:
 		wf_rep += 1
 	_walker_busy = false
 	_refresh()
+
 
 
 func _petrify_best_atk() -> void:
