@@ -4348,6 +4348,31 @@
 			],
 			"locked_at": "2026-12-25",
 			"name": "Admirer"
+		},
+		"monster:bookworm": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Bookworm"
 		}
 	},
 	"id": "boss-rush-author-locks",

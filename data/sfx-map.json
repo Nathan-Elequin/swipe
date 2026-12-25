@@ -656,6 +656,9 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "bookworm": {
+        "ability": "mon.ability.bookworm"
       }
     },
     "special_id": {
@@ -1045,6 +1048,12 @@
       },
       "wallflower": {
         "ability": "mon.ability.wallflower"
+      },
+      "bookworm": {
+        "ability": "mon.ability.bookworm"
+      },
+      "paper_cut": {
+        "ability": "mon.ability.bookworm"
       }
     },
     "ops_kind": {
@@ -9106,6 +9115,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
+    },
+    "mon.ability.bookworm": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Paper Cut audio ships."
     }
   },
   "radio": {
