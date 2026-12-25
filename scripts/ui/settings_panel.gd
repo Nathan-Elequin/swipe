@@ -1,8 +1,9 @@
 extends Control
 ## Shared settings panel. Main page: Sound Settings + Video Settings + Key Bindings.
 ## Video page: every switch in a two-column grid by subject, with a live picture of the one
-## you point at, then Preferences. Keys page: the dungeon wheel with its keys on it. Sound:
-## Master / Music / SFX (0–100) with Mute beside Master. UI folds into SFX;
+## you point at, then Preferences. Keys page (Visual Picker Option C): compact parchment
+## drawer of rebinds beside a live interactive wheel preview (curved arrows carry A/D).
+## Sound: Master / Music / SFX (0–100) with Mute beside Master. UI folds into SFX;
 ## Ambience folds into Master. Used by Esc pause and title Settings.
 
 signal closed
@@ -28,6 +29,12 @@ const PX := 4.0
 
 ## The two wide pages reach past the one-column rows, evenly on both sides.
 const WIDE_W := 688.0
+## Keys Option C: compact drawer + live wheel preview (wider than Video).
+const KEYS_W := 760.0
+const DRAWER_W := 300.0
+const DRAWER_PAD := 12.0
+const KEY_ROW_H := 44.0
+const KEY_ROW_STEP := 48.0
 const GRID_COL := 340.0
 const GRID_H := 44.0
 const GRID_STEP := 48.0
@@ -79,6 +86,8 @@ var _page: String = "main"
 var _custom_back_pos: bool = false
 var _video_page: Control
 var _keys_page: Control
+var _keys_drawer: Control
+var _keys_title: Label
 var _preview: Control
 var _key_wheel: Control
 var _btn_video_reset: Button
@@ -461,32 +470,114 @@ func _reset_fullscreen_to_default() -> void:
 
 
 func _build_keys_page() -> void:
+	## Option C — Compact Drawer (left) + Live Wheel Preview (right).
 	_keys_page = _wide_page("KeysPage")
+	_keys_page.position = Vector2((ROW_W - KEYS_W) * 0.5, 0)
+	_keys_drawer = _make_keys_drawer()
+	_keys_page.add_child(_keys_drawer)
 	_key_wheel = KEY_WHEEL.new()
 	_key_wheel.name = "KeyWheel"
-	_key_wheel.position = Vector2(0, 8)
+	_key_wheel.position = Vector2(DRAWER_W + 16.0, 4.0)
 	_keys_page.add_child(_key_wheel)
 	_key_wheel.cap_pressed.connect(_on_key_row)
-	for a in _key_rows:
+	var y: float = 44.0
+	for a in BINDS.ACTIONS:
 		var b: Button = _key_rows[a]
-		_seat(b, _key_wheel, KEY_WHEEL.ROW_AT[a])
+		_seat(b, _keys_drawer, Rect2(DRAWER_PAD, y, DRAWER_W - DRAWER_PAD * 2.0, KEY_ROW_H))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.mouse_entered.connect(_key_wheel.hint.bind(a))
-		b.mouse_exited.connect(_key_wheel.hint.bind(""))
+		GameFonts.dress_body(b, 18, true)
+		b.add_theme_color_override("font_color", TextLegibility.DARK_INK)
+		b.add_theme_color_override("font_hover_color", TextLegibility.DARK_INK)
+		b.add_theme_color_override("font_pressed_color", TextLegibility.DARK_INK)
+		_dress_drawer_row(b)
+		b.mouse_entered.connect(_on_key_row_hover.bind(a))
+		b.mouse_exited.connect(_on_key_row_unhover.bind(a))
+		y += KEY_ROW_STEP
 	var note := Label.new()
 	note.name = "FixedKeys"
-	GameFonts.dress_body(note, 18, true)
+	GameFonts.dress_body(note, 15, true)
 	note.text = COPY.text("settings.keys.fixed", "1-5 and Shift+1-5 use your items. Tab reads the monsters.")
-	note.add_theme_color_override("font_color", TextLegibility.LIGHT_INK)
+	note.add_theme_color_override("font_color", TextLegibility.DARK_INK)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	note.position = Vector2(0, 408)
-	note.size = Vector2(WIDE_W, 32)
+	note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	note.position = Vector2(DRAWER_PAD, y + 4.0)
+	note.size = Vector2(DRAWER_W - DRAWER_PAD * 2.0, 56.0)
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_keys_page.add_child(note)
-	_seat(_btn_keys_reset, _keys_page, Rect2((WIDE_W - GRID_COL) * 0.5, 446, GRID_COL, GRID_H))
+	_keys_drawer.add_child(note)
+	_seat(_btn_keys_reset, _keys_drawer, Rect2(DRAWER_PAD, y + 64.0, DRAWER_W - DRAWER_PAD * 2.0, KEY_ROW_H))
 	_dress_reset(_btn_keys_reset)
-	_keys_page.size = Vector2(WIDE_W, 494)
+	GameFonts.dress_body(_btn_keys_reset, 18, true)
+	_keys_drawer.size = Vector2(DRAWER_W, maxf(y + 120.0, KEY_WHEEL.VIEW.y + 8.0))
+	_keys_page.size = Vector2(KEYS_W, maxf(_keys_drawer.size.y, KEY_WHEEL.VIEW.y + 12.0))
+
+
+func _make_keys_drawer() -> Control:
+	## Plain Control so rebind rows can be seated absolutely (PanelContainer would reflow them).
+	var drawer := Control.new()
+	drawer.name = "KeysDrawer"
+	drawer.position = Vector2(0, 4)
+	drawer.size = Vector2(DRAWER_W, 460)
+	drawer.mouse_filter = Control.MOUSE_FILTER_STOP
+	var paper := Panel.new()
+	paper.name = "DrawerPaper"
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("f0e6d8")
+	sb.border_color = Color("c9a45c")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.shadow_color = Color(0.05, 0.02, 0.01, 0.45)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	paper.add_theme_stylebox_override("panel", sb)
+	drawer.add_child(paper)
+	## Crimson Pro Bold only for the Key Bindings header title.
+	_keys_title = Label.new()
+	_keys_title.name = "KeysTitle"
+	GameFonts.dress_card_title(_keys_title, 26)
+	_keys_title.text = COPY.text("settings.keys", "Key Bindings")
+	_keys_title.add_theme_color_override("font_color", TextLegibility.DARK_INK)
+	_keys_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keys_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_keys_title.position = Vector2(DRAWER_PAD, 6)
+	_keys_title.size = Vector2(DRAWER_W - DRAWER_PAD * 2.0, 34)
+	_keys_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drawer.add_child(_keys_title)
+	return drawer
+
+
+## Compact parchment row chrome (Nunito already on the button).
+func _dress_drawer_row(b: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		match state:
+			"hover":
+				sb.bg_color = Color("fff3d6")
+				sb.border_color = Color("e8c36a")
+			"pressed":
+				sb.bg_color = Color("e4d4b8")
+				sb.border_color = Color("c9a45c")
+			_:
+				sb.bg_color = Color("e7d5ac")
+				sb.border_color = Color("8a693e")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(6)
+		b.add_theme_stylebox_override(state, sb)
+
+
+func _on_key_row_hover(action: String) -> void:
+	if _key_wheel != null:
+		_key_wheel.hint(action)
+		if _key_wheel.has_method("demo") and _listen == "":
+			_key_wheel.demo(action)
+
+
+func _on_key_row_unhover(_action: String) -> void:
+	if _key_wheel != null:
+		_key_wheel.hint("")
 
 
 ## The pages laid out by hand, not in the row column.
@@ -557,7 +648,7 @@ func _apply_page() -> void:
 		_keys_page.visible = on_keys
 	if _scroll:
 		_scroll.visible = not is_wide()
-	for host in [_video_page, _key_wheel, _keys_page]:
+	for host in [_video_page, _key_wheel, _keys_page, _keys_drawer]:
 		if host == null:
 			continue
 		for b in host.get_children():
@@ -1176,6 +1267,11 @@ func _on_key_row(action: String) -> void:
 	_listen = "" if _listen == action else action
 	BINDS.listening = _listen != ""
 	apply_toggle_labels()
+	## Live preview: clicking a cap / row demos how that bind steers the wheel.
+	if _listen == "" and _key_wheel != null and _key_wheel.has_method("demo"):
+		_key_wheel.demo(action)
+	elif _key_wheel != null:
+		_key_wheel.hint(action)
 
 
 func _stop_listening() -> void:
@@ -1223,6 +1319,9 @@ func _input(event: InputEvent) -> void:
 	_listen = ""
 	BINDS.listening = false
 	_store_keys(BINDS.with_key(BINDS.current(), action, k))
+	## After a successful rebind, play the live wheel preview for that action.
+	if _key_wheel != null and _key_wheel.has_method("demo"):
+		_key_wheel.demo(action)
 
 
 func _exit_tree() -> void:

@@ -53,6 +53,8 @@ func _initialize() -> void:
 	_check("the Keys page shows five keys and a reset", panel._key_rows.size() == 5 and panel._key_rows.values().all(func(b) -> bool: return b.visible) and panel._btn_keys_reset.visible)
 	_check("reset says Reset to Defaults", str(panel._btn_keys_reset.text).find("Reset to Defaults") >= 0)
 	_check("the Keys page is a sub page with Back", panel.is_subpage() and panel._btn_back.visible)
+	_check("Option C drawer holds the rows", panel._keys_drawer != null and panel._key_rows.spin.get_parent() == panel._keys_drawer)
+	_check("live wheel preview is up", panel._key_wheel != null and panel._key_wheel.visible)
 	_check("rows name the key", str(panel._key_rows.spin.text).find(B.label("SPACE")) >= 0)
 	_check("spin action reads Spin / End Combat", B.action_label("spin").find("Spin / End Combat") >= 0)
 	panel._key_rows.spin.pressed.emit()
