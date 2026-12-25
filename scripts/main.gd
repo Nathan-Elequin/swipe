@@ -39979,6 +39979,7 @@ func _log_begin_monster(index: int) -> void:
 		"hint": hint,
 		"tier": int(s.get("pack_tier", 1)),
 		"icon": m_icon,
+		"special_id": _special_id_of(s),
 		"cause": _log_proc_cause,
 		"highlight": hl,
 	})

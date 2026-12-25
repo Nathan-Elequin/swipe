@@ -1,11 +1,24 @@
 extends ScrollContainer
-## Fight log. Capsules with nested knock-ons. Hover a row to light up what it named.
+## Fight log — Batch 5 Option C compact scannable capsules + click-to-expand Option A detail.
+## Icon-first rows hug the left gutter; click a capsule or event row to uncollapse the fuller
+## sentence/breakdown. Newest entries auto-scroll to the bottom. Wheel layout is untouched.
 
 signal hover_changed(highlight: Dictionary)
 
 const UX := preload("res://scripts/ux_style.gd")
 const KEYWORD_STACK := preload("res://scripts/keyword_stack.gd")
 const LOG_WORDS := preload("res://scripts/ui/log_words.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+
+## Combat-log monster rank rims (Minion / Elite / Boss). Distinct from item metals.
+const RANK_MINION := Color("c08050") ## copper-brown
+const RANK_ELITE := Color("6b8fad") ## steel-blue
+const RANK_BOSS := Color("e05050") ## glowing crimson
+const ITEM_GOLD := Color("e8c36a") ## warm gold item capsules
+const PANEL_BG := Color("120f0cb0")
+const PANEL_BG_HOVER := Color("2a2218d0")
+const CAPSULE_BG := Color("1a1410e6")
+const CAPSULE_BG_HOVER := Color("2a2218f0")
 
 const TAG := {
 	"on_click": {"hex": "#E8C36A", "tag": "You"},
@@ -52,18 +65,19 @@ func setup() -> void:
 	follow_focus = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_exited.connect(_on_leave)
+	## Option C: minimal translucent dark feed — keep the dungeon arena open.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("120f0cb8")
-	sb.border_color = Color("3a322b")
-	sb.border_width_left = 2
-	sb.border_width_top = 2
-	sb.border_width_right = 2
-	sb.border_width_bottom = 2
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	sb.bg_color = PANEL_BG
+	sb.border_color = Color("3a322b88")
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", sb)
 	_col = VBoxContainer.new()
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,7 +87,7 @@ func setup() -> void:
 	_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_col.alignment = BoxContainer.ALIGNMENT_END
 	_col.mouse_filter = Control.MOUSE_FILTER_PASS
-	_col.add_theme_constant_override("separation", 6)
+	_col.add_theme_constant_override("separation", 4)
 	add_child(_col)
 	resized.connect(_fit_width, CONNECT_DEFERRED)
 	var bar: VScrollBar = get_v_scroll_bar()
@@ -114,8 +128,16 @@ func flush() -> void:
 
 
 func end_proc() -> void:
-	if not _stack.is_empty():
-		_stack.pop_back()
+	if _stack.is_empty():
+		return
+	var kids: Variant = _stack.pop_back()
+	## Finished writing: collapse back to compact Option C so chains stay scannable.
+	if kids is Node and is_instance_valid(kids):
+		var wrap: Node = (kids as Node).get_parent()
+		if wrap != null:
+			var cap: Node = wrap.get_parent()
+			if cap is PanelContainer and is_instance_valid(cap):
+				_set_capsule_expanded(cap as PanelContainer, false)
 
 
 func begin_proc(data: Dictionary) -> void:
@@ -123,6 +145,8 @@ func begin_proc(data: Dictionary) -> void:
 	_host().add_child(cap)
 	var kids: VBoxContainer = cap.get_meta("kids")
 	_stack.append(kids)
+	## Live resolve stays open so knock-ons appear as they fire; end_proc collapses.
+	_set_capsule_expanded(cap, true)
 	_line_count += 1
 	_trim()
 	var head: String = str(data.get("title", "")).strip_edges()
@@ -243,102 +267,232 @@ func _host() -> VBoxContainer:
 
 
 func _proc_capsule(data: Dictionary) -> PanelContainer:
+	## Compact Option C capsule: sprite + Crimson title (+ ability chip). Kids hold Option A detail.
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var tier: int = int(data.get("tier", 1))
 	var is_item: bool = str(data.get("kind", "")) == "item"
 	var item_used: bool = is_item and bool(data.get("used", false))
-	var rim: Color = UX.metal(tier) if is_item else Color("e8c36a")
-	var ink_s: String = str(data.get("ink", "")).strip_edges()
-	if ink_s != "":
-		rim = Color(ink_s)
+	var rim: Color = ITEM_GOLD if is_item else _monster_rim(tier)
 	if is_item and not item_used:
-		rim = Color("8a8178")
+		rim = Color(ITEM_GOLD.r, ITEM_GOLD.g, ITEM_GOLD.b, 0.55)
+	var ink_s: String = str(data.get("ink", "")).strip_edges()
+	## Item kind ink (ATK/BLK/…) can tint unused rows; used items stay warm gold.
+	if is_item and ink_s != "" and not item_used:
+		rim = Color(ink_s)
+		rim.a = 0.7
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1a1410f2")
+	sb.bg_color = CAPSULE_BG
 	sb.border_color = rim
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 7
-	sb.content_margin_bottom = 7
+	sb.set_border_width_all(2 if tier < 3 or is_item else 3)
+	sb.set_corner_radius_all(9)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 5
+	## Boss glow: soft crimson outer feel via wider border + brighter fill edge.
+	if not is_item and tier >= 3:
+		sb.shadow_color = Color(RANK_BOSS.r, RANK_BOSS.g, RANK_BOSS.b, 0.45)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2.ZERO
 	p.add_theme_stylebox_override("panel", sb)
+	p.set_meta("base_bg", CAPSULE_BG)
+	p.set_meta("hover_bg", CAPSULE_BG_HOVER)
+	p.set_meta("rim", rim)
 	var hl: Dictionary = data.get("highlight", {}) if typeof(data.get("highlight", {})) == TYPE_DICTIONARY else {}
 	p.mouse_entered.connect(_on_row_in.bind(hl))
+	p.mouse_entered.connect(_on_capsule_hover.bind(p, true))
+	p.mouse_exited.connect(_on_capsule_hover.bind(p, false))
 	var wrap := VBoxContainer.new()
-	wrap.add_theme_constant_override("separation", 4)
+	wrap.add_theme_constant_override("separation", 3)
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(wrap)
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
+	head.add_theme_constant_override("separation", 6)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(head)
+	var chev := Label.new()
+	chev.text = "▸"
+	GAME_FONTS.dress_body(chev, 11, true)
+	chev.add_theme_color_override("font_color", Color("8a8178"))
+	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(chev)
+	p.set_meta("chevron", chev)
 	if is_item:
-		var used: bool = bool(data.get("used", false))
-		if used:
+		if item_used:
 			head.add_child(_used_stamp())
-		var ic: Variant = data.get("icon", null)
-		if ic is Texture2D and (ic as Texture2D) != null:
-			var pic := TextureRect.new()
-			pic.texture = ic as Texture2D
-			pic.custom_minimum_size = Vector2(22, 22)
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			head.add_child(pic)
-		var chip := _item_chip(str(data.get("title", "")), tier)
+		_add_sprite(head, data.get("icon", null))
+		var title_chip := _title_chip(str(data.get("title", "?")), ITEM_GOLD, true)
 		var hint: String = str(data.get("hint", "")).strip_edges()
 		if hint != "":
-			chip.mouse_filter = Control.MOUSE_FILTER_PASS
-			chip.mouse_entered.connect(_on_hint.bind(chip, hint, hl))
-			chip.mouse_exited.connect(_hide_kw)
-		head.add_child(chip)
+			title_chip.mouse_filter = Control.MOUSE_FILTER_PASS
+			title_chip.mouse_entered.connect(_on_hint.bind(title_chip, hint, hl))
+			title_chip.mouse_exited.connect(_hide_kw)
+		head.add_child(title_chip)
 	else:
-		## Wave 2 Batch C-2: monsters + abilities use the same capsule language as items
-		## (sprite + metal-rim name chip).
-		var mic: Variant = data.get("icon", null)
-		if mic is Texture2D and (mic as Texture2D) != null:
-			var mpic := TextureRect.new()
-			mpic.texture = mic as Texture2D
-			mpic.custom_minimum_size = Vector2(22, 22)
-			mpic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			mpic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			mpic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			mpic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			head.add_child(mpic)
+		## Batch 5: monster = rank-tinted [sprite + Crimson title]; ability = Option B chip.
+		_add_sprite(head, data.get("icon", null))
 		var owner := str(data.get("subtitle", "")).strip_edges()
 		var call_txt: String = str(data.get("title", "")).strip_edges()
-		var chip_label: String = call_txt if call_txt != "" else owner
-		if owner != "" and call_txt != "" and owner != call_txt:
-			chip_label = "%s · %s" % [owner, call_txt]
-		var mchip := _item_chip(chip_label if chip_label != "" else "?", tier)
-		## Gold rim for ability call names so they still read as monster abilities.
-		if call_txt != "":
-			var msb: StyleBoxFlat = mchip.get_theme_stylebox("panel") as StyleBoxFlat
-			if msb != null:
-				msb = msb.duplicate() as StyleBoxFlat
-				msb.border_color = Color("e8c36a")
-				mchip.add_theme_stylebox_override("panel", msb)
+		var monster_name: String = owner if owner != "" else (call_txt if call_txt != "" else "?")
+		## When title is only the call name, still show a monster name chip when subtitle exists.
+		var name_chip := _title_chip(monster_name, rim, true)
 		var mhint: String = str(data.get("hint", "")).strip_edges()
 		if mhint != "":
-			mchip.mouse_filter = Control.MOUSE_FILTER_PASS
-			mchip.mouse_entered.connect(_on_hint.bind(mchip, mhint, hl))
-			mchip.mouse_exited.connect(_hide_kw)
-		head.add_child(mchip)
+			name_chip.mouse_filter = Control.MOUSE_FILTER_PASS
+			name_chip.mouse_entered.connect(_on_hint.bind(name_chip, mhint, hl))
+			name_chip.mouse_exited.connect(_hide_kw)
+		head.add_child(name_chip)
+		## Ability chip only when the call name is distinct from the monster title.
+		if call_txt != "" and call_txt != monster_name:
+			var sid: String = str(data.get("special_id", "")).strip_edges()
+			head.add_child(_ability_chip(call_txt, sid))
 		var cause: String = str(data.get("cause", "")).strip_edges()
 		if cause != "":
 			head.add_child(_cause_stamp(cause))
 	var kids := VBoxContainer.new()
-	kids.add_theme_constant_override("separation", 3)
+	kids.add_theme_constant_override("separation", 2)
 	kids.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kids.set_meta("highlight", hl)
 	kids.set_meta("title", str(data.get("title", "")))
+	kids.visible = false
 	wrap.add_child(kids)
 	p.set_meta("kids", kids)
+	p.set_meta("expanded", false)
+	p.gui_input.connect(_on_capsule_click.bind(p))
 	return p
+
+
+func _monster_rim(tier: int) -> Color:
+	if tier >= 3:
+		return RANK_BOSS
+	if tier == 2:
+		return RANK_ELITE
+	return RANK_MINION
+
+
+func _add_sprite(host: HBoxContainer, ic: Variant) -> void:
+	if not (ic is Texture2D) or (ic as Texture2D) == null:
+		return
+	var pic := TextureRect.new()
+	pic.texture = ic as Texture2D
+	pic.custom_minimum_size = Vector2(20, 20)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(pic)
+
+
+func _title_chip(name: String, rim: Color, crimson: bool) -> PanelContainer:
+	## Monster / item titles: Crimson Pro Bold. Warm gold or rank-tinted rim.
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(rim.r * 0.18, rim.g * 0.16, rim.b * 0.12, 0.92)
+	sb.border_color = rim
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	chip.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	lab.text = name
+	if crimson:
+		GAME_FONTS.dress_card_title(lab, 13)
+	else:
+		GAME_FONTS.dress_body(lab, 13, true)
+	lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(lab)
+	return chip
+
+
+func _ability_chip(name: String, special_id: String) -> PanelContainer:
+	## Option B glowing keyword/ability chip: real per-ability tint, never flat parchment brown.
+	var ink: Color = UX.call_color(special_id) if special_id != "" else UX.CALL_ATK
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(ink.r, ink.g, ink.b, 0.28)
+	sb.border_color = ink
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 7
+	sb.content_margin_right = 7
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	sb.shadow_color = Color(ink.r, ink.g, ink.b, 0.35)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2.ZERO
+	chip.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(row)
+	## Prefer a keyword icon when the call name maps to a known stem.
+	var kid: String = UX.def_id_of(name)
+	if kid != "":
+		var ip: String = UX.keyword_icon_path(kid)
+		if ResourceLoader.exists(ip):
+			var tex: Texture2D = load(ip) as Texture2D
+			if tex != null:
+				var pic := TextureRect.new()
+				pic.texture = tex
+				pic.custom_minimum_size = Vector2(14, 14)
+				pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				row.add_child(pic)
+	var lab := Label.new()
+	lab.text = name
+	GAME_FONTS.dress_body(lab, 12, true)
+	lab.add_theme_color_override("font_color", ink)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	return chip
+
+
+func _set_capsule_expanded(p: PanelContainer, on: bool) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	p.set_meta("expanded", on)
+	if p.has_meta("kids"):
+		var kids: Variant = p.get_meta("kids")
+		if kids is CanvasItem and is_instance_valid(kids):
+			(kids as CanvasItem).visible = on
+	if p.has_meta("chevron"):
+		var chev: Variant = p.get_meta("chevron")
+		if chev is Label and is_instance_valid(chev):
+			(chev as Label).text = "▾" if on else "▸"
+
+
+func _on_capsule_click(event: InputEvent, p: PanelContainer) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_set_capsule_expanded(p, not bool(p.get_meta("expanded", false)))
+			accept_event()
+
+
+func _on_capsule_hover(p: PanelContainer, enter: bool) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	var base: Color = p.get_meta("base_bg", CAPSULE_BG) as Color
+	var hover: Color = p.get_meta("hover_bg", CAPSULE_BG_HOVER) as Color
+	var rim: Color = p.get_meta("rim", ITEM_GOLD) as Color
+	var cur: StyleBoxFlat = p.get_theme_stylebox("panel") as StyleBoxFlat
+	if cur == null:
+		return
+	var sb: StyleBoxFlat = cur.duplicate() as StyleBoxFlat
+	sb.bg_color = hover if enter else base
+	sb.border_color = rim
+	p.add_theme_stylebox_override("panel", sb)
 
 
 func _used_stamp() -> PanelContainer:
@@ -349,14 +503,14 @@ func _used_stamp() -> PanelContainer:
 	sb.border_color = Color("100e0c")
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
 	chip.add_theme_stylebox_override("panel", sb)
 	var lab := Label.new()
 	lab.text = "USED"
-	lab.add_theme_font_size_override("font_size", 12)
+	GAME_FONTS.dress_body(lab, 11, true)
 	lab.add_theme_color_override("font_color", Color("100e0c"))
 	lab.add_theme_color_override("font_outline_color", Color("f0e6d8"))
 	lab.add_theme_constant_override("outline_size", 2)
@@ -374,40 +528,23 @@ func _cause_stamp(cause: String) -> PanelContainer:
 	sb.border_color = Color("100e0c")
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
 	chip.add_theme_stylebox_override("panel", sb)
 	var lab := Label.new()
 	lab.text = cause.to_upper()
-	lab.add_theme_font_size_override("font_size", 11)
+	GAME_FONTS.dress_body(lab, 10, true)
 	lab.add_theme_color_override("font_color", Color("100e0c"))
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(lab)
 	return chip
 
 
+## Kept for older selftests / call sites that still look for `_item_chip`.
 func _item_chip(name: String, tier: int) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UX.metal_chip(tier)
-	sb.border_color = UX.metal(tier)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(9)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	chip.add_theme_stylebox_override("panel", sb)
-	var lab := Label.new()
-	lab.text = name
-	lab.add_theme_font_size_override("font_size", 14)
-	lab.add_theme_color_override("font_color", Color("f0e6d8"))
-	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(lab)
-	return chip
+	return _title_chip(name, UX.metal(tier), true)
 
 
 func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContainer:
@@ -415,38 +552,53 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		var host: VBoxContainer = _host()
 		if host.has_meta("highlight") and typeof(host.get_meta("highlight")) == TYPE_DICTIONARY:
 			highlight = host.get_meta("highlight")
+	var nested: bool = not _stack.is_empty()
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP if not nested else Control.MOUSE_FILTER_PASS
 	row.mouse_entered.connect(_on_row_in.bind(highlight))
-	if not _stack.is_empty():
+	if nested:
 		var arrow := Label.new()
-		arrow.text = ">"
-		arrow.add_theme_font_size_override("font_size", 13)
+		arrow.text = "›"
+		GAME_FONTS.dress_body(arrow, 12, true)
 		arrow.add_theme_color_override("font_color", Color("8a8178"))
 		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(arrow)
+	else:
+		## Top-level compact event: chevron affordance for click-to-expand detail.
+		var chev := Label.new()
+		chev.text = "▸"
+		GAME_FONTS.dress_body(chev, 11, true)
+		chev.add_theme_color_override("font_color", Color("8a8178"))
+		chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(chev)
+		row.set_meta("chevron", chev)
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
+	var tag_hex: String = str(info.get("hex", "#C9A0FF"))
 	if tag != "":
-		var tlab := Label.new()
-		tlab.text = tag
-		tlab.add_theme_font_size_override("font_size", 12)
-		tlab.add_theme_color_override("font_color", Color(str(info.get("hex", "#C9A0FF"))))
-		tlab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(tlab)
+		row.add_child(_kind_chip(tag, Color(tag_hex)))
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
 	body.fit_content = true
 	body.scroll_active = false
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_font_size_override("normal_font_size", 13)
-	body.add_theme_font_size_override("bold_font_size", 13)
+	GAME_FONTS.dress_rtl(body, 12)
 	body.add_theme_color_override("default_color", Color("d8cbb8"))
 	body.text = _paint(msg)
 	body.meta_underlined = false
+	if nested:
+		## Nested under an expanded capsule = Option A detail sentences.
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		## Compact one-line skim; click expands to full wrapped detail.
+		body.autowrap_mode = TextServer.AUTOWRAP_OFF
+		body.custom_minimum_size = Vector2(0, 16)
+		body.clip_contents = true
+		row.set_meta("expanded", false)
+		row.gui_input.connect(_on_leaf_click.bind(row, body))
 	if str(body.text).find("[url=") >= 0:
 		body.mouse_filter = Control.MOUSE_FILTER_PASS
 		## Word hover highlights the matching card; the line hover opens the stack.
@@ -457,6 +609,50 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 	row.mouse_entered.connect(_on_row_kw.bind(body))
 	row.add_child(body)
 	return row
+
+
+func _kind_chip(tag: String, ink: Color) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(ink.r, ink.g, ink.b, 0.22)
+	sb.border_color = ink
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	chip.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	lab.text = tag
+	GAME_FONTS.dress_body(lab, 11, true)
+	lab.add_theme_color_override("font_color", ink)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(lab)
+	return chip
+
+
+func _on_leaf_click(event: InputEvent, row: HBoxContainer, body: RichTextLabel) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var on: bool = not bool(row.get_meta("expanded", false))
+			row.set_meta("expanded", on)
+			if on:
+				body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				body.custom_minimum_size = Vector2(0, 0)
+				body.clip_contents = false
+			else:
+				body.autowrap_mode = TextServer.AUTOWRAP_OFF
+				body.custom_minimum_size = Vector2(0, 16)
+				body.clip_contents = true
+			if row.has_meta("chevron"):
+				var chev: Variant = row.get_meta("chevron")
+				if chev is Label and is_instance_valid(chev):
+					(chev as Label).text = "▾" if on else "▸"
+			accept_event()
+			_scroll_end()
 
 
 
@@ -707,11 +903,25 @@ func _collect_shown(n: Node, depth: int, out: Array) -> void:
 	for ch in n.get_children():
 		if ch is Label:
 			var t: String = (ch as Label).text.strip_edges()
-			if t != "" and t != ">":
+			## Skip chevrons / nest markers (compact affordances, not log words).
+			if t != "" and t != ">" and t != "›" and t != "▸" and t != "▾":
 				parts.append(t)
 		elif ch is RichTextLabel:
 			var b: String = (ch as RichTextLabel).get_parsed_text().strip_edges()
 			if b != "":
 				parts.append(b)
+		elif ch is PanelContainer:
+			## Kind / ability chips: read the label inside.
+			for nested in ch.get_children():
+				if nested is Label:
+					var nt: String = (nested as Label).text.strip_edges()
+					if nt != "":
+						parts.append(nt)
+				elif nested is HBoxContainer:
+					for nested2 in nested.get_children():
+						if nested2 is Label:
+							var nt2: String = (nested2 as Label).text.strip_edges()
+							if nt2 != "":
+								parts.append(nt2)
 	if not parts.is_empty():
 		out.append({"text": " ".join(parts), "depth": depth, "head": false})
