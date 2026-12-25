@@ -2,7 +2,9 @@
 id: REQ-20261225-snowball-slow-roller
 status: open
 priority: normal
+pr: 959
 branch: cursor/snowball-pool2-e5f7
+tip_sha: 6632a0fa9
 created: 2026-12-25T07:45:00Z
 created_by: cloud-agent
 viewport: 1680x1040
