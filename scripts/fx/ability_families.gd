@@ -53,6 +53,7 @@ const MONSTER_FAMILY := {
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
 	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow",
 	"wallflower": "grow",
+	"fairweather": "grow",
 	# heal: something gains HP
 	"cleric": "heal", "martyr": "heal", "fairy": "heal", "druid": "heal",
 	"damsel_in_distress": "heal", "leech_league": "heal", "clockwork_knight": "heal",
