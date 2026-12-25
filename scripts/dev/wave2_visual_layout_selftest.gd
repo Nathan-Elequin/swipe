@@ -322,13 +322,15 @@ func _check_pick2_relic_slab_rules() -> void:
 
 
 func _check_dungeon_postcard() -> void:
-	## Victory / Dungeon Clear — Option B pivoted into a Dungeon Postcard.
+	## Run Postcard — Option B dark-oak heirloom keepsake (core-only, Dec 25 2026).
 	var src := FileAccess.get_file_as_string("res://scripts/ui/postcard_card.gd")
-	_check("postcard names Dungeon Postcard", src.find("Dungeon Postcard") >= 0)
+	_check("postcard names dark-oak keepsake", src.find("Dark-Oak Heirloom Keepsake") >= 0 or src.find("dark-oak") >= 0)
 	_check("postcard keeps HaulScoreBadge", src.find("HaulScoreBadge") >= 0)
-	_check("postcard Sprout keeps aspect", src.find("STRETCH_KEEP_ASPECT_CENTERED") >= 0)
+	_check("postcard has TrophySplit", src.find("TrophySplit") >= 0)
 	_check("postcard uses rarity metals", src.find("RANK.metal") >= 0)
-	## Player-facing "Tier" ban is checked on live chrome below, not on catalog field names.
+	## Sprout / sign-off are tabled: no var _sprout / var _signoff declarations (probe helpers may still name them).
+	_check("postcard tables Sprout celebration", src.find("var _sprout") < 0 and src.find("SPROUT_VICTORY") < 0)
+	_check("postcard tables sign-off node", src.find("var _signoff") < 0)
 	## Live geometry on 1680×1040.
 	var card = POSTCARD.new()
 	root.add_child(card)
@@ -338,8 +340,11 @@ func _check_dungeon_postcard() -> void:
 		"w=%s" % card.score_badge_size().x)
 	_check("haul badge tall (≥100)", card.score_badge_size().y >= 100.0,
 		"h=%s" % card.score_badge_size().y)
-	_check("Sprout draw is square (no squash)", is_equal_approx(card.sprout_draw_size().x, card.sprout_draw_size().y))
-	_check("Sprout stretch keeps aspect", card.sprout_stretch_keeps_aspect())
+	_check("dark-oak brass keepsake frame", card.has_keepsake_frame())
+	_check("panoramic biome vista", card.has_panorama_vista())
+	_check("2-column Boss / Left Behind split", card.has_trophy_split())
+	_check("no Sprout celebration", not card.has_sprout_celebration())
+	_check("no sign-off flavor", not card.has_signoff_flavor())
 	var rec: Dictionary = RECORD.build({
 		"outcome": "home",
 		"area": "Verdant Hollow",
@@ -354,13 +359,13 @@ func _check_dungeon_postcard() -> void:
 	_check("postcard opens", card.is_open())
 	var badge: Control = card.get("_score_badge")
 	_check("score badge node live", badge != null and badge.visible)
-	var sprout: TextureRect = card.get("_sprout")
-	_check("Sprout victory present", sprout != null and sprout.texture != null)
+	_check("highlight chips present", card.highlight_chip_count() >= 1)
 	var blob := "%s\n%s" % [
 		str(card.get("_score_cap").text) if card.get("_score_cap") else "",
 		str(card.get("_section_items").text) if card.get("_section_items") else "",
 	]
 	_check("postcard chrome has no Tier", blob.find("Tier") < 0 and blob.find("tier") < 0)
+	_check("no wish-you-were-here flavor", blob.to_lower().find("wish you were here") < 0)
 	card.close_card()
 	card.queue_free()
 	await process_frame

@@ -33,7 +33,8 @@ func _init() -> void:
 
 	var text: String = "\n".join(PackedStringArray(Record.lines(home)))
 	_check("the postcard shows the score", text.contains(H.line(home)) and H.line(home).contains("12"))
-	_check("the parting word is still last", Record.lines(home)[Record.lines(home).size() - 1] == "Missing you already. Come back soon.")
+	## Sign-off / wish-you-were-here flavor is tabled on the core-only postcard (Dec 25 2026).
+	_check("the score line is last (no sign-off)", Record.lines(home)[Record.lines(home).size() - 1] == H.line(home))
 	_check("the share text carries the score", Record.share_text(home).contains("12") and Record.share_text(home).split("\n").size() <= 6)
 	var hint: String = Card.score_hint(home)
 	_check("the postcard wraps the score in a hover", hint.begins_with("[hint=\"") and hint.contains("[u]") and hint.contains(H.line(home)))
