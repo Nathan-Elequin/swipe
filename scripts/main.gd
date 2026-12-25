@@ -5227,7 +5227,7 @@ func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> vo
 	_on_item_hovered(it, host)
 
 
-## Defeated-boss wall trophies → compact monster callout capsule.
+## Defeated-boss wall trophies → dark-oak monster callout (Batch 5 Option A rest mount).
 func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 	if fly_tip == null or host == null:
 		return
@@ -5245,12 +5245,31 @@ func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 		var src: Dictionary = (monsters_by_id[id] as Dictionary).duplicate(true)
 		src["kind"] = "monster"
 		src["card_id"] = id
+		## Prefer live catalog numbers; fall back to brief row when formulas are "?".
+		if not src.has("hp"):
+			src["hp"] = row.get("hp", "?")
+		if not src.has("atk"):
+			src["atk"] = row.get("atk", "?")
 		m = src
+	## Brief rows store hp/atk as display strings; plate look wants numbers when possible.
+	if typeof(m.get("hp", null)) == TYPE_STRING and str(m.get("hp")) != "?":
+		m["hp"] = int(str(m.get("hp")))
+	if typeof(m.get("atk", null)) == TYPE_STRING and str(m.get("atk")) != "?":
+		m["atk"] = int(str(m.get("atk")))
 	var rule: Dictionary = _monster_rule(m)
 	var body: String = str(rule.get("speech", rule.get("body", row.get("line", ""))))
 	var port: Texture2D = row.get("tex", null) as Texture2D
 	if port == null:
 		port = tex_by_monster.get(id, null)
+	var look: Dictionary = _monster_plate_look(m, rule)
+	## Rest mount: dark-oak + brass chrome, full callout (sprite / rank / HP+sword / chip).
+	look["rest_mount"] = true
+	look["fill"] = Color("2a1a10")
+	look["metal"] = Color("c9a45c")
+	if str(look.get("hp_n", "")) == "" or str(look.get("hp_n")) == "0":
+		look["hp_n"] = str(row.get("hp", look.get("hp_n", "?")))
+	if str(look.get("atk_n", "")) == "" or str(look.get("atk_n")) == "0":
+		look["atk_n"] = str(row.get("atk", look.get("atk_n", "?")))
 	fly_tip.show_rule(
 		str(rule.get("title", row.get("name", id))),
 		str(rule.get("value", "")),
@@ -5260,7 +5279,7 @@ func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 		port,
 		"monster",
 		id,
-		_monster_plate_look(m, rule)
+		look
 	)
 	_place_fly(host)
 
