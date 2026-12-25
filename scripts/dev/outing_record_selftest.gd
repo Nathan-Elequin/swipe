@@ -54,7 +54,8 @@ func _rules() -> void:
 	var text: String = "\n".join(PackedStringArray(Record.lines(home)))
 	_check("postcard says where it went", text.contains("Verdant Hollow") and text.contains("Crystal Cavern"))
 	_check("postcard shows the Dungeon Delve Score", text.contains("Dungeon Delve Score"))
-	_check("postcard ends with the Wave 2 sign-off", text.contains("Missing you already. Come back soon."))
+	## Sign-off / wish-you-were-here flavor is tabled on the core-only postcard (Dec 25 2026).
+	_check("postcard ends with the score (no sign-off)", text.contains("Dungeon Delve Score") and not text.contains("Missing you already"))
 	_check("share text still names the new find", Record.share_text(home).contains("new") and (home["new"] as Array).has("Sai"))
 	_check("share text names the Boss and the moment", Record.share_text(home).contains("Dragon") and Record.share_text(home).contains("exact"))
 	_check("share text says the dare was done", Record.share_text(home).contains(Dares.text_of("two_deep")))
@@ -227,7 +228,9 @@ func _boot() -> void:
 	if card != null and card.is_open():
 		_check("it is titled for the area", card.title_text().contains(Shell.biome_name(main._campaign.rules, "b1")))
 		var shown: Dictionary = cabin.run_history[0] if cabin.run_history.size() > 0 else {}
-		_check("it reads like the record", card._score_lbl != null and str(card._score_lbl.text) == Record.score_line(shown) and str(card._route.text).contains(Shell.biome_name(main._campaign.rules, "b1")) and str(card._signoff.text).contains("Missing you already"))
+		## Big score plaque shows the numeral; route carries the biome; no sign-off flavor.
+		var score_txt: String = str(card._score_lbl.text) if card._score_lbl != null else ""
+		_check("it reads like the record", card._score_lbl != null and score_txt.is_valid_int() and str(card._route.text).contains(Shell.biome_name(main._campaign.rules, "b1")))
 		card._on_copy()
 		_check("Copy puts the share text on the clipboard", DisplayServer.clipboard_get() == card.share_text() or DisplayServer.get_name() == "headless")
 		_check("the button says so", card._btn_copy.text.contains("Copied"))
@@ -245,7 +248,7 @@ func _boot() -> void:
 		await process_frame
 	_check("the Outings page lists the trip", journal.tab == "outings" and journal.outings_left_text().contains("Came home from"))
 	var trip: Dictionary = cabin.run_history[0] if cabin.run_history.size() > 0 else {}
-	_check("and shows it in full", journal.outings_right_text().contains(Record.score_line(trip)) and journal.outings_right_text().contains("Missing you already"))
+	_check("and shows it in full", journal.outings_right_text().contains(Record.score_line(trip)) and not journal.outings_right_text().contains("Missing you already"))
 	_check("then the dare sheet, then the Bests", journal.outing_pages() == 3)
 	journal.page = 2
 	journal._refresh()

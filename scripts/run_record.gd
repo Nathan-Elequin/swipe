@@ -217,8 +217,9 @@ static func quip(rec: Dictionary) -> String:
 	return COPY.text(key % (i + 1), str(pool[i]))
 
 
-## Wave 2 postcard: lean lines for the visual card (score + route + sign-off).
+## Wave 2 postcard: lean lines for the visual card (score + route).
 ## Left Behind / Bosses / Highlights are drawn as icons by postcard_card.gd — not listed here.
+## Silly sign-off / wish-you-were-here flavor is tabled (Option B core-only, Dec 25 2026).
 static func lines(rec: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var day: String = daily_text(rec)
@@ -238,8 +239,6 @@ static func lines(rec: Dictionary) -> Array[String]:
 			out.append(COPY.text("postcard.gave_up", "Turned back before the end."))
 	## One number for the whole outing; the card paints it as "Dungeon Delve Score".
 	out.append(score_line(rec))
-	## Cheeky come-back-soon sign-off (replaces the old "Down is easy…" footer).
-	out.append(COPY.text("postcard.signoff", "Missing you already. Come back soon."))
 	return out
 
 
