@@ -1,5 +1,7 @@
 extends Control
 ## Monster cut-in (full-screen diagonal band) + item gutter banner. Queued: play → _drain → _show.
+## Batch 5 Option B: dramatic rank-color slash strips (Minion / Elite / Boss). Pure rank
+## identity — no ability-family band tint and no side glyph icon.
 
 const AwaitUtil := preload("res://scripts/await_util.gd")
 const FX_RAYS := preload("res://scripts/fx_rays.gd")
@@ -11,7 +13,9 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 ## One table for each ability family's colour, wheel icon, movement and sound (audit C05).
 const FAMILIES := preload("res://scripts/fx/ability_families.gd")
-const CUES := preload("res://scripts/ui/colour_cues.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const PLAYER_COPY := preload("res://scripts/player_copy.gd")
+const UX := preload("res://scripts/ux_style.gd")
 
 const VIEW_W := 1680.0
 const VIEW_H := 1040.0
@@ -59,12 +63,30 @@ const READ_FLOOR_OFF_AT_SCALE := 4.0
 ## Native canvases are 32/48/64/80. Show at 4x unless that exceeds 64px@4x (band fit).
 const PORTRAIT_SCALE := 4.0
 const PORTRAIT_MAX_DISPLAY := 256.0
-## Wave 2 Batch C-2: slash flash tint by monster tier (not ability family).
-const TIER_FLASH := {
-	1: Color("8B6914"), ## brown T1
-	2: Color("3A6EA5"), ## blue T2
-	3: Color("C41E1E"), ## red boss glow
+## Batch 5 Option B — pure rank-color identity (matches combat log capsules).
+const RANK_MINION := Color("c08050") ## warm copper-brown
+const RANK_ELITE := Color("6b8fad") ## sapphire steel-blue
+const RANK_BOSS := Color("e05050") ## pulsing blood crimson
+## Dark band fills (angled cut-in silhouette).
+const RANK_FILL := {
+	1: Color(0.20, 0.11, 0.07, 0.94),
+	2: Color(0.07, 0.11, 0.20, 0.94),
+	3: Color(0.20, 0.04, 0.05, 0.94),
 }
+## Edge / speed-line accents.
+const RANK_EDGE := {
+	1: RANK_MINION,
+	2: RANK_ELITE,
+	3: RANK_BOSS,
+}
+## Halo / flash disc behind the portrait (legacy TIER_FLASH keys kept for callers).
+const TIER_FLASH := {
+	1: Color("8B6914"), ## Minion copper flash
+	2: Color("3A6EA5"), ## Elite steel flash
+	3: Color("C41E1E"), ## Boss crimson glow
+}
+const RANK_FLASH := TIER_FLASH
+const BOSS_EMBER_COUNT := 10
 
 var art
 var cascade_ticker
@@ -98,7 +120,7 @@ var _is_item: bool = false
 var log_glow: bool = false
 var card_id: String = ""
 var _slash_seen: Dictionary = {}
-## Per-ticket tier for flash color (set in _show from payload).
+## Per-ticket monster rank 1/2/3 (Minion / Elite / Boss). Set in _show from payload.
 var _flash_tier: int = 1
 ## When a follow-up anim would repeat more than JuiceCombat.SLASH_FULL_REPEAT_MAX
 ## times, skip later monster cut-ins of the same card_id for this resolution.
@@ -129,7 +151,12 @@ var _edge_bot: Line2D
 var _flash: Sprite2D
 var _portrait: Sprite2D
 var _name_lbl: Label
+## Kept for item gutter text path; cut-in uses Option B `_call_chip` instead.
 var _call_lbl: Label
+var _call_chip: PanelContainer
+var _rank_badge: PanelContainer
+var _ember_host: Node2D
+var _boss_pulse_tw: Tween
 var _line_host: Control
 var _line_bg: ColorRect
 var _line_lbl: Label
@@ -189,6 +216,10 @@ func warm_shader_compile() -> void:
 		_name_lbl.modulate.a = 0.0
 	if _call_lbl:
 		_call_lbl.modulate.a = 0.0
+	if _call_chip:
+		_call_chip.modulate.a = 0.0
+	if _rank_badge:
+		_rank_badge.modulate.a = 0.0
 	if _line_host:
 		_line_host.modulate.a = 0.0
 	queue_redraw()
@@ -309,6 +340,8 @@ func _blank_banner() -> void:
 	_is_item = false
 	card_id = ""
 	_cutin_active = false
+	_stop_boss_pulse()
+	_clear_embers()
 	_set_cutin_visible(false)
 	_frame_texs.clear()
 	queue_redraw()
@@ -580,8 +613,14 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_portrait.position = _portrait_center() + start_off
 	_name_lbl.modulate.a = 0.0
 	_call_lbl.modulate.a = 0.0
+	if _call_chip:
+		_call_chip.modulate.a = 0.0
+	if _rank_badge:
+		_rank_badge.modulate.a = 0.0
 	if _line_host:
 		_line_host.modulate.a = 0.0
+	_clear_embers()
+	_stop_boss_pulse()
 	if _band_mat != null:
 		_band_mat.set_shader_parameter("split", 0.0)
 		_band_mat.set_shader_parameter("alpha", 1.0)
@@ -603,9 +642,15 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_tw.set_parallel(true)
 	_tw.tween_property(_dim, "modulate:a", 0.47, _dur(SNAP_MS, fast, dur_scale))
 	_tw.tween_property(_band_host, "position", Vector2.ZERO, _dur(SNAP_MS, fast, dur_scale)).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_flash, "modulate:a", 0.55, _dur(SNAP_MS, fast, dur_scale))
+	var flash_peak: float = 0.72 if _flash_tier >= 3 else 0.55
+	_tw.tween_property(_flash, "modulate:a", flash_peak, _dur(SNAP_MS, fast, dur_scale))
 	_tw.tween_property(_name_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
-	_tw.tween_property(_call_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
+	if _call_chip != null and _call_chip.visible:
+		_tw.tween_property(_call_chip, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
+	elif _call_lbl != null and _call_lbl.visible:
+		_tw.tween_property(_call_lbl, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
+	if _rank_badge != null and _rank_badge.visible:
+		_tw.tween_property(_rank_badge, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
 	if _line != "" and _line_host:
 		_tw.tween_property(_line_host, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale))
 	# Portrait trails the band by 40ms; action frames still start at SNAP_MS.
@@ -613,6 +658,9 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_tw.tween_property(_portrait, "modulate:a", 1.0, _dur(SNAP_MS, fast, dur_scale)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast, dur_scale))
 	if not use_frames:
 		_tw.tween_property(_portrait, "scale", _portrait_scale_vec(target_scale), _dur(SNAP_MS + 80.0, fast, dur_scale)).set_delay(_dur(PORTRAIT_TRAIL_MS, fast, dur_scale)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _flash_tier >= 3:
+		_spawn_boss_embers(fast, dur_scale)
+		_start_boss_pulse(fast, dur_scale)
 	await get_tree().create_timer(_dur(SNAP_MS, fast, dur_scale), false).timeout
 	# Action: snap overlay (Bear Trap), slash frames, or still shake.
 	# Copy the list first. Awaits yield, and a later slash / script reload
@@ -678,7 +726,12 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_tw.tween_property(_flash, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
 	_tw.tween_property(_portrait, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
 	_tw.tween_property(_name_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
-	_tw.tween_property(_call_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	if _call_chip != null:
+		_tw.tween_property(_call_chip, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	if _call_lbl != null:
+		_tw.tween_property(_call_lbl, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
+	if _rank_badge != null:
+		_tw.tween_property(_rank_badge, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
 	if _line_host:
 		_tw.tween_property(_line_host, "modulate:a", 0.0, _dur(OUT_MS, fast, dur_scale))
 	_tw.tween_property(_cut, "modulate:a", 0.0, _dur(OUT_MS * 0.6, fast, dur_scale))
@@ -686,6 +739,8 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		_tw.tween_method(func(v: float) -> void: _band_mat.set_shader_parameter("split", v), 0.0, 1.0, _dur(OUT_MS, fast, dur_scale))
 	while _tw != null and _tw.is_valid() and _tw.is_running() and not _aborted:
 		await get_tree().process_frame
+	_stop_boss_pulse()
+	_clear_embers()
 
 
 ## One-shot snap over the callout portrait (~12 fps). Uses FxOneShot pool (SPI-4).
@@ -753,17 +808,21 @@ func _punch_shake(fast: bool, dur_scale: float = 1.0) -> void:
 func _spawn_speed_lines(fast: bool, dur_scale: float = 1.0) -> void:
 	if _band_host == null or JUICE.reduce_motion_on(self):
 		return
-	for i in 2:
+	var accent: Color = rank_edge(_flash_tier)
+	## Elite/Boss get crisper streaks; Minion stays subtle.
+	var count: int = 4 if _flash_tier >= 2 else 2
+	for i in count:
 		var line := Line2D.new()
 		line.name = "SpeedLine%s" % i
-		line.width = 3.0 - float(i)
-		line.default_color = Color(1, 1, 1, 0.45 - float(i) * 0.12)
+		line.width = (3.2 if _flash_tier >= 2 else 3.0) - float(i) * 0.35
+		var a: float = (0.55 if _flash_tier >= 2 else 0.42) - float(i) * 0.08
+		line.default_color = Color(accent.r, accent.g, accent.b, clampf(a, 0.12, 0.7))
 		line.antialiased = true
 		var s: Vector2 = _cutin_shift()
-		var y0: float = 480.0 + float(i) * 40.0
+		var y0: float = 460.0 + float(i) * 28.0
 		line.points = PackedVector2Array([
 			Vector2(-80, y0) + s,
-			Vector2(400, y0 - 30.0) + s,
+			Vector2(420, y0 - 28.0 - float(i) * 4.0) + s,
 		])
 		_band_host.add_child(line)
 		var tw := line.create_tween()
@@ -852,16 +911,11 @@ func _build_cutin_nodes() -> void:
 	_flash.texture_filter = TEXTURE_FILTER_NEAREST
 	_flash.z_index = 1
 	add_child(_flash)
-	## The flash's colour group also shows as a shape, on a badge at its lower right.
-	var badge := Node2D.new()
-	badge.name = "FlashShape"
-	badge.z_index = 20
-	badge.z_as_relative = false
-	badge.draw.connect(func() -> void:
-		var native: float = float(CIRCLE_TEX.get_width()) if CIRCLE_TEX != null else 64.0
-		CUES.draw_glyph(badge, Vector2(native, native) * 0.36, _flash_family(card_id), native * 0.13)
-	)
-	_flash.add_child(badge)
+	## Batch 5 Option B: no ability-family side glyph on the flash disc.
+	_ember_host = Node2D.new()
+	_ember_host.name = "BossEmbers"
+	_ember_host.z_index = 2
+	add_child(_ember_host)
 	_portrait = Sprite2D.new()
 	_portrait.name = "Portrait"
 	_portrait.centered = false
@@ -870,15 +924,18 @@ func _build_cutin_nodes() -> void:
 	add_child(_portrait)
 	_name_lbl = Label.new()
 	_name_lbl.name = "Name"
-	_name_lbl.add_theme_font_size_override("font_size", 34)
+	## Crimson Pro Bold for the monster title (card titles only).
+	GAME_FONTS.dress_card_title(_name_lbl, 36)
 	_name_lbl.add_theme_color_override("font_color", Color("f0e6d8"))
 	_name_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.04, 1))
 	_name_lbl.add_theme_constant_override("outline_size", 3)
-	_name_lbl.position = Vector2(1000, 555)
+	_name_lbl.position = Vector2(1000, 548)
 	_name_lbl.z_index = 3
 	add_child(_name_lbl)
+	## Legacy gold Call label kept hidden for cut-in; Option B uses `_call_chip`.
 	_call_lbl = Label.new()
 	_call_lbl.name = "Call"
+	_call_lbl.visible = false
 	_call_lbl.add_theme_font_size_override("font_size", 44)
 	_call_lbl.add_theme_color_override("font_color", Color("e8c36a"))
 	_call_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.04, 1))
@@ -886,6 +943,18 @@ func _build_cutin_nodes() -> void:
 	_call_lbl.position = Vector2(1000, 598)
 	_call_lbl.z_index = 3
 	add_child(_call_lbl)
+	_call_chip = PanelContainer.new()
+	_call_chip.name = "CallChip"
+	_call_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_call_chip.z_index = 3
+	_call_chip.visible = false
+	add_child(_call_chip)
+	_rank_badge = PanelContainer.new()
+	_rank_badge.name = "RankBadge"
+	_rank_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rank_badge.z_index = 3
+	_rank_badge.visible = false
+	add_child(_rank_badge)
 	_line_host = Control.new()
 	_line_host.name = "Line"
 	_line_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -930,13 +999,22 @@ func _set_cutin_visible(on: bool) -> void:
 	if _portrait:
 		_portrait.visible = on
 	if _name_lbl:
-		_name_lbl.visible = on
+		_name_lbl.visible = on and _title != ""
 	if _call_lbl:
-		_call_lbl.visible = on
+		_call_lbl.visible = false
+	if _call_chip:
+		_call_chip.visible = on and _call != ""
+	if _rank_badge:
+		_rank_badge.visible = on and not _is_item
+	if _ember_host:
+		_ember_host.visible = on
 	if _line_host:
 		_line_host.visible = on and _line != ""
 	if _cut and not on:
 		_cut.visible = false
+	if not on:
+		_clear_embers()
+		_stop_boss_pulse()
 
 
 func _band_points() -> PackedVector2Array:
@@ -961,13 +1039,17 @@ func _prepare_band() -> void:
 	_half_b.position = Vector2.ZERO
 	_half_a.modulate = Color(1, 1, 1, 1)
 	_half_b.modulate = Color(1, 1, 1, 1)
+	var edge: Color = rank_edge(_flash_tier)
 	_edge_top.points = PackedVector2Array([pts[0], pts[1]])
 	_edge_bot.points = PackedVector2Array([pts[3], pts[2]])
+	_edge_top.default_color = edge
+	_edge_bot.default_color = edge
 	_edge_top.modulate = Color(1, 1, 1, 1)
 	_edge_bot.modulate = Color(1, 1, 1, 1)
 	if _band_mat != null:
-		_band_mat.set_shader_parameter("fill_color", Color(0.039, 0.027, 0.024, 0.92))
-		_band_mat.set_shader_parameter("line_color", Color("e8c36a", 0.55))
+		## Pure rank fill / streaks — never ability-family hue.
+		_band_mat.set_shader_parameter("fill_color", rank_fill(_flash_tier))
+		_band_mat.set_shader_parameter("line_color", Color(edge.r, edge.g, edge.b, 0.62))
 
 
 func _split_band_halves() -> void:
@@ -1004,23 +1086,52 @@ func _prepare_flash() -> void:
 	var native: float = 64.0
 	if CIRCLE_TEX != null:
 		native = float(CIRCLE_TEX.get_width())
-	var target: float = 280.0
+	## Boss gets a larger glowing halo aura.
+	var target: float = 340.0 if _flash_tier >= 3 else 280.0
 	var s: float = target / maxf(native, 1.0)
 	_flash.scale = Vector2(s, s)
 	_flash.modulate = _flash_color(card_id)
-	var badge := _flash.get_node_or_null("FlashShape") as Node2D
-	if badge != null:
-		## Wave 2 Batch C-2: remove side icon / ability-family glyph; tier tint alone.
-		badge.visible = false
+	## No ability-family side glyph on the flash disc — rank tint alone.
 
 
 func _flash_color(_id: String) -> Color:
-	## Wave 2 Batch C-2: brown T1 / blue T2 / red boss — not ability-family hue.
-	return TIER_FLASH.get(_flash_tier, TIER_FLASH[1]) as Color
+	## Batch 5 Option B: Minion copper / Elite steel / Boss crimson — not ability-family hue.
+	return rank_flash(_flash_tier)
 
 
 func _flash_family(id: String) -> String:
+	## Family still drives motion + sound; never band / flash tint.
 	return FAMILIES.family_of(id)
+
+
+## Public rank palette helpers (selftests + callers).
+static func rank_fill(tier: int) -> Color:
+	return RANK_FILL.get(clampi(tier, 1, 3), RANK_FILL[1]) as Color
+
+
+static func rank_edge(tier: int) -> Color:
+	return RANK_EDGE.get(clampi(tier, 1, 3), RANK_EDGE[1]) as Color
+
+
+static func rank_flash(tier: int) -> Color:
+	return TIER_FLASH.get(clampi(tier, 1, 3), TIER_FLASH[1]) as Color
+
+
+static func rank_badge_text(tier: int) -> String:
+	## Player-facing Minion / Elite / Boss from Jam copy — never the word "Tier".
+	return PLAYER_COPY.monster_rank_name(clampi(tier, 1, 3))
+
+
+## Test / preview: apply rank look without playing the full tween sequence.
+func apply_rank_look(tier: int, title: String = "", call: String = "", is_item: bool = false) -> void:
+	_flash_tier = clampi(tier, 1, 3)
+	_title = title
+	_call = call
+	_is_item = is_item
+	_prepare_band()
+	_prepare_flash()
+	_prepare_labels()
+	_set_cutin_visible(true)
 
 
 ## The family sound lands with the coloured flash, under the card's own sound
@@ -1083,13 +1194,19 @@ func _stop_family_motion() -> void:
 
 
 func _prepare_labels() -> void:
-	_name_lbl.text = _title
-	_call_lbl.text = _call
-	_name_lbl.visible = _title != ""
-	_call_lbl.visible = _call != ""
 	var s: Vector2 = _cutin_shift()
-	_name_lbl.position = Vector2(1000, 555) + s
-	_call_lbl.position = Vector2(1000, 598) + s
+	_name_lbl.text = _title
+	_name_lbl.visible = _title != ""
+	GAME_FONTS.dress_card_title(_name_lbl, 36)
+	_name_lbl.add_theme_color_override("font_color", Color("f0e6d8"))
+	_name_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.04, 1))
+	_name_lbl.add_theme_constant_override("outline_size", 3)
+	_name_lbl.position = Vector2(1000, 548) + s
+	## Legacy Call label stays off for cut-in; Option B ability chip below the title.
+	_call_lbl.visible = false
+	_call_lbl.text = _call
+	_rebuild_call_chip(s)
+	_rebuild_rank_badge(s)
 	if _line_host == null or _line_lbl == null:
 		return
 	_line_lbl.text = _line
@@ -1101,7 +1218,148 @@ func _prepare_labels() -> void:
 		font = ThemeDB.fallback_font
 	var text_sz: Vector2 = font.get_string_size(_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
 	_line_host.size = Vector2(ceili(text_sz.x) + 20.0, ceili(text_sz.y) + 12.0)
-	_line_host.position = Vector2(1000, 654) + s
+	_line_host.position = Vector2(1000, 668) + s
+
+
+func _rebuild_call_chip(shift: Vector2) -> void:
+	if _call_chip == null:
+		return
+	for c in _call_chip.get_children():
+		c.queue_free()
+	if _call == "":
+		_call_chip.visible = false
+		return
+	var ink: Color = UX.call_color(card_id) if card_id != "" else UX.CALL_ATK
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(ink.r, ink.g, ink.b, 0.30)
+	sb.border_color = ink
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	sb.shadow_color = Color(ink.r, ink.g, ink.b, 0.32)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2.ZERO
+	_call_chip.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_call_chip.add_child(row)
+	var kid: String = UX.def_id_of(_call)
+	if kid != "":
+		var ip: String = UX.keyword_icon_path(kid)
+		if ResourceLoader.exists(ip):
+			var tex: Texture2D = load(ip) as Texture2D
+			if tex != null:
+				var pic := TextureRect.new()
+				pic.texture = tex
+				pic.custom_minimum_size = Vector2(18, 18)
+				pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				row.add_child(pic)
+	var lab := Label.new()
+	lab.text = _call
+	GAME_FONTS.dress_body(lab, 18, true)
+	lab.add_theme_color_override("font_color", ink)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	_call_chip.visible = true
+	_call_chip.position = Vector2(1000, 598) + shift
+	## Size after one frame when needed; use a reasonable min now.
+	_call_chip.reset_size()
+
+
+func _rebuild_rank_badge(shift: Vector2) -> void:
+	if _rank_badge == null:
+		return
+	for c in _rank_badge.get_children():
+		c.queue_free()
+	if _is_item:
+		_rank_badge.visible = false
+		return
+	var edge: Color = rank_edge(_flash_tier)
+	var word: String = rank_badge_text(_flash_tier)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(edge.r * 0.22, edge.g * 0.18, edge.b * 0.14, 0.94)
+	sb.border_color = edge
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	if _flash_tier >= 3:
+		sb.shadow_color = Color(edge.r, edge.g, edge.b, 0.45)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2.ZERO
+	_rank_badge.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	## Badge chrome: uppercase styling of Jam's Minion / Elite / Boss words.
+	lab.text = word.to_upper()
+	GAME_FONTS.dress_body(lab, 14, true)
+	lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rank_badge.add_child(lab)
+	_rank_badge.visible = true
+	_rank_badge.reset_size()
+	## Park cleanly above the title cluster on the strip.
+	_rank_badge.position = Vector2(1000, 510) + shift
+
+
+func _start_boss_pulse(fast: bool, dur_scale: float) -> void:
+	_stop_boss_pulse()
+	if _flash == null or _flash_tier < 3 or JUICE.reduce_motion_on(self):
+		return
+	_boss_pulse_tw = create_tween()
+	_boss_pulse_tw.set_loops()
+	var peak: Color = rank_flash(3)
+	peak.a = 0.85
+	var low: Color = rank_flash(3)
+	low.a = 0.42
+	var beat: float = _dur(220.0, fast, dur_scale)
+	_boss_pulse_tw.tween_property(_flash, "modulate", peak, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_boss_pulse_tw.tween_property(_flash, "modulate", low, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _stop_boss_pulse() -> void:
+	if _boss_pulse_tw != null and is_instance_valid(_boss_pulse_tw):
+		_boss_pulse_tw.kill()
+	_boss_pulse_tw = null
+
+
+func _spawn_boss_embers(fast: bool, dur_scale: float) -> void:
+	_clear_embers()
+	if _ember_host == null or JUICE.reduce_motion_on(self):
+		return
+	var origin: Vector2 = Vector2(750, 610) + _cutin_shift()
+	for i in BOSS_EMBER_COUNT:
+		var spark := Polygon2D.new()
+		spark.name = "Ember%s" % i
+		var r: float = 2.0 + float(i % 3)
+		spark.polygon = PackedVector2Array([
+			Vector2(-r, 0), Vector2(0, -r), Vector2(r, 0), Vector2(0, r),
+		])
+		var c: Color = Color(1.0, 0.45 + float(i % 3) * 0.1, 0.18, 0.9)
+		spark.color = c
+		spark.position = origin + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0))
+		_ember_host.add_child(spark)
+		var tw := spark.create_tween()
+		var rise: Vector2 = spark.position + Vector2(randf_range(-30.0, 30.0), randf_range(-90.0, -40.0))
+		var life: float = _dur(FRAME_MS * (6.0 + float(i % 4)), fast, dur_scale)
+		tw.tween_property(spark, "position", rise, life).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(spark, "modulate:a", 0.0, life)
+		tw.tween_callback(spark.queue_free)
+
+
+func _clear_embers() -> void:
+	if _ember_host == null:
+		return
+	for c in _ember_host.get_children():
+		c.queue_free()
 
 
 func _prepare_portrait() -> void:
