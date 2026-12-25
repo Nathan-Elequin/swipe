@@ -377,6 +377,7 @@ check_gd held_map_launch_selftest.gd HELD_MAP_LAUNCH_OK                       # 
 check_gd export_exclude_preload_selftest.gd         # shipped scripts must not preload export-excluded paths
 check_gd lever_portal_cabin_land_selftest.gd        # lever portal ends in the cabin trophy hall
 check_gd combat_log_cap_selftest.gd COMBAT_LOG_CAP_OK strict                  # combat log keeps the last 200 lines
+check_gd combat_log_capsules_selftest.gd COMBAT_LOG_CAPSULES_OK                # Batch 5 Option C capsules + expand + wheel lock
 check_gd log_words_selftest.gd LOG_WORDS_OK strict            # fight log lines read as plain sentences
 check_gd monster_record_selftest.gd MONSTER_RECORD_OK strict   # journal: your record against each monster
 check_gd kept_previews_selftest.gd                  # kept Dec 9 art previews

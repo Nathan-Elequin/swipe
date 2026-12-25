@@ -174,11 +174,16 @@ func _check_choice_near_anchor() -> void:
 
 func _check_combat_log_capsules() -> void:
 	var cl := _src("res://scripts/combat_log.gd")
-	_has(cl, "monsters + abilities use the same capsule language", "monster ability capsules")
+	## Batch 5 Option C: compact rank-tinted capsules + Option B ability chips + click expand.
+	_has(cl, "Batch 5 Option C compact scannable capsules", "Batch 5 combat log capsules")
+	_has(cl, "_ability_chip", "Option B ability chips")
+	_has(cl, "_set_capsule_expanded", "click-to-expand capsules")
+	_has(cl, "_monster_rim", "Minion/Elite/Boss rank rims")
 	_has(cl, "_item_chip", "styled name chips")
 	_has(cl, "_scroll_end", "combat log autoscroll")
 	var main := _src("res://scripts/main.gd")
 	_has(main, "\"icon\": m_icon", "log passes monster sprite")
+	_has(main, "\"special_id\": _special_id_of(s)", "log passes ability special_id")
 
 
 func _check_hornet_once() -> void:

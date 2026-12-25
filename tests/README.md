@@ -174,4 +174,5 @@ dozen seeds and is not wired into the Tip smoke CI job.
 - `tools/dev/godot-check.ps1` — import + parse only (not tip rails)
 - `scripts/dev/next_spin_selftest.gd` — what the next Spin does for certain (`scripts/next_spin.gd`): HP taken by your own Poison and Cursed Scroll, when that would finish you (potion and Pacemaker counted), what the wheel hands you, the strip's line, and that the Spin hover still marks the same threats. In Tip smoke; expect `NEXT_SPIN_OK`.
 - `scripts/dev/combat_log_cap_selftest.gd` — combat log keeps the last 200 lines (oldest drop, open capsule kept, node count flat). In Tip smoke; expect `COMBAT_LOG_CAP_OK`.
+- `scripts/dev/combat_log_capsules_selftest.gd` — Batch 5 Option C compact capsules (rank rims, gold items, ability chips), click-to-expand detail, auto-scroll, wheel rect unchanged. In Tip smoke; expect `COMBAT_LOG_CAPSULES_OK`.
 - `scripts/dev/ability_families_selftest.gd` — every live monster has an ability family (one colour, wheel icon, movement and sound each, table in `scripts/fx/ability_families.gd`); no two families share an icon or colour. In Tip smoke; expect `ABILITY_FAMILIES_OK`.
