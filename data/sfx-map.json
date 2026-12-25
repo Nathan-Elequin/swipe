@@ -654,6 +654,9 @@
       "loner": {
         "ability": "mon.ability.loner"
       },
+      "admirer": {
+        "ability": "mon.ability.admirer"
+      },
       "wallflower": {
         "ability": "mon.ability.wallflower"
       }
@@ -1036,6 +1039,12 @@
       },
       "loner": {
         "ability": "mon.ability.loner"
+      },
+      "devoted": {
+        "ability": "mon.ability.admirer"
+      },
+      "admirer": {
+        "ability": "mon.ability.admirer"
       },
       "bashful": {
         "ability": "mon.ability.wallflower"
@@ -9090,6 +9099,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Loner audio ships."
+    },
+    "mon.ability.admirer": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow/heal SFX until dedicated Devoted audio ships."
     },
     "mon.ability.wallflower": {
       "files": [

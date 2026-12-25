@@ -370,7 +370,7 @@ const MONSTER_SPECIAL := {
 	"zombie": {"id": "decay"},
 	"hollow": {"id": "even_twice"},
 	"beggar": {"id": "finders_keepers"},
-	"junkie": {"id": "hoarder"},
+	"junkie": {"id": "cheap_habit"},
 	"wick": {"id": "last_hp"},
 	"anvil": {"id": "headstrong"},
 	"vampire": {"id": "bloodlust"},
@@ -383,6 +383,7 @@ const MONSTER_SPECIAL := {
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
 	"loner": {"id": "loner"},
+	"admirer": {"id": "devoted"},
 	"wallflower": {"id": "bashful"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
@@ -475,17 +476,15 @@ var _stone_saved: int = 0
 var _stone_armed: bool = false
 var _saucer_blk_due: int = 0
 var last_item_copy: Dictionary = {}
-## Last Common (pack_tier 1) Item Used this dungeon — Junkie Hoarder transform source.
+## Last Common (pack_tier 1) tracked for Junkie preview / legacy undo snaps.
 var last_common_copy: Dictionary = {}
-## Armed at start of a Common use while a living unsilenced Junkie is on the wheel,
-## so Keep still stamps even if that Common Defeats the Junkie mid-resolve.
+## Retired Keep/Petrify arm (Cheap Habit rework 2026-12-25). Kept for undo snaps.
 var _junkie_keep_armed: bool = false
 var _junkie_keep_uid: int = -1
-## Sticky Spin/fight gens from that Common Use. Survive disarm so a late
-## `_junkie_note_common_use` / second `_close_fight_item_use` after the next
-## Spin's `_clear_petrify` cannot re-Petrify the new fight's hand.
 var _junkie_use_spin_gen: int = -1
 var _junkie_use_fight_epoch: int = -1
+## Over-cap dump / abort paths must not re-Gain via Cheap Habit.
+var _junkie_suppress_copy: bool = false
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
@@ -1539,6 +1538,7 @@ func _load_textures() -> void:
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
+		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 	}
 	tex_by_item = {
@@ -7682,14 +7682,26 @@ func _item_blocks_hand_tax(it: Dictionary) -> bool:
 	return id == "blood_pact"
 
 
-func _filter_toss_uids(uids: Array, keep_rust: bool = false) -> Array:
+## Over-10 forced discard only: curses stay locked, and living Junkie also locks Commons.
+func _item_blocks_forced_gain_toss(it: Dictionary) -> bool:
+	if _item_blocks_hand_tax(it):
+		return true
+	if _junkie_aura_active() and _item_is_common(it):
+		return true
+	return false
+
+
+func _filter_toss_uids(uids: Array, keep_rust: bool = false, junkie_lock_commons: bool = false) -> Array:
 	var out: Array = []
 	for uidv in uids:
 		var uid: int = int(uidv)
 		var it: Dictionary = _find_item(uid)
 		if it.is_empty():
 			continue
-		if _item_blocks_hand_tax(it):
+		if junkie_lock_commons:
+			if _item_blocks_forced_gain_toss(it):
+				continue
+		elif _item_blocks_hand_tax(it):
 			continue
 		if keep_rust and str(it.get("card_id", "")) == "rust":
 			continue
@@ -8979,6 +8991,7 @@ func _delve_discard_one(uid: int) -> void:
 		_log("discard", str(refused.get("name", "?")))
 		_delve_pending_gain = {}
 		_recycle_after_gone(refused)
+		_junkie_copy_on_discard(refused)
 		if sfx:
 			sfx.play_event(&"chal.discard")
 		_hotbar_sig = ""
@@ -10971,6 +10984,7 @@ func _make_monster(id: String) -> Dictionary:
 		"wallflower_bonus": 0,
 		"lurker_bonus": 0,
 		"cube_bonus": 0,
+		"admirer_bonus": 0,
 		"cube_entered": false,
 		"hydra_heads": 0,
 		"hydra_hp_bonus": 0,
@@ -11305,7 +11319,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 
 
 func _sticky_atk_bonus(s: Dictionary) -> int:
-	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0))
+	return int(s.get("minotaur_bonus", 0)) + int(s.get("snitch_bonus", 0)) + int(s.get("scaredcrow_bonus", 0)) + int(s.get("wallflower_bonus", 0)) + int(s.get("lurker_bonus", 0)) + int(s.get("cube_bonus", 0)) + int(s.get("admirer_bonus", 0))
 
 
 func _apply_sandbag_cut(s: Dictionary) -> void:
@@ -16475,6 +16489,8 @@ func _on_spin() -> void:
 			await _blizzard_petrify_attacks()
 		if str(m.get("card_id", "")) == "pincushion":
 			await _apply_pincushion_on_spin()
+		if str(m.get("card_id", "")) == "admirer":
+			await _apply_admirer_on_spin()
 		await _apply_death_bell_on_spin()
 		if await _apply_mouse_scurry():
 			await _bleed_end()
@@ -17624,14 +17640,7 @@ func _close_fight_item_use() -> void:
 	# `_after_item_use_armed` first, so Psi, Spike Shield, Toll, Beads, and
 	# Shuriken froze on the face they had when the fight ended.
 	await _commit_after_item_use()
-	## Junkie: Petrify from this Common Use must land before the auto-Spin.
-	## `_clear_petrify` on that Spin then cleanses it (Keep was armed at click
-	## so this still fires if the Common Defeated Junkie).
-	## Disarm after one Petrify: `_exit_ended` can call `_maybe_auto_spin`
-	## twice (delve after-fight + exit), and the second close must not
-	## re-Petrify after the Spin already cleared the hand.
-	if _junkie_keep_armed and _junkie_petrify_still_for_this_use():
-		await _junkie_petrify_non_commons()
+	## Cheap Habit no longer Petrifies on Use. Clear any stale Keep arm.
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
 	_fight_epoch += 1
@@ -17762,6 +17771,7 @@ func _discard_spent_items() -> void:
 	_hotbar_sig = ""
 	for snap in recycled:
 		_recycle_after_gone(snap)
+		_junkie_copy_on_discard(snap)
 
 
 func _undo_dup(v: Variant) -> Variant:
@@ -20704,9 +20714,6 @@ func _item_has_keep(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
 	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang" or id == "venom_veins":
 		return true
-	## Junkie Hoarder aura: Commons read as Keep while a living unsilenced Junkie is here.
-	if _junkie_aura_active() and _item_is_common(it):
-		return true
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
 		return false
@@ -20954,12 +20961,6 @@ func _decay_draw_beam(from: Vector2, to_card: Vector2) -> void:
 func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = true, played: bool = true) -> void:
 	if not _decay_busy and _decay_claim_use(uid):
 		keep = true
-	## Junkie Hoarder: Common Used under aura Keeps even on fight-ending / early toss paths.
-	if not keep and _junkie_keep_armed and uid == _junkie_keep_uid and not _keep_blocked_now():
-		var armed_it: Dictionary = _find_item(uid)
-		if not armed_it.is_empty() and str(armed_it.get("card_id", "")) != "echo_bell":
-			keep = true
-			armed_it["keep_after"] = true
 	if keep and _keep_blocked_now():
 		keep = false
 	var snap: Dictionary = _find_item(uid).duplicate(true) if not keep else {}
@@ -21005,6 +21006,7 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
 			_cube_curse_note_left(snap)
 			_recycle_after_gone(snap)
+			_junkie_copy_on_discard(snap)
 		_sync_wheel_stats()
 	if formula_fx:
 		await _echo_bandits(card_from)
@@ -23356,7 +23358,7 @@ func _run_beggar_fill() -> void:
 	_resume_after_beggar_marks()
 
 
-## --- Junkie (Hoarder) -------------------------------------------------------
+## --- Junkie (Cheap Habit) ---------------------------------------------------
 
 func _junkie_aura_active() -> bool:
 	for i in wheel.size():
@@ -23375,34 +23377,50 @@ func _junkie_aura_active() -> bool:
 func _item_is_common(it: Dictionary) -> bool:
 	if it.is_empty():
 		return false
-	## Common = pack_tier 1 (Item Common / starter Commons).
+	## Curses are never Common (rank tier 0).
+	if _item_is_curse(it):
+		return false
+	## Common = pack_tier 1 (Item Common / starter Commons / Common Shards).
 	return _item_rank_tier(it) == 1
 
 
-func _junkie_arm_keep_for_use(it: Dictionary) -> void:
+## Cheap Habit: Discard a Common → gain a copy (Recycler insert path).
+## Checked at discard time so a Common that just Defeated Junkie grants nothing.
+func _junkie_copy_on_discard(snap: Dictionary) -> void:
+	if snap.is_empty() or _junkie_suppress_copy:
+		return
+	if not _junkie_aura_active():
+		return
+	if not _item_is_common(snap):
+		return
+	## Same full-hand gate as Recycler: do not shove a copy when replace is required.
+	if _gain_asks_replace() and not _cap_discard_open():
+		_flash_banner(PLAYER_COPY.text("combat.cant_gain", "Can't Gain Item"))
+		_log("discard", "Junkie can't copy %s" % snap.get("name", "?"))
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	_recycle_insert_copy(snap)
+	_log("on_draft", "Junkie copy %s" % snap.get("name", "?"))
+	if not _qa_busy():
+		var back_card: Control = _hotbar_card_by_uid(uid_seq)
+		if back_card != null and back_card.has_method("play_recycle_return"):
+			back_card.play_recycle_return()
+		elif back_card != null and back_card.has_method("play_update_pulse"):
+			back_card.play_update_pulse("mint")
+		elif back_card != null and back_card.has_method("bounce"):
+			back_card.bounce()
+
+
+func _junkie_arm_keep_for_use(_it: Dictionary) -> void:
+	## Retired: Cheap Habit no longer Keeps Commons on Use.
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
 	_junkie_use_spin_gen = -1
 	_junkie_use_fight_epoch = -1
-	if it.is_empty():
-		return
-	## Keep aura applies to the hotbar card Used, not an Echo face of a Common.
-	if str(it.get("card_id", "")) == "echo_bell":
-		return
-	if str(it.get("card_id", "")) == "bag_of_holding":
-		return
-	if not _item_is_common(it):
-		return
-	if not _junkie_aura_active():
-		return
-	_junkie_keep_armed = true
-	_junkie_keep_uid = int(it.get("uid", -1))
-	_junkie_use_spin_gen = _spin_gen
-	_junkie_use_fight_epoch = _fight_epoch
 
 
 func _junkie_use_face(it: Dictionary) -> Dictionary:
-	## Face that counts for last-Common tracking (Echo copies a Common count).
 	if str(it.get("card_id", "")) == "echo_bell":
 		var face: Dictionary = _echo_face(it)
 		if face.is_empty():
@@ -23411,59 +23429,18 @@ func _junkie_use_face(it: Dictionary) -> Dictionary:
 	return it
 
 
-## True while Petrify still belongs to the Common Use that armed Keep.
-## False after that fight ended or a newer Spin already cleared Petrify.
 func _junkie_petrify_still_for_this_use() -> bool:
-	if _junkie_use_spin_gen >= 0 and _spin_gen != _junkie_use_spin_gen:
-		return false
-	if _junkie_use_fight_epoch >= 0 and _fight_epoch != _junkie_use_fight_epoch:
-		return false
-	return true
+	return false
 
 
-func _junkie_note_common_use(it: Dictionary) -> void:
-	if it.is_empty():
-		return
-	if str(it.get("card_id", "")) == "echo_bell" or str(it.get("card_id", "")) == "bag_of_holding":
-		return
-	if not _item_is_common(it):
-		return
-	## Discard / sacrifice (Worm Hunger, Wastebasket picks, …) never arms Keep
-	## and never reaches here — only a counted Common Use does. Still refuse
-	## if a newer Spin or fight-end already retired this Use's Petrify window.
-	if not _junkie_petrify_still_for_this_use():
-		return
-	if not _junkie_aura_active():
-		return
-	await _junkie_petrify_non_commons()
+func _junkie_note_common_use(_it: Dictionary) -> void:
+	## Retired: no Petrify-on-Use.
+	return
 
 
 func _junkie_petrify_non_commons() -> void:
-	if not _junkie_petrify_still_for_this_use():
-		return
-	var any := false
-	for it in hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if _item_is_common(it):
-			continue
-		if bool(it.get("spent", false)):
-			continue
-		if bool(it.get("basilisk_stone", false)):
-			continue
-		if _item_stoned(it):
-			continue
-		it["petrified"] = true
-		it["petrify_source"] = "junkie"
-		any = true
-		_log("on_item_use", "Junkie petrify %s" % str(it.get("name", "?")))
-		var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
-		if card != null and card.has_method("set_petrified"):
-			await card.set_petrified(true, false, 0, true, "junkie")
-	if any and sfx:
-		sfx.play_event(&"hand.petrified")
-	if any:
-		_refresh()
+	## Retired: no Petrify-on-Use.
+	return
 
 
 func _junkie_stamp_tex() -> Texture2D:
@@ -23723,7 +23700,7 @@ func _junkie_replace_marked(index: int) -> void:
 
 
 func _apply_junkie_on_spin() -> void:
-	## Transform retired. Petrify from a Common Use already clears on this Spin via `_clear_petrify`.
+	## Keep marks cleared; Cheap Habit is discard/aura only.
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
@@ -23803,7 +23780,8 @@ func _oligarch_gift_pool() -> Array:
 func _hand_cannot_admit() -> bool:
 	if hotbar.size() < HAND_LIMIT:
 		return false
-	return _filter_toss_uids(_hand_all_uids(), true).is_empty()
+	## Match over-10 toss rules (curses + Junkie-locked Commons).
+	return _filter_toss_uids(_hand_all_uids(), true, true).is_empty()
 
 
 func _note_incoming_gain(it: Dictionary) -> void:
@@ -23812,9 +23790,12 @@ func _note_incoming_gain(it: Dictionary) -> void:
 
 func _dump_incoming_over_cap() -> void:
 	var cap: int = HAND_LIMIT
+	## Aborting a gain must not let Cheap Habit hand the card right back.
+	_junkie_suppress_copy = true
 	var i: int = _incoming_gain_uids.size() - 1
 	while hotbar.size() > cap and i >= 0:
 		var incoming: Dictionary = _find_item(int(_incoming_gain_uids[i]))
+		## Always dump the incoming gain itself (abort). Only real Curses stay undumpable.
 		if incoming.is_empty() or not _item_blocks_hand_tax(incoming):
 			_discard_from_hand(int(_incoming_gain_uids[i]), false, false)
 		i -= 1
@@ -23824,7 +23805,8 @@ func _dump_incoming_over_cap() -> void:
 		var dumped: bool = false
 		for j in range(hotbar.size() - 1, -1, -1):
 			var cand: Dictionary = hotbar[j]
-			if _item_blocks_hand_tax(cand):
+			## Existing hand: Junkie-locked Commons stay, same as Curses.
+			if _item_blocks_forced_gain_toss(cand):
 				continue
 			var cand_uid: int = int(cand.get("uid", -1))
 			_log("discard", str(cand.get("name", "?")))
@@ -23835,6 +23817,7 @@ func _dump_incoming_over_cap() -> void:
 			break
 		if not dumped:
 			break
+	_junkie_suppress_copy = false
 	_incoming_gain_uids.clear()
 	_refresh()
 
@@ -23859,7 +23842,8 @@ func _is_toss_feed(kind: String) -> bool:
 func _forced_gain_tax() -> void:
 	if hotbar.size() <= HAND_LIMIT:
 		return
-	var uids: Array = _filter_toss_uids(_hand_all_uids(), true)
+	## Junkie Cheap Habit: Commons (incl. Common Shards) are locked like Curses here.
+	var uids: Array = _filter_toss_uids(_hand_all_uids(), true, true)
 	if uids.is_empty():
 		_dump_incoming_over_cap()
 		return
@@ -24769,14 +24753,18 @@ func _feed_bell_overlay(uid: int) -> void:
 	var it: Dictionary = _find_item(uid)
 	if it.is_empty():
 		return
-	if _is_forced_gain_feed(kind) and _item_blocks_hand_tax(it):
+	if kind == "forced_gain" and _item_blocks_forced_gain_toss(it):
+		if sfx:
+			sfx.play("error", -12.0)
+		return
+	if kind != "forced_gain" and _is_forced_gain_feed(kind) and _item_blocks_hand_tax(it):
 		if sfx:
 			sfx.play("error", -12.0)
 		return
 	_log("on_spin", "discard %s" % str(it.get("name", "?")))
 	_discard_from_hand(uid)
 	if kind == "forced_gain" and hotbar.size() > HAND_LIMIT:
-		var next_uids: Array = _filter_toss_uids(_hand_all_uids(), true)
+		var next_uids: Array = _filter_toss_uids(_hand_all_uids(), true, true)
 		if next_uids.is_empty():
 			pending_feed = {}
 			_cube_line = ""
@@ -31716,6 +31704,44 @@ func _apply_pincushion_on_spin() -> void:
 	_refresh()
 
 
+## Devoted: real Spin onto Admirer Heals the player to full, then she Gains that much Attack.
+func _apply_admirer_on_spin() -> void:
+	if phase != "fighting" or facing_index < 0 or facing_index >= wheel.size():
+		return
+	var m: Dictionary = wheel[facing_index]
+	if str(m.get("card_id", "")) != "admirer":
+		return
+	if int(m.get("hp", 0)) <= 0:
+		return
+	if _is_silenced(m):
+		return
+	## Compute missing HP before healing. Already full → quiet +0 (no VFX / no Attack).
+	var missing_hp: int = _missing_hp()
+	if missing_hp <= 0:
+		return
+	_walker_busy = true
+	_sync_buttons()
+	_mark_on_spin_causal()
+	var seat: int = facing_index
+	## Live player heal path (slash + fly + heal hooks / SFX).
+	var healed: int = await _present_monster_heal(missing_hp, seat, true)
+	_sfx_ability("admirer")
+	_log("on_spin", "Devoted  →  Heal +%s  now %s" % [healed, hp])
+	## Sticky Attack gain equal to the missing HP measured before the heal.
+	var atk_before: int = int(wheel[seat].get("atk", 0))
+	wheel[seat]["admirer_bonus"] = int(wheel[seat].get("admirer_bonus", 0)) + missing_hp
+	if bool(wheel[seat].get("spin_locked", false)):
+		wheel[seat]["atk"] = int(wheel[seat].get("atk", 0)) + missing_hp
+		if wheel[seat].has("atk_innate"):
+			wheel[seat]["atk_innate"] = int(wheel[seat].get("atk_innate", 0)) + missing_hp
+	_sync_wheel_stats()
+	var atk_after: int = int(wheel[seat].get("atk", 0))
+	_log("on_spin", "Devoted  →  +%s Attack  now %s" % [missing_hp, atk_after])
+	await _play_stat_count(seat, false, atk_before, atk_after, _hub_hp_pos())
+	_walker_busy = false
+	_refresh()
+
+
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
 ## Silence freezes Attack (neither gain nor reset). Move never calls this.
 func _apply_wallflower_on_spin() -> void:
@@ -31772,6 +31798,7 @@ func _apply_wallflower_on_spin() -> void:
 		wf_rep += 1
 	_walker_busy = false
 	_refresh()
+
 
 
 func _petrify_best_atk() -> void:
@@ -33066,8 +33093,9 @@ func _cube_triumph_discard_at_rest() -> void:
 		_remove_item_now(uid2)
 		if not _echo_resolving:
 			_remember_discard(snap)
-		## Suppress Cube copy; Recycler / Echo still see the leave.
+		## Suppress Cube copy; Recycler / Echo / Junkie still see the leave.
 		_recycle_after_gone(snap)
+		_junkie_copy_on_discard(snap)
 	_cube_curse_suppress_copy = false
 	_hotbar_sig = ""
 	_refresh()
@@ -34935,18 +34963,17 @@ func _junkie_living_seats() -> Array:
 
 
 func _junkie_kept_uids() -> Array:
+	## Over-10 toss: Commons locked by Junkie (telegraph like Curses).
 	var out: Array = []
-	if not _junkie_aura_active():
+	if not _cap_discard_open() or not _junkie_aura_active():
 		return out
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
-		if bool(it.get("spent", false)):
-			continue
 		if not _item_is_common(it):
 			continue
 		var uid: int = int(it.get("uid", -1))
-		if uid < 0 or _junkie_marked(uid):
+		if uid < 0:
 			continue
 		out.append(uid)
 	return out
@@ -46320,15 +46347,21 @@ func _sync_hotbar() -> void:
 			_apply_collection_item_badge(card, it)
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
+		var junkie_toss_lock: bool = (
+			_cap_discard_open()
+			and _junkie_aura_active()
+			and _item_is_common(it)
+			and not spent_n
+		)
 		if card.has_method("set_junkie_mark"):
-			## Transform marks retired. Keep pip still shows on Commons.
-			card.set_junkie_mark(false, null, "", null)
+			## Over-10 toss: stamp Commons locked by Cheap Habit (curse-style lock).
+			if junkie_toss_lock:
+				card.set_junkie_mark(true, _junkie_stamp_tex(), "Junkie", null)
+			else:
+				card.set_junkie_mark(false, null, "", null)
 		if card.has_method("set_junkie_kept"):
-			## Kept Commons: sage rim + TL pip + KEPT pill (never a plate wash).
-			card.set_junkie_kept(
-				_junkie_aura_active() and _item_is_common(it) and not _junkie_marked(uid_n),
-				_junkie_pip_tex()
-			)
+			## Keep chrome retired with Cheap Habit rework.
+			card.set_junkie_kept(false, null)
 		if card.has_method("set_atk_pip"):
 			card.set_atk_pip(_number_is_atk(view, pn))
 		if card.has_method("set_cube_stats"):
@@ -46388,10 +46421,13 @@ func _sync_hotbar() -> void:
 		var stoned_n: bool = _item_stoned(it)
 		if card.has_method("set_condition_unplayable"):
 			card.set_condition_unplayable(
-				in_fight
-				and not spent_n
-				and not stoned_n
-				and bool(_item_look(it).get("unplayable", false))
+				(
+					in_fight
+					and not spent_n
+					and not stoned_n
+					and bool(_item_look(it).get("unplayable", false))
+				)
+				or junkie_toss_lock
 			)
 		var mode_starter: bool = _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0
 		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
@@ -46400,7 +46436,7 @@ func _sync_hotbar() -> void:
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
 			if stoned_n or spent_n:
 				role = ""
-			elif rust_hint or _beggar_marked(uid_n):
+			elif rust_hint or _beggar_marked(uid_n) or junkie_toss_lock:
 				role = "warn"
 			## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 			elif mode_starter:
@@ -47143,10 +47179,16 @@ func _reapply_hotbar_aura_roles() -> void:
 				else:
 					card.set_num_color(_num_color(str(_item_view(it).get("kind", "ATK"))))
 		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
+		var junkie_toss_lock_re: bool = (
+			_cap_discard_open()
+			and _junkie_aura_active()
+			and _item_is_common(it)
+			and not spent_n
+		)
 		var role := ""
 		if stoned_n or spent_n:
 			role = ""
-		elif rust_hint or _beggar_marked(uid_n):
+		elif rust_hint or _beggar_marked(uid_n) or junkie_toss_lock_re:
 			role = "warn"
 		## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 		elif _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0:
@@ -47177,10 +47219,12 @@ func _reapply_hotbar_aura_roles() -> void:
 				dim_re = true
 			if _merchant_upgrade_open() and not upgrade_choice:
 				dim_re = true
+			if junkie_toss_lock_re:
+				dim_re = true
 			card.set_selector_dim(dim_re)
 		if card.has_method("set_toss_pick"):
 			## Hired Hand bribe + Barkeep toast share this CHOICE / toss-pick language.
-			card.set_toss_pick(can_click_toss)
+			card.set_toss_pick(can_click_toss and not junkie_toss_lock_re)
 		if card.has_method("set_offer_pick"):
 			card.set_offer_pick(cube_offer and is_snack)
 		if card.has_method("set_offer_dim"):
