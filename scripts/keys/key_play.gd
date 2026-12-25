@@ -446,8 +446,8 @@ func refresh_targets() -> void:
 	## on for B10.2 Sai and friends.
 	if _scan.blocking_root() != null:
 		_board = false
-	## Rules card is a full-screen overlay but is not marked key_modal. Fight
-	## keys must not own Up/Down while it is open, or Tail cannot scroll.
+	## Fight keys must not own Up/Down while the rules card is open, or Tail
+	## cannot scroll.
 	if _rules_card_open():
 		_board = false
 	var out: Array = []

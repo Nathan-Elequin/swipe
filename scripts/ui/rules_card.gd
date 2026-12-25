@@ -1,40 +1,50 @@
 extends Control
-## The rules card: one page on how a fight works, plus the keyword list.
+## The rules card: a right-side quick-reference drawer with the basics and the keyword list.
 ## Opened from the "?" beside the Log button or from "How to play" in the pause menu.
-## It pauses the game while open and puts it back the way it found it.
+## It pauses the game while open and puts it back the way it found it. The fight stays
+## visible to the left, under a soft dim.
 ##
 ## Every line here must be true of the game. New text has fallbacks in code under
 ## rules.* keys, so it can be reworded in the copy file without touching this script.
 ##
 ## B1-46 (Dec 2026): shorter basics with keyword icons; Keywords split into Core /
 ## Items / Monsters (A→Z inside each), plus a pure A→Z toggle; token words
-## (Marble, Curse, Toll, …) glow and preview the real card on hover.
+## (Marble, Curse, Toll, …) preview the real card on hover.
 
 signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
 const KEYWORD_DEFS := preload("res://scripts/keyword_defs.gd")
-const SCREEN_FADE := preload("res://scripts/fx/screen_fade.gd")
-## The shared pop-up look: paper in a wooden frame, plank buttons.
-const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
 const UX := preload("res://scripts/ux_style.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const KEYWORD_TIP := preload("res://scripts/keyword_tip.gd")
+## The shared pop-up look: paper in a wooden frame, plank buttons.
+const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const LEG := preload("res://scripts/ui/text_legibility.gd")
+const JUICE_UI := preload("res://scripts/fx/juice_ui.gd")
 
-const CARD_SIZE := Vector2(940.0, 836.0)
+const DRAWER_W := 420.0
+const DRAWER_MARGIN_Y := 20.0
+const DRAWER_SLIDE_S := 0.18
+const DIM_ALPHA := 0.28
+## Tighter than the pop-up default so the text column is not squeezed by the wood frame.
+const DRAWER_PAD := 36
+const TOKEN_PREVIEW_W := 240.0
+
 const PARCH := Color("e9dcc0")
-const PARCH_EDGE := Color("5a4a32")
+const BRASS := Color("a8843a")
 const INK := Color("3a2414")
-const INK_SOFT := Color("6b5334")
+const INK_SOFT := Color("5a3a22")
 
-## Category colors (icons + headers).
+## Category colors (accent borders + headers).
 const CAT_CORE := Color("8a5a18")
 const CAT_ITEMS := Color("2a6a6a")
 const CAT_MONSTERS := Color("6a2a5a")
 const CAT_AZ := Color("3a2414")
 const TOKEN_GLOW := Color("c9a227")
 
-## Keyword id → real catalog card for the glowing token capsule hover.
+## Keyword id → real catalog card for the token chip hover.
 const TOKEN_CARDS := {
 	"marble": {"kind": "item", "id": "marble"},
 	"toll": {"kind": "item", "id": "toll"},
@@ -69,6 +79,7 @@ var _dim: ColorRect
 var _panel: PanelContainer
 var _title: Label
 var _body: RichTextLabel
+var _kw_box: VBoxContainer
 var _scroll: ScrollContainer
 var _tab_basics: Button
 var _tab_keywords: Button
@@ -79,16 +90,22 @@ var _btn_cat_items: Button
 var _btn_cat_monsters: Button
 var _btn_cat_az: Button
 var _page: String = "basics"
-## keywords filter: "core" | "items" | "monsters" | "az" (default shows all three cats).
+## keywords filter: "core" | "items" | "monsters" | "az" (default "cats" shows all three).
 var _kw_mode: String = "cats"
+## Plain text of the page on screen (the keyword page is many labels, not one).
+var _body_plain: String = ""
 ## The house rule of the area you are in ("" when there is none): shown first.
 var house_rule: String = ""
 var _was_paused: bool = false
 var _built: bool = false
-## True from the moment it is asked to close until the close tween hides it.
+## True from the moment it is asked to close until the slide-out hides it.
 var _closing: bool = false
+var _slide_tw: Tween
 var _kw_tip: PanelContainer
 var _token_preview: PanelContainer
+var _token_icon: TextureRect
+var _token_title: Label
+var _token_body: RichTextLabel
 var _art: Node = null
 
 
@@ -129,95 +146,90 @@ func setup() -> void:
 	z_index = 300
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	add_to_group("key_modal")
 	_art = DUNGEON_ART.new()
 	if _art.has_method("setup"):
 		_art.setup()
 
 	_dim = ColorRect.new()
-	_dim.color = Color(0, 0, 0, 0.62)
+	_dim.name = "Dim"
+	_dim.color = Color(0, 0, 0, DIM_ALPHA)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dim.gui_input.connect(_on_dim_input)
 	add_child(_dim)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", PARCHMENT.paper_style())
+	_panel.name = "Drawer"
+	_panel.add_theme_stylebox_override("panel", _drawer_style())
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.custom_minimum_size = CARD_SIZE
-	_panel.offset_left = -CARD_SIZE.x * 0.5
-	_panel.offset_right = CARD_SIZE.x * 0.5
-	_panel.offset_top = -CARD_SIZE.y * 0.5
-	_panel.offset_bottom = CARD_SIZE.y * 0.5
+	_panel.anchor_left = 1.0
+	_panel.anchor_right = 1.0
+	_panel.anchor_top = 0.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_top = DRAWER_MARGIN_Y
+	_panel.offset_bottom = -DRAWER_MARGIN_Y
+	_place_drawer(false)
 	add_child(_panel)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 10)
 	_panel.add_child(col)
 
 	_title = Label.new()
+	_title.name = "Title"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 34)
-	## Wave 2 Priority 1: pop-up title in Nunito Bold (sans).
-	const TITLE_FONT := "res://assets/ui/fonts/Nunito-Bold.ttf"
-	if ResourceLoader.exists(TITLE_FONT):
-		_title.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	GAME_FONTS.dress_card_title(_title, 30)
 	_title.add_theme_color_override("font_color", INK)
 	col.add_child(_title)
 
 	var tabs := HBoxContainer.new()
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 12)
+	tabs.add_theme_constant_override("separation", 8)
 	col.add_child(tabs)
 	_tab_basics = _make_button()
+	_tab_basics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_basics.pressed.connect(show_page.bind("basics"))
 	tabs.add_child(_tab_basics)
 	_tab_keywords = _make_button()
+	_tab_keywords.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_keywords.pressed.connect(show_page.bind("keywords"))
 	tabs.add_child(_tab_keywords)
 
 	_kw_filters = HBoxContainer.new()
-	_kw_filters.alignment = BoxContainer.ALIGNMENT_CENTER
-	_kw_filters.add_theme_constant_override("separation", 8)
+	_kw_filters.add_theme_constant_override("separation", 4)
 	_kw_filters.visible = false
 	col.add_child(_kw_filters)
-	_btn_cat_core = _make_filter_button(COPY.text("rules.kw.core", "Core"), CAT_CORE)
-	_btn_cat_core.pressed.connect(_set_kw_mode.bind("core"))
-	_kw_filters.add_child(_btn_cat_core)
-	_btn_cat_items = _make_filter_button(COPY.text("rules.kw.items", "Items"), CAT_ITEMS)
-	_btn_cat_items.pressed.connect(_set_kw_mode.bind("items"))
-	_kw_filters.add_child(_btn_cat_items)
-	_btn_cat_monsters = _make_filter_button(COPY.text("rules.kw.monsters", "Monsters"), CAT_MONSTERS)
-	_btn_cat_monsters.pressed.connect(_set_kw_mode.bind("monsters"))
-	_kw_filters.add_child(_btn_cat_monsters)
-	_btn_cat_az = _make_filter_button(COPY.text("rules.kw.az", "A→Z"), CAT_AZ)
-	_btn_cat_az.pressed.connect(_set_kw_mode.bind("az"))
-	_kw_filters.add_child(_btn_cat_az)
+	_btn_cat_core = _make_filter_button(COPY.text("rules.kw.core", "Core"), CAT_CORE, "core")
+	_btn_cat_items = _make_filter_button(COPY.text("rules.kw.items", "Items"), CAT_ITEMS, "items")
+	_btn_cat_monsters = _make_filter_button(COPY.text("rules.kw.monsters", "Monsters"), CAT_MONSTERS, "monsters")
+	_btn_cat_az = _make_filter_button(COPY.text("rules.kw.az", "A→Z"), CAT_AZ, "az")
 
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(_scroll)
 
-	_body = RichTextLabel.new()
-	_body.bbcode_enabled = true
-	_body.fit_content = true
-	_body.scroll_active = false
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.mouse_filter = Control.MOUSE_FILTER_PASS
-	_body.meta_underlined = false
-	_body.add_theme_font_size_override("normal_font_size", 22)
-	_body.add_theme_font_size_override("bold_font_size", 22)
-	_body.add_theme_color_override("default_color", INK)
-	_body.add_theme_constant_override("line_separation", 6)
-	_body.meta_hover_started.connect(_on_meta_hover)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(content)
+
+	_body = _make_rtl(19)
+	_body.name = "Basics"
+	_body.meta_hover_started.connect(_on_meta_hover.bind(_body))
 	_body.meta_hover_ended.connect(_on_meta_unhover)
-	_scroll.add_child(_body)
+	content.add_child(_body)
+
+	_kw_box = VBoxContainer.new()
+	_kw_box.name = "Keywords"
+	_kw_box.add_theme_constant_override("separation", 10)
+	_kw_box.visible = false
+	content.add_child(_kw_box)
 
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
 	_btn_close = _make_button()
+	_btn_close.custom_minimum_size.x = 180.0
 	_btn_close.pressed.connect(close_card)
 	foot.add_child(_btn_close)
 
@@ -230,23 +242,62 @@ func setup() -> void:
 	add_child(_token_preview)
 
 
+func _drawer_style() -> StyleBox:
+	var paper: StyleBox = PARCHMENT.paper_style()
+	if paper is StyleBoxTexture:
+		paper.set_content_margin_all(DRAWER_PAD)
+		return paper
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = PARCH
+	flat.border_color = BRASS
+	flat.set_border_width_all(4)
+	flat.set_corner_radius_all(10)
+	flat.set_content_margin_all(DRAWER_PAD)
+	return flat
+
+
 func _make_button() -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	## The tab you are on is disabled: the plank shows pressed in.
-	PARCHMENT.dress_button(b, 200.0)
+	PARCHMENT.dress_button(b)
 	return b
 
 
-func _make_filter_button(label: String, tint: Color) -> Button:
+func _make_filter_button(label: String, tint: Color, mode: String) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = label
-	PARCHMENT.dress_button(b, 140.0)
+	b.toggle_mode = true
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PARCHMENT.dress_button(b, 0.0, false, LEG.FLOOR_BUTTON)
+	## Four planks share one narrow row, so their side padding is trimmed.
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = b.get_theme_stylebox(state).duplicate()
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		b.add_theme_stylebox_override(state, sb)
 	b.add_theme_color_override("font_color", tint)
 	b.add_theme_color_override("font_hover_color", tint.lightened(0.15))
 	b.add_theme_color_override("font_pressed_color", tint.darkened(0.1))
+	b.add_theme_color_override("font_hover_pressed_color", tint.darkened(0.1))
+	b.pressed.connect(_set_kw_mode.bind(mode))
+	_kw_filters.add_child(b)
 	return b
+
+
+func _make_rtl(px: int) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rtl.mouse_filter = Control.MOUSE_FILTER_PASS
+	rtl.meta_underlined = false
+	GAME_FONTS.dress_rtl(rtl, px)
+	rtl.add_theme_color_override("default_color", INK)
+	rtl.add_theme_constant_override("line_separation", 5)
+	return rtl
 
 
 func _build_token_preview() -> PanelContainer:
@@ -255,45 +306,39 @@ func _build_token_preview() -> PanelContainer:
 	p.visible = false
 	p.z_index = 320
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.custom_minimum_size = Vector2(220, 280)
+	p.custom_minimum_size = Vector2(TOKEN_PREVIEW_W, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("f4ead2")
 	style.border_color = TOKEN_GLOW
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(6)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
+	style.set_content_margin_all(12)
 	p.add_theme_stylebox_override("panel", style)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	p.add_child(col)
-	var icon := TextureRect.new()
-	icon.name = "Icon"
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(96, 96)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(icon)
-	var title := Label.new()
-	title.name = "Title"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", INK)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(title)
-	var body := RichTextLabel.new()
-	body.name = "Body"
-	body.bbcode_enabled = true
-	body.fit_content = true
-	body.scroll_active = false
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_font_size_override("normal_font_size", 16)
-	body.add_theme_color_override("default_color", INK_SOFT)
-	body.custom_minimum_size = Vector2(196, 0)
-	col.add_child(body)
+	_token_icon = TextureRect.new()
+	_token_icon.name = "Icon"
+	_token_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_token_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_token_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_token_icon.custom_minimum_size = Vector2(96, 96)
+	_token_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_token_icon)
+	_token_title = Label.new()
+	_token_title.name = "Title"
+	_token_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_card_title(_token_title, 22)
+	_token_title.add_theme_color_override("font_color", INK)
+	_token_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_token_title.custom_minimum_size = Vector2(TOKEN_PREVIEW_W - 24.0, 0)
+	col.add_child(_token_title)
+	_token_body = _make_rtl(LEG.FLOOR_BODY)
+	_token_body.name = "Body"
+	_token_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_token_body.add_theme_color_override("default_color", INK_SOFT)
+	_token_body.custom_minimum_size = Vector2(TOKEN_PREVIEW_W - 24.0, 0)
+	col.add_child(_token_body)
 	return p
 
 
@@ -306,48 +351,87 @@ func page() -> String:
 
 
 func body_text() -> String:
-	return _body.get_parsed_text() if _body != null else ""
+	return _body_plain
 
 
 func kw_mode() -> String:
 	return _kw_mode
 
 
+func drawer_width() -> float:
+	return DRAWER_W
+
+
+func is_right_drawer() -> bool:
+	return _panel != null and is_equal_approx(_panel.anchor_left, 1.0) and is_equal_approx(_panel.anchor_right, 1.0)
+
+
+## Asking to open while it is already open closes it, so "?" works as a toggle.
 func open_card(start_page: String = "basics") -> void:
 	setup()
-	if visible and not _closing:
+	if is_open():
+		close_card()
 		return
 	if not _closing:
-		_was_paused = get_tree().paused
+		_place_drawer(false)
+		_dim.modulate.a = 0.0
+	_was_paused = get_tree().paused
 	_closing = false
 	get_tree().paused = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	move_to_front()
 	show_page(start_page)
-	SCREEN_FADE.pop_open(self, self, _panel)
+	_slide(true)
 
 
 func close_card() -> void:
 	if not visible or _closing:
 		return
 	_closing = true
-	_hide_token_preview()
-	if _kw_tip != null and _kw_tip.has_method("hide_def"):
-		_kw_tip.set("_pinned", false)
-		_kw_tip.hide_def()
-	SCREEN_FADE.pop_close(self, self, _panel, func() -> void:
-		_closing = false
-	)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hide_tips()
 	get_tree().paused = _was_paused
+	_slide(false)
 	closed.emit()
+
+
+func _place_drawer(docked: bool) -> void:
+	_panel.offset_left = -DRAWER_W if docked else 0.0
+	_panel.offset_right = 0.0 if docked else DRAWER_W
+
+
+func _slide(opening: bool) -> void:
+	if _slide_tw != null and _slide_tw.is_valid():
+		_slide_tw.kill()
+	_slide_tw = null
+	if JUICE_UI.reduce_motion_enabled(self):
+		_slide_done(opening)
+		return
+	_slide_tw = create_tween()
+	_slide_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_slide_tw.set_parallel(true)
+	_slide_tw.set_trans(Tween.TRANS_QUAD)
+	_slide_tw.set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN)
+	_slide_tw.tween_property(_panel, "offset_left", -DRAWER_W if opening else 0.0, DRAWER_SLIDE_S)
+	_slide_tw.tween_property(_panel, "offset_right", 0.0 if opening else DRAWER_W, DRAWER_SLIDE_S)
+	_slide_tw.tween_property(_dim, "modulate:a", 1.0 if opening else 0.0, DRAWER_SLIDE_S)
+	_slide_tw.chain().tween_callback(_slide_done.bind(opening))
+
+
+func _slide_done(opening: bool) -> void:
+	_place_drawer(opening)
+	_dim.modulate.a = 1.0 if opening else 0.0
+	if not opening:
+		visible = false
+		_closing = false
 
 
 func _set_kw_mode(mode: String) -> void:
 	## Clicking the active filter again returns to all three categories.
-	if _kw_mode == mode:
-		_kw_mode = "cats"
-	else:
-		_kw_mode = mode
+	_kw_mode = "cats" if _kw_mode == mode else mode
 	if _page == "keywords":
 		show_page("keywords")
 
@@ -362,110 +446,131 @@ func show_page(which: String) -> void:
 	_tab_basics.disabled = _page == "basics"
 	_tab_keywords.disabled = _page == "keywords"
 	_kw_filters.visible = _page == "keywords"
+	_body.visible = _page == "basics"
+	_kw_box.visible = _page == "keywords"
 	_sync_filter_buttons()
-	_hide_token_preview()
-	var soft: String = INK_SOFT.to_html(false)
-	var out: PackedStringArray = []
+	_hide_tips()
+	for c in _kw_box.get_children():
+		_kw_box.remove_child(c)
+		c.queue_free()
 	if _page == "basics":
-		if house_rule.strip_edges() != "":
-			out.append("[b]%s[/b]  %s" % [COPY.text("rules.house_rule", "Here:"), house_rule])
-		var n := 1
-		for ln in basics_lines():
-			out.append("[color=#%s]%d.[/color]  %s" % [soft, n, _paint_line(ln)])
-			n += 1
+		_fill_basics()
 	else:
-		out.append_array(_keywords_bbcode(soft))
-	_body.text = "\n".join(out)
+		_fill_keywords()
 	_scroll.scroll_vertical = 0
 
 
 func _sync_filter_buttons() -> void:
-	if _btn_cat_core == null:
-		return
-	## Default "cats" = all three categories shown; individual filters narrow; az is pure A→Z.
-	_btn_cat_core.disabled = _kw_mode == "core"
-	_btn_cat_items.disabled = _kw_mode == "items"
-	_btn_cat_monsters.disabled = _kw_mode == "monsters"
-	_btn_cat_az.disabled = _kw_mode == "az"
-	## Clicking a disabled-looking active filter again returns to all cats.
-	if _kw_mode == "cats":
-		_btn_cat_core.disabled = false
-		_btn_cat_items.disabled = false
-		_btn_cat_monsters.disabled = false
-		_btn_cat_az.disabled = false
+	_btn_cat_core.set_pressed_no_signal(_kw_mode == "core")
+	_btn_cat_items.set_pressed_no_signal(_kw_mode == "items")
+	_btn_cat_monsters.set_pressed_no_signal(_kw_mode == "monsters")
+	_btn_cat_az.set_pressed_no_signal(_kw_mode == "az")
 
 
-func _keywords_bbcode(soft: String) -> PackedStringArray:
+func _fill_basics() -> void:
+	var soft: String = INK_SOFT.to_html(false)
 	var out: PackedStringArray = []
+	if house_rule.strip_edges() != "":
+		out.append("[b]%s[/b]  %s" % [COPY.text("rules.house_rule", "Here:"), house_rule])
+	var n := 1
+	for ln in basics_lines():
+		out.append("[color=#%s]%d.[/color]  %s" % [soft, n, _paint_line(ln)])
+		n += 1
+	_body.text = "\n".join(out)
+	_body_plain = _body.get_parsed_text()
+
+
+func _fill_keywords() -> void:
 	var rows: Array = keyword_rows()
-	if _kw_mode == "az":
-		for row in rows:
-			out.append(_keyword_line(str(row[2]), str(row[0]), str(row[1]), soft))
-		return out
-	## Grouped by category (default + single-cat filters). Each group is A→Z.
-	var order: Array[String] = ["core", "items", "monsters"]
-	if _kw_mode in order:
-		order = [_kw_mode]
 	var labels := {
 		"core": COPY.text("rules.kw.core", "Core"),
 		"items": COPY.text("rules.kw.items", "Items"),
 		"monsters": COPY.text("rules.kw.monsters", "Monsters"),
+		"az": COPY.text("rules.kw.az", "A→Z"),
 	}
-	var colors := {
-		"core": CAT_CORE.to_html(false),
-		"items": CAT_ITEMS.to_html(false),
-		"monsters": CAT_MONSTERS.to_html(false),
-	}
+	var colors := {"core": CAT_CORE, "items": CAT_ITEMS, "monsters": CAT_MONSTERS, "az": CAT_AZ}
+	var order: Array[String] = ["core", "items", "monsters"]
+	if _kw_mode != "cats":
+		order = [_kw_mode]
+	var plain: PackedStringArray = []
 	for cat in order:
 		var bucket: Array = []
 		for row in rows:
-			if keyword_category(str(row[2])) == cat:
+			if cat == "az" or keyword_category(str(row[2])) == cat:
 				bucket.append(row)
 		if bucket.is_empty():
 			continue
-		out.append("[color=#%s][b]%s[/b][/color]" % [colors[cat], labels[cat]])
+		var list: VBoxContainer = _add_capsule(cat, str(labels[cat]), colors[cat])
+		plain.append(str(labels[cat]))
 		for row in bucket:
-			out.append(_keyword_line(str(row[2]), str(row[0]), str(row[1]), soft))
-		out.append("")
-	return out
+			var rtl: RichTextLabel = _make_rtl(LEG.FLOOR_CARD_RULES)
+			rtl.text = _keyword_line(str(row[2]), str(row[0]), str(row[1]), colors[cat])
+			rtl.meta_hover_started.connect(_on_meta_hover.bind(rtl))
+			rtl.meta_hover_ended.connect(_on_meta_unhover)
+			list.add_child(rtl)
+			plain.append("%s  %s" % [row[0], row[1]])
+	_body_plain = "\n".join(plain)
 
 
-func _keyword_line(id: String, title: String, body: String, soft: String) -> String:
-	var icon: String = KEYWORD_DEFS.icon_path(id)
-	var head: String = title
-	if ResourceLoader.exists(icon) and (load(icon) as Texture2D) != null:
-		head = "[img=22x22 valign=center,center]%s[/img] %s" % [icon, title]
+func _add_capsule(cat: String, label: String, accent: Color) -> VBoxContainer:
+	var capsule := PanelContainer.new()
+	capsule.name = "Cat_%s" % cat
+	capsule.mouse_filter = Control.MOUSE_FILTER_PASS
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 0.97, 0.9, 0.5)
+	style.border_color = accent
+	style.border_width_left = 6
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 14
+	style.content_margin_right = 8
+	style.content_margin_top = 8
+	style.content_margin_bottom = 10
+	capsule.add_theme_stylebox_override("panel", style)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	capsule.add_child(list)
+	var head := Label.new()
+	head.text = label
+	head.add_theme_font_override("font", GAME_FONTS.body_bold())
+	head.add_theme_font_size_override("font_size", 20)
+	head.add_theme_color_override("font_color", accent)
+	list.add_child(head)
+	_kw_box.add_child(capsule)
+	return list
+
+
+func _keyword_line(id: String, title: String, body: String, accent: Color) -> String:
+	var head: String = UX.chip_bbcode(title, id, "#" + accent.to_html(false), true, true)
 	if TOKEN_CARDS.has(id):
-		## Glowing capsule around token words — hover shows the real card.
-		var glow: String = TOKEN_GLOW.to_html(false)
-		head = "[bgcolor=#%s40][url=token:%s][color=#%s][b]%s[/b][/color][/url][/bgcolor]" % [
-			glow, id, glow, head
-		]
-	else:
-		head = "[url=kw:%s][b]%s[/b][/url]" % [id, head]
-	return "%s  [color=#%s]%s[/color]" % [head, soft, body]
+		head = head.replace("[url=kw:%s" % id, "[url=token:%s" % id)
+	return "%s  [color=#%s]%s[/color]" % [head, INK_SOFT.to_html(false), body]
 
 
 func _paint_line(plain: String) -> String:
-	## Colored inline keyword icons for fast scanning on the basics page.
-	return UX.paint(plain, true)
+	## Colored inline keyword chips for fast scanning on the basics page.
+	return UX.paint(plain, true, "#E07A7A", "", false, false, false, PackedStringArray(), PackedStringArray(), true)
 
 
-func _on_meta_hover(meta: Variant) -> void:
+func _on_meta_hover(meta: Variant, source: RichTextLabel) -> void:
 	var raw: String = str(meta)
 	if raw.begins_with("token:"):
-		var kid: String = raw.trim_prefix("token:").strip_edges().to_lower()
-		_show_token_preview(kid)
+		_show_token_preview(raw.trim_prefix("token:").strip_edges().to_lower())
 		return
-	if raw.begins_with("kw:"):
-		var kid2: String = raw.trim_prefix("kw:").strip_edges().to_lower()
+	## On the keyword page the definition is already beside the chip.
+	if raw.begins_with("kw:") and _page == "basics":
+		var kid: String = raw.trim_prefix("kw:").strip_edges().to_lower()
 		if _kw_tip != null and _kw_tip.has_method("show_def_hover"):
-			_kw_tip.show_def_hover(KEYWORD_DEFS.def_of(kid2), _body, kid2, "rules")
+			_kw_tip.show_def_hover(KEYWORD_DEFS.def_of(kid), source, kid, "rules")
 
 
 func _on_meta_unhover(_meta: Variant) -> void:
+	_hide_tips()
+
+
+func _hide_tips() -> void:
 	_hide_token_preview()
 	if _kw_tip != null and _kw_tip.has_method("hide_def"):
+		_kw_tip.set("_pinned", false)
 		_kw_tip.hide_def()
 
 
@@ -475,44 +580,29 @@ func _show_token_preview(kid: String) -> void:
 	var spec: Dictionary = TOKEN_CARDS[kid]
 	var card_id: String = str(spec.get("id", ""))
 	var kind: String = str(spec.get("kind", "item"))
-	## Children were added without a named VBox — find by name walk.
-	var icon: TextureRect = null
-	var title: Label = null
-	var body: RichTextLabel = null
-	for c in _token_preview.get_children():
-		if c is VBoxContainer:
-			for ch in c.get_children():
-				if ch.name == "Icon":
-					icon = ch
-				elif ch.name == "Title":
-					title = ch
-				elif ch.name == "Body":
-					body = ch
 	var cat: Dictionary = _catalog_row(kind, card_id)
-	var shown_name: String = str(cat.get("name", KEYWORD_DEFS.title_of(kid)))
-	var ability: String = str(cat.get("ability", KEYWORD_DEFS.def_of(kid)))
-	if title != null:
-		title.text = shown_name
-	if body != null:
-		body.text = ability
-	if icon != null and _art != null:
-		var tex: Texture2D = null
+	_token_title.text = str(cat.get("name", KEYWORD_DEFS.title_of(kid)))
+	_token_body.text = str(cat.get("ability", KEYWORD_DEFS.def_of(kid)))
+	var tex: Texture2D = null
+	if _art != null:
 		if kind == "monster" and _art.has_method("monster_still"):
 			tex = _art.monster_still(card_id)
 		elif _art.has_method("item_tex"):
 			tex = _art.item_tex(card_id)
-		if tex == null:
-			## Fallback: keyword card icon.
-			var path: String = KEYWORD_DEFS.card_icon_path(kid)
-			if ResourceLoader.exists(path):
-				tex = load(path) as Texture2D
-		icon.texture = tex
-	## Place beside the panel, clamped on screen.
+	if tex == null:
+		## Fallback: keyword card icon.
+		var path: String = KEYWORD_DEFS.card_icon_path(kid)
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+	_token_icon.texture = tex
+	## Dock left of the drawer, level with the pointer, clamped on screen.
+	_token_preview.reset_size()
 	var view: Vector2 = get_viewport_rect().size
-	var pref := Vector2(_panel.global_position.x + _panel.size.x + 12.0, _panel.global_position.y + 80.0)
-	if pref.x + 220.0 > view.x:
-		pref.x = _panel.global_position.x - 232.0
-	_token_preview.global_position = pref
+	var tall: float = _token_preview.get_combined_minimum_size().y
+	_token_preview.global_position = Vector2(
+		maxf(8.0, _panel.global_position.x - TOKEN_PREVIEW_W - 12.0),
+		clampf(get_global_mouse_position().y - 80.0, 8.0, maxf(8.0, view.y - tall - 8.0))
+	)
 	_token_preview.visible = true
 	## Soft glow pulse.
 	_token_preview.modulate = Color(1.15, 1.08, 0.85, 1.0)
