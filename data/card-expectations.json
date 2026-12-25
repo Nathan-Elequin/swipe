@@ -748,6 +748,30 @@
 				"face_hp": 9,
 				"face_atk": 1
 			}
+		},
+		{
+			"card": "loner",
+			"says": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"scene": {
+				"face": "loner",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"loner",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 4
+			}
 		}
 	],
 	"doc": [

@@ -382,6 +382,7 @@ const MONSTER_SPECIAL := {
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
+	"loner": {"id": "loner"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -1536,6 +1537,7 @@ func _load_textures() -> void:
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
+		"loner": _tex("res://assets/dungeon/extra/loner.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -11152,10 +11154,11 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	if _is_quiet_belled(s):
 		# Quiet Bell freezes Vampire at the HP and Attack it already gained.
 		# Living Armor keeps its most recent Harmaments Attack (Vampire-style freeze).
+		# Loner keeps the HP / max HP / Attack painted from the live wheel count.
 		# Queen eggs already eaten stay on the number.
 		# Kiss Lifelink is gone too: the bell turns the replacement off.
 		s["kiss_lifelink"] = false
-		if id != "vampire" and id != "living_armor":
+		if id != "vampire" and id != "living_armor" and id != "loner":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -11192,7 +11195,7 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	## Wand of Nope: freeze printed ATK/HP like Quiet Bell while active, but keep
 	## kiss_lifelink and seat text — UI shows "Nope'd" via the noped flag.
 	if _is_noped(s):
-		if id != "vampire" and id != "living_armor":
+		if id != "vampire" and id != "living_armor" and id != "loner":
 			if not bool(s.get("atk_locked", false)):
 				var atk_n2: int = _card_base_atk(id) + int(s.get("egg_atk", 0)) + int(s.get("hydra_bonus", 0)) + int(s.get("outburst", 0))
 				if id == "kobold_trapper":
@@ -11223,6 +11226,17 @@ func _apply_formulas_to(s: Dictionary) -> void:
 	# on the seat. Do not run the old formula, and do not show the old call.
 	if bool(s.get("kiss_lifelink", false)) and id != "wraith":
 		_paint_kiss_lifelink(s)
+		return
+	## Loner: HP / Attack owned by `_paint_loner_wheel` (living count). Do not reset to 2 / 16.
+	if id == "loner":
+		var loner_card: Dictionary = monsters_by_id.get(id, {})
+		s["call_name"] = MONSTER_LINES.call_of(id, loner_card)
+		s["reminder"] = MONSTER_LINES.reminder_of(id, loner_card)
+		s["log_hint"] = str(loner_card.get("log_hint", ""))
+		s["ability"] = str(loner_card.get("ability", ""))
+		s["explainer"] = str(loner_card.get("explainer", ""))
+		s["special_id"] = str(MONSTER_SPECIAL.get(id, {}).get("id", ""))
+		s["special_text"] = str(loner_card.get("ability", ""))
 		return
 	var hold_hp: int = int(s.get("hp", 0))
 	var hold_max: int = int(s.get("hp_max", hold_hp))
@@ -11366,6 +11380,10 @@ func _refresh_live_atk(s: Dictionary) -> void:
 			s["atk"] = int(s.get("hp", 0))
 		"shadow_puppet":
 			s["atk"] = _shadow_puppet_atk_for(s)
+		"loner":
+			## Innate only — `_apply_atk_mods` stacks Net / atk_mod after paint.
+			s["atk"] = _loner_innate_atk(s)
+			s["atk_innate"] = int(s["atk"])
 		_:
 			pass
 	if not _atk_is_always(s):
@@ -11585,6 +11603,9 @@ func _sync_wheel_stats() -> void:
 		_apply_formulas_to(s)
 		wheel[i] = s
 	_apply_wraith_pass()
+	## Loner Always: living-count HP / Attack, including spin-locked seats.
+	## Runs after formulas / live Attack refresh and before Commander auras + atk_mod.
+	_paint_loner_wheel()
 	for i in n:
 		if str(wheel[i].get("kind", "")) != "monster":
 			continue
@@ -11629,6 +11650,53 @@ func _sync_wheel_stats() -> void:
 			continue
 		wheel[i]["hp"] = 0
 		wheel[i]["hp_locked"] = true
+
+
+## Loner innate Attack from living wheel count (includes self). Sticky bonuses only —
+## Net / atk_mod stack afterward via `_apply_atk_mods`.
+func _loner_innate_atk(s: Dictionary) -> int:
+	var n_living: int = _living_monster_count()
+	return maxi(0, _card_base_atk("loner") - 2 * n_living) + _sticky_atk_bonus(s)
+
+
+## Always: recalculate every living Loner's HP max / current HP / Attack from the
+## living monster count (includes Loner). Silence / Nope freezes. Count drop clamps
+## current HP to the new max only — never subtracts HP for another monster dying.
+func _paint_loner_wheel() -> void:
+	var n_living: int = _living_monster_count()
+	for i in range(wheel.size()):
+		if str(wheel[i].get("card_id", "")) != "loner":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]) or _is_noped(wheel[i]):
+			continue
+		_paint_loner_seat(i, n_living)
+
+
+func _paint_loner_seat(i: int, n_living: int) -> void:
+	var s: Dictionary = wheel[i]
+	var prev: int = int(s.get("loner_living_n", -1))
+	var want_max: int = _card_base_hp("loner") + n_living
+	var want_atk: int = maxi(0, _card_base_atk("loner") - 2 * n_living) + _sticky_atk_bonus(s)
+	if prev < 0:
+		## First paint (deal / spawn): start at full 2 + N.
+		s["hp_max"] = want_max
+		s["hp"] = want_max
+	elif n_living > prev:
+		var delta_up: int = n_living - prev
+		s["hp_max"] = int(s.get("hp_max", want_max)) + delta_up
+		s["hp"] = int(s.get("hp", 0)) + delta_up
+	elif n_living < prev:
+		var delta_down: int = n_living - prev
+		s["hp_max"] = int(s.get("hp_max", want_max)) + delta_down
+		## Clamp only — never kill Loner just because another monster left.
+		s["hp"] = mini(int(s.get("hp", 0)), int(s["hp_max"]))
+	## Same living count: leave current HP / max HP alone; refresh Attack below.
+	s["atk"] = want_atk
+	s["atk_innate"] = want_atk
+	s["loner_living_n"] = n_living
+	wheel[i] = s
 
 
 func _paint_late_auras() -> void:
@@ -11706,8 +11774,8 @@ func _mark_vars() -> void:
 			wheel[i]["atk_variable"] = cmd_touch.has(i) or id == "anvil" or bool(wheel[i].get("headstrong_up", false))
 			wheel[i]["hp_variable"] = bool(wheel[i].get("headstrong_up", false))
 		else:
-			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "living_armor" or id == "shadow_puppet" or id == "anvil" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
-			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["atk_variable"] = id == "dire_wolf" or id == "bandit" or id == "berserker" or id == "slime_boss" or id == "vampire" or id == "living_armor" or id == "shadow_puppet" or id == "anvil" or id == "loner" or cmd_touch.has(i) or bool(wheel[i].get("headstrong_up", false))
+			wheel[i]["hp_variable"] = id == "ogre" or id == "skeleton" or id == "leech_league" or id == "wick" or id == "loner" or bool(wheel[i].get("headstrong_up", false))
 		wheel[i]["cmd_buff"] = cmd_touch.has(i)
 		wheel[i]["lich_buff"] = false
 		wheel[i]["copy_from"] = -1

@@ -650,6 +650,9 @@
       },
       "pincushion": {
         "ability": "mon.ability.pincushion"
+      },
+      "loner": {
+        "ability": "mon.ability.loner"
       }
     },
     "special_id": {
@@ -1027,6 +1030,9 @@
       },
       "pincushion": {
         "ability": "mon.ability.pincushion"
+      },
+      "loner": {
+        "ability": "mon.ability.loner"
       }
     },
     "ops_kind": {
@@ -9062,6 +9068,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Stick Up audio ships."
+    },
+    "mon.ability.loner": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Loner audio ships."
     }
   },
   "radio": {

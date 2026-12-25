@@ -6777,6 +6777,70 @@
 			"type": "M"
 		},
 		{
+			"ability": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"atk": {
+				"base": 16
+			},
+			"atk_base": 16,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "Loner",
+			"card_color": "",
+			"count": 1,
+			"defined": "Living monsters currently on the wheel, including Loner himself. Bagged, Fled, or Defeated do not count. HP max = 2 + N; Attack = max(0, 16 - 2*N). Dynamic: whenever living count changes (spawn, defeat, Bag, flee, summon, undo), recalculate. When N drops: clamp current HP to new max only (never subtract HP or kill Loner because another died). When N rises: raise hp_max and current hp by +delta. Silence/Nope freezes current HP, max HP, and Attack. Undo restores exact prior HP/max/Attack. External Attack mods (Net atk_mod) stack on top of Loner's innate Attack.",
+			"exceptions": "Pool 3 Ashen Crypt Elite. Additive 9th Pool 3 Elite. Design traits Always / living count. Pixel art wired 2026-12-25.",
+			"explainer": "Each living Monster on the wheel (including me) gives me +1 max HP and -2 Attack. When one leaves, my max HP drops and my current HP only clamps to the new max — Silence freezes my numbers.",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "On wheel sync (_paint_loner_wheel): count living (hp>0) monsters including self. If silenced/noped: skip (freeze). Else adjust from loner_living_n: first paint full 2+N; N up → +delta hp and hp_max; N down → hp_max += delta, hp = min(hp, hp_max). Attack = max(0, 16-2N) + sticky bonuses; atk_mod applied later by _apply_atk_mods.",
+			"hp": {
+				"base": 2
+			},
+			"hp_base": 2,
+			"hp_formula": "",
+			"id": "loner",
+			"locked_at": "2026-12-25",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"log_hint": "Always: +1 HP / -2 Attack per living Monster",
+			"mode_pool": "all",
+			"name": "Loner",
+			"notes": "Pool 3 Ashen Crypt Elite. Additive 9th Pool 3 Elite. Locked 2026-12-25 Nathan. Pixel art pack wired.",
+			"ops": {},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "Always: +1 max HP and -2 Attack for each living Monster on the wheel (including me)",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 2,
+			"type": "M"
+		},
+		{
 			"ability": "When you lose HP, I lose equal HP.",
 			"atk": {
 				"base": 5

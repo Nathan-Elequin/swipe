@@ -238,7 +238,24 @@
 			],
 			"note": "Stick Up Pool 3 Minion shipped"
 		},
-		"monster:pincushion": 1798179652.683658
+		"monster:pincushion": 1798179652.683658,
+		"loner": {
+			"id": "loner",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Loner Pool 3 Elite shipped"
+		},
+		"monster:loner": 1798179652.683658
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -272,7 +289,8 @@
 	"stamps": {
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17",
-		"monster:pincushion": "2026-12-25"
+		"monster:pincushion": "2026-12-25",
+		"monster:loner": "2026-12-25"
 	},
 	"updated": "2026-12-25",
 	"item:venom_veins": 1798148713,
@@ -280,5 +298,10 @@
 		"at": "2026-12-25",
 		"id": "pincushion",
 		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:loner": {
+		"at": "2026-12-25",
+		"id": "loner",
+		"note": "Loner Pool 3 Elite locked 2026-12-25"
 	}
 }
