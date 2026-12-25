@@ -149,6 +149,14 @@ func _unit_log() -> void:
 	var bar: VScrollBar = lg.get_v_scroll_bar()
 	_check("scroll.bar", bar != null)
 	if bar != null:
+		## Dec 24: dark-oak / brass scrollbar — not the default gray Godot bar.
+		var grab: StyleBox = bar.get_theme_stylebox("grabber")
+		var track: StyleBox = bar.get_theme_stylebox("scroll")
+		_check("scroll.grabber_styled", grab is StyleBoxFlat)
+		_check("scroll.track_styled", track is StyleBoxFlat)
+		if grab is StyleBoxFlat:
+			var gsb: StyleBoxFlat = grab as StyleBoxFlat
+			_check("scroll.grabber_brass_rim", gsb.border_color.r > 0.4 and gsb.border_color.g > 0.3)
 		var target: int = int(ceili(maxf(0.0, bar.max_value - bar.page)))
 		lg._set_scroll(target)
 		await process_frame
@@ -162,6 +170,20 @@ func _unit_log() -> void:
 			)
 		_check("scroll.bottom", at_end)
 		_check("scroll.stick_flag", bool(lg._stick_bottom))
+	## Dec 24: leaf / item capsules carry Nearest event sprites (never bare document pills).
+	lg.push_line("on_resolve", "Fight Miss")
+	await process_frame
+	var miss_leaf: HBoxContainer = lg._col.get_child(lg._col.get_child_count() - 1) as HBoxContainer
+	_check("leaf.sprite_row", miss_leaf != null)
+	if miss_leaf != null:
+		var has_tex := false
+		for n in _walk(miss_leaf):
+			if n is TextureRect and (n as TextureRect).texture != null:
+				has_tex = true
+				_check("leaf.nearest", (n as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+				break
+		_check("leaf.event_sprite", has_tex)
+		_check("leaf.detail_meta", miss_leaf.has_meta("detail_text"))
 
 	## Detach cleanly before Main boots (avoid deferred tip teardown races).
 	if lg._kw_stack != null and is_instance_valid(lg._kw_stack):

@@ -64,23 +64,25 @@ static func banner_candidates(vp: Vector2, sz: Vector2, hub: Vector2, rim: float
 
 ## Preferred seats for an item / reward choice panel anchored to a starter card.
 ## Keeps the panel clear of the active lower wheel and the hand row.
+## Dec 24 audit: prefer right / above-slot seats before the far-left log gutter.
 static func choice_candidates(vp: Vector2, sz: Vector2, starter: Rect2, hand: Rect2, hub: Vector2, rim: float) -> Array:
 	var out: Array = []
 	var mid_x: float = starter.get_center().x if starter.size.x >= 1.0 else vp.x * 0.5
 	var hand_top: float = hand.position.y if hand.size.y >= 8.0 else vp.y - 8.0
 	## Directly above the starter (classic Look H) — only kept if FreeSpace clears disks.
 	out.append(Vector2(mid_x - sz.x * 0.5, starter.position.y - sz.y - GAP))
-	## Just above the hand, left / right of the wheel disk (side gutters).
+	## Just above the hand: right gutter first, then left (combat log owns the left rail).
 	var gutter_y: float = hand_top - sz.y - GAP - HAND_CLEAR
-	out.append(Vector2(hub.x - rim - GAP - sz.x, gutter_y))
 	out.append(Vector2(hub.x + rim + GAP, gutter_y))
-	## Side gutters at mid wheel height.
-	out.append(Vector2(hub.x - rim - GAP - sz.x, hub.y - sz.y * 0.5))
+	out.append(Vector2(hub.x - rim - GAP - sz.x, gutter_y))
+	## Side gutters at mid wheel height — right before left.
 	out.append(Vector2(hub.x + rim + GAP, hub.y - sz.y * 0.5))
+	out.append(Vector2(hub.x - rim - GAP - sz.x, hub.y - sz.y * 0.5))
 	## Above the whole wheel.
 	out.append(Vector2(mid_x - sz.x * 0.5, hub.y - rim - sz.y - GAP))
-	out.append(Vector2(CLAMP.SAFE, CLAMP.SAFE))
+	## Far corners last — right top before left top (left top overlaps Log / ?).
 	out.append(Vector2(vp.x - CLAMP.SAFE - sz.x, CLAMP.SAFE))
+	out.append(Vector2(CLAMP.SAFE, CLAMP.SAFE))
 	return out
 
 

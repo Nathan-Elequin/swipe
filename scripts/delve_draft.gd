@@ -545,23 +545,24 @@ func _metal(tier: int) -> Color:
 
 
 func _skin_panel(tier: int) -> void:
-	## Shared rarity framing (Common copper / Uncommon silver / Rare gold). Cards hold the
-	## crisp metal rims; this host stays a soft floating dock so the board stays readable.
+	## Shared rarity framing (Common copper / Uncommon silver / Rare gold).
+	## Dec 24 audit: host must be solid opaque dark-oak — never a translucent wash
+	## that lets brick art bleed through the draft slabs.
 	var metal: Color = _metal(tier)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.05, 0.03, 0.42)
-	sb.border_color = Color(metal.r, metal.g, metal.b, 0.55)
+	sb.bg_color = Color("2a1a10") ## solid dark oak (a = 1)
+	sb.border_color = Color(metal.r, metal.g, metal.b, 1.0)
 	var breath: float = 0.5 + 0.5 * sin(_aura_t * 2.4)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(16)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
 	sb.anti_aliasing = true
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.22 + breath * 0.18)
-	sb.shadow_size = 10 + int(breath * 6.0)
-	sb.shadow_offset = Vector2(0, 4)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 14
+	sb.shadow_color = Color(0.02, 0.01, 0.0, 0.55)
+	sb.shadow_size = 12 + int(breath * 4.0)
+	sb.shadow_offset = Vector2(0, 5)
 	add_theme_stylebox_override("panel", sb)
 	if _row:
 		for c in _row.get_children():

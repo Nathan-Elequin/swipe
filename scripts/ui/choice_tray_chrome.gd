@@ -16,7 +16,8 @@ const BRASS_BRIGHT := Color("e8c36a")
 const BRASS_DIM := Color("8a693e")
 const INK_CREAM := Color("f0e6d8")
 const KEYCAP_FACE := Color("1a120c")
-const SCRIM := Color(0.04, 0.03, 0.02, 0.42)
+## Soft dim only — the oak tray itself stays fully opaque (Dec 24 audit).
+const SCRIM := Color(0.04, 0.03, 0.02, 0.28)
 
 const TITLE_FS := 18
 const ROW_LABEL_FS := 15

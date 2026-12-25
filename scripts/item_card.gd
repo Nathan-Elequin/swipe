@@ -1558,6 +1558,7 @@ func _order_classic_showcase_col() -> void:
 
 
 ## Grow the draft plate when body text wraps taller than the plate (never clip the rim).
+## Relic slabs keep clear bottom padding above the rank pips (Dec 24 Chakram overflow).
 func _fit_showcase_height() -> void:
 	if not _showcase:
 		return
@@ -1570,16 +1571,30 @@ func _fit_showcase_height() -> void:
 	var plate_w: float = RELIC_W if _relic_slab else SHOW_W
 	var plate_h: float = RELIC_H if _relic_slab else SHOW_H
 	var body_w: float = RELIC_BODY_W if _relic_slab else 196.0
+	## Rank pips sit on the bottom edge; leave air so multi-line Shift text never collides.
+	var pip_pad: float = 18.0 if _relic_slab else 0.0
 	custom_minimum_size = Vector2(plate_w, plate_h)
 	## RichTextLabel fit_content needs a laid-out width before min height is real.
 	if _ability != null and _ability.visible:
+		_ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_ability.fit_content = true
+		_ability.scroll_active = false
 		_ability.custom_minimum_size = Vector2(body_w, 0)
 		_ability.size = Vector2(body_w, 0)
+		## Force a content pass so get_content_height is honest for Chakram-length explainers.
+		_ability.reset_size()
 	reset_size()
-	var need: float = get_combined_minimum_size().y
+	var need: float = get_combined_minimum_size().y + pip_pad
+	if _ability != null and _ability.visible:
+		need = maxf(need, _ability.get_content_height() + (_ability.position.y if _ability.position.y > 0.0 else 120.0) + pip_pad)
 	if need > plate_h + 0.5:
 		custom_minimum_size = Vector2(plate_w, need)
 		size = Vector2(plate_w, need)
+	else:
+		## Still reserve pip pad on the default relic height so short text stays clear.
+		if _relic_slab and pip_pad > 0.0:
+			custom_minimum_size = Vector2(plate_w, plate_h + pip_pad)
+			size = Vector2(plate_w, plate_h + pip_pad)
 
 
 func set_live(number_text: String, _note: String = "", can_use: bool = true) -> void:
