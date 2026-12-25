@@ -653,6 +653,15 @@
       },
       "powder_keg": {
         "ability": "mon.ability.powder_keg"
+      },
+      "loner": {
+        "ability": "mon.ability.loner"
+      },
+      "admirer": {
+        "ability": "mon.ability.admirer"
+      },
+      "wallflower": {
+        "ability": "mon.ability.wallflower"
       }
     },
     "special_id": {
@@ -1036,6 +1045,21 @@
       },
       "powder_keg": {
         "ability": "mon.ability.powder_keg"
+      },
+      "loner": {
+        "ability": "mon.ability.loner"
+      },
+      "devoted": {
+        "ability": "mon.ability.admirer"
+      },
+      "admirer": {
+        "ability": "mon.ability.admirer"
+      },
+      "bashful": {
+        "ability": "mon.ability.wallflower"
+      },
+      "wallflower": {
+        "ability": "mon.ability.wallflower"
       }
     },
     "ops_kind": {
@@ -9084,6 +9108,45 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of needleback poke SFX until dedicated Short Fuse audio ships."
+    },
+    "mon.ability.loner": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Loner audio ships."
+    },
+    "mon.ability.admirer": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow/heal SFX until dedicated Devoted audio ships."
+    },
+    "mon.ability.wallflower": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Bashful audio ships."
     }
   },
   "radio": {

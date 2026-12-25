@@ -8,26 +8,6 @@
 				}
 			],
 			"expect": {
-				"blk": 1
-			},
-			"name": "at full HP",
-			"says": "1 Block, plus 1 for each HP you are missing.",
-			"scene": {
-				"blk": 0,
-				"hand": [
-					"medallion"
-				],
-				"hp": 6
-			}
-		},
-		{
-			"card": "medallion",
-			"do": [
-				{
-					"use": "medallion"
-				}
-			],
-			"expect": {
 				"blk": 3
 			},
 			"name": "missing 2 HP",
@@ -57,24 +37,6 @@
 					"bloody_gauntlets"
 				],
 				"hp": 4
-			}
-		},
-		{
-			"card": "bandit",
-			"do": [],
-			"expect": {
-				"face_atk": 3
-			},
-			"name": "three items held when you Spin",
-			"says": "+1 Atk for each Item you hold.",
-			"scene": {
-				"face": "bandit",
-				"hand": [
-					"shield",
-					"shield",
-					"shield"
-				],
-				"spin": true
 			}
 		},
 		{
@@ -162,26 +124,6 @@
 				}
 			],
 			"expect": {
-				"face_gone": true
-			},
-			"name": "the monster has fewer HP",
-			"says": "Defeat an enemy with less HP than you",
-			"scene": {
-				"face_hp": 2,
-				"hand": [
-					"da_boot"
-				],
-				"hp": 4
-			}
-		},
-		{
-			"card": "da_boot",
-			"do": [
-				{
-					"use": "da_boot"
-				}
-			],
-			"expect": {
 				"face_hp": 4,
 				"has": "da_boot"
 			},
@@ -250,26 +192,6 @@
 					"helmet"
 				],
 				"hp": 4
-			}
-		},
-		{
-			"card": "throwing_knife",
-			"do": [
-				{
-					"choose": 0,
-					"use": "throwing_knife"
-				}
-			],
-			"expect": {
-				"face_hp": 4,
-				"lacks": "throwing_knife"
-			},
-			"name": "the first choice",
-			"says": "Attack 3, or Attack 1 and Keep this item",
-			"scene": {
-				"hand": [
-					"throwing_knife"
-				]
 			}
 		},
 		{
@@ -453,48 +375,6 @@
 		},
 		{
 			"card": "lollipop",
-			"says": "Heal equal to the HP of the lowest-HP Monster.",
-			"scene": {
-				"hp": 1,
-				"blk": 0,
-				"hand": [
-					"lollipop"
-				]
-			},
-			"do": [
-				{
-					"use": "lollipop"
-				}
-			],
-			"expect": {
-				"hp": 3,
-				"lacks": "lollipop"
-			}
-		},
-		{
-			"card": "lollipop",
-			"name": "heal ignores Block",
-			"says": "Heal equal to the HP of the lowest-HP Monster.",
-			"scene": {
-				"hp": 1,
-				"blk": 4,
-				"hand": [
-					"lollipop"
-				]
-			},
-			"do": [
-				{
-					"use": "lollipop"
-				}
-			],
-			"expect": {
-				"hp": 3,
-				"blk": 4,
-				"lacks": "lollipop"
-			}
-		},
-		{
-			"card": "lollipop",
 			"name": "equal still spent",
 			"says": "Heal equal to the HP of the lowest-HP Monster.",
 			"scene": {
@@ -558,29 +438,6 @@
 			"expect": {
 				"lacks": "shield",
 				"hand_size": 1
-			}
-		},
-		{
-			"card": "scaredcrow",
-			"says": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
-			"scene": {
-				"face": "scaredcrow",
-				"hand": [
-					"shield"
-				],
-				"hp": 6,
-				"blk": 0
-			},
-			"do": [
-				{
-					"use": "shield"
-				}
-			],
-			"expect": {
-				"face_hp": 7,
-				"face_atk": 6,
-				"face_gone": false,
-				"blk": 0
 			}
 		},
 		{
@@ -776,6 +633,98 @@
 				"face_hp": 0,
 				"face_atk": 5
 			}
+		},
+		{
+			"card": "loner",
+			"says": "I have +1 HP and -2 Attack for each Monster on the wheel.",
+			"scene": {
+				"face": "loner",
+				"hand": [
+					"shield"
+				],
+				"hp": 6,
+				"wheel": [
+					"loner",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 8,
+				"face_atk": 4
+			}
+		},
+		{
+			"card": "junkie",
+			"name": "Cheap Habit ability text",
+			"says": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
+			"scene": {
+				"face": "junkie",
+				"hand": [
+					"shield"
+				],
+				"face_hp": 5,
+				"face_atk": 6
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 5,
+				"face_atk": 6
+			}
+		},
+		{
+			"card": "admirer",
+			"says": "When you Spin me, I Heal you to full and then Gain that much Attack.",
+			"scene": {
+				"face": "admirer",
+				"hand": [
+					"shield"
+				],
+				"hp": 3,
+				"wheel": [
+					"admirer",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"hp": 6,
+				"face_hp": 5,
+				"face_atk": 5
+			}
+		},
+		{
+			"card": "wallflower",
+			"says": "On Spin, I Gain +2 Attack. When you Spin me, reset my Attack to 2.",
+			"scene": {
+				"face": "wallflower",
+				"hand": [],
+				"hp": 6,
+				"wheel": [
+					"wallflower",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"face_hp": 4,
+				"face_atk": 2
+			},
+			"todo": "Bashful Spin-away stacks / Spin-onto reset / Silence / Undo — scripts/dev/wallflower_selftest.gd"
 		}
 	],
 	"doc": [

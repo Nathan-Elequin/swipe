@@ -52,11 +52,12 @@ const MONSTER_FAMILY := {
 	"vampire": "grow", "berserker": "grow", "dire_wolf": "grow", "bandit": "grow",
 	"slime_boss": "grow", "wraith": "grow", "spider_queen": "grow", "wick": "grow",
 	"anvil": "grow", "bushido": "grow", "death_bell": "grow", "amalgam": "grow",
-	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow",
+	"minotaur": "grow", "snitch": "grow", "brainiac": "grow", "pincushion": "grow", "loner": "grow",
+	"wallflower": "grow",
 	# heal: something gains HP
 	"cleric": "heal", "martyr": "heal", "fairy": "heal", "druid": "heal",
 	"damsel_in_distress": "heal", "leech_league": "heal", "clockwork_knight": "heal",
-	"barkeep": "heal", "pacemaker": "heal",
+	"barkeep": "heal", "pacemaker": "heal", "admirer": "heal",
 	# poison: Poison is handed out
 	"plague_doctor": "poison", "poison_frog": "poison", "fungal_colony": "poison",
 	"glass_asp": "poison", "scorpion": "poison", "speed_demon": "poison",
