@@ -669,6 +669,9 @@
       "snowball": {
         "ability": "mon.ability.snowball"
       },
+      "fairweather": {
+        "ability": "mon.ability.fairweather"
+      },
       "crystal_warden": {
         "ability": "mon.ability.crystal_warden",
         "special": "status.petrify",
@@ -1083,6 +1086,9 @@
       },
       "snowball": {
         "ability": "mon.ability.snowball"
+      },
+      "fairweather": {
+        "ability": "mon.ability.fairweather"
       },
       "crystal_warden": {
         "ability": "mon.ability.crystal_warden",
@@ -9201,6 +9207,19 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of vampire grow SFX until dedicated Slow Roller audio ships."
+    },
+    "mon.ability.fairweather": {
+      "files": [
+        "mon_ability_vampire"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "note": "Temporary reuse of vampire grow SFX until dedicated Fairweather audio ships."
     },
     "mon.ability.crystal_warden": {
       "files": [
