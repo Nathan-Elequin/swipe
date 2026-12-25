@@ -329,7 +329,7 @@ static func spin_threat_ids(wheel: Array, hotbar: Array, player_poison: int, mov
 			"collector":
 				label = "Bags"
 			"oligarch":
-				label = "Petrify"
+				label = "Freeze"
 		kinds[id] = {"seats": found, "label": label}
 	if int(sure.get("poison", 0)) > 0:
 		kinds["player_poison"] = {"seats": [], "label": "−%d" % player_poison, "hub": true}

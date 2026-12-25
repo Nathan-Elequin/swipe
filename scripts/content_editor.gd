@@ -108,7 +108,7 @@ const DEFAULT_EXPLAINER := {
 	"exhaustion": "Gain 1 Move, Lose 2 HP, and Keep this",
 	"phantom": "Non-Shrouded Use: Shroud one other item and move it to the end. It stays Shrouded until you use it.",
 	"collector": "Defeat other: Bag at pre-lethal HP. Spin me: discard Bags, deal their value",
-	"oligarch": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Petrify everything but your Rarest Items.",
+	"oligarch": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
 	"speed_demon": "On Spin, you and I both Gain Poison equal to your Moves, then you Gain 2 Moves.",
 	"shadow_puppet": "Attack Always equals Across. Nobody Across: 3.",
 	"barkeep": "When you Spin me: pick Heal 3 or 3 Poison. My Neighbors get the same.",

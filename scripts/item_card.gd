@@ -189,7 +189,8 @@ var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
 var _gaze_entry: bool = false
-var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen"
+var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen" | "crystal_warden"
+var _crystal_shard_hint: bool = false
 var _aura_pulse_tw: Tween
 var _or: RichTextLabel
 var _choice_badge: Label
@@ -686,11 +687,24 @@ func set_gaze_warn(on: bool) -> void:
 	_gaze_warn = on
 	if on:
 		set_aura_role(AURA_WARN)
-		_set_warn_chip("Will be Petrified.")
+		_set_warn_chip("Will be Frozen.")
 	else:
-		_clear_warn_chip_if("Will be Petrified.")
+		_clear_warn_chip_if("Will be Frozen.")
 		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_warn:
 			# Caller re-applies READY/CHOICE/off after clearing.
+			pass
+	queue_redraw()
+
+
+func set_crystal_shard_hint(on: bool) -> void:
+	## Crystal Warden aura: Frozen seats can be clicked into Medium Shards.
+	_crystal_shard_hint = on
+	if on:
+		set_aura_role(AURA_WARN)
+		_set_warn_chip("Click → Medium Shard")
+	else:
+		_clear_warn_chip_if("Click → Medium Shard")
+		if _aura_role == AURA_WARN and not _gaze_warn and not _decay_warn and not _beggar_on and not _junkie_warn:
 			pass
 	queue_redraw()
 

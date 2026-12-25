@@ -239,6 +239,23 @@
 			"note": "Stick Up Pool 3 Minion shipped"
 		},
 		"monster:pincushion": 1798179652.683658,
+		"powder_keg": {
+			"id": "powder_keg",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Short Fuse Pool 3 Minion shipped"
+		},
+		"monster:powder_keg": 1798185404.6226323,
 		"loner": {
 			"id": "loner",
 			"kind": "monster",
@@ -272,7 +289,41 @@
 			],
 			"note": "Devoted Pool 3 Minion shipped"
 		},
+		"magneton": {
+			"id": "magneton",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Magnanimous Pool 3 Minion shipped"
+		},
+		"monster:magneton": 1798250000,
 		"monster:admirer": 1798179652.683658,
+		"snowball": {
+			"id": "snowball",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Slow Roller Pool 2 Minion shipped"
+		},
+		"monster:snowball": 1798180125.683658,
 		"wallflower": {
 			"id": "wallflower",
 			"kind": "monster",
@@ -290,6 +341,22 @@
 			"note": "Bashful Pool 2 Minion shipped"
 		},
 		"monster:wallflower": 1798200000.0,
+		"fairweather": {
+			"id": "fairweather",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Fairweather Pool 2 Minion shipped"
+		},
 		"bookworm": {
 			"id": "bookworm",
 			"kind": "monster",
@@ -306,7 +373,24 @@
 			],
 			"note": "Paper Cut Pool 3 Elite shipped"
 		},
-		"monster:bookworm": 1798200001.0
+		"monster:bookworm": 1798200001.0,
+		"crystal_warden": {
+			"id": "crystal_warden",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Rock of Ages Pool 4 Elite shipped"
+		},
+		"monster:crystal_warden": 1798200100.0
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -341,11 +425,16 @@
 		"item:blight_flight": "2026-12-19",
 		"monster:ice_queen": "2026-12-17",
 		"monster:pincushion": "2026-12-25",
+		"monster:powder_keg": "2026-12-25",
 		"monster:loner": "2026-12-25",
 		"monster:junkie": "2026-12-25",
 		"monster:admirer": "2026-12-25",
+		"monster:magneton": "2026-12-25",
+		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25",
-		"monster:bookworm": "2026-12-25"
+		"monster:fairweather": "2026-12-25",
+		"monster:bookworm": "2026-12-25",
+		"monster:crystal_warden": "2026-12-25"
 	},
 	"updated": "2026-12-25",
 	"item:venom_veins": 1798148713,
@@ -353,6 +442,11 @@
 		"at": "2026-12-25",
 		"id": "pincushion",
 		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:powder_keg": {
+		"at": "2026-12-25",
+		"id": "powder_keg",
+		"note": "Powder Keg Short Fuse Pool 3 Minion locked 2026-12-25"
 	},
 	"monster:loner": {
 		"at": "2026-12-25",
@@ -365,14 +459,45 @@
 		"id": "admirer",
 		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
 	},
+	"monster:magneton": {
+		"at": "2026-12-25",
+		"id": "magneton",
+		"note": "Magneton Magnanimous Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:snowball": {
+		"at": "2026-12-25",
+		"id": "snowball",
+		"note": "Snowball Slow Roller Pool 2 Minion locked 2026-12-25"
+	},
 	"monster:wallflower": {
 		"at": "2026-12-25",
 		"id": "wallflower",
 		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
 	},
+	"monster:fairweather": {
+		"id": "fairweather",
+		"kind": "monster",
+		"at": "2026-12-25T12:00:00Z",
+		"fields": [
+			"name",
+			"ability",
+			"call_name",
+			"atk_base",
+			"hp_base",
+			"pool",
+			"tier",
+			"status"
+		],
+		"note": "Fairweather Pool 2 Minion shipped"
+	},
 	"monster:bookworm": {
 		"at": "2026-12-25",
 		"id": "bookworm",
 		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
+	},
+	"monster:crystal_warden": {
+		"at": "2026-12-25",
+		"id": "crystal_warden",
+		"note": "Crystal Warden Rock of Ages Pool 4 Elite locked 2026-12-25"
 	}
 }
