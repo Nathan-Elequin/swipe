@@ -13013,6 +13013,9 @@ func _will_cabin_sync(idle: bool) -> void:
 	if calm and home_cabin != null and home_cabin.has_method("_cabin_overlay_visible") \
 			and home_cabin._cabin_overlay_visible():
 		calm = false
+	## Trophy Wall (hall): tuck Grandpa's Will HUD so the Collector's Crest stays clear.
+	if calm and home_cabin != null and str(home_cabin.get("_current_room")) == "hall":
+		calm = false
 	if not calm:
 		## Instant hide — never leave a dimmed strip bleeding through Journal / Will.
 		if will_strip != null and (will_strip.dock() != "off" or will_strip.visible):
@@ -13214,6 +13217,7 @@ func _build_postcard_btn() -> void:
 	postcard_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	postcard_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	postcard_btn.visible = false
+	COMBAT_OUTER_CHROME.dress_corner_button(postcard_btn, COMBAT_OUTER_CHROME.CORNER_FONT_PX)
 	add_child(postcard_btn)
 
 
@@ -13316,6 +13320,7 @@ func _build_whats_new_btn() -> void:
 	whats_new_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	whats_new_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	whats_new_btn.visible = false
+	COMBAT_OUTER_CHROME.dress_corner_button(whats_new_btn, COMBAT_OUTER_CHROME.CORNER_FONT_PX)
 	add_child(whats_new_btn)
 
 
@@ -15726,10 +15731,12 @@ func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_t
 		var body: String = ""
 		if relic_slab:
 			body = str(it.get("explainer", "")).strip_edges()
+			## Raw formula stubs like "(-1) or (-2) or (-3)" are not player-facing draft copy —
+			## prefer Ability (locked catalog text) without inventing new mechanics.
+			if body == "" or _is_formula_placeholder_explainer(body):
+				body = str(it.get("ability", "")).strip_edges()
 			if body == "":
 				body = str(rule.get("equation", "")).strip_edges()
-			if body == "":
-				body = str(it.get("ability", "")).strip_edges()
 		else:
 			body = str(it.get("ability", "")).strip_edges()
 		card.set_ability_bb(_paint_explainer(body) if body != "" else "")
@@ -41030,6 +41037,15 @@ func _bb(hex: String, text: String, with_icon: bool = false) -> String:
 
 func _paint_explainer(raw: String, num_hex: String = "#E07A7A", with_icon: bool = true) -> String:
 	return _rewrite_keywords(raw, true, num_hex, with_icon)
+
+
+## Draft Shift stubs like "(-1) or (−2) or (−3)" — formula syntax, not Ability prose.
+func _is_formula_placeholder_explainer(raw: String) -> bool:
+	var t: String = raw.strip_edges().replace("−", "-").replace("–", "-").replace("—", "-")
+	if t == "" or not t.begins_with("("):
+		return false
+	## Parenthesized number choices joined by "or" (Net and similar).
+	return t.find(") or (") >= 0 or t.find(") / (") >= 0
 
 
 func _capitalize_keywords(raw: String) -> String:

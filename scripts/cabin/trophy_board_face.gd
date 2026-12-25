@@ -909,7 +909,8 @@ func _rebuild_boss_mounts() -> void:
 	_boss_strip.position = MODEL.BOSS_STRIP_LOCAL.position
 	_boss_strip.size = MODEL.BOSS_STRIP_LOCAL.size
 	_boss_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_strip.z_index = 3
+	## High within the face so crest / depth never bury defeat skull mounts.
+	_boss_strip.z_index = 12
 	_boss_strip.set_meta("boss_mount_strip", true)
 	## Wood shelf under the oak face for mounted bosses.
 	var shelf := Panel.new()
@@ -917,8 +918,8 @@ func _rebuild_boss_mounts() -> void:
 	shelf.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ssb := StyleBoxFlat.new()
-	ssb.bg_color = Color("2a1a1088")
-	ssb.border_color = Color("6b4a2b")
+	ssb.bg_color = Color("2a1a10cc")
+	ssb.border_color = Color("c9a45c")
 	ssb.set_border_width_all(2)
 	ssb.set_corner_radius_all(6)
 	shelf.add_theme_stylebox_override("panel", ssb)
@@ -959,7 +960,7 @@ func _make_boss_mount(boss_id: String, local: Rect2) -> Control:
 	wrap.add_child(skull_row)
 	var skull := TextureRect.new()
 	skull.name = "Skull"
-	skull.custom_minimum_size = Vector2(14, 14)
+	skull.custom_minimum_size = Vector2(18, 18)
 	skull.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	skull.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1009,9 +1010,11 @@ func _sync_boss_mounts(locked: bool) -> void:
 				face_tr.modulate = MODEL.SILHOUETTE
 				wrap.set_meta("tip", COPY.text("board.tip.unseen", "Yet to be seen."))
 		if cnt != null:
-			cnt.text = str(defeats)
+			cnt.text = str(maxi(0, defeats))
 		if skull_row != null:
-			skull_row.visible = encountered or defeats > 0
+			## Mounts always show the skull row once the strip is up; count stays 0 until beaten.
+			skull_row.visible = not locked
+			skull_row.modulate = Color.WHITE if (encountered or defeats > 0) else Color(1, 1, 1, 0.55)
 		wrap.modulate = Color(0.55, 0.55, 0.55, 1.0) if locked else Color.WHITE
 
 

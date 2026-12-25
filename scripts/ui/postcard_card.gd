@@ -377,17 +377,40 @@ func _fill_items(rec: Dictionary) -> void:
 		_item_row.add_child(empty)
 		return
 	var left_fresh: Array = fresh.duplicate()
+	var added := 0
 	for i in mini(items.size(), 8):
-		var nm: String = str(items[i])
+		var nm: String = str(items[i]).strip_edges()
+		if nm == "" or nm == "—":
+			continue
 		var meta: Dictionary = _lookup_item(nm)
 		var tier: int = int(meta.get("tier", 1))
 		var id: String = str(meta.get("id", ""))
+		## Skip blank / unresolved mounts — never leave a solid yellow empty tile.
+		var tex: Texture2D = _item_tex(id, nm)
+		if tex == null:
+			continue
 		var is_new: bool = false
 		var fi: int = left_fresh.find(nm)
 		if fi >= 0:
 			left_fresh.remove_at(fi)
 			is_new = true
-		_item_row.add_child(_item_cell(nm, id, tier, home, is_new))
+		var cell: Control = _item_cell(nm, id, tier, home, is_new)
+		## Reuse the resolved texture so _item_cell does not miss a race.
+		var icon: TextureRect = cell.get_node_or_null("Icon") as TextureRect
+		if icon == null:
+			for c in cell.get_children():
+				if c is TextureRect:
+					icon = c
+					break
+		if icon != null:
+			icon.texture = tex
+		_item_row.add_child(cell)
+		added += 1
+	if added == 0 and not items.is_empty():
+		var empty2 := Label.new()
+		empty2.text = "—"
+		empty2.add_theme_color_override("font_color", BRASS_DIM)
+		_item_row.add_child(empty2)
 
 
 func _item_cell(nm: String, id: String, tier: int, home: bool, is_new: bool) -> Control:

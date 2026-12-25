@@ -34,7 +34,8 @@ func _ready() -> void:
 	size = BOX.size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	z_index = 13
+	## Above biome_chain (12) and clear of soup — carved mounts stay readable on stone.
+	z_index = 16
 	visible = false
 
 

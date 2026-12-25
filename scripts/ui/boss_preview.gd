@@ -126,13 +126,26 @@ func _boss_row(id: String, nm: String, line: String, tex: Variant) -> Control:
 	face_host.custom_minimum_size = FACE
 	face_host.size = FACE
 	face_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Carved wooden-shield mount — distinct from item icons / winged boots.
+	var shield := Panel.new()
+	shield.name = "Shield"
+	shield.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color("2a1a10")
+	ssb.border_color = Color("c9a45c")
+	ssb.set_border_width_all(3)
+	ssb.set_corner_radius_all(10)
+	shield.add_theme_stylebox_override("panel", ssb)
+	face_host.add_child(shield)
 	var face := TextureRect.new()
 	face.name = "Face"
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	face.position = Vector2(8, 8)
+	face.size = FACE - Vector2(16, 16)
 	var face_tex: Texture2D = _mount_tex(id)
 	if face_tex == null:
 		face_tex = _wheel_idle_tex(id)
