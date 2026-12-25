@@ -127,27 +127,48 @@ func _check_help() -> void:
 	card.size = VIEW
 	card.setup()
 	card.open_card("keywords")
+	## Wait for the 0.18s drawer slide so Close/keyword rects are final.
 	await process_frame
 	await process_frame
+	await create_timer(0.25, true, false, true).timeout
 	var close_btn: Button = card.get("_btn_close")
 	_check("Close button present", close_btn != null and close_btn.visible)
 	var foot: Control = card.find_child("CloseFooter", true, false) as Control
 	_check("Close lives in footer", foot != null and close_btn != null and close_btn.get_parent() == foot)
-	## Spin keyword row must not intersect Close.
+	var scroll: ScrollContainer = card.get("_scroll") as ScrollContainer
+	_check("KeywordScroll min height 0 (shrinkable)",
+		scroll != null and is_equal_approx(scroll.custom_minimum_size.y, 0.0))
+	_check("KeywordScroll clips", scroll != null and scroll.clip_contents)
+	## Prefer exact Spin title row over "On Spin" / "When you Spin me".
 	var spin_rtl: RichTextLabel = null
 	var kw_box: Control = card.get("_kw_box")
 	if kw_box != null:
 		for n in kw_box.find_children("*", "RichTextLabel", true, false):
 			var rtl: RichTextLabel = n as RichTextLabel
-			if rtl != null and rtl.get_parsed_text().findn("Spin") >= 0:
+			if rtl == null:
+				continue
+			var plain: String = rtl.get_parsed_text().strip_edges()
+			if plain == "Spin" or plain.begins_with("Spin\n") or plain.begins_with("Spin "):
 				spin_rtl = rtl
 				break
+		if spin_rtl == null:
+			for n in kw_box.find_children("*", "RichTextLabel", true, false):
+				var rtl2: RichTextLabel = n as RichTextLabel
+				if rtl2 != null and rtl2.get_parsed_text().findn("Spin") >= 0:
+					spin_rtl = rtl2
+					break
 	_check("Spin keyword row present", spin_rtl != null)
 	if spin_rtl != null and close_btn != null:
 		var a: Rect2 = spin_rtl.get_global_rect()
 		var b: Rect2 = close_btn.get_global_rect()
+		_check("Spin/Close rects have area", a.size.x > 1.0 and a.size.y > 1.0 and b.size.x > 1.0 and b.size.y > 1.0)
 		_check("Close clear of Spin row", not a.intersects(b),
 			"spin=%s close=%s" % [a, b])
+	if scroll != null and close_btn != null:
+		var sr: Rect2 = scroll.get_global_rect()
+		var cr: Rect2 = close_btn.get_global_rect()
+		_check("scroll clear of Close", not sr.intersects(cr) or sr.end.y <= cr.position.y + 1.0,
+			"scroll=%s close=%s" % [sr, cr])
 	card.queue_free()
 	await process_frame
 
@@ -162,9 +183,14 @@ func _check_picker() -> void:
 	picker.open_picker("choose", 0, {})
 	await process_frame
 	await process_frame
-	_check("title/biome gap ≥10px",
-		PICKER.BIOME_Y >= PICKER.TITLE_Y + PICKER.TITLE_H + 10.0 - 0.5,
+	_check("title/biome gap ≥16px",
+		PICKER.BIOME_Y >= PICKER.TITLE_Y + PICKER.TITLE_H + 16.0 - 0.5,
 		"title_end=%.0f biome=%.0f" % [PICKER.TITLE_Y + PICKER.TITLE_H, PICKER.BIOME_Y])
+	_check("goal below biome",
+		PICKER.GOAL_Y >= PICKER.BIOME_Y + PICKER.BIOME_H + 6.0 - 0.5)
+	_check("prize/face below goal",
+		PICKER.FACE_Y >= PICKER.GOAL_Y + PICKER.GOAL_H + 8.0 - 0.5,
+		"goal_end=%.0f face=%.0f" % [PICKER.GOAL_Y + PICKER.GOAL_H, PICKER.FACE_Y])
 	_check("picker hides stray Nib banners on open",
 		FileAccess.get_file_as_string("res://scripts/playtest_commitment_picker.gd").find("_hide_stray_nib_banners") >= 0)
 	_check("intro close hides HearthsideBanner",
@@ -176,11 +202,18 @@ func _check_picker() -> void:
 		var id := str(card.get_meta("id", ""))
 		var title_l: Label = card.find_child("Title", true, false) as Label
 		var biome_l: Label = card.find_child("Biome", true, false) as Label
+		var goal_l: Label = card.find_child("Goal", true, false) as Label
+		var prize: Control = card.find_child("Prize", true, false) as Control
 		var pick_b: Button = card.find_child("Pick", true, false) as Button
 		if title_l and biome_l:
 			_check("%s title above biome" % id,
-				title_l.position.y + PICKER.TITLE_H <= biome_l.position.y + 1.0,
-				"title_end=%.0f biome=%.0f" % [title_l.position.y + PICKER.TITLE_H, biome_l.position.y])
+				title_l.position.y + title_l.size.y <= biome_l.position.y + 1.0,
+				"title_end=%.0f biome=%.0f" % [title_l.position.y + title_l.size.y, biome_l.position.y])
+			_check("%s title clips wrap" % id, title_l.clip_text)
+		if goal_l and prize != null:
+			_check("%s prize clear of goal" % id,
+				prize.position.y >= goal_l.position.y + goal_l.size.y - 0.5,
+				"goal_end=%.0f prize=%.0f" % [goal_l.position.y + goal_l.size.y, prize.position.y])
 		if pick_b:
 			_check("%s Pick inside card" % id,
 				pick_b.position.y + 56.0 <= PICKER.CARD_SIZE.y - 4.0 + 1.0,

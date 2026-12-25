@@ -19,7 +19,7 @@ Title,title.dungeons_cleared,Dungeons cleared tally,{n} Dungeons Cleared!
 Title,adventure.scarier,Line when the next dungeon holds more dangerous monsters,The dungeon gets more dangerous...
 Title,title.win,Victory headline,Victory! You made it out - now time to check out {grandpa|poss} trophy collection back at the Cabin.
 Title,title.lose,Defeat headline,Defeated
-Pause,pause.settings,Escape menu title,Settings
+Pause,pause.settings,Escape menu title (crest). Settings button uses title.menu.settings.,Paused
 Pause,pause.hint,Escape menu,
 Pause,pause.resume,Escape menu button,Resume
 Pause,pause.quit,Escape menu button,Quit

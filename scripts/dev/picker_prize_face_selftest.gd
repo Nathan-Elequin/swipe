@@ -111,9 +111,9 @@ func _check_cards(rows: Array, failed: bool) -> bool:
 		failed = _check(rows, failed, "card.%s.line_fits" % id,
 			need_h <= PICKER.FACE_H + 0.5, "%s > %s" % [need_h, PICKER.FACE_H]) or failed
 		failed = _check(rows, failed, "card.%s.line_under_goal" % id,
-			line_l.position.y >= goal_l.position.y + 48.0, str(line_l.position.y)) or failed
+			line_l.position.y >= goal_l.position.y + PICKER.GOAL_H - 0.5, str(line_l.position.y)) or failed
 		failed = _check(rows, failed, "card.%s.line_over_pick" % id,
-			line_l.position.y + maxf(need_h, PICKER.FACE_H) <= pick_b.position.y, str(pick_b.position.y)) or failed
+			line_l.position.y + maxf(need_h, PICKER.FACE_H) <= pick_b.position.y + 1.0, str(pick_b.position.y)) or failed
 		failed = _check(rows, failed, "card.%s.line_inside_width" % id,
 			line_l.position.x >= 20.0 and line_l.position.x + line_l.size.x <= 420.0,
 			"%s + %s" % [line_l.position.x, line_l.size.x]) or failed

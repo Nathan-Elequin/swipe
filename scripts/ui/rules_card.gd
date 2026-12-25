@@ -206,14 +206,20 @@ func setup() -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.name = "KeywordScroll"
+	## Min height 0 so EXPAND_FILL actually shrinks — otherwise the Core list
+	## grows the scroll under Close and paints Spin on top of the footer.
+	_scroll.custom_minimum_size = Vector2(0, 0)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	## Clip keyword rows so they never paint under the Close footer (Dec 24 audit screen 16).
+	## Clip keyword rows so they never paint under the Close footer (Dec 25 audit screen 16).
 	_scroll.clip_contents = true
 	col.add_child(_scroll)
 
 	var content := VBoxContainer.new()
+	content.name = "ScrollContent"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_scroll.add_child(content)
 
 	_body = _make_rtl(19)
@@ -228,12 +234,13 @@ func setup() -> void:
 	_kw_box.visible = false
 	content.add_child(_kw_box)
 
-	## Dedicated footer below the scroll — Close never sits on a keyword row (Spin).
+	## Dedicated footer BELOW the scroll — Close can never overlap the keyword list / Spin.
 	var foot := HBoxContainer.new()
 	foot.name = "CloseFooter"
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.size_flags_vertical = Control.SIZE_SHRINK_END
-	foot.custom_minimum_size = Vector2(0, 56.0)
+	foot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.custom_minimum_size = Vector2(0, 64.0)
 	col.add_child(foot)
 	_btn_close = _make_button()
 	_btn_close.name = "Close"

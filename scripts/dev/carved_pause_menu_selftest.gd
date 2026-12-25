@@ -98,6 +98,16 @@ func _check_live_menu() -> void:
 	_check("crest title present", title != null)
 	if title != null:
 		Crest.dress_crest_title(title)
+		## Dec 25: crest reads "Paused"; Settings button stays "Settings".
+		var crest_txt := ""
+		if title.has_method("get") and title.get("_label") != null:
+			crest_txt = str((title.get("_label") as Label).text)
+		elif title is Label:
+			crest_txt = str((title as Label).text)
+		else:
+			crest_txt = str(title.get("text")) if title.get("text") != null else str(title)
+		_check("crest title is Paused", crest_txt.findn("Paused") >= 0, crest_txt)
+		_check("crest title is not Settings", crest_txt.findn("Settings") < 0, crest_txt)
 		var lab: Label = null
 		if title.has_method("get") and title.get("_label") != null:
 			lab = title.get("_label") as Label
@@ -109,6 +119,13 @@ func _check_live_menu() -> void:
 			_check("crest title is Crimson Pro",
 				path.find("CrimsonPro-Bold") >= 0 or f == GameFonts.card_title(),
 				path)
+	var settings_btn: Button = menu.get("_btn_settings")
+	_check("Settings button present", settings_btn != null)
+	if settings_btn != null:
+		_check("Settings button says Settings",
+			str(settings_btn.text).findn("Settings") >= 0
+			and str(settings_btn.text).findn("Paused") < 0,
+			str(settings_btn.text))
 
 	var resume_btn: Button = menu.get("_btn_resume")
 	_check("in-run Resume visible", resume_btn != null and resume_btn.visible)

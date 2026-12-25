@@ -75,13 +75,24 @@ func _run() -> void:
 	var title: Label = overlay.get("_folio_title")
 	_check("folio title Crimson Pro", title != null and title.get_theme_font("font") == GAME_FONTS.card_title())
 
+	var folio_art: TextureRect = overlay.find_child("FolioArt", true, false) as TextureRect
+	_check("folio art texture (lawyer sheet)", folio_art != null and folio_art.texture != null)
+
 	var summary: RichTextLabel = overlay.get("_summary")
+	var primer_head: Label = overlay.find_child("PrimerHead", true, false) as Label
+	if summary != null and primer_head != null:
+		var sr: Rect2 = summary.get_global_rect()
+		var hr: Rect2 = primer_head.get_global_rect()
+		_check("summary clear of How it works",
+			sr.end.y <= hr.position.y + 1.0 or not sr.intersects(hr),
+			"summary=%s head=%s" % [sr, hr])
 	var blob := "%s\n%s\n%s" % [
 		str(summary.text) if summary else "",
 		str(primer.text) if primer else "",
 		str(overlay.get("_detail").text) if overlay.get("_detail") else "",
 	]
 	_check("no Tier in folio", blob.find("Tier") < 0)
+	_check("points line present", blob.find("points") >= 0)
 
 	## Toggle back to Read Will cover (wait until page-turn flag clears).
 	end_ms = Time.get_ticks_msec() + 2000
