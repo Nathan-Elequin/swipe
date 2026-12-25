@@ -6,6 +6,8 @@ extends RefCounted
 
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const WILL := preload("res://scripts/will_rules.gd")
+const COPY := preload("res://scripts/player_copy.gd")
+const RANKS := preload("res://scripts/ui/rank_colors.gd")
 
 const STATUS_UNKNOWN := "unknown"
 const STATUS_SEEN := "seen"
@@ -47,6 +49,15 @@ const MAX_PER_LINE_COMPACT := 14
 const MAX_COMPACT_LINES := 4
 
 const SILHOUETTE := Color(0.04, 0.03, 0.025, 0.92)
+
+## Collector's Crest + boss mounts (Visual Picker Option A wall + Option C crest).
+## Boss strip sits below the oak plate on the extended face (clear of the lever).
+const CREST_RECT_LOCAL := Rect2(16, 12, 120, 120)
+const BOSS_STRIP_LOCAL := Rect2(40, 620, 1000, 88)
+const BOSS_MOUNT := Vector2(64, 72)
+const BOSS_MOUNT_GAP := 10.0
+## Player-facing rarity keys — Commons / Uncommons / Rares (never capital-T word).
+const RARITY_COPY_KEY := {1: "board.rank1", 2: "board.rank2", 3: "board.rank3"}
 
 
 ## Membership for one pool. One function for board, lights and 100% checks.
@@ -340,6 +351,168 @@ static func prev_biome_name(rules: Dictionary, face: Dictionary) -> String:
 	if idx - 1 >= biomes.size():
 		return ""
 	return str((biomes[idx - 1] as Dictionary).get("name", ""))
+
+
+## Common / Uncommon / Rare (singular) — never the capital-T word.
+static func rarity_name(rank: int) -> String:
+	return COPY.item_rank_name(clampi(rank, 1, 3))
+
+
+## Commons / Uncommons / Rares for row rails (existing board.rankN copy).
+static func rarity_row_label(rank: int) -> String:
+	var key: String = str(RARITY_COPY_KEY.get(clampi(rank, 1, 3), "board.rank1"))
+	var fallback := "Commons"
+	match clampi(rank, 1, 3):
+		3:
+			fallback = "Rares"
+		2:
+			fallback = "Uncommons"
+		_:
+			fallback = "Commons"
+	return COPY.text(key, fallback)
+
+
+static func rarity_metal(rank: int) -> Color:
+	return RANKS.metal(clampi(rank, 1, 3))
+
+
+## Collector's Crest progress for one face: home / total unique finds.
+static func crest_progress(state: Dictionary, face: Dictionary) -> Dictionary:
+	var total: int = _face_ids(face).size()
+	var home: int = claimed_unique(state, face)
+	return {"home": home, "total": total, "label": COPY.fill(
+		"board.rank.count",
+		{"n": home, "all": total},
+		"{n} of {all} brought home"
+	)}
+
+
+## Boss cards for this face's biome pool (rank 3 mill monsters). Will faces: empty.
+static func boss_ids_for_face(rules: Dictionary, monsters_by_id: Dictionary, face: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if bool(face.get("by_rank", false)):
+		return out
+	var want_pool := str(face.get("pool_id", ""))
+	if want_pool == "":
+		return out
+	for raw_id in monsters_by_id.keys():
+		var card: Variant = monsters_by_id[raw_id]
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = card
+		var st := str(m.get("status", "live"))
+		if st == "retired" or st == "hold":
+			continue
+		if clampi(BucketRules.tier_of(m), 1, 3) < 3:
+			continue
+		if BucketRules.is_token(m):
+			continue
+		if _pool_of(rules, m) != want_pool:
+			continue
+		out.append(str(m.get("id", raw_id)))
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var ca: Dictionary = monsters_by_id.get(a, {})
+		var cb: Dictionary = monsters_by_id.get(b, {})
+		var na := str(ca.get("name", a)).to_lower()
+		var nb := str(cb.get("name", b)).to_lower()
+		if na != nb:
+			return na < nb
+		return a < b
+	)
+	return out
+
+
+## True when this boss has been met or beaten (never spoil unencountered art).
+static func boss_encountered(monster_record: Dictionary, met_monsters: Dictionary, boss_id: String) -> bool:
+	var id := str(boss_id)
+	if id == "":
+		return false
+	if bool(met_monsters.get(id, false)):
+		return true
+	var row: Variant = monster_record.get(id, null)
+	if typeof(row) != TYPE_DICTIONARY:
+		return false
+	return int((row as Dictionary).get("met", 0)) > 0 \
+			or int((row as Dictionary).get("beaten", 0)) > 0
+
+
+## Per-boss defeat count from the cabin record. Missing rows → 0 (save-safe).
+static func boss_defeat_count(monster_record: Dictionary, boss_id: String) -> int:
+	var id := str(boss_id)
+	if id == "":
+		return 0
+	var row: Variant = monster_record.get(id, null)
+	if typeof(row) != TYPE_DICTIONARY:
+		return 0
+	return maxi(0, int((row as Dictionary).get("beaten", 0)))
+
+
+## Face-local rects for boss mounts in BOSS_STRIP_LOCAL. Compact when many.
+static func boss_mount_layout(boss_ids: Array) -> Dictionary:
+	var ids: Array = []
+	for raw in boss_ids:
+		var sid := str(raw)
+		if sid != "":
+			ids.append(sid)
+	var n: int = ids.size()
+	var rects := {}
+	if n <= 0:
+		return {"rects": rects, "slot": BOSS_MOUNT}
+	var slot: Vector2 = BOSS_MOUNT
+	var gap: float = BOSS_MOUNT_GAP
+	var strip: Rect2 = BOSS_STRIP_LOCAL
+	var need_w: float = float(n) * slot.x + float(maxi(0, n - 1)) * gap
+	if need_w > strip.size.x:
+		slot = Vector2(52, 60)
+		gap = 6.0
+		need_w = float(n) * slot.x + float(maxi(0, n - 1)) * gap
+	var x0: float = strip.position.x + maxf(0.0, (strip.size.x - need_w) * 0.5)
+	var y0: float = strip.position.y + maxf(0.0, (strip.size.y - slot.y) * 0.5)
+	for i in n:
+		rects[str(ids[i])] = Rect2(Vector2(x0 + float(i) * (slot.x + gap), y0), slot)
+	return {"rects": rects, "slot": slot}
+
+
+## Left-side rarity rail hints from a layout() result (rank → face-local y band).
+static func rarity_rails(face: Dictionary, lay: Dictionary) -> Array:
+	var out: Array = []
+	if bool(face.get("by_rank", false)):
+		## One face = one rarity; single rail for the whole shelf.
+		var rank: int = clampi(int(face.get("rank", 1)), 1, 3)
+		out.append({
+			"rank": rank,
+			"label": rarity_row_label(rank),
+			"metal": rarity_metal(rank),
+			"y": 120.0,
+			"h": 360.0,
+		})
+		return out
+	var rows: Dictionary = face.get("rows", {})
+	var rects: Dictionary = lay.get("rects", {})
+	for t in [3, 2, 1]:
+		var line: Array = rows.get(t, [])
+		if not (line is Array) or (line as Array).is_empty():
+			continue
+		var y_min := 9999.0
+		var y_max := 0.0
+		for id in line:
+			var r: Variant = rects.get(str(id), null)
+			if typeof(r) != TYPE_RECT2:
+				continue
+			var abs_r: Rect2 = r
+			var local_y: float = abs_r.position.y - FACE_VIEWPORT.position.y
+			y_min = minf(y_min, local_y)
+			y_max = maxf(y_max, local_y + abs_r.size.y)
+		if y_min > 9000.0:
+			continue
+		out.append({
+			"rank": int(t),
+			"label": rarity_row_label(int(t)),
+			"metal": rarity_metal(int(t)),
+			"y": y_min,
+			"h": maxf(24.0, y_max - y_min),
+		})
+	return out
 
 
 # --- internals ---------------------------------------------------------------

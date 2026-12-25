@@ -11,12 +11,22 @@ signal padlock_hovered()
 signal lights_hovered()
 signal lever_hovered(state: StringName)
 signal locked_clicked()
+signal crest_clicked(face_index: int)
+signal crest_hovered(tip: String, anchor: Control)
+signal crest_unhovered()
+signal boss_hovered(boss_id: String, tip: String, anchor: Control)
+signal boss_unhovered()
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const BucketRules = preload("res://scripts/bucket_rules.gd")
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const SLOT_SCR := preload("res://scripts/cabin/trophy_board_slot.gd")
 const COPY := preload("res://scripts/player_copy.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const BOSS_MOUNT_PATH := "res://assets/dungeon/home/boss_trophy_mount_%s.png"
+const BOSS_PLATE_PATH := "res://assets/dungeon/home/boss_trophy_mount_plate.png"
+const WHEEL_IDLE_PATH := "res://assets/dungeon/anim/wheel/%s_wheel_idle_f0.png"
+const SKULL_ICON := "res://assets/ui/icons/pips/pip_skull_s24_2x.png"
 
 ## Final brass floor lever (2026-11-13 art drop). Native 48×56 → shipped ×4.
 const LEVER_ART := Vector2(192, 224)
@@ -52,6 +62,10 @@ var _pyramid: Control
 var _curtain: Control
 var _curtain_art: TextureRect
 var _items_by_id: Dictionary = {}
+var _monsters_by_id: Dictionary = {}
+var _monster_record: Dictionary = {}
+var _met_monsters: Dictionary = {}
+var _rules: Dictionary = {}
 var _curtain_busy: bool = false
 var _curtain_sway_running: bool = false
 var _curtain_sway_step: int = 0
@@ -62,6 +76,12 @@ var _count_total: Label
 var _count_slash: Label
 ## Compat for will_cabinets_selftest — mirrors "home / total".
 var _count_text: String = ""
+## Option C Collector's Crest + Option A rarity rails / boss mounts.
+var _crest_btn: Control = null
+var _crest_count: Label = null
+var _rarity_rails: Control = null
+var _boss_strip: Control = null
+var _boss_nodes: Dictionary = {}  # id -> Control
 
 
 func get_count_text() -> String:
@@ -70,6 +90,16 @@ func get_count_text() -> String:
 
 func set_items_by_id(items: Dictionary) -> void:
 	_items_by_id = items if typeof(items) == TYPE_DICTIONARY else {}
+
+
+func set_monster_data(monsters_by_id: Dictionary, monster_record: Dictionary, met_monsters: Dictionary) -> void:
+	_monsters_by_id = monsters_by_id if typeof(monsters_by_id) == TYPE_DICTIONARY else {}
+	_monster_record = monster_record if typeof(monster_record) == TYPE_DICTIONARY else {}
+	_met_monsters = met_monsters if typeof(met_monsters) == TYPE_DICTIONARY else {}
+
+
+func set_rules(rules: Dictionary) -> void:
+	_rules = rules if typeof(rules) == TYPE_DICTIONARY else {}
 
 
 func curtain_node() -> Control:
@@ -146,14 +176,8 @@ func _build_chrome() -> void:
 	_pyramid.clip_contents = false
 	add_child(_pyramid)
 	_build_curtain()
-	## Crest face-local: absolute (240,144) - viewport (224,128) = (16,16)
-	_crest = _tex_or_box(
-		"Crest",
-		Rect2(16, 16, 96, 96),
-		"trophy_board/crest_%s" % slug,
-		Color("c4a574")
-	)
-	add_child(_crest)
+	## Option C Collector's Crest — clickable progress crest (biome art + home/total).
+	_build_collectors_crest(slug)
 	## Lights absolute y 164 → local 36; x 672+k*72 → local 448+k*72
 	## (+24 face-local vs old y 140 so painted placards clear the row.)
 	for k in 5:
@@ -209,8 +233,7 @@ func _build_chrome() -> void:
 	_count_total = null
 	_count_slash = null
 	if bool(face.get("by_rank", false)):
-		## A collection has nothing to open: no crest, lights or lever.
-		_crest.visible = false
+		## A collection has nothing to open: no lights or lever. Crest stays as progress.
 		for light in _lights:
 			light.visible = false
 		## Wave 2: big "10 / 33" — home digits swappable, total etched in stone.
@@ -228,7 +251,7 @@ func _build_chrome() -> void:
 		_count_home.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_count_home.size = Vector2(size.x * 0.42, 56)
 		_count_home.position = Vector2(size.x * 0.08, 0)
-		_count_home.add_theme_font_size_override("font_size", 44)
+		GAME_FONTS.dress_title(_count_home, 44)
 		_count_home.add_theme_color_override("font_color", Color("fff3d6"))
 		_count_home.add_theme_color_override("font_outline_color", Color("1a100a"))
 		_count_home.add_theme_constant_override("outline_size", 10)
@@ -241,7 +264,7 @@ func _build_chrome() -> void:
 		_count_slash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_count_slash.size = Vector2(size.x * 0.08, 56)
 		_count_slash.position = Vector2(size.x * 0.46, 0)
-		_count_slash.add_theme_font_size_override("font_size", 40)
+		GAME_FONTS.dress_body(_count_slash, 40, true)
 		_count_slash.add_theme_color_override("font_color", Color("8a7a68"))
 		_count_slash.add_theme_color_override("font_outline_color", Color("1a100a"))
 		_count_slash.add_theme_constant_override("outline_size", 6)
@@ -253,7 +276,7 @@ func _build_chrome() -> void:
 		_count_total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_count_total.size = Vector2(size.x * 0.42, 56)
 		_count_total.position = Vector2(size.x * 0.54, 0)
-		_count_total.add_theme_font_size_override("font_size", 44)
+		GAME_FONTS.dress_title(_count_total, 44)
 		_count_total.add_theme_color_override("font_color", Color("9a8a78"))
 		_count_total.add_theme_color_override("font_outline_color", Color("2a2218"))
 		_count_total.add_theme_constant_override("outline_size", 8)
@@ -420,6 +443,8 @@ func rebuild_slots(lay: Dictionary, tex_by_id: Dictionary) -> void:
 		slot.clicked.connect(func(cid: String, st: StringName) -> void: slot_clicked.emit(cid, st))
 		_pyramid.add_child(slot)
 		_slots[str(id)] = slot
+	_rebuild_rarity_rails(lay)
+	_rebuild_boss_mounts()
 	## Padlock must draw above silhouettes on a locked face (Ashen Crypt, etc.).
 	_raise_padlock()
 
@@ -462,6 +487,8 @@ func apply_states(
 		var rank: int = BucketRules.tier_of(card)
 		slot.set_claim_metal(TrophyBoardSlot.metal_for_rank(rank))
 		slot.apply_state(st, locked)
+	_sync_crest_progress(state)
+	_sync_boss_mounts(locked)
 	if _count != null:
 		## Nathan Wave 2: "10 / 33" — drop "brought home". Digit sprite hooks on CountHome/CountTotal.
 		if _count_home != null:
@@ -726,6 +753,282 @@ func _plaque_modulate(a: float) -> void:
 		_plaque.modulate = Color(1, 1, 1, a)
 	if _plaque_lab:
 		_plaque_lab.modulate = Color(1, 1, 1, a)
+
+
+func _build_collectors_crest(slug: String) -> void:
+	var r: Rect2 = MODEL.CREST_RECT_LOCAL
+	_crest_btn = Control.new()
+	_crest_btn.name = "CollectorsCrest"
+	_crest_btn.position = r.position
+	_crest_btn.size = r.size
+	_crest_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_crest_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_crest_btn.z_index = 4
+	_crest_btn.set_meta("collectors_crest", true)
+	_crest_btn.set_meta("key_give", true)
+	var rim := Panel.new()
+	rim.name = "Rim"
+	rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1a100a88")
+	sb.border_color = Color("c4a574")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	rim.add_theme_stylebox_override("panel", sb)
+	_crest_btn.add_child(rim)
+	_crest = _tex_or_box(
+		"CrestArt",
+		Rect2(8, 4, r.size.x - 16, r.size.y - 28),
+		"trophy_board/crest_%s" % slug,
+		Color("c4a574")
+	)
+	_crest_btn.add_child(_crest)
+	_crest_count = Label.new()
+	_crest_count.name = "CrestCount"
+	_crest_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crest_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_crest_count.position = Vector2(4, r.size.y - 26)
+	_crest_count.size = Vector2(r.size.x - 8, 22)
+	_crest_count.text = "0 / 0"
+	GAME_FONTS.dress_body(_crest_count, 14, true)
+	_crest_count.add_theme_color_override("font_color", Color("fff3d6"))
+	_crest_count.add_theme_color_override("font_outline_color", Color("1a100a"))
+	_crest_count.add_theme_constant_override("outline_size", 4)
+	_crest_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crest_btn.add_child(_crest_count)
+	_crest_btn.gui_input.connect(_on_crest_gui)
+	_crest_btn.mouse_entered.connect(func() -> void:
+		var tip := COPY.fill(
+			"board.rank.count",
+			{"n": int(_crest_btn.get_meta("home", 0)), "all": int(_crest_btn.get_meta("total", 0))},
+			"{n} of {all} brought home"
+		)
+		crest_hovered.emit(tip, _crest_btn)
+	)
+	_crest_btn.mouse_exited.connect(func() -> void: crest_unhovered.emit())
+	add_child(_crest_btn)
+
+
+func _on_crest_gui(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		crest_clicked.emit(face_index)
+		accept_event()
+
+
+func _sync_crest_progress(state: Dictionary) -> void:
+	if _crest_btn == null or not is_instance_valid(_crest_btn):
+		return
+	var prog: Dictionary = MODEL.crest_progress(state, face)
+	var home: int = int(prog.get("home", 0))
+	var total: int = int(prog.get("total", 0))
+	_crest_btn.set_meta("home", home)
+	_crest_btn.set_meta("total", total)
+	if _crest_count != null:
+		_crest_count.text = "%d / %d" % [home, total]
+	## Brass rim warms as the shelf fills.
+	var rim: Panel = _crest_btn.get_node_or_null("Rim") as Panel
+	if rim != null:
+		var sb := StyleBoxFlat.new()
+		var fill_t: float = 0.0 if total <= 0 else clampf(float(home) / float(total), 0.0, 1.0)
+		sb.bg_color = Color("1a100a88")
+		sb.border_color = Color("c4a574").lerp(Color("e8c36a"), fill_t)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(10)
+		rim.add_theme_stylebox_override("panel", sb)
+
+
+func _rebuild_rarity_rails(lay: Dictionary) -> void:
+	if _rarity_rails != null and is_instance_valid(_rarity_rails):
+		remove_child(_rarity_rails)
+		_rarity_rails.free()
+	_rarity_rails = null
+	var rails: Array = MODEL.rarity_rails(face, lay)
+	if rails.is_empty():
+		return
+	_rarity_rails = Control.new()
+	_rarity_rails.name = "RarityRails"
+	_rarity_rails.position = Vector2.ZERO
+	_rarity_rails.size = size
+	_rarity_rails.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rarity_rails.z_index = 2
+	add_child(_rarity_rails)
+	## Keep rails under crest / lights / padlock.
+	move_child(_rarity_rails, mini(2, get_child_count() - 1))
+	for raw in rails:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = raw
+		var metal: Color = row.get("metal", Color("c08050"))
+		var y: float = float(row.get("y", 0))
+		var h: float = float(row.get("h", 32))
+		## Thin metal underline under a centred rarity caption above the row (not a left
+		## sidebar — wide Commons rows leave almost no left margin at 1680).
+		var lab := Label.new()
+		lab.name = "Label_%d" % int(row.get("rank", 1))
+		lab.text = str(row.get("label", ""))
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.position = Vector2(0, maxf(0.0, y - 20.0))
+		lab.size = Vector2(size.x, 18)
+		GAME_FONTS.dress_body(lab, 13, true)
+		lab.add_theme_color_override("font_color", metal.lightened(0.12))
+		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		lab.add_theme_constant_override("outline_size", 4)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rarity_rails.add_child(lab)
+		var bar := ColorRect.new()
+		bar.name = "Rail_%d" % int(row.get("rank", 1))
+		bar.color = Color(metal.r, metal.g, metal.b, 0.75)
+		bar.position = Vector2(size.x * 0.35, maxf(0.0, y - 2.0))
+		bar.size = Vector2(size.x * 0.30, 3)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rarity_rails.add_child(bar)
+		## Quiet side pip so the copper/silver/gold group still reads at a glance.
+		var pip := ColorRect.new()
+		pip.name = "Pip_%d" % int(row.get("rank", 1))
+		pip.color = Color(metal.r, metal.g, metal.b, 0.9)
+		pip.position = Vector2(8, y + maxf(0.0, (h - 10.0) * 0.5))
+		pip.size = Vector2(8, 10)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rarity_rails.add_child(pip)
+
+
+func _rebuild_boss_mounts() -> void:
+	if _boss_strip != null and is_instance_valid(_boss_strip):
+		remove_child(_boss_strip)
+		_boss_strip.free()
+	_boss_strip = null
+	_boss_nodes.clear()
+	var ids: Array[String] = MODEL.boss_ids_for_face(_rules, _monsters_by_id, face)
+	if ids.is_empty():
+		return
+	var lay: Dictionary = MODEL.boss_mount_layout(ids)
+	var rects: Dictionary = lay.get("rects", {})
+	_boss_strip = Control.new()
+	_boss_strip.name = "BossMountStrip"
+	_boss_strip.position = MODEL.BOSS_STRIP_LOCAL.position
+	_boss_strip.size = MODEL.BOSS_STRIP_LOCAL.size
+	_boss_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_strip.z_index = 3
+	_boss_strip.set_meta("boss_mount_strip", true)
+	## Wood shelf under the oak face for mounted bosses.
+	var shelf := Panel.new()
+	shelf.name = "Shelf"
+	shelf.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color("2a1a1088")
+	ssb.border_color = Color("6b4a2b")
+	ssb.set_border_width_all(2)
+	ssb.set_corner_radius_all(6)
+	shelf.add_theme_stylebox_override("panel", ssb)
+	_boss_strip.add_child(shelf)
+	add_child(_boss_strip)
+	for id in rects.keys():
+		var abs_local: Rect2 = rects[id]
+		var local := Rect2(abs_local.position - MODEL.BOSS_STRIP_LOCAL.position, abs_local.size)
+		var mount := _make_boss_mount(str(id), local)
+		_boss_strip.add_child(mount)
+		_boss_nodes[str(id)] = mount
+
+
+func _make_boss_mount(boss_id: String, local: Rect2) -> Control:
+	var wrap := Control.new()
+	wrap.name = "Boss_%s" % boss_id
+	wrap.position = local.position
+	wrap.size = local.size
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	wrap.set_meta("boss_id", boss_id)
+	var face_tr := TextureRect.new()
+	face_tr.name = "Face"
+	face_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face_tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_tr.position = Vector2(4, 2)
+	face_tr.size = Vector2(local.size.x - 8, local.size.y - 22)
+	wrap.add_child(face_tr)
+	var skull_row := HBoxContainer.new()
+	skull_row.name = "SkullRow"
+	skull_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	skull_row.position = Vector2(0, local.size.y - 20)
+	skull_row.size = Vector2(local.size.x, 18)
+	skull_row.add_theme_constant_override("separation", 4)
+	skull_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(skull_row)
+	var skull := TextureRect.new()
+	skull.name = "Skull"
+	skull.custom_minimum_size = Vector2(14, 14)
+	skull.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	skull.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	skull.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(SKULL_ICON):
+		skull.texture = load(SKULL_ICON) as Texture2D
+	skull_row.add_child(skull)
+	var cnt := Label.new()
+	cnt.name = "DefeatCount"
+	cnt.text = "0"
+	GAME_FONTS.dress_body(cnt, 12, true)
+	cnt.add_theme_color_override("font_color", Color("fff3d6"))
+	cnt.add_theme_color_override("font_outline_color", Color("100e0c"))
+	cnt.add_theme_constant_override("outline_size", 3)
+	cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skull_row.add_child(cnt)
+	wrap.mouse_entered.connect(func() -> void:
+		var tip := str(wrap.get_meta("tip", ""))
+		if tip != "":
+			boss_hovered.emit(boss_id, tip, wrap)
+	)
+	wrap.mouse_exited.connect(func() -> void: boss_unhovered.emit())
+	return wrap
+
+
+func _sync_boss_mounts(locked: bool) -> void:
+	for id in _boss_nodes.keys():
+		var wrap: Control = _boss_nodes[id] as Control
+		if wrap == null or not is_instance_valid(wrap):
+			continue
+		var encountered: bool = (not locked) and MODEL.boss_encountered(
+			_monster_record, _met_monsters, str(id)
+		)
+		var defeats: int = MODEL.boss_defeat_count(_monster_record, str(id))
+		var face_tr: TextureRect = wrap.get_node_or_null("Face") as TextureRect
+		var skull_row: Control = wrap.get_node_or_null("SkullRow") as Control
+		var cnt: Label = wrap.get_node_or_null("SkullRow/DefeatCount") as Label
+		if face_tr != null:
+			if encountered:
+				face_tr.texture = _boss_tex(str(id))
+				face_tr.modulate = Color.WHITE
+				var card: Dictionary = _monsters_by_id.get(str(id), {})
+				wrap.set_meta("tip", str(card.get("name", id)))
+			else:
+				## Generic plate silhouette — never spoil unencountered boss art.
+				face_tr.texture = _boss_plate_tex()
+				face_tr.modulate = MODEL.SILHOUETTE
+				wrap.set_meta("tip", COPY.text("board.tip.unseen", "Yet to be seen."))
+		if cnt != null:
+			cnt.text = str(defeats)
+		if skull_row != null:
+			skull_row.visible = encountered or defeats > 0
+		wrap.modulate = Color(0.55, 0.55, 0.55, 1.0) if locked else Color.WHITE
+
+
+func _boss_tex(boss_id: String) -> Texture2D:
+	var path := BOSS_MOUNT_PATH % boss_id
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	var wheel := WHEEL_IDLE_PATH % boss_id
+	if ResourceLoader.exists(wheel):
+		return load(wheel) as Texture2D
+	return _boss_plate_tex()
+
+
+func _boss_plate_tex() -> Texture2D:
+	if ResourceLoader.exists(BOSS_PLATE_PATH):
+		return load(BOSS_PLATE_PATH) as Texture2D
+	return null
 
 
 func _tex_or_box(p_name: String, rect: Rect2, rel: String, fill: Color) -> Control:
