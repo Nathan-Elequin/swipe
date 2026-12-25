@@ -1043,6 +1043,9 @@ var _soup_done: bool = false
 var _soup_cooking: bool = false
 var _soup_seed: int = 0
 var _soup_lesson_queued: bool = false
+## Blocked-portal auto-soup (Will / Lantern door): items vortex in, still count as home.
+var _soup_auto_home: bool = false
+var _auto_soup_playing: bool = false
 ## Nib's rest-room lesson (keep, soup, or lose the hand) is waiting for the room to go quiet.
 var _rest_lesson_queued: bool = false
 ## The first rest room: Nib says what the room is before the free soup is poured.
@@ -3596,6 +3599,8 @@ func _reset_run() -> void:
 	_bump_spin_gen_reset_oligarch_tax()
 	_soup_done = false
 	_soup_cooking = false
+	_soup_auto_home = false
+	_auto_soup_playing = false
 	_soup_lesson_queued = false
 	_rest_lesson_queued = false
 	_rest_hello = false
@@ -4170,11 +4175,7 @@ func _delve_leave() -> void:
 	if not in_delve or phase != "rest" or _delve_busy:
 		return
 	_delve_busy = true
-	var ids: Array = []
-	for it in hotbar:
-		var cid: String = str(it.get("card_id", ""))
-		if cid != "":
-			ids.append(cid)
+	var ids: Array = _home_haul_ids()
 	var news: Array = []
 	if home_cabin:
 		news = home_cabin.swipe_ids(ids)
@@ -4219,11 +4220,7 @@ func _push_interrupt_home() -> void:
 	var pool := ""
 	if _campaign_on and _campaign != null:
 		pool = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
-	var ids: Array = []
-	for it in hotbar:
-		var cid: String = str(it.get("card_id", ""))
-		if cid != "":
-			ids.append(cid)
+	var ids: Array = _home_haul_ids()
 	var news: Array = []
 	if home_cabin:
 		# Flag before swipe_ids — deferred bank can run during the dissolve.
@@ -4279,11 +4276,7 @@ func _fade_from_black(seconds: float = SCREEN_FADE.SECONDS) -> void:
 
 
 func _classic_swipe_home() -> void:
-	var ids: Array = []
-	for it in hotbar:
-		var cid: String = str(it.get("card_id", ""))
-		if cid != "":
-			ids.append(cid)
+	var ids: Array = _home_haul_ids()
 	var news: Array = []
 	if home_cabin:
 		news = home_cabin.swipe_ids(ids)
@@ -4950,7 +4943,7 @@ func _campaign_bank_from_hand(stamp_crosses: bool = true) -> void:
 	_descent_save_clear()
 	var ids: Array = []
 	var pools := {}
-	for it in hotbar:
+	for it in _home_haul_raw():
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		var id := str(it.get("card_id", ""))
@@ -5872,6 +5865,8 @@ func _delve_continue() -> void:
 func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	_soup_done = false
 	_soup_cooking = false
+	_soup_auto_home = false
+	_auto_soup_playing = false
 	_soup_seed = p_seed if p_seed != 0 else rng.randi_range(1, 0x7FFFFFFF)
 	## Earn due notches first. Unshown cards stay shut until `_will_rest_room` turns them
 	## over; only then does the silently prepared next dungeon pick them up.
@@ -5897,6 +5892,10 @@ func _rest_top_up() -> void:
 		return
 	var had_hp: int = hp
 	var had_moves: int = moves_left
+	## Blocked-portal auto-soup scores these pre-top-up vitals into Dungeon Delve Score.
+	if _outing_open():
+		_outing["rest_entry_hp"] = had_hp
+		_outing["rest_entry_moves"] = had_moves
 	hp = clampi(maxi(hp, REST_HP), 0, HP_MAX)
 	moves_left = maxi(moves_left, REST_MOVES)
 	_hp_shown = hp
@@ -5965,6 +5964,42 @@ func soup_waiting() -> bool:
 
 func soup_done() -> bool:
 	return _soup_done
+
+
+## Normal soup commits you to going deeper. Blocked-portal auto-soup still lets you climb home.
+func soup_blocks_climb() -> bool:
+	return _soup_done and not _soup_auto_home
+
+
+## Hand + auto-souped leftovers that still count as brought home (Lantern stays in hotbar).
+func _home_haul_raw() -> Array:
+	var out: Array = []
+	var seen := {}
+	var sources: Array = [hotbar]
+	if _outing_open() and typeof(_outing.get("auto_soup_items", null)) == TYPE_ARRAY:
+		sources.append(_outing["auto_soup_items"])
+	for src in sources:
+		if typeof(src) != TYPE_ARRAY:
+			continue
+		for raw in src:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var uid: int = int(raw.get("uid", -1))
+			var key: String = ("u%d" % uid) if uid >= 0 else ("c%s" % str(raw.get("card_id", "")))
+			if key == "c" or seen.has(key):
+				continue
+			seen[key] = true
+			out.append(raw)
+	return out
+
+
+func _home_haul_ids() -> Array:
+	var ids: Array = []
+	for it in _home_haul_raw():
+		var cid: String = str(it.get("card_id", ""))
+		if cid != "":
+			ids.append(cid)
+	return ids
 
 
 ## The hand as the soup rules read it: which items Keep, and which are worth nothing.
@@ -6255,10 +6290,8 @@ func _sync_soup_room() -> void:
 		rope_exit.set_delve_score(DELVE_SCORE.of(_outing) if _outing_open() else 0, false)
 	if rope_exit.has_method("set_defeated_boss_trophies"):
 		rope_exit.set_defeated_boss_trophies(_rest_defeated_boss_rows())
-	## After Shadow Abyss, pour leftover haul + HP/moves into the Delve Score once.
-	if open == false and _outing_open() and _campaign_on and _campaign != null:
-		_maybe_final_delve_pour()
-	elif _outing_open() and _campaign_on and _campaign != null and not _campaign_can_push():
+	## Blocked next portal (Will progression or Lantern-blocked Shadow Abyss): auto-soup.
+	if not open and _outing_open() and _campaign_on and _campaign != null and not _campaign_can_push():
 		_maybe_final_delve_pour()
 	if _will_live() and not _will_room_done:
 		_will_room_done = true
@@ -6292,25 +6325,91 @@ func _rest_defeated_boss_rows() -> Array:
 	return out
 
 
-## Shadow Abyss complete: remaining items + leftover HP/moves (1 pip each) pour into the score.
+## Blocked next portal (Grandpa's Will cold arch, or Lantern-blocked Shadow Abyss door):
+## leftover haul vortices into the soup for Dungeon Delve Score, still counts as brought home,
+## and pre-top-up Remaining Health + Remaining Moves join the score. Climbing home stays open.
 func _maybe_final_delve_pour() -> void:
 	if not _outing_open() or bool(_outing.get("delve_score_final_done", false)):
 		return
-	if _campaign == null:
+	if _campaign == null or _auto_soup_playing or _soup_cooking or _soup_done:
 		return
-	var run: Dictionary = _campaign.state.get("run", {})
-	if typeof(run) != TYPE_DICTIONARY:
+	if rope_exit == null:
 		return
-	if not bool(run.get("abyss_cleared", false)) and not bool(run.get("final_clear_eligible", false)):
+	_auto_soup_playing = true
+	_play_blocked_portal_auto_soup.call_deferred()
+
+
+func _play_blocked_portal_auto_soup() -> void:
+	var seq: int = _mill_seq
+	## Wait for free top-up, Nib's hello, and Grandpa's Will turn-over to finish first.
+	for i in 3600:
+		if seq != _mill_seq or phase != "rest" or rope_exit == null:
+			_auto_soup_playing = false
+			return
+		if rope_exit.visible and not _rest_hello and _topup.is_empty() and not _topup_playing and not _will_busy and not _will_showing() and not rope_exit.lesson_open():
+			break
+		await get_tree().process_frame
+	if not _outing_open() or bool(_outing.get("delve_score_final_done", false)):
+		_auto_soup_playing = false
 		return
-	var leftover: int = SOUP_RULES.total(_soup_hand()) if has_method("_soup_hand") else 0
-	var hp_pips: int = maxi(0, hp)
-	var move_pips: int = maxi(0, moves_left)
+	if rope_exit == null or rope_exit.soup == null or phase != "rest":
+		_auto_soup_playing = false
+		return
+	var screen = rope_exit.soup
+	var hand: Array = _soup_hand()
+	var home_items: Array = []
+	var toss: Array = []
+	for it in hand:
+		if SOUP_RULES.is_lantern(it):
+			continue
+		var dud: bool = bool(it.get("junk", false)) or _item_is_token_or_curse_dud(it)
+		if not dud:
+			home_items.append((it as Dictionary).duplicate(true))
+		toss.append({
+			"uid": int(it.get("uid", -1)),
+			"tex": _item_icon_tex(it, str(it.get("card_id", ""))),
+			"pips": SOUP_RULES.pays(it),
+			"tier": _tier_of(it),
+			"is_dud": dud,
+			"junk": dud,
+			"vortex": true,
+		})
+	## Brought-home credit (LOCKED): auto-souped collectibles still count for collection + Will.
+	_outing["auto_soup_items"] = home_items
+	var leftover: int = SOUP_RULES.total(hand)
+	var hp_pips: int = maxi(0, int(_outing.get("rest_entry_hp", hp)))
+	var move_pips: int = maxi(0, int(_outing.get("rest_entry_moves", moves_left)))
+	_soup_take_hand()
 	DELVE_SCORE.add_final_pour(_outing, leftover, hp_pips, move_pips)
 	_outing["delve_score_final_done"] = true
+	_soup_auto_home = true
+	_soup_done = true
+	_soup_cooking = false
 	if rope_exit != null and rope_exit.has_method("set_delve_score"):
 		rope_exit.set_delve_score(DELVE_SCORE.of(_outing), true)
 	_telem("delve_final_pour", DELVE_SCORE.line_vars(_outing))
+	_telem("blocked_portal_auto_soup", {
+		"items": home_items.size(),
+		"leftover": leftover,
+		"hp": hp_pips,
+		"moves": move_pips,
+		"delve_score": DELVE_SCORE.of(_outing),
+		"lantern_door": CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state) if _campaign != null else false,
+	})
+	screen.set_vitals(hp, HP_MAX, moves_left, DELVE_MOVES)
+	## Speed up under headless selftests so the vortex does not burn the whole suite.
+	if OS.has_feature("headless") or DisplayServer.get_name() == "headless":
+		screen.speed = maxf(screen.speed, 40.0)
+	await screen.play_toss(toss, true)
+	if seq != _mill_seq or phase != "rest":
+		_auto_soup_playing = false
+		return
+	_hp_shown = hp
+	_on_item_unhovered()
+	_sort_hotbar()
+	_refresh()
+	_auto_soup_playing = false
+	_sync_soup_room()
 
 
 ## Once ever, and first: where this is, then what the free bowl does. Only when Nib is done
@@ -12327,10 +12426,11 @@ func _outing_note_use_done() -> void:
 
 ## What is in the hand right now, as the journal will remember it: names, which are new
 ## finds, how many, and whether a Rare is still untouched. Tokens and curses never come home.
+## Blocked-portal auto-soup leftovers still count as brought home.
 func _outing_hand() -> Dictionary:
 	var out := {"items": [], "new": [], "rare_unused": false, "rare_new": false, "face_item": "", "ids": []}
 	var used: Dictionary = _outing.get("used", {})
-	for it in hotbar:
+	for it in _home_haul_raw():
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		var cid: String = str(it.get("card_id", ""))
@@ -12991,7 +13091,7 @@ func _will_close(home: bool) -> void:
 		return
 	if home:
 		var used: Dictionary = _outing.get("used", {})
-		for it in hotbar:
+		for it in _home_haul_raw():
 			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)) or used.has(str(int(it.get("uid", -1)))):
 				continue
 			var id: String = str(it.get("card_id", ""))
@@ -13056,6 +13156,10 @@ func _outing_close(outcome: String) -> void:
 		"daily": str(_outing.get("daily", "")),
 		"bests": broken,
 		"will": _outing.get("will_from", null),
+		## Real Dungeon Delve Score (soup cooks + blocked-portal final pour).
+		"delve_score": DELVE_SCORE.of(_outing),
+		"delve_score_final_pour": int(_outing.get("delve_score_final_pour", 0)),
+		"delve_score_last_cook": int(_outing.get(DELVE_SCORE.KEY_LAST_COOK, 0)),
 	})
 	if home_cabin != null:
 		if not home and str(down.get("by_id", "")) != "":

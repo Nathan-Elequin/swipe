@@ -74,6 +74,11 @@ static func build(f: Dictionary) -> Dictionary:
 	## Only while Grandpa's Will is on: where this outing's points came from.
 	if WILL.has(f):
 		rec["will"] = WILL.clean(f["will"])
+	## Real Dungeon Delve Score from the outing (soup cooks + blocked-portal pour).
+	if f.has("delve_score"):
+		rec["delve_score"] = maxi(0, int(f.get("delve_score", 0)))
+		rec["delve_score_final_pour"] = maxi(0, int(f.get("delve_score_final_pour", 0)))
+		rec["delve_score_last_cook"] = maxi(0, int(f.get("delve_score_last_cook", 0)))
 	return rec
 
 

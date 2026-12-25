@@ -1246,13 +1246,24 @@ func _on_climb() -> void:
 	if _interrupt_open or _busy or _endless:
 		return
 	## Everything went in the pot and the pot paid for it: no turning back now.
-	if _soup_eaten():
+	## Blocked-portal auto-soup is the exception — those leftovers still come home.
+	if _soup_blocks_climb():
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.locked")
 		return
 	_do_climb()
 
 
-func _soup_eaten() -> bool:
+func _soup_blocks_climb() -> bool:
+	var host = get_parent()
+	if host == null:
+		return false
+	if host.has_method("soup_blocks_climb"):
+		return bool(host.soup_blocks_climb())
+	return host.has_method("soup_done") and bool(host.soup_done())
+
+
+## Pot already cooked this rest (normal soup or blocked-portal auto-soup).
+func _soup_fed() -> bool:
 	var host = get_parent()
 	return host != null and host.has_method("soup_done") and bool(host.soup_done())
 
@@ -1790,7 +1801,7 @@ func _set_climb_hot(on: bool, hit: Control = null) -> void:
 	if on:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
-		if _soup_eaten():
+		if _soup_blocks_climb():
 			_show_exit_tip("rope.home", "rope.home.too_late", {}, hit)
 		elif _haul_line != "":
 			_show_exit_tip_plain("%s\n%s\n%s" % [KIT.copy_text("rope.home"), KIT.copy_text("rope.home.sub"), _haul_line], hit)
@@ -1848,7 +1859,7 @@ func _set_delve_hot(on: bool, hit: Control = null) -> void:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		if _portal_alive:
 			# Spin-locked Delve strings. {n} = next dungeon = cleared + 1.
-			_show_exit_tip("rope.next", "rope.next.fed" if _soup_eaten() else "rope.next.sub", {"n": _cleared + 1}, hit)
+			_show_exit_tip("rope.next", "rope.next.fed" if _soup_fed() else "rope.next.sub", {"n": _cleared + 1}, hit)
 		else:
 			_show_exit_tip("rope.shut", _shut_key, {"area": _next_area if _next_area != "" else KIT.copy_text("rope.shut.below")}, hit)
 	elif hit == null or hit == _hover_tip_hit:
