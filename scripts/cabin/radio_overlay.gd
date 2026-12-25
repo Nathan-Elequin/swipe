@@ -64,9 +64,13 @@ func setup(p_cabin, p_extra: Dictionary, p_audio) -> void:
 	audio = p_audio
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 20
+	z_index = 40
 	visible = false
-	var v := KIT.veil()
+	## Opt-in modal so ModalDim + cabin HUD hide treat Melodeon like Will/Journal.
+	add_to_group("key_modal")
+	## Solid dimmed scrim (alpha ~0.78) so Trophy Wall never bleeds through the jukebox.
+	var v: ColorRect = KIT.scrim(0.78, 0)
+	v.name = "Veil"
 	_veil = v
 	v.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -580,11 +584,19 @@ func open_radio() -> void:
 	if _closing:
 		return
 	visible = true
+	move_to_front()
 	_refresh()
 	_hum_static(-34.0, 0.25)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.radio_on")
-	JuiceUi.scale_open_back(self, _body, 0.95, 6.0, 0.18)
+	## Opaque cabinet + solid scrim: force full alpha so Trophy Wall never bleeds through.
+	if _body:
+		_body.modulate.a = 1.0
 	if _veil != null:
+		_veil.modulate.a = 1.0
+	JuiceUi.scale_open_back(self, _body, 0.95, 6.0, 0.18)
+	if _veil != null and JuiceUi.reduce_motion_enabled(self):
+		_veil.modulate.a = 1.0
+	elif _veil != null:
 		_veil.modulate.a = 0.0
 		var tw := JuiceUi.process_tween(self)
 		if tw != null:
@@ -593,6 +605,9 @@ func open_radio() -> void:
 	_power_on = _music_powered()
 	if _conduit != null:
 		_conduit.flowing = _power_on
+	## Hide Trophy Wall chrome while open so "2 / 35" cannot collide with the title.
+	if cabin != null and cabin.has_method("_set_melodeon_room_hud"):
+		cabin._set_melodeon_room_hud(false)
 
 
 func close() -> void:
@@ -610,6 +625,8 @@ func close() -> void:
 	if _body:
 		_body.scale = Vector2.ONE
 		_body.modulate.a = 1.0
+	if cabin != null and cabin.has_method("_set_melodeon_room_hud"):
+		cabin._set_melodeon_room_hud(true)
 	closed.emit()
 
 

@@ -107,6 +107,8 @@ func open_intro() -> void:
 	_beats = _beats_of()
 	step = -1
 	visible = true
+	if _talk != null and is_instance_valid(_talk):
+		_talk.visible = true
 	move_to_front()
 	_advance()
 
@@ -114,6 +116,14 @@ func open_intro() -> void:
 func close_intro() -> void:
 	visible = false
 	step = -1
+	## top_level HearthsideBanner must hide explicitly so it cannot cover the goal picker
+	## (Dec 24 audit screen 13 — Nib banner over Pick tags).
+	if _talk != null and is_instance_valid(_talk):
+		_talk.visible = false
+	if _ring != null and is_instance_valid(_ring):
+		_ring.visible = false
+	if _arrow != null and is_instance_valid(_arrow):
+		_arrow.visible = false
 	wants_f2.emit(false)
 	wants_fab.emit(false)
 

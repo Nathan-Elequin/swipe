@@ -29,19 +29,20 @@ const COL_INK := Color("3a2414")
 
 ## Card box at the 1680x1040 base size. The face holds, top to bottom: picture,
 ## goal ring, title, area name, goal and time, the designer's line, Pick.
-## +12 px taller so 2-line titles + a 112 px face band still clear Pick.
-const CARD_SIZE := Vector2(440, 726)
+## +16 px card + taller title band so Abyss wrap clears biome (Dec 24 audit screen 13).
+## Nib hearthside banner is hidden on open — cards keep their full face band.
+const CARD_SIZE := Vector2(440, 742)
 const CARD_TOP := 180.0
 ## Title may wrap to 2 lines (Abyss "Defeat the shadow…" copy).
-## Pulled up under the goal ring so the face band can stay tall enough for 17 px.
+## ≥12 px gap under TITLE_H so "Shadow Abyss" never collides with the wrapped title.
 const TITLE_Y := 368.0
-const TITLE_H := 88.0
-const BIOME_Y := 458.0
+const TITLE_H := 92.0
+const BIOME_Y := 472.0
 const BIOME_H := 28.0
-const GOAL_Y := 488.0
+const GOAL_Y := 508.0
 const GOAL_H := 48.0
 ## Face band ≥110 px so Verdant / Crystal keep a 17 px designer line.
-const FACE_Y := 538.0
+const FACE_Y := 556.0
 const FACE_H := 112.0
 const FACE_W := 380.0
 ## The Abyss card keeps its line beside the mystery card, so it is narrower.
@@ -95,7 +96,25 @@ func open_picker(mode: String = "choose", current_tier: int = C.TIER_NONE, reach
 	_refresh_cards()
 	visible = true
 	move_to_front()
+	## Belt-and-suspenders: hide any leftover top_level Nib banners over the cards.
+	_hide_stray_nib_banners()
 	call_deferred("_grab_focus_card")
+
+
+func _hide_stray_nib_banners() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for n in tree.get_nodes_in_group("nib_talk"):
+		if n is CanvasItem:
+			(n as CanvasItem).visible = false
+	## Intro HearthsideBanner is top_level and may outlive close_intro visibility.
+	var root := tree.root
+	if root == null:
+		return
+	for n in root.find_children("HearthsideBanner", "", true, false):
+		if n is CanvasItem and n != self and not is_ancestor_of(n):
+			(n as CanvasItem).visible = false
 
 
 func close_picker() -> void:
@@ -497,7 +516,7 @@ func _make_card(spec: Dictionary, index: int) -> PanelContainer:
 
 	var pick := KIT.choice_tag(str(spec.get("pick_key", "picker.pick.quick")), Vector2(88, 14))
 	pick.name = "Pick"
-	## FACE_Y(538)+FACE_H(112)+6 = 656; tag ~56–63 px tall → ends ≤719, clears CARD_SIZE.y-4 (722).
+	## FACE_Y+FACE_H+6; tag ~56–63 px tall → ends ≤ CARD_SIZE.y-4.
 	pick.position = Vector2(44, FACE_Y + FACE_H + 6.0)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.text = COPY.text(str(spec.get("pick_key", "")), "Pick")

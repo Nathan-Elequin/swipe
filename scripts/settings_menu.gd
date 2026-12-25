@@ -89,7 +89,7 @@ var _board: Control
 var _veil: CanvasItem
 var _close_tw: Tween = null
 var _keep_paused: bool = false
-var _board_y: float = 40.0 * PX
+var _board_y: float = 160.0
 var _page: String = "main"
 var _settings_panel = null
 ## Dev-only bottom strip (Play Latest / Roster / …). Null in release builds.
@@ -105,6 +105,11 @@ const _ROW_H := 64.0
 const _ROW_GAP := 12.0
 const _BTN_X := 144.0
 const _BOARD_W := 800.0
+const _BOARD_H := 720.0
+## Minimum margin so the carved crest never kisses the 1680×1040 edges (Dec 24 audit screen 14).
+const _BOARD_MARGIN := 48.0
+## Developer Mode (and editor strip) only with `--dev-menu` — never in normal F5 playtest UI.
+const _DEV_MENU_FLAG := "--dev-menu"
 
 
 func setup(audio) -> void:
@@ -141,10 +146,10 @@ func setup(audio) -> void:
 	_board.name = "Board"
 	## Children (settings grid / Reset) own clicks; the carved plate is look-only.
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board.position = Vector2(110, 40) * PX
-	_board.size = Vector2(200, 180) * PX
+	_board.size = Vector2(_BOARD_W, _BOARD_H)
 	_board.z_index = 1
 	add_child(_board)
+	_center_board()
 
 	var oak := Panel.new()
 	oak.name = "OakShell"
@@ -315,7 +320,8 @@ func setup(audio) -> void:
 	else:
 		_btn_quit.visible = false
 
-	if DevFlag.on():
+	## Developer Mode is opt-in via `--dev-menu` only (never normal F5 playtest Settings).
+	if _dev_menu_enabled():
 		_btn_dev = KIT.choice_tag("pause.resume", Vector2(128, 16))
 		_btn_dev.text = "Developer Mode"
 		_btn_dev.pressed.connect(_on_developer)
@@ -409,8 +415,8 @@ func setup(audio) -> void:
 	ask.add_child(_confirm_no)
 	_hook_hover(_confirm_no)
 
-	if DevFlag.on():
-		## Editor-only strip. Hidden during in-run pause so gameplay never leaks
+	if _dev_menu_enabled():
+		## Opt-in `--dev-menu` strip. Hidden during in-run pause so gameplay never leaks
 		## Play Latest / Roster / Script under the Wave 2 five-button menu.
 		_editor_row = HBoxContainer.new()
 		_editor_row.name = "EditorChromeRow"
@@ -584,7 +590,7 @@ func _layout_buttons() -> void:
 	if _btn_quit:
 		_btn_quit.visible = on_main and not OS.has_feature("web")
 	if _btn_dev:
-		_btn_dev.visible = on_settings and (not on_sub) and DevFlag.on()
+		_btn_dev.visible = on_settings and (not on_sub) and _dev_menu_enabled()
 	if _btn_fresh:
 		_btn_fresh.visible = on_dev
 	if _btn_complete:
@@ -739,7 +745,7 @@ func open_menu(in_run: bool = true) -> void:
 		_confirm.visible = false
 	## In-run: five Wave 2 buttons only. Editor chrome stays cabin/title-only.
 	if _editor_row != null:
-		_editor_row.visible = (not _in_run) and DevFlag.on()
+		_editor_row.visible = (not _in_run) and _dev_menu_enabled()
 	_layout_buttons()
 	apply_copy()
 	if _audio:
@@ -758,13 +764,27 @@ func open_menu(in_run: bool = true) -> void:
 	move_to_front()
 	get_tree().paused = true
 	if _board:
-		_board.position.y = -180.0 * PX
+		## Recenter every open (viewport may differ from setup). No TRANS_BACK overshoot
+		## that could park the crest above the top edge (Dec 24 audit screen 14).
+		_center_board()
+		var target_y: float = _board_y
+		_board.position.y = target_y - _BOARD_H * 0.35
 		if _veil:
 			_veil.modulate.a = 1.0
-		var tw := JuiceUi.process_tween(self)
-		tw.set_trans(Tween.TRANS_BACK)
-		tw.set_ease(Tween.EASE_OUT)
-		tw.tween_property(_board, "position:y", _board_y, 0.22)
+		if JuiceUi.reduce_motion_enabled(self):
+			_board.position.y = target_y
+		else:
+			var tw := JuiceUi.process_tween(self)
+			if tw != null:
+				tw.set_trans(Tween.TRANS_QUAD)
+				tw.set_ease(Tween.EASE_OUT)
+				tw.tween_property(_board, "position:y", target_y, 0.18)
+				tw.finished.connect(func() -> void:
+					if _board != null and is_instance_valid(_board):
+						_board.position.y = _board_y
+				)
+			else:
+				_board.position.y = target_y
 
 
 func close_menu() -> void:
@@ -786,7 +806,7 @@ func close_menu() -> void:
 			get_tree().paused = false
 		closed.emit()
 		return
-	var off_y: float = -180.0 * PX
+	var off_y: float = _board_y - _BOARD_H * 0.45
 	_close_tw = JuiceUi.process_tween(self)
 	_close_tw.set_parallel(true)
 	_close_tw.tween_property(_board, "position:y", off_y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -797,10 +817,37 @@ func close_menu() -> void:
 	visible = false
 	if _veil:
 		_veil.modulate.a = 1.0
-	_board.position.y = _board_y
+	_center_board()
 	if not _keep_paused:
 		get_tree().paused = false
 	closed.emit()
+
+
+## True only when the player launched with `--dev-menu` (never plain editor F5 playtest).
+static func _dev_menu_enabled() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if str(arg) == _DEV_MENU_FLAG:
+			return true
+	for arg in OS.get_cmdline_args():
+		if str(arg) == _DEV_MENU_FLAG:
+			return true
+	return false
+
+
+## Seat the 800×720 carved plate fully inside the design viewport with generous margins.
+func _center_board() -> void:
+	if _board == null:
+		return
+	var vp: Vector2 = size
+	if vp.x < 8.0 or vp.y < 8.0:
+		vp = Vector2(1680.0, 1040.0)
+	var x: float = (vp.x - _BOARD_W) * 0.5
+	var y: float = (vp.y - _BOARD_H) * 0.5
+	x = clampf(x, _BOARD_MARGIN, maxf(_BOARD_MARGIN, vp.x - _BOARD_W - _BOARD_MARGIN))
+	y = clampf(y, _BOARD_MARGIN, maxf(_BOARD_MARGIN, vp.y - _BOARD_H - _BOARD_MARGIN))
+	_board_y = y
+	_board.position = Vector2(x, y)
+	_board.size = Vector2(_BOARD_W, _BOARD_H)
 
 
 func _on_slider(value: float, which: String) -> void:

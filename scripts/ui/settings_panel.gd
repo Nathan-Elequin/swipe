@@ -480,7 +480,8 @@ func _build_keys_page() -> void:
 	_key_wheel.position = Vector2(DRAWER_W + 16.0, 4.0)
 	_keys_page.add_child(_key_wheel)
 	_key_wheel.cap_pressed.connect(_on_key_row)
-	var y: float = 44.0
+	## Rows start near the top of the drawer (no duplicate KeysTitle header).
+	var y: float = 16.0
 	for a in BINDS.ACTIONS:
 		var b: Button = _key_rows[a]
 		_seat(b, _keys_drawer, Rect2(DRAWER_PAD, y, DRAWER_W - DRAWER_PAD * 2.0, KEY_ROW_H))
@@ -533,18 +534,9 @@ func _make_keys_drawer() -> Control:
 	sb.shadow_offset = Vector2(0, 4)
 	paper.add_theme_stylebox_override("panel", sb)
 	drawer.add_child(paper)
-	## Crimson Pro Bold only for the Key Bindings header title.
-	_keys_title = Label.new()
-	_keys_title.name = "KeysTitle"
-	GameFonts.dress_card_title(_keys_title, 26)
-	_keys_title.text = COPY.text("settings.keys", "Key Bindings")
-	_keys_title.add_theme_color_override("font_color", TextLegibility.DARK_INK)
-	_keys_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_keys_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_keys_title.position = Vector2(DRAWER_PAD, 6)
-	_keys_title.size = Vector2(DRAWER_W - DRAWER_PAD * 2.0, 34)
-	_keys_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	drawer.add_child(_keys_title)
+	## No in-drawer "Key Bindings" title — pause crest / title plaque already name the page.
+	## A second KeysTitle stacked on the plaque was the Dec 24 audit screen 15 duplicate (+ "lic" clip).
+	_keys_title = null
 	return drawer
 
 

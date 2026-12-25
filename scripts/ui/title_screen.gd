@@ -220,12 +220,17 @@ func _apply_settings_plaque() -> void:
 		p = str(_settings_panel.page())
 	match p:
 		"sound":
+			plaque.visible = true
 			plaque.text = COPY.text("settings.sound", "Sound Settings")
 		"video":
+			plaque.visible = true
 			plaque.text = COPY.text("settings.video", "Video Settings")
 		"keys":
+			## Single title for keys: plaque names the page; drawer has no second KeysTitle.
+			plaque.visible = true
 			plaque.text = COPY.text("settings.keys", "Key Bindings")
 		_:
+			plaque.visible = true
 			plaque.text = COPY.text("pause.settings", "Settings")
 
 

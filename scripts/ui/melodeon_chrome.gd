@@ -43,9 +43,10 @@ const DIAL_ROW_Y := 640.0
 
 
 ## Outer oak cabinet with brass rim (storybook tavern body).
+## Fully opaque fill — Trophy Wall must never read through the plate.
 static func cabinet_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = OAK
+	sb.bg_color = Color(OAK.r, OAK.g, OAK.b, 1.0)
 	sb.border_color = BRASS
 	sb.set_border_width_all(5)
 	sb.set_corner_radius_all(14)
@@ -62,7 +63,7 @@ static func cabinet_style() -> StyleBoxFlat:
 ## Inner recessed oak panel (track well / dial bay).
 static func recess_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = OAK_LIT
+	sb.bg_color = Color(OAK_LIT.r, OAK_LIT.g, OAK_LIT.b, 1.0)
 	sb.border_color = OAK_RIM
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(10)
