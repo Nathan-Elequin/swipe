@@ -866,6 +866,34 @@
 				"face_atk": 5
 			},
 			"todo": "Paper Cut Discard HP / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
+		},
+		{
+			"card": "powder_keg",
+			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"scene": {
+				"face": "powder_keg",
+				"hand": [
+					"longbow"
+				],
+				"hp": 6,
+				"wheel": [
+					"powder_keg",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				]
+			},
+			"do": [
+				{
+					"atk": 5
+				}
+			],
+			"expect": {
+				"face_hp": 0,
+				"face_atk": 5
+			}
 		}
 	],
 	"doc": [
