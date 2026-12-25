@@ -284,6 +284,8 @@ const ITEM_OPS := {
 	"crowbar": {"kind": "atk_draw_on_defeat", "n": 2},
 	## Ofuda: Lose 1 HP → Attack 2 both living Neighbors → used up; Defeat → Heal 2 once.
 	"ofuda": {"kind": "atk_both_neighbors", "n": 2, "bleed": 1, "heal": 2},
+	## Steel Drum: lose all Block → that much Attack to both living Neighbors (not facing). Used up.
+	"steel_drum": {"kind": "steel_drum"},
 	"fan_knives": {"kind": "atk_pick_n", "n": 1, "picks": 3},
 	"last_match": {"kind": "defeat_only_item"},
 	"measuring_tape": {"kind": "defeat_double_hp"},
@@ -1618,6 +1620,7 @@ func _load_textures() -> void:
 		"cleaver": tex_sword,
 		"wrecking_ball": tex_sword,
 		"crowbar": tex_sword,
+		"steel_drum": tex_sword,
 		"fan_knives": tex_sword,
 		"last_match": _tex("res://assets/icons/palm.svg"),
 		"measuring_tape": tex_sword,
@@ -10200,7 +10203,7 @@ func _tier_metal(tier: int) -> Color:
 
 
 func _utility_fill(ops_kind: String, family: String) -> Color:
-	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_both_neighbors":
+	if ops_kind == "atk_neighbor" or ops_kind == "atk_opposite" or ops_kind == "atk_both_neighbors" or ops_kind == "steel_drum":
 		return FILL_YELLOW
 	if ops_kind == "hook_swap":
 		return FILL_YELLOW
@@ -10268,6 +10271,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 	if kind == "blk_last_atk" and not bool(view.get("can_use", false)):
 		unplayable = true
 	if kind == "atk_both_neighbors" and phase == "fighting" and not bool(view.get("can_use", false)):
+		unplayable = true
+	if kind == "steel_drum" and phase == "fighting" and not bool(view.get("can_use", false)):
 		unplayable = true
 	if kind == "scary_mask" and not bool(view.get("can_use", false)):
 		unplayable = true
@@ -19886,6 +19891,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"atk_both_neighbors":
 			await _use_ofuda(it, ops)
 			return
+		"steel_drum":
+			await _use_steel_drum(it, ops)
+			return
 		"atk_pick_n":
 			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 			if sfx:
@@ -26932,6 +26940,9 @@ func _sfx_item_use(item_id: String) -> void:
 	var iid: String = str(item_id).strip_edges()
 	if iid == "":
 		return
+	## Steel Drum times item.use to the mallet strike on the Block pip (see _use_steel_drum).
+	if iid == "steel_drum":
+		return
 	if sfx == null or not sfx.has_method("play_event"):
 		return
 	sfx.play_event(StringName("item.use.%s" % iid))
@@ -28978,6 +28989,8 @@ func _item_deals_attack(it: Dictionary) -> bool:
 	if kind == "sling" or str(it.get("card_id", "")) == "sling":
 		return false
 	if kind == "marble":
+		return true
+	if kind == "steel_drum":
 		return true
 	if kind == "atk_zero" or kind == "atk_drop":
 		return false
@@ -31458,7 +31471,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
 			return true
 	return false
 
@@ -34737,7 +34750,7 @@ func _hand_pierce() -> bool:
 func _kind_deals_atk(kind: String) -> bool:
 	if kind == "atk_zero" or kind == "atk_drop":
 		return false
-	return kind.begins_with("atk") or kind == "egg_hurt"
+	return kind.begins_with("atk") or kind == "egg_hurt" or kind == "steel_drum"
 
 
 func _atk_with_head(n: int) -> int:
@@ -37179,6 +37192,9 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	## Ofuda flies after bleed to both Neighbors — custom path in _use_ofuda / ofuda_fan_snap.
 	if cid == "ofuda":
 		return
+	## Steel Drum: mallet → Block shatter → shard flight in _use_steel_drum.
+	if cid == "steel_drum":
+		return
 	var frames: Array = []
 	if art != null and art.has_method("item_projectile_frames"):
 		frames = art.item_projectile_frames(cid)
@@ -37690,6 +37706,71 @@ func _ofuda_living_neighbors() -> Array[int]:
 		if int(wheel[i].get("hp", 0)) > 0:
 			out.append(i)
 	return out
+
+
+## Steel Drum: snapshot Block → set Block 0 → Attack that much to each living Neighbor (not facing). Used up.
+## Flat damage (head_done) so Arrow Head never inflates the Block amount. Attack pipeline still runs.
+func _use_steel_drum(it: Dictionary, _ops: Dictionary) -> void:
+	var living: Array[int] = _ofuda_living_neighbors()
+	var dmg: int = blk
+	if dmg <= 0 or living.is_empty():
+		_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	## 1) Spend the card first so Undo restores hand + Block + Neighbor HP together.
+	it["spent"] = true
+	it["keep_after"] = false
+	## 2) Snapshot Block, clear it, refresh the Take-arc pip, then mallet → shatter → shards.
+	blk = 0
+	_refresh_blk(false)
+	_play_shield_crack()
+	var from_pos: Vector2 = _hub_blk_pos()
+	if from_pos == Vector2.ZERO:
+		from_pos = _item_card_global(int(it.get("uid", -1)))
+	var snap_uids: Array[int] = []
+	var to_positions: Array[Vector2] = []
+	for li in living:
+		var su: int = _seat_uid_at(int(li))
+		if su < 0:
+			continue
+		snap_uids.append(su)
+		var to_pos: Vector2 = _slice_hp_pos(int(li))
+		if to_pos == Vector2.ZERO:
+			to_pos = _slice_from(int(li))
+		to_positions.append(to_pos)
+	await JUICE_ITEMS.steel_drum_mallet_shatter(self, from_pos, to_positions, art)
+	## 3) Deal exact Block amount to each snapshotted living Neighbor (never facing; never double-hit).
+	last_item_atk = dmg
+	var ended: bool = false
+	for su in snap_uids:
+		var pick: int = _index_of_seat(su)
+		if pick < 0 or pick >= wheel.size():
+			continue
+		if pick == facing_index:
+			continue
+		if int(wheel[pick].get("hp", 0)) <= 0:
+			continue
+		var plan: Dictionary = _plan_redirect(pick, dmg)
+		if bool(plan.get("fizzle", false)) or bool(plan.get("moved", false)):
+			await _telegraph_pass(plan.get("path", []))
+		var landed: int = int(plan.get("final", pick))
+		var amount: int = int(plan.get("amount", dmg))
+		## head_done=true → exact Block (no Arrow Head). skip_redirect=true → plan already applied.
+		ended = await _deal_atk_at(landed, amount, true, true, true)
+		if not ended:
+			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [amount, int(wheel[landed].get("hp", 0)) if landed >= 0 and landed < wheel.size() else 0])
+		if ended:
+			break
+	if not ended:
+		_log("on_item_use", str(it.get("name", "Steel Drum")))
+	await _count_item_use()
+	_toss_item(int(it["uid"]), false)
+	if ended:
+		return
+	_sync_wheel_stats()
+	await _slay_dead_after_watch()
 
 
 ## Ofuda: bleed 1 → snapshot living Neighbors → talisman FX + flat Attack 2 each → Heal 2 once if any Defeat. Used up.
@@ -40072,6 +40153,14 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 					_fg("heart", "2"),
 				],
 			]
+		"steel_drum":
+			## Lose Block → Attack that much to both Neighbors.
+			return [[
+				_fg("shield", "0"),
+				_fg("icon", "", "", "", "", "nw"),
+				_fg("icon", "", "", "", "", "ne"),
+				_fg("impact", n if n != "" else "—"),
+			]]
 		"fan_knives":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("impact", "1")]]
 		"double_buckler":
@@ -40714,6 +40803,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["note"] = ""
 			out["can_use"] = fighting and not _ofuda_living_neighbors().is_empty()
 			out["hp_cost"] = "−1"
+		"steel_drum":
+			out["n"] = blk
+			out["number"] = str(blk) if blk > 0 else "—"
+			out["note"] = ""
+			out["can_use"] = fighting and blk > 0 and not _ofuda_living_neighbors().is_empty()
 		"atk_pick_n":
 			out["n"] = int(ops.get("n", 1))
 			out["number"] = str(out["n"])
@@ -42019,6 +42113,19 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					if int(wheel[oi].get("hp", 0)) + int(oslot.get("hp", 0)) <= 0:
 						oslot["kill"] = true
 					p[oi] = oslot
+		"steel_drum":
+			## Ghost Block → 0 and every living Neighbor at exact Block Attack.
+			if bool(view.get("can_use", false)):
+				_ghost_blk = 0
+				var drum_n: int = maxi(0, int(view.get("n", blk)))
+				for di in _ofuda_living_neighbors():
+					if _atk_immune(wheel[di]):
+						continue
+					var dslot: Dictionary = p.get(di, {})
+					dslot["hp"] = int(dslot.get("hp", 0)) - drum_n
+					if int(wheel[di].get("hp", 0)) + int(dslot.get("hp", 0)) <= 0:
+						dslot["kill"] = true
+					p[di] = dslot
 		"atk_zero", "atk_drop":
 			if bool(view.get("can_use", false)) and not _atk_is_always(wheel[facing_index]):
 				var curz: Dictionary = p.get(facing_index, {})

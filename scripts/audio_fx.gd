@@ -249,6 +249,9 @@ func _load_map() -> void:
 				continue
 			_maybe_loop(stream, stem, bool(cue.get("loop", false)))
 			arr.append(stream)
+		## Procedural steel-pan ping bank (Caribbean pentatonic) when mapped with synth.
+		if arr.is_empty() and str(cue.get("synth", "")) == "steel_pan":
+			arr = _steel_pan_streams()
 		_cue_streams[str(cue_id)] = arr
 
 
@@ -260,6 +263,56 @@ func _load_named(prefix: String, stem: String) -> AudioStream:
 	if ResourceLoader.exists(wav):
 		return _load_stream(wav)
 	return null
+
+
+## Pleasant major / pentatonic steel-pan pitches (C5 D5 E5 G5 A5 + C6).
+const STEEL_PAN_HZ := [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]
+
+
+func _steel_pan_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in STEEL_PAN_HZ:
+		var stream: AudioStream = _make_steel_pan_ping(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+## Metallic Caribbean ping: inharmonic partials + fast exponential decay (CC0 procedural).
+func _make_steel_pan_ping(hz: float, dur: float = 0.42) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var partials: Array = [
+		{"m": 1.0, "a": 1.0, "d": 9.0},
+		{"m": 2.76, "a": 0.48, "d": 14.0},
+		{"m": 5.4, "a": 0.22, "d": 20.0},
+		{"m": 8.9, "a": 0.10, "d": 28.0},
+	]
+	for i in n:
+		var t: float = float(i) / float(rate)
+		var sample: float = 0.0
+		for p in partials:
+			var m: float = float(p["m"])
+			var a: float = float(p["a"])
+			var d: float = float(p["d"])
+			sample += a * sin(TAU * hz * m * t) * exp(-d * t)
+		## Soft attack so the strike is not a click.
+		var attack: float = clampf(t / 0.004, 0.0, 1.0)
+		sample *= attack * 0.55
+		sample = clampf(sample, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
 
 
 func _maybe_loop(stream: AudioStream, stem: String, cue_loop: bool) -> void:

@@ -685,6 +685,10 @@
       },
       "ohhhhhgr": {
         "ability": "mon.ability.ohhhhhgr"
+      },
+      "steel_drum": {
+        "use": "item.use.steel_drum",
+        "hit": "item.hit.steel_drum"
       }
     },
     "special_id": {
@@ -9376,6 +9380,34 @@
       ],
       "cooldown_ms": 40,
       "note": "Temporary reuse of ogre Empath SFX until dedicated Ohhhhhgr audio ships."
+    },
+    "item.use.steel_drum": {
+      "synth": "steel_pan",
+      "pick": 1,
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "One random steel-pan ping when the mallet strikes the Block pip."
+    },
+    "item.hit.steel_drum": {
+      "synth": "steel_pan",
+      "pick": 1,
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 20,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "One steel-pan ping per Neighbor when a blue Block shard arrives."
     }
   },
   "radio": {
