@@ -3329,7 +3329,7 @@
 				"log_hint",
 				"review_note"
 			],
-			"locked_at": "2026-12-18",
+			"locked_at": "2026-12-25",
 			"name": "Junkie"
 		},
 		"monster:kobold_trapper": {
@@ -3752,6 +3752,31 @@
 			],
 			"locked_at": "2026-12-25",
 			"name": "Pincushion"
+		},
+		"monster:powder_keg": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Powder Keg"
 		},
 		"monster:plague_doctor": {
 			"fields": [
@@ -4323,6 +4348,106 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"monster:loner": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Loner"
+		},
+		"monster:admirer": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Admirer"
+		},
+		"monster:bookworm": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Bookworm"
+		},
+		"monster:snowball": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool"
+			],
+			"locked_at": "2026-12-25",
+			"name": "Snowball"
 		},
 		"monster:crystal_warden": {
 			"fields": [
@@ -6128,5 +6253,5 @@
 			"where": "Used item this fight"
 		}
 	},
-	"updated": "2026-12-23"
+	"updated": "2026-12-25"
 }
