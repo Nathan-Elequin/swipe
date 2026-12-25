@@ -3,7 +3,7 @@ id: REQ-20261225-visual-audit-batch2-overlays
 status: open
 priority: high
 branch: cursor/visual-audit-batch2-overlays-fcbb
-tip_sha: pending
+tip_sha: c3a278d5a
 created: 2026-12-25T06:00:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
