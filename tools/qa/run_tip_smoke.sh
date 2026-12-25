@@ -331,6 +331,7 @@ echo "== Self-tests (all of them; failures do not stop the run; Godot jobs ×$SM
 TREE_BEFORE="$(git status --porcelain 2>/dev/null || true)"
 
 check_gd tip_smoke_selftest.gd                      # tutorial rail invariants
+check_gd dec24_visual_audit_batch3_selftest.gd DEC24_VISUAL_AUDIT_BATCH3_OK  # unlock boards / cutscene / codesigner / journal layout
 check_gd release_mode_selftest.gd RELEASE_MODE_OK   # ReleaseConfig playtest vs release HUD chrome
 check_gd keyword_tips_selftest.gd                   # keyword tips: defs round-trip, keep-out, parchment API
 check_gd phantom_shroud_selftest.gd                 # Phantom Shroud full-black curse veil

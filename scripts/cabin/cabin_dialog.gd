@@ -600,13 +600,41 @@ func _layout_talk(with_choices: bool) -> void:
 	var text_h := inner.size.y
 	_text.position = Vector2(text_x, inner.position.y)
 	_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
-	_text.max_lines = 5 if cornered else 2
+	_text.max_lines = 5 if cornered else 3
 	_text.max_font_size = int(L["font"])
 	_text.min_font_size = int(L["min_font"])
 	_text.clip_contents = false
 	_text.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_text.fit()
 	_sync_body_rtl(int(L["font"]))
+	## Grow the wood bar when the painted body still overflows (audit screen 12 —
+	## Nib line cut mid-word at "and t"). Never invent copy; only fit existing text.
+	if not cornered and _body_rtl != null and is_instance_valid(_body_rtl):
+		_body_rtl.visible_characters = -1
+		var need_h: float = float(_body_rtl.get_content_height()) + 8.0
+		if need_h > text_h + 2.0:
+			var grow: float = need_h - text_h + 24.0
+			var max_h: float = minf(320.0, view.y - safe_bot - KIT.DIALOG_SAFE)
+			var new_h: float = minf(bar.size.y + grow, max_h)
+			if new_h > bar.size.y + 1.0:
+				bar.size.y = new_h
+				if not _dock_top:
+					bar.position.y = clampf(view.y - safe_bot - bar.size.y, KIT.DIALOG_SAFE, view.y)
+				_box.position = bar.position
+				_box.size = bar.size
+				var patch: float = float(L.get("patch", KIT.DIALOG_PATCH_NATIVE * PX))
+				inner = Rect2(Vector2(patch, patch), bar.size - Vector2(patch * 2.0, patch * 2.0))
+				well_sz = Vector2(KIT.NIB_WELL_W, minf(KIT.NIB_WELL_H, maxf(PX, inner.size.y)))
+				if _bust_clip:
+					_bust_clip.position = inner.position
+					_bust_clip.size = well_sz
+				text_x = inner.position.x + well_sz.x + gap
+				text_w = inner.size.x - well_sz.x - gap - chev
+				text_h = inner.size.y
+				_text.position = Vector2(text_x, inner.position.y)
+				_text.size = Vector2(maxf(8.0, text_w), maxf(8.0, text_h))
+				_text.fit()
+				_sync_body_rtl(int(L["font"]))
 	_next.position = Vector2(inner.end.x - 32.0, inner.end.y - 32.0)
 	if _space_hint != null:
 		var view_sz: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)

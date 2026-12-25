@@ -78,7 +78,7 @@ var rank_filter: int = 0
 var keyword_filter: String = ""
 var _cabinet: PanelContainer
 var _cab_frame: Control
-var _filter_bar: HBoxContainer
+var _filter_bar: VBoxContainer
 var _filter_rank_row: HBoxContainer
 var _filter_kw_row: HBoxContainer
 var _index_scroll: ScrollContainer
@@ -270,7 +270,9 @@ func setup(p_cabin, p_extra: Dictionary, p_lore: Dictionary, p_catalog: Dictiona
 	)
 	add_child(_replay)
 	_close_btn = KIT.choice_tag("journal.close", Vector2(80, 16))
-	_close_btn.position = Vector2(CAB_POS.x + CAB_SIZE.x - 200.0, CAB_POS.y + CAB_SIZE.y + 8.0)
+	## Keep "Close the book" clear of the bottom-right Feedback FAB (audit 08/09).
+	## FAB sits ~Rect2(1460, 968, 204, 56); place Close inside the cabinet footer instead.
+	_close_btn.position = Vector2(CAB_POS.x + 24.0, CAB_POS.y + CAB_SIZE.y - 52.0)
 	_close_btn.z_index = 8
 	_close_btn.pressed.connect(close)
 	add_child(_close_btn)
@@ -293,7 +295,8 @@ func _build_cabinet() -> void:
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	## Extra bottom pad so the last portrait row + Close tag never clip (audit 09).
+	margin.add_theme_constant_override("margin_bottom", 64)
 	_cabinet.add_child(margin)
 	var root := VBoxContainer.new()
 	root.name = "CabinetRoot"
@@ -311,25 +314,25 @@ func _build_cabinet() -> void:
 	_cab_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_cab_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_cab_title)
-	_filter_bar = HBoxContainer.new()
+	## Stacked filter rows so keyword capsules never clip the cabinet right edge (audit 08).
+	_filter_bar = VBoxContainer.new()
 	_filter_bar.name = "FilterBar"
-	_filter_bar.add_theme_constant_override("separation", 12)
+	_filter_bar.add_theme_constant_override("separation", 8)
 	_filter_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_filter_bar.custom_minimum_size = Vector2(0, 44)
+	_filter_bar.custom_minimum_size = Vector2(0, 84)
 	root.add_child(_filter_bar)
 	_filter_rank_row = HBoxContainer.new()
 	_filter_rank_row.name = "RankFilters"
 	_filter_rank_row.add_theme_constant_override("separation", 8)
+	_filter_rank_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_filter_bar.add_child(_filter_rank_row)
-	var sep := VSeparator.new()
-	sep.custom_minimum_size = Vector2(8, 0)
-	_filter_bar.add_child(sep)
 	var kw_scroll := ScrollContainer.new()
 	kw_scroll.name = "KeywordScroll"
 	kw_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kw_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	kw_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	kw_scroll.custom_minimum_size = Vector2(0, 40)
+	kw_scroll.clip_contents = true
 	_filter_bar.add_child(kw_scroll)
 	_filter_kw_row = HBoxContainer.new()
 	_filter_kw_row.name = "KeywordFilters"
@@ -1121,12 +1124,14 @@ func _fill_specimen(kind: String, row: Dictionary) -> void:
 	_spec_meta.text = meta
 	_spec_meta.add_theme_color_override("font_color", th.muted)
 	## Body: catalog ability + lore — painted keywords, never rewritten.
-	var ability: String = str(row.get("ability", "")).strip_edges()
+	## Resolve Abacus `(1)/(2)` and `{1}` step markers so raw templates never leak (audit 08).
+	const STYLE_REVEAL := preload("res://scripts/ui/unlock_reveal_style.gd")
+	var ability: String = STYLE_REVEAL.resolve_step_markers(str(row.get("ability", "")).strip_edges())
 	var bits: PackedStringArray = PackedStringArray()
 	if ability != "":
 		bits.append(UX.paint(ability, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), kind == "items"))
 	if kind == "items":
-		var expl: String = str(row.get("explainer", "")).strip_edges()
+		var expl: String = STYLE_REVEAL.resolve_step_markers(str(row.get("explainer", "")).strip_edges())
 		if expl != "":
 			bits.append(UX.paint(expl, true, "#E07A7A", "", false, true, false, PackedStringArray(), PackedStringArray(), true))
 		var entry_i: Dictionary = lore.get("items", {}).get(id, {})

@@ -26,8 +26,9 @@ const HEADLINE := "The dungeon grows more dangerous."
 const MONSTER_H_RATIO := 1.55
 const ITEM_H_RATIO := 1.22
 ## Progressive plaque scale by rank relative to Minion (Nathan: size by rank).
-## Elite ~1.18×, Boss ~1.38× — readable step-up without crowding.
-const MONSTER_TIER_SCALE := [1.0, 1.18, 1.38]
+## Elite ~1.12×, Boss ~1.26× — readable step-up without covering the row above
+## (Dec 24 audit batch 3 tightened these after Elite/Boss Rect2 collisions).
+const MONSTER_TIER_SCALE := [1.0, 1.12, 1.26]
 
 var sfx = null
 var _go: bool = false
@@ -537,25 +538,39 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 	_next.modulate.a = 0.0
 	var loot: Array = []
 	var foes: Array = []
-	for entry in entries:
-		if str(entry.get("kind", "")) == "Foe":
-			foes.append(entry)
-		else:
-			loot.append(entry)
+	## Portal Ignition (biome unlock): dedicated cinemascope + Stirring Next — never the
+	## Items/Monsters trunk+stage board (audit screen 26).
+	var portal_only: bool = not portal_ctx.is_empty()
+	if not portal_only:
+		for entry in entries:
+			if str(entry.get("kind", "")) == "Foe":
+				foes.append(entry)
+			else:
+				loot.append(entry)
 	_loot_head.visible = not loot.is_empty()
 	_foe_head.visible = not foes.is_empty()
 	if _loot_side != null:
-		_loot_side.visible = not loot.is_empty() or foes.is_empty()
+		_loot_side.visible = (not portal_only) and (not loot.is_empty() or foes.is_empty())
 	if _foe_side != null:
-		_foe_side.visible = not foes.is_empty() or loot.is_empty()
+		_foe_side.visible = (not portal_only) and (not foes.is_empty() or loot.is_empty())
 	if loot.is_empty() and not foes.is_empty() and _loot_side != null:
 		_loot_side.visible = false
 	if foes.is_empty() and not loot.is_empty() and _foe_side != null:
 		_foe_side.visible = false
+	if portal_only:
+		if _loot_side != null:
+			_loot_side.visible = false
+		if _foe_side != null:
+			_foe_side.visible = false
 	_anim_slots.clear()
 	var cards: Array = []
-	cards.append_array(_fill_tiers(_loot_grids, loot, bucket_n))
-	cards.append_array(_fill_tiers(_foe_grids, foes, bucket_n))
+	if not portal_only:
+		cards.append_array(_fill_tiers(_loot_grids, loot, bucket_n))
+		cards.append_array(_fill_tiers(_foe_grids, foes, bucket_n))
+	else:
+		## Clear leftover tier tiles from a prior non-portal reveal.
+		_fill_tiers(_loot_grids, [], bucket_n)
+		_fill_tiers(_foe_grids, [], bucket_n)
 	_fitted = Vector2(-1, -1)
 	_fit_cards()
 	if sfx != null and sfx.has_method("play"):
@@ -806,10 +821,14 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	GAME_FONTS.dress_card_title(name, 13)
 	inner.add_child(name)
 
-	## Crisp ability summary with Option B keyword chips (compact).
+	## Crisp ability summary with Option B keyword chips (compact, clipped — never bleed
+	## into the next rarity row).
 	var ability := str(entry.get("ability", "")).strip_edges()
 	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
-	chips.custom_minimum_size = Vector2(72, 22)
+	chips.fit_content = false
+	chips.scroll_active = false
+	chips.custom_minimum_size = Vector2(72, 20)
+	chips.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	chips.modulate.a = 0.0
 	chips.text = STYLE.keyword_chips_bb(ability, true)
 	chips.visible = chips.text.strip_edges() != ""
@@ -819,8 +838,10 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	wrap.custom_minimum_size = Vector2(96, 118)
+	wrap.clip_contents = true
 	wrap.add_child(slot)
 	slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	slot.clip_contents = true
 	wrap.set_meta("panel", slot)
 	wrap.set_meta("tex", tex_rect)
 	wrap.set_meta("name", name)
@@ -922,10 +943,14 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	tex_rect.modulate = Color(0, 0, 0, 1)
 	plate.add_child(tex_rect)
 
-	## Ability chips under the portrait for a pronounced scan.
+	## Ability chips under the portrait — fixed height, clipped so Elite/Boss never cover
+	## the Minion/Elite stats row below (audit screens 25–26).
 	var ability := str(entry.get("ability", "")).strip_edges()
 	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
-	chips.custom_minimum_size = Vector2(72, 20)
+	chips.fit_content = false
+	chips.scroll_active = false
+	chips.custom_minimum_size = Vector2(72, 18)
+	chips.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	chips.modulate.a = 0.0
 	chips.text = STYLE.keyword_chips_bb(ability, false)
 	chips.visible = chips.text.strip_edges() != ""
@@ -947,8 +972,10 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	wrap.custom_minimum_size = Vector2(88, 148)
+	wrap.clip_contents = true
 	wrap.add_child(slot)
 	slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	slot.clip_contents = true
 	wrap.set_meta("panel", slot)
 	wrap.set_meta("tex", tex_rect)
 	wrap.set_meta("name", name)
@@ -1110,10 +1137,16 @@ func _monster_scale(tier: int) -> float:
 
 func _fit_cards() -> void:
 	_fitted = size
+	if _portal_mode:
+		## Portal Ignition: no trunk/stage tiles — Stirring Next + Onward only.
+		return
 	# 48px margins, a 2px divider, and the 28px gap between the halves.
 	var half_w: float = maxf(220.0, (size.x - 126.0) * 0.5)
-	## Leave extra headroom above Onward so taller Tier 2/3 plaques stay clear.
-	var stack_h: float = maxf(200.0, size.y - 280.0)
+	## Reserve title + Stirring Next (when lit) + Onward so plaques never collide with chrome.
+	var reserve: float = 300.0
+	if _stirring != null and _stirring.visible:
+		reserve = 420.0
+	var stack_h: float = maxf(160.0, size.y - reserve)
 	var tile: float = _tile_for(half_w, stack_h, _loot_grids, _foe_grids)
 	var loot_spread: int = _row_spread_for(stack_h, _loot_grids, tile, false)
 	var foe_spread: int = _row_spread_for(stack_h, _foe_grids, tile, true)
@@ -1183,8 +1216,12 @@ func _row_spread_for(stack_h: float, grids: Array, tile: float, monsters: bool) 
 	if rows < 2:
 		return 14
 	var slack: float = stack_h - block
+	## Never force a positive gap when rows already overflow — that caused Rare/Elite
+	## plaques to cover the row above (audit screens 25–26).
+	if slack <= 0.0:
+		return 0
 	## Prefer breathing room above Onward; clamp so plaques never collide.
-	return int(clampf(slack / float(rows - 1), 8.0, 56.0))
+	return int(clampf(slack / float(rows - 1), 4.0, 56.0))
 
 
 func _spread_rows(grids: Array, spread: int) -> void:
@@ -1240,9 +1277,15 @@ func _apply_tile(grids: Array, tile: float, monsters: bool) -> void:
 					edge.set_border_width_all(6 if tier >= 3 else (5 if tier >= 2 else 4))
 					panel_node.add_theme_stylebox_override("panel", edge)
 			else:
-				tex_rect.custom_minimum_size = Vector2(w - 18.0, h * 0.52)
+				tex_rect.custom_minimum_size = Vector2(w - 18.0, h * 0.48)
 				name.custom_minimum_size = Vector2(w - 12.0, 26.0 if tile >= 100.0 else 22.0)
 				name.add_theme_font_size_override("font_size", base_font)
+			if wrap.has_meta("chips"):
+				var chips_n: RichTextLabel = wrap.get_meta("chips")
+				if chips_n != null:
+					chips_n.fit_content = false
+					chips_n.custom_minimum_size = Vector2(maxf(48.0, w - 14.0), 18.0 if kind == "monster" else 20.0)
+					chips_n.size = chips_n.custom_minimum_size
 
 
 func _scale_monster_stats(wrap: Control, sc: float) -> void:

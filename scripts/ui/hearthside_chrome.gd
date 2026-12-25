@@ -25,7 +25,8 @@ const SPEAKER_INK := Color("6e4a12")
 const DESIGN := Vector2(1680.0, 1040.0)
 const BANNER_MARGIN_X := 48.0
 const BANNER_BOTTOM := 28.0
-const BANNER_H := 268.0
+## Taller strip so multi-line Nib / intro lines keep bottom padding (batch 3).
+const BANNER_H := 300.0
 const BANNER_W := DESIGN.x - BANNER_MARGIN_X * 2.0
 const PORTRAIT_WELL := Vector2(196.0, 220.0)
 const PORTRAIT_FACE := Vector2(168.0, 200.0)

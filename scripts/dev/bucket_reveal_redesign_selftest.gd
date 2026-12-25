@@ -391,7 +391,8 @@ func _tier_size_pass(failed: bool, tag: String, monster_tiles: Array) -> bool:
 		a2 < a3 - 1.0,
 		"a2=%s a3=%s" % [a2, a3]
 	) or failed
-	## Scale bands relative to Tier 1 (task: ~1.16–1.20 and ~1.35–1.42).
+	## Scale bands relative to Tier 1. Dec 24 audit batch 3 tightened Elite/Boss
+	## (~1.12 / ~1.26) so plaques never cover the row above on 1680×1040.
 	var w1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.x
 	var w2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.x
 	var w3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.x
@@ -400,13 +401,13 @@ func _tier_size_pass(failed: bool, tag: String, monster_tiles: Array) -> bool:
 	failed = _check(
 		failed,
 		"%s.tier_scale.t2_band" % tag,
-		r2 >= 1.14 and r2 <= 1.22,
+		r2 >= 1.08 and r2 <= 1.18,
 		"ratio=%s" % r2
 	) or failed
 	failed = _check(
 		failed,
 		"%s.tier_scale.t3_band" % tag,
-		r3 >= 1.32 and r3 <= 1.45,
+		r3 >= 1.20 and r3 <= 1.32,
 		"ratio=%s" % r3
 	) or failed
 	return failed
