@@ -53,7 +53,7 @@ func _src(path: String) -> String:
 
 func _check_src_contracts() -> void:
 	var deck := _src("res://scripts/dungeon_deck.gd")
-	_check("STACK_STEP thicker shoe (7,6)", deck.find("STACK_STEP := Vector2(7, 6)") >= 0)
+	_check("STACK_STEP thicker shoe (11,10)", deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
 	_check("deck z_index raised", deck.find("z_index = 16") >= 0)
 	var draft := _src("res://scripts/delve_draft.gd")
 	_check("pick-2 solid dark oak", draft.find('Color("2a1a10")') >= 0)
@@ -82,7 +82,7 @@ func _check_deck_shoe() -> void:
 	deck.setup()
 	deck.show_count = true
 	deck.position = Vector2(1480, 24)
-	deck.size = Vector2(148, 168)
+	deck.size = Vector2(168, 196)
 	host.add_child(deck)
 	deck.set_count(9)
 	deck.set_peek(null, "Beggar", 1)
@@ -90,13 +90,13 @@ func _check_deck_shoe() -> void:
 	for _i in 4:
 		await process_frame
 	var thick: float = deck.stack_thickness_px()
-	## depth_for(9) ≥ 4 × STACK_STEP.y(6) = 24px of visible stacked edges.
-	_check("stacked shoe thickness visible (≥20)", thick >= 20.0, "thickness=%s depth=%s" % [thick, DUNGEON_DECK.depth_for(9)])
+	## depth_for(9) ≥ 4 × STACK_STEP.y(10) = 40px of visible stacked edges.
+	_check("stacked shoe thickness visible (≥36)", thick >= 36.0, "thickness=%s depth=%s" % [thick, DUNGEON_DECK.depth_for(9)])
 	_check("depth shrinks with count", DUNGEON_DECK.depth_for(9) > DUNGEON_DECK.depth_for(1))
 	_check("wax seal loaded", deck.get("_wax_seal") != null)
 	var badge: Rect2 = deck.count_global_rect()
 	_check("wax-seal counter rect present", badge.size.x > 8.0 and badge.size.y > 8.0)
-	_check("deck footprint 148×168", is_equal_approx(deck.size.x, 148.0) and is_equal_approx(deck.size.y, 168.0))
+	_check("deck footprint 168×196", is_equal_approx(deck.size.x, 168.0) and is_equal_approx(deck.size.y, 196.0))
 	deck.set_count(2)
 	for _j in 3:
 		await process_frame
@@ -137,7 +137,7 @@ func _check_pick2_and_tray_layout() -> void:
 	var deck := ColorRect.new()
 	deck.name = "FakeDeck"
 	deck.position = Vector2(1480, 24)
-	deck.size = Vector2(148, 168)
+	deck.size = Vector2(168, 196)
 	host.add_child(deck)
 	var hotbar := ColorRect.new()
 	hotbar.name = "FakeHotbar"

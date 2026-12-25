@@ -8858,6 +8858,7 @@ func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: b
 			else:
 				b.custom_minimum_size = Vector2(236, 340)
 				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_dismiss_inspect_for_pick2()
 			delve_draft_ui.present(title, sub, a, b, pair[0], ib)
 		reuse_presented = false
 		_telem("draft_offered", {"kind": "challenge", "offered": _telem_offered(pair)})
@@ -9658,6 +9659,7 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 			if get_tree() != null and not _qa_instant():
 				await get_tree().process_frame
 				await get_tree().create_timer(0.06).timeout
+			_dismiss_inspect_for_pick2()
 			if delve_draft_ui.has_method("present_for_fx"):
 				delve_draft_ui.present_for_fx(
 					PLAYER_COPY.text("challenge.pick_loot", "Loot"),
@@ -41100,6 +41102,7 @@ func _log_begin_monster(index: int) -> void:
 		"hint": hint,
 		"tier": int(s.get("pack_tier", 1)),
 		"icon": m_icon,
+		"card_id": str(s.get("card_id", "")),
 		"special_id": _special_id_of(s),
 		"cause": _log_proc_cause,
 		"highlight": hl,
@@ -41148,6 +41151,7 @@ func _log_begin_item(it: Dictionary, used: bool = true) -> void:
 		"ink": UxStyle.kind_hex(str(view.get("kind", "ATK"))),
 		"used": used,
 		"icon": _item_icon_tex(it),
+		"card_id": id,
 		"highlight": hl,
 	})
 
@@ -43179,6 +43183,21 @@ func _idle_inspect() -> void:
 		_refresh_face()
 
 
+## Dec 25 Batch A: Pick-2 slabs must never draw over an open inspect / facing plate.
+## Keep inspect hidden for the whole time delve_draft_ui is visible.
+func _dismiss_inspect_for_pick2() -> void:
+	_inspect_pinned = false
+	_tip_monster_key = ""
+	_hover_slice = -1
+	if inspect != null and is_instance_valid(inspect):
+		inspect.visible = false
+	if fly_tip != null and is_instance_valid(fly_tip) and fly_tip.has_method("hide_plate"):
+		fly_tip.hide_plate()
+	if face_box != null and is_instance_valid(face_box) and face_box.has_method("hide_plate"):
+		face_box.hide_plate()
+	_hover_hides_face = false
+
+
 func _suppress_face_for_hover_inspect() -> void:
 	## One clean inspect callout only — hide the right-hand facing plate while fly_tip is up.
 	_hover_hides_face = true
@@ -44934,12 +44953,36 @@ func _layout_play_field() -> void:
 	if dungeon_deck_ui:
 		var show_deck: bool = (in_delve or (in_tutorial and _tut_show_deck)) and phase != "title" and phase != "victory" and phase != "defeat" and phase != "rest" and phase != "endless_clear"
 		dungeon_deck_ui.visible = show_deck
-		dungeon_deck_ui.size = Vector2(148, 168)
-		dungeon_deck_ui.position = Vector2(x + side + 8.0, wheel_y)
+		## Dec 25 Batch A: thicker stacked shoe footprint (never resize the wheel).
+		## Must match dungeon_deck.gd FOOTPRINT (168×196).
+		var deck_sz := Vector2(168, 196)
+		dungeon_deck_ui.size = deck_sz
+		## Prefer just right of the wheel; clamp fully inside the play field so biomes
+		## never leave bare brick where the shoe should sit.
+		var deck_margin := 10.0
+		var deck_x: float = x + side + 8.0
+		var deck_y: float = wheel_y
+		deck_x = clampf(deck_x, deck_margin, maxf(deck_margin, sz.x - deck_sz.x - deck_margin))
+		deck_y = clampf(deck_y, 4.0, maxf(4.0, sz.y - deck_sz.y - deck_margin))
+		var wheel_hit := Rect2(Vector2(x, wheel_y), Vector2(side, side)).grow(-6.0)
+		var deck_hit := Rect2(Vector2(deck_x, deck_y), deck_sz)
+		if deck_hit.intersects(wheel_hit):
+			## Park in the true top-right corner when the wheel is too wide.
+			deck_x = maxf(deck_margin, sz.x - deck_sz.x - deck_margin)
+			deck_y = maxf(4.0, top_need)
+			deck_hit = Rect2(Vector2(deck_x, deck_y), deck_sz)
+			if deck_hit.intersects(wheel_hit):
+				deck_y = maxf(4.0, minf(deck_y, wheel_y + 8.0))
+		dungeon_deck_ui.position = Vector2(deck_x, deck_y)
+		dungeon_deck_ui.z_index = maxi(int(dungeon_deck_ui.z_index), 16)
+		dungeon_deck_ui.visible = show_deck
 		if not dungeon_deck_ui.is_busy():
 			dungeon_deck_ui.set_count(delve_deck.size())
 		_sync_delve_peek()
 	if delve_draft_ui != null and delve_draft_ui.visible:
+		## Pick-2 owns the right lane — dismiss any open inspect / fly tip so slabs
+		## never draw over a Goblin (etc.) plate or clip the right edge.
+		_dismiss_inspect_for_pick2()
 		## Float relic slabs without mutating wheel x/side (Option A hard rule).
 		_place_delve_draft(sz, wheel_y, x, side)
 	if cue_label:
@@ -45085,15 +45128,21 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 		else:
 			draft_x = center_x + maxf(0.0, (center_w - shown_w3) * 0.5)
 		draft_y = clampf(below_deck_y if below_deck_h >= shown_h3 else wheel_y, margin, maxf(margin, hot_top - shown_h3))
-	## Final clamp: stay on-screen, past the log, above the hotbar; never pull the wheel.
+	## Final clamp: stay on-screen inside 1680×1040 play field, past the log, above the
+	## hotbar / hub hearts; never pull the wheel. Dec 25: zero right-edge clip.
 	var shown_w_f: float = w * sc
 	var shown_h_f: float = h * sc
+	## Hub hearts sit in the wheel center — keep slabs clear of that inner disc.
+	var hub_r := Rect2(
+		Vector2(wheel_x + wheel_side * 0.28, wheel_y + wheel_side * 0.28),
+		Vector2(wheel_side * 0.44, wheel_side * 0.44)
+	)
 	draft_x = clampf(draft_x, left_edge, maxf(left_edge, right_limit - shown_w_f))
 	draft_y = clampf(draft_y, margin, maxf(margin, hot_top - shown_h_f))
-	## Soft assert: reject overlap with wheel / deck / log by shifting into free space.
+	## Soft assert: reject overlap with wheel / deck / log / hub by shifting into free space.
 	var slab_r := Rect2(Vector2(draft_x, draft_y), Vector2(shown_w_f, shown_h_f))
-	if slab_r.intersects(wheel_r.grow(-2.0)):
-		## Prefer right of wheel if we collided (keep clear of the log).
+	if slab_r.intersects(wheel_r.grow(-2.0)) or slab_r.intersects(hub_r):
+		## Prefer right of wheel if we collided (keep clear of the log / hearts).
 		draft_x = minf(right_limit - shown_w_f, wheel_x + wheel_side + clear)
 		if draft_x < left_edge:
 			draft_x = left_edge
@@ -45108,6 +45157,14 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 	if log_r.size.x > 1.0 and slab_r.intersects(log_r.grow(2.0)):
 		draft_x = maxf(draft_x, log_r.end.x + clear)
 		slab_r.position = Vector2(draft_x, draft_y)
+	## Hard viewport clamp after every shift (both slabs fully inside with margin).
+	draft_x = clampf(draft_x, margin, maxf(margin, sz.x - shown_w_f - margin))
+	draft_y = clampf(draft_y, margin, maxf(margin, sz.y - shown_h_f - margin))
+	if draft_x + shown_w_f > sz.x - margin:
+		sc = minf(sc, clampf((sz.x - margin * 2.0 - draft_x) / maxf(1.0, w), 0.50, 1.0))
+		shown_w_f = w * sc
+		shown_h_f = h * sc
+		draft_x = clampf(draft_x, margin, maxf(margin, sz.x - shown_w_f - margin))
 	delve_draft_ui.size = Vector2(w, h)
 	delve_draft_ui.pivot_offset = Vector2.ZERO
 	delve_draft_ui.scale = Vector2(sc, sc)

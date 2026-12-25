@@ -9,6 +9,7 @@ const UX := preload("res://scripts/ux_style.gd")
 const KEYWORD_STACK := preload("res://scripts/keyword_stack.gd")
 const LOG_WORDS := preload("res://scripts/ui/log_words.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 
 ## Combat-log monster rank rims (Minion / Elite / Boss). Distinct from item metals.
 const RANK_MINION := Color("c08050") ## copper-brown
@@ -341,13 +342,16 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(chev)
 	p.set_meta("chevron", chev)
+	var card_id: String = str(hl.get("card_id", "")).strip_edges()
+	if card_id == "":
+		card_id = str(data.get("card_id", "")).strip_edges()
 	if is_item:
 		if item_used:
 			head.add_child(_used_stamp())
-		var item_tex: Variant = data.get("icon", null)
-		if not (item_tex is Texture2D) or (item_tex as Texture2D) == null:
+		var item_tex: Texture2D = _entity_tex_for("item", data.get("icon", null), card_id)
+		if item_tex == null:
 			item_tex = _event_icon_for("on_item_use")
-		_add_sprite(head, item_tex)
+		_add_sprite(head, item_tex, true)
 		var title_chip := _title_chip(str(data.get("title", "?")), ITEM_GOLD, true)
 		var hint: String = str(data.get("hint", "")).strip_edges()
 		if hint != "":
@@ -357,10 +361,10 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 		head.add_child(title_chip)
 	else:
 		## Batch 5: entity = rank-tinted [sprite + Crimson title]; ability = Option B chip.
-		var mon_tex: Variant = data.get("icon", null)
-		if not (mon_tex is Texture2D) or (mon_tex as Texture2D) == null:
+		var mon_tex: Texture2D = _entity_tex_for("monster", data.get("icon", null), card_id)
+		if mon_tex == null:
 			mon_tex = _event_icon_for("on_resolve")
-		_add_sprite(head, mon_tex)
+		_add_sprite(head, mon_tex, true)
 		var owner := str(data.get("subtitle", "")).strip_edges()
 		var call_txt: String = str(data.get("title", "")).strip_edges()
 		var monster_name: String = owner if owner != "" else (call_txt if call_txt != "" else "?")
@@ -384,6 +388,8 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	kids.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kids.set_meta("highlight", hl)
 	kids.set_meta("title", str(data.get("title", "")))
+	kids.set_meta("card_id", card_id)
+	kids.set_meta("entity_kind", "item" if is_item else "monster")
 	kids.visible = false
 	wrap.add_child(kids)
 	p.set_meta("kids", kids)
@@ -400,13 +406,16 @@ func _monster_rim(tier: int) -> Color:
 	return RANK_MINION
 
 
-func _add_sprite(host: HBoxContainer, ic: Variant) -> void:
+func _add_sprite(host: HBoxContainer, ic: Variant, entity: bool = false) -> void:
 	var tex: Texture2D = ic as Texture2D if ic is Texture2D else null
 	if tex == null:
 		return
+	## Dec 25: crop transparent padding so entity art reads at capsule size (not a muddy speck).
+	if entity:
+		tex = _tight_crop(tex)
 	var pic := TextureRect.new()
 	pic.texture = tex
-	pic.custom_minimum_size = Vector2(22, 22)
+	pic.custom_minimum_size = Vector2(28, 28) if entity else Vector2(22, 22)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -414,7 +423,70 @@ func _add_sprite(host: HBoxContainer, ic: Variant) -> void:
 	host.add_child(pic)
 
 
-## Clear event icon when no item/monster sprite applies (Dec 24: no bare document pill).
+## Prefer the real item/monster PNG; reject SVG / document-style fallbacks for entity rows.
+func _entity_tex_for(kind: String, raw: Variant, card_id: String) -> Texture2D:
+	if raw is Texture2D and raw != null and not _looks_like_generic_doc(raw as Texture2D):
+		return raw as Texture2D
+	var id: String = card_id.strip_edges()
+	if id == "":
+		return null
+	if kind == "item":
+		if DUNGEON_ART.ITEM_PNG.has(id):
+			var ip: String = str(DUNGEON_ART.ITEM_PNG[id])
+			if ResourceLoader.exists(ip):
+				return load(ip) as Texture2D
+		var by_id := "res://assets/dungeon/items/%s.png" % id
+		if ResourceLoader.exists(by_id):
+			return load(by_id) as Texture2D
+	else:
+		if DUNGEON_ART.MONSTER_PNG.has(id):
+			var mp: String = str(DUNGEON_ART.MONSTER_PNG[id])
+			if ResourceLoader.exists(mp):
+				return load(mp) as Texture2D
+		for stem in [
+			"res://assets/dungeon/anim/facing/%s_facing_idle_f0.png" % id,
+			"res://assets/dungeon/anim/wheel/%s_wheel_base.png" % id,
+			"res://assets/dungeon/extra/%s.png" % id,
+		]:
+			if ResourceLoader.exists(stem):
+				return load(stem) as Texture2D
+	return null
+
+
+func _tight_crop(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img: Image = tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img = img.duplicate()
+	var used: Rect2i = img.get_used_rect()
+	if used.size.x < 2 or used.size.y < 2:
+		return tex
+	## Leave a 1px pad so Nearest upscale keeps the outline.
+	used = used.grow(1).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	if used.size.x >= img.get_width() - 1 and used.size.y >= img.get_height() - 1:
+		return tex
+	return ImageTexture.create_from_image(img.get_region(used))
+
+
+func _looks_like_generic_doc(tex: Texture2D) -> bool:
+	## SVG document / sparkles stand-ins are tiny and wrong for capsules.
+	if tex == null:
+		return true
+	var path := ""
+	if tex.resource_path != "":
+		path = str(tex.resource_path)
+	if path.ends_with(".svg"):
+		return true
+	if path.find("/icons/copy.svg") >= 0 or path.find("/icons/sparkles.svg") >= 0:
+		return true
+	return false
+
+
+## Clear event icon when no item/monster sprite applies (Dec 24/25: never a bare document pill).
 func _event_icon_for(kind: String) -> Texture2D:
 	var path := ""
 	match kind:
@@ -427,7 +499,8 @@ func _event_icon_for(kind: String) -> Texture2D:
 		"on_resolve", "on_spin":
 			path = "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 		"on_item_use", "keep", "discard":
-			path = "res://assets/ui/keyword/kw_keep.png" if ResourceLoader.exists("res://assets/ui/keyword/kw_keep.png") else "res://assets/ui/icons/atk_burst_18.png"
+			## Prefer a clear combat glyph over kw_keep (reads as a generic document blob).
+			path = "res://assets/ui/icons/atk_burst_18.png"
 		"on_remove_slice", "end":
 			path = "res://assets/ui/icons/pips/pip_skull_s24_2x.png"
 		"on_draft", "on_place", "on_bribe":
@@ -628,8 +701,19 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		row.add_child(chev)
 		row.set_meta("chevron", chev)
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	## Event icon (Nearest) — never a bare document-style pill.
-	_add_sprite(row, _event_icon_for(kind))
+	## Prefer the associated item/monster sprite when highlight carries a card_id.
+	var leaf_icon: Texture2D = null
+	var leaf_entity := false
+	var leaf_id: String = str(highlight.get("card_id", "")).strip_edges()
+	if leaf_id != "":
+		var ekind: String = "item" if highlight.has("item_uid") or kind == "on_item_use" else "monster"
+		if _host().has_meta("entity_kind"):
+			ekind = str(_host().get_meta("entity_kind"))
+		leaf_icon = _entity_tex_for(ekind, null, leaf_id)
+		leaf_entity = leaf_icon != null
+	if leaf_icon == null:
+		leaf_icon = _event_icon_for(kind)
+	_add_sprite(row, leaf_icon, leaf_entity)
 	var info: Dictionary = TAG.get(kind, TAG["var"])
 	var tag: String = str(info.get("tag", ""))
 	var tag_hex: String = str(info.get("hex", "#C9A0FF"))

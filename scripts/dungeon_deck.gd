@@ -33,10 +33,12 @@ const NATIVE := Vector2i(32, 44)
 const PX := 3                                   # screen px per native px
 const CARD := Vector2(96, 132)                  # NATIVE * PX
 ## Top card of the shoe. Wax seal stamps onto the top edge (Batch 5 Option B).
-const CARD_POS := Vector2(4, 10)
+const CARD_POS := Vector2(8, 14)
 ## Visible shoe thickness: receding under-card edges must read clearly in combat
-## (Dec 24 audit: 4px looked flat / single-card). Keep footprint inside 148×168.
-const STACK_STEP := Vector2(7, 6)
+## (Dec 24/25 audit: thin steps looked like one framed card). Footprint fits 168×196.
+const STACK_STEP := Vector2(11, 10)
+## Locked combat footprint (main.gd pins this size every layout).
+const FOOTPRINT := Vector2(168, 196)
 # Native-pixel rects on card_front.png (see design/visual/sizes/new-content-batch12-deck.sizes.json).
 const WINDOW_N := Rect2i(7, 7, 18, 17)          # monster window interior
 const LOWER_N := Rect2i(5, 28, 22, 11)          # plain lower third: name + Minion/Elite/Boss plate
@@ -105,7 +107,9 @@ var _padlock_t: float = 0.0
 
 func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(148, 168)
+	clip_contents = false
+	custom_minimum_size = FOOTPRINT
+	size = FOOTPRINT
 	## Above combat log (7) and outer chrome; stays clear of the right callout (14+).
 	z_index = 16
 	mouse_entered.connect(_on_in)
@@ -120,7 +124,7 @@ func setup() -> void:
 		_shroud_tex = load("res://assets/ui/deck_shroud.png") as Texture2D
 	_wax_seal = _crimson_wax_seal()
 	texture_filter = TEXTURE_FILTER_NEAREST
-	_shimmer_mat = RANK_SHIMMER.make_mat(1, 2, Vector2(148, 168))
+	_shimmer_mat = RANK_SHIMMER.make_mat(1, 2, FOOTPRINT)
 	material = _shimmer_mat
 
 
@@ -617,7 +621,7 @@ func _tick_shimmer() -> void:
 	if _shimmer_mat == null:
 		return
 	var t: int = peek_tier if peek_tier > 0 else 1
-	RANK_SHIMMER.apply(_shimmer_mat, t, 2, 0.0, 0.0, _shimmer_clock, size if size.x > 8.0 else Vector2(148, 168))
+	RANK_SHIMMER.apply(_shimmer_mat, t, 2, 0.0, 0.0, _shimmer_clock, size if size.x > 8.0 else FOOTPRINT)
 
 
 func _slide_target() -> Vector2:
@@ -664,6 +668,8 @@ func _draw_riffle(t: float) -> void:
 func _draw_card(pos: Vector2, face: bool, tex: Texture2D = null, who: String = "", tier: int = 0, tint: Color = Color.WHITE) -> void:
 	var r := Rect2(pos, CARD)
 	if not face:
+		## Soft drop shadow so under-cards separate from dark brick (Dec 25 shoe read).
+		draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.35 * tint.a), true)
 		if _back != null:
 			draw_texture_rect(_back, r, false, tint)
 		else:
@@ -671,6 +677,10 @@ func _draw_card(pos: Vector2, face: bool, tex: Texture2D = null, who: String = "
 			draw_rect(r, RIM * tint, false, 2.0)
 			if art_tex != null:
 				draw_texture_rect(art_tex, Rect2(r.position + (r.size - Vector2(32, 32)) * 0.5, Vector2(32, 32)), false, tint)
+		## Bright brass lip on the peeking edges so the stacked shoe reads at a glance.
+		var lip := Color(RIM.r, RIM.g, RIM.b, 0.85 * tint.a)
+		draw_rect(r, lip, false, 2.5)
+		draw_line(r.position, r.position + Vector2(r.size.x, 0), Color(1, 0.92, 0.75, 0.55 * tint.a), 1.5, true)
 		return
 	## Face-up: base art, then callout-matched fill wash + glowing rim so rank reads on the shoe.
 	if _front != null:

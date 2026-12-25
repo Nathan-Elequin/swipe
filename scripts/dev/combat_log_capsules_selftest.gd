@@ -105,12 +105,13 @@ func _unit_log() -> void:
 		_check("boss.rim.crimson", bsb != null and _near(bsb.border_color, COMBAT_LOG.RANK_BOSS))
 		_check("boss.glow", bsb != null and bsb.shadow_size >= 3)
 
-	## Item capsule: warm gold.
+	## Item capsule: warm gold + real item sprite when card_id is known (Dec 25).
 	lg.begin_proc({
 		"kind": "item",
 		"title": "Sledgehammer",
 		"tier": 3,
 		"used": true,
+		"highlight": {"card_id": "sledgehammer", "item_uid": 9},
 	})
 	lg.push_line("atk", "4 -> enemy HP 2")
 	lg.end_proc()
@@ -121,6 +122,13 @@ func _unit_log() -> void:
 		var isb: StyleBoxFlat = item.get_theme_stylebox("panel") as StyleBoxFlat
 		_check("item.rim.gold", isb != null and _near(isb.border_color, COMBAT_LOG.ITEM_GOLD))
 		_check("item.collapsed", not bool(item.get_meta("expanded", true)))
+		var ent_sz := 0.0
+		for n in _walk(item):
+			if n is TextureRect and (n as TextureRect).texture != null:
+				ent_sz = (n as TextureRect).custom_minimum_size.x
+				_check("item.entity_nearest", (n as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+				break
+		_check("item.entity_readable min=%s" % ent_sz, ent_sz >= 26.0)
 
 	## Top-level compact event row: click expands wrap.
 	lg.push_line("on_resolve", "defeat")

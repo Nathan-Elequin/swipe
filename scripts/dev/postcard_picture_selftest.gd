@@ -64,6 +64,16 @@ func _init() -> void:
 	_check("postcard chrome has no Tier", blob.find("Tier") < 0)
 	_check("no wish-you-were-here on card", blob.to_lower().find("wish you were here") < 0)
 	_check("no missing-you sign-off on card", blob.to_lower().find("missing you already") < 0)
+	## Dec 25: dim hides combat HUD; item mounts are not solid yellow voids.
+	var dim: ColorRect = card.get_node_or_null("ModalDim") as ColorRect
+	_check("postcard dim nearly opaque", dim != null and dim.color.a >= 0.88)
+	if item_row != null:
+		for cell in item_row.get_children():
+			if cell is PanelContainer:
+				var sb: StyleBoxFlat = (cell as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+				if sb != null:
+					var yellow_void := sb.bg_color.r > 0.85 and sb.bg_color.g > 0.7 and sb.bg_color.b < 0.45
+					_check("item mount not solid yellow", not yellow_void)
 	card.close_card()
 	card.queue_free()
 	await process_frame
