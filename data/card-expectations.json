@@ -768,6 +768,32 @@
 			}
 		},
 		{
+			"card": "admirer",
+			"says": "When you Spin me, I Heal you to full and then Gain that much Attack.",
+			"scene": {
+				"face": "admirer",
+				"hand": [
+					"shield"
+				],
+				"hp": 3,
+				"wheel": [
+					"admirer",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
+			},
+			"do": [],
+			"expect": {
+				"hp": 6,
+				"face_hp": 5,
+				"face_atk": 5
+			}
+		},
+		{
 			"card": "wallflower",
 			"says": "On Spin, I Gain +2 Attack. When you Spin me, reset my Attack to 2.",
 			"scene": {

@@ -239,6 +239,23 @@
 			"note": "Stick Up Pool 3 Minion shipped"
 		},
 		"monster:pincushion": 1798179652.683658,
+		"admirer": {
+			"id": "admirer",
+			"kind": "monster",
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"note": "Devoted Pool 3 Minion shipped"
+		},
+		"monster:admirer": 1798179652.683658,
 		"wallflower": {
 			"id": "wallflower",
 			"kind": "monster",
@@ -291,6 +308,7 @@
 		"monster:ice_queen": "2026-12-17",
 		"monster:pincushion": "2026-12-25",
 		"monster:junkie": "2026-12-25",
+		"monster:admirer": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
 	"updated": "2026-12-25",
@@ -301,6 +319,11 @@
 		"note": "Pincushion Stick Up Pool 3 Minion locked 2026-12-25"
 	},
 	"monster:junkie": 1798184446.3194466,
+	"monster:admirer": {
+		"at": "2026-12-25",
+		"id": "admirer",
+		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
+	},
 	"monster:wallflower": {
 		"at": "2026-12-25",
 		"id": "wallflower",
