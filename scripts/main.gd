@@ -386,6 +386,7 @@ const MONSTER_SPECIAL := {
 	"powder_keg": {"id": "short_fuse"},
 	"loner": {"id": "loner"},
 	"admirer": {"id": "devoted"},
+	"magneton": {"id": "magnanimous"},
 	"bookworm": {"id": "paper_cut"},
 	"wallflower": {"id": "bashful"},
 	"fairweather": {"id": "fairweather"},
@@ -1553,6 +1554,7 @@ func _load_textures() -> void:
 		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
 		"loner": _tex("res://assets/dungeon/extra/loner.png"),
 		"admirer": _tex("res://assets/dungeon/extra/admirer.png"),
+		"magneton": _tex("res://assets/dungeon/extra/magneton.png"),
 		"bookworm": _tex("res://assets/dungeon/extra/bookworm.png"),
 		"wallflower": _tex("res://assets/dungeon/extra/wallflower.png"),
 		"fairweather": _tex("res://assets/dungeon/extra/fairweather.png"),
@@ -19083,7 +19085,15 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					_toss_item(int(it["uid"]), false)
 					return
 		"atk_move":
-			await _shift_facing(_shuriken_dir_of(it), false)
+			var mv_dir: int = _shuriken_dir_of(it)
+			## Magnanimous: directional Move items must also go towards Magneton.
+			if not _magneton_dir_ok(mv_dir):
+				_log_begin_item(it)
+				_log("on_item_use", "%s — %s" % [str(it.get("name", "?")), _magneton_move_block_tip()])
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			await _shift_facing(mv_dir, false)
 			var n_mv: int = int(ops.get("n", 3))
 			last_item_atk = n_mv
 			var move_ended: bool = await _deal_atk(n_mv)
@@ -39713,13 +39723,18 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["n"] = int(ops.get("n", 0))
 			out["number"] = str(out["n"])
 			out["note"] = ""
-		"atk", "atk_flee_keep", "atk_move":
+		"atk", "atk_flee_keep":
 			out["n"] = int(ops.get("n", 0))
 			if str(it.get("card_id", "")) == "arrow_head" or _is_arrow_head(it):
 				out["n"] = 6
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting
+		"atk_move":
+			out["n"] = int(ops.get("n", 0))
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and _magneton_dir_ok(_shuriken_dir_of(it))
 		"defeat_spins":
 			out["kind"] = "DEFEAT"
 			out["n"] = _spinning_top_n(it)
@@ -42040,6 +42055,8 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "Move → then (%s)" % _bb(atk_c, str(live))
 			out["body"] = str(it.get("ability", ""))
+			if fighting and not bool(view.get("can_use", false)) and _magneton_pull_active():
+				out["warn"] = _magneton_move_block_tip()
 		"atk", "atk_flee_keep":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			if _is_arrow_head(it) or str(it.get("card_id", "")) == "arrow_head":
@@ -42346,7 +42363,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["equation"] = "(%s) one direction. %s" % [_bb(gold, "2"), _bb(gold, "Keep")]
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
-				out["warn"] = "Can't — nowhere to move 2."
+				if _magneton_pull_active() and not _magneton_dir_ok(1) and not _magneton_dir_ok(-1):
+					out["warn"] = _magneton_move_block_tip()
+				else:
+					out["warn"] = "Can't — nowhere to move 2."
 		"exhaustion":
 			out["value"] = _value_bb("Move", "1", gold)
 			out["equation"] = "(%s). %s. %s" % [_bb(gold, "1 Move"), _bb(hp_c, "Lose 2 HP"), _bb(gold, "Keep")]
@@ -45719,6 +45739,10 @@ func _can_move(dir: int) -> bool:
 	var dest: int = _live_neighbor_seat(facing_index, dir)
 	if dest < 0:
 		return false
+	## Magnanimous: while an alive unsilenced Magneton is on the wheel, Move
+	## must go towards at least one of them (union of shortest-path directions).
+	if not _magneton_dir_ok(dir):
+		return false
 	if in_tutorial and not _tut_free:
 		if tut == null or tut.wait != "move":
 			return false
@@ -45729,6 +45753,65 @@ func _can_move(dir: int) -> bool:
 		elif str(wheel[dest].get("card_id", "")) != fid:
 			return false
 	return true
+
+
+## Seats of alive, unsilenced Magnetons currently pulling Moves.
+func _magneton_active_seats() -> Array[int]:
+	var out: Array[int] = []
+	for i in wheel.size():
+		var s: Dictionary = wheel[i]
+		if str(s.get("card_id", "")) != "magneton":
+			continue
+		if int(s.get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(s):
+			continue
+		out.append(i)
+	return out
+
+
+func _wheel_circle_dist(a: int, b: int) -> int:
+	var n: int = wheel.size()
+	if n <= 0:
+		return 0
+	var d: int = absi(a - b) % n
+	return mini(d, n - d)
+
+
+## True when stepping `dir` (+1 left / −1 right) is towards Magneton at `seat`
+## — on a shortest circular path. Already facing (dist 0): never towards.
+func _magneton_dir_towards_seat(from: int, seat: int, dir: int) -> bool:
+	var n: int = wheel.size()
+	if n <= 0 or from < 0 or seat < 0 or from >= n or seat >= n:
+		return false
+	if _wheel_circle_dist(from, seat) == 0:
+		return false
+	var cw: int = (seat - from + n) % n
+	var ccw: int = (from - seat + n) % n
+	if dir > 0:
+		return cw <= ccw
+	return ccw <= cw
+
+
+## No active Magneton → all directions OK. Else dir must be towards ≥1 of them.
+func _magneton_dir_ok(dir: int) -> bool:
+	var seats: Array[int] = _magneton_active_seats()
+	if seats.is_empty():
+		return true
+	if facing_index < 0 or facing_index >= wheel.size():
+		return true
+	for seat in seats:
+		if _magneton_dir_towards_seat(facing_index, seat, dir):
+			return true
+	return false
+
+
+func _magneton_pull_active() -> bool:
+	return not _magneton_active_seats().is_empty()
+
+
+func _magneton_move_block_tip() -> String:
+	return "Magnanimous: must Move towards Magneton"
 
 
 func _sync_move_ui() -> void:
@@ -45747,26 +45830,38 @@ func _sync_move_ui() -> void:
 		return
 	var tut_move: bool = in_tutorial and _tut_moves_on and tut != null and tut.wait == "move"
 	var tut_free_moves: bool = in_tutorial and _tut_free
+	var mag_pull: bool = _magneton_pull_active()
+	var mag_tip: String = _magneton_move_block_tip()
+	## Left arrow presses `_try_move(1)`; right presses `_try_move(-1)` (see move_arrow.move_dir).
+	## Keep disabled checks on those same dirs so Magnanimous / tutorial never soft-lock.
 	if show_arrows and btn_move_left:
 		if tut_free_moves:
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
 		elif tut_move:
 			## Only the arrow that reaches the forced seat is live (fixes Move soft-lock).
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
 		elif in_tutorial and _tut_moves_on and not _tut_free:
 			btn_move_left.disabled = true
 		else:
-			btn_move_left.disabled = not _can_move(-1)
+			btn_move_left.disabled = not _can_move(1)
+		if mag_pull and not _magneton_dir_ok(1) and moves_left > 0 and _moves_window_open():
+			btn_move_left.tooltip_text = mag_tip
+		else:
+			btn_move_left.tooltip_text = PLAYER_COPY.text("combat.move_left", "◀ Move")
 		btn_move_left.queue_redraw()
 	if show_arrows and btn_move_right:
 		if tut_free_moves:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
 		elif tut_move:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
 		elif in_tutorial and _tut_moves_on and not _tut_free:
 			btn_move_right.disabled = true
 		else:
-			btn_move_right.disabled = not _can_move(1)
+			btn_move_right.disabled = not _can_move(-1)
+		if mag_pull and not _magneton_dir_ok(-1) and moves_left > 0 and _moves_window_open():
+			btn_move_right.tooltip_text = mag_tip
+		else:
+			btn_move_right.tooltip_text = PLAYER_COPY.text("combat.move_right", "Move ▶")
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
 	if wheel_view and wheel_view.has_method("set_moves"):
@@ -46187,6 +46282,9 @@ func _try_move(dir: int) -> void:
 ## Two living seats in one direction. Does not look at Moves.
 func _jar_two_ok(dir: int) -> bool:
 	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	## Magnanimous also gates Move items that pick a direction (Swift Sneaks).
+	if not _magneton_dir_ok(dir):
 		return false
 	var first: int = _live_neighbor_seat(facing_index, dir)
 	if first < 0:
