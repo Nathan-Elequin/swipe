@@ -382,6 +382,7 @@ const MONSTER_SPECIAL := {
 	"blood_diamond": {"id": "uncut_gems"},
 	"brainiac": {"id": "countdown"},
 	"pincushion": {"id": "stick_up"},
+	"powder_keg": {"id": "short_fuse"},
 	"cleric": {"id": "insure"},
 	"martyr": {"id": "noble_death"},
 	"prism": {"id": "refract"},
@@ -622,6 +623,10 @@ var hypno_stage
 var hypno_box
 var _watch_thorns_seat: int = -1
 var _watch_skip_thorns: bool = false
+## Powder Keg Short Fuse: nest depth, blast count (cut-in speed), skip self re-entry.
+var _powder_keg_fuse_nest: int = 0
+var _powder_keg_fuse_blasts: int = 0
+var _powder_keg_fuse_skip: bool = false
 ## Goblin Queen Riot: lethal monster-on-monster hits transform instead of Defeat.
 var _goblin_riot_active: bool = false
 ## Riot glaive / lunge playback (80% faster). Separate from the transform flag.
@@ -1536,6 +1541,7 @@ func _load_textures() -> void:
 		"bounty_hunter": _tex("res://assets/dungeon/extra/bounty_hunter.png"),
 		"brainiac": _tex("res://assets/dungeon/extra/brainiac.png"),
 		"pincushion": _tex("res://assets/dungeon/extra/pincushion.png"),
+		"powder_keg": _tex("res://assets/dungeon/extra/powder_keg.png"),
 	}
 	tex_by_item = {
 		"shield": tex_shield,
@@ -17756,6 +17762,9 @@ func _capture_run() -> Dictionary:
 		"rng_state": rng.state,
 		"watch_thorns_seat": _watch_thorns_seat,
 		"watch_skip_thorns": _watch_skip_thorns,
+		"powder_keg_fuse_nest": _powder_keg_fuse_nest,
+		"powder_keg_fuse_blasts": _powder_keg_fuse_blasts,
+		"powder_keg_fuse_skip": _powder_keg_fuse_skip,
 		"defer_slay": _defer_slay,
 		"pending_item_flee": _pending_item_flee,
 		"pending_scaredcrow_flee": _pending_scaredcrow_flee,
@@ -18190,6 +18199,9 @@ func _restore_run(snap: Dictionary) -> void:
 	rng.state = snap.get("rng_state", rng.state)
 	_watch_thorns_seat = int(snap.get("watch_thorns_seat", -1))
 	_watch_skip_thorns = bool(snap.get("watch_skip_thorns", false))
+	_powder_keg_fuse_nest = int(snap.get("powder_keg_fuse_nest", 0))
+	_powder_keg_fuse_blasts = int(snap.get("powder_keg_fuse_blasts", 0))
+	_powder_keg_fuse_skip = bool(snap.get("powder_keg_fuse_skip", false))
 	_defer_slay = int(snap.get("defer_slay", 0))
 	_pending_item_flee = bool(snap.get("pending_item_flee", false))
 	_pending_scaredcrow_flee = bool(snap.get("pending_scaredcrow_flee", false))
@@ -34211,6 +34223,16 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			await _announce_slice(index, _hub_hp_pos())
 			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
+	## Powder Keg Short Fuse: Attack damage (>0 HP loss) including lethal. Defeat / chip skip this path.
+	if (
+		str(m.get("card_id", "")) == "powder_keg"
+		and not _powder_keg_fuse_skip
+		and not _is_silenced(m)
+		and before_hp > 0
+		and before_hp > int(m.get("hp", 0))
+	):
+		if await _powder_keg_short_fuse(index):
+			return true
 	if before_hp > int(m["hp"]):
 		await _glass_asp_after_hp_loss(index, before_hp)
 		if await _martyr_after_hp_loss(index, before_hp, int(m["hp"])):
@@ -34220,6 +34242,64 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	if await _check_winded(index):
 		return true
 	return false
+
+
+## Powder Keg Short Fuse: one blast per Attack-damage event, then self-chain until
+## the keg was already at 0 HP before the self hit. Neighbor Powder Kegs chain via
+## their own `_deal_atk_at` hook. Defeat / Silence never enter here.
+func _powder_keg_short_fuse(index: int) -> bool:
+	_powder_keg_fuse_nest += 1
+	var player_died := false
+	while not player_died:
+		if index < 0 or index >= wheel.size():
+			break
+		var m: Dictionary = wheel[index]
+		if str(m.get("card_id", "")) != "powder_keg":
+			break
+		if _is_silenced(m):
+			break
+		_powder_keg_fuse_blasts += 1
+		var depth: int = _powder_keg_fuse_blasts
+		## Accelerate repeat cut-ins when the fuse chains.
+		var dur_scale: float = maxf(0.22, pow(0.65, float(depth - 1)))
+		_sfx_ability("powder_keg")
+		await _announce_slice(index, _hub_hp_pos(), depth > 1, true, dur_scale)
+		## Neighbors first (full Attack path so Neighbor Powder Kegs can chain).
+		for ni in _neighbors_of(index):
+			if ni < 0 or ni >= wheel.size():
+				continue
+			if int(wheel[ni].get("hp", 0)) <= 0:
+				continue
+			if await _deal_atk_at(ni, 1, false, false, true):
+				player_died = true
+				break
+		if player_died:
+			break
+		if index < 0 or index >= wheel.size():
+			break
+		## Self 1 Attack damage. Skip auto Short Fuse re-entry; this loop continues instead.
+		var before_self: int = int(wheel[index].get("hp", 0))
+		_powder_keg_fuse_skip = true
+		if await _deal_atk_at(index, 1, false, false, true):
+			_powder_keg_fuse_skip = false
+			player_died = true
+			break
+		_powder_keg_fuse_skip = false
+		if index >= 0 and index < wheel.size():
+			m = wheel[index]
+		if await _player_take_atk(1, DEFEAT_RECAP.by_monster(_recap_monster(m))):
+			player_died = true
+			break
+		## Self-damage that hit a still-living keg (including lethal 1→0) chains again.
+		## Already-dead (before_self == 0) stops the chain.
+		if before_self <= 0:
+			break
+	_powder_keg_fuse_nest = maxi(0, _powder_keg_fuse_nest - 1)
+	if _powder_keg_fuse_nest <= 0:
+		_powder_keg_fuse_nest = 0
+		_powder_keg_fuse_blasts = 0
+		_powder_keg_fuse_skip = false
+	return player_died
 
 
 func _sandbag_would_kill() -> bool:
@@ -37016,6 +37096,9 @@ func _hide_hypno() -> void:
 	_watch_portrait = -1
 	_watch_thorns_seat = -1
 	_watch_skip_thorns = false
+	_powder_keg_fuse_nest = 0
+	_powder_keg_fuse_blasts = 0
+	_powder_keg_fuse_skip = false
 	if hypno_stage:
 		hypno_stage.hide_stage()
 	if hypno_box:
