@@ -4,7 +4,7 @@ status: open
 priority: high
 branch: cursor/compact-choice-tray-e2af
 tip_sha: f05f4e1da
-pr: pending
+pr: 940
 created: 2026-12-25T01:00:00Z
 updated: 2026-12-25T01:30:00Z
 created_by: cursor-cloud
