@@ -3,7 +3,7 @@ id: REQ-20261224-net-choice-tray
 status: open
 priority: high
 branch: cursor/compact-choice-tray-e2af
-tip_sha: pending
+tip_sha: f05f4e1da
 pr: pending
 created: 2026-12-25T01:00:00Z
 updated: 2026-12-25T01:30:00Z
