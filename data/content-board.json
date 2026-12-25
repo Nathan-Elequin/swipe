@@ -7400,7 +7400,7 @@
 			"log_hint": "Each Spin: +1 Poison to you and every monster",
 			"mode_pool": "all",
 			"name": "Plague Doctor",
-			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. ATK 1.",
+			"notes": "SP-30. Pool 4 T2. Every Spin +1 you and every living monster including me. Each copy. Freeze gone. Attack 1.",
 			"ops": {},
 			"pool": 4,
 			"priority": 3,
