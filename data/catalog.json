@@ -10321,7 +10321,7 @@
 			"call_name": "Cat's Eye",
 			"card_color": "",
 			"count": 1,
-			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Atk or Blk: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
+			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Attack or Block: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"exceptions": "Bucket 8. Cat with celestial sparkles and a wizard hat. In-place morph. Chakram Atk/Blk pool. Unique cat's-eye marble sprite.",
 			"explainer": "When you Spin me: 1 Atk or Blk Item becomes a Marble with that number",
 			"flags": {
@@ -10329,7 +10329,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Atk or Blk: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
+			"flow": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Attack or Block: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"hp": {
 				"base": 3
 			},
