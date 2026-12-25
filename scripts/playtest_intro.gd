@@ -1,6 +1,10 @@
 extends ColorRect
 ## First-open playtest talk. Nib's face, Nathan's name. Skip, Back, click anywhere.
 ## Title beats: living-trophy SubViewport preview (preview_mode) over intro_frame still.
+## Visual Picker Option A (locked Dec 24 2026): Wide Hearthside Dialogue Banner —
+## dark-oak + gilt/brass frame, linen strip across the lower vista, portrait left
+## facing the dialogue, Nunito body / Crimson Pro speaker accent. Progression,
+## copy, skip/advance, save flags, and cabin handoff are unchanged.
 
 signal finished
 signal skipped
@@ -8,12 +12,12 @@ signal wants_f2(on: bool)
 signal wants_fab(on: bool)
 
 const COPY := preload("res://scripts/player_copy.gd")
-const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")
+const HEARTH := preload("res://scripts/ui/hearthside_chrome.gd")
 const TITLE_SCENE := preload("res://scenes/ui/title_screen.tscn")
 const INTRO_FRAME := preload("res://assets/ui/title/intro/intro_frame.png")
 
-## Wave 1 Batch 4: ~2× landscape talk box with room for a larger Nib bust.
-const TALK_W := 980.0
+## Option A: wide lower banner (hearthside_chrome). Legacy TALK_W kept as alias for selftests.
+const TALK_W := HEARTH.BANNER_W
 const EDGE := 16.0
 const GAP := 20.0
 ## Framed still — design/visual/SCREEN-title.md §5.
@@ -33,7 +37,10 @@ var _arm: float = 0.0
 var _frames: Array = []
 var _fi: float = 0.0
 var _talk: PanelContainer
+## Inner linen dialogue strip (oak frame wraps this).
+var _linen: PanelContainer
 var _face: TextureRect
+var _portrait_well: PanelContainer
 var _name
 var _body
 var _go: Button
@@ -63,7 +70,7 @@ func setup(art, p_sfx = null, fab: Control = null, send_btn: Control = null) -> 
 	_bold_re = RegEx.new()
 	_bold_re.compile("\\*\\*(.+?)\\*\\*")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	color = Color("100e0c")
+	color = HEARTH.GROUND
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 135
@@ -212,69 +219,54 @@ func _process(delta: float) -> void:
 
 
 func _place_talk() -> void:
+	## Option A: wide hearthside banner docked across the lower vista.
 	var vp: Vector2 = get_viewport_rect().size
+	var banner := HEARTH.banner_rect(vp)
 	_talk.reset_size()
 	var ts: Vector2 = _talk.get_combined_minimum_size()
-	ts.x = maxf(ts.x, TALK_W)
-	## Keep a landscape feel: prefer a shorter, wider box.
-	ts.y = maxf(ts.y, 220.0)
+	ts.x = maxf(ts.x, banner.size.x)
+	ts.y = maxf(ts.y, HEARTH.BANNER_H)
+	## Cap height so the banner stays a strip, not a full modal card.
+	ts.y = minf(ts.y, maxf(HEARTH.BANNER_H, vp.y * 0.36))
 	_talk.size = ts
 	var tag: String = _tag()
+	var pos := Vector2(
+		clampf(banner.position.x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
+		clampf(banner.position.y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
+	)
 	if _panel.visible and tag == "title":
-		## Preview + caption left; dialog right when both fit. Never cover the caption.
+		## Title preview sits above the lower banner — never side-by-side overlap.
 		_panel.reset_size()
 		var ms: Vector2 = _panel.get_combined_minimum_size()
 		if ms.x < 8.0:
 			ms = _panel.size
 		_panel.size = ms
-		var left_x: float = EDGE + 8.0
-		var side_fit: bool = left_x + ms.x + GAP + ts.x <= vp.x - EDGE
-		if side_fit:
-			var mid_y: float = (vp.y - ms.y) * 0.5
-			_panel.position = Vector2(left_x, clampf(mid_y, EDGE, maxf(EDGE, vp.y - ms.y - EDGE)))
-			var right_x: float = left_x + ms.x + GAP
-			var talk_y: float = (vp.y - ts.y) * 0.5
-			_talk.global_position = Vector2(
-				clampf(right_x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
-				clampf(talk_y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
-			)
-		else:
-			## Stack: preview+caption on top, talk under it, both fully on screen.
-			var total_h: float = ms.y + GAP + ts.y
-			var top_y: float = clampf(
-				(vp.y - total_h) * 0.5,
-				EDGE,
-				maxf(EDGE, vp.y - total_h - EDGE)
-			)
-			_panel.position = Vector2(left_x, top_y)
-			_talk.global_position = Vector2(
-				clampf((vp.x - ts.x) * 0.5, EDGE, maxf(EDGE, vp.x - ts.x - EDGE)),
-				top_y + ms.y + GAP
-			)
-		## Last guard: if anything still overlaps the framed preview+caption, shove talk clear.
+		var left_x: float = clampf((vp.x - ms.x) * 0.5, EDGE, maxf(EDGE, vp.x - ms.x - EDGE))
+		var above_banner: float = pos.y - GAP - ms.y
+		var top_y: float = clampf(above_banner, EDGE, maxf(EDGE, vp.y - ms.y - EDGE))
+		## Prefer a little air under the top edge when the stack is short.
+		if above_banner > EDGE + 24.0:
+			top_y = clampf(EDGE + 36.0, EDGE, above_banner)
+		_panel.position = Vector2(left_x, top_y)
+		## Last guard: if preview still intersects the banner, shove preview up.
 		var panel_r := Rect2(_panel.global_position, _panel.size).grow(4.0)
-		var talk_r := Rect2(_talk.global_position, _talk.size)
+		var talk_r := Rect2(pos, ts)
 		if panel_r.intersects(talk_r):
-			var clear_y: float = panel_r.end.y + GAP
-			if clear_y + ts.y <= vp.y - EDGE:
-				_talk.global_position.y = clear_y
-			else:
-				_panel.position.y = EDGE
-				_talk.global_position.y = minf(EDGE + ms.y + GAP, maxf(EDGE, vp.y - ts.y - EDGE))
+			_panel.position.y = EDGE
+			pos.y = minf(EDGE + ms.y + GAP, maxf(EDGE, vp.y - ts.y - EDGE))
+		_talk.global_position = pos
 		return
-	var pos := Vector2((vp.x - ts.x) * 0.5, (vp.y - ts.y) * 0.5)
 	var block := Rect2()
 	if tag == "send" and _pin_panel != null and is_instance_valid(_pin_panel) and _pin_panel.is_visible_in_tree():
 		block = _pin_panel.get_global_rect()
 	elif tag == "fab" and _pin_fab != null and is_instance_valid(_pin_fab) and _pin_fab.is_visible_in_tree():
-		var centered := Rect2(pos, ts)
 		var fab_r: Rect2 = _pin_fab.get_global_rect()
-		if centered.grow(GAP).intersects(fab_r):
+		if Rect2(pos, ts).grow(GAP).intersects(fab_r):
 			block = fab_r
 	if block.size.x > 4.0:
 		pos = _highest_free(ts, vp, block.grow(GAP))
-	pos.x = clampf(pos.x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE))
-	pos.y = clampf(pos.y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
+		pos.x = clampf(pos.x, EDGE, maxf(EDGE, vp.x - ts.x - EDGE))
+		pos.y = clampf(pos.y, EDGE, maxf(EDGE, vp.y - ts.y - EDGE))
 	_talk.global_position = pos
 
 
@@ -442,7 +434,8 @@ func _build_title_panel() -> void:
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_caption.custom_minimum_size = Vector2(FRAME_W, 0)
-	_caption.add_theme_font_size_override("font_size", 22)
+	const GameFonts := preload("res://scripts/ui/game_fonts.gd")
+	GameFonts.dress_body(_caption, 22, true)
 	_caption.add_theme_color_override("font_color", Color("f4ede3"))
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.text = COPY.text("intro.preview.caption", "Your progress, right on the title screen.")
@@ -492,74 +485,96 @@ func _build_arrow() -> void:
 
 
 func _build_talk() -> void:
+	## Option A — Wide Hearthside Dialogue Banner: oak+gilt outer, linen inner,
+	## portrait well left (Nib faces right toward the text), dialogue + buttons right.
 	_talk = PanelContainer.new()
+	_talk.name = "HearthsideBanner"
 	_talk.mouse_filter = Control.MOUSE_FILTER_STOP
-	_talk.custom_minimum_size = Vector2(TALK_W, 220)
+	_talk.custom_minimum_size = Vector2(HEARTH.BANNER_W, HEARTH.BANNER_H)
 	_talk.top_level = true
 	_talk.z_index = 150
 	_talk.gui_input.connect(_on_talk_gui)
-	## Polish: Nib's intro talk box uses the cabin speech box (dialog_box_9) with ink text.
-	var sb := PARCHMENT.paper_style()
-	sb.content_margin_left = 48
-	sb.content_margin_right = 48
-	sb.content_margin_top = 36
-	sb.content_margin_bottom = 36
-	_talk.add_theme_stylebox_override("panel", sb)
+	_talk.add_theme_stylebox_override("panel", HEARTH.banner_style())
 	_talk.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_talk)
-	var wrap := VBoxContainer.new()
-	wrap.add_theme_constant_override("separation", 14)
-	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_talk.add_child(wrap)
+
+	_linen = PanelContainer.new()
+	_linen.name = "LinenStrip"
+	_linen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_linen.add_theme_stylebox_override("panel", HEARTH.linen_style())
+	_linen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_linen.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_talk.add_child(_linen)
+
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
+	row.name = "BannerRow"
+	row.add_theme_constant_override("separation", 22)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_linen.add_child(row)
+
+	_portrait_well = PanelContainer.new()
+	_portrait_well.name = "PortraitWell"
+	_portrait_well.custom_minimum_size = HEARTH.PORTRAIT_WELL
+	_portrait_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait_well.add_theme_stylebox_override("panel", HEARTH.portrait_well_style())
+	row.add_child(_portrait_well)
+
 	_face = TextureRect.new()
-	## Larger Nib bust on the left (Batch 4 B1-11).
-	_face.custom_minimum_size = Vector2(148, 220)
+	_face.name = "NibPortrait"
+	_face.custom_minimum_size = HEARTH.PORTRAIT_FACE
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_face.texture_filter = TEXTURE_FILTER_NEAREST
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## CRITICAL: Nib's art faces left by default — flip so he looks right at the dialogue.
+	_face.flip_h = true
 	if not _frames.is_empty():
 		_face.texture = _frames[0]
-	row.add_child(_face)
+	_portrait_well.add_child(_face)
+
 	var col := VBoxContainer.new()
+	col.name = "DialogueCol"
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
+
 	_name = FitLabelBox.make()
+	_name.name = "SpeakerName"
 	_name.show_frame = false
 	_name.padding = 0
-	_name.max_font_size = 28
+	_name.max_font_size = HEARTH.SPEAKER_FONT_PX
 	_name.min_font_size = 18
-	_name.font_color = Color("6e4a12")
-	_name.custom_minimum_size = Vector2(520, 34)
+	_name.font_color = HEARTH.SPEAKER_INK
+	_name.custom_minimum_size = Vector2(640, 36)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Crimson Pro Bold speaker accent only (Nunito everywhere else).
+	HEARTH.dress_speaker(_name, HEARTH.SPEAKER_FONT_PX)
 	col.add_child(_name)
+
 	_body = RichTextLabel.new()
+	_body.name = "DialogueBody"
 	_body.bbcode_enabled = true
 	_body.fit_content = true
 	_body.scroll_active = false
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.add_theme_color_override("default_color", Color("3a2414"))
-	## Wave 2: fill the Nathan box with larger, crisp type (Nearest texture filter on the panel).
-	_body.add_theme_font_size_override("normal_font_size", 28)
-	_body.add_theme_font_size_override("bold_font_size", 28)
-	_body.add_theme_constant_override("outline_size", 0)
-	_body.custom_minimum_size = Vector2(620, 140)
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.custom_minimum_size = Vector2(900, 110)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	HEARTH.dress_body(_body, HEARTH.BODY_FONT_PX)
 	col.add_child(_body)
+
 	var btns := HBoxContainer.new()
+	btns.name = "BannerButtons"
 	btns.alignment = BoxContainer.ALIGNMENT_END
 	btns.add_theme_constant_override("separation", 16)
-	wrap.add_child(btns)
+	col.add_child(btns)
 	_skip = _talk_btn(COPY.text("tutorial.skip", "Skip"), func() -> void: skipped.emit())
 	_back = _talk_btn(COPY.text("playtest.intro.back", "Back"), func() -> void: _back_step())
 	_go = _talk_btn(COPY.text("tutorial.next", "Next"), func() -> void: _advance())
-	_go.custom_minimum_size = Vector2(168, 60)
 	btns.add_child(_skip)
 	btns.add_child(_back)
 	btns.add_child(_go)
@@ -568,42 +583,11 @@ func _build_talk() -> void:
 func _talk_btn(label: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(168, 60)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 24)
-	b.add_theme_color_override("font_color", Color("1c120c"))
-	## The game theme turns button words white on hover. On this cream button that hid the
-	## label under the mouse, so every state keeps the same dark ink.
-	for key in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(key, Color("1c120c"))
-	## Wave 2: larger Skip/Next with a clear hover response.
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var flat := StyleBoxFlat.new()
-		flat.bg_color = Color("f0e6d8") if state != "pressed" else Color("e2d4bc")
-		flat.border_color = Color("6e4a12")
-		flat.set_border_width_all(2)
-		flat.set_corner_radius_all(6)
-		flat.content_margin_left = 22
-		flat.content_margin_right = 22
-		flat.content_margin_top = 12
-		flat.content_margin_bottom = 12
-		flat.shadow_color = Color(0.06, 0.04, 0.03, 0.28)
-		flat.shadow_size = 2
-		flat.shadow_offset = Vector2(0, 2)
-		if state == "hover":
-			flat.bg_color = Color("fff6e8")
-			flat.border_color = Color("c49a3c")
-			flat.border_width_left = 3
-			flat.border_width_right = 3
-			flat.border_width_top = 3
-			flat.border_width_bottom = 3
-			flat.shadow_size = 4
-			flat.shadow_offset = Vector2(0, 3)
-		b.add_theme_stylebox_override(state, flat)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.custom_minimum_size = HEARTH.BTN_SIZE
+	HEARTH.dress_banner_button(b, HEARTH.BTN_FONT_PX)
 	b.mouse_entered.connect(func() -> void:
 		b.pivot_offset = b.size * 0.5
-		b.scale = Vector2(1.06, 1.06)
+		b.scale = Vector2(1.04, 1.04)
 	)
 	b.mouse_exited.connect(func() -> void:
 		b.scale = Vector2.ONE
