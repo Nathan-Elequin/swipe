@@ -535,6 +535,31 @@ func _init() -> void:
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_plague_doctor_on_spin")
 	) or failed
 
+	## Nebula — On Spin Silence + Swap after Poison/Hex/Boulder, before enemy on-Spin.
+	failed = _check(failed, "runtime_has_nebula", _runtime_has_item("nebula")) or failed
+	failed = _check(
+		failed,
+		"nebula_ops_kind",
+		_catalog_item_ops_kind("nebula", "nebula")
+	) or failed
+	failed = _check(
+		failed,
+		"nebula_ability_silence_swap",
+		_catalog_item_ability_contains("nebula", "Silence")
+		and _catalog_item_ability_contains("nebula", "Swap")
+		and _catalog_item_ability_contains("nebula", "[2]")
+	) or failed
+	failed = _check(
+		failed,
+		"nebula_on_spin_after_boulder_before_asp",
+		_source_has_func("res://scripts/main.gd", "_apply_nebula_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_nebula_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_big_boulder_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_glass_asp_on_spin")
+		and _source_contains("res://scripts/main.gd", "nebula_n")
+		and _source_contains("res://scripts/dungeon_art.gd", '"nebula": "res://assets/dungeon/items/nebula.png"')
+	) or failed
+
 	## 20) Captain's Wheel (id shardplate) — +2 stored Block per Move Left; cash on play.
 	failed = _check(failed, "runtime_has_shardplate", _runtime_has_item("shardplate")) or failed
 	failed = _check(

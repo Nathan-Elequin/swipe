@@ -249,6 +249,7 @@ const ITEM_PNG := {
 	"marble": "res://assets/dungeon/items/marble.png",
 	"cats_eye_marble": "res://assets/dungeon/items/cats_eye_marble.png",
 	"hex": "res://assets/dungeon/items/hex.png",
+	"nebula": "res://assets/dungeon/items/nebula.png",
 	"ale_flagon": "res://assets/dungeon/items/ale_flagon.png",
 	"napalm": "res://assets/dungeon/items/napalm.png",
 	"lucky_nickel": "res://assets/dungeon/items/lucky_nickel.png",
