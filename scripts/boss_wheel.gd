@@ -1239,6 +1239,33 @@ func punch_hub() -> void:
 	tw.tween_property(self, "hub_flash", 0.0, 0.18)
 
 
+## Rubber Vest: elastic squash-and-spring on hub Sprout (attack bounced off the player).
+## release_early: return after the compress snap so resolve overlaps the settle.
+func play_hub_bounce(release_early: bool = true) -> void:
+	hub_sting_kind = "block"
+	hub_sting = 1.0
+	hub_flash = 0.75
+	if JUICE.reduce_motion_on(self):
+		var fade := create_tween()
+		fade.tween_property(self, "hub_flash", 0.0, 0.16)
+		fade.parallel().tween_property(self, "hub_sting", 0.0, 0.16)
+		return
+	play_hero("block")
+	var tw := create_tween()
+	## Compress down into the vest, then spring up and settle.
+	tw.tween_property(self, "hub_nudge", Vector2(0.0, 7.0), 0.055).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "hub_nudge", Vector2(0.0, -9.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "hub_nudge", Vector2.ZERO, 0.14).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var fade2 := create_tween()
+	fade2.tween_property(self, "hub_flash", 0.0, 0.28)
+	fade2.parallel().tween_property(self, "hub_sting", 0.0, 0.28)
+	if release_early:
+		if get_tree() != null:
+			await get_tree().create_timer(0.08).timeout
+		return
+	await _await_bound_tween(tw)
+
+
 ## Small player-hub hit / block tell. Not the faced-slice BLOCKED stamp.
 ## release_early: return after the knock snap so resolve overlaps the settle.
 ## PR-A #34 hurt: hp_shatter + HP number slam-in (hub badge only).

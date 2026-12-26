@@ -254,6 +254,8 @@ func _load_map() -> void:
 			arr = _steel_pan_streams()
 		if arr.is_empty() and str(cue.get("synth", "")) == "homunculus_fuse":
 			arr = _homunculus_fuse_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "rubber_bounce":
+			arr = _rubber_bounce_streams()
 		_cue_streams[str(cue_id)] = arr
 
 
@@ -2313,3 +2315,47 @@ func _make_homunculus_fuse_chirp(hz: float, dur: float = 0.28) -> AudioStream:
 	stream.stereo = false
 	stream.data = data
 	return stream
+
+
+## Rubber Vest bounce: elastic spring-thump + rising boing (CC0 procedural).
+func _rubber_bounce_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [196.0, 220.0, 247.0]:
+		var stream: AudioStream = _make_rubber_bounce(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+## Rubbery deflect: low thump body + fast upward pitch bend (boing).
+func _make_rubber_bounce(hz: float, dur: float = 0.32) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		## Soft attack so the strike is not a click.
+		var attack: float = clampf(t / 0.006, 0.0, 1.0)
+		## Fast decay envelope with a second soft rebound bump.
+		var env: float = exp(-t * 11.0) + 0.35 * exp(-maxf(0.0, t - 0.055) * 16.0)
+		## Pitch springs up quickly (classic cartoon boing).
+		var bend: float = 1.0 + 1.55 * exp(-t * 18.0)
+		var sample: float = sin(TAU * hz * bend * t) * 0.52
+		sample += sin(TAU * hz * 0.5 * bend * t) * 0.28
+		sample += sin(TAU * hz * 2.15 * bend * t) * 0.12
+		## Soft noise body for the rubber thump.
+		var noise: float = (randf() * 2.0 - 1.0) * 0.08 * exp(-t * 40.0)
+		sample = (sample + noise) * attack * env * 0.72
+		sample = clampf(sample, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav

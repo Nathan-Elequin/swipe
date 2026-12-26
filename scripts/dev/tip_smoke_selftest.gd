@@ -259,6 +259,13 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", "var _rubber_vest_due")
 		and _source_func_calls("res://scripts/main.gd", "_unlock_if_fighting", "_grant_rubber_vest_bounce")
 		and _source_func_calls("res://scripts/main.gd", "_grant_rubber_vest_bounce", "_watch_attack")
+		and _source_func_calls("res://scripts/main.gd", "_grant_rubber_vest_bounce", "_play_rubber_vest_bounce_fx")
+		and _source_has_func("res://scripts/main.gd", "_play_rubber_vest_bounce_fx")
+		and _source_contains("res://scripts/main.gd", "item.bounce.rubber_vest")
+		and _source_contains("res://scripts/audio_fx.gd", "rubber_bounce")
+		and _source_contains("res://data/sfx-map.json", "item.bounce.rubber_vest")
+		and _source_has_func("res://scripts/boss_wheel.gd", "play_hub_bounce")
+		and _source_has_func("res://scripts/combat_stage.gd", "play_bounce_deflect")
 		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/rubber_vest_selftest.gd")')
 	) or failed
 	failed = _check(
