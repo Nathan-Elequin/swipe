@@ -4,7 +4,7 @@ status: open
 priority: high
 branch: cursor/godhome-credits-hall-293a
 base: playtest/latest
-tip_sha: c12cf6a2c
+tip_sha: cb88c3cec
 created: 2026-12-26T04:30:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
