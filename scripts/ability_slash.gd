@@ -22,8 +22,8 @@ const VIEW_H := 1040.0
 const SNAP_MS := 120.0
 const FRAME_MS := 70.0
 const HOLD_MS := 120.0
-## Damsel rework: linger on clutch (f3) + warning finger-point (f4) so the peak
-## pose is still up when `_damsel_resolve` fires neighbor link lines.
+## Damsel 9-frame slash: after the gasp→mouth-cover sequence, hold the final
+## shock-clutch settle so `_damsel_resolve` neighbor link lines still read.
 const DAMSEL_HOLD_MS := 220.0
 ## Dropped during combat (Feel pass A). Kept as 0 so first-cutin no longer pads.
 const FIRST_HOLD_BONUS_MS := 0.0
@@ -469,19 +469,16 @@ func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
 	return maxf(0.025, sec * maxf(0.0, dur_scale))
 
 
-## Per-frame slash portrait dwell (ms). Default is FRAME_MS; Damsel lingers on
-## the earnest clutch + warning finger-point (f3/f4) that telegraphs her links.
+## Per-frame slash portrait dwell (ms). Default is FRAME_MS; Damsel's 9-frame
+## gasp-to-mouth-cover sequence (right hand clenching over chest, left hand
+## covering mouth in shock — no pointing) runs f0–f7 smooth, then f8 settles.
 func _slash_frame_ms(frame_i: int) -> float:
 	if card_id != "damsel_in_distress":
 		return FRAME_MS
 	match frame_i:
-		0, 1:
+		0, 1, 2, 3, 4, 5, 6, 7:
 			return 50.0
-		2:
-			return 60.0
-		3:
-			return 130.0
-		4:
+		8:
 			return 160.0
 		_:
 			return FRAME_MS
