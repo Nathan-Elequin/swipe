@@ -19543,7 +19543,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var blight_uid: int = int(it.get("uid", -1))
 			var blight_face: int = facing_index
 			_log("on_item_use", str(it["name"]))
-			_add_monster_poison(blight_face, blight_n)
+			var blight_from: Vector2 = _item_card_global(blight_uid)
+			_add_monster_poison(blight_face, blight_n, false, blight_from)
 			_log(
 				"on_item_use",
 				"poisoned %s (+%s → %s)" % [
@@ -19552,8 +19553,6 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					_poison_of(wheel[blight_face]),
 				]
 			)
-			if sfx:
-				sfx.play_event(&"status.poison")
 			it["spent"] = true
 			it["keep_after"] = true
 			var next_blight: int = maxi(0, blight_n - 2)
@@ -21136,8 +21135,8 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 		"on_resolve",
 		"poisoned %s (+4 → %s) + Lifelink" % [m.get("name", "?"), _poison_of(m)]
 	)
-	if sfx:
-		sfx.play_event(&"status.poison")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_apply")
 		sfx.play("confirm", -4.0, 0.88)
 	it["spent"] = true
 	await _count_item_use()
@@ -21346,7 +21345,8 @@ func _apply_venom_veins_on_spin() -> void:
 			return
 		var seat: int = int(seats[rng.randi_range(0, seats.size() - 1)])
 		await _play_venom_veins_slash(it, missing)
-		_add_monster_poison(seat, missing)
+		var vv_from: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		_add_monster_poison(seat, missing, false, vv_from)
 		_log("on_spin", "Venom Veins → Poison +%d" % missing)
 
 
@@ -21364,6 +21364,8 @@ func _play_venom_veins_slash(it: Dictionary, missing: int) -> void:
 	var title: String = str(it.get("name", "Venom Veins")).strip_edges()
 	if title == "":
 		title = "Venom Veins"
+	## Mute slash oneshot — Poison apply SFX fires from `_add_monster_poison` so
+	## headless/qa (no slash) and F5 both hear `status.poison_apply`.
 	await ability_slash.play({
 		"title": title,
 		"call": "",
@@ -21372,6 +21374,7 @@ func _play_venom_veins_slash(it: Dictionary, missing: int) -> void:
 		"is_item": true,
 		"card_id": "venom_veins",
 		"release_early": true,
+		"mute_snap_sfx": true,
 	})
 
 
@@ -22810,8 +22813,8 @@ func _love_heart_blossom() -> void:
 	heart.global_position = mid - heart.size * 0.5
 	heart.pivot_offset = heart.size * 0.5
 	heart.scale = Vector2(0.15, 0.15)
-	if sfx:
-		sfx.play_event(&"status.poison")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"heal.gain")
 	var tw := create_tween()
 	tw.tween_property(heart, "scale", Vector2(1.45, 1.45), 0.28).set_trans(Tween.TRANS_BACK)
 	tw.tween_property(heart, "scale", Vector2(1.05, 1.05), 0.18)
@@ -23233,17 +23236,49 @@ func _poison_of(m: Dictionary) -> int:
 	return 5 if bool(m.get("poisoned", false)) else 0
 
 
-func _add_monster_poison(index: int, n: int, quiet_fx: bool = false) -> void:
+func _add_monster_poison(index: int, n: int, quiet_fx: bool = false, from: Vector2 = Vector2.INF) -> void:
 	if index < 0 or index >= wheel.size() or n <= 0:
 		return
 	var m: Dictionary = wheel[index]
-	var amt: int = _poison_of(m) + n
+	var before: int = _poison_of(m)
+	var stacked: bool = before > 0
+	var amt: int = before + n
 	m["poison"] = amt
 	m["poisoned"] = amt > 0
 	wheel[index] = m
-	if not quiet_fx and wheel_view != null and wheel_view.has_method("poison_badge_gain"):
-		wheel_view.poison_badge_gain(index)
+	if not quiet_fx:
+		_present_monster_poison_apply(index, n, stacked, from)
 	_sync_plague_poison()
+
+
+## Travel glob + splat + apply SFX. Fire-and-forget so sync callers stay sync.
+func _present_monster_poison_apply(index: int, n: int, stacked: bool, from: Vector2 = Vector2.INF) -> void:
+	var src: Vector2 = from
+	if src == Vector2.INF or not src.is_finite() or src == Vector2.ZERO:
+		src = _poison_default_from(index)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_apply")
+	if poison_pop != null and poison_pop.has_method("apply_to_slice"):
+		poison_pop.apply_to_slice(src, index, n, stacked)
+	elif wheel_view != null and wheel_view.has_method("poison_badge_gain"):
+		wheel_view.poison_badge_gain(index, stacked)
+
+
+func _poison_default_from(index: int) -> Vector2:
+	## Prefer the pending Mark / item card, then the facing seat, else above the target.
+	var uid: int = int(pending_mark.get("uid", -1))
+	if uid >= 0:
+		var card_at: Vector2 = _item_card_global(uid)
+		if card_at != Vector2.ZERO and card_at.is_finite():
+			return card_at
+	if facing_index >= 0 and facing_index < wheel.size() and facing_index != index:
+		var face_at: Vector2 = _slice_from(facing_index)
+		if face_at != Vector2.ZERO and face_at.is_finite():
+			return face_at
+	var self_at: Vector2 = _slice_from(index)
+	if self_at != Vector2.ZERO and self_at.is_finite():
+		return self_at + Vector2(0, -56)
+	return Vector2(840, 200)
 
 
 func _plague_doctor_indices() -> Array[int]:
@@ -23304,13 +23339,21 @@ func _apply_plague_doctor_on_spin() -> void:
 		var origin: Vector2 = _slice_from(pd)
 		var col: Color = _link_color("time_bomb")
 		var out_step: int = 0
+		var sweep: Array[int] = _plague_doctor_sweep_indices(pd)
+		if poison_pop != null and poison_pop.has_method("spread_wave_await"):
+			var wave_seats: Array = sweep.duplicate()
+			await poison_pop.spread_wave_await(wave_seats, origin)
 		await _radiate_line(origin, _hub_hp_pos(), col, 0.06, false, false, out_step)
 		out_step += 1
-		_gain_player_poison(1)
-		for i in _plague_doctor_sweep_indices(pd):
+		_gain_player_poison(1, origin)
+		for i in sweep:
 			await _radiate_line(origin, _slice_hp_pos(i), col, 0.06, false, false, out_step)
 			out_step += 1
-			_add_monster_poison(i, 1)
+			## Quiet — mist wave already popped seat badges.
+			_add_monster_poison(i, 1, true)
+		## One apply cue for the Outbreak batch (seat adds were quiet).
+		if sfx != null and sfx.has_method("play_event") and not sweep.is_empty():
+			sfx.play_event(&"status.poison_apply")
 		_log("on_spin", "Outbreak  →  you and every monster +1")
 	## The sync can flip poison flags on seats even with no Doctor acting.
 	var poison_before: Array = _plague_poison_sig()
@@ -23425,6 +23468,7 @@ func _use_miasma(it: Dictionary) -> void:
 		return
 	_log("on_item_use", str(it.get("name", "Miasma")))
 	_log("on_resolve", "poison %s all" % n)
+	var mist_targets: Array = []
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
@@ -23434,11 +23478,21 @@ func _use_miasma(it: Dictionary) -> void:
 			continue
 		if int(wheel[i].get("hp", 0)) <= 0:
 			continue
-		_add_monster_poison(i, n)
+		mist_targets.append(i)
+	var mist_origin: Vector2 = _item_card_global(int(it.get("uid", -1)))
+	if mist_origin == Vector2.ZERO or not mist_origin.is_finite():
+		mist_origin = _hub_hp_pos()
+	if poison_pop != null and poison_pop.has_method("spread_wave_await"):
+		await poison_pop.spread_wave_await(mist_targets, mist_origin)
+	elif poison_pop != null and poison_pop.has_method("spread_wave"):
+		poison_pop.spread_wave(mist_targets, mist_origin)
+	for i in mist_targets:
+		## Quiet per-seat FX — the mist wave already pops badges across the wheel.
+		_add_monster_poison(int(i), n, true)
 	_sync_plague_poison()
 	_refresh()
-	if sfx:
-		sfx.play_event(&"status.poison")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_apply")
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
@@ -23448,11 +23502,17 @@ func _use_miasma(it: Dictionary) -> void:
 func _clear_monster_poison(index: int) -> void:
 	if index < 0 or index >= wheel.size():
 		return
+	var had: int = _poison_of(wheel[index])
 	wheel[index]["poison"] = 0
 	wheel[index]["poisoned"] = false
 	wheel[index]["plague_held"] = false
 	if wheel_view != null and wheel_view.has_method("poison_badge_clear"):
 		wheel_view.poison_badge_clear(index)
+	if had > 0:
+		if poison_pop != null and poison_pop.has_method("clear_puff_slice"):
+			poison_pop.clear_puff_slice(index)
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"status.poison_clear")
 	_sync_plague_poison()
 
 
@@ -23610,6 +23670,8 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	if dose <= 0:
 		return false
 	_ticker_push_poison("monster_poison")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_tick")
 	if poison_pop != null and poison_pop.has_method("burst_slice"):
 		await poison_pop.burst_slice(i, dose)
 	if i < 0 or i >= wheel.size() or i != facing_index:
@@ -23642,6 +23704,9 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 			_refresh()
 		if not resolve_death:
 			return true
+		## Toxic death burst right before the normal Defeat poof.
+		if poison_pop != null and poison_pop.has_method("lethal_slice"):
+			await poison_pop.lethal_slice(i)
 		if i == facing_index:
 			await _force_clear_dead_facing()
 		else:
@@ -23666,15 +23731,25 @@ func _flush_poison_sides() -> void:
 	_flushing_poison_sides = false
 
 
-func _gain_player_poison(n: int) -> void:
+func _gain_player_poison(n: int, from: Vector2 = Vector2.INF) -> void:
 	if n <= 0:
 		return
 	player_poison = maxi(0, player_poison) + n
 	_log("on_item_use", "poison %s" % player_poison)
 	_sync_plague_poison()
 	_refresh()
-	if sfx:
-		sfx.play_event(&"status.poison")
+	var src: Vector2 = from
+	if src == Vector2.INF or not src.is_finite() or src == Vector2.ZERO:
+		if facing_index >= 0 and facing_index < wheel.size():
+			src = _slice_from(facing_index)
+		else:
+			src = _player_poison_pos() + Vector2(0, 48)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_apply")
+	if poison_pop != null and poison_pop.has_method("apply_to_hub"):
+		poison_pop.apply_to_hub(src, n)
+	elif wheel_view != null and wheel_view.has_method("hub_poison_badge_gain"):
+		wheel_view.hub_poison_badge_gain(n)
 
 
 func _lose_player_poison(n: int) -> int:
@@ -23688,8 +23763,13 @@ func _lose_player_poison(n: int) -> int:
 	_log("on_resolve", "poison -%s  now %s" % [drop, player_poison])
 	_sync_plague_poison()
 	_refresh()
-	if sfx:
-		sfx.play_event(&"status.poison")
+	if player_poison <= 0:
+		if poison_pop != null and poison_pop.has_method("clear_puff_hub"):
+			poison_pop.clear_puff_hub()
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"status.poison_clear")
+	elif sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_apply")
 	return drop
 
 
@@ -23729,13 +23809,15 @@ func _tick_player_poison() -> bool:
 	_log("hp", "poison -%s  now %s" % [n, hp])
 	_flash_screen(Color("2e4a32"), 0.28)
 	_refresh_hearts()
-	if sfx:
-		sfx.play_event(&"status.poison")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.poison_tick")
 	if hp < before:
 		await _hurt_ogres(before - hp)
 		await _grow_vampires()
 	await _maybe_pacemaker_heal(n if hp < before else 0)
 	if hp <= 0 and not await _try_potion():
+		if poison_pop != null and poison_pop.has_method("lethal_hub"):
+			await poison_pop.lethal_hub()
 		_player_down(false, "poison")
 		return true
 	if hp != before and hp > 0:
@@ -28009,17 +28091,18 @@ func _croc_duster_on_move_step(leave: int) -> void:
 		fired.append(it)
 	if dose <= 0:
 		return
+	## Apply FX + status.poison_apply come from `_add_monster_poison` (never silent).
 	_add_monster_poison(leave, dose)
 	_log("on_item_use", "Croc Duster → Poison +%d" % dose)
-	## Pulse every live copy; one slash + poison SFX for the batch (never silent).
+	## Pulse every live copy; one slash for the batch (SFX already fired above).
 	var first := true
 	for dust in fired:
 		await _play_item_auto_trigger(dust, "Poison +%d" % dose, {
 			"tone": "mint",
 			"slash": first,
 			"ticker": first,
-			"sfx": "status.poison" if first else "",
-			"skip_sfx": not first,
+			"sfx": "",
+			"skip_sfx": true,
 			"scale_pop": first,
 		})
 		first = false
@@ -29760,13 +29843,17 @@ func _apply_fungal_spore_on_spin() -> void:
 		var origin: Vector2 = _slice_from(i)
 		var col: Color = _link_color("cordyceps")
 		var out_step: int = 0
+		if poison_pop != null and poison_pop.has_method("spread_wave_await"):
+			await poison_pop.spread_wave_await(targets, origin)
 		for t_i in targets.size():
 			var dest: int = targets[t_i]
 			if t_i > 0:
 				await _radiate_line(origin, _slice_hp_pos(dest), col, 0.06, false, false, out_step)
 				out_step += 1
-			_add_monster_poison(dest, 1)
+			_add_monster_poison(dest, 1, true)
 	if sprayed:
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"status.poison_apply")
 		_log("on_spin", "Spore Outbreak")
 		_refresh()
 
@@ -39935,13 +40022,12 @@ func _apply_mark_inner(index: int) -> void:
 		return
 	if kind == "mark_poison":
 		var dose: int = _poison_dose(it)
-		_add_monster_poison(index, dose)
+		var flask_from: Vector2 = _item_card_global(int(it.get("uid", -1)))
+		_add_monster_poison(index, dose, false, flask_from)
 		_log("on_item_use", "poisoned %s (+%s → %s)" % [wheel[index].get("name", "?"), dose, _poison_of(wheel[index])])
 		it["spent"] = true
 		await _count_item_use()
 		_toss_item(int(it["uid"]), false)
-		if sfx:
-			sfx.play_event(&"status.poison")
 		_sync_wheel_stats()
 		await _after_item_resolved(it)
 		await _bleed_end()

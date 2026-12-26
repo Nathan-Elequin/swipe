@@ -3567,6 +3567,66 @@
       "max_voices": 1,
       "priority": 2
     },
+    "status.poison_apply": {
+      "files": [
+        "status_poison_apply"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Wet venomous splat on Poison apply (monster or player)."
+    },
+    "status.poison_tick": {
+      "files": [
+        "status_poison_tick"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Acidic sizzle on Poison tick (monster or player)."
+    },
+    "status.poison_clear": {
+      "files": [
+        "status_poison_clear"
+      ],
+      "bus": "SFX",
+      "db": -10,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 1,
+      "priority": 2,
+      "doc": "Soft dissipate puff when Poison clears."
+    },
+    "mon.ability.venom_veins": {
+      "files": [
+        "status_poison_apply"
+      ],
+      "bus": "SFX",
+      "db": -9,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Venom Veins On-Spin slash uses Poison apply stem."
+    },
     "status.decay": {
       "files": [
         "status_poison"
