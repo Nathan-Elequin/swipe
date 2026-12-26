@@ -3,6 +3,8 @@ id: REQ-20261226-cuphead-run-tracker-opt-b
 status: open
 priority: high
 branch: cursor/cuphead-run-tracker-opt-b-29c8
+tip_sha: 5d813c62e
+pr: 989
 created: 2026-12-26T02:45:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
