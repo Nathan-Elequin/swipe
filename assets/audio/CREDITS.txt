@@ -756,3 +756,9 @@ preview_sequence.ogg is a check render only (not a game cue). It is a dry mix of
 
 tut_womp.wav (1.03 s, -6 dBFS peak)
     <- Original two-note 'womp womp' sad horn, made from scratch by tools/audio/make_tut_womp.py (no samples) - CC0 1.0
+
+mon_magneton_pull_loop.ogg (1.90 s, -8.8 dBFS peak)
+    <- Original soft magnetic pull bed, two swells per loop, made from scratch by tools/audio/make_magneton_sfx.py (no samples) - CC0 1.0
+
+mon_magneton_resist.ogg (0.82 s, -6.5 dBFS peak)
+    <- Original magnetic strain-and-twang, made from scratch by tools/audio/make_magneton_sfx.py (no samples) - CC0 1.0

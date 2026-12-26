@@ -27,6 +27,15 @@ var _breath_t: float = 0.0
 var _head_nudge: float = 0.0
 var _press_squash: float = 0.0
 var _hover_emit_on: bool = false
+## Magneton (Magnanimous): main sets this while a Magneton that is not Silenced is
+## on the wheel. A live arrow then warbles, as if tugged; a greyed one stays still.
+var magnet_pull: bool = false
+## Ripple height in pixels and how fast it runs along the shaft.
+const MAGNET_WARBLE_PX := 2.6
+const MAGNET_WARBLE_HZ := 1.05
+## The pointer is inside the arrow, greyed out or not (is_hovered cannot be faked
+## in a headless self-test; this can).
+var _pointer_in: bool = false
 var _boot_tex: Texture2D
 
 
@@ -54,7 +63,34 @@ func move_dir() -> int:
 	return 1 if pointing < 0 else -1
 
 
+## Pointer over the arrow, even while it is greyed out. main reads this to tell
+## when the player is leaning on a Move that Magneton blocks.
+func pointer_over() -> bool:
+	return _pointer_in and visible
+
+
+## The magnetic warble is showing: an active Magneton, a legal arrow, motion allowed.
+func magnet_warble_on() -> bool:
+	if not magnet_pull or disabled or not visible:
+		return false
+	return not preload("res://scripts/fx/juice_combat.gd").reduce_motion_on(self)
+
+
+## Sideways (radial) push on each shaft point at time `t`: a ripple that runs from
+## tail to head, pinned at the tail so the arrow stays put on the wheel.
+func magnet_warble_offsets(count: int, t: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(count)
+	if count < 2 or not magnet_warble_on():
+		return out
+	for i in count:
+		var u: float = float(i) / float(count - 1)
+		out[i] = MAGNET_WARBLE_PX * u * sin(TAU * (u * 1.6 - t * MAGNET_WARBLE_HZ))
+	return out
+
+
 func _on_mouse_entered_arrow() -> void:
+	_pointer_in = true
 	queue_redraw()
 	if disabled or not visible:
 		return
@@ -63,6 +99,7 @@ func _on_mouse_entered_arrow() -> void:
 
 
 func _on_mouse_exited_arrow() -> void:
+	_pointer_in = false
 	queue_redraw()
 	if _hover_emit_on:
 		_hover_emit_on = false
@@ -205,6 +242,14 @@ func _draw() -> void:
 		for p in pts:
 			shifted.append(p + press)
 		pts = shifted
+	if magnet_warble_on():
+		var push: PackedFloat32Array = magnet_warble_offsets(pts.size(), _breath_t)
+		var warbled := PackedVector2Array()
+		for i in pts.size():
+			var away: Vector2 = pts[i] - guide_c
+			away = away.normalized() if away.length_squared() > 0.001 else Vector2.ZERO
+			warbled.append(pts[i] + away * push[i])
+		pts = warbled
 	# PR-A #37 ready breath alpha.
 	var breath_a: float = 1.0
 	if live and not hot:
