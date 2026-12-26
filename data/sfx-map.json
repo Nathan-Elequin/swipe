@@ -110,7 +110,8 @@
         "use": "item.use.tesla_coil"
       },
       "blood_pact": {
-        "use": "item.use.blood_pact"
+        "use": "item.use.blood_pact",
+        "fx": "item.fx.blood_pact"
       },
       "death_bell": {
         "spawn": "egg.lay",
@@ -339,13 +340,16 @@
         "ability": "mon.ability.zombie"
       },
       "ale_flagon": {
-        "use": "item.use.ale_flagon"
+        "use": "item.use.ale_flagon",
+        "fx": "item.fx.ale_flagon"
       },
       "anchor": {
         "use": "item.use.anchor"
       },
       "arrow_head": {
-        "use": "item.use.arrow_head"
+        "use": "item.use.arrow_head",
+        "hit": "item.hit.arrow_head",
+        "self_cost": "item.fx.arrow_head_self"
       },
       "bag_of_marbles": {
         "use": "item.use.bag_of_marbles"
@@ -357,7 +361,8 @@
         "use": "item.use.blood_chalice"
       },
       "bloody_gauntlets": {
-        "use": "item.use.bloody_gauntlets"
+        "use": "item.use.bloody_gauntlets",
+        "hit": "item.hit.bloody_wraps"
       },
       "bracers": {
         "use": "item.use.bracers"
@@ -394,7 +399,9 @@
         "use": "item.use.fairy_in_a_bottle"
       },
       "fangs": {
-        "use": "item.use.fangs"
+        "use": "item.use.fangs",
+        "hit": "item.hit.fangs_bite",
+        "drain": "item.fx.fangs_drain"
       },
       "freeze_ray": {
         "spin": "item.spin.freeze_ray",
@@ -407,7 +414,9 @@
         "use": "item.use.grief_jar"
       },
       "grimoire": {
-        "use": "item.use.grimoire"
+        "use": "item.use.grimoire",
+        "snap": "item.fx.grimoire_snap",
+        "echo": "item.fx.grimoire_echo"
       },
       "healing_potion": {
         "use": "item.use.healing_potion"
@@ -419,7 +428,9 @@
         "use": "item.use.hex"
       },
       "iron_chain": {
-        "use": "item.use.iron_chain"
+        "use": "item.use.iron_chain",
+        "hit": "item.hit.iron_chain",
+        "latch": "item.fx.iron_chain_latch"
       },
       "knucklers": {
         "use": "item.use.knucklers"
@@ -482,7 +493,9 @@
         "use": "item.use.rust"
       },
       "sai": {
-        "use": "item.use.sai"
+        "use": "item.use.sai",
+        "hit": "item.hit.sai_stab",
+        "hit_heavy": "item.hit.sai_stab_heavy"
       },
       "scary_mask": {
         "use": "item.use.scary_mask"
@@ -509,7 +522,8 @@
         "use": "item.use.spiked_flail"
       },
       "spiked_shield": {
-        "use": "item.use.spiked_shield"
+        "use": "item.use.spiked_shield",
+        "hit": "item.hit.spiked_shield"
       },
       "spinning_top": {
         "use": "item.use.spinning_top"
@@ -530,7 +544,9 @@
         "ability": "mon.ability.shadow_puppet"
       },
       "padlock": {
-        "use": "item.use.padlock"
+        "use": "item.use.padlock",
+        "drop": "item.fx.padlock_drop",
+        "snap": "item.fx.padlock_snap"
       },
       "hammock": {
         "use": "item.use.hammock"
@@ -561,7 +577,8 @@
         "hit": "item.hit.cleaver"
       },
       "crowbar": {
-        "use": "item.use.crowbar"
+        "use": "item.use.crowbar",
+        "hit": "item.hit.crowbar_pry"
       },
       "ofuda": {
         "use": "item.use.ofuda",
@@ -634,20 +651,24 @@
       },
       "glass_cannon": {
         "use": "item.use.glass_cannon",
-        "split": "item.split.glass_cannon"
+        "split": "item.split.glass_cannon",
+        "hit": "item.hit.glass_big"
       },
       "big_shard": {
         "use": "item.use.big_shard",
-        "split": "item.split.glass_cannon"
+        "split": "item.split.glass_cannon",
+        "hit": "item.hit.glass_big"
       },
       "medium_shard": {
         "use": "item.use.medium_shard",
-        "split": "item.split.glass_cannon"
+        "split": "item.split.glass_cannon",
+        "hit": "item.hit.glass_med"
       },
       "small_shard": {
         "use": "item.use.small_shard",
         "break": "item.break.glass_cannon",
-        "discard": "item.break.glass_cannon"
+        "discard": "item.break.glass_cannon",
+        "hit": "item.hit.glass_small"
       },
       "living_armor": {
         "ability": "mon.ability.living_armor"
@@ -701,6 +722,27 @@
       "ouroboros_band": {
         "spin": "item.spin.ouroboros_band",
         "use": "item.use.ouroboros_band"
+      },
+      "shrapnel_crossbow": {
+        "use": "item.use.shrapnel_crossbow",
+        "hit": "item.hit.shrapnel_bow"
+      },
+      "shrapnel_longbow": {
+        "use": "item.use.shrapnel_longbow",
+        "hit": "item.hit.shrapnel_bow"
+      },
+      "tithe_lantern": {
+        "use": "item.use.tithe_lantern",
+        "sweep": "item.fx.tithe_lantern_sweep",
+        "snuff": "item.fx.tithe_lantern_snuff"
+      },
+      "warhorn": {
+        "use": "item.use.warhorn",
+        "blast": "item.fx.warhorn_blast"
+      },
+      "rubber_vest": {
+        "use": "item.use.rubber_vest",
+        "bounce": "item.bounce.rubber_vest"
       }
     },
     "special_id": {
@@ -9268,7 +9310,7 @@
     },
     "item.use.glass_cannon": {
       "files": [
-        "item_use_arrow_head"
+        "item_use_glass_cannon"
       ],
       "bus": "SFX",
       "db": 0,
@@ -9278,11 +9320,12 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2
+      "priority": 2,
+      "doc": "Glass Cannon use (dedicated shatter stem)."
     },
     "item.use.big_shard": {
       "files": [
-        "item_use_arrow_head"
+        "item_use_big_shard"
       ],
       "bus": "SFX",
       "db": 0,
@@ -9292,11 +9335,12 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2
+      "priority": 2,
+      "doc": "Big Shard use."
     },
     "item.use.medium_shard": {
       "files": [
-        "item_use_arrow_head"
+        "item_use_medium_shard"
       ],
       "bus": "SFX",
       "db": 0,
@@ -9306,11 +9350,12 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2
+      "priority": 2,
+      "doc": "Medium Shard use."
     },
     "item.use.small_shard": {
       "files": [
-        "item_use_arrow_head"
+        "item_use_small_shard"
       ],
       "bus": "SFX",
       "db": 0,
@@ -9320,7 +9365,8 @@
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
-      "priority": 2
+      "priority": 2,
+      "doc": "Small Shard use."
     },
     "item.split.glass_cannon": {
       "files": [
@@ -9807,6 +9853,441 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Alias: Marble grow squash."
+    },
+    "item.hit.sai_stab": {
+      "files": [
+        "item_hit_sai_stab"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Sai quick double-stab hit."
+    },
+    "item.hit.sai_stab_heavy": {
+      "files": [
+        "item_hit_sai_stab_heavy"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Sai punchier Attack-4 stab."
+    },
+    "item.hit.iron_chain": {
+      "files": [
+        "item_hit_iron_chain"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Chain whip across the enemy."
+    },
+    "item.fx.iron_chain_latch": {
+      "files": [
+        "item_fx_iron_chain_latch"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Metallic latch when Chain keeps on exact Defeat."
+    },
+    "item.hit.bloody_wraps": {
+      "files": [
+        "item_hit_bloody_wraps"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Heavy wet punch for Bloody Wraps."
+    },
+    "item.hit.spiked_shield": {
+      "files": [
+        "item_hit_spiked_shield"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Spiked shield bash."
+    },
+    "item.hit.crowbar_pry": {
+      "files": [
+        "item_hit_crowbar_pry"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Crowbar pry/clang strike."
+    },
+    "item.hit.fangs_bite": {
+      "files": [
+        "item_hit_fangs_bite"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Vampiric bite finish."
+    },
+    "item.fx.fangs_drain": {
+      "files": [
+        "item_fx_fangs_drain"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Blood drain back to hearts."
+    },
+    "item.hit.arrow_head": {
+      "files": [
+        "item_hit_arrow_head"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Heavy arrow thud."
+    },
+    "item.fx.arrow_head_self": {
+      "files": [
+        "item_fx_arrow_head_self"
+      ],
+      "bus": "SFX",
+      "db": -7,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Small self-cost drip for Arrow Head."
+    },
+    "item.hit.shrapnel_bow": {
+      "files": [
+        "item_hit_shrapnel_bow"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Twang + metal scrap for shrapnel bows."
+    },
+    "item.hit.glass_big": {
+      "files": [
+        "item_hit_glass_big"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Loud crystalline shatter (Glass Cannon / Big Shard)."
+    },
+    "item.hit.glass_med": {
+      "files": [
+        "item_hit_glass_med"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        1.05,
+        1.12
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Medium shard shatter."
+    },
+    "item.hit.glass_small": {
+      "files": [
+        "item_hit_glass_small"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        1.15,
+        1.25
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Small shard shatter (higher pitch)."
+    },
+    "item.fx.tithe_lantern_sweep": {
+      "files": [
+        "item_fx_tithe_lantern_sweep"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Warm lantern glow sweep."
+    },
+    "item.fx.tithe_lantern_snuff": {
+      "files": [
+        "item_fx_tithe_lantern_snuff"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Lantern snuff per Defeat."
+    },
+    "item.fx.padlock_drop": {
+      "files": [
+        "item_fx_padlock_drop"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Heavy iron padlock drop onto deck."
+    },
+    "item.fx.padlock_snap": {
+      "files": [
+        "item_fx_padlock_snap"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Padlock snaps shut."
+    },
+    "item.fx.warhorn_blast": {
+      "files": [
+        "item_fx_warhorn_blast"
+      ],
+      "bus": "SFX",
+      "db": -2,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Resonant brass Warhorn blast."
+    },
+    "item.fx.blood_pact": {
+      "files": [
+        "item_fx_blood_pact"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Crimson tether drain."
+    },
+    "item.fx.ale_flagon": {
+      "files": [
+        "item_fx_ale_flagon"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Ale tip/splash + soft chime."
+    },
+    "item.fx.grimoire_snap": {
+      "files": [
+        "item_fx_grimoire_snap"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Arcane page-snap open."
+    },
+    "item.fx.grimoire_echo": {
+      "files": [
+        "item_fx_grimoire_echo"
+      ],
+      "bus": "SFX",
+      "db": -3,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Arcane echo blast of their Attack."
+    },
+    "item.use.warhorn": {
+      "files": [
+        "item_use_warhorn"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Warhorn announce."
+    },
+    "item.use.rubber_vest": {
+      "files": [
+        "item_use_rubber_vest"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Rubber Vest announce stretch."
+    },
+    "item.use.shrapnel_crossbow": {
+      "files": [
+        "item_use_shrapnel_crossbow"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Shrapnel Crossbow announce."
+    },
+    "item.use.shrapnel_longbow": {
+      "files": [
+        "item_use_shrapnel_longbow"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Shrapnel Longbow announce."
+    },
+    "item.use.tithe_lantern": {
+      "files": [
+        "item_use_tithe_lantern"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Grandpa's Lantern announce."
     }
   },
   "radio": {
