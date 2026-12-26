@@ -65,6 +65,17 @@ var _sparks: Array = [] ## {from, to, bend, t0, dur}
 var _clock: float = 0.0
 ## How far each checkpoint's pop has to go, 1 to 0.
 var _pops: Array = [0.0, 0.0, 0.0, 0.0]
+## Dock resting place while visible (shake always restores here).
+var _rest_pos: Vector2 = Vector2.ZERO
+var _shake_tw: Tween
+## Test hooks: counts of small-tick / checkpoint / impact callbacks this session.
+var tick_sfx_hooks: int = 0
+var checkpoint_hooks: int = 0
+var impact_hooks: int = 0
+## Optional host that owns floating +N labels (usually main).
+var fx_host: Node = null
+## Comfort: juice_ui.reduce_motion_enabled walks parents for this flag.
+var reduce_motion: bool = false
 
 
 func setup() -> void:
@@ -140,6 +151,7 @@ func go(where: String, instant: bool = false) -> void:
 	_dock = where
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
+	_kill_shake(true)
 	var still: bool = instant or JUICE.reduce_motion_enabled(self)
 	if where == "off":
 		if still or not visible:
@@ -151,6 +163,7 @@ func go(where: String, instant: bool = false) -> void:
 		return
 	var places: Dictionary = docks()
 	var at: Vector2 = places.get(where, places["fight"])
+	_rest_pos = at
 	if still:
 		position = at
 		visible = true
@@ -162,48 +175,200 @@ func go(where: String, instant: bool = false) -> void:
 	_tw.tween_property(self, "position", at, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Global center of the filled tip of the bar — shelf sparks fly here.
+func bar_target_global() -> Vector2:
+	var bar: Rect2 = _bar_rect()
+	var tip := Vector2(bar.position.x + bar.size.x * clampf(_shown_share, 0.04, 1.0), bar.get_center().y)
+	return get_global_transform() * tip
+
+
+## Exact dock resting position for the current place (or cabin if off).
+func rest_dock_pos() -> Vector2:
+	if _rest_pos != Vector2.ZERO:
+		return _rest_pos
+	var places: Dictionary = docks()
+	return places.get(_dock if _dock != "off" else "cabin", places["cabin"])
+
+
+## Snappy damped micro-shake; always restores exact dock position.
+func impact_shake(dur: float = 0.3) -> void:
+	impact_hooks += 1
+	_glow = 1.0
+	if JUICE.reduce_motion_enabled(self):
+		position = rest_dock_pos()
+		queue_redraw()
+		return
+	_kill_shake(false)
+	var home: Vector2 = rest_dock_pos()
+	position = home
+	_shake_tw = _tween()
+	var steps: int = 8
+	for i in steps:
+		var amp: float = lerpf(5.0, 0.6, float(i) / float(steps))
+		var jitter := Vector2(randf_range(-amp, amp), randf_range(-amp * 0.55, amp * 0.55))
+		_shake_tw.tween_property(self, "position", home + jitter, dur / float(steps)).set_trans(Tween.TRANS_SINE)
+	_shake_tw.tween_property(self, "position", home, 0.04)
+	queue_redraw()
+
+
+## Soft glow pulse without a full tick (combat +1/+2/+3 feel).
+func pulse_glow(amount: float = 1.0) -> void:
+	_glow = maxf(_glow, clampf(amount, 0.0, 1.0))
+	queue_redraw()
+
+
+func _kill_shake(snap: bool) -> void:
+	if _shake_tw != null and _shake_tw.is_valid():
+		_shake_tw.kill()
+	_shake_tw = null
+	if snap and _dock != "off":
+		position = rest_dock_pos()
+
+
+## How many of the 20 small tick marks sit at or below `share`.
+static func marks_done(share: float) -> int:
+	var many: int = LEGS * TICKS_PER_LEG
+	return clampi(int(floor(clampf(share, 0.0, 1.0) * many + 0.0001)), 0, many)
+
+
 ## Points came in: sparks from where they were earned, then the bar grows to `s`.
-## `note` is called as the sparks land, `checkpoint` (with 1 to 4) as each quarter is passed.
-func tick(s: Dictionary, from: Vector2, note: Callable, checkpoint: Callable = Callable()) -> void:
+## `note` fires as sparks land (legacy once-per-gain). `mark` fires once per small tick
+## crossed. `checkpoint` (1..4) fires as each quarter is passed.
+func tick(s: Dictionary, from: Vector2, note: Callable, checkpoint: Callable = Callable(), mark: Callable = Callable()) -> void:
 	var before: float = _shown_share
 	show_state(s, false)
 	if JUICE.reduce_motion_enabled(self):
+		_fire_marks(before, _share, mark)
 		_shown_share = _share
-		note.call()
+		if note.is_valid():
+			note.call()
 		if checkpoint.is_valid() and legs_done(_share) > legs_done(before):
-			checkpoint.call(legs_done(_share))
+			for leg in range(legs_done(before) + 1, legs_done(_share) + 1):
+				_pops[leg - 1] = 1.0
+				checkpoint_hooks += 1
+				checkpoint.call(leg)
+		_glow = 1.0
 		queue_redraw()
 		await _wait(0.5)
 		return
 	_shown_share = before
 	var home: Vector2 = get_global_transform().affine_inverse() * from
-	for i in SPARKS:
+	var spark_n: int = SPARKS if SPARKS > 0 else 1
+	## Richer burst for larger share jumps (shelf +8/+12/+16 reads bigger than a kill).
+	var jump: float = maxf(0.0, _share - before)
+	spark_n = clampi(SPARKS + int(round(jump * 28.0)), SPARKS, 28)
+	for i in spark_n:
 		_sparks.append({
 			"from": home + Vector2(randf_range(-26, 26), randf_range(-26, 26)),
 			"to": _bar_rect().position + Vector2(_bar_rect().size.x * maxf(0.04, before), _bar_rect().size.y * 0.5),
 			"bend": Vector2(randf_range(-70, 70), randf_range(-150, -60)),
-			"t0": _clock + i * 0.035,
-			"dur": randf_range(0.42, 0.55),
+			"t0": _clock + i * 0.028,
+			"dur": randf_range(0.42, 0.58),
 		})
 	await _wait(0.5)
-	if not is_inside_tree():
-		return
-	note.call()
-	_glow = 1.0
-	var tw: Tween = _tween()
-	tw.tween_method(func(v: float) -> void:
-		var was: int = legs_done(_shown_share)
-		_shown_share = v
-		for leg in range(was + 1, legs_done(v) + 1):
+	## Always emit crossed marks even if the tree/tween path cannot run (headless edge).
+	var emit_marks := func(from_share: float, to_share: float) -> void:
+		_fire_marks(from_share, to_share, mark)
+		var was_legs: int = legs_done(from_share)
+		for leg in range(was_legs + 1, legs_done(to_share) + 1):
 			_pops[leg - 1] = 1.0
+			checkpoint_hooks += 1
 			if checkpoint.is_valid():
 				checkpoint.call(leg)
-	, before, _share, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await _wait(0.47)
+	if not is_inside_tree():
+		if note.is_valid():
+			note.call()
+		emit_marks.call(before, _share)
+		_shown_share = _share
+		_glow = 1.0
+		queue_redraw()
+		return
+	if note.is_valid():
+		note.call()
+	_glow = 1.0
+	var fill_dur: float = clampf(0.38 + jump * 0.55, 0.38, 0.95)
+	## Watermark so headless / jumped tweens still emit every crossed mark once.
+	var mark_at: Array = [marks_done(before)]
+	var leg_at: Array = [legs_done(before)]
+	var tw: Tween = _tween()
+	tw.tween_method(func(v: float) -> void:
+		_shown_share = v
+		var now_marks: int = marks_done(v)
+		for m in range(int(mark_at[0]) + 1, now_marks + 1):
+			tick_sfx_hooks += 1
+			if mark.is_valid():
+				mark.call(m)
+		mark_at[0] = now_marks
+		var now_legs: int = legs_done(v)
+		for leg in range(int(leg_at[0]) + 1, now_legs + 1):
+			_pops[leg - 1] = 1.0
+			checkpoint_hooks += 1
+			if checkpoint.is_valid():
+				checkpoint.call(leg)
+		leg_at[0] = now_legs
+		queue_redraw()
+	, before, _share, fill_dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await _wait(fill_dur + 0.02)
+	## Final catch-up if the tween jumped straight to the end without intermediates.
 	_shown_share = _share
+	for m in range(int(mark_at[0]) + 1, marks_done(_share) + 1):
+		tick_sfx_hooks += 1
+		if mark.is_valid():
+			mark.call(m)
+	for leg in range(int(leg_at[0]) + 1, legs_done(_share) + 1):
+		_pops[leg - 1] = 1.0
+		checkpoint_hooks += 1
+		if checkpoint.is_valid():
+			checkpoint.call(leg)
 	if _share >= 1.0:
 		_seal_kick = 1.0
 		await _wait(0.35)
+
+
+func _fire_marks(before: float, after: float, mark: Callable) -> void:
+	var a: int = marks_done(before)
+	var b: int = marks_done(after)
+	for m in range(a + 1, b + 1):
+		tick_sfx_hooks += 1
+		if mark.is_valid():
+			mark.call(m)
+
+
+## Bold floating +N over a global point (shelf ring-out). Returns the label node.
+func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Label:
+	var host: Node = fx_host if fx_host != null else get_parent()
+	var l := Label.new()
+	l.text = "+%d" % pts
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.z_index = z_index + 20
+	l.add_theme_font_size_override("font_size", 42 if punchy else 26)
+	if _font != null:
+		l.add_theme_font_override("font", _font)
+	l.add_theme_color_override("font_color", GOLD_HOT if punchy else GOLD)
+	l.add_theme_color_override("font_outline_color", EDGE)
+	l.add_theme_constant_override("outline_size", 8 if punchy else 5)
+	l.size = Vector2(160, 56)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if host != null:
+		host.add_child(l)
+	l.global_position = at_global - Vector2(80, 28)
+	l.pivot_offset = l.size * 0.5
+	l.scale = Vector2.ONE * (1.35 if punchy else 1.1)
+	var tw: Tween = l.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN).set_delay(0.18)
+	tw.tween_callback(l.queue_free)
+	return l
+
+
+## Compact combat +N near the strip (subtle; not the shelf ring-out).
+func spawn_combat_plus(pts: int) -> void:
+	if pts <= 0:
+		return
+	var at: Vector2 = global_position + Vector2(SIZE.x * 0.42, 18.0)
+	spawn_float_plus(pts, at, false)
 
 
 ## Checkpoints passed at `share` of the way, 0 to 4.

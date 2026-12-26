@@ -171,6 +171,37 @@ def magnet_zing(rng):
     x += 0.4 * osc(f * 2.01, "sine") * env_exp(n, 0.1)
     return finish(x)
 
+def will_tick(rng, body=2100, ring=0.011):
+    """Crisp woody/chime tick for Grandpa's Will bar (rising pitch via play pitch_mul)."""
+    n = int(SR * 0.055)
+    exc = noise(n, rng) * env_exp(n, 0.0018)
+    x = resonator(exc, body, ring) * 1.05 + resonator(exc, body * 2.51, ring * 0.55) * 0.55
+    x += filt(exc, "highpass", 4500) * 0.42
+    t = np.arange(n) / SR
+    x += 0.35 * np.sin(2 * np.pi * (body * 1.12) * t) * env_exp(n, 0.012)
+    return finish(x, -1.0)
+
+def will_burst_launch(rng):
+    """Bright rewarding chime/pop when a shelved unique item rings out +8/+12/+16."""
+    dur = 0.42; n = int(SR * dur); x = np.zeros(n)
+    for k, (f, d, a) in enumerate([(784.0, 0.0, 1.0), (988.0, 0.035, 0.85), (1175.0, 0.07, 0.7), (1568.0, 0.11, 0.45)]):
+        o = int(SR * d); m = n - o; t = np.arange(m) / SR
+        tone = np.sin(2 * np.pi * f * t) + 0.28 * np.sin(2 * np.pi * f * 2.0 * t) * env_exp(m, 0.04)
+        x[o:] += tone * env_exp(m, 0.16) * env_adsr(m, 0.002, 0.01, 1, 0.01, hold=dur) * a
+    pop_n = int(SR * 0.04); exc = noise(pop_n, rng) * env_exp(pop_n, 0.0015)
+    x[:pop_n] += resonator(exc, 2400, 0.01) * 0.7
+    return finish(x, -1.0)
+
+def will_impact(rng):
+    """Warm resonant thump-shimmer when flying Will points slam into Grandpa's Will."""
+    dur = 0.38; n = int(SR * dur); t = t_axis(dur)
+    thump = np.sin(2 * np.pi * np.cumsum(160 - 70 * t / dur) / SR) * env_exp(n, 0.055)
+    exc = noise(n, rng) * env_exp(n, 0.004)
+    body = resonator(exc, 420, 0.06) + 0.55 * resonator(exc, 980, 0.035)
+    shimmer = (np.sin(2 * np.pi * 1568 * t) + 0.4 * np.sin(2 * np.pi * 2093 * t)) * env_exp(n, 0.09) * env_adsr(n, 0.01, 0.04, 0.5, 0.2, hold=0.08)
+    x = 0.9 * thump + 0.75 * body + 0.45 * shimmer
+    return finish(x, -1.0)
+
 RECIPES = {}
 def reg(name, fn, *a, **k): RECIPES[name] = (fn, a, k)
 
@@ -186,6 +217,7 @@ reg("smoke_poof", smoke_poof); reg("heal_sparkle", heal_sparkle); reg("status_po
 reg("status_hypnotize", hypno_wobble); reg("cabin_glint", glint_ting); reg("mon_leech_pulse", leech_pulse)
 reg("gob_oof_a", gob_oof, 210); reg("gob_oof_b", gob_oof, 235); reg("mon_hornet_buzz", hornet_buzz)
 reg("util_magnet", magnet_zing)
+reg("will_tick", will_tick, body=2100); reg("will_burst_launch", will_burst_launch); reg("will_impact", will_impact)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--only", nargs="*")
