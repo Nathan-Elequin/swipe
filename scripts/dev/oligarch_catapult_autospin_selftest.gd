@@ -34,7 +34,7 @@ func _run() -> void:
 	failed = _check(
 		failed,
 		"lock also queues when wheel busy",
-		src.find("if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_mark_busy():") >= 0
+		src.find("if _spin_inflight or _walker_busy or _wheel_busy() or _beggar_busy():") >= 0
 	) or failed
 
 	failed = _check(

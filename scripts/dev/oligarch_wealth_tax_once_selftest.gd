@@ -84,8 +84,8 @@ func _count_log(needle: String) -> int:
 func _stage_oligarch_ready(items: Array) -> bool:
 	## Rare + Uncommon so Wealth Tax has something to petrify.
 	if not lib.stage(
-		["oligarch", "wraith", "snitch", "beggar", "bodyguard"],
-		"beggar",
+		["oligarch", "wraith", "snitch", "golem", "bodyguard"],
+		"golem",
 		items
 	):
 		return false

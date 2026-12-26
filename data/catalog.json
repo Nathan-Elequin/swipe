@@ -6787,7 +6787,6 @@
 		"atk_dmg": "HP loss from ATK. Goblin ignores this.",
 		"attack": "Damage from a strike. HP lost any other way doesn't count as Attack.",
 		"bear_trap": "a 2 HP 3 ATK monster that Attacks you when you Move or Spin onto it",
-		"beggar": "Marks a random Item. Spinning this Beggar discards it.",
 		"bounty": "An Item tasking you with Defeating an Enemy. When completed, can be Used to Draw 1 Item or Defeat the Bounty Hunter.",
 		"curse": "A harmful Item forced into your hand.",
 		"decay": "If you Use this, Keep it and Discard all other Items with Decay.",
@@ -8903,7 +8902,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "While I am in the Dungeon I will Always select a random Item. That Item is Discarded when you Spin me",
+			"ability": "When I enter, I steal one of your items until you defeat me.",
 			"atk": {
 				"base": 2
 			},
@@ -8913,22 +8912,22 @@
 			"call_name": "Finders Keepers",
 			"card_color": "",
 			"count": 1,
-			"defined": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, frozen cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
-			"exceptions": "Keep does not save the item. Curses and unplayable items can be marked. A Decay link on the discarded item does not also discard the partner.",
-			"explainer": "Marks a random item. When you Spin me, that item is discarded.",
+			"defined": "When I enter (on the starting wheel or drawn from the deck) I steal one item from your hand, picked evenly at random from every item in it: Curses, Frozen items, Keep items, Echo copies and a loaded Bag of Holding included. On a starting wheel I wait until the opening items are dealt, and steal before the first Spin. If the hand is empty when I enter, I steal nothing and stay empty-handed. The item leaves the hand whole and I hold it: its counters and automatic triggers are paused until it comes back. Defeat me by any means and the item returns to the hand exactly as it was. Catapult, Polymorph, Bag of Holding and leaving the dungeon also return it. If the hand is already at ten, the item still returns and you throw one away. Silence (Quiet Bell, Bola, Wand of Nope) does not return an item I already hold, and a Silenced Beggar does not steal when he enters.",
+			"exceptions": "Keep, Frozen and Curse do not protect an item from being stolen. Several Beggars each steal from the hand, never from each other. A stolen item is not a Discard or a Use: nothing that watches those triggers. Undo restores the hand and what I hold together.",
+			"explainer": "Steals a random item when it enters. Defeat it to get the item back.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "While I am alive in the dungeon I mark your worst Item (lowest tier, Spider Egg counts as the worst, random among ties), including curses, frozen cards, and Keep items. The slash and the mark happen when the fight can be played, before the first Spin, and again when I enter later. Using the marked item moves the mark to the new worst. A Spin that lands on me discards that item even if it has Keep, then I mark the worst remaining item if I am still alive. If I leave without that Spin, the mark goes away and nothing is discarded. Quiet Bell clears the mark until the silence ends.",
+			"flow": "When I enter (on the starting wheel or drawn from the deck) I steal one item from your hand, picked evenly at random from every item in it: Curses, Frozen items, Keep items, Echo copies and a loaded Bag of Holding included. On a starting wheel I wait until the opening items are dealt, and steal before the first Spin. If the hand is empty when I enter, I steal nothing and stay empty-handed. The item leaves the hand whole and I hold it: its counters and automatic triggers are paused until it comes back. Defeat me by any means and the item returns to the hand exactly as it was. Catapult, Polymorph, Bag of Holding and leaving the dungeon also return it. If the hand is already at ten, the item still returns and you throw one away. Silence (Quiet Bell, Bola, Wand of Nope) does not return an item I already hold, and a Silenced Beggar does not steal when he enters.",
 			"hp": {
 				"base": 2
 			},
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "beggar",
-			"locked_at": "2026-11-05",
+			"locked_at": "2026-12-26",
 			"locked_fields": [
 				"tier",
 				"count",
@@ -8949,10 +8948,10 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Marked item is discarded",
+			"log_hint": "Steals an item until defeated",
 			"mode_pool": "all",
 			"name": "Beggar",
-			"notes": "Keep does not save the item. Curses and unplayable items can be marked. A Decay link on the discarded item does not also discard the partner.",
+			"notes": "Keep, Frozen and Curse do not protect an item from being stolen. Several Beggars each steal from the hand, never from each other. A stolen item is not a Discard or a Use: nothing that watches those triggers. Undo restores the hand and what I hold together.",
 			"ops": {},
 			"poc": false,
 			"pool": 3,

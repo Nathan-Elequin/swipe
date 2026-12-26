@@ -13,7 +13,7 @@ static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
 		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
-		"gaze", "freeze", "curse", "shroud", "silence", "toll", "hex", "beggar",
+		"gaze", "freeze", "curse", "shroud", "silence", "toll", "hex",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
 		"infinite",
@@ -54,7 +54,6 @@ const WORDS := {
 	"silence": ["silence", "silences", "silenced"],
 	"toll": ["toll"],
 	"hex": ["hex"],
-	"beggar": ["beggar"],
 	"neighbor": ["neighbor", "neighbors", "neighboring"],
 	"keep": ["keep", "kept"],
 	"attack": ["attack", "attacks", "attacked", "attacking"],
@@ -220,7 +219,7 @@ static func _default_category(id: String) -> String:
 		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll", "infinite":
 			return "items"
 		"enter", "across", "bear_trap", "poison", "gaze", "freeze", "petrify", "shroud", "silence", \
-		"beggar", "marked", "eject", "any", "lifelink", "thorns", "overkill":
+		"marked", "eject", "any", "lifelink", "thorns", "overkill":
 			return "monsters"
 		_:
 			return "core"

@@ -38,8 +38,8 @@ func _check_defs_roundtrip() -> bool:
 	var before: Dictionary = {}
 	for id in KeywordDefs.all_ids():
 		before[id] = KeywordDefs.entry(id)
-	## Ouroboros Band (#978) added `infinite` → live keyword-defs count is 42.
-	failed = _check("defs_count_42", before.size() == 42) or failed
+	## Ouroboros Band (#978) added `infinite` (42); the Beggar rework retired `beggar` → 41.
+	failed = _check("defs_count_41", before.size() == 41) or failed
 	failed = _check("defs_save", KeywordDefs.save_all(before)) or failed
 	KeywordDefs.reload(true)
 	for id in KeywordDefs.all_ids():

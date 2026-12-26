@@ -1198,7 +1198,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low == "freeze" or low == "freezes" or low == "frozen" or low.begins_with("freeze"):
 		return gold
-	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar") or low.begins_with("junkie"):
+	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("junkie"):
 		return gold
 	if low == "shroud" or low.begins_with("shrouded"):
 		return gold
