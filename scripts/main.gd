@@ -3746,6 +3746,14 @@ func _reset_run() -> void:
 		_courier.visible = false
 		_clear_courier_gear()
 	_walker_busy = false
+	_spin_inflight = false
+	_spin_entering = false
+	_on_spin_causal_armed = false
+	if cascade_ticker != null and cascade_ticker.has_method("end"):
+		cascade_ticker.end()
+	if chain_strip != null:
+		chain_strip.finish()
+	_restore_cascade_time_scale()
 	if speech_box:
 		speech_box.hide_speech()
 	if not _tut_boot:
@@ -9107,7 +9115,7 @@ func _delve_vacate(index: int) -> void:
 		"loot_tier": _tier_of(m),
 		"loot_name": str(m.get("name", "?")),
 		"loot_id": str(m.get("card_id", "")),
-		"mimic_gift": str(m.get("card_id", "")) == "mimic" and not enemy_attacked,
+		"mimic_gift": str(m.get("card_id", "")) == "mimic" and not enemy_attacked and not _is_silenced(m),
 	}
 	_log("on_remove_slice", str(m.get("name", "?")))
 	_telem("fight_end", {
@@ -16505,7 +16513,9 @@ func _on_spin() -> void:
 		return
 	if _living_monster_count() > 0:
 		if await _tick_player_poison():
+			## Lethal Poison must clear Spin locks the same way facing-Poison does.
 			_undo_arm()
+			await _unlock_if_fighting()
 			return
 	_on_spin_causal_armed = false
 	# Hex fires after Poison, never on a corpse Poison already Defeated.
@@ -16616,9 +16626,18 @@ func _on_spin() -> void:
 		if str(m.get("card_id", "")) == "admirer":
 			await _apply_admirer_on_spin()
 		await _apply_death_bell_on_spin()
-		if phase == "fighting":
+		## Death Bell can kill the facing seat — skip later facing On-Spin steps.
+		if _seat_is_dead_monster(facing_index):
+			await _bleed_end()
+			_store_last_faced_hp()
+			_undo_arm()
+			await _unlock_if_fighting()
+			if phase == "fighting" and _seat_is_dead_monster(facing_index):
+				await _force_clear_dead_facing()
+			return
+		if phase == "fighting" and _facing_can_act():
 			await _apply_snowball_on_spin()
-		if await _apply_mouse_scurry():
+		if phase == "fighting" and _facing_can_act() and await _apply_mouse_scurry():
 			await _bleed_end()
 			_store_last_faced_hp()
 			_undo_arm()
@@ -17530,6 +17549,16 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 	## facing seat and the hand are cleared further down.
 	var down_facts: Dictionary = _down_facts(cause)
 	_spin_inflight = false
+	_spin_entering = false
+	_walker_busy = false
+	_on_spin_causal_armed = false
+	if cascade_ticker != null and cascade_ticker.has_method("end"):
+		cascade_ticker.end()
+	if chain_strip != null:
+		chain_strip.finish()
+	_restore_cascade_time_scale()
+	if wheel_view != null:
+		wheel_view.busy = false
 	_nitrous_drop_clear()
 	## Fight ended before a Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
@@ -17764,10 +17793,11 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 		if wheel_view:
 			wheel_view.set_slices(wheel, -1, "none")
 	else:
+		var mimic_gift_ok: bool = left_id == "mimic" and not enemy_attacked and not _is_silenced(m)
 		await _wick_on_defeated(facing_index)
 		await _remove_crossbowed()
 		_trace_resolve("clear after crossbow n=%s" % wheel.size())
-		if left_id == "mimic" and not enemy_attacked:
+		if mimic_gift_ok:
 			await _grant_mimic_gift(facing_index)
 		if _install_laid_egg(facing_index):
 			facing_index = -1
@@ -17966,8 +17996,13 @@ func _discard_spent_items() -> void:
 	hotbar = kept
 	_hotbar_sig = ""
 	for snap in recycled:
+		## Same Discard hooks as `_toss_item` — Echo / Cube / Bookworm must see spent leaves.
+		if not _echo_resolving:
+			_remember_discard(snap)
+		_cube_curse_note_left(snap)
 		_recycle_after_gone(snap)
 		_junkie_copy_on_discard(snap)
+		_bookworm_queued_discards += 1
 	## Spent cleanup can fire Recycler Discards; drain Paper Cut without awaiting VFX here.
 	if _bookworm_queued_discards > 0 and (phase == "fighting" or phase == "slaying"):
 		_apply_bookworm_on_discard(0)
@@ -18643,6 +18678,28 @@ func _use_item(uid: int) -> void:
 	if not pending_nebula.is_empty():
 		await _nebula_pick(uid)
 		return
+	## Wastebasket / Homunculus / Chaos / other feed picks: same softlock parity.
+	## Mid-resolution holds must never swallow the seat click that finishes them.
+	if not pending_waste.is_empty():
+		await _waste_pick(uid)
+		return
+	if not pending_homunculus.is_empty():
+		await _homunculus_pick(uid)
+		return
+	if not pending_chaos.is_empty():
+		await _chaos_pick(uid)
+		return
+	if not pending_feed.is_empty():
+		var allowed_feed: Array = pending_feed.get("uids", [])
+		if allowed_feed.is_empty():
+			allowed_feed = _hand_discard_uids()
+		if not _uid_in(allowed_feed, uid):
+			if sfx:
+				sfx.play("error", -12.0, 1.2)
+			return
+		await _feed_cube(uid)
+		_undo_arm()
+		return
 	if _undo_busy:
 		return
 	if _item_hold and not _oligarch_forcing:
@@ -18655,29 +18712,9 @@ func _use_item(uid: int) -> void:
 		return
 	if not pending_item.is_empty():
 		return
-	if not pending_feed.is_empty():
-		var allowed: Array = pending_feed.get("uids", [])
-		if allowed.is_empty():
-			allowed = _hand_discard_uids()
-		if not _uid_in(allowed, uid):
-			if sfx:
-				sfx.play("error", -12.0, 1.2)
-			return
-		await _feed_cube(uid)
-		_undo_arm()
-		return
 	var it_pre: Dictionary = _find_item(uid)
 	var magnet_ready: bool = phase == "ready" and _is_magnet(it_pre)
 	if not magnet_ready and (phase != "fighting" or facing_index < 0):
-		return
-	if not pending_waste.is_empty():
-		await _waste_pick(uid)
-		return
-	if not pending_homunculus.is_empty():
-		await _homunculus_pick(uid)
-		return
-	if not pending_chaos.is_empty():
-		await _chaos_pick(uid)
 		return
 	# Fight plate is up: do not swallow hotbar clicks because Spin still
 	# has `_walker_busy` / `_spin_inflight` / beggar intro stuck on.
@@ -21398,7 +21435,7 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			if not _echo_resolving:
 				_remember_discard(snap)
 			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
-			_cube_curse_note_left(snap)
+			await _cube_curse_note_left(snap)
 			_recycle_after_gone(snap)
 			_junkie_copy_on_discard(snap)
 		_sync_wheel_stats()
@@ -21602,10 +21639,14 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 	_refresh()
 	## Recycler self-discard is a real Discard (not an Item Use). Queue Paper Cut
 	## counts so callers that already await Paper Cut (or a later flush) apply them.
+	## Echo must also see the reclaim Discard (same as any other leave).
 	_bookworm_queued_discards += gone_snaps.size()
 	for gs in gone_snaps:
 		if typeof(gs) != TYPE_DICTIONARY:
 			continue
+		if not _echo_resolving:
+			_remember_discard(gs as Dictionary)
+		_cube_curse_note_left(gs as Dictionary)
 		_recycle_after_gone(gs as Dictionary, true, depth + 1)
 	## After Recycler reclaim finishes, a Band at 10 must pop again (no infinite loop —
 	## Recyclers that just fired are already gone).
@@ -21761,8 +21802,8 @@ func _padlock_defeat_rewards(m: Dictionary) -> void:
 			_sync_delve_peek()
 			_log("on_resolve", "Phoenix hatches onto the Dungeon Deck")
 			_sfx_ability("phoenix_egg")
-	elif cid == "mimic":
-		## Off-wheel Mimic still gifts (no seat) — Paper Fight: Mimic gift fires.
+	elif cid == "mimic" and not quiet:
+		## Off-wheel Mimic still gifts (no seat) — Silence blocks the gift.
 		await _grant_mimic_gift(-1)
 	elif cid == "rust_bucket" and not quiet:
 		_strip_all_hand_rust()
@@ -21965,7 +22006,7 @@ func _bag_remove_facing() -> void:
 	else:
 		var m: Dictionary = wheel[facing_index]
 		var left_id: String = str(m.get("card_id", ""))
-		if left_id == "mimic" and not enemy_attacked:
+		if left_id == "mimic" and not enemy_attacked and not _is_silenced(m):
 			await _grant_mimic_gift(facing_index)
 			if _undo_stale(token):
 				return
@@ -23253,7 +23294,7 @@ func _tick_hex_countdowns() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)):
+		if _item_stoned(it):
 			continue
 		var n: int = int(it.get("hex_n", 4))
 		if n > 0:
@@ -24245,22 +24286,25 @@ func _dump_incoming_over_cap() -> void:
 		var incoming: Dictionary = _find_item(int(_incoming_gain_uids[i]))
 		## Always dump the incoming gain itself (abort). Only real Curses stay undumpable.
 		if incoming.is_empty() or not _item_blocks_hand_tax(incoming):
-			_discard_from_hand(int(_incoming_gain_uids[i]), false, false)
+			## Await the Discard path so Echo/Cube/Bookworm hooks finish before the next dump.
+			await _discard_from_hand(int(_incoming_gain_uids[i]), false, false)
 		i -= 1
 	var guard: int = 0
 	while hotbar.size() > cap and guard < 32:
 		guard += 1
 		var dumped: bool = false
+		## Walk by uid, not index — `_discard_from_hand` mutates `hotbar` and
+		## a parallel `remove_at` races the same seat.
 		for j in range(hotbar.size() - 1, -1, -1):
+			if j < 0 or j >= hotbar.size():
+				continue
 			var cand: Dictionary = hotbar[j]
 			## Existing hand: Junkie-locked Commons stay, same as Curses.
 			if _item_blocks_forced_gain_toss(cand):
 				continue
 			var cand_uid: int = int(cand.get("uid", -1))
 			_log("discard", str(cand.get("name", "?")))
-			_discard_from_hand(cand_uid, false, false)
-			if not _find_item(cand_uid).is_empty():
-				hotbar.remove_at(j)
+			await _discard_from_hand(cand_uid, false, false)
 			dumped = true
 			break
 		if not dumped:
@@ -24274,7 +24318,7 @@ func _enforce_hand_cap() -> void:
 	while hotbar.size() > HAND_LIMIT and is_instance_valid(self):
 		await _forced_gain_tax()
 		if pending_feed.is_empty() and hotbar.size() > HAND_LIMIT:
-			_dump_incoming_over_cap()
+			await _dump_incoming_over_cap()
 			break
 	_incoming_gain_uids.clear()
 
@@ -24293,7 +24337,7 @@ func _forced_gain_tax() -> void:
 	## Junkie Cheap Habit: Commons (incl. Common Shards) are locked like Curses here.
 	var uids: Array = _filter_toss_uids(_hand_all_uids(), true, true)
 	if uids.is_empty():
-		_dump_incoming_over_cap()
+		await _dump_incoming_over_cap()
 		return
 	pending_feed = {"uids": uids, "kind": "forced_gain"}
 	_refresh()
@@ -24782,6 +24826,8 @@ func _apply_boomerang_on_spin() -> void:
 			continue
 		if not bool(it.get("thrown", false)):
 			continue
+		if _item_stoned(it):
+			continue
 		if str(it.get("card_id", "")) != "boomerang" and str(_ops_of(it).get("kind", "")) != "atk_next_spin_keep":
 			continue
 		uids.append(int(it.get("uid", -1)))
@@ -24790,6 +24836,8 @@ func _apply_boomerang_on_spin() -> void:
 			return
 		var it: Dictionary = _find_item(int(uid))
 		if it.is_empty() or not bool(it.get("thrown", false)):
+			continue
+		if _item_stoned(it):
 			continue
 		## No living facing when the 3 would fire: Keep (clear Thrown), stay in hand.
 		if not living or facing_index < 0 or facing_index >= wheel.size() or int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -24919,6 +24967,8 @@ func _apply_big_boulder_on_spin() -> bool:
 		if str(it.get("card_id", "")) != "big_boulder":
 			continue
 		if bool(it.get("spent", false)):
+			continue
+		if _item_stoned(it):
 			continue
 		## Wave 2: drafted mid-spin via on-spin effect → wait until the next Spin.
 		if bool(it.get("boulder_defer", false)):
@@ -28201,6 +28251,13 @@ func _sync_hub_cue() -> void:
 			"waste"
 		)
 		return
+	if not pending_homunculus.is_empty() and phase == "fighting":
+		## Homunculus pick parity with Wastebasket telegraph + Continue confirms.
+		hub_cue.show_hold(
+			"Pick 1–3 items to fuse (click/key again to unselect) · Continue to confirm",
+			"homunculus"
+		)
+		return
 	if not pending_nebula.is_empty() and phase == "fighting":
 		hub_cue.show_hold("Nebula — pick an Item to Swap", "nebula")
 		return
@@ -30085,7 +30142,7 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)):
+		if _item_stoned(it):
 			continue
 		if int(it.get("hex_n", 4)) <= 0:
 			fire_uid = int(it.get("uid", -1))
@@ -30244,6 +30301,8 @@ func _step_spinning_tops() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
+		if _item_stoned(it):
+			continue
 		it["spinning_top_n"] = _spinning_top_n(it) + 1
 		## Auto On-Spin growth: pulse + SFX + ticker (ticker also stamped inside helper).
 		_play_item_auto_trigger(it, "Spin +1", {
@@ -30260,6 +30319,8 @@ func _step_marbles() -> void:
 		if str(it.get("card_id", "")) != "marble":
 			continue
 		if bool(it.get("spent", false)):
+			continue
+		if _item_stoned(it):
 			continue
 		it["marble_n"] = int(it.get("marble_n", 0)) + 1
 		# Quiet counter bump — still stamp the cascade when the step fires.
@@ -33459,10 +33520,19 @@ func _basilisk_release(gaze_id: int) -> void:
 		it["gaze_ids"] = ids
 		if ids.is_empty() and bool(it.get("basilisk_stone", false)):
 			it["basilisk_stone"] = false
-			it["petrified"] = false
-			var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
-			if card != null and card.has_method("petrify_shatter"):
-				card.petrify_shatter()
+			## Preserve non-Basilisk Freeze (Freeze Ray / Oligarch / Crystal Warden).
+			var src: String = str(it.get("petrify_source", ""))
+			if src == "" or src == "basilisk":
+				it["petrified"] = false
+				it.erase("petrify_source")
+				var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+				if card != null and card.has_method("petrify_shatter"):
+					card.petrify_shatter()
+			else:
+				## Still Frozen from another source — clear Gaze chrome only.
+				var card_keep = _hotbar_card_by_uid(int(it.get("uid", -1)))
+				if card_keep != null and card_keep.has_method("set_gaze_mark"):
+					card_keep.set_gaze_mark(null, false)
 	_refresh()
 
 
@@ -35023,7 +35093,7 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		hotbar.append(it)
 		_note_incoming_gain(it)
 		_sort_hotbar()
-		_dump_incoming_over_cap()
+		await _dump_incoming_over_cap()
 		_hotbar_sig = ""
 		_refresh()
 		await _await_hotbar_layout()
@@ -35042,7 +35112,7 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		hotbar.append(it)
 		_note_incoming_gain(it)
 		_sort_hotbar()
-		_dump_incoming_over_cap()
+		await _dump_incoming_over_cap()
 		_hotbar_sig = ""
 		_refresh()
 		_cube_enter_cleanup_fx()
@@ -35086,7 +35156,7 @@ func _cube_curse_grant_copy(src: Dictionary) -> void:
 	hotbar.append(copy)
 	_note_incoming_gain(copy)
 	_sort_hotbar()
-	_dump_incoming_over_cap()
+	await _dump_incoming_over_cap()
 	_log("on_draft", "Cube copy %s/%s" % [_cube_curse_atk(copy), _cube_curse_hp(copy)])
 	_hotbar_sig = ""
 	_refresh()
@@ -35101,7 +35171,7 @@ func _cube_curse_note_left(snap: Dictionary) -> void:
 		return
 	if not _is_cube_curse_item(snap):
 		return
-	_cube_curse_grant_copy(snap)
+	await _cube_curse_grant_copy(snap)
 
 
 func _cube_curse_note_transformed(before: Dictionary) -> void:
@@ -35109,7 +35179,7 @@ func _cube_curse_note_transformed(before: Dictionary) -> void:
 		return
 	if not _is_cube_curse_item(before):
 		return
-	_cube_curse_grant_copy(before)
+	await _cube_curse_grant_copy(before)
 
 
 func _cube_curse_grow_on_item_use() -> void:
@@ -49189,7 +49259,7 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_waste_selected"):
 			card.set_waste_selected(waste_picked)
 		if card.has_method("set_cancel_pick"):
-			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
+			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not _selector_no_cancel())
 		if card.has_method("set_cancel_corner"):
 			## Look H mode choose: X sits top-right on the starter (matches locked mock).
 			card.set_cancel_corner(mode_starter)
@@ -49971,7 +50041,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		if card.has_method("set_waste_selected"):
 			card.set_waste_selected(waste_picked)
 		if card.has_method("set_cancel_pick"):
-			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not bool(pending_waste.get("no_cancel", false)))
+			card.set_cancel_pick(selector_on and uid_n == starter_uid and starter_uid >= 0 and not _selector_no_cancel())
 		if card.has_method("set_cancel_corner"):
 			card.set_cancel_corner(_mode_choice_open() and uid_n == starter_uid and starter_uid >= 0)
 		if card.has_method("set_upgrade_offer"):
@@ -50072,6 +50142,8 @@ func _selector_starter_uid() -> int:
 		return int(pending_nebula.get("uid", -1))
 	if not pending_waste.is_empty():
 		return int(pending_waste.get("uid", -1))
+	if not pending_homunculus.is_empty():
+		return int(pending_homunculus.get("uid", -1))
 	return -1
 
 
@@ -50104,6 +50176,8 @@ func _selector_legal_uids() -> Array:
 		return _nebula_swap_candidates(int(pending_nebula.get("uid", -1)))
 	if not pending_waste.is_empty():
 		return _waste_options(int(pending_waste.get("uid", -1)))
+	if not pending_homunculus.is_empty():
+		return _homunculus_options(int(pending_homunculus.get("uid", -1)))
 	return out
 
 
@@ -50122,6 +50196,8 @@ func _selector_is_active() -> bool:
 		return true
 	if not pending_waste.is_empty():
 		return true
+	if not pending_homunculus.is_empty():
+		return true
 	return false
 
 
@@ -50133,7 +50209,17 @@ func _selector_take_word() -> String:
 		return PLAYER_COPY.text("title.continue", "Continue")
 	if not pending_waste.is_empty():
 		return PLAYER_COPY.text("title.continue", "Continue")
+	if not pending_homunculus.is_empty():
+		return PLAYER_COPY.text("title.continue", "Continue")
 	return ""
+
+
+func _selector_no_cancel() -> bool:
+	if not pending_waste.is_empty():
+		return bool(pending_waste.get("no_cancel", false))
+	if not pending_homunculus.is_empty():
+		return bool(pending_homunculus.get("no_cancel", false))
+	return false
 
 
 func _clear_choice_overlay() -> void:
