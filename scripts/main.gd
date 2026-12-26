@@ -171,6 +171,7 @@ const CASCADE_TICKER := preload("res://scripts/cascade_ticker.gd")
 ## "What just happened": one plain line per step of a chain (scripts/chain_steps.gd).
 const CHAIN_STRIP := preload("res://scripts/ui/chain_strip.gd")
 const POISON_POP := preload("res://scripts/poison_pop.gd")
+const COMBAT_STATUS_FX := preload("res://scripts/combat_status_fx.gd")
 const NITROUS_DROP := preload("res://scripts/fx/nitrous_drop.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
@@ -686,6 +687,7 @@ var bleed_pulse
 var cascade_ticker
 var chain_strip = null
 var poison_pop
+var combat_status_fx
 var nitrous_drop
 var hook_fx
 var _cascade_ff: bool = false
@@ -2277,6 +2279,9 @@ func _build_ui() -> void:
 	poison_pop = POISON_POP.new()
 	add_child(poison_pop)
 	poison_pop.setup(self)
+	combat_status_fx = COMBAT_STATUS_FX.new()
+	add_child(combat_status_fx)
+	combat_status_fx.setup(self)
 	nitrous_drop = NITROUS_DROP.new()
 	add_child(nitrous_drop)
 	nitrous_drop.setup(self)
@@ -17581,6 +17586,9 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 			return lost
 	if pierce:
 		_log("on_resolve", "hit %s  Attack %s  (ignores Block)" % [hit_n, m.get("atk", 0)])
+		## Dragon Pierce bypassing Block — dedicated unused cue (was silent / glass only).
+		if before_blk > 0 and sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"player.pierce_zero")
 		if at >= 0:
 			await _announce_slice(at, _hub_hp_pos(), false, true, swing_ds)
 	else:
@@ -17601,7 +17609,9 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	elif pierce:
 		_log("hp", "take 0")
 		_refresh_blk(false)
-		if sfx:
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"player.pierce_zero")
+		elif sfx:
 			sfx.play("glass", -10.0)
 	else:
 		_log("hp", "take 0")
@@ -20194,9 +20204,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("on_resolve", "silenced %s" % qid)
 			# item.use.quiet_bell already fired in _announce_item_use.
-			if sfx:
-				sfx.play("cloth", -8.0)
-				sfx.play("pluck", -10.0, 0.85)
+			await _present_silence_fx(facing_index)
 		"bola":
 			## Attack 3, then Silence if they still live with HP less than yours.
 			var bola_n: int = _homunculus_scale(it, int(ops.get("n", 3)))
@@ -20222,6 +20230,11 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 						_log("on_resolve", "silenced %s" % str(after.get("card_id", "")))
 						if sfx:
 							sfx.play_event(&"item.hit.bola_silence")
+						## Seal/badge VFX (bola keeps its own hit cue; Quiet Bell owns status.silence).
+						if combat_status_fx != null and combat_status_fx.has_method("silence_seal_await"):
+							await combat_status_fx.silence_seal_await(facing_index)
+						elif wheel_view != null and wheel_view.has_method("silence_badge_gain"):
+							wheel_view.silence_badge_gain(facing_index)
 		"atk_exact_keep":
 			var chain_n: int = _homunculus_scale(it, _chain_atk(it))
 			last_item_atk = chain_n
@@ -21081,7 +21094,12 @@ func _apply_lifelink(m: Dictionary, index: int = -1) -> void:
 	var seat: int = index if index >= 0 else facing_index
 	## Causal beam from Wraith seat to player HP before the heal/bleed lands.
 	if kind != "none" and seat >= 0 and seat < wheel.size():
-		await _announce_slice(seat, _hub_hp_pos(), false, true)
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"status.lifelink")
+		if combat_status_fx != null and combat_status_fx.has_method("lifelink_drain_await"):
+			await combat_status_fx.lifelink_drain_await(seat)
+		else:
+			await _announce_slice(seat, _hub_hp_pos(), false, true)
 	else:
 		_sfx_ability("wraith")
 	_log("on_resolve", "Lifelink %s" % source)
@@ -21128,6 +21146,8 @@ func _apply_kiss_of_death_mark(index: int) -> void:
 	wheel[index] = m
 	if wheel_view != null and wheel_view.has_method("poison_badge_gain"):
 		wheel_view.poison_badge_gain(index, true)
+	if wheel_view != null and wheel_view.has_method("lifelink_badge_gain"):
+		wheel_view.lifelink_badge_gain(index)
 	if poison_pop != null and poison_pop.has_method("mark_slice"):
 		await poison_pop.mark_slice(index, 4)
 	_log("on_item_use", str(it.get("name", "Kiss of Death")))
@@ -27046,9 +27066,7 @@ func _apply_nebula_on_spin() -> void:
 		if str(m.get("kind", "")) == "monster" and int(m.get("hp", 0)) > 0:
 			_apply_bola_silence(m)
 			_log("on_resolve", "silenced %s" % str(m.get("card_id", "")))
-			if sfx:
-				sfx.play("cloth", -8.0)
-				sfx.play("pluck", -10.0, 0.85)
+			await _present_silence_fx(facing_index)
 	_refresh()
 	## 3) Mandatory Swap of 1 other eligible item (skip cleanly if none).
 	var cands: Array = _nebula_swap_candidates(fire_uid)
@@ -27374,8 +27392,12 @@ func _apply_ouroboros_on_spin() -> void:
 		_log("on_spin", "%s → Infinite %s" % [str(band.get("name", "Ouroboros Band")), str(target.get("name", "?"))])
 		_hotbar_sig = ""
 		_refresh()
-		if sfx:
-			sfx.play("pluck", -9.0, 1.05)
+		## Dedicated Band cue (sfx-map item.spin.ouroboros_band); mark flash on target.
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"item.spin.ouroboros_band")
+		var mark_card: Control = _hotbar_card_by_uid(pick_uid)
+		if mark_card != null and mark_card.has_method("play_update_pulse"):
+			mark_card.play_update_pulse("gold")
 
 
 func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
@@ -27397,10 +27419,24 @@ func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
 	hotbar.append(copy)
 	_sort_hotbar()
 	_log("on_draft", "Infinite copy %s" % copy.get("name", "?"))
-	if sfx:
-		sfx.play_event(&"hand.gain", {"card_id": str(copy.get("card_id", ""))})
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.infinite", {"card_id": str(copy.get("card_id", ""))})
 	_hotbar_sig = ""
 	_refresh()
+	## Subtle shimmer/flash on the minted Infinite copy (after cards rebuild).
+	call_deferred("_present_infinite_copy_fx", int(copy.get("uid", -1)))
+
+
+func _present_infinite_copy_fx(uid: int) -> void:
+	if uid < 0:
+		return
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card == null:
+		return
+	if combat_status_fx != null and combat_status_fx.has_method("infinite_shimmer"):
+		combat_status_fx.infinite_shimmer(card)
+	elif card.has_method("play_update_pulse"):
+		card.play_update_pulse("gold")
 
 
 func _ouroboros_check_full_hand() -> void:
@@ -30719,6 +30755,8 @@ func _step_marbles() -> void:
 		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
 		if card != null and card.has_method("marble_grow"):
 			card.marble_grow(int(it.get("marble_n", 0)))
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"item.spin.marble")
 
 
 func _apply_bag_marbles(it: Dictionary) -> void:
@@ -32238,6 +32276,28 @@ func _apply_bola_silence(m: Dictionary) -> void:
 	if qid == "kobold_trapper":
 		_trapper_clear_marks(int(m.get("seat_uid", -1)))
 	_sync_wheel_stats()
+
+
+## Silence seal VFX + status.silence (Quiet Bell / Nebula / Bola). Fire-and-forget ok from sync callers via call sites that await.
+func _present_silence_fx(index: int) -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.silence")
+	if combat_status_fx != null and combat_status_fx.has_method("silence_seal_await"):
+		await combat_status_fx.silence_seal_await(index)
+	elif wheel_view != null and wheel_view.has_method("silence_badge_gain"):
+		wheel_view.silence_badge_gain(index)
+
+
+## Needleback Thorns: spike burst + dedicated briar recoil cue.
+func _present_thorns_fx(index: int, hub: bool) -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"status.thorns")
+	if combat_status_fx == null:
+		return
+	if hub and combat_status_fx.has_method("thorns_burst_hub"):
+		combat_status_fx.thorns_burst_hub()
+	elif (not hub) and combat_status_fx.has_method("thorns_burst_slice"):
+		combat_status_fx.thorns_burst_slice(index)
 
 
 ## Scaredcrow Flee puff (straw/feathers) on the facing seat + rustle SFX.
@@ -37125,6 +37185,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		elif _watch_thorns_seat >= 0:
 			var thorn_at: int = _watch_thorns_seat
 			await _announce_slice(index, _slice_hp_pos(thorn_at))
+			_present_thorns_fx(thorn_at, false)
 			_watch_skip_thorns = true
 			var poked: bool = await _deal_atk_at(thorn_at, 2, false, false, true)
 			_watch_skip_thorns = false
@@ -37132,6 +37193,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 				return true
 		else:
 			await _announce_slice(index, _hub_hp_pos())
+			_present_thorns_fx(-1, true)
 			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
 	## Powder Keg Short Fuse: Attack damage (>0 HP loss) including lethal. Defeat / chip skip this path.

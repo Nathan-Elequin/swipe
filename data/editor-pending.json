@@ -1,18 +1,5 @@
 {
-	"cards": {
-		"monster:pincushion": {
-			"fields": {
-				"atk_base": {
-					"from": 1,
-					"to": 2
-				}
-			},
-			"id": "pincushion",
-			"kind": "monster",
-			"name": "Pincushion",
-			"saved_at": "2026-12-26T01:47:50"
-		}
-	},
+	"cards": {},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
 	"updated": "2026-12-26T01:47:50"

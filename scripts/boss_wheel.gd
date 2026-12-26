@@ -301,6 +301,12 @@ var _poison_clear_t: Dictionary = {}
 var _nope_badge_scale: Dictionary = {}
 var _nope_clear_t: Dictionary = {}
 var _nope_badge_frames: Array = []
+## Permanent Silence seat badge (Quiet Bell / Nebula) — separate from Nope.
+var _silence_badge_scale: Dictionary = {}
+var _silence_badge_tex: Texture2D = null
+## Kiss / Lifelink seat badge (Wraith + Kiss of Death).
+var _lifelink_badge_scale: Dictionary = {}
+var _lifelink_badge_tex: Texture2D = null
 var _immune_badge_tex: Texture2D = null
 var _aura_glyphs: Dictionary = {}
 var _bond_anim: Dictionary = {}
@@ -3804,6 +3810,12 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	## Wand of Nope temporary seat badge (same footprint as poison drip).
 	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
 		_draw_nope_badge(port_pos, plate_r, dim, i, s)
+	## Permanent Silence badge (Quiet Bell / Nebula) — never replaces Nope's temporary art.
+	elif bool(s.get("silenced", false)):
+		_draw_silence_badge(port_pos, plate_r, dim, i, s)
+	## Lifelink / Kissed badge (Wraith native or Kiss of Death) when not Silence-stripped.
+	if _seat_shows_lifelink(s):
+		_draw_lifelink_badge(port_pos, plate_r, dim, i, s)
 	## Blood Diamond Immune badge (top-right of wheel sprite once Uncut Gems flips).
 	if bool(s.get("immune_badge", false)) and str(s.get("card_id", "")) == "blood_diamond":
 		_draw_immune_badge(port_pos, plate_r, dim)
@@ -4322,6 +4334,127 @@ func nope_badge_gain(index: int) -> void:
 	)
 
 
+func _seat_shows_lifelink(s: Dictionary) -> bool:
+	if s.is_empty() or bool(s.get("silenced", false)):
+		return false
+	if bool(s.get("kiss_lifelink", false)):
+		return true
+	var id: String = str(s.get("card_id", ""))
+	if id == "wraith":
+		return true
+	return str(s.get("special_id", "")) == "lifelink"
+
+
+func _ensure_silence_badge() -> void:
+	if _silence_badge_tex != null:
+		return
+	if ResourceLoader.exists("res://assets/ui/anim/silence_badge.png"):
+		_silence_badge_tex = load("res://assets/ui/anim/silence_badge.png") as Texture2D
+
+
+func _ensure_lifelink_badge() -> void:
+	if _lifelink_badge_tex != null:
+		return
+	if ResourceLoader.exists("res://assets/ui/anim/lifelink_badge.png"):
+		_lifelink_badge_tex = load("res://assets/ui/anim/lifelink_badge.png") as Texture2D
+
+
+func _status_badge_local(i: int, big: bool, has_poison: bool, slot: int = 0) -> Vector2:
+	## slot 0 = primary (Silence / Nope), slot 1 = Lifelink sits left of primary.
+	if i < 0 or i >= slices.size():
+		return Vector2.ZERO
+	var sp: Dictionary = _spoke(i)
+	var hp_pos: Vector2 = sp.get("hp", sp.get("port", Vector2.ZERO))
+	var base: Vector2 = hp_pos + Vector2(26.0 if big else 22.0, -16.0 if big else -14.0)
+	if has_poison:
+		base.x -= 24.0 if big else 20.0
+	if slot > 0:
+		base.x -= (24.0 if big else 20.0) * float(slot)
+	return base
+
+
+func _draw_silence_badge(port_pos: Vector2, plate_r: float, dim: float, i: int, s: Dictionary = {}) -> void:
+	var sc: float = float(_silence_badge_scale.get(i, 1.0))
+	var a: float = dim
+	if a <= 0.02:
+		return
+	_ensure_silence_badge()
+	var big: bool = i == facing_index
+	var has_poison: bool = _poison_n(s) > 0 if not s.is_empty() else false
+	var badge_pos: Vector2 = _status_badge_local(i, big, has_poison, 0)
+	if badge_pos == Vector2.ZERO:
+		badge_pos = port_pos + Vector2(plate_r * 0.55, -plate_r * 0.62)
+	badge_pos.y += 2.0 * sin(_glow_t * 4.0)
+	var base_sz := Vector2(32, 32) if big else Vector2(28, 28)
+	var sz: Vector2 = base_sz * sc
+	var art_col := Color(1, 1, 1, a)
+	var ci := _d()
+	if _silence_badge_tex != null:
+		var ink := Color("100e0c", a)
+		var rim: Vector2 = sz + Vector2(5, 5)
+		ci.draw_texture_rect(_silence_badge_tex, Rect2(badge_pos - rim * 0.5, rim), false, ink)
+		ci.draw_texture_rect(_silence_badge_tex, Rect2(badge_pos - sz * 0.5, sz), false, art_col)
+	else:
+		draw_circle(badge_pos, 11.0 * sc, Color(0.35, 0.16, 0.48, 0.92 * a))
+
+
+func _draw_lifelink_badge(port_pos: Vector2, plate_r: float, dim: float, i: int, s: Dictionary = {}) -> void:
+	var sc: float = float(_lifelink_badge_scale.get(i, 1.0))
+	var a: float = dim
+	if a <= 0.02:
+		return
+	_ensure_lifelink_badge()
+	var big: bool = i == facing_index
+	var has_poison: bool = _poison_n(s) > 0 if not s.is_empty() else false
+	## Sit left of Silence / Nope when those also show; otherwise primary slot.
+	var slot: int = 0
+	if bool(s.get("silenced", false)) or (bool(s.get("noped", false)) and not bool(s.get("silenced", false))):
+		slot = 1
+	var badge_pos: Vector2 = _status_badge_local(i, big, has_poison, slot)
+	if badge_pos == Vector2.ZERO:
+		badge_pos = port_pos + Vector2(plate_r * 0.35, -plate_r * 0.62)
+	badge_pos.y += 2.0 * sin(_glow_t * 3.6 + 0.7)
+	var base_sz := Vector2(32, 32) if big else Vector2(28, 28)
+	var sz: Vector2 = base_sz * sc
+	var art_col := Color(1, 1, 1, a)
+	var ci := _d()
+	if _lifelink_badge_tex != null:
+		var ink := Color("100e0c", a)
+		var rim: Vector2 = sz + Vector2(5, 5)
+		ci.draw_texture_rect(_lifelink_badge_tex, Rect2(badge_pos - rim * 0.5, rim), false, ink)
+		ci.draw_texture_rect(_lifelink_badge_tex, Rect2(badge_pos - sz * 0.5, sz), false, art_col)
+	else:
+		draw_circle(badge_pos, 11.0 * sc, Color(0.66, 0.09, 0.16, 0.92 * a))
+
+
+func silence_badge_gain(index: int) -> void:
+	_silence_badge_scale[index] = 1.85
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_silence_badge_scale[index] = v
+			queue_redraw(),
+		1.85,
+		1.0,
+		0.22
+	)
+
+
+func lifelink_badge_gain(index: int) -> void:
+	_lifelink_badge_scale[index] = 1.85
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_lifelink_badge_scale[index] = v
+			queue_redraw(),
+		1.85,
+		1.0,
+		0.22
+	)
+
+
 func nope_badge_clear(index: int) -> void:
 	_nope_clear_t[index] = 1.0
 	queue_redraw()
@@ -4821,6 +4954,8 @@ func shift_seat_fx(removed: int) -> void:
 	_poison_clear_t = _shift_index_dict(_poison_clear_t, removed)
 	_nope_badge_scale = _shift_index_dict(_nope_badge_scale, removed)
 	_nope_clear_t = _shift_index_dict(_nope_clear_t, removed)
+	_silence_badge_scale = _shift_index_dict(_silence_badge_scale, removed)
+	_lifelink_badge_scale = _shift_index_dict(_lifelink_badge_scale, removed)
 	queue_redraw()
 
 
@@ -4829,6 +4964,8 @@ func shift_seat_fx_insert(inserted: int) -> void:
 	_poison_clear_t = _shift_index_dict_insert(_poison_clear_t, inserted)
 	_nope_badge_scale = _shift_index_dict_insert(_nope_badge_scale, inserted)
 	_nope_clear_t = _shift_index_dict_insert(_nope_clear_t, inserted)
+	_silence_badge_scale = _shift_index_dict_insert(_silence_badge_scale, inserted)
+	_lifelink_badge_scale = _shift_index_dict_insert(_lifelink_badge_scale, inserted)
 	queue_redraw()
 
 
