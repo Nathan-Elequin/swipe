@@ -250,6 +250,7 @@ const ITEM_PNG := {
 	"cats_eye_marble": "res://assets/dungeon/items/cats_eye_marble.png",
 	"hex": "res://assets/dungeon/items/hex.png",
 	"nebula": "res://assets/dungeon/items/nebula.png",
+	"homunculus": "res://assets/dungeon/items/homunculus.png",
 	"ale_flagon": "res://assets/dungeon/items/ale_flagon.png",
 	"napalm": "res://assets/dungeon/items/napalm.png",
 	"lucky_nickel": "res://assets/dungeon/items/lucky_nickel.png",
@@ -1109,6 +1110,37 @@ func sprout_anim(state: String) -> Array:
 		out.append(tex)
 	return out
 
+
+
+## Homunculus diagonal-split fuse: target top-left, donor bottom-right, 1 native-px #100e0c seam.
+func homunculus_diagonal_fuse(target_tex: Texture2D, donor_tex: Texture2D) -> Texture2D:
+	if target_tex == null or donor_tex == null:
+		return null
+	var timg: Image = target_tex.get_image()
+	var dimg: Image = donor_tex.get_image()
+	if timg == null or dimg == null:
+		return null
+	timg = timg.duplicate()
+	dimg = dimg.duplicate()
+	if timg.get_width() != 64 or timg.get_height() != 64:
+		timg.resize(64, 64, Image.INTERPOLATE_NEAREST)
+	if dimg.get_width() != 64 or dimg.get_height() != 64:
+		dimg.resize(64, 64, Image.INTERPOLATE_NEAREST)
+	var seam := Color("100e0c")
+	for y in range(64):
+		for x in range(64):
+			var nx: float = float(x) / 4.0
+			var ny: float = float(y) / 4.0
+			var gx: int = mini(15, int(nx))
+			var gy: int = mini(15, int(ny))
+			var on_seam: bool = abs(gx + gy - 15) == 0
+			var target_side: bool = (float(gx) / 15.0) + (float(gy) / 15.0) < 1.0
+			var src: Color = timg.get_pixel(x, y) if target_side else dimg.get_pixel(x, y)
+			if on_seam and src.a > 0.01:
+				timg.set_pixel(x, y, seam)
+			else:
+				timg.set_pixel(x, y, src)
+	return ImageTexture.create_from_image(timg)
 
 func item_tex(card_id: String) -> Texture2D:
 	if card_id == "shrapnel_crossbow":

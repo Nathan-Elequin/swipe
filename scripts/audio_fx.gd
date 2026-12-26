@@ -252,6 +252,8 @@ func _load_map() -> void:
 		## Procedural steel-pan ping bank (Caribbean pentatonic) when mapped with synth.
 		if arr.is_empty() and str(cue.get("synth", "")) == "steel_pan":
 			arr = _steel_pan_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "homunculus_fuse":
+			arr = _homunculus_fuse_streams()
 		_cue_streams[str(cue_id)] = arr
 
 
@@ -2275,3 +2277,39 @@ func _save() -> void:
 		"talk_speed": talk_speed,
 		"screen_shake": screen_shake,
 	}))
+
+
+func _homunculus_fuse_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [392.0, 523.25, 659.25, 784.0]:
+		var stream: AudioStream = _make_homunculus_fuse_chirp(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+## Short alchemy chirp: soft inharmonic ping that snaps (CC0 procedural).
+func _make_homunculus_fuse_chirp(hz: float, dur: float = 0.28) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		var env: float = exp(-t * 14.0)
+		var wobble: float = 1.0 + 0.08 * sin(t * 40.0)
+		var sample: float = sin(TAU * hz * wobble * t) * 0.45
+		sample += sin(TAU * hz * 1.5 * t) * 0.18
+		sample += sin(TAU * hz * 2.2 * t) * 0.08
+		sample *= env
+		var s: int = int(clamp(sample, -1.0, 1.0) * 32767.0)
+		data[i * 2] = s & 0xFF
+		data[i * 2 + 1] = (s >> 8) & 0xFF
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.stereo = false
+	stream.data = data
+	return stream

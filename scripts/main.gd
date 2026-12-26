@@ -306,6 +306,7 @@ const ITEM_OPS := {
 	"marble": {"kind": "marble"},
 	"hex": {"kind": "hex"},
 	"nebula": {"kind": "nebula"},
+	"homunculus": {"kind": "homunculus", "max": 3},
 	"ale_flagon": {"kind": "heal_both_draw", "heal": 3},
 	"fairy_in_a_bottle": {"kind": "heal", "n": 2},
 	"napalm": {"kind": "napalm"},
@@ -588,6 +589,9 @@ var _wrecking_swing_overkill: int = 0
 var pending_mark: Dictionary = {}
 var pending_chaos: Dictionary = {}
 var pending_waste: Dictionary = {}
+var pending_homunculus: Dictionary = {}
+## Cache fused diagonal-split icons: (target_id, donor_id) -> ImageTexture
+var _homunculus_fuse_tex_cache: Dictionary = {}
 ## Nebula mid-Spin mandatory Swap picker (no cancel while eligible targets exist).
 var pending_nebula: Dictionary = {}
 var beads_step: int = 1
@@ -1615,6 +1619,7 @@ func _load_textures() -> void:
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
 		"nebula": _tex("res://assets/icons/ban.svg"),
+		"homunculus": _tex("res://assets/icons/layers.svg"),
 		"wand_of_nope": _tex("res://assets/icons/wand.svg"),
 		"bola": _tex("res://assets/icons/ban.svg"),
 		"net": _tex("res://assets/icons/link.svg"),
@@ -3844,6 +3849,7 @@ func _reset_run() -> void:
 	pending_chaos.clear()
 	pending_nebula.clear()
 	pending_waste.clear()
+	pending_homunculus.clear()
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
@@ -6731,6 +6737,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	pending_chaos.clear()
 	pending_nebula.clear()
 	pending_waste.clear()
+	pending_homunculus.clear()
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
 	_drink_hp_due = false
@@ -6749,6 +6756,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 		it["siphon_blk"] = 0
 		it["shard_blk"] = 0
 		it["anchor_blk"] = 0
+		it.erase("homunculus_mult")
+		it.erase("fused_donor_id")
 		if str(it.get("card_id", "")) == "lantern":
 			_lantern_set_n(it, 1)
 		if str(it.get("card_id", "")) == "echo_bell":
@@ -13962,7 +13971,7 @@ func _facing_uid() -> int:
 
 
 func _asking_the_player() -> bool:
-	return not (pending_choice.is_empty() and pending_mark.is_empty() and pending_waste.is_empty() \
+	return not (pending_choice.is_empty() and pending_mark.is_empty() and pending_waste.is_empty() and pending_homunculus.is_empty() \
 			and pending_chaos.is_empty() and pending_nebula.is_empty() and pending_feed.is_empty() and pending_item.is_empty())
 
 
@@ -16413,6 +16422,7 @@ func _on_spin() -> void:
 	pending_chaos.clear()
 	pending_nebula.clear()
 	pending_waste.clear()
+	pending_homunculus.clear()
 	_living_armor_reset_fight()
 	_sync_wheel_stats()
 	var m: Dictionary = wheel[facing_index]
@@ -16803,6 +16813,9 @@ func _on_done() -> void:
 	if not pending_waste.is_empty():
 		await _finish_waste()
 		return
+	if not pending_homunculus.is_empty():
+		await _finish_homunculus()
+		return
 	if not pending_feed.is_empty():
 		var feed_kind: String = str(pending_feed.get("kind", ""))
 		if feed_kind == "worm_hunger":
@@ -16828,7 +16841,7 @@ func _on_done() -> void:
 		return
 	## Knife / Net / Magnet / Sling still want their extra click. Take must not
 	## resolve the fight underneath that chooser (Scorpion's swing is not Lifelink).
-	if not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
+	if not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_mark.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty() or not pending_homunculus.is_empty():
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		return
@@ -17975,6 +17988,7 @@ func _capture_run() -> Dictionary:
 		"pending_chaos": pending_chaos.duplicate(true),
 		"pending_nebula": pending_nebula.duplicate(true),
 		"pending_waste": pending_waste.duplicate(true),
+		"pending_homunculus": pending_homunculus.duplicate(true),
 		"beads_step": beads_step,
 		"reroll_skip": _reroll_skip,
 		"rng_state": rng.state,
@@ -18414,6 +18428,7 @@ func _restore_run(snap: Dictionary) -> void:
 	pending_chaos = _undo_dup(snap.get("pending_chaos", {}))
 	pending_nebula = _undo_dup(snap.get("pending_nebula", {}))
 	pending_waste = _undo_dup(snap.get("pending_waste", {}))
+	pending_homunculus = _undo_dup(snap.get("pending_homunculus", {}))
 	beads_step = clampi(int(snap.get("beads_step", 1)), 1, BEADS_CYCLE)
 	_reroll_skip = int(snap.get("reroll_skip", -1))
 	rng.state = snap.get("rng_state", rng.state)
@@ -18605,6 +18620,9 @@ func _use_item(uid: int) -> void:
 	if not pending_waste.is_empty():
 		await _waste_pick(uid)
 		return
+	if not pending_homunculus.is_empty():
+		await _homunculus_pick(uid)
+		return
 	if not pending_chaos.is_empty():
 		await _chaos_pick(uid)
 		return
@@ -18729,6 +18747,28 @@ func _use_item(uid: int) -> void:
 		_sync_buttons()
 		call_deferred("_refresh")
 		return
+	if kind == "homunculus":
+		if not _homunculus_can_start(uid):
+			_log("on_item_use", "cannot")
+			if sfx:
+				sfx.play("error", -10.0)
+			_undo_abort()
+			return
+		pending_homunculus = {
+			"uid": uid,
+			"picks": [],
+			"need_max": _homunculus_pick_cap(uid, []),
+			"no_cancel": _oligarch_forcing,
+			"fused_uids": [],
+		}
+		_log_begin_item(it)
+		_pending_echo_snap = _item_echo_snapshot(it)
+		_log("on_item_use", "%s — pick items" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("question", -10.0)
+		_sync_buttons()
+		call_deferred("_refresh")
+		return
 	if kind == "sling":
 		var sling_opts: Array = _sling_convert_options(uid)
 		if sling_opts.is_empty():
@@ -18794,9 +18834,10 @@ func _use_item(uid: int) -> void:
 		_harpy_player_click = true
 		_pending_echo_snap = _item_echo_snapshot(it)
 		if kind == "signpost":
-			await _gain_blk(7)
+			var sign_blk: int = _homunculus_scale(it, 7)
+			await _gain_blk(sign_blk)
 			_log("on_item_use", str(it.get("name", "Signpost")))
-			_log("blk", "+%s  →  %s" % [7, blk])
+			_log("blk", "+%s  →  %s" % [sign_blk, blk])
 			await _flush_rust_from_block()
 		if kind == "defeat_spins":
 			pending_mark = {"uid": uid, "kind": kind, "top_n": _spinning_top_n(it)}
@@ -19065,7 +19106,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"shield_alt":
 			if _shield_face(it) == "atk":
-				var sn: int = 3
+				var sn: int = _homunculus_scale(it, 3)
 				last_item_atk = sn
 				var shield_ended: bool = await _deal_atk(sn)
 				if not shield_ended:
@@ -19081,13 +19122,13 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					if not _wick_waiting(facing_index):
 						await _begin_slay()
 				return
-			var shield_gain: int = await _gain_blk(3)
+			var shield_gain: int = await _gain_blk(_homunculus_scale(it, 3))
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [shield_gain, blk])
 		"blk_pain_mail":
 			var pain_n: int = _pain_mail_n(it)
 			var pain_uid: int = int(it.get("uid", -1))
-			var pain_gain: int = await _gain_blk(maxi(0, pain_n))
+			var pain_gain: int = await _gain_blk(maxi(0, _homunculus_scale(it, pain_n)))
 			_log("on_item_use", str(it["name"]))
 			_log("blk", "+%s  →  %s" % [pain_gain, blk])
 			it["spent"] = true
@@ -19169,6 +19210,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				else:
 					n = int(ops.get("hi", 6))
 					it["_coin_bleed"] = int(ops.get("hp", 2))
+				n = _homunculus_scale(it, n)
 				# R2-B #85: show the flip before Block resolves. Odds already locked.
 				var coin_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
 				if coin_pos == Vector2.ZERO:
@@ -19310,7 +19352,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if sfx:
 					sfx.play("error", -10.0)
 				return
-			var saucer_n: int = int(ops.get("n", view.get("n", 5)))
+			var saucer_n: int = _homunculus_scale(it, int(ops.get("n", 5)))
 			_log("on_item_use", str(it["name"]))
 			it["spent"] = true
 			it["keep_after"] = false
@@ -19422,7 +19464,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_refresh()
 			return
 		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "atk_wheel", "atk_echo":
-			var n2: int = int(ops["n"]) if ops.has("n") else int(view.get("n", 0))
+			## Prefer live view.n so Homunculus mult (and Knucklers / Sai alt) apply once.
+			var n2: int = int(view.get("n", ops.get("n", 0)))
 			if kind == "atk_echo" and n2 <= 0:
 				_log_begin_item(it)
 				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -19574,7 +19617,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_toss_item(int(it["uid"]), false)
 			return
 		"blk_siphon":
-			var n: int = int(it.get("siphon_blk", 0))
+			var n: int = _homunculus_scale(it, int(it.get("siphon_blk", 0)))
 			if n <= 0:
 				_log("on_item_use", "cannot")
 				if sfx:
@@ -19585,7 +19628,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("blk", "+%s  →  %s" % [n, blk])
 		"shardplate":
 			## Cash stored Block on play; discarded after (no Keep).
-			var sn: int = int(it.get("shard_blk", 0))
+			var sn: int = _homunculus_scale(it, int(it.get("shard_blk", 0)))
 			if sn <= 0:
 				_log("on_item_use", "cannot")
 				if sfx:
@@ -19779,7 +19822,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				sfx.play("pluck", -10.0, 0.85)
 		"bola":
 			## Attack 3, then Silence if they still live with HP less than yours.
-			var bola_n: int = int(ops.get("n", 3))
+			var bola_n: int = _homunculus_scale(it, int(ops.get("n", 3)))
 			last_item_atk = bola_n
 			if sfx:
 				sfx.play_event(&"item.hit.bola_dmg")
@@ -19803,7 +19846,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 						if sfx:
 							sfx.play_event(&"item.hit.bola_silence")
 		"atk_exact_keep":
-			var chain_n: int = _chain_atk(it)
+			var chain_n: int = _homunculus_scale(it, _chain_atk(it))
 			last_item_atk = chain_n
 			await _play_item_strike_fx(it)
 			var chain_ended: bool = await _deal_atk(chain_n)
@@ -19837,7 +19880,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
 		"blk_cycle":
-			var abacus_n: int = _abacus_step_of(it)
+			var abacus_n: int = _homunculus_scale(it, _abacus_step_of(it))
 			var abacus_at: Vector2 = _hub_blk_pos()
 			if abacus_at == Vector2.ZERO:
 				abacus_at = _item_card_global(int(it.get("uid", -1)))
@@ -20768,7 +20811,7 @@ func _apply_warhorn_mark(index: int) -> void:
 	_sync_wheel_stats()
 	var who: String = str(wheel[index].get("name", "?"))
 	var new_atk: int = int(wheel[index].get("atk", 0))
-	var gain: int = _warhorn_lowest_living_atk()
+	var gain: int = _homunculus_scale(it, _warhorn_lowest_living_atk())
 	var blk_got: int = await _gain_blk(gain)
 	await _flush_rust_from_block()
 	_log("on_item_use", str(it.get("name", "Warhorn")))
@@ -23930,7 +23973,7 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		return {}
 	## Prefer a real mint so counters / ops match catalog, then overlay frozen echo fields.
 	var copy: Dictionary = _make_item(cid)
-	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n", "blight_n"]:
+	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n", "blight_n", "homunculus_mult", "fused_donor_id"]:
 		if last_common_copy.has(k):
 			copy[k] = last_common_copy[k]
 	copy["spent"] = false
@@ -24788,10 +24831,11 @@ func _apply_big_boulder_on_spin() -> bool:
 		if target < 0:
 			_log("on_spin", "%s — Keep" % str(it.get("name", "The Boulder")))
 			continue
-		last_item_atk = 8
+		var boulder_n: int = _homunculus_scale(it, 8)
+		last_item_atk = boulder_n
 		_hero_swipe_armed = true
 		await _play_big_boulder_sky_drop(it, target)
-		var ended: bool = await _deal_atk_at(target, 8)
+		var ended: bool = await _deal_atk_at(target, boulder_n)
 		if not ended:
 			_log("on_spin", str(it.get("name", "The Boulder")))
 			_log("atk", last_atk_line if last_atk_line != "" else "8  →  enemy HP ?")
@@ -24891,7 +24935,7 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 			% [_spin_gen, wheel.size(), ",".join(seat_ids)]
 		)
 		return
-	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_waste.is_empty():
+	if not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_waste.is_empty() or not pending_homunculus.is_empty():
 		return
 	if not pending_choice.is_empty() or not pending_mark.is_empty():
 		return
@@ -25700,6 +25744,7 @@ func _waste_pick(uid: int) -> void:
 				sfx.play("error", -10.0)
 			return
 		pending_waste.clear()
+		pending_homunculus.clear()
 		_ghost_blk = -1
 		_clear_waste_block_preview()
 		_log("on_item_use", "cancel")
@@ -25743,6 +25788,9 @@ func _waste_preview_gain() -> int:
 	if picks.is_empty():
 		return 0
 	var per: int = int(pending_waste.get("n", 3))
+	var basket_w: Dictionary = _find_item(int(pending_waste.get("uid", -1)))
+	if not basket_w.is_empty():
+		per = _homunculus_scale(basket_w, per)
 	var gain: int = per * picks.size()
 	if _twins_double_blk(gain):
 		gain *= 2
@@ -25795,6 +25843,8 @@ func _finish_waste() -> void:
 	var picks: Array = pending_waste.get("picks", [])
 	var per: int = int(pending_waste.get("n", 3))
 	var basket: Dictionary = _find_item(basket_uid)
+	if not basket.is_empty():
+		per = _homunculus_scale(basket, per)
 	## Capture screen centers before clearing pick chrome / discarding seats.
 	var fly_from: Dictionary = {}
 	for uid_v in picks:
@@ -25803,6 +25853,7 @@ func _finish_waste() -> void:
 		if at != Vector2.ZERO:
 			fly_from[uid_n] = at
 	pending_waste.clear()
+	pending_homunculus.clear()
 	_ghost_blk = -1
 	_clear_waste_block_preview()
 	if basket.is_empty() or bool(basket.get("spent", false)):
@@ -25884,6 +25935,405 @@ func _finish_waste() -> void:
 	_undo_finish_item()
 	await _unlock_after_item_body(true)
 	call_deferred("_refresh")
+
+
+
+## --- Homunculus (Pool 4 Rare Utility) -----------------------------------------
+
+func _homunculus_mult_of(it: Dictionary) -> int:
+	return maxi(1, int(it.get("homunculus_mult", 1)))
+
+
+func _homunculus_scale(it: Dictionary, n: int) -> int:
+	return int(n) * _homunculus_mult_of(it)
+
+
+func _homunculus_scale_str(it: Dictionary, base: int) -> String:
+	return str(_homunculus_scale(it, base))
+
+
+func _homunculus_clear_fusion(it: Dictionary) -> void:
+	if it.is_empty():
+		return
+	it.erase("homunculus_mult")
+	it.erase("fused_donor_id")
+
+
+func _homunculus_apply_fuse(target: Dictionary, donor_id: String) -> void:
+	if target.is_empty():
+		return
+	var cur: int = _homunculus_mult_of(target)
+	target["homunculus_mult"] = maxi(1, cur) * 2
+	if str(target.get("fused_donor_id", "")) == "":
+		target["fused_donor_id"] = donor_id
+
+
+func _homunculus_copy_fusion(from_it: Dictionary, to_it: Dictionary) -> void:
+	## `to_it` may be a fresh empty shell (Echo/Recycler/Junkie copy) — still write fusion.
+	if from_it.is_empty() or to_it == null:
+		return
+	if int(from_it.get("homunculus_mult", 1)) > 1:
+		to_it["homunculus_mult"] = int(from_it.get("homunculus_mult", 1))
+	if str(from_it.get("fused_donor_id", "")) != "":
+		to_it["fused_donor_id"] = str(from_it.get("fused_donor_id", ""))
+
+
+func _homunculus_is_valid_target(it: Dictionary, self_uid: int = -1) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if bool(it.get("spent", false)):
+		return false
+	var uid_n: int = int(it.get("uid", -1))
+	if uid_n < 0:
+		return false
+	if self_uid >= 0 and uid_n == self_uid:
+		return false
+	var cid: String = str(it.get("card_id", ""))
+	if cid == "homunculus":
+		return false
+	## Frozen (petrified) items are valid fuse targets.
+	return _homunculus_is_attack_or_block(it)
+
+
+func _homunculus_is_attack_or_block(it: Dictionary) -> bool:
+	var cid: String = str(it.get("card_id", ""))
+	var kind: String = str(_ops_of(it).get("kind", ""))
+	## Explicit hybrids / specials that are Attack or Block even when helpers miss them.
+	if cid in [
+		"flying_saucer", "bola", "wastebasket", "steel_drum", "warhorn", "signpost",
+		"spiked_shield", "chakram", "arrow_head", "ofuda", "lucky_nickel", "marble",
+		"rust", "big_shard", "medium_shard", "small_shard", "glass_cannon", "big_boulder",
+		"knucklers", "grief_jar", "double_buckler", "spiked_flail", "pain_mail", "abacus",
+		"bracers", "left_bracer", "iron_chain", "sai", "fan_knives",
+	]:
+		return true
+	if kind in [
+		"flee_then_blk", "bola", "discard_blk", "steel_drum", "warhorn", "signpost",
+		"shield_alt", "chakram", "blk_coin_keep", "marble", "passive", "atk_both_neighbors",
+		"atk_pick_n", "atk_alt_24", "atk_discard", "blk_siphon", "blk_pain_mail",
+	]:
+		return true
+	if _item_grants_block(it) or _item_deals_attack(it):
+		return true
+	if kind.begins_with("atk") or kind.begins_with("blk"):
+		return true
+	return false
+
+
+func _homunculus_discardable(basket_uid: int) -> Array:
+	var out: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		var uid_n: int = int(it.get("uid", -1))
+		if uid_n < 0 or uid_n == basket_uid:
+			continue
+		## Homunculus itself never a donor; frozen OK.
+		if str(it.get("card_id", "")) == "homunculus":
+			continue
+		out.append(uid_n)
+	return out
+
+
+func _homunculus_valid_targets(exclude_uids: Array, self_uid: int) -> Array:
+	var out: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var uid_n: int = int(it.get("uid", -1))
+		if exclude_uids.has(uid_n):
+			continue
+		if _homunculus_is_valid_target(it, self_uid):
+			out.append(uid_n)
+	return out
+
+
+func _homunculus_can_start(uid: int) -> bool:
+	if phase != "fighting" or facing_index < 0:
+		return false
+	var donors: Array = _homunculus_discardable(uid)
+	if donors.is_empty():
+		return false
+	## Need at least one Attack/Block that can remain as a fuse target after some pick.
+	## Start gate: at least 1 valid target exists in hand (not Homunculus).
+	var targets: Array = _homunculus_valid_targets([], uid)
+	return not targets.is_empty()
+
+
+func _homunculus_pick_cap(basket_uid: int, picks: Array) -> int:
+	var donors: Array = _homunculus_discardable(basket_uid)
+	var max_by_donors: int = donors.size()
+	## Remaining unique targets if we selected `picks` (and no more): must be >= picks.size().
+	## Cap is the largest k <= min(3, donors) such that after k picks there are still >= k targets.
+	var hard: int = mini(3, max_by_donors)
+	var best: int = 0
+	for k in range(1, hard + 1):
+		## Conservative: after choosing k donors, worst-case remaining targets.
+		## For live UI we evaluate whether the *current* pick set is legal and whether another can be added.
+		var exclude: Array = picks.duplicate()
+		## When evaluating max for empty picks, assume we can choose donors that are not targets first.
+		var remain: Array = _homunculus_valid_targets(exclude, basket_uid)
+		## Also subtract targets that are among the (future) picks — for current picks only.
+		if remain.size() >= k:
+			best = k
+		else:
+			break
+	## If we already have picks, the cap is at least picks.size() if legal, else picks.size()-? 
+	if not picks.is_empty():
+		var remain2: Array = _homunculus_valid_targets(picks, basket_uid)
+		if remain2.size() < picks.size():
+			return picks.size()  ## already illegal; don't allow more
+		## Can we add one more?
+		var can_more: int = picks.size()
+		if picks.size() < hard:
+			## Try each remaining donor; if any addition keeps remain_targets >= picks+1, allow +1.
+			for d in donors:
+				if picks.has(d):
+					continue
+				var trial: Array = picks.duplicate()
+				trial.append(d)
+				var rem: Array = _homunculus_valid_targets(trial, basket_uid)
+				if rem.size() >= trial.size():
+					can_more = trial.size()
+					break
+		return can_more
+	return best
+
+
+func _homunculus_can_add_pick(basket_uid: int, picks: Array, uid: int) -> bool:
+	if picks.has(uid):
+		return true  ## toggle off handled elsewhere
+	if picks.size() >= 3:
+		return false
+	var donors: Array = _homunculus_discardable(basket_uid)
+	if not donors.has(uid):
+		return false
+	var trial: Array = picks.duplicate()
+	trial.append(uid)
+	var rem: Array = _homunculus_valid_targets(trial, basket_uid)
+	return rem.size() >= trial.size()
+
+
+func _homunculus_options(basket_uid: int) -> Array:
+	## Donors currently legal to toggle on given current picks.
+	var picks: Array = []
+	if not pending_homunculus.is_empty():
+		picks = pending_homunculus.get("picks", [])
+	var out: Array = []
+	for uid_n in _homunculus_discardable(basket_uid):
+		if picks.has(uid_n) or _homunculus_can_add_pick(basket_uid, picks, uid_n):
+			out.append(uid_n)
+	return out
+
+
+func _homunculus_pick(uid: int) -> void:
+	var basket_uid: int = int(pending_homunculus.get("uid", -1))
+	if uid == basket_uid:
+		if bool(pending_homunculus.get("no_cancel", false)):
+			if sfx:
+				sfx.play("error", -10.0)
+			return
+		pending_homunculus.clear()
+		_log("on_item_use", "cancel")
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	var picks: Array = pending_homunculus.get("picks", [])
+	if picks.has(uid):
+		var kept: Array = []
+		for p in picks:
+			if int(p) != uid:
+				kept.append(int(p))
+		pending_homunculus["picks"] = kept
+		pending_homunculus["need_max"] = _homunculus_pick_cap(basket_uid, kept)
+		if sfx:
+			sfx.play("select", -10.0)
+		call_deferred("_refresh")
+		return
+	if not _homunculus_can_add_pick(basket_uid, picks, uid):
+		if sfx:
+			sfx.play("error", -10.0)
+		return
+	picks.append(uid)
+	pending_homunculus["picks"] = picks
+	pending_homunculus["need_max"] = _homunculus_pick_cap(basket_uid, picks)
+	if sfx:
+		sfx.play("select", -10.0)
+	call_deferred("_refresh")
+
+
+func _finish_homunculus() -> void:
+	var token: int = _undo_gen
+	var basket_uid: int = int(pending_homunculus.get("uid", -1))
+	var picks: Array = pending_homunculus.get("picks", [])
+	var basket: Dictionary = _find_item(basket_uid)
+	pending_homunculus.clear()
+	if basket.is_empty() or bool(basket.get("spent", false)):
+		_undo_abort()
+		call_deferred("_refresh")
+		return
+	if picks.is_empty():
+		if sfx:
+			sfx.play("error", -10.0)
+		pending_homunculus = {
+			"uid": basket_uid,
+			"picks": [],
+			"need_max": _homunculus_pick_cap(basket_uid, []),
+			"no_cancel": _oligarch_forcing,
+			"fused_uids": [],
+		}
+		call_deferred("_refresh")
+		return
+	_log("on_item_use", str(basket.get("name", "Homunculus")))
+	_abort_hotbar_insert_slide()
+	var fused_uids: Array = []
+	for uid_v in picks:
+		if _undo_stale(token):
+			return
+		var donor_uid: int = int(uid_v)
+		var donor: Dictionary = _find_item(donor_uid)
+		if donor.is_empty() or bool(donor.get("spent", false)):
+			continue
+		var donor_id: String = str(donor.get("card_id", ""))
+		var from_pos: Vector2 = _waste_card_center(donor_uid)
+		## Discard first (selection order) so Recycler / Junkie / Echo mid-sequence spawns land.
+		if sfx:
+			sfx.play_event(&"item.use.homunculus")
+		await _discard_from_hand(donor_uid, true, true)
+		if _undo_stale(token):
+			return
+		_rebuild_hotbar_after_waste_discard()
+		## Live hand roll: random valid Attack/Block in the surviving hand, not already fused.
+		var exclude: Array = fused_uids.duplicate()
+		exclude.append(basket_uid)
+		var cands: Array = _homunculus_valid_targets(exclude, basket_uid)
+		if cands.is_empty():
+			continue
+		var target_uid: int = int(cands[rng.randi() % cands.size()])
+		var target: Dictionary = _find_item(target_uid)
+		if target.is_empty():
+			continue
+		var to_pos: Vector2 = _waste_card_center(target_uid)
+		if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO and not _qa_instant():
+			await JUICE_ITEMS.homunculus_fuse_jump(self, from_pos, to_pos)
+			if _undo_stale(token):
+				return
+		if sfx:
+			sfx.play_event(&"item.fuse.homunculus")
+		_homunculus_apply_fuse(target, donor_id)
+		fused_uids.append(target_uid)
+		_hotbar_sig = ""
+		_sync_hotbar()
+		if get_tree() and not _qa_instant():
+			await get_tree().create_timer(0.06).timeout
+	if _undo_stale(token):
+		return
+	basket = _find_item(basket_uid)
+	if not basket.is_empty():
+		basket["spent"] = true
+		basket["keep_after"] = false
+		await _count_item_use()
+		if _undo_stale(token):
+			return
+		_toss_item(basket_uid, false)
+		await _after_item_resolved(basket)
+	if _undo_stale(token):
+		return
+	_undo_finish_item()
+	await _unlock_after_item_body(true)
+	call_deferred("_refresh")
+
+
+func _homunculus_apply_view_scale(it: Dictionary, out: Dictionary) -> void:
+	var hm: int = _homunculus_mult_of(it)
+	if hm <= 1:
+		return
+	var k: String = str(out.get("kind", ""))
+	if k != "ATK" and k != "BLK":
+		return
+	var n: int = int(out.get("n", 0))
+	if n > 0:
+		out["n"] = n * hm
+	var num: String = str(out.get("number", ""))
+	if num.is_valid_int():
+		out["number"] = str(int(num) * hm)
+	elif " OR " in num:
+		var parts: PackedStringArray = num.split(" OR ")
+		if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			out["number"] = "%s OR %s" % [str(int(parts[0]) * hm), str(int(parts[1]) * hm)]
+	elif " / " in num:
+		var parts2: PackedStringArray = num.split(" / ")
+		if parts2.size() == 2 and parts2[0].is_valid_int() and parts2[1].is_valid_int():
+			out["number"] = "%s / %s" % [str(int(parts2[0]) * hm), str(int(parts2[1]) * hm)]
+	elif "/" in num:
+		## Lucky Nickel face uses "2/6" (no spaces).
+		var parts3: PackedStringArray = num.split("/")
+		if parts3.size() == 2 and parts3[0].strip_edges().is_valid_int() and parts3[1].strip_edges().is_valid_int():
+			out["number"] = "%s/%s" % [
+				str(int(parts3[0].strip_edges()) * hm),
+				str(int(parts3[1].strip_edges()) * hm),
+			]
+
+
+func _homunculus_fused_tex(target_id: String, donor_id: String) -> Texture2D:
+	if target_id == "" or donor_id == "":
+		return null
+	var key: String = "%s|%s" % [target_id, donor_id]
+	if _homunculus_fuse_tex_cache.has(key):
+		return _homunculus_fuse_tex_cache[key]
+	var target_tex: Texture2D = null
+	var donor_tex: Texture2D = null
+	if art != null and art.has_method("item_tex"):
+		target_tex = art.item_tex(target_id)
+		donor_tex = art.item_tex(donor_id)
+	if target_tex == null:
+		target_tex = tex_by_item.get(target_id, null)
+	if donor_tex == null:
+		donor_tex = tex_by_item.get(donor_id, null)
+	if target_tex == null or donor_tex == null:
+		return null
+	var fused: Texture2D = null
+	if art != null and art.has_method("homunculus_diagonal_fuse"):
+		fused = art.homunculus_diagonal_fuse(target_tex, donor_tex)
+	else:
+		fused = _homunculus_diagonal_fuse_local(target_tex, donor_tex)
+	if fused != null:
+		_homunculus_fuse_tex_cache[key] = fused
+	return fused
+
+
+func _homunculus_diagonal_fuse_local(target_tex: Texture2D, donor_tex: Texture2D) -> Texture2D:
+	## Fallback if dungeon_art helper is unavailable (headless tests).
+	var timg: Image = target_tex.get_image()
+	var dimg: Image = donor_tex.get_image()
+	if timg == null or dimg == null:
+		return null
+	if timg.get_width() != 64 or timg.get_height() != 64:
+		timg = timg.duplicate()
+		timg.resize(64, 64, Image.INTERPOLATE_NEAREST)
+	else:
+		timg = timg.duplicate()
+	if dimg.get_width() != 64 or dimg.get_height() != 64:
+		dimg = dimg.duplicate()
+		dimg.resize(64, 64, Image.INTERPOLATE_NEAREST)
+	var seam := Color("100e0c")
+	for y in range(64):
+		for x in range(64):
+			## Native 16×16 crisp blocks: map to 0..15 grid.
+			var nx: float = float(x) / 4.0
+			var ny: float = float(y) / 4.0
+			var gx: int = int(nx)
+			var gy: int = int(ny)
+			var on_seam: bool = abs(gx + gy - 15) == 0
+			var target_side: bool = (nx / 15.0) + (ny / 15.0) < 1.0
+			var src: Color = timg.get_pixel(x, y) if target_side else dimg.get_pixel(x, y)
+			if on_seam and src.a > 0.01:
+				timg.set_pixel(x, y, seam)
+			else:
+				timg.set_pixel(x, y, src)
+	return ImageTexture.create_from_image(timg)
 
 
 func _rebuild_hotbar_after_waste_discard() -> void:
@@ -26204,6 +26654,9 @@ func _roll_item_same_tier(uid: int) -> bool:
 	for k in fresh.keys():
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
+	## Chaos Stone / Nebula / Jar swap: fresh mint loses Homunculus fusion.
+	it.erase("homunculus_mult")
+	it.erase("fused_donor_id")
 	_cube_curse_note_transformed(before)
 	return true
 
@@ -29213,10 +29666,11 @@ func _apply_chakram(it: Dictionary) -> bool:
 		return false
 	_log("on_item_use", str(it.get("name", "Chakram")))
 	if do_blk:
-		await _gain_blk(3)
-		_log("blk", "+%s  →  %s" % [3, blk])
+		var chk_blk: int = _homunculus_scale(it, 3)
+		await _gain_blk(chk_blk)
+		_log("blk", "+%s  →  %s" % [chk_blk, blk])
 	if do_atk:
-		var hit: int = _atk_with_head(3)
+		var hit: int = _atk_with_head(_homunculus_scale(it, 3))
 		last_item_atk = hit
 		if await _deal_atk(hit):
 			it["spent"] = true
@@ -29228,7 +29682,7 @@ func _apply_chakram(it: Dictionary) -> bool:
 
 
 func _apply_marble(it: Dictionary) -> bool:
-	var n: int = int(it.get("marble_n", 0))
+	var n: int = _homunculus_scale(it, int(it.get("marble_n", 0)))
 	var as_atk: bool = rng.randf() < 0.5
 	var skip_fx: bool = OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy)
 	var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
@@ -31236,11 +31690,17 @@ func _play_glass_cannon_shatter_fx(uid: int, breaking: bool) -> void:
 ## Morph slot in place to `child_id` (keep uid). No Discard / Echo / Knucklers / Recycler.
 func _glass_cannon_morph_slot(it: Dictionary, child_id: String) -> void:
 	var keep_uid: int = int(it.get("uid", -1))
+	var keep_hm: int = int(it.get("homunculus_mult", 1))
+	var keep_donor: String = str(it.get("fused_donor_id", ""))
 	var fresh: Dictionary = _make_item(child_id)
 	it.clear()
 	for k in fresh.keys():
 		it[k] = fresh[k]
 	it["uid"] = keep_uid
+	if keep_hm > 1:
+		it["homunculus_mult"] = keep_hm
+	if keep_donor != "":
+		it["fused_donor_id"] = keep_donor
 
 
 func _glass_cannon_split_one(uid: int, child_id: String) -> void:
@@ -31267,8 +31727,14 @@ func _glass_cannon_split_one(uid: int, child_id: String) -> void:
 	if idx < 0:
 		return
 	it = hotbar[idx]
+	var pre_hm: int = int(it.get("homunculus_mult", 1))
+	var pre_donor: String = str(it.get("fused_donor_id", ""))
 	_glass_cannon_morph_slot(it, child_id)
 	var shard2: Dictionary = _make_item(child_id)
+	if pre_hm > 1:
+		shard2["homunculus_mult"] = pre_hm
+	if pre_donor != "":
+		shard2["fused_donor_id"] = pre_donor
 	_note_incoming_gain(shard2)
 	## Replace slot i with shard #1; insert shard #2 right after → net +1 seat.
 	if idx + 1 >= hotbar.size():
@@ -31597,7 +32063,20 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 			ops = (raw as Dictionary).duplicate(true)
 		elif ITEM_OPS.has(oid):
 			ops = (ITEM_OPS[oid] as Dictionary).duplicate(true)
+	## Freeze base Attack/Block without Homunculus mult baked in; mult rides separately.
+	var saved_hm: int = int(it.get("homunculus_mult", 1))
+	var saved_donor: String = str(it.get("fused_donor_id", ""))
+	it["homunculus_mult"] = 1
+	it.erase("fused_donor_id")
 	var view: Dictionary = _item_view(it)
+	if saved_hm > 1:
+		it["homunculus_mult"] = saved_hm
+	else:
+		it.erase("homunculus_mult")
+	if saved_donor != "":
+		it["fused_donor_id"] = saved_donor
+	else:
+		it.erase("fused_donor_id")
 	var frozen_n: int = int(view.get("n", 0))
 	var kind: String = str(ops.get("kind", ""))
 	var flat: String = _echo_flatten_kind(kind, str(it.get("shield_face", "")))
@@ -31605,7 +32084,7 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		ops = {"kind": flat, "n": frozen_n}
 	elif frozen_n > 0 and ops.has("n"):
 		ops["n"] = frozen_n
-	return {
+	var snap := {
 		"card_id": str(it.get("card_id", "")),
 		"name": str(it.get("name", "")),
 		"ability": str(it.get("ability", "")),
@@ -31621,6 +32100,11 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		"echo_silent": true,
 		"echo_frozen_n": frozen_n,
 	}
+	if saved_hm > 1:
+		snap["homunculus_mult"] = saved_hm
+	if saved_donor != "":
+		snap["fused_donor_id"] = saved_donor
+	return snap
 
 
 ## Card id this click is playing as. Echo uses the copied id so one-shot rules
@@ -35645,6 +36129,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	pending_chaos.clear()
 	pending_nebula.clear()
 	pending_waste.clear()
+	pending_homunculus.clear()
 	pending_feed = {}
 	_pending_item_flee = false
 	_pending_scaredcrow_flee = false
@@ -37765,7 +38250,7 @@ func _resolve_fan_knives(picked_uids: Array, it: Dictionary) -> void:
 	var from_pos: Vector2 = _item_card_global(int(it.get("uid", -1)))
 	if from_pos == Vector2.ZERO:
 		from_pos = _hotbar_card_global(int(it.get("uid", -1)))
-	var hit_n: int = _atk_with_head(maxi(1, int(_ops_of(it).get("n", 1))))
+	var hit_n: int = _atk_with_head(_homunculus_scale(it, maxi(1, int(_ops_of(it).get("n", 1)))))
 	_hit_tree_enter()
 	_begin_simul()
 	var step: int = 0
@@ -37882,8 +38367,8 @@ func _ofuda_living_neighbors() -> Array[int]:
 ## Flat damage (head_done) so Arrow Head never inflates the Block amount. Attack pipeline still runs.
 func _use_steel_drum(it: Dictionary, _ops: Dictionary) -> void:
 	var living: Array[int] = _ofuda_living_neighbors()
-	var dmg: int = blk
-	if dmg <= 0 or living.is_empty():
+	var dmg: int = _homunculus_scale(it, blk)
+	if blk <= 0 or living.is_empty():
 		_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
 		if sfx:
 			sfx.play("error", -10.0)
@@ -37953,7 +38438,7 @@ func _use_ofuda(it: Dictionary, ops: Dictionary) -> void:
 		_undo_abort()
 		return
 	var bleed_n: int = maxi(1, int(ops.get("bleed", 1)))
-	var atk_n: int = maxi(0, int(ops.get("n", 2)))
+	var atk_n: int = _homunculus_scale(it, maxi(0, int(ops.get("n", 2))))
 	var heal_n: int = maxi(0, int(ops.get("heal", 2)))
 	## 1) Lose HP first. Lethal bleed / potion path owns the outcome — no Attack/Heal after.
 	if await _bleed(bleed_n):
@@ -40240,7 +40725,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("heart", n if n != "" else "3"), _fg("icon", "", "", "", "", "flee")]]
 		"wastebasket":
 			## Wave 2: discard icon (not padlock Keep).
-			return [[_fg("icon", "", "", "", "", "discard"), _fg("shield", "3")]]
+			return [[_fg("icon", "", "", "", "", "discard"), _fg("shield", _homunculus_scale_str(it, 3))]]
+		"homunculus":
+			return [[_fg("icon", "", "", "", "", "discard"), _fg("icon", "", "", "", "", "grow")]]
 		"net":
 			## Bare burst — range chip is the corner "1 / 2 / 3" badge (see
 			## item_card.set_choice_badge). Putting "−1–3" on the 43px icon
@@ -40249,7 +40736,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"throwing_knife":
 			return [[_fg("impact", "3"), _fg("icon", "", "", "", "", "slash"), _fg("impact", "1"), _fg("icon", "", "", "", "", "hand")]]
 		"arrow_head":
-			return [[_fg("impact", "6"), _fg("heart", "−2")]]
+			return [[_fg("impact", _homunculus_scale_str(it, 6)), _fg("heart", "−2")]]
 		"ale_flagon":
 			return [[_fg("heart", "3"), _fg("icon", "", "", "", "", "draw")]]
 		"healing_potion":
@@ -40259,7 +40746,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "2", "", "", "", "when_hurt"), _fg("heart", "+1")]]
 		"big_boulder":
 			## On Spin Attack 8 to highest HP, then Discard.
-			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", "8")]]
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("impact", _homunculus_scale_str(it, 8))]]
 		"cursed_scroll":
 			return [[_fg("heart", "6"), _fg("icon", "", "", "", "", "bar"), _fg("icon", "", "", "", "", "hand"), _fg("heart", "−1")]]
 		"grief_jar":
@@ -40271,7 +40758,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			## Grows +3 Block and Petrifies on every wheel Move.
 			return [[_fg("icon", "", "", "", "", "move_rand"), _fg("shield", n)]]
 		"lucky_nickel":
-			return [[_fg("shield", "2"), _fg("icon", "", "", "", "", "bar"), _fg("shield", "6"), _fg("heart", "−2")]]
+			return [[_fg("shield", _homunculus_scale_str(it, 2)), _fg("icon", "", "", "", "", "bar"), _fg("shield", _homunculus_scale_str(it, 6)), _fg("heart", "−2")]]
 		"love_potion":
 			return [[_fg("skull"), _fg("heart")]]
 		"sai":
@@ -40977,6 +41464,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = fighting and not _ofuda_living_neighbors().is_empty()
 			out["hp_cost"] = "−1"
 		"steel_drum":
+			out["kind"] = "ATK"
 			out["n"] = blk
 			out["number"] = str(blk) if blk > 0 else "—"
 			out["note"] = ""
@@ -41056,6 +41544,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting and not _waste_options(int(it.get("uid", -1))).is_empty()
+		"homunculus":
+			out["kind"] = "SKIP"
+			out["n"] = 0
+			out["number"] = ""
+			out["note"] = ""
+			out["can_use"] = fighting and _homunculus_can_start(int(it.get("uid", -1)))
 		"heal_both_draw":
 			out["kind"] = "HEAL"
 			out["n"] = int(ops.get("heal", 3))
@@ -41327,6 +41821,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["can_use"] = not bool(pending_waste.get("no_cancel", false))
 		else:
 			out["can_use"] = _waste_options(basket_uid).has(waste_uid)
+	if not pending_homunculus.is_empty():
+		var homo_uid: int = int(pending_homunculus.get("uid", -1))
+		var my_homo: int = int(it.get("uid", -1))
+		if my_homo == homo_uid:
+			out["can_use"] = not bool(pending_homunculus.get("no_cancel", false))
+		else:
+			out["can_use"] = _homunculus_options(homo_uid).has(my_homo)
 	if _delve_loot_wait:
 		out["can_use"] = not _item_blocks_hand_tax(it)
 	elif not pending_feed.is_empty():
@@ -41336,6 +41837,8 @@ func _item_view(it: Dictionary) -> Dictionary:
 		out["rim"] = Color("100e0c")
 		out["fill"] = Color("241014")
 		out["curse"] = true
+	## Homunculus Attack/Block face numbers (display). Echo snapshot temporarily strips mult.
+	_homunculus_apply_view_scale(it, out)
 	## Shrouded cards stay clickable so reveal-then-use / reveal-discard can fire.
 	if bool(it.get("shrouded", false)) and fighting and not bool(it.get("spent", false)):
 		out["can_use"] = true
@@ -42862,16 +43365,19 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"shield_alt":
 			var on_atk: bool = _shield_face(it) == "atk"
-			var shown: int = _atk_with_head(3) if on_atk else 3
+			var shown: int = _atk_with_head(_homunculus_scale(it, 3)) if on_atk else _homunculus_scale(it, 3)
 			if on_atk:
 				out["value"] = _value_bb("Attack", str(shown), atk_c)
 			else:
 				out["value"] = _value_bb("Block", str(shown), blk_c)
-			out["equation"] = "(%s) or (%s), then the other" % [_bb(atk_c, "Attack 3"), _bb(blk_c, "Block 3")]
+			var sh_n: String = _homunculus_scale_str(it, 3)
+			out["equation"] = "(%s) or (%s), then the other" % [_bb(atk_c, "Attack %s" % sh_n), _bb(blk_c, "Block %s" % sh_n)]
 			out["body"] = str(it.get("ability", ""))
 		"atk_alt_24":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s) then (%s) then (%s)…" % [_bb(atk_c, "2"), _bb(atk_c, "4"), _bb(atk_c, "2")]
+			var sai_lo: String = _homunculus_scale_str(it, 2)
+			var sai_hi: String = _homunculus_scale_str(it, 4)
+			out["equation"] = "(%s) then (%s) then (%s)…" % [_bb(atk_c, sai_lo), _bb(atk_c, sai_hi), _bb(atk_c, sai_lo)]
 			out["body"] = str(it.get("ability", ""))
 		"choose":
 			var drop_n := false
@@ -43288,8 +43794,9 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			else:
 				out["value"] = "    ".join(bits)
 		"signpost":
-			out["value"] = _value_bb("Block", "7", blk_c)
-			out["equation"] = "(%s) then a Neighbor Attacks you" % _bb(blk_c, "7")
+			var sp_blk: String = _homunculus_scale_str(it, 7)
+			out["value"] = _value_bb("Block", sp_blk, blk_c)
+			out["equation"] = "(%s) then a Neighbor Attacks you" % _bb(blk_c, sp_blk)
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
@@ -46339,7 +46846,7 @@ func _sync_buttons() -> void:
 		btn_spin.disabled = true
 	var feed_kind: String = str(pending_feed.get("kind", "")) if not pending_feed.is_empty() else ""
 	var feed_continue: bool = feed_kind == "worm_hunger" or feed_kind == "hired_bribe"
-	var choice_lock: bool = not pending_choice.is_empty() or not pending_mark.is_empty() or not pending_waste.is_empty()
+	var choice_lock: bool = not pending_choice.is_empty() or not pending_mark.is_empty() or not pending_waste.is_empty() or not pending_homunculus.is_empty()
 	btn_done.disabled = busy or not enemy_up or (not pending_feed.is_empty() and not feed_continue) or not pending_chaos.is_empty() or not pending_nebula.is_empty() or choice_lock
 	btn_start.disabled = busy
 	btn_place.visible = false
@@ -46482,7 +46989,7 @@ func _moves_window_open() -> bool:
 		return false
 	if _move_busy or _walker_busy or _wheel_busy():
 		return false
-	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty():
+	if not pending_mark.is_empty() or not pending_feed.is_empty() or not pending_chaos.is_empty() or not pending_nebula.is_empty() or not pending_choice.is_empty() or not pending_waste.is_empty() or not pending_homunculus.is_empty():
 		return false
 	return true
 
@@ -46859,6 +47366,12 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 			waste_n += 1
 		take_arc.disabled = busy or waste_n < 1
 		_apply_waste_block_preview()
+	elif not pending_homunculus.is_empty():
+		var homo_n: int = 0
+		for _hp in pending_homunculus.get("picks", []):
+			homo_n += 1
+		take_arc.disabled = busy or homo_n < 1
+		_clear_waste_block_preview()
 	else:
 		take_arc.disabled = busy or (btn_done != null and btn_done.disabled)
 		_clear_waste_block_preview()
@@ -47668,7 +48181,7 @@ func _sync_hotbar() -> void:
 		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
 		## Scary Mask −1 HP glyph tracks Take-lethal live (Block / HP / facing / commanded attacks).
 		var scary_lethal: int = 1 if (str(it.get("card_id", "")) == "scary_mask" and _scary_mask_lethal()) else 0
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), it.get("nebula_n", 0), it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal])
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), it.get("nebula_n", 0), it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal, it.get("homunculus_mult", 1), it.get("fused_donor_id", "")])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
@@ -47848,7 +48361,7 @@ func _sync_hotbar() -> void:
 				or junkie_toss_lock
 			)
 		var mode_starter: bool = _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0
-		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
+		var waste_picked: bool = (not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)) or (not pending_homunculus.is_empty() and _uid_in(pending_homunculus.get("picks", []), uid_n))
 		if card.has_method("set_aura_role"):
 			var role := ""
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
@@ -48146,6 +48659,11 @@ func _draw_hotbar_overflow() -> void:
 
 func _item_icon_tex(it: Dictionary, show_id: String = "") -> Texture2D:
 	var sid: String = show_id if show_id != "" else str(it.get("card_id", ""))
+	var fused_donor: String = str(it.get("fused_donor_id", ""))
+	if fused_donor != "" and int(it.get("homunculus_mult", 1)) > 1:
+		var fused_tex: Texture2D = _homunculus_fused_tex(sid, fused_donor)
+		if fused_tex != null:
+			return fused_tex
 	if sid == "sai" or str(_ops_of(it).get("kind", "")) == "atk_alt_24":
 		var pair: bool = int(it.get("alt_n", 2)) == 4
 		var sai_path: String = "res://assets/dungeon/anim/sai_pair.png" if pair else "res://assets/dungeon/anim/sai_single.png"
@@ -48345,6 +48863,8 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 		## Wastebasket hover: highlight other hotbar cards as discardable targets.
 		if str(_ops_of(it).get("kind", "")) == "discard_blk" and fighting_now:
 			_waste_hover_mark_targets(int(it.get("uid", -1)))
+		if str(_ops_of(it).get("kind", "")) == "homunculus" and fighting_now:
+			_homunculus_hover_mark_targets(int(it.get("uid", -1)))
 		_show_item_hover_telegraph(it, card)
 	_refresh_blk(false)
 	_refresh_hearts()
@@ -48353,6 +48873,34 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 		_queue_hover_preview(it, card)
 	_set_gaze_use_warn(int(it.get("uid", -1)) if (not shrouded) and _item_is_gazed(it) and not bool(it.get("basilisk_stone", false)) else -1)
 	_set_decay_partner_warn(int(it.get("uid", -1)) if (not shrouded) and bool(it.get("decay_marked", false)) else -1)
+
+
+
+func _homunculus_hover_mark_targets(basket_uid: int) -> void:
+	if hotbar_box == null:
+		return
+	var opts: Array = _homunculus_options(basket_uid)
+	var picks: Array = []
+	if not pending_homunculus.is_empty():
+		picks = pending_homunculus.get("picks", [])
+	for node in hotbar_box.get_children():
+		if not (node is Control):
+			continue
+		var card: Control = node
+		var uid_n: int = _control_uid(card)
+		if uid_n == basket_uid:
+			if card.has_method("set_waste_selected"):
+				card.set_waste_selected(false)
+			continue
+		var picked: bool = picks.has(uid_n)
+		if card.has_method("set_waste_selected"):
+			card.set_waste_selected(picked)
+		if not card.has_method("set_aura_role"):
+			continue
+		if picked:
+			card.set_aura_role("")
+		elif opts.has(uid_n):
+			card.set_aura_role("choice")
 
 
 func _waste_hover_mark_targets(basket_uid: int) -> void:
@@ -48596,7 +49144,7 @@ func _reapply_hotbar_aura_roles() -> void:
 					card.set_num_color(Color("9a9a9a"))
 				else:
 					card.set_num_color(_num_color(str(_item_view(it).get("kind", "ATK"))))
-		var waste_picked: bool = not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)
+		var waste_picked: bool = (not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)) or (not pending_homunculus.is_empty() and _uid_in(pending_homunculus.get("picks", []), uid_n))
 		var junkie_toss_lock_re: bool = (
 			_cap_discard_open()
 			and _junkie_aura_active()
@@ -48694,6 +49242,9 @@ func _cancel_item_selector() -> void:
 	## Nebula Swap is mandatory while eligible targets exist — never cancel here.
 	if not pending_waste.is_empty() and not bool(pending_waste.get("no_cancel", false)):
 		pending_waste.clear()
+		pending_homunculus.clear()
+	if not pending_homunculus.is_empty() and not bool(pending_homunculus.get("no_cancel", false)):
+		pending_homunculus.clear()
 		_ghost_blk = -1
 		_clear_waste_block_preview()
 	if not pending_nebula.is_empty():
